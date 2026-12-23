@@ -242,8 +242,8 @@ function csvText(D) {
 function savePlot(cv, kind) {
   if (!accountGate('save plots')) return;
   const D = cv._csv, base = safeFileName(project.name) + ' - ' + safeFileName(D ? D.name : 'plot');
+  if (!D) { toast('That plot has nothing to save yet.', true); return; }     // (nor a picture of an empty one)
   if (kind === 'csv') {
-    if (!D) { toast('That plot has no numbers to save yet.', true); return; }
     downloadFile(base + '.csv', new Blob([csvText(D)], { type: 'text/csv' }));
     toast('Saved ' + base + '.csv');
     return;

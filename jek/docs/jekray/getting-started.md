@@ -97,7 +97,7 @@ The colours of the room's light are those of the 3D view's own lamps, so they ar
 
 Some rows are in italics and cannot be typed: they are figures worked out from the settings above them, such as a curved mirror's focal length, a grating's groove spacing or a fibre's acceptance angle. Figures that depend on the light reaching the part are under **Readout**, in the same rows.
 
-A part with readings of the light has tabs under its place on the bench (a screen's Rays, Aberrations, Diffraction and Pulse). The first tab holds its settings; each of the others starts with its own plot, with **PNG**, **CSV** and **Data** beside it to save the picture, the plot's numbers, or everything the part records. At the foot of every panel are **Duplicate** and **Delete**, and **Design…** for a lens, mirror or window that can be opened in the Optics designer.
+A part with readings of the light has tabs under its place on the bench (a screen's Rays, Aberrations, Diffraction and Pulse). The first tab holds its settings; each of the others starts with its own plot, with **PNG**, **CSV** and **All screen data (CSV)** beside it to save the picture, the plot's numbers, or everything the part records. At the foot of every panel are **Duplicate** and **Delete**, and **Design…** for a lens, mirror or window that can be opened in the Optics designer.
 
 ## Settings and sweeps
 

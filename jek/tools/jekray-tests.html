@@ -16792,8 +16792,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A part’s readout tabs start with their own view: no name or place on them, its Data beside the plot’s PNG and CSV, its views a row of tabs',
-    why: 'a pulsed beam on a curved mirror. Its first tab has its Name and Position. Its Rays tab has neither, and the plot’s save group is PNG, CSV and Data (the part’s Export data, its full words kept). Its Diffraction tab has two settings as table rows (MTF quoted at, Focus model), six views as a row of tabs with one marked, and no Diffraction heading under the tab. Its Pulse tab reads a figure a row: Duration (FWHM) and Transform limit apart. 1 when all of that holds.',
+    name: 'A part’s readout tabs start with their own view: no name or place on them, all its data beside the plot’s PNG and CSV, its views a row of tabs',
+    why: 'a pulsed beam on a curved mirror. Its first tab has its Name and Position. Its Rays tab has neither, and the plot’s save group is PNG, CSV and All mirror data (CSV). Its Diffraction tab has two settings as table rows (MTF quoted at, Focus model), six views as a row of tabs with one marked, and no Diffraction heading under the tab. Its Pulse tab reads a figure a row: Duration (FWHM) and Transform limit apart. 1 when all of that holds.',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -16805,7 +16805,7 @@ const TESTS = [
       const first = heads().includes('Position') && labels().includes('Name');
       J.select('Cup', 'rays'); await wait(300);
       const save = [...doc.querySelectorAll('#panel .rt-save .rt-zb')];
-      const rays = !heads().includes('Position') && !labels().includes('Name') && save.map(b => b.dataset.short || b.textContent).join() === 'PNG,CSV,Data' && save[2].textContent === 'Export data (CSV)' && labels().includes('Plot');
+      const rays = !heads().includes('Position') && !labels().includes('Name') && save.map(b => b.textContent).join() === 'PNG,CSV,All mirror data (CSV)' && labels().includes('Plot');
       J.select('Cup', 'plots'); await wait(300);
       const views = [...doc.querySelectorAll('#panel .rt-views .rt-view')];
       const diff = views.length === 6 && views.filter(v => v.classList.contains('on')).length === 1 && labels().includes('MTF quoted at (lp/mm)') && labels().includes('Focus model') && !heads().includes('Diffraction') && !heads().includes('Position');
@@ -17111,6 +17111,29 @@ const TESTS = [
         if (!ok) console.log('periscope tour', JSON.stringify({ at, z1, m1: [m1.x, m1.y, m1.z], m2: [m2.x, m2.y, m2.z], hint: hint.getClientRects().length }));
         return ok ? 1 : 0;
       } finally { J.tourEnd(); await J.view3d.set(false); }
+    },
+  },
+  {
+    name: 'A plot’s file is named as the plot is in its list, and an empty plot saves neither numbers nor a picture',
+    why: 'a screen’s Rays tab: the spot diagram’s numbers were saved as “Screen up”, the ray fan’s as “Screen position from centroid”; with no light, CSV refused and PNG saved a blank picture (1 when both are put right)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), P = () => doc.querySelector('#panel');
+      const load = off => { J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -40, y: off, width: 2, rays: 9 }, { type: 'screen', id: 'C', name: 'Cam', x: 25, y: 0, angle: 180, length: 10 }] }); J.select('Cam', 'rays'); };
+      load(0); await wait(200);
+      const got = {};
+      for (const v of ['spot', 'power', 'fan', 'opl']) {
+        const s = [...P().querySelectorAll('select')].find(x => [...x.options].some(o => o.value === 'fan'));
+        s.value = v; s.dispatchEvent(new (doc.defaultView.Event)('change')); await wait(60);
+        got[v] = P().querySelector('canvas')._csv.name;
+      }
+      load(60); await wait(200);
+      const png = [...P().querySelectorAll('.rt-save button')].find(b => b.textContent === 'PNG'), W = doc.defaultView, C = W.HTMLCanvasElement.prototype, was = C.toBlob;
+      let drawn = 0; C.toBlob = function () { drawn++; };
+      try { png.click(); await wait(60); } finally { C.toBlob = was; }
+      const ok = got.spot === 'Cam spot diagram' && got.power === 'Cam power of each ray against position' && got.fan === 'Cam ray fan' && got.opl === 'Cam optical path against position' && drawn === 0;
+      if (!ok) console.log('plot names', JSON.stringify(got), drawn);
+      return ok ? 1 : 0;
     },
   },
   {

@@ -151,7 +151,7 @@ function tourShow() {
     h('div', { class: 'rt-actions' }, ...signInRow('tour', endTour))) : null;
   c.replaceChildren(h('button', { class: 'rt-wx', type: 'button', title: 'End the tour', 'aria-label': 'End the tour', onclick: endTour }, '\u00d7'),
     h('div', { class: 'rt-coachhead' }, h('h3', null, T.title), h('span', null, st.final ? 'Done' : 'Step ' + (i + 1) + ' of ' + (T.steps.length - 1))),
-    p, join, h('div', { class: 'rt-actions' }, ...acts.filter(Boolean)));
+    ...[p, join].filter(Boolean), h('div', { class: 'rt-actions' }, ...acts.filter(Boolean)));
   for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse');
   const tg = st.target && tourTarget(st.target);
   if (tg) tg.classList.add('rt-pulse');

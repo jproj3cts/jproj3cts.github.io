@@ -16347,6 +16347,15 @@ const TESTS = [
       return at > 0 && at < text.indexOf('<script', at) && !rigDoc().getElementById('stageLoading') ? 1 : 0;
     },
   },
+  {
+    name: 'A tour\u2019s card holds its step\u2019s words and buttons, and nothing else',
+    why: 'the offer of a free account, there on the last step alone, was put in as the word \u201cnull\u201d on every other: 1 when the first step\u2019s card has no such word',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      J.tourStart('focus');
+      try { const c = rigDoc().getElementById('coach'); return c && /Focus a laser beam/.test(c.textContent) && !/null/.test(c.textContent) ? 1 : 0; } finally { J.tourEnd(); }
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

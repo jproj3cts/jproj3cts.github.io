@@ -11,7 +11,7 @@ import { V3D } from './view3d.js';
 import { h } from '../../../shared/ui/dom.js';
 import { addElement, turnToLight } from './actions.js';
 import {
-  PALETTE_NAMES, PART_DRAG, addPart, assignPalette, dropPoint, exp, palette, palettesOn, iconOf, partGroups,
+  PALETTE_NAMES, PART_DRAG, addPart, assignPalette, dropPoint, exp, palette, palettesOn, iconOf, iconsAgain, partGroups,
   partTile
 } from './experimental.js';
 import { addBtn, fillPicker, picker, pickerShown } from './picker.js';
@@ -227,7 +227,7 @@ export function wireRail() {
   });
 
   benchStyleShown();
-  document.addEventListener('rt-theme', () => fillRail());
+  document.addEventListener('rt-theme', iconsAgain);
 
   document.getElementById('btnNamesUp').addEventListener('click', () => labelSize(1.25));
 

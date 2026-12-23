@@ -149,6 +149,8 @@ function iconInto(img, key) {
   if (!img.src) img.src = ICON_CLEAR;
   img.dataset.wait = ''; iconWaits.set(img, key); iconsSoon();
 }
+/* the theme changed: each symbol on show made again on the new bench's colour, the old one there until it is */
+export function iconsAgain() { for (const img of document.querySelectorAll('.rt-picon')) if (!img.closest('[hidden]')) iconInto(img, img.dataset.icon); }
 function iconPut(img, src) { iconWaits.delete(img); delete img.dataset.wait; img.src = src; }
 function iconsSoon() {
   if (iconsDue) return;

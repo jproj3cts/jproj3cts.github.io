@@ -20080,6 +20080,32 @@ const TESTS = [
   },
   { group: 'Smoothness' },
   {
+    name: 'A change of theme shows its colours and its name at once, the parts’ symbols following',
+    why: 'a page opened afresh in a frame of its own, the other theme chosen: before the click is over the page’s colours, the bench’s and the menu’s tick are the new theme’s, while the bar’s symbols still wait to be made on it, the old ones in their place; a little later all of them are new (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:800px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '#test';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 1200 && !(W.JEKray && W.JEKray.load && W.document.querySelector('#themeMenu [data-theme]')); i++) await wait(25);
+        const D = W.document, imgs = () => [...D.querySelectorAll('#rail .rt-rgroup img')], left = () => imgs().filter(i => i.hasAttribute('data-wait')).length;
+        for (let i = 0; i < 400 && (left() || !imgs().length); i++) await wait(25);
+        const was = imgs().map(i => i.src), bg0 = D.getElementById('stage').style.background;
+        D.querySelector('#themeMenu [data-theme="dark"]').click();
+        const now = { theme: D.documentElement.dataset.rtTheme, bg: D.getElementById('stage').style.background !== bg0, tick: D.querySelector('#themeMenu [data-theme="dark"]').getAttribute('aria-checked'), wait: left(), old: imgs().filter((im, i) => im.src === was[i]).length };
+        for (let i = 0; i < 400 && left(); i++) await wait(25);
+        const end = { left: left(), fresh: imgs().filter((im, i) => im.src !== was[i]).length };
+        D.querySelector('#themeMenu [data-theme="light"]').click();
+        const ok = now.theme === 'dark' && now.bg && now.tick === 'true' && now.wait === was.length && now.old === was.length && !end.left && end.fresh === was.length;
+        if (!ok) console.warn('theme', JSON.stringify({ n: was.length, now, end }));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'The first Add opens with every name at once, its symbols coming after, and the search works meanwhile',
     why: 'a page opened afresh in a frame of its own, Add clicked: before the click is over the window is open, with the names of all of the palette’s parts and symbols still to come; “lens” typed there and then lists lenses; and a little later every symbol on show is made (1 when all hold)',
     want: 1, tol: 0, unit: '',

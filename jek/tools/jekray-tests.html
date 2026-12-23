@@ -4332,6 +4332,26 @@ const TESTS = [
 
   { group: 'System, absorption and screens' },
   {
+    name: 'In 3D, a parts list opened from the bar lies over the line of help',
+    why: 'the help bar hid the list\u2019s heading and the tops of its tiles',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), g = D.querySelector('#rail .rt-rgroup.free');
+      J.load(bench('hint3d', [src({ name: 'HeNe' }), screen({ name: 'Screen', x: 60 })]));
+      try {
+        await J.view3d.set(true); await wait(100);
+        const hint = D.querySelector('.rt-v3dhint'), fly = D.querySelector('.rt-flyout'); hint.hidden = false; hint.classList.remove('faded');
+        g.click(); await wait(60);
+        const a = hint.getBoundingClientRect(), b = fly.getBoundingClientRect(), x = (Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2, y = (Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)) / 2;
+        hint.style.pointerEvents = 'auto';                               // (so that the point asks what is drawn on top)
+        const top = D.elementFromPoint(x, y); hint.style.pointerEvents = '';
+        const meet = a.bottom > b.top && a.top < b.bottom, ok = meet && fly.contains(top);
+        if (!ok) console.log('3D help', meet, top && top.className);
+        return ok ? 1 : 0;
+      } finally { if (!D.querySelector('.rt-flyout').hidden) g.click(); await J.view3d.set(false); }
+    },
+  },
+  {
     name: 'Every choice in the Export figure window shows whole, in a window 1024 px wide',
     why: '\u201cSingle column, 85 mm\u201d and \u201cBeside the parts, numbered if crowded\u201d were cut short with dots',
     want: 1, tol: 0, unit: ' (1 = as described)',

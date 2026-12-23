@@ -116,6 +116,15 @@ export function sweepSnap(el, path, frac) {
   for (let i = 0; i < n; i++) { const v = stepValue(sw, i, n, P), e = Math.abs(v - want); if (e < d) { d = e; best = v; } }
   return best;
 }
+/* what a setting is held to where v lies past its limit, or null: tried on a copy of its part. (A count rounded and an
+   angle brought round the circle are no limit: a value further out moves them on) */
+export function sweepLimit(el, path, v) {
+  const c = Object.fromEntries(Object.entries(el).map(([k, q]) => [k, k === 'mesh' || !q || typeof q !== 'object' ? q : JSON.parse(JSON.stringify(q))]));
+  if (typeof v !== 'number' || !isFinite(v) || typeof getPath(c, path) !== 'number' || (el.type === 'fcomp' && /^(ways|ins|outs)$/.test(path))) return null;
+  const held = q => { setParam(c, path, q); return getPath(c, path); }, got = held(v);
+  if (typeof got !== 'number' || Math.abs(got - v) <= 1e-9 * Math.max(1, Math.abs(v))) return null;
+  return held(v - Math.sign(got - v) * 10.37 * Math.max(1, Math.abs(got - v))) === got ? got : null;      // (no whole number of turns)
+}
 export function sweepFrac(el, path) {
   const sw = el.sweeps[path], v = getPath(el, path);
   if (!sw || sw.max === sw.min || v === null || !isFinite(v)) return 0;

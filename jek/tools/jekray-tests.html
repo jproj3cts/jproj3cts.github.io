@@ -4205,6 +4205,27 @@ const TESTS = [
     },
   },
   {
+    name: 'A From typed below what the setting can be comes to its limit, and the box says so; a scan of a range kept from before says which steps the part cannot be at',
+    why: 'a lens thickness swept from \u22125 mm drew a flat line from \u22125 to 0, read at a thickness of 0, with no word',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), W = rigWin();
+      J.load(bench('swlim', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ x: 20, sweeps: { 'gaps.0': { min: -5, max: 5.4, freq: 0.25, phase: 0, wave: 'sine' } } }), screen({ name: 'Screen', x: 80 })]));
+      d.getElementById('btnTol').click(); await wait(30);
+      d.querySelector('[data-swtab="scan"]').click(); await wait(30);
+      d.getElementById('scanRun').click();
+      for (let i = 0; i < 200 && !/steps of/.test(d.getElementById('scanResult').textContent); i++) await wait(50);
+      const said = d.getElementById('scanResult').textContent, told = /At -5 to [^,]*, it is limited to 0 or more\./.test(said) && !/\(at -/.test(said);
+      d.querySelector('[data-swtab="play"]').click(); await wait(30);
+      const box = () => d.querySelector('#swPlayList input[aria-label*=": from"]'), n = box();
+      n.focus(); n.value = '-4'; n.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(30);
+      const from = box().value === '0' && [...d.querySelectorAll('*')].some(e => !e.children.length && !e.hidden && e.textContent === 'Limited to 0 or more');
+      d.getElementById('sweepsClose').click();
+      if (!(told && from)) console.log('sweep limits', { told, from, said, v: box() && box().value });
+      return told && from ? 1 : 0;
+    },
+  },
+  {
     name: 'A sweep paused away from where it began says so on its row and goes back when pressed, after one play or two; set by hand since, or playing, it does not',
     why: 'Pause leaves the setting where it stopped, and nothing on the screen said what it had been',
     want: 1, tol: 0, unit: ' (1 = as described)',

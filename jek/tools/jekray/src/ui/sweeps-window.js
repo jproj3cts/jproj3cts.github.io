@@ -4,7 +4,7 @@ import { showAboveDock } from './render.js';
 import { beginEdit, bindSync, endEdit, fid, numInput, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay, withRefs } from './panel.js';
 import {
   WAVES, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, pause, pauseAll, playAll, sweepBack, sweepEdited, sweepEta,
-  sweepFrac, sweepJob, sweepKey, sweepShowsField, sweepSnap, swPool, swRelease, syncPhases
+  sweepFrac, sweepJob, sweepKey, sweepLimit, sweepShowsField, sweepSnap, swPool, swRelease, syncPhases
 } from './sweeps.js';
 import { fmtNum } from '../core/format.js';
 import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
@@ -180,10 +180,12 @@ function fillPlay() {
       const tol = num(el, path, 'tol', label + ': tolerance \u00b1' + u, { blank: null, get: s => s.tol > 0 ? s.tol : null,
         set: (s, v) => { if (v === null) delete s.tol; else if (v > 0) s.tol = v; else return 'Must be over 0'; }, placeholder: 'From\u2013To',
         title: 'How far a tolerance study (the Tolerance tab) moves it either way of where it is set. Blank: anywhere in its From\u2013To range' });
+      // (an end past what the setting can be is brought to its limit, and the box says so)
+      const within = end => ({ get: s => s[end], set: (s, v) => { s[end] = sweepLimit(el, path, v) ?? v; } });
       const tr = h('tr', { 'data-k': key },
         h('td', null, sweepPlay(el, path, label, true)),
         h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? h('span', { class: 'rt-swunit' }, ' ' + unit) : null),
-        num(el, path, 'min', label + ': from' + u), num(el, path, 'max', label + ': to' + u), tol, steps,
+        num(el, path, 'min', label + ': from' + u, within('min')), num(el, path, 'max', label + ': to' + u, within('max')), tol, steps,
         h('td', null, wave), num(el, path, 'freq', label + ': frequency (Hz)', { check: v => (v > 0 && v <= 50 ? '' : 'Over 0 and up to 50') }),
         num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, at, slider), h('td', { class: 'rt-swacts' }, rec, del));
       // its render of the field, or a note that the computer cannot keep up, under it

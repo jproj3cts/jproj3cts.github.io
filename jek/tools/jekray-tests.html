@@ -4358,8 +4358,8 @@ const TESTS = [
       const el = [src({ id: 'S', name: 'S', x: -60, width: 10, rays: 15, pattern: 'hex', gauss: true, w0: 5 }), bk7Lens({ id: 'L', name: 'Lens' }), screen({ id: 'D', name: 'Screen', x: 51.2, length: 12, sweeps: { x: { min: 50, max: 56, freq: 1 } } })];
       const read = () => { const P = doc.getElementById('panel'), dt = [...P.querySelectorAll('[data-readout] dt')].find(d => d.textContent === 'RMS spot'), line = P.querySelector('.rt-headline').textContent;
         return [/^Spot (.*?) RMS/.test(line) ? RegExp.$1 : line, dt ? dt.nextElementSibling.textContent : 'No light reaches it', [...P.querySelectorAll('.rt-tab.empty')].map(b => b.textContent).join()]; };
-      // (while a sweep plays the Readout keeps its last zeros, 89.40 for 89.4: the same number)
-      const same = (what, tabs) => { const [a, b, g] = read(), v = s => s.replace(/[\d.]+/, q => parseFloat(q)); if (v(a) !== v(b) || (tabs !== undefined && g !== tabs)) bad.push(what + ': ' + a + ' | ' + b + ' | ' + g); return b; };
+      // (while a sweep plays the Readout keeps its width, 89.40 for 89.4 or spaces before a short number: the same number)
+      const same = (what, tabs) => { const [a, b, g] = read(), v = s => s.replace(/\s+/g, ' ').trim().replace(/[\d.]+/, q => parseFloat(q)); if (v(a) !== v(b) || (tabs !== undefined && g !== tabs)) bad.push(what + ': ' + a + ' | ' + b + ' | ' + g); return b; };
       J.load(bench('line', el, { light: { rays: false, envelope: true, field: false } })); J.select('Screen'); await wait(250);
       const dark = 'Rays,Aberrations,Diffraction,Pulse,Trap', at0 = same('selected', dark);
       const type = async v => { const i = doc.querySelector('#panel input[data-path="x"]'), n = J.traceInfo().count; i.focus(); i.value = String(v); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); await wait(250); return J.traceInfo().count - n; };
@@ -8499,6 +8499,9 @@ const TESTS = [
       try {
         J.load(bench('zoom', [src({}), { type: 'mirror', name: 'M', x: 80, y: 0, angle: 135, length: 12 }]));
         await V.set(true); J.select('M'); await W(500);
+        // (from the view of the whole bench, the camera and the 2D view both at rest: slow on a busy machine)
+        rigDoc().getElementById('btnFit').click();
+        for (let i = 0, was = '', still = 0; i < 60 && still < 3; i++) { await W(150); const now = JSON.stringify([V.camera(), J.serialize().view]); still = now === was ? still + 1 : 0; was = now; }
         const v0 = JSON.stringify(J.serialize().view), c0 = V.camera(), far = c => Math.hypot(c.p[0] - c.t[0], c.p[1] - c.t[1], c.p[2] - c.t[2]);
         rigDoc().getElementById('btnZoomSel').click();
         for (let i = 0; i < 20 && far(V.camera()) >= 0.9 * far(c0); i++) await W(200);

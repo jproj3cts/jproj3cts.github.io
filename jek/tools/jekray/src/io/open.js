@@ -7,7 +7,7 @@ import { loadProject } from '../state/elements.js';
 import { tippable } from '../engines/trace.js';
 import { stepInvalidate } from '../engines/sweep-store.js';
 import { W, setSelFibreId } from '../ui/render.js';
-import { pauseAll, playing } from '../ui/sweeps.js';
+import { benchToSave, pauseAll, playing } from '../ui/sweeps.js';
 import { FC, FC_ORDER, fcNames, fcPortsOf, pkey, portsOf } from '../engines/fibre.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
@@ -16,7 +16,8 @@ import { updateSweepButtons } from '../ui/optimise.js';
 import { changed, fitView, markUnsaved, toast, unsaved, updateUndoButtons } from '../ui/actions.js';
 import { checkpoint, renderBenchTabs } from '../ui/tabs.js';
 import { applyUi } from './share.js';
-import { cloudLink } from './cloud.js';
+import { saver } from './cloud.js';
+import { placeNew } from '../core/bench-place.js';
 import { keepSnapshot } from './autosave.js';
 import { opticOffers, opticShow, placeDesignFile } from './designs.js';
 import { modsOffer } from './mods.js';
@@ -208,17 +209,19 @@ export function openProjectData(data, label) {
     if (PAGE_MODE === 'ray' && f === RF_FORMAT) throw new Error('that is a JEKrf bench: open it in JEKrf.');
     if (PAGE_MODE === 'rf' && f === FORMAT) data.format = RF_FORMAT;
   }
-  if (cloud && !cloudOpening) cloudLink(null);  // something else on the bench: no longer the cloud's
   const notes = [];
   data = JSON.parse(JSON.stringify(data));
   prepImport(data, notes);
   const raw = JSON.parse(JSON.stringify(data)), prev = project, hist = history.length;
   const dropped = unsaved && prev && prev.elements.length > 0;     // a bench with changes not saved, replaced: said so, and how to get it back
   // (both before the sweeps stop: a setting a sweep is moving is kept as it was before it)
-  keepSnapshot('Before opening ' + label, true);
+  keepSnapshot('Before opening ' + label);
   if (prev && prev.elements.length) checkpoint(true);
   pauseAll();
+  // (something else on the bench: no longer the cloud's, once it has loaded)
+  const text = cloud && !cloudOpening ? JSON.stringify(benchToSave()) : '';
   try { loadProject(data); } catch (err) { setProject(prev); history.length = hist; updateUndoButtons(); throw err; }
+  if (cloudOpening) placeNew(cloud); else saver.leave(text, prev && prev.name);
   checkImport(raw, project, notes);
   lastImport = notes;
   playing.clear(); stepInvalidate('file'); updateSweepButtons();

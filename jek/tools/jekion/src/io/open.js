@@ -1,4 +1,4 @@
-import { EMBED, TEST_MODE, cloud } from '../../../jekray/src/core/constants.js';
+import { EMBED, TEST_MODE, cloud, cloudOpening } from '../../../jekray/src/core/constants.js';
 import { hooks } from '../../../jekray/src/core/hooks.js';
 import { goal, track } from '../../../jekray/src/io/usage.js';
 import { ION_FORMAT, ION_STORE_KEY } from '../core/units.js';
@@ -8,25 +8,43 @@ import { changed, downloadFile, markUnsaved, safeFileName, setStatus, toast, upd
 import { fitView } from '../ui/render.js';
 import { importCad } from './step.js';
 import { accountGate, keepHere, workChanged } from '../../../jekray/src/ui/pro.js';
+import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../jekray/src/io/earlier.js';
+import { placeNew } from '../../../jekray/src/core/bench-place.js';
+import { saver } from './cloud.js';
 
 /* ==========================================================================
    Files: saving and opening .jekion files, the autosave in this browser, a new bench, the examples, and what to
    do with a file dropped on the bench (a bench, or CAD to bring in as electrodes).
    ========================================================================== */
 export let saveTimer = null;
+export const keeper = benchKeeper({
+  store: ION_STORE_KEY, snaps: 'jek-ion-snapshots', bench: serialize, link: () => cloud,
+  may: () => !TEST_MODE && !EMBED && !!project && keepHere(), parts: d => ['electrodes', 'ions', 'detectors'].reduce((n, k) => n + (d[k] || []).length, 0),
+});
+/* the bench and its cloud link, kept now */
+export function keepWorkNow(handed) { clearTimeout(saveTimer); saveTimer = null; try { keeper.write(handed); } catch (err) { setStatus('This browser has no room to keep your work. Use Save .jekion to keep it as a file.'); } }
 export function scheduleSave() {
   if (TEST_MODE || EMBED || !project) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
+    saveTimer = null;
     if (!keepHere()) { workChanged(); setStatus('Not saved: a free account keeps your work'); return; }
-    try { localStorage.setItem(ION_STORE_KEY, JSON.stringify(serialize())); if (!cloud) setStatus('Autosaved in this browser'); }    // a cloud bench's status is the cloud's
-    catch (err) { setStatus('This browser is blocking autosave. Use Save .jekion to keep your work.'); }
+    if (!cloud) setStatus('Autosaved in this browser');                       // a cloud bench's status is the cloud's
+    keepWorkNow();
   }, 350);
 }
+let restoredLink = null;
+export const savedLink = () => restoredLink;
 export function restoreSaved() {
   if (TEST_MODE || EMBED) return null;
-  try { const d = JSON.parse(localStorage.getItem(ION_STORE_KEY) || 'null'); if (d && d.format === ION_FORMAT) return d; } catch (err) { /* nothing kept */ }
+  try { const d = JSON.parse(keeper.begin() || 'null'); if (d && d.format === ION_FORMAT) { restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-ion-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
   return null;
+}
+/* another bench is about to come in place of this one: a copy kept, and what its cloud copy needs as it leaves */
+function leaving(why) { keeper.keep(why); return { text: JSON.stringify(serialize()), name: project.name }; }
+const left = was => { if (cloudOpening) placeNew(cloud); else saver.leave(was.text, was.name); };
+export function earlierVersions() {
+  earlierDialog(keeper, { word: ['thing', 'things'], thing: 'the bench', now: () => JSON.stringify(serialize()), open: (d, when) => { if (openProjectData(d, d.name)) toast('Opened the version from ' + when + '. Undo brings the last one back.'); } });
 }
 export function saveFile() {
   if (!accountGate('save the bench as a file')) return;
@@ -38,11 +56,13 @@ export function saveFile() {
 export function openProjectData(d, name, opts = {}) {
   if (!d || typeof d !== 'object') { toast('That is not a JEKion bench', true); return false; }
   if (d.format && d.format !== ION_FORMAT) { toast('That is a ' + d.format + ' file, not a JEKion bench' + (d.format === 'jekray' ? ': open it in JEKray' : ''), true); return false; }
+  const was = leaving('Before opening ' + (d.name || name || 'a bench'));
   checkpoint();
   loadProject(d);
   if (name && !d.name) project.name = String(name).replace(/\.jekion$/i, '').slice(0, 80);
   setSelectedId(null);
   if (opts.fresh) { setHistory([]); setFuture([]); }
+  left(was);
   hooks.ionViewMenu();
   changed(true); fitView(); markUnsaved(false);
   return true;
@@ -53,9 +73,11 @@ export function openFile(file) {
   rd.readAsText(file);
 }
 export function newProject() {
+  const was = leaving('Before New');
   checkpoint();
   const P = demoProject(); P.electrodes = []; P.ions = []; P.detectors = []; P.name = 'Untitled';
   loadProject(P); setSelectedId(null);
+  left(was);
   hooks.ionViewMenu(); changed(true); fitView(); markUnsaved(false);
 }
 /* an example by name: demos/<name>.jekion */
@@ -91,5 +113,6 @@ export function wireOpen() {
   document.getElementById('newConfirm').addEventListener('click', () => { dlg.close(); newProject(); toast('A new bench. Undo brings the old one back.'); });
   document.getElementById('importClose').addEventListener('click', () => document.getElementById('importDialog').close());
   hooks.keepNow = () => { if (!cloud) scheduleSave(); };
-  window.addEventListener('beforeunload', () => { if (!TEST_MODE && !EMBED && project && keepHere()) try { localStorage.setItem(ION_STORE_KEY, JSON.stringify(serialize())); } catch (err) { /* the last autosave stands */ } });
+  wireKeeper(keeper, () => { const on = !!saveTimer; clearTimeout(saveTimer); saveTimer = null; return on; });
+  document.getElementById('btnSnaps').addEventListener('click', earlierVersions);
 }

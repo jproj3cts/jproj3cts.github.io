@@ -3,7 +3,9 @@ import { hooks } from '../../../jekray/src/core/hooks.js';
 import { goal, track } from '../../../jekray/src/io/usage.js';
 import { PLANES, SHAPES } from '../core/geom.js';
 import { project, selectedId, setSelectedId, V, selectedItem, kindOf, nextName, uid } from '../state/project.js';
-import { checkpoint, redoStep, undoStep } from '../state/elements.js';
+import { checkpoint, redoStep, serialize, undoStep } from '../state/elements.js';
+import { cloud } from '../../../jekray/src/core/constants.js';
+import { placeNow } from '../../../jekray/src/core/bench-place.js';
 import { makeElectrode } from '../parts/electrodes.js';
 import { normDetector, normIon } from '../parts/ions.js';
 import { renderPanel, setPanelClosed, syncPanel } from './panel.js';
@@ -11,7 +13,7 @@ import { h } from '../../../jekray/src/ui/dom.js';
 import { fitView, requestRender, pointOf } from './render.js';
 import { simChanged, flyNow } from './sim.js';
 import { scheduleSave } from '../io/open.js';
-import { cloudChanged } from '../io/cloud.js';
+import { cloudChanged, saver } from '../io/cloud.js';
 
 /* ==========================================================================
    What the page does: toasts and status, the changed() everything funnels through, undo and redo, adding,
@@ -19,11 +21,14 @@ import { cloudChanged } from '../io/cloud.js';
    ========================================================================== */
 export function setStatus(t) { const el = document.getElementById('status'); if (el) el.textContent = t; }
 let toastTimer = null;
-export function toast(msg, bad) {
+/* action: { label, fn }, a button beside the words */
+export function toast(msg, bad, action) {
   const t = document.getElementById('toast'); if (!t) return;
-  t.textContent = msg; t.classList.toggle('bad', !!bad); t.classList.add('show');
+  t.textContent = msg;
+  if (action) t.append(' ', h('button', { type: 'button', class: 'rt-link rt-toastact', onclick: () => { t.classList.remove('show', 'act'); action.fn(); } }, action.label));
+  t.classList.toggle('act', !!action); t.classList.toggle('bad', !!bad); t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), bad ? 5000 : 2500);
+  toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : bad ? 5000 : 2500);
 }
 export function downloadFile(filename, blob) {
   const a = document.createElement('a');
@@ -64,8 +69,16 @@ export function updateUndoButtons() {
   for (const id of ['btnUndo', 'editUndo']) { const b = document.getElementById(id); if (b) b.disabled = !history.length; }
   for (const id of ['btnRedo', 'editRedo']) { const b = document.getElementById(id); if (b) b.disabled = !future.length; }
 }
-export function undo() { if (undoStep()) { changed(true); toast('Undone'); } }
-export function redo() { if (redoStep()) { changed(true); toast('Redone'); } }
+function stepped(go, word) {
+  const was = cloud ? { text: JSON.stringify(serialize()), name: project.name } : null, old = cloud, s = go();
+  if (!s) return;
+  document.getElementById('projName').value = project.name;
+  if (was && s.at !== placeNow()) saver.sendLeft(old, was.text, was.name);
+  saver.backTo(s.at);
+  changed(true); toast(word);
+}
+export function undo() { stepped(undoStep, 'Undone'); }
+export function redo() { stepped(redoStep, 'Redone'); }
 export function selectOne(id) { setSelectedId(id); setPanelClosed(false); renderPanel(); requestRender(); }
 /* a new electrode of a shape, at the view's centre (or a point), named and coloured for its place in the list */
 export function addElectrode(shape, at) {
@@ -199,7 +212,7 @@ export function wireActions() {
   document.getElementById('btnTraj').addEventListener('click', () => { checkpoint(); project.show.traj = !project.show.traj; viewMenuShown(); requestRender(); });
   document.getElementById('btnGridShow').addEventListener('click', () => { checkpoint(); project.show.grid = !project.show.grid; viewMenuShown(); requestRender(); });
   document.getElementById('btnAuto').addEventListener('click', () => { project.fly.auto = !project.fly.auto; viewMenuShown(); scheduleSave(); if (project.fly.auto) simChanged(); });
-  document.getElementById('projName').addEventListener('input', e => { project.name = e.target.value.slice(0, 80); fitName(); scheduleSave(); markUnsaved(true); });
+  document.getElementById('projName').addEventListener('input', e => { project.name = e.target.value.slice(0, 80); fitName(); scheduleSave(); cloudChanged(); markUnsaved(true); });
   // the keyboard
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey;

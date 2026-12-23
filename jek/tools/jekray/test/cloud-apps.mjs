@@ -1,0 +1,128 @@
+/* Saving to the cloud in JEKion, JEKfilm and JEKcad, which share JEKray's io/cloud-save.js and io/earlier.js: each built page in
+   Playwright against a stand-in for the API (one bench, its history and its lease), two pages of one context being two tabs.
+   Run with node test/cloud-apps.mjs (--app=jekion for one, --port=N for the server's port); cloud-conflict.mjs runs it too.
+     a  a save in one tab is shown in the other, which has nothing of its own to lose
+     b  changes in both: asked, nothing written over; saved over, the other is in the history first
+     c  renamed elsewhere: no old name put back
+     d  another file opened in its place is never saved over it, nor by Undo; Undo links the bench it brings back again
+     e  reloaded: what was there is in Earlier versions, and the bench comes back with its own link
+     f  offline: the work goes on, and goes up afterwards */
+import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
+const ROOT = fileURLToPath(new URL('../../../../', import.meta.url)), arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm' };
+const ME = { id: 'u1', name: 'Jo Kelly' };
+/* what each app is told apart by: a file of its own, its size x (a number changed in it), and how the page changes, saves and undoes */
+const APPS = {
+  jekion: { file: (name, x) => ({ format: 'jekion', version: 1, name, electrodes: [{ name: 'Tube', shape: 'tube', axis: 'x', x, rIn: 5, rOut: 7, L: 14, V: 0 }], ions: [], detectors: [] }), store: 'jek-ion-session-v1', snaps: 'jek-ion-snapshots', input: '#fileJekion',
+    x: d => d.electrodes[0] && d.electrodes[0].x, set: x => { const J = window.JEKion; J.checkpoint(); J.project().electrodes[0].x = x; J.changed(true); }, now: () => window.JEKion.serialize(), name: '#projName', dlg: '#cloudConflict', mine: '#ccMine', theirs: '#ccTheirs', undo: '#btnUndo' },
+  jekfilm: { file: (name, x) => ({ format: 'jekfilm', version: 1, name, spec: { target: 'ar', sub: { glass: 'Fused silica' }, lo: 1000, hi: 1120, design: 1064 }, layers: [{ n: 1.38, d: x }] }), store: 'jek-film-v1', snaps: 'jek-film-snapshots', input: '#fileFilm',
+    x: d => d.layers[0] && d.layers[0].d, set: null, now: () => window.JEKfilm.film(), name: '#filmName', dlg: '#filmConflict', mine: '#filmConflict .rt-btn.primary', theirs: '#filmConflict .rt-btn', undo: '#btnUndo' },
+  jekcad: { file: (name, x) => ({ format: 'jekcad', version: 1, name, features: [{ id: 'f1', type: 'plane', name: 'Plane #x' + x, offset: '5 mm' }] }), store: 'jek-cad-session-v1', snaps: 'jek-cad-snapshots', input: null,
+    x: d => { const m = /#x(\d+)/.exec(JSON.stringify(d)); return m ? +m[1] : null; }, set: x => { const J = window.JEKcad; J.checkpoint(); J.app.doc.features[0].name = 'Plane #x' + x; J.changed(); }, now: () => JSON.parse(window.JEKcad.text()), name: '#docName', dlg: '#cloudConflict', mine: '#ccMine', theirs: '#ccTheirs', undo: '#btnUndo' },
+};
+export async function cloudApps(b, only) {
+  const srv = createServer((q, r) => { const f = join(ROOT, decodeURIComponent(q.url.split('?')[0])); readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream' }); r.end(d); } }); });
+  await new Promise(r => srv.listen(+arg('port') || 0, '127.0.0.1', r));
+  const origin = 'http://127.0.0.1:' + srv.address().port;
+  let failed = 0;
+  for (const [app, A] of Object.entries(APPS)) {
+    if (only && only !== app) continue;
+    const scene = async (name, run) => {
+      const ctx = await b.newContext({ viewport: { width: 1300, height: 850 } }), errs = [];
+      const S = { name: 'Bench', versions: [null, A.file('Bench', 11), A.file('Bench', 11)].map(v => v && JSON.stringify(v)), kept: new Set([1, 2]), labels: {}, puts: 0 }, head = () => S.versions.length - 1;
+      await ctx.route('**/*', r => (new URL(r.request().url()).origin === origin ? r.continue() : r.abort()));
+      await ctx.route('http://localhost:8787/**', async r => {
+        if (S.offline) return r.abort();
+        const q = r.request(), m = q.method(), path = new URL(q.url()).pathname, body = () => JSON.parse(q.postData() || '{}');
+        const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,if-match,accept', 'access-control-allow-methods': 'GET,PUT,POST,DELETE' };
+        const j = (o, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(o) });
+        if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+        if (path === '/v1/me') return j({ user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [{ id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: true, plan: { plan: 'individual', billing: true, status: 'active' } }] });
+        const v = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
+        if (v) return S.kept.has(+v[1]) ? j({ version: +v[1], content: S.versions[+v[1]] }) : j({ error: { code: 'not_found', message: 'That version is not kept' } }, 404);
+        if (path === '/v1/benches/b1/versions') return j({ versions: [...S.kept].map(version => ({ version, label: S.labels[version] || null })) });
+        if (path === '/v1/benches/b1/lease') return j({ held: true, editing: ME, version: head(), updated_by: ME, updated_at: Date.now() });
+        if (path === '/v1/benches/b1' && m === 'GET') return j({ id: 'b1', name: S.name, tool: app, workspace_id: 'w1', version: head(), content: S.versions[head()], updated_at: Date.now(), updated_by: ME });
+        if (path === '/v1/benches/b1' && m === 'PUT') {
+          const x = body(); S.puts++;
+          if (+(q.headers()['if-match'] || '').replace(/"/g, '') !== head()) return j({ error: { code: 'conflict', message: 'Newer', version: head(), updated_by: ME } }, 409);
+          S.versions.push(x.content); if (x.name !== undefined) S.name = x.name;
+          if (x.checkpoint) { S.kept.add(head()); if (x.label) S.labels[head()] = x.label; }
+          return j({ id: 'b1', name: S.name, version: head() });
+        }
+        return j({});
+      });
+      const tab = async () => {
+        const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message.slice(0, 200)));
+        await p.goto(origin + '/jek/tools/' + app + '.html#cloud=b1'); await up(p, 11); return p;
+      };
+      const up = async (p, x) => { await p.waitForFunction(k => !!window[k], { jekion: 'JEKion', jekfilm: 'JEKfilm', jekcad: 'JEKcad' }[app], { timeout: 30000 });
+        for (let i = 0; i < 60 && x && await at(p) !== x; i++) await p.waitForTimeout(200); await p.waitForTimeout(500); await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); }); };
+      const at = async p => A.x(await p.evaluate(A.now)), inCloud = v => A.x(JSON.parse(S.versions[v || head()]));
+      const set = async (p, x) => { if (app === 'jekfilm') await filmSet(p, x); else await p.evaluate(A.set, x); await p.waitForTimeout(1100); };
+      const save = async p => { await p.evaluate(() => document.getElementById('btnCloudSave').click()); await p.waitForTimeout(1200); };
+      const asked = p => p.evaluate(q => { const d = document.querySelector(q); return !!d && d.open; }, A.dlg);
+      const open = async (p, d) => { if (A.input) await p.setInputFiles(A.input, { name: 'mine.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(d)) }); else await p.evaluate(d => { const f = new File([JSON.stringify(d)], 'mine.jekcad'), t = new DataTransfer(); t.items.add(f); document.getElementById('stage').dispatchEvent(new DragEvent('drop', { dataTransfer: t, bubbles: true, cancelable: true })); }, d); await p.waitForTimeout(1200); };
+      const link = p => p.evaluate(k => (JSON.parse(localStorage.getItem(k) || '{}').cloudLink || {}).id || null, A.store);
+      const earlier = async p => (await p.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]'), A.snaps)).map(s => ({ why: s.why, name: s.name, x: A.x(JSON.parse(s.json)) }));
+      let ok = false, why = '';
+      try { [ok, why] = await run({ ctx, S, head, tab, up, at, inCloud, set, save, asked, open, link, earlier }); if (errs.length) { ok = false; why += ' errors: ' + errs.join('; '); } } catch (e) { why = 'threw: ' + String(e.message).split('\n')[0]; }
+      console.log((ok ? 'ok   ' : 'FAIL ') + app + ' ' + name + (ok ? '' : '  [' + why + ']')); if (!ok) failed++;
+      await ctx.close();
+    };
+    await scene('a a save is shown in the other tab', async ({ tab, set, save, at, inCloud }) => {
+      const p = await tab(), q = await tab();
+      await set(p, 21); await save(p); await q.waitForTimeout(1000);
+      const st = [await at(q), inCloud()];
+      return [st[0] === 21 && st[1] === 21, JSON.stringify(st)];
+    });
+    await scene('b changes in both: asked, and the other kept first', async ({ S, head, tab, set, save, at, asked, inCloud }) => {
+      const p = await tab(), q = await tab();
+      await set(q, 31); await set(p, 21); await save(p); await q.waitForTimeout(1200);
+      const st = { asked: await asked(q), q: await at(q), cloud: inCloud() };
+      await q.click(A.mine); await q.waitForTimeout(1500);
+      const toast = await q.evaluate(() => (document.getElementById('toast') || document.getElementById('filmToast')).textContent);
+      Object.assign(st, { over: inCloud(), kept: [...S.kept].map(v => inCloud(v)), toast });
+      return [st.asked && st.q === 31 && st.cloud === 21 && st.over === 31 && st.kept.includes(21) && /Open that version/.test(toast), JSON.stringify(st)];
+    });
+    await scene('c renamed elsewhere', async ({ S, tab, set, save }) => {
+      const p = await tab(); S.name = 'Given in JEKsuite';
+      await set(p, 21); await save(p);
+      const shown = await p.inputValue(A.name);
+      return [S.name === 'Given in JEKsuite' && shown === S.name, JSON.stringify([S.name, shown])];
+    });
+    await scene('d another file opened, and Undo', async ({ S, head, tab, set, save, at, open, link, inCloud }) => {
+      const p = await tab(); await set(p, 21);
+      await open(p, A.file('Mine', 77)); await set(p, 78);
+      const st = { x: await at(p), link: await link(p), cloud: inCloud(), name: S.name };
+      await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.visibilityState; }); await p.waitForTimeout(500);
+      await p.click(A.undo); await p.click(A.undo); await p.waitForTimeout(1200);
+      Object.assign(st, { back: await at(p), backLink: await link(p) });
+      await set(p, 22); await save(p);
+      Object.assign(st, { after: inCloud(), all: S.versions.slice(1).map((v, i) => inCloud(i + 1)) });
+      return [st.x === 78 && !st.link && st.cloud === 21 && st.name === 'Bench' && st.back === 21 && st.backLink === 'b1' && st.after === 22 && !st.all.some(x => x === 77 || x === 78), JSON.stringify(st)];
+    });
+    await scene('e reloaded', async ({ tab, up, set, at, link, earlier }) => {
+      const p = await tab(); await set(p, 21); await p.reload(); await up(p, 21);
+      const st = { x: await at(p), link: await link(p), list: await earlier(p) };
+      return [st.x === 21 && st.link === 'b1' && st.list.some(s => s.x === 21), JSON.stringify(st)];
+    });
+    await scene('f offline', async ({ S, tab, set, save, at, inCloud }) => {
+      const p = await tab(); S.offline = true; await set(p, 21); await save(p); await set(p, 22);
+      const x = await at(p); S.offline = false; await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForTimeout(1500);
+      return [x === 22 && inCloud() === 22, JSON.stringify([x, inCloud()])];
+    });
+  }
+  srv.close();
+  return failed;
+}
+/* a layer's thickness typed in the coating designer's table */
+async function filmSet(p, x) {
+  const f = p.getByLabel('Layer 1 thickness (nm)').first();
+  await f.fill(String(x)); await f.press('Enter');
+}
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const pw = await import('playwright').catch(async () => (await import('node:module')).createRequire(import.meta.url)('playwright'));
+  const b = await pw.chromium.launch(), failed = await cloudApps(b, arg('app'));
+  await b.close(); console.log(failed ? failed + ' failed' : 'all passed'); process.exit(failed ? 1 : 0);
+}

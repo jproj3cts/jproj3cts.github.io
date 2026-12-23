@@ -33,6 +33,9 @@ export async function route(page, opts = {}) {
       if (b.editing && b.editing.id !== 'u1' && !take) return j({ held: false, editing: b.editing, version: b.version });
       b.editing = { id: 'u1', name: 'Jo Kelly' }; return j({ held: true, editing: b.editing, version: b.version });
     }
+    // the versions kept in its history
+    mm = p.match(/^\/v1\/benches\/(\w+)\/versions$/);
+    if (mm) return j({ versions: Object.entries(benches[mm[1]].kept || {}).map(([v, k]) => ({ version: +v, label: k.label })) });
     mm = p.match(/^\/v1\/benches\/(\w+)\/thumb$/);
     if (mm) return j({ thumb: '/t' });
     mm = p.match(/^\/v1\/benches\/(\w+)$/);
@@ -42,7 +45,10 @@ export async function route(page, opts = {}) {
       if (!opts.pro) return j({ error: { message: 'Needs JEKrayPro' } }, 402);
       if (b.editing && b.editing.id !== 'u1') return j({ error: { code: 'locked', message: 'editing', editing: b.editing } }, 423);
       if (v !== b.version) return j({ error: { code: 'conflict', message: 'newer', version: b.version } }, 409);
-      b.version++; return j({ id: b.id, name: b.name, version: b.version });
+      const body = bodies.at(-1);
+      b.version++; b.content = body.content; if (body.name !== undefined) b.name = body.name;
+      if (body.checkpoint) (b.kept || (b.kept = {}))[b.version] = { label: body.label || null, content: body.content };
+      return j({ id: b.id, name: b.name, version: b.version });
     }
     if (mm) { const b = benches[mm[1]]; return b ? j(b) : j({ error: { message: 'not found' } }, 404); }
     return j({ ok: true });

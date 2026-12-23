@@ -3,8 +3,7 @@ import { hooks } from '../../../jekray/src/core/hooks.js';
 import { track } from '../../../jekray/src/io/usage.js';
 import { account, accountShown, accountsOn, authOutcome, showSubscribe, signInRow, wireAccount } from '../../../jekray/src/io/account.js';
 import { h } from '../../../jekray/src/ui/dom.js';
-import { ION_STORE_KEY } from '../core/units.js';
-import { serialize } from '../state/elements.js';
+import { keepWorkNow } from './open.js';
 import { toast } from '../ui/actions.js';
 
 /* ==========================================================================
@@ -45,7 +44,7 @@ export function wireIonAccount() {
     usageTier: () => (!account ? 'anon' : proActive() ? 'pro' : 'free'),
     tasterLeft: () => null, tasterUse: () => false,
     // the bench kept in this browser before the page leaves to sign in or pay
-    keepWork: () => { if (!EMBED) try { localStorage.setItem(ION_STORE_KEY, JSON.stringify(serialize())); } catch (err) { /* the last autosave stands */ } },
+    keepWork: () => { if (!EMBED) keepWorkNow(true); },
     // the menu in the bar, its icons drawn (JEKion's set); the More menu's line names it
     accountMenu: rows => { const menu = document.getElementById('acctMenu'); if (!menu) return; menu.replaceChildren(...rows); hooks.ionMenuIcons(menu); },
     // signed out, the way to the plans (JEKion has no Get Pro in its bar)

@@ -32,7 +32,7 @@ The button beside the sort order turns the cards into a table, a column each for
 
 A bench's **⋯** menu gives:
 
-- **History**: its versions, newest first, with the forks made from it drawn as branches. Open a copy of any version, **Compare** two versions item by item, **Fork from here**, or **Restore** one. A fork's history has **Merge this fork into it** and **Bring its changes in**: the merge is worked out item by item, any clash chosen by hand, and saved as a new version of the bench it goes into, the version before kept to come back to.
+- **History**: its versions, newest first, with the forks made from it drawn as branches. Open a copy of any version, **Compare** two versions item by item, **Fork from here**, or **Restore** one. A version is kept when you choose Save to cloud, about every ten minutes as a bench saves itself, and whenever one is saved over another from a different tab, computer or person: that one is put in the history first, under who saved it. The saves in between are not kept, so the numbers can skip. A fork's history has **Merge this fork into it** and **Bring its changes in**: the merge is worked out item by item, any clash chosen by hand, and saved as a new version of the bench it goes into, the version before kept to come back to.
 - **Fork**, **Copy to** another workspace, **Rename**, **Move to** a folder, and **Delete** (to the Bin for 30 days, where **Restore** brings it back).
 
 **My links** lists the short share links you made, how often each was opened, and lets you copy or delete one.

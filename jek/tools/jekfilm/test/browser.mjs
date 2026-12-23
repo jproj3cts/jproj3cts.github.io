@@ -169,11 +169,12 @@ export async function check(pw, base, shots) {
       ok('Edited, then Ctrl+S: saved to the cloud as a version, with three layers', dirty === 'In the cloud, not saved yet' && put && put.checkpoint && JSON.parse(put.content).layers.length === 3 && saved.version === 4 && !saved.dirty, JSON.stringify([dirty, put && put.checkpoint, saved]));
       ok('Its picture sent for JEKsuite', api.calls.includes('PUT /v1/benches/c1/thumb'), api.calls.join(' '));
       // a newer version saved elsewhere: the person chooses
-      api.benches.c1.version = 9;
+      api.benches.c1.version = 9; api.benches.c1.content = JSON.stringify(Object.assign(JSON.parse(api.benches.c1.content), { layers: [{ n: 1.38, d: 111 }] }));
       await p.click('#filmAddLayer'); await p.keyboard.press('Control+s'); await p.waitForTimeout(400);
       ok('Saved elsewhere since: asked which to keep', await p.evaluate(() => !!document.querySelector('#filmConflict[open]')), 'no dialog');
-      await p.evaluate(() => [...document.querySelectorAll('#filmConflict button')].find(x => x.textContent === 'Keep mine').click()); await p.waitForTimeout(400);
-      ok('Keep mine: saved over theirs', await p.evaluate(() => window.JEKfilm.link().version) === 10, 'version ' + await p.evaluate(() => window.JEKfilm.link().version));
+      await p.evaluate(() => [...document.querySelectorAll('#filmConflict button')].find(x => x.textContent === 'Save mine over it').click()); await p.waitForTimeout(400);
+      const keptThere = Object.values(api.benches.c1.kept || {}).some(k => JSON.parse(k.content).layers[0].d === 111 && /another tab/.test(k.label || ''));
+      ok('Saved over it: the other is in the history first, under its label, and this one on top', keptThere && await p.evaluate(() => window.JEKfilm.link().version) === 11, 'version ' + await p.evaluate(() => window.JEKfilm.link().version));
       // a new coating, saved into a folder
       await p.click('#btnFile'); await p.click('#btnNew'); await p.waitForTimeout(100);
       await p.click('#btnFile'); await p.click('#btnCloudSave');

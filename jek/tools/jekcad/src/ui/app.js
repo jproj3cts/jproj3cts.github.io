@@ -1,5 +1,6 @@
 import { hooks } from '../../../jekray/src/core/hooks.js';
 import { h } from '../../../jekray/src/ui/dom.js';
+import { placeSplit, placeStep } from '../../../jekray/src/core/bench-place.js';
 import { acctWhy, keepHere } from '../../../jekray/src/ui/pro.js';
 import { appliedCount, fileData, normFile } from '../core/doc.js';
 import { carryRegions } from '../core/sketch-tools.js';
@@ -53,13 +54,22 @@ export function emit(ev, x) { for (const fn of BUS[ev] || []) { try { fn(x); } c
 /* ---------- undo and redo: whole documents, as JSON ---------- */
 const HISTORY_MAX = 200;
 export function checkpoint() {
-  app.history.push(JSON.stringify(app.file));
+  app.history.push(placeStep(JSON.stringify(app.file)));
   if (app.history.length > HISTORY_MAX) app.history.shift();
   app.future.length = 0;
   emit('history');
 }
-export function undo() { if (!app.history.length) return false; app.future.push(JSON.stringify(app.file)); setFile(JSON.parse(app.history.pop()), true); afterHistory(); return true; }
-export function redo() { if (!app.future.length) return false; app.history.push(JSON.stringify(app.file)); setFile(JSON.parse(app.future.pop()), true); afterHistory(); return true; }
+function stepTo(from, onto) {
+  if (!from.length) return false;
+  const text = fileText(), name = app.file.name, s = placeSplit(from.pop());
+  onto.push(placeStep(JSON.stringify(app.file)));
+  setFile(JSON.parse(s.json), true);
+  if (hooks.cadBack) hooks.cadBack(s.at, text, name);          // (what came back may be another document, with its own cloud link)
+  afterHistory();
+  return true;
+}
+export function undo() { return stepTo(app.history, app.future); }
+export function redo() { return stepTo(app.future, app.history); }
 function afterHistory() { app.sel = []; emit('tab'); if (app.picked && !app.doc.features.some(f => f.id === app.picked)) app.picked = null; emit('history'); emit('sel'); changed(); }
 /* the document changed: kept (autosave), told about, and regenerated soon */
 export function changed(opts) {
@@ -110,11 +120,14 @@ export async function regenNow() {
 export const applied = () => appliedCount(app.doc);
 /* ---------- the toast ---------- */
 let toastTimer = null;
-export function toast(msg, bad) {
+/* action: { label, fn }, a button beside the words */
+export function toast(msg, bad, action) {
   const t = document.getElementById('toast');
   if (!t) return;
-  t.textContent = msg; t.classList.toggle('bad', !!bad); t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), bad ? 6000 : 3000);
+  t.textContent = msg;
+  if (action) t.append(' ', h('button', { type: 'button', class: 'rt-link rt-toastact', onclick: () => { t.classList.remove('show', 'act'); action.fn(); } }, action.label));
+  t.classList.toggle('act', !!action); t.classList.toggle('bad', !!bad); t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : bad ? 6000 : 3000);
 }
 export function setStatus(text) { const s = document.getElementById('status'); if (s) s.textContent = text || ''; }
 /* ---------- a file to save ---------- */
@@ -143,7 +156,7 @@ export function wireMenus() {
 }
 /* the icons, drawn in front of each [data-icon] */
 export const CAD_ICONS = {
-  balloon: 'M13.5 6a3.5 3.5 0 1 1 -7 0a3.5 3.5 0 1 1 7 0Z M7.6 8.4L2.5 13.5',
+  history: 'M2.5 5.5A6 6 0 1 1 2 8.5 M2 2.5V5.5H5 M8 5V8.5L10.5 10', balloon: 'M13.5 6a3.5 3.5 0 1 1 -7 0a3.5 3.5 0 1 1 7 0Z M7.6 8.4L2.5 13.5',
   new: 'M4 1.5h5.5L12.5 4.5V14.5H4Z M9.5 1.5V4.5H12.5', open: 'M1.5 4.5V13.5H13L14.5 7.5H4L2.5 13 M1.5 4.5V2.5H6L7.5 4H12.5V7.5', save: 'M2.5 2.5H11L13.5 5V13.5H2.5Z M5 2.5V6H10V2.5 M5 13.5V9.5H11V13.5',
   export: 'M8 1.5V10 M5 7L8 10L11 7 M2.5 11V14H13.5V11', import: 'M8 10V1.5 M5 4.5L8 1.5L11 4.5 M2.5 11V14H13.5V11', undo: 'M5.5 3.5L2.5 6.5L5.5 9.5 M2.5 6.5H10Q13.5 6.5 13.5 10Q13.5 13.5 10 13.5H6', redo: 'M10.5 3.5L13.5 6.5L10.5 9.5 M13.5 6.5H6Q2.5 6.5 2.5 10Q2.5 13.5 6 13.5H10',
   angle: 'M2 14H14 M2 14L11 3 M8 14A6 6 0 0 0 6.2 9.6', detail: 'M6.5 6.5m-4.5 0a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0 M10 10L14 14', section: 'M2 2H14V14H2Z M8 1V15 M4 4L8 8 M4 8L8 12 M4 12L6 14',

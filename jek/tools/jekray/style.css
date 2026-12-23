@@ -1048,6 +1048,7 @@
   .rt-snaps .when { min-width: 8.5rem; font-variant-numeric: tabular-nums; color: var(--jek-ink-soft); }
   .rt-snaps .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rt-snaps .what small { color: var(--jek-ink-soft); }
+  .rt-snaps .what .how { display: block; overflow: hidden; text-overflow: ellipsis; }
   .rt-snaps p { margin: 0.8rem !important; }
   /* My benches: a page over the tool, with places down the left and the benches as cards */
   .rt-home { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--jek-well); color: var(--jek-ink); font-family: var(--jek-sans); text-align: left; }

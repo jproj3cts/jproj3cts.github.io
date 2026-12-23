@@ -8,7 +8,6 @@ import { film } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { filmSignIn } from './film-account.js';
 import { filmAutosave, openFilmData } from './files.js';
-import { setFilmLink } from './cloud.js';
 
 /* ==========================================================================
    A coating shared as a link, as JEKray and JEKion share benches: the coating deflated and written after #p= ('f', or
@@ -75,7 +74,7 @@ export async function openFilmHash(hash) {
   try {
     const d = await readFilmHash(hash);
     if (!openFilmData(d)) return false;
-    setFilmLink(null); filmAutosave();
+    filmAutosave();
     if (!EMBED) toast('Opened the shared coating. Undo brings yours back.');
     track('import', 'film-link');
     return true;

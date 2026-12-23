@@ -1,18 +1,20 @@
 import { meshMark } from '../core/stl.js';
 import { hooks } from '../core/hooks.js';
-import { LOCKED, clamp } from '../core/constants.js';
+import { LOCKED, clamp, cloud } from '../core/constants.js';
+import { placeNow } from '../core/bench-place.js';
+import { saver } from '../io/cloud.js';
 import { allFibres, allParts, dropParts, extraSel, future, history, partitionParts, project, selectOne, selectedId, setFuture } from '../state/project.js';
 import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { requestRender } from './render.js';
-import { pauseAll, restParts, sweepsCarry } from './sweeps.js';
+import { benchToSave, pauseAll, restParts, sweepsCarry } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
 import { h } from './dom.js';
 import { nameInput } from './tours.js';
 import { changed, markUnsaved, updateUndoButtons } from './actions.js';
-import { scheduleSave } from '../io/autosave.js';
+import { keepSnapshot, scheduleSave } from '../io/autosave.js';
 import { benchEdited } from '../io/nudges.js';
 import { studiesFor, studiesOf } from '../engines/data-export.js';
 
@@ -144,7 +146,7 @@ const meshOut = (k, v) => { if (k !== 'mesh' || !v || typeof v.data !== 'string'
    step) by the step before another bench takes this one's place, so Undo brings back the bench whole; an ordinary step
    leaves them out, and Undo of it leaves them as they are. */
 const WHOLE = ['name', 'uid', 'snap', 'maxBounces', 'ghosts', 'light', 'library', 'cavityLock', 'notes', 'labelMm', 'labelFixed', 'labelPx', 'style', 'mods'];
-const wholeOf = () => ({ set: Object.fromEntries(WHOLE.filter(k => project[k] !== undefined).map(k => [k, project[k]])), tab: project.tab, views: project.benches.map(b => [b.id, b.view]) });
+const wholeOf = () => ({ at: placeNow(), set: Object.fromEntries(WHOLE.filter(k => project[k] !== undefined).map(k => [k, project[k]])), tab: project.tab, views: project.benches.map(b => [b.id, b.view]) });
 const isWhole = step => step.startsWith('{"whole":');
 /* (a setting a sweep is moving is kept as it was before the sweep began; now: as it stands at this step, for what is
    worked out from the bench on show) */
@@ -185,7 +187,7 @@ function restore(str) {
    where they still apply; or, when the script loaded a bench of its own (whole), that bench as loaded */
 export function adoptBench(data, whole) {
   checkpoint(false, whole);
-  if (whole) { loadProject(data); selectOne(null); }
+  if (whole) { keepSnapshot('Before a script\u2019s bench'); const text = JSON.stringify(benchToSave()), name = project.name; loadProject(data); selectOne(null); saver.leave(text, name); }
   else restore(JSON.stringify({ e: data.elements, b: data.benches, f: data.fibres, m: data.measures, a: data.assemblies || [], j: normMates(data.mates, data.elements || []) }));
   if (selectedId && !getEl(selectedId)) selectOne(null);
   for (const id of [...extraSel]) if (!getEl(id)) extraSel.delete(id);
@@ -263,12 +265,21 @@ export function dropStep(before, ahead) {
   return true;
 }
 
+/* the bench as a step has it. When the step is another bench's (one opened over this, undone), it comes back with its own
+   cloud link, and the last changes to this one go up to its own copy (core/bench-place.js) */
+function goBack(step) {
+  const whole = isWhole(step) ? JSON.parse(step).whole : null, was = whole && cloud, text = was && whole.at !== placeNow() ? JSON.stringify(benchToSave()) : '', name = project.name;
+  if (text) keepSnapshot('Before Undo');
+  pauseAll();
+  restore(step);
+  if (text) saver.sendLeft(was, text, name);
+  if (whole) saver.backTo(whole.at);
+}
 export function undo() {
   if (!history.length) return;
   const step = history.pop();
   future.push(snapshot(isWhole(step)));          // (before the sweeps stop: what they move, as it was before them)
-  pauseAll();
-  restore(step);
+  goBack(step);
   if (selectedId && !getEl(selectedId)) selectOne(null);
   changed(true);
 }
@@ -277,8 +288,7 @@ export function redo() {
   if (!future.length) return;
   const step = future.pop();
   history.push(snapshot(isWhole(step)));
-  pauseAll();
-  restore(step);
+  goBack(step);
   if (selectedId && !getEl(selectedId)) selectOne(null);
   changed(true);
 }

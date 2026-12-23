@@ -1,12 +1,15 @@
 import { PAGE_FORMAT, cloud, setCloud } from '../core/constants.js';
-import { project, setProject, selectOne } from '../state/project.js';
+import { future, history, project, selectOne, setFuture, setProject } from '../state/project.js';
 import { loadProject } from '../state/elements.js';
 import { traceScene } from '../engines/trace.js';
-import { keepSnapshot } from '../io/autosave.js';
-import { cloudLink } from '../io/cloud.js';
+import { cloudLink, saver } from '../io/cloud.js';
+import { benchToSave } from './sweeps.js';
+import { autosaveNow, keepSnapshot, saveTimer } from '../io/autosave.js';
+import { placeBack, placeNew, placeNow } from '../core/bench-place.js';
+import { checkpoint, renderBenchTabs } from './tabs.js';
+import { updateUndoButtons } from './actions.js';
 import { requestRender } from './render.js';
 import { renderPanel } from './panel.js';
-import { renderBenchTabs } from './tabs.js';
 import { nameInput } from './tours.js';
 import { h } from './dom.js';
 
@@ -18,10 +21,17 @@ import { h } from './dom.js';
    ========================================================================== */
 let held = null;
 export const benchIsOpening = () => !!held;
-export function benchOpening(label) {
+/* the link of the bench put aside, or the one given */
+export const heldLink = link => (held ? held.cloud : link);
+/* arriving: the page comes up on it, so there is nothing yet to undo */
+export function benchOpening(label, arriving) {
   if (held || !project) return;
-  if (project.elements.length) keepSnapshot('Before opening ' + (label || 'a bench'), true);
-  held = { project, cloud, name: nameInput.value };
+  if (saveTimer) autosaveNow();
+  if (project.elements.length) keepSnapshot('Before opening ' + (label || 'a bench'));
+  held = { project, cloud, name: nameInput.value, place: placeNow(), future: future.slice(), text: cloud && cloud.dirty ? JSON.stringify(benchToSave()) : null };
+  held.step = !arriving && project.elements.length > 0;
+  if (held.step) checkpoint(true);
+  placeNew(cloud);
   setCloud(null);                                          // (in memory only: the link kept for a reload stays as it was)
   loadProject({ format: PAGE_FORMAT, version: 1, name: label || 'Opening\u2026', elements: [] });
   held.blank = project;
@@ -36,13 +46,17 @@ export function benchOpened() {
   shown(null);
   // nothing came in its place (the open failed, or went to another app): the bench that was here, as it was
   if (project === was.blank) {
-    setProject(was.project); setCloud(was.cloud);
+    setProject(was.project); setCloud(was.cloud); placeBack(was.place, null);
+    if (was.step) { history.pop(); setFuture(was.future); updateUndoButtons(); }
     nameInput.value = was.name;
     renderBenchTabs(); renderPanel(); traceScene(); requestRender();
   }
-  // another bench came, not linked to the cloud (a share link): the old link let go of properly now (its lease, and the
-  // link kept for a reload), as opening a file does
-  else if (!cloud && was.cloud) { setCloud(was.cloud); cloudLink(null); }
+  // another bench came: the last changes to the one that was here go up to its own cloud copy. Not linked itself (a share
+  // link), the old link is let go of properly now (its lease, and the link kept for a reload), as opening a file does
+  else {
+    if (was.text) saver.sendLeft(was.cloud, was.text, was.name);
+    if (!cloud && was.cloud) { setCloud(was.cloud); cloudLink(null); }
+  }
 }
 /* the loading bar, over the middle of the empty bench */
 function shown(label) {

@@ -1,6 +1,7 @@
 [
   "../../jekray/src/core/constants.js",
   "../../jekray/src/core/hooks.js",
+  "../../jekray/src/core/bench-place.js",
   "../../jekray/src/core/numeric.js",
   "../../jekray/src/core/metals.js",
   "../../jekray/src/core/coatings.js",
@@ -18,6 +19,8 @@
   "core/film-field.js",
   "../../jekray/src/io/usage.js",
   "../../jekray/src/ui/dom.js",
+  "../../jekray/src/io/cloud-save.js",
+  "../../jekray/src/io/earlier.js",
   "../../jekray/src/ui/pro.js",
   "../../jekray/src/io/account.js",
   "ui/bar.js",

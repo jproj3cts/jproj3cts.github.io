@@ -20220,6 +20220,26 @@ const TESTS = [
       return ok ? 1 : 0;
     }),
   },
+  {
+    name: 'A scan whose steps are wider apart than a cavity’s resonance says so, and how many steps would show it; one of a cavity kept on resonance says that',
+    why: 'the Fabry-Perot example (633 nm, finesse 568.6), its end mirror scanned over 1 µm in 41 steps: each step is 25 nm, and a resonance is λ/2F = 0.56 nm of the mirror wide. As built, the words under the plot give both; kept on resonance they say it is; over 2 nm in 41 steps they say neither. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      for (const [lock, span] of [['built', 1e-3], ['lock', 1e-3], ['built', 2e-6]]) {
+        J.load(JSON.parse(getDemo('fabry-perot'))); J.trace(); J.setCavityLock(lock);
+        const M = J.byName('End mirror'), x = M.x; M.sweeps = { x: { min: x, max: x + span, freq: 0.5, phase: 0, wave: 'triangle' } };
+        J.select(null); D.getElementById('btnScan').click(); await wait(100);
+        const st = D.getElementById('scanN'); if (st) { st.value = '41'; st.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); }
+        D.getElementById('scanRun').click();
+        for (let i = 0; i < 600 && !/steps of/.test(D.getElementById('scanResult').textContent); i++) await wait(25);
+        out.push(D.getElementById('scanResult').textContent); D.getElementById('sweepsClose').click();
+      }
+      const ok = /steps are 25 nm apart and a resonance of Cavity A is 0\.5\d* nm wide/.test(out[0]) && /kept on resonance/.test(out[1]) && !/resonance/.test(out[2]) && /steps of/.test(out[2]);
+      if (!ok) console.log('scan and resonance', JSON.stringify(out));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

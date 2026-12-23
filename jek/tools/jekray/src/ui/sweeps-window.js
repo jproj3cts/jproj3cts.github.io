@@ -56,7 +56,7 @@ function swIcon(name) { const s = document.createElementNS('http://www.w3.org/20
 /* what is being worked out, under the dock's head on every tab (folded too): a study (Scan, Optimise, Tolerance), with
    its Stop, or the field rendered for a sweep's steps where its own row, which says so, is not in view (a strip above the
    rows would push them from under the mouse as Play is pressed); the tab whose study it is marked with a dot */
-function swBusyNow() {
+export function swBusyNow() {
   const box = document.getElementById('swBusy'), dock = swDock();
   if (!box || dock.hidden) return;
   const j = studyJob, onRow = dock.dataset.tab === 'play' && !dock.classList.contains('rt-folded');

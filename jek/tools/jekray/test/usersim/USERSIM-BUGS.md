@@ -2088,7 +2088,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 
 - Reproduce: 
 - Proposed: a line saying why there is no first-order figure. A collision warning is the owner's choice.
-- Seen again: 23 Dec 2026, on e77cd4d7, found while checking D8E: with a polariser, a rotator and a flat mirror only, the row reads “none: Source 1 stops the light along the source’s axis” (the mirror sends it back). With no lens on the bench no row is wanted.
+- Seen again: 23 Dec 2026, on e77cd4d7, found while checking D8E: with a polariser, a rotator and a flat mirror only, the row reads “none: Source 1 stops the light along the source’s axis” (the mirror sends it back). With no lens on the bench no row is wanted. Fixed in 7313759c.
 
 ## US-188: An export from an empty bench is saved without a word, and Data asks for a tick that cannot be made
 - Status: fixed in 0f99d3bd
@@ -2180,7 +2180,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: 
 - Proposed: one line each.
 - Seen again: 23 Dec 2026, B7S result, degree of polarisation 1.983e-14%.
-- Seen again: 23 Dec 2026, D10S: a filter reads “3.971e-49 % of 1064 nm gets through”.
+- Seen again: 23 Dec 2026, D10S: a filter reads “3.971e-49 % of 1064 nm gets through”. Fixed in 50462bad (under 1e-10% is said so, and a share that is rounding alone reads 0%); the Diffraction tab’s degree of polarisation, the same fault, in e5e5ef50.
 
 ## US-197: Forking a cloud bench fails with "jsonBody is not defined", and nobody is told who else is editing
 - Status: fixed on `qa-campaign` (on `main` until that is merged)
@@ -2523,7 +2523,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: use blockedFrom for the label. For the figure, weight each ray of an even disc by the area it stands for, or say how many rays it is counted from.
 
 ## US-231: In Gaussian beams a rotator's 5 mm aperture lets light past on the way back that went through on the way out
-- Status: open
+- Status: open, for the owner: it needs the choice of a housing. Left as it was
 - Kind: bug, high
 - Area: likely engines/trace.js (the "split" child a clipped thin part makes: each pass takes a fresh share of a whole Gaussian); parts/faraday.js (5 mm, no body round it)
 - Found: visits D8E 3, 5, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2533,7 +2533,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the owner's physics choice. Give the rotator a housing that absorbs outside its aperture (as a real one), and/or keep track that light inside an aperture stays inside at the same aperture; meanwhile a clipping line on the part, as a lens has.
 
 ## US-232: After a polariser, half of an unpolarised source's light is not drawn at all
-- Status: open
+- Status: fixed in 0e3a585f. The cause was that the bench never drew the second half of an unpolarised source’s light, past a polariser or off a polarising cube
 - Kind: bug, medium (D8E read it as everything blocked)
 - Area: jek/tools/jekray/src/ui/render.js:567-571 (drawBeams adds the envelope's key to `done` before the `faint` test; the key has no power in it)
 - Found: visits D8E 1, 2, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2543,7 +2543,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: add to `done` only what is drawn (move the add below the faint test). (pictures: c4-whole/d8-unpol.png, d8-s.png)
 
 ## US-233: Light under the power floor reads exactly 0 on a detector and in a scan, with nothing said there
-- Status: open
+- Status: fixed in f000b1fd and 8f8a6e03: the line under the name, the Readout and the scan’s caption name the power floor. The default floor is unchanged (the owner’s choice)
 - Kind: usability, medium
 - Area: Bench settings' power floor (0.1% of the source); ui/readouts.js detector rows; ui/tours.js scan caption
 - Found: visits D8E 4, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2553,7 +2553,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: say "below the power floor" on a detector or screen that lost light to it, and in the scan's caption. A lower default floor is the owner's choice.
 
 ## US-234: Fibre and on-chip photodiodes cannot be scanned, optimised or exported as readouts
-- Status: open
+- Status: fixed in e11fabab
 - Kind: bug, medium (two testers gave up on the curve the task asked for)
 - Area: jek/tools/jekray/src/ui/optimise.js:173-176 (measurable: screen, detector, ccd, fibre, mirror, stop, lens; not fcomp pd or pic pd); engines/data-export.js:50 (readoutParts, the same gap)
 - Found: visits D13S 3, 4; D17E 6, 7, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2563,7 +2563,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: add them to measurable and readoutParts with power, current and voltage measures; an empty list should say why. (picture: c4-whole/d13-scan.png)
 
 ## US-235: The Bench panel says no light crosses a tab whose light is in fibre or on a chip
-- Status: open
+- Status: fixed in 7313759c
 - Kind: bug, medium
 - Area: jek/tools/jekray/src/ui/readouts.js:132 (counts free-space rays and beams only)
 - Found: visits D13S 6, D17E 12, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2573,7 +2573,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: leave the line out when the fibre network or a chip on the tab carries light.
 
 ## US-236: The chip spectrum's Peaks and Spacing are bumps of the grating envelope, not the ring's dips
-- Status: open
+- Status: fixed in 285550c6
 - Kind: bug, high (wrong number beside the right one)
 - Area: jek/tools/jekray/src/engines/pic.js:400-401 (dips or peaks, whichever has the larger total depth in dB), and linesGen's mean spacing
 - Found: visits D17E 5, 8, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2583,7 +2583,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: find lines against the slow envelope (divide out the ports' coupler response, or take the narrow features), and give a spacing only between lines of one kind and like width.
 
 ## US-237: The first fibre or circuit part on a bench fills the screen at the free-space zoom
-- Status: open
+- Status: fixed in 54e8bee3
 - Kind: usability, medium
 - Area: ui/experimental.js addPart (the view is kept)
 - Found: visits D15S 1, D17E 3, D13S 1 (coupler ports 8 px apart once everything fits), 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2593,7 +2593,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: on a bench with nothing else of its size, zoom out to fit on adding. The parts' drawn sizes are the owner's choice.
 
 ## US-238: Circuit ports have no name at the zoom where the instruments fit, and no tooltip
-- Status: open
+- Status: fixed in 0efdfe99
 - Kind: usability, low
 - Area: jek/tools/jekray/src/ui/elec.js:411 (names only above 2.2 px/mm)
 - Found: visits D15S 2, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2603,7 +2603,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a hover label for any port (fibre and chip ports too).
 
 ## US-239: The oscilloscope's chosen measurements show nowhere in 2D
-- Status: open
+- Status: fixed in 5bb414ad
 - Kind: usability, medium (D15S opened 3D and zoomed about ten notches to read four numbers)
 - Area: engines/elec.js:94-97 ("Measurements: Off / On its screen", a setting apart from Measurement 1-4); ui/elec.js scope panel
 - Found: visits D15S 4, 5, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2613,7 +2613,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: list them under Traces; choosing one should switch them on.
 
 ## US-240: The scope's second channel is scaled on its own, labelled over the traces, and its zero reads -157.5 nV
-- Status: open
+- Status: fixed in 56a52c14
 - Kind: bug, low
 - Area: ui/instruments.js:300 and ui/elec.js:384 on (drawScope)
 - Found: visits D15S 7, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2633,7 +2633,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: owner's choice; a "gain and phase from input" row on filters and amplifiers would answer the question asked.
 
 ## US-242: The crystal reads "Fundamental 0 mW" when the light arrives in the other polarisation
-- Status: open
+- Status: fixed in e07915c1 and 8f8a6e03
 - Kind: usability, medium
 - Area: the crystal's readout (ui/readouts.js, nlc)
 - Found: visits D10S 2, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2643,7 +2643,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: show the power arriving and say why none converts, and say "no poling period set" beside the best period it already gives.
 
 ## US-243: A fibre stretcher's phase sweep starts at 0 to 1 degree
-- Status: open
+- Status: fixed in 042ce6b4
 - Kind: usability, low
 - Area: ui/sweeps.js:72 (spans has no "phase"; the same class as US-195, fixed for spin only)
 - Found: visits D13S 2, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2653,7 +2653,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: phase 0 to 360, for every part with a phase in degrees.
 
 ## US-244: A beam gives no radius or waist when clicked
-- Status: open
+- Status: open, for the owner. Left as it was
 - Kind: usability, low
 - Area: ui/pointer.js, the bench's context menu (a beam is not a thing that can be picked)
 - Found: visits D10S 3, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2663,7 +2663,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a small reading on hover or click in Gaussian beams. Whether beams are things to click is the owner's choice.
 
 ## US-245: A plot's axis title takes the tick labels' row, leaving part of the axis without numbers
-- Status: open
+- Status: fixed in 6fca08fb
 - Kind: usability, low
 - Area: ui/plots.js:87-97 (labels that would meet the title are dropped)
 - Found: visits D8E 6, C6S 7, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2673,7 +2673,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a second row for the title.
 
 ## US-246: Across + on a radial profile zooms about the middle and loses the peak
-- Status: open
+- Status: fixed in 8a123929
 - Kind: usability, low
 - Area: ui/plots.js:312-313 (zoomAxis at 0.5)
 - Found: visits C6S 5, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2683,7 +2683,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: zoom about the left end where the axis starts at 0, as Up does with yFromBase.
 
 ## US-247: The logarithmic map says nowhere that it is logarithmic, and 60 dB is another setting elsewhere
-- Status: open
+- Status: fixed in c011a2d1
 - Kind: usability, low
 - Area: ui/plots.js:357 (Map scale: Linear, 30 dB) and ui/panel-cavity.js:369 (Field intensity: Linear, 30, 60 dB, the bench's field)
 - Found: visits C6S 7, 8, 9, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2693,7 +2693,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a small colour bar with its dB; add 60 dB to Map scale.
 
 ## US-248: Searching Add for a chip part says no part matches, when it is behind an experimental switch
-- Status: open
+- Status: open, for the owner. Left as it was
 - Kind: usability, medium (about a dozen actions)
 - Area: ui/rail.js Add search
 - Found: visits D17E 1, 2, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2703,7 +2703,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the line under an empty search. Whether to name unreleased features is the owner's choice.
 
 ## US-249: A grating coupler's spectrum opens from its fibre port to the same port
-- Status: open
+- Status: fixed in c601b10c
 - Kind: bug, low
 - Area: jek/tools/jekray/src/ui/pic.js:96 (picTo falls to the first of outs when there is no photodiode on the chip)
 - Found: visits D17E 4, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2713,7 +2713,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the default To must differ from From.
 
 ## US-250: The chip spectrum's span is back to 20 nm after a reload
-- Status: open
+- Status: fixed in c601b10c
 - Kind: usability, low
 - Area: ui/pic.js:98-99 (vs(el), kept for the visit only)
 - Found: visits D17E 11, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker

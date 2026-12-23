@@ -20257,6 +20257,35 @@ const TESTS = [
       } finally { J.sweepPause(); }
     },
   },
+  {
+    name: 'While a sweep plays its panels and the bench show the same step, drawn once a frame',
+    why: 'a lens swept in x in Gaussian beams, its panel open, 40 frames each looked at once painted: the X in the panel is where the bench was last drawn with it in every one (the bench was drawn a frame after the panel), and no frame is drawn twice. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin();
+      J.load({ format: 'jekray', version: 1, light: LM.gauss, elements: [src({ id: 'S', gauss: true, w0: 1 }), bk7Lens({ id: 'L', name: 'L', sweeps: { x: { min: -10, max: 10, freq: 1, phase: 0, wave: 'triangle', steps: 30 } } }), screen({ id: 'D' })] });
+      J.select('L');
+      const x = () => [...rigDoc().querySelectorAll('#panel input')].find(i => /^X\b/.test((i.labels && i.labels[0] || {}).textContent || ''));
+      // (where the lens was as the bench was last drawn: each drawing begins by setting the canvas's transform)
+      const cv = rigDoc().getElementById('bench').getContext('2d'), st = cv.setTransform; let drawnX = null;
+      cv.setTransform = function (...a) { drawnX = +J.byName('L').x; return st.apply(this, a); };
+      try {
+        await J.sweepPlay('L', 'x');
+        await new Promise(r => setTimeout(r, 300));
+        let apart = 0, twice = 0, moved = new Set();
+        for (let k = 0; k < 40; k++) {
+          const n0 = J.sweepHold().drawn;
+          await new Promise(r => { const ch = new W.MessageChannel(); W.requestAnimationFrame(() => { ch.port1.onmessage = () => r(); ch.port2.postMessage(0); }); });
+          const shown = Number(x().value); moved.add(shown);
+          if (drawnX === null || Math.abs(shown - drawnX) > 0.006) apart++;
+          if (J.sweepHold().drawn - n0 > 1) twice++;
+        }
+        const ok = apart === 0 && twice === 0 && moved.size > 5;
+        if (!ok) console.log('sweep in step', JSON.stringify({ apart, twice, places: moved.size, drawnX }));
+        return ok ? 1 : 0;
+      } finally { delete cv.setTransform; J.sweepPause(); J.select(null); }
+    },
+  },
 ];
 /* ---------- Lasers, cells and fibre benches ---------- */
 const rigJ = () => document.getElementById('rig').contentWindow.JEKray;

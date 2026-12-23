@@ -184,11 +184,16 @@ export const sy = y => H / 2 - (y - V().cy) * V().scale;
 export const wx = px => V().cx + (px - W / 2) / V().scale;
 export const wy = py => V().cy - (py - H / 2) / V().scale;
 
-let renderQueued = false;
+let renderQueued = 0;                      // the frame asked for, 0 with none
 export function requestRender() {
   if (renderQueued) return;
-  renderQueued = true;
-  requestAnimationFrame(() => { renderQueued = false; render(); });
+  renderQueued = requestAnimationFrame(() => { renderQueued = 0; render(); });
+}
+/* drawn in the frame it is called from (a sweep's step: its panels, readings and bench together), and not again for a
+   drawing already asked for */
+export function renderNow() {
+  if (renderQueued) { cancelAnimationFrame(renderQueued); renderQueued = 0; }
+  render();
 }
 
 /* ---------- The theme ----------

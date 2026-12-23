@@ -17573,6 +17573,7 @@ const TESTS = [
       const shot = () => { const k = cv.width / R.width, q = at(40, -20); return cv.getContext('2d').getImageData((q.clientX - R.left - 20) * k, (q.clientY - R.top - 20) * k, 40 * k, 40 * k).data.join(); };
       const bare = shot(), n = () => J.serialize().elements.length;
       D.getElementById('btnAddPart').click();
+      { const t = [...D.querySelectorAll('#picker button')].find(b => b.textContent.trim() === 'Free space'); if (t) t.click(); }        // (Add opens on the tab last used)
       const tile = D.querySelector('#picker [data-add="lens"]'), dt = new W.DataTransfer();
       send(tile, 'dragstart', dt, {}); await frames();
       send(stage, 'dragenter', dt, at(40, -20)); send(stage, 'dragover', dt, at(40, -20)); await frames();
@@ -17606,6 +17607,7 @@ const TESTS = [
       const W = rigWin(), D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), pick = D.getElementById('picker');
       J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [] });
       D.getElementById('btnAddPart').click();
+      { const t = [...D.querySelectorAll('#picker button')].find(b => b.textContent.trim() === 'Free space'); if (t) t.click(); }        // (Add opens on the tab last used)
       const tile = pick.querySelector('[data-add="lens"]'), dt = new W.DataTransfer(), under = () => W.getComputedStyle(pick).pointerEvents !== 'none';
       const send = (to, type) => to.dispatchEvent(new W.DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: 700, clientY: 400 }));
       const before = under();

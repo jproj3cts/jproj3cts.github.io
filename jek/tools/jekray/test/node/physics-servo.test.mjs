@@ -183,7 +183,7 @@ const alone = (gens, sv) => {
     { id: 'M', type: 'elec', kind: 'sum', name: 'M', x: 30, y: 0, angle: 0 },
     Object.assign({ id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 50, y: 0, angle: 0, sign: 1, sp: 0, ilim: 10, vmin: -10, vmax: 10, bw: 1e12 }, sv)],
     fibres: [{ a: ['G0', 0], b: ['M', 0] }, ...(gens[1] ? [{ a: ['G1', 0], b: ['M', 1] }] : []), { a: ['M', 2], b: ['S', 0] }] });
-  const t0 = performance.now(), R = solve(), ms = performance.now() - t0, o = R.out.get('S#2');
+  const t0 = process.cpuUsage(), R = solve(), t1 = process.cpuUsage(t0), ms = (t1.user + t1.system) / 1000, o = R.out.get('S#2');
   return { o, ms, notes: R.warn.get('S') || [], at: f => { const t = o.tones.find(q => Math.abs(q.f - f) < 1e-6); return t ? [t.re, t.im] : [0, 0]; } };
 };
 // the same servo stepped finely from rest for 40 periods of T: the last period's DC and its harmonic at f

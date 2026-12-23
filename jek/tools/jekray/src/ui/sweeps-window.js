@@ -226,7 +226,7 @@ function fillPlay() {
       const at = h('output', { class: 'rt-swat', title: label + ': where it is set now' + u });
       slider.addEventListener('input', () => {
         if (isPlaying(el, path) || rendering()) pause(el, path);
-        beginEdit(); sweepsByHand([el], [path], true);
+        beginEdit(slider); sweepsByHand([el], [path], true);
         setParam(el, path, sweepSnap(el, path, slider.value / 1000));
         changed(false);
       });

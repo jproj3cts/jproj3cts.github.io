@@ -190,7 +190,7 @@ function sourcePanel(el) {
   if (el.lamp) return lampPanel(el);
   panel.append(h('h3', null, 'Light'));
   const col = h('input', { type: 'color', 'aria-label': 'Colour' });
-  col.addEventListener('input', () => { beginEdit(); el.colour = col.value; el.colourAuto = false; changed(false); });
+  col.addEventListener('input', () => { beginEdit(col); el.colour = col.value; el.colourAuto = false; changed(false); });
   col.addEventListener('change', endEdit);
   bindSync(col, () => { col.value = el.colour; });
   const root = splitRoot(el), linked = root !== el;

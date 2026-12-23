@@ -1139,7 +1139,7 @@ export function coloursRows(list, only) {
     const state = h('span', { class: 'rt-colstate' });
     const def = h('button', { class: 'rt-btn', type: 'button', 'data-default': key, title: 'Back to the colour the tool draws it in',
       onclick: () => { checkpoint(); for (const e of list) delete e[key]; changed(false); } }, 'Default');
-    col.addEventListener('input', () => { beginEdit(); for (const e of list) e[key] = col.value; changed(false); });
+    col.addEventListener('input', () => { beginEdit(col); for (const e of list) e[key] = col.value; changed(false); });
     col.addEventListener('change', endEdit);
     bindSync(col, () => {
       const v = cur();

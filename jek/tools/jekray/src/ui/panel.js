@@ -59,12 +59,14 @@ export function vs(el) {
 export let pins = [];
 export function setPins(v) { return (pins = v); }
 export const pinBoxes = new Map();
-let editing = false;
+let editing = null;              // the box being typed in or slid, null with none
 export let fid = 0;
 export function setFid(v) { return (fid = v); }
 
-export function beginEdit() { if (!editing) { checkpoint(); editing = true; } }
-export function endEdit() { editing = false; }
+/* one Undo step for all that is typed or slid in one box, from its first change to its end. It is kept by the box, not only
+   as going on: a box taken off the page as it is typed in never ends its edit, and the next box's would have no step */
+export function beginEdit(box) { if (editing !== box) { checkpoint(); editing = box; } }
+export function endEdit() { editing = null; }
 
 /* A Stop button for a run that redraws as it goes: it acts as the pointer goes down, not on the click that follows
    (the redraw may have replaced the button by the time the pointer comes up, and a click needs both on the same
@@ -269,10 +271,10 @@ export function numInput(id, get, onValue, opts = {}) {
     const q = readEntry(inp.value, opts.blank);
     edit.why = q.why || '';
     if (!edit.why) {
-      const before = editing ? null : snapshot(), ahead = future;
+      const before = editing === inp ? null : snapshot(), ahead = future;
       edit.why = tryValue(q.v);
       if (!edit.why) {
-        if (before !== null) { checkpointWith(before); editing = true; edit.step = before; edit.ahead = ahead; }
+        if (before !== null) { checkpointWith(before); editing = inp; edit.step = before; edit.ahead = ahead; }
         edit.took = true; owe();
         return;
       }
@@ -421,7 +423,7 @@ export function propTable(el, rows) {
       else if (r.tick) { c = h('input', { id, type: 'checkbox' }); bindSync(c, () => { c.checked = !!r.tick(); }); c.addEventListener('change', () => { checkpoint(); r.set(c.checked); changed(true); }); }
       else if (r.text) {
         c = h('input', { id, type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: r.placeholder });
-        c.addEventListener('input', () => { beginEdit(); r.set(c.value); changed(false); }); c.addEventListener('change', endEdit); c.addEventListener('blur', endEdit);
+        c.addEventListener('input', () => { beginEdit(c); r.set(c.value); changed(false); }); c.addEventListener('change', endEdit); c.addEventListener('blur', endEdit);
         bindSync(c, () => { if (document.activeElement !== c) c.value = r.text(); });
       } else c = r.cell;
       const row = h('div', { class: 'rt-pt-row rt-pt-' + (r.choose ? 'choose' : r.tick ? 'tick' : r.text ? 'text' : 'cell'), title: r.title }, h('label', { class: 'rt-pt-name', for: r.cell ? r.cell.id || undefined : id }, r.name), c);
@@ -543,7 +545,7 @@ export function sweepPlay(el, path, label, icon) {      // (icon: a small one, a
 export function textField(label, get, set, opts = {}) {
   const id = 'rtf' + (++fid);
   const inp = h('input', { id, type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: opts.placeholder });
-  inp.addEventListener('input', () => { beginEdit(); set(inp.value); changed(false); });
+  inp.addEventListener('input', () => { beginEdit(inp); set(inp.value); changed(false); });
   inp.addEventListener('change', endEdit);
   inp.addEventListener('blur', endEdit);
   bindSync(inp, () => { inp.value = get(); });

@@ -193,3 +193,5 @@ Checked, SP-50 to SP-72, 23 Dec 2026 (by an agent that made none of the visits):
 # For the owner, all in the final report (asked for on 23 Dec 2026: no questions before it unless the work is blocked)
 SP-21 smoother sweeps in Rays and Gaussian beams (about 30 steps a second); SP-31 the map's pixels averaged; SP-42 the overview map and panels over parts; SP-43 the wheel over the
 diffraction picture; SP-51 sources whose width and waist disagree in the examples; SP-58 ∿ on Scan; SP-67 signal to noise at the limit; SP-70 names in 3D. Left as they are till then.
+
+**New, SP-113, found by the suite, fixed**: a box taken off the page while it was typed or slid in left the next typed value without an Undo step (ui/panel.js `editing`).

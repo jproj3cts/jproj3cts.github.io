@@ -4812,6 +4812,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A box taken off the page as it is typed in does not cost the next box its Undo step',
+    why: 'an edit was only marked as going on, so one never ended (its box gone with its panel) had the next typed value taken for more of it: no step was kept, and Undo was greyed out. Lens x slid in the Sweeps row and the row gone, then Screen x typed as 70: Undo is there, and puts back 60',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const mk = () => bench('undobox', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }), screen({ name: 'Screen', x: 60 })]);
+      J.load(mk()); d.getElementById('btnSweepsWin').click(); await wait(60);
+      const sl = d.querySelector('#swPlayList input[type="range"]'); sl.value = '700'; sl.dispatchEvent(new W.Event('input', { bubbles: true }));
+      J.load(mk()); J.select('Screen'); await wait(50);
+      const x = d.querySelector('#panel input[data-path="x"]'); x.focus(); x.value = '70'; x.dispatchEvent(new W.Event('input', { bubbles: true })); x.dispatchEvent(new W.Event('change', { bubbles: true })); x.blur();
+      const typed = J.getParam('Screen', 'x') === 70, can = !d.getElementById('btnUndo').disabled;
+      d.getElementById('btnUndo').click(); await wait(30);
+      const back = J.getParam('Screen', 'x') === 60; d.getElementById('sweepsClose').click();
+      if (!(typed && can && back)) console.log('undo box', { typed, can, back });
+      return typed && can && back ? 1 : 0;
+    },
+  },
+  {
     name: 'A scan offers its best place only while the bench is the one it scanned, and only once it has seen the whole range',
     why: 'the button after a scan of an old bench, or of one stopped early, set the part where another bench, or the first few steps, read best. The screen moved: no button, and the line says the bench was changed; Undo: the button again. Stopped early: none',
     want: 1, tol: 0, unit: ' (1 = as described)',

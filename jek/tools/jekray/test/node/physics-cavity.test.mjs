@@ -106,3 +106,25 @@ test('a matched cavity on its lock passes the Airy value at a finesse of 3,000 a
     assert.ok(T && Math.abs(T.power - 1) < tol, 'at ' + R + '% mirrors the cavity passes ' + (T && T.power) + ' of its light, against 1 within ' + tol);
   }
 });
+
+// Two flat 90% mirrors 50 mm apart in a wide beam, a photodiode behind them: (T / (1 - R))^2 = 1 of the light on resonance,
+// (T / (1 + R))^2 of it half way between two
+const plates = (o = {}) => ({ format: 'jekray', version: 1, name: 't', light: o.light || { rays: false, envelope: false, field: true }, snap: 0, maxBounces: 200, minPower: o.minPower || 0.1, cavityLock: o.cavityLock || {}, fibres: [], elements: [
+  { type: 'source', id: 'S', name: 'Source', x: -80, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 2, z0: 0, rays: 1, width: 4, divergence: 0, pol: o.pol || 'unpolarised', power: 1 },
+  { type: 'mirror', id: 'M1', name: 'M1', x: -50, y: 0, angle: 180, length: 25.4, reflect: o.R || 90 },
+  { type: 'mirror', id: 'M2', name: 'M2', x: o.x || 0, y: 0, angle: 180, length: 25.4, reflect: o.R || 90 },
+  { type: 'detector', id: 'D', name: 'Det', x: 30, y: 0, angle: 180, length: 10 }] });
+
+test('the laser locked or left as built: a detector follows the choice at once', async () => {
+  const { openBench } = await import('../../headless.mjs'), ST = await import('../../src/state/project.js'), { cavRunCache } = await import('../../src/engines/cavity.js');
+  const { detectorReading } = await import('../../src/engines/fibre-face.js');
+  const B = await openBench(plates({ cavityLock: {} }));
+  B.trace();
+  const det = ST.project.elements.find(e => e.name === 'Det'), id = findCavities()[0].id;
+  // as the Cavity card sets it, the bench traced again only if its key says so
+  const read = mode => { ST.project.cavityLock = { ...ST.project.cavityLock, [id]: mode }; cavRunCache.delete(TRACE.lastTrace); TRACE.traceScene(); return detectorReading(det).mw; };
+  const lock = read('lock'), built = read('built'), again = read('lock');
+  assert.ok(Math.abs(lock - 1) < 2e-3, 'locked ' + lock);
+  assert.ok(built < 0.1 * lock, 'as built, off resonance: ' + built);
+  assert.equal(again, lock);
+});

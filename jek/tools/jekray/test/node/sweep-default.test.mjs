@@ -11,3 +11,7 @@ test('a group’s Spin starts at a whole turn (US-195), wherever it is set', () 
   assert.deepEqual(range('spin', 90), [0, 360]);
   assert.deepEqual(range('angle', 0), [-15, 15]);
 });
+test('a phase in degrees starts at one turn (US-243), whatever it is set to', () => {
+  for (const path of ['phase', 'demodPhase', 'splitPhase']) for (const v of [0, 90, -30]) assert.deepEqual(range(path, v), [0, 360], path);
+  assert.deepEqual(range('surfaces.0.ph.0', 0), [0, 1], 'a lens phase term is in radians');
+});

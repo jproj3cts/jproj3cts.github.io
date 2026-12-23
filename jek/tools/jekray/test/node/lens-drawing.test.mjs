@@ -56,3 +56,17 @@ test('a cemented doublet: two glasses, the inner face neither convex nor concave
   assert.deepEqual(D.surfaces.map(s => s.face), ['CX', '', 'CX']);
   assert.ok(Math.abs(D.length - 8.5) < 1e-12);
 });
+
+test('the panel\u2019s sketch has the light coming from the side it comes from on the bench', async () => {
+  const { engine, openBench } = await import('../../headless.mjs'); await engine();
+  const { lightWay } = await import('../../src/ui/parts/lens.js'), { getEl } = await import('../../src/state/elements.js');
+  const lens = angle => ({ id: 'l', type: 'lens', name: 'L', x: 0, y: 0, angle, diameter: 25, surfaces: [{ R: null }, { R: -25 }], gaps: [5], materials: [{ glass: 'N-BK7' }] });
+  const src = (x, angle) => ({ id: 's', type: 'source', name: 'S', x, y: 0, angle, wavelength: 633, gauss: true, w0: 1, width: 5, rays: 5 });
+  for (const light of [{ rays: true, envelope: false, field: false }, { rays: false, envelope: true, field: false }])
+    for (const [x, turned, want] of [[-60, 0, 1], [-60, 180, -1], [60, 0, -1], [60, 180, 1], [-60, 20, 1]]) {
+      const B = await openBench({ format: 'jekray', version: 1, light, elements: [src(x, x < 0 ? 0 : 180), lens(turned)] }); B.trace();
+      assert.equal(lightWay(getEl('l')), want, JSON.stringify([light, x, turned]));
+    }
+  const B = await openBench({ format: 'jekray', version: 1, elements: [src(-60, 180), lens(0)] }); B.trace();
+  assert.equal(lightWay(getEl('l')), 0, 'no light on it');
+});

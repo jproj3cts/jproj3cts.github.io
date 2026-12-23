@@ -19476,6 +19476,29 @@ const TESTS = [
     },
   },
   {
+    name: 'A part added by a click lands clear of the light, and a circuit block clear of the optics, the view widened where it has no room',
+    why: 'a screen landed across the beam and cut off the bench behind it; a polariser half in the beam; a servo over a small interferometer',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const src = { type: 'source', id: 's', name: 'Src', x: -80, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1 }, end = { type: 'mirror', id: 'e', name: 'End', x: 140, y: 0, angle: 180, length: 25 };
+      const got = [], half = q => [(q.type === 'polariser' || q.type === 'screen' ? 1 : q.size / 2), (q.size || q.length || q.diameter) / 2];
+      for (const light of [{ rays: false, envelope: true, field: false }, { rays: true, envelope: false, field: false }]) for (const kind of ['screen', 'polariser', 'cube']) {
+        J.load({ format: 'jekray', version: 1, light, view: { cx: 0, cy: 0, scale: 3 }, elements: [src, end] }); J.trace();
+        const q = J.byName(J.add(kind)), h = Math.abs(Math.cos(q.angle * Math.PI / 180)) > 0.5 ? half(q)[1] : half(q)[0];
+        got.push([kind, q.x, q.y, Math.abs(q.y) - h > (light.rays ? 0 : 1) && Math.abs(q.y) < 45 && Math.abs(q.x) < 60]);
+      }
+      // 25 mm arms, the view close on them: the block goes beside them, and is in view
+      const arms = [{ ...src, x: -40 }, { type: 'cube', id: 'b', name: 'BS', x: 0, y: 0, size: 12.7 }, { ...end, x: 25 }, { ...end, id: 'f', name: 'End 2', x: 0, y: 25, angle: 270 }, { type: 'detector', id: 'd', name: 'PD', x: 0, y: -40, angle: 90, length: 3.6 }];
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, view: { cx: -10, cy: 0, scale: 6 }, elements: arms }); J.trace();
+      const n = [J.add('elec:servo'), J.add('elec:dc')], B = n.map(k => J.byName(k)), v = J.project().view;
+      const far = B.map(q => arms.every(a => Math.hypot(q.x - a.x, q.y - a.y) > 12)), cv = rigDoc().getElementById('stage').getBoundingClientRect(), seen = B.map(q => Math.abs(q.x - v.cx) * v.scale < cv.width / 2 && Math.abs(q.y - v.cy) * v.scale < cv.height / 2);
+      const off = B.map(q => Math.abs(q.y) > 8 && !(Math.abs(q.x) < 8 && q.y < 25 && q.y > -40));        // (clear of both arms' light)
+      const ok = got.every(g => g[3]) && [far, seen, off].every(l => l.every(Boolean));
+      if (!ok) console.warn('added: ' + JSON.stringify([got, B.map(q => [q.x, q.y]), far, seen, off, v.scale]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A source with more wavelengths calls its Power that of all its lines',
     why: 'Or a set kept the wavelength above and shared the power with those it added, and nothing on the panel said so',
     want: 1, tol: 0, unit: ' (1 = as described)',

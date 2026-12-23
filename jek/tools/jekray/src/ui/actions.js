@@ -1,4 +1,5 @@
 import { bxCopyRecords, bxPasteRecords } from '../core/boxes.js';
+import { beamAt } from '../core/beams-hom.js';
 import { EMBED, LOCKED, PAGE_FORMAT, PAGE_MODE, TEST_MODE, clamp, cloud } from '../core/constants.js';
 import { asmCheck, asmKind, asmOf, asmOfSelection, normAssemblies, remapDesign } from '../core/assembly.js';
 import { liveMates, mateSpread, matesCopied, normMates } from '../core/mates.js';
@@ -44,24 +45,75 @@ export function changed(rebuildPanel) {
   requestRender();
 }
 
-/* a new part moved to the nearest place in view where its outline is clear of every part's there, if it would land on
-   one; left where it is when there is none (a bench zoomed in, or a part as large as the view) */
+/* the light on the bench as lines, each with its half-width: the beams, and the rays where they are followed. Too many rays
+   to keep clear of (a lamp's) are left out: they are everywhere */
+function lightLines() {
+  const L = [];
+  for (const b of lastTrace.beams || []) {
+    if (b.bench !== project.tab || b.fan || !(b.len > 0) || !isFinite(b.dx) || (b.w !== undefined && b.w < 1e-3)) continue;
+    const w = t => { const q = beamAt(b.qr + t, b.qi, b.n, b.nm, 1); return q ? q.w : 0; };
+    L.push({ x: b.x0, y: b.y0, dx: b.dx, dy: b.dy, len: Math.min(b.len, 1e5), w });
+  }
+  const R = [];
+  for (const r of lastTrace.rays || []) {
+    if (r.bench !== project.tab || r.sc) continue;
+    for (let i = 2; i + 1 < r.pts.length; i += 2) {
+      const dx = r.pts[i] - r.pts[i - 2], dy = r.pts[i + 1] - r.pts[i - 1], len = Math.hypot(dx, dy);
+      if (len > 0 && isFinite(len)) R.push({ x: r.pts[i - 2], y: r.pts[i - 1], dx: dx / len, dy: dy / len, len, w: () => 0 });
+    }
+    if (R.length > 3000) return L;
+  }
+  return L.concat(R);
+}
+/* does a line of light cross a box (its half-width there, and a gap, allowed for) */
+function lineHits(q, x0, x1, y0, y1, gap) {
+  const t = clamp((((x0 + x1) / 2 - q.x) * q.dx + ((y0 + y1) / 2 - q.y) * q.dy), 0, q.len), m = q.w(t) + gap;
+  let lo = 0, hi = q.len;
+  for (const [p, d, a, b] of [[q.x, q.dx, x0 - m, x1 + m], [q.y, q.dy, y0 - m, y1 + m]]) {
+    if (Math.abs(d) < 1e-12) { if (p < a || p > b) return false; continue; }
+    const t0 = (a - p) / d, t1 = (b - p) / d;
+    lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1));
+  }
+  return lo <= hi;
+}
+/* A new part moved to the nearest place in view where its outline is clear of every part's there and of the light, which
+   it would cut or half cover; failing that, clear of the parts. A circuit block or a fibre part, which may be larger than
+   the optics and works wherever it stands, goes past the view's edge when the view has no room, and the view is widened to
+   show it. Left where it is when there is no place (a bench zoomed in, or a part as large as the view) */
 function standClear(el) {
   const box = e => { const b = worldBox(e); return isFinite(b.x0 + b.x1 + b.y0 + b.y1) ? b : null; }, own = box(el), gap = 1;
   if (!own || el.type === 'draw') return;
-  const there = project.elements.filter(e => onTab(e) && e.type !== 'draw').map(box).filter(Boolean);
+  const there = project.elements.filter(e => onTab(e) && e.type !== 'draw').map(box).filter(Boolean), light = lightLines();
   const hits = (dx, dy) => there.some(b => own.x0 + dx < b.x1 + gap && own.x1 + dx > b.x0 - gap && own.y0 + dy < b.y1 + gap && own.y1 + dy > b.y0 - gap);
-  if (!hits(0, 0)) return;
+  const lit = (dx, dy) => light.some(q => lineHits(q, own.x0 + dx, own.x1 + dx, own.y0 + dy, own.y1 + dy, gap));
+  if (!hits(0, 0) && !lit(0, 0)) return;
   // (in view: clear of what stands over the bench, its toolbar and panels)
   const { mL, mR, mT, mB } = stageClear();
   const seen = (dx, dy) => sx(own.x0 + dx) > mL && sx(own.x1 + dx) < W - mR && sy(own.y1 + dy) > mT && sy(own.y0 + dy) < H - mB;
   // (steps of an eighth of the part, at least the snap's, sixteen each way; the nearest first)
-  const st = Math.max(project.snap || 0, own.x1 - own.x0, own.y1 - own.y0) / 8, at = [];
-  for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) at.push([i * st, j * st]);
-  for (const [dx, dy] of at.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))) {
-    const x = snapVal(el.x + dx), y = snapVal(el.y + dy);
-    if (!hits(x - el.x, y - el.y) && seen(x - el.x, y - el.y)) { el.x = x; el.y = y; return; }
-  }
+  const st = Math.max(project.snap || 0, own.x1 - own.x0, own.y1 - own.y0) / 8;
+  const find = (step, ok) => {
+    const at = [];
+    for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) at.push([i * step, j * step]);
+    for (const [dx, dy] of at.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))) {
+      const x = snapVal(el.x + dx), y = snapVal(el.y + dy);
+      if (!hits(x - el.x, y - el.y) && ok(x - el.x, y - el.y)) { el.x = x; el.y = y; return true; }
+    }
+    return false;
+  };
+  if (find(st, (dx, dy) => seen(dx, dy) && !lit(dx, dy))) return;
+  if (!NET_PART.has(el.type)) { find(st, seen); return; }
+  if (find(st, (dx, dy) => !lit(dx, dy)) || find(2 * st, () => true)) showToo(box(el));
+}
+const NET_PART = new Set(['elec', 'fcomp', 'pic']);
+/* the view widened, no more than it takes, to hold a box beside what it shows */
+function showToo(b) {
+  const { mL, mR, mT, mB, vw, vh } = stageClear(), v = V(), at = (px, py) => [v.cx + (px - W / 2) / v.scale, v.cy - (py - H / 2) / v.scale];
+  const [l, t] = at(mL, mT), [r, d] = at(W - mR, H - mB), pad = 0.05 * Math.max(b.x1 - b.x0, b.y1 - b.y0);
+  if (b.x0 >= l && b.x1 <= r && b.y0 >= d && b.y1 <= t) return;
+  const x0 = Math.min(l, b.x0 - pad), x1 = Math.max(r, b.x1 + pad), y0 = Math.min(d, b.y0 - pad), y1 = Math.max(t, b.y1 + pad);
+  const s = Math.max(0.05, Math.min(vw / (x1 - x0), vh / (y1 - y0)));
+  Object.assign(v, { cx: (x0 + x1) / 2 - (mL - mR) / (2 * s), cy: (y0 + y1) / 2 + (mT - mB) / (2 * s), scale: s });
 }
 export function addElement(kind) {
   checkpoint();

@@ -108,7 +108,9 @@ $$
 \alpha = \frac{\alpha_0}{1 - i k^3 \alpha_0/(6\pi\varepsilon_0 n_m^2)}.
 $$
 
-From the brightest point, Newton's method on the force finds where it is zero. The stiffness there gives the trap frequencies each way. The tab also gives the depth (in kelvin, and in units of $$kT$$), the scattering rate and recoil heating, and for a sphere the damping by the gas around it.
+The real part of $$\alpha$$ is the pull towards bright light. The imaginary part is the push of the light, radiation pressure, and it is taken from Mie theory for the sphere's size: $$\operatorname{Im}\alpha = \varepsilon_0 n_m^2 C_{pr}/k$$, with $$C_{pr} = C_{ext} - \langle\cos\theta\rangle C_{sca}$$. The scattered power and the radiation pressure the tab gives are $$C_{sca} I$$ and $$n_m C_{pr} I/c$$ of the same calculation. The pull is a small dipole's at any size. Past $$ka$$ of about 0.5 ($$a$$ the radius) it is only a guide, and so are the depth, the frequencies and whether the particle is held; the tab says so.
+
+From the brightest point, Newton's method on the force finds where it is zero. The stiffness there gives the trap frequencies each way. The tab also gives the depth (in kelvin, and in units of $$kT$$), the scattering rate and recoil heating, and for a sphere the damping by the gas around it. **Where** gives the trap's place, and for a Particle part how far the part is from it.
 
 ### A particle from an older bench
 

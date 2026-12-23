@@ -554,8 +554,8 @@ test('no trap: the Trap tab\u2019s light and scattering are the particle\u2019s 
     const I = 2 * 1e-3 / (Math.PI * 4e-6) * Math.exp(-2 * off * off / 4);                       // W/m^2 (w is w0: 35 mm of an 11.8 m Rayleigh range)
     near(T.I, I, 2e-3, 'irradiance ' + name);
     near(T.I, S.I0, 2e-3, 'against the Scattering tab, ' + name);
-    near(T.Psc, S.Psca, 2e-2, 'scattered power, ' + name);                                       // (Rayleigh here, Mie there)
-    near(T.Fscat, T.Psc / 299792458, 1e-6, 'one beam\u2019s radiation pressure, ' + name);
+    near(T.Psc, S.Psca, 1e-6, 'scattered power, ' + name);
+    near(T.Fscat, T.Psc * (1 - S.g) / 299792458, 1e-6, 'one beam\u2019s radiation pressure, ' + name);
     say(name, T.I, S.I0, T.Psc, S.Psca);
   }
 });
@@ -583,4 +583,28 @@ test('the beams at a particle are named for what they are: one unpolarised sourc
     const el = getEl('p'), S = SC.scatterNow(el), T = SS.trapReport(el, SC.particleTrapNow(el));
     assert.match(beamsSaid(S), want); assert.match(beamsSaid(T), want);
   }
+});
+
+/* SP-92: a trapped 500 nm sphere was said to scatter 53.2 mW, by Rayleigh's formula, where the Scattering tab beside it said 33.4.
+   The cross-sections below are of a script of its own (scipy's spherical Bessel functions in Bohren and Huffman's coefficients, the
+   scattered power and its mean cosine by integrating the pattern over the sphere; n 1.449631 at 1064 nm, in vacuum), m^2 */
+test('a sphere\u2019s scattered power and radiation pressure in a trap are Mie theory\u2019s for its size, and its place rests on that pressure', async () => {
+  const SS = await import('../../src/engines/screen-stats.js'), { sphereAlpha } = await import('../../src/core/traps.js');
+  const want = { 75: [1.3097782e-16, 1.2605646e-16], 250: [1.1347584e-13, 6.053415e-14], 400: [9.6528646e-13, 3.2714997e-13] };
+  for (const [a, [Csca, Cpr]] of Object.entries(want)) {
+    await open([laser({ wavelength: 1064, power: 200, w0: 1.5, x: -30, z0: 0 }), ideal('L', 0, 0, 0, 2, 5.333), particle({ x: 2, trapR: +a })]);
+    const el = getEl('p'), raw = SC.particleTrapNow(el), T = SS.trapReport(el, raw);
+    assert.equal(T.trap, +a === 75, a + ' nm: the larger two are pushed out');
+    near(T.Psc, Csca * T.I, 1e-5, a + ' nm: scattered power'); near(T.Fscat, Cpr * T.I / 299792458, 1e-5, a + ' nm: radiation pressure');
+    // the dipole's push in a plane wave of that light, k im |E|^2 / 2, is the pressure read
+    near(raw.alpha[1] * 2 * Math.PI / 1064e-9 * (T.trap ? raw.E2 : raw.E2at) / 2, T.Fscat, 1e-9, a + ' nm: the push the trap was solved with');
+    if (!T.trap) continue;
+    near(T.Psc, sphereAlpha('Fused silica', 75, 1064, 1).sigma * T.I, 2e-3, 'a small sphere: Rayleigh\u2019s formula');
+    near(T.apart, Math.hypot(T.dx, T.dy, T.dz), 1e-9, 'the part is at the focus: the trap is that far from it');
+    say(a, 'mW', T.Psc * 1e3, 'fN', T.Fscat * 1e15, 'dz um', T.dz * 1e3, 'f', T.fx, T.fy, T.fz, SC.scatterNow(el).Psca * 1e3);
+  }
+  // the particle moved off the trap: the same trap, and how far away it is
+  await open([laser({ wavelength: 1064, power: 200, w0: 1.5, x: -30, z0: 0 }), ideal('L', 0, 0, 0, 2, 5.333), particle({ x: 2, y: 0.0005, trapR: 75 })]);
+  const el = getEl('p'), T = SS.trapReport(el, SC.particleTrapNow(el));
+  near(T.apart, Math.hypot(0.0005, T.dz), 1e-3, 'half a micron off');
 });

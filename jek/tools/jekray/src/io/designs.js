@@ -283,7 +283,7 @@ export function opticPageSetup() {
     say('#fileMenu [data-click="btnSave"]', 'Save as .jekrf');
     const save = document.getElementById('btnSave'); if (save) save.title = 'Save the bench as a .jekrf file (Ctrl+S)';
     const file = document.getElementById('fileJekray'); if (file) file.accept = '.jekrf,.jekray,.rfd,application/json';
-    const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current bench will be cleared. Save it as a .jekrf file first if you want to keep it. You can still undo this.';
+    const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'Everything on this bench will be cleared, on every tab. Save it as a .jekrf file first if you want to keep it. You can still undo this.';
     // the optical designers and JEKfilm are JEKray's; share links (short ones open in JEKray for now) are to come
     hide(['#btnNewLens', '#btnLensOfSel', '#btnOptics', '#btnCoatDesign', '#btnShare', '#fileMenu [data-click="btnShare"]']);
     return;
@@ -298,6 +298,7 @@ export function opticPageSetup() {
   const save = document.getElementById('btnSave'); if (save) save.title = 'Save the design as a ' + K.ext + ' file (Ctrl+S)';
   const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';
   const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current design will be cleared. Save it as a ' + K.ext + ' file first if you want to keep it. You can still undo this.';
+  const nh = document.querySelector('#newDialog h2'); if (nh) nh.textContent = 'Start a new design?';
   const nc = document.getElementById('newConfirm'); if (nc) nc.textContent = 'Start a new design';
   // the bench's own: examples, packs, objects, the layout's and the bench's exports, share links (a design's are to come)
   hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImport', '#btnImportStl', '#btnImportCloud', '#btnPacks', '#btnExportFigure', '#btnExportZmx', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);

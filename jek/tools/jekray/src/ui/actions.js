@@ -607,10 +607,10 @@ export function wireActions() {
     if (clip && clip.format === 'jekray-clip') { e.preventDefault(); clipMem = clip; pasteOnce(() => pasteClip(clip)); return; }
     // a whole project, as an assistant writes it: fences and all
     const text = e.clipboardData.getData('text/plain');
-    if (!clip && /"elements"\s*:/.test(text)) { try { clip = parseProjectText(text); } catch (err) { toast('That looks like a project but ' + err.message.replace(/^The/, 'the'), true); e.preventDefault(); return; } }
+    if (!clip && /"elements"\s*:/.test(text)) { try { clip = parseProjectText(text); } catch (err) { toast('That looks like a bench but ' + err.message.replace(/^The/, 'the'), true); e.preventDefault(); return; } }
     if (clip && Array.isArray(clip.elements) && clip.format !== 'jekray-clip') {
       e.preventDefault();
-      try { openProjectData(clip, 'the pasted project'); } catch (err) { toast(err.message, true); }
+      try { openProjectData(clip, 'the pasted bench'); } catch (err) { toast(err.message, true); }
     } else if (clipMem && !text) pasteOnce(() => pasteClip(clipMem));
   });
 

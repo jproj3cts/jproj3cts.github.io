@@ -283,14 +283,19 @@ function drawGripAt(el, px, py) {
   return null;
 }
 const nodeDrawing = () => { const el = selected(); return drawTool === 'node' && el && el.type === 'draw' && !extraSel.size && onTab(el) && !el.locked ? el : null; };
+/* a part's name to be moved (the right-click menu's Move its name): the next press on it takes the name, where otherwise
+   the part under it would be taken; a press anywhere else gives it up */
+let heldName = null;
+export function holdName(el) { heldName = el.id; if (drawTool !== 'select') setDrawTool('select'); }
 /* the pointer pressed with a drawing tool: true if the tool took it */
 export function drawDown(px, py, e) {
   if (drawTool === 'select') {
     // a drawing's scale handles, or a part's name (moved, or scaled by its corner)
     const el = scaleDrawing(), g = el && scaleGrips(el).find(q => Math.hypot(px - q.at[0], py - q.at[1]) <= 7);
     if (g) { setDrag({ mode: 'dscale', el, g, orig: JSON.parse(JSON.stringify(el)), started: false, px0: px, py0: py }); return true; }
-    const lab = labelAt(px, py);
-    if (lab && (lab.k === 'scale' || !hitTest(px, py))) {
+    const own = heldName; heldName = null;
+    const lab = labelAt(px, py, own);
+    if (lab && (lab.k === 'scale' || lab.el.id === own || !hitTest(px, py))) {
       // in Draw just the name is picked, not its part; elsewhere the part with it
       if (partsLocked()) { if (selectedId || extraSel.size || selFibreId) { selectOne(null); setSelFibreId(null); renderPanel(); } }
       else if (selectedId !== lab.el.id || extraSel.size) { selectOne(lab.el.id); setSelFibreId(null); renderPanel(); }
@@ -586,10 +591,10 @@ function scaleMove(d, px, py, keep) {
 
 /* ---------- parts' names: where each was drawn, to pick it up, move it, scale it or retype it ---------- */
 export const labelBoxes = new Map();          // id: { x, y, w, h, ax, ay } on screen, as last drawn
-export function labelAt(px, py) {
+export function labelAt(px, py, first) {
   const B = labelSelId && labelBoxes.get(labelSelId), E = B && getEl(labelSelId);
   if (E && onTab(E) && Math.hypot(px - (B.x + B.w), py - (B.y + B.h)) <= 7) return { el: E, k: 'scale' };
-  for (const [id, b] of labelBoxes) {
+  for (const [id, b] of [...labelBoxes].sort((p, q) => (q[0] === first) - (p[0] === first))) {
     const el = getEl(id);
     if (el && onTab(el) && px >= b.x - 2 && px <= b.x + b.w + 2 && py >= b.y - 2 && py <= b.y + b.h + 2) return { el, k: 'move' };
   }

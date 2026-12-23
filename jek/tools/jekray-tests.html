@@ -18793,6 +18793,25 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'A part\u2019s right-click menu opens its colours and moves its name',
+    why: 'neither was there, and a name dragged on the bench moved the part',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const P = W.CanvasRenderingContext2D.prototype, was = P.fillText; let B = null, label = null, stayed = false;
+      // (where the name is drawn, from the part)
+      try { P.fillText = function (t, x, y) { if (t === 'Mirror A') B = { x, y: y - 3 }; return was.apply(this, arguments); }; J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [{ type: 'mirror', id: 'M', name: 'Mirror A', x: 0, y: 0, angle: 180, length: 25 }] }); await frames(); if (B) { const [x, y] = J.elScreen('Mirror A'); B.x -= x; B.y -= y; } } finally { P.fillText = was; }
+      const cv = D.getElementById('bench'), at = (px, py) => { const r = cv.getBoundingClientRect(); return { bubbles: true, cancelable: true, clientX: r.left + px, clientY: r.top + py }; };
+      const menu = async what => { J.select('Mirror A'); await frames(3); cv.dispatchEvent(new W.MouseEvent('contextmenu', { ...at(...J.elScreen('Mirror A')), button: 2 })); await frames(3); const b = [...D.querySelectorAll('#ctxMenu button')].find(q => q.textContent.startsWith(what)); if (b) b.click(); await frames(3); return !!b; };
+      const col = await menu('Colours'), sec = [...D.querySelectorAll('#panel .rt-sech')].find(q => q.textContent.trim() === 'Colours'), open = !!sec && !sec.parentElement.classList.contains('shut') && !!sec.parentElement.querySelector('input[type=color]');
+      const mv = await menu('Move its name'), ev = (t, x, y, b) => cv.dispatchEvent(new W.PointerEvent(t, { ...at(x, y), pointerId: 1, pointerType: 'mouse', isPrimary: true, button: t === 'pointermove' ? -1 : 0, buttons: b }));
+      if (B) { const at0 = J.elScreen('Mirror A'), x = at0[0] + B.x, y = at0[1] + B.y; ev('pointerdown', x, y, 1); ev('pointermove', x + 20, y + 10, 1); ev('pointermove', x + 50, y + 25, 1); ev('pointerup', x + 50, y + 25, 0); await frames(3); const e = J.byName('Mirror A'); label = e.label; stayed = e.x === 0 && e.y === 0; }
+      const ok = col && open && mv && !!label && stayed;
+      if (!ok) console.log('menu', JSON.stringify({ col, open, mv, B, label, stayed }));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

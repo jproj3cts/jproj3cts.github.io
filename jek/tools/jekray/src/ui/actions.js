@@ -12,12 +12,12 @@ import {
   H, W, canvas, ctx, fibreAtPx, figure, getCss, halfSize, hornShape, lightLayer, partsBw, removeFibre, requestRender,
   selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy
 } from './render.js';
-import { arrowAt, editText, flipEls, groupEls, groupOf, labelAt, noteAt, partsLocked, penEnded, restack, ungroupEls } from './drawings.js';
+import { arrowAt, editText, flipEls, groupEls, groupOf, holdName, labelAt, noteAt, partsLocked, penEnded, restack, ungroupEls } from './drawings.js';
 import { RIGHT, drag, hitTest, setDrag, snapVal } from './pointer.js';
 import { portWorld, portsOf } from '../engines/fibre.js';
 import { V3D } from './view3d.js';
 import { stopSweepsFor, updateSweepButtons } from './optimise.js';
-import { renderPanel, syncPanel } from './panel.js';
+import { renderPanel, showSection, syncPanel } from './panel.js';
 import { h } from './dom.js';
 import { accountGate } from './pro.js';
 import { checkpoint, redoWords, switchTab, undoWords } from './tabs.js';
@@ -273,7 +273,8 @@ export function benchMenu(X, Y, hit, at, in3d) {
     ...(n === 1 && !list[0].group && asmKind(list[0]) && asmKind(list[0]) !== 'stop' && asmCheck(list).ok ? [{ label: 'Design as an assembly\u2026', fn: () => designOne(list[0]) }] : []),
     ...(asmOfSelection(list) ? [{ label: 'Split the assembly into parts', fn: () => splitAssembly(asmOfSelection(list)) }] : []),
     ...(list.some(x => x.group) ? [{ label: 'Ungroup', key: 'Ctrl+Shift+G', fn: () => ungroupEls(list) }] : []),
-    ...(one && one.type !== 'draw' && !in3d ? [{ label: 'Edit name', fn: () => editText(one, 'name') }] : []),
+    ...(one && one.type !== 'draw' && !in3d ? [{ label: 'Edit name', fn: () => editText(one, 'name') }, { label: 'Move its name', fn: () => { holdName(one); toast('Drag the name to where it should go'); } }] : []),
+    ...(list.some(x => x.type !== 'draw') ? [{ label: 'Colours\u2026', fn: () => showSection('Colours') }] : []),
     ...(one && one.type === 'draw' && one.shape === 'text' ? [{ label: 'Edit text', fn: () => editText(one, 'text') }] : []),
     ...(one && one.label ? [{ label: 'Put the name back', fn: () => { checkpoint(); delete one.label; changed(true); } }] : []),
     { label: locked ? 'Unlock' : 'Lock in place', fn: () => setLocked(list, !locked) },

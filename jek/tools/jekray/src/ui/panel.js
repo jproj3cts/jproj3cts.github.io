@@ -769,6 +769,14 @@ function makeSection(h3, body, key, dflt) {
   h3.addEventListener('click', e => { if (e.target === btn || !e.target.closest('a, button, input, select, label')) flip(); });
   return sec;
 }
+/* a section of the selection's panel by its heading, opened and scrolled to (a menu item for what is in it) */
+export function showSection(name) {
+  const h3 = [...mainPanel.querySelectorAll('.rt-sech')].find(q => q.textContent.trim() === name);
+  if (!h3) return false;
+  if (h3.parentElement.classList.contains('shut')) h3.click();
+  h3.scrollIntoView({ block: 'start' });
+  return true;
+}
 function sectionise(box, kind) {
   const kids = [...box.children];
   const order = [], secs = [], about = [], reads = [];

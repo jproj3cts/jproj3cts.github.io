@@ -190,7 +190,7 @@ The options:
 | The sweep's step label | A line at the foot of each frame naming each swept setting, its value and, for a sweep, the step |
 | The readouts | The readout of the part whose panel is open (or the bench's), at the top of each frame |
 
-While it records, a bar at the foot of the page counts the frames. **Stop** ends the recording and saves the frames recorded so far, once the frame being drawn is done.
+While it records, a bar at the foot of the page counts the frames. **Stop** ends the recording, once the frame being drawn is done, and asks whether to **Save the clip so far** or **Discard** it. Escape saves it.
 
 Recording changes nothing on the bench. A sweep recorded steps through the very steps the play does, so each frame is the trace, field and light the sweep keeps for that step. Afterwards every swept setting, the sweep's clock and what was playing are as they were, and **Undo** has no new step.
 

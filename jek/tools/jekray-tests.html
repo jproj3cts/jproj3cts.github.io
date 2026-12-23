@@ -11941,7 +11941,7 @@ const TESTS = [
   },
   {
     name: 'A video of a bench that is slow to draw: the count is seen and Stop answers, and the file plays back with every frame it says it holds, each at its time',
-    why: 'each frame made 120 ms slower to draw than it is, far longer than 1/20 s. For 2 s at 20 a second: the bar shows count after count, the file lasts 2 s and holds the frames the message says. For a minute, stopped: saved within 2 s of Stop with the frames taken by then. A sweep of 6 steps at 1 Hz, with 10 a second kept from a set time: 6 frames at the sweep’s own 6 a second, 1 s, and the picture at the middle of each step’s sixth is not the one before (1 when all hold)',
+    why: 'each frame made 120 ms slower to draw than it is, far longer than 1/20 s. For 2 s at 20 a second: the bar shows count after count, the file lasts 2 s and holds the frames the message says. For a minute, stopped: asked about within 2 s of Stop, and saved with the frames taken by then; the question closed without an answer saves it too, and Discard alone saves nothing. A sweep of 6 steps at 1 Hz, with 10 a second kept from a set time: 6 frames at the sweep’s own 6 a second, 1 s, and the picture at the middle of each step’s sixth is not the one before (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const { videoFrames } = await import('./jekray/src/core/video-file.js');
@@ -11952,7 +11952,7 @@ const TESTS = [
       A.click = function () { if (!this.download) return was.call(this); };
       P.drawImage = function (...a) { if (this.canvas.width === 202 && !this.canvas.isConnected) { const t = performance.now(); while (performance.now() - t < 120); } return draw.apply(this, a); };
       const wait = async (f, ms = 30000) => { const t = performance.now(); while (!f() && performance.now() - t < ms) await new Promise(r => setTimeout(r, 10)); return f(); };
-      const said = () => { const t = doc.getElementById('toast'); return t ? t.textContent : ''; };
+      const said = () => { const t = doc.getElementById('toast'); return t ? t.textContent : ''; }, asked = () => { const q = doc.getElementById('recKeepDialog'); return !!q && q.open; };
       const record = async (o, during) => {
         const n = got.length;
         W.localStorage.setItem('jek-rt-video', JSON.stringify(Object.assign({ view: '2d', fmt: 'webm', width: 202, scale: 1, from: 1, to: 0, label: true, readouts: false }, o)));
@@ -11968,7 +11968,7 @@ const TESTS = [
         const a = await record({ mode: 'time', seconds: 2, fps: 20 });
         const okA = a.ok && a.frames > 2 && a.frames === a.told && Math.abs(a.lasts - 2) < 0.03 && a.seen > 3;
         let took = 0;
-        const s = await record({ mode: 'time', seconds: 60, fps: 20 }, async () => { await wait(() => /frames/.test((doc.querySelector('.rt-rectext') || {}).textContent)); const t = performance.now(); doc.getElementById('recStop').click(); await wait(() => !doc.querySelector('.rt-recbar')); took = performance.now() - t; });
+        const s = await record({ mode: 'time', seconds: 60, fps: 20 }, async () => { await wait(() => /frames/.test((doc.querySelector('.rt-rectext') || {}).textContent)); const t = performance.now(); doc.getElementById('recStop').click(); await wait(() => asked()); took = performance.now() - t; doc.getElementById('recKeep').click(); });
         const okS = s.ok && s.frames > 0 && s.frames === s.told && /stopped early/.test(s.said) && took < 2000;
         const w = await record({ mode: 'sweep', fps: 10 }), pics = [];
         const c = document.createElement('canvas'); c.width = 202; c.height = 150; const x = c.getContext('2d', { willReadFrequently: true });
@@ -11979,8 +11979,8 @@ const TESTS = [
         if (w.ok) for (let i = 0; i < 6; i++) { let q = await at((i + 0.5) / 6); for (let j = 0; j < 5 && same(pics[i - 1], q); j++) { await new Promise(r => setTimeout(r, 200)); x.drawImage(w.v, 0, 0, 202, 150); q = x.getImageData(0, 0, 202, 150).data; } pics.push(q); }
         const differ = pics.slice(1).map((q, i) => { let n = 0; for (let k = 0; k < q.length; k += 4) if (Math.abs(q[k + 1] - pics[i][k + 1]) > 40) n++; return n; });
         const okW = w.ok && w.frames === 6 && w.told === 6 && Math.abs(w.lasts - 1) < 0.03 && differ.length === 5 && differ.every(n => n > 5);
-        if (!(okA && okS && okW)) { const t = r => ({ ...r, v: undefined }); console.warn('slow video', JSON.stringify({ okA, a: t(a), okS, took, s: t(s), okW, w: t(w), differ })); }
-        return okA && okS && okW ? 1 : 0;
+        if (!(okA && okS && okAsk && okW)) { const t = r => ({ ...r, v: undefined }); console.warn('slow video', JSON.stringify({ okA, a: t(a), okAsk, e: t(e), words, okS, took, s: t(s), okW, w: t(w), differ })); }
+        return okA && okS && okAsk && okW ? 1 : 0;
       } finally { A.click = was; W.URL.createObjectURL = mk; P.drawImage = draw; W.localStorage.removeItem('jek-rt-video'); }
     },
   },
@@ -12022,6 +12022,12 @@ const TESTS = [
         tick(['readouts', 'screens']); pick('xlsx');
         const okLabel = doc.getElementById('dataGo').textContent === 'Export 2 kinds';
         doc.getElementById('dataGo').click();
+        // Stop asks: closed without an answer (as Escape does) the clip is saved, Discard alone loses it
+        const stop = async () => { await wait(() => /frames/.test((doc.querySelector('.rt-rectext') || {}).textContent)); doc.getElementById('recStop').click(); await wait(() => asked()); };
+        const e = await record({ mode: 'time', seconds: 60, fps: 20 }, async () => { await stop(); doc.getElementById('recKeepDialog').close(); });
+        const n0 = got.length;
+        doc.getElementById('btnExportVideo').click(); doc.getElementById('videoGo').click(); await stop(); const words = doc.getElementById('recKeepDialog').textContent; doc.getElementById('recDiscard').click(); await wait(() => /discarded/.test(said()));
+        const okAsk = e.ok && e.frames > 0 && /stopped early/.test(e.said) && /Save the clip so far/.test(words) && /Discard/.test(words) && got.length === n0 && !asked();
         await wait(() => got.length === 2);
         const X = await bytes(1), xs = new TextDecoder('latin1').decode(X);
         const okXlsx = got[1].name === 'data-dialog - data.xlsx' && X[0] === 0x50 && X[1] === 0x4b && xs.includes('xl/worksheets/sheet3.xml') && xs.includes('[Content_Types].xml');

@@ -28,7 +28,7 @@ import { track } from './usage.js';
    A recording changes nothing: a sweep recorded steps through the very steps the play does (stepValue, the same
    arithmetic as ui/optimise.js tick, so each step's trace, field and light are the ones the sweep's store keeps), each
    frame taken once its step is drawn in full; afterwards every swept setting, the sweeps' clock, what was playing and
-   the Undo list are as they were. Stop keeps what was recorded. The page has its turn at every frame, however long one
+   the Undo list are as they were. Stop asks whether what was recorded is saved or discarded. The page has its turn at every frame, however long one
    takes to draw, so the count is seen and Stop answers; and a file is saved only when the frames in it, counted by
    reading it back, are the frames taken.
    ========================================================================== */
@@ -263,6 +263,24 @@ function recBar(text) {
 }
 function recBarGone() { if (REC.bar) { REC.bar.remove(); REC.bar = null; } }
 
+/* a recording stopped: the clip so far saved, or discarded. Only Discard loses it: Escape, or the question closed any other
+   way, saves it */
+let keepDlg = null;
+function askKeep(frames, seconds) {
+  if (!keepDlg) {
+    keepDlg = h('dialog', { class: 'rt-dialog', id: 'recKeepDialog', 'aria-labelledby': 'recKeepTitle' },
+      h('h2', { id: 'recKeepTitle' }, 'Recording stopped'),
+      h('p', null),
+      h('div', { class: 'rt-actions' },
+        h('button', { class: 'rt-btn', type: 'button', id: 'recDiscard', onclick: () => keepDlg.close('discard') }, 'Discard'),
+        h('button', { class: 'rt-btn primary', type: 'button', id: 'recKeep', autofocus: '', onclick: () => keepDlg.close('save') }, 'Save the clip so far')));
+    document.body.append(keepDlg);
+  }
+  keepDlg.querySelector('p').textContent = 'It has ' + frames + (frames === 1 ? ' frame' : ' frames') + ', ' + fmtNum(+seconds.toPrecision(3)) + ' s. Escape saves it too.';
+  keepDlg.returnValue = '';
+  return new Promise(r => { keepDlg.addEventListener('close', () => r(keepDlg.returnValue !== 'discard'), { once: true }); keepDlg.showModal(); });
+}
+
 /* a step drawn in full: its trace (not one catching up in the background), its field and screens, its particles' light */
 async function stepReady(limitMs) {
   const t0 = performance.now();
@@ -302,6 +320,7 @@ export async function recordVideo(o) {
   if (err) { toast('The recording could not be made: ' + err.message + (q.fmt === 'gif' ? '' : '. A GIF is made without the browser\u2019s encoder: try that'), true); return null; }
   if (!blob || !sink.frames) { toast('Nothing was recorded'); return null; }
   if (q.fmt !== 'gif' && held !== sink.frames) { toast('Not saved: the browser\u2019s recorder kept ' + held + ' of the ' + sink.frames + ' frames. Choose GIF, which keeps every one', true); return null; }
+  if (ran.stopped && !(await askKeep(sink.frames, ran.end / q.fps))) { toast('Recording discarded'); return null; }
   const name = safeFileName(project.name) + (project.benches.length > 1 ? ' - ' + safeFileName(benchName(project.tab)) : '') + (q.mode === 'sweep' ? ' - sweep' : '') + '.' + sink.ext;
   downloadFile(name, blob);
   track('video', q.fmt + '.' + q.mode + '-' + q.view);

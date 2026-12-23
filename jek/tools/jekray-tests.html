@@ -18916,6 +18916,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A scope’s second channel has a titled axis of its own beside the traces, its ticks round numbers with 0 among them',
+    why: 'its three labels were written over the traces at the ends and middle of its range, whose middle read −157.5 nV, with no title (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), P = rigWin().CanvasRenderingContext2D.prototype, was = P.fillText, seen = [];
+      try {
+        P.fillText = function (t, x, y) { if (String(this.fillStyle).toLowerCase() === '#0092b2') seen.push([String(t), x, this.canvas.clientWidth]); return was.apply(this, arguments); };
+        J.load({ format: 'jekray', version: 1, elements: [{ id: 'g', type: 'elec', kind: 'sig', name: 'G', x: -90, y: 0, f: 1000, amp: 1 }, { id: 'l', type: 'elec', kind: 'lpf', name: 'L', x: 0, y: -40, fc: 100 }, { id: 'o', type: 'elec', kind: 'scope', name: 'O', x: 90, y: 0 }],
+          fibres: [{ a: ['g', 0], b: ['o', 0], wire: true }, { a: ['g', 0], b: ['l', 0], wire: true }, { a: ['l', 1], b: ['o', 1], wire: true }] });
+        J.select('O'); await new Promise(r => setTimeout(r, 200));
+      } finally { P.fillText = was; }
+      const ticks = seen.filter(q => / ?[mµn]?V$/.test(q[0]) && !/^ch2/.test(q[0])), words = ticks.map(q => q[0]);
+      const ok = words.includes('0 V') && !words.some(t => /nV/.test(t)) && words.some(t => /^50 mV$/.test(t)) && words.some(t => /^\u2212100 mV$|^\u221250 mV$/.test(t)) && seen.some(q => /^ch2 /.test(q[0])) && ticks.every(q => q[1] > q[2] - 70);
+      if (!ok) console.warn('second channel', JSON.stringify(seen.slice(0, 12)));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The minimap draws each beam in its own colour',
     why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
     want: 1, tol: 0, unit: '',

@@ -39,7 +39,7 @@ Left on **Free run**, a trace starts at t = 0, as it always has. Set to a **Risi
 
 ### Measurements
 
-Choose up to four with **Measurement 1** to **Measurement 4** in its panel: their numbers are listed under **Traces**, and on its screen in 3D. Choosing one switches **Measurements** on.
+Choose up to four with **Measurement 1** to **Measurement 4** in its panel: their numbers are listed under its traces, and on its screen in 3D. Choosing one switches **Measurements** on.
 
 With **Measurements** on and none chosen, both show each channel's frequency (its slowest tone's) and its peak-to-peak swing, counting the band of tones too fast to draw and two standard deviations of its noise either side.
 

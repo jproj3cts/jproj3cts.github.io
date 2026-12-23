@@ -106,7 +106,7 @@ export function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
   if (titleY && A.t >= 16) {
     // clear of the top tick's label, and of the sync button in the corner: a long title shrinks, then is cut short
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    const room = (c.canvas.clientWidth || right + 6) - 30;
+    const room = opt.titleRoom || (c.canvas.clientWidth || right + 6) - 30;
     let t = titleY, px = parseFloat(c.font) || 11;
     while (c.measureText(t).width > room && px > 8.5) { px -= 0.5; c.font = c.font.replace(/[\d.]+px/, px + 'px'); }
     while (c.measureText(t + '\u2026').width > room && t.length > 4) t = t.slice(0, -1);

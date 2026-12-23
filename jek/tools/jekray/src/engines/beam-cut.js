@@ -70,47 +70,60 @@ export function shadeLeg(sh, q0, q1, qi) {
   return { ...sh, cuts, S: n && n < cuts.length ? null : sh.S };
 }
 export const shadeS = sh => (!sh ? 1 : sh.S ?? (sh.S = litShare(sh)));
-/* The share of a whole Gaussian beam that is lit after a shade's cuts and one more (cut: { lit } or { amp }, at: where
-   its middle is on the beam). Without a graded cut, squares split until it is told, as a stop's own share is (openShare in
-   trace.js): one further from every edge than its corners is all lit or all dark. With one, a lattice of points over the
-   beam, and finer ones about the middle of the last cut. */
-export function litShare(sh, cut, at) {
+/* The share of a whole Gaussian beam that is lit after a shade's cuts and one more (cut: { lit } or { amp }, mid: where a
+   mask's middle is on the beam). Hard edges alone: hardShare. With a graded mask among them, a lattice of points over the
+   box what the hard edges leave lies in, and finer ones about the middle of the mask, where small openings are drawn. */
+export function litShare(sh, cut, mid, tol) {
   const lit = [], amp = [];
   for (const c of [...(sh ? sh.cuts : []), ...(cut ? [cut] : [])]) (c.amp ? amp : lit).push(c.T ? turnedThen(c.T, c.amp || c.lit) : c.amp || c.lit);
   const edge = (x, y) => { let d = Infinity; for (const f of lit) { const v = f(x, y); if (!(v >= d)) d = v - v === 0 ? v : v > 0 ? d : -Infinity; } return d; };
-  if (amp.length) {
-    let sum = 0;
-    const L = 3, [cx, cy] = at || [0, 0], near = Math.abs(cx) < L && Math.abs(cy) < L;
-    const lattice = (n, G, X, Y, H, h) => { for (let i = 0; i < n; i++) {
-      const x = X + 2 * H * ((i + 0.5) / n - 0.5), y = Y + 2 * H * (((i * G % n) + 0.5) / n - 0.5);
-      if (Math.abs(x - cx) < h && Math.abs(y - cy) < h || Math.abs(x) > L || Math.abs(y) > L || edge(x, y) < 0) continue;
-      let p = Math.exp(-2 * (x * x + y * y)) * 4 * H * H / n;
-      for (const f of amp) { const a = f(x, y); p *= a * a; }
-      sum += p;
-    } };
-    let H = near ? L / 4 : 0;
-    lattice(28657, 17711, 0, 0, L, H);
-    if (near) for (let k = 0; k < 6; k++, H /= 4) lattice(10946, 6765, cx, cy, H, k < 5 ? H / 4 : 0);
-    return sum / (Math.PI / 2);
-  }
-  let half = REACH / 32, cells = [], sum = 0, was = 0;
-  for (let i = 0; i < 32; i++) for (let j = 0; j < 32; j++) cells.push(-REACH + (2 * i + 1) * half, -REACH + (2 * j + 1) * half);
+  const hard = lit.length ? hardShare(edge, tol) : [1, -REACH, REACH, -REACH, REACH];
+  if (!amp.length || !(hard[0] > 0)) return hard[0];
+  // (a hard edge that takes nothing more than those before it: the share is what it was)
+  if (cut && !cut.amp && sh.S !== null && hard[0] === litShare({ cuts: sh.cuts.filter(c => !c.amp) })) return sh.S;
+  let sum = 0;
+  const [, x0, x1, y0, y1] = hard, [cx, cy] = mid || [0, 0], near = cx > x0 && cx < x1 && cy > y0 && cy < y1;
+  const lattice = (n, G, X, Y, U, V, h) => { for (let i = 0; i < n; i++) {
+    const x = X + 2 * U * ((i + 0.5) / n - 0.5), y = Y + 2 * V * (((i * G % n) + 0.5) / n - 0.5);
+    if (Math.abs(x - cx) < h && Math.abs(y - cy) < h || x < x0 || x > x1 || y < y0 || y > y1 || edge(x, y) < 0) continue;
+    let p = Math.exp(-2 * (x * x + y * y)) * 4 * U * V / n;
+    for (const f of amp) { const a = f(x, y); p *= a * a; }
+    sum += p;
+  } };
+  const U = (x1 - x0) / 2, V = (y1 - y0) / 2;
+  let H = near ? Math.min(U, V) / 4 : 0;
+  lattice(28657, 17711, x0 + U, y0 + V, U, V, H);
+  if (near) for (let k = 0; k < 6; k++, H /= 4) lattice(10946, 6765, cx, cy, H, H, k < 5 ? H / 4 : 0);
+  return sum / (Math.PI / 2);
+}
+/* the share of a whole Gaussian where edge(x, y), how far inside the light a point is, is above 0, and the box it lies in:
+   squares split until it is told, as a stop's own share is (openShare in trace.js), one further from every edge than its
+   corners being all lit or all dark. Told to a thousandth of itself, or (tol) to so much of the whole beam */
+const HARD_CELLS = 32, hardStart = [];            // the first squares, those with any light to speak of: the middle of each, x then y
+const gaussCell = (x, y, half) => { const r2 = x * x + y * y; return Math.exp(-2 * r2) * 4 * half * half * (1 + half * half * (8 * r2 - 4) / 3); };      // (the Gaussian's mean over the square, its bend counted)
+function hardShare(edge, tol = 0) {
+  let half = REACH / HARD_CELLS, cells = hardStart, sum = 0, was = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  if (!hardStart.length) for (let i = 0; i < HARD_CELLS; i++) for (let j = 0; j < HARD_CELLS; j++) { const x = -REACH + (2 * i + 1) * half, y = -REACH + (2 * j + 1) * half; if (x * x + y * y < (REACH + 1.5 * half) ** 2) hardStart.push(x, y); }
+  const took = (x, y, h) => { if (x - h < x0) x0 = x - h; if (x + h > x1) x1 = x + h; if (y - h < y0) y0 = y - h; if (y + h > y1) y1 = y + h; };
   for (let lev = 0; ; lev++) {
-    const reach = half * Math.SQRT2, area = 4 * half * half, next = [];
+    const reach = half * Math.SQRT2, next = [], dist = [];
     let left = 0, part = 0;
     for (let i = 0; i < cells.length; i += 2) {
       const x = cells[i], y = cells[i + 1], d = edge(x, y);
       if (d <= -reach) continue;
-      const r2 = x * x + y * y, p = Math.exp(-2 * r2) * area * (1 + half * half * (8 * r2 - 4) / 3);      // (the Gaussian's mean over the square, its bend counted)
-      if (d >= reach && lev) { sum += p; continue; }
-      next.push(x, y); left += p; part += p * Math.max(0, Math.min(1, 0.5 + d / (2 * half)));
+      const p = gaussCell(x, y, half);
+      if (d >= reach) { sum += p; took(x, y, half); continue; }
+      next.push(x, y); dist.push(d); left += p; part += p * Math.max(0, Math.min(1, 0.5 + d / (2 * half)));
     }
-    if (!next.length || lev > 1 && (left < 0.3 * (sum + part) && Math.abs(sum + part - was) < 1e-3 * (sum + part) || next.length > 40000) || lev > 24) { sum += part; break; }
+    if (!next.length || lev > 1 && (left < 0.3 * (sum + part) && Math.abs(sum + part - was) < 1e-3 * (sum + part) || left < tol || Math.abs(sum + part - was) < tol && left < 0.05 || next.length > 40000) || lev > 24) {
+      for (let i = 0; i < dist.length; i++) if (dist[i] > -half) took(next[2 * i], next[2 * i + 1], half);
+      sum += part; break;
+    }
     was = sum + part; half /= 2; cells = [];
     for (let i = 0; i < next.length; i += 2) { const x = next[i], y = next[i + 1]; cells.push(x - half, y - half, x + half, y - half, x - half, y + half, x + half, y + half); }
   }
   const S = sum / (Math.PI / 2);
-  return S > 1 - 1e-6 ? 1 : S;
+  return [S > 1 - 1e-6 ? 1 : S, x0, x1, y0, y1];
 }
 
 /* ---------- A beam at a part made of several faces ----------
@@ -220,9 +233,10 @@ export function facetsMet(B, P, X, w, from, shade) {
   }
   if (met.every(a => regionAt(a.R, 0, 0) <= -REACH)) { const all = regionAt({ in: [], out: met.map(a => a.H) }, 0, 0); if (all >= REACH) return null; }
   shade = shadeAgain(shade, of => (own ? from && of !== from.s && met.some(a => a.f.s === of) : of === B.el.id || B.faces.some(f => f.s === of)), X.d, P, w);
-  const S0 = shadeS(shade), pastR = { in: [], out: B.convex ? [sidesOf(hullOf(met.flatMap(a => a.Q)))] : met.map(a => a.H) };
-  const faces = met.map(({ f, t, Q, R }) => ({ f, R, t: t[2] * w, at: Math.max(t[2] - 1.5 * Math.hypot(t[0], t[1]), Math.min(...Q.map(q => t[0] * q[0] + t[1] * q[1] + t[2]))) * w, S: litShare(shade, { lit: (x, y) => regionAt(R, x, y) }) })).filter(a => a.S > 0);
-  const Sp = own && B.convex ? 0 : litShare(shade, { lit: (x, y) => regionAt(pastR, x, y) }), all = faces.reduce((a, q) => a + q.S, Sp);
+  // (each share told to 1e-4 of the light: one of less than a hundredth is not followed)
+  const S0 = shadeS(shade), tol = 1e-4 * S0, pastR = { in: [], out: B.convex ? [sidesOf(hullOf(met.flatMap(a => a.Q)))] : met.map(a => a.H) };
+  const faces = met.map(({ f, t, Q, R }) => ({ f, R, t: t[2] * w, at: Math.max(t[2] - 1.5 * Math.hypot(t[0], t[1]), Math.min(...Q.map(q => t[0] * q[0] + t[1] * q[1] + t[2]))) * w, S: regionAt(R, 0, 0) <= -REACH ? 0 : litShare(shade, { lit: (x, y) => regionAt(R, x, y) }, null, tol) })).filter(a => a.S > 0);
+  const Sp = own && B.convex ? 0 : litShare(shade, { lit: (x, y) => regionAt(pastR, x, y) }, null, tol), all = faces.reduce((a, q) => a + q.S, Sp);
   // (light inside glass that comes to none of its faces, a focused beam's as wide as they are, ends on its top, its bottom or
   // a side its axis runs along: lost)
   const sum = own && B.convex && all < 0.995 * S0 ? S0 : all;

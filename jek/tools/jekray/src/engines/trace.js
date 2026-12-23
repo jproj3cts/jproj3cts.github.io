@@ -285,7 +285,8 @@ export function beamCut(s, X, Y, Z, dx, dy, uz, anyZ, inside) {
   const at = beamMap(s, X, Y, Z, dx, dy, uz, anyZ), edge = s.maskMargin || ((u, v) => s.semi - Math.hypot(u, v));
   // (edge: how far into the light a point is, in the beam's own mm: the edge's distance on the part, the beam's footprint
   // there longer than it is wide by up to k, so no further than it is)
-  const o = at(0, 0), a = at(1e-3, 0), b = at(0, 1e-3), k = Math.max(1, 1e3 * Math.hypot(a[0] - o[0], a[1] - o[1], b[0] - o[0], b[1] - o[1]) / Math.SQRT2 || 1);
+  const o = at(0, 0), [a, c, b, d] = [at(1e-3, 0), at(0, 1e-3)].flatMap(p => [(p[0] - o[0]) * 1e3, (p[1] - o[1]) * 1e3]), F = a * a + b * b + c * c + d * d, D = a * d - b * c;
+  const k = Math.max(1, Math.sqrt((F + Math.sqrt(Math.max(0, F * F - 4 * D * D))) / 2) || 1);
   const dark = (x, y) => { const [u, v] = at(x, y); return (edge(u, v) > 0) === inside; };
   dark.edge = (x, y) => { const [u, v] = at(x, y), e = isFinite(u) ? edge(u, v) : -Infinity; return (inside ? -e : e) / k; };
   return dark;
@@ -297,6 +298,27 @@ const cutLit = (dark, w, dx, dy) => { const h = Math.hypot(dx, dy), edge = dark.
 function shaded(shade, dark, w, X, Y, Z, dx, dy, uz, par, s) {
   const of = cutBy(s), way = [dx, dy, uz || 0], at = [X, Y, Z];
   return shadeWith(shadeAgain(shade, q => q === of, way, at, w), { ...cutLit(dark, w, dx, dy), of, at }, way, par);
+}
+/* what stop or mask s, met by a beam of radius bw, does to a branch: [the share of the light it still has that gets through,
+   the shade it goes on with]. An opening no smaller than the one before it, and in line with it, takes nothing more */
+function cutThrough(s, X, Y, Z, dx, dy, uz, bw, anyZ, lam, shade, par) {
+  const fn = s.maskFn;
+  if (fn && fn.amp && fn.constA != null) return [fn.constA * fn.constA, shade];        // (one amplitude all over: no shape)
+  const of = cutBy(s), way = [dx, dy, uz || 0], at = [X, Y, Z], h = Math.hypot(dx, dy), was = shadeAgain(shade, q => q === of, way, at, bw);
+  const cut = { ...(fn ? { amp: (f => (x, y) => f(x * bw / h, y * bw / h))(beamAmp(s, X, Y, Z, dx, dy, uz, anyZ, lam)) } : cutLit(beamCut(s, X, Y, Z, dx, dy, uz, anyZ, false), bw, dx, dy)), of, at };
+  if (!was) {
+    const through = throughShare(s, X, Y, Z, dx, dy, uz, bw, anyZ, lam)[0];
+    return [through, through === 1 ? null : shadeWith(null, cut, way, par, fn ? through : null)];
+  }
+  // where on the beam a mask's middle is, in its radii: small openings are drawn there
+  let mid = null;
+  if (fn) {
+    const m = beamMap(s, X, Y, Z, dx, dy, uz, anyZ), o = m(0, 0), a = m(bw, 0), b = m(0, bw), det = (a[0] - o[0]) * (b[1] - o[1]) - (b[0] - o[0]) * (a[1] - o[1]);
+    mid = det ? [(-o[0] * (b[1] - o[1]) + o[1] * (b[0] - o[0])) / det * h, (-o[1] * (a[0] - o[0]) + o[0] * (a[1] - o[1])) / det * h] : null;
+  }
+  const S0 = shadeS(was), S = litShare(was, cut, mid);
+  if (!(S0 > 0)) return [0, was];
+  return Math.abs(S / S0 - 1) < 1e-9 ? [1, was] : [fn ? S / S0 : Math.min(1, S / S0), shadeWith(was, cut, way, par, S)];
 }
 /* a face met by the part of a beam that lands on it (R: that part, across and up the face, regionAt), and what goes by all of a
    part's faces, a mask on the upright plane across the beam at P */
@@ -2070,7 +2092,7 @@ function traceSceneAsPosed() {
           const [, lyH] = toLocal(hit.f, px, py), [ldxH] = toLocalDir(hit.f, dx, dy);
           const cth = Math.abs(ldxH), bw = beamAt(qr, qi, nCur, nm, m2Env(src)).w;       // the rim is seen along the element's axis
           // (a face of rings takes the beam over all of them: its outermost ring's rim is its edge)
-          let fin = zones ? apertureShare({ maskMargin: (u, v) => zones[zones.length - 1].rout - Math.hypot(u, v) }, lyH, cth, bw, bw, hH) : beamShare(hit, px, py, zh, dx, dy, uz, bw, anyZ, shade);
+          let fin = zones && !shade ? apertureShare({ maskMargin: (u, v) => zones[zones.length - 1].rout - Math.hypot(u, v) }, lyH, cth, bw, bw, hH) : beamShare(zones ? rimSurf(hit, zones[zones.length - 1].rout) : hit, px, py, zh, dx, dy, uz, bw, anyZ, shade);
           const rOut = hit.el.type === 'lens' ? Math.max(hit.semi, (hit.el.diameter || 0) / 2) : hit.semi;
           const lit = !fromGlass() && 1 - fin > 1e-6 ? pastLens() : null;
           const past = fromGlass() ? 0 : lit ? beamShare(lit, px, py, zh, dx, dy, uz, bw, anyZ, shade) : rOut > hit.semi ? 1 - beamShare(Object.assign(Object.create(hit), { semi: rOut, maskMargin: null }), px, py, zh, dx, dy, uz, bw, anyZ, shade) : 1 - fin;
@@ -2105,14 +2127,17 @@ function traceSceneAsPosed() {
           const [, lyH] = toLocal(hit.f, px, py), [ldxH] = toLocalDir(hit.f, dx, dy);
           const cth = Math.abs(ldxH), bw = beamAt(qr, qi, nCur, nm, m2Env(src)).w;
           const g3ring = ev => anyZ ? Object.assign(ev, { din3: [dx, dy, uz || 0], dout3: [dx, dy, uz || 0], hz: zh }) : ev;
-          const tot = zones.reduce((a, z) => a + (z.share = apertureShare({ maskMargin: z.margin }, lyH, cth, bw, bw, hH)), 0) || 1;
+          // (of the light still in the beam; each ring's branch is dark outside its ring)
+          const way = [dx, dy, uz || 0], at = [px, py, zh], ringOf = z => 'ring' + z.k + hit.el.id, was = shadeAgain(shade, q => zones.some(z => q === ringOf(z)), way, at, bw);
+          const ringCut = z => ({ ...cutLit(beamCut(Object.assign(Object.create(hit), { maskMargin: z.margin }), px, py, zh, dx, dy, uz, anyZ, false), bw, dx, dy), of: ringOf(z), at });
+          const tot = zones.reduce((a, z) => a + (z.share = was ? litShare(was, ringCut(z)) : apertureShare({ maskMargin: z.margin }, lyH, cth, bw, bw, hH)), 0) || 1;
           for (const z of zones) {
             // each ring's share of what lands on the face
             const sh = z.share / tot;
             if (sh * qShare <= SPLIT_MIN * cutQ) continue;
             const zs = { el: hit.el, stack: hit.stack, base: z.m, ext: z.ext, wrap: z.wrap, wraps: z.wraps };
-            if (z.m) push(splitState(sh, { px: px - dx * 10 * EPS, py: py - dy * 10 * EPS, evt: null, zoneS: zs, path: path + 'z' + z.k + '.' + bounce }));
-            else push(splitState(sh, { zoneS: zs, path: path + 'z' + z.k + '.' + bounce,
+            if (z.m) push(splitState(sh, { px: px - dx * 10 * EPS, py: py - dy * 10 * EPS, evt: null, zoneS: zs, shade: shadeWith(was, ringCut(z), way, par), path: path + 'z' + z.k + '.' + bounce }));
+            else push(splitState(sh, { zoneS: zs, shade: shadeWith(was, ringCut(z), way, par), path: path + 'z' + z.k + '.' + bounce,
               evt: g3ring(ringEvent(hit, z, { el: hit.el.id, kind: 'split', ly: lyH, cth: 1, A: 1, C: 0, D: 1, n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy] })) }));
           }
           break;
@@ -2198,7 +2223,8 @@ function traceSceneAsPosed() {
           // light that went round an element has a hole in its middle: a round stop whose opening
           // lies inside the hole lets none of it through; only what passes outside the stop's
           // outer edge goes on, and if that is next to nothing the branch ends here
-          if (isQ && hole > 0 && m.shape === 'round' && !m.slits) {
+          // (told by its shade, below, where it has one)
+          if (isQ && hole > 0 && !shade && m.shape === 'round' && !m.slits) {
             const d = Math.abs(ly - (m.offset || 0)), bwS = beamAt(qr, qi, nCur, nm, m2Env(src)).w;
             if (m.aperture / 2 + d <= hole) {
               const out = 1 - apertureShare({ semi: m.outer / 2 }, ly - (m.offset || 0), 1, bwS, bwS);
@@ -2210,9 +2236,15 @@ function traceSceneAsPosed() {
           // past its plate), as a lens's rim takes its share. Its field has the stop as a mask and loses the same there;
           // without this the beam carried all its power on, and a photodiode behind an iris narrower than the beam read
           // the whole of it while the rays drawn stopped at the blades.
-          if (isQ && !pls && !(hole > 0)) {
+          if (isQ && !pls && !(hole > 0 && !shade)) {
             // (a stop tipped or rolled: the beam met on its turned face, so a knife edge rolled level cuts a beam above or below it)
-            const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, through = s.shadowOf ? beamShare(s, px, py, zh, dx, dy, uz, bwI, anyZ) : throughShare(s, px, py, zh, dx, dy, uz, bwI, anyZ)[0];
+            // of the light still in it: what a stop before this one took is gone, its shadow carried on with the beam
+            const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, was = shade;
+            let through;
+            if (s.shadowOf) { through = beamShare(s, px, py, zh, dx, dy, uz, bwI, anyZ, shade); if (through < 1 && !s.outline) shade = shaded(shade, beamCut(s, px, py, zh, dx, dy, uz, anyZ, false), bwI, px, py, zh, dx, dy, uz, par, s); }
+            else [through, shade] = cutThrough(s, px, py, zh, dx, dy, uz, bwI, anyZ, nm * 1e-6, shade, par);
+            // (light that went round a part, and next to none of it through here: it ends)
+            if (hole > 0 && was && through * qShare <= SPLIT_MIN * cutQ) { took(0); pts.length -= 2; break; }
             qShare *= through; cutQ *= through;          // (however little: a slit's is small, and its light is all the bench has)
             // (shut, the beam ends on the plate, the millionths of it beyond the plate's own rim with it; a plate smaller than
             // the beam still has light round it. An opening the Gaussian misses may yet pass the field's light: that goes on)
@@ -2286,7 +2318,8 @@ function traceSceneAsPosed() {
           // sample, so a mask dark where the reference crosses it (an annulus) still passes a field. The beam it stands
           // for loses what the mask takes out of it: the mean of A^2 over its Gaussian there, as a stop's opening cuts it
           if (isQ) {
-            const through = throughShare(s, px, py, zh, dx, dy, uz, bwM, anyZ, lam)[0];
+            let through;
+            [through, shade] = cutThrough(s, px, py, zh, dx, dy, uz, bwM, anyZ, lam, shade, par);
             qShare *= through; cutQ *= Math.min(1, through);
             if (s.maskFn.constA === 0) { evt = null; pts.length -= 2; break; }          // black all over: the beam ends on it
           } else { sr *= A; si *= A; pr *= A; pi *= A; }

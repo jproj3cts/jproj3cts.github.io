@@ -164,7 +164,21 @@ function iconsSome() {
     iconPut(img, partIcon(key));
     if (performance.now() - t0 > ICON_MS) break;
   }
-  if (iconWaits.size) iconsSoon();
+  if (iconWaits.size) iconsSoon(); else iconsAhead();
+}
+/* with none on show left to make, the others are made while the page has nothing else to do, so that Add opens with them */
+let aheadDue = false;
+function iconsAhead() {
+  if (aheadDue || TEST_MODE || typeof window.requestIdleCallback !== 'function') return;
+  aheadDue = true;
+  window.requestIdleCallback(d => {
+    aheadDue = false;
+    if (iconWaits.size) return;                                           // (those first: iconsSome comes back here)
+    const p = project && palettesOn().flatMap(partsOf).find(q => !partIcons.has(q.key + '|' + benchBg()));
+    if (!p) return;
+    if (d.timeRemaining() > 8) partIcon(p.key);
+    iconsAhead();
+  });
 }
 const RECENT_KEY = 'jek-raytracer-recent-parts';
 export const recentParts = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').filter(k => palettesOn().some(p => partsOf(p).some(q => q.key === k))); } catch (err) { return []; } };
@@ -229,9 +243,10 @@ export function addPart(key, at) {
 export const PART_DRAG = 'application/x-jekray-part';
 // a part's tile: its symbol and name; clicked to add, dragged onto the bench
 export function partTile(p, onAdd, where) {
-  const img = h('img', { alt: '', src: partIcon(p.key), width: '48', height: '48' });
+  const img = iconOf(p.key, 48);
   const b = h('button', { type: 'button', class: 'rt-ptile ' + p.pal, 'data-add': p.key, title: p.long, draggable: 'true' }, img, h('span', null, p.short, where ? h('small', null, PALETTE_NAMES[p.pal]) : null));
   b.addEventListener('click', e => { e.stopPropagation(); onAdd(p.key, e); });
+  b.addEventListener('pointerdown', () => { if (iconWaits.has(img)) iconPut(img, partIcon(p.key)); });     // (a drag carries it)
   b.addEventListener('dragstart', e => carryPart(e, p.key, img, () => [makeElement(p.key, 0, 0)]));
   return b;
 }

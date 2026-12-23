@@ -465,3 +465,217 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: a visible way to put it back.
 - Reproduce: 
 - Proposed: a "back to where it was" control or a mark on the slider. Whether Pause should restore is the owner's choice.
+
+## US-45: A lens 0.2 mm or more off the beam's height bends a Gaussian beam twice, so the spot reads 1.2 mm in place of micrometres
+- Status: open
+- Kind: bug, high
+- Area: engines/trace.js:1480-1489 and 1504 (the "near" test for a beam that overlaps an element its reference ray misses)
+- Found: visits F7S (blamed on two faint stray rays; that is not the cause), 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: opening bench, only the lens's Z changed. Screen, Gaussian beams: Z 75 and 74.9: 1.129 and 1.135 µm RMS, 91.79%.
+  Z 74.8: 1.2066 mm, 87.93%. Z 74.5: 1.2078 mm, 87.93%. Z 76: 1.212 mm, 87.88%. In Rays the spot is 33.9 µm at Z 75 and 34.5 µm
+  at 74.5, 91.79% both. The list of beams at Z 74.5 shows why: the beam leaves the back face 0.002 mm short of that face's
+  vertex plane (the sag at 0.5 mm height), is then taken to be about to meet the same face again, and is refracted by it a second time
+  (tip -0.01 becomes -0.02, the distance to focus 49.37 becomes 24.56 mm, one more 4% loss). Nearly all the light is in that second
+  branch. The mirror plays no part: the same without it. The diffracted field is wrong too, as it follows these beams: screen power 87.70%, Strehl 0.001
+  or less. Moving the lens sideways instead (Y 0.5) is right: 1.93 µm. Scan, Sensitivity and Monte Carlo give this wrong figure.
+- Expected: about 1.3 µm RMS and 91.79% at 74.5, the spot 0.5 mm lower.
+- Reproduce: opening bench, click the lens, Z 74.5, Enter, click the screen, read RMS spot.
+- Proposed: in the near test, leave out a face of the element the beam has just left (`last`), or find where it meets the extended face in 3D at the beam's
+  height, as the main test does. The first was tried on a served copy of the page (nothing in the repository): Z 74.5 gives 1.339 µm and 91.79%, Z 76 2.26 µm, two beams. The suites were not run on it. Test: a lens off in Z against the same lens off in Y.
+
+## US-46: In Rays, a detector lit by one unpolarised laser along one path refuses to read
+- Status: open
+- Kind: bug, high (no reading at all, and a wrong reason, with a new source's default polarisation)
+- Area: engines/fibre-face.js:1243-1256 (`twoPaths`)
+- Found: visits C3E ("4 paths" with two arms: two arms × two polarisations), 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: opening bench with a photodetector in the screen's place, Rays: "Not read: Light of HeNe 633 nm reaches it by 2 paths". The same
+  with the lens taken away. With the source's polarisation set to p: 0.9179 mW. An unpolarised source is launched as an s and
+  a p half with their own `fam`, and `fam` is part of what `twoPaths` counts as a path. The camera uses the same function.
+- Expected: 0.918 mW, as Gaussian beams give. The refusal only where one launch arrives by two routes (docs, free-space/index.md:
+  "a laser's light reaching a photodiode or a camera by two paths (a split beam brought back together) is not read").
+- Reproduce: a source, a photodetector in front of it, Settings › Rays, click the detector.
+- Proposed: count paths apart for each launch (put the polarisation state in the key `k`, not among the paths). Two sources split
+  from one laser must still count as two paths.
+
+## US-47: A small spot is lost from the screen's figures when wider light also reaches the screen
+- Status: open
+- Kind: bug, high
+- Area: engines/fibre-face.js:1263-1294 (`gaussScreen`: one grid of 96 × 128 points over a window that holds every arrival). The photodiode in the diffracted
+  field shows the same fault (likely the same kind of grid; line not traced)
+- Found: visits A1N (part of the 520.7% case); none named it, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: Gaussian beams, opening bench, lens Diameter changed. At 10 mm, 86.5% of the beam goes through the lens and 13.5% round
+  it. The screen reads 13.16% and 2.36 mm RMS: only what went round. At 15 mm it reads 1.086% (a 12 mm detector there reads 0.918 mW). The
+  window is then the whole 12 mm screen, so a point stands for 125 × 94 µm and a focus 2 µm across falls between points. With 7 wavelengths (window
+  0.79 mm) the 632.8 nm spot reads 4.113 µm RMS in place of 1.129, and the total is 15% low. In the diffracted field, lens 15 mm: a 12 mm
+  detector reads 0.00005 mW and a 3.6 mm one 0.325 mW, against 0.918 and about 0.91.
+- Expected: lens 10 mm: about 0.92 mW, 92% of the light. Lens 15 mm: about 92%.
+- Reproduce: opening bench, lens Diameter 15, click the screen.
+- Proposed: integrate each launch over its own window (or each pair that interferes over theirs) and add the sums; keep the shared grid for the
+  drawn profile only. A check: the grid's power against each arrival's own, worked out in closed form.
+
+## US-48: "Peak irradiance" is half what it should be for an unpolarised source
+- Status: open
+- Kind: bug, high
+- Area: engines/diffraction.js:842 (`peak` from the strongest arrival alone, times its share `segW`)
+- Found: visits G2E, C1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: C1S's bench (633 nm, w 2 mm, f 50.593, screen 49.391 mm past the lens): 6083 /mm² per unit power unpolarised, 12166 with p. The
+  irradiance map's own highest point is 12085 in both. "Power arriving" is the total (91.79%) in both. My own integral over rays traced through the lens
+  gives 12132. This is why G2E found the 80% radius and the peak at odds (9384 shown on that bench, 18767 with p; mine 18666).
+  The other figures are right and agree with each other. C1S's bench, page against my integral: Strehl 0.541 / 0.536, FWHM 8.25 / 8.26 µm, 80% radius 6.30 / 6.17 µm.
+  G2E's: Strehl 0.810 / 0.806, FWHM 6.62 / 6.64 µm, 80% radius 5.14 / 5.00 µm. A Strehl of 0.81 is right: the beam is a Gaussian of w 2 mm whose
+  tails reach past 2 mm, where the lens's spherical aberration is larger. G2E's 0.99 is for light that stops at 2 mm.
+- Expected: 12166 /mm² per unit power, whatever the polarisation.
+- Reproduce: a source left unpolarised, a lens, a screen at the focus, Diffracted field, the screen's Diffraction tab; then set the source to p.
+- Proposed: take the peak from all that adds up at the brightest point (the two halves of one unpolarised source at least). Scan, the optimiser and the data export take the same figure (`fpeak`).
+
+## US-49: A screen reports over 100% of the light from a source with several wavelengths
+- Status: open
+- Kind: bug, high
+- Area: engines/screen-stats.js:304, `powerPct` in `gaussStats` (`new Map(A.map(a => [a.src.id, a.b.lmw]))` keeps one line's mW a source)
+- Found: visits A1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: the source's power is shared among its lines (`lineMw`, engines/trace.js:453), but the sum that arrives is divided by one line's
+  share. Opening bench with 6 more wavelengths: 541.6% in Gaussian beams and in the diffracted field's Screen tab; 91.70% in Rays and in the Diffraction tab; a
+  detector reads 0.917 mW of the 1 mW. A1N's 520.7% is 7 × 74.4%, the prism's true share. (541.6 is not 7 × 91.7 = 642 because of the lost spot above.)
+- Expected: 91.7%.
+- Reproduce: opening bench, source, More wavelengths "450, 486, 530, 580, 610, 656", click the screen.
+- Proposed: add up the mW of each source's lines that reach the screen's sources: the key `src.id + nm`, or `lmw × sourceLines(src).length`, as Rays does.
+
+## US-50: The Aberrations tab's figures are wrong unless the source's rays are in a line
+- Status: open
+- Kind: bug, high
+- Area: engines/pd-cavity.js:342-420 (`aberrations`: sets the number of rays but leaves the source's `pattern`), and `aberField` after it
+- Found: visits C1S (NA 0.0425 against 0.0395), 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: the tab asks for a fan of 61 rays numbered across the pupil. With Hexapolar (the opening bench's pattern) it gets 2791 rays numbered ring by ring,
+  and takes the middle number as the chief ray. C1S's bench, on axis, Line / Hexapolar / Grid: NA 0.0395 / 0.0425 / 0.0787; W040 0.077 / 0.110 / 1.417 waves; coma W131
+  -0.102 / -0.169 / -1.067; a coma term Z8 on axis 0 / -0.011 / -0.261, where symmetry makes it 0. Cross gives W040 -0.077, the wrong sign. The Bench
+  panel's 0.0395 is right (2 mm / 50.59 mm).
+- Expected: NA 0.0395 and W040 0.077 waves with any pattern.
+- Reproduce: a source with Hexapolar rays, a lens, a screen at the focus, Rays, Aberrations tab; change the pattern to Line.
+- Proposed: set `pattern: 'line'` (and the fan's weights off) while the tab traces, and put it back after with the rest of `save`.
+
+## US-51: The line under a part's name, and the greyed tabs, show the bench before the last change
+- Status: open
+- Kind: bug, high (a wrong number in the most prominent place)
+- Area: ui/panel.js:817-819 (the line), ui/panels.js:262 (the tabs), ui/actions.js:36-44: `changed()` syncs the panel, and only then asks for the drawing that traces the bench
+- Found: visits A1N, J2D, E6S, C1S, C3E, D1S, G2E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: screen Y 26.2 → 26 → 25.5 → 26.2: the line reads 1.129, 1.129, 9.452, 34.12 µm; the Readout 1.129, 9.452, 34.12, 1.129 µm. After Undo: line 1.129, Readout 34.12 µm,
+  still so 8 s later. Light changed to Rays: line 1.129, Readout 33.88 µm. A screen placed in the beam: "No light reaches it" and its tabs greyed, above a Readout of 91.79%. Selecting the
+  part again puts it right. C1S's "spot differs by which tab is open" is this: 2.549 µm was left over from Gaussian beams, 2.226 µm is the Rays value, and opening a tab draws the panel
+  again after the trace.
+- Expected: the line equal to the Readout.
+- Reproduce: opening bench, click the screen, Y 26, Enter.
+- Proposed: run the syncs that read the trace (the line, the tabs' greying) after the trace, with `updateReadouts()` (ui/render.js:1356), including when the diffracted field or a worker's answer arrives.
+
+## US-52: The detector's line says "0 mW on it · 0 V out" where its Readout says "Not read"
+- Status: open
+- Kind: bug, high (a false zero)
+- Area: ui/optimise.js:124-127 (`partHeadline` takes `detectorReading(el).mw`, which is 0 when `refused` is set)
+- Found: visits C3E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: in Rays, with the part selected again: line "0 mW on it · 0 V out", Readout "Not read: …". The metrics `dmw` and `dvolt` give 0 as well, so a scan plots zeros (from the code; not run).
+  The note under it sends the reader to "(View)"; the choice is in Settings.
+- Expected: "Not read in Rays". No value for the metric.
+- Reproduce: any detector that refuses (one unpolarised source is enough today), Rays, click away and back.
+- Proposed: return no value where `refused`; the line says "Not read". "(View)" to "(Settings)" in ui/readouts.js:231. docs/jekray/free-space/source.md:67 also says View.
+
+## US-53: A beam goes whole through a lens too small to pass 1% of it
+- Status: open
+- Kind: bug, medium
+- Area: engines/trace.js:1630 (`SPLIT_MIN` 0.01, line 125): when less than 1% lands on the lens the beam is neither split nor cut
+- Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: opening bench, lens 0.1 mm across, 10 mm beam. Gaussian beams: 1.129 µm RMS and 91.79%, the same as at 25.4 mm. Rays: 2.67 mm RMS, 99.95%, which is
+  right (0.02% of the beam meets the lens). Diffracted field: 0.015% arrives, so the light that goes round is missing. At 1 mm (2%) the beam is split and
+  about 94% lands on the screen, as it should. The Bench panel's f/5.059 and NA 0.098 stay too: they take the source's width, not the lens's.
+- Expected: about 94% in a wide patch; next to nothing focused.
+- Reproduce: opening bench, lens Diameter 0 (becomes 0.1), click the screen.
+- Proposed: where less than 1% lands on it, send the beam round, as line 1640 on does for a gain sheet or filter. The owner should decide: the comment there keeps the beam on a small mirror
+  or lens on purpose, for cavities. A rule by case (the beam goes round unless it comes back from a cavity) is a physics choice.
+
+## US-54: In the diffracted field, the line and the Screen tab's Readout give the Gaussian beam's figures
+- Status: open
+- Kind: bug, medium
+- Area: engines/screen-stats.js:156 (`if (lightMode() !== 'rays') return gaussStats(...)`)
+- Found: visits G2E, C1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: C1S's bench: line "Spot 2.549 µm RMS", Readout w 5.097 µm; the Diffraction tab w 7.865 µm (RMS would be 3.93 µm). Nothing says the first two are another model's. The
+  docs say "it never takes another model's figure".
+- Expected: the field's figures, or the model named.
+- Reproduce: source, lens, screen at the focus, Diffracted field; compare the Screen tab with the Diffraction tab.
+- Proposed: take the RMS, w and power from the field's result once it is in ("being worked out" until then). PLANS.md has this as overhaul 3 ("a screen's readout tabs follow the bench's light
+  model"), decided and not started; the owner agrees that plan first. Until then, "Read from the Gaussian beams" as the detector says.
+
+## US-55: "Full width" in Gaussian light is the width of the calculation's window
+- Status: open
+- Kind: bug, medium
+- Area: engines/screen-stats.js:307, `full: g.hi - g.lo` in `gaussStats`; the window is ±4w, engines/fibre-face.js:238
+- Found: visits G1S, E1N, E6S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: 18.06 µm for w 2.258 µm: 8w, or 16 × RMS, cut at the screen's edges (12 mm on a 12 mm screen). No page of the docs defines it. In Rays it is the distance between the outermost rays, 159.3 µm on
+  the same bench, which is a size of the spot. The optimiser and Scan offer it as a measure, and the data export writes it. "Rays hitting 2" beside it is the number of beams (s and p of one source), not rays.
+- Expected: a width of the light, defined, or no row.
+- Reproduce: opening bench, click the screen.
+- Proposed: the owner chooses the definition: the 1/e² width (2w; 4 × RMS for a Gaussian beam) is the usual one for a laser, or leave the row out in Gaussian light. Name the count "Beams arriving" there, and add both to the docs' Screen page.
+
+## US-56: The Bench panel gives the first source's figures on every tab, an empty one included
+- Status: open
+- Kind: bug, medium
+- Area: engines/trace.js:1151 (`probeSrc`: the first source in the whole project), ui/readouts.js:99-117 (shown whichever tab is open)
+- Found: visits A1N, G2E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: opening bench, then "+": an empty tab shows 50.592 mm, 26.19 mm, f/5.059, NA 0.09835 and "Dropped below the power floor 4". It is worse than a leftover: a second tab with
+  its own source and a 100.58 mm lens still shows 50.592 mm. The counts are the project's too. A cleared project (File › New bench) shows none of it, as it should.
+- Expected: the figures of the open tab's first source; none on an empty tab.
+- Reproduce: "+" beside Bench 1.
+- Proposed: take `probeSrc` from the open tab (it must then be in the trace's key, or the probes traced for each tab), and count per tab. Light that comes in from another tab through a link plane needs a choice.
+
+## US-57: The Bench panel says 0 rays and "Dropped below the power floor 4" while a beam is drawn
+- Status: open
+- Kind: usability, medium (eight visits noted it; several doubted the program's numbers for it)
+- Area: ui/readouts.js:113-114; engines/trace.js:2121 and 2135
+- Found: visits A1N, J2D, E6S, D1S, G1S, E1N, F7S, A5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: Gaussian beams, the default, trace no fan: 0 and 0. In Rays the same bench has 169 rays and 1014 segments. The 4 are the reflections off the lens's two faces (s and p), about 4% each against a floor
+  of 0.1%: they are not below it. They are not followed because "Follow weak reflections" is off, and that is counted under the same name (680 in Rays).
+- Expected: in Gaussian light, the beams from sources and the beam segments, or no row. Reflections not followed named as that.
+- Reproduce: open the page, read the Bench panel.
+- Proposed: rows by light model; two counters in place of one, "Weak reflections not followed" for line 2135 when only `ghosts` stops it.
+
+## US-58: A screen gives its power as a percentage only
+- Status: open
+- Kind: usability, low
+- Area: ui/readouts.js:124, ui/optimise.js:129
+- Found: visits A5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: "91.79% of what its sources emit". With a 1 mW source the reader multiplies. The claim does not hold for a photodetector: it reads "Optical power 0.9179 mW". The docs (scripting.md) say a screen gives a share, and to
+  use a photodetector for mW.
+- Expected: mW beside the share.
+- Reproduce: click the opening bench's screen.
+- Proposed: `gaussStats` has the power in mW already (`g.power`); in Rays, the rays' weights times `raySc`. Show both. With several sources of different powers mW is the plainer of the two.
+
+## US-59: The Rays tab says "Nothing has reached this screen" under a line that gives a spot
+- Status: open
+- Kind: usability, low
+- Area: ui/panels.js:495 (`drawRayPlot`), and `aberReadout` ("No rays of a fan reach this screen.")
+- Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: opening bench, Gaussian beams, Rays tab: the plot is empty with that sentence, under "Spot 1.129 µm RMS · 91.79% of the light". The tab is grey and its tooltip gives the reason ("Rays are traced in the Rays model: Settings › Rays"), but it can
+  be clicked, and the page it opens does not say so. The Diffraction tab does.
+- Expected: the tooltip's sentence in the tab's own text.
+- Reproduce: click the screen, then Rays.
+- Proposed: use the reason the tab already works out (`why.rays`, `why.aber`) as the note. Goes with overhaul 3 in PLANS.md.
+
+## US-60: "2 beams arrive here … from separate launches" with one source
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, low
+- Area: ui/plots.js:401-403
+- Found: visits G2E, C1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: docs, source.md: "An unpolarised source is two launches, s and p, of half the power each, which add as powers wherever they meet." The note on the screen does not say that the two are one source's halves when they do not interfere; the
+  sentence for beams that do interfere does ("an unpolarised beam's other half"). "The figures are for the strongest" is where the halved peak above comes from.
+- Expected: the note names the source and its two polarisations.
+- Reproduce: Diffracted field, the screen's Diffraction tab, a source left unpolarised.
+- Proposed: where the launches are one source's s and p, say so, or leave the note out once the peak counts both.
+
+## US-61: Glass outside its measured range is flagged only in the lens's own Readout
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, low
+- Area: ui/readouts.js:60-75 (`rangeRows`)
+- Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: J2D's "no warning" is half right. At 100 nm and at 1 mm the lens's Readout says "Outside N-BK7's range: … its formula is fitted over 300–2500 nm, so its index there is extrapolated". The docs, lens.md: "Light outside that range still gets the
+  formula's index, carried on past its end, and the readout of the lens … says which wavelengths are outside the range". Where the wavelength is typed (the source) and in the Bench panel (31.329 mm at 100 nm, 32.231 mm at 1 mm) nothing says so. The glass
+  also passes 83% to 84% there; N-BK7 is opaque at 100 nm.
+- Expected: a word where the wavelength is set, or beside the system's focal length.
+- Reproduce: opening bench, source Wavelength 100, read the Bench panel; then click the lens.
+- Proposed: the same row in the Bench panel when any lens on the bench is outside its range. Whether glass should absorb there is the owner's choice (a physics choice: it needs transmission data).

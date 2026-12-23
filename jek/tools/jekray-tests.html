@@ -16356,6 +16356,23 @@ const TESTS = [
       try { const c = rigDoc().getElementById('coach'); return c && /Focus a laser beam/.test(c.textContent) && !/null/.test(c.textContent) ? 1 : 0; } finally { J.tourEnd(); }
     },
   },
+  {
+    name: 'A tour highlights the parts bar\u2019s button that holds the part it asks for, then the part in its list',
+    why: 'the tour said \u201c+ Add part\u201d and \u201cLens\u201d, which no button on the screen says, and highlighted Add: now the Sources button at the first step, and Source itself once its list is open (1 when both hold and the words name no \u201c+ Add part\u201d)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      J.tourStart('focus');
+      const D = rigDoc(), on = () => [...D.querySelectorAll('.rt-pulse')];
+      try {
+        const words = !/Add part/.test(D.getElementById('coach').textContent), a = on(), btn = a.length === 1 && /Sources/.test(a[0].title) && a[0].matches('.rt-rgroup');
+        if (!btn) return 0;
+        a[0].click(); J.tourTick();
+        const b = on(), tile = b.length === 1 && b[0].dataset.add === 'source' && b[0].getClientRects().length > 0;
+        D.body.click();
+        return words && tile ? 1 : 0;
+      } finally { J.tourEnd(); }
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

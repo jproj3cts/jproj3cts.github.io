@@ -55,26 +55,26 @@ const tourRetro = el => !!(lastTrace && (lastTrace.beams || []).some(b => {
 }));
 export const TOURS = {
   focus: { title: 'Focus a laser beam', tab: 'Tour: focus', steps: [
-    { text: 'Add a light source: click <b>+ Add part</b> (or press A) and choose <b>Source</b>. It sends a collimated beam to the right.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
-    { text: 'Add a lens with <b>Lens</b>.', target: 'lens', done: () => tourEls('lens').length, after: () => tourPlace('lens', -20, -35) },
+    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends a collimated beam to the right. (<b>Add</b>, at the bar\u2019s left, lists every part.)', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
+    { text: 'Add a lens: click the highlighted button in the parts bar, then <b>Lens</b>.', target: 'lens', done: () => tourEls('lens').length, after: () => tourPlace('lens', -20, -35) },
     { text: 'Drag the lens up into the beam. The rays bend towards a focus about 50 mm past it.', done: () => tourEls('lens').some(tourLit) },
-    { text: 'Add a <b>Screen</b> (+ Add part, or type \u201cscreen\u201d in its search) and drag it past the lens into the rays.', target: 'screen', done: () => tourEls('screen').some(tourLit) },
+    { text: 'Add a <b>Screen</b>, from the highlighted button, and drag it past the lens into the rays.', target: 'screen', done: () => tourEls('screen').some(tourLit) },
     { text: 'Click the screen. The panel on the right shows what arrives: the spot, its size, and the beam’s profile.', done: () => { const e = selected(); return e && e.type === 'screen'; } },
     { text: 'Drag the screen along the beam until the spot is smallest. The <b>RMS spot</b> in the panel falls as you reach the focus.', done: () => tourEls('screen').some(e => { const st = screenStats(e); return st && st.rms < 0.05; }) },
     { text: 'That’s the focus. Click the lens to change its curvatures or glass and watch the focus move, or turn it round with a right-click. Try the Michelson tour next, or open an example.', final: true }] },
   michelson: { title: 'Build a Michelson interferometer', tab: 'Tour: Michelson', steps: [
-    { text: 'Add a light source: <b>+ Add part</b> (or A), then <b>Source</b>.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
-    { text: 'Add a <b>Beam splitter</b> and drag it into the beam. Half the light goes on, half is turned through 90°.', target: 'cube', done: () => tourEls('cube').some(tourLit), before: () => tourPlace('cube', -20, -35) },
-    { text: 'Add a <b>Mirror</b> and drag it into the straight-through beam. Then turn it to face the splitter: click it and set its <b>Angle</b> to 180 in the panel (the way it faces), or drag its round handle.', target: 'mirror', done: () => tourEls('mirror').some(tourRetro) },
+    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
+    { text: 'Add a <b>Beam splitter</b>, from the highlighted button, and drag it into the beam. Half the light goes on, half is turned through 90°.', target: 'cube', done: () => tourEls('cube').some(tourLit), before: () => tourPlace('cube', -20, -35) },
+    { text: 'Add a <b>Mirror</b>, from the highlighted button, and drag it into the straight-through beam. Then turn it to face the splitter: click it and set its <b>Angle</b> to 180 in the panel (the way it faces), or drag its round handle.', target: 'mirror', done: () => tourEls('mirror').some(tourRetro) },
     { text: 'Add a second <b>Mirror</b> in the beam the splitter turned, and turn it to face the splitter too (Angle 90 or −90, whichever points back at it).', target: 'mirror', done: () => tourEls('mirror').filter(tourRetro).length >= 2 },
     { text: 'Light from both arms now meets again at the splitter. Add a <b>Screen</b> on the splitter’s fourth side, the output port, and turn it to face the splitter (its Angle is the way it faces).', target: 'screen',
       // (both arms: in Rays, more rays than one arm sends; with beams, two beams)
       done: () => { const n = lightMode() === 'rays' ? 1.5 * Math.max(1, ...tourEls('source').map(e => e.rays || 1)) : 2; return tourEls('screen').some(e => { const st = screenStats(e); return st && st.count >= n; }); } },
-    { text: 'Click the screen: its plot shows the two beams interfering. Now nudge one mirror with the arrow keys, or give its position a sweep and press Play, and watch the output rise and fall.', final: true }] },
+    { text: 'Click the screen: its plot shows the two beams interfering. Now click one mirror, press the <b>\u223f</b> beside its X or Y in the panel and then Play, and watch the output rise and fall.', final: true }] },
   periscope: { title: 'Build a periscope in 3D', tab: 'Tour: periscope', steps: [
-    { text: 'Add a light source: <b>+ Add part</b> (or A), then <b>Source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
+    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
     { text: 'Click <b>3D</b> at the bench\u2019s bottom right to see the bench in three dimensions (a bench opens in 2D, the view from above; 3D, beside it, stays for the visit once chosen). Right-drag to turn the view, scroll to zoom.', done: () => V3D.active() },
-    { text: 'Add a <b>Mirror</b>. It lands in the beam, facing the source.', target: 'mirror', done: () => tourEls('mirror').some(tourLit), before: () => tourSet('mirror', 90, 0, { angle: 180 }) },
+    { text: 'Add a <b>Mirror</b>, from the highlighted button. It lands in the beam, facing the source.', target: 'mirror', done: () => tourEls('mirror').some(tourLit), before: () => tourSet('mirror', 90, 0, { angle: 180 }) },
     { text: 'Click the mirror, then click it again: its arrows give way to three rings. Drag the <b>green</b> ring up to tip the mirror 45\u00b0 (hold Shift for 15\u00b0 steps), or type 45 in its <b>Tip</b>. The beam now goes straight up.', done: () => tourEls('mirror').some(e => Math.abs((e.tip || 0) - 45) < 0.5) },
     { text: 'Add a second <b>Mirror</b>. It goes straight over the first, 100 mm higher, where the beam meets it (its <b>blue arrow</b> raises and lowers it, or type its <b>z</b>).', target: 'mirror', done: () => tourEls('mirror').length >= 2, before: () => tourSet('mirror', 90, 0, { angle: 0, z: BEAM_Z + 100 }) },
     { text: 'Click the upper mirror twice for its rings and tip it down 45\u00b0 with the green ring, or type \u221245 in its Tip. The light leaves level again, 100 mm higher: a periscope.', done: () => tourEls('mirror').some(e => zOf(e) > BEAM_Z + 50 && Math.abs((e.tip || 0) + 45) < 0.5) },
@@ -124,9 +124,10 @@ export function endTour() {
   if (c) c.remove();
   for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse');
 }
+/* where a step's part is found: itself in an open list, else the parts bar's button whose list holds it, else Add */
 function tourTarget(kind) {
   const all = [...document.querySelectorAll('[data-add="' + kind + '"]')];
-  return all.find(e => e.offsetParent !== null) || document.getElementById('btnAddPart');
+  return [...all, ...document.querySelectorAll('.rt-rgroup[data-parts~="' + kind + '"]')].find(e => e.offsetParent !== null) || document.getElementById('btnAddPart');
 }
 function tourShow() {
   if (!tour) return;

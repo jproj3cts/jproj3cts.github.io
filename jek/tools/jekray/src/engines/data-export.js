@@ -1,5 +1,5 @@
 import { deg, project, typeLabel } from '../state/project.js';
-import { benchNms, getEl, serialize } from '../state/elements.js';
+import { LIGHT_NAMES, benchNms, getEl, lightMode, serialize } from '../state/elements.js';
 import { beamAt, m2Env } from '../core/beams-hom.js';
 import { mirrorFocus } from '../core/assembly.js';
 import { lastTrace, traceScene } from './trace.js';
@@ -9,7 +9,7 @@ import { ccdRead } from './ccd.js';
 import { linkBudget, rfSweep } from './rf-sweep.js';
 import { antennaNow } from './antenna-field.js';
 import { diffraction, pctOfSources, strehlOf, viaCavity } from './pd-cavity.js';
-import { screenStats } from './screen-stats.js';
+import { screenReadFrom, screenStats } from './screen-stats.js';
 import { scatterCached } from './scatter.js';
 
 /* ==========================================================================
@@ -51,18 +51,23 @@ const readoutParts = () => project.elements.filter(el => el.type === 'screen' ||
 /* ---------- Readouts: every screen, detector, spectrometer and antenna on the bench, as one long table ---------- */
 export function readoutsData() {
   traceScene();
-  const part = [], type = [], tab = [], reading = [], value = [], unit = [], text = [], ids = new Set();
+  const part = [], type = [], tab = [], reading = [], value = [], unit = [], text = [], read = [], ids = new Set();
+  // what the rows being added are read from: the bench's light model, or what else gives them
+  const LM = LIGHT_NAMES[lightMode()], cap = s => s[0].toUpperCase() + s.slice(1);
+  let from = LM;
   const add = (el, what, v, u, t) => {
     if (v === null || v === undefined) return;
     ids.add(el.id); part.push(el.name); type.push(typeLabel(el)); tab.push(tabName(el)); reading.push(what);
     if (typeof v === 'boolean') { value.push(v ? 1 : 0); text.push(t || (v ? 'yes' : 'no')); }
     else if (typeof v === 'string') { value.push(NaN); text.push(v); }
     else { value.push(fin(v)); text.push(t || ''); }
-    unit.push(u || '');
+    unit.push(u || ''); read.push(from);
   };
   for (const el of readoutParts()) {
+    from = LM;
     if (el.type === 'screen') {
       const st = screenStats(el);
+      from = cap(screenReadFrom(st).join(' and '));
       if (!st || st.empty) { add(el, el.absorb ? 'Rays hitting' : 'Crossings recorded', 0, ''); }
       else {
         if (st.beams) add(el, el.absorb ? 'Beams arriving' : 'Beams crossing', st.beams, '');
@@ -78,11 +83,13 @@ export function readoutsData() {
       }
       const B = st && st.beam;
       if (B) {
+        from = LIGHT_NAMES.gauss;
         add(el, 'Beam radius (1/e²)', B.w, 'mm'); add(el, 'Wavefront radius of curvature', B.R, 'mm'); add(el, 'Waist radius', B.w0, 'mm');
         add(el, 'Waist ahead of the screen', B.waistDist, 'mm', 'negative: behind it'); add(el, 'Rayleigh range', B.zR, 'mm');
       }
       const D = diffraction(el);
       if (D) {
+        from = LIGHT_NAMES.field;
         add(el, 'Strehl ratio', D.strehlLeft ? strehlOf(el) : D.strehl, ''); add(el, 'Peak irradiance', D.peak, 'relative'); add(el, 'FWHM', D.fwhm, 'mm');
         add(el, 'FWHM along the screen', D.fwhmX, 'mm'); add(el, 'FWHM out of the plane', D.fwhmY, 'mm');
         add(el, 'Radius holding 50% of the energy', D.ee50, 'mm'); add(el, 'Radius holding 80% of the energy', D.ee80, 'mm');
@@ -92,6 +99,7 @@ export function readoutsData() {
       // its particle's scattering, where its Scattering tab has worked it out (not run here: a dipole array can take minutes)
       const S = scatterCached(el);
       if (S && !S.error) {
+        from = 'Scattering model';
         add(el, 'Scattering model', ({ mie: 'Lorenz–Mie', dda: 'dipole array', rayleigh: 'Rayleigh' })[S.model]);
         add(el, 'Scattering cross-section', S.Csca, 'm²'); add(el, 'Extinction cross-section', S.Cext, 'm²'); add(el, 'Absorption cross-section', S.Cabs, 'm²');
         add(el, 'Scattering efficiency', S.Qsca, ''); add(el, 'Extinction efficiency', S.Qext, ''); add(el, 'Asymmetry g', S.g, '');
@@ -103,6 +111,7 @@ export function readoutsData() {
     } else if (el.type === 'particle') {
       // a Particle part: its scattering where it has been worked out, and where its scattered light goes on the bench
       const S = scatterCached(el), R = lastTrace.scat && lastTrace.scat.parts[el.id];
+      from = 'Scattering model';
       if (S && !S.error) {
         add(el, 'Scattering model', ({ mie: 'Lorenz–Mie', dda: 'dipole array', rayleigh: 'Rayleigh' })[S.model]);
         add(el, 'Scattering cross-section', S.Csca, 'm²'); add(el, 'Extinction cross-section', S.Cext, 'm²'); add(el, 'Absorption cross-section', S.Cabs, 'm²');
@@ -144,6 +153,7 @@ export function readoutsData() {
     } else {
       const A = antennaNow(el, 'ant');
       if (!A) continue;
+      from = LIGHT_NAMES.field;
       add(el, 'Gain, horn and lens', A.Gdbi, 'dBi'); add(el, 'Directivity', A.Ddbi, 'dBi'); add(el, 'Horn alone', A.hornDbi, 'dBi');
       add(el, 'Half-power beamwidth', A.hpbw, '°', 'in the bench plane'); if (!A.round) add(el, 'Half-power beamwidth across', A.hpbwY, '°');
       add(el, 'Highest sidelobe', A.sll, 'dB'); add(el, 'Beam direction', A.beam, '°', 'from the axis'); add(el, 'Feed direction', A.feed, '°', 'from the axis');
@@ -152,7 +162,7 @@ export function readoutsData() {
     }
   }
   const item = { kind: 'table', name: 'readouts', about: 'every screen, detector, spectrometer and antenna on the bench: one row for each reading, as its panel gives it',
-    cols: [col('part', '', part, 'str'), col('type', '', type, 'str'), col('tab', '', tab, 'str'), col('reading', '', reading, 'str'), col('value', '', value, 'num'), col('unit', '', unit, 'str'), col('note', '', text, 'str')] };
+    cols: [col('part', '', part, 'str'), col('type', '', type, 'str'), col('tab', '', tab, 'str'), col('reading', '', reading, 'str'), col('value', '', value, 'num'), col('unit', '', unit, 'str'), col('note', '', text, 'str'), col('read from', '', read, 'str')] };
   return { items: part.length ? [item] : [], parts: ids };
 }
 

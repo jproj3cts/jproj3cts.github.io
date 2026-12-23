@@ -144,6 +144,9 @@ export function screenStats(el) {
   return out;
 }
 
+/* what a screen's figures (screenStats) are read from: the rays, or in the other light models the Gaussian beams; rays
+   too where a source with no beam (a lamp) lands with them, or alone. (Its diffracted field is read by diffraction().) */
+export const screenReadFrom = st => (lightMode() === 'rays' || st && st.rays && !st.beams ? ['rays'] : ['Gaussian beams', ...(st && st.rays ? ['rays'] : [])]);
 function screenStatsRaw(el) {
   const all = (lastTrace.screens && lastTrace.screens[el.id]) || [];
   const hits = all.filter(t => !t.chief);

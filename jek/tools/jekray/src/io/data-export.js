@@ -1,6 +1,6 @@
 import { project } from '../state/project.js';
 import { curBench } from '../state/tabs.js';
-import { getEl, selected } from '../state/elements.js';
+import { LIGHT_NAMES, getEl, lightMode, selected } from '../state/elements.js';
 import { DATA_FORMATS, dfWrite } from '../core/datafiles.js';
 import { DATA_KINDS, dataCounts, gatherData, partsMeta, sweepsHeld } from '../engines/data-export.js';
 import { mainPanel, panelInto, pinBoxes, viewState, vs } from '../ui/panel.js';
@@ -22,9 +22,9 @@ export const DATA_PRO = new Set(['xlsx', 'npz', 'mat']);
 export const DATA_FMT_LIST = [['csv', 'CSV (zip)'], ['json', 'JSON'], ['xlsx', 'Excel (.xlsx)'], ['npz', 'NumPy (.npz)'], ['mat', 'MATLAB (.mat)']];
 const PRO_FMT_WHAT = 'export data as Excel, NumPy or MATLAB files', PRO_ALL_WHAT = 'export everything at once';
 
-/* what every file says of itself: the bench, the tab, JEKray's version and when */
+/* what every file says of itself: the bench, the tab, its light model, JEKray's version and when */
 export function dataMeta(extra) {
-  return Object.assign({ title: 'JEKray data', bench: project.name, tab: (curBench() || {}).name || '', version: APP_VERSION, created: new Date().toISOString(),
+  return Object.assign({ title: 'JEKray data', bench: project.name, tab: (curBench() || {}).name || '', lightModel: LIGHT_NAMES[lightMode()], version: APP_VERSION, created: new Date().toISOString(),
     source: 'JEKray, https://jeksys.net/jek/tools/jekray.html' }, extra || {});
 }
 

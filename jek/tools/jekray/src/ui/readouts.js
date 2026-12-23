@@ -34,7 +34,7 @@ import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
 import { h } from './dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
 import { blockedPct, viaCavity } from '../engines/pd-cavity.js';
-import { screenStats } from '../engines/screen-stats.js';
+import { screenReadFrom, screenStats } from '../engines/screen-stats.js';
 import { noSource } from '../engines/dark.js';
 
 /* ==========================================================================
@@ -159,7 +159,8 @@ function updateReadoutsIn(container, el) {
     // what its figures are read from, as a detector says it: beams counted as beams, and rays only where rays land
     const mode = lightMode(), beamsIn = mode !== 'rays', rayRow = n => [el.absorb ? 'Rays hitting' : 'Crossings recorded', String(n)];
     // (a lamp has no beam in any light model: its rays are what is read, alone or beside the beams)
-    const model = ['Read from', mode === 'rays' || st && st.rays && !st.beams ? 'the rays' : 'the Gaussian beams' + (st && st.rays ? ' and the rays' : '') + (mode === 'field' ? '; the Diffraction tab reads the field' : '')];
+    const from = screenReadFrom(st).map(w => 'the ' + w).join(' and ');
+    const model = ['Read from', from + (mode === 'field' && from !== 'the rays' ? '; the Diffraction tab reads the field' : '')];
     let rows;
     if (!st || st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0)];
     else {

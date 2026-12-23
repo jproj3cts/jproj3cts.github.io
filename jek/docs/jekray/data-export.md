@@ -36,6 +36,9 @@ One table, a row for each reading of every screen, photodetector, spectrometer, 
 | `value` | the number (blank where it is not a number) |
 | `unit` | its unit: mm, nm, mW, V, %, dB, dBi, °, lp/mm; empty for a ratio |
 | `note` | what the number needs said: *of what its sources emit*, *negative: behind it*, *yes* or *no* for a flag |
+| `read from` | what the number was read from: *Rays*, *Gaussian beams*, *Diffracted field*, or *Scattering model* for a particle's figures |
+
+In the diffracted field a screen has rows of both kinds: its spot, power and beam radius are read from the Gaussian beams, its Strehl ratio, FWHM and energy radii from the field. The two give different sizes for the same light, so compare rows with the same `read from`.
 
 A screen gives its rays (count, the share of its sources' light, centroid, RMS spot, full width, optical path, wavefront error, Stokes parameters), the Gaussian beam arriving (radius, wavefront radius, waist, Rayleigh range) and its diffracted field's figures (Strehl ratio, FWHM, the radii holding 50% and 80% of the energy, MTF 50%). A photodetector gives its power (mW), photocurrent (mA), output (V), noise and signal to noise; a receiving horn its power into its mode, coupling, output, noise floor and link budget; a spectrometer its peak and width (nm), resolution, power and counts; an RF lens or mirror fed by a horn its gain and directivity (dBi), beamwidths (°), sidelobe (dB) and efficiencies.
 
@@ -77,7 +80,7 @@ A `parts` table, a row for each part: its name, type and kind, its tab, x, y and
 
 ## How each format is laid out
 
-Every file carries its context: a title, the bench's name, the tab, the JEKray version, the date and time it was made (ISO 8601, UTC), and, under `parts`, the settings of every part the numbers come from. Each table's columns have a name and a unit, and a **key**: the two joined into one name a program can use, letters, digits and _ only (`across_mm`, `power_pct_of_its_source`, `angle_from_the_normal_deg`; µ becomes u, % pct, ° deg). Numbers are written in full: the shortest text that reads back as the same 64-bit float, so nothing is rounded.
+Every file carries its context: a title, the bench's name, the tab, the bench's light model (`lightModel`), the JEKray version, the date and time it was made (ISO 8601, UTC), and, under `parts`, the settings of every part the numbers come from. Each table's columns have a name and a unit, and a **key**: the two joined into one name a program can use, letters, digits and _ only (`across_mm`, `power_pct_of_its_source`, `angle_from_the_normal_deg`; µ becomes u, % pct, ° deg). Numbers are written in full: the shortest text that reads back as the same 64-bit float, so nothing is rounded.
 
 ### CSV (a zip)
 
@@ -101,7 +104,7 @@ One object:
 
 ```json
 { "format": "JEKray data",
-  "meta": { "title": "…", "bench": "Michelson", "tab": "Bench 1", "version": "1.2", "created": "2026-10-23T10:15:00.000Z", "parts": { "Laser": { … } },
+  "meta": { "title": "…", "bench": "Michelson", "tab": "Bench 1", "lightModel": "Gaussian beams", "version": "1.2", "created": "2026-10-23T10:15:00.000Z", "parts": { "Laser": { … } },
             "items": { "readouts": { "kind": "table", "rows": 57, "columns": [ … ] } } },
   "tables": { "readouts": { "about": "…", "columns": [{ "name": "value", "unit": "", "key": "value", "type": "num" }, …], "data": { "part": […], "value": […] } } },
   "arrays": { "Output port field": { "unit": "relative", "dtype": "float64", "shape": [256, 256], "data": [[…], …] } },

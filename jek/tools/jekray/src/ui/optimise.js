@@ -4,7 +4,7 @@ import { fmtFs, fmtFs2, fmtLen } from '../core/format.js';
 import { hooks } from '../core/hooks.js';
 import { studyNow, studyStep } from '../core/study.js';
 import { project } from '../state/project.js';
-import { getEl, lightMode } from '../state/elements.js';
+import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { holdTrace, paraxial, setLastTraceKey, traceKeyRestNow, traceScene } from '../engines/trace.js';
 import { setFibreNetMemo } from '../engines/fibre.js';
 import { stepStore } from '../engines/sweep-store.js';
@@ -133,7 +133,6 @@ export function metricWhy(el, m) {
   if (m.fam === 'gauss' || el && (el.type === 'fibre' || el.mmw)) return mode === 'rays' ? choose('gauss') : '';
   return (m.key === 'wfRMS' || m.key === 'wfPV') && mode !== 'rays' ? choose('rays') : '';
 }
-const LIGHT_NAMES = { rays: 'Rays', gauss: 'Gaussian beams', field: 'Diffracted field' };
 export const metricByKey = key => METRICS.find(m => m.key === key);
 /* the one line under a part's name in its panel: what it reads now, in a few words (ui/panel.js, through hooks:
    the same measures the optimiser takes, so the line and the readouts agree); '' for a part that reads nothing */

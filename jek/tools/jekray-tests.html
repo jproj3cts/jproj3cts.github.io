@@ -11148,7 +11148,7 @@ const TESTS = [
         doc.getElementById('dataGo').click();
         await wait(() => got.length === 1);
         const Jn = JSON.parse(new TextDecoder().decode(await bytes(0))), T = Jn.tables.readouts;
-        const okJson = got[0].name === 'data-dialog - readouts.json' && Object.keys(Jn.tables).join() === 'readouts' && T.columns.map(c => c.key).join() === 'part,type,tab,reading,value,unit,note'
+        const okJson = got[0].name === 'data-dialog - readouts.json' && Object.keys(Jn.tables).join() === 'readouts' && T.columns.map(c => c.key).join() === 'part,type,tab,reading,value,unit,note,read_from' && Jn.meta.lightModel === 'Diffracted field' && T.data.read_from.includes('Gaussian beams') && T.data.read_from.includes('Diffracted field')
           && T.data.unit[T.data.reading.indexOf('RMS spot')] === 'mm' && Jn.meta.bench === 'data-dialog' && Jn.meta.version === J.version() && !!Jn.meta.parts.Sc && /^\d{4}-\d\d-\d\dT/.test(Jn.meta.created);
         doc.getElementById('btnExportData').click();
         await wait(() => !/counting/.test(doc.getElementById('dataKinds').textContent));

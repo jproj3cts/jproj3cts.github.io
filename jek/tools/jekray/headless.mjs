@@ -89,7 +89,7 @@ export async function openBench(data) {
     async exportData(kinds, fmt = 'csv', meta = {}) {
       ensure();
       const G = Array.isArray(kinds) && kinds.every(k => typeof k === 'string') ? E.DX.gatherData(kinds) : { items: E.DF.dfItemsOf(kinds, 'data'), parts: new Set() };
-      const set = { meta: Object.assign({ title: 'JEKray data', bench: E.ST.project.name, version: appVersion(), created: new Date().toISOString(), source: 'JEKray headless (Node)', parts: E.DX.partsMeta(G.parts) }, meta), items: G.items };
+      const set = { meta: Object.assign({ title: 'JEKray data', bench: E.ST.project.name, lightModel: E.EL.LIGHT_NAMES[E.EL.lightMode()], version: appVersion(), created: new Date().toISOString(), source: 'JEKray headless (Node)', parts: E.DX.partsMeta(G.parts) }, meta), items: G.items };
       return (await E.DF.dfWrite(set, fmt)).bytes;
     },
     /* ---------- the lens designer: an assembly's prescription and analyses ---------- */

@@ -167,7 +167,7 @@ export function demoProject() {
    the rays, which is what it read by. (Older benches set this source by source: a bench with any source showing its
    field shows every beam's field.) A source with no beam (a lamp, an LED, even illumination) is traced as rays in every
    model, its light added as power where the others' is a field. */
-export const LIGHT_MODES = ['rays', 'gauss', 'field'];
+export const LIGHT_MODES = ['rays', 'gauss', 'field'], LIGHT_NAMES = { rays: 'Rays', gauss: 'Gaussian beams', field: 'Diffracted field' };
 export const lightModeOf = L => (L && L.field ? 'field' : L && L.envelope !== false ? 'gauss' : 'rays');
 export const lightMode = () => lightModeOf(lightOf());
 export function setLightMode(m) { const L = lightOf(); L.rays = m === 'rays'; L.envelope = m === 'gauss'; L.field = m === 'field'; }

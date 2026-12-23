@@ -5,11 +5,11 @@ import { track } from '../../../jekray/src/io/usage.js';
 import { API_BASE, account, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
 import { h } from '../../../jekray/src/ui/dom.js';
 import { filmCurves, filmText } from '../core/film.js';
-import { film, render } from '../ui/designer.js';
+import { film, forgetUndo, render } from '../ui/designer.js';
 import { setStatus, toast } from '../ui/bar.js';
 import { filmAutosave, filmKeepNow, openFilmData, savedLink } from './files.js';
 import { placeNew, placeNow } from '../../../jekray/src/core/bench-place.js';
-import { cloudSaver } from '../../../jekray/src/io/cloud-save.js';
+import { askOpen, cloudSaver } from '../../../jekray/src/io/cloud-save.js';
 
 /* ==========================================================================
    Coatings in the cloud: the same accounts, workspaces, folders and API as every JEK app's benches, so a coating sits
@@ -56,7 +56,7 @@ export const saver = cloudSaver({
   setLink: link => { filmLink = link; linkKeep(); cloudShown(); },
   content: () => filmText(film), name: () => film.name, setName: name => { film.name = name; render(); }, keep: linkKeep,
   say: filmStatus, toast,
-  open: (id, still) => filmCloudOpen(id, undefined, still),
+  open: (id, still) => filmCloudOpen(id, undefined, still), forget: () => forgetUndo(),
   unlink: () => { toast('That coating is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); setFilmLink(null); },
   ask: (head, words, answers) => filmConflict(words, answers),
   unask: () => { const d = document.getElementById('filmConflict'); if (d) d.close(); },
@@ -130,7 +130,7 @@ function filmConflict(words, answers) {
   dlg.replaceChildren(h('h2', { id: 'filmConflictTitle' }, 'Saved somewhere else'), h('p', null, words),
     h('div', { class: 'rt-actions' }, b('Open the newer one', answers.theirs), b('Keep mine as a copy', () => keepAsCopy(link)), b('Save mine over it', answers.mine, true)));
   dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
-  if (!dlg.open) dlg.showModal();
+  askOpen(dlg);
 }
 /* Save to the cloud: the linked coating saved as a version; one not in the cloud yet put there, named and placed */
 export async function saveToCloud() {
@@ -252,7 +252,8 @@ export async function openCloudFilm(id, version) {
   if (!accountsOn()) return;
   // that very one is here, with changes not in the cloud yet: they go up (or the person is asked), and it stays
   if (!version && filmLink && filmLink.id === id && filmLink.dirty) { filmPush({ checkpoint: true, quiet: true }); return; }
-  try { await filmCloudOpen(id, version); }
+  const again = !version && !!filmLink && filmLink.id === id;
+  try { await filmCloudOpen(id, version); if (again) forgetUndo(); }
   catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that coating' : err.status === 404 ? 'That coating is not available to you' : err.message, true); }
 }
 /* JEKsuite, in its own tab, at JEKfilm's page: every coating, in its folders */

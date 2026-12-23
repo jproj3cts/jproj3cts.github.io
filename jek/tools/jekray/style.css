@@ -1270,6 +1270,7 @@
     border-radius: 2px;
     resize: vertical;
   }
+  dialog.rt-dialog:focus { outline: none; }       /* (focused itself when a question opens with no answer chosen) */
   dialog.rt-dialog textarea:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
   dialog.rt-dialog p { font-size: 0.875rem; color: var(--jek-ink-soft); margin: 0 0 0.75rem; }
   dialog.rt-dialog .rt-actions { justify-content: flex-end; }

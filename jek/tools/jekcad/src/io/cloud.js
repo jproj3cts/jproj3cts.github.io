@@ -8,7 +8,7 @@ import { keepWorkNow, openDocData, savedLink, scheduleSave } from './files.js';
 import { API_BASE, account, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
 import { cadSignIn } from './cad-account.js';
 import { placeNow } from '../../../jekray/src/core/bench-place.js';
-import { cloudSaver } from '../../../jekray/src/io/cloud-save.js';
+import { askOpen, cloudSaver } from '../../../jekray/src/io/cloud-save.js';
 
 /* ==========================================================================
    Cloud documents, as JEKion's benches: the same accounts, workspaces and API, so a person's JEKsuite holds every
@@ -44,7 +44,7 @@ export const saver = cloudSaver({
   thing: 'Part Studio', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
   setLink: link => { setCloud(link); cloudKeep(); cloudSay(link ? link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud' : ''); cloudGates(); },
   content: cloudContent, name: () => app.file.name, setName, keep: cloudKeep, say: text => cloudSay(text), toast,
-  open: (id, still) => cloudOpen(id, undefined, still),
+  open: (id, still) => cloudOpen(id, undefined, still), stay: () => stayAsSeen(), forget: () => undoFromHere(),
   unlink: () => { toast('That Part Studio is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
   ask: (head, words, answers) => cloudConflict(words, answers),
   unask: () => document.getElementById('cloudConflict').close(),
@@ -193,19 +193,23 @@ async function cloudOpen(id, version, still) {
   }
   // (its name is the cloud's, whatever the content was called when it was saved: renamed or forked in JEKsuite since)
   if (!version) setCloudOpening(true);
-  try { if (!openDocData(Object.assign(JSON.parse(b.content), meta.name ? { name: meta.name } : {}), '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud')) return; }
+  try { if (!openDocData(Object.assign(JSON.parse(b.content), meta.name ? { name: meta.name } : {}), '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud', { stay: !!still })) return; }
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
   if (version) { cloudLink(null); toast('Version ' + version + ' of “' + meta.name + '” opened as a copy: Save to cloud puts it in the cloud as a bench of its own'); }
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); (app.unsaved = false, emit('saved')); }
   return true;
 }
+/* a newer version taken up: what is selected stays (the view and the tab: openDocData), and nothing is left to undo behind it */
+function stayAsSeen() { const sel = app.sel, picked = app.picked; return () => { app.sel = sel; app.picked = picked && app.doc.features.some(f => f.id === picked) ? picked : null; emit('sel'); }; }
+function undoFromHere() { app.history.length = 0; app.future.length = 0; emit('history'); }
 /* a cloud bench by its id (#cloud=<id>, or #cloud=<id>@<version> for a copy of a version) */
 export async function openCloudBench(id, version) {
   if (!accountsOn()) return;
   // that very one is here, with changes not in the cloud yet: they go up (or the person is asked), and it stays
   if (!version && cloud && cloud.id === id && cloud.dirty) { cloudPush({ checkpoint: true, quiet: true }); return; }
-  try { await cloudOpen(id, version); }
+  const again = !version && !!cloud && cloud.id === id;
+  try { await cloudOpen(id, version); if (again) undoFromHere(); }
   catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That Part Studio is not available to you' : err.message, true); }
 }
 /* the conflict: saved elsewhere since this copy was opened, and changed here too. One question; whichever is not chosen is
@@ -217,7 +221,7 @@ function cloudConflict(words, answers) {
   document.getElementById('ccCopy').onclick = async () => { done(); await keepAsCopy(link, ' (my copy)'); };
   document.getElementById('ccMine').onclick = () => { done(); answers.mine(); };
   dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
-  if (!dlg.open) dlg.showModal();
+  askOpen(dlg);
 }
 /* ---------- My benches ----------
    The home of every app's cloud work is JEKsuite (jek/tools/jeksuite.html), the JEK hub: places and

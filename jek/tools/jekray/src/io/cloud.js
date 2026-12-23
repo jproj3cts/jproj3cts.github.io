@@ -1,13 +1,16 @@
 import { EMBED, PAGE_MODE, STORE_KEY, TEST_MODE, cloud, cloudOpening, appStoreKey, setCloud, setCloudOpening } from '../core/constants.js';
 import { modePage } from './designs.js';
 import { hooks } from '../core/hooks.js';
-import { V, project } from '../state/project.js';
+import { V, extraSel, project, setFuture, setHistory } from '../state/project.js';
+import { getEl } from '../state/elements.js';
+import { switchTab } from '../ui/tabs.js';
+import { applyUi, uiState } from './share.js';
 import { benchToSave } from '../ui/sweeps.js';
 import { onTab } from '../state/tabs.js';
 import { setExporting } from '../engines/trace.js';
-import { H, W, canvas, halfSize, render, requestRender, setThumbing, sx, sy } from '../ui/render.js';
+import { H, W, canvas, halfSize, render, requestRender, resize, setSelection, setThumbing, sx, sy } from '../ui/render.js';
 import { h } from '../ui/dom.js';
-import { markUnsaved, setStatus, toast } from '../ui/actions.js';
+import { markUnsaved, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
 import { openProjectData } from './open.js';
 import { KIND_WORD, diffProject, merge3, resolve, showValue } from './merge.js';
 import { setExpGate } from '../ui/experimental.js';
@@ -17,7 +20,7 @@ import { benchIsOpening, benchOpened, benchOpening, heldLink } from '../ui/openi
 import { API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, api, avatarNode, awaitPlan, fillAccount, setAccount, showSubscribe } from './account.js';
 import { gateSignIn } from './nudges.js';
 import { autosaveCloudOf, autosaveNow, keepSnapshot, scheduleSave } from './autosave.js';
-import { cloudSaver } from './cloud-save.js';
+import { askOpen, cloudSaver } from './cloud-save.js';
 import { loadTasters } from './tasters.js';
 import { newProject } from '../ui/tours.js';
 import { newLensDesign } from '../ui/assembly.js';
@@ -46,6 +49,7 @@ export const saver = cloudSaver({
   content: () => JSON.stringify(benchToSave()), name: () => project.name, setName: setBenchName, keep: () => cloudKeep(),
   say: text => cloudSay(text), toast: (text, bad, action) => toast(text, bad, action),
   open: (id, still) => cloudOpen(id, undefined, still),
+  stay: () => stayAsSeen(), forget: () => undoFromHere(), atWork: () => !!hooks.sweepJob(),
   unlink: () => { cloudSay(''); toast('That bench is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
   ask: (head, words, answers) => cloudConflict(head, words, answers),
   unask: () => document.getElementById('cloudConflict').close(),
@@ -266,14 +270,33 @@ async function cloudOpen(id, version, still) {
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); noteRecent({ kind: 'cloud', id: meta.id, label: meta.name || 'Cloud bench' }); }
   return true;
 }
+/* The newer version of the bench that is here, taken up under someone's eyes: the tab on show, each tab's view, the 3D view,
+   what is selected, the panels and where they are scrolled, as they are now, put back on it */
+function stayAsSeen() {
+  const ui = uiState(), several = [...extraSel], tab = project.tab, views = project.benches.map(b => [b.id, Object.assign({}, b.view)]);
+  return () => { setCloudOpening(true); try { put(); } finally { setCloudOpening(false); } };        // (looking is no edit)
+  function put() {
+    if (project.tab !== tab && project.benches.some(b => b.id === tab)) switchTab(tab);
+    for (const [id, v] of views) { const b = project.benches.find(x => x.id === id); if (b) Object.assign(b.view, v); }
+    Object.assign(V(), (views.find(([id]) => id === project.tab) || [0, V()])[1]);
+    applyUi(ui);
+    const list = [ui.sel, ...several].map(getEl).filter(Boolean);
+    if (several.length && list.length) setSelection(list);
+    resize();                                     // (its view is the one on the screen from here on: a panel closed keeps it in its place)
+  }
+}
+/* nothing to undo behind the bench as it is now */
+function undoFromHere() { setHistory([]); setFuture([]); updateUndoButtons(); }
 // a cloud bench opened by its id (File › Open recent, #cloud=<id>, or #cloud=<id>@<version> for a copy of a version)
 // (an empty bench and a loading bar meanwhile, never the bench that was here: ui/opening.js)
 export async function openCloudBench(id, version) {
+  const again = !version && !!heldLink(cloud) && heldLink(cloud).id === id;
   // that very bench is here, with changes not in the cloud yet: they go up (or the person is asked), and it stays
   const here = !version && heldLink(cloud);
   if (here && here.id === id && here.dirty) { benchOpened(); cloudPush({ checkpoint: true, quiet: true }); return; }
   benchOpening('Opening the bench\u2026');
   try { await cloudOpen(id, version); } finally { benchOpened(); }
+  if (again && cloud && cloud.id === id) undoFromHere();           // (the same bench as it is now: Undo does not go back behind it)
 }
 /* the conflict: saved elsewhere since this copy was opened, and changed here too. One question; whichever is not chosen is
    kept. Closed without an answer, the bench stays in this browser and is saved nowhere until Save to cloud asks again */
@@ -302,7 +325,7 @@ function cloudConflict(head, words, answers) {
     mergeBtn.hidden = false;
     mergeBtn.onclick = () => { done(); conflictMerge(link, base, head.updated_by && account && head.updated_by.id !== account.user.id ? 'by ' + head.updated_by.name : 'from another tab or device'); };
   }).catch(() => {});
-  if (!dlg.open) dlg.showModal();
+  askOpen(dlg);
 }
 /* the save conflict resolved as a merge: the cloud's newer version is the target, this copy the
    source, and the version this copy came from is the common base */

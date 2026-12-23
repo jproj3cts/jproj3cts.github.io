@@ -6,7 +6,9 @@
      c  renamed elsewhere: no old name put back
      d  another file opened in its place is never saved over it, nor by Undo; Undo links the bench it brings back again
      e  reloaded: what was there is in Earlier versions, and the bench comes back with its own link
-     f  offline: the work goes on, and goes up afterwards */
+     f  offline: the work goes on, and goes up afterwards
+     g  a newer version taken up: Undo does not go back behind it, and nothing is saved over it
+     h  a newer version waits while a box is typed in */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url)), arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm' };
@@ -111,6 +113,21 @@ export async function cloudApps(b, only) {
       const p = await tab(); S.offline = true; await set(p, 21); await save(p); await set(p, 22);
       const x = await at(p); S.offline = false; await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForTimeout(1500);
       return [x === 22 && inCloud() === 22, JSON.stringify([x, inCloud()])];
+    });
+    await scene('g Undo after a newer version was taken up', async ({ tab, set, save, at, inCloud }) => {
+      const p = await tab(), q = await tab();
+      await set(q, 15); await save(q); await p.waitForTimeout(1500); await set(p, 21); await save(p); await q.waitForTimeout(1500);
+      const st = [await at(q)], off = await q.evaluate(u => { const b = document.querySelector(u), off = b.disabled; b.click(); b.click(); return off; }, A.undo); await q.waitForTimeout(500);
+      await save(q); st.push(await at(q), inCloud(), off);
+      return [st[0] === 21 && st[1] === 21 && st[2] === 21, JSON.stringify(st)];
+    });
+    await scene('h a newer version while a box is typed in', async ({ tab, set, save, at }) => {
+      const p = await tab(), q = await tab();
+      await q.bringToFront(); await q.click(A.name); await q.waitForTimeout(200);
+      await p.evaluate(() => 0); if (app === 'jekfilm') { await p.bringToFront(); await set(p, 21); await save(p); await q.bringToFront(); await q.click(A.name); } else { await set(p, 21); await save(p); }
+      const st = [await at(q)]; await q.waitForTimeout(1500); st.push(await at(q), await q.evaluate(n => document.activeElement === document.querySelector(n), A.name));
+      await q.evaluate(() => document.activeElement.blur()); await q.waitForTimeout(2500); st.push(await at(q));
+      return [(app === 'jekfilm' || st[1] === 11) && st[2] && st[3] === 21, JSON.stringify(st)];
     });
   }
   srv.close();

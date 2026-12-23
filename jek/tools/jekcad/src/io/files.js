@@ -47,18 +47,18 @@ export function restoreSaved() {
 export function earlierVersions() {
   earlierDialog(keeper, { word: ['feature', 'features'], thing: 'the document', now: () => fileText(), open: (d, when) => { if (openDocData(d)) toast('Opened the version from ' + when + '. Undo brings the last one back.'); } });
 }
-/* a document opened in place of this one (Undo brings this one back) */
+/* a document opened in place of this one (Undo brings this one back). stay: a newer version of the same one, on the tab and in the view there are */
 export function openDocData(d, label, opts) {
   if (!d || typeof d !== 'object' || (d.format && d.format !== CAD_FORMAT)) { toast('That is not a .jekcad file', true); return false; }
   const text = fileText(), name = app.file.name;            // (what leaves: a copy kept here, and its last changes for its own cloud copy)
   keeper.keep('Before opening ' + (d.name || 'another document'));
   if (!(opts && opts.fresh)) checkpoint();
-  setFile(d); app.sel = []; app.editing = null; app.sketch = null; app.picked = null;
+  setFile(d, opts && opts.stay); app.sel = []; app.editing = null; app.sketch = null; app.picked = null;
   emit('tab'); emit('sel'); emit('sketch'); emit('editing');
   const nm = document.getElementById('docName'); if (nm) nm.value = app.file.name;
   if (cloudOpening) placeNew(cloud); else saver.leave(text, name);
   changed();
-  regenNow().then(() => fit());
+  regenNow().then(() => { if (!(opts && opts.stay)) fit(); });
   if (label) toast('Opened ' + label);
   return true;
 }

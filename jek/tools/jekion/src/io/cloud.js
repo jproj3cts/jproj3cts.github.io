@@ -2,15 +2,16 @@ import { EMBED, TEST_MODE, cloud, cloudOpening, setCloud, setCloudOpening } from
 import { hooks } from '../../../jekray/src/core/hooks.js';
 import { designPro, needsShown } from '../../../jekray/src/ui/pro.js';
 import { track } from '../../../jekray/src/io/usage.js';
-import { project } from '../state/project.js';
+import { V, project, selectedId, setFuture, setHistory, setSelectedId } from '../state/project.js';
 import { serialize } from '../state/elements.js';
 import { h } from '../../../jekray/src/ui/dom.js';
-import { markUnsaved, setStatus, toast } from '../ui/actions.js';
-import { canvas } from '../ui/render.js';
+import { markUnsaved, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
+import { canvas, requestRender } from '../ui/render.js';
+import { renderPanel } from '../ui/panel.js';
 import { keepWorkNow, openProjectData, savedLink, scheduleSave } from './open.js';
 import { API_BASE, account, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
 import { showSignIn } from './ion-account.js';
-import { cloudSaver } from '../../../jekray/src/io/cloud-save.js';
+import { askOpen, cloudSaver } from '../../../jekray/src/io/cloud-save.js';
 
 /* ==========================================================================
    Cloud benches, as JEKray's: the same accounts, workspaces and API, so a person's My benches holds both tools'
@@ -43,7 +44,7 @@ export const saver = cloudSaver({
   thing: 'bench', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
   setLink: link => { setCloud(link); cloudKeep(); cloudSay(link ? link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud' : ''); cloudGates(); },
   content: cloudContent, name: () => project.name, setName, keep: cloudKeep, say: text => cloudSay(text), toast,
-  open: (id, still) => cloudOpen(id, undefined, still),
+  open: (id, still) => cloudOpen(id, undefined, still), stay: () => stayAsSeen(), forget: () => undoFromHere(),
   unlink: () => { toast('That bench is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
   ask: (head, words, answers) => cloudConflict(words, answers),
   unask: () => document.getElementById('cloudConflict').close(),
@@ -199,12 +200,16 @@ async function cloudOpen(id, version, still) {
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); markUnsaved(false); }
   return true;
 }
+/* a newer version taken up: the view and what is selected stay as they are; and nothing is left to undo behind it */
+function stayAsSeen() { const view = JSON.parse(JSON.stringify(V())), sel = selectedId; return () => { Object.assign(V(), view); setSelectedId(sel); renderPanel(); requestRender(); }; }
+function undoFromHere() { setHistory([]); setFuture([]); updateUndoButtons(); }
 /* a cloud bench by its id (#cloud=<id>, or #cloud=<id>@<version> for a copy of a version) */
 export async function openCloudBench(id, version) {
   if (!accountsOn()) return;
   // that very one is here, with changes not in the cloud yet: they go up (or the person is asked), and it stays
   if (!version && cloud && cloud.id === id && cloud.dirty) { cloudPush({ checkpoint: true, quiet: true }); return; }
-  try { await cloudOpen(id, version); }
+  const again = !version && !!cloud && cloud.id === id;
+  try { await cloudOpen(id, version); if (again) undoFromHere(); }
   catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That bench is not available to you' : err.message, true); }
 }
 /* the conflict: saved elsewhere since this copy was opened, and changed here too. One question; whichever is not chosen is
@@ -216,7 +221,7 @@ function cloudConflict(words, answers) {
   document.getElementById('ccCopy').onclick = async () => { done(); await keepAsCopy(link, ' (my copy)'); };
   document.getElementById('ccMine').onclick = () => { done(); answers.mine(); };
   dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
-  if (!dlg.open) dlg.showModal();
+  askOpen(dlg);
 }
 /* ---------- My benches ----------
    The home of every bench, JEKion's with JEKray's, is JEKsuite (jek/tools/jeksuite.html), the JEK hub: places and

@@ -19,7 +19,10 @@
     16  two tabs signed out: each one's bench is in Earlier versions when the other has the autosave
     17  closed or reloaded: the bench as it stood is in Earlier versions, and so is the one before a change after a pause
     18  someone else holds the lease: nothing saved, the edit kept; taken over, theirs is kept first
-    19  offline: the lease cannot be renewed, the work goes on and goes up afterwards */
+    19  offline: the lease cannot be renewed, the work goes on and goes up afterwards
+    20  a newer version taken up from another tab: Undo does not go back behind it, and nothing is saved over it
+    21  a newer version waits while a box is typed in; then the view, the tab, the part chosen and its panel are as they were
+    22  changes in both while typing: the question waits for a pause, and an Enter meant for the box answers nothing */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -312,6 +315,43 @@ await scene('19 offline', async ({ p, S, head, say, save }) => {
   await nudge(p, 67);
   S.offline = false; await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForTimeout(1500);
   return [s.x === 66 && kept === 66 && !s.dialog && at(S, head()) === 67, JSON.stringify({ s, kept, head: head() })];
+});
+const second = async (ctx, errs) => { const q = await ctx.newPage(); q.on('pageerror', e => errs.push(String(e.message).slice(0, 200))); await q.goto(origin + '/jek/tools/jekray.html#cloud=b1'); await ready(q); return q; };
+const xOf = q => q.evaluate(() => window.JEKray.byName('C').x);
+await scene('20 Undo after a newer version was taken up', async ({ p, ctx, S, head, save, errs }) => {
+  const q = await second(ctx, errs);
+  await nudge(q, 60); await q.evaluate(() => document.getElementById('btnCloudSave').click()); await q.waitForTimeout(1500);       // (a step of its own to undo)
+  await p.waitForTimeout(500); await nudge(p, 90); await save(); await q.waitForTimeout(2000);
+  const st = { followed: await xOf(q) };
+  await q.evaluate(() => { document.getElementById('btnUndo').click(); document.getElementById('btnUndo').click(); }); await q.waitForTimeout(600);
+  await q.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.visibilityState; }); await q.waitForTimeout(1000);
+  Object.assign(st, { undone: await xOf(q), cloud: at(S, head()), earlier: (await earlier(q)).map(e => e.x) });
+  return [st.followed === 90 && st.undone === 90 && st.cloud === 90 && st.earlier.includes(60), JSON.stringify(st)];
+});
+await scene('21 a newer version while a box is typed in', async ({ p, ctx, S, save, errs }) => {
+  const q = await second(ctx, errs);
+  await q.bringToFront(); await q.evaluate(() => window.JEKray.select ? window.JEKray.select('C') : 0); await q.waitForTimeout(700);
+  const box = q.getByRole('textbox', { name: /^Y \(mm\)/ }).first();
+  await box.click(); await box.press('Control+a');              // (about to type: what is typed goes on the bench at once, and is then a change of its own)
+  await nudge(p, 90); await save(); await q.waitForTimeout(2500);
+  const seen = () => q.evaluate(() => { const v = window.JEKray.serialize().view, a = document.activeElement, s = document.getElementById('stage').getBoundingClientRect(); return { x: window.JEKray.byName('C').x, y: window.JEKray.byName('C').y, box: a && a.tagName === 'INPUT' ? a.value : '', panel: /Screen|C/.test((document.querySelector('.rt-panel:not(#benchPanel)') || {}).textContent || ''), w: Math.round(s.width), cx: +v.cx.toFixed(2), scale: +v.scale.toFixed(3), dialog: document.getElementById('cloudConflict').open }; });
+  const typing = await seen();
+  await q.evaluate(() => document.activeElement.blur()); const before = await seen(); await q.waitForTimeout(3000);
+  const after = await seen();
+  return [typing.x === 80 && typing.box === '0' && !typing.dialog && after.x === 90 && after.w === before.w && after.cx === before.cx && after.scale === before.scale && after.panel, JSON.stringify({ typing, before, after })];
+});
+await scene('22 changes in both, asked while typing', async ({ p, ctx, S, head, save, errs }) => {
+  const q = await second(ctx, errs);
+  await q.bringToFront(); await nudge(q, 55); await q.waitForTimeout(400);
+  await q.click('#projName'); await q.keyboard.type('a');
+  await p.evaluate(() => window.JEKray.set('C', { x: 95 })); await nudge(p, 95); await p.evaluate(() => document.getElementById('btnCloudSave').click());
+  let early = false;
+  for (let i = 0; i < 8; i++) { await q.keyboard.type('b'); await q.waitForTimeout(250); early = early || await q.evaluate(() => document.getElementById('cloudConflict').open); }
+  await q.waitForFunction(() => document.getElementById('cloudConflict').open, null, { timeout: 15000 }).catch(() => {});
+  const asked = await q.evaluate(() => ({ open: document.getElementById('cloudConflict').open, on: document.activeElement.tagName }));
+  await q.keyboard.press('Enter'); await q.waitForTimeout(800);
+  const st = { early, asked, still: await xOf(q), open: await q.evaluate(() => document.getElementById('cloudConflict').open), cloud: at(S, head()) };
+  return [!early && asked.open && asked.on === 'DIALOG' && st.open && st.still === 55 && st.cloud === 95, JSON.stringify(st)];
 });
 // the other apps that save to the cloud, by the same rules
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);

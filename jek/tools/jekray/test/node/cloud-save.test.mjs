@@ -34,7 +34,7 @@ function tab(C, link) {
   const P = { text: C.v[C.head()], name: C.name, asked: [], said: [], toasts: [] };
   P.app = { thing: 'bench', api: C.api, link: () => P.link, setLink: l => { P.link = l; }, on: () => true, me: () => 'me', content: () => P.text, name: () => P.name, setName: n => { P.name = n; }, keep() { P.stored = JSON.stringify(P.link); },
     say: t => P.said.push(t), toast: t => P.toasts.push(t), open: async (id, still) => { const h = await C.api('/v1/benches/b'); if (still && !still()) return false; P.text = h.content; P.name = h.name; P.link = P.s.linked({ id: 'b', version: h.version, name: h.name, dirty: false }); return true; },
-    unlink() {}, ask: (head, words, answers) => { P.asked.push(words); P.answers = answers; }, unask() {}, lease() {}, askLock() { P.lockAsked = true; }, saved() {}, kept: (l, v) => { P.kept = v; }, refused() {}, signedOut() {}, release() {} };
+    unlink() {}, ask: (head, words, answers) => { P.asked.push(words); P.answers = answers; }, unask() {}, lease() {}, askLock() { P.lockAsked = true; }, saved() {}, kept: (l, v) => { P.kept = v; }, refused() {}, signedOut() {}, release() {}, stay: () => { P.stays = (P.stays || 0) + 1; return null; }, forget() { P.forgot = (P.forgot || 0) + 1; }, atWork: () => !!P.working };
   P.s = cloudSaver(P.app);
   P.link = link || P.s.linked({ id: 'b', version: C.head(), name: C.name, dirty: false });
   P.edit = x => { P.text = T(x); P.s.edited(); };
@@ -100,6 +100,16 @@ test('a tab with nothing of its own follows; one with changes is asked by the le
   B.edit(3); const puts = C.puts.length; await B.s.leaseRenew(); await B.s.leaseRenew();
   assert.equal(B.asked.length, 1); assert.equal(C.puts.length, puts); assert.equal(X(B.text), 3);
   A.stop(); B.stop();
+});
+test('a newer version waits for the hands to be off the bench, and leaves nothing to undo behind it; the same bench is not opened again', async () => {
+  const C = cloud(), A = tab(C);
+  A.working = true; C.save(T(7)); await A.s.leaseRenew();
+  assert.equal(X(A.text), 1); assert.match(A.said.at(-1), /newer version/); assert.equal(A.forgot, undefined);
+  A.working = false; await new Promise(r => setTimeout(r, 900));
+  assert.equal(X(A.text), 7); assert.equal(A.forgot, 1); assert.equal(A.stays, 1);
+  C.save(T(7, { view: { cx: 99 } })); await A.s.leaseRenew();
+  assert.equal(JSON.parse(A.text).view.cx, 7, 'looked at from elsewhere: this tab keeps its own view'); assert.equal(A.forgot, 1); assert.equal(A.link.version, C.head());
+  A.stop();
 });
 test('an edit made while a save is on its way is still to be saved', async () => {
   const C = cloud(), A = tab(C);

@@ -53,6 +53,8 @@ function filmStep(from, onto) {
 }
 export function undo() { filmStep(filmPast, filmFuture); }
 export function redo() { filmStep(filmFuture, filmPast); }
+/* a newer version from the cloud taken up: nothing to undo behind it */
+export function forgetUndo() { filmPast = []; filmFuture = []; render(); }
 export const canUndo = () => filmPast.length > 0, canRedo = () => filmFuture.length > 0;
 
 /* ---------- the controls ---------- */

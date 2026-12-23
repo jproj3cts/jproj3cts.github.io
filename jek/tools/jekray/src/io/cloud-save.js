@@ -23,8 +23,11 @@ import { placeBack, placeNew } from '../core/bench-place.js';
 
    The rules. A save says which version it is based on, and the API refuses it (409) when the cloud has a newer one. Then:
      the newer one is the same bench, or this copy's own save   taken up as this copy's version
-     nothing has changed here                                   the newer one is opened
+     nothing has changed here                                   the newer one is taken up
      else                                                       the person is asked, once for each newer version
+   Taking the newer one up changes the bench and nothing else: it waits while a box is being typed in, something is held or
+   a dialog is open; the view, the selection and the panels stay; and it is no step of this tab's, so Undo starts again from
+   it (an Undo past it would put the old bench back, to be saved over the other's work). What was here is in Earlier versions.
    Saving over the newer one keeps it first. The API as deployed keeps a version in the history only now and then, so what
    is about to be replaced may be in no history: it is put back up as a labelled version of itself, and this copy's saved on
    top of that. Each of the two is refused if anything was saved in between, and then both start again from what is there.
@@ -73,6 +76,35 @@ export async function saveOver({ api, id, put, body, seen, only, label, tries = 
   }
   throw last;
 }
+/* ---------- what the person is at ----------
+   A bench must not change under someone's hands. held: a pointer down (a part, a pan, a slider); boxed: in a box to type in,
+   on the page they are in, or with something typed in it and not yet entered; a dialog open. stirring: any of these just now */
+const hands = { down: new Set(), typed: null, key: 0 };
+const typeBox = a => (!!a && (a.tagName === 'TEXTAREA' || a.isContentEditable || (a.tagName === 'INPUT' && !/^(checkbox|radio|range|button|color|file|submit)$/.test(a.type))) ? a : null);
+function watchHands() {
+  const on = (t, f, at = window) => at.addEventListener(t, f, { capture: true, passive: true });
+  on('pointerdown', e => hands.down.add(e.pointerId));
+  for (const t of ['pointerup', 'pointercancel']) on(t, e => hands.down.delete(e.pointerId));
+  on('dragstart', () => hands.down.add('drag'));
+  for (const t of ['dragend', 'drop']) on(t, () => hands.down.clear());        // (a drag of the browser's own ends its pointer unsaid)
+  on('blur', e => { if (e.target === window) hands.down.clear(); });
+  on('keydown', () => { hands.key = Date.now(); });
+  on('input', e => { hands.typed = typeBox(e.target); });
+  on('change', () => { hands.typed = null; });
+}
+function handsFull() {
+  if (typeof document === 'undefined' || !document.querySelector) return false;
+  const box = typeBox(document.activeElement);
+  return hands.down.size > 0 || !!document.querySelector('dialog[open]') || (!!box && (document.hasFocus() || hands.typed === box));
+}
+const stirring = () => hands.down.size > 0 || Date.now() - hands.key < 3000;
+/* the question put up with none of its answers chosen: an Enter meant for something else answers nothing */
+export function askOpen(dlg) { if (!dlg.open) dlg.showModal(); dlg.tabIndex = -1; dlg.focus(); }
+/* said once it can be seen: a page in the background says it when it is looked at */
+function whenSeen(fn) {
+  if (typeof document === 'undefined' || document.visibilityState !== 'hidden') { fn(); return; }
+  document.addEventListener('visibilitychange', () => fn(), { once: true });
+}
 export const savedAgo = t => {
   const d = new Date(t), s = (Date.now() - t) / 1000;
   if (s < 60) return 'just now';
@@ -89,6 +121,9 @@ export const savedAgo = t => {
      keep()                      the bench and its link written to this browser, together, now
      say(text), toast(text, bad, action)
      open(id, still)             the cloud's bench opened here and linked; still(), asked after it has come, may call it off
+     stay()                      (or none) before a newer version is taken up: gives what puts the view, selection and panels back
+     forget()                    nothing before the bench that is here now is left to Undo
+     atWork()                    (or none) something of the app's own that a bench changing under it would lose
      unlink()                    no longer that bench's (it is gone from the cloud)
      ask(head, words, answers)   the one question, when both have changed: { theirs, mine } to call
      unask()                     that question taken away: another bench is here now
@@ -96,7 +131,7 @@ export const savedAgo = t => {
      saved(link, opts), kept(link, version), refused(err, opts) (402), signedOut()
      thing                       'bench', 'Part Studio', 'coating' */
 export function cloudSaver(app) {
-  let timer = null, busy = false, again = false, edits = 0, chan = null;
+  let timer = null, waiting = null, busy = false, again = false, edits = 0, chan = null;
   const lease = { held: false, editing: null, timer: null };
   const page = Math.random().toString(36).slice(2);
   const other = 'another tab or device', lockedBy = () => 'Not saved: ' + (lease.editing ? lease.editing.name : 'someone') + ' is editing';
@@ -205,7 +240,7 @@ export function cloudSaver(app) {
     try { head = await app.api('/v1/benches/' + link.id); }
     catch (err) { if (app.link() === link) { app.say('Not saved: changed somewhere else'); later(CLOUD_TRY_AGAIN, { quiet: true }); } return false; }
     if (app.link() !== link || busy || !(head.version > link.version)) return false;
-    const how = meetHow(link, head.content, app.content());
+    const how = (h => (h === 'ask' && nothingNew(link) ? 'newer' : h))(meetHow(link, head.content, app.content()));
     if (how === 'same') {
       link.version = head.version; link.dirty = false; link.base = benchMark(app.content()); link.sent = []; delete link.newer;
       takeName(link, head.name); app.keep(); app.say('Saved to the cloud'); app.saved(link, { same: true });
@@ -216,20 +251,39 @@ export function cloudSaver(app) {
     // both changed: asked, once for each newer version (Save to cloud asks again)
     app.say(askLater);
     if (link.newer === head.version && !opts.checkpoint) return false;
+    if (!opts.checkpoint && stirring()) { waitFor(link); return false; }
     link.newer = head.version;
     app.ask(head, '\u201c' + link.name + '\u201d was saved ' + (theirs(head.updated_by) ? 'by ' + head.updated_by.name : 'from ' + other) + (head.updated_at ? ', ' + savedAgo(head.updated_at) : '') + ', after it was opened here. There are changes here that are not in it. Which one do you want to carry on with? The other is kept: yours in Earlier versions (File menu), the cloud\u2019s in its history.', {
-      theirs: async () => { try { if (app.link() === link) await app.open(link.id, () => app.link() === link); } catch (err) { app.toast(err.message, true); } },
+      theirs: async () => { try { if (app.link() === link) await takeUp(link, () => true); } catch (err) { app.toast(err.message, true); } },
       mine: () => { if (app.link() === link) push({ over: true, checkpoint: true }); },
     });
     return false;
   }
-  /* the cloud's newer version opened here, when nothing here would be lost by it */
+  /* the cloud's newer version in the place of what is here, everything else as it was: true when it is, false when free()
+     called it off, else undefined (it went elsewhere) */
+  async function takeUp(link, free) {
+    let back = null, off = false;
+    const ok = await app.open(link.id, () => { off = app.link() !== link || !free(); if (!off && app.stay) back = app.stay(); return !off; });
+    if (off) return false;
+    if (!ok) return undefined;
+    app.forget();
+    if (back) back();
+    return true;
+  }
+  const atWork = () => handsFull() || !!(app.atWork && app.atWork());
+  /* the same, by itself, when nothing here would be lost by it; it waits until the person's hands are off the bench */
   async function follow(link, by) {
     try {
-      if (!(await app.open(link.id, () => app.link() === link && nothingNew(link)))) return false;
-      app.toast(theirs(by) ? by.name + ' saved a newer version of this ' + app.thing + ': it is shown now.' : 'Opened the newer version of \u201c' + link.name + '\u201d, saved from ' + other);
+      const ok = atWork() ? false : await takeUp(link, () => nothingNew(link) && !atWork());
+      if (ok === false && app.link() === link) { app.say('A newer version is in the cloud: it is shown once you are done here'); waitFor(link); }
+      if (!ok) return false;
+      whenSeen(() => app.toast(theirs(by) ? by.name + ' saved a newer version of this ' + app.thing + ': it is shown now.' : 'Opened the newer version of \u201c' + link.name + '\u201d, saved from ' + other));
       return true;
     } catch (err) { return false; }        // (the next renewal tries again)
+  }
+  function waitFor(link) {
+    clearTimeout(waiting);
+    waiting = setTimeout(() => { waiting = null; if (app.link() !== link || !app.on()) return; if (nothingNew(link) ? atWork() : stirring()) waitFor(link); else meet(link); }, 700);
   }
   /* ---------- the editing lease ----------
      Whoever has a cloud bench open to edit holds its lease, renewed every minute while the page has it; the API refuses a
@@ -255,13 +309,13 @@ export function cloudSaver(app) {
       if (app.link() === link) { clearTimeout(lease.timer); lease.timer = setTimeout(() => leaseRenew(), CLOUD_LEASE_EVERY); }
     }
     if (!r || app.link() !== link) return;
-    const was = lease.held, by = r.updated_by;
+    const was = lease.held;
     lease.held = !!r.held; lease.editing = theirs(r.editing) ? r.editing : null;
     app.lease(was, take);
     if (!lease.held && lease.editing) app.say(lockedBy());
     else if (!was && lease.held && !link.newer) { app.say(link.dirty ? 'Saving to the cloud\u2026' : 'Saved to the cloud'); if (link.dirty && !timer && !take) later(2000, { quiet: true }); }
     if (!(r.version > link.version) || busy) return;             // (busy: the newer one may be the save on its way)
-    if (nothingNew(link)) { await follow(link, by); return; }
+    if (nothingNew(link)) { if (!waiting) await meet(link); return; }
     if (take) return;                                            // (taking over: what is here goes on top, below)
     if (!lease.held && lease.editing) { if (was) app.toast(lease.editing.name + ' took over this ' + app.thing + ' and saved it. Your changes here are not in the cloud: take it back, or work on a copy.', true); return; }
     if (link.newer !== r.version) await meet(link);
@@ -292,6 +346,7 @@ export function cloudSaver(app) {
     else if (m.version > link.version || m.changed) leaseRenew();
   }
   function wire() {
+    watchHands();
     if (typeof BroadcastChannel === 'function') try { chan = new BroadcastChannel('jek-cloud'); chan.onmessage = e => heard(e.data); } catch (err) { chan = null; }
     const up = () => { const link = app.link(); if (link && link.dirty) push({ keepalive: true, quiet: true }); };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') up(); });
@@ -299,7 +354,7 @@ export function cloudSaver(app) {
     window.addEventListener('pageshow', e => { if (e.persisted) leaseStart(); });
   }
   /* a new link, or none */
-  function relink(link) { clearTimeout(timer); timer = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
+  function relink(link) { clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
   return {
     lease, push, edited, linked, takeName, leaseStart, leaseRenew, leaseStop, takeOver, heard, wire,
     relink,

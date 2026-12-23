@@ -439,6 +439,9 @@ export const V3D = (() => {
     // (the point under the target, where the picture's middle is: off the canvas's own by its shift, lensShift)
     const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, R.h ? -2 * (R.shiftY || 0) / R.h : 0), v = curBench().view;
     if (!c || !v) return;
+    // (looking where there is no part, zoomed far out or away over the bench: the 2D view stays where it was, not an empty grid)
+    const seen = (cx, cy) => { const hw = 0.5 * W / v.scale, hh = 0.5 * H / v.scale; return project.elements.some(e => e.bench === curBench().id && Math.abs(e.x - cx) < hw && Math.abs(e.y - cy) < hh); };
+    if (W && H && !seen(c[0], c[1]) && seen(v.cx, v.cy)) return;
     // (while the camera is only where opening the view put it, the 2D view as it was is kept, to go back to: setOn)
     if (s) s.flat = same ? s.flat || { cx: v.cx, cy: v.cy } : null;
     v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2);

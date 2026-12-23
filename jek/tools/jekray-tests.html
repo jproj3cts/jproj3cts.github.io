@@ -20186,6 +20186,23 @@ const TESTS = [
       return ok ? 1 : 0;
     }),
   },
+  {
+    name: 'Back from a 3D view turned to where no part is, the 2D view has the parts in sight',
+    why: 'a lens and a screen in 3D, the camera moved to look at a place two metres from both, then 2D: the lens is in the window (it was an empty grid, centred on where the camera looked); the camera moved to look at the screen, the 2D view is centred there, as before. 1 when both hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const out = {}, view = () => J.serialize().view;
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 4 }, elements: [bk7Lens({ id: 'L', name: 'Lens', x: 0, gaps: [4] }), { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 0, angle: 180, length: 25 }] });
+      try {
+        await J.view3d.set(true); const c = J.view3d.camera(), look = async (x, y) => { J.view3d.look([c.p[0] - c.t[0] + x, c.p[1] - c.t[1] + y, c.p[2]], [x, y, c.t[2]]); await J.view3d.set(false); return view(); };
+        const a = await look(2000, 1500); out.far = [a.cx, a.cy];
+        await J.view3d.set(true); const b = await look(60, 0); out.near = [b.cx, b.cy];
+      } finally { await J.view3d.set(false); }
+      const ok = Math.hypot(...out.far) < 100 && Math.hypot(out.near[0] - 60, out.near[1]) < 25;
+      if (!ok) console.log('back to 2D', JSON.stringify(out));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

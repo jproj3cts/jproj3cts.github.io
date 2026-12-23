@@ -614,6 +614,11 @@ export function editText(el, kind, fresh) {
   requestRender();
   setTimeout(() => { box.focus(); if (!fresh) box.select(); }, 0);
 }
+/* whether words in this box's colour want a dark box behind them: its relative luminance over the one that reads as well on black as on white */
+function paleWords(b) {
+  const c = (getComputedStyle(b).color.match(/[\d.]+/g) || []).slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return c.length === 3 && 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.18;
+}
 function placeTextEdit() {
   const T = textEdit;
   if (!T) return;
@@ -623,7 +628,9 @@ function placeTextEdit() {
     const t = textLines(el), [x0, , , y1] = t.box, [X, Y] = shapeToWorld(el, [x0, y1]);
     fs = Math.max(12, el.size * V().scale); x = sx(X); y = sy(Y);
     b.style.font = fontOf(el, fs); b.style.textAlign = el.align;
-    b.style.color = el.fill !== 'none' ? el.fill : '#e8edf0';
+    // (in its own colour, on a dark box where that is a light one; with none, in the box's own ink)
+    b.style.color = el.fill !== 'none' ? el.fill : '';
+    b.classList.toggle('pale', el.fill !== 'none' && paleWords(b));
   } else {
     const B = labelBoxes.get(el.id) || { x: sx(el.x) - 30, y: sy(el.y) + 20, h: 14 };
     fs = Math.max(12, B.h / 1.3); x = B.x; y = B.y;

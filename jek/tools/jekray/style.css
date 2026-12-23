@@ -1665,6 +1665,7 @@
   #bench.texting, #bench.texting.over { cursor: text; }
   .rt-textedit { position: absolute; z-index: 7; margin: 0; padding: 2px 4px; box-sizing: content-box; min-width: 3rem; resize: none; overflow: hidden; white-space: pre;
     line-height: 1.25; color: #1b2328; background: rgba(255,255,255,0.94); border: 1px dashed #8b6ee0; border-radius: 0; outline: none; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+  .rt-textedit.pale { background: rgba(27,35,40,0.96); }
   .rt-rgroup { flex: none; width: 42px; height: 42px; padding: 2px; background: none; border: 1px solid transparent; border-radius: 2px; cursor: pointer; }
   .rt-rgroup img { display: block; width: 36px; height: 36px; border-radius: 2px; pointer-events: none; }
   .rt-rgroup:hover, .rt-rgroup.on, .rt-rgroup:focus-visible { outline: none; border-color: var(--rt-over-mute); }

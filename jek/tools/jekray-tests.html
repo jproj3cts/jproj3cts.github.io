@@ -17531,6 +17531,26 @@ const TESTS = [
   },
   { group: 'Finding the way about' },
   {
+    name: 'The words of a note can be read as they are typed on the bench, whatever their colour',
+    why: 'a note on the dark bench was typed in near-white on a near-white box: the contrast of the words with the box is at least 4.5 to 1, for a text with no fill, a white one, a dark one and a mid blue (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), bad = [];
+      const lum = c => { const [r, g, b] = c.match(/[\d.]+/g).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      for (const fill of ['none', '#ffffff', '#1b2328', '#8fd0ff']) {
+        J.load(bench('note', [{ type: 'draw', shape: 'text', name: 'Note', text: 'Words', x: 0, y: 0, stroke: 'none', fill }]));
+        const cv = d.getElementById('bench'), r = cv.getBoundingClientRect(); J.select('Note'); await new Promise(r => setTimeout(r, 40)); const [px, py] = J.elScreen('Note');
+        cv.dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left + px, clientY: r.top + py })); await new Promise(r => setTimeout(r, 40));
+        const edit = [...d.querySelectorAll('#ctxMenu button')].find(b => /^Edit text/.test(b.textContent)); if (edit) edit.click(); await new Promise(r => setTimeout(r, 40));
+        const box = d.querySelector('.rt-textedit'), s = box && W.getComputedStyle(box), a = s ? lum(s.color) : 0, b = s ? lum(s.backgroundColor) : 0, k = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        if (!(k >= 4.5)) bad.push([fill, s && s.color, s && s.backgroundColor, k]);
+        if (box) box.blur();
+      }
+      if (bad.length) console.log('note words', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A part picked at the bench\u2019s right edge stays in view beside its panel, and one well inside moves nothing',
     why: 'the panel takes the right 330 px of the bench and lay over the part it was opened for: the view moves by the least that shows the part, when the panel would cover it, and otherwise what is drawn stays where it was on the screen (1 when both hold)',
     want: 1, tol: 0, unit: '',

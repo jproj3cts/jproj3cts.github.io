@@ -385,10 +385,11 @@ export function measureDown(px, py, e) {
   const P = measureSnap(px, py, e.shiftKey);
   if (measureTool === 'ruler') { measureDraft = { type: 'ruler', bench: project.tab, pts: [P, P] }; setDrag({ mode: 'measure' }); }
   else {
-    if (!measureDraft) measureDraft = { type: 'angle', bench: project.tab, pts: [P, P] };
+    const first = !measureDraft;
+    if (first) measureDraft = { type: 'angle', bench: project.tab, pts: [P, P] };
     else if (measureDraft.pts.length === 2) measureDraft.pts.push(P);
     else { measureDraft.pts[2] = P; addMeasure(measureDraft); measureDraft = null; }
-    setDrag({ mode: 'measure', angle: true });
+    setDrag({ mode: 'measure', corner: first });
   }
   requestRender();
 }
@@ -396,11 +397,13 @@ export function measureMove(px, py, e) {
   if (!measureDraft) return;
   const P = measureSnap(px, py, e.shiftKey);
   measureDraft.pts[measureDraft.pts.length - 1] = P;
+  // (the angle's corner pressed and dragged from, not clicked: a length, as the ruler gives)
+  if (drag && drag.corner) { const a = measureDraft.pts[0]; measureDraft.type = Math.hypot(sx(a.x) - sx(P.x), sy(a.y) - sy(P.y)) > 6 ? 'ruler' : 'angle'; }
   requestRender();
 }
 export function measureUp() {
   const d = drag; setDrag(null);
-  if (d && !d.angle && measureDraft && measureDraft.type === 'ruler') {
+  if (d && measureDraft && measureDraft.type === 'ruler') {
     const [a, b] = measureDraft.pts;
     if (Math.hypot(sx(a.x) - sx(b.x), sy(a.y) - sy(b.y)) > 3) addMeasure(measureDraft);
     measureDraft = null;
@@ -696,7 +699,7 @@ export function wireActions() {
     if (t === 'clear') { measureDraft = null; if ((project.measures || []).some(m => m.bench === project.tab)) { checkpoint(); project.measures = project.measures.filter(m => m.bench !== project.tab); scheduleSave(); } requestRender(); return; }
     if (t === 'done') { setMeasure(false); return; }
     measureTool = t; measureDraft = null;
-    document.getElementById('measureHint').textContent = t === 'angle' ? 'Click the corner, then a point on each arm' : 'Drag from one point to another';
+    document.getElementById('measureHint').textContent = t === 'angle' ? 'Click the corner, then a point on each arm. A drag measures a length' : 'Drag from one point to another';
     document.querySelectorAll('#measureBar [data-mtool]').forEach(x => x.classList.toggle('on', x.dataset.mtool === t));
     requestRender();
   });

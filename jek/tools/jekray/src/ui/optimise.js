@@ -706,7 +706,8 @@ export function updateSweepButtons() {
   // the menu's button shows when sweeps are playing
   const sb = document.getElementById('btnSweeps');
   sb.classList.toggle('playing', playing.size > 0);
-  sb.textContent = playing.size ? 'Sweeps \u25b6 ' + playing.size : 'Sweeps';
+  // (how many beside its name, in room the bar keeps for it, so nothing after it moves as a sweep starts)
+  sb.querySelector('.rt-swcount').textContent = playing.size ? '\u25b6 ' + (playing.size > 9 ? '9+' : playing.size) : '';
   sweepsListChanged();
 }
 

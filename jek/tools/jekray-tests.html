@@ -4244,6 +4244,20 @@ const TESTS = [
     },
   },
   {
+    name: 'No button of the bar moves as a sweep starts or stops, and Sweeps says how many play',
+    why: 'the menu\u2019s name grew to \u201cSweeps \u25b6 1\u201d and pushed Help, Undo and the rest 25 px along (px moved)',
+    want: 0, tol: 0.01, unit: ' px',
+    run: async J => {
+      const D = rigDoc(), b = D.getElementById('btnSweeps'), at = () => [...D.querySelectorAll('.rt-bar button')].filter(q => q.getClientRects().length).map(q => q.getBoundingClientRect().left);
+      const sw = (min, max) => ({ min, max, freq: 0.5, phase: 0, wave: 'sine' });
+      J.load(bench('swbar', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: sw(10, 30), y: sw(-1, 1) }, x: 20 })]));
+      const a0 = at(), t0 = b.textContent; await J.sweepPlay('Lens', 'x'); const a1 = at(), t1 = b.textContent; await J.sweepPlay('Lens', 'y'); const a2 = at(), t2 = b.textContent;
+      J.sweepPause(); const a3 = at(), t3 = b.textContent;
+      if (!(a0.length > 8 && t0 === 'Sweeps' && /1$/.test(t1) && /2$/.test(t2) && t3 === 'Sweeps')) { console.log('sweeps bar', a0.length, t0, t1, t2, t3); return 999; }
+      return Math.max(...[a1, a2, a3].map(a => a.length === a0.length ? Math.max(...a.map((x, i) => Math.abs(x - a0[i]))) : 999));
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',

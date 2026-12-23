@@ -6,7 +6,7 @@ import { cloudLink, cloudMenuShown, cloudPush, newCloudBench, personalWs, proWhy
 import { menuIcons } from './packs.js';
 import { autosaveText, saveTimer, scheduleSave } from './autosave.js';
 import { goal, track } from './usage.js';
-import { WORK_EDITS, WORK_MS, nudgeCapOk, returnDue, workDue } from '../core/nudge.js';
+import { WORK_EDITS, WORK_MS, nudgeCapOk, offerDue, returnDue, workDue } from '../core/nudge.js';
 import { project } from '../state/project.js';
 import { hooks } from '../core/hooks.js';
 import { drag } from '../ui/pointer.js';
@@ -114,11 +114,24 @@ export function returnNudge(again, arrived) {
 }
 /* ---------- A free account offered in a note ----------
    The first-visit welcome note (where 'welcome') offers a free account, one click each way, to anyone signed out: a
-   first visit may only look, and never edit enough to be asked after its work. Counted as 'prompt' <where>.<answer>. */
+   first visit may only look, and never edit enough to be asked after its work. Its place is kept empty until the
+   account is known, which may be after the note is up. Counted as 'prompt' <where>.<answer>. */
+let offerWaits = null;                       // { box, where }: an offer whose account is still being looked up
 export function accountOffer(where) {
-  if (!accountsOn() || account) return null;
+  if (!accountsOn()) return null;
+  offerWaits = { box: h('div', { class: 'rt-landacct', hidden: '' }), where };
+  const box = offerWaits.box;
+  offerShown();
+  return box;
+}
+function offerShown() {
+  if (!offerWaits || !offerDue({ on: accountsOn(), known: accountKnown, signedIn: !!account })) return;
+  const { box, where } = offerWaits;
+  offerWaits = null;
+  if (box.parentNode && !box.isConnected) return;        // its note was closed before the answer came
   track('prompt', where + '.shown');
-  return h('div', { class: 'rt-landacct' },
+  box.hidden = false;
+  box.append(
     h('p', null, h('b', null, 'Free account, one click:'), ' save files, export images, part packs and the experimental features. Your bench stays as it is.'),
     h('div', { class: 'rt-actions' }, ...signInRow(where, () => {})));
 }
@@ -203,7 +216,7 @@ export function wireNudges() {
     keepWork: () => { if (!EMBED) try { clearTimeout(saveTimer); localStorage.setItem(STORE_KEY, autosaveText()); } catch (err) { /* the last autosave stands */ } },
     // a cloud bench with unsaved edits goes up once a plan, or the account, is there (edits made offline, or before a reload)
     planActive: () => { if (cloud && cloud.dirty) cloudPush({ quiet: true }); },
-    accountLoadedHere: () => { if (account && cloud && cloud.dirty) cloudPush({ quiet: true }); workSignedIn(); },
+    accountLoadedHere: () => { if (account && cloud && cloud.dirty) cloudPush({ quiet: true }); offerShown(); workSignedIn(); },
     accountChanged: () => cloudMenuShown(),
     // what was changed while the account was still being looked up, kept once it is known to be signed in
     keepNow: () => { if (!cloud) scheduleSave(); },

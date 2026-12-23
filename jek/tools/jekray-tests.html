@@ -1608,10 +1608,10 @@ const TESTS = [
       const doc = rigDoc(), field = t => { const l = [...doc.querySelectorAll('#panel label')].find(x => x.textContent === t); return l && doc.getElementById(l.htmlFor); };
       J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Src', x: 0, y: 0, angle: 0, wavelength: 587.6 }] }); J.select('Src'); await frame();
       const g = field('Wavelength (nm)'), pairOk = !!g && g.closest('.rt-pgrid2') === field('Power (mW)').closest('.rt-pgrid2');
-      const set = field('Or a set'); set.value = '486.1,656.3'; set.dispatchEvent(new (rigWin().Event)('change')); await frame();
+      const set = field('Or add a set'); set.value = '486.1,656.3'; set.dispatchEvent(new (rigWin().Event)('change')); await frame();
       const lines = J.byName('Src').lines.join(), shown = field('More wavelengths').value;
       J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Src', x: 0, y: 0, angle: 0, wavelength: 587.6, lines: [500, 600] }] }); J.select('Src'); await frame();
-      const typed = field('Or a set').value === 'custom';
+      const typed = field('Or add a set').value === 'custom';
       const sn = J.add('source'); await frame();
       const hex = J.byName(sn).pattern === 'hex', pcap = doc.querySelector('#panel .rt-polcap'), pd = !!doc.querySelector('#panel canvas.rt-poldiag') && !!pcap && /Unpolarised/.test(pcap.textContent);
       const st = field('State'); st.value = 's'; st.dispatchEvent(new (rigWin().Event)('change')); await frame();
@@ -3923,7 +3923,7 @@ const TESTS = [
       const [a, b] = ins(), whole = n => n.scrollWidth <= n.clientWidth;
       const ok1 = a.value === '-100.00015' && b.value === '100.0002' && whole(a) && whole(b);
       type(0, '-2'); type(1, '2'); await wait(30);
-      const back = Math.abs(ins()[0].offsetWidth - w0) <= 1;                     // no wider than it needs again
+      const back = Math.abs(ins()[0].offsetWidth - w0) <= 1;                     // its column as it was
       // a dock too narrow for the row: its record and remove buttons stay in view
       const pane = d.querySelector('[data-swpane="play"]');
       pane.style.cssText = 'width:560px;flex:none'; type(0, '-100.00015'); type(1, '100.0002'); await wait(30);
@@ -18837,7 +18837,7 @@ const TESTS = [
       $('btnScan').click(); await wait(100);
       $('scanMetric').value = 'power'; $('scanRun').click();
       for (let i = 0; i < 400 && !/steps of/.test(said()); i++) await wait(20);
-      const fresh = /^\d+ steps/.test(said()) && !old(), csv = $('scanPlot')._csv.cols[0] === 'P3_axis_deg' && $('scanPlot')._pick($('scanPlot')._area.l + 5).startsWith('P3: axis 0\u00b0 ');
+      const fresh = /^\d+ steps/.test(said()) && !old(), csv = $('scanPlot')._csv.cols[0] === 'P3_Transmission_axis_from_p_deg' && $('scanPlot')._pick($('scanPlot')._area.l + 5).startsWith('P3: Transmission axis from p 0\u00b0 ');
       J.setParam('P3', 'axis', 30); await wait(200); const moved = !old();
       J.select('P2'); await wait(60); [...d.querySelectorAll('#panel button')].find(b => b.textContent === 'Delete').click(); await wait(250); const gone = old();
       $('btnUndo').click(); await wait(300); const undone = !old();
@@ -19000,9 +19000,9 @@ const TESTS = [
         for (let i = 0; i < 400 && !/steps of/.test($('scanResult').textContent); i++) await wait(20);
         $('sweepsClose').click();
       } finally { P.fillText = was; }
-      const t = seen.filter(q => q[1] === 'P: axis').pop(), row = t ? seen.filter(q => q[0] === t[0] && /^\d+$/.test(q[1]) && q[3] <= t[3] && q[3] > t[3] - 20) : [], top = Math.max(...row.map(q => +q[1]));
+      const t = seen.filter(q => /^P: Transmission axis/.test(q[1])).pop(), row = t ? seen.filter(q => q[0] === t[0] && /^\d+$/.test(q[1]) && q[3] <= t[3] && q[3] > t[3] - 20) : [], top = Math.max(...row.map(q => +q[1]));
       const ok = t && top >= 80 && row.every(q => q[3] < t[3] - 8);
-      if (!ok) console.warn('across axis', JSON.stringify([t && t.slice(1), row.map(q => q.slice(1))]));
+      if (!ok) console.warn('across axis', JSON.stringify([seen.slice(-14).map(q => q[1]), t && t.slice(1), row.map(q => q.slice(1))]));
       return ok ? 1 : 0;
     },
   },
@@ -19240,7 +19240,7 @@ const TESTS = [
     run: async J => {
       const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
       J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Src', x: 0, y: 0, angle: 0, wavelength: 587.6, lines: [486.1, 656.3] }] }); J.select('Src'); await frames(3);
-      const field = t => { const l = [...D.querySelectorAll('#panel label')].find(x => x.textContent === t); return l && D.getElementById(l.htmlFor); }, says = () => { const s = field('Or a set'); return s.options[s.selectedIndex] && s.options[s.selectedIndex].textContent; };
+      const field = t => { const l = [...D.querySelectorAll('#panel label')].find(x => x.textContent === t); return l && D.getElementById(l.htmlFor); }, says = () => { const s = field('Or add a set'); return s.options[s.selectedIndex] && s.options[s.selectedIndex].textContent; };
       const type = async v => { const t = field('More wavelengths'); t.focus(); t.value = v; t.dispatchEvent(new W.Event('input', { bubbles: true })); await frames(3); return says(); };
       const got = [says(), await type('450, 500, 550, 600'), await type('450, 550, 650'), await type('')], ok = got.join('|') === 'F and C lines|Typed|Visible (3)|None';
       if (!ok) console.log('or a set', got.join('|'));
@@ -19292,6 +19292,220 @@ const TESTS = [
       const ok = col && open && mv && !!label && stayed;
       if (!ok) console.log('menu', JSON.stringify({ col, open, mv, B, label, stayed }));
       return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A fibre part drawn smaller than its ports’ reach is moved by its middle, and a fibre still starts from its port',
+    why: 'zoomed out, a circulator’s ports covered all of it: a drag from its middle drew a fibre to nowhere',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const cv = D.getElementById('bench'), ev = (t, x, y, b) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new W.PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: t === 'pointermove' ? -1 : 0, buttons: b, clientX: r.left + x, clientY: r.top + y })); };
+      const drag = async (a, b) => { ev('pointermove', ...a, 0); ev('pointerdown', ...a, 1); ev('pointermove', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1); ev('pointermove', ...b, 1); ev('pointerup', ...b, 0); await frames(); };
+      const got = [];
+      for (const scale of [5, 1, 0.5, 0.2, 0.15]) {
+        J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale }, elements: [{ type: 'fcomp', kind: 'circ', id: 'C', name: 'C', x: 0, y: 0, angle: 0 }, { type: 'fcomp', kind: 'laser', id: 'L', name: 'L', x: -100 / scale, y: 60 / scale, angle: 0 }] }); await frames();
+        const c = J.elScreen('C'); await drag(c, [c[0], c[1] - 60]);
+        const y = J.byName('C').y * scale, c2 = J.elScreen('C'), p = J.portScreen('C', 0), q = J.portScreen('L', 0), d = Math.hypot(p[0] - c2[0], p[1] - c2[1]), k = Math.max(d, 7) / d;   // (from the port, or just past it where it is on top of the middle)
+        await drag([c2[0] + (p[0] - c2[0]) * k, c2[1] + (p[1] - c2[1]) * k], q);
+        got.push([Math.abs(y - 60) < 6, J.serialize().fibres.length]);
+      }
+      const ok = got.every(([m, n]) => m && n === 1);
+      if (!ok) console.log('small part', JSON.stringify(got));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A sweep in a bench just opened is named and has its unit in the dock and the Scan tab, its part not looked at yet',
+    why: 'after a reload a grating’s Bragg wavelength was “centre”, with no nm, until its panel was opened',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), sw = { min: 1549, max: 1551, freq: 0.5, phase: 0, wave: 'sine' };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'fcomp', kind: 'fbg', id: 'newG', name: 'Grating A', x: 0, y: 0, centre: 1550, sweeps: { centre: sw } }, { type: 'source', id: 'newS', name: 'Laser A', x: 0, y: 40, wavelength: 1550, sweeps: { wavelength: sw } }] }); J.select(null);
+      D.getElementById('btnSweepsWin').click(); await wait(60);
+      const play = [...D.querySelectorAll('#swPlayList .rt-swname')].map(t => t.textContent);
+      D.getElementById('btnScan').click(); await wait(60);
+      const scan = [...D.getElementById('scanVar').options].map(o => o.textContent), left = D.querySelectorAll('.rt-dataprobe').length; D.getElementById('sweepsClose').click();
+      const ok = play.join('|') === 'Grating ABragg wavelength nm|Laser AWavelength nm' && scan.join('|') === 'Bragg wavelength of Grating A|wavelength of Laser A' && !left;
+      if (!ok) console.log('sweep names', JSON.stringify([play, scan, left]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The Sweeps dock’s columns stay where they are as an end is typed, short or long',
+    why: 'a From of -0.0005 widened its box, and the click meant for To landed in From again',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180, sweeps: { x: { min: -2, max: 2, freq: 0.5, phase: 0, wave: 'sine' } } }] });
+      D.getElementById('btnSweepsWin').click(); await wait(60);
+      const box = i => D.querySelectorAll('#swPlayList tr[data-k]:not(.rt-swsub) input[type=text]')[i], at = () => [0, 1, 2, 3].map(i => Math.round(box(i).getBoundingClientRect().left)).join(), pane = D.querySelector('[data-swpane="play"]');
+      for (const w of ['', 'width:600px;flex:none']) {
+        pane.style.cssText = w; await wait(30); const was = at();
+        for (const v of ['-0.0005', '100.000123', '-123456.78901']) {
+          const n = box(0); n.focus(); n.value = v; n.dispatchEvent(new W.Event('input', { bubbles: true })); n.dispatchEvent(new W.Event('change', { bubbles: true })); n.blur(); await wait(30);
+          if (at() !== was) bad.push(v + ': ' + was + ' to ' + at());
+          if (!w && v.length <= 10 && box(0).scrollWidth > box(0).clientWidth) bad.push(v + ' is cut');
+        }
+      }
+      pane.style.cssText = ''; D.getElementById('sweepsClose').click();
+      if (bad.length) console.log('sweep columns', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'A script left running when the Scripts window is closed says so on the bench, with Stop; one that ends there has what it wrote kept',
+    why: 'closed on an endless loop, nothing on the bench said a script was running',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), kept = W.localStorage.getItem('jek-raytracer-scripts');
+      const until = async f => { for (let i = 0; i < 200 && !f(); i++) await wait(25); return !!f(); }, chip = () => { const c = D.querySelector('.rt-act-script'); return c && !c.hidden ? c : null; };
+      const open = () => D.getElementById('btnScripts').click(), shut = () => D.getElementById('scriptDialog').close(), put = code => { const e = D.getElementById('scriptCode'); e.value = code; e.dispatchEvent(new W.Event('input')); D.getElementById('scriptRun').click(); };
+      try {
+        W.localStorage.setItem('jek-raytracer-scripts', JSON.stringify([{ name: 'Loop', code: '', lang: 'js' }]));
+        J.load({ format: 'jekray', version: 1, elements: [] });
+        open(); put('while (true) {}'); await until(() => J.scriptBusy()); await wait(150); const inside = !chip();
+        shut(); const shown = await until(chip), says = shown ? chip().firstChild.textContent : '';
+        open(); const away = await until(() => !chip()) && J.scriptBusy(); shut(); await until(chip);
+        [...chip().querySelectorAll('button')].find(b => b.textContent === 'Stop').click(); const stopped = await until(() => !J.scriptBusy() && !chip());
+        open(); put("log('written while away'); await new Promise(r => setTimeout(r, 300)); return 7;"); await until(() => J.scriptBusy()); shut();
+        const done = await until(() => !J.scriptBusy()) && await until(() => /script “Loop” is done/.test(D.getElementById('toast').textContent));
+        open(); const wrote = /written while away/.test(D.getElementById('scriptOut').textContent); shut();
+        const ok = inside && /^Script running: Loop, \d+ s$/.test(says) && away && stopped && done && wrote;
+        if (!ok) console.log('script away', JSON.stringify({ inside, says, away, stopped, done, wrote }));
+        return ok ? 1 : 0;
+      } finally { J.scriptStop(); if (kept === null) W.localStorage.removeItem('jek-raytracer-scripts'); else W.localStorage.setItem('jek-raytracer-scripts', kept); }
+    },
+  },
+  {
+    name: 'A spectrum analyser’s marker on the highest peak is drawn on its panel’s plot and read in its Readout',
+    why: 'ticked, nothing on the panel changed: its marker was on its 3D screen only',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), frames = async (n = 4) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'fcomp', kind: 'laser', id: 'L', name: 'L', x: -60, y: 0, wavelength: 1550.123, power: 2 }, { type: 'fcomp', kind: 'osa', id: 'O', name: 'O', x: 60, y: 0, rbw: 0.02, ref: 10, dbdiv: 10, wmin: 1540, wmax: 1560 }], fibres: [{ id: 'F', a: ['L', 0], b: ['O', 0], path: [] }] });
+      J.select('O'); await frames();
+      const read = () => { const t = [...D.querySelectorAll('#panel [data-readout] dt')].find(x => /Marker/.test(x.textContent)); return t ? t.nextElementSibling.textContent : ''; };
+      const ink = () => { const c = [...D.querySelectorAll('#panel canvas')].find(x => x.height > 100), a = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 200 && a[i] < 40 && a[i + 2] > 140) n++; return n; };
+      const r0 = read(), n0 = ink();
+      const box = [...D.querySelectorAll('#panel input[type=checkbox]')].find(x => /Marker on the highest/.test((x.closest('tr, .rt-f, label') || x.parentNode).textContent)); box.click(); await frames();
+      const r1 = read(), n1 = ink(), m = /([\d.]+) nm, (-?[\d.]+) dBm/.exec(r1) || [];
+      const ok = r0 === '' && Math.abs(m[1] - 1550.123) < 2e-3 && Math.abs(m[2] - 10 * Math.log10(2)) < 0.03 && n1 > n0 + 15;
+      if (!ok) console.log('osa marker', JSON.stringify([r0, n0, r1, n1]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A vapour cell’s Readout takes an unpolarised beam’s two halves as one, and names a beam by the part it came from',
+    why: 'a pump and a probe of one laser gave four blocks all headed by the laser’s name, each half’s figures twice',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), frames = async (n = 4) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, wavelength: 780.241, power: 1, width: 2, divergence: 0, w0: 1, pol: 'unpolarised' }, { type: 'cell', id: 'C', name: 'Cell', x: 0, y: 0, angle: 0, atom: 'Rb', line: 'D2' }, { type: 'mirror', id: 'M', name: 'Back mirror', x: 100, y: 0, angle: 180, diameter: 25.4, reflect: 50 }] });
+      J.select('Cell'); await frames();
+      const rows = [...D.querySelectorAll('#panel [data-readout] dt')].map(x => [x.textContent, x.nextElementSibling.textContent]), at = rows.filter(r => /intensity/.test(r[0])), n = J.cellBeams('Cell').length;
+      const I = J.cellBeams('Cell').filter(b => b.dir[0] > 0).reduce((a, b) => a + b.I / 10, 0);
+      const ok = n === 4 && at.length === 2 && at.some(r => /^Laser:/.test(r[0])) && at.some(r => /^From Back mirror:/.test(r[0])) && Math.abs(parseFloat(at[0][1]) / I - 1) < 6e-3;
+      if (!ok) console.log('cell rows', n, I, JSON.stringify(rows));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'New in the Scripts window starts in the language of the script on show, and an empty script’s hint is short lines',
+    why: 'New beside a JavaScript script gave Python where Python was the last chosen; the hint was one line of 167 characters, cut at the right',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), L = W.localStorage, K = ['jek-raytracer-scripts', 'jek-raytracer-scripts-lang'], kept = K.map(k => L.getItem(k)), ask = W.prompt;
+      try {
+        W.prompt = () => 'Mine'; D.getElementById('btnScripts').click();
+        const ex = D.querySelector('#scriptDialog [aria-label="Start from an example"]'), which = D.querySelector('#scriptDialog [aria-label="Which script"]'), lang = D.getElementById('scriptLang'), ed = D.getElementById('scriptCode');
+        const pick = (s, v) => { s.value = v; s.dispatchEvent(new W.Event('change', { bubbles: true })); }, of = l => [...ex.querySelectorAll('optgroup')].find(g => g.label === l).querySelector('option').value;
+        pick(ex, of('JavaScript')); const js = which.value; pick(ex, of('Python')); pick(which, js);
+        [...D.querySelectorAll('#scriptDialog button')].find(b => b.textContent === 'New').click();
+        const hint = ed.placeholder.split('\n'), ok = lang.value === 'js' && ed.value === '' && /^JavaScript/.test(hint[0]) && hint.every(l => l.length < 70);
+        if (!ok) console.log('new script', lang.value, JSON.stringify(hint));
+        return ok ? 1 : 0;
+      } finally { W.prompt = ask; const d = D.getElementById('scriptDialog'); if (d && d.open) d.close(); K.forEach((k, i) => (kept[i] === null ? L.removeItem(k) : L.setItem(k, kept[i]))); }
+    },
+  },
+  {
+    name: 'A part added by a click lands clear of the parts there, a short way from where it would have been, as one Undo step',
+    why: 'two 25.4 mm cubes added one after the other stood on one another, and the light made a cavity of them',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 4 }, elements: [] });
+      const n = [J.add('cube'), J.add('cube'), J.add('lens'), J.add('screen'), J.add('mirror')], e = n.map(k => J.byName(k));
+      const R = e.map(q => { const h = q.type === 'cube' ? [q.size / 2, q.size / 2] : [q.type === 'lens' ? 1 : 0, (q.diameter || q.length) / 2], a = q.angle * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return [q.x, q.y, h[0] * c + h[1] * s, h[0] * s + h[1] * c]; });
+      let clear = true; R.forEach((a, i) => R.slice(i + 1).forEach(b => { if (Math.abs(a[0] - b[0]) < a[2] + b[2] && Math.abs(a[1] - b[1]) < a[3] + b[3]) clear = false; }));
+      const near = Math.max(...R.map(a => Math.hypot(a[0], a[1]))), first = Math.hypot(e[0].x, e[0].y);
+      J.undo(); const back = J.project().elements.length;
+      const ok = clear && first < 1e-9 && near < 75 && back === 4;
+      if (!ok) console.log('added', JSON.stringify(R), first, near, back);
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A source with more wavelengths calls its Power that of all its lines',
+    why: 'Or a set kept the wavelength above and shared the power with those it added, and nothing on the panel said so',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const lab = () => [...D.querySelectorAll('#panel label.rt-pt-name')].map(x => x.textContent).filter(t => /^Power(,| \()/.test(t)).join('|');
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Src', x: 0, y: 0, angle: 0, wavelength: 633 }] }); J.select('Src'); await frames(); const one = lab();
+      const s = [...D.querySelectorAll('#panel select')].find(x => [...x.options].some(o => /F and C lines/.test(o.textContent))); s.value = '486.1,656.3'; s.dispatchEvent(new W.Event('change', { bubbles: true })); await frames(); const all = lab();
+      const ok = one === 'Power (mW)' && all === 'Power, all lines (mW)';
+      if (!ok) console.log('power label', one, all);
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The Bench list’s square beside a source follows its colour as one is picked, and as its wavelength changes',
+    why: 'it stayed at the old colour until something else drew the list again',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Src', x: 0, y: 0, angle: 0, wavelength: 532, colourAuto: false, colour: '#00ff00' }] }); J.select(null); const closed = !D.querySelector('.rt-plist .swatch'); if (closed) D.getElementById('btnSideTab').click(); J.select('Src'); await frames();
+      const sq = () => { const q = D.querySelector('.rt-plist .swatch'); return q && W.getComputedStyle(q).backgroundColor; }, a = sq();
+      const c = D.querySelector('#panel input[type=color]'); c.value = '#0000ff'; c.dispatchEvent(new W.Event('input', { bubbles: true })); await frames(); const b = sq(); c.dispatchEvent(new W.Event('change', { bubbles: true }));
+      if (closed) { J.select(null); D.getElementById('btnSideTab').click(); }
+      const ok = a === 'rgb(0, 255, 0)' && b === 'rgb(0, 0, 255)';
+      if (!ok) console.log('list square', a, b);
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The Optics designer’s Merit now is the merit as it stands once its terms are changed after a run',
+    why: 'it kept the last run’s figure, with Done: no step makes it better',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      J.load(optTriplet()); J.openLensDesign('Cooke triplet');
+      try {
+        const D = rigDoc(), W = rigWin(), tab = t => wsClick(t, null, 'tab'), txt = () => D.querySelector('.rt-lopt').textContent, now = () => +((/Merit now([\d.e+-]+)/.exec(txt()) || [])[1]);
+        for (let k = 0; k < 6; k++) J.lensOptimise('dls');
+        tab('Optimise the design'); const ran = /Merit at the start/.test(txt()), a = now(), a0 = J.lensMerit('Cooke triplet');
+        tab('Merit'); const w = [...D.querySelectorAll('.rt-lcard input')].find(i => /weight/i.test(i.getAttribute('aria-label') || '')); w.value = String(+w.value * 50 + 3); w.dispatchEvent(new W.Event('change', { bubbles: true }));
+        tab('Optimise the design'); const b = now(), b0 = J.lensMerit('Cooke triplet'), clear = !/Merit at the start|no step makes it better/.test(txt());
+        const near = (x, y) => Math.abs(x - y) < 2e-4 * y, ok = ran && near(a, a0) && near(b, b0) && !near(b0, a0) && clear;
+        if (!ok) console.log('merit now', JSON.stringify({ ran, a, a0, b, b0, clear }));
+        return ok ? 1 : 0;
+      } finally { J.closeLensDesign(); }
+    },
+  },
+  {
+    name: 'A sweep that cannot be played at its Hz says the rate it manages in its row, and nothing when it keeps up',
+    why: 'a frame that takes over a tenth of a second holds the sweep’s clock back: a 0.5 Hz sweep took 3.7 s a cycle and nothing said so (frames a quarter of a second apart, stood in for: 0.4 of the rate)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), was = W.requestAnimationFrame, wait = ms => new Promise(r => setTimeout(r, ms));
+      const says = () => [...D.querySelectorAll('#swPlayList .rt-swsub')].filter(r => !r.hidden).map(r => r.textContent).join(), until = async f => { for (let i = 0; i < 300 && !f(); i++) await wait(20); return !!f(); };
+      const play = async ms => { let t = 1e7, at = 0; W.requestAnimationFrame = f => was.call(W, q => { if (q !== at) { at = q; t += ms; } f(t); }); J.sweepPlay('M', 'x'); let n = 0; const seen = await until(() => /Playing at about/.test(says()) || ++n > 60 && ms < 100); const s = says(); J.sweepPause(); W.requestAnimationFrame = was; await wait(60); return seen ? s : 'none'; };
+      try {
+        J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -30, y: 0, angle: 0, wavelength: 633 }, { type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180, sweeps: { x: { min: -2, max: 2, freq: 0.5, phase: 0, wave: 'sine' } } }] });
+        D.getElementById('btnSweepsWin').click(); await wait(60);
+        const fast = await play(16), slow = await play(250), ok = !/Playing at/.test(fast) && /Playing at about 0\.2 Hz, not 0\.5/.test(slow);
+        if (!ok) console.log('sweep pace', JSON.stringify([fast, slow]));
+        return ok ? 1 : 0;
+      } finally { W.requestAnimationFrame = was; J.sweepPause(); D.getElementById('sweepsClose').click(); }
     },
   },
   { group: 'Smoothness' },

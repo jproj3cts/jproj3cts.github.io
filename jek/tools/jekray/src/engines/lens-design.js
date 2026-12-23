@@ -397,13 +397,22 @@ export const SURFACE_KINDS = [
   ['same', 'Duplicate surface type', 'A surface of the same kind as the one selected: its radius and conic, with the same kinds of term, nil'],
 ];
 const LINKED_MSG = 'That row is the light meeting a face again: the face is edited at its first row.';
+/* a lens still called what it was made as (Singlet, a number after it or not) called by the glasses in it now: a surface put
+   inside a singlet makes a cemented doublet of it, and taken out again a singlet. A name given by hand is left alone */
+const MAKEUP = ['', 'Singlet', 'Cemented doublet', 'Cemented triplet'];
+function nameByMakeup(id) {
+  const el = project.elements.find(e => e.id === id), m = el && el.type === 'lens' && /^(Singlet|Cemented doublet|Cemented triplet|Cemented lens)( \d+)?$/.exec(el.name);
+  if (!m || el.materials.some(q => q.glass === 'AIR')) return;
+  const is = MAKEUP[el.materials.length] || 'Cemented lens';
+  if (is !== m[1]) el.name = project.elements.some(e => e.name === is) ? nextName(is) : is;
+}
 export function insertSurface(asm, P, i, kind = 'flat') {
   if (P.surfaces[i] && P.surfaces[i].link) return LINKED_MSG;
   const sps = surfaceParts(P), sp = sps[i];
   if (!sp || sp.kind !== 'lens') return 'Pick a surface of a lens: a stop or a window takes no more surfaces. Insert an element instead.';
   if (!SURFACE_KINDS.some(k => k[0] === kind)) return 'No such kind of surface.';
   if (pathedRow(P, sps, i)) return insertPathed(asm, P, i, kind);
-  return reKey(asm, P, () => {
+  const ok = reKey(asm, P, () => {
     const z = zsOf(P), last = sp.j === sp.n - 1, glass = last ? Object.assign({}, P.materials[i - 1] || { glass: 'N-BK7' }) : null;
     const s = { R: null, k: 0, a2: 0, A: [], odd: null, semi: P.surfaces[i].semi, from: { id: sp.id, i: -1 } };
     const el = project.elements.find(e => e.id === sp.id), s0 = P.surfaces[i];
@@ -432,7 +441,9 @@ export function insertSurface(asm, P, i, kind = 'flat') {
     gapsFrom(P, z);
     P.parts[sp.pi].n++;
     return j => j <= i ? j : j + 1;
-  }) || 'Nothing was inserted.';
+  });
+  if (ok) nameByMakeup(sp.id);
+  return ok || 'Nothing was inserted.';
 }
 /* a surface of the kind chosen after row i of a lens the light is followed through: added to the part itself, after the
    surface the row meets the way the light goes on from it (before it along the part when the light then goes backwards, as off a
@@ -466,6 +477,7 @@ function insertPathed(asm, P, i, kind) {
   if (kind === 'graded') { const gi = along ? Math.min(pos, el.materials.length - 1) : Math.max(pos - 1, 0); el.materials[gi] = Object.assign({}, el.materials[gi], { grad: [0, 0, 0] }); }
   el.surfaces.splice(pos, 0, s);
   partRenumber(asm, P, el, k => (k >= pos ? k + 1 : k));
+  nameByMakeup(el.id);
   return true;
 }
 /* a surface stacked on surface i's: a new surface on the part at the same vertex (a gap of 0 after surface i's), taking
@@ -631,6 +643,7 @@ export function removeSurface(asm, P, i) {
       else { elP.gaps.splice(j - 1, 2, elP.gaps[j - 1] + elP.gaps[j]); elP.materials.splice(j, 1); }
     })();
     partRenumber(asm, P, elP, k => (k === j ? -1 : k > j ? k - 1 : k));
+    nameByMakeup(elP.id);
     return true;
   }
   if (sp.kind === 'window' || sp.n <= 2) {
@@ -663,6 +676,7 @@ export function removeSurface(asm, P, i) {
     P.parts[sp.pi].n--;
     return j => j < i ? j : j > i ? j - 1 : -1;
   });
+  if (ok) nameByMakeup(sp.id);
   return ok || 'Nothing was taken out.';
 }
 

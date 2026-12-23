@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 447 changes</p>
+<p class="note">12 October 2026, 452 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,11 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A <b>sweep</b> of a wavelength starts close to its value, or across the filter’s, grating’s or vapour line it is on; the Sweeps table’s columns stay still as you type; and a sweep that cannot keep up with its Hz says the rate it manages.</li>
+<li>A <b>script</b> left running when its window is closed shows on the bench, with Open and Stop.</li>
+<li>A <b>new part</b> added by a click lands clear of the ones already there, and a small fibre part can be dragged when the view is zoomed out.</li>
+<li><b>Readouts</b>: a spectrum analyser’s marker shows on its panel with its wavelength and level, a vapour cell names each beam by where it comes from, and the bench’s focal length says when it is the bench plane’s alone.</li>
+<li>In the <b>Optics designer</b>, Merit now follows a change of the merit’s terms, and a singlet split into two glasses is called a cemented doublet. <b>JEKfilm</b> says how to put a coating on a face with a free account; fix: a number entered with Enter was lost in some browsers.</li>
 <li>A bench open in <b>two tabs</b>, on two computers or by two people is no longer saved over without a word: JEKray asks which to carry on with, and keeps the other in the bench’s history or in Earlier versions. A bench renamed or forked in JEKsuite keeps its new name wherever it opens. JEKion, JEKfilm and JEKcad save the same way.</li>
 <li><b>File › Open recent › Earlier versions…</b> keeps the bench as it was before a change made after a pause, as it was when the page closed, and another tab’s bench. Each row says what differs from the bench on screen. <b>File › History of this bench…</b> opens a cloud bench’s versions in JEKsuite.</li>
 <li><b>Undo</b> and Redo go to the tab the change is on, and take back a change of the light model. Undo after opening another bench brings back the whole of the one before. Right-click a tab to rename or close it.</li>

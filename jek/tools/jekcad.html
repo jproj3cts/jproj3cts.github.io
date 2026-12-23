@@ -459,6 +459,10 @@
     color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line);
   }
   .rt-activity[hidden] { display: none; }
+  .rt-act-script { display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; pointer-events: auto; }
+  .rt-act-script[hidden] { display: none; }
+  .rt-act-script span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rt-act-script .rt-btn { font-size: 0.72rem; padding: 0.1rem 0.5rem; min-height: 0; }
   /* a heavy field, said before it is worked out: top middle of the bench, with what would lighten it */
   .rt-heavy {
     position: absolute; z-index: 6; left: 50%; top: calc(var(--rt-top) + 0.6rem); transform: translateX(-50%); width: min(34rem, calc(100% - 2rem)); box-sizing: border-box;
@@ -2328,7 +2332,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td:first-child { width: 1.8rem; padding-left: 0; }
   .rt-swtable td:first-child > * { width: 1.6rem; min-width: 0; height: 1.4rem; padding: 0; }
   .rt-swtable td input, .rt-swtable td select { width: 100%; min-width: 3.3rem; box-sizing: border-box; }
-  .rt-swtable td input[type=text] { min-width: max(3.3rem, calc(var(--ch, 0) * 1ch + 0.6rem + 4px)); }        /* its value in full (ui/sweeps-window.js) */
+  /* From and To: ten figures wide, whatever is typed, so no column moves under the pointer (ui/sweeps-window.js) */
+  .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: calc(10ch + 0.6rem + 4px); text-overflow: ellipsis; }
   .rt-swtable td.rt-swname { max-width: 14rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--jek-ink-soft); }
   .rt-swtable td.rt-swname b { font-weight: 600; color: var(--jek-ink); margin-right: 0.35rem; }
   .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8125rem; }
@@ -2343,7 +2348,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
     .rt-swtable th { padding: 0.1rem 0.2rem 0.25rem; }
     .rt-swtable td.rt-swslider { min-width: 3rem; }
     .rt-swtable td.rt-swname { width: 100%; min-width: 7.5rem; white-space: normal; line-height: 1.2; }        /* on two lines, not cut */
-    .rt-swtable td input[type=text]:not(:placeholder-shown) { min-width: max(2.2rem, calc(var(--ch, 0) * 1ch + 0.6rem + 4px)); }
+    .rt-swtable td input[type=text]:not(:placeholder-shown) { min-width: 2.2rem; }
+    .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: calc(8ch + 0.3rem + 2px); padding: 0 0.15rem; }
+    .rt-swtable td:nth-child(7) input[type=text] { width: calc(5ch + 0.3rem + 2px); padding: 0 0.15rem; }        /* Hz: 0.125 */
   }
   .rt-swtable .rt-swicon:hover { border-color: var(--jek-line-2); color: var(--jek-ink); }
   .rt-swtable tr.rt-swfocus > td { background: var(--rt-chip); }

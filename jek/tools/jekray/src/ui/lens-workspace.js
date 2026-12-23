@@ -1218,12 +1218,13 @@ function optCard(asm, P) {
   card.append(h('div', { class: 'rt-lbar' }, running
     ? stopButton('Stop', () => optStop('Stopped.'))
     : proMark(h('button', { class: 'rt-btn primary', type: 'button', disabled: (WS.method === 'subst' ? substIndices(prob).length : V.length) ? null : '', onclick: () => optStart(WS.method) }, WS.method === 'subst' ? 'Substitute the glasses' : 'Optimise the design'), WS.method === 'subst' ? 'substitute glasses' : 'optimise a design')));
-  const R = O ? null : meritReport(prob);
-  const rows = O ? [['Merit at the start', wsFmt(O.start, 5)], ['Merit now', wsFmt(O.now, 5) + (O.start > 0 ? ' (' + (100 * (1 - O.now / O.start)).toFixed(1) + '% lower)' : '')],
+  // (a run's figures while they are the design's: the merit or the design changed since, by hand or by Undo, and they are not)
+  const R = running ? null : meritReport(prob), ran = O && (running || Math.abs(R.merit - O.now) <= 1e-6 * Math.max(Math.abs(O.now), 1e-9));
+  const rows = ran ? [['Merit at the start', wsFmt(O.start, 5)], ['Merit now', wsFmt(O.now, 5) + (O.start > 0 ? ' (' + (100 * (1 - O.now / O.start)).toFixed(1) + '% lower)' : '')],
     O.mode === 'subst' ? ['Glasses tried', String(O.sub.log.reduce((a, l) => a + l.tried.length, 0) + (O.sub.cands ? O.sub.tried.length : 0))] : [O.mode === 'global' ? 'Trials' : 'Cycles', O.mode === 'global' ? O.trials + ' (' + O.better + ' better)' : String(O.cycles)]] : [['Merit now', wsFmt(R.merit, 5)]];
   card.append(h('div', { class: 'rt-readout' }, h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', { class: 'mono' }, b)]))));
-  if (O && (O.note || running)) card.append(h('div', { class: 'rt-lnote', role: 'status' }, (running ? (O.mode === 'global' ? 'Searching… it carries on until you stop it.' : O.mode === 'subst' ? (O.trying || 'Substituting…') + '…' : 'Optimising…') : O.note)));
-  if (O && O.mode === 'subst' && O.sub.log.length) {
+  if (ran && (O.note || running) || O && /was changed/.test(O.note)) card.append(h('div', { class: 'rt-lnote', role: 'status' }, (running ? (O.mode === 'global' ? 'Searching… it carries on until you stop it.' : O.mode === 'subst' ? (O.trying || 'Substituting…') + '…' : 'Optimising…') : O.note)));
+  if (ran && O.mode === 'subst' && O.sub.log.length) {
     const tb = h('tbody');
     for (const L of O.sub.log) tb.append(h('tr', null, h('td', null, 'After surface ' + (L.gi + 1)), h('td', null, L.from), h('td', null, L.to || 'kept'), h('td', { class: 'mono' }, wsFmt(L.merit, 5)),
       h('td', { class: 'rt-lsub' }, L.tried.slice(0, 3).map(([k, m]) => k + ' ' + wsFmt(m, 4)).join(', '))));

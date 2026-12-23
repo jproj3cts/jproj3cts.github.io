@@ -1913,7 +1913,7 @@ function traceSceneAsPosed() {
         }
         px += dx * best; py += dy * best;
         if (anyZ) zh += uz * best;
-        if (probe && hit.kind !== 'screen') probeLast = { px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent) };   // the last optic it met, and whether any so far bends light
+        if (probe && hit.kind !== 'screen') probeLast = { px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent), skew: (probeLast && probeLast.skew) || (hitSeg ? null : skewPower(hit.el, dx, dy)) };   // the last optic it met, whether any so far bends light, and the first whose power is not the same in the bench plane and out of it
         if (probe && probeLast) probeAt.set(src.id + probeH, { el: hitSeg ? hit.el : hit.el.id, bent: probeLast.bent });
         const L3 = best;                       // t is the length along the ray, in 3D
         opl += nCur * L3; gpl += gCur * L3;
@@ -2305,7 +2305,7 @@ function traceSceneAsPosed() {
             const hm = isHigherMode(src), comps = hm ? srcModes(src)[0].c : null;
             bw = beamAt(qr, qi, nCur, nm, hm ? 1 : m2Env(src)).w;
             const Pw = w * qShare * Math.max(0, lmw) * 1e-3;
-            if (bw > 0 && Pw > 0) { Iw = 2 * Pw / (Math.PI * (bw * 1e-3) ** 2); cellHits.push({ id: s.el.id, dir: ldir, sec, nu, I: Iw, P: Pw, w: bw, ly, src: src.id, comps, circ: circShares(pr, pi, sr, si, (par ? -1 : 1) * Math.sign(ldx || 1)) }); hit = cellHits[cellHits.length - 1]; }
+            if (bw > 0 && Pw > 0) { Iw = 2 * Pw / (Math.PI * (bw * 1e-3) ** 2); cellHits.push({ id: s.el.id, seg: bid, dir: ldir, sec, nu, I: Iw, P: Pw, w: bw, ly, src: src.id, comps, circ: circShares(pr, pi, sr, si, (par ? -1 : 1) * Math.sign(ldx || 1)) }); hit = cellHits[cellHits.length - 1]; }
           }
           if (cellPolar(s.el)) {
             // the two hands of circular light about the field, each through its own lines: the
@@ -2871,6 +2871,12 @@ export let cellPumps = new Map();           // cell id -> the beams crossing it 
 /* The system a source sees, from three probe rays sent in parallel to it (each tab's first source). None where they met
    nothing that bends light. */
 const BENDS = new Set(['refract', 'mirror', 'grating', 'mask']);
+/* a part that focuses the bench plane and the plane across it at different lengths: a cylinder, or a lens or curved mirror
+   the light meets off its axis (2° or more: the two then part by about 0.1%). Its id, or null */
+function skewPower(el, dx, dy) {
+  if (el.type !== 'lens' && !((el.type === 'mirror' || el.type === 'grating') && el.R)) return null;
+  return el.cyl || Math.abs(toLocalDir(frame(el), dx, dy)[0]) < Math.cos(2 * deg) ? el.id : null;
+}
 function firstOrder(probes, src) {
   if (!src || probes.length < 3) return null;
   const axis = probes.find(p => p.h === 0);
@@ -2900,7 +2906,7 @@ function firstOrder(probes, src) {
   const efl = (axis.par ? 1 : -1) * h / Math.tan(u);
   const D = src.width || 0;
   return {
-    efl, bfd, focus, last: axis.last.el,       // (the part whose face the back focal distance is from)
+    efl, bfd, focus, skew: axis.last.skew || null, last: axis.last.el,       // (the part whose face the back focal distance is from)
     fnum: D > 0 ? Math.abs(efl) / D : null,
     na: D > 0 ? Math.abs(Math.sin(Math.atan(D / 2 / Math.abs(efl)))) : null,
     beam: D,

@@ -708,13 +708,23 @@ export function stopSweepsFor(el, prefix) {
   for (const [k, p] of playing) if (p.id === el.id && (!prefix || p.path.startsWith(prefix))) playing.delete(k);
   updateSweepButtons();
 }
+/* How fast the sweeps' clock has run against real time over the last second or two of play, 1 when it keeps up: a step
+   that takes over a tenth of a second holds it back (tick), and the dock says so. null until it has played that long */
+const pace = { t0: null, gone: 0, rate: null };
+export const sweepPace = () => playing.size ? pace.rate : null;
+function paceStep(t, last, gone) {
+  // (a fresh start, or back from another window or tab, where nothing was drawn)
+  if (last === null || t - last > 5000 || pace.t0 === null) { pace.t0 = t; pace.gone = 0; if (last === null) pace.rate = null; return; }
+  pace.gone += gone;
+  if (t - pace.t0 >= 1500) { pace.rate = pace.gone * 1000 / (t - pace.t0); pace.t0 = t; pace.gone = 0; }
+}
 export function tick(t) {
   if (!playing.size) { setAnimFrame(null); return; }
   // (a sweep being recorded: the recording sets each step, io/video.js, and the clock waits for it)
-  if (recHolds()) { setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
+  if (recHolds()) { pace.t0 = null; setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
   // (a long render held: nothing moves until the whole cycle is ready, the clock with it)
-  if (sweepHoldTick()) { setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
-  const dt = animLast === null ? 0 : Math.min(0.1, (t - animLast) / 1000);
+  if (sweepHoldTick()) { pace.t0 = null; setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
+  const dt = animLast === null ? 0 : Math.min(0.1, (t - animLast) / 1000), last = animLast, from = clockT;
   setAnimLast(t);
   setClockT(clockT + (dt));
   // with the field rendered ahead for exactly what is playing, step between its samples
@@ -742,6 +752,7 @@ export function tick(t) {
     const D = fieldRendered.done;
     if (D && D.size) for (let k = 0; k < n && !D.has(tq); k++) tq = (tq - 1 + n) % n;
   } else setPlayStep(null);
+  paceStep(t, last, clockT - from);
   for (const [k, p] of playing) {
     const el = getEl(p.id);
     const sw = el && el.sweeps && el.sweeps[p.path];

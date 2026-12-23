@@ -69,6 +69,8 @@ $$
 
 These are read-outs only. The trace itself is exact.
 
+The Bench panel's **System focal length** is that of the whole system the tab's first source sees, from thin rays sent in the bench plane. A lens or curved mirror met at an angle, or a cylinder, focuses the light in the bench plane and out of it at different lengths (astigmatism); the figure is then marked as the bench plane's.
+
 ### Beams and the field
 
 A Gaussian beam goes through each surface by the ray-transfer matrix of its local curvature, in the plane and out of it. The diffracted field takes each surface as a phase screen: rays traced through it in three dimensions give the real surface's phase, aberrations included (see [Free-space optics: surfaces as phase screens](/jek/docs/jekray/free-space/#surfaces-as-phase-screens)).

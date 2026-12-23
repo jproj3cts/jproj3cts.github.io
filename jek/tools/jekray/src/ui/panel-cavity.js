@@ -281,6 +281,12 @@ export function renderOverview() {
       screen: '#ffb347', stop: '#9aa4ab', waveplate: '#73b9ca', polariser: '#b79bff', mask: '#d8b35a',
       grating: '#c9a6ff', crystal: '#b79bff', fibre: '#e86fa6', detector: '#7ee0a1', ccd: '#4a5a86', faraday: '#ff9f6b', isolator: '#ff9f6b',
       filter: '#9aa4ab', gain: '#ff6a3d', cell: '#c79bff', nlc: '#78c8a0', link: '#7fdcff', fcomp: '#e86fa6', elec: '#f2c14e', aom: '#9ad0ff', eom: '#c6a8ff' };
+    // (kept up with the part: a source's colour changes with its wavelength and as one is picked)
+    const swatch = el => {
+      const s = h('span', { class: 'swatch' }); let was = null;
+      bindSync(s, () => { const c = col[el.type] || (el.type === 'draw' ? (el.stroke !== 'none' ? el.stroke : el.fill !== 'none' ? el.fill : '#9aa4ab') : el.colour); if (c !== was) s.style.background = was = c; });
+      return s;
+    };
     // with several benches, a tab for each (the one on show first, and chosen when it changes): the parts of the one chosen
     const multi = project.benches.length > 1;
     if (listShown !== curBench().id) { listShown = curBench().id; listTab = curBench().id; }
@@ -316,7 +322,7 @@ export function renderOverview() {
             oncontextmenu: ev => { ev.preventDefault(); partsListMenu(ev.clientX, ev.clientY, el); } },
             h('button', { type: 'button', class: 'rt-plname', title: el.name + ' (' + kind + ')' + (el.suppressed ? ', suppressed: right-click to unsuppress' : '') + (mates.length ? '. Grouped with ' + mates.join(', ') + ': picked and moved as one (Ctrl+Shift+G ungroups them)' : ''), // (Shift or Ctrl with the click: added to those chosen, or taken from them, as on the bench)
               onclick: ev => { const S0 = selection(); if ((ev.shiftKey || ev.ctrlKey || ev.metaKey) && S0.length && !el.suppressed && S0.every(x => x.bench === el.bench)) { setSelection(S0.some(x => x.id === el.id) ? S0.filter(x => x.id !== el.id) : S0.concat([el])); renderPanel(); requestRender(); } else { const H = holderOf(el); if (H) setSelection([el, ...H.bodies]); else selectEl(el); } } },
-              h('span', { class: 'swatch', style: 'background:' + (col[el.type] || (el.type === 'draw' ? (el.stroke !== 'none' ? el.stroke : el.fill !== 'none' ? el.fill : '#9aa4ab') : el.colour)) }),
+              swatch(el),
               h('span', { class: 'nm' }, el.name), h('span', { class: 't' }, kind)), ...(eye ? [eye] : [])));
         }
       }

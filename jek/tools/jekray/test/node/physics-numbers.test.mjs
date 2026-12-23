@@ -240,6 +240,17 @@ test('the Bench panel’s figures are the open tab’s: its own first source’s
   ST.project.tab = 'b1'; assert.equal(benchRows()['Beams from sources'], '2'); near(parseFloat(benchRows()['System focal length']), f(51.5, 3.6), 0.02, 'opened again');
 });
 
+test('a lens the light meets at an angle has its focal length named as the bench plane’s, which is Coddington’s', () => {
+  const at = lens => { load([SRC, lens, SCREEN], GAUSS); const R = benchReadout(); return [Object.fromEntries(R[0]), R[1]]; };
+  const n = refIndex({ glass: 'N-BK7' }, 632.8), i = 21.5 * Math.PI / 180, r = Math.asin(Math.sin(i) / n), thin = { ...LENS, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [0.6], angle: 21.5 };
+  const [rows, note] = at(thin), f = 1 / ((n - 1) * 2 / 51.5), k = (n * Math.cos(r) - Math.cos(i)) / (n - 1);
+  near(parseFloat(rows['System focal length, in the bench plane']), f * Math.cos(i) ** 2 / k, 0.3, 'Coddington, in the plane');
+  assert.equal(rows['System focal length'], undefined); assert.match(note, new RegExp(LENS.name + ' is met at an angle'));
+  // square on it is every plane's; a cylinder's is one plane's
+  assert.ok(at(LENS)[0]['System focal length']); assert.doesNotMatch(at(LENS)[1], /bench plane/);
+  assert.match(at({ ...LENS, cyl: 'plane' })[1], /is a cylinder/);
+});
+
 test('the Bench panel counts beams in Gaussian light, and reflections not followed apart from light below the floor', () => {
   const rows = (light, more) => { load([SRC, LENS, SCREEN], { ...light, ...more }); return benchRows(); };
   // two beams (s and p), each through two faces to the screen; a glass face reflects 4%, far above a floor of 0.1%

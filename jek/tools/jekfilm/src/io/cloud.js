@@ -1,6 +1,6 @@
 import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
 import { hooks } from '../../../jekray/src/core/hooks.js';
-import { designPro } from '../../../jekray/src/ui/pro.js';
+import { designPro, designWhy } from '../../../jekray/src/ui/pro.js';
 import { track } from '../../../jekray/src/io/usage.js';
 import { API_BASE, account, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
 import { h } from '../../../jekray/src/ui/dom.js';
@@ -30,7 +30,9 @@ function forShown() {
   const bar = document.getElementById('filmFor');
   if (!bar) return;
   bar.hidden = !filmFor;
-  if (filmFor) bar.replaceChildren(h('b', null, 'For JEKray: ' + filmFor.label + '. '), 'Save it to the cloud (File › Save to cloud…) and it goes onto that face, linked to this coating.',
+  // (without a plan the cloud is not there to save to, so the way that needs only a free account)
+  const byFile = 'Save it (File › Save as .coat), then in JEKray choose A coating from a file (.coat)… in that face’s Coating list. With JEKrayPro, Save to cloud… puts it on the face and keeps it linked.';
+  if (filmFor) bar.replaceChildren(h('b', null, 'For JEKray: ' + filmFor.label + '. '), designWhy('save to the cloud') ? byFile : 'Save it to the cloud (File › Save to cloud…) and it goes onto that face, linked to this coating.',
     h('button', { class: 'rt-link', type: 'button', onclick: () => setFilmFor(null) }, 'Not for that face'));
 }
 const filmJson = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -106,6 +108,7 @@ async function keepAsCopy(link) {
 }
 /* where the coating is, in the bar: its place in the cloud, or this browser */
 export function cloudShown() {
+  forShown();
   const on = accountsOn();
   for (const id of ['btnCloudSave', 'btnCloudHist', 'cloudSep']) { const el = document.getElementById(id); if (el) el.hidden = !on; }
   const where = document.getElementById('filmWhere');

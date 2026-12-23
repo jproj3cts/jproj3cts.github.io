@@ -56,7 +56,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the value can be read, or is seen to be cut. Moves of a wavelength on a part tens of mm away are what an
   interferometer's sweep is for.
 - Reproduce: at 1400x900, a mirror's ∿ beside X, type 100.0001 and 100.0002 in From and To, Tab.
-- Seen again: 23 Dec 2026, D4E: typing From = -0.0005 widens its box and moves the To box 34 px to the right (1280x720), so the click meant for To lands in From and overwrites it; five actions to redo. Two columns of a fixed width would stop it.
+- Seen again: 23 Dec 2026, D4E: typing From = -0.0005 widens its box and moves the To box 34 px to the right (1280x720), so the click meant for To lands in From and overwrites it; five actions to redo. Two columns of a fixed width would stop it. Fixed in e3723eb6 and 7ae34fea.
 
 ## US-5: The scan's plot gives no value under the pointer
 - Status: fixed in 4e867e1e. Confirmed 23 Dec 2026.
@@ -2788,7 +2788,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: slice finely only across the filters' bands and coarsely elsewhere (uneven weights). A higher cap alone would need about 4500 slices here.
 
 ## US-256: The OSA's "Marker on the highest peak" shows nothing on the panel's plot
-- Status: open
+- Status: fixed in c5d06ba4
 - Kind: usability, medium
 - Area: ui/instruments.js:453-475 (`osaSection` draws no marker); ui/view3d.js:1128 does
 - Found: visits D14E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2798,7 +2798,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: draw it in `osaSection` and add a readout row. Same family as US-239.
 
 ## US-257: A small fibre part cannot be dragged when the view is zoomed out
-- Status: open
+- Status: fixed in d19fe922
 - Kind: usability, medium (about twenty actions)
 - Area: ui/render.js:2127-2134 (`portAt` takes anything within 8 px of a port), likely with the pointer handler's order (ports before bodies)
 - Found: visits D14E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2808,7 +2808,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: when a part is drawn smaller than its ports' reach, give its centre to the body.
 
 ## US-258: A wavelength's sweep starts hundreds of nanometres wide
-- Status: open
+- Status: fixed in b5e0d327
 - Kind: usability, medium
 - Area: ui/sweeps.js `sweepDefault` (wavelength: v+-150; `centre` falls to the general case, about half to one and a half times)
 - Found: visits D11E, D14E (J4E played the default), 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2818,7 +2818,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a span by what is swept (a filter: a few of its widths; a laser beside a cell: a few GHz). A frequency axis for atomic scans is the owner's choice.
 
 ## US-259: After a reload a sweep is named by its field, not its label
-- Status: open
+- Status: fixed in 45e21567
 - Kind: bug, low
 - Area: ui/sweeps-window.js:169-171 (`SWEEP_LABELS` is filled only as a panel row is built); ui/sweeps.js:51-68
 - Found: visits D14E (J4E's bench shows the lost unit), 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2828,7 +2828,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: take labels and units from the part's own field list, or keep them with the sweep.
 
 ## US-260: The vapour cell's Readout has four blocks all headed "Source 1"
-- Status: open
+- Status: fixed in 6ae1e943
 - Kind: usability, medium
 - Area: ui/readouts.js:348
 - Found: visits D11E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2838,7 +2838,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: merge the halves that agree; head each block with its direction or the last part it left.
 
 ## US-261: A cemented doublet cannot be started as one, and is called "Singlet"
-- Status: open
+- Status: the name fixed in 25716b34; a doublet to start from is open, the owner’s choice. Proposal: offer a singlet or a cemented doublet when a design is started, the doublet with the colour term on in its merit
 - Kind: usability, low
 - Area: the designer's starting design and element names (ui/lens-workspace.js, likely)
 - Found: visits I1E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2848,7 +2848,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: rename unnamed elements by their make-up. A template is the owner's choice.
 
 ## US-262: "Merit now" keeps the last run's figure after the merit is changed
-- Status: open
+- Status: fixed in c2728173
 - Kind: bug, low
 - Area: the Optimise panel of the lens workspace (likely ui/lens-workspace.js or the panel that keeps the run's result)
 - Found: visits I1E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2868,7 +2868,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a new bench tab when the current one has parts where the design would go. Owner's choice.
 
 ## US-264: One click in a number places a caret, so typing adds to the old value
-- Status: open
+- Status: open: the owner’s choice. Table cells and boxes are one input (`numInput`), so they do not differ: one click places the caret in both, a double click picks the whole number, Tab picks it too. Proposal: pick the whole number on the click that focuses it, a second click placing the caret; it changes every number in every app, and a drag across part of a number must still pick that part
 - Kind: usability, low
 - Area: ui/panel.js `numInput`
 - Found: visits I1E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2878,7 +2878,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: select all on focus; a second click places the caret.
 
 ## US-265: "Design a coating..." tells a free account to save to the cloud, which is Pro
-- Status: open
+- Status: the words fixed in ea34c4e3 (the line is worded by plan, with the way by a .coat file); a free “Put it on the face” button is open, the owner’s choice
 - Kind: usability, medium
 - Area: jek/tools/jekfilm/src/io/cloud.js:31
 - Found: visits I2S, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2888,7 +2888,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: word the banner by plan. A free "put it on the face" button is the owner's choice.
 
 ## US-266: Closing the Scripts window leaves a script running with no sign
-- Status: open
+- Status: fixed in 58e85d6b
 - Kind: usability, medium
 - Area: ui/scripts.js:459
 - Found: visits I3E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2898,7 +2898,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a "script running, Stop" chip in the activity bar.
 
 ## US-267: Small faults in Scripts
-- Status: open
+- Status: fixed in c7193ce3
 - Kind: bug, low
 - Area: ui/python.js:83-89 (`set` returns self); ui/python.js:262 with ui/scripts.js `run` ('Starting Python...' is not cleared when the script begins); ui/scripts.js:450 (`lastLang()`); ui/scripts.js:433 (`wrap: 'off'`); ui/scripts.js:41 and 63 (example comment)
 - Found: visits I3E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2908,7 +2908,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the line shows nothing for a _Bench value; clear the status at the first run; New takes `langOf()`.
 
 ## US-268: A source's colour square in the Bench list stays at the old colour
-- Status: open
+- Status: fixed in 5763b999
 - Kind: bug, low
 - Area: the Bench panel's list is not redrawn on a colour change (ui/panels.js, likely)
 - Found: visits J3D, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2918,7 +2918,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: redraw the list with the colour change.
 
 ## US-269: Undo of an accuracy change is called "change Source 1"
-- Status: open
+- Status: fixed in 20e9912a
 - Kind: usability, low
 - Area: ui/tabs.js:196-231 (`stepWords` names the parts whose counts the accuracy moved)
 - Found: visits J3D, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2928,7 +2928,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: compare `acc` first in `stepWords`; the same place can name the light model (US-209).
 
 ## US-270: A tilted lens's "System focal length" is the in-plane one, and does not say so
-- Status: open
+- Status: fixed in ec09ef2b (the figure says it is the bench plane’s, and names the part that makes the two differ; an out-of-plane figure would need probe rays sent out of the plane)
 - Kind: usability, low
 - Area: ui/readouts.js, the Bench panel's first-order rows (three rays in the bench plane)
 - Found: visits J3D (not noticed by the tester, who accepted the figure), 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2938,7 +2938,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a second row when the two differ.
 
 ## US-271: A sweep plays slower than its Hz and nothing says so
-- Status: open
+- Status: fixed in cb69b61a
 - Kind: usability, medium
 - Area: ui/optimise.js:717 (`dt` is capped at 0.1 s a frame)
 - Found: visits J4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2948,7 +2948,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: show "running at x Hz" when the cap bites. Not measured: the 4 s for the Sweeps menu in 3D (no graphics card here).
 
 ## US-272: A new part lands on top of the last one
-- Status: open
+- Status: fixed in 5d0b6f57
 - Kind: usability, low
 - Area: ui/actions.js:49-51 (view centre plus (n % 5) x 4 mm, with no look at what is there)
 - Found: visits J4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2958,7 +2958,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: step the new part out until its outline is clear.
 
 ## US-273: "Or a set" adds to the wavelength, and Power does not say it is the total
-- Status: open
+- Status: fixed in b8aed4b6
 - Kind: usability, low
 - Area: ui/parts/source.js:67
 - Found: visits J4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker

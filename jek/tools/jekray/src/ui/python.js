@@ -130,6 +130,9 @@ def save(name, data, format='csv', meta=None):
 
 def _shown(v):
     # what a run shows: a dict of equal-length lists becomes rows, as a table
+    # (the bench itself, as a last line's J.set(...) gives back, is nothing to show)
+    if isinstance(v, _Bench):
+        return None
     v = _plain(v)
     if isinstance(v, dict) and v and all(isinstance(c, list) for c in v.values()):
         n = {len(c) for c in v.values()}
@@ -290,6 +293,7 @@ export async function pyRun(code, J, say, dir, onLine) {
   say = say || (() => {});
   const py = await pyReady(say, dir);
   if (JSON.parse(pyImportsFn(String(code))).includes('numpy')) await pyNumpy(py, pyBase, say);
+  say('');                                  // (loaded: what is said under the output from here on is the script's own)
   pyJ = J; pyOnLine = onLine || null;
   try { return pyParse(await pyRunFn(String(code), JSON.stringify(Object.keys(J).filter(k => typeof J[k] === 'function')))); } finally { pyJ = null; pyOnLine = null; }
 }

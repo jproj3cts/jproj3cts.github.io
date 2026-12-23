@@ -22,7 +22,7 @@ import { FREE_3D, NET_3D, applyHolders, fieldDec, getEl, heldWhole, holderOf, ho
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeSignals, solve, specSignal } from '../engines/elec.js';
 import { INST } from './instruments.js';
-import { osaLines, osaSpan, osaTrace } from '../engines/detector.js';
+import { osaLines, osaPeak, osaSpan, osaTrace } from '../engines/detector.js';
 import { PIC_GREEN } from '../engines/pic.js';
 import { benchName, curBench, linkPartner } from '../state/tabs.js';
 import { lensSurfaces, polyVerts, rawSag, sagFn, lensStacks } from '../core/geometry.js';
@@ -1125,7 +1125,7 @@ export const V3D = (() => {
     const out = { curve: T.ys.map(p => r3(Math.max(0, Math.min(1, ((p > 0 ? 10 * Math.log10(p) : -1e9) - bot) / (top - bot))))),
       top: ['REF ' + (+top.toFixed(1)) + ' dBm', el.dbdiv + ' dB/D'], bottom: ['CTR ' + ((lo + hi) / 2).toFixed(2) + ' nm', 'SPAN ' + +(hi - lo).toPrecision(3) + ' nm'] };
     // its marker on the highest point of its trace: the wavelength and the level there
-    if (el.mkr === 'peak') { const j = T.ys.indexOf(Math.max(...T.ys)); if (T.ys[j] > 0) { out.mkr = { t: j / (T.ys.length - 1), y: out.curve[j] }; out.top.push('MKR ' + T.xs[j].toFixed(2) + ' nm ' + (10 * Math.log10(T.ys[j])).toFixed(1) + ' dBm'); } }
+    if (el.mkr === 'peak') { const M = osaPeak(el, lines, lo, hi); if (M) { out.mkr = { t: (M.nm - lo) / (hi - lo), y: r3(Math.max(0, Math.min(1, (M.dbm - bot) / (top - bot)))) }; out.top.push('MKR ' + M.nm.toFixed(2) + ' nm ' + M.dbm.toFixed(1) + ' dBm'); } }
     return out;
   }
   function lockShows(el) {

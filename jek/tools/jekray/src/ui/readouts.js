@@ -28,7 +28,7 @@ import { beamWasCut, detectorReading, faceArrivals, facePending, fibreCoupling, 
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
 import { fbgBand } from '../core/fbg.js';
 import { ELEC } from '../engines/elec.js';
-import { pdNetMw, pdSignal } from '../engines/detector.js';
+import { osaLines, osaPeak, osaSpan, pdNetMw, pdSignal } from '../engines/detector.js';
 import { PIC_UI } from './pic.js';
 import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
 import { h } from './dom.js';
@@ -120,7 +120,7 @@ export function benchReadout() {
   // (with nothing on the tab that focuses, there is no focal length to say anything of)
   const focuses = project.elements.some(e => onTab(e) && (e.type === 'lens' || e.type === 'mask' || e.type === 'stl' || (e.type === 'mirror' || e.type === 'grating') && e.R));
   if (S && !S.collimated && isFinite(S.efl)) {
-    rows.push(['System focal length', fmtLen(S.efl)]);
+    rows.push(['System focal length' + (S.skew ? ', in the bench plane' : ''), fmtLen(S.efl)]);
     if (S.bfd !== null) { const L = getEl(S.last); rows.push(['Back focal distance' + (L ? ', from ' + L.name : ''), fmtLen(S.bfd)]); }
     if (S.fnum) rows.push(['Working f/number', 'f/' + (+S.fnum.toPrecision(4))]);
     if (S.na) rows.push(['Working NA', (+S.na.toPrecision(4))]);
@@ -145,7 +145,9 @@ export function benchReadout() {
   if (sent > 0 && C.absorbedMw > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * C.absorbedMw / sent).toPrecision(3)) + '% of emitted']);
   rows.push(...benchRangeRows());
   return [rows, T.truncated ? 'The scene needs more work than one redraw allows, so some rays were cut short. Choose Settings \u203a Draft accuracy, or lower the ray count or the interaction limit.'
-    : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. Each reflection, refraction or pass through a screen counts as one interaction.' +
+    : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. ' +
+      (S && S.skew && getEl(S.skew) ? 'They are sent in the bench plane: ' + getEl(S.skew).name + (getEl(S.skew).cyl ? ' is a cylinder' : ' is met at an angle') + ', so out of that plane the light focuses at another length. ' : '') +
+      'Each reflection, refraction or pass through a screen counts as one interaction.' +
       (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : '')];
 }
 /* the row for a part whose light fell below the power floor on its way, and so reads nothing (engines/dark.js), and the words under it */
@@ -159,6 +161,28 @@ function centroidPlace(el, u) {
   if (el.R || el.tip || el.roll || !isFinite(u)) return [];
   const [x, y] = toWorld(frame(el), 0, u), mm = v => String(+v.toFixed(4) || 0);
   return [['Centroid on the bench', 'X ' + mm(x) + ', Y ' + mm(y) + ' mm']];
+}
+/* the beams through a vapour cell as its readout lists them: an unpolarised source's two halves, one beam in place,
+   direction, width and frequency, as the one beam they are, with the intensity of both; each named by its source and,
+   where a source's light crosses more than once, by the part it came from (a pump and a probe) */
+function cellCrossings(list) {
+  const out = [], near = (a, b, r) => Math.abs(a - b) <= r * Math.max(1e-9, Math.abs(a), Math.abs(b)), B = lastTrace.beams || [];
+  for (const b of list) {
+    const q = out.find(o => o.src === b.src && o.nu === b.nu && near(o.w, b.w, 1e-6) && Math.abs(o.ly - b.ly) < 1e-6 && Math.hypot(o.dir[0] - b.dir[0], o.dir[1] - b.dir[1]) < 1e-9
+      && o.one && !!o.pol !== !!(B[b.seg] || {}).pol);
+    if (q) { q.I += b.I; q.one = false; continue; }
+    let S = B[b.seg];                          // (the stretch that met the cell; the one before it ended on the part it left)
+    while (S && B[S.parent] && B[S.parent].endEl === b.id) S = B[S.parent];
+    const from = S && B[S.parent] ? getEl(B[S.parent].endEl) : null;
+    out.push(Object.assign({}, b, { one: true, pol: (B[b.seg] || {}).pol, from: from ? from.name : '' }));
+  }
+  const names = new Map(), srcs = new Set(out.map(o => o.src)).size;
+  for (const o of out) {
+    const s = getEl(o.src) ? getEl(o.src).name : 'Beam', many = out.filter(x => x.src === o.src).length > 1;
+    const n = many && o.from ? (srcs > 1 ? s + ' from ' : 'From ') + o.from : s, k = (names.get(n) || 0) + 1;
+    names.set(n, k); o.nm = n + (k > 1 ? ' (' + k + ')' : '');
+  }
+  return out;
 }
 function updateReadoutsIn(container, el) {
   const box = container.querySelector('[data-readout]');
@@ -243,6 +267,10 @@ function updateReadoutsIn(container, el) {
       rows.unshift(['\u03baL', String(+B.kL.toPrecision(4))], ['Peak reflectance', (B.peak > 0.999 ? (100 * B.peak).toFixed(Math.min(12, Math.ceil(-Math.log10(1 - B.peak)))) : String(+(100 * B.peak).toPrecision(4))) + '% at ' + (+B.at.toFixed(3)) + ' nm'],
         ...(B.zeros !== null ? [['Band between first zeros', nmT(B.zeros)]] : []), ['Width at half the peak', nmT(B.fwhm)],
         ['Period \u039b', (+B.period.toFixed(2)) + ' nm'], ['Delay reflected at the peak', (+B.delay.toPrecision(4)) + ' ps']);
+    }
+    if (el.kind === 'osa' && el.mkr === 'peak') {
+      const L = osaLines(el), M = osaPeak(el, L, ...osaSpan(el, L));
+      rows.unshift(['Marker, highest peak', M ? M.nm.toFixed(3) + ' nm, ' + M.dbm.toFixed(2) + ' dBm' : 'no light in its span']);
     }
     if (el.kind === 'laser') rows.unshift(['Linewidth', el.coh > 0 ? fmtHz(299792458e3 / el.coh) : 'a single frequency']);
     if (lastTrace.net && lastTrace.net.truncated) rows.push(['Note', 'the light was followed round a very long way: the readings leave out what was left']);
@@ -336,8 +364,8 @@ function updateReadoutsIn(container, el) {
     parts = [rows, (el.roll || el.tip ? 'Rays entering the crystal split along its own two polarisations, turned with its ' + (el.roll && el.tip ? 'tip and roll' : el.roll ? 'roll' : 'tip') + ' (rolled 90\u00b0, s and p swap)' : 'Rays entering the crystal split into s and p') + ', each with its own index. Dispersion of ' + C.name + ' from its Sellmeier equations.'];
   } else if (el.type === 'cell') {
     const C = cellInfo(el), rows = [];        // (the vapour's own figures, which follow from its settings alone, are rows among them: ui/parts/cell.js)
-    C.beams.slice(0, 4).forEach(b => {
-      const nm = getEl(b.src) ? getEl(b.src).name : 'Beam', at = (b.nu - C.nu0 >= 0 ? '+' : '') + fmtHz(b.nu - C.nu0) + ' from centre: ', tail = (+(b.I / 10).toPrecision(3)) + ' mW/cm\u00b2 at its centre, w ' + fmtLen(b.w);
+    cellCrossings(C.beams).slice(0, 4).forEach(b => {
+      const nm = b.nm, at = (b.nu - C.nu0 >= 0 ? '+' : '') + fmtHz(b.nu - C.nu0) + ' from centre: ', tail = (+(b.I / 10).toPrecision(3)) + ' mW/cm\u00b2 at its centre, w ' + fmtLen(b.w);
       if (cellPolar(el)) {
         // each hand of circular light on its own
         const [P, M] = [1, -1].map(q => evalPlan(cellPlanFor(el, b.nu, b.dir, b.src, q, b.sec), b.ly, 0));

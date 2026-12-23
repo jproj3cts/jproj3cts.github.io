@@ -490,6 +490,10 @@
     color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line);
   }
   .rt-activity[hidden] { display: none; }
+  .rt-act-script { display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; pointer-events: auto; }
+  .rt-act-script[hidden] { display: none; }
+  .rt-act-script span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rt-act-script .rt-btn { font-size: 0.72rem; padding: 0.1rem 0.5rem; min-height: 0; }
   /* a heavy field, said before it is worked out: top middle of the bench, with what would lighten it */
   .rt-heavy {
     position: absolute; z-index: 6; left: 50%; top: calc(var(--rt-top) + 0.6rem); transform: translateX(-50%); width: min(34rem, calc(100% - 2rem)); box-sizing: border-box;
@@ -2359,7 +2363,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td:first-child { width: 1.8rem; padding-left: 0; }
   .rt-swtable td:first-child > * { width: 1.6rem; min-width: 0; height: 1.4rem; padding: 0; }
   .rt-swtable td input, .rt-swtable td select { width: 100%; min-width: 3.3rem; box-sizing: border-box; }
-  .rt-swtable td input[type=text] { min-width: max(3.3rem, calc(var(--ch, 0) * 1ch + 0.6rem + 4px)); }        /* its value in full (ui/sweeps-window.js) */
+  /* From and To: ten figures wide, whatever is typed, so no column moves under the pointer (ui/sweeps-window.js) */
+  .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: calc(10ch + 0.6rem + 4px); text-overflow: ellipsis; }
   .rt-swtable td.rt-swname { max-width: 14rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--jek-ink-soft); }
   .rt-swtable td.rt-swname b { font-weight: 600; color: var(--jek-ink); margin-right: 0.35rem; }
   .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8125rem; }
@@ -2374,7 +2379,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
     .rt-swtable th { padding: 0.1rem 0.2rem 0.25rem; }
     .rt-swtable td.rt-swslider { min-width: 3rem; }
     .rt-swtable td.rt-swname { width: 100%; min-width: 7.5rem; white-space: normal; line-height: 1.2; }        /* on two lines, not cut */
-    .rt-swtable td input[type=text]:not(:placeholder-shown) { min-width: max(2.2rem, calc(var(--ch, 0) * 1ch + 0.6rem + 4px)); }
+    .rt-swtable td input[type=text]:not(:placeholder-shown) { min-width: 2.2rem; }
+    .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: calc(8ch + 0.3rem + 2px); padding: 0 0.15rem; }
+    .rt-swtable td:nth-child(7) input[type=text] { width: calc(5ch + 0.3rem + 2px); padding: 0 0.15rem; }        /* Hz: 0.125 */
   }
   .rt-swtable .rt-swicon:hover { border-color: var(--jek-line-2); color: var(--jek-ink); }
   .rt-swtable tr.rt-swfocus > td { background: var(--rt-chip); }
@@ -20122,7 +20129,7 @@ function traceSceneAsPosed() {
         }
         px += dx * best; py += dy * best;
         if (anyZ) zh += uz * best;
-        if (probe && hit.kind !== 'screen') probeLast = { px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent) };   // the last optic it met, and whether any so far bends light
+        if (probe && hit.kind !== 'screen') probeLast = { px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent), skew: (probeLast && probeLast.skew) || (hitSeg ? null : skewPower(hit.el, dx, dy)) };   // the last optic it met, whether any so far bends light, and the first whose power is not the same in the bench plane and out of it
         if (probe && probeLast) probeAt.set(src.id + probeH, { el: hitSeg ? hit.el : hit.el.id, bent: probeLast.bent });
         const L3 = best;                       // t is the length along the ray, in 3D
         opl += nCur * L3; gpl += gCur * L3;
@@ -20514,7 +20521,7 @@ function traceSceneAsPosed() {
             const hm = isHigherMode(src), comps = hm ? srcModes(src)[0].c : null;
             bw = beamAt(qr, qi, nCur, nm, hm ? 1 : m2Env(src)).w;
             const Pw = w * qShare * Math.max(0, lmw) * 1e-3;
-            if (bw > 0 && Pw > 0) { Iw = 2 * Pw / (Math.PI * (bw * 1e-3) ** 2); cellHits.push({ id: s.el.id, dir: ldir, sec, nu, I: Iw, P: Pw, w: bw, ly, src: src.id, comps, circ: circShares(pr, pi, sr, si, (par ? -1 : 1) * Math.sign(ldx || 1)) }); hit = cellHits[cellHits.length - 1]; }
+            if (bw > 0 && Pw > 0) { Iw = 2 * Pw / (Math.PI * (bw * 1e-3) ** 2); cellHits.push({ id: s.el.id, seg: bid, dir: ldir, sec, nu, I: Iw, P: Pw, w: bw, ly, src: src.id, comps, circ: circShares(pr, pi, sr, si, (par ? -1 : 1) * Math.sign(ldx || 1)) }); hit = cellHits[cellHits.length - 1]; }
           }
           if (cellPolar(s.el)) {
             // the two hands of circular light about the field, each through its own lines: the
@@ -21080,6 +21087,12 @@ let cellPumps = new Map();           // cell id -> the beams crossing it last tr
 /* The system a source sees, from three probe rays sent in parallel to it (each tab's first source). None where they met
    nothing that bends light. */
 const BENDS = new Set(['refract', 'mirror', 'grating', 'mask']);
+/* a part that focuses the bench plane and the plane across it at different lengths: a cylinder, or a lens or curved mirror
+   the light meets off its axis (2° or more: the two then part by about 0.1%). Its id, or null */
+function skewPower(el, dx, dy) {
+  if (el.type !== 'lens' && !((el.type === 'mirror' || el.type === 'grating') && el.R)) return null;
+  return el.cyl || Math.abs(toLocalDir(frame(el), dx, dy)[0]) < Math.cos(2 * deg) ? el.id : null;
+}
 function firstOrder(probes, src) {
   if (!src || probes.length < 3) return null;
   const axis = probes.find(p => p.h === 0);
@@ -21109,7 +21122,7 @@ function firstOrder(probes, src) {
   const efl = (axis.par ? 1 : -1) * h / Math.tan(u);
   const D = src.width || 0;
   return {
-    efl, bfd, focus, last: axis.last.el,       // (the part whose face the back focal distance is from)
+    efl, bfd, focus, skew: axis.last.skew || null, last: axis.last.el,       // (the part whose face the back focal distance is from)
     fnum: D > 0 ? Math.abs(efl) / D : null,
     na: D > 0 ? Math.abs(Math.sin(Math.atan(D / 2 / Math.abs(efl)))) : null,
     beam: D,
@@ -23675,13 +23688,21 @@ function drawPortName() {
   ctx.fillStyle = '#f2ede2'; ctx.fillText(t, x + 5, y + 10);
   ctx.restore();
 }
-/* the port under a point on screen, on this tab: the nearest, where two are in reach */
-function portAt(px, py) {
+/* the port under a point on screen, on this tab: the nearest, where two are in reach. To take hold of (grab), a part keeps
+   a few pixels about its middle for itself, so that one drawn smaller than its ports' reach can still be moved (but not
+   from a port that stands at its middle) */
+const BODY_GRAB = 5;
+function portAt(px, py, grab) {
   let best = null, bd = Infinity;
   for (const el of project.elements) {
     if (!onTab(el) || (el.type !== 'fcomp' && el.type !== 'fibre' && el.type !== 'pic' && el.type !== 'elec' && !ELEC.extra(el).length)) continue;   // ELEC hook
-    const ps = portsOf(el), n = ps.length;
-    for (let i = 0; i < n; i++) { if (!hooks.boxPortVisible(el, i)) continue; const Q = boxRenderPort(el, i), r = ps[i].elec === 'io' ? 5 : 8; const d = Math.hypot(sx(Q.x) - px, sy(Q.y) - py); if (d <= r && d < bd) { bd = d; best = [el.id, i]; } }
+    const ps = portsOf(el), n = ps.length, body = grab && !hooks.boxHidden(el) && Math.hypot(sx(el.x) - px, sy(el.y) - py) <= BODY_GRAB;
+    for (let i = 0; i < n; i++) {
+      if (!hooks.boxPortVisible(el, i)) continue;
+      const Q = boxRenderPort(el, i), r = ps[i].elec === 'io' ? 5 : 8, d = Math.hypot(sx(Q.x) - px, sy(Q.y) - py);
+      if (body && Math.hypot(Q.x - el.x, Q.y - el.y) > 0.1 * halfSize(el)) continue;
+      if (d <= r && d < bd) { bd = d; best = [el.id, i]; }
+    }
   }
   return best;
 }
@@ -25253,7 +25274,7 @@ function wirePointer() {
       if (g) { drag = { mode: 'grip', F: SF, g, started: false, px0: px, py0: py }; return; }
     }
     // a port: draw a fibre from it, or take up the end of the one already there
-    const port = partsLocked() ? null : portAt(px, py);
+    const port = partsLocked() ? null : portAt(px, py, true);
     if (port) {
       // ELEC hook: an electrical output feeds any number of wires, so a drag from it always draws a new one
       const F = ELEC.dirOf(port) === 'out' || ELEC.dirOf(port) === 'io' ? null : (project.fibres || []).find(G => pkey(...G.a) === pkey(...port) || pkey(...G.b) === pkey(...port));
@@ -25316,7 +25337,7 @@ function wirePointer() {
     }
     if (drag && DRAW_DRAGS.has(drag.mode)) { drawMove(px, py, e); return; }
     if (!drag) {
-      setHoverPort(e.pointerType === 'touch' ? null : portAt(px, py));
+      setHoverPort(e.pointerType === 'touch' ? null : portAt(px, py, true));
       const sel = selected();
       let cls = !partsLocked() && hooks.boxTurnAt(px,py) ? 'rotate' : '';
       const hs = handleEl();
@@ -25704,6 +25725,7 @@ const PARAM_LABEL = {
   reflect: 'Reflectance', offset: 'Off-axis offset', diameter: 'Diameter', size: 'Size',
   thickness: 'Thickness', aperture: 'Clear aperture', outer: 'Outer size', n: 'Index',
 };
+const paramNamed = path => /^(surfaces|gaps|materials?)\b/.test(path) || path.split('.')[0] in PARAM_LABEL;
 function paramLabel(path) {
   const k = path.split('.');
   if (k[0] === 'surfaces') {
@@ -25716,12 +25738,30 @@ function paramLabel(path) {
   return (PARAM_LABEL[k[0]] || k[0]).toLowerCase();
 }
 
-function sweepDefault(path, v) {
+/* a filter's or a grating's own line: [centre, width], nm, or null */
+const ownLine = el => el.type === 'filter' && el.ftype === 'bandpass' ? [el.centre, el.fwhm] : el.type === 'gain' ? [el.centre, el.fwhm]
+  : el.type === 'fcomp' && (el.kind === 'fbg' || el.kind === 'tbf') ? [el.centre, el.kind === 'fbg' && el.model !== 'band' ? fbgBand(el).fwhm : el.fwhm] : null;
+/* a wavelength's sweep: three widths either side of the line it is about, the part's own or, for a source, the nearest
+   within 2% of it on the bench (reached from where it is set); 6 GHz either side for a source on the line of a vapour
+   cell, whose hyperfine lines lie within that; otherwise 2% either side */
+function wavelengthRange(v, el, own) {
+  const near = own ? [] : project.elements.filter(e => e !== el), all = (own ? [el && ownLine(el)] : near.map(ownLine)).filter(L => L && L[1] > 0 && Math.abs(L[0] - v) < 0.02 * v);
+  const L = all.sort((a, b) => Math.abs(a[0] - v) - Math.abs(b[0] - v))[0], GHZ = v * v / C_SI;
+  const cell = near.some(e => e.type === 'cell' && ATOMS[e.atom] && Math.abs(C_SI / ATOM_ISO[ATOMS[e.atom].iso[0][0]][e.line].nu * 1e9 - v) < 20 * GHZ);
+  const lo = cell ? v - 6 * GHZ : L ? Math.min(v, L[0] - 3 * L[1]) : v * 0.98, hi = cell ? v + 6 * GHZ : L ? Math.max(v, L[0] + 3 * L[1]) : v * 1.02;
+  const d = clamp(2 - Math.floor(Math.log10(hi - lo)), 0, 9);
+  return [Math.max(100, +lo.toFixed(d)), +hi.toFixed(d)];
+}
+/* the range a setting's sweep starts with: v what it is set to, el its part */
+function sweepDefault(path, v, el) {
   const last = path.split('.').pop();
   const spans = { x: 10, y: 10, z: 10, tip: 5, roll: 15, angle: 15, divergence: 5, width: 5, rays: 10, reflect: 50 };
+  if (v > 0 && (last === 'wavelength' || last === 'centre' || last === 'edge' || last === 'blaze')) {
+    const [min, max] = wavelengthRange(v, el, last !== 'wavelength');
+    return { min, max, freq: 0.5, phase: 0, wave: 'sine' };
+  }
   let lo, hi;
-  if (last === 'wavelength') { lo = Math.max(100, v - 150); hi = v + 150; }
-  else if (last === 'R' && v === null) { lo = 100; hi = 1000; }
+  if (last === 'R' && v === null) { lo = 100; hi = 1000; }
   else if (last === 'reflect') { lo = 0; hi = 100; }
   else if (last === 'phase' || last === 'demodPhase' || last === 'splitPhase') { lo = 0; hi = 360; }      // (a phase in degrees: one turn)
   else if (last === 'spin') { lo = 0; hi = 360; }      // (a group's turn about its pivot: once round)
@@ -32968,6 +33008,16 @@ function osaTrace(el, lines, lo, hi, n) {
   return { xs, ys };
 }
 
+/* the highest point of its trace over its span { nm, dbm }, looked for at each line's own centre as well as between
+   (a line narrower than a step of the trace peaks between two of its points); null with no light in the span */
+function osaPeak(el, lines, lo, hi) {
+  const at = lines.map(L => L.nm).filter(x => x >= lo && x <= hi), T = osaTrace(el, lines, lo, hi, 600);
+  let nm = 0, p = 0;
+  T.xs.forEach((x, i) => { if (T.ys[i] > p) { nm = x; p = T.ys[i]; } });
+  for (const x of at) { const y = osaTrace(el, lines, x, x + 1, 2).ys[0]; if (y >= p) { nm = x; p = y; } }
+  return p > 0 ? { nm, dbm: 10 * Math.log10(p) } : null;
+}
+
 /* its span: as set, or every line with three of its widths either side (at least 40 resolutions) */
 function osaSpan(el, lines) {
   const rbw = Math.max(1e-6, el.rbw);
@@ -34319,7 +34369,7 @@ const V3D = (() => {
     const out = { curve: T.ys.map(p => r3(Math.max(0, Math.min(1, ((p > 0 ? 10 * Math.log10(p) : -1e9) - bot) / (top - bot))))),
       top: ['REF ' + (+top.toFixed(1)) + ' dBm', el.dbdiv + ' dB/D'], bottom: ['CTR ' + ((lo + hi) / 2).toFixed(2) + ' nm', 'SPAN ' + +(hi - lo).toPrecision(3) + ' nm'] };
     // its marker on the highest point of its trace: the wavelength and the level there
-    if (el.mkr === 'peak') { const j = T.ys.indexOf(Math.max(...T.ys)); if (T.ys[j] > 0) { out.mkr = { t: j / (T.ys.length - 1), y: out.curve[j] }; out.top.push('MKR ' + T.xs[j].toFixed(2) + ' nm ' + (10 * Math.log10(T.ys[j])).toFixed(1) + ' dBm'); } }
+    if (el.mkr === 'peak') { const M = osaPeak(el, lines, lo, hi); if (M) { out.mkr = { t: (M.nm - lo) / (hi - lo), y: r3(Math.max(0, Math.min(1, (M.dbm - bot) / (top - bot)))) }; out.top.push('MKR ' + M.nm.toFixed(2) + ' nm ' + M.dbm.toFixed(1) + ' dBm'); } }
     return out;
   }
   function lockShows(el) {
@@ -38510,6 +38560,9 @@ function osaSection(el) {
     c.strokeStyle = '#db3550'; c.lineWidth = 1.5; c.beginPath();
     T.xs.forEach((x, i) => { const y = Y(dbm(T.ys[i])); i ? c.lineTo(X(x), y) : c.moveTo(X(x), y); }); c.stroke(); c.restore();
     drawAxes(c, A, [lo, hi], [bot, top], sx, sy);
+    // its marker, a small triangle over the highest point (its figures are in the Readout)
+    const M = el.mkr === 'peak' ? osaPeak(el, lines, lo, hi) : null;
+    if (M) { const x = X(M.nm), y = Math.max(A.t + 9, Y(M.dbm) - 1); c.fillStyle = '#0092b2'; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 5, y - 8); c.lineTo(x + 5, y - 8); c.closePath(); c.fill(); }
     plotCsv(cv, el.name + ' spectrum', ['wavelength_nm', 'power_dBm'], () => T.xs.map((x, i) => [x, T.ys[i] > 0 ? 10 * Math.log10(T.ys[i]) : '']));
   });
 }
@@ -39399,6 +39452,9 @@ function drawLamp(el, sel) {
   ctx.restore();
 }
 /* a Circular lamp: a point shining round the bench plane only, the quick flat fan of a 2D bench */
+/* its power: with more than one wavelength, what they share between them (the name says so as lines are added) */
+const powerRow = el => ({ name: 'Power', path: 'power', unit: 'mW', title: 'All it sends out: with more wavelengths, shared equally between them',
+  row: r => { const t = r.querySelector('label').firstChild; bindSync(r, () => { t.data = sourceLines(el).length > 1 ? 'Power, all lines' : 'Power'; }); } });
 /* a light's more wavelengths, for white light: typed, beside a list of the usual sets (each fires the same rays) */
 const WL_SETS = [['', 'None'], ['486.1,656.3', 'F and C lines'], ['450,550,650', 'Visible (3)'], ['1530,1565', 'Telecom C-band']];
 const wlRows = el => {
@@ -39408,7 +39464,7 @@ const wlRows = el => {
       const a = v.split(/[,;\s]+/).filter(Boolean).map(Number);
       if (a.every(q => isFinite(q) && q >= 100 && q <= 20000)) el.lines = a.slice(0, 12);
     }, title: 'Wavelengths besides the first (nm), comma separated: each fires the same rays, so chromatic focal shift and lateral colour show directly' },
-    { name: 'Or a set', choose: WL_SETS, get: now, set: v => { if (v !== 'custom') el.lines = v ? v.split(',').map(Number) : []; },
+    { name: 'Or add a set', choose: WL_SETS, title: 'A usual set, added to the wavelength above: the power is shared equally between them all', get: now, set: v => { if (v !== 'custom') el.lines = v ? v.split(',').map(Number) : []; },
       // (kept to what is typed above it: Typed is in the list only while it is so)
       row: r => { const s = r.querySelector('select'), typed = h('option', { value: 'custom' }, 'Typed'); bindSync(s, () => { const v = now(); if (v === 'custom') s.prepend(typed); else typed.remove(); s.value = v; }); } }];
 };
@@ -39429,7 +39485,7 @@ function lampHousing(el) {
 }
 function flatLampPanel(el) {
   panel.append(h('h3', null, 'Lamp'), propTable(el, [lampShines(el),
-    { name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, darkRow(el), raysRow(el, el.lampCone > 0 ? 'Rays across it' : 'Rays round it'), ...wlRows(el)]));
+    { name: 'Wavelength', path: 'wavelength', unit: 'nm' }, powerRow(el), darkRow(el), raysRow(el, el.lampCone > 0 ? 'Rays across it' : 'Rays round it'), ...wlRows(el)]));
   lampHousing(el);
   panel.append(helpLine('A point shining round the bench plane only: quick, for 2D benches.', ['A point whose rays leave round the bench plane only, 360° over their number apart, the first along its direction: the plain fan of a 2D bench, traced quickly. For light every way, from a lamp with a shape and size, set Shines to every way. Its power is shared by its rays, so a detector reads the share that reaches it.'], 'note', 'margin-top:0.2rem'));
 }
@@ -39444,7 +39500,7 @@ function lampPanel(el) {
   lampHousing(el);
   // its light
   panel.append(h('h3', null, 'Light'));
-  panel.append(propTable(el, [{ name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, darkRow(el), ...wlRows(el)]));
+  panel.append(propTable(el, [{ name: 'Wavelength', path: 'wavelength', unit: 'nm' }, powerRow(el), darkRow(el), ...wlRows(el)]));
   // its rays: spread evenly over the directions it shines in, rings of them above and below the plane (0: a flat fan)
   panel.append(h('h3', null, 'Rays'));
   panel.append(propTable(el, [raysRow(el, 'Rays in all'), { name: 'Up and down to', path: 'elev', unit: '°', opts: { placeholder: '0: flat' } },
@@ -39536,7 +39592,7 @@ function sourcePanel(el) {
   // its wavelength (a copy split from a laser has the laser's) and power; more wavelengths; the colour it is drawn in
   panel.append(propTable(el, [
     linked ? { name: 'Wavelength', unit: 'nm', read: () => String(root.wavelength), title: 'Set on ' + root.name } : { name: 'Wavelength', path: 'wavelength', unit: 'nm' },
-    { name: 'Power', path: 'power', unit: 'mW' }, darkRow(el),
+    powerRow(el), darkRow(el),
     ...wlRows(el),
     { name: 'Colour from its wavelength', tick: () => !!el.colourAuto, set: on => { el.colourAuto = on; if (on) el.colour = wavelengthColour(el.wavelength); } },
     el.colourAuto ? null : { name: 'Colour', cell: col }]));
@@ -41691,7 +41747,7 @@ function benchReadout() {
   // (with nothing on the tab that focuses, there is no focal length to say anything of)
   const focuses = project.elements.some(e => onTab(e) && (e.type === 'lens' || e.type === 'mask' || e.type === 'stl' || (e.type === 'mirror' || e.type === 'grating') && e.R));
   if (S && !S.collimated && isFinite(S.efl)) {
-    rows.push(['System focal length', fmtLen(S.efl)]);
+    rows.push(['System focal length' + (S.skew ? ', in the bench plane' : ''), fmtLen(S.efl)]);
     if (S.bfd !== null) { const L = getEl(S.last); rows.push(['Back focal distance' + (L ? ', from ' + L.name : ''), fmtLen(S.bfd)]); }
     if (S.fnum) rows.push(['Working f/number', 'f/' + (+S.fnum.toPrecision(4))]);
     if (S.na) rows.push(['Working NA', (+S.na.toPrecision(4))]);
@@ -41716,7 +41772,9 @@ function benchReadout() {
   if (sent > 0 && C.absorbedMw > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * C.absorbedMw / sent).toPrecision(3)) + '% of emitted']);
   rows.push(...benchRangeRows());
   return [rows, T.truncated ? 'The scene needs more work than one redraw allows, so some rays were cut short. Choose Settings \u203a Draft accuracy, or lower the ray count or the interaction limit.'
-    : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. Each reflection, refraction or pass through a screen counts as one interaction.' +
+    : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. ' +
+      (S && S.skew && getEl(S.skew) ? 'They are sent in the bench plane: ' + getEl(S.skew).name + (getEl(S.skew).cyl ? ' is a cylinder' : ' is met at an angle') + ', so out of that plane the light focuses at another length. ' : '') +
+      'Each reflection, refraction or pass through a screen counts as one interaction.' +
       (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : '')];
 }
 /* the row for a part whose light fell below the power floor on its way, and so reads nothing (engines/dark.js), and the words under it */
@@ -41730,6 +41788,28 @@ function centroidPlace(el, u) {
   if (el.R || el.tip || el.roll || !isFinite(u)) return [];
   const [x, y] = toWorld(frame(el), 0, u), mm = v => String(+v.toFixed(4) || 0);
   return [['Centroid on the bench', 'X ' + mm(x) + ', Y ' + mm(y) + ' mm']];
+}
+/* the beams through a vapour cell as its readout lists them: an unpolarised source's two halves, one beam in place,
+   direction, width and frequency, as the one beam they are, with the intensity of both; each named by its source and,
+   where a source's light crosses more than once, by the part it came from (a pump and a probe) */
+function cellCrossings(list) {
+  const out = [], near = (a, b, r) => Math.abs(a - b) <= r * Math.max(1e-9, Math.abs(a), Math.abs(b)), B = lastTrace.beams || [];
+  for (const b of list) {
+    const q = out.find(o => o.src === b.src && o.nu === b.nu && near(o.w, b.w, 1e-6) && Math.abs(o.ly - b.ly) < 1e-6 && Math.hypot(o.dir[0] - b.dir[0], o.dir[1] - b.dir[1]) < 1e-9
+      && o.one && !!o.pol !== !!(B[b.seg] || {}).pol);
+    if (q) { q.I += b.I; q.one = false; continue; }
+    let S = B[b.seg];                          // (the stretch that met the cell; the one before it ended on the part it left)
+    while (S && B[S.parent] && B[S.parent].endEl === b.id) S = B[S.parent];
+    const from = S && B[S.parent] ? getEl(B[S.parent].endEl) : null;
+    out.push(Object.assign({}, b, { one: true, pol: (B[b.seg] || {}).pol, from: from ? from.name : '' }));
+  }
+  const names = new Map(), srcs = new Set(out.map(o => o.src)).size;
+  for (const o of out) {
+    const s = getEl(o.src) ? getEl(o.src).name : 'Beam', many = out.filter(x => x.src === o.src).length > 1;
+    const n = many && o.from ? (srcs > 1 ? s + ' from ' : 'From ') + o.from : s, k = (names.get(n) || 0) + 1;
+    names.set(n, k); o.nm = n + (k > 1 ? ' (' + k + ')' : '');
+  }
+  return out;
 }
 function updateReadoutsIn(container, el) {
   const box = container.querySelector('[data-readout]');
@@ -41814,6 +41894,10 @@ function updateReadoutsIn(container, el) {
       rows.unshift(['\u03baL', String(+B.kL.toPrecision(4))], ['Peak reflectance', (B.peak > 0.999 ? (100 * B.peak).toFixed(Math.min(12, Math.ceil(-Math.log10(1 - B.peak)))) : String(+(100 * B.peak).toPrecision(4))) + '% at ' + (+B.at.toFixed(3)) + ' nm'],
         ...(B.zeros !== null ? [['Band between first zeros', nmT(B.zeros)]] : []), ['Width at half the peak', nmT(B.fwhm)],
         ['Period \u039b', (+B.period.toFixed(2)) + ' nm'], ['Delay reflected at the peak', (+B.delay.toPrecision(4)) + ' ps']);
+    }
+    if (el.kind === 'osa' && el.mkr === 'peak') {
+      const L = osaLines(el), M = osaPeak(el, L, ...osaSpan(el, L));
+      rows.unshift(['Marker, highest peak', M ? M.nm.toFixed(3) + ' nm, ' + M.dbm.toFixed(2) + ' dBm' : 'no light in its span']);
     }
     if (el.kind === 'laser') rows.unshift(['Linewidth', el.coh > 0 ? fmtHz(299792458e3 / el.coh) : 'a single frequency']);
     if (lastTrace.net && lastTrace.net.truncated) rows.push(['Note', 'the light was followed round a very long way: the readings leave out what was left']);
@@ -41907,8 +41991,8 @@ function updateReadoutsIn(container, el) {
     parts = [rows, (el.roll || el.tip ? 'Rays entering the crystal split along its own two polarisations, turned with its ' + (el.roll && el.tip ? 'tip and roll' : el.roll ? 'roll' : 'tip') + ' (rolled 90\u00b0, s and p swap)' : 'Rays entering the crystal split into s and p') + ', each with its own index. Dispersion of ' + C.name + ' from its Sellmeier equations.'];
   } else if (el.type === 'cell') {
     const C = cellInfo(el), rows = [];        // (the vapour's own figures, which follow from its settings alone, are rows among them: ui/parts/cell.js)
-    C.beams.slice(0, 4).forEach(b => {
-      const nm = getEl(b.src) ? getEl(b.src).name : 'Beam', at = (b.nu - C.nu0 >= 0 ? '+' : '') + fmtHz(b.nu - C.nu0) + ' from centre: ', tail = (+(b.I / 10).toPrecision(3)) + ' mW/cm\u00b2 at its centre, w ' + fmtLen(b.w);
+    cellCrossings(C.beams).slice(0, 4).forEach(b => {
+      const nm = b.nm, at = (b.nu - C.nu0 >= 0 ? '+' : '') + fmtHz(b.nu - C.nu0) + ' from centre: ', tail = (+(b.I / 10).toPrecision(3)) + ' mW/cm\u00b2 at its centre, w ' + fmtLen(b.w);
       if (cellPolar(el)) {
         // each hand of circular light on its own
         const [P, M] = [1, -1].map(q => evalPlan(cellPlanFor(el, b.nu, b.dir, b.src, q, b.sec), b.ly, 0));
@@ -42851,13 +42935,23 @@ function stopSweepsFor(el, prefix) {
   for (const [k, p] of playing) if (p.id === el.id && (!prefix || p.path.startsWith(prefix))) playing.delete(k);
   updateSweepButtons();
 }
+/* How fast the sweeps' clock has run against real time over the last second or two of play, 1 when it keeps up: a step
+   that takes over a tenth of a second holds it back (tick), and the dock says so. null until it has played that long */
+const pace = { t0: null, gone: 0, rate: null };
+const sweepPace = () => playing.size ? pace.rate : null;
+function paceStep(t, last, gone) {
+  // (a fresh start, or back from another window or tab, where nothing was drawn)
+  if (last === null || t - last > 5000 || pace.t0 === null) { pace.t0 = t; pace.gone = 0; if (last === null) pace.rate = null; return; }
+  pace.gone += gone;
+  if (t - pace.t0 >= 1500) { pace.rate = pace.gone * 1000 / (t - pace.t0); pace.t0 = t; pace.gone = 0; }
+}
 function tick(t) {
   if (!playing.size) { setAnimFrame(null); return; }
   // (a sweep being recorded: the recording sets each step, io/video.js, and the clock waits for it)
-  if (recHolds()) { setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
+  if (recHolds()) { pace.t0 = null; setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
   // (a long render held: nothing moves until the whole cycle is ready, the clock with it)
-  if (sweepHoldTick()) { setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
-  const dt = animLast === null ? 0 : Math.min(0.1, (t - animLast) / 1000);
+  if (sweepHoldTick()) { pace.t0 = null; setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
+  const dt = animLast === null ? 0 : Math.min(0.1, (t - animLast) / 1000), last = animLast, from = clockT;
   setAnimLast(t);
   setClockT(clockT + (dt));
   // with the field rendered ahead for exactly what is playing, step between its samples
@@ -42885,6 +42979,7 @@ function tick(t) {
     const D = fieldRendered.done;
     if (D && D.size) for (let k = 0; k < n && !D.has(tq); k++) tq = (tq - 1 + n) % n;
   } else setPlayStep(null);
+  paceStep(t, last, clockT - from);
   for (const [k, p] of playing) {
     const el = getEl(p.id);
     const sw = el && el.sweeps && el.sweeps[p.path];
@@ -43740,7 +43835,7 @@ function paramBits(label, el, path, opts, id) {
   const tip = sw ? 'Edit the sweep of ' + name + ' (in the Sweeps panel under the bench)' : 'Sweep ' + name + ' over a range';
   const sweepIt = () => {
     const e = getEl(el.id) || el, S = e.sweeps || (e.sweeps = {});
-    if (!S[path]) { checkpoint(); S[path] = Object.assign(sweepDefault(path, getPath(e, path)), tourSweep(e, path)); changed(true); }
+    if (!S[path]) { checkpoint(); S[path] = Object.assign(sweepDefault(path, getPath(e, path), e), tourSweep(e, path)); changed(true); }
     openSweeps('play', key);
   };
   const toggle = opts.noSweep ? null : h('button', {
@@ -50891,12 +50986,13 @@ function optCard(asm, P) {
   card.append(h('div', { class: 'rt-lbar' }, running
     ? stopButton('Stop', () => optStop('Stopped.'))
     : proMark(h('button', { class: 'rt-btn primary', type: 'button', disabled: (WS.method === 'subst' ? substIndices(prob).length : V.length) ? null : '', onclick: () => optStart(WS.method) }, WS.method === 'subst' ? 'Substitute the glasses' : 'Optimise the design'), WS.method === 'subst' ? 'substitute glasses' : 'optimise a design')));
-  const R = O ? null : meritReport(prob);
-  const rows = O ? [['Merit at the start', wsFmt(O.start, 5)], ['Merit now', wsFmt(O.now, 5) + (O.start > 0 ? ' (' + (100 * (1 - O.now / O.start)).toFixed(1) + '% lower)' : '')],
+  // (a run's figures while they are the design's: the merit or the design changed since, by hand or by Undo, and they are not)
+  const R = running ? null : meritReport(prob), ran = O && (running || Math.abs(R.merit - O.now) <= 1e-6 * Math.max(Math.abs(O.now), 1e-9));
+  const rows = ran ? [['Merit at the start', wsFmt(O.start, 5)], ['Merit now', wsFmt(O.now, 5) + (O.start > 0 ? ' (' + (100 * (1 - O.now / O.start)).toFixed(1) + '% lower)' : '')],
     O.mode === 'subst' ? ['Glasses tried', String(O.sub.log.reduce((a, l) => a + l.tried.length, 0) + (O.sub.cands ? O.sub.tried.length : 0))] : [O.mode === 'global' ? 'Trials' : 'Cycles', O.mode === 'global' ? O.trials + ' (' + O.better + ' better)' : String(O.cycles)]] : [['Merit now', wsFmt(R.merit, 5)]];
   card.append(h('div', { class: 'rt-readout' }, h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', { class: 'mono' }, b)]))));
-  if (O && (O.note || running)) card.append(h('div', { class: 'rt-lnote', role: 'status' }, (running ? (O.mode === 'global' ? 'Searching… it carries on until you stop it.' : O.mode === 'subst' ? (O.trying || 'Substituting…') + '…' : 'Optimising…') : O.note)));
-  if (O && O.mode === 'subst' && O.sub.log.length) {
+  if (ran && (O.note || running) || O && /was changed/.test(O.note)) card.append(h('div', { class: 'rt-lnote', role: 'status' }, (running ? (O.mode === 'global' ? 'Searching… it carries on until you stop it.' : O.mode === 'subst' ? (O.trying || 'Substituting…') + '…' : 'Optimising…') : O.note)));
+  if (ran && O.mode === 'subst' && O.sub.log.length) {
     const tb = h('tbody');
     for (const L of O.sub.log) tb.append(h('tr', null, h('td', null, 'After surface ' + (L.gi + 1)), h('td', null, L.from), h('td', null, L.to || 'kept'), h('td', { class: 'mono' }, wsFmt(L.merit, 5)),
       h('td', { class: 'rt-lsub' }, L.tried.slice(0, 3).map(([k, m]) => k + ' ' + wsFmt(m, 4)).join(', '))));
@@ -52675,6 +52771,12 @@ function renderOverview() {
       screen: '#ffb347', stop: '#9aa4ab', waveplate: '#73b9ca', polariser: '#b79bff', mask: '#d8b35a',
       grating: '#c9a6ff', crystal: '#b79bff', fibre: '#e86fa6', detector: '#7ee0a1', ccd: '#4a5a86', faraday: '#ff9f6b', isolator: '#ff9f6b',
       filter: '#9aa4ab', gain: '#ff6a3d', cell: '#c79bff', nlc: '#78c8a0', link: '#7fdcff', fcomp: '#e86fa6', elec: '#f2c14e', aom: '#9ad0ff', eom: '#c6a8ff' };
+    // (kept up with the part: a source's colour changes with its wavelength and as one is picked)
+    const swatch = el => {
+      const s = h('span', { class: 'swatch' }); let was = null;
+      bindSync(s, () => { const c = col[el.type] || (el.type === 'draw' ? (el.stroke !== 'none' ? el.stroke : el.fill !== 'none' ? el.fill : '#9aa4ab') : el.colour); if (c !== was) s.style.background = was = c; });
+      return s;
+    };
     // with several benches, a tab for each (the one on show first, and chosen when it changes): the parts of the one chosen
     const multi = project.benches.length > 1;
     if (listShown !== curBench().id) { listShown = curBench().id; listTab = curBench().id; }
@@ -52710,7 +52812,7 @@ function renderOverview() {
             oncontextmenu: ev => { ev.preventDefault(); partsListMenu(ev.clientX, ev.clientY, el); } },
             h('button', { type: 'button', class: 'rt-plname', title: el.name + ' (' + kind + ')' + (el.suppressed ? ', suppressed: right-click to unsuppress' : '') + (mates.length ? '. Grouped with ' + mates.join(', ') + ': picked and moved as one (Ctrl+Shift+G ungroups them)' : ''), // (Shift or Ctrl with the click: added to those chosen, or taken from them, as on the bench)
               onclick: ev => { const S0 = selection(); if ((ev.shiftKey || ev.ctrlKey || ev.metaKey) && S0.length && !el.suppressed && S0.every(x => x.bench === el.bench)) { setSelection(S0.some(x => x.id === el.id) ? S0.filter(x => x.id !== el.id) : S0.concat([el])); renderPanel(); requestRender(); } else { const H = holderOf(el); if (H) setSelection([el, ...H.bodies]); else selectEl(el); } } },
-              h('span', { class: 'swatch', style: 'background:' + (col[el.type] || (el.type === 'draw' ? (el.stroke !== 'none' ? el.stroke : el.fill !== 'none' ? el.fill : '#9aa4ab') : el.colour)) }),
+              swatch(el),
               h('span', { class: 'nm' }, el.name), h('span', { class: 't' }, kind)), ...(eye ? [eye] : [])));
         }
       }
@@ -65890,13 +65992,22 @@ const SURFACE_KINDS = [
   ['same', 'Duplicate surface type', 'A surface of the same kind as the one selected: its radius and conic, with the same kinds of term, nil'],
 ];
 const LINKED_MSG = 'That row is the light meeting a face again: the face is edited at its first row.';
+/* a lens still called what it was made as (Singlet, a number after it or not) called by the glasses in it now: a surface put
+   inside a singlet makes a cemented doublet of it, and taken out again a singlet. A name given by hand is left alone */
+const MAKEUP = ['', 'Singlet', 'Cemented doublet', 'Cemented triplet'];
+function nameByMakeup(id) {
+  const el = project.elements.find(e => e.id === id), m = el && el.type === 'lens' && /^(Singlet|Cemented doublet|Cemented triplet|Cemented lens)( \d+)?$/.exec(el.name);
+  if (!m || el.materials.some(q => q.glass === 'AIR')) return;
+  const is = MAKEUP[el.materials.length] || 'Cemented lens';
+  if (is !== m[1]) el.name = project.elements.some(e => e.name === is) ? nextName(is) : is;
+}
 function insertSurface(asm, P, i, kind = 'flat') {
   if (P.surfaces[i] && P.surfaces[i].link) return LINKED_MSG;
   const sps = surfaceParts(P), sp = sps[i];
   if (!sp || sp.kind !== 'lens') return 'Pick a surface of a lens: a stop or a window takes no more surfaces. Insert an element instead.';
   if (!SURFACE_KINDS.some(k => k[0] === kind)) return 'No such kind of surface.';
   if (pathedRow(P, sps, i)) return insertPathed(asm, P, i, kind);
-  return reKey(asm, P, () => {
+  const ok = reKey(asm, P, () => {
     const z = zsOf(P), last = sp.j === sp.n - 1, glass = last ? Object.assign({}, P.materials[i - 1] || { glass: 'N-BK7' }) : null;
     const s = { R: null, k: 0, a2: 0, A: [], odd: null, semi: P.surfaces[i].semi, from: { id: sp.id, i: -1 } };
     const el = project.elements.find(e => e.id === sp.id), s0 = P.surfaces[i];
@@ -65925,7 +66036,9 @@ function insertSurface(asm, P, i, kind = 'flat') {
     gapsFrom(P, z);
     P.parts[sp.pi].n++;
     return j => j <= i ? j : j + 1;
-  }) || 'Nothing was inserted.';
+  });
+  if (ok) nameByMakeup(sp.id);
+  return ok || 'Nothing was inserted.';
 }
 /* a surface of the kind chosen after row i of a lens the light is followed through: added to the part itself, after the
    surface the row meets the way the light goes on from it (before it along the part when the light then goes backwards, as off a
@@ -65959,6 +66072,7 @@ function insertPathed(asm, P, i, kind) {
   if (kind === 'graded') { const gi = along ? Math.min(pos, el.materials.length - 1) : Math.max(pos - 1, 0); el.materials[gi] = Object.assign({}, el.materials[gi], { grad: [0, 0, 0] }); }
   el.surfaces.splice(pos, 0, s);
   partRenumber(asm, P, el, k => (k >= pos ? k + 1 : k));
+  nameByMakeup(el.id);
   return true;
 }
 /* a surface stacked on surface i's: a new surface on the part at the same vertex (a gap of 0 after surface i's), taking
@@ -66124,6 +66238,7 @@ function removeSurface(asm, P, i) {
       else { elP.gaps.splice(j - 1, 2, elP.gaps[j - 1] + elP.gaps[j]); elP.materials.splice(j, 1); }
     })();
     partRenumber(asm, P, elP, k => (k === j ? -1 : k > j ? k - 1 : k));
+    nameByMakeup(elP.id);
     return true;
   }
   if (sp.kind === 'window' || sp.n <= 2) {
@@ -66156,6 +66271,7 @@ function removeSurface(asm, P, i) {
     P.parts[sp.pi].n--;
     return j => j < i ? j : j > i ? j - 1 : -1;
   });
+  if (ok) nameByMakeup(sp.id);
   return ok || 'Nothing was taken out.';
 }
 
@@ -71297,12 +71413,32 @@ function changed(rebuildPanel) {
   requestRender();
 }
 
+/* a new part moved to the nearest place in view where its outline is clear of every part's there, if it would land on
+   one; left where it is when there is none (a bench zoomed in, or a part as large as the view) */
+function standClear(el) {
+  const box = e => { const b = worldBox(e); return isFinite(b.x0 + b.x1 + b.y0 + b.y1) ? b : null; }, own = box(el), gap = 1;
+  if (!own || el.type === 'draw') return;
+  const there = project.elements.filter(e => onTab(e) && e.type !== 'draw').map(box).filter(Boolean);
+  const hits = (dx, dy) => there.some(b => own.x0 + dx < b.x1 + gap && own.x1 + dx > b.x0 - gap && own.y0 + dy < b.y1 + gap && own.y1 + dy > b.y0 - gap);
+  if (!hits(0, 0)) return;
+  // (in view: clear of what stands over the bench, its toolbar and panels)
+  const { mL, mR, mT, mB } = stageClear();
+  const seen = (dx, dy) => sx(own.x0 + dx) > mL && sx(own.x1 + dx) < W - mR && sy(own.y1 + dy) > mT && sy(own.y0 + dy) < H - mB;
+  // (steps of an eighth of the part, at least the snap's, sixteen each way; the nearest first)
+  const st = Math.max(project.snap || 0, own.x1 - own.x0, own.y1 - own.y0) / 8, at = [];
+  for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) at.push([i * st, j * st]);
+  for (const [dx, dy] of at.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))) {
+    const x = snapVal(el.x + dx), y = snapVal(el.y + dy);
+    if (!hits(x - el.x, y - el.y) && seen(x - el.x, y - el.y)) { el.x = x; el.y = y; return; }
+  }
+}
 function addElement(kind) {
   checkpoint();
   const n = project.elements.length;
   const off = (n % 5) * 4;
   const el = makeElement(kind, snapVal(V().cx + off), snapVal(V().cy - off));
   el.bench = project.tab;
+  standClear(el);
   project.elements.push(el);
   selectOne(el.id);
   changed(true);
@@ -72208,6 +72344,9 @@ function stepWords(beforeStr, afterStr) {
   }
   const who = (ids, from) => ids.length === 1 ? (from.get(ids[0]).name || 'a part') : ids.length + ' parts';
   if (A.whole || B.whole) return 'change to another bench';
+  // (Settings › accuracy moves the sources' own counts of rays with it: the step is the accuracy's)
+  if (A.acc && B.acc && JSON.stringify(A.acc) !== JSON.stringify(B.acc) && !added.length && !gone.length && !moved.length && !turned.length)
+    return JSON.stringify([A.acc[0], A.acc[3]]) === JSON.stringify([B.acc[0], B.acc[3]]) && !edited.length ? 'change the power floor' : 'change the accuracy';
   if (added.length && !gone.length && !moved.length && !turned.length && !edited.length) return 'add ' + who(added, b);
   if (gone.length && !added.length && !moved.length && !turned.length && !edited.length) return 'delete ' + who(gone, a);
   if (added.length || gone.length) return 'changes to the parts';
@@ -73271,7 +73410,7 @@ function readoutRows() {
 }
 /* the line naming what the sweeps are at: each swept setting and its value, and in a sweep, the step */
 function stepLabel(list, step) {
-  const parts = list.map(([el, path]) => el.name + ': ' + paramLabel(path) + ' = ' + fmtNum(getPath(el, path)));
+  const parts = list.map(([el, path]) => el.name + ': ' + settingName(el, path) + ' = ' + fmtNum(getPath(el, path)));
   if (step) parts.push('step ' + step.i + ' of ' + step.n);
   return parts.join(' \u00b7 ');
 }
@@ -79665,7 +79804,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A bench open in <b>two tabs</b>, on two computers or by two people is no longer saved over without a word: JEKray asks which to carry on with, and keeps the other in the bench’s history or in Earlier versions. A bench renamed or forked in JEKsuite keeps its new name wherever it opens. JEKion, JEKfilm and JEKcad save the same way.","<b>File › Open recent › Earlier versions…</b> keeps the bench as it was before a change made after a pause, as it was when the page closed, and another tab’s bench. Each row says what differs from the bench on screen. <b>File › History of this bench…</b> opens a cloud bench’s versions in JEKsuite.","<b>Undo</b> and Redo go to the tab the change is on, and take back a change of the light model. Undo after opening another bench brings back the whole of the one before. Right-click a tab to rename or close it.","Fix: File › <b>Fork</b>, and the notice that someone else is editing a team’s bench, work again.","A <b>screen</b>’s MTF, Strehl ratio, NA and Airy radius come from the opening that limits the light, for a laser beam and an evenly lit one, and no longer change with the accuracy. A 633 nm beam cut by a 1 mm stop before a 200 mm lens could read a Strehl ratio of 1.11; it reads 0.980. Behind a stop the beam’s radius is given where the light last falls to 1/e² of its peak.","Fixes in the <b>figures</b>: a mask takes its true share of a beam, and a slit finer than the grid is followed; a beam above or below a lens’s axis is bent once; a small spot counts among wider light; the system focal length has its sign and the enclosed energy no longer goes in steps; one plain lens or prism is not taken for a cavity; a beam goes on past a part it meets edge-on; an unpolarised laser is not put out at half the power floor.","A part that is <b>dark</b> says why: no source, a source at 0 mW, light on its back or edge, or light under the power floor. A readout, a scan and exported data say whether they were read from the rays, the Gaussian beams or the diffracted field.","A <b>scan</b> leaves the page free, can be stopped, and breaks its curve where a step has nothing to read, saying why. Its plot reads out the setting and the figure under the pointer. A scan, a tolerance study and an optimisation keep their settings and results when the Sweeps panel is closed and opened.","<b>Sweeps</b>: From and To are shown in full; removing or pausing a sweep offers the value from before it; dragging a part pauses the sweep it would fight and says so; a phase or a group’s Spin starts at a whole turn; a swept setting is saved as it was before the sweep.","<b>Number boxes</b>: a double click picks the whole number, an entry is taken whole or refused with the reason, Tab goes from number to number, and long numbers are shown to the end.","<b>Videos</b> are written a frame at a time, so a slow bench’s clip has every frame; the page stays in use while one records, and the window says how long a sweep’s clip will play. <b>Figures</b> keep mirrors, plates and screens whole, with names clear of them.","A <b>share link</b> carries the whole bench: the light model, accuracy, boxes, names and look. A shared bench with sweeps has Play in its bar.","<b>Fibre and on-chip photodiodes</b> can be scanned, optimised, toleranced and exported. A chip spectrum finds its lines with the grating couplers’ bands divided out, and its ports, centre and span are kept with the bench. Rest on a port to see its name.","An <b>oscilloscope</b> lists its measurements in its panel, and channel 2 has an axis of its own. A doubling crystal says what arrives and why none of it converts.","<b>Plots</b> are numbered along their whole axis, an empty one says why, a radial profile keeps its centre when zoomed, and an irradiance map has a colour key and a 60 dB scale.","The <b>view</b>: parts stay in sight beside the panel that opens for them and above the Sweeps panel, and it goes back when the panel closes; Fit view keeps every part clear of the parts rail; a large instrument added to the bench is taken into view; the overview map shows the light in Rays.","A part’s <b>right-click menu</b> has its colours and moves its name, and About the selected part links its page of the docs. A part is picked anywhere on its body, and one off the beam height says so in words. File’s submenus open in place in a narrow window.","Fix: a <b>lens exported to .zmx</b> with no source on the bench keeps its design wavelength. An object file that cannot be read is named in the message.","The <b>tours</b> can each be finished, keep their parts in view and name the buttons that are on the screen.","The <b>3D view</b> is lit more softly: no darkened corners where parts meet (ambient occlusion, added only once the view stood still, so the picture changed as you stopped), a part in another’s shadow or turned from the light dimmed rather than black, black-anodised mounts a dark grey that shows their shape, mirrors brighter, and a kinematic mount’s adjusters no longer flare white. The picture’s brightness is pressed into the screen’s range as a camera’s is: highlights roll off instead of clipping, shadows keep their shade, and colours stay as they are."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],447],
+  ["1.1","12 October 2026",["A <b>sweep</b> of a wavelength starts close to its value, or across the filter’s, grating’s or vapour line it is on; the Sweeps table’s columns stay still as you type; and a sweep that cannot keep up with its Hz says the rate it manages.","A <b>script</b> left running when its window is closed shows on the bench, with Open and Stop.","A <b>new part</b> added by a click lands clear of the ones already there, and a small fibre part can be dragged when the view is zoomed out.","<b>Readouts</b>: a spectrum analyser’s marker shows on its panel with its wavelength and level, a vapour cell names each beam by where it comes from, and the bench’s focal length says when it is the bench plane’s alone.","In the <b>Optics designer</b>, Merit now follows a change of the merit’s terms, and a singlet split into two glasses is called a cemented doublet. <b>JEKfilm</b> says how to put a coating on a face with a free account; fix: a number entered with Enter was lost in some browsers.","A bench open in <b>two tabs</b>, on two computers or by two people is no longer saved over without a word: JEKray asks which to carry on with, and keeps the other in the bench’s history or in Earlier versions. A bench renamed or forked in JEKsuite keeps its new name wherever it opens. JEKion, JEKfilm and JEKcad save the same way.","<b>File › Open recent › Earlier versions…</b> keeps the bench as it was before a change made after a pause, as it was when the page closed, and another tab’s bench. Each row says what differs from the bench on screen. <b>File › History of this bench…</b> opens a cloud bench’s versions in JEKsuite.","<b>Undo</b> and Redo go to the tab the change is on, and take back a change of the light model. Undo after opening another bench brings back the whole of the one before. Right-click a tab to rename or close it.","Fix: File › <b>Fork</b>, and the notice that someone else is editing a team’s bench, work again.","A <b>screen</b>’s MTF, Strehl ratio, NA and Airy radius come from the opening that limits the light, for a laser beam and an evenly lit one, and no longer change with the accuracy. A 633 nm beam cut by a 1 mm stop before a 200 mm lens could read a Strehl ratio of 1.11; it reads 0.980. Behind a stop the beam’s radius is given where the light last falls to 1/e² of its peak.","Fixes in the <b>figures</b>: a mask takes its true share of a beam, and a slit finer than the grid is followed; a beam above or below a lens’s axis is bent once; a small spot counts among wider light; the system focal length has its sign and the enclosed energy no longer goes in steps; one plain lens or prism is not taken for a cavity; a beam goes on past a part it meets edge-on; an unpolarised laser is not put out at half the power floor.","A part that is <b>dark</b> says why: no source, a source at 0 mW, light on its back or edge, or light under the power floor. A readout, a scan and exported data say whether they were read from the rays, the Gaussian beams or the diffracted field.","A <b>scan</b> leaves the page free, can be stopped, and breaks its curve where a step has nothing to read, saying why. Its plot reads out the setting and the figure under the pointer. A scan, a tolerance study and an optimisation keep their settings and results when the Sweeps panel is closed and opened.","<b>Sweeps</b>: From and To are shown in full; removing or pausing a sweep offers the value from before it; dragging a part pauses the sweep it would fight and says so; a phase or a group’s Spin starts at a whole turn; a swept setting is saved as it was before the sweep.","<b>Number boxes</b>: a double click picks the whole number, an entry is taken whole or refused with the reason, Tab goes from number to number, and long numbers are shown to the end.","<b>Videos</b> are written a frame at a time, so a slow bench’s clip has every frame; the page stays in use while one records, and the window says how long a sweep’s clip will play. <b>Figures</b> keep mirrors, plates and screens whole, with names clear of them.","A <b>share link</b> carries the whole bench: the light model, accuracy, boxes, names and look. A shared bench with sweeps has Play in its bar.","<b>Fibre and on-chip photodiodes</b> can be scanned, optimised, toleranced and exported. A chip spectrum finds its lines with the grating couplers’ bands divided out, and its ports, centre and span are kept with the bench. Rest on a port to see its name.","An <b>oscilloscope</b> lists its measurements in its panel, and channel 2 has an axis of its own. A doubling crystal says what arrives and why none of it converts.","<b>Plots</b> are numbered along their whole axis, an empty one says why, a radial profile keeps its centre when zoomed, and an irradiance map has a colour key and a 60 dB scale."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],452],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -80090,6 +80229,9 @@ def save(name, data, format='csv', meta=None):
 
 def _shown(v):
     # what a run shows: a dict of equal-length lists becomes rows, as a table
+    # (the bench itself, as a last line's J.set(...) gives back, is nothing to show)
+    if isinstance(v, _Bench):
+        return None
     v = _plain(v)
     if isinstance(v, dict) and v and all(isinstance(c, list) for c in v.values()):
         n = {len(c) for c in v.values()}
@@ -80250,6 +80392,7 @@ async function pyRun(code, J, say, dir, onLine) {
   say = say || (() => {});
   const py = await pyReady(say, dir);
   if (JSON.parse(pyImportsFn(String(code))).includes('numpy')) await pyNumpy(py, pyBase, say);
+  say('');                                  // (loaded: what is said under the output from here on is the script's own)
   pyJ = J; pyOnLine = onLine || null;
   try { return pyParse(await pyRunFn(String(code), JSON.stringify(Object.keys(J).filter(k => typeof J[k] === 'function')))); } finally { pyJ = null; pyOnLine = null; }
 }
@@ -80456,7 +80599,7 @@ const CALLS = ['load', 'serialize', 'trace', 'select', 'stats', 'detector', 'ccd
 
 const EXAMPLE_SCRIPTS = [
   ['Read a screen', `// The spot on the first screen: its rms radius, and the share of the sources' light that reaches it.
-// (A screen counts rays, not milliwatts: for mW, read a photodetector there.)
+// (Its power is a count of rays by weight, not milliwatts: the milliwatts are its mw.)
 const screen = J.elements().find(e => e.type === 'screen');
 if (!screen) throw new Error('Put a screen on the bench first.');
 const S = J.stats(screen.name);
@@ -80478,7 +80621,7 @@ return R;`, 'js'],
   ['Every part', `// Every part on this bench, with its type and place.
 return J.elements();`, 'js'],
   ['Read a screen', `# The spot on the first screen: its rms radius, and the share of the sources' light that reaches it.
-# (A screen counts rays, not milliwatts: for mW, read a photodetector there.)
+# (Its power is a count of rays by weight, not milliwatts: the milliwatts are its mw.)
 screen = next((e for e in J.elements() if e['type'] == 'screen'), None)
 if screen is None:
     raise RuntimeError('Put a screen on the bench first.')
@@ -80758,12 +80901,13 @@ function loadScripts() {
   } catch (err) { return []; }
 }
 function saveScripts(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (err) { /* not kept: fine */ } }
-// the language a new script starts in: the last one chosen
+// the language a new script starts in with none on show: the last one chosen
 const lastLang = () => { try { return localStorage.getItem(LANG_KEY) === 'py' ? 'py' : 'js'; } catch (err) { return 'js'; } };
 const keepLang = lang => { try { localStorage.setItem(LANG_KEY, lang); } catch (err) { /* not kept: fine */ } };
+// (a line each: the box does not wrap)
 const SCRIPT_HINT = {
-  js: 'JavaScript. J is the bench: J.stats(\'Screen\'), J.set(\'Lens\', \'x\', 120), J.sweep(…). log() writes below; what you return is shown; save(name, data, \'csv\') keeps a file.',
-  py: 'Python. J is the bench: J.stats(\'Screen\'), J.set(\'Lens\', \'x\', 120), J.sweep(…). log() and print() write below; set result to what to show (or end with it); save(name, data, \'csv\') keeps a file.',
+  js: 'JavaScript. J is the bench:\nJ.stats(\'Screen\'), J.set(\'Lens\', \'x\', 120), J.sweep(…).\nlog() writes below; what you return is shown;\nsave(name, data, \'csv\') keeps a file.',
+  py: 'Python. J is the bench:\nJ.stats(\'Screen\'), J.set(\'Lens\', \'x\', 120), J.sweep(…).\nlog() and print() write below;\nset result to what to show (or end with it);\nsave(name, data, \'csv\') keeps a file.',
 };
 
 function wireScripts() {
@@ -80816,7 +80960,22 @@ function wireScripts() {
     runBtn.title = on ? 'Stop the script (its changes are not applied)' : 'Ctrl+Enter';
     clearInterval(timer);
     clock.textContent = '';
-    if (on) { const t0 = performance.now(); const tick = () => { clock.textContent = 'Running… ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s'; }; tick(); timer = setInterval(tick, 100); }
+    if (on) { const t0 = performance.now(); const tick = () => { const s = (performance.now() - t0) / 1000; clock.textContent = 'Running… ' + s.toFixed(1) + ' s'; chipShow(s); }; tick(); timer = setInterval(tick, 100); }
+    else chipShow(null);
+  };
+  // while the window is closed with a script running: that it is, with Open and Stop, among the bench's bars (ui/sweeps.js)
+  let chip = null, unread = false;
+  const chipShow = s => {
+    const on = s !== null && !dlg.open;
+    if (on && !chip) {
+      chip = h('div', { class: 'rt-activity rt-act-script', role: 'group', 'aria-label': 'The script running' }, h('span'),
+        h('button', { type: 'button', class: 'rt-btn', title: 'Open the Scripts window', onclick: () => btn.click() }, 'Open'),
+        h('button', { type: 'button', class: 'rt-btn', title: 'Stop the script (its changes are not applied)', onclick: () => stopScript() }, 'Stop'));
+      actDock().append(chip);
+    }
+    if (!chip) return;
+    if (on) chip.firstChild.textContent = 'Script running: ' + (current() ? current().name : 'script') + ', ' + Math.floor(s) + ' s';
+    if (chip.hidden === on) { chip.hidden = !on; placeBars(); }
   };
   const run = async (o = {}) => {
     if (scriptsWhy()) { designPro('run scripts'); return; }
@@ -80833,6 +80992,8 @@ function wireScripts() {
     try {
       const R = await runScript(ed.value, langOf(), say, { page: o.page, onLog });
       show(R);
+      // (ended with the window closed: said on the bench, what it wrote kept for when the window is opened)
+      if (!dlg.open && !R.stopped) { unread = true; toast('The script “' + (current() ? current().name : 'script') + '” ' + (R.error ? 'failed: ' + R.error : 'is done') + '. Tools › Scripts… has what it wrote', !!R.error); }
       // what it asked save() for, made into files now it has ended (a stopped run saves nothing)
       if (!R.stopped && R.saves && R.saves.length) {
         const names = await saveScriptFiles(R.saves, current() ? current().name : 'script');
@@ -80865,7 +81026,7 @@ function wireScripts() {
         h('a', { class: 'rt-link', href: '/jek/docs/jekray/scripting/', target: '_blank', rel: 'noopener' }, 'scripting documentation'), ' lists. Python is fetched the first time a Python script runs (' + (PY_BYTES / 1e6).toFixed(1) + ' MB, once; NumPy ' + (NUMPY_BYTES / 1e6).toFixed(1) + ' MB more, if a script imports it). A script runs in the background on a copy of the bench: Stop ends it at once, and what it changed is applied when it ends, as one step Undo puts back. Scripts are kept in this browser.'),
       gate,
       h('div', { class: 'rt-script-bar' }, pick, langPick,
-        h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => { const n = prompt('A name for the script', 'Script ' + (scripts.length + 1)); if (n) add(n.trim().slice(0, 60) || 'Script', '', lastLang()); } }, 'New'),
+        h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => { const n = prompt('A name for the script', 'Script ' + (scripts.length + 1)); if (n) add(n.trim().slice(0, 60) || 'Script', '', langOf()); } }, 'New'),
         h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => { if (!current()) return; const n = prompt('Rename the script', current().name); if (n) { current().name = n.trim().slice(0, 60) || current().name; saveScripts(scripts); showList(); } } }, 'Rename'),
         h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => { if (!current() || !confirm('Delete “' + current().name + '”?')) return; scripts.splice(cur, 1); cur = Math.max(0, cur - 1); saveScripts(scripts); showList(); } }, 'Delete'),
         exPick),
@@ -80887,7 +81048,7 @@ function wireScripts() {
     gate.hidden = !why;
     if (why) gate.replaceChildren(h('b', null, 'Scripts need JEKrayPro. '), /^Sign in/.test(why) ? 'Sign in, top right, to run one. ' : 'Subscribe from the account menu, or join a team with a plan, to run one. ',
       h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => designPro('run scripts') }, /^Sign in/.test(why) ? 'Sign in' : 'See JEKrayPro'));
-    if (!scriptRunning()) { runBtn.disabled = !!why; out.replaceChildren(); }
+    if (!scriptRunning()) { runBtn.disabled = !!why; if (!unread) out.replaceChildren(); unread = false; }
     if (!why) scriptWarm(langOf());
     dlg.showModal();
     ed.focus();
@@ -81041,12 +81202,24 @@ function sweepsListChanged() {
   if (swSigCheck()) swShow(dock.dataset.tab || 'play'); else sweepsSync();
 }
 
-/* the label a panel gave a swept setting, with its unit ("Radius (mm)"), kept as its panel is drawn: the dock names
-   and units its rows by it (a sweep not drawn in a panel yet: by its path) */
+/* the label a panel gives a setting, with its unit ("Radius (mm)"), kept as its panel is drawn: the dock names and units
+   its rows by it. A part not looked at since its bench was opened has its panel made once, out of sight, for them */
 const SWEEP_LABELS = new Map();
-const swLabel = (el, path) => SWEEP_LABELS.get(sweepKey(el, path)) || paramLabel(path);
-const swUnit = (el, path) => { const l = SWEEP_LABELS.get(sweepKey(el, path)); return l ? (/\(([^()]+)\)\s*$/.exec(l) || [])[1] || '' : PLACE_UNIT[path] || ''; };
-const PLACE_UNIT = { x: 'mm', y: 'mm', z: 'mm', angle: '\u00b0', tip: '\u00b0', roll: '\u00b0' };      // (before its panel is drawn)
+const labelled = new WeakSet();
+function swLabel(el, path) {
+  const key = sweepKey(el, path);
+  if (!SWEEP_LABELS.has(key) && !labelled.has(el) && !(path in PLACE_UNIT)) {
+    labelled.add(el);
+    const box = h('aside', { class: 'rt-panel rt-dataprobe', 'aria-hidden': 'true' });
+    document.body.append(box);
+    try { panelInto(box, el); } catch (err) { /* its path will do */ } finally { box.remove(); }
+  }
+  return SWEEP_LABELS.get(key) || paramLabel(path);
+}
+/* a swept setting's name on the other tabs and in a video's caption: the words the page has for it, else its panel's */
+const settingName = (el, path) => paramNamed(path) ? paramLabel(path) : swLabel(el, path).replace(/\s*\(.*\)$/, '');
+const swUnit = (el, path) => PLACE_UNIT[path] || (/\(([^()]+)\)\s*$/.exec(swLabel(el, path)) || [])[1] || '';
+const PLACE_UNIT = { x: 'mm', y: 'mm', z: 'mm', angle: '\u00b0', tip: '\u00b0', roll: '\u00b0' };      // (known without its panel)
 
 /* Play: every swept setting a row of its own, the whole of its sweep: play, its From and To (its spread for a
    tolerance study, ±, is on the Tolerance tab), its Steps a cycle, waveform, rate and phase, a slider through its range, a clip of it and
@@ -81055,6 +81228,7 @@ function fillPlay() {
   const box = document.getElementById('swPlayList'), note = document.getElementById('swPlayNote');
   const list = allSweeps();
   if (!list.length) { box.replaceChildren(); box._refs = []; note.hidden = true; return; }
+  for (const [el, path] of list) swLabel(el, path);          // (first: a panel made for its names keeps what it refreshes apart)
   box._refs = withRefs(() => {
     const num = (el, path, key, label, opts = {}) => {
       const sw = el.sweeps[path], id = 'rtf' + setFid(fid + 1);
@@ -81067,10 +81241,6 @@ function fillPlay() {
       inp.setAttribute('aria-label', label);
       if (opts.placeholder) inp.placeholder = opts.placeholder;
       if (opts.title) inp.title = opts.title;
-      // (as wide as its value is long, in the CSS: two ends a wavelength apart, tens of mm away, are told apart)
-      const fit = () => inp.style.setProperty('--ch', inp.value.length);
-      bindSync(inp, fit);
-      inp.addEventListener('change', fit);
       return h('td', null, inp);
     };
     const rows = [];
@@ -81121,6 +81291,8 @@ function fillPlay() {
         status.textContent = r ? 'Rendering the field: ' + (sweepJob.i + 1) + ' of ' + sweepJob.n + (sweepEta(sweepJob) ? ', ' + sweepEta(sweepJob) : '') + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '') + (sweepJob.layered ? '; it is added to the sweep once every step is in' : '')
           : sweepShowsField() && isPlaying(el, path) && fieldRendered && fieldRendered.rate && fieldRendered.rate.achieved !== null && fieldRendered.rate.achieved < 0.85 * fieldRendered.rate.asked
             ? 'Playing at about ' + Math.max(1, Math.round(fieldRendered.rate.achieved)) + ' of the ' + Math.round(fieldRendered.rate.asked) + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.'
+            : isPlaying(el, path) && sweepPace() !== null && sweepPace() < 0.85
+              ? 'Playing at about ' + fmtNum(+(sw.freq * sweepPace()).toPrecision(2)) + ' Hz, not ' + fmtNum(sw.freq) + ': this computer takes longer to work out and draw a step than that allows.'
             : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + '. Play starts it again.' : '';
         const v0 = r ? null : sweepBack(el, path);
         back.hidden = v0 === null;
@@ -81647,7 +81819,7 @@ function wireTours() {
       varsBox.replaceChildren();
       for (const [el, path] of allSweeps()) {
         const cb = h('input', { type: 'checkbox', checked: !off.has(el.id + '|' + path), 'data-k': el.id + '|' + path });
-        const sw = el.sweeps[path], name = el.name + ': ' + paramLabel(path);
+        const sw = el.sweeps[path], name = el.name + ': ' + settingName(el, path);
         const pm = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-tolpm', 'aria-label': name + ': spread, ±', placeholder: (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)),
           value: sw.tol > 0 ? String(sw.tol) : '', title: 'The spread: ± about the setting\u2019s value. Blank: its From\u2013To range' });
         pm.addEventListener('change', () => {
@@ -81681,7 +81853,7 @@ function wireTours() {
       for (const r of S.rows) {
         const d = v => v === null ? 'no reading' : (v > 0 ? '+' : '') + metricText(key, v);
         table.append(h('tr', null,
-          h('td', null, r.part + ': ' + paramLabel(r.path)),
+          h('td', null, r.part + ': ' + r.name),
           h('td', { class: 'n' }, d(r.dLo)),
           h('td', { class: 'n' }, d(r.dHi)),
           h('td', { class: 'n' }, metricText(key, r.worst)),
@@ -81731,7 +81903,7 @@ function wireTours() {
       const read = metricRead([[target, key]]);
       run(sensitivityGen(vars, target, key, true), 'Sensitivity', vars.length, '', S => {
         keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss, key, read,
-          rows: S.rows.map(r => ({ part: r.el.name, path: r.path, lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
+          rows: S.rows.map(r => ({ part: r.el.name, path: r.path, name: settingName(r.el, r.path), lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
         shown = STUDIES.sensitivity; showSens();
       });
     });
@@ -81833,7 +82005,7 @@ function wireTours() {
         const cb = h('input', { type: 'checkbox', 'data-k': el.id + '|' + path });
         cb.checked = known ? !!ticks.get(el.id + '|' + path) : i === 0;
         const sw = el.sweeps[path];
-        varsBox.append(h('label', null, cb, el.name + ': ' + paramLabel(path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
+        varsBox.append(h('label', null, cb, el.name + ': ' + settingName(el, path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
       });
       termsBox.replaceChildren();
       for (const q of was.length ? was : [null]) termsBox.append(termRow(q));
@@ -81868,7 +82040,7 @@ function wireTours() {
         if (vars.length === 1 && terms.length === 1 && r.scan.length && !r.stopped) drawScan(scanCv, r.scan, terms[0].key, r.improved ? r.best[0] : r.start[0]);
         else drawConvergence(scanCv, r.history);
         result.textContent = (r.improved ? 'Better' : 'Nothing beat the starting settings; they are kept') + ' (' + r.evals + ' traces' + (r.stopped ? ', stopped early' : '') + ').' + readSaid({ read });
-        const rows = vars.map(([el, path], i) => [el.name + ': ' + paramLabel(path), f(r.start[i]) + (r.improved ? ' \u2192 ' + f(r.best[i]) : '')]);
+        const rows = vars.map(([el, path], i) => [el.name + ': ' + settingName(el, path), f(r.start[i]) + (r.improved ? ' \u2192 ' + f(r.best[i]) : '')]);
         terms.forEach((q, i) => rows.push([q.target.name + ', ' + (metricByKey(q.key) || {}).label + (q.goal === 'match' ? ' (target ' + q.targetVal + ')' : ''),
           metricText(q.key, r.raw0[i]) + (r.improved ? ' \u2192 ' + metricText(q.key, r.rawBest[i]) : '')]));
         if (terms.length > 1) rows.push(['Merit (1 each at the start, weighted)', f(r.startMerit) + (r.improved ? ' \u2192 ' + f(r.bestMerit) : '')]);
@@ -81915,7 +82087,7 @@ function wireTours() {
     nBox.addEventListener('dblclick', () => nBox.select());
     SW_FILL.scan = keep => {
       const was = varSel.value;
-      varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, paramLabel(path) + ' of ' + el.name)));      // (the setting first: a closed box too narrow for both cuts the part's name)
+      varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, settingName(el, path) + ' of ' + el.name)));      // (the setting first: a closed box too narrow for both cuts the part's name)
       if ([...varSel.options].some(o => o.value === was)) varSel.value = was;
       nameVar();
       fillTargets(targetSel);
@@ -81990,7 +82162,7 @@ function wireTours() {
       const n = scanSteps();
       if (studyJob) return;
       const start = getPath(el, path), sw = el.sweeps[path], range = [sw.min, sw.max], read = metricRead([[target, key]]);
-      const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);
+      const m = metricByKey(key) || {}, name = el.name + ': ' + settingName(el, path);
       const own = studiesOf(), of = scanBench(el, path, start), unit = swUnit(el, path);
       runBtn.disabled = true; clearScan();
       let had = [], drawn = 0;

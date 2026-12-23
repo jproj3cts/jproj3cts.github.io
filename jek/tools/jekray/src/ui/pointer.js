@@ -295,7 +295,7 @@ export function wirePointer() {
       if (g) { drag = { mode: 'grip', F: SF, g, started: false, px0: px, py0: py }; return; }
     }
     // a port: draw a fibre from it, or take up the end of the one already there
-    const port = partsLocked() ? null : portAt(px, py);
+    const port = partsLocked() ? null : portAt(px, py, true);
     if (port) {
       // ELEC hook: an electrical output feeds any number of wires, so a drag from it always draws a new one
       const F = ELEC.dirOf(port) === 'out' || ELEC.dirOf(port) === 'io' ? null : (project.fibres || []).find(G => pkey(...G.a) === pkey(...port) || pkey(...G.b) === pkey(...port));
@@ -358,7 +358,7 @@ export function wirePointer() {
     }
     if (drag && DRAW_DRAGS.has(drag.mode)) { drawMove(px, py, e); return; }
     if (!drag) {
-      setHoverPort(e.pointerType === 'touch' ? null : portAt(px, py));
+      setHoverPort(e.pointerType === 'touch' ? null : portAt(px, py, true));
       const sel = selected();
       let cls = !partsLocked() && hooks.boxTurnAt(px,py) ? 'rotate' : '';
       const hs = handleEl();

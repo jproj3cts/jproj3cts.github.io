@@ -2126,13 +2126,21 @@ function drawPortName() {
   ctx.fillStyle = '#f2ede2'; ctx.fillText(t, x + 5, y + 10);
   ctx.restore();
 }
-/* the port under a point on screen, on this tab: the nearest, where two are in reach */
-export function portAt(px, py) {
+/* the port under a point on screen, on this tab: the nearest, where two are in reach. To take hold of (grab), a part keeps
+   a few pixels about its middle for itself, so that one drawn smaller than its ports' reach can still be moved (but not
+   from a port that stands at its middle) */
+const BODY_GRAB = 5;
+export function portAt(px, py, grab) {
   let best = null, bd = Infinity;
   for (const el of project.elements) {
     if (!onTab(el) || (el.type !== 'fcomp' && el.type !== 'fibre' && el.type !== 'pic' && el.type !== 'elec' && !ELEC.extra(el).length)) continue;   // ELEC hook
-    const ps = portsOf(el), n = ps.length;
-    for (let i = 0; i < n; i++) { if (!hooks.boxPortVisible(el, i)) continue; const Q = boxRenderPort(el, i), r = ps[i].elec === 'io' ? 5 : 8; const d = Math.hypot(sx(Q.x) - px, sy(Q.y) - py); if (d <= r && d < bd) { bd = d; best = [el.id, i]; } }
+    const ps = portsOf(el), n = ps.length, body = grab && !hooks.boxHidden(el) && Math.hypot(sx(el.x) - px, sy(el.y) - py) <= BODY_GRAB;
+    for (let i = 0; i < n; i++) {
+      if (!hooks.boxPortVisible(el, i)) continue;
+      const Q = boxRenderPort(el, i), r = ps[i].elec === 'io' ? 5 : 8, d = Math.hypot(sx(Q.x) - px, sy(Q.y) - py);
+      if (body && Math.hypot(Q.x - el.x, Q.y - el.y) > 0.1 * halfSize(el)) continue;
+      if (d <= r && d < bd) { bd = d; best = [el.id, i]; }
+    }
   }
   return best;
 }

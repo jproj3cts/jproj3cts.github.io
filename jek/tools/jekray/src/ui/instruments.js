@@ -4,7 +4,7 @@ import { deg } from '../state/project.js';
 import { loadGen } from '../engines/trace.js';
 import { spectrum } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
-import { osaLines, osaSpan, osaTrace, pdInstSignal, pdSignalAll } from '../engines/detector.js';
+import { osaLines, osaPeak, osaSpan, osaTrace, pdInstSignal, pdSignalAll } from '../engines/detector.js';
 import { helpLine, bindSync, fid, panel, param, setFid, vs } from './panel.js';
 import { h } from './dom.js';
 import { clockT, playing } from './sweeps.js';
@@ -467,6 +467,9 @@ export function osaSection(el) {
     c.strokeStyle = '#db3550'; c.lineWidth = 1.5; c.beginPath();
     T.xs.forEach((x, i) => { const y = Y(dbm(T.ys[i])); i ? c.lineTo(X(x), y) : c.moveTo(X(x), y); }); c.stroke(); c.restore();
     drawAxes(c, A, [lo, hi], [bot, top], sx, sy);
+    // its marker, a small triangle over the highest point (its figures are in the Readout)
+    const M = el.mkr === 'peak' ? osaPeak(el, lines, lo, hi) : null;
+    if (M) { const x = X(M.nm), y = Math.max(A.t + 9, Y(M.dbm) - 1); c.fillStyle = '#0092b2'; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 5, y - 8); c.lineTo(x + 5, y - 8); c.closePath(); c.fill(); }
     plotCsv(cv, el.name + ' spectrum', ['wavelength_nm', 'power_dBm'], () => T.xs.map((x, i) => [x, T.ys[i] > 0 ? 10 * Math.log10(T.ys[i]) : '']));
   });
 }

@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+/* How JEKray answers a hand: the same everyday actions, by a real mouse on a real screen (screen.mjs), timed by the page.
+     node speed.mjs [--scenes opening,forty] [--slow 4] [--size 1366x768] [--json out.json] [--quick]
+   USERSIM_WINDOW=1 on a laptop: in a window, drawn by its own graphics chip. Run it with nothing else at work.
+   For each action: fps, frames a second while it lasts; gap, the longest time (ms) without a frame; task, the longest one thing
+   the page did; answer, how long a click or a key waited for the next picture; done, ms after the hand let go until the page
+   was at rest (the light caught up). A row over its target is marked !. */
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { HERE, PAGE, openScreen } from './screen.mjs';
+const args = process.argv.slice(2), val = (n, d) => { const i = args.indexOf(n); return i < 0 ? d : args[i + 1]; }, sleep = ms => new Promise(r => setTimeout(r, ms));
+const slow = +val('--slow', 1), quick = args.includes('--quick'), DEMOS = join(HERE, '../../../demos');
+export const TARGET = { fps: 30, gap: 500, task: 500, answer: 200, done: 500 };
+
+/* forty parts: five lines of a laser, a lens, a splitter, mirrors and screens */
+const forty = () => ({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: Array.from({ length: 5 }, (_, k) => { const y = 120 - 60 * k, n = s => s + ' ' + (k + 1); return [
+  { type: 'source', id: 'S' + k, name: n('Laser'), x: -180, y, angle: 0, wavelength: 633, gauss: true, w0: 0.5, width: 2, rays: 7 }, { type: 'lens', id: 'L' + k, name: n('Lens'), x: -120, y, angle: 0, f: 100, length: 20 },
+  { type: 'splitter', id: 'B' + k, name: n('Splitter'), x: -40, y, angle: 45, length: 20 }, { type: 'mirror', id: 'M' + k, name: n('Mirror'), x: 60, y, angle: 170, length: 20 }, { type: 'lens', id: 'K' + k, name: n('Second lens'), x: 10, y, angle: 0, f: 80, length: 20 },
+  { type: 'stop', id: 'I' + k, name: n('Iris'), x: -80, y, angle: 0, length: 20, aperture: 8 }, { type: 'screen', id: 'D' + k, name: n('Screen'), x: 130, y: y + 12, angle: 180, length: 20 }, { type: 'detector', id: 'P' + k, name: n('Detector'), x: -40, y: y + 25, angle: -90, length: 10 }]; }).flat() });
+const field = () => ({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+  { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, width: 4, rays: 11 }, { type: 'lens', id: 'L', name: 'Lens', x: -20, y: 0, angle: 0, f: 50, length: 20 },
+  { type: 'mirror', id: 'M', name: 'Mirror', x: 40, y: 0, angle: 135, length: 25 }, { type: 'screen', id: 'D', name: 'Screen', x: 40, y: 30, angle: -90, length: 20 }] });
+const demo = n => () => JSON.parse(readFileSync(join(DEMOS, n + '.jekray'), 'utf8'));
+export const SCENES = { opening: null, michelson: demo('michelson'), forty, field, 'whole-experiment': demo('whole-experiment'), 'levitated-trap': demo('levitated-trap'), 'polarisation-spectroscopy': demo('polarisation-spectroscopy') };
+
+const PROBE = `(() => { if (window.__sp) return; const S = window.__sp = { lt: [], fr: [], ev: [] };
+  new PerformanceObserver(l => { for (const e of l.getEntries()) S.lt.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true });
+  new PerformanceObserver(l => { for (const e of l.getEntries()) if (/^(pointerdown|click|keydown|wheel|pointerup)$/.test(e.name)) S.ev.push([e.startTime, e.duration]); }).observe({ type: 'event', durationThreshold: 16, buffered: true });
+  const f = () => { S.fr.push(performance.now()); requestAnimationFrame(f); }; requestAnimationFrame(f); })()`;
+
+export async function runScene(name, o = {}) {
+  const s = await openScreen({ out: mkdtempSync(join(tmpdir(), 'jekray-speed-')), size: o.size || '1366x768', filmed: false, slow: o.slow || 1, path: PAGE }), rows = {}, errs = [];
+  const ask = async e => { const v = await s.ask(`(async()=>{${e}})()`); return typeof v === 'string' && /^[[{]/.test(v) ? JSON.parse(v) : v; };
+  try {
+    for (let i = 0; i < 240 && !await s.ask('!!(window.JEKray && JEKray.serialize)').catch(() => false); i++) await sleep(250);
+    await s.ask(PROBE);
+    const rest = async (max = 20000) => { const t = Date.now(); while (Date.now() - t < max) { if (await ask(`const S=__sp,l=S.lt.at(-1),a=JEKray.activity?JEKray.activity():{};return performance.now()-(l?l[0]+l[1]:0)>600&&!a.bench&&!a.scat`)) return; await sleep(80); } errs.push('never at rest'); };
+    if (name === 'opening') {
+      await rest(); rows.open = await ask(`const S=__sp,p=performance.getEntriesByType('paint').at(-1);return JSON.stringify({done:Math.round(S.lt.length?S.lt.at(-1)[0]+S.lt.at(-1)[1]:0),task:Math.round(Math.max(0,...S.lt.map(e=>e[1]))),paint:p?Math.round(p.startTime):null})`);
+    }
+    await s.xdo('key', 'Escape'); await sleep(300);
+    if (SCENES[name]) { const w = await ask(`const t=performance.now();JEKray.load(${JSON.stringify(SCENES[name]())});return performance.now()-t`); await rest(); await ask(`document.getElementById('btnFit')?.click()`); await rest(); rows.load = { task: Math.round(w) }; }
+    const top = await ask('return outerHeight-innerHeight');
+    const box = id => ask(`const r=document.getElementById('${id}').getBoundingClientRect();return JSON.stringify(r.width?[r.x+r.width/2,r.y+r.height/2+${top}]:[])`);
+    const click = async p => { if (!p.length) throw new Error('not on the screen'); await s.xdo('mousemove', ...p.map(Math.round), 'sleep', 0.1, 'click', 1); };
+    const path = pts => pts.flatMap(([x, y]) => ['mousemove', Math.round(x), Math.round(y), 'sleep', 0.016]);
+    /* one thing done, timed: go() returns when the hand has let go */
+    const time = async (what, go) => {
+      await rest(); const a = await ask('return performance.now()'); let z;
+      try { await go(); z = await ask('return performance.now()'); await sleep(120); await rest(); } catch (e) { errs.push(what + ': ' + e.message.split('\n')[0]); return; }
+      rows[what] = await ask(`const S=__sp,a=${a},z=${z},f=S.fr.filter(t=>t>=a&&t<=z+200),g=[a,...f].map((t,i,q)=>(q[i+1]??Math.max(t,z+200))-t),l=S.lt.filter(e=>e[0]>=a),v=S.ev.filter(e=>e[0]>=a).map(e=>e[1]),e=l.at(-1);
+        return JSON.stringify({fps:Math.round(f.length/((z+200-a)/1000)),gap:Math.round(Math.max(0,...g)),task:Math.round(Math.max(0,...l.map(e=>e[1]))),answer:Math.round(Math.max(0,...v)),done:Math.round(Math.max(0,e?e[0]+e[1]-z:0))})`);
+    };
+    const grab = await ask(`const J=JEKray,r=document.getElementById('bench').getBoundingClientRect();const q=J.serialize().elements.filter(e=>e.name&&!e.lock&&['lens','mirror','screen','splitter'].includes(e.type)).map(e=>{const p=J.elScreen(e.name);return{n:e.name,t:e.type,x:p[0]+r.x,y:p[1]+r.y}}).filter(e=>e.x>400&&e.x<innerWidth-90&&e.y>r.y+70&&e.y<r.bottom-60&&document.elementFromPoint(e.x,e.y)?.id==='bench');q.sort((a,b)=>(b.t==='lens')-(a.t==='lens'));return JSON.stringify(q[0]||{})`);
+    if (grab.n) {
+      const x = grab.x, y = grab.y + top;
+      await time('select', () => click([x, y]));
+      await time('drag a part', () => s.xdo('mousemove', x, y, 'sleep', 0.1, 'mousedown', 1, ...path(Array.from({ length: 90 }, (_, i) => [x + 45 * Math.sin((i + 1) / 90 * 2 * Math.PI), y + 28 * Math.sin((i + 1) / 90 * 4 * Math.PI)])), 'mouseup', 1));
+      const f = await ask(`const i=[...document.querySelectorAll('input')].filter(i=>i.inputMode==='decimal'&&i.offsetWidth&&!i.disabled&&!i.readOnly).map(i=>[i,i.getBoundingClientRect()]).find(([i,r])=>r.y>150&&r.bottom<innerHeight-20&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===i);return JSON.stringify(i?[i[1].x+i[1].width/2,i[1].y+i[1].height/2+${top},+i[0].value]:[])`);
+      if (f.length) await time('type a value', () => s.xdo('mousemove', Math.round(f[0]), Math.round(f[1]), 'sleep', 0.1, 'click', '--repeat', 3, '--delay', 60, 1, 'type', '--delay', 60, String(+(f[2] + 0.5).toFixed(3)))
+        .then(() => s.xdo('key', 'Return'))); else errs.push('no box to type in');
+    } else errs.push('no part to take hold of');
+    await time('zoom', () => s.xdo('mousemove', 800, 480, 'sleep', 0.1, ...Array.from({ length: 24 }, (_, i) => ['click', i % 8 < 4 ? 4 : 5, 'sleep', 0.04]).flat()));
+    await time('pan', () => s.xdo('mousemove', 900, 620, 'sleep', 0.1, 'mousedown', 2, ...path(Array.from({ length: 60 }, (_, i) => [900 + 80 * Math.sin((i + 1) / 60 * 2 * Math.PI), 620 - 40 * Math.sin((i + 1) / 60 * 2 * Math.PI)])), 'mouseup', 2));
+    await time('menu', async () => { await click(await box('btnSettings')); await sleep(300); });
+    for (const [what, id] of [['to field', 'btnLightField'], ['to rays', 'btnLightRays'], ['to Gaussian', 'btnLightEnv']]) {
+      if (quick && id !== 'btnLightField') continue;
+      if (!(await box(id)).length) { await click(await box('btnSettings')); await sleep(400); }
+      const b = await box(id); await time(what, () => click(b)); await s.xdo('key', 'Escape'); await sleep(200);
+    }
+    await ask(`const J=JEKray,s=J.serialize();if(!s.elements.some(e=>e.sweeps&&Object.keys(e.sweeps).length)){const e=s.elements.find(e=>['lens','mirror'].includes(e.type));if(e){e.sweeps={x:{min:e.x-2,max:e.x+2,freq:0.5,phase:0,wave:'sine'}};J.load(s)}}`);
+    await time('play sweeps', async () => { await ask(`document.getElementById('btnPlayAll').click()`); await sleep(5000); await ask('JEKray.sweepPause()'); });
+    await ask(`document.getElementById('btnView3d').click()`); await sleep(1500);
+    await time('3D orbit', () => s.xdo('mousemove', 800, 450, 'sleep', 0.1, 'mousedown', 3, ...path(Array.from({ length: 90 }, (_, i) => [800 + 100 * Math.sin((i + 1) / 90 * 2 * Math.PI), 450 + 30 * Math.sin((i + 1) / 90 * 4 * Math.PI)])), 'mouseup', 3));
+    rows.memory = { MB: await ask('return Math.round((performance.memory||{}).usedJSHeapSize/1e6)') };
+  } catch (e) { errs.push('stopped: ' + e.message.split('\n')[0]); }
+  await s.close();
+  return { scene: name, rows, errs };
+}
+/* the machine itself, with nothing of JEKray's in it: ms for a fixed piece of arithmetic, for setting --slow to match another */
+export const yardstick = `(()=>{const run=()=>{const t=performance.now();let x=1,s=0;const a=new Float64Array(4096);for(let k=0;k<4000;k++)for(let i=0;i<4096;i++){x=(x*16807)%2147483647;a[i]=a[i]*0.5+Math.sin(x*1e-9);s+=a[i]}return performance.now()-t+s*0};return Math.round(Math.min(run(),run(),run()))})()`;
+
+if (process.argv[1] && import.meta.url.endsWith('speed.mjs') && process.argv[1].endsWith('speed.mjs')) {
+  const all = []; let y = null;
+  { const s = await openScreen({ out: mkdtempSync(join(tmpdir(), 'jekray-speed-')), size: '1366x768', filmed: false, slow }); await sleep(3000); y = await s.ask(yardstick); console.log(`arithmetic ${y} ms, slowed ${slow}×, ` + await s.ask(`(()=>{const g=document.createElement('canvas').getContext('webgl2'),x=g&&g.getExtension('WEBGL_debug_renderer_info');return innerWidth+' × '+innerHeight+' page, '+(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):'no 3D')})()`)); await s.close(); }
+  for (const n of val('--scenes', Object.keys(SCENES).join(',')).split(',')) {
+    const r = await runScene(n, { slow, size: val('--size') }); all.push(r);
+    console.log(`\n${n}${r.errs.length ? '   (' + r.errs.join('; ') + ')' : ''}`);
+    for (const [k, v] of Object.entries(r.rows)) console.log('  ' + k.padEnd(14) + Object.entries(v).map(([m, x]) => `${m} ${x}${m === 'fps' ? (x < TARGET.fps ? '!' : '') : m === 'done' && k === 'open' ? (x > 5000 ? '!' : '') : TARGET[m] && x > TARGET[m] ? '!' : ''}`.padEnd(14)).join(''));
+  }
+  if (val('--json')) writeFileSync(val('--json'), JSON.stringify({ slow, yardstick: y, when: new Date().toISOString(), scenes: all }, null, 1));
+  process.exit(0);
+}

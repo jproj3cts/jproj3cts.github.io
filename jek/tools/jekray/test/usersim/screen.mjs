@@ -1,7 +1,9 @@
 /* A browser on a screen of its own, worked by a mouse and a keyboard: an X display (Xvfb) with a window manager, Chromium
    in a window as a person has it, xdotool for the hands and ffmpeg for the eyes. Lists that drop down, tooltips, the
    browser's own dialogs and the pointer are all on the screen, as they are not in a headless page's screenshots.
-   What the hands and eyes may use is act(); everything else kept here is evidence for afterwards (sealed/). */
+   What the hands and eyes may use is act(); everything else kept here is evidence for afterwards (sealed/).
+   USERSIM_WINDOW=1 (a laptop with a desktop of its own): the display is a window on that desktop (Xwayland), drawn by its own
+   graphics chip. USERSIM_SLOW=<n>: the page's processor slowed n times. */
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -13,12 +15,41 @@ export const PAGE = '/jek/tools/jekray.html';
 const API_PORT = 8787;                 // where a page on localhost looks for the API (API_BASE, src/io/account.js)
 export const SITE_PORTS = Array.from({ length: 29 }, (_, i) => 8771 + i).filter(p => p !== API_PORT);      // one a visit, each allowed by the local API
 const SITE = resolve(process.env.USERSIM_SITE || REPO);        // the copy of the repository that is served: frozen while a batch runs
+const WINDOW = !!process.env.USERSIM_WINDOW, SLOW = +process.env.USERSIM_SLOW || 1;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.wasm': 'application/wasm', '.jekray': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const run = (cmd, args, env) => new Promise((res, rej) => execFile(cmd, args, { env: { ...process.env, ...env }, maxBuffer: 1 << 26, encoding: 'buffer' }, (e, out, err) => (e ? rej(new Error(`${cmd}: ${String(err).slice(-300) || e.message}`)) : res(out))));
 
 export function missingTools() {
-  return ['Xvfb', 'xdotool', 'openbox', 'ffmpeg'].filter(t => { try { execFileSync('which', [t]); return false; } catch { return true; } });
+  return [WINDOW ? 'Xwayland' : 'Xvfb', 'xdotool', 'openbox', 'ffmpeg'].filter(t => { try { execFileSync('which', [t]); return false; } catch { return true; } });
+}
+/* what an eye makes of how the screen answered: pictures of it (small, grey, without the pointer) from just before an action until
+   it has been still for a while. first: seconds from the action to the first change; last: to the last; still: the longest
+   the picture stood still between the two */
+const EYE = { w: 456, fps: 25 };
+function watch(display, W, H) {
+  const w = EYE.w, h = Math.round(w * H / W / 2) * 2, N = w * h, seen = [];
+  const p = spawn('ffmpeg', ['-loglevel', 'error', '-f', 'x11grab', '-draw_mouse', '0', '-framerate', String(EYE.fps), '-video_size', `${W}x${H}`, '-i', display, '-vf', `scale=${w}:${h}:flags=area,format=gray`, '-f', 'rawvideo', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
+  let rest = Buffer.alloc(0), was = null, on; const ready = new Promise(r => { on = r; });
+  p.stdout.on('data', d => {
+    rest = Buffer.concat([rest, d]);
+    while (rest.length >= N) {
+      const f = rest.subarray(0, N); rest = rest.subarray(N); let n = 0;
+      if (was) for (let i = 0; i < N && n < 4; i++) if (Math.abs(f[i] - was[i]) > 10) n++;
+      if (!was) on(); was = Buffer.from(f); seen.push([Date.now(), n >= 4]);
+    }
+  });
+  p.on('exit', () => on());
+  return {
+    ready: Promise.race([ready, sleep(1500)]),
+    async end(t0, most = 5000) {
+      const until = Date.now() + most, quiet = () => { const c = seen.filter(s => s[1] && s[0] >= t0).pop(); return Date.now() - Math.max(t0, c ? c[0] : t0) > (c ? 700 : 1200); };
+      while (Date.now() < until && !quiet()) await sleep(60);
+      p.kill('SIGKILL');
+      const ch = seen.filter(s => s[1] && s[0] >= t0).map(s => (s[0] - t0) / 1000); if (!ch.length) return { first: null };
+      return { first: +ch[0].toFixed(2), last: +ch.at(-1).toFixed(2), still: +Math.max(0, ...ch.slice(1).map((t, i) => t - ch[i])).toFixed(2), going: Date.now() >= until };
+    },
+  };
 }
 const findChrome = () => process.env.CHROME || ['/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
 
@@ -52,7 +83,7 @@ async function serveApi() {
 
 /* what the page says of itself, over the browser's debugging port: only listened to, never shown to whoever is at the
    screen. The Page domain is left alone, so the browser's own dialogs stay on the screen to be answered. */
-async function listenIn(profile, note) {
+async function listenIn(profile, note, slow = 1) {
   const f = join(profile, 'DevToolsActivePort');
   for (let i = 0; i < 100 && !existsSync(f); i++) await sleep(100);
   await sleep(100);
@@ -71,7 +102,7 @@ async function listenIn(profile, note) {
     else if (d.method === 'Target.targetInfoChanged') { for (const v of pages.values()) if (v.id === p.targetInfo.targetId) v.url = p.targetInfo.url; }
     else if (d.method === 'Target.attachedToTarget') {
       const { type, url, targetId } = p.targetInfo; pages.set(p.sessionId, { type, url, id: targetId });
-      send('Runtime.enable', {}, p.sessionId); send('Log.enable', {}, p.sessionId); attach(p.sessionId);
+      send('Runtime.enable', {}, p.sessionId); send('Log.enable', {}, p.sessionId); if (slow > 1 && type === 'page') send('Emulation.setCPUThrottlingRate', { rate: slow }, p.sessionId); attach(p.sessionId);
     } else if (d.method === 'Target.detachedFromTarget') pages.delete(p.sessionId);
     else if (d.method === 'Runtime.exceptionThrown') note({ kind: 'exception', page: u, text: p.exceptionDetails.exception?.description || p.exceptionDetails.text });
     else if (d.method === 'Runtime.consoleAPICalled' && /error|warning|assert/.test(p.type)) note({ kind: 'console.' + p.type, page: u, text: p.args.map(a => a.value ?? a.description ?? a.type).join(' ').slice(0, 2000) });
@@ -93,6 +124,12 @@ async function listenIn(profile, note) {
       const { result } = await send('Target.getTargets'); await send('Target.createTarget', { url });
       for (const t of result.targetInfos) if (t.type === 'page') await send('Target.closeTarget', { targetId: t.targetId });
     },
+    /* asked of the page itself: for speed.mjs, never for a visit */
+    async ask(expression) {
+      const s = [...pages].find(([, t]) => t.type === 'page' && /jekray/.test(t.url || '')), r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, s[0]);
+      if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'the page threw');
+      return r.result?.result?.value;
+    },
     async storage() {
       const out = {};
       for (const [s, t] of pages) if (t.type === 'page') {
@@ -108,7 +145,7 @@ async function listenIn(profile, note) {
 const KEYS_NO = /(^|\+)(f12)$|ctrl\+shift\+[ijc]$|ctrl\+u$/i;      // the developer tools: not part of using the app
 const BUTTON = { left: 1, middle: 2, right: 3 };
 
-export async function openScreen({ out, size = '1400x900', path = PAGE, token = null, files = [] }) {
+export async function openScreen({ out, size = '1400x900', path = PAGE, token = null, files = [], filmed = true, slow = SLOW }) {
   const missing = missingTools(); if (missing.length) throw new Error('missing: ' + missing.join(', ') + ' (apt-get install -y xvfb xdotool openbox ffmpeg)');
   const [W, H] = size.split('x').map(Number), sealed = join(out, 'sealed'), screens = join(out, 'screens'), home = join(sealed, 'home');
   for (const d of [screens, join(home, 'Downloads'), join(sealed, 'profile')]) mkdirSync(d, { recursive: true });
@@ -119,19 +156,20 @@ export async function openScreen({ out, size = '1400x900', path = PAGE, token = 
   const note = o => line('page.jsonl', { t: at(), step, ...o });
   const api = await serveApi(), site = await serveSite();
   // the display, on the next free number
-  const X = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', `${W}x${H}x24`, '-nolisten', 'tcp'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] }); kids.push(X);
+  const X = spawn(WINDOW ? 'Xwayland' : 'Xvfb', [...(WINDOW ? ['-geometry', `${W}x${H}`, '-decorate'] : ['-screen', '0', `${W}x${H}x24`]), '-displayfd', '3', '-noreset', '-nolisten', 'tcp'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] }); kids.push(X);
   const n = await new Promise((r, j) => { X.stdio[3].once('data', d => r(String(d).trim())); X.once('exit', () => j(new Error('Xvfb did not start'))); });
   const env = { DISPLAY: ':' + n, HOME: home, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }, full = { ...process.env, ...env };
+  if (WINDOW) delete full.WAYLAND_DISPLAY;
   const start = (cmd, args) => { const p = spawn(cmd, args, { env: full, stdio: 'ignore' }); kids.push(p); return p; };
   start('openbox', []); await sleep(400);
   const profile = join(sealed, 'profile'), url = `http://localhost:${site.port}${path}`;
   start(findChrome(), ['--no-sandbox', '--test-type', '--disable-infobars', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--password-store=basic', '--disable-features=Translate,MediaRouter',
-    '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--proxy-server=direct://', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1',
+    ...(WINDOW ? ['--ozone-platform=x11'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--proxy-server=direct://', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1',
     `--user-data-dir=${profile}`, '--remote-debugging-port=0', `--window-size=${W},${H}`, '--window-position=0,0', '--start-maximized', token ? 'about:blank' : url]);
-  const ear = await listenIn(profile, note);
+  const ear = await listenIn(profile, note, slow);
   if (token) await ear.openAs(token, url);
   // the whole visit as a film, for whoever goes through it afterwards (Matroska: it survives being cut short)
-  const film = spawn('ffmpeg', ['-loglevel', 'error', '-f', 'x11grab', '-framerate', '10', '-video_size', size, '-i', env.DISPLAY, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '30', '-pix_fmt', 'yuv420p', join(sealed, 'visit.mkv')], { stdio: ['pipe', 'ignore', 'ignore'], env: full });
+  const film = filmed && spawn('ffmpeg', ['-loglevel', 'error', '-f', 'x11grab', '-framerate', '10', '-video_size', size, '-i', env.DISPLAY, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '30', '-pix_fmt', 'yuv420p', join(sealed, 'visit.mkv')], { stdio: ['pipe', 'ignore', 'ignore'], env: full });
   note({ kind: 'film starts' });
   await sleep(4000);
 
@@ -145,23 +183,24 @@ export async function openScreen({ out, size = '1400x900', path = PAGE, token = 
   };
   const held = async (keys, fn) => { const ks = keys ? keys.split('+') : []; for (const k of ks) await xdo('keydown', k); try { return await fn(); } finally { for (const k of ks.reverse()) await xdo('keyup', k); } };
 
+  let hit = () => {};
   const HANDS = {
     async look() {},
     async move({ x, y }) { await glide(...inside(x, y)); await sleep(500); },
-    async click({ x, y, button = 'left', times = 1, hold }) { const p = inside(x, y); await glide(...p); await held(hold, () => xdo('click', '--repeat', times, '--delay', 90, BUTTON[button] || 1)); },
+    async click({ x, y, button = 'left', times = 1, hold }) { const p = inside(x, y); await glide(...p); hit(); await held(hold, () => xdo('click', '--repeat', times, '--delay', 90, BUTTON[button] || 1)); },
     async drag({ x, y, to_x, to_y, button = 'left', hold, seconds = 0.8 }) {
       const a = inside(x, y), b = inside(to_x, to_y), n = BUTTON[button] || 1;
-      await glide(...a); await held(hold, async () => { await xdo('mousedown', n); await sleep(80); await glide(...b, Math.min(5, seconds) * 1000); await sleep(80); await xdo('mouseup', n); });
+      await glide(...a); hit(); await held(hold, async () => { await xdo('mousedown', n); await sleep(80); await glide(...b, Math.min(5, seconds) * 1000); await sleep(80); await xdo('mouseup', n); });
     },
-    async scroll({ x, y, notches, hold }) { await glide(...inside(x, y)); await held(hold, () => xdo('click', '--repeat', Math.min(40, Math.abs(Math.round(notches)) || 1), '--delay', 40, notches < 0 ? 4 : 5)); },
-    async type({ text }) { await xdo('type', '--delay', 45, '--', text); },
-    async key({ keys }) { for (const k of keys.trim().split(/\s+/)) { if (KEYS_NO.test(k)) throw new Error(k + ' is not available'); await xdo('key', k); await sleep(60); } },
+    async scroll({ x, y, notches, hold }) { await glide(...inside(x, y)); hit(); await held(hold, () => xdo('click', '--repeat', Math.min(40, Math.abs(Math.round(notches)) || 1), '--delay', 40, notches < 0 ? 4 : 5)); },
+    async type({ text }) { hit(); await xdo('type', '--delay', 45, '--', text); },
+    async key({ keys }) { hit(); for (const k of keys.trim().split(/\s+/)) { if (KEYS_NO.test(k)) throw new Error(k + ' is not available'); await xdo('key', k); await sleep(60); } },
     async wait({ seconds }) { await sleep(Math.min(60, Math.max(0, seconds)) * 1000); },
   };
   const DO = Object.keys(HANDS);
 
   return {
-    size: { W, H }, url, names: DO, note, sealed,
+    size: { W, H }, url, names: DO, note, sealed, ask: ear.ask, xdo,
     /* one thing done and what the screen shows then. film: seconds watched from just before it is done, as nine frames */
     async act(name, args = {}) {
       if (!HANDS[name]) throw new Error('no such action: ' + name);
@@ -172,11 +211,16 @@ export async function openScreen({ out, size = '1400x900', path = PAGE, token = 
         sheet = run('ffmpeg', ['-y', ...grab, '-framerate', '15', '-t', String(sec + 0.4), '-i', env.DISPLAY, '-vf', `fps=${fps},scale=${Math.round(W * 0.42)}:-2,tile=3x3:padding=6:color=white`, '-frames:v', '1', f], env).then(() => ({ f, sec }));
         await sleep(250);
       }
+      const eye = name === 'look' || name === 'wait' ? null : watch(env.DISPLAY, W, H); if (eye) await eye.ready;
+      let began = 0; const act = Date.now();
+      hit = () => { began ||= Date.now(); };
       let err = null; try { await HANDS[name](args); } catch (e) { err = e; }
       const film = sheet && await sheet.catch(() => null);
       if (err) { note({ kind: 'refused', text: err.message }); throw err; }
-      if (name !== 'look') await sleep(600);
-      return { step: s, image: await shot(id + '.png'), film };
+      // (from the moment the button went down or the key was struck, not from when the hand set off towards it)
+      const lag = eye && await eye.end(began || act); if (lag) line('lag.jsonl', { step: s, name, ...lag });
+      if (name === 'wait') await sleep(600);
+      return { step: s, image: await shot(id + '.png'), film, lag };
     },
     /* a closer look at part of the screen as it is */
     async zoom({ x, y, width, height }) {
@@ -190,7 +234,7 @@ export async function openScreen({ out, size = '1400x900', path = PAGE, token = 
       if (closed) return; closed = true;
       try { writeFileSync(join(sealed, 'storage.json'), JSON.stringify(await ear.storage(), null, 1)); } catch (e) { note({ kind: 'storage not read', text: e.message }); }
       note({ kind: 'end' }); ear.close();
-      if (film.exitCode === null) { const gone = new Promise(r => film.once('exit', r)); film.stdin.write('q'); await Promise.race([gone, sleep(5000)]); film.kill(); }
+      if (film && film.exitCode === null) { const gone = new Promise(r => film.once('exit', r)); film.stdin.write('q'); await Promise.race([gone, sleep(5000)]); film.kill(); }
       for (const p of kids.reverse()) p.kill();
       site.server.close(); site.server.closeAllConnections(); if (api) { api.close(); api.closeAllConnections(); }
     },

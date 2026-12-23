@@ -120,7 +120,7 @@ and that bandwidth sets its coherence length. Reference rays are traced at 33 wa
 
 ### Launch from a fibre
 
-A source can be a launch from a single-mode fibre, given its core diameter and NA. Its beam is then the fibre's mode, with its waist on the tip, by Marcuse's fit (see [Fibre optics](/jek/docs/jekray/fibre/#into-a-fibre)).
+A source can be a launch from a single-mode fibre, given its core diameter and NA, or its core and mode field diameter (the NA then follows). Its beam is then the fibre's mode, with its waist on the tip, by Marcuse's fit (see [Fibre optics](/jek/docs/jekray/fibre/#into-a-fibre)).
 
 ### Its body
 
@@ -137,6 +137,7 @@ A source is drawn in 3D as a laser module, a tube 20 mm long held in a V-clamp. 
 - Separate sources never interfere. Two sources that should, need one to be split from the other.
 - The ray fan's rays carry equal power: a fan is a uniform pupil, not a Gaussian one.
 - A laser source is its steady output: no relaxation oscillations, no mode-locking dynamics and no semiconductor-laser model (carriers, gain compression, linewidth enhancement). Its light is classical: no squeezed light.
+- A broadband source is traced at its centre wavelength: its bandwidth sets where its fringes fade, and does not spread its light through a lens, a prism or a grating. A lens of f = 50 mm in N-BK7 focuses 613 nm about 0.13 mm short of 653 nm, and a source with 40 nm of bandwidth at 633 nm shows none of it. To see the spread, give the source several wavelengths across the band.
 </div>
 
 ## Related

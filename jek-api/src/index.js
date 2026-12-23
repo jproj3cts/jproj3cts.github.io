@@ -97,7 +97,7 @@ const router = new Router()
     return json(out, 200, { ETag: `"${out.version}"` });
   }, { maxBody: B.BENCH_BODY })
   .on('POST', '/v1/benches/:b/lease', async (req, env, ctx, { b }) => json(await B.lease(req, env, await requireUser(req, env, ctx), b)))
-  .on('DELETE', '/v1/benches/:b/lease', async (req, env, ctx, { b }) => json(await B.release(env, await requireUser(req, env, ctx), b)))
+  .on('DELETE', '/v1/benches/:b/lease', async (req, env, ctx, { b }) => json(await B.release(req, env, await requireUser(req, env, ctx), b)))
   .on('PATCH', '/v1/benches/:b', async (req, env, ctx, { b }) => json(await B.patch(req, env, await requireUser(req, env, ctx), b)))
   .on('DELETE', '/v1/benches/:b', async (req, env, ctx, { b }) => {
     await B.remove(env, await requireUser(req, env, ctx), b);

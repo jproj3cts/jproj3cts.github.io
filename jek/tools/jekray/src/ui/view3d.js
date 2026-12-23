@@ -15,6 +15,7 @@ import { GAIN_HOSTS } from '../parts/gain.js';
 import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
 import { netAccent, netSize } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
+import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
 import { BASE_SLOT, holderPieces } from '../core/holders.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
@@ -37,12 +38,12 @@ import { BOX_INK } from './boxes.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops, unfadedBeam,
+  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops, beamSkin,
   requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints
 , otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
-import { snapVal } from './pointer.js';
+import { snapMove, snapStep, snapVal } from './pointer.js';
 import { MOVES, SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepsGiveWay, sweepJob, sweepVol } from './sweeps.js';
 import { qW } from '../engines/fibre-face.js';
 import { stepClaim, stepDelete, stepDropLayer, stepKeep, stepMaps, stepNow, stepOnDrop, stepRunEntries, stepStore, stepTouch } from '../engines/sweep-store.js';
@@ -2283,8 +2284,13 @@ export const V3D = (() => {
         add(mesh(disc(4, L), m)); return g;
       }
       case 'faraday': case 'isolator': {
-        add(mesh(disc(Math.max(8, L * 1.4), L), mat.metal(0xff9f6b, 0.35)));
-        const cone = new T.ConeGeometry(1.6, 4, 16); cone.rotateZ(-Math.PI / 2); cone.translate(0, 0, L + 3);
+        // (a rotator's housing a tube, its crystal in the bore; an isolator one body)
+        const R = el.type === 'faraday' ? rotatorOD(el) / 2 : L;
+        if (el.type === 'faraday') {
+          const t = rotatorLength(el), s = shapeOf(circle(R)); s.holes.push(circle(L));
+          add(mesh(plateShape(s, t), mat.metal(0xff9f6b, 0.35))); add(mesh(disc(t * 0.6, L), mat.glass(0x9fd8a0, 0.35)));
+        } else add(mesh(disc(Math.max(8, L * 1.4), L), mat.metal(0xff9f6b, 0.35)));
+        const cone = new T.ConeGeometry(1.6, 4, 16); cone.rotateZ(-Math.PI / 2); cone.translate(0, 0, R + 3);
         add(mesh(cone, mat.matte(0xff9f6b)));
         return g;
       }
@@ -2850,7 +2856,7 @@ export const V3D = (() => {
       }
       for (let s = 0; s < steps; s++) for (let j = 0; j < nt; j++) { const a = s * nt + j, b = s * nt + (j + 1) % nt; idx.push(a, a + nt, b + nt, a, b + nt, b); }
       const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.16 : 0.22) * (byPow ? Math.sqrt(powerFade(share)) : unfadedBeam(share)), blending: blend, side: T.DoubleSide, depthWrite: false })));
+      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.2 : 0.26) * beamSkin(share, !byPow), blending: blend, side: T.DoubleSide, depthWrite: false })));
       R.nBeams++;
       geo.computeBoundingBox(); box.union(geo.boundingBox);
     });
@@ -3996,7 +4002,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         const p = plane(e, z3(drag.el));
         if (!p) return;
         // the grabbed part snaps, as on the bench; the rest keep their places against it
-        const nx = snapVal(drag.x0 + p[0] - drag.p0[0], e), ny = snapVal(drag.y0 + p[1] - drag.p0[1], e), mx = nx - drag.x0, my = ny - drag.y0;
+        const nx = snapMove(drag.x0, p[0] - drag.p0[0], e), ny = snapMove(drag.y0, p[1] - drag.p0[1], e), mx = nx - drag.x0, my = ny - drag.y0;
         drag.group.forEach((g, i) => { g.x = drag.starts[i][0] + mx; g.y = drag.starts[i][1] + my; });
         syncPanel(); requestRender();
         return;
@@ -4025,14 +4031,14 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           if (!dragBody(drag)) { drag = null; return; }
           checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, [drag.mode === 'lift' ? 'z' : drag.key]);
         }
-        // how far along the arrow's picture the pointer has gone, in mm; snapped as on the bench (one part: where it
-        // lands; several: how far they go)
+        // how far along the arrow's picture the pointer has gone, in mm; snapped as on the bench (how far they go, so
+        // a part off the grid never goes against the drag)
         const mm = ((e.clientX - drag.x) * drag.vx + (e.clientY - drag.y) * drag.vy) / drag.L2 * 10;
         let d;
         if (drag.mode === 'lift') {
-          const st = e.shiftKey ? 0.1 : project.snap || 0.5;
-          d = (drag.el ? clamp(Math.round((drag.v0 + mm) / st) * st, 0, 2000) : Math.round(mm / st) * st) - drag.v0;
-        } else d = (drag.el ? snapVal(drag.v0 + mm, e) : snapVal(mm, e)) - drag.v0;
+          const st = e.shiftKey ? 0.1 : snapStep() || 0.5;
+          d = (drag.el ? clamp(+(drag.v0 + Math.round(mm / st) * st).toFixed(9), 0, 2000) : +(Math.round(mm / st) * st).toFixed(9)) - drag.v0;
+        } else d = snapMove(drag.v0, mm, e) - drag.v0;
         const k = drag.mode === 'lift' ? 2 : drag.key === 'x' ? 0 : 1;
         drag.body.forEach((g, i) => { const s = drag.starts[i]; if (k === 2) setZ(g, s.p[2] + d); else g[drag.key] = +(s.p[k] + d).toFixed(6); });
         syncPanel(); requestRender();
@@ -4334,6 +4340,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     // a recording's frame (io/video.js): the view's size on the page, and the view drawn now at k pixels to the page's
     // one, without the view cube, copied into c (cw × ch) before anything else is drawn on the canvas
     size: () => (R && active() ? [R.w, R.h] : null),
+    // how big a millimetre is on the screen at what the view turns about (the snap's step: ui/pointer.js)
+    pxPerMm: () => (R ? R.h / (2 * Math.tan(R.camera.fov / 2 * Math.PI / 180) * Math.max(1e-6, R.camera.position.distanceTo(R.target))) : 1),
     snap(c, cw, ch, k) {
       if (!R || !active()) return false;
       sync();

@@ -394,11 +394,13 @@ test('rotated Michelson: 1 mW unpolarised gives the sum of two 0.5 mW orthogonal
   }
   const S = await volumes('s', 0.5), P = await volumes('p', 0.5), U = await volumes('unpolarised', 1);
   assert.equal(U.size, S.size); assert.equal(U.size, P.size);
+  const most = Math.max(...[...U.values()].map(v => v.peak));
   for (const [grid, v] of U) {
     const a = S.get(grid), b = P.get(grid);
     assert.ok(a && b, 'matching grids for both polarisations');
-    // Irradiance in W/mm². Allow Float32 rounding at the scale of each map.
-    const tol = 3e-7 * (a.peak + b.peak);
+    // Irradiance in W/mm². Allow Float32 rounding at the scale of each map, and what is left of arms that cancel (a dark
+    // port's 1e-24 W/mm², some 1e-20 of the light) at the scale of the brightest.
+    const tol = 3e-7 * (a.peak + b.peak) + 1e-25 * most;
     let peak = 0, err = 0;
     for (let j = 0; j < v.I.length; j++) {
       const sum = a.I[j] + b.I[j];

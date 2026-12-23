@@ -1,5 +1,5 @@
 import { lensSystem, pupilRings, rayAt, seidel, traceField } from './lens-engine.js';
-import { asphGet, asphSet, cfgApply, cfgCond, designEpd, designOf, objOpts, editable, getV, mcOf, posOf, setV, primaryNm, solveDesign, surfSag, surfaceParts } from './lens-design.js';
+import { asphGet, asphSet, cfgApply, cfgCond, designEpd, designOf, objOpts, editable, getV, mcOf, posOf, setV, primaryNm, solveDesign, surfSag, surfaceParts, conicMost, curvMost } from './lens-design.js';
 import { glassInfo, glassSearch } from '../core/glass.js';
 import { CATALOG_MAKERS } from '../core/glass-cat.js';
 import { mtfAt, paraxHeight } from './lens-analysis.js';
@@ -23,7 +23,7 @@ import { seededRng, solveCholesky } from '../core/numeric.js';
    light afterwards); a ray that cannot be traced at all counts as a large miss.
 
    The variables are the values marked V: a radius (worked in its curvature, so it may pass through
-   flat), a thickness, a conic, and a model glass's nd and Vd. Each step changes them, works the
+   flat) no tighter than its face can have and reach its edge, a thickness, a conic, and a model glass's nd and Vd. Each step changes them, works the
    solves and pickups out again, and measures the merit; the Jacobian is by finite differences.
    Damped least squares (Levenberg-Marquardt) takes the step (JᵀJ + λ diag JᵀJ) δ = -Jᵀr, shortened if
    it would take any variable further than its reach (which shrinks while steps fail), λ cut when a step helps and raised when it does not. The global search starts it again and again from the best
@@ -79,8 +79,9 @@ function getX(P, v) {
 }
 function setX(P, v, x) {
   const i = v.at.i;
-  if (v.at.q === 'R') P.surfaces[i].R = Math.abs(x) < 1e-12 ? null : 1 / x;
-  else if (v.at.q === 'k') P.surfaces[i].k = x;
+  // (a radius and a conic held to those with which the face reaches its edge)
+  if (v.at.q === 'R') { const m = curvMost(P.surfaces[i]), c = Math.min(m, Math.max(-m, x)); P.surfaces[i].R = Math.abs(c) < 1e-12 ? null : 1 / c; }
+  else if (v.at.q === 'k') P.surfaces[i].k = Math.min(x, conicMost(P.surfaces[i]));
   else if (v.at.q[0] === 'a') { const n = +v.at.q.slice(1); asphSet(P.surfaces[i], n, x / Math.pow(asphH(P, i), n)); }
   else if (v.at.q[0] === 'f') setV(P, v.at, x / Math.pow(asphH(P, i), +v.at.q[1] + +v.at.q[2]));
   else if (v.at.q[0] === 'p') setV(P, v.at, 2 * Math.PI * x / Math.pow(asphH(P, i), +v.at.q[1]));

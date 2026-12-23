@@ -630,6 +630,8 @@ export function blockedPct(el) {
   }
   return sent > 0 ? 100 * ((lastTrace.blockedMw || {})[el.id] || 0) / sent : null;
 }
+/* how many rays the share a stop stops is counted from: 0 where it is worked out from beams alone */
+export const blockedRays = el => [...((lastTrace.blockedSrc || {})[el.id] || [])].reduce((n, id) => n + ((lastTrace.emittedBy || {})[id] > 0 ? (lastTrace.rayN || {})[id] || 0 : 0), 0);
 /* which light that is: rays, Gaussian beams (a source that sent no rays) or both */
 export function blockedFrom(el) {
   const rays = ((lastTrace.blockedSrc || {})[el.id] ? [...lastTrace.blockedSrc[el.id]] : []).map(id => (lastTrace.emittedBy || {})[id] > 0);

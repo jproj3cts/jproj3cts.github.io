@@ -31,6 +31,7 @@ const WRITERS = new Set(['owner', 'admin', 'editor']);
 const MOVERS = new Set(['owner', 'admin']);   // who may take a bench out of a team
 // an editing lease: renewed by the app every minute while the bench is open
 export const LEASE_MS = 2 * 60 * 1000;
+const OVER_TRIES = 8;     // a save over another's, begun again when a third arrives in between
 
 const r2Key = (ws, bench, version) => `w/${ws}/b/${bench}/v/${version}.jekray`;
 const bytes = (s) => new TextEncoder().encode(s).length;
@@ -51,6 +52,17 @@ export async function headOf(env, row) {
   const obj = await env.BENCHES.get(row.head_key);
   if (!obj) throw new ApiError(500, 'lost', 'This bench could not be read just now.');
   return obj.text();
+}
+// The content with the bench's name written in it, where a content says its name: a bench opened from its content alone
+// has the name it was last given. Written as it was (a file saved with indents keeps them).
+export function named(content, name) {
+  let data;
+  try { data = JSON.parse(content); } catch { return content; }
+  if (!data || typeof data !== 'object' || typeof data.name !== 'string' || data.name === name || data.format === 'jekfile') return content;
+  data.name = name;
+  const indent = /^\{\r?\n([ \t]+)"/.exec(content);
+  const out = JSON.stringify(data, null, indent ? indent[1] : undefined);
+  return bytes(out) > MAX_BENCH ? content : out;
 }
 const dropHead = async (env, key) => { if (key) await env.BENCHES.delete(key); };
 
@@ -347,9 +359,12 @@ export async function get(env, user, benchId) {
   return { ...meta(bench), content: await headOf(env, row) };
 }
 
-// PUT /v1/benches/:b  If-Match: <version>  {content, name?, checkpoint?, label?}
+// PUT /v1/benches/:b  If-Match: <version>  {content, name?, checkpoint?, label?, over?, keep?}
 // The name travels with the content, so a save that is the last thing a
 // closing page does still renames the bench.
+// If-Match is the version the page last saw. One saved since refuses the save (409), unless `over` says to go over it:
+// the version replaced is then put into the history first, whoever saved it, in this one request. `keep` keeps the
+// version replaced even though it was seen. The answer's `kept` is the version kept (null: nothing had to be).
 export async function save(req, env, user, benchId) {
   const a = await benchAccess(env, user, benchId);
   canWrite(a);
@@ -372,17 +387,28 @@ export async function save(req, env, user, benchId) {
   const growth = bytes(content) - b.size_bytes;
   if (growth > 0) await checkQuota(env, b.workspace_id, a.kind, growth);
   const t = now();
-  const next = b.head_version + 1;
-  const head = await stowHead(env, b.workspace_id, b.id, next, content);
-  // Only succeeds if nobody saved since the version the app started from.
-  const r = await env.DB.prepare(
-    `UPDATE benches SET head_json = ?, head_key = ?, head_version = ?, size_bytes = ?, updated_at = ?, updated_by = ?, name = ?
-      WHERE id = ? AND head_version = ? AND deleted_at IS NULL`,
-  )
-    .bind(head.json, head.key, next, bytes(content), t, user.id, cleanName(body.name, b.name), b.id, match)
-    .run();
-  if (!r.meta.changes) {
-    await dropHead(env, head.key);   // this save's own head, which no row names
+  let next, kept = null, done = false, on_ = b;
+  // (over: from the top again when another save arrives in between, so that one is kept too)
+  for (let i = 0; i < (body.over ? OVER_TRIES : 1) && !done; i++) {
+    const on = body.over ? await env.DB.prepare('SELECT head_json, head_key, head_version, updated_by, name FROM benches WHERE id = ? AND deleted_at IS NULL').bind(b.id).first() : { ...b, head_version: match };
+    if (!on) break;
+    kept = null;
+    if ((body.over && on.head_version !== match) || (body.keep && b.head_version === match)) kept = await keepReplaced(env, b, on, user);
+    if (kept === undefined) continue;          // (replaced while it was being read)
+    next = on.head_version + 1;
+    const head = await stowHead(env, b.workspace_id, b.id, next, content);
+    // Only succeeds if nobody saved since the version the app started from (or, over, the one just kept).
+    const r = await env.DB.prepare(
+      `UPDATE benches SET head_json = ?, head_key = ?, head_version = ?, size_bytes = ?, updated_at = ?, updated_by = ?, name = COALESCE(?, name)
+        WHERE id = ? AND head_version = ? AND deleted_at IS NULL`,
+    )
+      .bind(head.json, head.key, next, bytes(content), t, user.id, cleanName(body.name, null), b.id, on.head_version)
+      .run();
+    done = !!r.meta.changes;
+    on_ = on;
+    if (!done) await dropHead(env, head.key);   // this save's own head, which no row names
+  }
+  if (!done) {
     const cur = await env.DB.prepare('SELECT b.head_version, b.updated_at, b.updated_by, u.name, u.avatar_key FROM benches b LEFT JOIN users u ON u.id = b.updated_by WHERE b.id = ?').bind(b.id).first();
     throw new ApiError(409, 'conflict', 'This bench was saved somewhere else since you opened it.', {
       version: cur ? cur.head_version : null,
@@ -392,12 +418,42 @@ export async function save(req, env, user, benchId) {
   }
   // the head this save replaced, when it was the one read above (else a save between left it; the bin's purge or the
   // workspace's deletion clears what is left)
-  if (b.head_version === match && b.head_key) await dropHead(env, b.head_key);
+  if ((body.over || b.head_version === match) && on_.head_key) await dropHead(env, on_.head_key);
   const label = typeof body.label === 'string' ? cleanName(body.label, null) : null;
   if (body.checkpoint || label || t - (await lastCut(env, b.id)) >= CUT_EVERY) {
     await cutVersion(env, b.workspace_id, b.id, next, content, user.id, label);
   }
-  return { id: b.id, version: next, updated_at: t, size_bytes: bytes(content), name: cleanName(body.name, b.name) };
+  return { id: b.id, version: next, updated_at: t, size_bytes: bytes(content), name: cleanName(body.name, on_.name), kept };
+}
+// The head about to be replaced, put into the history unless it is there: its version, or undefined when it has been
+// replaced by another save meanwhile (its content is read from where a large one is kept, dropped once it is replaced)
+async function keepReplaced(env, b, on, user) {
+  if (await env.DB.prepare('SELECT 1 FROM bench_versions WHERE bench_id = ? AND version = ?').bind(b.id, on.head_version).first()) return on.head_version;
+  const row = on.head_json === undefined ? await env.DB.prepare('SELECT head_json, head_key FROM benches WHERE id = ? AND head_version = ?').bind(b.id, on.head_version).first() : on;
+  if (!row) return undefined;
+  const obj = row.head_key ? await env.BENCHES.get(row.head_key) : null;
+  if (row.head_key && !obj) return undefined;
+  const by = on.updated_by && on.updated_by !== user.id ? await env.DB.prepare('SELECT name FROM users WHERE id = ?').bind(on.updated_by).first() : null;
+  await cutVersion(env, b.workspace_id, b.id, on.head_version, obj ? await obj.text() : row.head_json, on.updated_by, by ? `Saved by ${by.name}` : 'From another tab or device');
+  return on.head_version;
+}
+
+// The bench's name written into its content too, the version staying what it is (nothing on the bench changed). Only
+// over the head it was read from, and only while the name is still that one: a save or a rename in between has the word.
+async function nameWithin(env, id) {
+  for (let i = 0; i < 3; i++) {
+    const row = await env.DB.prepare('SELECT workspace_id, name, head_json, head_key, head_version FROM benches WHERE id = ?').bind(id).first();
+    const obj = row.head_key ? await env.BENCHES.get(row.head_key) : null;
+    if (row.head_key && !obj) continue;
+    const was = obj ? await obj.text() : row.head_json, content = named(was, row.name);
+    if (content === was) return;
+    const head = await stowHead(env, row.workspace_id, id, row.head_version, content);
+    const r = await env.DB.prepare('UPDATE benches SET head_json = ?, head_key = ?, size_bytes = ? WHERE id = ? AND head_version = ? AND head_key IS ? AND name = ?')
+      .bind(head.json, head.key, bytes(content), id, row.head_version, row.head_key, row.name)
+      .run();
+    if (r.meta.changes) { await dropHead(env, row.head_key); return; }
+    await dropHead(env, head.key);
+  }
 }
 
 // PATCH /v1/benches/:b  {name?, folder_id?, workspace_id?}
@@ -435,6 +491,7 @@ export async function patch(req, env, user, benchId) {
   }
   if (!sets.length) throw new ApiError(400, 'bad_request', 'Nothing to change.');
   await env.DB.prepare(`UPDATE benches SET ${sets.join(', ')} WHERE id = ?`).bind(...args, a.bench.id).run();
+  if (body.name !== undefined && a.bench.tool !== 'file') await nameWithin(env, a.bench.id);
   if (to) {
     await audit(env, a.bench.workspace_id, user.id, 'bench.move_out', a.bench.id);
     await audit(env, to.ws, user.id, 'bench.move_in', a.bench.id);
@@ -508,7 +565,7 @@ export async function restore(env, user, benchId, v) {
   const a = await benchAccess(env, user, benchId);
   canWrite(a);
   const b = a.bench;
-  const old = await versionContent(env, b.id, Number(v));
+  const old = named(await versionContent(env, b.id, Number(v)), b.name);
   const head = await headOf(env, await env.DB.prepare('SELECT head_json, head_key FROM benches WHERE id = ?').bind(b.id).first());
   const cut = await env.DB.prepare('SELECT 1 FROM bench_versions WHERE bench_id = ? AND version = ?')
     .bind(b.id, b.head_version)
@@ -518,7 +575,7 @@ export async function restore(env, user, benchId, v) {
   const t = now();
   const stowed = await stowHead(env, b.workspace_id, b.id, next, old);
   const r = await env.DB.prepare(
-    `UPDATE benches SET head_json = ?, head_key = ?, head_version = ?, size_bytes = ?, updated_at = ?, updated_by = ?
+    `UPDATE benches SET head_json = ?, head_key = ?, head_version = ?, size_bytes = ?, updated_at = ?, updated_by = ?, thumb_key = NULL
       WHERE id = ? AND head_version = ?`,
   )
     .bind(stowed.json, stowed.key, next, bytes(old), t, user.id, b.id, b.head_version)
@@ -528,6 +585,8 @@ export async function restore(env, user, benchId, v) {
     throw new ApiError(409, 'conflict', 'This bench was saved somewhere else meanwhile; try again.');
   }
   if (b.head_key && b.head_key !== stowed.key) await dropHead(env, b.head_key);
+  // the picture was of what it replaced: none until the bench is next saved in its app
+  if (b.thumb_key) await env.BENCHES.delete(b.thumb_key);
   await cutVersion(env, b.workspace_id, b.id, next, old, user.id, `Restored from version ${Number(v)}`);
   await audit(env, b.workspace_id, user.id, 'bench.restore', `${b.id}@${Number(v)}`);
   return { id: b.id, version: next, updated_at: t, size_bytes: bytes(old) };
@@ -564,6 +623,7 @@ export async function fork(req, env, user, benchId) {
   }
   const folder = body.folder_id === undefined && a.ws === src.workspace_id ? src.folder_id : await folderIn(env, a.ws, body.folder_id);
   const name = cleanName(body.name, cleanName(`${src.name} (fork)`));
+  content = named(content, name);
   await checkQuota(env, a.ws, a.kind, 2 * bytes(content));
   const id = newId();
   const t = now();
@@ -616,7 +676,7 @@ async function forksOf(env, user, benchId) {
 
 // ---------- editing leases ----------
 // Whoever has a bench open to edit holds its lease, renewed by the app every
-// minute and good for LEASE_MS. Another person opening it is told who is
+// minute and good for LEASE_MS, by each tab they have it open in (bench_tabs): the lease goes with the last of them. Another person opening it is told who is
 // editing and can look, fork or take over; a save against someone else's
 // live lease is refused (423). A viewer, or someone without a plan, never
 // takes one: they only learn who holds it.
@@ -624,10 +684,14 @@ async function forksOf(env, user, benchId) {
 // what the app polls: the lease, and the head it may be behind
 const leaseState = (b, held) => ({
   held, editing: meta(b).editing, until: held ? b.lease_until : null,
-  version: b.head_version, updated_at: b.updated_at, updated_by: person(b.updated_by, b.updated_by_name, b.updated_by_avatar),
+  name: b.name, version: b.head_version, updated_at: b.updated_at, updated_by: person(b.updated_by, b.updated_by_name, b.updated_by_avatar),
+  // this API keeps the version a save goes over (save(), over and keep): a page asks for it only when told so here
+  keeps: true,
 });
+// which of a person's tabs: a name of the page's own, '' for a page from before it gave one
+const tabOf = (v) => (typeof v === 'string' && /^[\w-]{1,40}$/.test(v) ? v : '');
 
-// POST /v1/benches/:b/lease  {take?} — take the lease if free (or theirs, or
+// POST /v1/benches/:b/lease  {take?, tab?} — take the lease if free (or theirs, or
 // expired), renew it if held, take it over with take: true.
 export async function lease(req, env, user, benchId) {
   const a = await benchAccess(env, user, benchId);
@@ -638,24 +702,33 @@ export async function lease(req, env, user, benchId) {
   if (!writer || (theirs && !body.take)) return leaseState(b, false);
   const t = now();
   const since = b.lease_user === user.id ? b.lease_since : t;
-  await env.DB.prepare(
-    `INSERT INTO bench_leases (bench_id, user_id, since, until) VALUES (?, ?, ?, ?)
-       ON CONFLICT (bench_id) DO UPDATE SET user_id = excluded.user_id, since = excluded.since, until = excluded.until`,
-  ).bind(b.id, user.id, since, t + LEASE_MS).run();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO bench_leases (bench_id, user_id, since, until) VALUES (?, ?, ?, ?)
+         ON CONFLICT (bench_id) DO UPDATE SET user_id = excluded.user_id, since = excluded.since, until = excluded.until`,
+    ).bind(b.id, user.id, since, t + LEASE_MS),
+    env.DB.prepare('DELETE FROM bench_tabs WHERE bench_id = ? AND (user_id != ? OR until < ?)').bind(b.id, user.id, t),
+    env.DB.prepare('INSERT OR REPLACE INTO bench_tabs (bench_id, user_id, tab, until) VALUES (?, ?, ?, ?)').bind(b.id, user.id, tabOf(body.tab), t + LEASE_MS),
+  ]);
   if (theirs) await audit(env, b.workspace_id, user.id, 'bench.takeover', b.id);
   return leaseState({ ...b, lease_user: user.id, lease_name: user.name, lease_avatar: user.avatar_key || null, lease_since: since, lease_until: t + LEASE_MS }, true);
 }
 
-// DELETE /v1/benches/:b/lease — let go of it (nothing happens if it is not theirs)
-export async function release(env, user, benchId) {
+// DELETE /v1/benches/:b/lease?tab= — a tab lets go of it, and the person with their last (nothing happens if it is
+// not theirs)
+export async function release(req, env, user, benchId) {
   const { bench } = await benchAccess(env, user, benchId, { bin: true });
-  await env.DB.prepare('DELETE FROM bench_leases WHERE bench_id = ? AND user_id = ?').bind(bench.id, user.id).run();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM bench_tabs WHERE bench_id = ? AND user_id = ? AND (tab = ? OR until < ?)').bind(bench.id, user.id, tabOf(new URL(req.url).searchParams.get('tab')), now()),
+    env.DB.prepare('DELETE FROM bench_leases WHERE bench_id = ?1 AND user_id = ?2 AND NOT EXISTS (SELECT 1 FROM bench_tabs WHERE bench_id = ?1 AND user_id = ?2)').bind(bench.id, user.id),
+  ]);
   return { ok: true };
 }
 
 // leases a day past their end are cleared out (the scheduled job)
 export async function purgeLeases(env) {
-  await env.DB.prepare('DELETE FROM bench_leases WHERE until < ?').bind(now() - 24 * 60 * 60 * 1000).run();
+  const past = now() - 24 * 60 * 60 * 1000;
+  await env.DB.batch(['bench_leases', 'bench_tabs'].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE until < ?`).bind(past)));
 }
 
 export const MAX_THUMB = 128 * 1024;

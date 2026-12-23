@@ -26,7 +26,7 @@ export const offerDue = s => !!(s.on && s.known && !s.signedIn);
    s: { held, still (ms since the last of them), measuring, running, open, typing, under } */
 export const QUIET_MS = 2500;
 export const quietNow = s => !(s.held || !(s.still >= QUIET_MS) || s.measuring || s.running || s.open || s.typing || s.under);
-export const WORK_EDITS = 3, WORK_MS = 60e3;
+export const WORK_EDITS = 10, WORK_MS = 5 * 60e3;
 export function workDue(s) {
   if (!s.on || !s.signedOut || s.asked || !(s.edits > 0)) return '';
   if (s.edits < WORK_EDITS && s.since < WORK_MS) return 'later';

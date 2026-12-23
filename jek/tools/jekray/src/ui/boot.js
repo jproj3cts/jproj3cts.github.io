@@ -50,7 +50,7 @@ import { ELEC_UI } from './elec.js';
 import { steerIsPlaying, wireSteer } from './steer.js';
 import { ELEC } from '../engines/elec.js';
 import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons } from './optimise.js';
-import { pinBoxes, pins, renderPanel, setPins, syncPanel, togglePin, viewState, vs } from './panel.js';
+import { pinBoxes, pins, renderPanel, setPins, syncPanel, togglePin, wireNumbers, viewState, vs } from './panel.js';
 import { portPower } from './panels.js';
 import { materialOptions, partAssumptions } from './plots.js';
 import { cavityLater } from './panel-cavity.js';
@@ -98,7 +98,7 @@ import { accountLoaded, accountsOn, proLink, wireAccount } from '../io/account.j
 import { returnNudge, wireNudges } from '../io/nudges.js';
 import { cloudLink, openCloudBench, openSpace, wireCloud } from '../io/cloud.js';
 import { benchOpened, benchOpening } from './opening.js';
-import { designContent, modePage, opticFollow, opticHash, opticOffers, opticPageSetup, opticShow, placeDesign, setOpticTabs, wireOptic } from '../io/designs.js';
+import { designContent, modePage, opticFollow, opticHash, opticOffers, opticPageSetup, opticShow, placeDesign, placeDesignFile, setOpticTabs, wireOptic } from '../io/designs.js';
 import { wireCart } from '../io/order.js';
 import { APP_VERSION, EXAMPLES, hideWelcome, showWelcome, wireNews } from './news.js';
 import { scriptCalls } from './script-calls.js';
@@ -159,7 +159,7 @@ installHooks({
   fieldWorker, fwRequest, fwMismatch, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
-wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
+wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 
@@ -590,6 +590,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // the Optics designer's files (io/designs.js): a design made from an assembly, put on the bench, a change sent to it
     opticTabs(on) { setOpticTabs(on); },
     designFile(name) { const a = assemblies().find(x => x.name === name); if (!a) return null; if (!a.src) a.src = { uid: opticUid() }; return designContent(a, a.src.uid); },
+    placeDesignFile(data, label) { placeDesignFile(data, label || 'design'); traceScene(); },
     placeDesign(data, src) { const a = placeDesign(data, src || null); changed(true); traceScene(); return a.name; },
     followDesign(m) { opticFollow(m); traceScene(); },
     designLink(name) { const a = assemblies().find(x => x.name === name); return a && a.src ? Object.assign({}, a.src) : null; },

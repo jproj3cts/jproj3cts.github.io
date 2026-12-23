@@ -8,6 +8,7 @@ import { partTint } from '../core/part-colours.js';
 import { DOVE_RATIO, V, deg, extraSel, project, selectedId, setExtraSel, setSelectedId } from '../state/project.js';
 import { JACKETS } from '../core/looks.js';
 import { DET_HOUSING, detHoused } from '../core/det-housing.js';
+import { rotatorOD } from '../core/rotator-housing.js';
 import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightMode, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
 import { benchName, linkPartner, onTab } from '../state/tabs.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
@@ -25,6 +26,7 @@ import { netAccent } from '../core/net-size.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { V3D } from './view3d.js';
+import { lightSwitchShown } from './light-switch.js';
 import { phosphorKick } from './phosphor.js';
 import { ELEC_UI } from './elec.js';
 import { PART_UI } from './parts/registry.js';
@@ -163,6 +165,14 @@ export function resize() {
     }
   }
   requestRender();
+}
+/* the view as it will be with the side panel and the Sweeps dock shut, as they are when a bench is opened: the one a bench
+   is kept with. (Kept as it is beside a panel, it came back moved by half the panel's width, at every reload) */
+export function viewShut() {
+  const v = V(), s = stage.getBoundingClientRect(), col = document.getElementById('stageCol').getBoundingClientRect(), all = document.querySelector('.rt-grid').getBoundingClientRect();
+  if (!s.width) return viewAt(v);
+  const at = [besideView, dockView].find(x => x && x.now && x.v === v && ['cx', 'cy', 'scale'].every(k => x.now[k] === v[k])), was = at ? at.was : v;
+  return { cx: was.cx + Math.max(0, all.right - col.right) / 2 / was.scale, cy: was.cy - Math.max(0, col.bottom - s.bottom) / 2 / was.scale, scale: was.scale };
 }
 /* the tool is the whole window; the page itself does not scroll */
 
@@ -315,6 +325,7 @@ export function benchStyleShown() {
       h('span', { class: 'rt-swatch' + (c ? '' : ' auto'), style: c ? 'background:' + c : null }), name, v === themePref ? h('span', { class: 'k' }, '✓') : null)),
     h('span', { class: 'rt-menunote' }, 'Yours, kept in this browser: a bench opens in your theme, whoever made it. Exported pictures come out in it too.'));
   document.getElementById('btnHoles').setAttribute('aria-checked', benchHoles() ? 'true' : 'false');
+  const nh = document.getElementById('btnNames'); if (nh) nh.setAttribute('aria-checked', project && project.labelHide ? 'false' : 'true');
   const nf = document.getElementById('btnNamesFixed'); if (nf) nf.setAttribute('aria-checked', project && project.labelFixed ? 'true' : 'false');
   stage.style.background = benchBg();
 }
@@ -601,13 +612,12 @@ function drawBeams(fieldShown) {
       for (let i = 0; i < up.length; i++) wide = Math.max(wide, Math.hypot(up[i][0] - dn[i][0], up[i][1] - dn[i][1]));
       if (wide < 10) continue;
     }
-    // the envelope carries the beam's power: its fill in proportion to the share of the source's power the beam
-    // has (so power moving between the two arms of a polarising split is seen moving), its edges as the amplitude,
-    // with a floor so a weak beam (a ghost, a share that went round a rim) still shows as an outline
-    // (by power: against the bench's brightest source, on the rays' scale as an amplitude, the faintest gone; else
+    // the envelope carries the beam's power (beamFill, beamEdge), so power moving between the two arms of a polarising
+    // split is seen moving, and a weak beam (a ghost, a share that went round a rim) still shows as an outline
+    // (by power: against the bench's brightest source, the faintest gone; else
     // against its own source's strongest, so each half of an unpolarised source's light is as bright as a whole)
-    const faint = byPow ? Math.sqrt(powerFade(beamPowerShare(seg, lastTrace, byPow))) : unfadedBeam((seg.w === undefined ? 1 : seg.w) / (tops.get(seg.src) || 1));
-    if (!(faint > 0.05)) continue;
+    const share = byPow ? beamPowerShare(seg, lastTrace, byPow) : (seg.w === undefined ? 1 : seg.w) / (tops.get(seg.src) || 1);
+    if (byPow && !(powerFade(share) > 0.0025)) continue;
     if (drawnAs) done.add(drawnAs);         // (only once it is drawn: an unpolarised source's blocked half is not to stand for its lit half)
     ctx.save(); clipSegPlanes(PL, seg.len + wMax * 6);
     ctx.beginPath();
@@ -624,10 +634,10 @@ function drawBeams(fieldShown) {
       ctx.closePath();
     }
     ctx.fillStyle = lightInk(seg.colour);
-    ctx.globalAlpha = outline ? 0 : glowA(0.16 * faint * faint);
+    ctx.globalAlpha = outline ? 0 : glowA(0.22 * beamFill(share, !byPow));
     ctx.fill();
     // stroke the two edges only: closing the path would draw a bar at every surface
-    ctx.globalAlpha = glowA((outline ? 0.35 * Math.min(1, seg.w || 1) : 0.55) * faint);
+    ctx.globalAlpha = glowA((outline ? 0.35 * Math.min(1, seg.w || 1) : 0.6) * beamEdge(share, !byPow));
     ctx.setLineDash(outline ? [3, 4] : []);
     ctx.strokeStyle = lightInk(seg.colour);
     ctx.lineWidth = 1;
@@ -910,8 +920,13 @@ function drawRaysOn(ctx, rays, shared) {
    brightness and a beam 40 dB down is a trace; never fainter than the same share is with weak light faded (below).
    w: its power as a fraction */
 export function rayAlpha(w) { return 0.8 * Math.min(1, Math.max(0.06, Math.pow(Math.max(w, 1e-9), 0.4), powerFade(w))); }
-/* a beam's envelope with the fading off, from its share of its source: as with it on, but never gone */
-export const unfadedBeam = share => Math.max(0.15, Math.sqrt(powerFade(share)));
+/* A beam's envelope, a wide pale band, needs more than a ray's line does for its power to be seen: its fill follows the
+   power more steeply (a half 0.67 of the whole, a quarter 0.44, a sixteenth 0.20), and its edges, and a beam in 3D, which
+   has none, less so, so that a weak beam still shows where it goes (a quarter 0.72, a thousandth 0.35) and fades out where
+   the rays do. p: its share of the brightest; all: the fading off, never gone. Each 0 to 1. */
+export const beamFill = (p, all) => Math.max(all ? 0.03 : 0, powerFade(p) * Math.pow(clamp(p, 0, 1), 0.35));
+export const beamEdge = (p, all) => Math.max(all ? 0.15 : 0, Math.sqrt(beamFill(p)), 0.85 * Math.sqrt(powerFade(p)));
+export const beamSkin = (p, all) => Math.max(beamFill(p, all), 0.6 * beamEdge(p, all) ** 2);
 /* ---------- Light by its power ----------
    Light: Fade weak rays and beams (it was "Draw light by its power"; on unless a bench turns it off, project.light.byPower false): every ray and every
    beam's envelope as bright as the power it carries, against the bench's brightest source, on a log scale over
@@ -1059,6 +1074,7 @@ export function halfSize(el) {
   if (el.type === 'prism') return el.shape === 'window' ? Math.hypot(el.size, el.thickness) / 2 : el.shape === 'dove' ? el.size * DOVE_RATIO / 2 : el.size * 0.72;
   if (el.type === 'crystal') { const o = crystalGeom(el).outline; return Math.max(...o.map(v => Math.hypot(v[0], v[1]))); }
   if (detHoused(el)) return DET_HOUSING.w / 2;
+  if (el.type === 'faraday') return rotatorOD(el) / 2;
   if (el.type === 'detector') return Math.max(el.length / 2 + 1.5, 4);
   if (el.type === 'spectrometer') return SPEC_L;
   if (el.type === 'fibre') return Math.max(el.length / 2, 3);
@@ -1109,6 +1125,13 @@ export function labelFixedSet(on) {
   if (on && !(project.labelPx > 0)) project.labelPx = 12;
   const b = document.getElementById('btnNamesFixed');
   if (b) b.setAttribute('aria-checked', on ? 'true' : 'false');
+  scheduleSave(); requestRender();
+}
+/* names shown or hidden on the 2D bench (project.labelHide), kept with it; a figure has its own choice */
+export function labelHideSet(on) {
+  if (on) project.labelHide = true; else delete project.labelHide;
+  const b = document.getElementById('btnNames');
+  if (b) b.setAttribute('aria-checked', on ? 'false' : 'true');
   scheduleSave(); requestRender();
 }
 /* a ringed red ! on a part whose import made assumptions (see partAssumptions); not in exports */
@@ -1448,6 +1471,7 @@ export function render() {
   // a tab shown in 3D draws there instead (the 2D bench under it waits)
   let in3d = false;
   try { V3D.sync(); in3d = V3D.active(); } catch (e) { in3d = false; }
+  lightSwitchShown();
   // (the empty bench's note is looked at in 3D too: a part added there takes it away)
   // (a figure is of the bench from above whichever view is up: recorded, it is drawn here all the same)
   if (in3d && !exporting) { updateReadouts(); updateEmpty(); return; }
@@ -1493,7 +1517,7 @@ function renderAll(stale) {
   if (!exporting) for (const el of ghosts) draw(el);
   drawAssemblies();
   drawAssumed(els);
-  if (!(figure && figure.labels === false)) drawLabels();
+  if (figure ? figure.labels !== false : !project.labelHide) drawLabels(); else { labelBoxes.clear(); portLabelBoxes.length = 0; }
   drawMeasures();
   updateEmpty();
   if (!exporting && drag && drag.mode === 'box' && drag.cur) {

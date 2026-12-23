@@ -1,12 +1,17 @@
 /* Saving to the cloud in JEKion, JEKfilm and JEKcad, which share JEKray's io/cloud-save.js and io/earlier.js: each built page in
    Playwright against a stand-in for the API (one bench, its history and its lease), two pages of one context being two tabs.
-   Run with node test/cloud-apps.mjs (--app=jekion for one, --port=N for the server's port); cloud-conflict.mjs runs it too.
+   Run with node test/cloud-apps.mjs (--app=jekion for one, --only=a,g for some scenes, --port=N for the server's port); cloud-conflict.mjs runs it too.
      a  a save in one tab is shown in the other, which has nothing of its own to lose
      b  changes in both: asked, nothing written over; saved over, the other is in the history first
      c  renamed elsewhere: no old name put back
      d  another file opened in its place is never saved over it, nor by Undo; Undo links the bench it brings back again
      e  reloaded: what was there is in Earlier versions, and the bench comes back with its own link
-     f  offline: the work goes on, and goes up afterwards */
+     f  offline: the work goes on, and goes up afterwards
+     g  a newer version taken up: Undo does not go back behind it, and nothing is saved over it
+     h  a newer version waits while a box is typed in
+     i  an old version opens as a copy whose name says which, and the page says it is not in the cloud
+     j  Keep mine as a copy: nothing is shown as unsaved, and the copy has its picture
+     k  Save and Ctrl+S: the cloud with JEKrayPro, a file with a free account, and the page says which */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url)), arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm' };
@@ -20,6 +25,7 @@ const APPS = {
   jekcad: { file: (name, x) => ({ format: 'jekcad', version: 1, name, features: [{ id: 'f1', type: 'plane', name: 'Plane #x' + x, offset: '5 mm' }] }), store: 'jek-cad-session-v1', snaps: 'jek-cad-snapshots', input: null,
     x: d => { const m = /#x(\d+)/.exec(JSON.stringify(d)); return m ? +m[1] : null; }, set: x => { const J = window.JEKcad; J.checkpoint(); J.app.doc.features[0].name = 'Plane #x' + x; J.changed(); }, now: () => JSON.parse(window.JEKcad.text()), name: '#docName', dlg: '#cloudConflict', mine: '#ccMine', theirs: '#ccTheirs', undo: '#btnUndo' },
 };
+const NEW_API = process.argv.includes('--new-api');       // the API as migration 0025 makes it, else as before
 export async function cloudApps(b, only) {
   const srv = createServer((q, r) => { const f = join(ROOT, decodeURIComponent(q.url.split('?')[0])); readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream' }); r.end(d); } }); });
   await new Promise(r => srv.listen(+arg('port') || 0, '127.0.0.1', r));
@@ -28,8 +34,9 @@ export async function cloudApps(b, only) {
   for (const [app, A] of Object.entries(APPS)) {
     if (only && only !== app) continue;
     const scene = async (name, run) => {
+      if (arg('only') && !arg('only').split(',').includes(name.split(' ')[0])) return;
       const ctx = await b.newContext({ viewport: { width: 1300, height: 850 } }), errs = [];
-      const S = { name: 'Bench', versions: [null, A.file('Bench', 11), A.file('Bench', 11)].map(v => v && JSON.stringify(v)), kept: new Set([1, 2]), labels: {}, puts: 0 }, head = () => S.versions.length - 1;
+      const S = { name: 'Bench', versions: [null, A.file('Bench', 11), A.file('Bench', 11)].map(v => v && JSON.stringify(v)), kept: new Set([1, 2]), labels: {}, puts: 0, made: 0, pics: [] }, head = () => S.versions.length - 1;
       await ctx.route('**/*', r => (new URL(r.request().url()).origin === origin ? r.continue() : r.abort()));
       await ctx.route('http://localhost:8787/**', async r => {
         if (S.offline) return r.abort();
@@ -37,19 +44,23 @@ export async function cloudApps(b, only) {
         const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,if-match,accept', 'access-control-allow-methods': 'GET,PUT,POST,DELETE' };
         const j = (o, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(o) });
         if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
-        if (path === '/v1/me') return j({ user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [{ id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: true, plan: { plan: 'individual', billing: true, status: 'active' } }] });
+        if (path === '/v1/me') return j({ user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [{ id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: !S.free, plan: S.free ? null : { plan: 'individual', billing: true, status: 'active' } }] });
         const v = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
         if (v) return S.kept.has(+v[1]) ? j({ version: +v[1], content: S.versions[+v[1]] }) : j({ error: { code: 'not_found', message: 'That version is not kept' } }, 404);
         if (path === '/v1/benches/b1/versions') return j({ versions: [...S.kept].map(version => ({ version, label: S.labels[version] || null })) });
-        if (path === '/v1/benches/b1/lease') return j({ held: true, editing: ME, version: head(), updated_by: ME, updated_at: Date.now() });
+        if (path === '/v1/benches/b1/lease') return j({ held: true, editing: ME, version: head(), updated_by: ME, updated_at: Date.now(), ...(NEW_API ? { name: S.name, keeps: true } : {}) });
         if (path === '/v1/benches/b1' && m === 'GET') return j({ id: 'b1', name: S.name, tool: app, workspace_id: 'w1', version: head(), content: S.versions[head()], updated_at: Date.now(), updated_by: ME });
         if (path === '/v1/benches/b1' && m === 'PUT') {
           const x = body(); S.puts++;
-          if (+(q.headers()['if-match'] || '').replace(/"/g, '') !== head()) return j({ error: { code: 'conflict', message: 'Newer', version: head(), updated_by: ME } }, 409);
+          const seen = +(q.headers()['if-match'] || '').replace(/"/g, '') === head(); let kept = null;
+          if (NEW_API && (seen ? x.keep : x.over)) { kept = head(); S.kept.add(kept); S.labels[kept] = 'From another tab or device'; }
+          else if (!seen) return j({ error: { code: 'conflict', message: 'Newer', version: head(), updated_by: ME } }, 409);
           S.versions.push(x.content); if (x.name !== undefined) S.name = x.name;
           if (x.checkpoint) { S.kept.add(head()); if (x.label) S.labels[head()] = x.label; }
-          return j({ id: 'b1', name: S.name, version: head() });
+          return j({ id: 'b1', name: S.name, version: head(), ...(NEW_API ? { kept } : {}) });
         }
+        if (path === '/v1/workspaces/w1/benches' && m === 'POST') { S.made++; return j({ id: 'n' + S.made, workspace_id: 'w1', name: body().name, version: 1 }, 201); }
+        if (path.endsWith('/thumb') && m === 'PUT') { S.pics.push(path.split('/')[3]); return j({ thumb: '/x' }); }
         return j({});
       });
       const tab = async () => {
@@ -111,6 +122,44 @@ export async function cloudApps(b, only) {
       const p = await tab(); S.offline = true; await set(p, 21); await save(p); await set(p, 22);
       const x = await at(p); S.offline = false; await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForTimeout(1500);
       return [x === 22 && inCloud() === 22, JSON.stringify([x, inCloud()])];
+    });
+    await scene('g Undo after a newer version was taken up', async ({ tab, set, save, at, inCloud }) => {
+      const p = await tab(), q = await tab();
+      await set(q, 15); await save(q); await p.waitForTimeout(1500); await set(p, 21); await save(p); await q.waitForTimeout(1500);
+      const st = [await at(q)], off = await q.evaluate(u => { const b = document.querySelector(u), off = b.disabled; b.click(); b.click(); return off; }, A.undo); await q.waitForTimeout(500);
+      await save(q); st.push(await at(q), inCloud(), off);
+      return [st[0] === 21 && st[1] === 21 && st[2] === 21, JSON.stringify(st)];
+    });
+    await scene('h a newer version while a box is typed in', async ({ tab, set, save, at }) => {
+      const p = await tab(), q = await tab();
+      await q.bringToFront(); await q.click(A.name); await q.waitForTimeout(200);
+      await p.evaluate(() => 0); if (app === 'jekfilm') { await p.bringToFront(); await set(p, 21); await save(p); await q.bringToFront(); await q.click(A.name); } else { await set(p, 21); await save(p); }
+      const st = [await at(q)]; await q.waitForTimeout(1500); st.push(await at(q), await q.evaluate(n => document.activeElement === document.querySelector(n), A.name));
+      await q.evaluate(() => document.activeElement.blur()); await q.waitForTimeout(2500); st.push(await at(q));
+      return [(app === 'jekfilm' || st[1] === 11) && st[2] && st[3] === 21, JSON.stringify(st)];
+    });
+    await scene('i an old version opened', async ({ tab, link }) => {
+      const p = await tab(); await p.evaluate(() => { location.hash = '#cloud=b1@1'; }); await p.waitForTimeout(2500);
+      const st = { name: await p.inputValue(A.name), toast: await p.evaluate(() => (document.getElementById('toast') || document.getElementById('filmToast')).textContent), link: await link(p), where: await p.evaluate(() => (document.getElementById('filmWhere') || document.getElementById('status')).textContent) };
+      return [st.name === 'Bench (version 1)' && /copy/.test(st.toast) && /not in the cloud/.test(st.where) && !st.link, JSON.stringify(st)];
+    });
+    await scene('j kept as a copy', async ({ S, tab, set, save, asked }) => {
+      const p = await tab(), q = await tab();
+      await set(q, 31); await set(p, 21); await save(p); if (!(await asked(q))) await q.waitForTimeout(4000);
+      await q.locator(A.dlg + ' button', { hasText: 'Keep mine as a copy' }).click(); await q.waitForTimeout(1500);
+      const dot = await q.evaluate(() => { const d = document.getElementById('saveDot'); return !!d && !d.hidden; });
+      return [S.made === 1 && S.pics.includes('n1') && !dot, JSON.stringify({ made: S.made, pics: S.pics, dot })];
+    });
+    await scene('k the bar\u2019s Save', async ({ S, head, tab, set, inCloud, link, up }) => {
+      const p = await tab(), got = []; p.on('download', d => got.push(d.suggestedFilename()));
+      const toast = () => p.evaluate(() => (document.getElementById('toast') || document.getElementById('filmToast')).textContent), title = () => p.evaluate(() => document.getElementById('btnSave').title);
+      await set(p, 21); await p.click('#btnSave'); await p.waitForTimeout(1200);
+      const st = { cloud: inCloud(), kept: S.kept.has(head()), title: await title(), files: got.length };
+      await set(p, 22); await p.keyboard.press('Control+s'); await p.waitForTimeout(1200); st.key = inCloud(); st.files2 = got.length;
+      await p.evaluate(() => document.getElementById('btnSaveFile').click()); await p.waitForTimeout(600); st.file = got.length;
+      S.free = true; await p.reload(); await up(p, 22); st.freeTitle = await title();
+      await p.click('#btnSave'); await p.waitForTimeout(600); st.free = got.length; st.toast = await toast();
+      return [st.cloud === 21 && st.kept && /to the cloud/.test(st.title) && !st.files && st.key === 22 && !st.files2 && st.file === 1 && /file/.test(st.freeTitle) && st.free === 2 && /Downloaded/.test(st.toast), JSON.stringify(st)];
     });
   }
   srv.close();

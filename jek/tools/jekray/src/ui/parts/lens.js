@@ -1,14 +1,14 @@
 import { orderRow } from '../../io/order.js';
 import { glassKey } from '../../core/glass.js';
 import { deg, project } from '../../state/project.js';
-import { lensStacks, lensSurfaces, sagFn } from '../../core/geometry.js';
+import { curvedFaces, faceTight, lensStacks, lensSurfaces, sagFn } from '../../core/geometry.js';
 import { elementSurfaces } from '../../core/stl.js';
 import { facesCross, frame, toLocal } from '../../core/mask.js';
 import { ctx, drawMount, getCss, lightLayer, pathLocal, selInk, surfPoints } from '../render.js';
-import { bindSync, fid, numInput, panel, param, paramCell, radiusRefused, selectBox, selectField, setFid } from '../panel.js';
+import { bindSync, fid, numInput, panel, param, paramCell, selectBox, selectField, setFid } from '../panel.js';
 import { h } from '../dom.js';
 import { lastTrace, paraxial } from '../../engines/trace.js';
-import { coatingRows, coatingSelect, mountSection, rfLensPatternSection } from '../panels.js';
+import { absorbRow, coatingRows, coatingSelect, mountSection, rfLensPatternSection } from '../panels.js';
 import { RF_MAT } from '../../core/rf.js';
 import { clipNote } from '../heavy.js';
 import {
@@ -93,7 +93,8 @@ function glassSelect(el, i, bare) {
   return bare ? selectBox(opts, get, set, { aria: bare }) : selectField('Glass', opts, get, set);
 }
 /* its focal length, typed: every face's radius scaled by one factor (found by the secant method on the paraxial EFL,
-   thickness kept), so the lens keeps its form; a flat face stays flat */
+   thickness kept), so the lens keeps its form (with a focal length of
+   the other sign, turned inside out: convex faces concave); a flat face stays flat */
 export function setLensFocal(el, f, nm) {
   // the lens scaled in power by 1/k, keeping its form: each radius times k, an aspheric term A(2j+4) over k^(2j+3), a
   // diffractive phase term (ρ^(2j+2)) over k^(2j+1); its thickness, conics and glass stay
@@ -106,10 +107,13 @@ export function setLensFocal(el, f, nm) {
   });
   const efl = k => { put(k); return paraxial(el, nm).efl; };
   if (!(isFinite(f) && f !== 0) || !lensScalable(el)) return false;
-  let k0 = 1, f0 = efl(1), k1 = f / f0, f1 = efl(k1);
+  // (a focal length of the other sign: every face turned the other way, its curve and its terms with it)
+  let k0 = 1, f0 = efl(1), turned = 1;
+  if (f0 * f < 0) { turned = k0 = -1; f0 = efl(-1); if (!(f0 * f > 0)) { put(1); return false; } }
+  let k1 = k0 * f / f0, f1 = efl(k1);
   for (let it = 0; it < 30 && isFinite(f1) && Math.abs(f1 - f) > 1e-9 * Math.abs(f); it++) {
     const k2 = k1 + (f - f1) * (k1 - k0) / ((f1 - f0) || 1e-30);
-    if (!isFinite(k2) || k2 <= 0) break;
+    if (!isFinite(k2) || k2 * turned <= 0) break;
     k0 = k1; f0 = f1; k1 = k2; f1 = efl(k1);
   }
   if (!isFinite(f1) || Math.abs(f1 - f) > 1e-4 * Math.abs(f)) { put(1); return false; }
@@ -125,15 +129,18 @@ const lensNm = () => { const s0 = project.elements.find(e => e.type === 'source'
 function focalRow(el) {
   const id = 'rtf' + (setFid(fid + 1)), nm = lensNm();
   const inp = numInput(id, () => { const v = paraxial(el, nm).efl; return isFinite(v) ? +v.toPrecision(6) : ''; }, v => {
-    const R0 = el.surfaces.map(q => q.R), keep = JSON.stringify(el.surfaces);
+    const tight = curvedFaces(el).map(faceTight), keep = JSON.stringify(el.surfaces);
+    const G0 = el.gaps.slice(), was = paraxial(el, nm).efl;
     if (!setLensFocal(el, v, nm)) return 'That focal length cannot be reached by scaling its faces';
+    // (a diverging lens made to converge is thick at its middle, thin at its edge: made thicker where its faces would cross)
+    if (was * v < 0) for (let i = 0, x; i < 12 && (x = facesCross(el, elementSurfaces(el))); i++) { el.gaps[x[0]] = +(el.gaps[x[0]] - x[1] + 1.5).toFixed(2); if (!setLensFocal(el, v, nm)) break; }
     // (nor by faces scaled too tight to reach its edge: the lens as it was)
-    if (el.surfaces.some((q, j) => q.R !== R0[j] && radiusRefused(q.R, q.semi || el.diameter / 2, q.k))) {
-      JSON.parse(keep).forEach((q, j) => Object.assign(el.surfaces[j], q));
+    if (curvedFaces(el).some((f, j) => faceTight(f) > Math.max(1, tight[j]) * (1 + 1e-9))) {
+      JSON.parse(keep).forEach((q, j) => Object.assign(el.surfaces[j], q)); el.gaps = G0;
       return 'That focal length needs faces too curved to reach the lens\u2019s edge';
     }
   }, { commit: true, placeholder: 'none', near: true });
-  return h('div', { class: 'rt-f wide', title: 'Its effective focal length at ' + nm + ' nm (the bench\u2019s first source). Type one to have it: every face\u2019s radius (with its aspheric and diffractive terms) is scaled together, so it keeps its form; its thickness stays.' },
+  return h('div', { class: 'rt-f wide', title: 'Its effective focal length at ' + nm + ' nm (the bench\u2019s first source). Type one to have it: every face\u2019s radius (with its aspheric and diffractive terms) is scaled together, so it keeps its form (a negative one turns convex faces concave); its thickness stays, unless its faces would cross once turned to converge.' },
     h('label', { for: id }, 'Focal length (mm)'), inp);
 }
 /* which way the strongest light reaching a lens goes through it as traced: 1 by its first face, -1 by its last (the lens
@@ -289,7 +296,7 @@ function lensPanel(el) {
     const gn = glassNote(m); if (gn) mrows.append(gn);
     if (m.glass === 'custom') mrows.append(param('Index n', el, `materials.${i}.n`, { wide: true }));
     if (unknownGlass(m)) mrows.append(unknownGlassNote(m));
-    if (m.glass !== 'AIR') mrows.append(param('Absorption (per mm)', el, `materials.${i}.abs`, { wide: true }));
+    if (m.glass !== 'AIR') mrows.append(absorbRow(el, `materials.${i}.abs`, m));
     // a graded lens's glass: its index's terms in r from the axis, those it has and one more to add
     if (el.graded && m.glass !== 'AIR') {
       const G = m.grad || [], unit = ['mm⁻²', 'mm⁻⁴', 'mm⁻⁶'];
@@ -323,7 +330,7 @@ function lensPanel(el) {
   };
   for (let i = 0; i < N; i++) {
     const s = el.surfaces[i], c = s.coat || { mode: 'bare' };
-    const R = paramCell('Radius of face ' + (i + 1) + ' (mm)', el, `surfaces.${i}.R`, { blank: null, placeholder: 'flat', prefix: 'R' + (i + 1), check: v => radiusRefused(v, s.semi || el.diameter / 2, s.k) });
+    const R = paramCell('Radius of face ' + (i + 1) + ' (mm)', el, `surfaces.${i}.R`, { blank: null, placeholder: 'flat', prefix: 'R' + (i + 1) });
     rIn[i] = R.inp;
     const rCell = h('div', { class: 'rt-facer' + (R.sw ? ' swept' : '') }, R.inp, R.toggle || null);
     const more = [];

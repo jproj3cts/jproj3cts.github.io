@@ -250,6 +250,15 @@ test('every example meets its own Make it limits, so its coating specification s
     assert.deepEqual(miss.map(r => r.label), [], slug + ' misses ' + miss.map(r => r.label + ' ' + r.design.toFixed(2) + ' vs ' + r.value).join(', '));
   }
 });
+test('what the substrate takes in 10 mm, by its maker’s transmission table; none held past it, or for a crystal', () => {
+  // Ohara's S-LAH64: 0.972 in 10 mm at 400 nm; Schott's N-BK7: 0.992 in 25 mm
+  assert.ok(Math.abs(F.subAbsorbed({ glass: 'S-LAH64' }, 400) - 0.028) < 1e-6);
+  assert.ok(Math.abs(F.subAbsorbed({ glass: 'N-BK7' }, 400) - (1 - 0.992 ** 0.4)) < 1e-9);
+  assert.equal(F.subAbsorbed({ glass: 'N-BK7' }, 3000), null);
+  assert.equal(F.subAbsorbed({ glass: 'CaF2' }, 550), null);
+  assert.equal(F.subAbsorbed({ n: 1.5 }, 550), null);
+  assert.deepEqual(F.subTransRange({ glass: 'N-BK7' }), [300, 2500]);
+});
 test('a substrate from the makers’ catalogues: kept by name, its index the catalogue’s, a band outside its formula’s range said', () => {
   const f = F.normFilm({ spec: { sub: { glass: 'J-LASF016' }, lo: 450, hi: 650 } });
   assert.deepEqual(f.spec.sub, { glass: 'J-LASF016' }, 'a Hikari glass is kept');

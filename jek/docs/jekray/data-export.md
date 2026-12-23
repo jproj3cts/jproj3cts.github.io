@@ -40,7 +40,7 @@ One table, a row for each reading of every screen, photodetector, spectrometer, 
 
 In the diffracted field a screen has rows of both kinds: its spot, power and beam radius are read from the Gaussian beams, its Strehl ratio, FWHM and energy radii from the field. The two give different sizes for the same light, so compare rows with the same `read from`.
 
-A screen gives its rays (count, the share of its sources' light, centroid, RMS spot, full width, optical path, wavefront error, Stokes parameters), the Gaussian beam arriving (radius, wavefront radius, waist, Rayleigh range) and its diffracted field's figures (Strehl ratio, FWHM, the radii holding 50% and 80% of the energy, MTF 50%). A photodetector gives its power (mW), photocurrent (mA), output (V), noise and signal to noise; a receiving horn its power into its mode, coupling, output, noise floor and link budget; a spectrometer its peak and width (nm), resolution, power and counts; an RF lens or mirror fed by a horn its gain and directivity (dBi), beamwidths (°), sidelobe (dB) and efficiencies.
+A screen gives its rays (count, the share of its sources' light, centroid, RMS spot, width (*Full width* from rays, *Width (1/e²)* from beams), optical path, wavefront error, Stokes parameters), the Gaussian beam arriving (radius, wavefront radius, waist, Rayleigh range) and its diffracted field's figures (Strehl ratio, FWHM, the radii holding 50% and 80% of the energy, MTF 50%). A photodetector gives its power (mW), photocurrent (mA), output (V), noise and signal to noise; a receiving horn its power into its mode, coupling, output, noise floor and link budget; a spectrometer its peak and width (nm), resolution, power and counts; an RF lens or mirror fed by a horn its gain and directivity (dBi), beamwidths (°), sidelobe (dB) and efficiencies.
 
 ### Plots
 
@@ -186,11 +186,11 @@ The options:
 | Length, or From step and To step | How long, or which steps |
 | Format | WebM or MP4, encoded by the browser (MP4 is offered only where it can); GIF |
 | Width, Scale | The clip's width in pixels, at 1× or 2× (a 960 px clip at 2× is 1920 pixels wide); the height follows the view's shape |
-| Frame rate | Frames a second; each frame of a sweep is shown for 1/frame-rate seconds, however long the step took to work out |
+| Frame rate | Frames a second. For a sweep it starts at the sweep’s own steps a second (its steps a cycle × its Hz, 60 at the most, 50 for a GIF), so the clip plays as the bench does; type another to play it slower or faster, and the window says how long the clip lasts and how long the bench takes. Each frame of a sweep is shown for 1/frame-rate seconds, however long the step took to work out |
 | The sweep's step label | A line at the foot of each frame naming each swept setting, its value and, for a sweep, the step |
 | The readouts | The readout of the part whose panel is open (or the bench's), at the top of each frame |
 
-While it records, a bar at the foot of the page counts the frames. **Stop** ends the recording and saves the frames recorded so far, once the frame being drawn is done.
+While it records, a bar at the foot of the page counts the frames. **Stop** ends the recording, once the frame being drawn is done, and asks whether to **Save the clip so far** or **Discard** it. Escape saves it.
 
 Recording changes nothing on the bench. A sweep recorded steps through the very steps the play does, so each frame is the trace, field and light the sweep keeps for that step. Afterwards every swept setting, the sweep's clock and what was playing are as they were, and **Undo** has no new step.
 

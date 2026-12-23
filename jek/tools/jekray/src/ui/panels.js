@@ -1,9 +1,10 @@
+import { reachRefused } from '../core/geometry.js';
 import { benchName } from '../state/tabs.js';
 import { clamp } from '../core/constants.js';
 import { makeAssemblyRow } from './assembly.js';
 import { fmtDbm, fmtFs, fmtFs2, fmtFs3, fmtHz, fmtJ, fmtLen, fmtMw, fmtNum, fmtW, fmtWl } from '../core/format.js';
 import { wavelengthColour } from '../core/colour.js';
-import { glassKey, matLabel, refIndex } from '../core/glass.js';
+import { absorbRange, glassKey, matLabel, refIndex } from '../core/glass.js';
 import { ATOMS, ATOM_ISO, C_SI, KB } from '../core/cells.js';
 import { TRAP_ATOMS, atomLines, particleOf, trapFLabel } from '../core/traps.js';
 import { MU_B } from '../core/zeeman.js';
@@ -32,16 +33,16 @@ import { snapVal } from './pointer.js';
 import { CONNS, FIBRE_N, netPower, pkey, portName, portsOf } from '../engines/fibre.js';
 import { signalSection } from './instruments.js';
 import { refNm } from './optimise.js';
-import { helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, param, propTable, radiusRefused, renderPanel, selectBox, selectField, setFid, syncPanel, vs, wavelengthLimit } from './panel.js';
+import { helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, param, propTable, renderPanel, selectBox, selectField, setFid, syncPanel, vs, wavelengthLimit } from './panel.js';
 import { h } from './dom.js';
 import {
-  askForGlass, askForMaterial, axisFont, diffractionSection, drawAxes, glassNote, materialOptions, pickMaterial, plotArea,
+  askForGlass, askForMaterial, axisFont, axisUnit, diffractionSection, drawAxes, glassNote, materialOptions, pickMaterial, plotArea,
   plotCsv, plotFrame, plotSaveRow, plotZoom, removeSweeps, unknownGlass, unknownGlassNote,
   updateSyncButtons, zoomControls, zoomRange
 } from './plots.js';
 import { aberCache, aberSource, aberrations, diffractionLater } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
-import { screenStats, trapReport } from '../engines/screen-stats.js';
+import { lampRays, screenStats, trapReport } from '../engines/screen-stats.js';
 import { beamsSaid, particleTrapLater, scatterSection } from './scatter.js';
 import { scatterPrep } from '../engines/scatter.js';
 import { alignEls, changed, duplicateSel, lockedSays, moveToTab, removeEls, rotateEls, setLocked, zoomToSelection } from './actions.js';
@@ -127,7 +128,7 @@ export function pulseSection(el) {
       if (R.parts.length === 1) rows.push(['Energy a pulse', fmtJ(R.parts[0].energy)]);
       for (const b of R.branches) {
         const who = many ? 'Pulse ' + b.n + ' ' : '';
-        rows.push(many ? ['Pulse ' + b.n + ' (' + (+(100 * b.share).toPrecision(3)) + '%)', fmtFs(b.arrive) + ' after the first'] : ['Delay', fmtFs(b.GD)]);
+        rows.push(many ? ['Pulse ' + b.n + ' (' + (+(100 * b.share).toPrecision(3)) + '%' + (b.half ? ', the ' + b.half + ' half' : '') + ')', fmtFs(b.arrive) + ' after the first'] : ['Delay', fmtFs(b.GD)]);
         rows.push([who + 'GDD', fmtFs2(b.GDD)], [who + 'TOD', fmtFs3(b.TOD)]);
         if (!b.shown) rows.push(['', (many ? 'Pulse ' + b.n : 'It') + ' is not in the plot: too far off.']);
         const sig3 = (v, eps) => Math.abs(v) < eps ? '0' : String(+v.toPrecision(3));
@@ -310,7 +311,7 @@ export function screenParams(el) {
       if (v === 'curved') el.R = vs(el).lastR || -100;
       else { if (el.R) vs(el).lastR = el.R; el.R = null; }
     }));
-  if (el.R) srows.append(param('Radius (mm)', el, 'R', { wide: true, check: v => radiusRefused(v, el.length / 2) }));
+  if (el.R) srows.append(param('Radius (mm)', el, 'R', { wide: true }));
   srows.append(param('Width (mm)', el, 'length'));
   srows.append(h('label', { class: 'rt-check wide' }, stop, 'Stop the rays it records'));
   // its diffraction pattern on its face, in the 3D view
@@ -330,7 +331,7 @@ export function screenParams(el) {
     panel.append(h('div', { class: 'rt-rows' }, param('Decay time (s)', el, 'decay'), h('div', { class: 'rt-f' }, h('label', { for: cid }, 'Glow colour'), ci)));
     panel.append(h('p', null, 'Its face glows where the light lands and fades after the light moves on, to 1/e in the decay time, leaving a trail: from the rays, or from the diffracted field when the bench shows it. In 3D the glow is on its face.'));
   }
-  panel.append(h('p', { style: 'margin-top:0.6rem' }, 'The screen records rays arriving on its ticked face; rays reaching it from behind pass straight through. Untick the box to sample a beam without blocking it, which is how to measure a cavity. Its length is how far it reaches across the bench, which sets what it catches and the span of its plots.' +
+  panel.append(h('p', { style: 'margin-top:0.6rem' }, 'The screen records rays arriving on its ticked face, and with the box ticked stops them there; its back stops light too, and records none. Untick the box to sample a beam without blocking it, which is how to measure a cavity: light then passes from either side. Its length is how far it reaches across the bench, which sets what it catches and the span of its plots.' +
     (el.R ? ' The radius curves it: negative puts the centre of curvature on the side the light comes from (a retina, or a surface curved round a focus so every point is the same distance from it), positive bulges towards the light (a curved image field).' : ' Make it curved for a retina, a curved image field or a surface the same distance from a focus all round.')));
   panel.append(h('div', { class: 'rt-readout', 'data-readout': 'screen' }));
   panel.append(h('div', { class: 'rt-actions' },
@@ -531,7 +532,8 @@ function drawRayPlot(cv, note, el) {
     // where each ray lands on the face, across it and up it (up is the beam height on a 2D bench)
     pts = all.map(t => [t.y, t.z || 0, t]); xl = 'across (mm)'; yl = 'up (mm)'; sx = { kind: 'len', title: 'across' }; sy = { kind: 'len', title: 'up' };
   } else if (vs(el).rayView === 'power') {
-    pts = all.map(t => [t.y, t.w, t]); yl = 'power per ray'; sy.title = 'power per ray';
+    const mw = lampRays(el), some = mw.some(t => t.w > 0);       // (in mW, what its source sends out shared among its rays)
+    pts = all.map((t, i) => [t.y, some ? mw[i].w : t.w, t]); yl = 'power per ray' + (some ? ' (mW)' : ''); sy.title = 'power per ray' + (some ? ', mW' : '');
   } else if (vs(el).rayView === 'phase') {
     pts = all.map(t => [t.y, ((t.opl / ((t.nm || st.nm) * 1e-6)) % 1 + 1) % 1, t]); yl = 'phase (waves, wrapped)'; sy.title = 'phase, waves (wrapped)';
   } else if (vs(el).rayView === 'wave') {
@@ -571,7 +573,9 @@ function drawRayPlot(cv, note, el) {
   c.restore();
   drawAxes(c, A, [xa, xb], [ya, yb], sx, sy);
   updateSyncButtons();
-  note.textContent = yl + ' against ' + xl + ', ' + pts.length + ' rays' +
+  // (the words give a length in the unit its axis is in; the CSV keeps to mm)
+  const inUnit = (t, s, a, b) => (s.kind === 'len' ? t.replace(/\(mm\)$/, '(' + axisUnit('len', a, b) + ')') : t);
+  note.textContent = inUnit(yl, sy, ya, yb) + ' against ' + inUnit(xl, sx, xa, xb) + ', ' + pts.length + ' rays' +
     (st.mixed && vs(el).rayView === 'wave' ? ', ' + (+st.nm.toPrecision(6)) + ' nm only' : '') + '.' +
     (vs(el).rayView === 'spot' ? (all.some(t => t.z) ? ' Every ray is traced exactly in 3D, up and down as across, so the spot shows the aberrations as they are.'
       : ' Every ray lands at the beam height: give a source a pattern across the beam (a cross, a grid or hexapolar rings, with the 3D view on) to spread them up and down.') : '');
@@ -778,6 +782,13 @@ function coatPath(el, holder) {
   return 'coat';
 }
 
+/* a glass's absorption: its own number, or (blank) what its maker's transmission table gives at each wavelength */
+export function absorbRow(el, path, m) {
+  const maker = !!absorbRange(Object.assign({}, m, { abs: 0 })), k = m.table && m.table.k && m.table.k.some(v => v > 0);
+  const row = param('Absorption (per mm)', el, path, { wide: true, blank: 0, fmt: v => (v > 0 ? fmtNum(v) : ''), placeholder: k || maker ? 'table' : 'none' });
+  row.title = 'The share of the power the glass takes per mm (Beer and Lambert\u2019s law). ' + (k ? 'Its measured table\u2019s k gives it.' : maker ? 'Blank: from its maker\u2019s transmission table, at each wavelength.' : 'Blank: none, as no transmission table is held for it.');
+  return row;
+}
 export function materialRows(el) {
   const m = el.material;
   const rows = h('div', { class: 'rt-rows', style: 'margin-top:0.6rem' },
@@ -790,7 +801,7 @@ export function materialRows(el) {
   const gn = glassNote(m); if (gn) rows.append(gn);
   if (m.glass === 'custom') rows.append(param('Index n', el, 'material.n'));
   if (unknownGlass(m)) rows.append(unknownGlassNote(m));
-  rows.append(param('Absorption (per mm)', el, 'material.abs', { wide: true }));
+  rows.append(absorbRow(el, 'material.abs', m));
   return rows;
 }
 /* where a glass block came from (its index at the light's wavelengths is in its readout) */
@@ -1102,7 +1113,7 @@ function sharedFields(list) {
     if ((key === 'z' || key === 'tip') && list.some(e => ['fcomp', 'elec', 'pic', 'draw', 'link'].includes(e.type))) continue;   // a height in 3D: free-space parts only
     const id = 'multi-' + key;
     const get = () => { const v = list.map(e => getPath(e, key)); return v.every(x => Math.abs(x - v[0]) < 1e-9) ? v[0] : null; };
-    const inp = numInput(id, get, v => { const no = pose && lockedSays(list); if (no) return no; for (const e of list) if (!(pose && e.locked)) setParam(e, key, v); },
+    const inp = numInput(id, get, v => { const no = (pose && lockedSays(list)) || list.map(e => reachRefused(e, key, v)).find(Boolean); if (no) return no; for (const e of list) if (!(pose && e.locked)) setParam(e, key, v); },
       { commit: true, fmt: v => v === null ? '' : fmtNum(v), placeholder: 'mixed', turn: pose && key !== 'z', limit: key === 'wavelength' ? wavelengthLimit : null });
     rows.push(h('div', { class: 'rt-f' }, h('div', { class: 'rt-lab' }, h('label', { for: id }, label)), inp));
   }

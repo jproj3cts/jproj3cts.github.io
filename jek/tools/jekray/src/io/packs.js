@@ -14,6 +14,7 @@ import { clipIcon, palOf } from '../ui/part-icon.js';
 import { startTour } from '../ui/tours.js';
 import { modConfirmText, modPrepare, modsSync } from './mods.js';
 import { track } from './usage.js';
+import { saveBench, savesToCloud } from './cloud.js';
 import { accountGate } from '../ui/pro.js';
 import { packDecide, packKeyFor, packTrustHelp, packTrustLabel, packVerify } from '../core/packsig.js';
 import { API_BASE, account, api } from './account.js';
@@ -603,6 +604,7 @@ export function wirePacks() {
   // the experimental features' box opens from the Settings menu, which closes as it does
   document.getElementById('btnExp').addEventListener('click', () => { document.getElementById('settingsMenu').hidden = true; document.getElementById('btnSettings').setAttribute('aria-expanded', 'false'); });
 
-  document.getElementById('btnSave').addEventListener('click', saveFile);
+  document.getElementById('btnSave').addEventListener('click', () => { track(savesToCloud() ? 'cloud' : 'save', savesToCloud() ? 'save' : 'file'); saveBench(); });
+  document.getElementById('btnSaveFile').addEventListener('click', saveFile);
 
 }

@@ -5,7 +5,8 @@ import { V, deg, nextName, project, uid } from '../state/project.js';
 import { isOpticUid, normElement, opticUid } from '../state/elements.js';
 import { benchToSave } from '../ui/sweeps.js';
 import { setSelection } from '../ui/render.js';
-import { changed, toast } from '../ui/actions.js';
+import { traceScene } from '../engines/trace.js';
+import { changed, designStandsClear, showAll, toast } from '../ui/actions.js';
 import { checkpoint } from '../ui/tabs.js';
 import { asmMoveTo, asmPlace, draftAssembly, makeAssembly, newLensDesign } from '../ui/assembly.js';
 import { asmBenchLight, closeLensDesign, lensDesignAsm, lensDesignOpen, openLensDesign, placeOnBench } from '../ui/lens-workspace.js';
@@ -94,6 +95,17 @@ export function placeDesign(data, src, opts) {
     design: remapDesign(D.rec.design, map), lock: true, src })], made);
   project.assemblies = (project.assemblies || []).filter(a => a.id !== gid).concat([asm]);
   asmMoveTo(asm, opts.at || { x: Math.round(V().cx), y: Math.round(V().cy) });
+  return asm;
+}
+/* and with light (horns) for it, in clear space: over the parts and the light already there, moved to the nearest place without */
+function placeLit(K, data, src) {
+  traceScene();                          // (a page just opened by the hand-over has not drawn its light yet)
+  const was = new Set(project.elements.map(e => e.id)), asm = placeDesign(data, src);
+  K.lit(asm);
+  const at = asmPlace(asm), a = at ? at.angle * deg : 0;
+  const made = project.elements.filter(e => !was.has(e.id));
+  designStandsClear(made, at && [Math.cos(a), Math.sin(a)]);
+  showAll(made);
   return asm;
 }
 /* parts opened to design that are no assembly on the bench yet: by the design's uid, their ids and the record they would
@@ -260,8 +272,7 @@ function designPlaceHanded(K) {
   if (draft) { checkpoint(); there = draftOn(draft); there.src = v.src; changed(true); }
   if (there) { setSelection(asmMembers(there)); toast(there.name + ' is on this bench already, and follows the design as it changes'); return; }
   try {
-    const asm = placeDesign(v.content, v.src && isOpticUid(v.src.uid) ? v.src : null);
-    K.lit(asm);
+    const asm = placeLit(K, v.content, v.src && isOpticUid(v.src.uid) ? v.src : null);
     setSelection(asmMembers(asm));
     changed(true);
     track('designer', K.key + '.place');
@@ -277,8 +288,8 @@ export function placeDesignFile(data, label) {
     toast(label + ' is ' + (K.key === 'rfd' ? 'an RF design' : 'an optical design') + ': put on a bench in ' + K.app + ', in its own tab');
     return;
   }
-  const asm = placeDesign(data, src);
-  K.lit(asm); setSelection(asmMembers(asm)); changed(true);
+  const asm = placeLit(K, data, src);
+  setSelection(asmMembers(asm)); changed(true);
   toast('Put the design ' + label + ' on the bench, with ' + (K.key === 'rfd' ? 'its horns' : 'light for it') + '. Edit it in the ' + K.name + ': double-click it');
 }
 
@@ -360,8 +371,7 @@ export function opticPageSetup() {
     const wm = document.querySelector('.rt-title .jek-wm'); if (wm) wm.innerHTML = 'JEK<b>rf</b>';
     const ab = document.querySelector('.rt-title a'); if (ab) { ab.href = '/jek/docs/jekray/rf/'; ab.title = 'About JEKrf: its pages in the docs'; }
     say('#btnOpen', 'Open a .jekrf file…', 'A JEKrf bench, a JEKray bench to carry on here as a JEKrf one, or an RF design (.rfd)');
-    say('#fileMenu [data-click="btnSave"]', 'Save as .jekrf');
-    const save = document.getElementById('btnSave'); if (save) save.title = 'Save the bench as a .jekrf file (Ctrl+S)';
+    say('#btnSaveFile', 'Save as .jekrf');
     const file = document.getElementById('fileJekray'); if (file) file.accept = '.jekrf,.jekray,.rfd,application/json';
     const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'Everything on this bench will be cleared, on every tab. Save it as a .jekrf file first if you want to keep it. You can still undo this.';
     // the optical designers and JEKfilm are JEKray's; share links (short ones open in JEKray for now) are to come
@@ -372,11 +382,10 @@ export function opticPageSetup() {
   document.title = K.name + ' | ' + K.app;
   say('#btnNew', K.key === 'rfd' ? 'New RF design' : 'New design');
   say('#btnOpen', 'Open a ' + K.ext + ' file…');
-  say('#fileMenu [data-click="btnSave"]', 'Save as ' + K.ext);
+  say('#btnSaveFile', 'Save as ' + K.ext);
   say('#btnCloudList', 'My designs on JEKsuite…', 'Every design and bench in the cloud, on JEKsuite (in its own tab)');
   say('#btnCloudHist', 'History of this design…');
   say('#btnCloudFork', 'Fork this design…', 'Carry on in a new cloud design, leaving this one as it is');
-  const save = document.getElementById('btnSave'); if (save) save.title = 'Save the design as a ' + K.ext + ' file (Ctrl+S)';
   const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';
   const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current design will be cleared. Save it as a ' + K.ext + ' file first if you want to keep it. You can still undo this.';
   const nh = document.querySelector('#newDialog h2'); if (nh) nh.textContent = 'Start a new design?';

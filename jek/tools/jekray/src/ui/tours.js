@@ -11,19 +11,19 @@ import { drag, snapVal } from './pointer.js';
 import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
-  GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricWhy, scanBench,
+  GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy, scanBench,
   metricRaw, metricRead, metricText, metricsOf, monteCarloGen, plotGone, optimiseGen, runStudy, scanGen, scanValue, sensitivityGen, studyJob
 } from './optimise.js';
-import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, swUnit, sweepsPref } from './sweeps-window.js';
+import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
-import { boxNote, limitText, mainPanel, phoneSheet, readEntry, refusalText, renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
+import { boxNote, limitText, mainPanel, naming, panelsToggle, phoneSheet, readEntry, refusalText, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
 import { designPro } from './pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
 import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots.js';
 import { screenStats } from '../engines/screen-stats.js';
 import { STUDIES, keepStudy, studiesNew, studiesOf } from '../engines/data-export.js';
-import { changed, fitView, saveFile, suppressEls, toast, updateUndoButtons } from './actions.js';
+import { changed, fitView, suppressEls, toast, updateUndoButtons } from './actions.js';
 import { addBench, checkpoint, redo, renderBenchTabs, undo } from './tabs.js';
 import { exportLayout } from '../io/layout.js';
 import { openJekray, openProjectData } from '../io/open.js';
@@ -34,7 +34,7 @@ import { assignPalette, expMenuShown, importStl, palette } from './experimental.
 import { importStep } from '../io/step.js';
 import { layoutPalette } from './rail.js';
 import { packInstallText } from '../io/packs.js';
-import { saver } from '../io/cloud.js';
+import { saveBench, saver } from '../io/cloud.js';
 import { keepSnapshot, scheduleSave } from '../io/autosave.js';
 import { hideWelcome } from './news.js';
 import { track } from '../io/usage.js';
@@ -189,8 +189,8 @@ function tourShow() {
     ? [tour.name === 'focus' ? h('button', { class: 'rt-btn', type: 'button', onclick: () => startTour('michelson') }, 'Michelson tour')
         : tour.name === 'michelson' ? h('button', { class: 'rt-btn', type: 'button', onclick: () => startTour('periscope') }, 'Periscope tour, in 3D') : null,
        h('button', { class: 'rt-btn', type: 'button', onclick: () => { endTour(); openGallery(); } }, 'Examples'),
-       // the bench made, kept as a file; signed out, the save note may follow (once a week at most)
-       h('button', { class: 'rt-btn', type: 'button', onclick: () => { if (out) track('prompt', 'tour.file'); endTour(); saveFile(); } }, 'Save this bench'),
+       // the bench made, kept (in the cloud with JEKrayPro, else as a file); signed out, the save note may follow (once a week at most)
+       h('button', { class: 'rt-btn', type: 'button', onclick: () => { if (out) track('prompt', 'tour.file'); endTour(); saveBench(); } }, 'Save this bench'),
        h('button', { class: 'rt-btn primary', type: 'button', onclick: endTour }, 'Done')]
     : [h('button', { class: 'rt-btn', type: 'button', onclick: endTour }, 'End tour'),
        i > 0 ? h('button', { class: 'rt-btn', type: 'button', onclick: () => { tour.i--; tourShow(); } }, 'Back') : null,
@@ -329,7 +329,7 @@ function fillMetrics(targetSel, metricSel, famSel) {
   if (!fams.some(([f]) => f === famSel.dataset.fam && !why.get(f))) famSel.dataset.fam = (fams.find(([f]) => !why.get(f)) || fams[0] || [''])[0];
   for (const [f, label] of fams) famSel.append(option(f, label, why.get(f)));
   famSel.value = famSel.dataset.fam;
-  for (const m of all) if (m.fam === famSel.dataset.fam) metricSel.append(option(m.key, m.label, metricWhy(el, m)));
+  for (const m of all) if (m.fam === famSel.dataset.fam) metricSel.append(option(m.key, metricName(m.key, el), metricWhy(el, m)));
   const left = [...metricSel.options].filter(o => !o.disabled);
   metricSel.value = left.some(o => o.value === had) ? had : left.length ? left[0].value : '';
 }
@@ -384,7 +384,7 @@ export function wireTours() {
 
   document.getElementById('btnExportZmx').addEventListener('click', exportZmx);
 
-  document.getElementById('btnShowPanel').addEventListener('click', () => { setPanelClosed(false); renderPanel(); requestRender(); });
+  document.getElementById('btnShowPanel').addEventListener('click', panelsToggle);
   document.getElementById('btnRayLook').addEventListener('click', showRayLook);
   wireBenchSettings();
   expMenuShown();
@@ -439,7 +439,7 @@ export function wireTours() {
         project.library = project.library || [];
         if (!project.library.some(m => m.glass === name)) project.library.push(mat);
         checkpoint();
-        if (materialWanted) materialWanted(normMat(mat));
+        if (materialWanted) naming(() => materialWanted(normMat(mat)));
         setMaterialWanted(null);
         dlg.close();
         paste.value = ''; nameIn.value = '';
@@ -496,7 +496,7 @@ export function wireTours() {
       varsBox.replaceChildren();
       for (const [el, path] of allSweeps()) {
         const cb = h('input', { type: 'checkbox', checked: !off.has(el.id + '|' + path), 'data-k': el.id + '|' + path });
-        const sw = el.sweeps[path], name = el.name + ': ' + settingName(el, path);
+        const sw = el.sweeps[path], name = sweptPart(el) + ': ' + settingName(el, path);
         const pm = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-tolpm', 'aria-label': name + ': spread, ±', placeholder: (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)),
           value: sw.tol > 0 ? String(sw.tol) : '', title: 'The spread: ± about the setting\u2019s value. Blank: its From\u2013To range' });
         pm.addEventListener('change', () => {
@@ -550,7 +550,7 @@ export function wireTours() {
       sens.replaceChildren();
       hist.style.display = 'block';
       drawHistogram(hist, samples, key);
-      result.textContent = n + ' trials of ' + metricByKey(key).label.toLowerCase() + '. Nominal ' + metricText(key, nominal) +
+      result.textContent = n + ' trials of ' + (S.metric || metricName(key)).toLowerCase() + '. Nominal ' + metricText(key, nominal) +
         '; mean ' + metricText(key, mean) + ', sigma ' + metricText(key, sd) +
         '; median ' + metricText(key, pick(0.5)) + ', 90% within ' + metricText(key, pick(0.9)) +
         ', worst ' + metricText(key, samples[n - 1]) + '.' + readSaid(S);
@@ -579,7 +579,7 @@ export function wireTours() {
       if (!vars.length || !target || !key) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
       const read = metricRead([[target, key]]);
       run(sensitivityGen(vars, target, key, true), 'Sensitivity', vars.length, '', S => {
-        keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss, key, read,
+        keepStudy('sensitivity', { target: target.name, metric: metricName(key, target) || key, base: S.base, rss: S.rss, key, read,
           rows: S.rows.map(r => ({ part: r.el.name, path: r.path, name: settingName(r.el, r.path), lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
         shown = STUDIES.sensitivity; showSens();
       });
@@ -596,7 +596,7 @@ export function wireTours() {
       const read = metricRead([[target, key]]);
       run(monteCarloGen(vars, target, key, trials, dist), 'Tolerance study', trials, 'trials', ({ samples, nominal }) => {
         if (!samples.length) { result.textContent = 'No trial produced a reading there.'; return; }
-        keepStudy('tolerance', { target: target.name, metric: (metricByKey(key) || {}).label || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', key, read, samples: samples.slice() });
+        keepStudy('tolerance', { target: target.name, metric: metricName(key, target) || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', key, read, samples: samples.slice() });
         shown = STUDIES.tolerance; showTrials();
       });
     });
@@ -682,7 +682,7 @@ export function wireTours() {
         const cb = h('input', { type: 'checkbox', 'data-k': el.id + '|' + path });
         cb.checked = known ? !!ticks.get(el.id + '|' + path) : i === 0;
         const sw = el.sweeps[path];
-        varsBox.append(h('label', null, cb, el.name + ': ' + settingName(el, path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
+        varsBox.append(h('label', null, cb, sweptPart(el) + ': ' + settingName(el, path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
       });
       termsBox.replaceChildren();
       for (const q of was.length ? was : [null]) termsBox.append(termRow(q));
@@ -711,14 +711,14 @@ export function wireTours() {
         if (r.moved) { result.textContent = 'Stopped after ' + r.evals + ' traces, as the bench was changed: its settings are as they were left. Run it again.'; return; }
         keepStudy('optimiser', { evals: r.evals, stopped: !!r.stopped, improved: !!r.improved, startMerit: r.startMerit, bestMerit: r.bestMerit,
           vars: vars.map(([el, path], i) => ({ part: el.name, path, start: r.start[i], best: r.improved ? r.best[i] : r.start[i] })),
-          terms: terms.map((q, i) => ({ target: q.target.name, metric: (metricByKey(q.key) || {}).label || q.key, goal: q.goal === 'match' ? 'match ' + q.targetVal : q.goal, start: r.raw0[i], best: r.improved ? r.rawBest[i] : r.raw0[i] })),
+          terms: terms.map((q, i) => ({ target: q.target.name, metric: metricName(q.key, q.target) || q.key, goal: q.goal === 'match' ? 'match ' + q.targetVal : q.goal, start: r.raw0[i], best: r.improved ? r.rawBest[i] : r.raw0[i] })),
           history: r.history.slice(), scan: r.scan.map(q => ({ v: q.v, raw: q.raw })) });
         scanCv.style.display = 'block';
-        if (vars.length === 1 && terms.length === 1 && r.scan.length && !r.stopped) drawScan(scanCv, r.scan, terms[0].key, r.improved ? r.best[0] : r.start[0]);
+        if (vars.length === 1 && terms.length === 1 && r.scan.length && !r.stopped) drawScan(scanCv, r.scan, terms[0].key, r.improved ? r.best[0] : r.start[0], { measure: metricName(terms[0].key, terms[0].target) });
         else drawConvergence(scanCv, r.history);
         result.textContent = (r.improved ? 'Better' : 'Nothing beat the starting settings; they are kept') + ' (' + r.evals + ' traces' + (r.stopped ? ', stopped early' : '') + ').' + readSaid({ read });
         const rows = vars.map(([el, path], i) => [el.name + ': ' + settingName(el, path), f(r.start[i]) + (r.improved ? ' \u2192 ' + f(r.best[i]) : '')]);
-        terms.forEach((q, i) => rows.push([q.target.name + ', ' + (metricByKey(q.key) || {}).label + (q.goal === 'match' ? ' (target ' + q.targetVal + ')' : ''),
+        terms.forEach((q, i) => rows.push([q.target.name + ', ' + metricName(q.key, q.target) + (q.goal === 'match' ? ' (target ' + q.targetVal + ')' : ''),
           metricText(q.key, r.raw0[i]) + (r.improved ? ' \u2192 ' + metricText(q.key, r.rawBest[i]) : '')]));
         if (terms.length > 1) rows.push(['Merit (1 each at the start, weighted)', f(r.startMerit) + (r.improved ? ' \u2192 ' + f(r.bestMerit) : '')]);
         table.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])));
@@ -764,7 +764,7 @@ export function wireTours() {
     nBox.addEventListener('dblclick', () => nBox.select());
     SW_FILL.scan = keep => {
       const was = varSel.value;
-      varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, settingName(el, path) + ' of ' + el.name)));      // (the setting first: a closed box too narrow for both cuts the part's name)
+      varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, settingName(el, path) + ' of ' + sweptPart(el))));      // (the setting first: a closed box too narrow for both cuts the part's name)
       if ([...varSel.options].some(o => o.value === was)) varSel.value = was;
       nameVar();
       fillTargets(targetSel);
@@ -805,7 +805,7 @@ export function wireTours() {
       const fresh = shown !== S, { points: pts, key, n, range } = S, good = pts.filter(q => q.raw !== null), cut = pts.length < n;
       shown = S; shownAt = now; shownOld = behind(S);
       if (fresh || setBox.hidden) offerSets(S, good);
-      if (pts.length) { cv.style.display = 'block'; drawScan(cv, pts, key, now, { name: 'scan', x: S.setting, unit: S.unit, range }); } else plotGone(cv);
+      if (pts.length) { cv.style.display = 'block'; drawScan(cv, pts, key, now, { name: 'scan', x: S.setting, unit: S.unit, range, measure: S.metric }); } else plotGone(cv);
       cv.style.opacity = shownOld ? '0.55' : '';
       const old = shownOld && !S.moved ? 'Of the bench as it was before it was changed: scan again to read it as it is. ' : '';
       const did = (cut ? 'Stopped after ' + pts.length + ' of ' : '') + n + ' steps of ' + S.setting + (S.moved ? ', as the bench was changed' : cut ? ', which is back where it was' : '') + '. ';
@@ -850,10 +850,10 @@ export function wireTours() {
         runBtn.disabled = false;
         changed(false);
         if (studiesOf() !== own) { clearScan(); result.textContent = 'Stopped, as another bench was opened.'; return; }
-        keepStudy('scan', { id, part: el.name, path, setting: name, unit, of, range, target: target.name, targetId: target.id, key, read, metric: m.label || key, start, n, moved, points: pts.map(q => ({ ...q })) });
+        keepStudy('scan', { id, part: el.name, path, setting: name, unit, of, range, target: target.name, targetId: target.id, key, read, metric: metricName(key, target) || key, start, n, moved, points: pts.map(q => ({ ...q })) });
         showScan();
         // (drawn after each slice with the points so far, over the whole range, so its shape shows early)
-      }, { tab: 'scan', slice: q => { had = q.pts; if (had.length === drawn) return; drawn = had.length; cv.style.display = 'block'; drawScan(cv, had.slice(), key, start, { name: 'scan', x: name, unit, range }); } });
+      }, { tab: 'scan', slice: q => { had = q.pts; if (had.length === drawn) return; drawn = had.length; cv.style.display = 'block'; drawScan(cv, had.slice(), key, start, { name: 'scan', x: name, unit, range, measure: metricName(key, target) }); } });
     });
   }
 

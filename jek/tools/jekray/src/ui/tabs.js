@@ -154,7 +154,7 @@ const meshOut = (k, v) => { if (k !== 'mesh' || !v || typeof v.data !== 'string'
 /* what else a bench has besides its parts: its name, its settings, the tab on show and each tab's view. Kept (first in the
    step) by the step before another bench takes this one's place, so Undo brings back the bench whole; an ordinary step
    leaves them out, and Undo of it leaves them as they are. */
-const WHOLE = ['name', 'uid', 'snap', 'maxBounces', 'ghosts', 'light', 'library', 'cavityLock', 'notes', 'labelMm', 'labelFixed', 'labelPx', 'style', 'mods'];
+const WHOLE = ['name', 'uid', 'snap', 'maxBounces', 'ghosts', 'light', 'library', 'cavityLock', 'notes', 'labelMm', 'labelFixed', 'labelHide', 'labelPx', 'style', 'mods'];
 /* the bench's settings of its light and its grid, which every step keeps */
 const LIGHT_KEPT = ['light', 'ghosts', 'maxBounces', 'snap'];
 const wholeOf = () => ({ at: placeNow(), set: Object.fromEntries(WHOLE.filter(k => project[k] !== undefined).map(k => [k, project[k]])), tab: project.tab, views: project.benches.map(b => [b.id, b.view]) });

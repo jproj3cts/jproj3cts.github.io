@@ -1,6 +1,6 @@
 import { NLC } from './nlc.js';
 import { CATALOG } from './glass-catalog.js';
-import { catalogFind, catalogIndex, catalogRange } from './glass-cat.js';
+import { catalogFind, catalogIndex, catalogRange, glassAlpha, transRange } from './glass-cat.js';
 import { C_NM_GHZ, RF_MAT, rfTanD } from './rf.js';
 
 /* ==========================================================================
@@ -198,7 +198,19 @@ export function agfIndex(f, c, um) {
   }
   return Math.sqrt(Math.max(1, n2));
 }
-/* Absorption at a wavelength: from the measured k where there is one, else the fixed value */
+/* the glass whose maker's transmission table a material absorbs by: its own by name; a moulding glass as moulded (its
+   index the glass's own curve scaled, above) by the glass it is moulded from, the same melt. Null for what is no glass
+   by name: air, a constant index, a crystal's own index, a measured table */
+const MOULDED_FROM = { 'D-ZK3M': 'D-ZK3', 'D-ZLAF52LAM': 'D-ZLAF52LA', 'H-LAK54M': 'H-LAK54' }, transKeys = new Map();
+function transKey(mat) {
+  if (!mat || mat.table || mat.nlc || mat.bire || !mat.glass || mat.glass === 'AIR' || mat.glass === 'custom') return null;
+  let k = transKeys.get(mat.glass);
+  if (k === undefined) { k = glassKey(mat.glass); k = MOULDED_FROM[k] || k; transKeys.set(mat.glass, k); }
+  return k;
+}
+/* Absorption at a wavelength, the share of the power taken per mm (Beer and Lambert's law): from a measured table's k
+   where there is one, else the value set, else the glass's own maker's transmission table (glassAlpha). Where that
+   table holds nothing, or there is none, no value is made up: nothing is taken, and the panels say so (absorbFrom) */
 export function absorbAt(mat, nm) {
   if (!mat) return 0;
   if (mat.table && mat.table.k && mat.table.k.some(v => v > 0)) {
@@ -208,8 +220,22 @@ export function absorbAt(mat, nm) {
   if (mat.abs > 0) return mat.abs;
   // an RF dielectric by its loss tangent: power absorbed per mm, 2 pi n tan(delta) / lambda
   if (RF_MAT[mat.glass]) { const M = RF_MAT[mat.glass]; return 2 * Math.PI * M.n * rfTanD(M, C_NM_GHZ / nm) / (nm * 1e-6); }
-  return 0;
+  const key = transKey(mat);
+  return key ? glassAlpha(key, nm) || 0 : 0;
 }
+/* where a material's absorption at nm comes from, for the panels: 'set' (its own number), 'measured' (its table's k),
+   'maker' (its maker's transmission table), 'past' (outside that table's wavelengths: none held), 'none' (a glass with
+   no such table), or null where the question does not arise (air, a constant index, a crystal, an RF dielectric) */
+export function absorbFrom(mat, nm) {
+  if (!mat || typeof mat !== 'object' || mat.glass === 'AIR') return null;
+  if (mat.table) return mat.table.k && mat.table.k.some(v => v > 0) ? 'measured' : mat.abs > 0 ? 'set' : 'none';
+  if (mat.abs > 0) return 'set';
+  if (mat.glass === 'custom' || mat.nlc || mat.bire || RF_MAT[mat.glass]) return null;
+  const r = absorbRange(mat);
+  return !r ? 'none' : glassAlpha(transKey(mat), nm) === null ? 'past' : 'maker';
+}
+/* the wavelengths a glass's transmission table runs over, in nm, or null where it has none */
+export const absorbRange = mat => { const k = transKey(mat); return k ? transRange(k) : null; };
 
 export function matLabel(mat) {
   if (!mat || mat.glass === 'AIR') return 'Air';

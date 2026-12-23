@@ -78,7 +78,7 @@ test('a solid across a beam\u2019s middle no longer ends the beam: a fan\u2019s 
   // three fans split from one laser (a segmented pupil): a bar on one takes its share, and the beam goes on
   const three = [fan(0, -12), fan(1, 0), fan(2, 12)], open3 = await run(three), cut3 = await run([...three, bar(12)]);
   assert.ok(cut3.t.beams >= open3.t.beams);
-  near(cut3.c.mw / open3.c.mw, 1 - (1 - (await run([fan(0, 0), bar(0)])).c.mw / open.c.mw) / 3, 0.03, 'about a third of one fan\u2019s loss');
+  near(cut3.c.mw / open3.c.mw, 1 - (1 - (await run([fan(0, 12), bar(12)])).c.mw / (await run([fan(0, 12)])).c.mw) / 3, 0.01, 'a third of that fan\u2019s loss');
   // clear of every beam: nothing changes
   const clear = await run([fan(0, 0), bar(30)]);
   near(clear.c.mw, open.c.mw, 1e-3 * open.c.mw, 'a solid clear of the light');

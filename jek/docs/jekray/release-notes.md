@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 458 changes</p>
+<p class="note">12 October 2026, 478 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,26 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>The <b>back of a screen</b> stops light where “Stop the rays it records” is ticked, in benches you have already saved too. If a bench has gone dark behind a screen that stands in the beam to catch a reflection, untick the box on that screen.</li>
+<li><b>Glass absorbs</b> by its maker’s published transmission table, in rays, Gaussian beams and the diffracted field: 1,459 glasses from Schott, Ohara, Hoya, CDGM, Sumita and Hikari. A part’s readout gives the share absorbed, and says where no figure is held. Benches with a lot of glass read slightly less light than before.</li>
+<li>An <b>opaque object</b> cuts a Gaussian beam and the diffracted field along its whole depth, and a <b>Faraday rotator</b> has a housing, with its outer diameter a setting.</li>
+<li>In Gaussian light a <b>screen</b> gives the beam’s 1/e² width. A dark part says where the light ends, a lens or mirror says when most of the beam misses it, and an aperture’s share of an evenly lit beam says how many rays it is counted from.</li>
+<li><b>Beams</b> dim more clearly with their power, an electronic filter gives its gain and phase from its input, and an unpolarised pulse is listed once.</li>
+<li><b>Save</b> and Ctrl+S put your bench in the cloud with JEKrayPro; the file is in File › Save as .jekray. Leaving the page asks only if your work could not be kept in this browser.</li>
+<li>A <b>newer cloud version</b> saved elsewhere waits until you pause and keeps your view and panel, Undo no longer goes back past it, and an old version opens as a copy that says so.</li>
+<li><b>Share</b> shows your links first, and makes one when you press Make a link; Earlier versions is directly in the File menu.</li>
+<li>A bench saved with a <b>panel open</b> no longer comes back shifted to the side.</li>
+<li>Choose <b>Rays, Gaussian beams or Diffracted field</b> from a switch on the bench, beside 2D and 3D.</li>
+<li>A <b>part dropped on a beam</b> turns to face it, parts move in finer steps as you zoom in, and Use on a bench puts a design in clear space beside what is there.</li>
+<li><b>Names</b> such as “HeNe 633 nm” follow the value when you change it, and part names can be hidden from View › Display.</li>
+<li>Point at a <b>beam</b> to read its radius and waist, and the Bench panel says when parts overlap.</li>
+<li>One click in a <b>number</b> selects all of it, rows that changed with your edit light up briefly, F fits the 2D view, and View has one Panels item.</li>
+<li><b>Add</b> has a diverging lens and a half-wave plate, a lens takes a negative focal length, and a fibre’s mode field diameter can be typed: its NA follows.</li>
+<li><b>Sweeps</b>: a slow sweep runs at the rate you set, each row names its bench tab when there are several, a video starts at the sweep’s own rate, and Stop asks whether to keep the clip or discard it.</li>
+<li>In the <b>Optics designer</b> a new design can start from a singlet or a cemented achromatic doublet; a .zmx export carries the design’s own entrance pupil; and a cemented lens exports to STL as a closed body for each glass.</li>
+<li>A coating designed in <b>JEKfilm</b> for a face goes straight on to it, with a free account.</li>
+<li>A <b>radius</b> too tight for its face to reach its edge is refused wherever it can be set, and a file that has one says so.</li>
+<li><b>Plots</b> have numbers on both axes, each ray’s power is in mW, and the radial profile names the Airy radius.</li>
 <li>A <b>servo-locked bench</b> says which figures are with the loop closed, a scan can close the loop at each step, and drive gains have their units.</li>
 <li>A <b>particle</b>’s trap figures are read where it sits, its diameter can be swept and its scattered power scanned.</li>
 <li>The <b>command search</b> finds the parts on the bench and everyday words; a locked part refuses a typed position and says why; and the double-slit example opens on its fringes with their spacing worked out.</li>

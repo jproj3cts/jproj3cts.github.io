@@ -54,7 +54,8 @@ test('a Michelson: its two screens’ readouts, ray hits and field maps, its bea
   for (const [n, u] of [['across', 'mm'], ['up', 'mm'], ['angle from the normal', '°'], ['power', '% of its source'], ['wavelength', 'nm'], ['optical path', 'mm']]) assert.equal(colOf(H, n).unit, u, n);
   assert.ok(colOf(H, 'wavelength').values.every(v => v === 633) && colOf(H, 'source').values.every(v => v === 'Laser'));
   const pw = colOf(H, 'power').values.reduce((a, b) => a + b, 0);
-  assert.ok(Math.abs(pw - st.powerPct) < 1e-6, 'the hits’ shares add up to the screen’s');
+  // (the screen's share is given to four decimals)
+  assert.ok(Math.abs(pw - st.powerPct) < 6e-5, 'the hits’ shares add up to the screen’s');
   // the field map: square, its axes in mm, as the plot draws it
   const F = byName(Fi, 'Output port field'), U = byName(Fi, 'Output port field along');
   assert.deepEqual(F.shape, [256, 256]); assert.equal(U.unit, 'mm'); assert.equal(U.shape[0], 256);

@@ -103,6 +103,8 @@ test('each kind of surface made for one beam is made again: cuts, rings, glass i
   await open([src({ y: 2 }), lens({ tip: 8, roll: 20 }), screen]); assert.ok(crosses('tipped'));
   // a lens and a lamp's body met on their edges
   await open([src({ w0: 3 }), lens({ angle: 90 }), { type: 'source', id: 'K', name: 'K', x: 40, y: 0, angle: 0, wavelength: 550, gauss: false, lamp: true, lampD: 2, lampShape: 'sphere', rays: 1, raysSet: true }, screen]); assert.ok(crosses('on edge'));
+  // a rotator, its housing taking what its aperture does not
+  await open([src({ w0: 2 }), { type: 'faraday', id: 'F', name: 'F', x: 0, y: 0, angle: 0, length: 5, rotation: 45 }, screen]); assert.ok(crosses('a housing'));
   // an imported body: opaque over part of the beam, and clear
   await open([src(), { type: 'stl', id: 'B', name: 'B', x: 0, y: 10.4, angle: 0, mesh: box(2, 20, 20) }, screen]); assert.ok(crosses('a shadow'));
   await open([src(), { type: 'stl', id: 'B', name: 'B', x: 0, y: 0, angle: 20, mesh: box(10, 20, 20), material: { glass: 'N-BK7' } }, screen]); assert.ok(crosses('a clear body'));

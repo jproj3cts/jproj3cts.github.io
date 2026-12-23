@@ -266,6 +266,11 @@
      "meaning": "optional: nm, the wavelength the lens was designed for (an imported lens file’s primary wavelength); for the reader only, it changes nothing in the trace."
     },
     {
+     "k": "epd",
+     "def": null,
+     "meaning": "optional: mm, the entrance pupil diameter it was designed for (an imported lens file’s): the aperture written when it is exported, and a design made of it starts with; it changes nothing in the trace."
+    },
+    {
      "k": "mount",
      "def": null,
      "meaning": "optional, a made-to-order RF lens only: {\"kind\": \"flange\", \"width\": mm out from the rim, \"thick\": mm along the axis, \"holes\": bolt holes (0 to 12), \"hole\": their diameter, mm}, on the circle through the flange’s middle. Outside the lens: not traced."
@@ -939,7 +944,12 @@
     {
      "k": "length",
      "def": "5",
-     "meaning": "mm aperture."
+     "meaning": "mm: the aperture, the bore through its housing."
+    },
+    {
+     "k": "outer",
+     "def": "15",
+     "meaning": "mm: the housing’s outer diameter, at least 2 more than the aperture. It stops all light that meets it."
     },
     {
      "k": "rotation",

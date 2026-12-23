@@ -39,6 +39,7 @@ export function showDisplay() {
     tickRow('btnLightFade', 'Fade weak rays and beams', again),
     ...(look && !look.hidden ? [h('div', { style: 'margin-top:0.5rem' }, btn('btnRayLook', 'How the rays look\u2026'))] : []),
     h('h3', null, 'Names'),
+    tickRow('btnNames', 'Names on the bench', again),
     h('div', { style: 'display:flex;gap:0.5rem;margin-top:0.3rem' }, btn('btnNamesUp', 'Larger names'), btn('btnNamesDown', 'Smaller names')),
     tickRow('btnNamesFixed', 'A fixed size on screen', again),
     h('h3', null, 'The bench'),

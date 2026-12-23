@@ -92,7 +92,7 @@ export async function check(pw, base, shots) {
         && qs.T.head.startsWith('Angle|T mean') && qs.A.head.startsWith('Angle|A mean') && qs.T.on === 'T' && qs.R.on === 'R' && Math.abs(qs.R.mean + qs.T.mean + qs.A.mean - 100) < 0.01, JSON.stringify(qs));
       // Share at the top right, as the other apps have it, and in File; on a narrow screen only File's (as JEKray), and File keeps its examples
       const shareSeen = await p.evaluate(() => ({ bar: getComputedStyle(document.getElementById('btnShare')).display, menu: !!document.getElementById('btnShareMenu'), right: document.getElementById('btnShare').getBoundingClientRect().left > innerWidth / 2 }));
-      ok('Share: a button at the top right and File › Copy a share link…', shareSeen.bar !== 'none' && shareSeen.menu && shareSeen.right, JSON.stringify(shareSeen));
+      ok('Share: a button at the top right and File › Share a link…', shareSeen.bar !== 'none' && shareSeen.menu && shareSeen.right, JSON.stringify(shareSeen));
       ok('The field in the stack is not on the Design tab', !(await p.evaluate(() => !!document.getElementById('filmField'))));
       ok('A dichroic edge asks where it turns and which side passes', edge.turns && edge.passes, JSON.stringify(edge));
       await p.selectOption('select[aria-label="How the angles are judged"]', 'band'); await p.waitForTimeout(100);
@@ -132,7 +132,7 @@ export async function check(pw, base, shots) {
       const wide = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.getElementById('filmBody').scrollWidth <= document.getElementById('filmBody').clientWidth + 1);
       ok('At phone width: nothing wider than the screen', wide, 'scrolls sideways');
       const narrowFile = await p.evaluate(() => ['btnFilmExamples', 'btnShareMenu'].map(id => getComputedStyle(document.getElementById(id)).display));
-      ok('At phone width File still has Open an example… and Copy a share link…', narrowFile.every(d => d !== 'none'), JSON.stringify(narrowFile));
+      ok('At phone width File still has Open an example… and Share a link…', narrowFile.every(d => d !== 'none'), JSON.stringify(narrowFile));
       if (shots) await p.screenshot({ path: shots + '/jekfilm-phone.png', fullPage: true });
       // a coating through a link (no accounts here: the coating in the link itself) and back
       const link = await p.evaluate(async () => { const before = JSON.stringify(window.JEKfilm.film()); const h = await window.JEKfilm.shareHash(); window.JEKfilm.load({ format: 'jekfilm', version: 1, name: 'Other', layers: [] }); await window.JEKfilm.openHash(h); return { kind: h[0], same: JSON.stringify(window.JEKfilm.film()) === before, len: h.length }; });
@@ -148,8 +148,8 @@ export async function check(pw, base, shots) {
       ok('Signed out: Save as .jekfilm and Export the curves marked Free account; Optimise and Save to cloud marked Pro', marks.opt && marks.save && marks.csv && marks.cloud, JSON.stringify(marks));
       const d0 = await p.evaluate(() => window.JEKfilm.film().layers[0].d);
       await p.click('#filmOptimise'); await p.waitForTimeout(200);
-      const so = await p.evaluate(() => ({ open: !!document.querySelector('#filmSignIn[open]'), h: (document.querySelector('#filmSignIn h2') || {}).textContent, d: window.JEKfilm.film().layers[0].d }));
-      ok('Signed out: Optimise asks to sign in for JEKrayPro, and changes nothing', so.open && so.h === 'Sign in first' && so.d === d0, JSON.stringify(so));
+      const so = await p.evaluate(() => ({ open: !!document.querySelector('#filmSignIn[open]'), h: (document.querySelector('#filmSignIn h2') || {}).textContent, text: (document.querySelector('#filmSignIn') || {}).textContent, d: window.JEKfilm.film().layers[0].d }));
+      ok('Signed out: Optimise asks to sign in for JEKrayPro, and changes nothing', so.open && so.h === 'This needs JEKrayPro' && /free account does not include it/.test(so.text) && so.d === d0, JSON.stringify(so));
       await p.keyboard.press('Escape');
       await p.click('#btnFile'); await p.click('#btnExportCsv'); await p.waitForTimeout(200);
       ok('Signed out: Export the curves asks for a free account', await p.evaluate(() => (document.querySelector('#filmSignIn[open] h2') || {}).textContent === 'Exporting needs a free account'), 'no prompt');
@@ -168,7 +168,7 @@ export async function check(pw, base, shots) {
       await p.keyboard.press('Escape');
       await p.click('#btnFile'); await p.click('#btnCloudSave'); await p.waitForTimeout(300);
       const s = await p.evaluate(() => ({ h: (document.querySelector('#filmSignIn[open] h2') || {}).textContent, plans: !!document.querySelector('#filmSignIn[open] .rt-btn.primary') }));
-      ok('A free account: Save to cloud says JEKrayPro is needed, with the plans', s.h === 'JEKrayPro is needed' && s.plans, JSON.stringify(s));
+      ok('A free account: Save to cloud says JEKrayPro is needed, with the plans', s.h === 'This needs JEKrayPro' && s.plans, JSON.stringify(s));
       ok('A free account: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }
@@ -208,8 +208,11 @@ export async function check(pw, base, shots) {
       // a short link: made with JEKrayPro (/f/<id>), and opened by anyone (#s=<id>) as a copy linked to nothing
       await p.click('#btnShare');
       await p.waitForSelector('#filmShare[open]', { timeout: 3000 }).catch(() => {});
+      const opened = await p.evaluate(() => [!!document.getElementById('filmShareUrl'), !!document.getElementById('filmShareMake')]), sentYet = api.bodies.some(b => b.data);
+      ok('Opening Share makes no link', !opened[0] && opened[1] && !sentYet, JSON.stringify([opened, sentYet]));
+      await p.click('#filmShareMake'); await p.waitForSelector('#filmShareUrl', { timeout: 3000 }).catch(() => {});
       const url = await p.evaluate(() => (document.getElementById('filmShareUrl') || {}).value), posted = api.bodies.slice(-1)[0];
-      ok('Copy a share link…: a short link on /f/, holding the coating', /\/f\/ABCDEFGHJK$/.test(url || '') && posted && posted.data[0] === 'f' && posted.name === 'AR 1064', JSON.stringify([url, posted && posted.name]));
+      ok('Make a link: a short link on /f/, holding the coating', /\/f\/ABCDEFGHJK$/.test(url || '') && posted && posted.data[0] === 'f' && posted.name === 'AR 1064', JSON.stringify([url, posted && posted.name]));
       ok('JEKrayPro: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }
@@ -248,7 +251,7 @@ export async function check(pw, base, shots) {
       await p.waitForSelector('#filmFor:not([hidden])', { timeout: 8000 }).catch(() => {});
       await p.evaluate(() => { window.__said = []; const ch = new BroadcastChannel('jek-film'); ch.onmessage = e => window.__said.push(e.data); });
       const s = await p.evaluate(() => ({ f: window.JEKfilm.film(), bar: document.getElementById('filmFor').textContent, hash: location.hash }));
-      ok('#design=… from a JEKray face: the face’s glass, wavelength and stack, and a line saying which face it is for', s.f.spec.sub.glass === 'Fused silica' && s.f.spec.design === 1064 && s.f.layers.length === 1 && /For JEKray: Window, surface 1/.test(s.bar) && /Save it to the cloud/.test(s.bar) && !s.hash, JSON.stringify(s));
+      ok('#design=… from a JEKray face: the face’s glass, wavelength and stack, and a line saying which face it is for', s.f.spec.sub.glass === 'Fused silica' && s.f.spec.design === 1064 && s.f.layers.length === 1 && /For JEKray: Window, surface 1/.test(s.bar) && /save it to the cloud/.test(s.bar) && /Put it on the face/.test(s.bar) && !s.hash, JSON.stringify(s));
       await p.click('#btnFile'); await p.click('#btnCloudSave');
       await p.waitForSelector('#filmCloudNew[open]', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(400);
       const place = await p.evaluate(() => [document.getElementById('filmCloudWhere').value, document.getElementById('filmCloudFolder').value]);
@@ -263,6 +266,15 @@ export async function check(pw, base, shots) {
       await free.p.waitForSelector('#filmFor:not([hidden])', { timeout: 8000 }).catch(() => {}); await free.p.waitForTimeout(600);
       const fb = await free.p.evaluate(() => document.getElementById('filmFor').textContent);
       ok('From a JEKray face on a free account: the line gives the way through a .coat file, and says the cloud is JEKrayPro’s', /Save as \.coat/.test(fb) && /A coating from a file/.test(fb) && /With JEKrayPro/.test(fb) && !/Save it to the cloud/.test(fb), fb);
+      // Put it on the face: nobody answers, then a page that has the face takes it, on a free account
+      const put = async answer => {
+        await free.p.evaluate(ans => { window.__got = []; if (window.__ch) window.__ch.close(); const ch = window.__ch = new BroadcastChannel('jek-film'); ch.onmessage = e => { window.__got.push(e.data); if (ans !== null && e.data.coat) ch.postMessage({ put: e.data.put, ok: ans }); }; }, answer);
+        await free.p.click('#filmPut'); await free.p.waitForTimeout(answer === null ? 2900 : 400);
+        return free.p.evaluate(() => ({ got: window.__got, toast: document.getElementById('filmToast').textContent, bar: !document.getElementById('filmFor').hidden }));
+      };
+      const none = await put(null), yes = await put(true), no = await put(false);
+      ok('Put it on the face, on a free account: the coating sent to its face by the pages’ channel, and the line kept to put it on again', yes.got.length === 1 && yes.got[0].face === 'fabc123' && yes.got[0].coat.format === 'jekfilm' && yes.got[0].coat.layers.length === 1 && /On Window, surface 1 in JEKray/.test(yes.toast) && yes.bar, JSON.stringify(yes));
+      ok('With no bench open, or the face gone, it says so and gives the .coat file', /No bench with that face is open/.test(none.toast) && /Save as \.coat/.test(none.toast) && /no longer on the bench/.test(no.toast), JSON.stringify([none.toast, no.toast]));
       await free.p.close();
     }
     // a short link opened signed out: the coating, a copy linked to nothing

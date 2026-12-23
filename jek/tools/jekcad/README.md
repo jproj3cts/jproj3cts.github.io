@@ -46,7 +46,7 @@ behind JEKray's shim (`page/kernel.js`), or on the dev page the modules as a mod
   folder); a tab marked `mine` from before still opens.
 
 Shared from JEKray: `core/constants.js`, `core/hooks.js`, `core/src-tag.js`, `worker/shim.js`, `ui/pro.js`,
-`ui/dom.js`, `io/usage.js`, `io/account.js`.
+`ui/dom.js`, `io/usage.js`, `io/share-links.js`, `io/account.js`.
 
 Gates (as JEKion's): modelling, .jekcad files and STEP import need nothing; STEP and STL exports need a free account
 (`accountGate`); the cloud needs JEKrayPro (`designPro`). A cloud document's tool is `jekcad` (the API reads it from

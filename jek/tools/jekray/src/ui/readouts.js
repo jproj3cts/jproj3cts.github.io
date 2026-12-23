@@ -1,6 +1,7 @@
+import { overlapRows } from './overlaps.js';
 import { clamp } from '../core/constants.js';
 import { fmtDbm, fmtFreq, fmtGHz, fmtHz, fmtLen, fmtMw, fmtWl } from '../core/format.js';
-import { absorbAt, glassKey, matLabel, outOfRange, refIndex } from '../core/glass.js';
+import { absorbAt, absorbFrom, absorbRange, glassKey, matLabel, outOfRange, refIndex } from '../core/glass.js';
 import { rangeWords } from '../core/glass-cat.js';
 import { beamAt } from '../core/beams-hom.js';
 import { CRYSTALS, bireMat, filterT, walkOff } from '../core/crystals.js';
@@ -34,9 +35,9 @@ import { PIC_UI } from './pic.js';
 import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
 import { h } from './dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
-import { blockedFrom, blockedPct, viaCavity } from '../engines/pd-cavity.js';
-import { screenReadFrom, screenStats } from '../engines/screen-stats.js';
-import { noSource, underFloor } from '../engines/dark.js';
+import { blockedFrom, blockedPct, blockedRays, viaCavity } from '../engines/pd-cavity.js';
+import { screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
+import { lightEnds, missedSide, noSource, underFloor, unlit } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
 import { gainNow } from '../engines/cavity.js';
 import { pctThrough } from './optimise.js';
@@ -74,19 +75,45 @@ export function rangeRows(mats, wls) {
     if (!out.length) continue;
     const r = outOfRange(m, out[0]);
     rows.push(['Outside ' + name + '\u2019s range', out.slice(0, 4).map(fmtWl).join(', ') + (out.length > 4 ? '\u2026' : '') +
-      (m.table ? ': its measured table runs ' + rangeWords(r) + ', so its index there is the table\u2019s end value'
+      (m.table ? ': its measured table runs ' + rangeWords(r) + ', so its index there, and its k, are the table\u2019s end values'
         : ': its formula is fitted over ' + rangeWords(r) + ', so its index there is extrapolated')]);
   }
   return rows;
 }
+/* what a part's glass takes of the light at each wavelength, by Beer and Lambert's law: along the axis of a lens (len its
+   glasses' thicknesses, one a material), or over 10 mm of a block's glass; and in words, a row a glass, where nothing is
+   held for it (past its maker's transmission table, or a glass with none) and so nothing is taken */
+export function absorbRows(mats, wls, len) {
+  const rows = [], pc = x => (x > 0 ? (+(100 * x).toPrecision(3)) + '%' : 'none measured');
+  const glass = mats.map((m, i) => [m, len ? len[i] || 0 : 10]).filter(([m]) => m && typeof m === 'object' && m.glass !== 'AIR');
+  for (const nm of wls.slice(0, 4)) {
+    const held = glass.filter(([m]) => ['set', 'measured', 'maker'].includes(absorbFrom(m, nm)));
+    if (!held.length) continue;
+    const some = glass.length > held.length && glass.some(([m]) => ['past', 'none'].includes(absorbFrom(m, nm)));
+    rows.push(['Absorbed at ' + fmtWl(nm), pc(-Math.expm1(-held.reduce((a, [m, t]) => a + absorbAt(m, nm) * t, 0))) + (len ? ' along its axis' : ' in 10 mm of it') + (some ? ', in ' + [...new Set(held.map(([m]) => matLabel(m)))].join(' and ') : '')]);
+  }
+  return [...rows, ...noAbsorbRows(mats, wls, true)];
+}
+function noAbsorbRows(mats, wls, all) {
+  const rows = [], seen = new Set();
+  for (const m of mats) {
+    const name = m && typeof m === 'object' ? matLabel(m) : '';
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    const past = wls.filter(nm => absorbFrom(m, nm) === 'past');
+    if (past.length) rows.push([name + '\u2019s absorption', past.slice(0, 4).map(fmtWl).join(', ') + (past.length > 4 ? '\u2026' : '') + ': none held (its maker\u2019s table runs ' + rangeWords(absorbRange(m)) + '), so taken as clear']);
+    else if (all && wls.some(nm => absorbFrom(m, nm) === 'none')) rows.push([name + '\u2019s absorption', (m.table ? 'no k in its table' : 'no table held') + ', so taken as clear']);
+  }
+  return rows;
+}
 /* the same for every part on the open tab that light reaches, a row a glass, with the parts that are made of it: the
-   figures of the whole bench rest on those indices too */
+   figures of the whole bench rest on those indices, and its powers on that absorption */
 function benchRangeRows() {
   const by = new Map();
   for (const el of project.elements) {
     if (!onTab(el)) continue;
     const { wls, lit } = partNms(el);
-    if (lit) for (const m of el.materials || [el.material]) for (const [k, v] of rangeRows([m], wls)) {
+    if (lit) for (const m of el.materials || [el.material]) for (const [k, v] of [...rangeRows([m], wls), ...noAbsorbRows([m], wls)]) {
       const q = by.get(k + v) || { k, v, parts: new Set() };
       q.parts.add(el.name); by.set(k + v, q);
     }
@@ -99,7 +126,7 @@ function glassReadout(el, rows0) {
   if (!m || typeof m !== 'object') return [rows0 || [], null];
   const { wls, lit } = partNms(el), rows = (rows0 || []).slice();
   if (m.glass !== 'AIR') for (const nm of wls.slice(0, 4)) rows.push(['n at ' + fmtWl(nm), refIndex(m, nm).toFixed(5)]);
-  rows.push(...rangeRows([m], wls));
+  rows.push(...rangeRows([m], wls), ...absorbRows([m], wls));
   return [rows, (lit ? '' : 'No light reaches it: these are at the bench\u2019s wavelengths. ') + matLabel(m) + (m.table ? ', from its measured table.' : '.')];
 }
 let readTrace = null;                    // the trace the readouts were last filled in from
@@ -119,7 +146,7 @@ const steadyNums = t => t.replace(/-?\d+\.\d+(?:e[+-]?\d+)?/g, m => { const x = 
 /* the Bench panel's figures: the open tab's own, from its first source and what its light did there (engines/trace.js
    tally); a bench worked out as beams counts beams, and rays only where something on it is drawn as rays */
 export function benchReadout() {
-  const T = lastTrace, tab = project.tab, S = (T.systems || {})[tab], C = (T.tally || {})[tab] || {}, rows = [];
+  const T = lastTrace, tab = project.tab, S = (T.systems || {})[tab], C = (T.tally || {})[tab] || {}, rows = overlapRows();
   // (with nothing on the tab that focuses, there is no focal length to say anything of)
   const focuses = project.elements.some(e => onTab(e) && (e.type === 'lens' || e.type === 'mask' || e.type === 'stl' || (e.type === 'mirror' || e.type === 'grating') && e.R));
   if (S && !S.collimated && isFinite(S.efl)) {
@@ -144,6 +171,9 @@ export function benchReadout() {
   rows.push(['Stopped at the limit', String(C.limited || 0)]);
   if (C.weak) rows.push(['Weak reflections not followed', String(C.weak)]);
   rows.push(['Dropped below the power floor', String(C.dropped || 0)]);
+  // (a screen or detector that no light reaches: where it stops on the way)
+  const ends = project.elements.some(e => onTab(e) && (e.type === 'screen' || e.type === 'detector' || e.type === 'ccd' || e.type === 'fibre') && unlit(e)) && lightEnds(tab);
+  if (ends) rows.push(['The light ends at', ends.replace(/^The light ends at /, '')]);
   const sent = project.elements.reduce((a, e) => a + (e.type === 'source' && onTab(e) ? Math.max(0, e.power || 0) : 0), 0);
   if (sent > 0 && C.absorbedMw > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * C.absorbedMw / sent).toPrecision(3)) + '% of emitted']);
   rows.push(...benchRangeRows());
@@ -208,13 +238,13 @@ function updateReadoutsIn(container, el) {
     const model = ['Read from', from + (mode === 'field' && from !== 'the rays' ? '; the Diffraction tab reads the field' : '')];
     let rows, lost = null;
     // (nothing arrives: nothing is read from anything)
-    if (!st) rows = [['Light', 'none reaches it'], beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
+    if (!st) rows = [['Light', el.absorb && missedSide(el) === 'back' ? 'reaches its back, which stops it' : 'none reaches it'], beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
     else if (st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
     else {
-      rows = [model, ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
+      rows = [model, ...(el.absorb && missedSide(el) === 'back' ? [['Light on its back', 'some, stopped there']] : []), ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
         [el.absorb ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit'],
         ...cavityRow(el), ...(st.beams && beamWasCut(el) ? [['Beam', 'cut on its way; its spread from the cut is in the diffracted field']] : []),
-        ['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid), ['RMS spot', fmtLen(st.rms)], ['Full width', fmtLen(st.full)],
+        ['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid), ['RMS spot', fmtLen(st.rms)], [widthName(st), fmtLen(st.full)],
         ['Mean optical path', fmtLen(st.oplMean)]];
       const K = st.stokes;
       if (K.S0 > 0) {
@@ -291,7 +321,7 @@ function updateReadoutsIn(container, el) {
   } else if (el.type === 'fibre') {
     const r = fibreCoupling(el), nm = benchNms()[0], m = fibreMode(el.core, el.na, nm);
     const rows = el.mm ? [['Core, NA', el.core + ' \u00b5m, ' + el.na + ': accepts ' + (+(Math.asin(Math.min(1, el.na)) / deg).toPrecision(3)) + '\u00b0 half-angle'],
-      ['Beam it sends out', 'M\u00b2 ' + (+clamp(Math.PI * el.core / 2e3 * el.na / (nm * 1e-6), 1, 30).toPrecision(3)) + ' at ' + nm + ' nm (a filled core)']] : [['Mode field diameter', fmtLen(2 * m.w) + ' at ' + nm + ' nm'], ['V number', (+m.V.toPrecision(3)) + (m.V < 2.405 ? ', single mode' : ', multimode: the fundamental only is shown')]];
+      ['Beam it sends out', 'M\u00b2 ' + (+clamp(Math.PI * el.core / 2e3 * el.na / (nm * 1e-6), 1, 30).toPrecision(3)) + ' at ' + nm + ' nm (a filled core)']] : [['V number at ' + nm + ' nm', (+m.V.toPrecision(3)) + (m.V < 2.405 ? ', single mode' : ', multimode: the fundamental only is shown')]];
     if (r) rows.push(['Arriving', (+r.inMw.toPrecision(4)) + ' mW'], ['Coupling efficiency', (100 * r.eff).toPrecision(4) + '%'], ['Into the fibre', (+r.mw.toPrecision(4)) + ' mW']);
     else rows.push(['Arriving', facePending(el) ? 'the diffracted field, being worked out\u2026' : lightMode() === 'field' ? 'no light reaches the face' : 'no Gaussian beam reaches the face']);
     const twisted = faceArrivals(el).some(A => A.QM && A.QM.twisted), twistNote = ['Note', 'a higher-order beam arrives twisted (parts at odd angles to each other turned its axes apart): its modes are only roughly placed; read it from the diffracted field'];
@@ -403,8 +433,8 @@ function updateReadoutsIn(container, el) {
       : '×' + (+gainNow(el, nm).toPrecision(4)) + ' a pass']);
     parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : none ? 'Power gain at the centre of its line, as there is no source.' : 'Power gain at each source wavelength.'];
   } else if (el.type === 'stop') {
-    const pct = blockedPct(el), mode = lightMode(), from = blockedFrom(el);
-    parts = [[['Read from', 'the ' + (from.join(' and the ') || (mode === 'rays' ? 'rays' : 'Gaussian beams'))], ['Power stopped', pct === null ? 'no light reaches it' : (+pct.toPrecision(4)) + '% of what its sources emit']],
+    const pct = blockedPct(el), mode = lightMode(), from = blockedFrom(el), nRays = blockedRays(el);
+    parts = [[['Read from', 'the ' + (from.join(' and the ') || (mode === 'rays' ? 'rays' : 'Gaussian beams'))], ['Power stopped', pct === null ? 'no light reaches it' : (+pct.toPrecision(4)) + '% of what its sources emit' + (nRays ? ', counted from ' + nRays + (nRays === 1 ? ' ray' : ' rays') : '')]],
       'How much of the light from the sources that reach it this aperture removes.' + (from.includes('rays') ? ' Rays are counted one by one, each an equal share, so a small opening in a wide beam reads coarsely: more rays across the source bring it closer.' : '') + (from.includes('Gaussian beams') && beamWasCut(el) ? ' The beam was cut on its way here: this is of the light the cut left, its shadow carried on with the beam without the spread the cut gives it, which matters most near a focus.' : '') + (mode === 'field' ? ' Light that has spread from an earlier edge lands differently in the diffracted field: a screen behind the stop reads what passes there.' : '')];
   } else if (el.type === 'lens') {
     const { wls, lit } = partNms(el), hit = lit ? wls : [];
@@ -413,7 +443,7 @@ function updateReadoutsIn(container, el) {
       const p = paraxial(el, nm);
       rows.push(['EFL at ' + fmtWl(nm), fmtLen(p.efl)], ['BFL', fmtLen(p.bfl)]);
     }
-    rows.push(...rangeRows(el.materials, wls));
+    rows.push(...rangeRows(el.materials, wls), ...(el.mmw ? [] : absorbRows(el.materials, wls, el.gaps)));
     const unlit = hit.length ? '' : ' No light reaches it: these are at the bench\u2019s wavelengths.';
     const n0 = el.materials.filter(m => m.glass !== 'AIR').map(m => (m.glass === 'custom' ? 'A glass of' : matLabel(m)) + ' n = ' + refIndex(m, wls[0]).toFixed(4)).join('; ');
     const approx = el.materials.some(m => !glassKey(m.glass) && !m.table && m.glass !== 'custom' && m.glass !== 'AIR');

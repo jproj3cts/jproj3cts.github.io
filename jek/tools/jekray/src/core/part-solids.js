@@ -3,6 +3,7 @@ import { crystalGeom, elementSurfaces } from './stl.js';
 import { stopBlades } from './mask.js';
 import { srcBody } from '../state/elements.js';
 import { DET_HOUSING, detHoused } from './det-housing.js';
+import { rotatorTube } from './rotator-housing.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { ccdHeight, ccdWidth } from '../parts/ccd.js';
 import { ffSag } from './freeform.js';
@@ -90,7 +91,8 @@ export function partSolids(el) {
     case 'filter': return [piece(discTris(2, L), null, true)];
     case 'mask': return [piece(discTris(1.5, L), '#d8b35a', true)];
     case 'gain': return [piece(discTris(4, L), '#ff6a3d', true)];
-    case 'faraday': case 'isolator': return [piece(discTris(Math.max(8, L * 1.4), L), '#ff9f6b')];
+    case 'faraday': return [piece(rotatorTube(el), '#ff9f6b')];
+    case 'isolator': return [piece(discTris(Math.max(8, L * 1.4), L), '#ff9f6b')];
     case 'stop': {
       const b = el.outer / 2;
       if (el.shape === 'round') return [piece(sagSolidTris(() => 0.75, b, -0.75, { hole: Math.min(b * 0.98, el.aperture / 2) }).T, '#3a4147')];

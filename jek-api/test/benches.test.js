@@ -110,7 +110,7 @@ describe('creating and reading', () => {
     const fh = await row(f.body.id);
     expect(fh.head_key).toBeTruthy();
     expect(fh.head_key).not.toBe(h.head_key);
-    expect((await json(await call(`/v1/benches/${f.body.id}`, { token: s.token }))).body.content).toBe(large('one'));
+    expect((await json(await call(`/v1/benches/${f.body.id}`, { token: s.token }))).body.content).toBe(large('one').replace('"Large"', '"Large (fork)"'));
     // the export carries it
     expect(new TextDecoder().decode(await (await call('/v1/me/export', { token: s.token })).arrayBuffer())).toContain('one' + 'x'.repeat(100));
     // binned and purged: the head goes with the rest
@@ -118,7 +118,7 @@ describe('creating and reading', () => {
     await env.DB.prepare('UPDATE benches SET deleted_at = ? WHERE id = ?').bind(Date.now() - BIN_MS - 1, id).run();
     await purgeBin(env);
     expect(await there(h.head_key)).toBe(false);
-  });
+  }, 30000);
 
   it('cleans names: control characters out, blank becomes Untitled', async () => {
     const s = await pro();

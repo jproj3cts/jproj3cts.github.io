@@ -1,6 +1,7 @@
+import { tightFaces } from '../core/geometry.js';
 import { clamp } from '../core/constants.js';
 import { fmtGHz, fmtLen, fmtWl } from '../core/format.js';
-import { GLASS, glassKey, matLabel, refIndex, glassInfo, glassSearch } from '../core/glass.js';
+import { GLASS, absorbRange, glassKey, matLabel, refIndex, glassInfo, glassSearch } from '../core/glass.js';
 import { catalogRange, rangeWords } from '../core/glass-cat.js';
 import { RF_MAT } from '../core/rf.js';
 import { normMat, project } from '../state/project.js';
@@ -10,7 +11,7 @@ import { finerHint, steepHint } from './accuracy.js';
 import { getCss, inkA, niceStep } from './render.js';
 import { playing } from './sweeps.js';
 import { pctTxt, stopSweepsFor } from './optimise.js';
-import { bindSync, panel, propTable, vs } from './panel.js';
+import { bindSync, naming, panel, propTable, vs } from './panel.js';
 import { h } from './dom.js';
 import { diffractionLater } from '../engines/pd-cavity.js';
 import { changed, downloadFile, safeFileName, toast } from './actions.js';
@@ -42,13 +43,19 @@ function axisTicks(a, b, spec, target) {
   const [k, unit] = axisScale(spec.kind, a, b);
   const A = a * k, B = b * k, span = B - A, ticks = [];
   if (!(span > 0) || !isFinite(span)) return { ticks, unit };
-  const step = niceStep(span / Math.max(1, target)), dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  // (two labels at least, whatever round numbers the range happens to miss: one alone gives no scale)
+  const held = s => Math.floor(B / s + 1e-9) - Math.ceil(A / s - 1e-9) + 1;
+  let step = niceStep(span / Math.max(1, target));
+  for (let i = 0; i < 4 && held(step) < 2; i++) step = niceStep(step / 2.5);
+  const dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
   for (let i = Math.ceil(A / step - 1e-9); i * step <= B + step * 1e-9; i++) {
     const v = Math.abs(i) < 1e-9 ? 0 : i * step;
     ticks.push({ at: v / k, text: spec.fmt ? spec.fmt(v / k) : v.toFixed(dec) });
   }
   return { ticks, unit };
 }
+/* the unit an axis over [a, b] shows its lengths in, for the words under the plot */
+export const axisUnit = (kind, a, b) => axisScale(kind, a, b)[1];
 const axisTitle = (spec, unit) => [spec.title, unit].filter(Boolean).join(', ');
 /* what an across axis takes under the plot: a row of tick labels, and its title on a row of its own */
 const AXIS_FOOT = 30;
@@ -93,8 +100,8 @@ export function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
   const limit = c.canvas.clientWidth || right + 6;
   let last = -Infinity; c.textAlign = 'center';
   for (const t of tx.ticks) {
-    const p = X(t.at), half = c.measureText(t.text).width / 2;
-    if (p < A.l - 1 || p > right + 1 || p - half < 0 || p + half > limit || p - half < last + 6) continue;
+    const at = X(t.at), half = c.measureText(t.text).width / 2, p = Math.max(half, Math.min(limit - half, at));    // (one at the very edge is moved in to fit)
+    if (at < A.l - 1 || at > right + 1 || p - half < last + 6) continue;
     c.fillText(t.text, p, yB + 14); last = p + half;
   }
   // up: labels to the left of the axis, the title above it
@@ -618,7 +625,7 @@ function drawDiff(cv, D, el) {
   c.save();
   c.beginPath(); c.rect(A.l, A.t - 2, A.w + 2, A.h + 4); c.clip();
   if (marker) {
-    c.strokeStyle = inkA(0.18); c.setLineDash([3, 3]); c.beginPath();
+    c.strokeStyle = inkA(0.3); c.setLineDash([3, 3]); c.beginPath();
     c.moveTo(X(marker), A.t); c.lineTo(X(marker), A.t + A.h); c.stroke(); c.setLineDash([]);
   }
   for (const S of series) {
@@ -630,7 +637,21 @@ function drawDiff(cv, D, el) {
     c.stroke();
   }
   c.restore();
+  // what each line is: the upright one named beside it, and more than one curve in a list at the right
+  c.font = axisFont(); c.textBaseline = 'middle'; c.fillStyle = getCss('--jek-ink-soft');
+  let ly = A.t + 7;
+  if (series.length > 1) for (const S of series) {
+    const wt = c.measureText(S.name).width, xr = A.l + A.w - 4;
+    c.textAlign = 'right'; c.fillText(S.name, xr, ly);
+    c.strokeStyle = S.faint ? 'rgba(0,0,0,0.45)' : getCss('--jek-cyan'); c.lineWidth = 1.5; c.setLineDash(S.dash ? [4, 3] : S.faint ? [1, 3] : []);
+    c.beginPath(); c.moveTo(xr - wt - 24, ly); c.lineTo(xr - wt - 5, ly); c.stroke(); ly += 12;
+  }
   c.setLineDash([]);
+  if (marker > xa && marker < xb) {
+    const t = 'Airy radius ' + fmtLen(marker), x = X(marker), left = x + 5 + c.measureText(t).width > A.l + A.w;
+    c.textAlign = left ? 'right' : 'left'; c.fillText(t, x + (left ? -5 : 5), view === 'ee' ? A.t + A.h - 8 : ly);
+    cv._mark = t;
+  }
   drawAxes(c, A, [xa, xb], [fa, fb], sx, sy);
   updateSyncButtons();
 }
@@ -660,7 +681,7 @@ export function askForGlass(apply) {
     glassWired = true;
     q.addEventListener('input', fill);
     document.getElementById('glassCancel').addEventListener('click', () => dlg.close());
-    const use = () => { const k = list.value; if (!k) return; dlg.close(); const fn = glassWanted; glassWanted = null; if (fn) fn(k); };
+    const use = () => { const k = list.value; if (!k) return; dlg.close(); const fn = glassWanted; glassWanted = null; if (fn) naming(() => fn(k)); };
     document.getElementById('glassUse').addEventListener('click', use);
     list.addEventListener('dblclick', use);
     q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); use(); } });
@@ -675,9 +696,9 @@ export function glassFacts(k, maker) {
 }
 /* what a catalogue glass is: its maker, nd and Vd, for a note under the material */
 export function glassNote(m) {
-  const k = glassKey(m && m.glass), I = k && glassInfo(k);
+  const k = glassKey(m && m.glass), I = k && glassInfo(k), t = k && absorbRange({ glass: k });
   if (!I || !(I.nd > 1)) return null;
-  return h('p', { class: 'rt-hint wide', style: 'margin:0.1rem 0 0' }, I.maker + (I.maker === 'built in' ? '' : '\u2019s') + ' ' + k + ': nd ' + (+I.nd.toFixed(4)) + (I.vd > 0 ? ', Vd ' + (+I.vd.toFixed(1)) : '') + (I.lo ? ', fitted over ' + (+(I.lo * 1000).toFixed(0)) + '\u2013' + (+(I.hi * 1000).toFixed(0)) + ' nm' : ''));
+  return h('p', { class: 'rt-hint wide', style: 'margin:0.1rem 0 0' }, I.maker + (I.maker === 'built in' ? '' : '\u2019s') + ' ' + k + ': nd ' + (+I.nd.toFixed(4)) + (I.vd > 0 ? ', Vd ' + (+I.vd.toFixed(1)) : '') + (I.lo ? ', fitted over ' + (+(I.lo * 1000).toFixed(0)) + '\u2013' + (+(I.hi * 1000).toFixed(0)) + ' nm' : '') + (t ? ', absorption held over ' + rangeWords(t) : ', no absorption held'));
 }
 export function askForMaterial(apply) {
   materialWanted = apply;
@@ -691,19 +712,19 @@ export function askForMaterial(apply) {
 export const unknownGlass = m => !!m && !m.table && !m.nlc && m.glass !== 'AIR' && m.glass !== 'custom' &&
   !glassKey(m.glass) && !RF_MAT[m.glass] && !isFinite(m.nd);
 export const unknownGlassNote = m => h('p', { class: 'rt-glasswarn wide' }, m.glass + ' is not in the glass catalogue and no index came with it, so it traces as n = 1.5. Choose it, or its equivalent, under Material, or set a constant index.');
-/* everything a part's import assumed, and any glass it has that traces as n = 1.5 */
+/* everything a part's import assumed, any glass it has that traces as n = 1.5, and any face too tight to reach its edge */
 export function partAssumptions(el) {
   const out = [...(el.assumed || [])];
   const mats = el.type === 'lens' ? el.materials || [] : el.material && typeof el.material === 'object' ? [el.material] : [];   // (a detector's material is a name, not a glass)
   for (const m of mats) if (unknownGlass(m)) out.push(m.glass + ' is not in the glass catalogue and no index came with it, so it traces as n = 1.5: choose it under Material.');
-  return [...new Set(out)];
+  return [...new Set(out)].concat(tightFaces(el));
 }
 /* the red box at the top of its panel */
 export function assumedBox(el) {
   const list = partAssumptions(el);
   if (!list.length) return null;
   const box = h('div', { class: 'rt-assumed', role: 'note' },
-    h('strong', null, 'Imported with assumptions'),
+    h('strong', null, list.length > tightFaces(el).length ? 'Imported with assumptions' : 'A face that cannot be made'),
     h('ul', null, ...list.map(t => h('li', null, t))));
   if (el.assumed && el.assumed.length) box.append(h('button', { type: 'button', class: 'rt-link', title: 'Clear the import\u2019s notes once you have checked them (a glass with no index stays flagged until it is chosen)',
     onclick: () => { checkpoint(); delete el.assumed; changed(true); } }, 'Dismiss'));

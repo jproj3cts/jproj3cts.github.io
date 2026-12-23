@@ -31,6 +31,17 @@ export function fibreMode(coreUm, na, nm) {
   const a = coreUm / 2, V = 2 * Math.PI * a * na / (nm / 1000);
   return { w: 1e-3 * a * (0.65 + 1.619 * Math.pow(V, -1.5) + 2.879 * Math.pow(V, -6)), V };
 }
+/* the other way round, for a mode field diameter off a datasheet: the NA that gives a core that mode at a wavelength, { na },
+   or { least } or { most }, the narrowest or widest it can hold. The core is kept, as with it kept one NA alone does it (the
+   mode narrows steadily as the NA grows); with the NA kept two cores would do, or none. V from 0.8, where the fit starts */
+export function naForMode(coreUm, mfdUm, nm) {
+  const nmV = 2 * Math.PI * (coreUm / 2) / (nm / 1000), mfd = na => 2e3 * fibreMode(coreUm, na, nm).w;
+  let lo = Math.max(0.01, 0.8 / nmV), hi = 0.9;
+  if (lo >= hi || mfdUm > mfd(lo) * (1 + 1e-9)) return { most: mfd(Math.min(lo, hi)) };
+  if (mfdUm < mfd(hi) * (1 - 1e-9)) return { least: mfd(hi) };
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (mfd(m) > mfdUm) lo = m; else hi = m; }
+  return { na: +((lo + hi) / 2).toPrecision(7) };
+}
 /* the mode a single-mode tip sends out and takes in by, its 1/e^2 radius at the face, mm: the fibre's own, or with a collimating
    lens of focal length f, the collimated beam it makes, lambda f / (pi w), its waist taken on the lens (its Rayleigh range is
    metres against the lens's millimetres) */
@@ -225,17 +236,21 @@ function beamCuts(el, B, chain, b, lam0, ups) {
   const legOf = c => { const q = c === chain.length - 1 ? b : B[chain[c]], x = [[q.qr / q.n, q.qi / q.n], [(q.qr + (q.len3 || q.len)) / q.n, q.qi / q.n]]; return [x, ups[c] || x]; };
   const wide = X => X.map(q => qW(q[1], lam0)), gouy = X => X.map(([q, p]) => Math.atan(p[0] / p[1]) - Math.atan(q[0] / q[1]));
   const L = [], end = legOf(chain.length - 1), [wF, vF] = wide(end);
-  let M = [1, 0, 0, 1], g = gouy(end);
+  let M = [1, 0, 0, 1], g = gouy(end), turns = 0;
   for (let c = chain.length - 1; c > 0; c--) {
     const seg = c === chain.length - 1 ? b : B[chain[c]], prev = B[chain[c - 1]], ev = seg.ev, s = ev && ev.surf, d = dir(prev), e = dir(seg), leg = legOf(c - 1);
     // (from a point of the beam behind the part to the same point before it)
     if (seg.par !== prev.par || d.some((v, k) => Math.abs(v - e[k]) > 1e-12)) {
       const T = beamTurn(d, e, seg.par !== prev.par);
       if (!T) break;
+      turns++;
       M = [T[0] * M[0] + T[1] * M[2], T[0] * M[1] + T[1] * M[3], T[2] * M[0] + T[3] * M[2], T[2] * M[1] + T[3] * M[3]];
     }
     const { sh, graded } = cutShare(seg, prev);
-    if (Math.abs(sh - 1) > 1e-9 && (sh < 1 || graded)) {
+    // (a solid the beam is cut at in several planes: the last holds all the others')
+    const solid = s && s.solidOf && L.find(q => q.solidOf === s.solidOf && q.turns === turns);
+    if (solid) solid.sh *= sh;
+    else if (Math.abs(sh - 1) > 1e-9 && (sh < 1 || graded)) {
       if (!s || !s.f || !(sh > 0)) break;
       const at = [seg.x0, seg.y0, seg.z0 !== undefined ? seg.z0 : zOf(s.el)], of = cutBy(s);
       const [w, wUp] = wide(leg), h = Math.hypot(d[0], d[1]), amp = graded ? beamAmp(s, at[0], at[1], at[2], d[0], d[1], d[2], true, lam0) : null;
@@ -246,7 +261,7 @@ function beamCuts(el, B, chain, b, lam0, ups) {
       // tell a beam that rises by its upright cross-section)
       const sg = g.map(v => (Math.cos(v) < 0 ? -1 : 1)), T = [M[0] * sg[0] * w / h, M[1] * sg[1] * w / h, M[2] * sg[0] * wUp / h, M[3] * sg[1] * wUp / h];
       const dark = amp ? (x, y) => amp(x, y) === 0 : beamCut(s, at[0], at[1], at[2], d[0], d[1], d[2], true, false), on = f => (x, y) => f(T[0] * x + T[1] * y, T[2] * x + T[3] * y);
-      L.push({ amp: amp && on(amp), box: bx && bx.length > 1 ? bx.slice(1) : null, dark: on(dark), T, sh, of, d, at });
+      L.push({ amp: amp && on(amp), box: bx && bx.length > 1 ? bx.slice(1) : null, dark: on(dark), T, sh, of, d, at, solidOf: s.solidOf, turns });
     }
     g = gouy(leg).map((v, k) => v + g[k]);
   }

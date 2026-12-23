@@ -92,7 +92,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, E2S
 
 ## US-8: Sign-up note about exporting images appears when no export was asked for
-- Status: fixed in c8a6bcfe (the title only)
+- Status: fixed in e62dbf3d (the title in c8a6bcfe): after ten edits or five minutes, at a quiet moment, small in the bench's lower left corner
 - Kind: usability, low
 - Area: src/io/nudges.js:139-160 (benchEdited, workNudge, title at line 160); src/core/nudge.js (workDue)
 - Found: visits C3E, A1N, A5S, C1S, J2D, E1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -250,7 +250,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the name with an ellipsis at a small minimum width and drop an icon or "Share" instead. Which item gives way is a layout decision.
 
 ## US-20: No way to hide parts' names in 2D
-- Status: open. Not built: found by one visit only
+- Status: fixed in 72dfd08f
 - Kind: usability, low
 - Area: src/ui/menus.js:35-50 (Display has Larger, Smaller, A fixed size); only View > In 3D > Names in 3D exists
 - Found: visits A5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -281,7 +281,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, F8N
 
 ## US-23: "Leave site?" on closing although the bench is autosaved
-- Status: left as it is, by the lead’s decision, 23 Dec 2026: by design; the wording or the choice is the owner’s
+- Status: fixed in 807030a9: asked only when the last edit could not be kept in this browser
 - Kind: usability, low
 - Area: src/ui/actions.js:644-649
 - Found: visits D1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -323,7 +323,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, E2S, H5N
 
 ## US-26: Names that state a value keep it when the value changes
-- Status: left as it is, by the lead’s decision, 23 Dec 2026: by design; the wording or the choice is the owner’s
+- Status: fixed in 71961717
 - Kind: usability, low
 - Area: the opening bench's and examples' saved names
 - Found: visits A5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -377,7 +377,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, C8D (fixed: "Limited to 501 or less").
 
 ## US-31: A lens face radius smaller than half the diameter is accepted
-- Status: fixed in 8fd736a1 for a radius typed on a lens's face, a mirror or a curved screen, and for a focal length typed that would need such faces. Left for the owner: a file, a script, a sweep and the optimiser can still set one, and so can a wider Diameter, Width or Clear radius, or another Conic, typed after the radius; the Optics designer's own radius boxes are not checked either
+- Status: fixed in 8fd736a1 for a radius or focal length typed in a panel, and in 390d1cd6 everywhere else, as the owner chose: a radius, diameter, width, clear radius or conic that would leave a face short of its edge is refused in the panels, the Optics and RF designers and scripts; a sweep and the optimiser are held to the limit; a file with such a face opens, and the part says which face it is. The limit is |R| ≥ h√(1 + k), and none at k ≤ −1
 - Kind: bug, medium
 - Area: state/params.js:34 (a surface's R is only nulled at 0, never checked against the clear radius)
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -645,7 +645,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, C5E ("(View)" where the choice is in Settings)
 
 ## US-53: A beam goes whole through a lens too small to pass 1% of it
-- Status: open: the owner's choice, see Proposed
+- Status: said, in c6956389, as the owner chose: the figures are as they were, and the part says that most of the beam misses it
 - Kind: bug, medium
 - Area: engines/trace.js:1630 (`SPLIT_MIN` 0.01, line 125): when less than 1% lands on the lens the beam is neither split nor cut
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -682,7 +682,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, C7E account.
 
 ## US-55: "Full width" in Gaussian light is the width of the calculation's window
-- Status: the count is fixed in cf72b0cf ("Beams arriving", and in the docs' Screen page). The width is open: the owner's choice, see Proposed
+- Status: fixed: the count in cf72b0cf, the width in 5cbe8244, as the owner chose (Width (1/e²), 4 × RMS, in Gaussian light)
 - Kind: bug, medium
 - Area: engines/screen-stats.js:307, `full: g.hi - g.lo` in `gaussStats`; the window is ±4w, engines/fibre-face.js:238
 - Found: visits G1S, E1N, E6S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -767,7 +767,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, D18E: a particle’s Trap and Scattering tabs say “2 beams, from separate lasers” for one unpolarised source (ui/panels.js:177, ui/scatter.js:432).
 
 ## US-61: Glass outside its measured range is flagged only in the lens's own Readout
-- Status: the word in the Bench panel is fixed in 02439b9a. Absorption outside the range is open: the owner's choice, see Proposed
+- Status: fixed: the word in the Bench panel in 02439b9a; absorption by the makers' own transmission tables, as the owner chose, in f3aac81e. Outside a table (N-BK7's runs 300 to 2500 nm, so at 100 nm still) no value is held, the glass is taken as clear and the panels say so
 - Kind: usability, low
 - Area: ui/readouts.js:60-75 (`rangeRows`)
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1002,7 +1002,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the bench's undo mark with the scan and say when it is behind; add the setting's unit to the title and the CSV heading.
 
 ## US-83: Nothing on the bench shows which light model it is in
-- Status: open: the owner's choice, see Proposed. Nothing built
+- Status: fixed in dfdbaca9
 - Kind: usability, medium
 - Area: page.html, ui/render.js:490
 - Found: visits D2S, G5S, C2S, D5S, C5E, D7S (looked in View, or found it through a grey tab's tip), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1080,7 +1080,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, B6D 1; fixed for after a drop, the window still covers the left of the bench while open.
 
 ## US-90: Waist radius, Beam width and Divergence change one another without a word
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in 1ac4939d
 - Kind: usability, medium as usability
 - Area: ui/parts/source.js (the Rays and Field sections)
 - Found: visits D2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1101,7 +1101,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: 
 
 ## US-92: Gaussian beams hardly dim after a polariser
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in a0af725f, as the owner chose: the shading follows the power more strongly. How a beam is drawn after an iris is as it was
 - Kind: usability, low
 - Area: 
 - Found: visits D7S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1202,7 +1202,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: put the dock's state and tab in `ui`, or a Play button in `sharedBar`.
 
 ## US-100: Opening Share makes and stores a new link each time anything at all differs, a selection or zoom included
-- Status: fixed in 0e5de641: the link is used again when only the view or the selection differs, and the rows have their time. When a link is made is the owner's choice, see Proposed
+- Status: fixed in f8e8a143: the window opens on the links there are, and Make a link makes one (0e5de641: the same bench gives the same link)
 - Kind: bug, medium (a free account has three links)
 - Area: io/share.js:169-181 (`shortLink` is keyed by the whole data, `ui` and `view` included); 199-203 (made on opening the box)
 - Found: visits H4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1273,7 +1273,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: `V3D.active() ? V3D.zoomSel() : …` in the menu's handler (and the same for button in the panel of several parts, ui/panels.js:1150).
 
 ## US-107: View › Side panel does nothing when there is nothing closed to bring back
-- Status: open: the owner's choice. Proposal: take "Side panel" out of View, and let "Parts list and readout" be the one item, ticked while the panels show, that hides them and brings back a panel closed by its ×
+- Status: fixed in 1ac4939d
 - Kind: usability, low
 - Area: ui/tours.js:295; page.html:133
 - Found: visits A2N, F4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1314,7 +1314,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: load the defaults (Undo now brings the whole bench back, US-15). Whether the light model and snap are the person's habit or the bench's is the owner's choice; the notes are not.
 
 ## US-111: A new part arrives at a fixed angle; it does not turn to the light
-- Status: half done in aa1a7f27: a screen, a detector or a CCD says when the light meets its back or its edge. Turning a dropped part to the light is the owner's choice, see Proposed
+- Status: fixed in e57d1e14 (a dropped part turns to the light; the note about a back or an edge was aa1a7f27)
 - Kind: usability, medium
 - Area: ui/experimental.js:172 (`addPart`), each part's `make` in parts/
 - Found: visits B2S (photodetector back to front), H1S (screen edge-on). A2N and B2S took a mirror's fixed 135° for turning by itself, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1324,7 +1324,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: on dropping, find the beam under the part and face it. Smaller: "The light meets its back: right-click, Turn round". The owner should choose the first, since it changes where a part lands.
 
 ## US-112: A part's drag snaps to 1 mm at any zoom, and nothing says so
-- Status: the hint while dragging is in 92d76982. A step that follows the zoom, and snapping the distance moved, are the owner's choice, see Proposed
+- Status: fixed in 9f18d321 (the hint was 92d76982)
 - Kind: usability, medium
 - Area: ui/pointer.js:116 (`snapVal`)
 - Found: visits B1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1405,7 +1405,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the part's own `guide.what` and its docs page, both of which exist for each part.
 
 ## US-120: The dark bench does not say why it is dark
-- Status: the first two cases are fixed in aa1a7f27. "The light ends at Stop 1" is open: the trace would have to say where the light went
+- Status: fixed: the first two cases in aa1a7f27, and in 380e7058 “The light ends at Stop 1”
 - Kind: usability, medium
 - Area: ui/optimise.js (the line under the name), ui/readouts.js (the Bench panel)
 - What happens, from J1N's screens: laser deleted, mirror turned away, power 0: "No light reaches it" each time (the first tried again: the same). The Bench panel's note still speaks of "the first source" with no source on the bench.
@@ -1476,7 +1476,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: name the Readout's "Interference" row; have the tour set the range.
 
 ## US-127: A screen records and stops light on one face only, and nothing says which
-- Status: open
+- Status: fixed in b91ab228, as the owner chose: the back stops the light where the screen stops what it records, and the panel says so. A bench that catches a reflection on a ticked screen standing in the beam goes dark there until it is unticked
 - Kind: usability, medium (held up)
 - Area: engines/trace.js:2092 (records and stops only when the light meets the front)
 - Found: visits J5S; A3N met "No light" on a turned screen, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1528,7 +1528,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the same key handler for the table.
 
 ## US-132: Two tiles are called "Fibre tip" and a fibre has no mode field diameter to type
-- Status: open
+- Status: fixed in 7b1ad3b8 (the mode field diameter; the two names stay, by the owner’s decision)
 - Kind: usability, low
 - Area: parts/fibre.js:8 and parts/fcomp.js:17-18 (same short names); the fibre's panel takes Core and NA only
 - Found: visits D6E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1558,7 +1558,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: checkpoint only when the clamped value differs. Possibly the same cause as US-34.
 
 ## US-135: A broadband source is not traced as colours, and the Assumptions do not say so
-- Status: by design; the wording or the choice is the owner’s
+- Status: said in the Assumptions in 0e839a76. Tracing the colours of a broadband source is planned (PLANS.md)
 - Kind: usability, medium (a number a user may rely on)
 - Area: docs/jekray/free-space/source.md, Assumptions
 - Found: visits C8D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1568,7 +1568,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: owner's physics choice.
 
 ## US-136: The Pulse tab lists the two polarisation halves as two pulses
-- Status: open
+- Status: fixed in bfa233a0: one pulse, and one ray each in a count; halves a crystal has parted are named
 - Kind: usability, low
 - Area: screen's Pulse tab
 - Found: visits C8D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1600,7 +1600,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, F10S; testers' build predates the fix.
 
 ## US-139: The "Sign in first" window for Pro also offers a free account in bold
-- Status: open
+- Status: fixed in d7a73c00, in every app: “This needs JEKrayPro … A free account does not include it”
 - Kind: usability, medium (misled)
 - Area: ui/pro.js / io/nudges.js gate window (likely)
 - Found: visits F2N, J5S, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1643,7 +1643,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: let the values wrap or widen the column.
 
 ## US-143: Add has no diverging lens and a negative focal length is refused
-- Status: open
+- Status: fixed in 7b1ad3b8
 - Kind: usability, low
 - Area: parts/lens.js picker (likely)
 - Found: visits D3E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1968,7 +1968,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: one check for faces that cross, used by the panel and the scan. The bench still traces such a lens, with the panel's warning.
 
 ## US-175: A recording that holds the page between frames gives a 110 byte file, says "Saved", and Stop and Cancel do nothing
-- Status: fixed in 7eba1985
+- Status: fixed in 7eba1985; Stop asks to save the clip so far or discard it, as the owner chose, in c7b5dfa4 (Escape saves it)
 - Kind: bug, high
 - Area: src/io/video.js:239-244 (recordTime waits only when ahead of time) and :166 (live add() returns without yielding); :230 checks frames asked for, not the file
 - Found: visits G8S (GIF and WebM), E9S (110 byte WebM for a set time, possibly), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2039,7 +2039,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: correct the paragraph (the wording is the owner's).
 
 ## US-182: Exporting a lens to .zmx loses its design wavelength
-- Status: fixed in b504041c for the wavelength; the entrance pupil written (ENPD) is the owner’s choice
+- Status: fixed in b504041c for the wavelength and in f02df257 for the entrance pupil (ENPD), the design’s own as the owner chose
 - Kind: bug, medium (the file differs from the one imported)
 - Area: src/state/elements.js:667 (benchNms falls back to 633 with no source); src/io/zmx-export.js:270-275
 - Found: visits G10E (not noticed by the tester), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2090,7 +2090,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: moveTo after a missing step.
 
 ## US-187: A lens moved into the mirror gives no warning and the focal figures vanish
-- Status: fixed in 6fe4668b (the Bench panel says what stops the light); a warning for parts that overlap is the owner’s choice
+- Status: fixed in 6fe4668b (the Bench panel says what stops the light) and 72dfd08f (parts that overlap are said)
 - Kind: usability, low
 - Area: Bench panel; no check for overlapping parts
 - Found: visits E12D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2131,7 +2131,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: write right-aligned text with text-anchor="end".
 
 ## US-191: The video window does not say how long a sweep's clip will play
-- Status: fixed in 2e2b8a56 (the note says how long the clip plays); starting at the sweep’s own rate is the owner’s choice
+- Status: fixed in 2e2b8a56 (the note says how long the clip plays) and in 6b205aaf (it starts at the sweep’s own rate, as the owner chose)
 - Kind: usability, low
 - Area: src/io/video.js (vidFill's note)
 - Found: visits E9S, G8S, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2181,7 +2181,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: 0 to 360, as the panel's own help line says.
 
 ## US-196: Other single-tester notes that do happen
-- Status: part fixed in 6fe4668b (degree of polarisation; Parts list and readout ticked in View). Open: the sweep rows’ bench tab, Sensitivity and Monte Carlo below the fold, Side panel’s state (its row only brings a closed panel back), a half-wave plate of its own in Add (a choice for the owner). The focal length is rounding, not a fault
+- Status: fixed: degree of polarisation in 6fe4668b; the sweep rows’ bench tab in 774ab3de; Sensitivity and Monte Carlo in view from 3f9dfba1, checked at 1280 × 720; one Panels item in View in 1ac4939d; a half-wave plate in Add in 7b1ad3b8. The focal length is rounding, not a fault
 - Kind: usability, low
 - Area: as named
 - Found: visits E10E, F9E, E8E, G9D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2203,7 +2203,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, H3S 6 (fixed on the current build).
 
 ## US-198: At steep angles a prism, a grating and a tilted corner cube differ between Gaussian beams and Rays
-- Status: open
+- Status: open, for after the release, by the owner's choice; the Assumptions say so in 0e839a76
 - Kind: bug, medium
 - Area: src/engines/trace.js (how each part takes a tilted beam)
 - Found: by the fixer of US-149, 23 Dec 2026, not by a visit
@@ -2213,7 +2213,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: each has a cause of its own; one at a time, as US-149 was.
 
 ## US-199: Two tabs of one browser on a cloud bench: the stale tab saves over the other, and the overwritten work is nowhere
-- Status: fixed in aa3669fe, in JEKray, JEKion, JEKfilm and JEKcad (`io/cloud-save.js`)
+- Status: fixed in aa3669fe, in JEKray, JEKion, JEKfilm and JEKcad (`io/cloud-save.js`); kept by the API in one step from 7653c52a and 5efe3584, once it is deployed (migration 0025)
 - Kind: bug, high
 - Area: jek/tools/jekray/src/io/cloud.js:170-210 (cloudPush conflict path, sentRead/sentWas); jek-api/src/benches.js:353-400 (save)
 - Found: visits H6D 3, 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2225,7 +2225,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed for the API, in the long run: keep the replaced head itself when a save says it goes over another version, so two calls (and the moment between them) become one.
 
 ## US-200: A clash between two browsers: "it is in this bench's history" is false, and "Open that version" says "No such version."
-- Status: fixed in aa3669fe, with the API as it is: the page puts the version there before it saves over it
+- Status: fixed in aa3669fe, by the page; by the API in the save itself from 7653c52a, once it is deployed (migration 0025)
 - Kind: bug, high
 - Area: jek-api/src/benches.js:397 (a version is cut only for the new content, on checkpoint, label or every 10 minutes); jek/tools/jekray/src/io/cloud.js:200-210
 - Found: visits none directly (the lead's reading of H6D 3, 4; confirmed), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2236,7 +2236,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed for the API: as US-199.
 
 ## US-201: The editing lease warns and follows only a tab with nothing unsaved
-- Status: fixed in aa3669fe: asked at the lease’s renewal, within the minute, and at once for another tab of the same browser
+- Status: fixed in aa3669fe: asked at the lease’s renewal, within the minute, and at once for another tab of the same browser; a lease a tab, with the bench’s name, from 7653c52a and 5efe3584, once the API is deployed (migration 0025)
 - Kind: bug, high
 - Area: jek/tools/jekray/src/io/cloud.js:53-97 (the lease is per user, not per tab)
 - Found: visits H6D 3, 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2247,7 +2247,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed for the API: a lease for each tab, so two tabs of one person can be told apart; the bench’s name in the lease’s reply, so a rename made in another browser shows before the next save.
 
 ## US-202: A bench forked or renamed in JEKsuite opens under the old name, and the next autosave renames it back
-- Status: fixed in aa3669fe, in every app; the name inside the content still differs until the next save
+- Status: fixed in aa3669fe, in every app; the name written into the content by the API from 7653c52a, once it is deployed
 - Kind: bug, high
 - Area: jek/tools/jekray/src/io/cloud.js:359 (cloudOpen takes the name from the content) and :184 (cloudPush sends project.name); jek-api/src/benches.js:404 (patch) and :544 (fork) leave content.name alone
 - Found: visits H3S 7, 8, 9, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2288,7 +2288,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a small picture or a line of what differs.
 
 ## US-206: The Save button downloads a file although the person is signed in
-- Status: open
+- Status: fixed in 25a325a1, in every app: with JEKrayPro Save goes to the cloud; otherwise it downloads the file and says so
 - Kind: usability, medium
 - Area: jek/tools/jekray/src/ui/actions.js:571 (saveFile)
 - Found: visits H3S 1, H6D 1, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2308,7 +2308,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: "History of this bench" in File; name the gap in the list.
 
 ## US-208: Restoring a cloud version keeps the old thumbnail
-- Status: fixed on JEKsuite in da4d10c2, in the browser that did the restore or the merge; elsewhere the old picture shows until the next save
+- Status: fixed on JEKsuite in da4d10c2; by the API from 7653c52a, once it is deployed: a restore drops the picture, and the next save sends one
 - Kind: bug, low
 - Area: jek-api/src/benches.js:507 (restore's UPDATE leaves thumb_key)
 - Found: visits H3S 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2419,7 +2419,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: count the shadow as meeting it.
 
 ## US-219: In Gaussian and field light an opaque block cuts at its middle plane, so a screen inside the solid reads all the power
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in b8155c50, as proposed: up to eight planes from the solid's first point in the beam to its last
 - Kind: usability, medium
 - Area: jek/tools/jekray/src/engines/trace.js:1748
 - Found: visits B8E 2, 3, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2530,7 +2530,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: take the NA from the edge of the clipping aperture (or the lit pupil of the field), not from ray samples. Same place as US-220, which is the Gaussian source with no NA at all; its fixer should be told of this one.
 
 ## US-230: An aperture's share of an evenly lit source is a count of rays, and the Stop calls it Gaussian beams
-- Status: the label fixed (69e47e38); the figure is the owner’s. Proposal: for an evenly lit disc, take the stop’s share from the overlap of its opening with the lit disc, as Gaussian beams do (weighting rays by area moves every ray figure and reads 91% here, against 92.31% now and 93.75% true)
+- Status: the label fixed in 69e47e38, and ca7bbb90 says how many rays the share is counted from, as the owner chose
 - Kind: bug, medium
 - Area: jek/tools/jekray/src/ui/readouts.js:348-349 (label is "the Gaussian beams" for every mode but Rays; blockedFrom in engines/pd-cavity.js:634 is not used); the figure is blockedPct over the ray fan
 - Found: visits C6S 2, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2541,7 +2541,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, D11E: a Gaussian source in Rays at 11 rays puts 0.562 of its power on a 3.6 mm detector, 0.681 at 101 rays; the closed form is 0.802. It happens to a Gaussian-weighted source too.
 
 ## US-231: In Gaussian beams a rotator's 5 mm aperture lets light past on the way back that went through on the way out
-- Status: open, for the owner: it needs the choice of a housing. Left as it was
+- Status: fixed in 3f62ac25: a black housing, its outer diameter a setting. Light there and back unturned reads 0.913 where 0.956 truly comes back, as a beam's cut shape is not kept past a mirror; and the Isolator, one part with an aperture of its own, still has no housing
 - Kind: bug, high
 - Area: likely engines/trace.js (the "split" child a clipped thin part makes: each pass takes a fresh share of a whole Gaussian); parts/faraday.js (5 mm, no body round it)
 - Found: visits D8E 3, 5, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2642,7 +2642,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: round the right-hand ticks to their step; give them a margin and a title.
 
 ## US-241: A filter's phase is that of a cosine, so -45 degrees of lag reads -135
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in 606c48ef: a filter gives its gain and phase from its input beside the tone's own phase
 - Kind: usability, low
 - Area: ui/elec.js readout of a tone
 - Found: visits D15S 6, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2672,7 +2672,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: phase 0 to 360, for every part with a phase in degrees.
 
 ## US-244: A beam gives no radius or waist when clicked
-- Status: open, for the owner. Left as it was
+- Status: fixed in 72dfd08f
 - Kind: usability, low
 - Area: ui/pointer.js, the bench's context menu (a beam is not a thing that can be picked)
 - Found: visits D10S 3, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2844,7 +2844,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: merge the halves that agree; head each block with its direction or the last part it left.
 
 ## US-261: A cemented doublet cannot be started as one, and is called "Singlet"
-- Status: the name fixed in 25716b34; a doublet to start from is open, the owner’s choice. Proposal: offer a singlet or a cemented doublet when a design is started, the doublet with the colour term on in its merit
+- Status: fixed: the name in 25716b34, and in 9863e579 a design starts from a singlet or a cemented doublet, as the owner chose
 - Kind: usability, low
 - Area: the designer's starting design and element names (ui/lens-workspace.js, likely)
 - Found: visits I1E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2864,7 +2864,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: clear the run's rows when the merit or the design changes.
 
 ## US-263: "Use on a bench" puts the design on top of the parts already there
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in a86d13ed (the nearest clear space, by the owner’s decision, not a new tab)
 - Kind: usability, medium (about fifteen actions to clear)
 - Area: io/designs.js (the hand-over's placing)
 - Found: visits I1E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2874,7 +2874,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a new bench tab when the current one has parts where the design would go. Owner's choice.
 
 ## US-264: One click in a number places a caret, so typing adds to the old value
-- Status: open: the owner’s choice. Table cells and boxes are one input (`numInput`), so they do not differ: one click places the caret in both, a double click picks the whole number, Tab picks it too. Proposal: pick the whole number on the click that focuses it, a second click placing the caret; it changes every number in every app, and a drag across part of a number must still pick that part
+- Status: fixed in 7fd2556c
 - Kind: usability, low
 - Area: ui/panel.js `numInput`
 - Found: visits I1E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2884,7 +2884,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: select all on focus; a second click places the caret.
 
 ## US-265: "Design a coating..." tells a free account to save to the cloud, which is Pro
-- Status: the words fixed in ea34c4e3 (the line is worded by plan, with the way by a .coat file); a free “Put it on the face” button is open, the owner’s choice
+- Status: fixed: the words in ea34c4e3, and in 5c563f4a “Put it on the face” for a free account, as the owner chose
 - Kind: usability, medium
 - Area: jek/tools/jekfilm/src/io/cloud.js:31
 - Found: visits I2S, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2975,7 +2975,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the label and a title on the row.
 
 ## US-274: The account note opens over the part just added
-- Status: fixed in f8445a8c: it waits for a quiet moment, and not over a selected part. Its wording, weekly limit and place in the account flow are as they were, the owner’s
+- Status: fixed in f8445a8c and e62dbf3d: a quiet moment, not over a selected part, after ten edits or five minutes, small in the corner
 - Kind: usability, low
 - Area: io/nudges.js
 - Found: visits J4E (screen 015), 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -3176,7 +3176,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: grey Position when locked. Whether lock covers typing is the owner's choice.
 
 ## US-294: F does nothing in 2D
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in 72dfd08f
 - Kind: usability, low
 - Area: ui/view3d.js:4163 (F handled in 3D only)
 - Found: visits B4E 2, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3216,7 +3216,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: use S.refused for the DC row and leave the plot out.
 
 ## US-298: Undo in a tab that took up a newer cloud version puts the old bench back and saves it over the other tab's change, unasked
-- Status: open
+- Status: fixed in c3e7b891 (Undo stops at the take-up)
 - Kind: bug, medium (the replaced version is kept, so nothing is lost for good)
 - Area: jek/tools/jekray/src/io/open.js:219 (following adds an Undo step), ui/tabs.js:230 ("change to another bench"), ui/tabs.js goBack, io/cloud-save.js backTo (sets keepFirst) and push
 - What happens (t1.js): tab B moves the lens to -10 and saves (version 2). Tab A follows: "Opened the newer version of ...". Step by step: (1) A's Edit menu reads "Undo change to another bench", though it is the same bench. (2) One Ctrl+Z puts the lens back to 0. No message, and no dot on Save; File says "Saving to the cloud shortly"; the cloud still holds -10. (3) About 30 s later A saves without asking: it first puts version 2 back up as version 3, labelled "From another tab or device" (lens -10), then saves its own as version 4 (lens 0). (4) Tab B follows: "Opened the newer version", lens 0.
@@ -3227,7 +3227,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: do not give a follow an Undo step (the earlier bench is already kept in Earlier versions), or ask when Undo reaches it. If the step stays, name it "Undo the newer version from another tab" and toast that the replaced one is in the history. The owner may want to decide which; the code does this on purpose (keepFirst).
 
 ## US-299: A newer version taken up while a box is selected closes the panel, and what is then typed goes nowhere; typed mid-way, Enter discards it
-- Status: open
+- Status: fixed in c3e7b891
 - Kind: bug, medium
 - Area: io/cloud-save.js follow (nothingNew looks only at the bench) and leaseRenew; io/open.js:228 selectOne(null); io/cloud.js cloudConflict (Open the newer one has the focus)
 - What happens (t3.js, t2.js): (a) A's lens X box picked (triple click), B saves: A follows, the panel closes; "-8" Enter typed afterwards changes nothing (lens stays 0). (b) The box applies as one types, so after "-8" A counts as changed; B's save then raises "Saved somewhere else" in the middle of typing, and the Enter meant for the box presses the focused "Open the newer one": the typed -8 is dropped (kept only in Earlier versions, "Before opening the cloud's newer version").
@@ -3238,7 +3238,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: in follow, hold while an input has focus, and re-select afterwards; open the dialog with no button focused.
 
 ## US-300: A bench saved with a panel open comes back shifted by half the panel's width, and the shift adds up
-- Status: open
+- Status: fixed in 64a20288
 - Kind: bug, medium (parts end up off the window)
 - Area: the view's cx is stored as it stands with the narrowed bench (ui/render.js besidePanel and the resize; ui/sweeps.js benchToSave), and loadProject restores it on the full width
 - What happens (t25.js, no cloud and one tab): 1280 wide, opening bench. Click the laser, type a value, reload: the laser moves from x 547 to 712 px. Again: 877, then 1042; by the third the screen is at x 1601, off the window. cx goes -20.8, -45.9, -71, -96.1. The same stored view travels to another tab on a follow (H6D's "about 165 px") and is restored with an earlier version (H2D's screen off the right edge).
@@ -3249,7 +3249,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: store the view as it would be with the panel shut (or store the left edge and the width). Also, on a follow, keep this tab's own views and tab rather than the sender's.
 
 ## US-301: "Open that version" after "Save mine over it" leaves a bench of the same name that no longer saves to the cloud
-- Status: open
+- Status: fixed in 359d1e20
 - Kind: usability, medium
 - Area: io/cloud.js cloudOpen (`if (version) cloudLink(null)`)
 - What happens (t4.js): after Save mine over it, "Open that version": title still "Two tab test", the link is gone, the only word is a 2.5 s toast 'Opened "Two tab test", version 5 from the cloud'. Later edits stay in the browser; Fork and History are greyed "Not in the cloud"; Save to cloud offers the same name, so a second bench of that name.
@@ -3260,7 +3260,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: name it "Two tab test (version 5)", and keep a line saying it is not in the cloud. Ctrl+Z does get the linked bench back.
 
 ## US-302: The Save button keeps its blue dot after "Keep mine as a copy" (and after a first Save to cloud), and the copy has no picture
-- Status: open
+- Status: fixed in 359d1e20
 - Kind: bug, low
 - Area: io/cloud.js ccCopy and newCloudBench: neither calls markUnsaved(false); ccCopy does not call cloudThumb
 - Found: visits H6D 9, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
@@ -3270,7 +3270,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: markUnsaved(false) and cloudThumb(cloud, true) on those paths (Fork looks the same by code).
 
 ## US-303: "Merge the two..." is in one clash dialog and missing from the next, with no word why
-- Status: open
+- Status: fixed in 359d1e20
 - Kind: usability, low
 - Area: io/cloud.js cloudConflict (the button shows only if the version this copy came from is in the history)
 - Found: visits H6D 7, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
@@ -3280,7 +3280,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the base's text with the link (or have the API keep it), or say "Merge is not possible: the version you started from was not kept".
 
 ## US-304: In a narrow window, File's rows move 94 px when the pointer passes "Open recent"
-- Status: open
+- Status: fixed in 89421dbc
 - Kind: usability, low
 - Area: jek/tools/jekray/style.css, the in-place submenu rule up to 760 px (from the US-183 fix, 63ffcaba)
 - What happens (t23.js, 680 px wide): pointing at Open recent unfolds it inside the menu; Save to cloud moves from y 215 to 309. H6D clicked Earlier versions meaning Save to cloud.
@@ -3312,7 +3312,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: carry the cut's shadow with the branch (through plane mirrors at least) and judge later apertures against it. Until then, say on those readouts that the figure is taken from the uncut Gaussian. The model is the owner's call.
 
 ## US-307: A sweep set ten times slower runs slower still on a slow machine, and the line under it gives a wrong reason (US-271's figure)
-- Status: open
+- Status: fixed in c6b25eca
 - Kind: bug, medium
 - Area: ui/optimise.js:727, `Math.min(0.1, (t - animLast) / 1000)`: any frame over 0.1 s slows the clock, however few steps are due
 - What happens (t9.js, CPU slowed 20 times): 0.5 Hz runs at 0.063 Hz; 0.05 Hz runs at 0.02 Hz with 4.1 frames and 0.5 steps a second, when 0.05 Hz needs only 1.2 steps a second. It says "this computer takes longer to work out and draw a step than that allows". E1N had 0.012 for 0.05.
@@ -3364,7 +3364,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a line under the Readout; the wording is the owner's.
 
 ## US-312: The "Power of each ray" plot shows one number on its axis, in another unit from its caption
-- Status: open
+- Status: fixed in c17231ea
 - Kind: bug, low
 - Area: ui/plots.js (screen's Rays tab)
 - Found: visits C1N 3, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
@@ -3374,7 +3374,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: ticks at the ends at least; the axis's unit in the caption; "(mW)" on the power.
 
 ## US-313: Smaller things from one tester each
-- Status: open
+- Status: fixed in c17231ea (the dashed line) and 359d1e20 (the picture, Earlier versions). The wheel over the map still zooms it
 - Kind: usability, low
 - Area: 
 - Found: visits C6S 3, 4; H2D 4; H3S 4, 23 Dec 2026, on the build at b00f754e; reproduced by a checker

@@ -13,7 +13,7 @@ element: { palette: Free space, type: particle }
 Add a Particle from the parts list (Active and atomic) and put it where the light is, usually at a focus. The light passes it untouched: it is a point, with no surface for a ray or a beam to meet. Its **Particle** tab has:
 
 - **Shape**: a sphere, a rod with flat ends (a cylinder), a rod with round ends (a capsule) or a spheroid.
-- **Material**: a glass from JEKray's list, or gold, silver or aluminium. The glasses are taken as lossless. The metals use their measured complex index, so they absorb.
+- **Material**: a glass from JEKray's list, or gold, silver or aluminium. A glass absorbs by its maker's transmission table where one is held (fused silica has none, and is taken as lossless). The metals use their measured complex index, so they absorb.
 - **Diameter**, and for a rod or spheroid its **Length** along its axis. A capsule's length includes its round ends. A spheroid shorter than its diameter is oblate. Sweep the diameter with its ∿, and scan the scattered power, the power collected or the scattering cross-section against it (Sweeps › Scan, **Measured on** the particle).
 - The part's **Angle** is the direction of a rod's or spheroid's axis in the bench plane, and **Axis tilt** its tilt up out of the plane. A tilt of 90° stands the rod upright, and past 90° (to 180°) it leans back over, so a sweep of the tilt can carry it through upright.
 - **Medium**: the bench's where the light is, vacuum, air or water.
@@ -268,7 +268,7 @@ A seventh case puts the sphere inside a Fabry–Perot cavity of two 25 mm mirror
 - A face's weak reflection reaches the particle only with **Follow weak reflections (ghosts)** on. It is then added to the light on the particle as a field. A collection lens whose flat face looks back at the particle through its own focus sends 4% of the beam back onto it, and the light on the particle is then a standing wave. Behind the bare asphere of the validation case it went from 0.68 to 1.41 times its value without reflections as that lens was moved by 0.1 µm steps, as a reflection of about 3.5% of the power predicts.
 - A screen does not record scattered rays, and the diffracted field does not hold them. Read them with a photodetector.
 - Scattered light coupled into a fibre tip is read at the tip. It does not travel on into a fibre network.
-- The glasses are lossless. Only the metals absorb.
+- A glass with no transmission table held, fused silica among them, is lossless.
 - The dipole array is good to a few per cent while $$|m|kd$$ stays below about 0.5 and at least 10 dipoles span the smallest dimension. The tab says when a lattice is coarser than that. It converges slowly for metals and other indices far from the medium's, where its error can reach tens of per cent.
 - A focus's plane waves are those of its pupil seen from the particle. This holds while the particle and its offset from the focus are much smaller than the distance to the pupil.
 - A beam below NA 0.3 is one plane wave at the particle. That is rough when the beam's waist is not much wider than the particle.

@@ -88,7 +88,7 @@ test('a retroreflector is three mirrors square to one another: light comes back 
     assert.ok(Math.abs(B.w - 1) < 1e-9, 'all of it: ' + B.w);
   }
   // straight in, 3 mm to one side of the middle: back out 3 mm the other side
-  load([src({ rays: 1, width: 0, y: 3 }), kind('retro'), { type: 'screen', id: 'C', name: 'C', x: 20, y: 0, angle: 0, length: 40 }]);
+  load([src({ rays: 1, width: 0, y: 3 }), kind('retro'), { type: 'screen', id: 'C', name: 'C', x: 20, y: 0, angle: 0, length: 40, absorb: false }]);   // (the light goes in through its back)
   const hit = TRACE.lastTrace.screens.C.filter(h => h.w > 0.5);
   assert.ok(hit.length === 1 && Math.abs(hit[0].y + 3) < 1e-9, 'mirrored about the middle: ' + hit.map(h => h.y));
   // out of the plane too, which a roof cannot do: a beam climbing 3° comes back down the same line
@@ -99,7 +99,7 @@ test('a retroreflector is three mirrors square to one another: light comes back 
   assert.ok(Math.abs(tilted.d[0] + 1) < 1e-9 && Math.abs(tilted.d[1]) < 1e-9 && Math.abs(tilted.d[2]) < 1e-9, 'whatever way it faces: ' + tilted.d);
   // its path is a mirror's at its corner: the light back at a screen has gone as far as off a plane mirror set
   // length/√2 behind the face, wherever across the face it went in
-  const opl = (el, y) => { load([src({ rays: 1, width: 0, y }), el, { type: 'screen', id: 'C', name: 'C', x: 20, y: 0, angle: 0, length: 40 }]); return TRACE.lastTrace.screens.C.filter(h => h.w > 0.5)[0].opl; };
+  const opl = (el, y) => { load([src({ rays: 1, width: 0, y }), el, { type: 'screen', id: 'C', name: 'C', x: 20, y: 0, angle: 0, length: 40, absorb: false }]); return TRACE.lastTrace.screens.C.filter(h => h.w > 0.5)[0].opl; };
   const D = 25.4 / Math.SQRT2, flat = opl({ type: 'mirror', id: 'M', name: 'M', x: 100 + D, y: 0, angle: 180, length: 25.4 }, 0);
   for (const y of [0, 3, -7]) assert.ok(Math.abs(opl(kind('retro'), y) - flat) < 1e-9, 'path at ' + y + ': ' + opl(kind('retro'), y) + ' vs ' + flat);
   // three reflections, off three faces: the ray drawn goes face to face inside it

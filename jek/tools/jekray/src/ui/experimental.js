@@ -9,7 +9,7 @@ import { snapVal } from './pointer.js';
 import { V3D } from './view3d.js';
 import { renderPanel, sheetShows } from './panel.js';
 import { h } from './dom.js';
-import { addElement, changed, toast, viewTakes } from './actions.js';
+import { addElement, changed, toast, turnToLight, viewTakes } from './actions.js';
 import { checkpoint } from './tabs.js';
 import { carryPart, layoutPalette, railRecent } from './rail.js';
 import { accountShown } from '../io/account.js';
@@ -181,9 +181,12 @@ export function addPart(key, at) {
   // moved once, for where the part really is, if the sheet would cover it there.
   const q = at ? dropPoint(at) : null;
   const v0 = Object.assign({}, V());
+  // (on a beam it turns to it: read from the light as it was, before the part stands in it)
+  const put = q && makeElement(key, q[0], q[1]);
+  if (put) turnToLight(put, put.angle);
   addElement(key); track('part', key);
   const el = selected();
-  if (el && q) { Object.assign(V(), v0); [el.x, el.y] = q; sheetShows(el); changed(true); }
+  if (el && put) { Object.assign(V(), v0); [el.x, el.y, el.angle] = [put.x, put.y, put.angle]; sheetShows(el); changed(true); }
   if (el) viewTakes(el);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...recentParts().filter(k => k !== key)].slice(0, 8))); } catch (err) { /* not kept: fine */ }
   railRecent();

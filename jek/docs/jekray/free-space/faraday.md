@@ -21,6 +21,14 @@ with the sign set by the direction of travel against the field, and by the parit
 
 So light that crosses a 45° rotator, reflects from a mirror and crosses back comes back turned by 90°, not by 0° as it would through a waveplate. A reciprocal element can't do that. The rotator is non-reciprocal, as it should be.
 
+## Its housing
+
+The crystal sits in the bore of a magnet, a black tube from the **Aperture** out to the **Outer diameter**. The tube is an opaque solid, met by the light as an [imported object](/jek/docs/jekray/free-space/stl/) is: rays stop on its ends, its bore and its barrel, and a Gaussian beam or the diffracted field is cut to the aperture at the end it meets first. So a beam wider than the aperture loses what falls outside it, and an isolator built from a rotator and two polarisers lets none of that light round. Light beyond the outer diameter goes past.
+
+A new rotator's outer diameter is twice its aperture, or 10 mm more than it if that is larger, and one from an older file is given the same. It is never less than 2 mm more than the aperture. The tube is 8 mm long, or 0.7 of the aperture if that is longer.
+
+## Turned about the beam
+
 A rotation commutes with any other turn about the beam, so rolling a Faraday rotator about its normal changes nothing.
 
 ## Settings
@@ -31,7 +39,9 @@ A rotation commutes with any other turn about the beam, so rolling a Faraday rot
 
 <div class="dx-warn" markdown="1">
 - The rotation is the same at every wavelength. A real rotator's Verdet constant changes with wavelength.
-- The rotator is thin and lossless.
+- The rotation is made at one plane, the middle of the housing, and the crystal is lossless and bends no light.
+- The housing is black: it reflects and scatters nothing.
+- A Gaussian beam cut by the aperture is a whole Gaussian of less power to the next part that bends or turns it. Light that comes back through the same aperture off a mirror is cut a second time: with a beam that loses 4.4% going out, 8.7% is lost there and back. The rays lose it once.
 </div>
 
 ## Related

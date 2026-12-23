@@ -1,10 +1,11 @@
+import { reachHeld } from '../core/geometry.js';
 import { IN_WORKER, TEST_MODE, clamp } from '../core/constants.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, project, selectedId } from '../state/project.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
 import { keepTraceFrom, lastTrace, lastTraceMs, setLastTraceKey, traceScene } from '../engines/trace.js';
 import { STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepKeep, stepKeyOf, stepMaps, stepDelete, stepRunBegin, stepStore, stepSwap } from '../engines/sweep-store.js';
-import { H, W, requestRender, setDrawHeld } from './render.js';
+import { H, W, requestRender, setDrawHeld, viewShut } from './render.js';
 import { getPath, setParam } from '../state/params.js';
 import { MODS } from '../core/modulators.js';
 import { ATOMS, ATOM_ISO, C_SI } from '../core/cells.js';
@@ -143,9 +144,10 @@ export function sweepSnap(el, path, frac) {
    angle brought round the circle are no limit: a value further out moves them on) */
 export function sweepLimit(el, path, v) {
   const c = Object.fromEntries(Object.entries(el).map(([k, q]) => [k, k === 'mesh' || !q || typeof q !== 'object' ? q : JSON.parse(JSON.stringify(q))]));
-  if (typeof v !== 'number' || !isFinite(v) || typeof getPath(c, path) !== 'number' || (el.type === 'fcomp' && /^(ways|ins|outs)$/.test(path))) return null;
+  if (typeof v !== 'number' || !isFinite(v) || (typeof getPath(c, path) !== 'number' && !/(^|\.)R$/.test(path)) || (el.type === 'fcomp' && /^(ways|ins|outs)$/.test(path))) return null;
   const held = q => { setParam(c, path, q); return getPath(c, path); }, got = held(v);
   if (typeof got !== 'number' || Math.abs(got - v) <= 1e-9 * Math.max(1, Math.abs(v))) return null;
+  if (reachHeld(el, path, v)) return got;                 // (a radius is held away from 0 on both sides of it)
   return held(v - Math.sign(got - v) * 10.37 * Math.max(1, Math.abs(got - v))) === got ? got : null;      // (no whole number of turns)
 }
 export function sweepFrac(el, path) {
@@ -230,7 +232,11 @@ export function restParts(els) {
 }
 /* the bench as it is saved: a file, this browser's autosave and earlier versions, a share link, the cloud, the benches
    that use a design. (What is worked out from the bench as it stands, in a worker or a script, is given serialize()) */
-export function benchToSave() { const d = serialize(); d.elements = restParts(d.elements); return d; }
+export function benchToSave() {
+  const d = serialize(), view = Object.assign({}, d.view, viewShut());
+  d.elements = restParts(d.elements); d.view = view; d.benches = d.benches.map(b => (b.id === project.tab ? Object.assign({}, b, { view }) : b));
+  return d;
+}
 /* the parts put back by Undo's way or a script's (new objects, the same ids): where each sweep began goes with them */
 export function sweepsCarry(was) {
   for (const o of was) { const r = began.get(o), el = r && getEl(o.id); if (el && el !== o) began.set(el, r); }

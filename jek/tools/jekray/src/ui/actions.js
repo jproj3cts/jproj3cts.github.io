@@ -14,19 +14,22 @@ import {
   selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalf
 } from './render.js';
 import { arrowAt, editText, flipEls, groupEls, groupOf, holdName, labelAt, noteAt, partsLocked, penEnded, restack, ungroupEls } from './drawings.js';
-import { RIGHT, drag, hitTest, setDrag, snapVal } from './pointer.js';
+import { RIGHT, drag, hitTest, setDrag, snapStep, snapVal } from './pointer.js';
 import { portWorld, portsOf } from '../engines/fibre.js';
 import { V3D } from './view3d.js';
 import { stopSweepsFor, updateSweepButtons } from './optimise.js';
 import { renderPanel, showSection, syncPanel } from './panel.js';
 import { h } from './dom.js';
-import { accountGate } from './pro.js';
+import { accountGate, keepHere } from './pro.js';
+import { benchIsOpening } from './opening.js';
 import { checkpoint, redoWords, switchTab, undoWords } from './tabs.js';
 import { openProjectData, parseProjectText } from '../io/open.js';
 import { saveNudge } from '../io/nudges.js';
 import { goal } from '../io/usage.js';
+import { savesToCloud } from '../io/cloud.js';
+import { downloaded } from '../io/cloud-save.js';
 import { hooks } from '../core/hooks.js';
-import { scheduleSave } from '../io/autosave.js';
+import { autosaveNow, scheduleSave } from '../io/autosave.js';
 import { benchToSave, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
 
@@ -65,6 +68,49 @@ function lightLines() {
   }
   return L.concat(R);
 }
+/* The light under a point of the bench, for a part put down there: the way it goes (degrees), and where its middle is, if
+   that is within a few pixels. The strongest beam the point is within, or, where the light is rays, the rays across
+   the part's own face: the mean of their ways, so a converging fan gives its axis and a lamp the way from it. A point in no light: null */
+const DROP_PX = 8;
+function lightUnder(x, y, half) {
+  const tol = DROP_PX / V().scale, near = q => (q.d <= 6 / V().scale ? { x: q.px, y: q.py } : {});
+  let best = null;
+  const foot = (x0, y0, dx, dy, len) => { const t = (x - x0) * dx + (y - y0) * dy; return t < 0 || t > len ? null : { t, off: (y - y0) * dx - (x - x0) * dy, px: x0 + dx * t, py: y0 + dy * t }; };
+  for (const b of lastTrace.beams || []) {
+    if (b.bench !== project.tab || b.fan || !(b.len > 0) || !isFinite(b.dx) || Math.hypot(b.dx, b.dy) < 0.5) continue;
+    const f = foot(b.x0, b.y0, b.dx, b.dy, b.len), g = f && beamAt(b.qr + f.t, b.qi, b.n, b.nm, 1), d = f && Math.abs(f.off);
+    if (f && d <= Math.max(tol, g ? g.w : 0) && (!best || b.w > best.w)) best = { w: b.w, d, px: f.px, py: f.py, a: Math.atan2(b.dy, b.dx) / deg };
+  }
+  if (best) return Object.assign({ a: best.a }, near(best));
+  const R = [];
+  for (const r of lastTrace.rays || []) if (r.bench === project.tab && !r.sc) for (let i = 2; i + 1 < r.pts.length; i += 2) {
+    const dx = r.pts[i] - r.pts[i - 2], dy = r.pts[i + 1] - r.pts[i - 1], len = Math.hypot(dx, dy), f = len > 0 && isFinite(len) ? foot(r.pts[i - 2], r.pts[i - 1], dx / len, dy / len, len) : null;
+    if (f && Math.abs(f.off) <= Math.max(tol, half)) R.push({ src: r.src, w: r.w || 0, off: f.off, dx: dx / len, dy: dy / len, px: f.px, py: f.py });
+  }
+  if (!R.length) return null;
+  const n = R.reduce((a, q) => (Math.abs(q.off) < Math.abs(a.off) ? q : a));
+  const with_ = R.filter(q => q.src === n.src && q.dx * n.dx + q.dy * n.dy > 0.86).sort((a, b) => a.off - b.off);
+  // (in the light: on a ray, or between two of a fan's; between two beams apart is in neither)
+  const k = with_.findIndex(q => q.off > 0), span = with_[with_.length - 1].off - with_[0].off;
+  if (Math.abs(n.off) > tol && !(k > 0 && with_[k].off - with_[k - 1].off < 0.4 * span)) return null;
+  let sx_ = 0, sy_ = 0, px = 0, py = 0, W_ = 0;
+  for (const q of with_) { const w = q.w || 1e-12; sx_ += w * q.dx; sy_ += w * q.dy; px += w * q.px; py += w * q.py; W_ += w; }
+  // (moved across the light alone, never along it)
+  const s = Math.hypot(sx_, sy_), nx = -sy_ / s, ny = sx_ / s, off = (px / W_ - x) * nx + (py / W_ - y) * ny;
+  return Object.assign({ a: Math.atan2(sy_, sx_) / deg }, near({ d: Math.abs(off), px: x + off * nx, py: y + off * ny }));
+}
+/* A new part put down on the light turns to it, and its middle goes to the light's when it is all but there. Every part is
+   made to stand in light along +x (a screen faces it, a lens square to it, a flat mirror at 45 degrees to it), so it is
+   turned from that by the way the light goes. No part of the light's own (a source), nor a part no light goes through */
+const NOT_TURNED = new Set(['source', 'draw', 'elec', 'fcomp', 'pic', 'stl', 'link', 'particle']);
+export function turnToLight(el, made) {
+  const q = NOT_TURNED.has(el.type) ? null : lightUnder(el.x, el.y, halfSize(el));
+  el.angle = made;
+  if (!q) return;
+  el.angle = +((((made + q.a) % 360) + 540) % 360 - 180).toFixed(3);
+  if (el.angle === -180) el.angle = 180;
+  if (q.x !== undefined) { el.x = +q.x.toFixed(4); el.y = +q.y.toFixed(4); }
+}
 /* does a line of light cross a box (its half-width there, and a gap, allowed for) */
 function lineHits(q, x0, x1, y0, y1, gap) {
   const t = clamp((((x0 + x1) / 2 - q.x) * q.dx + ((y0 + y1) / 2 - q.y) * q.dy), 0, q.len), m = q.w(t) + gap;
@@ -91,7 +137,7 @@ function standClear(el) {
   const { mL, mR, mT, mB } = stageClear();
   const seen = (dx, dy) => sx(own.x0 + dx) > mL && sx(own.x1 + dx) < W - mR && sy(own.y1 + dy) > mT && sy(own.y0 + dy) < H - mB;
   // (steps of an eighth of the part, at least the snap's, sixteen each way; the nearest first)
-  const st = Math.max(project.snap || 0, own.x1 - own.x0, own.y1 - own.y0) / 8;
+  const st = Math.max(snapStep(), own.x1 - own.x0, own.y1 - own.y0) / 8;
   const find = (step, ok) => {
     const at = [];
     for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) at.push([i * step, j * step]);
@@ -104,6 +150,44 @@ function standClear(el) {
   if (find(st, (dx, dy) => seen(dx, dy) && !lit(dx, dy))) return;
   if (!NET_PART.has(el.type)) { find(st, seen); return; }
   if (find(st, (dx, dy) => !lit(dx, dy)) || find(2 * st, () => true)) showToo(box(el));
+}
+/* A design just put on the bench with its light (els, already on it), moved as one to the nearest place where nothing stands
+   and no light that was there passes, when its own is taken. Where its light leaves it (dir, the way it goes) is kept clear of
+   parts too, if it can be, or what was there would be lit by it. In view first; else past the view's edge (showAll brings it in).
+   Returns whether it was moved */
+export function designStandsClear(els, dir) {
+  const box = e => { const b = worldBox(e); return isFinite(b.x0 + b.x1 + b.y0 + b.y1) ? b : null; }, mine = new Set(els.map(e => e.id)), gap = 2;
+  const around = L => L.reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1) }));
+  const own = els.map(box).filter(Boolean), there = project.elements.filter(e => onTab(e) && e.type !== 'draw' && !mine.has(e.id)).map(box).filter(Boolean);
+  if (!own.length || !there.length) return false;
+  // (the light as it was last drawn, before the design came)
+  const O = around(own), T = around(there), light = lightLines(), far = 1e5;
+  const S = !dir ? O : Math.abs(dir[0]) >= Math.abs(dir[1]) ? { ...O, [dir[0] > 0 ? 'x1' : 'x0']: (dir[0] > 0 ? O.x1 + far : O.x0 - far) } : { ...O, [dir[1] > 0 ? 'y1' : 'y0']: (dir[1] > 0 ? O.y1 + far : O.y0 - far) };
+  const hits = (B, dx, dy) => there.some(b => B.x0 + dx < b.x1 + gap && B.x1 + dx > b.x0 - gap && B.y0 + dy < b.y1 + gap && B.y1 + dy > b.y0 - gap);
+  const free = (dx, dy) => !hits(O, dx, dy) && !light.some(q => lineHits(q, O.x0 + dx, O.x1 + dx, O.y0 + dy, O.y1 + dy, gap)), ahead = (dx, dy) => !hits(S, dx, dy);
+  if (free(0, 0) && ahead(0, 0)) return false;
+  const { mL, mR, mT, mB } = stageClear(), seen = (dx, dy) => sx(O.x0 + dx) > mL && sx(O.x1 + dx) < W - mR && sy(O.y1 + dy) > mT && sy(O.y0 + dy) < H - mB;
+  // (as far as clear past everything there, in twenty-four steps or fewer each way, whole millimetres; the nearest first)
+  const w = O.x1 - O.x0, ht = O.y1 - O.y0, rx = Math.max(Math.abs(T.x1 - O.x0), Math.abs(O.x1 - T.x0)) + 3 * gap, ry = Math.max(Math.abs(T.y1 - O.y0), Math.abs(O.y1 - T.y0)) + 3 * gap;
+  const st = (r, d) => Math.max(1, Math.ceil(Math.min(r / 24, Math.max(d / 4, 1)))), dxs = st(rx, w), dys = st(ry, ht), at = [];
+  for (let i = -Math.ceil(rx / dxs); i <= Math.ceil(rx / dxs); i++) for (let j = -Math.ceil(ry / dys); j <= Math.ceil(ry / dys); j++) if (Math.max(Math.abs(i), Math.abs(j)) <= 60) at.push([i * dxs, j * dys]);
+  at.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+  let to = null;
+  const ok = at.filter(p => free(...p));
+  for (const good of [p => seen(...p) && ahead(...p), p => ahead(...p), p => seen(...p), () => true]) if ((to = ok.find(good))) break;
+  if (!to) return false;
+  for (const e of els) { e.x = +(e.x + to[0]).toFixed(6); e.y = +(e.y + to[1]).toFixed(6); }
+  return true;
+}
+/* parts just put on the bench brought into view, all of them, once their panel has opened beside it: the view widened no
+   more than it takes */
+export function showAll(els) {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const L = els.filter(e => project.elements.includes(e) && onTab(e)).map(worldBox).filter(b => isFinite(b.x0 + b.x1 + b.y0 + b.y1));
+    if (!L.length || V3D.active()) return;
+    showToo({ x0: Math.min(...L.map(b => b.x0)), x1: Math.max(...L.map(b => b.x1)), y0: Math.min(...L.map(b => b.y0)), y1: Math.max(...L.map(b => b.y1)) });
+    scheduleSave(); requestRender();
+  }));
 }
 const NET_PART = new Set(['elec', 'fcomp', 'pic']);
 /* the view widened, no more than it takes, to hold a box beside what it shows */
@@ -322,7 +406,7 @@ export function benchMenu(X, Y, hit, at, in3d) {
   if (!hit) {
     showCtxMenu(X, Y, [paste, ...hooks.boxMenu(null, at), '-',
       { label: 'Select all on this tab', key: 'Ctrl+A', fn: () => setSelection(project.elements.filter(onTab)) },
-      { label: 'Zoom to fit', key: in3d ? 'F' : null, fn: in3d ? () => V3D.fit(null, true) : fitView }, ...(in3d ? [] : [{ label: measureMode ? 'Stop measuring' : 'Measure', key: 'M', fn: () => setMeasure(!measureMode) },
+      { label: 'Zoom to fit', key: 'F', fn: in3d ? () => V3D.fit(null, true) : fitView }, ...(in3d ? [] : [{ label: measureMode ? 'Stop measuring' : 'Measure', key: 'M', fn: () => setMeasure(!measureMode) },
         // a figure's notes, without going to the Draw palette (drawings are 2D only)
         '-', { label: 'Add a note here', fn: () => noteAt(snapVal(at[0]), snapVal(at[1])) }, { label: 'Add an arrow here', fn: () => arrowAt(snapVal(at[0]), snapVal(at[1])) }])]);
     return;
@@ -676,8 +760,8 @@ export function saveFile() {
   const ext = { ray: 'jekray', optic: 'optic', rf: 'jekrf', rfd: 'rfd' }[PAGE_MODE];
   const name = safeFileName(project.name) + '.' + ext;
   downloadFile(name, new Blob([JSON.stringify(benchToSave(), null, 2)], { type: 'application/x-' + PAGE_FORMAT }));
-  toast('Saved ' + name);
-  markUnsaved(false);
+  toast(downloaded(name));
+  if (!savesToCloud()) markUnsaved(false);             // (with JEKrayPro the dot is the cloud's)
   goal('save');
   setTimeout(saveNudge, 1200);
 }
@@ -763,10 +847,12 @@ export function wireActions() {
 
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCtxMenu(); });
 
-  // leaving the page with changes not saved to a file (or the cloud): the browser asks first. This browser keeps
-  // the bench anyway (it opens again next time, and File › Open recent › Earlier versions), so the question is only a reminder
+  // leaving the page with changes not saved to a file (or the cloud): this browser keeps the bench, up to its last edit,
+  // and opens it again next time. The browser's question is asked only when that cannot be done (no room for it, or
+  // keeping is off), as the changes would be lost
   window.addEventListener('beforeunload', e => {
     if (TEST_MODE || EMBED || !unsaved || !project.elements.length || (cloud && !cloud.dirty)) return;
+    if (benchIsOpening() || (keepHere() && autosaveNow())) return;
     e.preventDefault(); e.returnValue = '';
   });
 

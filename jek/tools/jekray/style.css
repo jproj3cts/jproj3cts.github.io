@@ -211,7 +211,7 @@
   body.rt-embed .rt-sidetab { display: none; }
   .rt-coords {
     position: absolute;
-    right: 7rem;
+    right: calc(var(--rt-sw, 6rem) + 1rem);
     bottom: 0.45rem;
     font-family: var(--jek-mono);
     font-size: 0.75rem;
@@ -219,6 +219,9 @@
     color: var(--rt-over-mute);
     pointer-events: none;
   }
+
+  .rt-coordsup .rt-coords { right: 0.6rem; bottom: 2.1rem; }
+  .rt-stage:has(.rt-lightswitch.up) .rt-coords { bottom: 4.1rem; }
 
   /* the tabs, one bench each: a white strip on the bench's top-left corner, its end cut at 45 degrees */
   /* the 3D view: its canvas over the bench, the 2D / 3D switch, its bar and hint */
@@ -234,6 +237,20 @@
   .rt-v3dswitch button:hover { background: var(--rt-surface); color: var(--jek-ink); }
   .rt-v3dswitch button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-orange); }
   .rt-v3dswitch button:disabled { opacity: 0.45; cursor: not-allowed; }
+  /* the light, beside it: the three, or on a narrow bench the one in use, which opens them (ui/light-switch.js) */
+  .rt-lightswitch .three { display: flex; }
+  .rt-lightswitch .three button { padding: 0 0.7rem; white-space: nowrap; }
+  .rt-lightswitch .three button + button { border-left: 1px solid rgba(0,0,0,0.12); }
+  .rt-lightswitch button:first-child { border-right: 0; } .rt-lightswitch button:last-child { border-bottom-right-radius: 0; }
+  .rt-lightswitch .one { display: none; white-space: nowrap; }
+  .rt-lightswitch .one::after { content: ''; display: inline-block; margin-left: 0.45rem; vertical-align: 0.12rem; border: 4px solid transparent; border-bottom-color: currentColor; border-top: 0; }
+  .rt-lightswitch.small .three { position: absolute; right: 0; bottom: 0; visibility: hidden; }
+  .rt-lightswitch.small .one { display: block; }
+  .rt-lightswitch.up { bottom: 2rem; }
+  .rt-lightswitch .list { position: absolute; right: 0; bottom: 100%; display: flex; flex-direction: column; min-width: 100%; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+  .rt-lightswitch .list[hidden] { display: none; }
+  .rt-lightswitch .list button { height: 2.1rem; text-align: left; white-space: nowrap; }
+  .rt-lightswitch .list button.on { box-shadow: inset 2px 0 0 var(--jek-orange); }
   .rt-stage.rt-flying { position: fixed; inset: 0; z-index: 1000; width: auto; height: auto !important; min-height: 0; margin: 0; border-radius: 0; }
   .rt-stage.rt-flying > :not(.rt-v3d):not(.rt-flyhint):not(.rt-tryme) { display: none !important; }
   .rt-tryme { position: absolute; right: 16px; bottom: 16px; z-index: 8; background: var(--rt-surface); border-radius: 8px; padding: 10px 12px 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.35); text-align: center; pointer-events: none; }
@@ -259,7 +276,7 @@
   .rt-stage:has(.rt-coach) .rt-v3dhint { display: none; }   /* a tour's card is in the same corner, and says what to do */
   .rt-v3dhint.faded { opacity: 0; transition: opacity 0.6s ease 1.5s; }
   .rt-benchtabs {
-    position: absolute; left: 0; bottom: 0; z-index: 5; max-width: calc(100% - 7rem);
+    position: absolute; left: 0; bottom: 0; z-index: 5; max-width: calc(100% - var(--rt-sw, 6rem) - 1rem);
     display: flex; flex-wrap: nowrap; align-items: stretch; overflow: hidden;
     filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35));
   }
@@ -1270,6 +1287,7 @@
     border-radius: 2px;
     resize: vertical;
   }
+  dialog.rt-dialog:focus { outline: none; }       /* (focused itself when a question opens with no answer chosen) */
   dialog.rt-dialog textarea:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
   dialog.rt-dialog p { font-size: 0.875rem; color: var(--jek-ink-soft); margin: 0 0 0.75rem; }
   dialog.rt-dialog .rt-actions { justify-content: flex-end; }
@@ -1512,6 +1530,8 @@
      it opens in place, under its item */
   @media (max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse) {
     .rt-sub { flex-wrap: wrap; }
+    /* (by a press on it, not by pointing: opened in place, it would move the rows under the pointer) */
+    .rt-sub:hover:not(:focus-within):not(.rt-held) > .rt-menu { display: none; }
     .rt-sub > .rt-menu { position: static; flex-basis: 100%; box-shadow: none; border: 0; padding-left: 1.2rem; }
     /* there its items carry the badge, not the submenu (no room for both) */
     .rt-imenu > .rt-sub.rt-acctneed::before, .rt-imenu > .rt-sub.rt-proneed::before { content: none; }
@@ -1641,9 +1661,16 @@
   .rt-aligngrid button { height: 34px; display: inline-flex; align-items: center; justify-content: center; color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); cursor: pointer; }
   .rt-aligngrid button:hover { background: var(--rt-violet-bg); border-color: #8b6ee0; }
   .rt-alignbox p { margin: 0.6rem 0 0; color: var(--jek-ink-soft); font-size: 0.74rem; }
+  /* a setting that followed the one just changed, lit for a moment (ui/panel.js, rowsFollowed) */
+  .rt-followed { animation: rt-followed 1.8s ease-out; }
+  @keyframes rt-followed { 0%, 45% { background-color: rgba(244, 121, 6, 0.3); } 100% { background-color: rgba(244, 121, 6, 0); } }
+  @media (prefers-reduced-motion: reduce) { .rt-followed { animation: none; background-color: rgba(244, 121, 6, 0.3); } }
   .rt-drawhint { position: absolute; left: 50%; bottom: 2.6rem; transform: translateX(-50%); z-index: 4; max-width: min(46rem, calc(100% - 9rem)); padding: 0.3rem 0.7rem;
     font: 500 0.75rem/1.35 var(--jek-sans); color: var(--jek-ink); background: var(--rt-chip); border-left: 3px solid #8b6ee0; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35)); pointer-events: none; }
   .rt-drawhint[hidden] { display: none; }
+  /* a beam's radius and waist, beside the pointer (ui/beam-hover.js) */
+  .rt-beamtip { position: absolute; z-index: 5; padding: 0.3rem 0.55rem; font: 500 0.75rem/1.4 var(--jek-sans); color: var(--jek-ink); background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .rt-beamtip[hidden], .rt-stage.v3d .rt-beamtip { display: none; }
   /* a drawing's panel: rows of a label and its controls, buttons of icons */
   .rt-dtabs .rt-tab { display: inline-flex; align-items: center; gap: 0.3rem; }
   .rt-ico { display: inline-flex; flex: none; }
@@ -1941,6 +1968,10 @@
   .rt-lv:disabled { opacity: 0.35; cursor: default; }
   .rt-ls.on { background: #e8f1f8; border-color: #a9cde0; color: #0b5f7a; }
   .rt-lglass { width: 8rem; font-size: 0.85rem; padding: 0.3rem 0.4rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); box-sizing: border-box; }
+  /* what a new design starts from, over its element data until something in it is changed */
+  .rt-lstart { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.7rem; }
+  .rt-lstart > span { font-size: 0.85rem; color: var(--jek-ink-soft); margin-right: 0.2rem; }
+  .rt-lstart > button[aria-pressed="true"] { border-color: var(--jek-cyan); box-shadow: inset 0 0 0 1px var(--jek-cyan); }
   .rt-lbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.7rem; }
   .rt-lkey { font-size: 0.8rem; color: var(--jek-ink-soft); margin-left: 0.3rem; }
   .rt-lkey b { font-family: var(--jek-mono); }
@@ -2067,6 +2098,8 @@
 /* the note after a file save, signed out, and the share dialog's sign-in row (account.js) */
 .rt-welcome.rt-nudge p { margin: 0 0 0.6rem; color: var(--jek-ink-soft); }
 .rt-welcome.rt-nudge .rt-actions { flex-wrap: wrap; }
+/* the note on a bench worked on, small in the bench's corner: beside two open panels, the parts in the middle stay in sight */
+@media (min-width: 761px) { .rt-app .rt-welcome#workNudge { width: 17.5rem; padding: 0.6rem 0.75rem; font-size: 0.8rem; } #workNudge .rt-actions { justify-content: flex-start; } #workNudge .rt-btn { padding: 0.25rem 0.5rem; font-size: 0.8rem; } }
 dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; margin: 0.6rem 0; }
 /* the university line under a prompt's account offer, and the tour's last step, whose buttons wrap */
 .rt-welcome.rt-nudge p.rt-uni, dialog.rt-dialog p.rt-uni { font-size: 0.8rem; }
@@ -2322,6 +2355,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: calc(10ch + 0.6rem + 4px); text-overflow: ellipsis; }
   .rt-swtable td.rt-swname { max-width: 14rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--jek-ink-soft); }
   .rt-swtable td.rt-swname b { font-weight: 600; color: var(--jek-ink); margin-right: 0.35rem; }
+  /* the part's bench tab, on a line of its own (only with several tabs) */
+  .rt-swtable .rt-swtab { display: block; font-size: 0.75rem; line-height: 1.1; white-space: normal; overflow-wrap: anywhere; color: var(--jek-ink-soft); }
   .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8125rem; }
   .rt-swtable td.rt-swslider { min-width: 4.5rem; }
   .rt-swtable .rt-swat { display: block; font-size: 0.75rem; line-height: 0.85rem; text-align: center; white-space: nowrap; color: var(--jek-ink-soft); }      /* over the slider: the row has no width to spare */

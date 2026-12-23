@@ -92,6 +92,7 @@ export function normElementBase(e) {
     x: num(e.x, 0), y: num(e.y, 0), angle: num(e.angle, 0),
     bench: typeof e.bench === 'string' ? e.bench : null,     // the tab it is on (ensureBenches fills it in)
   };
+  if (e.named === true) base.named = true;                    // its name typed by someone: it does not follow the part's values (engines/part-names.js)
   if (e.locked === true) base.locked = true;                  // held in place: not moved by dragging or the arrow keys
   if (e.hide3d === true) base.hide3d = true;                  // not drawn on the bench, 2D or 3D (the light still meets it)
   if (e.suppressed === true) base.suppressed = true;          // out of the bench until unsuppressed: not drawn, and nothing meets it (state/project.js allParts)
@@ -583,6 +584,7 @@ export function serialize() {
     measures: project.measures || [],
     notes: project.notes || '',
     ...(project.labelMm > 0 ? { labelMm: project.labelMm } : {}),
+    ...(project.labelHide ? { labelHide: true } : {}),
     ...(project.labelFixed ? { labelFixed: true, labelPx: project.labelPx || 12 } : {}),
     ...(allParts().some(e => e.mod) ? { mods: modsCarried() } : {}),
     ...(project.style && (project.style.bg || project.style.holes === false) ? { style: project.style } : {}),
@@ -734,6 +736,7 @@ export function loadProject(data) {
   p.measures = normMeasures(data.measures, p.benches);
   p.notes = typeof data.notes === 'string' ? data.notes.slice(0, 20000) : '';
   if (isFinite(data.labelMm) && data.labelMm > 0) p.labelMm = clamp(+data.labelMm, 1e-6, 1e4);     // parts' names, mm high
+  if (data.labelHide === true) p.labelHide = true;
   if (data.labelFixed === true) { p.labelFixed = true; p.labelPx = isFinite(data.labelPx) ? clamp(Math.round(+data.labelPx), 6, 40) : 12; }   // or px on the screen
   // the bench's colour and its holes (View › Display… › Theme)
   const st = data.style && typeof data.style === 'object' ? data.style : {};

@@ -287,6 +287,7 @@ export function renderOverview() {
       bindSync(s, () => { const c = col[el.type] || (el.type === 'draw' ? (el.stroke !== 'none' ? el.stroke : el.fill !== 'none' ? el.fill : '#9aa4ab') : el.colour); if (c !== was) s.style.background = was = c; });
       return s;
     };
+    const named = el => { const s = h('span', { class: 'nm' }); bindSync(s, () => { if (s.textContent !== el.name) s.textContent = el.name; }); return s; };
     // with several benches, a tab for each (the one on show first, and chosen when it changes): the parts of the one chosen
     const multi = project.benches.length > 1;
     if (listShown !== curBench().id) { listShown = curBench().id; listTab = curBench().id; }
@@ -323,7 +324,7 @@ export function renderOverview() {
             h('button', { type: 'button', class: 'rt-plname', title: el.name + ' (' + kind + ')' + (el.suppressed ? ', suppressed: right-click to unsuppress' : '') + (mates.length ? '. Grouped with ' + mates.join(', ') + ': picked and moved as one (Ctrl+Shift+G ungroups them)' : ''), // (Shift or Ctrl with the click: added to those chosen, or taken from them, as on the bench)
               onclick: ev => { const S0 = selection(); if ((ev.shiftKey || ev.ctrlKey || ev.metaKey) && S0.length && !el.suppressed && S0.every(x => x.bench === el.bench)) { setSelection(S0.some(x => x.id === el.id) ? S0.filter(x => x.id !== el.id) : S0.concat([el])); renderPanel(); requestRender(); } else { const H = holderOf(el); if (H) setSelection([el, ...H.bodies]); else selectEl(el); } } },
               swatch(el),
-              h('span', { class: 'nm' }, el.name), h('span', { class: 't' }, kind)), ...(eye ? [eye] : [])));
+              named(el), h('span', { class: 't' }, kind)), ...(eye ? [eye] : [])));
         }
       }
     }
@@ -359,7 +360,7 @@ export function showBenchSettings() {
       title: 'How finely the light is worked out: Draft half the rays and samples (a field grid of 128, a 1% power floor), Normal as always (256, 0.1%), Fine twice (512, 0.01%). A count set by hand in a part\u2019s panel stays as set' })),
     h('p', { class: 'note', style: 'margin-top:0.2rem' }, 'The rays and field grid of each part, the power floor and the samples each reading takes: Draft for a quick look, Fine to check a figure. A count set by hand in a part\u2019s panel stays as set.'));
   nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
-    selectField('Snap while dragging', [['0', 'Off'], ['0.1', '0.1 mm'], ['1', '1 mm'], ['5', '5 mm'], ['12.5', '12.5 mm'], ['25', '25 mm (hole pitch)']],
+    selectField('Snap while dragging', [['0', 'Off'], ['1', '1 mm, finer as you zoom in'], ['0.1', '0.1 mm'], ['5', '5 mm'], ['12.5', '12.5 mm'], ['25', '25 mm (hole pitch)']],
       () => String(project.snap), v => project.snap = +v, { wide: true }),
     selectField('Hardware', [['metric', 'Metric'], ['imperial', 'Imperial']], () => (project.hardware === 'imperial' ? 'imperial' : 'metric'), v => { project.hardware = v; },
       { wide: true, title: 'The posts and post holders that stock holders stand on: metric lengths (20, 30, 40, 50, 75 mm and up) or imperial (1", 1.5", 2", 3" and up). Changed, each holder is given a post and post holder of the other kind that reach its optic.' }),
@@ -395,7 +396,7 @@ export function showBenchSettings() {
   infoDialog('Bench settings', nodes);
 }
 /* Settings' light model (one of three) and the fading by power */
-const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightEnv', 'gauss'], ['btnLightField', 'field']];
+export const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightEnv', 'gauss'], ['btnLightField', 'field']];
 const ACC_ITEMS = [['btnAccDraft', 'draft'], ['btnAccNormal', 'normal'], ['btnAccFine', 'fine'], ['btnAccCustom', 'custom']];
 /* Settings › Custom…: the bench's accuracy setting by setting, in a window of its own. It opens on the level the bench is
    at; the first change makes the bench Custom, and each change is a step Undo takes back. */
@@ -440,6 +441,11 @@ export function applyAccuracy(level) {
   if (level === accuracy()) return;
   checkpoint(); setAccuracy(level); changed(true); lightMenuShown();
 }
+/* the bench's light set (Settings › Light, and the switch on the bench), as one Undo step */
+export function applyLight(k) {
+  if (lightMode() === k) return;
+  checkpoint(); setLightMode(k); changed(false); lightMenuShown();
+}
 export function lightMenuShown() {
   if (!project) return;
   const m = lightMode();
@@ -450,10 +456,7 @@ export function lightMenuShown() {
 }
 export function wireBenchSettings() {
   document.getElementById('btnBenchSet').addEventListener('click', showBenchSettings);
-  for (const [id, k] of LIGHT_ITEMS) document.getElementById(id).addEventListener('click', () => {
-    if (lightMode() === k) return;
-    checkpoint(); setLightMode(k); changed(false); lightMenuShown();
-  });
+  for (const [id, k] of LIGHT_ITEMS) document.getElementById(id).addEventListener('click', () => applyLight(k));
   for (const [id, k] of ACC_ITEMS) document.getElementById(id).addEventListener('click', () => (k === 'custom' ? showAccCustom() : applyAccuracy(k)));
   document.getElementById('btnLightFade').addEventListener('click', () => {
     const L = lightOf(); checkpoint(); L.byPower = L.byPower === false; changed(false); lightMenuShown();

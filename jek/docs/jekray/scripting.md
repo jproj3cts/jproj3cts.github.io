@@ -17,7 +17,7 @@ description: "Drive JEKray from a script: the Scripts editor on the bench (with 
 |---|---|
 | `J.elements()` | Every part: name, type, x, y, angle. |
 | `J.element(name)` | A part's settings, as a copy. |
-| `J.get(name, path)`, `J.set(name, path, value)` | A parameter read, or set and the bench traced again. |
+| `J.get(name, path)`, `J.set(name, path, value)` | A parameter read, or set and the bench traced again. A setting that would leave a lens, mirror or screen face too tight to reach its own edge is an error, and changes nothing. |
 | `J.set(name, { x: 20, diameter: 25 })` | Several of a part's fields at once, checked as a file's are (clamped, filled in), then traced; its id, type and tab stay. Returns the part. |
 | `J.set(name, { post: 30, tilt: 1.5, base: 90 })` | For a part in a [stock holder](/jek/docs/jekray/free-space/stl/#a-stock-holder): its post turned in the post holder, its mount's tilt adjuster and the way its base lies, in degrees. By path they are `held.post`, `held.tilt` and `held.base`. Setting `angle` instead is the tilt adjuster as far as it reaches, and beyond that puts the holder down facing the new way. |
 | `J.suppress(name, on)` | A part suppressed (`on` true, the default) or unsuppressed, as the bench's right-click **Suppress** does: out of the bench and the light, the fibres plugged into it unplugged at its end, until unsuppressed; then traced. `J.set(name, { suppressed: true })` does the same. `J.elements()` lists the parts in play; `J.element(name)` still finds a suppressed one. Returns whether it is suppressed. |
@@ -126,7 +126,7 @@ The page exposes `window.JEKray` (the old name `JEKray2D` still works). Its func
 | `JEKray.trace()` | Traces it now (loading and changing a part trace on their own; this forces one). |
 | `JEKray.select(name)` | Selects a part, so its panel is open; `select(null)` clears the selection. |
 | `await JEKray.settled(ms)` | Waits until the page has caught up with the bench: the trace is current, nothing is being worked out in the background (the field, a cavity, a particle's scattering) and the bench and the readouts have been drawn since. `true` when so, `false` if `ms` (30 s unless given) pass first. Use it after a change and before reading a readout or taking a picture. |
-| `JEKray.stats(name)` | A screen's spot: count, centroid, rms, full width, power (see below: not mW). |
+| `JEKray.stats(name)` | A screen's spot: count, centroid, rms, width (`full`: the 1/e² width of beams, the distance between the outermost rays in Rays), power (see below: not mW). |
 | `JEKray.detector(name)` | A photodetector's or receiving horn's reading: mW, volts, SNR. `null` when no detector has that name. |
 | `JEKray.spectrometer(name)` | A spectrometer's reading: the peak and its width (nm), the resolution, the power through its entrance, counts, saturation, SNR and the lines that get in. |
 | `JEKray.ccd(name, opts)` | A CCD sensor's exposure: `nx`, `ny`, the light on its pixels (`mw`), the highest and mean count, the gain, the brightest pixel (`peak` electrons, `peakAt` column and row, `snr`) and the pixels at the full well (`full`) and at the last count (`top`). With `{ frame: true }`, `counts` and `electrons` too, row by row from the top. `null` when no CCD sensor has that name. |

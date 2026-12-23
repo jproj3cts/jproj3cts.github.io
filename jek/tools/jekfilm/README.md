@@ -8,8 +8,8 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   top-level names, imports from where a name is declared, nothing run at load but `ui/boot.js`.
 - Shared from JEKray, as they are: the physics (`core/coatings.js`, the stack model JEKray traces with, and
   `core/coatdesign.js`, the targets, merit and optimiser), `core/constants.js`, `core/hooks.js`, `core/numeric.js`,
-  `core/src-tag.js`, the makers' glass catalogues (`core/glass-catalog.js`, read by `core/glass-cat.js`), `ui/dom.js`,
-  `ui/pro.js` (the Pro and account gates), `io/usage.js` and `io/account.js`.
+  `core/src-tag.js`, the makers' glass catalogues (`core/glass-catalog.js` and `core/glass-trans.js`, read by `core/glass-cat.js`), `ui/dom.js`,
+  `ui/pro.js` (the Pro and account gates), `io/usage.js`, `io/share-links.js` (the Share window's links) and `io/account.js`.
   A change to one of them is a change to JEKray too: rebuild and test both.
 - `src/core/film.js`: the file (`normFilm`: any input opens, no migrations), the substrates (a short list with JEKray's Sellmeier
   coefficients, copied, and checked by `test/node/film.test.mjs`; or any catalogue glass, `subOutOfRange` flagging a band

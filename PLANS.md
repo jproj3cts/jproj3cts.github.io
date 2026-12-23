@@ -52,39 +52,9 @@ How to keep it:
 Asked one by one from the ledger (`USERSIM-BUGS.md`, the US numbers). All of it goes in one release with the campaign's
 fixes, on `qa-campaign`; nothing goes live before the owner's review, the Fork fix included. An item is deleted here when it is built.
 
-**Saving and the page**
-- Save in the bar (US-206): with JEKrayPro it saves to the cloud (a name asked the first time), the download in File; everyone else gets the file.
-- "Leave site?" (US-23) only when the autosave has failed or is behind the last edit.
-- The account note (US-8, US-274): after about 10 edits or 5 minutes, at a quiet moment, in a corner.
-- Share (US-100): opens with the links there are and a "Make a link" button; none is made on opening.
-- The Pro prompt says a free account is not enough (US-139).
-- API (US-199 on), in this release, deployed by the owner: the replaced version kept by the server, a lease a tab with the bench's name, the name written on fork and rename, the picture on restore.
+**The back of a screen** (US-127) stops light in benches saved before the release too: the owner chose one rule for every bench (23 Dec 2026), knowing that a screen left in the beam to catch a reflection goes dark behind until its box is unticked. The panel and the release notes say so.
 
-**Bench and panels**
-- A switch Rays | Gaussian beams | Diffracted field beside 2D / 3D, small on narrow windows (US-83).
-- A part dropped on a beam turns to it: screens, detectors and lenses square, mirrors at 45° (US-111).
-- A name the program gave follows its value; a typed one never changes (US-26).
-- Snap follows the zoom (1, 0.1, 0.01 mm) and never moves a part against the drag (US-112).
-- F fits the 2D view (US-294); names can be hidden (US-20); a beam's radius and waist on hover in Gaussian beams (US-244); parts that overlap are said so (US-187).
-- The first click in a number selects it (US-264); one ticked item in View for the panels (US-107); the rows that followed are highlighted (US-90).
-- Add: a diverging lens and negative focal lengths (US-143), a half-wave plate (US-196), a fibre by its mode field diameter (US-132). The two "Fibre tip" and "Collimator" keep their names.
-- "Use on a bench" (US-263): where its place is taken, the nearest clear space (the owner's own answer, not a new tab).
-
-**Sweeps and video**
-- The video window starts at the sweep's rate (US-191); Sensitivity and Monte Carlo stay in view, a sweep's row names its bench tab (US-196); Stop asks whether to keep the clip or discard it. Not: scanning in a measure's own light (US-81).
-
-**Designers**
-- Start from a cemented doublet (US-261); a free way to put a coating on its face (US-265); ENPD from the design (US-182); a cemented lens's STL as a body a glass; a radius too small for its diameter refused everywhere it can be set (US-31). No upper limits on lengths or sizes (US-32).
-
-**Physics**
-- Less than 1% of a Gaussian beam on a lens or mirror: the figures stay, the part says that most of the beam misses it (US-53).
-- "Width (1/e²)", 4 × RMS, in Gaussian light in place of Full width, in Scan, Optimise and the export too (US-55).
-- An opaque solid cuts the beam along its depth (US-219). A Faraday rotator has a housing, its outer diameter a setting (US-231).
-- An evenly lit aperture's share stays a count of rays and says so (US-230).
-- Glass absorbs by the makers' transmission tables; outside them no value, and said so (US-61).
-- A screen's back stops light too, and says light reaches it (US-127).
-- The beam's shading follows its power more (US-92); after an iris it is drawn as now (US-96).
-- A filter's gain and phase from its input (US-241); s and p of one source one pulse (US-136); a dark bench says where the light ends (US-120). The power floor stays 0.1% (US-233).
+**To deploy with the release** (the owner, in `jek-api/`; its README says it too): `npm run migrate:remote` (0025_bench_tabs.sql) first, then `npm run deploy`. No new secret. The pages work with the old API and the new.
 
 **After the release**
 - Broadband light traced in several colours (US-135): in the docs' Assumptions now.
@@ -104,6 +74,12 @@ fixes, on `qa-campaign`; nothing goes live before the owner's review, the Fork f
 
 ## Known problems
 
+- The Isolator part has a 5 mm aperture and no housing, as the Faraday rotator had (US-231): light past its aperture gets through.
+- An unpolarised pulse's s and p halves are added as fields (`engines/pulse.js`, from reading, not tested): a crystal and then a polariser may show interference that is not there.
+- Hikari J-LASF09's published table has 0.43 and 0.39 in 10 mm at 900 and 1000 nm between neighbours of 0.983 and 0.996, probably a misprint; kept as published.
+- N-SF11's extrapolated index at 100 nm is not a number.
+- Rays that leave a lens whose faces cross still count as in its glass, and so absorb along the air.
+- The browser check “What a sweep keeps for its steps…” failed once on GitHub (run 51302212392, at 52452181) and passed in the next run and here; the cause is not known. It now logs what differed when it fails (“sweep store: audit”).
 - The diffracted field is wrong for a beam sent in off a curved cavity's axis (0.807 in one case where the exact answer, and Gaussian beams, give 0.386).
 - Gaussian beams that interfere after different curved optics, with no cavity, lack the Gouy phase between them.
 - A mirror's own light inside a lasing cavity takes about 13 s a reading: each of some 700 passes is evaluated at every point of the face.

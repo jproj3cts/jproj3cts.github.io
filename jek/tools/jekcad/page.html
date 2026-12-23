@@ -32,14 +32,14 @@
             <button type="button" role="menuitem" id="btnOpen" data-icon="open">Open a .jekcad file…</button>
             <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Copies this browser kept as you worked: open one to go back to it">Earlier versions…</button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" data-icon="save" data-click="btnSave">Save as .jekcad<span class="k">Ctrl+S</span></button>
+            <button type="button" role="menuitem" id="btnSaveFile" data-icon="save">Save as .jekcad<span class="k">Ctrl+S</span></button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" hidden title="Your part studios in the cloud, on JEKsuite (it opens in its own tab)">My part studios on JEKsuite…</button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" data-need="pro" data-what="save to the cloud" hidden title="Put this Part Studio in the cloud, where it saves as you work and keeps its history">Save to cloud</button>
             <button type="button" role="menuitem" id="btnCloudFork" class="rt-cloud" data-icon="fork" hidden>Fork this Part Studio…</button>
             <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="history" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">History of this Part Studio…</button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnShare" data-icon="link" data-need="account" data-what="share a link" title="A link that opens this Part Studio as it is now: it travels in the link itself">Share a link…</button>
+            <button type="button" role="menuitem" id="btnShare" data-icon="link" data-need="account" data-what="share a link" title="Your share links, and a new one that opens this Part Studio as it is now">Share a link…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnImportStep" data-icon="import" title="Each solid of a STEP file, or each closed mesh of an STL file, becomes a part, from an Import feature in the list">Import STEP or STL…</button>
             <button type="button" role="menuitem" id="btnExportStep" data-icon="export" data-need="account" data-what="export STEP files">Export all parts as STEP</button>
@@ -226,7 +226,8 @@
     <h2 id="shareTitle">Share a link</h2>
     <p><input id="shareUrl" type="text" readonly aria-label="The link" spellcheck="false" style="width:100%"></p>
     <p class="note" id="shareNote"></p>
-    <div class="rt-actions"><button class="rt-btn" id="shareCopy" type="button">Copy link</button><button class="rt-btn primary" id="shareClose" type="button">Close</button></div>
+    <div id="shareLinks"></div>
+    <div class="rt-actions"><button class="rt-btn primary" id="shareMake" type="button" hidden>Make a link</button><button class="rt-btn" id="shareCopy" type="button">Copy link</button><button class="rt-btn primary" id="shareClose" type="button">Close</button></div>
   </dialog>
 
   <dialog class="rt-dialog rt-wide" id="newsDialog" aria-labelledby="newsTitle">

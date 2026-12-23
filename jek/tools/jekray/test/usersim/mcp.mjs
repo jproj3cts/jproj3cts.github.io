@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { openScreen } from './screen.mjs';
 
-const { OUT, SIZE, PAGE_PATH, TOKEN, FILES } = process.env;
+const { OUT, SIZE, PAGE_PATH, TOKEN, FILES, KEYS } = process.env;
 let screen = null, queue = Promise.resolve();
 const opened = openScreen({ out: OUT, size: SIZE, path: PAGE_PATH || undefined, token: TOKEN || null, files: FILES ? FILES.split('\n') : [] }).then(s => (screen = s));
 opened.catch(() => {});
@@ -24,7 +24,8 @@ const TOOLS = [
   tool('drag', 'Press at one point, move to another, let go.', { x: num('from x'), y: num('from y'), to_x: num('to x'), to_y: num('to y'), button, hold, seconds: num('how long the move takes, 0.8 unless said'), film }, ['x', 'y', 'to_x', 'to_y']),
   tool('scroll', 'Turn the mouse wheel over a point.', { x: num('x'), y: num('y'), notches: num('positive is down (towards you), negative is up'), hold, film }, ['x', 'y', 'notches']),
   tool('type', 'Type text into whatever has the keyboard.', { text: str('the text'), film }, ['text']),
-  tool('key', 'Press a key or a combination, or several with spaces between.', { keys: str('such as Return, Escape, Tab, BackSpace, Delete, Left, ctrl+z, ctrl+a'), film }, ['keys']),
+  KEYS ? tool('key', 'Press a key or a combination, or several with spaces between.', { keys: str('such as Return, Escape, Tab, BackSpace, Delete, Left, ctrl+z, ctrl+a'), film }, ['keys'])
+    : tool('key', 'Press a key while writing in a box, or several with spaces between. (To replace what a box holds, click it three times and type.)', { keys: str('Return, Tab, Escape, BackSpace, Left, Right, Up, Down, Home, End'), film }, ['keys']),
   tool('wait', 'Wait, then see the screen.', { seconds: num('up to 60'), film }, ['seconds']),
   tool('note', 'Write down something that went wrong, surprised you or slowed you down, when it happens. The screen as it is now is kept with it.', {
     kind: { type: 'string', enum: ['broken', 'wrong result', 'confusing', 'looks wrong', 'slow'] }, tried: str('what you were doing'), expected: str('what you expected'), happened: str('what you saw instead'), sure: { type: 'string', enum: ['certain', 'likely', 'maybe my mistake'] } }, ['kind', 'tried', 'expected', 'happened', 'sure']),
@@ -35,7 +36,10 @@ const TOOLS = [
 ];
 const text = t => ({ type: 'text', text: t }), image = f => ({ type: 'image', data: readFileSync(f).toString('base64'), mimeType: 'image/png' });
 
+/* most people work with the mouse: unless the task is about the keyboard (KEYS), only the keys that writing in a box takes */
+const PLAIN = /^(Return|KP_Enter|Tab|Escape|BackSpace|Left|Right|Up|Down|Home|End|F5|space)$/;
 async function call(name, a) {
+  if (!KEYS && ((name === 'key' && !a.keys.trim().split(/\s+/).every(k => PLAIN.test(k))) || a.hold)) throw new Error('You work with the mouse: no shortcuts and no keys held down. Find it on the screen instead.');
   await opened;
   if (name === 'zoom') return [image(await screen.zoom(a))];
   if (name === 'note') { const r = await screen.act('look'); screen.say({ ...a, screen: r.step }); return [text('Noted.')]; }

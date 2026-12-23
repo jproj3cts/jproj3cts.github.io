@@ -16,6 +16,9 @@ person would.
 | **E** expert | has used other optics software, in a hurry, reads nothing |
 | **D** ditherer | changes their mind: undoes, redoes, puts things back, checks they went back |
 
+**Everyone works with the mouse** (owner, 23 Dec 2026): no shortcuts and no keys held down, the keyboard only for typing into
+boxes. Four tasks are the exception, A6, B3, B4 and F3, as most people never learn a shortcut.
+
 Account: – signed out, F free, P Pro. Window sizes go round 1400×900, 1920×1080 and 1280×720 unless a task names one.
 
 ## What every visit records
@@ -114,8 +117,8 @@ answer, **export** the result, close the page and come back to it.
 ## Part F. Every menu option
 
 One visit a menu. For each option the tester first says what they expect from its name, then chooses it, then says what
-happened; does it again with nothing selected, then with a part selected; backs out where it can be backed out of; and tries
-its shortcut. A greyed option must say why. The checklist at the end is ticked off from the visits' own records.
+happened; does it again with nothing selected, then with a part selected; and backs out where it can be backed
+out of. (Shortcuts are tried in F3 only.) A greyed option must say why. The checklist at the end is ticked off from the visits' own records.
 
 | | Menu | Who | Acct |
 |---|---|---|---|

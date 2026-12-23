@@ -18,7 +18,7 @@ const args = process.argv.slice(2), val = (n, d) => { const i = args.indexOf(n);
 const PERSONAS = {
   newcomer: 'You are a curious person who builds and fixes things. You remember a little optics from school (lenses focus, mirrors reflect) and none of the jargon. You have never used optics software.',
   student: 'You are a physics student. You know the optics from lectures but have never opened this program, and you read what is on the screen before you click.',
-  expert: 'You are an experienced optical engineer who has used other optics software. You are in a hurry, expect the usual conventions (dragging, right click, ctrl+z, typing a value and pressing Return or Tab) and rarely read instructions.',
+  expert: 'You are an experienced optical engineer who has used other optics software. You are in a hurry, expect the usual conventions (dragging, right click, double click, typing a value and pressing Return) and rarely read instructions.',
   ditherer: 'You are a careful but indecisive experimenter. You change your mind: you put parts in and take them out, use undo and redo often, try settings to see what they do and put them back, and check that things really went back to how they were.',
 };
 const SIZES = ['1400x900', '1920x1080', '1280x720'], briefs = readdirSync(join(HERE, 'briefs')).filter(f => f.endsWith('.md')).map(f => f.slice(0, -3)).sort();
@@ -41,7 +41,7 @@ You are at a computer. Its screen is ${W} by ${H} pixels, measured from the top 
 This visit is also a test of the program, so honesty matters more than success:
 - Work as the person above would.${T ? ' Where the task says to start from an empty bench, clear what is there and place every part yourself; do not open an example instead.' : ' Start from an empty bench and place every part yourself: do not open an example, a tour or a ready-made bench, and do not write a script.'}
 - What the program is like to use matters as much as whether it works. Hesitating, hunting for something or guessing at a word is worth a note, however small, if a person like you would have been held up.
-- Stay in the program. Do not use the browser's developer tools, nor its address bar unless the task says so.
+${T && T.keys ? '' : '- You work with the mouse, as most people do. Find things on the screen, in the menus, on buttons and by right click. Do not use keyboard shortcuts, even where the program shows them; the keyboard is for typing names and numbers into boxes, and Return to finish.\n'}- Stay in the program. Do not use the browser's developer tools, nor its address bar unless the task says so.
 - When something goes wrong, surprises you or takes you several tries, call note at that moment, before finding a way round it. A label you misread or a control you could not find counts.
 - Aim at the middle of things and check on the screen that each action did what you meant. If a click seems to have missed, zoom in and try once more before you call it a fault; say honestly when it may have been your own slip.
 - Check the program's numbers against your own physics. Work out what you expect before you read the answer, and note any disagreement with both numbers.
@@ -50,7 +50,7 @@ This visit is also a test of the program, so honesty matters more than success:
 - You have about ${T && T.actions || 150} actions. Stop when the task is done, or when you are truly stuck, and call finish either way.`;
 let token = '';
 if (T && T.account) { const ppl = JSON.parse(readFileSync(join(val('--api'), 'people.json'), 'utf8')).filter(p => p.plan === T.account); token = ppl[+val('--person', 0) % ppl.length].token; }
-const conf = JSON.stringify({ mcpServers: { screen: { command: process.execPath, args: [join(HERE, 'mcp.mjs')], env: { OUT: out, SIZE: size, PAGE_PATH: PAGE, TOKEN: token, FILES: (T && T.files || []).join('\n'), USERSIM_SITE: process.env.USERSIM_SITE || '' } } } });
+const conf = JSON.stringify({ mcpServers: { screen: { command: process.execPath, args: [join(HERE, 'mcp.mjs')], env: { OUT: out, SIZE: size, PAGE_PATH: PAGE, TOKEN: token, KEYS: T && T.keys ? '1' : '', FILES: (T && T.files || []).join('\n'), USERSIM_SITE: process.env.USERSIM_SITE || '' } } } });
 const cl = ['-p', task, '--system-prompt', system, '--tools', '', '--strict-mcp-config', '--mcp-config', conf, '--allowedTools', 'mcp__screen', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', '--output-format', 'stream-json', '--verbose', '--max-turns', String(2 * (T && T.actions || 150))];
 if (val('--model')) cl.push('--model', val('--model'));
 console.log(`${brief}, ${persona}, ${size}: ${out}`);

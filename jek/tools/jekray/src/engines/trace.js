@@ -1260,7 +1260,10 @@ function traceSceneAsPosed() {
   // its laser's light by its amplitude, not its power: a sideband of power p dropped leaves a
   // beat of about 2 sqrt(p) uncancelled. It is held to the floor by amplitude, so nothing it
   // would have beaten is left above the floor either.
-  const floorOf = f => f ? minW * minW : minW;
+  // It is a share of the light's own launch: an unpolarised source's two are half its power each, a lamp's rays share out
+  // what its housing lets by (floorBy, set as each source is launched).
+  let floorBy = 1;
+  const floorOf = f => (f ? minW * minW : minW) * floorBy;
   const ghosts = project.ghosts;
   const anyZ = anyHeights();
   let limited = 0, dropped = 0, emitted = 0, absorbed = 0, budget = TRACE_BUDGET, truncated = false;
@@ -1324,6 +1327,7 @@ function traceSceneAsPosed() {
     const rc = Math.cos((src.roll || 0) * deg), rs = Math.sin((src.roll || 0) * deg);
     const amp = st => st.vs || (src.roll ? [(st.as * rc - st.ap * rs) * cA, (st.as * rc - st.ap * rs) * sA, (st.as * rs + st.ap * rc) * cA, (st.as * rs + st.ap * rc) * sA]
       : [st.as * cA, st.as * sA, st.ap * cA, st.ap * sA]);
+    floorBy = src.vRays ? 1 : src.virtual ? (src.vRoot ? 1 / sourcePol(src.vRoot).length : 1) : sAmp * sAmp / states.length;
     const famOf = (idx, q) => src.virtual ? (q ? src.vKey : src.vKey.replace(':q', ':')) : launch + ':' + wi + ':' + (q ? 'q' : '') + idx;
     // a source tipped out of the plane: the direction its light leaves in, as a 3D unit vector
     const e0 = (src.tip || 0) * deg, ce0 = Math.cos(e0), tipped = src.tip ? { zh: zOf(src), uz: Math.sin(e0) } : null;
@@ -1371,6 +1375,7 @@ function traceSceneAsPosed() {
     const RW = src.round && (src.pattern || 'line') === 'line' && n > 1 ? roundWeights(n) : null;
     // a lamp all round (360°): n rays 360/n apart, the first and last not on one another
     const ANG = src.angularSize > 0 ? src.angularRays || 5 : 1, angAmp = 1 / Math.sqrt(ANG);
+    if (n) floorBy *= LR ? gL * gL : angAmp * angAmp * (src.lamp && src.lampFlat && src.lampCone > 0 ? src.lampCone / 360 : 1);
     const dvAll = Math.abs(src.divergence) >= 360 && n > 1 && (src.pattern || 'line') === 'line' ? src.divergence * (n - 1) / n : src.divergence;
     for (const [t0, u0, i] of LR ? [] : pat) {
       // (a round beam's ring, as an amplitude; a housed circular lamp's fan, the share of its light its opening lets out)

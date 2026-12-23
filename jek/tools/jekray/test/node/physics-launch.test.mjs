@@ -31,6 +31,17 @@ test('a source at 0 mW sends no light, in any light model', () => {
   near(SS.screenStats(open('rays', [laser({ power: 0 }), laser({ id: 'S2', name: 'S2', y: 5, power: 2 }), screen()]).el('C')).powerPct, 100, 1e-9, 'the lit one');
 });
 
+test('the power floor is a share of each launch: an unpolarised laser goes where a polarised one does', () => {
+  // two faces of N-BK7, n 1.5151 at 632.8 nm, pass ((1 - R)^2) with R = ((n - 1) / (n + 1))^2: 91.8 %
+  const R = (0.51509 / 2.51509) ** 2, want = 100 * (1 - R) ** 2;
+  for (const pol of ['p', 'none']) for (const minPower of [10, 47, 50]) {
+    near(SS.screenStats(open('rays', [laser({ pol }), plate, screen()], { minPower }).el('C')).powerPct, want, 1e-4, pol + ' at a floor of ' + minPower + ' %');
+  }
+  // and at the highest floor, 50 %, a grey mask that passes 0.72^2 = 51.8 % lets both by, one of 0.7^2 = 49 % neither
+  const grey = amp => ({ type: 'mask', id: 'M', name: 'M', x: 0, y: 0, angle: 0, length: 25.4, amp, delay: '0' }), on = (pol, amp) => SS.screenStats(open('rays', [laser({ pol }), grey(amp), screen()], { minPower: 50 }).el('C'));
+  for (const pol of ['p', 'none']) { near(on(pol, '0.72').powerPct, 51.84, 1e-6, pol); const st = on(pol, '0.7'); assert.ok(!st || st.empty, pol + ': below the floor'); }
+});
+
 test('rays that a mask or a crossed polariser stops are drawn up to it, with the power they come with', () => {
   const slits = { type: 'mask', id: 'M', name: 'M', x: 0, y: 0, angle: 0, length: 25.4, amp: '(abs(abs(x)-0.25)<0.025)', delay: '0' };
   const wall = { type: 'polariser', id: 'M', name: 'M', x: 0, y: 0, angle: 0, length: 25.4, axis: 90 };

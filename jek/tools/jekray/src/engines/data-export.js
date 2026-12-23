@@ -290,6 +290,14 @@ export function dataCounts() {
     bench: project.elements.length,
   };
 }
+/* what Sweep results holds now, in words: the sweeps set, the receiving horns' and each study found; '' with nothing */
+export function sweepsHeld() {
+  const E = project.elements, out = [];
+  if (E.some(el => Object.keys(el.sweeps || {}).length)) out.push('the sweeps set');
+  if (E.some(el => el.type === 'detector' && el.mmw && !el.mmw.part)) out.push('RF frequency sweeps');
+  for (const [k, t] of [['scan', 'the last scan'], ['sensitivity', 'the sensitivities'], ['tolerance', 'the Monte Carlo trials'], ['optimiser', 'the optimiser’s search']]) if (STUDIES[k]) out.push(t);
+  return out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out.join('');
+}
 /* the kinds named, gathered: { items, parts } (the plots left to the page) */
 export function gatherData(kinds) {
   const F = { readouts: readoutsData, screens: screensData, beams: beamsData, sweeps: sweepsData, bench: benchData }, items = [], parts = new Set();

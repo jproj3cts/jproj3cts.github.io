@@ -10367,6 +10367,29 @@ const TESTS = [
     },
   },
   {
+    name: 'Export data names what Sweep results holds, a scan among it, and says when its counts are of every tab',
+    why: 'one sweep and one scan read “Sweep results (2)” with nothing about a scan, and an empty tab in front showed the other tab’s counts unexplained',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = d.getElementById('dataDialog'), hint = () => d.getElementById('dataKind-sweeps').parentElement.textContent;
+      const open = async () => { d.getElementById('btnExportData').click(); await wait(30); const t = [hint(), /every tab/.test(dlg.querySelector('p').innerText)]; dlg.close(); return t; };
+      J.load(bench('dataheld', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({}), screen({ name: 'Screen', x: 60 })]));
+      const none = await open();
+      J.byName('Lens').sweeps = { x: { min: -5, max: 5, freq: 0.25, phase: 0, wave: 'sine' } };
+      const one = await open();
+      d.getElementById('btnScan').click(); await wait(30);
+      d.getElementById('scanMetric').value = 'rms'; d.getElementById('scanN').value = '5'; d.getElementById('scanRun').click();
+      for (let i = 0; i < 400 && !/steps of/.test(d.getElementById('scanResult').textContent); i++) await wait(5);
+      d.getElementById('sweepsClose').click();
+      const two = await open();
+      const b = J.project().benches; b.push({ id: 'b2', name: 'Bench 2', view: { cx: 0, cy: 0, scale: 4 } });
+      const tabs = await open(); b.pop();
+      const ok = /\(0\)/.test(none[0]) && /\(1\): the sweeps set$/.test(one[0]) && /\(2\): the sweeps set and the last scan$/.test(two[0]) && !two[1] && tabs[1];
+      if (!ok) console.log('data held', { none, one, two, tabs });
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The plots’ numbers come from the panels: each part’s plots, drawn out of sight, as the CSV under each plot gives them',
     why: 'a screen whose panel is not open: its plots are drawn in a panel made out of sight and read, then the panel goes; its Plots tab’s irradiance map and its Rays tab’s plot, the columns as their CSV names them; asked again with nothing changed, the same answer comes back at once; the panel on the page is as it was (1 when all hold)',
     want: 1, tol: 0, unit: '',

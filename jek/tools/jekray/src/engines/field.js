@@ -608,18 +608,25 @@ export function popSurface(F, q, ev) {
     // and the slope the incoming light already carries, where it has any
     const rIn = popRadii(Q, F.R);
     let pk = 0; for (let i = 0; i < N; i++) pk = Math.max(pk, F.re[i] ** 2 + F.im[i] ** 2);
-    let gIn = 0;
+    // A slope runs on over neighbouring steps; one lone big step is a dark ring, where the field changes its sign and the
+    // light is nothing (the fringes of an evenly lit beam's edge are full of them): each counts only as much as the lesser
+    // of it and the step before, as on the 2D grid (field2Slope), or every surface would halve the grid for no reason
+    let gIn = 0, last = -1;
     for (let i = 0; i < N - 1; i++) {
       const a = F.re[i] ** 2 + F.im[i] ** 2, b = F.re[i + 1] ** 2 + F.im[i + 1] ** 2;
-      if (a < 1e-8 * pk || b < 1e-8 * pk) continue;
+      if (a < 1e-8 * pk || b < 1e-8 * pk) { last = -1; continue; }
       const dph = Math.atan2(F.im[i + 1] * F.re[i] - F.re[i + 1] * F.im[i], F.re[i + 1] * F.re[i] + F.im[i + 1] * F.im[i]);
-      gIn = Math.max(gIn, Math.abs(dph) / (rIn[i + 1] - rIn[i]));
+      const gi = Math.abs(dph) / (rIn[i + 1] - rIn[i]);
+      if (last >= 0) gIn = Math.max(gIn, Math.min(gi, last));
+      last = gi;
     }
     gIn /= aA;
     // (a quarter of a turn a sample is asked for, and light is still followed short of half a turn: too steep is said past
     // three eighths, where the grid that holds the light is half as coarse again as it should be)
     const lim = Q.N * Math.PI / (2 * gIn);
-    if (gIn > 0 && lim < Rn) { Rn = Math.max(wFloor, lim); if (wFloor > 1.5 * lim) steep = 1; }
+    // (and never a finer grid than the light came on, which holds its phase already: the ringing of a hard edge changes sign
+    // at every sample, and would ask for half the grid at each surface it met until the light no longer fitted)
+    if (gIn > 0 && lim < Rn) { Rn = Math.max(wFloor, lim, Math.min(Rn, aA * F.R)); if (wFloor > 1.5 * lim) steep = 1; }
   }
   // a round edge that cuts the beam: sample for its fringes at the next surface (see the 2D step)
   const maskEdge = raw && raw.surf && raw.surf.maskFn && maskJumps(raw.surf.maskFn, raw.ly, 0, 3 * wOut, 0, lam0);

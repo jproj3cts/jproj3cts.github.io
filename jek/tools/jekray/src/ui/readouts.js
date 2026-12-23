@@ -116,19 +116,24 @@ const steadyNums = t => t.replace(/-?\d+\.\d+(?:e[+-]?\d+)?/g, m => { const x = 
    tally); a bench worked out as beams counts beams, and rays only where something on it is drawn as rays */
 export function benchReadout() {
   const T = lastTrace, tab = project.tab, S = (T.systems || {})[tab], C = (T.tally || {})[tab] || {}, rows = [];
+  // (with nothing on the tab that focuses, there is no focal length to say anything of)
+  const focuses = project.elements.some(e => onTab(e) && (e.type === 'lens' || e.type === 'mask' || e.type === 'stl' || (e.type === 'mirror' || e.type === 'grating') && e.R));
   if (S && !S.collimated && isFinite(S.efl)) {
     rows.push(['System focal length', fmtLen(S.efl)]);
     if (S.bfd !== null) { const L = getEl(S.last); rows.push(['Back focal distance' + (L ? ', from ' + L.name : ''), fmtLen(S.bfd)]); }
     if (S.fnum) rows.push(['Working f/number', 'f/' + (+S.fnum.toPrecision(4))]);
     if (S.na) rows.push(['Working NA', (+S.na.toPrecision(4))]);
-  } else if (S && S.collimated) {
+  } else if (S && S.collimated && focuses) {
     rows.push(['System focal length', 'collimated: the beam leaves parallel']);
-  } else if (C.axisStop && getEl(C.axisStop)) {
+  } else if (!S && focuses && C.axisStop && getEl(C.axisStop)) {
     rows.push(['System focal length', 'none: ' + getEl(C.axisStop).name + ' stops the light along the source\u2019s axis']);
   }
   const rays = (T.rays || []).filter(r => r.bench === tab), beams = lightMode() === 'rays' ? [] : (T.beams || []).filter(b => b.bench === tab && !b.fan);
   const dark = noSource();
   if (dark) return [rows, 'No light: ' + dark + '. Its figures show once a source on it sends some.'];
+  // light in fibre or on a chip crosses no free space: its figures are its parts' own
+  const inFibre = () => T.net && project.elements.some(e => onTab(e) && (e.type === 'fcomp' || e.type === 'pic' || e.type === 'fibre') && [...T.net.out, ...T.net.inn].some(([k, g]) => k.startsWith(pkey(e.id, '')) && netPower(g, T.net.keys) > 0));
+  if (!S && !rays.length && !beams.length && inFibre()) return [rows, 'This tab\u2019s light is in fibre or on a chip: each part\u2019s panel gives the power at its ports.'];
   if (!S && !rays.length && !beams.length) return [rows, 'No light crosses this tab: its figures show once a source on it sends some.'];
   if (beams.length) rows.push(['Beams from sources', String(beams.filter(b => b.parent === -1).length)], ['Beam segments', String(beams.length)]);
   if (rays.length || !beams.length) rows.push(['Rays from sources', String(C.emitted || 0)], ['Ray segments drawn', String(rays.reduce((a, r) => a + rayLegs(r), 0))]);

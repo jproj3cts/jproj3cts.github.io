@@ -18830,6 +18830,22 @@ const TESTS = [
     },
   },
   {
+    name: 'The Bench panel says where a tab’s light is when it is all in fibre; no focal length row with nothing that focuses',
+    why: 'a fibre laser read by a photodetector gave No light crosses this tab; a source, a polariser and a flat mirror sending it back gave a System focal length of none (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), show = async B => { J.load(B); J.select(null); J.trace(); await new Promise(r => setTimeout(r, 120)); return D.getElementById('benchPanel').textContent; };
+      const tab = D.getElementById('btnSideTab'), wasOpen = tab.classList.contains('open'); if (!wasOpen) tab.click();
+      const fibre = await show(picFibreBench(1560)), dark = picFibreBench(1560); dark.fibres = [];
+      const S = src({ name: 'S', x: -60, y: 0, width: 4, gauss: true, w0: 2 }), M = { type: 'mirror', name: 'M', x: 0, y: 0, angle: 180, length: 25 };
+      const flat = await show(Object.assign(bench('flat', [S, { type: 'polariser', name: 'P', x: -30, y: 0 }, M]), { light: LM.gauss }));
+      const lens = await show(Object.assign(bench('lens', [S, bk7Lens({ name: 'L', x: 0 }), Object.assign({}, M, { x: 0.5 })]), { light: LM.gauss }));
+      const ok = /in fibre or on a chip/.test(fibre) && !/No light crosses/.test(fibre) && !/System focal length/.test(flat) && /Beam segments/.test(flat) && /System focal length/.test(lens);
+      if (!ok) console.warn('bench panel', JSON.stringify([fibre, flat, lens].map(t => t.slice(0, 260))));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The minimap draws each beam in its own colour',
     why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
     want: 1, tol: 0, unit: '',

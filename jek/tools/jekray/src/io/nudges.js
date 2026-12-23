@@ -157,7 +157,7 @@ export function workNudge() {
   // a way in: the bench comes back as it is, and is saved for them when it can be
   const yes = (p, fn) => () => { track('prompt', 'work.' + p); goal('ask-yes'); setWork('signin'); close(); fn(); };
   card.append(h('button', { class: 'rt-wx', type: 'button', title: 'Close', 'aria-label': 'Close this note', onclick: no }, '\u00d7'),
-    h('h3', null, 'Export this bench\u2019s images? Free account, one click'),
+    h('h3', null, 'Save this bench as a file? Free account, one click'),
     freeLead('One click with Google, Microsoft or your email.', 'Your bench stays as it is while you sign in.'),
     uniNote(),
     h('div', { class: 'rt-actions' },

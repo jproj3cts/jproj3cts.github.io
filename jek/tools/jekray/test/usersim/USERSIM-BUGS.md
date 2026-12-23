@@ -24,6 +24,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: File › New bench, close the welcome card.
 - Seen again: 23 Dec 2026, C2S, C4E, C5E, D2S, D7S
 - Seen again: 23 Dec 2026, B1N, B2S, F8N, H1S, H4S, A2N
+- Seen again: 23 Dec 2026, B5E, D3E, J5S, D6E, F2N (fixed; the frozen builds had the old words).
 
 ## US-2: Escape does not close a parts group's list on the rail
 - Status: fixed in 26c64746. Confirmed 23 Dec 2026.
@@ -100,6 +101,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: change the title to fit the trigger. The timing and what the prompt offers are the owner's decision (the code comment says it is meant).
 - Seen again: 23 Dec 2026, C4E, C5E, E4S
 - Seen again: 23 Dec 2026, A2N, B1N, B2S, E2S, F4S, F8N, H5N, J1N. In F4S it came over the 3D view, in H5N on opening the Sweeps menu
+- Seen again: 23 Dec 2026, A3N, B5E, C8D, J5S, E11D.
 
 ## US-9: Welcome card offers a free account to someone signed in
 - Status: fixed in 4ff4633c
@@ -112,6 +114,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: add the offer only when accountKnown && !account; add it from accountLoadedHere if the card is still up.
 - Seen again: 23 Dec 2026, D2S, D5S
 - Seen again: 23 Dec 2026, G6S, H1S
+- Seen again: 23 Dec 2026, D3E.
 
 ## US-10: Menu bar moves while the page loads, so a click lands on the next menu
 - Status: fixed in 479f5215
@@ -132,6 +135,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: a loading mark, or the bench sooner.
 - Reproduce: DevTools, CPU 6x slowdown, reload.
 - Proposed: a "Loading" line in page.html's stage, removed at the first frame.
+- Seen again: 23 Dec 2026, F2N (blank page about 40 s, loaded machine).
 
 ## US-12: Tour card shows the word "null"
 - Status: fixed in 9500375d
@@ -143,6 +147,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: Take the tour.
 - Proposed: put join in the filtered list, e.g. ...[p, join].filter(Boolean).
 - Seen again: 23 Dec 2026, F8N (the Exercises window has the same fault, an entry above)
+- Seen again: 23 Dec 2026, A3N (fixed here).
 
 ## US-13: Tour names buttons that are not on screen
 - Status: fixed in 6e889a38 and 92361947
@@ -154,6 +159,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: Take the tour, add the source.
 - Proposed: reword the three tours; point tourTarget at the group icon holding the part.
 - Seen again: 23 Dec 2026, F8N
+- Seen again: 23 Dec 2026, A3N (fixed here).
 
 ## US-14: Tour puts the source outside the view
 - Status: fixed in 8321477c
@@ -165,6 +171,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: 1400x900, Take the tour, Add, Source.
 - Proposed: place from the visible width, or fit the view after placing.
 - Seen again: 23 Dec 2026, F8N
+- Seen again: 23 Dec 2026, A3N (fixed here).
 
 ## US-15: Undo after opening an example leaves the example's name, light model and view
 - Status: fixed in 73c398b5
@@ -221,6 +228,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: open the group's list when a drag starts on its icon; correct the shortcuts line.
 - Seen again: 23 Dec 2026, C4E, C5E, D7S
 - Seen again: 23 Dec 2026, A2N, B1N, H1S, H4S
+- Seen again: 23 Dec 2026, B5E.
 
 ## US-19: Bench's name disappears from the bar after the first change
 - Status: fixed in 321a78d9
@@ -274,6 +282,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: owner's call whether to ask at all when the autosave has succeeded.
 - Seen again: 23 Dec 2026, D2S, D5S, D7S
 - Seen again: 23 Dec 2026, H5N (on reload)
+- Seen again: 23 Dec 2026, A3N, D3E, D6E.
 
 ## US-24: A part's panel hides the part just selected
 - Status: fixed in 4a45457e (the view moves only when the panel would cover the part)
@@ -307,6 +316,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: (usability) the opening bench's names should not go wrong on the first change.
 - Reproduce: as above.
 - Proposed: call them "Laser" and "Lens" on the opening bench, or drop a value from a name once it is edited. Owner's call.
+- Seen again: 23 Dec 2026, C8D.
 
 ## US-27: Minimap draws the light red whatever its colour
 - Status: fixed in 8ccf91a7
@@ -317,6 +327,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the beam's colour.
 - Reproduce: set the laser to 532 nm and select a part so the minimap shows.
 - Proposed: stroke each beam with its own colour, as the bench does.
+- Seen again: 23 Dec 2026, C8D.
 
 ## US-28: A comma or a sum in a part's number box keeps only the start of what was typed
 - Status: fixed in c08aaea7 (an entry with a comma is refused, not read: what a comma means is not guessed)
@@ -347,6 +358,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: a short line by the box giving the allowed range; the box shows the value used.
 - Reproduce: laser wavelength -5, Enter. Scan tab, Steps 2001, Scan.
 - Proposed: one shared way of saying "limited to ..." from setParam and the Sweeps boxes; write the clamped count back to #scanN.
+- Seen again: 23 Dec 2026, C8D (fixed: "Limited to 501 or less").
 
 ## US-31: A lens face radius smaller than half the diameter is accepted
 - Status: fixed in 8fd736a1 for a radius typed on a lens's face, a mirror or a curved screen, and for a focal length typed that would need such faces. Left for the owner: a file, a script, a sweep and the optimiser can still set one, and so can a wider Diameter, Width or Clear radius, or another Conic, typed after the radius; the Optics designer's own radius boxes are not checked either
@@ -439,6 +451,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: 
 - Proposed: keep the scan's step count in the bench or the browser. Owner's choice whether results are kept.
 - Seen again: 23 Dec 2026, D7S (Steps back to 41, plot gone)
+- Seen again: 23 Dec 2026, D3E, D6E (plot gone after reload).
 
 ## US-40: A tolerance ± typed on the Play tab does not show on the Tolerance tab
 - Status: fixed in 08661e52
@@ -539,6 +552,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: opening bench, lens Diameter 15, click the screen.
 - Proposed: integrate each launch over its own window (or each pair that interferes over theirs) and add the sums; keep the shared grid for the
   drawn profile only. A check: the grid's power against each arrival's own, worked out in closed form.
+- Seen again: 23 Dec 2026, C8D (fixed).
 
 ## US-48: "Peak irradiance" is half what it should be for an unpolarised source
 - Status: fixed in 2cd3b88f (the figure Scan, the optimiser and the data export take too)
@@ -568,6 +582,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: opening bench, source, More wavelengths "450, 486, 530, 580, 610, 656", click the screen.
 - Proposed: add up the mW of each source's lines that reach the screen's sources: the key `src.id + nm`, or `lmw × sourceLines(src).length`, as Rays does.
 - Seen again: 23 Dec 2026, D5S (148.1% where 74.04% is right; two wavelengths)
+- Seen again: 23 Dec 2026, C8D (fixed).
 
 ## US-50: The Aberrations tab's figures are wrong unless the source's rays are in a line
 - Status: fixed in 937eaa23
@@ -596,6 +611,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: run the syncs that read the trace (the line, the tabs' greying) after the trace, with `updateReadouts()` (ui/render.js:1356), including when the diffracted field or a worker's answer arrives.
 - Seen again: 23 Dec 2026, C2S, C4E, D5S, D7S (line and Readout apart during a sweep), E4S (line 143.7 µm, Readout 186.7 µm). New: the Rays tab's plot and CSV too, above
 - Seen again: 23 Dec 2026, A2N, B1N, H4S
+- Seen again: 23 Dec 2026, A3N, B5E, C8D, D3E, D6E, J5S (fixed).
 
 ## US-52: The detector's line says "0 mW on it · 0 V out" where its Readout says "Not read"
 - Status: fixed in 5a7bcedf
@@ -642,6 +658,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
   model"), decided and not started; the owner agrees that plan first. Until then, "Read from the Gaussian beams" as the detector says.
 - Seen again: 23 Dec 2026, C2S (100% through a slit mask), C4E, D5S, E4S, G5S. New: "No light reaches it" behind a slit, above
 - Seen again: 23 Dec 2026, J1N's bench in the diffracted field: 1.129 µm behind any iris
+- Seen again: 23 Dec 2026, G3E: the panel’s line and the Diffraction tab give two sizes
 
 ## US-55: "Full width" in Gaussian light is the width of the calculation's window
 - Status: the count is fixed in cf72b0cf ("Beams arriving", and in the docs' Screen page). The width is open: the owner's choice, see Proposed
@@ -658,6 +675,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
   and saved sweeps of Full width in Gaussian light change by the definition (from 8w to 2w).
 - Seen again: 23 Dec 2026, C4E, D2S
 - Seen again: 23 Dec 2026, A2N, B1N. B1N worked out that it is 16 × RMS
+- Seen again: 23 Dec 2026, B5E, D3E.
 
 ## US-56: The Bench panel gives the first source's figures on every tab, an empty one included
 - Status: fixed in fec766b2 and 622efd50
@@ -670,6 +688,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: "+" beside Bench 1.
 - Proposed: take `probeSrc` from the open tab (it must then be in the trace's key, or the probes traced for each tab), and count per tab. Light that comes in from another tab through a link plane needs a choice.
 - Seen again: 23 Dec 2026, A2N, F8N
+- Seen again: 23 Dec 2026, A3N, E11D (fixed).
 
 ## US-57: The Bench panel says 0 rays and "Dropped below the power floor 4" while a beam is drawn
 - Status: fixed in fec766b2
@@ -683,6 +702,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: rows by light model; two counters in place of one, "Weak reflections not followed" for line 2135 when only `ghosts` stops it.
 - Seen again: 23 Dec 2026, C4E, D2S, D5S, E4S, G5S
 - Seen again: 23 Dec 2026, A2N, B1N, E2S, F4S, F5S, F8N, G6S, H1S, H4S, H5N, J1N. J1N read it as "the bench is already broken"
+- Seen again: 23 Dec 2026, A3N, B5E, C8D, J5S, E11D, F2N.
 
 ## US-58: A screen gives its power as a percentage only
 - Status: fixed in cf72b0cf
@@ -706,6 +726,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: click the screen, then Rays.
 - Proposed: use the reason the tab already works out (`why.rays`, `why.aber`) as the note. Goes with overhaul 3 in PLANS.md.
 - Seen again: 23 Dec 2026, D2S, D5S, G5S. New: the Aberrations tab's Source list is empty with no reason
+- Seen again: 23 Dec 2026, C8D.
 
 ## US-60: "2 beams arrive here … from separate launches" with one source
 - Status: fixed in 545a6d93. Found on the way and fixed in 54d49ee5: that tab stopped at "Computing the field…" wherever it had a note about the grid to give, the opening bench included
@@ -847,6 +868,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: two lenses f 100 and f 200, 150 mm apart, collimated source, read the Bench panel.
 - Proposed: the sign from the outgoing slope against the incoming height (the outer ray crossing the axis is what tells them apart), with the handedness turned once for each mirror. Test: a relay and a folded one.
 - Seen again: 23 Dec 2026, H5N (one lens and a fold mirror)
+- Seen again: 23 Dec 2026, E11D (lens at x -33 on the opening bench: -50.592 mm, still on this build).
 
 ## US-73: "Radius holding 80%" and the enclosed energy curve go in steps, a few percent out
 - Status: open
@@ -917,6 +939,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the map framed on the light, or one press to do it.
 - Reproduce: opening bench, Diffracted field, Diffraction tab.
 - Proposed: open on the map's own rectangle when it is a small part of the face, with "Whole face" beside Reset. The default view is the owner's choice.
+- Seen again: 23 Dec 2026, G3E: a 7 µm spot on a 25.4 mm screen
 
 ## US-80: "null" printed in a polariser's panel
 - Status: open
@@ -1008,6 +1031,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: look at the bar.
 - Proposed: the word "Examples", or another icon.
 - Seen again: 23 Dec 2026, G6S, H5N
+- Seen again: 23 Dec 2026, F2N
 
 ## US-89: Add's window covers the bench it asks to be dragged on to
 - Status: open
@@ -1018,6 +1042,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the window out of the way during a drag.
 - Reproduce: Add, drag Source a short way, let go over the window.
 - Proposed: hide or fade it from the drag's start.
+- Seen again: 23 Dec 2026, D3E, J5S.
 
 ## US-90: Waist radius, Beam width and Divergence change one another without a word
 - Status: by design; the wording or the choice is the owner’s
@@ -1028,6 +1053,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the panel says they are linked.
 - Reproduce: 
 - Proposed: a line of text in both sections, or a short highlight of the row that followed.
+- Seen again: 23 Dec 2026, C8D.
 
 ## US-91: The field and the Gaussian beam put a relay's focus in different places
 - Status: by design; the wording or the choice is the owner’s
@@ -1136,6 +1162,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: only ways out that work; "a free account keeps three links".
 - Reproduce: signed out, Share, then "save it as a .jekray file".
 - Proposed: take the line out, or let the file be saved from there (what is free is the owner's decision). Correct the sentence about links.
+- Seen again: 23 Dec 2026, F2N (share window says Pro where the menu says Free account; the file offered instead needs an account too).
 
 ## US-102: The embed's "Open in JEKray" is half under the 2D/3D tabs
 - Status: open
@@ -1216,6 +1243,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the part the exercise names in the open.
 - Reproduce: Exercises…, Aim with a mirror.
 - Proposed: fit the bench into what the card leaves, or put the card at the foot.
+- Seen again: 23 Dec 2026, A3N. New: at 1280x720 and 1400x900 the cards of "focus into a fibre", "close the gap" and "fix the polarisation" also cover Laser, Lens and the fibre; none covered at 1920x1080.
 
 ## US-110: New bench keeps the last bench's notes and settings
 - Status: open
@@ -1337,3 +1365,253 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: "Stop (iris, slit, block)" on the tile.
 - Reproduce: 
 - Proposed: that label, and "dump, obstacle, card" as search words.
+
+## US-122: A scan, a sensitivity study and the optimiser read a stale field for a fibre in the diffracted field
+- Status: open
+- Kind: bug, high (wrong number)
+- Area: engines/pd-cavity.js:220-238 (faceFieldResult gives back the last answer while the worker works out the new one; the study loops in ui/optimise.js scanGen, sensitivity and optimise never wait)
+- Found: visits D6E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: D6E bench at 1550 nm, fibre at x -14.776, diffracted field. Set by hand, y -10, -5, 0, 5, 10 um reads 2.616, 39.93, 98.94, 39.93, 2.616 %. JEKray.scan of the same 9 steps reads 98.94 % at all 9. Starting at y 5 um (39.93 %), sensitivity reports a change of 0 at both ends; optimise "max" returns a best y of -0.0095 mm, leaves y at 0.005 and the reading at 39.93 %. D6E saw the same flat line from the Scan button.
+- Expected: the scan equal to the readings by hand.
+- Reproduce: single-mode fibre at a lens focus, Settings light = Diffracted field, sweep Y from -0.01 to 0.01, Sweeps > Scan.
+- Proposed: inside a study, work the face's field out at once, as diffraction() does for screens. The same path serves spectrometers and millimetre-wave detectors (likely; not run).
+
+## US-123: A setting being swept is saved, and put back by Undo, at wherever the sweep happens to be
+- Status: open
+- Kind: bug, high (the person's value is lost)
+- Area: state/elements.js serialize() and ui/tabs.js checkpoint() take the live value (likely)
+- Found: visits E11D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: lens x = 0 swept from -10 to 10 and playing. (a) Change another setting (screen width), reload: x = 8.66, saved as such, Undo greyed, no "Back to 0" link. (b) Delete the lens, Undo: it returns at x -8.66; a second Undo gives 0. (c) Open the Michelson example, Undo: x -7.07; a second Undo gives 0. A reload with no other action came back at 0.
+- Expected: x = 0 (or the value and a way back to it) after reload and after Undo.
+- Reproduce: opening bench, click the lens, the sweep button beside X, Play, click the screen, type Width 20, reload.
+- Proposed: while a sweep plays, save and checkpoint the value it had when it began. Pause leaving the setting where it stopped (US-44) is a separate matter; what a file saved during play holds is for the owner.
+
+## US-124: The focus tour says "That's the focus" at a spot 17 times the smallest
+- Status: open
+- Kind: bug, medium (misled)
+- Area: ui/tours.js:63 (done when rms < 0.05 mm)
+- Found: visits A3N, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: the step passes with the screen at x 28, 43.38 um RMS. Elsewhere: x 29, 23.68 um; x 30, 4.55 um; minimum 2.56 um at x 30.2; x 31, 16.19 um. The other steps can be finished from their words.
+- Expected: the step to pass near the smallest spot.
+- Reproduce: Help > Tours, focus; drag the screen towards the focus until the card moves on.
+- Proposed: threshold about 0.006 mm (a 1 mm drag step gives 4.55 um at best here).
+
+## US-125: The Michelson tour passes with the screen in one straight-through arm, or with no light on it
+- Status: open
+- Kind: bug, medium (misled)
+- Area: ui/tours.js:72 (done when 2 beams reach any screen at any moment)
+- Found: visits A3N (A3N's own run can be finished with drags and a typed Angle; the wrong passes are from my runs), 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: screen at (4, -34), angle 180, between the splitter and Mirror 1: "Done", Readout 45.89 % (the beam going out and coming back). Dragging a screen through that arm also passes it, and it stayed "Done" when let go at (-21, -84) reading "No light reaches it".
+- Expected: passes only for a screen on the fourth side with light from both mirrors.
+- Reproduce: Michelson tour, last placing step, put the screen between the splitter and Mirror 1.
+- Proposed: require the two beams to have come by different mirrors, checked when the drag ends.
+
+## US-126: The Michelson tour's last card names a plot that is not there and a sweep too wide to show fringes
+- Status: open
+- Kind: usability, medium (misled)
+- Area: ui/tours.js:73
+- Found: visits A3N (card), 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: "its plot shows the two beams interfering": the Screen tab has Readout rows only, and a profile on the screen's face. The sweep button on a mirror's X gives +/-10 mm at 0.5 Hz, about 32,000 wavelengths each way; powers sampled 0.14, 0.66, 0.65, 0.83, 0.73, which is no visible "rise and fall". The card is 428 px tall at 1280x720 and covers Mirror 2.
+- Expected: words that match the panel, and a range of a few um.
+- Reproduce: finish the tour, follow the last card.
+- Proposed: name the Readout's "Interference" row; have the tour set the range.
+
+## US-127: A screen records and stops light on one face only, and nothing says which
+- Status: open
+- Kind: usability, medium (held up)
+- Area: engines/trace.js:2092 (records and stops only when the light meets the front)
+- Found: visits J5S; A3N met "No light" on a turned screen, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: opening bench, Screen angle 90 with "Stop the rays it records" ticked: the light passes straight through and the line reads "No light reaches it". The docs say "a line across the bench ... facing the light it records".
+- Expected: stopped, or a line saying the light reaches the back.
+- Reproduce: as above.
+- Proposed: absorb from the back and say "Light reaches its back". Physics choice for the owner. Not US-113 (that is picking the part).
+
+## US-128: A drag of a part whose setting is being swept is thrown away on release
+- Status: open
+- Kind: usability, low
+- Area: ui/sweeps.js (the play overwrites the value each step) (likely)
+- Found: visits E11D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: the part stays on the sweep during the drag (8.66) and goes on sweeping after (-9.66). Nothing says why it did not move.
+- Expected: the sweep pauses, or a line says the part is being swept.
+- Reproduce: play a sweep on the lens's X, drag the lens.
+- Proposed: pause that sweep when its part is dragged; owner's choice.
+
+## US-129: A swept value shows as -1.7763568e-15 in the X box
+- Status: open
+- Kind: bug, low
+- Area: ui/sweeps.js stepValue (not rounded) (likely)
+- Found: visits none (seen while checking E11D), 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: lens X sweeping -10 to 10 showed -1.7763568e-15 mm at a zero crossing, and -9.6592583 elsewhere; the saved text held -1.7763568394002505e-15.
+- Expected: 0.
+- Reproduce: play a sweep on X and watch the box.
+- Proposed: round a step's value to the span's resolution.
+
+## US-130: The sweep's Play turns the menu title into "Sweeps ▶ 1" and moves the toolbar
+- Status: open
+- Kind: usability, low
+- Area: the Sweeps menu button (page.html, ui/sweeps.js updateSweepButtons) (likely)
+- Found: visits E11D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: Undo moves from x 580 to 605 at 1280 px wide when a sweep starts. The tabs vanishing and the parts list jumping 42 px did not happen on my bench.
+- Expected: buttons stay put.
+- Reproduce: play any sweep.
+- Proposed: keep room for the count.
+
+## US-131: Return in the Sweeps table does not go on from From to To
+- Status: open
+- Kind: usability, low
+- Area: ui/sweeps-window.js fillPlay (the row-to-row keys are only on .rt-pt-row, ui/panel.js:362)
+- Found: visits D6E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: after From, Return, focus stays in From; D6E typed 0.01 expecting To, which stayed 10. The From and To cells show no unit of their own (the row's name carries "mm").
+- Expected: Return goes to To, as in a part's panel.
+- Reproduce: Sweeps > Play, type in From, Return.
+- Proposed: the same key handler for the table.
+
+## US-132: Two tiles are called "Fibre tip" and a fibre has no mode field diameter to type
+- Status: open
+- Kind: usability, low
+- Area: parts/fibre.js:8 and parts/fcomp.js:17-18 (same short names); the fibre's panel takes Core and NA only
+- Found: visits D6E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: searching "fibre" lists two "Fibre tip" and two "Collimator", told apart by the group only. MFD (10.42 um for 8.2 um, 0.12 at 1550) is a readout, so a datasheet MFD has to be worked back by hand.
+- Expected: names that say which takes a free-space beam; an MFD field or fibre presets.
+- Reproduce: Add, type "fibre".
+- Proposed: rename the fibre-network ones; presets are the owner's choice.
+
+## US-133: The screen's Readout says "Read from: the Gaussian beams" for a lamp
+- Status: open
+- Kind: bug, low
+- Area: ui/readouts.js:151
+- Found: visits C8D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: the only source is a Lamp (rays only, "Rays hitting 2", 0.1832 %) and the row names the Gaussian beams. With one ray the line still gives "Spot 0 mm RMS, Full width 10 um" with no word that it is one ray.
+- Expected: "the rays".
+- Reproduce: Lamp and screen, click the screen.
+- Proposed: say rays when there are rays and no beams.
+
+## US-134: A number typed over its limit adds an undo step each time
+- Status: open
+- Kind: bug, low
+- Area: ui/panel.js:58 beginEdit and numInput (likely)
+- Found: visits C8D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: Lamp rays at its cap (501, the note says so): each further over-limit entry adds an undo step that changes nothing (1, 2, 3).
+- Expected: no step when the value does not change.
+- Reproduce: type 9999 in the Lamp's Rays twice, look at Undo.
+- Proposed: checkpoint only when the clamped value differs. Possibly the same cause as US-34.
+
+## US-135: A broadband source is not traced as colours, and the Assumptions do not say so
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, medium (a number a user may rely on)
+- Area: docs/jekray/free-space/source.md, Assumptions
+- Found: visits C8D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: 40 nm of bandwidth changes no reading at a lens's focus. By my estimate N-BK7 with f 50.6 would move the focus about 0.14 mm from 613 to 653 nm.
+- Expected: a line in Assumptions, or the colours traced.
+- Reproduce: Source, Broadband 40 nm, screen at the focus.
+- Proposed: owner's physics choice.
+
+## US-136: The Pulse tab lists the two polarisation halves as two pulses
+- Status: open
+- Kind: usability, low
+- Area: screen's Pulse tab
+- Found: visits C8D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: one unpolarised laser gives "Pulse 1 (45.9 %)" and "Pulse 2 (45.9 %)", both 0 fs after the first, same GDD and TOD. The "Rays hitting" row likewise counts both halves (338 for 169 rays; D3E 182 for 91).
+- Expected: one pulse, or "s half" and "p half".
+- Reproduce: opening bench, pulsed source, screen's Pulse tab.
+- Proposed: join equal s and p, or name them.
+
+## US-137: A File submenu closes when the pointer goes to it diagonally
+- Status: open
+- Kind: usability, low
+- Area: style.css:1448 (.rt-sub open on hover)
+- Found: visits F2N (twice in one visit), 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: a straight move from the middle of "Open recent" to "Earlier versions…" crosses the next row and the submenu closes.
+- Expected: it stays while the pointer heads for it.
+- Reproduce: File, hover Open recent, move down and right.
+- Proposed: a short closing delay.
+
+## US-138: "An object from my files…" signed out gives a red toast and no way to sign in
+- Status: open
+- Kind: usability, low
+- Area: io/my-files.js:73
+- Found: visits F2N, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: "Sign in to use the files in your cloud folders" for a few seconds; the other badged items open the sign-in window.
+- Expected: the same window.
+- Reproduce: signed out, File > Import > An object from my files…
+- Proposed: call the account gate.
+
+## US-139: The "Sign in first" window for Pro also offers a free account in bold
+- Status: open
+- Kind: usability, medium (misled)
+- Area: ui/pro.js / io/nudges.js gate window (likely)
+- Found: visits F2N, J5S, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: "To save to cloud, JEKrayPro is needed…" then "Create a free account or sign in." with what a free account does. It does not say a free account is not enough.
+- Expected: one offer, or "a free account does not include this".
+- Reproduce: signed out, File > Save to cloud (also Export > Data).
+- Proposed: drop the free-account paragraph from Pro gates, or say it does not cover the thing asked. Layout and wording for the owner.
+
+## US-140: New bench, signed out, says to save a .jekray file first
+- Status: open
+- Kind: usability, low
+- Area: page.html:635
+- Found: visits F2N, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: "Save it as a .jekray file first if you want to keep it", and Save then asks for an account.
+- Expected: words that fit a signed-out visitor.
+- Reproduce: signed out, File > New bench.
+- Proposed: add "(needs a free account)" or point to Earlier versions.
+
+## US-141: The numbered steps in the .zmx import window are centred
+- Status: open
+- Kind: bug, low
+- Area: style.css:1246 and the dialog's inherited text-align (likely)
+- Found: visits F2N, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: "3." stands far to the left of its words; steps 1 and 2 wrap unevenly (f2zmx.png).
+- Expected: a left-aligned list.
+- Reproduce: File > Import > An element (.zmx).
+- Proposed: text-align: left on the list.
+
+## US-142: Figure window values are cut off at 1024x700
+- Status: open
+- Kind: usability, low
+- Area: Figure window styles
+- Found: visits J5S, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: "Single column, 8…", "Beside the parts,…".
+- Expected: whole values.
+- Reproduce: 1024x700, File > Export > Figure.
+- Proposed: let the values wrap or widen the column.
+
+## US-143: Add has no diverging lens and a negative focal length is refused
+- Status: open
+- Kind: usability, low
+- Area: parts/lens.js picker (likely)
+- Found: visits D3E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: -25 in Focal length: "That focal length cannot be reached by scaling its faces: 50.5925 kept". Searching "concave" gives the spherical mirror only.
+- Expected: a concave lens to add.
+- Reproduce: click the lens, type -25.
+- Proposed: a concave lens tile, or a negative value flips the shape. Owner's choice.
+
+## US-144: Scan's "Measured with" goes back to Rays after a reload
+- Status: open
+- Kind: usability, low
+- Area: ui/tours.js:234-244 (family kept on the element's dataset only)
+- Found: visits D3E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: Gaussian beam / Beam radius w before, Rays / RMS spot after. The setting and part are kept.
+- Expected: kept, as Steps now is (US-39).
+- Reproduce: Scan, choose Gaussian beam, reload.
+- Proposed: keep it with the sweep.
+
+## US-145: The 3D help bar lies over the parts rail's flyout
+- Status: open
+- Kind: usability, low
+- Area: the 3D view's help bar against the rail's flyout (z-index)
+- Found: visits B5E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: at 1920x1080 it hides the flyout's heading and the tops of the Source and Lamp tiles (b5a.png).
+- Expected: the flyout on top.
+- Reproduce: 3D view, open a rail button's list.
+- Proposed: stacking order.
+
+## US-146: Names of mirrors at the same x and y print over one another in 2D
+- Status: open
+- Kind: usability, low
+- Area: ui/render.js labels
+- Found: visits B5E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
+- What happens: "Mirror 2" over Mirror 1's "tipped up 45°" (a periscope).
+- Expected: both readable.
+- Reproduce: periscope tour, 2D.
+- Proposed: offset labels that coincide, or add the height.

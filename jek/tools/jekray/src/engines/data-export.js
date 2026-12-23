@@ -4,6 +4,7 @@ import { beamAt, m2Env } from '../core/beams-hom.js';
 import { mirrorFocus } from '../core/assembly.js';
 import { lastTrace, traceScene } from './trace.js';
 import { detectorReading } from './fibre-face.js';
+import { studyNow } from '../core/study.js';
 import { isNetPd, netPdReading } from './detector.js';
 import { specReading } from './spectrometer.js';
 import { ccdRead } from './ccd.js';
@@ -126,7 +127,7 @@ export function readoutsData() {
         add(el, 'Scattered light not collected', R.lostShare, '', 'share of the scattered power'); add(el, 'Scattered power not collected', R.lost, 'W');
       }
     } else if (el.type === 'detector') {
-      const r = detectorReading(el);
+      const r = studyNow(() => detectorReading(el));      // (its light worked out here where the page still waits for it)
       if (el.mmw) {
         add(el, 'Power into its mode', r.mw, 'mW'); if (r.rf) add(el, 'Coupling into its mode', r.rf.eff, '');
         add(el, r.mixer ? 'IF tone, peak' : 'Video output', r.V, 'V'); if (r.mixer) add(el, 'IF power', r.ifMw, 'mW');
@@ -154,7 +155,7 @@ export function readoutsData() {
       add(el, 'Highest count', r.max, 'counts'); add(el, 'Mean count', r.mean, 'counts'); add(el, 'Pixels at the full well', r.full, ''); add(el, 'Pixels at the last count', r.top, '');
       add(el, 'Gain', r.gain, 'e⁻/count');
     } else if (el.type === 'spectrometer') {
-      const r = specReading(el);
+      const r = studyNow(() => specReading(el));
       add(el, 'Peak', r.peak, 'nm'); add(el, 'Peak width (FWHM)', r.fwhm, 'nm'); add(el, 'Resolution', r.R, 'nm');
       add(el, 'Power through the entrance', r.mw, 'mW'); add(el, 'Share of the light at its face', r.share, ''); add(el, 'Counts at the peak', r.counts, 'e⁻');
       add(el, 'Signal to noise at the peak', r.snr, ''); add(el, 'Saturated', !!r.sat);

@@ -863,7 +863,7 @@ function traceBytes(T) {
    TRACE_STORE_RAYS of them) */
 function keepTrace(key, T, ms, V = VSRC, step) {
   const parts = traceParts(T);
-  if (!parts) return;                    // (an answer still to come: this trace is not the step's)
+  if (!parts || T.net && T.net.pending) return;      // (an answer still to come, a particle's or a fibre tip's light: this trace is not the step's)
   const n = (T.rays || []).length + 1;
   stepKeep('trace', key, { T, ms, n, V, parts }, { bytes: traceBytes(T), n, step, loose: { n: TRACE_STORE_RAYS } });
 }

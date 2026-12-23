@@ -133,6 +133,10 @@ function glassReadout(el, rows0) {
 }
 let readTrace = null;                    // the trace the readouts were last filled in from
 export const readoutsTraced = () => { if (readTrace !== lastTrace) updateReadouts(); };
+/* a reading's rows while it is worked out in the diffracted field: said first, the figures below it still those of the
+   field as it last was, shown faint (a row's third entry), so none is taken for the bench's as it stands */
+const LATE_ROW = ['Its light', 'the diffracted field, being worked out\u2026'];
+const lateRows = (late, rows) => late ? rows.map(r => [r[0], r[1], true]) : rows;
 export function updateReadouts() {
   readTrace = lastTrace;
   syncTraced();
@@ -301,10 +305,11 @@ function updateReadoutsIn(container, el) {
       const net = lastTrace.net, mw = pdNetMw(el), R = pdResp(el), mA = mw * R, V = mA * 1e-3 * el.gain;
       const N = pdSignal(el).noise, f = v => v === 0 ? '0' : Math.abs(v) >= 0.01 ? String(+v.toPrecision(4)) : v.toExponential(3);
       if (el.balanced && net) { const a = netPower(net.pd.get(el.id), net.keys), b = netPower(net.pd.get(el.id + '~'), net.keys); rows.unshift(['On in +, in \u2212', fmtMw(a) + ', ' + fmtMw(b)]); }
-      rows.unshift([el.balanced ? 'Optical power, + less \u2212' : 'Optical power', fmtMw(mw)], ['Responsivity', (+R.toPrecision(3)) + ' A/W' + (el.material === 'custom' ? '' : ', at ' + (+fibrePdNm(el).toFixed(1)) + ' nm')],
+      if (net && net.pending) rows.forEach(r => { r[2] = true; });
+      rows.unshift(...(net && net.pending ? [LATE_ROW] : []), ...lateRows(net && net.pending, [[el.balanced ? 'Optical power, + less \u2212' : 'Optical power', fmtMw(mw)], ['Responsivity', (+R.toPrecision(3)) + ' A/W' + (el.material === 'custom' ? '' : ', at ' + (+fibrePdNm(el).toFixed(1)) + ' nm')],
         ['Photocurrent', (+mA.toPrecision(4)) + ' mA'],
         ...(el.diode ? (N ? [['Noise', f(Math.sqrt(N.i2) * 1e9) + ' nA rms']] : []) : [['Output', (+Math.min(V, el.vmax).toPrecision(4)) + ' V' + (V > el.vmax ? ', at its limit' : '')], ...(N ? [['Noise', f(N.V * 1e3) + ' mV rms']] : [])]),
-        ...(N && N.snr !== null ? [['Signal to noise', (+N.snr.toPrecision(4)) + ' dB']] : []));
+        ...(N && N.snr !== null ? [['Signal to noise', (+N.snr.toPrecision(4)) + ' dB']] : [])]));
     }
     if (el.kind === 'amp') {
       const net = lastTrace.net, Pin = net ? netPower(net.inn.get(pkey(el.id, 0)), net.keys) : 0, G = ampGain(el, el.centre), A = ampASE(el);
@@ -329,13 +334,14 @@ function updateReadoutsIn(container, el) {
     const r = fibreCoupling(el), nm = benchNms()[0], m = fibreMode(el.core, el.na, nm);
     const rows = el.mm ? [['Core, NA', el.core + ' \u00b5m, ' + el.na + ': accepts ' + (+(Math.asin(Math.min(1, el.na)) / deg).toPrecision(3)) + '\u00b0 half-angle'],
       ['Beam it sends out', 'M\u00b2 ' + (+clamp(Math.PI * el.core / 2e3 * el.na / (nm * 1e-6), 1, 30).toPrecision(3)) + ' at ' + nm + ' nm (a filled core)']] : [['V number at ' + nm + ' nm', (+m.V.toPrecision(3)) + (m.V < 2.405 ? ', single mode' : ', multimode: the fundamental only is shown')]];
-    if (r) rows.push(['Arriving', (+r.inMw.toPrecision(4)) + ' mW'], ['Coupling efficiency', (100 * r.eff).toPrecision(4) + '%'], ['Into the fibre', (+r.mw.toPrecision(4)) + ' mW']);
-    else rows.push(['Arriving', facePending(el) ? 'the diffracted field, being worked out\u2026' : lightMode() === 'field' ? 'no light reaches the face' : 'no Gaussian beam reaches the face']);
+    const late = facePending(el);
+    if (r) rows.push(...(late ? [LATE_ROW] : []), ...lateRows(late, [['Arriving', (+r.inMw.toPrecision(4)) + ' mW'], ['Coupling efficiency', (100 * r.eff).toPrecision(4) + '%'], ['Into the fibre', (+r.mw.toPrecision(4)) + ' mW']]));
+    else rows.push(['Arriving', late ? 'the diffracted field, being worked out\u2026' : lightMode() === 'field' ? 'no light reaches the face' : 'no Gaussian beam reaches the face']);
     const twisted = faceArrivals(el).some(A => A.QM && A.QM.twisted), twistNote = ['Note', 'a higher-order beam arrives twisted (parts at odd angles to each other turned its axes apart): its modes are only roughly placed; read it from the diffracted field'];
     if (twisted) rows.push(twistNote);
     if (portsInUse().has(pkey(el.id, 0))) {
       const P = portPower(el, 0);
-      rows.push(['Into the fibre network', fmtMw(P.out)], ['Out into free space', fmtMw(P.inn)]);
+      rows.push(...lateRows(lastTrace.net && lastTrace.net.pending, [['Into the fibre network', fmtMw(P.out)], ['Out into free space', fmtMw(P.inn)]]));
     }
     parts = [rows, el.mm ? 'Efficiency is the share of what arrives that lands on the core within the acceptance cone.' : 'Efficiency is what enters the fibre’s mode against what arrives on its face.'];
   } else if (el.mmw && !el.mmw.part) {
@@ -357,7 +363,7 @@ function updateReadoutsIn(container, el) {
         ['Noise floor', r.floor.toFixed(1) + ' dBm/Hz at the input; ' + fmtDbm(r.mds) + ' in the ' + (+rf.ifbw.toPrecision(4)) + ' MHz IF band (noise bandwidth ' + (+(r.bn / 1e6).toPrecision(4)) + ' MHz)'],
         ['Signal to noise', r.snr === null ? 'n/a' : (+r.snr.toPrecision(4)) + ' dB in the IF band']]
         : [['Output', f(r.V) + ' V' + (r.sat ? ', at its limit' : '')], ['Noise', f(r.noiseV * 1e3) + ' mV rms (' + fmtDbm(r.mds) + ' equivalent, over a noise bandwidth of ' + (+(r.bn / 1e6).toPrecision(4)) + ' MHz)'], ['Signal to noise', r.snr === null ? 'n/a' : (+r.snr.toPrecision(4)) + ' dB']];
-      parts = [[['Arriving', C ? fmtDbm(C.inMw) : r.pending ? 'the diffracted field, being worked out\u2026' : 'nothing'], ['Taken in', C ? fmtDbm(C.mw) + ', ' + (100 * C.eff).toPrecision(4) + '% of what arrives' : '\u2014'], ...front, ...beamRows],
+      parts = [[...(C && r.pending ? [LATE_ROW] : []), ...lateRows(C && r.pending, [['Arriving', C ? fmtDbm(C.inMw) : r.pending ? 'the diffracted field, being worked out\u2026' : 'nothing'], ['Taken in', C ? fmtDbm(C.mw) + ', ' + (100 * C.eff).toPrecision(4) + '% of what arrives' : '\u2014'], ...front]), ...beamRows],
         C ? 'Its mode at the frequency arriving' + (rf.pol === 'both' ? ', either polarisation.' : ', the ' + rf.pol + ' polarisation (the cross-polar field across it).') : 'Nothing arrives on its aperture. The beam figures show once something does.'];
     }
   } else if (el.type === 'detector') {
@@ -371,11 +377,11 @@ function updateReadoutsIn(container, el) {
       : [['Optical power, loop closed', f(L.mw) + ' mW'], ['Output, loop closed', f(L.V) + (el.diode ? ' A' : ' V')]])];
     if (r.refused) parts = [[['Not read', r.refused]], 'What a detector reads follows the bench\u2019s light model (Settings \u203a Light).'];
     else parts = [[...(twisted && lightMode() === 'gauss' ? [twistNote] : []), ['Read from', model + (r.pending ? ', being worked out\u2026' : '')],
-      ...looped, ['Optical power' + at, f(r.mw) + ' mW'], ...cavityRow(el), ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
+      ...lateRows(r.pending, [...looped, ['Optical power' + at, r.pending && !(r.mw > 0) ? '\u2014' : f(r.mw) + ' mW']]), ...cavityRow(el), ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
       ...(r.scat ? [['Scattered light', f(r.scat.mw - r.scat.cross) + ' mW from a particle' + (Math.abs(r.scat.cross) > 0 ? '; its interference with the beam ' + (r.scat.cross < 0 ? 'takes ' : 'adds ') + f(Math.abs(r.scat.cross)) + ' mW' : '')]] : []),
-      ...(r.qpd ? qpdRows(r.qpd, f) : []),
+      ...lateRows(r.pending, r.qpd ? qpdRows(r.qpd, f) : []),
       r.mw > 0 ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
-      ...(r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : [['Photocurrent' + at, f(r.mA) + ' mA'], ...(el.diode ? [['Noise' + at, f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + at, f(r.V) + ' V' + (r.sat ? ', at its limit' : '')],
+      ...lateRows(r.pending, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : [['Photocurrent' + at, f(r.mA) + ' mA'], ...(el.diode ? [['Noise' + at, f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + at, f(r.V) + ' V' + (r.sat ? ', at its limit' : '')],
       ['Noise' + at, f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise' + at, r.snr === null ? 'n/a' : (+r.snr.toPrecision(4)) + ' dB']])],
       (r.mw > 0 || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (L ? ' \u201cLoop closed\u201d is where the servo\u2019s loop ends, as solved; \u201cdrives at rest\u201d is the bench as it is traced and drawn.' : '')];
   } else if (el.type === 'aom') {
@@ -485,18 +491,18 @@ function updateReadoutsIn(container, el) {
   // digits change in place rather than the line growing and shrinking under them
   if (live) {
     const W = box._w || (box._w = new Map());
-    parts = [parts[0].map(([a, b]) => {
-      if (typeof b !== 'string') return [a, b];
+    parts = [parts[0].map(([a, b, late]) => {
+      if (typeof b !== 'string') return [a, b, late];
       const v = steadyNums(b), w = Math.max(W.get(a) || 0, v.length);
       W.set(a, w);
-      return [a, v.padStart(w, '\u2007')];
+      return [a, v.padStart(w, '\u2007'), late];
     }), parts[1]];
   } else box._w = null;
   const sig = JSON.stringify(parts);
   if (sig === box._sig && box.childNodes.length) return;      // each box its own: no rebuilding every frame
   box._sig = sig;
   if (live) box.style.minHeight = Math.max(box.offsetHeight, parseFloat(box.style.minHeight) || 0) + 'px';
-  box.replaceChildren(h('dl', null, ...parts[0].flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])),
+  box.replaceChildren(h('dl', null, ...parts[0].flatMap(([a, b, late]) => [h('dt', null, a), h('dd', late ? { class: 'rt-late' } : null, b)])),
     h('p', { class: 'note' }, parts[1]));
 }
 

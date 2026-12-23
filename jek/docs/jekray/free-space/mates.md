@@ -20,7 +20,7 @@ The panel for several parts has **Move and turn them together**. Type how far to
 
 ## Groups
 
-**Group** (on the bar, in the right-click menu, or Ctrl+G) makes the selected parts one group: a click on any of them selects the lot, and they move together. **Ungroup** (Ctrl+Shift+G) frees them. An imported STEP file with several parts comes in as a group.
+**Group** (on the bar, in the right-click menu, or Ctrl+G) makes the selected parts one group: a click on any of them selects the lot, and they move together. The parts list on the left marks them **grouped**, with a number where a tab has several groups. **Ungroup** (Ctrl+Shift+G) frees them. An imported STEP file with several parts comes in as a group.
 
 ## Mates
 

@@ -201,12 +201,13 @@ function stepWords(beforeStr, afterStr) {
   try { A = JSON.parse(beforeStr); B = JSON.parse(afterStr); } catch (err) { return ''; }
   const a = new Map((A.e || []).map(e => [e.id, e])), b = new Map((B.e || []).map(e => [e.id, e]));
   const added = [...b.keys()].filter(id => !a.has(id)), gone = [...a.keys()].filter(id => !b.has(id));
-  let moved = [], turned = [], edited = [], sup = [];
+  let moved = [], turned = [], edited = [], sup = [], grp = [];
   for (const [id, e] of b) {
     const o = a.get(id);
     if (!o || JSON.stringify(o) === JSON.stringify(e)) continue;
     const keys = new Set([...Object.keys(o), ...Object.keys(e)].filter(k => JSON.stringify(o[k]) !== JSON.stringify(e[k])));
     if (keys.size === 1 && keys.has('suppressed')) sup.push(id);
+    else if (keys.size === 1 && keys.has('group')) grp.push(id);
     else if ([...keys].every(k => POSE_KEYS.has(k))) moved.push(id);
     else if ([...keys].every(k => k === 'angle' || POSE_KEYS.has(k))) turned.push(id);
     else edited.push(id);
@@ -217,7 +218,8 @@ function stepWords(beforeStr, afterStr) {
   if (gone.length && !added.length && !moved.length && !turned.length && !edited.length) return 'delete ' + who(gone, a);
   if (added.length || gone.length) return 'changes to the parts';
   if (sup.length && !edited.length && !moved.length && !turned.length) return (b.get(sup[0]).suppressed ? 'suppress ' : 'unsuppress ') + who(sup, b);
-  edited = edited.concat(sup);
+  if (grp.length && !sup.length && !edited.length && !moved.length && !turned.length) return (b.get(grp[0]).group ? 'group ' : 'ungroup ') + who(grp, b);
+  edited = edited.concat(sup, grp);
   if (edited.length) return edited.length + moved.length + turned.length === 1 ? 'change ' + who(edited, b) : 'change ' + (edited.length + moved.length + turned.length) + ' parts';
   if (turned.length) return 'turn ' + who(turned.concat(moved), b);
   if (moved.length) return 'move ' + who(moved, b);

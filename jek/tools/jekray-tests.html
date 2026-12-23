@@ -17752,6 +17752,23 @@ const TESTS = [
     },
   },
   {
+    name: 'A group shows in the parts list, by number where there are several, and Undo names grouping and ungrouping',
+    why: 'nothing after the toast said that parts were grouped, and Undo read change 2 parts (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = () => new Promise(r => setTimeout(r, 40));
+      J.load(bench('grp', ['A', 'B', 'C', 'D', 'E'].map((name, i) => ({ type: 'mirror', id: name, name, x: 40 * i, y: 0, angle: 0 })))); J.select(null); await wait();
+      const rows = () => [...D.querySelectorAll('.rt-plrow')].map(r => r.querySelector('.nm').textContent + ':' + r.querySelector('.t').textContent).join('|'), press = shiftKey => D.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'g', ctrlKey: true, shiftKey, bubbles: true }));
+      const undo = () => { D.getElementById('btnUndo').dispatchEvent(new W.Event('pointerenter')); return D.getElementById('btnUndo').title; };
+      const none = rows(); J.selectMany(['A', 'B']); press(false); await wait(); const one = rows(), did = undo(), tip = D.querySelector('.rt-plrow .rt-plname').title;
+      J.selectMany(['C', 'D']); press(false); await wait(); const two = rows(); press(true); await wait(); const un = undo();
+      const ok = !/group/.test(none) && one === 'A:Mirror, grouped|B:Mirror, grouped|C:Mirror|D:Mirror|E:Mirror' && /^Undo group 2 parts/.test(did) && /Grouped with B/.test(tip)
+        && two === 'A:Mirror, group 1|B:Mirror, group 1|C:Mirror, group 2|D:Mirror, group 2|E:Mirror' && /^Undo ungroup 2 parts/.test(un);
+      if (!ok) console.log('group', JSON.stringify({ none, one, did, tip, two, un }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Measure in Angle mode: a drag gives a length, three clicks the angle, its figure inside its arc and clear of the ruler\u2019s',
     why: 'the tool keeps its mode, and a drag then drew a bare line; the angle\u2019s figure lay against the ruler\u2019s (1 when all hold)',
     want: 1, tol: 0, unit: '',

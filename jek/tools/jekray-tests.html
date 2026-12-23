@@ -9648,7 +9648,7 @@ const TESTS = [
         doc.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
         const cd = doc.getElementById('cmdDialog'), input = cd.querySelector('input');
         const find = q => { input.value = q; input.dispatchEvent(new W.Event('input')); return [...cd.querySelectorAll('li[role="option"]')].map(li => li.querySelector('.rt-cmdpath').textContent + ' | ' + li.querySelector('.rt-cmdname').textContent); };
-        const found = find('grid holes').includes('View › Display | Grid holes on the bench') && find('earlier versions').includes('File › Open recent | Earlier versions…');
+        const found = find('dark').includes('View › Display › Theme | Dark') && find('grid holes').includes('View › Display | Grid holes on the bench') && find('earlier versions').includes('File › Open recent | Earlier versions…');
         cd.close();
         doc.getElementById('btnExportPicture').click(); await wait(50);
         const pic = dlg.open && doc.getElementById('infoTitle').textContent === 'Picture of the bench' && !!doc.getElementById('rtPicGo');

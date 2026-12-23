@@ -28,7 +28,7 @@ export function commandList() {
   const walk = (menu, path) => {
     for (const n of menu.children) {
       if (n.hidden) continue;
-      if (n.classList.contains('rt-sub')) { walk(n.querySelector(':scope > .rt-menu'), path.concat(cmdWords(n))); continue; }
+      if (n.classList.contains('rt-sub')) { walk(n.querySelector(':scope > .rt-menu'), (n.dataset.path ? n.dataset.path.split(' \u203a ') : path).concat(cmdWords(n))); continue; }
       if (!n.matches('button, a') || n.dataset.click === 'btnCmd') continue;
       const k = n.querySelector('.k');
       out.push({ node: n, label: cmdWords(n), path: n.dataset.path ? n.dataset.path.split(' \u203a ') : path, key: k ? k.textContent : '', off: !!n.disabled,

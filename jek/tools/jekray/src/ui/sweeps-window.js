@@ -13,7 +13,7 @@ import { checkpoint } from './tabs.js';
 import { changed } from './actions.js';
 import { needMark } from './pro.js';
 import { openVideo } from '../io/video.js';
-import { studyJob } from './optimise.js';
+import { studyJob, sweepPace } from './optimise.js';
 import { studiesOf } from '../engines/data-export.js';
 
 /* ---------- The Sweeps dock ----------
@@ -253,6 +253,8 @@ function fillPlay() {
         status.textContent = r ? 'Rendering the field: ' + (sweepJob.i + 1) + ' of ' + sweepJob.n + (sweepEta(sweepJob) ? ', ' + sweepEta(sweepJob) : '') + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '') + (sweepJob.layered ? '; it is added to the sweep once every step is in' : '')
           : sweepShowsField() && isPlaying(el, path) && fieldRendered && fieldRendered.rate && fieldRendered.rate.achieved !== null && fieldRendered.rate.achieved < 0.85 * fieldRendered.rate.asked
             ? 'Playing at about ' + Math.max(1, Math.round(fieldRendered.rate.achieved)) + ' of the ' + Math.round(fieldRendered.rate.asked) + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.'
+            : isPlaying(el, path) && sweepPace() !== null && sweepPace() < 0.85
+              ? 'Playing at about ' + fmtNum(+(sw.freq * sweepPace()).toPrecision(2)) + ' Hz, not ' + fmtNum(sw.freq) + ': this computer takes longer to work out and draw a step than that allows.'
             : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + '. Play starts it again.' : '';
         const v0 = r ? null : sweepBack(el, path);
         back.hidden = v0 === null;

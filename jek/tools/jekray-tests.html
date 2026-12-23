@@ -19344,6 +19344,23 @@ const TESTS = [
       } finally { J.closeLensDesign(); }
     },
   },
+  {
+    name: 'A sweep that cannot be played at its Hz says the rate it manages in its row, and nothing when it keeps up',
+    why: 'a frame that takes over a tenth of a second holds the sweep’s clock back: a 0.5 Hz sweep took 3.7 s a cycle and nothing said so (frames a quarter of a second apart, stood in for: 0.4 of the rate)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), was = W.requestAnimationFrame, wait = ms => new Promise(r => setTimeout(r, ms));
+      const says = () => [...D.querySelectorAll('#swPlayList .rt-swsub')].filter(r => !r.hidden).map(r => r.textContent).join(), until = async f => { for (let i = 0; i < 300 && !f(); i++) await wait(20); return !!f(); };
+      const play = async ms => { let t = 1e7, at = 0; W.requestAnimationFrame = f => was.call(W, q => { if (q !== at) { at = q; t += ms; } f(t); }); J.sweepPlay('M', 'x'); let n = 0; const seen = await until(() => /Playing at about/.test(says()) || ++n > 60 && ms < 100); const s = says(); J.sweepPause(); W.requestAnimationFrame = was; await wait(60); return seen ? s : 'none'; };
+      try {
+        J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -30, y: 0, angle: 0, wavelength: 633 }, { type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180, sweeps: { x: { min: -2, max: 2, freq: 0.5, phase: 0, wave: 'sine' } } }] });
+        D.getElementById('btnSweepsWin').click(); await wait(60);
+        const fast = await play(16), slow = await play(250), ok = !/Playing at/.test(fast) && /Playing at about 0\.2 Hz, not 0\.5/.test(slow);
+        if (!ok) console.log('sweep pace', JSON.stringify([fast, slow]));
+        return ok ? 1 : 0;
+      } finally { W.requestAnimationFrame = was; J.sweepPause(); D.getElementById('sweepsClose').click(); }
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

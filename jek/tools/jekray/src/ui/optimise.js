@@ -36,7 +36,10 @@ import { recHolds } from '../io/video.js';
 /* ---------- What can be measured, and which way is "better" ----------
    One table feeds the optimiser and the tolerance study. */
 
-export const pctTxt = v => (+v.toPrecision(4)) + '%';
+/* a share, %: under 1e-10 it is the arithmetic's own rounding, or a filter's fitted edge far past anything measured */
+const pctNone = v => Math.abs(v) < 1e-10;
+export const pctTxt = v => (pctNone(v) ? 0 : +v.toPrecision(4)) + '%';
+export const pctThrough = v => v > 0 && pctNone(v) ? 'under 1e-10%' : v.toPrecision(4) + '%';
 const wavesTxt = v => (+v.toPrecision(4)) + ' waves';
 const plainTxt = v => String(+v.toPrecision(5));
 

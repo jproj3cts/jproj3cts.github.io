@@ -57,3 +57,8 @@ test('a fibre photodetector and an on-chip photodiode are measured and exported 
     assert.equal(at('Power'), r.mw); assert.equal(at('Photocurrent'), r.mA); assert.equal(at('Output'), r.V);
   }
 });
+test('a share far under anything measured is not written out (US-196)', async () => {
+  const { pctThrough, pctTxt } = await import('../../src/ui/optimise.js');
+  assert.equal(pctThrough(3.971e-49), 'under 1e-10%'); assert.equal(pctThrough(0), '0.000%'); assert.equal(pctThrough(1e-6), '0.000001000%'); assert.equal(pctThrough(99.5), '99.50%');
+  assert.equal(pctTxt(3.749e-31), '0%'); assert.equal(pctTxt(0.001234), '0.001234%');
+});

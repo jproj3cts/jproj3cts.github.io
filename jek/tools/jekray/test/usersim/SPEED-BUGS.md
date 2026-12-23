@@ -115,3 +115,29 @@ The whole experiment (`trap-experiment`, its two sweeps), on a ThinkPad T14 with
 | SP-70 | Names in 3D pile up unreadably; "Names on the bench" in Display does nothing in 3D and does not say so | J26S |
 | SP-71 | Searching the examples for "experiment" finds none | J22E J26S |
 | SP-72 | A box of old values (the browser's autofill) stays over the panel after typing | J22E |
+
+# Batch 2, the rest, 23 Dec 2026 (reported; not yet checked)
+Most at a third of the speed. Seen again: SP-1 and SP-2 (B21S C24D), SP-3 (I23N I21E), SP-22 (D22S I23N), SP-24 (I21E I22D D22S), SP-25 (I23N), SP-34 (I21E I23N C24D I22D),
+SP-40 (all but F22E F25E), SP-41 (C24D F21E), SP-43 (C24D), SP-44 (I22D), SP-53 (C24D I22D), SP-63 (I21E I23N), SP-6 (F22E).
+
+| | Reported | By |
+|---|---|---|
+| SP-80 | The Cavity table stays at the old cavity after a mirror is moved or its reflectance changed, until the tab is left and come back to; some rows mix old and new ("21800 MW" from a milliwatt laser) | F22E |
+| SP-81 | Light at a particle away from the focus is thousands of times too high (17.31 kW/cm² where about 5.7 W/cm² is expected; 48.87 kW/cm² at 20 µm off a 1 µm spot); "1004 plane waves" whatever the place; no warning | F21E |
+| SP-82 | Undo and redo on forty parts: 1.4 to 3 s of a still screen, no sign; quick presses all show together | C24D I22D B23S |
+| SP-83 | Opening forty.jekray: up to 2.6 s of the old bench with no sign (at a third of the speed); an example from the gallery 1.6 s | C24D I22D F22E |
+| SP-84 | Optics designer, while it optimises: the page snaps back when scrolled; a click on a tab is lost at a redraw; the image simulation starts again for ever; no Stop on the other tabs | F25E |
+| SP-85 | The beam ends 2 mm before the lens with a hard edge in the diffracted field (lens at X = -13, mirror at 25), at rest | I21E |
+| SP-86 | Pausing a sweep while its field renders throws the finished steps away: from step 16 back to 0 | I23N |
+| SP-87 | Stop on a field render in 3D: 6 s before it answers | I22D |
+| SP-88 | The second click of a double click goes through a closing menu or panel to what is behind it (Add opened, a part unselected) | I23N |
+| SP-89 | 3D zoomed far out, then 2D: the flat view is an empty grid | I23N |
+| SP-90 | Zooming in the field: a hard-edged square of glow for about a second | I23N |
+| SP-91 | Scan: up to 6 s of nothing after pressing Scan in the field on the Fabry-Perot, then 8 min 50 s for 201 steps; steps wider than the resonance are not remarked on | F22E |
+| SP-92 | Trap and Scattering give two scattered powers for one particle (53.2 and 33.4 mW); the Trap stays at the focus when the particle is dragged off it | F21E |
+| SP-93 | Changing how light is shown counts as an edit: it wipes Redo, and Undo changes the light back | C24D |
+| SP-94 | A sweep's Position slider stands in the middle after its range is changed (633 nm at 575's place) | D22S |
+| SP-95 | Export › Figure: 2.1 s of a still screen, then a blank preview; the window shifts and the next click misses | I22D |
+| SP-96 | Bench 1 empty for over 10 s under the 3D help, after a second bench was added while 3D was opening | I22D |
+| SP-97 | Optics designer: a centre thickness thinner than the edge allows is taken with no word beside the table | F25E |
+| SP-98 | The levitated example is titled "in air" and described "in vacuum" | F21E |

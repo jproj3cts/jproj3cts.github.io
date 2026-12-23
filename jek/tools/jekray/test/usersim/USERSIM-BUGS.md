@@ -237,6 +237,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, met by people after the first fixes: E3E 1, dragging a group icon now opens its list, but a second drag is still needed.
 - Seen again: 23 Dec 2026, H2D 1; a second drag still needed.
 - Seen again: 23 Dec 2026, D11E, J3D: the list opens; a second drag is still needed.
+- Seen again: 23 Dec 2026, D18E: the list opens; the tester still expected the part to drop.
 
 ## US-19: Bench's name disappears from the bar after the first change
 - Status: fixed in 321a78d9
@@ -294,6 +295,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, H2D 3, B7S 7; the reload warning still shows although the bench is autosaved and came back; both could not tell whether work was safe.
 - Seen again: 23 Dec 2026, D8E, D10S, D13S, D15S, D17E: all five said it made them unsure the bench would come back; it did each time.
 - Seen again: 23 Dec 2026, D4E, D11E, D14E.
+- Seen again: 23 Dec 2026, D9E, D12E, D16E, D18E: four experts, all read it as possible loss of work.
 
 ## US-24: A part's panel hides the part just selected
 - Status: fixed in 4a45457e (the view moves only when the panel would cover the part)
@@ -330,6 +332,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: as above.
 - Proposed: call them "Laser" and "Lens" on the opening bench, or drop a value from a name once it is edited. Owner's call.
 - Seen again: 23 Dec 2026, C8D.
+- Seen again: 23 Dec 2026, A4N: “Prism, N-SF11” after the glass is changed to N-BK7.
 
 ## US-27: Minimap draws the light red whatever its colour
 - Status: fixed in 8ccf91a7
@@ -761,6 +764,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: where the launches are one source's s and p, say so, or leave the note out once the peak counts both.
 - Seen again: 23 Dec 2026, C4E
 - Seen again: 23 Dec 2026, H1S
+- Seen again: 23 Dec 2026, D18E: a particle’s Trap and Scattering tabs say “2 beams, from separate lasers” for one unpolarised source (ui/panels.js:177, ui/scatter.js:432).
 
 ## US-61: Glass outside its measured range is flagged only in the lens's own Readout
 - Status: the word in the Bench panel is fixed in 02439b9a. Absorption outside the range is open: the owner's choice, see Proposed
@@ -2063,6 +2067,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the row whole.
 - Reproduce: 
 - Proposed: narrow the Tolerance and Steps columns, or drop Tolerance from the Play tab below a width.
+- Seen again: 23 Dec 2026, D16E, at 1280 px: the table 626 px wide in a 588 px dock. Fixed in b00f754e.
 
 ## US-185: The scan's Setting box cuts the name before the setting
 - Status: fixed on `qa-campaign` (on `main` until that is merged)
@@ -2826,6 +2831,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: "Bragg wavelength (nm)", as before the reload.
 - Reproduce: sweep a grating's Bragg wavelength, reload, open Sweeps.
 - Proposed: take labels and units from the part's own field list, or keep them with the sweep.
+- Seen again: 23 Dec 2026, D12E, with no reload: the gain’s setting is “g0 of Gain medium” in the Scan’s list and “Gain a pass” on the panel.
 
 ## US-260: The vapour cell's Readout has four blocks all headed "Source 1"
 - Status: fixed in 6ae1e943
@@ -2956,6 +2962,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the nearest clear spot.
 - Reproduce: empty bench, add two beam splitters from the rail without moving either.
 - Proposed: step the new part out until its outline is clear.
+- Seen again: 23 Dec 2026, B3D, A6S, on the build before its fix: a new part lands across the beam (a screen cutting off the bench, a cube inside the lens), a polariser 8 mm off the beam so that only part of it is polarised.
 
 ## US-273: "Or a set" adds to the wavelength, and Power does not say it is the total
 - Status: fixed in b8aed4b6
@@ -2976,3 +2983,234 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: -
 - Reproduce: signed out, new bench, add two parts.
 - Proposed: owner's choice of where it sits.
+- Seen again: 23 Dec 2026, A4N, A6S, B3D, B4E: it also opens in the middle of a drag or a measurement, over the parts in use.
+
+## US-275: A lasing cavity's finesse, linewidth, round-trip power, build-up and mode losses are those of an internal clamp
+- Status: open
+- Kind: bug, high (wrong numbers)
+- Area: jek/tools/jekray/src/engines/cavity.js:1024-1025 (the tracer's gain is solved for a round trip of 0.995); cavity.js:465-467 (`rho` is then the pilot's loss with that gain in it); ui/panel-cavity.js:108-113 and the circulating, build-up and mode rows below; ui/readouts.js:356 (`gainAt`, clamped)
+- Found: visits D12E 3, 4, 5, 6, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: HR (R 200), gain 1.2 a pass, flat 90% output mirror, 1064 nm seed. The card reads finesse 1253, linewidth 1.359 MHz, "Round-trip power kept 99.500%", build-up 15960x. With the gain part set to 1.0: 59.63, 90.000%, 37.97x. 99.500% is the clamp itself, and pi sqrt(r)/(1-r) with r = sqrt(0.995) is 1253. "Circulating (x the source)" reads 905.8 (0.9 W from 1 mW) beside "2.489 W circulating"; the mode list says "Loses 0.2757% a round trip". After Settings > Light > Rays the same rows read 1.414, 26.9x and 9.001%, and go back in Gaussian beams or the field. The part's Readout says "x1.051 a pass" (sqrt(0.995/0.9) = 1.0515) beside the card's "Saturated gain x1.054".
+- Expected: by the docs the passive readouts "stay those of the light sent in": 90%, r = sqrt(0.9), finesse 59.6, linewidth 1.703 GHz / 59.6 = 28.6 MHz. Steady saturated gain 1/sqrt(0.9) = 1.0541 in both places. The same figures in every light model.
+- Reproduce: two mirrors, a gain medium between, a Gaussian source aimed along them; Cavity tab. (triage/c5/d12-cav.png; d12c.js for the light models)
+- Proposed: take the passive rows from c.lase's passive loss, and do not show the field solve of the clamped bench as the laser's circulating light; show the unclamped saturated gain on the part.
+
+## US-276: A laser cavity's output cannot be scanned, and "Power received" on its output mirror is flat while it lases
+- Status: open
+- Kind: bug, high (the scan gives a curve that means nothing for the question; the tester built a detector arm instead)
+- Area: jek/tools/jekray/src/engines/screen-stats.js:314 (`powerPct` divides by what the arriving sources send, the laser's own circulating source among them); ui/optimise.js metrics (no cavity output or circulating power)
+- Found: visits D12E 7, 8, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: "Power received" on the output mirror: gain 1.0: 99%; 1.04: 263%; 1.053: 429%; 1.06: 114%; 1.2: 111%; 1.3: 111%. The output goes 0, 0, 0, 10.7, 248.9, 402.6 mW. Above threshold the denominator is the light leaving the mirror inwards, so the figure is 1/R = 1.111 whatever the power.
+- Expected: output power and circulating power as measures, in watts; a mirror's "Power received" in mW or of the pump-independent sources.
+- Reproduce: the bench above; Sweeps > Scan, gain 1.0 to 1.3, Measured on the output mirror, Power received.
+- Proposed: add the cavity's output and circulating power to the scan's measures; leave the laser's own source out of that percentage, or give mW.
+
+## US-277: The Scan and Sweeps of a locked bench leave the servo out, and the detector shows open and locked voltages together
+- Status: open
+- Kind: bug, high (wrong number, nothing says so)
+- Area: jek/tools/jekray/src/ui/optimise.js `scanGen` (steps the bench with drives at rest); ui/readouts.js detector rows (open bench) beside ui/elec.js "Out port" (the loop's)
+- Found: visits D16E 3, 5, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: Michelson, mirror on a piezo, servo holding the detector at 1.26 V. Scan of the other mirror's y over 25 to 25.0001 mm: 3.278, 3.080, 2.535, 1.773, 0.979 V on my bench (D16E: 2.517 to 0.383 V). The piezo's range (+-200 nm) covers the 100 nm, so the lock would hold 1.26 V. "Measured on" does not list the servo. The detector's panel reads "Output 2.517 V" and, lower, "Out port ... DC 1.26 V" (D16E's screen 078), and its line under the name is the first.
+- Expected: the scan solves the loop at each step, or says "with the servo's drives at rest"; the panel says which figure is locked.
+- Reproduce: triage/c5/d16b.js; or source, cube, two mirrors (one "On a piezo"), photodetector, servo and DC source; scan the free mirror.
+- Proposed: a line in the scan's caption and on the detector at once; solving the loop per step, and offering the servo's output and error as measures, is the owner's choice.
+
+## US-278: Playing a sweep on a servo bench blanks the servo's readout
+- Status: open
+- Kind: usability, medium (the lock cannot be watched following; the tester typed the end position instead)
+- Area: likely ui/elec.js (the loop is asked again for each frame) with engines/loop.js
+- Found: visits D16E 6, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: 0.5 Hz sweep of the free mirror, sampled once a second for 16 s: the readout is dashes in 14 samples, "Working out the loop..." on the panel.
+- Expected: the last solved values, or the loop solved for the sweep's steps.
+- Reproduce: as above, open the servo, press play.
+- Proposed: keep the last answer on show while the next is worked out, or solve it per step as the other sweep work is.
+
+## US-279: A loop that has not settled in "Loop solved for" is reported with no word
+- Status: open
+- Kind: usability, medium
+- Area: engines/loop.js (the end-of-run figures); ui/elec.js servo readout
+- Found: visits D16E 5, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: at the default 10 ms: "Error at the end 44.73 mV, Output at the end 4.476 V", margins given, no note. At 50 ms: error about 0, output 4.548 V (D16E: 43.39 mV, then nV).
+- Expected: with an integrator the error goes to zero; a note that the output is still moving at the end of the run.
+- Reproduce: the bench above with the servo as added.
+- Proposed: compare the last tenth with the one before and say "not yet settled: raise Loop solved for", or lengthen the run by itself.
+
+## US-280: In Rays a loop that is not solved says its signals are "clipped"
+- Status: open
+- Kind: bug, medium
+- Area: engines/elec.js:967-1012, 1884 ("clipped upstream" for every refused signal)
+- Found: visits D16E 4, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: the right reason ("rays carry no phase to it") is given in a note, beside "Clipped past what can be followed (its loop is not solved)" and, on D16E's screen, "A drive on the bench (Mirror 1) is clipped upstream". Nothing is clipped.
+- Expected: "Not worked out: the loop is not solved".
+- Reproduce: the bench above, Settings > Light > Rays, open the servo.
+- Proposed: word the refusal from S.refused; keep "clipped" for clipping.
+
+## US-281: A piezo mirror's and a steering mirror's gain have no unit on the panel
+- Status: open
+- Kind: bug, low
+- Area: ui/panel.js:384 (`UNIT_IN_LABEL` takes no unit with spaces after "per"); ui/elec.js:535, 541 ("Piezo (nm per V)", "Turn (° per V)")
+- Found: visits D16E 2, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: the row reads "Piezo 20" with a blank unit column; the unit is in the hover text.
+- Expected: unit "nm/V".
+- Reproduce: tick "On a piezo" on a mirror.
+- Proposed: label them "(nm/V)" and "(°/V)".
+
+## US-282: A circuit block added beside a small interferometer covers the optics
+- Status: open
+- Kind: usability, low
+- Area: the circuit parts' drawn size (by design in mm); family of US-237
+- Found: visits D16E 1, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: the servo and DC source are drawn several times the size of the cube and mirrors (25 mm spacing) and lie over them; the tester zoomed out and moved them.
+- Expected: a new block in clear space.
+- Reproduce: the D16E bench, add a Servo.
+- Proposed: place a new block clear of the parts' outlines (with US-272). Its size is the owner's choice.
+
+## US-283: The Trap tab's intensity "where it sits" is that 84 m down the beam
+- Status: open
+- Kind: bug, high (wrong number, 51 times low)
+- Area: engines/diffraction.js:391-436 (E2 is taken where the search ended), engines/screen-stats.js:327-340, ui/panels.js:177
+- Found: visits D18E 4, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: 1 mW, 1064 nm, w0 2 mm, 200 nm silica at x = -25, diffracted field. Trap: "0.0003107 W/cm2 where it sits", "0.00228 pW scattered", force 7.61e-9 fN, with "the light pulls the particle away along the beam (83.67 m past the part)". Scattering tab: 0.01592 W/cm2 and 117 fW.
+- Expected: 2P/(pi w^2) = 2 x 1 mW/(pi 4 mm^2) = 0.01592 W/cm2; 116.9 fW. The Rayleigh range is 11.8 m, and 1 + (83.7/11.8)^2 = 51: the shown figure is the beam at 83.7 m. Force n sigma I/c = 732 nm^2 x 159 W/m^2 / c = 3.9e-7 fN.
+- Reproduce: source, particle, diffracted field, Particle > Trap.
+- Proposed: when there is no trap (away, or none stable), read intensity, scattering and force at the particle.
+
+## US-284: A particle's diameter cannot be swept, and its scattered power cannot be scanned
+- Status: open
+- Kind: usability, medium (the task's scan was given up after about ten actions)
+- Area: ui/parts/particle.js:66 (a `numInput` built by hand, so no sweep button); ui/optimise.js `measurable` (no particle)
+- Found: visits D18E 3, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: Density and Temperature have the sweep button, Diameter has none; Sweeps > Scan has an empty Setting list and says to press the button beside a setting.
+- Expected: Diameter swept (d^6 is the thing to plot), scattered power as a measure.
+- Reproduce: a bench with a particle; Sweeps > Scan.
+- Proposed: build the row with `param` on a diameter, add the particle to the measures.
+
+## US-285: A laser cavity with no seed source shows nothing and does not say it needs one
+- Status: open
+- Kind: usability, medium (where the tester went wrong first)
+- Area: ui/readouts.js (the "No light" line); ui/readouts.js:356 (gain rows at `benchNms`, 633 nm with no source)
+- Found: visits D12E 1, 2, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: HR, gain medium, output mirror: "No light: there is no source on the bench"; no Cavity tab. The gain's Readout says "633 nm x1 a pass" for a 1064 nm line.
+- Expected: "A weak seed source aimed along the cavity lets it be found" (the gain docs say so), and the gain at the line centre.
+- Reproduce: those three parts.
+- Proposed: add the sentence when a gain medium is on the bench; with no source read the gain at its centre.
+
+## US-286: "Best output coupler R 100% gives 350.1 mW"
+- Status: open
+- Kind: usability, low
+- Area: ui/panel-cavity.js:77 (toPrecision(3) of 99.999%); engines/cavity.js:1030-1041
+- Found: visits D12E 3, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: with no loss but the coupler the best is the limit T -> 0: the grid's end, printed as R 100%. The 350.1 mW is right (Psat ln g0 = 1.920 W x 0.1823 = 0.3501 W), but R = 100% gives no output.
+- Expected: "as little transmission as you can: up to 350 mW".
+- Reproduce: 
+- Proposed: say so when the best is at the grid's end.
+
+## US-287: Each value of a scan of a laser cavity takes several seconds
+- Status: open
+- Kind: usability, medium
+- Area: the laser's solve per step (engines/cavity.js, 12,257 beam segments on this bench)
+- Found: visits D12E 7 (31 to 41 steps, several minutes each; told "about 6 min 20 s"), 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: on my run each new gain took 6.0 to 8.1 s to load and solve, on a loaded machine.
+- Expected: seconds for the scan: the steady state is Rigrod's equation.
+- Reproduce: scan the gain of the bench above.
+- Proposed: scan the cavity's output from `laserState` without tracing the light round at each step.
+
+## US-288: The command search does not know everyday words or the parts on the bench
+- Status: open
+- Kind: usability, medium
+- Area: ui/commands.js
+- Found: visits A6S 1-10, 15-17, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: "Nothing matches" for 532, hide names, labels, measure distance, second screen, waves, animate. "2D" finds only a Lamp. "fold mirror" (a part on the bench) offers only Add Mirror; "screen" and "power" only parts to add. "turn" does not find Rotate 90°. "rotate" with nothing selected shows it greyed with no reason. ("history" now finds History of this bench.)
+- Expected: parts on the bench listed to select; synonyms for the common verbs.
+- Reproduce: Ctrl+K and type those.
+- Proposed: add the bench's parts as results, keywords on commands, a reason on greyed rows. A "2D view" entry beside "3D view".
+
+## US-289: The command search shows the Theme entries under "› Theme"
+- Status: open
+- Kind: bug, low
+- Area: ui/commands.js:67 (a path whose first part is empty)
+- Found: visits A6S 12, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: "dark" gives "› Theme | Dark".
+- Expected: "Settings › Theme".
+- Reproduce: Ctrl+K, dark.
+- Proposed: drop empty parts of the path, or name the menu.
+
+## US-290: The turned lens's sketch still has the light arriving at its flat face
+- Status: open
+- Kind: bug, low
+- Area: ui/parts/lens.js, the sketch (its arrow is fixed left to right, meeting surface 1 first)
+- Found: visits A4N 6, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: "Flat side first" set to 180°: on the bench the light meets the curved face; the sketch still shows "R1 flat" on the left with the arrow arriving at it.
+- Expected: the arrow from the side the light comes, or no arrow.
+- Reproduce: Examples > Plano-convex, lens B Angle 180. (triage/c5/a4-lens.png)
+- Proposed: point the arrow by the lens's angle against the light, or label it "face 1 first".
+
+## US-291: The double-slit example promises a fringe spacing and gives none
+- Status: open
+- Kind: usability, medium (about fifteen actions)
+- Area: demos/youngs-double-slit.jekray; ui/news.js:46 ("the fringe spacing you expect")
+- Found: visits A4N 4, 5, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: the bench shows no fringes; they are under Screen > Diffraction, which gives "Width at half maximum 630.2 um" and no spacing or expected figure.
+- Expected: the example opens on the fringes and states lambda L/d = 633 nm x 1 m / 0.5 mm = 1.266 mm (the half width 633 um agrees with what is shown).
+- Reproduce: 
+- Proposed: a note on the bench and the Diffraction tab open; or change the card. Owner's choice.
+
+## US-292: A screen the light misses says it is read from the Gaussian beams
+- Status: open
+- Kind: bug, low
+- Area: engines/screen-stats.js `screenReadFrom` (no stats: falls to the light model)
+- Found: visits A4N 2, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: Dispersing prism (white light, read from the rays). Glass to N-BK7: "Read from: the Gaussian beams, Beams arriving 0", with no Gaussian beam on the bench.
+- Expected: "No light reaches it".
+- Reproduce: as above.
+- Proposed: say that nothing arrives and leave the model out.
+
+## US-293: A locked part moves when its position is typed
+- Status: open
+- Kind: usability, medium
+- Area: ui/panel.js (no test of `el.locked`); ui/actions.js:69, 209 refuse the drag, arrows and R
+- Found: visits B3D 4, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: Screen 1 "Lock in place", X typed 10: it moves from 44 to 10, still locked, no message; its panel says nothing about the lock.
+- Expected: refused with the same words as the arrows, or the Position rows greyed with the reason.
+- Reproduce: lock a part, type X.
+- Proposed: grey Position when locked. Whether lock covers typing is the owner's choice.
+
+## US-294: F does nothing in 2D
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, low
+- Area: ui/view3d.js:4163 (F handled in 3D only)
+- Found: visits B4E 2, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: the view does not move. The shortcuts list gives "F, Z: fit" under 3D only; in 2D Fit is the toolbar icon.
+- Expected: (usability) F fits in both.
+- Reproduce: 
+- Proposed: bind F to fitView in 2D and list it.
+
+## US-295: The ruler gives the optical path only on the beam's centre line
+- Status: open
+- Kind: usability, low
+- Area: the ruler's snap to the beam (ui/actions.js drawMeasures)
+- Found: visits B4E 4, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: along the HeNe beam on the axis the label has the optical path; 2 and 4 mm off it, inside the drawn beam, only the length. The list says "On a beam: the ruler gives the optical path too".
+- Expected: anywhere inside the drawn beam, or "on its centre line".
+- Reproduce: 
+- Proposed: word the list, or snap across the drawn width.
+
+## US-296: The ruler's figures are faint on the light theme
+- Status: open
+- Kind: usability, low
+- Area: ui/actions.js drawMeasures colours
+- Found: visits A6S 13, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: pale yellow line, olive text on cream (triage/c5/a6-light.png).
+- Expected: a darker colour on the light theme.
+- Reproduce: 
+- Proposed: a theme colour for measurements.
+
+## US-297: The photodetector's Signal tab prints 0 mW in Rays where nothing is read
+- Status: open
+- Kind: bug, low (the line under the name now says "Not read in Rays")
+- Area: ui/plots.js or the Signal tab's DC row (`pdSignal` has `refused`)
+- Found: visits D9E 4, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
+- What happens: two orders recombined on the detector, Rays: a flat spectrum and "DC 0 mW, 0 V".
+- Expected: "DC: not read in Rays".
+- Reproduce: any two-path detector in Rays, Signal tab. (triage/c5/d9-rays.png)
+- Proposed: use S.refused for the DC row and leave the plot out.

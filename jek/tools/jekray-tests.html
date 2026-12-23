@@ -18765,6 +18765,18 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'A damaged .stl file is named in the message that turns it away',
+    why: 'it said This is not an STL file, and not which',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, elements: [] }); const inp = D.getElementById('fileStl'), T = new W.DataTransfer(); T.items.add(new W.File([new Uint8Array(19)], 'bracket.stl')); inp.files = T.files; inp.dispatchEvent(new W.Event('change'));
+      await new Promise(r => setTimeout(r, 200)); const said = D.getElementById('toast').textContent, ok = /bracket\.stl/.test(said) && J.serialize().elements.length === 0;
+      if (!ok) console.log('damaged file', said);
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

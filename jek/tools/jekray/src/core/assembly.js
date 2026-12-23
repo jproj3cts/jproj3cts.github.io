@@ -5,7 +5,8 @@ import { normOrder, normPh } from './diffractive.js';
 import { grH } from './gradient.js';
 import { stackMet } from './sag.js';
 import { applyGrin, grinSlab } from './grin.js';
-import { allParts, deg, normCoat, num, project } from '../state/project.js';
+import { deg, num } from './maths.js';
+import { allParts, normCoat, project } from '../state/project.js';
 
 /* ---------- Assemblies: lenses and stops on one axis, designed together ----------
    An assembly is a group of ordinary parts on the bench (lenses, stops, windows) with a record of

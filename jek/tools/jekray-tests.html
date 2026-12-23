@@ -6518,6 +6518,39 @@ const TESTS = [
   },
   { group: 'Optimising several parameters' },
   {
+    name: 'Only an improved search makes an undo step. A scan, sensitivity study, stopped start or stale search leaves the bench alone',
+    why: 'the dock stays open while users edit, undo and open other benches, so an old search cannot write to the new design',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), click = id => d.getElementById(id).click(), x = () => J.byName('L').x;
+      const steps = () => J.historyInfo().steps;
+      const finish = async () => {
+        for (let i = 0; i < 200 && d.getElementById('optRun').disabled; i++) await new Promise(r => setTimeout(r, 25));
+        if (d.getElementById('optRun').disabled) throw new Error('search did not finish');
+        return d.getElementById('optResult').textContent;
+      };
+      const run = () => { click('btnOptimise'); click('optRun'); };
+      try {
+        J.load(lensXY());
+        click('btnScan'); click('scanRun'); click('btnTol'); click('tolSensRun');
+        if (steps() || x() !== 20 || !d.querySelector('#tolSens tr') || !/steps/.test(d.getElementById('scanResult').textContent)) return 0;
+        run(); J.setView({ cx: 12, cy: 22, scale: 2 });
+        if (!/^Better/.test(await finish()) || x() === 20 || steps() !== 1) return 0;
+        J.undo();
+        if (x() !== 20 || steps()) return 0;
+        run(); click('optStop');
+        if (!/stopped early/.test(await finish()) || steps() || x() !== 20) return 0;
+        run(); click('sweepsClose'); await finish();
+        if (steps() || x() !== 20) return 0;
+        J.checkpoint(); J.set('L', { x: 19 });
+        run(); J.undo();
+        if (!/changed/.test(await finish()) || steps() || x() !== 20) return 0;
+        run(); J.load(lensXY());
+        return +(/changed/.test(await finish()) && !steps() && x() === 20);
+      } finally { click('sweepsClose'); }
+    },
+  },
+  {
     name: 'Two parameters, two goals: a lens moved to its focus and onto the axis',
     why: 'a lens free in x and y, goals: the smallest spot and the spot centred on the screen. Its x against the one-parameter search for x alone (mm off), with the centre within a micron',
     want: 0, tol: 0.05, unit: ' mm',
@@ -7960,13 +7993,17 @@ const TESTS = [
       const doc = document.getElementById('rig').contentDocument;
       const tog = t => doc.querySelector('#panel label[for="' + [...doc.querySelectorAll('#panel label')].find(x => x.textContent === t).htmlFor + '"]').closest('.rt-pcell, .rt-f, .rt-pt-row').querySelector('.rt-sweep-toggle');
       // ∿ sweeps the number and opens the Sweeps panel under the bench at its row, in mm; nothing of the sweep in the part's panel
-      const focused = () => { const r = doc.querySelector('#swPlayList tr.rt-swfocus'); return r ? r.textContent : ''; };
+      const focused = axis => {
+        const row = doc.querySelector('#swPlayList tr.rt-swfocus'), first = row && row.querySelector('input');
+        return first && first === doc.activeElement && first.getAttribute('aria-label') === 'Fixed mirror: ' + axis + ': from (mm)' &&
+          row.textContent.includes('Fixed mirror' + axis + ' mm');
+      };
       tog('X (mm)').click();
-      const a = !doc.getElementById('sweepsDock').hidden && /Fixed mirrorX mm/.test(focused()) && !doc.querySelector('#panel .rt-sweep') && J.byName('Fixed mirror').sweeps.x && tog('X (mm)').classList.contains('on');
+      const a = !doc.getElementById('sweepsDock').hidden && focused('X') && !doc.querySelector('#panel .rt-sweep') && J.byName('Fixed mirror').sweeps.x && tog('X (mm)').classList.contains('on');
       tog('Z (mm)').click();
-      const b = /Fixed mirrorZ/.test(focused()) && doc.querySelectorAll('#swPlayList tr[data-k]:not(.rt-swsub)').length === 3 && J.byName('Fixed mirror').sweeps.z;
+      const b = focused('Z') && doc.querySelectorAll('#swPlayList tr[data-k]:not(.rt-swsub)').length === 3 && J.byName('Fixed mirror').sweeps.z;
+      if (!(a && b)) console.log('sweep toggles', { a: !!a, b: !!b, focused: doc.activeElement.getAttribute('aria-label') });
       doc.getElementById('sweepsClose').click();
-      if (!(a && b)) console.log('sweep toggles', { a: !!a, b: !!b, focused: focused() });
       const pos = [...doc.querySelectorAll('#panel .rt-sech')].find(x => x.textContent.trim() === 'Position');
       pos.click();
       J.select('Moving mirror');

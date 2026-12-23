@@ -253,6 +253,7 @@ import './ui/rail.js';
 import './ui/part-icon.js';
 import './io/packs.js';
 import './../../shared/io/merge.js';
+import './../../shared/ui/diff.js';
 import './../../shared/io/account.js';
 import './../../shared/io/my-files.js';
 import './io/usage-clicks.js';

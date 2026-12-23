@@ -1,5 +1,6 @@
 import { CRYSTALS, CRYSTAL_SHAPES } from '../../core/crystals.js';
-import { V, deg } from '../../state/project.js';
+import { deg } from '../../core/maths.js';
+import { V } from '../../state/project.js';
 import { crystalGeom } from '../../core/stl.js';
 import { frame } from '../../core/mask.js';
 import { ctx, pathLocal, selInk } from '../render.js';

@@ -10,8 +10,6 @@ import { renderPanel, setPanelClosed, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { fitView, requestRender, pointOf } from './render.js';
 import { simChanged, flyNow } from './sim.js';
-import { scheduleSave } from '../io/open.js';
-import { cloudChanged } from '../io/cloud.js';
 
 /* ==========================================================================
    What the page does: toasts and status, the changed() everything funnels through, undo and redo, adding,
@@ -34,7 +32,6 @@ export function downloadFile(filename, blob) {
 export const safeFileName = name => (name || 'bench').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'bench';
 export let unsaved = false;
 export function markUnsaved(on) { unsaved = !!on; const d = document.getElementById('saveDot'); if (d) d.hidden = !on; }
-/* after any change: the panel (rebuilt or refreshed), the buttons, the autosave, a redraw, and the simulation told */
 /* the bench's name field is as wide as its text (within the bar's room), so a long name is read whole */
 let nameCtx = null;
 export function fitName() {
@@ -49,12 +46,13 @@ export function fitName() {
 export function fitAny() { if (!(appHooks.ionFit3d && appHooks.ionFit3d())) fitView(); }
 /* cut through another plane; a cut outside the array is brought inside by the slice request */
 export function setPlane(plane) { V().plane = plane; viewMenuShown(); changed(false); }
+let scheduleLocalSave, notifyCloudChange;   // supplied by boot when it wires the page
 export function changed(rebuildPanel) {
   if (rebuildPanel) renderPanel(); else syncPanel();
   updateUndoButtons();
-  scheduleSave();
+  scheduleLocalSave();
   markUnsaved(true);
-  cloudChanged();
+  notifyCloudChange();
   requestRender();
   simChanged();
   goal('edit');
@@ -148,7 +146,9 @@ export function cutTo(v) {
   if (!isFinite(v)) return;
   V().slice = +Math.max(lo, Math.min(hi, v)).toPrecision(8); changed(false);
 }
-export function wireActions() {
+export function wireActions({ scheduleSave, cloudChanged }) {
+  scheduleLocalSave = scheduleSave;
+  notifyCloudChange = cloudChanged;
   // the arrow at the bar's left: JEKsuite, in its own tab (named, so the same one each time), brought to the front
   const space = document.getElementById('btnSpace');
   if (space) space.addEventListener('click', e => { e.preventDefault(); const w = window.open(space.href, 'jeksuite'); if (w) w.focus(); });
@@ -198,8 +198,8 @@ export function wireActions() {
   document.getElementById('btnEfield').addEventListener('click', () => { checkpoint(); project.show.efield = !project.show.efield; viewMenuShown(); changed(false); });
   document.getElementById('btnTraj').addEventListener('click', () => { checkpoint(); project.show.traj = !project.show.traj; viewMenuShown(); requestRender(); });
   document.getElementById('btnGridShow').addEventListener('click', () => { checkpoint(); project.show.grid = !project.show.grid; viewMenuShown(); requestRender(); });
-  document.getElementById('btnAuto').addEventListener('click', () => { project.fly.auto = !project.fly.auto; viewMenuShown(); scheduleSave(); if (project.fly.auto) simChanged(); });
-  document.getElementById('projName').addEventListener('input', e => { project.name = e.target.value.slice(0, 80); fitName(); scheduleSave(); markUnsaved(true); });
+  document.getElementById('btnAuto').addEventListener('click', () => { project.fly.auto = !project.fly.auto; viewMenuShown(); scheduleLocalSave(); if (project.fly.auto) simChanged(); });
+  document.getElementById('projName').addEventListener('input', e => { project.name = e.target.value.slice(0, 80); fitName(); scheduleLocalSave(); markUnsaved(true); });
   // the keyboard
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey;

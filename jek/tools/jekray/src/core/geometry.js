@@ -1,4 +1,5 @@
-import { DOVE_RATIO, deg } from '../state/project.js';
+import { deg } from './maths.js';
+import { DOVE_RATIO } from '../state/project.js';
 import { rollFrame } from '../engines/trace.js';
 import { ffGrad, ffList, ffSag } from './freeform.js';
 import { dpOn, normOrder } from './diffractive.js';

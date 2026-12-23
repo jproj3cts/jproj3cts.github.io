@@ -1,8 +1,7 @@
-import { cdotc } from '../core/maths.js';
+import { cdotc, deg } from '../core/maths.js';
 import { C_MM } from '../core/modulators.js';
 import { pdResp, responsivity } from '../core/rf.js';
 import { cohGamma, splitRoot } from '../core/coherence.js';
-import { deg } from '../state/project.js';
 import { benchNms, lightMode } from '../state/elements.js';
 import { lastTrace } from './trace.js';
 import { arrivalField, arrivalWindow, detectorReading, deviceMemo, faceArrivals, qpdAdd, qpdOut } from './fibre-face.js';

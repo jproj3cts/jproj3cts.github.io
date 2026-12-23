@@ -1,5 +1,6 @@
 import { DETECTOR_MATERIALS } from '../core/rf.js';
-import { nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 
 /* Photodetector: a free-space photodiode with an amplifier in its housing (core/det-housing.js), a voltage out: DC, beat
    notes, RF spectrum, oscilloscope trace and a mixer output. Photodiode: the same diode bare (diode: true), its

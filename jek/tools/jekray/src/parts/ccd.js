@@ -1,5 +1,6 @@
 import { clamp } from '../../../shared/core/limits.js';
-import { nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 import { SPEC_SENSORS } from './spectrometer.js';
 
 export const CCD_MOST = 2 ** 22;                  // pixels at most (2048 by 2048): each is kept as a number or four

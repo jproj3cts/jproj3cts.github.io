@@ -28,6 +28,45 @@ test('what a folder holds counts the folders inside it, by app, or one app alone
   assert.equal(all.has('c'), false);
   assert.equal(folderCounts(folders, benches, 'jekcad').get('a').n, 1);
 });
+test('empty lists, unknown folders, unfiled benches and excluded apps contribute no entries', () => {
+  assert.deepEqual(folderPath(folders, 'unknown'), []);
+  for (const list of [null, [], [{ folder_id: 'unknown' }], [{ tool: 'jekcad' }], [{ folder_id: null }]]) {
+    assert.deepEqual([...folderCounts(folders, list)], []);
+  }
+  assert.deepEqual([...folderCounts([], benches)], []);
+  assert.deepEqual([...folderCounts(folders, benches, 'jekfilm')], []);
+});
+test('counts keep ancestor and tool order, include files and stop at a missing parent without changing inputs', () => {
+  const tree = [...folders, { id: 'e', parent_id: 'b' }];
+  const items = [{ folder_id: 'e' }, { folder_id: 'd', tool: 'file' }, { folder_id: 'b', tool: 'jekion' },
+    { folder_id: 'e', tool: 'file' }, { folder_id: 'unknown' }, { folder_id: 'e', tool: '' }];
+  const before = structuredClone([tree, items]);
+  const entries = app => [...folderCounts(tree, items, app)].map(([id, c]) => [id, c.n, Object.entries(c.apps)]);
+  assert.deepEqual(entries(), [
+    ['a', 4, [['jekray', 2], ['jekion', 1], ['file', 1]]],
+    ['b', 4, [['jekray', 2], ['jekion', 1], ['file', 1]]],
+    ['e', 3, [['jekray', 2], ['file', 1]]],
+    ['d', 1, [['file', 1]]],
+  ]);
+  assert.deepEqual(entries('jekray'), ['a', 'b', 'e'].map(id => [id, 2, [['jekray', 2]]]));
+  assert.deepEqual(entries('file'), ['d', 'a', 'b', 'e'].map(id => [id, 1, [['file', 1]]]));
+  assert.deepEqual([tree, items], before);
+});
+test('each count sees the current folders, even when a workspace reuses IDs', () => {
+  const items = [{ folder_id: 'leaf' }, { folder_id: 'leaf' }];
+  const tree = [{ id: 'a' }, { id: 'b' }, { id: 'leaf', parent_id: 'a' }];
+  assert.deepEqual([...folderCounts(tree, items).keys()], ['a', 'leaf']);
+  tree[2] = { id: 'leaf', parent_id: 'b' };
+  assert.deepEqual([...folderCounts(tree, items).keys()], ['b', 'leaf']);
+  assert.deepEqual([...folderCounts([{ id: 'leaf' }], items).keys()], ['leaf']);
+});
+test('a cycle counts each ancestor once per bench, including self references', () => {
+  const loop = [{ id: 'x', parent_id: 'y' }, { id: 'y', parent_id: 'x' }, { id: 'z', parent_id: 'z' }];
+  const items = ['x', 'y', 'z'].map(folder_id => ({ folder_id }));
+  assert.deepEqual([...folderCounts(loop, items)], [
+    ['y', { n: 2, apps: { jekray: 2 } }], ['x', { n: 2, apps: { jekray: 2 } }], ['z', { n: 1, apps: { jekray: 1 } }],
+  ]);
+});
 test('a folder goes to the top or into another, not into itself or a folder inside it', () => {
   assert.equal(folderFits(folders, 'a', null), true);
   assert.equal(folderFits(folders, 'a', 'c'), true);

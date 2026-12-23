@@ -1,3 +1,4 @@
+import { num } from '../core/maths.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { normGrad } from '../core/gradient.js';
 import { CRYSTAL_SHAPES, FILTER_TYPES } from '../core/crystals.js';
@@ -26,8 +27,6 @@ export let history = [], future = [];
 export function setHistory(v) { return (history = v); }
 export function setFuture(v) { return (future = v); }
 export const uid = () => 'e' + Math.random().toString(36).slice(2, 9);
-export const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
-export const deg = Math.PI / 180;
 
 export const PRISM_SHAPES = { right: 'Right-angle prism', equilateral: 'Equilateral prism', window: 'Window', dove: 'Dove prism', penta: 'Pentaprism', amici: 'Amici roof prism', pellin: 'Pellin\u2013Broca prism', polygon: 'Polygon (its corners)' };
 export const DOVE_RATIO = 4.224;              // a Dove prism's length over its height, for N-BK7 (as catalogue ones are)

@@ -1,5 +1,6 @@
 import { clamp } from '../../../shared/core/limits.js';
-import { nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 
 /* Acousto-optic modulator: A free-space acousto-optic modulator: shifts the diffracted order by the drive frequency. */
 export const AOM = {

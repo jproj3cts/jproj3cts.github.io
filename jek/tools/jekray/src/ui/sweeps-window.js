@@ -1,5 +1,5 @@
 import { h } from '../../../shared/ui/dom.js';
-import { beginEdit, bindSync, endEdit, fid, numInput, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay, withRefs } from './panel.js';
+import { beginEdit, bindSync, endEdit, fid, numInput, panelSweepLabel, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay, withRefs } from './panel.js';
 import {
   WAVES, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, pause, pauseAll, playAll, sweepEdited, sweepEta,
   sweepFrac, sweepJob, sweepKey, sweepShowsField, sweepSnap, swPool, swRelease, syncPhases
@@ -101,12 +101,6 @@ export function sweepsListChanged() {
   swShow(dock.dataset.tab || 'play');
 }
 
-/* the label a panel gave a swept setting, with its unit ("Radius (mm)"), kept as its panel is drawn: the dock names
-   and units its rows by it (a sweep not drawn in a panel yet: by its path) */
-export const SWEEP_LABELS = new Map();
-const swLabel = (el, path) => SWEEP_LABELS.get(sweepKey(el, path)) || paramLabel(path);
-const swUnit = (el, path) => (/\(([^()]+)\)\s*$/.exec(SWEEP_LABELS.get(sweepKey(el, path)) || '') || [])[1] || '';
-
 /* Play: every swept setting a row of its own, the whole of its sweep: play, its From and To, its spread for a
    tolerance study (±), its Steps a cycle, waveform, rate and phase, a slider through its range, a clip of it and
    Remove. A row's render of the field shows under it while it runs. */
@@ -128,7 +122,9 @@ function fillPlay() {
     };
     const rows = [];
     for (const [el, path] of list) {
-      const sw = el.sweeps[path], key = sweepKey(el, path), name = swLabel(el, path).replace(/\s*\(.*\)$/, ''), unit = swUnit(el, path);
+      const sw = el.sweeps[path], key = sweepKey(el, path), field = panelSweepLabel(key);
+      // A setting whose panel has not been drawn yet has only its path, without a unit.
+      const name = (field || paramLabel(path)).replace(/\s*\(.*\)$/, ''), unit = (/\(([^()]+)\)\s*$/.exec(field || '') || [])[1] || '';
       const label = el.name + ': ' + name, u = unit ? ' (' + unit + ')' : '';
       const rendering = () => !!sweepJob && sweepJob.list.some(([e, p]) => e === el && p === path);
       const wave = h('select', { 'aria-label': label + ': waveform' }, ...Object.entries(WAVES).map(([v, t]) => h('option', { value: v }, t.replace(/ \(.*\)$/, ''))));

@@ -196,3 +196,27 @@ test('sheets, tolerances, notes, balloons and the bill of materials', async () =
   const dxf = new TextDecoder().decode(dxfOfSheets(pages)), xs = [...dxf.matchAll(/\n10\n([\d.]+)\n/g)].map(m => +m[1]);
   assert.ok(Math.max(...xs) > 420 + 20, 'the second sheet is beside the first: ' + Math.max(...xs));
 });
+
+test('a moved, scaled view places lines, hatching, centre marks and thread sides in sheet millimetres', () => {
+  const D = normDrawing({ scale: 2, hidden: true, marks: true, views: [{ id: 'front', dir: 'front', at: [73, 59] }] });
+  const box = [8, -5, 16, -5, 16, 1, 8, 1, 8, -5];
+  const data = { views: { front: {
+    vis: [box], hid: [[9, -4, 15, 0]], cut: [box], circles: [{ c: [11, -3], r: 1 }],
+    threads: [{ kind: 'side', a: [10, -2], b: [14, -2], half: 1, seen: true }],
+  } } };
+  const before = structuredClone(data), L = layoutOf(D, data), v = L.views[0];
+  assert.deepEqual(L.toSheet(v, [12, -2]), [73, 59]);
+  assert.deepEqual(L.toSheet(v, [8, 1]), [65, 53]);
+  const lines = [], runs = [];
+  drawSheet({ line: (...args) => lines.push(args), poly: (r, w) => runs.push([r, w]), text() {}, fill() {} }, D, data);
+  const outline = [65, 65, 81, 65, 81, 53, 65, 53, 65, 65];
+  assert.deepEqual(runs.find(([, w]) => w === 0.4)[0], outline);
+  assert.deepEqual(runs.find(([, w]) => w === 0.18)[0], [67, 63, 79, 55]);
+  const hasLine = (a, b, c, d, w) => lines.some(l => l[0] === a && l[1] === b && l[2] === c && l[3] === d && l[4] === w);
+  for (const [x, y, u, z] of hatchLines([outline], 2.5)) assert.ok(hasLine(x, y, u, z, 0.13));
+  assert.ok(hasLine(66.8, 61, 75.2, 61, 0.13));
+  assert.ok(hasLine(71, 56.8, 71, 65.2, 0.13));
+  assert.ok(hasLine(69, 57, 77, 57, 0.18));
+  assert.ok(hasLine(69, 61, 77, 61, 0.18));
+  assert.deepEqual(data, before);
+});

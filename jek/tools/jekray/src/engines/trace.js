@@ -19,7 +19,8 @@ import { gddPath, isLaserLike, m2Of, pulseGrid, pulseOf, syncLine, syncSplit } f
 import { beamAt, isHigherMode, m2Env, srcModes } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
 import { PARTS } from '../parts/registry.js';
-import { deg, project } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { project, setProject } from '../state/project.js';
 import { faceAmps } from '../../../shared/core/face-pol.js';
 import { accuracyKey } from '../state/accuracy.js';
 import { scatCache, scatFind, scatRevNow } from './scatter.js';
@@ -552,6 +553,25 @@ function placeBoxHoles() {
       paths.push([[...loc(g.x0, g.y0), z0, 2 * w0.w], [...loc(g.x0 + g.dx * g.len, g.y0 + g.dy * g.len), z0 + (g.uz || 0) * g.len, 2 * w1.w]]);
     }
     b.holes = bxHoles({ w: W.w, d: W.d, floor: b.floor, top: W.top }, paths);
+  }
+}
+/* A synchronous batch of trial settings. The live bench must be back before the next
+   paint or save. Keep its trace for ordinary free-space benches, as for the trace worker.
+   Recompute on return when a model can have extra state (e.g. a cell's pump beams). */
+export function withStudy(trial, run) {
+  const owner = project;
+  const keep = !MODS.packs.size && !VSRC.size && !project.fibres?.length && project.elements.every(e => TW_FREE.has(e.type))
+    ? { T: lastTrace, key: lastTraceKey, ms: lastTraceMs, sources: VSRC, notes: [...rfNotes] } : null;
+  setProject(trial.project);
+  try { return run(trial); }
+  finally {
+    setProject(owner);
+    if (keep && keep.key === traceKeyNow()) {
+      lastTrace = keep.T; lastTraceKey = keep.key; lastTraceMs = keep.ms; setVSRC(keep.sources);
+      rfNotes.clear(); for (const id of keep.notes) rfNotes.add(id);
+      statsCache.clear(); diffCache.clear(); binCache.clear();
+      afterTrace();
+    } else traceScene();
   }
 }
 export function traceScene() {

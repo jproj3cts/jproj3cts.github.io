@@ -1,9 +1,9 @@
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
-import { cdotc } from '../core/maths.js';
+import { cdotc, deg } from '../core/maths.js';
 import { C_MM } from '../core/modulators.js';
 import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
-import { deg, project } from '../state/project.js';
+import { project } from '../state/project.js';
 import { getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
 import { lastTrace, sourceLines, traceScene } from './trace.js';

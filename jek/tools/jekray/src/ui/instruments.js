@@ -1,6 +1,6 @@
 import { fmtHz, fmtMw, fmtTime } from '../core/format.js';
 import { inkA } from './render.js';
-import { deg } from '../state/project.js';
+import { deg } from '../core/maths.js';
 import { loadGen } from '../engines/trace.js';
 import { spectrum } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';

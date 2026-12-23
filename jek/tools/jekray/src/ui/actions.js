@@ -6,7 +6,8 @@ import { asmCheck, asmKind, asmOf, asmOfSelection, normAssemblies, remapDesign }
 import { liveMates, mateSpread, matesCopied, normMates } from '../core/mates.js';
 import { designOne, makeAssembly, splitAssembly } from './assembly.js';
 import { fmtLen } from '../core/format.js';
-import { V, deg, dropParts, extraSel, future, history, nextName, num, project, selectOne, selectedId, setSuppressed, uid } from '../state/project.js';
+import { deg, num } from '../core/maths.js';
+import { V, dropParts, extraSel, future, history, nextName, project, selectOne, selectedId, setSuppressed, uid } from '../state/project.js';
 import { makeElement, normElement, serialize } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';

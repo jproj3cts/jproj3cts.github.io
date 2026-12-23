@@ -5,7 +5,7 @@ import { HORN_FIELDS } from '../core/horns.js';
 import { cohGamma, cohModes, lagOf, splitRoot } from '../core/coherence.js';
 import { m2Of } from '../core/pulses.js';
 import { fanFromGauss, srcModes } from '../core/beams-hom.js';
-import { deg } from '../state/project.js';
+import { deg } from '../core/maths.js';
 import { beamOn, benchNms, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal, toLocalDir, toWorld } from '../core/mask.js';
 import { beamCut, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, tipFrame, zOf } from './trace.js';

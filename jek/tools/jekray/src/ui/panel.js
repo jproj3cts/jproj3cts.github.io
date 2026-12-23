@@ -30,7 +30,6 @@ import { changed, duplicate, duplicateSel, removeEl, removeEls, suppressEls, toa
 import { checkpoint, selectEl, switchTab } from './tabs.js';
 import { modPanel } from '../io/mods.js';
 import { h } from '../../../shared/ui/dom.js';
-import { SWEEP_LABELS, openSweeps } from './sweeps-window.js';
 
 /* ==========================================================================
    Properties panel
@@ -139,7 +138,12 @@ export function numInput(id, get, onValue, opts = {}) {
   return inp;
 }
 
-/* An element parameter with its optional sweep button */
+/* Keep the field label with its unit for the Sweeps dock, even after another part is selected. */
+const SWEEP_LABELS = new Map();
+export const panelSweepLabel = key => SWEEP_LABELS.get(key);
+let openPanelSweep;
+export function wirePanelSweeps(open) { openPanelSweep = open; }
+
 /* A number's input and its sweep button (∿): pressed, it sweeps the number over a range (if it is not swept yet) and
    opens the Sweeps dock under the bench at that sweep's row, where the whole of a sweep is edited and played
    (ui/sweeps-window.js). Lit while the number is swept. */
@@ -156,7 +160,7 @@ function paramBits(label, el, path, opts, id) {
     class: 'rt-sweep-toggle' + (sw ? ' on' : ''), type: 'button', 'aria-pressed': sw ? 'true' : 'false', title: tip, 'aria-label': tip,
     onclick: () => {
       if (!sweeps[path]) { checkpoint(); sweeps[path] = sweepDefault(path, getPath(el, path)); changed(true); }
-      openSweeps('play', key);
+      openPanelSweep(key);
     },
   }, '\u223f');
   return { inp, toggle, box: null, sw };

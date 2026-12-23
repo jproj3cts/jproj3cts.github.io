@@ -1,5 +1,6 @@
 import { clamp } from '../../../shared/core/limits.js';
-import { nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 
 /* Grating: A diffraction grating, reflecting or transmitting. */
 export const GRATING = {

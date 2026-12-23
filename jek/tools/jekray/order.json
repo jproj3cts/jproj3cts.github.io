@@ -253,6 +253,7 @@
   "ui/part-icon.js",
   "io/packs.js",
   "../../shared/io/merge.js",
+  "../../shared/ui/diff.js",
   "../../shared/io/account.js",
   "../../shared/io/my-files.js",
   "io/usage-clicks.js",

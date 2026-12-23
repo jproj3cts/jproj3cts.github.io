@@ -22,13 +22,18 @@ import { stackField } from '../core/film-field.js';
    page drawn again, and the change told to the files and the cloud (appHooks.filmChanged).
    ========================================================================== */
 export let film = newFilm();
-let filmPast = [], filmFuture = [];
+const filmPast = [], filmFuture = [];
 const FILM_UNDO_MAX = 100;
 const snap = () => JSON.stringify(film);
+function recordFilmStep(before) {
+  filmPast.push(before);
+  if (filmPast.length > FILM_UNDO_MAX) filmPast.shift();
+  filmFuture.length = 0;
+}
 /* a coating put in place of the one here: opened, new, restored (fresh: its undo history starts again) */
 export function setFilm(f, fresh) {
-  if (!fresh) { filmPast.push(snap()); if (filmPast.length > FILM_UNDO_MAX) filmPast.shift(); filmFuture = []; }
-  else { filmPast = []; filmFuture = []; }
+  if (fresh) { filmPast.length = 0; filmFuture.length = 0; }
+  else recordFilmStep(snap());
   film = normFilm(f);
   render();
 }
@@ -38,17 +43,23 @@ export function edit(fn, quiet) {
   fn(film);
   film = normFilm(film);
   if (snap() === before) { render(); return; }
-  filmPast.push(before); if (filmPast.length > FILM_UNDO_MAX) filmPast.shift(); filmFuture = [];
+  recordFilmStep(before);
   render();
   if (!quiet) appHooks.filmChanged();
 }
-export function undo() { if (!filmPast.length) return; filmFuture.push(snap()); film = normFilm(JSON.parse(filmPast.pop())); render(); appHooks.filmChanged(); }
-export function redo() { if (!filmFuture.length) return; filmPast.push(snap()); film = normFilm(JSON.parse(filmFuture.pop())); render(); appHooks.filmChanged(); }
+function stepFilmHistory(from, to) {
+  if (!from.length) return;
+  to.push(snap());
+  film = normFilm(JSON.parse(from.pop()));
+  render();
+  appHooks.filmChanged();
+}
+export function undo() { stepFilmHistory(filmPast, filmFuture); }
+export function redo() { stepFilmHistory(filmFuture, filmPast); }
 export const canUndo = () => filmPast.length > 0, canRedo = () => filmFuture.length > 0;
 
 /* ---------- the controls ---------- */
 const dsFmt = (v, p) => (isFinite(v) ? String(+(+v).toPrecision(p || 5)) : '—');
-const dsPct = v => (isFinite(v) ? (100 * v < 0.01 && v > 0 ? '< 0.01' : (100 * v).toPrecision(3)) + ' %' : '—');
 function dsNum(value, set, label, p) {
   const i = h('input', { type: 'text', inputmode: 'decimal', value: p && p.dp !== undefined ? (+value).toFixed(p.dp) : dsFmt(value, p || 6), class: 'rt-lnum', 'aria-label': label, spellcheck: 'false' });
   const go = () => { const v = +i.value; if (i.value.trim() !== '' && isFinite(v)) edit(() => set(v)); else render(); };

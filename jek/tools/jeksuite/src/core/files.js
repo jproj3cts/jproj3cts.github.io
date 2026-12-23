@@ -11,20 +11,28 @@ export function folderKids(folders) {
   for (const list of kids.values()) list.sort((a, b) => a.name.localeCompare(b.name));
   return kids;
 }
+function folderIndex(folders) {
+  return new Map(folders.map(f => [f.id, f]));
+}
 /* a folder's path from the top, itself last (a loop in the data ends the walk) */
-export function folderPath(folders, id) {
-  const byId = new Map(folders.map(f => [f.id, f])), out = [], seen = new Set();
+function folderPathFrom(byId, id) {
+  const out = [], seen = new Set();
   for (let f = byId.get(id); f && !seen.has(f.id); f = byId.get(f.parent_id)) { seen.add(f.id); out.unshift(f); }
   return out;
+}
+export function folderPath(folders, id) {
+  return folderPathFrom(folderIndex(folders), id);
 }
 /* what each folder holds, the folders inside it counted too: Map(id -> { n, apps: { app: n } }); only one app's
    benches when app is given */
 export function folderCounts(folders, benches, app) {
   const out = new Map();
+  let byId;
   for (const b of benches || []) {
     const tool = b.tool || 'jekray';
     if (!b.folder_id || (app && tool !== app)) continue;
-    for (const f of folderPath(folders, b.folder_id)) {
+    if (!byId) byId = folderIndex(folders);
+    for (const f of folderPathFrom(byId, b.folder_id)) {
       const c = out.get(f.id) || { n: 0, apps: {} };
       c.n++; c.apps[tool] = (c.apps[tool] || 0) + 1; out.set(f.id, c);
     }

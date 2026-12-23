@@ -1,5 +1,6 @@
 import { matLabel } from '../core/glass.js';
-import { deg, project } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { benchName } from '../state/tabs.js';
 import { cfgSolved, designFigures, designOf, designPrescription, mcOf, mcValue, posOf, primaryNm, surfaceParts } from '../engines/lens-design.js';

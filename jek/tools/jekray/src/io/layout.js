@@ -1,4 +1,5 @@
-import { V, deg, project } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { V, project } from '../state/project.js';
 import { lastTrace, setExporting } from '../engines/trace.js';
 import { DPR, H, W, canvas, ctx, render, requestRender, setCtx, setDPR } from '../ui/render.js';
 import { diffraction } from '../engines/pd-cavity.js';

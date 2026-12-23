@@ -1,7 +1,8 @@
 import { clamp } from '../../../shared/core/limits.js';
 import { FILTER_TYPES } from '../core/crystals.js';
 import { MESH_TYPES } from '../core/rf.js';
-import { nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 
 /* Filter: A filter: long-pass, short-pass, band-pass or neutral density, optionally reflecting what it rejects (a dichroic). */
 export const FILTER = {

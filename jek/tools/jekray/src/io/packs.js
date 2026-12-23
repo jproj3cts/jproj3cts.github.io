@@ -1,6 +1,7 @@
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { packText } from '../core/format.js';
-import { V, normMat, num, project, typeLabel, uid } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { V, normMat, project, typeLabel, uid } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import { heldWhole, normElement } from '../state/elements.js';
 import { canvas, selection, wx, wy } from '../ui/render.js';

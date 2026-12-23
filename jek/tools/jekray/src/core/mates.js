@@ -1,5 +1,6 @@
 import { clamp } from '../../../shared/core/limits.js';
-import { allParts, deg, num, project, uid } from '../state/project.js';
+import { deg, num } from './maths.js';
+import { allParts, project, uid } from '../state/project.js';
 import { NET_3D, getEl } from '../state/elements.js';
 import { meshOf } from './stl.js';
 import { cross3, dot3, unit3 } from '../../../shared/core/numeric.js';

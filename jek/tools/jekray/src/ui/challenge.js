@@ -11,7 +11,7 @@ import { accountGate } from '../../../shared/ui/pro.js';
 import { EXERCISE_BENCHES } from '../core/exercise-benches.js';
 import { requestRender, sx, sy } from './render.js';
 import { openProjectData } from '../io/open.js';
-import { checkpoint } from './tabs.js';
+import { checkpoint, studyGuard } from './tabs.js';
 import { account, accountLoaded, accountsOn, api, signInRow } from '../../../shared/io/account.js';
 import { funnel, track } from '../../../shared/io/usage.js';
 
@@ -172,23 +172,18 @@ export function exerciseOptimise() { if (EX && EX.ex.optimiser) exOptimise(); }
 function exOptimise() {
   if (!accountGate('let the optimiser find an exercise\u2019s answer')) return;
   track('exercise', EX.ex.id + '.optimise');
-  // one Undo step, as the bench's own optimiser is (counted as a change to the exercise there), taken before the
-  // search's ranges go on the parts so that Undo does not bring them back
-  checkpoint();
-  const vars = [], terms = [];
-  const keep = [];
+  // Exercise ranges belong to the search, never to the user's saved sweeps.
+  const exercise = EX, current = studyGuard(), vars = [], terms = [];
   for (const [n, R] of Object.entries(EX.ex.optimiser)) {
     const e = project.elements.find(q => q.name === n);
-    for (const [k, [lo, hi]] of Object.entries(R)) { keep.push([e, k, e.sweeps && e.sweeps[k]]); e.sweeps = Object.assign({}, e.sweeps, { [k]: { min: lo, max: hi } }); vars.push([e, k]); }
+    for (const [k, [min, max]] of Object.entries(R)) vars.push([e, k, { min, max }]);
   }
-  // the ranges are the optimiser's for this search only: each part's sweeps put back as they were
-  const unkeep = () => { for (const [e, k, was] of keep) { if (was) e.sweeps[k] = was; else delete e.sweeps[k]; } };
   for (const c of EX.ex.checks.filter(q => !q.field)) terms.push({ target: project.elements.find(q => q.name === c.part), key: c.key, goal: c.op === 'above' ? 'max' : c.op === 'below' ? 'min' : 'match', targetVal: c.value, weight: 1 });
   toast('The optimiser is looking…');
   setTimeout(() => {
-    try { optimiseMany(vars, terms); } catch (err) { unkeep(); toast('The optimiser could not finish: ' + err.message, true); return; }
-    unkeep();
-    changed(true);
+    if (exercise !== EX || !current()) return;
+    try { if (optimiseMany(vars, terms, { beforeApply: checkpoint }).improved) changed(true); }
+    catch (err) { toast('The optimiser could not finish: ' + err.message, true); }
   }, 30);
 }
 

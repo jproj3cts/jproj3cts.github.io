@@ -2,7 +2,7 @@ import { bxWallOpen } from './boxes.js';
 import { STL_KEEP } from '../../../shared/core/limits.js';
 import { ffList } from './freeform.js';
 import { CRYSTALS, bireMat } from './crystals.js';
-import { deg, num } from '../state/project.js';
+import { deg, num } from './maths.js';
 import { faceSurf, lensSurfaces, makeSurf, polySurfaces } from './geometry.js';
 import { maskFns, stopBlades } from './mask.js';
 import { grinSlab } from './grin.js';

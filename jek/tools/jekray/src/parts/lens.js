@@ -1,4 +1,5 @@
-import { deg, nextName, normCoat, normMat, num } from '../state/project.js';
+import { deg, num } from '../core/maths.js';
+import { nextName, normCoat, normMat } from '../state/project.js';
 import { normMirror, normSurface } from '../state/elements.js';
 import { normMount, normZoned } from '../core/rf.js';
 import { normOrder } from '../core/diffractive.js';

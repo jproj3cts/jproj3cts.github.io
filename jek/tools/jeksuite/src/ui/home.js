@@ -1,4 +1,5 @@
 import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../shared/io/merge.js';
+import { diffNodes } from '../../../shared/ui/diff.js';
 import { track } from '../../../shared/io/usage.js';
 import { expRead, expWrite } from '../../../shared/core/exp-list.js';
 import { expWindow } from '../../../shared/ui/exp-window.js';
@@ -167,18 +168,10 @@ function homeFork(b, version, after) {
   });
 }
 /* ---------- compare and merge ----------
-   Compare: two versions of a bench, item by item (src/io/merge.js). Merge: a fork back into
+   Compare: two versions of a bench, item by item (shared/io/merge.js). Merge: a fork back into
    the bench it came from, or that bench's changes into the fork, from the version the fork
    left at. The bench it lands in is checkpointed first ("Before merging"), the merged bench
    is opened on the bench to look at, and its next save is a labelled version. */
-function diffNodes(d, fromName, toName) {
-  if (!d.count) return [h('p', null, 'No difference between ' + fromName + ' and ' + toName + '.')];
-  const word = i => KIND_WORD[i.kind] + ' ' + i.label;
-  const rows = d.items.map(i => h('li', null, h('span', { class: 'tag ' + i.change }, i.change), word(i),
-    i.fields ? h('span', { class: 'fields' }, i.fields.map(f => f.key + ': ' + showValue(f.from) + ' to ' + showValue(f.to)).join(' · ')) : null));
-  const sets = d.settings.map(f => h('li', null, h('span', { class: 'tag changed' }, 'setting'), f.key, h('span', { class: 'fields' }, showValue(f.from) + ' to ' + showValue(f.to))));
-  return [h('p', null, 'From ' + fromName + ' to ' + toName + ': ' + d.count + (d.count === 1 ? ' change.' : ' changes.')), h('ul', { class: 'rt-difflist' }, ...rows, ...sets)];
-}
 const versionContent = async (id, v) => JSON.parse((await api('/v1/benches/' + id + '/versions/' + v)).content);
 async function homeCompare(b, va, vb) {
   const dlg = document.getElementById('diffDialog'), body = document.getElementById('diffBody');

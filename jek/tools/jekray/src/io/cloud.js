@@ -11,6 +11,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { markUnsaved, setStatus, toast } from '../ui/actions.js';
 import { openProjectData } from './open.js';
 import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../shared/io/merge.js';
+import { diffNodes } from '../../../shared/ui/diff.js';
 import { setExpGate } from '../ui/experimental.js';
 import { needsShown } from '../../../shared/ui/pro.js';
 import { fillRail } from '../ui/rail.js';
@@ -448,17 +449,9 @@ const openInJekfilm = (b, version) => { const w = window.open(JEKFILM_URL + '#cl
 export const copyPlaces = (notWs) => (account ? account.workspaces : []).filter(w => w.id !== notWs && w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner'));
 const placeName = w => w.kind === 'personal' ? 'My benches' : w.name;
 /* ---------- merging a save conflict ----------
-   This copy's changes and the cloud's newer version, item by item (src/io/merge.js), over the version this copy
+   This copy's changes and the cloud's newer version, item by item (shared/io/merge.js), over the version this copy
    came from. The cloud's is kept as a version first ("Before merging"), the merged bench is opened on the bench
    to look at, and its next save is a labelled version. Comparing versions and merging forks are JEKsuite's. */
-function diffNodes(d, fromName, toName) {
-  if (!d.count) return [h('p', null, 'No difference between ' + fromName + ' and ' + toName + '.')];
-  const word = i => KIND_WORD[i.kind] + ' ' + i.label;
-  const rows = d.items.map(i => h('li', null, h('span', { class: 'tag ' + i.change }, i.change), word(i),
-    i.fields ? h('span', { class: 'fields' }, i.fields.map(f => f.key + ': ' + showValue(f.from) + ' to ' + showValue(f.to)).join(' · ')) : null));
-  const sets = d.settings.map(f => h('li', null, h('span', { class: 'tag changed' }, 'setting'), f.key, h('span', { class: 'fields' }, showValue(f.from) + ' to ' + showValue(f.to))));
-  return [h('p', null, 'From ' + fromName + ' to ' + toName + ': ' + d.count + (d.count === 1 ? ' change.' : ' changes.')), h('ul', { class: 'rt-difflist' }, ...rows, ...sets)];
-}
 const versionContent = async (id, v) => JSON.parse((await api('/v1/benches/' + id + '/versions/' + v)).content);
 /* the merge dialog: a three-way merge of the target's head and a source over a common base,
    each clash chosen by hand, the gains listed, and the result opened on the bench as a new

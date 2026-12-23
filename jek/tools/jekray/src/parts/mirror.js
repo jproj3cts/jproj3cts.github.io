@@ -1,5 +1,6 @@
 import { clamp } from '../../../shared/core/limits.js';
-import { nextName, normCoat, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName, normCoat } from '../state/project.js';
 import { protectedCoat } from '../../../shared/core/coatings.js';
 import { RF_METALS } from '../core/rf.js';
 import { normF } from '../core/freeform.js';

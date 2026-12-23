@@ -1,6 +1,7 @@
 import { clamp } from '../../../shared/core/limits.js';
 import { TRAP_ATOMS } from '../core/traps.js';
-import { nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 
 export const PHOSPHOR_GLOW = '#4dff7a';           // a green phosphor's glow, the usual
 

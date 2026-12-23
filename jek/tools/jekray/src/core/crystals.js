@@ -1,5 +1,5 @@
 import { meshT } from './rf.js';
-import { deg } from '../state/project.js';
+import { deg } from './maths.js';
 
 /* ==========================================================================
    Crystals, filters, gain, gratings and detectors: the numbers behind the newer elements

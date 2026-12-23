@@ -1,4 +1,5 @@
-import { deg, project, typeLabel } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { project, typeLabel } from '../state/project.js';
 import { benchNms, getEl, serialize } from '../state/elements.js';
 import { beamAt, m2Env } from '../core/beams-hom.js';
 import { mirrorFocus } from '../core/assembly.js';

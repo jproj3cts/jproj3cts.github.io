@@ -1,5 +1,5 @@
 import { filterT } from '../core/crystals.js';
-import { deg } from '../state/project.js';
+import { deg } from '../core/maths.js';
 import { faceAmps, mirrorAmps } from '../../../shared/core/face-pol.js';
 import { mirrorCoatAmps, mirrorCoated } from '../core/mirror-coat.js';
 import { benchNms } from '../state/elements.js';

@@ -1,5 +1,6 @@
 import { clamp } from '../../../shared/core/limits.js';
-import { nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 
 /* The laser crystals it can be set as: each fills in its line and saturation, and gives the crystal its colour in the 3D
    view. Line centre and width (nm), saturation intensity (kW/cm², h nu / (sigma tau) from the emission cross-section and

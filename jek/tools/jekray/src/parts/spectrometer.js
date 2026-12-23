@@ -1,4 +1,5 @@
-import { nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 
 /* Spectrometer: a free-space spectrometer: light through its entrance (a slit, or a fibre's core) is spread by wavelength across a
    detector array and read pixel by pixel. Its resolution follows from its range, its array and its entrance width; its counts from

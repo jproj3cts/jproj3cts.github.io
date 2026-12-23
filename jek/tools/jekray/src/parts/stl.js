@@ -1,5 +1,6 @@
 import { clamp } from '../../../shared/core/limits.js';
-import { normMat, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { normMat } from '../state/project.js';
 import { STL_UNITS, stlMeshNorm } from '../core/stl.js';
 
 /* STL object: An STL object: an opaque shape brought in from a .stl or STEP (.step, .stp) file (a mount, a housing, a baffle), every ray that meets it stopped where it lands, as a beam block. Its triangles ("mesh") are written by JEKray when the person imports the file; you cannot write one, so leave STL objects out of the file and tell the person to bring theirs in with Open ▾ → Import an object (.stl, .step), or drop the file on the bench. */

@@ -1,5 +1,6 @@
 import { MOD_COLOURS } from '../../core/modulators.js';
-import { V, deg } from '../../state/project.js';
+import { deg } from '../../core/maths.js';
+import { V } from '../../state/project.js';
 import { frame, toWorld } from '../../core/mask.js';
 import { ctx, pathLocal, selInk, sx, sy, PLATE_HALF, plateFill } from '../render.js';
 import { hitThin } from './hits.js';

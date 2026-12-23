@@ -1,5 +1,6 @@
 import { clamp } from '../../../shared/core/limits.js';
-import { nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 
 /* Optical isolator: An optical isolator (polariser, 45° Faraday rotator, polariser). */
 export const ISOLATOR = {

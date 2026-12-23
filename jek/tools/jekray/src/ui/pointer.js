@@ -1,7 +1,8 @@
 import { hooks } from '../core/hooks.js';
 import { EMBED, LOCKED } from '../../../shared/core/runtime.js';
 import { ZOOM_MAX, clamp } from '../../../shared/core/limits.js';
-import { V, deg, extraSel, project, selectOne, selectedId, suppressedPart, uid } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { V, extraSel, project, selectOne, selectedId, suppressedPart, uid } from '../state/project.js';
 import { selected } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { frame, toLocal } from '../core/mask.js';

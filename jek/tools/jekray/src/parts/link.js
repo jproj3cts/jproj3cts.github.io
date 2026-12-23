@@ -1,4 +1,5 @@
-import { allParts, nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { allParts, nextName } from '../state/project.js';
 
 /* Link plane: One of a pair of link planes joining two tabs: the pair is one plane seen from two benches. */
 export const LINK = {

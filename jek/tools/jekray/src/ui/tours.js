@@ -15,7 +15,7 @@ import { allSweeps, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.j
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey,
-  metricKind, metricRaw, metricText, metricsFor, monteCarlo, optimiseGen, scanSweep, sensitivity
+  mcJob, metricKind, metricRaw, metricText, metricsFor, monteCarlo, optimiseGen, scanSweep, sensitivity, stopMonteCarlo
 } from './optimise.js';
 import { SW_FILL, SW_GATE, openSweeps } from './sweeps-window.js';
 import { getPath } from '../state/params.js';
@@ -27,7 +27,7 @@ import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots
 import { screenStats } from '../engines/screen-stats.js';
 import { keepStudy } from '../engines/data-export.js';
 import { changed, fitView, saveFile, toast, updateUndoButtons } from './actions.js';
-import { addBench, checkpoint, redo, renderBenchTabs, undo } from './tabs.js';
+import { addBench, checkpoint, redo, renderBenchTabs, studyGuard, undo } from './tabs.js';
 import { exportLayout } from '../io/layout.js';
 import { openJekray, openProjectData } from '../io/open.js';
 import { IMPORT_AS } from '../io/zmx-import.js';
@@ -371,7 +371,6 @@ export function wireTours() {
     const result = document.getElementById('tolResult'), hist = document.getElementById('tolHist');
     hist.after(plotSaveRow(hist, true));
     const sens = document.getElementById('tolSens');
-    let running = false;
     const pickedVars = () => {
       const out = [];
       for (const cb of varsBox.querySelectorAll('input:checked')) {
@@ -407,17 +406,15 @@ export function wireTours() {
       sens.replaceChildren();
     };
     document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
-    dlg.addEventListener('close', () => { running = false; });
+    dlg.addEventListener('close', stopMonteCarlo);
     document.getElementById('tolSensRun').addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
-      if (running) return;
+      if (mcJob) return;
       const vars = pickedVars();
       const target = getEl(targetSel.value), key = metricSel.value;
       if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
       hist.style.display = 'none';
-      checkpoint();
       const S = sensitivity(vars, target, key);
-      changed(true);
       keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss,
         rows: S.rows.map(r => ({ part: r.el.name, path: r.path, lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
       const head = h('tr', null, h('th', null, 'Parameter'), h('th', null, 'At the low end'),
@@ -440,19 +437,17 @@ export function wireTours() {
     });
     document.getElementById('tolRun').addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
-      if (running) return;
+      if (mcJob) return;
       const vars = pickedVars();
       const target = getEl(targetSel.value);
       const key = metricSel.value;
       const trials = Math.round(clamp(Number(document.getElementById('tolN').value) || 200, 10, 5000));
       const dist = document.getElementById('tolDist').value;
       if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
-      running = true;
       result.textContent = 'Running\u2026';
       monteCarlo(vars, target, key, trials, dist,
         (i, n) => { result.textContent = 'Trial ' + i + ' of ' + n + '\u2026'; },
         (samples, nominal) => {
-          running = false;
           if (!samples.length) { result.textContent = 'No trial produced a reading there.'; return; }
           keepStudy('tolerance', { target: target.name, metric: (metricByKey(key) || {}).label || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', samples: samples.slice() });
           const n = samples.length;
@@ -466,8 +461,7 @@ export function wireTours() {
             '; mean ' + metricText(key, mean) + ', sigma ' + metricText(key, sd) +
             '; median ' + metricText(key, pick(0.5)) + ', 90% within ' + metricText(key, pick(0.9)) +
             ', worst ' + metricText(key, samples[n - 1]) + '.';
-        },
-        () => running && !dlg.hidden);
+        });
     });
   }
 
@@ -542,13 +536,15 @@ export function wireTours() {
       if (!vars.length) { result.textContent = 'Tick at least one parameter to vary.'; return; }
       if (terms.some(q => !q.target || !q.key)) { result.textContent = 'Every goal needs something to measure.'; return; }
       if (terms.some(q => q.goal === 'match' && !isFinite(q.targetVal))) { result.textContent = 'Give each Match goal a target value.'; return; }
-      checkpoint();
+      pauseAll();
+      const current = studyGuard();
       const me = job = { stop: false };
-      const gen = optimiseGen(vars, terms, { stop: () => me.stop });
+      const gen = optimiseGen(vars, terms, { stop: () => me.stop, sliceMs: 60, beforeApply: checkpoint });
       runBtn.disabled = true; stopBtn.hidden = false; table.hidden = true;
+      const reset = () => { job = null; runBtn.disabled = false; stopBtn.hidden = true; };
       const finish = r => {
-        job = null; runBtn.disabled = false; stopBtn.hidden = true;
-        changed(true);
+        reset();
+        if (r.improved) changed(true);
         keepStudy('optimiser', { evals: r.evals, stopped: !!r.stopped, improved: !!r.improved, startMerit: r.startMerit, bestMerit: r.bestMerit,
           vars: vars.map(([el, path], i) => ({ part: el.name, path, start: r.start[i], best: r.improved ? r.best[i] : r.start[i] })),
           terms: terms.map((q, i) => ({ target: q.target.name, metric: (metricByKey(q.key) || {}).label || q.key, goal: q.goal === 'match' ? 'match ' + q.targetVal : q.goal, start: r.raw0[i], best: r.improved ? r.rawBest[i] : r.raw0[i] })),
@@ -565,9 +561,15 @@ export function wireTours() {
         table.hidden = false;
       };
       const step = () => {
-        const until = performance.now() + 60;
+        if (job !== me) return;
+        if (!current()) {
+          reset();
+          result.textContent = 'The bench changed. Run the search again with the new settings.';
+          return;
+        }
         let r;
-        do r = gen.next(); while (!r.done && performance.now() < until);
+        try { r = gen.next(); }
+        catch (err) { reset(); result.textContent = 'The search could not finish. ' + err.message; return; }
         if (r.done) return finish(r.value);
         result.textContent = 'Searching: ' + r.value.evals + ' of about ' + r.value.budget + ' traces, best merit ' + f(r.value.best) + '\u2026';
         setTimeout(step, 0);
@@ -600,7 +602,6 @@ export function wireTours() {
       const n = Math.round(clamp(Number(document.getElementById('scanN').value) || 41, 2, 1001));
       const start = getPath(el, path);
       const pts = scanSweep(el, path, target, key, n);
-      changed(true);
       const good = pts.filter(q => q.raw !== null);
       const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);
       keepStudy('scan', { part: el.name, path, setting: name, target: target.name, metric: m.label || key, start, points: pts.map(q => ({ v: q.v, raw: q.raw })) });

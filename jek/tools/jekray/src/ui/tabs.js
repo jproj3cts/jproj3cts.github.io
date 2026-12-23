@@ -144,6 +144,15 @@ export const snapshot = () => {
   return JSON.stringify({ boxes: project.boxes || [], e: allParts(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow)
 };
 
+// A delayed search can apply its answer only to the design it started from.
+// Undo replaces the parts even if the numbers match. Pan and zoom are view changes.
+export function studyGuard() {
+  const owner = project, parts = project.elements;
+  const inputs = () => snapshot() + JSON.stringify([project.light, project.maxBounces, project.ghosts, project.cavityLock, project.library]);
+  const initial = inputs();
+  return () => project === owner && project.elements === parts && inputs() === initial;
+}
+
 function restore(str) {
   const S = JSON.parse(str), views = new Map(project.benches.map(b => [b.id, b.view]));
   for (const e of S.e) if (e.mesh && typeof e.mesh.data === 'string' && e.mesh.data[0] === MESH_REF) { const d = MESH_POOL.get(e.mesh.data.slice(1)); if (d !== undefined) e.mesh.data = d; }

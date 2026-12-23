@@ -1,6 +1,7 @@
 import { clamp } from '../../../shared/core/limits.js';
 import { fmtHz, fmtLen, fmtMw } from '../core/format.js';
-import { V, deg } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { V } from '../state/project.js';
 import { FIBRE_COLOUR, getEl } from '../state/elements.js';
 import { frame, toWorld } from '../core/mask.js';
 import { lastTrace } from '../engines/trace.js';

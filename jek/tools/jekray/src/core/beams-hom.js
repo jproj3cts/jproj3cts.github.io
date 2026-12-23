@@ -1,7 +1,7 @@
 import { clamp } from '../../../shared/core/limits.js';
 import { gsmModes, hermite, laguerre, m2Of } from './pulses.js';
 import { hornComps } from './horns.js';
-import { deg } from '../state/project.js';
+import { deg } from './maths.js';
 
 /* ---------- Higher-order beams ----------
    A Gaussian source can launch a Hermite-Gauss mode HG_mn (m nodes across the bench plane, n

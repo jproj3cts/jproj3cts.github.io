@@ -1,4 +1,5 @@
-import { V, deg } from '../../state/project.js';
+import { deg } from '../../core/maths.js';
+import { V } from '../../state/project.js';
 import { METAL_NAMES } from '../../../../shared/core/metals.js';
 import { SPHERE_DENSITY } from '../../core/traps.js';
 import { ctx, getCss, selInk, sx, sy } from '../render.js';

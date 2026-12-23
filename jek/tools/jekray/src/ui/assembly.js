@@ -1,6 +1,7 @@
 import { fmtLen } from '../core/format.js';
 import { asmAxisZ, asmCheck, asmKind, asmMembers, asmOf, asmParaxial, asmPrescription, condSummary, normCond } from '../core/assembly.js';
-import { V, deg, project, typeLabel, uid } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { V, project, typeLabel, uid } from '../state/project.js';
 import { benchNms, normElement } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { paraxial } from '../engines/trace.js';

@@ -1,5 +1,6 @@
 import { clamp } from '../../../shared/core/limits.js';
-import { nextName, num, project } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName, project } from '../state/project.js';
 import { FIBRE_COLOUR, getEl, normElement } from '../state/elements.js';
 import { lastTrace } from './trace.js';
 import { pkey } from './fibre.js';

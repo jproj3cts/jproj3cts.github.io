@@ -2,7 +2,7 @@ import { APP_SRC, DEV_WORKER, TEST_MODE } from '../../../shared/core/runtime.js'
 import { project } from '../state/project.js';
 import { VSRC, applyHolders, getEl, serialize } from '../state/elements.js';
 import {
-  TW_FREE, adoptTraceFrom, afterTrace, lastTrace, lastTraceKey, lastTraceMs, setLastTrace, setLastTraceKey,
+  TW_FREE, adoptTraceFrom, afterTrace, lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTrace, setLastTraceKey,
   setLastTraceMs, setTraceCount, scatPics, traceAdoptable, traceAtHand, traceAnswers, traceCount, traceKeyNow, traceScene
 } from '../engines/trace.js';
 import { requestRender } from '../ui/render.js';
@@ -91,7 +91,7 @@ export function fwProject() { const d = serialize(); delete d.mods; d.saved = ''
 export function fwRequest(kind, slot, args) {
   return new Promise((resolve, reject) => {
     const L = fwLane(slot);
-    const job = { kind, slot, args: args || {}, proj: fwProject(), trace: lastTrace, resolve, reject };
+    const job = { kind, slot, args: args || {}, generation: loadGen, proj: fwProject(), trace: lastTrace, resolve, reject };
     const k = L.queue.findIndex(j => j.slot === slot);
     if (k >= 0) { L.queue[k].resolve(null); L.queue.splice(k, 1); }
     L.queue.push(job);
@@ -103,6 +103,8 @@ export function fwRequest(kind, slot, args) {
 }
 export const midDrag = () => !!(typeof drag !== 'undefined' && drag && drag.started && /^(move|rotate|grip|bend)$/.test(drag.mode));
 function lanePump(L) {
+  // A new file may reuse part IDs. Treat old requests as abandoned, including queued ones.
+  while (L.queue.length && L.queue[0].generation !== loadGen) L.queue.shift().resolve(null);
   if (L.busy || !L.queue.length || midDrag() || !laneWorker(L)) return;
   const job = L.queue.shift();
   L.busy = job; job.t0 = performance.now(); job.id = ++L.seq;
@@ -116,9 +118,12 @@ function fwReply(L, e) {
   const m = e.data, job = L.busy;
   if (!job || job.id !== m.id) return;
   L.busy = null;
-  if (!m.ok) { console.warn('JEKray field worker:', m.err); job.reject(new Error(m.err)); fwFail(m.err); return; }
-  if (m.cav && m.cav.length) fwCavities(m.cav, job.trace);
-  job.resolve(m.out);
+  if (job.generation !== loadGen) job.resolve(null);
+  else {
+    if (!m.ok) { console.warn('JEKray field worker:', m.err); job.reject(new Error(m.err)); fwFail(m.err); return; }
+    if (m.cav && m.cav.length) fwCavities(m.cav, job.trace);
+    job.resolve(m.out);
+  }
   lanePump(L);
   if (L === FW2 && !FW2.busy && !FW2.queue.length) { clearTimeout(FW2.idle); FW2.idle = setTimeout(() => { if (!FW2.busy && !FW2.queue.length && FW2.w) { FW2.w.terminate(); FW2.w = null; FW2.sent = null; } }, 60000); }
 }
@@ -182,13 +187,24 @@ function fwCavities(list, trace) {
 const TRACE_ASYNC_MS = 30;
 const TRACE_FULL_MS = 150;          // a bench slower than this is traced in full in the worker too, once let go of
 export const TW = { w: null, failed: false, busy: false, want: null, rays: null, n: 0, lastSync: 0, timer: null, full: null, refused: null, sentScat: new Map() };
+// While dragging we may preview the preceding trace, but only within the same project.
+function syncTraceProject() {
+  if (TW.generation === loadGen) return;
+  TW.generation = loadGen;
+  TW.want = TW.rays = TW.full = TW.refused = null;
+  TW.sentScat.clear();
+}
 function traceWorker() {
   if (TW.w) return TW.w;
   if (TW.failed || TEST_MODE || !WORKERS_OK) return null;
   try {
     TW.w = newAppWorker();
     TW.w.onmessage = e => {
+      const job = TW.busy;
+      if (!job || job.id !== e.data.id) return;
       TW.busy = false;
+      syncTraceProject();
+      if (job.generation !== loadGen) { twPump(); return; }
       if (e.data.ok && e.data.out.any) adoptAny(e.data.out, e.data.cav);
       else if (e.data.ok && e.data.out.T) adoptTrace(e.data.out);
       else if (e.data.ok) { if (!TW.full) TW.rays = e.data.out.rays; TW.n++; }   // a full trace on its way supersedes it
@@ -202,14 +218,14 @@ function traceWorker() {
 }
 function twPump() {
   if (TW.busy || !TW.want || !traceWorker()) return;
-  TW.busy = true;
+  TW.busy = { id: ++TW.n, generation: loadGen };
   const args = { key: TW.want.key };
   if (TW.want.any) {
     // the particles' answers the page has and the worker has not had yet (it keeps them from one job to the next)
     args.scat = traceAnswers().filter(([id, k]) => TW.sentScat.get(id) !== k);
     for (const [id, k] of args.scat) TW.sentScat.set(id, k);
   }
-  TW.w.postMessage({ id: ++TW.n, kind: TW.want.any ? 'fullany' : TW.want.full ? 'full' : 'trace', proj: TW.want.proj, args, mods: modDelta(TW.w) });
+  TW.w.postMessage({ id: TW.busy.id, kind: TW.want.any ? 'fullany' : TW.want.full ? 'full' : 'trace', proj: TW.want.proj, args, mods: modDelta(TW.w) });
   TW.want = null;
 }
 /* A full trace from the worker, taken as this page's own if the bench is still as it was
@@ -240,6 +256,7 @@ const fullOffload = () => lastTraceMs > TRACE_FULL_MS && !(project.fibres || [])
 /* Brings the trace up to date, or has it brought up to date in the background; true while
    what is drawn comes from the background (the full trace is behind the bench) */
 export function traceLater() {
+  syncTraceProject();
   // (the bench as it physically stands, before its key is taken: a worker sent the bench brings a mounted optic within its
   // holder's reach and its holder to it, as traceScene does, and its answer must be for the bench the page holds)
   applyHolders();

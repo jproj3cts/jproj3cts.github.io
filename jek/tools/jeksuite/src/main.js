@@ -6,6 +6,7 @@ import './../../shared/core/src-tag.js';
 import './../../shared/io/merge.js';
 import './../../shared/io/usage.js';
 import './../../shared/ui/dom.js';
+import './../../shared/ui/diff.js';
 import './../../shared/ui/exp-window.js';
 import './ui/dom.js';
 import './../../shared/io/account.js';

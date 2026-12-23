@@ -1,7 +1,8 @@
 import { clamp } from '../../../shared/core/limits.js';
 import { CMODES } from '../core/pulses.js';
 import { wavelengthColour } from '../core/colour.js';
-import { nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 import { RAY_PATTERNS } from '../engines/trace.js';
 
 /* Source: A light source: a fan of rays and a Gaussian beam (or even illumination across the fan) whose diffracted field can be shown. */

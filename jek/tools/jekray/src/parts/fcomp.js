@@ -1,7 +1,8 @@
 import { clamp } from '../../../shared/core/limits.js';
 import { DETECTOR_MATERIALS } from '../core/rf.js';
 import { CMODES } from '../core/pulses.js';
-import { allParts, nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { allParts, nextName } from '../state/project.js';
 import { FC, FIBRE_POLS } from '../engines/fibre.js';
 import { FBG_APODS } from '../core/fbg.js';
 

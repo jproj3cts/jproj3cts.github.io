@@ -1,6 +1,7 @@
 import { clamp } from '../../../shared/core/limits.js';
 import { SPHERE_DENSITY, particleMat } from '../core/traps.js';
-import { nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 
 /* Particle: one small particle (a sphere, a rod or a spheroid) at a point of the bench, in whatever light reaches it.
    Its Trap and Scattering tabs read the trap the light makes for it and the light it scatters, and the scattered

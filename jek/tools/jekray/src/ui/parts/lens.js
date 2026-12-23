@@ -1,6 +1,7 @@
 import { orderRow } from '../../io/order.js';
 import { glassKey } from '../../core/glass.js';
-import { deg, project } from '../../state/project.js';
+import { deg } from '../../core/maths.js';
+import { project } from '../../state/project.js';
 import { lensStacks, lensSurfaces, sagFn } from '../../core/geometry.js';
 import { elementSurfaces } from '../../core/stl.js';
 import { frame } from '../../core/mask.js';

@@ -3,7 +3,7 @@ import { clamp } from '../../../shared/core/limits.js';
 import { fmtFs, fmtFs2, fmtLen } from '../core/format.js';
 import { project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
-import { paraxial, traceScene } from '../engines/trace.js';
+import { paraxial, traceScene, withStudy } from '../engines/trace.js';
 import { getCss, inkA, requestRender } from './render.js';
 import { getPath, setParam } from '../state/params.js';
 import {
@@ -18,11 +18,17 @@ import { drawAxes, plotArea, plotCsv } from './plots.js';
 import { blockedPct, diffraction, strehlOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
 import { screenStats } from '../engines/screen-stats.js';
-import { changed } from './actions.js';
 import { randn, seededRng } from '../../../shared/core/numeric.js';
 import { recHolds } from '../io/video.js';
 
-/* ---------- One-parameter search over a swept range ---------- */
+/* The tracer reads the current project. Clone the inputs together so each part still belongs
+   to the copied bench. A trial can change more than a number (e.g. a coupler's fibres).
+   Only synchronous work belongs here. Return the live bench and its trace before yielding. */
+function studyCopy(inputs) {
+  pauseAll();
+  traceScene();
+  return structuredClone({ project, ...inputs });
+}
 
 /* ---------- What can be measured, and which way is "better" ----------
    One table feeds the optimiser and the tolerance study. */
@@ -164,7 +170,12 @@ function meritFor(el, key, goal, targetVal) {
 }
 
 export function optimise(el, path, target, key, goal, targetVal) {
-  pauseAll();
+  const trial = studyCopy({ el, target });
+  const result = withStudy(trial, () => searchOne(trial.el, path, trial.target, key, goal, targetVal));
+  if (result.improved) { setParam(el, path, result.best); traceScene(); }
+  return result;
+}
+function searchOne(el, path, target, key, goal, targetVal) {
   const sw = el.sweeps[path];
   const lo = Math.min(sw.min, sw.max), hi = Math.max(sw.min, sw.max);
   const start = getPath(el, path);
@@ -203,7 +214,6 @@ export function optimise(el, path, target, key, goal, targetVal) {
   if (seen.m < bestMerit) { best = seen.v; bestMerit = evalAt(best); traces++; }
   const improved = bestMerit < startMerit;
   const bestValue = metricRaw(target, key);
-  if (!improved) { setParam(el, path, start); traceScene(); }
   return { best, bestMerit, startMerit, start, traces, improved, scan, bestValue, startValue };
 }
 
@@ -216,8 +226,31 @@ export function optimise(el, path, target, key, goal, targetVal) {
    One parameter: a scan over its range and a golden-section search in the best bracket.
    More: a spread of samples across the ranges (a Latin hypercube, the start included), then
    Nelder-Mead from the best of them in the ranges scaled to 0-1, clamped to them. */
-export function* optimiseGen(vars, terms, opts) {
-  opts = opts || {};
+export function* optimiseGen(vars, terms, opts = {}) {
+  const trial = studyCopy({ vars, terms });
+  for (const [el, path, range] of trial.vars) if (el && range) el.sweeps[path] = range;
+  const search = searchBench(trial.vars, trial.terms, opts);
+  // The page runs a batch per turn. A synchronous caller can finish in one visit.
+  for (;;) {
+    const r = withStudy(trial, () => {
+      const until = performance.now() + (opts.sliceMs || 0);
+      let next;
+      do next = search.next(); while (!next.done && performance.now() < until);
+      return next;
+    });
+    if (r.done) {
+      const result = r.value;
+      if (result.improved) {
+        if (opts.beforeApply) opts.beforeApply();
+        vars.forEach(([el, path], i) => setParam(el, path, result.best[i]));
+        traceScene();
+      }
+      return { ...result, vars, terms };
+    }
+    yield r.value;
+  }
+}
+function* searchBench(vars, terms, opts) {
   // what a script can get wrong, said plainly (the dialog offers only parts with a range, and real goals)
   for (const [el, path] of vars) {
     if (!el) throw new Error('No such part to vary');
@@ -230,7 +263,6 @@ export function* optimiseGen(vars, terms, opts) {
     if (!M) throw new Error('No measure called ' + t.key);
     if (M.on !== metricKind(t.target)) throw new Error(t.target.name + ' cannot be measured for ' + M.label);
   }
-  pauseAll();
   const n = vars.length;
   const rng = vars.map(([el, path]) => { const sw = el.sweeps[path]; return [Math.min(sw.min, sw.max), Math.max(sw.min, sw.max)]; });
   const start = vars.map(([el, path]) => getPath(el, path));
@@ -324,14 +356,11 @@ export function* optimiseGen(vars, terms, opts) {
     if (evals < budget) yield* nm(toU(best.x), 0.01);
   }
   const improved = best.m < startMerit;
-  set(improved ? best.x : start);
-  return { vars, terms, start, best: best.x, startMerit, bestMerit: best.m, improved, evals: stopped ? history.length - 1 : evals, history, scan, raw0, rawBest: improved ? best.raw : raw0, scale, stopped };
+  return { start, best: best.x, startMerit, bestMerit: best.m, improved, evals: stopped ? history.length - 1 : evals, history, scan, raw0, rawBest: improved ? best.raw : raw0, scale, stopped };
 }
 /* the whole search at once (the tests, and a script) */
 export function optimiseMany(vars, terms, opts) {
-  const g = optimiseGen(vars, terms, opts);
-  let r; do r = g.next(); while (!r.done);
-  return r.value;
+  return optimiseGen(vars, terms, { ...opts, sliceMs: Infinity }).next().value;
 }
 /* how the best merit fell, trace by trace */
 export function drawConvergence(cv, hist) {
@@ -390,18 +419,17 @@ export function drawScan(cv, scan, key, best, opts = {}) {
 /* n values evenly from From to To, the bench traced at each and the reading taken; the setting put back after.
    [{ v, raw }] (raw null where nothing reads) */
 export function scanSweep(el, path, target, key, n) {
-  pauseAll();
-  const sw = el.sweeps[path], start = getPath(el, path);
-  n = Math.round(clamp(n || 41, 2, 1001));
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    const v = sw.min + (sw.max - sw.min) * i / (n - 1);
-    setParam(el, path, v); traceScene();
-    const m = metricRaw(target, key);
-    out.push({ v, raw: m !== null && isFinite(m) ? m : null });
-  }
-  setParam(el, path, start); traceScene();
-  return out;
+  return withStudy(studyCopy({ el, target }), trial => {
+    const sw = trial.el.sweeps[path], out = [];
+    n = Math.round(clamp(n || 41, 2, 1001));
+    for (let i = 0; i < n; i++) {
+      const v = sw.min + (sw.max - sw.min) * i / (n - 1);
+      setParam(trial.el, path, v); traceScene();
+      const m = metricRaw(trial.target, key);
+      out.push({ v, raw: m !== null && isFinite(m) ? m : null });
+    }
+    return out;
+  });
 }
 
 /* ---------- Tolerances: each setting's spread ---------- */
@@ -416,8 +444,12 @@ export function tolSpread(el, path, start) {
 /* Move each parameter alone to the ends of its spread and see what the metric does.
    Ranked worst first, with a root-sum-square of the individual swings. */
 export function sensitivity(vars, target, key) {
-  pauseAll();
-  traceScene();
+  const trial = studyCopy({ vars, target });
+  const result = withStudy(trial, () => studySensitivity(trial.vars, trial.target, key));
+  for (const row of result.rows) row.el = getEl(row.el.id);
+  return result;
+}
+function studySensitivity(vars, target, key) {
   const base = metricRaw(target, key);
   const rows = [];
   for (const [el, path] of vars) {
@@ -431,48 +463,45 @@ export function sensitivity(vars, target, key) {
     const worst = Math.max(Math.abs(dl === null ? 0 : dl), Math.abs(dh === null ? 0 : dh));
     rows.push({ el, path, lo, hi, dLo: dl, dHi: dh, worst, dead: lo === null || hi === null });
   }
-  traceScene();
   rows.sort((a, b) => b.worst - a.worst);
   const rss = Math.sqrt(rows.reduce((a, r) => a + r.worst * r.worst, 0));
   return { base, rows, rss };
 }
 
-// seeded by the number of trials asked for, so a study repeats
-let mcRnd = seededRng(1);
-
 /* Runs in slices so the page keeps painting; `onDone` gets the sorted samples. */
 export let mcJob = null;                       // { i, n } while a tolerance study runs
-export function monteCarlo(vars, target, key, trials, dist, onProgress, onDone, alive) {
-  pauseAll();
+export function stopMonteCarlo() { mcJob = null; }
+export function monteCarlo(vars, target, key, trials, dist, onProgress, onDone) {
+  const owner = project, trial = studyCopy({ vars, target });
+  const nominal = metricRaw(target, key);
+  const start = trial.vars.map(([el, path]) => getPath(el, path));
+  const samples = [], mcRnd = seededRng(trials);
   const job = mcJob = { i: 0, n: trials };
-  const start = vars.map(([el, path]) => getPath(el, path));
-  const samples = [];
-  mcRnd = seededRng(trials);
-  const nominal = (traceScene(), metricRaw(target, key));
   let i = 0;
   const step = () => {
-    if (!alive()) { if (mcJob === job) mcJob = null; restore(); return; }
+    if (mcJob !== job) return;
+    if (project !== owner) { stopMonteCarlo(); return; }
     const until = Math.min(trials, i + 15);
-    for (; i < until; i++) {
-      vars.forEach(([el, path], k) => {
-        const [lo, hi] = tolSpread(el, path, start[k]);
-        let v;
-        if (dist === 'uniform') v = lo + mcRnd() * (hi - lo);
-        else v = clamp(start[k] + randn(mcRnd) * (hi - lo) / 6, lo, hi);
-        setParam(el, path, v);
-      });
-      traceScene();
-      const m = metricRaw(target, key);
-      if (m !== null && isFinite(m)) samples.push(m);
-    }
+    const sample = () => {
+      for (; i < until; i++) {
+        trial.vars.forEach(([el, path], k) => {
+          const [lo, hi] = tolSpread(el, path, start[k]);
+          let v;
+          if (dist === 'uniform') v = lo + mcRnd() * (hi - lo);
+          else v = clamp(start[k] + randn(mcRnd) * (hi - lo) / 6, lo, hi);
+          setParam(el, path, v);
+        });
+        traceScene();
+        const m = metricRaw(trial.target, key);
+        if (m !== null && isFinite(m)) samples.push(m);
+      }
+    };
+    try { withStudy(trial, sample); }
+    catch (err) { stopMonteCarlo(); throw err; }
     onProgress(i, trials);
     job.i = i;
     if (i < trials) requestAnimationFrame(step);
-    else { if (mcJob === job) mcJob = null; restore(); samples.sort((a, b) => a - b); onDone(samples, nominal); }
-  };
-  const restore = () => {
-    vars.forEach(([el, path], k) => setParam(el, path, start[k]));
-    changed(true);
+    else { stopMonteCarlo(); samples.sort((a, b) => a - b); onDone(samples, nominal); }
   };
   requestAnimationFrame(step);
 }

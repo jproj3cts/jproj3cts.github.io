@@ -61,6 +61,11 @@ export async function route(page, opts = {}) {
     if (mm) { const stl = new Uint8Array(184); new DataView(stl.buffer).setUint32(80, 2, true); return r.fulfill({ status: 200, contentType: 'model/stl', headers: Object.assign({ ETag: '"2"', 'Access-Control-Expose-Headers': 'ETag' }, cors), body: Buffer.from(stl) }); }
     mm = p.match(/^\/v1\/benches\/(\w+)\/versions$/);
     if (mm) { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); return j({ bench: b, versions: [{ version: b.version, created_at: b.updated_at, size_bytes: b.size_bytes }, { version: b.version - 1, created_at: b.updated_at - 6e5, size_bytes: b.size_bytes }], forks: [], forked_from: null }); }
+    mm = p.match(/^\/v1\/benches\/b1\/versions\/(6|7)$/);
+    if (mm) {
+      const newer = mm[1] === '7';
+      return j({ content: JSON.stringify({ elements: [{ id: 'S', name: 'Screen', x: newer ? 70 : 60 }], ghosts: newer }) });
+    }
     // what the file system changes: a bench moved, renamed or binned, a folder made, renamed or moved
     mm = p.match(/^\/v1\/benches\/(\w+)$/);
     if (mm && (m === 'PATCH' || m === 'DELETE')) {

@@ -1,5 +1,6 @@
 import { clamp } from '../../../shared/core/limits.js';
-import { V, deg, nextName, project } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { V, nextName, project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { benchName } from '../state/tabs.js';
 import { frame } from '../core/mask.js';

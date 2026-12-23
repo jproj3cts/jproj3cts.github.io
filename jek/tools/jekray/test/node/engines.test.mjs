@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { TEST_MODE, IN_PAGE } from '../../../shared/core/runtime.js';   // first, before any stand-in: Node is not a page
+import { deg, num } from '../../src/core/maths.js';
 import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };   // a worker has one; the shim leaves it
@@ -23,6 +24,15 @@ const demo = name => JSON.parse(fs.readFileSync(new URL('../../../demos/' + name
 const byName = name => STATE.project.elements.find(e => e.name === name);
 function trace(name, light) { loadProject(light ? Object.assign(demo(name), { light }) : demo(name)); TRACE.setLastTraceKey(null); TRACE.traceScene(); return TRACE.lastTrace; }
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, (msg || '') + ' ' + a + ' vs ' + b);
+
+test('numeric defaults preserve finite values, signed zero and the supplied fallback', () => {
+  const fallback = {};
+  for (const value of [0, -0, Number.MIN_VALUE, -4.5, Number.MAX_VALUE]) assert.equal(num(value, fallback), value);
+  for (const value of [undefined, null, false, '', '2.5', NaN, Infinity, -Infinity, {}, [1]]) assert.equal(num(value, fallback), fallback);
+  assert.equal(num(), undefined);
+  assert.equal(num(NaN, -0), -0);
+  assert.equal(deg, Math.PI / 180);
+});
 
 test('Node is not a page: test mode, no page hooks installed', () => {
   assert.equal(IN_PAGE, false);

@@ -3,7 +3,7 @@ import { accN } from '../state/accuracy.js';
 import { hermite, m2Of } from '../core/pulses.js';
 import { fanFromGauss, modeM2 } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
-import { deg } from '../state/project.js';
+import { deg } from '../core/maths.js';
 import { getEl } from '../state/elements.js';
 import { maskOf } from '../core/geometry.js';
 import { lastTrace, vdot3 } from './trace.js';

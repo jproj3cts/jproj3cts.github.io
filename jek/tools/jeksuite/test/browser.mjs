@@ -134,6 +134,12 @@ export async function check(pw, base, shots) {
       await p.waitForSelector('.rt-hevs', { timeout: 5000 }).catch(() => {});
       const hist = await p.evaluate(() => document.querySelectorAll('.rt-hev').length);
       ok('A bench’s history: its versions', hist === 2, 'rows ' + hist);
+      await p.getByText('Compare…', { exact: true }).first().click();
+      await p.getByText('Compare with v7', { exact: true }).click();
+      await p.waitForSelector('#diffBody .rt-difflist');
+      const diff = await p.locator('#diffBody .fields').allTextContents();
+      ok('Comparing in reverse selection order shows older values first, then the newer ones', diff.join('|') === 'x: 60 to 70|off to on', JSON.stringify(diff));
+      await p.click('#diffClose');
       // the team's workspace
       await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'Levitation lab').click());
       await p.waitForSelector('.rt-hcard[data-bench=b4]', { timeout: 5000 }).catch(() => {});

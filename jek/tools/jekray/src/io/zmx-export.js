@@ -1,5 +1,6 @@
 import { glassKey, refIndex } from '../core/glass.js';
-import { deg, project, selectOne, typeLabel, uid } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { project, selectOne, typeLabel, uid } from '../state/project.js';
 import { benchNms, normElement } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { paraxial } from '../engines/trace.js';

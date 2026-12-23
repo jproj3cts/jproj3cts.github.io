@@ -1,5 +1,6 @@
 import { DESIGN_KEY, MC_MAX, asmApply, asmMembers, asmPrescription, normCond, normDesign, stackRings } from '../core/assembly.js';
-import { deg, nextName, project, uid } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { nextName, project, uid } from '../state/project.js';
 import { normElement } from '../state/elements.js';
 import { LENS } from '../parts/lens.js';
 import { lensSystem, seidel } from './lens-engine.js';

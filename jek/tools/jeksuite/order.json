@@ -6,6 +6,7 @@
   "../../shared/io/merge.js",
   "../../shared/io/usage.js",
   "../../shared/ui/dom.js",
+  "../../shared/ui/diff.js",
   "../../shared/ui/exp-window.js",
   "ui/dom.js",
   "../../shared/io/account.js",

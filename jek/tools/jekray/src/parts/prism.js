@@ -1,4 +1,5 @@
-import { PRISM_SHAPES, nextName, normCoat, normMat, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { PRISM_SHAPES, nextName, normCoat, normMat } from '../state/project.js';
 import { normPartMake } from '../core/part-make.js';
 
 /* Prism: A glass prism or window. */

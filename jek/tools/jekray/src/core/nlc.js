@@ -5,7 +5,7 @@ import { zeemanLines } from './zeeman.js';
 import { hermite } from './pulses.js';
 import { fanFromGauss } from './beams-hom.js';
 import { wavelengthColour } from './colour.js';
-import { deg } from '../state/project.js';
+import { deg } from './maths.js';
 import { getEl } from '../state/elements.js';
 import { frame, toLocal, toLocalDir, toWorld, toWorldDir } from './mask.js';
 import { cellPumps, zOf } from '../engines/trace.js';

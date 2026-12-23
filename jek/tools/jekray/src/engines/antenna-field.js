@@ -1,6 +1,7 @@
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
-import { deg, project } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { frame, maskFns, toLocal, toLocalDir, toWorldDir } from '../core/mask.js';
 import { RF_MAT, hornLam } from '../core/rf.js';

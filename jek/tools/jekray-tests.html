@@ -3808,6 +3808,29 @@ const TESTS = [
 
   { group: 'The Sweeps dock' },
   {
+    name: 'A sweep paused while its field renders says where the render had got to and that playing starts it again; its screen\u2019s profile is marked as of the sweep\u2019s peak while it plays',
+    why: 'both progress lines went without a word and the count began again at 1; the profile keeps the sweep\u2019s brightest scale and its axis said of the peak (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(bench('stopped', [src({ name: 'HeNe', x: -60, gauss: true, w0: 1, popN: 128 }), bk7Lens({ name: 'Lens', sweeps: { x: { min: -4, max: 4, freq: 0.5, phase: 0, wave: 'triangle', steps: 24 } } }), screen({ name: 'Screen', x: 60 })], { light: { rays: false, envelope: false, field: true } }));
+      J.select(null); D.getElementById('btnSweepsWin').click(); await wait(60);
+      const line = () => (D.querySelector('#swPlayList .rt-swsub') || { textContent: '', hidden: true }), said = () => line().hidden ? '' : line().textContent, btn = () => D.querySelector('#swPlayList tr[data-k]:not(.rt-swsub) button');
+      btn().click(); for (let i = 0; i < 400 && !(J.layers().rendering && / [2-9] of 24/.test(said())); i++) await wait(10);
+      const during = said(); btn().click(); await wait(60);
+      const after = said(), stopped = !J.layers().rendering;
+      btn().click(); await wait(30); const again = said();
+      for (let i = 0; i < 1200 && J.layers().rendering; i++) await wait(25);
+      const P = W.CanvasRenderingContext2D.prototype, was = P.fillText, words = new Set(); P.fillText = function (t) { words.add(String(t)); return was.apply(this, arguments); };
+      let playing, still;
+      try { J.select('Screen', 'plots'); J.redraw(); const tab = [...D.querySelectorAll('#panel .rt-views button')].find(b => /rofile/.test(b.textContent)); if (tab) tab.click(); await wait(400); playing = [...words].filter(t => /peak/.test(t)).join(); J.sweepPause(); await wait(100); words.clear(); J.select(null); J.select('Screen', 'plots'); J.redraw(); await wait(200); still = [...words].filter(t => /peak/.test(t)).join(); }
+      finally { P.fillText = was; D.getElementById('sweepsClose').click(); }
+      const ok = /Rendering the field: \d+ of 24/.test(during) && stopped && /stopped at step \d+ of 24\. Play starts it again/.test(after) && !/stopped/.test(again) && /of the sweep\u2019s peak/.test(playing) && /of the peak/.test(still);
+      if (!ok) console.log('stopped render', JSON.stringify({ during, after, stopped, again, playing, still }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The optimiser keeps its ticks, its goals and what it found when Undo puts the bench back or the dock is opened again; another bench starts afresh',
     why: 'it was set up again from nothing at each, one tick and one goal; and a second goal starts where the first is measured, not on the next part in the list (1 when all hold)',
     want: 1, tol: 0, unit: '',

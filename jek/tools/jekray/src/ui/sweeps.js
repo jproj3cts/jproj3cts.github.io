@@ -240,6 +240,7 @@ function aheadPlain() {
 export function play(el, path) {
   const sw = el.sweeps && el.sweeps[path];
   if (!sw) return;
+  renderStopped.clear();
   track('sweep', el.type);
   // the sweeps that will move together: the ones already playing and this one (and, during a render, the ones it is
   // for: the render starts again with this one too, and they all play once it is done)
@@ -273,6 +274,7 @@ function playNow(el, path) {
 export function playAll() {
   const list = allSweeps();
   if (!list.length) return;
+  renderStopped.clear();
   if (sweepJob) { sweepJob.quiet = true; sweepJob.cancel(); }     // rendered again, for all of them
   const on = playing.size > 0;                    // (some playing already: Undo has its step from before they began)
   if (fieldWanted()) {
@@ -305,6 +307,7 @@ export function sweepStepsChanged(why) {
   if (job) { job.quiet = true; job.cancel(); }
   playing.clear();
   renderSweepFrames(list, () => { for (const [el, path] of list) if (el.sweeps && el.sweeps[path]) playing.set(sweepKey(el, path), { id: el.id, path }); startLoop(); syncPanel(); updateSweepButtons(); });
+  if (job && sweepJob) sweepJob.again = why === 'bench' ? 'the bench has changed' : why === 'field' ? 'what it shows has changed' : 'its steps have changed';     // (said beside its count)
 }
 /* A sweep's own settings changed in its panel (what: steps, min, max, phase, wave, freq), once the edit is finished. If it
    is playing or rendering, its steps are other steps now: everything worked out ahead for them starts again (as for
@@ -369,12 +372,18 @@ const sweepShapes = list => JSON.stringify(list.map(([el, path]) => { const sw =
 export const jobHas = (job, el, path) => !!job && job.list.some(([e, p]) => e.id === el.id && (path === undefined || p === path || (path.endsWith('.') && p.startsWith(path))));
 /* a sweep paused, removed, typed over or its part deleted: the render for it is stopped too (else it renders on, and
    when done starts the sweep playing again, over what was typed) */
+/* a render stopped before it was done: its sweeps say so in the Sweeps panel (which step it had got to, and that playing
+   starts it again) until they are played again or their steps changed */
+const renderStopped = new Map();                         // sweep's key -> [step, of]
+function jobStopped(job) { if (job) for (const [e, p] of job.list) renderStopped.set(sweepKey(e, p), [job.i + 1, job.n, e]); }
+export const sweepStoppedAt = (el, path) => { const s = renderStopped.get(sweepKey(el, path)); return s && s[2] === el ? s : null; };      // (another bench opened can have a part of the same id)
 export function cancelJobFor(el, path) {
   if (!jobHas(sweepJob, el, path)) return false;
   sweepJob.quiet = true; sweepJob.cancel();
   return true;
 }
 export function pause(el, path) {
+  jobStopped(jobHas(sweepJob, el, path) ? sweepJob : null);
   cancelJobFor(el, path);
   playing.delete(sweepKey(el, path));
   // (what is kept for the steps stays: the slider pulled along a paused sweep finds each step as it was worked out)
@@ -699,6 +708,7 @@ function renderSweepFrames(list, onDone) {
     sweepJob = null; particlesAheadDone();
     list.forEach(([el, path], k) => { if (getEl(el.id)) setParam(el, path, saved[k]); });
     if (ok) fieldRendered = Object.assign({ keys: new Set(list.map(([el, path]) => sweepKey(el, path))), period: cyc(), n, ref: job.ref }, job.stride > 1 ? { done: job.done } : null);
+    if (!ok && !job.quiet) jobStopped(job);
     changed(false);
     // (held: it plays once the particles' steps are done too, the whole cycle ready)
     if (ok) whenReady(() => { holdEnd(); onDone(); });
@@ -1020,7 +1030,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
     }
   };
   // stopped part way: what plays on is worked out live, not held to the coarse steps rendered so far
-  job.cancel = () => { if (!live()) return; sweepJob = null; swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
+  job.cancel = () => { if (!live()) return; sweepJob = null; if (!job.quiet) jobStopped(job); swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
   Promise.all(pool.map(runOne)).then(() => {
     if (!live()) { preDrop(); return null; }
     if (pass !== 'coarse') return null;

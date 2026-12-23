@@ -73,6 +73,7 @@ JEKray does not use this formula: it traces each wavelength through the real fac
 <div class="dx-warn" markdown="1">
 - The faces are perfectly flat, the corners sharp, and the glass homogeneous.
 - Light leaves only through the faces. It is not scattered at the corners.
+- At steep angles a Gaussian beam is less exact than the rays: turned 60° or more to the beam, the share of a wide beam that gets through can differ from the share of the rays. To check a steep one, work the light out as rays (**Settings › Rays**).
 </div>
 
 ## Related

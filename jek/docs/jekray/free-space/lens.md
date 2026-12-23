@@ -135,6 +135,7 @@ The .zmx format is plain text. Reading or writing it needs no licence. Zemax and
 - A catalogue glass is described by its maker's dispersion formula (Sellmeier, or Hoya's, Sumita's and some of Ohara's and Hikari's polynomial), used as it stands outside the range it is fitted over, where the readout flags it. A glass the tool does not know takes its formula from the catalogue in a .zar archive, or else the $$n_d$$ and $$V_d$$ the file gives for it. With none of those, it falls back to $$n = 1.5$$, and the import report and the lens's panel both say so: choose the glass, or its equivalent, under **Material**.
 - Non-sequential files (prisms and some mirrors are published that way) are not read: they fold the light in ways a sequential prescription cannot hold. Build the prism from the [prism](/jek/docs/jekray/free-space/prism/) part instead.
 - No thermal effects, stress birefringence or surface errors.
+- At steep angles a Gaussian beam is less exact than the rays: turned about 75° or more, the share of a wide beam that gets through can differ from the share of the rays. To check a steep one, work the light out as rays (**Settings › Rays**).
 </div>
 
 ## Related

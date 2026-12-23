@@ -39,6 +39,8 @@ The cavity lases in the polarisation that loses least. The pilot goes round in t
 
 The light in the cavity is then traced once round the loop: it leaves the output coupler inwards with the power the steady state has there, as the cavity's own mode, and meets each part as any light does, each gain sheet at its saturated gain, so the round trip comes back to one. It is drawn at the power circulating inside, many times the output. What leaves each partly transmitting mirror is the light that comes through it, the power arriving there times its transmission; back at the output coupler, what it reflects is the next round trip, where the trace began.
 
+To see how the laser's power goes with a setting, scan the setting with the reading on one of the cavity's mirrors and **Measured with** at **Laser**: the output through that mirror and the power circulating, in mW, both 0 below threshold. A mirror's *Power received (% of its sources)* counts the light circulating as one of its sources, so it hardly moves above threshold; *Power received (mW)* follows the power.
+
 The saturation intensity is a property of the medium: 2.9 kW/cm² for Nd:YAG, about 10 for Yb:YAG, about 200 for Ti:sapphire. Set it to 0 for gain that does not saturate.
 
 ## Settings

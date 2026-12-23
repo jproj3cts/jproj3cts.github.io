@@ -20,6 +20,7 @@ import {
 } from './sweeps.js';
 import { detectorReading, fibreCoupling, notRead } from '../engines/fibre-face.js';
 import { ccdRead } from '../engines/ccd.js';
+import { laserAt } from '../engines/cavity.js';
 import { darkLine, noSource, underFloor } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
 import { syncPanel } from './panel.js';
@@ -56,7 +57,8 @@ export const METRICS = [
   // which way the light arrives: its mean direction on the bench (as a part's angle), and off the screen's normal
   { key: 'dir', fam: 'rays', on: 'screen', label: 'Beam direction on the bench (°)', fmt: v => (+v).toFixed(3) + '\u00b0', goals: ['match', 'min', 'max'], get: st => st.dirDeg },
   { key: 'tilt', fam: 'rays', on: 'screen', label: 'Arrival angle off the normal (°)', fmt: v => (+v).toFixed(3) + '\u00b0', goals: ['match', 'min', 'max'], get: st => st.tiltDeg, absolute: true },
-  { key: 'power', fam: 'rays', on: 'screen', label: 'Power received', fmt: pctTxt, goals: ['max', 'match', 'min'], get: st => st.powerPct },
+  { key: 'power', fam: 'rays', on: 'screen', label: 'Power received (% of its sources)', fmt: pctTxt, goals: ['max', 'match', 'min'], get: st => st.powerPct },
+  { key: 'mw', fam: 'rays', on: 'screen', label: 'Power received (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'], get: st => st.mw },
   { key: 'wfRMS', fam: 'rays', on: 'screen', label: 'Wavefront RMS', fmt: wavesTxt, goals: ['min', 'match'], get: st => st.wfRMS === null ? null : st.wfRMS / (st.nm * 1e-6) },
   { key: 'wfPV', fam: 'rays', on: 'screen', label: 'Wavefront P\u2013V', fmt: wavesTxt, goals: ['min', 'match'], get: st => st.wfPV === null ? null : st.wfPV / (st.nm * 1e-6) },
   { key: 'colour', fam: 'rays', on: 'screen', label: 'Colour spread', fmt: fmtLen, goals: ['min', 'match'], get: st => {
@@ -98,6 +100,11 @@ export const METRICS = [
     getEl: el => { const D = diffraction(el); return D && D.interference !== null ? 100 * D.interference : null; } },
   { key: 'fvis', fam: 'field', on: 'screen', label: 'Fringe visibility', fmt: pctTxt, goals: ['max', 'min', 'match'],
     getEl: el => { const D = diffraction(el); return D && D.visibility !== null ? 100 * D.visibility : null; } },
+  // a mirror of a laser's cavity: its steady state's own figures (engines/cavity.js laserState), 0 below threshold
+  { key: 'lasout', fam: 'laser', on: 'screen', has: el => !!laserAt(el), label: 'Laser output through it (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+    getEl: el => { const L = laserAt(el); return L ? 1000 * L.out : null; } },
+  { key: 'lascirc', fam: 'laser', on: 'screen', has: el => !!laserAt(el), label: 'Laser power circulating (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+    getEl: el => { const L = laserAt(el); return L ? 1000 * L.circ : null; } },
   { key: 'blocked', fam: 'rays', on: 'stop', label: 'Power stopped', fmt: pctTxt, goals: ['min', 'max', 'match'],
     getEl: el => blockedPct(el) },
   { key: 'efl', fam: 'paraxial', on: 'lens', label: 'EFL', fmt: fmtLen, goals: ['match', 'min', 'max'], getEl: el => paraxial(el, refNm()).efl },
@@ -130,8 +137,8 @@ export const METRICS = [
 ];
 export const GOAL_LABEL = { min: 'Smallest', max: 'Largest', match: 'Match a target' };
 /* What each metric is measured from: the ray fan, the Gaussian beam's envelope, the
-   diffracted field, or first-order optics */
-export const METRIC_FAMS = [['rays', 'Spot and power'], ['gauss', 'Gaussian beam'], ['field', 'Diffracted field'], ['paraxial', 'First order'], ['device', 'Fibre and detector'], ['pulse', 'Pulse']];
+   diffracted field, first-order optics, or a laser's own steady state */
+export const METRIC_FAMS = [['laser', 'Laser'], ['rays', 'Spot and power'], ['gauss', 'Gaussian beam'], ['field', 'Diffracted field'], ['paraxial', 'First order'], ['device', 'Fibre and detector'], ['pulse', 'Pulse']];
 /* which light a reading of the first kind is of: a sentence for a study's result, asked as the bench is set. The others'
    names say it themselves */
 export function metricRead(readings) {
@@ -142,7 +149,8 @@ export function metricRead(readings) {
   }
   return from.size ? 'read from the ' + [...from].join(' and the ') + '.' : '';
 }
-export const metricsFor = kind => METRICS.filter(m => m.on === kind);
+// (has: a measure only some parts of its kind have, a laser's mirrors)
+export const metricsFor = el => METRICS.filter(m => m.on === metricKind(el) && (!m.has || m.has(el)));
 /* a mirror reads the light arriving at its face as a screen does, so it is measured as one; a fibre photodetector and an
    on-chip photodiode alike, by what the fibre network brings them */
 export const metricKind = el => el.type === 'mirror' ? 'screen' : isNetPd(el) ? 'netpd' : el.type;

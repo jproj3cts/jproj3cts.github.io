@@ -87,3 +87,25 @@ test('a cavity\u2019s finesse, line width and modes are its own, whatever its ga
     assert.ok(Math.abs(up / modes[0][2] - 1) < 1e-6, at + ': built up ' + up);
   }
 });
+
+test('a laser\u2019s output and circulating power are measures of its mirrors, in every light model, and its power received is given in mW too', async () => {
+  const { metricRaw, metricsFor } = await import('../../src/ui/optimise.js'), { getEl } = await import('../../src/state/elements.js');
+  const keys = id => metricsFor(getEl(id)).map(m => m.key);
+  for (const light of [RAYS, GAUSS, FIELD]) for (const g0 of [1, 1.04, 1.06, 1.2, 1.3]) {
+    const { L } = run(osc(g0, light)), at = g0 + ' ' + JSON.stringify(light);
+    // Rigrod's laser of a thin sheet passed twice a round trip, all its loss (T 0.1) the output: G fixed by the round trip,
+    // S = X (r + r G) at the sheet for a power X on the coupler, r its 0.9
+    const G = 1 / Math.sqrt(0.9), Psat = 2.9 * 10 * Math.PI * L.G[0].w ** 2 / 2;
+    const X = g0 > G ? Psat * (Math.log(g0) - Math.log(G)) / ((G - 1) * 0.9 * (1 + G)) : 0;
+    assert.ok(Math.abs(metricRaw(getEl('m'), 'lasout') - 100 * X) <= 1e-6 * X, at + ': output ' + metricRaw(getEl('m'), 'lasout') + ' for ' + 100 * X);
+    assert.ok(Math.abs(metricRaw(getEl('m'), 'lascirc') - 1000 * X) <= 1e-5 * X, at + ': circulating ' + metricRaw(getEl('m'), 'lascirc') + ' for ' + 1000 * X);
+    assert.equal(metricRaw(getEl('a'), 'lasout'), 0);
+    if (g0 === 1.2 || g0 === 1.3) { const got = metricRaw(getEl('m'), 'mw'); assert.ok(Math.abs(got / (1000 * X) - 1) < 0.01, at + ': ' + got + ' mW received of ' + 1000 * X); }
+  }
+  assert.ok(keys('m').includes('lasout') && keys('m').includes('lascirc'));
+  // a mirror of a cavity with no gain in it is no laser's
+  const { project } = await import('../../src/state/project.js');
+  project.elements = project.elements.filter(e => e.type !== 'gain');
+  const { traceScene } = await import('../../src/engines/trace.js'); traceScene();
+  assert.ok(!keys('m').includes('lasout') && metricRaw(getEl('m'), 'lasout') === null);
+});

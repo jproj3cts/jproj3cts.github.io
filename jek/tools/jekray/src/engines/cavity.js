@@ -1075,6 +1075,16 @@ export function laserState(c) {
   return out;
 }
 
+/* what a mirror of a cavity with gain sends out of the laser, and the most power going round in it, W; none of either below
+   threshold. Null for a mirror of no such cavity, and where the gain has no saturation to settle at */
+export function laserAt(el) {
+  for (const c of findCavities()) {
+    if (!c.surfaces.includes(el.id)) continue;
+    const L = laserState(c);
+    if (L) return !L.above ? { out: 0, circ: 0 } : L.sat ? { out: L.outs.reduce((a, o) => a + (o.e.id === el.id ? o.P : 0), 0), circ: L.P } : null;
+  }
+  return null;
+}
 /* a gain medium's gain a pass at a wavelength, as its light meets it: where its cavity lases, the steady state's own (the
    tracer's is held a hair under it, laserState), else its small-signal gain */
 export function gainNow(el, nm) {

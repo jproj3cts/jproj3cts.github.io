@@ -102,12 +102,12 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
       const ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), p = await ctx.newPage();
       p.on('pageerror', e => errs.push(e.message));
       // what the tests log, to see why one failed: all of it with --console, else the last lines of a page whose checks failed
-      const said = [];
-      p.on('console', m => { const t = '  console: ' + m.text().slice(0, 600); if (flag('--console')) console.log(t); else { said.push(t); if (said.length > 40) said.shift(); } });
+      const said = [], warned = [];     // (warned: what a check says of its own failure, kept however long ago it was)
+      p.on('console', m => { const t = '  console: ' + m.text().slice(0, 600); if (flag('--console')) console.log(t); else { said.push(t); if (said.length > 40) said.shift(); if (m.type() === 'warning' && !/GPU|GL Driver|swiftshader/i.test(t)) warned.push(t); } });
       await p.goto(page + (groups ? '?groups=' + encodeURIComponent(groups.join('|')) : ''));
       try { await p.waitForFunction(() => /passed|failed|did not/.test(document.getElementById('summary').textContent), null, { timeout: 1800000 }); } catch { console.log('the browser suite did not finish in 30 minutes'); failed = true; }
       const sum = await p.textContent('#summary');
-      if (!/^all /.test(sum)) { failed = true; console.log('  ' + sum + (groups ? ' (on a page with: ' + groups.join(' | ') + ')' : '')); said.slice(-15).forEach(t => console.log(t)); }
+      if (!/^all /.test(sum)) { failed = true; console.log('  ' + sum + (groups ? ' (on a page with: ' + groups.join(' | ') + ')' : '')); [...new Set([...warned.slice(-60), ...said.slice(-15)])].forEach(t => console.log(t)); }
       const tt = await p.evaluate(() => window.__tt ? { rows: window.__tt.rows.map(r => r.ok), groups: window.__tt.groups } : null);
       if (tt) { pass += tt.rows.filter(Boolean).length; fail += tt.rows.filter(x => !x).length; Object.assign(times, tt.groups); }
       bad.push(...await p.$$eval('tbody#rows tr.failed', rs => rs.map(r => r.innerText.replace(/\s+/g, ' ').slice(0, 220))));

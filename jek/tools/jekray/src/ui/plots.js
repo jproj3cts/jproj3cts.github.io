@@ -405,14 +405,16 @@ export function diffractionSection(el, more) {
       rows2.push(['Degree of polarisation', String(+D.dop.toPrecision(4))]);
       rows2.push(['Stokes S1, S2, S3 / S0', f(D.stokes[1]) + ', ' + f(D.stokes[2]) + ', ' + f(D.stokes[3])]);
     }
-    rows2.push(two ? ['Beam radius w (in, out of plane)', fmtLen(D.wx) + ', ' + fmtLen(D.wy)] : ['Beam radius w', fmtLen(D.wx)]);
+    // (behind an edge the mean square radius has no limit: the rings' tail adds as much as the grid holds of it)
+    const wName = D.wEdge ? 'Radius at 1/e\u00b2 of the peak' : 'Beam radius w';
+    rows2.push(two ? [wName + ' (in, out of plane)', fmtLen(D.wx) + ', ' + fmtLen(D.wy)] : [wName, fmtLen(D.wx)]);
     if (D.airy) rows2.push(['Airy radius', fmtLen(D.airy)]);
     rows2.push(two ? ['Width at half maximum', fmtLen(D.fwhmX) + ', ' + fmtLen(D.fwhmY)] : ['Width at half maximum', D.fwhm ? fmtLen(D.fwhm) : 'n/a']);
     rows2.push(['Radius holding 80%', fmtLen(D.ee80)]);
-    const f = el.mtfFreq;
-    rows2.push(['MTF at ' + (+f.toPrecision(4)) + ' lp/mm', two ? (+D.mtfAt(f).toPrecision(3)) + ', ' + (+D.mtfAtY(f).toPrecision(3)) : String(+D.mtfAt(f).toPrecision(3))]);
-    rows2.push(['MTF drops to 0.5 at', two ? (+D.mtf50.toPrecision(4)) + ', ' + (+D.mtf50Y.toPrecision(4)) + ' lp/mm' : (+D.mtf50.toPrecision(4)) + ' lp/mm']);
-    if (D.cutoff) rows2.push(['Cut-off frequency', (+D.cutoff.toPrecision(4)) + ' lp/mm']);
+    const f = el.mtfFreq, some = (v, n, none) => (v === null || v === undefined ? none : String(+v.toPrecision(n))), both = (a, b, n, none) => (two ? some(a, n, none) + ', ' + some(b, n, none) : some(a, n, none));
+    rows2.push(['MTF at ' + (+f.toPrecision(4)) + ' lp/mm', both(D.mtfAt(f), two ? D.mtfAtY(f) : null, 3, 'beyond the curve')]);
+    rows2.push(['MTF drops to 0.5 at', D.mtf50 === null && (!two || D.mtf50Y === null) ? 'beyond the curve' : both(D.mtf50, D.mtf50Y, 4, 'beyond the curve') + ' lp/mm']);
+    if (D.cutoff || D.cutoffY) rows2.push(['Cut-off frequency', (D.cutoff === D.cutoffY || !two ? some(D.cutoff, 4, 'none') : both(D.cutoff, D.cutoffY, 4, 'none')) + ' lp/mm']);
     const notes = [];
     if (D.vector) notes.push('The focus is steep, so these figures come from the vector field there: the Rayleigh\u2013Sommerfeld integral from the light leaving the last surface, taken ray by ray through that surface (or from the field after a flat one), with the part of the field along the axis included. The paraxial step\u2019s quadratic is not the sphere the light converges on beyond NA 0.3 or so. The Strehl ratio is against the same pupil with its wavefront made perfect.');
     notes.push(two ? 'A 2D field, carrying its polarisation at every point: pairs of figures are in the bench plane, then out of it, and the MTF is from the line spread in each direction. S1 is the bench-plane polarisation against the out-of-plane, S2 the same at 45\u00b0, S3 the circular part, positive right-handed.'
@@ -578,7 +580,7 @@ function drawDiff(cv, D, el) {
   if (view === 'mtf') {
     series.push({ x: D.freq, y: D.mtf, name: D.symmetric ? 'MTF' : 'MTF in the plane' });
     if (!D.symmetric) series.push({ x: D.freq, y: D.mtfY, dash: true, name: 'MTF out of the plane' });
-    if (D.cutoff) {
+    if (D.NA && D.cutoff) {                    // (the limit of an evenly lit round pupil: a Gaussian's, cut or not, is its own)
       const ana = D.freq.map(v => { const x = v / D.cutoff; return x >= 1 ? 0 : (2 / Math.PI) * (Math.acos(x) - x * Math.sqrt(1 - x * x)); });
       series.push({ x: D.freq, y: ana, faint: true, name: 'diffraction limit' });
     }

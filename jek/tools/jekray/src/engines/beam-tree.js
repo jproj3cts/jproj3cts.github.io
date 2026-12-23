@@ -94,6 +94,55 @@ export const popClear = ev => {
   return (ev && ev.semi > 0) ? Math.max(0, ev.semi - Math.abs(ev.ly)) * ev.cth : Infinity;
 };
 
+/* ---------- The openings light has come through ----------
+   The light on a screen that came through an opening is that opening's field carried on by one quadratic step, so the
+   irradiance's spectrum is the field against itself slid across by lambda B nu (B: what a unit angle at the opening
+   becomes in millimetres on the screen). Nothing overlaps once that is the opening's own width: past 2a / (lambda B)
+   the irradiance has no detail at all, whatever light filled the opening. A segment keeps every opening on its way
+   (opens): its half width each way across, and the A, B, C, D from just behind it to the segment's start, each way. */
+/* A fan's own edge as an opening: its disc where it starts, or, from a point, the disc its cone fills far out (a
+   kilometre on: only there has the cone an edge) */
+function fanOpening(b, src) {
+  if (!b.fan) return [];
+  const far = src.width > 0 ? 0 : 1e6, h = far ? far * Math.tan(Math.min(85, src.divergence / 2) * Math.PI / 180) : src.width / 2, M = () => [1, -far, 0, 1];
+  return h > 0 ? [{ launch: true, n: b.n, hx: h, hy: h, x: M(), y: M() }] : [];
+}
+function openOf(ev, half) {
+  if (!ev) return null;
+  const tilt = ev.surf && ev.surf.tilt;
+  if (ev.mask) {
+    const M = ev.mask;
+    // (a knife edge and a disc bound nothing; nor does a plate the light also goes round)
+    if (M.shape === 'knife' || M.shape === 'disc' || (M.b > 0 && 2 * half > M.b)) return null;
+    const hx = (M.slits ? M.ext : M.a) * (tilt ? 1 : ev.cth), hy = M.slits ? (M.h > 0 ? M.h : Infinity) : M.a;
+    return tilt && M.slits ? [Math.hypot(hx, hy), Math.hypot(hx, hy)] : [hx, hy];
+  }
+  if (!(ev.semi > 0) || !isFinite(ev.semi) || !ev.surf || ev.surf.maskMargin) return null;
+  return [ev.semi * (tilt ? 1 : ev.cth), ev.semi];
+}
+/* The openings behind a surface: those before it carried over the leg (len) and through the surface (its A, C, D each
+   way), and its own */
+function opensOn(opens, len, ab, own, n2) {
+  const on = (M, S) => { const a = M[0] + len * M[2], b = M[1] + len * M[3]; return [S[0] * a, S[0] * b, S[1] * a + S[2] * M[2], S[1] * b + S[2] * M[3]]; };
+  const out = opens.map(o => (ab.swapped ? { ...o, hx: o.hy, hy: o.hx, x: on(o.y, ab.x), y: on(o.x, ab.y) } : { ...o, x: on(o.x, ab.x), y: on(o.y, ab.y) }));
+  if (own) out.push({ n: n2, hx: own[0] * Math.abs(ab.x[0]), hy: own[1] * Math.abs(ab.y[0]), x: [1, 0, 0, 1], y: [1, 0, 0, 1] });
+  return out;
+}
+/* The highest spatial frequency there can be in the irradiance at the end of a segment (cycles a millimetre across the
+   beam, in the plane and out of it), from the tightest opening on the light's way, and whether that is a part's (a
+   stop, a rim) and not a ray fan's own width */
+export function openCutoff(sg) {
+  const len = sg.b.len3 || sg.b.len, lam0 = sg.b.nm * 1e-6;
+  const at = (h, M, n) => { const B = Math.abs(M[1] + len * M[3]); return h < Infinity && B > 0 ? 2 * h * n / (lam0 * B) : Infinity; };
+  let x = Infinity, y = Infinity, px = false, py = false;
+  for (const o of sg.opens || []) {
+    const a = at(o.hx, o.x, o.n), b = at(o.hy, o.y, o.n);
+    if (a < x) { x = a; px = !o.launch; }
+    if (b < y) { y = b; py = !o.launch; }
+  }
+  return { x, y, px, py };
+}
+
 /* Does the beam stay round through this surface? Centred on it, square to it where it is
    curved, no anamorphic stretch, and not an off-axis segment of a larger surface. */
 export function popRoundEv(ev, nm) {
@@ -413,7 +462,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
     }
     const leg = legAlong(eng === '2d' ? popLeg2(F0) : popLeg(F0), b);
     const repr = job.F ? job.repr : (F0.repr || 1);
-    const sg = { i: job.i, b, src, eng, F0, leg, fk: job.fk || null, root: job.root, clipped: !!job.clipped, repr, boost: job.boost || 1,
+    const sg = { i: job.i, b, src, eng, F0, leg, fk: job.fk || null, root: job.root, clipped: !!job.clipped, repr, boost: job.boost || 1, opens: job.opens || fanOpening(b, src), edged: !!(b.fan || job.edged),
       mode: job.mode || 0, coh: b.coh + (job.mode ? '#m' + job.mode : '') + (job.tag || '') };
     segs.push(sg); sg.key = job.key;
     busy += performance.now() - t0; yield; t0 = performance.now();
@@ -467,7 +516,8 @@ export function* popRunGen(beams, srcs, opts = {}) {
       if (out.coarse && ev.el) notes.coarse.add(ev.el);
       if (out.polErr) notes.polErr = Math.max(notes.polErr || 0, out.polErr);
       if (eng === '2d' && polEl(c) && beams[c].w < 1e-3 * job.root * (beams[c].cutQ ?? 1) && (out.field.g ? (yield* cardPre(out.field)).S : popStats2(out.field)).power < 1e-12 * job.root) return null;
-      return ({ i: c, F: out.field, fk: outKey, root: job.root, clipped: out.clipped, repr: sg.repr, decision: out.decision, boost: job.boost, mode: job.mode, mn: job.mn, tag: job.tag });
+      const ab = out.abcd || { x: [ev.A, ev.C, ev.D], y: [ev.A, ev.C, ev.D] }, wEnd = Fend.ax ? Math.max(popW(Fend.ax.z, Fend.ax.zR, Fend.lam0 / Fend.n), popW(Fend.ay.z, Fend.ay.zR, Fend.lam0 / Fend.n)) : popW(Fend.z, Fend.zR, Fend.lam0 / Fend.n);
+      return ({ i: c, F: out.field, opens: opensOn(sg.opens, b.len3 || b.len, ab, openOf(cb.ev, wEnd), ev.n2), edged: sg.edged || (out.clipped && !(cb.ev && cb.ev.surf && cb.ev.surf.maskFn)), fk: outKey, root: job.root, clipped: out.clipped, repr: sg.repr, decision: out.decision, boost: job.boost, mode: job.mode, mn: job.mn, tag: job.tag });
     };
     const outs = card ? yield* together(ch.map(onward)) : [];
     if (!card) for (const c of ch) outs.push(yield* onward(c));

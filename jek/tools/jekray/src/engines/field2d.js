@@ -238,6 +238,25 @@ export function field2Slope(F, axis) {
 }
 /* Intensity of a 2D field at a grid index, both components */
 export const field2I = (F, o) => F.re[o] ** 2 + F.im[o] ** 2 + (F.re2 ? F.re2[o] ** 2 + F.im2[o] ** 2 : 0);
+/* The light summed over each line across an axis ('x': over the rows), at twice the field's samples along it (2N, half
+   as far apart): each row's field between its samples by its spectrum, then its irradiance. The irradiance of a field
+   turns up to twice as fast as the field, so its own samples do not hold all of it; these do. */
+export function field2Line2(F, axis) {
+  const N = F.N, out = new Float64Array(2 * N), a = new Float64Array(N), b = new Float64Array(N), A = new Float64Array(2 * N), B = new Float64Array(2 * N);
+  for (const [kr, ki] of fieldComps(F)) {
+    const R = F[kr], I = F[ki];
+    for (let j = 0; j < N; j++) {
+      let lit = false;
+      for (let i = 0; i < N; i++) { const o = axis === 'x' ? j * N + i : i * N + j; a[i] = R[o]; b[i] = I[o]; if (a[i] !== 0 || b[i] !== 0) lit = true; }
+      if (!lit) continue;
+      cdft(a, b, -1);
+      A.fill(0); B.fill(0); A.set(a, N / 2); B.set(b, N / 2);
+      cdft(A, B, 1);
+      for (let i = 0; i < 2 * N; i++) out[i] += A[i] * A[i] + B[i] * B[i];
+    }
+  }
+  return out;
+}
 /* A scalar field made a vector: its profile times a Jones vector [sr, si, pr, pi] from the
    tracer, conjugated into the field's e^{-ikz} convention */
 export function field2Vector(F, J) {
@@ -733,6 +752,8 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     return [(nr * dr + ni * di) / den, (ni * dr - nr * di) / den];
   };
   let qxo = through(qx, aAx, bx), qyo = through(qy, aAy, by);
+  // (what those did, for whoever follows an opening's edge through the surface: opensOn in beam-tree.js)
+  const abcd = { x: [aAx, -2 * bx / (k2 * aAx), n1 / (n2 * aAx)], y: [aAy, -2 * by / (k2 * aAy), n1 / (n2 * aAy)], swapped };
   const iRxi = popInvR(qx), iRyi = popInvR(qy), iRxo = popInvR(qxo), iRyo = popInvR(qyo);
   const traced = ev.surf && ev.mode !== 'P' && !paraxial;
   // a grid for what comes out: the pilot's width, or less if the aperture will cut it
@@ -1351,7 +1372,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   if (record) fixed.cache = record;
   if (!replay && pF > 0 && pFe > MASK_EDGE_SHARE * pF) coarse = 1;
   if (card && kPend !== 1) gpuScale(out.g, N, kPend);
-  if (wasCard && !card) return { field: gpuUp(out), clipped, steep, coarse, polErr, decision: null };
-  return { field: out, clipped, steep, coarse, polErr, decision: { axd: ax.d, ayd: ay.d, asx: asX, asy: asY, clipped, refit: refitted, nx: nxD, ny: nyD, areaScale, resScale } };
+  if (wasCard && !card) return { field: gpuUp(out), clipped, steep, coarse, polErr, abcd, decision: null };
+  return { field: out, clipped, steep, coarse, polErr, abcd, decision: { axd: ax.d, ayd: ay.d, asx: asX, asy: asY, clipped, refit: refitted, nx: nxD, ny: nyD, areaScale, resScale } };
 }
 

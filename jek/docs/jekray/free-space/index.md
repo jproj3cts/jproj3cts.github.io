@@ -256,7 +256,7 @@ A screen records the rays and the field arriving on its face. From the field it 
 - **For a round pupil**, the Hankel transform, which is the true 2D PSF;
 - **Otherwise**, the tangential line spread function.
 
-The Strehl ratio is the classic one: the peak against the peak a perfect wave from the same amplitude at the last surface would reach, $$\left(\int \vert E\vert \,\mathrm{d}A / \lambda d\right)^2$$.
+The Strehl ratio is the peak against the highest peak the same light could reach at the screen, $$\max_{b}\,\left\vert \int E_0\, e^{i b r^2} \mathrm{d}A \right\vert ^2 / (\lambda d)^2$$, with $$E_0$$ the field leaving the last surface when every surface’s aberration is taken out and $$b$$ the curvature put on it (one in the plane and one out of it for a 2D field). For a flat wave filling an opening at the last surface this is the classic $$\left(\int \vert E\vert \,\mathrm{d}A / \lambda d\right)^2$$.
 
 Fibre tips and photodiodes read the same arriving field: a fibre by its overlap with its own mode, a photodiode by $$\vert E\vert ^2$$ over its area. See their element pages.
 

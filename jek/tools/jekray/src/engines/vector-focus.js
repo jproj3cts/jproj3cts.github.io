@@ -325,7 +325,12 @@ export function vfApply(el, D, hits, launches, R, sYx, sYy, MNv) {
   // second-moment radii of the vector spot, in and out of the plane
   let m0 = 0, mx = 0, my = 0, mxx = 0, myy = 0;
   for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) { const I = map[j * MN + i], x = (i + 0.5) * du, y = (j + 0.5) * du; m0 += I; mx += I * x; my += I * y; mxx += I * x * x; myy += I * y * y; }
-  const wxV = 2 * Math.sqrt(Math.max(0, mxx / m0 - (mx / m0) ** 2)), wyV = 2 * Math.sqrt(Math.max(0, myy / m0 - (my / m0) ** 2));
+  let wxV = 2 * Math.sqrt(Math.max(0, mxx / m0 - (mx / m0) ** 2)), wyV = 2 * Math.sqrt(Math.max(0, myy / m0 - (my / m0) ** 2));
+  // behind an edge, where the irradiance last falls to 1/e^2 of the peak, as the paraxial figures have it (popDiffraction)
+  if (D.wEdge) {
+    const of = C => { const n = C.I.length, h = Math.max(...C.I) * Math.exp(-2); let a = 0, b = n - 1; while (C.I[a] < h) a++; while (C.I[b] < h) b--; const at = (i, j) => (j < 0 || j >= n ? C.x[i] : C.x[i] + (C.I[i] - h) / (C.I[i] - C.I[j]) * (C.x[j] - C.x[i])); return 0.5 * (at(b, b + 1) - at(a, a - 1)); };
+    wxV = of(cutX); wyV = of(cutY);
+  }
   const nR = 256, rMax = H, rho = new Float64Array(nR), psf = new Float64Array(nR), ee = new Float64Array(nR), cnt = new Float64Array(nR);
   let sum = 0;
   for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) {
@@ -344,7 +349,7 @@ export function vfApply(el, D, hits, launches, R, sYx, sYy, MNv) {
   const mtf = mtfOf(lsf(true)), mtfY = mtfOf(lsf(false));
   const fall = ys => {
     for (let j = 1; j < ys.length; j++) if (ys[j] <= 0.5) { const t = (0.5 - ys[j - 1]) / ((ys[j] - ys[j - 1]) || 1); return freq[j - 1] + t * (freq[j] - freq[j - 1]); }
-    return freq[freq.length - 1];
+    return null;
   };
   // the Strehl ratio: the strongest arrival's own peak against its perfect twin's
   const domH = [...pupils.keys()].reduce((a, b) => (a.st.power * segW(a.sg) >= b.st.power * segW(b.sg) ? a : b));
@@ -369,7 +374,7 @@ export function vfApply(el, D, hits, launches, R, sYx, sYy, MNv) {
     map: (() => { const m = { v: map, inc, n: MN, u0: cU - H, u1: cU + H, v0: cV - H, v1: cV + H }; pm.done(m); return m; })(),
     peak: peakI, strehl, fwhmX, fwhmY, fwhm: fwhmX && fwhmY ? Math.sqrt(fwhmX * fwhmY) : null, wx: wxV, wy: wyV,
     cutX, cutY, symmetric: false, rho, psf, ee, freq, mtf, mtfY,
-    mtf50: fall(mtf), mtf50Y: fall(mtfY),
+    mtf50: fall(mtf), mtf50Y: fall(mtfY), mtfOpen: false,
     stokes: stokes[0] > 0 ? stokes.map(v => v / stokes[0]) : D.stokes,
     dop: stokes[0] > 0 ? Math.hypot(stokes[1], stokes[2], stokes[3]) / stokes[0] : D.dop,
   });

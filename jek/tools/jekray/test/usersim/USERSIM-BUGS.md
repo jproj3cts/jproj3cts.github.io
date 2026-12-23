@@ -103,6 +103,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, A2N, B1N, B2S, E2S, F4S, F8N, H5N, J1N. In F4S it came over the 3D view, in H5N on opening the Sweeps menu
 - Seen again: 23 Dec 2026, A3N, B5E, C8D, J5S, E11D.
 - Seen again: 23 Dec 2026, E3E 2 (the pop-up after the second part).
+- Seen again: 23 Dec 2026, met by people after the fix: E10E, E12D, F9E, F10S still met the card unasked, over a playing sweep or the bench. The title now reads "Save this bench as a file?".
 
 ## US-9: Welcome card offers a free account to someone signed in
 - Status: fixed in 4ff4633c
@@ -298,6 +299,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, E4S (lens, mirror and screen hidden with the screen's panel and Sweeps open at 1280 × 720)
 - Seen again: 23 Dec 2026, J1N; H1S, H4S and E2S add that the Sweeps panel covers the swept part and the view does not move
 - Seen again: 23 Dec 2026, met by people after the first fixes: F3E 1, a selection of several is still covered.
+- Seen again: 23 Dec 2026, met by people after the fix: F9E, screen 023. Same on the current build at 1391 x 808: click the lens; its centre stays at x 1036 under no panel (stage ends at 1061), so the view does not move, but its right half and name are against the panel and the fold mirror (x 1227) and screen are wholly hidden. Severity medium. The fix only looks after the selected part.
 
 ## US-25: Z is not marked as height in the Position rows
 - Status: fixed in bd4268b2 (shown as "Z (height)"; the setting’s name in sweeps, scripts and files is unchanged)
@@ -508,6 +510,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, D7S (left at 153.64°)
 - Seen again: 23 Dec 2026, E2S (after removing the sweep)
 - Seen again: 23 Dec 2026, met by people after the first fixes: E3E 3, the slider replaces the value (entry above). G4D and others liked the link.
+- Seen again: 23 Dec 2026, met by people after the fix: E10E removed the row and lost the "Back to" link; see the entry above.
 
 ## US-45: A lens 0.2 mm or more off the beam's height bends a Gaussian beam twice, so the spot reads 1.2 mm in place of micrometres
 - Status: fixed in f6f8a573. The faces are met in 3D past their rims too, so a face just left is no longer met again, and a real second meeting (a beam going back and forth between two faces) still is. The same commit puts right the s and p losses of a beam above or below a curved face's middle, which were the wrong way round. Left: a beam rising steeply (some 40°) and split at a screen's edge has its footprint there drawn unstretched up the face.
@@ -960,6 +963,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: no such word.
 - Reproduce: add a Polariser, click it.
 - Proposed: append the row only for a waveplate. The build could refuse `append(… : null)`; US-12 was the same fault.
+- Seen again: 23 Dec 2026, E10E ("null" in the polariser's panel); testers' build predates the fix.
 
 ## US-81: A scan of a diffracted-field measure with the bench in another light model says only "Nothing read there at any step"
 - Status: fixed in a18e88ad (greyed in Scan, Optimise and Tolerance; scanning in the measure’s own model is still the owner’s choice)
@@ -1098,6 +1102,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the swept part, or the selected one, stays in sight.
 - Reproduce: opening bench, sweep the lens's X, Sweeps › All sweeps….
 - Proposed: pan by the least that shows it, as US-24 does for a part's panel; zoom out only if the bench left cannot hold it.
+- Seen again: 23 Dec 2026, E10E; not reproduced on the current build.
 
 ## US-94: A part dragged in from Add or a rail list lights the bench up as if a file were being dropped
 - Status: fixed in 8e8e7521
@@ -1109,6 +1114,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: drag any tile from the Add window or a rail list over the bench.
 - Proposed: as expected.
 - Seen again: 23 Dec 2026, met by people after the first fixes: E3E 2, E5E 3, E7E 2 saw "Drop a .zmx…" while dragging a part. It did not show on the current build.
+- Seen again: 23 Dec 2026, E10E (bench lit as a file drop when dragging a Source tile from the rail); not on the current build.
 
 ## US-95: The light through a small iris is wrong, and a closed one lets some through
 - Status: fixed in 885648e7
@@ -1482,6 +1488,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: play a sweep on X and watch the box.
 - Proposed: round a step's value to the span's resolution.
 - Seen again: 23 Dec 2026, G4D 2 (X reads -1.7763568e-15 mm).
+- Seen again: 23 Dec 2026, E12D (1.7763568e-15 in the X box); not on the current build, the testers' build predates c66f5eab.
 
 ## US-130: The sweep's Play turns the menu title into "Sweeps ▶ 1" and moves the toolbar
 - Status: fixed in d229605d and d49b513a
@@ -1573,6 +1580,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the same window.
 - Reproduce: signed out, File > Import > An object from my files…
 - Proposed: call the account gate.
+- Seen again: 23 Dec 2026, F10S; testers' build predates the fix.
 
 ## US-139: The "Sign in first" window for Pro also offers a free account in bold
 - Status: open
@@ -1584,6 +1592,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: signed out, File > Save to cloud (also Export > Data).
 - Proposed: drop the free-account paragraph from Pro gates, or say it does not cover the thing asked. Layout and wording for the owner.
 - Seen again: 23 Dec 2026, F1S 2, likely.
+- Seen again: 23 Dec 2026, F10S (Save to cloud window mixes free account and Pro).
 
 ## US-140: New bench, signed out, says to save a .jekray file first
 - Status: fixed in ffa1ed3b
@@ -1665,6 +1674,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: no cavity. The faces reflect 4.2% each, R^2 = 0.18% a round trip, round trip 2nt = 10.91 mm.
 - Reproduce: slow machine (CDP CPU throttle 40), default bench, set the lens X to 1 or 2, look at the Bench panel.
 - Proposed: carry the surface's identity on `ev` as an ordinary field, or put `surf` back when a worker trace is adopted. Check the other readers of `ev.surf` (engines/beam-tree.js popRoundEv, core/mask.js); I did not show a wrong figure from them.
+- Seen again: 23 Dec 2026, F9E; adds that the Bench/Cavity tabs vanish on rotating the lens and come back on grouping.
 
 ## US-148: A beam splitter cube in front of a lens gives a Strehl ratio of 1.6
 - Status: open
@@ -1685,6 +1695,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the part of the beam outside the lens's 3.6 mm thickness goes on.
 - Reproduce: default bench, select the lens, press R, click the screen; compare Settings > Rays.
 - Proposed: share the beam at an edge as at a face.
+- Seen again: 23 Dec 2026, F10S.
 
 ## US-150: Changing a source's Field model leaves the bench's field, and its note, as they were
 - Status: open
@@ -1745,6 +1756,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: one mark for the bar, or a small one.
 - Reproduce: signed out, Parts > Draw.
 - Proposed: no chip on icon-only buttons; say it in the tooltip.
+- Seen again: 23 Dec 2026, F9E.
 
 ## US-156: Select all opens a panel over the parts selected
 - Status: open
@@ -1765,6 +1777,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: a group shown in the list or outlined when selected.
 - Reproduce: Ctrl+A, Ctrl+G.
 - Proposed: a mark in the list; name the Undo step "group".
+- Seen again: 23 Dec 2026, F9E, F10S; F9E adds that the Group button is not greyed with nothing selected.
 
 ## US-158: With every part suppressed the bench says it is empty
 - Status: open
@@ -1915,3 +1928,223 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 
 - Reproduce: 
 - Proposed: none.
+
+## US-175: A recording that holds the page between frames gives a 110 byte file, says "Saved", and Stop and Cancel do nothing
+- Status: open
+- Kind: bug, high
+- Area: src/io/video.js:239-244 (recordTime waits only when ahead of time) and :166 (live add() returns without yielding); :230 checks frames asked for, not the file
+- Found: visits G8S (GIF and WebM), E9S (110 byte WebM for a set time, possibly), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: once drawing a frame takes longer than 1/fps, the loop runs in microtasks only. Headless, WebM, set time 5 s, width 1920 at 2x, 60 fps: page frozen 13.6 s, the progress bar never painted, file 110 bytes, "Saved Untitled bench.webm (300 frames)". GIF 960 at 2x, 5 s: page frozen 10.4 s of 13.4 s, no bar, so no Stop; the dialog's close is not painted either, which is why G8S saw it sit there and pressed a dead Cancel (the GIF itself was right: 120 frames).
+- Expected: the bar counts, Stop answers at once, the file holds the frames, or an error is shown.
+- Reproduce: File > Export > Video or GIF, WebM, width 1920, scale 2x, 60 fps, 5 s, Record. ffprobe the file.
+- Proposed: give the browser a turn (await a frame, then a timeout) on every frame, whether behind or not. Check the blob before saving (see the next entry). G8S also wanted a way to discard: Stop keeps the partial clip, which the docs say ("Stop ends the recording and saves the frames recorded so far"), so that is the owner's choice.
+
+## US-176: A sweep or timed recording is saved empty or with a few of its frames, under "Saved (24 frames)"
+- Status: open
+- Kind: bug, high
+- Area: src/io/video.js:158-190 (mediaSink: requestFrame, wait 1/fps, pause, whether or not the frame has been taken), :230-234
+- Found: visits E9S (MP4 0 B, WebM 110 B twice), G8S (MP4 of 12 steps holds 11 frames over 1.29 s where 0.5 s was due), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: headed, E9S's set-up (sweep, width 640, 12 fps): MP4 0 bytes and WebM 110 bytes, twice each, toast "Saved ... (24 frames)"; other runs gave MP4 with 1 frame, a 2 s WebM with 2 or 5 of 24 frames. A 20 s WebM stopped at frame 228 held 14 frames (0.57 s), toast "229 frames, stopped early". Headless the same sweep records gave 24 of 24. So it needs this browser's slow drawing, but the program reports success for an empty file.
+- Expected: the file holds the frames counted, or the program says it could not and names a format that works (GIF worked every time).
+- Reproduce: headed Chromium with --use-angle=swiftshader on a loaded machine: sweep the fold mirror's angle, record as a frame a step, MP4, 640 px, 12 fps; ffprobe.
+- Proposed: at the least, refuse an empty or header-only blob and count the frames in the file. Properly: encode with WebCodecs VideoEncoder and give each frame its own timestamp, so no capture or pause timing is involved (needs a WebM/MP4 muxer: owner's call on a vendored library). Waiting two animation frames before pause() was tried and still gave 14 to 21 of 24 frames with wrong durations, so that is not enough.
+
+## US-177: Journal figure cuts off mirrors at the page's edge
+- Status: open
+- Kind: bug, high (the figure is unusable)
+- Area: src/ui/render.js:961-980 (bodyOutline gives a mirror, a screen and other flat parts a line, [[0,-r],[0,r]]); used by src/io/figure.js:103 (figBox) and render.js:1084 (names keeping off bodies)
+- Found: visits G7E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: Michelson (source -75,0; cube -25,0; mirrors 25,0 at 180 and -25,25 at 270; screen -25,-25 at 90). Journal defaults, 85 mm: Mirror 2 cut in half at the top. 174 mm, numbered with a key: Mirror 2 cut at the top and Mirror 1 at the right. Same as G7E's PDF. Without the key, Mirror 1's name widens the box and hides the fault.
+- Expected: every part whole.
+- Reproduce: the bench above, File > Export > Figure, Journal.
+- Proposed: give bodyOutline the drawn body's depth for mirrors, screens and the other flat parts.
+
+## US-178: Figure names and dimension figures lie over the parts
+- Status: open
+- Kind: bug, low
+- Area: src/ui/render.js:961-1090
+- Found: visits G7E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: technical drawing with "The parts' names": "Screen 1" is printed on the screen; "Mirror 2" and "Mirror 1" sit on the beam against the mirror faces. Presentation: "Screen 1" over the screen. The vertical "25" dimension runs along Mirror 1's body and its figure is printed over the mirror's edge (numbered and names versions alike).
+- Expected: names and dimensions clear of the bodies.
+- Reproduce: 
+- Proposed: the body outline fix; then check the dimension line's offset.
+
+## US-179: Removing a paused sweep's row leaves the swept value and takes away the way back
+- Status: open
+- Kind: bug, medium (the bench is changed without a word)
+- Area: src/ui/sweeps-window.js:175
+- Found: visits E10E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: laser wavelength sweep, play, pause at 526.73398 nm: the row shows "Back to 632.8, where the sweep began". Press its x: wavelength stays 526.73398 and the link goes. The part is still named "HeNe 633 nm".
+- Expected: removing the row puts the setting back to where the sweep began.
+- Reproduce: sweep a wavelength, play, pause, x.
+- Proposed: restore the sweep's start value before deleting it (Undo would then bring both back). See also "The fixes, met by people".
+
+## US-180: A tolerance study, scan or goal "Measured with: Rays" gives Gaussian-beam figures
+- Status: open
+- Kind: bug, medium
+- Area: src/ui/optimise.js:46-66 and :123 (the family "Rays" is the screen's statistics in whatever light model is on: engines/screen-stats.js gaussStats)
+- Found: visits E8E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: opening bench (Gaussian beams), Sweeps > Tolerance: tab "Rays" is selected, nominal 1.129 µm, lens and screen swing 24.08 µm, mirror 98.01 nm. These are the Gaussian figures (1.129 µm is half the beam radius 2.258 µm). With Settings > Rays the nominal is 33.88 µm (E8E's figure), 30 times more. Nothing in the study names the model. The wavefront metrics under the same tab say "not in this light model", which reads as if the others were rays.
+- Expected: the label says which model the numbers come from.
+- Reproduce: opening bench, sweep the lens's X, Sweeps > Tolerance > Sensitivity.
+- Proposed: rename the tab to what it is (for example "Spot and power") and print the light model in the result line; or trace rays for it. Which of those is a physics choice for the owner.
+
+## US-181: The Pro window says everything done in the apps needs only a free account
+- Status: open
+- Kind: bug, medium
+- Area: page.html:589
+- Found: visits G9D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: Get Pro (also from "Export everything"): "... make any number of share links. Everything done in the apps themselves needs only a free account." Data export, scripts, the optimiser and tolerancing are marked Pro and refused without it. The window never mentions them.
+- Expected: the window lists them.
+- Reproduce: 
+- Proposed: correct the paragraph (the wording is the owner's).
+
+## US-182: Exporting a lens to .zmx loses its design wavelength
+- Status: open
+- Kind: bug, medium (the file differs from the one imported)
+- Area: src/state/elements.js:667 (benchNms falls back to 633 with no source); src/io/zmx-export.js:270-275
+- Found: visits G10E (not noticed by the tester), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: import a file with WAVM 0.5876 and ENPD 20 (the lens keeps design 587.6); with no source on the bench, export: WAVM 0.633, ENPD 25.4, image distance 97.698 mm (the panel's BFL at 587.6 is 97.368). Radii, thickness, glass and diameter are kept. The docs say import keeps the primary wavelength as the lens's design wavelength, and export writes "the bench's wavelengths".
+- Expected: with no source, the lens's design wavelength.
+- Reproduce: 
+- Proposed: fall back to el.design before 633. ENPD: the lens keeps no aperture of the file's, so 25.4 follows from the model; keeping it is the owner's choice.
+
+## US-183: File submenus are cut off inside the menu between 601 and 760 px wide
+- Status: open
+- Kind: bug, medium
+- Area: style.css:2033 (.rt-bar .rt-menu gets overflow-y: auto below 760 px; the submenus are placed beside it, and open in place only below 600 px)
+- Found: visits F10S, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: at 640 px the File menu spans 134-409 px and Open recent, Import and Export are placed at 408-664, inside a box that scrolls (scroll width 465-529 against 273): nothing of them shows. At 800 px they show.
+- Expected: submenus readable.
+- Reproduce: 
+- Proposed: use the open-in-place rules (the 600 px block) up to 760 px too, and for coarse pointers up to 960 px.
+
+## US-184: The Sweeps table is wider than its dock when a part panel is open
+- Status: open
+- Kind: usability, low
+- Area: src/ui/sweeps-window.js (table) and style.css
+- Found: visits E10E, E12D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: 1400 px, Bench panel and a part's panel open: dock 740 px, table 795 px; the Position slider and its value are out of view behind a horizontal scrollbar. E12D's screens show the value cut ("-3.6(").
+- Expected: the row whole.
+- Reproduce: 
+- Proposed: narrow the Tolerance and Steps columns, or drop Tolerance from the Play tab below a width.
+
+## US-185: The scan's Setting box cuts the name before the setting
+- Status: open
+- Kind: usability, low
+- Area: src/ui (Scan tab form)
+- Found: visits E12D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: the closed box reads "f = 50 mm biconv" for both the lens's X and its thickness.
+- Expected: 
+- Reproduce: 
+- Proposed: a wider box, or the setting first.
+
+## US-186: A scan draws its line across steps that read nothing
+- Status: open
+- Kind: usability, low
+- Area: src/ui/optimise.js:493
+- Found: visits E12D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: lens X 0 to 40, 41 steps: caption "3 steps read nothing", curve drawn straight from x = 23 to 27.
+- Expected: a gap.
+- Reproduce: 
+- Proposed: moveTo after a missing step.
+
+## US-187: A lens moved into the mirror gives no warning and the focal figures vanish
+- Status: open
+- Kind: usability, low
+- Area: Bench panel; no check for overlapping parts
+- Found: visits E12D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: lens X = 25 (the fold mirror's place): beam segments 8 to 6, System focal length, BFD, f/number and NA rows disappear, no message.
+- Expected: 
+- Reproduce: 
+- Proposed: a line saying why there is no first-order figure. A collision warning is the owner's choice.
+
+## US-188: An export from an empty bench is saved without a word, and Data asks for a tick that cannot be made
+- Status: open
+- Kind: usability, low
+- Area: src/io/data-export.js; picture and figure exports
+- Found: visits G9D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: empty bench: PNG saved (23.7 kB), "Saved Untitled bench.png". Data: every kind (0) and greyed, message "Tick at least one kind of data.", Export everything enabled.
+- Expected: 
+- Reproduce: 
+- Proposed: say "Nothing on the bench to export" in Data.
+
+## US-189: Screen data is counted and ticked when there is neither a ray hit nor a field map
+- Status: open
+- Kind: usability, low
+- Area: src/engines/data-export.js (dataCounts)
+- Found: visits none (met while checking the data formats), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: Gaussian beams: "Screen data (1): each screen's ray hits, and its field map"; Export everything in CSV, JSON, Excel, NumPy and MATLAB holds no screen table, and the files do not say why.
+- Expected: 
+- Reproduce: 
+- Proposed: count 0 and say which light model gives them.
+
+## US-190: The SVG picture's signature runs off the right edge
+- Status: open
+- Kind: bug, low
+- Area: src/io/layout.js (text written left-anchored, fonts named and not embedded)
+- Found: visits none (met while checking the formats), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: File > Export > Picture, SVG, opened without Source Sans 3: "Made with JEKray · jeksys.n", cut at the 950 px edge. PDF and PNG are whole.
+- Expected: 
+- Reproduce: 
+- Proposed: write right-aligned text with text-anchor="end".
+
+## US-191: The video window does not say how long a sweep's clip will play
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, low
+- Area: src/io/video.js (vidFill's note)
+- Found: visits E9S, G8S, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: 0.5 Hz sweep, 24 steps, 24 fps: a 1 s clip of a 2 s cycle; the note says "24 steps a cycle" only.
+- Expected: 
+- Reproduce: 
+- Proposed: add "plays in 1 s" to the note. Defaulting the frame rate to the sweep's is the owner's choice.
+
+## US-192: Small ones in the export windows
+- Status: open
+- Kind: usability, low
+- Area: src/io/video.js (vidFill), src/ui/actions.js (safeFileName), title box
+- Found: visits G9D, G8S, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: frame count stays "120 frames" while Length reads 1, until the box loses focus (G9D); Return in the bench's title box leaves the cursor in it (G9D); a long name is cut at 80 characters leaving "somebody .png" (G9D); the Record list has no 3D view until it has been opened, though the window's text offers "The bench or the 3D view" (G8S; docs: "when it is open").
+- Expected: 
+- Reproduce: 
+- Proposed: update on input; blur on Return; trim after cutting; a greyed "3D view (open it first)".
+
+## US-193: Colours rows of a multi-selection print "default" under the Default button
+- Status: open
+- Kind: bug, low
+- Area: src/ui/panels.js:1100-1115
+- Found: visits E10E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: two parts selected, 1280 px: "default" and "Default" drawn over each other in Line colour and Fill colour.
+- Expected: 
+- Reproduce: 
+- Proposed: give the state word its own width.
+
+## US-194: The welcome window names palettes the switcher does not have
+- Status: open
+- Kind: bug, low
+- Area: src/ui/news.js:148
+- Found: visits F9E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: "its switcher changes the palette: free space, fibre, circuits, RF or drawing". The switcher offers Parts and Draw; JEKray no longer offers RF.
+- Expected: 
+- Reproduce: 
+- Proposed: reword.
+
+## US-195: A sweep of a group's Spin starts at 0 to 1 degree
+- Status: open
+- Kind: usability, low
+- Area: src/ui/sweeps.js:70-80 (spin is not in the spans; value 0 gives 0 to 1)
+- Found: visits E10E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: the sweep made is {min 0, max 1}.
+- Expected: 
+- Reproduce: 
+- Proposed: 0 to 360, as the panel's own help line says.
+
+## US-196: Other single-tester notes that do happen
+- Status: open
+- Kind: usability, low
+- Area: as named
+- Found: visits E10E, F9E, E8E, G9D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: degree of polarisation reads 1.667e-14% for an unpolarised source (E10E; round to 0 in the readout); Add, "half" finds only Waveplate, which arrives as a quarter wave (E10E); sweep rows name no bench tab (E10E; src/ui/sweeps-window.js:185); View's Side panel and Parts list items show a plus-like icon and no on/off state (F9E); Sensitivity and Monte Carlo buttons at y 1067 in a 985 px viewport, below the fold, and a tolerance is added only by the part's wave button (E8E); EFL reads "100 mm" beside a Focal length box of 100.005 mm, which is rounding (E8E's batch, G10E).
+- Expected: 
+- Reproduce: 
+- Proposed: one line each.

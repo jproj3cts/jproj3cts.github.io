@@ -11283,6 +11283,22 @@ const TESTS = [
     },
   },
   {
+    name: 'Export data opens before the plots\u2019 light is worked out, and says what it is waiting for',
+    why: 'the diffraction at each screen was worked out inside the click, so the menu looked dead for as long as it took (1 when the window is open, saying so, with nothing begun)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), dlg = d.getElementById('dataDialog'), said = () => d.getElementById('dataKinds').textContent;
+      J.load(bench('dwait', [src({ name: 'HeNe', x: -60, gauss: true, w0: 1, popN: 128 }), screen({ name: 'Screen', x: 60 })]));
+      d.getElementById('btnExportData').click();
+      const open = dlg.open, begun = !!d.querySelector('.rt-dataprobe'), waits = /being worked out/.test(said());
+      for (let i = 0; i < 400 && /counting/.test(said()); i++) await new Promise(r => setTimeout(r, 25));
+      const done = !/being worked out|counting/.test(said()) && /Plots \(\d/.test(said());
+      dlg.close();
+      if (!(open && !begun && waits && done)) console.log('data dialog', JSON.stringify({ open, begun, waits, done, said: said() }));
+      return open && !begun && waits && done ? 1 : 0;
+    },
+  },
+  {
     name: 'Export data names what Sweep results holds, a scan among it, and says when its counts are of every tab',
     why: 'one sweep and one scan read “Sweep results (2)” with nothing about a scan, and an empty tab in front showed the other tab’s counts unexplained',
     want: 1, tol: 0, unit: '',

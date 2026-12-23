@@ -174,7 +174,7 @@ export function wireDataExport() {
       lab.className = 'rt-check';
       lab.innerHTML = '<input type="checkbox" value="' + k + '"> <span class="rt-dk"><b></b><i></i></span>';
       lab.querySelector('b').textContent = label + (n === null ? ' (counting…)' : ' (' + n + ')');
-      lab.querySelector('i').textContent = ': ' + ((k === 'sweeps' && sweepsHeld()) || DATA_HINT[k]);
+      lab.querySelector('i').textContent = ': ' + (n === null ? 'the light at each part is being worked out for them. On a fine field that can take a while, and nothing here answers until it is done' : (k === 'sweeps' && sweepsHeld()) || DATA_HINT[k]);
       const cb = lab.querySelector('input');
       cb.checked = kept.kinds ? kept.kinds.includes(k) : k === 'readouts';
       if (n === 0) { cb.checked = false; cb.disabled = true; lab.classList.add('off'); }
@@ -194,7 +194,8 @@ export function wireDataExport() {
     noteRoom();
     const first = list.querySelector('input:checked') || list.querySelector('input:not(:disabled)');
     if (first) first.focus();
-    plotsData().then(P => { counts.plots = P.items.length; if (dlg.open) { const was = kindsNow(); fill(); for (const cb of list.querySelectorAll('input')) if (was.includes(cb.value) && !cb.disabled) cb.checked = true; say(); } })
+    // (the window on show first: working the plots' light out holds the page while it is done)
+    nextFrame().then(() => new Promise(r => setTimeout(r, 0))).then(() => dlg.open ? plotsData() : { items: [] }).then(P => { counts.plots = P.items.length; if (dlg.open) { const was = kindsNow(); fill(); for (const cb of list.querySelectorAll('input')) if (was.includes(cb.value) && !cb.disabled) cb.checked = true; say(); } })
       .catch(() => { counts.plots = 0; if (dlg.open) fill(); });
   });
   const busy = async (b, fn) => { const t = b.textContent; b.disabled = true; b.textContent = 'Exporting…'; try { const name = await fn(); if (name) dlg.close(); } finally { b.disabled = false; b.textContent = t; say(); } };

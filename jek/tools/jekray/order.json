@@ -95,6 +95,7 @@
   "core/mirror-coat.js",
   "core/part-make.js",
   "state/elements.js",
+  "state/slim.js",
   "state/tabs.js",
   "core/geometry.js",
   "core/stl.js",

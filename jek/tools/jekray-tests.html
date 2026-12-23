@@ -6356,6 +6356,18 @@ const TESTS = [
     run: J => { J.load(JSON.parse(getDemo('levitated-trap'))); J.select('Particle at the focus', 'trap'); J.pin('Particle at the focus'); J.select('Collimator B');
       const r = J.shareUiRoundTrip(); return r.same && r.after.pins.length === 1 && r.after.views[r.after.pins[0]].screenTab === 'trap' ? 1 : 0; },
   },
+  {
+    name: 'and with the light model, accuracy, boxes, names and look it was sent with',
+    why: 'a bench in the diffracted field, logarithmic, Fine, on imperial hardware, its floor set by hand, its names 20 px, no grid holes, two parts in a box and a polarisation-maintaining fibre: the same after a link (1), as is the light in Rays (1)',
+    want: 2, tol: 0, unit: ' of 2',
+    run: J => {
+      const b = Object.assign(fnet([fc('laser', 'L', { power: 1 }), fc('pd', 'P')], [['L', 0, 'P', 0]]), { light: { envelope: false, field: true, scale: 'log' }, accuracy: 'fine', hardware: 'imperial', minPower: 2, floorSet: true, labelFixed: true, labelPx: 20, style: { holes: false } });
+      Object.assign(b.fibres[0], { ftype: 'pm', key: 10 });
+      b.elements.push({ type: 'source', id: 'bs', name: 'S', x: -40, y: -60, angle: 0 }, { type: 'screen', id: 'bc', name: 'C', x: 0, y: -60, angle: 180 });
+      b.boxes = [{ id: 'bx', name: 'Box', members: ['bs', 'bc'], collapsed: false, angle: 0, floor: 0 }];
+      return [b, Object.assign({}, b, { light: { rays: true, envelope: false, field: false } })].reduce((n, x) => { J.load(x); const r = J.shareRoundTrip(), d = JSON.parse(r.after); return n + (r.same && d.boxes.length === 1 && d.light.rays === !!x.light.rays && d.fibres[0].ftype === 'pm' ? 1 : 0); }, 0);
+    },
+  },
   { group: 'Short pulses' },
   {
     name: 'N-BK7 adds its group-delay dispersion',

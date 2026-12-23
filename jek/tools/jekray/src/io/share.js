@@ -1,6 +1,7 @@
-import { EMBED, FORMAT, LOCKED, PAGE_QUERY, VERSION } from '../core/constants.js';
+import { EMBED, LOCKED, PAGE_QUERY } from '../core/constants.js';
 import { history, project, selectOne, selectedId } from '../state/project.js';
-import { getEl, normElementBase, serialize } from '../state/elements.js';
+import { getEl, serialize } from '../state/elements.js';
+import { slimBench } from '../state/slim.js';
 import { traceScene } from '../engines/trace.js';
 import { requestRender } from '../ui/render.js';
 import { allSweeps, pauseAll, playAll, playing } from '../ui/sweeps.js';
@@ -63,50 +64,9 @@ export function applyUi(ui) {
     if (sc.page > 0) window.scrollTo(0, sc.page);
   });
 }
+/* the bench less what is its default (state/slim.js), and its panels as they are */
 export function shareData() {
-  const d = serialize(), multi = d.benches.length > 1;
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const els = d.elements.map(e => {
-    const def = normElementBase(e.type === 'fcomp' ? { type: 'fcomp', kind: e.kind, name: 'x' } : { type: e.type, name: 'x' }) || {};
-    const o = { type: e.type };
-    if (e.kind) o.kind = e.kind;
-    Object.assign(o, { id: e.id, name: e.name, x: e.x, y: e.y });
-    if (e.angle) o.angle = e.angle;
-    if (multi) o.bench = e.bench;
-    for (const [k, v] of Object.entries(e)) {
-      if (k in o || k === 'bench' || v === undefined) continue;
-      if (k === 'colour' && e.colourAuto !== false) continue;          // follows the wavelength
-      if (k === 'sweeps') { if (Object.keys(v).length) o.sweeps = v; continue; }
-      if (!same(def[k], v)) o[k] = v;
-    }
-    return o;
-  });
-  const out = { format: FORMAT, version: VERSION, name: d.name };
-  if (d.notes) out.notes = d.notes;
-  out.view = { cx: +d.view.cx.toPrecision(8), cy: +d.view.cy.toPrecision(8), scale: +d.view.scale.toPrecision(6) };
-  if (d.snap !== 1) out.snap = d.snap;
-  if (d.maxBounces !== 200) out.maxBounces = d.maxBounces;
-  if (d.minPower !== 0.1) out.minPower = d.minPower;
-  if (d.ghosts) out.ghosts = true;
-  if (d.library.length) out.library = d.library;
-  if (Object.keys(d.cavityLock).length) out.cavityLock = d.cavityLock;
-  if (multi) { out.benches = d.benches.map(b => ({ id: b.id, name: b.name, view: b.view })); out.tab = d.tab; }
-  out.elements = els;
-  if (d.fibres.length) out.fibres = d.fibres.map(F => {
-    // a wire is its ends (ELEC hook); a waveguide keeps its settings (PIC hook)
-    if (F.wire) return Object.assign({ id: F.id, a: F.a, b: F.b, wire: true }, F.path && F.path.length ? { path: F.path } : {});
-    const o = { id: F.id, a: F.a, b: F.b, len: F.len };
-    if (F.wg) o.wg = F.wg;
-    if (F.loss !== 0.2) o.loss = F.loss;
-    if (F.path && F.path.length) o.path = F.path;
-    if (F.ta !== null && F.ta !== undefined) o.ta = F.ta;
-    if (F.tb !== null && F.tb !== undefined) o.tb = F.tb;
-    return o;
-  });
-  if (d.measures.length) out.measures = d.measures;
-  // the assemblies the parts make, with their designs (a lens design, an RF system and its conditions)
-  if (d.assemblies && d.assemblies.length) out.assemblies = d.assemblies;
-  if (d.mates && d.mates.length) out.mates = d.mates;                 // parts' faces held together
+  const out = slimBench(serialize());
   const ui = uiState();
   // only what is set: nothing selected, pinned, scrolled or in 3D leaves it out
   const U = {};

@@ -872,6 +872,7 @@ export const scatCache = new Map();
    stepped back and forth, an Undo) finds its answer at once. A trap found apart is kept the same way, by the
    particle's key without its scattering settings. */
 export const SCAT_KEEP = 64, SCAT_BYTES = 96e6;
+const TRAP_KEEP = 1024;                                    // traps kept, a few numbers each: a sweep's every step with room over
 export const scatKept = stepMaps.scat, trapKept = new Map();
 const sizeOf = S => { let b = 2000; const walk = (o, d) => { if (!o || typeof o !== 'object' || d > 4) return; if (ArrayBuffer.isView(o)) { b += o.byteLength; return; } for (const v of Array.isArray(o) ? o : Object.values(o)) walk(v, d + 1); }; walk(S, 0); return b; };
 /* (in the sweeps' one store, engines/sweep-store.js: a sweep's steps' answers are kept with their steps, however many;
@@ -881,7 +882,7 @@ function keepKept(key, S, step) {
   stepKeep('scat', key, { S, bytes }, { bytes, step, loose: { count: SCAT_KEEP, bytes: SCAT_BYTES } });
 }
 export const trapKeyOf = key => key.slice(0, key.lastIndexOf('|scat'));
-export function trapKeep(tkey, T) { trapKept.delete(tkey); trapKept.set(tkey, T); while (trapKept.size > SCAT_KEEP) trapKept.delete(trapKept.keys().next().value); }
+export function trapKeep(tkey, T) { trapKept.delete(tkey); trapKept.set(tkey, T); while (trapKept.size > TRAP_KEEP) trapKept.delete(trapKept.keys().next().value); }
 /* An answer taken into the cache. The bench's trace launches a Particle part's scattered light from the answer kept
    for it, so the trace's key counts the answers taken (scatRevNow): a new one is a new trace (quiet: the trace taking it
    is the one that asked, so it needs no other). */

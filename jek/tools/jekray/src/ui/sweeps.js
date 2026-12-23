@@ -281,6 +281,7 @@ function plainRun(list) {
 function aheadPlain() {
   const list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
   const n = plainRun(list);
+  scatWork.sweep = null;
   if (!n || !project.elements.some(e => e.type === 'particle')) return;
   // (it plays at once; the particles' scattered light is added when every step's is solved: scatLayerHeld)
   const run = particlesAhead(list, n, (e, p, i) => stepValue(e.sweeps[p], i, n, 1 / e.sweeps[p].freq), () => list.every(([e, p]) => getEl(e.id) && e.sweeps && e.sweeps[p] && playing.has(sweepKey(e, p))));
@@ -730,6 +731,7 @@ function commonPeriod(sws) {
 function renderSweepFrames(list, onDone) {
   const period = commonPeriod(list.map(([el, path]) => el.sweeps[path]));
   if (!period) {
+    scatWork.sweep = null;
     toast('These sweeps run at unrelated rates, so their field cannot be rendered ahead; it will be worked out live.', true);
     onDone();
     return;

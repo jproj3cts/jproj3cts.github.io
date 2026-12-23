@@ -18221,6 +18221,40 @@ const TESTS = [
     },
   },
   {
+    name: 'A particle’s Trap tab while a sweep plays: one steady line until every step’s trap is solved, then its figures at every step',
+    why: 'the page as a reader has it (workers on), in a frame of its own: a particle at a tight focus, the lens moved half a micrometre either way in 6 steps, the particle’s Trap tab open. Each step used to ask for its own trap as it came round, so the readout went between “Working out the trap…” and figures at every step. It must say one thing until the figures come, and once they have come never lose them',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:900px;height:600px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?layers';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.workersOk); i++) await wait(100);
+        const J = W.JEKray, said = () => { const b = W.document.querySelector('#panel .rt-readout'); return b ? b.innerText || b.textContent : ''; };
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+          { type: 'source', id: 'S', name: 'Laser', x: -25, y: 0, angle: 0, wavelength: 1064, power: 200, rays: 7, width: 8, gauss: true, w0: 1.5, popN: 128 },
+          { type: 'mask', id: 'L', name: 'Lens', x: -2, y: 0, angle: 0, length: 5.333, amp: '1', delay: '-(sqrt(r^2+4)-2)/lambda', sweeps: { y: { min: -0.0005, max: 0.0005, freq: 0.5, phase: 0, wave: 'triangle', steps: 6 } } },
+          { type: 'particle', id: 'P', name: 'Particle', x: 0, y: 0, angle: 90, trapMat: 'Fused silica', trapR: 100, trapMed: 'vacuum' }] });
+        J.select('Particle', 'trap'); await J.settled(30000);
+        J.sweepPlay('Lens', 'y'); await wait(300);
+        // (what it says, each time it changes: 'figures' or the words)
+        const seen = []; let since = 0;
+        for (const t0 = performance.now(); performance.now() - t0 < 90000; await wait(30)) {
+          const t = said(), s = /Frequencies/.test(t) ? 'figures' : t.slice(0, 60);
+          if (seen[seen.length - 1] !== s) seen.push(s);
+          if (s === 'figures' && J.layers().playing && !J.layers().rendering) { since = since || performance.now(); if (performance.now() - since > 5000) break; } else since = 0;
+        }
+        J.sweepPause();
+        const waits = seen.filter(s => s !== 'figures');
+        if (!(waits.length <= 1 && since)) throw new Error(JSON.stringify(seen.slice(0, 12)));
+        return 1;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'A photodiode’s Roll view while a sweep plays is its reading against the sweep’s own time: the level and each beat’s swing, a point a step',
     why: 'a 1 MHz beat on a photodiode (an AOM in one arm of a fibre Mach–Zehnder), the laser’s power swept from 0.5 to 1.5 mW over 8 steps at 1 Hz. In Roll the scope’s auto span is three beat periods of the real clock, across which a sweep moves nothing: the plot stood empty of it. While a sweep plays, Roll is drawn on the sweeps’ clock: read over a little more than a cycle, its rows are times within the last cycle (1 s) of that clock, rising, one for each step shown, the level following the power (the largest about three times the smallest) and the 1 MHz swing in a column of its own, following it too. Paused, Roll is the real clock’s again. 1 when all hold',
     want: 1, tol: 0, unit: '',

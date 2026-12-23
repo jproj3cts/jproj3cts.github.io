@@ -11,7 +11,7 @@ import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
 import { popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
-import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep } from '../engines/scatter.js';
+import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep, trapKeep, trapKept, trapKeyOf } from '../engines/scatter.js';
 import { detectorField, faceFieldJob } from '../engines/pd-cavity.js';
 import { detLevels } from '../engines/elec.js';
 import { cavLoadKey, setCavExperimental } from '../engines/scatter-cavity.js';
@@ -224,8 +224,11 @@ export function workerMain() {
       if (args.sets && args.sets.length) { for (const [eid, path, v] of args.sets) { const el = getEl(eid); if (el) setParam(el, path, v); } traceScene(); dirty = true; }
       const el = getEl(args.id), J = el && scatterPrep(el);
       if (!J) { self.postMessage({ id, ok: true, out: { key: null, S: null } }); return; }
+      // (a trap this worker has solved before, a step come back to: sent again as it is)
+      const tk = trapKeyOf(J.key);
+      if (kind === 'trap' && trapKept.has(tk)) { self.postMessage({ id, ok: true, out: { key: J.key, T: trapKept.get(tk) } }); return; }
       const R = popRun(lastTrace.beams, J.srcs, { keep: J.keep, bare: true });
-      if (kind === 'trap') { self.postMessage({ id, ok: true, out: { key: J.key, T: particleTrapRaw(el, R) } }); return; }
+      if (kind === 'trap') { const T = particleTrapRaw(el, R); trapKeep(tk, T); self.postMessage({ id, ok: true, out: { key: J.key, T } }); return; }
       // (an answer this worker has worked out before, a state come back to: sent again as it is)
       // (a sweep's step solved ahead on a bench slow to trace: the step traced again here with its answer, and sent with it)
       const traced = () => { if (!args.trace) return null; setLastTraceKey(null); traceScene(); return stepTrace(); };

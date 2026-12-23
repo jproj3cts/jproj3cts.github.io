@@ -4140,6 +4140,26 @@ const TESTS = [
     },
   },
   {
+    name: 'A Tolerance ± typed on Play, and a range changed there, show on the Tolerance tab opened before',
+    why: 'its box stayed empty while the study used the value typed',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), tab = t => d.querySelector('[data-swtab="' + t + '"]').click(), box = () => d.querySelector('#tolVars .rt-tolpm');
+      J.load(bench('swtol', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.25, phase: 0, wave: 'sine' } }, x: 20 }), screen({ name: 'Screen', x: 80 })]));
+      d.getElementById('btnTol').click(); await wait(30);
+      const first = box().value === '' && box().placeholder === '10 to 30';
+      tab('play'); await wait(30);
+      const put = (label, v) => { const n = d.querySelector('#swPlayList input[aria-label*="' + label + '"]'); n.value = v; n.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); };
+      put('tolerance', '0.3'); put(': to', '40'); tab('tol'); await wait(30);
+      const then = box().value === '0.3' && box().placeholder === '10 to 40';
+      J.undo(); J.undo(); await wait(30);
+      const back = box().value === '';
+      d.getElementById('sweepsClose').click();
+      if (!(first && then && back)) console.log('tol box', { first, then, back, v: box().value, p: box().placeholder });
+      return first && then && back ? 1 : 0;
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',

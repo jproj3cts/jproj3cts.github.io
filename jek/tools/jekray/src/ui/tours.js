@@ -384,6 +384,7 @@ export function wireTours() {
     const famBox = document.getElementById('tolFam');
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
     // each swept setting: ticked, and its spread, ± about where it is (blank: its From–To range)
+    SW_SYNC.tol = () => { for (const pm of varsBox.querySelectorAll('.rt-tolpm')) pm._show(); };
     SW_GATE.tol = () => designPro('tolerance the bench');
     SW_FILL.tol = () => {
       varsBox.replaceChildren();
@@ -398,6 +399,8 @@ export function wireTours() {
           if (pm.value.trim() && v > 0 && isFinite(v)) sw.tol = v; else { delete sw.tol; pm.value = ''; }
           changed(false);
         });
+        // (typed on Play, or its range changed there: the same here)
+        pm._show = () => { if (document.activeElement === pm) return; pm.value = sw.tol > 0 ? String(sw.tol) : ''; pm.placeholder = (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)); };
         varsBox.append(h('label', null, cb, name, h('span', { class: 'r' }, '\u00b1 ', pm)));
       }
       fillTargets(targetSel);

@@ -398,9 +398,10 @@ export function diffractionSection(el, more) {
       : 'A round field, so these are the full two-dimensional figures. Its polarisation is the same across the beam; choose \u201cAlways 2D\u201d on the source to follow polarisation point by point.');
     if (D.fan) notes.push('The source is a ray fan, taken as a uniform pupil.');
     if (D.lasers > 1 && D.laser) notes.push('Light from ' + D.lasers + ' lasers arrives here, each weighed by its power: the map and figures are per unit power of ' + D.laser.name + ' (' + (+D.laser.mW.toPrecision(4)) + ' mW), the strongest here, the others in proportion to theirs.');
-    if (D.arrivals > 1) notes.push(D.arrivals + ' beams arrive here. ' + (D.coherent
-      ? 'Those from the same launch add as fields, with their phases, so the map shows their interference' + (D.launches > 1 ? '; separate launches (another source, wavelength or an unpolarised beam\u2019s other half) add as intensities' : '') + '. The profiles, Strehl ratio and MTF are for the strongest beam alone.'
-      : 'They come from separate launches, so the map adds their intensities; the figures are for the strongest.'));
+    if (D.unpol) notes.push(D.unpol + ' is unpolarised: its light arrives as two halves, s and p, of half its power each, which do not interfere. The map, the peak irradiance and the power arriving count both; the profiles, widths, Strehl ratio and MTF are read from one of them.');
+    else if (D.arrivals > 1) notes.push(D.arrivals + ' beams arrive here. ' + (D.coherent
+      ? 'Those from the same launch add as fields, with their phases, so the map shows their interference' + (D.launches > 1 ? '; separate launches (another source, wavelength or an unpolarised beam\u2019s other half) add as intensities' : '') + '. The peak irradiance counts them all; the profiles, Strehl ratio and MTF are for the strongest beam alone.'
+      : 'They come from separate launches, so the map adds their intensities. The peak irradiance and the power arriving count them all; the profiles, widths, Strehl ratio and MTF are for the strongest.'));
     if (D.fine) notes.push('Some fringes here are finer than three map pixels, so the map can alias them: the powers stay right, the picture may not.');
     if (D.tilt > 1) notes.push('The screen is tilted ' + (+D.tilt.toPrecision(3)) + '\u00b0 to the beam: the map is the beam\u2019s cross-section projected onto it, without the extra spread along the tilt.');
     if (el.type === 'mirror') notes.push('The field is the light arriving, on the plane where it meets the mirror: before it reflects, and without the mirror\u2019s curvature.');

@@ -152,3 +152,10 @@ test('the peak irradiance is all the light’s at the brightest point, whatever 
   bench({ ...S, pol: 'p' }, [{ ...S, id: 'S2', name: 'S2', pol: 'p', wavelength: 632.801 }]);
   near(peak() / one, 2, 4e-3, 'a second laser of the same power, per unit of the first’s');
 });
+
+test('the diffraction figures know one unpolarised source’s two halves from two beams', () => {
+  const D = (...src) => { load([...src, LENS, SCREEN], FIELD); return diffraction(byId('D')); };
+  assert.equal(D(SRC).unpol, 'S');
+  assert.equal(D({ ...SRC, pol: 'p' }).unpol, undefined);
+  assert.equal(D({ ...SRC, pol: 'p' }, { ...SRC, id: 'S2', name: 'S2', pol: 's' }).unpol, undefined, 'two sources are two sources');
+});

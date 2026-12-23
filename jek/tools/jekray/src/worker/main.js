@@ -4,7 +4,7 @@ import { lastTrace, lastTraceMs, setLastTraceKey, surfsNoted, traceKeepable, tra
 import { setParam } from '../state/params.js';
 import { modAbsorb } from '../engines/mods.js';
 import { popLeg } from '../engines/field.js';
-import { cavSolved, findCavities } from '../engines/cavity.js';
+import { cavNone, cavSolved, findCavities } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
 import { fieldSlim, legAlong, popCoarseHit, popGridMax, popKeyOf, popPerFor, popRun, popRunCard, popSources, setPopCoarse } from '../engines/beam-tree.js';
 import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
@@ -112,7 +112,8 @@ export function workerMain() {
         out = { mw: detLevels(args.states) };
       } else if (kind === 'cavity') {
         popRun(lastTrace.beams, allSources(), {});
-        out = true;                                      // (done: the cavities it solved come with it, as cav; none may be)
+        // (done: the cavities it solved come with it, as cav; none may be, and why not for those)
+        out = { none: [...cavNone].filter(([, v]) => v.trace === lastTrace).map(([k, v]) => [k, v.why]) };
       } else if (kind === 'step') {
         // a sweep's step for the render pool: the swept values set as the page sets them, then its fields
         for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }

@@ -14,7 +14,7 @@ import { fieldWasm } from './field-wasm.js';
 import { fieldGpu, fieldGpuMaxN, gpuBegin, gpuCuts, gpuEnd, gpuFillAsk, gpuLaunch, gpuReads, gpuUp, gpuWaited } from './field-gpu.js';
 import { lastTrace, zOf } from './trace.js';
 import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
-import { cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
+import { cavNone, cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
 import { FILL_FULL, cardPre, field2Fill, fillFrom, field2Vector, popGaussAxes, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
 import { popSliceDraw, popSlices, popSlicesAhead } from './volume.js';
 import { fanShape, popFan2, popFanRound } from './diffraction.js';
@@ -555,6 +555,8 @@ export function* popRunGen(beams, srcs, opts = {}) {
     yield* runJob(job, sent);
     todo.push(...sent);
   }
+  // a loop the run never came to: why, for its card (engines/cavity.js cavNone)
+  if (!opts.paraxial && !opts.keep) for (const L of loops) if (!notes.cavities.includes(L.canon)) cavNone.set(L.canon, { trace: lastTrace, why: truncated ? 'many' : 'faint' });
   if (opts.draw) {
     // branches that run together add as fields, so they are drawn as one
     const items = popGroups(segs);

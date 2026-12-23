@@ -262,7 +262,7 @@ Fibre tips and photodiodes read the same arriving field: a fibre by its overlap 
 
 ## Cavities
 
-A cavity is found from the light's own path. Along the reference ray's branches, the events are listed (which surface, reflected or transmitted, from which side). A loop is the shortest run of them that repeats twice. Each loop gets its own axis, the ray that closes on itself, and round-trip matrices in and out of the plane, $$\begin{pmatrix} A & B \\ C & D \end{pmatrix}$$. The cavity is stable when $$\left\lvert \tfrac{A + D}{2}\right\rvert  \le 1$$. Its mode is the beam that reproduces itself, $$q = (Aq + B)/(Cq + D)$$. Its free spectral range is $$c / L_\text{rt}$$ for a round-trip optical path $$L_\text{rt}$$.
+A cavity is found from the light's own path. Along the reference ray's branches, the events are listed (which surface, reflected or transmitted, from which side). A loop is the shortest run of them that repeats twice. One inside a single lens, window or prism that keeps less than half its light each time round is a ghost, followed as such and not as a cavity. Each loop gets its own axis, the ray that closes on itself, and round-trip matrices in and out of the plane, $$\begin{pmatrix} A & B \\ C & D \end{pmatrix}$$. The cavity is stable when $$\left\lvert \tfrac{A + D}{2}\right\rvert  \le 1$$. Its mode is the beam that reproduces itself, $$q = (Aq + B)/(Cq + D)$$. Its free spectral range is $$c / L_\text{rt}$$ for a round-trip optical path $$L_\text{rt}$$.
 
 The field engine solves the steady state rather than adding round trips one by one. With $$T$$ the round trip as one linear operator on one grid, and $$b$$ the injected field, the circulating field satisfies
 

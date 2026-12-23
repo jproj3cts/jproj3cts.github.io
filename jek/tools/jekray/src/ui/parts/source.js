@@ -58,13 +58,15 @@ function drawLamp(el, sel) {
 /* a light's more wavelengths, for white light: typed, beside a list of the usual sets (each fires the same rays) */
 const WL_SETS = [['', 'None'], ['486.1,656.3', 'F and C lines'], ['450,550,650', 'Visible (3)'], ['1530,1565', 'Telecom C-band']];
 const wlRows = el => {
-  const cur = el.lines.join(','), known = WL_SETS.some(q => q[0] === cur);
+  const now = () => { const cur = el.lines.join(','); return WL_SETS.some(q => q[0] === cur) ? cur : 'custom'; };
   return [
     { name: 'More wavelengths', text: () => el.lines.join(', '), placeholder: 'nm, as 486, 656', set: v => {
       const a = v.split(/[,;\s]+/).filter(Boolean).map(Number);
       if (a.every(q => isFinite(q) && q >= 100 && q <= 20000)) el.lines = a.slice(0, 12);
     }, title: 'Wavelengths besides the first (nm), comma separated: each fires the same rays, so chromatic focal shift and lateral colour show directly' },
-    { name: 'Or a set', choose: known ? WL_SETS : [['custom', 'Typed'], ...WL_SETS], get: () => (known ? cur : 'custom'), set: v => { if (v !== 'custom') el.lines = v ? v.split(',').map(Number) : []; } }];
+    { name: 'Or a set', choose: WL_SETS, get: now, set: v => { if (v !== 'custom') el.lines = v ? v.split(',').map(Number) : []; },
+      // (kept to what is typed above it: Typed is in the list only while it is so)
+      row: r => { const s = r.querySelector('select'), typed = h('option', { value: 'custom' }, 'Typed'); bindSync(s, () => { const v = now(); if (v === 'custom') s.prepend(typed); else typed.remove(); s.value = v; }); } }];
 };
 /* which way a lamp shines: every way (a bulb with a shape and size) or round the bench plane only (a point, quick); the
    change gives it the other's own rays and size, as a new one has */

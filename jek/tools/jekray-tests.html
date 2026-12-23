@@ -18751,6 +18751,20 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'Or a set says Typed as other wavelengths are typed, and the set again once they are its own',
+    why: 'it went on reading F and C lines until the source was picked again',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Src', x: 0, y: 0, angle: 0, wavelength: 587.6, lines: [486.1, 656.3] }] }); J.select('Src'); await frames(3);
+      const field = t => { const l = [...D.querySelectorAll('#panel label')].find(x => x.textContent === t); return l && D.getElementById(l.htmlFor); }, says = () => { const s = field('Or a set'); return s.options[s.selectedIndex] && s.options[s.selectedIndex].textContent; };
+      const type = async v => { const t = field('More wavelengths'); t.focus(); t.value = v; t.dispatchEvent(new W.Event('input', { bubbles: true })); await frames(3); return says(); };
+      const got = [says(), await type('450, 500, 550, 600'), await type('450, 550, 650'), await type('')], ok = got.join('|') === 'F and C lines|Typed|Visible (3)|None';
+      if (!ok) console.log('or a set', got.join('|'));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

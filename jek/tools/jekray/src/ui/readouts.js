@@ -160,6 +160,28 @@ function centroidPlace(el, u) {
   const [x, y] = toWorld(frame(el), 0, u), mm = v => String(+v.toFixed(4) || 0);
   return [['Centroid on the bench', 'X ' + mm(x) + ', Y ' + mm(y) + ' mm']];
 }
+/* the beams through a vapour cell as its readout lists them: an unpolarised source's two halves, one beam in place,
+   direction, width and frequency, as the one beam they are, with the intensity of both; each named by its source and,
+   where a source's light crosses more than once, by the part it came from (a pump and a probe) */
+function cellCrossings(list) {
+  const out = [], near = (a, b, r) => Math.abs(a - b) <= r * Math.max(1e-9, Math.abs(a), Math.abs(b)), B = lastTrace.beams || [];
+  for (const b of list) {
+    const q = out.find(o => o.src === b.src && o.nu === b.nu && near(o.w, b.w, 1e-6) && Math.abs(o.ly - b.ly) < 1e-6 && Math.hypot(o.dir[0] - b.dir[0], o.dir[1] - b.dir[1]) < 1e-9
+      && o.one && !!o.pol !== !!(B[b.seg] || {}).pol);
+    if (q) { q.I += b.I; q.one = false; continue; }
+    let S = B[b.seg];                          // (the stretch that met the cell; the one before it ended on the part it left)
+    while (S && B[S.parent] && B[S.parent].endEl === b.id) S = B[S.parent];
+    const from = S && B[S.parent] ? getEl(B[S.parent].endEl) : null;
+    out.push(Object.assign({}, b, { one: true, pol: (B[b.seg] || {}).pol, from: from ? from.name : '' }));
+  }
+  const names = new Map(), srcs = new Set(out.map(o => o.src)).size;
+  for (const o of out) {
+    const s = getEl(o.src) ? getEl(o.src).name : 'Beam', many = out.filter(x => x.src === o.src).length > 1;
+    const n = many && o.from ? (srcs > 1 ? s + ' from ' : 'From ') + o.from : s, k = (names.get(n) || 0) + 1;
+    names.set(n, k); o.nm = n + (k > 1 ? ' (' + k + ')' : '');
+  }
+  return out;
+}
 function updateReadoutsIn(container, el) {
   const box = container.querySelector('[data-readout]');
   if (!box) return;
@@ -340,8 +362,8 @@ function updateReadoutsIn(container, el) {
     parts = [rows, (el.roll || el.tip ? 'Rays entering the crystal split along its own two polarisations, turned with its ' + (el.roll && el.tip ? 'tip and roll' : el.roll ? 'roll' : 'tip') + ' (rolled 90\u00b0, s and p swap)' : 'Rays entering the crystal split into s and p') + ', each with its own index. Dispersion of ' + C.name + ' from its Sellmeier equations.'];
   } else if (el.type === 'cell') {
     const C = cellInfo(el), rows = [];        // (the vapour's own figures, which follow from its settings alone, are rows among them: ui/parts/cell.js)
-    C.beams.slice(0, 4).forEach(b => {
-      const nm = getEl(b.src) ? getEl(b.src).name : 'Beam', at = (b.nu - C.nu0 >= 0 ? '+' : '') + fmtHz(b.nu - C.nu0) + ' from centre: ', tail = (+(b.I / 10).toPrecision(3)) + ' mW/cm\u00b2 at its centre, w ' + fmtLen(b.w);
+    cellCrossings(C.beams).slice(0, 4).forEach(b => {
+      const nm = b.nm, at = (b.nu - C.nu0 >= 0 ? '+' : '') + fmtHz(b.nu - C.nu0) + ' from centre: ', tail = (+(b.I / 10).toPrecision(3)) + ' mW/cm\u00b2 at its centre, w ' + fmtLen(b.w);
       if (cellPolar(el)) {
         // each hand of circular light on its own
         const [P, M] = [1, -1].map(q => evalPlan(cellPlanFor(el, b.nu, b.dir, b.src, q, b.sec), b.ly, 0));

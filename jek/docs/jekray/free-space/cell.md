@@ -56,6 +56,10 @@ is diagonalised in the uncoupled basis $$\lvert m_I\, m_J\rangle$$, one block of
 
 Set the source's wavelength to the line in vacuum nanometres: Rb D2 780.24 nm, Cs D2 852.35 nm.
 
+## Readouts
+
+Its panel lists each beam that crosses it: the frequency from the line's centre, the share through on the beam's axis, the optical depth, the intensity at the beam's centre and its radius. A laser that crosses more than once, as a pump and a probe do, has each crossing named by the part it came from. An unpolarised source's two halves are one beam in the list, with the intensity of both.
+
 ## Assumptions
 
 <div class="dx-warn" markdown="1">

@@ -19345,6 +19345,21 @@ const TESTS = [
     },
   },
   {
+    name: 'A vapour cell’s Readout takes an unpolarised beam’s two halves as one, and names a beam by the part it came from',
+    why: 'a pump and a probe of one laser gave four blocks all headed by the laser’s name, each half’s figures twice',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), frames = async (n = 4) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, wavelength: 780.241, power: 1, width: 2, divergence: 0, w0: 1, pol: 'unpolarised' }, { type: 'cell', id: 'C', name: 'Cell', x: 0, y: 0, angle: 0, atom: 'Rb', line: 'D2' }, { type: 'mirror', id: 'M', name: 'Back mirror', x: 100, y: 0, angle: 180, diameter: 25.4, reflect: 50 }] });
+      J.select('Cell'); await frames();
+      const rows = [...D.querySelectorAll('#panel [data-readout] dt')].map(x => [x.textContent, x.nextElementSibling.textContent]), at = rows.filter(r => /intensity/.test(r[0])), n = J.cellBeams('Cell').length;
+      const I = J.cellBeams('Cell').filter(b => b.dir[0] > 0).reduce((a, b) => a + b.I / 10, 0);
+      const ok = n === 4 && at.length === 2 && at.some(r => /^Laser:/.test(r[0])) && at.some(r => /^From Back mirror:/.test(r[0])) && Math.abs(parseFloat(at[0][1]) / I - 1) < 6e-3;
+      if (!ok) console.log('cell rows', n, I, JSON.stringify(rows));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The Bench list’s square beside a source follows its colour as one is picked, and as its wavelength changes',
     why: 'it stayed at the old colour until something else drew the list again',
     want: 1, tol: 0, unit: ' (1 = as described)',

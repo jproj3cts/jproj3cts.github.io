@@ -70,6 +70,9 @@ const PICK = { ws: null, folder: null };
 export function pickCloudFile(opts = {}) {
   const kinds = opts.kinds || Object.keys(FILE_KINDS), tool = opts.tool || 'file';
   const places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [];
+  // (signed out for sure: the window with the ways in, as whatever else needs an account opens it)
+  const who = hooks.account();
+  if (!places.length && who.on && who.known && !who.signedIn) { hooks.exportSignIn('use the files in your cloud folders'); return Promise.resolve(null); }
   if (!places.length) { hooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
   const at = { ws: opts.ws || PICK.ws || (places.find(w => w.kind === 'personal') || places[0]).id, folder: opts.ws ? opts.folder || null : PICK.folder };
   if (!places.some(w => w.id === at.ws)) Object.assign(at, { ws: places[0].id, folder: null });

@@ -481,7 +481,7 @@ function figFill() {
         s2.o[key] = v; figKeep(s2); figPreview();
       });
     }
-    opts.append(h('label', { class: 'rt-figrow' }, h('span', null, label), field));
+    opts.append(h('label', { class: 'rt-figrow' + (Array.isArray(choices) && choices.some(c => c[1].length > 24) ? ' long' : '') }, h('span', null, label), field));
   }
   figPreview();
 }

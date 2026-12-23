@@ -6,7 +6,7 @@ import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { requestRender } from './render.js';
-import { pauseAll } from './sweeps.js';
+import { pauseAll, restParts, sweepsCarry } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
 import { h } from './dom.js';
@@ -146,19 +146,23 @@ const meshOut = (k, v) => { if (k !== 'mesh' || !v || typeof v.data !== 'string'
 const WHOLE = ['name', 'uid', 'snap', 'maxBounces', 'ghosts', 'light', 'library', 'cavityLock', 'notes', 'labelMm', 'labelFixed', 'labelPx', 'style', 'mods'];
 const wholeOf = () => ({ set: Object.fromEntries(WHOLE.filter(k => project[k] !== undefined).map(k => [k, project[k]])), tab: project.tab, views: project.benches.map(b => [b.id, b.view]) });
 const isWhole = step => step.startsWith('{"whole":');
-export const snapshot = whole => {
+/* (a setting a sweep is moving is kept as it was before the sweep began; now: as it stands at this step, for what is
+   worked out from the bench on show) */
+export const snapshot = (whole, now) => {
   if (!history.length && !future.length) MESH_POOL.clear();          // (nothing to go back to: only this bench's own are wanted)
-  return JSON.stringify({ ...(whole === true ? { whole: wholeOf() } : {}), g: studiesOf(), boxes: project.boxes || [], e: allParts(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow)
+  return JSON.stringify({ ...(whole === true ? { whole: wholeOf() } : {}), g: studiesOf(), boxes: project.boxes || [], e: now ? allParts() : restParts(allParts()), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow)
 };
 
 function restore(str) {
   const S = JSON.parse(str), views = new Map(S.whole ? S.whole.views : project.benches.map(b => [b.id, b.view]));
   for (const e of S.e) if (e.mesh && typeof e.mesh.data === 'string' && e.mesh.data[0] === MESH_REF) { const d = MESH_POOL.get(e.mesh.data.slice(1)); if (d !== undefined) e.mesh.data = d; }
   if (S.g !== undefined) studiesFor(S.g);        // (back over New or Open: what was found on the other bench goes with it)
+  const was = S.whole ? [] : project.elements;
   project.boxes = S.boxes || [];
   project.elements = S.e;
   project.fibres = S.f || [];
   partitionParts(project);                 // the suppressed parts kept apart again (state/project.js)
+  sweepsCarry(was);
   project.measures = S.m || [];
   project.assemblies = S.a || [];
   project.mates = S.j || [];
@@ -259,9 +263,9 @@ export function dropStep(before, ahead) {
 
 export function undo() {
   if (!history.length) return;
-  pauseAll();
   const step = history.pop();
-  future.push(snapshot(isWhole(step)));
+  future.push(snapshot(isWhole(step)));          // (before the sweeps stop: what they move, as it was before them)
+  pauseAll();
   restore(step);
   if (selectedId && !getEl(selectedId)) selectOne(null);
   changed(true);
@@ -269,9 +273,9 @@ export function undo() {
 
 export function redo() {
   if (!future.length) return;
-  pauseAll();
   const step = future.pop();
   history.push(snapshot(isWhole(step)));
+  pauseAll();
   restore(step);
   if (selectedId && !getEl(selectedId)) selectOne(null);
   changed(true);

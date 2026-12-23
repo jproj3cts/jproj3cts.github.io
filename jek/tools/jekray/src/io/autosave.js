@@ -1,6 +1,6 @@
 import { EMBED, STORE_KEY, TEST_MODE, cloud, appStoreKey } from '../core/constants.js';
 import { allParts, project } from '../state/project.js';
-import { serialize } from '../state/elements.js';
+import { benchToSave } from '../ui/sweeps.js';
 import { setStatus } from '../ui/actions.js';
 import { cloudChanged, cloudNote, cloudOn } from './cloud.js';
 import { keepHere, workChanged } from '../ui/pro.js';
@@ -17,7 +17,7 @@ export function readSnaps() {
 }
 export function keepSnapshot(why, now) {
   if (TEST_MODE || EMBED || !project || !allParts().length || !keepHere()) return;
-  const list = readSnaps(), json = JSON.stringify(serialize());
+  const list = readSnaps(), json = JSON.stringify(benchToSave());
   if (list.length && list[0].json === json) return;
   if (!now && list.length && Date.now() - list[0].t < SNAP_EVERY) return;
   list.unshift({ t: Date.now(), why, name: project.name, n: project.elements.length, json });
@@ -30,7 +30,7 @@ export function keepSnapshot(why, now) {
    CLOUD_KEY): so the autosave names, first, the cloud bench it is a copy of (null: none), written in the same
    write as the bench, and a reload links the bench it restores only to that one. The two keys alone could come from two
    tabs, and a crash's reload then saved one tab's bench over the other's cloud bench. */
-export const autosaveText = () => JSON.stringify(Object.assign({ cloudOf: cloud ? cloud.id : null }, serialize()));
+export const autosaveText = () => JSON.stringify(Object.assign({ cloudOf: cloud ? cloud.id : null }, benchToSave()));
 /* the cloud bench an autosave is a copy of, read from its start: an id, null for none, undefined for an autosave from
    before it said (or none at all) */
 export function autosaveCloudOf(text) {

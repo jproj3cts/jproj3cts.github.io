@@ -4230,6 +4230,120 @@ const TESTS = [
     },
   },
   {
+    name: 'While a sweep plays, what is saved and what Undo puts back has the setting where it was before; what works from the bench as it stands does not',
+    why: 'an edit made as the sweep played saved the lens wherever it was at that moment, and Undo put it back there',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), x = () => J.getParam('Lens', 'x'), R = () => J.getParam('Lens', 'surfaces.0.R');
+      const sw = (min, max) => ({ min, max, freq: 0.5, phase: 0, wave: 'sine' }), d = rigDoc();
+      const open = () => J.load(bench('swsave', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: sw(10, 30), 'surfaces.0.R': sw(40, 80) }, x: 20 }), screen({ name: 'Screen', x: 80 })]));
+      const go = async () => { await J.sweepPlay('Lens', 'x'); await J.sweepPlay('Lens', 'surfaces.0.R'); for (let i = 0; i < 300 && (Math.abs(x() - 20) < 1 || Math.abs(R() - r0) < 1); i++) await wait(10); };
+      const lensOf = o => o.elements.find(e => e.type === 'lens');
+      open(); const r0 = R(), bad = [];
+      await go();
+      const K = J.savedNow();
+      for (const [k, o] of Object.entries(K)) { const l = lensOf(o); if (l.x !== 20 || l.surfaces[0].R !== r0) bad.push(k + ' ' + l.x + ' ' + l.surfaces[0].R); }
+      const live = lensOf(J.serialize()); if (live.x === 20 || live.x !== x()) bad.push('live ' + live.x);
+      // an edit, and a part deleted, as it plays; each taken back
+      const button = t => [...d.querySelectorAll('#panel button')].find(b => b.textContent === t);
+      J.select('Screen'); button('Duplicate').click(); J.undo(); await wait(40);
+      if (x() !== 20 || R() !== r0 || J.serialize().elements.length !== 3) bad.push('undo of an edit ' + x() + ' ' + R());
+      open(); await go(); J.select('Lens'); button('Delete').click(); J.undo(); await wait(40);
+      if (x() !== 20 || R() !== r0) bad.push('undo of a deletion ' + x() + ' ' + R());
+      // paused, it is where it stopped, as before
+      open(); await go(); J.sweepPause(); const l = lensOf(J.savedNow().autosave);
+      if (l.x === 20 || l.x !== x()) bad.push('paused ' + l.x);
+      if (bad.length) console.log('sweep saved', bad);
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'A part dragged or nudged while its place is swept stays where it is put: the sweep of what the move changes is paused and it says so, another goes on, and Undo puts the part back where it was before the sweep',
+    why: 'the part stayed on its sweep all through the drag, and swept on when let go',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), cv = D.getElementById('bench'), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      const sw = (min, max) => ({ min, max, freq: 0.5, phase: 0, wave: 'sine' }), S = 4;
+      const P = (type, x, y, b) => { const r = cv.getBoundingClientRect(), v = J.serialize().view; cv.dispatchEvent(new W.PointerEvent(type, { clientX: r.left + r.width / 2 + (x - v.cx) * v.scale, clientY: r.top + r.height / 2 - (y - v.cy) * v.scale, pointerId: 11, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse' })); };
+      const lens = () => J.serialize().elements.find(e => e.type === 'lens');
+      const open = async () => {
+        J.load(bench('swdrag', [src({ name: 'HeNe', x: -90, width: 4, rays: 5 }), bk7Lens({ x: 0, y: 0, sweeps: { x: sw(-10, 10), 'surfaces.0.R': sw(40, 80) } })], { snap: 1, view: { cx: 0, cy: 0, scale: S } }));
+        await J.sweepPlay('Lens', 'x'); await J.sweepPlay('Lens', 'surfaces.0.R');
+        for (let i = 0; i < 300 && Math.abs(lens().x) < 5; i++) await wait(10);
+      };
+      const going = async k => { const a = lens(), v = k(a); for (let i = 0; i < 40; i++) { await wait(10); if (k(lens()) !== v) return true; } return false; };
+      const said = () => /sweep of Lens: x is paused/i.test(D.getElementById('toast').textContent);
+      await open(); J.select('Lens'); await wait(60);                 // (its panel open first: it moves the bench's middle)
+      const x0 = lens().x;
+      P('pointermove', x0, 5, 0); P('pointerdown', x0, 5, 1); for (let i = 1; i <= 6; i++) { P('pointermove', x0 + 5 * i, 5 + 2 * i, 1); await wait(20); }
+      P('pointerup', x0 + 30, 17, 0);
+      const l = lens(); if (Math.abs(l.x - x0 - 30) > 1 || Math.abs(l.y - 12) > 1) bad.push(['dragged', x0, l.x, l.y]);
+      if (await going(q => q.x)) bad.push('x swept on'); if (!said()) bad.push('nothing said'); if (!(await going(q => q.surfaces[0].R))) bad.push('the radius stopped');
+      J.undo(); if (lens().x !== 0 || lens().y !== 0) bad.push(['undo', lens().x, lens().y]);
+      J.sweepPause(); await open(); J.select('Lens'); D.getElementById('toast').textContent = '';
+      cv.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      if (await going(q => q.x)) bad.push('nudged, swept on'); if (!said()) bad.push('nudge: nothing said');
+      J.sweepPause();
+      if (bad.length) console.log('sweep dragged', JSON.stringify(bad), D.getElementById('toast').textContent);
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'No button of the bar moves as a sweep starts or stops, and Sweeps says how many play',
+    why: 'the menu\u2019s name grew to \u201cSweeps \u25b6 1\u201d and pushed Help, Undo and the rest 25 px along (px moved)',
+    want: 0, tol: 0.01, unit: ' px',
+    run: async J => {
+      const D = rigDoc(), b = D.getElementById('btnSweeps'), at = () => [...D.querySelectorAll('.rt-bar button')].filter(q => q.getClientRects().length).map(q => q.getBoundingClientRect().left);
+      const sw = (min, max) => ({ min, max, freq: 0.5, phase: 0, wave: 'sine' });
+      J.load(bench('swbar', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: sw(10, 30), y: sw(-1, 1) }, x: 20 })]));
+      const a0 = at(), t0 = b.textContent; await J.sweepPlay('Lens', 'x'); const a1 = at(), t1 = b.textContent; await J.sweepPlay('Lens', 'y'); const a2 = at(), t2 = b.textContent;
+      J.sweepPause(); const a3 = at(), t3 = b.textContent;
+      if (!(a0.length > 8 && t0 === 'Sweeps' && /1$/.test(t1) && /2$/.test(t2) && t3 === 'Sweeps')) { console.log('sweeps bar', a0.length, t0, t1, t2, t3); return 999; }
+      return Math.max(...[a1, a2, a3].map(a => a.length === a0.length ? Math.max(...a.map((x, i) => Math.abs(x - a0[i]))) : 999));
+    },
+  },
+  {
+    name: 'Enter in the Sweeps table goes from From to To and on along the row, then to the next sweep; the arrows go up and down a column; what was typed is taken',
+    why: 'after From, Enter stayed in From, and the number meant for To replaced it',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), at = () => (d.activeElement.getAttribute('aria-label') || '').replace(/ \(.*?\)/g, '');
+      const sw = (min, max) => ({ min, max, freq: 0.5, phase: 0, wave: 'sine' }), key = async k => { d.activeElement.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); await wait(10); };
+      J.load(bench('swenter', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: sw(10, 30), y: sw(-1, 1) }, x: 20 })]));
+      d.getElementById('btnSweepsWin').click(); await wait(60); W.focus();
+      const from = d.querySelector('#swPlayList input[aria-label*=": from"]'); from.focus(); from.value = '12'; from.dispatchEvent(new W.Event('input', { bubbles: true }));
+      const seen = []; for (const k of ['Enter', 'Enter', 'Enter', 'Enter', 'Enter', 'Enter', 'ArrowUp', 'ArrowDown']) { await key(k); if (seen.length === 0) from.dispatchEvent(new W.Event('change', { bubbles: true })); seen.push(at().replace(/^Lens: /, '')); }
+      const min = J.serialize().elements.find(e => e.type === 'lens').sweeps.x.min; d.getElementById('sweepsClose').click();
+      const ok = min === 12 && seen.join('|').toLowerCase() === 'x: to|x: tolerance \u00b1|x: steps a cycle|x: frequency|x: phase|y: from|x: from|y: from';
+      if (!ok) console.log('sweeps enter', min, seen.join('|'));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'What the Scan tab measures is kept in the browser: there again when the page is opened again, and as the tab is filled afresh',
+    why: 'Gaussian beam and Beam radius w picked, then a reload: the part was kept and it read Rays and RMS spot',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), KEY = 'jek-sweeps-dock', was = W.localStorage.getItem(KEY), wait = ms => new Promise(r => setTimeout(r, ms));
+      const fr = document.createElement('iframe'); fr.style.cssText = 'position:absolute;left:-3000px;width:1200px;height:800px';
+      const B = bench('swmeas', [src({ name: 'HeNe', gauss: true, w0: 1, width: 2, rays: 15 }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.5, phase: 0, wave: 'sine' } }, x: 20 }), screen({ name: 'Screen', x: 80 })]);
+      const at = q => (q.querySelector('#scanFam .on') || {}).textContent + '/' + q.getElementById('scanMetric').value;
+      try {
+        J.load(B); d.getElementById('btnScan').click(); await wait(40);
+        [...d.querySelectorAll('#scanFam button')].find(b => /Gaussian/.test(b.textContent)).click();
+        const m = d.getElementById('scanMetric'); m.value = m.options[m.options.length - 1].value; m.dispatchEvent(new W.Event('change', { bubbles: true }));
+        const set = at(d);
+        J.select('Lens'); J.setParam('Lens', 'x', 21); d.getElementById('sweepsClose').click(); d.getElementById('btnScan').click(); await wait(40); const refilled = at(d);
+        fr.src = W.location.href; document.body.append(fr);
+        for (let i = 0; i < 600 && !(fr.contentWindow && fr.contentWindow.JEKray && fr.contentWindow.JEKray.project && fr.contentWindow.JEKray.project()); i++) await wait(50);
+        await wait(200); fr.contentWindow.JEKray.load(B); fr.contentDocument.getElementById('btnScan').click(); await wait(40);
+        const again = at(fr.contentDocument), ok = /^Gaussian/.test(set) && refilled === set && again === set;
+        if (!ok) console.log('scan measure', { set, refilled, again });
+        return ok ? 1 : 0;
+      } finally { fr.remove(); d.querySelector('#scanFam button').click(); d.getElementById('sweepsClose').click(); if (was === null) W.localStorage.removeItem(KEY); else W.localStorage.setItem(KEY, was); }
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',
@@ -4262,6 +4376,115 @@ const TESTS = [
   },
 
   { group: 'System, absorption and screens' },
+  {
+    name: 'In 2D, the names of two parts at the same place, and the lines under them, are all clear of one another',
+    why: 'a periscope\u2019s two mirrors stand at the same x and y: \u201cMirror 2\u201d was written over Mirror 1\u2019s \u201ctipped up 45\u00b0\u201d',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), P = W.CanvasRenderingContext2D.prototype, was = P.fillText, seen = [];
+      const m = (name, z, tip) => ({ type: 'mirror', id: name, name, x: 20, y: 0, z, angle: z ? 0 : 180, tip });
+      try {
+        P.fillText = function (t, x, y) { if (/^Mirror|tipped|^[\u2191\u2193]/.test(t)) { const M = this.getTransform(), w = this.measureText(t).width, fs = parseFloat(this.font); seen.push({ t, x: x - w / 2, y: y - 0.75 * fs, w, h: 0.95 * fs, on: this.canvas, M: M.e + ',' + M.f }); } return was.apply(this, arguments); };
+        J.load({ format: 'jekray', version: 1, elements: [src({ name: 'Laser' }), m('Mirror 1', 0, 45), m('Mirror 2', 125, -45), { ...m('Mirror 3', 60, -45), roll: 5 }, screen({ name: 'Screen', x: 90 })] });
+        await new Promise(r => setTimeout(r, 300));
+      } finally { P.fillText = was; }
+      // (the last time each was written)
+      const last = [...new Map(seen.map(q => [q.t + '|' + (/^Mirror/.test(q.t) ? '' : Math.round(q.y)), q])).values()], hit = [];
+      for (let i = 0; i < last.length; i++) for (let j = 0; j < i; j++) { const a = last[i], b = last[j]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) hit.push(b.t + ' / ' + a.t); }
+      const ok = last.length === 9 && !hit.length;
+      if (!ok) console.log('names', last.map(q => q.t + ' ' + Math.round(q.y)).join('; '), '|', hit.join('; '));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'In 3D, a parts list opened from the bar lies over the line of help',
+    why: 'the help bar hid the list\u2019s heading and the tops of its tiles',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), g = D.querySelector('#rail .rt-rgroup.free');
+      J.load(bench('hint3d', [src({ name: 'HeNe' }), screen({ name: 'Screen', x: 60 })]));
+      try {
+        await J.view3d.set(true); await wait(100);
+        const hint = D.querySelector('.rt-v3dhint'), fly = D.querySelector('.rt-flyout'); hint.hidden = false; hint.classList.remove('faded');
+        g.click(); await wait(60);
+        const a = hint.getBoundingClientRect(), b = fly.getBoundingClientRect(), x = (Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2, y = (Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)) / 2;
+        hint.style.pointerEvents = 'auto';                               // (so that the point asks what is drawn on top)
+        const top = D.elementFromPoint(x, y); hint.style.pointerEvents = '';
+        const meet = a.bottom > b.top && a.top < b.bottom, ok = meet && fly.contains(top);
+        if (!ok) console.log('3D help', meet, top && top.className);
+        return ok ? 1 : 0;
+      } finally { if (!D.querySelector('.rt-flyout').hidden) g.click(); await J.view3d.set(false); }
+    },
+  },
+  {
+    name: 'Every choice in the Export figure window shows whole, in a window 1024 px wide',
+    why: '\u201cSingle column, 85 mm\u201d and \u201cBeside the parts, numbered if crowded\u201d were cut short with dots',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), rig = document.getElementById('rig'), was = rig.style.width, bad = [], g = D.createElement('canvas').getContext('2d');
+      J.load(bench('figwords', [src({ name: 'HeNe' }), screen({ name: 'Screen', x: 60 })]));
+      try {
+        rig.style.width = '1024px'; D.getElementById('btnExportFigure').click(); const dlg = D.getElementById('figureDialog');
+        for (const k of ['journal', 'technical', 'slides']) {
+          dlg.querySelector('.rt-figtabs [data-preset="' + k + '"]').click(); await new Promise(r => setTimeout(r, 60));
+          for (const s of dlg.querySelectorAll('.rt-figopts select')) {
+            const c = W.getComputedStyle(s), room = s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 22;       // (22: the arrow's)
+            g.font = c.fontWeight + ' ' + c.fontSize + ' ' + c.fontFamily;
+            for (const o of s.options) if (g.measureText(o.text).width > room) bad.push(k + ' ' + o.text + ' ' + Math.round(g.measureText(o.text).width) + ' in ' + Math.round(room));
+          }
+          if (dlg.scrollWidth > dlg.clientWidth + 1) bad.push(k + ' wider than its window');
+        }
+        dlg.querySelector('.rt-figtabs [data-preset="journal"]').click(); dlg.close();
+      } finally { rig.style.width = was; try { W.localStorage.removeItem('jek-rt-figure'); } catch (err) { /* fine */ } }
+      if (bad.length) console.log('figure words', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'The steps in the .zmx import window start at one edge, each beside its number',
+    why: 'they were centred: \u201c3.\u201d stood far to the left of its words',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => {
+      const D = rigDoc(), dlg = D.getElementById('zmxDialog'); dlg.showModal();
+      const at = [...dlg.querySelectorAll('ol li')].map(li => { const r = D.createRange(); r.selectNodeContents(li); return Math.min(...[...r.getClientRects()].map(q => q.left)) - li.getBoundingClientRect().left; });
+      dlg.close();
+      return at.length === 3 && at.every(x => Math.abs(x) < 1) ? 1 : 0;
+    },
+  },
+  {
+    name: 'A screen\u2019s Readout says it is read from the rays with a lamp alone, the Gaussian beams with a laser alone, and both with both',
+    why: 'with a lamp alone, whose light is rays in every light model, it named the Gaussian beams',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: J => {
+      const D = rigDoc(), lamp = { type: 'lamp', id: 'L', name: 'Lamp', x: 0, y: 0 }, laser = { type: 'source', id: 'S', name: 'Laser', x: -10, y: 2, angle: 0, gauss: true, w0: 1, width: 2, rays: 5 }, scr = { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 0, angle: 180, length: 40 };
+      const said = (light, ...els) => { J.load({ format: 'jekray', version: 1, light, elements: [...els, scr] }); J.trace(); J.select('Screen'); return (/Read from\s*(.*?)(Rays|Beams)/.exec(D.querySelector('#panel [data-readout]').textContent) || [])[1]; };
+      const G = { rays: false, envelope: true, field: false }, F = { rays: false, envelope: false, field: true };
+      const got = [said(G, lamp), said(F, lamp), said(G, laser), said(G, lamp, laser), said({ rays: true, envelope: false, field: false }, laser)];
+      const ok = got.join('|') === 'the rays|the rays|the Gaussian beams|the Gaussian beams and the rays|the rays';
+      if (!ok) console.log('read from', got.join('|'));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A number that comes to what was there already adds no Undo step: one held to its limit again, one typed back, in a part\u2019s panel or the Sweeps table; what could be redone stays',
+    why: 'a lamp\u2019s rays at their most, 501: each 9999 typed again added a step that changed nothing',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), undo = D.getElementById('btnUndo'), redo = D.getElementById('btnRedo'), bad = [];
+      const type = async (q, v) => { const n = D.querySelector(q); n.focus(); for (let i = 1; i <= v.length; i++) { n.value = v.slice(0, i); n.dispatchEvent(new W.Event('input', { bubbles: true })); } n.dispatchEvent(new W.Event('change', { bubbles: true })); n.blur(); await wait(200); };
+      J.load(bench('nostep', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.5, phase: 0, wave: 'sine' } }, x: 20 })])); J.select('HeNe'); await wait(30);
+      const R = '#panel input[data-path="rays"]', rays = () => J.getParam('HeNe', 'rays');
+      await type(R, '9999'); if (rays() !== 501 || undo.disabled) bad.push('the first ' + rays());
+      J.undo(); await wait(30); J.select('HeNe'); if (rays() !== 15 || !undo.disabled || redo.disabled) bad.push('undone ' + rays());
+      await type(R, '15'); if (!undo.disabled || redo.disabled) bad.push('typed back');
+      J.redo(); await wait(30); J.select('HeNe'); await type(R, '9999'); await type(R, '9999'); J.undo(); await wait(30); if (rays() !== 15 || !undo.disabled) bad.push('at its limit again ' + rays());
+      D.getElementById('btnSweepsWin').click(); await wait(60); await type('#swPlayList input[aria-label*=": to"]', '30'); if (!undo.disabled) bad.push('the table');
+      await type('#swPlayList input[aria-label*=": to"]', '31'); if (undo.disabled) bad.push('the table, changed');
+      D.getElementById('sweepsClose').click();
+      if (bad.length) console.log('no step', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
   {
     name: 'System focal length from the probe rays',
     why: 'it must match the lens it contains',
@@ -6444,12 +6667,68 @@ const TESTS = [
       const s0 = J.add('source'); step();
       const y0 = J.getParam(s0, 'y');                  // (the tour sets its source clear of its card, lower where the card is tall)
       const c = J.add('cube'); J.tourTick(); J.setParam(c, 'x', 100); J.setParam(c, 'y', y0); step();
-      const m1 = J.add('mirror'); J.setParam(m1, 'x', 150); J.setParam(m1, 'y', y0); J.setParam(m1, 'angle', 180); step();
+      // (which way the splitter turns the source's light, before a mirror sends any back)
       const sg = J.beamTree().find(q => Math.abs(q.dy) > 0.9).dy > 0 ? 1 : -1;
+      const m1 = J.add('mirror'); J.setParam(m1, 'x', 150); J.setParam(m1, 'y', y0); J.setParam(m1, 'angle', 180); step();
       const m2 = J.add('mirror'); J.setParam(m2, 'x', 100); J.setParam(m2, 'y', y0 + 50 * sg); J.setParam(m2, 'angle', -90 * sg); step();
       const sc = J.add('screen'); J.setParam(sc, 'x', 100); J.setParam(sc, 'y', y0 - 50 * sg); J.setParam(sc, 'angle', 90 * sg); step();
       J.tourEnd();
       return +seen.join('');
+    },
+  },
+  {
+    name: 'The focus tour moves on at the screen\u2019s nearest whole mm to the focus and nowhere else, in Rays and with beams',
+    why: 'it said \u201cThat\u2019s the focus\u201d 2 mm short, at a spot 17 times the smallest (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const bad = [];
+      for (const light of [{ rays: true, envelope: false, field: false }, { rays: false, envelope: true, field: false }]) {
+        J.load({ format: 'jekray', version: 1, name: 'T', light, elements: [] });
+        J.tourStart('focus');
+        try {
+          const step = () => { J.trace(); return J.tourTick().i; };
+          const s0 = J.add('source'); step(); const y0 = J.getParam(s0, 'y'), l = J.add('lens'); step();
+          J.setParam(l, 'x', 100); J.setParam(l, 'y', y0); step();
+          const sc = J.add('screen'); J.setParam(sc, 'x', 130); J.setParam(sc, 'y', y0); step(); J.select(sc); const at = step();
+          let best = [0, Infinity];
+          for (let x = 135; x < 170; x += 0.1) { J.setParam(sc, 'x', x); J.trace(); const st = J.stats(sc), r = st && (light.rays ? st.rms : st.beam.w); if (r < best[1]) best = [x, r]; }
+          const near = Math.round(best[0]), pass = [];
+          for (let x = near - 6; x <= near + 6; x++) if (x !== near) { J.setParam(sc, 'x', x); if (step() !== at) { pass.push(x); break; } }
+          J.setParam(sc, 'x', near); if (step() !== at + 1) pass.push('not at ' + near);
+          if (at !== 5 || pass.length) bad.push([JSON.stringify(light), at, best, pass]);
+        } finally { J.tourEnd(); }
+      }
+      if (bad.length) console.log('focus tour', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'The Michelson tour does not take a screen in one arm, or before the splitter, for one at the output; its last step has a mirror swept by a wavelength, and the light on the screen goes from bright to dark',
+    why: 'a screen between the splitter and a mirror passed, and the sweep the last card asked for went by \u00b110 mm (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      J.load({ format: 'jekray', version: 1, name: 'T', elements: [] });
+      J.tourStart('michelson');
+      try {
+        const step = () => { J.trace(); return J.tourTick().i; };
+        const s0 = J.add('source'); step(); const y0 = J.getParam(s0, 'y');
+        const c = J.add('cube'); J.tourTick(); J.setParam(c, 'x', 100); J.setParam(c, 'y', y0); step();
+        const sg = J.beamTree().find(q => Math.abs(q.dy) > 0.9).dy > 0 ? 1 : -1;
+        const m1 = J.add('mirror'); J.setParam(m1, 'x', 150); J.setParam(m1, 'y', y0); J.setParam(m1, 'angle', 180); step();
+        const m2 = J.add('mirror'); J.setParam(m2, 'x', 100); J.setParam(m2, 'y', y0 + 50 * sg); J.setParam(m2, 'angle', -90 * sg); const at = step();
+        const sc = J.add('screen'), put = (x, y, a) => { J.setParam(sc, 'x', x); J.setParam(sc, 'y', y); J.setParam(sc, 'angle', a); return step(); };
+        for (const [k, ...p] of [['arm 1', 125, y0, 180], ['arm 1 back', 125, y0, 0], ['arm 2', 100, y0 + 25 * sg, -90 * sg], ['before', 70, y0, 0], ['before, turned', 70, y0, 180]]) for (const absorb of [true, false]) { J.set(sc, { absorb }); if (put(...p) !== at) { bad.push(k + absorb); break; } }
+        if (!bad.length && put(100, y0 - 50 * sg, 90 * sg) !== at + 1) bad.push('the output');
+        J.select(m1); await wait(30);
+        const b = rigDoc().querySelector('#panel .rt-sweep-toggle[aria-label="Sweep X over a range"]'); b.click(); await wait(30);
+        const sw = J.serialize().elements.find(e => e.type === 'mirror').sweeps.x, I = [];
+        if (!(Math.abs(sw.max - sw.min - 632.8e-6) < 3e-6)) bad.push('range ' + sw.min + ' ' + sw.max);
+        for (let i = 0; i <= 40; i++) { J.setParam(m1, 'x', sw.min + (sw.max - sw.min) * i / 40); J.trace(); I.push(J.stats(sc).interference); }
+        if (!(Math.max(...I) > 1.9 && Math.min(...I) < 0.1)) bad.push('fringes ' + Math.min(...I) + ' ' + Math.max(...I));
+      } finally { J.tourEnd(); rigDoc().getElementById('sweepsClose').click(); }
+      if (bad.length) console.log('michelson tour', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
     },
   },
   {
@@ -10019,6 +10298,36 @@ const TESTS = [
       return 1;
     },
   },  { group: 'The bar: menus and command search' },
+  {
+    name: 'A submenu stays open while the pointer heads for it across the rows between, or past the menu\u2019s foot; turned back, or at rest on the way, it lets go; so does every submenu',
+    why: 'the straight way from Open recent to Earlier versions\u2026 crosses the next row, and the submenu shut',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      const move = (x, y, type = 'mouse') => (D.elementFromPoint(x, y) || D.body).dispatchEvent(new W.PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: type, bubbles: true }));
+      const mid = r => [r.left + r.width / 2, r.top + r.height / 2];
+      let n = 0;
+      for (const b of D.querySelectorAll('.rt-menubar .rt-mbar')) {
+        const menu = D.getElementById(b.getAttribute('aria-controls')); if (menu.hidden) b.click(); await wait(20); D.activeElement.blur();
+        for (const s of [...menu.querySelectorAll('.rt-sub')].filter(q => q.getClientRects().length)) {
+          const m = s.querySelector(':scope > .rt-menu'), open = () => W.getComputedStyle(m).display !== 'none', [x0, y0] = mid(s.getBoundingClientRect());
+          m.style.display = 'flex'; const r = m.getBoundingClientRect(); m.style.display = '';                   // (as the page's own pointer over the row opens it)
+          const x1 = r.left > x0 ? r.left + 20 : r.right - 20, y1 = r.bottom - 8;
+          n++;
+          // down the straight line to its last item, to just short of its near edge
+          const way = () => { m.style.display = 'flex'; for (let k = 0; k <= 9; k++) move(x0 + (x1 - x0) * k / 20, y0 + (y1 - y0) * k / 20); m.style.display = ''; };
+          way(); const out = !s.contains(D.elementFromPoint(x0 + (x1 - x0) * 9 / 20, y0 + (y1 - y0) * 9 / 20));
+          if (out && !open()) bad.push(s.id + ' shut on the way');
+          move(x0 - 30, y0 + 60); if (open()) bad.push(s.id + ' open, turned back');
+          way(); await wait(400); if (open()) bad.push(s.id + ' open, at rest');
+          m.style.display = 'flex'; for (let k = 0; k <= 9; k++) move(x0 + (x1 - x0) * k / 20, y0 + (y1 - y0) * k / 20, 'touch'); m.style.display = ''; if (open()) bad.push(s.id + ' held for a finger');
+        }
+        b.click();
+      }
+      if (bad.length || n < 4) console.log('submenus', n, bad.join('; '));
+      return bad.length || n < 4 ? 0 : 1;
+    },
+  },
   {
     name: 'Help \u203a Experimental features opens a window here with JEKray\u2019s own: no apps, a search box that narrows the list, the row picked described beside it',
     why: 'the window is JEKsuite\u2019s, listing only what is JEKray\u2019s (the apps JEKrf and JEKion are JEKsuite\u2019s to show): a row a feature, All and On for filters, \u201cdegenerate\u201d leaves the one row and describes it, and a button goes to JEKsuite for every app\u2019s',

@@ -34,6 +34,7 @@ import { setPalette } from './rail.js';
 import { scheduleSave } from '../io/autosave.js';
 import { fwPump, midDrag } from '../page/workers.js';
 import { asmOf } from '../core/assembly.js';
+import { MOVES, sweepsGiveWay } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
 
 /* ==========================================================================
@@ -430,7 +431,7 @@ export function wirePointer() {
       if (drag.el.locked || !drag.group.length) return;
       if (!drag.started) {
         if (Math.hypot(px - drag.px0, py - drag.py0) < 3) return;
-        checkpoint(); drag.started = true;
+        checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide);
       }
       dragHint(e);
       // the grabbed element snaps; the rest keep their places against it
@@ -442,10 +443,10 @@ export function wirePointer() {
     }
     if (drag.mode === 'rotate') {
       if (drag.boxTurn) {
-        if (!drag.started) { if (Math.hypot(px-drag.px0,py-drag.py0)<3) return; checkpoint(); drag.started=true; }
+        if (!drag.started) { if (Math.hypot(px-drag.px0,py-drag.py0)<3) return; checkpoint(); drag.started=true; sweepsGiveWay(selection(), MOVES.any); }
         drag.boxTurn.move(px,py,e.shiftKey); return;
       }
-      if (!drag.started) { checkpoint(); drag.started = true; }
+      if (!drag.started) { checkpoint(); drag.started = true; sweepsGiveWay([drag.el], MOVES.turn); }
       if (drag.pivot) {
         // (Shift: the way it faces to the nearest 15°)
         let f = drag.face0 + Math.atan2(-(py - sy(drag.pivot.y)), px - sx(drag.pivot.x)) / deg - drag.a0;
@@ -528,13 +529,13 @@ export function wirePointer() {
         e.preventDefault(); panKeys.add(e.key);
         return panView(mv[0] * PAN_STEP_PX, mv[1] * PAN_STEP_PX);
       }
-      const step = e.shiftKey ? 10 : (project.snap || 0.1), dx = mv[0] * step, dy = mv[1] * step;
-      if (group.length > 1) { e.preventDefault(); checkpoint(); moveEls(group, dx, dy); changed(false); return; }
+      const step = e.shiftKey ? 10 : (project.snap || 0.1), dx = mv[0] * step, dy = mv[1] * step, along = dx ? ['x'] : ['y'];
+      if (group.length > 1) { e.preventDefault(); checkpoint(); sweepsGiveWay(group, along); moveEls(group, dx, dy); changed(false); return; }
       const el = selected();
       if (!el) return;
       e.preventDefault();
       if (el.locked) return toast(el.name + ' is locked in place');
-      checkpoint();
+      checkpoint(); sweepsGiveWay([el], along);
       el.x = +(el.x + dx).toFixed(4); el.y = +(el.y + dy).toFixed(4);
       return changed();
     }

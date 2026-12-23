@@ -218,6 +218,15 @@ function fillPlay() {
         h('th', null, 'Waveform'), h('th', null, 'Hz'), h('th', null, 'Phase (\u00b0)'), h('th', null, 'Position'), h('th', null, '')),
       ...rows));
   });
+  // from box to box, as in a part's panel: Enter to the next along the row (From to To), then on to the next sweep's; the
+  // up and down arrows to the same setting of the sweep above or below
+  const table = box.firstChild, SEL = 'td > input:not([type="range"])';
+  table.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || !e.target.matches(SEL)) return;
+    const trs = [...table.querySelectorAll('tr')].map(r => [...r.querySelectorAll(SEL)]).filter(r => r.length), i = trs.findIndex(r => r.includes(e.target)), k = trs[i].indexOf(e.target);
+    const to = e.key === 'Enter' ? trs[i][k + 1] || (trs[i + 1] || [])[0] : (trs[i + (e.key === 'ArrowUp' ? -1 : 1)] || [])[k];
+    if (to) { e.preventDefault(); to.focus(); to.select(); }
+  });
   // the bench shows the diffracted field: what Play does about it, said once for every sweep
   note.textContent = sweepShowsField() ? 'The bench shows the diffracted field, so Play renders it at each sweep\u2019s steps, on the bench and on every screen it reaches. The sweep plays at once without it, and the field is added once every step is ready.' : '';
   note.hidden = !note.textContent;

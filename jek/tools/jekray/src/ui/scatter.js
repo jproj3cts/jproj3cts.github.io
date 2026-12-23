@@ -223,6 +223,12 @@ export function scatterAhead(elId, proj, sets, trace) {
   if (TEST_MODE || SCW.failed || !WORKERS_OK || !scatWorker()) return null;
   return new Promise((resolve, reject) => { SCW.queue.push({ kind: 'scatter', elId, key: null, proj, sets, trace, gen: stepStore.gen, resolve, reject }); scatPump(); });
 }
+/* a study's step (core/study.js): the bench as it is now, solved on the worker and kept by its key, ahead of what the
+   page asks for (it is waited for) */
+export function scatterAsk(el) {
+  if (TEST_MODE || SCW.failed || !WORKERS_OK || !scatWorker()) return null;
+  return new Promise((resolve, reject) => { SCW.queue.unshift({ kind: 'scatter', elId: el.id, key: null, proj: fwProject(), sets: null, gen: -1, resolve, reject }); scatPump(); }).then(o => (o && o.S ? true : undefined));
+}
 /* A sweep's steps solved ahead for every Particle part whose light is on, one after another on the scattering worker
    (beside the field's workers), each answer kept by its key (engines/scatter.js scatKept) so that each step, played,
    finds its own. valueAt(el, path, i) the step's value, as the sweep will set it; live() false once the sweep is gone;

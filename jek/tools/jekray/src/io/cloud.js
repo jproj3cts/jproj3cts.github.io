@@ -2,7 +2,7 @@ import { EMBED, PAGE_MODE, STORE_KEY, TEST_MODE, cloud, cloudOpening, appStoreKe
 import { modePage } from './designs.js';
 import { hooks } from '../core/hooks.js';
 import { V, project } from '../state/project.js';
-import { serialize } from '../state/elements.js';
+import { benchToSave } from '../ui/sweeps.js';
 import { onTab } from '../state/tabs.js';
 import { setExporting } from '../engines/trace.js';
 import { H, W, canvas, halfSize, render, requestRender, setThumbing, sx, sy } from '../ui/render.js';
@@ -151,7 +151,7 @@ export function cloudChanged() {
   clearTimeout(cloudTimer);
   cloudTimer = setTimeout(() => cloudPush(), CLOUD_EVERY);
 }
-const cloudContent = () => JSON.stringify(serialize());
+const cloudContent = () => JSON.stringify(benchToSave());
 /* Two copies of a bench are the same bench when all that differs is when each was saved and where each was being looked
    at from (the view of each tab, the tab on show): panning is not a change to quarrel over */
 function sameBench(x, y) {

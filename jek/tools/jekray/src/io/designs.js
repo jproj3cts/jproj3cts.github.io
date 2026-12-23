@@ -2,7 +2,8 @@ import { DESIGNER, EMBED, OPTIC, OPTIC_FORMAT, PAGE_MODE, RFAPP, RFD, RFD_FORMAT
 import { asmCheck, asmKind, asmMembers, assemblies, normAssemblies, remapDesign } from '../core/assembly.js';
 import { closeRfDesign, isRfAsm, newRfDesign, openRfDesign, rfDesignAsm, rfDesignOpen, rfFollowHorns, rfPlaceOnBench } from '../ui/rf-workspace.js';
 import { V, nextName, project, uid } from '../state/project.js';
-import { isOpticUid, normElement, opticUid, serialize } from '../state/elements.js';
+import { isOpticUid, normElement, opticUid } from '../state/elements.js';
+import { benchToSave } from '../ui/sweeps.js';
 import { setSelection } from '../ui/render.js';
 import { changed, toast } from '../ui/actions.js';
 import { checkpoint } from '../ui/tabs.js';
@@ -236,14 +237,14 @@ export function opticChanged() {
   if (!PAGE_KIND || TEST_MODE || EMBED || !designChan[PAGE_KIND.key]) return;
   clearTimeout(designSendTimer);
   designSendTimer = setTimeout(() => {
-    try { const content = serialize(); designChan[PAGE_KIND.key].postMessage({ kind: 'design', uid: content.uid, id: cloud ? cloud.id : null, v: cloud ? cloud.version : null, content }); } catch (err) { /* no other tab hears */ }
+    try { const content = benchToSave(); designChan[PAGE_KIND.key].postMessage({ kind: 'design', uid: content.uid, id: cloud ? cloud.id : null, v: cloud ? cloud.version : null, content }); } catch (err) { /* no other tab hears */ }
   }, 400);
 }
 /* Use on a bench: the design handed to its bench's tab (JEKray's, JEKrf's), which puts it down linked to it */
 export function useOnBench() {
   const K = PAGE_KIND;
   if (!K) return;
-  const content = serialize();
+  const content = benchToSave();
   if (!designPut(chanName(K) + '-place', { t: Date.now(), content, src: { uid: content.uid, ...(cloud ? { id: cloud.id, v: cloud.version } : {}) } })) return;
   track('designer', K.key + '.use');
   toMode(K.bench, 'place-' + K.key);

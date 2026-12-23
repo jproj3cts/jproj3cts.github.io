@@ -43,7 +43,7 @@ import {
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
 import { snapVal } from './pointer.js';
-import { SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepJob, sweepVol } from './sweeps.js';
+import { MOVES, SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepsGiveWay, sweepJob, sweepVol } from './sweeps.js';
 import { qW } from '../engines/fibre-face.js';
 import { stepClaim, stepDelete, stepDropLayer, stepKeep, stepMaps, stepNow, stepOnDrop, stepRunEntries, stepStore, stepTouch } from '../engines/sweep-store.js';
 import { renderPanel, syncPanel } from './panel.js';
@@ -3982,7 +3982,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           if (!(el.id === selectedId || extraSel.has(el.id))) { setSelection(groupOf(el)); renderPanel(); }
           drag.group = mateSpread(selection()).filter(x => !x.locked && x.bench === project.tab);
           if (el.locked || !drag.group.includes(el)) { toast(el.name + ' is locked in place'); drag = null; return; }
-          checkpoint(); drag.started = true;
+          checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide);
           drag.x0 = el.x; drag.y0 = el.y; drag.starts = drag.group.map(g => [g.x, g.y]);
           cv.style.cursor = 'grabbing';
         }
@@ -4016,7 +4016,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         if (!drag.started) {
           if (drag.moved < 3 || !(drag.L2 > 1e-6)) return;
           if (!dragBody(drag)) { drag = null; return; }
-          checkpoint(); drag.started = true; cv.style.cursor = 'grabbing';
+          checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, [drag.mode === 'lift' ? 'z' : drag.key]);
         }
         // how far along the arrow's picture the pointer has gone, in mm; snapped as on the bench (one part: where it
         // lands; several: how far they go)
@@ -4032,7 +4032,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         return;
       }
       if (drag.mode === 'rot') {
-        if (!drag.started) { if (drag.moved < 3) return; if (!dragBody(drag)) { drag = null; return; } checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; }
+        if (!drag.started) { if (drag.moved < 3) return; if (!dragBody(drag)) { drag = null; return; } checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, drag.el && drag.body.length === 1 ? (drag.key === 'tip' || drag.key === 'roll' ? [drag.key] : MOVES.turn) : MOVES.any); }
         // round the ring from where it was taken hold of; Alt for a tenth as fast, Shift in 15° steps
         const G = drag.G, a = ringAngle(G, e);
         if (a !== null && drag.last !== null) { let d = a - drag.last; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); drag.acc += d; }

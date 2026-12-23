@@ -299,7 +299,7 @@
   .rt-v3dkey .tk span:first-child { transform: none; } .rt-v3dkey .tk span:last-child { transform: translateX(-100%); }
   .rt-v3dkey b.sc { display: block; margin-top: 5px; }
   .rt-v3dkey .rd { margin-top: 3px; color: var(--rt-over-ink); font-weight: 600; min-height: 1.35em; }
-  .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 6; max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
+  .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 5;   /* (under the parts' list, .rt-flyout) */ max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
   .rt-v3dhint[hidden] { display: none; }
   .rt-stage:has(.rt-coach) .rt-v3dhint { display: none; }   /* a tour's card is in the same corner, and says what to do */
   .rt-v3dhint.faded { opacity: 0; transition: opacity 0.6s ease 1.5s; }
@@ -1058,9 +1058,10 @@
   /* File › Export figure: the kinds as tabs, the choices beside a preview of the figure */
   .rt-figtabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.4rem 0 0.7rem; }
   .rt-figtabs .rt-btn.on { background: var(--jek-ink); color: var(--rt-surface); border-color: var(--jek-ink); }
-  .rt-figbody { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+  .rt-figbody { display: grid; grid-template-columns: minmax(0, 23.5rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
   .rt-figopts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.45rem 0.6rem; min-width: 0; align-items: end; }
   .rt-figrow { display: grid; gap: 0.15rem; font-size: 0.82rem; font-weight: 600; min-width: 0; }
+  .rt-figrow.long { grid-column: 1 / -1; }          /* a choice in more words than half the width holds */
   .rt-figrow select, .rt-figrow input { font: inherit; font-weight: 400; font-size: 0.88rem; padding: 0.3rem 0.4rem; border: 1px solid var(--rt-line, #c9c0b0); border-radius: 4px; background: var(--rt-surface); color: inherit; width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
   /* the video and GIF dialog (io/video.js): the figure dialog's rows; a tick beside its name; the bar while it records */
   .rt-video { max-width: 34rem; }
@@ -1247,6 +1248,10 @@
   .rt-subform .rt-error { margin: 0 !important; font-size: 0.8rem; }
   .rt-subsmall { font-size: 0.78rem; color: var(--jek-ink-soft); }
   .rt-welcome.rt-coach { top: calc(var(--rt-top) + 0.6rem); bottom: auto; width: min(24rem, calc(100% - 1.6rem)); }
+  /* (moved from the top left where it would cover a part of the tour's bench: ui/tours.js tourCardPlace) */
+  .rt-welcome.rt-coach-tr, .rt-welcome.rt-coach-br { left: auto; right: 0.8rem; }
+  .rt-welcome.rt-coach-bl, .rt-welcome.rt-coach-br { top: auto; bottom: 2.8rem; }
+  .rt-welcome.rt-coach-wide { top: auto; bottom: 2.8rem; right: 0.8rem; width: auto; max-width: 52rem; }
   .rt-coach p { margin: 0 0 0.65rem; font-size: 0.875rem; line-height: 1.5; color: var(--jek-ink); }
   .rt-coachhead { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; padding-right: 1.8rem; }
   @media (pointer: coarse) { .rt-coachhead { padding-right: 2.6rem; } }
@@ -1290,7 +1295,8 @@
   }
   dialog.rt-dialog::backdrop { background: rgba(20,15,10,0.45); }
   dialog.rt-dialog h2 { margin: 0 0 0.75rem; font-size: 1.15rem; }
-  dialog.rt-dialog ol { margin: 0 0 0.75rem; padding-left: 1.25rem; font-size: 0.9375rem; line-height: 1.55; }
+  #zmxDialog { text-align: left; }          /* (steps to read, not a question: as the wide windows are) */
+  dialog.rt-dialog ol { margin: 0 0 0.75rem; padding-left: 1.25rem; text-align: left; font-size: 0.9375rem; line-height: 1.55; }
   dialog.rt-dialog li { margin-bottom: 0.35rem; }
   dialog.rt-dialog textarea {
     width: 100%;
@@ -1395,6 +1401,8 @@
   .rt-btn.rt-icon { min-width: 2.1rem; padding: 0.4rem 0.5rem; text-align: center; }
   .rt-tight { gap: 0.2rem; }
   /* black, as the site's bar: the main action, belonging to no palette (their colours mean them) */
+  .rt-app .rt-toolbar .rt-menubar #btnSweeps.rt-mbar { padding-right: 0; }          /* (the count's room, most of it the button's own padding) */
+  .rt-swcount { display: inline-block; width: 1.15rem; margin-left: 0.15rem; text-align: left; white-space: nowrap; font-size: 0.62rem; }
   #btnSweeps.playing { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
   .rt-menubar { display: flex; align-items: center; gap: 0.05rem; flex: none; }
   .rt-menubar .rt-btn.rt-mbar { padding: 0.4rem 0.6rem; font-weight: 500; }
@@ -1495,7 +1503,7 @@
     font: 400 0.8125rem/1.35 var(--jek-sans); color: var(--jek-ink); background: none; border: 0; border-radius: 0; text-align: left; cursor: pointer; white-space: nowrap; }
   .rt-imenu .ic { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
   .rt-menu.rt-imenu button .k { float: none; margin-left: auto; padding-left: 1.5rem; font: 0.75rem var(--jek-mono); color: var(--jek-ink-soft); }
-  .rt-imenu > a:hover, .rt-imenu > a:focus-visible, .rt-imenu > button:hover, .rt-imenu > button:focus-visible, .rt-imenu > .rt-sub:hover, .rt-imenu > .rt-sub:focus-within { background: var(--jek-cyan); color: #fff; outline: none; }
+  .rt-imenu > a:hover, .rt-imenu > a:focus-visible, .rt-imenu > button:hover, .rt-imenu > button:focus-visible, .rt-imenu > .rt-sub:hover, .rt-imenu > .rt-sub:focus-within, .rt-imenu > .rt-sub.rt-held { background: var(--jek-cyan); color: #fff; outline: none; }
   .rt-menu.rt-imenu > button:hover .k, .rt-menu.rt-imenu > button:focus-visible .k { color: rgba(255,255,255,0.85); }
   .rt-imenu > button:hover .ic, .rt-imenu > .rt-sub:hover > .ic { opacity: 1; }
   .rt-imenu > button:disabled, .rt-imenu > button:disabled:hover { color: var(--jek-ink); background: none; opacity: 0.4; cursor: default; }
@@ -1516,7 +1524,9 @@
   .rt-sub::after { content: '\25b8'; margin-left: auto; padding-left: 1.5rem; font-size: 0.7rem; opacity: 0.7; }
   .rt-sub > .rt-menu { display: none; position: absolute; top: -5px; left: 100%; min-width: 12rem; }
   .rt-sub.rt-subleft > .rt-menu { left: auto; right: 100%; }
-  .rt-sub:hover > .rt-menu, .rt-sub:focus-within > .rt-menu { display: flex; }
+  .rt-sub:hover > .rt-menu, .rt-sub:focus-within > .rt-menu, .rt-sub.rt-held > .rt-menu { display: flex; }
+  /* (the pointer on its way to an open submenu, over the rows between: ui/menu-aim.js) */
+  .rt-aiming > .rt-sub:not(.rt-held):hover > .rt-menu { display: none; }
   .rt-sub > .rt-menu > button { color: var(--jek-ink); }
   /* the menu bar's own items: flat words, lit on hover, as a menu bar's */
   .rt-btn.rt-mbar { background: none; border-color: transparent; font-weight: 600; }
@@ -2488,7 +2498,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
           </div>
         </div>
         <div class="rt-more rt-phonegone">
-          <button class="rt-btn rt-mbar" id="btnSweeps" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="sweepsMenu">Sweeps</button>
+          <button class="rt-btn rt-mbar" id="btnSweeps" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="sweepsMenu">Sweeps<span class="rt-swcount"></span></button>
           <div class="rt-menu rt-imenu" id="sweepsMenu" role="menu" hidden>
             <button type="button" role="menuitem" id="btnPlayAll" data-icon="play" disabled>Play all</button>
             <button type="button" role="menuitem" id="btnPauseAll" data-icon="pause" disabled><span class="lbl">Pause all</span></button>
@@ -2944,7 +2954,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 
   <dialog class="rt-dialog" id="newDialog">
     <h2>Start a new bench?</h2>
-    <p>Everything on this bench will be cleared, on every tab. Save it as a .jekray file first if you want to keep it. You can still undo this.</p>
+    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Open recent › Earlier versions. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
     <div class="rt-actions">
       <button class="rt-btn" id="newCancel">Keep working</button>
       <button class="rt-btn primary" id="newConfirm">Clear the bench</button>
@@ -3204,6 +3214,8 @@ const hooks = {
   cavExperimental: () => true,
   // the field worker, when the page has one
   fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwMismatch() {},
+  // a particle's scattering for the bench as it is now, asked of its own worker for a study: a promise of it kept, or null
+  scatterAsk: () => null,
   // the cloud: why a saving, forking or keeping action is not possible now ('' when it is), and the way to make it so (sign in, or subscribe)
   proWhy: () => '', proFix(what, kind) {},
   // a free account's tasters of that work (io/tasters.js): how many are left, spend one, and the card once spent
@@ -3232,6 +3244,50 @@ const hooks = {
   modAsk: () => Promise.reject(new Error('no modules here')),
 };
 function installHooks(h) { return Object.assign(hooks, h); }
+/* ==========================================================================
+   A study's reading (a scan, a tolerance, the optimiser, a horn's frequency sweep): what the engines answer
+   while one is taken. On the page several of them hand the slow work to a worker and give back their last
+   answer meanwhile (the diffracted field on a photodiode, a fibre tip or a horn, a drive's levels, a loop
+   through the light, a particle's scattering, a pulse through a fibre, a mod's results). On show that is
+   put right a moment later; in a study it would be another step's figure, kept as this one's. So while a
+   step is read (STUDY.step) an engine that lacks its answer for the bench as it stands goes through
+   studyAnswer: worked out there and then, or, where the study can wait (its loop gives the page its turn),
+   asked of the worker, the reading left as owed and taken again once the answer is in.
+   ========================================================================== */
+const STUDY = { step: null, n: 0 };
+/* One step's reading: waits, whether it may be owed. take(read) gives { v, owed }: v read with every answer its own, or
+   owed, a promise, to be waited for and the reading taken again */
+function studyStep(waits) {
+  const S = { waits: !!waits, asked: new Set(), got: new Map(), owing: new Map() };
+  S.take = read => {
+    const was = STUDY.step;
+    STUDY.step = S; STUDY.n++; S.owing.clear();
+    let v;
+    try { v = read(); } finally { STUDY.step = was; }
+    return S.owing.size ? { v: null, owed: Promise.all(S.owing.values()) } : { v, owed: null };
+  };
+  return S;
+}
+/* An engine's answer for this step, under a key that says all it depends on: now() works it out here, ask() is a promise
+   of it from the worker (or null where there is none to ask). undefined: owed, and the reading will be taken again.
+   What was asked for once and did not come is worked out here. */
+function studyAnswer(key, now, ask) {
+  const S = STUDY.step;
+  if (S.got.has(key)) return S.got.get(key);
+  if (S.owing.has(key)) return undefined;
+  const P = S.waits && !S.asked.has(key) ? ask() : null;
+  if (P) {
+    S.asked.add(key);
+    S.owing.set(key, P.then(v => { if (v !== undefined) S.got.set(key, v); }, () => {}));
+    return undefined;
+  }
+  // (worked out here: everything it rests on too)
+  const w = S.waits;
+  S.waits = false;
+  try { const v = now(); S.got.set(key, v); return v; } finally { S.waits = w; }
+}
+/* a reading worked out here and now, whatever it takes (a script's, the tests', a sweep in the worker) */
+const studyNow = read => studyStep(false).take(read).v;
 /* ==========================================================================
    Boxes: a group of parts under a cover, kept with the bench
    A Box is a group with more to it: its members are picked, moved, copied and turned as one (as a group's are), it can
@@ -10189,6 +10245,7 @@ function fibreSPMLater(F, nm, len, P, Pavg, gdd, sp) {
     while (spmCache.size > 200) spmCache.delete(spmCache.keys().next().value);
     return r || null;
   };
+  if (STUDY.step) return studyAnswer('spm|' + key, () => keep(fibreSPM(F, nm, len, P, Pavg, gdd, sp)), () => hooks.fwRequest('spm', 'spm:' + key, { F, nm, len, P, Pavg, gdd, sp }).then(keep)) || null;
   if (TEST_MODE || IN_WORKER || !hooks.fieldWorker()) return keep(fibreSPM(F, nm, len, P, Pavg, gdd, sp));
   if (!spmAsked.has(key)) {
     spmAsked.add(key);
@@ -22070,18 +22127,29 @@ function drawLabels() {
     ctx.font = +fs.toFixed(3) + 'px ' + sans;
     // two names in the same place: the later one steps down until clear
     const nm = nameOf(el), w = ctx.measureText(nm).width;
+    // the lines under its name [colour, words]: a part not at the beam height, by how much (see zOf); one tipped or
+    // rolled out of the plane, by how much; where a link or a feed-through leads
+    const under = [], d = el.z !== undefined ? el.z - BEAM_Z : 0;
+    if (Math.abs(d) > 1e-9) under.push(['#ffb347', (d > 0 ? '\u2191 ' : '\u2193 ') + (+Math.abs(d).toPrecision(4)) + ' mm']);
+    if (el.tip || el.roll) under.push(['#ffb347', [el.tip ? 'tipped ' + (el.tip > 0 ? 'up ' : 'down ') + (+Math.abs(el.tip).toPrecision(4)) + '\u00b0' : '', el.roll ? 'rolled ' + (+el.roll.toPrecision(4)) + '\u00b0' : ''].filter(Boolean).join(', ')]);
+    if (el.type === 'link' || (el.type === 'fcomp' && el.kind === 'thru')) {
+      const link = el.type === 'link', P = link ? linkPartner(el) : thruPartner(el);
+      under.push([link ? P ? '#7fdcff' : 'rgba(127,220,255,0.55)' : P ? FIBRE_COLOUR : 'rgba(232,111,166,0.55)', P ? '\u21c4 ' + (P.bench === el.bench ? P.name : benchName(P.bench)) : '\u201c' + el.pair + '\u201d has no partner']);
+    }
+    const wide = Math.max(w, ...under.map(l => ctx.measureText(l[1]).width)), rows = 1 + under.length;
     // (on a figure, above the part too, before further down: a figure's names are large beside its parts)
     let lead = null;
     if (tidy) {
       const sp = spots.get(el.id); if (!sp) continue;
       X = sp.X; Y = sp.Y; lead = sp.lead;
     } else if (!el.label) {
-      const Ya = sy(B.y1) - 4 * u, tries = figure ? [Y, Ya, Y + 13 * u, Ya - 13 * u, Y + 26 * u, Ya - 26 * u] : [Y, Y + 13 * u, Y + 26 * u, Y + 39 * u];
-      // clear of the others, with a word's gap either side: two names side by side never read as one
-      const gap = 0.6 * fs, clear = y => { const box = { x: X - w / 2 - gap, y: y - 10 * u, w: w + 2 * gap, h: 13 * u }; return ![...labelBoxes.values(), ...taken].some(b => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h); };
+      const Ya = sy(B.y1) - 4 * u - 13 * u * (rows - 1), tries = figure ? [Y, Ya, Y + 13 * u, Ya - 13 * u, Y + 26 * u, Ya - 26 * u] : [0, 1, 2, 3, 4, 5, 6, 7].map(k => Y + 13 * u * k);
+      // clear of the others and the lines under them, with a word's gap either side: two names side by side never read as one
+      const gap = 0.6 * fs, clear = y => { const box = { x: X - wide / 2 - gap, y: y - 10 * u, w: wide + 2 * gap, h: 13 * u * rows }; return ![...labelBoxes.values(), ...taken].some(b => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h); };
       Y = tries.find(clear) ?? (figure ? tries[tries.length - 1] : Y + 52 * u);
     }
     labelBoxes.set(el.id, { x: X - w / 2, y: Y - 10 * u, w, h: 13 * u, ax: X, ay: Y });
+    if (under.length) taken.push({ x: X - wide / 2, y: Y + 3 * u, w: wide, h: 13 * u * under.length });
     if (textEdit && textEdit.el === el) continue;                          // being retyped in place
     if (fs < 2) continue;                                                  // too small to read at this zoom
     if (lead) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = partsBw() ? BW_LINE : '#6b727a'; ctx.lineWidth = 0.6 * u;   /* (black on a black-and-white figure) */ ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(lead[0], lead[1]); ctx.lineTo(lead[2], lead[3]); ctx.stroke(); ctx.restore(); }
@@ -22092,33 +22160,7 @@ function drawLabels() {
     ctx.fillStyle = figure && figure.bg ? '#000' : el.id === selectedId || extraSel.has(el.id) ? '#ffffff' : 'rgba(255,255,255,0.5)';
     ctx.fillText(nm, X, Y);
     if (el.locked) drawLock(X + ctx.measureText(el.name).width / 2 + 8, Y - 4);
-    // a part not at the beam height: by how much, under its name (see zOf)
-    if (el.z !== undefined && Math.abs(el.z - BEAM_Z) > 1e-9) {
-      const d = el.z - BEAM_Z;
-      ctx.fillStyle = '#ffb347';
-      ctx.fillText((d > 0 ? '\u2191 ' : '\u2193 ') + (+Math.abs(d).toPrecision(4)) + ' mm', X, Y + 13 * u);
-      Y += 13 * u;
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    }
-    // a part tipped or rolled out of the plane: by how much
-    if (el.tip || el.roll) {
-      ctx.fillStyle = '#ffb347';
-      ctx.fillText([el.tip ? 'tipped ' + (el.tip > 0 ? 'up ' : 'down ') + (+Math.abs(el.tip).toPrecision(4)) + '\u00b0' : '', el.roll ? 'rolled ' + (+el.roll.toPrecision(4)) + '\u00b0' : ''].filter(Boolean).join(', '), X, Y + 13 * u);
-      Y += 13 * u;
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    }
-    if (el.type === 'fcomp' && el.kind === 'thru') {
-      const P = thruPartner(el);
-      ctx.fillStyle = P ? FIBRE_COLOUR : 'rgba(232,111,166,0.55)';
-      ctx.fillText(P ? '\u21c4 ' + (P.bench === el.bench ? P.name : benchName(P.bench)) : '\u201c' + el.pair + '\u201d has no partner', X, Y + 13 * u);
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    }
-    if (el.type === 'link') {                 // where it leads
-      const P = linkPartner(el);
-      ctx.fillStyle = P ? '#7fdcff' : 'rgba(127,220,255,0.55)';
-      ctx.fillText(P ? '\u21c4 ' + (P.bench === el.bench ? P.name : benchName(P.bench)) : '\u201c' + el.pair + '\u201d has no partner', X, Y + 13 * u);
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    }
+    under.forEach(([colour, words], k) => { ctx.fillStyle = colour; ctx.fillText(words, X, Y + 13 * u * (k + 1)); });
   }
 }
 
@@ -24633,7 +24675,7 @@ function wirePointer() {
       if (drag.el.locked || !drag.group.length) return;
       if (!drag.started) {
         if (Math.hypot(px - drag.px0, py - drag.py0) < 3) return;
-        checkpoint(); drag.started = true;
+        checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide);
       }
       dragHint(e);
       // the grabbed element snaps; the rest keep their places against it
@@ -24645,10 +24687,10 @@ function wirePointer() {
     }
     if (drag.mode === 'rotate') {
       if (drag.boxTurn) {
-        if (!drag.started) { if (Math.hypot(px-drag.px0,py-drag.py0)<3) return; checkpoint(); drag.started=true; }
+        if (!drag.started) { if (Math.hypot(px-drag.px0,py-drag.py0)<3) return; checkpoint(); drag.started=true; sweepsGiveWay(selection(), MOVES.any); }
         drag.boxTurn.move(px,py,e.shiftKey); return;
       }
-      if (!drag.started) { checkpoint(); drag.started = true; }
+      if (!drag.started) { checkpoint(); drag.started = true; sweepsGiveWay([drag.el], MOVES.turn); }
       if (drag.pivot) {
         // (Shift: the way it faces to the nearest 15°)
         let f = drag.face0 + Math.atan2(-(py - sy(drag.pivot.y)), px - sx(drag.pivot.x)) / deg - drag.a0;
@@ -24731,13 +24773,13 @@ function wirePointer() {
         e.preventDefault(); panKeys.add(e.key);
         return panView(mv[0] * PAN_STEP_PX, mv[1] * PAN_STEP_PX);
       }
-      const step = e.shiftKey ? 10 : (project.snap || 0.1), dx = mv[0] * step, dy = mv[1] * step;
-      if (group.length > 1) { e.preventDefault(); checkpoint(); moveEls(group, dx, dy); changed(false); return; }
+      const step = e.shiftKey ? 10 : (project.snap || 0.1), dx = mv[0] * step, dy = mv[1] * step, along = dx ? ['x'] : ['y'];
+      if (group.length > 1) { e.preventDefault(); checkpoint(); sweepsGiveWay(group, along); moveEls(group, dx, dy); changed(false); return; }
       const el = selected();
       if (!el) return;
       e.preventDefault();
       if (el.locked) return toast(el.name + ' is locked in place');
-      checkpoint();
+      checkpoint(); sweepsGiveWay([el], along);
       el.x = +(el.x + dx).toFixed(4); el.y = +(el.y + dy).toFixed(4);
       return changed();
     }
@@ -24973,7 +25015,14 @@ function sweepDefault(path, v) {
 }
 const sweepKey = (el, path) => el.id + '|' + path;
 const isPlaying = (el, path) => playing.has(sweepKey(el, path));
-const sweepValue = (sw, frac) => sw.min + (sw.max - sw.min) * frac;
+/* (to a millionth of a millionth of the range, or a little finer: past that it is the arithmetic's own error, and a sweep
+   from −10 to 10 stood at −1.8e-15 where it crosses 0; the ends are the numbers given) */
+function sweepValue(sw, frac) {
+  if (frac <= 0) return sw.min;
+  if (frac >= 1) return sw.max;
+  const span = Math.abs(sw.max - sw.min), v = sw.min + (sw.max - sw.min) * frac;
+  return span > 0 ? +v.toFixed(clamp(12 - Math.floor(Math.log10(span)), 0, 100)) + 0 : v;
+}
 const clockValueAt = (sw, t) => sweepValue(sw, waveShape(sw.wave, sw.freq * t + sw.phase / 360));
 const clockValue = sw => clockValueAt(sw, clockT);
 /* step i of n over a cycle P of the clock: the sweep at that point of its own cycles (P holds a
@@ -25036,6 +25085,41 @@ function sweepMoved(el, path) { const r = began.get(el) && began.get(el)[path]; 
 function sweepBack(el, path) {
   const r = began.get(el) && began.get(el)[path];
   return r && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : null;
+}
+/* While a sweep plays (or the bench stands at a step being rendered for one), its setting is the clock's. What is kept of
+   the bench, saved or for Undo, has each as it was before its sweep began: these are those settings, "id|path" → value.
+   A paused sweep's setting is the bench's own again, where it stopped (sweepBack is the way back) */
+function restValues() {
+  const out = new Map(), put = (el, path, now) => {
+    const r = began.get(el) && began.get(el)[path];
+    out.set(sweepKey(el, path), r && (now === undefined || r.at === now) ? r.v : now);
+  };
+  for (const p of playing.values()) { const el = getEl(p.id); if (el && began.get(el) && began.get(el)[p.path]) put(el, p.path); }
+  if (sweepJob && sweepJob.saved) sweepJob.list.forEach(([el, path], k) => { if (!out.has(sweepKey(el, path))) put(el, path, sweepJob.saved[k]); });
+  return out;
+}
+/* the parts given, any with a setting being swept as a copy with it as it was before (the part itself goes on moving) */
+function restParts(els) {
+  const rest = restValues();
+  if (!rest.size) return els;
+  return els.map(el => {
+    const mine = [...rest].filter(([k]) => k.startsWith(el.id + '|')).map(([k, v]) => [k.slice(el.id.length + 1), v]).filter(([path, v]) => getPath(el, path) !== v);
+    if (!mine.length) return el;
+    // (a mesh shared, not copied: it can be tens of MB, and Undo keeps it once: ui/tabs.js)
+    const c = Object.fromEntries(Object.entries(el).map(([k, v]) => [k, k === 'mesh' || !v || typeof v !== 'object' ? v : JSON.parse(JSON.stringify(v))]));
+    for (const [path, v] of mine) {
+      // (a count of ports set by setParam moves the bench's fibres too: here it is a copy's, and only the number)
+      if (el.type === 'fcomp' && /^(ways|ins|outs)$/.test(path)) c[path] = v; else setParam(c, path, v);
+    }
+    return c;
+  });
+}
+/* the bench as it is saved: a file, this browser's autosave and earlier versions, a share link, the cloud, the benches
+   that use a design. (What is worked out from the bench as it stands, in a worker or a script, is given serialize()) */
+function benchToSave() { const d = serialize(); d.elements = restParts(d.elements); return d; }
+/* the parts put back by Undo's way or a script's (new objects, the same ids): where each sweep began goes with them */
+function sweepsCarry(was) {
+  for (const o of was) { const r = began.get(o), el = r && getEl(o.id); if (el && el !== o) began.set(el, r); }
 }
 function startLoop() {
   for (const p of playing.values()) {
@@ -25107,17 +25191,18 @@ function playAll() {
   const list = allSweeps();
   if (!list.length) return;
   if (sweepJob) { sweepJob.quiet = true; sweepJob.cancel(); }     // rendered again, for all of them
+  const on = playing.size > 0;                    // (some playing already: Undo has its step from before they began)
   if (fieldWanted()) {
     playing.clear();
-    renderSweepFrames(list, playAllNow);
+    renderSweepFrames(list, () => playAllNow(on));
     return;
   }
-  playAllNow();
+  playAllNow(on);
 }
-function playAllNow() {
+function playAllNow(on) {
   const list = allSweeps();
   if (!list.length) return;
-  if (!playing.size) checkpoint();
+  if (!on) checkpoint();
   for (const [el, path] of list) playing.set(sweepKey(el, path), { id: el.id, path });
   startLoop();
 }
@@ -25213,6 +25298,18 @@ function pause(el, path) {
   if (!playing.size) { scatterAheadStop(); holdEnd(); }
   syncPanel(); updateSweepButtons(); scheduleSave(); requestRender();         // (drawn again: the rays finer once nothing plays)
 }
+/* parts about to be moved by hand (a drag, the arrow keys): the sweeps of what the move changes (paths) are paused, and it
+   says so, or the next step would put the part back on its sweep. Called once the move's Undo step is kept, which has
+   the settings as they were before their sweeps */
+function sweepsGiveWay(els, paths) {
+  const list = [];
+  for (const el of els) for (const path of paths) if (el.sweeps && el.sweeps[path] && (isPlaying(el, path) || jobHas(sweepJob, el, path))) list.push([el, path]);
+  if (!list.length) return;
+  for (const [el, path] of list) pause(el, path);
+  toast(list.length === 1 ? 'The sweep of ' + list[0][0].name + ': ' + paramLabel(list[0][1]) + ' is paused, as you are moving it. Play it again in the Sweeps panel' : list.length + ' sweeps are paused, as you are moving what they sweep. Play them again in the Sweeps panel');
+}
+/* what a move changes of a part, by kind */
+const MOVES = { slide: ['x', 'y'], turn: ['angle', 'held.post', 'held.base'], any: ['x', 'y', 'z', 'angle', 'tip', 'roll', 'held.post', 'held.base'] };
 function pauseAll() {
   if (sweepJob) sweepJob.cancel();
   holdEnd();
@@ -25509,7 +25606,7 @@ function renderSweepFrames(list, onDone) {
   }
   // the cycle as it is now: a rate changed meanwhile moves the steps with it, each the same point of its cycle
   const cyc = () => commonPeriod(list.map(([el, path]) => el.sweeps[path] || { freq: 1 / period })) || period;
-  const job = { list, i: 0, n, t0: null, i0: 0, ref: sweepRef(list, n, period), done: new Set(), stride: 1, rs, todo: Array.from({ length: n }, (_, k) => k), held: [] };
+  const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: sweepRef(list, n, period), done: new Set(), stride: 1, rs, todo: Array.from({ length: n }, (_, k) => k), held: [] };
   keptNow.bytes = 0;
   const timing = i => { if (job.t0 === null) { job.t0 = performance.now(); job.i0 = i; } };   // timed from the first step that needs working out
   sweepJob = job;
@@ -29556,7 +29653,7 @@ function solve(lite) {
   const blocks = JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = e; return rest; }), wires.map(F => [F.a, F.b])]);
   // (lite: only what the wires carry to the steering mirrors, which no light decides: see steerLevels)
   if (lite && liteMemo.key === blocks) return liteMemo.R;
-  const key0 = lite ? '' : (optical ? restKey() + '|' + detFieldGen + '.' + FL.gen : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
+  const key0 = lite ? '' : (optical ? restKey() + '|' + detFieldGen + '.' + FL.gen + (STUDY.step ? '.study' + STUDY.n : '') : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
   // (and where a loop's solve stands: the open bench while it is worked out, the loop's answer once it is; asked for
   // first, as a loop solved here and now changes it)
   // (the loop's own key: the bench and its wiring, not the field results its photodiodes come back with)
@@ -30115,7 +30212,9 @@ function fieldLevelMw(el, ch) {
   if (!J) return 0;
   const key = el.id + '|' + J.key + '|' + el.length + cavLoadKey(), pick = v => typeof v === 'number' ? v : v[ch || 'sum'];
   if (FL.got.has(key)) return pick(FL.got.get(key)) + scatOnDet(el, ch);
-  if (TEST_MODE || FL.failed || !hooks.fieldWorker()) {
+  // (a study that can wait asks for its levels too, once: what did not come is worked out here)
+  const S = STUDY.step, here = S && !(S.waits && !S.asked.has('level|' + key));
+  if (here || TEST_MODE && !S || FL.failed || !hooks.fieldWorker()) {
     const v = levelOf(el, detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })));
     FL.got.set(key, v);
     return pick(v) + scatOnDet(el, ch);
@@ -30125,20 +30224,22 @@ function fieldLevelMw(el, ch) {
 }
 function askLevels() {
   const list = [...FL.want].map(([key, w]) => ({ key, id: w.id, sets: w.sets })), sig = JSON.stringify(list.map(l => l.key));
-  if (FL.asked === sig) return;                     // (asked already: the answer is on its way)
-  FL.asked = sig;
+  const S = STUDY.step;
+  if (!S && FL.asked === sig) return;               // (asked already: the answer is on its way)
+  if (!S) FL.asked = sig;
   // one trace a level, however many detectors read it
   const states = [], at = new Map();
   for (const l of list) { const k = JSON.stringify(l.sets); if (!at.has(k)) { at.set(k, states.length); states.push({ sets: l.sets, ids: [] }); } l.at = [at.get(k), states[at.get(k)].ids.push(l.id) - 1]; }
-  hooks.fwRequest('detlevels', 'detlevels', { states }).then(o => {
-    if (FL.asked !== sig) return;
-    FL.asked = '';
+  const P = hooks.fwRequest('detlevels', 'detlevels', { states }).then(o => {
+    // (kept by their own keys, whatever has been asked for since)
+    if (FL.asked === sig) FL.asked = '';
     if (!o) return;
     if (FL.got.size > 20000) FL.got.clear();
     for (const l of list) FL.got.set(l.key, o.mw[l.at[0]][l.at[1]]);
     FL.gen++;                                       // the electronics read it again
     hooks.syncPanel(); hooks.requestRender();
   }).catch(() => { FL.asked = ''; FL.failed = true; FL.gen++; hooks.syncPanel(); hooks.requestRender(); });
+  if (S) { for (const l of list) S.asked.add('level|' + l.key); S.owing.set('levels', P); }
 }
 /* the field worker's side: each state's detectors read from the field, with the bench set as the page had it */
 function detLevels(states) {
@@ -30997,8 +31098,9 @@ function loopSeeds(lkey) {
   if (!LS.busy) LS.last = lkey;
   if (LS.busy) { for (const S of Sys.servos) M.set(S.id, { S: flat(offOf(S)), notes: [] }); return M; }
   let R = LS.cache.get(lkey);
-  if (!R && canHere()) { R = loopRun(); keepLoop(lkey, R); }
-  if (!R) askLoop(lkey);
+  if (!R && STUDY.step && !LS.busy) R = studyAnswer('loop|' + lkey, () => { const o = loopRun(); keepLoop(lkey, o); return o; }, () => hooks.fwRequest('loop', 'loop', {}).then(o => { if (!o || !o.R) return undefined; keepLoop(lkey, o.R); LS.gen++; return o.R; })) || null;
+  else if (!R && canHere()) { R = loopRun(); keepLoop(lkey, R); }
+  if (!R && !STUDY.step) askLoop(lkey);
   for (const S of Sys.servos) {
     const Q = R && R.servos[S.id];
     // (a loop that could not be solved: its output is not worked out, and nor is anything it drives)
@@ -31855,6 +31957,8 @@ function modResult(el, fn, args, key, transfer) {
       .finally(() => { MODS.waiting.delete(k); MODS.rev++; if (!TEST_MODE) { setLastTraceKey(null); hooks.requestRender(); hooks.renderPanel(); } });
     MODS.waiting.set(k, P);
   }
+  // (a study's step without it is not read: waited for where it can be; its code runs nowhere but its sandbox)
+  if (STUDY.step) STUDY.step.owing.set('mod|' + k, MODS.waiting.get(k));
   return null;
 }
 /* ==========================================================================
@@ -32256,7 +32360,7 @@ const rfSetMw = srcs => srcs.reduce((a, s) => a + Math.pow(10, s.mmw.dbm / 10), 
 function rfSweep(rx) {
   const srcs = rfSources();
   if (!srcs.length || !rx.mmw || rx.mmw.part) return null;
-  const key = JSON.stringify(project.elements) + '|' + rx.id;
+  const key = JSON.stringify(project.elements) + '|' + JSON.stringify(project.light || null) + '|' + rx.id;
   if (cache.key === key) return cache.out;
   const f0 = srcs[0].mmw.ghz, span = rx.mmw.span / 100, N = rx.mmw.points, saved = srcs.map(s => s.mmw.ghz);
   const ghz = [], s21 = [], eff = [];
@@ -32265,7 +32369,7 @@ function rfSweep(rx) {
     const f = f0 * (1 - span / 2 + span * k / (N - 1));
     srcs.forEach((s, i) => { s.mmw.ghz = saved[i] * f / f0; applyRf(s); });
     setLastTraceKey(null); traceScene();
-    const C = rfCoupling(rx), Pin = rfSetMw(srcs);
+    const C = studyNow(() => rfCoupling(rx)), Pin = rfSetMw(srcs);
     ghz.push(f); s21.push(C && C.mw > 0 && Pin > 0 ? 10 * Math.log10(C.mw / Pin) : -200); eff.push(C ? C.eff : 0);
   }
   srcs.forEach((s, i) => { s.mmw.ghz = saved[i]; applyRf(s); });
@@ -36219,7 +36323,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           if (!(el.id === selectedId || extraSel.has(el.id))) { setSelection(groupOf(el)); renderPanel(); }
           drag.group = mateSpread(selection()).filter(x => !x.locked && x.bench === project.tab);
           if (el.locked || !drag.group.includes(el)) { toast(el.name + ' is locked in place'); drag = null; return; }
-          checkpoint(); drag.started = true;
+          checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide);
           drag.x0 = el.x; drag.y0 = el.y; drag.starts = drag.group.map(g => [g.x, g.y]);
           cv.style.cursor = 'grabbing';
         }
@@ -36253,7 +36357,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         if (!drag.started) {
           if (drag.moved < 3 || !(drag.L2 > 1e-6)) return;
           if (!dragBody(drag)) { drag = null; return; }
-          checkpoint(); drag.started = true; cv.style.cursor = 'grabbing';
+          checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, [drag.mode === 'lift' ? 'z' : drag.key]);
         }
         // how far along the arrow's picture the pointer has gone, in mm; snapped as on the bench (one part: where it
         // lands; several: how far they go)
@@ -36269,7 +36373,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         return;
       }
       if (drag.mode === 'rot') {
-        if (!drag.started) { if (drag.moved < 3) return; if (!dragBody(drag)) { drag = null; return; } checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; }
+        if (!drag.started) { if (drag.moved < 3) return; if (!dragBody(drag)) { drag = null; return; } checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, drag.el && drag.body.length === 1 ? (drag.key === 'tip' || drag.key === 'roll' ? [drag.key] : MOVES.turn) : MOVES.any); }
         // round the ring from where it was taken hold of; Alt for a tenth as fast, Shift in 15° steps
         const G = drag.G, a = ringAngle(G, e);
         if (a !== null && drag.last !== null) { let d = a - drag.last; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); drag.acc += d; }
@@ -40733,7 +40837,8 @@ function updateReadoutsIn(container, el) {
     const st = screenStats(el);
     // what its figures are read from, as a detector says it: beams counted as beams, and rays only where rays land
     const mode = lightMode(), beamsIn = mode !== 'rays', rayRow = n => [el.absorb ? 'Rays hitting' : 'Crossings recorded', String(n)];
-    const model = ['Read from', mode === 'rays' ? 'the rays' : 'the Gaussian beams' + (mode === 'field' ? '; the Diffraction tab reads the field' : '')];
+    // (a lamp has no beam in any light model: its rays are what is read, alone or beside the beams)
+    const model = ['Read from', mode === 'rays' || st && st.rays && !st.beams ? 'the rays' : 'the Gaussian beams' + (st && st.rays ? ' and the rays' : '') + (mode === 'field' ? '; the Diffraction tab reads the field' : '')];
     let rows;
     if (!st || st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0)];
     else {
@@ -41318,6 +41423,51 @@ function meritFor(el, key, goal, targetVal) {
   return m && m.absolute ? Math.abs(v) : v;
 }
 
+/* ---------- A study's readings: every step's its own (core/study.js) ---------- */
+/* the bench traced as it stands, for a study's step: afresh on the page, where the trace on show, a kept one or the
+   network in it may have been made with an answer a worker has since put right */
+function studyTrace() {
+  if (TEST_MODE) { traceScene(); return; }
+  setFibreNetMemo({ key: null, net: null }); setLastTraceKey(null);
+  const was = stepStore.bypass;
+  stepStore.bypass = true;
+  try { traceScene(); } finally { stepStore.bypass = was; }
+}
+const studyGet = read => studyNow(() => { studyTrace(); return read(); });
+/* A study that may give the page its turn between steps (sliced), and there wait for a worker's answer rather than hold
+   the page while it is worked out here. back() puts its settings back, live() says its parts are still on the bench.
+   away(out) yields out with the bench as it was set, traced so (what the page draws, saves and lets be changed), and
+   takes up again from the study's own last trace; false with the bench changed meanwhile. read(put, get, out) sets a
+   step (put) and reads it (get): { v }, or { moved: true }; end() puts it all back. */
+function studyRun(sliced, back, live) {
+  const as = () => project.tab + '|' + traceKeyRestNow();
+  let own = null;
+  if (sliced) { traceScene(); own = holdTrace(); }
+  const R = {
+    *away(out) {
+      const at = holdTrace();
+      back(); own(); traceScene();
+      const was = as();
+      yield out;
+      if (!live() || as() !== was) return false;
+      traceScene(); own = holdTrace();
+      at();
+      return true;
+    },
+    *read(put, get, out) {
+      const S = studyStep(sliced && !!hooks.fieldWorker());
+      for (;;) {
+        put();
+        const { v, owed } = S.take(() => { studyTrace(); return get(); });
+        if (!owed || !sliced) return { v };
+        if (!(yield* R.away(Object.assign(out(), { wait: owed })))) return { moved: true };
+      }
+    },
+    end() { back(); if (own) own(); traceScene(); }
+  };
+  return R;
+}
+
 function optimise(el, path, target, key, goal, targetVal) {
   pauseAll();
   const sw = el.sweeps[path];
@@ -41326,9 +41476,10 @@ function optimise(el, path, target, key, goal, targetVal) {
   // the best seen anywhere: a peak narrower than the scan's step is found by the scan alone, and the golden
   // section, which assumes one dip, can walk away from it
   let seen = { v: start, m: Infinity };
-  const evalAt = v => { setParam(el, path, v); traceScene(); const m = meritFor(target, key, goal, targetVal); if (m < seen.m) seen = { v, m }; return m; };
+  let raw = null;                                  // the reading there
+  const evalAt = v => { setParam(el, path, v); const m = studyGet(() => { raw = metricRaw(target, key); return meritFor(target, key, goal, targetVal); }); if (m < seen.m) seen = { v, m }; return m; };
   const startMerit = evalAt(start);
-  const startValue = metricRaw(target, key);
+  const startValue = raw;
   let traces = 1;
 
   // coarse scan first, so a bumpy merit curve doesn't trap the search in the wrong dip
@@ -41337,7 +41488,7 @@ function optimise(el, path, target, key, goal, targetVal) {
   for (let i = 0; i <= N; i++) {
     const v = lo + (hi - lo) * i / N;
     const m = evalAt(v); traces++;
-    scan.push({ v, m, raw: metricRaw(target, key) });
+    scan.push({ v, m, raw });
     if (m < bv) { bv = m; bi = i; }
   }
   let a = lo + (hi - lo) * Math.max(0, bi - 1) / N;
@@ -41357,7 +41508,7 @@ function optimise(el, path, target, key, goal, targetVal) {
   traces++;
   if (seen.m < bestMerit) { best = seen.v; bestMerit = evalAt(best); traces++; }
   const improved = bestMerit < startMerit;
-  const bestValue = metricRaw(target, key);
+  const bestValue = raw;
   if (!improved) { setParam(el, path, start); traceScene(); }
   return { best, bestMerit, startMerit, start, traces, improved, scan, bestValue, startValue };
 }
@@ -41391,11 +41542,17 @@ function* optimiseGen(vars, terms, opts) {
   const start = vars.map(([el, path]) => getPath(el, path));
   const toX = u => u.map((v, i) => rng[i][0] + (rng[i][1] - rng[i][0]) * clamp(v, 0, 1));
   const toU = x => x.map((v, i) => rng[i][1] > rng[i][0] ? (v - rng[i][0]) / (rng[i][1] - rng[i][0]) : 0);
-  const set = x => { vars.forEach(([el, path], i) => setParam(el, path, x[i])); traceScene(); };
-  const raws = () => terms.map(t => metricRaw(t.target, t.key));
+  const put = x => { vars.forEach(([el, path], i) => setParam(el, path, x[i])); };
+  // (opts.wait: the search gives the page its turn, and there waits for a reading a worker has still to work out)
+  const run = studyRun(!!opts.wait, () => put(start), () => vars.every(([el]) => getEl(el.id) === el) && terms.every(t => getEl(t.target.id) === t.target));
+  let evals = 0, stopped = false, best = null, budget = opts.budget || (n === 1 ? 90 : Math.min(600, 80 + 70 * n));
+  const raws = function* (x) {
+    const r = yield* run.read(() => put(x), () => terms.map(t => metricRaw(t.target, t.key)), () => ({ evals, budget, best: best ? best.m : Infinity }));
+    if (r.moved) stopped = true;                   // (the bench changed meanwhile: it ends there)
+    return r.v || terms.map(() => null);
+  };
   // sizes for normalising, from the start
-  set(start);
-  const raw0 = raws();
+  const raw0 = yield* raws(start);
   const scale = terms.map((t, i) => {
     if (terms.length === 1) return 1;
     const v = raw0[i];
@@ -41414,15 +41571,17 @@ function* optimiseGen(vars, terms, opts) {
     }
     return m;
   };
-  let evals = 0, best = { m: Infinity, x: start.slice(), raw: raw0 };
   const history = [], scan = [];
   // asked to stop: every further evaluation is skipped, and the searches run out at once
-  let stopped = false;
-  const f = u => {
-    if (!stopped && opts.stop && opts.stop()) { stopped = true; evals = Math.max(evals, budget); }
-    if (stopped) return Infinity;
-    const x = toX(u); set(x); evals++;
-    const rs = raws(), m = meritOf(rs);
+  let raw1 = null;                                 // (the last evaluation's readings)
+  const f = function* (u) {
+    if (!stopped && opts.stop && opts.stop()) stopped = true;
+    if (stopped) { evals = Math.max(evals, budget); return Infinity; }
+    const x = toX(u); evals++;
+    const rs = yield* raws(x);
+    if (stopped) { evals = Math.max(evals, budget); return Infinity; }
+    raw1 = rs;
+    const m = meritOf(rs);
     if (m < best.m) best = { m, x: x.slice(), raw: rs };
     history.push(best.m);
     return m;
@@ -41430,17 +41589,16 @@ function* optimiseGen(vars, terms, opts) {
   const startMerit = meritOf(raw0);
   best = { m: startMerit, x: start.slice(), raw: raw0 };
   history.push(startMerit);
-  let budget = opts.budget || (n === 1 ? 90 : Math.min(600, 80 + 70 * n));
   if (n === 1) {
     const N = 40;
     let bi = 0, bv = Infinity;
-    for (let i = 0; i <= N; i++) { const m = f([i / N]); scan.push({ v: toX([i / N])[0], m, raw: best && terms.length === 1 ? metricRaw(terms[0].target, terms[0].key) : m }); if (m < bv) { bv = m; bi = i; } yield { evals, budget, best: best.m }; }
+    for (let i = 0; i <= N; i++) { const m = yield* f([i / N]); scan.push({ v: toX([i / N])[0], m, raw: terms.length === 1 ? raw1 && raw1[0] : m }); if (m < bv) { bv = m; bi = i; } yield { evals, budget, best: best.m }; }
     let a = Math.max(0, bi - 1) / N, b = Math.min(N, bi + 1) / N;
     const g = (Math.sqrt(5) - 1) / 2;
-    let c = b - g * (b - a), d = a + g * (b - a), fc = f([c]), fd = f([d]);
+    let c = b - g * (b - a), d = a + g * (b - a), fc = yield* f([c]), fd = yield* f([d]);
     for (let it = 0; it < 40 && (b - a) > 1e-5 && !stopped; it++) {
-      if (fc < fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = f([c]); }
-      else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = f([d]); }
+      if (fc < fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = yield* f([c]); }
+      else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = yield* f([d]); }
       yield { evals, budget, best: best.m };
     }
   } else {
@@ -41449,13 +41607,14 @@ function* optimiseGen(vars, terms, opts) {
     const S = Math.min(80, 10 + 10 * n), rnd = seededRng(opts.seed || 1);
     const perm = () => { const p = [...Array(S).keys()]; for (let i = S - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } return p; };
     const P = vars.map(perm), samples = [{ u: toU(start), m: startMerit }];
-    for (let s = 0; s < S; s++) { const u = P.map(p => (p[s] + rnd()) / S); samples.push({ u, m: f(u) }); yield { evals, budget, best: best.m }; }
+    for (let s = 0; s < S; s++) { const u = P.map(p => (p[s] + rnd()) / S); samples.push({ u, m: yield* f(u) }); yield { evals, budget, best: best.m }; }
     samples.sort((a, b) => a.m - b.m);
     // Nelder-Mead from the best sample, then once more from where it ended with a small simplex
     const nm = function* (u0, step) {
       let simp = [u0.slice()];
       for (let i = 0; i < n; i++) { const u = u0.slice(); u[i] = u[i] + step <= 1 ? u[i] + step : u[i] - step; simp.push(u); }
-      let vals = simp.map(u => f(u));
+      let vals = [];
+      for (const u of simp) vals.push(yield* f(u));
       const cl = u => u.map(v => clamp(v, 0, 1));
       while (evals < budget) {
         const o = simp.map((u, i) => i).sort((a, b) => vals[a] - vals[b]);
@@ -41464,13 +41623,13 @@ function* optimiseGen(vars, terms, opts) {
         if (size < 1e-5 || Math.abs(vals[n] - vals[0]) < 1e-12 * (1 + Math.abs(vals[0])) && size < 1e-3) break;
         const cen = simp[0].map((_, i) => simp.slice(0, n).reduce((s, u) => s + u[i], 0) / n);
         const along = (t) => cl(cen.map((c, i) => c + t * (simp[n][i] - c)));
-        const xr = along(-1), fr = f(xr);
-        if (fr < vals[0]) { const xe = along(-2), fe = f(xe); if (fe < fr) { simp[n] = xe; vals[n] = fe; } else { simp[n] = xr; vals[n] = fr; } }
+        const xr = along(-1), fr = yield* f(xr);
+        if (fr < vals[0]) { const xe = along(-2), fe = yield* f(xe); if (fe < fr) { simp[n] = xe; vals[n] = fe; } else { simp[n] = xr; vals[n] = fr; } }
         else if (fr < vals[n - 1]) { simp[n] = xr; vals[n] = fr; }
         else {
-          const xc = fr < vals[n] ? along(-0.5) : along(0.5), fc = f(xc);
+          const xc = fr < vals[n] ? along(-0.5) : along(0.5), fc = yield* f(xc);
           if (fc < Math.min(fr, vals[n])) { simp[n] = xc; vals[n] = fc; }
-          else for (let i = 1; i <= n; i++) { simp[i] = cl(simp[i].map((v, k) => simp[0][k] + 0.5 * (v - simp[0][k]))); vals[i] = f(simp[i]); }
+          else for (let i = 1; i <= n; i++) { simp[i] = cl(simp[i].map((v, k) => simp[0][k] + 0.5 * (v - simp[0][k]))); vals[i] = yield* f(simp[i]); }
         }
         yield { evals, budget, best: best.m };
       }
@@ -41479,7 +41638,7 @@ function* optimiseGen(vars, terms, opts) {
     if (evals < budget) yield* nm(toU(best.x), 0.01);
   }
   const improved = best.m < startMerit;
-  set(improved ? best.x : start);
+  put(improved ? best.x : start); traceScene();
   return { vars, terms, start, best: best.x, startMerit, bestMerit: best.m, improved, evals: stopped ? history.length - 1 : evals, history, scan, raw0, rawBest: improved ? best.raw : raw0, scale, stopped };
 }
 /* the whole search at once (the tests, and a script) */
@@ -41608,25 +41767,18 @@ function* scanGen(el, path, target, key, n, ms) {
   pauseAll();
   const { min, max } = el.sweeps[path], start = getPath(el, path), pts = [];
   n = Math.round(clamp(n || 41, 2, 1001));
-  const as = () => project.tab + '|' + traceKeyRestNow();
-  let own = null, t0 = performance.now();
-  if (ms !== undefined) { traceScene(); own = holdTrace(); }
+  const run = studyRun(ms !== undefined, () => setParam(el, path, start), () => getEl(el.id) === el && getEl(target.id) === target);
+  let t0 = performance.now();
   for (let i = 0; i < n; i++) {
     const v = min + (max - min) * i / (n - 1);
-    setParam(el, path, v); traceScene();
-    const m = metricRaw(target, key);
-    pts.push({ v, raw: m !== null && isFinite(m) ? m : null });
-    if (!own || i === n - 1 || performance.now() - t0 < ms) continue;
-    const at = holdTrace();
-    setParam(el, path, start); own(); traceScene();
-    const was = as();
-    yield { i: i + 1, n, pts };
-    if (getEl(el.id) !== el || getEl(target.id) !== target || as() !== was) return { pts, n, moved: true };
-    traceScene(); own = holdTrace();
-    at();
+    const r = yield* run.read(() => setParam(el, path, v), () => metricRaw(target, key), () => ({ i, n, pts }));
+    if (r.moved) return { pts, n, moved: true };
+    pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null });
+    if (ms === undefined || i === n - 1 || performance.now() - t0 < ms) continue;
+    if (!(yield* run.away({ i: i + 1, n, pts }))) return { pts, n, moved: true };
     t0 = performance.now();
   }
-  setParam(el, path, start); if (own) own(); traceScene();
+  run.end();
   return { pts, n, moved: false };
 }
 /* the whole scan at once (a script, the tests) */
@@ -41645,23 +41797,33 @@ function tolSpread(el, path, start) {
 
 /* Move each parameter alone to the ends of its spread and see what the metric does.
    Ranked worst first, with a root-sum-square of the individual swings. */
-function sensitivity(vars, target, key) {
+function sensitivity(vars, target, key) { return sensitivityGen(vars, target, key).next().value; }
+/* the same, giving the page its turn wherever a reading waits for a worker (sliced), as scanGen does: it yields
+   { i, n, wait }, and returns null with the bench changed meanwhile */
+function* sensitivityGen(vars, target, key, sliced) {
   pauseAll();
-  traceScene();
-  const base = metricRaw(target, key);
+  const starts = vars.map(([el, path]) => getPath(el, path)), back = () => vars.forEach(([el, path], k) => setParam(el, path, starts[k]));
+  const run = studyRun(!!sliced, back, () => vars.every(([el]) => getEl(el.id) === el) && getEl(target.id) === target);
+  let i = 0, moved = false;
+  const at = function* (put) {
+    const r = moved ? null : yield* run.read(() => { back(); put(); }, () => metricRaw(target, key), () => ({ i, n: 1 + 2 * vars.length }));
+    i++;
+    if (!r || r.moved) { moved = true; return null; }
+    return r.v;
+  };
+  const base = yield* at(() => {});
   const rows = [];
-  for (const [el, path] of vars) {
-    const start = getPath(el, path), [a, b] = tolSpread(el, path, start);
-    const at = v => { setParam(el, path, v); traceScene(); return metricRaw(target, key); };
-    const lo = at(a);
-    const hi = at(b);
-    setParam(el, path, start);
+  for (const [k, [el, path]] of vars.entries()) {
+    const [a, b] = tolSpread(el, path, starts[k]);
+    const lo = yield* at(() => setParam(el, path, a));
+    const hi = yield* at(() => setParam(el, path, b));
+    if (moved) return null;
     const d = v => (v === null || base === null) ? null : v - base;
     const dl = d(lo), dh = d(hi);
     const worst = Math.max(Math.abs(dl === null ? 0 : dl), Math.abs(dh === null ? 0 : dh));
     rows.push({ el, path, lo, hi, dLo: dl, dHi: dh, worst, dead: lo === null || hi === null });
   }
-  traceScene();
+  run.end();
   rows.sort((a, b) => b.worst - a.worst);
   const rss = Math.sqrt(rows.reduce((a, r) => a + r.worst * r.worst, 0));
   return { base, rows, rss };
@@ -41678,27 +41840,33 @@ function monteCarlo(vars, target, key, trials, dist, onProgress, onDone, alive) 
   const start = vars.map(([el, path]) => getPath(el, path));
   const samples = [];
   mcRnd = seededRng(trials);
-  const nominal = (traceScene(), metricRaw(target, key));
-  let i = 0;
+  const put = () => vars.forEach(([el, path], k) => setParam(el, path, start[k]));
+  const run = studyRun(true, put, () => vars.every(([el]) => getEl(el.id) === el) && getEl(target.id) === target);
+  let nominal = null;
+  const gen = (function* () {
+    const out = () => ({ i: job.i });
+    const r0 = yield* run.read(put, () => metricRaw(target, key), out);
+    if (r0.moved) return;
+    nominal = r0.v;
+    while (job.i < trials) {
+      const at = vars.map(([el, path], k) => {
+        const [lo, hi] = tolSpread(el, path, start[k]);
+        return dist === 'uniform' ? lo + mcRnd() * (hi - lo) : clamp(start[k] + randn(mcRnd) * (hi - lo) / 6, lo, hi);
+      });
+      const r = yield* run.read(() => vars.forEach(([el, path], k) => setParam(el, path, at[k])), () => metricRaw(target, key), out);
+      if (r.moved) return;                         // (the bench changed meanwhile: it ends there)
+      if (r.v !== null && isFinite(r.v)) samples.push(r.v);
+      job.i++;
+      if (job.i < trials && job.i % 15 === 0) yield out();
+    }
+  })();
   const step = () => {
     if (!alive()) { if (mcJob === job) mcJob = null; restore(); return; }
-    const until = Math.min(trials, i + 15);
-    for (; i < until; i++) {
-      vars.forEach(([el, path], k) => {
-        const [lo, hi] = tolSpread(el, path, start[k]);
-        let v;
-        if (dist === 'uniform') v = lo + mcRnd() * (hi - lo);
-        else v = clamp(start[k] + randn(mcRnd) * (hi - lo) / 6, lo, hi);
-        setParam(el, path, v);
-      });
-      traceScene();
-      const m = metricRaw(target, key);
-      if (m !== null && isFinite(m)) samples.push(m);
-    }
-    onProgress(i, trials);
-    job.i = i;
-    if (i < trials) requestAnimationFrame(step);
-    else { if (mcJob === job) mcJob = null; restore(); samples.sort((a, b) => a - b); onDone(samples, nominal); }
+    const r = gen.next();
+    onProgress(job.i, trials);
+    if (r.done) { if (mcJob === job) mcJob = null; restore(); samples.sort((a, b) => a - b); onDone(samples, nominal); }
+    else if (r.value.wait) r.value.wait.then(step);
+    else requestAnimationFrame(step);
   };
   const restore = () => {
     vars.forEach(([el, path], k) => setParam(el, path, start[k]));
@@ -41800,7 +41968,8 @@ function updateSweepButtons() {
   // the menu's button shows when sweeps are playing
   const sb = document.getElementById('btnSweeps');
   sb.classList.toggle('playing', playing.size > 0);
-  sb.textContent = playing.size ? 'Sweeps \u25b6 ' + playing.size : 'Sweeps';
+  // (how many beside its name, in room the bar keeps for it, so nothing after it moves as a sweep starts)
+  sb.querySelector('.rt-swcount').textContent = playing.size ? '\u25b6 ' + (playing.size > 9 ? '9+' : playing.size) : '';
   sweepsListChanged();
 }
 
@@ -42076,10 +42245,11 @@ function numInput(id, get, onValue, opts = {}) {
       const at = inp.getBoundingClientRect(), v = readEntry(inp.value).v, q = readEntry(inp.value, opts.blank);
       let why = q.why || '';
       if (!why) {
-        const before = snapshot();
+        const before = snapshot(), ahead = future;
         why = tryValue(q.v);
         if (why) { if (dropStep(before)) changed(true); }
-        else { if (history[history.length - 1] !== before) checkpointWith(before); changed(true); }     // (a step of onValue's own is the step)
+        // (a step of onValue's own is the step; none for a value that comes to what was there, one held to its limit again)
+        else { if (snapshot() === before) dropStep(before, ahead); else if (history[history.length - 1] !== before) checkpointWith(before); changed(true); }
       }
       finish(why, v, at);
     });
@@ -42114,7 +42284,8 @@ function numInput(id, get, onValue, opts = {}) {
     const e = edit, at = inp.getBoundingClientRect(), v = readEntry(inp.value).v; edit = null;
     flush(); endEdit();
     if (!e) return;
-    const redraw = !!e.why && e.step !== null && dropStep(e.step, e.ahead);
+    // (refused, or come back to what was there, as one held to its limit again is: no step for it)
+    const redraw = e.step !== null && (!!e.why || snapshot() === e.step) && dropStep(e.step, e.ahead);
     finish(e.why, v, at);
     if (redraw) changed(true);
   };
@@ -42148,7 +42319,7 @@ function paramBits(label, el, path, opts, id) {
   const tip = sw ? 'Edit the sweep of ' + name + ' (in the Sweeps panel under the bench)' : 'Sweep ' + name + ' over a range';
   const sweepIt = () => {
     const e = getEl(el.id) || el, S = e.sweeps || (e.sweeps = {});
-    if (!S[path]) { checkpoint(); S[path] = sweepDefault(path, getPath(e, path)); changed(true); }
+    if (!S[path]) { checkpoint(); S[path] = Object.assign(sweepDefault(path, getPath(e, path)), tourSweep(e, path)); changed(true); }
     openSweeps('play', key);
   };
   const toggle = opts.noSweep ? null : h('button', {
@@ -43698,7 +43869,9 @@ function rfReceiverSections(el) {
     const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = 190, c = cv.getContext('2d');
     cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
-    const S = rfSweep(el);
+    // (in the diffracted field each point is a field run of its own: in the worker, the last sweep shown meanwhile)
+    const { A: S, busy } = lightMode() === 'field' ? antennaLater(el, 'band') : { A: rfSweep(el), busy: false };
+    if (!S && busy) { info.textContent = 'Working out the diffracted field at each frequency\u2026'; return; }
     if (!S) { info.textContent = 'No feed horn on the bench to sweep.'; return; }
     const lo = S.ghz[0], hi = S.ghz[S.ghz.length - 1], vals = S.s21.filter(v => v > -199);
     const top = vals.length ? Math.ceil(Math.max(...vals) / 5) * 5 : 0, bot = Math.max(top - 60, vals.length ? Math.floor(Math.min(...vals) / 5) * 5 : -60);
@@ -43713,7 +43886,7 @@ function rfReceiverSections(el) {
     drawAxes(c, A, [lo, hi], [bot, top], sx, sy);
     plotCsv(cv, el.name + ' sweep', ['frequency_GHz', 'S21_dB', 'coupling'], () => S.ghz.map((x, i) => [x, S.s21[i], S.eff[i]]));
     const at = S.ghz.reduce((m, x, i) => (Math.abs(x - S.f0) < Math.abs(S.ghz[m] - S.f0) ? i : m), 0);
-    info.textContent = 'The power into this horn\u2019s mode over the power the feed horns are set to (the share their modes carry counted), every feed horn swept together; ' + S.ghz.length + ' points, the bench traced at each (' + Math.round(S.ms) + ' ms). At ' + (+S.f0.toPrecision(4)) + ' GHz: ' + S.s21[at].toFixed(2) + ' dB.';
+    info.textContent = 'The power into this horn\u2019s mode over the power the feed horns are set to (the share their modes carry counted), every feed horn swept together; ' + S.ghz.length + ' points, the bench traced at each (' + Math.round(S.ms) + ' ms). At ' + (+S.f0.toPrecision(4)) + ' GHz: ' + S.s21[at].toFixed(2) + ' dB.' + (busy ? ' From before the last change: being worked out again.' : '');
   });
   panel.append(h('h3', null, 'Link budget'));
   const box = h('div', { class: 'rt-readout' });
@@ -50306,6 +50479,12 @@ function scatWant(el, key, kind) {
 function scatterAhead(elId, proj, sets, trace) {
   if (TEST_MODE || SCW.failed || !WORKERS_OK || !scatWorker()) return null;
   return new Promise((resolve, reject) => { SCW.queue.push({ kind: 'scatter', elId, key: null, proj, sets, trace, gen: stepStore.gen, resolve, reject }); scatPump(); });
+}
+/* a study's step (core/study.js): the bench as it is now, solved on the worker and kept by its key, ahead of what the
+   page asks for (it is waited for) */
+function scatterAsk(el) {
+  if (TEST_MODE || SCW.failed || !WORKERS_OK || !scatWorker()) return null;
+  return new Promise((resolve, reject) => { SCW.queue.unshift({ kind: 'scatter', elId: el.id, key: null, proj: fwProject(), sets: null, gen: -1, resolve, reject }); scatPump(); }).then(o => (o && o.S ? true : undefined));
 }
 /* A sweep's steps solved ahead for every Particle part whose light is on, one after another on the scattering worker
    (beside the field's workers), each answer kept by its key (engines/scatter.js scatKept) so that each step, played,
@@ -62461,7 +62640,10 @@ function scatterLaunch(surfsBy) {
     if (hooks.scatHeld()) { st.state = 'held'; continue; }
     let c = scatFind(el.id, job.key, true) || scatCache.get(el.id);
     // (the trap is not worked out for the trace: the Trap tab, a script or particleTrapNow ask for it apart)
-    if (!(c && c.key === job.key) && scatModeNow() === "sync") { scatterNow(el, { trap: false }); c = scatCache.get(el.id); }
+    if (!(c && c.key === job.key) && STUDY.step) {
+      studyAnswer('scat|' + el.id + '|' + job.key, () => { scatterNow(el, { trap: false }); return true; }, () => hooks.scatterAsk(el));
+      c = scatFind(el.id, job.key, true) || scatCache.get(el.id);
+    } else if (!(c && c.key === job.key) && scatModeNow() === "sync") { scatterNow(el, { trap: false }); c = scatCache.get(el.id); }
     if (!c || !c.S || c.S.error || !c.S.far) { st.state = c && c.key === job.key ? 'dark' : 'wait'; continue; }
     st.S = c.S; st.state = c.key === job.key ? 'ok' : 'stale';
     const S = st.S, e0 = S.elPos || [el.x, el.y, zOf(el)];
@@ -62980,6 +63162,7 @@ function antennaJob(el, what) {
   if (what === 'ref') return onAxisRef(el);
   if (what === 'tol') return lensTolerance(el);
   if (what === 'scan') return steerScan(el);
+  if (what === 'band') return rfSweep(el);           // (a receiving horn's frequency sweep, a field a point)
   return null;
 }
 const antCache = new Map();
@@ -67871,6 +68054,9 @@ function detectorFieldResult(el) {
   const key = J.key + '|' + el.length + cavLoadKey(), c = detFieldCache.get(el.id);
   if (c && c.key === key) return c.r;
   const now = () => { const r = detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })); detFieldCache.set(el.id, { key, r }); return r; };
+  // (a study's step: its own answer, never the last one's; the electronics and the network read it again)
+  if (STUDY.step) { const r = studyAnswer('det|' + el.id + '|' + key, () => { detFieldGen++; return detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })); },
+    () => hooks.fwRequest('detector', 'detector:' + el.id, { id: el.id }).then(o => { detFieldGen++; return o && o.key === key ? o.r : undefined; })); return r === undefined ? null : r; }
   if (TEST_MODE || !hooks.fieldWorker()) return now();
   // one at a time, as for the screens: while the bench keeps changing, the reading being
   // worked out is finished and shown (the last one meanwhile), then the next is asked for
@@ -67914,6 +68100,8 @@ function faceFieldResult(el) {
   const key = faceKey(el, J), c = faceFieldCache.get(el.id);
   if (c && c.key === key) return c.r;
   const now = () => { const r = faceFieldLegs(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })); faceFieldCache.set(el.id, { key, r }); return r; };
+  if (STUDY.step) { const r = studyAnswer('face|' + el.id + '|' + key, () => { faceFieldGen++; return faceFieldLegs(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })); },
+    () => hooks.fwRequest('face', 'face:' + el.id, { id: el.id }).then(o => { faceFieldGen++; return o && o.key === key ? o.r : undefined; })); return r === undefined ? null : r; }
   if (TEST_MODE || !hooks.fieldWorker()) return now();
   if (!c || !c.asked) {
     faceFieldCache.set(el.id, { key: c ? c.key : null, r: c ? c.r : null, asked: key });
@@ -69834,7 +70022,7 @@ function saveFile() {
   // each program's own file: JEKray's .jekray, the Optics designer's .optic, JEKrf's .jekrf, its RF designer's .rfd
   const ext = { ray: 'jekray', optic: 'optic', rf: 'jekrf', rfd: 'rfd' }[PAGE_MODE];
   const name = safeFileName(project.name) + '.' + ext;
-  downloadFile(name, new Blob([JSON.stringify(serialize(), null, 2)], { type: 'application/x-' + PAGE_FORMAT }));
+  downloadFile(name, new Blob([JSON.stringify(benchToSave(), null, 2)], { type: 'application/x-' + PAGE_FORMAT }));
   toast('Saved ' + name);
   markUnsaved(false);
   goal('save');
@@ -70109,19 +70297,23 @@ const meshOut = (k, v) => { if (k !== 'mesh' || !v || typeof v.data !== 'string'
 const WHOLE = ['name', 'uid', 'snap', 'maxBounces', 'ghosts', 'light', 'library', 'cavityLock', 'notes', 'labelMm', 'labelFixed', 'labelPx', 'style', 'mods'];
 const wholeOf = () => ({ set: Object.fromEntries(WHOLE.filter(k => project[k] !== undefined).map(k => [k, project[k]])), tab: project.tab, views: project.benches.map(b => [b.id, b.view]) });
 const isWhole = step => step.startsWith('{"whole":');
-const snapshot = whole => {
+/* (a setting a sweep is moving is kept as it was before the sweep began; now: as it stands at this step, for what is
+   worked out from the bench on show) */
+const snapshot = (whole, now) => {
   if (!history.length && !future.length) MESH_POOL.clear();          // (nothing to go back to: only this bench's own are wanted)
-  return JSON.stringify({ ...(whole === true ? { whole: wholeOf() } : {}), g: studiesOf(), boxes: project.boxes || [], e: allParts(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow)
+  return JSON.stringify({ ...(whole === true ? { whole: wholeOf() } : {}), g: studiesOf(), boxes: project.boxes || [], e: now ? allParts() : restParts(allParts()), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow)
 };
 
 function restore(str) {
   const S = JSON.parse(str), views = new Map(S.whole ? S.whole.views : project.benches.map(b => [b.id, b.view]));
   for (const e of S.e) if (e.mesh && typeof e.mesh.data === 'string' && e.mesh.data[0] === MESH_REF) { const d = MESH_POOL.get(e.mesh.data.slice(1)); if (d !== undefined) e.mesh.data = d; }
   if (S.g !== undefined) studiesFor(S.g);        // (back over New or Open: what was found on the other bench goes with it)
+  const was = S.whole ? [] : project.elements;
   project.boxes = S.boxes || [];
   project.elements = S.e;
   project.fibres = S.f || [];
   partitionParts(project);                 // the suppressed parts kept apart again (state/project.js)
+  sweepsCarry(was);
   project.measures = S.m || [];
   project.assemblies = S.a || [];
   project.mates = S.j || [];
@@ -70222,9 +70414,9 @@ function dropStep(before, ahead) {
 
 function undo() {
   if (!history.length) return;
-  pauseAll();
   const step = history.pop();
-  future.push(snapshot(isWhole(step)));
+  future.push(snapshot(isWhole(step)));          // (before the sweeps stop: what they move, as it was before them)
+  pauseAll();
   restore(step);
   if (selectedId && !getEl(selectedId)) selectOne(null);
   changed(true);
@@ -70232,9 +70424,9 @@ function undo() {
 
 function redo() {
   if (!future.length) return;
-  pauseAll();
   const step = future.pop();
   history.push(snapshot(isWhole(step)));
+  pauseAll();
   restore(step);
   if (selectedId && !getEl(selectedId)) selectOne(null);
   changed(true);
@@ -70396,7 +70588,7 @@ function plotItem(D, el) {
     cols: D.cols.map((c, j) => ({ name: String(c), unit: '', values: rows.map(r => (r[j] === '' ? null : r[j])) })) };
 }
 // (the bench as it stands, and the views its plots are set to)
-const plotsKey = () => { let v = ''; try { v = JSON.stringify([...viewState]); } catch (err) { v = String(Math.random()); } return snapshot() + '|' + v; };
+const plotsKey = () => { let v = ''; try { v = JSON.stringify([...viewState]); } catch (err) { v = String(Math.random()); } return snapshot(false, true) + '|' + v; };
 async function plotsData() {
   const key = plotsKey();
   if (PLOTS.key === key && PLOTS.out) return PLOTS.out;
@@ -70441,8 +70633,8 @@ async function plotsData() {
   })();
   PLOTS.busy = { key, p };
   // kept for the bench as it stands after (a panel made the first time gives its part its views' defaults), if it did not change meanwhile
-  const bench = snapshot();
-  try { const out = await p; if (snapshot() === bench) { PLOTS.key = plotsKey(); PLOTS.out = out; } return out; } finally { if (PLOTS.busy && PLOTS.busy.p === p) PLOTS.busy = null; }
+  const bench = snapshot(false, true);
+  try { const out = await p; if (snapshot(false, true) === bench) { PLOTS.key = plotsKey(); PLOTS.out = out; } return out; } finally { if (PLOTS.busy && PLOTS.busy.p === p) PLOTS.busy = null; }
 }
 
 /* the kinds asked for, as one file in the format: { name, blob, count } */
@@ -71025,7 +71217,7 @@ function figFill() {
         s2.o[key] = v; figKeep(s2); figPreview();
       });
     }
-    opts.append(h('label', { class: 'rt-figrow' }, h('span', null, label), field));
+    opts.append(h('label', { class: 'rt-figrow' + (Array.isArray(choices) && choices.some(c => c[1].length > 24) ? ' long' : '') }, h('span', null, label), field));
   }
   figPreview();
 }
@@ -71699,7 +71891,7 @@ function applyUi(ui) {
 }
 /* the bench less what is its default (state/slim.js), and its panels as they are */
 function shareData() {
-  const out = slimBench(serialize());
+  const out = slimBench(benchToSave());
   const ui = uiState();
   // only what is set: nothing selected, pinned, scrolled or in 3D leaves it out
   const U = {};
@@ -72229,9 +72421,10 @@ function openProjectData(data, label) {
   prepImport(data, notes);
   const raw = JSON.parse(JSON.stringify(data)), prev = project, hist = history.length;
   const dropped = unsaved && prev && prev.elements.length > 0;     // a bench with changes not saved, replaced: said so, and how to get it back
-  pauseAll();
+  // (both before the sweeps stop: a setting a sweep is moving is kept as it was before it)
   keepSnapshot('Before opening ' + label, true);
   if (prev && prev.elements.length) checkpoint(true);
+  pauseAll();
   try { loadProject(data); } catch (err) { setProject(prev); history.length = hist; updateUndoButtons(); throw err; }
   checkImport(raw, project, notes);
   lastImport = notes;
@@ -74149,6 +74342,42 @@ function clipIcon(list, N = 64) {
   } catch (err) { return null; }
   finally { setCtx(keep.ctx); setW(keep.W); setH(keep.H); setDPR(keep.DPR); project.view = keep.view; setSelectedId(keep.sel); setExtraSel(keep.extra); setExporting(keep.exporting); requestRender(); }
 }
+/* ---------- A submenu stays while the pointer heads for it ----------
+   A submenu opens as its row is pointed at (style.css .rt-sub). The straight way from the row to one of its items crosses
+   the rows under it, or leaves the menu at its foot, and the submenu shut on the way. So while the pointer goes on inside
+   the triangle between where it left the row and the submenu's near edge, the submenu is held (rt-held) and no other of
+   the menu opens (rt-aiming). Out of the triangle, or at rest in it, the row under the pointer has its way. A mouse's
+   alone: the keyboard opens a submenu by its focus, a finger by its tap. */
+const AIM_REST = 300, AIM_ROOM = 12;                       // ms at rest before it lets go; px of room over and under the submenu
+function inAim(p, a, r) {
+  // (the near edge: the side of the submenu the row is on)
+  const ex = r.left >= a.x ? r.left : r.right, t = (p.x - a.x) / (ex - a.x);
+  if (!(t >= 0 && t <= 1)) return false;
+  return p.y >= a.y + (r.top - AIM_ROOM - a.y) * t - 3 && p.y <= a.y + (r.bottom + AIM_ROOM - a.y) * t + 3;
+}
+function wireMenuAim() {
+  let sub = null, at = null, box = null, held = [], rest = 0;
+  const letGo = () => { clearTimeout(rest); for (const [n, c] of held) n.classList.remove(c); held = []; };
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    const over = e.target && e.target.closest ? e.target.closest('.rt-sub') : null, p = { x: e.clientX, y: e.clientY };
+    if (sub && over !== sub && !sub.contains(over)) {
+      if (box && inAim(p, at, box)) {
+        // (held with the rows it is under, a submenu's own submenu)
+        if (!held.length) for (let n = sub; n; n = n.parentElement.closest('.rt-sub')) { held.push([n, 'rt-held'], [n.parentElement, 'rt-aiming']); }
+        for (const [n, c] of held) n.classList.add(c);
+        clearTimeout(rest); rest = setTimeout(() => { sub = null; letGo(); }, AIM_REST);
+        return;
+      }
+    }
+    letGo();
+    // (where its submenu is, taken while the pointer is on the row: by the first move off it, it has shut. None where
+    // the submenu opens in place, a narrow window)
+    sub = over; at = p;
+    const m = over && over.querySelector(':scope > .rt-menu');
+    box = m && m.getClientRects().length && getComputedStyle(m).position === 'absolute' ? m.getBoundingClientRect() : null;
+  });
+}
 /* ==========================================================================
    Part packs: sets of parts and glasses made by others (a maker's catalogue, a course's kit),
    as data only. A pack is a JSON file:
@@ -74685,6 +74914,8 @@ function wirePacks() {
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) show(false); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); btn.focus(); } });
   }
+
+  wireMenuAim();
 
   /* the keyboard, as a desktop menu bar has it: in a menu, Up and Down (and Home, End) move between its items,
      Right opens a submenu and Left comes back out of one; Left and Right from a menu bar's menu open the menu
@@ -75796,6 +76027,9 @@ const PICK = { ws: null, folder: null };
 function pickCloudFile(opts = {}) {
   const kinds = opts.kinds || Object.keys(FILE_KINDS), tool = opts.tool || 'file';
   const places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [];
+  // (signed out for sure: the window with the ways in, as whatever else needs an account opens it)
+  const who = hooks.account();
+  if (!places.length && who.on && who.known && !who.signedIn) { hooks.exportSignIn('use the files in your cloud folders'); return Promise.resolve(null); }
   if (!places.length) { hooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
   const at = { ws: opts.ws || PICK.ws || (places.find(w => w.kind === 'personal') || places[0]).id, folder: opts.ws ? opts.folder || null : PICK.folder };
   if (!places.some(w => w.id === at.ws)) Object.assign(at, { ws: places[0].id, folder: null });
@@ -76179,7 +76413,7 @@ function cloudChanged() {
   clearTimeout(cloudTimer);
   cloudTimer = setTimeout(() => cloudPush(), CLOUD_EVERY);
 }
-const cloudContent = () => JSON.stringify(serialize());
+const cloudContent = () => JSON.stringify(benchToSave());
 /* Two copies of a bench are the same bench when all that differs is when each was saved and where each was being looked
    at from (the view of each tab, the tab on show): panning is not a change to quarrel over */
 function sameBench(x, y) {
@@ -77122,14 +77356,14 @@ function opticChanged() {
   if (!PAGE_KIND || TEST_MODE || EMBED || !designChan[PAGE_KIND.key]) return;
   clearTimeout(designSendTimer);
   designSendTimer = setTimeout(() => {
-    try { const content = serialize(); designChan[PAGE_KIND.key].postMessage({ kind: 'design', uid: content.uid, id: cloud ? cloud.id : null, v: cloud ? cloud.version : null, content }); } catch (err) { /* no other tab hears */ }
+    try { const content = benchToSave(); designChan[PAGE_KIND.key].postMessage({ kind: 'design', uid: content.uid, id: cloud ? cloud.id : null, v: cloud ? cloud.version : null, content }); } catch (err) { /* no other tab hears */ }
   }, 400);
 }
 /* Use on a bench: the design handed to its bench's tab (JEKray's, JEKrf's), which puts it down linked to it */
 function useOnBench() {
   const K = PAGE_KIND;
   if (!K) return;
-  const content = serialize();
+  const content = benchToSave();
   if (!designPut(chanName(K) + '-place', { t: Date.now(), content, src: { uid: content.uid, ...(cloud ? { id: cloud.id, v: cloud.version } : {}) } })) return;
   track('designer', K.key + '.use');
   toMode(K.bench, 'place-' + K.key);
@@ -77433,7 +77667,7 @@ function readSnaps() {
 }
 function keepSnapshot(why, now) {
   if (TEST_MODE || EMBED || !project || !allParts().length || !keepHere()) return;
-  const list = readSnaps(), json = JSON.stringify(serialize());
+  const list = readSnaps(), json = JSON.stringify(benchToSave());
   if (list.length && list[0].json === json) return;
   if (!now && list.length && Date.now() - list[0].t < SNAP_EVERY) return;
   list.unshift({ t: Date.now(), why, name: project.name, n: project.elements.length, json });
@@ -77446,7 +77680,7 @@ function keepSnapshot(why, now) {
    CLOUD_KEY): so the autosave names, first, the cloud bench it is a copy of (null: none), written in the same
    write as the bench, and a reload links the bench it restores only to that one. The two keys alone could come from two
    tabs, and a crash's reload then saved one tab's bench over the other's cloud bench. */
-const autosaveText = () => JSON.stringify(Object.assign({ cloudOf: cloud ? cloud.id : null }, serialize()));
+const autosaveText = () => JSON.stringify(Object.assign({ cloudOf: cloud ? cloud.id : null }, benchToSave()));
 /* the cloud bench an autosave is a copy of, read from its start: an id, null for none, undefined for an autosave from
    before it said (or none at all) */
 function autosaveCloudOf(text) {
@@ -78915,6 +79149,15 @@ function fillPlay() {
         h('th', null, 'Waveform'), h('th', null, 'Hz'), h('th', null, 'Phase (\u00b0)'), h('th', null, 'Position'), h('th', null, '')),
       ...rows));
   });
+  // from box to box, as in a part's panel: Enter to the next along the row (From to To), then on to the next sweep's; the
+  // up and down arrows to the same setting of the sweep above or below
+  const table = box.firstChild, SEL = 'td > input:not([type="range"])';
+  table.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || !e.target.matches(SEL)) return;
+    const trs = [...table.querySelectorAll('tr')].map(r => [...r.querySelectorAll(SEL)]).filter(r => r.length), i = trs.findIndex(r => r.includes(e.target)), k = trs[i].indexOf(e.target);
+    const to = e.key === 'Enter' ? trs[i][k + 1] || (trs[i + 1] || [])[0] : (trs[i + (e.key === 'ArrowUp' ? -1 : 1)] || [])[k];
+    if (to) { e.preventDefault(); to.focus(); to.select(); }
+  });
   // the bench shows the diffracted field: what Play does about it, said once for every sweep
   note.textContent = sweepShowsField() ? 'The bench shows the diffracted field, so Play renders it at each sweep\u2019s steps, on the bench and on every screen it reaches. The sweep plays at once without it, and the field is added once every step is ready.' : '';
   note.hidden = !note.textContent;
@@ -78967,6 +79210,34 @@ const tourRetro = el => !!(lastTrace && (lastTrace.beams || []).some(b => {
   const p = b.parent >= 0 ? lastTrace.beams[b.parent] : null;
   return p && p.endEl === el.id && p.dx * b.dx + p.dy * b.dy < -0.95;
 }));
+/* how far the screen stands from where the light on it is smallest, along the beam, mm: by its rays, each going on as it
+   arrives, or by its beam's waist (null: no light) */
+function tourOffFocus(e) {
+  const hits = lightMode() === 'rays' ? ((lastTrace.screens && lastTrace.screens[e.id]) || []).filter(t => !t.chief) : [];
+  if (hits.length > 1) {
+    const s = hits.map(t => t.dly / Math.sqrt(Math.max(1e-9, 1 - t.dly * t.dly))), W = hits.reduce((a, t) => a + t.w, 0);
+    const mean = f => hits.reduce((a, t, i) => a + t.w * f(t, i), 0) / W, my = mean(t => t.y), ms = mean((t, i) => s[i]);
+    const vs = mean((t, i) => (s[i] - ms) ** 2);
+    return vs > 0 ? Math.abs(mean((t, i) => (t.y - my) * (s[i] - ms)) / vs) : null;
+  }
+  const st = screenStats(e);
+  return st && st.beam ? Math.abs(st.beam.waistDist) : null;
+}
+/* the mirrors whose light reaches a part, and whether light reaches it that has met none: each beam on it followed back
+   to the last mirror it came off */
+function tourMirrors(e) {
+  const beams = (lastTrace && lastTrace.beams) || [], mirrors = new Set(tourEls('mirror').map(m => m.id)), from = new Set();
+  let direct = false;
+  for (const b of beams) {
+    if (b.endEl !== e.id) continue;
+    let p = b.parent >= 0 ? beams[b.parent] : null;
+    while (p && !mirrors.has(p.endEl)) p = p.parent >= 0 ? beams[p.parent] : null;
+    if (p) from.add(p.endEl); else direct = true;
+  }
+  return { from, direct };
+}
+/* the tour's mirrors' places being swept: [part, path] */
+const tourSwept = () => tourEls('mirror').flatMap(e => ['x', 'y'].filter(p => e.sweeps && e.sweeps[p]).map(p => [e, p]));
 const TOURS = {
   focus: { title: 'Focus a laser beam', tab: 'Tour: focus', steps: [
     { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends a collimated beam to the right. (<b>Add</b>, at the bar\u2019s left, lists every part.)', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
@@ -78974,7 +79245,9 @@ const TOURS = {
     { text: 'Drag the lens up into the beam. The rays bend towards a focus about 50 mm past it.', done: () => tourEls('lens').some(tourLit) },
     { text: 'Add a <b>Screen</b>, from the highlighted button, and drag it past the lens into the rays.', target: 'screen', done: () => tourEls('screen').some(tourLit) },
     { text: 'Click the screen. The panel on the right shows what arrives: the spot, its size, and the beam’s profile.', done: () => { const e = selected(); return e && e.type === 'screen'; } },
-    { text: 'Drag the screen along the beam until the spot is smallest. The <b>RMS spot</b> in the panel falls as you reach the focus.', done: () => tourEls('screen').some(e => { const st = screenStats(e); return st && st.rms < 0.05; }) },
+    { text: 'Drag the screen along the beam until the spot is smallest. The <b>RMS spot</b> in the panel falls as you reach the focus.', 
+      // (as near as a drag gets, on the grid it snaps to: its nearest stop to the focus)
+      done: () => tourEls('screen').some(e => { const d = tourOffFocus(e); return d !== null && d <= 0.51 * Math.max(1, project.snap || 0); }) },
     { text: 'That’s the focus. Click the lens to change its curvatures or glass and watch the focus move, or turn it round with a right-click. Try the Michelson tour next, or open an example.', final: true }] },
   michelson: { title: 'Build a Michelson interferometer', tab: 'Tour: Michelson', steps: [
     { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
@@ -78982,9 +79255,12 @@ const TOURS = {
     { text: 'Add a <b>Mirror</b>, from the highlighted button, and drag it into the straight-through beam. Then turn it to face the splitter: click it and set its <b>Angle</b> to 180 in the panel (the way it faces), or drag its round handle.', target: 'mirror', done: () => tourEls('mirror').some(tourRetro) },
     { text: 'Add a second <b>Mirror</b> in the beam the splitter turned, and turn it to face the splitter too (Angle 90 or −90, whichever points back at it).', target: 'mirror', done: () => tourEls('mirror').filter(tourRetro).length >= 2 },
     { text: 'Light from both arms now meets again at the splitter. Add a <b>Screen</b> on the splitter’s fourth side, the output port, and turn it to face the splitter (its Angle is the way it faces).', target: 'screen',
-      // (both arms: in Rays, more rays than one arm sends; with beams, two beams)
-      done: () => { const n = lightMode() === 'rays' ? 1.5 * Math.max(1, ...tourEls('source').map(e => e.rays || 1)) : 2; return tourEls('screen').some(e => { const st = screenStats(e); return st && st.count >= n; }); } },
-    { text: 'Click the screen: its plot shows the two beams interfering. Now click one mirror, press the <b>\u223f</b> beside its X or Y in the panel and then Play, and watch the output rise and fall.', final: true }] },
+      // (both arms' light, and none that has not been to a mirror: not a screen standing in one arm, or before the splitter)
+      done: () => tourEls('screen').some(e => { const L = tourMirrors(e); return L.from.size >= 2 && !L.direct; }) },
+    { text: 'The light from the two mirrors interferes on the screen. Click the mirror in the straight-through beam and press the <b>\u223f</b> beside its <b>X</b> in the panel, to sweep it.', done: () => tourSwept().length > 0 },
+    { text: 'Press <b>\u25b6</b> at its row in the Sweeps panel, then click the screen and watch <b>Interference</b> in its Readout. The mirror moves by one wavelength, and the screen goes bright and dark twice. Pause it when you have seen enough.',
+      done: () => { const on = tourSwept().some(([e, p]) => isPlaying(e, p)); if (on) tour.played = true; return !on && !!tour.played; } },
+    { text: 'That\u2019s a Michelson interferometer. Try it with another wavelength (click the source), or sweep the other mirror along its own beam.', final: true }] },
   periscope: { title: 'Build a periscope in 3D', tab: 'Tour: periscope', steps: [
     { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
     { text: 'Click <b>3D</b> at the bench\u2019s bottom right to see the bench in three dimensions (a bench opens in 2D, the view from above; 3D, beside it, stays for the visit once chosen). Right-drag to turn the view, scroll to zoom.', done: () => V3D.active() },
@@ -79006,6 +79282,14 @@ function tourSet(type, dx, dy, props) {
   changed(true);
 }
 let tour = null;
+/* the sweep a tour has a setting asked for start with, in place of the usual one (ui/sweeps.js sweepDefault): the
+   Michelson's mirrors by one wavelength in all, slowly and in steps small enough to see each fringe pass. The usual
+   \u00b110 mm goes by thousands of fringes at a step (null: the usual) */
+function tourSweep(el, path) {
+  if (!tour || tour.name !== 'michelson' || el.type !== 'mirror' || el.bench !== tour.bench || (path !== 'x' && path !== 'y')) return null;
+  const s0 = tourEls('source')[0], half = (s0 ? s0.wavelength : 632.8) * 1e-6 / 2, v = getPath(el, path);
+  return { min: +(v - half).toFixed(6), max: +(v + half).toFixed(6), freq: 0.1, steps: 120 };
+}
 /* put the newest element of a type where the tour wants it, relative to the middle of the view
    (y up the bench); done once per step */
 function tourPlace(type, dx, dy) {
@@ -79079,6 +79363,33 @@ function tourShow() {
   for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse');
   const tg = st.target && tourTarget(st.target);
   if (tg) tg.classList.add('rt-pulse');
+  tourCardPlace(c);
+}
+/* the card in the bench's top left corner, or, where it would lie over a part of the tour's bench, in the first corner
+   where it lies over none. Over some in every corner (the last step's, tall, on a small window): across the foot of the
+   bench, and the view moved so that the parts are in the room above it */
+function tourCardPlace(c) {
+  if (!c) return;
+  tour.h = stage.clientHeight;
+  const at = ['', 'rt-coach-tr', 'rt-coach-bl', 'rt-coach-br'];
+  c.classList.remove(...at.slice(1), 'rt-coach-wide');
+  const parts = project.elements.filter(onTab);
+  if (phoneSheet() || V3D.active() || !parts.length) return;
+  const S = stage.getBoundingClientRect(), PAD = 20;                  // (px: a part's middle is not its edge)
+  for (const k of at) {
+    if (k) c.classList.add(k);
+    const r = c.getBoundingClientRect();
+    if (!parts.some(e => { const x = sx(e.x) + S.left, y = sy(e.y) + S.top; return x > r.left - PAD && x < r.right + PAD && y > r.top - PAD && y < r.bottom + PAD; })) return;
+    if (k) c.classList.remove(k);
+  }
+  const top = c.getBoundingClientRect().top - S.top;                  // (at the top left still: under the parts bar)
+  c.classList.add('rt-coach-wide');
+  const foot = c.getBoundingClientRect().top - S.top, xs = parts.map(e => e.x), ys = parts.map(e => e.y), v = V(), EDGE = 18;      // (mm round their middles)
+  const x0 = Math.min(...xs) - EDGE, x1 = Math.max(...xs) + EDGE, y0 = Math.min(...ys) - EDGE, y1 = Math.max(...ys) + EDGE;
+  if (foot - top < 80) return;
+  v.scale = Math.min(v.scale, W / (x1 - x0), (foot - top) / (y1 - y0));
+  v.cx = (x0 + x1) / 2; v.cy = (y0 + y1) / 2 + ((top + foot) / 2 - (sy(v.cy))) / v.scale;
+  requestRender();
 }
 function tourTick() {
   if (!tour) return;
@@ -79086,6 +79397,7 @@ function tourTick() {
   if (!project.benches.some(b => b.id === tour.bench)) { endTour(); return; }
   if (project.tab !== tour.bench) return;
   const st = tour.T.steps[tour.i];
+  if (tour.h !== stage.clientHeight) tourCardPlace(document.getElementById('coach'));       // (the Sweeps panel opened under the bench)
   if (st.final) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); return; }
   const tg = st.target && tourTarget(st.target);           // the palette may have moved it into More
   if (tg && !tg.classList.contains('rt-pulse')) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); tg.classList.add('rt-pulse'); }
@@ -79094,6 +79406,8 @@ function tourTick() {
   if (st.before && !tour.placed && tourEls(st.target).length >= (st.nth || 1)) { tour.placed = true; st.before(); }
   let ok = false;
   try { ok = !!st.done(); } catch (err) { ok = false; }
+  // (not while a part is being dragged past the place: where it is let go)
+  if (ok && drag) ok = false;
   if (ok && st.after) st.after();
   if (ok) { tour.placed = false; tour.i++; tourShow(); const c = document.getElementById('coach'); if (c) { c.classList.remove('rt-flash'); void c.offsetWidth; c.classList.add('rt-flash'); } }
 }
@@ -79190,6 +79504,12 @@ const nameInput = document.getElementById('projName');
 
 /* Drag and drop files onto the bench */
 
+/* a study under way on the page: stop once it is asked to end, halt a promise of that, so a wait for a worker ends with it */
+function studyJob(o) {
+  const me = Object.assign(o, { stop: false });
+  me.halt = new Promise(r => { me.end = () => { me.stop = true; scatterAheadStop(); r(); }; });
+  return me;
+}
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 function wireTours() {
   document.getElementById('btnOpen').addEventListener('click', () => document.getElementById('fileJekray').click());
@@ -79390,11 +79710,24 @@ function wireTours() {
       const target = getEl(targetSel.value), key = metricSel.value;
       if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
       checkpoint();
-      const S = sensitivity(vars, target, key);
-      changed(true);
-      keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss, key,
-        rows: S.rows.map(r => ({ part: r.el.name, path: r.path, lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
-      showSens();
+      running = true;
+      const of = studiesOf(), gen = sensitivityGen(vars, target, key, true);
+      const step = () => {
+        if (dlg.hidden || studiesOf() !== of) running = false;                // (the dock closed, or another bench opened)
+        if (!running) return;
+        const r = gen.next();
+        if (r.done) { running = false; finish(r.value); return; }
+        result.textContent = 'Reading ' + (r.value.i + 1) + ' of ' + r.value.n + '\u2026';
+        r.value.wait.then(step);
+      };
+      const finish = S => {
+        changed(true);
+        if (!S) { result.textContent = 'The bench was changed: run it again.'; return; }
+        keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss, key,
+          rows: S.rows.map(r => ({ part: r.el.name, path: r.path, lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
+        showSens();
+      };
+      step();
     });
     document.getElementById('tolRun').addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
@@ -79480,7 +79813,7 @@ function wireTours() {
       termsBox.replaceChildren(termRow(0)); relabel();
       result.textContent = ''; table.hidden = true; plotGone(scanCv);
     };
-    const stop = () => { if (job) job.stop = true; };
+    const stop = () => { if (job) job.end(); };
     dlg.addEventListener('close', stop);
     stopBtn.addEventListener('click', stop);
     const f = v => +(+v).toPrecision(6);
@@ -79493,8 +79826,8 @@ function wireTours() {
       if (terms.some(q => !q.target || !q.key)) { result.textContent = 'Every goal needs something to measure.'; return; }
       if (terms.some(q => q.goal === 'match' && !isFinite(q.targetVal))) { result.textContent = 'Give each Match goal a target value.'; return; }
       checkpoint();
-      const me = job = { stop: false }, of = studiesOf();
-      const gen = optimiseGen(vars, terms, { stop: () => me.stop || studiesOf() !== of });
+      const me = job = studyJob({}), of = studiesOf();
+      const gen = optimiseGen(vars, terms, { wait: true, stop: () => me.stop || studiesOf() !== of });
       runBtn.disabled = true; stopBtn.hidden = false; table.hidden = true;
       const finish = r => {
         job = null; runBtn.disabled = false; stopBtn.hidden = true;
@@ -79518,10 +79851,10 @@ function wireTours() {
       const step = () => {
         const until = performance.now() + 60;
         let r;
-        do r = gen.next(); while (!r.done && performance.now() < until);
+        do r = gen.next(); while (!r.done && !r.value.wait && performance.now() < until);
         if (r.done) return finish(r.value);
         result.textContent = 'Searching: ' + r.value.evals + ' of about ' + r.value.budget + ' traces, best merit ' + f(r.value.best) + '\u2026';
-        setTimeout(step, 0);
+        if (r.value.wait) Promise.race([r.value.wait, me.halt]).then(step); else setTimeout(step, 0);
       };
       result.textContent = 'Searching\u2026';
       setTimeout(step, 20);
@@ -79535,10 +79868,18 @@ function wireTours() {
     const runBtn = document.getElementById('scanRun'), stopBtn = document.getElementById('scanStop');
     // a scan under way: Stop ends it with what it has read; closing the dock, or its list filled afresh, drops it
     const ended = () => { setScanJob(null); runBtn.disabled = false; stopBtn.hidden = true; };
-    stopBtn.addEventListener('click', () => { if (scanJob) scanJob.stop = true; });
+    stopBtn.addEventListener('click', () => { if (scanJob) scanJob.end(); });
     document.getElementById('sweepsDock').addEventListener('close', ended);
     cv.after(plotSaveRow(cv, true));
-    targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
+    // what it measures (the tab of measures and the one picked in it), kept in the browser as its Steps are: found again
+    // wherever the part measured offers it
+    const measure = () => {
+      if (sweepsPref('scanFam')) famBox.dataset.fam = sweepsPref('scanFam');
+      fillMetrics(targetSel, metricSel, famBox);
+      const key = sweepsPref('scanMetric'); if ([...metricSel.options].some(o => o.value === key)) metricSel.value = key;
+    };
+    metricSel.addEventListener('change', () => { sweepsPref('scanFam', famBox.dataset.fam); sweepsPref('scanMetric', metricSel.value); });
+    targetSel.addEventListener('change', measure);
     // its steps, 2 to 1001, kept in the browser: the box shows the count used
     const nBox = document.getElementById('scanN');
     let nWas = sweepsPref('scanN') > 0 ? Math.round(clamp(sweepsPref('scanN'), 2, 1001)) : 41;
@@ -79563,7 +79904,7 @@ function wireTours() {
       const tw = targetSel.value;
       fillTargets(targetSel);
       if ([...targetSel.options].some(o => o.value === tw)) targetSel.value = tw;
-      fillMetrics(targetSel, metricSel, famBox);
+      measure();
       showScan();
     };
     // the last scan of this bench, its plot and what it says: as it ends, and again when the dock is next opened
@@ -79604,7 +79945,7 @@ function wireTours() {
       const start = getPath(el, path);
       if (scanJob) return;
       const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);
-      const me = setScanJob({ i: 0, n, stop: false, of: studiesOf() }), of = scanBench(el, path, start), unit = swUnit(el, path), gen = scanGen(el, path, target, key, n, 40);
+      const me = setScanJob(studyJob({ i: 0, n, of: studiesOf() })), of = scanBench(el, path, start), unit = swUnit(el, path), gen = scanGen(el, path, target, key, n, 40);
       runBtn.disabled = true; stopBtn.hidden = false;
       const finish = ({ pts, moved }) => {
         ended();
@@ -79622,7 +79963,8 @@ function wireTours() {
         if (r.done) return finish(r.value);
         me.i = r.value.i; had = r.value.pts;
         result.textContent = 'Scanning: ' + me.i + ' of ' + n + ' steps\u2026';
-        setTimeout(step, 0);
+        // (a step's answer still being worked out by a worker: waited for)
+        if (r.value.wait) Promise.race([r.value.wait, me.halt]).then(step); else setTimeout(step, 0);
       };
       result.textContent = 'Scanning\u2026';
       setTimeout(step, 0);
@@ -80671,6 +81013,8 @@ function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.vie
    abandoned, and rejects if the worker failed (the caller then does it on the page) */
 function fwRequest(kind, slot, args) {
   return new Promise((resolve, reject) => {
+    // (a study's own: what the page asks for of the bench on show neither replaces it nor stops it)
+    if (STUDY.step) slot = 'study|' + slot;
     const L = fwLane(slot);
     const job = { kind, slot, args: args || {}, proj: fwProject(), trace: lastTrace, resolve, reject };
     const k = L.queue.findIndex(j => j.slot === slot);
@@ -81813,7 +82157,7 @@ async function boxSave(b, anew) {
   if (!boxCan()) return;
   if (!account) { toast('Sign in to keep a Box in your cloud folders', true); return; }
   const members = bxMembers(project, b).filter(e => project.elements.includes(e));
-  const content = JSON.stringify(bxFile(clipOf(members), b));
+  const content = JSON.stringify(bxFile(clipOf(restParts(members)), b));
   try {
     let m;
     if (b.src && !anew) m = await api('/v1/benches/' + b.src.id, { method: 'PUT', headers: { ...JSON_HEAD, 'If-Match': '"' + b.src.v + '"' }, body: JSON.stringify({ content, name: b.name, checkpoint: true }) });
@@ -81938,7 +82282,7 @@ installHooks({
   benchStyleShown: () => requestAnimationFrame(() => benchStyleShown()),
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
   playing: () => playing.size > 0, sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
-  fieldWorker, fwRequest, fwMismatch, modAsk,
+  fieldWorker, fwRequest, fwMismatch, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
 wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
@@ -82032,6 +82376,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // how many of the rendered steps, at the rates the sweeps have now, find their field ready
     sweepPlay(name, path) { play(this.byName(name), path); return new Promise(r => { const w = () => sweepJob ? setTimeout(w, 20) : r(playing.size); w(); }); },
     sweepPause() { pauseAll(); },
+    // (tests) the bench as it would be saved now: this browser's autosave, a file and the cloud's, a share link
+    savedNow() { return { autosave: JSON.parse(autosaveText()), file: JSON.parse(JSON.stringify(benchToSave())), link: JSON.parse(JSON.stringify(shareData())) }; },
     // (tests) what the particles' scattering has worked out, combined and kept so far; and what the two activity bars say now
     scatStats() { return Object.assign({ kept: scatKept.size }, LIN_STATS); },
     // (tests) the answer a particle's light on the bench is launched from now, as the trace has it: { axis, key } or null

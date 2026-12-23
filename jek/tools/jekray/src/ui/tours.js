@@ -8,13 +8,14 @@ import { getEl, lightMode, selected } from '../state/elements.js';
 import { newBenchSettings } from '../state/slim.js';
 import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, zOf } from '../engines/trace.js';
-import { W, requestRender, selection, stage } from './render.js';
-import { snapVal } from './pointer.js';
-import { allSweeps, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.js';
+import { W, requestRender, selection, stage, sx, sy } from './render.js';
+import { drag, snapVal } from './pointer.js';
+import { allSweeps, isPlaying, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.js';
+import { scatterAheadStop } from './scatter.js';
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricWhy, scanBench,
-  metricKind, metricRaw, metricText, metricsFor, monteCarlo, plotGone, optimiseGen, scanGen, scanJob, scanValue, sensitivity, setScanJob
+  metricKind, metricRaw, metricText, metricsFor, monteCarlo, plotGone, optimiseGen, scanGen, scanJob, scanValue, sensitivityGen, setScanJob
 } from './optimise.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath } from '../state/params.js';
@@ -54,6 +55,34 @@ const tourRetro = el => !!(lastTrace && (lastTrace.beams || []).some(b => {
   const p = b.parent >= 0 ? lastTrace.beams[b.parent] : null;
   return p && p.endEl === el.id && p.dx * b.dx + p.dy * b.dy < -0.95;
 }));
+/* how far the screen stands from where the light on it is smallest, along the beam, mm: by its rays, each going on as it
+   arrives, or by its beam's waist (null: no light) */
+function tourOffFocus(e) {
+  const hits = lightMode() === 'rays' ? ((lastTrace.screens && lastTrace.screens[e.id]) || []).filter(t => !t.chief) : [];
+  if (hits.length > 1) {
+    const s = hits.map(t => t.dly / Math.sqrt(Math.max(1e-9, 1 - t.dly * t.dly))), W = hits.reduce((a, t) => a + t.w, 0);
+    const mean = f => hits.reduce((a, t, i) => a + t.w * f(t, i), 0) / W, my = mean(t => t.y), ms = mean((t, i) => s[i]);
+    const vs = mean((t, i) => (s[i] - ms) ** 2);
+    return vs > 0 ? Math.abs(mean((t, i) => (t.y - my) * (s[i] - ms)) / vs) : null;
+  }
+  const st = screenStats(e);
+  return st && st.beam ? Math.abs(st.beam.waistDist) : null;
+}
+/* the mirrors whose light reaches a part, and whether light reaches it that has met none: each beam on it followed back
+   to the last mirror it came off */
+function tourMirrors(e) {
+  const beams = (lastTrace && lastTrace.beams) || [], mirrors = new Set(tourEls('mirror').map(m => m.id)), from = new Set();
+  let direct = false;
+  for (const b of beams) {
+    if (b.endEl !== e.id) continue;
+    let p = b.parent >= 0 ? beams[b.parent] : null;
+    while (p && !mirrors.has(p.endEl)) p = p.parent >= 0 ? beams[p.parent] : null;
+    if (p) from.add(p.endEl); else direct = true;
+  }
+  return { from, direct };
+}
+/* the tour's mirrors' places being swept: [part, path] */
+const tourSwept = () => tourEls('mirror').flatMap(e => ['x', 'y'].filter(p => e.sweeps && e.sweeps[p]).map(p => [e, p]));
 export const TOURS = {
   focus: { title: 'Focus a laser beam', tab: 'Tour: focus', steps: [
     { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends a collimated beam to the right. (<b>Add</b>, at the bar\u2019s left, lists every part.)', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
@@ -61,7 +90,9 @@ export const TOURS = {
     { text: 'Drag the lens up into the beam. The rays bend towards a focus about 50 mm past it.', done: () => tourEls('lens').some(tourLit) },
     { text: 'Add a <b>Screen</b>, from the highlighted button, and drag it past the lens into the rays.', target: 'screen', done: () => tourEls('screen').some(tourLit) },
     { text: 'Click the screen. The panel on the right shows what arrives: the spot, its size, and the beam’s profile.', done: () => { const e = selected(); return e && e.type === 'screen'; } },
-    { text: 'Drag the screen along the beam until the spot is smallest. The <b>RMS spot</b> in the panel falls as you reach the focus.', done: () => tourEls('screen').some(e => { const st = screenStats(e); return st && st.rms < 0.05; }) },
+    { text: 'Drag the screen along the beam until the spot is smallest. The <b>RMS spot</b> in the panel falls as you reach the focus.', 
+      // (as near as a drag gets, on the grid it snaps to: its nearest stop to the focus)
+      done: () => tourEls('screen').some(e => { const d = tourOffFocus(e); return d !== null && d <= 0.51 * Math.max(1, project.snap || 0); }) },
     { text: 'That’s the focus. Click the lens to change its curvatures or glass and watch the focus move, or turn it round with a right-click. Try the Michelson tour next, or open an example.', final: true }] },
   michelson: { title: 'Build a Michelson interferometer', tab: 'Tour: Michelson', steps: [
     { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
@@ -69,9 +100,12 @@ export const TOURS = {
     { text: 'Add a <b>Mirror</b>, from the highlighted button, and drag it into the straight-through beam. Then turn it to face the splitter: click it and set its <b>Angle</b> to 180 in the panel (the way it faces), or drag its round handle.', target: 'mirror', done: () => tourEls('mirror').some(tourRetro) },
     { text: 'Add a second <b>Mirror</b> in the beam the splitter turned, and turn it to face the splitter too (Angle 90 or −90, whichever points back at it).', target: 'mirror', done: () => tourEls('mirror').filter(tourRetro).length >= 2 },
     { text: 'Light from both arms now meets again at the splitter. Add a <b>Screen</b> on the splitter’s fourth side, the output port, and turn it to face the splitter (its Angle is the way it faces).', target: 'screen',
-      // (both arms: in Rays, more rays than one arm sends; with beams, two beams)
-      done: () => { const n = lightMode() === 'rays' ? 1.5 * Math.max(1, ...tourEls('source').map(e => e.rays || 1)) : 2; return tourEls('screen').some(e => { const st = screenStats(e); return st && st.count >= n; }); } },
-    { text: 'Click the screen: its plot shows the two beams interfering. Now click one mirror, press the <b>\u223f</b> beside its X or Y in the panel and then Play, and watch the output rise and fall.', final: true }] },
+      // (both arms' light, and none that has not been to a mirror: not a screen standing in one arm, or before the splitter)
+      done: () => tourEls('screen').some(e => { const L = tourMirrors(e); return L.from.size >= 2 && !L.direct; }) },
+    { text: 'The light from the two mirrors interferes on the screen. Click the mirror in the straight-through beam and press the <b>\u223f</b> beside its <b>X</b> in the panel, to sweep it.', done: () => tourSwept().length > 0 },
+    { text: 'Press <b>\u25b6</b> at its row in the Sweeps panel, then click the screen and watch <b>Interference</b> in its Readout. The mirror moves by one wavelength, and the screen goes bright and dark twice. Pause it when you have seen enough.',
+      done: () => { const on = tourSwept().some(([e, p]) => isPlaying(e, p)); if (on) tour.played = true; return !on && !!tour.played; } },
+    { text: 'That\u2019s a Michelson interferometer. Try it with another wavelength (click the source), or sweep the other mirror along its own beam.', final: true }] },
   periscope: { title: 'Build a periscope in 3D', tab: 'Tour: periscope', steps: [
     { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
     { text: 'Click <b>3D</b> at the bench\u2019s bottom right to see the bench in three dimensions (a bench opens in 2D, the view from above; 3D, beside it, stays for the visit once chosen). Right-drag to turn the view, scroll to zoom.', done: () => V3D.active() },
@@ -93,6 +127,14 @@ function tourSet(type, dx, dy, props) {
   changed(true);
 }
 export let tour = null;
+/* the sweep a tour has a setting asked for start with, in place of the usual one (ui/sweeps.js sweepDefault): the
+   Michelson's mirrors by one wavelength in all, slowly and in steps small enough to see each fringe pass. The usual
+   \u00b110 mm goes by thousands of fringes at a step (null: the usual) */
+export function tourSweep(el, path) {
+  if (!tour || tour.name !== 'michelson' || el.type !== 'mirror' || el.bench !== tour.bench || (path !== 'x' && path !== 'y')) return null;
+  const s0 = tourEls('source')[0], half = (s0 ? s0.wavelength : 632.8) * 1e-6 / 2, v = getPath(el, path);
+  return { min: +(v - half).toFixed(6), max: +(v + half).toFixed(6), freq: 0.1, steps: 120 };
+}
 /* put the newest element of a type where the tour wants it, relative to the middle of the view
    (y up the bench); done once per step */
 function tourPlace(type, dx, dy) {
@@ -166,6 +208,33 @@ function tourShow() {
   for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse');
   const tg = st.target && tourTarget(st.target);
   if (tg) tg.classList.add('rt-pulse');
+  tourCardPlace(c);
+}
+/* the card in the bench's top left corner, or, where it would lie over a part of the tour's bench, in the first corner
+   where it lies over none. Over some in every corner (the last step's, tall, on a small window): across the foot of the
+   bench, and the view moved so that the parts are in the room above it */
+function tourCardPlace(c) {
+  if (!c) return;
+  tour.h = stage.clientHeight;
+  const at = ['', 'rt-coach-tr', 'rt-coach-bl', 'rt-coach-br'];
+  c.classList.remove(...at.slice(1), 'rt-coach-wide');
+  const parts = project.elements.filter(onTab);
+  if (phoneSheet() || V3D.active() || !parts.length) return;
+  const S = stage.getBoundingClientRect(), PAD = 20;                  // (px: a part's middle is not its edge)
+  for (const k of at) {
+    if (k) c.classList.add(k);
+    const r = c.getBoundingClientRect();
+    if (!parts.some(e => { const x = sx(e.x) + S.left, y = sy(e.y) + S.top; return x > r.left - PAD && x < r.right + PAD && y > r.top - PAD && y < r.bottom + PAD; })) return;
+    if (k) c.classList.remove(k);
+  }
+  const top = c.getBoundingClientRect().top - S.top;                  // (at the top left still: under the parts bar)
+  c.classList.add('rt-coach-wide');
+  const foot = c.getBoundingClientRect().top - S.top, xs = parts.map(e => e.x), ys = parts.map(e => e.y), v = V(), EDGE = 18;      // (mm round their middles)
+  const x0 = Math.min(...xs) - EDGE, x1 = Math.max(...xs) + EDGE, y0 = Math.min(...ys) - EDGE, y1 = Math.max(...ys) + EDGE;
+  if (foot - top < 80) return;
+  v.scale = Math.min(v.scale, W / (x1 - x0), (foot - top) / (y1 - y0));
+  v.cx = (x0 + x1) / 2; v.cy = (y0 + y1) / 2 + ((top + foot) / 2 - (sy(v.cy))) / v.scale;
+  requestRender();
 }
 export function tourTick() {
   if (!tour) return;
@@ -173,6 +242,7 @@ export function tourTick() {
   if (!project.benches.some(b => b.id === tour.bench)) { endTour(); return; }
   if (project.tab !== tour.bench) return;
   const st = tour.T.steps[tour.i];
+  if (tour.h !== stage.clientHeight) tourCardPlace(document.getElementById('coach'));       // (the Sweeps panel opened under the bench)
   if (st.final) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); return; }
   const tg = st.target && tourTarget(st.target);           // the palette may have moved it into More
   if (tg && !tg.classList.contains('rt-pulse')) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); tg.classList.add('rt-pulse'); }
@@ -181,6 +251,8 @@ export function tourTick() {
   if (st.before && !tour.placed && tourEls(st.target).length >= (st.nth || 1)) { tour.placed = true; st.before(); }
   let ok = false;
   try { ok = !!st.done(); } catch (err) { ok = false; }
+  // (not while a part is being dragged past the place: where it is let go)
+  if (ok && drag) ok = false;
   if (ok && st.after) st.after();
   if (ok) { tour.placed = false; tour.i++; tourShow(); const c = document.getElementById('coach'); if (c) { c.classList.remove('rt-flash'); void c.offsetWidth; c.classList.add('rt-flash'); } }
 }
@@ -277,6 +349,12 @@ export const nameInput = document.getElementById('projName');
 
 /* Drag and drop files onto the bench */
 
+/* a study under way on the page: stop once it is asked to end, halt a promise of that, so a wait for a worker ends with it */
+function studyJob(o) {
+  const me = Object.assign(o, { stop: false });
+  me.halt = new Promise(r => { me.end = () => { me.stop = true; scatterAheadStop(); r(); }; });
+  return me;
+}
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireTours() {
   document.getElementById('btnOpen').addEventListener('click', () => document.getElementById('fileJekray').click());
@@ -477,11 +555,24 @@ export function wireTours() {
       const target = getEl(targetSel.value), key = metricSel.value;
       if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
       checkpoint();
-      const S = sensitivity(vars, target, key);
-      changed(true);
-      keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss, key,
-        rows: S.rows.map(r => ({ part: r.el.name, path: r.path, lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
-      showSens();
+      running = true;
+      const of = studiesOf(), gen = sensitivityGen(vars, target, key, true);
+      const step = () => {
+        if (dlg.hidden || studiesOf() !== of) running = false;                // (the dock closed, or another bench opened)
+        if (!running) return;
+        const r = gen.next();
+        if (r.done) { running = false; finish(r.value); return; }
+        result.textContent = 'Reading ' + (r.value.i + 1) + ' of ' + r.value.n + '\u2026';
+        r.value.wait.then(step);
+      };
+      const finish = S => {
+        changed(true);
+        if (!S) { result.textContent = 'The bench was changed: run it again.'; return; }
+        keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss, key,
+          rows: S.rows.map(r => ({ part: r.el.name, path: r.path, lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
+        showSens();
+      };
+      step();
     });
     document.getElementById('tolRun').addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
@@ -567,7 +658,7 @@ export function wireTours() {
       termsBox.replaceChildren(termRow(0)); relabel();
       result.textContent = ''; table.hidden = true; plotGone(scanCv);
     };
-    const stop = () => { if (job) job.stop = true; };
+    const stop = () => { if (job) job.end(); };
     dlg.addEventListener('close', stop);
     stopBtn.addEventListener('click', stop);
     const f = v => +(+v).toPrecision(6);
@@ -580,8 +671,8 @@ export function wireTours() {
       if (terms.some(q => !q.target || !q.key)) { result.textContent = 'Every goal needs something to measure.'; return; }
       if (terms.some(q => q.goal === 'match' && !isFinite(q.targetVal))) { result.textContent = 'Give each Match goal a target value.'; return; }
       checkpoint();
-      const me = job = { stop: false }, of = studiesOf();
-      const gen = optimiseGen(vars, terms, { stop: () => me.stop || studiesOf() !== of });
+      const me = job = studyJob({}), of = studiesOf();
+      const gen = optimiseGen(vars, terms, { wait: true, stop: () => me.stop || studiesOf() !== of });
       runBtn.disabled = true; stopBtn.hidden = false; table.hidden = true;
       const finish = r => {
         job = null; runBtn.disabled = false; stopBtn.hidden = true;
@@ -605,10 +696,10 @@ export function wireTours() {
       const step = () => {
         const until = performance.now() + 60;
         let r;
-        do r = gen.next(); while (!r.done && performance.now() < until);
+        do r = gen.next(); while (!r.done && !r.value.wait && performance.now() < until);
         if (r.done) return finish(r.value);
         result.textContent = 'Searching: ' + r.value.evals + ' of about ' + r.value.budget + ' traces, best merit ' + f(r.value.best) + '\u2026';
-        setTimeout(step, 0);
+        if (r.value.wait) Promise.race([r.value.wait, me.halt]).then(step); else setTimeout(step, 0);
       };
       result.textContent = 'Searching\u2026';
       setTimeout(step, 20);
@@ -622,10 +713,18 @@ export function wireTours() {
     const runBtn = document.getElementById('scanRun'), stopBtn = document.getElementById('scanStop');
     // a scan under way: Stop ends it with what it has read; closing the dock, or its list filled afresh, drops it
     const ended = () => { setScanJob(null); runBtn.disabled = false; stopBtn.hidden = true; };
-    stopBtn.addEventListener('click', () => { if (scanJob) scanJob.stop = true; });
+    stopBtn.addEventListener('click', () => { if (scanJob) scanJob.end(); });
     document.getElementById('sweepsDock').addEventListener('close', ended);
     cv.after(plotSaveRow(cv, true));
-    targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
+    // what it measures (the tab of measures and the one picked in it), kept in the browser as its Steps are: found again
+    // wherever the part measured offers it
+    const measure = () => {
+      if (sweepsPref('scanFam')) famBox.dataset.fam = sweepsPref('scanFam');
+      fillMetrics(targetSel, metricSel, famBox);
+      const key = sweepsPref('scanMetric'); if ([...metricSel.options].some(o => o.value === key)) metricSel.value = key;
+    };
+    metricSel.addEventListener('change', () => { sweepsPref('scanFam', famBox.dataset.fam); sweepsPref('scanMetric', metricSel.value); });
+    targetSel.addEventListener('change', measure);
     // its steps, 2 to 1001, kept in the browser: the box shows the count used
     const nBox = document.getElementById('scanN');
     let nWas = sweepsPref('scanN') > 0 ? Math.round(clamp(sweepsPref('scanN'), 2, 1001)) : 41;
@@ -650,7 +749,7 @@ export function wireTours() {
       const tw = targetSel.value;
       fillTargets(targetSel);
       if ([...targetSel.options].some(o => o.value === tw)) targetSel.value = tw;
-      fillMetrics(targetSel, metricSel, famBox);
+      measure();
       showScan();
     };
     // the last scan of this bench, its plot and what it says: as it ends, and again when the dock is next opened
@@ -691,7 +790,7 @@ export function wireTours() {
       const start = getPath(el, path);
       if (scanJob) return;
       const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);
-      const me = setScanJob({ i: 0, n, stop: false, of: studiesOf() }), of = scanBench(el, path, start), unit = swUnit(el, path), gen = scanGen(el, path, target, key, n, 40);
+      const me = setScanJob(studyJob({ i: 0, n, of: studiesOf() })), of = scanBench(el, path, start), unit = swUnit(el, path), gen = scanGen(el, path, target, key, n, 40);
       runBtn.disabled = true; stopBtn.hidden = false;
       const finish = ({ pts, moved }) => {
         ended();
@@ -709,7 +808,8 @@ export function wireTours() {
         if (r.done) return finish(r.value);
         me.i = r.value.i; had = r.value.pts;
         result.textContent = 'Scanning: ' + me.i + ' of ' + n + ' steps\u2026';
-        setTimeout(step, 0);
+        // (a step's answer still being worked out by a worker: waited for)
+        if (r.value.wait) Promise.race([r.value.wait, me.halt]).then(step); else setTimeout(step, 0);
       };
       result.textContent = 'Scanning\u2026';
       setTimeout(step, 0);

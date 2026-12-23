@@ -1,10 +1,10 @@
 import { EMBED, LOCKED, PAGE_QUERY } from '../core/constants.js';
 import { history, project, selectOne, selectedId } from '../state/project.js';
-import { getEl, serialize } from '../state/elements.js';
+import { getEl } from '../state/elements.js';
 import { linkKey, slimBench } from '../state/slim.js';
 import { traceScene } from '../engines/trace.js';
 import { requestRender } from '../ui/render.js';
-import { allSweeps, pauseAll, playAll, playing } from '../ui/sweeps.js';
+import { allSweeps, benchToSave, pauseAll, playAll, playing } from '../ui/sweeps.js';
 import { V3D } from '../ui/view3d.js';
 import { holdScroll, mainPanel, pinBoxes, pinOk, pins, renderPanel, setPins, viewState, vs } from '../ui/panel.js';
 import { h } from '../ui/dom.js';
@@ -66,7 +66,7 @@ export function applyUi(ui) {
 }
 /* the bench less what is its default (state/slim.js), and its panels as they are */
 export function shareData() {
-  const out = slimBench(serialize());
+  const out = slimBench(benchToSave());
   const ui = uiState();
   // only what is set: nothing selected, pinned, scrolled or in 3D leaves it out
   const U = {};

@@ -28,7 +28,7 @@ import { beamWasCut, detectorReading, faceArrivals, facePending, fibreCoupling, 
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
 import { fbgBand } from '../core/fbg.js';
 import { ELEC } from '../engines/elec.js';
-import { pdNetMw, pdSignal } from '../engines/detector.js';
+import { osaLines, osaPeak, osaSpan, pdNetMw, pdSignal } from '../engines/detector.js';
 import { PIC_UI } from './pic.js';
 import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
 import { h } from './dom.js';
@@ -243,6 +243,10 @@ function updateReadoutsIn(container, el) {
       rows.unshift(['\u03baL', String(+B.kL.toPrecision(4))], ['Peak reflectance', (B.peak > 0.999 ? (100 * B.peak).toFixed(Math.min(12, Math.ceil(-Math.log10(1 - B.peak)))) : String(+(100 * B.peak).toPrecision(4))) + '% at ' + (+B.at.toFixed(3)) + ' nm'],
         ...(B.zeros !== null ? [['Band between first zeros', nmT(B.zeros)]] : []), ['Width at half the peak', nmT(B.fwhm)],
         ['Period \u039b', (+B.period.toFixed(2)) + ' nm'], ['Delay reflected at the peak', (+B.delay.toPrecision(4)) + ' ps']);
+    }
+    if (el.kind === 'osa' && el.mkr === 'peak') {
+      const L = osaLines(el), M = osaPeak(el, L, ...osaSpan(el, L));
+      rows.unshift(['Marker, highest peak', M ? M.nm.toFixed(3) + ' nm, ' + M.dbm.toFixed(2) + ' dBm' : 'no light in its span']);
     }
     if (el.kind === 'laser') rows.unshift(['Linewidth', el.coh > 0 ? fmtHz(299792458e3 / el.coh) : 'a single frequency']);
     if (lastTrace.net && lastTrace.net.truncated) rows.push(['Note', 'the light was followed round a very long way: the readings leave out what was left']);

@@ -19327,6 +19327,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A spectrum analyser’s marker on the highest peak is drawn on its panel’s plot and read in its Readout',
+    why: 'ticked, nothing on the panel changed: its marker was on its 3D screen only',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), frames = async (n = 4) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'fcomp', kind: 'laser', id: 'L', name: 'L', x: -60, y: 0, wavelength: 1550.123, power: 2 }, { type: 'fcomp', kind: 'osa', id: 'O', name: 'O', x: 60, y: 0, rbw: 0.02, ref: 10, dbdiv: 10, wmin: 1540, wmax: 1560 }], fibres: [{ id: 'F', a: ['L', 0], b: ['O', 0], path: [] }] });
+      J.select('O'); await frames();
+      const read = () => { const t = [...D.querySelectorAll('#panel [data-readout] dt')].find(x => /Marker/.test(x.textContent)); return t ? t.nextElementSibling.textContent : ''; };
+      const ink = () => { const c = [...D.querySelectorAll('#panel canvas')].find(x => x.height > 100), a = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 200 && a[i] < 40 && a[i + 2] > 140) n++; return n; };
+      const r0 = read(), n0 = ink();
+      const box = [...D.querySelectorAll('#panel input[type=checkbox]')].find(x => /Marker on the highest/.test((x.closest('tr, .rt-f, label') || x.parentNode).textContent)); box.click(); await frames();
+      const r1 = read(), n1 = ink(), m = /([\d.]+) nm, (-?[\d.]+) dBm/.exec(r1) || [];
+      const ok = r0 === '' && Math.abs(m[1] - 1550.123) < 2e-3 && Math.abs(m[2] - 10 * Math.log10(2)) < 0.03 && n1 > n0 + 15;
+      if (!ok) console.log('osa marker', JSON.stringify([r0, n0, r1, n1]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The Bench list’s square beside a source follows its colour as one is picked, and as its wavelength changes',
     why: 'it stayed at the old colour until something else drew the list again',
     want: 1, tol: 0, unit: ' (1 = as described)',

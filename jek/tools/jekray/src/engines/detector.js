@@ -174,6 +174,16 @@ export function osaTrace(el, lines, lo, hi, n) {
   return { xs, ys };
 }
 
+/* the highest point of its trace over its span { nm, dbm }, looked for at each line's own centre as well as between
+   (a line narrower than a step of the trace peaks between two of its points); null with no light in the span */
+export function osaPeak(el, lines, lo, hi) {
+  const at = lines.map(L => L.nm).filter(x => x >= lo && x <= hi), T = osaTrace(el, lines, lo, hi, 600);
+  let nm = 0, p = 0;
+  T.xs.forEach((x, i) => { if (T.ys[i] > p) { nm = x; p = T.ys[i]; } });
+  for (const x of at) { const y = osaTrace(el, lines, x, x + 1, 2).ys[0]; if (y >= p) { nm = x; p = y; } }
+  return p > 0 ? { nm, dbm: 10 * Math.log10(p) } : null;
+}
+
 /* its span: as set, or every line with three of its widths either side (at least 40 resolutions) */
 export function osaSpan(el, lines) {
   const rbw = Math.max(1e-6, el.rbw);

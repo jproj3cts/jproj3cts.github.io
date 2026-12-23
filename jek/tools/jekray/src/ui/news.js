@@ -43,7 +43,7 @@ export const EXAMPLES = [
     ['pdh-lock', 'Pound–Drever–Hall lock', 'Sidebands, a cavity and a photodiode give the error signal, and a servo on the laser’s tuning holds it on the cavity.'],
     ['laser-threshold', 'Laser cavity with gain', 'A Nd:YAG gain sheet in a cavity: threshold, output power and the mode.']]],
   ['Diffraction and imaging', false, [
-    ['youngs-double-slit', 'Young’s double slit', 'Two slits, one screen, and the fringe spacing you expect.'],
+    ['youngs-double-slit', 'Young’s double slit', 'Two slits and a screen 1 m away: fringes λL/d = 1.27 mm apart.'],
     ['poissons-spot', 'Poisson’s spot', 'The bright spot in the shadow of an opaque disc.'],
     ['plano-convex', 'Plano-convex lens, both ways round', 'Why the curved side should face the collimated beam.'],
     ['lens-aberrations', 'Aberrations of a singlet across the field', 'Seidel and Zernike terms, spot diagrams, field curvature and distortion.'],

@@ -75,10 +75,12 @@ function particlePrep(el) {
   const srcs = allSources().filter(e => ids.has(e.id));
   const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
   const key = el.id + '|' + [el.x, el.y, el.z] + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {})
-    + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen])
+    + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen, el.scatDx || 0, el.scatDy || 0, el.scatDz || 0])
     + '|mw' + kept.map(b => b.lmw || 0);       // (the answer is in watts and kelvin, so the light's power is part of what it is for)
   return { keep, srcs, key };
 }
+/* a point of the trap frame with the particle's three offsets (um) added */
+const offsetBy = (el, p) => [p[0] + (el.scatDx || 0) * 1e-3, p[1] + (el.scatDy || 0) * 1e-3, p[2] + (el.scatDz || 0) * 1e-3];
 /* the strongest of them in a field run: { dom: { sg }, len, x, dz } */
 export function particleDom(el, R) {
   const near = particleBeams(el).sort((a, b) => b.I - a.I);
@@ -336,18 +338,18 @@ export function* scatterGen(el, R, opts) {
   // the strongest beam's own frame: along it, across it (in the bench plane when it is level), up from it
   const F0 = beamFrame(b0), d0 = F0.d, a0 = F0.ex, up = F0.ey, zRef = F0.P0[2];
   // (a Particle part sits where it is put: off the beam's axis by what it is)
-  let at = [sd.x, sd.dz, 0], atTrap = false, trapMiss = false, trapRaw = null;
+  let at = offsetBy(el, [sd.x, sd.dz, 0]), atTrap = false, trapMiss = false, trapRaw = null;
   // (the trap is solved here when the particle is put where the trap holds it, or when it is asked for with the answer; the
   // page asks for it apart, and only while the Trap tab is read: its search is most of a sphere's time, and a particle
   // put where the part is does not depend on it)
   const trapNow = el.scatAt === 'trap' || !(opts && opts.trap === false);
   if (trapNow) {
     let T = null;
-    try { T = trapSolve(el, R, dom, len); } catch (err) { T = null; }
+    try { T = trapSolve(el, R, dom, len, at); } catch (err) { T = null; }
     if (T) trapRaw = T.error ? { error: T.error } : Object.assign({}, T, { nm });
     if (el.scatAt === 'trap') { if (T && T.trap) { at = [T.x, T.y, T.z]; atTrap = true; } else trapMiss = true; }
   }
-  at = [at[0] + (el.scatDx || 0) * 1e-3, at[1] + (el.scatDy || 0) * 1e-3, at[2] + (el.scatDz || 0) * 1e-3];
+  if (atTrap) at = offsetBy(el, at);
   // the particle's centre: x and y the world's, its height above zRef
   const C = [0, 1, 2].map(i => (i < 2 ? TB.P0[i] : TB.P0[2] - zRef) + at[0] * a0[i] + at[1] * up[i] + at[2] * d0[i]);
   const W = scatterWaves(TB.parts, C, nMed, 0.5e3 * Math.max(P.D, P.L), zRef);
@@ -914,7 +916,7 @@ export function particleTrapRaw(el, R) {
   if (!sd) return { error: 'no beam' };
   const e2 = Object.assign(Object.create(el), { length: 2 * Math.max(0.02, 3 * sd.w) });
   let T = null;
-  try { T = trapSolve(e2, R, sd.dom, sd.len); } catch (err) { T = null; }
+  try { T = trapSolve(e2, R, sd.dom, sd.len, offsetBy(el, [sd.x, sd.dz, 0])); } catch (err) { T = null; }
   return T ? (T.error ? { error: T.error } : Object.assign({}, T, { nm: sd.dom.sg.b.nm })) : null;
 }
 /* the trap now, on this thread (kept, or worked out and kept) */

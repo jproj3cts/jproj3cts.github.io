@@ -538,3 +538,22 @@ test('a housed photodetector: its housing is one row of its own, and the detecto
   near(housed, rowOf('det').share, 1e-9, 'the diode’s share, housed or bare');
   say('housed photodetector: diode share', housed, ', housing', housing[0].share);
 });
+
+/* Where the light does not hold the particle, the search for a trap ends far down the beam: the light it is in, and what it
+   scatters, are read where the particle is, not there. Closed forms: 2P/(pi w^2) on the axis of the beam, and the
+   scattering cross-section times it. */
+test('no trap: the Trap tab\u2019s light and scattering are the particle\u2019s own place\u2019s', async () => {
+  const SS = await import('../../src/engines/screen-stats.js');
+  const collimated = laser({ wavelength: 1064, power: 1, w0: 2, x: -60, z0: 0 });
+  for (const [name, o, off] of [['on the axis', {}, 0], ['moved 1 mm across by its offset', { scatDx: 1000 }, 1]]) {
+    await open([collimated, particle({ x: -25, trapR: 100, ...o })]);
+    const el = getEl('p'), S = SC.scatterNow(el), T = SS.trapReport(el, SC.particleTrapNow(el));
+    assert.equal(T.trap, false);
+    const I = 2 * 1e-3 / (Math.PI * 4e-6) * Math.exp(-2 * off * off / 4);                       // W/m^2 (w is w0: 35 mm of an 11.8 m Rayleigh range)
+    near(T.I, I, 2e-3, 'irradiance ' + name);
+    near(T.I, S.I0, 2e-3, 'against the Scattering tab, ' + name);
+    near(T.Psc, S.Psca, 2e-2, 'scattered power, ' + name);                                       // (Rayleigh here, Mie there)
+    near(T.Fscat, T.Psc / 299792458, 1e-6, 'one beam\u2019s radiation pressure, ' + name);
+    say(name, T.I, S.I0, T.Psc, S.Psca);
+  }
+});

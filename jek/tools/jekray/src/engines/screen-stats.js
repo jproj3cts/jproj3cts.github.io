@@ -324,12 +324,13 @@ function gaussStats(el, beam) {
 /* What a trap solution means for its particle: intensity, depth, frequencies, scattering */
 export function trapReport(el, T) {
   if (!T || T.error) return T || null;
-  const I = 0.5 * T.nMed * EPS0 * C_SI * T.E2;                            // W/m^2
+  // the light it is in: where the trap holds it, and with no trap where it is (the search's end is not a place it sits)
+  const E2 = T.trap || !(T.E2at >= 0) ? T.E2 : T.E2at, I = 0.5 * T.nMed * EPS0 * C_SI * E2;     // W/m^2
   const out = { I, dx: T.x, dy: T.y, dz: T.z, fx: T.fx, fy: T.fy, fz: T.fz, k: T.k, U: T.U, depthK: -T.U / KB, depthHz: -T.U / HPL,
     trap: T.trap, tilted: !!T.tilted, converged: T.converged, nMed: T.nMed, nBench: T.nBench, beams: T.beams, launches: T.launches, skipped: T.skipped, mass: T.mass, away: T.away };
   if (T.isAtom) {
     const nm = el.trap && (T.nm || lastTraceNm(el));
-    out.sc = T.alpha[1] * T.E2 / (2 * HBAR);                            // photons/s
+    out.sc = T.alpha[1] * E2 / (2 * HBAR);                            // photons/s
     const k = 2 * Math.PI / (nm * 1e-9), Erec = HBAR * HBAR * k * k / (2 * T.mass);
     out.heat = (2 * Erec / KB) * out.sc / 3;
     const A = TRAP_ATOMS[el.trap];

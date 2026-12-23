@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'JEKcad and JEKion no longer cover a notice with their <b>welcome</b>, such as that a bench is an old version’s copy or that a link is damaged.',
     'In <b>Gaussian beams</b>, light at the edge of a prism, cube or corner cube is shared between the faces it lands on, and a second iris or a detector no longer takes light an earlier iris already stopped.',
     'The <b>diffracted field</b> of an evenly lit beam keeps all its light: the power behind a small hole read up to 7.5% high.',
     'The <b>Bench panel</b>’s f/number and NA follow the tightest opening, and no focal length is given where light parts at a prism’s edge. A screen gives the beam’s radius with the lens’s aberration where that matters.',

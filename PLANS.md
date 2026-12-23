@@ -15,10 +15,6 @@ How to keep it:
 
 ## In progress
 
-- **The `shared/` restructure** (Qiongyuan). Branch `shared-restructure`, pull request 56, moving shared modules to
-  `jek/tools/shared/`. Restore point `pre-shared-restructure` (see CLAUDE.md). `main`, the QA campaign included, was merged
-  into it on 23 Dec 2026 (owner): Qiongyuan's layout, `main`'s behaviour. Ready to merge once its checks pass.
-
 ## Decided, not started
 
 - **Vapour cell: rate equations over every Zeeman sublevel** (owner, 22 Dec 2026; pinned, not needed now). Replaces each

@@ -22,6 +22,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
   top of the bench; what is on the left is the Bench panel. The welcome card has it right ("across the top").
 - Expected: the hint says where Add is.
 - Reproduce: File › New bench, close the welcome card.
+- Seen again: 23 Dec 2026, C2S, C4E, C5E, D2S, D7S
 
 ## US-2: Escape does not close a parts group's list on the rail
 - Status: fixed in 26c64746. Confirmed 23 Dec 2026.
@@ -93,6 +94,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: a note offered after some work, with a title about keeping that work.
 - Reproduce: signed out, close the welcome card, click Screen, set X to 26, 27, 28, wait 2 s.
 - Proposed: change the title to fit the trigger. The timing and what the prompt offers are the owner's decision (the code comment says it is meant).
+- Seen again: 23 Dec 2026, C4E, C5E, E4S
 
 ## US-9: Welcome card offers a free account to someone signed in
 - Status: fixed in 4ff4633c
@@ -103,6 +105,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: no offer while the account is unknown; removed or never added once signed in.
 - Reproduce: signed in, first visit, on a connection where /v1/me takes more than about 0.4 s.
 - Proposed: add the offer only when accountKnown && !account; add it from accountLoadedHere if the card is still up.
+- Seen again: 23 Dec 2026, D2S, D5S
 
 ## US-10: Menu bar moves while the page loads, so a click lands on the next menu
 - Status: fixed in 479f5215
@@ -205,6 +208,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the list opens, or a word says to pick from it.
 - Reproduce: as above.
 - Proposed: open the group's list when a drag starts on its icon; correct the shortcuts line.
+- Seen again: 23 Dec 2026, C4E, C5E, D7S
 
 ## US-19: Bench's name disappears from the bar after the first change
 - Status: fixed in 321a78d9
@@ -255,6 +259,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: (usability) "may not be saved" contradicts "Autosaved in this browser".
 - Reproduce: change a value, close the tab.
 - Proposed: owner's call whether to ask at all when the autosave has succeeded.
+- Seen again: 23 Dec 2026, D2S, D5S, D7S
 
 ## US-24: A part's panel hides the part just selected
 - Status: fixed in 4a45457e (the view moves only when the panel would cover the part)
@@ -265,6 +270,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the selected part stays in view.
 - Reproduce: first visit, click Fold mirror in the Bench list or on the bench.
 - Proposed: if the selected part falls under the panel, pan by the least that shows it. The comment shows the stillness is meant, so the owner should choose.
+- Seen again: 23 Dec 2026, E4S (lens, mirror and screen hidden with the screen's panel and Sweeps open at 1280 × 720)
 
 ## US-25: Z is not marked as height in the Position rows
 - Status: fixed in bd4268b2 (shown as "Z (height)"; the setting’s name in sweeps, scripts and files is unchanged)
@@ -415,6 +421,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: Steps kept with the sweep.
 - Reproduce: 
 - Proposed: keep the scan's step count in the bench or the browser. Owner's choice whether results are kept.
+- Seen again: 23 Dec 2026, D7S (Steps back to 41, plot gone)
 
 ## US-40: A tolerance ± typed on the Play tab does not show on the Tolerance tab
 - Status: fixed in 08661e52
@@ -465,6 +472,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: a visible way to put it back.
 - Reproduce: 
 - Proposed: a "back to where it was" control or a mark on the slider. Whether Pause should restore is the owner's choice.
+- Seen again: 23 Dec 2026, D7S (left at 153.64°)
 
 ## US-45: A lens 0.2 mm or more off the beam's height bends a Gaussian beam twice, so the spot reads 1.2 mm in place of micrometres
 - Status: open
@@ -496,6 +504,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: a source, a photodetector in front of it, Settings › Rays, click the detector.
 - Proposed: count paths apart for each launch (put the polarisation state in the key `k`, not among the paths). Two sources split
   from one laser must still count as two paths.
+- Seen again: 23 Dec 2026, C5E (also with the iris gone)
 
 ## US-47: A small spot is lost from the screen's figures when wider light also reaches the screen
 - Status: open
@@ -527,6 +536,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 12166 /mm² per unit power, whatever the polarisation.
 - Reproduce: a source left unpolarised, a lens, a screen at the focus, Diffracted field, the screen's Diffraction tab; then set the source to p.
 - Proposed: take the peak from all that adds up at the brightest point (the two halves of one unpolarised source at least). Scan, the optimiser and the data export take the same figure (`fpeak`).
+- Seen again: 23 Dec 2026, C4E (255.4 where 511 is right)
 
 ## US-49: A screen reports over 100% of the light from a source with several wavelengths
 - Status: open
@@ -539,6 +549,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 91.7%.
 - Reproduce: opening bench, source, More wavelengths "450, 486, 530, 580, 610, 656", click the screen.
 - Proposed: add up the mW of each source's lines that reach the screen's sources: the key `src.id + nm`, or `lmw × sourceLines(src).length`, as Rays does.
+- Seen again: 23 Dec 2026, D5S (148.1% where 74.04% is right; two wavelengths)
 
 ## US-50: The Aberrations tab's figures are wrong unless the source's rays are in a line
 - Status: open
@@ -565,6 +576,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the line equal to the Readout.
 - Reproduce: opening bench, click the screen, Y 26, Enter.
 - Proposed: run the syncs that read the trace (the line, the tabs' greying) after the trace, with `updateReadouts()` (ui/render.js:1356), including when the diffracted field or a worker's answer arrives.
+- Seen again: 23 Dec 2026, C2S, C4E, D5S, D7S (line and Readout apart during a sweep), E4S (line 143.7 µm, Readout 186.7 µm). New: the Rays tab's plot and CSV too, above
 
 ## US-52: The detector's line says "0 mW on it · 0 V out" where its Readout says "Not read"
 - Status: open
@@ -576,6 +588,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: "Not read in Rays". No value for the metric.
 - Reproduce: any detector that refuses (one unpolarised source is enough today), Rays, click away and back.
 - Proposed: return no value where `refused`; the line says "Not read". "(View)" to "(Settings)" in ui/readouts.js:231. docs/jekray/free-space/source.md:67 also says View.
+- Seen again: 23 Dec 2026, C5E ("(View)" where the choice is in Settings)
 
 ## US-53: A beam goes whole through a lens too small to pass 1% of it
 - Status: open
@@ -601,6 +614,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: source, lens, screen at the focus, Diffracted field; compare the Screen tab with the Diffraction tab.
 - Proposed: take the RMS, w and power from the field's result once it is in ("being worked out" until then). PLANS.md has this as overhaul 3 ("a screen's readout tabs follow the bench's light
   model"), decided and not started; the owner agrees that plan first. Until then, "Read from the Gaussian beams" as the detector says.
+- Seen again: 23 Dec 2026, C2S (100% through a slit mask), C4E, D5S, E4S, G5S. New: "No light reaches it" behind a slit, above
 
 ## US-55: "Full width" in Gaussian light is the width of the calculation's window
 - Status: open
@@ -612,6 +626,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: a width of the light, defined, or no row.
 - Reproduce: opening bench, click the screen.
 - Proposed: the owner chooses the definition: the 1/e² width (2w; 4 × RMS for a Gaussian beam) is the usual one for a laser, or leave the row out in Gaussian light. Name the count "Beams arriving" there, and add both to the docs' Screen page.
+- Seen again: 23 Dec 2026, C4E, D2S
 
 ## US-56: The Bench panel gives the first source's figures on every tab, an empty one included
 - Status: open
@@ -634,6 +649,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: in Gaussian light, the beams from sources and the beam segments, or no row. Reflections not followed named as that.
 - Reproduce: open the page, read the Bench panel.
 - Proposed: rows by light model; two counters in place of one, "Weak reflections not followed" for line 2135 when only `ghosts` stops it.
+- Seen again: 23 Dec 2026, C4E, D2S, D5S, E4S, G5S
 
 ## US-58: A screen gives its power as a percentage only
 - Status: open
@@ -656,6 +672,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the tooltip's sentence in the tab's own text.
 - Reproduce: click the screen, then Rays.
 - Proposed: use the reason the tab already works out (`why.rays`, `why.aber`) as the note. Goes with overhaul 3 in PLANS.md.
+- Seen again: 23 Dec 2026, D2S, D5S, G5S. New: the Aberrations tab's Source list is empty with no reason
 
 ## US-60: "2 beams arrive here … from separate launches" with one source
 - Status: by design; the wording or the choice is the owner’s
@@ -667,6 +684,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the note names the source and its two polarisations.
 - Reproduce: Diffracted field, the screen's Diffraction tab, a source left unpolarised.
 - Proposed: where the launches are one source's s and p, say so, or leave the note out once the peak counts both.
+- Seen again: 23 Dec 2026, C4E
 
 ## US-61: Glass outside its measured range is flagged only in the lens's own Readout
 - Status: by design; the wording or the choice is the owner’s
@@ -688,3 +706,305 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - What happens: whenever the tab has to say that a mask, a steep wavefront or a full grid makes its figures rough, the function that writes the note is missing from the built page. The panel stops drawing half way: the old map stays with "Computing the field…" under it, for good. In E4S a playing sweep also stood still from then on; that part has not been made to happen again.
 - Expected: the note, and the map.
 - Reproduce: the opening bench with the lens's radii at 14 and -14 mm (or a mask with a slit 0.05 mm wide), Settings › Light › Diffracted field, the screen's Diffraction tab.
+- Seen again: 23 Dec 2026, C2S, E4S, G5S (see above)
+
+## US-63: A mask's amplitude does nothing to a Gaussian beam: 100% of the light goes through any mask, a black one included
+- Status: open
+- Kind: bug, high
+- Area: engines/trace.js:1849 ("the reference ray is not light: the field takes the mask's amplitude"; the beam's power share `qShare` is left alone). A stop's is cut, at 1770-1777.
+- Found: visits C2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: 532 nm, w 2 mm, screen 1000 mm on, Gaussian beams. Screen's line, by mask amplitude: double slit (2 × 0.05 mm) 100%, `circ(r/0.5)` 100%, `0.5` 100%, `0` 100%, all 1.0011 mm RMS. An iris of 1 mm in the same place: 11.75%, 247.7 µm (closed form 11.75%). The diffracted field with the pinhole mask: 11.72%. Nothing on the mask, the screen or in the docs' mask page says that Gaussian beams leave the amplitude out.
+- Expected: 3.98% for the double slit, 11.75% for the pinhole, 25% for amplitude 0.5, 0 for amplitude 0.
+- Reproduce: a source, a Mask with preset Pinhole, 1 mm (or amplitude 0), a screen; click the screen.
+- Proposed: multiply `qShare` by the mean of A² over the beam's Gaussian on the mask (`maskBeamFit` already walks such a lattice), as the stop does. The width after it is a physics choice for the owner: refit as the stop does, or keep the beam and say on the screen that a mask's diffraction needs the diffracted field.
+
+## US-64: A mask that is not round is worked out as a round one: rings in place of straight fringes, and 0.6% of the light in place of 4%
+- Status: open
+- Kind: bug, high
+- Area: core/mask.js:460 `popMaskRound` (tests 12 points on rings at 0.05, 0.2, 0.45 and 0.9 of the mask's half-width only), used in engines/beam-tree.js:109
+- Found: visits C2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: on a 25.4 mm mask those rings are at 0.64, 2.5, 5.7 and 11.4 mm. Anything nearer the axis is missed, every point reads the same, and the round solver runs with x as the radius. Double slit 0.25 / 0.05 mm, w 2 mm: engine "round", power 0.615% at 256, 512 and 1024 points, a disc with rings. The same slits as a Stop: "2d", 3.96% (closed form 3.98%), straight fringes. A square hole `rect(x/0.5)*rect(y/0.5)`: "round", 3.04%, where a square passes 3.90%, and no note at all. The note for the double slit says "only roughly right: choose Fine accuracy"; Fine gives the same rings. With the mask 10 mm or less across the test finds the slits and the pattern is straight. Same on both builds (the frozen one shows no note, US-62).
+- Expected: straight fringes 2.13 mm apart, 3.98%.
+- Reproduce: source 532 nm, waist radius 2; Mask, amplitude `abs(abs(x)-0.125)<0.025`; screen 1000 mm on; Diffracted field, Diffraction tab.
+- Proposed: take a mask as round only if its formula uses r and lambda and no x, y or theta (the parser knows), or for functions without a formula sample the rings over the beam's width as well as the part's, on enough radii to meet the grid. Test: square hole and double slit against the Stop.
+
+## US-65: A slit narrower than a grid sample, centred on the beam, gives NaN% and a black map
+- Status: open
+- Kind: bug, high
+- Area: engines/field2d.js:1281-1289 (`refitM`: divides by the light's width squared, which is 0 when one column of samples holds all the light; likely)
+- Found: visits C2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: mask `abs(x)<0.025`, `rect(x/0.05)`, or either with a height, w 2 mm: "Power arriving NaN%", "Peak irradiance NaN /mm²", "Beam radius w ∞, ∞", black map, at 256 and 512 points. At 1024: 2.13%. Slit 0.1 mm at 256: 4.01%. The same 0.05 mm slit as a Stop: 1.989% at every grid (closed form 1.995%). At 512 points no note says the slit is too fine; at 256 one does.
+- Expected: 1.99%, first dark at 10.6 mm.
+- Reproduce: as above with amplitude `abs(x)<0.025`.
+- Proposed: never let the refitted width fall below about a sample (a sample's own second moment, d²/12), and carry the slit's known edges as the stop does. A figure that is not finite should read "not resolved" and name the part.
+
+## US-66: Searching Add for "slit" or "double slit" finds only Mask, not Stop, which has both
+- Status: open
+- Kind: usability, medium (it sent C2S into the three faults above)
+- Area: ui/part-uses.js:31-32 (`mask: 'aperture slit double slit …'`, `stop:` has no slit)
+- Found: visits C2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: Add, "slit": Mask alone. "iris": Stop alone. The Stop's Shape list has Slit, Double slit and Slit comb with width and separation boxes, and gives 3.96% and the right fringes.
+- Expected: Stop first.
+- Reproduce: Add, type "slit".
+- Proposed: add "slit double slit grating comb knife edge" to stop's words and take the slits off mask's.
+
+## US-67: The mask's formula boxes give no units, no list of functions, and cut the formula short
+- Status: open
+- Kind: usability, low
+- Area: ui/parts/mask.js (the amplitude and delay rows)
+- Found: visits C2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: the tip reads "Amplitude, A(x, y)". That x is in mm along the mask, y is out of the plane, and `rect`, `circ`, `step` exist is in the docs only.
+- Expected: the variables, their unit and an example beside the box.
+- Reproduce: Mask, point at the amplitude box.
+- Proposed: a line of text under the table with the variables, mm and one slit example. (Not run separately; read from the visit's screen 030 and the docs.)
+
+## US-68: In the diffracted field, a screen behind a slit says "No light reaches it" while its Diffraction tab reads 3.96%
+- Status: open
+- Kind: bug, high
+- Area: engines/screen-stats.js:156
+- Found: visits found while checking C2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: Stop, Double slit 0.25 / 0.05 mm, w 2 mm, screen 1000 mm on. Line: "No light reaches it". Diffraction tab: Power arriving 3.957%. With a single 0.05 mm slit the same (1.989%). With a mask in place of the stop the line says 100%, C2S's "header disagrees with the readout".
+- Expected: the field's 3.96%.
+- Reproduce: as given.
+- Proposed: goes with US-54. Until then, in the field the line should not claim that no light arrives. In Gaussian beams the same bench also reads none of the 3.98%: worth a look with it.
+
+## US-69: In Rays, an iris clips across the bench only, so it passes light as an upright slot
+- Status: open
+- Kind: bug, high
+- Area: core/stl.js:412-417 (`stopBlades` as flat strips) and engines/trace.js:761 on (`zInside`: a stop is `zSquare`, as tall as its plate)
+- Found: visits C5E (its 53.85% and 97.8%), 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: a new source's rays are Hexapolar, a round beam traced in 3D. Beam 2 mm across, iris 1 mm: 53.85% through (11 rings), 59.56% (41), Grid 60.86%. A uniform disc through a round hole half its width is 25%; through a slot that wide it is 60.9%, which is what comes out. A mask `circ(r/0.5)` in the same place passes 23.55%. The docs' stop page says "a round hole of the clear aperture's diameter" and, under Assumptions, that "rays stay in the plane, so they see only its width"; source.md says every ray is traced in 3D, and that has been a new source's default since.
+- Expected: 25%. (Not 39.3%: a fan is a uniform pupil by design, source.md: "The ray fan's rays carry equal power: a fan is a uniform pupil, not a Gaussian one".)
+- Reproduce: source w 1 mm, Stop 1 mm, screen, Rays.
+- Proposed: test a ray that carries a height against `stopMargin(el)` (it exists, and holds the slit's height too), as `open` does for a box's wall. Update the assumption in stop.md. Lines of rays stay as they are.
+
+## US-70: The iris's "Power stopped" reads 0% in Gaussian beams and in the diffracted field
+- Status: open
+- Kind: bug, high (a false zero)
+- Area: ui/readouts.js:296-300, engines/pd-cavity.js:537 (`blocked` counts rays only); the share taken at engines/trace.js:1770-1777 is not kept
+- Found: visits C5E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: 1 mW, w 1 mm. Iris 2 mm: detector 0.8646 mW, "Power stopped 0%", and the line under the name "Stops 0% of the light reaching it". Iris 1 mm: 0.3935 mW, 0%. Knife edge on the axis: 0.5000 mW, 0%. Diffracted field: 0.8634 mW, 0%. The optimiser offers the same figure as a measure (ui/optimise.js:90).
+- Expected: 13.5%, 60.7%, 50%.
+- Reproduce: opening page, a source, a Stop, click the stop.
+- Proposed: in Gaussian beams add w × (1 − through) to `blocked` where `qShare` is cut; in the field, the field's own loss there, or "read in Rays or Gaussian beams".
+
+## US-71: Opening bench, diffracted field: the lens's aberration is left out, the spot comes out 7.6 times too bright, and the advice given does not help
+- Status: open
+- Kind: bug, high
+- Area: engines/field.js:592-605 (`dropAb`: all of a surface's aberration dropped when the grid cannot follow it out to 2.5 w), ui/plots.js:411 (the note)
+- Found: visits G5S (named it: rays 80 µm, field 94% within 10 µm), 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: w 5 mm. Page: peak 34454 /mm² for p light, FWHM 4.43 µm, 80% of the light within 4.6 µm, 94% within 10 µm; the same at 256, 512 and 1024 points. My own ray trace and diffraction integral (N-BK7, 3.1 waves at 5 mm): peak 4510 /mm², FWHM 8.2 µm, 24% within 5 µm, 39% within 10 µm, 77% within 50 µm; rays alone put 39% within 10 µm. Check of my integral: at w 2 mm the page's field has the aberration and we agree (peak 11667 against 11620, FWHM 8.39 against 8.6). So the first bench anyone opens is wrong by a factor of 7.6 in the field.
+  On the current build a note says so, last in the panel, below the fold; the frozen copy stopped with an error there (US-62). The note says "choose Settings › Fine accuracy" or "raise the source's grid points". Neither changes a figure: the solver has already gone to 1024 points by itself.
+- Expected: the aberrated spot; or no figures.
+- Reproduce: open the page, Settings › Light › Diffracted field, click the screen, Diffraction tab.
+- Proposed: this is a round field, one line of samples: `POP_N_MAX` 1024 could go to 4096 for it (about 2000 points are needed here). Where it still cannot follow, keep the aberration as far out as the grid can. The note first in the list, near the figures, and without "Fine" when 1024 is already in use. The cost of more points is the owner's choice.
+
+## US-72: "System focal length" has the wrong sign whenever the light comes to a focus inside the system
+- Status: open
+- Kind: bug, high
+- Area: engines/trace.js:2521 (`efl = (ahead ? 1 : -1) * |h / tan u|`: the sign is that of the back focal distance)
+- Found: visits D2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: f 100 lens at X 100, f 200 lens moved. X 250: page -132.26 mm, back focal -65.7 mm; f1·f2/(f1+f2-d) = +132.3 mm. X 380: -942.6 mm against +943. X 400 (D2S): -16.43 m against +16.53 m. X 450: +410 mm against -409.9 mm. X 150, no focus inside: 79.6 mm, right. The size is right to under 1%, and the back focal distance's sign is right.
+- Expected: +132.3 mm.
+- Reproduce: two lenses f 100 and f 200, 150 mm apart, collimated source, read the Bench panel.
+- Proposed: the sign from the outgoing slope against the incoming height (the outer ray crossing the axis is what tells them apart), with the handedness turned once for each mirror. Test: a relay and a folded one.
+
+## US-73: "Radius holding 80%" and the enclosed energy curve go in steps, a few percent out
+- Status: open
+- Kind: bug, medium
+- Area: engines/diffraction.js:596-598 (round field: a ring's whole power is added when the radius reaches the ring's sample)
+- Found: visits C4E (0.918, 0.924 and 0.876 of w, where 0.897 is right), 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: a clean Gaussian at a focus, w 33.9 µm. 80% radius over w: 0.918 at 256 points, 0.876 at 512; one Rayleigh range off: 0.883, 0.896, 0.903. 50% radius 0.605 and 0.590. Exact: 0.897 and 0.589. FWHM is right to 0.05%. The CSV holds the steps (share 0 for the first radii). The scan and the optimiser offer the 80% radius, so its best point jumps between rings.
+- Expected: 0.897 at any grid.
+- Reproduce: source w 1 mm, f 100 lens, screen at the focus, Diffracted field; Normal, then Fine.
+- Proposed: spread each ring's power over the radii between its neighbours, or integrate the profile already interpolated (`psf`) and scale it to the total. The same for the 2D branch at 678, which bins by rounding.
+
+## US-74: Phase and Polarisation maps save the irradiance map's numbers, under its name
+- Status: open
+- Kind: bug, high (the file does not hold the plot's numbers, and nothing says so)
+- Area: ui/plots.js:474 (`plotCsv(cv, el.name + ' irradiance map', …)` whichever `view` is open)
+- Found: visits G5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: opening bench, Diffracted field. CSV from Irradiance, Phase and Polarisation: byte for byte the same file (885367 bytes, columns along_mm, out_of_plane_mm, irradiance, incoherent). The three PNGs differ and are right, but all are named "Screen irradiance map.png".
+- Expected: phase in radians or waves (`P.ph`, `P.pa`); S1, S2, S3 for polarisation; "phase map" and "polarisation map" as names.
+- Reproduce: Diffraction tab, Phase, CSV; open the file.
+- Proposed: choose name, columns and rows by `view`.
+
+## US-75: After a change of light model the Rays tab keeps the old plot, its caption and its CSV
+- Status: open
+- Kind: bug, medium
+- Area: ui/actions.js:36-44, as US-51
+- Found: visits E4S (line and tabs), found while checking G5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: Rays tab open, Settings › Gaussian beams. Eight seconds later the tab still says "338 rays" under its plot and the line "Spot 33.88 µm RMS" (Gaussian: 1.129 µm), and CSV saves the rays' numbers.
+- Expected: the new model's line, and the reason the tab is empty.
+- Reproduce: opening bench, Rays, screen's Rays tab, then Settings › Gaussian beams.
+- Proposed: with US-51; clear `_csv` when a plot has nothing to draw.
+
+## US-76: Exported plots: names that are not the plot's, and a picture of nothing
+- Status: open
+- Kind: usability, low
+- Area: ui/plots.js:236-258, ui/panels.js:495-546
+- Found: visits G5S, D5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: Spot diagram saves as "Screen up.csv", Ray fan as "Screen position from centroid.csv" (names taken from the up axis). An empty plot: CSV refuses ("no numbers to save yet"), PNG saves a blank "plot.png". "Data" beside PNG and CSV saves the whole screen's file, not this plot's; two testers expected this plot's numbers or a table.
+- Expected: the name in the Plot list; the same refusal for both; "All screen data (CSV)".
+- Reproduce: Rays tab, Spot diagram, CSV.
+- Proposed: pass the plot's own label as the file name; refuse a PNG when `_csv` is empty; rename Data.
+
+## US-77: "One wavelength only" under a plot that shows two
+- Status: open
+- Kind: bug, low
+- Area: ui/panels.js:546 (added for every ray plot but power)
+- Found: visits D5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: 633 and 532 nm through a 600 /mm grating, Arrival angle against position: 676 rays, both groups drawn (18.6° and 22.3°), caption "676 rays, one wavelength only". Both in one colour.
+- Expected: no such words here; each wavelength in its colour.
+- Reproduce: source with a second wavelength, grating, screen, Rays, that plot.
+- Proposed: keep the words for the plots that do use one wavelength (phase, wavefront).
+
+## US-78: Profiles with two spots: one is shown, set at 0, and the plot does not say which; its title is printed over
+- Status: open
+- Kind: usability, low
+- Area: ui/plots.js:560-590
+- Found: visits D5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: spots at -3.8 and +3.6 mm. Profiles shows one peak at 0; no wavelength, and 0 is the spot's middle, not the screen's. "of the peak" and "solid: in the plane, dashed: out" run together at the panel's usual width.
+- Expected: the wavelength and source named; the words apart.
+- Reproduce: as above, Diffracted field, Profiles.
+- Proposed: name the arrival in the caption when more than one laser line lands; put the solid/dashed key under the plot.
+
+## US-79: The irradiance, phase and polarisation maps open on the whole face, so a focus is a dot or nothing
+- Status: open
+- Kind: usability, medium (the opening bench's map is black)
+- Area: ui/plots.js:462-464 (range ±L, the face)
+- Found: visits C4E, G5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: opening bench: a 12 mm window, a spot 8 µm across, no visible light. C4E: 34 µm on 25 mm, a single pixel. The map itself is worked out over ±15 µm, so the detail is there.
+- Expected: the map framed on the light, or one press to do it.
+- Reproduce: opening bench, Diffracted field, Diffraction tab.
+- Proposed: open on the map's own rectangle when it is a small part of the face, with "Whole face" beside Reset. The default view is the owner's choice.
+
+## US-80: "null" printed in a polariser's panel
+- Status: open
+- Kind: bug, low
+- Area: ui/parts/waveplate.js:66 (`rows.append(…, wp ? readRow(…) : null)`)
+- Found: visits D7S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: "null" on a line under Diameter, for every polariser. Not for a waveplate or a filter.
+- Expected: no such word.
+- Reproduce: add a Polariser, click it.
+- Proposed: append the row only for a waveplate. The build could refuse `append(… : null)`; US-12 was the same fault.
+
+## US-81: A scan of a diffracted-field measure with the bench in another light model says only "Nothing read there at any step"
+- Status: open
+- Kind: usability, medium
+- Area: ui/tours.js:645
+- Found: visits D2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: Measured with "Diffracted field", Beam radius w: in Rays and in Gaussian beams all 41 steps empty, with that sentence. In Diffracted field: 4.326 µm to 112.6 µm.
+- Expected: "The bench is in Rays: choose Settings › Diffracted field", or the family greyed with that tip.
+- Reproduce: sweep the screen's Y, Scan, Diffracted field, Scan.
+- Proposed: grey the families the light model cannot read, or say it before the scan runs. Scanning in the measure's own model would be better still: the owner's choice.
+
+## US-82: The scan's plot stays, unmarked, after the bench is changed, and its axis has no unit
+- Status: open
+- Kind: usability, low
+- Area: ui/tours.js:636-660; ui/optimise.js:410 (`sx = { kind: 'plain', title }`)
+- Found: visits D7S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: three polarisers, scan 0 to 0.5 mW. The 45° one deleted: same curve and caption (the bench now goes from 0 at 90° to 1 mW at 0°). Across axis: "P20: axis", no °.
+- Expected: "of the bench before the last change"; "axis (°)".
+- Reproduce: as given.
+- Proposed: keep the bench's undo mark with the scan and say when it is behind; add the setting's unit to the title and the CSV heading.
+
+## US-83: Nothing on the bench shows which light model it is in
+- Status: open
+- Kind: usability, medium
+- Area: page.html, ui/render.js:490
+- Found: visits D2S, G5S, C2S, D5S, C5E, D7S (looked in View, or found it through a grey tab's tip), 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: the model decides every figure (opening bench RMS: 33.88 µm in Rays, 1.129 µm in Gaussian beams), and it is seen only by opening Settings.
+- Expected: the model named beside the view, one press from the other two.
+- Reproduce: open the page.
+- Proposed: a small three-way switch beside 2D / 3D. It changes the layout, so the owner decides.
+
+## US-84: A centroid's sign follows the screen's own axis, opposite to the bench's for a screen as it is added
+- Status: open
+- Kind: usability, medium (gives the wrong sign of a magnification)
+- Area: parts/screen.js:13-15 (a new screen has angle 180), engines/screen-stats.js
+- Found: visits D2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: light 1 mm above the axis on a new screen reads a negative centroid. D2S's inverted image at -2.0007 mm on the bench read +2.0007 mm. The note under the figures says "along the screen from its centre", not which way.
+- Expected: the direction shown.
+- Reproduce: source at Y 1, a new screen, read Centroid.
+- Proposed: mark + on the drawn screen's end, or add the place on the bench beside it ("at Y -2.0007 mm").
+
+## US-85: Rays that a mask stops are not drawn before the mask either
+- Status: open
+- Kind: bug, low
+- Area: engines/trace.js:1851-1853 (likely: the segment up to the mask is kept with the power left after it)
+- Found: visits C2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: beam 4 mm wide, two slits 0.05 mm: between the source and the mask only the two threads that will pass are drawn; in the visit no ray met a slit and nothing was drawn, from the laser on. The Bench panel says 338 segments drawn.
+- Expected: the 4 mm beam up to the mask, as before a Stop.
+- Reproduce: the double-slit mask, Rays.
+- Proposed: keep the segment before the mask with the power it arrives with.
+
+## US-86: A bench without optics says "System focal length: collimated: the beam leaves parallel"
+- Status: open
+- Kind: usability, low
+- Area: ui/readouts.js:109-111, engines/trace.js:2505
+- Found: visits D2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: a lamp alone, or a source and a screen, reads that. A lamp's light does not leave parallel. (System figures that change when the source is moved, -16.4 to -18.6 m at Y 1, are by design: three thin rays about the first source's own ray, on a system within 0.4% of having no power.)
+- Expected: no row until something bends the light.
+- Reproduce: empty bench, add a Lamp.
+- Proposed: `firstOrder` returns null when no probe met a part that refracts or reflects.
+
+## US-87: The grating's Readout gives its orders for the first wavelength only
+- Status: open
+- Kind: usability, low
+- Area: ui/readouts.js:256
+- Found: visits D5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: 633 and 532 nm: only "At 633 nm". D5S read 532 nm (18.61°) off a plot.
+- Expected: both, as a lens gives its focal length at each wavelength.
+- Reproduce: a second wavelength on the source, click the grating.
+- Proposed: a row or a choice for each wavelength that lands on it.
+
+## US-88: The Examples button looks like "save a picture"
+- Status: open
+- Kind: usability, low
+- Area: page.html:270 (`data-icon="gallery"`, a picture in a frame, beside Save)
+- Found: visits D2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: pressed to export a figure; the Examples window opened.
+- Expected: an icon or word for examples.
+- Reproduce: look at the bar.
+- Proposed: the word "Examples", or another icon.
+
+## US-89: Add's window covers the bench it asks to be dragged on to
+- Status: open
+- Kind: usability, low
+- Area: ui/rail.js (likely)
+- Found: visits D5S, C4E, C5E (each lost a first drop), 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: "drag onto the bench to put it there"; a drop on the window itself does nothing and says nothing. From the visits' screens; not run again.
+- Expected: the window out of the way during a drag.
+- Reproduce: Add, drag Source a short way, let go over the window.
+- Proposed: hide or fade it from the drag's start.
+
+## US-90: Waist radius, Beam width and Divergence change one another without a word
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, medium as usability
+- Area: ui/parts/source.js (the Rays and Field sections)
+- Found: visits D2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: from the visit: waist 0.01 mm, then divergence 2.3°: waist 0.00708 mm at -0.248 mm; waist 0.01 again: divergence 0. It could not have a 10 µm waist and a fan of 2.3°. Not run again.
+- Expected: the panel says they are linked.
+- Reproduce: 
+- Proposed: a line of text in both sections, or a short highlight of the row that followed.
+
+## US-91: The field and the Gaussian beam put a relay's focus in different places
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, low
+- Area: 
+- Found: visits D2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: field 15.59 µm at X 601.2, Gaussian 14.17 µm at 602.0. My own ray trace and diffraction integral: w 15.7 µm at 601.2, 15.5 at 601.6, 17.2 at 602; 25.7 at 600 (page 25.9). The field is right: the two spherical lenses' aberration moves the best focus back. The Gaussian beam is paraxial (docs, index.md: "the Gaussian beam's paraxial model and the exact rays can differ, as they should").
+- Expected: 
+- Reproduce: 
+- Proposed: 
+
+## US-92: Gaussian beams hardly dim after a polariser
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, low
+- Area: 
+- Found: visits D7S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: 1, 0.5, 0.25 mW after three polarisers. Brightness over the background: envelope 32, 28, 23; rays 149, 128, 106. The same proportion, on a much fainter drawing.
+- Expected: 
+- Reproduce: 
+- Proposed: 

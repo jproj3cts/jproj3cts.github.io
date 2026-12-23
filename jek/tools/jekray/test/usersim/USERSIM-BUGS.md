@@ -1666,7 +1666,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: offset labels that coincide, or add the height.
 
 ## US-147: A lone lens gets a "Cavity" tab with figures for a cavity that is not there
-- Status: open
+- Status: fixed in c95fb841
 - Kind: bug, high
 - Area: likely engines/trace.js ~2187 (`ev.surf` is non-enumerable, so it is lost when a trace comes back from the trace worker) and engines/cavity.js:28-44 (`cavKey` falls back to the element id); the tab is ui/panel-cavity.js
 - Found: visits F3E 3, 8; E5E 12, 13; G4D 3, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1677,7 +1677,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, F9E; adds that the Bench/Cavity tabs vanish on rotating the lens and come back on grouping.
 
 ## US-148: A beam splitter cube in front of a lens gives a Strehl ratio of 1.6
-- Status: open
+- Status: fixed in 27e31702 (the round field halved its grid at each surface, taking the dark rings of the edge’s fringes for a steep wavefront; Strehl 0.911 with the cube and without)
 - Kind: bug, high
 - Area: likely engines/diffraction.js ~875-930 (Strehl = peak against the ideal peak); cause not run down
 - Found: visits none of the visits; found while checking G3E, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1687,7 +1687,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: find why the field after the cube's faces differs; add a test that Strehl <= 1.
 
 ## US-149: In Gaussian beams a lens met edge-on stops the whole beam
-- Status: open
+- Status: fixed in 7227c2d8 (the part’s outline seen along the beam is what it takes; also a curved mirror met on its vertex, a lamp’s body, and what goes past a lens at a slant). Light bent by a lens’s faces at grazing incidence is still followed in Rays only (docs, Limits)
 - Kind: bug, high (unusual arrangement)
 - Area: likely engines/trace.js ~1650 (a beam is shared out only at a face, `!hitSeg`; when the centre ray meets the edge the whole beam ends there). Not the same as US-53
 - Found: visits F3E 4, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1698,7 +1698,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, F10S.
 
 ## US-150: Changing a source's Field model leaves the bench's field, and its note, as they were
-- Status: open
+- Status: fixed in caa8c28a (with a cavity’s lock, and a screen’s own angle, place, Focus model and the laser’s power, which its key left out too)
 - Kind: bug, medium
 - Area: engines/beam-tree.js:68-71 (`popKeyOf` leaves out `popModel`; the screen's own key, engines/diffraction.js:137, adds it)
 - Found: visits G4D 5, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1928,6 +1928,26 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 
 - Reproduce: 
 - Proposed: none.
+
+## US-173: A scan through values a setting cannot take draws a flat line, with no word
+- Status: fixed in c17f585d
+- Kind: bug, high
+- Area: ui/optimise.js `scanGen` (the setting is set, held at its limit, and read there, but plotted at the value asked for); ui/sweeps-window.js, the From and To boxes
+- Found: visit E12D 5, 8, 23 Dec 2026; reproduced by the fixer, on the build of qa-fix-engine
+- What happens: a lens's thickness scanned from -5 to 5.4 mm, RMS spot on a screen: a flat 60.45 um from -5 to 0, given as read "at -5". Every step below 0 was held at 0. The sweep's From box keeps -5 without a word, where the lens's own Thickness says "Limited to 0 or more", as Hz and Steps do.
+- Expected: From limited, with the reason; a step the part cannot be at reads nothing and says why.
+- Reproduce: default lens, sweep its thickness, From -5, then Sweeps > Scan, RMS spot on the screen.
+- Proposed: bring From and To to the setting's limit; leave such steps out of a scan, for a range saved before.
+
+## US-174: A lens whose faces cross inside its diameter is scanned as if it were real
+- Status: fixed in afa07b7b
+- Kind: bug, medium
+- Area: ui/optimise.js `scanGen`; ui/parts/lens.js (the panel's warning left out a thickness of 0)
+- Found: visit E12D 5, 6, 8, 23 Dec 2026; reproduced by the fixer, on the build of qa-fix-engine
+- What happens: a biconvex lens of R 51.5 mm, 25.4 mm across, needs 3.18 mm between its faces. Scanned below that it gives figures: 14.6 um at 1.7 mm, 986 um at 0.1 mm. The panel says the faces cross at 2 mm and says nothing at 0 mm, where the lens is not seen on the bench but still focuses.
+- Expected: such a step reads nothing and says why; the panel's warning at 0 mm too.
+- Reproduce: as US-173, From 0; then type 2 and 0 as the thickness.
+- Proposed: one check for faces that cross, used by the panel and the scan. The bench still traces such a lens, with the panel's warning.
 
 ## US-175: A recording that holds the page between frames gives a 110 byte file, says "Saved", and Stop and Cancel do nothing
 - Status: open

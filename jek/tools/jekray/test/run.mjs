@@ -25,6 +25,9 @@ import { AREAS, areasOf, planFor } from './areas.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..'), repo = resolve(root, '../../..');
 const args = process.argv.slice(2), flag = n => args.includes(n), val = n => { const i = args.indexOf(n); return i >= 0 && !args[i + 1]?.startsWith('--') ? args[i + 1] : null; };
+// (a flag it does not know, --help say, is not a run of everything: it says so and what there is)
+const KNOWN = ['--changed', '--areas', '--full', '--list', '--run', '--no-browser', '--no-node', '--dry', '--port', '--serial', '--pages', '--live', '--console'];
+{ const odd = args.filter(a => a.startsWith('-') && !KNOWN.includes(a)); if (odd.length) { console.log('unknown: ' + odd.join(' ') + '\nflags: ' + KNOWN.join(' ') + ' (the head of test/run.mjs says what each does)'); process.exit(2); } }
 const FULL_EVERY = 5, runsFile = join(here, '.runs.json'), timesFile = join(here, '.times.json');
 // The automatic sweep samples animation frames over a fixed interval. Run it without a competing test page.
 const SOLO = ['Smoothness', 'Sweeps in layers'];

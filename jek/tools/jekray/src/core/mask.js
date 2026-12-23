@@ -569,6 +569,21 @@ export function lensEdges(el, surfs) {
   return segs;
 }
 
+/* Faces of a lens that cross, so that the glass between them has less than no thickness somewhere: [the first of the two
+   (from 0), the least thickness, mm], or null. Its surfaces as elementSurfaces gives them. Two at one vertex (a gap of 0)
+   are a face in pieces, one set in the other (holes, clear radii of their own), or crossed when both reach all of it. */
+export function facesCross(el, surfs) {
+  if (el.type !== 'lens') return null;
+  for (let i = 0; i + 1 < surfs.length; i++) {
+    const a = surfs[i], b = surfs[i + 1], m = el.materials[Math.min(i, el.materials.length - 1)];
+    if (!m || m.glass === 'AIR' || (el.gaps[i] === 0 && (a.semi !== b.semi || (a.hole || 0) !== (b.hole || 0)))) continue;
+    const lo = Math.max(a.hole || 0, b.hole || 0), hi = Math.min(a.semi, b.semi), at = (s, y) => s.z + sagFn(s, y);
+    let e = Math.min(...[1, -1].map(q => at(b, q * b.semi) - at(a, q * a.semi)).filter(isFinite));
+    for (let k = -32; k <= 32; k++) { const y = hi * k / 32, t = Math.abs(y) < lo ? NaN : at(b, y) - at(a, y); if (t < e) e = t; }
+    if (e < -1e-9 && isFinite(e)) return [i, e];
+  }
+  return null;
+}
 export function frame(el) {
   const a = el.angle * deg;
   return { ox: el.x, oy: el.y, c: Math.cos(a), s: Math.sin(a) };

@@ -796,11 +796,14 @@ export function wireTours() {
       cv.style.opacity = shownOld ? '0.55' : '';
       const old = shownOld && !S.moved ? 'Of the bench as it was before it was changed: scan again to read it as it is. ' : '';
       const did = (cut ? 'Stopped after ' + pts.length + ' of ' : '') + n + ' steps of ' + S.setting + (S.moved ? ', as the bench was changed' : cut ? ', which is back where it was' : '') + '. ';
-      if (!good.length) { result.textContent = old + (cut ? did : '') + 'Nothing read there at any step.'; return; }
+      // the steps the part cannot be at, and why (from the first such step to the last)
+      const no = [...new Set(pts.map(q => q.why).filter(Boolean))].map(why => { const on = pts.filter(q => q.why === why), a = on[0].v, b = on[on.length - 1].v;
+        return ' At ' + scanValue(a, pts) + (on.length > 1 ? ' to ' + scanValue(b, pts) : '') + ', ' + why + '.'; }).join('');
+      if (!good.length) { result.textContent = old + (cut ? did : '') + 'Nothing read there at any step.' + no; return; }
       const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
       const at = v => scanValue(v, pts);
       result.textContent = old + did + S.metric + ' on ' + S.target + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
-        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' +
+        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' + no +
         (now === null ? '' : Math.min(...range) <= now && now <= Math.max(...range) ? ' The dashed line is where it is set now.' : ' It is set at ' + at(now) + ' now, off this plot.');
     };
     // the bench changed since, by anything but the setting scanned (undone, it is the scan's again)
@@ -829,7 +832,7 @@ export function wireTours() {
         runBtn.disabled = false;
         changed(false);
         if (studiesOf() !== own) { clearScan(); result.textContent = 'Stopped, as another bench was opened.'; return; }
-        keepStudy('scan', { id, part: el.name, path, setting: name, unit, of, range, target: target.name, targetId: target.id, key, metric: m.label || key, start, n, moved, points: pts.map(q => ({ v: q.v, raw: q.raw })) });
+        keepStudy('scan', { id, part: el.name, path, setting: name, unit, of, range, target: target.name, targetId: target.id, key, metric: m.label || key, start, n, moved, points: pts.map(q => ({ ...q })) });
         showScan();
         // (drawn after each slice with the points so far, over the whole range, so its shape shows early)
       }, { tab: 'scan', slice: q => { had = q.pts; if (had.length === drawn) return; drawn = had.length; cv.style.display = 'block'; drawScan(cv, had.slice(), key, start, { name: 'scan', x: name, unit, range }); } });

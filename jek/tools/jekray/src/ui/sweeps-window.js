@@ -4,7 +4,8 @@ import { showAboveDock } from './render.js';
 import { beginEdit, bindSync, endEdit, fid, numInput, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay, withRefs } from './panel.js';
 import {
   WAVES, activityNow, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, pause, pauseAll, playAll, studyText, sweepBack,
-  sweepEdited, sweepEta, sweepFrac, sweepJob, sweepKey, sweepShowsField, sweepSnap, sweepStoppedAt, sweepsByHand, swPool, swRelease, syncPhases
+  sweepEdited, sweepEta, sweepFrac, sweepJob, sweepKey, sweepLimit, sweepShowsField, sweepSnap, sweepStoppedAt, sweepsByHand, swPool, swRelease,
+  syncPhases
 } from './sweeps.js';
 import { fmtNum } from '../core/format.js';
 import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
@@ -220,10 +221,12 @@ function fillPlay() {
         set: (s, v) => { if (v === null) delete s.steps; else if (v >= 2) s.steps = Math.round(Math.min(v, SWEEP_STEPS_MAX)); else return 'At least 2 steps'; },
         title: 'The positions it steps through a cycle. Blank: ' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, each a field to work out where the field is shown' });
       steps.firstChild.placeholder = 'auto';
+      // (an end past what the setting can be is brought to its limit, and the box says so)
+      const within = end => ({ get: s => s[end], set: (s, v) => { s[end] = sweepLimit(el, path, v) ?? v; } });
       const tr = h('tr', { 'data-k': key },
         h('td', null, sweepPlay(el, path, label, true)),
         h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? h('span', { class: 'rt-swunit' }, ' ' + unit) : null),
-        num(el, path, 'min', label + ': from' + u), num(el, path, 'max', label + ': to' + u), steps,
+        num(el, path, 'min', label + ': from' + u, within('min')), num(el, path, 'max', label + ': to' + u, within('max')), steps,
         h('td', null, wave), num(el, path, 'freq', label + ': frequency (Hz)', { check: v => (v > 0 && v <= 50 ? '' : 'Over 0 and up to 50') }),
         num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, at, slider), h('td', { class: 'rt-swacts' }, rec, del));
       // its render of the field, or a note that the computer cannot keep up, under it

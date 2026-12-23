@@ -2,6 +2,8 @@ import { sweepsListChanged, sweepsSync } from './sweeps-window.js';
 import { TEST_MODE, clamp } from '../core/constants.js';
 import { fmtFs, fmtFs2, fmtLen } from '../core/format.js';
 import { hooks } from '../core/hooks.js';
+import { facesCross } from '../core/mask.js';
+import { elementSurfaces } from '../core/stl.js';
 import { studyNow, studyStep } from '../core/study.js';
 import { project } from '../state/project.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
@@ -13,7 +15,7 @@ import { getPath, setParam } from '../state/params.js';
 import {
   allSweeps, animLast, clockT, fieldFramesOf, fieldRendered, pauseAll, playStep, playing,
   renderedPeriod, sampleShown, setAnimFrame, setAnimLast, setClockT, setPlayStep, setStepSince,
-  stepSince, stepValue, sweepHoldTick, sweepJob, sweepMoved
+  stepSince, stepValue, sweepHoldTick, sweepJob, sweepLimit, sweepMoved
 } from './sweeps.js';
 import { detectorReading, fibreCoupling, notRead } from '../engines/fibre-face.js';
 import { ccdRead } from '../engines/ccd.js';
@@ -501,7 +503,9 @@ export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
   c.strokeStyle = getCss('--jek-cyan');
   c.lineWidth = 1.5;
   c.beginPath();
-  pts.forEach((q, i) => i ? c.lineTo(X(q.v), Y(q.raw)) : c.moveTo(X(q.v), Y(q.raw)));
+  // (broken where a step reads nothing)
+  let pen = false;
+  scan.forEach((q, i) => { const on = q.raw !== null && isFinite(q.raw); if (on) c[pen ? 'lineTo' : 'moveTo'](X(q.v), Y(q.raw)); if (on && !pen && !(scan[i + 1] && scan[i + 1].raw !== null)) c.lineTo(X(q.v) + 1, Y(q.raw)); pen = on; });
   c.stroke();
   if (best >= v0 && best <= v1) {
     c.strokeStyle = inkA(0.4);
@@ -531,7 +535,7 @@ export function scanBench(el, path, v) {
 }
 /* ---------- A scan: one swept setting stepped through its range ---------- */
 /* n values evenly from From to To, the bench traced at each and the reading taken; the setting put back after.
-   Returns { pts: [{ v, raw }] (raw null where nothing reads), n, moved }.
+   Returns { pts: [{ v, raw, why? }] (raw null where nothing reads, why where the part cannot be so), n, moved }.
    ms given: it yields { i, n, pts } after each so many milliseconds' steps, for the page to go on. The bench is then as
    it was set, traced so, and is what the page draws, saves and lets be changed meanwhile; the scan takes up again from
    its own last trace, so it reads what it would have read all at once. The bench changed meanwhile, it ends there
@@ -543,9 +547,12 @@ export function* scanGen(el, path, target, key, n, ms) {
   const run = studyRun(ms !== undefined, () => setParam(el, path, start), () => getEl(el.id) === el && getEl(target.id) === target, ms);
   for (let i = 0; i < n; i++) {
     const v = min + (max - min) * i / (n - 1);
-    const r = yield* run.read(() => setParam(el, path, v), () => metricRaw(target, key), () => ({ i, n, pts }));
+    // (a step the part cannot be at reads nothing: read as it is held at its limit, it would be a flat line of one value)
+    const lim = sweepLimit(el, path, v);
+    let why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
+    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } return why ? null : metricRaw(target, key); }, () => ({ i, n, pts }));
     if (r.moved) return { pts, n, moved: true };
-    pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null });
+    pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null, ...(why ? { why } : {}) });
     if (i < n - 1 && !(yield* run.turn(() => ({ i: i + 1, n, pts })))) return { pts, n, moved: true };
   }
   run.end();

@@ -8,10 +8,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openBench, engine } from '../../headless.mjs';
-await engine();
+const E = await engine();                                       // first: the page's stand-ins, then the modules in order
 const TR = await import('../../src/engines/trace.js');
-const { popKeyOf } = await import('../../src/engines/beam-tree.js');
-const { popScreenPrep } = await import('../../src/engines/diffraction.js');
+const { popGroupCut, popGroups, popKeyOf, popRun, popSliceCache, popSources, popStepCache } = await import('../../src/engines/beam-tree.js');
+const { popDiffraction, popScreenPrep } = await import('../../src/engines/diffraction.js');
+const { findCavities } = await import('../../src/engines/cavity.js');
 const { getEl, allSources } = await import('../../src/state/elements.js');
 
 /* a fibre laser into a circulator: out of its port 1 to tip A, which faces a mirror 40 mm off and takes its light back,
@@ -54,4 +55,81 @@ test('the light arriving at tip A has the same key whether or not tip B sends li
   const mine = T.beams.filter(b => srcs.some(e => e.id === b.src));
   const shifted = [{ src: 'other', parent: -1 }, { src: 'other', parent: 0 }].concat(T.beams.map(b => ({ ...b, parent: b.parent >= 0 ? b.parent + 2 : b.parent })));
   assert.equal(popKeyOf(shifted.filter(b => srcs.some(e => e.id === b.src)), srcs, shifted), popKeyOf(mine, srcs, T.beams));
+});
+
+/* What a field is kept by (US-150). The bench's field is kept by popKeyOf, a screen's figures by popScreenPrep's key: a
+   setting that changes the light and is in neither leaves the old field on show. So every setting of a source, a screen and
+   the bench is changed here in turn, on benches of each kind of light, and the light worked out afresh: where it differs,
+   its key must too. A setting added later is tried without being named here, its kind of value taken from what it is
+   (a word needs its other words in WORDS). */
+const lens = { type: 'lens', id: 'l1', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] };
+const src = o => ({ type: 'source', id: 's1', name: 'S', x: -100, y: 0, angle: 0, width: 4, wavelength: 632.8, gauss: true, w0: 0.5, popN: 128, popSet: true, raysSet: true, rays: 3, ...o });
+const scr = o => ({ type: 'screen', id: 'sc', name: 'T', x: 51, y: 0, angle: 180, length: 12, ...o });
+const mirror = (id, x, angle) => ({ type: 'mirror', id, x, y: 0, angle, length: 5, R: 25, reflect: 90, transmit: 10 });
+const BENCHES = {
+  'a Gaussian beam': [src(), lens, scr()],
+  'even light': [src({ gauss: false }), lens, scr()],
+  'even light, its edge set': [src({ gauss: false, softAuto: false, soft: 0.1 }), lens, scr()],
+  'a cone of even light': [src({ gauss: false, width: 0, divergence: 4 }), lens, scr()],
+  'a beam of M² 1.1': [src({ m2: 1.1 }), lens, scr()],
+  'a Hermite-Gauss mode': [src({ tem: 'hg', hm: 1, hn: 0 }), lens, scr()],
+  'a Laguerre-Gauss mode': [src({ tem: 'lg', lp: 0, ll: 1 }), lens, scr()],
+  'a laser line': [src({ cmode: 'line', coh: 5 }), { type: 'cube', id: 'c', x: -50, y: 0, angle: 0 }, lens, scr()],
+  'a split laser': [src(), src({ id: 's2', y: 0.2, splitFrom: 's1', splitPhase: 30, splitPath: 1 }), lens, scr()],
+  'two lasers': [src(), src({ id: 's2', y: 0.05, wavelength: 700, power: 2 }), lens, scr()],
+  'a vector focus': [src(), lens, scr({ vectorFocus: 'on' })],
+  'a trap': [src({ w0: 2, wavelength: 1064, power: 500 }), lens, scr({ trap: 'Rb87' })],
+};
+const WORDS = { popModel: ['auto', '2d'], tem: ['gauss', 'hg', 'lg'], cmode: ['single', 'line', 'broad'], lineshape: ['lorentz', 'gauss'], pshape: ['sech2', 'gauss'], pol: ['unpolarised', 's', 'p', 'linear'], pattern: ['line', 'hex'],
+  vectorFocus: ['auto', 'on', 'off'], trap: ['none', 'Rb87'], trapF: ['avg', 'lo', 'hi'], mapScale: ['lin', 'log'], body: ['chip', 'none'], splitFrom: [null, 's1'] };
+// what a setting is changed to: another of its words, the other way, a number near and one well away
+const others = (k, v) => k in WORDS ? WORDS[k].filter(w => w !== v) : k === 'popN' ? [256] : typeof v === 'number' ? [v + 1, v * 1.5 + 0.3] : typeof v === 'boolean' ? [!v]
+  : k === 'fibre' ? [{ core: 4, na: 0.12 }] : k === 'lines' ? [[500]] : k === 'R' ? [80] : [];
+// a name, and what is only the place of a file's record, are not light
+const NOT = new Set(['type', 'id', 'name', 'colour', 'colourAuto', 'locked', 'group', 'bench']);
+const near = (a, b) => a === b || (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b)));
+const same = (a, b) => a.length === b.length && a.every((v, i) => near(v, b[i]));
+const thin = (A, n = 97) => { const o = []; for (let i = 0; i < A.length; i += Math.max(1, Math.floor(A.length / n))) o.push(A[i]); return o; };
+
+// (the light itself worked out only where a key says it is the same as before)
+async function lightOf(elements, was, more = {}) {
+  await openBench({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements, ...more });
+  E.TRACE.setLastTraceKey(null); E.TRACE.traceScene();
+  const beams = E.TRACE.lastTrace.beams, srcs = popSources(), benchKey = popKeyOf(beams, srcs);
+  const el = E.ST.project.elements.find(e => e.id === 'sc'), J = popScreenPrep(el), screenKey = J && J.key;
+  for (const C of [popStepCache, popSliceCache]) { C.map.clear(); C.bytes = 0; }     // nothing kept from another setting
+  let bench = null, screen = null;
+  if (!was || was.benchKey === benchKey) {
+    // what is drawn of the bench: every group's light half way along it, added as it is drawn
+    bench = [];
+    for (const g of popGroups(popRun(beams, srcs).segs)) { const c = popGroupCut(g, 0.5 * g.lead.b.len); bench.push(g.members.length, ...thin(c.I || [])); }
+  }
+  if (J && (!was || was.screenKey === screenKey)) {
+    const D = popDiffraction(el, popRun(beams, J.srcs, { keep: J.keep }), { noStrehl: true });
+    screen = [D.fwhm, D.peak, D.power, D.wx, D.wy, D.visibility, D.laser && D.laser.mW, D.tilt, D.dop, D.map.n, D.map.u0, D.map.u1, D.map.v0, D.map.v1, ...thin(D.map.v, 397), ...(D.trap ? [D.trap.fx, D.trap.fz, D.trap.U] : [])].map(v => v ?? 'none');
+  }
+  return { bench, screen, benchKey, screenKey, elements: JSON.parse(JSON.stringify(E.ST.project.elements)) };
+}
+for (const [name, elements] of Object.entries(BENCHES)) test('every setting that changes the field changes what it is kept by: ' + name, async () => {
+  const was = await lightOf(elements), stale = [];
+  assert.ok(was.screen, 'light on the screen');
+  // (an evenly lit beam is on its screens alone: the bench draws the Gaussian beams' fields)
+  assert.ok(was.bench.length > 20 || elements.every(e => e.type !== 'source' || !e.gauss), 'the bench drawn');
+  // (the vector focus is slow to work out, and takes the source as the benches before it do: its screen's settings alone)
+  for (const el of was.elements) if (el.type === 'screen' || (el.type === 'source' && name !== 'a vector focus')) for (const k of new Set([...Object.keys(el), 'fibre'])) {
+    if (NOT.has(k) || (k === 'fibre' && el.type !== 'source') || (k === 'splitFrom' && el.id === 's1')) continue;
+    for (const v of others(k, el[k])) {
+      const now = await lightOf(was.elements.map(e => e === el ? { ...e, [k]: v } : e), was), what = `${el.id} ${k} ${JSON.stringify(el[k])} to ${JSON.stringify(v)}`;
+      if (now.bench && !same(now.bench, was.bench)) stale.push('the bench: ' + what);
+      if (now.screen && !same(now.screen, was.screen)) stale.push('the screen: ' + what);
+    }
+  }
+  assert.deepEqual(stale, []);
+});
+test('a cavity held on resonance or left as built keeps its field by which', async () => {
+  const els = [src({ x: -30, w0: 0.08, z0: 30 }), mirror('m1', -5, 0), mirror('m2', 5.0001, 180), scr({ x: 30 })];
+  const was = await lightOf(els), id = findCavities()[0].id;
+  const now = await lightOf(els, null, { cavityLock: { [id]: 'built' } });
+  assert.ok(!same(now.bench, was.bench), 'the light held in it changes');
+  assert.notEqual(now.benchKey, was.benchKey); assert.notEqual(now.screenKey, was.screenKey);
 });

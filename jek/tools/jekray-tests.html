@@ -9897,6 +9897,36 @@ const TESTS = [
     },
   },  { group: 'The bar: menus and command search' },
   {
+    name: 'A submenu stays open while the pointer heads for it across the rows between, or past the menu\u2019s foot; turned back, or at rest on the way, it lets go; so does every submenu',
+    why: 'the straight way from Open recent to Earlier versions\u2026 crosses the next row, and the submenu shut',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      const move = (x, y, type = 'mouse') => (D.elementFromPoint(x, y) || D.body).dispatchEvent(new W.PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: type, bubbles: true }));
+      const mid = r => [r.left + r.width / 2, r.top + r.height / 2];
+      let n = 0;
+      for (const b of D.querySelectorAll('.rt-menubar .rt-mbar')) {
+        const menu = D.getElementById(b.getAttribute('aria-controls')); if (menu.hidden) b.click(); await wait(20); D.activeElement.blur();
+        for (const s of [...menu.querySelectorAll('.rt-sub')].filter(q => q.getClientRects().length)) {
+          const m = s.querySelector(':scope > .rt-menu'), open = () => W.getComputedStyle(m).display !== 'none', [x0, y0] = mid(s.getBoundingClientRect());
+          m.style.display = 'flex'; const r = m.getBoundingClientRect(); m.style.display = '';                   // (as the page's own pointer over the row opens it)
+          const x1 = r.left > x0 ? r.left + 20 : r.right - 20, y1 = r.bottom - 8;
+          n++;
+          // down the straight line to its last item, to just short of its near edge
+          const way = () => { m.style.display = 'flex'; for (let k = 0; k <= 9; k++) move(x0 + (x1 - x0) * k / 20, y0 + (y1 - y0) * k / 20); m.style.display = ''; };
+          way(); const out = !s.contains(D.elementFromPoint(x0 + (x1 - x0) * 9 / 20, y0 + (y1 - y0) * 9 / 20));
+          if (out && !open()) bad.push(s.id + ' shut on the way');
+          move(x0 - 30, y0 + 60); if (open()) bad.push(s.id + ' open, turned back');
+          way(); await wait(400); if (open()) bad.push(s.id + ' open, at rest');
+          m.style.display = 'flex'; for (let k = 0; k <= 9; k++) move(x0 + (x1 - x0) * k / 20, y0 + (y1 - y0) * k / 20, 'touch'); m.style.display = ''; if (open()) bad.push(s.id + ' held for a finger');
+        }
+        b.click();
+      }
+      if (bad.length || n < 4) console.log('submenus', n, bad.join('; '));
+      return bad.length || n < 4 ? 0 : 1;
+    },
+  },
+  {
     name: 'Help \u203a Experimental features opens a window here with JEKray\u2019s own: no apps, a search box that narrows the list, the row picked described beside it',
     why: 'the window is JEKsuite\u2019s, listing only what is JEKray\u2019s (the apps JEKrf and JEKion are JEKsuite\u2019s to show): a row a feature, All and On for filters, \u201cdegenerate\u201d leaves the one row and describes it, and a button goes to JEKsuite for every app\u2019s',
     want: 1, tol: 0, unit: '',

@@ -250,6 +250,7 @@
   "ui/picker.js",
   "ui/rail.js",
   "ui/part-icon.js",
+  "ui/menu-aim.js",
   "io/packs.js",
   "io/merge.js",
   "io/account.js",

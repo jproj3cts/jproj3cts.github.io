@@ -18,6 +18,7 @@ import { track } from './usage.js';
 import { accountGate } from '../ui/pro.js';
 import { packDecide, packKeyFor, packTrustHelp, packTrustLabel, packVerify } from '../core/packsig.js';
 import { API_BASE, account, api } from './account.js';
+import { wireMenuAim } from '../ui/menu-aim.js';
 
 /* ==========================================================================
    Part packs: sets of parts and glasses made by others (a maker's catalogue, a course's kit),
@@ -555,6 +556,8 @@ export function wirePacks() {
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) show(false); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); btn.focus(); } });
   }
+
+  wireMenuAim();
 
   /* the keyboard, as a desktop menu bar has it: in a menu, Up and Down (and Home, End) move between its items,
      Right opens a submenu and Left comes back out of one; Left and Right from a menu bar's menu open the menu

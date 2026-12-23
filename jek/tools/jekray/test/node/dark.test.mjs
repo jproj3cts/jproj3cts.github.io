@@ -73,3 +73,17 @@ test('a scan marks the steps whose light fell below the power floor', async () =
   assert.deepEqual(pts.map(q => q.under || 0), pts.map(q => (q.raw > 0 ? 0 : 0.1)));
   assert.ok(pts[0].raw > 0 && pts.some(q => q.under === 0.1), JSON.stringify(pts));
 });
+test('while the rays are still being traced the Bench panel says so, not that no light crosses the tab (SP-35)', async () => {
+  const { benchReadout } = await import('../../src/ui/readouts.js'), { loadProject } = await import('../../src/state/elements.js'), P = await import('../../src/state/project.js'), T = await import('../../src/engines/trace.js');
+  loadProject({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [
+    { type: 'source', id: 'S', name: 'S', x: -50, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, width: 4, rays: 5 }, { type: 'screen', id: 'D', name: 'D', x: 50, y: 0, angle: 180, length: 20 }] });
+  T.traceScene();
+  // Rays chosen, the trace on show still the beams' (a slow bench's is worked out in the background)
+  P.project.light = { ...P.project.light, rays: true, envelope: false };
+  assert.match(benchReadout()[1], /still being traced/);
+  T.traceScene();
+  assert.ok(benchReadout()[0].some(([k, v]) => k === 'Rays from sources' && v === '5'));
+  // and a bench with no light on this tab says that, once traced
+  P.project.elements[0].angle = 0; P.project.elements = P.project.elements.filter(e => e.type !== 'source'); T.traceScene();
+  assert.doesNotMatch(benchReadout()[1], /being traced/);
+});

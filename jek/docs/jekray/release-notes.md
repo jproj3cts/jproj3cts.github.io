@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 478 changes</p>
+<p class="note">12 October 2026, 481 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,9 +30,12 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>In <b>Gaussian beams</b>, light at the edge of a prism, cube or corner cube is shared between the faces it lands on, and a second iris or a detector no longer takes light an earlier iris already stopped.</li>
+<li>The <b>diffracted field</b> of an evenly lit beam keeps all its light: the power behind a small hole read up to 7.5% high.</li>
+<li>The <b>Bench panel</b>’s f/number and NA follow the tightest opening, and no focal length is given where light parts at a prism’s edge. A screen gives the beam’s radius with the lens’s aberration where that matters.</li>
 <li>The <b>back of a screen</b> stops light where “Stop the rays it records” is ticked, in benches you have already saved too. If a bench has gone dark behind a screen that stands in the beam to catch a reflection, untick the box on that screen.</li>
 <li><b>Glass absorbs</b> by its maker’s published transmission table, in rays, Gaussian beams and the diffracted field: 1,459 glasses from Schott, Ohara, Hoya, CDGM, Sumita and Hikari. A part’s readout gives the share absorbed, and says where no figure is held. Benches with a lot of glass read slightly less light than before.</li>
-<li>An <b>opaque object</b> cuts a Gaussian beam and the diffracted field along its whole depth, and a <b>Faraday rotator</b> has a housing, with its outer diameter a setting.</li>
+<li>An <b>opaque object</b> cuts a Gaussian beam and the diffracted field along its whole depth, and a <b>Faraday rotator</b> and an <b>isolator</b> have a housing, with the outer diameter a setting.</li>
 <li>In Gaussian light a <b>screen</b> gives the beam’s 1/e² width. A dark part says where the light ends, a lens or mirror says when most of the beam misses it, and an aperture’s share of an evenly lit beam says how many rays it is counted from.</li>
 <li><b>Beams</b> dim more clearly with their power, an electronic filter gives its gain and phase from its input, and an unpolarised pulse is listed once.</li>
 <li><b>Save</b> and Ctrl+S put your bench in the cloud with JEKrayPro; the file is in File › Save as .jekray. Leaving the page asks only if your work could not be kept in this browser.</li>

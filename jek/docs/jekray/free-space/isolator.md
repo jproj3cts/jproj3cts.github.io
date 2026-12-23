@@ -35,6 +35,10 @@ for an extinction of $$X$$ dB, so the isolation is finite, as in a real one.
 
 An isolator rolled about its axis by its **Roll** turns both its polarisers with it, as a rolled [polariser](/jek/docs/jekray/free-space/polariser/) does. The rotation in between is the same however it is rolled.
 
+## Its housing
+
+The three stand in a black tube, from the **Aperture** out to the **Outer diameter**, met by the light as the [Faraday rotator's](/jek/docs/jekray/free-space/faraday/#its-housing) is and of the same sizes. A beam wider than the aperture loses what falls outside it, both ways, so none of that light gets round to the laser. Light beyond the outer diameter goes past.
+
 ## Settings
 
 {% include jekray_params.html group="free" key="isolator" %}
@@ -44,7 +48,8 @@ An isolator rolled about its axis by its **Roll** turns both its polarisers with
 <div class="dx-warn" markdown="1">
 - The rotation is exactly 45° at every wavelength.
 - The isolator is polarisation-dependent: unpolarised light loses half its power forwards. A polarisation-independent isolator (with walk-off crystals) is not modelled as one part.
-- It is thin, and has no insertion loss beyond its polarisers.
+- Its polarisers and its rotator act at one plane, the middle of the housing, and have no loss of their own beyond what the polarisers stop.
+- The housing is black: it reflects and scatters nothing.
 </div>
 
 ## Related

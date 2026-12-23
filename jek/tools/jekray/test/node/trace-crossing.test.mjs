@@ -121,5 +121,5 @@ test('each kind of surface made for one beam is made again: cuts, rings, glass i
   // a graded rod
   await open([src({ w0: 0.2 }), lens({ graded: true, diameter: 1.8, surfaces: [{ R: null }, { R: null }], gaps: [5], materials: [{ glass: 'custom', n: 1.608, grad: [-0.08] }] }), screen]);
   assert.ok(crosses('graded glass'));
-  assert.deepEqual([...HOW].sort(), ['edge', 'mesh', 'mix', 'past', 'plate', 'rim', 'ring', 'shadow', 'zone'], 'every kind met');
+  assert.deepEqual([...HOW].sort(), ['aside', 'edge', 'facet', 'mesh', 'mix', 'past', 'plate', 'rim', 'ring', 'shadow', 'zone'], 'every kind met');
 });

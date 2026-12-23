@@ -1,4 +1,4 @@
-import { fanEdge } from '../core/fan-edge.js';
+import { fanEdge, fanEdgeIsAuto } from '../core/fan-edge.js';
 import { accN } from '../state/accuracy.js';
 import { clamp } from '../core/constants.js';
 import { refIndex } from '../core/glass.js';
@@ -10,7 +10,7 @@ import { allSources, beamOn, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
 import { lastTrace } from './trace.js';
 import { arrival3 } from './fibre-face.js';
-import { field2LineAt, halfWidthOf, ihankel, interpL, popFieldSeries, popGuard, popInside, popIntensityAt, popInvR, popPower, popRadii, popResidual, popStats, popW, qdht } from './field.js';
+import { field2LineAt, halfWidthOf, ihankel, interpL, popFieldSeries, popFine, popGuard, popInside, popIntensityAt, popInvR, popPower, popRadii, popResidual, popStats, popW, qdht } from './field.js';
 import { VF_NA, polMaps, vfApply, vfAt, vfPupil } from './vector-focus.js';
 import { cdft, cmulPhase, field2I, field2Line2, fieldComps, interp2, popStats2 } from './field2d.js';
 import { openCutoff, popJ, popKeyOf, popRun, segW } from './beam-tree.js';
@@ -41,17 +41,23 @@ export const diffCache = new Map();          // kept for the trace to clear; the
    a hard edge sampled directly puts power the grid cannot hold into frequencies it
    folds back inside, which inflates the core. What lies past the grid is left out and
    remembered (repr, the fraction held), so enclosed energy is against the true total. */
+const EVEN = Math.sqrt(8) - 2;
 export function fanShape(src, nm) {
   const a = src.width / 2, th = src.divergence / 2 * deg;
-  // a soft edge: the top-hat blurred by a Gaussian whose 10-90% rise is the edge (sigma = edge / 2.563)
-  if (a > 0) return { a, iR: Math.tan(th) / a, sig: fanEdge(src) / 2.563 };
+  // a soft edge of the source's own: the top-hat blurred by a Gaussian whose 10-90% rise is the edge (sigma = edge / 2.563).
+  // The automatic one stands for a hard edge the grid cannot hold, so it must take no light from the disc: a Gaussian blur
+  // takes some at the rim (|E|^2 falls sooner than E), and with the power put back all over, the middle came out 7.5% bright
+  // on 256 points. Its spectrum is the Gaussian's times 1 + EVEN x^2, for which the integral of E(1 - E) across a straight
+  // edge is nothing, x = 2 pi sigma v: power and amplitude are both the disc's, and what the rise leaves out lies just
+  // inside the rim (sigma = edge / 1.234)
+  if (a > 0) return { a, iR: Math.tan(th) / a, ...(fanEdgeIsAuto(src) ? { sig: fanEdge(src) / 1.234, even: EVEN } : { sig: fanEdge(src) / 2.563 }) };
   return { a: 0, nu: Math.sin(Math.abs(th)) / (nm * 1e-6) };
 }
 /* Spectrum at spatial frequency v (cycles/mm): of the disc, or of the cone, cell-weighted
    at its edge so it need not fall on a sample */
 function fanSpectrum(shape, v, dv) {
   if (shape.a > 0) {
-    const x = 2 * Math.PI * shape.a * v, soft = shape.sig > 0 ? Math.exp(-2 * Math.PI * Math.PI * shape.sig * shape.sig * v * v) : 1;
+    const x = 2 * Math.PI * shape.a * v, s2 = (2 * Math.PI * (shape.sig || 0) * v) ** 2, soft = Math.exp(-s2 / 2) * (1 + (shape.even || 0) * s2);
     return soft * (x < 1e-8 ? Math.PI * shape.a * shape.a : shape.a * besselJ01(x)[1] / v);
   }
   return Math.min(1, Math.max(0, 0.5 + (shape.nu - v) / dv));
@@ -1053,7 +1059,7 @@ export function diffFns(D) {
 export function mapPart(h2, sYx, sYy) {
   const G = h2.G, two = h2.sg.eng === '2d', k = 2 * Math.PI * G.n / G.lam0, b = h2.sg.b, cz = sYx * b.dx + sYy * b.dy;
   const hx = h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;
-  return { two, k, cz, x: two ? null : popRadii(qdht(G.re.length), G.R), re: G.re, im: G.im, re2: two ? G.re2 || null : null, im2: two ? G.im2 || null : null,
+  return { two, k, cz, ...(two ? { x: null, re: G.re, im: G.im } : popFine(G)), re2: two ? G.re2 || null : null, im2: two ? G.im2 || null : null,
     N: two ? G.N : 0, dx: two ? G.ax.d : 1, dy: two ? G.ay.d : 1,
     bR: two ? 0 : (G.sphere ? -k / (2 * G.z) : 0), bx: two ? (popInside(G.ax.z, G.ax.zR) ? 0 : -k / (2 * G.ax.z)) : 0, by: two ? (popInside(G.ay.z, G.ay.zR) ? 0 : -k / (2 * G.ay.z)) : 0,
     J: popJ(b), g: b.par ? -1 : 1, ly: h2.ly, lz: h2.lz || 0, tip: h2.vs ? 1 : 0, hx, ez: (h2.vs || 0) * hx, lcz: h2.ldy3 || cz, p: h2.p };
@@ -1105,7 +1111,7 @@ export function mapFieldTo(D, u, v, o) {
 export function segFieldAt(h2, sYx, sYy) {
   const G2 = h2.G, two = h2.sg.eng === '2d', k = 2 * Math.PI * G2.n / G2.lam0, b = h2.sg.b;
   const cz = sYx * b.dx + sYy * b.dy;                    // how far along the beam a step along the screen goes
-  const r = two ? null : popRadii(qdht(G2.re.length), G2.R);
+  const S1 = two ? null : popFine(G2), r = S1 && S1.x;
   const bR = two ? 0 : (G2.sphere ? -k / (2 * G2.z) : 0);
   const bx = two ? (popInside(G2.ax.z, G2.ax.zR) ? 0 : -k / (2 * G2.ax.z)) : 0;
   const by = two ? (popInside(G2.ay.z, G2.ay.zR) ? 0 : -k / (2 * G2.ay.z)) : 0;
@@ -1131,12 +1137,12 @@ export function segFieldAt(h2, sYx, sYy) {
       return [S[0], S[1], g * P[0], g * P[1]];
     } else {
       const q = Math.hypot(x, y);
-      if (q <= r[0]) { ur = G2.re[0]; ui = G2.im[0]; }
+      if (q <= r[0]) { ur = S1.re[0]; ui = S1.im[0]; }
       else if (q < r[r.length - 1]) {
         let lo = 0, hi = r.length - 1;
         while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (r[mid] <= q) lo = mid; else hi = mid; }
         const t = (q - r[lo]) / (r[hi] - r[lo]);
-        ur = G2.re[lo] + (G2.re[hi] - G2.re[lo]) * t; ui = G2.im[lo] + (G2.im[hi] - G2.im[lo]) * t;
+        ur = S1.re[lo] + (S1.re[hi] - S1.re[lo]) * t; ui = S1.im[lo] + (S1.im[hi] - S1.im[lo]) * t;
       } else return null;
       ph += bR * q * q;
     }

@@ -7,7 +7,8 @@ import { beamAt, fanFromGauss, m2Env, srcModes } from '../core/beams-hom.js';
 import { deg } from '../state/project.js';
 import { beamOn, benchNms, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal, toLocalDir, toWorld } from '../core/mask.js';
-import { beamAmp, beamCut, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, throughShare, tipFrame, zOf } from './trace.js';
+import { beamTurn, sameLine } from './beam-cut.js';
+import { beamAmp, beamCut, cutBy, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, throughShare, tipFrame, zOf } from './trace.js';
 import { beamFrame } from './phase-screen.js';
 import { QEig, QRot, beamQ, beamQM, cavEventABCD, ccInv, mfree, qThrough } from './cavity.js';
 import { gaussCavities } from './gauss-cavity.js';
@@ -150,7 +151,7 @@ function beamArrivals(el, B, i, b, out) {
     // else here needs them; light that leaves the beam part way (a particle's scattered light) is set against the beam
     // with them taken out (scatOnDisc)
     let gj = 0, gx = 0, qyOk = true;
-    const arg = q => Math.atan2(q[1], q[0]);
+    const arg = q => Math.atan2(q[1], q[0]), ups = [];
     for (let c = 0; c < chain.length; c++) {
       const bb = c === chain.length - 1 ? b : B[chain[c]];
       if (c > 0) {
@@ -160,7 +161,9 @@ function beamArrivals(el, B, i, b, out) {
         if (!qy) qyOk = false;
         gj += jx + jy; gx += jx;
       }
+      const up = qy;
       if (qy) qy = qThrough(mfree(bb.len3 || bb.len, bb.n), qy);
+      ups.push(qy && [up, qy]);              // (its parameter up the beam at the start and the end of each leg, for beamCuts)
     }
     const bL = b.len3 || b.len;                    // along the beam: in 3D, for a leg that rises
     const qx = [(b.qr + bL) / b.n, b.qi / b.n];
@@ -173,8 +176,8 @@ function beamArrivals(el, B, i, b, out) {
     // as masks on its field, the cut's shadow carried along the beam (the face's point is where the beam's own width
     // scales it to at the cut), and their shares taken back out of its power, so the light that lands is cut once, to the
     // cut's shape, and not also spread over the whole Gaussian (a detector behind an iris of its own size reading the
-    // share through it twice). Only back to the last part that turns or focuses the beam, and not on a tipped face
-    const cuts = split ? beamCuts(el, B, chain, b, lam0) : null;
+    // share through it twice). Not on a tipped face
+    const cuts = split ? beamCuts(el, B, chain, b, lam0, ups) : null;
     // a beam whose axes were turned on its way: its whole Q (see beamQ)
     const QG = beamQ(B, i, lam0);
     const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj, gx, J: split ? b.J.map(v => v * Math.sqrt(share)) : b.J, ...(cuts ? { cut: cuts.open } : {}), coh: split ? b.coh + '#split' + i : b.coh, opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
@@ -216,52 +219,65 @@ export function beamWasCut(el) {
     return false;
   });
 }
-/* the cuts a beam took on its way to a face (see beamArrivals): back along it while it goes straight on (through flat
-   faces met square, windows, a cube, stops, past a part's edge), each part whose rim took a share of it (ev.cut, told by
-   the tracer), each stop that did (an iris, a housing's bore: its share is what the beam lost there) and each edge it went
-   past (the part that missed it). Each is a mask where it was met (the tracer's own beamCut, on a tipped face too), its
-   shadow carried to the face along the beam: a point of the face, across the beam from its centre (to the left of its
-   way, and up), is where the beam's width at the cut over its width here puts it, turned over for each waist the beam
-   passes on its way (a converging beam's shadow inverts through its focus): the geometric shadow, as the beam's own
-   Gaussian is carried without the cut's diffraction. A mask is such a cut too, its amplitude carried the same way (amp),
-   dark where that is 0. Null when there is none */
-function beamCuts(el, B, chain, b, lam0) {
+/* the cuts a beam took on its way to a face (see beamArrivals): back along it, each part whose rim or face took a share of
+   it (ev.cut, told by the tracer), each stop that did (an iris, a housing's bore: its share is what the beam lost there)
+   and each edge it went past (the part that missed it). Each is a mask where it was met (the tracer's own beamCut, on a
+   tipped face too), its shadow carried to the face along the beam as the tracer carries it to the parts on the way
+   (engines/beam-cut.js): turned and mirrored with the beam at each part (M), scaled by the beam's width there against its
+   width here, turned over where the beam has gone through a focus since: the geometric shadow, as the beam's own Gaussian
+   is carried without the cut's diffraction. A mask is such a cut too, its amplitude carried the same way (amp), dark where
+   that is 0. Come round a loop to the same cut, the beam has filled out again: that one and those before it are let go
+   (shadeAgain). Null when there is none */
+function beamCuts(el, B, chain, b, lam0, ups) {
   if (el.tip || el.roll) return null;
   const dir = q => { const D = q.d3 || [q.dx, q.dy, q.uz || 0], l = Math.hypot(D[0], D[1], D[2]); return [D[0] / l, D[1] / l, D[2] / l]; };
-  const same = (p, q) => { const a = dir(p), c = dir(q); return Math.abs(a[0] - c[0]) + Math.abs(a[1] - c[1]) + Math.abs(a[2] - c[2]) < 1e-9; };
-  const waist = q => q.qr < 0 && q.qr + (q.len3 || q.len) > 0;      // (a segment that passes its waist)
-  const L = [];
-  let flips = waist(b) ? 1 : 0;
+  // the beam's parameter across it and up it at a leg's start and its end (as beamArrivals has them), its radii at the end
+  // and the Gouy phase each builds up along it
+  const legOf = c => { const q = c === chain.length - 1 ? b : B[chain[c]], x = [[q.qr / q.n, q.qi / q.n], [(q.qr + (q.len3 || q.len)) / q.n, q.qi / q.n]]; return [x, ups[c] || x]; };
+  const wide = X => X.map(q => qW(q[1], lam0)), gouy = X => X.map(([q, p]) => Math.atan(p[0] / p[1]) - Math.atan(q[0] / q[1]));
+  const L = [], end = legOf(chain.length - 1), [wF, vF] = wide(end);
+  let M = [1, 0, 0, 1], g = gouy(end), turns = 0;
   for (let c = chain.length - 1; c > 0; c--) {
-    const seg = c === chain.length - 1 ? b : B[chain[c]], prev = B[chain[c - 1]], ev = seg.ev, s = ev && ev.surf;
+    const seg = c === chain.length - 1 ? b : B[chain[c]], prev = B[chain[c - 1]], ev = seg.ev, s = ev && ev.surf, d = dir(prev), e = dir(seg), leg = legOf(c - 1);
+    // (from a point of the beam behind the part to the same point before it)
+    if (seg.par !== prev.par || d.some((v, k) => Math.abs(v - e[k]) > 1e-12)) {
+      const T = beamTurn(d, e, seg.par !== prev.par);
+      if (!T) break;
+      turns++;
+      M = [T[0] * M[0] + T[1] * M[2], T[0] * M[1] + T[1] * M[3], T[2] * M[0] + T[3] * M[2], T[2] * M[1] + T[3] * M[3]];
+    }
     const { sh, graded } = cutShare(seg, prev);
     // (a solid the beam is cut at in several planes: the last holds all the others')
-    if (s && s.solidOf && L.length && L[L.length - 1].solidOf === s.solidOf) L[L.length - 1].sh *= sh;
+    const solid = s && s.solidOf && L.find(q => q.solidOf === s.solidOf && q.turns === turns);
+    if (solid) solid.sh *= sh;
     else if (Math.abs(sh - 1) > 1e-9 && (sh < 1 || graded)) {
       if (!s || !s.f || !(sh > 0)) break;
-      const at = [seg.x0, seg.y0, seg.z0 !== undefined ? seg.z0 : zOf(s.el)], d = dir(prev);
-      const w = qW([seg.qr / seg.n, seg.qi / seg.n], lam0), amp = graded ? beamAmp(s, at[0], at[1], at[2], d[0], d[1], d[2], true, lam0) : null;
+      const at = [seg.x0, seg.y0, seg.z0 !== undefined ? seg.z0 : zOf(s.el)], of = cutBy(s);
+      const [w, wUp] = wide(leg), h = Math.hypot(d[0], d[1]), amp = graded ? beamAmp(s, at[0], at[1], at[2], d[0], d[1], d[2], true, lam0) : null;
+      if (L.some(q => q.of === of && sameLine(q.d, q.at, d, at, w))) break;
       // (where the light it let through lies: a stop's or a mask's, as the tracer's share of it found)
       const bx = graded || ev.kind === 'iris' && !s.shadowOf ? throughShare(s, at[0], at[1], at[2], d[0], d[1], d[2], beamAt(seg.qr, seg.qi, seg.n, b.nm, m2Env(getEl(b.src))).w, true, lam0) : null;
-      L.push({ amp, box: bx && bx.length > 1 ? bx.slice(1) : null, dark: amp ? (x, y) => amp(x, y) === 0 : beamCut(s, at[0], at[1], at[2], d[0], d[1], d[2], true, false),
-        w, sh, flip: flips % 2 ? -1 : 1, solidOf: s.solidOf });
+      // (a point of the beam at the face, in its radii there, as beamCut and beamAmp take a point where the cut was made: they
+      // tell a beam that rises by its upright cross-section)
+      const sg = g.map(v => (Math.cos(v) < 0 ? -1 : 1)), T = [M[0] * sg[0] * w / h, M[1] * sg[1] * w / h, M[2] * sg[0] * wUp / h, M[3] * sg[1] * wUp / h];
+      const dark = amp ? (x, y) => amp(x, y) === 0 : beamCut(s, at[0], at[1], at[2], d[0], d[1], d[2], true, false), on = f => (x, y) => f(T[0] * x + T[1] * y, T[2] * x + T[3] * y);
+      L.push({ amp: amp && on(amp), box: bx && bx.length > 1 ? bx.slice(1) : null, dark: on(dark), T, sh, of, d, at, solidOf: s.solidOf, turns });
     }
-    if (!same(seg, prev)) break;
-    if (waist(prev)) flips++;
+    g = gouy(leg).map((v, k) => v + g[k]);
   }
   if (!L.length) return null;
-  const f = frame(el), bL = b.len3 || b.len, wF = qW([(b.qr + bL) / b.n, b.qi / b.n], lam0), l = Math.hypot(b.dx, b.dy) || 1, Lx = -b.dy / l, Ly = b.dx / l;
+  const f = frame(el), bL = b.len3 || b.len, l = Math.hypot(b.dx, b.dy) || 1, hF = dir(b), Lx = -b.dy / l, Ly = b.dx / l;
   const zF = b.z0 !== undefined ? b.z0 + (b.d3 ? b.d3[2] * bL : (b.uz || 0) * b.len) : zOf(el), z0 = zOf(el);
   const Cx = b.x0 + b.dx * b.len, Cy = b.y0 + b.dy * b.len;
-  // a point of the face against the beam's centre there: x across it, a straight line in u; y up it, in v
-  const across = u => { const [wx, wy] = toWorld(f, 0, u); return (wx - Cx) * Lx + (wy - Cy) * Ly; }, xc = across(0), kx = across(1) - xc, yc = z0 - zF;
+  // a point of the face against the beam's centre there, in its radii: x across it, a straight line in u; y up it, in v
+  const across = u => { const [wx, wy] = toWorld(f, 0, u); return ((wx - Cx) * Lx + (wy - Cy) * Ly) / wF; }, xc = across(0), kx = across(1) - xc, ky = Math.hypot(hF[0], hF[1]) / vF, yc = (z0 - zF) * ky;
   // the box of the face the light through every cut lands in, a hundredth of it to spare
   let box = null;
   if (L.every(q => q.box) && Math.abs(kx) > 1e-9) {
-    const X = [-Infinity, Infinity, -Infinity, Infinity], sorted = (a, b) => (a < b ? [a, b] : [b, a]);
-    for (const q of L) {
-      const r = q.flip * wF / q.w, [a, c] = sorted((q.box[0] * r - xc) / kx, (q.box[1] * r - xc) / kx), [e, g] = sorted(q.box[2] * r - yc, q.box[3] * r - yc);
-      X[0] = Math.max(X[0], a); X[1] = Math.min(X[1], c); X[2] = Math.max(X[2], e); X[3] = Math.min(X[3], g);
+    const X = [-Infinity, Infinity, -Infinity, Infinity];
+    for (const { T, box: [a, c, e, g] } of L) {
+      const det = T[0] * T[3] - T[1] * T[2], P = [[a, e], [a, g], [c, e], [c, g]].map(([x, y]) => [((T[3] * x - T[1] * y) / det - xc) / kx, ((T[0] * y - T[2] * x) / det - yc) / ky]);
+      X[0] = Math.max(X[0], Math.min(...P.map(p => p[0]))); X[1] = Math.min(X[1], Math.max(...P.map(p => p[0]))); X[2] = Math.max(X[2], Math.min(...P.map(p => p[1]))); X[3] = Math.min(X[3], Math.max(...P.map(p => p[1])));
     }
     if (X[1] <= X[0] || X[3] <= X[2]) return { kept: 1, box: null, open: () => false };
     const pu = 0.01 * (X[1] - X[0]), pv = 0.01 * (X[3] - X[2]);
@@ -270,12 +286,11 @@ function beamCuts(el, B, chain, b, lam0) {
   const amps = L.filter(q => q.amp);
   return {
     kept: L.reduce((a, q) => a * q.sh, 1), box,
-    amp: amps.length ? (u, v) => { const x = xc + kx * u, y = yc + v; return amps.reduce((a, q) => { const r = q.flip * q.w / wF; return a * q.amp(r * x, r * y); }, 1); } : null,
+    amp: amps.length ? (u, v) => { const x = xc + kx * u, y = yc + ky * v; return amps.reduce((a, q) => a * q.amp(x, y), 1); } : null,
     // whether the face's point (u across it, v up it) lies in the light every cut let through
     open: (u, v) => {
-      const x = xc + kx * u, y = yc + v;
-      for (const q of L) { const r = q.flip * q.w / wF; if (q.dark(r * x, r * y)) return false; }
-      return true;
+      const x = xc + kx * u, y = yc + ky * v;
+      return !L.some(q => q.dark(x, y));
     },
   };
 }

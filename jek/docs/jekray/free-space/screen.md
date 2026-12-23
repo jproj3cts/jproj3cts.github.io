@@ -44,6 +44,8 @@ $$
 
 the second-moment width of ISO 11146. For a Gaussian beam it is $$2w$$, the distance between the points where the intensity has fallen to $$1/e^2$$ of its peak. For fringes, or several beams on one screen, it is still $$4\sigma_y$$ of all their light. The scan, the optimiser and File › Export › Data take the same figure under the same name. Where only rays land, a lamp's for instance, it stays the Full width.
 
+A Gaussian beam stays a Gaussian through every lens, so its radius and waist leave out the lens's **aberration**. Where that would change the radius at the screen by a tenth or more, a row names the part that adds most of it and gives about what the radius is with it. It is told from 512 rays drawn from the beam and bent by the real surfaces. A 4 mm beam through the opening bench's lens is about 1.6 times as wide at the Gaussian figures' focus as they say, and its smallest spot is a little nearer the lens; the diffracted field has both.
+
 In the diffracted field that readout, and the line under the screen's name, are still the Gaussian beams' and say so. The field's own figures are on the Diffraction tab.
 
 ### The diffracted field

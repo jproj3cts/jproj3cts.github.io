@@ -74,7 +74,8 @@ fixes, on `qa-campaign`; nothing goes live before the owner's review, the Fork f
 
 ## Known problems
 
-- The Isolator part has a 5 mm aperture and no housing, as the Faraday rotator had (US-231): light past its aperture gets through.
+- An older check, “A scan's plot says when the bench has been changed since…”, fails after certain other groups in one browser run, and did before the campaign's last fixes; it passes alone.
+- A bench with cubes traces more slowly in Gaussian beams since the light is shared between faces (US-305): split-laser about 14 to 46 ms a trace, whole-experiment 14 to 56 ms. A mask behind another cut takes 25 to 40 ms (`litShare`'s lattice, `engines/beam-cut.js`).
 - An unpolarised pulse's s and p halves are added as fields (`engines/pulse.js`, from reading, not tested): a crystal and then a polariser may show interference that is not there.
 - Hikari J-LASF09's published table has 0.43 and 0.39 in 10 mm at 900 and 1000 nm between neighbours of 0.983 and 0.996, probably a misprint; kept as published.
 - N-SF11's extrapolated index at 100 nm is not a number.

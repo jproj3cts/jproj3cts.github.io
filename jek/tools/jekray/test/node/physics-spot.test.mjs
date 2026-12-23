@@ -110,3 +110,29 @@ test('a system\'s focal length has the closed form\'s sign: a relay, a folded on
   assert.equal(sys(screen({ x: 30 })), null, 'a source and a screen: no system');
   assert.equal(sys({ type: 'stop', id: 'I', name: 'I', x: 30, y: 0, angle: 0, aperture: 5, outer: 25.4 }), null, 'nor behind a stop');
 });
+
+const firstOf = (S, ...els) => { const { T } = open('rays', [S, ...els]); return T.systems[E.ST.project.tab]; };
+test('light on the edge of a prism has no focal length: the flat faces it leaves by only part it', () => {
+  // (US-308: −34.64 µm, f/0.00866; ±0.1 mm of light either side of the edge)
+  const S = laser({ x: -75, width: 4, pattern: 'line', rays: 3 }), prism = y => ({ type: 'prism', id: 'P', name: 'P', shape: 'equilateral', x: 0, y, angle: 0, size: 20, material: { glass: 'N-BK7' } });
+  assert.equal(firstOf(S, prism(0)), null);
+  for (const y of [0.5, -3]) assert.equal(firstOf(S, prism(y)).collimated, true, 'on one face, at ' + y);
+});
+test('the working f/number is of the light the tightest opening on the way lets through', () => {
+  // (US-310) a thin lens of f 200 mm; 4 mm of light, an iris before it, behind it, off the axis, turned, and none
+  const S = laser({ x: -75, width: 4, pattern: 'line', rays: 3 }), lens = o => ({ type: 'mask', id: 'A', name: 'A', x: 0, y: 0, angle: 0, length: 25.4, amp: '1', delay: '-(sqrt(r^2+40000)-200)/lambda', ...o });
+  const iris = (x, aperture, o) => ({ type: 'stop', id: 'I' + x, name: 'I', x, y: 0, angle: 0, outer: 25.4, aperture, ...o }), f = (...els) => firstOf(S, ...els);
+  near(f(lens()).fnum, 50, 1e-3, 'the source\'s own width');
+  const F = f(iris(-20, 1), lens());
+  near(F.fnum, 200, 1e-3, 'a 1 mm iris'); near(F.na, 0.0025, 1e-3); near(F.efl, 200, 1e-5);
+  near(f(iris(-20, 10), lens()).fnum, 50, 1e-3, 'an iris wider than the light');
+  near(f(iris(-20, 3), iris(-10, 1), lens()).fnum, 200, 1e-3, 'the tighter of two');
+  // halfway to the focus the light is half as wide: 1 mm there lets 2 mm through
+  near(f(lens(), iris(100, 1)).fnum, 100, 1e-3, 'halfway to the focus');
+  near(f(iris(-20, 2, { offset: 0.7 }), lens()).fnum, 100, 1e-3, 'off the axis, inside the light');
+  near(f(iris(-20, 3, { offset: 1.2 }), lens()).fnum, 200 / 2.3, 1e-3, 'off the axis, part of it outside the light');
+  near(f(iris(-20, 1, { angle: 60 }), lens()).fnum, 400, 1e-3, 'turned 60°');
+  near(f(iris(-20, 1, { tip: 5 }), lens()).fnum, 200, 1e-3, 'tipped 5°');
+  near(f(lens({ length: 2 })).fnum, 100, 1e-3, 'the lens\'s own rim');
+  near(f({ type: 'mirror', id: 'M', name: 'M', x: -30, y: 0, angle: 135, length: 2 }, lens({ x: -30, y: 40, angle: 90 })).fnum, 200 / Math.SQRT2, 1e-3, 'a small fold mirror at 45°');
+});

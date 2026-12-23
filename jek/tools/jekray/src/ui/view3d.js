@@ -2284,12 +2284,9 @@ export const V3D = (() => {
         add(mesh(disc(4, L), m)); return g;
       }
       case 'faraday': case 'isolator': {
-        // (a rotator's housing a tube, its crystal in the bore; an isolator one body)
-        const R = el.type === 'faraday' ? rotatorOD(el) / 2 : L;
-        if (el.type === 'faraday') {
-          const t = rotatorLength(el), s = shapeOf(circle(R)); s.holes.push(circle(L));
-          add(mesh(plateShape(s, t), mat.metal(0xff9f6b, 0.35))); add(mesh(disc(t * 0.6, L), mat.glass(0x9fd8a0, 0.35)));
-        } else add(mesh(disc(Math.max(8, L * 1.4), L), mat.metal(0xff9f6b, 0.35)));
+        // (its housing a tube, its crystal in the bore)
+        const R = rotatorOD(el) / 2, t = rotatorLength(el), s = shapeOf(circle(R)); s.holes.push(circle(L));
+        add(mesh(plateShape(s, t), mat.metal(0xff9f6b, 0.35))); add(mesh(disc(t * 0.6, L), mat.glass(0x9fd8a0, 0.35)));
         const cone = new T.ConeGeometry(1.6, 4, 16); cone.rotateZ(-Math.PI / 2); cone.translate(0, 0, R + 3);
         add(mesh(cone, mat.matte(0xff9f6b)));
         return g;

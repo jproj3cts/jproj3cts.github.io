@@ -91,6 +91,9 @@ export const popClear = ev => {
   // a beam's part that meets an element its reference ray is carried past the rim of: the
   // light is all to one side, and the grid is sized by the light itself
   if (ev && ev.semi > 0 && Math.abs(ev.ly) >= ev.semi) return Infinity;
+  // the share of a beam on one face of a part of several: its light may all be to one side of where its reference ray
+  // meets the face, however near the face's edge that is, so what bounds it is the far side
+  if (ev && ev.semi > 0 && ev.surf && ev.surf.onFace) return (ev.semi + Math.abs(ev.ly)) * ev.cth;
   return (ev && ev.semi > 0) ? Math.max(0, ev.semi - Math.abs(ev.ly)) * ev.cth : Infinity;
 };
 
@@ -153,6 +156,7 @@ export function popRoundEv(ev, nm) {
   // off the plane: a part met above or below its centre, tipped or rolled, or a beam that rises
   if (ev.surf && ev.surf.tilt) return false;
   if (ev.surf && ev.surf.shadowOf) return false;            // an object's shadow is no round opening
+  if (ev.surf && ev.surf.onFace && ev.cut < 1 - 1e-4) return false;            // nor is a face that takes a share of the beam
   if (ev.hz !== undefined && ev.surf && ev.surf.el && Math.abs(ev.hz - zOf(ev.surf.el)) > 1e-9) return false;
   if ((ev.din3 && ev.din3[2]) || (ev.dout3 && ev.dout3[2])) return false;
   // a link plane is no surface: where on it the beam crosses changes nothing about the beam
@@ -323,6 +327,10 @@ export function* popRunGen(beams, srcs, opts = {}) {
   // one root per launch, or per mode of a launch for a beam of M^2 above 1: the modes add as
   // powers, so each runs through the tree on its own and counts as a launch of its own
   // (the strongest mode is taken first, so a cavity's lock is its to set)
+  // how far light goes on from the start of beam i before it next meets something: where it is shared out at once (a face of
+  // a part of several, then the faces behind it), as far as the longest of its shares go
+  const shared = i => [i, ...(kids.get(i) || [])].some(k => { const s = beams[k].ev && beams[k].ev.surf; return s && s.onFace; });
+  const onFrom = i => beams[i].len > 1e-3 || !shared(i) ? beams[i].len : Math.max(beams[i].len, ...(kids.get(i) || []).map(onFrom));
   const todo = (kids.get(-1) || []).flatMap(i => srcModes(bySrc.get(beams[i].src)).map((md, k) =>
     ({ i, F: null, root: beams[i].w || 1, repr: 1, mode: k, mn: md })).reverse());
   const lockOf = new Map();
@@ -508,12 +516,12 @@ export function* popRunGen(beams, srcs, opts = {}) {
     const onward = function* (c) {
       const cb = beams[c], ev = cb.ev || { A: 1, C: 0, D: 1, n2: b.n };
       const gain = 1;          // the field keeps unit power; each segment's Jones vector carries its amplitude
-      const sd = endKey ? stepJSON([stepDesc(cb), opts.paraxial ? 1 : 0, b.J, b.par, eng]) : null;
+      const sd = endKey ? stepJSON([stepDesc(cb), opts.paraxial ? 1 : 0, b.J, b.par, eng, onFrom(c)]) : null;
       const outKey = sd === null ? null : stepHash(endKey + '|surf|' + sd);
       let out = outKey ? stepGet(outKey) : undefined;
       if (!out) {
-        if (eng === '2d') out = cb.ev ? yield* popSurface2Gen(Fend, cb.ev, gain, opts.paraxial, cb.len, { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true }) : { field: Fend, clipped: false };
-        else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: cb.len,
+        if (eng === '2d') out = cb.ev ? yield* popSurface2Gen(Fend, cb.ev, gain, opts.paraxial, onFrom(c), { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true }) : { field: Fend, clipped: false };
+        else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: onFrom(c),
           disc: cb.ev && cb.ev.mask && cb.ev.mask.shape === 'disc' ? cb.ev.mask.a : cb.ev && cb.ev.surf && cb.ev.surf.ringIn > 0 ? cb.ev.surf.ringIn : null });
         if (eng === '2d' && cb.ev && !opts.paraxial) {
           if (!out.field.g) out.fill = field2Fill(out.field);

@@ -460,7 +460,8 @@ An optical isolator (polariser, 45° Faraday rotator, polariser).
 
 | field | default | meaning |
 |---|---|---|
-| length | `5` | mm aperture. |
+| length | `5` | mm: the aperture, the bore through its housing. |
+| outer | `15` | mm: the housing’s outer diameter, at least 2 more than the aperture. It stops all light that meets it. |
 | axis | `0` | degrees: the input polariser from p. |
 | extinction | `40` | dB, 0 to 80. |
 

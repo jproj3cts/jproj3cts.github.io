@@ -164,6 +164,8 @@ Wherever the reference ray splits, the beam branches. A beam wider than the elem
 
 What misses is what lies outside the element's outline along the beam. A lens met at a slant or on its edge hides what its faces and its rim cover, and a curved mirror met edge-on and a lamp's body what they cover. Where the faces would take less than about a hundredth of the beam, the element is met by its outline alone.
 
+A part made of several faces (a prism, a beam splitter cube, a crystal, a corner cube) is met as one. Each face is carried along the beam onto its cross-section and takes the light that comes to it before any other face of the part, and what lies outside them all goes past. Inside the glass the same holds for the faces the light can leave by, so a beam at the edge of a prism leaves by the two faces that meet there. Light a cut has left dark stays dark: each branch keeps the shadows of the cuts it has taken, scaled with its width, turned and mirrored with it at each part and turned over past a focus, and the next part takes its share of the light that is left. A beam that comes round a loop, a cavity's, back to the part that cut it is taken to have filled out again, as a cavity's mode does, and is cut there each time round.
+
 ### Beam quality and higher-order modes
 
 A beam with $$M^2 > 1$$ is a Gaussian Schell-model beam: an incoherent sum of the Hermite–Gauss modes of its embedded Gaussian, whose width is $$1/M$$ of the real beam's. The modes are weighted
@@ -257,7 +259,7 @@ A screen records the rays and the field arriving on its face. From the field it 
 - **For a round pupil**, the Hankel transform, which is the true 2D PSF;
 - **Otherwise**, the tangential line spread function.
 
-The Strehl ratio is the peak against the highest peak the same light could reach at the screen, $$\max_{b}\,\left\vert \int E_0\, e^{i b r^2} \mathrm{d}A \right\vert ^2 / (\lambda d)^2$$, with $$E_0$$ the field leaving the last surface when every surface’s aberration is taken out and $$b$$ the curvature put on it (one in the plane and one out of it for a 2D field). For a flat wave filling an opening at the last surface this is the classic $$\left(\int \vert E\vert \,\mathrm{d}A / \lambda d\right)^2$$.
+The Strehl ratio is the peak against the highest peak the same light could reach at the screen, $$\max_{b}\,\left\vert \int E_0\, e^{i b r^2} \mathrm{d}A \right\vert ^2 / (\lambda d)^2$$, with $$E_0$$ the field leaving the last surface when every surface’s aberration is taken out and $$b$$ the curvature put on it (one in the plane and one out of it for a 2D field). For a flat wave filling an opening at the last surface this is the classic $$\left(\int \vert E\vert \,\mathrm{d}A / \lambda d\right)^2$$. It can therefore read a little under 1 at the focus of a perfect lens whose opening stands well before it and is small ($$a^2/\lambda f$$ about 2 or less): a slightly stronger lens would image the opening smaller and light the screen's middle more. A 1 mm iris 50 mm before an f = 200 mm lens reads 0.98 for that reason.
 
 Fibre tips and photodiodes read the same arriving field: a fibre by its overlap with its own mode, a photodiode by $$\vert E\vert ^2$$ over its area. See their element pages.
 

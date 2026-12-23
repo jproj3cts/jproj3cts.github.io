@@ -253,6 +253,21 @@ function popResample(r0, re0, im0, r1) {
   return [re, im];
 }
 
+/* A round field's samples four times as close, by the cubic: what is read straight between them (a screen's map, a sensor's
+   pixels) then follows an edge's fringes, a few samples each, where straight lines between the samples themselves cut
+   across them and lose about 1% of the light. { x, re, im }, kept with the field */
+const fineKept = new WeakMap();
+export function popFine(F) {
+  let f = fineKept.get(F);
+  if (!f) {
+    const r = popRadii(qdht(F.re.length), F.R), n = r.length, x = new Float64Array(4 * n - 3);
+    for (let i = 0; i < x.length; i++) { const k = i >> 2, t = (i & 3) / 4; x[i] = t ? r[k] + (r[k + 1] - r[k]) * t : r[k]; }
+    const [re, im] = popResample(r, F.re, F.im, x);
+    fineKept.set(F, f = { x, re, im });
+  }
+  return f;
+}
+
 /* Second-moment beam radius, sqrt(2 <r^2>): the 1/e^2 radius for a Gaussian */
 export function popStats(F) {
   const Q = qdht(F.re.length), r = popRadii(Q, F.R);

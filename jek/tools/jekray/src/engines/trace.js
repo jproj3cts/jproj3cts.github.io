@@ -1,6 +1,6 @@
 import { bxDue, bxHoles, bxLightKey, bxWallMargin, bxWallParts, setBxDue } from '../core/boxes.js';
 import { detHoused, detHousingParts } from '../core/det-housing.js';
-import { rotatorHousingParts } from '../core/rotator-housing.js';
+import { isHoused, rotatorHousingParts } from '../core/rotator-housing.js';
 import { BEAM_Z, EPS, FAR, IN_WORKER, TEST_MODE, TRACE_BUDGET, clamp } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { absorbAt, refIndex } from '../core/glass.js';
@@ -48,6 +48,7 @@ import { faceFieldGen, statsCache } from './pd-cavity.js';
 import { binCache } from './screen-stats.js';
 import { cabs2, cmul } from '../core/numeric.js';
 import { coatOpaque, mirrorCoatAmps, mirrorCoated } from '../core/mirror-coat.js';
+import { wayAxes, facetBody, facetsMet, litShare, regionAt, regionOnFace, regionUpright, shadeAgain, shadeLeg, shadeOn, shadeS, shadeWith } from './beam-cut.js';
 
 /* a hole through a face (s.hole): inside it there is no surface, so the light goes on to the next. Nor is a stacked
    surface there where another of its stack is the surface met (stackOrder: a spot set into a face, a primary round a window).
@@ -134,7 +135,7 @@ const splittable = s => s && s.el && !SPLIT_KINDS.has(s.kind) && !(s.el.type ===
    hz above or below its centre, travelling at cos(theta) = cth to the element's axis, that lands
    inside its aperture; on a part tipped or rolled, the point x across the beam and y up it lands
    at (u, v) = at(x, y) on its face */
-function apertureShare(s, ly, cth, w, wv, hz = 0, at = null, dark = null) {
+function apertureShare(s, ly, cth, w, wv, hz = 0, at = null) {
   const edge = s.maskMargin || ((u, v) => s.semi - Math.hypot(u, v));
   // each sample counted by how far inside it is (the edge function is a distance), which
   // takes the edge between samples smoothly and the share to a fraction of a percent
@@ -153,7 +154,6 @@ function apertureShare(s, ly, cth, w, wv, hz = 0, at = null, dark = null) {
     const x = ((i + 0.5) / N * 2 - 1) * 2.6 * w, gx = Math.exp(-2 * x * x / (w * w));
     for (let j = 0; j < N; j++) {
       const y = ((j + 0.5) / N * 2 - 1) * 2.6 * wv, g = gx * Math.exp(-2 * y * y / (wv * wv));
-      if (dark && dark.some(f => f(x, y))) continue;     // (a branch's own dark parts: none of its light there)
       const uv = at ? at(x, y) : null;
       tot += g; inn += g * clamp(0.5 + (uv ? edge(uv[0], uv[1]) : edge(ly + x / c, y + hz)) / h, 0, 1);
     }
@@ -270,23 +270,69 @@ export function beamAmp(s, X, Y, Z, dx, dy, uz, anyZ, lam) {
   return (x, y) => { const [u, v] = at(x, y); return isFinite(u) ? fn.amp ? fn.amp(u, v, lam) : fn(u, v, lam)[0] : 0; };
 }
 /* the share of a beam of radius bw (as beamMap places it) that lands on surface s, of the light it still has:
-   a branch that went round a part, or through one, is dark where dark(x, y) says (see beamCut) */
-function beamShare(s, X, Y, Z, dx, dy, uz, bw, anyZ, dark) {
-  if (s.outline) return outlineShare(s, beamMap(s, X, Y, Z, dx, dy, uz, anyZ)(0, 0), bw, dark);
+   a branch that went round a part, or through one, is dark where its shade says (see beamCut) */
+function beamShare(s, X, Y, Z, dx, dy, uz, bw, anyZ, shade) {
+  shade = shadeAgain(shade, of => of === cutBy(s), [dx, dy, uz || 0], [X, Y, Z], bw);
+  if (shade) { const S = shadeS(shade); return S > 0 ? Math.min(1, litShare(shade, cutLit(beamCut(s, X, Y, Z, dx, dy, uz, anyZ, false), bw, dx, dy)) / S) : 0; }
+  if (s.outline) return outlineShare(s, beamMap(s, X, Y, Z, dx, dy, uz, anyZ)(0, 0), bw);
   const [ldx] = toLocalDir(s.f, dx, dy);
-  return apertureShare(s, 0, s.tilt ? 1 : Math.abs(ldx), bw, bw, 0, beamMap(s, X, Y, Z, dx, dy, uz, anyZ), dark);
+  return apertureShare(s, 0, s.tilt ? 1 : Math.abs(ldx), bw, bw, 0, beamMap(s, X, Y, Z, dx, dy, uz, anyZ));
 }
+// what a cut at surface s is known by: the surface as the bench has it, whatever copy of it was met; a part's outline, by the part
+export const cutBy = s => { if (s.shadowOf) return s.shadowOf; for (let p = Object.getPrototypeOf(s); p && p !== Object.prototype; p = Object.getPrototypeOf(s)) s = p; return s; };
 /* the part of a beam's cross-section a cut at s leaves dark: what lands inside the part (for the light that
    went round it), or outside it (for the light that went through) */
 export function beamCut(s, X, Y, Z, dx, dy, uz, anyZ, inside) {
   const at = beamMap(s, X, Y, Z, dx, dy, uz, anyZ), edge = s.maskMargin || ((u, v) => s.semi - Math.hypot(u, v));
-  return (x, y) => { const [u, v] = at(x, y); return (edge(u, v) > 0) === inside; };
+  // (edge: how far into the light a point is, in the beam's own mm: the edge's distance on the part, the beam's footprint
+  // there longer than it is wide by up to k, so no further than it is)
+  const o = at(0, 0), [a, c, b, d] = [at(1e-3, 0), at(0, 1e-3)].flatMap(p => [(p[0] - o[0]) * 1e3, (p[1] - o[1]) * 1e3]), F = a * a + b * b + c * c + d * d, D = a * d - b * c;
+  const k = Math.max(1, Math.sqrt((F + Math.sqrt(Math.max(0, F * F - 4 * D * D))) / 2) || 1);
+  const dark = (x, y) => { const [u, v] = at(x, y); return (edge(u, v) > 0) === inside; };
+  dark.edge = (x, y) => { const [u, v] = at(x, y), e = isFinite(u) ? edge(u, v) : -Infinity; return (inside ? -e : e) / k; };
+  return dark;
 }
-const SHADE_MAX = 6;                   // the cuts a branch remembers (the oldest go first)
-/* the dark parts of a branch as they lie where the beam is now, of radius w and its q's real part qr: a cut told with the
-   beam's own there (at: [w, qr]) is carried along the beam, wider or narrower as it is, and turned over past its waist */
-const shadeAt = (shade, w, qr) => shade && shade.map(f => { if (!f.at) return f; const k = f.at[0] / w * (f.at[1] < 0 && qr > 0 ? -1 : 1); return (x, y) => f(k * x, k * y); });
-const shaded = (shade, cut) => [...(shade || []).slice(1 - SHADE_MAX), cut];
+/* what a cut leaves lit, for a branch's shade (engines/beam-cut.js): beamCut's, of a beam of radius w, in its radii (beamCut
+   takes a beam that rises by its upright cross-section) */
+const cutLit = (dark, w, dx, dy) => { const h = Math.hypot(dx, dy), edge = dark.edge; return { lit: (x, y) => edge(x * w / h, y * w / h) * h / w }; };
+// a branch's shade with a cut more, made at surface s
+function shaded(shade, dark, w, X, Y, Z, dx, dy, uz, par, s) {
+  const of = cutBy(s), way = [dx, dy, uz || 0], at = [X, Y, Z];
+  return shadeWith(shadeAgain(shade, q => q === of, way, at, w), { ...cutLit(dark, w, dx, dy), of, at }, way, par);
+}
+/* what stop or mask s, met by a beam of radius bw, does to a branch: [the share of the light it still has that gets through,
+   the shade it goes on with]. An opening no smaller than the one before it, and in line with it, takes nothing more */
+function cutThrough(s, X, Y, Z, dx, dy, uz, bw, anyZ, lam, shade, par) {
+  const fn = s.maskFn;
+  if (fn && fn.amp && fn.constA != null) return [fn.constA * fn.constA, shade];        // (one amplitude all over: no shape)
+  const of = cutBy(s), way = [dx, dy, uz || 0], at = [X, Y, Z], h = Math.hypot(dx, dy), was = shadeAgain(shade, q => q === of, way, at, bw);
+  const cut = { ...(fn ? { amp: (f => (x, y) => f(x * bw / h, y * bw / h))(beamAmp(s, X, Y, Z, dx, dy, uz, anyZ, lam)) } : cutLit(beamCut(s, X, Y, Z, dx, dy, uz, anyZ, false), bw, dx, dy)), of, at };
+  if (!was) {
+    const through = throughShare(s, X, Y, Z, dx, dy, uz, bw, anyZ, lam)[0];
+    return [through, through === 1 ? null : shadeWith(null, cut, way, par, fn ? through : null)];
+  }
+  // where on the beam a mask's middle is, in its radii: small openings are drawn there
+  let mid = null;
+  if (fn) {
+    const m = beamMap(s, X, Y, Z, dx, dy, uz, anyZ), o = m(0, 0), a = m(bw, 0), b = m(0, bw), det = (a[0] - o[0]) * (b[1] - o[1]) - (b[0] - o[0]) * (a[1] - o[1]);
+    mid = det ? [(-o[0] * (b[1] - o[1]) + o[1] * (b[0] - o[0])) / det * h, (-o[1] * (a[0] - o[0]) + o[0] * (a[1] - o[1])) / det * h] : null;
+  }
+  const S0 = shadeS(was), S = litShare(was, cut, mid);
+  if (!(S0 > 0)) return [0, was];
+  return Math.abs(S / S0 - 1) < 1e-9 ? [1, was] : [fn ? S / S0 : Math.min(1, S / S0), shadeWith(was, cut, way, par, S)];
+}
+/* a face met by the part of a beam that lands on it (R: that part, across and up the face, regionAt), and what goes by all of a
+   part's faces, a mask on the upright plane across the beam at P */
+function facetSurf(s, R) {
+  const F = Object.create(s);
+  F.maskMargin = (u, v) => regionAt(R, u, v); F.onFace = true;
+  return surfMade(F, s, 'facet', R);
+}
+function asideSurf(el, P, d3, R) {
+  const ir = makeSurf(el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: el.id }), h = Math.hypot(d3[0], d3[1]);
+  ir.f = { ox: P[0], oy: P[1], c: d3[0] / h, s: d3[1] / h }; ir.maskMargin = (u, v) => regionAt(R, u, v);
+  return surfMade(ir, null, 'aside', el.id, P, d3, R);
+}
 /* a surface carried on past its rim, for a reference ray that must meet it off the element */
 function extendedSurf(s) {
   if (Object.prototype.hasOwnProperty.call(s, '_ext')) return s._ext;      // (its own: a copy made from it keeps its own)
@@ -323,6 +369,8 @@ const SURF_MAKE = {
   shadow: (s, a) => shadowSurf(s, ...a),
   edge: (s, a) => bodyShadow(getEl(a[0]), a[1], a[2]),      // (made from no face: a lamp's body has none)
   plate: (s, a) => plateSurf(s, ...a),
+  facet: (s, a) => facetSurf(s, a[0]),
+  aside: (s, a) => asideSurf(getEl(a[0]), a[1], a[2], a[3]),      // (made from no face)
 };
 /* a trace as it is sent: with where each beam's surfaces came from (made.list, each [bench, which] or [its own source's
    place in the list, how, with what]), and which of its fibre network's lights are parts of the bench. Null where one
@@ -928,7 +976,7 @@ export function rayPattern(src, n) {
 }
 export const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
 export function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, 2000); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
-const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || e.type === 'faraday' || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
+const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isHoused(e) || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 export const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
@@ -1410,9 +1458,9 @@ function bodyShadow(el, P, d3) {
   ir.maskMargin = (u, v) => { let m = Infinity; for (const E of sides) { let o = -Infinity; for (const [a, b, c] of E) { const q = a * u + b * v + c; if (q > o) o = q; } if (o < m) m = o; } return m; };
   return surfMade(ir, null, 'edge', el.id, P, d3);
 }
-/* the share of a beam of radius w, its centre at (u0, v0), that a part's outlines leave, of the light it still has (see
-   beamShare): row by row up the beam, what lies between an outline's two sides taken out */
-function outlineShare(s, [u0, v0], w, dark) {
+/* the share of a beam of radius w, its centre at (u0, v0), that a part's outlines leave: row by row up the beam, what lies
+   between an outline's two sides taken out */
+function outlineShare(s, [u0, v0], w) {
   const N = 128, L = 2.6 * w, d = 2 * L / N, k = Math.SQRT2 / w;
   let tot = 0, lit = 0;
   for (let j = 0; j < N; j++) {
@@ -1427,12 +1475,7 @@ function outlineShare(s, [u0, v0], w, dark) {
     }
     cuts.sort((a, b) => a[0] - b[0]);
     for (let i = 1; i < cuts.length; i++) if (cuts[i][0] <= cuts[i - 1][1]) { cuts[i - 1][1] = Math.max(cuts[i - 1][1], cuts[i][1]); cuts.splice(i--, 1); }
-    if (!dark) { tot += g; lit += g * (1 - cuts.reduce((m, [a, b]) => m + (erfA(k * b) - erfA(k * a)) / 2, 0)); continue; }
-    for (let i = 0; i < N; i++) {
-      const x = (i + 0.5) * d - L, h = g * Math.exp(-2 * x * x / (w * w));
-      if (dark.some(f => f(x, y))) continue;
-      tot += h; lit += h * (1 - cuts.reduce((m, [a, b]) => m + Math.max(0, Math.min(b, x + d / 2) - Math.max(a, x - d / 2)), 0) / d);
-    }
+    tot += g; lit += g * (1 - cuts.reduce((m, [a, b]) => m + (erfA(k * b) - erfA(k * a)) / 2, 0));
   }
   return tot > 0 ? clamp(lit / tot, 0, 1) : 1;
 }
@@ -1453,12 +1496,12 @@ function plateSurf(s, side, nm, z, Dz, aC) {
 /* every surface light can meet on each bench as its parts now stand, their rims and housings, and where each link plane leads */
 function benchSurfs() {
   // each bench's surfaces on their own: a ray meets only those of the bench it is on
-  const surfsBy = new Map(), segsBy = new Map(), bodiesBy = new Map();
-  for (const b of project.benches) { surfsBy.set(b.id, []); segsBy.set(b.id, []); bodiesBy.set(b.id, []); }
+  const surfsBy = new Map(), segsBy = new Map(), bodiesBy = new Map(), facetsBy = new Map();
+  for (const b of project.benches) { surfsBy.set(b.id, []); segsBy.set(b.id, []); bodiesBy.set(b.id, []); facetsBy.set(b.id, []); }
   // link planes and their partners: the first two sharing a pair name
   const linkTo = new Map(), linkSurf = new Map();
   // (with the bench's parts, the walls and lids of its covered boxes: core/boxes.js)
-  // (and each amplified photodetector's housing: core/det-housing.js; each Faraday rotator's, a solid: core/rotator-housing.js)
+  // (and each amplified photodetector's housing: core/det-housing.js; each Faraday rotator's and isolator's, a solid: core/rotator-housing.js)
   for (const el of (coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), rotatorHousingParts(project))) {
     const surfs = surfsBy.get(el.bench), segs = segsBy.get(el.bench);
     if (!surfs) continue;
@@ -1471,6 +1514,8 @@ function benchSurfs() {
     if (el.type === 'lens' && !el.tip && !el.roll) for (const sg of lensEdges(el, ss)) segs.push({ f, sg, el: el.id });
     // a Lamp with a size: its body takes the light that comes back to it (a reflector's, another lamp's)
     if (el.type === 'source' && el.lamp && el.lampD > 0) { const B = lampBody(el); B.forEach((p, i) => { const q = B[(i + 1) % B.length]; segs.push({ f, sg: [p[0], p[1], q[0], q[1]], el: el.id, lamp: true }); }); }
+    const plates = facetBody(el, ss, zOf(el));
+    if (plates) facetsBy.get(el.bench).push(plates);
     const body = edgeBodies(el, ss);
     if (body) bodiesBy.get(el.bench).push(body);
     // The whole plane of a stop, seen only by the beam-parameter ray. That ray is a
@@ -1486,14 +1531,14 @@ function benchSurfs() {
     linkTo.set(L[0].id, { el: L[1], s: linkSurf.get(L[1].id) });
     linkTo.set(L[1].id, { el: L[0], s: linkSurf.get(L[0].id) });
   }
-  return { surfsBy, segsBy, bodiesBy, linkTo };
+  return { surfsBy, segsBy, bodiesBy, facetsBy, linkTo };
 }
 /* (the steering mirrors stand where their drives put them for the length of the trace, and at rest again after) */
 function traceSceneOnce() { const rest = ELEC.steerOn(); try { return traceSceneAsPosed(); } finally { rest(); } }
 function traceSceneAsPosed() {
   ensureBenches(project);
   rfNotes.clear(); outlines.clear();
-  const NONE = [], { surfsBy, segsBy, bodiesBy, linkTo } = benchSurfs();
+  const NONE = [], { surfsBy, segsBy, bodiesBy, facetsBy, linkTo } = benchSurfs();
 
   statsCache.clear();
   diffCache.clear();
@@ -1686,7 +1731,7 @@ function traceSceneAsPosed() {
     }
     while (stack.length) {
       if (budget <= 0) { truncated = true; break; }
-      let { px, py, dx, dy, sr, si, pr, pi, bounce, last, opl, nCur, aCur, id, chief, qr, qi, fam, k, path, probe, probeH, bid, evt, fan, pol, par, tag, wk, wn, bn, fo, gpl, gCur, skipEl, forceEl, qShare, cutQ, hole, shade, zh, uz, gr, zoneS } = stack.pop();
+      let { px, py, dx, dy, sr, si, pr, pi, bounce, last, opl, nCur, aCur, id, chief, qr, qi, fam, k, path, probe, probeH, bid, evt, fan, pol, par, tag, wk, wn, bn, fo, gpl, gCur, skipEl, forceEl, qShare, cutQ, hole, shade, zh, uz, gr, zoneS, facet } = stack.pop();
       hole = hole || 0;                 // a branch that went round an element: the radius of the hole it has in its middle
       // what light ends on a part (null: off the bench), told of light alone and not of a reference ray or a sample beside it: dw
       // of the power this one carries as it stands
@@ -1698,6 +1743,7 @@ function traceSceneAsPosed() {
       shade = shade || null;            // and the parts of its cross-section the cuts it was made by left dark (see beamCut)
       gr = gr || null;                  // inside a graded glass: its part, terms and own index (see grIn)
       let nlcPend = null;               // out of the plane: a doubling crystal's reference ray, until it leaves the crystal (see nlcSources)
+      facet = facet || null;            // a face of a part of several the branch is to meet next, wherever its own axis crosses it: { s, cut }
       let cutNow = 1;                   // a beam: the share of it the part just met took in by its rim, told on that part's event (ev.cut)
       qShare = qShare ?? 1;             // a split beam's share of what reached the split, for what its reference ray stands for
       cutQ = cutQ ?? 1;                 // what stops and masks on its way let through of it: a beam behind a slit is judged worth following against the light the slit passed
@@ -1774,7 +1820,8 @@ function traceSceneAsPosed() {
         if (src.vPol && bounce > 0 && cavPolStep(src.vPol, bounce, px, py, zh, dx, dy, sr, si, pr, pi, par)) break;
         if (last !== lastSeen) { lastPrev = lastSeen; lastSeen = last; }
         const tMin = s => s === last ? 1e-4 : s.clip && last && last.el === s.el ? -EPS : s === lastPrev ? 1e-4 : last && last.el && s.el !== last.el ? -EPS : EPS;   // (a corner cube's other faces: met at once where they join)
-        let best = Infinity, hit = null, hitSeg = false;
+        let best = Infinity, hit = null, hitSeg = false, opened = null;        // (opened: the openings a probe is about to go through)
+        if (shade) shade = shadeOn(shade, [dx, dy, uz || 0], par);       // (what it met last may have turned the beam, or mirrored it)
         const surfs = surfsBy.get(bn) || NONE, segs = segsBy.get(bn) || NONE;
         // a Gaussian beam's reference ray also looks for elements its beam overlaps though it misses them
         const splits = isQ && beamOn(src) && !pls;
@@ -1785,8 +1832,32 @@ function traceSceneAsPosed() {
         let thru = null;                       // the stops a ray of light found open on its way, each with how far off it is
         // at a layer just met: the next layer the way the ray now goes is met at once, where it is; past the last, the ray
         // leaves the layers (none of them met again from where it is)
-        const atLayer = layerNext(last, px, py, zh, dx, dy, anyZ);
-        if (atLayer) { best = 0; hit = atLayer; }
+        const atLayer = facet ? null : layerNext(last, px, py, zh, dx, dy, anyZ);
+        // the parts made of several faces: where the beam is all on one of them, that is met as any face is; where it is
+        // not, how it is shared out among them (facetsMet) says what it meets, and its axis does not (byFacets: those parts)
+        let met = null, byFacets = null;
+        if (splits && !facet && !atLayer && !gr) {
+          const X = wayAxes(dx, dy, uz), P = [px, py, zh];
+          for (const B of X ? facetsBy.get(bn) || NONE : NONE) {
+            if (B.el.id === skipEl) continue;
+            const wAt = t => beamAt(qr + Math.max(0, t), qi, nCur, nm, m2Env(src))?.w ?? 0, from = last && last.facet || null;
+            const s0 = (B.C[0] - px) * dx + (B.C[1] - py) * dy + (B.C[2] - zh) * (uz || 0);
+            let bw = wAt(s0), M = facetsMet(B, P, X, bw, from, shade);
+            if (M && Math.abs(wAt(M.t) / bw - 1) > 1e-3) M = facetsMet(B, P, X, bw = wAt(M.t), from, shade);
+            if (M && M.whole) continue;
+            (byFacets || (byFacets = new Set())).add(B.el);
+            if (!M) continue;
+            const all = splitsLeft > 0 ? M.faces.filter(a => a.share * qShare > SPLIT_MIN * cutQ) : [], past = M.past * qShare > SPLIT_MIN * cutQ;
+            if (!all.length && past) continue;
+            // (the few parts in a hundred no branch is followed for go with the largest)
+            const top = M.faces.reduce((a, b) => (b.share > a.share ? b : a));
+            if (!all.length) all.push(top);
+            const sum = all.reduce((a, b) => a + b.share, (past ? M.past : 0) + M.lost), t = from && from.s.el === B.el && !past ? 0 : M.t;
+            if (!met || t < met.t) met = { B, X, P, bw, t, shade: M.shade, faces: all, past: past ? M.past / sum : 0, pastR: M.pastR, sum };
+          }
+        }
+        if (facet) { best = (facet.s.facet.O[0] - px) * facet.s.facet.n[0] + (facet.s.facet.O[1] - py) * facet.s.facet.n[1] + (facet.s.facet.O[2] - zh) * facet.s.facet.n[2]; best /= dx * facet.s.facet.n[0] + dy * facet.s.facet.n[1] + (uz || 0) * facet.s.facet.n[2]; hit = facet.s; }
+        else if (atLayer) { best = 0; hit = atLayer; }
         else for (const s of surfs) {
           if (atLayer === false && s.el === last.el && s.stack === last.stack) continue;
           // in a graded glass the ray can meet nothing but its own lens's faces (and steps there many times)
@@ -1794,6 +1865,7 @@ function traceSceneAsPosed() {
           if (s.kind === 'iris' && !isQ) continue;
           if (isQ && s.kind === 'absorb' && s.el.type === 'stop') continue;   // the iris stands in for them
           if (skipEl && s.el.id === skipEl) continue;                          // the part of a beam past an element
+          if (byFacets && byFacets.has(s.el)) continue;
           // a ring's branch (stackZones): of the face it was split at, it meets only its ring's surface, over the whole face
           const zb = !!(zoneS && s.el === zoneS.el && s.stack === zoneS.stack);
           if (zb && !(zoneS.base && zoneS.base.layers ? zoneS.base.layers.includes(s) : s === zoneS.base)) continue;   // (a hole's ring: none)
@@ -1839,11 +1911,13 @@ function traceSceneAsPosed() {
           // a plate with openings anywhere on it (a box's wall): through one, the ray goes on
           if (tt !== null && s.open && !s.tilt && s.open(ly + ldy * tt, zh + (uz || 0) * tt - zOf(s.el))) {
             if (!chief && s.el.type === 'stop' && !s.el.wall) (thru || (thru = [])).push(s.el.id, tt);
+            if (probe) (opened || (opened = [])).push([tt, s]);
             tt = null;
           }
-          else if (s.tilt && s.open && !chief && tt === null && s.el.type === 'stop') {       // (a stop tipped or rolled the same: its plate met, had it no opening)
+          else if (s.tilt && s.open && (!chief || probe) && tt === null && s.el.type === 'stop') {       // (a stop tipped or rolled the same: its plate met, had it no opening)
             const to = intersectTip(Object.create(s, { open: { value: null } }), ...toLocal(s.ef, px, py), zh - zOf(s.el), ...toLocalDir(s.ef, dx, dy), uz, tMin(s));
-            if (to !== null) (thru || (thru = [])).push(s.el.id, to);
+            if (to !== null && probe) (opened || (opened = [])).push([to, s]);
+            else if (to !== null) (thru || (thru = [])).push(s.el.id, to);
           }
           if (tt !== null && tt < best) { best = tt; hit = zb ? (zoneS.wraps ? zoneS.wraps.get(s) : zoneS.wrap) : s; hitSeg = wallHit; }      // at a step's wall the ray ends, as at a rim
           // a beam's reference ray through a hole in a face: the face's rings still take the beam (stackZones)
@@ -1851,7 +1925,7 @@ function traceSceneAsPosed() {
             const th = meet(holeClosed(s));
             if (th !== null && th < holeT) { holeT = th; holeS = s; }
           }
-          if (splits && tt === null && !forced && splittable(s)) {
+          if (splits && tt === null && !forced && !s.facet && splittable(s)) {
             let te = s.tilt ? intersectTip(extendedSurf(s), ...toLocal(s.ef, px, py), zh - zOf(s.el), ...toLocalDir(s.ef, dx, dy), uz, tMin(s))
               : meet(extendedSurf(s));
             // a beam passing well above or below a part does not reach round its edge either
@@ -1863,7 +1937,7 @@ function traceSceneAsPosed() {
             if (te !== null && te < nearT) { nearT = te; near = s; }
           }
         }
-        if (!atLayer) for (const g of segs) {
+        if (!atLayer && !facet) for (const g of segs) {
           if (g.el && (g.el === skipEl || g.el === forceEl)) continue;       // its rim is no rim to these
           if (g.lamp && bounce === 0 && g.el === src.id) continue;            // a lamp's light leaving it (from all its heights) is not taken back by its own outline
           if (gr && g.el !== gr.s.el.id) continue;
@@ -1875,7 +1949,7 @@ function traceSceneAsPosed() {
         // a beam and a part it meets on its edge (see bodyShadow): on its rim, by its reference ray, or anywhere it lies across
         // the beam so nearly edge-on that its faces would take less of it than a branch is followed for. (Light already in
         // the glass that meets the rim from inside ends there.)
-        if (zsplits && !atLayer && !gr) for (const O of bodiesBy.get(bn) || NONE) {
+        if (zsplits && !atLayer && !facet && !gr) for (const O of bodiesBy.get(bn) || NONE) {
           const el = O.el, own = !!hit && (hitSeg ? hit.el === el.id : hit.el === el);
           if (el.id === skipEl || el.id === forceEl || (last && last.el === el) || (el.type === 'source' && bounce === 0 && el === src)) continue;
           const ex = el.x - px, ey = el.y - py, ez = zOf(el) - zh, tc = ex * dx + ey * dy + ez * (uz || 0);
@@ -1904,6 +1978,14 @@ function traceSceneAsPosed() {
           const fin = beamShare(near, px + dx * nearT, py + dy * nearT, zh + (uz || 0) * nearT, dx, dy, uz, bw, anyZ, shade);
           if (fin * qShare > SPLIT_MIN * cutQ && splitsLeft > 0) { best = nearT; hit = near; hitSeg = false; nearShare = fin; splitsLeft--; }
         }
+        let onFacets = met && met.t < best ? met : null;
+        // (all of it on one face: met as it is, no branch made)
+        if (onFacets && met.faces.length === 1 && met.faces[0].share / met.sum > 1 - 1e-9) {
+          const a = met.faces[0];
+          facet = { s: facetSurf(a.f.s, regionOnFace(a.R, a.f, met.P, met.X, met.bw)), cut: 1 };
+          best = a.t; hit = facet.s; hitSeg = false; nearShare = null; onFacets = null;
+        }
+        if (onFacets) { best = Math.max(0, Math.min(met.past ? Infinity : met.faces[0].t, ...met.faces.map(a => a.t))); hit = met.faces[0].f.s; hitSeg = false; nearShare = null; }
         // In a graded glass the ray curves: no surface within a step and a half (a step would land on it, or just
         // short), it goes one step along its curve (not counted as a bounce; a ray that never leaves is stopped)
         if (gr && best > GR_REACH * gr.h) {
@@ -1917,7 +1999,7 @@ function traceSceneAsPosed() {
           const pl = anyZ ? Math.hypot(P[0], P[1], P[2]) : Math.hypot(P[0], P[1]);
           dx = P[0] / pl; dy = P[1] / pl; if (anyZ) uz = P[2] / pl;
           nCur = grN(gr, X);
-          if (chief) qr += gr.h;
+          if (chief) { qr += gr.h; if (shade) shade = shadeLeg(shade, qr - gr.h, qr, qi); }
           pts.push(px, py);
           // The beam in it, split-step: every GRIN_SLAB of the way a segment of plain glass (its index on the
           // axis) ends, and a thin plate with the path the grading adds over it (Δ (n(r) - n₀)) bends the
@@ -1932,6 +2014,7 @@ function traceSceneAsPosed() {
         // a cone's ray is for the part the cone is aimed at: one that meets another part first (that part's own cone has its
         // direction) stops here, is not drawn, and is counted for neither
         if (src.vAim && bounce === 0 && path === '' && !(hit && (hitSeg ? hit.el : hit.el.id) === src.vAim)) { const V = src.vRays[vK]; V.off = true; V.draw = 0; break; }
+        if (opened) for (const [t, s] of opened.sort((a, b) => a[0] - b[0])) if (t < best) probeLast = metBy(probeLast, s, px + dx * t, py + dy * t, zh + (uz || 0) * t, dx, dy, uz, anyZ, probeH);
         if (!hit) {
           ended(null, w);
           if (probe) probes.push({ src: src.id, h: probeH, x: px, y: py, dx, dy, last: probeLast, par });
@@ -1948,7 +2031,7 @@ function traceSceneAsPosed() {
           // through a graded glass, one segment from where the beam came into it: the chord of its curve
           const G0 = gr && gr.at, ex = px + dx * best, ey = py + dy * best;
           const sd = G0 ? (() => { const cx = ex - G0.x, cy = ey - G0.y, cz = anyZ ? zh + (uz || 0) * best - G0.z : 0, l2 = Math.hypot(cx, cy), l3 = Math.hypot(cx, cy, cz) || 1e-12;
-            return cz ? { dx: cx / (l2 || 1), dy: cy / (l2 || 1), len: l2, uz: cz / (l2 || 1), len3: l3, d3: [cx, cy, cz] } : { dx: cx / l3, dy: cy / l3, len: l3, uz: 0 }; })() : segDir(best);
+            return cz ? { dx: cx / (l2 || 1), dy: cy / (l2 || 1), len: l2, uz: cz / (l2 || 1), len3: l3, d3: [cx, cy, cz] } : { dx: cx / l3, dy: cy / l3, len: l3, uz: 0 }; })() : segDir(facet ? Math.max(best, EPS) : best);      // (a face its axis crosses behind it: no way back, its path and beam told there)
           beams.push(Object.defineProperty(Object.assign({ x0: G0 ? G0.x : px, y0: G0 ? G0.y : py, qr: G0 ? G0.qr : qr, qi: G0 ? G0.qi : qi, n: G0 ? gr.nb : nCur, nm, colour, src: src.id, lmw, parent: bid, ev: evt, w: w * qShare,
             fan: !!fan, endEl: hitSeg ? null : hit.el.id, J: [sr, si, pr, pi], coh: fam, pol: pol || 0, par, opl: G0 ? G0.opl : opl, gpl, ng: gCur, bench: bn, fo, z0: G0 ? G0.z : zh, ...(hole > 0 ? { hole } : {}), ...(cutQ !== 1 ? { cutQ } : {}) }, sd),
             'endSurf', { value: hitSeg ? null : hit, enumerable: false }));
@@ -1958,7 +2041,7 @@ function traceSceneAsPosed() {
         }
         px += dx * best; py += dy * best;
         if (anyZ) zh += uz * best;
-        if (probe && hit.kind !== 'screen') probeLast = { px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent), skew: (probeLast && probeLast.skew) || (hitSeg ? null : skewPower(hit.el, dx, dy)) };   // the last optic it met, whether any so far bends light, and the first whose power is not the same in the bench plane and out of it
+        if (probe && hit.kind !== 'screen') probeLast = { way: metBy(probeLast, hitSeg ? null : hit, px, py, zh, dx, dy, uz, anyZ, probeH, hit.el).way, px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent), skew: (probeLast && probeLast.skew) || (hitSeg ? null : skewPower(hit.el, dx, dy)) };   // the last optic it met, whether any so far bends light, and the first whose power is not the same in the bench plane and out of it
         if (probe && probeLast) probeAt.set(src.id + probeH, { el: hitSeg ? hit.el : hit.el.id, bent: probeLast.bent });
         const L3 = best;                       // t is the length along the ray, in 3D
         opl += nCur * L3; gpl += gCur * L3;
@@ -1971,6 +2054,7 @@ function traceSceneAsPosed() {
           if (!probe && isLight(chief, pls || fan)) tallyOf(bn).absorbedMw += took * (chief ? lmw : raySc[src.id] || 0);
         }
         if (chief) qr += best;         // free space just adds the distance to q
+        if (shade) shade = shadeLeg(shade, qr - best, qr, qi);
         pts.push(px, py);
         if (hit.el) (touched[hit.el.id] || (touched[hit.el.id] = new Set())).add(nm);
         const wAt = w;                 // (what of it arrives, for what a sheet takes)
@@ -1985,9 +2069,27 @@ function traceSceneAsPosed() {
         // the hole (a smaller lens than the one it went round) is missed by all of it, and it
         // passes by unchanged, hole and all, rather than being bent as if through the middle
         // (a cut made where the beam is above or below the part's centre is made there: the field's masks are worked out in 3D)
+        if (onFacets) {
+          // a branch for each face the light lands on, and one for what goes by them all; this ray ends here
+          const { B, X, P, bw, faces, past, pastR, sum } = met, d3 = [dx, dy, uz || 0], back = 10 * EPS;
+          splitsLeft -= faces.length - (past ? 0 : 1);
+          const to = (share, R, of, o) => push({ px, py, dx, dy, sr, si, pr, pi, qShare: qShare * share, cutQ, bn, fo, bounce, last, opl, nCur, aCur, gpl, gCur, id, chief, fan, pol, par, qr, qi, bid, fam, k: rayK, tag, wk, wn, hole,
+            shade: share < 1 - 1e-9 ? shadeWith(met.shade, { lit: (x, y) => regionAt(R, x, y), of, at: [px, py, zh] }, d3, par) : met.shade, ...o });
+          if (past) {
+            const lit = asideSurf(B.el, [px, py, zh], d3, regionUpright(pastR, X, bw)), ev = { el: B.el.id, kind: 'split', bypass: true, semi: hit.semi, ly: 0, cth: 1, A: 1, C: 0, D: 1, n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy], ...(anyZ ? { din3: d3, dout3: d3, hz: zh } : {}) };
+            to(past, pastR, B.el.id, { bounce: bounce + 1, last: null, skipEl: B.el.id, path: path + 'b' + bounce, evt: Object.defineProperty(ev, 'surf', { value: lit, enumerable: false, configurable: true }) });
+          }
+          faces.forEach((a, i) => to(a.share / sum, a.R, a.f.s, { px: px - dx * back, py: py - dy * back, ...(anyZ ? { zh: zh - (uz || 0) * back, uz: uz || 0 } : {}), opl: opl - nCur * back, gpl: gpl - gCur * back, qr: qr - back, evt: null,
+            facet: { s: facetSurf(a.f.s, regionOnFace(a.R, a.f, P, X, bw)), cut: a.share / sum }, path: faces.length > 1 || past ? path + 'f' + i + '.' + bounce : path }));
+          ended(B.el, w, qShare * Math.max(0, 1 - past - faces.reduce((q, a) => q + a.share / sum, 0)));      // (what comes to none of the faces)
+          pts.length -= 2;
+          break;
+        }
+        const onFacet = facet; facet = null;
+        if (onFacet) cutNow = onFacet.cut;
         const by3 = ev => anyZ ? Object.assign(ev, { din3: [dx, dy, uz || 0], dout3: [dx, dy, uz || 0], hz: zh }) : ev;
         const hH = anyZ && hit.el ? zh - zOf(hit.el) : 0;
-        if (hole && isQ && !hitSeg && hit.el && hit.kind !== 'iris') {
+        if (hole && isQ && !hitSeg && hit.el && hit.kind !== 'iris' && !(splits && hit.facet)) {
           const [, lyP] = toLocal(hit.f, px, py);
           const rEl = hit.el.type === 'lens' ? Math.max(hit.semi, (hit.el.diameter || 0) / 2) : hit.semi;
           if (rEl > 0 && rEl + Math.hypot(lyP, hH) <= hole * (1 + 1e-9) + 1e-9) {
@@ -2008,10 +2110,10 @@ function traceSceneAsPosed() {
           const lit = nearAhead ? pastLens() : null, pastLit = lit ? beamShare(lit, px, py, zh, dx, dy, uz, beamAt(qr, qi, nCur, nm, m2Env(src)).w, anyZ, shade) : 0;
           if (lit) nearShare = Math.min(nearShare, 1 - pastLit);
           push(splitState(nearShare, { px: px - dx * 10 * EPS, py: py - dy * 10 * EPS, evt: null, forceEl: hit.el.id, path: path + 'f' + bounce,
-            hole, shade: shaded(shade, beamCut(hit, px, py, zh, dx, dy, uz, anyZ, false)) }));
+            hole, shade: shaded(shade, beamCut(hit, px, py, zh, dx, dy, uz, anyZ, false), beamAt(qr, qi, nCur, nm, m2Env(src)).w, px, py, zh, dx, dy, uz, par, hit) }));
           qShare *= lit ? pastLit : 1 - nearShare;
           if (lit && !(qShare > SPLIT_MIN * cutQ)) { pts.length -= 2; break; }
-          shade = shaded(shade, beamCut(lit || hit, px, py, zh, dx, dy, uz, anyZ, !lit));
+          shade = shaded(shade, beamCut(lit || hit, px, py, zh, dx, dy, uz, anyZ, !lit), beamAt(qr, qi, nCur, nm, m2Env(src)).w, px, py, zh, dx, dy, uz, par, lit || hit);
           const [, lyH] = toLocal(hit.f, px, py);
           evt = lit ? pastEv(lit) : bypassEvent(hit, by3({ el: hit.el.id, kind: 'split', semi: hit.semi, ly: lyH, cth: 1, A: 1, C: 0, D: 1, n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy] }));
           skipEl = hit.el.id; path += 'b' + bounce;
@@ -2032,11 +2134,11 @@ function traceSceneAsPosed() {
           return !!mF && mF.glass !== 'AIR';
         };
         const zones = zsplits && !atLayer && !hitSeg && !zoneHere && !hit.tilt && hit.stack !== undefined ? stackZones(surfs, hit) : null;
-        if (splits && !hitSeg && !zoneHere && splittable(hit) && hit.el.id !== forceEl && !(last && last.el === hit.el)) {
+        if (splits && !hitSeg && !zoneHere && !hit.facet && splittable(hit) && hit.el.id !== forceEl && !(last && last.el === hit.el)) {
           const [, lyH] = toLocal(hit.f, px, py), [ldxH] = toLocalDir(hit.f, dx, dy);
           const cth = Math.abs(ldxH), bw = beamAt(qr, qi, nCur, nm, m2Env(src)).w;       // the rim is seen along the element's axis
           // (a face of rings takes the beam over all of them: its outermost ring's rim is its edge)
-          let fin = zones ? apertureShare({ maskMargin: (u, v) => zones[zones.length - 1].rout - Math.hypot(u, v) }, lyH, cth, bw, bw, hH) : beamShare(hit, px, py, zh, dx, dy, uz, bw, anyZ, shade);
+          let fin = zones && !shade ? apertureShare({ maskMargin: (u, v) => zones[zones.length - 1].rout - Math.hypot(u, v) }, lyH, cth, bw, bw, hH) : beamShare(zones ? rimSurf(hit, zones[zones.length - 1].rout) : hit, px, py, zh, dx, dy, uz, bw, anyZ, shade);
           const rOut = hit.el.type === 'lens' ? Math.max(hit.semi, (hit.el.diameter || 0) / 2) : hit.semi;
           const lit = !fromGlass() && 1 - fin > 1e-6 ? pastLens() : null;
           const past = fromGlass() ? 0 : lit ? beamShare(lit, px, py, zh, dx, dy, uz, bw, anyZ, shade) : rOut > hit.semi ? 1 - beamShare(Object.assign(Object.create(hit), { semi: rOut, maskMargin: null }), px, py, zh, dx, dy, uz, bw, anyZ, shade) : 1 - fin;
@@ -2046,10 +2148,10 @@ function traceSceneAsPosed() {
             const ringed = zones ? rimSurf(hit, zones[zones.length - 1].rout) : null;
             const whole = rOut > hit.semi ? Object.assign(Object.create(hit), { semi: rOut, maskMargin: null }) : ringed || hit;
             push(splitState(past, { skipEl: hit.el.id, path: path + 'b' + bounce, hole: Math.max(hole, rOut - Math.hypot(lyH, hH)),
-              shade: shaded(shade, beamCut(lit || whole, px, py, zh, dx, dy, uz, anyZ, !lit)),
+              shade: shaded(shade, beamCut(lit || whole, px, py, zh, dx, dy, uz, anyZ, !lit), bw, px, py, zh, dx, dy, uz, par, lit || whole),
               evt: lit ? pastEv(lit) : bypassEvent(ringed || hit, by3({ el: hit.el.id, kind: 'split', semi: zones ? zones[zones.length - 1].rout : hit.semi, ly: lyH, cth: 1, A: 1, C: 0, D: 1, n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy] })) }));
             qShare *= fin; if (!zones) cutNow = fin;
-            shade = shaded(shade, beamCut(ringed || hit, px, py, zh, dx, dy, uz, anyZ, false));
+            shade = shaded(shade, beamCut(ringed || hit, px, py, zh, dx, dy, uz, anyZ, false), bw, px, py, zh, dx, dy, uz, par, hit);
           } else if (fin * qShare > SPLIT_MIN * cutQ && (1 - past) - fin > SPLIT_MIN) qShare *= fin / (1 - past);   // only the edge took some
           else if (!zones && (hit.kind === 'gain' || (hit.kind === 'filter' && !hit.el.reflect)) && past * qShare > SPLIT_MIN * cutQ && past > fin) {
             // almost none of it lands on a sheet the light goes straight through (its reference ray just catches the
@@ -2059,7 +2161,7 @@ function traceSceneAsPosed() {
             const whole = rOut > hit.semi ? Object.assign(Object.create(hit), { semi: rOut, maskMargin: null }) : hit;
             evt = bypassEvent(hit, by3({ el: hit.el.id, kind: 'split', semi: hit.semi, ly: lyH, cth: 1, A: 1, C: 0, D: 1, n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy] }));
             qShare *= Math.min(1, past + fin); hole = Math.max(hole, rOut - Math.hypot(lyH, hH));
-            shade = shaded(shade, beamCut(whole, px, py, zh, dx, dy, uz, anyZ, true));
+            shade = shaded(shade, beamCut(whole, px, py, zh, dx, dy, uz, anyZ, true), bw, px, py, zh, dx, dy, uz, par, hit);
             skipEl = hit.el.id; path += 'b' + bounce;
             pts.length -= 2; last = null;
             continue;
@@ -2075,14 +2177,17 @@ function traceSceneAsPosed() {
           const [, lyH] = toLocal(hit.f, px, py), [ldxH] = toLocalDir(hit.f, dx, dy);
           const cth = Math.abs(ldxH), bw = beamAt(qr, qi, nCur, nm, m2Env(src)).w;
           const g3ring = ev => anyZ ? Object.assign(ev, { din3: [dx, dy, uz || 0], dout3: [dx, dy, uz || 0], hz: zh }) : ev;
-          const tot = zones.reduce((a, z) => a + (z.share = apertureShare({ maskMargin: z.margin }, lyH, cth, bw, bw, hH)), 0) || 1;
+          // (of the light still in the beam; each ring's branch is dark outside its ring)
+          const way = [dx, dy, uz || 0], at = [px, py, zh], ringOf = z => 'ring' + z.k + hit.el.id, was = shadeAgain(shade, q => zones.some(z => q === ringOf(z)), way, at, bw);
+          const ringCut = z => ({ ...cutLit(beamCut(Object.assign(Object.create(hit), { maskMargin: z.margin }), px, py, zh, dx, dy, uz, anyZ, false), bw, dx, dy), of: ringOf(z), at });
+          const tot = zones.reduce((a, z) => a + (z.share = was ? litShare(was, ringCut(z)) : apertureShare({ maskMargin: z.margin }, lyH, cth, bw, bw, hH)), 0) || 1;
           for (const z of zones) {
             // each ring's share of what lands on the face
             const sh = z.share / tot;
             if (sh * qShare <= SPLIT_MIN * cutQ) continue;
             const zs = { el: hit.el, stack: hit.stack, base: z.m, ext: z.ext, wrap: z.wrap, wraps: z.wraps };
-            if (z.m) push(splitState(sh, { px: px - dx * 10 * EPS, py: py - dy * 10 * EPS, evt: null, zoneS: zs, path: path + 'z' + z.k + '.' + bounce }));
-            else push(splitState(sh, { zoneS: zs, path: path + 'z' + z.k + '.' + bounce,
+            if (z.m) push(splitState(sh, { px: px - dx * 10 * EPS, py: py - dy * 10 * EPS, evt: null, zoneS: zs, shade: shadeWith(was, ringCut(z), way, par), path: path + 'z' + z.k + '.' + bounce }));
+            else push(splitState(sh, { zoneS: zs, shade: shadeWith(was, ringCut(z), way, par), path: path + 'z' + z.k + '.' + bounce,
               evt: g3ring(ringEvent(hit, z, { el: hit.el.id, kind: 'split', ly: lyH, cth: 1, A: 1, C: 0, D: 1, n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy] })) }));
           }
           break;
@@ -2091,11 +2196,9 @@ function traceSceneAsPosed() {
         // (a face of a body partly in another's glass, or tipped: the glass round it where it is met, mixedFace)
         const s = hit.mix && hit.kind === 'refract' ? mixedFace(hit, px, py, anyZ ? zh : zOf(hit.el), hitNormal(hit, px, py, anyZ ? zh - zOf(hit.el) : 0), isQ) : hit;
         // the hole goes with the light that went round: a plane mirror or a stop keeps it, a surface that bends the light does not
-        // (nor does a sheet the light goes straight through, a gain sheet or a filter's); the dark parts of the
-        // beam's cross-section go only with light that goes straight on
+        // (nor does a sheet the light goes straight through, a gain sheet or a filter's)
         const straight = s.kind === 'iris' || s.kind === 'gain' || (s.kind === 'filter' && !s.el.reflect) || (s.el && s.el.type === 'screen' && !s.el.absorb);
         if (hole && !straight && s.kind !== 'mirror') hole = 0;
-        if (shade && !straight) shade = null;
         // leaving a walk-off crystal: its faces refract the wave normal, not the energy
         if (wk) { const c = Math.cos(-wk), sn = Math.sin(-wk); [dx, dy] = [dx * c - dy * sn, dx * sn + dy * c]; wk = 0; }
         if (wn) { [dx, dy, uz] = wn; wn = null; }        // (out of the plane, the wave normal kept on the way in)
@@ -2119,8 +2222,9 @@ function traceSceneAsPosed() {
         const cosd = ldx * nx + ldy * ny + ldz * nz;
         if (s.kind === 'absorb') { ended(s.el, w); if (!chief) { blocked[s.el.id] = (blocked[s.el.id] || 0) + w; stopTook(s.el.id, src.id, w * raySc[src.id]); } break; }
         const withSurf = ev => Object.defineProperty(ev, 'surf', { value: s, enumerable: false, configurable: true });
+        const cutTold = cutNow !== 1 ? { cut: cutNow } : null;
         const passEv = () => g3(withSurf({ el: s.el.id, kind: s.kind, semi: s.semi, ly, cth: Math.abs(cosd) || 1, A: 1, C: 0, D: 1,
-          n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy] }), din3);
+          n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy], ...cutTold }), din3);
         if (s.kind === 'eom') {
           // each sideband carries on as a branch of its own, n f_m from where it came in
           // (light crossing it at an angle, in the plane or tipped, is modulated over a longer path: beta / cos)
@@ -2132,7 +2236,7 @@ function traceSceneAsPosed() {
             const nsr = sr * c[0] - si * c[1], nsi = sr * c[1] + si * c[0], npr = pr * c[0] - pi * c[1], npi = pr * c[1] + pi * c[0];
             const f2 = fo + n * s.el.fm * 1e6;
             if (!probe && nsr * nsr + nsi * nsi + npr * npr + npi * npi < floorOf(f2)) { countDrop(bn, chief, pls || fan); continue; }
-            push({ qShare, cutQ, px, py, dx, dy, sr: nsr, si: nsi, pr: npr, pi: npi, bn, fo: f2, bounce: bounce + 1, last: s, opl, nCur, aCur, gpl, gCur, id, chief, fan, pol, par,
+            push({ qShare, cutQ, shade, px, py, dx, dy, sr: nsr, si: nsi, pr: npr, pi: npi, bn, fo: f2, bounce: bounce + 1, last: s, opl, nCur, aCur, gpl, gCur, id, chief, fan, pol, par,
               qr, qi, bid, evt: isQ ? passEv() : null, fam: famAt(fam, f2), k, path: path + 'e' + n + '.' + bounce, probe, probeH, tag, wk: 0 });
           }
           break;                                                     // this ray ends here; its sidebands carry on
@@ -2169,7 +2273,8 @@ function traceSceneAsPosed() {
           // light that went round an element has a hole in its middle: a round stop whose opening
           // lies inside the hole lets none of it through; only what passes outside the stop's
           // outer edge goes on, and if that is next to nothing the branch ends here
-          if (isQ && hole > 0 && m.shape === 'round' && !m.slits) {
+          // (told by its shade, below, where it has one)
+          if (isQ && hole > 0 && !shade && m.shape === 'round' && !m.slits) {
             const d = Math.abs(ly - (m.offset || 0)), bwS = beamAt(qr, qi, nCur, nm, m2Env(src)).w;
             if (m.aperture / 2 + d <= hole) {
               const out = 1 - apertureShare({ semi: m.outer / 2 }, ly - (m.offset || 0), 1, bwS, bwS);
@@ -2181,28 +2286,33 @@ function traceSceneAsPosed() {
           // past its plate), as a lens's rim takes its share. Its field has the stop as a mask and loses the same there;
           // without this the beam carried all its power on, and a photodiode behind an iris narrower than the beam read
           // the whole of it while the rays drawn stopped at the blades.
-          if (isQ && !pls && (!(hole > 0) || s.solid)) {
+          if (isQ && !pls && (s.solid || !(hole > 0 && !shade))) {
             // (a stop tipped or rolled: the beam met on its turned face, so a knife edge rolled level cuts a beam above or below it)
-            const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, S = s.solid, base = S && shade ? shade.filter(f => f.solid !== S) : null;
-            // (a solid met in planes: each plane's share is what is left of the beam there, of what was left at the one before)
-            const all = s.shadowOf ? beamShare(s, px, py, zh, dx, dy, uz, bwI, anyZ, S ? shadeAt(base, bwI, qr) : null) : 0, through = S ? Math.min(1, all / S.kept) : s.shadowOf ? all : throughShare(s, px, py, zh, dx, dy, uz, bwI, anyZ)[0];
+            // of the light still in it: what a stop before this one took is gone, its shadow carried on with the beam
+            const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, was = shade, S = s.solid;
+            let through;
             if (S) {
-              S.kept = all;
-              const cut = beamCut(s, px, py, zh, dx, dy, uz, anyZ, false); cut.at = [bwI, qr]; cut.solid = S;
-              shade = shaded(base, cut);
-            }
+              // (a solid met in planes: each one's shadow is all of the solid the light has met so far, and stands for those before it)
+              const way = [dx, dy, uz || 0], at = [px, py, zh], of = cutBy(s), again = shade && shade.cuts.some(c => c.solid === S);
+              const base = again ? { ...shade, cuts: shade.cuts.filter(c => c.solid !== S), S: null } : shadeAgain(shade, q => q === of, way, at, bwI), S0 = shadeS(again ? shade : base);
+              shade = shadeWith(base, { ...cutLit(beamCut(s, px, py, zh, dx, dy, uz, anyZ, false), bwI, dx, dy), of, at, solid: S }, way, par);
+              through = S0 > 0 ? Math.min(1, shadeS(shade) / S0) : 0; S.kept *= through;
+            } else if (s.shadowOf) { through = beamShare(s, px, py, zh, dx, dy, uz, bwI, anyZ, shade); if (through < 1 && !s.outline) shade = shaded(shade, beamCut(s, px, py, zh, dx, dy, uz, anyZ, false), bwI, px, py, zh, dx, dy, uz, par, s); }
+            else [through, shade] = cutThrough(s, px, py, zh, dx, dy, uz, bwI, anyZ, nm * 1e-6, shade, par);
+            // (light that went round a part, and next to none of it through here: it ends)
+            if (hole > 0 && was && through * qShare <= SPLIT_MIN * cutQ) { took(0); pts.length -= 2; break; }
             qShare *= through; cutQ *= through;          // (however little: a slit's is small, and its light is all the bench has)
             // (shut, the beam ends on the plate, the millionths of it beyond the plate's own rim with it; a plate smaller than
             // the beam still has light round it. An opening the Gaussian misses may yet pass the field's light: that goes on)
             if (m.type === 'stop' && !m.wall && m.shape !== 'knife' && m.shape !== 'disc' && !(m.aperture > 0) && through < 1e-4) { took(0); pts.length -= 2; break; }
             // a box's wall with no hole where the beam lands takes it all: the beam ends there, as its rays do (and an
             // object's shadow over the whole beam)
-            if ((m.wall || s.shadowOf) && (S ? all : through) <= SPLIT_MIN) { took(0); pts.length -= 2; break; }
+            if ((m.wall || s.shadowOf) && (S ? S.kept : through) <= SPLIT_MIN) { took(0); pts.length -= 2; break; }
           }
           took(qShare);
           if (s.solid) { if (s.solid.done > -1e9) bounce--; s.solid.done = s.depth; }      // (one solid is one part met, in however many planes)
           // an object's shadow: its mask is told by its edge alone (the distance to it, maskMargin), as a cut's is
-          if (s.shadowOf) { if (s.outline) { skipEl = s.shadowOf; shade = shaded(shade, beamCut(s, px, py, zh, dx, dy, uz, anyZ, false)); } evt = passEv(); pts.length -= 2; last = s; continue; }
+          if (s.shadowOf) { if (s.outline) { skipEl = s.shadowOf; shade = shaded(shade, beamCut(s, px, py, zh, dx, dy, uz, anyZ, false), beamAt(qr, qi, nCur, nm, m2Env(src)).w, px, py, zh, dx, dy, uz, par, s); } evt = passEv(); pts.length -= 2; last = s; continue; }
           // (a wall's mask is told as the hole nearest the beam: a round opening there, across the plate (o) and up it
           // (ov, from the plate's centre, where the field's samples are measured from), for the field's sampling)
           const near = m.wall ? m.wall.holes.reduce((b, q) => (!b || Math.hypot(q[0] - ly, q[1] - hS) < Math.hypot(b[0] - ly, b[1] - hS) ? q : b), null) || [ly, hS, 1e-3] : null;
@@ -2265,7 +2375,8 @@ function traceSceneAsPosed() {
           // sample, so a mask dark where the reference crosses it (an annulus) still passes a field. The beam it stands
           // for loses what the mask takes out of it: the mean of A^2 over its Gaussian there, as a stop's opening cuts it
           if (isQ) {
-            const through = throughShare(s, px, py, zh, dx, dy, uz, bwM, anyZ, lam)[0];
+            let through;
+            [through, shade] = cutThrough(s, px, py, zh, dx, dy, uz, bwM, anyZ, lam, shade, par);
             qShare *= through; cutQ *= Math.min(1, through);
             if (s.maskFn.constA === 0) { ended(s.el, w); evt = null; pts.length -= 2; break; }          // black all over: the beam ends on it
           } else { sr *= A; si *= A; pr *= A; pi *= A; }
@@ -2492,17 +2603,17 @@ function traceSceneAsPosed() {
             // the beam is stretched across by cos(out)/cos(in) in the bench plane
             const A = Math.abs(tx) / (cIn || 1);
             const ev = isQ ? withSurf({ el: el.id, kind: 'grating', semi: s.semi, ly, cth: cIn || 1, A, C: 0, D: 1 / A,
-              n1: nCur, n2: nCur, mode: refl ? 'R' : 'T', order: o.m, hx: px, hy: py, dIn: [dx, dy], dOut: [odx, ody] }) : null;
+              n1: nCur, n2: nCur, mode: refl ? 'R' : 'T', order: o.m, hx: px, hy: py, dIn: [dx, dy], dOut: [odx, ody], ...cutTold }) : null;
             g3(ev, [odx, ody, oz / lo]);
             const f2 = fo + (o.df || 0);
             // the phase across the grooves that makes the order: m waves a line, as a path
             const gph = (o.m || 0) * nm * 1e-6 * linesPerMm(el) * (T3 ? T3.at : ly);
-            push({ qShare, cutQ, px, py, dx: odx, dy: ody, sr: sr * a, si: si * a, pr: pr * a, pi: pi * a, bn, fo: f2,
+            push({ qShare, cutQ, shade, px, py, dx: odx, dy: ody, sr: sr * a, si: si * a, pr: pr * a, pi: pi * a, bn, fo: f2,
               bounce: bounce + 1, last: s, opl: opl + gph, nCur, aCur, gpl, gCur, id, chief, fan, pol, par: refl ? par ^ 1 : par,
               qr: chief ? qr * A * A : qr, qi: chief ? qi * A * A : qi, bid, evt: ev, fam: famAt(fam, f2), k, path: path + 'g' + o.m + '.' + bounce,
               probe, probeH, tag, wk: 0, ...(anyZ ? { zh, uz: oz / lo } : {}) });
           }
-          if (probe) probeLast = { px, py, dx, dy, el: el.id, bent: true };
+          if (probe) probeLast = { way: probeLast.way, px, py, dx, dy, el: el.id, bent: true };
           break;                                                     // this ray ends here; its orders carry on
         }
         if (s.kind === 'screen') {
@@ -2567,7 +2678,7 @@ function traceSceneAsPosed() {
               // off the plane: back out of the surface's polarisation frame into the reflected ray's
               let Jb = [brs, bsi, bpr, bpi];
               if (sLoc) Jb = fromSurfFrame(Jb, sLoc, [rx, ry, rz], par ? 1 : -1, fxL);
-              push({ qShare, cutQ, px, py, dx: wdx, dy: wdy, sr: Jb[0], si: Jb[1], pr: Jb[2], pi: Jb[3], bn, fo, ...(anyZ ? { zh, uz: rz / rl } : {}),
+              push({ qShare, cutQ, shade, px, py, dx: wdx, dy: wdy, sr: Jb[0], si: Jb[1], pr: Jb[2], pi: Jb[3], bn, fo, ...(anyZ ? { zh, uz: rz / rl } : {}),
                 bounce: bounce + 1, last: s, opl: opl + reflExtra, nCur, aCur, gpl, gCur, id, chief, fan, pol, par: par ^ 1,
                 qr: qRf ? qRf[0] : qr, qi: qRf ? qRf[1] : qi, bid,
                 // a weak reflection, followed only because ghosts are on: marked, for the field's cost
@@ -2602,7 +2713,7 @@ function traceSceneAsPosed() {
             const dr = C * qr + D, di = C * qi, nr = A * qr, ni = A * qi, den = dr * dr + di * di;
             const q = den > 0 ? [(nr * dr + ni * di) / den, (ni * dr - nr * di) / den] : [qr, qi];
             return { q, ev: Object.defineProperty({ el: s.el.id, kind: s.kind, semi: s.semi, ly, cth: Math.abs(cosd) || 1, A, C, D, back: (s.kind === 'mirror' || s.kind === 'filter' || s.kind === 'grid') && cosd >= 0,
-              n1: n1 === undefined ? nCur : n1, n2, mode, hx: px, hy: py, dIn: [dx, dy], sn: [...toWorldDir(s.f, nx, ny), nz] }, 'surf', { value: s, enumerable: false }) };
+              n1: n1 === undefined ? nCur : n1, n2, mode, hx: px, hy: py, dIn: [dx, dy], sn: [...toWorldDir(s.f, nx, ny), nz], ...cutTold }, 'surf', { value: s, enumerable: false }) };
           };
           const kap = kapIn(s, ly);
           const cth = Math.abs(cosd) || 1;
@@ -2695,7 +2806,7 @@ function traceSceneAsPosed() {
               const Jo = part(o), Je = part(e), oTag = mInto.ePol === 's' ? 'p' : 's';
               if (Jo[4] > 1e-12 * w && Je[4] > 1e-12 * w) {
                 const back = 1e-5, Jb = sLoc ? fromSurfFrame(Je.slice(0, 4), sLoc, d, sig, fxL) : Je;
-                push({ qShare, cutQ, px: px - dx * back, py: py - dy * back, dx, dy, sr: Jb[0], si: Jb[1], pr: Jb[2], pi: Jb[3], bounce, last: null, bn, fo,
+                push({ qShare, cutQ, shade, facet: onFacet && { s: onFacet.s, cut: 1 }, px: px - dx * back, py: py - dy * back, dx, dy, sr: Jb[0], si: Jb[1], pr: Jb[2], pi: Jb[3], bounce, last: null, bn, fo,
                   opl: opl - nCur * back, nCur, aCur, gpl: gpl - gCur * back, gCur, id, chief, fan, pol, par, qr: chief ? qr - back : qr, qi, bid,
                   evt: isQ ? passEv() : evt, fam, k: rayK, path: path + 'e', tag: mInto.ePol, wk: 0 });
                 [sr, si, pr, pi] = Jo; tag = oTag;
@@ -2705,7 +2816,7 @@ function traceSceneAsPosed() {
             }
           } else if (mInto.bire && !tag && !probe && ws > 1e-12 * w && wp > 1e-12 * w) {
             const back = 1e-5;
-            push({ qShare, cutQ, px: px - dx * back, py: py - dy * back, dx, dy, sr: 0, si: 0, pr, pi, bounce, last: null, bn, fo,
+            push({ qShare, cutQ, shade, facet: onFacet && { s: onFacet.s, cut: 1 }, px: px - dx * back, py: py - dy * back, dx, dy, sr: 0, si: 0, pr, pi, bounce, last: null, bn, fo,
               opl: opl - nCur * back, nCur, aCur, gpl: gpl - gCur * back, gCur, id, chief, fan, pol, par, qr: chief ? qr - back : qr, qi, bid,
               evt: isQ ? passEv() : evt, fam, k: rayK, path: path + 'e', tag: 'p', wk: 0 });
             pr = 0; pi = 0; wp = 0; w = ws;
@@ -2941,6 +3052,36 @@ function skewPower(el, dx, dy) {
   if (el.type !== 'lens' && !((el.type === 'mirror' || el.type === 'grating') && el.R)) return null;
   return el.cyl || Math.abs(toLocalDir(frame(el), dx, dy)[0]) < Math.cos(2 * deg) ? el.id : null;
 }
+/* what a probe has met so far (p: probeLast) and surface s (null: a part's plain side, el) now, where it met it, or the
+   opening of it that it went through: the surface, the place, across the probe there and, for the middle probe, openAcross */
+function metBy(p, s, X, Y, Z, dx, dy, uz, anyZ, h, el) {
+  const face = s && s.open && s.el.type === 'stop' ? Object.assign(Object.create(s), { maskMargin: s.el.wall ? bxWallMargin(s.el) : stopMargin(s.el) }) : s;
+  return { ...p, way: [...(p && p.way || []), { of: s ? cutBy(s) : el, at: [X, Y], L: [-dy, dx], open: h || !s || s.mesh ? null : openAcross(face, X, Y, Z, dx, dy, uz, anyZ) }] };
+}
+/* how far a surface lets light through on either side of a ray that meets it, across the ray in the bench plane: [to its
+   right, to its left] in mm, null where it lets none of it through there */
+function openAcross(s, X, Y, Z, dx, dy, uz, anyZ) {
+  const { edge } = beamCut(s, X, Y, Z, dx, dy, uz, anyZ, false), out = [];
+  if (!(edge(0, 0) > 0)) return null;
+  for (const side of [-1, 1]) {
+    let x = 0;
+    for (let i = 0; i < 60 && x < 1e4; i++) { const e = edge(side * x, 0); if (!(e > 1e-7)) break; x += Math.min(e, 1e4); }
+    out.push(side * x);
+  }
+  return out;
+}
+/* the width of a source's light, across it in the bench plane, that every opening on its way lets through: how far apart the
+   probes are at each says how wide the light is there */
+function openWidth(axis, up, D) {
+  let lo = -D / 2, hi = D / 2;
+  axis.last.way.forEach((a, k) => {
+    const b = up.last.way[k], m = ((b.at[0] - a.at[0]) * a.L[0] + (b.at[1] - a.at[1]) * a.L[1]) / up.h;
+    if (!a.open || Math.abs(m) < 1e-9) return;
+    const [p, q] = a.open.map(x => x / m);
+    lo = Math.max(lo, Math.min(p, q)); hi = Math.min(hi, Math.max(p, q));
+  });
+  return Math.max(0, hi - lo);
+}
 function firstOrder(probes, src) {
   if (!src || probes.length < 3) return null;
   const axis = probes.find(p => p.h === 0);
@@ -2952,6 +3093,8 @@ function firstOrder(probes, src) {
   const u = (ang(up) - ang(dn)) / 2;                 // slope per unit height, averaged
   const h = up.h;
   if (Math.abs(u) < 1e-9) return { efl: Infinity, bfd: Infinity, collimated: true };
+  // (on either side of a prism's edge the three leave by different faces: they are bent apart, and no focal length says how)
+  if (![up, dn].every(p => p.last && p.last.way.length === axis.last.way.length && p.last.way.every((m, k) => m.of === axis.last.way[k].of))) return null;
   // measure from the last optic each ray met, not from wherever it happened to stop
   const org = p => (p.last ? [p.last.px, p.last.py] : [p.x, p.y]);
   const [ax0, ay0] = org(axis), [ux0, uy0] = org(up);
@@ -2968,7 +3111,7 @@ function firstOrder(probes, src) {
   // it crosses ahead or has crossed on the way (a relay's inner focus turns the light over, and the figure with it). Each
   // mirror swaps the axis's left for its right, and the slope's sign with it
   const efl = (axis.par ? 1 : -1) * h / Math.tan(u);
-  const D = src.width || 0;
+  const D = openWidth(axis, up, src.width || 0);
   return {
     efl, bfd, focus, skew: axis.last.skew || null, last: axis.last.el,       // (the part whose face the back focal distance is from)
     fnum: D > 0 ? Math.abs(efl) / D : null,

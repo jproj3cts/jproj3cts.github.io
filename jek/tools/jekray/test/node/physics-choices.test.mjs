@@ -229,3 +229,16 @@ test('the s and p halves of an unpolarised source are one pulse and one ray each
   };
   assert.deepEqual([mich('p', 0), mich('none', 0)], [[6, 2], [6, 2]]); assert.deepEqual([mich('p', 1), mich('none', 1)], [[6, 2], [6, 2]]);
 });
+
+// the isolator had no housing: a 4 mm beam through its 5 mm aperture passed whole, 4.4% of it round the polarisers, and back
+test('an isolator stops the light outside its aperture, both ways', () => {
+  const cut = Math.exp(-2 * 2.5 ** 2 / 2 ** 2), D = { ...at(120), id: 'D' }, I = { type: 'isolator', id: 'I', name: 'I', x: 60, y: 0, angle: 0, length: 5, axis: 0, extinction: 80 };
+  const P = { ...WIDE, pol: 'p' };
+  for (const m of ['gauss', 'field']) {
+    near(reads([P, I, D], m), 1 - cut, 0.002, m);
+    assert.ok(reads([P, { ...I, angle: 180 }, D], m) < 1e-6, m + ', from behind');
+  }
+  // one from an older file is given the rotator's housing; light beyond that goes on round it
+  near(reads([{ ...P, w0: 8 }, I, { ...D, length: 80 }], 'gauss'), 1 - Math.exp(-2 * 2.5 ** 2 / 64) + Math.exp(-2 * 7.5 ** 2 / 64), 0.004, 'round the housing');
+  load([P, I, D], 'rays'); assert.equal(TRACE.lastTrace.rays.filter(r => r.pts[r.pts.length - 2] > 100).length, 21);
+});

@@ -47,7 +47,7 @@ import { checkpoint } from './tabs.js';
 import { cssColour } from '../../../shared/io/pdf.js';
 import { scheduleSave } from '../io/autosave.js';
 import { updateEmpty } from './tours.js';
-import { TW, traceLater } from '../page/workers.js';
+import { lightBehind, traceLater } from '../page/workers.js';
 import { drawScatField, scatterKeepUp } from './scatter.js';
 
 /* ==========================================================================
@@ -683,9 +683,9 @@ function drawTrail() {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.7; ctx.globalCompositeOperation = glowOp();
   ctx.drawImage(cv, 0, 0); ctx.restore();
 }
-function drawRays(stale) {
+function drawRays() {
   if (figure && figure.noLight) return;                                  // a figure with the light left out
-  const rays = stale && TW.rays ? TW.rays : lastTrace.rays;
+  const rays = lastTrace.rays;
   if (rays.length < RAY_LAYER_MIN || exporting || typeof document.createElement !== 'function') { drawRaysOn(ctx, rays); return; }
   // (while sweeps play the rays change every frame: drawn at the screen's own resolution then, and finer once they stop)
   const moving = hooks.playing(), frameKey = [W, H, DPR, project.tab, lightLayer, byPowerOn(), lightOf().rayWidth || 0, !!lightOf().glow, moving].join('|'), key = [V().cx, V().cy, V().scale, frameKey].join('|');
@@ -1466,9 +1466,10 @@ export function render() {
   // a view newly on the screen (a bench opened, a tab switched to) is the one a later resize keeps in place, once the
   // bench is the size it is drawn at (a resize still to come, as the panels change, leaves the new view as saved)
   if (V() !== benchMidView) { const r = stage.getBoundingClientRect(); if (r.width === W && r.height === H) { benchMid = r.left + r.width / 2; benchMidY = r.top + r.height / 2; benchMidView = V(); } }
-  // stale: the bench moved on and a background trace is catching up; its rays are drawn,
-  // and the beams and fields, which need the full trace, wait for it
+  // stale: the bench moved on and a background trace is catching up; the last whole trace is drawn meanwhile, all of its
+  // light, and read as it came (page/workers.js takeBehind): a field for the bench as it is now waits for its own trace
   const stale = traceLater();
+  document.body.classList.toggle('rt-behind', stale && lightBehind());
   if (!stale) scatterKeepUp();       // a Particle part's scattered light, where the bench has moved on from it
   phosphorKick();                    // a phosphor screen's glow moves on with the light
   // a tab shown in 3D draws there instead (the 2D bench under it waits)
@@ -1477,13 +1478,13 @@ export function render() {
   lightSwitchShown();
   // (the empty bench's note is looked at in 3D too: a part added there takes it away)
   // (a figure is of the bench from above whichever view is up: recorded, it is drawn here all the same)
-  if (in3d && !exporting) { updateReadouts(); updateEmpty(); return; }
+  if (in3d && !exporting) { if (!stale) updateReadouts(); updateEmpty(); return; }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   // a light bench: the parts as ever, the words dark, the light stronger (see benchLight)
   lightLayer = benchLight(); inBench = true;
   if (lightLayer) ctx.fillText = inkedText;
   try { renderAll(stale); } finally { if (ctx.fillText === inkedText) delete ctx.fillText; lightLayer = false; inBench = false; }
-  updateReadouts();
+  if (!stale) updateReadouts();
 }
 /* a part hidden (the eye in the parts list, hide3d): not drawn on the bench, 2D or 3D, and its name not shown; the light
    still meets it. Chosen in the list, it is drawn faintly, so the choice can be seen. */
@@ -1499,18 +1500,16 @@ function renderAll(stale) {
   drawFibres();
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle') draw(el);
   // (a particle's scattered field under the rays: laid on paper, over them it would tint the beam's rays)
-  if (!stale) drawScatField();
+  drawScatField();
   // (the rays traced: every source's in Rays, a source's with no beam in the others)
   if (lightOf().trail && !exporting) drawTrail();
-  drawRays(stale);
-  if (!stale) drawScatFans();
+  drawRays();
+  drawScatFans();
   // (a particle is a dot on a beam: drawn over the light, where it can be seen)
   for (const el of els) if (el.type === 'particle') draw(el);
-  if (!stale) {
-    setCloseupOn(drawCloseup());
-    const fieldShown = closeupOn ? new Set(popSources().map(e => e.id)) : drawPop();
-    drawBeams(fieldShown);
-  }
+  setCloseupOn(drawCloseup(stale));
+  const fieldShown = closeupOn ? new Set(popSources().map(e => e.id)) : drawPop(stale);
+  drawBeams(fieldShown);
   // (the boxes over the light: under a cover it is out of sight, as the parts are; it shows again at the cover's holes)
   hooks.boxDraw(ctx);
   // (the parts' outlines over the light)

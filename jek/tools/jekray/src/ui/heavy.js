@@ -161,7 +161,7 @@ export function schedulePop() {
 /* The field overlay; returns the sources it drew, so their envelopes are only outlined */
 /* (tests) the bench's field as last drawn: its key, or null when none was (outlines only) */
 export const popShown = { key: null };
-export function drawPop() {
+export function drawPop(stale) {
   popShown.key = null;
   const srcs = popSources();
   if (!srcs.length) return new Set();
@@ -173,7 +173,7 @@ export function drawPop() {
   if (key !== popState.key && fieldFrames.bench.has(key)) {
     popState.key = key; popState.result = benchFrame(key); popState.job = null;
   }
-  if (key !== popState.key) { schedulePop(); return new Set(); }
+  if (key !== popState.key) { if (!stale) schedulePop(); return new Set(); }
   const R = popState.result;
   if (!R) return new Set();
   const shown = new Set(srcs.map(e => e.id));

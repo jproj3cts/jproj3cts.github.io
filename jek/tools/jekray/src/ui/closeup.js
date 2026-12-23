@@ -19,19 +19,19 @@ const closeState = { key: '', img: null, info: null, step: 2, timer: null };
 
 /* Draws the close-up; returns true when it has taken over from the ordinary overlay. A new
    view is drawn coarse first, then refined once it has been still for a moment. */
-export function drawCloseup() {
+export function drawCloseup(stale) {
   const s = V().scale, wmm = W / s;
   if (wmm >= CLOSEUP_MM) return false;
   const srcs = popSources();
   if (!srcs.length || fieldHeld()) return false;     // (a sweep's field still rendering: none shown)
   const key = popKeyOf(lastTrace.beams, srcs);
   if (key !== popState.key && fieldFrames.bench.has(key)) { popState.key = key; popState.result = benchFrame(key); popState.job = null; }
-  if (key !== popState.key || !popState.result) { schedulePop(); return false; }
+  if (key !== popState.key || !popState.result) { if (!stale) schedulePop(); return false; }
   const vkey = closeupKey(key);
   // a sweep rendered ahead has this frame's close-up already
   const pre = closeState.key !== vkey && fieldFrames.closeup.get(vkey);
   if (pre) { Object.assign(closeState, pre, { key: vkey, asked: vkey }); clearTimeout(closeState.timer); }
-  if (closeState.key !== vkey && closeState.asked !== vkey) {
+  if (!stale && closeState.key !== vkey && closeState.asked !== vkey) {
     closeState.asked = vkey;
     closeupCompute(vkey, srcs, 2 * CLOSEUP_STEP);
     clearTimeout(closeState.timer);

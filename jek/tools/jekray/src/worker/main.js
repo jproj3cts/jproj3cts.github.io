@@ -69,7 +69,7 @@ export function workerMain() {
       if (proj) wLoad = JSON.parse(proj).cavLoad || null;
       if (e.data.mods) modAbsorb(e.data.mods);                 // the mods' results the page has (their code never comes here)
       // the particles' answers the page has, for a full trace to be taken as the page's own (page/workers.js)
-      const keepScat = () => { if (kind === 'fullany' && args && args.scat) for (const [sid, k, S] of args.scat) scatKeep(sid, k, S, true); };
+      const keepScat = () => { if ((kind === 'fullany' || kind === 'trace') && args && args.scat) for (const [sid, k, S] of args.scat) scatKeep(sid, k, S, true); };
       if (proj) { loadProject(JSON.parse(proj)); keepScat(); traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
       else if (e.data.mods) { traceScene(); bench = { key: null, R: null }; }   // traced again with them
       if ((proj || e.data.mods) && wLoad) lastTrace.cavLoad = wLoad;
@@ -166,9 +166,10 @@ export function workerMain() {
       } else if (kind === 'spm') {
         out = fibreSPMLater(args.F, args.nm, args.len, args.P, args.Pavg, args.gdd, args.sp);
       } else if (kind === 'trace') {
-        out = { key: args.key, rays: lastTrace.rays };
+        // (the whole trace, for the page to draw and read until the next one: traceBehind)
+        out = { key: args.key, behind: true, rest: traceKeyRestNow(), T: surfsNoted(lastTrace, true), ms: lastTraceMs, V: [...VSRC.values()] };
       } else if (kind === 'full') {
-        out = { key: args.key, full: true, T: surfsNoted(lastTrace), ms: lastTraceMs };
+        out = { key: args.key, full: true, rest: traceKeyRestNow(), T: surfsNoted(lastTrace), ms: lastTraceMs, V: [] };
       } else if (kind === 'fullany') {
         if (!proj && args.scat && args.scat.length) { keepScat(); setLastTraceKey(null); traceScene(); }
         out = { key: args.key, any: true, rest: traceKeyRestNow(), T: surfsNoted(lastTrace), ms: lastTraceMs, V: [...VSRC.values()] };

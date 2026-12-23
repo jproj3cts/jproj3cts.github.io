@@ -383,11 +383,11 @@ const SURF_MAKE = {
 };
 /* a trace as it is sent: with where each beam's surfaces came from (made.list, each [bench, which] or [its own source's
    place in the list, how, with what]), and which of its fibre network's lights are parts of the bench. Null where one
-   cannot be told (a vapour cell's, whose trace is never sent) */
-export function surfsNoted(T) {
+   cannot be told (a vapour cell's); or, to be drawn only (some), sent without those, and marked so (made.some) */
+export function surfsNoted(T, some) {
   if (!T || !T.beams) return null;
   const by = surfsOfTrace.get(T.beams), at = new Map(), list = [], base = new Map();
-  if (!by) return T.beams.length ? null : T;
+  if (!by) return !T.beams.length ? T : some ? Object.assign({}, T, { made: { list: [], ev: [], end: [], roots: null, some: true } }) : null;
   for (const [bn, L] of by) L.forEach((s, i) => base.set(s, [bn, i]));
   let ok = true;
   const ref = s => {
@@ -395,13 +395,13 @@ export function surfsNoted(T) {
     if (s === null) return -1;
     if (at.has(s)) return at.get(s);
     let q = base.get(s);
-    if (!q) { const h = surfHow.get(s); if (!h) { ok = false; return -2; } q = [h[0] ? ref(h[0]) : -1, h[1], h[2]]; }
+    if (!q) { const h = surfHow.get(s); if (!h) { ok = false; return -2; } const up = h[0] ? ref(h[0]) : -1; if (up === -2) return -2; q = [up, h[1], h[2]]; }
     list.push(q); at.set(s, list.length - 1);
     return list.length - 1;
   };
   const ev = T.beams.map(b => ref(b.ev ? b.ev.surf : undefined)), end = T.beams.map(b => ref(b.endSurf));
   const roots = T.net && T.net.keys ? T.net.keys.map(K => (K.root && project.elements.includes(K.root) ? K.root.id : null)) : null;
-  return ok ? Object.assign({}, T, { made: { list, ev, end, roots } }) : null;
+  return ok || some ? Object.assign({}, T, { made: { list, ev, end, roots, ...(ok ? {} : { some: true }) } }) : null;
 }
 /* a trace sent from elsewhere, taken for the bench as it is now, the one it was made for: its surfaces made again */
 export function surfsBack(T) {
@@ -914,7 +914,7 @@ export const traceAtHand = () => { const k = traceKeyBase(); return !!(traceOffe
 export const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 export const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatCache.get(e.id); return c && c.key && c.S && !c.S.error ? [e.id, c.key, c.S] : null; }).filter(Boolean);
 export function adoptTraceFrom(rest, T, ms, list) {
-  if (!T || typeof rest !== 'string' || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + rest !== traceKeyBase() || !traceHasPics(T)) return false;
+  if (!T || typeof rest !== 'string' || T.made && T.made.some || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + rest !== traceKeyBase() || !traceHasPics(T)) return false;
   for (const [id, R] of Object.entries((T.scat && T.scat.parts) || {})) {
     const have = R && R.key ? scatFind(id, R.key, true) : null;
     if (R && R.state === 'ok' ? !have : !!have) return false;
@@ -925,6 +925,29 @@ export function adoptTraceFrom(rest, T, ms, list) {
   scatPics(lastTrace);
   afterTrace();
   return true;
+}
+/* A trace of the bench as it stood a moment ago, from the trace worker while a part is dragged (page/workers.js), taken as
+   the last trace so that all the light is drawn, and read, from one whole trace until the next comes: each beam, field and
+   figure as full as ever, only a moment behind the part. was: the parts as the worker was sent them (benchPose). They are
+   put back so for as long as it takes to take the trace up (its surfaces are the parts' own) and to read it (read()), so
+   what is read is what the bench read there; then they are where the hand has them again. It is filed under the bench it
+   is of, never this one: whatever needs the bench as it is now (traceScene) traces it. True where that trace is the one the
+   page would have made there (adoptTraceFrom); one that cannot be told so (a laser's gain settling, a mod's part) is drawn
+   under no bench's name, and its readings are not to be trusted */
+export const benchPose = () => project.elements.map(e => [e, Object.assign({}, e)]);
+export function traceBehind(rest, T, ms, list, was, read) {
+  if (!T) return false;
+  const now = new Map(benchPose()), put = q => { for (const [e, s] of q) { for (const k of Object.keys(e)) if (!(k in s)) delete e[k]; for (const k of Object.keys(s)) if (e[k] !== s[k]) e[k] = s[k]; } };
+  put(was);
+  try {
+    let sound = adoptTraceFrom(rest, T, ms, list);
+    if (!sound) {
+      statsCache.clear(); diffCache.clear(); binCache.clear();
+      lastTrace = surfsBack(T); lastTraceKey = null; setVSRC(sourcesFrom(list)); scatPics(lastTrace);
+    }
+    if (read) read(sound);
+    return sound;
+  } finally { put(now); }
 }
 /* light round loops through free space and the fibres: what the tips send out, carried from
    one pass of the trace to the next, and how many passes it has had */

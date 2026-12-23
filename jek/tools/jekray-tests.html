@@ -20162,6 +20162,30 @@ const TESTS = [
       J.sweepPause(); return ok ? 1 : 0;
     }),
   },
+  {
+    name: 'From the diffracted field to Rays while a sweep renders: the render stops, its bars go, and the words follow the light on show',
+    why: 'the page as a reader has it, the same lens swept in 24 steps, its field rendering: Rays chosen, and in the next frame no render runs, neither bar nor preview box is up and the Sweeps panel no longer says that the bench shows the field; the sweep still plays. The field chosen again, the render goes on from the steps it had. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until, raf }) => {
+      J.sweepPreview(0);
+      J.load({ format: 'jekray', version: 1, light: LM.field, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, rays: 7, width: 2, gauss: true, w0: 0.43, popModel: '2d', popN: 256 },
+        { type: 'lens', id: 'L', name: 'Lens', x: -10, y: 0, angle: 0, f: 40, length: 20, sweeps: { y: { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'ramp', steps: 24 } } },
+        { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] });
+      await J.settled(20000); D.getElementById('btnSweepsWin').click(); await wait(300);
+      const btn = () => D.querySelector('#swPlayList tr[data-k] button'), line = () => { const r = D.querySelector('#swPlayList .rt-swsub'); return r && !r.hidden ? r.textContent : ''; };
+      const at = re => { const m = re.exec(line()); return m ? +m[1] : 0; }, FULL = /(?:Full render|Rendering the field): step (\d+)/, note = () => { const n = D.getElementById('swPlayNote'); return n.hidden ? '' : n.textContent; };
+      const bars = () => [...D.querySelectorAll('.rt-activity, .rt-previewbox')].filter(e => !e.hidden && e.offsetParent).length;
+      btn().click(); await until(() => at(FULL) >= 6, 1200); const got = at(FULL), said0 = note(), bars0 = bars();
+      D.getElementById('btnLightRays').click(); await raf();
+      const off = { rendering: !!J.layers().rendering, bars: bars(), note: note(), line: line(), playing: J.renderedSteps ? D.querySelector('#swPlayList tr[data-k] button').title : '' };
+      await wait(500); D.getElementById('btnLightField').click(); await until(() => at(/step (\d+) of 24/)); const first = at(/step (\d+) of 24/), said1 = note();
+      J.sweepPause();
+      const ok = got >= 6 && /diffracted field/.test(said0) && bars0 > 0 && !off.rendering && !off.bars && !off.note && !/step \d/.test(off.line) && /Pause/i.test(off.playing) && first >= got - 1 && /diffracted field/.test(said1);
+      if (!ok) console.log('field left', JSON.stringify({ got, said0, bars0, off, first, said1 }));
+      return ok ? 1 : 0;
+    }),
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

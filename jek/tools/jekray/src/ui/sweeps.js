@@ -378,6 +378,16 @@ export function sweepBenchEdited() {
   // rendered for the steps it plays on, as if it had been played with the field on. Nothing rendered it otherwise, and
   // the page worked each step out as it came, dropped each for the next, and never showed one.
   { const want = fieldWanted(), on = want && fieldWantedWas === false; fieldWantedWas = want;
+    // The field no longer wanted while it renders (Rays or Gaussian beams chosen, nothing else showing it): the render
+    // stops, its bars go and the sweep plays on without it. The steps it finished are kept for when it is asked for again
+    if (!want && sweepJob) {
+      const job = sweepJob;
+      clearTimeout(sweepEditTimer);
+      job.quiet = true; barsDown(); job.cancel(); previewShow();
+      if (!job.layered) { for (const [el, path] of job.list) if (el.sweeps && el.sweeps[path]) playing.set(sweepKey(el, path), { id: el.id, path }); startLoop(); }
+      updateActivity(); syncPanel(); updateSweepButtons();
+      return;
+    }
     if (on && playing.size && !sweepJob && !fieldRendered) { clearTimeout(sweepEditTimer); sweepEditTimer = setTimeout(() => { if (playing.size && !sweepJob && !fieldRendered && fieldWanted()) sweepStepsChanged('field'); }, 350); return; } }
   if (!sweepJob && !(fieldRendered && fieldRendered.ref)) return;
   clearTimeout(sweepEditTimer);

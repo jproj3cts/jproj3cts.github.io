@@ -1505,6 +1505,7 @@ function renderAll(stale) {
     ctx.beginPath(); for (const [x0, y0, x1, y1] of guides) { ctx.moveTo(sx(x0), sy(y0)); ctx.lineTo(sx(x1), sy(y1)); } ctx.stroke(); ctx.restore();
   }
   if (!exporting) { hooks.exerciseDraw(ctx); drawMinimap(); drawSelection(); drawToolOverlay(); hooks.boxTurnDraw(ctx); hooks.exerciseTick(); }
+  if (!exporting) drawPortName();
   if (!figure) drawScaleBar();
   if (exporting && !thumbing && !figure) drawCredit();
 }
@@ -2103,15 +2104,34 @@ function drawFibreNodes(F, segs) {
     ctx.fillRect(X - 4.5, Y - 4.5, 9, 9); ctx.strokeRect(X - 4.5, Y - 4.5, 9, 9);
   }
 }
-/* the port under a point on screen, on this tab */
+/* the name of the port the pointer rests on, or that a link being drawn is held over, whatever the zoom: [id, port] */
+let hoverPort = null;
+export function setHoverPort(P) {
+  if ((P && P.join('#')) === (hoverPort && hoverPort.join('#'))) return;
+  hoverPort = P; requestRender();
+}
+export const hoverPortText = () => { const el = hoverPort && getEl(hoverPort[0]); return el && onTab(el) && hoverPort[1] < portsOf(el).length ? el.name + ': ' + portName(el, hoverPort[1]) : ''; };
+function drawPortName() {
+  const t = hoverPortText();
+  if (!t) return;
+  const Q = boxRenderPort(getEl(hoverPort[0]), hoverPort[1]), fs = 11;
+  ctx.save();
+  ctx.font = fs + 'px ' + getCss('--jek-mono'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(t).width + 10, x = clamp(sx(Q.x) + 12, 2, Math.max(2, W - w - 2)), y = clamp(sy(Q.y) - 26, 2, Math.max(2, H - 22));
+  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, 19, 3); else ctx.rect(x, y, w, 19);
+  ctx.fillStyle = 'rgba(28,31,33,0.94)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#f2ede2'; ctx.fillText(t, x + 5, y + 10);
+  ctx.restore();
+}
+/* the port under a point on screen, on this tab: the nearest, where two are in reach */
 export function portAt(px, py) {
-  const r = 8;
+  let best = null, bd = Infinity;
   for (const el of project.elements) {
     if (!onTab(el) || (el.type !== 'fcomp' && el.type !== 'fibre' && el.type !== 'pic' && el.type !== 'elec' && !ELEC.extra(el).length)) continue;   // ELEC hook
     const ps = portsOf(el), n = ps.length;
-    for (let i = 0; i < n; i++) { if (!hooks.boxPortVisible(el, i)) continue; const Q = boxRenderPort(el, i), r = ps[i].elec === 'io' ? 5 : 8; if (Math.hypot(sx(Q.x) - px, sy(Q.y) - py) <= r) return [el.id, i]; }
+    for (let i = 0; i < n; i++) { if (!hooks.boxPortVisible(el, i)) continue; const Q = boxRenderPort(el, i), r = ps[i].elec === 'io' ? 5 : 8; const d = Math.hypot(sx(Q.x) - px, sy(Q.y) - py); if (d <= r && d < bd) { bd = d; best = [el.id, i]; } }
   }
-  return null;
+  return best;
 }
 export function fibreAtPx(px, py) {
   let best = null, bd = 6;

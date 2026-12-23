@@ -18994,6 +18994,27 @@ const TESTS = [
     },
   },
   {
+    name: 'A port names itself under the pointer, on circuits, fibre and chip parts, however far out the view is',
+    why: 'at 0.75 px/mm a signal generator’s and a scope’s ports were unnamed dots and resting on one showed nothing (1 when each kind’s name is drawn, and gone when the pointer leaves)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), P = W.CanvasRenderingContext2D.prototype, was = P.fillText; let seen = [];
+      const frames = async () => { for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const rest = async (name, port) => { const [x, y] = J.portScreen(J.byName(name).id, port), r = cv.getBoundingClientRect(); seen = [];
+        cv.dispatchEvent(new W.PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', pointerId: 1, clientX: r.left + x, clientY: r.top + y })); await frames(); return seen.join('|'); };
+      try {
+        P.fillText = function (t) { seen.push(String(t)); return was.apply(this, arguments); };
+        J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 0.75 }, elements: [{ type: 'elec', kind: 'sig', name: 'G', x: -350, y: 0 }, { type: 'elec', kind: 'scope', name: 'O', x: 350, y: 0 }, { type: 'fcomp', kind: 'laser', name: 'FL', x: 0, y: 200 }, { type: 'pic', kind: 'gc', name: 'GC', x: 0, y: -100 }] });
+        J.select(null); await frames();
+        const a = await rest('O', 1), b = await rest('FL', 0), c = await rest('GC', 1); seen = [];
+        cv.dispatchEvent(new W.PointerEvent('pointerleave', { pointerType: 'mouse', pointerId: 1 })); await frames(); const gone = seen.join('|');
+        const ok = /O: ch2/.test(a) && /FL: out/.test(b) && /GC: fibre/.test(c) && !/GC: /.test(gone);
+        if (!ok) console.warn('port names', JSON.stringify([a, b, c, gone]));
+        return ok ? 1 : 0;
+      } finally { P.fillText = was; }
+    },
+  },
+  {
     name: 'The minimap draws each beam in its own colour',
     why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
     want: 1, tol: 0, unit: '',

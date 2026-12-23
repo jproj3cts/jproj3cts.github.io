@@ -85,6 +85,7 @@ function grinPanel(el) {
   const o = orderRow(el); if (o) panel.append(o);                                   // made to order: ask for a quote
 }
 
+const MASK_FUNCTIONS = 'Functions: sin, cos, tan, asin, acos, atan, atan2, exp, log, sqrt, abs, pow, min, max, floor, ceil, round, sign, hypot, mod, step (1 from 0 up), rect (1 within \u00b10.5), circ (1 up to 1), sinc, gauss (exp(\u2212x\u00b2)); ^ is a power, and ?: < > == && || work too.';
 function maskPanel(el) {
   if (el.grin) return grinPanel(el);
   panel.append(h('h3', null, 'Mask'));
@@ -104,13 +105,15 @@ function maskPanel(el) {
       err.textContent = '';
       checkpoint(); el[key] = v; el.preset = 'custom'; changed(true);
     });
-    return h('div', { class: 'rt-f wide' }, h('div', { class: 'rt-lab' }, h('label', { for: id }, label)), inp);
+    // (a long one on a line of its own, the panel's whole width)
+    return h('div', { class: 'rt-f wide' + (String(el[key]).length > 16 ? ' rt-formula' : ''), title: label + ': ' + el[key] }, h('div', { class: 'rt-lab' }, h('label', { for: id }, label)), inp);
   };
   rows.append(text('Amplitude, A(x, y)', 'amp'), text('Delay in waves, D(x, y)', 'delay'), param('Diameter (mm)', el, 'length', { wide: true }));
-  panel.append(rows, err);
+  panel.append(rows, err, helpLine('x runs along the mask and y out of the bench, in mm from its centre. A slit 0.2 mm wide: rect(x/0.2).',
+    ['r and theta are x and y in polar form, lambda is the wavelength in mm. ' + MASK_FUNCTIONS], 'note rt-units'));
   const me = maskFns(el);
   if (me.err) err.textContent = me.err;
-  panel.append(h('p', { style: 'margin-top:0.6rem' }, 'The mask multiplies the field by A\u00b7exp(\u22122\u03c0iD): A is the amplitude transmission (the intensity goes as A\u00b2), and D delays the light by D waves, so a positive D acts like extra glass. x runs along the mask in the bench plane, y out of it, r and theta are their polar form, all in mm from its centre, and lambda is the wavelength in mm. Functions: sin, cos, tan, asin, acos, atan, atan2, exp, log, sqrt, abs, pow, min, max, floor, ceil, round, sign, hypot, mod, step (1 from 0 up), rect (1 within \u00b10.5), circ (1 up to 1), sinc, gauss (exp(\u2212x\u00b2)); ^ is a power, and ?: < > == && || work too.'));
+  panel.append(h('p', { style: 'margin-top:0.6rem' }, 'The mask multiplies the field by A\u00b7exp(\u22122\u03c0iD): A is the amplitude transmission (the intensity goes as A\u00b2), and D delays the light by D waves, so a positive D acts like extra glass. x runs along the mask in the bench plane, y out of it, r and theta are their polar form, all in mm from its centre, and lambda is the wavelength in mm. ' + MASK_FUNCTIONS));
   panel.append(h('p', { style: 'margin-top:0.4rem' }, 'Rays take A and D where they cross, and bend by the slope of D, so a phase lens focuses them and a grating\u2019s slope steers them; the diffracted field takes the full function. A function that is round about the beam keeps it round; anything else makes it a 2D field.'));
 }
 

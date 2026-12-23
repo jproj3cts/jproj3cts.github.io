@@ -35,6 +35,7 @@ import { partAssumptions } from './plots.js';
 import { popSources } from '../engines/beam-tree.js';
 import { closeupOn, setCloseupOn } from '../engines/closeup.js';
 import { drawPop } from './heavy.js';
+import { playing, sweepJob } from './sweeps.js';
 import { drawCloseup } from './closeup.js';
 import { changed, drawMeasures, drawMinimap, fitView } from './actions.js';
 import { checkpoint } from './tabs.js';
@@ -67,7 +68,42 @@ function besidePanel(el) {
   // (one whose outline is its face alone, a mirror or a screen, is drawn with a body behind it: the circle round it)
   const b = worldBox(el), r = bodyOutline(el).length > 2 ? 0 : halfSize(el), x0 = sx(Math.min(b.x0, el.x - r)), x1 = sx(Math.max(b.x1, el.x + r)), by = Math.min(x1 + 12 - W, Math.max(0, x0 - 12));
   if (x1 > W && by > 0) { V().cx += by / V().scale; requestRender(); }
+  // (the bench narrower, its rail takes another row: with the Sweeps dock under it, up and down too)
+  if (!document.getElementById('sweepsDock').hidden) aboveDock([el]);
 }
+/* the Sweeps dock about to open under the bench, or to grow (ui/sweeps-window.js): once the bench has given up the room,
+   those of these parts that were in sight and are now under the dock are brought back by the least that shows them,
+   smaller only where what is left of the bench cannot hold them at their size; while a sweep plays, nothing moves.
+   'closing': the dock giving the room back, the bench made smaller for it is its own size again, if it was left so */
+let aboveIds = null, dockView = null;                            // { v, was, now }: the view before it was made smaller, and since
+export function showAboveDock(ids) { aboveIds = ids; }
+const viewAt = v => ({ cx: v.cx, cy: v.cy, scale: v.scale });
+function aboveDock(els, dock) {
+  if (!els.length || playing.size || sweepJob) return;
+  const v = V(), rail = document.getElementById('rail'), top = (rail && !rail.hidden ? rail.offsetHeight : 0) + 8, foot = H - 44;      // under the rail, over the tabs
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const el of els) {
+    const b = worldBox(el), r = bodyOutline(el).length > 2 ? 0 : halfSize(el);
+    x0 = Math.min(x0, b.x0, el.x - r); x1 = Math.max(x1, b.x1, el.x + r); y0 = Math.min(y0, b.y0, el.y - r); y1 = Math.max(y1, b.y1, el.y + r);
+  }
+  if (dock && sy(y0) <= foot) return;                            // in sight already
+  const was = viewAt(v), fit = Math.min(1, Math.max(60, foot - top) / ((y1 - y0) * v.scale || 1), (W - 24) / ((x1 - x0) * v.scale || 1));
+  if (fit < 1) {                                                 // about their middle, which stays where it was across the screen
+    const mx = (x0 + x1) / 2, at = sx(mx);
+    v.scale = Math.max(0.05, v.scale * fit); v.cx = mx - (at - W / 2) / v.scale;
+    if (!dockView) dockView = { v, was, now: null };
+  }
+  const by = Math.min(sy(y1) - top, Math.max(0, sy(y0) - foot));
+  if (by) v.cy -= by / v.scale;
+  const over = Math.max(sx(x1) + 12 - W, 0) || Math.min(sx(x0) - 12, 0);
+  if (over && fit < 1) v.cx += over / v.scale;
+  // clear of the minimap, in the corner over the tabs, where there is room beside it
+  const mini = document.getElementById('minimap'), mr = mini && !mini.hidden ? mini.getBoundingClientRect() : null, s = stage.getBoundingClientRect();
+  if (mr && by) { const l = sx(x1) + 12 - (mr.left - s.left); if (l > 0 && sy(y0) > mr.top - s.top && sx(x0) - l >= 12) v.cx += l / v.scale; }
+}
+/* a part being dragged in from its list (ui/rail.js), drawn where it would land; not on the bench till it is let go */
+let ghosts = [];
+export function showGhosts(els) { if (!els.length && !ghosts.length) return; ghosts = els; V3D.carry3(els); requestRender(); }
 let benchMid = 0, benchMidY = 0, benchMidView = null;   // where the bench's middle was on the page, and the view it showed, for resize
 export function resize() {
   const r = stage.getBoundingClientRect();
@@ -78,18 +114,26 @@ export function resize() {
   // (only a view already on the screen: one just opened, a file or a link, keeps the place it was saved with)
   const mid = r.left + r.width / 2, midY = r.top + r.height / 2;
   let v = null; try { v = V(); } catch (err) { /* no bench yet */ }
+  const smaller = dockView && dockView.v === v && ['cx', 'cy', 'scale'].every(k => dockView.now[k] === v[k]) ? dockView : dockView = null;
+  const under = Array.isArray(aboveIds) && !V3D.active() && r.height < H && v === benchMidView ? aboveIds.map(getEl).filter(e => e && onTab(e) && sx(e.x) >= 0 && sx(e.x) <= W && sy(e.y) >= 0 && sy(e.y) <= H) : [];
+  const closing = aboveIds === 'closing';
+  aboveIds = null;
   const el = besideId && !V3D.active() ? getEl(besideId) : null, inView = !!el && el === selected() && el.type !== 'draw' && onTab(el) && r.width < W && v === benchMidView && sx(el.x) >= 0 && sx(el.x) <= W;
   besideId = null;
   if (W > 0 && H > 0 && r.width > 0 && r.height > 0 && v && v === benchMidView && v.scale > 0) {
     if (mid !== benchMid) v.cx += (mid - benchMid) / v.scale;
     if (midY !== benchMidY) v.cy -= (midY - benchMidY) / v.scale;
+    if (smaller) { smaller.was.cx += (mid - benchMid) / smaller.was.scale; smaller.was.cy -= (midY - benchMidY) / smaller.was.scale; }
   }
+  if (closing) { if (smaller) Object.assign(v, smaller.was); dockView = null; }
   benchMid = mid; benchMidY = midY; benchMidView = v;
   const was = W;
   W = r.width; H = r.height;
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   resizedSinceDraw = true;
   if (inView) besidePanel(el);
+  aboveDock(under, true);
+  if (dockView) dockView.now = viewAt(v);
   // a window narrowed until none of the bench's parts is left in it (a wide window made a phone's width): the bench is
   // fitted to what there is now, and on a phone the part chosen is brought out from under its sheet
   if (was > 0 && W > 0 && W < was && v) {
@@ -1405,6 +1449,7 @@ function renderAll(stale) {
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle' && el.type !== 'link' && el.type !== 'stl' && !NET_3D.has(el.type)) drawLines(el);
   for (const el of els) if (el.type === 'source') draw(el);
   for (const el of els) if (el.type === 'draw' && el.layer === 'over') draw(el);
+  if (!exporting) for (const el of ghosts) draw(el);
   drawAssemblies();
   drawAssumed(els);
   if (!(figure && figure.labels === false)) drawLabels();

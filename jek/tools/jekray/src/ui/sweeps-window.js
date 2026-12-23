@@ -1,4 +1,6 @@
 import { h } from './dom.js';
+import { selected } from '../state/elements.js';
+import { showAboveDock } from './render.js';
 import { beginEdit, bindSync, endEdit, fid, numInput, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay, withRefs } from './panel.js';
 import {
   WAVES, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, pause, pauseAll, playAll, sweepBack, sweepEdited, sweepEta,
@@ -45,15 +47,24 @@ function swShow(tab) {
   swKeep({ tab });
 }
 
+/* the dock about to take room from the bench: the part whose sweep it opens at stays in sight above it, else the swept
+   parts, else the one selected (ui/render.js) */
+function swTakesRoom(focus) {
+  const swept = allSweeps().map(([el]) => el.id), one = selected();
+  showAboveDock(focus ? [focus.split('|')[0]] : swept.length ? [...new Set(swept)] : one ? [one.id] : []);
+}
+
 // the dock's height, within a quarter and four fifths of what holds it (the bench and the dock)
 function swHeight(px) {
   const dock = swDock(), col = dock.parentElement, room = col.getBoundingClientRect().height || window.innerHeight;
   const hgt = Math.round(Math.max(Math.min(140, room * 0.25), Math.min(px, room * 0.8)));
+  if (!dock.hidden && hgt > dock.getBoundingClientRect().height) swTakesRoom();
   dock.style.setProperty('--dock-h', hgt + 'px');
   return hgt;
 }
 function swFold(folded) {
   const dock = swDock(), b = document.getElementById('sweepsFold');
+  if (!dock.hidden) { if (folded) showAboveDock('closing'); else swTakesRoom(); }
   dock.classList.toggle('rt-folded', folded);
   b.setAttribute('aria-expanded', String(!folded));
   b.title = folded ? 'Open the sweeps out again' : 'Fold the sweeps down to their tabs';
@@ -71,6 +82,7 @@ export function openSweeps(tab, focus) {
   if (opening && phoneSheet()) { setPanelClosed(true); renderPanel(); }
   if (opening) { swFilled = new Set(); swSig = swSigNow(); dock.hidden = false; swHeight(P.h || 300); }
   if (dock.classList.contains('rt-folded')) swFold(false);
+  if (opening) swTakesRoom(focus);
   if (focus) { swFilled.delete('play'); swSig = swSigNow(); }
   swShow(tab);
   if (focus) {
@@ -88,6 +100,7 @@ export function closeSweeps() {
   const dock = swDock();
   if (dock.hidden) return;
   dock.hidden = true;
+  showAboveDock('closing');
   dock.dispatchEvent(new Event('close'));
 }
 export const sweepsOpen = () => !swDock().hidden;
@@ -111,7 +124,8 @@ export function sweepsListChanged() {
    and units its rows by it (a sweep not drawn in a panel yet: by its path) */
 export const SWEEP_LABELS = new Map();
 const swLabel = (el, path) => SWEEP_LABELS.get(sweepKey(el, path)) || paramLabel(path);
-const swUnit = (el, path) => (/\(([^()]+)\)\s*$/.exec(SWEEP_LABELS.get(sweepKey(el, path)) || '') || [])[1] || '';
+export const swUnit = (el, path) => { const l = SWEEP_LABELS.get(sweepKey(el, path)); return l ? (/\(([^()]+)\)\s*$/.exec(l) || [])[1] || '' : PLACE_UNIT[path] || ''; };
+const PLACE_UNIT = { x: 'mm', y: 'mm', z: 'mm', angle: '\u00b0', tip: '\u00b0', roll: '\u00b0' };      // (before its panel is drawn)
 
 /* Play: every swept setting a row of its own, the whole of its sweep: play, its From and To, its spread for a
    tolerance study (±), its Steps a cycle, waveform, rate and phase, a slider through its range, a clip of it and

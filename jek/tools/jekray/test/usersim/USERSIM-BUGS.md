@@ -796,7 +796,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: never let the refitted width fall below about a sample (a sample's own second moment, d²/12), and carry the slit's known edges as the stop does. A figure that is not finite should read "not resolved" and name the part.
 
 ## US-66: Searching Add for "slit" or "double slit" finds only Mask, not Stop, which has both
-- Status: open
+- Status: fixed in e938c98f
 - Kind: usability, medium (it sent C2S into the three faults above)
 - Area: ui/part-uses.js:31-32 (`mask: 'aperture slit double slit …'`, `stop:` has no slit)
 - Found: visits C2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -806,7 +806,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: add "slit double slit grating comb knife edge" to stop's words and take the slits off mask's.
 
 ## US-67: The mask's formula boxes give no units, no list of functions, and cut the formula short
-- Status: open
+- Status: fixed in 622fc498
 - Kind: usability, low
 - Area: ui/parts/mask.js (the amplitude and delay rows)
 - Found: visits C2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -901,7 +901,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: with US-51; clear `_csv` when a plot has nothing to draw.
 
 ## US-76: Exported plots: names that are not the plot's, and a picture of nothing
-- Status: open
+- Status: fixed in 63e816a6 (the irradiance, phase and polarisation maps’ export is US-74’s)
 - Kind: usability, low
 - Area: ui/plots.js:236-258, ui/panels.js:495-546
 - Found: visits G5S, D5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -921,7 +921,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the words for the plots that do use one wavelength (phase, wavefront).
 
 ## US-78: Profiles with two spots: one is shown, set at 0, and the plot does not say which; its title is printed over
-- Status: open
+- Status: fixed in 4bb51e53
 - Kind: usability, low
 - Area: ui/plots.js:560-590
 - Found: visits D5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -931,7 +931,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: name the arrival in the caption when more than one laser line lands; put the solid/dashed key under the plot.
 
 ## US-79: The irradiance, phase and polarisation maps open on the whole face, so a focus is a dot or nothing
-- Status: open
+- Status: fixed in b6702682 (under a quarter of the face across; kept to the light until the view is changed, and only growing while a sweep plays)
 - Kind: usability, medium (the opening bench's map is black)
 - Area: ui/plots.js:462-464 (range ±L, the face)
 - Found: visits C4E, G5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -952,7 +952,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: append the row only for a waveplate. The build could refuse `append(… : null)`; US-12 was the same fault.
 
 ## US-81: A scan of a diffracted-field measure with the bench in another light model says only "Nothing read there at any step"
-- Status: open
+- Status: fixed in a18e88ad (greyed in Scan, Optimise and Tolerance; scanning in the measure’s own model is still the owner’s choice)
 - Kind: usability, medium
 - Area: ui/tours.js:645
 - Found: visits D2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -962,7 +962,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: grey the families the light model cannot read, or say it before the scan runs. Scanning in the measure's own model would be better still: the owner's choice.
 
 ## US-82: The scan's plot stays, unmarked, after the bench is changed, and its axis has no unit
-- Status: open
+- Status: fixed in d1150d19
 - Kind: usability, low
 - Area: ui/tours.js:636-660; ui/optimise.js:410 (`sx = { kind: 'plain', title }`)
 - Found: visits D7S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -972,17 +972,20 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the bench's undo mark with the scan and say when it is behind; add the setting's unit to the title and the CSV heading.
 
 ## US-83: Nothing on the bench shows which light model it is in
-- Status: open
+- Status: open: the owner's choice, see Proposed. Nothing built
 - Kind: usability, medium
 - Area: page.html, ui/render.js:490
 - Found: visits D2S, G5S, C2S, D5S, C5E, D7S (looked in View, or found it through a grey tab's tip), 23 Dec 2026 at 8402c8fa; reproduced by a checker
 - What happens: the model decides every figure (opening bench RMS: 33.88 µm in Rays, 1.129 µm in Gaussian beams), and it is seen only by opening Settings.
 - Expected: the model named beside the view, one press from the other two.
 - Reproduce: open the page.
-- Proposed: a small three-way switch beside 2D / 3D. It changes the layout, so the owner decides.
+- Proposed: a three-way switch left of 2D / 3D and drawn as it is: Rays | Gaussian beams | Diffracted field, the one in use
+  marked. A press does what Settings › Light does, as one Undo step, and Settings keeps its three. It takes about 260 px,
+  so where the bench is narrower than about 600 px it would show the model in use alone and open the three. It changes the
+  layout, so the owner decides.
 
 ## US-84: A centroid's sign follows the screen's own axis, opposite to the bench's for a screen as it is added
-- Status: open
+- Status: fixed in e8608bd5 (the place on the bench, for a flat, upright screen)
 - Kind: usability, medium (gives the wrong sign of a magnification)
 - Area: parts/screen.js:13-15 (a new screen has angle 180), engines/screen-stats.js
 - Found: visits D2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1012,7 +1015,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: `firstOrder` returns null when no probe met a part that refracts or reflects.
 
 ## US-87: The grating's Readout gives its orders for the first wavelength only
-- Status: open
+- Status: fixed in 4c138391
 - Kind: usability, low
 - Area: ui/readouts.js:256
 - Found: visits D5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1022,7 +1025,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a row or a choice for each wavelength that lands on it.
 
 ## US-88: The Examples button looks like "save a picture"
-- Status: open
+- Status: fixed in 6b25bbe1 (another icon, and the word at 1700 px and wider)
 - Kind: usability, low
 - Area: page.html:270 (`data-icon="gallery"`, a picture in a frame, beside Save)
 - Found: visits D2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1034,7 +1037,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, F2N
 
 ## US-89: Add's window covers the bench it asks to be dragged on to
-- Status: open
+- Status: fixed in af549ecd (after a drop on the bench it stays closed, as after a click)
 - Kind: usability, low
 - Area: ui/rail.js (likely)
 - Found: visits D5S, C4E, C5E (each lost a first drop), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1074,6 +1077,26 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 
 - Reproduce: 
 - Proposed: 
+
+## US-93: The Sweeps panel, as it opens, covers the parts being swept
+- Status: fixed in a3d9e36b (in 2D; the 3D view has its own camera, which is left where it is)
+- Kind: usability, medium
+- Area: ui/sweeps-window.js, ui/render.js
+- Found: visits E4S, H1S, H4S, J5S, D3E, F7S, 23 Dec 2026, at 1024 × 700 to 1920 × 1080
+- What happens: the panel takes the lower part of the bench, and a part there, often the one swept, goes under it.
+- Expected: the swept part, or the selected one, stays in sight.
+- Reproduce: opening bench, sweep the lens's X, Sweeps › All sweeps….
+- Proposed: pan by the least that shows it, as US-24 does for a part's panel; zoom out only if the bench left cannot hold it.
+
+## US-94: A part dragged in from Add or a rail list lights the bench up as if a file were being dropped
+- Status: fixed in 8e8e7521
+- Kind: usability, medium
+- Area: ui/rail.js, ui/tours.js (the file drop's sign)
+- Found: visits B5E, D3E, 23 Dec 2026
+- What happens: "Drop a .zmx, .stl, .jekray or .jekpack file" over the whole bench, and nothing of where the part will go.
+- Expected: the part drawn where it will land, as a part being moved is; the sign for a file alone.
+- Reproduce: drag any tile from the Add window or a rail list over the bench.
+- Proposed: as expected.
 
 ## US-95: The light through a small iris is wrong, and a closed one lets some through
 - Status: open

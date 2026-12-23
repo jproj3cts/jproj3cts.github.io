@@ -334,6 +334,8 @@ const RAY_PLOTS = [
   ['angle', 'Arrival angle against position'],
   ['opl', 'Optical path against position'],
 ];
+/* a plot's file is named as the plot is in its list ("Spot diagram: across and up" is "Screen spot diagram") */
+const plotName = (el, list, view) => el.name + ' ' + (list.find(([v]) => v === view) || ['', view])[1].split(':')[0].replace(/^[A-Z](?=[a-z])/, a => a.toLowerCase());
 function rayPlots(el) {
   const st = screenStats(el);
   if (!RAY_PLOTS.some(([v]) => v === vs(el).rayView)) vs(el).rayView = 'power';
@@ -461,8 +463,8 @@ function drawAberPlot(cv, note, el) {
     text = 'RMS wavefront error at the screen (blue) and at each field’s best focus (red); 0.07 waves is the Maréchal criterion for diffraction-limited.';
   }
   const all = series.flatMap(S => S.pts).filter(q => isFinite(q[0]) && isFinite(q[1]));
-  plotCsv(cv, el.name + ' ' + view, ['x', 'y', 'field'], series.flatMap(S => S.pts.map(q => [q[0], q[1], S.H])));
   if (!all.length) { note.textContent = 'Nothing to show.'; return; }
+  plotCsv(cv, plotName(el, ABER_PLOTS, view), ['x', 'y', 'field'], series.flatMap(S => S.pts.map(q => [q[0], q[1], S.H])));
   let x0 = Math.min(...all.map(q => q[0])), x1 = Math.max(...all.map(q => q[0])), y0 = Math.min(...all.map(q => q[1])), y1 = Math.max(...all.map(q => q[1]));
   if (x1 - x0 < 1e-12) { const m = Math.abs(x0) * 0.1 + 1e-6; x0 -= m; x1 += m; }
   if (y1 - y0 < 1e-12) { const m = Math.abs(y0) * 0.1 + 1e-6; y0 -= m; y1 += m; }
@@ -525,8 +527,8 @@ function drawRayPlot(cv, note, el) {
     pts = all.map(t => [t.y, t.opl]); yl = 'optical path (mm)'; sy = { kind: 'len', title: 'optical path' };
   }
   pts = pts.filter(q => isFinite(q[0]) && isFinite(q[1]));
-  plotCsv(cv, el.name + ' ' + yl.replace(/ \(.*\)$/, ''), [xl, yl], pts);
   if (!pts.length) { note.textContent = 'That plot has nothing to show for these rays.'; return; }
+  plotCsv(cv, plotName(el, RAY_PLOTS, vs(el).rayView), [xl, yl], pts);
 
   const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -553,9 +555,9 @@ function drawRayPlot(cv, note, el) {
       : ' Every ray lands at the beam height: give a source a pattern across the beam (a cross, a grid or hexapolar rings, with the 3D view on) to spread them up and down.') : '');
 }
 
-/* a part's data saved from beside a plot's own PNG and CSV: the same small button, "Data" (its full words for a screen
-   reader, and in its tooltip) */
-const dataBtn = el => h('button', { class: 'rt-zb', type: 'button', 'data-short': 'Data', title: 'Export data (CSV): everything this part records, its rays, its plots and what it reads', onclick: () => exportScreen(el) }, 'Export data (CSV)');
+/* a part's data saved from beside a plot's own PNG and CSV: the same small button, in words that say it is not this
+   plot's numbers alone */
+const dataBtn = el => h('button', { class: 'rt-zb', type: 'button', title: 'Everything this ' + el.type + ' records in one file: its rays, its plots and what it reads. CSV, beside it, is this plot alone', onclick: () => exportScreen(el) }, 'All ' + el.type + ' data (CSV)');
 function screenPlots(el) {
   panel.append(propTable(el, [{ name: 'MTF quoted at', path: 'mtfFreq', unit: 'lp/mm' },
     { name: 'Focus model', choose: [['auto', 'Vector when steep'], ['on', 'Always vector'], ['off', 'Paraxial only']], get: () => el.vectorFocus, set: v => { el.vectorFocus = v; },

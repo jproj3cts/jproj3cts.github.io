@@ -3942,6 +3942,7 @@ const TESTS = [
         src({ name: 'HeNe', width: 10, rays: 15 }),
         bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }),
         screen({ name: 'Screen', x: 60 })]));
+      J.setView({ cy: -d.getElementById('stage').getBoundingClientRect().height / 4 / J.setView({}).scale });     // (the lens in the upper half, where the dock does not reach it)
       await frame(); await frame();
       // where the lens (at 0, 0) is drawn on the page, and the scale
       const at = () => { const v = J.setView({}), b = d.getElementById('stage').getBoundingClientRect(); return { x: b.left + b.width / 2 - v.cx * v.scale, y: b.top + b.height / 2 + v.cy * v.scale, s: v.scale, h: b.height }; };
@@ -3956,6 +3957,33 @@ const TESTS = [
       const same = (a, b) => Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 && a.s === b.s;
       const ok = p1.h < p0.h - 50 && p2.h < p1.h && same(p0, p1) && same(p0, p2) && same(p0, p3) && Math.abs(p3.h - p0.h) < 1;
       if (!ok) console.log('dock still', { p0, p1, p2, p3 });
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A swept part the Sweeps dock would cover is brought up above it, smaller only if the bench left cannot hold it, and nothing moves while a sweep plays',
+    why: 'the dock takes the lower half of a small window, and the part whose sweep it opens at lay under it: the view moves by the least that shows it, and a bench made smaller for it is its own size again when the dock closes',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), frames = async () => { for (let i = 0; i < 6; i++) await new Promise(r => W.requestAnimationFrame(r)); }, dlg = d.getElementById('sweepsDock');
+      d.getElementById('sweepsClose').click(); dlg.style.removeProperty('--dock-h'); await frames();
+      const stage = d.getElementById('stage'), H = stage.getBoundingClientRect().height;
+      // the lens 25 mm tall with its middle 90 px above the bench's foot, at a scale
+      const at = () => { const v = J.setView({}), b = stage.getBoundingClientRect(), y = b.height / 2 + v.cy * v.scale; return { top: y - 12.7 * v.scale, foot: y + 12.7 * v.scale, y, s: v.scale, h: b.height }; };
+      const put = async scale => {
+        J.load(bench('swabove', [src({ name: 'HeNe', width: 10, rays: 5 }), bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }), screen({ name: 'Screen', x: 60 })]));
+        J.setView({ cx: 0, cy: (H / 2 - 90) / scale, scale }); J.select(null); await frames(); return at();
+      };
+      const open = async () => { d.getElementById('btnSweepsWin').click(); await frames(); return at(); }, close = async () => { d.getElementById('sweepsClose').click(); await frames(); return at(); };
+      const a0 = await put(4), a1 = await open(); await close();
+      const pan = a1.h < a0.h - 100 && a1.s === 4 && a1.foot <= a1.h && a1.foot > a1.h - 60 && a1.top > 0;
+      const big = (H - 160) / 25.4, b0 = await put(big), b1 = await open(), b2 = await close();
+      const smaller = b1.s < b0.s && b1.foot <= b1.h && b1.top > 0 && Math.abs(b2.s - b0.s) < 1e-9 && Math.abs(b2.y - b0.y) < 1;
+      const c0 = await put(4); d.getElementById('swPlayAll').click(); await frames();
+      const c1 = await open(); d.getElementById('swPauseAll').click(); await close();
+      const still = c1.h < c0.h - 100 && Math.abs(c1.y - c0.y) < 1 && c1.s === c0.s;
+      const ok = pan && smaller && still;
+      if (!ok) console.log('above the dock', JSON.stringify({ H, a0, a1, b0, b1, b2, c0, c1 }));
       return ok ? 1 : 0;
     },
   },
@@ -17011,8 +17039,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A part’s readout tabs start with their own view: no name or place on them, its Data beside the plot’s PNG and CSV, its views a row of tabs',
-    why: 'a pulsed beam on a curved mirror. Its first tab has its Name and Position. Its Rays tab has neither, and the plot’s save group is PNG, CSV and Data (the part’s Export data, its full words kept). Its Diffraction tab has two settings as table rows (MTF quoted at, Focus model), six views as a row of tabs with one marked, and no Diffraction heading under the tab. Its Pulse tab reads a figure a row: Duration (FWHM) and Transform limit apart. 1 when all of that holds.',
+    name: 'A part’s readout tabs start with their own view: no name or place on them, all its data beside the plot’s PNG and CSV, its views a row of tabs',
+    why: 'a pulsed beam on a curved mirror. Its first tab has its Name and Position. Its Rays tab has neither, and the plot’s save group is PNG, CSV and All mirror data (CSV). Its Diffraction tab has two settings as table rows (MTF quoted at, Focus model), six views as a row of tabs with one marked, and no Diffraction heading under the tab. Its Pulse tab reads a figure a row: Duration (FWHM) and Transform limit apart. 1 when all of that holds.',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -17024,7 +17052,7 @@ const TESTS = [
       const first = heads().includes('Position') && labels().includes('Name');
       J.select('Cup', 'rays'); await wait(300);
       const save = [...doc.querySelectorAll('#panel .rt-save .rt-zb')];
-      const rays = !heads().includes('Position') && !labels().includes('Name') && save.map(b => b.dataset.short || b.textContent).join() === 'PNG,CSV,Data' && save[2].textContent === 'Export data (CSV)' && labels().includes('Plot');
+      const rays = !heads().includes('Position') && !labels().includes('Name') && save.map(b => b.textContent).join() === 'PNG,CSV,All mirror data (CSV)' && labels().includes('Plot');
       J.select('Cup', 'plots'); await wait(300);
       const views = [...doc.querySelectorAll('#panel .rt-views .rt-view')];
       const diff = views.length === 6 && views.filter(v => v.classList.contains('on')).length === 1 && labels().includes('MTF quoted at (lp/mm)') && labels().includes('Focus model') && !heads().includes('Diffraction') && !heads().includes('Position');
@@ -17183,12 +17211,64 @@ const TESTS = [
     },
   },
   {
+    name: 'A part dragged from its list is drawn where it would land, and the file drop\u2019s sign shows for a file alone',
+    why: 'dragging a part from Add or the rail lit the whole bench up with the words for dropping a file, and nothing showed where the part would go (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), stage = D.getElementById('stage'), cv = D.getElementById('bench'), frames = async () => { for (let i = 0; i < 4; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: -60, y: 0, angle: 180, length: 25 }] }); await frames();
+      const R = cv.getBoundingClientRect(), at = (x, y) => ({ clientX: R.left + R.width / 2 + x * 5, clientY: R.top + R.height / 2 - y * 5 });
+      const send = (to, type, dt, p) => to.dispatchEvent(new W.DragEvent(type, Object.assign({ bubbles: true, cancelable: true, dataTransfer: dt }, p)));
+      const shot = () => { const k = cv.width / R.width, q = at(40, -20); return cv.getContext('2d').getImageData((q.clientX - R.left - 20) * k, (q.clientY - R.top - 20) * k, 40 * k, 40 * k).data.join(); };
+      const bare = shot(), n = () => J.serialize().elements.length;
+      D.getElementById('btnAddPart').click();
+      const tile = D.querySelector('#picker [data-add="lens"]'), dt = new W.DataTransfer();
+      send(tile, 'dragstart', dt, {}); await frames();
+      send(stage, 'dragenter', dt, at(40, -20)); send(stage, 'dragover', dt, at(40, -20)); await frames();
+      const sign = stage.classList.contains('drop'), shown = shot() !== bare && n() === 1;
+      send(stage, 'dragleave', dt, {}); await frames();
+      const gone = shot() === bare;
+      send(stage, 'dragover', dt, at(40, -20)); send(stage, 'drop', dt, at(40, -20)); await frames();
+      const e = J.serialize().elements[1], landed = n() === 2 && e.type === 'lens' && e.x === 40 && e.y === -20;
+      const file = new W.DataTransfer(); file.items.add(new W.File(['x'], 'a.zmx'));
+      send(stage, 'dragenter', file, at(0, 0)); const forFile = stage.classList.contains('drop'); send(stage, 'dragleave', file, {});
+      J.select(null);
+      const ok = !sign && shown && gone && landed && forFile;
+      if (!ok) console.log('part dragged in', JSON.stringify({ sign, shown, gone, landed, forFile, e: e && [e.type, e.x, e.y] }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A tour\u2019s card holds its step\u2019s words and buttons, and nothing else',
     why: 'the offer of a free account, there on the last step alone, was put in as the word \u201cnull\u201d on every other: 1 when the first step\u2019s card has no such word',
     want: 1, tol: 0, unit: '',
     run: J => {
       J.tourStart('focus');
       try { const c = rigDoc().getElementById('coach'); return c && /Focus a laser beam/.test(c.textContent) && !/null/.test(c.textContent) ? 1 : 0; } finally { J.tourEnd(); }
+    },
+  },
+  {
+    name: 'Add\u2019s window is out of the way while a part is dragged from it, and back if nothing was put down',
+    why: 'the window lay over the bench its own words say to drag onto: a part let go over it was lost without a word (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), pick = D.getElementById('picker');
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [] });
+      D.getElementById('btnAddPart').click();
+      const tile = pick.querySelector('[data-add="lens"]'), dt = new W.DataTransfer(), under = () => W.getComputedStyle(pick).pointerEvents !== 'none';
+      const send = (to, type) => to.dispatchEvent(new W.DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: 700, clientY: 400 }));
+      const before = under();
+      send(tile, 'dragstart'); await wait(30);
+      const away = !under() && W.getComputedStyle(pick).opacity === '0';
+      send(tile, 'dragend'); await wait(30);
+      const back = under() && W.getComputedStyle(pick).opacity === '1';
+      send(tile, 'dragstart'); await wait(30); send(D.getElementById('stage'), 'drop'); await wait(30);
+      const shut = pick.hidden && J.serialize().elements.length === 1;
+      D.getElementById('btnAddPart').click(); await wait(30); const again = W.getComputedStyle(pick).opacity === '1'; D.getElementById('btnAddPart').click();
+      J.select(null);
+      const ok = before && away && back && shut && again;
+      if (!ok) console.log('add while dragging', JSON.stringify({ before, away, back, shut, again }));
+      return ok ? 1 : 0;
     },
   },
   {
@@ -17209,6 +17289,23 @@ const TESTS = [
     },
   },
   {
+    name: 'A grating\u2019s Readout gives its orders at each wavelength landing on it',
+    why: 'with 633 and 532 nm on a 600 lines/mm grating only the first was given; order 1 goes at asin(\u03bb/d): 22.32\u00b0 and 18.61\u00b0 (1 when both are read, and one wavelength is named once, under them)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const read = async lines => {
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -40, y: 0, width: 2, wavelength: 633, lines }, { type: 'grating', id: 'G', name: 'G', x: 0, y: 0, angle: 180, length: 20, lpmm: 600 }] });
+        J.select('G'); await new Promise(r => setTimeout(r, 150));
+        const box = rigDoc().querySelector('#panel [data-readout]'), t = [...box.querySelectorAll('dt')].map(d => d.textContent + ': ' + d.nextElementSibling.textContent).join('\n') + '\n' + box.querySelector('.note, p').textContent;
+        J.select(null); return t;
+      };
+      const two = await read([532]), one = await read([]);
+      const ok = /Order \+1 at 532 nm: 18\.61\u00b0/.test(two) && /Order \+1 at 633 nm: 22\.32\u00b0/.test(two) && /Order \+1: 22\.32\u00b0/.test(one) && /At 633 nm/.test(one);
+      if (!ok) console.log('grating orders', two, one);
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The tour\u2019s source is put where it can be seen, with its panel open beside the bench',
     why: 'the panel that opens as the source is added takes 330 px of the bench, and the tour put the source 90 mm left of the middle of what was left, off its edge: 1 when the source, 20 mm long, is inside the bench',
     want: 1, tol: 0, unit: '',
@@ -17222,6 +17319,24 @@ const TESTS = [
         if (!(x - 20 * v.scale > 0 && x < w)) console.log('tour source', x, w, v.scale);
         return D.getElementById('panel').style.display !== 'none' && x - 20 * v.scale > 0 && x < w ? 1 : 0;
       } finally { J.tourEnd(); }
+    },
+  },
+  {
+    name: 'A screen\u2019s Readout gives its centroid\u2019s place on the bench beside its distance along the screen',
+    why: 'light 1 mm above the axis on a screen as it is added (facing back along x) read a centroid of \u22121 mm, the screen\u2019s own axis running the other way: an inverted image could be taken for an upright one (1 when both are given)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const read = async (sy, scr) => {
+        J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -40, y: sy, width: 2 }, Object.assign({ type: 'screen', id: 'C', name: 'C', x: 25, y: 0, angle: 180, length: 25 }, scr)] });
+        J.select('C'); await new Promise(r => setTimeout(r, 150));
+        const dl = [...rigDoc().querySelectorAll('#panel [data-readout] dt')], of = t => { const d = dl.find(x => x.textContent === t); return d ? d.nextElementSibling.textContent : null; };
+        J.select(null); return [of('Centroid'), of('Centroid on the bench')];
+      };
+      const a = await read(1, {}), b = await read(-2, { y: 3, angle: 135, length: 40 }), c = await read(1, { tip: 10 });
+      // (at 135\u00b0 the face runs along (\u22121, \u22121): the beam at y = \u22122 meets it at x = 20)
+      const ok = a[0] === '-1 mm' && a[1] === 'X 25, Y 1 mm' && b[1] === 'X 20, Y -2 mm' && c[1] === null;
+      if (!ok) console.log('centroid on the bench', JSON.stringify([a, b, c]));
+      return ok ? 1 : 0;
     },
   },
   {
@@ -17246,6 +17361,29 @@ const TESTS = [
     },
   },
   {
+    name: 'A plot’s file is named as the plot is in its list, and an empty plot saves neither numbers nor a picture',
+    why: 'a screen’s Rays tab: the spot diagram’s numbers were saved as “Screen up”, the ray fan’s as “Screen position from centroid”; with no light, CSV refused and PNG saved a blank picture (1 when both are put right)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), P = () => doc.querySelector('#panel');
+      const load = off => { J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -40, y: off, width: 2, rays: 9 }, { type: 'screen', id: 'C', name: 'Cam', x: 25, y: 0, angle: 180, length: 10 }] }); J.select('Cam', 'rays'); };
+      load(0); await wait(200);
+      const got = {};
+      for (const v of ['spot', 'power', 'fan', 'opl']) {
+        const s = [...P().querySelectorAll('select')].find(x => [...x.options].some(o => o.value === 'fan'));
+        s.value = v; s.dispatchEvent(new (doc.defaultView.Event)('change')); await wait(60);
+        got[v] = P().querySelector('canvas')._csv.name;
+      }
+      load(60); await wait(200);
+      const png = [...P().querySelectorAll('.rt-save button')].find(b => b.textContent === 'PNG'), W = doc.defaultView, C = W.HTMLCanvasElement.prototype, was = C.toBlob;
+      let drawn = 0; C.toBlob = function () { drawn++; };
+      try { png.click(); await wait(60); } finally { C.toBlob = was; }
+      const ok = got.spot === 'Cam spot diagram' && got.power === 'Cam power of each ray against position' && got.fan === 'Cam ray fan' && got.opl === 'Cam optical path against position' && drawn === 0;
+      if (!ok) console.log('plot names', JSON.stringify(got), drawn);
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Undo after another bench is opened brings back the bench there was: its name, light, settings and view',
     why: 'Undo put back the parts alone, under the opened bench\u2019s name, light model and view; now everything the bench had, and Redo the opened one again (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -17267,6 +17405,30 @@ const TESTS = [
     },
   },
   {
+    name: 'A screen\u2019s Profiles says whose spot it is when two lasers land, and which line is which, under the plot',
+    why: 'spots of 633 and 532 nm at 3.6 and \u22123.8 mm: the stronger one\u2019s curve, set at 0, was not named, and the key to its two lines was printed over the axis\u2019s title (1 when the line under the plot says both, and one laser alone is not named)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), P = () => doc.querySelector('#panel');
+      const S = (id, y, wavelength, power) => ({ type: 'source', id, name: id, x: -40, y, wavelength, gauss: true, w0: 0.4, power, popModel: '2d' });
+      const read = async srcs => {
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: true }, elements: [...srcs, { type: 'screen', id: 'C', name: 'Cam', x: 25, y: 0, angle: 180, length: 25 }] }); J.select('Cam', 'plots');
+        let note = null;
+        for (let i = 0; i < 100; i++) {
+          const v = [...P().querySelectorAll('.rt-view')].find(b => b.textContent === 'Profiles'); if (v && !v.classList.contains('on')) v.click();
+          await wait(100);
+          note = P().querySelector('[data-curves]'); const cv = P().querySelector('canvas'); if (cv && cv._csv && /profile/.test(cv._csv.name) && !P().querySelector('canvas').style.opacity.startsWith('0')) break;
+        }
+        return note ? note.textContent : null;
+      };
+      const two = await read([S('Red', 3.6, 633, 2), S('Green', -3.8, 532, 1)]), one = await read([S('Red', 3.6, 633, 2)]);
+      const ok = /Solid: in the bench plane\. Dashed: out of it\./.test(two) && /Red, 633 nm/.test(two) && /0 is its brightest point/.test(two) && /^Solid/.test(one) && !/Red/.test(one);
+      if (!ok) console.log('profile words', two, '|', one);
+      J.select(null);
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A button of the parts rail dragged onto the bench opens its list, which stays open',
     why: 'dragging the Lenses button onto the bench did nothing at all: now its list opens to pick or drag the lens from, and the click the browser sends as the button is let go over the bench does not close it (1 when both hold and no part was added)',
     want: 1, tol: 0, unit: '',
@@ -17278,6 +17440,28 @@ const TESTS = [
       const fly = D.querySelector('.rt-flyout'), open = !fly.hidden && !!fly.querySelector('[data-add="lens"]');
       D.body.click();
       return open && fly.hidden && J.serialize().elements.length === n ? 1 : 0;
+    },
+  },
+  {
+    name: 'A screen\u2019s map opens on the light when that is a small part of the face, with the whole face a press away',
+    why: 'a focus of tens of micrometres on a 25 mm face was one pixel of the map, or none. It opens on the rectangle the field was worked out over; Whole face shows all 25 mm, Reset the light again; a beam that fills a good part of the face opens on the whole of it (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), P = () => doc.querySelector('#panel');
+      const btn = t => [...P().querySelectorAll('.rt-zoom button')].find(b => b.textContent === t);
+      // how much of the map's window is lit: its pixels brighter than a fifth of white
+      const lit = () => { const cv = P().querySelector('canvas'), A = cv._area, d = cv.width / (cv.clientWidth || 280), im = cv.getContext('2d').getImageData(A.l * d, A.t * d, A.w * d, A.h * d).data; let n = 0; for (let i = 0; i < im.length; i += 4) if (im[i] > 60) n++; return n / (im.length / 4); };
+      const open = async (w0, f) => {
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: true }, elements: [{ type: 'source', id: 'S', name: 'S', x: -40, y: 0, wavelength: 633, gauss: true, w0 }, ...(f ? [bk7Lens({ id: 'L', x: 0 })] : []), { type: 'screen', id: 'C', name: 'Cam', x: 50, y: 0, angle: 180, length: 25 }] }); J.select('Cam', 'plots');
+        for (let i = 0; i < 100; i++) { await wait(100); const v = [...P().querySelectorAll('.rt-view')].find(b => b.textContent === 'Irradiance'); if (v && !v.classList.contains('on')) v.click(); const cv = P().querySelector('canvas'); if (cv && cv._csv && !cv.style.opacity.startsWith('0')) break; }
+      };
+      await open(1, 50);
+      const a = lit(); btn('Whole face').click(); await wait(80); const b = lit(); btn('Reset').click(); await wait(80); const c = lit();
+      await open(5, 0); const wide = lit(); btn('Whole face').click(); await wait(80); const wide2 = lit();
+      const ok = a > 0.02 && b < 0.002 && c === a && wide === wide2 && wide > 0.05;
+      if (!ok) console.log('map framed', JSON.stringify({ a, b, c, wide, wide2 }));
+      J.select(null);
+      return ok ? 1 : 0;
     },
   },
   {
@@ -17302,6 +17486,31 @@ const TESTS = [
     },
   },
   {
+    name: 'What the bench\u2019s light model does not give is greyed in Scan\u2019s measures, and says which model to choose',
+    why: 'a scan of a diffracted-field measure in Rays read nothing at any step and did not say why. In Rays, Gaussian beam and Diffracted field are greyed with the model to choose, and a press leaves the measure as it was; in Gaussian beams the wavefront\u2019s spread cannot be picked; in the Diffracted field its measures can, the lists following the light as it is changed (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id);
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -40, y: 0, width: 2, rays: 9, gauss: true, w0: 1 }, { type: 'screen', id: 'C', name: 'Cam', x: 50, y: 0, angle: 180, length: 25, sweeps: { y: { min: -2, max: 2, freq: 0.5, phase: 0, wave: 'sine' } } }] });
+      $('btnScan').click(); await wait(200);
+      const tab = t => [...$('scanFam').children].find(b => b.textContent === t), off = t => tab(t).classList.contains('empty'), opt = k => [...$('scanMetric').options].find(o => o.value === k);
+      const rays = off('Gaussian beam') && off('Diffracted field') && !off('Rays') && tab('Diffracted field').title === 'The bench is in Rays: choose Settings \u203a Diffracted field' && !opt('wfRMS').disabled;
+      const was = $('scanMetric').value; tab('Diffracted field').click(); await wait(30);
+      const kept = $('scanMetric').value === was && was && tab('Rays').classList.contains('on');
+      $('btnLightEnv').click(); await wait(200);
+      const gauss = !off('Gaussian beam') && off('Diffracted field') && opt('wfRMS').disabled && opt('wfPV').disabled && !opt('rms').disabled;
+      $('btnLightField').click(); await wait(300);
+      tab('Diffracted field').click(); await wait(30);
+      const field = !off('Diffracted field') && !!opt('fw') && !opt('fw').disabled;
+      $('btnLightRays').click(); await wait(200);
+      const back = tab('Rays').classList.contains('on') && !!$('scanMetric').value && !opt($('scanMetric').value).disabled;
+      $('sweepsClose').click(); await wait(50);
+      const ok = rays && kept && gauss && field && back;
+      if (!ok) console.log('measures of the light', JSON.stringify({ rays, kept, gauss, field, back }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The shortcuts window opens at its top',
     why: 'the browser scrolled it to the first thing that takes the focus, a link at its foot, so it opened at its very end: 1 when it is longer than its window and starts at the top, from the menu and by the ? key',
     want: 1, tol: 0, unit: '',
@@ -17310,6 +17519,28 @@ const TESTS = [
       D.getElementById('btnHelp').click(); const a = top(); dlg.close();
       D.body.dispatchEvent(new (rigWin().KeyboardEvent)('keydown', { key: '?', bubbles: true })); const b = top(); dlg.close();
       return a && b ? 1 : 0;
+    },
+  },
+  {
+    name: 'A scan\u2019s plot says when the bench has been changed since, and its setting has its unit',
+    why: 'three polarisers, the last one\u2019s axis scanned; with the middle one deleted the plot and its words stayed as they were, unmarked. Marked once the bench is changed, not when the scanned setting is moved, and unmarked by Undo; the axis under the plot and the CSV\u2019s heading say degrees (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), said = () => $('scanResult').textContent, old = () => /^Of the bench as it was before it was changed/.test(said()) && $('scanPlot').style.opacity !== '';
+      const pol = (id, x, axis, more) => Object.assign({ type: 'polariser', id, name: id, x, y: 0, axis, length: 20 }, more);
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, gauss: true, w0: 1 }, pol('P1', -40, 0), pol('P2', -20, 45), pol('P3', 0, 90, { sweeps: { axis: { min: 0, max: 180, freq: 0.5, phase: 0, wave: 'sine' } } }), { type: 'screen', id: 'C', name: 'Cam', x: 50, y: 0, angle: 180, length: 25 }] });
+      J.select('P3'); await wait(100); J.select(null);
+      $('btnScan').click(); await wait(100);
+      $('scanMetric').value = 'power'; $('scanRun').click();
+      for (let i = 0; i < 400 && !/steps of/.test(said()); i++) await wait(20);
+      const fresh = /^\d+ steps/.test(said()) && !old(), csv = $('scanPlot')._csv.cols[0] === 'P3_axis_deg' && $('scanPlot')._pick($('scanPlot')._area.l + 5).startsWith('P3: axis 0\u00b0 ');
+      J.setParam('P3', 'axis', 30); await wait(200); const moved = !old();
+      J.select('P2'); await wait(60); [...d.querySelectorAll('#panel button')].find(b => b.textContent === 'Delete').click(); await wait(250); const gone = old();
+      $('btnUndo').click(); await wait(300); const undone = !old();
+      $('sweepsClose').click(); await wait(50);
+      const ok = fresh && csv && moved && gone && undone;
+      if (!ok) console.log('scan of another bench', JSON.stringify({ fresh, csv, cols: $('scanPlot')._csv && $('scanPlot')._csv.cols, moved, gone, undone, said: said() }));
+      return ok ? 1 : 0;
     },
   },
   {

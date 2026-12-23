@@ -7,9 +7,9 @@ import { V, normMat, project, selectOne, setFuture, setHistory, typeLabel } from
 import { getEl, lightMode, selected } from '../state/elements.js';
 import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, zOf } from '../engines/trace.js';
-import { W, requestRender, selection, stage } from './render.js';
+import { W, requestRender, selection, stage, sx, sy } from './render.js';
 import { drag, snapVal } from './pointer.js';
-import { allSweeps, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.js';
+import { allSweeps, isPlaying, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.js';
 import { scatterAheadStop } from './scatter.js';
 import { V3D } from './view3d.js';
 import {
@@ -80,6 +80,8 @@ function tourMirrors(e) {
   }
   return { from, direct };
 }
+/* the tour's mirrors' places being swept: [part, path] */
+const tourSwept = () => tourEls('mirror').flatMap(e => ['x', 'y'].filter(p => e.sweeps && e.sweeps[p]).map(p => [e, p]));
 export const TOURS = {
   focus: { title: 'Focus a laser beam', tab: 'Tour: focus', steps: [
     { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends a collimated beam to the right. (<b>Add</b>, at the bar\u2019s left, lists every part.)', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
@@ -99,7 +101,10 @@ export const TOURS = {
     { text: 'Light from both arms now meets again at the splitter. Add a <b>Screen</b> on the splitter’s fourth side, the output port, and turn it to face the splitter (its Angle is the way it faces).', target: 'screen',
       // (both arms' light, and none that has not been to a mirror: not a screen standing in one arm, or before the splitter)
       done: () => tourEls('screen').some(e => { const L = tourMirrors(e); return L.from.size >= 2 && !L.direct; }) },
-    { text: 'Click the screen: its plot shows the two beams interfering. Now click one mirror, press the <b>\u223f</b> beside its X or Y in the panel and then Play, and watch the output rise and fall.', final: true }] },
+    { text: 'The light from the two mirrors interferes on the screen. Click the mirror in the straight-through beam and press the <b>\u223f</b> beside its <b>X</b> in the panel, to sweep it.', done: () => tourSwept().length > 0 },
+    { text: 'Press <b>\u25b6</b> at its row in the Sweeps panel, then click the screen and watch <b>Interference</b> in its Readout. The mirror moves by one wavelength, and the screen goes bright and dark twice. Pause it when you have seen enough.',
+      done: () => { const on = tourSwept().some(([e, p]) => isPlaying(e, p)); if (on) tour.played = true; return !on && !!tour.played; } },
+    { text: 'That\u2019s a Michelson interferometer. Try it with another wavelength (click the source), or sweep the other mirror along its own beam.', final: true }] },
   periscope: { title: 'Build a periscope in 3D', tab: 'Tour: periscope', steps: [
     { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
     { text: 'Click <b>3D</b> at the bench\u2019s bottom right to see the bench in three dimensions (a bench opens in 2D, the view from above; 3D, beside it, stays for the visit once chosen). Right-drag to turn the view, scroll to zoom.', done: () => V3D.active() },
@@ -121,6 +126,14 @@ function tourSet(type, dx, dy, props) {
   changed(true);
 }
 export let tour = null;
+/* the sweep a tour has a setting asked for start with, in place of the usual one (ui/sweeps.js sweepDefault): the
+   Michelson's mirrors by one wavelength in all, slowly and in steps small enough to see each fringe pass. The usual
+   \u00b110 mm goes by thousands of fringes at a step (null: the usual) */
+export function tourSweep(el, path) {
+  if (!tour || tour.name !== 'michelson' || el.type !== 'mirror' || el.bench !== tour.bench || (path !== 'x' && path !== 'y')) return null;
+  const s0 = tourEls('source')[0], half = (s0 ? s0.wavelength : 632.8) * 1e-6 / 2, v = getPath(el, path);
+  return { min: +(v - half).toFixed(6), max: +(v + half).toFixed(6), freq: 0.1, steps: 120 };
+}
 /* put the newest element of a type where the tour wants it, relative to the middle of the view
    (y up the bench); done once per step */
 function tourPlace(type, dx, dy) {
@@ -194,6 +207,33 @@ function tourShow() {
   for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse');
   const tg = st.target && tourTarget(st.target);
   if (tg) tg.classList.add('rt-pulse');
+  tourCardPlace(c);
+}
+/* the card in the bench's top left corner, or, where it would lie over a part of the tour's bench, in the first corner
+   where it lies over none. Over some in every corner (the last step's, tall, on a small window): across the foot of the
+   bench, and the view moved so that the parts are in the room above it */
+function tourCardPlace(c) {
+  if (!c) return;
+  tour.h = stage.clientHeight;
+  const at = ['', 'rt-coach-tr', 'rt-coach-bl', 'rt-coach-br'];
+  c.classList.remove(...at.slice(1), 'rt-coach-wide');
+  const parts = project.elements.filter(onTab);
+  if (phoneSheet() || V3D.active() || !parts.length) return;
+  const S = stage.getBoundingClientRect(), PAD = 20;                  // (px: a part's middle is not its edge)
+  for (const k of at) {
+    if (k) c.classList.add(k);
+    const r = c.getBoundingClientRect();
+    if (!parts.some(e => { const x = sx(e.x) + S.left, y = sy(e.y) + S.top; return x > r.left - PAD && x < r.right + PAD && y > r.top - PAD && y < r.bottom + PAD; })) return;
+    if (k) c.classList.remove(k);
+  }
+  const top = c.getBoundingClientRect().top - S.top;                  // (at the top left still: under the parts bar)
+  c.classList.add('rt-coach-wide');
+  const foot = c.getBoundingClientRect().top - S.top, xs = parts.map(e => e.x), ys = parts.map(e => e.y), v = V(), EDGE = 18;      // (mm round their middles)
+  const x0 = Math.min(...xs) - EDGE, x1 = Math.max(...xs) + EDGE, y0 = Math.min(...ys) - EDGE, y1 = Math.max(...ys) + EDGE;
+  if (foot - top < 80) return;
+  v.scale = Math.min(v.scale, W / (x1 - x0), (foot - top) / (y1 - y0));
+  v.cx = (x0 + x1) / 2; v.cy = (y0 + y1) / 2 + ((top + foot) / 2 - (sy(v.cy))) / v.scale;
+  requestRender();
 }
 export function tourTick() {
   if (!tour) return;
@@ -201,6 +241,7 @@ export function tourTick() {
   if (!project.benches.some(b => b.id === tour.bench)) { endTour(); return; }
   if (project.tab !== tour.bench) return;
   const st = tour.T.steps[tour.i];
+  if (tour.h !== stage.clientHeight) tourCardPlace(document.getElementById('coach'));       // (the Sweeps panel opened under the bench)
   if (st.final) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); return; }
   const tg = st.target && tourTarget(st.target);           // the palette may have moved it into More
   if (tg && !tg.classList.contains('rt-pulse')) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); tg.classList.add('rt-pulse'); }

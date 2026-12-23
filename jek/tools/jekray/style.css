@@ -1200,6 +1200,10 @@
   .rt-subform .rt-error { margin: 0 !important; font-size: 0.8rem; }
   .rt-subsmall { font-size: 0.78rem; color: var(--jek-ink-soft); }
   .rt-welcome.rt-coach { top: calc(var(--rt-top) + 0.6rem); bottom: auto; width: min(24rem, calc(100% - 1.6rem)); }
+  /* (moved from the top left where it would cover a part of the tour's bench: ui/tours.js tourCardPlace) */
+  .rt-welcome.rt-coach-tr, .rt-welcome.rt-coach-br { left: auto; right: 0.8rem; }
+  .rt-welcome.rt-coach-bl, .rt-welcome.rt-coach-br { top: auto; bottom: 2.8rem; }
+  .rt-welcome.rt-coach-wide { top: auto; bottom: 2.8rem; right: 0.8rem; width: auto; max-width: 52rem; }
   .rt-coach p { margin: 0 0 0.65rem; font-size: 0.875rem; line-height: 1.5; color: var(--jek-ink); }
   .rt-coachhead { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; padding-right: 1.8rem; }
   @media (pointer: coarse) { .rt-coachhead { padding-right: 2.6rem; } }

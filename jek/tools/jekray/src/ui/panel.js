@@ -1,4 +1,5 @@
 import { hooks } from '../core/hooks.js';
+import { tourSweep } from './tours.js';
 import { BEAM_Z, TEST_MODE } from '../core/constants.js';
 import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
@@ -265,7 +266,7 @@ function paramBits(label, el, path, opts, id) {
   const tip = sw ? 'Edit the sweep of ' + name + ' (in the Sweeps panel under the bench)' : 'Sweep ' + name + ' over a range';
   const sweepIt = () => {
     const e = getEl(el.id) || el, S = e.sweeps || (e.sweeps = {});
-    if (!S[path]) { checkpoint(); S[path] = sweepDefault(path, getPath(e, path)); changed(true); }
+    if (!S[path]) { checkpoint(); S[path] = Object.assign(sweepDefault(path, getPath(e, path)), tourSweep(e, path)); changed(true); }
     openSweeps('play', key);
   };
   const toggle = opts.noSweep ? null : h('button', {

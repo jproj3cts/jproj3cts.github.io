@@ -3,8 +3,32 @@
 What the simulated users build in a campaign, in order. The answers are worked out here before anyone looks at the
 program; a tester is given the task without its answer. Draft of 23 Dec 2026, for the owner to change.
 
-Who: S student, E expert in a hurry, D ditherer (undoes, redoes, changes their mind). Account: – signed out, F free, P Pro
+The main question is what JEKray is like to use (owner, 23 Dec 2026). The physics tasks are there to give people real
+work to do; whether the answer came out is half of each visit, how it felt to get there is the other half.
+
+Who: N newcomer with little optics, S student, E expert in a hurry, D ditherer (undoes, redoes, changes their mind). Account: – signed out, F free, P Pro
 (a stand-in API on this machine; never the real one). Screen sizes go round 1400x900, 1920x1080 and 1280x720.
+
+## What every visit measures
+
+- **Effort**: actions taken against the fewest that would do it; wrong turns, repeated tries, undos, time spent looking.
+- **Each stumble as it happens**: what they looked for, where they looked first, what they thought a label or icon meant.
+- **At the end**, 1 to 7 with a reason: easy to start, easy to find things, clear what the program was doing, trust in
+  the numbers, would use it again. Then the one thing they would change, and the one thing they would keep.
+- The scores are a simulated user's: good for comparing tasks, and before with after, and no measure of real people.
+
+## 0. Usability first
+
+| | Task | What it shows | Who | Acct |
+|---|---|---|---|---|
+| 0.1 | No instructions: "you have heard of JEKray; find out what it is and make something" | the first five minutes | N, S, E | – |
+| 0.2 | Find twelve things without searching: turn a part, change the light's colour, read a power, hide the names… | whether things are where people look | N, S, E | – |
+| 0.3 | Open an example they did not make; say what it does, then change one thing and predict the result | whether a bench can be read | N, S | – |
+| 0.4 | Line up a beam through two mirrors and two irises by hand, no typed numbers | dragging, turning, snapping | S, E | – |
+| 0.5 | The same bench built twice in one visit | what is learnt, and what stays slow | S, E | – |
+| 0.6 | Make mistakes on purpose: delete the laser, block the beam, turn a mirror away; get back | whether the program says what is wrong | N, D | – |
+| 0.7 | A figure for a lecture slide: tidy layout, names, colours, a picture | the finishing work | S | F |
+| 0.8 | Build a three-part bench in 3D alone | moving, looking and placing in 3D | S, E | – |
 
 ## 1. First hour with the program (the paths everyone takes)
 
@@ -85,7 +109,7 @@ Who: S student, E expert in a hurry, D ditherer (undoes, redoes, changes their m
 | 6.1 | Optics designer: a 100 mm achromat, optimised, put on the bench | 486 and 656 nm focus together; the bench agrees | E | P |
 | 6.2 | JEKfilm: a quarter wave of MgF₂ on BK7 at 550 nm, used on a lens | 4.24% down to 1.27%; the lens passes more light | S | F |
 
-49 tasks. Left out: JEKion, JEKcad, JEKsuite's own pages and the RF tools; part packs and Boxes (experimental); real sign-in, payment and email.
+57 tasks, 66 visits (tasks 0.1 to 0.8 are done by each person named). Left out: JEKion, JEKcad, JEKsuite's own pages and the RF tools; part packs and Boxes (experimental); real sign-in, payment and email.
 
 # How a campaign runs
 
@@ -94,12 +118,18 @@ Who: S student, E expert in a hurry, D ditherer (undoes, redoes, changes their m
 - **Lead**: gives out the tasks, merges, keeps the ledger (`USERSIM-BUGS.md`) and writes the morning report.
 - **Testers**: `run.mjs`, one a task, on a frozen build. They see only the screen.
 - **Checkers**: reproduce each note before it is a bug. Not the agent that found it, nor the one that will fix it.
+- **Usability reviewer**: reads across the visits and not one at a time. The same stumble by two people, or in two tasks,
+  is a finding whatever each called it. Ranks by how many met it and what it cost them.
 - **Fixers**: one bug or one group of related bugs each, in a worktree of its own. A test that fails first, then the fix.
 - **After each batch**: rebuild, the full suite, then the tester's own steps again on the new build. A fix that breaks
   something is taken out, not patched over.
-- **Fixed without asking**: faults with one plainly right behaviour, wrong words, controls hidden or cut off.
+- **Fixed without asking**: faults, wrong words, controls hidden or cut off, and usability changes to one control, panel
+  or message where the evidence is two visits or more. Each usability change is a commit of its own, with pictures of
+  before and after, so that any one can be dropped; the task it came from is done again by someone new, and the change
+  stays only if the effort falls.
 - **Left for the owner**: a change to the physics where the ledger's evidence is not conclusive, to what is free or Pro,
-  to a layout or a way of working, and anything that would need a shortcut the Modelling rule forbids. Each is written up
-  with a proposal.
+  to
+  the layout as a whole or how the program is worked, and anything that would need a shortcut the Modelling rule forbids. Each is
+  written up with a proposal and its evidence.
 - **Second pass**: tasks whose area was changed are done again by a different person from the list.
 - **Stops**: at the budget, when a whole batch finds nothing new, or if the suite cannot be got green.

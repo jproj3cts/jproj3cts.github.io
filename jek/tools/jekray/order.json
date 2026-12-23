@@ -195,6 +195,7 @@
   "ui/plots.js",
   "ui/scatter.js",
   "ui/panel-cavity.js",
+  "ui/light-switch.js",
   "engines/field.js",
   "engines/cavity.js",
   "engines/polarisation.js",

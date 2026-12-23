@@ -395,7 +395,7 @@ export function showBenchSettings() {
   infoDialog('Bench settings', nodes);
 }
 /* Settings' light model (one of three) and the fading by power */
-const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightEnv', 'gauss'], ['btnLightField', 'field']];
+export const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightEnv', 'gauss'], ['btnLightField', 'field']];
 const ACC_ITEMS = [['btnAccDraft', 'draft'], ['btnAccNormal', 'normal'], ['btnAccFine', 'fine'], ['btnAccCustom', 'custom']];
 /* Settings › Custom…: the bench's accuracy setting by setting, in a window of its own. It opens on the level the bench is
    at; the first change makes the bench Custom, and each change is a step Undo takes back. */
@@ -440,6 +440,11 @@ export function applyAccuracy(level) {
   if (level === accuracy()) return;
   checkpoint(); setAccuracy(level); changed(true); lightMenuShown();
 }
+/* the bench's light set (Settings › Light, and the switch on the bench), as one Undo step */
+export function applyLight(k) {
+  if (lightMode() === k) return;
+  checkpoint(); setLightMode(k); changed(false); lightMenuShown();
+}
 export function lightMenuShown() {
   if (!project) return;
   const m = lightMode();
@@ -450,10 +455,7 @@ export function lightMenuShown() {
 }
 export function wireBenchSettings() {
   document.getElementById('btnBenchSet').addEventListener('click', showBenchSettings);
-  for (const [id, k] of LIGHT_ITEMS) document.getElementById(id).addEventListener('click', () => {
-    if (lightMode() === k) return;
-    checkpoint(); setLightMode(k); changed(false); lightMenuShown();
-  });
+  for (const [id, k] of LIGHT_ITEMS) document.getElementById(id).addEventListener('click', () => applyLight(k));
   for (const [id, k] of ACC_ITEMS) document.getElementById(id).addEventListener('click', () => (k === 'custom' ? showAccCustom() : applyAccuracy(k)));
   document.getElementById('btnLightFade').addEventListener('click', () => {
     const L = lightOf(); checkpoint(); L.byPower = L.byPower === false; changed(false); lightMenuShown();

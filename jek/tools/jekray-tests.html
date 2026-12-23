@@ -19629,6 +19629,30 @@ const TESTS = [
       } finally { W.requestAnimationFrame = was; J.sweepPause(); D.getElementById('sweepsClose').click(); }
     },
   },
+  { group: 'Working on the bench' },
+  {
+    name: 'The light switch beside 2D / 3D: the three, the one in use marked, a press one Undo step, and the one alone on a narrow bench',
+    why: 'the light model decides every figure and nothing on the bench said which it was in (US-83)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -30, y: 0, angle: 0, wavelength: 633 }] }); await wait(80);
+      const sw = D.querySelector('.rt-lightswitch'), on = () => sw.querySelector('.three .on').dataset.light, press = k => sw.querySelector('.three [data-light=' + k + ']').click();
+      const mode = () => (J.light().rays ? 'rays' : J.light().field ? 'field' : 'gauss'), says = async k => { await wait(80); out.push(on() === k && mode() === k && D.querySelector('#settingsMenu [aria-checked=true]').id === { rays: 'btnLightRays', gauss: 'btnLightEnv', field: 'btnLightField' }[k]); };
+      await says('gauss'); press('rays'); await says('rays'); J.undo(); await says('gauss'); press('field'); await says('field'); D.getElementById('btnLightRays').click(); await says('rays');
+      const st = D.getElementById('stage'), see = n => W.getComputedStyle(n).visibility !== 'hidden' && n.offsetWidth > 0;
+      const r = n => n.getBoundingClientRect(), clear = () => r(D.getElementById('benchTabs')).right <= r(sw).left && r(sw).right <= r(D.querySelector('.rt-v3dswitch:not(.rt-lightswitch)')).left;
+      out.push(see(sw.querySelector('.three')) && !see(sw.querySelector('.one')) && clear());
+      try {
+        st.style.width = '520px'; await wait(150);
+        const one = sw.querySelector('.one'), list = sw.querySelector('.list');
+        out.push(!see(sw.querySelector('.three')) && see(one) && one.textContent === 'Rays' && clear() && list.hidden);
+        one.click(); out.push(!list.hidden && list.children.length === 3); list.querySelector('[data-light=gauss]').click(); await says('gauss'); out.push(list.hidden && one.textContent === 'Gaussian beams');
+      } finally { st.style.width = ''; await wait(100); }
+      if (out.some(x => !x)) console.warn('light switch', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

@@ -1513,6 +1513,8 @@
      it opens in place, under its item */
   @media (max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse) {
     .rt-sub { flex-wrap: wrap; }
+    /* (by a press on it, not by pointing: opened in place, it would move the rows under the pointer) */
+    .rt-sub:hover:not(:focus-within):not(.rt-held) > .rt-menu { display: none; }
     .rt-sub > .rt-menu { position: static; flex-basis: 100%; box-shadow: none; border: 0; padding-left: 1.2rem; }
     /* there its items carry the badge, not the submenu (no room for both) */
     .rt-imenu > .rt-sub.rt-acctneed::before, .rt-imenu > .rt-sub.rt-proneed::before { content: none; }

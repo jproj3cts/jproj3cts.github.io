@@ -15,7 +15,7 @@ import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey,
   metricKind, metricRaw, metricText, metricsFor, monteCarlo, plotGone, optimiseGen, scanGen, scanJob, scanValue, sensitivity, setScanJob
 } from './optimise.js';
-import { SW_FILL, SW_GATE, openSweeps } from './sweeps-window.js';
+import { SW_FILL, SW_GATE, SW_SYNC, openSweeps } from './sweeps-window.js';
 import { getPath } from '../state/params.js';
 import { renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
@@ -617,15 +617,26 @@ export function wireTours() {
     const showScan = () => {
       const S = STUDIES.scan;
       if (!S) { result.textContent = ''; plotGone(cv); return; }
+      // (where the setting is now: null with its part gone)
+      const el = getEl(S.id), v = el && getPath(el, S.path), now = typeof v === 'number' ? v : null;
+      shown = S; shownAt = now;
       const { points: pts, key, n } = S, good = pts.filter(q => q.raw !== null), cut = pts.length < n;
       cv.style.display = 'block';
-      drawScan(cv, pts, key, S.start, { name: 'scan', x: S.setting });
+      drawScan(cv, pts, key, now, { name: 'scan', x: S.setting });
       const did = (cut ? 'Stopped after ' + pts.length + ' of ' : '') + n + ' steps of ' + S.setting + (S.moved ? ', as the bench was changed' : '') + '. ';
       if (!good.length) { result.textContent = (cut ? did : '') + 'Nothing read there at any step.'; return; }
       const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
       const at = v => scanValue(v, pts);
       result.textContent = did + S.metric + ' on ' + S.target + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
-        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '. The dashed line is where it is set now.';
+        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' +
+        (now === null ? '' : Math.min(good[0].v, good[good.length - 1].v) <= now && now <= Math.max(good[0].v, good[good.length - 1].v) ? ' The dashed line is where it is set now.' : ' It is set at ' + at(now) + ' now, off this plot.');
+    };
+    // the line follows the setting, by hand or as a sweep plays
+    let shown = null, shownAt = null;
+    SW_SYNC.scan = () => {
+      if (scanJob || !shown || STUDIES.scan !== shown) return;
+      const el = getEl(shown.id), v = el && getPath(el, shown.path);
+      if ((typeof v === 'number' ? v : null) !== shownAt) showScan();
     };
     runBtn.addEventListener('click', () => {
       const [id, path] = (varSel.value || '|').split('|'), el = getEl(id), target = getEl(targetSel.value), key = metricSel.value;

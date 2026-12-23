@@ -23,6 +23,8 @@ import { openVideo } from '../io/video.js';
 
 export const SW_FILL = {};                 // tab → () => void: fills the tab afresh
 export const SW_GATE = {};                 // tab → () => bool: may it be shown (a plan's check, which asks)
+export const SW_SYNC = {};                 // tab → () => void: what it shows of the bench brought up to date, as the bench changes
+export function sweepsSync() { const d = swDock(), f = d && !d.hidden && SW_SYNC[d.dataset.tab]; if (f && swFilled.has(d.dataset.tab)) f(); }
 let swFilled = new Set();
 const SW_KEY = 'jek-sweeps-dock';
 const swPrefs = () => { try { return JSON.parse(localStorage.getItem(SW_KEY) || '{}') || {}; } catch (err) { return {}; } };
@@ -36,6 +38,7 @@ function swShow(tab) {
   document.getElementById('swNone').hidden = allSweeps().length > 0;
   if (!swFilled.has(tab)) { swFilled.add(tab); if (tab === 'play') fillPlay(); else if (SW_FILL[tab]) SW_FILL[tab](); }
   dock.dataset.tab = tab;
+  sweepsSync();
   swKeep({ tab });
 }
 
@@ -95,7 +98,7 @@ export function sweepsListChanged() {
   const dock = document.getElementById('sweepsDock');
   if (!dock || dock.hidden) return;
   const sig = swSigNow();
-  if (sig.length === swSig.length && sig.every((x, i) => x === swSig[i])) return;
+  if (sig.length === swSig.length && sig.every((x, i) => x === swSig[i])) { sweepsSync(); return; }
   swSig = sig;
   swFilled = new Set();
   swShow(dock.dataset.tab || 'play');

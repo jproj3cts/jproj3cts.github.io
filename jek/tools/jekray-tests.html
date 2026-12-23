@@ -4095,6 +4095,32 @@ const TESTS = [
     },
   },
   {
+    name: 'The Scan plot’s dashed line follows the setting, and what is said under it says when the setting is off the plot',
+    why: 'the line stayed where the setting was when Scan was pressed, and with the setting outside the range there was none while the caption pointed to it',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), said = () => d.getElementById('scanResult').textContent, cv = d.getElementById('scanPlot');
+      J.load(bench('swline', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.25, phase: 0, wave: 'sine' } }, x: 20 }), screen({ name: 'Screen', x: 80 })]));
+      d.getElementById('btnScan').click(); await wait(30);
+      d.getElementById('scanMetric').value = 'rms'; d.getElementById('scanN').value = '5'; d.getElementById('scanRun').click();
+      for (let i = 0; i < 400 && !/steps of/.test(said()); i++) await wait(5);
+      await wait(60);
+      J.select('Lens');
+      // where the dashes are drawn: caught as they are stroked
+      const g = cv.getContext('2d'), stroke = g.stroke, moveTo = g.moveTo; let last = 0, at = null;
+      g.moveTo = function (x, y) { last = x; return moveTo.call(this, x, y); };
+      g.stroke = function () { if (this.getLineDash().length === 2) at = last; return stroke.call(this); };
+      const f = async v => { at = null; const n = d.querySelector('#panel input[data-path="x"]'); n.value = v; for (const t of ['input', 'change']) n.dispatchEvent(new (rigWin().Event)(t, { bubbles: true })); await wait(20); const A = cv._area; return at === null ? null : (at - A.l) / A.w; };
+      try {
+        const a = await f(15), b = await f(25), sa = /dashed line is where it is set now/.test(said()), out = await f(5), so = said(), back = await f(30);
+        d.getElementById('sweepsClose').click();
+        const ok = Math.abs(a - 0.25) < 1e-6 && Math.abs(b - 0.75) < 1e-6 && sa && out === null && /It is set at 5 now, off this plot/.test(so) && !/dashed/.test(so) && Math.abs(back - 1) < 1e-6 && /dashed/.test(said());
+        if (!ok) console.log('scan line', { a, b, sa, out, so, back });
+        return ok ? 1 : 0;
+      } finally { delete g.stroke; delete g.moveTo; }
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',

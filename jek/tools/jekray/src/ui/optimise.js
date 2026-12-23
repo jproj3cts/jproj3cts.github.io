@@ -1,4 +1,4 @@
-import { sweepsListChanged } from './sweeps-window.js';
+import { sweepsListChanged, sweepsSync } from './sweeps-window.js';
 import { clamp } from '../core/constants.js';
 import { fmtFs, fmtFs2, fmtLen } from '../core/format.js';
 import { project } from '../state/project.js';
@@ -416,10 +416,12 @@ export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
   c.beginPath();
   pts.forEach((q, i) => i ? c.lineTo(X(q.v), Y(q.raw)) : c.moveTo(X(q.v), Y(q.raw)));
   c.stroke();
-  c.strokeStyle = inkA(0.4);
-  c.setLineDash([3, 3]);
-  c.beginPath(); c.moveTo(X(best), A.t); c.lineTo(X(best), A.t + A.h); c.stroke();
-  c.setLineDash([]);
+  if (best >= v0 && best <= v1) {
+    c.strokeStyle = inkA(0.4);
+    c.setLineDash([3, 3]);
+    c.beginPath(); c.moveTo(X(best), A.t); c.lineTo(X(best), A.t + A.h); c.stroke();
+    c.setLineDash([]);
+  }
   if (hover) { c.strokeStyle = inkA(0.35); c.beginPath(); c.moveTo(X(hover.v), A.t); c.lineTo(X(hover.v), A.t + A.h); c.stroke(); }
   drawAxes(c, A, [v0, v1], [y0, y1], sx, sy);
   cv._area = A;
@@ -617,7 +619,7 @@ export function tick(t) {
   // traced before the panels look: a screen's field is found by the bench as traced, and a
   // trace a step behind its parts asks for a field no step has (worked out live, every step)
   traceScene();
-  syncPanel();
+  syncPanel(); sweepsSync();
   requestRender();
   setAnimFrame(requestAnimationFrame(tick));
 }

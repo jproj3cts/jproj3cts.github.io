@@ -266,6 +266,26 @@ export function numInput(id, get, onValue, opts = {}) {
   return inp;
 }
 
+/* The click that takes up a number picks the whole of it, so what is typed next replaces it; a second click places the
+   caret, and a drag across part of it picks that part, from the first press on. Every number box of the page: the panels',
+   the tables', the sweeps', the designers' */
+const isNumBox = n => !!n && n.tagName === 'INPUT' && (n.type === 'number' || (n.type === 'text' && /^(decimal|numeric)$/.test(n.inputMode)));
+export function wireNumbers() {
+  let press = null;                      // { box, fresh, x, y }: the last press of the pointer, on a number box or not
+  document.addEventListener('pointerdown', e => {
+    const box = isNumBox(e.target) ? e.target : null;
+    press = { box, fresh: box !== document.activeElement, x: e.clientX, y: e.clientY };
+    // (pressed again while the whole is picked: let go first, or a drag would carry the text away)
+    if (box && !press.fresh && box.type === 'text' && box.value && box.selectionStart === 0 && box.selectionEnd === box.value.length) box.setSelectionRange(0, 0);
+  }, true);
+  document.addEventListener('click', e => {
+    const box = isNumBox(e.target) ? e.target : null, p = press; press = null;
+    if (!box || box.disabled || !p) return;
+    // (clicked by its label: the press was not on the box)
+    if (p.box !== box ? document.activeElement === box : p.fresh && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4 && (box.type === 'number' || box.selectionStart === box.selectionEnd)) box.select();
+  });
+}
+
 /* why a face's radius typed cannot be used (its half width across, its conic, its offset), or '' */
 export function radiusRefused(R, semi, k, y0) {
   const least = tightestRadius(semi, k, y0);

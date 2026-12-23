@@ -97,7 +97,7 @@ The 3D view is a view of the same bench: select a part and its panel opens as us
 
 The colours of the room's light are those of the 3D view's own lamps, so they are a guide to the eye and no measurement: read a coating's reflectance in its panel, and a cell's absorption from a detector.
 
-**A part's settings are a table.** Each setting is a row: its name, its value, its unit and its sweep button. A value reads as plain text until you point at it or click it, when it becomes a box to type in; Enter and the up and down arrows move from row to row. A setting still at a new part's value is dimmed, so what you have changed stands out. A choice shows what is chosen, with its list behind it, and a setting that is on or off has its tick at the right. Hold the pointer over a name for what it means.
+**A part's settings are a table.** Each setting is a row: its name, its value, its unit and its sweep button. A value reads as plain text until you point at it or click it, when it becomes a box to type in: the first click picks the whole number, so what you type replaces it, and a second click places the caret; Enter and the up and down arrows move from row to row. A setting still at a new part's value is dimmed, so what you have changed stands out. A choice shows what is chosen, with its list behind it, and a setting that is on or off has its tick at the right. Hold the pointer over a name for what it means.
 
 Some rows are in italics and cannot be typed: they are figures worked out from the settings above them, such as a curved mirror's focal length, a grating's groove spacing or a fibre's acceptance angle. Figures that depend on the light reaching the part are under **Readout**, in the same rows.
 

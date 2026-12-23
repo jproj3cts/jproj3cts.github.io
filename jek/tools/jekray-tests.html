@@ -19729,6 +19729,30 @@ const TESTS = [
       return bad.length ? 0 : 1;
     },
   },
+  {
+    name: 'The first click in a number picks all of it, a second places the caret, and a drag across part of it keeps that part',
+    why: '632.8 clicked and 486.13 typed gave 632.8486.13, refused (US-264); in a part’s table, a table of the sweeps and a dialog’s box',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 632.8, sweeps: { x: { min: -61, max: -59, freq: 1, phase: 0, wave: 'sine' } } }] }); J.select('S'); await wait(40);
+      const send = (n, t, x) => n.dispatchEvent(new W.PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: 5, pointerId: 3, button: 0 }));
+      const sel = i => i.value.slice(i.selectionStart, i.selectionEnd);
+      const check = i => {
+        D.activeElement.blur(); const r = [];
+        send(i, 'pointerdown', 10); i.focus(); i.setSelectionRange(2, 2); send(i, 'pointerup', 10); send(i, 'click', 10); r.push(sel(i) === i.value && i.value.length > 0);
+        send(i, 'pointerdown', 10); r.push(sel(i) === ''); i.setSelectionRange(1, 1); send(i, 'click', 10); r.push(sel(i) === '' && i.selectionStart === 1);
+        i.blur(); send(i, 'pointerdown', 10); i.focus(); i.setSelectionRange(0, 2); send(i, 'click', 30); r.push(sel(i) === i.value.slice(0, 2)); i.blur();
+        return r.every(Boolean);
+      };
+      const by = t => D.getElementById([...D.querySelectorAll('#panel label')].find(l => l.textContent.startsWith(t)).htmlFor);
+      out.push(check(by('Wavelength')));
+      D.getElementById('btnSweepsWin').click(); await wait(80); const s = [...D.querySelectorAll('#swPlayList input')].find(i => i.inputMode === 'decimal' && i.value.length > 1); out.push(!!s && check(s)); D.getElementById('sweepsClose').click();
+      D.getElementById('btnBenchSet').click(); const d = [...D.querySelectorAll('#infoBody input')].find(i => i.inputMode === 'decimal' && i.value.length > 1); out.push(!!d && check(d)); D.getElementById('infoDialog').close();
+      if (out.some(x => !x)) console.warn('first click', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

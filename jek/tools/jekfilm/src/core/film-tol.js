@@ -1,5 +1,5 @@
 import { randn, seededRng } from '../../../jekray/src/core/numeric.js';
-import { coatCurve, coatMerit } from '../../../jekray/src/core/coatdesign.js';
+import { COAT_POINTS, coatCurve, coatMerit } from '../../../jekray/src/core/coatdesign.js';
 
 /* ==========================================================================
    Tolerancing: how a coating fares as made. Each run gives every layer a thickness error drawn from a normal
@@ -16,7 +16,7 @@ export function normFilmTol(t) {
 }
 const tolPct = (sorted, p) => { if (!sorted.length) return NaN; const x = (sorted.length - 1) * p, i = Math.floor(x), f = x - i; return sorted[i] + (sorted[Math.min(sorted.length - 1, i + 1)] - sorted[i]) * f; };
 export function filmTolerance(layers, spec, tol) {
-  const T = normFilmTol(tol), rnd = seededRng(T.seed), N = 81, a0 = spec.theta0 || 0;
+  const T = normFilmTol(tol), rnd = seededRng(T.seed), N = COAT_POINTS, a0 = spec.theta0 || 0;
   const stat = R => { let m = 0, w = 0; for (const r of R) { m += r; w = Math.max(w, r); } return [m / R.length, w]; };
   const nom = coatCurve(layers, spec, a0, N), nomMerit = coatMerit(layers, spec), [nomMean, nomWorst] = stat(nom.R);
   const cols = nom.nms.map(() => []), merits = [], means = [], worsts = [], stacks = [];

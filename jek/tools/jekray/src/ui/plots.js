@@ -408,7 +408,7 @@ export function diffractionSection(el, more) {
     }
     if (D.stokes) {
       const f = v => (v >= 0 ? '+' : '\u2212') + Math.abs(v).toFixed(3);
-      rows2.push(['Degree of polarisation', String(+D.dop.toPrecision(4))]);
+      rows2.push(['Degree of polarisation', String(D.dop < 1e-8 ? 0 : +D.dop.toPrecision(4))]);
       rows2.push(['Stokes S1, S2, S3 / S0', f(D.stokes[1]) + ', ' + f(D.stokes[2]) + ', ' + f(D.stokes[3])]);
     }
     rows2.push(two ? ['Beam radius w (in, out of plane)', fmtLen(D.wx) + ', ' + fmtLen(D.wy)] : ['Beam radius w', fmtLen(D.wx)]);

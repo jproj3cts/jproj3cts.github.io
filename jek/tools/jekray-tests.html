@@ -19468,7 +19468,7 @@ const TESTS = [
       J.load({ format: 'jekray', version: 1, elements: [{ type: 'fcomp', kind: 'laser', id: 'L', name: 'L', x: -60, y: 0, wavelength: 1550.123, power: 2 }, { type: 'fcomp', kind: 'osa', id: 'O', name: 'O', x: 60, y: 0, rbw: 0.02, ref: 10, dbdiv: 10, wmin: 1540, wmax: 1560 }], fibres: [{ id: 'F', a: ['L', 0], b: ['O', 0], path: [] }] });
       J.select('O'); await frames();
       const read = () => { const t = [...D.querySelectorAll('#panel [data-readout] dt')].find(x => /Marker/.test(x.textContent)); return t ? t.nextElementSibling.textContent : ''; };
-      const ink = async () => { const c = [...D.querySelectorAll('#panel canvas')].find(x => x.height > 100), a = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 200 && a[i] < 40 && a[i + 2] > 140) n++; return n; };
+      const ink = () => { const c = [...D.querySelectorAll('#panel canvas')].find(x => x.height > 100), a = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 200 && a[i] < 40 && a[i + 2] > 140) n++; return n; };
       const r0 = read(), n0 = ink();
       const box = [...D.querySelectorAll('#panel input[type=checkbox]')].find(x => /Marker on the highest/.test((x.closest('tr, .rt-f, label') || x.parentNode).textContent)); box.click(); await frames();
       const r1 = read(), n1 = ink(), m = /([\d.]+) nm, (-?[\d.]+) dBm/.exec(r1) || [];

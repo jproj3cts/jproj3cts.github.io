@@ -109,6 +109,18 @@ The glasses are the makers' own: Schott, Ohara, Hoya, CDGM, Sumita and Hikari ca
 
 A maker fits each glass's formula over a range of wavelengths (N-BK7's 300 to 2500 nm). Light outside that range still gets the formula's index, carried on past its end, and the readout of the lens, prism, window, cube or particle says which wavelengths are outside the range and that the index there is extrapolated. The Bench panel says so too, with the parts made of that glass that the light reaches, as the system's focal length rests on that index. A measured table from refractiveindex.info is held at its last value past its ends, and the readout says that too.
 
+A glass also absorbs, by its maker's internal transmission table: the share of the light left after a thickness of the glass, its faces' reflections not counted. Beer and Lambert's law makes that one coefficient $$\alpha$$ at each wavelength, and light that goes $$L$$ mm through the glass keeps
+
+$$
+T = e^{-\alpha L}, \qquad \alpha = -\frac{\ln \tau(d)}{d},
+$$
+
+$$\tau(d)$$ being the maker's figure at the thickness $$d$$ it is printed for (25 mm for most of Schott's, 10 mm for most others). N-BK7 at 400 nm keeps 0.992 in 25 mm, so 0.997 in 10 mm. Rays, Gaussian beams and the diffracted field all take it over the real path in the glass, in lenses, prisms, windows, cubes and imported solids alike, and the Optics designer's polarisation analysis counts it. The readout gives it as **Absorbed at** each wavelength: along a lens's axis, or in 10 mm of a block's glass.
+
+The tables are held for 1,459 of the catalogue glasses. Outside a table's wavelengths (N-BK7's run 300 to 2500 nm), and for a glass with none, nothing is held and none is taken: the readout says so, and there the real glass may be opaque. That goes for fused silica, CaF₂ and the other crystals, and the plastics, listed by the material's name, as their absorption differs from one maker's grade to another's. **Absorption (per mm)** under Material sets your own coefficient, which is then used at every wavelength.
+
+The dispersion and transmission come from the makers' catalogues by way of the [refractiveindex.info](https://refractiveindex.info) database (public domain, CC0; M. N. Polyanskiy, Sci. Data 11, 94, 2024).
+
 When the import has to assume something (a coating from the part number, a fold it cannot follow, a glass it does not know), the part's panel opens with a red note listing each assumption, and the part carries a ringed red ! on the bench. **Dismiss** clears the notes once you have checked them. A glass with no index stays flagged until you choose it under **Material**.
 
 
@@ -133,6 +145,7 @@ The .zmx format is plain text. Reading or writing it needs no licence. Zemax and
 <div class="dx-warn" markdown="1">
 - Every surface is a figure of revolution about the lens's axis, which lies in the bench plane: no decentred or tilted surfaces within one lens. Tilt or move the whole lens instead.
 - A catalogue glass is described by its maker's dispersion formula (Sellmeier, or Hoya's, Sumita's and some of Ohara's and Hikari's polynomial), used as it stands outside the range it is fitted over, where the readout flags it. A glass the tool does not know takes its formula from the catalogue in a .zar archive, or else the $$n_d$$ and $$V_d$$ the file gives for it. With none of those, it falls back to $$n = 1.5$$, and the import report and the lens's panel both say so: choose the glass, or its equivalent, under **Material**.
+- A glass's absorption is its maker's typical figure for the glass, printed to a thousandth of the light and joined up between the wavelengths printed, $$\ln\alpha$$ in a straight line. A real melt differs a little. Outside the table the glass is taken as clear, where the readout flags it. A moulded glass (D-ZK3M, D-ZLAF52LAM, H-LAK54M) absorbs as the glass it is moulded from.
 - Non-sequential files (prisms and some mirrors are published that way) are not read: they fold the light in ways a sequential prescription cannot hold. Build the prism from the [prism](/jek/docs/jekray/free-space/prism/) part instead.
 - No thermal effects, stress birefringence or surface errors.
 </div>

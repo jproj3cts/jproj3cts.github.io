@@ -71,6 +71,7 @@ JEKray does not use this formula: it traces each wavelength through the real fac
 ## Assumptions
 
 <div class="dx-warn" markdown="1">
+- The glass absorbs by its maker's transmission table over the light's path in it, and is taken as clear where that table holds nothing, which the readout says (see [Lens](/jek/docs/jekray/free-space/lens/)).
 - The faces are perfectly flat, the corners sharp, and the glass homogeneous.
 - Light leaves only through the faces. It is not scattered at the corners.
 </div>

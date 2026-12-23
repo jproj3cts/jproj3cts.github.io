@@ -20,7 +20,7 @@ The **Design** table on the left says what the stack is for and the light it is 
 - **Target**: anti-reflection (nothing reflected), a high reflector (everything reflected), a beam splitter (with the reflectance wanted), or a dichroic edge (with the wavelength it turns at and which side passes).
 - **Reference λ₀**: the design wavelength, where quarter waves are counted. **Band from** and **Band to**: the wavelengths the stack is judged over. **Angles**: either **Up to** a largest angle of incidence (from square on), or **A band** of angles, from one to another (a beam splitter at 40° to 50°, say). **Polarisation**: s, p or their mean.
 - **Incident medium n**: the index in front (1 for air, about 1.33 for water).
-- **Substrate**: N-BK7, fused silica, B270, the flints, CaF2, MgF2, sapphire, and ZnSe, silicon and germanium for the infrared, each with its dispersion (its index at λ₀ is shown), or an index of your own. The Coating designer says when the substrate is not transparent at λ₀.
+- **Substrate**: N-BK7, fused silica, B270, the flints, CaF2, MgF2, sapphire, and ZnSe, silicon and germanium for the infrared, each with its dispersion (its index at λ₀ is shown, and the share of the light 10 mm of it absorbs there, by its maker's transmission table), or an index of your own. The Coating designer says when the substrate is not transparent at λ₀.
 
 ## Reflectance, transmittance and absorption
 

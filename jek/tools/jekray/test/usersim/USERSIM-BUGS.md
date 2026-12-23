@@ -767,7 +767,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, D18E: a particle’s Trap and Scattering tabs say “2 beams, from separate lasers” for one unpolarised source (ui/panels.js:177, ui/scatter.js:432).
 
 ## US-61: Glass outside its measured range is flagged only in the lens's own Readout
-- Status: the word in the Bench panel is fixed in 02439b9a. Absorption outside the range is open: the owner's choice, see Proposed
+- Status: fixed: the word in the Bench panel in 02439b9a; absorption by the makers' own transmission tables, as the owner chose, in f3aac81e. Outside a table (N-BK7's runs 300 to 2500 nm, so at 100 nm still) no value is held, the glass is taken as clear and the panels say so
 - Kind: usability, low
 - Area: ui/readouts.js:60-75 (`rangeRows`)
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker

@@ -340,7 +340,7 @@ async function recordSweep(q, list, F, c, sink) {
     REC.stepping = true;
     const P = renderedPeriod(), on = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
     const sw0 = list[0][0].sweeps[list[0][1]], n = P ? fieldRendered.n : fieldFramesOf(sw0), dt = P ? P / n : 1 / (n * sw0.freq);
-    const from = Math.min(q.from, 20 * n), to = q.to > 0 ? Math.max(from, Math.min(q.to, from + 20 * n)) : from + n - 1, total = to - from + 1;
+    const { from, to, total } = stepsAsked(q, n);
     for (let s = from; s <= to; s++) {
       if (REC.stop) { stopped = true; break; }
       const i = s - 1, t = i * dt;
@@ -373,8 +373,13 @@ async function recordSweep(q, list, F, c, sink) {
 
 /* ---- the dialog ---- */
 let vidDlg = null, vidSweep = null;
+/* the steps asked for of a sweep of n a cycle: the first, the last and how many (up to twenty cycles) */
+function stepsAsked(q, n) {
+  const from = Math.min(q.from, 20 * n), to = q.to > 0 ? Math.max(from, Math.min(q.to, from + 20 * n)) : from + n - 1;
+  return { from, to, total: to - from + 1 };
+}
 const VID_FIELDS = [
-  ['view', 'Record', () => [['2d', 'The 2D bench'], ...(V3D.size() ? [['3d', 'The 3D view']] : [])]],
+  ['view', 'Record', () => [['2d', 'The 2D bench'], V3D.size() ? ['3d', 'The 3D view'] : ['3d', 'The 3D view (open it first)', true]]],
   ['mode', 'For', () => [['time', 'A set time'], ...(sweepList({ sweep: vidSweep }).length ? [['sweep', 'A sweep, a frame a step']] : [])]],
   ['seconds', 'Length (s)', 'num', q => q.mode === 'time'],
   ['from', 'From step', 'num', q => q.mode === 'sweep'],
@@ -395,22 +400,27 @@ function vidFill() {
     let field;
     if (kind === 'num') {
       field = h('input', { type: 'text', inputmode: 'decimal', 'data-key': key, value: key === 'to' && !q.to ? '' : String(q[key]), placeholder: key === 'to' ? String((q.from || 1) + Math.max(1, sweepStepsOf(q)) - 1) : '' });
+      field.addEventListener('input', vidNote);
       field.addEventListener('change', () => { const s = vidState(); s[key] = field.value.trim() === '' ? 0 : +field.value; videoKeep(videoOpts(s)); vidFill(); });
     } else if (kind === 'tick') {
       field = h('input', { type: 'checkbox', 'data-key': key, checked: q[key] ? '' : null });
       field.addEventListener('change', () => { const s = vidState(); s[key] = field.checked; videoKeep(videoOpts(s)); });
     } else {
       const choices = kind();
-      if (!choices.some(c => String(c[0]) === String(q[key]))) q[key] = choices[0][0];
+      if (!choices.some(c => !c[2] && String(c[0]) === String(q[key]))) q[key] = choices[0][0];
       field = h('select', { 'data-key': key, 'aria-label': label });
-      for (const [v, t] of choices) field.append(h('option', { value: String(v), selected: String(q[key]) === String(v) ? '' : null }, t));
+      for (const [v, t, off] of choices) field.append(h('option', { value: String(v), disabled: off ? '' : null, selected: String(q[key]) === String(v) ? '' : null }, t));
       field.addEventListener('change', () => { const s = vidState(); s[key] = field.value; videoKeep(videoOpts(s)); vidFill(); });
     }
     box.append(h('label', { class: 'rt-figrow' + (kind === 'tick' ? ' rt-vidtick' : '') }, h('span', null, label), field));
   }
-  const F = frameSize(videoOpts(vidState())), n = q.mode === 'sweep' ? sweepStepsOf(q) : 0;
+  vidNote();
+}
+/* the clip as the boxes ask for it: its size, its frames and how long it plays, kept to what is typed as it is */
+function vidNote() {
+  const q = videoOpts(vidState()), F = frameSize(q), n = q.mode === 'sweep' ? sweepStepsOf(q) : 0, N = n ? stepsAsked(q, n).total : 0;
   vidDlg.querySelector('.rt-vidnote').textContent = F.w + ' \u00d7 ' + F.h + ' pixels' +
-    (q.mode === 'sweep' ? '; the sweep plays on ' + n + ' steps a cycle, each recorded once it is drawn in full' + (vidSweep ? '' : ' (the sweeps playing, or every sweep)') : '; ' + Math.max(1, Math.round(q.seconds * q.fps)) + ' frames') + '.';
+    (n ? '; the sweep plays on ' + n + ' steps a cycle, each recorded once it is drawn in full' + (vidSweep ? '' : ' (the sweeps playing, or every sweep)') + ': ' + N + (N === 1 ? ' frame' : ' frames') + ', which play in ' + +(N / q.fps).toPrecision(3) + ' s' : '; ' + Math.max(1, Math.round(q.seconds * q.fps)) + ' frames') + '.';
 }
 /* the options as the dialog shows them */
 function vidState() {

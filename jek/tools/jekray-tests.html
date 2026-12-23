@@ -10898,6 +10898,25 @@ const TESTS = [
     },
   },
   {
+    name: 'The video window: the frames and the seconds follow what is typed, a sweep’s clip says how long it plays, and the 3D view is offered greyed until it is open',
+    why: 'the note kept 120 frames with 1 typed as the length until the box was left; a sweep of 24 steps at 24 a second makes a 1 s clip and nothing said so; the window speaks of the 3D view and the list had none (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), dlg = () => D.getElementById('videoDialog'), note = () => dlg().querySelector('.rt-vidnote').textContent, f = k => dlg().querySelector('[data-key="' + k + '"]');
+      const type = (k, v) => { f(k).focus(); f(k).value = v; f(k).dispatchEvent(new W.Event('input', { bubbles: true })); }, was = W.localStorage.getItem('jek-rt-video');
+      try {
+        J.load(bench('vidnote', [src({ name: 'S', x: -20, sweeps: { y: { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'triangle', steps: 24 } } }), screen({ name: 'Sc', x: 20 })]));
+        D.getElementById('btnExportVideo').click();
+        const three = [...f('view').options].find(o => o.value === '3d'), okView = !!three && three.disabled && /open it first/.test(three.textContent) && f('view').value === '2d';
+        f('mode').value = 'time'; f('mode').dispatchEvent(new W.Event('change', { bubbles: true })); type('fps', '24'); type('seconds', '1'); const a = note(); type('seconds', '3'); const b = note();
+        f('mode').value = 'sweep'; f('mode').dispatchEvent(new W.Event('change', { bubbles: true })); type('fps', '24'); const c = note(); type('to', '12'); const d = note();
+        const ok = okView && /; 24 frames/.test(a) && /; 72 frames/.test(b) && /24 steps a cycle.*24 frames, which play in 1 s/.test(c) && /12 frames, which play in 0.5 s/.test(d);
+        if (!ok) console.warn('video note', JSON.stringify({ okView, a, b, c, d }));
+        return ok ? 1 : 0;
+      } finally { if (dlg()) dlg().close(); if (was === null) W.localStorage.removeItem('jek-rt-video'); else W.localStorage.setItem('jek-rt-video', was); }
+    },
+  },
+  {
     name: 'File’s submenus can be read at every width: inside the menu where the menu scrolls, beside it where there is room',
     why: 'the window made 640, 700 and 760 wide, where the menu scrolls and a submenu placed beside it was cut off, then 900: Open recent, Import and Export each opened in turn, its first and last items the thing under the pointer at their middle (1 when all hold)',
     want: 1, tol: 0, unit: '',

@@ -184,9 +184,17 @@ export const sy = y => H / 2 - (y - V().cy) * V().scale;
 export const wx = px => V().cx + (px - W / 2) / V().scale;
 export const wy = py => V().cy - (py - H / 2) / V().scale;
 
+<<<<<<< HEAD
 let renderQueued = 0;                      // the frame asked for, 0 with none
+||||||| 783b9777
+let renderQueued = false;
+=======
+let renderQueued = false, renderDue = false;
+>>>>>>> fix2-open
 export function requestRender() {
+  renderDue = true;
   if (renderQueued) return;
+<<<<<<< HEAD
   renderQueued = requestAnimationFrame(() => { renderQueued = 0; render(); });
 }
 /* drawn in the frame it is called from (a sweep's step: its panels, readings and bench together), and not again for a
@@ -194,6 +202,25 @@ export function requestRender() {
 export function renderNow() {
   if (renderQueued) { cancelAnimationFrame(renderQueued); renderQueued = 0; }
   render();
+||||||| 783b9777
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; render(); });
+=======
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; if (!renderDue) return; renderDue = false; if (project && roomChanged()) resize(); renderDue = false; render(); });
+}
+/* The bench's room changed (a panel opened or closed, the Sweeps dock dragged, the window resized): the canvas is
+   cleared as its size changes, so it is drawn again there and then. Drawn in the next frame, as it was, the whole bench
+   went blank for one. Seen before a frame that is to be drawn (requestRender), or after its layout (the observer). */
+function roomChanged() {
+  const r = stage.getBoundingClientRect();
+  return r.width !== W || r.height !== H;
+}
+function resized() {
+  if (!project) { resize(); return; }
+  if (!roomChanged()) return;
+  resize(); renderDue = false; render();
+>>>>>>> fix2-open
 }
 
 /* ---------- The theme ----------
@@ -2439,7 +2466,7 @@ function drawBody(el) {
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireRender() {
-  new ResizeObserver(resize).observe(stage);
+  new ResizeObserver(resized).observe(stage);
 
   document.documentElement.classList.add('rt-noscroll');
 

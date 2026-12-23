@@ -132,6 +132,56 @@ export function partIcon(key) {
   partIcons.set(ck, url);
   return url;
 }
+/* The symbols on the page are made a few at a time, each few after a frame has been drawn, so that neither the bench's
+   first drawing nor a click waits for them all. A symbol still to come has its room kept, in the bench's colour. */
+const ICON_MS = 8, iconWaits = new Map();                                 // the pictures waiting for their symbol, with its part
+// (a clear dot stands in it meanwhile: a picture with none is drawn with a frame round it)
+const ICON_CLEAR = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+let iconsDue = false;
+export function iconOf(key, size) {
+  const img = h('img', { alt: '', class: 'rt-picon', 'data-icon': key, width: size, height: size });
+  iconInto(img, key);
+  return img;
+}
+function iconInto(img, key) {
+  const kept = partIcons.get(key + '|' + benchBg());
+  if (kept !== undefined) { iconPut(img, kept); return; }
+  if (!img.src) img.src = ICON_CLEAR;
+  img.dataset.wait = ''; iconWaits.set(img, key); iconsSoon();
+}
+/* the theme changed: each symbol on show made again on the new bench's colour, the old one there until it is */
+export function iconsAgain() { for (const img of document.querySelectorAll('.rt-picon')) if (!img.closest('[hidden]')) iconInto(img, img.dataset.icon); }
+function iconPut(img, src) { iconWaits.delete(img); delete img.dataset.wait; img.src = src; }
+function iconsSoon() {
+  if (iconsDue) return;
+  iconsDue = true;
+  // (after the frame, not in it: what has just been asked for is seen first)
+  requestAnimationFrame(() => setTimeout(iconsSome, 0));
+}
+function iconsSome() {
+  iconsDue = false;
+  const t0 = performance.now();
+  for (const [img, key] of project ? iconWaits : []) {
+    if (!img.isConnected) { iconWaits.delete(img); continue; }            // (its list closed or made again since)
+    iconPut(img, partIcon(key));
+    if (performance.now() - t0 > ICON_MS) break;
+  }
+  if (iconWaits.size) iconsSoon(); else iconsAhead();
+}
+/* with none on show left to make, the others are made while the page has nothing else to do, so that Add opens with them */
+let aheadDue = false;
+function iconsAhead() {
+  if (aheadDue || TEST_MODE || typeof window.requestIdleCallback !== 'function') return;
+  aheadDue = true;
+  window.requestIdleCallback(d => {
+    aheadDue = false;
+    if (iconWaits.size) return;                                           // (those first: iconsSome comes back here)
+    const p = project && palettesOn().flatMap(partsOf).find(q => !partIcons.has(q.key + '|' + benchBg()));
+    if (!p) return;
+    if (d.timeRemaining() > 8) partIcon(p.key);
+    iconsAhead();
+  });
+}
 const RECENT_KEY = 'jek-raytracer-recent-parts';
 export const recentParts = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').filter(k => palettesOn().some(p => partsOf(p).some(q => q.key === k))); } catch (err) { return []; } };
 /* add a part: in the middle of the view, or where it was dropped (screen point) */
@@ -195,9 +245,10 @@ export function addPart(key, at) {
 export const PART_DRAG = 'application/x-jekray-part';
 // a part's tile: its symbol and name; clicked to add, dragged onto the bench
 export function partTile(p, onAdd, where) {
-  const img = h('img', { alt: '', src: partIcon(p.key), width: '48', height: '48' });
+  const img = iconOf(p.key, 48);
   const b = h('button', { type: 'button', class: 'rt-ptile ' + p.pal, 'data-add': p.key, title: p.long, draggable: 'true' }, img, h('span', null, p.short, where ? h('small', null, PALETTE_NAMES[p.pal]) : null));
   b.addEventListener('click', e => { e.stopPropagation(); onAdd(p.key, e); });
+  b.addEventListener('pointerdown', () => { if (iconWaits.has(img)) iconPut(img, partIcon(p.key)); });     // (a drag carries it)
   b.addEventListener('dragstart', e => carryPart(e, p.key, img, () => [makeElement(p.key, 0, 0)]));
   return b;
 }

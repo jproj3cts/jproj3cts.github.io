@@ -84,6 +84,9 @@ on the laptop and the server.
 Fixed, each with a test that failed before: SP-41 a2f64bce, SP-20 242f1d49, SP-22 db6fb1ed, SP-24 and SP-25 992aa6e0 07076086, SP-23 e7f0601d (words), SP-31 c4649f63
 (the warning on the map), SP-33 8a3a9ec8, SP-34 dc2335d8, SP-35 7eee2299, SP-36 2b859947, SP-44 5afd60ad, SP-45 986deb8e, SP-46 c5888424, SP-47 91618010, SP-48 6f3b2201.
 
+SP-6 41b2e4ba, SP-7 57d351a1 (longest task on opening about halved; reading the page's 6.9 MB script is what is left), SP-4 4155b624, SP-5 8e21795e, SP-3 1782dac3 (the 2D bench works on
+while 3D opens; longest still 4.4 s to 0.4 s here).
+
 # Batch 2, 23 Dec 2026 (reported; not yet checked)
 D25D found no bench file: the test machine's fault (its launcher gave all browsers one home), put right in `screen.mjs`; made again.
 

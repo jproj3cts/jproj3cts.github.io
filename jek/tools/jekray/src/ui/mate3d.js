@@ -109,7 +109,7 @@ function pickFace(P) {
 }
 export async function startMate() {
   if (!V3D.active()) await V3D.setOn(true);
-  if (!kit()) return false;
+  if (!kit() || !V3D.active()) return false;               // (none to be had, or gone back to 2D while it opened)
   MT.on = true; MT.first = null; MT.second = null; MT.hover = null;
   V3D.setTool(TOOL);
   const b = btn(); if (b) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }

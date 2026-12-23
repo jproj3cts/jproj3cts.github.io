@@ -4897,6 +4897,19 @@ const TESTS = [
     },
   },
   {
+    name: 'A screen no light reaches says so, and not what its figures would be read from',
+    why: 'turned away from the light it read “Read from: the Gaussian beams, Beams arriving 0”, with no Gaussian beam on the bench',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: J => {
+      const D = rigDoc(), els = [{ type: 'lamp', id: 'L', name: 'Lamp', x: 0, y: 0, angle: 180 }, { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 500, angle: 180, length: 5 }];
+      const said = light => { J.load({ format: 'jekray', version: 1, light, elements: els }); J.trace(); J.select('Screen'); return D.querySelector('#panel [data-readout]').textContent; };
+      const got = [{ rays: false, envelope: true, field: false }, { rays: true, envelope: false, field: false }, { rays: false, envelope: false, field: true }].map(said);
+      const ok = got.every(t => /^Light\s*none reaches it/.test(t) && !/Read from/.test(t));
+      if (!ok) console.warn('no light: ' + got.join('|'));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A photodetector\u2019s Signal tab prints no figure and draws no plot where the light model reads nothing, or a loop is not solved',
     why: 'two paths of one laser recombined on it, in Rays: a flat spectrum and “DC 0 mW, 0 V”, where the Readout says it is not read',
     want: 1, tol: 0, unit: ' (1 = as described)',

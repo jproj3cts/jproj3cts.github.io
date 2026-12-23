@@ -19653,6 +19653,34 @@ const TESTS = [
       return out.every(Boolean) ? 1 : 0;
     },
   },
+  {
+    name: 'A part put down on a beam turns to it, in every light model; off the light it comes as it is made',
+    why: 'a screen dropped on a folded beam came edge-on and a second mirror at the first one\u2019s angle (US-111). Light along +x, then up off a mirror: a screen at 180 then -90, a lens at 0 then 90, a mirror at 135 then -135; a lamp\u2019s light too; the drop is one Undo step',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), stage = D.getElementById('stage'), cv = D.getElementById('bench'), bad = [], frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const parts = [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 633, width: 4 }, { type: 'mirror', id: 'M', name: 'M', x: 20, y: 0, angle: 135, length: 25 }];
+      const drop = async (key, x, y) => {
+        const R = cv.getBoundingClientRect(), dt = new W.DataTransfer(); dt.setData('application/x-jekray-part', key);
+        stage.dispatchEvent(new W.DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: R.left + R.width / 2 + x * 5, clientY: R.top + R.height / 2 - y * 5 }));
+        const e = Object.assign({}, J.serialize().elements.slice(-1)[0]), n = J.serialize().elements.length; J.undo(); await frames();
+        return [e.type, e.x, e.y, e.angle, n - J.serialize().elements.length].join(' ');
+      };
+      const is = async (what, got, want) => { const g = await got; if (g !== want) bad.push(what + ': ' + g + ', not ' + want); };
+      const light = { rays: { rays: true, envelope: false, field: false }, gauss: { rays: false, envelope: true, field: false }, field: { rays: false, envelope: false, field: true } };
+      for (const m in light) {
+        J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, light: light[m], elements: parts }); J.trace(); await frames();
+        await is(m + ' screen', drop('screen', 0, 0), 'screen 0 0 180 1'); await is(m + ' screen up', drop('screen', 20, 40), 'screen 20 40 -90 1');
+        await is(m + ' detector up', drop('detector', 20.4, 40), 'detector 20 40 -90 1'); await is(m + ' lens up', drop('lens', 20, 40), 'lens 20 40 90 1');
+        await is(m + ' mirror', drop('mirror', 0, 0), 'mirror 0 0 135 1'); await is(m + ' mirror up', drop('mirror', 20, 40), 'mirror 20 40 -135 1');
+        await is(m + ' off', drop('screen', -20, 40), 'screen -20 40 180 1'); await is(m + ' a source', drop('source', 20, 40), 'source 20 40 0 1');
+      }
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, light: light.gauss, elements: [{ type: 'source', id: 'S', name: 'S', x: 0, y: -30, angle: 90, wavelength: 550, incoherent: true, divergence: 40, width: 1, rays: 41 }] }); J.trace(); await frames();
+      await is('lamp', drop('screen', 0, 30), 'screen 0 30 -90 1');
+      if (bad.length) console.warn('turned to the light: ' + bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

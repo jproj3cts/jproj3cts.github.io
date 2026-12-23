@@ -65,6 +65,49 @@ function lightLines() {
   }
   return L.concat(R);
 }
+/* The light under a point of the bench, for a part put down there: the way it goes (degrees), and where its middle is, if
+   that is within a few pixels. The strongest beam the point is within, or, where the light is rays, the rays across
+   the part's own face: the mean of their ways, so a converging fan gives its axis and a lamp the way from it. A point in no light: null */
+const DROP_PX = 8;
+function lightUnder(x, y, half) {
+  const tol = DROP_PX / V().scale, near = q => (q.d <= 6 / V().scale ? { x: q.px, y: q.py } : {});
+  let best = null;
+  const foot = (x0, y0, dx, dy, len) => { const t = (x - x0) * dx + (y - y0) * dy; return t < 0 || t > len ? null : { t, off: (y - y0) * dx - (x - x0) * dy, px: x0 + dx * t, py: y0 + dy * t }; };
+  for (const b of lastTrace.beams || []) {
+    if (b.bench !== project.tab || b.fan || !(b.len > 0) || !isFinite(b.dx) || Math.hypot(b.dx, b.dy) < 0.5) continue;
+    const f = foot(b.x0, b.y0, b.dx, b.dy, b.len), g = f && beamAt(b.qr + f.t, b.qi, b.n, b.nm, 1), d = f && Math.abs(f.off);
+    if (f && d <= Math.max(tol, g ? g.w : 0) && (!best || b.w > best.w)) best = { w: b.w, d, px: f.px, py: f.py, a: Math.atan2(b.dy, b.dx) / deg };
+  }
+  if (best) return Object.assign({ a: best.a }, near(best));
+  const R = [];
+  for (const r of lastTrace.rays || []) if (r.bench === project.tab && !r.sc) for (let i = 2; i + 1 < r.pts.length; i += 2) {
+    const dx = r.pts[i] - r.pts[i - 2], dy = r.pts[i + 1] - r.pts[i - 1], len = Math.hypot(dx, dy), f = len > 0 && isFinite(len) ? foot(r.pts[i - 2], r.pts[i - 1], dx / len, dy / len, len) : null;
+    if (f && Math.abs(f.off) <= Math.max(tol, half)) R.push({ src: r.src, w: r.w || 0, off: f.off, dx: dx / len, dy: dy / len, px: f.px, py: f.py });
+  }
+  if (!R.length) return null;
+  const n = R.reduce((a, q) => (Math.abs(q.off) < Math.abs(a.off) ? q : a));
+  const with_ = R.filter(q => q.src === n.src && q.dx * n.dx + q.dy * n.dy > 0.86).sort((a, b) => a.off - b.off);
+  // (in the light: on a ray, or between two of a fan's; between two beams apart is in neither)
+  const k = with_.findIndex(q => q.off > 0), span = with_[with_.length - 1].off - with_[0].off;
+  if (Math.abs(n.off) > tol && !(k > 0 && with_[k].off - with_[k - 1].off < 0.4 * span)) return null;
+  let sx_ = 0, sy_ = 0, px = 0, py = 0, W_ = 0;
+  for (const q of with_) { const w = q.w || 1e-12; sx_ += w * q.dx; sy_ += w * q.dy; px += w * q.px; py += w * q.py; W_ += w; }
+  // (moved across the light alone, never along it)
+  const s = Math.hypot(sx_, sy_), nx = -sy_ / s, ny = sx_ / s, off = (px / W_ - x) * nx + (py / W_ - y) * ny;
+  return Object.assign({ a: Math.atan2(sy_, sx_) / deg }, near({ d: Math.abs(off), px: x + off * nx, py: y + off * ny }));
+}
+/* A new part put down on the light turns to it, and its middle goes to the light's when it is all but there. Every part is
+   made to stand in light along +x (a screen faces it, a lens square to it, a flat mirror at 45 degrees to it), so it is
+   turned from that by the way the light goes. No part of the light's own (a source), nor a part no light goes through */
+const NOT_TURNED = new Set(['source', 'draw', 'elec', 'fcomp', 'pic', 'stl', 'link', 'particle']);
+export function turnToLight(el, made) {
+  const q = NOT_TURNED.has(el.type) ? null : lightUnder(el.x, el.y, halfSize(el));
+  el.angle = made;
+  if (!q) return;
+  el.angle = +((((made + q.a) % 360) + 540) % 360 - 180).toFixed(3);
+  if (el.angle === -180) el.angle = 180;
+  if (q.x !== undefined) { el.x = +q.x.toFixed(4); el.y = +q.y.toFixed(4); }
+}
 /* does a line of light cross a box (its half-width there, and a gap, allowed for) */
 function lineHits(q, x0, x1, y0, y1, gap) {
   const t = clamp((((x0 + x1) / 2 - q.x) * q.dx + ((y0 + y1) / 2 - q.y) * q.dy), 0, q.len), m = q.w(t) + gap;

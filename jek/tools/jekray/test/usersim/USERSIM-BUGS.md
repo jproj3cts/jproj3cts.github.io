@@ -85,7 +85,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: signed out, 1400x900, the starting bench: select Fold mirror, the ∿ beside X; look at the row's right end.
 
 ## US-8: Sign-up note about exporting images appears when no export was asked for
-- Status: open
+- Status: fixed in c8a6bcfe (the title only)
 - Kind: usability, low
 - Area: src/io/nudges.js:139-160 (benchEdited, workNudge, title at line 160); src/core/nudge.js (workDue)
 - Found: visits C3E, A1N, A5S, C1S, J2D, E1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -95,7 +95,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: change the title to fit the trigger. The timing and what the prompt offers are the owner's decision (the code comment says it is meant).
 
 ## US-9: Welcome card offers a free account to someone signed in
-- Status: open
+- Status: fixed in 4ff4633c
 - Kind: bug, low
 - Area: src/io/nudges.js:119 (accountOffer), src/io/account.js:774 (account set to null before /v1/me answers), src/ui/boot.js:213 (card built 400 ms after boot)
 - Found: visits F1S, D1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -105,7 +105,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: add the offer only when accountKnown && !account; add it from accountLoadedHere if the card is still up.
 
 ## US-10: Menu bar moves while the page loads, so a click lands on the next menu
-- Status: open
+- Status: fixed in 479f5215
 - Kind: usability, low
 - Area: jek/assets/css/jek.css:4-11 (font-display: swap). Not the account: the visit's screen 001 is in the fallback font.
 - Found: visits D1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -115,7 +115,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: preload the two Source Sans weights the bar uses, or give the fallback face matching metrics (size-adjust).
 
 ## US-11: Bench is blank for a while after load
-- Status: open
+- Status: fixed in c6776e89
 - Kind: usability, low (the several seconds seen on the visits did not happen here at normal speed)
 - Area: likely the single built script of jek/tools/jekray.html: the bar paints before the script has run
 - Found: visits D1S, F1S, A1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -125,7 +125,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a "Loading" line in page.html's stage, removed at the first frame.
 
 ## US-12: Tour card shows the word "null"
-- Status: open
+- Status: fixed in 9500375d
 - Kind: bug, low
 - Area: src/ui/tours.js:152 (replaceChildren is passed join, which is null on every step but the last when signed out, and on every step when signed in)
 - Found: visits A1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -135,7 +135,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: put join in the filtered list, e.g. ...[p, join].filter(Boolean).
 
 ## US-13: Tour names buttons that are not on screen
-- Status: open
+- Status: fixed in 6e889a38 and 92361947
 - Kind: usability, medium
 - Area: src/ui/tours.js:58-75 (the words), :129 (highlight falls back to Add)
 - Found: visits A1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -145,7 +145,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: reword the three tours; point tourTarget at the group icon holding the part.
 
 ## US-14: Tour puts the source outside the view
-- Status: open
+- Status: fixed in 8321477c
 - Kind: bug, medium
 - Area: src/ui/tours.js:105 (tourPlace 90 mm left of the view's middle), :113 (scale chosen for the width with no right panel)
 - Found: visits A1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -155,7 +155,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: place from the visible width, or fit the view after placing.
 
 ## US-15: Undo after opening an example leaves the example's name, light model and view
-- Status: open
+- Status: fixed in 73c398b5
 - Kind: bug, medium
 - Area: src/ui/tabs.js:141-160 (snapshot and restore leave out name, light, views); jek/tools/jekray/page.html:469 promises "Undo brings your bench back"
 - Found: visits F1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -165,7 +165,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: for the step taken when another bench replaces this one (checkpoint(true)), keep the whole project's settings, name and views.
 
 ## US-16: "New bench" clears every tab but says "the current bench"
-- Status: open
+- Status: fixed in bd8bc7cd (words only; what is cleared is unchanged)
 - Kind: bug, low (Undo restores both tabs)
 - Area: jek/tools/jekray/page.html:630-636; src/ui/tours.js:240 (newProject)
 - Found: visits G2E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -175,7 +175,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: "Every tab of this bench will be cleared", with one word for bench/project. Which of the two behaviours is meant is the owner's call.
 
 ## US-17: Hints and docs point to places that have moved
-- Status: open
+- Status: fixed in c633fdad (all but src/ui/tours.js:184 and getting-started.md:14, which are fixed with US-1)
 - Kind: usability, low
 - Area: list below
 - Found: visits C3E, A1N, C1S, G2E (US-1), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -197,7 +197,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: correct the words; rebuild and regenerate the guide.
 
 ## US-18: Dragging a group icon from the rail on to the bench does nothing
-- Status: open
+- Status: fixed in a2e34a74
 - Kind: usability, low
 - Area: src/ui/rail.js (.rt-rgroup is not draggable; tiles in its list are, src/ui/experimental.js:189)
 - Found: visits C1S, G2E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -207,7 +207,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: open the group's list when a drag starts on its icon; correct the shortcuts line.
 
 ## US-19: Bench's name disappears from the bar after the first change
-- Status: open
+- Status: fixed in 321a78d9
 - Kind: bug, medium (cannot rename there, nor see which bench is open)
 - Area: src/ui/tours.js:648 (rt-squeezed hides the name when the gap is under 136 px), style.css:1345
 - Found: visits A5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -217,7 +217,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the name with an ellipsis at a small minimum width and drop an icon or "Share" instead. Which item gives way is a layout decision.
 
 ## US-20: No way to hide parts' names in 2D
-- Status: open
+- Status: open. Not built: found by one visit only
 - Kind: usability, low
 - Area: src/ui/menus.js:35-50 (Display has Larger, Smaller, A fixed size); only View > In 3D > Names in 3D exists
 - Found: visits A5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -227,7 +227,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a tick kept like the other display choices.
 
 ## US-21: Measure gives no hint that the ruler is dragged
-- Status: open
+- Status: fixed in 5e2931c6 (a line of words)
 - Kind: usability, low
 - Area: src/ui/actions.js:350-380 (setMeasure, measureDown/Up); page.html measure bar
 - Found: visits A5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -237,7 +237,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the line, or also accept two clicks.
 
 ## US-22: Shortcuts window opens scrolled to its end
-- Status: open
+- Status: fixed in 3c36a274
 - Kind: bug, low
 - Area: src/ui/news.js:299-303 (showModal focuses the first focusable thing, the guide's download link at the foot; page.html:455-459)
 - Found: visits A5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -247,7 +247,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: autofocus on the heading or set scrollTop = 0 after showModal.
 
 ## US-23: "Leave site?" on closing although the bench is autosaved
-- Status: by design; the wording or the choice is the owner’s
+- Status: left as it is, by the lead’s decision, 23 Dec 2026: by design; the wording or the choice is the owner’s
 - Kind: usability, low
 - Area: src/ui/actions.js:644-649
 - Found: visits D1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -257,7 +257,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: owner's call whether to ask at all when the autosave has succeeded.
 
 ## US-24: A part's panel hides the part just selected
-- Status: open
+- Status: fixed in 4a45457e (the view moves only when the panel would cover the part)
 - Kind: usability, medium
 - Area: src/ui/render.js:61-75 (resize keeps everything where it was on screen when a panel opens)
 - Found: visits A5S, E1N, F7S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -267,7 +267,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: if the selected part falls under the panel, pan by the least that shows it. The comment shows the stillness is meant, so the owner should choose.
 
 ## US-25: Z is not marked as height in the Position rows
-- Status: open
+- Status: fixed in bd4268b2 (shown as "Z (height)"; the setting’s name in sweeps, scripts and files is unchanged)
 - Kind: usability, medium (two users swept Z to move a lens along the beam)
 - Area: src/ui/panel.js:836
 - Found: visits E1N, F7S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -277,7 +277,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: name the row "Height (Z)". Owner's call, as the name is also in sweeps and scripts.
 
 ## US-26: Names that state a value keep it when the value changes
-- Status: by design; the wording or the choice is the owner’s
+- Status: left as it is, by the lead’s decision, 23 Dec 2026: by design; the wording or the choice is the owner’s
 - Kind: usability, low
 - Area: the opening bench's and examples' saved names
 - Found: visits A5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -287,7 +287,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: call them "Laser" and "Lens" on the opening bench, or drop a value from a name once it is edited. Owner's call.
 
 ## US-27: Minimap draws the light red whatever its colour
-- Status: open
+- Status: fixed in 8ccf91a7
 - Kind: bug, low
 - Area: src/ui/actions.js:326 (fixed rgba(255,120,80) / rgba(225,85,40))
 - Found: visits A5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker

@@ -5,7 +5,7 @@ import { typingIn } from './actions.js';
 import { PALETTE_NAMES, addPart, palette, palettesOn, partGroups, partTile, partsOf, recentParts } from './experimental.js';
 import { setPalette, setRailPopup } from './rail.js';
 import { packHits, packTile, packsBody } from '../io/packs.js';
-import { partWords } from './part-uses.js';
+import { partCalled, partWords } from './part-uses.js';
 
 /* ---------- the picker ---------- */
 export const picker = h('div', { class: 'rt-picker', id: 'picker', role: 'dialog', 'aria-label': 'Add a part', hidden: '' });
@@ -41,8 +41,10 @@ export function fillPicker(q) {
     if (t) {
       // every palette's parts whose name has each word typed
       const words = t.split(/\s+/), named = p => words.every(w => (p.short + ' ' + p.long + ' ' + PALETTE_NAMES[p.pal]).toLowerCase().includes(w));
-      // by name first, then by what a part is for (“focus”, “split”, “measure power”)
-      const all = palettesOn().flatMap(pal => partsOf(pal)), hits = [...all.filter(named), ...all.filter(p => !named(p) && words.every(w => partWords(p, PALETTE_NAMES[p.pal]).includes(w)))];
+      // by name first (what it is called at the bench, on the palette on show, before that: “laser”), then by what a part is
+      // for (“focus”, “split”, “measure power”)
+      const all = palettesOn().flatMap(pal => partsOf(pal)), first = all.filter(p => p.pal === palette && partCalled(p.key, t)), rest = all.filter(p => !first.includes(p));
+      const hits = [...first, ...rest.filter(named), ...rest.filter(p => !named(p) && words.every(w => partWords(p, PALETTE_NAMES[p.pal]).includes(w)))];
       const ph = packHits(words);
       if (ph.length) body.append(h('h4', null, 'From packs'), h('div', { class: 'rt-pgrid' }, ...ph.map(({ pk, i }) => packTile(pk, i, e => { if (!e.shiftKey) pickerShown(false); }))), ...(hits.length ? [h('h4', null, 'Parts')] : []));
       if (hits.length) body.append(h('div', { class: 'rt-pgrid' }, ...hits.map(p => partTile(p, add, true))));

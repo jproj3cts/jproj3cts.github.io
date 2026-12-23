@@ -8,7 +8,7 @@ import { getEl, lightMode, selected } from '../state/elements.js';
 import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, zOf } from '../engines/trace.js';
 import { W, requestRender, selection, stage } from './render.js';
-import { snapVal } from './pointer.js';
+import { drag, snapVal } from './pointer.js';
 import { allSweeps, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.js';
 import { scatterAheadStop } from './scatter.js';
 import { V3D } from './view3d.js';
@@ -67,6 +67,19 @@ function tourOffFocus(e) {
   const st = screenStats(e);
   return st && st.beam ? Math.abs(st.beam.waistDist) : null;
 }
+/* the mirrors whose light reaches a part, and whether light reaches it that has met none: each beam on it followed back
+   to the last mirror it came off */
+function tourMirrors(e) {
+  const beams = (lastTrace && lastTrace.beams) || [], mirrors = new Set(tourEls('mirror').map(m => m.id)), from = new Set();
+  let direct = false;
+  for (const b of beams) {
+    if (b.endEl !== e.id) continue;
+    let p = b.parent >= 0 ? beams[b.parent] : null;
+    while (p && !mirrors.has(p.endEl)) p = p.parent >= 0 ? beams[p.parent] : null;
+    if (p) from.add(p.endEl); else direct = true;
+  }
+  return { from, direct };
+}
 export const TOURS = {
   focus: { title: 'Focus a laser beam', tab: 'Tour: focus', steps: [
     { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends a collimated beam to the right. (<b>Add</b>, at the bar\u2019s left, lists every part.)', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
@@ -84,8 +97,8 @@ export const TOURS = {
     { text: 'Add a <b>Mirror</b>, from the highlighted button, and drag it into the straight-through beam. Then turn it to face the splitter: click it and set its <b>Angle</b> to 180 in the panel (the way it faces), or drag its round handle.', target: 'mirror', done: () => tourEls('mirror').some(tourRetro) },
     { text: 'Add a second <b>Mirror</b> in the beam the splitter turned, and turn it to face the splitter too (Angle 90 or −90, whichever points back at it).', target: 'mirror', done: () => tourEls('mirror').filter(tourRetro).length >= 2 },
     { text: 'Light from both arms now meets again at the splitter. Add a <b>Screen</b> on the splitter’s fourth side, the output port, and turn it to face the splitter (its Angle is the way it faces).', target: 'screen',
-      // (both arms: in Rays, more rays than one arm sends; with beams, two beams)
-      done: () => { const n = lightMode() === 'rays' ? 1.5 * Math.max(1, ...tourEls('source').map(e => e.rays || 1)) : 2; return tourEls('screen').some(e => { const st = screenStats(e); return st && st.count >= n; }); } },
+      // (both arms' light, and none that has not been to a mirror: not a screen standing in one arm, or before the splitter)
+      done: () => tourEls('screen').some(e => { const L = tourMirrors(e); return L.from.size >= 2 && !L.direct; }) },
     { text: 'Click the screen: its plot shows the two beams interfering. Now click one mirror, press the <b>\u223f</b> beside its X or Y in the panel and then Play, and watch the output rise and fall.', final: true }] },
   periscope: { title: 'Build a periscope in 3D', tab: 'Tour: periscope', steps: [
     { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
@@ -196,6 +209,8 @@ export function tourTick() {
   if (st.before && !tour.placed && tourEls(st.target).length >= (st.nth || 1)) { tour.placed = true; st.before(); }
   let ok = false;
   try { ok = !!st.done(); } catch (err) { ok = false; }
+  // (not while a part is being dragged past the place: where it is let go)
+  if (ok && drag) ok = false;
   if (ok && st.after) st.after();
   if (ok) { tour.placed = false; tour.i++; tourShow(); const c = document.getElementById('coach'); if (c) { c.classList.remove('rt-flash'); void c.offsetWidth; c.classList.add('rt-flash'); } }
 }

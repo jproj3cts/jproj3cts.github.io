@@ -6329,8 +6329,9 @@ const TESTS = [
       const s0 = J.add('source'); step();
       const y0 = J.getParam(s0, 'y');                  // (the tour sets its source clear of its card, lower where the card is tall)
       const c = J.add('cube'); J.tourTick(); J.setParam(c, 'x', 100); J.setParam(c, 'y', y0); step();
-      const m1 = J.add('mirror'); J.setParam(m1, 'x', 150); J.setParam(m1, 'y', y0); J.setParam(m1, 'angle', 180); step();
+      // (which way the splitter turns the source's light, before a mirror sends any back)
       const sg = J.beamTree().find(q => Math.abs(q.dy) > 0.9).dy > 0 ? 1 : -1;
+      const m1 = J.add('mirror'); J.setParam(m1, 'x', 150); J.setParam(m1, 'y', y0); J.setParam(m1, 'angle', 180); step();
       const m2 = J.add('mirror'); J.setParam(m2, 'x', 100); J.setParam(m2, 'y', y0 + 50 * sg); J.setParam(m2, 'angle', -90 * sg); step();
       const sc = J.add('screen'); J.setParam(sc, 'x', 100); J.setParam(sc, 'y', y0 - 50 * sg); J.setParam(sc, 'angle', 90 * sg); step();
       J.tourEnd();
@@ -6360,6 +6361,29 @@ const TESTS = [
         } finally { J.tourEnd(); }
       }
       if (bad.length) console.log('focus tour', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'The Michelson tour does not take a screen in one arm, or before the splitter, for one at the output',
+    why: 'a screen between the splitter and a mirror passed (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      J.load({ format: 'jekray', version: 1, name: 'T', elements: [] });
+      J.tourStart('michelson');
+      try {
+        const step = () => { J.trace(); return J.tourTick().i; };
+        const s0 = J.add('source'); step(); const y0 = J.getParam(s0, 'y');
+        const c = J.add('cube'); J.tourTick(); J.setParam(c, 'x', 100); J.setParam(c, 'y', y0); step();
+        const sg = J.beamTree().find(q => Math.abs(q.dy) > 0.9).dy > 0 ? 1 : -1;
+        const m1 = J.add('mirror'); J.setParam(m1, 'x', 150); J.setParam(m1, 'y', y0); J.setParam(m1, 'angle', 180); step();
+        const m2 = J.add('mirror'); J.setParam(m2, 'x', 100); J.setParam(m2, 'y', y0 + 50 * sg); J.setParam(m2, 'angle', -90 * sg); const at = step();
+        const sc = J.add('screen'), put = (x, y, a) => { J.setParam(sc, 'x', x); J.setParam(sc, 'y', y); J.setParam(sc, 'angle', a); return step(); };
+        for (const [k, ...p] of [['arm 1', 125, y0, 180], ['arm 1 back', 125, y0, 0], ['arm 2', 100, y0 + 25 * sg, -90 * sg], ['before', 70, y0, 0], ['before, turned', 70, y0, 180]]) for (const absorb of [true, false]) { J.set(sc, { absorb }); if (put(...p) !== at) { bad.push(k + absorb); break; } }
+        if (!bad.length && put(100, y0 - 50 * sg, 90 * sg) !== at + 1) bad.push('the output');
+      } finally { J.tourEnd(); rigDoc().getElementById('sweepsClose').click(); }
+      if (bad.length) console.log('michelson tour', JSON.stringify(bad));
       return bad.length ? 0 : 1;
     },
   },

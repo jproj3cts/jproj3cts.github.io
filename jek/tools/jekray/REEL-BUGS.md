@@ -1059,3 +1059,19 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   Output port from the cube's side and above.
 - Reel's handling: to be decided by the user (frame the close-ups so the incoming beam isn't in front of the face, or
   show it as the app draws it).
+
+## RB-74: At an interference null, the Gaussian envelope into the dark port is still drawn at full brightness
+- Status: reported (23 Dec 2026).
+- Area: 3D (and 2D) beam drawing of the Gaussian envelope (light › envelope), against the diffracted field's
+  interference (`ui/view3d.js`, `engines/trace.js` beams).
+- Found: 23 Dec 2026, the Michelson build reel's payoff (jek-insta vid/rbuild.cjs, still
+  pitches/build-reel/envelope-field-count-nullwide-nullclose.png).
+- What happens: Michelson, Moving mirror square and walked λ/4 to the dark fringe; `J.diffraction('Output port')` gives
+  P = 8.7e-13 mW and the face map is dark. With light › envelope on, the envelope from the cube to the Output port is
+  still drawn as bright orange as at a bright fringe, running into the dark screen. Its brightness seems to come from
+  the traced power along each arm, which ignores the interference at the output.
+- Expected: the envelope into a port drawn by the power the app itself gives there (dark at the null), or a note that
+  the envelope shows each arm's power, not the interfered result.
+- Reproduce: Examples › Michelson; Moving mirror 180.00 and moved λ/4 to the dark fringe (Output port reads ~0 mW);
+  light: envelope on; look at the cube-to-Output-port beam in 3D.
+- Reel's handling: to be decided by the user (shown as drawn, or the envelope off for the null beat).

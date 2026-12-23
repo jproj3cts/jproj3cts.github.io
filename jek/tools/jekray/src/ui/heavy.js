@@ -187,9 +187,30 @@ export function drawPop() {
   ctx.globalCompositeOperation = glowOp();
   ctx.imageSmoothingEnabled = true;
   if (same && L.key !== key2 && !L.settled) {
-    const v0 = L.view, k = V().scale / v0.scale;
-    ctx.setTransform(DPR * k, 0, 0, DPR * k, DPR * (W / 2 * (1 - k) + (v0.cx - V().cx) * V().scale), DPR * (H / 2 * (1 - k) - (v0.cy - V().cy) * V().scale));
-    ctx.drawImage(L.cv, 0, 0, L.cv.width / DPR, L.cv.height / DPR);
+    // (where a layer drawn at the view v lies in the window now: its left, top and size there)
+    const place = v => { const k = V().scale / v.scale; return [W / 2 * (1 - k) + (v.cx - V().cx) * V().scale, H / 2 * (1 - k) - (v.cy - V().cy) * V().scale, k]; };
+    const put = (cv, [x, y, k]) => { ctx.setTransform(DPR * k, 0, 0, DPR * k, DPR * x, DPR * y); ctx.drawImage(cv, 0, 0, W, H); };
+    const covers = ([x, y, k]) => x < 0.5 && y < 0.5 && x + W * k > W - 0.5 && y + H * k > H - 0.5;
+    const P = place(L.view);
+    // Zoomed out or moved past what the layer holds, the light beyond its edge is from a second one, the bench from
+    // three times as far, drawn once and again only when the view leaves that: the light ended in a hard square there
+    if (!covers(P)) {
+      const w = L.wide || (L.wide = { cv: document.createElement('canvas'), view: null });
+      if (w.R !== R || w.T !== lastTrace || w.frame !== frameKey || !covers(place(w.view))) {
+        const cw = Math.round(W * DPR), ch = Math.round(H * DPR), v = V(), s0 = v.scale;
+        if (w.cv.width !== cw || w.cv.height !== ch) { w.cv.width = cw; w.cv.height = ch; }
+        const c = w.cv.getContext('2d');
+        c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cw, ch);
+        try { v.scale = s0 / 3; drawPopOn(c, R); w.view = { cx: v.cx, cy: v.cy, scale: v.scale }; } finally { v.scale = s0; }
+        w.R = R; w.T = lastTrace; w.frame = frameKey;
+      }
+      ctx.save();
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.rect(P[0], P[1], W * P[2], H * P[2]); ctx.clip('evenodd');
+      put(w.cv, place(w.view));
+      ctx.restore();
+    }
+    put(L.cv, P);
     ctx.restore();
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     clearTimeout(L.timer);

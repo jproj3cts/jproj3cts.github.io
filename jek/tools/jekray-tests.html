@@ -20203,6 +20203,23 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'Zooming out in the field shows no square edge: the light goes on past what was drawn before the zoom',
+    why: 'the page as a reader has it (workers on): a 2 mm beam 600 mm long in the diffracted field at 6 pixels a millimetre, then the view at 2, read in the frame the zoom is drawn in, before the field is drawn afresh: the glow on the axis 250 mm from the middle, out of the window before, is within a third of what it is once drawn afresh (it was nothing: the old picture ended in a hard edge). 1 when it holds',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, raf }) => {
+      J.load({ format: 'jekray', version: 1, light: LM.field, view: { cx: 0, cy: 0, scale: 6 }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -300, y: 0, angle: 0, wavelength: 633, rays: 7, width: 4, gauss: true, w0: 2 }, { type: 'screen', id: 'D', name: 'Screen', x: 300, y: 0, angle: 180, length: 20 }] });
+      J.setView({ cx: 0, cy: 0, scale: 6 }); await J.settled(20000); await wait(800);
+      const c = D.getElementById('bench'), g = c.getContext('2d');
+      const glow = x => { const dpr = c.width / c.getBoundingClientRect().width, X = Math.round(c.width / 2 + x * 2 * dpr), Y = Math.round(c.height / 2), d = g.getImageData(X - 1, Y - 1, 3, 3).data; let r = 0; for (let i = 0; i < d.length; i += 4) r += d[i] - d[i + 2]; return r / 9; };
+      const X = Math.min(250, 0.42 * c.getBoundingClientRect().width / 2);
+      J.setView({ cx: 0, cy: 0, scale: 2 }); await raf(); const at = glow(X); await wait(1200); await raf(); const then = glow(X);
+      const ok = then > 20 && Math.abs(at - then) < then / 3;
+      if (!ok) console.log('zoomed out', JSON.stringify({ X, at, then }));
+      return ok ? 1 : 0;
+    }),
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

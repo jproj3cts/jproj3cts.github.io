@@ -100,6 +100,7 @@ export function grid2(...items) {
    shown is never cut short */
 export function stackLongSelects(root) {
   for (const sel of root.querySelectorAll('.rt-rows > .rt-f > select, .rt-rows > .rt-f > .rt-lab ~ select')) {
+    if (sel.closest('dialog')) continue;                  // a window has the width, and keeps the layout it opened with
     const long = [...sel.options].some(o => o.textContent.length > 17);
     sel.parentElement.classList.toggle('rt-fstack', long);
   }

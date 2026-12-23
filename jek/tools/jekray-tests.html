@@ -5801,6 +5801,21 @@ const TESTS = [
   },
   { group: 'Working with several elements' },
   {
+    name: 'A window\u2019s rows keep the layout they opened with when a panel is drawn behind it',
+    why: 'the Theme list of Display\u2026 jumped to a line of its own, so a click meant for the next row landed elsewhere (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(bench('rows', [src({ name: 'A', x: -20, rays: 3 }), { type: 'lens', name: 'L', x: 0, y: 0 }]));
+      D.getElementById('btnDisplay').click(); await wait(80);
+      const w = () => Math.round(D.getElementById('rtDisplayTheme').getBoundingClientRect().width), was = w();
+      J.select('L'); await wait(60); const now = w();
+      D.getElementById('infoDialog').close();
+      if (!(was > 0 && was === now)) console.log('rows', was, now);
+      return was > 0 && was === now ? 1 : 0;
+    },
+  },
+  {
     name: 'Help \u203a About the selected part says what a lens is and links its docs page, a fibre component\u2019s too',
     why: 'a lens had only \u201cIts panel says all there is to say about it\u201d (1 when all hold)',
     want: 1, tol: 0, unit: '',

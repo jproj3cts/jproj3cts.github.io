@@ -433,7 +433,9 @@ export function showAccCustom() {
     h('h3', null, 'What each reading samples'),
     h('div', { class: 'rt-rows' }, ...ACC_ROWS.slice(1).map(fsel)),
     h('p', { class: 'note', style: 'margin-top:0.6rem' }, 'A part\u2019s rays or grid points set by hand in its panel, and a power floor typed in Bench settings, stay as set. Higher is slower: the field grid and the 3D field most of all.'),
-    h('div', { class: 'rt-actions rt-actions-even', style: 'margin-top:0.6rem' }, from('draft'), from('normal'), from('fine'))]);
+    h('div', { class: 'rt-actions rt-actions-even', style: 'margin-top:0.6rem' }, from('draft'), from('normal'), from('fine')),
+    // (what the change set going, said here too, the bench's own bar being under this window: ui/sweeps.js updateActivity)
+    h('p', { class: 'rt-accbusy', id: 'accBusy', role: 'status' })]);
 }
 /* the bench's accuracy set, as one Undo step: the parts' counts that followed it and the power floor with it */
 export function applyAccuracy(level) {

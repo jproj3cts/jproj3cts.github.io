@@ -930,7 +930,9 @@ export function infoDialog(title, nodes) {
   const dlg = document.getElementById('infoDialog');
   document.getElementById('infoTitle').textContent = title;
   document.getElementById('infoBody').replaceChildren(...nodes);
-  if (!dlg.open) dlg.showModal();
+  // (at its top: not where the last one was left, nor down at the first of its boxes, which opening it puts the keyboard
+  // in. One drawn again while open, as a setting in it changes, stays where it is)
+  if (!dlg.open) { dlg.showModal(); dlg.scrollTop = 0; }
 }
 export function showAboutPart() {
   const sel = selected();

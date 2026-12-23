@@ -1202,6 +1202,9 @@ function previewShow() {
 export function updateActivity() {
   sweepJobSaid(true); sweepRowsSay(); previewShow();
   barShow(activity, activityNow());
+  // (the Custom accuracy window, open over the bench: what the bar says, as the bar comes and goes)
+  const acc = document.getElementById('accBusy'), said = activity.box && !activity.box.hidden ? activity.text.textContent.trim() : '';
+  if (acc && acc.textContent !== said) acc.textContent = said;
   const s = scatActivity(), A = s && scatAheadEta(), left = A && A.done >= 1 ? leftText(A.dt / A.done * (A.of - A.done)) : '';
   barShow(scatBar, s && left ? Object.assign({}, s, { text: s.text + ' (' + left + ')' }) : s);
   placeBars();
@@ -1258,7 +1261,7 @@ function barShow(B, a) {
   if (!B.box) {
     B.label = h('span');
     B.pct = h('span', { class: 'rt-act-pct' });
-    B.text = h('span', { class: 'rt-act-text' }, B.label, B.pct);
+    B.text = h('span', { class: 'rt-act-text' }, B.label, ' ', B.pct);
     B.bar = h('i');
     B.track = h('div', { class: 'rt-act-bar' }, B.bar);
     B.box = h('div', { class: 'rt-activity' + B.cls, role: 'status', 'aria-live': 'polite' }, B.text, B.track);

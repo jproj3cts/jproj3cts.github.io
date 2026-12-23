@@ -1,4 +1,3 @@
-import { POP_N_MAX } from '../engines/field.js';
 import { clamp } from '../core/constants.js';
 import { fmtGHz, fmtLen } from '../core/format.js';
 import { GLASS, glassKey, matLabel, refIndex, glassInfo, glassSearch } from '../core/glass.js';
@@ -7,7 +6,7 @@ import { RF_MAT } from '../core/rf.js';
 import { normMat, project } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import { allSources, benchNms, getEl, lightMode } from '../state/elements.js';
-import { finerHint } from './accuracy.js';
+import { finerHint, steepHint } from './accuracy.js';
 import { getCss, inkA, niceStep } from './render.js';
 import { playing } from './sweeps.js';
 import { pctTxt, stopSweepsFor } from './optimise.js';
@@ -409,11 +408,13 @@ export function diffractionSection(el, more) {
     else if (D.curved) notes.push('The screen\u2019s curvature is not included in the field.');
     if (D.coarse.length) notes.push(D.coarse.map(id => (getEl(id) || {}).name).join(', ') + ' has detail finer than three grid samples, so its diffraction here is only roughly right: ' + finerHint(gaussSrcs(), 'raise the source\u2019s grid points') + '.');
     if (D.full && D.full.length) notes.push('After ' + D.full.map(id => (getEl(id) || {}).name).join(', ') + ' the light fills its grid, so the field here can be a few percent out: ' + finerHint(gaussSrcs(), 'raise the source\u2019s grid points') + '.');
-    if (D.steep.length) notes.push('The wavefront after ' + D.steep.map(id => (getEl(id) || {}).name).join(', ') + ' turns faster than the grid can follow, so the field is carried on without what that surface does beyond focusing: ' + finerHint(gaussSrcs(), 'raise the source\u2019s grid points') + ', or narrow the beam there (the grid holds the whole beam, and at most ' + POP_N_MAX + ' points across it).');
+    // (beside the figures it is about, not under them)
+    const steep = D.steep.length ? D.steep.map(id => (getEl(id) || {}).name).join(', ') + ': the wavefront after it turns faster than the grid can follow, so these figures leave its aberration out and the spot reads smaller and brighter than it is. '
+      + steepHint(D.engine === 'round', gaussSrcs(), 'Raise the source\u2019s grid points') + '.' : '';
     if (vs(el).diffView === 'phase') notes.unshift('The phase of the field across the screen, \u2212\u03c0 to \u03c0 as hue, brightness by its amplitude: taken along the polarisation of its brightest point, whose phase is zero. A beam meeting the screen at an angle shows tilt fringes; a diverging or converging one, rings of its curvature; a vortex, its turns of phase round a dark core.' + (D.launches > 1 ? ' Only the strongest laser\u2019s light has a phase here; the others add to the irradiance alone.' : ''));
     if (vs(el).diffView === 'pol') notes.unshift('The polarisation at each point: the colour is how circular it is (S3/S0: red right-handed, blue left-handed, white linear), its brightness the irradiance, and each ellipse the shape the field traces there, its long axis the direction of the polarisation (across the map is in the bench plane, p; up it, out of the plane, s). Separate lasers add as Stokes parameters, so where they overlap the light is partly polarised and the ellipses shrink by its degree of polarisation.');
     if (busy) notes.push('Updating\u2026');
-    box.replaceChildren(h('dl', null, ...rows2.flatMap(([a, b2]) => [h('dt', null, a), h('dd', null, b2)])),
+    box.replaceChildren(...(steep ? [h('p', { class: 'note' }, steep)] : []), h('dl', null, ...rows2.flatMap(([a, b2]) => [h('dt', null, a), h('dd', null, b2)])),
       ...notes.map(t => h('p', { class: 'note' }, t)));
   };
   const getZ = () => plotZoom(el, vs(el).diffView), redraw = () => drawDiff(cv, diffractionLater(el).D, el);

@@ -54,6 +54,8 @@ $$
 
 **When the grid is too small.** The diffracted field of a beam that is not round is carried on a square grid of **Grid points** a side. The source's panel and a screen's Diffraction readout say when, after some part, the light fills that grid: more than four fifths of its width, or of the finest detail its samples can carry. The field from that part on can then be a few percent out, so raise **Grid points**, or choose **Settings › Fine** accuracy for every source whose grid follows the bench ([Accuracy](../#accuracy)). On 256 points the example benches with slits or a mask written as a formula are 3% to 6% from the same bench on 1024, and under 1% on 512 (Young's slits, with their hard edges, 2.8%).
 
+A round field is one line of samples across the beam. Behind a lens whose aberration turns the wavefront faster than they can follow, it goes on to as many as it needs by itself, up to 2048. Past that the lens's aberration is left out, and the Diffraction tab says so above its figures: the spot then reads smaller and brighter than it is, so narrow the beam at the lens, or read the spot in Rays.
+
 ### The Gaussian beam
 
 A source always traces its fan of rays. Under **Field**, **Starts from** says what its light is for the diffracted field: **A Gaussian beam** (a new source's, for a laser) or **Even illumination**, a uniform pupil across the fan, as a lens's Airy pattern, Strehl ratio and diffraction-limited MTF assume (above). The bench's [light model](/jek/docs/jekray/free-space/#the-light-model) decides what a laser sends: its rays in **Rays**, its beam with **Gaussian beams** or the **Diffracted field**. With a Gaussian beam, one more ray, not drawn, goes down the axis carrying the beam parameter

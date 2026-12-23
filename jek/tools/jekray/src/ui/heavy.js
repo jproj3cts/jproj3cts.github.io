@@ -1,6 +1,6 @@
 import { TEST_MODE, clamp } from '../core/constants.js';
 import { accuracy, floorFollows, popFollows } from '../state/accuracy.js';
-import { finerHint } from './accuracy.js';
+import { finerHint, steepHint } from './accuracy.js';
 import { applyAccuracy } from './panel-cavity.js';
 import { m2Of } from '../core/pulses.js';
 import { isHigherMode, srcModes } from '../core/beams-hom.js';
@@ -288,7 +288,7 @@ export function popNote(el) {
   const cl = [...R.notes.clipped].map(name);
   if (cl.length) t += ' Clipped at ' + cl.join(', ') + '; the pilot beam is refitted after each.';
   const st = [...R.notes.steep].map(name);
-  if (st.length) t += ' The wavefront after ' + st.join(', ') + ' turns faster than the grid can follow: ' + finerHint([el], 'use more points') + '.';
+  if (st.length) t += ' The wavefront after ' + st.join(', ') + ' turns faster than the grid can follow, so its aberration is left out. ' + steepHint(!two, [el], 'Use more points') + '.';
   const co = [...R.notes.coarse].map(name);
   if (co.length) t += ' ' + co.join(', ') + (co.length > 1 ? ' have' : ' has') + ' detail finer than three grid samples, so its diffraction is only roughly right: ' + finerHint([el], 'use more points') + '.';
   const fu = [...(R.notes.full || [])].map(name);

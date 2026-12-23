@@ -6940,7 +6940,9 @@ const TESTS = [
       const r = cv.getBoundingClientRect(), menuOk = pick(menu(cv, r.left + r.width / 2, r.top + r.height / 2), 'Suppress');
       J.trace(); J.redraw();
       const saved = J.serialize().elements.find(e => e.name === 'Fixed mirror').suppressed === true;
-      const svg1 = J.layoutSvg(), gone = !svg1.includes('>Fixed mirror<') && svg0.includes('>Fixed mirror<') && svg1.length < svg0.length;
+      // the backs of the two mirrors, counted: how long the drawing is turns on whether a dark port's rounding, 1e-26 %, is plotted
+      const mirrors = q => q.split('"#626d75"').length - 1;
+      const svg1 = J.layoutSvg(), gone = !svg1.includes('>Fixed mirror<') && svg0.includes('>Fixed mirror<') && mirrors(svg1) === 1 && mirrors(svg0) === 2;
       const lightMoved = JSON.stringify(J.rays().map(r2 => r2.points)) !== rays0, noHit = J.hitAt(M.x, M.y) === null;
       const panelSays = /Suppressed/.test(D.getElementById('panel').textContent) && [...D.querySelectorAll('#panel button')].some(b => b.textContent === 'Unsuppress');
       if (D.getElementById('benchPanel').style.display === 'none') D.getElementById('btnSideTab').click();

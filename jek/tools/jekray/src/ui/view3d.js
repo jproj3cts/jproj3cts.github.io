@@ -41,7 +41,7 @@ import { BOX_INK } from './boxes.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour,
+  H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
   otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
@@ -395,7 +395,7 @@ export const V3D = (() => {
     R.cubeCam.position.copy(dir.multiplyScalar(3)); R.cubeCam.quaternion.copy(R.camera.quaternion); R.cubeCam.updateMatrixWorld();
   }
   function need0() { if (R) need(); }
-  function need() { if (!R || R.queued) return; R.queued = true; requestAnimationFrame(() => { R.queued = false; draw(); }); }
+  function need() { if (!R || R.queued) return; R.queued = true; requestAnimationFrame(() => { R.queued = false; if (answering()) { setTimeout(need, 0); return; } draw(); }); }
   const sceneBg = () => { const c = new T.Color(benchBg()); const hsl = {}; c.getHSL(hsl); return hsl.l > 0.5 ? '#e9e3d8' : '#101417'; };   // a warm grey room round the paper bench, near-black round the dark
 
   /* ---------- keeping up with the bench ---------- */

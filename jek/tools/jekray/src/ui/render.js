@@ -189,6 +189,19 @@ export function requestRender() {
   if (renderQueued) return;
   renderQueued = requestAnimationFrame(() => { renderQueued = 0; render(); });
 }
+/* A press answered before a slow drawing (SP-87): what the press changed on the page (a bar gone, a window out, a word)
+   is painted in the press's own frame, and the bench, 2D and 3D, is drawn in the frame after; a sweep playing waits it
+   out too. then: work of the press's own, done once that is painted. (The tests have it all at once.) */
+let answers = 0;
+export const answering = () => answers > 0;
+export function answerFirst(then) {
+  if (TEST_MODE) { if (then) then(); return; }
+  answers++;
+  let gone = false;
+  const go = () => { if (gone) return; gone = true; clearTimeout(late); answers--; try { if (then) then(); } finally { requestRender(); } };
+  const late = setTimeout(go, 250);                    // (a tab in the background paints nothing)
+  requestAnimationFrame(() => setTimeout(go, 0));
+}
 /* drawn in the frame it is called from (a sweep's step: its panels, readings and bench together), and not again for a
    drawing already asked for */
 export function renderNow() {
@@ -1465,7 +1478,7 @@ let resizedSinceDraw = false;
 export function setDrawHeld(f) { drawHeld = f; }
 export let drawCount = 0;
 export function render() {
-  if (!W || !H || (drawHeld() && !resizedSinceDraw)) return;
+  if (!W || !H || ((drawHeld() || (answers && !exporting)) && !resizedSinceDraw)) return;
   resizedSinceDraw = false;
   drawCount++;
   // a view newly on the screen (a bench opened, a tab switched to) is the one a later resize keeps in place, once the

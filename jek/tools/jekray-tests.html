@@ -20141,6 +20141,27 @@ const TESTS = [
       return ok ? 1 : 0;
     }),
   },
+  {
+    name: 'Stopping a render answers in the click’s own frame: its bars gone, the words changed',
+    why: 'the page as a reader has it, a field render under way with its bar up, Pause pressed in the Sweeps panel: in the very next frame, before the bench is drawn again, neither the bar nor the preview’s box is on show and the row says where it stopped; the bench is drawn once that is painted (it was drawn first, and a slow drawing held the answer back). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until, raf }) => {
+      J.sweepPreview(0);
+      J.load({ format: 'jekray', version: 1, light: LM.field, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, rays: 7, width: 2, gauss: true, w0: 0.43, popModel: '2d', popN: 256 },
+        { type: 'lens', id: 'L', name: 'Lens', x: -10, y: 0, angle: 0, f: 40, length: 20, sweeps: { y: { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'ramp', steps: 24 } } },
+        { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] });
+      await J.settled(20000); D.getElementById('btnSweepsWin').click(); await wait(300);
+      const btn = () => D.querySelector('#swPlayList tr[data-k] button'), line = () => { const r = D.querySelector('#swPlayList .rt-swsub'); return r && !r.hidden ? r.textContent : ''; };
+      const bars = () => [...D.querySelectorAll('.rt-activity, .rt-previewbox')].filter(e => !e.hidden && e.offsetParent).length;
+      btn().click(); await until(() => bars() && /step [2-9] of/.test(line()), 1200); const was = bars();
+      const n0 = J.sweepHold().drawn; btn().click(); await raf(); const drawn = J.sweepHold().drawn - n0, left = bars(), said = line();
+      const after = await until(() => J.sweepHold().drawn > n0, 100);
+      const ok = was > 0 && left === 0 && /stopped at step/.test(said) && drawn === 0 && after;
+      if (!ok) console.log('stop answered', JSON.stringify({ was, left, said, drawn, after }));
+      J.sweepPause(); return ok ? 1 : 0;
+    }),
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

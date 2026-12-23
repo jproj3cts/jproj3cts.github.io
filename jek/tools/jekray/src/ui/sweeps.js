@@ -7,7 +7,7 @@ import {
   STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepKeep, stepKeyOf, stepMaps, stepDelete,
   stepRunBegin, stepStore, stepSwap
 } from '../engines/sweep-store.js';
-import { H, W, requestRender, setDrawHeld, viewShut } from './render.js';
+import { H, W, answerFirst, answering, requestRender, setDrawHeld, viewShut } from './render.js';
 import { getPath, setParam } from '../state/params.js';
 import { MODS } from '../core/modulators.js';
 import { ATOMS, ATOM_ISO, C_SI } from '../core/cells.js';
@@ -433,7 +433,7 @@ export function cancelJobFor(el, path) {
 }
 export function pause(el, path) {
   jobStopped(jobHas(sweepJob, el, path) ? sweepJob : null);
-  cancelJobFor(el, path);
+  if (cancelJobFor(el, path)) barsDown();
   playing.delete(sweepKey(el, path));
   // (what is kept for the steps stays: the slider pulled along a paused sweep finds each step as it was worked out)
   if (!playing.size) { scatterAheadStop(); holdEnd(); }
@@ -660,7 +660,7 @@ function whenReady(go) {
 /* the play loop asks each frame: held (nothing moves), after looking again at a plain sweep's particles solved ahead */
 export function sweepHoldTick() {
   if (HOLD.plain && !HOLD.on) holdCheck(null);
-  return HOLD.on;
+  return HOLD.on || answering();
 }
 /* screens whose diffracted field is on show: their panel is open at the Diffraction tab */
 const openScreens = () => project.elements.filter(e => (e.type === 'screen' || e.type === 'mirror') && (vs(e).screenTab === 'plots' || vs(e).screenTab === 'trap') &&
@@ -759,7 +759,7 @@ function renderSweepFrames(list, onDone) {
     sweepJob = null; particlesAheadDone();
     list.forEach(([el, path], k) => { if (getEl(el.id)) setParam(el, path, saved[k]); });
     if (ok) fieldRendered = Object.assign({ keys: new Set(list.map(([el, path]) => sweepKey(el, path))), period: cyc(), n, ref: job.ref }, job.stride > 1 ? { done: job.done } : null);
-    if (!ok && !job.quiet) jobStopped(job);
+    if (!ok && !job.quiet) { jobStopped(job); barsDown(); }
     changed(false);
     // (held: it plays once the particles' steps are done too, the whole cycle ready)
     if (ok) whenReady(() => { holdEnd(); onDone(); });
@@ -1110,7 +1110,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
     }
   };
   // stopped part way: what plays on is worked out live, not held to the coarse steps rendered so far
-  job.cancel = () => { if (!live()) return; sweepJob = null; if (!job.quiet) jobStopped(job); swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
+  job.cancel = () => { if (!live()) return; sweepJob = null; if (!job.quiet) { jobStopped(job); barsDown(); } swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
   Promise.all(pool.map(runOne)).then(() => {
     if (!live()) { preDrop(); return null; }
     if (pass !== 'coarse') return null;
@@ -1229,6 +1229,8 @@ function previewShow() {
   if (B.line.textContent !== P.text) B.line.textContent = P.text;
   B.bar.style.width = (100 * P.frac).toFixed(1) + '%';
 }
+/* a render stopped by hand: its box and bar go in the click's own frame, before the bench is drawn without it */
+function barsDown() { answerFirst(); previewShow(); if (activity.box) activity.box.hidden = true; activity.since = 0; }
 export function updateActivity() {
   sweepJobSaid(true); sweepRowsSay(); previewShow();
   barShow(activity, activityNow());

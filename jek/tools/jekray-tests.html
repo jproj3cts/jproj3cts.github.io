@@ -8684,9 +8684,12 @@ const TESTS = [
         await J.sweepPlay('Lens', 'y');
         const n0 = J.framesInfo().live;
         for (let i = 0; i < 20; i++) await raf();
-        J.sweepPause(); await J.sweepPlay('Lens', 'y');
+        const n1 = J.framesInfo().live; J.sweepPause(); const n2 = J.framesInfo().live, at = J.byName('Lens').y;
+        await J.sweepPlay('Lens', 'y'); const n3 = J.framesInfo().live;
         for (let i = 0; i < 20; i++) await raf();
-        return J.framesInfo().live - n0;
+        const n4 = J.framesInfo().live;
+        if (n4 !== n0) console.log('rendered sweep, worked out on the spot: playing', n1 - n0, 'pausing', n2 - n1, 'at y', at, 'playing again', n3 - n2, 'then', n4 - n3);
+        return n4 - n0;
       } finally { J.sweepPause(); }
     },
   },

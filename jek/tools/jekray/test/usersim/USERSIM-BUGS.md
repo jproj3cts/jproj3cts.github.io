@@ -1990,7 +1990,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the body outline fix; then check the dimension line's offset.
 
 ## US-179: Removing a paused sweep's row leaves the swept value and takes away the way back
-- Status: open
+- Status: fixed on `qa-campaign` (on `main` until that is merged)
 - Kind: bug, medium (the bench is changed without a word)
 - Area: src/ui/sweeps-window.js:175
 - Found: visits E10E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker

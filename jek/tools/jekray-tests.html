@@ -4510,6 +4510,30 @@ const TESTS = [
     },
   },
   {
+    name: 'Removing a sweep puts its setting back to where the sweep began, paused or playing, and one Undo step brings back the sweep and where it stood',
+    why: 'a wavelength paused at 526.73 nm stayed there when its row was removed, and the row\u2019s way back went with it (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      J.load(bench('swdel', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: sw(-20, 20) } }), screen({ name: 'Screen', x: 60 })]));
+      J.setParam('Lens', 'x', 3); $('btnSweepsWin').click(); await wait(60);
+      const row = () => d.querySelector('#swPlayList tr[data-k]:not(.rt-swsub)'), at = () => J.getParam('Lens', 'x'), swept = () => !!(J.byName('Lens').sweeps || {}).x, del = () => row().querySelector('[aria-label^="Remove the sweep"]').click();
+      const go = async () => { row().querySelector('button').click(); for (let i = 0; i < 200 && Math.abs(at() - 3) < 1; i++) await wait(10); };
+      await go(); row().querySelector('button').click(); await wait(40);
+      const left = at(); del(); await wait(40);
+      const paused = left !== 3 && at() === 3 && !swept();
+      J.undo(); await wait(40);
+      const undone = at() === left && swept();
+      await go(); del(); await wait(80);
+      const playing = at() === 3 && !swept();
+      J.load(bench('swdel2', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: sw(-20, 20) } })])); J.setParam('Lens', 'x', 7); await wait(40); del(); await wait(40);
+      const set = at() === 7 && !swept();
+      $('sweepsClose').click();
+      if (!(paused && undone && playing && set)) console.log('sweep removed', JSON.stringify({ paused, undone, playing, set, left, at: at() }));
+      return paused && undone && playing && set ? 1 : 0;
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',

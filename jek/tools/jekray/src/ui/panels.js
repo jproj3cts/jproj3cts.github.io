@@ -266,11 +266,16 @@ export function readoutTabs(el, stabs) {
   const tabs = h('div', { class: 'rt-tabs' });
   // every tab is always there; one with nothing to show here is greyed, and says why
   if (!stabs.some(([k]) => k === vs(el).screenTab)) vs(el).screenTab = 'params';
-  // (one left open as the light model changes, with nothing to show in the new one, gives way to the first; chosen
-  // there by hand it stays, and says why it is empty)
-  const S = vs(el), gone = () => !!S.tabLight && S.tabLight !== lightMode() && !!tabWhy(el)[S.screenTab];
-  if (gone()) S.screenTab = 'params';
-  S.tabLight = lightMode();
+  // (one that had something to show gives way to the first when the light model is changed to one that has nothing for it;
+  // opened by hand with nothing in it, it stays and says why. S: the tab last seen open, the model it was seen in, whether it had
+  // something there, and the trace that said so: until the bench is traced in the new model, what it says is the old one's)
+  const S = vs(el), gone = () => {
+    const m = lightMode(), has = !tabWhy(el)[S.screenTab];
+    if (S.tabSeen === S.screenTab && S.tabLight !== m) { if (S.tabHad && !has) return true; if (S.tabTrace === lastTrace) return false; }
+    Object.assign(S, { tabSeen: S.screenTab, tabLight: m, tabHad: has, tabTrace: lastTrace });
+    return false;
+  };
+  if (gone()) { S.screenTab = 'params'; gone(); }
   const btns = {};
   for (const [key, label] of stabs) {
     btns[key] = h('button', { class: 'rt-tab' + (vs(el).screenTab === key ? ' on' : ''), type: 'button',

@@ -960,3 +960,18 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: the sunglasses' lens is modelled as it is really made, a polarising film behind a clear polycarbonate
   lens (a 'window' prism, uncoated): the lens's front face splits the ray, so the glare up to the lens is drawn at its
   true power. Every number is read with that lens on the bench.
+
+## RB-67: Suppressing a piece of a stock holder makes a duplicate, and the suppressed piece can't be unsuppressed
+- Status: reported (23 Dec 2026), confirmed on the page (APP_VERSION 1.1).
+- Area: stock holders (state/elements.js, the holder re-seat that makes missing pieces again, `H.add`) with suppress
+  (`J.suppress`, the bench's right-click Suppress).
+- Found: 23 Dec 2026, scoping a "the bench builds itself" reel (jek-insta /tmp probe sup.cjs, from vid/bldprobe.cjs).
+- What happens: on the Michelson example with stock holders on (holders.cjs mountAll), `J.suppress('Fixed mirror post',
+  true)` leaves the post drawn: the suppressed post (id ei4ftd0g, `suppressed`) stays in the file and the holder makes
+  a NEW post (id ex7nk7y1) at once. `J.suppress('Fixed mirror post', false)` then changes nothing: the name finds the new
+  post, and the suppressed one stays suppressed in the file for good. Suppressing every holder piece of one optic lists 14
+  "Fixed mirror …" pieces (7 suppressed + 7 new), and the holder is drawn throughout.
+- Expected: a suppressed holder piece is hidden until unsuppressed (or Suppress is refused on holder pieces, with a
+  message), and never leaves a hidden duplicate in the file.
+- Reproduce: Examples › Michelson; give every optic its holder (Holder section); right-click the Fixed mirror's post ›
+  Suppress: the post stays; save and look at the file: two "Fixed mirror post" bodies, one suppressed.

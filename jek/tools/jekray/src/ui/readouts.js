@@ -24,6 +24,7 @@ import { frame, toLocalDir } from '../core/mask.js';
 import { lastTrace, paraxial, sourceLines } from '../engines/trace.js';
 import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
+import { aberrationAt } from '../engines/aberration.js';
 import { beamWasCut, detectorReading, faceArrivals, facePending, fibreCoupling, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
 import { fbgBand } from '../core/fbg.js';
@@ -188,6 +189,9 @@ function cellCrossings(list) {
   }
   return out;
 }
+/* the part whose aberration a Gaussian beam's figures at a screen leave out, and how many times as wide the beam is with it,
+   where that changes them by a tenth or more */
+function lostAberration(el) { const a = aberrationAt(el), p = a && getEl(a.el); return p && Math.abs(a.ratio - 1) > 0.1 ? { name: p.name, ratio: a.ratio } : null; }
 function updateReadoutsIn(container, el) {
   const box = container.querySelector('[data-readout]');
   if (!box) return;
@@ -202,7 +206,7 @@ function updateReadoutsIn(container, el) {
     // (a lamp has no beam in any light model: its rays are what is read, alone or beside the beams)
     const from = screenReadFrom(st).map(w => 'the ' + w).join(' and ');
     const model = ['Read from', from + (mode === 'field' && from !== 'the rays' ? '; the Diffraction tab reads the field' : '')];
-    let rows;
+    let rows, lost = null;
     // (nothing arrives: nothing is read from anything)
     if (!st) rows = [['Light', 'none reaches it'], beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
     else if (st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
@@ -229,10 +233,12 @@ function updateReadoutsIn(container, el) {
     }
     if (st && st.beam) {
       const B = st.beam;
+      lost = lostAberration(el);
       rows.push(B.wy ? ['Beam radius w (in, out of plane)', fmtLen(B.w) + ', ' + fmtLen(B.wy)] : ['Beam radius w', fmtLen(B.w)],
         ['Wavefront radius', fmtLen(B.R)],
         ['Waist', fmtLen(B.w0) + (Math.abs(B.waistDist) < 1e-6 ? ' here' : (B.waistDist > 0 ? ' ' + fmtLen(B.waistDist) + ' ahead' : ' ' + fmtLen(-B.waistDist) + ' behind')),
         ], ['Rayleigh range', fmtLen(B.zR)]);
+      if (lost) rows.splice(rows.findIndex(r => /^Beam radius w/.test(r[0])) + 1, 0, ['w with ' + lost.name + '\u2019s aberration', 'about ' + fmtLen(+(B.w * lost.ratio).toPrecision(2))]);
       if (st.wfRMS != null && isFinite(st.wfRMS)) {
         const waves = d => (+(d / (st.nm * 1e-6)).toPrecision(4)) + ' λ';
         rows.push(['Wavefront P–V', waves(st.wfPV) + '  (' + fmtLen(st.wfPV) + ')'], ['Wavefront RMS', waves(st.wfRMS)]);
@@ -246,7 +252,8 @@ function updateReadoutsIn(container, el) {
     }
     parts = [rows, (!st || st.empty ? floorNote(el) : '') + 'Spot statistics are measured along the screen from its centre and weighted by power.' + (st && st.wfRMS != null ? ' Wavefront error is the spread in optical path to the centroid.' : '') +
       (st && st.beams ? ' An unpolarised source\u2019s light arrives as two beams, its s and p halves.' : '') +
-      (st && st.mixed ? ' Path figures use the most common wavelength on this screen.' : '')];
+      (st && st.mixed ? ' Path figures use the most common wavelength on this screen.' : '') +
+      (lost ? ' The Gaussian beam\u2019s radius and waist leave out ' + lost.name + '\u2019s aberration, which matters here: the diffracted field has it, and its best focus is elsewhere.' : '')];
   } else if (el.type === 'pic') {
     parts = PIC_UI.readout(el);                                                                   // PIC hook
   } else if (el.type === 'elec') {

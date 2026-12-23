@@ -396,6 +396,7 @@
   .rt-measurebar button { font: 600 0.75rem var(--jek-sans); color: var(--jek-ink-soft); background: var(--rt-chip); border: 0; border-right: 1px solid rgba(0,0,0,0.12);
     padding: 0.35rem 0.8rem; cursor: pointer; }
   .rt-measurebar button:first-child { border-radius: 2px 0 0 2px; } .rt-measurebar button:last-child { border-radius: 0 2px 2px 0; border-right: 0; }
+  .rt-measurebar span { position: absolute; left: 50%; bottom: calc(100% + 0.3rem); transform: translateX(-50%); padding: 0.25rem 0.6rem; border-radius: 2px; font: 0.75rem var(--jek-sans); white-space: nowrap; color: var(--jek-ink); background: var(--rt-chip); }
   .rt-measurebar button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 -2px 0 var(--jek-cyan); }
   .rt-addrow { flex: 1 1 0; flex-wrap: nowrap; min-width: 13.5rem; }   /* the palette switch and More always fit; Import wraps below on a phone */
   .rt-palette { display: flex; flex-wrap: nowrap; gap: 0.35rem; min-width: 0; overflow: hidden; }

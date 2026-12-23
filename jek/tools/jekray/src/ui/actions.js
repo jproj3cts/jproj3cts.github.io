@@ -688,6 +688,7 @@ export function wireActions() {
     if (t === 'clear') { measureDraft = null; if ((project.measures || []).some(m => m.bench === project.tab)) { checkpoint(); project.measures = project.measures.filter(m => m.bench !== project.tab); scheduleSave(); } requestRender(); return; }
     if (t === 'done') { setMeasure(false); return; }
     measureTool = t; measureDraft = null;
+    document.getElementById('measureHint').textContent = t === 'angle' ? 'Click the corner, then a point on each arm' : 'Drag from one point to another';
     document.querySelectorAll('#measureBar [data-mtool]').forEach(x => x.classList.toggle('on', x.dataset.mtool === t));
     requestRender();
   });

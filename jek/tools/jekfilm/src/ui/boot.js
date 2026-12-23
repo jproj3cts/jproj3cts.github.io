@@ -12,7 +12,7 @@ import { filmDataSet, filmExportData, wireFilmData } from '../io/film-data.js';
 import { filmSpecPdf } from '../io/film-spec.js';
 import { wireMake } from './make.js';
 import { openFilmHash, openFilmShort, shareFilm, wireShare, filmShareHash, readFilmHash } from '../io/share.js';
-import { filmCloudChanged, filmFor, filmLink, filmPush, openCloudFilm, saveToCloud, setFilmFor, wireCloud } from '../io/cloud.js';
+import { filmCloudChanged, filmFor, filmLink, filmPush, openCloudFilm, saveCoating, saveToCloud, setFilmFor, wireCloud } from '../io/cloud.js';
 
 /* ==========================================================================
    JEKfilm put together: the theme, the hooks the shared modules reach the page through, each module's wiring, the
@@ -42,7 +42,7 @@ document.getElementById('btnRedo').addEventListener('click', redo);
 }
 document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '');
-  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); if (filmLink) filmPush({ checkpoint: true }); else saveFilmFile(); }
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveCoating(); }
   else if (mod && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
   else if (mod && !typing && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
 });

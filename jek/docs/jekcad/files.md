@@ -10,7 +10,7 @@ description: "Saving and opening .jekcad files, autosave, part studios in the cl
 
 ## .jekcad files
 
-**Save** (Ctrl+S; **File › Save as .jekcad**) downloads the part studio as a .jekcad file: its variables, its features in order, the rollback bar, and its parts' names, colours and materials. **File › Open** opens one, as does dropping it on the view. Saving and opening need no account.
+**File › Save as .jekcad** downloads the part studio as a .jekcad file: its variables, its features in order, the rollback bar, and its parts' names, colours and materials. **File › Open** opens one, as does dropping it on the view. Saving and opening the file need no account. **Save** on the bar, and Ctrl+S, download it too, unless you have JEKrayPro: then they save to the cloud (below).
 
 The part studio is kept in this browser as you work and comes back on the next visit. **File › Earlier versions…** lists the copies kept along the way: every few minutes, when the page was closed, and before another document took this one's place.
 

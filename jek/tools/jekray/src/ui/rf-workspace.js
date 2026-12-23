@@ -20,7 +20,8 @@ import { helpLine, justStopped, stopButton, throttle } from './panel.js';
 import { h } from './dom.js';
 import { matchLayer } from './panels.js';
 import { greyInk, setSelection } from './render.js';
-import { changed, saveFile, toast } from './actions.js';
+import { changed, toast } from './actions.js';
+import { saveBench } from '../io/cloud.js';
 import { opticShow, useOnBench } from '../io/designs.js';
 import { checkpoint, redo, undo } from './tabs.js';
 import { barPiece, openLensDesign, shareBar } from './lens-workspace.js';
@@ -146,7 +147,7 @@ function rwShell() {
   sec.addEventListener('keydown', e => {
     const k = e.key.toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
     if (k === 'escape') { if (RFD) return; e.preventDefault(); rwLeave(); }
-    else if (RFD && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveFile(); }
+    else if (RFD && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBench(); }
     else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); rwAfterUndo(); }
     e.stopPropagation();
   });

@@ -25,6 +25,8 @@ import { checkpoint, redoWords, switchTab, undoWords } from './tabs.js';
 import { openProjectData, parseProjectText } from '../io/open.js';
 import { saveNudge } from '../io/nudges.js';
 import { goal } from '../io/usage.js';
+import { savesToCloud } from '../io/cloud.js';
+import { downloaded } from '../io/cloud-save.js';
 import { hooks } from '../core/hooks.js';
 import { scheduleSave } from '../io/autosave.js';
 import { benchToSave, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
@@ -676,8 +678,8 @@ export function saveFile() {
   const ext = { ray: 'jekray', optic: 'optic', rf: 'jekrf', rfd: 'rfd' }[PAGE_MODE];
   const name = safeFileName(project.name) + '.' + ext;
   downloadFile(name, new Blob([JSON.stringify(benchToSave(), null, 2)], { type: 'application/x-' + PAGE_FORMAT }));
-  toast('Saved ' + name);
-  markUnsaved(false);
+  toast(downloaded(name));
+  if (!savesToCloud()) markUnsaved(false);             // (with JEKrayPro the dot is the cloud's)
   goal('save');
   setTimeout(saveNudge, 1200);
 }

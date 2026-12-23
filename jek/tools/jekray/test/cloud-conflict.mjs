@@ -28,7 +28,9 @@
     25  Keep mine as a copy: Save's dot goes, and the copy has its picture
     26  the version this copy came from no longer in the history: why the two cannot be merged is said
     27  a narrow window: File's rows stay where they are as the pointer passes Open recent, which opens at a press
-    28  looked away from soon after a save: the picture in the cloud is brought up to date */
+    28  looked away from soon after a save: the picture in the cloud is brought up to date
+    29  Save with JEKrayPro: to the cloud, its name asked the first time; Ctrl+S the same; the file is in the File menu
+    30  Save with a free account: the file, and said to be downloaded */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -46,7 +48,7 @@ async function scene(name, run) {
   const only = process.argv.find(a => /^--only=/.test(a));
   if (only && !only.slice(7).split(',').includes(name.split(' ')[0])) return;
   const ctx = await b.newContext({ viewport: { width: 1300, height: 850 } }), p = await ctx.newPage();
-  const S = { versions: [null, JSON.stringify(bench()), JSON.stringify(bench())], by: ME, puts: [], drop: false, name: 'Bench', kept: new Set([1, 2]), labels: {}, lease: null, made: [], pics: [] };   // versions[v]: its content; head: the last
+  const S = { versions: [null, JSON.stringify(bench()), JSON.stringify(bench())], by: ME, puts: [], drop: false, name: 'Bench', kept: new Set([1, 2]), labels: {}, lease: null, made: [], pics: [], links: [] };   // versions[v]: its content; head: the last
   const head = () => S.versions.length - 1, j = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify(body) });
   // Only the local app and this stand-in API may receive requests.
   await ctx.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
@@ -56,7 +58,7 @@ async function scene(name, run) {
     const q = route.request(), u = new URL(q.url()), m = q.method(), path = u.pathname;
     if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,if-match,accept', 'access-control-allow-methods': 'GET,PUT,POST,DELETE' } });
     if (path === '/v1/me' && S.signedOut) return j(route, { error: { code: 'unauthorized', message: 'Signed out' } }, 401);
-    if (path === '/v1/me') return j(route, { user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [{ id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: true, plan: { plan: 'individual', billing: true, status: 'active' } }] });
+    if (path === '/v1/me') return j(route, { user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [{ id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: !S.free, plan: S.free ? null : { plan: 'individual', billing: true, status: 'active' } }] });
     let mm = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
     if (mm) return S.kept.has(+mm[1]) ? j(route, { version: +mm[1], content: S.versions[+mm[1]] }) : j(route, { error: { code: 'not_found', message: 'That version is not kept' } }, 404);
     if (path === '/v1/benches/b1/versions') return j(route, { bench: 'b1', versions: [...S.kept].sort((a, b) => b - a).map(v => ({ version: v, label: S.labels[v] || null, created_at: 1 })) });
@@ -74,6 +76,10 @@ async function scene(name, run) {
       if (S.drop) { S.drop = false; return route.abort(); }                // (saved, and the answer lost: the page was closing)
       return j(route, { id: 'b1', name: S.name, version: head() });
     }
+    if (path === '/v1/tasters') return j(route, { month: '2026-12', limits: { share: 3 }, left: { share: 3 - S.links.length } });
+    if (path === '/v1/me/links') return j(route, { links: S.links });
+    if (path === '/v1/links' && m === 'POST') { const l = { id: 'ABCDEFGH' + (22 + S.links.length), name: JSON.parse(q.postData()).name, created_at: 1.8e12, opens: 0 }; S.links.unshift(l); return j(route, { id: l.id }, 201); }
+    if (path.startsWith('/v1/links/') && m === 'DELETE') { S.links = S.links.filter(l => l.id !== path.split('/')[3]); return j(route, { ok: true }); }
     if (path === '/v1/workspaces/w1/benches' && m === 'POST') { const x = JSON.parse(q.postData()); S.made.push(x); return j(route, { id: 'n' + S.made.length, workspace_id: 'w1', name: x.name, version: 1 }, 201); }
     if (path.endsWith('/thumb') && m === 'PUT') { S.pics.push(path.split('/')[3]); return j(route, { thumb: '/x' }); }
     if (path.endsWith('/lease')) {
@@ -411,6 +417,28 @@ await scene('28 looked away from soon after a save', async ({ p, S, save }) => {
   await nudge(p, 61); await p.waitForTimeout(400);
   await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.visibilityState; }); await p.waitForTimeout(1500);
   return [first === 1 && S.pics.length === 2 && S.versions.length === 5, JSON.stringify({ first, pics: S.pics, head: S.versions.length })];
+});
+const files = p => { const got = []; p.on('download', d => got.push(d.suggestedFilename())); return got; };
+const typed = async (p, name, v) => { await p.evaluate(n => window.JEKray.select(n), name); await p.waitForTimeout(500); await p.getByRole('textbox', { name: /^X \(mm\)/ }).first().fill(String(v)); await p.keyboard.press('Enter'); await p.waitForTimeout(500); };
+const saveLooks = p => p.evaluate(() => ({ dot: !document.getElementById('saveDot').hidden, dotTitle: document.getElementById('saveDot').title, title: document.getElementById('btnSave').title, key: [...document.querySelectorAll('#fileMenu .k')].filter(k => k.textContent === 'Ctrl+S').map(k => k.parentNode.id).join() }));
+await scene('29 Save with JEKrayPro', async ({ p, S, head }) => {
+  const got = files(p); await another(p); await typed(p, 'C3', 55);
+  const st = { before: await saveLooks(p) };
+  await p.click('#btnSave'); await p.waitForTimeout(500); st.asked = await p.evaluate(() => !!(document.getElementById('cloudNewDialog') || {}).open);
+  await p.click('#cloudNewMake'); await p.waitForTimeout(1500); st.after = await saveLooks(p); st.made = S.made.map(x => x.name);
+  await p.evaluate(() => { location.hash = '#cloud=b1'; }); await p.waitForFunction(() => !!window.JEKray.byName('C'), null, { timeout: 15000 }); await p.waitForTimeout(1000);
+  await typed(p, 'C', 66); await p.keyboard.press('Control+s'); await p.waitForTimeout(1500);
+  st.cloud = at(S, head()); st.kept = S.kept.has(head()); st.toast = await p.textContent('#toast'); st.none = got.length;
+  await typed(p, 'C', 67); await p.evaluate(() => document.getElementById('btnSaveFile').click()); await p.waitForTimeout(700); st.file = got.join(); st.fileDot = (await saveLooks(p)).dot;
+  return [st.before.dot && /cloud/.test(st.before.title) && /cloud/.test(st.before.dotTitle) && st.before.key === 'btnCloudSave' && st.asked && !st.after.dot && st.made.join() === 'My own bench' && st.cloud === 66 && st.kept && /cloud/.test(st.toast) && !st.none && st.file === 'Bench.jekray' && st.fileDot, JSON.stringify(st)];
+});
+await scene('30 Save with a free account', async ({ p, S, reload }) => {
+  S.free = true; await p.evaluate(() => localStorage.clear()); await p.goto('about:blank'); await p.goto(origin + '/jek/tools/jekray.html'); await ready(p);
+  const got = files(p); await another(p); await typed(p, 'C3', 55);
+  const st = { before: await saveLooks(p) };
+  await p.click('#btnSave'); await p.waitForTimeout(700); st.toast = await p.textContent('#toast'); st.after = await saveLooks(p); st.got = got.join();
+  await typed(p, 'C3', 56); await p.keyboard.press('Control+s'); await p.waitForTimeout(700); st.again = got.length;
+  return [st.before.dot && /\.jekray file/.test(st.before.title) && st.before.key === 'btnSaveFile' && /Downloaded/.test(st.toast) && !st.after.dot && st.got === 'My own bench.jekray' && st.again === 2 && !S.made.length, JSON.stringify(st)];
 });
 // the other apps that save to the cloud, by the same rules
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);

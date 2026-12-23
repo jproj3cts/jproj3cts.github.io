@@ -81,6 +81,29 @@ export async function saveOver({ api, id, put, body, seen, only, label, tries = 
 export const versionName = (name, version) => (name || 'Untitled').slice(0, 100) + ' (version ' + version + ')';
 export const hereSays = name => { const m = /\(version (\d+)\)$/.exec(name || ''); return m ? 'A copy of version ' + m[1] + ', in this browser: not in the cloud' : 'Autosaved in this browser'; };
 export const openedOld = (name, version, what) => 'Version ' + version + ' of \u201c' + name + '\u201d opened as a copy, which is not in the cloud. Save to cloud makes it a ' + what + ' of its own; Undo goes back';
+/* ---------- the bar's Save ----------
+   Save and Ctrl+S put the work in the cloud for someone who can keep it there (JEKrayPro, or a team with a plan), and in a
+   file for anyone else; the File menu has both, and the key beside the one it does. settled: the account being looked up,
+   waited for a moment, so that a Save pressed as the page opens goes to the right place */
+export async function barSave({ settled, toCloud, cloud, file }) {
+  if (settled) await Promise.race([settled, new Promise(r => setTimeout(r, 3000))]);
+  return toCloud() ? cloud() : file();
+}
+/* the button, its dot and the menu's key saying which. words: { cloud, file }, what Save does */
+export function saveShown(toCloud, words) {
+  const at = id => document.getElementById(id), b = at('btnSave'), dot = at('saveDot'), file = at('btnSaveFile'), up = at('btnCloudSave');
+  if (!b) return;
+  b.title = b.dataset.needTitle = (toCloud ? words.cloud : words.file) + ' (Ctrl+S)';
+  if (dot) dot.title = toCloud ? 'Changes that are not in the cloud yet' : 'Changed since it was opened or saved as a file';
+  for (const [item, on] of [[file, !toCloud], [up, toCloud]]) {
+    let k = item && item.querySelector('.k:not(.rt-why)');
+    if (item && on && !k) { k = document.createElement('span'); k.className = 'k'; k.textContent = 'Ctrl+S'; item.append(k); }
+    else if (k && !on) k.remove();
+  }
+}
+/* where a new one goes unless another place is chosen: the person's own when it can keep it, else a team's that can */
+export const savePlace = places => (places.find(w => w.kind === 'personal' && w.active) || places.find(w => w.active) || places[0] || {}).id;
+export const downloaded = name => 'Downloaded \u201c' + name + '\u201d to this computer';
 /* ---------- what the person is at ----------
    A bench must not change under someone's hands. held: a pointer down (a part, a pan, a slider); boxed: in a box to type in,
    on the page they are in, or with something typed in it and not yet entered; a dialog open. stirring: any of these just now */
@@ -137,7 +160,7 @@ export const savedAgo = t => {
      saved(link, opts), kept(link, version), refused(err, opts) (402), signedOut()
      thing                       'bench', 'Part Studio', 'coating' */
 export function cloudSaver(app) {
-  let timer = null, waiting = null, busy = false, again = false, edits = 0, chan = null;
+  let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, chan = null;
   const lease = { held: false, editing: null, timer: null };
   const page = Math.random().toString(36).slice(2);
   const other = 'another tab or device', lockedBy = () => 'Not saved: ' + (lease.editing ? lease.editing.name : 'someone') + ' is editing';
@@ -194,6 +217,7 @@ export function cloudSaver(app) {
     if (!link || !app.on()) return false;
     if (lease.editing && !lease.held) { app.say(lockedBy()); if (opts.checkpoint && !opts.quiet) app.askLock(); return false; }
     if (link.newer && !opts.checkpoint && !opts.over) { app.say(askLater); return false; }
+    if (busy && opts.checkpoint && !opts.keepalive) { await new Promise(r => idle.push(r)); return app.link() === link ? push(opts) : false; }      // (Save pressed while one is on its way: after it)
     if (busy) { again = true; return false; }
     clearTimeout(timer); timer = null;
     busy = true; again = false;
@@ -203,6 +227,8 @@ export function cloudSaver(app) {
     sending(link, mark);
     app.keep();
     let met = false;
+    // (asked for by hand: said where it is seen, not only in the File menu's line)
+    const failed = text => { app.say(text); if (opts.checkpoint && !opts.quiet) app.toast(text + '. It is kept in this browser meanwhile', true); };
     try {
       const body = { content, name: nameToSend(link, typed), checkpoint: !!opts.checkpoint || !!label, label: label || undefined };
       const { out, kept } = opts.over || link.keepFirst
@@ -231,11 +257,12 @@ export function cloudSaver(app) {
       else if (err.status === 402) { app.say('Not saved to the cloud: that needs JEKrayPro'); app.refused(err, opts); }
       else if (err.status === 401) { app.say('Not saved: signed out'); app.signedOut(); }
       else if (err.status === 404) app.unlink();
-      else if (err.status && err.status < 500 && err.status !== 429) app.say('Not saved to the cloud: ' + err.message);
-      else { app.say(err.status ? 'Not saved to the cloud: ' + err.message + ' It is tried again in a minute' : 'Offline: will save to the cloud when back'); later(CLOUD_TRY_AGAIN, { quiet: true }); }
+      else if (err.status && err.status < 500 && err.status !== 429) failed('Not saved to the cloud: ' + err.message);
+      else { failed(err.status ? 'Not saved to the cloud: ' + err.message + ' It is tried again in a minute' : 'Offline: will save to the cloud when back'); later(CLOUD_TRY_AGAIN, { quiet: true }); }
       if (!met) return false;
     } finally {
       busy = false;
+      for (const go of idle.splice(0)) go();
       if (again && !met && app.link()) { again = false; later(2000, {}); }
     }
     return meet(link, opts);

@@ -360,8 +360,7 @@ export function opticPageSetup() {
     const wm = document.querySelector('.rt-title .jek-wm'); if (wm) wm.innerHTML = 'JEK<b>rf</b>';
     const ab = document.querySelector('.rt-title a'); if (ab) { ab.href = '/jek/docs/jekray/rf/'; ab.title = 'About JEKrf: its pages in the docs'; }
     say('#btnOpen', 'Open a .jekrf file…', 'A JEKrf bench, a JEKray bench to carry on here as a JEKrf one, or an RF design (.rfd)');
-    say('#fileMenu [data-click="btnSave"]', 'Save as .jekrf');
-    const save = document.getElementById('btnSave'); if (save) save.title = 'Save the bench as a .jekrf file (Ctrl+S)';
+    say('#btnSaveFile', 'Save as .jekrf');
     const file = document.getElementById('fileJekray'); if (file) file.accept = '.jekrf,.jekray,.rfd,application/json';
     const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'Everything on this bench will be cleared, on every tab. Save it as a .jekrf file first if you want to keep it. You can still undo this.';
     // the optical designers and JEKfilm are JEKray's; share links (short ones open in JEKray for now) are to come
@@ -372,11 +371,10 @@ export function opticPageSetup() {
   document.title = K.name + ' | ' + K.app;
   say('#btnNew', K.key === 'rfd' ? 'New RF design' : 'New design');
   say('#btnOpen', 'Open a ' + K.ext + ' file…');
-  say('#fileMenu [data-click="btnSave"]', 'Save as ' + K.ext);
+  say('#btnSaveFile', 'Save as ' + K.ext);
   say('#btnCloudList', 'My designs on JEKsuite…', 'Every design and bench in the cloud, on JEKsuite (in its own tab)');
   say('#btnCloudHist', 'History of this design…');
   say('#btnCloudFork', 'Fork this design…', 'Carry on in a new cloud design, leaving this one as it is');
-  const save = document.getElementById('btnSave'); if (save) save.title = 'Save the design as a ' + K.ext + ' file (Ctrl+S)';
   const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';
   const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current design will be cleared. Save it as a ' + K.ext + ' file first if you want to keep it. You can still undo this.';
   const nh = document.querySelector('#newDialog h2'); if (nh) nh.textContent = 'Start a new design?';

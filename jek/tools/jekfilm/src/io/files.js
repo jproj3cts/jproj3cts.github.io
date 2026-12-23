@@ -61,7 +61,7 @@ export function saveFilmFile() {
   // a .coat (one saved before the rename is a .jekfilm, and opens as one)
   const name = filmFileName(film.name, 'coat');
   downloadBlob(name, new Blob([filmText(film)], { type: 'application/json' }));
-  toast('Saved ' + name); track('save', 'film-file'); goal('save');
+  toast('Downloaded \u201c' + name + '\u201d to this computer'); track('save', 'film-file'); goal('save');
   return true;
 }
 /* a coating's data put here (undoable): from a file, the cloud or an example */
@@ -138,7 +138,6 @@ export function wireFiles() {
   document.getElementById('btnOpen').addEventListener('click', () => fi.click());
   fi.addEventListener('change', () => { if (fi.files[0]) openFilmFile(fi.files[0]); fi.value = ''; });
   document.getElementById('btnSaveFile').addEventListener('click', saveFilmFile);
-  document.getElementById('btnSave').addEventListener('click', saveFilmFile);
   document.getElementById('btnNew').addEventListener('click', newFilmHere);
   document.getElementById('btnExportCsv').addEventListener('click', exportCurves);
   // a file dropped on the page

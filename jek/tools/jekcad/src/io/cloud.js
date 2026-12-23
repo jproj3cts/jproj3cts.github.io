@@ -1,14 +1,14 @@
 import { EMBED, TEST_MODE, cloud, cloudOpening, setCloud, setCloudOpening } from '../../../jekray/src/core/constants.js';
 import { hooks } from '../../../jekray/src/core/hooks.js';
-import { designPro, needsShown } from '../../../jekray/src/ui/pro.js';
+import { designPro, designWhy, needsShown } from '../../../jekray/src/ui/pro.js';
 import { track } from '../../../jekray/src/io/usage.js';
 import { h } from '../../../jekray/src/ui/dom.js';
 import { app, emit, fileText, setStatus, toast } from '../ui/app.js';
-import { keepWorkNow, openDocData, savedLink, scheduleSave } from './files.js';
-import { API_BASE, account, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
+import { keepWorkNow, openDocData, saveFile, savedLink, scheduleSave } from './files.js';
+import { API_BASE, account, accountKnown, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
 import { cadSignIn } from './cad-account.js';
 import { placeNow } from '../../../jekray/src/core/bench-place.js';
-import { askOpen, cloudSaver, hereSays, openedOld, versionName } from '../../../jekray/src/io/cloud-save.js';
+import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../jekray/src/io/cloud-save.js';
 
 /* ==========================================================================
    Cloud documents, as JEKion's benches: the same accounts, workspaces and API, so a person's JEKsuite holds every
@@ -86,8 +86,11 @@ async function cloudSave() {
   if (!cloudOn()) { cadSignIn('cloud', 'save this Part Studio to the cloud'); return; }
   if (!designPro('save to the cloud')) return;
   if (cloud) { if ((await cloudPush({ checkpoint: true })) === true) toast('Saved to the cloud, and kept in its history'); return; }
-  newCloudBench(personalWs().id);
+  newCloudBench(savePlace(newPlaces()));
 }
+/* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
+export const savesToCloud = () => cloudOn() && !designWhy('save to the cloud');
+export const saveBench = () => barSave({ settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
 /* the bench put in the cloud, in My benches or in a team: asked where it goes and its name */
 export function newCloudBench(ws) {
   if (!cloudOn()) return;
@@ -240,6 +243,7 @@ export function openCloudList() {
 }
 /* ---------- the gates and the wiring ---------- */
 export function cloudGates() {
+  saveShown(savesToCloud(), { cloud: 'Save the Part Studio to the cloud, and a version in its history', file: 'Save the Part Studio as a .jekcad file' });
   const show = accountsOn();
   for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) { const el = document.getElementById(id); if (el) el.hidden = !show; }
   if (!show) return;

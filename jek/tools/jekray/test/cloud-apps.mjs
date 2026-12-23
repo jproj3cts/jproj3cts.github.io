@@ -1,6 +1,6 @@
 /* Saving to the cloud in JEKion, JEKfilm and JEKcad, which share JEKray's io/cloud-save.js and io/earlier.js: each built page in
    Playwright against a stand-in for the API (one bench, its history and its lease), two pages of one context being two tabs.
-   Run with node test/cloud-apps.mjs (--app=jekion for one, --port=N for the server's port); cloud-conflict.mjs runs it too.
+   Run with node test/cloud-apps.mjs (--app=jekion for one, --only=a,g for some scenes, --port=N for the server's port); cloud-conflict.mjs runs it too.
      a  a save in one tab is shown in the other, which has nothing of its own to lose
      b  changes in both: asked, nothing written over; saved over, the other is in the history first
      c  renamed elsewhere: no old name put back
@@ -10,7 +10,8 @@
      g  a newer version taken up: Undo does not go back behind it, and nothing is saved over it
      h  a newer version waits while a box is typed in
      i  an old version opens as a copy whose name says which, and the page says it is not in the cloud
-     j  Keep mine as a copy: nothing is shown as unsaved, and the copy has its picture */
+     j  Keep mine as a copy: nothing is shown as unsaved, and the copy has its picture
+     k  Save and Ctrl+S: the cloud with JEKrayPro, a file with a free account, and the page says which */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url)), arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm' };
@@ -32,6 +33,7 @@ export async function cloudApps(b, only) {
   for (const [app, A] of Object.entries(APPS)) {
     if (only && only !== app) continue;
     const scene = async (name, run) => {
+      if (arg('only') && !arg('only').split(',').includes(name.split(' ')[0])) return;
       const ctx = await b.newContext({ viewport: { width: 1300, height: 850 } }), errs = [];
       const S = { name: 'Bench', versions: [null, A.file('Bench', 11), A.file('Bench', 11)].map(v => v && JSON.stringify(v)), kept: new Set([1, 2]), labels: {}, puts: 0, made: 0, pics: [] }, head = () => S.versions.length - 1;
       await ctx.route('**/*', r => (new URL(r.request().url()).origin === origin ? r.continue() : r.abort()));
@@ -41,7 +43,7 @@ export async function cloudApps(b, only) {
         const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,if-match,accept', 'access-control-allow-methods': 'GET,PUT,POST,DELETE' };
         const j = (o, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(o) });
         if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
-        if (path === '/v1/me') return j({ user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [{ id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: true, plan: { plan: 'individual', billing: true, status: 'active' } }] });
+        if (path === '/v1/me') return j({ user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [{ id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: !S.free, plan: S.free ? null : { plan: 'individual', billing: true, status: 'active' } }] });
         const v = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
         if (v) return S.kept.has(+v[1]) ? j({ version: +v[1], content: S.versions[+v[1]] }) : j({ error: { code: 'not_found', message: 'That version is not kept' } }, 404);
         if (path === '/v1/benches/b1/versions') return j({ versions: [...S.kept].map(version => ({ version, label: S.labels[version] || null })) });
@@ -144,6 +146,17 @@ export async function cloudApps(b, only) {
       await q.locator(A.dlg + ' button', { hasText: 'Keep mine as a copy' }).click(); await q.waitForTimeout(1500);
       const dot = await q.evaluate(() => { const d = document.getElementById('saveDot'); return !!d && !d.hidden; });
       return [S.made === 1 && S.pics.includes('n1') && !dot, JSON.stringify({ made: S.made, pics: S.pics, dot })];
+    });
+    await scene('k the bar\u2019s Save', async ({ S, head, tab, set, inCloud, link, up }) => {
+      const p = await tab(), got = []; p.on('download', d => got.push(d.suggestedFilename()));
+      const toast = () => p.evaluate(() => (document.getElementById('toast') || document.getElementById('filmToast')).textContent), title = () => p.evaluate(() => document.getElementById('btnSave').title);
+      await set(p, 21); await p.click('#btnSave'); await p.waitForTimeout(1200);
+      const st = { cloud: inCloud(), kept: S.kept.has(head()), title: await title(), files: got.length };
+      await set(p, 22); await p.keyboard.press('Control+s'); await p.waitForTimeout(1200); st.key = inCloud(); st.files2 = got.length;
+      await p.evaluate(() => document.getElementById('btnSaveFile').click()); await p.waitForTimeout(600); st.file = got.length;
+      S.free = true; await p.reload(); await up(p, 22); st.freeTitle = await title();
+      await p.click('#btnSave'); await p.waitForTimeout(600); st.free = got.length; st.toast = await toast();
+      return [st.cloud === 21 && st.kept && /to the cloud/.test(st.title) && !st.files && st.key === 22 && !st.files2 && st.file === 1 && /file/.test(st.freeTitle) && st.free === 2 && /Downloaded/.test(st.toast), JSON.stringify(st)];
     });
   }
   srv.close();

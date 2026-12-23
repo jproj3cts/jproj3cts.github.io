@@ -45,7 +45,7 @@ export function scheduleSave() {
       keeper.write();
       setStatus(cloud ? (cloud.dirty && !cloud.newer && cloudOn() ? 'Saving to the cloud shortly' : cloudNote || 'Linked to the cloud') : hereSays(project.name));
     } catch (err) {
-      setStatus('This browser has no room to keep your work. Use Save to keep it as a file.');
+      setStatus('This browser has no room to keep your work. Use File \u203a Save as .jekray to keep it as a file.');
     }
   }, 350);
 }

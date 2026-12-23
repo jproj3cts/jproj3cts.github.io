@@ -1,4 +1,4 @@
-import { EMBED, PAGE_MODE, STORE_KEY, TEST_MODE, cloud, cloudOpening, appStoreKey, setCloud, setCloudOpening } from '../core/constants.js';
+import { DESIGNER, EMBED, PAGE_MODE, STORE_KEY, TEST_MODE, cloud, cloudOpening, appStoreKey, setCloud, setCloudOpening } from '../core/constants.js';
 import { modePage } from './designs.js';
 import { hooks } from '../core/hooks.js';
 import { V, extraSel, project, setFuture, setHistory } from '../state/project.js';
@@ -10,7 +10,7 @@ import { onTab } from '../state/tabs.js';
 import { setExporting } from '../engines/trace.js';
 import { H, W, canvas, halfSize, render, requestRender, resize, setSelection, setThumbing, sx, sy } from '../ui/render.js';
 import { h } from '../ui/dom.js';
-import { markUnsaved, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
+import { markUnsaved, saveFile, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
 import { openProjectData } from './open.js';
 import { KIND_WORD, diffProject, merge3, resolve, showValue } from './merge.js';
 import { setExpGate } from '../ui/experimental.js';
@@ -20,7 +20,7 @@ import { benchIsOpening, benchOpened, benchOpening, heldLink } from '../ui/openi
 import { API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, api, avatarNode, awaitPlan, fillAccount, setAccount, showSubscribe } from './account.js';
 import { gateSignIn } from './nudges.js';
 import { autosaveCloudOf, autosaveNow, keepSnapshot, scheduleSave } from './autosave.js';
-import { askOpen, cloudSaver, hereSays, openedOld, versionName } from './cloud-save.js';
+import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from './cloud-save.js';
 import { loadTasters } from './tasters.js';
 import { newProject } from '../ui/tours.js';
 import { newLensDesign } from '../ui/assembly.js';
@@ -133,8 +133,11 @@ async function cloudSave() {
   if (!cloudOn()) return;
   if (cloud) { if ((await cloudPush({ checkpoint: true })) === true) toast('Saved to the cloud, and kept in its history'); return; }   // ('said': saved, and what happened already said)
   // not in the cloud yet: asked where it goes (My benches or a team) and its name
-  newCloudBench(cloudPlace.ws || personalWs().id, cloudPlace.folder, true);
+  newCloudBench(cloudPlace.ws || savePlace(newPlaces()), cloudPlace.folder, true);
 }
+/* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
+export const savesToCloud = () => cloudOn() && !proWhy();
+export const saveBench = () => barSave({ settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
 /* A bench put in the cloud, in My benches or in a team the person can edit in (and in the folder shown,
    when made from My benches' page there), then linked and saving there: what is on the bench (Save to
    cloud), or a new, empty one (New bench on My benches' page; the bench being worked on is kept in
@@ -438,7 +441,8 @@ async function mergeDialog(o) {
 }
 /* the File menu's cloud items: there with accounts, greyed when not possible (JEKsuite's mark at the bar's left is always there) */
 function cloudGates() {
-  const show = accountsOn(), why = proWhy();
+  const show = accountsOn(), why = proWhy(), it = DESIGNER ? 'design' : 'bench';
+  saveShown(savesToCloud(), { cloud: 'Save the ' + it + ' to the cloud, and a version in its history', file: 'Save the ' + it + ' as a .' + { ray: 'jekray', optic: 'optic', rf: 'jekrf', rfd: 'rfd' }[PAGE_MODE] + ' file' });
   loadTasters(!!account && !!why);                     // signed in without a plan: this month's free uses
   // the badges (Pro, Free account) on what needs them, Share link among them, shown while it is needed
   needsShown();

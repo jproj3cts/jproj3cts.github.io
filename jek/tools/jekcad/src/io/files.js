@@ -14,8 +14,8 @@ import { kernelAsk } from '../page/kernel.js';
 import { fit } from '../ui/view3d.js';
 import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../jekray/src/io/earlier.js';
 import { placeNew } from '../../../jekray/src/core/bench-place.js';
-import { saver } from './cloud.js';
-import { hereSays } from '../../../jekray/src/io/cloud-save.js';
+import { saver, savesToCloud } from './cloud.js';
+import { downloaded, hereSays } from '../../../jekray/src/io/cloud-save.js';
 
 /* ==========================================================================
    Files: the .jekcad (the Part Studio as JSON: saving it needs no account), opened from a file or dropped on the
@@ -70,8 +70,9 @@ export function newDocument() {
   track('new', 'cad');
 }
 export function saveFile() {
-  downloadFile(safeName(app.file.name) + '.jekcad', fileText(true), 'application/json');
-  app.unsaved = false; emit('saved');
+  const name = safeName(app.file.name) + '.jekcad';
+  downloadFile(name, fileText(true), 'application/json'); toast(downloaded(name));
+  if (!savesToCloud()) { app.unsaved = false; emit('saved'); }
   track('save', 'cad-file');
 }
 export function openFile() {

@@ -25,9 +25,10 @@ import { PART_UI } from './parts/registry.js';
 import { renderPanel, syncPanel } from './panel.js';
 import {
   changed, duplicateSel, hideCtxMenu, measureDown, measureDraft, measureMode, measureMove, measureUp,
-  moveEls, panView, removeEl, removeEls, rotateEls, saveFile, setMeasure, setMeasureDraft, toast,
+  moveEls, panView, removeEl, removeEls, rotateEls, setMeasure, setMeasureDraft, toast,
   typingIn, zoomToSelection
 } from './actions.js';
+import { saveBench } from '../io/cloud.js';
 import { checkpoint, redo, undo } from './tabs.js';
 import { palette } from './experimental.js';
 import { setPalette } from './rail.js';
@@ -513,7 +514,7 @@ export function wirePointer() {
 
   document.addEventListener('keydown', e => {
     const t = e.target, mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); return; }
+    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveBench(); return; }
     // (in a number box nothing has been typed in since it was filled, Ctrl+Z is the bench's: _untyped, ui/panel.js)
     const benchUndo = mod && e.key.toLowerCase() === 'z' && t?._untyped?.();
     if ((typingIn(t) && !benchUndo) || t?.isContentEditable) return;

@@ -745,7 +745,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, C2S, E4S, G5S (see above)
 
 ## US-63: A mask's amplitude does nothing to a Gaussian beam: 100% of the light goes through any mask, a black one included
-- Status: open
+- Status: fixed in 885648e7
 - Kind: bug, high
 - Area: engines/trace.js:1849 ("the reference ray is not light: the field takes the mask's amplitude"; the beam's power share `qShare` is left alone). A stop's is cut, at 1770-1777.
 - Found: visits C2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -755,7 +755,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: multiply `qShare` by the mean of A² over the beam's Gaussian on the mask (`maskBeamFit` already walks such a lattice), as the stop does. The width after it is a physics choice for the owner: refit as the stop does, or keep the beam and say on the screen that a mask's diffraction needs the diffracted field.
 
 ## US-64: A mask that is not round is worked out as a round one: rings in place of straight fringes, and 0.6% of the light in place of 4%
-- Status: open
+- Status: fixed in 4715815f
 - Kind: bug, high
 - Area: core/mask.js:460 `popMaskRound` (tests 12 points on rings at 0.05, 0.2, 0.45 and 0.9 of the mask's half-width only), used in engines/beam-tree.js:109
 - Found: visits C2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -765,7 +765,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: take a mask as round only if its formula uses r and lambda and no x, y or theta (the parser knows), or for functions without a formula sample the rings over the beam's width as well as the part's, on enough radii to meet the grid. Test: square hole and double slit against the Stop.
 
 ## US-65: A slit narrower than a grid sample, centred on the beam, gives NaN% and a black map
-- Status: open
+- Status: fixed in 4715815f
 - Kind: bug, high
 - Area: engines/field2d.js:1281-1289 (`refitM`: divides by the light's width squared, which is 0 when one column of samples holds all the light; likely)
 - Found: visits C2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -795,7 +795,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a line of text under the table with the variables, mm and one slit example. (Not run separately; read from the visit's screen 030 and the docs.)
 
 ## US-68: In the diffracted field, a screen behind a slit says "No light reaches it" while its Diffraction tab reads 3.96%
-- Status: open
+- Status: fixed in 753f7dba (the field's own figure in the line waits for the owner's overhaul)
 - Kind: bug, high
 - Area: engines/screen-stats.js:156
 - Found: visits found while checking C2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -805,7 +805,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: goes with US-54. Until then, in the field the line should not claim that no light arrives. In Gaussian beams the same bench also reads none of the 3.98%: worth a look with it.
 
 ## US-69: In Rays, an iris clips across the bench only, so it passes light as an upright slot
-- Status: open
+- Status: fixed in 986d958b
 - Kind: bug, high
 - Area: core/stl.js:412-417 (`stopBlades` as flat strips) and engines/trace.js:761 on (`zInside`: a stop is `zSquare`, as tall as its plate)
 - Found: visits C5E (its 53.85% and 97.8%), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -816,7 +816,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, found again by a second checker
 
 ## US-70: The iris's "Power stopped" reads 0% in Gaussian beams and in the diffracted field
-- Status: open
+- Status: fixed in 986d958b
 - Kind: bug, high (a false zero)
 - Area: ui/readouts.js:296-300, engines/pd-cavity.js:537 (`blocked` counts rays only); the share taken at engines/trace.js:1770-1777 is not kept
 - Found: visits C5E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -827,7 +827,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, B2S, J1N (closed iris, 0% too)
 
 ## US-71: Opening bench, diffracted field: the lens's aberration is left out, the spot comes out 7.6 times too bright, and the advice given does not help
-- Status: open
+- Status: fixed in 656832ea (up to 2048 points; where even that cannot follow a lens, said above the figures)
 - Kind: bug, high
 - Area: engines/field.js:592-605 (`dropAb`: all of a surface's aberration dropped when the grid cannot follow it out to 2.5 w), ui/plots.js:411 (the note)
 - Found: visits G5S (named it: rays 80 µm, field 94% within 10 µm), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -838,7 +838,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: this is a round field, one line of samples: `POP_N_MAX` 1024 could go to 4096 for it (about 2000 points are needed here). Where it still cannot follow, keep the aberration as far out as the grid can. The note first in the list, near the figures, and without "Fine" when 1024 is already in use. The cost of more points is the owner's choice.
 
 ## US-72: "System focal length" has the wrong sign whenever the light comes to a focus inside the system
-- Status: open
+- Status: fixed in 8d329702
 - Kind: bug, high
 - Area: engines/trace.js:2521 (`efl = (ahead ? 1 : -1) * |h / tan u|`: the sign is that of the back focal distance)
 - Found: visits D2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -849,7 +849,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, H5N (one lens and a fold mirror)
 
 ## US-73: "Radius holding 80%" and the enclosed energy curve go in steps, a few percent out
-- Status: open
+- Status: fixed in b47336fd
 - Kind: bug, medium
 - Area: engines/diffraction.js:596-598 (round field: a ring's whole power is added when the radius reaches the ring's sample)
 - Found: visits C4E (0.918, 0.924 and 0.876 of w, where 0.897 is right), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -859,7 +859,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: spread each ring's power over the radii between its neighbours, or integrate the profile already interpolated (`psf`) and scale it to the total. The same for the 2D branch at 678, which bins by rounding.
 
 ## US-74: Phase and Polarisation maps save the irradiance map's numbers, under its name
-- Status: open
+- Status: fixed in eb122fbf
 - Kind: bug, high (the file does not hold the plot's numbers, and nothing says so)
 - Area: ui/plots.js:474 (`plotCsv(cv, el.name + ' irradiance map', …)` whichever `view` is open)
 - Found: visits G5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -869,7 +869,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: choose name, columns and rows by `view`.
 
 ## US-75: After a change of light model the Rays tab keeps the old plot, its caption and its CSV
-- Status: open
+- Status: fixed in ac192bf9, with US-51: tried again, the tab's line, its reason and its CSV all follow the model
 - Kind: bug, medium
 - Area: ui/actions.js:36-44, as US-51
 - Found: visits E4S (line and tabs), found while checking G5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -889,7 +889,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: pass the plot's own label as the file name; refuse a PNG when `_csv` is empty; rename Data.
 
 ## US-77: "One wavelength only" under a plot that shows two
-- Status: open
+- Status: fixed in 32c8f8c2
 - Kind: bug, low
 - Area: ui/panels.js:546 (added for every ray plot but power)
 - Found: visits D5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -919,7 +919,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: open on the map's own rectangle when it is a small part of the face, with "Whole face" beside Reset. The default view is the owner's choice.
 
 ## US-80: "null" printed in a polariser's panel
-- Status: open
+- Status: fixed in 41c82653 (with nine more of the kind, in JEKray, JEKion, JEKfilm and JEKcad; a test refuses it)
 - Kind: bug, low
 - Area: ui/parts/waveplate.js:66 (`rows.append(…, wp ? readRow(…) : null)`)
 - Found: visits D7S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -969,7 +969,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: mark + on the drawn screen's end, or add the place on the bench beside it ("at Y -2.0007 mm").
 
 ## US-85: Rays that a mask stops are not drawn before the mask either
-- Status: open
+- Status: fixed in 6e4b8fb7
 - Kind: bug, low
 - Area: engines/trace.js:1851-1853 (likely: the segment up to the mask is kept with the power left after it)
 - Found: visits C2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -979,7 +979,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the segment before the mask with the power it arrives with.
 
 ## US-86: A bench without optics says "System focal length: collimated: the beam leaves parallel"
-- Status: open
+- Status: fixed in 8d329702
 - Kind: usability, low
 - Area: ui/readouts.js:109-111, engines/trace.js:2505
 - Found: visits D2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1050,7 +1050,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: 
 
 ## US-95: The light through a small iris is wrong, and a closed one lets some through
-- Status: open
+- Status: fixed in 885648e7
 - Kind: bug, high for a pinhole, low for a closed iris
 - Area: engines/trace.js:134-159 (`apertureShare`: 64 x 64 samples over ±2.6 w, each counted in part by its distance from the edge). For w 5 mm a cell is 0.41 mm. Likely also line 1752 on, where the share has a floor (closed and 0.1 mm give the same number)
 - Found: visits J1N (the closed iris: 0.0001988%), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1071,7 +1071,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: sample the opening rather than the beam when the opening is the smaller (or use `cellShare`, which engines/fibre-face.js already has, or the closed form for a round centred hole). A share of 0 ends the beam.
 
 ## US-96: In Gaussian beams, the spot behind an iris stays the size it was without one
-- Status: open
+- Status: fixed in 4d3b8b67 (the note at the screen and the docs; how the bench draws the beam past a hole is left to the owner)
 - Kind: usability, medium
 - Area: ui/readouts.js (screen); docs free-space/stop.md, "The field"
 - Found: visits J1N (the beam drawn at 10 mm past a 5 mm hole; the spot still 1.129 µm), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1081,7 +1081,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: that note, a line in the docs, and the envelope drawn no wider than the hole. The owner should decide whether the drawing changes.
 
 ## US-97: A laser at 0 mW is still drawn, and in Rays the screen says it gets 91.79% of the light
-- Status: open
+- Status: fixed in cd8f922f
 - Kind: bug, medium
 - Area: ui/render.js:492 and 780: `powerTop` is 0, `byPow` is then falsy, and the light is drawn as with fading off (line 545). For the figure in Rays: engines/screen-stats.js:234 (`powerPct` from ray weights, not mW)
 - Found: visits J1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1158,7 +1158,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: build `got` from `allParts()`.
 
 ## US-104: A power floor just under 50% puts out an unpolarised laser that keeps 96% at each face
-- Status: open
+- Status: fixed in cb646289
 - Kind: bug, low (nobody needs a floor this high; Draft uses 1%)
 - Area: engines/trace.js:1169 (`floorOf`) and the tests `w < floorOf(fo)`; an unpolarised source is two launches of half its power
 - Found: visits F5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1168,7 +1168,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: compare with the launch's own weight (halve the floor for each half). Say in the Bench panel when light above 1% was dropped.
 
 ## US-105: "Ray segments drawn" does not count segments, and "Interactions per ray" does not move it
-- Status: open
+- Status: fixed in 2e5d759d (the probes were already left out of the count at the limit)
 - Kind: bug, low
 - Area: ui/readouts.js:129 (`T.rays.length`, pieces of ray kept, not legs)
 - Found: visits F5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker

@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 428 changes</p>
+<p class="note">12 October 2026, 447 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,25 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A bench open in <b>two tabs</b>, on two computers or by two people is no longer saved over without a word: JEKray asks which to carry on with, and keeps the other in the bench’s history or in Earlier versions. A bench renamed or forked in JEKsuite keeps its new name wherever it opens. JEKion, JEKfilm and JEKcad save the same way.</li>
+<li><b>File › Open recent › Earlier versions…</b> keeps the bench as it was before a change made after a pause, as it was when the page closed, and another tab’s bench. Each row says what differs from the bench on screen. <b>File › History of this bench…</b> opens a cloud bench’s versions in JEKsuite.</li>
+<li><b>Undo</b> and Redo go to the tab the change is on, and take back a change of the light model. Undo after opening another bench brings back the whole of the one before. Right-click a tab to rename or close it.</li>
+<li>Fix: File › <b>Fork</b>, and the notice that someone else is editing a team’s bench, work again.</li>
+<li>A <b>screen</b>’s MTF, Strehl ratio, NA and Airy radius come from the opening that limits the light, for a laser beam and an evenly lit one, and no longer change with the accuracy. A 633 nm beam cut by a 1 mm stop before a 200 mm lens could read a Strehl ratio of 1.11; it reads 0.980. Behind a stop the beam’s radius is given where the light last falls to 1/e² of its peak.</li>
+<li>Fixes in the <b>figures</b>: a mask takes its true share of a beam, and a slit finer than the grid is followed; a beam above or below a lens’s axis is bent once; a small spot counts among wider light; the system focal length has its sign and the enclosed energy no longer goes in steps; one plain lens or prism is not taken for a cavity; a beam goes on past a part it meets edge-on; an unpolarised laser is not put out at half the power floor.</li>
+<li>A part that is <b>dark</b> says why: no source, a source at 0 mW, light on its back or edge, or light under the power floor. A readout, a scan and exported data say whether they were read from the rays, the Gaussian beams or the diffracted field.</li>
+<li>A <b>scan</b> leaves the page free, can be stopped, and breaks its curve where a step has nothing to read, saying why. Its plot reads out the setting and the figure under the pointer. A scan, a tolerance study and an optimisation keep their settings and results when the Sweeps panel is closed and opened.</li>
+<li><b>Sweeps</b>: From and To are shown in full; removing or pausing a sweep offers the value from before it; dragging a part pauses the sweep it would fight and says so; a phase or a group’s Spin starts at a whole turn; a swept setting is saved as it was before the sweep.</li>
+<li><b>Number boxes</b>: a double click picks the whole number, an entry is taken whole or refused with the reason, Tab goes from number to number, and long numbers are shown to the end.</li>
+<li><b>Videos</b> are written a frame at a time, so a slow bench’s clip has every frame; the page stays in use while one records, and the window says how long a sweep’s clip will play. <b>Figures</b> keep mirrors, plates and screens whole, with names clear of them.</li>
+<li>A <b>share link</b> carries the whole bench: the light model, accuracy, boxes, names and look. A shared bench with sweeps has Play in its bar.</li>
+<li><b>Fibre and on-chip photodiodes</b> can be scanned, optimised, toleranced and exported. A chip spectrum finds its lines with the grating couplers’ bands divided out, and its ports, centre and span are kept with the bench. Rest on a port to see its name.</li>
+<li>An <b>oscilloscope</b> lists its measurements in its panel, and channel 2 has an axis of its own. A doubling crystal says what arrives and why none of it converts.</li>
+<li><b>Plots</b> are numbered along their whole axis, an empty one says why, a radial profile keeps its centre when zoomed, and an irradiance map has a colour key and a 60 dB scale.</li>
+<li>The <b>view</b>: parts stay in sight beside the panel that opens for them and above the Sweeps panel, and it goes back when the panel closes; Fit view keeps every part clear of the parts rail; a large instrument added to the bench is taken into view; the overview map shows the light in Rays.</li>
+<li>A part’s <b>right-click menu</b> has its colours and moves its name, and About the selected part links its page of the docs. A part is picked anywhere on its body, and one off the beam height says so in words. File’s submenus open in place in a narrow window.</li>
+<li>Fix: a <b>lens exported to .zmx</b> with no source on the bench keeps its design wavelength. An object file that cannot be read is named in the message.</li>
+<li>The <b>tours</b> can each be finished, keep their parts in view and name the buttons that are on the screen.</li>
 <li>The <b>3D view</b> is lit more softly: no darkened corners where parts meet (ambient occlusion, added only once the view stood still, so the picture changed as you stopped), a part in another’s shadow or turned from the light dimmed rather than black, black-anodised mounts a dark grey that shows their shape, mirrors brighter, and a kinematic mount’s adjusters no longer flare white. The picture’s brightness is pressed into the screen’s range as a camera’s is: highlights roll off instead of clipping, shadows keep their shade, and colours stay as they are.</li>
 <li>Fix: with the diffracted field, a bench whose fibre tip takes back the light it sent out and sends it on out of another tip (through a circulator) is no longer worked out over and over. The page took the background worker’s answers for a different bench, gave up on it and did every field itself, holding the page up (changing the light model too); and a modulator on a slow drive, its light at each of the drive’s levels, asked for the light at the tip without end. The light that comes back now goes on out of the second tip on the page as well.</li>
 <li>In the <b>3D view</b>, a post holder’s top edge has its wide 45° chamfer down to the post, as a Thorlabs one does.</li>

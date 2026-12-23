@@ -22,9 +22,13 @@ How to keep it:
   (`README.md` there): a Claude with only a mouse, a keyboard and the screen builds a bench from nothing, and what goes
   wrong is reproduced and kept in the ledger `USERSIM-BUGS.md` beside it. First visit made (a Michelson: US-1 to US-7). Next: three to
   five visits started by hand; scheduled daily only if most of what they find is real.
-- **The QA campaign** (owner, 23 Dec 2026). Branch `qa-campaign`: many simulated visits, their bugs reproduced and fixed
-  by agents, for the owner to review before anything goes to main. Tasks and rules in `usersim/SYLLABUS.md`; under way since 23 Dec 2026, a first batch of 12 visits.
-  Reset point: the branch `pre-qa-campaign`; never push to it, merge into it or delete it.
+- **The QA campaign** (owner, 23 Dec 2026). Branch `qa-campaign`: some 90 simulated visits, 274 entries in the ledger
+  `usersim/USERSIM-BUGS.md`, each reproduced before it was logged; most fixed there, for the owner to review before
+  anything goes to main. Tasks and rules in `usersim/SYLLABUS.md`. Entries whose Status says so wait on the owner, each
+  with a proposal. It contains main as of `fed990af`. Reset point: the branch `pre-qa-campaign`; never push to it, merge
+  into it or delete it.
+  - Left out on purpose: `jek-api/`. The ledger has proposals for it under US-199 on (keep a replaced version on the
+    server, a lease for each tab, the name written on fork and rename, the picture on restore).
 
 ## Decided, not started
 

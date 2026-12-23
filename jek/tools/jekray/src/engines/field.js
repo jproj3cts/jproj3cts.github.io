@@ -381,6 +381,29 @@ export function field2LineAt(F, axis, idx) {
     return I;
   };
 }
+/* The same line at sub points a sample, all along it from sample a to b: values at a, a + 1/sub, … A point between
+   samples weighs each sample by how far off it is alone, so one row of weights serves every point at the same
+   fraction of a sample: 3 N² products for four a sample, where the function above works out N sines a point */
+export function field2LineFine(F, axis, idx, sub, a, b) {
+  const N = F.N, comps = fieldComps(F).map(([kr, ki]) => [F[kr], F[ki]]), out = new Float64Array((b - a + 1) * sub);
+  const lines = comps.map(([R, Im]) => { const p = new Float64Array(N), q = new Float64Array(N); for (let n = 0; n < N; n++) { const k = axis === 'x' ? idx * N + n : n * N + idx; p[n] = R[k]; q[n] = Im[k]; } return [p, q]; });
+  for (let q = 0; q < sub; q++) {
+    // w[N − 1 + i − n]: the weight at i + q/sub of the sample n
+    const w = new Float64Array(2 * N - 1);
+    for (let m = 1 - N; m < N; m++) { const t = m + q / sub; w[N - 1 + m] = q ? Math.sin(Math.PI * t) / (N * Math.tan(Math.PI * t / N)) : m ? 0 : 1; }
+    for (let i = a; i <= b; i++) {
+      let I = 0;
+      for (const [R, Im] of lines) {
+        if (!q) { I += R[i] * R[i] + Im[i] * Im[i]; continue; }
+        let x = 0, y = 0;
+        for (let n = 0, k = N - 1 + i; n < N; n++, k--) { const v = w[k]; x += v * R[n]; y += v * Im[n]; }
+        I += x * x + y * y;
+      }
+      out[(i - a) * sub + q] = I;
+    }
+  }
+  return out;
+}
 /* The half width at half maximum of a peaked curve f about its peak near x0, found by
    bisection on each side within [x0 - span, x0 + span]; the peak refined first. */
 export function halfWidthOf(f, x0, step, span) {

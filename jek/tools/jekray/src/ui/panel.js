@@ -720,6 +720,7 @@ function dragPinned(e, title, box, id) {
 export let panelClosed = !TEST_MODE && typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse)').matches;
 /* a phone: the panel is a sheet over the bottom of the bench (style.css), short unless made tall */
 let sheetTall = false, sheetFor = null;
+let mainFor = '';                          // what the main panel was last drawn for (pickKey)
 export const phoneSheet = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse)').matches;
 /* something just selected on a phone: if the sheet would cover it, the view moves it up into the bench left showing */
 function sheetReveal(el) {
@@ -772,6 +773,9 @@ export function renderPanel() {
   grid.classList.toggle('rt-nopanel', !right && !benchShows);          // the bench across the whole width
   grid.style.gridTemplateColumns = phone ? '' : (benchShows ? '330px ' : '') + 'minmax(240px, 1fr)' + (right ? ' repeat(' + right + ', 330px)' : '');
   if (benchShows) { renderInto(benchBox, null); holdScroll(benchBox, benchScroll); }
+  // (another part's panel starts at its top; the same one's keeps its place)
+  const now = pickKey();
+  if (now !== mainFor) { mainFor = now; mainPanel._hold = null; mainPanel.scrollTop = 0; }
   if (mainShows) renderInto(mainPanel, sel);
   mainPanel.classList.toggle('rt-tall', sheetTall);
   // newly selected on a phone: kept clear of the sheet
@@ -926,7 +930,9 @@ export function infoDialog(title, nodes) {
   const dlg = document.getElementById('infoDialog');
   document.getElementById('infoTitle').textContent = title;
   document.getElementById('infoBody').replaceChildren(...nodes);
-  if (!dlg.open) dlg.showModal();
+  // (at its top: not where the last one was left, nor down at the first of its boxes, which opening it puts the keyboard
+  // in. One drawn again while open, as a setting in it changes, stays where it is)
+  if (!dlg.open) { dlg.showModal(); dlg.scrollTop = 0; }
 }
 export function showAboutPart() {
   const sel = selected();

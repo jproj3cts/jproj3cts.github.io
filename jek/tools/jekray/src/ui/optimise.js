@@ -10,7 +10,7 @@ import { holdTrace, paraxial, setLastTraceKey, traceKeyRestNow, traceScene } fro
 import { setFibreNetMemo } from '../engines/fibre.js';
 import { stepStore } from '../engines/sweep-store.js';
 import { isNetPd, netPdReading } from '../engines/detector.js';
-import { getCss, inkA, requestRender } from './render.js';
+import { getCss, inkA, renderNow } from './render.js';
 import { getPath, holdSettings, setParam } from '../state/params.js';
 import {
   allSweeps, animLast, clockT, fieldFramesOf, fieldRendered, pauseAll, playStep, playing, renderedPeriod,
@@ -834,9 +834,11 @@ export function tick(t) {
   // traced before the panels look: a screen's field is found by the bench as traced, and a
   // trace a step behind its parts asks for a field no step has (worked out live, every step)
   // (still on the step it was at, there is nothing to trace or draw)
-  if (moved) { traceScene(); syncPanel(); requestRender(); }
-  sweepsSync();
+  // (the next step's frame asked for before the drawing, which may ask for another after it: the step then comes first in
+  // that frame and its drawing stands for both)
   setAnimFrame(requestAnimationFrame(tick));
+  if (moved) { traceScene(); syncPanel(); renderNow(); }
+  sweepsSync();
 }
 export function updateSweepButtons() {
   const total = allSweeps().length;

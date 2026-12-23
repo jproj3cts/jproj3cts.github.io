@@ -7,7 +7,7 @@ import { project, typeLabel } from '../state/project.js';
 import { PALETTE_NAMES, addPart, exp, palettesOn, partsOf } from './experimental.js';
 import { examplesShown } from './news.js';
 import { openDemo } from './tours.js';
-import { PART_USES } from './part-uses.js';
+import { PART_USES, partCalled } from './part-uses.js';
 
 /* ---------- Search commands (Ctrl+K) ----------
    Every item of the bar's menus, found by its words and run as if it were clicked there: the menus stay
@@ -82,7 +82,12 @@ export function commandFind(q, list) {
 // what is typed looked for everywhere; with nothing found, again without the words that say only which or how ("a second screen")
 const CMD_FILLER = new Set(['a', 'an', 'the', 'my', 'to', 'of', 'in', 'on', 'how', 'do', 'i', 'another', 'second', 'new', 'more', 'please']);
 function cmdSearch(q) {
-  const look = t => commandFind(t, commandList()).concat(t.trim() ? commandFind(t, benchList()) : [], t.trim() ? commandFind(t, findList()) : []);
+  // (a part by what it is called at the bench, “laser”: before all else)
+  const look = t => {
+    const found = commandFind(t, commandList()).concat(t.trim() ? commandFind(t, benchList()) : [], t.trim() ? commandFind(t, findList()) : []);
+    const called = found.filter(c => c.key0 && partCalled(c.key0, t.trim()));
+    return called.length ? called.concat(found.filter(c => !called.includes(c))) : found;
+  };
   const hits = look(q);
   if (hits.length || !q.trim()) return hits;
   const words = q.trim().split(/\s+/), kept = words.filter(w => !CMD_FILLER.has(w.toLowerCase()));

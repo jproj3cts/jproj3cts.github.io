@@ -9,7 +9,7 @@ import { frame, toLocal } from '../core/mask.js';
 import { lastTrace } from './trace.js';
 import { arrival3 } from './fibre-face.js';
 import {
-  field2LineAt, halfWidthOf, ihankel, interpL, popFieldSeries, popFine, popGuard, popInside, popIntensityAt, popInvR,
+  field2LineAt, field2LineFine, halfWidthOf, ihankel, interpL, popFieldSeries, popFine, popGuard, popInside, popIntensityAt, popInvR,
   popPower, popRadii, popResidual, popStats, popW, qdht
 } from './field.js';
 import { VF_NA, polMaps, vfApply, vfAt, vfPupil } from './vector-focus.js';
@@ -789,19 +789,16 @@ export function popDiffraction(el, R, opts) {
       acc += pw[b]; ee[b] = acc / (tot || 1);
     }
     // cuts through the peak, in the bench plane and out of it
-    // taken from the field between its samples (four points a sample near the peak), not by
-    // joining the intensity samples with straight lines, which misplaces a sharp peak's half height
+    // taken from the field between its samples (four points a sample, all the way out), not by joining the intensity
+    // samples with straight lines, which misplaces a sharp peak's half height and cuts the tops off fringes a few samples wide
     cutX = { x: [], I: [] }; cutY = { x: [], I: [] };
-    const cut = (C, line, i0, d, raw) => {
-      for (let i = 0; i < N; i++) {
-        const x = (i - i0) * d;
-        if (Math.abs(x) > rMax) continue;
-        const sub = line && Math.abs(i - i0) <= 8 ? 4 : 1;
-        for (let q = 0; q < sub; q++) { const u = i + q / sub; if (u - i0 > rMax / d) break; C.x.push((u - i0) * d); C.I.push(q ? line(u) : raw(i)); }
-      }
+    const cut = (C, axis, idx, i0, d, raw) => {
+      const a = Math.max(0, Math.ceil(i0 - rMax / d)), b = Math.min(N - 1, Math.floor(i0 + rMax / d)), sub = exact ? 4 : 1;
+      const L = exact ? field2LineFine(G, axis, idx, sub, a, b) : null;
+      for (let i = a; i <= b; i++) for (let q = 0; q < sub; q++) { const u = i + q / sub; if (u - i0 > rMax / d) break; C.x.push((u - i0) * d); C.I.push(q ? L[(i - a) * sub + q] : raw(i)); }
     };
-    cut(cutX, lineX, ix, dx, i => I[iy * N + i]);
-    cut(cutY, lineY, iy, dy, j => I[j * N + ix]);
+    cut(cutX, 'x', iy, ix, dx, i => I[iy * N + i]);
+    cut(cutY, 'y', ix, iy, dy, j => I[j * N + ix]);
     if (exact) {
       const hx = halfWidthOf(lineX, ix, 1, rMax / dx), hy = halfWidthOf(lineY, iy, 1, rMax / dy);
       fwhmX = hx.hw !== null ? 2 * hx.hw * dx : 0; fwhmY = hy.hw !== null ? 2 * hy.hw * dy : 0;

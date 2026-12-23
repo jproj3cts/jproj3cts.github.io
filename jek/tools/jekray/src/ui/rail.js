@@ -207,7 +207,7 @@ export function wireRail() {
   document.addEventListener('click', e => { if (!palMenu.hidden && !palMenu.contains(e.target)) palMenuShown(false); });
   palMenu.addEventListener('keydown', e => {
     const items = [...palMenu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
-    if (e.key === 'Escape') { e.preventDefault(); palMenuShown(false); const n = document.getElementById('palSwitch'); if (n) n.focus(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); palMenuShown(false); const n = document.getElementById('palSwitch'); if (n) n.focus(); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
   });
 

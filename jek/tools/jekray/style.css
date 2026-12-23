@@ -649,6 +649,9 @@
 
   .rt-cartbtn .rt-cartcount { position: absolute; top: -2px; right: -3px; min-width: 1rem; line-height: 1rem; padding: 0 0.25rem; font-size: 0.66rem; }
   /* Search commands (Ctrl+K, ui/commands.js): a box and the menus' items that hold its words */
+  /* Custom accuracy's line of what is being worked out: at the foot of the window however far it is scrolled */
+  dialog.rt-dialog p.rt-accbusy { position: sticky; bottom: -1.25rem; margin: 0.6rem 0 0; padding: 0.35rem 0; background: var(--jek-panel); color: var(--jek-ink); }
+  dialog.rt-dialog p.rt-accbusy:empty { visibility: hidden; }
   dialog.rt-dialog.rt-cmd { width: min(38rem, calc(100vw - 2rem)); margin-top: 12vh; padding: 0; text-align: left; }
   .rt-cmdbox { padding: 0.6rem; border-bottom: 1px solid var(--jek-line); }
   .rt-cmdbox input { width: 100%; box-sizing: border-box; padding: 0.5rem 0.65rem; border: 1px solid var(--jek-line-2); border-radius: 3px; font: inherit; font-size: 0.95rem; background: var(--rt-surface); color: var(--jek-ink); }

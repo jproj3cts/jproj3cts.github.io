@@ -534,8 +534,11 @@ export function wirePacks() {
   const shows = new Map();
   for (const [bId, mId] of [['btnFile', 'fileMenu'], ['btnEdit', 'editMenu'], ['btnView', 'viewMenu'], ['btnSettings', 'settingsMenu'], ['btnTools', 'toolsMenu'], ['btnSweeps', 'sweepsMenu'], ['btnHelpMenu', 'helpMenu'], ['btnAcct', 'acctMenu'], ['btnMore', 'moreMenu']]) {
     const btn = document.getElementById(bId), menu = document.getElementById(mId);
+    let tip = '', pointed = -Infinity;
     const show = on => {
       menu.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      // (its button's tooltip put away while it is open: it would lie over the menu's first lines)
+      if (on && btn.title) { tip = btn.title; btn.removeAttribute('title'); } else if (!on && tip) { if (!btn.title) btn.title = tip; tip = ''; }
       if (!on) return;
       // the others shut (the phone's ⋯ menu has closed already, as its item was clicked)
       for (const [b, sh] of shows) if (b !== btn && b.getAttribute('aria-expanded') === 'true') sh(false);
@@ -546,16 +549,25 @@ export function wirePacks() {
       if (dx) menu.style.translate = dx + 'px 0';
       const f = menu.querySelector('button:not(:disabled)'); if (f) f.focus();
     };
-    btn.addEventListener('click', e => { e.stopPropagation(); show(menu.hidden); });
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      // (a click that follows the pointing that opened it is the same wish, to open it: it does not shut it again)
+      if (!menu.hidden && performance.now() - pointed < 1000) return;
+      show(menu.hidden);
+    });
     shows.set(btn, show);
     if (btn.closest('.rt-menubar')) btn.addEventListener('pointerenter', e => {
       if (e.pointerType !== 'mouse' || !menu.hidden) return;
       const open = [...document.querySelectorAll('.rt-menubar .rt-mbar[aria-expanded="true"]')];
-      if (open.length) btn.click();    // as a click opens it: the Edit menu sets its items then
+      if (open.length) { btn.click(); pointed = performance.now(); }    // as a click opens it: the Edit menu sets its items then
     });
     menu.addEventListener('click', e => { if (e.target.closest('button')) show(false); });
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) show(false); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); btn.focus(); } });
+    // Escape shuts it, and only it: heard before the bench's own keys, which would drop the selection
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || menu.hidden || document.querySelector('dialog[open]')) return;
+      e.preventDefault(); e.stopImmediatePropagation(); show(false); btn.focus();
+    }, true);
   }
 
   wireMenuAim();

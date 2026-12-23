@@ -42,7 +42,7 @@ The bench is drawn from above, as optical setups are planned, but the light is t
 
 ### Can I see my bench in 3D?
 
-Yes: the **2D / 3D** switch at the bench's top right, or **View › 3D view** (see [Getting started](/jek/docs/jekray/getting-started/#the-3d-view)). It shows the same bench in three dimensions, with the light as the trace has it, and parts can be moved and turned there with arrows and rings.
+Yes: the **2D / 3D** switch at the bench's bottom right, or **View › 3D view** (see [Getting started](/jek/docs/jekray/getting-started/#the-3d-view)). It shows the same bench in three dimensions, with the light as the trace has it, and parts can be moved and turned there with arrows and rings.
 
 ### Why don't two of my lasers interfere?
 

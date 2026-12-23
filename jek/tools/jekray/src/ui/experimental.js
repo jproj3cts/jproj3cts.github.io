@@ -77,9 +77,9 @@ export const PALETTES = {
 };
 export let palette = (() => { try { const pv = localStorage.getItem(appStoreKey('jek-raytracer-palette')); if (RFAPP) return pv === 'draw' || pv === 'elec' ? pv : 'rf'; return pv === 'fibre' || pv === 'pic' || pv === 'elec' || pv === 'draw' ? pv : 'free'; } catch (err) { return 'free'; } })();   // (a private window: free space)
 export function assignPalette(v) { return (palette = v); }
-/* The parts, two ways in: a picker (+ Add part, or A or /) with a search, a tab for each palette and
-   the parts in groups, each with its symbol as the bench draws it; and a rail down the bench's left
-   edge, a button for each group, its parts in a flyout. Either way a part is clicked to add it at
+/* The parts, two ways in: a picker (+ Add, or A or /) with a search, a tab for each palette and
+   the parts in groups, each with its symbol as the bench draws it; and a rail across the bench's
+   top, a button for each group, its parts in a flyout. Either way a part is clicked to add it at
    the middle of the view, or dragged onto the bench to put it there. */
 export const PALETTE_NAMES = { free: 'Free space', fibre: 'Fibre', elec: 'Circuits', rf: 'RF', pic: 'Photonic', draw: 'Draw' };
 /* (and its groups the parts' own, PALETTE_GROUPS) */

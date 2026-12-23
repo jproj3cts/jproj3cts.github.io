@@ -34,7 +34,7 @@ In a **planar** or **cylindrical** array the cut is the array itself (the x–y 
 
 ## The 3D view
 
-The **2D / 3D** switch at the bench's top right (or **View › 3D view**) shows the electrodes as solids, the array's box, the cut plane with its potential map or equipotentials as the View menu has them, the detectors, the ion groups' starts and the paths. Right-drag turns, middle-drag pans, the wheel zooms, **F** fits; click an electrode to select it. **PNG** saves the view as a picture (a free account).
+The **2D / 3D** switch at the bench's bottom right (or **View › 3D view**) shows the electrodes as solids, the array's box, the cut plane with its potential map or equipotentials as the View menu has them, the detectors, the ion groups' starts and the paths. Right-drag turns, middle-drag pans, the wheel zooms, **F** fits; click an electrode to select it. **PNG** saves the view as a picture (a free account).
 
 ## Keeping your work
 

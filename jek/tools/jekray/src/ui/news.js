@@ -141,7 +141,7 @@ export function showWelcome() {
     phone ? h('p', { class: 'rt-wdesk' }, 'JEKray is best used on a desktop or laptop: the bench works here, but the designers, plots and shortcuts need a larger screen and a mouse.') : null,
     phone ? remindForm() : null,
     touch ? h('ul', null,
-      h('li', null, 'Tap + to add parts, or drag one from the rail at the bench\u2019s left.'),
+      h('li', null, 'Tap + Add, at the top of the bench, to add parts, or pick one from the lists beside it.'),
       h('li', null, 'Drag a part to move it; drag the blue handle to turn it. Drag the empty bench with one finger to pan, pinch to zoom.'),
       h('li', null, 'Tap a part for its settings and readings: they open at the bottom, \u2191 makes them taller. Tap the empty bench to close them.'))
     : h('ul', null,

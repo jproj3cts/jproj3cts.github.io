@@ -19,9 +19,10 @@ import { ELEC } from '../engines/elec.js';
    field the tool has is described here.
    ========================================================================== */
 const AI_GUIDE_EXAMPLES = ['michelson', 'fabry-perot', 'pdh-lock', 'split-laser'];
-/* what the guide says of each part: its part's guide (parts/<type>.js) */
+/* what the guide says of each part: its part's guide (parts/<type>.js). what: what it is, which the page says too
+   (About the selected part, ui/panel.js); how: what only the writer of a file needs, said after it */
 export const AI_ANGLE = Object.fromEntries(PART_ORDER.map(t => [t, PARTS[t].guide.angle]));
-export const AI_WHAT = Object.fromEntries(PART_ORDER.map(t => [t, PARTS[t].guide.what]));
+export const AI_WHAT = Object.fromEntries(PART_ORDER.map(t => [t, [PARTS[t].guide.what, PARTS[t].guide.how].filter(Boolean).join(' ')]));
 /* each field: its meaning, units and limits, as the tool reads them */
 export const AI_FIELDS = Object.fromEntries(PART_ORDER.map(t => [t, PARTS[t].guide.fields]));
 const AI_SKIP = new Set(['beamView', 'beamScale', 'emitView', 'id', 'type', 'name', 'x', 'y', 'z', 'angle', 'bench', 'sweeps', 'colour', 'colourAuto', 'absorb', 'retardCustom', 'source', 'locked', 'group', 'label', 'lineColour', 'fillColour']);

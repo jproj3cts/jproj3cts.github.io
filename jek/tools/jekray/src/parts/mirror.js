@@ -65,7 +65,7 @@ export const MIRROR = {
     });
   },
   guide: {
-    what: 'A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if reflect < 100.',
+    what: 'A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if it reflects less than 100%.',
     angle: 'the direction its reflecting face points (its normal, towards the light it reflects).',
     fields: { length: 'mm: the mirror’s width across the bench.', reflect: '% reflected, 0 to 100 (the rest is transmitted, unless transmit says otherwise).', transmit: '% passed through, 0 to 100 − reflect; what is neither reflected nor passed is absorbed (a black wall: reflect 10, transmit 0). Left out: all that is not reflected passes.', height: 'mm: its height out of the bench plane, where not its width: the outline is then an ellipse, length across the bench and height up (left out: a round disc as wide as length). Not for a retroreflector.', hole: 'mm across: a hole through its middle that light passes through (0 or left out: none).',
     R: 'mm radius of curvature, null for flat. Positive: concave towards the light it faces (focuses, f = R/2); negative: convex.',

@@ -8,6 +8,7 @@ import { V, dropParts, extraSel, future, history, project, selectOne, selectedId
 import { applyHolders, getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
 import { KIN_TIP, adjTravel, adjTurn, holdLens, postLens, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
+import { partDocs } from '../core/part-docs.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
 import { lastTrace, tippable, zOf } from '../engines/trace.js';
@@ -820,7 +821,12 @@ export function showAboutPart() {
   const sel = selected();
   if (!sel) { infoDialog('About the selected part', [h('p', null, 'Select a part on the bench first: this tells you what it models and how to use it.')]); return; }
   const name = sel.name || typeLabel(sel);
-  infoDialog('About ' + name, mainAbout ? [mainAbout.cloneNode(true)] : [h('p', null, 'Its panel says all there is to say about it.')]);
+  // what it is, its page in the docs, then the longer explanations its own panel gave up
+  const G = sel.mod || (sel.type === 'source' && sel.lamp) || !PARTS[sel.type] ? null : PARTS[sel.type].guide, page = partDocs(sel);
+  infoDialog('About ' + name, [
+    h('p', null, G ? G.what : typeLabel(sel) + '.'),
+    ...(page ? [h('p', null, h('a', { class: 'rt-link', href: page, target: '_blank', rel: 'noopener' }, 'Its page in the docs'), ': what it models, its settings and its assumptions.')] : []),
+    ...(mainAbout ? [h('h3', null, 'About its settings'), mainAbout.cloneNode(true)] : [])]);
 }
 /* a suppressed part's panel: what it is, that it is out of the bench, and the way back. Nothing of it is read while it
    is suppressed, so none of its readouts are shown */

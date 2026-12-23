@@ -11,7 +11,7 @@ export const AREAS = {
   build: {
     what: 'the build, the module rules and the committed page',
     src: ['build.mjs', 'news.mjs', 'src/ui/news-data.js', 'thumbs.mjs', 'src/main.js', 'src/worker-main.js', 'src/worker/', 'src/page/', '../jekray.html', '../jekray-dev.html', 'package.json', 'docs.mjs'],
-    node: ['build.test.mjs', 'dom-null.test.mjs'],
+    node: ['build.test.mjs', 'dom-null.test.mjs', 'part-docs.test.mjs'],
     browser: [],
   },
   bench: {
@@ -60,7 +60,7 @@ export const AREAS = {
   },
   view3d: {
     what: 'the 3D view, STL objects, mates and the field drawn in 3D',
-    src: ['src/ui/view3d.js', 'src/core/looks.js', 'src/core/mirror-coat.js', 'src/core/net-size.js', 'src/ui/rf-lens3d.js', 'src/core/stl.js', 'src/core/topview.js', 'src/core/part-solids.js', 'src/core/holders.js', 'src/core/step.js', 'src/io/step-reader.js', 'src/io/step.js', 'src/parts/stl.js', 'src/ui/parts/stl.js', '../../assets/vendor/occt-import-js/',
+    src: ['src/ui/view3d.js', 'src/core/looks.js', 'src/core/mirror-coat.js', 'src/core/net-size.js', 'src/ui/rf-lens3d.js', 'src/core/stl.js', 'src/core/topview.js', 'src/core/part-solids.js', 'src/core/part-docs.js', 'src/core/holders.js', 'src/core/step.js', 'src/io/step-reader.js', 'src/io/step.js', 'src/parts/stl.js', 'src/ui/parts/stl.js', '../../assets/vendor/occt-import-js/',
       'src/core/mates.js', 'src/ui/mate3d.js'],
     node: ['net-size.test.mjs', 'instrument-power.test.mjs', 'instrument-front.test.mjs', 'instrument-more.test.mjs', 'physics-mirror-coat.test.mjs', 'physics-looks.test.mjs', 'zoned.test.mjs', 'step-import.test.mjs', 'cloud-files.test.mjs', 'pro-gate.test.mjs', 'keep.test.mjs', 'mates.test.mjs', 'model-convert.test.mjs', 'holder.test.mjs'],
     browser: ['The 3D view', 'STL objects', 'The field in 3D', 'Mates and groups in 3D'],   // The 3D view is two groups of that name
@@ -131,7 +131,7 @@ export function areasOf(files) {
 /* the Node test files and browser groups for a set of areas (all of them for null), plus test files named outright */
 export function planFor(areas, nodeFiles, extraNode) {
   if (!areas) return { node: nodeFiles.slice(), browser: null, full: true };
-  const node = new Set(['build.test.mjs', 'dom-null.test.mjs', ...(extraNode || [])]), browser = new Set();
+  const node = new Set(['build.test.mjs', 'dom-null.test.mjs', 'part-docs.test.mjs', ...(extraNode || [])]), browser = new Set();
   for (const k of areas) {
     const a = AREAS[k]; if (!a) throw new Error('no test area called ' + k + '; the areas are ' + Object.keys(AREAS).join(', '));
     for (const n of a.node) { if (n === '*') return { node: nodeFiles.slice(), browser: null, full: true }; for (const f of nodeFiles) if (f === n || (n.endsWith('-') && f.startsWith(n))) node.add(f); }

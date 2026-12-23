@@ -5801,6 +5801,20 @@ const TESTS = [
   },
   { group: 'Working with several elements' },
   {
+    name: 'Help \u203a About the selected part says what a lens is and links its docs page, a fibre component\u2019s too',
+    why: 'a lens had only \u201cIts panel says all there is to say about it\u201d (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = D.getElementById('infoDialog');
+      J.load(bench('about', [src({ name: 'A', x: -20, rays: 3 }), { type: 'lens', name: 'L', x: 0, y: 0 }, { type: 'fcomp', kind: 'circ', name: 'C', x: 0, y: 60 }]));
+      const about = async n => { J.select(n); await wait(40); D.getElementById('btnAboutPart').click(); const b = D.getElementById('infoBody'), t = b.textContent + '|' + [...b.querySelectorAll('a')].map(a => a.getAttribute('href')).join(); dlg.close(); return t; };
+      const lens = await about('L'), circ = await about('C');
+      const ok = /any number of surfaces/.test(lens) && /free-space\/lens\/$/.test(lens) && /Circulator/.test(circ) && /fibre\/circulator\/$/.test(circ);
+      if (!ok) console.log('about', JSON.stringify({ lens, circ }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Dragging a part says the step it moves in and that Shift frees it, while the step can be seen, and stops saying so when it is let go',
     why: 'zoomed in, a 1 mm step is a jump, and a drag shorter than half of it goes nowhere (1 when all hold)',
     want: 1, tol: 0, unit: '',

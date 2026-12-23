@@ -100,6 +100,7 @@
   "core/geometry.js",
   "core/stl.js",
   "core/topview.js",
+  "core/part-docs.js",
   "core/part-solids.js",
   "core/holders.js",
   "core/step.js",

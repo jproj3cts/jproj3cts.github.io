@@ -97,3 +97,21 @@ D25D found no bench file: the test machine's fault (its launcher gave all browse
 | SP-58 | Pressing ∿ while on Scan jumps to Play | D23S |
 | SP-59 | Optimise says "Better" alike when it settled, ran out of traces or stopped at the end of a range; a start outside the range is kept unsaid | D24E |
 | SP-60 | Tolerance: ends that push touching lenses into each other are counted, unsaid, and rank the wrong lens first | D24E |
+
+# The laptop's visits, 23 Dec 2026 (reported; not yet checked)
+The whole experiment (`trap-experiment`, its two sweeps), on a ThinkPad T14 with built-in graphics.
+
+| | Reported | By |
+|---|---|---|
+| SP-61 | A sweep in the diffracted field: the detector reads the value from before the last change (53.68 mW at 1200 mW after the laser was halved; 26.84 mW where 10.7 is right after the splitter was changed) until the scattering pass is done, about 4 minutes, and nothing marks it as old | J22E |
+| SP-62 | That sweep holds the page for 1 to 4.8 s at a time, 23 times in one visit; a part turned by its handle moves in jerks and ends seconds after the hand | J22E J26S |
+| SP-63 | From the field to Rays or Gaussian beams while a sweep renders: the tab answers after 2 s, the render runs on and holds the page, its bars stay, and the Sweeps panel still says "The bench shows the diffracted field" | J22E J26S |
+| SP-64 | Its render: 20 to 30 s at "step 0 of 24, 0%" with the light gone; three passes, only one of them announced; time left 1 min 40 s, then 13 min 40 s, then 6 min; once from step 6 back to 0 with nothing touched | J22E J26S |
+| SP-65 | The Trap reading flashes numbers and goes back to "Working out the trap…" at each step, its bar popping up each time: never readable while playing | J22E J26S |
+| SP-66 | A dark stripe across the beam 3 mm left of Lens A in the sweep's field, not in the field at rest | J22E |
+| SP-67 | Detector at its limit: signal to noise 110.3 dB is that of the unclipped output (75.7 dB for 10 V and 1.646 mV) | J22E |
+| SP-68 | 3D: the drag arrows shrink as the pointer reaches them after Zoom to selection, so the press misses and unselects | J26S |
+| SP-69 | 3D: the first field in 3D stands still for up to 5.4 s, with a still line of words; the light is missing during the sweep's render | J26S |
+| SP-70 | Names in 3D pile up unreadably; "Names on the bench" in Display does nothing in 3D and does not say so | J26S |
+| SP-71 | Searching the examples for "experiment" finds none | J22E J26S |
+| SP-72 | A box of old values (the browser's autofill) stays over the panel after typing | J22E |

@@ -4674,6 +4674,19 @@ const TESTS = [
   },
 
   {
+    name: 'In the diffracted field a screen\u2019s line says first which model its spot is from',
+    why: 'its figure and the Diffraction tab\u2019s differ, and the words at its end were missed',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(bench('says', [src({ id: 'S', name: 'S', x: -60, gauss: true, w0: 2 }), screen({ id: 'D', name: 'Screen', x: 50, length: 12 })], { light: { rays: false, envelope: true, field: false } }));
+      J.select('Screen'); await wait(250);
+      const line = () => doc.querySelector('#panel .rt-headline').textContent, g = line();
+      doc.getElementById('btnLightField').click(); await wait(400); const f = line();
+      return /^Spot /.test(g) && f.startsWith('Gaussian beams, not the field: s' + g.slice(1)) && /Diffraction tab$/.test(f) ? 1 : g + ' | ' + f;
+    }
+  },
+  {
     name: 'The line under a part\u2019s name and its tabs follow the bench with the Readout',
     why: 'they were filled in before the trace, so they showed the bench before the last change',
     want: 1, tol: 0, unit: ' (1 = every change shown in both, each traced once)',
@@ -4681,7 +4694,7 @@ const TESTS = [
       const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
       const el = [src({ id: 'S', name: 'S', x: -60, width: 10, rays: 15, pattern: 'hex', gauss: true, w0: 5 }), bk7Lens({ id: 'L', name: 'Lens' }), screen({ id: 'D', name: 'Screen', x: 51.2, length: 12, sweeps: { x: { min: 50, max: 56, freq: 1 } } })];
       const read = () => { const P = doc.getElementById('panel'), dt = [...P.querySelectorAll('[data-readout] dt')].find(d => d.textContent === 'RMS spot'), line = P.querySelector('.rt-headline').textContent;
-        return [/^Spot (.*?) RMS/.test(line) ? RegExp.$1 : line, dt ? dt.nextElementSibling.textContent : 'No light reaches it', [...P.querySelectorAll('.rt-tab.empty')].map(b => b.textContent).join()]; };
+        return [/[Ss]pot (.*?) RMS/.test(line) ? RegExp.$1 : line, dt ? dt.nextElementSibling.textContent : 'No light reaches it', [...P.querySelectorAll('.rt-tab.empty')].map(b => b.textContent).join()]; };
       // (while a sweep plays the Readout keeps its width, 89.40 for 89.4 or spaces before a short number: the same number)
       const same = (what, tabs) => { const [a, b, g] = read(), v = s => s.replace(/\s+/g, ' ').trim().replace(/[\d.]+/, q => parseFloat(q)); if (v(a) !== v(b) || (tabs !== undefined && g !== tabs)) bad.push(what + ': ' + a + ' | ' + b + ' | ' + g); return b; };
       J.load(bench('line', el, { light: { rays: false, envelope: true, field: false } })); J.select('Screen'); await wait(250);

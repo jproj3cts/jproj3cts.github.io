@@ -753,7 +753,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, met by people after the first fixes: E7E 3 saw a "completely blank" Rays plot. The sentence "Rays are traced in the Rays model" is there, under the empty plot and its export buttons, and an expert missed it. Put it in the plot's place.
 
 ## US-60: "2 beams arrive here … from separate launches" with one source
-- Status: fixed in 545a6d93. Found on the way and fixed in 54d49ee5: that tab stopped at "Computing the field…" wherever it had a note about the grid to give, the opening bench included
+- Status: fixed in 545a6d93. Found on the way and fixed in 54d49ee5: that tab stopped at "Computing the field…" wherever it had a note about the grid to give, the opening bench included; the particle’s Trap and Scattering tabs (D18E) fixed in 805ea03c
 - Kind: usability, low
 - Area: ui/plots.js:401-403
 - Found: visits G2E, C1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -2823,7 +2823,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a span by what is swept (a filter: a few of its widths; a laser beside a cell: a few GHz). A frequency axis for atomic scans is the owner's choice.
 
 ## US-259: After a reload a sweep is named by its field, not its label
-- Status: fixed in 45e21567
+- Status: fixed in 45e21567; D12E was on a build before that fix: the list and the panel both say “Gain a pass” now
 - Kind: bug, low
 - Area: ui/sweeps-window.js:169-171 (`SWEEP_LABELS` is filled only as a panel row is built); ui/sweeps.js:51-68
 - Found: visits D14E (J4E's bench shows the lost unit), 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2954,7 +2954,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: show "running at x Hz" when the cap bites. Not measured: the 4 s for the Sweeps menu in 3D (no graphics card here).
 
 ## US-272: A new part lands on top of the last one
-- Status: fixed in 5d0b6f57
+- Status: fixed in 5d0b6f57; clear of the beam too in 1a86c35e
 - Kind: usability, low
 - Area: ui/actions.js:49-51 (view centre plus (n % 5) x 4 mm, with no look at what is there)
 - Found: visits J4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2975,7 +2975,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the label and a title on the row.
 
 ## US-274: The account note opens over the part just added
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in f8445a8c: it waits for a quiet moment, and not over a selected part. Its wording, weekly limit and place in the account flow are as they were, the owner’s
 - Kind: usability, low
 - Area: io/nudges.js
 - Found: visits J4E (screen 015), 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -3006,7 +3006,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: add the cavity's output and circulating power to the scan's measures; leave the laser's own source out of that percentage, or give mW.
 
 ## US-277: The Scan and Sweeps of a locked bench leave the servo out, and the detector shows open and locked voltages together
-- Status: open
+- Status: fixed in aa73ea10
 - Kind: bug, high (wrong number, nothing says so)
 - Area: jek/tools/jekray/src/ui/optimise.js `scanGen` (steps the bench with drives at rest); ui/readouts.js detector rows (open bench) beside ui/elec.js "Out port" (the loop's)
 - Found: visits D16E 3, 5, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3016,7 +3016,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a line in the scan's caption and on the detector at once; solving the loop per step, and offering the servo's output and error as measures, is the owner's choice.
 
 ## US-278: Playing a sweep on a servo bench blanks the servo's readout
-- Status: open
+- Status: fixed in 0beb4915
 - Kind: usability, medium (the lock cannot be watched following; the tester typed the end position instead)
 - Area: likely ui/elec.js (the loop is asked again for each frame) with engines/loop.js
 - Found: visits D16E 6, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3026,7 +3026,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the last answer on show while the next is worked out, or solve it per step as the other sweep work is.
 
 ## US-279: A loop that has not settled in "Loop solved for" is reported with no word
-- Status: open
+- Status: fixed in 790233f7
 - Kind: usability, medium
 - Area: engines/loop.js (the end-of-run figures); ui/elec.js servo readout
 - Found: visits D16E 5, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3036,7 +3036,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: compare the last tenth with the one before and say "not yet settled: raise Loop solved for", or lengthen the run by itself.
 
 ## US-280: In Rays a loop that is not solved says its signals are "clipped"
-- Status: open
+- Status: fixed in e2ef189b
 - Kind: bug, medium
 - Area: engines/elec.js:967-1012, 1884 ("clipped upstream" for every refused signal)
 - Found: visits D16E 4, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3046,7 +3046,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: word the refusal from S.refused; keep "clipped" for clipping.
 
 ## US-281: A piezo mirror's and a steering mirror's gain have no unit on the panel
-- Status: open
+- Status: fixed in 1eb041e1
 - Kind: bug, low
 - Area: ui/panel.js:384 (`UNIT_IN_LABEL` takes no unit with spaces after "per"); ui/elec.js:535, 541 ("Piezo (nm per V)", "Turn (° per V)")
 - Found: visits D16E 2, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3056,7 +3056,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: label them "(nm/V)" and "(°/V)".
 
 ## US-282: A circuit block added beside a small interferometer covers the optics
-- Status: open
+- Status: fixed in 1a86c35e: it lands clear of the optics, the view widened to show it. The size a block is drawn at is the owner’s choice, left as it was
 - Kind: usability, low
 - Area: the circuit parts' drawn size (by design in mm); family of US-237
 - Found: visits D16E 1, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3066,7 +3066,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: place a new block clear of the parts' outlines (with US-272). Its size is the owner's choice.
 
 ## US-283: The Trap tab's intensity "where it sits" is that 84 m down the beam
-- Status: open
+- Status: fixed in 0085f961
 - Kind: bug, high (wrong number, 51 times low)
 - Area: engines/diffraction.js:391-436 (E2 is taken where the search ended), engines/screen-stats.js:327-340, ui/panels.js:177
 - Found: visits D18E 4, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3076,7 +3076,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: when there is no trap (away, or none stable), read intensity, scattering and force at the particle.
 
 ## US-284: A particle's diameter cannot be swept, and its scattered power cannot be scanned
-- Status: open
+- Status: fixed in 90b01ce6
 - Kind: usability, medium (the task's scan was given up after about ten actions)
 - Area: ui/parts/particle.js:66 (a `numInput` built by hand, so no sweep button); ui/optimise.js `measurable` (no particle)
 - Found: visits D18E 3, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3116,7 +3116,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: scan the cavity's output from `laserState` without tracing the light round at each step.
 
 ## US-288: The command search does not know everyday words or the parts on the bench
-- Status: open
+- Status: fixed in cd8d2712
 - Kind: usability, medium
 - Area: ui/commands.js
 - Found: visits A6S 1-10, 15-17, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3126,7 +3126,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: add the bench's parts as results, keywords on commands, a reason on greyed rows. A "2D view" entry beside "3D view".
 
 ## US-289: The command search shows the Theme entries under "› Theme"
-- Status: open
+- Status: fixed in e4bacc40, as View › Display › Theme, where it is in the menus
 - Kind: bug, low
 - Area: ui/commands.js:67 (a path whose first part is empty)
 - Found: visits A6S 12, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3136,7 +3136,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: drop empty parts of the path, or name the menu.
 
 ## US-290: The turned lens's sketch still has the light arriving at its flat face
-- Status: open
+- Status: fixed in f117ad93
 - Kind: bug, low
 - Area: ui/parts/lens.js, the sketch (its arrow is fixed left to right, meeting surface 1 first)
 - Found: visits A4N 6, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3146,7 +3146,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: point the arrow by the lens's angle against the light, or label it "face 1 first".
 
 ## US-291: The double-slit example promises a fringe spacing and gives none
-- Status: open
+- Status: fixed in 9710a0d7
 - Kind: usability, medium (about fifteen actions)
 - Area: demos/youngs-double-slit.jekray; ui/news.js:46 ("the fringe spacing you expect")
 - Found: visits A4N 4, 5, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3156,7 +3156,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a note on the bench and the Diffraction tab open; or change the card. Owner's choice.
 
 ## US-292: A screen the light misses says it is read from the Gaussian beams
-- Status: open
+- Status: fixed in 98eea0cd
 - Kind: bug, low
 - Area: engines/screen-stats.js `screenReadFrom` (no stats: falls to the light model)
 - Found: visits A4N 2, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3166,7 +3166,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: say that nothing arrives and leave the model out.
 
 ## US-293: A locked part moves when its position is typed
-- Status: open
+- Status: fixed in 57378d26
 - Kind: usability, medium
 - Area: ui/panel.js (no test of `el.locked`); ui/actions.js:69, 209 refuse the drag, arrows and R
 - Found: visits B3D 4, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3186,7 +3186,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: bind F to fitView in 2D and list it.
 
 ## US-295: The ruler gives the optical path only on the beam's centre line
-- Status: open
+- Status: fixed in 17ace683, in the shortcuts’ words: the ruler itself is as it was
 - Kind: usability, low
 - Area: the ruler's snap to the beam (ui/actions.js drawMeasures)
 - Found: visits B4E 4, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3196,7 +3196,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: word the list, or snap across the drawn width.
 
 ## US-296: The ruler's figures are faint on the light theme
-- Status: open
+- Status: fixed in c2f25841
 - Kind: usability, low
 - Area: ui/actions.js drawMeasures colours
 - Found: visits A6S 13, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker
@@ -3206,7 +3206,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a theme colour for measurements.
 
 ## US-297: The photodetector's Signal tab prints 0 mW in Rays where nothing is read
-- Status: open
+- Status: fixed in 8e3708f0
 - Kind: bug, low (the line under the name now says "Not read in Rays")
 - Area: ui/plots.js or the Signal tab's DC row (`pdSignal` has `refused`)
 - Found: visits D9E 4, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker

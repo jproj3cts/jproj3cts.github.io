@@ -8437,6 +8437,29 @@ const TESTS = [
   },
   { group: 'The 3D view' },
   {
+    name: 'Picture of the bench: what is on the screen now is the 3D view in 3D, and in 2D is saved under a name of its own; the window keeps the last choice',
+    why: 'in 3D that choice saved the 2D bench, and the whole bench and the view came down under one name (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), A = W.HTMLAnchorElement.prototype, was = A.click, got = [];
+      A.click = function () { if (this.download) got.push(this.download); else return was.call(this); };
+      const dlg = D.getElementById('infoDialog'), pick = re => [...dlg.querySelectorAll('label')].find(l => re.test(l.textContent)).querySelector('input');
+      const open = async () => { D.getElementById('btnExportPicture').click(); await wait(60); };
+      const go = async () => { const n = got.length; D.getElementById('rtPicGo').click(); for (let i = 0; i < 60 && got.length === n; i++) await wait(50); };
+      try {
+        J.load(bench('Pic', [src({ name: 'A', x: -20, rays: 3 }), screen({ name: 'Sc', x: 20 })]));
+        await open(); pick(/The whole bench/).click(); pick(/PNG, a/).click(); await go();
+        await open(); pick(/on the screen now/).click(); pick(/SVG/).click(); await go();
+        await open(); const kept = pick(/on the screen now/).checked && pick(/SVG/).checked; dlg.close();
+        await J.view3d.set(true);
+        await open(); const only = pick(/The 3D view/).checked && pick(/PNG, a/).checked && pick(/SVG/).disabled; await go();
+        const ok = kept && only && got.length === 3 && got[0] === 'Pic.png' && got[1] === 'Pic - view.svg' && /-3d\.png$/.test(got[2]);
+        if (!ok) console.log('picture', JSON.stringify({ kept, only, got }));
+        return ok ? 1 : 0;
+      } finally { A.click = was; if (dlg.open) dlg.close(); await J.view3d.set(false); }
+    },
+  },
+  {
     name: 'View › Zoom to selection in 3D moves the 3D camera, not the 2D view behind it',
     why: 'a mirror selected and the menu item clicked in 3D: the camera is nearer the mirror (1), the 2D view where it was (1)',
     want: 2, tol: 0, unit: ' of 2',

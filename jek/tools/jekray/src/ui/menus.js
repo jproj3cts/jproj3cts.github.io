@@ -4,6 +4,7 @@ import { benchStyleShown, selection } from './render.js';
 import { lightMenuShown } from './panel-cavity.js';
 import { APP_VERSION } from './news.js';
 import { exportLayout } from '../io/layout.js';
+import { V3D } from './view3d.js';
 
 /* ---------- The menus' windows ----------
    The menu bar keeps to what is used often; a few items stand for several. Display… (View) holds how the bench is
@@ -47,24 +48,29 @@ export function showDisplay() {
     h('p', { class: 'note' }, 'The theme and the rail are yours, kept in this browser; the grid holes, the names and the fading are kept with the bench.')]);
 }
 
+const PIC_LAST = { fmt: 'png', area: 'all' };           // what was chosen last, for the visit
 export function showPicture() {
-  let fmt = 'png', area = 'all';
+  const P = PIC_LAST, in3d = V3D.active(), lines = [];
   const radio = (name, v, text, set, on) => {
     const c = h('input', { type: 'radio', name });
     c.checked = on; c.addEventListener('change', () => { if (c.checked) set(v); });
+    if (name === 'rtPicFmt' && v !== 'png') lines.push(c);
     return h('label', { class: 'rt-check', style: 'margin-top:0.3rem' }, c, text);
   };
+  // (the 3D view comes as pixels alone)
+  const pixels = () => { const only = in3d && P.area === 'view'; for (const c of lines) { c.disabled = only; if (only && c.checked) document.querySelector('input[name="rtPicFmt"]').click(); } };
   infoDialog('Picture of the bench', [
     h('h3', null, 'What'),
-    radio('rtPicArea', 'all', 'The whole bench', v => { area = v; }, true),
-    radio('rtPicArea', 'view', 'What is on the screen now', v => { area = v; }, false),
+    radio('rtPicArea', 'all', in3d ? 'The whole bench, from above' : 'The whole bench', v => { P.area = v; pixels(); }, P.area === 'all'),
+    radio('rtPicArea', 'view', in3d ? 'The 3D view as it is now, a PNG' : 'What is on the screen now', v => { P.area = v; pixels(); }, P.area === 'view'),
     h('h3', null, 'As'),
-    radio('rtPicFmt', 'png', 'PNG, a picture', v => { fmt = v; }, true),
-    radio('rtPicFmt', 'svg', 'SVG, vector lines for editing', v => { fmt = v; }, false),
-    radio('rtPicFmt', 'pdf', 'PDF, vector lines for printing', v => { fmt = v; }, false),
+    radio('rtPicFmt', 'png', 'PNG, a picture', v => { P.fmt = v; }, P.fmt === 'png'),
+    radio('rtPicFmt', 'svg', 'SVG, vector lines for editing', v => { P.fmt = v; }, P.fmt === 'svg'),
+    radio('rtPicFmt', 'pdf', 'PDF, vector lines for printing', v => { P.fmt = v; }, P.fmt === 'pdf'),
     h('p', { class: 'note' }, 'For a journal figure, a technical drawing or a slide, File \u203a Export \u203a Figure\u2026 lays the bench out for it.'),
     h('div', { class: 'rt-actions', style: 'margin-top:0.6rem' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'rtPicGo',
-      onclick: () => { document.getElementById('infoDialog').close(); exportLayout(fmt, area === 'view'); } }, 'Export the picture'))]);
+      onclick: () => { document.getElementById('infoDialog').close(); exportLayout(P.fmt, P.area === 'view'); } }, 'Export the picture'))]);
+  pixels();
 }
 
 export function showAboutJekray() {

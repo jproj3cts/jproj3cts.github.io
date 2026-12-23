@@ -6,6 +6,7 @@ import { assemblyPanel, designOneRow } from './assembly.js';
 import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
 import { V, dropParts, extraSel, future, history, nextName, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
+import { onTab } from '../state/tabs.js';
 import { applyHolders, getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
 import { KIN_TIP, adjTravel, adjTurn, holdLens, postLens, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
@@ -14,11 +15,11 @@ import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
 import { lastTrace, tippable, zOf } from '../engines/trace.js';
 import { NET_SIZE } from '../core/net-size.js';
-import { H, requestRender, selFibre, selection, setSelFibreId, setSelection, showBesidePanel, sy } from './render.js';
+import { H, requestRender, selFibre, selFibreId, selection, setSelFibreId, setSelection, showBesidePanel, sy } from './render.js';
 import { drawBarShown, ungroupEls } from './drawings.js';
 import { tightestRadius } from '../core/geometry.js';
 import { getPath, setParam } from '../state/params.js';
-import { isPlaying, jobHas, pause, play, sweepDefault, sweepJob, sweepKey } from './sweeps.js';
+import { isPlaying, jobHas, pause, play, playing, sweepDefault, sweepJob, sweepKey } from './sweeps.js';
 import { V3D } from './view3d.js';
 import { ELEC_UI } from './elec.js';
 import { PIC_UI } from './pic.js';
@@ -187,6 +188,34 @@ function namesFollow(was) {
 }
 /* an edit made in a window of its own (a glass searched for), its names following */
 export function naming(fn) { const was = namesWere(); fn(); if (namesFollow(was)) changed(true); }
+/* The settings that followed the one just changed (a waist, a beam's width and its divergence are one thing said three
+   ways) are lit for a moment in the same panel: rowsWere reads its rows before the edit, rowsFollowed lights those of the
+   others that read something else after it. Settings and the figures worked out from them; not the Readout, nor a sweep */
+const rowSays = r => [...r.querySelectorAll('input, select')].map(n => (n.type === 'checkbox' ? n.checked : n.value)).join('|') + '|' + (r.classList.contains('derived') ? r.textContent : '');
+function rowsOf(box) {
+  const M = new Map();
+  if (box) for (const r of box.querySelectorAll('.rt-pt-row')) {
+    if (r.closest('.rt-readout') || r.classList.contains('rt-part-name-row')) continue;
+    const s = r.closest('.rt-sec'), l = r.querySelector('.rt-pt-name, label'); let k = (s ? s.querySelector('h3').textContent.trim() : '') + '|' + (l || r).textContent.trim();
+    while (M.has(k)) k += '\u00b7';
+    M.set(k, r);
+  }
+  return M;
+}
+const rowsWere = node => { const box = node.closest('.rt-panel'), W = new Map(), mine = node.closest('.rt-pt-row'); let me = null; if (box) for (const [k, r] of rowsOf(box)) { W.set(k, rowSays(r)); if (r === mine) me = k; } return box && { box, W, me, id: selectedId }; };
+function rowsFollowed(was) {
+  if (!was || playing.size) return;
+  setTimeout(() => {                     // (the panel may be drawn again by the change)
+    if (!was.box.isConnected || (was.box === mainPanel && selectedId !== was.id)) return;
+    for (const [k, r] of rowsOf(was.box)) {
+      if (k === was.me || !was.W.has(k) || was.W.get(k) === rowSays(r)) continue;
+      // (in a folded section, its heading)
+      const s = r.closest('.rt-sec.shut'), n = s ? s.querySelector('h3') : r;
+      n.classList.remove('rt-followed'); void n.offsetWidth; n.classList.add('rt-followed');
+      setTimeout(() => n.classList.remove('rt-followed'), 1800);
+    }
+  });
+}
 export function numInput(id, get, onValue, opts = {}) {
   const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', placeholder: opts.placeholder });
   const show = opts.fmt || fmtNum;
@@ -214,11 +243,11 @@ export function numInput(id, get, onValue, opts = {}) {
       const at = inp.getBoundingClientRect(), v = readEntry(inp.value).v, q = readEntry(inp.value, opts.blank);
       let why = q.why || '';
       if (!why) {
-        const before = snapshot(), ahead = future, names = namesWere();
+        const before = snapshot(), ahead = future, names = namesWere(), rows = rowsWere(inp);
         why = tryValue(q.v); if (!why) namesFollow(names);
         if (why) { if (dropStep(before)) changed(true); }
         // (a step of onValue's own is the step; none for a value that comes to what was there, one held to its limit again)
-        else { if (snapshot() === before) dropStep(before, ahead); else if (history[history.length - 1] !== before) checkpointWith(before); changed(true); }
+        else { if (snapshot() === before) dropStep(before, ahead); else if (history[history.length - 1] !== before) checkpointWith(before); changed(true); rowsFollowed(rows); }
       }
       finish(why, v, at);
     });
@@ -234,7 +263,7 @@ export function numInput(id, get, onValue, opts = {}) {
   const flush = () => { clearTimeout(settle); settle = 0; if (owed) { owed = false; changed(false); } };
   const owe = () => { owed = true; clearTimeout(settle); settle = setTimeout(flush, EDIT_SETTLE); };
   const typed = () => {
-    if (!edit) edit = { was: get(), why: '', took: false, step: null, ahead: null, names: namesWere() };
+    if (!edit) edit = { was: get(), why: '', took: false, step: null, ahead: null, names: namesWere(), rows: rowsWere(inp) };
     const q = readEntry(inp.value, opts.blank);
     edit.why = q.why || '';
     if (!edit.why) {
@@ -257,7 +286,7 @@ export function numInput(id, get, onValue, opts = {}) {
     // (refused, or come back to what was there, as one held to its limit again is: no step for it)
     const redraw = e.step !== null && (!!e.why || snapshot() === e.step) && dropStep(e.step, e.ahead);
     finish(e.why, v, at);
-    if (redraw) changed(true);
+    if (redraw) changed(true); else if (e.took && !e.why) rowsFollowed(e.rows);
   };
   inp.addEventListener('input', () => { boxNote(inp, ''); typed(); });
   inp.addEventListener('change', () => { if (!edit) typed(); done(); });
@@ -549,7 +578,7 @@ export function selectBox(options, get, set, opts = {}) {
   if (opts.aria) sel.setAttribute('aria-label', opts.aria);
   for (const [v, t] of options) sel.append(h('option', { value: v }, t));
   sel.value = get();
-  sel.addEventListener('change', () => { checkpoint(); const names = namesWere(); set(sel.value); namesFollow(names); changed(opts.rebuild !== false); });
+  sel.addEventListener('change', () => { checkpoint(); const names = namesWere(), rows = rowsWere(sel); set(sel.value); namesFollow(names); changed(opts.rebuild !== false); rowsFollowed(rows); });
   return sel;
 }
 
@@ -600,15 +629,15 @@ export function pinTitle(title, id, onSelect) {
     onclick: () => togglePinId(id) });
   pinBtn.innerHTML = PIN_SVG;
   // and closed: a pinned panel is unpinned; the main one goes, the selection with it, until
-  // something is selected again (or View › Side panel). On a wide screen the Bench panel's
+  // something is selected again (or View › Panels). On a wide screen the Bench panel's
   // × is not shown: the tab on the bench's left edge (sideTab) closes it
   const host = panel, main = host === mainPanel || host === benchBox;
   const closeBtn = h('button', { class: 'rt-pin rt-close' + (main ? ' rt-mainclose' : '') + (main && id === BENCH_PIN ? ' rt-benchclose' : ''), type: 'button', title: main ? 'Close this panel' : 'Close: unpin this panel',
     'aria-label': main ? 'Close the panel' : 'Close this pinned panel',
     onclick: () => {
       if (!main) { togglePinId(id); return; }
-      if (host === benchBox || id === BENCH_PIN) { panelClosed = true; renderPanel(); requestRender(); return; }
-      selectOne(null); setSelFibreId(null); if (phoneSheet()) panelClosed = true; renderPanel(); requestRender();
+      if (host === benchBox || id === BENCH_PIN) { panelClosed = true; xClosed = null; renderPanel(); requestRender(); return; }
+      xClosed = selection().map(e => e.id); selectOne(null); setSelFibreId(null); if (phoneSheet()) panelClosed = true; renderPanel(); requestRender();
     } }, '\u00d7');
   // on a phone the main panel is a sheet over the bench's lower part: this makes it taller, or shorter again
   const sheetBtn = main ? h('button', { class: 'rt-pin rt-sheetbtn', type: 'button', 'aria-pressed': sheetTall ? 'true' : 'false',
@@ -690,7 +719,22 @@ function sheetReveal(el) {
 }
 /* (a part put somewhere after it was selected, a drop: shown above the sheet where it now is) */
 export const sheetShows = el => sheetReveal(el);
-export function setPanelClosed(v) { return (panelClosed = v); }
+export function setPanelClosed(v) { if (!v) hidBy = null; return (panelClosed = v); }
+/* View › Panels, ticked while a panel is out: it puts them all away (the Bench panel, the selection's, the pinned ones),
+   the selection kept, and brings back what it put away, or what a × closed last. A part newly picked brings the panels out
+   again, as after a × */
+let hidBy = null, xClosed = null;         // hidBy: { pick, bench }, while View has them put away; xClosed: what a × closed, a selection's ids or null
+const pickKey = () => selection().map(e => e.id).join() + '|' + (selFibreId || '') + '|' + (selectedId || '');
+const panelsOut = () => [mainPanel, benchBox, ...pinBoxes.values()].some(b => b.isConnected && b.style.display !== 'none');
+export function panelsToggle() {
+  if (panelsOut()) { hidBy = { pick: pickKey(), bench: !panelClosed }; panelClosed = true; }
+  else if (hidBy) { panelClosed = !hidBy.bench && !!(selected() || selFibre() || pins.length); if (phoneSheet()) panelClosed = false; hidBy = null; }
+  else {
+    const back = (xClosed || []).map(getEl).filter(e => e && onTab(e)); xClosed = null;
+    if (back.length) setSelection(back); else panelClosed = false;
+  }
+  renderPanel(); requestRender();
+}
 export function renderPanel() {
   pins = pins.filter(pinOk);
   for (const [id, box] of pinBoxes) if (!pins.includes(id)) { box.remove(); pinBoxes.delete(id); }
@@ -705,14 +749,15 @@ export function renderPanel() {
   // bench's left edge alone; a selection's panel opens on the right, and closes when it is put down. On a phone one
   // sheet from below shows either: the selection's, or (nothing selected, the tab pulled) the bench's
   if (phone && picked) panelClosed = true;
+  if (hidBy && picked && pickKey() !== hidBy.pick) hidBy = null;
   const benchPinned = pins.includes(BENCH_PIN);
-  const benchShows = !phone && !panelClosed && !benchPinned;
-  const mainShows = picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned;
+  const benchShows = !hidBy && !phone && !panelClosed && !benchPinned;
+  const mainShows = !hidBy && (picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned);
   const opens = mainShows && mainPanel.style.display === 'none';
   benchBox.style.display = benchShows ? '' : 'none';
   mainPanel.style.display = mainShows ? '' : 'none';
   // the columns first, so plots drawn below measure the width they will actually have
-  const grid = mainPanel.parentElement, right = (mainShows ? 1 : 0) + pins.length;
+  const grid = mainPanel.parentElement, right = (mainShows ? 1 : 0) + (hidBy ? 0 : pins.length);
   grid.style.setProperty('--rt-cols', String(Math.max(1, right)));
   grid.classList.toggle('rt-nopanel', !right && !benchShows);          // the bench across the whole width
   grid.style.gridTemplateColumns = phone ? '' : (benchShows ? '330px ' : '') + 'minmax(240px, 1fr)' + (right ? ' repeat(' + right + ', 330px)' : '');
@@ -727,7 +772,7 @@ export function renderPanel() {
     let box = pinBoxes.get(id);
     if (!box) { box = h('aside', { class: 'rt-panel rt-pinned', 'aria-label': 'Pinned properties' }); pinBoxes.set(id, box); }
     if (after.nextElementSibling !== box) after.after(box);
-    after = box;
+    after = box; box.style.display = hidBy ? 'none' : '';
     box.classList.toggle('current', sel ? sel.id === id : id === BENCH_PIN && !selFibre());
     renderInto(box, getEl(id));
     if (scrolls.has(id)) holdScroll(box, scrolls.get(id));
@@ -742,13 +787,14 @@ export function renderPanel() {
     tab.classList.toggle('open', benchShown); tab.setAttribute('aria-pressed', benchShown ? 'true' : 'false');
     tab.title = benchShown ? 'Hide the Bench panel' : 'Bench settings: light, snapping and the parts list';
     tab.setAttribute('aria-label', benchShown ? 'Hide the Bench panel' : 'Bench settings');
-    const item = document.getElementById('btnPartsList');
-    if (item) item.setAttribute('aria-checked', benchShown ? 'true' : 'false');
   }
+  const item = document.getElementById('btnShowPanel');
+  if (item) item.setAttribute('aria-checked', panelsOut() ? 'true' : 'false');
 }
 /* the tab on the bench's left edge: the Bench panel brought out or put away, the selection left as it is (on a phone,
    where one sheet shows either, the selection put down to show the bench's) */
 export function sideTab() {
+  hidBy = null;
   if (phoneSheet()) {
     const shown = mainPanel.style.display !== 'none' && !(selected() || selFibre());
     selectOne(null); setSelFibreId(null);

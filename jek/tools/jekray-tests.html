@@ -11461,8 +11461,8 @@ const TESTS = [
     },
   },
   {
-    name: 'The Bench panel says what stops the light when there is no system focal length; an unpolarised beam is 0% polarised; View ticks the parts list while it is out',
-    why: 'a lens moved to where the fold mirror stands lost its focal length, back focal distance, f/number and NA without a word; an unpolarised source read a degree of polarisation of 1.667e-14%; the parts list’s row in View gave no state (1 when all hold)',
+    name: 'The Bench panel says what stops the light when there is no system focal length; an unpolarised beam is 0% polarised; View ticks Panels while one is out',
+    why: 'a lens moved to where the fold mirror stands lost its focal length, back focal distance, f/number and NA without a word; an unpolarised source read a degree of polarisation of 1.667e-14%; the panels’ row in View gave no state (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), tick = () => new Promise(r => setTimeout(r, 80)), fl = () => (D.getElementById('benchPanel').textContent.match(/System focal length(.{0,70})/) || [])[1] || '';
@@ -11472,7 +11472,7 @@ const TESTS = [
       const good = await show(at(0)), lost = await show(at(25));
       await show(at(0, { gauss: true, w0: 5 }, LM.gauss)); J.select('Sc'); await tick();
       const dop = (D.getElementById('panel').textContent.match(/Degree of polarisation\s*([^%]*%)/) || [])[1];
-      const item = D.querySelector('#viewMenu [data-click="btnSideTab"]'), state = () => item.getAttribute('aria-checked'), s0 = state(); tab.click(); const s1 = state(); if (wasOpen) tab.click();
+      const item = D.querySelector('#viewMenu #btnShowPanel'), state = () => item.getAttribute('aria-checked'); J.select(null); const s0 = state(); tab.click(); const s1 = state(); if (wasOpen) tab.click();
       const ok = /^\s*-?[\d.]+\s*mm/.test(good) && /none: L stops the light/.test(lost) && dop === '0%' && s0 === 'true' && s1 === 'false';
       if (!ok) console.warn('no focus', JSON.stringify({ good, lost, dop, s0, s1 }));
       return ok ? 1 : 0;
@@ -19791,6 +19791,28 @@ const TESTS = [
         ['a screen', [lens('L', 0, 50, -50, 4), { type: 'screen', id: 'E', name: 'E', x: 1, y: 0, angle: 180, length: 20 }]],
         ['over', [lens('L', 0, 50, -50, 4), { ...M, z: 400 }]], ['a group', [lens('L', 0, 50, -50, 4, { group: 'g' }), { ...M, group: 'g' }]]]) if (await said(els)) bad.push(what);
       if (bad.length) console.warn('overlap: ' + bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'View › Panels puts the panels away with the selection kept, and brings them back, or the one its × closed; the settings that follow a number changed light up',
+    why: 'Side panel in View did nothing unless the Bench panel had been closed by its × (US-107); the waist, the beam width and the divergence changed one another without a word (US-90) (1 when all hold)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), item = D.getElementById('btnShowPanel'), bad = [];
+      const out = id => D.getElementById(id).style.display !== 'none', say = () => [out('benchPanel') ? 'B' : '', out('panel') ? 'P' : '', item.getAttribute('aria-checked')].join(''), is = (what, want) => { if (say() !== want) bad.push(what + ': ' + say() + ', not ' + want); };
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 632.8, gauss: true, w0: 0.5 }, { type: 'screen', id: 'E', name: 'E', x: 60, y: 0, angle: 180, length: 25 }] });
+      J.select(null); if (out('benchPanel')) D.getElementById('btnSideTab').click(); is('nothing out', 'false');
+      J.select('S'); is('picked', 'Ptrue'); item.click(); is('put away', 'false'); if (J.selectedName && J.selectedName() !== 'S') bad.push('selection lost');
+      item.click(); is('back', 'Ptrue'); D.querySelector('#panel .rt-mainclose').click(); is('closed by ×', 'false'); item.click(); is('back after ×', 'Ptrue');
+      D.getElementById('btnSideTab').click(); is('both', 'BPtrue'); item.click(); is('both away', 'false'); J.select('E'); is('another picked', 'Ptrue'); item.click(); J.select(null); item.click(); is('nothing picked', 'Btrue'); D.getElementById('btnSideTab').click();
+      J.select('S'); await wait(40);
+      const row = t => [...D.querySelectorAll('#panel .rt-pt-row')].find(r => r.textContent.startsWith(t)), i = row('Waist radius').querySelector('input');
+      i.focus(); i.value = '0.25'; i.dispatchEvent(new W.Event('input', { bubbles: true })); i.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(60);
+      const lit = [...D.querySelectorAll('#panel .rt-followed')].map(r => (r.querySelector('.rt-pt-name') || r).textContent.trim());
+      if (!lit.some(t => /^Beam width/.test(t)) || !lit.some(t => /^Rayleigh/.test(t)) || lit.some(t => /^(Waist radius|X|Wavelength|Power)/.test(t))) bad.push('lit: ' + lit.join(', '));
+      await wait(1900); if (D.querySelector('#panel .rt-followed')) bad.push('still lit');
+      if (bad.length) console.warn('panels: ' + bad.join('; '));
       return bad.length ? 0 : 1;
     },
   },

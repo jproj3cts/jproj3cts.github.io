@@ -16,7 +16,7 @@ import {
 } from './optimise.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
-import { boxNote, limitText, mainPanel, naming, phoneSheet, readEntry, refusalText, renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
+import { boxNote, limitText, mainPanel, naming, panelsToggle, phoneSheet, readEntry, refusalText, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
 import { designPro } from './pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
@@ -384,7 +384,7 @@ export function wireTours() {
 
   document.getElementById('btnExportZmx').addEventListener('click', exportZmx);
 
-  document.getElementById('btnShowPanel').addEventListener('click', () => { setPanelClosed(false); renderPanel(); requestRender(); });
+  document.getElementById('btnShowPanel').addEventListener('click', panelsToggle);
   document.getElementById('btnRayLook').addEventListener('click', showRayLook);
   wireBenchSettings();
   expMenuShown();

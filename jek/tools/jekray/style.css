@@ -1658,6 +1658,10 @@
   .rt-aligngrid button { height: 34px; display: inline-flex; align-items: center; justify-content: center; color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); cursor: pointer; }
   .rt-aligngrid button:hover { background: var(--rt-violet-bg); border-color: #8b6ee0; }
   .rt-alignbox p { margin: 0.6rem 0 0; color: var(--jek-ink-soft); font-size: 0.74rem; }
+  /* a setting that followed the one just changed, lit for a moment (ui/panel.js, rowsFollowed) */
+  .rt-followed { animation: rt-followed 1.8s ease-out; }
+  @keyframes rt-followed { 0%, 45% { background-color: rgba(244, 121, 6, 0.3); } 100% { background-color: rgba(244, 121, 6, 0); } }
+  @media (prefers-reduced-motion: reduce) { .rt-followed { animation: none; background-color: rgba(244, 121, 6, 0.3); } }
   .rt-drawhint { position: absolute; left: 50%; bottom: 2.6rem; transform: translateX(-50%); z-index: 4; max-width: min(46rem, calc(100% - 9rem)); padding: 0.3rem 0.7rem;
     font: 500 0.75rem/1.35 var(--jek-sans); color: var(--jek-ink); background: var(--rt-chip); border-left: 3px solid #8b6ee0; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35)); pointer-events: none; }
   .rt-drawhint[hidden] { display: none; }

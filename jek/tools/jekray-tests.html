@@ -5784,6 +5784,24 @@ const TESTS = [
   },
   { group: 'Working with several elements' },
   {
+    name: 'Dragging a part says the step it moves in and that Shift frees it, while the step can be seen, and stops saying so when it is let go',
+    why: 'zoomed in, a 1 mm step is a jump, and a drag shorter than half of it goes nowhere (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), cv = D.getElementById('bench'), n = D.getElementById('drawHint'), raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
+      const drag = async (snap, scale, shiftKey) => {
+        J.load({ format: 'jekray', version: 1, snap, elements: [{ type: 'screen', name: 'S', x: 0, y: 0, angle: 0, length: 6 }] });
+        J.setView({ cx: 0, cy: 0, scale }); await raf(); await raf();
+        const r = cv.getBoundingClientRect(), P = (t, dx, b) => cv.dispatchEvent(new W.PointerEvent(t, { clientX: r.left + r.width / 2 + dx, clientY: r.top + r.height / 2, pointerId: 11, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse', shiftKey: shiftKey && b === 1 && dx > 0 }));
+        P('pointerdown', 0, 1); P('pointermove', 20, 1); const said = n.hidden ? '' : n.textContent; P('pointerup', 20, 0);
+        return said + (n.hidden ? '' : '!');
+      };
+      const got = [await drag(1, 40), await drag(1, 40, true), await drag(1, 2), await drag(0, 40)].join('|');
+      if (got !== 'Moves in 1 mm steps \u00b7 hold Shift to move freely|Moving freely||') console.log('hint', got);
+      return got === 'Moves in 1 mm steps \u00b7 hold Shift to move freely|Moving freely||' ? 1 : 0;
+    },
+  },
+  {
     name: 'A part is picked and dragged by the whole of the body it is drawn with, however far the bench is zoomed in',
     why: 'at 40 px/mm, away from its face by more than the pointer\u2019s reach: a screen 1 mm behind its face, a stop 0.6 mm, a mirror tipped 45\u00b0 in front of its middle, a corner cube inside its corner; and 1 mm in front of the screen, bare bench (1 when all hold)',
     want: 1, tol: 0, unit: '',

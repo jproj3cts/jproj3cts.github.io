@@ -10,7 +10,7 @@ import {
   wy
 } from './render.js';
 import {
-  DRAW_DRAGS, alignBox, alignShown, drawDblClick, drawDown, drawKey, drawMove, drawTool, drawUp,
+  DRAW_DRAGS, alignBox, alignShown, drawDblClick, drawDown, drawKey, drawMove, drawTool, drawToolsShown, drawUp,
   finishPen, groupEls, groupOf, labelAt, partsLocked, penDraft, scaleDrawing, scaleGrips, setPenCursor,
   setPenEnded, setXformMode, snap15, ungroupEls, xformMode
 } from './drawings.js';
@@ -114,6 +114,14 @@ function alignDrag(el, nx, ny, skip, e) {
   if (G.length) guides = G;
   return [nx, ny];
 }
+/* while a part is dragged and the step it keeps to can be felt (5 px on the screen or more), the bench says the step and
+   what frees it; the Draw palette's own hint has that line the rest of the time */
+function dragHint(e) {
+  const n = document.getElementById('drawHint'), st = project.snap;
+  if (!e || !st || st * V().scale < 5) { drawToolsShown(); return; }
+  n.textContent = e.shiftKey ? 'Moving freely' : 'Moves in ' + st + ' mm steps' + (e.pointerType === 'touch' ? '' : ' \u00b7 hold Shift to move freely');
+  n.hidden = false;
+}
 export function snapVal(v, e) {
   const st = project.snap;
   if (!st || (e && e.shiftKey)) return +v.toFixed(4);
@@ -124,6 +132,7 @@ function endPointer(e) {
   pointers.delete(e.pointerId);
   if (guides) { guides = null; requestRender(); }
   if (!drag) return;
+  if (drag.mode === 'move' && drag.started) dragHint(null);
   setTimeout(() => { if (!midDrag()) fwPump(); }, 0);    // what the drag held back
   if (drag.mode === 'pinch') { if (pointers.size === 0) { drag = null; scheduleSave(); } return; }
   if (DRAW_DRAGS.has(drag.mode)) { drawUp(e); return; }
@@ -423,6 +432,7 @@ export function wirePointer() {
         if (Math.hypot(px - drag.px0, py - drag.py0) < 3) return;
         checkpoint(); drag.started = true;
       }
+      dragHint(e);
       // the grabbed element snaps; the rest keep their places against it
       const [nx, ny] = alignDrag(drag.el, snapVal(wx(px) - drag.ox, e), snapVal(wy(py) - drag.oy, e), new Set(drag.group.map(g => g.id)), e), dx = nx - drag.x0, dy = ny - drag.y0;
       drag.group.forEach((g, i) => { g.x = drag.starts[i][0] + dx; g.y = drag.starts[i][1] + dy; });

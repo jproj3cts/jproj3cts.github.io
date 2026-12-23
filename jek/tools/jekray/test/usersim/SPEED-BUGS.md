@@ -171,3 +171,6 @@ Seen again: SP-80 (J23E, Fabry-Perot and Fox-Li), SP-81 (J24E: 4.641 kW/cm² whe
 | SP-109 | A particle zoomed in to a 5 µm scale does not move with a drag of 1.7 µm, unsaid | J24E |
 | SP-110 | The nanorod example's particle is a sphere, unsaid; its close-up's caption lies under the parts rail | J24E |
 | SP-111 | A wavelength sweep's Position reads 780.24 all the way from 780.2432 to 780.2443 nm | J24E |
+
+**The owner's decision, 23 Dec 2026**: correct all four wrong figures: SP-30 (Strehl ratio away from focus), SP-32 (back focal distance off the axis), SP-81 (light at a
+particle away from the focus) and SP-92 (the Trap's scattered power for a larger sphere), each tested against an independent calculation.

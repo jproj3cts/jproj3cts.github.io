@@ -23,6 +23,9 @@ test('the build drops import lines and export keywords and nothing else', () => 
   assert.equal(stripModule(src), "const x = 1;\nfunction f() { return 'export '; }\n");
   assert.equal(stripModule("const y = 2;\n"), "const y = 2;\n");
 });
+test('code among a module\u2019s imports stops the build, as the page would lose it', () => {
+  assert.throws(() => stripModule("import { a } from './a.js';\nconst b = () => a();\nimport { c } from './c.js';\n\nexport const d = b;\n"), /among a module.s imports.*const b/s);
+});
 test('order.json lists every module once, and every module exists', () => {
   const files = order();
   assert.equal(new Set(files).size, files.length);

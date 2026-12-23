@@ -679,3 +679,12 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: a word where the wavelength is set, or beside the system's focal length.
 - Reproduce: opening bench, source Wavelength 100, read the Bench panel; then click the lens.
 - Proposed: the same row in the Bench panel when any lens on the bench is outside its range. Whether glass should absorb there is the owner's choice (a physics choice: it needs transmission data).
+
+## US-62: The Diffraction tab stops with an error when a part has detail finer than the grid
+- Status: fixed (the commit that adds this entry)
+- Kind: bug, high
+- Area: src/ui/plots.js:11 (`gaussSrcs`, written among the imports); build.mjs `split`, which leaves everything above a module's first blank line out of the page
+- Found: visits C2S, E4S, G5S, 23 Dec 2026 at 8402c8fa, from the page's own errors ("gaussSrcs is not defined", 31 times in all)
+- What happens: whenever the tab has to say that a mask, a steep wavefront or a full grid makes its figures rough, the function that writes the note is missing from the built page. The panel stops drawing half way: the old map stays with "Computing the field…" under it, for good. In E4S a playing sweep also stood still from then on; that part has not been made to happen again.
+- Expected: the note, and the map.
+- Reproduce: the opening bench with the lens's radii at 14 and -14 mm (or a mask with a slit 0.05 mm wide), Settings › Light › Diffracted field, the screen's Diffraction tab.

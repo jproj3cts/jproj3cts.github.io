@@ -8,7 +8,6 @@ import { normMat, project } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import { allSources, benchNms, getEl, lightMode } from '../state/elements.js';
 import { finerHint } from './accuracy.js';
-const gaussSrcs = () => allSources().filter(s => s.gauss);
 import { getCss, inkA, niceStep } from './render.js';
 import { playing } from './sweeps.js';
 import { pctTxt, stopSweepsFor } from './optimise.js';
@@ -19,6 +18,8 @@ import { changed, downloadFile, safeFileName, toast } from './actions.js';
 import { acctMark, accountGate } from './pro.js';
 import { checkpoint } from './tabs.js';
 import { ffTurn } from '../core/freeform.js';
+
+const gaussSrcs = () => allSources().filter(s => s.gauss);
 
 /* ---------- Zooming a panel plot ----------
    Each plot of each element keeps its own window: a zoom factor and a centre for each

@@ -650,7 +650,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 
 
 ## US-54: In the diffracted field, the line and the Screen tab's Readout give the Gaussian beam's figures
-- Status: fixed in cf72b0cf as far as the wording goes: the line and the Screen tab say they are read from the Gaussian beams. Their figures from the field itself are left for overhaul 3 (PLANS.md)
+- Status: fixed in cf72b0cf as far as the wording goes: the line and the Screen tab say they are read from the Gaussian beams. Their figures from the field itself are left for overhaul 3 (PLANS.md). The line under the name says it first since 22756c0a
 - Kind: bug, medium
 - Area: engines/screen-stats.js:156 (`if (lightMode() !== 'rays') return gaussStats(...)`)
 - Found: visits G2E, C1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -721,7 +721,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: `gaussStats` has the power in mW already (`g.power`); in Rays, the rays' weights times `raySc`. Show both. With several sources of different powers mW is the plainer of the two.
 
 ## US-59: The Rays tab says "Nothing has reached this screen" under a line that gives a spot
-- Status: fixed in ebccbdec (the Aberrations tab too)
+- Status: fixed in ebccbdec (the Aberrations tab too); the sentence in the plot’s place, not under it, in bd0ad0fc
 - Kind: usability, low
 - Area: ui/panels.js:495 (`drawRayPlot`), and `aberReadout` ("No rays of a fan reach this screen.")
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1697,7 +1697,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: add `popModel` to `popKeyOf`'s settings.
 
 ## US-151: Opening the Optics designer on a lens, only to look, changes the bench
-- Status: open
+- Status: fixed in 677f5625
 - Kind: bug, medium
 - Area: io/designs.js ~235 and ~148 (`opticChanged` posts the design 400 ms after it opens; `opticFollow` applies it without asking whether it differs); ~92 sets `lock: true`; ui/assembly.js:32, 154-161
 - Found: visits F6E 3; F3E 7, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1707,7 +1707,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: ignore a design equal to the assembly's own. Better, make the assembly only at the first change or Use on a bench (owner's choice).
 
 ## US-152: Exported readouts do not say which light model each row is from
-- Status: open
+- Status: fixed in b03074cb
 - Kind: usability, medium
 - Area: io/data-export.js:26-29 (`dataMeta` has no light model), engines/data-export.js ~46-140
 - Found: visits G3E 3; G4D (its "the file says which light"), 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1717,7 +1717,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a "read from" column and the bench's light model in `meta`.
 
 ## US-153: A sweep's "Back to" value is replaced by wherever its slider was dragged
-- Status: open
+- Status: fixed in 1fdacb61
 - Kind: bug, medium
 - Area: ui/sweeps-window.js ~151-156 (the slider does not call `sweepMoved`), ui/sweeps.js:140-163
 - Found: visits E3E 3, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1727,7 +1727,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the slider keeps `began` as a step of the sweep does. The comment says a value set by hand starts the next play; the owner may want that for a typed value only.
 
 ## US-154: Text typed in a note on the bench is near-white on a near-white box
-- Status: open
+- Status: fixed in 3e7a6f64
 - Kind: bug, medium
 - Area: ui/drawings.js `placeTextEdit` (colour `#e8edf0` when the text has no fill) over style.css:1666-1667 (background white at 0.94)
 - Found: visits F3E 10, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1737,7 +1737,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the box's own dark colour, or give the box a dark background.
 
 ## US-155: Signed out, the Draw palette's arrange bar is covered in piled "Free account" badges
-- Status: open
+- Status: fixed in 4523682f
 - Kind: bug, low
 - Area: likely the `data-need` badges on the arrange bar's icon buttons (ui/pro.js `needsShown`)
 - Found: visits E5E 2, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1747,7 +1747,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: no chip on icon-only buttons; say it in the tooltip.
 
 ## US-156: Select all opens a panel over the parts selected
-- Status: open
+- Status: fixed in 7f34a24d
 - Kind: usability, low
 - Area: ui/render.js (the US-24 pan does not act for a selection of several)
 - Found: visits F3E 1 (see US-24), 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1757,7 +1757,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: fit the selection's bounds into what is left of the bench.
 
 ## US-157: Grouping leaves no lasting sign
-- Status: open
+- Status: fixed in 4979e644 (in the parts list and Undo; nothing new is drawn on the bench)
 - Kind: usability, low
 - Area: parts list and bench drawing
 - Found: visits F3E 5, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1767,7 +1767,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a mark in the list; name the Undo step "group".
 
 ## US-158: With every part suppressed the bench says it is empty
-- Status: open
+- Status: fixed in ad04fe91
 - Kind: bug, low
 - Area: likely the empty-bench card's test (ui/render.js)
 - Found: visits F3E 9, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1777,7 +1777,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: show the card only when the tab has no parts.
 
 ## US-159: The optimiser forgets its goals and ticks on Undo and on reopening
-- Status: open
+- Status: fixed in ff23ee44
 - Kind: usability, low
 - Area: ui/tours.js ~650-660 (`SW_FILL.opt` rebuilds with the first sweep ticked and one goal)
 - Found: visits E7E 5, 6, 7, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1787,7 +1787,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep ticks and goals by sweep key while the bench is open.
 
 ## US-160: "Data…" appears dead while the field is being worked out
-- Status: open
+- Status: fixed in 5dda1411
 - Kind: usability, low
 - Area: likely io/data-export.js ~60-100, ~139 (`plotsData` works the diffraction out before the dialog is painted)
 - Found: visits G4D 6, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1797,7 +1797,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: paint the dialog, then gather.
 
 ## US-161: Pausing while a sweep renders drops the frames without a word
-- Status: open
+- Status: fixed in 8221a00f (the line says where the render stopped; the steps kept are as they were)
 - Kind: usability, low
 - Area: ui/sweeps.js `pause` / `cancelJobFor`
 - Found: visits E5E 9, 11, 12; (E5E judge "Pause stops at once": it did, 2.5 s in my run at most), 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1807,7 +1807,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: say it, or keep the finished steps.
 
 ## US-162: A share link just deleted stays in the Share window with "Copied"
-- Status: open
+- Status: fixed in 028399be
 - Kind: bug, low
 - Area: io/share.js ~170 and `linksList`
 - Found: visits F1S 3, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1817,7 +1817,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: hide the link and embed boxes when the link shown is deleted.
 
 ## US-163: "Back focal distance" is measured from the fold mirror and does not say so
-- Status: open
+- Status: fixed in a3f7b3c1
 - Kind: usability, low
 - Area: ui/readouts.js:121
 - Found: visits F1S 6 (F3E noted the same figure), 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1827,7 +1827,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: name the surface in the row's title.
 
 ## US-164: The clipping warning on a lens gives no figure when the share is under 0.5%
-- Status: open
+- Status: fixed in c38ff8bf (light under 1 % is left out of the trace, which the note now says)
 - Kind: usability, low
 - Area: ui/heavy.js:264-276 (`share` rounds to 0, giving "some of its light")
 - Found: visits E5E 7, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1837,7 +1837,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: word the small case; consider a higher threshold.
 
 ## US-165: The second Measure opens in Angle mode and a drag gives no number
-- Status: open
+- Status: fixed in ddd14cec
 - Kind: usability, low
 - Area: ui/actions.js (measure mode kept)
 - Found: visits F6E 2, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1847,7 +1847,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a drag in Angle mode makes a ruler.
 
 ## US-166: The angle's label sits against the ruler's
-- Status: open
+- Status: fixed in 16d5bda9
 - Kind: usability, low
 - Area: ui/actions.js:461, 469 (`drawMeasures` places each label without regard to others)
 - Found: visits F6E 1, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1857,7 +1857,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: put the angle's label inside its arc's quadrant.
 
 ## US-167: JEKfilm: "nm" runs over the Design panel's right border
-- Status: open
+- Status: fixed in a313da12
 - Kind: bug, low
 - Area: jek/tools/jekfilm/src style of the Design panel's unit column
 - Found: visits F6E 4, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1867,7 +1867,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: narrow the value column.
 
 ## US-168: JEKfilm: R mean is 1.359% on Design and 1.360% on Make it
-- Status: open
+- Status: fixed in 1cd98d1c (121 wavelengths, the tolerance runs too)
 - Kind: bug, low
 - Area: jekray/src/core/coatdesign.js `coatCurve` (121 wavelengths) against jekfilm/src/core/film-make.js `sampleR` (61)
 - Found: visits F6E 5, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1877,7 +1877,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: one set of sample points.
 
 ## US-169: JEKsuite's empty list tells a free account to use Save to cloud
-- Status: open
+- Status: fixed in 5f78b977
 - Kind: usability, low
 - Area: jek/tools/jeksuite/src/ui/home.js:775, 793 (from the code; not run)
 - Found: visits F1S (option "My benches on JEKsuite"), 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
@@ -1887,7 +1887,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: change the hint without Pro.
 
 ## US-170: The defocused profile is flat along the bottom while a sweep plays
-- Status: by design; the wording or the choice is the owner’s
+- Status: by design; the axis title fixed in ced8f76c
 - Kind: usability, low
 - Area: ui/plots.js:343-351 ("While sweeps play, a screen's irradiance keeps the brightest scale it has shown"). Not in the docs
 - Found: visits E5E 10, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker

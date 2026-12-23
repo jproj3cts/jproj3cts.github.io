@@ -1,7 +1,7 @@
 import { bxDue, bxHoles, bxLightKey, bxWallMargin, bxWallParts, setBxDue } from '../core/boxes.js';
 import { detHoused, detHousingParts } from '../core/det-housing.js';
 import { isHoused, rotatorHousingParts } from '../core/rotator-housing.js';
-import { BEAM_Z, EPS, FAR, TRACE_BUDGET } from '../core/constants.js';
+import { BEAM_Z, EPS, FAR, TRACE_BUDGET, Z_MAX } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { absorbAt, refIndex } from '../core/glass.js';
 import { bireAxis, birefIndex, filterT, gainAt, gainSat, setGainSat, walkOff } from '../core/crystals.js';
@@ -984,7 +984,7 @@ export function rayPattern(src, n) {
   return out;
 }
 export const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
-export function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, 2000); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
+export function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, Z_MAX); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
 const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isHoused(e) || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 export const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
@@ -1284,7 +1284,59 @@ function mixGlass(by, own) {
     const mix = { body: A, near, own };
     for (const q of A.B) Object.defineProperty(q, 'mix', { value: mix, enumerable: false, configurable: true });
   }
+  for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
+    const A = bodies[i], O = bodies[j];
+    if (Math.hypot(O.cx - A.cx, O.cy - A.cy, O.cz - A.cz) < O.r + A.r) for (const q of A.B) for (const r of O.B) contactOf(q, r, own);
+  }
 }
+/* Two parts' faces lying on each other (a tank's glass wall flush against its water, a doublet as two parts, two prisms
+   made a cube): there is no air between them, so where both are the light meets one face, from the one glass to the
+   other, as it does inside a cemented lens. One of the two stands for it (keep: the coated one, or the first) and the
+   other is not met there. Faces lie on each other when points over the smaller are all on the larger's surface within
+   a nanometre (EPS), each with its glass on its own side: a curved face touching a flat one at its middle is not. Two
+   faces that each do something of their own to the light (both coated, or a diffractive one against a coated one) stay two. */
+const faceWorld = (q, x, y, h) => {
+  if (!q.tilt) return [...toWorld(q.f, x, y), zOf(q.el) + h];
+  const L = q.lf;
+  if (L) { const c = Math.cos(L.a), n = Math.sin(L.a); [x, y] = [x * c - y * n + L.x, x * n + y * c + L.y]; }
+  if (q.roll) { const c = Math.cos(q.roll), n = Math.sin(q.roll); [y, h] = [y * c - h * n, y * n + h * c]; }
+  const c = Math.cos(q.tip), n = Math.sin(q.tip);
+  [x, h] = [x * c - h * n, x * n + h * c];
+  return [...toWorld(q.ef, x, y), zOf(q.el) + h];
+};
+// how far (X, Y, Z) is off face q, along its axis; null outside its rim
+function offFace(q, X, Y, Z) {
+  let x, y, h = Z - zOf(q.el);
+  if (!q.tilt) [x, y] = toLocal(q.f, X, Y);
+  else { [x, y] = toLocal(q.ef, X, Y); [x, h] = tipFrame(q, x, h); [y, h] = rollFrame(q, y, h); [x, y] = faceFrame(q, x, y, true); }
+  return Math.abs(y) <= q.semi + 1e-9 && zInside(q, y, h) && !inHole(q, y, h) ? Math.abs(x - q.z - sag3(q, y, h)) : null;
+}
+function contactOf(q, r, own) {
+  const side = f => { const o = own.get(f) || f, a = isAir(o.front), b = isAir(o.back); return a === b ? 0 : a ? -1 : 1; };      // which side of it the air is
+  const sq = side(q), sr = side(r), acts = f => !!(f.coat && f.coat.mode && f.coat.mode !== 'bare' || f.coatAt || f.ph);
+  if (!sq || !sr || q.clip || r.clip || q.zone || r.zone || (acts(q) && acts(r))) return;
+  const out = (f, sg) => { const a = faceWorld(f, 0, 0, 0), b = faceWorld(f, sg, 0, 0); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
+  if (!(vdot3(out(q, sq), out(r, sr)) < 0)) return;
+  const [s, big] = q.semi <= r.semi ? [q, r] : [r, q];
+  let n = 0;
+  for (const y of [-0.9, -0.45, 0, 0.45, 0.9]) for (const h of [-0.9, -0.45, 0, 0.45, 0.9]) {
+    const Y = y * s.semi, H = h * (zSquare(s.el) ? zHalf(s.el, s.semi) : s.semi);
+    if (!zInside(s, Y, H) || inHole(s, Y, H)) continue;
+    const P = faceWorld(s, s.z + sag3(s, Y, H), Y, H);
+    const d = offFace(big, ...P);
+    if (d === null) continue;
+    if (!(d < EPS)) return;
+    n++;
+  }
+  if (n < 3) return;
+  const keep = acts(r) ? r : q;
+  for (const [f, g] of [[q, r], [r, q]]) {
+    const o = own.get(g) || g, c = { face: g, glass: isAir(o.front) ? o.back : o.front, keep: f === keep, air: side(f) };
+    if (f.touch) f.touch.push(c); else Object.defineProperty(f, 'touch', { value: [c], enumerable: false, configurable: true });
+  }
+}
+// what face s lies on at (X, Y, Z), one of its touch list; undefined where nothing does
+const touchAt = (s, X, Y, Z) => s.touch.find(c => { const d = offFace(c.face, X, Y, Z); return d !== null && d < 2 * EPS; });
 // a face's unit normal where it is met at (px, py), hS above its part's centre: towards local +x, in its frame (s.f)
 function hitNormal(s, px, py, hS) {
   if (s.tilt) return tipNormal(s, ...toLocal(s.ef, px, py), hS);       // a tipped part: its normal in 3D
@@ -1319,19 +1371,20 @@ function meetSide(q, X, Y, Z, d, own) {
 const MIX_HAIR = 1e-5, MIX_EDGE = 1e-4;
 function bodyGlassAt(O, X, Y, Z, own) {
   const f = O.B[0].ef || O.B[0].f, tip = O.B.find(q => q.tilt && q.tip), ct = tip ? Math.cos(tip.tip) : 1, st = tip ? Math.sin(tip.tip) : 0;
+  let glass = null;
   for (const d of [[ct * f.c, ct * f.s, st], [-f.s, f.c, 0]]) {
     let M = null, both = true;
     for (const sg of [1, -1]) {
       const D = [sg * d[0], sg * d[1], sg * d[2]];
       let best = Infinity, m = null;
       for (const q of O.B) { const H = meetSide(q, X, Y, Z, D, own); if (H && H.t < best) { best = H.t; m = H.m; } }
-      if (best < MIX_EDGE) return null;          // on the body's own face (two parts in contact, cemented): each face its own
-      if (isAir(m) || (M && m !== M)) { both = false; break; }
-      M = m;
+      if (best < MIX_EDGE) return null;          // on the body's own face, whichever way that is looked for
+      if (isAir(m) || (M && m !== M)) both = false;
+      else M = m;
     }
-    if (both && M) return M;
+    if (both && M) glass = glass || M;
   }
-  return null;
+  return glass;
 }
 // face s met at (X, Y, Z), its normal n (towards its local +x, in its frame): the face with the glass round it on each side
 // (note: for a beam, whose surface is told from where it was made, surfHow)
@@ -1347,10 +1400,11 @@ function mixedFace(s, X, Y, Z, n, note) {
     }
     return M || m0;
   };
-  const front = side(-1, o.front), back = side(1, o.back);
+  const c = s.touch && touchAt(s, X, Y, Z), mine = isAir(o.front) ? o.back : o.front;       // (lying on another part's face: one face between the two glasses, contactOf)
+  const front = c ? (c.air < 0 && c.keep ? c.glass : mine) : side(-1, o.front), back = c ? (c.air > 0 && c.keep ? c.glass : mine) : side(1, o.back);
   if (front === s.front && back === s.back) return s;
   const w = Object.create(s);
-  w.front = front; w.back = back;
+  w.front = front; w.back = back; w.mixOf = s;           // (the face itself, so that the ray leaving it knows it: tMin)
   return note ? surfMade(w, s, 'mix', X, Y, Z, n) : w;
 }
 // the face of a clear imported body met there (s: the body), standing on the bench as the body does
@@ -1806,9 +1860,9 @@ function traceSceneAsPosed() {
         if (chief) { const dr = C * qr + 1, di = C * qi, den = dr * dr + di * di; [qr, qi] = [(qr * dr + qi * di) / den, (qi * dr - qr * di) / den]; }
         gr.at = { x: px, y: py, z: zh, qr, qi, opl }; gr.done += Dz;
       };
-      // the surface met before the last one: a ray at two parts' faces in contact (a doublet of two
-      // lenses touching) goes on through the second face at no distance at all, but never back to either
-      let lastSeen = last, lastPrev = null;
+      // the surfaces met where the ray stands: at several parts' faces in one place (a stack of filters, two lenses
+      // touching) it goes on through each at no distance at all, but never back to one it has met there
+      let lastSeen = null, here = [];
       const solids = new Map();         // the opaque objects this beam has met on its way, each with what it has met of them (solidAhead)
       /* A ray is kept as one line with one power, and drawn by it. Where a part changes its power by more than a quarter
          without splitting it (an isolator met from behind, a filter, a polariser, a lossy mirror, a stretch of absorbing
@@ -1827,8 +1881,8 @@ function traceSceneAsPosed() {
         // a cavity map's probe ray (engines/scatter-pupil-map.js): its state kept after each reflection, until it leaves
         if (src.vMap && bounce > 0 && pmapStep(src.vMap, vK, bounce, px, py, zh, dx, dy, uz, opl, sr, si, pr, pi, par)) break;
         if (src.vPol && bounce > 0 && cavPolStep(src.vPol, bounce, px, py, zh, dx, dy, sr, si, pr, pi, par)) break;
-        if (last !== lastSeen) { lastPrev = lastSeen; lastSeen = last; }
-        const tMin = s => s === last ? 1e-4 : s.clip && last && last.el === s.el ? -EPS : s === lastPrev ? 1e-4 : last && last.el && s.el !== last.el ? -EPS : EPS;   // (a corner cube's other faces: met at once where they join)
+        if (last !== lastSeen) { lastSeen = last; if (last) here.push(last.mixOf || last); }
+        const tMin = s => s === last ? 1e-4 : s.clip && last && last.el === s.el ? -EPS : here.includes(s) ? 1e-4 : last && last.el && s.el !== last.el ? -EPS : EPS;   // (a corner cube's other faces: met at once where they join)
         let best = Infinity, hit = null, hitSeg = false, opened = null;        // (opened: the openings a probe is about to go through)
         if (shade) shade = shadeOn(shade, [dx, dy, uz || 0], par);       // (what it met last may have turned the beam, or mirrored it)
         const surfs = surfsBy.get(bn) || NONE, segs = segsBy.get(bn) || NONE;
@@ -1928,6 +1982,8 @@ function traceSceneAsPosed() {
             if (to !== null && probe) (opened || (opened = [])).push([to, s]);
             else if (to !== null) (thru || (thru = [])).push(s.el.id, to);
           }
+          // lying on another part's face there, which stands for the two of them (contactOf)
+          if (tt !== null && s.touch && tt < best && s.touch.some(c => !c.keep)) { const c = touchAt(s, px + dx * tt, py + dy * tt, zh + (uz || 0) * tt); if (c && !c.keep) continue; }
           if (tt !== null && tt < best) { best = tt; hit = zb ? (zoneS.wraps ? zoneS.wraps.get(s) : zoneS.wrap) : s; hitSeg = wallHit; }      // at a step's wall the ray ends, as at a rim
           // a beam's reference ray through a hole in a face: the face's rings still take the beam (stackZones)
           if (zsplits && tt === null && !zb && s.hole > 0 && !s.tilt && s.stack !== undefined) {
@@ -2050,6 +2106,7 @@ function traceSceneAsPosed() {
         }
         px += dx * best; py += dy * best;
         if (anyZ) zh += uz * best;
+        if (best > 1e-4) here.length = 0;
         if (probe && hit.kind !== 'screen') probeLast = { way: metBy(probeLast, hitSeg ? null : hit, px, py, zh, dx, dy, uz, anyZ, probeH, hit.el).way, px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent), skew: (probeLast && probeLast.skew) || (hitSeg ? null : skewPower(hit.el, dx, dy)) };   // the last optic it met, whether any so far bends light, and the first whose power is not the same in the bench plane and out of it
         if (probe && probeLast) probeAt.set(src.id + probeH, { el: hitSeg ? hit.el : hit.el.id, bent: probeLast.bent });
         const L3 = best;                       // t is the length along the ray, in 3D
@@ -2229,7 +2286,10 @@ function traceSceneAsPosed() {
         // surface normal pointing towards local +x (in 3D where the ray is off a curved part's centre)
         const [nx, ny, nz] = hitNormal(s, px, py, hS);
         const cosd = ldx * nx + ldy * ny + ldz * nz;
-        if (s.kind === 'absorb') { ended(s.el, w); if (!chief) { blocked[s.el.id] = (blocked[s.el.id] || 0) + w; stopTook(s.el.id, src.id, w * raySc[src.id]); } break; }
+        // (into a glass whose formula gives no index at this wavelength: past one of its resonances, where it absorbs too
+        // strongly to have one. It is opaque there, and the light ends on it: ui/readouts.js rangeRows says so)
+        const dark = s.kind === 'refract' && !isFinite(nOf(cosd > 0 ? s.back : s.front, tag));
+        if (dark || s.kind === 'absorb') { ended(s.el, w); if (!chief) { blocked[s.el.id] = (blocked[s.el.id] || 0) + w; stopTook(s.el.id, src.id, w * raySc[src.id]); } break; }
         const withSurf = ev => Object.defineProperty(ev, 'surf', { value: s, enumerable: false, configurable: true });
         const cutTold = cutNow !== 1 ? { cut: cutNow } : null;
         const passEv = () => g3(withSurf({ el: s.el.id, kind: s.kind, semi: s.semi, ly, cth: Math.abs(cosd) || 1, A: 1, C: 0, D: 1,

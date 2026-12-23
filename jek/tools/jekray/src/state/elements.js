@@ -1,6 +1,6 @@
 import { studiesNew } from '../engines/data-export.js';
 import { bxClone, bxNorm } from '../core/boxes.js';
-import { BEAM_Z, DESIGNER, PAGE_FORMAT, PAGE_FORMATS, VERSION } from '../core/constants.js';
+import { BEAM_Z, DESIGNER, PAGE_FORMAT, PAGE_FORMATS, VERSION, Z_MAX } from '../core/constants.js';
 import { ZOOM_MAX, clamp } from '../../../shared/core/limits.js';
 import { keptAssemblies, normAssemblies } from '../core/assembly.js';
 import { keptMates, normMates } from '../core/mates.js';
@@ -101,7 +101,7 @@ export function normElementBase(e) {
   // its own colours on the bench and in exported pictures (core/part-colours.js): kept only when set, so a part without them is drawn as ever
   if (e.type !== 'draw') { const lc = partHex(e.lineColour), fc = partHex(e.fillColour); if (lc) base.lineColour = lc; if (fc) base.fillColour = fc; }
   // its height above the breadboard (mm), kept only when not the beam height (see zOf)
-  if (isFinite(e.z) && e.z !== null && +e.z !== 75) base.z = clamp(+e.z, 0, 2000);
+  if (isFinite(e.z) && e.z !== null && +e.z !== 75) base.z = clamp(+e.z, 0, Z_MAX);
   // a fibre component's, an instrument's or a chip's base above the table (or its box's floor), mm: kept only when lifted
   // (a free-space part's z is its optical centre; a network part stands on its base)
   if ((e.type === 'fcomp' || e.type === 'elec' || e.type === 'pic') && isFinite(e.lift) && e.lift !== null && +e.lift > 0) base.lift = Math.min(+e.lift, 2000);
@@ -237,6 +237,18 @@ export function holderOf(el) {
   }
   return optic && bodies.length ? { optic, bodies } : null;
 }
+/* the same with the holder's bodies that are suppressed: they are off the bench but still the holder's, so they keep
+   their places in it and no other is made in their stead. dupes: suppressed stock pieces the bench has another of (made
+   by JEKray up to 1.1, which did not count them), to go */
+export function holderAll(el) {
+  if (!el || !el.group) return null;
+  const mine = e => e.group === el.group && e.bench === el.bench, H = holderOf(project.elements.find(mine));
+  const off = (project.suppressed || []).filter(e => mine(e) && e.type === 'stl');
+  const optic = H ? H.optic : off.length ? project.elements.filter(mine) : null;
+  if (!H && !(optic && optic.length === 1 && optic[0].type !== 'draw' && optic[0].type !== 'stl')) return null;
+  const live = H ? H.bodies : [], dupes = off.filter(b => b.stock && live.some(q => q.stock && q.stock.piece === b.stock.piece));
+  return { optic: H ? H.optic : optic[0], bodies: live.concat(off.filter(b => !dupes.includes(b))), ...(dupes.length ? { dupes } : {}) };
+}
 /* a selection that is one mounted optic, whole: { optic, bodies }; else null */
 export function heldWhole(list) {
   const H = list.length > 1 ? holderOf(list[0]) : null;
@@ -247,7 +259,7 @@ export function heldWhole(list) {
    between the setting and the next trace (a worker sent the bench, a picture drawn) meets an angle the hardware
    cannot take. */
 export function holdOptic(el) {
-  const H = el && el.group ? holderOf(el) : null, b = H && H.optic === el ? H.bodies.find(q => q.stock) : null;
+  const H = el && el.group ? holderAll(el) : null, b = H && H.optic === el ? H.bodies.find(q => q.stock) : null;
   if (b) holderHold(el, b.stock.style);
 }
 /* The bodies of a mounted optic stand where the optic puts them: moved or turned (by a drag, a number typed, a sweep, a
@@ -284,7 +296,7 @@ function seatWas(o, stock) {
 /* where the post of an optic's stock holder stands on the bench ({ x, y }): what the optic turns about when its post is
    turned in its holder. null for a part in no stock holder. */
 export function holderPost(o) {
-  const H = o && o.group ? holderOf(o) : null, stock = H && H.optic === o ? H.bodies.filter(b => b.stock) : [];
+  const H = o && o.group ? holderAll(o) : null, stock = H && H.optic === o ? H.bodies.filter(b => b.stock) : [];
   if (!stock.length) return null;
   const w = seatWas(o, stock), D = w.kin ? kinShift(w.kin.stock.pivot, w.pose) : [0, 0, 0], ax = stock[0].stock.axis || [0, 0];
   const [dx, dy] = seatTurn(w.post, ax[0] - D[0], ax[1] - D[1]);
@@ -396,16 +408,17 @@ function seatUnit(b, S) {
 export function applyHolders() {
   const groups = new Map(), posed = [], stood = new Set();
   let drop = null, add = null;
-  for (const b of project.elements) {
+  const off = project.suppressed || [];
+  for (const b of off.length ? project.elements.concat(off) : project.elements) {
     if (b.type !== 'stl' || !b.group) continue;
     const k = b.group + '|' + b.bench;
     if (!groups.has(k)) {
-      const H = holderOf(b);
-      if (H) { H.seat = seatHolder(H); if (H.optic.held) stood.add(H.optic); if (H.drop) drop = (drop || []).concat(H.drop); if (H.add) add = (add || []).concat(H.add); }
+      const H = off.length ? holderAll(b) : holderOf(b);
+      if (H) { if (H.dupes) drop = (drop || []).concat(H.dupes); H.seat = seatHolder(H); if (H.optic.held) stood.add(H.optic); if (H.drop) drop = (drop || []).concat(H.drop); if (H.add) add = (add || []).concat(H.add); }
       groups.set(k, H);
     }
     const H = groups.get(k);
-    if (!H || (H.drop && H.drop.includes(b))) { HELD.delete(b); continue; }
+    if (!H || (H.drop && H.drop.includes(b)) || (H.dupes && H.dupes.includes(b))) { HELD.delete(b); continue; }
     const S = H.seat, o = H.optic;
     if (b.stock && (b.stock.ride !== undefined || b.stock.adj)) { posed.push([b, H]); continue; }
     if (b.stock && b.stock.unit && b.stock.at) { seatUnit(b, S); continue; }
@@ -445,7 +458,7 @@ export function applyHolders() {
     if (q.tip) b.tip = q.tip; else delete b.tip;
     if (q.roll) b.roll = seat6(seatWrap(q.roll)); else delete b.roll;
   }
-  if (drop) { const gone = new Set(drop); project.elements = project.elements.filter(e => !gone.has(e)); }
+  if (drop) { const gone = new Set(drop); project.elements = project.elements.filter(e => !gone.has(e)); if (off.length) project.suppressed = off.filter(e => !gone.has(e)); }
   // (a part no longer in a stock holder has none of its settings)
   for (const e of project.elements) if (e.held && !stood.has(e)) delete e.held;
 }

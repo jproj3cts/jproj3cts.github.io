@@ -605,3 +605,43 @@ test('a post cut to another length is another shape to everything that keeps a m
   const mount = byName('M1 mount');
   near(TRACE.zOf(mount) - mount.mesh.size[2] / 2, TRACE.zOf(p2) + top(p2), 0.01, 'the post reaches the mount');
 });
+
+test('RB-67: a stock holder’s piece suppressed stays suppressed, is not made again, and comes back in its place', async () => {
+  const { holderBodies } = await import('../../src/core/holders.js');
+  const M0 = { type: 'mirror', id: 'M', name: 'M1', x: 0, y: 0, angle: 45, length: 25.4, group: 'g' };
+  const mounted = () => {
+    run([{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, wavelength: 633, rays: 1 }, M0]);
+    const M = byName('M1');
+    for (const b of holderBodies(M, 75, 'kin', { imperial: true })) STATE.project.elements.push(ELS.normElement(Object.assign(b, { bench: M.bench, group: 'g' })));
+    TRACE.traceScene();
+    return M;
+  };
+  const pieces = () => STATE.allParts().filter(e => e.stock), one = p => pieces().filter(e => e.stock.piece === p), at = e => [e.x, e.y, ELS.zOf ? ELS.zOf(e) : e.z || 75, e.angle || 0];
+  const kinds = () => pieces().map(e => e.stock.piece).sort().join();
+  mounted();
+  const all = kinds();
+  for (const p of all.split(',')) {
+    const M = mounted(), was = one(p)[0], id = was.id, p0 = at(was);
+    STATE.setSuppressed([was], true); TRACE.traceScene();
+    assert.equal(kinds(), all, p + ' suppressed: no other made in its stead');
+    assert.ok(!STATE.project.elements.some(e => e.id === id), p + ' is off the bench');
+    // moved while it is off, it is where its holder is when it comes back
+    M.x += 10; M.y -= 4; TRACE.traceScene();
+    assert.equal(kinds(), all, p + ' suppressed, the optic moved');
+    STATE.setSuppressed([was], false); TRACE.traceScene();
+    assert.equal(kinds(), all, p + ' back');
+    const p1 = at(one(p)[0]);
+    assert.equal(one(p)[0].id, id);
+    near(p1[0], p0[0] + 10, 1e-6, p); near(p1[1], p0[1] - 4, 1e-6, p); near(p1[2], p0[2], 1e-6, p); near(p1[3], p0[3], 1e-6, p);
+  }
+  // every piece of it suppressed: nothing made, the optic's settings of its holder kept
+  const M = mounted(), held = JSON.stringify(M.held);
+  STATE.setSuppressed(pieces(), true); TRACE.traceScene();
+  assert.equal(kinds(), all); assert.equal(STATE.project.elements.filter(e => e.stock).length, 0); assert.equal(JSON.stringify(M.held), held);
+  // a bench saved with the double (JEKray up to 1.1): the one on the bench stays, the suppressed one goes
+  mounted();
+  const post = one('post')[0];
+  STATE.project.suppressed.push(Object.assign(JSON.parse(JSON.stringify(post)), { id: 'dup', suppressed: true }));
+  TRACE.setLastTraceKey(null); TRACE.traceScene();
+  assert.equal(kinds(), all, 'the double is gone'); assert.ok(STATE.project.elements.includes(post));
+});

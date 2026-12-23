@@ -5953,13 +5953,14 @@ const CATALOG_MAKERS = ['Schott', 'Ohara', 'Hoya', 'CDGM', 'Sumita', 'Hikari'];
 /* refractiveindex.info's formulas: 1 and 2 are Sellmeier (the resonances as wavelengths, or
    squared), 3 a polynomial in powers of the wavelength (Hoya's and Sumita's, and some of Ohara's
    and Hikari's). The formula is used as it stands at any wavelength: outside its range it is
-   extrapolated, never clamped, and the panels say so (catalogRange). */
-function catalogIndex(row, um) {
+   extrapolated, never clamped, and the panels say so (catalogRange). Where that gives no index at all (n squared under
+   0, past one of the glass's own resonances) it is 1, or with bare, not a number. */
+function catalogIndex(row, um, bare) {
   const f = row[1], c = row.slice(6), l2 = um * um;
   let n2;
   if (f === 3) { n2 = c[0]; for (let i = 1; i < c.length - 1; i += 2) n2 += c[i] * Math.pow(um, c[i + 1]); }
   else { n2 = 1 + c[0]; for (let i = 1; i < c.length - 1; i += 2) { const C = f === 1 ? c[i + 1] * c[i + 1] : c[i + 1]; n2 += c[i] * l2 / (l2 - C); } }
-  return Math.sqrt(Math.max(1, n2));
+  return Math.sqrt(bare && !(n2 > 0) ? NaN : Math.max(1, n2));
 }
 /* where a catalogue glass's formula is fitted, in nm: [lo, hi], or null for a name not in the catalogues */
 function catalogRange(key) {

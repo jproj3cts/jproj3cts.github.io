@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>484 changes</small></summary>
+<summary>3D benches, STL models and data export <small>490 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,12 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li><b>Parts face to face</b> (a tank’s glass wall against its water, a doublet as two lenses) meet as one face between their glasses, as in a cemented lens. Before, blocks of glass touching let no rays through.</li>
+<li>Three or more <b>filters in one plane</b> each act once; before, they stopped all the light.</li>
+<li>A <b>glass with no index</b> at a wavelength, such as N-BK7 at 10 µm, is opaque there and its readout says why. Fused silica, water, silicon, germanium and the other built-in materials now say when light is outside the range their formula is fitted over.</li>
+<li>A piece of a <b>stock holder</b> you suppress stays suppressed, and Unsuppress brings it back in its place. Before, another was made in its stead. A bench saved with the double loses it when it is opened.</li>
+<li>A part can stand up to <b>100 m</b> above the breadboard; a height over 2 m was cut to 2 m without a word.</li>
+<li>In the <b>3D view</b>, a large bench seen whole no longer flickers where faces are close together, and a screen showing its pattern on its face is painted to its edge.</li>
 <li>A <b>scan, tolerance study or optimiser run</b> puts everything back as it was. Before, one that varied a lens’s diameter lost the clear radii set on its faces, and one that varied a splitter’s outputs could unplug a fibre.</li>
 <li><b>Optimise</b> adds a step to Undo only when it has found better settings; before, a search that changed nothing left a step that did nothing, and Redo was lost.</li>
 <li>JEKcad and JEKion no longer cover a notice with their <b>welcome</b>, such as that a bench is an old version’s copy or that a link is damaged.</li>
@@ -45,16 +51,16 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li><b>Save</b> and Ctrl+S put your bench in the cloud with JEKrayPro; the file is in File › Save as .jekray. Leaving the page asks only if your work could not be kept in this browser.</li>
 <li>A <b>newer cloud version</b> saved elsewhere waits until you pause and keeps your view and panel, Undo no longer goes back past it, and an old version opens as a copy that says so.</li>
 <li><b>Share</b> shows your links first, and makes one when you press Make a link; Earlier versions is directly in the File menu.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>470</small></summary>
+<ul>
 <li>A bench saved with a <b>panel open</b> no longer comes back shifted to the side.</li>
 <li>Choose <b>Rays, Gaussian beams or Diffracted field</b> from a switch on the bench, beside 2D and 3D.</li>
 <li>A <b>part dropped on a beam</b> turns to face it, parts move in finer steps as you zoom in, and Use on a bench puts a design in clear space beside what is there.</li>
 <li><b>Names</b> such as “HeNe 633 nm” follow the value when you change it, and part names can be hidden from View › Display.</li>
 <li>Point at a <b>beam</b> to read its radius and waist, and the Bench panel says when parts overlap.</li>
 <li>One click in a <b>number</b> selects all of it, rows that changed with your edit light up briefly, F fits the 2D view, and View has one Panels item.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>464</small></summary>
-<ul>
 <li><b>Add</b> has a diverging lens and a half-wave plate, a lens takes a negative focal length, and a fibre’s mode field diameter can be typed: its NA follows.</li>
 <li><b>Sweeps</b>: a slow sweep runs at the rate you set, each row names its bench tab when there are several, a video starts at the sweep’s own rate, and Stop asks whether to keep the clip or discard it.</li>
 <li>In the <b>Optics designer</b> a new design can start from a singlet or a cemented achromatic doublet; a .zmx export carries the design’s own entrance pupil; and a cemented lens exports to STL as a closed body for each glass.</li>

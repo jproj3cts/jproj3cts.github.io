@@ -15,6 +15,10 @@ How to keep it:
 
 ## In progress
 
+- **The reel bug ledger, in batches** (owner, 23 Dec 2026), branch `claude/reel-bugs-1`. First batch done on the branch, for the
+  owner to look at: RB-47, 51, 53, 54, 55, 67, 72, 75 fixed; RB-68 can't be reproduced. Next the rest of the 3D drawing, then
+  RB-38, 40, 50 and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.
+
 ## Decided, not started
 
 - **Vapour cell: rate equations over every Zeeman sublevel** (owner, 22 Dec 2026; pinned, not needed now). Replaces each

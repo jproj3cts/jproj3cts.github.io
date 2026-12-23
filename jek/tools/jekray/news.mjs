@@ -7,6 +7,12 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    '<b>Parts face to face</b> (a tank’s glass wall against its water, a doublet as two lenses) meet as one face between their glasses, as in a cemented lens. Before, blocks of glass touching let no rays through.',
+    'Three or more <b>filters in one plane</b> each act once; before, they stopped all the light.',
+    'A <b>glass with no index</b> at a wavelength, such as N-BK7 at 10 µm, is opaque there and its readout says why. Fused silica, water, silicon, germanium and the other built-in materials now say when light is outside the range their formula is fitted over.',
+    'A piece of a <b>stock holder</b> you suppress stays suppressed, and Unsuppress brings it back in its place. Before, another was made in its stead. A bench saved with the double loses it when it is opened.',
+    'A part can stand up to <b>100 m</b> above the breadboard; a height over 2 m was cut to 2 m without a word.',
+    'In the <b>3D view</b>, a large bench seen whole no longer flickers where faces are close together, and a screen showing its pattern on its face is painted to its edge.',
     'A <b>scan, tolerance study or optimiser run</b> puts everything back as it was. Before, one that varied a lens’s diameter lost the clear radii set on its faces, and one that varied a splitter’s outputs could unplug a fibre.',
     '<b>Optimise</b> adds a step to Undo only when it has found better settings; before, a search that changed nothing left a step that did nothing, and Redo was lost.',
     'JEKcad and JEKion no longer cover a notice with their <b>welcome</b>, such as that a bench is an old version’s copy or that a link is damaged.',

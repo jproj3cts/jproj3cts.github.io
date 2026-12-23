@@ -55,7 +55,7 @@ The **Aberrations** tab sweeps a fan source across the field:
 - a collimated source by a field angle;
 - a diverging source (a point object) by an object height.
 
-The fan is traced again at each field. Where an aperture stop lies further along, each field's chief ray is aimed through the stop's centre. At each field the screen gives the chief ray (so the distortion), the spot, the best focus along the screen's normal (the tangential field curvature), and the wavefront, carried back to a sphere about where the chief ray lands. The wavefront is fitted with Zernike polynomials along the meridian, and across the fields with Seidel's terms $$W_{040}, W_{131}, W_{222}, W_{311}$$.
+The fan is a line of rays across the beam in the bench plane, whatever pattern the source draws its own rays in. It is traced again at each field. Where an aperture stop lies further along, each field's chief ray is aimed through the stop's centre. At each field the screen gives the chief ray (so the distortion), the spot, the best focus along the screen's normal (the tangential field curvature), and the wavefront, carried back to a sphere about where the chief ray lands. The wavefront is fitted with Zernike polynomials along the meridian, and across the fields with Seidel's terms $$W_{040}, W_{131}, W_{222}, W_{311}$$.
 
 The bench is two-dimensional, so this is the tangential (meridional) section only: astigmatism shows as a focus that moves with the field.
 

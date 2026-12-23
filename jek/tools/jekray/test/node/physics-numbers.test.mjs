@@ -13,7 +13,7 @@ const { refIndex } = await import('../../src/core/glass.js');
 const { faceArrivals, detectorReading } = await import('../../src/engines/fibre-face.js');
 
 const { screenStats } = await import('../../src/engines/screen-stats.js');
-const { diffraction } = await import('../../src/engines/pd-cavity.js');
+const { aberrations, diffraction } = await import('../../src/engines/pd-cavity.js');
 const { pdSignal } = await import('../../src/engines/detector.js');
 
 const load = (elements, more) => { loadProject({ format: 'jekray', version: 1, name: 'numbers', elements, ...more }); TRACE.setLastTraceKey(null); TRACE.traceScene(); return TRACE.lastTrace; };
@@ -171,4 +171,35 @@ test('a screen’s share of the light is of all its sources send, in every light
   // a line stopped on the way (a filter's) is still light its source sends
   const cut = [{ ...SRC, lines: [450] }, { type: 'filter', id: 'F', name: 'F', x: -20, y: 0, angle: 0, length: 25.4, ftype: 'longpass', edge: 550 }, LENS, SCREEN];
   near(pct(cut, GAUSS), pct(cut, RAYS), 0.3, 'one line of two let through: Gaussian beams against rays');
+});
+
+/* ---------- the Aberrations tab ---------- */
+/* Seidel's sum for spherical aberration, W040 = -Σ A² h Δ(u/n) / 8, down a paraxial ray (object at infinity), in waves; and
+   the lens's effective focal length off the same ray */
+const seidel040 = (Rs, gap, n, h, lam) => {
+  let u = 0, y = h, S = 0;
+  [[Rs[0], 1, n], [Rs[1], n, 1]].forEach(([R, n1, n2], i) => {
+    if (i) y += gap * u;
+    const A = n1 * (y / R + u), u2 = (n1 * u - y * (n2 - n1) / R) / n2;
+    S -= A * A * y * (u2 / n2 - u / n1);
+    u = u2;
+  });
+  return { W: S / 8 / lam, f: -h / u };
+};
+test('the Aberrations tab gives the same figures whatever the source draws its rays in, and Seidel’s on axis', () => {
+  const S = { ...SRC, width: 4 }, n = refIndex({ glass: 'N-BK7' }, 632.8), want = seidel040([51.5, -51.5], 3.6, n, 2, 632.8e-6);
+  const screen = { ...SCREEN, x: 51.2, abN: 5, abAng: 1, abRays: 61 };
+  const read = more => { load([{ ...S, ...more }, LENS, screen], RAYS); const was = JSON.stringify(byId('S')), A = aberrations(byId('D')); return { A, was, axis: A.fields[2] }; };
+  const line = read({ pattern: 'line' });
+  near(line.axis.poly[4] / want.W, 1, 0.02, 'W040 on axis (the lens’s third order, by hand)');
+  for (const [name, more] of Object.entries({ hexapolar: { pattern: 'hex' }, grid: { pattern: 'grid' }, cross: { pattern: 'cross' }, round: { pattern: 'line', round: true },
+    'a rolled source': { pattern: 'line', roll: 90 }, 'a source of an angular size': { pattern: 'line', angularSize: 0.5, angularRays: 5 } })) {
+    const q = read(more);
+    assert.deepEqual([q.axis.n, q.A.fields.map(f => f.ok)], [61, line.A.fields.map(f => f.ok)], name + ': the rays');
+    near(q.axis.na, 2 / want.f, 2e-4, name + ': NA');
+    near(q.axis.poly[4], line.axis.poly[4], 1e-6, name + ': W040');
+    near(Math.abs(q.axis.poly[3]) + Math.abs(q.axis.poly[1]), 0, 1e-6, name + ': no odd term on axis');
+    for (const k of ['W131', 'W020', 'W22T']) near(q.A.seidel[k], line.A.seidel[k], 1e-6, name + ': ' + k);
+    assert.equal(JSON.stringify(byId('S')), q.was, name + ': the source is as it was');
+  }
 });

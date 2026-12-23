@@ -415,7 +415,10 @@ function aberSweep(el, src) {
   const a0 = src.angle * deg, u0 = [Math.cos(a0), Math.sin(a0)], v0 = [-u0[1], u0[0]];
   const pivot = hit ? [hit.x0 + hit.dx * hit.len, hit.y0 + hit.dy * hit.len] : [src.x + 100 * u0[0], src.y + 100 * u0[1]];
   const nm0 = sourceLines(src)[0];
-  const save = { x: src.x, y: src.y, angle: src.angle, rays: src.rays, traceRays: src.traceRays };
+  // the sweep's own rays: a line of them across the beam in the bench plane, numbered from one edge to the other, whatever
+  // pattern, roll or angular size the source draws its own with (the fan's middle is its middle number)
+  const FAN = { traceRays: true, pattern: 'line', roll: 0, angularSize: 0 };
+  const save = {}; for (const k of ['x', 'y', 'angle', 'rays', ...Object.keys(FAN)]) save[k] = src[k];
   const nR = Math.max(11, el.abRays | 1);
   const fieldAt = f => {
     if (point) {
@@ -437,7 +440,7 @@ function aberSweep(el, src) {
     i = lastTrace.beams.findIndex(c => c.parent === i && !(c.ev && c.ev.bypass));
   }
   const missAt = P => {
-    Object.assign(src, P, { rays: 3, traceRays: true });
+    Object.assign(src, P, FAN, { rays: 3 });
     traceScene();
     const q = lastTrace.beams.find(b2 => b2.src === src.id && b2.endEl === stopEl.id && !(b2.ev && b2.ev.bypass));
     if (!q) return NaN;
@@ -462,7 +465,7 @@ function aberSweep(el, src) {
     return out;
   };
   const grab = f => {
-    Object.assign(src, aim(f), { rays: nR, traceRays: true });
+    Object.assign(src, aim(f), FAN, { rays: nR });
     traceScene();
     const hits = (lastTrace.screens[el.id] || []).filter(t => !t.chief && t.sid === src.id && t.nm === nm0);
     // the main path: the one most rays take
@@ -492,7 +495,7 @@ function aberSweep(el, src) {
       fields.push(aberField(g, H, f, nR, chiefY(g), par, point));
     }
   } finally {
-    Object.assign(src, save);
+    for (const k in save) if (save[k] === undefined) delete src[k]; else src[k] = save[k];
     traceScene();
   }
   return aberFit({ src: src.id, srcName: src.name, point, max, nm: nm0, fields, par, rays: nR });

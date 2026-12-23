@@ -110,6 +110,7 @@
   "core/mates.js",
   "core/mask.js",
   "engines/sweep-store.js",
+  "engines/beam-cut.js",
   "engines/trace.js",
   "engines/phosphor.js",
   "ui/phosphor.js",

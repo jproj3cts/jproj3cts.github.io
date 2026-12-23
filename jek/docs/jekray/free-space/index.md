@@ -164,6 +164,8 @@ Wherever the reference ray splits, the beam branches. A beam wider than the elem
 
 What misses is what lies outside the element's outline along the beam. A lens met at a slant or on its edge hides what its faces and its rim cover, and a curved mirror met edge-on and a lamp's body what they cover. Where the faces would take less than about a hundredth of the beam, the element is met by its outline alone.
 
+A part made of several faces (a prism, a beam splitter cube, a crystal, a corner cube) is met as one. Each face is carried along the beam onto its cross-section and takes the light that comes to it before any other face of the part, and what lies outside them all goes past. Inside the glass the same holds for the faces the light can leave by, so a beam at the edge of a prism leaves by the two faces that meet there. Light a cut has left dark stays dark: each branch keeps the shadows of the cuts it has taken, scaled with its width, turned and mirrored with it at each part and turned over past a focus, and the next part takes its share of the light that is left. A beam that comes round a loop, a cavity's, back to the part that cut it is taken to have filled out again, as a cavity's mode does, and is cut there each time round.
+
 ### Beam quality and higher-order modes
 
 A beam with $$M^2 > 1$$ is a Gaussian Schell-model beam: an incoherent sum of the Hermite–Gauss modes of its embedded Gaussian, whose width is $$1/M$$ of the real beam's. The modes are weighted

@@ -202,7 +202,7 @@ test('a tight focus drawn with wide stray light on the same path keeps rows of t
   const E = await engine(), BT = await import('../../src/engines/beam-tree.js');
   const beams = E.TRACE.lastTrace.beams, srcs = BT.popSources();
   const R = BT.popRun(beams, srcs, { draw: true, per: BT.popPerFor(beams, srcs) });
-  // the trap's focus is at the origin, its waist 1.3 um; light 0.9 mm and 4 mm wide runs with it through the lens pair
+  // the trap's focus is at the origin, its waist 1.3 um; light most of a millimetre wide runs with it through the lens pair
   let seen = 0;
   for (const sg of R.segs) {
     const b = sg.b, D = sg.draw;
@@ -212,7 +212,7 @@ test('a tight focus drawn with wide stray light on the same path keeps rows of t
     seen++;
     let k = 0; for (let j = 0; j < D.ts.length; j++) if (Math.abs(D.ts[j] - tp) < Math.abs(D.ts[k] - tp)) k = j;
     const col = D.lin.subarray(k * 192, (k + 1) * 192), peak = Math.max(...col), lit = [...col].filter(v => v > 0.5 * peak).length;
-    assert.ok(D.Ys[k] > 1, 'the slice is still drawn out to the stray light, millimetres wide: ' + D.Ys[k]);
+    assert.ok(D.Ys[k] > 0.5, 'the slice is still drawn out to the stray light, hundreds of times as wide: ' + D.Ys[k]);
     assert.ok(D.Yi[k] < 0.01, 'half its rows are on the focus, microns wide: ' + D.Yi[k]);
     assert.ok(lit >= 12, 'the focus is ' + lit + ' rows across at half its height (it was 2 to 4)');
     // and the bright rows span the waist: a 1.3 um waist is 1.5 um across at half height

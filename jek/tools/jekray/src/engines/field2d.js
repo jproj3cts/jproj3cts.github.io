@@ -5,6 +5,7 @@ import { MASK_EDGE_SHARE, maskFootprint, maskFootprintRow, maskJumps, maskOpenin
 import { SPREAD_M2, popInside, popInvR, popPhiExact, popPhiPar, popW } from './field.js';
 import { jonesOf, polCoeff, polMatrixTo, polUnitTo } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
+import { zOf } from './trace.js';
 import { popClear } from './beam-tree.js';
 import { fieldWasm } from './field-wasm.js';
 import { fieldGpu, gpuCutsAsk, gpuDown, gpuPropagate, gpuScale, gpuSlopes, gpuStats, gpuSums, gpuSurface, gpuUp } from './field-gpu.js';
@@ -816,11 +817,11 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     if (L < 5 * w) { steep = 1; L = 5 * w; }
     return L;
   };
-  // A surface the light only passes (a gain sheet, a filter, the cut where a beam goes on past a part's rim) adds no
-  // slope of its own: the light's phase is sampled as finely as the grid it came on, so the new grid is never made
+  // A surface the light only passes (a gain sheet, a filter, the cut where a beam goes on past a part's rim), and a flat face,
+  // adds no slope of its own: the light's phase is sampled as finely as the grid it came on, so the new grid is never made
   // narrower than the light (or that grid) for the sake of the faint fringes of an edge met before, which would lose
   // the light off its sides
-  const SinH = !replay && ev.mode === 'P' ? statsIn() : null;
+  const SinH = !replay && (ev.mode === 'P' || ev.surf && ev.surf.onFace) ? statsIn() : null;
   const holdOf = (c, w, A, d) => SinH && SinH.power > 0 ? Math.min(N * d, 2.4 * (Math.abs(c) + 1.5 * w) * A) : 0;
   const ax = { d: span(wxo, gx, holdOf(SinH && SinH.cx, SinH && SinH.wx, aAx, F.ax.d)) / N, z: qxo[0], zR: qxo[1] };
   const ay = { d: span(wyo2, gy, holdOf(SinH && SinH.cy, SinH && SinH.wy, aAy, F.ay.d)) / N, z: qyo[0], zR: qyo[1] };
@@ -841,7 +842,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     else if (maskFn) {
       ex = maskJumps(maskFn, ev.ly, 0, 3 * wix / ev.cth, 0, lam0);
       ey = maskJumps(maskFn, ev.ly, 0, 0, 3 * wiy, lam0);
-    } else if (isFinite(a) && a < 2.5 * Math.min(wix, wiy)) ex = ey = true;     // a rim that clips
+    } else if (ev.surf && ev.surf.onFace ? Math.abs(ev.surf.maskMargin(ev.ly, ev.hz !== undefined ? ev.hz - zOf(ev.surf.el) : 0)) * ev.cth < 2.5 * Math.min(wix, wiy) : isFinite(a) && a < 2.5 * Math.min(wix, wiy)) ex = ey = true;     // a rim that clips
     const fine = (st, w, c, has) => {
       if (!has) return;
       const C = Math.abs(c) + 3.5 * w;

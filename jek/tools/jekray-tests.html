@@ -20078,6 +20078,32 @@ const TESTS = [
       return bad.length ? 0 : 1;
     },
   },
+  { group: 'What people met on the bench' },
+  {
+    name: 'The Cavity tab follows the cavity as a mirror is moved or its reflectance changed, and comes and goes with it',
+    why: 'the page as a reader has it (workers on), in a frame of its own, the Fabry-Perot example with its Cavity tab up: its end mirror moved 5 mm, its reflectance then set to 95%. Each time, once the steady state is worked out, every row of the table is what a table made afresh says (the length, the waist and the linewidth stayed those of the cavity before, beside a new steady state). The mirror turned away takes the cavity and its tab; turned back, both return. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      J.load(JSON.parse(getDemo('fabry-perot'))); await J.settled(20000);
+      const tab = t => [...D.querySelectorAll('.rt-tabs .rt-tab')].find(b => b.textContent.startsWith(t));
+      const rows = () => [...D.querySelectorAll('.rt-cavity dt')].map(e => e.textContent + ': ' + e.nextElementSibling.textContent);
+      const done = () => { const r = rows(); return r.length && !r.some(x => /working it out/.test(x)); };
+      await until(() => tab('Cavit')); tab('Cavit').click(); await until(done);
+      const M = { ...J.serialize().elements.find(e => /End mirror|Output coupler/.test(e.name)) }, wrong = [];
+      const same = async what => {
+        await J.settled(20000); await wait(600); await until(done);
+        const a = rows(); tab('Bench').click(); tab('Cavit').click(); await wait(600); await until(done);
+        const b = rows(); a.forEach((r, i) => { if (r !== b[i]) wrong.push([what, r, b[i]]); }); if (a.length !== b.length) wrong.push([what, a.length, b.length]);
+        return a.find(r => /^Free spectral/.test(r)) + a.find(r => /^Finesse/.test(r));
+      };
+      const r0 = await same('at first'); J.setParam(M.name, 'x', M.x + 5); const r1 = await same('moved'); J.setParam(M.name, 'reflect', 95); const r2 = await same('reflectance');
+      J.setParam(M.name, 'angle', M.angle + 40); await J.settled(20000); await until(() => !tab('Cavit'), 100); const gone = !tab('Cavit') && !rows().length;
+      J.setParam(M.name, 'angle', M.angle); await J.settled(20000); await until(() => rows().length, 100); const back = !!tab('Cavit') && rows().length > 0;
+      const ok = !wrong.length && r0 !== r1 && r1 !== r2 && gone && back;
+      if (!ok) console.log('cavity tab', JSON.stringify({ wrong, r0, r1, r2, gone, back }));
+      return ok ? 1 : 0;
+    }),
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',
@@ -20561,6 +20587,19 @@ function stlBench(J, src, o) {
   for (const [k, v] of Object.entries(o || {})) J.setParam(n, k, v);
   J.trace(); const el = J.byName(n);
   return { z: el.z, size: el.mesh.size, tris: el.mesh.n, hits: J.lastTrace().screens.Sc.map(h => +h.y.toFixed(2)).sort((a, b) => a - b) };
+}
+/* the page as a reader has it (its workers on, not the test rig), in a frame of its own out of sight, for fn and then gone */
+async function asReader(fn, { width = 1200, height = 700 } = {}) {
+  const f = document.createElement('iframe'), wait = ms => new Promise(r => setTimeout(r, ms));
+  const until = async (is, n = 600) => { for (let i = 0; i < n; i++) { if (is()) return true; await wait(50); } return false; };
+  f.style.cssText = `position:absolute;left:-5000px;top:0;width:${width}px;height:${height}px;border:0`;
+  f.src = '/jek/tools/' + (/[?&]dev=1/.test(location.search) ? 'jekray-dev.html' : 'jekray.html') + '?said';
+  document.body.append(f);
+  try {
+    const W = f.contentWindow;
+    await until(() => W.JEKray && W.JEKray.load && W.JEKray.sweepPreview && W.JEKray.settled); await wait(300);
+    return await fn({ J: W.JEKray, W, D: W.document, wait, until, raf: () => new Promise(r => W.requestAnimationFrame(() => r())) });
+  } finally { f.remove(); }
 }
 const rigWin = () => document.getElementById('rig').contentWindow, rigDoc = () => rigWin().document;
 function benchKey(key, { target = rigDoc().getElementById('bench'), type = 'keydown', repeat = false } = {}) {

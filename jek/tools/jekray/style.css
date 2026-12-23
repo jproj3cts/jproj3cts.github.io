@@ -2322,7 +2322,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable .rt-swicon { width: 1.5rem; height: 1.5rem; padding: 0; margin-left: 0.1rem; font-size: 0.8rem; background: transparent; border-color: transparent; color: var(--jek-ink-soft); }
   #swPlayList { container-type: inline-size; }
   @container (max-width: 52rem) {
+    .rt-swtable th { padding: 0.1rem 0.2rem 0.25rem; }
     .rt-swtable td.rt-swslider { min-width: 3rem; }
+    .rt-swtable td.rt-swname { width: 100%; min-width: 7.5rem; white-space: normal; line-height: 1.2; }        /* on two lines, not cut */
     .rt-swtable td input[type=text]:not(:placeholder-shown) { min-width: max(2.2rem, calc(var(--ch, 0) * 1ch + 0.6rem + 4px)); }
   }
   .rt-swtable .rt-swicon:hover { border-color: var(--jek-line-2); color: var(--jek-ink); }
@@ -2338,6 +2340,6 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td select { height: 1.5rem; padding: 0 0.2rem; background: transparent; border: 1px solid transparent; border-radius: 2px; box-shadow: none; color: var(--jek-ink); font: 600 0.875rem var(--jek-sans); cursor: pointer; }
   .rt-swtable td select:hover, .rt-swtable td select:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; }
   .rt-tol-vars .rt-tolpm { width: 8rem; margin-left: 0.25rem; }
-  /* the longest waveform's name, and From–To standing in an empty Tolerance, in full */
+  /* the longest waveform's name, and what stands in an empty Steps (auto), in full */
   .rt-swtable td select { min-width: 5.2rem; }
-  .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(7ch + 0.6rem + 4px); }
+  .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(4ch + 0.6rem + 4px); }

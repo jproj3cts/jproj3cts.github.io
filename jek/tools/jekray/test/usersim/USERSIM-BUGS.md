@@ -2040,7 +2040,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: use the open-in-place rules (the 600 px block) up to 760 px too, and for coarse pointers up to 960 px.
 
 ## US-184: The Sweeps table is wider than its dock when a part panel is open
-- Status: open
+- Status: fixed on `qa-campaign` (on `main` until that is merged)
 - Kind: usability, low
 - Area: src/ui/sweeps-window.js (table) and style.css
 - Found: visits E10E, E12D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker

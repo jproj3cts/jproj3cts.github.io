@@ -64,3 +64,14 @@ test('where no grid can follow the lens, the field says which part it left out',
   const ball = { type: 'lens', id: 'L', name: 'Ball', x: 0, y: 0, angle: 0, diameter: 25.4, gaps: [90], materials: [{ glass: 'N-BK7' }], surfaces: [{ R: 20 }, { R: null }] };
   assert.deepEqual(PC.diffraction(open('field', [laser({ x: -100, w0: 6, width: 12 }), ball, screen({ x: 100 })]).el('C')).steep, ['L']);
 });
+
+test('the radius that holds a share of a Gaussian beam is the closed form\'s, on any grid, round or not', () => {
+  // 1 - exp(-2 r^2 / w^2) = f: 0.8971 w holds 80 %, 0.5887 w holds half
+  const want = f => Math.sqrt(-Math.log(1 - f) / 2);
+  for (const popModel of ['auto', '2d']) for (const popN of [128, 256, 512]) for (const x of [500, 60000]) {
+    const D = PC.diffraction(open('field', [laser({ x: 0, w0: 0.5, width: 1, popN, popModel }), screen({ x, length: 400 })]).el('C')), w = D.wx, what = D.engine + ' at ' + popN + ', ' + x + ' mm: ';
+    near(D.ee80 / w, want(0.8), 0.006, what + '80 %');
+    near(D.ee50 / w, want(0.5), 0.012, what + '50 %');
+    near(within(D, 0.1 * w), 1 - Math.exp(-0.02), 0.08, what + 'a tenth of w');
+  }
+});

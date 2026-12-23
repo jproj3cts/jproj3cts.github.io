@@ -587,15 +587,17 @@ export function popDiffraction(el, R, opts) {
     const I0 = popAxis(G)[0];
     peak = Math.max(I0, ...I);
     const rMax = Math.min(r[Q.N - 1], airy ? 16 * airy : 4 * st.w);
-    let j = 0, acc = 0, ci = 0;
+    // (each sample stands for a ring of the plane as wide as its weight: the light within a radius is that of the rings
+    // inside it and the part of the ring it falls in, by area, so the curve does not wait for each sample and jump)
+    let j = 0, acc = 0, ci = 0, rr = 0;                      // rr: the square of the radius the rings counted reach to
     const tot = (st.power || 1) / sg.repr;                  // what the grid cannot hold is still light
     for (let i = 0; i < nR; i++) {
       const x = rMax * i / (nR - 1);
       rho[i] = x;
       while (j < Q.N - 2 && r[j + 1] < x) j++;
       psf[i] = x <= r[0] ? I0 + (I[0] - I0) * (x / r[0]) ** 2 : I[j] + (I[j + 1] - I[j]) * Math.min(1, (x - r[j]) / (r[j + 1] - r[j]));
-      while (ci < Q.N && r[ci] <= x) { acc += I[ci] * Q.inv[ci] * ar; ci++; }
-      ee[i] = acc / tot;
+      while (ci < Q.N && rr + Q.inv[ci] * ar / Math.PI <= x * x) { rr += Q.inv[ci] * ar / Math.PI; acc += I[ci] * Q.inv[ci] * ar; ci++; }
+      ee[i] = (acc + (ci < Q.N ? I[ci] * Math.PI * (x * x - rr) : 0)) / tot;
     }
     // near the axis, the profile and its half width from the field between its samples
     {
@@ -661,13 +663,20 @@ export function popDiffraction(el, R, opts) {
     // distance from the peak is not worked out)
     const outX = new Uint8Array(N), far = d => Math.abs(d) / rMax * (nR - 1) >= nR + 1;
     for (let i = 0; i < N; i++) outX[i] = far((i - ix) * dx) ? 1 : 0;
+    // (a sample is a cell of the plane, its light spread over the radii the cell covers: in parts no wider than a ring, up
+    // to eight a side, each counted from the first radius that holds it)
+    const kx = clamp(Math.ceil(dx / rMax * (nR - 1)), 1, 8), ky = clamp(Math.ceil(dy / rMax * (nR - 1)), 1, 8);
     for (let j = 0; j < N; j++) {
       const outY = far((j - iy) * dy);
       for (let i = 0; i < N; i++) {
         const v = I[j * N + i]; tot += v;
         if (outY || outX[i]) continue;
         const r = Math.hypot((i - ix) * dx, (j - iy) * dy), b = Math.round(r / rMax * (nR - 1));
-        if (b < nR) { sum[b] += v; cnt[b]++; pw[b] += v; }
+        if (b < nR) { sum[b] += v; cnt[b]++; }
+        if (v > 0) for (let p = 0; p < ky; p++) for (let q = 0; q < kx; q++) {
+          const c = Math.ceil(Math.hypot((i - ix + (q + 0.5) / kx - 0.5) * dx, (j - iy + (p + 0.5) / ky - 0.5) * dy) / rMax * (nR - 1));
+          if (c < nR) pw[c] += v / (kx * ky);
+        }
       }
     }
     let acc = 0, last = I[ip];

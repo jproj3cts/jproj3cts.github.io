@@ -9609,6 +9609,26 @@ const TESTS = [
     },
   },
   {
+    name: '3D: a selected part’s arrows are their size on the screen once the camera has come to rest, before the pointer moves',
+    why: 'an arrow’s head is 9 px across. After Zoom to selection, and after the wheel, it is read as drawn, with nothing done on the bench since: it was the size it had from the old camera, and the arrows shrank from under the pointer as it reached them, so the press missed and unselected the part. Within a twelfth of e (8%) of 9 px (1 each)',
+    want: 2, tol: 0, unit: ' of 2',
+    run: async J => {
+      const V = J.view3d, W = ms => new Promise(r => setTimeout(r, ms)), ok = w => w > 9 * 0.9 && w < 9 * 1.1;
+      try {
+        J.load(bench('arrows', [src({}), { type: 'mirror', name: 'M', x: 80, y: 0, angle: 135, length: 12 }]));
+        await V.set(true); J.select('M'); await W(500);
+        const rest = async () => { for (let i = 0, was = '', still = 0; i < 60 && still < 3; i++) { await W(100); const now = JSON.stringify(V.camera()); still = now === was ? still + 1 : 0; was = now; } };
+        rigDoc().getElementById('btnFit').click(); await rest(); V.gizmo();
+        rigDoc().getElementById('btnZoomSel').click(); await rest(); const zoomed = V.headWide('x');
+        V.gizmo(); const b = rigDoc().getElementById('stage').getBoundingClientRect();
+        for (let i = 0; i < 4; i++) V.wheel(b.width / 2, b.height / 2, 200);
+        await rest(); const wheeled = V.headWide('x');
+        if (!(ok(zoomed) && ok(wheeled))) throw new Error(JSON.stringify({ zoomed, wheeled }).replace(/"/g, ''));
+        return 2;
+      } finally { await V.set(false); }
+    },
+  },
+  {
     name: 'Turning the 3D view by a right-drag begun on the sky turns it about the middle of the bench, which stays in sight',
     why: 'pressed where neither a part nor the breadboard is, the view turned about the point where the pointer met the beam\u2019s height, near the horizon, so a short drag swung the whole bench out of view. It now turns about the middle of what is on the bench; pressed on a part, it still turns about the part',
     want: 1, tol: 0, unit: ' (1 = as described)',

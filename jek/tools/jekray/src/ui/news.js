@@ -75,7 +75,7 @@ export const EXAMPLES = [
     ['dipole-trap', 'Optical dipole trap, rubidium', 'A focused 1064 nm beam: trap depth, frequencies and scattering.'],
     ['optical-lattice', 'Two-dimensional optical lattice', 'Four beams make a grid of traps.'],
     ['optical-tweezers', 'Optical tweezers in water', 'A bead held by an NA 1.2 objective: stiffness and forces.'],
-    ['levitated-nanoparticle', 'Levitated nanoparticle in air', 'A 150 nm silica sphere held in vacuum by a tight focus.'],
+    ['levitated-nanoparticle', 'Levitated nanoparticle in air', 'A 150 nm silica sphere held in air at 5 mbar by a tight focus.'],
     ['scattering-sphere', 'Light scattered by a 300 nm sphere', 'A silica sphere in a tight 1550 nm focus: the light it scatters collected ahead and at 90°, and a split detector that reads its place.']]],
   ['Pulses', false, [
     ['pulse-compressor', 'Grating pulse compressor', 'A grating pair takes a chirped pulse back to its transform limit.'],

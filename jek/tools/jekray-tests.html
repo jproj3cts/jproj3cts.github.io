@@ -16410,6 +16410,27 @@ const TESTS = [
       } finally { J.tourEnd(); await J.view3d.set(false); }
     },
   },
+  {
+    name: 'Undo after another bench is opened brings back the bench there was: its name, light, settings and view',
+    why: 'Undo put back the parts alone, under the opened bench\u2019s name, light model and view; now everything the bench had, and Redo the opened one again (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const seen = () => { const s = J.serialize(); return JSON.stringify([D.getElementById('projName').value, s.name, s.light, s.ghosts, s.snap, s.maxBounces, s.notes, s.tab, s.benches, s.elements.map(e => e.name)]); };
+      J.load({ format: 'jekray', version: 1, name: 'Mine', ghosts: true, snap: 2, maxBounces: 77, notes: 'my notes', light: { rays: true, envelope: false, field: false }, tab: 'b2',
+        benches: [{ id: 'b1', name: 'One', view: { cx: 1, cy: 2, scale: 3 } }, { id: 'b2', name: 'Two', view: { cx: -23, cy: 7, scale: 5 } }], elements: [{ type: 'lens', id: 'L', name: 'My lens', x: 0, y: 0, angle: 0, bench: 'b2' }] });
+      await wait(60);
+      const mine = seen();
+      J.openFileData({ format: 'jekray', version: 1, name: 'Theirs', light: { rays: false, envelope: false, field: true }, view: { cx: -15, cy: 2.8, scale: 6.76 }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 0 }] }, 'theirs');
+      await wait(60);
+      const theirs = seen();
+      J.undo(); await wait(60); const back = seen();
+      J.redo(); await wait(60); const again = seen();
+      const ok = back === mine && again === theirs && mine !== theirs;
+      if (!ok) console.log('undo an opened bench\n' + [mine, back, theirs, again].join('\n'));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

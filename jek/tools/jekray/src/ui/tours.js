@@ -250,7 +250,7 @@ function fillMetrics(targetSel, metricSel, famBox) {
 export function startNewBench() { if (project.elements.length) keepSnapshot('Before New', true); if (cloud) cloudLink(null); newProject(); if (DESIGNER) opticShow(); }
 export function newProject() {
   pauseAll();
-  checkpoint();
+  checkpoint(false, true);
   project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
   project.benches = [{ id: 'b1', name: 'Bench 1', view: project.view }]; project.tab = 'b1';
   ensureBenches(project); renderBenchTabs();

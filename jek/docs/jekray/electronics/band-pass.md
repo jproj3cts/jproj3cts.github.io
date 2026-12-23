@@ -35,7 +35,7 @@ so the band is symmetric about $$f_0$$ on a log axis. Outside it, the gain falls
 
 ## Readouts
 
-The panel gives its output in the steady state: the DC level, the five strongest tones (each one's amplitude, rms and the phase of its cosine), and the noise, as a density at 1 kHz and in rms from 1 Hz to 1 GHz. Any notes, such as an input left unwired, are listed under it.
+The panel gives its output in the steady state: the DC level, the five strongest tones (each one's amplitude, rms and the phase of its cosine, and its gain and phase from the filter's input: 1 and 0° at its centre), and the noise, as a density at 1 kHz and in rms from 1 Hz to 1 GHz. Any notes, such as an input left unwired, are listed under it.
 
 ## Assumptions
 

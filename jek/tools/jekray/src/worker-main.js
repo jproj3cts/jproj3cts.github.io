@@ -7,6 +7,7 @@ import './core/bench-place.js';
 import './core/study.js';
 import './core/boxes.js';
 import './core/det-housing.js';
+import './core/rotator-housing.js';
 import './core/maths.js';
 import './core/numeric.js';
 import './core/special.js';

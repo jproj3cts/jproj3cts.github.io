@@ -3808,6 +3808,37 @@ const TESTS = [
 
   { group: 'The Sweeps dock' },
   {
+    name: 'The optimiser keeps its ticks, its goals and what it found when Undo puts the bench back or the dock is opened again; another bench starts afresh',
+    why: 'it was set up again from nothing at each, one tick and one goal; and a second goal starts where the first is measured, not on the next part in the list (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      const B = () => bench('opt', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ name: 'Lens', sweeps: { x: sw(-2, 2), y: sw(-1, 1) } }), screen({ name: 'Screen', x: 60 })]);
+      J.load(B()); D.getElementById('btnOptimise').click(); await wait(60);
+      const boxes = () => [...D.querySelectorAll('#optVars input')], goals = () => [...D.querySelectorAll('#optTerms .rt-opt-term')], pick = (s, v) => { s.value = v; s.dispatchEvent(new W.Event('change', { bubbles: true })); };
+      const says = () => JSON.stringify([boxes().map(b => b.checked), goals().map(r => [...r.querySelectorAll('select')].map(s => s.value).concat([...r.querySelectorAll('input')].map(i => i.value)))]);
+      const start = () => JSON.stringify([boxes().map(b => b.checked), goals().map(r => [...r.querySelectorAll('select')].slice(1).map(s => s.value))]), first = start();
+      boxes()[0].checked = false; boxes()[1].checked = true;
+      const scr = [...goals()[0].querySelector('select').options].find(o => /^Screen/.test(o.textContent)).value; pick(goals()[0].querySelector('select'), scr);
+      D.getElementById('optAddTerm').click(); await wait(20);
+      const two = goals().map(r => [...r.querySelectorAll('select')].map(s => s.value)), beside = two.length === 2 && two[1][0] === scr && two[1][1] !== two[0][1] && !!two[1][1];
+      goals()[1].querySelectorAll('input')[1].value = '3';
+      const set = says();
+      D.getElementById('optRun').click(); for (let i = 0; i < 400 && (i < 5 || !D.getElementById('optStop').hidden); i++) await wait(50);
+      const found = D.getElementById('optResult').textContent, table = () => !D.getElementById('optTable').hidden;
+      J.undo(); J.redraw(); await wait(80);
+      const undone = says() === set && table() && D.getElementById('optResult').textContent === found;
+      D.getElementById('sweepsClose').click(); await wait(30); D.getElementById('btnOptimise').click(); await wait(60);
+      const again = says() === set;
+      J.load(B()); await wait(30); D.getElementById('sweepsClose').click(); D.getElementById('btnOptimise').click(); await wait(60);
+      const fresh = start() === first && !table();
+      D.getElementById('sweepsClose').click();
+      const ok = beside && undone && again && fresh;
+      if (!ok) console.log('optimiser', JSON.stringify({ first, two, set, now: says(), found, beside, undone, again, fresh }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A sweep\u2019s row says where its setting stands, over its slider, and follows the slider and the play',
     why: 'the value was only in the part\u2019s own panel (1 when all hold)',
     want: 1, tol: 0, unit: '',

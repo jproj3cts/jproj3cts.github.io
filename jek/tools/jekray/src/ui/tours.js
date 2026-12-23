@@ -608,7 +608,7 @@ export function wireTours() {
     scanCv.after(plotSaveRow(scanCv, true));
     let job = null;
     // one goal: what it is measured on, with what, which way, and its weight among several
-    const termRow = k => {
+    const termRow = was => {
       const targetSel = h('select'), metricSel = h('select'), goalSel = h('select'), famBox = h('div', { class: 'rt-tabs', style: 'margin:0' });
       const tVal = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'target' }), wVal = h('input', { type: 'text', inputmode: 'decimal', value: '1' });
       const tWrap = h('div', { class: 'rt-f', hidden: '' }, h('label', null, 'Target'), tVal), wWrap = h('div', { class: 'rt-f' }, h('label', null, 'Weight'), wVal);
@@ -638,26 +638,54 @@ export function wireTours() {
       metricSel.addEventListener('change', () => { tVal.value = ''; fillGoals(); });
       goalSel.addEventListener('change', showTarget);
       fillTargets(targetSel);
-      if (k > 0 && targetSel.options.length) targetSel.selectedIndex = Math.min(k, targetSel.options.length - 1);     // a new goal: the next thing to measure
-      fillMetrics(targetSel, metricSel, famBox); fillGoals();
+      const opts = s => [...s.options].filter(o => !o.disabled).map(o => o.value);
+      if (was) {
+        // a goal set up already, the list filled again
+        if (opts(targetSel).includes(was.target)) { targetSel.value = was.target; famBox.dataset.fam = was.fam; }
+        fillMetrics(targetSel, metricSel, famBox);
+        if (opts(metricSel).includes(was.key)) { metricSel.value = was.key; fillGoals(); goalSel.value = was.goal; tVal.value = was.tVal; wVal.value = was.wVal; showTarget(); } else fillGoals();
+      } else {
+        // a new goal: the next thing to measure where the goal before it is measured, as what is varied changes the light
+        // there; the next part when every measure there is taken
+        const rows = [...termsBox.children].map(r => r._keep()), prev = rows[rows.length - 1], ids = opts(targetSel);
+        const at = prev ? Math.max(0, ids.indexOf(prev.target)) : 0;
+        if (prev) famBox.dataset.fam = prev.fam;
+        for (const id of [...ids.slice(at), ...ids.slice(0, at)]) {
+          targetSel.value = id; fillMetrics(targetSel, metricSel, famBox);
+          const free = opts(metricSel).find(key => !rows.some(r => r.target === id && r.key === key));
+          if (free) { metricSel.value = free; break; }
+        }
+        fillGoals();
+      }
+      row._keep = () => ({ target: targetSel.value, fam: famBox.dataset.fam, key: metricSel.value, goal: goalSel.value, tVal: tVal.value, wVal: wVal.value });
       row._read = () => ({ target: getEl(targetSel.value), key: metricSel.value, goal: goalSel.value, targetVal: Number(tVal.value), weight: Number(wVal.value) });
       return row;
     };
     // weights and Remove only mean something with more than one goal
     const relabel = () => { const rows = [...termsBox.children]; rows.forEach(r => { r.querySelector('.rt-opt-del').hidden = rows.length < 2; r.querySelectorAll('.rt-f')[5].hidden = rows.length < 2; }); };
-    document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow(termsBox.children.length)); relabel(); });
+    document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow()); relabel(); });
     SW_GATE.opt = () => designPro('optimise the bench');
     document.getElementById('btnOptimise').addEventListener('click', () => openSweeps('opt'));
     SW_SYNC.opt = () => { for (const b of termsBox.querySelectorAll('.rt-tabs')) if (b._again) b._again(); };
+    // (filled again for a list changed, by Undo say, or the dock opened again: what was set up on this bench stays)
+    let filledFor = null, ticks = new Map();
     SW_FILL.opt = () => {
+      const same = filledFor === studiesOf(), was = same ? [...termsBox.children].map(r => r._keep()) : [];
+      if (!same) ticks = new Map();
+      for (const cb of same ? varsBox.querySelectorAll('input') : []) ticks.set(cb.dataset.k, cb.checked);
+      filledFor = studiesOf();
+      const known = allSweeps().some(([el, path]) => ticks.has(el.id + '|' + path));
       varsBox.replaceChildren();
       allSweeps().forEach(([el, path], i) => {
         const cb = h('input', { type: 'checkbox', 'data-k': el.id + '|' + path });
-        if (i === 0) cb.checked = true;
+        cb.checked = known ? !!ticks.get(el.id + '|' + path) : i === 0;
         const sw = el.sweeps[path];
         varsBox.append(h('label', null, cb, el.name + ': ' + paramLabel(path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
       });
-      termsBox.replaceChildren(termRow(0)); relabel();
+      termsBox.replaceChildren();
+      for (const q of was.length ? was : [null]) termsBox.append(termRow(q));
+      relabel();
+      if (same) return;                                    // (and what the last search here found)
       result.textContent = ''; table.hidden = true; plotGone(scanCv);
     };
     const stop = () => { if (job) job.end(); };

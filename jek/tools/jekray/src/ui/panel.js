@@ -701,6 +701,8 @@ export function renderPanel() {
     tab.classList.toggle('open', benchShown); tab.setAttribute('aria-pressed', benchShown ? 'true' : 'false');
     tab.title = benchShown ? 'Hide the Bench panel' : 'Bench settings: light, snapping and the parts list';
     tab.setAttribute('aria-label', benchShown ? 'Hide the Bench panel' : 'Bench settings');
+    const item = document.getElementById('btnPartsList');
+    if (item) item.setAttribute('aria-checked', benchShown ? 'true' : 'false');
   }
 }
 /* the tab on the bench's left edge: the Bench panel brought out or put away, the selection left as it is (on a phone,

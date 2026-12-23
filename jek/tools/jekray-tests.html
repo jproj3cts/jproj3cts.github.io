@@ -10936,6 +10936,24 @@ const TESTS = [
     },
   },
   {
+    name: 'The Bench panel says what stops the light when there is no system focal length; an unpolarised beam is 0% polarised; View ticks the parts list while it is out',
+    why: 'a lens moved to where the fold mirror stands lost its focal length, back focal distance, f/number and NA without a word; an unpolarised source read a degree of polarisation of 1.667e-14%; the parts list’s row in View gave no state (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), tick = () => new Promise(r => setTimeout(r, 80)), fl = () => (D.getElementById('benchPanel').textContent.match(/System focal length(.{0,70})/) || [])[1] || '';
+      const tab = D.getElementById('btnSideTab'), wasOpen = tab.classList.contains('open'), at = (x, o, light) => Object.assign(bench('nofocus', [src(Object.assign({ name: 'S', x: -60, width: 10, pol: 'unpolarised' }, o)), bk7Lens({ name: 'L', x }), { type: 'mirror', name: 'Fold', x: 25, y: 0, angle: 135, length: 25.4 }, screen({ name: 'Sc', x: 25, y: 26.2, angle: -90 })]), { light: light || LM.rays });
+      const show = async B => { J.load(B); J.select(null); J.trace(); await tick(); return fl(); };
+      if (!wasOpen) tab.click();
+      const good = await show(at(0)), lost = await show(at(25));
+      await show(at(0, { gauss: true, w0: 5 }, LM.gauss)); J.select('Sc'); await tick();
+      const dop = (D.getElementById('panel').textContent.match(/Degree of polarisation\s*([^%]*%)/) || [])[1];
+      const item = D.querySelector('#viewMenu [data-click="btnSideTab"]'), state = () => item.getAttribute('aria-checked'), s0 = state(); tab.click(); const s1 = state(); if (wasOpen) tab.click();
+      const ok = /^\s*-?[\d.]+\s*mm/.test(good) && /none: L stops the light/.test(lost) && dop === '0%' && s0 === 'true' && s1 === 'false';
+      if (!ok) console.warn('no focus', JSON.stringify({ good, lost, dop, s0, s1 }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'File’s submenus can be read at every width: inside the menu where the menu scrolls, beside it where there is room',
     why: 'the window made 640, 700 and 760 wide, where the menu scrolls and a submenu placed beside it was cut off, then 900: Open recent, Import and Export each opened in turn, its first and last items the thing under the pointer at their middle (1 when all hold)',
     want: 1, tol: 0, unit: '',

@@ -53,3 +53,37 @@ test('a cavity with a window at Brewster\u2019s angle lases in p, whatever the s
   const N = withWindow(0, 's');
   assert.ok(N.L && !N.L.above, 'at normal incidence it does not lase');
 });
+
+// a high reflector, a gain sheet and a flat 90% output mirror, a 1 mW seed sent in through it
+const osc = (g0, light = { rays: false, envelope: true, field: false }, more = {}) => ({ format: 'jekray', version: 1, name: 't', snap: 0, maxBounces: 200, minPower: 0.1, light, elements: [
+  { type: 'mirror', id: 'a', name: 'HR', x: -38, y: 0, angle: 0, R: 200, reflect: 100 },
+  { type: 'gain', id: 'g', name: 'Gain', x: 0, y: 0, angle: 0, g0, isat: 2.9, centre: 1064, fwhm: 0.6 },
+  { type: 'mirror', id: 'm', name: 'OC', x: 50, y: 0, angle: 180, reflect: 90, transmit: 10 },
+  { type: 'source', id: 's', name: 'Seed', x: 60, y: 0, angle: 180, wavelength: 1064, power: 1, gauss: true, w0: 2, z0: 0, width: 4 }], ...more });
+const RAYS = { rays: true, envelope: false, field: false }, GAUSS = { rays: false, envelope: true, field: false }, FIELD = { rays: false, envelope: false, field: true };
+
+test('a cavity\u2019s finesse, line width and modes are its own, whatever its gain does and whichever the light model', async () => {
+  const { popRun } = await import('../../src/engines/beam-tree.js'), { allSources, getEl } = await import('../../src/state/elements.js');
+  const { cavCold, cavModes, cavSolved, gainNow } = await import('../../src/engines/cavity.js');
+  // 90% kept a round trip: pi sqrt(r) / (1 - r), r = sqrt(0.9)
+  const r = Math.sqrt(0.9), F = Math.PI * Math.sqrt(r) / (1 - r), modes = [];
+  for (const g0 of [1, 1.04, 1.2]) for (const light of [RAYS, GAUSS, FIELD]) {
+    const { c, L, T } = run(osc(g0, light)), at = g0 + ' ' + JSON.stringify(light);
+    assert.ok(Math.abs(c.rho0 ** 2 - 0.9) < 1e-9, at + ': keeps ' + c.rho0 ** 2);
+    assert.ok(Math.abs(c.finesse / F - 1) < 1e-9, at + ': finesse ' + c.finesse + ' for ' + F);
+    assert.ok(Math.abs(c.linewidth / 28.566e6 - 1) < 1e-3, at + ': line width ' + c.linewidth);
+    assert.equal(L.above, g0 > 1.1);
+    // the gain a pass: the round trip's loss made up where it lases, the small-signal gain where it does not
+    assert.ok(Math.abs(gainNow(getEl('g'), 1064) - (L.above ? 1 / r : g0)) < 1e-9, at + ': gain ' + gainNow(getEl('g'), 1064));
+    popRun(T.beams, allSources());
+    const S = cavCold(cavSolved.get(c.id), c.gained);
+    modes.push([at, cavModes(S.res, c.fsr, 3).map(m => m.loss), S.res.Plock / S.res.beta ** 2]);
+  }
+  for (const [at, loss, up] of modes) {
+    assert.equal(loss.length, 3);
+    // (each within what the solve pins a mode down to: 0.2% of its round trip)
+    assert.ok(Math.abs(loss[0] - 0.1) < 4e-3, at + ': the strongest mode loses ' + loss[0]);
+    loss.forEach((v, i) => assert.ok(Math.abs(v - modes[0][1][i]) < 1e-6, at + ': mode ' + i + ' loses ' + v + ', ' + modes[0][1][i] + ' with no gain'));
+    assert.ok(Math.abs(up / modes[0][2] - 1) < 1e-6, at + ': built up ' + up);
+  }
+});

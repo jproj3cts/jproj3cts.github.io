@@ -3,7 +3,7 @@ import { fmtDbm, fmtFreq, fmtGHz, fmtHz, fmtLen, fmtMw, fmtWl } from '../core/fo
 import { absorbAt, glassKey, matLabel, outOfRange, refIndex } from '../core/glass.js';
 import { rangeWords } from '../core/glass-cat.js';
 import { beamAt } from '../core/beams-hom.js';
-import { CRYSTALS, bireMat, filterT, gainAt, walkOff } from '../core/crystals.js';
+import { CRYSTALS, bireMat, filterT, walkOff } from '../core/crystals.js';
 import { cellPolar } from '../core/zeeman.js';
 import { cellPlanFor, evalPlan, gratingOrders } from '../core/nlc.js';
 import { eomSidebands } from '../core/modulators.js';
@@ -37,6 +37,7 @@ import { blockedFrom, blockedPct, viaCavity } from '../engines/pd-cavity.js';
 import { screenReadFrom, screenStats } from '../engines/screen-stats.js';
 import { noSource, underFloor } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
+import { gainNow } from '../engines/cavity.js';
 import { pctThrough } from './optimise.js';
 
 /* ==========================================================================
@@ -356,7 +357,7 @@ function updateReadoutsIn(container, el) {
     parts = [rows, ''];
   } else if (el.type === 'filter' || el.type === 'gain') {
     const rows = benchNms().slice(0, 6).map(nm => [el.mmw ? fmtGHz(C_NM_GHZ / nm) : nm + ' nm', el.type === 'filter' ? pctThrough(100 * filterT(el, nm)) + ' through'
-      : '×' + (+gainAt(el, nm).toPrecision(4)) + ' a pass']);
+      : '×' + (+gainNow(el, nm).toPrecision(4)) + ' a pass']);
     parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : 'Power gain at each source wavelength.'];
   } else if (el.type === 'stop') {
     const pct = blockedPct(el), mode = lightMode(), from = blockedFrom(el);

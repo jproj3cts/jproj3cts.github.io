@@ -215,15 +215,15 @@ const psdFn = psd => f => { if (!psd) return 0; const x = (Math.log10(Math.max(f
 const LOOP_EVALS = 400;
 function featureWidth(a) {
   const el = a.el, port = a.port, W0 = [];
-  const cavs = findCavities().filter(c => c.linewidth > 0);
+  const cavs = findCavities().filter(c => c.seen.linewidth > 0);
   if (isLaser(el) && port === 'fm') {
     const k = ELEC_IN.fmk(el) * 1e9;
-    for (const c of cavs) W0.push(c.linewidth / Math.abs(k));
+    for (const c of cavs) W0.push(c.seen.linewidth / Math.abs(k));
     for (const e of project.elements) if (e.type === 'cell') for (const I of Object.values(ATOM_ISO)) W0.push(1 / (2 * Math.PI * I.D2.tau * 1e-9) / Math.abs(k));
   }
   if (el.type === 'mirror' && port === 'piezo') {
     const K = ELEC_IN.piezoK(el) * 1e-6;                     // mm a volt
-    for (const c of cavs) if (c.surfaces && c.surfaces.includes(el.id) && c.fsr > 0) W0.push(c.lam0 * 1e-6 / 2 * (c.linewidth / c.fsr) / Math.abs(K));
+    for (const c of cavs) if (c.surfaces && c.surfaces.includes(el.id) && c.fsr > 0) W0.push(c.lam0 * 1e-6 / 2 * (c.seen.linewidth / c.fsr) / Math.abs(K));
     const lam = (project.elements.find(isLaser) || {}).wavelength || 1000;
     W0.push(lam * 1e-6 / 4 / Math.abs(K));                   // a fringe as the arm moves: lambda/2 of path a quarter wave of travel
   }
@@ -486,7 +486,7 @@ function loopRun0() {
   }
   for (const a of A) for (const q of actFactors(a.el, a.port)) corners.push(Math.hypot(q.lam[0], q.lam[1]) / (2 * Math.PI));
   for (const D of Sys.dets) corners.push(D.el.bandwidth || 0);
-  const cavPole = D => viaCavity(D.el) ? cavs.filter(c => c.linewidth > 0).map(c => c.linewidth / 2) : [];
+  const cavPole = D => viaCavity(D.el) ? cavs.filter(c => c.seen.linewidth > 0).map(c => c.seen.linewidth / 2) : [];
   for (const D of Sys.dets) corners.push(...cavPole(D));
   // the start's loop gain, for how quickly the loop itself moves
   const lin0 = linear(Sys, R0, Map0, x0, Sv.map(offOf), cavPole, true);

@@ -100,10 +100,13 @@ export const popClear = ev => {
    becomes in millimetres on the screen). Nothing overlaps once that is the opening's own width: past 2a / (lambda B)
    the irradiance has no detail at all, whatever light filled the opening. A segment keeps every opening on its way
    (opens): its half width each way across, and the A, B, C, D from just behind it to the segment's start, each way. */
+/* is a beam a ray fan's light? In Rays every beam is traced as one; a laser's is its Gaussian still, for what is solved of it
+   there (the Cavity card), as in the other light models */
+const fanned = (b, src) => !!b.fan && !src.gauss;
 /* A fan's own edge as an opening: its disc where it starts, or, from a point, the disc its cone fills far out (a
    kilometre on: only there has the cone an edge) */
 function fanOpening(b, src) {
-  if (!b.fan) return [];
+  if (!fanned(b, src)) return [];
   const far = src.width > 0 ? 0 : 1e6, h = far ? far * Math.tan(Math.min(85, src.divergence / 2) * Math.PI / 180) : src.width / 2, M = () => [1, -far, 0, 1];
   return h > 0 ? [{ launch: true, n: b.n, hx: h, hy: h, x: M(), y: M() }] : [];
 }
@@ -369,13 +372,13 @@ export function* popRunGen(beams, srcs, opts = {}) {
     // within one, launches the same light)
     const lk = !job.F && job.fk ? 'launch|' + job.fk : null, kept = lk ? stepGet(lk) : undefined;
     // (on the card a beam is made there from its axes: nothing of the size of the grid is made here or sent)
-    if (card && eng === '2d' && !F0 && !b.fan && gridN <= fieldGpuMaxN()) {
+    if (card && eng === '2d' && !F0 && !fanned(b, src) && gridN <= fieldGpuMaxN()) {
       const L = popGaussAxes(gridN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null, b.J);
       F0 = { N: L.N, ax: L.ax, ay: L.ay, n: L.n, lam0: L.lam0, g: gpuLaunch(gridN, L) };
       job.fk = null;
     } else if (kept) F0 = kept;
     else {
-      if (!F0 && b.fan) {
+      if (!F0 && fanned(b, src)) {
         const shape = fanShape(src, b.nm);
         F0 = eng === '2d' ? popFan2(gridN, q, b.n, lam0, 1, shape) : popFanRound(src.popN, q, b.n, lam0, 1, shape);
       } else if (!F0) F0 = eng === '2d' ? popGaussian2(gridN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null) : popGaussian(src.popN, q, b.n, lam0, 1);
@@ -470,7 +473,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
     }
     const leg = legAlong(eng === '2d' ? popLeg2(F0) : popLeg(F0), b);
     const repr = job.F ? job.repr : (F0.repr || 1);
-    const sg = { i: job.i, b, src, eng, F0, leg, fk: job.fk || null, root: job.root, clipped: !!job.clipped, repr, boost: job.boost || 1, opens: job.opens || fanOpening(b, src), edged: !!(b.fan || job.edged),
+    const sg = { i: job.i, b, src, eng, F0, leg, fk: job.fk || null, root: job.root, clipped: !!job.clipped, repr, boost: job.boost || 1, opens: job.opens || fanOpening(b, src), edged: fanned(b, src) || !!job.edged,
       mode: job.mode || 0, coh: b.coh + (job.mode ? '#m' + job.mode : '') + (job.tag || '') };
     segs.push(sg); sg.key = job.key;
     busy += performance.now() - t0; yield; t0 = performance.now();

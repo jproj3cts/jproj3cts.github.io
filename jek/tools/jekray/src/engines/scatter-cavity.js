@@ -50,9 +50,9 @@ let cavDegenOn = true;
 /* (the validation and the tests: the solve run on a cavity the test would flag, to compare it with a reference) */
 export function setCavDegenCheck(on) { cavDegenOn = on !== false; }
 export function cavDegenerate(c) {
-  if (!c || !c.finesse) return { why: 'loss' };
+  if (!c || !c.seen.finesse) return { why: 'loss' };
   const g0 = cavDegenOn;
-  const tol = CAV_DEGEN_LW * 2 * Math.PI / c.finesse;
+  const tol = CAV_DEGEN_LW * 2 * Math.PI / c.seen.finesse;
   for (const [ax, g] of [['x', c.gouy.x], ['y', c.gouy.y]]) {
     if (g === null || g === undefined || !isFinite(g)) return { why: 'unstable', axis: ax };
     const t = ((g % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
@@ -297,7 +297,7 @@ export function cavitySolve(P, K, F0, respond, k, nMed) {
     return b;
   };
   const I2 = [[[1, 0], [0, 0]], [[0, 0], [1, 0]]];
-  const p0 = pole(I2), p1 = pole(Sm), lwK = 2 * Math.PI / Lrt / P.c.finesse;      // 1/mm
+  const p0 = pole(I2), p1 = pole(Sm), lwK = 2 * Math.PI / Lrt / P.c.seen.finesse;      // 1/mm
   const shiftK = (p1[0] - p0[0]) * 1e3, widenK = -2 * (p1[1] - p0[1]) * 1e3;      // 1/m
   // the returned waves, as fields along the axis (world vectors)
   const wv = (a, b) => [0, 1, 2].flatMap(q => [a[0] * e[0][q] + b[0] * e[1][q], a[1] * e[0][q] + b[1] * e[1][q]]);

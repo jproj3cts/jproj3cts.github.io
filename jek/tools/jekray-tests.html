@@ -4121,7 +4121,7 @@ const TESTS = [
     },
   },
   {
-    name: 'The Scan tab\u2019s Steps are kept in the browser, held to 2 to 1001, and are there again when the page is opened again',
+    name: 'The Scan tab\u2019s Steps are kept in the browser, held to 2 to 1001 (a box left empty keeps the number it had), and are there again when the page is opened again',
     why: '201 steps set, then a reload: the sweep was kept and Steps read 41',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async () => {
@@ -4129,7 +4129,7 @@ const TESTS = [
       const put = (doc, v) => { const n = doc.getElementById('scanN'); n.value = v; n.dispatchEvent(new doc.defaultView.Event('change', { bubbles: true })); return n.value; };
       const fr = document.createElement('iframe'); fr.style.cssText = 'position:absolute;left:-3000px;width:1200px;height:800px';
       try {
-        const held = put(d, '5000') === '1001' && put(d, '') === '41' && put(d, '201') === '201';
+        const held = put(d, '5000') === '1001' && put(d, '') === '1001' && put(d, '201') === '201';
         fr.src = W.location.href; document.body.append(fr);
         for (let i = 0; i < 600 && !(fr.contentWindow && fr.contentWindow.JEKray && fr.contentWindow.JEKray.project && fr.contentWindow.JEKray.project()); i++) await new Promise(r => setTimeout(r, 50));
         await new Promise(r => setTimeout(r, 200));
@@ -4272,6 +4272,30 @@ const TESTS = [
       const ok = min === 12 && seen.join('|').toLowerCase() === 'x: to|x: tolerance \u00b1|x: steps a cycle|x: frequency|x: phase|y: from|x: from|y: from';
       if (!ok) console.log('sweeps enter', min, seen.join('|'));
       return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'What the Scan tab measures is kept in the browser: there again when the page is opened again, and as the tab is filled afresh',
+    why: 'Gaussian beam and Beam radius w picked, then a reload: the part was kept and it read Rays and RMS spot',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), KEY = 'jek-sweeps-dock', was = W.localStorage.getItem(KEY), wait = ms => new Promise(r => setTimeout(r, ms));
+      const fr = document.createElement('iframe'); fr.style.cssText = 'position:absolute;left:-3000px;width:1200px;height:800px';
+      const B = bench('swmeas', [src({ name: 'HeNe', gauss: true, w0: 1, width: 2, rays: 15 }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.5, phase: 0, wave: 'sine' } }, x: 20 }), screen({ name: 'Screen', x: 80 })]);
+      const at = q => (q.querySelector('#scanFam .on') || {}).textContent + '/' + q.getElementById('scanMetric').value;
+      try {
+        J.load(B); d.getElementById('btnScan').click(); await wait(40);
+        [...d.querySelectorAll('#scanFam button')].find(b => /Gaussian/.test(b.textContent)).click();
+        const m = d.getElementById('scanMetric'); m.value = m.options[m.options.length - 1].value; m.dispatchEvent(new W.Event('change', { bubbles: true }));
+        const set = at(d);
+        J.select('Lens'); J.setParam('Lens', 'x', 21); d.getElementById('sweepsClose').click(); d.getElementById('btnScan').click(); await wait(40); const refilled = at(d);
+        fr.src = W.location.href; document.body.append(fr);
+        for (let i = 0; i < 600 && !(fr.contentWindow && fr.contentWindow.JEKray && fr.contentWindow.JEKray.project && fr.contentWindow.JEKray.project()); i++) await wait(50);
+        await wait(200); fr.contentWindow.JEKray.load(B); fr.contentDocument.getElementById('btnScan').click(); await wait(40);
+        const again = at(fr.contentDocument), ok = /^Gaussian/.test(set) && refilled === set && again === set;
+        if (!ok) console.log('scan measure', { set, refilled, again });
+        return ok ? 1 : 0;
+      } finally { fr.remove(); d.querySelector('#scanFam button').click(); d.getElementById('sweepsClose').click(); if (was === null) W.localStorage.removeItem(KEY); else W.localStorage.setItem(KEY, was); }
     },
   },
   {

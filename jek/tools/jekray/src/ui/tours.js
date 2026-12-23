@@ -706,7 +706,15 @@ export function wireTours() {
     stopBtn.addEventListener('click', () => { if (scanJob) scanJob.end(); });
     document.getElementById('sweepsDock').addEventListener('close', ended);
     cv.after(plotSaveRow(cv, true));
-    targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
+    // what it measures (the tab of measures and the one picked in it), kept in the browser as its Steps are: found again
+    // wherever the part measured offers it
+    const measure = () => {
+      if (sweepsPref('scanFam')) famBox.dataset.fam = sweepsPref('scanFam');
+      fillMetrics(targetSel, metricSel, famBox);
+      const key = sweepsPref('scanMetric'); if ([...metricSel.options].some(o => o.value === key)) metricSel.value = key;
+    };
+    metricSel.addEventListener('change', () => { sweepsPref('scanFam', famBox.dataset.fam); sweepsPref('scanMetric', metricSel.value); });
+    targetSel.addEventListener('change', measure);
     // its steps, 2 to 1001, kept in the browser: the box shows the count used
     const nBox = document.getElementById('scanN');
     let nWas = sweepsPref('scanN') > 0 ? Math.round(clamp(sweepsPref('scanN'), 2, 1001)) : 41;
@@ -731,7 +739,7 @@ export function wireTours() {
       const tw = targetSel.value;
       fillTargets(targetSel);
       if ([...targetSel.options].some(o => o.value === tw)) targetSel.value = tw;
-      fillMetrics(targetSel, metricSel, famBox);
+      measure();
       showScan();
     };
     // the last scan of this bench, its plot and what it says: as it ends, and again when the dock is next opened

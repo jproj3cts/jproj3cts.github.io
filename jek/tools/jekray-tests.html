@@ -18877,7 +18877,7 @@ const TESTS = [
       $('btnScan').click(); await wait(100); $('scanMetric').value = 'dmw'; $('scanN').value = '10'; $('scanRun').click();
       for (let i = 0; i < 400 && !/steps of/.test($('scanResult').textContent); i++) await wait(20);
       const said = $('scanResult').textContent; $('sweepsClose').click(); await wait(50);
-      const ok = /Its light is below the power floor/.test(panel) && /reaches it and is not followed, under 0.1% of its source/.test(panel) && /Between .* its light is below the power floor/.test(said);
+      const ok = /Its light is below the power floor/.test(panel) && /Below the power floor0\.\d+ µW/.test(panel) && /falls under 0.1% of its source/.test(panel) && /Between .* its light is below the power floor/.test(said);
       if (!ok) console.warn('power floor', JSON.stringify([panel.slice(0, 700), said]));
       return ok ? 1 : 0;
     },
@@ -18893,7 +18893,7 @@ const TESTS = [
         return D.querySelector('.rt-panel:not(.rt-benchbox) .rt-readout').textContent;
       };
       const p = await read('p'), s = await read('s');
-      const ok = /arriving, 1064 nm9\d(\.\d+)? mW|arriving, 1064 nm100 mW/.test(p) && /polarised p, and this crystal converts s/.test(p) && /no poling period set/.test(p) && !/converts s/.test(s) && /arriving/.test(s);
+      const ok = /arriving, 1064 nm9\d(\.\d+)? mW|arriving, 1064 nm100 mW/.test(p) && /polarised p, and this crystal converts s/.test(p) && /No poling period is set/.test(p) && !/converts s/.test(s) && /arriving/.test(s);
       if (!ok) console.warn('crystal', JSON.stringify([p, s]));
       return ok ? 1 : 0;
     },

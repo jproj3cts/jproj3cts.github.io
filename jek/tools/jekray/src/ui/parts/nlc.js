@@ -36,7 +36,7 @@ export function nlcPanel(el) {
   panel.append(box, h('div', { style: 'margin-top:0.5rem' }, cv), plotSaveRow(cv));
   let sig = '';
   bindSync(box, () => {
-    const hits = ((lastTrace.nlc) || []).filter(H => H.id === el.id), rows = [];
+    const hits = ((lastTrace.nlc) || []).filter(H => H.id === el.id), rows = [], says = new Set();
     for (const H of hits.slice(0, 4)) {
       const r = H.r, S = getEl(H.src);
       // a figure a row, under the beam they are for
@@ -44,12 +44,13 @@ export function nlcPanel(el) {
       // (what arrives, and how much of it lies along the crystal's z axis: only that converts)
       const along = H.Pin > 0 ? H.P / H.Pin : 0, z = el.axis, across = z === 's' ? 'p' : 's';
       rows.push([who + 'Fundamental arriving, ' + (+H.nm.toPrecision(6)) + ' nm', fmtW(H.Pin)]);
-      if (along < 0.999) rows.push([who + 'Along its z axis', fmtW(H.P) + (along > 0.001 ? ', ' + (+(100 * along).toPrecision(3)) + '%: only this converts'
-        : H.phiR ? ': none of it converts. Roll the crystal, or turn the light with a half-wave plate' : ': the light is polarised ' + across + ', and this crystal converts ' + z)]);
+      if (along < 0.999) rows.push([who + 'Along its z axis', fmtW(H.P) + (along > 0.001 ? ', ' + (+(100 * along).toPrecision(3)) + '%' : '')]);
+      if (along < 0.999) says.add(along > 0.001 ? 'Only the light polarised along its z axis converts.' : (who || 'The light: ').replace(/: $/, ' is ') + 'polarised ' + (H.phiR ? 'across its z axis, so none of it converts.' : across + ', and this crystal converts ' + z + '.'));
+      if (!(el.period > 0)) says.add('No poling period is set, so it is taken to be the best for the beam.');
       rows.push([who + 'Harmonic, ' + nm2, fmtW(r.P2)]);
       rows.push([who + 'Converted', (+(100 * r.conv).toPrecision(3)) + '%']);
       rows.push([who + 'Efficiency, small-signal', (+(r.eta * 100).toPrecision(3)) + ' %/W']);
-      rows.push([who + 'Poling period' + (el.period > 0 ? '' : ', best for this beam'), (el.period > 0 ? el.period : +r.period.toPrecision(5)) + ' \u00b5m' + (el.period > 0 ? '' : ' (no poling period set, so it is taken to be this)')]);
+      rows.push([who + 'Poling period' + (el.period > 0 ? '' : ', best for this beam'), (el.period > 0 ? el.period : +r.period.toPrecision(5)) + ' \u00b5m']);
       rows.push([who + 'Period for a plane wave at ' + el.temp + ' \u00b0C', (+r.periodPW.toPrecision(5)) + ' \u00b5m']);
       rows.push([who + 'Indices, fundamental and harmonic', r.n1.toFixed(4) + ', ' + r.n2.toFixed(4)]);
       rows.push([who + 'Focusing \u03be = L/b (best 2.84)', String(+r.xi.toPrecision(3))]);
@@ -58,7 +59,7 @@ export function nlcPanel(el) {
     }
     if (!hits.length) rows.push(['', 'No Gaussian beam crosses it. Send a laser through it focused near its middle (the bench’s light model, Gaussian beams or the diffracted field).']);
     const s2 = JSON.stringify(rows);
-    if (s2 !== sig) { sig = s2; box.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }
+    if (s2 !== sig) { sig = s2; box.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])), ...(says.size ? [h('p', { class: 'note' }, [...says].join(' '))] : [])); }
     drawNlcTuning(cv, el, hits);
   });
   panel.append(helpLine('Second-harmonic generation in a poled crystal, by Boyd and Kleinman’s theory.', ['Second-harmonic generation in a periodically poled crystal (quasi-phase-matched, type 0: light polarised along the crystal’s z axis makes a harmonic polarised the same way). The harmonic of a Gaussian beam is Boyd and Kleinman’s: it depends on how tightly the beam is focused inside (best when the crystal is 2.84 confocal parameters long) and on how well the poling period cancels the mismatch between the two wavelengths’ indices, which the temperature tunes. The fundamental is used up as P₂ = P₁ tanh²(√(ηP₁)). The harmonic leaves as a beam of its own, with the fundamental’s confocal parameter and waist position. The indices are MgO:LiNbO₃’s (Gayer et al. 2008) and KTP’s (Kato and Takaoka 2002, Emanueli and Arie 2003). The crystal is a block of its own index (along its z axis) with anti-reflection coated faces (0.1%, or bare): it moves a focus inside it by L(1 − 1/n), so focus the beam for its middle inside the glass; the harmonic leaves through the exit face. Left out: absorption and heating, walk-off, the index the other polarisation sees, a laser’s linewidth and a pulse’s peak power (a pulsed laser is taken at its average power). The plot shows the harmonic against the crystal’s temperature, the period held.'], 'note', 'margin-top:0.5rem'));

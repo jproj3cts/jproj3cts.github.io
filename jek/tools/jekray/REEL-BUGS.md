@@ -975,3 +975,31 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   message), and never leaves a hidden duplicate in the file.
 - Reproduce: Examples › Michelson; give every optic its holder (Holder section); right-click the Fixed mirror's post ›
   Suppress: the post stays; save and look at the file: two "Fixed mirror post" bodies, one suppressed.
+
+## RB-68: A screen's 3D face map draws blank (no fringes, no light) on the newer build
+- Status: reported (23 Dec 2026), seen on the page; not yet narrowed down.
+- Area: 3D view, screen face maps (`ui/view3d.js`, the face-map texture), possibly the opaque-STL shadow change.
+- Found: 23 Dec 2026, making the Michelson "bench builds itself" reel (jek-insta vid/rbuild.cjs).
+- What happens: on the build of 20 Dec 23:37 (main after "opaque STL object casts its shadow"), the bare Michelson example
+  (no holders) with the Output port's `faceMap: true` and the Laser's w0 4 draws the screen's face blank in 3D: no fringes
+  and no light. `J.view3d.faceMaps()` lists the screen and `J.diffraction('Output port')` gives visibility 1, so the
+  numbers are there; only the drawn map is missing. The same bench on the build of 20 Dec 12:01 draws ~8 straight
+  fringes on the face.
+- Expected: the face map drawn as on the earlier build.
+- Reproduce: Examples › Michelson; Laser w0 4; Moving mirror angle 180.02; Output port › Face map on; open 3D and look at
+  the Output port's face. Compare with the 20 Dec 12:01 build.
+- Reel's handling: recorded on the earlier build (the F1 copy of main), whose face map draws.
+
+## RB-69: With stock holders on, the Michelson's 8 mm beam reads narrower and weaker at the output on the newer build
+- Status: reported (23 Dec 2026), to check: it may be correct physics (a holder piece now casting a shadow) rather than
+  a bug.
+- Area: tracing through STL bodies (the opaque-STL shadow change), stock holders.
+- Found: 23 Dec 2026, same reel as RB-68.
+- What happens: the Michelson with every optic in its stock holder, Laser w0 4, Moving mirror 180.02, Output port face
+  map on: `J.diffraction('Output port')` gives wy 2.90 mm and 0.41 mW on the build of 20 Dec 23:37, against wy 3.93 mm
+  and 0.497 mW on the build of 20 Dec 12:01. Some holder piece seems to clip the beam vertically; which one is not known.
+- Expected: if a piece really is in the 8 mm beam, say which (a clipping note or warning naming it); if not, the earlier
+  numbers.
+- Reproduce: as RB-68 with holders on (each optic's Holder section), then read `J.diffraction('Output port')` on both
+  builds.
+- Reel's handling: recorded on the earlier build; numbers on screen are from that build.

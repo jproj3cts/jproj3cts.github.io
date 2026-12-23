@@ -5444,6 +5444,29 @@ const TESTS = [
   },
   { group: 'Working with several elements' },
   {
+    name: 'A number box for a radius refuses one too tight for its face to reach the edge, on a lens and a mirror; a paraboloid may have it',
+    why: 'a sphere of radius R spans 2R at most: under 12.7 mm it cannot cross a 25.4 mm lens, 12.7 mm (a ball) can; a paraboloid has no such limit; a script still sets what it likes (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const box = n => d.getElementById([...d.querySelectorAll('#panel label')].find(l => l.textContent.trim().startsWith(n)).htmlFor);
+      const said = () => { const n = d.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      const put = (inp, t) => { inp.focus(); inp.value = t; inp.dispatchEvent(new W.Event('input', { bubbles: true })); inp.dispatchEvent(new W.Event('change', { bubbles: true })); return said(); };
+      J.load(bench('tight', [src({ name: 'L', x: -20, rays: 5 }), bk7Lens({ diameter: 25.4 }), { type: 'mirror', name: 'M', x: 80, y: 0, length: 25.4 }]));
+      J.select('Lens'); await wait(50);
+      const face = () => d.querySelector('#panel input[aria-label^="Radius of face 1"]'), R = () => J.byName('Lens').surfaces[0].R, r0 = R();
+      const S = { tight: put(face(), '1e-9'), kept: R() === r0, under: put(face(), '-12.6'), kept2: R() === r0, focal: put(box('Focal length'), '11'), kept3: R() === r0, ball: put(face(), '12.7'), took: R() === 12.7 };
+      J.select('M'); await wait(50);
+      S.mirror = put(box('Radius'), '10'); S.kept4 = !J.byName('M').R;
+      put(box('Conic'), '-1'); S.para = put(box('Radius'), '10'); S.took2 = J.byName('M').R === 10;
+      J.setParam('Lens', 'surfaces.0.R', 5); S.script = R() === 5;
+      const no = /^A radius under 12.7 mm does not reach the edge of this face/;
+      const ok = no.test(S.tight) && no.test(S.under) && /too curved/.test(S.focal) && no.test(S.mirror) && !S.ball && !S.para && S.kept && S.kept2 && S.kept3 && S.kept4 && S.took && S.took2 && S.script;
+      if (!ok) console.log('tight', JSON.stringify(S));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A number box whose part refuses a focal length (0, then -5) says why and leaves no Undo step',
     why: 'nothing changed, so there is nothing to undo; what could be redone still can (1 when all hold)',
     want: 1, tol: 0, unit: '',

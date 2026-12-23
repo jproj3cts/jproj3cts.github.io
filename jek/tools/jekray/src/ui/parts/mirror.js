@@ -6,7 +6,7 @@ import { frame, toWorld } from '../../core/mask.js';
 import { ctx, getCss, lightLayer, metal, bodyViews, paintTopView, pathLocal, selInk, surfPoints, sx, sy } from '../render.js';
 import { hitSurface } from './hits.js';
 import { mirrorSolid } from '../../core/part-solids.js';
-import { panel, param, propTable, selectField } from '../panel.js';
+import { panel, param, propTable, radiusRefused, selectField } from '../panel.js';
 import { h } from '../dom.js';
 import { changed } from '../actions.js';
 import { checkpoint } from '../tabs.js';
@@ -119,7 +119,7 @@ function mirrorPanel(el) {
   panel.append(h('h3', null, 'Surface'), propTable(el, [
     { name: 'Width', path: 'length', unit: 'mm' },
     ...(el.retro ? [] : [{ name: 'Height', path: 'height', unit: 'mm', dflt: 0, opts: { blank: 0, placeholder: 'as wide' }, title: 'Its height out of the bench plane. Blank: as high as it is wide, a round disc. With a height its outline is an ellipse, the Width across the bench: a Newtonian’s diagonal is \u221a2 times as wide as it is high.' }]),
-    { name: 'Radius', path: 'R', unit: 'mm', dflt: null, opts: { blank: null, placeholder: 'plane' }, title: 'Its radius of curvature: positive is concave towards the reflecting face, negative convex. Blank for a plane mirror.' },
+    { name: 'Radius', path: 'R', unit: 'mm', dflt: null, opts: { blank: null, placeholder: 'plane', check: v => radiusRefused(v, el.length / 2, el.k, el.offset) }, title: 'Its radius of curvature: positive is concave towards the reflecting face, negative convex. Blank for a plane mirror.' },
     { name: 'Conic', path: 'k', dflt: 0, opts: { blank: 0 }, title: '0 a sphere, −1 a paraboloid.' },
     { name: 'Off-axis offset', path: 'offset', unit: 'mm', dflt: 0, title: 'Slides the mirror this far along its parent curve, off the curve’s axis: with a conic of −1, an off-axis parabola.' },
     { name: 'Hole through it', path: 'hole', unit: 'mm', dflt: 0, opts: { blank: 0, placeholder: 'none' } },

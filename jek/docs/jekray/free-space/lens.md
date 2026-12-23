@@ -15,7 +15,7 @@ element: { palette: Free space, type: lens }
 
 A lens of $$N$$ surfaces has $$N - 1$$ gaps (the centre thicknesses between surfaces) and $$N - 1$$ materials, one for each gap. Each surface has:
 
-- a radius $$R$$ (blank for flat);
+- a radius $$R$$ (blank for flat; one typed must reach the edge of the face, so a sphere's is at least half the diameter);
 - a conic constant $$k$$;
 - aspheric coefficients $$A_j$$ on $$y^4, y^6, \ldots$$;
 - odd coefficients;

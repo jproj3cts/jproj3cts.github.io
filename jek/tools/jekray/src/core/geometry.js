@@ -127,6 +127,9 @@ export function kapIn(s, y) {
   }
   return k;
 }
+/* The tightest radius a face of conic k can have and still reach out to semi (y0: its middle's offset along the parent
+   curve): a sphere's half its width across; a paraboloid or hyperboloid (k of -1 or less) reaches any width */
+export const tightestRadius = (semi, k, y0) => (1 + (k || 0) > 0 ? (semi + Math.abs(y0 || 0)) * Math.sqrt(1 + (k || 0)) : 0);
 /* Build a traced surface description in an element's local frame */
 export function makeSurf(el, z, c, k, a2, A, semi, extra) {
   const s = Object.assign({ el, z, c, k, a2, A, semi, y0: 0 }, extra);

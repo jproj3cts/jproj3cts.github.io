@@ -14,6 +14,7 @@ import { tippable, zOf } from '../engines/trace.js';
 import { NET_SIZE } from '../core/net-size.js';
 import { H, requestRender, selFibre, selection, setSelFibreId, setSelection, sy } from './render.js';
 import { drawBarShown, ungroupEls } from './drawings.js';
+import { tightestRadius } from '../core/geometry.js';
 import { getPath, setParam } from '../state/params.js';
 import { isPlaying, jobHas, pause, play, sweepDefault, sweepJob, sweepKey } from './sweeps.js';
 import { V3D } from './view3d.js';
@@ -227,16 +228,22 @@ export function numInput(id, get, onValue, opts = {}) {
   return inp;
 }
 
+/* why a face's radius typed cannot be used (its half width across, its conic, its offset), or '' */
+export function radiusRefused(R, semi, k, y0) {
+  const least = tightestRadius(semi, k, y0);
+  return R && Math.abs(R) < least * (1 - 1e-9) ? 'A radius under ' + fmtNum(+least.toPrecision(5)) + ' mm does not reach the edge of this face' : '';
+}
 export const wavelengthLimit = v => (v > 1e6 ? 'Light runs from 100 nm to 1 mm here; beyond that is radio: use a horn from the RF parts' : '');
 /* An element parameter with its optional sweep button */
 /* A number's input and its sweep button (∿): pressed, it sweeps the number over a range (if it is not swept yet) and
    opens the Sweeps dock under the bench at that sweep's row, where the whole of a sweep is edited and played
    (ui/sweeps-window.js). Lit while the number is swept. */
+// (opts.check(v): why a number typed cannot be used, or '')
 function paramBits(label, el, path, opts, id) {
   const sweeps = el.sweeps || (el.sweeps = {});
   const sw = sweeps[path], key = sweepKey(el, path);
   // (a sweep of it playing or rendering stops: looked for first, as pausing redraws the panel)
-  const inp = numInput(id, () => getPath(el, path), v => { const H = opts.carry ? mateHold(el) : null; if (isPlaying(el, path) || jobHas(sweepJob, el, path)) pause(el, path); setParam(el, path, v); mateFollow(H); },
+  const inp = numInput(id, () => getPath(el, path), v => { const no = opts.check && opts.check(v); if (no) return no; const H = opts.carry ? mateHold(el) : null; if (isPlaying(el, path) || jobHas(sweepJob, el, path)) pause(el, path); setParam(el, path, v); mateFollow(H); },
     Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null }, opts));
   inp.dataset.path = path;                      // which setting it is (an exercise lets only some be changed: ui/challenge.js)
   const name = label.replace(/\s*\(.*\)$/, '');

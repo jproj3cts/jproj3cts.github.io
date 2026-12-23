@@ -117,6 +117,8 @@
   "ui/render.js",
   "ui/drawings.js",
   "ui/pointer.js",
+  "ui/beam-hover.js",
+  "ui/overlaps.js",
   "state/params.js",
   "ui/sweeps.js",
   "ui/sweep-audit.js",

@@ -21,9 +21,11 @@ Every bench in the **Examples** gallery works. Open one, change it, and press **
 
 ## The window
 
-**The bench** is the large area under the bar: warm paper in the Light theme, the dark anodised breadboard in Dark, where the whole page, its menus, panels, plots and designers, goes dark too (**View › Display… › Theme**, which also has *As the computer is set*; it is yours, kept in this browser, so a bench opens in your theme whoever made it). Drag a part to move it, drag its round handle to turn it, and scroll to zoom. A part dragged near another lines up with it, across or up, or with a beam's line, a faint guide showing it (hold Shift to drag freely). Drag on empty bench to select several parts with a box: their panel arranges them, and **Set them all** sets a shared setting (the height, the facing, a diameter, a wavelength) on every one. Right-click for a menu of what you can do with what is under the pointer.
+**The bench** is the large area under the bar: warm paper in the Light theme, the dark anodised breadboard in Dark, where the whole page, its menus, panels, plots and designers, goes dark too (**View › Display… › Theme**, which also has *As the computer is set*; it is yours, kept in this browser, so a bench opens in your theme whoever made it). Drag a part to move it, drag its round handle to turn it, and scroll to zoom; **F** brings the whole bench into view, in 2D and 3D. A part dragged near another lines up with it, across or up, or with a beam's line, a faint guide showing it (hold Shift to drag freely). Drag on empty bench to select several parts with a box: their panel arranges them, and **Set them all** sets a shared setting (the height, the facing, a diameter, a wavelength) on every one. Right-click for a menu of what you can do with what is under the pointer.
 
 **Panning in 2D and 3D.** With no part selected, press the arrow keys to move the camera left, right, up or down on screen. Hold a key to keep moving. With parts selected, the arrows nudge them. Hold **Space** while pressing an arrow to pan without moving the parts.
+
+**Pointing at a beam** in Gaussian beams, on the 2D bench, says its 1/e² radius at that place, the radius of its waist and how far ahead or back the waist lies.
 
 **Names and colours.** Right-click a part for **Edit name**, **Move its name** (then drag the name; **Put the name back** undoes it) and **Colours…**, which opens the part's line and fill colours in its panel. Some names state a value, such as “HeNe 633 nm”, “f = 50 mm biconvex” or “Prism, N-SF11” on the opening bench and the examples. Change that wavelength, focal length, glass or size in the panel and the name follows it. A name you have typed never changes, nor does one while a sweep plays, nor one that a script kept in your browser finds its part by.
 
@@ -45,7 +47,7 @@ Every bench in the **Examples** gallery works. Open one, change it, and press **
 
 **A group can turn.** Select a group (Ctrl+G groups what is selected) and, under **Turn the group**, choose the part it turns about: its **Spin** (°) turns the rest of the group round that part's centre, their angles with them. Give Spin a sweep from 0 to 360 and play it: a lighthouse's lenses round their lamp, a polygon scanner's mirrors, a disco ball.
 
-**Names on the bench** grow and shrink with the zoom, as parts do, and stay a gap apart along a row. **View › Display… › A fixed size on screen** keeps them one size however far you zoom (the size is kept with the bench); a figure's export still sizes them for the figure.
+**Names on the bench** grow and shrink with the zoom, as parts do, and stay a gap apart along a row. **View › Display… › A fixed size on screen** keeps them one size however far you zoom (the size is kept with the bench); a figure's export still sizes them for the figure. **Names on the bench**, in the same window, hides them all or shows them again, and is kept with the bench.
 
 ## The 3D view
 

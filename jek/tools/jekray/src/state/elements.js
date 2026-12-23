@@ -584,6 +584,7 @@ export function serialize() {
     measures: project.measures || [],
     notes: project.notes || '',
     ...(project.labelMm > 0 ? { labelMm: project.labelMm } : {}),
+    ...(project.labelHide ? { labelHide: true } : {}),
     ...(project.labelFixed ? { labelFixed: true, labelPx: project.labelPx || 12 } : {}),
     ...(allParts().some(e => e.mod) ? { mods: modsCarried() } : {}),
     ...(project.style && (project.style.bg || project.style.holes === false) ? { style: project.style } : {}),
@@ -735,6 +736,7 @@ export function loadProject(data) {
   p.measures = normMeasures(data.measures, p.benches);
   p.notes = typeof data.notes === 'string' ? data.notes.slice(0, 20000) : '';
   if (isFinite(data.labelMm) && data.labelMm > 0) p.labelMm = clamp(+data.labelMm, 1e-6, 1e4);     // parts' names, mm high
+  if (data.labelHide === true) p.labelHide = true;
   if (data.labelFixed === true) { p.labelFixed = true; p.labelPx = isFinite(data.labelPx) ? clamp(Math.round(+data.labelPx), 6, 40) : 12; }   // or px on the screen
   // the bench's colour and its holes (View › Display… › Theme)
   const st = data.style && typeof data.style === 'object' ? data.style : {};

@@ -23,7 +23,7 @@ import { ELEC } from '../engines/elec.js';
 import { hitSurface } from './parts/hits.js';
 import { PART_UI } from './parts/registry.js';
 import { renderPanel, syncPanel } from './panel.js';
-import {
+import { fitView,
   changed, duplicateSel, hideCtxMenu, measureDown, measureDraft, measureMode, measureMove, measureUp,
   moveEls, panView, removeEl, removeEls, rotateEls, saveFile, setMeasure, setMeasureDraft, toast,
   typingIn, zoomToSelection
@@ -35,6 +35,7 @@ import { scheduleSave } from '../io/autosave.js';
 import { fwPump, midDrag } from '../page/workers.js';
 import { asmOf } from '../core/assembly.js';
 import { MOVES, sweepsGiveWay } from './sweeps.js';
+import { beamHover } from './beam-hover.js';
 import { openDesign } from '../io/designs.js';
 import { V3D } from './view3d.js';
 
@@ -384,6 +385,8 @@ export function wirePointer() {
       if (!cls && (hitTest(px, py) || labelAt(px, py) || (sd && scaleGrips(sd).some(q => Math.hypot(px - q.at[0], py - q.at[1]) <= 7)) || (!partsLocked() && (portAt(px, py) || (selFibre() && (fibreGrip(selFibre(), px, py) || fibreAtPx(px, py) === selFibre())))))) cls = 'over';
       canvas.classList.toggle('rotate', cls === 'rotate');
       canvas.classList.toggle('over', cls === 'over');
+      // (a beam's radius and waist, off the parts and their handles)
+      beamHover(cls || e.buttons || e.pointerType === 'touch' ? null : px, py);
       return;
     }
     if (drag.mode === 'pinch') {
@@ -506,7 +509,8 @@ export function wirePointer() {
 
   canvas.addEventListener('pointercancel', endPointer);
 
-  canvas.addEventListener('pointerleave', () => { document.getElementById('coords').textContent = ''; setHoverPort(null); });
+  canvas.addEventListener('pointerleave', () => { document.getElementById('coords').textContent = ''; setHoverPort(null); beamHover(null); });
+  for (const t of ['pointerdown', 'wheel']) canvas.addEventListener(t, () => beamHover(null), { passive: true });
 
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
@@ -570,6 +574,7 @@ export function wirePointer() {
     if (mod && e.shiftKey && e.key.toLowerCase() === 'a') { e.preventDefault(); if (palette !== 'draw') setPalette('draw'); alignShown(!alignBox || alignBox.hidden); return; }
     if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); if (e.shiftKey) ungroupEls(selection()); else groupEls(selection()); return; }
     if (!mod && !e.altKey && !EMBED && drawKey(e)) return;
+    if (!mod && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); fitView(); return; }
     if (!mod && (e.key === 'z' || e.key === 'Z')) { zoomToSelection(); return; }
     if (!mod && (e.key === 'm' || e.key === 'M')) { setMeasure(!measureMode); return; }
     // R turns the selection 90 degrees anticlockwise, Shift+R clockwise

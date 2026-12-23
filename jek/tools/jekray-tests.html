@@ -7380,11 +7380,11 @@ const TESTS = [
     why: 'a bench in the diffracted field, logarithmic, Fine, on imperial hardware, its floor set by hand, its names 20 px, no grid holes, two parts in a box and a polarisation-maintaining fibre: the same after a link (1), as is the light in Rays (1)',
     want: 2, tol: 0, unit: ' of 2',
     run: J => {
-      const b = Object.assign(fnet([fc('laser', 'L', { power: 1 }), fc('pd', 'P')], [['L', 0, 'P', 0]]), { light: { envelope: false, field: true, scale: 'log' }, accuracy: 'fine', hardware: 'imperial', minPower: 2, floorSet: true, labelFixed: true, labelPx: 20, style: { holes: false } });
+      const b = Object.assign(fnet([fc('laser', 'L', { power: 1 }), fc('pd', 'P')], [['L', 0, 'P', 0]]), { light: { envelope: false, field: true, scale: 'log' }, accuracy: 'fine', hardware: 'imperial', minPower: 2, floorSet: true, labelFixed: true, labelPx: 20, labelHide: true, style: { holes: false } });
       Object.assign(b.fibres[0], { ftype: 'pm', key: 10 });
       b.elements.push({ type: 'source', id: 'bs', name: 'S', x: -40, y: -60, angle: 0 }, { type: 'screen', id: 'bc', name: 'C', x: 0, y: -60, angle: 180 });
       b.boxes = [{ id: 'bx', name: 'Box', members: ['bs', 'bc'], collapsed: false, angle: 0, floor: 0 }];
-      return [b, Object.assign({}, b, { light: { rays: true, envelope: false, field: false } })].reduce((n, x) => { J.load(x); const r = J.shareRoundTrip(), d = JSON.parse(r.after); return n + (r.same && d.boxes.length === 1 && d.light.rays === !!x.light.rays && d.fibres[0].ftype === 'pm' ? 1 : 0); }, 0);
+      return [b, Object.assign({}, b, { light: { rays: true, envelope: false, field: false } })].reduce((n, x) => { J.load(x); const r = J.shareRoundTrip(), d = JSON.parse(r.after); return n + (r.same && d.boxes.length === 1 && d.labelHide === true && d.light.rays === !!x.light.rays && d.fibres[0].ftype === 'pm' ? 1 : 0); }, 0);
     },
   },
   {
@@ -19468,7 +19468,7 @@ const TESTS = [
       J.load({ format: 'jekray', version: 1, elements: [{ type: 'fcomp', kind: 'laser', id: 'L', name: 'L', x: -60, y: 0, wavelength: 1550.123, power: 2 }, { type: 'fcomp', kind: 'osa', id: 'O', name: 'O', x: 60, y: 0, rbw: 0.02, ref: 10, dbdiv: 10, wmin: 1540, wmax: 1560 }], fibres: [{ id: 'F', a: ['L', 0], b: ['O', 0], path: [] }] });
       J.select('O'); await frames();
       const read = () => { const t = [...D.querySelectorAll('#panel [data-readout] dt')].find(x => /Marker/.test(x.textContent)); return t ? t.nextElementSibling.textContent : ''; };
-      const ink = () => { const c = [...D.querySelectorAll('#panel canvas')].find(x => x.height > 100), a = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 200 && a[i] < 40 && a[i + 2] > 140) n++; return n; };
+      const ink = async () => { const c = [...D.querySelectorAll('#panel canvas')].find(x => x.height > 100), a = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 200 && a[i] < 40 && a[i + 2] > 140) n++; return n; };
       const r0 = read(), n0 = ink();
       const box = [...D.querySelectorAll('#panel input[type=checkbox]')].find(x => /Marker on the highest/.test((x.closest('tr, .rt-f, label') || x.parentNode).textContent)); box.click(); await frames();
       const r1 = read(), n1 = ink(), m = /([\d.]+) nm, (-?[\d.]+) dBm/.exec(r1) || [];
@@ -19751,6 +19751,47 @@ const TESTS = [
       D.getElementById('btnBenchSet').click(); const d = [...D.querySelectorAll('#infoBody input')].find(i => i.inputMode === 'decimal' && i.value.length > 1); out.push(!!d && check(d)); D.getElementById('infoDialog').close();
       if (out.some(x => !x)) console.warn('first click', JSON.stringify(out));
       return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'F fits the 2D bench; the names are hidden from Display and stay so in the file; pointing at a Gaussian beam gives its radius there and its waist',
+    why: 'the radius against w(z) of a 0.4 mm waist at 632.8 nm, 1 m on: 0.4 √(1 + (z/zR)²) = 0.6431 mm, the waist 1 m back; nothing in Rays, over a part or off the beam (1 when all hold)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), tip = D.getElementById('beamTip'), bad = [], wait = ms => new Promise(r => setTimeout(r, ms));
+      const L = m => ({ rays: m === 'rays', envelope: m === 'gauss', field: false });
+      const load = m => J.load({ format: 'jekray', version: 1, light: L(m), view: { cx: 700, cy: 0, scale: 0.5 }, elements: [{ type: 'source', id: 'S', name: 'S', x: 0, y: 0, angle: 0, wavelength: 632.8, gauss: true, w0: 0.4, m2: 1 }, { type: 'screen', id: 'E', name: 'E', x: 1400, y: 0, angle: 180, length: 25 }] });
+      const at = (x, y) => { const r = cv.getBoundingClientRect(), v = J.project().view; cv.dispatchEvent(new W.PointerEvent('pointermove', { clientX: r.left + r.width / 2 + (x - v.cx) * v.scale, clientY: r.top + r.height / 2 - (y - v.cy) * v.scale, pointerId: 14, buttons: 0, bubbles: true, pointerType: 'mouse' })); return tip.hidden ? '' : tip.textContent; };
+      load('gauss'); await wait(60);
+      const s = at(1000, 0), w = +(/Radius ([\d.]+) µm/.exec(s) || [])[1] / 1000, zR = Math.PI * 0.16 / 632.8e-6, want = 0.4 * Math.sqrt(1 + (1000 / zR) ** 2);
+      if (!(Math.abs(w - want) < 1e-3) || !/Waist (400 µm|0\.4 mm), 1 m back|Waist 400 µm, 1\.000 m back/.test(s)) bad.push('radius: ' + s + ' (' + want + ')');
+      if (at(1000, 60)) bad.push('off the beam'); if (at(1400, 0)) bad.push('over a part');
+      load('rays'); await wait(60); if (at(1000, 0)) bad.push('in Rays');
+      J.setView({ cx: 9000, cy: 0, scale: 20 }); J.select(null); D.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'f', bubbles: true })); await wait(60);
+      const v = J.project().view; if (!(v.scale < 2 && Math.abs(v.cx - 700) < 300)) bad.push('F: ' + JSON.stringify(v));
+      const ink = async () => { const c = W.CanvasRenderingContext2D.prototype, fill = c.fillText; const said = []; c.fillText = function (t) { said.push(t); return fill.apply(this, arguments); }; J.setView({ cx: 700 + Math.random(), cy: 0, scale: 0.5 }); await wait(60); c.fillText = fill; return said.includes('E'); };
+      if (!await ink()) bad.push('no names to begin with'); D.getElementById('btnNames').click();
+      if (await ink() || !J.serialize().labelHide || D.getElementById('btnNames').getAttribute('aria-checked') !== 'false') bad.push('names not hidden');
+      J.load(JSON.parse(JSON.stringify(J.serialize()))); if (await ink()) bad.push('names back after a reload'); D.getElementById('btnNames').click(); if (!await ink()) bad.push('names not back');
+      if (bad.length) console.warn('looking: ' + bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'Solid parts that stand in the same place are said so in the Bench panel; parts that touch, are grouped or stand at other heights are not',
+    why: 'a lens put where the fold mirror stands left no word (US-187); a lens and a mirror 60 mm on, a lens with its curve in another’s hollow, a screen on a lens, two parts one over the other and a group are no overlap (1 when all hold)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), bad = [], wait = ms => new Promise(r => setTimeout(r, ms));
+      const lens = (id, x, R1, R2, t, more) => Object.assign({ type: 'lens', id, name: id, x, y: 0, angle: 0, surfaces: [{ z: 0, R: R1, semi: 10 }, { z: t, R: R2, semi: 10 }], materials: [{ glass: 'N-BK7' }] }, more || {});
+      const said = async els => { J.load({ format: 'jekray', version: 1, elements: els }); J.select(null); await wait(40); let B = D.querySelector('[data-readout=bench]'); if (!B) { D.getElementById('btnSideTab').click(); await wait(40); B = D.querySelector('[data-readout=bench]'); } return /Parts overlapping/.test(B.textContent) ? B.textContent : ''; };
+      const M = { type: 'mirror', id: 'M', name: 'M', x: 1, y: 0, angle: 135, length: 25 };
+      const s = await said([lens('L', 0, 50, -50, 4), M]); if (!/L and M/.test(s)) bad.push('lens in a mirror: ' + s);
+      for (const [what, els] of [['apart', [lens('L', 0, 50, -50, 4), { ...M, x: 60 }]], ['nested curves', [lens('L', 0, 50, -50, 4), lens('N', 4.05, -50, 50, 3)]],
+        ['a screen', [lens('L', 0, 50, -50, 4), { type: 'screen', id: 'E', name: 'E', x: 1, y: 0, angle: 180, length: 20 }]],
+        ['over', [lens('L', 0, 50, -50, 4), { ...M, z: 400 }]], ['a group', [lens('L', 0, 50, -50, 4, { group: 'g' }), { ...M, group: 'g' }]]]) if (await said(els)) bad.push(what);
+      if (bad.length) console.warn('overlap: ' + bad.join('; '));
+      return bad.length ? 0 : 1;
     },
   },
   { group: 'Smoothness' },

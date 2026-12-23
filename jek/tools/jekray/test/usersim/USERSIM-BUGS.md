@@ -2150,7 +2150,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: reword.
 
 ## US-195: A sweep of a group's Spin starts at 0 to 1 degree
-- Status: open
+- Status: fixed on `qa-campaign` (on `main` until that is merged)
 - Kind: usability, low
 - Area: src/ui/sweeps.js:70-80 (spin is not in the spans; value 0 gives 0 to 1)
 - Found: visits E10E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker

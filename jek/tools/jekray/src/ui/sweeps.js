@@ -74,6 +74,7 @@ export function sweepDefault(path, v) {
   if (last === 'wavelength') { lo = Math.max(100, v - 150); hi = v + 150; }
   else if (last === 'R' && v === null) { lo = 100; hi = 1000; }
   else if (last === 'reflect') { lo = 0; hi = 100; }
+  else if (last === 'spin') { lo = 0; hi = 360; }      // (a group's turn about its pivot: once round)
   else if (spans[last] !== undefined) { lo = v - spans[last]; hi = v + spans[last]; }
   else if (!v) { lo = 0; hi = 1; }
   else { lo = v * 0.5; hi = v * 1.5; if (lo > hi) [lo, hi] = [hi, lo]; }

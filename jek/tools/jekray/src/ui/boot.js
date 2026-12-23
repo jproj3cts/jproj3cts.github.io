@@ -115,7 +115,7 @@ import { modAsk, modLoad, modPrepare, modReset, wireMods } from '../io/mods.js';
 import { FW, TW, WORKERS_OK, fieldWorker, fwBusy, fwWaiting, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
 import { LIN_STATS, scatKept, scatterCached, scatterPlain, scatterPrep } from '../engines/scatter.js';
 import { setCavDegenCheck } from '../engines/scatter-cavity.js';
-import { scatActivity, scatWork, wireScatter } from './scatter.js';
+import { scatActivity, scatWork, scatterAsk, wireScatter } from './scatter.js';
 import { drawingSvgText, drawingsPdfBlob, lensDrawings } from './lens-drawing.js';
 import { partFiles } from './lens-make.js';
 import { reportPdfBlob } from './lens-report.js';
@@ -156,7 +156,7 @@ installHooks({
   benchStyleShown: () => requestAnimationFrame(() => benchStyleShown()),
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
   playing: () => playing.size > 0, sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
-  fieldWorker, fwRequest, fwMismatch, modAsk,
+  fieldWorker, fwRequest, fwMismatch, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
 wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();

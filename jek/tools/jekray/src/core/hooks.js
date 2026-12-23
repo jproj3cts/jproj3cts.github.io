@@ -31,6 +31,8 @@ export const hooks = {
   cavExperimental: () => true,
   // the field worker, when the page has one
   fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwMismatch() {},
+  // a particle's scattering for the bench as it is now, asked of its own worker for a study: a promise of it kept, or null
+  scatterAsk: () => null,
   // the cloud: why a saving, forking or keeping action is not possible now ('' when it is), and the way to make it so (sign in, or subscribe)
   proWhy: () => '', proFix(what, kind) {},
   // a free account's tasters of that work (io/tasters.js): how many are left, spend one, and the card once spent

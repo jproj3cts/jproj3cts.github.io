@@ -1,5 +1,6 @@
 import { TEST_MODE, clamp } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
+import { STUDY, studyAnswer } from '../core/study.js';
 import { cdiv, cmul } from '../core/numeric.js';
 import { ATOM_ISO } from '../core/cells.js';
 import { num, project } from '../state/project.js';
@@ -372,8 +373,9 @@ export function loopSeeds(lkey) {
   if (!LS.busy) LS.last = lkey;
   if (LS.busy) { for (const S of Sys.servos) M.set(S.id, { S: flat(offOf(S)), notes: [] }); return M; }
   let R = LS.cache.get(lkey);
-  if (!R && canHere()) { R = loopRun(); keepLoop(lkey, R); }
-  if (!R) askLoop(lkey);
+  if (!R && STUDY.step && !LS.busy) R = studyAnswer('loop|' + lkey, () => { const o = loopRun(); keepLoop(lkey, o); return o; }, () => hooks.fwRequest('loop', 'loop', {}).then(o => { if (!o || !o.R) return undefined; keepLoop(lkey, o.R); LS.gen++; return o.R; })) || null;
+  else if (!R && canHere()) { R = loopRun(); keepLoop(lkey, R); }
+  if (!R && !STUDY.step) askLoop(lkey);
   for (const S of Sys.servos) {
     const Q = R && R.servos[S.id];
     // (a loop that could not be solved: its output is not worked out, and nor is anything it drives)

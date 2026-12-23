@@ -10,10 +10,11 @@ import { lastTrace, setZ, zOf } from '../engines/trace.js';
 import { W, requestRender, selection, stage } from './render.js';
 import { snapVal } from './pointer.js';
 import { allSweeps, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.js';
+import { scatterAheadStop } from './scatter.js';
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey,
-  metricKind, metricRaw, metricText, metricsFor, monteCarlo, plotGone, optimiseGen, scanGen, scanJob, scanValue, sensitivity, setScanJob
+  metricKind, metricRaw, metricText, metricsFor, monteCarlo, plotGone, optimiseGen, scanGen, scanJob, scanValue, sensitivityGen, setScanJob
 } from './optimise.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, sweepsPref } from './sweeps-window.js';
 import { getPath } from '../state/params.js';
@@ -268,6 +269,12 @@ export const nameInput = document.getElementById('projName');
 
 /* Drag and drop files onto the bench */
 
+/* a study under way on the page: stop once it is asked to end, halt a promise of that, so a wait for a worker ends with it */
+function studyJob(o) {
+  const me = Object.assign(o, { stop: false });
+  me.halt = new Promise(r => { me.end = () => { me.stop = true; scatterAheadStop(); r(); }; });
+  return me;
+}
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireTours() {
   document.getElementById('btnOpen').addEventListener('click', () => document.getElementById('fileJekray').click());
@@ -468,11 +475,24 @@ export function wireTours() {
       const target = getEl(targetSel.value), key = metricSel.value;
       if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
       checkpoint();
-      const S = sensitivity(vars, target, key);
-      changed(true);
-      keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss, key,
-        rows: S.rows.map(r => ({ part: r.el.name, path: r.path, lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
-      showSens();
+      running = true;
+      const of = studiesOf(), gen = sensitivityGen(vars, target, key, true);
+      const step = () => {
+        if (dlg.hidden || studiesOf() !== of) running = false;                // (the dock closed, or another bench opened)
+        if (!running) return;
+        const r = gen.next();
+        if (r.done) { running = false; finish(r.value); return; }
+        result.textContent = 'Reading ' + (r.value.i + 1) + ' of ' + r.value.n + '\u2026';
+        r.value.wait.then(step);
+      };
+      const finish = S => {
+        changed(true);
+        if (!S) { result.textContent = 'The bench was changed: run it again.'; return; }
+        keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss, key,
+          rows: S.rows.map(r => ({ part: r.el.name, path: r.path, lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
+        showSens();
+      };
+      step();
     });
     document.getElementById('tolRun').addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
@@ -557,7 +577,7 @@ export function wireTours() {
       termsBox.replaceChildren(termRow(0)); relabel();
       result.textContent = ''; table.hidden = true; plotGone(scanCv);
     };
-    const stop = () => { if (job) job.stop = true; };
+    const stop = () => { if (job) job.end(); };
     dlg.addEventListener('close', stop);
     stopBtn.addEventListener('click', stop);
     const f = v => +(+v).toPrecision(6);
@@ -570,8 +590,8 @@ export function wireTours() {
       if (terms.some(q => !q.target || !q.key)) { result.textContent = 'Every goal needs something to measure.'; return; }
       if (terms.some(q => q.goal === 'match' && !isFinite(q.targetVal))) { result.textContent = 'Give each Match goal a target value.'; return; }
       checkpoint();
-      const me = job = { stop: false }, of = studiesOf();
-      const gen = optimiseGen(vars, terms, { stop: () => me.stop || studiesOf() !== of });
+      const me = job = studyJob({}), of = studiesOf();
+      const gen = optimiseGen(vars, terms, { wait: true, stop: () => me.stop || studiesOf() !== of });
       runBtn.disabled = true; stopBtn.hidden = false; table.hidden = true;
       const finish = r => {
         job = null; runBtn.disabled = false; stopBtn.hidden = true;
@@ -595,10 +615,10 @@ export function wireTours() {
       const step = () => {
         const until = performance.now() + 60;
         let r;
-        do r = gen.next(); while (!r.done && performance.now() < until);
+        do r = gen.next(); while (!r.done && !r.value.wait && performance.now() < until);
         if (r.done) return finish(r.value);
         result.textContent = 'Searching: ' + r.value.evals + ' of about ' + r.value.budget + ' traces, best merit ' + f(r.value.best) + '\u2026';
-        setTimeout(step, 0);
+        if (r.value.wait) Promise.race([r.value.wait, me.halt]).then(step); else setTimeout(step, 0);
       };
       result.textContent = 'Searching\u2026';
       setTimeout(step, 20);
@@ -612,7 +632,7 @@ export function wireTours() {
     const runBtn = document.getElementById('scanRun'), stopBtn = document.getElementById('scanStop');
     // a scan under way: Stop ends it with what it has read; closing the dock, or its list filled afresh, drops it
     const ended = () => { setScanJob(null); runBtn.disabled = false; stopBtn.hidden = true; };
-    stopBtn.addEventListener('click', () => { if (scanJob) scanJob.stop = true; });
+    stopBtn.addEventListener('click', () => { if (scanJob) scanJob.end(); });
     document.getElementById('sweepsDock').addEventListener('close', ended);
     cv.after(plotSaveRow(cv, true));
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
@@ -676,7 +696,7 @@ export function wireTours() {
       const start = getPath(el, path);
       if (scanJob) return;
       const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);
-      const me = setScanJob({ i: 0, n, stop: false, of: studiesOf() }), gen = scanGen(el, path, target, key, n, 40);
+      const me = setScanJob(studyJob({ i: 0, n, of: studiesOf() })), gen = scanGen(el, path, target, key, n, 40);
       runBtn.disabled = true; stopBtn.hidden = false;
       const finish = ({ pts, moved }) => {
         ended();
@@ -694,7 +714,8 @@ export function wireTours() {
         if (r.done) return finish(r.value);
         me.i = r.value.i; had = r.value.pts;
         result.textContent = 'Scanning: ' + me.i + ' of ' + n + ' steps\u2026';
-        setTimeout(step, 0);
+        // (a step's answer still being worked out by a worker: waited for)
+        if (r.value.wait) Promise.race([r.value.wait, me.halt]).then(step); else setTimeout(step, 0);
       };
       result.textContent = 'Scanning\u2026';
       setTimeout(step, 0);

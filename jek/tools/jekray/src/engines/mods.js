@@ -1,5 +1,6 @@
 import { IN_WORKER, TEST_MODE, clamp } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
+import { STUDY } from '../core/study.js';
 import { packText } from '../core/format.js';
 import { MODS, MOD_COLOURS, modNames, modText } from '../core/modulators.js';
 import { allParts, num, project } from '../state/project.js';
@@ -303,5 +304,7 @@ export function modResult(el, fn, args, key, transfer) {
       .finally(() => { MODS.waiting.delete(k); MODS.rev++; if (!TEST_MODE) { setLastTraceKey(null); hooks.requestRender(); hooks.renderPanel(); } });
     MODS.waiting.set(k, P);
   }
+  // (a study's step without it is not read: waited for where it can be; its code runs nowhere but its sandbox)
+  if (STUDY.step) STUDY.step.owing.set('mod|' + k, MODS.waiting.get(k));
   return null;
 }

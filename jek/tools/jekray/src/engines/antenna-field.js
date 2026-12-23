@@ -9,6 +9,7 @@ import { hornPattern } from '../core/horns.js';
 import { beamAt } from '../core/beams-hom.js';
 import { lastTrace, paraxial, setLastTraceKey, traceScene } from './trace.js';
 import { rfCoupling } from './fibre-face.js';
+import { rfSweep } from './rf-sweep.js';
 import { popRun, segW } from './beam-tree.js';
 import { popInside, popPower, popRadii, qdht } from './field.js';
 import { fieldComps, popStats2 } from './field2d.js';
@@ -331,6 +332,7 @@ export function antennaJob(el, what) {
   if (what === 'ref') return onAxisRef(el);
   if (what === 'tol') return lensTolerance(el);
   if (what === 'scan') return steerScan(el);
+  if (what === 'band') return rfSweep(el);           // (a receiving horn's frequency sweep, a field a point)
   return null;
 }
 export const antCache = new Map();

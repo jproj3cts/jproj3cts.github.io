@@ -144,3 +144,21 @@ SP-40 (all but F22E F25E), SP-41 (C24D F21E), SP-43 (C24D), SP-44 (I22D), SP-53 
 | SP-96 | Bench 1 empty for over 10 s under the 3D help, after a second bench was added while 3D was opening | I22D |
 | SP-97 | Optics designer: a centre thickness thinner than the edge allows is taken with no word beside the table | F25E |
 | SP-98 | The levitated example is titled "in air" and described "in vacuum" | F21E |
+
+# The laptop, J23E and J24E, 23 Dec 2026 (reported; not yet checked)
+Seen again: SP-80 (J23E, Fabry-Perot and Fox-Li), SP-81 (J24E: 4.641 kW/cm² where about 0.01 is right), SP-82, SP-44, SP-24, SP-63, SP-40, SP-6, SP-98, SP-92, SP-13.
+
+| | Reported | By |
+|---|---|---|
+| SP-100 | PDH lock: after Undo the page is held for up to 13 s, nothing shows the click was taken; every change there holds it for 4 to 6.6 s; working the lock out took 20 to 50 s with no time left | J23E |
+| SP-101 | Fox-Li: finesse 62830, linewidth 6 kHz, build-up 40000 are of the coatings alone, beside a loss of 31.39% a round trip (finesse about 17), unsaid | J23E |
+| SP-102 | PDH: "the strongest line" is given to a mode with 0.100% of the light; the one with 99.6% is second | J23E |
+| SP-103 | PDH: the servo says "Loop: Solved" with the cavity 262.6 MHz off resonance and not locked | J23E |
+| SP-104 | "Steps are skipped and the cycle keeps its time", while the steps play one after another at a tenth of the speed | J23E |
+| SP-105 | Levitated nanoparticle in Gaussian beams: the envelope opens straight from the f = 2 mm lens with no waist | J24E |
+| SP-106 | A fibre's mode field diameter reads 6.307 µm at 1550 nm (8.2 µm core, NA 0.14: about 9.2 expected); 6.307 is its value at 633 nm | J24E |
+| SP-107 | The coupling into Launch B jumps between 70.6 and 90.0% from step to step of the sweep, after the full render too | J24E |
+| SP-108 | Time left: 10 min 20 s, 11 min 50 s, 6 min 30 s, 7 min 50 s, 5 min 30 s; "about 10 s" that took 20 | J24E |
+| SP-109 | A particle zoomed in to a 5 µm scale does not move with a drag of 1.7 µm, unsaid | J24E |
+| SP-110 | The nanorod example's particle is a sphere, unsaid; its close-up's caption lies under the parts rail | J24E |
+| SP-111 | A wavelength sweep's Position reads 780.24 all the way from 780.2432 to 780.2443 nm | J24E |

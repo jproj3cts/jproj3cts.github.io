@@ -14,6 +14,7 @@ import {
 import { detectorReading, fibreCoupling } from '../engines/fibre-face.js';
 import { ccdRead } from '../engines/ccd.js';
 import { syncPanel } from './panel.js';
+import { h } from './dom.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
 import { blockedPct, diffraction, strehlOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
@@ -336,6 +337,7 @@ export function optimiseMany(vars, terms, opts) {
 /* how the best merit fell, trace by trace */
 export function drawConvergence(cv, hist) {
   const { w, hgt, dpr } = plotSize(cv, () => drawConvergence(cv, hist));
+  cv._pick = null;                                                             // (a scan's, drawn here before)
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
   const ys = hist.filter(isFinite);
   plotCsv(cv, 'optimiser merit', ['trace', 'best_merit'], () => hist.map((m, i) => [i, m]));
@@ -374,8 +376,24 @@ function plotSize(cv, draw) {
   }
   return { w, hgt, dpr };
 }
-export function drawScan(cv, scan, key, best, opts = {}) {
+/* a scanned value to as many figures as its steps need (a mirror stepped by nanometres at 50 mm) */
+export function scanValue(v, pts) {
+  const span = Math.abs(pts[pts.length - 1].v - pts[0].v) / (pts.length - 1) || 1;
+  return String(+v.toPrecision(clamp(Math.ceil(Math.log10(Math.max(Math.abs(v), span) / span)) + 2, 3, 15)));
+}
+/* the line under a scan's plot: the setting and the reading at the step nearest the pointer, as the designers' plots
+   have it (linePlot in ui/lens-analyses.js); cv._pick, left by each draw, finds the step and draws the line at it */
+function plotPointer(cv) {
+  if (cv._read) return;
+  cv._read = h('div', { class: 'rt-lread mono', 'aria-live': 'off' }, '\u00a0');
+  cv.after(cv._read);
+  cv.addEventListener('pointermove', e => { if (cv._pick) cv._read.textContent = cv._pick(e.clientX - cv.getBoundingClientRect().left); });
+  cv.addEventListener('pointerleave', () => { cv._read.textContent = '\u00a0'; if (cv._pick) cv._pick(null); });
+}
+export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
+  plotPointer(cv);
   const { w, hgt, dpr } = plotSize(cv, () => drawScan(cv, scan, key, best, opts));
+  cv._pick = null;
   const c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, w, hgt);
@@ -400,7 +418,15 @@ export function drawScan(cv, scan, key, best, opts = {}) {
   c.setLineDash([3, 3]);
   c.beginPath(); c.moveTo(X(best), A.t); c.lineTo(X(best), A.t + A.h); c.stroke();
   c.setLineDash([]);
+  if (hover) { c.strokeStyle = inkA(0.35); c.beginPath(); c.moveTo(X(hover.v), A.t); c.lineTo(X(hover.v), A.t + A.h); c.stroke(); }
   drawAxes(c, A, [v0, v1], [y0, y1], sx, sy);
+  cv._area = A;
+  cv._pick = px => {
+    if (px === null) { drawScan(cv, scan, key, best, opts); return ''; }
+    const v = v0 + (px - A.l) / A.w * (v1 - v0), q = pts.reduce((a, b) => Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a);
+    drawScan(cv, scan, key, best, opts, q);
+    return sx.title + ' ' + scanValue(q.v, scan) + ' \u00b7 ' + sy.title + ' ' + metricText(key, q.raw);
+  };
 }
 
 /* ---------- A scan: one swept setting stepped through its range ---------- */

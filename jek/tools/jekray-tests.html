@@ -3942,6 +3942,34 @@ const TESTS = [
     },
   },
   {
+    name: 'Pointed at, the Scan plot gives the setting and the reading at the step nearest the pointer, and no more once left',
+    why: 'to read two neighbouring fringes off the curve without another scan round each; the readout is the designers\u2019 plots\u2019',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), said = () => d.getElementById('scanResult').textContent;
+      J.load(bench('swpoint', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: 1, max: 1.4, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      d.getElementById('btnScan').click(); await wait(30);
+      d.getElementById('scanMetric').value = 'rms';
+      d.getElementById('scanN').value = '5';
+      d.getElementById('scanRun').click();
+      for (let i = 0; i < 200 && !/5 steps of/.test(said()); i++) await wait(20);
+      const cv = d.getElementById('scanPlot'), read = cv.parentElement.querySelector('.rt-lread'), A = cv._area;
+      const at = f => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new W.PointerEvent('pointermove', { clientX: r.left + A.l + f * A.w, clientY: r.top + A.t + A.h / 2, bubbles: true })); return read.textContent; };
+      const a = at(0.27), b = at(0.73), end = at(1.2);
+      const pts = J.scan('Lens', 'x', 'Screen', 'rms', 5), um = t => parseFloat((/RMS spot ([\d.]+) \u00b5m/.exec(t) || [])[1]);
+      const reads = [[a, '1.1', 1], [b, '1.3', 3], [end, '1.4', 4]].every(([t, v, i]) => t.startsWith('Lens: x ' + v + ' ') && Math.abs(um(t) / (1000 * pts[i].raw) - 1) < 1e-3) && a !== b;
+      cv.dispatchEvent(new W.PointerEvent('pointerleave', {}));
+      const gone = !read.textContent.trim();
+      d.getElementById('sweepsClose').click();
+      const ok = reads && gone;
+      if (!ok) console.log('scan pointer', { a, b, end, pts, gone, s: said() });
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',

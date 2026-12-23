@@ -13,7 +13,7 @@ import { allSweeps, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.j
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey,
-  metricKind, metricRaw, metricText, metricsFor, monteCarlo, optimiseGen, scanSweep, sensitivity
+  metricKind, metricRaw, metricText, metricsFor, monteCarlo, optimiseGen, scanSweep, scanValue, sensitivity
 } from './optimise.js';
 import { SW_FILL, SW_GATE, openSweeps } from './sweeps-window.js';
 import { getPath } from '../state/params.js';
@@ -607,8 +607,7 @@ export function wireTours() {
       drawScan(cv, pts, key, start, { name: 'scan', x: name });
       if (!good.length) { result.textContent = 'Nothing read there at any step.'; return; }
       const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
-      // a value to as many figures as its step needs (a mirror stepped by nanometres at 50 mm)
-      const span = Math.abs(pts[pts.length - 1].v - pts[0].v) / (pts.length - 1) || 1, at = v => String(+v.toPrecision(clamp(Math.ceil(Math.log10(Math.max(Math.abs(v), span) / span)) + 2, 3, 15)));
+      const at = v => scanValue(v, pts);
       result.textContent = n + ' steps of ' + name + '. ' + (m.label || key) + ' on ' + target.name + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
         metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '. The dashed line is where it is set now.';
     });

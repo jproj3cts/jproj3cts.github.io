@@ -11,7 +11,7 @@ export const AREAS = {
   build: {
     what: 'the build, the module rules and the committed page',
     src: ['build.mjs', 'news.mjs', 'src/ui/news-data.js', 'thumbs.mjs', 'src/main.js', 'src/worker-main.js', 'src/worker/', 'src/page/', '../jekray.html', '../jekray-dev.html', 'package.json', 'docs.mjs'],
-    node: ['build.test.mjs'],
+    node: ['build.test.mjs', 'dom-null.test.mjs'],
     browser: [],
   },
   bench: {
@@ -131,7 +131,7 @@ export function areasOf(files) {
 /* the Node test files and browser groups for a set of areas (all of them for null), plus test files named outright */
 export function planFor(areas, nodeFiles, extraNode) {
   if (!areas) return { node: nodeFiles.slice(), browser: null, full: true };
-  const node = new Set(['build.test.mjs', ...(extraNode || [])]), browser = new Set();
+  const node = new Set(['build.test.mjs', 'dom-null.test.mjs', ...(extraNode || [])]), browser = new Set();
   for (const k of areas) {
     const a = AREAS[k]; if (!a) throw new Error('no test area called ' + k + '; the areas are ' + Object.keys(AREAS).join(', '));
     for (const n of a.node) { if (n === '*') return { node: nodeFiles.slice(), browser: null, full: true }; for (const f of nodeFiles) if (f === n || (n.endsWith('-') && f.startsWith(n))) node.add(f); }

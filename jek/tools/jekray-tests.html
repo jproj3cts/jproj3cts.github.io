@@ -7240,7 +7240,7 @@ const TESTS = [
       const frame = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
       rigDoc().getElementById('btnExercises').click(); await frame();
       const dlg = rigDoc().getElementById('exDialog'), lists = dlg ? dlg.querySelectorAll('.rt-exlist') : [];
-      const ok = J.challenges().length === 0 && lists.length === 1 && lists[0].children.length === J.exercises().length && !dlg.querySelector('#exChallenges') && !dlg.querySelector('.rt-chlist');
+      const ok = J.challenges().length === 0 && lists.length === 1 && lists[0].children.length === J.exercises().length && !dlg.querySelector('#exChallenges') && !dlg.querySelector('.rt-chlist') && !/null|undefined|false/.test(dlg.textContent);
       if (dlg) dlg.close();
       if (!ok) console.log('exercises dialog', { lists: lists.length, challenges: J.challenges() });
       return ok ? 1 : 0;

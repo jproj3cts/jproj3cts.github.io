@@ -23,7 +23,8 @@ export const CUBE = {
   zHalf: el => el.size / 2,
   zSquare: true,
   guide: {
-    what: 'A beam-splitter cube: non-polarising ("npbs", reflect %) or polarising ("pbs", reflectS/reflectP %).',
+    what: 'A beam-splitter cube: non-polarising or polarising.',
+    how: '"npbs" takes reflect (%), "pbs" reflectS and reflectP (%).',
     angle: 'turns its internal diagonal. At 0 the diagonal runs like "/": light travelling +x reflects to +y, travelling −x reflects to −y, and it transmits straight on. At 90 the diagonal is "\\": +x reflects to −y.',
     fields: { size: 'mm edge length.', mode: '"npbs" or "pbs".', reflect: '% reflected, for "npbs".', reflectS: '% of s reflected, for "pbs".', reflectP: '% of p reflected, for "pbs".',
     material: 'e.g. {"glass": "N-BK7"}.', coat: 'coating on its outer faces (see Coatings).' },

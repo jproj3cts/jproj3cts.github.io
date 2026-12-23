@@ -27,7 +27,7 @@ A module is a `.jekpack` file, installed as any [part pack](/jek/docs/jekray/par
 
 A module installs only when it is **signed and unchanged**: signed with its maker's JEKray account (shown as **✓ Signed by the JEKray account ‘*name*’**) or a verified organisation's (**✓ Verified: *organisation* (*domain*)**), unchanged since, and not revoked. A signature says which account made it, not who is behind that account: install a module only from a maker you trust. An unsigned module, or one changed after it was signed, is refused, from a file, a link or a bench, before any of its code runs. JEKray also checks that it has not been revoked, so a module installs only when you are online. A module installed before signing began keeps working, labelled **Unverified**; one that is revoked is turned off. See [Signed, Verified, Unverified and Revoked](/jek/docs/jekray/part-packs/#signed-verified-unverified-and-revoked).
 
-Before it is installed, you see who made it, what it defines, its size and where it came from. To list what it defines, its code is run once in the sandbox. Its parts then appear under **+ Add part › Packs**, and its readouts as a **Modules** tab on screens and a section on detectors.
+Before it is installed, you see who made it, what it defines, its size and where it came from. To list what it defines, its code is run once in the sandbox. Its parts then appear under **+ Add › Packs**, and its readouts as a **Modules** tab on screens and a section on detectors.
 
 ### Benches carry their modules
 

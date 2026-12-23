@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createBuild } from '../shared/build.mjs';
 import { NEWS_ALL, NEWS_RECENT } from './news.mjs';
 export { stripModule } from '../shared/build.mjs';
-export { declared, parse, isScope, scopesOf, moduleRefs, loadTimeReads } from '../shared/lint.mjs';
+export { declared, parse, isScope, scopesOf, moduleRefs, loadTimeReads, undefinedNames } from '../shared/lint.mjs';
 
 const HERE = import.meta.dirname;
 const read = f => fs.readFileSync(path.join(HERE, f), 'utf8');

@@ -128,6 +128,58 @@ export function kapIn(s, y) {
   }
   return k;
 }
+/* The tightest radius a face of conic k can have and still reach out to semi (y0: its middle's offset along the parent
+   curve): a sphere's half its width across; a paraboloid or hyperboloid (k of -1 or less) reaches any width */
+export const tightestRadius = (semi, k, y0) => (1 + (k || 0) > 0 ? (semi + Math.abs(y0 || 0)) * Math.sqrt(1 + (k || 0)) : 0);
+/* A part's curved faces (a lens's, a mirror's, a curved screen's), each { i, R, k, y0, semi } with the clear radius it has to
+   reach, and how much too tight each is: 1 a face that just reaches its edge (a ball), more one that cannot be made */
+export function curvedFaces(el) {
+  if (el.type === 'lens') return el.surfaces.map((s, i) => ({ i, R: s.R, k: s.k || 0, y0: 0, semi: s.semi || el.diameter / 2 }));
+  if (el.type === 'mirror' && !el.retro) return [{ i: 0, R: el.R, k: el.k || 0, y0: Math.abs(el.offset || 0), semi: el.length / 2 }];
+  return el.type === 'screen' ? [{ i: 0, R: el.R, k: 0, y0: 0, semi: el.length / 2 }] : [];
+}
+export const faceTight = f => (f.R ? tightestRadius(f.semi, f.k, f.y0) / Math.abs(f.R) : 0);
+const REACH_PATH = { lens: /^(diameter|surfaces\.\d+\.(R|k|semi))$/, mirror: /^(length|R|k|offset)$/, screen: /^(length|R)$/ };
+/* what a setting asked to be v is held to so that no face is left too tight to reach its own edge ({ v, face }), or null where v
+   may be had: a radius no tighter, a conic, a width, a clear radius and an offset no more than the face reaches. A face too
+   tight already (from a file) may be brought nearer, never made worse */
+export function reachHeld(el, path, v) {
+  if (!REACH_PATH[el.type] || !REACH_PATH[el.type].test(path)) return null;
+  const at = path.split('.'), q = at[at.length - 1], was = curvedFaces(el);
+  const next = was.map(f => {
+    if (at.length === 3 && +at[1] !== f.i) return f;
+    if (q === 'R') return Object.assign({}, f, { R: v });
+    if (q === 'k') return Object.assign({}, f, { k: v || 0 });
+    if (q === 'offset') return Object.assign({}, f, { y0: Math.abs(v || 0) });
+    return Object.assign({}, f, { semi: q === 'semi' ? v || el.diameter / 2 : v / 2 });       // (a new diameter is every face's)
+  });
+  let held = null, face = null;
+  next.forEach((f, j) => {
+    const t = faceTight(f);
+    if (t <= 1 + 1e-9 || t <= faceTight(was[j]) * (1 + 1e-9)) return;
+    const reach = f.k > -1 ? Math.abs(f.R) / Math.sqrt(1 + f.k) : Infinity, o = was[j];
+    const to = q === 'R' ? Math.sign(v) * tightestRadius(f.semi, f.k, f.y0) : q === 'k' ? Math.max(o.k, (f.R / (f.semi + f.y0)) ** 2 - 1)
+      : q === 'offset' ? Math.sign(v) * Math.max(o.y0, reach - f.semi) : (q === 'semi' ? 1 : 2) * Math.max(o.semi, reach - f.y0);
+    if (held === null || Math.abs(to) < Math.abs(held)) { held = to; face = f; }
+  });
+  return held === null ? null : { v: held, face };
+}
+/* why a setting cannot be v (reachHeld), in words, or '' */
+const mm5 = v => String(+v.toPrecision(5));
+export function reachRefused(el, path, v) {
+  const h = reachHeld(el, path, v);
+  if (!h) return '';
+  const q = path.split('.').pop(), f = h.face, which = 'a face of radius ' + mm5(Math.abs(f.R)) + ' mm' + (f.k && q !== 'k' ? ' and conic ' + mm5(f.k) : '');
+  if (q === 'R') return 'A radius under ' + mm5(Math.abs(h.v)) + ' mm does not reach the edge of this face';
+  if (q === 'k') return 'With a conic over ' + mm5(h.v) + ', ' + which + ' does not reach its edge';
+  return (q === 'offset' ? 'Offset more than ' : q === 'semi' ? 'Past a clear radius of ' : 'Wider than ') + mm5(Math.abs(h.v)) + ' mm, ' + which + ' does not reach its edge';
+}
+/* a part's faces after a change that made one too tight, in words, or '' (several settings at once: a script's, the designer's) */
+export const faceMadeTight = (was, next) => { const W = was ? curvedFaces(was) : [], bad = curvedFaces(next).findIndex((f, j) => faceTight(f) > Math.max(1, W[j] ? faceTight(W[j]) : 0) * (1 + 1e-9)); return bad < 0 ? '' : tightWords(next, curvedFaces(next)[bad]); };
+/* the faces a part has that cannot be made, in words (a file may hold them: it is opened, and its part says so) */
+export const tightFaces = el => curvedFaces(el).filter(f => faceTight(f) > 1 + 1e-6).map(f => tightWords(el, f) + ' Light further out than the face reaches misses it.');
+const tightWords = (el, f) => (el.type === 'lens' ? 'Face ' + (f.i + 1) : 'Its face') + ' has a radius of ' + mm5(Math.abs(f.R))
+  + ' mm, which does not reach its edge, ' + mm5(f.semi) + ' mm from its middle' + (f.y0 ? ' (offset ' + mm5(f.y0) + ' mm)' : '') + ': it takes ' + mm5(tightestRadius(f.semi, f.k, f.y0)) + ' mm or more' + (f.k ? ' with its conic' : '') + '.';
 /* Build a traced surface description in an element's local frame */
 export function makeSurf(el, z, c, k, a2, A, semi, extra) {
   const s = Object.assign({ el, z, c, k, a2, A, semi, y0: 0 }, extra);

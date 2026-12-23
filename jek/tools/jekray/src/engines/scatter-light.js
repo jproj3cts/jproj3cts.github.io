@@ -11,6 +11,7 @@ import { getEl } from '../state/elements.js';
 import { PARTS } from '../parts/registry.js';
 import { lastTrace, polFrame, zOf } from './trace.js';
 import { hooks } from '../core/hooks.js';
+import { STUDY, studyAnswer } from '../core/study.js';
 import { beamFrame } from './phase-screen.js';
 import { scatCache, scatFind, scatModeNow, scatterNow, scatterPrep } from './scatter.js';
 import { beamFieldAt } from './fibre-face.js';
@@ -186,7 +187,10 @@ export function scatterLaunch(surfsBy) {
     if (hooks.scatHeld()) { st.state = 'held'; continue; }
     let c = scatFind(el.id, job.key, true) || scatCache.get(el.id);
     // (the trap is not worked out for the trace: the Trap tab, a script or particleTrapNow ask for it apart)
-    if (!(c && c.key === job.key) && scatModeNow() === "sync") { scatterNow(el, { trap: false }); c = scatCache.get(el.id); }
+    if (!(c && c.key === job.key) && STUDY.step) {
+      studyAnswer('scat|' + el.id + '|' + job.key, () => { scatterNow(el, { trap: false }); return true; }, () => hooks.scatterAsk(el));
+      c = scatFind(el.id, job.key, true) || scatCache.get(el.id);
+    } else if (!(c && c.key === job.key) && scatModeNow() === "sync") { scatterNow(el, { trap: false }); c = scatCache.get(el.id); }
     if (!c || !c.S || c.S.error || !c.S.far) { st.state = c && c.key === job.key ? 'dark' : 'wait'; continue; }
     st.S = c.S; st.state = c.key === job.key ? 'ok' : 'stale';
     const S = st.S, e0 = S.elPos || [el.x, el.y, zOf(el)];

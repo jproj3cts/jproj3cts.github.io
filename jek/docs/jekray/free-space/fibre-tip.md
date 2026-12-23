@@ -19,9 +19,11 @@ $$
 w = a\left(0.65 + \frac{1.619}{V^{3/2}} + \frac{2.879}{V^6}\right), \qquad V = \frac{2\pi a\,\mathrm{NA}}{\lambda}.
 $$
 
+A datasheet often gives the mode field diameter $$2w$$ instead. Type it in the panel's **Mode field diameter** and the NA follows, the core kept: for a given core one NA alone gives a mode that size. It is the diameter at the wavelength of the bench's first source, which the row's tip names. A diameter the core cannot hold is refused, with the least or the most it can.
+
 ### Light into the fibre
 
-The field arriving on the face is rebuilt from the Gaussian beams that reach it: each beam's $$q$$ in the plane and out of it, where it lands, its tilt and its optical path. Beams of one launch add as fields first. The tip then takes in the overlap of that field with its mode, for each polarisation:
+With Gaussian beams, the field arriving on the face is rebuilt from the beams that reach it: each beam's $$q$$ in the plane and out of it, where it lands, its tilt and its optical path. With the diffracted field, it is the field itself, propagated to the face, so an iris, a lens's aberration or a grating before the tip is in it as it is in the light. Beams of one launch add as fields first. The tip then takes in the overlap of that field with its mode, for each polarisation:
 
 $$
 \eta = \frac{\left\lvert\int E\, M^*\, \mathrm dA\right\rvert^2}{\int \lvert E\rvert^2\, \mathrm dA \int \lvert M\rvert^2\, \mathrm dA}.
@@ -36,6 +38,8 @@ $$
 The light taken in enters the fibre network with its own delay: its optical path, plus the path before its source's launch. Arrivals of one launch keep their own delays, so the network weighs them against each other by the laser's coherence (see [Fibre optics](/jek/docs/jekray/fibre/)).
 
 A tip needs a Gaussian source to couple from: a ray fan has no field to overlap.
+
+A multimode tip read from the diffracted field takes the field on its core to plane waves (its angular spectrum, a Fourier transform of the core's field) and keeps the share of them within its NA: the core and the cone together, as the field fills them. With Gaussian beams the two shares are worked out apart and multiplied, which is close for a beam that fills or under-fills the core.
 
 ### Light out of the fibre
 

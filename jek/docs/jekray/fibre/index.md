@@ -106,7 +106,7 @@ Two arms of an interferometer within the laser's coherence length interfere full
 
 ### Broadband light
 
-A broadband source (an LED, a superluminescent diode, an amplifier's spontaneous emission) is followed in spectral slices: 21 or more across $$\pm 3\sigma$$ of its Gaussian spectrum. There are enough that the narrowest filter in the network (a tunable filter, Bragg grating or WDM band) spans twelve, up to 801 slices. Each slice is itself a Gaussian line 1.5 slices wide, so a comb of them shows no false coherence revivals. Together they rebuild the source's spectrum, so filters and gratings shape it as they should, and an optical spectrum analyser shows the result.
+A broadband source (an LED, a superluminescent diode, an amplifier's spontaneous emission) is followed in spectral slices: 21 across $$\pm 3\sigma$$ of its Gaussian spectrum (an amplifier's emission in 25 across its band). Where a filter in the network (a tunable filter, Bragg grating or WDM band) is finer than that, the slices are uneven: 24 or more across each filter's width, or across each lobe of a grating's reflection, and wider by 3% from one to the next away from it, each carrying the power the source has in it. So the power through a filter is the sum over its own spectrum wherever it sits in the source's. At most 2400 slices are followed. Each slice is itself a Gaussian line 1.5 slices wide, so a comb of them shows no false coherence revivals. Together they rebuild the source's spectrum, so filters and gratings shape it as they should, and an optical spectrum analyser shows the result.
 
 ## Amplifiers
 
@@ -156,7 +156,7 @@ Light the network sends to a tip leaves it into free space as a source *split fr
 
 <div class="dx-warn" markdown="1">
 - Fibres and fibre tips are single-mode. Modes of a few-mode or multimode fibre are not followed.
-- Nonlinearity is self-phase modulation of pulses only. Four-wave mixing between channels, Brillouin and Raman scattering are not modelled.
+- Self-phase modulation is the only nonlinearity, and only for pulses. There is no Raman scattering, no Brillouin scattering and no four-wave mixing between channels, so a long fibre carrying a strong continuous beam passes it as a linear fibre would.
 - Loops are followed until what is left is negligible, so a ring of extremely high finesse takes many passes. Photonic chips are solved directly instead (see [Photonic chips](/jek/docs/jekray/chips/)).
 - An amplifier switched off is taken as dark: an unpumped erbium fibre or an unbiased semiconductor amplifier absorbs the signal strongly, and its loss is taken as total rather than worked out from its length.
 </div>

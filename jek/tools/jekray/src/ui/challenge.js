@@ -9,9 +9,9 @@ import { changed, fitView, toast } from './actions.js';
 import { metricRaw, optimiseMany } from './optimise.js';
 import { accountGate } from '../../../shared/ui/pro.js';
 import { EXERCISE_BENCHES } from '../core/exercise-benches.js';
-import { requestRender, sx, sy } from './render.js';
+import { requestRender, sx, sy, worldBox } from './render.js';
 import { openProjectData } from '../io/open.js';
-import { checkpoint, studyGuard } from './tabs.js';
+import { checkpoint } from './tabs.js';
 import { account, accountLoaded, accountsOn, api, signInRow } from '../../../shared/io/account.js';
 import { funnel, track } from '../../../shared/io/usage.js';
 
@@ -119,6 +119,7 @@ function exRead() {
   const ok = EX.ex.checks.map((c, i) => checkPasses(c, EX.values[i]));
   if (!EX.solved && ok.every(Boolean)) exSolvedNow();
   exBarReading(ok);
+  if (!EX.fitted) { EX.fitted = true; fitView(); }        // (the bench under the card, now it has its reading and is as tall as it starts)
 }
 // when a change is made (ui/tabs.js checkpoint): counted until solved
 export function exerciseStep() { if (EX && !EX.solved) EX.changes++; }
@@ -172,19 +173,30 @@ export function exerciseOptimise() { if (EX && EX.ex.optimiser) exOptimise(); }
 function exOptimise() {
   if (!accountGate('let the optimiser find an exercise\u2019s answer')) return;
   track('exercise', EX.ex.id + '.optimise');
-  // Exercise ranges belong to the search, never to the user's saved sweeps.
-  const exercise = EX, current = studyGuard(), vars = [], terms = [];
+  // one Undo step, as the bench's own optimiser is (counted as a change to the exercise there), taken before the
+  // search's ranges go on the parts so that Undo does not bring them back
+  checkpoint();
+  const vars = [], terms = [];
+  const keep = [];
   for (const [n, R] of Object.entries(EX.ex.optimiser)) {
     const e = project.elements.find(q => q.name === n);
-    for (const [k, [min, max]] of Object.entries(R)) vars.push([e, k, { min, max }]);
+    for (const [k, [lo, hi]] of Object.entries(R)) { keep.push([e, k, e.sweeps && e.sweeps[k]]); e.sweeps = Object.assign({}, e.sweeps, { [k]: { min: lo, max: hi } }); vars.push([e, k]); }
   }
+  // the ranges are the optimiser's for this search only: each part's sweeps put back as they were
+  const unkeep = () => { for (const [e, k, was] of keep) { if (was) e.sweeps[k] = was; else delete e.sweeps[k]; } };
   for (const c of EX.ex.checks.filter(q => !q.field)) terms.push({ target: project.elements.find(q => q.name === c.part), key: c.key, goal: c.op === 'above' ? 'max' : c.op === 'below' ? 'min' : 'match', targetVal: c.value, weight: 1 });
   toast('The optimiser is looking…');
   setTimeout(() => {
-    if (exercise !== EX || !current()) return;
-    try { if (optimiseMany(vars, terms, { beforeApply: checkpoint }).improved) changed(true); }
-    catch (err) { toast('The optimiser could not finish: ' + err.message, true); }
+    try { optimiseMany(vars, terms); } catch (err) { unkeep(); toast('The optimiser could not finish: ' + err.message, true); return; }
+    unkeep();
+    changed(true);
   }, 30);
+}
+
+/* the bar grown by a hint: the bench fitted again if it has come over a part that may be changed */
+function exClear() {
+  const bar = document.getElementById('exBar'), foot = bar.offsetTop + bar.offsetHeight;
+  if (project.elements.some(e => EX.ids[e.id] && onTab(e) && sy(worldBox(e).y1) < foot)) fitView();
 }
 
 /* the bar at the bench's top */
@@ -200,7 +212,7 @@ function exBar() {
   if (!EX.solved) {
     for (let i = 0; i < EX.hints; i++) body.push(h('p', { class: 'rt-exhint' }, h('b', null, 'Hint ' + (i + 1) + ': '), E.hints[i]));
     const acts = h('div', { class: 'rt-actions' });
-    if (EX.hints < E.hints.length) acts.append(h('button', { class: 'rt-btn', type: 'button', onclick: () => { EX.hints++; track('exercise', E.id + '.hint' + EX.hints); exBar(); } }, EX.hints ? 'Another hint' : 'Hint'));
+    if (EX.hints < E.hints.length) acts.append(h('button', { class: 'rt-btn', type: 'button', onclick: () => { EX.hints++; track('exercise', E.id + '.hint' + EX.hints); exBar(); exClear(); } }, EX.hints ? 'Another hint' : 'Hint'));
     else if (E.optimiser) acts.append(h('button', { class: 'rt-btn', type: 'button', title: 'The optimiser searches the settings you may change for the goal (it needs a free account)', onclick: exOptimise }, 'Let the optimiser find it'));
     acts.append(h('span', { class: 'rt-exmay' }, 'You can change ' + exAllowedText() + '.'));
     body.push(acts);
@@ -268,10 +280,10 @@ export function showExercises(from) {
     h('p', null, EXERCISES.length + ' short exercises on the bench, about two minutes each, from aiming a mirror to fixing a fibre’s polarisation. Each says what to reach, checks it as you go, and has two hints.' + (done ? ' Solved: ' + done + ' of ' + EXERCISES.length + '.' : '')),
     h('ol', { class: 'rt-exlist' }, ...EXERCISES.map(x => h('li', null, h('button', { type: 'button', class: 'rt-exitem' + (S[x.id] ? ' done' : ''), onclick: () => { dlg.close(); startExercise(x.id, 'help'); } },
       h('b', null, x.title, S[x.id] ? h('span', { class: 'rt-extick', title: 'Solved in ' + S[x.id].changes + ' changes' }, ' ✓') : null), h('small', null, x.teaches))))),
-    CHALLENGES.length ? h('h3', { id: 'exChallenges' }, 'Challenges') : null,
-    CHALLENGES.length ? h('p', null, 'Puzzles, newest first: no lesson, just a goal to reach.' + (CHALLENGES.some(x => S[x.id]) ? ' Solved: ' + CHALLENGES.filter(x => S[x.id]).length + ' of ' + CHALLENGES.length + '.' : '')) : null,
-    CHALLENGES.length ? chList : null,
-    accountsOn() && !account ? h('p', { class: 'note' }, 'Signed out, the ones you solve are kept in this browser; a free account keeps them in any.') : null,
+    ...(CHALLENGES.length ? [h('h3', { id: 'exChallenges' }, 'Challenges'),
+    h('p', null, 'Puzzles, newest first: no lesson, just a goal to reach.' + (CHALLENGES.some(x => S[x.id]) ? ' Solved: ' + CHALLENGES.filter(x => S[x.id]).length + ' of ' + CHALLENGES.length + '.' : '')),
+    chList] : []),
+    ...(accountsOn() && !account ? [h('p', { class: 'note' }, 'Signed out, the ones you solve are kept in this browser; a free account keeps them in any.')] : []),
     h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Close')));
   dlg.showModal();
   if (from === 'challenge') { const c = document.getElementById('exChallenges'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' }); }

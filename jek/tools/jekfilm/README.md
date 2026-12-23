@@ -11,10 +11,10 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
 - JEKfilm, JEKion and JEKray use the numerical helpers and data writers in `../shared/core/numeric.js` and `../shared/core/datafiles.js`.
 - JEKfilm and JEKray share the stack model, metal tables, polarisation and optimiser in `../shared/core/`
   (`coatings.js`, `metals.js`, `face-pol.js` and `coatdesign.js`).
-- The makers’ glass catalogues in `../shared/core/glass-catalog.js` and `../shared/core/glass-cat.js` supply additional substrates. `subOutOfRange` flags wavelengths beyond the fitted range.
+- The makers’ glass catalogues in `../shared/core/glass-catalog.js`, `glass-trans.js` (their measured transmission) and `glass-cat.js` supply additional substrates. `subOutOfRange` flags wavelengths beyond the fitted range.
 - JEKfilm builds and runs its suite without any sibling source. From the site root run
   `node .github/scripts/test-isolated.mjs jekfilm`. The shared runtime, callbacks, controls,
-  account gates, reporting and PDF writer live under `../shared/`. The designer supplies the
+  account gates, reporting, cloud saving, share links and PDF writer live under `../shared/`. The designer supplies the
   account and autosave actions in `src/io/film-account.js` and its button list in `src/io/usage-clicks.js`.
 - `../shared/core/film.js`: the file (`normFilm`: any input opens, no migrations), the substrates (JEKray's Sellmeier
   coefficients, copied; `.github/scripts/film-integration.test.mjs` checks them against JEKray), `filmSpec` (what coatdesign.js takes),

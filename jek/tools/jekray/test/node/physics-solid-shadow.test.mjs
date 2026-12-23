@@ -35,6 +35,19 @@ test('a solid over part of a Gaussian beam passes the share outside it, and only
   }
 });
 
+// (US-218: its readout counted the rays that ended on it, and said no light met it where a whole beam stopped)
+test('a solid\u2019s own reading is the share it stops, of a beam as of rays, and nothing where the light misses it', async () => {
+  const { engine } = await import('../../headless.mjs'), E = await engine(), { blockedPct } = await import('../../src/engines/pd-cavity.js');
+  const took = async (e, side, m, src = laser) => { const B = await bench([src, slab(e, side), det], m); B.trace(); return blockedPct(E.ST.project.elements.find(p => p.id === 'T')); };
+  const w = W0 * Math.hypot(1, 40 * 633e-6 / (Math.PI * W0 * W0));
+  for (const m of ['gauss', 'field']) {
+    near(await took(-20, 1, m), 100, 0.01, m + ': all of it');
+    near(await took(0.5, 1, m), 50 * (1 - erf(Math.SQRT2 * 0.5 / w)), 0.6, m + ': part of it');
+    near(await took(12, 1, m) || 0, 0, 1e-6, m + ': clear of it');
+  }
+  near(await took(-20, 1, 'rays', { ...laser, rays: 11, width: 2 }), 100, 1e-9, 'rays');
+});
+
 test('a solid\u2019s edge cuts the field as a knife edge does: the same light, the same fringes on a camera', async () => {
   const B1 = await bench([laser, slab(0.4, 1), cam]); B1.trace(); const A = B1.ccd('C', { frame: true });
   let best = null;
@@ -65,7 +78,7 @@ test('a solid across a beam\u2019s middle no longer ends the beam: a fan\u2019s 
   // three fans split from one laser (a segmented pupil): a bar on one takes its share, and the beam goes on
   const three = [fan(0, -12), fan(1, 0), fan(2, 12)], open3 = await run(three), cut3 = await run([...three, bar(12)]);
   assert.ok(cut3.t.beams >= open3.t.beams);
-  near(cut3.c.mw / open3.c.mw, 1 - (1 - (await run([fan(0, 0), bar(0)])).c.mw / open.c.mw) / 3, 0.03, 'about a third of one fan\u2019s loss');
+  near(cut3.c.mw / open3.c.mw, 1 - (1 - (await run([fan(0, 12), bar(12)])).c.mw / (await run([fan(0, 12)])).c.mw) / 3, 0.01, 'a third of that fan\u2019s loss');
   // clear of every beam: nothing changes
   const clear = await run([fan(0, 0), bar(30)]);
   near(clear.c.mw, open.c.mw, 1e-3 * open.c.mw, 'a solid clear of the light');

@@ -1,6 +1,7 @@
 import { IN_WORKER, TEST_MODE } from '../../../shared/core/runtime.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { hooks } from '../core/hooks.js';
+import { STUDY } from '../core/study.js';
 import { packText } from '../core/format.js';
 import { MODS, MOD_COLOURS, modNames, modText } from '../core/modulators.js';
 import { num } from '../core/maths.js';
@@ -142,6 +143,11 @@ export function modMaskFns(el) {
     if (!byNm.has(nm)) byNm.set(nm, modTable(el, nm));
     const T = byNm.get(nm);
     return T ? modTableAt(T, N, R, u, v) : [0, 0];
+  };
+  fn.round = lam => {                                       // (squares of samples are round only where they are all alike)
+    const T = byNm.get(Math.round(lam * 1e12) / 1e6) || (fn(0, 0, lam), byNm.get(Math.round(lam * 1e12) / 1e6));
+    if (T) for (let q = 2; q < T.length; q++) if (Math.abs(T[q] - T[q & 1]) > 1e-9) return false;
+    return true;
   };
   fn.cell = N > 1 ? 2 * R / (N - 1) : 0;                   // its samples' spacing (see maskMeanSlope)
   const out = { fn, err: modStatus(el) || null };
@@ -305,5 +311,7 @@ export function modResult(el, fn, args, key, transfer) {
       .finally(() => { MODS.waiting.delete(k); MODS.rev++; if (!TEST_MODE) { setLastTraceKey(null); hooks.requestRender(); hooks.renderPanel(); } });
     MODS.waiting.set(k, P);
   }
+  // (a study's step without it is not read: waited for where it can be; its code runs nowhere but its sandbox)
+  if (STUDY.step) STUDY.step.owing.set('mod|' + k, MODS.waiting.get(k));
   return null;
 }

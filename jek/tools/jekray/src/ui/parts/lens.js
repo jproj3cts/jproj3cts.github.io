@@ -1,22 +1,21 @@
 import { orderRow } from '../../io/order.js';
 import { glassKey } from '../../core/glass.js';
-import { deg } from '../../core/maths.js';
 import { project } from '../../state/project.js';
-import { lensStacks, lensSurfaces, sagFn } from '../../core/geometry.js';
+import { curvedFaces, faceTight, lensStacks, lensSurfaces, sagFn } from '../../core/geometry.js';
 import { elementSurfaces } from '../../core/stl.js';
-import { frame } from '../../core/mask.js';
+import { facesCross, frame, toLocal } from '../../core/mask.js';
 import { ctx, drawMount, getCss, lightLayer, pathLocal, selInk, surfPoints } from '../render.js';
 import { bindSync, fid, numInput, panel, param, paramCell, selectBox, selectField, setFid } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
-import { paraxial } from '../../engines/trace.js';
-import { coatingRows, coatingSelect, mountSection, rfLensPatternSection } from '../panels.js';
+import { lastTrace, paraxial } from '../../engines/trace.js';
+import { absorbRow, coatingRows, coatingSelect, mountSection, rfLensPatternSection } from '../panels.js';
 import { RF_MAT } from '../../core/rf.js';
 import { clipNote } from '../heavy.js';
 import {
   askForGlass, askForMaterial, flipLens, glassNote, materialOptions, pickMaterial, removeSweeps, unknownGlass,
   unknownGlassNote
 } from '../plots.js';
-import { changed, toast } from '../actions.js';
+import { changed } from '../actions.js';
 import { FF_KEYS, ffLabel } from '../../core/freeform.js';
 import { DP_N, dpLabel, normOrder } from '../../core/diffractive.js';
 import { GR_N, grLabel } from '../../core/gradient.js';
@@ -24,6 +23,7 @@ import { checkpoint } from '../tabs.js';
 import { asmOf } from '../../core/assembly.js';
 import { makeAssembly } from '../assembly.js';
 import { openDesign } from '../../io/designs.js';
+import { deg } from '../../core/maths.js';
 
 /* Lens on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/lens.js */
 
@@ -94,7 +94,8 @@ function glassSelect(el, i, bare) {
   return bare ? selectBox(opts, get, set, { aria: bare }) : selectField('Glass', opts, get, set);
 }
 /* its focal length, typed: every face's radius scaled by one factor (found by the secant method on the paraxial EFL,
-   thickness kept), so the lens keeps its form; a flat face stays flat */
+   thickness kept), so the lens keeps its form (with a focal length of
+   the other sign, turned inside out: convex faces concave); a flat face stays flat */
 export function setLensFocal(el, f, nm) {
   // the lens scaled in power by 1/k, keeping its form: each radius times k, an aspheric term A(2j+4) over k^(2j+3), a
   // diffractive phase term (ρ^(2j+2)) over k^(2j+1); its thickness, conics and glass stay
@@ -107,10 +108,13 @@ export function setLensFocal(el, f, nm) {
   });
   const efl = k => { put(k); return paraxial(el, nm).efl; };
   if (!(isFinite(f) && f !== 0) || !lensScalable(el)) return false;
-  let k0 = 1, f0 = efl(1), k1 = f / f0, f1 = efl(k1);
+  // (a focal length of the other sign: every face turned the other way, its curve and its terms with it)
+  let k0 = 1, f0 = efl(1), turned = 1;
+  if (f0 * f < 0) { turned = k0 = -1; f0 = efl(-1); if (!(f0 * f > 0)) { put(1); return false; } }
+  let k1 = k0 * f / f0, f1 = efl(k1);
   for (let it = 0; it < 30 && isFinite(f1) && Math.abs(f1 - f) > 1e-9 * Math.abs(f); it++) {
     const k2 = k1 + (f - f1) * (k1 - k0) / ((f1 - f0) || 1e-30);
-    if (!isFinite(k2) || k2 <= 0) break;
+    if (!isFinite(k2) || k2 * turned <= 0) break;
     k0 = k1; f0 = f1; k1 = k2; f1 = efl(k1);
   }
   if (!isFinite(f1) || Math.abs(f1 - f) > 1e-4 * Math.abs(f)) { put(1); return false; }
@@ -126,12 +130,44 @@ const lensNm = () => { const s0 = project.elements.find(e => e.type === 'source'
 function focalRow(el) {
   const id = 'rtf' + (setFid(fid + 1)), nm = lensNm();
   const inp = numInput(id, () => { const v = paraxial(el, nm).efl; return isFinite(v) ? +v.toPrecision(6) : ''; }, v => {
-    if (!setLensFocal(el, v, nm)) toast('That focal length cannot be reached by scaling its faces');
-  }, { commit: true, placeholder: 'none' });
-  return h('div', { class: 'rt-f wide', title: 'Its effective focal length at ' + nm + ' nm (the bench\u2019s first source). Type one to have it: every face\u2019s radius (with its aspheric and diffractive terms) is scaled together, so it keeps its form; its thickness stays.' },
+    const tight = curvedFaces(el).map(faceTight), keep = JSON.stringify(el.surfaces);
+    const G0 = el.gaps.slice(), was = paraxial(el, nm).efl;
+    if (!setLensFocal(el, v, nm)) return 'That focal length cannot be reached by scaling its faces';
+    // (a diverging lens made to converge is thick at its middle, thin at its edge: made thicker where its faces would cross)
+    if (was * v < 0) for (let i = 0, x; i < 12 && (x = facesCross(el, elementSurfaces(el))); i++) { el.gaps[x[0]] = +(el.gaps[x[0]] - x[1] + 1.5).toFixed(2); if (!setLensFocal(el, v, nm)) break; }
+    // (nor by faces scaled too tight to reach its edge: the lens as it was)
+    if (curvedFaces(el).some((f, j) => faceTight(f) > Math.max(1, tight[j]) * (1 + 1e-9))) {
+      JSON.parse(keep).forEach((q, j) => Object.assign(el.surfaces[j], q)); el.gaps = G0;
+      return 'That focal length needs faces too curved to reach the lens\u2019s edge';
+    }
+  }, { commit: true, placeholder: 'none', near: true });
+  return h('div', { class: 'rt-f wide', title: 'Its effective focal length at ' + nm + ' nm (the bench\u2019s first source). Type one to have it: every face\u2019s radius (with its aspheric and diffractive terms) is scaled together, so it keeps its form (a negative one turns convex faces concave); its thickness stays, unless its faces would cross once turned to converge.' },
     h('label', { for: id }, 'Focal length (mm)'), inp);
 }
-/* the lens to scale, in its own frame (light from the left): each glass tinted, each face's outline (a coated face in
+/* which way the strongest light reaching a lens goes through it as traced: 1 by its first face, -1 by its last (the lens
+   turned round), 0 when none reaches it. Read where the light first meets the lens, not from its own legs in the glass */
+export function lightWay(el) {
+  const f = frame(el), ss = lensSurfaces(el), a = el.diameter / 2 + 1e-6, B = lastTrace.beams || [];
+  if (!ss.length) return 0;
+  const z = ss.map(s => s.z), x0 = Math.min(...z), x1 = Math.max(...z), mid = (x0 + x1) / 2;
+  let way = 0, top = 0;
+  const take = (dx, dy, P) => { const u = dx * f.c + dy * f.s; if (P > top && Math.abs(u) > 1e-9) { top = P; way = Math.sign(u); } };
+  for (const b of B) if (b.bench === el.bench && b.endEl === el.id && !(b.parent >= 0 && B[b.parent] && B[b.parent].endEl === el.id)) take(b.dx, b.dy, b.w === undefined ? 1 : b.w);
+  if (way) return way;
+  // (rays alone, a lamp's or the Rays model's: the first leg of each that crosses the lens's middle)
+  let n = 0;
+  for (const r of lastTrace.rays || []) {
+    if (r.bench !== el.bench) continue;
+    for (let i = 2; i + 1 < r.pts.length; i += 2) {
+      const p = toLocal(f, r.pts[i - 2], r.pts[i - 1]), q = toLocal(f, r.pts[i], r.pts[i + 1]);
+      if ((p[0] - mid) * (q[0] - mid) > 0 || p[0] === q[0]) continue;
+      if (Math.abs(p[1] + (q[1] - p[1]) * (mid - p[0]) / (q[0] - p[0])) > a) continue;
+      n += Math.sign(q[0] - p[0]); break;
+    }
+  }
+  return Math.sign(n);
+}
+/* the lens to scale, in its own frame: each glass tinted, each face's outline (a coated face in
    its coating's colour, a mirror in silver), its radius beside it, its thickness and diameter dimensioned, and a warning
    where faces cross. A face clicked: its radius */
 function lensDiagram(el, rIn) {
@@ -154,13 +190,15 @@ function lensDiagram(el, rIn) {
     const a = el.diameter / 2;
     let x0 = Infinity, x1 = -Infinity;
     for (const pts of P) for (const [x] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
-    const padL = 34, padR = 34, padT = 12, padB = 26, sc = Math.min((W - padL - padR) / Math.max(1e-6, x1 - x0), (Hh - padT - padB) / (2 * a));
+    // (the light's way through it: in from the side it comes from on the bench, and no arrow where none reaches the lens)
+    const way = lightWay(el), padL = 34, padR = way < 0 ? 46 : 34, padT = 12, padB = 26, sc = Math.min((W - padL - padR) / Math.max(1e-6, x1 - x0), (Hh - padT - padB) / (2 * a));
     const cx = padL + ((W - padL - padR) - (x1 - x0) * sc) / 2 - x0 * sc, cy = padT + (Hh - padT - padB) / 2;
     const X = x => cx + x * sc, Y = y => cy - y * sc;
     const ink = getCss('--jek-ink') || '#222', soft = getCss('--jek-ink-soft') || '#777';
     // the light's way, along the axis
     g.strokeStyle = soft; g.setLineDash([3, 3]); g.lineWidth = 1; g.beginPath(); g.moveTo(6, cy); g.lineTo(W - 6, cy); g.stroke(); g.setLineDash([]);
-    g.fillStyle = soft; g.beginPath(); g.moveTo(14, cy - 4); g.lineTo(22, cy); g.lineTo(14, cy + 4); g.fill();
+    const p0 = way > 0 ? 14 : W - 30;                       // (clear of the diameter's figure at the right)
+    if (way) { g.fillStyle = soft; g.beginPath(); g.moveTo(p0, cy - 4); g.lineTo(p0 + 8 * way, cy); g.lineTo(p0, cy + 4); g.fill(); }
     // each glass between one face and the next, tinted
     for (let i = 0; i + 1 < ss.length; i++) {
       const m = el.materials[Math.min(i, el.materials.length - 1)];
@@ -200,14 +238,9 @@ function lensDiagram(el, rIn) {
     const xd = W - 12; g.beginPath(); g.moveTo(xd, Y(a)); g.lineTo(xd, Y(-a)); g.stroke();
     for (const yy of [Y(a), Y(-a)]) { g.beginPath(); g.moveTo(xd - 3, yy); g.lineTo(xd + 3, yy); g.stroke(); }
     g.save(); g.translate(xd - 7, cy); g.rotate(-Math.PI / 2); g.fillText('\u00d8 ' + (+(2 * a).toPrecision(4)), 0, 0); g.restore();
-    // faces that cross before the rim: the edge thinner than nothing
-    let cross = '';
-    for (let i = 0; i + 1 < ss.length; i++) {
-      const A = P[i], B = P[i + 1], m = el.materials[Math.min(i, el.materials.length - 1)];
-      if (!m || m.glass === 'AIR' || el.gaps[i] === 0) continue;
-      const e = Math.min(B[0][0] - A[0][0], B[B.length - 1][0] - A[A.length - 1][0]);
-      if (e < -1e-9) cross = 'Faces ' + (i + 1) + ' and ' + (i + 2) + ' cross before its rim (its edge would be ' + (+e.toPrecision(3)) + ' mm thick): make it thicker, or smaller across.';
-    }
+    // faces that cross before the rim: the glass between them thinner than nothing
+    const x = facesCross(el, elementSurfaces(el));
+    const cross = x ? 'Faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' cross before its rim (its edge would be ' + (+x[1].toPrecision(3)) + ' mm thick): make it thicker, or smaller across.' : '';
     warn.textContent = cross; warn.hidden = !cross;
   };
   bindSync(cv, () => requestAnimationFrame(draw));
@@ -243,13 +276,13 @@ function lensPanel(el) {
   const coneAt = el.surfaces.findIndex(q => q.odd && q.odd[0]);
   if (coneAt >= 0) {
     const q = el.surfaces[coneAt], cid = 'rtf' + (setFid(fid + 1));
-    const cone = numInput(cid, () => +(Math.atan(q.odd[0]) / deg).toPrecision(6), v => { if (Math.abs(v) < 80 && v !== 0) q.odd[0] = Math.tan(v * deg); });
+    const cone = numInput(cid, () => +(Math.atan(q.odd[0]) / deg).toPrecision(6), v => { if (!(Math.abs(v) < 80 && v !== 0)) return 'Under 80\u00b0 either way, and not 0'; q.odd[0] = Math.tan(v * deg); });
     rows.append(h('div', { class: 'rt-f wide', title: 'The angle its cone\u2019s face makes with the flat (face ' + (coneAt + 1) + '): light leaves bent towards the axis by about (n \u2212 1) times it' },
       h('label', { for: cid }, 'Cone angle (\u00b0)'), cone));
   }
   if (rows.childNodes.length) panel.append(rows);
   const clip = clipNote(el);
-  if (clip) panel.append(h('p', { class: 'rt-assumed' }, clip));
+  if (clip) panel.append(h('p', { class: clip.small ? 'note' : 'rt-assumed' }, clip.text));
   if (el.diffractive) {
     // a diffractive lens: the order its faces send the light into (all of it, as a blaze would)
     const oid = 'rtf' + (setFid(fid + 1));
@@ -264,7 +297,7 @@ function lensPanel(el) {
     const gn = glassNote(m); if (gn) mrows.append(gn);
     if (m.glass === 'custom') mrows.append(param('Index n', el, `materials.${i}.n`, { wide: true }));
     if (unknownGlass(m)) mrows.append(unknownGlassNote(m));
-    if (m.glass !== 'AIR') mrows.append(param('Absorption (per mm)', el, `materials.${i}.abs`, { wide: true }));
+    if (m.glass !== 'AIR') mrows.append(absorbRow(el, `materials.${i}.abs`, m));
     // a graded lens's glass: its index's terms in r from the axis, those it has and one more to add
     if (el.graded && m.glass !== 'AIR') {
       const G = m.grad || [], unit = ['mm⁻²', 'mm⁻⁴', 'mm⁻⁶'];

@@ -26,11 +26,12 @@ test('every Instagram link opens the Michelson example, its sweep playing, with 
   assert.ok(m.elements.some(e => e.sweeps && Object.keys(e.sweeps).length), 'the Michelson has a sweep to play');
 });
 
-test('the note on a bench worked on: signed out, not asked yet, a few edits or a minute, never over a drag', () => {
+test('the note on a bench worked on: signed out, not asked yet, ten edits or five minutes, never over a drag', () => {
   const due = o => workDue(Object.assign({ on: true, signedOut: true, asked: false, parts: 4, edits: WORK_EDITS, since: 5000, busy: false }, o));
   assert.equal(due({}), 'now');
-  assert.equal(due({ edits: 1, since: 1000 }), 'later', 'one edit, just now: wait for more, or the minute');
-  assert.equal(due({ edits: 1, since: WORK_MS }), 'now', 'a minute after the first edit');
+  assert.equal(due({ edits: 1, since: 1000 }), 'later', 'one edit, just now: wait for more, or the five minutes');
+  assert.equal(due({ edits: 1, since: WORK_MS }), 'now', 'five minutes after the first edit');
+  assert.equal(due({ edits: 9, since: 60e3 }), 'later', 'nine edits in a minute: not yet');
   assert.equal(due({ busy: true }), 'later', 'mid-drag, a dialog or another prompt: looked at again');
   assert.equal(due({ edits: 0 }), '', 'nothing changed');
   assert.equal(due({ signedOut: false }), '', 'signed in, or not known yet');

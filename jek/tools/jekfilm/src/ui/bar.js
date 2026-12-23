@@ -6,19 +6,23 @@ import { h } from '../../../shared/ui/dom.js';
    'jekray-theme', so the apps and JEKsuite look alike).
    ========================================================================== */
 let barToastTimer = null;
-export function toast(msg, bad) {
+/* action: { label, fn }, a button beside the words */
+export function toast(msg, bad, action) {
   const t = document.getElementById('filmToast');
   if (!t) return;
   t.textContent = msg;
+  if (action) t.append(' ', h('button', { type: 'button', class: 'rt-link rt-toastact', onclick: () => { t.classList.remove('show', 'act'); action.fn(); } }, action.label));
+  t.classList.toggle('act', !!action);
   t.classList.toggle('bad', !!bad);
   t.classList.add('show');
   clearTimeout(barToastTimer);
-  barToastTimer = setTimeout(() => t.classList.remove('show'), bad ? 5000 : 2600);
+  barToastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : bad ? 5000 : 2600);
 }
 export function setStatus(text) { const s = document.getElementById('filmStatus'); if (s) s.textContent = text || ''; }
 
 /* the menus' icons, by name (data-icon) */
 export const FILM_ICONS = {
+  history: 'M2.5 5.5A6 6 0 1 1 2 8.5 M2 2.5V5.5H5 M8 5V8.5L10.5 10', 
   new: 'M4 1.5h5.5L12.5 4.5V14.5H4Z M9.5 1.5V4.5H12.5', open: 'M1.5 4.5V13.5H13L14.5 7.5H4L2.5 13 M1.5 4.5V2.5H6L7.5 4H12.5V7.5',
   save: 'M2.5 2.5H11L13.5 5V13.5H2.5Z M5 2.5V6H10V2.5 M5 13.5V9.5H11V13.5', cloud: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z',
   upload: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z M8 11V7 M6.5 8.5L8 7L9.5 8.5', export: 'M8 1.5V10 M5 7L8 10L11 7 M2.5 11V14H13.5V11',

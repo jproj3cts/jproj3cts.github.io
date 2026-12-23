@@ -33,6 +33,8 @@ export const hooks = Object.assign(appHooks, {
   frames: () => null,                   // the sweep's rendered frames: { bench, screens, closeup } Maps
   // the particle-in-cavity solves still being checked (engines/scatter-cavity.js): on where there is no page to say
   cavExperimental: () => true,
+  // a particle's scattering for the bench as it is now, asked of its own worker for a study: a promise of it kept, or null
+  scatterAsk: () => null,
   // the field worker, when the page has one
   fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwMismatch() {},
   // the bench linked to a cloud bench, or unlinked (io/cloud.js cloudLink): what goes with it (io/film-coats.js)

@@ -9,6 +9,8 @@ element: { palette: Free space, type: waveplate }
 
 <p class="dx-lead">A waveplate delays one polarisation against the other: a quarter-wave plate turns linear light circular, and a half-wave plate rotates linear light. Rays pass straight through it; only their polarisation changes.</p>
 
+**+ Add** has two: **Waveplate**, which comes as a quarter wave, and **Half-wave plate**. They are the same part, and its **Retardance** makes one the other.
+
 ## The model
 
 A waveplate is a thin plane across the beam. It retards the polarisation along its slow axis by $$\Gamma$$ waves against the polarisation along its fast axis. With its fast axis at $$\theta$$ from p, on the Jones vector $$(E_p, E_s)$$ it is

@@ -104,7 +104,7 @@ export class VecCtx {
     const al = this.textAlign, dx = al === 'center' ? -w / 2 : al === 'right' || al === 'end' ? -w : 0;
     const bl = this.textBaseline, dy = bl === 'middle' ? 0.35 * size : bl === 'top' || bl === 'hanging' ? 0.8 * size : bl === 'bottom' || bl === 'ideographic' ? -0.22 * size : 0;
     const [ox, oy] = this.pt(x + dx, y + dy), M = this.M, sc = this.unit();
-    this.ops.push(Object.assign({ k: 'text', t, x: ox, y: oy, w: w * sc, size: size * sc, rot: Math.atan2(M[1], M[0]),
+    this.ops.push(Object.assign({ k: 'text', t, x: ox, y: oy, w: w * sc, anchor: al === 'center' ? 'middle' : dx ? 'end' : null, size: size * sc, rot: Math.atan2(M[1], M[0]),
       mono: /mono|courier|consol/i.test(f), bold: /\b(bold|[6-9]00)\b/.test(f), italic: /\bitalic\b/.test(f), family: (f.match(/[\d.]+px\s+(.*)$/) || [0, 'sans-serif'])[1],
       fill: cssColour(this.fillStyle) }, this.style()));
   }

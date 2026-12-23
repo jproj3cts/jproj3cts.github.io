@@ -10,9 +10,9 @@ import { snapVal } from './pointer.js';
 import { V3D } from './view3d.js';
 import { renderPanel, sheetShows } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
-import { addElement, changed, toast } from './actions.js';
+import { addElement, changed, toast, turnToLight, viewTakes } from './actions.js';
 import { checkpoint } from './tabs.js';
-import { layoutPalette, railRecent } from './rail.js';
+import { carryPart, layoutPalette, railRecent } from './rail.js';
 import { accountShown } from '../../../shared/io/account.js';
 import { modsSync } from '../io/mods.js';
 import { track } from '../../../shared/io/usage.js';
@@ -78,9 +78,9 @@ export const PALETTES = {
 };
 export let palette = (() => { try { const pv = localStorage.getItem(appStoreKey('jek-raytracer-palette')); if (RFAPP) return pv === 'draw' || pv === 'elec' ? pv : 'rf'; return pv === 'fibre' || pv === 'pic' || pv === 'elec' || pv === 'draw' ? pv : 'free'; } catch (err) { return 'free'; } })();   // (a private window: free space)
 export function assignPalette(v) { return (palette = v); }
-/* The parts, two ways in: a picker (+ Add part, or A or /) with a search, a tab for each palette and
-   the parts in groups, each with its symbol as the bench draws it; and a rail down the bench's left
-   edge, a button for each group, its parts in a flyout. Either way a part is clicked to add it at
+/* The parts, two ways in: a picker (+ Add, or A or /) with a search, a tab for each palette and
+   the parts in groups, each with its symbol as the bench draws it; and a rail across the bench's
+   top, a button for each group, its parts in a flyout. Either way a part is clicked to add it at
    the middle of the view, or dragged onto the bench to put it there. */
 export const PALETTE_NAMES = { free: 'Free space', fibre: 'Fibre', elec: 'Circuits', rf: 'RF', pic: 'Photonic', draw: 'Draw' };
 /* (and its groups the parts' own, PALETTE_GROUPS) */
@@ -148,7 +148,7 @@ export function importStl(file, at, el, src) {
   const fr = new FileReader();
   fr.onload = () => {
     let T;
-    try { T = parseSTL(fr.result); } catch (err) { toast(err.message, true); return; }
+    try { T = parseSTL(fr.result); } catch (err) { toast('Could not read \u201c' + file.name + '\u201d: ' + err.message.replace(/^This/, 'this'), true); return; }
     checkpoint();
     if (el) {
       el.mesh = meshEncode(T, file.name); meshCache.delete(el.id); meshHullCache.delete(el.id);
@@ -170,16 +170,25 @@ export function importStl(file, at, el, src) {
   fr.onerror = () => toast('Could not read ' + file.name, true);
   fr.readAsArrayBuffer(file);
 }
+// where on the bench a part let go at a point of the page lands
+export function dropPoint(at) {
+  const r = canvas.getBoundingClientRect(), q = V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)];
+  return q && [snapVal(q[0]), snapVal(q[1])];
+}
 export function addPart(key, at) {
   // where it was dropped, in the bench, read before the part is made: making it selects it, and on a phone that opens
   // its sheet and may move the view to show it, after which the same point on the page is somewhere else on the bench
   // (a part dropped at 540 px landed about 50 mm from the pointer). The view is put back as it was for the placing, and
   // moved once, for where the part really is, if the sheet would cover it there.
-  const r = at ? canvas.getBoundingClientRect() : null, q = !at ? null : V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)];
+  const q = at ? dropPoint(at) : null;
   const v0 = Object.assign({}, V());
+  // (on a beam it turns to it: read from the light as it was, before the part stands in it)
+  const put = q && makeElement(key, q[0], q[1]);
+  if (put) turnToLight(put, put.angle);
   addElement(key); track('part', key);
   const el = selected();
-  if (el && q) { Object.assign(V(), v0); el.x = snapVal(q[0]); el.y = snapVal(q[1]); sheetShows(el); changed(true); }
+  if (el && put) { Object.assign(V(), v0); [el.x, el.y, el.angle] = [put.x, put.y, put.angle]; sheetShows(el); changed(true); }
+  if (el) viewTakes(el);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...recentParts().filter(k => k !== key)].slice(0, 8))); } catch (err) { /* not kept: fine */ }
   railRecent();
 }
@@ -189,6 +198,6 @@ export function partTile(p, onAdd, where) {
   const img = h('img', { alt: '', src: partIcon(p.key), width: '48', height: '48' });
   const b = h('button', { type: 'button', class: 'rt-ptile ' + p.pal, 'data-add': p.key, title: p.long, draggable: 'true' }, img, h('span', null, p.short, where ? h('small', null, PALETTE_NAMES[p.pal]) : null));
   b.addEventListener('click', e => { e.stopPropagation(); onAdd(p.key, e); });
-  b.addEventListener('dragstart', e => { e.dataTransfer.setData(PART_DRAG, p.key); e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setDragImage(img, 24, 24); });
+  b.addEventListener('dragstart', e => carryPart(e, p.key, img, () => [makeElement(p.key, 0, 0)]));
   return b;
 }

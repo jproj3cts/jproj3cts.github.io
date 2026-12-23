@@ -13,6 +13,11 @@
 <link rel="stylesheet" href="/jek/assets/css/jek.css?v=20261206d">
 <style>
   /* Shared app controls and layout. Site tokens come from jek.css. */
+  /* until Source Sans arrives, Arial at its width stands in (Latin only, as the files are), so the bar's menus do not move
+     under the pointer when it does; it is never used once the font is here */
+  @font-face { font-family: 'Source Sans stand-in'; font-weight: 400; src: local('Arial'), local('ArialMT'), local('Liberation Sans'); size-adjust: 92%; unicode-range: U+20-7E, U+A0-FF, U+2013-2026; }
+  @font-face { font-family: 'Source Sans stand-in'; font-weight: 600 700; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'); size-adjust: 90%; unicode-range: U+20-7E, U+A0-FF, U+2013-2026; }
+  :root { --jek-sans: "Source Sans 3", "Source Sans stand-in", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
   :root {
     /* the site is flat (no shadows); here menus, popovers and the bench's overlays still float */
     --jek-shadow: 0 1px 2px rgba(60, 40, 25, 0.06), 0 6px 18px rgba(60, 40, 25, 0.09);
@@ -206,7 +211,7 @@
 
   .rt-coords {
     position: absolute;
-    right: 7rem;
+    right: calc(var(--rt-sw, 6rem) + 1rem);
     bottom: 0.45rem;
     font-family: var(--jek-mono);
     font-size: 0.75rem;
@@ -214,6 +219,9 @@
     color: var(--rt-over-mute);
     pointer-events: none;
   }
+
+  .rt-coordsup .rt-coords { right: 0.6rem; bottom: 2.1rem; }
+  .rt-stage:has(.rt-lightswitch.up) .rt-coords { bottom: 4.1rem; }
 
   /* the 3D view: its canvas over the bench, the 2D / 3D switch, its bar and hint */
   .rt-v3d { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
@@ -233,7 +241,7 @@
 
   /* the tabs, one bench each: a white strip on the bench's top-left corner, its end cut at 45 degrees */
   .rt-benchtabs {
-    position: absolute; left: 0; bottom: 0; z-index: 5; max-width: calc(100% - 7rem);
+    position: absolute; left: 0; bottom: 0; z-index: 5; max-width: calc(100% - var(--rt-sw, 6rem) - 1rem);
     display: flex; flex-wrap: nowrap; align-items: stretch; overflow: hidden;
     filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35));
   }
@@ -564,7 +572,8 @@
   }
   dialog.rt-dialog::backdrop { background: rgba(20,15,10,0.45); }
   dialog.rt-dialog h2 { margin: 0 0 0.75rem; font-size: 1.15rem; }
-  dialog.rt-dialog ol { margin: 0 0 0.75rem; padding-left: 1.25rem; font-size: 0.9375rem; line-height: 1.55; }
+  #zmxDialog { text-align: left; }          /* (steps to read, not a question: as the wide windows are) */
+  dialog.rt-dialog ol { margin: 0 0 0.75rem; padding-left: 1.25rem; text-align: left; font-size: 0.9375rem; line-height: 1.55; }
   dialog.rt-dialog li { margin-bottom: 0.35rem; }
   dialog.rt-dialog textarea {
     width: 100%;
@@ -577,6 +586,7 @@
     border-radius: 2px;
     resize: vertical;
   }
+  dialog.rt-dialog:focus { outline: none; }       /* (focused itself when a question opens with no answer chosen) */
   dialog.rt-dialog textarea:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
   dialog.rt-dialog p { font-size: 0.875rem; color: var(--jek-ink-soft); margin: 0 0 0.75rem; }
   dialog.rt-dialog .rt-actions { justify-content: flex-end; }
@@ -602,6 +612,10 @@
   }
   .rt-toast.show { opacity: 1; }
   .rt-toast.bad { color: var(--jek-red); font-weight: 600; }
+  /* what a number box says: one line over the box, out of the way of the pointer (boxNote in ui/panel.js) */
+  .rt-boxnote { position: fixed; z-index: 90; max-width: 18rem; padding: 0.25rem 0.5rem; font-size: 0.8125rem; line-height: 1.3; color: var(--jek-ink); background: var(--jek-panel);
+    border: 1px solid var(--jek-line-2); border-left: 3px solid var(--jek-orange); border-radius: 2px; box-shadow: 0 2px 8px rgba(0,0,0,0.25); pointer-events: none; }
+  .rt-boxnote[hidden] { display: none; }
   /* a note with an offer in it (an update to take up): its button can be pressed */
   .rt-toast.show.act { pointer-events: auto; }
 
@@ -665,10 +679,17 @@
   .rt-qsep { width: 1px; height: 1.3rem; margin: 0 0.25rem; background: var(--jek-line-2); }
   .rt-btn.rt-tbi { display: inline-grid; place-items: center; position: relative; min-width: 2.1rem; height: 2.1rem; padding: 0; color: var(--jek-ink); }
   .rt-tbi .ic, .rt-tbl .ic { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  /* (its word beside it where the bar has room) */
+  .rt-tbword { display: none; }
+  @media (min-width: 1700px) { .rt-app .rt-toolbar #btnExamples { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0 0.5rem; } #btnExamples .rt-tbword { display: inline; } }
   .rt-btn.rt-tbl { display: inline-flex; align-items: center; gap: 0.4rem; }
   .rt-tbl .ic { width: 15px; height: 15px; }
   .rt-bar .rt-file { margin: 0 auto; }
-
+  /* the name is always there: where the bar is short of room for it (ui/tours.js centreName), Share gives up its word, then
+     the fit and measure icons go (they are in the View menu), then group and ungroup (Edit); a name still too long ends in an ellipsis */
+  .rt-bar.rt-short #btnShare { gap: 0; font-size: 0; }
+  .rt-bar.rt-shorter .rt-quick [data-click], .rt-bar.rt-shortest #btnQGroup, .rt-bar.rt-shortest #btnQUngroup { display: none; }
+  .rt-bar.rt-shortest #projName { min-width: 3.5rem; }
   @media (min-width: 961px) {
     .rt-bar { position: relative; }
   }
@@ -720,7 +741,7 @@
     font: 400 0.8125rem/1.35 var(--jek-sans); color: var(--jek-ink); background: none; border: 0; border-radius: 0; text-align: left; cursor: pointer; white-space: nowrap; }
   .rt-imenu .ic { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
   .rt-menu.rt-imenu button .k { float: none; margin-left: auto; padding-left: 1.5rem; font: 0.75rem var(--jek-mono); color: var(--jek-ink-soft); }
-  .rt-imenu > a:hover, .rt-imenu > a:focus-visible, .rt-imenu > button:hover, .rt-imenu > button:focus-visible, .rt-imenu > .rt-sub:hover, .rt-imenu > .rt-sub:focus-within { background: var(--jek-cyan); color: #fff; outline: none; }
+  .rt-imenu > a:hover, .rt-imenu > a:focus-visible, .rt-imenu > button:hover, .rt-imenu > button:focus-visible, .rt-imenu > .rt-sub:hover, .rt-imenu > .rt-sub:focus-within, .rt-imenu > .rt-sub.rt-held { background: var(--jek-cyan); color: #fff; outline: none; }
   .rt-menu.rt-imenu > button:hover .k, .rt-menu.rt-imenu > button:focus-visible .k { color: rgba(255,255,255,0.85); }
   .rt-imenu > button:hover .ic, .rt-imenu > .rt-sub:hover > .ic { opacity: 1; }
   .rt-imenu > button:disabled, .rt-imenu > button:disabled:hover { color: var(--jek-ink); background: none; opacity: 0.4; cursor: default; }
@@ -739,7 +760,9 @@
   .rt-sub::after { content: '\25b8'; margin-left: auto; padding-left: 1.5rem; font-size: 0.7rem; opacity: 0.7; }
   .rt-sub > .rt-menu { display: none; position: absolute; top: -5px; left: 100%; min-width: 12rem; }
   .rt-sub.rt-subleft > .rt-menu { left: auto; right: 100%; }
-  .rt-sub:hover > .rt-menu, .rt-sub:focus-within > .rt-menu { display: flex; }
+  .rt-sub:hover > .rt-menu, .rt-sub:focus-within > .rt-menu, .rt-sub.rt-held > .rt-menu { display: flex; }
+  /* (the pointer on its way to an open submenu, over the rows between: ui/menu-aim.js) */
+  .rt-aiming > .rt-sub:not(.rt-held):hover > .rt-menu { display: none; }
   .rt-sub > .rt-menu > button { color: var(--jek-ink); }
   /* the menu bar's own items: flat words, lit on hover, as a menu bar's */
   .rt-btn.rt-mbar { background: none; border-color: transparent; font-weight: 600; }
@@ -752,17 +775,22 @@
     .rt-bar { flex-wrap: nowrap; }
     .rt-bar .rt-group { flex-wrap: nowrap; flex: none; }
     .rt-file { flex: 0 1 auto; min-width: 0; }
-    .rt-file .rt-name { flex: 0 1 var(--name-w, 15rem); width: var(--name-w, 15rem); min-width: 0; max-width: 26rem; }
+    .rt-file .rt-name { flex: 0 1 var(--name-w, 15rem); width: var(--name-w, 15rem); min-width: 5rem; max-width: 26rem; text-overflow: ellipsis; }
   }
   @media (max-width: 1140px) { #btnExamples, #btnShare { display: none; } }
   @media (max-width: 1040px) { .rt-quick [data-click], .rt-qsep { display: none; } }
   .rt-btn.rt-mbar[aria-pressed="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
   @media (max-width: 600px), (max-height: 520px) and (pointer: coarse) {
     #btnExamples, #btnShare { display: none; }
-    /* submenus open in place, under their item */
+  }
+  /* where the menus scroll (the same widths as the phone's rules below), a submenu beside one would be cut off inside it:
+     it opens in place, under its item */
+  @media (max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse) {
     .rt-sub { flex-wrap: wrap; }
+    /* (by a press on it, not by pointing: opened in place, it would move the rows under the pointer) */
+    .rt-sub:hover:not(:focus-within):not(.rt-held) > .rt-menu { display: none; }
     .rt-sub > .rt-menu { position: static; flex-basis: 100%; box-shadow: none; border: 0; padding-left: 1.2rem; }
-    /* where they open in place, a submenu's items carry the badge, not the submenu (no room for both) */
+    /* there its items carry the badge, not the submenu (no room for both) */
     .rt-imenu > .rt-sub.rt-acctneed::before, .rt-imenu > .rt-sub.rt-proneed::before { content: none; }
   }
   .rt-menu button:disabled { opacity: 0.45; cursor: default; background: none; }
@@ -841,6 +869,8 @@
   /* a free account's free uses of it left this month (io/tasters.js) */
   .rt-proneed[data-free]::after, .rt-sub.rt-proneed[data-free]::before { content: attr(data-free) ' free'; background: var(--jek-cyan-dark, #0e6e7a); }
   .rt-acctneed::after, .rt-sub.rt-acctneed::before { content: 'Free account'; background: var(--jek-cyan-dark, #007893); }
+  /* (a button that is only an icon has no room for one: its tooltip says it, and pressing it asks) */
+  .rt-icon.rt-proneed::after, .rt-icon.rt-acctneed::after, .rt-swicon.rt-proneed::after, .rt-swicon.rt-acctneed::after { content: none; }
   /* in a menu, at the row's right; a submenu's own arrow (its ::after) stays last, the badge before it */
   .rt-imenu > .rt-proneed::after, .rt-imenu > .rt-acctneed::after, .rt-ctx > .rt-proneed::after { margin-left: auto; font-size: 0.66rem; }
   .rt-imenu > .rt-sub.rt-acctneed::before, .rt-imenu > .rt-sub.rt-proneed::before { order: 1; margin-left: auto; font-size: 0.66rem; }
@@ -895,6 +925,8 @@
   .rt-panel input, .rt-panel select { min-height: 2.25rem; font-size: 16px; }
 }
 
+/* the note on a bench worked on, small in the bench's corner: beside two open panels, the parts in the middle stay in sight */
+@media (min-width: 761px) { .rt-app .rt-welcome#workNudge { width: 17.5rem; padding: 0.6rem 0.75rem; font-size: 0.8rem; } #workNudge .rt-actions { justify-content: flex-start; } #workNudge .rt-btn { padding: 0.25rem 0.5rem; font-size: 0.8rem; } }
 dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; margin: 0.6rem 0; }
 
 /* Get Pro, in the bar: for anyone without JEKrayPro; the plans and prices, signed in or not */
@@ -934,6 +966,19 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 .rt-fplist > p { margin: 0.75rem; }
 .rt-filepick .rt-actions { align-items: center; }
 .rt-fpkeep { margin-right: auto; display: inline-flex; gap: 0.4rem; align-items: center; }
+
+/* Earlier versions, in every app (io/earlier.js), a notice’s own button, and the Save key’s account chip */
+.rt-snaps { max-height: 50vh; overflow-y: auto; margin-bottom: 0.8rem; border: 1px solid var(--jek-line); border-radius: 2px; }
+.rt-snaps > div { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.7rem; font-size: 0.85rem; }
+.rt-snaps > div + div { border-top: 1px solid var(--jek-line); }
+.rt-snaps .when { min-width: 8.5rem; font-variant-numeric: tabular-nums; color: var(--jek-ink-soft); }
+.rt-snaps .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-snaps .what small { color: var(--jek-ink-soft); }
+.rt-snaps .what .how { display: block; overflow: hidden; text-overflow: ellipsis; }
+.rt-snaps p { margin: 0.8rem !important; }
+.rt-toast .rt-toastact { margin-left: 0.3rem; font-weight: 600; }
+.rt-save.rt-acctneed { align-items: center; }
+.rt-save.rt-acctneed::after { margin-left: 0.1em; font-size: 0.66rem; }
 /* JEKsuite styles, loaded after shared/base.css. */
   /* Project browser, folders, cards and history */
   .rt-home { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--jek-well); color: var(--jek-ink); font-family: var(--jek-sans); text-align: left; }
@@ -1372,7 +1417,7 @@ html, body { margin: 0; background: var(--jek-well); }
 
   <dialog class="rt-dialog rt-wide" id="subDialog" aria-labelledby="subTitle">
     <h2 id="subTitle">JEKrayPro</h2>
-    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, fork one to try an idea without touching the original, and organise them in folders here. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. Everything done in the apps themselves needs only a free account.</p>
+    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, fork one to try an idea without touching the original, and organise them in folders here. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
     <p class="rt-founding"><b>Founding member price.</b> Subscribe while JEKray is in its open beta and you keep the price you start on for as long as your subscription carries on, whatever later prices are.</p>
     <div id="subPlans"></div>
     <p class="rt-subsmall">Prices include VAT where it applies. Payment is taken securely by Stripe; cancel any time from Billing in the account menu. By subscribing you agree to the <a href="/jek/terms.html" target="_blank">JEKrayPro Terms</a>.</p>
@@ -2826,7 +2871,7 @@ function showDeleteAccount() {
       h('li', null, 'your name, email address, sign-ins (' + (account.identities || []).map(i => PROVIDER_NAMES[i.provider]).join(' and ') + ') and every session, on every device.'),
       paying.length ? h('li', null, h('b', null, 'Your JEKrayPro subscription is cancelled now'), ', not at the end of the period, and the rest of the period is not refunded. If you subscribed in the last 14 days, email ', h('a', { href: 'mailto:support@jeksys.net' }, 'support@jeksys.net'), ' for your refund.') : null,
       mine && mine.plan && mine.plan.billing ? h('li', null, 'Stripe keeps your invoices for six years, as UK tax law requires.') : null),
-    teams.length ? h('p', null, 'Benches you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : '')) : null,
+    ...(teams.length ? [h('p', null, 'Benches you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : ''))] : []),
     h('p', null, 'This cannot be undone. Your benches in this browser are kept. ', h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download all your cloud benches (.zip)'), ' first if you want a copy.'));
   input.value = ''; go.disabled = true; err.hidden = true;
   dlg.showModal(); input.focus();
@@ -2996,6 +3041,9 @@ const PICK = { ws: null, folder: null };
 function pickCloudFile(opts = {}) {
   const kinds = opts.kinds || Object.keys(FILE_KINDS), tool = opts.tool || 'file';
   const places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [];
+  // (signed out for sure: the window with the ways in, as whatever else needs an account opens it)
+  const who = appHooks.account();
+  if (!places.length && who.on && who.known && !who.signedIn) { appHooks.exportSignIn('use the files in your cloud folders'); return Promise.resolve(null); }
   if (!places.length) { appHooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
   const at = { ws: opts.ws || PICK.ws || (places.find(w => w.kind === 'personal') || places[0]).id, folder: opts.ws ? opts.folder || null : PICK.folder };
   if (!places.some(w => w.id === at.ws)) Object.assign(at, { ws: places[0].id, folder: null });
@@ -3212,10 +3260,37 @@ function showApp(id) {
   cloudPlace.app = null;
   if (appHash()) window.history.pushState(null, '', location.pathname + location.search);
 }
+/* #history=<id>: that bench's history (an app's File > History of this bench). Read once: asked for again, it is shown again */
+function takeHistoryHash() {
+  const m = location.hash.match(/^#history=(\w+)$/);
+  if (!m) return false;
+  window.history.replaceState(null, '', location.pathname + location.search);
+  Object.assign(cloudPlace, { app: null, view: 'history', folder: null, q: '', history: { id: m[1], name: '' }, cmp: null, sel: null });
+  return true;
+}
+/* what is done to a bench here is told to the apps it is open in, in this browser (io/cloud-save.js: jek-cloud): they ask the
+   cloud for it at once. (name: a new one) */
+function tellApps(id, name) {
+  try { const c = new BroadcastChannel('jek-cloud'); c.postMessage({ page: 'jeksuite', id, name, changed: true }); c.close(); } catch (err) { /* they hear of it within the minute */ }
+}
+/* A bench restored to an older version, or merged into, keeps the picture of what it was until an app saves it again: that
+   picture is remembered here (by its address, which a new one changes) and not shown */
+const STALE_KEY = 'jeksuite-oldpics';
+const stalePics = () => { try { return JSON.parse(localStorage.getItem(STALE_KEY)) || {}; } catch (err) { return {}; } };
+async function picIsOld(id) {
+  try {
+    const t = (await api('/v1/benches/' + id + '/versions')).bench.thumb, S = stalePics();
+    delete S[id]; if (t) S[id] = t;
+    localStorage.setItem(STALE_KEY, JSON.stringify(Object.fromEntries(Object.entries(S).slice(-200))));
+  } catch (err) { /* the old picture stays */ }
+}
+const freshPics = list => { const S = stalePics(); for (const b of list) if (b && b.thumb && S[b.id] === b.thumb) b.thumb = null; };
 const personalWs = () => account && (account.workspaces.find(w => w.kind === 'personal') || account.workspaces[0]);
 /* why the cloud's work is not open ('' when it is): no plan anywhere the person can save */
 const newPlaces = () => (account ? account.workspaces : []).filter(w => w.kind === 'personal' || (w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')));
 const proWhy = () => (!account ? 'Sign in, top right' : newPlaces().some(w => w.active) ? '' : 'Needs JEKrayPro');
+/* an empty list without a plan: where the work is instead */
+const NO_CLOUD = 'Keeping work in the cloud needs JEKrayPro. Without it, each app keeps yours in this browser, and saves it as a file from its File menu.';
 const homeSay = (fn, ok) => async () => {
   try { const out = await fn(); if (ok) toast(typeof ok === 'function' ? ok(out) : ok); }
   catch (err) { toast(err.status === 402 ? 'That needs JEKrayPro.' : err.message, true); }
@@ -3369,6 +3444,7 @@ async function mergeDialog(o) {
       await api('/v1/benches/' + target.id, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': '"' + kept.version + '"' },
         body: JSON.stringify({ content: JSON.stringify(merged), name: T.name, checkpoint: true, label: o.mergedLabel(T, S) }) });
       dlg.close();
+      tellApps(target.id); await picIsOld(target.id);
       toast(o.toastWord);
       fillHome();
     } catch (err) {
@@ -3405,6 +3481,8 @@ async function fillHome() {
     return;
   }
   if (seq !== homeSeq) return;
+  freshPics([...(data.benches || []), data.bench, ...(data.forks || [])]);
+  if (data && P.view === 'history' && data.bench) P.history.name = data.bench.name;
   if (data && Array.isArray(data.benches)) trueTools(data.benches, () => { if (seq === homeSeq) fillHome(); });
   box.removeAttribute('aria-busy');
   const byId = new Map(folders.map(f => [f.id, f]));
@@ -3597,7 +3675,7 @@ async function fillHome() {
       h('div', { class: 'rt-actions' },
         h('button', { type: 'button', class: 'rt-btn primary', onclick: () => homeOpenBench(b.id, null, b) }, 'Open in ' + inApp(b.tool)),
         can ? h('button', { type: 'button', class: 'rt-btn', onclick: () => homeFork(b, null, () => {}) }, homeIcon('fork'), ' Fork') : null),
-      helpLine('Versions are kept as you work: the last 50, then one a day for 90 days.', ['A version is kept on Save to cloud, every 10 minutes or so while you work, before a restore, and wherever a fork was made: the last 50, then one a day for 90 days, and every fork’s starting point for good.'], 'rt-subsmall'));
+      helpLine('Not every save is kept as a version, so the numbers can skip.', ['A version is kept on Save to cloud, about every 10 minutes while it saves itself, when one is saved over another from a different tab or person, before a restore, and wherever a fork was made. The last 50 are kept, then one a day for 90 days, and every fork’s starting point for good.'], 'rt-subsmall'));
     // the events, newest first: a fork comes just after the version it was made from
     const ev = [...data.versions.map(v => ({ kind: 'v', t: v.created_at, v })), ...data.forks.map(f => ({ kind: 'f', t: f.created_at, f }))]
       .sort((x, y) => y.t - x.t || (x.kind === 'f' ? -1 : 1));
@@ -3642,6 +3720,7 @@ async function fillHome() {
             can ? link('Fork from here', () => homeFork(b, v.version, () => {})) : null,
             can && v.version !== b.version ? link('Restore', homeSay(async () => {
               await api('/v1/benches/' + b.id + '/versions/' + v.version + '/restore', { method: 'POST' });
+              tellApps(b.id); await picIsOld(b.id);
             }, 'Restored version ' + v.version)) : null));
       }
       if (e.kind === 'f') {
@@ -3822,7 +3901,7 @@ async function fillHome() {
     const rename = () => {
       if (!can || bin) return false;
       const old = [...name.childNodes];
-      const inp = nameInput(b.name, 'Name of the ' + thingOf(b.tool), nm => homeSay(() => api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody({ name: nm }))))(), () => { name.replaceChildren(...old); card.draggable = drag; });
+      const inp = nameInput(b.name, 'Name of the ' + thingOf(b.tool), nm => homeSay(async () => { await api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody({ name: nm }))); tellApps(b.id, nm); })(), () => { name.replaceChildren(...old); card.draggable = drag; });
       card.draggable = false; name.replaceChildren(inp); inp.focus(); inp.select();
       return true;
     };
@@ -3901,7 +3980,7 @@ async function fillHome() {
   if (!folderCards.length && !benchCards.length) out.push(h('p', { class: 'rt-hempty' }, bin ? 'The bin is empty. Deleted benches stay here for 30 days.'
     : !appPage && homeView.only ? 'No ' + filesOf(homeView.only) + ' here.'
     : P.q ? 'No bench matches “' + P.q + '”.' : P.view === 'recent' ? 'Nothing yet.' : P.folder ? 'This folder is empty.'
-    : appPage ? 'No ' + filesOf(appPage.id) + ' here yet.' : 'No benches yet. Start one with New, top right, or use Save to cloud in an app’s File menu.'));
+    : appPage ? 'No ' + filesOf(appPage.id) + ' here yet.' : proWhy() ? 'No benches yet. ' + NO_CLOUD : 'No benches yet. Start one with New, top right, or use Save to cloud in an app’s File menu.'));
   homeKeys = {
     clear: () => { picked.clear(); pickedF.clear(); paintPicked(); },
     all: () => { if (!order.length && !foldersHere.length) return false; for (const id of order) picked.add(id); if (can) for (const f of foldersHere) pickedF.add(f.id); paintPicked(); return true; },
@@ -3919,7 +3998,7 @@ async function fillHome() {
     const b = benches.find(x => x.id === P.sel);
     if (!b) {
       prev.replaceChildren(h('span', { class: 'thumb rt-nopic' }, 'No bench picked'), h('h3', null, 'No ' + filesOf(appPage.id) + (P.folder || P.q ? ' here' : ' yet')),
-        h('p', null, P.folder || P.q ? 'Pick another folder, or start one.' : 'Start one, or save one from ' + inApp(appPage.id) + ' with File › Save to cloud.'),
+        h('p', null, P.folder || P.q ? 'Pick another folder, or start one.' : proWhy() ? NO_CLOUD : 'Start one, or save one from ' + inApp(appPage.id) + ' with File › Save to cloud.'),
         h('div', { class: 'rt-actions' }, h('button', { type: 'button', class: 'rt-btn primary', onclick: () => startNew(appPage.id) }, 'New ' + thingOf(appPage.id))));
       return;
     }
@@ -4114,7 +4193,8 @@ function wireHome() {
   if (!Array.isArray(homeView.open)) homeView.open = [];
   // #app=<id>: that app's launch page; the back button goes with it
   cloudPlace.app = appHash();
-  window.addEventListener('hashchange', () => { const a = appHash(); if (a !== cloudPlace.app) { Object.assign(cloudPlace, { app: a, view: 'folder', folder: null, q: '', history: null, sel: null }); document.getElementById('homeSearch').value = ''; fillHome(); } });
+  takeHistoryHash();
+  window.addEventListener('hashchange', () => { if (takeHistoryHash()) { fillHome(); return; } const a = appHash(); if (a !== cloudPlace.app) { Object.assign(cloudPlace, { app: a, view: 'folder', folder: null, q: '', history: null, sel: null }); document.getElementById('homeSearch').value = ''; fillHome(); } });
   document.addEventListener('pointerdown', e => { const m = document.querySelector('.rt-hmenu'); if (m && !m.contains(e.target) && !e.target.closest('[aria-expanded="true"]')) closeMenu(); }, true);
   // files dragged in from this computer: kept in the folder they are dropped on (a folder's card, or the one shown)
   const homeList = document.getElementById('homeList'), outside = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !dragItems;
@@ -4167,6 +4247,8 @@ function wireHome() {
   window.addEventListener('resize', closeMenu);
   // back in the hub from an app: what changed there shows
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && account) fillHome(); });
+  // (its picture comes a moment after the page it is open in is left: io/cloud-save.js)
+  if (typeof BroadcastChannel === 'function') try { new BroadcastChannel('jek-cloud').onmessage = e => { if (e.data && e.data.picture && account && document.visibilityState === 'visible' && !document.querySelector('dialog[open]')) fillHome(); }; } catch (err) { /* as it is next looked at */ }
 }
 
 /* ---------- the account, in the hub ----------
@@ -4188,7 +4270,7 @@ function spaceAccountExtra(signedIn) {
 
 /* ---------- Experimental features, for every app ----------
    The one place every app's are switched on and off (core/exp-list.js keeps them in this browser, and each app
-   follows the store as it changes): the window is the apps' own too (jekray/src/ui/exp-window.js), here listing
+   follows the store as it changes): the window is the apps' own too (shared/ui/exp-window.js), here listing
    everything. For a signed-in account (a free one is enough), as they always were. */
 function showExperimental() {
   expWindow({ id: 'homeExp', signedIn: !!account, toast, changed: S => { expWrite(S.on, S.picks); track('experimental', S.on ? 'on' : 'off'); fillHome(); } });

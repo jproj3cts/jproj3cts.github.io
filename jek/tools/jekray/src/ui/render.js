@@ -11,6 +11,7 @@ import { deg } from '../core/maths.js';
 import { DOVE_RATIO, V, extraSel, project, selectedId, setExtraSel, setSelectedId } from '../state/project.js';
 import { JACKETS } from '../core/looks.js';
 import { DET_HOUSING, detHoused } from '../core/det-housing.js';
+import { isHoused, rotatorOD } from '../core/rotator-housing.js';
 import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightMode, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
 import { benchName, linkPartner, onTab } from '../state/tabs.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
@@ -20,14 +21,15 @@ import { frame, toLocal, toWorld } from '../core/mask.js';
 import { asmCheck, asmMembers, assemblies } from '../core/assembly.js';
 import { exporting, lastTrace, zOf } from '../engines/trace.js';
 import { bodyTop, topView } from '../core/topview.js';
-import { partSolids } from '../core/part-solids.js';
+import { mirrorSolid, partSolids } from '../core/part-solids.js';
 import { drawHalf, drawToolOverlay, labelBoxes, partsLocked, textEdit } from './drawings.js';
 import { drag, guides } from './pointer.js';
-import { SPLIT_P, fcDepth, fcFit, fcH, fcLen, netPower, pkey, portName, portWorld, portsOf, thruPartner } from '../engines/fibre.js';
+import { SPLIT_P, fcDepth, fcFit, fcH, fcLen, netPower, pkey, portName, portWorld, portsOf, portsOfOptic, thruPartner } from '../engines/fibre.js';
 import { netAccent } from '../core/net-size.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { V3D } from './view3d.js';
+import { lightSwitchShown } from './light-switch.js';
 import { phosphorKick } from './phosphor.js';
 import { ELEC_UI } from './elec.js';
 import { PART_UI } from './parts/registry.js';
@@ -38,6 +40,7 @@ import { partAssumptions } from './plots.js';
 import { popSources } from '../engines/beam-tree.js';
 import { closeupOn, setCloseupOn } from '../engines/closeup.js';
 import { drawPop } from './heavy.js';
+import { playing, sweepJob } from './sweeps.js';
 import { drawCloseup } from './closeup.js';
 import { changed, drawMeasures, drawMinimap, fitView } from './actions.js';
 import { checkpoint } from './tabs.js';
@@ -60,21 +63,100 @@ export function setW(v) { return (W = v); }
 export function setH(v) { return (H = v); }
 export function setDPR(v) { return (DPR = v); }
 
-let benchMid = 0, benchMidView = null;       // where the bench's middle was on the page, and the view it showed, for resize
+/* a part just selected, or several, whose panel is opening beside the bench (ui/panel.js): once the bench has narrowed,
+   what was in view and is now under the panel is brought back by the least that shows it, smaller only where the room
+   left cannot hold several at their size; the view is as it was once the panel closes, if it was left so; else nothing moves */
+let besideId = null, besideView = null;                          // besideView { v, was, now }: as dockView below
+export function showBesidePanel(ids) { besideId = ids; }
+function besideSeveral(els) {
+  const v = V(); let x0 = Infinity, x1 = -Infinity;
+  for (const el of els) { const b = worldBox(el), r = bodyOutline(el).length > 2 ? 0 : halfSize(el); x0 = Math.min(x0, b.x0, el.x - r); x1 = Math.max(x1, b.x1, el.x + r); }
+  if (sx(x1) + 12 <= W) return;
+  const was = viewAt(v), fit = Math.min(1, (W - 24) / ((x1 - x0) * v.scale || 1));
+  if (fit < 1) { v.scale = Math.max(0.05, v.scale * fit); v.cx = (x0 + x1) / 2; besideView = { v, was, now: viewAt(v) }; }
+  else v.cx += Math.min(sx(x1) + 12 - W, Math.max(0, sx(x0) - 12)) / v.scale;
+  requestRender();
+}
+function besidePanel(el) {
+  // the press that picked it is still down: when it is let go (a drag moves the part itself, and then the view stays)
+  if (drag) { const { x, y } = el; window.addEventListener('pointerup', () => setTimeout(() => { if (selected() === el && el.x === x && el.y === y) besidePanel(el); }, 0), { once: true }); return; }
+  // (one whose outline is a line alone, a link plane: the circle round it)
+  const b = worldBox(el), r = bodyOutline(el).length > 2 ? 0 : halfSize(el), x0 = sx(Math.min(b.x0, el.x - r)), x1 = sx(Math.max(b.x1, el.x + r)), by = Math.min(x1 + 12 - W, Math.max(0, x0 - 12));
+  const v = V(), was = viewAt(v);
+  if (x1 > W && by > 0) { v.cx += by / v.scale; requestRender(); }
+  // (the bench narrower, its rail takes another row: with the Sweeps dock under it, up and down too)
+  if (!document.getElementById('sweepsDock').hidden) aboveDock([el]);
+  // (put back as the panel closes, as for several)
+  if (v.cx !== was.cx || v.cy !== was.cy) besideView = { v, was, now: viewAt(v) };
+}
+/* the Sweeps dock about to open under the bench, or to grow (ui/sweeps-window.js): once the bench has given up the room,
+   those of these parts that were in sight and are now under the dock are brought back by the least that shows them,
+   smaller only where what is left of the bench cannot hold them at their size; while a sweep plays, nothing moves.
+   'closing': the dock giving the room back, the bench made smaller for it is its own size again, if it was left so */
+let aboveIds = null, dockView = null;                            // { v, was, now }: the view before it was made smaller, and since
+export function showAboveDock(ids) { aboveIds = ids; }
+const viewAt = v => ({ cx: v.cx, cy: v.cy, scale: v.scale });
+function aboveDock(els, dock) {
+  if (!els.length || playing.size || sweepJob) return;
+  const v = V(), rail = document.getElementById('rail'), top = (rail && !rail.hidden ? rail.offsetHeight : 0) + 8, foot = H - 44;      // under the rail, over the tabs
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const el of els) {
+    const b = worldBox(el), r = bodyOutline(el).length > 2 ? 0 : halfSize(el);
+    x0 = Math.min(x0, b.x0, el.x - r); x1 = Math.max(x1, b.x1, el.x + r); y0 = Math.min(y0, b.y0, el.y - r); y1 = Math.max(y1, b.y1, el.y + r);
+  }
+  if (dock && sy(y0) <= foot) return;                            // in sight already
+  const was = viewAt(v), fit = Math.min(1, Math.max(60, foot - top) / ((y1 - y0) * v.scale || 1), (W - 24) / ((x1 - x0) * v.scale || 1));
+  if (fit < 1) {                                                 // about their middle, which stays where it was across the screen
+    const mx = (x0 + x1) / 2, at = sx(mx);
+    v.scale = Math.max(0.05, v.scale * fit); v.cx = mx - (at - W / 2) / v.scale;
+    if (!dockView) dockView = { v, was, now: null };
+  }
+  const by = Math.min(sy(y1) - top, Math.max(0, sy(y0) - foot));
+  if (by) v.cy -= by / v.scale;
+  const over = Math.max(sx(x1) + 12 - W, 0) || Math.min(sx(x0) - 12, 0);
+  if (over && fit < 1) v.cx += over / v.scale;
+  // clear of the minimap, in the corner over the tabs, where there is room beside it
+  const mini = document.getElementById('minimap'), mr = mini && !mini.hidden ? mini.getBoundingClientRect() : null, s = stage.getBoundingClientRect();
+  if (mr && by) { const l = sx(x1) + 12 - (mr.left - s.left); if (l > 0 && sy(y0) > mr.top - s.top && sx(x0) - l >= 12) v.cx += l / v.scale; }
+}
+/* a part being dragged in from its list (ui/rail.js), drawn where it would land; not on the bench till it is let go */
+let ghosts = [];
+export function showGhosts(els) { if (!els.length && !ghosts.length) return; ghosts = els; V3D.carry3(els); requestRender(); }
+let benchMid = 0, benchMidY = 0, benchMidView = null;   // where the bench's middle was on the page, and the view it showed, for resize
 export function resize() {
   const r = stage.getBoundingClientRect();
   DPR = window.devicePixelRatio || 1;
-  // the bench grown or narrowed (a side panel opened or closed on either side, the window resized): what is drawn
-  // stays where it was on the screen, the view moved by as much as the bench's middle moved
+  // the bench grown or narrowed (a side panel opened or closed on either side, the Sweeps dock opened, closed or
+  // dragged under it, the window resized): what is drawn stays where it was on the screen, at its scale, the view
+  // moved by as much as the bench's middle moved, across and up or down
   // (only a view already on the screen: one just opened, a file or a link, keeps the place it was saved with)
-  const mid = r.left + r.width / 2;
+  const mid = r.left + r.width / 2, midY = r.top + r.height / 2;
   let v = null; try { v = V(); } catch (err) { /* no bench yet */ }
-  if (W > 0 && r.width > 0 && v && v === benchMidView && mid !== benchMid && v.scale > 0) v.cx += (mid - benchMid) / v.scale;
-  benchMid = mid; benchMidView = v;
+  const smaller = dockView && dockView.v === v && ['cx', 'cy', 'scale'].every(k => dockView.now[k] === v[k]) ? dockView : dockView = null;
+  const under = Array.isArray(aboveIds) && !V3D.active() && r.height < H && v === benchMidView ? aboveIds.map(getEl).filter(e => e && onTab(e) && sx(e.x) >= 0 && sx(e.x) <= W && sy(e.y) >= 0 && sy(e.y) <= H) : [];
+  const closing = aboveIds === 'closing';
+  aboveIds = null;
+  const beside = besideId && !V3D.active() ? besideId.map(getEl).filter(e => e && onTab(e)) : [], several = beside.length > 1 && r.width < W && v === benchMidView && beside.length === selection().length ? beside.filter(e => sx(e.x) >= 0 && sx(e.x) <= W) : [];
+  const wider = besideView && besideView.v === v && r.width > W && ['cx', 'cy', 'scale'].every(k => besideView.now[k] === v[k]) ? besideView : null;
+  if (r.width !== W) besideView = null;
+  const el = beside.length === 1 ? beside[0] : null, inView = !!el && el === selected() && el.type !== 'draw' && onTab(el) && r.width < W && v === benchMidView && sx(el.x) >= 0 && sx(el.x) <= W;
+  besideId = null;
+  if (W > 0 && H > 0 && r.width > 0 && r.height > 0 && v && v === benchMidView && v.scale > 0) {
+    if (mid !== benchMid) v.cx += (mid - benchMid) / v.scale;
+    if (midY !== benchMidY) v.cy -= (midY - benchMidY) / v.scale;
+    if (wider) Object.assign(v, wider.was, { cx: wider.was.cx + (mid - benchMid) / wider.was.scale });
+    if (smaller) { smaller.was.cx += (mid - benchMid) / smaller.was.scale; smaller.was.cy -= (midY - benchMidY) / smaller.was.scale; }
+  }
+  if (closing) { if (smaller) Object.assign(v, smaller.was); dockView = null; }
+  benchMid = mid; benchMidY = midY; benchMidView = v;
   const was = W;
   W = r.width; H = r.height;
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   resizedSinceDraw = true;
+  if (inView) besidePanel(el);
+  else if (several.length) besideSeveral(several);
+  aboveDock(under, true);
+  if (dockView) dockView.now = viewAt(v);
   // a window narrowed until none of the bench's parts is left in it (a wide window made a phone's width): the bench is
   // fitted to what there is now, and on a phone the part chosen is brought out from under its sheet
   if (was > 0 && W > 0 && W < was && v) {
@@ -86,6 +168,14 @@ export function resize() {
     }
   }
   requestRender();
+}
+/* the view as it will be with the side panel and the Sweeps dock shut, as they are when a bench is opened: the one a bench
+   is kept with. (Kept as it is beside a panel, it came back moved by half the panel's width, at every reload) */
+export function viewShut() {
+  const v = V(), s = stage.getBoundingClientRect(), col = document.getElementById('stageCol').getBoundingClientRect(), all = document.querySelector('.rt-grid').getBoundingClientRect();
+  if (!s.width) return viewAt(v);
+  const at = [besideView, dockView].find(x => x && x.now && x.v === v && ['cx', 'cy', 'scale'].every(k => x.now[k] === v[k])), was = at ? at.was : v;
+  return { cx: was.cx + Math.max(0, all.right - col.right) / 2 / was.scale, cy: was.cy - Math.max(0, col.bottom - s.bottom) / 2 / was.scale, scale: was.scale };
 }
 /* the tool is the whole window; the page itself does not scroll */
 
@@ -238,6 +328,7 @@ export function benchStyleShown() {
       h('span', { class: 'rt-swatch' + (c ? '' : ' auto'), style: c ? 'background:' + c : null }), name, v === themePref ? h('span', { class: 'k' }, '✓') : null)),
     h('span', { class: 'rt-menunote' }, 'Yours, kept in this browser: a bench opens in your theme, whoever made it. Exported pictures come out in it too.'));
   document.getElementById('btnHoles').setAttribute('aria-checked', benchHoles() ? 'true' : 'false');
+  const nh = document.getElementById('btnNames'); if (nh) nh.setAttribute('aria-checked', project && project.labelHide ? 'false' : 'true');
   const nf = document.getElementById('btnNamesFixed'); if (nf) nf.setAttribute('aria-checked', project && project.labelFixed ? 'true' : 'false');
   stage.style.background = benchBg();
 }
@@ -477,7 +568,7 @@ function drawBeams(fieldShown) {
   const byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
   ctx.save();
   // a cavity's round trips land on one another: each envelope once, to the pixel
-  const done = new Set(), m2 = new Map(), idx = new Map(B.map((b, i) => [b, i]));
+  const tops = byPow ? null : rayTops(B, project.tab), done = new Set(), m2 = new Map(), idx = new Map(B.map((b, i) => [b, i]));
   /* on a figure, a beam that leaves the bench with nothing to meet is drawn a short way and stops (an eighth of the
      bench's longest side): run to the figure's edge, a spreading beam was a wedge across half the page */
   let stray = 0;
@@ -485,17 +576,18 @@ function drawBeams(fieldShown) {
   for (const seg0 of B) {
     if (figure && figure.noLight) break;
     const seg = stray && !seg0.endEl && seg0.len > stray ? Object.assign({}, seg0, { len: stray }) : seg0;
-    if (seg.fan || seg.pol || seg.bench !== project.tab) continue;       // a ray fan's pilot is not a beam; one envelope per beam
+    if (seg.fan || otherHalf(seg0) || seg.bench !== project.tab) continue;       // a ray fan's pilot is not a beam; one envelope per beam
     if (closeupOn && fieldShown && fieldShown.has(seg.src)) continue;   // meaningless at this scale
     if (mode === 'field' && fieldShown && fieldShown.has(seg.src)) continue;
     const outline = false;
+    let drawnAs = null;
     if (!m2.has(seg.src)) m2.set(seg.src, m2Env(getEl(seg.src)));
     const M2 = m2.get(seg.src);
     const bA = beamAt(seg.qr, seg.qi, seg.n, seg.nm, M2), bB = beamAt(seg.qr + seg.len, seg.qi, seg.n, seg.nm, M2);
     if (bA && bB) {
       const k = [sx(seg.x0), sy(seg.y0), sx(seg.x0 + seg.dx * seg.len), sy(seg.y0 + seg.dy * seg.len), bA.w * V().scale, bB.w * V().scale].map(Math.round).join(',') + seg.colour + outline;
       if (done.has(k)) continue;
-      done.add(k);
+      drawnAs = k;
     }
     const nxp = -seg.dy, nyp = seg.dx;
     const steps = Math.max(12, Math.min(96, Math.round(seg.len * V().scale / 6)));
@@ -523,12 +615,13 @@ function drawBeams(fieldShown) {
       for (let i = 0; i < up.length; i++) wide = Math.max(wide, Math.hypot(up[i][0] - dn[i][0], up[i][1] - dn[i][1]));
       if (wide < 10) continue;
     }
-    // the envelope carries the beam's power: its fill in proportion to the share of the source's power the beam
-    // has (so power moving between the two arms of a polarising split is seen moving), its edges as the amplitude,
-    // with a floor so a weak beam (a ghost, a share that went round a rim) still shows as an outline
-    // (by power: against the bench's brightest source, on the rays' scale as an amplitude, the faintest gone)
-    const faint = byPow ? Math.sqrt(powerFade(beamPowerShare(seg, lastTrace, byPow))) : clamp(Math.sqrt(seg.w === undefined ? 1 : seg.w), 0.15, 1);
-    if (!(faint > 0.05)) continue;
+    // the envelope carries the beam's power (beamFill, beamEdge), so power moving between the two arms of a polarising
+    // split is seen moving, and a weak beam (a ghost, a share that went round a rim) still shows as an outline
+    // (by power: against the bench's brightest source, the faintest gone; else
+    // against its own source's strongest, so each half of an unpolarised source's light is as bright as a whole)
+    const share = byPow ? beamPowerShare(seg, lastTrace, byPow) : (seg.w === undefined ? 1 : seg.w) / (tops.get(seg.src) || 1);
+    if (byPow && !(powerFade(share) > 0.0025)) continue;
+    if (drawnAs) done.add(drawnAs);         // (only once it is drawn: an unpolarised source's blocked half is not to stand for its lit half)
     ctx.save(); clipSegPlanes(PL, seg.len + wMax * 6);
     ctx.beginPath();
     if (upIn.length === up.length) {
@@ -544,10 +637,10 @@ function drawBeams(fieldShown) {
       ctx.closePath();
     }
     ctx.fillStyle = lightInk(seg.colour);
-    ctx.globalAlpha = outline ? 0 : glowA(0.16 * faint * faint);
+    ctx.globalAlpha = outline ? 0 : glowA(0.22 * beamFill(share, !byPow));
     ctx.fill();
     // stroke the two edges only: closing the path would draw a bar at every surface
-    ctx.globalAlpha = glowA((outline ? 0.35 * Math.min(1, seg.w || 1) : 0.55) * faint);
+    ctx.globalAlpha = glowA((outline ? 0.35 * Math.min(1, seg.w || 1) : 0.6) * beamEdge(share, !byPow));
     ctx.setLineDash(outline ? [3, 4] : []);
     ctx.strokeStyle = lightInk(seg.colour);
     ctx.lineWidth = 1;
@@ -827,8 +920,16 @@ function drawRaysOn(ctx, rays, shared) {
    plainly dimmer than the beam that fed them and power moving between the arms of a polarising split is seen
    moving (on a log scale a beam kept nearly its full brightness down to a tenth of the power, then went out
    within a few degrees of a waveplate), while a 4% Fresnel ghost still shows at about a third of the
-   brightness and a beam 40 dB down is a trace. w: its power as a fraction */
-export function rayAlpha(w) { return 0.8 * Math.min(1, Math.max(0.06, Math.pow(Math.max(w, 1e-9), 0.4))); }
+   brightness and a beam 40 dB down is a trace; never fainter than the same share is with weak light faded (below).
+   w: its power as a fraction */
+export function rayAlpha(w) { return 0.8 * Math.min(1, Math.max(0.06, Math.pow(Math.max(w, 1e-9), 0.4), powerFade(w))); }
+/* A beam's envelope, a wide pale band, needs more than a ray's line does for its power to be seen: its fill follows the
+   power more steeply (a half 0.67 of the whole, a quarter 0.44, a sixteenth 0.20), and its edges, and a beam in 3D, which
+   has none, less so, so that a weak beam still shows where it goes (a quarter 0.72, a thousandth 0.35) and fades out where
+   the rays do. p: its share of the brightest; all: the fading off, never gone. Each 0 to 1. */
+export const beamFill = (p, all) => Math.max(all ? 0.03 : 0, powerFade(p) * Math.pow(clamp(p, 0, 1), 0.35));
+export const beamEdge = (p, all) => Math.max(all ? 0.15 : 0, Math.sqrt(beamFill(p)), 0.85 * Math.sqrt(powerFade(p)));
+export const beamSkin = (p, all) => Math.max(beamFill(p, all), 0.6 * beamEdge(p, all) ** 2);
 /* ---------- Light by its power ----------
    Light: Fade weak rays and beams (it was "Draw light by its power"; on unless a bench turns it off, project.light.byPower false): every ray and every
    beam's envelope as bright as the power it carries, against the bench's brightest source, on a log scale over
@@ -865,6 +966,20 @@ export function powerTop(T, tab) {
 export const rayPowerShare = (r, T, top, tops) => (r.w / (tops.get(r.src) || 1)) * ((T.srcMw && T.srcMw[r.src]) || top) / top;
 /* a beam's: its share of its line's launch, times that launch */
 export const beamPowerShare = (seg, T, top) => (seg.w === undefined ? 1 : seg.w) * (seg.lmw !== undefined ? seg.lmw : (T.srcMw && T.srcMw[seg.src]) || top) / top;
+/* An unpolarised source is traced as two beams, its s and p halves (pol 1 and 0), one on the other until a part treats
+   them differently. One envelope stands for the pair wherever both run: the stronger, as a polariser may have stopped
+   either. The other of the two is told here; a half on a path of its own (off a polarising cube) is nobody's other. */
+let halves = { beams: null, others: null };
+export function otherHalf(b) {
+  const B = lastTrace.beams;
+  if (halves.beams !== B) {
+    const at = new Map(), others = new Set(), key = s => [s.src, s.nm, s.fo || 0, s.x0, s.y0, s.z0 || 0, s.dx, s.dy, s.len].map(v => typeof v === 'number' ? v.toPrecision(8) : v).join();
+    if (B && B.some(s => s.pol)) for (const s of B) if (!s.fan) { const k = key(s), q = at.get(k) || at.set(k, [[], []]).get(k); q[s.pol ? 1 : 0].push(s); }
+    for (const [p, s] of at.values()) if (p.length && s.length) for (const b2 of Math.max(...s.map(x => x.w)) > Math.max(...p.map(x => x.w)) ? p : s) others.add(b2);
+    halves = { beams: B, others };
+  }
+  return halves.others.has(b);
+}
 /* the strongest ray of each source on a tab, by source id: a ray's brightness is against its own
    launch, so a fibre tip fed through a lossy network is as bright as a laser, and a return beam
    or a window's reflection is fainter than the beam it came off (a kept ray is never drawn at
@@ -893,8 +1008,9 @@ export function rayLegs(r) {
   return n;
 }
 
-/* A part's outline in its own frame (mm): the body a label sits under and the view fits around.
-   Line-like parts are the line across the beam; bodies their rectangle or polygon. */
+/* A part's outline in its own frame (mm): the body a label sits under and the view fits around, a figure's edges and
+   its names keep off. Bodies are their rectangle or polygon; a part drawn as its solid from above (partBody) is as deep
+   as that drawing; only a plane with no body (a link plane) is a line across the beam. */
 export function bodyOutline(el) {
   const r = halfSize(el);
   const rect = (x0, x1, b) => [[x0, -b], [x1, -b], [x1, b], [x0, b]];
@@ -908,13 +1024,23 @@ export function bodyOutline(el) {
   if (el.type === 'fcomp') return rect(-fcLen(el) / 2, fcLen(el) / 2, r);
   if (el.type === 'elec' && el.kind !== 'node') { const F = ELEC.fit(el); return rect(-F.len / 2, F.len / 2, r); }
   if (el.type === 'elec' || el.type === 'pic') return rect(-7, 7, r);
-  if (detHoused(el)) return rect(DET_HOUSING.front - DET_HOUSING.d, DET_HOUSING.front, DET_HOUSING.w / 2);   // an amplified one's housing, its real size
-  if (el.type === 'detector') { const o = []; for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + Math.PI * i / 8; o.push([r * Math.cos(a), r * Math.sin(a)]); } return o; }
   if (el.type === 'chopper') return rect(-2.5, 2.5, r);
   if (el.type === 'particle') return rect(-r, r, r);
   if (el.type === 'spectrometer') return rect(-SPEC_L, 0, SPEC_W / 2);
   if (el.type === 'ccd') return rect(-1.6, 0, r + 1.5);
-  return [[0, -r], [0, r]];
+  if (el.type === 'fibre') return rect(portsOfOptic(el)[0].x, 0, Math.max(el.length / 2, 0.6));      // its ferrule, and the fibre out of its back as far as its port
+  if (el.retro) return [[0, -r], [-elementSurfaces(el)[0].retro, 0], [0, r]];       // a corner cube: the triangle its mirrors close
+  const views = partBody(el);
+  if (!views) return [[0, -r], [0, r]];
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const { v } of views) for (const P of v.loops) for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 1]); y1 = Math.max(y1, P[i + 1]); }
+  return x1 >= x0 ? [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] : [[0, -r], [0, r]];
+}
+/* the body a part is drawn with, from above, as its views (bodyViews): a mirror's (its glass, then its face), a plate's, a
+   modulator's, a detector's; null for a part drawn some other way */
+export function partBody(el) {
+  if (el.type === 'mirror') return el.film || el.retro ? null : bodyViews(el, () => { const M = mirrorSolid(el, elementSurfaces(el)[0]); return [{ T: M.T, back: M.back }, { T: M.F }]; }, 384);
+  return NET_3D.has(el.type) || el.type === 'stl' || el.type === 'fibre' ? null : bodyViews(el, () => partSolids(el));
 }
 /* that outline's bounding box on the bench (world mm) */
 export function worldBox(el) {
@@ -922,6 +1048,17 @@ export function worldBox(el) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const [u, v] of bodyOutline(el)) { const [x, y] = toWorld(f, u, v); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   return { x0, x1, y0, y1 };
+}
+/* that box on the canvas (px) with the marks drawn just outside the body, which keep their size on the canvas however far
+   out it is zoomed: a screen's ticks, a grating's rulings, the sign beside a plate that shows its axis (sign: that too) */
+export function drawnBox(el, sign) {
+  const b = worldBox(el), m = el.type === 'screen' || el.type === 'grating' ? 6 : 0;
+  let x0 = sx(b.x0) - m, y0 = sy(b.y1) - m, x1 = sx(b.x1) + m, y1 = sy(b.y0) + m;
+  if (sign && (el.type === 'waveplate' || el.type === 'polariser') && !el.mod) {
+    const [wx, wy] = toWorld(frame(el), 0, el.length / 2 + 9 / V().scale), X = sx(wx), Y = sy(wy);
+    x0 = Math.min(x0, X - 8); x1 = Math.max(x1, X + 8); y0 = Math.min(y0, Y - 8); y1 = Math.max(y1, Y + 8);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
 export function halfSize(el) {
@@ -940,6 +1077,7 @@ export function halfSize(el) {
   if (el.type === 'prism') return el.shape === 'window' ? Math.hypot(el.size, el.thickness) / 2 : el.shape === 'dove' ? el.size * DOVE_RATIO / 2 : el.size * 0.72;
   if (el.type === 'crystal') { const o = crystalGeom(el).outline; return Math.max(...o.map(v => Math.hypot(v[0], v[1]))); }
   if (detHoused(el)) return DET_HOUSING.w / 2;
+  if (isHoused(el)) return rotatorOD(el) / 2;
   if (el.type === 'detector') return Math.max(el.length / 2 + 1.5, 4);
   if (el.type === 'spectrometer') return SPEC_L;
   if (el.type === 'fibre') return Math.max(el.length / 2, 3);
@@ -992,6 +1130,13 @@ export function labelFixedSet(on) {
   if (b) b.setAttribute('aria-checked', on ? 'true' : 'false');
   scheduleSave(); requestRender();
 }
+/* names shown or hidden on the 2D bench (project.labelHide), kept with it; a figure has its own choice */
+export function labelHideSet(on) {
+  if (on) project.labelHide = true; else delete project.labelHide;
+  const b = document.getElementById('btnNames');
+  if (b) b.setAttribute('aria-checked', on ? 'false' : 'true');
+  scheduleSave(); requestRender();
+}
 /* a ringed red ! on a part whose import made assumptions (see partAssumptions); not in exports */
 function drawAssumed(els) {
   if (exporting) return;
@@ -1018,7 +1163,7 @@ function drawLabels() {
      each beside its part where it is clear of every part and every other name (under it, over it, at either side,
      then further out), and one that had to go further than beside its part joined to it by a thin line */
   const tidy = !!(figure && figure.tidy);
-  const bodies = tidy ? project.elements.filter(e => onTab(e) && e.type !== 'draw' && !(e.type === 'elec' && e.kind === 'node')).map(e => { const b = worldBox(e); const m = 0.2 * figure.labelPx; return { x: sx(b.x0) - m, y: sy(b.y1) - m, w: sx(b.x1) - sx(b.x0) + 2 * m, h: sy(b.y0) - sy(b.y1) + 2 * m }; }) : [];   // a thin part still has a body to keep off
+  const bodies = tidy ? project.elements.filter(e => onTab(e) && e.type !== 'draw' && !(e.type === 'elec' && e.kind === 'node')).map(e => { const b = drawnBox(e, true), m = 0.2 * figure.labelPx; return { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m }; }) : [];   // a thin part still has a body to keep off
   const nameOf = el => figure && figure.numbers ? String(figure.numbers.get(el.id) ?? '') : tidy ? figName(el) : el.name;      // a figure with a key: the part's number
   const spots = new Map();
   if (tidy) {
@@ -1068,7 +1213,7 @@ function drawLabels() {
     // does a line cross a box, or another line (so a name's line is not led through a part, a name or another's line)
     const segSeg = (a, b) => { const d = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), A = [a[0], a[1]], B = [a[2], a[3]], C = [b[0], b[1]], D = [b[2], b[3]]; return d(A, B, C) * d(A, B, D) < 0 && d(C, D, A) * d(C, D, B) < 0; };
     const segBox = (l, o) => { const inb = (x, y) => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h; if (inb(l[0], l[1]) || inb(l[2], l[3])) return true; const x0 = o.x, y0 = o.y, x1 = o.x + o.w, y1 = o.y + o.h; return [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]].some(e => segSeg(l, e)); };
-    const list = project.elements.filter(e => onTab(e) && !benchHidden(e) && e.type !== 'draw' && !(e.type === 'elec' && e.kind === 'node') && !(e.type === 'stl' && e.group && holderOf(e)) && !(figure.unnamed && figure.unnamed.has(e.id))).map(el => { const b = worldBox(el); return { el, w: ctx.measureText(nameOf(el)).width, bx: { x: sx(b.x0), y: sy(b.y1), w: sx(b.x1) - sx(b.x0), h: sy(b.y0) - sy(b.y1) } }; });
+    const list = project.elements.filter(e => onTab(e) && !benchHidden(e) && e.type !== 'draw' && !(e.type === 'elec' && e.kind === 'node') && !(e.type === 'stl' && e.group && holderOf(e)) && !(figure.unnamed && figure.unnamed.has(e.id))).map(el => { const b = drawnBox(el); return { el, w: ctx.measureText(nameOf(el)).width, bx: b }; });
     // every name first tried beside its own part (where it was put on the bench, if that is clear at this size), so one
     // name's detour never takes the place beside another part; then those left over, further out
     /* one setting of every name. released: names put somewhere by hand on the bench that are set as the rest are */
@@ -1138,18 +1283,29 @@ function drawLabels() {
     ctx.font = +fs.toFixed(3) + 'px ' + sans;
     // two names in the same place: the later one steps down until clear
     const nm = nameOf(el), w = ctx.measureText(nm).width;
+    // the lines under its name [colour, words]: a part not at the beam height, by how much (see zOf); one tipped or
+    // rolled out of the plane, by how much; where a link or a feed-through leads
+    const under = [], d = el.z !== undefined ? el.z - BEAM_Z : 0;
+    if (Math.abs(d) > 1e-9) under.push(['#ffb347', (+Math.abs(d).toPrecision(4)) + ' mm ' + (d > 0 ? 'above' : 'below') + ' beam height']);
+    if (el.tip || el.roll) under.push(['#ffb347', [el.tip ? 'tipped ' + (el.tip > 0 ? 'up ' : 'down ') + (+Math.abs(el.tip).toPrecision(4)) + '\u00b0' : '', el.roll ? 'rolled ' + (+el.roll.toPrecision(4)) + '\u00b0' : ''].filter(Boolean).join(', ')]);
+    if (el.type === 'link' || (el.type === 'fcomp' && el.kind === 'thru')) {
+      const link = el.type === 'link', P = link ? linkPartner(el) : thruPartner(el);
+      under.push([link ? P ? '#7fdcff' : 'rgba(127,220,255,0.55)' : P ? FIBRE_COLOUR : 'rgba(232,111,166,0.55)', P ? '\u21c4 ' + (P.bench === el.bench ? P.name : benchName(P.bench)) : '\u201c' + el.pair + '\u201d has no partner']);
+    }
+    const wide = Math.max(w, ...under.map(l => ctx.measureText(l[1]).width)), rows = 1 + under.length;
     // (on a figure, above the part too, before further down: a figure's names are large beside its parts)
     let lead = null;
     if (tidy) {
       const sp = spots.get(el.id); if (!sp) continue;
       X = sp.X; Y = sp.Y; lead = sp.lead;
     } else if (!el.label) {
-      const Ya = sy(B.y1) - 4 * u, tries = figure ? [Y, Ya, Y + 13 * u, Ya - 13 * u, Y + 26 * u, Ya - 26 * u] : [Y, Y + 13 * u, Y + 26 * u, Y + 39 * u];
-      // clear of the others, with a word's gap either side: two names side by side never read as one
-      const gap = 0.6 * fs, clear = y => { const box = { x: X - w / 2 - gap, y: y - 10 * u, w: w + 2 * gap, h: 13 * u }; return ![...labelBoxes.values(), ...taken].some(b => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h); };
+      const Ya = sy(B.y1) - 4 * u - 13 * u * (rows - 1), tries = figure ? [Y, Ya, Y + 13 * u, Ya - 13 * u, Y + 26 * u, Ya - 26 * u] : [0, 1, 2, 3, 4, 5, 6, 7].map(k => Y + 13 * u * k);
+      // clear of the others and the lines under them, with a word's gap either side: two names side by side never read as one
+      const gap = 0.6 * fs, clear = y => { const box = { x: X - wide / 2 - gap, y: y - 10 * u, w: wide + 2 * gap, h: 13 * u * rows }; return ![...labelBoxes.values(), ...taken].some(b => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h); };
       Y = tries.find(clear) ?? (figure ? tries[tries.length - 1] : Y + 52 * u);
     }
     labelBoxes.set(el.id, { x: X - w / 2, y: Y - 10 * u, w, h: 13 * u, ax: X, ay: Y });
+    if (under.length) taken.push({ x: X - wide / 2, y: Y + 3 * u, w: wide, h: 13 * u * under.length });
     if (textEdit && textEdit.el === el) continue;                          // being retyped in place
     if (fs < 2) continue;                                                  // too small to read at this zoom
     if (lead) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = partsBw() ? BW_LINE : '#6b727a'; ctx.lineWidth = 0.6 * u;   /* (black on a black-and-white figure) */ ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(lead[0], lead[1]); ctx.lineTo(lead[2], lead[3]); ctx.stroke(); ctx.restore(); }
@@ -1160,33 +1316,7 @@ function drawLabels() {
     ctx.fillStyle = figure && figure.bg ? '#000' : el.id === selectedId || extraSel.has(el.id) ? '#ffffff' : 'rgba(255,255,255,0.5)';
     ctx.fillText(nm, X, Y);
     if (el.locked) drawLock(X + ctx.measureText(el.name).width / 2 + 8, Y - 4);
-    // a part not at the beam height: by how much, under its name (see zOf)
-    if (el.z !== undefined && Math.abs(el.z - BEAM_Z) > 1e-9) {
-      const d = el.z - BEAM_Z;
-      ctx.fillStyle = '#ffb347';
-      ctx.fillText((d > 0 ? '\u2191 ' : '\u2193 ') + (+Math.abs(d).toPrecision(4)) + ' mm', X, Y + 13 * u);
-      Y += 13 * u;
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    }
-    // a part tipped or rolled out of the plane: by how much
-    if (el.tip || el.roll) {
-      ctx.fillStyle = '#ffb347';
-      ctx.fillText([el.tip ? 'tipped ' + (el.tip > 0 ? 'up ' : 'down ') + (+Math.abs(el.tip).toPrecision(4)) + '\u00b0' : '', el.roll ? 'rolled ' + (+el.roll.toPrecision(4)) + '\u00b0' : ''].filter(Boolean).join(', '), X, Y + 13 * u);
-      Y += 13 * u;
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    }
-    if (el.type === 'fcomp' && el.kind === 'thru') {
-      const P = thruPartner(el);
-      ctx.fillStyle = P ? FIBRE_COLOUR : 'rgba(232,111,166,0.55)';
-      ctx.fillText(P ? '\u21c4 ' + (P.bench === el.bench ? P.name : benchName(P.bench)) : '\u201c' + el.pair + '\u201d has no partner', X, Y + 13 * u);
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    }
-    if (el.type === 'link') {                 // where it leads
-      const P = linkPartner(el);
-      ctx.fillStyle = P ? '#7fdcff' : 'rgba(127,220,255,0.55)';
-      ctx.fillText(P ? '\u21c4 ' + (P.bench === el.bench ? P.name : benchName(P.bench)) : '\u201c' + el.pair + '\u201d has no partner', X, Y + 13 * u);
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    }
+    under.forEach(([colour, words], k) => { ctx.fillStyle = colour; ctx.fillText(words, X, Y + 13 * u * (k + 1)); });
   }
 }
 
@@ -1335,7 +1465,7 @@ export function render() {
   drawCount++;
   // a view newly on the screen (a bench opened, a tab switched to) is the one a later resize keeps in place, once the
   // bench is the size it is drawn at (a resize still to come, as the panels change, leaves the new view as saved)
-  if (V() !== benchMidView) { const r = stage.getBoundingClientRect(); if (r.width === W && r.height === H) { benchMid = r.left + r.width / 2; benchMidView = V(); } }
+  if (V() !== benchMidView) { const r = stage.getBoundingClientRect(); if (r.width === W && r.height === H) { benchMid = r.left + r.width / 2; benchMidY = r.top + r.height / 2; benchMidView = V(); } }
   // stale: the bench moved on and a background trace is catching up; its rays are drawn,
   // and the beams and fields, which need the full trace, wait for it
   const stale = traceLater();
@@ -1344,6 +1474,7 @@ export function render() {
   // a tab shown in 3D draws there instead (the 2D bench under it waits)
   let in3d = false;
   try { V3D.sync(); in3d = V3D.active(); } catch (e) { in3d = false; }
+  lightSwitchShown();
   // (the empty bench's note is looked at in 3D too: a part added there takes it away)
   // (a figure is of the bench from above whichever view is up: recorded, it is drawn here all the same)
   if (in3d && !exporting) { updateReadouts(); updateEmpty(); return; }
@@ -1386,9 +1517,10 @@ function renderAll(stale) {
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle' && el.type !== 'link' && el.type !== 'stl' && !NET_3D.has(el.type)) drawLines(el);
   for (const el of els) if (el.type === 'source') draw(el);
   for (const el of els) if (el.type === 'draw' && el.layer === 'over') draw(el);
+  if (!exporting) for (const el of ghosts) draw(el);
   drawAssemblies();
   drawAssumed(els);
-  if (!(figure && figure.labels === false)) drawLabels();
+  if (figure ? figure.labels !== false : !project.labelHide) drawLabels(); else { labelBoxes.clear(); portLabelBoxes.length = 0; }
   drawMeasures();
   updateEmpty();
   if (!exporting && drag && drag.mode === 'box' && drag.cur) {
@@ -1403,6 +1535,7 @@ function renderAll(stale) {
     ctx.beginPath(); for (const [x0, y0, x1, y1] of guides) { ctx.moveTo(sx(x0), sy(y0)); ctx.lineTo(sx(x1), sy(y1)); } ctx.stroke(); ctx.restore();
   }
   if (!exporting) { hooks.exerciseDraw(ctx); drawMinimap(); drawSelection(); drawToolOverlay(); hooks.boxTurnDraw(ctx); hooks.exerciseTick(); }
+  if (!exporting) drawPortName();
   if (!figure) drawScaleBar();
   if (exporting && !thumbing && !figure) drawCredit();
 }
@@ -2001,15 +2134,42 @@ function drawFibreNodes(F, segs) {
     ctx.fillRect(X - 4.5, Y - 4.5, 9, 9); ctx.strokeRect(X - 4.5, Y - 4.5, 9, 9);
   }
 }
-/* the port under a point on screen, on this tab */
-export function portAt(px, py) {
-  const r = 8;
+/* the name of the port the pointer rests on, or that a link being drawn is held over, whatever the zoom: [id, port] */
+let hoverPort = null;
+export function setHoverPort(P) {
+  if ((P && P.join('#')) === (hoverPort && hoverPort.join('#'))) return;
+  hoverPort = P; requestRender();
+}
+export const hoverPortText = () => { const el = hoverPort && getEl(hoverPort[0]); return el && onTab(el) && hoverPort[1] < portsOf(el).length ? el.name + ': ' + portName(el, hoverPort[1]) : ''; };
+function drawPortName() {
+  const t = hoverPortText();
+  if (!t) return;
+  const Q = boxRenderPort(getEl(hoverPort[0]), hoverPort[1]), fs = 11;
+  ctx.save();
+  ctx.font = fs + 'px ' + getCss('--jek-mono'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(t).width + 10, x = clamp(sx(Q.x) + 12, 2, Math.max(2, W - w - 2)), y = clamp(sy(Q.y) - 26, 2, Math.max(2, H - 22));
+  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, 19, 3); else ctx.rect(x, y, w, 19);
+  ctx.fillStyle = 'rgba(28,31,33,0.94)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#f2ede2'; ctx.fillText(t, x + 5, y + 10);
+  ctx.restore();
+}
+/* the port under a point on screen, on this tab: the nearest, where two are in reach. To take hold of (grab), a part keeps
+   a few pixels about its middle for itself, so that one drawn smaller than its ports' reach can still be moved (but not
+   from a port that stands at its middle) */
+const BODY_GRAB = 5;
+export function portAt(px, py, grab) {
+  let best = null, bd = Infinity;
   for (const el of project.elements) {
     if (!onTab(el) || (el.type !== 'fcomp' && el.type !== 'fibre' && el.type !== 'pic' && el.type !== 'elec' && !ELEC.extra(el).length)) continue;   // ELEC hook
-    const ps = portsOf(el), n = ps.length;
-    for (let i = 0; i < n; i++) { if (!hooks.boxPortVisible(el, i)) continue; const Q = boxRenderPort(el, i), r = ps[i].elec === 'io' ? 5 : 8; if (Math.hypot(sx(Q.x) - px, sy(Q.y) - py) <= r) return [el.id, i]; }
+    const ps = portsOf(el), n = ps.length, body = grab && !hooks.boxHidden(el) && Math.hypot(sx(el.x) - px, sy(el.y) - py) <= BODY_GRAB;
+    for (let i = 0; i < n; i++) {
+      if (!hooks.boxPortVisible(el, i)) continue;
+      const Q = boxRenderPort(el, i), r = ps[i].elec === 'io' ? 5 : 8, d = Math.hypot(sx(Q.x) - px, sy(Q.y) - py);
+      if (body && Math.hypot(Q.x - el.x, Q.y - el.y) > 0.1 * halfSize(el)) continue;
+      if (d <= r && d < bd) { bd = d; best = [el.id, i]; }
+    }
   }
-  return null;
+  return best;
 }
 export function fibreAtPx(px, py) {
   let best = null, bd = 6;
@@ -2230,6 +2390,21 @@ let symFillOff = false;
 const HOUSING = { '#2b3338': '#737e86', '#2b2622': '#737e86', '#1b1f22': '#5a646b' };
 /* is this the pass of the parts' lines over the light? (a part leaves out what is no outline: a graph beside it) */
 export const overLight = () => linesOnly;
+/* is (lx, ly), in the part's own frame, on the body it is drawn with? (as drawSolid draws it) */
+export function inSolid(el, lx, ly) {
+  if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre' || NET_3D.has(el.type)) return false;
+  if (!(el.tip || 0) && !(el.roll || 0) && !SOLID_LEVEL.has(el.type)) return false;
+  return inViews(partBody(el), lx, ly);
+}
+/* is (lx, ly) on one of a body's views from above? (its outline goes one way round it and the other way round a hole:
+   on it where the two do not cancel) */
+export function inViews(views, lx, ly) {
+  return (views || []).some(({ v }) => {
+    let n = 0;
+    for (const P of v.loops) for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if ((P[i + 1] > ly) !== (P[j + 1] > ly) && lx < (P[j] - P[i]) * (ly - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) n += P[i + 1] > P[j + 1] ? 1 : -1;
+    return n !== 0;
+  });
+}
 function drawSolid(el, sel) {
   // (a fibre port keeps its symbol: its lead is part of it)
   if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre') return false;
@@ -2237,7 +2412,7 @@ function drawSolid(el, sel) {
   if (level && !SOLID_LEVEL.has(el.type)) return false;
   if (level && linesOnly && !BODY_ONLY.has(el.type)) return false;   // (over the light, a level part's lines are its symbol's: its body's would cross the symbol's fills)
   const own = level && BODY_ONLY.has(el.type), under = level && BODY_GLASS.has(el.type);
-  const all = bodyViews(el, () => partSolids(el)); if (!all) return false;
+  const all = partBody(el); if (!all) return false;
   const f = frame(el), views = all.slice().sort((a, b) => a.v.top - b.v.top);
   for (const { p, v } of views) {
     const c = HOUSING[p.c] || p.c || (el.type === 'filter' ? filterColour(el) : '#8a8f96'), m = /^rgba?\(([^)]+)\)/.exec(c), rgb = m ? m[1].split(',').slice(0, 3).map(Number) : [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));

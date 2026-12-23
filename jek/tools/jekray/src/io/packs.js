@@ -4,21 +4,22 @@ import { num } from '../core/maths.js';
 import { V, normMat, project, typeLabel, uid } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import { heldWhole, normElement } from '../state/elements.js';
-import { canvas, selection, wx, wy } from '../ui/render.js';
-import { snapVal } from '../ui/pointer.js';
+import { selection } from '../ui/render.js';
 import { MOD_CODE_MAX } from '../engines/mods.js';
-import { V3D } from '../ui/view3d.js';
 import { h } from '../../../shared/ui/dom.js';
+import { carryPart } from '../ui/rail.js';
 import { clipOf, downloadFile, pasteClip, saveFile, toast } from '../ui/actions.js';
-import { PART_DRAG, exp } from '../ui/experimental.js';
+import { dropPoint, exp } from '../ui/experimental.js';
 import { fillPicker, picker } from '../ui/picker.js';
 import { clipIcon, palOf } from '../ui/part-icon.js';
 import { startTour } from '../ui/tours.js';
 import { modConfirmText, modPrepare, modsSync } from './mods.js';
 import { track } from '../../../shared/io/usage.js';
+import { saveBench, savesToCloud } from './cloud.js';
 import { accountGate } from '../../../shared/ui/pro.js';
 import { packDecide, packKeyFor, packTrustHelp, packTrustLabel, packVerify } from '../core/packsig.js';
 import { API_BASE, account, api } from '../../../shared/io/account.js';
+import { wireMenuAim } from '../ui/menu-aim.js';
 
 /* ==========================================================================
    Part packs: sets of parts and glasses made by others (a maker's catalogue, a course's kit),
@@ -138,7 +139,7 @@ export function placePackPart(pk, i, at) {
   const P = pk && pk.parts[i];
   if (!P) return;
   let pt = [V().cx, V().cy];
-  if (at) { const r = canvas.getBoundingClientRect(), q = V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)]; if (q) pt = [snapVal(q[0]), snapVal(q[1])]; }
+  if (at) pt = dropPoint(at) || pt;
   if (!pasteClip(JSON.parse(JSON.stringify(P.clip)), pt)) toast('Could not add ' + P.name, true);
 }
 const packIcon = (pk, i) => {
@@ -152,7 +153,7 @@ export function packTile(pk, i, after) {
   const b = h('button', { type: 'button', class: 'rt-ptile ' + P.palette, 'data-pack': pk.id + ':' + i, title: P.name + ' (' + P.summary + '), from ' + pk.name, draggable: 'true' },
     img, h('span', null, P.name, h('small', null, P.summary)));
   b.addEventListener('click', e => { e.stopPropagation(); placePackPart(pk, i); if (after) after(e); });
-  b.addEventListener('dragstart', e => { e.dataTransfer.setData(PART_DRAG, 'pack:' + pk.id + ':' + i); e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setDragImage(img, 24, 24); });
+  b.addEventListener('dragstart', e => carryPart(e, 'pack:' + pk.id + ':' + i, img, () => P.clip.elements.map(c => normElement(Object.assign({}, c)))));
   return b;
 }
 // the Packs tab of the picker: each pack, its parts by group
@@ -229,11 +230,11 @@ export function packConfirm(pack, notes, from, d) {
       ...((d && d.notes) || []).map(n => h('p', { class: 'note warn' }, n)),
       pack.description ? h('p', null, pack.description) : '',
       pack.code ? modConfirmText(pack, from) : h('p', null, nP + ' part' + (nP === 1 ? '' : 's') + (nG ? ' and ' + nG + ' glass' + (nG === 1 ? '' : 'es') : '') + '. ' + (from ? 'From ' + from + '. ' : '') +
-        'A pack holds parts and data only, never code. Its parts appear under + Add part, in the Packs tab, and its glasses in each lens’s material menu.'),
+        'A pack holds parts and data only, never code. Its parts appear under + Add, in the Packs tab, and its glasses in each lens’s material menu.'),
       pack.homepage ? h('p', { class: 'rt-hint' }, 'Its home page: ', h('a', { href: pack.homepage, target: '_blank', rel: 'noopener noreferrer' }, pack.homepage)) : '',
       notes.length ? h('details', null, h('summary', null, notes.length + ' thing' + (notes.length === 1 ? '' : 's') + ' left out'), h('ul', null, ...notes.slice(0, 50).map(n => h('li', null, n)))) : '',
       h('div', { class: 'rt-actions' }, packReportLink(pack), h('button', { class: 'rt-btn', type: 'button', onclick: () => done(false) }, 'Cancel'),
-        h('button', { class: 'rt-btn primary', type: 'button', autofocus: '', onclick: async () => { await packPut(pack); done(true); toast('Installed ' + pack.name + ': find its parts under + Add part › Packs'); } }, (old ? 'Update' : 'Install') + (pack.code ? ' module' : ''))));
+        h('button', { class: 'rt-btn primary', type: 'button', autofocus: '', onclick: async () => { await packPut(pack); done(true); toast('Installed ' + pack.name + ': find its parts under + Add › Packs'); } }, (old ? 'Update' : 'Install') + (pack.code ? ' module' : ''))));
     dlg.addEventListener('cancel', e => { e.preventDefault(); done(false); });
     document.body.append(dlg); dlg.showModal();
   });
@@ -350,7 +351,7 @@ export const MENU_ICONS = {
   save: 'M2.5 2.5H11.5L13.5 4.5V13.5H2.5Z M5 2.5V6H10.5V2.5 M5 13.5V9.5H11V13.5', import: 'M8 1.5V10 M4.5 6.5L8 10L11.5 6.5 M2.5 10.5V14H13.5V10.5',
   export: 'M8 10.5V2 M4.5 5.5L8 2L11.5 5.5 M2.5 10.5V14H13.5V10.5', image: 'M2 3H14V13H2Z M2 11L6 7L9 10L11 8L14 11 M10.5 5.6A0.9 0.9 0 1 0 10.49 5.6',
   vector: 'M3 13C5 4 11 12 13 3 M2 12H4V14H2Z M12 2H14V4H12Z', pdf: 'M4 1.5H9.5L12.5 4.5V14.5H4Z M6 9H10 M6 11.5H10 M6 6.5H8',
-  gallery: 'M1.5 2.5H14.5V13.5H1.5Z M1.5 10.5L5.5 6.5L8.5 9.5L10.5 7.5L14.5 11.5 M11 5A0.5 0.5 0 1 0 11 4.9', link: 'M6.5 9.5L9.5 6.5 M7 4.5L8.5 3A2.5 2.5 0 0 1 13 6.5L11.5 8 M9 11.5L7.5 13A2.5 2.5 0 0 1 3 9.5L4.5 8',
+  gallery: 'M1.5 2.5H6V7H1.5Z M1.5 9H6V13.5H1.5Z M8.5 3.5H14.5 M8.5 6H12.5 M8.5 10H14.5 M8.5 12.5H12.5', link: 'M6.5 9.5L9.5 6.5 M7 4.5L8.5 3A2.5 2.5 0 0 1 13 6.5L11.5 8 M9 11.5L7.5 13A2.5 2.5 0 0 1 3 9.5L4.5 8',
   fit: 'M2 5.5V2H5.5 M10.5 2H14V5.5 M14 10.5V14H10.5 M5.5 14H2V10.5', zoom: 'M7 2.5A4.5 4.5 0 1 1 6.99 2.5 M10.3 10.3L14 14 M5 7H9 M7 5V9',
   ruler: 'M1.5 10.5L10.5 1.5L14.5 5.5L5.5 14.5Z M4.5 7.5L6 9 M6.5 5.5L8.5 7.5 M8.5 3.5L10 5', parts: 'M8 2V14 M2 8H14',
   check: 'M3 8.5L6.5 12L13 4.5', play: 'M4.5 2.5L13 8L4.5 13.5Z', pause: 'M4.5 2.5V13.5 M11.5 2.5V13.5',
@@ -503,7 +504,7 @@ export function wirePacks() {
     const sfi = h('input', { type: 'file', accept: '.jekpack,.json,application/json', hidden: true });
     sfi.addEventListener('change', async () => { const f = sfi.files[0]; sfi.value = ''; if (f) await packSignFile(f); });
     dlg.append(h('h2', null, 'Part packs and modules'),
-      h('p', null, 'Sets of parts and glasses made by others: a maker’s catalogue, a course’s kit. They hold data; a module is a pack that carries code as well (an experimental feature), run in a sandbox. Both are kept in this browser. Their parts appear under + Add part › Packs; once on a bench, a part needs nothing from its pack.'),
+      h('p', null, 'Sets of parts and glasses made by others: a maker’s catalogue, a course’s kit. They hold data; a module is a pack that carries code as well (an experimental feature), run in a sandbox. Both are kept in this browser. Their parts appear under + Add › Packs; once on a bench, a part needs nothing from its pack.'),
       h('p', { class: 'rt-hint' }, 'A pack made here is signed with its maker’s account: ✓ Signed shows which JEKray account signed it (a name the account chose) and that it is unchanged; ✓ Verified, an organisation whose web domain has been checked. A module installs only when signed and unchanged.'),
       h('div', { id: 'packList', class: 'rt-packlist' }),
       h('div', { class: 'rt-actions', style: 'flex-wrap:wrap' },
@@ -557,6 +558,8 @@ export function wirePacks() {
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); btn.focus(); } });
   }
 
+  wireMenuAim();
+
   /* the keyboard, as a desktop menu bar has it: in a menu, Up and Down (and Home, End) move between its items,
      Right opens a submenu and Left comes back out of one; Left and Right from a menu bar's menu open the menu
      beside it; on the bar itself Left and Right move between the menus and Down opens one */
@@ -602,6 +605,7 @@ export function wirePacks() {
   // the experimental features' box opens from the Settings menu, which closes as it does
   document.getElementById('btnExp').addEventListener('click', () => { document.getElementById('settingsMenu').hidden = true; document.getElementById('btnSettings').setAttribute('aria-expanded', 'false'); });
 
-  document.getElementById('btnSave').addEventListener('click', saveFile);
+  document.getElementById('btnSave').addEventListener('click', () => { track(savesToCloud() ? 'cloud' : 'save', savesToCloud() ? 'save' : 'file'); saveBench(); });
+  document.getElementById('btnSaveFile').addEventListener('click', saveFile);
 
 }

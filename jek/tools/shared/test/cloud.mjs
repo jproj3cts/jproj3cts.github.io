@@ -29,15 +29,17 @@ export async function mockCloud(page, bench) {
   return saves;
 }
 
-// Check the durable link and autosave as well as the requests sent to the server.
+// Check the durable link, which the autosave carries (io/earlier.js), as well as the requests sent to the server.
 export async function checkRetry(page, saves, push, key, id, name) {
-  const link = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key + '-cloud-link');
+  const link = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).cloudLink, key + '-session-v1');
   await page.waitForFunction(([k, n]) => JSON.parse(localStorage.getItem(k))?.name === n, [key + '-session-v1', name]);
   const before = await link();
   assert.equal(before.id, id);
   assert.equal(before.dirty, true);
   assert.equal(await page.evaluate(push), false);
-  assert.deepEqual(await link(), before);
+  const { sent, ...failed } = await link(), { sent: none, ...was } = before;
+  assert.deepEqual(failed, was);
+  assert.equal((sent || []).length, (none || []).length + 1, 'the save with no answer is remembered');
   assert.equal(JSON.parse(saves[0].content).name, name);
   assert.equal(saves[0].match, '"' + before.version + '"');
   assert.equal(await page.evaluate(push), true);

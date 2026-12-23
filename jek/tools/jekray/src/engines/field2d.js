@@ -1,10 +1,11 @@
 import { JONES_TYPES, linesPerMm } from '../core/modulators.js';
 import { hermite } from '../core/pulses.js';
 import { sinCosTo } from '../core/special.js';
-import { MASK_EDGE_SHARE, maskFootprint, maskFootprintRow, maskJumps, maskResets, maskRows, stopBlades } from '../core/mask.js';
+import { MASK_EDGE_SHARE, maskFootprint, maskFootprintRow, maskJumps, maskOpenings, maskResets, maskRows, stopBlades } from '../core/mask.js';
 import { SPREAD_M2, popInside, popInvR, popPhiExact, popPhiPar, popW } from './field.js';
 import { jonesOf, polCoeff, polMatrixTo, polUnitTo } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
+import { zOf } from './trace.js';
 import { popClear } from './beam-tree.js';
 import { fieldWasm } from './field-wasm.js';
 import { fieldGpu, gpuCutsAsk, gpuDown, gpuPropagate, gpuScale, gpuSlopes, gpuStats, gpuSums, gpuSurface, gpuUp } from './field-gpu.js';
@@ -238,6 +239,25 @@ export function field2Slope(F, axis) {
 }
 /* Intensity of a 2D field at a grid index, both components */
 export const field2I = (F, o) => F.re[o] ** 2 + F.im[o] ** 2 + (F.re2 ? F.re2[o] ** 2 + F.im2[o] ** 2 : 0);
+/* The light summed over each line across an axis ('x': over the rows), at twice the field's samples along it (2N, half
+   as far apart): each row's field between its samples by its spectrum, then its irradiance. The irradiance of a field
+   turns up to twice as fast as the field, so its own samples do not hold all of it; these do. */
+export function field2Line2(F, axis) {
+  const N = F.N, out = new Float64Array(2 * N), a = new Float64Array(N), b = new Float64Array(N), A = new Float64Array(2 * N), B = new Float64Array(2 * N);
+  for (const [kr, ki] of fieldComps(F)) {
+    const R = F[kr], I = F[ki];
+    for (let j = 0; j < N; j++) {
+      let lit = false;
+      for (let i = 0; i < N; i++) { const o = axis === 'x' ? j * N + i : i * N + j; a[i] = R[o]; b[i] = I[o]; if (a[i] !== 0 || b[i] !== 0) lit = true; }
+      if (!lit) continue;
+      cdft(a, b, -1);
+      A.fill(0); B.fill(0); A.set(a, N / 2); B.set(b, N / 2);
+      cdft(A, B, 1);
+      for (let i = 0; i < 2 * N; i++) out[i] += A[i] * A[i] + B[i] * B[i];
+    }
+  }
+  return out;
+}
 /* A scalar field made a vector: its profile times a Jones vector [sr, si, pr, pi] from the
    tracer, conjugated into the field's e^{-ikz} convention */
 export function field2Vector(F, J) {
@@ -733,6 +753,8 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     return [(nr * dr + ni * di) / den, (ni * dr - nr * di) / den];
   };
   let qxo = through(qx, aAx, bx), qyo = through(qy, aAy, by);
+  // (what those did, for whoever follows an opening's edge through the surface: opensOn in beam-tree.js)
+  const abcd = { x: [aAx, -2 * bx / (k2 * aAx), n1 / (n2 * aAx)], y: [aAy, -2 * by / (k2 * aAy), n1 / (n2 * aAy)], swapped };
   const iRxi = popInvR(qx), iRyi = popInvR(qy), iRxo = popInvR(qxo), iRyo = popInvR(qyo);
   const traced = ev.surf && ev.mode !== 'P' && !paraxial;
   // a grid for what comes out: the pilot's width, or less if the aperture will cut it
@@ -795,11 +817,11 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     if (L < 5 * w) { steep = 1; L = 5 * w; }
     return L;
   };
-  // A surface the light only passes (a gain sheet, a filter, the cut where a beam goes on past a part's rim) adds no
-  // slope of its own: the light's phase is sampled as finely as the grid it came on, so the new grid is never made
+  // A surface the light only passes (a gain sheet, a filter, the cut where a beam goes on past a part's rim), and a flat face,
+  // adds no slope of its own: the light's phase is sampled as finely as the grid it came on, so the new grid is never made
   // narrower than the light (or that grid) for the sake of the faint fringes of an edge met before, which would lose
   // the light off its sides
-  const SinH = !replay && ev.mode === 'P' ? statsIn() : null;
+  const SinH = !replay && (ev.mode === 'P' || ev.surf && ev.surf.onFace) ? statsIn() : null;
   const holdOf = (c, w, A, d) => SinH && SinH.power > 0 ? Math.min(N * d, 2.4 * (Math.abs(c) + 1.5 * w) * A) : 0;
   const ax = { d: span(wxo, gx, holdOf(SinH && SinH.cx, SinH && SinH.wx, aAx, F.ax.d)) / N, z: qxo[0], zR: qxo[1] };
   const ay = { d: span(wyo2, gy, holdOf(SinH && SinH.cy, SinH && SinH.wy, aAy, F.ay.d)) / N, z: qyo[0], zR: qyo[1] };
@@ -820,7 +842,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     else if (maskFn) {
       ex = maskJumps(maskFn, ev.ly, 0, 3 * wix / ev.cth, 0, lam0);
       ey = maskJumps(maskFn, ev.ly, 0, 0, 3 * wiy, lam0);
-    } else if (isFinite(a) && a < 2.5 * Math.min(wix, wiy)) ex = ey = true;     // a rim that clips
+    } else if (ev.surf && ev.surf.onFace ? Math.abs(ev.surf.maskMargin(ev.ly, ev.hz !== undefined ? ev.hz - zOf(ev.surf.el) : 0)) * ev.cth < 2.5 * Math.min(wix, wiy) : isFinite(a) && a < 2.5 * Math.min(wix, wiy)) ex = ey = true;     // a rim that clips
     const fine = (st, w, c, has) => {
       if (!has) return;
       const C = Math.abs(c) + 3.5 * w;
@@ -849,11 +871,22 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       ax.d = Math.min(ax.d, Math.max(feat * ev.cth * aAx / 4, spanX / N));
       if (M.shape === 'disc' || M.h > 0) ay.d = Math.min(ay.d, Math.max((M.h > 0 ? 2 * M.h : feat) * aAy / 4, spanY / N));
     }
-    if (feat * ev.cth * aAx < 3 * ax.d || (!M.slits || M.h > 0) && feat * aAy < 3 * ay.d) coarse = 1;
+    if (feat * ev.cth * aAx < 3 * ax.d || (!M.slits || M.h > 0) && (M.slits ? 2 * M.h : feat) * aAy < 3 * ay.d) coarse = 1;
     // behind a disc, Poisson's spot at the next surface, 0.38 lambda t / a in radius: narrower
     // than three samples and its height is wrong (the round field carries the disc's light on
     // a grid of its own and gets it right; this one does not)
     if (M.shape === 'disc' && tNext > 0 && isFinite(tNext) && 0.38 * (F.lam0 / ev.n2) * tNext / (M.a * Math.min(aAx, aAy)) < 3 * Math.max(ax.d, ay.d)) coarse = 1;
+  }
+  // and a mask's openings, where they are all it lets through, as a slit's: finer, 64 samples across, since a sample its
+  // edge crosses keeps the power but not the amplitude of what passes, which makes the slit look wider by part of a sample
+  if (!replay && maskFn && !swapped) {
+    const Sin = statsIn();
+    for (const [st, w, c, du, dv, k] of [[ax, Sin.wx, Sin.cx, 1, 0, ev.cth * aAx], [ay, Sin.wy, Sin.cy, 0, 1, aAy]]) {
+      const reach = (3 * w + Math.abs(c)) / (du ? ev.cth : 1), o = maskOpenings(maskFn, ev.ly, 0, du * reach, dv * reach, lam0);
+      if (!o) continue;
+      st.d = Math.min(st.d, Math.max(o[0] * k / 64, 6 * o[1] * k / N));
+      if (o[0] * k < 3 * st.d) coarse = 1;
+    }
   }
   const sphXi = !popInside(qx[0], qx[1]), sphYi = !popInside(qy[0], qy[1]);
   const sphXo = !popInside(qxo[0], qxo[1]), sphYo = !popInside(qyo[0], qyo[1]);
@@ -1212,6 +1245,9 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   const isPol = ev.surf && ev.surf.el && (ev.surf.el.type === 'polariser' || ev.surf.el.type === 'isolator');
   const resScale = fixed ? fixed.resScale || 1 : (!clipped && ev.mode !== 'M' && !isPol && pU > 0 ? Math.sqrt(pIn / (pU * g * g * ax.d * ay.d)) : 1);
   if (resScale !== 1) scaleAll(resScale);
+  // a width is never less than one sample's own, d / sqrt 12 as a deviation: all the light on one line of samples has no
+  // width between them, but it fills that line
+  const wOf = (w, d) => Math.max(w, d / Math.sqrt(3));
   // each axis's M^2 from the light's own spectrum (see the refit below)
   const M2 = axis => {
     const q = axis === 'x' ? qxo : qyo, st = axis === 'x' ? ax : ay, sph = !popInside(q[0], q[1]);
@@ -1234,7 +1270,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     }
     let s0 = 0, s1 = 0, s2 = 0, se = 0;
     for (let m = 0; m < N; m++) { const f = (m - N / 2) / (N * st.d); s0 += P[m]; s1 += P[m] * f; s2 += P[m] * f * f; if (Math.abs(m - N / 2) > 0.4 * N) se += P[m]; }
-    const sf = Math.sqrt(Math.max(0, s2 / s0 - (s1 / s0) ** 2)), sx = 0.5 * (axis === 'x' ? S.wx : S.wy);
+    const sf = Math.sqrt(Math.max(0, s2 / s0 - (s1 / s0) ** 2)), sx = 0.5 * (axis === 'x' ? wOf(S.wx, ax.d) : wOf(S.wy, ay.d));
     // (and for the light a mask spreads: its spread in spatial frequency, and the share of it in the
     // outer fifth of what the samples can carry)
     spec[axis] = { sf, edge: se / s0 };
@@ -1283,7 +1319,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       const den = q[0] * q[0] + q[1] * q[1], ir = q[0] / den, ii = -m2 * lam2 / (Math.PI * w * w), d2 = ir * ir + ii * ii;
       return [ir / d2, -ii / d2];
     };
-    const nx = fixed ? fixed.nx : refitM(qxo, S.wx, mx2), ny = fixed ? fixed.ny : refitM(qyo, S.wy, my2);
+    const nx = fixed ? fixed.nx : refitM(qxo, wOf(S.wx, ax.d), mx2), ny = fixed ? fixed.ny : refitM(qyo, wOf(S.wy, ay.d), my2);
     nxD = nx; nyD = ny;
     // the residual is held against the old references; swap them for the new ones
     const ref = (q, x) => popInside(q[0], q[1]) ? 0 : -k2 * x * x / (2 * q[0]);
@@ -1337,7 +1373,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   if (record) fixed.cache = record;
   if (!replay && pF > 0 && pFe > MASK_EDGE_SHARE * pF) coarse = 1;
   if (card && kPend !== 1) gpuScale(out.g, N, kPend);
-  if (wasCard && !card) return { field: gpuUp(out), clipped, steep, coarse, polErr, decision: null };
-  return { field: out, clipped, steep, coarse, polErr, decision: { axd: ax.d, ayd: ay.d, asx: asX, asy: asY, clipped, refit: refitted, nx: nxD, ny: nyD, areaScale, resScale } };
+  if (wasCard && !card) return { field: gpuUp(out), clipped, steep, coarse, polErr, abcd, decision: null };
+  return { field: out, clipped, steep, coarse, polErr, abcd, decision: { axd: ax.d, ayd: ay.d, asx: asX, asy: asY, clipped, refit: refitted, nx: nxD, ny: nyD, areaScale, resScale } };
 }
 

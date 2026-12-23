@@ -118,6 +118,26 @@ export function loadTimeReads(ast, text) {
   return out;
 }
 
+/* what a browser, its workers and the page's own <script> tags give every module */
+const PAGE_NAMES = new Set(`self window document location screen innerWidth innerHeight addEventListener matchMedia getComputedStyle
+  requestAnimationFrame cancelAnimationFrame localStorage sessionStorage indexedDB alert confirm prompt createImageBitmap
+  WorkerGlobalScope Worker OffscreenCanvas ImageData ImageBitmap Image FileReader MediaRecorder VideoEncoder VideoFrame ResizeObserver MutationObserver
+  Node HTMLCanvasElement HTMLInputElement PointerEvent WheelEvent KeyboardEvent GPUBufferUsage GPUMapMode qrcode`.split(/\s+/));
+/* a name a module uses that nothing declares: it would only fail once that line runs. (Node's own globals pass; so does a
+   name set on window by a module, and any name declared at some depth in the same module.) Every tool's lint asks this. */
+export function undefinedNames(mods) {
+  const known = new Set(PAGE_NAMES), errors = [];
+  for (const [, m] of mods) {
+    for (const n of m.decls.keys()) known.add(n);
+    for (const s of m.text.matchAll(/\bwindow\.([\w$]+)\s*=(?!=)/g)) known.add(s[1]);
+  }
+  for (const [f, m] of mods) {
+    const local = new Set(); for (const names of scopesOf(m.ast).values()) for (const n of names) local.add(n);
+    for (const n of m.uses) if (!known.has(n) && !local.has(n) && !m.imports.has(n) && !(n in globalThis)) errors.push(f + ' uses ' + n + ', which nothing declares');
+  }
+  return errors;
+}
+
 export function lintModules(mods, allowed, shared) {
   const errors = [], warnings = [];
   for (const [f, m] of mods) {
@@ -155,5 +175,6 @@ export function lintModules(mods, allowed, shared) {
       if (h) errors.push(f + ' uses ' + n + ' from ' + h.f + ' without importing it');
     }
   }
+  errors.push(...undefinedNames(mods));
   return { errors, warnings };
 }

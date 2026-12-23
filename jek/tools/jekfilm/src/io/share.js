@@ -2,13 +2,13 @@ import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { designPro } from '../../../shared/ui/pro.js';
 import { goal, track } from '../../../shared/io/usage.js';
 import { account, accountsOn, api } from '../../../shared/io/account.js';
+import { shareLinksInto, shareWords, sharesOpen } from '../../../shared/io/share-links.js';
 import { h } from '../../../shared/ui/dom.js';
 import { FILM_FORMAT, filmText, normFilm } from '../../../shared/core/film.js';
 import { film } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { filmSignIn } from './film-account.js';
 import { filmAutosave, openFilmData } from './files.js';
-import { setFilmLink } from './cloud.js';
 
 /* ==========================================================================
    A coating shared as a link, as JEKray and JEKion share benches: the coating deflated and written after #p= ('f', or
@@ -51,23 +51,35 @@ async function filmShortLink() {
   FILM_MADE.set(text, r.id);
   return r.id;
 }
-/* File › Copy a share link: a short link with an account (a free one keeps a few, JEKrayPro any number), the coating in the link itself without accounts */
+/* the Share window: a link on show (made: { url, id }), or with an account none yet, the links there are and Make a link
+   (opening it makes none); why: words above, on a link deleted */
+function filmShareWindow(made, why) {
+  let dlg = document.getElementById('filmShare');
+  if (!dlg) { dlg = h('dialog', { class: 'rt-dialog', id: 'filmShare', 'aria-labelledby': 'filmShareTitle' }); document.body.append(dlg); }
+  const box = made && h('input', { type: 'text', id: 'filmShareUrl', readonly: '', value: made.url, 'aria-label': 'The link', class: 'film-shareurl' }), links = h('div', { id: 'filmShareLinks' });
+  const act = made ? h('button', { class: 'rt-btn primary', type: 'button', id: 'filmShareCopy', onclick: () => { box.select(); navigator.clipboard.writeText(made.url).then(() => { act.textContent = 'Copied'; }, () => {}); } }, 'Copy link')
+    : h('button', { class: 'rt-btn primary', type: 'button', id: 'filmShareMake', onclick: () => { act.disabled = true; shareFilm().catch(filmShareFailed).finally(() => { act.disabled = false; }); } }, 'Make a link');
+  dlg.replaceChildren(h('h2', { id: 'filmShareTitle' }, 'Share this coating'), box || '',
+    h('p', { class: 'rt-subsmall' }, !made ? (why || '') + shareWords('this coating') : made.id ? 'Anyone with the link opens this coating as it is now, as a copy of their own. The link is kept with your account until you delete it below, or in JEKsuite’s My links.'
+      : made.url.length.toLocaleString() + ' characters. Anyone with the link opens this coating as it is now; it travels in the link itself.'),
+    links, h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Close'), act));
+  if (!made || made.id) shareLinksInto(links, { url: filmShortUrl, current: made && made.id, note: 'The links from the other JEK apps are among them; each opens in its own app.',
+    gone: id => { for (const [k, v] of FILM_MADE) if (v === id) FILM_MADE.delete(k); if (made && id === made.id) filmShareWindow(null, 'You deleted this link, and it no longer opens. '); } });
+  if (!dlg.open) dlg.showModal();
+  if (box) box.select(); else act.focus();
+  return act;
+}
+const filmShareFailed = err => toast('Could not make a link: ' + err.message, true);
+const openShare = () => (sharesOpen() ? filmShareWindow(null) : shareFilm());
+/* Make a link: a short link with an account (a free one keeps a few, JEKrayPro any number), the coating in the link itself without accounts */
 export async function shareFilm() {
   const short = accountsOn();
   if (short && !account) { filmSignIn('export', 'share a link'); return null; }
   if (short && !designPro('share a link')) return null;
-  const url = short ? filmShortUrl(await filmShortLink()) : location.origin + location.pathname + '#p=' + await filmShareHash();
-  let dlg = document.getElementById('filmShare');
-  if (!dlg) { dlg = h('dialog', { class: 'rt-dialog', id: 'filmShare', 'aria-labelledby': 'filmShareTitle' }); document.body.append(dlg); }
-  const box = h('input', { type: 'text', id: 'filmShareUrl', readonly: '', value: url, 'aria-label': 'The link', class: 'film-shareurl' });
-  const copyBtn = h('button', { class: 'rt-btn primary', type: 'button', onclick: () => { box.select(); navigator.clipboard.writeText(url).then(() => { copyBtn.textContent = 'Copied'; }, () => {}); } }, 'Copy link');
-  dlg.replaceChildren(h('h2', { id: 'filmShareTitle' }, 'Share this coating'), box,
-    h('p', { class: 'rt-subsmall' }, short ? 'Anyone with the link opens this coating as it is now, as a copy of their own. The link is kept with your account: JEKsuite’s My links lists it, to delete.'
-      : url.length.toLocaleString() + ' characters. Anyone with the link opens this coating as it is now; it travels in the link itself.'),
-    h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Close'), copyBtn));
-  dlg.showModal(); box.select();
+  const id = short ? await filmShortLink() : null, url = short ? filmShortUrl(id) : location.origin + location.pathname + '#p=' + await filmShareHash();
+  const copy = filmShareWindow({ url, id });
   goal('share'); track('share', 'film-link');
-  try { await navigator.clipboard.writeText(url); copyBtn.textContent = 'Copied'; } catch (err) { /* the button copies */ }
+  try { await navigator.clipboard.writeText(url); copy.textContent = 'Copied'; } catch (err) { /* the button copies */ }
   return url;
 }
 /* a link opened (#p=… or a short one): its coating here, a copy linked to nothing (Undo brings the last one back) */
@@ -75,7 +87,7 @@ export async function openFilmHash(hash) {
   try {
     const d = await readFilmHash(hash);
     if (!openFilmData(d)) return false;
-    setFilmLink(null); filmAutosave();
+    filmAutosave();
     if (!EMBED) toast('Opened the shared coating. Undo brings yours back.');
     track('import', 'film-link');
     return true;
@@ -89,10 +101,10 @@ export async function openFilmShort(id) {
   return openFilmHash(r.data);
 }
 export function wireShare() {
-  // the bar's Share (top right, as in the other apps; hidden on a narrow screen) and File › Copy a share link…
+  // the bar's Share (top right, as in the other apps; hidden on a narrow screen) and File › Share a link…
   for (const id of ['btnShare', 'btnShareMenu']) {
     const b = document.getElementById(id);
-    b.addEventListener('click', () => { shareFilm().catch(err => toast('Could not make a link: ' + err.message, true)); });
+    b.addEventListener('click', () => { Promise.resolve(openShare()).catch(filmShareFailed); });
     if (TEST_MODE) b.dataset.test = '1';
   }
 }

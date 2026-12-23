@@ -4,7 +4,7 @@ import { METAL_NAMES } from '../../../../shared/core/metals.js';
 import { SPHERE_DENSITY } from '../../core/traps.js';
 import { ctx, getCss, selInk, sx, sy } from '../render.js';
 import { h } from '../../../../shared/ui/dom.js';
-import { fid, helpLine, numInput, panel, param, selectField, setFid } from '../panel.js';
+import { helpLine, panel, param, selectField } from '../panel.js';
 import { readoutTabs } from '../panels.js';
 import { askForGlass } from '../plots.js';
 import { changed } from '../actions.js';
@@ -58,13 +58,12 @@ const hitParticle = (el, lx, ly, tol) => Math.hypot(lx, ly) <= tol + (particlePx
 
 function particleParams(el) {
   const rows = h('div', { class: 'rt-rows' }), sph = el.trapShape === 'sphere';
-  const did = 'rtf' + setFid(fid + 1);
   rows.append(selectField('Shape', PARTICLE_SHAPES, () => el.trapShape, v => { el.trapShape = v; }, { wide: true }),
     selectField('Material', particleMats(el.trapMat), () => el.trapMat, v => {
       if (v === 'search') { askForGlass(k => { checkpoint(); el.trapMat = k; changed(true); }); return; }
       el.trapMat = v; if (SPHERE_DENSITY[v]) el.trapRho = SPHERE_DENSITY[v];
     }),
-    h('div', { class: 'rt-f' }, h('label', { for: did }, 'Diameter (nm)'), numInput(did, () => 2 * el.trapR, v => { el.trapR = Math.max(1, v / 2); })));
+    param('Diameter (nm)', el, 'trapD'));
   if (!sph) rows.append(param('Length (nm)', el, 'trapLen'), param('Axis tilt up (°)', el, 'trapTilt'));
   rows.append(selectField('Medium', [['bench', 'As on the bench'], ['vacuum', 'Vacuum'], ['air', 'Air, at a pressure'], ['water', 'Water']], () => el.trapMed, v => { el.trapMed = v; }));
   if (el.trapMed === 'air') rows.append(param('Pressure (mbar)', el, 'trapP'));

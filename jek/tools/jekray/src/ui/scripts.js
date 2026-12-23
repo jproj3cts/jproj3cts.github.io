@@ -4,7 +4,7 @@ import { project } from '../state/project.js';
 import { h } from '../../../shared/ui/dom.js';
 import { downloadFile, safeFileName, toast } from './actions.js';
 import { adoptBench, checkpoint, snapshot } from './tabs.js';
-import { playing } from './sweeps.js';
+import { actDock, placeBars, playing } from './sweeps.js';
 import { serialize } from '../state/elements.js';
 import { modDelta } from '../engines/mods.js';
 import { accountsOn } from '../../../shared/io/account.js';
@@ -38,7 +38,7 @@ const CALLS = ['load', 'serialize', 'trace', 'select', 'stats', 'detector', 'ccd
 
 export const EXAMPLE_SCRIPTS = [
   ['Read a screen', `// The spot on the first screen: its rms radius, and the share of the sources' light that reaches it.
-// (A screen counts rays, not milliwatts: for mW, read a photodetector there.)
+// (Its power is a count of rays by weight, not milliwatts: the milliwatts are its mw.)
 const screen = J.elements().find(e => e.type === 'screen');
 if (!screen) throw new Error('Put a screen on the bench first.');
 const S = J.stats(screen.name);
@@ -60,7 +60,7 @@ return R;`, 'js'],
   ['Every part', `// Every part on this bench, with its type and place.
 return J.elements();`, 'js'],
   ['Read a screen', `# The spot on the first screen: its rms radius, and the share of the sources' light that reaches it.
-# (A screen counts rays, not milliwatts: for mW, read a photodetector there.)
+# (Its power is a count of rays by weight, not milliwatts: the milliwatts are its mw.)
 screen = next((e for e in J.elements() if e['type'] == 'screen'), None)
 if screen is None:
     raise RuntimeError('Put a screen on the bench first.')
@@ -339,13 +339,16 @@ function loadScripts() {
     return Array.isArray(v) ? v.filter(s => s && typeof s.name === 'string' && typeof s.code === 'string').map(s => ({ name: s.name, code: s.code, lang: s.lang === 'py' ? 'py' : 'js' })) : [];
   } catch (err) { return []; }
 }
+// does a script kept here speak of a part by this name
+export const scriptsName = name => loadScripts().some(s => s.code.includes(name));
 function saveScripts(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (err) { /* not kept: fine */ } }
-// the language a new script starts in: the last one chosen
+// the language a new script starts in with none on show: the last one chosen
 const lastLang = () => { try { return localStorage.getItem(LANG_KEY) === 'py' ? 'py' : 'js'; } catch (err) { return 'js'; } };
 const keepLang = lang => { try { localStorage.setItem(LANG_KEY, lang); } catch (err) { /* not kept: fine */ } };
+// (a line each: the box does not wrap)
 const SCRIPT_HINT = {
-  js: 'JavaScript. J is the bench: J.stats(\'Screen\'), J.set(\'Lens\', \'x\', 120), J.sweep(…). log() writes below; what you return is shown; save(name, data, \'csv\') keeps a file.',
-  py: 'Python. J is the bench: J.stats(\'Screen\'), J.set(\'Lens\', \'x\', 120), J.sweep(…). log() and print() write below; set result to what to show (or end with it); save(name, data, \'csv\') keeps a file.',
+  js: 'JavaScript. J is the bench:\nJ.stats(\'Screen\'), J.set(\'Lens\', \'x\', 120), J.sweep(…).\nlog() writes below; what you return is shown;\nsave(name, data, \'csv\') keeps a file.',
+  py: 'Python. J is the bench:\nJ.stats(\'Screen\'), J.set(\'Lens\', \'x\', 120), J.sweep(…).\nlog() and print() write below;\nset result to what to show (or end with it);\nsave(name, data, \'csv\') keeps a file.',
 };
 
 export function wireScripts() {
@@ -398,7 +401,22 @@ export function wireScripts() {
     runBtn.title = on ? 'Stop the script (its changes are not applied)' : 'Ctrl+Enter';
     clearInterval(timer);
     clock.textContent = '';
-    if (on) { const t0 = performance.now(); const tick = () => { clock.textContent = 'Running… ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s'; }; tick(); timer = setInterval(tick, 100); }
+    if (on) { const t0 = performance.now(); const tick = () => { const s = (performance.now() - t0) / 1000; clock.textContent = 'Running… ' + s.toFixed(1) + ' s'; chipShow(s); }; tick(); timer = setInterval(tick, 100); }
+    else chipShow(null);
+  };
+  // while the window is closed with a script running: that it is, with Open and Stop, among the bench's bars (ui/sweeps.js)
+  let chip = null, unread = false;
+  const chipShow = s => {
+    const on = s !== null && !dlg.open;
+    if (on && !chip) {
+      chip = h('div', { class: 'rt-activity rt-act-script', role: 'group', 'aria-label': 'The script running' }, h('span'),
+        h('button', { type: 'button', class: 'rt-btn', title: 'Open the Scripts window', onclick: () => btn.click() }, 'Open'),
+        h('button', { type: 'button', class: 'rt-btn', title: 'Stop the script (its changes are not applied)', onclick: () => stopScript() }, 'Stop'));
+      actDock().append(chip);
+    }
+    if (!chip) return;
+    if (on) chip.firstChild.textContent = 'Script running: ' + (current() ? current().name : 'script') + ', ' + Math.floor(s) + ' s';
+    if (chip.hidden === on) { chip.hidden = !on; placeBars(); }
   };
   const run = async (o = {}) => {
     if (scriptsWhy()) { designPro('run scripts'); return; }
@@ -415,6 +433,8 @@ export function wireScripts() {
     try {
       const R = await runScript(ed.value, langOf(), say, { page: o.page, onLog });
       show(R);
+      // (ended with the window closed: said on the bench, what it wrote kept for when the window is opened)
+      if (!dlg.open && !R.stopped) { unread = true; toast('The script “' + (current() ? current().name : 'script') + '” ' + (R.error ? 'failed: ' + R.error : 'is done') + '. Tools › Scripts… has what it wrote', !!R.error); }
       // what it asked save() for, made into files now it has ended (a stopped run saves nothing)
       if (!R.stopped && R.saves && R.saves.length) {
         const names = await saveScriptFiles(R.saves, current() ? current().name : 'script');
@@ -447,7 +467,7 @@ export function wireScripts() {
         h('a', { class: 'rt-link', href: '/jek/docs/jekray/scripting/', target: '_blank', rel: 'noopener' }, 'scripting documentation'), ' lists. Python is fetched the first time a Python script runs (' + (PY_BYTES / 1e6).toFixed(1) + ' MB, once; NumPy ' + (NUMPY_BYTES / 1e6).toFixed(1) + ' MB more, if a script imports it). A script runs in the background on a copy of the bench: Stop ends it at once, and what it changed is applied when it ends, as one step Undo puts back. Scripts are kept in this browser.'),
       gate,
       h('div', { class: 'rt-script-bar' }, pick, langPick,
-        h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => { const n = prompt('A name for the script', 'Script ' + (scripts.length + 1)); if (n) add(n.trim().slice(0, 60) || 'Script', '', lastLang()); } }, 'New'),
+        h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => { const n = prompt('A name for the script', 'Script ' + (scripts.length + 1)); if (n) add(n.trim().slice(0, 60) || 'Script', '', langOf()); } }, 'New'),
         h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => { if (!current()) return; const n = prompt('Rename the script', current().name); if (n) { current().name = n.trim().slice(0, 60) || current().name; saveScripts(scripts); showList(); } } }, 'Rename'),
         h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => { if (!current() || !confirm('Delete “' + current().name + '”?')) return; scripts.splice(cur, 1); cur = Math.max(0, cur - 1); saveScripts(scripts); showList(); } }, 'Delete'),
         exPick),
@@ -469,7 +489,7 @@ export function wireScripts() {
     gate.hidden = !why;
     if (why) gate.replaceChildren(h('b', null, 'Scripts need JEKrayPro. '), /^Sign in/.test(why) ? 'Sign in, top right, to run one. ' : 'Subscribe from the account menu, or join a team with a plan, to run one. ',
       h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => designPro('run scripts') }, /^Sign in/.test(why) ? 'Sign in' : 'See JEKrayPro'));
-    if (!scriptRunning()) { runBtn.disabled = !!why; out.replaceChildren(); }
+    if (!scriptRunning()) { runBtn.disabled = !!why; if (!unread) out.replaceChildren(); unread = false; }
     if (!why) scriptWarm(langOf());
     dlg.showModal();
     ed.focus();

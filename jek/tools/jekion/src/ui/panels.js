@@ -9,10 +9,9 @@ import { DISTS } from '../parts/ions.js';
 import { END_WORDS } from '../engines/fly.js';
 import { checkField, colourField, helpLine, numInput, param, readout, rows, section, selectField, setPanelBody, panelClosed } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
-import { changed, duplicateSel, removeSel } from './actions.js';
+import { changed, duplicateSel, removeSel, toast } from './actions.js';
 import { SIM, flyNow, trapNow, potentialLine, potentialAtPoints, pickedLine, setPickedLine } from './sim.js';
 import { setPointTool } from './pointer.js';
-import { toast } from './actions.js';
 import { histogram, linePlot, scatter } from './plots.js';
 
 /* ==========================================================================

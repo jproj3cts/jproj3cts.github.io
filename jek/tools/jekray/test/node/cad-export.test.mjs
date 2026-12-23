@@ -121,3 +121,22 @@ test('an elliptical mirror: the mesh a closed elliptical plate of its volume; ST
   for (const t of T2) for (const p of t) { const d = [0, 1, 2].map(q => p[q] - s2.frame.o[q]); xmax = Math.max(xmax, Math.abs(d[0] * s2.frame.X[0] + d[1] * s2.frame.X[1] + d[2] * s2.frame.X[2])); ymax = Math.max(ymax, Math.abs(d[0] * s2.frame.Y[0] + d[1] * s2.frame.Y[1] + d[2] * s2.frame.Y[2])); }
   assert.ok(Math.abs(xmax - 6) < 1e-6 && Math.abs(ymax - 14) < 1e-6, xmax + ' high, ' + ymax + ' wide');
 });
+
+test('STL: a cemented lens is a solid of the file a glass, each closed by itself, the two with the same triangles on the face they share', () => {
+  // (in one solid the rim of the shared face had four triangles to an edge, and the file read back as not closed)
+  const asm = design(), text = CAD.cadSTL(asm).text;
+  const bodies = [...text.matchAll(/^solid (.*)\n([^]*?)^endsolid (.*)$/gm)].map(m => {
+    const v = [...m[2].matchAll(/vertex (\S+) (\S+) (\S+)/g)].map(q => q.slice(1).map(x => (+x).toFixed(6)).join(','));
+    return { name: m[1], end: m[3], T: Array.from({ length: v.length / 3 }, (_, k) => v.slice(3 * k, 3 * k + 3)) };
+  });
+  assert.deepEqual(bodies.map(b => b.name), ['Stop', 'D_1', 'D_2', 'Asph', 'Fold', 'L2']);
+  for (const b of bodies) {
+    const edges = new Map();
+    for (const t of b.T) for (let k = 0; k < 3; k++) { const e = t[k] + '>' + t[(k + 1) % 3]; edges.set(e, (edges.get(e) || 0) + 1); }
+    assert.ok(b.end === b.name && [...edges].every(([e, n]) => n === 1 && edges.get(e.split('>').reverse().join('>')) === 1), b.name + ' is not closed');
+  }
+  // the shared face: 48 rings of 96, a triangle at the axis and two in every other ring, met from both sides
+  const key = (t, turn) => { const u = turn ? [t[0], t[2], t[1]] : t, k = u.indexOf([...u].sort()[0]); return [0, 1, 2].map(j => u[(k + j) % 3]).join('|'); };
+  const one = new Set(bodies[1].T.map(t => key(t))), shared = bodies[2].T.filter(t => one.has(key(t, true))).length;
+  assert.equal(shared, 96 * (2 * 48 - 1));
+});

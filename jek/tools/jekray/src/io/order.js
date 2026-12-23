@@ -79,7 +79,7 @@ export async function orderLink(el) {
   d.assemblies = grp ? (d.assemblies || []).filter(a => a.id === grp) : [];
   if (!d.assemblies.length) delete d.assemblies;
   for (const e of d.elements) if (e.grin) { delete e.amp; delete e.delay; delete e.preset; }
-  delete d.notes; delete d.ui; d.name = el.name;
+  delete d.notes; delete d.ui; delete d.boxes; d.name = el.name;
   if (d.benches && d.benches.length > 1) d.benches = d.benches.filter(b => b.id === tab);
   return shareBase() + '#p=' + await shareHash(d);
 }

@@ -34,8 +34,8 @@ In a **planar** or **cylindrical** array the cut is the array itself (the x–y 
 
 ## The 3D view
 
-The **2D / 3D** switch at the bench's top right (or **View › 3D view**) shows the electrodes as solids, the array's box, the cut plane with its potential map or equipotentials as the View menu has them, the detectors, the ion groups' starts and the paths. Right-drag turns, middle-drag pans, the wheel zooms, **F** fits; click an electrode to select it. **PNG** saves the view as a picture (a free account).
+The **2D / 3D** switch at the bench's bottom right (or **View › 3D view**) shows the electrodes as solids, the array's box, the cut plane with its potential map or equipotentials as the View menu has them, the detectors, the ion groups' starts and the paths. Right-drag turns, middle-drag pans, the wheel zooms, **F** fits; click an electrode to select it. **PNG** saves the view as a picture (a free account).
 
 ## Keeping your work
 
-The bench is autosaved in this browser as you work, signed in or not, and comes back when you return. **Save** (Ctrl+S) writes a `.jekion` file with a free account, which **File › Open** or a drop on the bench reads back; a CAD file dropped on the bench becomes electrodes. Pictures and a plot's numbers need a free account, the same account as [JEKray](/jek/tools/jekray.html)'s; scripts and **File › Export data…** need JEKrayPro. [Files and examples](/jek/docs/jekion/files/) has the details.
+The bench is autosaved in this browser as you work, signed in or not, and comes back when you return. **Save** (Ctrl+S) puts the bench in the cloud with JEKrayPro; with a free account it writes a `.jekion` file (**File › Save as .jekion** always does), which **File › Open** or a drop on the bench reads back; a CAD file dropped on the bench becomes electrodes. Pictures and a plot's numbers need a free account, the same account as [JEKray](/jek/tools/jekray.html)'s; scripts and **File › Export data…** need JEKrayPro. [Files and examples](/jek/docs/jekion/files/) has the details.

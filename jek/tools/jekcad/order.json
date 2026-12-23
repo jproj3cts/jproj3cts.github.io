@@ -1,4 +1,5 @@
 [
+  "../../shared/core/bench-place.js",
   "../../shared/core/runtime.js",
   "../../shared/core/app-hooks.js",
   "../../shared/core/src-tag.js",
@@ -19,6 +20,8 @@
   "io/usage-clicks.js",
   "../../shared/io/usage.js",
   "../../shared/ui/dom.js",
+  "../../shared/io/cloud-save.js",
+  "../../shared/io/earlier.js",
   "ui/app.js",
   "ui/view3d.js",
   "ui/sketcher.js",
@@ -32,6 +35,7 @@
   "io/files.js",
   "io/share.js",
   "../../shared/io/account.js",
+  "../../shared/io/share-links.js",
   "../../shared/io/my-files.js",
   "io/cad-account.js",
   "io/cloud.js",

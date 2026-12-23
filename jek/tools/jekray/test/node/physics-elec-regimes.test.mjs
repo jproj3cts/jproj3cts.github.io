@@ -172,3 +172,16 @@ test('noise on a drive: large noise bends the light\u2019s curve under it, and i
   const ref = brute(v => L0 * Math.max(0, 1 + v), [], rms(R.out.get('N#0')), 1);
   near(S.dc, ref.dc, 1e-3, 'laser on noise, mean'); near(rms(S), ref.rms, 2e-3, 'laser on noise, rms');
 });
+
+// US-241: 1 kHz into a 1 kHz corner read "phase -135°", that of a cosine, where the question is what the filter did to it
+test('a filter gives its gain and phase from its input at each tone', () => {
+  const rows = (blk, f) => { net([sig('G', f, 2), Object.assign({ id: 'B' }, blk)], [['G', 0, 'B', 0]]); return Object.fromEntries(EL.ELEC.readout(getEl('B'))[0]); };
+  const r = rows({ kind: 'lpf', fc: 1000, order: 1 }, 1000);
+  assert.equal(r['1 kHz, gain from its input'], '0.7071 (-3.01 dB)'); assert.equal(r['1 kHz, phase from its input'], '-45°'); assert.equal(r['1 kHz, phase'], '-135°');
+  for (const [blk, f, H] of [[{ kind: 'lpf', fc: 100, order: 1 }, 1000, [1 / Math.hypot(1, 10), -Math.atan(10)]], [{ kind: 'hpf', fc: 1000, order: 1 }, 250, [0.25 / Math.hypot(1, 0.25), Math.PI / 2 - Math.atan(0.25)]],
+    [{ kind: 'bpf', f0: 1000, bw: 100, order: 1 }, 1000, [1, 0]]]) {
+    const q = rows(blk, f), at = k => parseFloat(Object.entries(q).find(([n]) => n.endsWith(k))[1]);
+    near(at('gain from its input'), H[0], 1e-3, blk.kind); near(at('phase from its input'), H[1] * 180 / Math.PI, 2e-3, blk.kind);
+  }
+  assert.ok(!Object.keys(rows({ kind: 'amp', gain: 2 }, 1000)).some(k => /from its input/.test(k)), 'a filter only');
+});

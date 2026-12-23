@@ -76,10 +76,37 @@ export function showApp(id) {
   cloudPlace.app = null;
   if (appHash()) window.history.pushState(null, '', location.pathname + location.search);
 }
+/* #history=<id>: that bench's history (an app's File > History of this bench). Read once: asked for again, it is shown again */
+function takeHistoryHash() {
+  const m = location.hash.match(/^#history=(\w+)$/);
+  if (!m) return false;
+  window.history.replaceState(null, '', location.pathname + location.search);
+  Object.assign(cloudPlace, { app: null, view: 'history', folder: null, q: '', history: { id: m[1], name: '' }, cmp: null, sel: null });
+  return true;
+}
+/* what is done to a bench here is told to the apps it is open in, in this browser (io/cloud-save.js: jek-cloud): they ask the
+   cloud for it at once. (name: a new one) */
+function tellApps(id, name) {
+  try { const c = new BroadcastChannel('jek-cloud'); c.postMessage({ page: 'jeksuite', id, name, changed: true }); c.close(); } catch (err) { /* they hear of it within the minute */ }
+}
+/* A bench restored to an older version, or merged into, keeps the picture of what it was until an app saves it again: that
+   picture is remembered here (by its address, which a new one changes) and not shown */
+const STALE_KEY = 'jeksuite-oldpics';
+const stalePics = () => { try { return JSON.parse(localStorage.getItem(STALE_KEY)) || {}; } catch (err) { return {}; } };
+async function picIsOld(id) {
+  try {
+    const t = (await api('/v1/benches/' + id + '/versions')).bench.thumb, S = stalePics();
+    delete S[id]; if (t) S[id] = t;
+    localStorage.setItem(STALE_KEY, JSON.stringify(Object.fromEntries(Object.entries(S).slice(-200))));
+  } catch (err) { /* the old picture stays */ }
+}
+const freshPics = list => { const S = stalePics(); for (const b of list) if (b && b.thumb && S[b.id] === b.thumb) b.thumb = null; };
 export const personalWs = () => account && (account.workspaces.find(w => w.kind === 'personal') || account.workspaces[0]);
 /* why the cloud's work is not open ('' when it is): no plan anywhere the person can save */
 const newPlaces = () => (account ? account.workspaces : []).filter(w => w.kind === 'personal' || (w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')));
 const proWhy = () => (!account ? 'Sign in, top right' : newPlaces().some(w => w.active) ? '' : 'Needs JEKrayPro');
+/* an empty list without a plan: where the work is instead */
+const NO_CLOUD = 'Keeping work in the cloud needs JEKrayPro. Without it, each app keeps yours in this browser, and saves it as a file from its File menu.';
 const homeSay = (fn, ok) => async () => {
   try { const out = await fn(); if (ok) toast(typeof ok === 'function' ? ok(out) : ok); }
   catch (err) { toast(err.status === 402 ? 'That needs JEKrayPro.' : err.message, true); }
@@ -233,6 +260,7 @@ async function mergeDialog(o) {
       await api('/v1/benches/' + target.id, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': '"' + kept.version + '"' },
         body: JSON.stringify({ content: JSON.stringify(merged), name: T.name, checkpoint: true, label: o.mergedLabel(T, S) }) });
       dlg.close();
+      tellApps(target.id); await picIsOld(target.id);
       toast(o.toastWord);
       fillHome();
     } catch (err) {
@@ -269,6 +297,8 @@ export async function fillHome() {
     return;
   }
   if (seq !== homeSeq) return;
+  freshPics([...(data.benches || []), data.bench, ...(data.forks || [])]);
+  if (data && P.view === 'history' && data.bench) P.history.name = data.bench.name;
   if (data && Array.isArray(data.benches)) trueTools(data.benches, () => { if (seq === homeSeq) fillHome(); });
   box.removeAttribute('aria-busy');
   const byId = new Map(folders.map(f => [f.id, f]));
@@ -461,7 +491,7 @@ export async function fillHome() {
       h('div', { class: 'rt-actions' },
         h('button', { type: 'button', class: 'rt-btn primary', onclick: () => homeOpenBench(b.id, null, b) }, 'Open in ' + inApp(b.tool)),
         can ? h('button', { type: 'button', class: 'rt-btn', onclick: () => homeFork(b, null, () => {}) }, homeIcon('fork'), ' Fork') : null),
-      helpLine('Versions are kept as you work: the last 50, then one a day for 90 days.', ['A version is kept on Save to cloud, every 10 minutes or so while you work, before a restore, and wherever a fork was made: the last 50, then one a day for 90 days, and every fork’s starting point for good.'], 'rt-subsmall'));
+      helpLine('Not every save is kept as a version, so the numbers can skip.', ['A version is kept on Save to cloud, about every 10 minutes while it saves itself, when one is saved over another from a different tab or person, before a restore, and wherever a fork was made. The last 50 are kept, then one a day for 90 days, and every fork’s starting point for good.'], 'rt-subsmall'));
     // the events, newest first: a fork comes just after the version it was made from
     const ev = [...data.versions.map(v => ({ kind: 'v', t: v.created_at, v })), ...data.forks.map(f => ({ kind: 'f', t: f.created_at, f }))]
       .sort((x, y) => y.t - x.t || (x.kind === 'f' ? -1 : 1));
@@ -506,6 +536,7 @@ export async function fillHome() {
             can ? link('Fork from here', () => homeFork(b, v.version, () => {})) : null,
             can && v.version !== b.version ? link('Restore', homeSay(async () => {
               await api('/v1/benches/' + b.id + '/versions/' + v.version + '/restore', { method: 'POST' });
+              tellApps(b.id); await picIsOld(b.id);
             }, 'Restored version ' + v.version)) : null));
       }
       if (e.kind === 'f') {
@@ -686,7 +717,7 @@ export async function fillHome() {
     const rename = () => {
       if (!can || bin) return false;
       const old = [...name.childNodes];
-      const inp = nameInput(b.name, 'Name of the ' + thingOf(b.tool), nm => homeSay(() => api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody({ name: nm }))))(), () => { name.replaceChildren(...old); card.draggable = drag; });
+      const inp = nameInput(b.name, 'Name of the ' + thingOf(b.tool), nm => homeSay(async () => { await api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody({ name: nm }))); tellApps(b.id, nm); })(), () => { name.replaceChildren(...old); card.draggable = drag; });
       card.draggable = false; name.replaceChildren(inp); inp.focus(); inp.select();
       return true;
     };
@@ -765,7 +796,7 @@ export async function fillHome() {
   if (!folderCards.length && !benchCards.length) out.push(h('p', { class: 'rt-hempty' }, bin ? 'The bin is empty. Deleted benches stay here for 30 days.'
     : !appPage && homeView.only ? 'No ' + filesOf(homeView.only) + ' here.'
     : P.q ? 'No bench matches “' + P.q + '”.' : P.view === 'recent' ? 'Nothing yet.' : P.folder ? 'This folder is empty.'
-    : appPage ? 'No ' + filesOf(appPage.id) + ' here yet.' : 'No benches yet. Start one with New, top right, or use Save to cloud in an app’s File menu.'));
+    : appPage ? 'No ' + filesOf(appPage.id) + ' here yet.' : proWhy() ? 'No benches yet. ' + NO_CLOUD : 'No benches yet. Start one with New, top right, or use Save to cloud in an app’s File menu.'));
   homeKeys = {
     clear: () => { picked.clear(); pickedF.clear(); paintPicked(); },
     all: () => { if (!order.length && !foldersHere.length) return false; for (const id of order) picked.add(id); if (can) for (const f of foldersHere) pickedF.add(f.id); paintPicked(); return true; },
@@ -783,7 +814,7 @@ export async function fillHome() {
     const b = benches.find(x => x.id === P.sel);
     if (!b) {
       prev.replaceChildren(h('span', { class: 'thumb rt-nopic' }, 'No bench picked'), h('h3', null, 'No ' + filesOf(appPage.id) + (P.folder || P.q ? ' here' : ' yet')),
-        h('p', null, P.folder || P.q ? 'Pick another folder, or start one.' : 'Start one, or save one from ' + inApp(appPage.id) + ' with File › Save to cloud.'),
+        h('p', null, P.folder || P.q ? 'Pick another folder, or start one.' : proWhy() ? NO_CLOUD : 'Start one, or save one from ' + inApp(appPage.id) + ' with File › Save to cloud.'),
         h('div', { class: 'rt-actions' }, h('button', { type: 'button', class: 'rt-btn primary', onclick: () => startNew(appPage.id) }, 'New ' + thingOf(appPage.id))));
       return;
     }
@@ -978,7 +1009,8 @@ export function wireHome() {
   if (!Array.isArray(homeView.open)) homeView.open = [];
   // #app=<id>: that app's launch page; the back button goes with it
   cloudPlace.app = appHash();
-  window.addEventListener('hashchange', () => { const a = appHash(); if (a !== cloudPlace.app) { Object.assign(cloudPlace, { app: a, view: 'folder', folder: null, q: '', history: null, sel: null }); document.getElementById('homeSearch').value = ''; fillHome(); } });
+  takeHistoryHash();
+  window.addEventListener('hashchange', () => { if (takeHistoryHash()) { fillHome(); return; } const a = appHash(); if (a !== cloudPlace.app) { Object.assign(cloudPlace, { app: a, view: 'folder', folder: null, q: '', history: null, sel: null }); document.getElementById('homeSearch').value = ''; fillHome(); } });
   document.addEventListener('pointerdown', e => { const m = document.querySelector('.rt-hmenu'); if (m && !m.contains(e.target) && !e.target.closest('[aria-expanded="true"]')) closeMenu(); }, true);
   // files dragged in from this computer: kept in the folder they are dropped on (a folder's card, or the one shown)
   const homeList = document.getElementById('homeList'), outside = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !dragItems;
@@ -1031,6 +1063,8 @@ export function wireHome() {
   window.addEventListener('resize', closeMenu);
   // back in the hub from an app: what changed there shows
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && account) fillHome(); });
+  // (its picture comes a moment after the page it is open in is left: io/cloud-save.js)
+  if (typeof BroadcastChannel === 'function') try { new BroadcastChannel('jek-cloud').onmessage = e => { if (e.data && e.data.picture && account && document.visibilityState === 'visible' && !document.querySelector('dialog[open]')) fillHome(); }; } catch (err) { /* as it is next looked at */ }
 }
 
 /* ---------- the account, in the hub ----------
@@ -1052,7 +1086,7 @@ export function spaceAccountExtra(signedIn) {
 
 /* ---------- Experimental features, for every app ----------
    The one place every app's are switched on and off (core/exp-list.js keeps them in this browser, and each app
-   follows the store as it changes): the window is the apps' own too (jekray/src/ui/exp-window.js), here listing
+   follows the store as it changes): the window is the apps' own too (shared/ui/exp-window.js), here listing
    everything. For a signed-in account (a free one is enough), as they always were. */
 export function showExperimental() {
   expWindow({ id: 'homeExp', signedIn: !!account, toast, changed: S => { expWrite(S.on, S.picks); track('experimental', S.on ? 'on' : 'off'); fillHome(); } });

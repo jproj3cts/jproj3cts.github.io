@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scanModules, loadStatements, lintModules } from './lint.mjs';
+import { parse, scanModules, loadStatements, lintModules } from './lint.mjs';
 
 /* a module's header (its imports and the shared-state note) and its body: the header is
    everything before the first blank line, when the file opens with an import or the note */
@@ -16,7 +16,10 @@ function split(text) {
 }
 /* a module's code as the page carries it */
 export function stripModule(text) {
-  const body = split(text).body;
+  const { header, body } = split(text);
+  // (the header is left out of the page whole: code among the imports would go with it, and the page fail where it is used)
+  const lost = parse(header).body.find(n => n.type !== 'ImportDeclaration');
+  if (lost) throw new Error('code among a module\u2019s imports (it goes after them and a blank line): ' + header.slice(lost.start, lost.end));
   // (an import below the header would be carried into the page as it is, where it cannot run: the page then loads nothing)
   const stray = body.find(l => /^import\s.*\sfrom\s+['"]\.{1,2}\//.test(l));
   if (stray) throw new Error('an import after a module\u2019s header (imports open the file, a blank line after them): ' + stray);

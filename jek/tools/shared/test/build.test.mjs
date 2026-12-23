@@ -28,13 +28,13 @@ test('both worker entries end at worker/main.js and the page retains manifest or
   const app = fixture(t, {
     '../../shared/core/value.js': 'export const value = 7;\n',
     'worker/main.js': "import { value } from '../../../shared/core/value.js';\n\nexport function workerMain() { return value; }\n",
-    'ui/boot.js': "import { value } from '../../../shared/core/value.js';\n\nshow(value);\n",
+    'ui/boot.js': "import { value } from '../../../shared/core/value.js';\n\nconsole.log(value);\n",
   }, standardWorker);
   assert.deepEqual(app.lint().errors, []);
   assert.match(app.workerModule(), /value\.js[\s\S]*worker\/main\.js/);
   assert.doesNotMatch(app.workerModule(), /ui\/boot/);
   assert.match(app.mainModule(), /value\.js[\s\S]*worker\/main\.js[\s\S]*ui\/boot/);
-  assert.match(app.build(), /const value = 7;\nfunction workerMain.*\nif \(IN_WORKER\).*return;.*\nshow\(value\);/);
+  assert.match(app.build(), /const value = 7;\nfunction workerMain.*\nif \(IN_WORKER\).*return;.*\nconsole\.log\(value\);/);
   assert.match(app.build(), /color: black;.*\n.*color: red;/);
   assert.match(app.devPage(), /shared\/base\.css.*\n.*sample\/style\.css/);
   assert.match(app.devPage(), /sample\/src\/worker\/entry\.js/);
@@ -72,4 +72,9 @@ test('an import above the tools directory cannot resolve back into shared by acc
     '../../shared/core/reader.js': "import { value } from '../../../shared/core/value.js';\n\nexport function read() { return value; }\n",
   });
   assert.match(app.lint().errors.join('\n'), /imports value from .*but it is declared in/);
+});
+
+test('a name nothing declares, and code left among a module’s imports, are refused', t => {
+  const app = fixture(t, { 'ui/boot.js': "import { a } from './a.js';\n\nconsole.log(a, helperGone(a));\n", 'ui/a.js': 'export const a = 1;\n' });
+  assert.match(app.lint().errors.join(), /uses helperGone, which nothing declares/);
 });

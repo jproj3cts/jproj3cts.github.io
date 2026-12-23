@@ -11,23 +11,42 @@ element: { palette: Free space, type: screen }
 
 ## The model
 
-A screen is a line across the bench, flat or curved, facing the light it records. By default it stops the light it records. Untick **Stop the rays it records** and it samples the light without stopping it, so a screen can sit in the middle of a system. A curved screen's centre of curvature can be on either side. A negative radius puts it on the side the light comes from, like a retina.
+A screen is a line across the bench, flat or curved, facing the light it records. By default it stops the light it records, and its back stops the light that comes from behind: that is not recorded, and the panel says **Light reaches its back**. Untick **Stop the rays it records** and it samples the light without stopping it, from either side, so a screen can sit in the middle of a system or read what a cavity sends back toward its laser.
+
+A screen, detector or camera that no light reaches says why under its name: there is no source, the light meets its back or its edge, it fell below the power floor, or the part it ends at on the way (**The light ends at Stop 1**), a stop, a crossed polariser, the back of a mirror, a housing. Up to three are named, the one that takes the most first, and none where more of the light leaves the bench than ends on it. The Bench panel has the same row. A curved screen's centre of curvature can be on either side. A negative radius puts it on the side the light comes from, like a retina.
 
 ### Rays
 
 Each ray that lands is recorded with where it lands, its power, its direction, its optical path and its polarisation. From the rays the screen gives:
 
-- the spot's power, its centroid $$\bar y$$ and its RMS radius about the centroid, weighted by power:
+- the spot's power, its centroid $$\bar y$$ and its RMS radius about the centroid, weighted by power (the Readout also gives the centroid's place on the bench, X and Y, as the distance along the screen runs down the bench on a screen facing back along x):
 
   $$
   \sigma_y = \sqrt{\frac{\sum_k P_k\,(y_k - \bar y)^2}{\sum_k P_k}};
   $$
 
+- its **Full width**: the distance between the two outermost rays;
 - the binned intensity, rays of one launch added as fields bin by bin, which shows interference fringes;
 - the wavefront: each ray's optical path to a reference sphere centred on the centroid, as an RMS and peak-to-valley error;
 - which way the light arrives: its **beam direction** on the bench (degrees, as a part's angle: the power-weighted mean of the rays' directions) and its **arrival angle** off the screen's normal. A prism's deviation is the beam direction against the light's direction before it; the optimiser and the exercises can aim at either.
 
 With interpolation on (the default, `binInterp`), each beam of rays is laid onto the bins as a sampled wavefront before the fields are added, which stops fringes aliasing against the ray spacing.
+
+### Gaussian beams
+
+With the bench's light worked out as **Gaussian beams** (**Settings › Gaussian beams**), the **Screen** tab's readout is of the beams that arrive, those of one launch added as fields. It says **Read from** the Gaussian beams, and counts **Beams arriving**, where in Rays it counts **Rays hitting**. An unpolarised source sends its light as two beams, its s and p halves, so its one spot counts as two beams. Its rays are counted once each, not once a half. A source with no beam of its own, a lamp for instance, is still traced as rays, and they are counted beside the beams. **Power received** is in mW and as a share of what the sources emit.
+
+A beam has no outermost ray, so in place of Full width the readout gives its **Width (1/e²)** along the screen, four times the RMS radius above:
+
+$$
+D_{4\sigma} = 4\,\sigma_y,
+$$
+
+the second-moment width of ISO 11146. For a Gaussian beam it is $$2w$$, the distance between the points where the intensity has fallen to $$1/e^2$$ of its peak. For fringes, or several beams on one screen, it is still $$4\sigma_y$$ of all their light. The scan, the optimiser and File › Export › Data take the same figure under the same name. Where only rays land, a lamp's for instance, it stays the Full width.
+
+A Gaussian beam stays a Gaussian through every lens, so its radius and waist leave out the lens's **aberration**. Where that would change the radius at the screen by a tenth or more, a row names the part that adds most of it and gives about what the radius is with it. It is told from 512 rays drawn from the beam and bent by the real surfaces. A 4 mm beam through the opening bench's lens is about 1.6 times as wide at the Gaussian figures' focus as they say, and its smallest spot is a little nearer the lens; the diffracted field has both.
+
+In the diffracted field that readout, and the line under the screen's name, are still the Gaussian beams' and say so. The field's own figures are on the Diffraction tab.
 
 ### The diffracted field
 
@@ -36,11 +55,17 @@ The **Diffraction** tab shows the field that arrives from every Gaussian beam an
 - **Gaussian beams**, from the field engine;
 - **Ray fans**, taken as uniform pupils of their width and curvature.
 
-Light from separate lasers counts for each one's power: the map and figures are per unit power of the strongest arrival's laser, the others in proportion. From the strongest arrival it gives the irradiance map, the point spread function, the MTF (quoted at a spatial frequency you set), enclosed energy, and the Strehl ratio. Strehl is the peak against the peak a perfect wave from the same amplitude at the last surface would reach, which makes defocus against the screen count. On a still bench the figures show first and the Strehl ratio reads **working it out…** until its ideal, a second run of the whole field, is in. While a sweep plays with the diffracted field shown, the Strehl ratio reads **when paused**: working it out takes as long as the field itself, so it is left out of the steps rendered ahead and filled in when the sweep is paused. The optimiser's Strehl goal and File › Export › Data get it at every step. The trap of the Trap tab is treated the same way unless that tab is open when the sweep starts: then it is worked out for every step.
+Light from separate lasers counts for each one's power: the map and figures are per unit power of the strongest arrival's laser, the others in proportion. The irradiance map and the **peak irradiance** count all the light that arrives, at the brightest point: an unpolarised source's two halves, every line and laser, and the interference of one laser's own beams. From the strongest arrival alone it gives the point spread function, the MTF (quoted at a spatial frequency you set), enclosed energy, and the Strehl ratio. Strehl is the peak against the highest peak the same light could make at the screen: every surface’s aberration taken out, and the wave leaving the last surface given the curvature that brings it best together there. So defocus against the screen counts, and the ratio is at most 1. On the radial profile and the enclosed energy, the dashed upright line is the Airy radius of the numerical aperture. On a still bench the figures show first and the Strehl ratio reads **working it out…** until its ideal, a second run of the whole field, is in. While a sweep plays with the diffracted field shown, the Strehl ratio reads **when paused**: working it out takes as long as the field itself, so it is left out of the steps rendered ahead and filled in when the sweep is paused. The optimiser's Strehl goal and File › Export › Data get it at every step. The trap of the Trap tab is treated the same way unless that tab is open when the sweep starts: then it is worked out for every step.
+
+The MTF ends at its **cut-off frequency**, which the tightest opening on the light’s way sets (a stop, a lens’s rim or a ray fan’s own width): $$2a / \lambda B$$ for an opening of half width $$a$$, where $$B$$ is how far off the axis a ray leaving its middle lands on the screen, per radian. That is $$2a / \lambda f$$ at the focus of a lens. Past it the MTF is 0. A slit has a cut-off across its width only. A Gaussian beam that no opening cuts has no cut-off, and its curve is drawn to where it has died away.
+
+**Beam radius w** is twice the standard deviation of the irradiance along each direction, the 1/e² radius for a Gaussian. Behind a hard edge that has no limit, since the rings of an Airy pattern fall off too slowly, so the panel gives the **radius at 1/e² of the peak** instead: where the irradiance last falls to 13.5% of its highest.
+
+**Map scale** draws the map linear, or logarithmic over 30 or 60 dB below its brightest point; the bar under the map says which colour is what. It is the map's alone: **Field intensity** in Bench settings is for the field drawn between the parts.
 
 Near a steep focus the vector focal field is used (**Vector focus**: auto, on or off), so a screen at the focus of a high-NA objective shows the field along the axis too (see [Free-space optics: steep foci](/jek/docs/jekray/free-space/#steep-foci)).
 
-The map is placed where the light lands on the face, above or below its centre too, and on a screen tipped or rolled out of the plane it is the pattern on the face itself, stretched up it where the light meets it at a slope.
+The map is placed where the light lands on the face, above or below its centre too, and on a screen tipped or rolled out of the plane it is the pattern on the face itself, stretched up it where the light meets it at a slope. When the light covers less than a quarter of the face across, the map opens framed on the light, and keeps to it until the view is changed. **Whole face** shows all of the face, and **Reset** goes back to the light.
 
 **Phase** shows the phase of the field across the screen, from −π to π as hue, its brightness the field's amplitude. It is taken along the polarisation of the brightest point, whose phase is zero there. A beam meeting the screen at an angle shows tilt fringes, a diverging or converging one rings of its curvature, and a vortex turns once round its dark core for each unit of its charge. With several lasers, only the strongest one's light has a phase.
 
@@ -55,13 +80,13 @@ The **Aberrations** tab sweeps a fan source across the field:
 - a collimated source by a field angle;
 - a diverging source (a point object) by an object height.
 
-The fan is traced again at each field. Where an aperture stop lies further along, each field's chief ray is aimed through the stop's centre. At each field the screen gives the chief ray (so the distortion), the spot, the best focus along the screen's normal (the tangential field curvature), and the wavefront, carried back to a sphere about where the chief ray lands. The wavefront is fitted with Zernike polynomials along the meridian, and across the fields with Seidel's terms $$W_{040}, W_{131}, W_{222}, W_{311}$$.
+The fan is a line of rays across the beam in the bench plane, whatever pattern the source draws its own rays in. It is traced again at each field. Where an aperture stop lies further along, each field's chief ray is aimed through the stop's centre. At each field the screen gives the chief ray (so the distortion), the spot, the best focus along the screen's normal (the tangential field curvature), and the wavefront, carried back to a sphere about where the chief ray lands. The wavefront is fitted with Zernike polynomials along the meridian, and across the fields with Seidel's terms $$W_{040}, W_{131}, W_{222}, W_{311}$$.
 
 The bench is two-dimensional, so this is the tangential (meridional) section only: astigmatism shows as a focus that moves with the field.
 
 ### Pulses
 
-For a pulsed source, the **Pulse** tab shows the pulse that arrives: its duration, group delay, GDD and TOD, from a polynomial fit to its spectral phase, with its spatial chirp and pulse-front tilt. Branches of one laser add as fields, separate lasers and the two polarisations as powers.
+For a pulsed source, the **Pulse** tab shows the pulse that arrives: its duration, group delay, GDD and TOD, from a polynomial fit to its spectral phase, with its spatial chirp and pulse-front tilt. Branches of one laser add as fields, separate lasers and the two polarisations as powers. The s and p halves of an unpolarised source that arrive alike are one pulse; where a birefringent crystal has parted them they are two, each named (**the s half**).
 
 ### Optical traps
 

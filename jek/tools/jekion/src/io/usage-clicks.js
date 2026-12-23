@@ -2,7 +2,8 @@
 export const USAGE_CLICKS = {
   btnView3d: ['view', '3d'],
   btnShare: ['share', 'link'],
-  btnSave: ['save', 'file'],
+  btnSaveFile: ['save', 'file'],
+  btnSnaps: ['save', 'versions'],
   btnOpen: ['import', 'jekray'],
   btnHelp: ['help', 'shortcuts'],
   btnNews: ['news', ''],
@@ -13,5 +14,6 @@ export const USAGE_CLICKS = {
   btnCloudList: ['cloud', 'list'],
   btnCloudSave: ['cloud', 'save'],
   btnCloudFork: ['cloud', 'fork'],
+  btnCloudHist: ['cloud', 'history'],
   btnSpace: ['cloud', 'home'],
 };

@@ -12,7 +12,7 @@ workerShim();
 const STATE = await import('../../src/state/project.js');
 const { loadProject } = await import('../../src/state/elements.js');
 const TRACE = await import('../../src/engines/trace.js');
-const { pdNetMw, pdSignal } = await import('../../src/engines/detector.js');
+const { pdNetMw, pdSignal, osaLines, osaTrace } = await import('../../src/engines/detector.js');
 const { fbgRT, fbgAt, fbgBand, fbgProfile } = await import('../../src/core/fbg.js');
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, (msg || '') + ' ' + a + ' vs ' + b);
 const P = z => z[0] * z[0] + z[1] * z[1];
@@ -177,4 +177,60 @@ test('a bench from before the grating had a length keeps its Gaussian band', () 
   // out-of-range settings are brought in
   run(onCirc(fc('fbg', 'G', { len: -3, dn: 9, vis: 4, neff: 0.2, chirp: 1e9, apod: 'x' }), 1550));
   const g = el('G'); assert.deepEqual([g.len, g.dn, g.vis, g.neff, g.chirp, g.apod], [0.01, 0.05, 1, 1, 100, 'none']);
+});
+
+/* Broadband light: a filter's own spectrum and the power through it, wherever it sits in the source's band and however
+   wide the source. The source's density (per nm, of 1 mW, its FWHM bw); the reflected power is the integral of it
+   against the coupled-mode reflectance, taken here by the midpoint rule on points a great deal finer than any slice */
+const density = (nm, c, bw) => Math.exp(-4 * Math.LN2 * ((nm - c) / bw) ** 2) * 2 * Math.sqrt(Math.LN2 / Math.PI) / bw;
+const through = (R, c, bw, n = 400000) => { const lo = c - 3 * bw, d = 6 * bw / n; let s = 0; for (let i = 0; i < n; i++) { const x = lo + (i + 0.5) * d; s += R(x) * density(x, c, bw); } return s * d; };
+const led = bw => ({ cmode: 'broad', bw });
+const ledBench = (G, bw, out = 'pd') => { const B = onCirc(G, 1550); Object.assign(B.elements[0], led(bw)); Object.assign(B.elements[B.elements.length - 1], { kind: out }); return B; };
+
+test('a broadband source through a grating: the power is the grating’s wherever it sits, for any width of source', () => {
+  for (const bw of [1, 5, 40, 120]) for (const g of [grating(1.8, 5), grating(8, 10)]) for (const off of [0, 0.03, 0.064, -0.483, 0.8 * bw]) {
+    const G = fc('fbg', 'G', { ...g, centre: LB + off });
+    run(ledBench(G, bw));
+    const want = through(nm => P(fbgRT(el('G'), nm).r1), 1550, bw), R = pdNetMw(el('R')), T = pdNetMw(el('T'));
+    near(R / want, 1, 1e-2, `kL ${fbgBand(g).kL.toFixed(1)}, source ${bw} nm wide, grating ${off} nm off: reflected`);
+    near(R + T, 1, 1e-12, 'and the rest through');
+  }
+  // an apodised and a chirped one (the sections' matrices), and two gratings in line, one far from the other
+  for (const o of [{ apod: 'gauss' }, { chirp: 1, len: 30, dn: 1e-4 }]) {
+    run(ledBench(fc('fbg', 'G', Object.assign(grating(3, 20), o, { centre: 1552.2 })), 40));
+    near(pdNetMw(el('R')) / through(nm => (Math.abs(nm - 1552.2) < 12 ? P(fbgRT(el('G'), nm).r1) : 0), 1550, 40, 60000), 1, 1e-2, JSON.stringify(o));
+  }
+  // a tunable filter 0.05 nm wide in 40 nm: the Gaussian's area in the density there
+  const B = fnet([fc('laser', 'L', { power: 1, wavelength: 1550, ...led(40) }), fc('tbf', 'F', { centre: 1561.3, fwhm: 0.05, loss: 0 }), fc('pd', 'R')], [['L', 0, 'F', 0], ['F', 1, 'R', 0]]);
+  run(B); near(pdNetMw(el('R')) / (density(1561.3, 1550, 40) * 0.05 * Math.sqrt(Math.PI / (4 * Math.LN2))), 1, 2e-3, 'a narrow tunable filter');
+  // how many slices that takes: no more than the 801 of each half it was
+  run(ledBench(fc('fbg', 'G', grating(1.8, 5)), 40)); assert.ok(TRACE.lastTrace.net.keys.length <= 801, TRACE.lastTrace.net.keys.length + ' launches');
+});
+
+test('an optical spectrum analyser shows the grating’s own line, from an LED and from an amplifier’s ASE', () => {
+  const g = grating(1.8, 5), W = fbgBand(g);
+  // the reflectance through the analyser's resolution, a Gaussian of 0.02 nm, by a sum over it
+  const seen = (R, nm, rbw) => { let s = 0; for (let k = -40; k <= 40; k++) { const u = k / 40 * 2 * rbw; s += R(nm + u) * Math.exp(-4 * Math.LN2 * (u / rbw) ** 2); } return s * rbw / 20; };
+  const check = (what, dens) => {
+    const O = el('R'), T = osaTrace({ rbw: 0.02 }, osaLines(O), 1549, 1551, 2001), top = Math.max(...T.ys), over = T.xs.filter((x, i) => T.ys[i] >= top / 2);
+    near((over[over.length - 1] - over[0]) / W.fwhm, 1, 1e-2, what + ': half-power width');
+    const R = nm => P(fbgRT(g, nm).r1);
+    for (const d of [0, 0.05, -0.1, 0.13]) near(T.ys[Math.round((1550 + d - 1549) * 1000)] / (dens * seen(R, 1550 + d, 0.02)), 1, 1.5e-2, what + ': the level ' + d + ' nm off');
+    // its first minima where the coupled-mode zeros are
+    const low = (a, b) => { let m = a; for (let i = a; i <= b; i++) if (T.ys[i] < T.ys[m]) m = i; return T.xs[m]; };
+    near(low(1000, 1300) - low(700, 1000), W.zeros, 0.02 * W.zeros, what + ': between its minima');
+  };
+  run(ledBench(fc('fbg', 'G', g), 40, 'osa')); check('LED', density(1550, 1550, 40));
+  // an amplifier with nothing at its input: its ASE's density at the band's middle is its slice's, all the same without a grating
+  const amp = [fc('amp', 'A', { centre: 1550, bw: 35, g0: 20, nf: 5 })], net = els => fnet([...els, fc('osa', 'R')], els.length > 1 ? [['A', 1, 'C', 0], ['C', 1, 'G', 0], ['C', 2, 'R', 0]] : [['A', 1, 'R', 0]]);
+  run(net(amp)); const flat = osaLines(el('R')).find(l => Math.abs(l.nm - 1550) < 1e-6);
+  run(net([...amp, fc('circ', 'C', { loss: 0, iso: 200 }), fc('fbg', 'G', g)])); check('ASE', flat.mw / (1.6 * 35 / 24));
+});
+
+test('the noise of broadband light beating with itself is that of its spectrum, sliced evenly or not', () => {
+  // the integral of S^2 over frequency: (1 mW)^2 / (2 sigma sqrt(pi)); a grating far outside the band only makes the slices uneven
+  const aa = els => { run(els); return pdSignal(el('T')).noise.parts.aseAse; };
+  const plain = aa(fnet([fc('laser', 'L', { power: 1, wavelength: 1550, ...led(40) }), fc('pd', 'T')], [['L', 0, 'T', 0]]));
+  const cut = aa(ledBench(fc('fbg', 'G', grating(0.02, 5)), 40));
+  near(cut / plain, 1, 2e-3);
 });

@@ -6,6 +6,11 @@ conventions; `jek/tools/jekray/README.md` has the tool's module rules, `jek/tool
 
 ## Working rules
 Several people work on this repository, each with their own Claude sessions. The owner is jproj3cts.
+- **What is planned and in progress is in `PLANS.md`** (repository root): read it before starting work. Add your work
+  under In progress when you start (branch, whose, state), write a decision down with its reason when one is made, move
+  a bug or flaky check you find and leave to Known problems, and delete an item once it lands (the commit, its pull
+  request and the release notes are the record then). A session's own task list and conversation are gone when it
+  ends and no one else sees them: anything another session should know goes in `PLANS.md`.
 - **Work on a branch and open a pull request into `main`.** `main` is protected: a pull request, an approving review
   and green CI are needed to merge, and every pull request needs the owner's review (`.github/CODEOWNERS`). Never try
   to push to `main` directly or to get round the protection. The owner may push to `main`, and in the owner's own
@@ -51,9 +56,11 @@ The site should read as written by the people who build the things on it. Before
 ## Where things are
 | Area | Path |
 |---|---|
+| Plans, work in progress, decisions not yet built, known problems | `PLANS.md` |
 | The tool (source) | `jek/tools/jekray/src/` — built into `jek/tools/jekray.html` (committed) |
 | Browser test suite | `jek/tools/jekray-tests.html` (`?dev=1` runs it on the unbuilt modules via `jekray-dev.html`) |
 | Example benches | `jek/tools/demos/*.jekray` (+ `thumbs/`) |
+| The user simulator (a Claude with only a mouse, keyboard and screen builds a bench a visit) and its bug ledger | `jek/tools/jekray/test/usersim/` (`README.md`, `USERSIM-BUGS.md`; briefs in `briefs/`) |
 | Physics validation against external references | `jek/tools/validation/` |
 | Docs (Jekyll, `layout: docs`) | `jek/docs/jekray/**.md`; sidebar/prev-next from `_data/jekray_docs.yml` |
 | Docs parameter tables / AI guide (generated) | `_data/jekray_params.json`, `jek/tools/jekray-ai-guide.md` |
@@ -313,6 +320,10 @@ new sections with `propTable`. When adding to a panel:
   (`wireNudges`, which also holds its bench sign-in prompts: shareSignIn, exportSignIn, gateSignIn, the save/return/work
   notes), JEKion in `io/ion-account.js` (`wireIonAccount`, with its own sign-in prompt `showSignIn`), JEKsuite in
   `src/ui/boot.js`. Rebuild and test all five for changes to the common account module.
+- `jek/tools/shared/base.css` is built into all five apps' pages, before each app's own `style.css`. After changing it, run
+  `node build.mjs` in all five folders and commit the five built pages; CI's `build.mjs --check` fails for each app left out.
+- Saving to the cloud is one module, `jek/tools/shared/io/cloud-save.js` (`cloudSaver`), with `shared/core/bench-place.js` (which
+  bench is on the page), `shared/io/earlier.js` (Earlier versions) and `shared/io/share-links.js` (the Share window's links).
 - Site search: the box in the nav bar (`_includes/site-nav.html`, `.nav-search`) sends `?q=` to `jek/search-results.html`, which reads
   only the pages listed in its `PAGES`: add a new page there.
 - Thorlabs/vendor files are not committed; reproduce them in tests with synthetic text.

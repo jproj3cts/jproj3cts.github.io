@@ -1,4 +1,3 @@
-import { USAGE_CLICKS } from '../io/usage-clicks.js';
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { installHooks } from '../../../shared/core/app-hooks.js';
 import { needsShown } from '../../../shared/ui/pro.js';
@@ -7,13 +6,14 @@ import { accountLoaded } from '../../../shared/io/account.js';
 import { FILM_VERSION, filmSpec, filmToCoat, newFilm, normFilm } from '../../../shared/core/film.js';
 import { film, filmField, filmYieldResult, optimiseNow, tolNow, redo, render, setFilm, setFilmTab, undo } from './designer.js';
 import { filmThemeApply, toast, wireBar } from './bar.js';
-import { filmAutosave, filmCsv, filmRestore, newFilmHere, openFilmData, openFilmExample, saveFilmFile, wireFiles } from '../io/files.js';
+import { filmAutosave, filmCsv, filmRestore, newFilmHere, openFilmData, openFilmExample, replaceFilm, wireFiles } from '../io/files.js';
 import { wireFilmAccount } from '../io/film-account.js';
 import { filmDataSet, filmExportData, wireFilmData } from '../io/film-data.js';
 import { filmSpecPdf } from '../io/film-spec.js';
 import { wireMake } from './make.js';
 import { openFilmHash, openFilmShort, shareFilm, wireShare, filmShareHash, readFilmHash } from '../io/share.js';
-import { filmCloudChanged, filmFor, filmLink, filmPush, openCloudFilm, saveToCloud, setFilmFor, setFilmLink, wireCloud } from '../io/cloud.js';
+import { filmCloudChanged, filmFor, filmLink, openCloudFilm, saveCoating, saveToCloud, setFilmFor, wireCloud } from '../io/cloud.js';
+import { USAGE_CLICKS } from '../io/usage-clicks.js';
 
 /* ==========================================================================
    JEKfilm put together: the theme, the hooks the shared modules reach the page through, each module's wiring, the
@@ -28,7 +28,7 @@ if (!TEST_MODE && !EMBED && !window.name) window.name = 'jekfilm';
 installHooks({
   toast, needsShown,
   filmChanged: () => { filmAutosave(); filmCloudChanged(); },
-  filmLinked: () => false, filmUnlink() {}, filmCloudShown() {}, filmMakeCards: () => [],
+  filmLinked: () => false, filmPlaced() {}, filmBack() {}, filmCloudShown() {}, filmMakeCards: () => [],
 });
 const kept = filmRestore();
 setFilm(kept || newFilm(), true);
@@ -43,7 +43,7 @@ document.getElementById('btnRedo').addEventListener('click', redo);
 }
 document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '');
-  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); if (filmLink) filmPush({ checkpoint: true }); else saveFilmFile(); }
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveCoating(); }
   else if (mod && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
   else if (mod && !typing && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
 });
@@ -65,7 +65,7 @@ const filmHash = async () => {
     try { pass = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(8).replace(/-/g, '+').replace(/_/g, '/'))))); } catch (err) { /* below */ }
     window.history.replaceState(null, '', location.pathname);
     if (!pass || !pass.seed) { toast('That link to a face could not be read', true); return; }
-    setFilm(pass.seed); setFilmLink(null); filmAutosave();
+    replaceFilm(pass.seed, 'Before a face\u2019s coating'); filmAutosave();
     setFilmFor(pass.face ? { face: String(pass.face), label: String(pass.label || 'a face').slice(0, 80), ws: pass.ws || null, folder: pass.folder || null } : null);
   }
 };

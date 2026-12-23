@@ -3,8 +3,7 @@ import { appHooks } from '../../../shared/core/app-hooks.js';
 import { track } from '../../../shared/io/usage.js';
 import { account, accountShown, accountsOn, authOutcome, showSubscribe, signInRow, wireAccount } from '../../../shared/io/account.js';
 import { h } from '../../../shared/ui/dom.js';
-import { ION_STORE_KEY } from '../core/units.js';
-import { serialize } from '../state/elements.js';
+import { keepWorkNow } from './open.js';
 import { toast } from '../ui/actions.js';
 
 /* ==========================================================================
@@ -27,10 +26,10 @@ export function showSignIn(kind, what) {
   track('prompt', (kind === 'export' ? 'export' : kind === 'cloud' ? 'cloud' : 'pro') + '.shown');
   const dlg = ionPrompt('ionSignIn'), close = () => dlg.close();
   const pro = kind === 'pro' && account;
-  dlg.replaceChildren(h('h2', { id: 'ionSignInTitle' }, kind === 'export' ? (/^keep/.test(what) ? 'Keeping your work needs a free account' : /^fly/.test(what) ? 'Flying the ions needs a free account' : /^save the bench/.test(what) ? 'Saving the file needs a free account' : /^(export|save a picture|save plots|save a plot|make a part pack)/.test(what) ? 'Exporting needs a free account' : 'A free account is needed') : kind === 'cloud' ? 'The cloud needs an account' : pro ? 'JEKrayPro is needed' : 'Sign in first'),
-    h('p', null, kind === 'export' ? 'Sign in to ' + what + '. ' + (/^keep/.test(what) ? 'Signed out, nothing is kept when you leave this page; the bench comes with you when you sign in.' : 'Drawing electrodes and seeing their fields need no account.') : kind === 'cloud' ? 'Sign in to ' + what + '. A free account opens your cloud benches and saves the .jekion file on your computer; saving to the cloud needs JEKrayPro.' : pro ? 'To ' + what + ', JEKrayPro is needed, or a place in a team with a plan.' : 'To ' + what + ', JEKrayPro is needed: sign in first (a free account), then choose a plan.'),
+  dlg.replaceChildren(h('h2', { id: 'ionSignInTitle' }, kind === 'export' ? (/^keep/.test(what) ? 'Keeping your work needs a free account' : /^fly/.test(what) ? 'Flying the ions needs a free account' : /^save the bench/.test(what) ? 'Saving the file needs a free account' : /^(export|save a picture|save plots|save a plot|make a part pack)/.test(what) ? 'Exporting needs a free account' : 'A free account is needed') : kind === 'cloud' ? 'The cloud needs an account' : 'This needs JEKrayPro'),
+    h('p', null, kind === 'export' ? 'Sign in to ' + what + '. ' + (/^keep/.test(what) ? 'Signed out, nothing is kept when you leave this page; the bench comes with you when you sign in.' : 'Drawing electrodes and seeing their fields need no account.') : kind === 'cloud' ? 'Sign in to ' + what + '. A free account opens your cloud benches and saves the .jekion file on your computer; saving to the cloud needs JEKrayPro.' : pro ? 'To ' + what + ', JEKrayPro is needed, or a place in a team with a plan. A free account does not include it.' : 'To ' + what + ', JEKrayPro is needed: a free account does not include it. Sign in if you have JEKrayPro already, through your own plan, a team or your university, or sign in to choose a plan.'),
     h('p', null, h('b', null, 'One account for every JEK app.'), ' Your bench stays here while you sign in.'),
-    pro ? null : h('div', { class: 'rt-actions rt-signrow' }, ...signInRow(kind, close)),
+    ...(pro ? [] : [h('div', { class: 'rt-actions rt-signrow' }, ...signInRow(kind, close))]),
     h('div', { class: 'rt-actions' }, pro ? h('button', { class: 'rt-btn primary', type: 'button', onclick: () => { track('prompt', kind + '.pro'); close(); showSubscribe(); } }, 'See the plans') : null,
       h('button', { class: 'rt-btn', type: 'button', onclick: () => { track('prompt', kind + '.no'); close(); } }, 'Not now')));
   dlg.showModal();
@@ -45,7 +44,7 @@ export function wireIonAccount() {
     usageTier: () => (!account ? 'anon' : proActive() ? 'pro' : 'free'),
     tasterLeft: () => null, tasterUse: () => false,
     // the bench kept in this browser before the page leaves to sign in or pay
-    keepWork: () => { if (!EMBED) try { localStorage.setItem(ION_STORE_KEY, JSON.stringify(serialize())); } catch (err) { /* the last autosave stands */ } },
+    keepWork: () => { if (!EMBED) keepWorkNow(true); },
     // the menu in the bar, its icons drawn (JEKion's set); the More menu's line names it
     accountMenu: rows => { const menu = document.getElementById('acctMenu'); if (!menu) return; menu.replaceChildren(...rows); appHooks.ionMenuIcons(menu); },
     // signed out, the way to the plans (JEKion has no Get Pro in its bar)

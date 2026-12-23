@@ -1,10 +1,10 @@
 import { fibreSPMLater } from '../core/pulses.js';
 import { VSRC, allSources, getEl, loadProject } from '../state/elements.js';
-import { lastTrace, lastTraceMs, setLastTraceKey, traceKeepable, traceKeyRestNow, traceScene } from '../engines/trace.js';
+import { lastTrace, lastTraceMs, setLastTraceKey, surfsNoted, traceKeepable, traceKeyRestNow, traceScene } from '../engines/trace.js';
 import { setParam } from '../state/params.js';
 import { modAbsorb } from '../engines/mods.js';
 import { popLeg } from '../engines/field.js';
-import { cavSolved, findCavities } from '../engines/cavity.js';
+import { cavNone, cavSolved, findCavities } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
 import { fieldSlim, legAlong, popCoarseHit, popGridMax, popKeyOf, popPerFor, popRun, popRunCard, popSources, setPopCoarse } from '../engines/beam-tree.js';
 import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
@@ -12,12 +12,13 @@ import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
 import { popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
 import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep } from '../engines/scatter.js';
-import { detectorField } from '../engines/pd-cavity.js';
+import { detectorField, faceFieldJob } from '../engines/pd-cavity.js';
 import { detLevels } from '../engines/elec.js';
 import { cavLoadKey, setCavExperimental } from '../engines/scatter-cavity.js';
 import { antennaJob } from '../engines/antenna-field.js';
 import { optRun } from '../engines/lens-opt.js';
 import { tolRun } from '../engines/lens-tol.js';
+import { loopRun } from '../engines/loop.js';
 
 /* the 3D view's field volume for a step, cut to its board, keyed as the view asks for it (by the board as the light
    meets it: volLightBox) */
@@ -28,10 +29,11 @@ function volOut(R, key, vol, transfer) {
 }
 /* A sweep's step as traced here, for the page to keep for when the step plays (engines/trace.js keepTraceFrom), so that it
    is not traced again there: the bench's key as it stands after the trace, the trace, how long it took and the sources a
-   fibre tip made; copied now, before any field run on it. None while a particle's answer is still to come here (one the
+   fibre tip made; copied now, before any field run on it, with where its beams' surfaces came from (surfsNoted). None while a particle's answer is still to come here (one the
    page would not keep). */
 function stepTrace() {
-  return traceKeepable(lastTrace) ? structuredClone({ rest: traceKeyRestNow(), T: lastTrace, ms: lastTraceMs, V: [...VSRC.values()] }) : null;
+  const T = traceKeepable(lastTrace) ? surfsNoted(lastTrace) : null;
+  return T ? structuredClone({ rest: traceKeyRestNow(), T, ms: lastTraceMs, V: [...VSRC.values()] }) : null;
 }
 /* Whether this job's fields go to the graphics card (args.card, the page's choice: 'card', or 'auto', whichever is
    likely quicker): a promise. Never for a job that wants the fields themselves (the 3D view's volume). On 'auto' a
@@ -98,12 +100,20 @@ export function workerMain() {
       } else if (kind === 'detector') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key + '|' + el.length + cavLoadKey(), r: detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
+      } else if (kind === 'loop') {
+        // a servo round the light, solved in time (engines/loop.js)
+        out = { R: loopRun() };
+      } else if (kind === 'face') {
+        // a fibre tip's, a horn's or a spectrometer's arriving field (engines/pd-cavity.js faceFieldResult)
+        const el = getEl(args.id);
+        out = el ? faceFieldJob(el) : null;
       } else if (kind === 'detlevels') {
         // field-sampled detectors at each level of the drives the page traced them at (engines/elec.js askLevels)
         out = { mw: detLevels(args.states) };
       } else if (kind === 'cavity') {
         popRun(lastTrace.beams, allSources(), {});
-        out = true;                                      // (done: the cavities it solved come with it, as cav; none may be)
+        // (done: the cavities it solved come with it, as cav; none may be, and why not for those)
+        out = { none: [...cavNone].filter(([, v]) => v.trace === lastTrace).map(([k, v]) => [k, v.why]) };
       } else if (kind === 'step') {
         // a sweep's step for the render pool: the swept values set as the page sets them, then its fields
         for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }
@@ -158,10 +168,10 @@ export function workerMain() {
       } else if (kind === 'trace') {
         out = { key: args.key, rays: lastTrace.rays };
       } else if (kind === 'full') {
-        out = { key: args.key, T: lastTrace, ms: lastTraceMs };
+        out = { key: args.key, full: true, T: surfsNoted(lastTrace), ms: lastTraceMs };
       } else if (kind === 'fullany') {
         if (!proj && args.scat && args.scat.length) { keepScat(); setLastTraceKey(null); traceScene(); }
-        out = { key: args.key, any: true, rest: traceKeyRestNow(), T: lastTrace, ms: lastTraceMs, V: [...VSRC.values()] };
+        out = { key: args.key, any: true, rest: traceKeyRestNow(), T: surfsNoted(lastTrace), ms: lastTraceMs, V: [...VSRC.values()] };
       } else if (kind === 'closeup') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
         if (bench.key !== key) bench = { key, R: popRun(lastTrace.beams, srcs, {}) };
@@ -272,7 +282,7 @@ export function fwPackCavities(before) {
   const out = [], pr = r => r && { Q: r.Q, H: r.H, m: r.m, beta: r.beta, scan: r.scan, dLock: r.dLock, P0: r.P0, Plock: r.Plock };
   for (const [k, v] of cavSolved) {
     if (v.trace !== lastTrace || (before && before.get(k) === v)) continue;
-    out.push({ k, eng: v.eng, delta: v.delta, mode: v.mode, res: pr(v.res), others: (v.others || []).map(o => ({ delta: o.delta, res: pr(o.res) })) });
+    out.push({ k, eng: v.eng, delta: v.delta, mode: v.mode, launch: v.launch, scale: v.scale, res: pr(v.res), others: (v.others || []).map(o => ({ delta: o.delta, launch: o.launch, mode: o.mode, scale: o.scale, res: pr(o.res) })) });
   }
   return out;
 }

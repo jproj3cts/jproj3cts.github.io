@@ -1,6 +1,9 @@
 import { EMBED } from '../../../shared/core/runtime.js';
 import { h } from '../../../shared/ui/dom.js';
 import { editCan } from './actions.js';
+import { V3D } from './view3d.js';
+import { selectEl } from './tabs.js';
+import { project, typeLabel } from '../state/project.js';
 import { PALETTE_NAMES, addPart, exp, palettesOn, partsOf } from './experimental.js';
 import { examplesShown } from './news.js';
 import { openDemo } from './tours.js';
@@ -10,7 +13,19 @@ import { PART_USES } from './part-uses.js';
    Every item of the bar's menus, found by its words and run as if it were clicked there: the menus stay
    the one place a command lives, and this reads them as they stand (an item hidden there is left out, one
    greyed there is shown greyed, a gated one carries its badge and asks as the menu's does). Typed words
-   find the parts too (added as the picker adds them) and the examples (opened as the gallery opens them). */
+   find the parts on the bench (picked), the parts too (added as the picker adds them) and the examples (opened as the
+   gallery opens them). */
+/* the everyday words for a menu's item, by its id or the Edit menu's name for it: searched, not shown */
+const CMD_USES = {
+  btnMeasure: 'distance length ruler angle how far', btnDisplay: 'hide show names labels text theme', btnNamesUp: 'labels text', btnNamesDown: 'labels text', btnNamesFixed: 'labels text',
+  btnNames3d: 'hide show labels', btnLightRays: 'light model ray tracing', btnLightEnv: 'light model beam envelope', btnLightField: 'light model waves wave optics diffraction interference fringes',
+  btnPlayAll: 'animate animation move run', btnSweepsWin: 'animate animation move vary', btnScan: 'graph plot against', btnOptimise: 'best improve', btnTol: 'errors monte carlo', btnExportVideo: 'animate animation movie film',
+  btnFit: 'show all everything zoom', btnZoomSel: 'find centre', btnView3d: 'perspective', btnShowPanel: 'side panel properties list of parts readout hide show close', btnNotes: 'text description', btnSnaps: 'recover restore backup',
+  btnLightFade: 'faint brightness', btnHelp: 'keys hotkeys', btnExportPicture: 'image screenshot', dup: 'copy again another', del: 'remove', rot: 'turn spin', undo: 'back', viewAddPart: 'insert new', group: 'join together', ungroup: 'separate',
+};
+/* why an item greyed is, and what would let it be used */
+const CMD_WHY = { editUndo: 'nothing to undo', editRedo: 'nothing to redo', paste: 'copy a part first', group: 'select two or more parts first', ungroup: 'select a group first', btnPlayAll: 'nothing is swept yet', btnSync: 'nothing is swept yet' };
+const cmdWhy = n => CMD_WHY[n.id || n.dataset.edit] || (n.dataset.edit ? 'select a part first' : '');
 const CMD_MENUS = ['fileMenu', 'editMenu', 'viewMenu', 'settingsMenu', 'toolsMenu', 'sweepsMenu', 'helpMenu', 'menuPool'];
 let cmdDlg = null, cmdHits = [], cmdAt = 0;
 
@@ -28,10 +43,10 @@ export function commandList() {
   const walk = (menu, path) => {
     for (const n of menu.children) {
       if (n.hidden) continue;
-      if (n.classList.contains('rt-sub')) { walk(n.querySelector(':scope > .rt-menu'), path.concat(cmdWords(n))); continue; }
+      if (n.classList.contains('rt-sub')) { walk(n.querySelector(':scope > .rt-menu'), (n.dataset.path ? n.dataset.path.split(' \u203a ') : path).concat(cmdWords(n))); continue; }
       if (!n.matches('button, a') || n.dataset.click === 'btnCmd') continue;
       const k = n.querySelector('.k');
-      out.push({ node: n, label: cmdWords(n), path: n.dataset.path ? n.dataset.path.split(' \u203a ') : path, key: k ? k.textContent : '', off: !!n.disabled,
+      out.push({ node: n, label: cmdWords(n), path: n.dataset.path ? n.dataset.path.split(' \u203a ') : path, key: k ? k.textContent : '', off: !!n.disabled, why: n.disabled ? cmdWhy(n) : '', uses: CMD_USES[n.id || n.dataset.edit] || '',
         need: n.classList.contains('rt-proneed') ? 'Pro' : n.classList.contains('rt-acctneed') ? 'Free account' : '' });
     }
   };
@@ -39,12 +54,20 @@ export function commandList() {
     const menu = document.getElementById(id), top = document.querySelector('[aria-controls="' + id + '"]');
     if (menu) walk(menu, [top ? cmdWords(top) : '']);
   }
+  // (the 3D view's item is one switch for both ways: the way back has its own name here)
+  const at3 = out.findIndex(c => c.node.id === 'btnView3d');
+  if (at3 >= 0) { const on = V3D.active(); out.splice(at3 + 1, 0, { ...out[at3], label: '2D view', uses: 'flat plan from above', off: !on, why: on ? '' : 'the bench is in 2D now', need: '' });
+    if (on) Object.assign(out[at3], { off: true, why: 'the bench is in 3D now' }); }
   return out;
+}
+// the parts on the bench: found by their names, by what they are and, a source, by its wavelength
+function benchList() {
+  return project.elements.map(e => ({ label: e.name, path: ['On the bench', typeLabel(e)], key: '', off: false, need: '', uses: 'select' + (e.type === 'source' && e.wavelength > 0 ? ' wavelength ' + [e.wavelength, ...(e.lines || []).map(l => (l && l.nm) || l)].join(' ') : ''), run: () => selectEl(e) }));
 }
 // the parts and the examples, found only by what is typed (not listed with nothing typed)
 export function findList() {
   const out = [];
-  for (const pal of palettesOn()) for (const p of partsOf(pal)) out.push({ label: p.long, path: ['Add a part', PALETTE_NAMES[pal]], key: '', off: false, need: '', uses: PART_USES[p.key] || '', run: () => addPart(p.key) });
+  for (const pal of palettesOn()) for (const p of partsOf(pal)) out.push({ label: p.long, path: ['Add a part', PALETTE_NAMES[pal]], key: '', off: false, need: '', uses: PART_USES[p.key] || '', key0: p.key, run: () => addPart(p.key) });
   for (const [group, , list] of examplesShown()) for (const [id, t, , x] of list) if (!x || exp(x)) out.push({ label: t, path: ['Example', group], key: '', off: false, need: '', run: () => openDemo(id, true) });
   return out;
 }
@@ -56,15 +79,27 @@ export function commandFind(q, list) {
   const rank = c => { const l = c.label.toLowerCase(); return l.startsWith(Q) ? 0 : l.includes(Q) ? 1 : 2; };
   return hits.map((c, i) => [rank(c), i, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
 }
+// what is typed looked for everywhere; with nothing found, again without the words that say only which or how ("a second screen")
+const CMD_FILLER = new Set(['a', 'an', 'the', 'my', 'to', 'of', 'in', 'on', 'how', 'do', 'i', 'another', 'second', 'new', 'more', 'please']);
+function cmdSearch(q) {
+  const look = t => commandFind(t, commandList()).concat(t.trim() ? commandFind(t, benchList()) : [], t.trim() ? commandFind(t, findList()) : []);
+  const hits = look(q);
+  if (hits.length || !q.trim()) return hits;
+  const words = q.trim().split(/\s+/), kept = words.filter(w => !CMD_FILLER.has(w.toLowerCase()));
+  if (kept.length && kept.length < words.length) return look(kept.join(' '));
+  // (a wavelength no source on the bench has: the sources, whose panels set it, and the part to add)
+  const nm = /^(\d{3,5}(?:\.\d+)?)\s*(?:nm)?$/i.exec(q.trim());
+  return nm ? commandFind('wavelength', benchList()).concat(findList().filter(c => c.key0 === 'source')) : [];
+}
 
 function cmdFill() {
   const input = cmdDlg.querySelector('input'), ul = cmdDlg.querySelector('ul');
-  cmdHits = commandFind(input.value, commandList());
-  if (input.value.trim()) cmdHits = cmdHits.concat(commandFind(input.value, findList())).slice(0, 80);
+  cmdHits = cmdSearch(input.value); if (input.value.trim()) cmdHits = cmdHits.slice(0, 80);
   cmdAt = Math.max(0, cmdHits.findIndex(c => !c.off));
   ul.replaceChildren(...cmdHits.map((c, i) => h('li', { role: 'option', id: 'cmd' + i, class: (c.off ? 'off' : '') + (i === cmdAt ? ' at' : ''), 'aria-selected': i === cmdAt ? 'true' : 'false', 'aria-disabled': c.off ? 'true' : null,
     onclick: () => cmdRun(i), onmousemove: () => cmdMark(i) },
     h('span', { class: 'rt-cmdpath' }, c.path.join(' › ')), h('span', { class: 'rt-cmdname' }, c.label),
+    c.off && c.why ? h('span', { class: 'rt-cmdpath rt-cmdwhy' }, c.why) : null,
     c.need ? h('span', { class: 'rt-cmdneed ' + (c.need === 'Pro' ? 'pro' : 'acct') }, c.need) : null,
     c.key ? h('span', { class: 'k' }, c.key) : null)));
   if (!cmdHits.length) ul.append(h('li', { class: 'rt-cmdnone' }, 'Nothing matches. Try “export”, “sweep” or “designer”.'));
@@ -86,7 +121,7 @@ function cmdRun(i) {
 }
 export function openCommands(q) {
   if (!cmdDlg) {
-    const input = h('input', { type: 'search', placeholder: 'Search commands, parts and examples: export, lens, Michelson…', 'aria-label': 'Search commands', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'cmdList', autocomplete: 'off', spellcheck: 'false' });
+    const input = h('input', { type: 'search', placeholder: 'Search commands, the bench, parts and examples: export, lens, Michelson…', 'aria-label': 'Search commands', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'cmdList', autocomplete: 'off', spellcheck: 'false' });
     input.addEventListener('input', cmdFill);
     input.addEventListener('keydown', e => {
       const step = d => { for (let j = cmdAt + d; j >= 0 && j < cmdHits.length; j += d) if (!cmdHits[j].off) return cmdMark(j); };

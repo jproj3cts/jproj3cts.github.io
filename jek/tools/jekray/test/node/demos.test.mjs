@@ -57,3 +57,20 @@ for (const name of names) {
 test('snapshot written when asked', () => {
   if (process.env.UPDATE_SNAPSHOT) fs.writeFileSync(SNAP, JSON.stringify(fresh, null, 0).replace(/\],\[/g, '],\n['));
 });
+/* What Young's double slit says of its fringes, against what the bench gives: bright fringes lambda L / d apart */
+test('the double-slit example opens on its fringes, and they are as far apart as its note says', async () => {
+  const raw = JSON.parse(fs.readFileSync(new URL('youngs-double-slit.jekray', DEMOS), 'utf8')), slit = raw.elements.find(e => e.type === 'stop'), src = raw.elements.find(e => e.type === 'source'), scr = raw.elements.find(e => e.type === 'screen');
+  const want = src.wavelength * 1e-6 * (scr.x - slit.x) / slit.sep;
+  assert.ok(Math.abs(want - 1.266) < 1e-9);
+  for (const words of [raw.notes, raw.elements.find(e => e.type === 'draw').text]) assert.match(words, /= 1\.266 mm apart/);
+  assert.deepEqual([raw.ui.sel, raw.ui.views[scr.id].screenTab], [scr.id, 'plots']);
+  const { diffraction } = await import('../../src/engines/pd-cavity.js'), { getEl } = await import('../../src/state/elements.js');
+  loadProject(raw); TRACE.setLastTraceKey(null); TRACE.traceScene();
+  const { x, I } = diffraction(getEl(scr.id)).cutX, top = Math.max(...I), at = [];
+  // (each maximum by a parabola through its three samples; the middle one and the two beside it)
+  for (let i = 1; i + 1 < x.length; i++) if (I[i] > 0.3 * top && I[i] >= I[i - 1] && I[i] > I[i + 1]) at.push(x[i] + (x[i + 1] - x[i]) * 0.5 * (I[i - 1] - I[i + 1]) / (I[i - 1] - 2 * I[i] + I[i + 1]));
+  const mid = at.reduce((b, v, i) => (Math.abs(v) < Math.abs(at[b]) ? i : b), 0), gap = (at[mid + 1] - at[mid - 1]) / 2;
+  // (the slits' own width, 0.1 mm, pulls the side fringes in by 2%: the maxima of cos^2(pi x/s) sinc^2(x/w))
+  let peak = want; { const f = u => Math.cos(Math.PI * u / want) ** 2 * (Math.sin(Math.PI * u / 6.33) / (Math.PI * u / 6.33)) ** 2; for (let u = 0.8 * want; u < 1.2 * want; u += 1e-4) if (f(u) > f(peak)) peak = u; }
+  assert.ok(Math.abs(gap - peak) < 0.01 * want, 'fringes ' + gap + ' mm apart, ' + peak + ' wanted (lambda L/d ' + want + ')');
+});

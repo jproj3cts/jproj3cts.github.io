@@ -61,12 +61,12 @@ html, body { margin: 0; background: var(--jek-well); }
 
 /* properties: name | value | unit */
 .film-props { width: 100%; }
-.film-props th { text-align: left; font-weight: 400; color: var(--jek-ink-soft); padding: 0.28rem 0.5rem 0.28rem 0; white-space: nowrap; }
+.film-props th { text-align: left; font-weight: 400; color: var(--jek-ink-soft); padding: 0.28rem 0.5rem 0.28rem 0; }
 .film-props td { padding: 0.12rem 0; text-align: right; }
 .film-props td.unit { width: 1.6rem; padding-left: 0.35rem; text-align: left; color: var(--jek-ink-soft); font-size: 0.78rem; }
 .film-props tr + tr th, .film-props tr + tr td { border-top: 1px solid var(--jek-line); }
-.film-props select { max-width: 10.5rem; text-align: right; }
-.film-props input.film-subsearch { width: 10.5rem; max-width: 100%; font: inherit; }
+.film-props select { max-width: 9rem; text-align: right; }
+.film-props input.film-subsearch { width: 9rem; max-width: 100%; font: inherit; }
 .film-props td > .mono { padding-right: 0.4rem; }
 .film-ws .rt-lcond .rt-lsub { margin: 0.8rem 0 0; font-size: 0.76rem; color: var(--jek-ink-soft); }
 .film-warn { margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--rt-warm-ink2); }

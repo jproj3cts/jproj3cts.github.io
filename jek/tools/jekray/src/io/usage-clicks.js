@@ -6,7 +6,7 @@ export const USAGE_CLICKS = {
   btnOptimise: ['optimise', 'bench'],
   btnTol: ['tolerance', 'bench'],
   btnShare: ['share', 'link'],
-  btnSave: ['save', 'file'],
+  btnSaveFile: ['save', 'file'],
   btnSnaps: ['save', 'versions'],
   btnOpen: ['import', 'jekray'],
   btnImport: ['import', 'zmx'],
@@ -23,7 +23,7 @@ export const USAGE_CLICKS = {
   btnCloudList: ['cloud', 'list'],
   btnCloudSave: ['cloud', 'save'],
   btnCloudFork: ['cloud', 'fork'],
+  btnCloudHist: ['cloud', 'history'],
   btnSpace: ['cloud', 'home'],
   btnCart: ['quote', 'cart'],
-  btnAddPart: ['search', 'picker'],
 };

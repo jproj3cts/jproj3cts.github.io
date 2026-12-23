@@ -3,7 +3,7 @@
  "free": {
   "source": {
    "label": "Source",
-   "what": "A light source: a fan of rays and, its field starting from a Gaussian beam (\"gauss\": true, a new source’s) or from even illumination across the fan, a diffracted field that can be shown; the bench’s light turns the rays or the beams off.",
+   "what": "A light source: a fan of rays and, its field starting from a Gaussian beam or from even illumination across the fan, a diffracted field that can be shown. \"gauss\": true, a new source’s, starts its field from the Gaussian beam; the bench’s light turns the rays or the beams off.",
    "angle": "the direction the light leaves in (0 = travelling +x).",
    "fields": [
     {
@@ -180,7 +180,7 @@
   },
   "mirror": {
    "label": "Mirror",
-   "what": "A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if reflect < 100.",
+   "what": "A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if it reflects less than 100%.",
    "angle": "the direction its reflecting face points (its normal, towards the light it reflects).",
    "fields": [
     {
@@ -216,7 +216,7 @@
     {
      "k": "mapScale",
      "def": "\"lin\"",
-     "meaning": "\"lin\" or \"log\": the irradiance map of the light arriving (its Diffraction tab, as a screen’s)."
+     "meaning": "\"lin\", \"log\" (30 dB) or \"log60\" (60 dB): the irradiance map of the light arriving (its Diffraction tab, as a screen’s)."
     },
     {
      "k": "vectorFocus",
@@ -264,6 +264,11 @@
      "k": "design",
      "def": null,
      "meaning": "optional: nm, the wavelength the lens was designed for (an imported lens file’s primary wavelength); for the reader only, it changes nothing in the trace."
+    },
+    {
+     "k": "epd",
+     "def": null,
+     "meaning": "optional: mm, the entrance pupil diameter it was designed for (an imported lens file’s): the aperture written when it is exported, and a design made of it starts with; it changes nothing in the trace."
     },
     {
      "k": "mount",
@@ -330,7 +335,7 @@
     {
      "k": "mapScale",
      "def": "\"lin\"",
-     "meaning": "\"lin\" or \"log\" irradiance map."
+     "meaning": "\"lin\", \"log\" (30 dB) or \"log60\" (60 dB) irradiance map."
     },
     {
      "k": "vectorFocus",
@@ -448,7 +453,7 @@
   },
   "cube": {
    "label": "Beam splitter cube",
-   "what": "A beam-splitter cube: non-polarising (\"npbs\", reflect %) or polarising (\"pbs\", reflectS/reflectP %).",
+   "what": "A beam-splitter cube: non-polarising or polarising. \"npbs\" takes reflect (%), \"pbs\" reflectS and reflectP (%).",
    "angle": "turns its internal diagonal. At 0 the diagonal runs like \"/\": light travelling +x reflects to +y, travelling −x reflects to −y, and it transmits straight on. At 90 the diagonal is \"\\\": +x reflects to −y.",
    "fields": [
     {
@@ -806,7 +811,7 @@
   },
   "ccd": {
    "label": "CCD sensor",
-   "what": "A CCD sensor: a grid of pixels (line: true, one row) that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray.",
+   "what": "A CCD sensor: a grid of pixels, or one row of them, that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray. line: true is the one row.",
    "angle": "the direction its face points: towards the light it records.",
    "fields": [
     {
@@ -939,7 +944,12 @@
     {
      "k": "length",
      "def": "5",
-     "meaning": "mm aperture."
+     "meaning": "mm: the aperture, the bore through its housing."
+    },
+    {
+     "k": "outer",
+     "def": "15",
+     "meaning": "mm: the housing’s outer diameter, at least 2 more than the aperture. It stops all light that meets it."
     },
     {
      "k": "rotation",
@@ -956,7 +966,12 @@
     {
      "k": "length",
      "def": "5",
-     "meaning": "mm aperture."
+     "meaning": "mm: the aperture, the bore through its housing."
+    },
+    {
+     "k": "outer",
+     "def": "15",
+     "meaning": "mm: the housing’s outer diameter, at least 2 more than the aperture. It stops all light that meets it."
     },
     {
      "k": "axis",
@@ -1225,7 +1240,7 @@
     {
      "k": "trapR",
      "def": "150",
-     "meaning": "the particle’s radius, nm: half its diameter (for a rod or spheroid, half the diameter across its axis)."
+     "meaning": "the particle’s radius, nm: half its diameter (for a rod or spheroid, half the diameter across its axis). A sweep, and get or set by path, may take the diameter instead: trapD, nm."
     },
     {
      "k": "trapRho",
@@ -2926,6 +2941,93 @@
      "k": "range",
      "def": "10",
      "meaning": "Range, ± (V)"
+    }
+   ]
+  },
+  "servo": {
+   "label": "Servo (PID)",
+   "ins": [
+    "in",
+    "set"
+   ],
+   "outs": [
+    "out"
+   ],
+   "fields": [
+    {
+     "k": "lock",
+     "def": "\"on\"",
+     "meaning": "Loop: \"on\" (Engaged), \"off\" (Open (output at its offset))"
+    },
+    {
+     "k": "sign",
+     "def": "1",
+     "meaning": "Sign: 1 (+), -1 (−)"
+    },
+    {
+     "k": "sp",
+     "def": "0",
+     "meaning": "Setpoint (V)"
+    },
+    {
+     "k": "kp",
+     "def": "1",
+     "meaning": "Proportional gain (V/V)"
+    },
+    {
+     "k": "ki",
+     "def": "1000",
+     "meaning": "Integral gain (1/s)"
+    },
+    {
+     "k": "kd",
+     "def": "0",
+     "meaning": "Derivative gain (s)"
+    },
+    {
+     "k": "fd",
+     "def": "100000",
+     "meaning": "Derivative roll-off (Hz)"
+    },
+    {
+     "k": "ilim",
+     "def": "10",
+     "meaning": "Integrator limit (V)"
+    },
+    {
+     "k": "voff",
+     "def": "0",
+     "meaning": "Output offset (V)"
+    },
+    {
+     "k": "vmin",
+     "def": "-10",
+     "meaning": "Output, lowest (V)"
+    },
+    {
+     "k": "vmax",
+     "def": "10",
+     "meaning": "Output, highest (V)"
+    },
+    {
+     "k": "bw",
+     "def": "1000000",
+     "meaning": "Output bandwidth (Hz)"
+    },
+    {
+     "k": "ton",
+     "def": "0",
+     "meaning": "Engages at (s)"
+    },
+    {
+     "k": "tsim",
+     "def": "0.01",
+     "meaning": "Loop solved for (s)"
+    },
+    {
+     "k": "dt",
+     "def": "0",
+     "meaning": "Time step (s; 0: auto)"
     }
    ]
   }

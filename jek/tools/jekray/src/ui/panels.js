@@ -1,8 +1,10 @@
+import { reachRefused } from '../core/geometry.js';
 import { benchName } from '../state/tabs.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { makeAssemblyRow } from './assembly.js';
 import { fmtDbm, fmtFs, fmtFs2, fmtFs3, fmtHz, fmtJ, fmtLen, fmtMw, fmtNum, fmtW, fmtWl } from '../core/format.js';
-import { glassKey, matLabel, refIndex } from '../core/glass.js';
+import { wavelengthColour } from '../core/colour.js';
+import { absorbRange, glassKey, matLabel, refIndex } from '../core/glass.js';
 import { ATOMS, ATOM_ISO, C_SI, KB } from '../core/cells.js';
 import { TRAP_ATOMS, atomLines, particleOf, trapFLabel } from '../core/traps.js';
 import { MU_B } from '../core/zeeman.js';
@@ -32,19 +34,22 @@ import { snapVal } from './pointer.js';
 import { CONNS, FIBRE_N, netPower, pkey, portName, portsOf } from '../engines/fibre.js';
 import { signalSection } from './instruments.js';
 import { refNm } from './optimise.js';
-import { helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, param, propTable, renderPanel, selectBox, selectField, setFid, syncPanel, vs } from './panel.js';
+import {
+  helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, param, propTable, renderPanel, selectBox,
+  selectField, setFid, syncPanel, vs, wavelengthLimit
+} from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import {
-  askForGlass, askForMaterial, axisFont, diffractionSection, drawAxes, glassNote, materialOptions, pickMaterial, plotArea,
-  plotCsv, plotFrame, plotSaveRow, plotZoom, removeSweeps, unknownGlass, unknownGlassNote,
+  askForGlass, askForMaterial, axisFont, axisUnit, diffractionSection, drawAxes, glassNote, materialOptions,
+  pickMaterial, plotArea, plotCsv, plotFrame, plotSaveRow, plotZoom, removeSweeps, unknownGlass, unknownGlassNote,
   updateSyncButtons, zoomControls, zoomRange
 } from './plots.js';
 import { aberCache, aberSource, aberrations, diffractionLater } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
-import { screenStats, trapReport } from '../engines/screen-stats.js';
-import { particleTrapLater, scatterSection } from './scatter.js';
+import { lampRays, screenStats, trapReport } from '../engines/screen-stats.js';
+import { beamsSaid, particleTrapLater, scatterSection } from './scatter.js';
 import { scatterPrep } from '../engines/scatter.js';
-import { alignEls, changed, duplicateSel, moveToTab, removeEls, rotateEls, setLocked, zoomToSelection } from './actions.js';
+import { alignEls, changed, duplicateSel, lockedSays, moveToTab, removeEls, rotateEls, setLocked, zoomToSelection } from './actions.js';
 import { addBench, checkpoint, selectEl } from './tabs.js';
 import { exportScreen } from '../io/layout.js';
 import { acctMark } from '../../../shared/ui/pro.js';
@@ -127,7 +132,7 @@ export function pulseSection(el) {
       if (R.parts.length === 1) rows.push(['Energy a pulse', fmtJ(R.parts[0].energy)]);
       for (const b of R.branches) {
         const who = many ? 'Pulse ' + b.n + ' ' : '';
-        rows.push(many ? ['Pulse ' + b.n + ' (' + (+(100 * b.share).toPrecision(3)) + '%)', fmtFs(b.arrive) + ' after the first'] : ['Delay', fmtFs(b.GD)]);
+        rows.push(many ? ['Pulse ' + b.n + ' (' + (+(100 * b.share).toPrecision(3)) + '%' + (b.half ? ', the ' + b.half + ' half' : '') + ')', fmtFs(b.arrive) + ' after the first'] : ['Delay', fmtFs(b.GD)]);
         rows.push([who + 'GDD', fmtFs2(b.GDD)], [who + 'TOD', fmtFs3(b.TOD)]);
         if (!b.shown) rows.push(['', (many ? 'Pulse ' + b.n : 'It') + ' is not in the plot: too far off.']);
         const sig3 = (v, eps) => Math.abs(v) < eps ? '0' : String(+v.toPrecision(3));
@@ -174,7 +179,7 @@ function trapSection(el) {
     else if (T.error) rows.push(['', 'No trap: ' + (T.error === 'no focused beam' ? 'no beam through here has a field to take.' : T.error)]);
     else {
       const sph = el.trap === 'sphere';
-      rows.push(['Light', (T.beams > 1 ? T.beams + ' beams' + (T.launches < T.beams ? ', interfering' : ', from separate lasers') : 'one beam') + ', ' + (T.I >= 1e7 ? (+(T.I / 1e7).toPrecision(4)) + ' kW/cm²' : (+(T.I / 1e4).toPrecision(4)) + ' W/cm²') + ' where it sits']);
+      rows.push(['Light', beamsSaid(T) + ', ' + (T.I >= 1e7 ? (+(T.I / 1e7).toPrecision(4)) + ' kW/cm²' : (+(T.I / 1e4).toPrecision(4)) + ' W/cm²') + (T.trap ? ' where it sits' : isPart ? ' at the particle' : ' at the screen, on the beam’s axis')]);
       if (sph && el.trapShape !== 'sphere') rows.push(['', 'The particle is ' + ({ cylinder: 'a rod', capsule: 'a rod', spheroid: 'a spheroid' })[el.trapShape] + ' (the Scattering tab has its shape): the trap is read for the sphere of the same volume, ' + fmtLen(particleOf(el).rEq * 1e-6) + ' in radius.']);
       if (sph) rows.push(['Particle', (METAL_NAMES[el.trapMat] || el.trapMat) + ', n = ' + (+T.np.toPrecision(5)) + (T.kap > 0 ? ' + ' + (+T.kap.toPrecision(4)) + 'i' : '') + ', radius ' + fmtLen(particleOf(el).rEq * 1e-6) + ' in a medium of n = ' + (+T.nMed.toPrecision(5)) + (el.trapMed === 'bench' ? ' (the bench’s, where the light is)' : '') + ', mass ' + (+(T.mass * 1e3).toPrecision(3)) + ' g']);
       if (!T.trap && T.depthK < 0) rows.push(['', 'The particle is repelled by the light (' + (sph ? 'its index is below the medium’s' : 'blue of the D lines') + '): a barrier ' + tK(-T.depthK) + ' high at the brightest point, not a trap.']);
@@ -245,6 +250,20 @@ export function pulseLine(el) {
     'Pulse energy ' + fmtJ(E) + ' at ' + fmtW(E * P.rep * 1e6) + ' average; peak power ' + fmtW(pk) + ' at the transform limit.' +
     (P.gdd0 ? ' With that chirp it leaves ' + fmtFs(P.tau * Math.sqrt(1 + x * x)) + ' long.' : '');
 }
+/* why each of a part's readout tabs has nothing to show here ('': it has), for the tab's tooltip and for the tab opened */
+function tabWhy(el) {
+  const what = el.type === 'screen' ? 'this screen' : 'this ' + typeLabel(el).toLowerCase();
+  const all = (lastTrace.screens && lastTrace.screens[el.id]) || [];
+  const mode = lightMode(), inField = 'read in the diffracted field: Settings \u203a Diffracted field';
+  return {
+    rays: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Rays are traced in the Rays model: Settings \u203a Rays' : 'No rays of a fan reach ' + what,
+    aber: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Aberrations are worked out from rays: Settings \u203a Rays' : 'No rays of a fan reach ' + what + ' to sweep across the field',
+    plots: mode !== 'field' ? 'Its diffraction maps and plots are ' + inField : all.length ? '' : 'Nothing reaches ' + what,
+    pulse: ((lastTrace.pulses && lastTrace.pulses[el.id]) || []).length ? '' : 'No pulse reaches ' + what + ' (a source or fibre laser with \u201cPulsed\u201d ticked)',
+    trap: mode !== 'field' ? 'A trap is ' + inField : (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what,
+    scatter: mode !== 'field' ? 'A particle\u2019s light is ' + inField : scatterPrep(el) ? '' : 'No Gaussian beam reaches ' + what,
+  };
+}
 /* The tabs of an element that reads the light arriving at it (a screen, a mirror's face):
    its own settings first, then the readouts. Draws the open readout and returns true, or
    false to leave the settings to the caller. */
@@ -252,24 +271,26 @@ export function readoutTabs(el, stabs) {
   const tabs = h('div', { class: 'rt-tabs' });
   // every tab is always there; one with nothing to show here is greyed, and says why
   if (!stabs.some(([k]) => k === vs(el).screenTab)) vs(el).screenTab = 'params';
-  const btns = {}, what = el.type === 'screen' ? 'this screen' : 'this ' + typeLabel(el).toLowerCase();
+  // (one that had something to show gives way to the first when the light model is changed to one that has nothing for it;
+  // opened by hand with nothing in it, it stays and says why. S: the tab last seen open, the model it was seen in, whether it had
+  // something there, and the trace that said so: until the bench is traced in the new model, what it says is the old one's)
+  const S = vs(el), gone = () => {
+    const m = lightMode(), has = !tabWhy(el)[S.screenTab];
+    if (S.tabSeen === S.screenTab && S.tabLight !== m) { if (S.tabHad && !has) return true; if (S.tabTrace === lastTrace) return false; }
+    Object.assign(S, { tabSeen: S.screenTab, tabLight: m, tabHad: has, tabTrace: lastTrace });
+    return false;
+  };
+  if (gone()) { S.screenTab = 'params'; gone(); }
+  const btns = {};
   for (const [key, label] of stabs) {
     btns[key] = h('button', { class: 'rt-tab' + (vs(el).screenTab === key ? ' on' : ''), type: 'button',
       onclick: () => { vs(el).screenTab = key; renderPanel(); } }, label);
     tabs.append(btns[key]);
   }
   bindSync(tabs, () => {
-    const all = (lastTrace.screens && lastTrace.screens[el.id]) || [];
-    const mode = lightMode(), inField = 'read in the diffracted field: Settings \u203a Diffracted field';
-    const why = {
-      rays: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Rays are traced in the Rays model: Settings \u203a Rays' : 'No rays of a fan reach ' + what,
-      aber: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Aberrations are worked out from rays: Settings \u203a Rays' : 'No rays of a fan reach ' + what + ' to sweep across the field',
-      plots: mode !== 'field' ? 'Its diffraction maps and plots are ' + inField : all.length ? '' : 'Nothing reaches ' + what,
-      pulse: ((lastTrace.pulses && lastTrace.pulses[el.id]) || []).length ? '' : 'No pulse reaches ' + what + ' (a source or fibre laser with \u201cPulsed\u201d ticked)',
-      trap: mode !== 'field' ? 'A trap is ' + inField : (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what,
-      scatter: mode !== 'field' ? 'A particle\u2019s light is ' + inField : scatterPrep(el) ? '' : 'No Gaussian beam reaches ' + what,
-    };
+    const why = tabWhy(el);
     for (const [k, w] of Object.entries(why)) if (btns[k]) { btns[k].classList.toggle('empty', !!w); btns[k].title = w; }
+    if (gone()) setTimeout(renderPanel);
   });
   panel.append(tabs);
   const tab = vs(el).screenTab;
@@ -314,7 +335,7 @@ export function screenParams(el) {
     panel.append(h('div', { class: 'rt-rows' }, param('Decay time (s)', el, 'decay'), h('div', { class: 'rt-f' }, h('label', { for: cid }, 'Glow colour'), ci)));
     panel.append(h('p', null, 'Its face glows where the light lands and fades after the light moves on, to 1/e in the decay time, leaving a trail: from the rays, or from the diffracted field when the bench shows it. In 3D the glow is on its face.'));
   }
-  panel.append(h('p', { style: 'margin-top:0.6rem' }, 'The screen records rays arriving on its ticked face; rays reaching it from behind pass straight through. Untick the box to sample a beam without blocking it, which is how to measure a cavity. Its length is how far it reaches across the bench, which sets what it catches and the span of its plots.' +
+  panel.append(h('p', { style: 'margin-top:0.6rem' }, 'The screen records rays arriving on its ticked face, and with the box ticked stops them there; its back stops light too, and records none. Untick the box to sample a beam without blocking it, which is how to measure a cavity: light then passes from either side. Its length is how far it reaches across the bench, which sets what it catches and the span of its plots.' +
     (el.R ? ' The radius curves it: negative puts the centre of curvature on the side the light comes from (a retina, or a surface curved round a focus so every point is the same distance from it), positive bulges towards the light (a curved image field).' : ' Make it curved for a retina, a curved image field or a surface the same distance from a focus all round.')));
   panel.append(h('div', { class: 'rt-readout', 'data-readout': 'screen' }));
   panel.append(h('div', { class: 'rt-actions' },
@@ -330,6 +351,8 @@ const RAY_PLOTS = [
   ['angle', 'Arrival angle against position'],
   ['opl', 'Optical path against position'],
 ];
+/* a plot's file is named as the plot is in its list ("Spot diagram: across and up" is "Screen spot diagram") */
+const plotName = (el, list, view) => el.name + ' ' + (list.find(([v]) => v === view) || ['', view])[1].split(':')[0].replace(/^[A-Z](?=[a-z])/, a => a.toLowerCase());
 function rayPlots(el) {
   const st = screenStats(el);
   if (!RAY_PLOTS.some(([v]) => v === vs(el).rayView)) vs(el).rayView = 'power';
@@ -392,7 +415,7 @@ function aberSection(el) {
     'Zernike terms are fitted along the meridian (fringe numbering, the tangential ones), and Seidel’s across the fields; H is the field over its largest. The bench is 2D, so this is the tangential section only: astigmatism and field curvature show together as W22T, a focus that moves with the field. One wavelength (the first) down the path most rays take.'], 'note', 'margin-top:0.4rem'));
 }
 function aberReadout(el, A) {
-  if (!A) return [h('p', { class: 'note' }, 'No rays of a fan reach this screen.')];
+  if (!A) return [];                                    // (the words in the plot's place say why)
   const ok = A.fields.filter(f => f.ok);
   if (!ok.length) return [h('p', { class: 'note' }, 'Too few rays of ' + A.srcName + ' reach this screen at any field (five or more are needed).')];
   const w = v => isFinite(v) ? (Math.abs(v) < 5e-6 ? '0' : Math.abs(v) >= 100 ? v.toFixed(0) : (+v.toPrecision(3)).toString()) + ' λ' : '–';
@@ -419,7 +442,15 @@ function aberReadout(el, A) {
   const scroll = t => h('div', { style: 'overflow-x:auto;max-width:100%' }, t);
   return [dl, scroll(tab), helpLine('Best focus, Strehl ratio and Zernike terms (in waves):', ['Best focus: how far before the screen (+) the fan is narrowest. Strehl ratio from the RMS wavefront error about the best focus, exp(−(2πσ)²), where that is small. Zernike terms along the meridian, in waves:'], 'note'), scroll(zt)];
 }
+/* a plot with nothing in it: why, in words, where the plot would be ('' puts the plot back, before it is measured to be
+   drawn). Under the empty axes and their buttons it was missed. */
+function plotNone(cv, note, why) {
+  const frame = cv.parentElement;
+  if (!cv._none) frame.before(cv._none = h('p', { class: 'rt-plotnone' }));
+  cv._none.hidden = !why; frame.hidden = !!why; cv._none.textContent = why; note.textContent = '';
+}
 function drawAberPlot(cv, note, el) {
+  plotNone(cv, note, '');
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = 200;
   cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
   const c = cv.getContext('2d');
@@ -427,7 +458,7 @@ function drawAberPlot(cv, note, el) {
   cv._full = null; cv._csv = null;
   const A = aberrations(el), view = vs(el).aberView;
   const ok = A ? A.fields.filter(f => f.ok) : [];
-  if (!ok.length) { note.textContent = A ? 'Too few rays reach this screen.' : 'No rays of a fan reach this screen.'; return; }
+  if (!ok.length) { plotNone(cv, note, A ? 'Too few rays reach this screen.' : (tabWhy(el).aber || 'No rays of a fan reach this screen') + '.'); return; }
   const fT = A.point ? { kind: 'len', title: 'object height' } : { kind: 'plain', title: 'field angle, °' };
   const col = H => { const t = (H + 1) / 2; return 'hsl(' + Math.round(220 - 220 * t) + ',70%,' + (45 - 10 * Math.abs(H)) + '%)'; };
   let series = [], sx, sy, lines = false, text = '';
@@ -457,8 +488,8 @@ function drawAberPlot(cv, note, el) {
     text = 'RMS wavefront error at the screen (blue) and at each field’s best focus (red); 0.07 waves is the Maréchal criterion for diffraction-limited.';
   }
   const all = series.flatMap(S => S.pts).filter(q => isFinite(q[0]) && isFinite(q[1]));
-  plotCsv(cv, el.name + ' ' + view, ['x', 'y', 'field'], series.flatMap(S => S.pts.map(q => [q[0], q[1], S.H])));
-  if (!all.length) { note.textContent = 'Nothing to show.'; return; }
+  if (!all.length) { plotNone(cv, note, 'Nothing to show.'); return; }
+  plotCsv(cv, plotName(el, ABER_PLOTS, view), ['x', 'y', 'field'], series.flatMap(S => S.pts.map(q => [q[0], q[1], S.H])));
   let x0 = Math.min(...all.map(q => q[0])), x1 = Math.max(...all.map(q => q[0])), y0 = Math.min(...all.map(q => q[1])), y1 = Math.max(...all.map(q => q[1]));
   if (x1 - x0 < 1e-12) { const m = Math.abs(x0) * 0.1 + 1e-6; x0 -= m; x1 += m; }
   if (y1 - y0 < 1e-12) { const m = Math.abs(y0) * 0.1 + 1e-6; y0 -= m; y1 += m; }
@@ -482,6 +513,7 @@ function drawAberPlot(cv, note, el) {
 }
 
 function drawRayPlot(cv, note, el) {
+  plotNone(cv, note, '');
   const all = (lastTrace.screens[el.id] || []).filter(t => !t.chief);
   const st = screenStats(el);
   const dpr = window.devicePixelRatio || 1;
@@ -493,7 +525,7 @@ function drawRayPlot(cv, note, el) {
   c.clearRect(0, 0, w, hgt);
   cv._full = null; cv._csv = null;
   updateSyncButtons();
-  if (!all.length || !st || st.empty) { note.textContent = 'Nothing has reached this screen.'; return; }
+  if (!all.length || !st || st.empty) { plotNone(cv, note, (tabWhy(el).rays || 'Nothing has reached this screen') + '.'); return; }
 
   const lam = (st.nm || 633) * 1e-6;
   const centroid = st.centroid;
@@ -502,27 +534,28 @@ function drawRayPlot(cv, note, el) {
   let pts = [], xl = 'position (mm)', yl = '', sx = { kind: 'len' }, sy = { kind: 'plain' };
   if (vs(el).rayView === 'spot') {
     // where each ray lands on the face, across it and up it (up is the beam height on a 2D bench)
-    pts = all.map(t => [t.y, t.z || 0]); xl = 'across (mm)'; yl = 'up (mm)'; sx = { kind: 'len', title: 'across' }; sy = { kind: 'len', title: 'up' };
+    pts = all.map(t => [t.y, t.z || 0, t]); xl = 'across (mm)'; yl = 'up (mm)'; sx = { kind: 'len', title: 'across' }; sy = { kind: 'len', title: 'up' };
   } else if (vs(el).rayView === 'power') {
-    pts = all.map(t => [t.y, t.w]); yl = 'power per ray'; sy.title = 'power per ray';
+    const mw = lampRays(el), some = mw.some(t => t.w > 0);       // (in mW, what its source sends out shared among its rays)
+    pts = all.map((t, i) => [t.y, some ? mw[i].w : t.w, t]); yl = 'power per ray' + (some ? ' (mW)' : ''); sy.title = 'power per ray' + (some ? ', mW' : '');
   } else if (vs(el).rayView === 'phase') {
-    pts = all.map(t => [t.y, ((t.opl / lam) % 1 + 1) % 1]); yl = 'phase (waves, wrapped)'; sy.title = 'phase, waves (wrapped)';
+    pts = all.map(t => [t.y, ((t.opl / ((t.nm || st.nm) * 1e-6)) % 1 + 1) % 1, t]); yl = 'phase (waves, wrapped)'; sy.title = 'phase, waves (wrapped)';
   } else if (vs(el).rayView === 'wave') {
     const front = all.filter(t => t.nm === st.nm);
     const L = front.map(t => t.opl + t.n * (centroid - t.y) * t.dly);
     const mean = L.reduce((a, b) => a + b, 0) / (L.length || 1);
-    pts = front.map((t, i) => [t.y, (L[i] - mean) / lam]); yl = 'wavefront error (waves)'; sy.title = 'wavefront error, waves';
+    pts = front.map((t, i) => [t.y, (L[i] - mean) / lam, t]); yl = 'wavefront error (waves)'; sy.title = 'wavefront error, waves';
   } else if (vs(el).rayView === 'fan') {
-    pts = all.map(t => [t.k, t.y - centroid]); xl = 'ray number across the fan'; yl = 'position from centroid (mm)';
+    pts = all.map(t => [t.k, t.y - centroid, t]); xl = 'ray number across the fan'; yl = 'position from centroid (mm)';
     sx = { kind: 'plain', title: 'ray number' }; sy = { kind: 'len', title: 'from the centroid' };
   } else if (vs(el).rayView === 'angle') {
-    pts = all.map(t => [t.y, Math.asin(clamp(t.dly, -1, 1)) / deg]); yl = 'angle from the normal (deg)'; sy.title = 'angle from the normal, °';
+    pts = all.map(t => [t.y, Math.asin(clamp(t.dly, -1, 1)) / deg, t]); yl = 'angle from the normal (deg)'; sy.title = 'angle from the normal, °';
   } else {
-    pts = all.map(t => [t.y, t.opl]); yl = 'optical path (mm)'; sy = { kind: 'len', title: 'optical path' };
+    pts = all.map(t => [t.y, t.opl, t]); yl = 'optical path (mm)'; sy = { kind: 'len', title: 'optical path' };
   }
   pts = pts.filter(q => isFinite(q[0]) && isFinite(q[1]));
-  plotCsv(cv, el.name + ' ' + yl.replace(/ \(.*\)$/, ''), [xl, yl], pts);
-  if (!pts.length) { note.textContent = 'That plot has nothing to show for these rays.'; return; }
+  if (!pts.length) { plotNone(cv, note, 'That plot has nothing to show for these rays.'); return; }
+  plotCsv(cv, plotName(el, RAY_PLOTS, vs(el).rayView), [xl, yl, ...(st.mixed ? ['wavelength (nm)'] : [])], pts.map(([x, y, t]) => st.mixed ? [x, y, t.nm] : [x, y]));
 
   const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -538,20 +571,23 @@ function drawRayPlot(cv, note, el) {
     c.strokeStyle = inkA(0.15);
     c.beginPath(); c.moveTo(A.l, Y(0)); c.lineTo(A.l + A.w, Y(0)); c.stroke();
   }
+  // (light of more than one wavelength: each in its own colour)
   c.fillStyle = getCss('--jek-cyan');
-  for (const [x, y] of pts) { const px = X(x), py = Y(y); if (px < A.l - 3 || px > A.l + A.w + 3) continue; c.beginPath(); c.arc(px, py, 1.8, 0, Math.PI * 2); c.fill(); }
+  for (const [x, y, t] of pts) { const px = X(x), py = Y(y); if (st.mixed) c.fillStyle = wavelengthColour(t.nm); if (px < A.l - 3 || px > A.l + A.w + 3) continue; c.beginPath(); c.arc(px, py, 1.8, 0, Math.PI * 2); c.fill(); }
   c.restore();
   drawAxes(c, A, [xa, xb], [ya, yb], sx, sy);
   updateSyncButtons();
-  note.textContent = yl + ' against ' + xl + ', ' + pts.length + ' rays' +
-    (st.mixed && vs(el).rayView !== 'power' ? ', one wavelength only' : '') + '.' +
+  // (the words give a length in the unit its axis is in; the CSV keeps to mm)
+  const inUnit = (t, s, a, b) => (s.kind === 'len' ? t.replace(/\(mm\)$/, '(' + axisUnit('len', a, b) + ')') : t);
+  note.textContent = inUnit(yl, sy, ya, yb) + ' against ' + inUnit(xl, sx, xa, xb) + ', ' + pts.length + ' rays' +
+    (st.mixed && vs(el).rayView === 'wave' ? ', ' + (+st.nm.toPrecision(6)) + ' nm only' : '') + '.' +
     (vs(el).rayView === 'spot' ? (all.some(t => t.z) ? ' Every ray is traced exactly in 3D, up and down as across, so the spot shows the aberrations as they are.'
       : ' Every ray lands at the beam height: give a source a pattern across the beam (a cross, a grid or hexapolar rings, with the 3D view on) to spread them up and down.') : '');
 }
 
-/* a part's data saved from beside a plot's own PNG and CSV: the same small button, "Data" (its full words for a screen
-   reader, and in its tooltip) */
-const dataBtn = el => h('button', { class: 'rt-zb', type: 'button', 'data-short': 'Data', title: 'Export data (CSV): everything this part records, its rays, its plots and what it reads', onclick: () => exportScreen(el) }, 'Export data (CSV)');
+/* a part's data saved from beside a plot's own PNG and CSV: the same small button, in words that say it is not this
+   plot's numbers alone */
+const dataBtn = el => h('button', { class: 'rt-zb', type: 'button', title: 'Everything this ' + el.type + ' records in one file: its rays, its plots and what it reads. CSV, beside it, is this plot alone', onclick: () => exportScreen(el) }, 'All ' + el.type + ' data (CSV)');
 function screenPlots(el) {
   panel.append(propTable(el, [{ name: 'MTF quoted at', path: 'mtfFreq', unit: 'lp/mm' },
     { name: 'Focus model', choose: [['auto', 'Vector when steep'], ['on', 'Always vector'], ['off', 'Paraxial only']], get: () => el.vectorFocus, set: v => { el.vectorFocus = v; },
@@ -750,6 +786,13 @@ function coatPath(el, holder) {
   return 'coat';
 }
 
+/* a glass's absorption: its own number, or (blank) what its maker's transmission table gives at each wavelength */
+export function absorbRow(el, path, m) {
+  const maker = !!absorbRange(Object.assign({}, m, { abs: 0 })), k = m.table && m.table.k && m.table.k.some(v => v > 0);
+  const row = param('Absorption (per mm)', el, path, { wide: true, blank: 0, fmt: v => (v > 0 ? fmtNum(v) : ''), placeholder: k || maker ? 'table' : 'none' });
+  row.title = 'The share of the power the glass takes per mm (Beer and Lambert\u2019s law). ' + (k ? 'Its measured table\u2019s k gives it.' : maker ? 'Blank: from its maker\u2019s transmission table, at each wavelength.' : 'Blank: none, as no transmission table is held for it.');
+  return row;
+}
 export function materialRows(el) {
   const m = el.material;
   const rows = h('div', { class: 'rt-rows', style: 'margin-top:0.6rem' },
@@ -762,7 +805,7 @@ export function materialRows(el) {
   const gn = glassNote(m); if (gn) rows.append(gn);
   if (m.glass === 'custom') rows.append(param('Index n', el, 'material.n'));
   if (unknownGlass(m)) rows.append(unknownGlassNote(m));
-  rows.append(param('Absorption (per mm)', el, 'material.abs', { wide: true }));
+  rows.append(absorbRow(el, 'material.abs', m));
   return rows;
 }
 /* where a glass block came from (its index at the light's wavelengths is in its readout) */
@@ -782,7 +825,9 @@ function rfReceiverSections(el) {
     const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = 190, c = cv.getContext('2d');
     cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
-    const S = rfSweep(el);
+    // (in the diffracted field each point is a field run of its own: in the worker, the last sweep shown meanwhile)
+    const { A: S, busy } = lightMode() === 'field' ? antennaLater(el, 'band') : { A: rfSweep(el), busy: false };
+    if (!S && busy) { info.textContent = 'Working out the diffracted field at each frequency\u2026'; return; }
     if (!S) { info.textContent = 'No feed horn on the bench to sweep.'; return; }
     const lo = S.ghz[0], hi = S.ghz[S.ghz.length - 1], vals = S.s21.filter(v => v > -199);
     const top = vals.length ? Math.ceil(Math.max(...vals) / 5) * 5 : 0, bot = Math.max(top - 60, vals.length ? Math.floor(Math.min(...vals) / 5) * 5 : -60);
@@ -797,7 +842,7 @@ function rfReceiverSections(el) {
     drawAxes(c, A, [lo, hi], [bot, top], sx, sy);
     plotCsv(cv, el.name + ' sweep', ['frequency_GHz', 'S21_dB', 'coupling'], () => S.ghz.map((x, i) => [x, S.s21[i], S.eff[i]]));
     const at = S.ghz.reduce((m, x, i) => (Math.abs(x - S.f0) < Math.abs(S.ghz[m] - S.f0) ? i : m), 0);
-    info.textContent = 'The power into this horn\u2019s mode over the power the feed horns are set to (the share their modes carry counted), every feed horn swept together; ' + S.ghz.length + ' points, the bench traced at each (' + Math.round(S.ms) + ' ms). At ' + (+S.f0.toPrecision(4)) + ' GHz: ' + S.s21[at].toFixed(2) + ' dB.';
+    info.textContent = 'The power into this horn\u2019s mode over the power the feed horns are set to (the share their modes carry counted), every feed horn swept together; ' + S.ghz.length + ' points, the bench traced at each (' + Math.round(S.ms) + ' ms). At ' + (+S.f0.toPrecision(4)) + ' GHz: ' + S.s21[at].toFixed(2) + ' dB.' + (busy ? ' From before the last change: being worked out again.' : '');
   });
   panel.append(h('h3', null, 'Link budget'));
   const box = h('div', { class: 'rt-readout' });
@@ -1072,8 +1117,8 @@ function sharedFields(list) {
     if ((key === 'z' || key === 'tip') && list.some(e => ['fcomp', 'elec', 'pic', 'draw', 'link'].includes(e.type))) continue;   // a height in 3D: free-space parts only
     const id = 'multi-' + key;
     const get = () => { const v = list.map(e => getPath(e, key)); return v.every(x => Math.abs(x - v[0]) < 1e-9) ? v[0] : null; };
-    const inp = numInput(id, get, v => { for (const e of list) if (!(pose && e.locked)) setParam(e, key, v); },
-      { commit: true, fmt: v => v === null ? '' : fmtNum(v), placeholder: 'mixed' });
+    const inp = numInput(id, get, v => { const no = (pose && lockedSays(list)) || list.map(e => reachRefused(e, key, v)).find(Boolean); if (no) return no; for (const e of list) if (!(pose && e.locked)) setParam(e, key, v); },
+      { commit: true, fmt: v => v === null ? '' : fmtNum(v), placeholder: 'mixed', turn: pose && key !== 'z', limit: key === 'wavelength' ? wavelengthLimit : null });
     rows.push(h('div', { class: 'rt-f' }, h('div', { class: 'rt-lab' }, h('label', { for: id }, label)), inp));
   }
   return rows.length ? h('div', { class: 'rt-rows' }, ...rows) : null;

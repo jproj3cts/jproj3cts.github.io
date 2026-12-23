@@ -1,23 +1,25 @@
-import { fanEdge } from '../core/fan-edge.js';
-import { clamp } from '../../../shared/core/limits.js';
+import { fanEdge, fanEdgeIsAuto } from '../core/fan-edge.js';
 import { accN } from '../state/accuracy.js';
 import { refIndex } from '../core/glass.js';
 import { AMU, C_SI } from '../core/cells.js';
 import { EPS0, TRAP_ATOMS, airIndex, particleOf, sphereAlpha, trapAlpha } from '../core/traps.js';
-import { cohModes, lagOf, splitRoot } from '../core/coherence.js';
-import { deg } from '../core/maths.js';
-import { project } from '../state/project.js';
+import { cohModes, lagOf, lasersIn, splitRoot } from '../core/coherence.js';
 import { allSources, beamOn, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
 import { lastTrace } from './trace.js';
 import { arrival3 } from './fibre-face.js';
-import { field2LineAt, halfWidthOf, ihankel, interpL, popAxis, popFieldSeries, popGuard, popInside, popIntensityAt, popInvR, popPower, popRadii, popResidual, popStats, popW, qdht } from './field.js';
+import {
+  field2LineAt, halfWidthOf, ihankel, interpL, popFieldSeries, popFine, popGuard, popInside, popIntensityAt, popInvR,
+  popPower, popRadii, popResidual, popStats, popW, qdht
+} from './field.js';
 import { VF_NA, polMaps, vfApply, vfAt, vfPupil } from './vector-focus.js';
-import { cdft, cmulPhase, field2I, fieldComps, interp2, popStats2 } from './field2d.js';
-import { popJ, popKeyOf, popRun, segW } from './beam-tree.js';
+import { cdft, cmulPhase, field2I, field2Line2, fieldComps, interp2, popStats2 } from './field2d.js';
+import { openCutoff, popJ, popKeyOf, popRun, segW } from './beam-tree.js';
 import { beamFrame, legRaw } from './phase-screen.js';
 import { besselJ0, besselJ01, quadFactors, sinCosTo } from '../core/special.js';
 import { fieldWasm } from './field-wasm.js';
+import { deg } from '../core/maths.js';
+import { clamp } from '../../../shared/core/limits.js';
 
 /* ---------- Diffraction ----------
    The rays arriving at a screen sample the converging wavefront: each one carries a
@@ -42,17 +44,23 @@ export const diffCache = new Map();          // kept for the trace to clear; the
    a hard edge sampled directly puts power the grid cannot hold into frequencies it
    folds back inside, which inflates the core. What lies past the grid is left out and
    remembered (repr, the fraction held), so enclosed energy is against the true total. */
+const EVEN = Math.sqrt(8) - 2;
 export function fanShape(src, nm) {
   const a = src.width / 2, th = src.divergence / 2 * deg;
-  // a soft edge: the top-hat blurred by a Gaussian whose 10-90% rise is the edge (sigma = edge / 2.563)
-  if (a > 0) return { a, iR: Math.tan(th) / a, sig: fanEdge(src) / 2.563 };
+  // a soft edge of the source's own: the top-hat blurred by a Gaussian whose 10-90% rise is the edge (sigma = edge / 2.563).
+  // The automatic one stands for a hard edge the grid cannot hold, so it must take no light from the disc: a Gaussian blur
+  // takes some at the rim (|E|^2 falls sooner than E), and with the power put back all over, the middle came out 7.5% bright
+  // on 256 points. Its spectrum is the Gaussian's times 1 + EVEN x^2, for which the integral of E(1 - E) across a straight
+  // edge is nothing, x = 2 pi sigma v: power and amplitude are both the disc's, and what the rise leaves out lies just
+  // inside the rim (sigma = edge / 1.234)
+  if (a > 0) return { a, iR: Math.tan(th) / a, ...(fanEdgeIsAuto(src) ? { sig: fanEdge(src) / 1.234, even: EVEN } : { sig: fanEdge(src) / 2.563 }) };
   return { a: 0, nu: Math.sin(Math.abs(th)) / (nm * 1e-6) };
 }
 /* Spectrum at spatial frequency v (cycles/mm): of the disc, or of the cone, cell-weighted
    at its edge so it need not fall on a sample */
 function fanSpectrum(shape, v, dv) {
   if (shape.a > 0) {
-    const x = 2 * Math.PI * shape.a * v, soft = shape.sig > 0 ? Math.exp(-2 * Math.PI * Math.PI * shape.sig * shape.sig * v * v) : 1;
+    const x = 2 * Math.PI * shape.a * v, s2 = (2 * Math.PI * (shape.sig || 0) * v) ** 2, soft = Math.exp(-s2 / 2) * (1 + (shape.even || 0) * s2);
     return soft * (x < 1e-8 ? Math.PI * shape.a * shape.a : shape.a * besselJ01(x)[1] / v);
   }
   return Math.min(1, Math.max(0, 0.5 + (shape.nu - v) / dv));
@@ -135,7 +143,10 @@ export function popScreenPrep(el) {
   const ids = new Set([...keep].map(i => B[i].src));
   const srcs = allSources().filter(e => ids.has(e.id));
   const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
-  const key = el.id + '|' + [el.z, el.tip, el.roll] + '|' + popKeyOf(kept, srcs) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {}) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) + '|mw' + kept.map(b => b.lmw || 0) : '');   // (a trap's depth is by the light's power)
+  // (where its face is and how it is turned, not only where the light ends: a screen slid along its own face, or turned about
+  // where the light lands, reads the same beams elsewhere on it; and each laser's power, which the figures and a sensor's
+  // watts are in)
+  const key = el.id + '|' + [el.x, el.y, el.z, el.angle, el.tip, el.roll, el.R, el.vectorFocus] + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, r.power]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
   return { keep, srcs, key };
 }
 
@@ -281,7 +292,9 @@ export function trapBeams(el, R, dom, len, pup) {
 /* the medium a particle at a screen sits in: where the light is, or as set */
 export const trapMedium = (el, nBench, nm) => el.trap in TRAP_ATOMS ? 1 : el.trapMed === 'vacuum' ? 1 : el.trapMed === 'air' ? airIndex(el.trapP, el.trapT)
   : el.trapMed === 'water' ? refIndex({ glass: 'Water' }, nm) : nBench;
-export function trapSolve(el, R, dom, len) {
+/* here: where the particle is in the trap frame (mm; the screen's middle on the strongest beam's axis unless given). Where
+   nothing holds it the search ends elsewhere, so the light it is in is read there (E2at) */
+export function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   const sg0 = dom.sg, b0 = sg0.b, lam0 = b0.nm * 1e-6, F0 = beamFrame(b0);
   const { parts, skipped, P0, H } = trapBeams(el, R, dom, len);
   if (!parts.length) return { error: 'no focused beam' };
@@ -382,7 +395,7 @@ export function trapSolve(el, R, dom, len) {
   let r = [0, 0, zb];
   best = -1;
   for (let k = -16; k <= 16; k++) { const z = zb + k * lamM / 32, v = intensity(0, 0, z); if (v > best) { best = v; r = [0, 0, z]; } }
-  const out = { nMed, nBench, alpha, mass, sphere: sph, launches: launches.length, beams: parts.length, skipped: skipped.length, isAtom, tilted: !F0.level };
+  const out = { nMed, nBench, alpha, mass, sphere: sph, launches: launches.length, beams: parts.length, lasers: lasersIn([...byL.keys()]), skipped: skipped.length, isAtom, tilted: !F0.level, E2at: intensity(...here) };
   if (!(alpha[0] > 0)) {
     // repelled from the light: no trap at the focus, a barrier
     const I2 = intensity(...r);
@@ -447,44 +460,78 @@ export function screenDom(el, R) {
    irradiance the same path would give with every surface's aberration taken out. It is a field run of its own down
    the whole chain (the twin), as long as the real one where the field is 2D: so it is worked out only where the
    ratio is wanted (popDiffraction's opts.noStrehl leaves it out, popStrehlFill puts it in). 0: no focus to compare. */
+/* The most a line of samples can add up to on the axis under one curvature: |sum f exp(i b u)|^2 (u the square of the
+   distance from the axis; each component's own sum, added as powers), over b about b0. Steps of a third of a radian
+   across the light, eight radians either way or on past the best, then the best of them closed in on. Returns [b, the sum]. */
+function bestCurve(lines, u, b0) {
+  const n = u.length;
+  let p = 0, m = 0;
+  for (const [re, im] of lines) for (let i = 0; i < n; i++) { const a = re[i] * re[i] + im[i] * im[i]; p += a; m += a * u[i]; }
+  if (!(p > 0) || !(m > 0)) return [b0, 0];
+  const at = b => {
+    let S = 0;
+    for (const [re, im] of lines) {
+      let a = 0, q = 0;
+      for (let i = 0; i < n; i++) { if (re[i] === 0 && im[i] === 0) continue; const c = Math.cos(b * u[i]), s = Math.sin(b * u[i]); a += re[i] * c - im[i] * s; q += re[i] * s + im[i] * c; }
+      S += a * a + q * q;
+    }
+    return S;
+  };
+  const h = p / m / 3;
+  let b = b0, S = at(b0);
+  for (let i = 1, end = 24; i <= end; i++) for (const c of [b0 - i * h, b0 + i * h]) { const v = at(c); if (v > S) { S = v; b = c; end = Math.min(200, Math.max(end, i + 8)); } }
+  for (let d = h / 2; d > h * 1e-4; d /= 2) for (const c of [b - d, b + d]) { const v = at(c); if (v > S) { S = v; b = c; break; } }
+  return [b, S];
+}
 function strehlIdeal(sg, len) {
-  // the same path with every surface's aberration taken out, leaving the last surface and brought to a perfect
-  // focus on the screen. Its on-axis sum is coherent, so the ripples of a band-limited edge cancel as they should
+  // the same path with every surface's aberration taken out, leaving the last surface and brought to its best
+  // focus on the screen, so no lens of any power would make the light brighter there. Its on-axis sum is coherent, so the ripples of a band-limited edge cancel as they should
   // rather than adding up.
   const chain = new Set();
   for (let i = sg.i; i >= 0; i = lastTrace.beams[i].parent) chain.add(i);
   const twin = popRun(lastTrace.beams, [sg.src], { keep: chain, paraxial: true }).segs.find(s2 => s2.i === sg.i) || sg;
   const P0 = twin.F0;
-  const kk = 2 * Math.PI * P0.n / P0.lam0;
-  let Ar = 0, Ai = 0, Aw = 0;                  // Aw: the coherent sums of other components, as power
-  const addPh = (re, im, ph, wgt) => { const c = Math.cos(ph), s = Math.sin(ph); Ar += (re * c - im * s) * wgt; Ai += (re * s + im * c) * wgt; };
+  const kk = 2 * Math.PI * P0.n / P0.lam0, toScreen = -kk / (2 * len);
+  // The references are put back and the curvature that brings the light best together on the screen put on, each way
+  // across (bestCurve). The pilot's own curvature is where the search starts, not the answer: behind an edge the pilot
+  // is refitted to the light's width there, which depends on the grid, and its curvature further on is not the light's.
+  let P2 = 0;
   if (twin.eng === '2d') {
-    // put the reference back and take the pilot's own curvature off, in each direction; each
-    // polarisation component focuses on its own, so each is summed on its own
     const N = P0.N, ref = st2 => popInside(st2.z, st2.zR) ? 0 : -kk / (2 * st2.z), cur = st2 => 0.5 * kk * popInvR([st2.z, st2.zR]);
-    const bx = ref(P0.ax) + cur(P0.ax), by = ref(P0.ay) + cur(P0.ay), wgt = P0.ax.d * P0.ay.d;
-    // (the phase is an x part and a y part: each sample's factor is the product of its two axes', quadFactors)
-    const [cx, sx] = quadFactors(N, bx, P0.ax.d), [cy, sy] = quadFactors(N, by, P0.ay.d);
-    for (const [kr, ki] of fieldComps(P0)) {
-      Ar = 0; Ai = 0;
-      const RE = P0[kr], IM = P0[ki];
-      for (let j = 0; j < N; j++) {
-        const cj = cy[j], sj = sy[j], row = j * N;
-        for (let i = 0; i < N; i++) {
-          const c = cx[i] * cj - sx[i] * sj, sn = sx[i] * cj + cx[i] * sj, re = RE[row + i], im = IM[row + i];
-          Ar += (re * c - im * sn) * wgt; Ai += (re * sn + im * c) * wgt;
+    const wgt = P0.ax.d * P0.ay.d, comps = fieldComps(P0), sq = st2 => Float64Array.from({ length: N }, (_, i) => ((i - N / 2) * st2.d) ** 2);
+    const ux = sq(P0.ax), uy = sq(P0.ay), rx = ref(P0.ax), ry = ref(P0.ay);
+    // the sum over one axis, its factor on: what is left is a line along the other, a component each
+    const collapse = (alongX, b) => {
+      const [c, sn] = quadFactors(N, b, (alongX ? P0.ax : P0.ay).d);
+      return comps.map(([kr, ki]) => {
+        const RE = P0[kr], IM = P0[ki], gr = new Float64Array(N), gi = new Float64Array(N);
+        for (let j = 0; j < N; j++) for (let i = 0, o = j * N; i < N; i++, o++) {
+          const re = RE[o], im = IM[o];
+          if (re === 0 && im === 0) continue;
+          const q = alongX ? i : j, t = alongX ? j : i;
+          gr[t] += re * c[q] - im * sn[q]; gi[t] += re * sn[q] + im * c[q];
         }
+        return [gr, gi];
+      });
+    };
+    for (const [x0, y0] of [[cur(P0.ax), cur(P0.ay)], [toScreen, toScreen]]) {
+      let bx = rx + x0, by = ry + y0, was = 0, best = 0;
+      for (let it = 0; it < 6; it++) {
+        [by, best] = bestCurve(collapse(true, bx), uy, by);
+        [bx, best] = bestCurve(collapse(false, by), ux, bx);
+        if (best <= was * (1 + 1e-6)) break;
+        was = best;
       }
-      Aw += Ar * Ar + Ai * Ai;
+      P2 = Math.max(P2, best * wgt * wgt);
     }
-    Ar = Math.sqrt(Aw); Ai = 0;
   } else {
-    const Q = qdht(P0.re.length), r = popRadii(Q, P0.R), V = Q.S / (2 * Math.PI * P0.R);
-    const b = (P0.sphere ? -kk / (2 * P0.z) : 0) + 0.5 * kk * popInvR([P0.z, P0.zR]);
-    for (let i = 0; i < Q.N; i++) addPh(P0.re[i], P0.im[i], b * r[i] * r[i], Q.inv[i] / (Math.PI * V * V));
+    const Q = qdht(P0.re.length), r = popRadii(Q, P0.R), V = Q.S / (2 * Math.PI * P0.R), wt = i => Q.inv[i] / (Math.PI * V * V);
+    const line = [[Float64Array.from(P0.re, (v, i) => v * wt(i)), Float64Array.from(P0.im, (v, i) => v * wt(i))]], u = Float64Array.from(r, v => v * v);
+    const ref = P0.sphere ? -kk / (2 * P0.z) : 0;
+    for (const b of [0.5 * kk * popInvR([P0.z, P0.zR]), toScreen]) P2 = Math.max(P2, bestCurve(line, u, ref + b)[1]);
   }
   const lamT = P0.lam0 / P0.n;
-  let Iideal = (Ar * Ar + Ai * Ai) / (lamT * len) ** 2;
+  let Iideal = P2 / (lamT * len) ** 2;
   // A field whose parts cancel on the axis (four lobes behind crossed polarisers, a vortex)
   // has no focus to compare against: when its best on-axis sum is nothing beside its total
   // amplitude, the Strehl ratio has no meaning
@@ -492,7 +539,7 @@ function strehlIdeal(sg, len) {
     let absSum = 0;
     if (twin.eng === '2d') { for (const [kr, ki] of fieldComps(P0)) for (let i = 0; i < P0[kr].length; i++) absSum += Math.hypot(P0[kr][i], P0[ki][i]); absSum *= P0.ax.d * P0.ay.d; }
     else { const Q = qdht(P0.re.length), V = Q.S / (2 * Math.PI * P0.R); for (let i = 0; i < Q.N; i++) absSum += Math.hypot(P0.re[i], P0.im[i]) * Q.inv[i] / (Math.PI * V * V); }
-    if (Ar * Ar + Ai * Ai < 1e-6 * absSum * absSum) Iideal = 0;
+    if (P2 < 1e-6 * absSum * absSum) Iideal = 0;
   }
   return Iideal;
 }
@@ -553,20 +600,30 @@ export function popDiffraction(el, R, opts) {
       for (let i = 0; i < Q.N; i++) add(A0.re[i], A0.im[i], b * r[i] * r[i], Q.inv[i] / (Math.PI * V * V));
     }
     const direct = (Er * Er + Ei * Ei) / (lamT * len) ** 2;
-    const viaT = st.axis;
-    if (viaT > 1e-3 * (Math.max(...(sg.eng === '2d' ? [st.peak] : [st.peak])) || 1) && direct > 0) calib = direct / viaT;
+    // (the round grid has no sample on the axis: its value there is the field's own sum, not a curve through the first three,
+    // which on a coarse grid reads a sharp peak a percent or two low)
+    const viaT = sg.eng === '2d' ? st.axis : popIntensityAt(G)(0);
+    if (viaT > 0.5 * (st.peak || 1) && direct > 0) calib = direct / viaT;
   }
 
-  // a uniform pupil has a numerical aperture, from its rays; a Gaussian beam has none
-  let NA = null;
+  // The highest frequency the light can carry here, set by the tightest opening on its way (openCutoff), each way across.
+  // A uniform pupil has a numerical aperture too, from its rays; a Gaussian beam has none. (Where a stop or a rim has cut
+  // the fan, its edge falls between two rays, and the opening itself is the better measure.)
+  const opened = openCutoff(sg), edged = !!sg.edged;
+  let NA = null, byX = false, byY = false;
   if (sg.b.fan) {
     const rays = (lastTrace.screens[el.id] || []).filter(t => !t.chief && t.nm === sg.b.nm && t.id.startsWith(sg.b.src + ':'));
     if (rays.length >= 3) NA = Math.max(...rays.map(t => Math.abs(t.n * t.dly)));
     if (!(NA > 1e-9)) NA = null;
+    // (and no further out than the next of the pattern's rings of rays, 1, 6, 12, 18..., would be: the opening's figure is
+    // paraxial, and a source with no edge of its own to compare, a lamp's, says nothing of where its light ends)
+    const m = Math.max(1, Math.floor((Math.sqrt(12 * rays.length - 3) - 3) / 6)), own = c => c * sg.b.nm * 1e-6 / 2, cut = (p, c) => p && (!NA || own(c) <= NA * (m + 1) / m);
+    byX = cut(opened.px, opened.x); byY = cut(opened.py, opened.y);
+    if (byX && own(opened.x) > (NA || 0)) NA = own(opened.x);
   }
-  const lam0 = G.lam0, airy = NA ? 0.61 * lam0 / NA : null, cutoff = NA ? 2 * NA / lam0 : null;
+  const lam0 = G.lam0, airy = NA ? 0.61 * lam0 / NA : null, cuts = [NA ? 2 * NA / lam0 : opened.x, NA && !byY ? 2 * NA / lam0 : opened.y];
   const nR = 512, rho = new Float64Array(nR), psf = new Float64Array(nR), ee = new Float64Array(nR);
-  let peak, px = 0, py = 0, fwhmX, fwhmY, cutX = null, cutY = null, freq, mtf, mtfY, wx = st.wx || st.w, wy = st.wy || st.w;
+  let peak, pkX = 0, pkY = 0, px = 0, py = 0, fwhmX, fwhmY, cutX = null, cutY = null, freq, mtf, mtfY, wx = st.wx || st.w, wy = st.wy || st.w;
   const half = (xs, ys) => {                                 // half width at half maximum of a curve from its peak
     let k = 0; for (let i = 1; i < ys.length; i++) if (ys[i] > ys[k]) k = i;
     const h = 0.5 * ys[k];
@@ -581,22 +638,67 @@ export function popDiffraction(el, R, opts) {
     return l === null || r === null ? (l ?? r) : 0.5 * (l + r);
   };
 
+  // half the distance between the outermost points either side at 1/e^2 of the peak, samples I (f: the light between them)
+  const outer = (I, f, k) => {
+    const n = I.length, h = I[k] * Math.exp(-2), side = dir => {
+      let i = dir > 0 ? n - 1 : 0;
+      while (i !== k && I[i] < h) i -= dir;
+      if (i + dir < 0 || i + dir >= n) return i;
+      let a = i, b = i + dir;
+      for (let q = 0; q < 30; q++) { const m = 0.5 * (a + b); if (f(m) >= h) a = m; else b = m; }
+      return 0.5 * (a + b);
+    };
+    return [side(-1), side(1)];
+  };
+  // The MTF's curves, each way, from what gives it at a frequency (tfs), as far as there is anything to see: to the
+  // cut-off, or, short of it, to where it has fallen to a five-hundredth and stays there (the light of a Gaussian beam
+  // no opening cuts has no cut-off). lim: as far as the samples can tell. A frequency past the end reads 0, unless the
+  // curve was still up when the samples gave out (mtfOpen: then there is nothing to say).
+  const nF = 128;
+  let mtfOpen = false, shown = [null, null];
+  const curves = (tfs, w, lim) => {
+    const c = tfs.length > 1 ? cuts : [cuts[0]], top = Math.min(lim, Math.max(...c));
+    let end = NA ? top : Math.min(top, 1.2 / Math.max(1e-12, w)), ys;
+    for (let it = 0; ; it++) {
+      freq = Float64Array.from({ length: nF }, (_, q) => end * q / (nF - 1));
+      ys = tfs.map((tf, a) => Float64Array.from(freq, (nu, q) => (!q ? 1 : nu > c[a] ? 0 : tf(nu))));
+      if (end >= top || it > 12 || ys.every(y => y.subarray(3 * nF / 4).every(v => v < 2e-3))) break;
+      end = Math.min(top, 2 * end);
+    }
+    mtfOpen = ys.some((y, a) => c[a] > end * (1 + 1e-9) && y[nF - 1] > 2e-3);
+    shown = c.map(v => (v <= end * (1 + 1e-9) || (mtfOpen && v < Infinity) ? v : null));
+    mtf = ys[0]; mtfY = ys[1] || ys[0];
+    if (ys.length < 2) shown[1] = shown[0];
+  };
+
   if (sg.eng !== '2d') {
     const Q = qdht(G.re.length), r = popRadii(Q, G.R), V = Q.S / (2 * Math.PI * G.R), ar = 1 / (Math.PI * V * V);
     const I = new Float64Array(Q.N);
     for (let i = 0; i < Q.N; i++) I[i] = G.re[i] ** 2 + G.im[i] ** 2;
-    const I0 = popAxis(G)[0];
+    const I0 = popIntensityAt(G)(0);
     peak = Math.max(I0, ...I);
-    const rMax = Math.min(r[Q.N - 1], airy ? 16 * airy : 4 * st.w);
-    let j = 0, acc = 0, ci = 0;
+    // Behind an edge the light's mean square radius has no limit: an Airy pattern's rings fall as the cube of the radius,
+    // and each ring adds as much as the last, so it would be the grid's width that was read. There w is where the
+    // irradiance last falls to 1/e^2 of the peak: the same radius for a Gaussian.
+    if (edged) {
+      const Ir = popIntensityAt(G), k = I.indexOf(Math.max(...I)), h = peak * Math.exp(-2);
+      let i = Q.N - 1; while (i > 0 && I[i] < h) i--;
+      let a = i ? r[i] : 0, b = r[Math.min(Q.N - 1, i + 1)];
+      for (let q = 0; q < 30 && k >= 0; q++) { const m = 0.5 * (a + b); if (Ir(m) >= h) a = m; else b = m; }
+      wx = wy = 0.5 * (a + b);
+    }
+    const rMax = Math.min(r[Q.N - 1], airy ? 16 * airy : (edged ? 12 : 4) * wx);
+    // (each sample stands for a ring of the plane as wide as its weight: the light within a radius is that of the rings
+    // inside it and the part of the ring it falls in, by area, so the curve does not wait for each sample and jump)
+    let j = 0, acc = 0, ci = 0, rr = 0;                      // rr: the square of the radius the rings counted reach to
     const tot = (st.power || 1) / sg.repr;                  // what the grid cannot hold is still light
     for (let i = 0; i < nR; i++) {
       const x = rMax * i / (nR - 1);
       rho[i] = x;
       while (j < Q.N - 2 && r[j + 1] < x) j++;
       psf[i] = x <= r[0] ? I0 + (I[0] - I0) * (x / r[0]) ** 2 : I[j] + (I[j + 1] - I[j]) * Math.min(1, (x - r[j]) / (r[j + 1] - r[j]));
-      while (ci < Q.N && r[ci] <= x) { acc += I[ci] * Q.inv[ci] * ar; ci++; }
-      ee[i] = acc / tot;
+      while (ci < Q.N && rr + Q.inv[ci] * ar / Math.PI <= x * x) { rr += Q.inv[ci] * ar / Math.PI; acc += I[ci] * Q.inv[ci] * ar; ci++; }
+      ee[i] = (acc + (ci < Q.N ? I[ci] * Math.PI * (x * x - rr) : 0)) / tot;
     }
     // near the axis, the profile and its half width from the field between its samples
     {
@@ -611,19 +713,12 @@ export function popDiffraction(el, R, opts) {
         if (hi !== null) { for (let it = 0; it < 40; it++) { const m = 0.5 * (lo + hi); if (Ir(m) > h) lo = m; else hi = m; } fwhmX = fwhmY = lo + hi; }
         else fwhmX = fwhmY = 0;
         peak = Math.max(peak, Ir(0));
-      } else fwhmX = fwhmY = 2 * (half(Array.from(rho), Array.from(psf)) || 0);
+      } else { fwhmX = fwhmY = 2 * (half(Array.from(rho), Array.from(psf)) || 0); pkX = rho[k0]; }        // (a ring: any of its points)
     }
-    const fmax = cutoff || 1.2 / st.w, nF = 128;
-    freq = new Float64Array(nF); mtf = new Float64Array(nF);
     let m0 = 0;
     for (let i = 0; i < Q.N; i++) m0 += I[i] * Q.inv[i];
-    for (let q = 0; q < nF; q++) {
-      const nu = fmax * q / (nF - 1);
-      let s = 0;
-      for (let i = 0; i < Q.N; i++) s += I[i] * Q.inv[i] * besselJ0(2 * Math.PI * nu * r[i]);
-      freq[q] = nu; mtf[q] = q ? Math.abs(s / (m0 || 1)) * sg.repr : 1;
-    }
-    mtfY = mtf;
+    // (as far as the grid's samples follow the kernel's own turns: V, its band)
+    curves([nu => { let s = 0; for (let i = 0; i < Q.N; i++) s += I[i] * Q.inv[i] * besselJ0(2 * Math.PI * nu * r[i]); return Math.abs(s / (m0 || 1)) * sg.repr; }], wx, V);
   } else {
     const N = G.N, dx = G.ax.d, dy = G.ay.d, I = new Float64Array(N * N);
     let ip = 0;
@@ -654,20 +749,35 @@ export function popDiffraction(el, R, opts) {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const v = I[j * N + i]; sI += v; sx += v * (i - N / 2); sy += v * (j - N / 2); }
     px = sI > 0 ? sx / sI * dx : 0; py = sI > 0 ? sy / sI * dy : 0;
     const ix = ip % N, iy = Math.floor(ip / N);          // the profiles and cuts still run through the peak
-    const rMax = Math.min(N / 2 * Math.min(dx, dy), airy ? 16 * airy : 4 * Math.max(wx, wy));
+    pkX = (ix - N / 2) * dx; pkY = (iy - N / 2) * dy;
+    const exact = !sibs.length;                    // a sum of modes has no single field to interpolate
+    const lineX = exact ? field2LineAt(G, 'x', iy) : null, lineY = exact ? field2LineAt(G, 'y', ix) : null;
+    if (edged) {                                   // (as on the round grid, along each cut through the peak)
+      const at = (line, raw) => line || (u => { const i = Math.min(N - 2, Math.floor(u)); return raw(i) + (raw(i + 1) - raw(i)) * (u - i); });
+      const X = i => I[iy * N + i], Y = j => I[j * N + ix], of = (raw, line, k, d) => { const [a, b] = outer(Float64Array.from({ length: N }, (_, i) => raw(i)), at(line, raw), k); return 0.5 * (b - a) * d; };
+      wx = of(X, lineX, ix, dx); wy = of(Y, lineY, iy, dy);
+    }
+    const rMax = Math.min(N / 2 * Math.min(dx, dy), airy ? 16 * airy : (edged ? 12 : 4) * Math.max(wx, wy));
     const sum = new Float64Array(nR), cnt = new Float64Array(nR), pw = new Float64Array(nR);
     let tot = 0;
     // (a sample further along either axis than the last ring, with a ring to spare for rounding, is in none: its
     // distance from the peak is not worked out)
     const outX = new Uint8Array(N), far = d => Math.abs(d) / rMax * (nR - 1) >= nR + 1;
     for (let i = 0; i < N; i++) outX[i] = far((i - ix) * dx) ? 1 : 0;
+    // (a sample is a cell of the plane, its light spread over the radii the cell covers: in parts no wider than a ring, up
+    // to eight a side, each counted from the first radius that holds it)
+    const kx = clamp(Math.ceil(dx / rMax * (nR - 1)), 1, 8), ky = clamp(Math.ceil(dy / rMax * (nR - 1)), 1, 8);
     for (let j = 0; j < N; j++) {
       const outY = far((j - iy) * dy);
       for (let i = 0; i < N; i++) {
         const v = I[j * N + i]; tot += v;
         if (outY || outX[i]) continue;
         const r = Math.hypot((i - ix) * dx, (j - iy) * dy), b = Math.round(r / rMax * (nR - 1));
-        if (b < nR) { sum[b] += v; cnt[b]++; pw[b] += v; }
+        if (b < nR) { sum[b] += v; cnt[b]++; }
+        if (v > 0) for (let p = 0; p < ky; p++) for (let q = 0; q < kx; q++) {
+          const c = Math.ceil(Math.hypot((i - ix + (q + 0.5) / kx - 0.5) * dx, (j - iy + (p + 0.5) / ky - 0.5) * dy) / rMax * (nR - 1));
+          if (c < nR) pw[c] += v / (kx * ky);
+        }
       }
     }
     let acc = 0, last = I[ip];
@@ -682,8 +792,6 @@ export function popDiffraction(el, R, opts) {
     // taken from the field between its samples (four points a sample near the peak), not by
     // joining the intensity samples with straight lines, which misplaces a sharp peak's half height
     cutX = { x: [], I: [] }; cutY = { x: [], I: [] };
-    const exact = !sibs.length;                    // a sum of modes has no single field to interpolate
-    const lineX = exact ? field2LineAt(G, 'x', iy) : null, lineY = exact ? field2LineAt(G, 'y', ix) : null;
     const cut = (C, line, i0, d, raw) => {
       for (let i = 0; i < N; i++) {
         const x = (i - i0) * d;
@@ -702,25 +810,27 @@ export function popDiffraction(el, R, opts) {
     // MTF in each direction from its line spread
     const lx = new Float64Array(N), lyy = new Float64Array(N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { lx[i] += I[j * N + i]; lyy[j] += I[j * N + i]; }
-    const fmax = cutoff || 1.2 / Math.max(1e-12, Math.min(wx, wy)), nF = 128;
-    freq = new Float64Array(nF); mtf = new Float64Array(nF); mtfY = new Float64Array(nF);
-    const tf = (L, d, nu) => {
-      if (nu > 0.5 / d) return 0;                          // past this axis's Nyquist the samples say nothing
+    // (the irradiance holds twice the detail its field does, more than its samples can say, and what they cannot say folds
+    // back on what they can: where it could, the line spread is taken on twice as many, the field's own between them,
+    // which holds all there is. A sum of modes has no one field to read, and stops at the samples' limit)
+    const twice = {}, fine = axis => twice[axis] || (twice[axis] = field2Line2(G, axis));
+    const tf = (L, d, nu, axis) => {
+      if (nu > (exact ? 1 : 0.5) / d) return 0;            // past here there is nothing in the field, or nothing to go by
+      const cut = cuts[axis === 'x' ? 0 : 1];
+      if (exact && nu > (cut < Infinity ? 1 / d - cut : 0.25 / d)) { L = fine(axis); d /= 2; }
+      const N = L.length;
       let re = 0, im = 0, s = 0;
       for (let i = 0; i < N; i++) { const x = (i - N / 2) * d, ph = -2 * Math.PI * nu * x; re += L[i] * Math.cos(ph); im += L[i] * Math.sin(ph); s += L[i]; }
       return Math.hypot(re, im) / (s || 1);
     };
-    for (let q = 0; q < nF; q++) {
-      const nu = fmax * q / (nF - 1), g = q ? sg.repr : 1;
-      freq[q] = nu; mtf[q] = tf(lx, dx, nu) * g; mtfY[q] = tf(lyy, dy, nu) * g;
-    }
+    curves([nu => tf(lx, dx, nu, 'x') * sg.repr, nu => tf(lyy, dy, nu, 'y') * sg.repr], Math.min(wx, wy), (exact ? 1 : 0.5) / Math.min(dx, dy));
   }
   const fall = ys => {
     for (let j = 1; j < ys.length; j++) if (ys[j] <= 0.5) {
       const t = (0.5 - ys[j - 1]) / ((ys[j] - ys[j - 1]) || 1);
       return freq[j - 1] + t * (freq[j] - freq[j - 1]);
     }
-    return freq[freq.length - 1];
+    return null;
   };
   const radiusAt = frac => {
     for (let i = 1; i < nR; i++) if (ee[i] >= frac) {
@@ -834,13 +944,47 @@ export function popDiffraction(el, R, opts) {
   const fine = pFine < 3 * 2 * H / MN;
 
   const tilt = Math.acos(Math.min(1, Math.abs(dom.p))) / deg;
+  // The peak is all the light's at the brightest point: what arrives added as the map adds it (an unpolarised source's
+  // two halves, other lines and lasers as powers, one launch's arrivals as fields). Looked for from each arrival's own
+  // brightest point and the map's, and at the strongest arrival's (whose peak is known between its samples, where the
+  // fields read here are taken straight from one to the next) counted against that arrival's own there
+  let peakAll = peak * segW(sg) * dom.lw * dom.lw;
+  if (hits.length > 1 + sibs.length) {
+    const groups = [...vLaunches.values()].map(L2 => L2.map((h2, i) => ({ D: mapPart(h2, sYx, sYy), c: (L2.cs ? L2.cs[i] : 1) * h2.lw }))), own = [dom, ...sibs].map(h2 => [{ D: mapPart(h2, sYx, sYy), c: h2.lw }]);
+    const at = (gs, u, v) => {
+      let I = 0;
+      for (const ps of gs) { let a0 = 0, a1 = 0, a2 = 0, a3 = 0; for (const P of ps) if (mapFieldTo(P.D, u, v, e4)) { a0 += P.c * e4[0]; a1 += P.c * e4[1]; a2 += P.c * e4[2]; a3 += P.c * e4[3]; } I += a0 * a0 + a1 * a1 + a2 * a2 + a3 * a3; }
+      return I;
+    };
+    const uD = dom.ly + pkX / (dom.p || 1), vD = (dom.lz || 0) + pkY, I1 = at(own, uD, vD);
+    const best = I1 > 0 ? peakAll * at(groups, uD, vD) / I1 : peakAll;
+    const starts = hits.map(h2 => {
+      if (h2 === dom) return [uD, vD];
+      const F = h2.G; if (h2.sg.eng !== '2d') return [h2.ly, h2.lz || 0];
+      let m = 0; for (let i = 1; i < F.N * F.N; i++) if (field2I(F, i) > field2I(F, m)) m = i;
+      return [h2.ly + (m % F.N - F.N / 2) * F.ax.d / (h2.p || 1), (h2.lz || 0) + (Math.floor(m / F.N) - F.N / 2) * F.ay.d];
+    });
+    let im = 0; for (let i = 1; i < MN * MN; i++) if (map[i] > map[im]) im = i;
+    starts.push([cU + ((im % MN + 0.5) / MN * 2 - 1) * H, cV + ((Math.floor(im / MN) + 0.5) / MN * 2 - 1) * H]);
+    // the brightest start, then steps of a map pixel, halved while none is brighter
+    let [u, v] = starts[0], I = at(groups, u, v);
+    for (const [a1, b1] of starts) { const q = at(groups, a1, b1); if (q > I) { I = q; u = a1; v = b1; } }
+    for (let s = 2 * H / MN, it = 0; it < 400 && s > 2 * H / MN * 1e-3; it++) {
+      let q = I, to = null;
+      for (const [a1, b1] of [[s, 0], [-s, 0], [0, s], [0, -s]]) { const w = at(groups, u + a1, v + b1); if (w > q) { q = w; to = [u + a1, v + b1]; } }
+      if (to) { [u, v] = to; I = q; } else s /= 2;
+    }
+    peakAll = Math.max(best, I);
+  }
+  // one source's light arriving as its two polarisations, each a launch of its own and nothing else with it: its name
+  const halves = new Set(hits.map(h2 => String(h2.sg.coh).replace(/:q\d+/, ':q'))), unpol = launches.size === 2 && halves.size === 1 && dom.sg.src ? dom.sg.src.name : null;
   // power arriving: each arrival's field power times its Jones power; where they
   // interfere, scaled by what the fields added up to on the map
   const powerInc = hits.reduce((s, h2) => s + h2.st.power * segW(h2.sg) * h2.lw * h2.lw / h2.sg.repr, 0);
   const power = interference === null ? powerInc : powerInc * interference;
   const Dout = {
-    symmetric: sg.eng !== '2d', engine: sg.eng, NA, nm: sg.b.nm, airy, cutoff,
-    strehl: Iideal > 0 && !sibs.length ? peak * calib / Iideal : null, ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peak * segW(sg) * dom.lw * dom.lw, power, powerInc, interference, visibility, fine,
+    symmetric: sg.eng !== '2d', engine: sg.eng, NA, nm: sg.b.nm, airy, cutoff: shown[0], cutoffY: shown[1], mtfOpen, wEdge: edged,
+    strehl: sibs.length ? null : strehlRatio(peak * calib, Iideal), ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peakAll, ...(unpol ? { unpol } : {}), power, powerInc, interference, visibility, fine,
     coherent, wx, wy, arrivals: hits.length, launches: launches.size, tilt,
     laser: dom.sg.src ? { name: splitRoot(dom.sg.src).name, mW: PL } : null, lasers: new Set(hits.map(h2 => splitRoot(h2.sg.src).id)).size,
     stokes: stokes[0] > 0 ? stokes.map(v => v / stokes[0]) : null,
@@ -859,9 +1003,6 @@ export function popDiffraction(el, R, opts) {
   vfApply(el, Dout, hits, vLaunches, R, sYx, sYy);
   return diffFns(Dout);
 }
-/* A screen's MTF at any frequency, from its sampled curves: past the last sample, nothing
-   where a pupil sets a cut-off, else the last value. Kept apart from the figures, so they
-   can come back from the field worker as plain data and get these again. */
 /* A screen's Strehl ratio put into figures made without it (opts.noStrehl: a sweep's steps, rendered ahead), from the
    same run or one like it; and from the ideal alone, worked out elsewhere (a worker: popStrehlIdeal there). */
 function trapTry(el, R, dom, len) { try { return trapSolve(el, R, dom, len); } catch (err) { return { error: String(err && err.message || err) }; } }
@@ -886,23 +1027,31 @@ export function popStrehlLone(el, J) {
   if (!popRun(B, [src], { keep: chain, paraxial: true }).segs.some(s2 => s2.i === lone)) return null;
   return strehlIdeal({ i: lone, src }, b.len3 || b.len);
 }
+/* The ratio itself: at most 1 by what it means. The light's peak and the ideal are two sums over the grid, which agree
+   to a part in a thousand or so where the light is as good as perfect: that much over is 1; more would be a fault, and
+   is left to be seen. */
+const strehlRatio = (K, Iideal) => { if (!(Iideal > 0) || K === null || K === undefined) return null; const s = K / Iideal; return s > 1 && s < 1.003 ? 1 : s; };
 export function popStrehlSet(D, Iideal) {
   if (!D || !D.strehlLeft) return D;
-  D.strehl = Iideal > 0 && D.strehlK !== null && D.strehlK !== undefined ? D.strehlK / Iideal : null;
+  D.strehl = strehlRatio(D.strehlK, Iideal);
   delete D.strehlLeft; delete D.strehlK;
   return D;
 }
 export const popStrehlFill = (el, R, D) => (D && D.strehlLeft ? popStrehlSet(D, popStrehlIdeal(el, R)) : D);
+/* A screen's MTF at any frequency, from its sampled curves: nothing past the cut-off or past where the curve has died
+   away, and null where the grid could not follow it so far. Kept apart from the figures, so they can come back from
+   the field worker as plain data and get these again. */
 export function diffFns(D) {
   if (!D) return D;
-  const at = (ys, nu) => {
+  const at = (ys, nu, cut) => {
     const freq = D.freq, fmax = freq[freq.length - 1];
     if (nu <= 0) return 1;
-    if (nu >= fmax) return D.cutoff && !D.vector ? 0 : ys[ys.length - 1];
+    if (cut && nu >= cut) return 0;
+    if (nu > fmax) return D.mtfOpen ? null : 0;
     const x = nu / fmax * (freq.length - 1), i = Math.min(freq.length - 2, Math.floor(x));
     return ys[i] + (ys[i + 1] - ys[i]) * (x - i);
   };
-  D.mtfAt = nu => at(D.mtf, nu); D.mtfAtY = nu => at(D.mtfY, nu);
+  D.mtfAt = nu => at(D.mtf, nu, D.cutoff); D.mtfAtY = nu => at(D.mtfY, nu, D.cutoffY);
   return D;
 }
 
@@ -913,7 +1062,7 @@ export function diffFns(D) {
 export function mapPart(h2, sYx, sYy) {
   const G = h2.G, two = h2.sg.eng === '2d', k = 2 * Math.PI * G.n / G.lam0, b = h2.sg.b, cz = sYx * b.dx + sYy * b.dy;
   const hx = h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;
-  return { two, k, cz, x: two ? null : popRadii(qdht(G.re.length), G.R), re: G.re, im: G.im, re2: two ? G.re2 || null : null, im2: two ? G.im2 || null : null,
+  return { two, k, cz, ...(two ? { x: null, re: G.re, im: G.im } : popFine(G)), re2: two ? G.re2 || null : null, im2: two ? G.im2 || null : null,
     N: two ? G.N : 0, dx: two ? G.ax.d : 1, dy: two ? G.ay.d : 1,
     bR: two ? 0 : (G.sphere ? -k / (2 * G.z) : 0), bx: two ? (popInside(G.ax.z, G.ax.zR) ? 0 : -k / (2 * G.ax.z)) : 0, by: two ? (popInside(G.ay.z, G.ay.zR) ? 0 : -k / (2 * G.ay.z)) : 0,
     J: popJ(b), g: b.par ? -1 : 1, ly: h2.ly, lz: h2.lz || 0, tip: h2.vs ? 1 : 0, hx, ez: (h2.vs || 0) * hx, lcz: h2.ldy3 || cz, p: h2.p };
@@ -965,7 +1114,7 @@ export function mapFieldTo(D, u, v, o) {
 export function segFieldAt(h2, sYx, sYy) {
   const G2 = h2.G, two = h2.sg.eng === '2d', k = 2 * Math.PI * G2.n / G2.lam0, b = h2.sg.b;
   const cz = sYx * b.dx + sYy * b.dy;                    // how far along the beam a step along the screen goes
-  const r = two ? null : popRadii(qdht(G2.re.length), G2.R);
+  const S1 = two ? null : popFine(G2), r = S1 && S1.x;
   const bR = two ? 0 : (G2.sphere ? -k / (2 * G2.z) : 0);
   const bx = two ? (popInside(G2.ax.z, G2.ax.zR) ? 0 : -k / (2 * G2.ax.z)) : 0;
   const by = two ? (popInside(G2.ay.z, G2.ay.zR) ? 0 : -k / (2 * G2.ay.z)) : 0;
@@ -991,12 +1140,12 @@ export function segFieldAt(h2, sYx, sYy) {
       return [S[0], S[1], g * P[0], g * P[1]];
     } else {
       const q = Math.hypot(x, y);
-      if (q <= r[0]) { ur = G2.re[0]; ui = G2.im[0]; }
+      if (q <= r[0]) { ur = S1.re[0]; ui = S1.im[0]; }
       else if (q < r[r.length - 1]) {
         let lo = 0, hi = r.length - 1;
         while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (r[mid] <= q) lo = mid; else hi = mid; }
         const t = (q - r[lo]) / (r[hi] - r[lo]);
-        ur = G2.re[lo] + (G2.re[hi] - G2.re[lo]) * t; ui = G2.im[lo] + (G2.im[hi] - G2.im[lo]) * t;
+        ur = S1.re[lo] + (S1.re[hi] - S1.re[lo]) * t; ui = S1.im[lo] + (S1.im[hi] - S1.im[lo]) * t;
       } else return null;
       ph += bR * q * q;
     }

@@ -165,6 +165,8 @@
       url: /jek/docs/jekray/electronics/bias-tee/
     - title: Comparator
       url: /jek/docs/jekray/electronics/comparator/
+    - title: Servo (PID)
+      url: /jek/docs/jekray/electronics/servo/
     - title: Custom component
       url: /jek/docs/jekray/electronics/custom-component/
     - title: Node

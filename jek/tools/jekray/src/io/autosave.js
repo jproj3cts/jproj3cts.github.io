@@ -1,33 +1,37 @@
-import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { STORE_KEY, cloud, appStoreKey } from '../core/constants.js';
-import { allParts, project } from '../state/project.js';
-import { serialize } from '../state/elements.js';
+import { project } from '../state/project.js';
+import { benchToSave } from '../ui/sweeps.js';
 import { setStatus } from '../ui/actions.js';
 import { cloudChanged, cloudNote, cloudOn } from './cloud.js';
 import { keepHere, workChanged } from '../../../shared/ui/pro.js';
 import { opticChanged } from './designs.js';
+import { benchKeeper } from '../../../shared/io/earlier.js';
+import { hereSays } from '../../../shared/io/cloud-save.js';
+import { benchIsOpening } from '../ui/opening.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* ==========================================================================
-   Autosave in this browser, and the earlier versions kept alongside it.
+   Autosave in this browser, and the earlier versions kept alongside it (io/earlier.js: what is kept, and when).
    ========================================================================== */
-/* Earlier versions: a copy of the project every few minutes while it changes, and one just
-   before something replaces it, the newest first, kept in this browser */
-const SNAP_KEY = appStoreKey('jek-raytracer-snapshots'), SNAP_MAX = 12, SNAP_EVERY = 5 * 60e3;
-export function readSnaps() {
-  try { const v = JSON.parse(localStorage.getItem(SNAP_KEY)); return Array.isArray(v) ? v : []; } catch (err) { return []; }
+export const keeper = benchKeeper({
+  store: STORE_KEY, snaps: appStoreKey('jek-raytracer-snapshots'), bench: () => benchToSave(), link: () => cloud,
+  may: () => !TEST_MODE && !EMBED && !!project && keepHere(), parts: d => (d.elements || []).length,
+});
+/* a copy of the bench just before something replaces it */
+export const keepSnapshot = why => keeper.keep(why);
+/* the bench as the autosave has it, with the cloud link it has now */
+export const autosaveText = () => keeper.text();
+/* the cloud bench an autosave is a copy of, read from its start: an id, null for none, undefined for an autosave from
+   before it said (or none at all) */
+export function autosaveCloudOf(text) {
+  const m = typeof text === 'string' && /^\{"cloudOf":(null|"(?:[^"\\]|\\.)*")[,}]/.exec(text.slice(0, 400));
+  return m ? JSON.parse(m[1]) : undefined;
 }
-export function keepSnapshot(why, now) {
-  if (TEST_MODE || EMBED || !project || !allParts().length || !keepHere()) return;
-  const list = readSnaps(), json = JSON.stringify(serialize());
-  if (list.length && list[0].json === json) return;
-  if (!now && list.length && Date.now() - list[0].t < SNAP_EVERY) return;
-  list.unshift({ t: Date.now(), why, name: project.name, n: project.elements.length, json });
-  list.length = Math.min(list.length, SNAP_MAX);
-  // a full store: give up the oldest until it fits
-  for (;;) { try { localStorage.setItem(SNAP_KEY, JSON.stringify(list)); return; } catch (err) { if (list.length <= 1) return; list.pop(); } }
+/* written now, as it stands with the link it has now */
+export function autosaveNow(handed) {
+  clearTimeout(saveTimer); saveTimer = null;
+  try { keeper.write(handed); return true; } catch (err) { return false; }        // (the next autosave tries again)
 }
-
-/* Autosave in this browser */
 export let saveTimer = null;
 export function scheduleSave() {
   if (TEST_MODE || EMBED) return;
@@ -35,15 +39,21 @@ export function scheduleSave() {
   opticChanged();                // the Optics designer: the benches using this design follow it
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
+    saveTimer = null;
     // (ui/pro.js keepHere: kept signed in or not, unless its switch says otherwise; then the sign beside Save says so)
     if (!keepHere()) { workChanged(); setStatus('Not saved: a free account keeps your work'); return; }
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(serialize()));
-      setStatus(cloud ? (cloud.dirty && cloudOn() ? 'Saving to the cloud shortly' : cloudNote || 'Linked to the cloud') : 'Autosaved in this browser');
-      keepSnapshot('Autosave');
+      keeper.write();
+      setStatus(cloud ? (cloud.dirty && !cloud.newer && cloudOn() ? 'Saving to the cloud shortly' : cloudNote || 'Linked to the cloud') : hereSays(project.name));
     } catch (err) {
-      setStatus('This browser is blocking autosave. Use Save to keep your work as a file.');
+      setStatus('This browser has no room to keep your work. Use File \u203a Save as .jekray to keep it as a file.');
     }
   }, 350);
 }
-
+/* the page's wiring for this module: done once, from boot.js. What is still waiting is written as the page is hidden, and
+   the bench as it stands is an earlier version once the page closes or reloads */
+export function wireAutosave() {
+  if (TEST_MODE || EMBED) return;
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveTimer && keepHere()) autosaveNow(); });
+  window.addEventListener('pagehide', () => { const waiting = !!saveTimer; clearTimeout(saveTimer); saveTimer = null; if (!benchIsOpening()) keeper.closing(waiting); });
+}

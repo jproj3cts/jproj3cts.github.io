@@ -1,24 +1,30 @@
-import { clamp } from '../../../shared/core/limits.js';
-import { deg } from '../core/maths.js';
+import { fmtHz, fmtTime } from '../core/format.js';
 import { V, nextName, project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { benchName } from '../state/tabs.js';
 import { frame } from '../core/mask.js';
-import { bodyFill, ctx, drawNetBody, figure, getCss, keepOffLabel, portR, pathLocal, portFill, portsInUse, removeFibre, selInk, sx, sy, untinted, inkFill } from './render.js';
+import {
+  bodyFill, ctx, drawNetBody, figure, getCss, keepOffLabel, portR, pathLocal, portFill, portsInUse, removeFibre,
+  selInk, sx, sy, untinted, inkFill
+} from './render.js';
 import { pkey, portName, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import {
-  CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, elecFit, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH, boxH, circ,
-  customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, line, partner, portList, scopeExt, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC, STEER_SLOW_HZ
+  CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, elecFit, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH,
+  boxH, circ, customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, SCOPE_MEAS, line,
+  partner, portList, scopeExt, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC, STEER_SLOW_HZ
 } from '../engines/elec.js';
+import { loopOf, loopSystem } from '../engines/loop.js';
 import { INST } from './instruments.js';
 import { playing } from './sweeps.js';
 import { helpLine, bindSync, panel, param, propTable, readRow, selectField, textField } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { readoutBox, partnerSection } from './panels.js';
-import { plotSaveRow } from './plots.js';
+import { drawAxes, plotArea, plotCsv, plotSaveRow } from './plots.js';
 import { changed } from './actions.js';
 import { exp } from './experimental.js';
 import { checkpoint } from './tabs.js';
+import { deg } from '../core/maths.js';
+import { clamp } from '../../../shared/core/limits.js';
 
 /* ==========================================================================
    Electronics on the page: the blocks' symbols, their panels and instruments (the scope, the
@@ -103,6 +109,11 @@ const SYM = {
     inner(c, () => { line(c, -3.6, 0, 3.6, 0);
       for (let i = 0; i < 6; i++) { const u = -3 + i * 1.2, v = -2.2 * Math.sin(2 * Math.PI * (i + 0.5) / 6); line(c, u, 0, u, v); c.beginPath(); c.arc(u, v, 0.35, 0, 2 * Math.PI); c.fillStyle = c.strokeStyle; c.fill(); } });
   } },
+  // a controller's box, and in it a step settling: what closing the loop does
+  servo: { L: () => 4.6, R: () => 4.6, draw(c) {
+    rect(c, 4.6, 3.6);
+    inner(c, () => { c.beginPath(); c.moveTo(-3.4, 2); c.lineTo(-2.2, 2); for (let i = 0; i <= 30; i++) { const u = i / 30, x = -2.2 + 5.4 * u, y = 2 - 3.6 * (1 - Math.exp(-5 * u) * Math.cos(9 * u)); c.lineTo(x, y); } c.stroke(); });
+  } },
   lockin: { L: () => 5.2, R: () => 5.2, draw(c) {
     rect(c, 5.2, 4.2);
     inner(c, () => {
@@ -185,7 +196,7 @@ function elecPanelFor(el) {
   const box = h('div', { class: 'rt-rows' });
   for (const [k, label, , opts, show] of K.params) {
     if (show && !show(el)) continue;            // (a setting that means nothing as the others stand: a modulation's depth with none on)
-    if (opts) box.append(selectField(label, opts.map(([v, t]) => [String(v), t]), () => String(el[k]), v => { const o = opts.find(([x]) => String(x) === v); el[k] = o ? o[0] : el[k]; }));
+    if (opts) box.append(selectField(label, opts.map(([v, t]) => [String(v), t]), () => String(el[k]), v => { const o = opts.find(([x]) => String(x) === v); el[k] = o ? o[0] : el[k]; if (el.kind === 'scope' && /^m[1-4]$/.test(k) && el[k] !== 'off') el.meas = 'on'; }));   // (a measurement chosen is one to show)
     else box.append(param(label, el, k));
   }
   // a figure or two that follow from a block's settings alone, among them
@@ -205,6 +216,61 @@ function elecPanelFor(el) {
     (el.kind === 'node' ? ' A node is one point on the wiring: wire an output into it, then draw as many wires out of it as you like (drag from its centre dot; drag its ring to move it). It hands on what reaches it unchanged. Its name shows only when it is selected.' : el.kind === 'thru' ? ' A feedthrough has one connector: wire an output into it on either tab, and draw as many wires out of it as you like on both.' : '')));
   instrumentSection(el);
   panel.append(readoutBox('elec'));
+  if (el.kind === 'servo') servoPlots(el);
+}
+/* a servo's loop drawn: the error and the output through the run, and the loop's gain against frequency */
+const SERVO_CH = ['#db3550', '#0092b2'];
+function servoLine(cv, xs, ys, sx, sy, opt = {}) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = 150, c = cv.getContext('2d');
+  cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
+  const fin = v => isFinite(v), all = ys.flatMap(Y => Y.filter(fin));
+  let lo = opt.lo !== undefined ? opt.lo : Math.min(...all), hi = opt.hi !== undefined ? opt.hi : Math.max(...all);
+  if (!(hi - lo > 1e-12 * Math.max(1e-30, Math.abs(lo), Math.abs(hi)))) { const m = Math.max(Math.abs(lo) * 0.1, 1e-9); lo -= m; hi += m; }
+  else { const m = 0.06 * (hi - lo); lo -= m; hi += m; }
+  const xr = [xs[0], xs[xs.length - 1]], A = plotArea(c, w, hgt, [lo, hi], sy);
+  const X = v => A.l + (v - xr[0]) / ((xr[1] - xr[0]) || 1) * A.w, Y = v => A.t + A.h - (v - lo) / (hi - lo) * A.h;
+  c.save(); c.beginPath(); c.rect(A.l, A.t, A.w, A.h); c.clip();
+  if (opt.mark !== undefined) { c.strokeStyle = getCss('--jek-ink-soft'); c.globalAlpha = 0.35; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(A.l, Y(opt.mark)); c.lineTo(A.l + A.w, Y(opt.mark)); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
+  ys.forEach((V, k) => { c.strokeStyle = SERVO_CH[k % 2]; c.lineWidth = 1.5; c.beginPath(); let on = false; V.forEach((v, i) => { if (!fin(v)) { on = false; return; } if (on) c.lineTo(X(xs[i]), Y(v)); else { c.moveTo(X(xs[i]), Y(v)); on = true; } }); c.stroke(); });
+  c.restore();
+  drawAxes(c, A, xr, [lo, hi], sx, sy, { noGrid: false });
+}
+function servoPlots(el) {
+  const Sys = loopSystem();
+  if (!Sys || !Sys.servos.includes(el)) return;
+  // (each drawn from the loop's answer as it then is: it comes after the panel is built, and another as the bench changes or
+  // a sweep plays)
+  const canvas = says => h('canvas', { style: 'width:100%;display:block;margin-top:0.25rem', 'aria-label': says });
+  const eT = canvas('The error through the run'), uT = canvas('The output through the run');
+  const gB = canvas('The loop gain\u2019s size against frequency'), pB = canvas('The loop gain\u2019s phase against frequency');
+  const time = h('div', { hidden: '' }, h('h3', null, 'Loop in time'), eT, uT, plotSaveRow(eT)), gain = h('div', { hidden: '' }, h('h3', null, 'Loop gain'), gB, pB, plotSaveRow(gB));
+  panel.append(time, gain);
+  const sxT = { kind: 's', title: 'time' }, fV = v => ELEC.fmtSig(v, 'V'), sxF = { kind: 'plain', title: 'frequency', fmt: v => fmtHz(Math.pow(10, v)) };
+  const inTime = () => { const L = loopOf(el); return L && L.series && L.t && L.t.length > 1 ? L : null; };
+  // the loop gain's size and phase over the frequencies where it has any worth drawing (i0 to i1)
+  const inFreq = () => {
+    const L = loopOf(el);
+    if (!L || !L.Lre || !L.Lre.length) return null;
+    const mag = L.f.map((_, i) => { const m = Math.hypot(L.Lre[i], L.Lim[i]); return m > 0 ? 20 * Math.log10(m) : NaN; });
+    let prev = null;
+    const ph = L.f.map((_, i) => { let a = Math.atan2(L.Lim[i], L.Lre[i]) * 180 / Math.PI; if (prev !== null) { while (a - prev > 180) a -= 360; while (a - prev < -180) a += 360; } prev = a; return a; });
+    const keep = mag.map(m => isFinite(m) && m > -80), i0 = Math.max(0, keep.indexOf(true)), i1 = keep.lastIndexOf(true);
+    return i1 > i0 ? { L, mag, ph, cut: a => a.slice(i0, i1 + 1) } : null;
+  };
+  bindSync(time, () => {
+    const L = inTime(); time.hidden = !L; if (!L) return;
+    servoLine(eT, L.t, [L.series.e], sxT, { kind: 'plain', title: 'error', fmt: fV }, { mark: 0 });
+    servoLine(uT, L.t, [L.series.u], sxT, { kind: 'plain', title: 'output', fmt: fV });
+  });
+  bindSync(gain, () => {
+    const G = inFreq(); gain.hidden = !G; if (!G) return;
+    const lf = G.cut(G.L.f.map(Math.log10));
+    servoLine(gB, lf, [G.cut(G.mag)], sxF, { kind: 'plain', title: '|L|, dB' }, { mark: 0 });
+    servoLine(pB, lf, [G.cut(G.ph)], sxF, { kind: 'plain', title: 'phase, \u00b0' }, { mark: -180 });
+  });
+  plotCsv(eT, el.name + ' loop in time', ['time_s', 'error_V', 'output_V', ...Sys.acts.map(a => a.el.name + '_' + a.port + '_V')], () => { const L = inTime(); return L ? L.t.map((t, i) => [t, L.series.e[i], L.series.u[i], ...(L.acts || []).map(a => a.x ? a.x[i] : '')]) : []; });
+  plotCsv(gB, el.name + ' loop gain', ['f_Hz', 'L_re', 'L_im', 'L_dB', 'phase_deg'], () => { const G = inFreq(); return G ? G.L.f.map((q, i) => [q, G.L.Lre[i], G.L.Lim[i], G.mag[i], G.ph[i]]) : []; });
 }
 let customDcEditorId = 0;
 /* what has been typed in a block's editor and not applied yet, by the part: the panel is built again whenever
@@ -329,6 +395,16 @@ function scopeInputs(cv, el) {
   cv._solve = { id: el.id, at: now, cost: Math.max(took, B && B.id === el.id ? 0.7 * B.cost : 0), chans };
   return chans;
 }
+/* a scope's measurements as rows: the ones chosen, or, with Measurements on and none chosen, each channel's frequency and
+   peak to peak, as its screen in 3D has them */
+function scopeMeasRows(el, ch) {
+  const set = [1, 2, 3, 4].map(i => el['m' + i]).filter(m => m && m !== 'off');
+  const said = R => !R ? '\u2014' : R.unit === 'Hz' ? fmtHz(R.v) : R.unit === 's' ? (R.v < 0 ? '\u2212' : '') + fmtTime(Math.abs(R.v)) : R.unit === '%' ? R.v.toFixed(1) + '%' : R.unit === '\u00b0' ? R.v.toFixed(1) + '\u00b0' : ELEC.fmtSig(R.v, R.unit);
+  return (set.length ? set : el.meas === 'on' ? ['freq1', 'vpp1', 'freq2', 'vpp2'].filter(m => ch[+m.slice(-1) - 1]) : []).map(m => {
+    const two = m === 'phase' || m === 'delay', i = two ? 0 : +m.slice(-1) - 1, kind = two ? m : m.slice(0, -1);
+    return [two ? (kind === 'phase' ? 'Phase, Ch1 to Ch2' : 'Delay, Ch1 to Ch2') : (SCOPE_MEAS.find(q => q[0] === kind) || [0, kind])[1] + ', Ch' + (i + 1), said(INST.measureOne(kind, ch[i], ch[1 - i]))];
+  });
+}
 function drawScope(cv, el) {
   const chans = scopeInputs(cv, el);
   return INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }] }, el.name, () => drawScope(cv, el));
@@ -340,7 +416,17 @@ function instrumentSection(el) {
   if (el.kind !== 'scope' && el.kind !== 'spec') return;
   const cv = h('canvas', { height: '170', style: 'width:100%;display:block;margin-top:0.5rem' });
   panel.append(h('h3', null, el.kind === 'scope' ? 'Traces' : 'Spectrum'), cv, plotSaveRow(cv));
-  bindSync(cv, () => { if (el.kind === 'scope') drawScope(cv, el); else drawSpectrum(cv, el); });
+  const nums = h('div', { class: 'rt-readout', 'data-scope-meas': '' });
+  if (el.kind === 'scope') panel.append(nums);
+  let sig = '';
+  bindSync(cv, () => {
+    if (el.kind !== 'scope') { drawSpectrum(cv, el); return; }
+    drawScope(cv, el);
+    const rows = scopeMeasRows(el, scopeInputs(cv, el).map(q => q.S)), s2 = JSON.stringify(rows);
+    if (s2 === sig) return;
+    sig = s2; nums.hidden = !rows.length;
+    nums.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])));
+  });
   panel.append(helpLine(el.kind === 'scope' ? 'Channel 1 red, channel 2 blue, each on its own scale.' : 'Each tone a peak at its rms level, over the noise.', [el.kind === 'scope'
     ? 'Channel 1 red, channel 2 blue, each on its own scale (channel 1’s on the left, channel 2’s down the right), set as so much a division about an offset (the level at the centre line) or 0 for auto; a band of ±1σ for its noise up to 100 MHz, and a lighter band where a tone is too fast for the span. Normal shows the steady waveform, time starting where the generators’ cycles start; Roll shows the level as the sweeps play, over the last span of their clock (10 s on auto), flat with its bands when nothing changes.'
     : 'Each tone a peak at its rms level, over the noise in the resolution bandwidth (the noise density times it), in dB of a volt; both axes auto (0) or set.'], 'note', 'margin-top:0.35rem'));
@@ -386,6 +472,10 @@ function elecChopperPanel(el) {
   panel.append(h('p', { style: 'margin-top:0.6rem' }, 'A slotted wheel across the beam: open for the first part of each cycle, shut for the rest, with sharp edges. The bench shows it open; photodetectors behind it see the chopped light in their Signal views. Its phase is when in the cycle it opens, against the start of the generators\u2019 cycles (t = 0): 0\u00b0 opens at t = 0, 90\u00b0 a quarter of a cycle later. It matters only against something else on the same clock (another chopper, a generator\u2019s drive); a lock-in referenced to this chopper\u2019s own ref output sees no change, its reference shifting with it.' +
     ' Its ref output is 0 to 5 V, rising as it opens: wire it to a lock-in\u2019s reference.'));
 }
+/* how quickly a drive is followed (ACT_RESP: a pole, a resonance and its Q; nothing set, at once), as rows */
+const ACT_LABEL = { fmBw: 'Tuning bandwidth (Hz)', fmF0: 'Tuning resonance (Hz)', fmQ: 'Its Q', modBw: 'Modulation bandwidth (Hz)', rfBw: 'RF bandwidth (Hz)',
+  steerF0: 'Mount resonance (Hz)', steerQ: 'Its Q', piezoF0: 'Piezo resonance (Hz)', piezoQ: 'Its Q' };
+const actRows = (el, keys) => keys.map(k => param(ACT_LABEL[k], el, k, { wide: true }));
 /* an optical part's electrical settings and ports, in its panel */
 function elecOpticPanel(el) {
   const X = elecExtra(el);
@@ -421,7 +511,7 @@ function elecOpticPanel(el) {
     if (!el.ext) return;
     if (el.modk === undefined) el.modk = 100;
     if (el.fmk === undefined) el.fmk = 1;
-    rows.append(param('Power modulation (% per V)', el, 'modk'), param('Frequency tuning (GHz per V)', el, 'fmk'));
+    rows.append(param('Power modulation (%/V)', el, 'modk'), param('Frequency tuning (GHz/V)', el, 'fmk'), ...actRows(el, ['modBw', 'fmBw', 'fmF0', 'fmQ']));
     what = 'Its mod input sets the power: P = P₀ (1 + m v), never below zero. Its fm input tunes its frequency: Δν = k v (its wavelength shortens as the frequency rises), so a cell’s line, a cavity or an etalon turns it into a change in power.';
   } else if (steerable) {
     // a mirror steered by a signal: offered on a bench with electronics (or a mirror that is one already)
@@ -432,17 +522,38 @@ function elecOpticPanel(el) {
       checkpoint();
       if (tick.checked) { el.steer = true; if (el.steerK === undefined) el.steerK = 1; }
       else {
-        // its input goes, and the wire to it
-        const n = portsOfOptic(el).length;
-        project.fibres = (project.fibres || []).filter(F => !(F.wire && F.b[0] === el.id && F.b[1] >= n));
+        // its inputs go, and the wires to them (a piezo's input after them moves up)
+        const n = portsOfOptic(el).length, X0 = elecExtra(el), gone = new Set(X0.map((P, k) => P.name === 'turn' || P.name === 'tip' ? n + k : -1));
+        project.fibres = (project.fibres || []).filter(F => !(F.wire && F.b[0] === el.id && gone.has(F.b[1])))
+          .map(F => (F.wire && F.b[0] === el.id && F.b[1] >= n ? Object.assign({}, F, { b: [F.b[0], F.b[1] - [...gone].filter(g => g >= 0 && g < F.b[1]).length] }) : F));
         delete el.steer; delete el.steerK;
       }
       changed(true);
     });
     panel.append(h('h3', null, 'Electronics'));
     panel.append(h('label', { class: 'rt-check' }, tick, 'Steered by signals (a galvo or piezo mirror): turn and tip inputs'));
-    if (!el.steer) return;
-    rows.append(param('Turn (° per V)', el, 'steerK', { wide: true }));
+    // a piezo behind it: its piezo input moves it along its normal
+    const pz = h('input', { type: 'checkbox' });
+    pz.checked = !!el.piezo;
+    pz.addEventListener('change', () => {
+      checkpoint();
+      if (pz.checked) { el.piezo = true; if (el.piezoK === undefined) el.piezoK = 20; }
+      else {
+        const n = portsOfOptic(el).length, k = elecExtra(el).findIndex(P => P.name === 'piezo');
+        project.fibres = (project.fibres || []).filter(F => !(F.wire && F.b[0] === el.id && F.b[1] === n + k)).map(F => (F.wire && F.b[0] === el.id && F.b[1] > n + k ? Object.assign({}, F, { b: [F.b[0], F.b[1] - 1] }) : F));
+        delete el.piezo; delete el.piezoK; delete el.piezoF0; delete el.piezoQ;
+      }
+      changed(true);
+    });
+    panel.append(h('label', { class: 'rt-check' }, pz, 'On a piezo: a piezo input that moves it along its normal'));
+    if (el.piezo) rows.append(param('Piezo (nm/V)', el, 'piezoK', { wide: true }), ...actRows(el, ['piezoF0', 'piezoQ']));
+    if (!el.steer) {
+      if (!el.piezo) return;
+      panel.append(rows);
+      panel.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, 'Its piezo input moves the mirror along its normal by k v (toward the light it faces for v > 0), so a cavity it closes changes length. With a resonance set, the mirror follows the drive as a driven oscillator would.'));
+      return;
+    }
+    rows.append(param('Turn (°/V)', el, 'steerK', { wide: true }), ...actRows(el, ['steerF0', 'steerQ']));
     const [pa, pt] = ELEC.steerPose(el), quick = ELEC.steerTones(el, false), slow = ELEC.steerTones(el, true), fmt = v => (v >= 0 ? '+' : '\u2212') + (+Math.abs(v).toPrecision(4)) + '\u00b0';
     if (pa || pt || quick || slow) rows.append(h('p', { class: 'note wide', id: 'steerNow' }, (slow ? '' : 'Now ' + fmt(pa) + ' turned, ' + fmt(pt) + ' tipped from the angle and tip set above.')
       + (slow ? ' Its drive is slow enough to watch: the bench shows it moving.' : '') + (quick ? ' A drive quicker than ' + STEER_SLOW_HZ + ' Hz is not drawn: the bench shows the mirror at its mean, and photodetectors follow the motion.' : '')));
@@ -450,7 +561,7 @@ function elecOpticPanel(el) {
   } else {
     const key = isLaser(el) ? 'modk' : el.kind === 'aom' || el.type === 'aom' ? 'vsat' : 'vpi', d = { modk: 100, vsat: 1, vpi: 5 }[key];
     if (el[key] === undefined) el[key] = d;
-    rows.append(param({ modk: 'Modulation (% per V)', vsat: 'RF in for full efficiency (V)', vpi: 'Vπ (V)' }[key], el, key, { wide: true }));
+    rows.append(param({ modk: 'Modulation (%/V)', vsat: 'RF in for full efficiency (V)', vpi: 'Vπ (V)' }[key], el, key, { wide: true }), ...actRows(el, key === 'vsat' ? ['rfBw'] : key === 'vpi' ? ['modBw'] : []));
     what = { modk: 'Its mod input sets the power: P = P₀ (1 + m v), never below zero.',
       vsat: 'Its rf input sets the RF level: the diffracted share is the efficiency set times sin²(π v / 2 V_full), so 0 V diffracts nothing.',
       vpi: el.emode === 'amplitude' ? 'Its mod input adds to the bias: v = Vπ moves it 180°.' : 'Its ' + ((X.find(P => P.elec === 'in') || {}).name || 'mod') + ' input adds a phase of π v / Vπ to the light through it (seen where it interferes).' }[key];
@@ -480,6 +591,8 @@ export const ELEC_UI = {
     return S && { dc: S.dc, unit: S.unit, tones: S.tones.map(t => ({ f: t.f, amp: Math.hypot(t.re, t.im), ph: Math.atan2(t.im, t.re) })), psd: f => elecPsdAt(S, f), rms: (f1, f2) => elecNoiseRms(S, f1, f2) };
   },
   notes(name) { const el = project.elements.find(e => e.name === name); return el ? solve().warn.get(el.id) || [] : null; },
+  // a servo's loop as solved (null while it is worked out): its end, its run in time and its loop gain
+  loop(name) { const el = project.elements.find(e => e.name === name), L = el && el.kind === 'servo' ? loopOf(el) : null; return L ? JSON.parse(JSON.stringify(L, (k, v) => ArrayBuffer.isView(v) ? Array.from(v) : v)) : null; },
   lockin(name) { const el = project.elements.find(e => e.name === name); const L = el && solve().lock.get(el.id); return L ? Object.assign({}, L, { outX: undefined, outY: undefined }) : null; },
   scope(name) { const el = project.elements.find(e => e.name === name), cv = document.createElement('canvas'); document.body.append(cv); const T = drawScope(cv, el); cv.remove(); return T.map(t => t && { v: t.v ? Array.from(t.v) : null, rows: t.rows || null, sd: t.sd, band: t.band, range: t.range }); },
   // one of a scope's measurements (SCOPE_MEAS, or phase and delay) of a channel, as its front reads it: { v, unit } or null

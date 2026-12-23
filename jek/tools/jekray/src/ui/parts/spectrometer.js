@@ -2,6 +2,7 @@ import { frame, toWorld } from '../../core/mask.js';
 import { lastTrace } from '../../engines/trace.js';
 import { SPEC_L, SPEC_PRESETS, SPEC_SENSORS, SPEC_W, specPresetOf } from '../../parts/spectrometer.js';
 import { specDispersion, specReading, specTrace } from '../../engines/spectrometer.js';
+import { facePending } from '../../engines/fibre-face.js';
 import { ctx, pathLocal, sx, sy } from '../render.js';
 import { V } from '../../state/project.js';
 import { bindSync, helpLine, panel, param, renderPanel, selectField, vs, readRow } from '../panel.js';
@@ -63,7 +64,7 @@ function specSpectrumSection(el) {
   bindSync(cv, () => {
     const R = specReading(el);
     const r = [['Resolution', (+R.R.toPrecision(3)) + ' nm'], ['Dispersion on the array', (+specDispersion(el).toPrecision(3)) + ' nm/\u00b5m']];
-    if (!(R.face > 0)) r.push(['Light', 'None reaches its face']);
+    if (!(R.face > 0)) r.push(['Light', facePending(el) ? 'The diffracted field, being worked out\u2026' : 'None reaches its face']);
     else {
       r.push(['Through the entrance', specFmtMw(R.mw)]);
       if (R.share !== null) r.push(['Share of what reaches its face', (100 * R.share).toFixed(R.share < 0.1 ? 2 : 1) + '%']);

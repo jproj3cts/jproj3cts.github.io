@@ -1,10 +1,9 @@
 import { project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
-import { designPrescription } from '../engines/lens-design.js';
+import { designPrescription, surfaceParts } from '../engines/lens-design.js';
 import { lensPathed } from '../core/assembly.js';
 import { normRfTol } from '../engines/rf-design.js';
 import { drawableParts, drawingData, drawSag, rfDrawableParts, rfDrawingData } from '../engines/lens-drawing.js';
-import { surfaceParts } from '../engines/lens-design.js';
 import { PART_FINISHES, partMakeOf } from '../core/part-make.js';
 import { filmSpec, normFilm } from '../../../shared/core/film.js';
 import { drawingNote } from '../../../shared/core/film-make.js';

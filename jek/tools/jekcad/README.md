@@ -52,6 +52,7 @@ behind `../shared/worker/shim.js` (`page/kernel.js`), or on the dev page the mod
 
 The link to the current cloud document lives in `src/io/cloud.js`.
 The runtime, callbacks, gates, DOM helper and reporting live under `../shared/`. Button definitions are in `src/io/usage-clicks.js`.
+Saving, the Share window's links and Earlier versions are `../shared/io/cloud-save.js`, `share-links.js` and `earlier.js`.
 
 Gates (as JEKion's): modelling, .jekcad files and STEP import need nothing; STEP and STL exports need a free account
 (`accountGate`); the cloud needs JEKrayPro (`designPro`). A cloud document's tool is `jekcad` (the API reads it from

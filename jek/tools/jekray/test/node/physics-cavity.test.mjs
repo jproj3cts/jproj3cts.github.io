@@ -106,3 +106,127 @@ test('a matched cavity on its lock passes the Airy value at a finesse of 3,000 a
     assert.ok(T && Math.abs(T.power - 1) < tol, 'at ' + R + '% mirrors the cavity passes ' + (T && T.power) + ' of its light, against 1 within ' + tol);
   }
 });
+
+// Two flat 90% mirrors 50 mm apart in a wide beam, a photodiode behind them: (T / (1 - R))^2 = 1 of the light on resonance,
+// (T / (1 + R))^2 of it half way between two
+const plates = (o = {}) => ({ format: 'jekray', version: 1, name: 't', light: o.light || { rays: false, envelope: false, field: true }, snap: 0, maxBounces: 200, minPower: o.minPower || 0.1, cavityLock: o.cavityLock || {}, fibres: [], elements: [
+  { type: 'source', id: 'S', name: 'Source', x: -80, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 2, z0: 0, rays: 1, width: 4, divergence: 0, pol: o.pol || 'unpolarised', power: 1 },
+  { type: 'mirror', id: 'M1', name: 'M1', x: -50, y: 0, angle: 180, length: 25.4, reflect: o.R || 90 },
+  { type: 'mirror', id: 'M2', name: 'M2', x: o.x || 0, y: 0, angle: 180, length: 25.4, reflect: o.R || 90 },
+  { type: 'detector', id: 'D', name: 'Det', x: 30, y: 0, angle: 180, length: 10 }] });
+
+test('the laser locked or left as built: a detector follows the choice at once', async () => {
+  const { openBench } = await import('../../headless.mjs'), ST = await import('../../src/state/project.js'), { cavRunCache } = await import('../../src/engines/cavity.js');
+  const { detectorReading } = await import('../../src/engines/fibre-face.js');
+  const B = await openBench(plates({ cavityLock: {} }));
+  B.trace();
+  const det = ST.project.elements.find(e => e.name === 'Det'), id = findCavities()[0].id;
+  // as the Cavity card sets it, the bench traced again only if its key says so
+  const read = mode => { ST.project.cavityLock = { ...ST.project.cavityLock, [id]: mode }; cavRunCache.delete(TRACE.lastTrace); TRACE.traceScene(); return detectorReading(det).mw; };
+  const lock = read('lock'), built = read('built'), again = read('lock');
+  assert.ok(Math.abs(lock - 1) < 2e-3, 'locked ' + lock);
+  assert.ok(built < 0.1 * lock, 'as built, off resonance: ' + built);
+  assert.equal(again, lock);
+});
+
+test('the light circulating is the source’s, whatever its polarisation', async () => {
+  const { openBench } = await import('../../headless.mjs'), { cavSolved, cavHolds } = await import('../../src/engines/cavity.js');
+  const { popRun } = await import('../../src/engines/beam-tree.js'), { allSources } = await import('../../src/state/elements.js');
+  // on the lock T / (1 - R)^2 of the source goes forward, for all of its light: its s and p halves together
+  for (const pol of ['s', 'p', 'unpolarised']) {
+    (await openBench(plates({ pol }))).trace();
+    const c = findCavities()[0];
+    popRun(TRACE.lastTrace.beams, allSources());
+    const H = cavHolds(cavSolved.get(c.id), c.Lg, allSources()[0]);
+    // (the loop's start is behind one mirror or the other: 10 behind the first, 9 behind the second)
+    const want = c.names[0] === 'M1' ? 10 : 9;
+    assert.ok(Math.abs(H.circ / want - 1) < 2e-3, pol + ': ' + H.circ + ' against ' + want);
+    assert.ok(Math.abs(H.gain / 100 - 1) < 2e-3, pol + ': built up ' + H.gain);
+    assert.equal(H.modes, 1);
+  }
+});
+
+const GAUSS = { rays: false, envelope: true, field: false };
+const airy = (R, ph) => (1 - R) ** 2 / ((1 - R) ** 2 + 4 * R * Math.sin(ph / 2) ** 2);
+
+test('Gaussian beams through a cavity read its steady state: on the lock all of the light, scanned Airy’s curve, as in the diffracted field', async () => {
+  const { openBench } = await import('../../headless.mjs'), ST = await import('../../src/state/project.js');
+  const { detectorReading } = await import('../../src/engines/fibre-face.js');
+  const read = async o => { const B = await openBench(plates(o)); B.trace(); return detectorReading(ST.project.elements.find(e => e.name === 'Det')).mw; };
+  // (the power floor as a bench has it: 0.1% of the source, which stops the passes long before the light has built up)
+  for (const R of [50, 90, 95]) for (const pol of ['p', 'unpolarised']) {
+    const got = await read({ R, pol, light: GAUSS }), field = await read({ R, pol });
+    assert.ok(Math.abs(got - field) < 1e-4, `${R}% ${pol}: ${got} mW against the field's ${field}`);
+    if (R < 95) assert.ok(Math.abs(got - 1) < 2e-3, `${R}%: ${got} mW on resonance against 1`);
+  }
+  // at 99% the beam spreads as it goes round some hundred times, so less than all of it comes through
+  const g99 = await read({ R: 99, light: GAUSS }), f99 = await read({ R: 99 });
+  assert.ok(Math.abs(g99 / f99 - 1) < 2e-3, `99%: ${g99} mW against the field's ${f99}`);
+  // as built, a mirror moved through half a wavelength: Airy's curve about its peak
+  const id = findCavities()[0].id;
+  let at = null;
+  for (const R of [0.5, 0.9]) {
+    const v = [], n = 16;
+    for (let k = 0; k < n; k++) v.push(await read({ R: 100 * R, x: k * 633e-6 / 2 / n, cavityLock: { [id]: 'built' }, light: GAUSS }));
+    // (where its peak is, from the wider curve's first harmonic: the same cavity's, whatever its mirrors pass)
+    const s = v.reduce((a, x, k) => a + x * Math.sin(2 * Math.PI * k / n), 0), c = v.reduce((a, x, k) => a + x * Math.cos(2 * Math.PI * k / n), 0);
+    if (at === null) at = Math.atan2(s, c);
+    v.forEach((x, k) => { const want = airy(R, 2 * Math.PI * k / n - at); assert.ok(Math.abs(x - want) < 0.012 * want + 0.008 * Math.sqrt(want), `${100 * R}% step ${k}: ${x} mW against ${want}`); });
+    assert.ok(Math.abs(Math.min(...v) / ((1 - R) / (1 + R)) ** 2 - 1) < 0.02, `${100 * R}% between resonances: ${Math.min(...v)}`);
+  }
+});
+
+test('Gaussian beams through a curved cavity: its modes where their Gouy phase puts them, a beam sent in off its axis in several', async () => {
+  const { openBench } = await import('../../headless.mjs'), ST = await import('../../src/state/project.js');
+  const { detectorReading } = await import('../../src/engines/fibre-face.js');
+  // a flat mirror and one of R 150 mm, 50 mm apart: the waist on the flat one, a round trip's Gouy phase 2 acos(sqrt(1 - L / R))
+  const nm = 633e-6, w0 = Math.sqrt(nm / Math.PI * Math.sqrt(50 * 100)), R = 0.7, psi = 2 * Math.acos(Math.sqrt(1 - 50 / 150));
+  const read = async (x, y, curved) => {
+    const p = plates({ R: 100 * R, pol: 'p', x, light: GAUSS });
+    if (curved) { Object.assign(p.elements[0], { w0, z0: 30, y }); p.elements[2].R = 150; }
+    (await openBench(p)).trace();
+    p.cavityLock = { [findCavities()[0].id]: 'built' };
+    (await openBench(p)).trace();
+    return detectorReading(ST.project.elements.find(e => e.name === 'Det')).mw;
+  };
+  const n = 20, scan = async (y, curved) => { const v = []; for (let k = 0; k < n; k++) v.push(await read(k * nm / 2 / n, y, curved)); return v; };
+  const peak = v => Math.atan2(v.reduce((a, x, k) => a + x * Math.sin(2 * Math.PI * k / n), 0), v.reduce((a, x, k) => a + x * Math.cos(2 * Math.PI * k / n), 0));
+  const flat = peak(await scan(0, false)), on = await scan(0, true), turn = ((peak(on) - flat) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+  // (the wide beam between the flat plates turns by 0.005 rad of its own)
+  assert.ok(Math.abs(turn - psi) < 0.01, 'the lowest mode ' + turn + ' rad past the flat plates’ resonance, against ' + psi);
+  // offset by a, parallel: mode m takes exp(-u) u^m / m! of it, u = (a / w0)^2, and is m psi further on
+  const a = 0.05, u = (a / w0) ** 2, off = await scan(a, true), p0 = peak(on);
+  off.forEach((x, k) => {
+    let want = 0, c = Math.exp(-u);
+    for (let m = 0; m < 12; m++) { want += c * airy(R, 2 * Math.PI * k / n - p0 - m * psi); c *= u / (m + 1); }
+    assert.ok(Math.abs(x - want) < 0.02 * want + 2e-3, `off axis, step ${k}: ${x} mW against ${want}`);
+  });
+});
+
+test('Gaussian beams through a cavity: a screen, a camera and a photodiode read alike; a laser’s line; and a cavity the passes do not settle says so', async () => {
+  const { openBench } = await import('../../headless.mjs'), ST = await import('../../src/state/project.js');
+  const { detectorReading } = await import('../../src/engines/fibre-face.js'), { screenStats } = await import('../../src/engines/screen-stats.js'), { ccdRead } = await import('../../src/engines/ccd.js');
+  const { cavityShort } = await import('../../src/engines/gauss-cavity.js');
+  const named = n => ST.project.elements.find(e => e.name === n);
+  const p = plates({ light: GAUSS, pol: 'p' }), D = p.elements.pop();
+  for (const [part, read] of [[{ ...D, type: 'screen', length: 20 }, el => screenStats(el).mw], [{ ...D, type: 'ccd', cols: 256, rows: 256, pitch: 50 }, el => ccdRead(el).mW]]) {
+    (await openBench({ ...p, elements: [...p.elements, part] })).trace();
+    const got = read(named('Det'));
+    assert.ok(Math.abs(got - 1) < 5e-3, part.type + ': ' + got + ' mW on resonance');
+    assert.equal(cavityShort(named('Det')), false);
+  }
+  // an iris on the way from the cavity, 5 mm wide, cuts each pass alike: 1 - exp(-2 a^2 / w^2) of the light
+  (await openBench({ ...p, elements: [...p.elements, { type: 'stop', id: 'I', name: 'Iris', x: 15, y: 0, angle: 0, aperture: 5 }, D] })).trace();
+  const iris = detectorReading(named('Det')).mw, through = 1 - Math.exp(-2 * 2.5 ** 2 / 2 ** 2);
+  assert.ok(Math.abs(iris / through - 1) < 3e-3, 'through an iris ' + iris + ' against ' + through);
+  // a laser 300 mm of coherence long: the line far wider than the cavity's, as the diffracted field has it
+  const lines = [];
+  for (const light of [GAUSS, undefined]) { const q = plates({ light, pol: 'p' }); q.elements[0].coh = 300; (await openBench(q)).trace(); lines.push(detectorReading(named('Det')).mw); }
+  assert.ok(lines[0] < 0.2 && Math.abs(lines[0] / lines[1] - 1) < 1e-3, 'a broad line: ' + lines);
+  // the second mirror tipped 0.01 degrees: each pass lands further off, and those followed do not hold the sum of them all
+  const t = plates({ light: GAUSS, pol: 'p' }); t.elements[2].angle = 180.01;
+  (await openBench(t)).trace();
+  assert.equal(cavityShort(named('Det')), true);
+  const mw = detectorReading(named('Det')).mw;
+  assert.ok(mw > 0 && mw < 1, 'and what it reads is still the passes’: ' + mw);
+});

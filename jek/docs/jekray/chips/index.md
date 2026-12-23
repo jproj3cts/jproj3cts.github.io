@@ -74,7 +74,7 @@ To the fibre network, the whole chip is one part. Its matrix between its grating
 
 ## Spectra and lines
 
-A chip's spectrum between two ports is solved across a band, and the lines in it are found and measured: dips (notches) or peaks (pass bands), whichever stand out more. Each line is measured against its own surroundings, so a slope under it, such as a grating coupler's band, does not count. Then it is refined at wavelengths of its own: where it is, how deep, its width at half depth, its Q, and the mean spacing between neighbours.
+A chip's spectrum between two ports is solved across a band, and the lines in it are found and measured: dips (notches) or peaks (pass bands), whichever stand out more. The bands of the grating couplers at the two ports are divided out first. Each line is then measured against its own surroundings, so a slope under it does not count. Then it is refined at wavelengths of its own: where it is, how deep, its width at half depth, its Q, and the mean spacing between neighbours. A spacing is given only for lines of like width that are evenly spaced; two rings' lines have none. The ports, the centre and the span set in a part's panel are kept in the bench file.
 
 ## Limits
 

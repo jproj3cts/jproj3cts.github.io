@@ -2,8 +2,10 @@ import { unit3 } from '../../../shared/core/numeric.js';
 import { accN, accuracyKey } from '../state/accuracy.js';
 import { C_SI } from '../core/cells.js';
 import { BEAM_Z } from '../core/constants.js';
-import { IN_WORKER } from '../../../shared/core/runtime.js';
+import { hooks } from '../core/hooks.js';
+import { STUDY, studyAnswer } from '../core/study.js';
 import { EPS0, particleAz, particleIndex, particleOf } from '../core/traps.js';
+import { lasersIn } from '../core/coherence.js';
 import { beamAt } from '../core/beams-hom.js';
 import { mieCoeffs, mieQ, mieTable } from '../core/mie.js';
 import { ddaAlpha, ddaExtAbs, ddaFar, ddaPlan, ddaPlaneWave, ddaSolver } from '../core/dda.js';
@@ -19,6 +21,7 @@ import { beamFrame } from './phase-screen.js';
 import { stepClaim, stepKeep, stepMaps, stepTouch } from './sweep-store.js';
 import { cavExperimental, cavUnchecked, cavitySolve, cavityModes, cavityPlan } from './scatter-cavity.js';
 import { PUP_FRESNEL, pupApplyChains, pupChains, pupGmres, pupGrid, pupLock, pupMapAt, pupReturns, pupilPlan } from './scatter-pupil.js';
+import { IN_WORKER } from '../../../shared/core/runtime.js';
 
 /* ---------- The light a particle scatters ----------
    A Particle part (of any of the shapes), in the light the bench
@@ -76,11 +79,13 @@ function particlePrep(el) {
   const ids = new Set([...keep].map(i => B[i].src));
   const srcs = allSources().filter(e => ids.has(e.id));
   const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
-  const key = el.id + '|' + [el.x, el.y, el.z] + '|' + popKeyOf(kept, srcs) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {})
-    + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen])
+  const key = el.id + '|' + [el.x, el.y, el.z] + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {})
+    + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen, el.scatDx || 0, el.scatDy || 0, el.scatDz || 0])
     + '|mw' + kept.map(b => b.lmw || 0);       // (the answer is in watts and kelvin, so the light's power is part of what it is for)
   return { keep, srcs, key };
 }
+/* a point of the trap frame with the particle's three offsets (um) added */
+const offsetBy = (el, p) => [p[0] + (el.scatDx || 0) * 1e-3, p[1] + (el.scatDy || 0) * 1e-3, p[2] + (el.scatDz || 0) * 1e-3];
 /* the strongest of them in a field run: { dom: { sg }, len, x, dz } */
 export function particleDom(el, R) {
   const near = particleBeams(el).sort((a, b) => b.I - a.I);
@@ -338,18 +343,18 @@ export function* scatterGen(el, R, opts) {
   // the strongest beam's own frame: along it, across it (in the bench plane when it is level), up from it
   const F0 = beamFrame(b0), d0 = F0.d, a0 = F0.ex, up = F0.ey, zRef = F0.P0[2];
   // (a Particle part sits where it is put: off the beam's axis by what it is)
-  let at = [sd.x, sd.dz, 0], atTrap = false, trapMiss = false, trapRaw = null;
+  let at = offsetBy(el, [sd.x, sd.dz, 0]), atTrap = false, trapMiss = false, trapRaw = null;
   // (the trap is solved here when the particle is put where the trap holds it, or when it is asked for with the answer; the
   // page asks for it apart, and only while the Trap tab is read: its search is most of a sphere's time, and a particle
   // put where the part is does not depend on it)
   const trapNow = el.scatAt === 'trap' || !(opts && opts.trap === false);
   if (trapNow) {
     let T = null;
-    try { T = trapSolve(el, R, dom, len); } catch (err) { T = null; }
+    try { T = trapSolve(el, R, dom, len, at); } catch (err) { T = null; }
     if (T) trapRaw = T.error ? { error: T.error } : Object.assign({}, T, { nm });
     if (el.scatAt === 'trap') { if (T && T.trap) { at = [T.x, T.y, T.z]; atTrap = true; } else trapMiss = true; }
   }
-  at = [at[0] + (el.scatDx || 0) * 1e-3, at[1] + (el.scatDy || 0) * 1e-3, at[2] + (el.scatDz || 0) * 1e-3];
+  if (atTrap) at = offsetBy(el, at);
   // the particle's centre: x and y the world's, its height above zRef
   const C = [0, 1, 2].map(i => (i < 2 ? TB.P0[i] : TB.P0[2] - zRef) + at[0] * a0[i] + at[1] * up[i] + at[2] * d0[i]);
   const W = scatterWaves(TB.parts, C, nMed, 0.5e3 * Math.max(P.D, P.L), zRef);
@@ -372,7 +377,7 @@ export function* scatterGen(el, R, opts) {
   if (TB.skipped.length) flags.push('skipped');
   if (trapMiss) flags.push('notrap');
   const out = { model, auto: pick.auto, shape: P.shape, D: P.D * 1e9, L: P.L * 1e9, rEq: P.rEq, mat: el.trapMat, np: [npr, npi], m: [mr, mi], nMed, nBench, nm, k,
-    x: k * aEq, kL: k * Math.max(P.D, P.L) / 2, area, I0, E2, at: { x: at[0], y: at[1], z: at[2], trap: atTrap }, beams: TB.parts.length, launches: launches.length,
+    x: k * aEq, kL: k * Math.max(P.D, P.L) / 2, area, I0, E2, at: { x: at[0], y: at[1], z: at[2], trap: atTrap }, beams: TB.parts.length, launches: launches.length, lasers: lasersIn(TB.parts.map(q => q.coh)),
     waves: launches.reduce((a, L) => a + L.n, 0), pupils: W.notes.pupils, plane: W.notes.plane, routes: TB.parts.map(q => (q.P ? q.P.route : 'beam')), single, dir: d0, pol, axis, flags,
     // where the particle is on the bench (mm; z its height above the breadboard), and the trap there (a Particle part's Trap tab)
     pos: [C[0], C[1], zRef + C[2]], elPos: [el.x, el.y, zOf(el)], ...(trapRaw ? { trapRaw } : {}), ...(trapNow ? {} : { trapLater: true }) };
@@ -916,7 +921,7 @@ export function particleTrapRaw(el, R) {
   if (!sd) return { error: 'no beam' };
   const e2 = Object.assign(Object.create(el), { length: 2 * Math.max(0.02, 3 * sd.w) });
   let T = null;
-  try { T = trapSolve(e2, R, sd.dom, sd.len); } catch (err) { T = null; }
+  try { T = trapSolve(e2, R, sd.dom, sd.len, offsetBy(el, [sd.x, sd.dz, 0])); } catch (err) { T = null; }
   return T ? (T.error ? { error: T.error } : Object.assign({}, T, { nm: sd.dom.sg.b.nm })) : null;
 }
 /* the trap now, on this thread (kept, or worked out and kept) */
@@ -936,6 +941,16 @@ let scatMode = null;
 export const scatModeNow = () => scatMode || (IN_WORKER ? 'off' : 'sync');
 export function setScatMode(m) { scatMode = m; }
 export function scatterCached(el) { const J = scatterPrep(el), c = J && scatFind(el.id, J.key, true); return c ? c.S : null; }
+/* the answer for a study's step: the bench's own at that step, worked out for it or waited for (core/study.js); outside
+   one, the answer kept if it is of the bench as it stands, else null. The trap is not worked out for it */
+export function scatterStudied(el) {
+  const J = scatterPrep(el);
+  if (!J) return null;
+  const has = () => { const c = scatFind(el.id, J.key, true) || scatCache.get(el.id); return c && c.key === J.key ? c.S : null; };
+  if (!has() && STUDY.step) studyAnswer('scat|' + el.id + '|' + J.key, () => { scatterNow(el, { trap: false }); return true; }, () => hooks.scatterAsk(el));
+  const S = has();
+  return S && !S.error ? S : null;
+}
 /* an answer as plain numbers and lists (a script's, a file's) */
 export const scatterPlain = S => JSON.parse(JSON.stringify(S, (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)));
 /* the run in one go */

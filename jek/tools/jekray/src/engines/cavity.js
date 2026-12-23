@@ -1,7 +1,7 @@
 import { gainAt, gainSmall } from '../core/crystals.js';
 import { accN } from '../state/accuracy.js';
 import { hermite, m2Of } from '../core/pulses.js';
-import { fanFromGauss, modeM2 } from '../core/beams-hom.js';
+import { cavLine, fanFromGauss, modeM2 } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
 import { deg } from '../core/maths.js';
 import { getEl } from '../state/elements.js';
@@ -30,11 +30,13 @@ const surfId = s => {
   // an element and where along it: the same across reloads, so a cavity keeps its name and settings
   // faces of a block sit in frames of their own, all at z = 0: their frame tells them apart, or
   // a window's two faces met the same way read as one surface repeating (a cavity of one)
+  // (an opaque object cuts a beam at several planes, each told by how far along the beam it is: s.at)
   // (layers on a face share its z: each is its own surface, or two met in turn read as one repeating)
-  if (s.el && s.el.id && s.z !== undefined) return s.el.id + '@' + (+s.z).toFixed(6) + (s.kind === 'split' ? 's' : '')
+  if (s.el && s.el.id && s.z !== undefined) return s.el.id + '@' + (s.solidOf ? s.at : +s.z).toFixed(6) + (s.kind === 'split' ? 's' : '')
     + (s.lf ? '/' + s.lf.x.toFixed(4) + ',' + s.lf.y.toFixed(4) : '') + (s.layers ? '#' + s.si : '');
   if (!surfIds.has(s)) surfIds.set(s, surfNext++); return surfIds.get(s);
 };
+export const cavEventKey = ev => cavKey(ev);
 function cavKey(ev) {
   if (!ev) return 'src';
   // the direction by its rounded components, not its angle: an angle flips between +pi and
@@ -362,7 +364,7 @@ function gaussOverlap1(q1, q2, a, t, lam0) {
   return (sr * sr + si * si) / (n1 * n2);
 }
 /* Every loop, one for each pilot tree it turns up in (an unpolarised source has two) */
-const GHOST_TYPES = new Set(['lens', 'window', 'filter', 'waveplate', 'polariser', 'crystal', 'cell']);
+const GHOST_TYPES = new Set(['lens', 'window', 'filter', 'waveplate', 'polariser', 'crystal', 'cell', 'prism', 'cube', 'stl']);
 const GHOST_KEEP = 0.5;          // a round trip keeping less of its light than this, inside one part: a ghost
 function thinLoop(beams, path, hit, p) {
   const ids = new Set();
@@ -392,7 +394,7 @@ export function cavLoops(beams) {
       }
       if (hit < 0) continue;
       const cyc = keys.slice(hit, hit + p);
-      // the faces of one lens or window, uncoated: the light inside comes back weaker each time
+      // the faces of one lens, window or prism, uncoated: the light inside comes back weaker each time
       // round, a ghost and not a resonator. Solved as a cavity its mode would stand in for the
       // beam going through (a 3 mm cavity's narrow waist after a germanium lens, say); a coated
       // solid etalon, keeping most of its light each round, is a cavity still.
@@ -464,7 +466,10 @@ function cavAnalyse(path, s, p, beams) {
   const next = same(path[s + p], B[0]) ? path[s + p] : null, next2 = next && same(path[s + 2 * p], B[0]) ? path[s + 2 * p] : null;
   let rho = next ? Math.sqrt(pow(next) / pow(B[0])) : null;
   if (next2) rho = Math.sqrt(pow(next2) / pow(next));          // nearer the loop's own polarisation
-  const finesse = rho && rho < 1 ? Math.PI * Math.sqrt(rho) / (1 - rho) : null;
+  // (a gain medium's share taken out again: the cavity's own loss, which its finesse, line width and build-up are of; what
+  // the light meets, gain and all, is seen, for a line its power is followed along)
+  const gained = evs.reduce((a, ev) => { const e = ev && getEl(ev.el); return e && e.type === 'gain' ? a * gainAt(e, lam0 * 1e6) : a; }, 1), rho0 = rho === null ? null : rho / Math.sqrt(gained);
+  const fin = r => (r && r < 1 ? Math.PI * Math.sqrt(r) / (1 - r) : null), finesse = fin(rho0), seen = fin(rho);
   // the closed axis: the pilot misses itself by delta after one round trip; the ray that
   // does not is v = (1 - M)^-1 delta, in the bench plane (height, n x slope) at the start
   let axis = null;
@@ -538,7 +543,7 @@ function cavAnalyse(path, s, p, beams) {
   // how the light gets in: the branch into the loop just before it starts repeating
   const entry = s >= 1 ? path[s - 1] : null, before = s >= 2 ? path[s - 2] : null;
   const Tin = entry && before && entry.ev && pow(before) > 0 ? pow(entry) / pow(before) : null;
-  const buildup = Tin !== null && rho !== null ? Tin / ((1 - rho) ** 2) : null;
+  const buildup = Tin !== null && rho0 !== null ? Tin / ((1 - rho0) ** 2) : null;
   // mode matching: the input beam carried to the loop by the same matrices, against the mode
   let match = null;
   if (E4 && E4.stable && entry) {
@@ -581,7 +586,7 @@ function cavAnalyse(path, s, p, beams) {
     kind, names, surfaces: evs.map(ev => ev && ev.el), p, Mx, My, M4: E4 ? E4.M : null,
     stability: E4 ? (E4.s ? { x: Math.abs(E4.s[0]) < 2 ? 'stable' : 'unstable', y: Math.abs(E4.s[1]) < 2 ? 'stable' : 'unstable', hx: E4.s[0] / 2, hy: E4.s[1] / 2, turned: true }
       : { x: 'unstable', y: 'unstable', hx: NaN, hy: NaN, turned: true }) : { x: stab(Mx), y: stab(My), hx: 0.5 * (Mx[0] + Mx[3]), hy: 0.5 * (My[0] + My[3]) },
-    Lopt, Lg, fsr, rho, finesse, linewidth: finesse ? fsr / finesse : null, buildup, Tin, sens,
+    Lopt, Lg, fsr, rho, rho0, gained, finesse, linewidth: finesse ? fsr / finesse : null, seen: { finesse: seen, linewidth: seen ? fsr / seen : null }, buildup, Tin, sens,
     gouy: { x: gx, y: gy }, tms: { x: tms(gx), y: tms(gy) }, mode: { qx: E4 && E4.stable ? along[0] && along[0].qx : qx, qy: E4 && E4.stable ? along[0] && along[0].qy : qy, Q: E4 && E4.stable ? E4.Q : null, along, waists }, axis, match, lam0, segs: B,
   };
 }
@@ -594,8 +599,9 @@ function cavAnalyse(path, s, p, beams) {
    answer for every detuning at once: (1 - e^{i delta} T) x = b is solved in it by least
    squares, for as many detunings as a scan needs, from one set of round trips. */
 export const cavSolved = new Map();          // cavity id -> its latest steady state and scan
+export const cavNone = new Map();            // cavity id -> { trace, why }: a run that found nothing to solve there ('many': the light splits into more beams than a run follows; 'faint': too little gets in)
 export const cavRunCache = new WeakMap();    // trace -> solved loops, so the twin and screen runs reuse them
-const cavC = { mul: (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], conj: a => [a[0], -a[1]], abs2: a => a[0] * a[0] + a[1] * a[1] };
+export const cavC = { mul: (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], conj: a => [a[0], -a[1]], abs2: a => a[0] * a[0] + a[1] * a[1] };
 export function cavWeights(F) {
   if (F.ax) return null;
   const Q = qdht(F.re.length), V = Q.S / (2 * Math.PI * F.R), w = new Float64Array(Q.N);
@@ -699,7 +705,7 @@ function cavShift(G, m) {
   return out;
 }
 /* v -= c q, in place (v's own arrays: v is always a fresh round trip's output) */
-function cavSubInPlace(v, c, q) {
+export function cavSubInPlace(v, c, q) {
   for (const [kr, ki] of (v.ax ? fieldComps(v) : [['re', 'im']])) {
     const R = v[kr], I = v[ki], a = q[kr], b = q[ki];
     for (let i = 0; i < R.length; i++) { R[i] -= c[0] * a[i] - c[1] * b[i]; I[i] -= c[0] * b[i] + c[1] * a[i]; }
@@ -723,32 +729,41 @@ function* cavRoundTrip(ctx, F) {
   const g = ctx.gamma ? [ctx.gamma[0] * (ctx.norm || 1), ctx.gamma[1] * (ctx.norm || 1)] : ctx.norm && ctx.norm !== 1 ? [ctx.norm, 0] : null;
   return g ? cavLin(cur, [[g, cur]]) : cur;
 }
-/* Least squares for (Ibar - z Hbar) y = beta e1, small and complex, by Givens rotations */
+/* Least squares for (Ibar - z Hbar) y = beta e1, small and complex, by Givens rotations
+   (in flat arrays, real and imaginary apart: a scan asks for it thousands of times) */
+let cavLSbuf = null;
 export function cavLS(H, m, beta, z) {
-  const A = [];
-  for (let i = 0; i <= m; i++) { A.push([]); for (let j = 0; j < m; j++) { const hz = cavC.mul(z, H[i][j] || [0, 0]); A[i].push([(i === j ? 1 : 0) - hz[0], -hz[1]]); } }
-  const g = []; for (let i = 0; i <= m; i++) g.push([i === 0 ? beta : 0, 0]);
-  for (let j = 0; j < m; j++) {
-    const a = A[j][j], b = A[j + 1][j], r = Math.sqrt(cavC.abs2(a) + cavC.abs2(b));
-    if (r === 0) continue;
-    const c = [a[0] / r, -a[1] / r], s = [b[0] / r, -b[1] / r];         // rotation rows: [c s; -conj(s) conj(c)]
-    for (let k = j; k < m; k++) {
-      const u = A[j][k], v = A[j + 1][k];
-      A[j][k] = [cavC.mul(c, u)[0] + cavC.mul(s, v)[0], cavC.mul(c, u)[1] + cavC.mul(s, v)[1]];
-      const cs = cavC.conj(s), cc = cavC.conj(c);
-      A[j + 1][k] = [-cavC.mul(cs, u)[0] + cavC.mul(cc, v)[0], -cavC.mul(cs, u)[1] + cavC.mul(cc, v)[1]];
+  const n = (m + 1) * m;
+  if (!cavLSbuf || cavLSbuf.n < n) cavLSbuf = { n, Ar: new Float64Array(n), Ai: new Float64Array(n), gr: new Float64Array(m + 1), gi: new Float64Array(m + 1) };
+  const { Ar, Ai, gr, gi } = cavLSbuf, zr = z[0], zi = z[1];
+  for (let i = 0; i <= m; i++) {
+    const Hi = H[i];
+    for (let j = 0; j < m; j++) {
+      const h = Hi && Hi[j], hr = h ? h[0] : 0, hi = h ? h[1] : 0, q = i * m + j;
+      Ar[q] = (i === j ? 1 : 0) - (zr * hr - zi * hi); Ai[q] = -(zr * hi + zi * hr);
     }
-    const u = g[j], v = g[j + 1];
-    g[j] = [cavC.mul(c, u)[0] + cavC.mul(s, v)[0], cavC.mul(c, u)[1] + cavC.mul(s, v)[1]];
-    const cs = cavC.conj(s), cc = cavC.conj(c);
-    g[j + 1] = [-cavC.mul(cs, u)[0] + cavC.mul(cc, v)[0], -cavC.mul(cs, u)[1] + cavC.mul(cc, v)[1]];
+    gr[i] = i === 0 ? beta : 0; gi[i] = 0;
   }
-  const y = new Array(m).fill(null).map(() => [0, 0]);
+  for (let j = 0; j < m; j++) {
+    const p = j * m + j, q = (j + 1) * m + j, ar = Ar[p], ai = Ai[p], br = Ar[q], bi = Ai[q], r = Math.sqrt(ar * ar + ai * ai + br * br + bi * bi);
+    if (r === 0) continue;
+    // rotation rows: [c s; -conj(s) conj(c)], c = conj(a)/r, s = conj(b)/r
+    const cr = ar / r, ci = -ai / r, sr = br / r, si = -bi / r;
+    for (let k = j; k < m; k++) {
+      const u = j * m + k, v = (j + 1) * m + k, ur = Ar[u], ui = Ai[u], vr = Ar[v], vi = Ai[v];
+      Ar[u] = cr * ur - ci * ui + sr * vr - si * vi; Ai[u] = cr * ui + ci * ur + sr * vi + si * vr;
+      Ar[v] = -(sr * ur + si * ui) + (cr * vr + ci * vi); Ai[v] = -(sr * ui - si * ur) + (cr * vi - ci * vr);
+    }
+    const ur = gr[j], ui = gi[j], vr = gr[j + 1], vi = gi[j + 1];
+    gr[j] = cr * ur - ci * ui + sr * vr - si * vi; gi[j] = cr * ui + ci * ur + sr * vi + si * vr;
+    gr[j + 1] = -(sr * ur + si * ui) + (cr * vr + ci * vi); gi[j + 1] = -(sr * ui - si * ur) + (cr * vi - ci * vr);
+  }
+  const y = new Array(m);
   for (let i = m - 1; i >= 0; i--) {
-    let t = [g[i][0], g[i][1]];
-    for (let k = i + 1; k < m; k++) { const p = cavC.mul(A[i][k], y[k]); t = [t[0] - p[0], t[1] - p[1]]; }
-    const d = A[i][i], dd = cavC.abs2(d) || 1e-300;
-    y[i] = [(t[0] * d[0] + t[1] * d[1]) / dd, (t[1] * d[0] - t[0] * d[1]) / dd];
+    let tr = gr[i], ti = gi[i];
+    for (let k = i + 1; k < m; k++) { const q = i * m + k, pr = Ar[q], pi = Ai[q]; tr -= pr * y[k][0] - pi * y[k][1]; ti -= pr * y[k][1] + pi * y[k][0]; }
+    const q = i * m + i, dr = Ar[q], di = Ai[q], dd = dr * dr + di * di || 1e-300;
+    y[i] = [(tr * dr + ti * di) / dd, (ti * dr - tr * di) / dd];
   }
   return y;
 }
@@ -813,15 +828,43 @@ export function* cavSteady(inst, beams, b, decision0, eng) {
     if (hn < 1e-9 * beta) break;
     Q.push(cavLin(v, [[[1 / hn, 0], v]]));
   }
-  const at = cavAtOf(H, m, beta);
-  // the scan over one free spectral range, and its strongest resonance found finely
-  const nS = accN(2048, 512, 8192, 'cav'), scan = new Float64Array(nS);     // (at the bench's accuracy)
+  return { ctx, Q, H, m, beta, ...cavScan(H, m, beta, accN(2048, 512, 8192, 'cav')) };     // (at the bench's accuracy)
+}
+/* a solved loop's power over one free spectral range, in nS steps, and its strongest resonance found finely */
+function cavScan(H, m, beta, nS) {
+  const at = cavAtOf(H, m, beta), scan = new Float64Array(nS);
   let kBest = 0;
   for (let i = 0; i < nS; i++) { scan[i] = at(-Math.PI + 2 * Math.PI * i / nS).P; if (scan[i] > scan[kBest]) kBest = i; }
   let lo = -Math.PI + 2 * Math.PI * (kBest - 1) / nS, hi = -Math.PI + 2 * Math.PI * (kBest + 1) / nS;
   for (let it = 0; it < 60; it++) { const a = lo + (hi - lo) * 0.382, c = lo + (hi - lo) * 0.618; if (at(a).P > at(c).P) hi = c; else lo = a; }
   const dLock = 0.5 * (lo + hi);
-  return { ctx, Q, H, m, beta, at, scan, dLock, P0: at(0).P, Plock: at(dLock).P };
+  return { at, scan, dLock, P0: at(0).P, Plock: at(dLock).P };
+}
+/* A solved loop without the gain its light met, G in power a round trip: a gain sheet multiplies the whole field alike, so
+   the round trip without it is the one solved over sqrt(G). The cavity's own lines and modes, whatever its gain does */
+const COLD = new WeakMap();
+export function cavCold(S, G) {
+  if (!S || !(G > 0) || G === 1) return S;
+  if (COLD.has(S)) return COLD.get(S);
+  const cold = r => { if (!r.res) return r; const { H, m, beta, scan } = r.res, k = 1 / Math.sqrt(G), H0 = H.map(row => row && row.map(c => c && [c[0] * k, c[1] * k])), res = { ...r.res, H: H0, _line: null, ...cavScan(H0, m, beta, scan.length) }; return { ...r, res, delta: r.delta === r.res.dLock ? res.dLock : r.delta }; };
+  const out = { ...cold(S), others: (S.others || []).map(cold) };
+  COLD.set(S, out);
+  return out;
+}
+
+/* What a solved loop (cavSolved) holds at a detuning, in the source's own power: every launch of it (the s and p halves of
+   unpolarised light), every mode of a beam of M^2 above 1, each solve's field in its own unit (scale). centre: at the
+   laser line's centre; circ: over its line, where it has one; locked: the sum of their peaks; gain: circ at the centre
+   against the light let in */
+export function cavHolds(S, Lg, src) {
+  const all = [S, ...(S.others || [])].filter(r => r.res), k = r => r.scale ?? 1, line = all.map(r => cavLine(r.res, Lg, src));
+  const sum = f => all.reduce((a, r, i) => a + k(r) * f(r, i), 0), centreAt = (r, d) => r.res.at(d).P, lineAt = (r, i, d) => (line[i] ? line[i].avg(d) : centreAt(r, d));
+  const first = all.filter(r => !(typeof r.mode === 'number' && r.mode > 0)), of = f => first.reduce((a, r) => a + k(r) * f(r), 0);
+  return {
+    centre: sum(r => centreAt(r, r.delta)), circ: sum((r, i) => lineAt(r, i, r.delta)), locked: sum(r => r.res.Plock), broad: line.some(Boolean),
+    gain: of(r => centreAt(r, r.delta)) / of(r => r.res.beta ** 2), modes: new Set(all.map(r => (typeof r.mode === 'number' ? r.mode : 0))).size,
+    centreAt: d => sum(r => centreAt(r, d)), lineAt: d => sum((r, i) => lineAt(r, i, d)),
+  };
 }
 
 /* ---------- Cavities: their own modes (Fox and Li) ----------
@@ -942,9 +985,9 @@ export function laserState(c) {
   const G = [...count.values()].map(({ e, k, j }) => {
     const a = c.mode.along[j];
     const w = a ? Math.sqrt(a.wx * a.wy) : null;
-    return { e, k, g0: gainSmall(e, nm), used: gainAt(e, nm), Psat: e.isat > 0 && w ? e.isat * 10 * Math.PI * w * w / 2 : 0, w };
+    return { e, k, g0: gainSmall(e, nm), Psat: e.isat > 0 && w ? e.isat * 10 * Math.PI * w * w / 2 : 0, w };
   });
-  const lnPassive = c.lase ? c.lase.lnPassive : 2 * Math.log(rho0) - G.reduce((a, g) => a + g.k * Math.log(g.used), 0);
+  const lnPassive = c.lase ? c.lase.lnPassive : 2 * Math.log(c.rho0);
   const lnNet0 = lnPassive + G.reduce((a, g) => a + g.k * Math.log(g.g0), 0);
   const need = Math.exp(-lnPassive / G.reduce((a, g) => a + g.k, 0) - 0) ;   // one gain element's pass gain at threshold
   const out = { nm, G, lnPassive, lnNet0, above: lnNet0 > 0, need, sat: G.every(g => g.Psat > 0) };
@@ -1028,9 +1071,30 @@ export function laserState(c) {
     let a = Tg[Math.max(0, kb - 1)], b = Tg[Math.min(Tg.length - 1, kb + 1)];
     for (let i = 0; i < 60; i++) { const m1 = a + (b - a) * 0.382, m2 = a + (b - a) * 0.618; Pof(1 - m1) < Pof(1 - m2) ? a = m1 : b = m2; }
     const Tb = 0.5 * (a + b);
-    out.best = { e: oc.e, R: 1 - Tb, P: Pof(1 - Tb) };
+    out.best = { e: oc.e, R: 1 - Tb, P: Pof(1 - Tb), least: kb === 0 };     // (least: still rising at the least transmission tried, where nothing but the coupler takes light)
   }
   return out;
+}
+
+/* what a mirror of a cavity with gain sends out of the laser, and the most power going round in it, W; none of either below
+   threshold. Null for a mirror of no such cavity, and where the gain has no saturation to settle at */
+export function laserAt(el) {
+  for (const c of findCavities()) {
+    if (!c.surfaces.includes(el.id)) continue;
+    const L = laserState(c);
+    if (L) return !L.above ? { out: 0, circ: 0 } : L.sat ? { out: L.outs.reduce((a, o) => a + (o.e.id === el.id ? o.P : 0), 0), circ: L.P } : null;
+  }
+  return null;
+}
+/* a gain medium's gain a pass at a wavelength, as its light meets it: where its cavity lases, the steady state's own (the
+   tracer's is held a hair under it, laserState), else its small-signal gain */
+export function gainNow(el, nm) {
+  for (const c of findCavities()) {
+    if (!c.surfaces.includes(el.id)) continue;
+    const L = laserState(c), i = L && L.Gsat ? L.G.findIndex(g => g.e.id === el.id) : -1;
+    if (i >= 0 && L.G[i].g0 > 1) return Math.exp(Math.log(gainSmall(el, nm)) * Math.log(L.Gsat[i]) / Math.log(L.G[i].g0));
+  }
+  return gainAt(el, nm);
 }
 
 /* A cavity's polarisation of least loss, which is the one it lases in (RB-17). The pilot goes round with the seed's

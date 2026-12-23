@@ -1,4 +1,5 @@
 [
+  "../../shared/core/bench-place.js",
   "../../shared/core/runtime.js",
   "../../shared/core/limits.js",
   "../../shared/core/app-hooks.js",
@@ -31,6 +32,8 @@
   "../../shared/io/usage.js",
   "../../shared/io/step-reader.js",
   "../../shared/ui/dom.js",
+  "../../shared/io/cloud-save.js",
+  "../../shared/io/earlier.js",
   "ui/panel.js",
   "ui/sim.js",
   "ui/render.js",
@@ -46,6 +49,7 @@
   "ui/scripts.js",
   "ui/view3d.js",
   "../../shared/io/account.js",
+  "../../shared/io/share-links.js",
   "io/ion-account.js",
   "io/data-export.js",
   "io/share.js",

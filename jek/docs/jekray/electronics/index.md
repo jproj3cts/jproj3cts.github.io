@@ -46,7 +46,7 @@ The high-pass maps $$s \to 1/s$$. The band-pass maps $$s \to (s^2 + 1)/(b\,s)$$,
 
 ## Limits and clipping
 
-An amplifier, a TIA, a photodetector's amplifier and a lock-in's outputs have output limits, and a DAQ has its range. A signal that stays inside its limit, with three times its noise's rms to spare, passes as it is. One that reaches past it is clipped there:
+An amplifier, a TIA, a photodetector's amplifier, a lock-in's outputs and a [servo](/jek/docs/jekray/electronics/servo/)'s output have output limits, and a DAQ has its range. A signal that stays inside its limit, with three times its noise's rms to spare, passes as it is. One that reaches past it is clipped there:
 
 - **Tones that share a period** (all harmonics of one frequency, such as 2 kHz and 3 kHz, harmonics of 1 kHz): the waveform through one period is held at the limit, and the DC and harmonics are read from it. The block says for how much of each period it is held.
 - **Noise**, alone or with tones: the waveform is averaged over the noise at each moment, taken as Gaussian, so the DC and tones are exact. The noise that comes out is split as Bussgang's theorem splits it. The part in step with the input's noise is exact: the input's noise multiplied by the share of the time the block is not at its limit, through the period. The rest has its power exact and its spectrum taken as the input noise's shape.
@@ -126,13 +126,15 @@ $$
 
 The light is worked out *quasi-statically*: the electronics are far slower than light crossing the bench. Each drive is set at levels across its swing, the bench traced again at each, and each photodiode's power read. The power then follows the drive through time by that table: a cubic spline through the levels, seventeen to start, with a level put between two wherever the spline through the others misses one by more than a part in 1.6×10⁻⁴ of what the photodiode reads, up to 257 levels. Past that the light is said to change too fast with the drive, and is not worked out. A trace's reading can itself move in steps as the drive moves (a ray stepping on or off a diode, or the grid a beam is read on): where the levels show it, the light is followed to that step, and the photodiode says how big it is. A reading taken from the diffracted field can instead wander a little from one level to the next, the field's own numerical grain, with no steps: where two halvings of the levels in a row do not even halve the spline's largest miss, and that miss is at most 1% of the reading, the light is followed to that, and the photodiode says how much. On the page, a photodiode read from the diffracted field has each level's field worked out in the background, all the levels at once; until they are, its output and everything it feeds say they are being worked out, and show no number. A steady drive with no noise is traced at its level alone. The drive's noise moves the light by the table's slope as it is at each moment of the drive's period. Where the noise is large enough for the table to bend under it, the light is averaged over the noise as clipping is, above. With several drives, each is taken alone with the others at their mean, and their effects multiply, as they do for parts in series on one beam.
 
+A [servo](/jek/docs/jekray/electronics/servo/) wired from a photodiode round to a drive closes a loop through the light. That loop is solved in time, the bench traced again where the loop takes the drives, and the drive ends where the loop puts it.
+
 ## Limits
 
 <div class="dx-warn" markdown="1">
-- Steady state only: there are no transients, start-up or settling times.
-- Linear blocks are linear up to their limits, and clipped at them. A signal clipped whose tones share no period is not worked out.
+- Steady state only: there are no transients, start-up or settling times, except round a feedback loop through the light, which a [servo](/jek/docs/jekray/electronics/servo/) solves in time.
+- Linear blocks are linear up to their limits, and clipped at them (a servo's output range and integrator limit too, in its loop and standing alone). A signal clipped whose tones share no period is not worked out.
 - Noise through a part that is not linear is taken as Gaussian. The part of its output noise not in step with its input's noise is given the input noise's spectrum.
-- Feedback loops (a PID round a laser lock, say) are not solved.
+- A feedback loop through the electronics alone is not solved: only one through the light, closed by a servo.
 - Noise reaching one block by two paths is taken as uncorrelated.
 </div>
 
@@ -168,6 +170,7 @@ The light is worked out *quasi-statically*: the electronics are far slower than 
   <li><a class="elec" href="/jek/docs/jekray/electronics/mixer/"><b>Mixer</b><small>A product, with the noise moved by the tones.</small></a></li>
   <li><a class="elec" href="/jek/docs/jekray/electronics/summing-junction/"><b>Summing junction</b><small>Two inputs, a gain on each.</small></a></li>
   <li><a class="elec" href="/jek/docs/jekray/electronics/bias-tee/"><b>Bias tee</b><small>RF and DC into one output.</small></a></li>
+  <li><a class="elec" href="/jek/docs/jekray/electronics/servo/"><b>Servo (PID)</b><small>A PID on a drive: a feedback loop through the light, solved in time.</small></a></li>
   <li><a class="elec" href="/jek/docs/jekray/electronics/comparator/"><b>Comparator</b><small>Two levels either side of a threshold.</small></a></li>
   <li><a class="elec" href="/jek/docs/jekray/electronics/node/"><b>Node</b><small>A junction to route and fan out wires.</small></a></li>
 </ul>

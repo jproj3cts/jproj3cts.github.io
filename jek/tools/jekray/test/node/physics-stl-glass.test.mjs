@@ -10,7 +10,7 @@ const STATE = await import('../../src/state/project.js');
 const { loadProject } = await import('../../src/state/elements.js');
 const TRACE = await import('../../src/engines/trace.js');
 const { meshEncode } = await import('../../src/core/stl.js');
-const { refIndex } = await import('../../src/core/glass.js');
+const { absorbAt, refIndex } = await import('../../src/core/glass.js');
 const { detectorReading } = await import('../../src/engines/fibre-face.js');
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, (msg || '') + ' ' + a + ' vs ' + b);
@@ -33,9 +33,9 @@ test('a clear block bends a ray as a plate does: its offset t sin(θ − θ\u203
     const outs = T.rays.filter(r => r.pts[0] > 5 && r.pts[2] > 50), out = outs[0];
     assert.equal(outs.length, 2, 'a ray leaves the block (its two polarisations)');
     near(out.pts[1], want, 1e-6, 'the offset, flip ' + flip); near(out.pts[3], want, 1e-6, 'and parallel');
-    // its two faces' Fresnel losses, an unpolarised ray: the average of s and p through both
+    // its two faces' Fresnel losses, an unpolarised ray: the average of s and p through both; and its glass's absorption over 20 mm / cos θ′
     const ct = Math.cos(th), cr = Math.cos(tr), rs = ((ct - n * cr) / (ct + n * cr)) ** 2, rp = ((cr - n * ct) / (cr + n * ct)) ** 2;
-    near(outs[0].w + outs[1].w, ((1 - rs) ** 2 + (1 - rp) ** 2) / 2, 1e-6, 'what gets through');
+    near(outs[0].w + outs[1].w, ((1 - rs) ** 2 + (1 - rp) ** 2) / 2 * Math.exp(-absorbAt({ glass: 'N-BK7' }, 633) * 20 / Math.cos(tr)), 1e-6, 'what gets through');
   }
 });
 
@@ -61,7 +61,8 @@ test('light inside a clear solid reflects totally at a face past the critical an
     { type: 'detector', id: 'D', name: 'D', x: 40, y: -5, angle: 180, length: 6 }]);
   const mw = detectorReading(STATE.project.elements.find(e => e.id === 'D')).mw;
   const n = refIndex({ glass: 'N-BK7' }, 633), R = ((n - 1) / (n + 1)) ** 2;
-  near(mw, (1 - R) ** 2, 1e-6, 'back 10 mm down, only the long face\u2019s two Fresnel losses: no loss at the reflections');
+  // (along x in to the short face, 10 mm across to the other, and out: 30 mm of glass)
+  near(mw, (1 - R) ** 2 * Math.exp(-absorbAt({ glass: 'N-BK7' }, 633) * 30), 1e-6, 'back 10 mm down, the long face\u2019s two Fresnel losses and the glass\u2019s own: no loss at the reflections');
   assert.ok(T.rays.some(r => r.pts.length === 8 && Math.abs(r.pts[2] + 2.5) < 1e-3), 'turned at both short faces inside');
 });
 

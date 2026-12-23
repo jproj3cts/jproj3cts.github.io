@@ -26,6 +26,9 @@ import { AREAS, areasOf, planFor } from './areas.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..'), repo = resolve(root, '../../..');
 const args = process.argv.slice(2), flag = n => args.includes(n), val = n => { const i = args.indexOf(n); return i >= 0 && !args[i + 1]?.startsWith('--') ? args[i + 1] : null; };
+// (a flag it does not know, --help say, is not a run of everything: it says so and what there is)
+const KNOWN = ['--changed', '--areas', '--full', '--list', '--run', '--no-browser', '--no-node', '--dry', '--port', '--serial', '--pages', '--live', '--console'];
+{ const odd = args.filter(a => a.startsWith('-') && !KNOWN.includes(a)); if (odd.length) { console.log('unknown: ' + odd.join(' ') + '\nflags: ' + KNOWN.join(' ') + ' (the head of test/run.mjs says what each does)'); process.exit(2); } }
 const FULL_EVERY = 5, runsFile = join(here, '.runs.json'), timesFile = join(here, '.times.json');
 // The automatic sweep samples animation frames over a fixed interval. Run it without a competing test page.
 const SOLO = ['Smoothness', 'Sweeps in layers'];
@@ -83,7 +86,7 @@ if (!failed && plan.node.length && !flag('--no-node')) {
   console.log(`\n== Node: ${plan.node.length} file(s)`);
   const r = spawn(process.execPath, ['--test', ...plan.node.map(f => join('test', 'node', f))], { cwd: rootT, stdio: ['ignore', 'pipe', 'inherit'] });
   let out = ''; r.stdout.on('data', d => { out += d; });
-  await new Promise(res => r.on('close', code => { const m = /# pass (\d+)\s+# fail (\d+)/.exec(out); console.log(m ? `Node: ${m[1]} passed, ${m[2]} failed` : out.slice(-400)); if (code) { failed = true; console.log(out.split('\n').filter(l => /^not ok/.test(l)).join('\n')); } res(); }));
+  await new Promise(res => r.on('close', code => { const m = /# pass (\d+)\s+# fail (\d+)/.exec(out); console.log(m ? `Node: ${m[1]} passed, ${m[2]} failed` : out.slice(-400)); if (code) { failed = true; console.log(out.split('\n').filter(l => /^\s*(not ok|error: )/.test(l)).join('\n')); } res(); }));
 }
 
 // the browser suite: the chosen groups, on the repository served locally
@@ -104,11 +107,13 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
     const runPage = async groups => {
       const ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), p = await ctx.newPage();
       p.on('pageerror', e => errs.push(e.message));
-      if (flag('--console')) p.on('console', m => console.log('  console: ' + m.text().slice(0, 600)));     // what the tests log, to see why one failed
+      // what the tests log, to see why one failed: all of it with --console, else the last lines of a page whose checks failed
+      const said = [], warned = [];     // (warned: what a check says of its own failure, kept however long ago it was)
+      p.on('console', m => { const t = '  console: ' + m.text().slice(0, 1500); if (flag('--console')) console.log(t); else { said.push(t); if (said.length > 40) said.shift(); if (m.type() === 'warning' && !/GPU|GL Driver|swiftshader/i.test(t)) warned.push(t); } });
       await p.goto(page + (groups ? '?groups=' + encodeURIComponent(groups.join('|')) : ''));
       try { await p.waitForFunction(() => /passed|failed|did not/.test(document.getElementById('summary').textContent), null, { timeout: 1800000 }); } catch { console.log('the browser suite did not finish in 30 minutes'); failed = true; }
       const sum = await p.textContent('#summary');
-      if (!/^all /.test(sum)) { failed = true; console.log('  ' + sum + (groups ? ' (on a page with: ' + groups.join(' | ') + ')' : '')); }
+      if (!/^all /.test(sum)) { failed = true; console.log('  ' + sum + (groups ? ' (on a page with: ' + groups.join(' | ') + ')' : '')); [...new Set([...warned.slice(-60), ...said.slice(-15)])].forEach(t => console.log(t)); }
       const tt = await p.evaluate(() => window.__tt ? { rows: window.__tt.rows.map(r => r.ok), groups: window.__tt.groups } : null);
       if (tt) { pass += tt.rows.filter(Boolean).length; fail += tt.rows.filter(x => !x).length; Object.assign(times, tt.groups); }
       bad.push(...await p.$$eval('tbody#rows tr.failed', rs => rs.map(r => r.innerText.replace(/\s+/g, ' ').slice(0, 220))));

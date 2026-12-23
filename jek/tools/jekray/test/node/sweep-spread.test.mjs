@@ -49,11 +49,13 @@ test('Sensitivity (and Monte Carlo, through the same tolSpread) moves a setting 
   assert.equal(less.lens.x, 0);
 });
 
-test('Monte Carlo samples the original design while edits and saves between frames see the live bench', async t => {
+/* every step gives the page its turn: the clock the study reads jumps on at each look */
+const slowClock = t => { let now = 0; t.mock.method(performance, 'now', () => (now += 100)); };
+
+test('Monte Carlo samples about the design as it was set, and edits and saves between its slices see the live bench', async t => {
   const B = await openBench(bench({ tol: 0.25 }));
   const { ST, EL, SS } = await engine(), O = await import('../../src/ui/optimise.js');
-  const frames = [], owner = ST.project, lens = EL.getEl('L'), screen = EL.getEl('Sc');
-  t.mock.method(globalThis, 'requestAnimationFrame', f => frames.push(f));
+  const owner = ST.project, lens = EL.getEl('L'), screen = EL.getEl('Sc');
   const trials = 32, rnd = seededRng(trials);
   // Reference each sampled setting with a separate, forced trace.
   const expected = Array.from({ length: trials }, () => {
@@ -62,32 +64,40 @@ test('Monte Carlo samples the original design while edits and saves between fram
   }).sort((a, b) => a - b);
   B.set('Lens', 'x', 0).trace();
   const nominal = SS.screenStats(screen).rms;
-  let result;
-  O.monteCarlo([[lens, 'x']], screen, 'rms', trials, 'uniform', i => {
+  slowClock(t);
+  const start = () => O.monteCarloGen([[lens, 'x']], screen, 'rms', trials, 'uniform');
+  let g = start(), turns = 0, r;
+  while (!(r = g.next()).done) {
+    turns++;
     assert.equal(ST.project, owner);
-    assert.equal(B.serialize().elements.find(e => e.id === 'L').x, i === 15 ? 0 : 3);
-    if (i === 15) {
-      assert.equal(SS.screenStats(screen).rms, nominal);
-      B.set('Lens', 'x', 3);
-    }
-  }, (samples, value) => { result = { samples, value }; });
-  while (frames.length) frames.shift()();
-  assert.deepEqual(result, { samples: expected, value: nominal });
-  assert.equal(lens.x, 3);
-  assert.equal(O.mcJob, null);
+    assert.equal(B.serialize().elements.find(e => e.id === 'L').x, 0);
+    assert.equal(SS.screenStats(screen).rms, nominal);
+    if (turns === 5) lens.name = 'Renamed';                 // (no change to the light: the study goes on, and the name stays)
+  }
+  assert.equal(turns, trials - 1);
+  assert.deepEqual(r.value, { samples: expected, nominal });
+  assert.deepEqual([lens.x, lens.name], [0, 'Renamed']);
+  // the setting changed by hand meanwhile: the study ends there, and the change stands
+  g = start(); g.next(); g.next();
+  B.set('Renamed', 'x', 3);
+  r = g.next();
+  assert.deepEqual([r.done, r.value, lens.x], [true, null, 3]);
 });
 
 test('a queued tolerance batch cannot run on a newly opened bench', async t => {
   await openBench(bench({ tol: 1 }));
   const { EL } = await engine(), O = await import('../../src/ui/optimise.js');
-  const frames = [];
-  t.mock.method(globalThis, 'requestAnimationFrame', f => frames.push(f));
-  O.monteCarlo([[EL.getEl('L'), 'x']], EL.getEl('Sc'), 'rms', 30, 'uniform', () => {}, () => assert.fail('stale study finished'));
-  frames.shift()();
-  const next = await openBench(bench({}));
+  slowClock(t);
+  const queue = [], results = [];
+  t.mock.method(globalThis, 'setTimeout', f => { queue.push(f); return 0; });
+  O.runStudy(O.monteCarloGen([[EL.getEl('L'), 'x']], EL.getEl('Sc'), 'rms', 30, 'uniform'), 'Tolerance study', 30, r => results.push(r));
+  queue.shift()();
+  assert.ok(O.studyJob && queue.length === 1, 'at work, its next slice waiting');
+  const slice = queue.shift(), next = await openBench(bench({}));
   next.set('Lens', 'x', 7);
-  frames.shift()();
-  assert.equal(O.mcJob, null);
+  slice();
+  assert.equal(O.studyJob, null);
+  assert.deepEqual(results, [null]);
   assert.equal(next.get('Lens', 'x'), 7);
 });
 
@@ -143,10 +153,10 @@ test('search batches expose only the starting settings, including when stopped e
   assert.equal(lens.x, r.value.best[0]);
   assert.equal(edits, 1);
   const kept = lens.x;
-  const unchanged = O.optimiseMany([[lens, 'x', { min: kept, max: kept }]], terms, { beforeApply: () => assert.fail('empty edit') });
+  lens.sweeps.x.min = lens.sweeps.x.max = kept;
+  const unchanged = O.optimiseMany(vars, terms, { beforeApply: () => assert.fail('empty edit') });
   assert.equal(unchanged.improved, false);
   assert.equal(lens.x, kept);
-  assert.equal(lens.sweeps.x.min, -20);
 });
 
 test('a trial with fewer splitter outputs cannot disconnect a fibre on the real bench', async () => {

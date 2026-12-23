@@ -39,7 +39,9 @@ Left on **Free run**, a trace starts at t = 0, as it always has. Set to a **Risi
 
 ### Measurements
 
-With **Measurements** on, its screen in 3D shows each channel's frequency (its slowest tone's) and its peak-to-peak swing, counting the band of tones too fast to draw and two standard deviations of its noise either side.
+Choose up to four with **Measurement 1** to **Measurement 4** in its panel: their numbers are listed under its traces, and on its screen in 3D. Choosing one switches **Measurements** on.
+
+With **Measurements** on and none chosen, both show each channel's frequency (its slowest tone's) and its peak-to-peak swing, counting the band of tones too fast to draw and two standard deviations of its noise either side.
 
 ### Coupling, bandwidth limit and averaging
 
@@ -66,7 +68,7 @@ A key's name never changes: what it sets shows by its light or on the screen. A 
 - **SAVE**: the traces as numbers (CSV, 1000 rows) or the screen as a picture (PNG), from the USB port, with a free account.
 - **DEFAULT** puts every setting back to a new scope's.
 
-The **probe compensation** output (1 kHz, 3 V) puts out a square wave from 0 V to 3 V, which can be wired anywhere on the bench. The hold, the menus, the cursor picked and what is being typed are the view's own: they are not saved with the bench and do not change the circuit. The cursors, the XY picture, the FFT and the four measurements are on its screen in 3D; its panel's trace follows its channels' settings, the trigger's source and mode.
+The **probe compensation** output (1 kHz, 3 V) puts out a square wave from 0 V to 3 V, which can be wired anywhere on the bench. The hold, the menus, the cursor picked and what is being typed are the view's own: they are not saved with the bench and do not change the circuit. The cursors, the XY picture and the FFT are on its screen in 3D; its panel lists the measurements, and its trace follows its channels' settings, the trigger's source and mode.
 
 ## Settings
 

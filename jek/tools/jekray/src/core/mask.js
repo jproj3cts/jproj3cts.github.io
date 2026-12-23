@@ -25,9 +25,9 @@ const MASK_H = {
   gauss: v => Math.exp(-v * v),
 };
 export function compileMaskExpr(src) {
-  const { js, constant } = numericExprJs(src, MASK_VARS);
+  const { js, constant, round } = numericExprJs(src, MASK_VARS);
   const f = new Function('H', '"use strict"; return function (x, y, lam) { return ' + js + '; };')(MASK_H);
-  f.constant = constant;
+  f.constant = constant; f.round = round;
   return f;
 }
 export function compileSignalFunction(body, input, returnName) {
@@ -134,7 +134,7 @@ function numericExprJs(src, vars) {
     else if (m[2] !== undefined) toks.push({ t: 'id', v: m[2] });
     else toks.push({ t: 'op', v: m[3] });
   }
-  let i = 0, varies = false;
+  let i = 0, varies = false, round = true;                 // (round: of r and lambda alone, so the same all the way round)
   const peek = () => toks[i], isOp = v => toks[i] && toks[i].t === 'op' && toks[i].v === v;
   const need = v => { if (!isOp(v)) throw new Error('expected \u201c' + v + '\u201d'); i++; };
   const ternary = () => {
@@ -191,6 +191,7 @@ function numericExprJs(src, vars) {
       }
       if (!Object.hasOwn(vars, tk.v)) throw new Error('no variable \u201c' + tk.v + '\u201d');
       if (tk.v !== 'pi' && tk.v !== 'e') varies = true;
+      if (tk.v === 'x' || tk.v === 'y' || tk.v === 'theta') round = false;
       return '(' + vars[tk.v] + ')';
     }
     if (isOp('(')) { i++; const e = ternary(); need(')'); return e; }
@@ -199,7 +200,7 @@ function numericExprJs(src, vars) {
   if (!toks.length) throw new Error('empty');
   const js = ternary();
   if (i < toks.length) throw new Error('unexpected \u201c' + toks[i].v + '\u201d');
-  return { js, constant: !varies };
+  return { js, constant: !varies, round };
 }
 const maskCache = new Map();
 /* The element's pair (amplitude, delay in waves) as one function, and any error */
@@ -217,6 +218,7 @@ export function maskFns(el) {
     // a side that is one number everywhere ('1', '0'): the number, which a footprint then never asks the formula for
     out.fn.constA = A.constant ? out.fn.amp(0, 0, 1) : null;
     out.fn.constD = D.constant ? out.fn.delay(0, 0, 1) : null;
+    out.fn.round = () => A.round && D.round;
   } catch (e) {
     out = { fn: () => [1, 0], err: e.message };
   }
@@ -274,15 +276,17 @@ export function maskFootprint(fn, u, v, du, dv, lam, radial) {
   fpRelOf(A0, d0, 0, 0);                           // the centre, whose pair is already in hand
   const t0r = fpRelR, t0i = fpRelI, tol = 0.05 * (1 + Math.hypot(t0r, t0i));
   const off = (a, b) => { fpRel(a, b); return Math.hypot(fpRelR - t0r, fpRelI - t0i) > tol; };
-  if (!(off(0.5 * du, 0) || off(-0.5 * du, 0) || (!radial && (off(0, 0.5 * dv) || off(0, -0.5 * dv))))) return null;
+  // (across a ring, inside it too, at uneven places: detail finer than the sample can come round to the centre's value at its ends)
+  if (!(off(0.5 * du, 0) || off(-0.5 * du, 0) || (radial && [0.31, -0.31, 0.19, -0.19, 0.07, -0.07].some(f => off(f * du, 0))) || (!radial && (off(0, 0.5 * dv) || off(0, -0.5 * dv))))) return null;
   if (!radial && fpCD === null) fpHuv = (fpWrap(fpD(e, e) - d0) - fpWrap(fpD(e, -e) - d0) - fpWrap(fpD(-e, e) - d0) + fpWrap(fpD(-e, -e) - d0)) / (4 * e * e);
-  const K = radial ? 64 : 8;          // a ring is one-dimensional, so it can afford a finer average
+  const K = radial ? 64 : 55;
   let sr = 0, si = 0, sp = 0, n = 0;
-  for (let a = 0; a < K; a++) for (let b = 0; b < (radial ? 1 : K); b++) {
-    // across a ring, sample at equal areas; across a square, evenly
-    const fa = (a + 0.5) / K;
+  for (let a = 0; a < K; a++) {
+    // across a ring, sample at equal areas; across a square, on a Fibonacci lattice, whose 55 points stand at 55 places
+    // each way, so an edge along either side is placed to a 55th of the sample (8 by 8 points place it to an eighth)
+    const fa = (a + 0.5) / K, fb = fa * 21 % 1;
     const du1 = radial ? Math.sqrt(Math.max(0, (u - 0.5 * du) ** 2 + fa * ((u + 0.5 * du) ** 2 - (u - 0.5 * du) ** 2))) - u : (fa - 0.5) * du;
-    fpRel(du1, radial ? 0 : ((b + 0.5) / K - 0.5) * dv);
+    fpRel(du1, radial ? 0 : (fb - 0.5) * dv);
     sr += fpRelR; si += fpRelI; sp += fpRelR * fpRelR + fpRelI * fpRelI; n++;
   }
   // back onto the centre's own phase: the mean relative to the smooth model, times e^{-2 pi i d0}
@@ -456,18 +460,28 @@ export function maskJumps(fn, u0, v0, du, dv, lam) {
   }
   return false;
 }
-/* Is a mask round about where the beam crosses it? Sampled on rings round the hit point. */
-export function popMaskRound(ev) {
+/* Is a mask round about where the beam crosses it? By its formula, which must be one of r and lambda alone, or, for a
+   table of samples, by every sample being the same (fn.round, asked at the light's wavelength): readings at a few points
+   miss whatever lies between them. And the beam must cross it at its middle. */
+export function popMaskRound(ev, lam) {
+  const fn = ev.surf.maskFn;
   if (Math.abs(ev.cth - 1) > 1e-9) return false;
-  const fn = ev.surf.maskFn, R = ev.semi, c = ev.ly, lam = 1e-3;
-  for (const f of [0.05, 0.2, 0.45, 0.9]) {
-    const rr = f * R, ref = fn(c + rr, 0, lam);
-    for (let k = 1; k < 12; k++) {
-      const th = k * Math.PI / 6, v = fn(c + rr * Math.cos(th), rr * Math.sin(th), lam);
-      if (Math.abs(v[0] - ref[0]) > 1e-9 * (1 + Math.abs(ref[0])) || Math.abs(v[1] - ref[1]) > 1e-9 * (1 + Math.abs(ref[1]))) return false;
-    }
+  if (fn.constA != null && fn.constD != null) return true;
+  return Math.abs(ev.ly) < 1e-9 * Math.max(1, ev.semi) && !!fn.round && fn.round(lam);
+}
+/* The openings of a mask that is dark away from the beam's middle, along a line through where the beam's ray crosses it
+   (du, dv: as far as the beam reaches): [the narrowest, how far they reach from the ray], or null where light passes at
+   the line's ends too, or nowhere on it. */
+export function maskOpenings(fn, u0, v0, du, dv, lam) {
+  const L = Math.hypot(du, dv), n = 4096, A = i => { const f = i / n * 2 - 1; return Math.abs(fn.amp ? fn.amp(u0 + f * du, v0 + f * dv, lam) : fn(u0 + f * du, v0 + f * dv, lam)[0]); };
+  if (fn.constA != null || A(0) > 0 || A(n) > 0) return null;
+  let from = -1, feat = Infinity, ext = 0;
+  for (let i = 1; i <= n; i++) {
+    const on = A(i) > 0;
+    if (on && from < 0) from = i;
+    else if (!on && from >= 0) { feat = Math.min(feat, i - from); ext = Math.max(ext, Math.abs(2 * from - n), Math.abs(2 * i - n)); from = -1; }
   }
-  return true;
+  return ext > 0 ? [feat * 2 * L / n, ext * L / n] : null;
 }
 export const MASK_PRESETS = [
   ['clear', 'Clear', '1', '0'],
@@ -514,6 +528,8 @@ export function stopBlades(el) {
   else { add(-b, o - a); add(o + a, b); }
   return out;
 }
+/* how far a stop's plate reaches from its middle: half its outer size, or, a beam block, to the far edge of its disc */
+export const stopReach = el => el.shape === 'disc' ? Math.abs(el.offset) + el.aperture / 2 : el.outer / 2;
 /* Signed distance to a stop's edge at (u along it, v out of the plane): positive where
    light gets through. The plate itself is a disc of the outer size. */
 export function stopMargin(el) {
@@ -553,6 +569,21 @@ export function lensEdges(el, surfs) {
   return segs;
 }
 
+/* Faces of a lens that cross, so that the glass between them has less than no thickness somewhere: [the first of the two
+   (from 0), the least thickness, mm], or null. Its surfaces as elementSurfaces gives them. Two at one vertex (a gap of 0)
+   are a face in pieces, one set in the other (holes, clear radii of their own), or crossed when both reach all of it. */
+export function facesCross(el, surfs) {
+  if (el.type !== 'lens') return null;
+  for (let i = 0; i + 1 < surfs.length; i++) {
+    const a = surfs[i], b = surfs[i + 1], m = el.materials[Math.min(i, el.materials.length - 1)];
+    if (!m || m.glass === 'AIR' || (el.gaps[i] === 0 && (a.semi !== b.semi || (a.hole || 0) !== (b.hole || 0)))) continue;
+    const lo = Math.max(a.hole || 0, b.hole || 0), hi = Math.min(a.semi, b.semi), at = (s, y) => s.z + sagFn(s, y);
+    let e = Math.min(...[1, -1].map(q => at(b, q * b.semi) - at(a, q * a.semi)).filter(isFinite));
+    for (let k = -32; k <= 32; k++) { const y = hi * k / 32, t = Math.abs(y) < lo ? NaN : at(b, y) - at(a, y); if (t < e) e = t; }
+    if (e < -1e-9 && isFinite(e)) return [i, e];
+  }
+  return null;
+}
 export function frame(el) {
   const a = el.angle * deg;
   return { ox: el.x, oy: el.y, c: Math.cos(a), s: Math.sin(a) };

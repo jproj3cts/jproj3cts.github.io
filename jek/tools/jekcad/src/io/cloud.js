@@ -1,162 +1,85 @@
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
-import { designPro, needsShown } from '../../../shared/ui/pro.js';
+import { designPro, designWhy, needsShown } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { h } from '../../../shared/ui/dom.js';
 import { app, emit, fileText, setStatus, toast } from '../ui/app.js';
-import { openDocData, scheduleSave } from './files.js';
-import { API_BASE, account, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
+import { keepWorkNow, openDocData, saveFile, savedLink, scheduleSave } from './files.js';
+import { API_BASE, account, accountKnown, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { cadSignIn } from './cad-account.js';
+import { placeNow } from '../../../shared/core/bench-place.js';
+import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
 
-let cloud = null, cloudOpening = false;
+export let cloud = null, cloudOpening = false;       // the cloud document this one is linked to, and while one is being opened
+const setCloud = v => { cloud = v; }, setCloudOpening = v => { cloudOpening = v; };
 
 /* ==========================================================================
    Cloud documents, as JEKion's benches: the same accounts, workspaces and API, so a person's JEKsuite holds every
    app's work, each marked with its app (the API keeps a bench's tool from its content: a .jekcad is JEKcad's for good).
    A bench opened from, or saved to, the cloud stays linked to it: `cloud` holds its id, workspace and the version
    this copy is based on. Edits save themselves at most every 30 seconds and when the page is hidden; Save to cloud
-   also keeps a version in its history. A save based on an older version than the cloud's is refused by the API
-   (409), and the person chooses what to keep. Whoever has a bench open to edit holds its lease, renewed every
-   minute; opening one someone else is editing shows who, to take over or work on a copy. Offline, the bench stays
+   also keeps a version in its history. When and how it is saved, what happens when the cloud has moved on, and the
+   editing lease are io/cloud-save.js, the same for every app (JEKray's folder). Offline, it stays
    in this browser's autosave and goes up when the connection returns: the link is kept with the autosave.
    ========================================================================== */
-const CLOUD_KEY = 'jek-cad-cloud-link', CLOUD_EVERY = 30000, CLOUD_RETRY = 60000, LEASE_EVERY = 60000;
+const CLOUD_KEY = 'jek-cad-cloud-link';
 const OTHER_APPS = { jekray: ['/jek/tools/jekray.html', 'JEKray'], jekion: ['/jek/tools/jekion.html', 'JEKion'], jekfilm: ['/jek/tools/jekfilm.html', 'the Coating designer'] };
-let cloudTimer = null, cloudBusy = false, cloudAgain = false;
-export const lease = { held: false, editing: null, timer: null };
 const jsonBody = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 export const cloudOn = () => accountsOn() && !!account;
-export const whenAgo = t => {
-  const d = new Date(t), s = (Date.now() - t) / 1000;
-  if (s < 60) return 'just now';
-  if (s < 3600) return Math.floor(s / 60) + ' min ago';
-  const hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  return new Date().toDateString() === d.toDateString() ? 'today ' + hm : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) + ' ' + hm;
-};
-/* ---------- the link to the cloud, kept with the autosave ---------- */
+/* the Part Studio and its link kept together, in the autosave (io/earlier.js); the link beside it too, for a page from before */
 function cloudKeep() {
   if (TEST_MODE || EMBED) return;
+  keepWorkNow();
   try { if (cloud) localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud)); else localStorage.removeItem(CLOUD_KEY); } catch (err) { /* no store */ }
   // JEKsuite is told, in the store the apps share, that this one is a part studio: an API from before JEKcad marks it
   // JEKray's, and JEKsuite goes by this note (as it goes by a bench's content) where the mark is behind
   try { if (cloud && cloud.id) { const k = 'jeksuite-tools', m = JSON.parse(localStorage.getItem(k)) || {}; if (m[cloud.id] !== 'jekcad') { m[cloud.id] = 'jekcad'; localStorage.setItem(k, JSON.stringify(m)); } } } catch (err) { /* no store */ }
 }
+/* the link the autosave carries. (One from before it did is not known to be this Part Studio's: every tab kept its own there) */
 export function cloudRestore() {
   if (TEST_MODE || EMBED) return;
-  try { const l = JSON.parse(localStorage.getItem(CLOUD_KEY) || 'null'); if (l && l.id) cloud = l; } catch (err) { cloud = null; }
+  const l = savedLink();
+  if (l && l.id) { delete l.newer; setCloud(l); }
 }
-export function cloudLink(link) {
-  if (cloud && (!link || link.id !== cloud.id)) leaseStop(cloud);
-  cloud = link; clearTimeout(cloudTimer);
-  cloudKeep(); cloudSay(link ? 'Saved to the cloud' : '');
-  cloudGates();
-  leaseStart();
-}
-function cloudSay(text) { setStatus(cloud ? text : 'Autosaved in this browser'); }
+function setName(name) { app.file.name = name; document.getElementById('docName').value = name; }
 const cloudContent = () => fileText();
-/* ---------- the editing lease ---------- */
-async function leaseStart() {
-  clearTimeout(lease.timer); lease.timer = null;
-  Object.assign(lease, { held: false, editing: null });
-  if (!cloud || !cloudOn() || TEST_MODE) return;
-  await leaseRenew();
+export const saver = cloudSaver({
+  thing: 'Part Studio', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
+  setLink: link => { setCloud(link); cloudKeep(); cloudSay(link ? link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud' : ''); cloudGates(); },
+  content: cloudContent, name: () => app.file.name, setName, keep: cloudKeep, say: text => cloudSay(text), toast,
+  open: (id, still) => cloudOpen(id, undefined, still), stay: () => stayAsSeen(), forget: () => undoFromHere(),
+  unlink: () => { toast('That Part Studio is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
+  ask: (head, words, answers) => cloudConflict(words, answers),
+  unask: () => document.getElementById('cloudConflict').close(),
+  lease: (was, take) => { if (lease.editing && !lease.held && !was && !take) lockAsk(); },
+  askLock: () => lockAsk(),
+  saved: (link, opts) => { if (!link.dirty) markSaved(); if (opts.keepalive) link.thumbOld = true; else if (!opts.same) cloudThumb(link, opts.checkpoint); }, picture: link => cloudThumb(link, true),
+  kept: (link, v) => toast('Saved. The one it was saved over is version ' + v + ' in this Part Studio\u2019s history', false, { label: 'Open that version', fn: () => openCloudBench(link.id, v) }),
+  refused: (err, opts) => { if (!opts.quiet) toast('Saving to the cloud needs JEKrayPro: subscribe from the account menu. This Part Studio is still kept in this browser.', true); },
+  signedOut: () => { setAccount(null); fillAccount(); },
+  release: (link, tab) => { fetch(API_BASE + '/v1/benches/' + link.id + '/lease?tab=' + tab, { method: 'DELETE', credentials: 'include', keepalive: true }).catch(() => {}); },
+});
+const lease = saver.lease, markSaved = () => { app.unsaved = false; emit('saved'); };
+export const cloudPush = opts => saver.push(opts);
+export const cloudChanged = () => { if (!cloudOpening) saver.edited(); };          // (opening replaces the Part Studio: not an edit of the old link)
+export function cloudLink(link) {
+  if (cloud && (!link || link.id !== cloud.id)) saver.leaseStop(cloud);
+  saver.relink(link ? saver.linked(link) : null);
+  if (link) markSaved();                            // (as it is in the cloud: the first save, a copy, a fork)
 }
-async function leaseRenew(take) {
-  const link = cloud;
-  if (!link || !cloudOn()) return;
-  let r;
-  try { r = await api('/v1/benches/' + link.id + '/lease', Object.assign({ method: 'POST' }, jsonBody(take ? { take: true } : {}))); }
-  catch (err) {
-    if (cloud !== link) return;
-    if (err.status === 404) { cloudSay(''); toast('That Part Studio is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); return; }
-    if (err.status === 401) { setAccount(null); fillAccount(); return; }
-  } finally {
-    if (cloud === link) { clearTimeout(lease.timer); lease.timer = setTimeout(() => leaseRenew(), LEASE_EVERY); }
-  }
-  if (!r || cloud !== link) return;
-  const was = lease.held;
-  lease.held = r.held; lease.editing = r.editing && r.editing.id !== (account && account.user.id) ? r.editing : null;
-  // the cloud moved on (someone took over and saved, or another tab did): follow it when nothing here would be lost
-  if (r.version > link.version) {
-    if (!link.dirty) { try { await cloudOpen(link.id); toast((r.updated_by ? r.updated_by.name : 'Someone') + ' saved a newer version of this Part Studio: it is shown now'); } catch (err) { /* the next renewal tries again */ } return; }
-    else if (was && !r.held) toast((r.updated_by ? r.updated_by.name : 'Someone') + ' took over this Part Studio and saved it. Your changes here are not in the cloud: take it back, or work on a copy.', true);
-  }
-  if (!r.held && lease.editing) { cloudSay('Not saved: ' + lease.editing.name + ' is editing'); if (!was && !take) lockAsk(); }
-  else if (was !== r.held && r.held) cloudSay(link.dirty ? 'Saving to the cloud…' : 'Saved to the cloud');
-}
-function leaseStop(link) {
-  clearTimeout(lease.timer); lease.timer = null;
-  if (!link || !cloudOn() || TEST_MODE || !lease.held) return;
-  lease.held = false;
-  fetch(API_BASE + '/v1/benches/' + link.id + '/lease', { method: 'DELETE', credentials: 'include', keepalive: true }).catch(() => {});
-}
+function cloudSay(text) { setStatus(cloud ? text : hereSays(app.file.name)); }
 /* someone else is editing the bench just opened: look, take over, or work on a copy */
 function lockAsk() {
   const dlg = document.getElementById('cloudLockDialog'), e = lease.editing, link = cloud;
   if (!dlg || !e || dlg.open) return;
-  document.getElementById('cloudLockText').textContent = e.name + ' has “' + link.name + '” open to edit. You can look at it (changes you make stay in this browser), take over (their unsaved changes stay with them), or carry on in a copy of your own.';
+  document.getElementById('cloudLockText').textContent = e.name + ' has “' + link.name + '” open to edit. You can look at it (changes you make stay in this browser), take over (what you have here is saved over theirs, which stays in its history), or carry on in a copy of your own.';
   const done = () => dlg.close();
   document.getElementById('clLook').onclick = done;
-  document.getElementById('clTake').onclick = async () => { done(); await leaseRenew(true); if (lease.held) { toast('Taken over: this Part Studio saves from here now'); if (link.dirty) cloudPush({ checkpoint: true }); } };
+  document.getElementById('clTake').onclick = () => { done(); saver.takeOver(); };
   document.getElementById('clCopy').onclick = async () => { done(); await keepAsCopy(link, ' (my copy)'); };
   dlg.showModal();
 }
 /* ---------- saving ---------- */
-export function cloudChanged() {
-  if (!cloud || cloudOpening) return;          // opening replaces the bench: not an edit of the old link
-  if (!cloud.dirty) { cloud.dirty = true; cloudKeep(); }
-  if (!cloudOn()) return;
-  clearTimeout(cloudTimer);
-  cloudTimer = setTimeout(() => cloudPush(), CLOUD_EVERY);
-}
-export async function cloudPush(opts = {}) {
-  if (!cloud || !cloudOn()) return false;
-  if (lease.editing && !lease.held && !opts.over) { cloudSay('Not saved: ' + lease.editing.name + ' is editing'); return false; }
-  if (cloudBusy) { cloudAgain = true; return false; }
-  clearTimeout(cloudTimer);
-  cloudBusy = true; cloudAgain = false;
-  const link = cloud, content = cloudContent();
-  if (!opts.keepalive) cloudSay('Saving to the cloud…');
-  try {
-    const out = await api('/v1/benches/' + link.id, {
-      method: 'PUT', keepalive: !!opts.keepalive && content.length < 60000,
-      headers: { 'Content-Type': 'application/json', 'If-Match': '"' + (opts.over || link.version) + '"' },
-      body: JSON.stringify({ content, name: app.file.name, checkpoint: !!opts.checkpoint }),
-    });
-    if (cloud !== link) return false;                       // another bench was opened meanwhile
-    link.version = out.version; link.dirty = cloudAgain; link.name = out.name;
-    if (!link.dirty) (app.unsaved = false, emit('saved'));
-    cloudKeep();
-    cloudSay('Saved to the cloud ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
-    if (!opts.keepalive) cloudThumb(link, opts.checkpoint);
-    return true;
-  } catch (err) {
-    if (cloud !== link) return false;
-    if (err.status === 409) {
-      // the same bench as here (saved as the page closed, before its new version was noted): no clash, a newer number
-      try {
-        const head = await api('/v1/benches/' + link.id), same = (x, y) => { const a = JSON.parse(x), b = JSON.parse(y); return JSON.stringify(a) === JSON.stringify(b); };
-        if (cloud === link && same(head.content, cloudContent())) { link.version = head.version; link.dirty = false; cloudKeep(); cloudSay('Saved to the cloud'); return true; }
-      } catch (e2) { /* fall through to asking */ }
-      if (cloud !== link) return false;
-      cloudSay('Not saved: changed somewhere else'); cloudConflict(err.version, err.updated_by, err.updated_at);
-    }
-    else if (err.status === 423) {
-      lease.held = false; lease.editing = err.editing || lease.editing;
-      cloudSay('Not saved: ' + (lease.editing ? lease.editing.name : 'someone') + ' is editing');
-      if (!opts.quiet && !opts.keepalive) lockAsk();
-    }
-    else if (err.status === 402) { cloudSay('Not saved to the cloud: that needs JEKrayPro'); if (!opts.quiet) toast('Saving to the cloud needs JEKrayPro: subscribe from the account menu in JEKray. This bench is still kept in this browser.', true); }
-    else if (err.status === 401) { cloudSay('Not saved: signed out'); setAccount(null); fillAccount(); }
-    else if (err.status === 404) { cloudSay(''); toast('That Part Studio is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); }
-    else if (err.status) { cloudSay('Not saved to the cloud: ' + err.message); }
-    else { cloudSay('Offline: will save to the cloud when back'); clearTimeout(cloudTimer); cloudTimer = setTimeout(() => cloudPush({ quiet: true }), CLOUD_RETRY); }
-    return false;
-  } finally {
-    cloudBusy = false;
-    if (cloudAgain && cloud) { cloudAgain = false; clearTimeout(cloudTimer); cloudTimer = setTimeout(() => cloudPush(), 2000); }
-  }
-}
 export const personalWs = () => account && (account.workspaces.find(w => w.kind === 'personal') || account.workspaces[0]);
 const placeName = w => (w.kind === 'personal' ? 'My benches' : w.name);
 /* the workspaces a bench can be saved to: the person's own, and a team they edit in with a plan */
@@ -165,9 +88,12 @@ const newPlaces = () => (account ? account.workspaces : []).filter(w => w.kind =
 async function cloudSave() {
   if (!cloudOn()) { cadSignIn('cloud', 'save this Part Studio to the cloud'); return; }
   if (!designPro('save to the cloud')) return;
-  if (cloud) { if (await cloudPush({ checkpoint: true })) toast('Saved to the cloud, and kept in its history'); return; }
-  newCloudBench(personalWs().id);
+  if (cloud) { if ((await cloudPush({ checkpoint: true })) === true) toast('Saved to the cloud, and kept in its history'); return; }
+  newCloudBench(savePlace(newPlaces()));
 }
+/* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
+export const savesToCloud = () => cloudOn() && !designWhy('save to the cloud');
+export const saveBench = () => barSave({ settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
 /* the bench put in the cloud, in My benches or in a team: asked where it goes and its name */
 export function newCloudBench(ws) {
   if (!cloudOn()) return;
@@ -192,12 +118,11 @@ export function newCloudBench(ws) {
     const wsId = where.value, nm = name.value.trim() || 'Part Studio 1';
     go.disabled = true;
     try {
-      app.file.name = nm; document.getElementById('docName').value = nm; scheduleSave();
+      setName(nm); scheduleSave();
       const b = await api('/v1/workspaces/' + wsId + '/benches', Object.assign({ method: 'POST' }, jsonBody({ name: nm, content: cloudContent() })));
       dlg.close();
       const w = places.find(x => x.id === wsId);
       cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
-      (app.unsaved = false, emit('saved'));
       cloudThumb(cloud, true);
       track('save', 'cad-cloud');
       toast('Saved to the cloud: “' + b.name + '” is in ' + placeName(w) + ', and saves there as you work');
@@ -213,8 +138,9 @@ export function newCloudBench(ws) {
 async function keepAsCopy(link, suffix) {
   try {
     const b = await api('/v1/workspaces/' + link.ws + '/benches', Object.assign({ method: 'POST' }, jsonBody({ name: app.file.name + suffix, content: cloudContent() })));
-    app.file.name = b.name; document.getElementById('docName').value = b.name;
+    setName(b.name);
     cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
+    cloudThumb(cloud, true);
     toast('Kept yours as “' + b.name + '”');
   } catch (err) { toast(err.message, true); }
 }
@@ -225,11 +151,12 @@ async function cloudFork() {
   const name = (prompt('Name of the fork', (cloud.name || app.file.name) + ' (fork)') || '').trim();
   if (!name) return;
   try {
-    if (cloud.dirty) await cloudPush({ quiet: true });
+    if (cloud.dirty && !(await cloudPush({ quiet: true }))) return;            // (not saved: the fork would be of an older one; what is wrong has been said)
     const f = await api('/v1/benches/' + cloud.id + '/fork', Object.assign({ method: 'POST' }, jsonBody({ name })));
-    app.file.name = f.name; document.getElementById('docName').value = f.name; scheduleSave();
+    setName(f.name); scheduleSave();
     cloudLink({ id: f.id, ws: f.workspace_id, version: f.version, name: f.name, dirty: false });
     track('save', 'cad-fork');
+    cloudThumb(cloud, true);
     toast('Forked: you are now working on “' + f.name + '”');
   } catch (err) { toast('Could not fork: ' + err.message, true); }
 }
@@ -251,16 +178,20 @@ function benchThumb() {
   });
 }
 async function cloudThumb(link, force) {
-  if (!link || TEST_MODE || (!force && Date.now() - (link.thumbAt || 0) < THUMB_EVERY)) return;
+  if (!link || TEST_MODE) return;
+  link.thumbOld = true;                    // (until this one is there: sent as the page is looked away from, io/cloud-save.js)
+  if (!force && Date.now() - (link.thumbAt || 0) < THUMB_EVERY) return;
   link.thumbAt = Date.now();
   const blob = await benchThumb();
   if (!blob || cloud !== link) return;
-  try { await api('/v1/benches/' + link.id + '/thumb', { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob }); }
+  try { await api('/v1/benches/' + link.id + '/thumb', { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob }); link.thumbOld = false; }
   catch (err) { link.thumbAt = 0; }
 }
 /* ---------- opening ---------- */
-async function cloudOpen(id, version) {
+/* still: asked once it has come, before it takes the place of the one here (io/cloud-save.js). True when it did */
+async function cloudOpen(id, version, still) {
   const b = await api('/v1/benches/' + id + (version ? '/versions/' + version : ''));
+  if (still && !still()) return false;
   const meta = version ? await api('/v1/benches/' + id) : b;
   // its content decides: a part studio saved by an API from before JEKcad is marked JEKray's, and opens here all the same;
   // anything else goes to its app (a coating by its content too)
@@ -270,29 +201,37 @@ async function cloudOpen(id, version) {
     const tool = fmt === 'jekfilm' || fmt === 'jekion' ? fmt : OTHER_APPS[meta.tool] ? meta.tool : 'jekray', [url, nm] = OTHER_APPS[tool], w = window.open(url + '#cloud=' + id + (version ? '@' + version : ''), tool);
     if (w) w.focus(); toast('“' + meta.name + '” is a ' + nm + ' ' + (tool === 'jekfilm' ? 'coating' : 'bench') + ': opened in ' + nm); return;
   }
-  cloudOpening = true;
-  try { if (!openDocData(JSON.parse(b.content), '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud')) return; }
-  finally { cloudOpening = false; }
+  // (its name is the cloud's, whatever the content was called when it was saved: renamed or forked in JEKsuite since)
+  if (!version) setCloudOpening(true);
+  try { if (!openDocData(Object.assign(JSON.parse(b.content), meta.name ? { name: version ? versionName(meta.name, version) : meta.name } : {}), '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud', { stay: !!still })) return; }
+  finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
-  if (version) { cloudLink(null); toast('Version ' + version + ' of “' + meta.name + '” opened as a copy: Save to cloud puts it in the cloud as a bench of its own'); }
-  else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); (app.unsaved = false, emit('saved')); }
+  if (version) { cloudLink(null); toast(openedOld(meta.name, version, 'Part Studio'), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id) }); }
+  else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); }
+  return true;
 }
+/* a newer version taken up: what is selected stays (the view and the tab: openDocData), and nothing is left to undo behind it */
+function stayAsSeen() { const sel = app.sel, picked = app.picked; return () => { app.sel = sel; app.picked = picked && app.doc.features.some(f => f.id === picked) ? picked : null; emit('sel'); }; }
+function undoFromHere() { app.history.length = 0; app.future.length = 0; emit('history'); }
 /* a cloud bench by its id (#cloud=<id>, or #cloud=<id>@<version> for a copy of a version) */
 export async function openCloudBench(id, version) {
   if (!accountsOn()) return;
-  try { if (cloud && cloud.dirty && cloud.id !== id) await cloudPush({ quiet: true }); await cloudOpen(id, version); }
+  // that very one is here, with changes not in the cloud yet: they go up (or the person is asked), and it stays
+  if (!version && cloud && cloud.id === id && cloud.dirty) { cloudPush({ checkpoint: true, quiet: true }); return; }
+  const again = !version && !!cloud && cloud.id === id;
+  try { await cloudOpen(id, version); if (again) undoFromHere(); }
   catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That Part Studio is not available to you' : err.message, true); }
 }
-/* the conflict: someone saved this Part Studio elsewhere since this copy was opened */
-function cloudConflict(theirs, by, at) {
-  const dlg = document.getElementById('cloudConflict'), link = cloud;
-  const who = by && account && by.id !== account.user.id ? 'by ' + by.name : 'from another tab or device';
-  document.getElementById('cloudConflictText').textContent = '“' + link.name + '” was saved ' + who + (at ? ' ' + whenAgo(at) : '') + ' (version ' + theirs + ') after you opened it here. Which do you want to keep?';
-  const done = () => dlg.close();
-  document.getElementById('ccTheirs').onclick = async () => { done(); try { await cloudOpen(link.id); } catch (err) { toast(err.message, true); } };
+/* the conflict: saved elsewhere since this copy was opened, and changed here too. One question; whichever is not chosen is
+   kept. Closed without an answer, it stays in this browser and is saved nowhere until Save to cloud asks again */
+function cloudConflict(words, answers) {
+  const dlg = document.getElementById('cloudConflict'), link = cloud, done = () => dlg.close();
+  document.getElementById('cloudConflictText').textContent = words;
+  document.getElementById('ccTheirs').onclick = () => { done(); answers.theirs(); };
   document.getElementById('ccCopy').onclick = async () => { done(); await keepAsCopy(link, ' (my copy)'); };
-  document.getElementById('ccMine').onclick = () => { done(); cloudPush({ over: theirs, checkpoint: true }); };
-  if (!dlg.open) dlg.showModal();
+  document.getElementById('ccMine').onclick = () => { done(); answers.mine(); };
+  dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
+  askOpen(dlg);
 }
 /* ---------- My benches ----------
    The home of every app's cloud work is JEKsuite (jek/tools/jeksuite.html), the JEK hub: places and
@@ -307,24 +246,28 @@ export function openCloudList() {
 }
 /* ---------- the gates and the wiring ---------- */
 export function cloudGates() {
+  saveShown(savesToCloud(), { cloud: 'Save the Part Studio to the cloud, and a version in its history', file: 'Save the Part Studio as a .jekcad file' });
   const show = accountsOn();
-  for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork']) { const el = document.getElementById(id); if (el) el.hidden = !show; }
+  for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) { const el = document.getElementById(id); if (el) el.hidden = !show; }
   if (!show) return;
   needsShown();
   const fork = document.getElementById('btnCloudFork');
   fork.disabled = !cloud; fork.title = cloud ? 'Carry on in a new cloud document, leaving this one as it is' : 'This Part Studio is not in the cloud yet: Save to cloud first';
+  document.getElementById('btnCloudHist').disabled = !cloud;
 }
 export function wireCloud() {
+  appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) saver.sendLeft(cloud, text, name); saver.backTo(at); document.getElementById('docName').value = app.file.name; };
   appHooks.cadCloudChanged = cloudChanged; appHooks.cadCloudLinked = () => !!cloud;
-  appHooks.cadAccountChanged = () => { cloudGates(); leaseStart(); if (cloud && cloud.dirty && cloudOn()) cloudPush({ quiet: true }); };
+  appHooks.cadAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }
   cloudRestore();
   cloudGates();
   document.getElementById('btnCloudList').addEventListener('click', openCloudList);
   document.getElementById('btnCloudSave').addEventListener('click', cloudSave);
   document.getElementById('btnCloudFork').addEventListener('click', cloudFork);
-  // the page hidden or closed: what is unsaved goes up at once, and the lease is let go
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && cloud && cloud.dirty) cloudPush({ keepalive: true, quiet: true }); });
-  window.addEventListener('pagehide', () => { if (cloud && cloud.dirty) cloudPush({ keepalive: true, quiet: true }); leaseStop(cloud); });
+  // its history, on JEKsuite, with the last changes made here in it
+  document.getElementById('btnCloudHist').addEventListener('click', () => { if (!cloud) return; if (cloud.dirty) cloudPush({ quiet: true }); const w = window.open(SPACE_URL + '#history=' + cloud.id, 'jeksuite'); if (w) w.focus(); });
+  saver.wire();                      // (the page hidden or closed, the browser's other tabs: io/cloud-save.js)
+  window.addEventListener('online', () => { if (cloud && cloud.dirty) cloudPush({ quiet: true }); });
   if (cloud) cloudSay(cloud.dirty ? 'Not yet saved to the cloud' : 'Saved to the cloud');
 }

@@ -26,7 +26,7 @@ To build a spectrometer from its parts instead (a slit, mirrors, a grating and a
 
 ### The light it takes in
 
-The entrance is a slit, of a width across the bench and a height, or a fibre's core, a disc. It takes in the light falling on the entrance that arrives within its NA. Gaussian beams are rebuilt on its face as fields (as on a [photodetector](/jek/docs/jekray/free-space/detector/)) and their $$\lvert E\rvert^2$$ is taken over the entrance, so a focus wider than the slit loses light; ray fans count ray by ray. The panel says how much gets through and what share of the light reaching its face that is.
+The entrance is a slit, of a width across the bench and a height, or a fibre's core, a disc. It takes in the light falling on the entrance that arrives within its NA. A laser's light is a field on its face: rebuilt from the Gaussian beams (as on a [photodetector](/jek/docs/jekray/free-space/detector/)), or, with the diffracted field, the field itself propagated there. Its $$\lvert E\rvert^2$$ is taken over the entrance, the beams of one launch added as fields, so a focus wider than the slit loses light, and so does one an aberration has spread; ray fans count ray by ray. The panel says how much gets through and what share of the light reaching its face that is.
 
 ### Lines
 
@@ -89,6 +89,7 @@ The Spectrum tab plots counts against wavelength, on a linear or log scale, and 
 - The dispersion is even across the array.
 - Quantum efficiencies are typical curves for each sensor, not a particular instrument's.
 - Light reaching the body other than through its face is not stopped by it.
+- At steep angles a Gaussian beam is less exact than the rays: with the light 80° or more from its axis, the share of a wide beam that gets through can differ from the share of the rays. To check a steep one, work the light out as rays (**Settings › Rays**).
 </div>
 
 ## Related

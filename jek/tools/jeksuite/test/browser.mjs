@@ -35,6 +35,21 @@ export async function check(pw, base, shots) {
       ok('Signed out: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }
+    // a free account with nothing in the cloud: what the empty list says it can do
+    {
+      const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
+      await route(p, { signedIn: true, free: true });
+      await p.goto(base + '/jek/tools/jeksuite.html');
+      await p.waitForSelector('.rt-hempty', { timeout: 10000 }).catch(() => {});
+      const list = await p.evaluate(() => (document.querySelector('.rt-hempty') || {}).textContent);
+      if (shots) await p.screenshot({ path: shots + '/jeksuite-free.png' });
+      await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'JEKray').click());
+      await p.waitForSelector('#appPreview p', { timeout: 5000 }).catch(() => {});
+      const app = await p.evaluate(() => (document.querySelector('#appPreview p') || {}).textContent);
+      ok('A free account’s empty list says that the cloud needs JEKrayPro and where its work is kept, and does not send it to Save to cloud', [list, app].every(t => /needs JEKrayPro.*in this browser/.test(t) && !/Save to cloud/.test(t)), JSON.stringify([list, app]));
+      ok('A free account: no page errors', !errs.length, errs.join(' | '));
+      await p.close();
+    }
     // signed in: benches of both apps, the filter, opening, New, the account menu, history
     {
       const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -140,6 +155,18 @@ export async function check(pw, base, shots) {
       const diff = await p.locator('#diffBody .fields').allTextContents();
       ok('Comparing in reverse selection order shows older values first, then the newer ones', diff.join('|') === 'x: 60 to 70|off to on', JSON.stringify(diff));
       await p.click('#diffClose');
+      // a version restored: the picture of what was there before is not shown for it, until an app saves a new one; and the apps are told
+      const b1 = calls.data.benches.w1 ? calls.data.benches.w1.find(x => x.id === 'b1') : Object.values(calls.data.benches).flat().find(x => x.id === 'b1');
+      b1.thumb = '/v1/benches/b1/thumb?k=old';
+      await p.evaluate(() => { window.__told = []; new BroadcastChannel('jek-cloud').onmessage = e => window.__told.push(e.data); location.hash = '#history=b1'; });
+      await p.waitForSelector('.rt-hside img', { timeout: 5000 }).catch(() => {});
+      const pic0 = await p.evaluate(() => !!document.querySelector('.rt-hside img'));
+      await p.evaluate(() => [...document.querySelectorAll('.rt-hev button')].find(x => x.textContent === 'Restore').click());
+      await p.waitForFunction(() => !document.querySelector('.rt-hside img'), null, { timeout: 5000 }).catch(() => {});
+      const pic1 = await p.evaluate(() => ({ side: !!document.querySelector('.rt-hside img'), told: window.__told, hash: location.hash }));
+      b1.thumb = '/v1/benches/b1/thumb?k=new'; await p.evaluate(() => { location.hash = '#history=b1'; }); await p.waitForSelector('.rt-hside img', { timeout: 5000 }).catch(() => {});
+      const pic2 = await p.evaluate(() => !!document.querySelector('.rt-hside img')); delete b1.thumb;
+      ok('#history=<id> opens a bench’s history (an app’s File › History of this bench…), again when asked again; a version restored shows no picture of the one before; the apps are told', pic0 && !pic1.side && pic2 && !pic1.hash && pic1.told.some(m => m.id === 'b1' && m.changed), JSON.stringify([pic0, pic1, pic2]));
       // the team's workspace
       await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'Levitation lab').click());
       await p.waitForSelector('.rt-hcard[data-bench=b4]', { timeout: 5000 }).catch(() => {});

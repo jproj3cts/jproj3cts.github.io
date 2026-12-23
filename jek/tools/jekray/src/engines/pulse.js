@@ -3,7 +3,7 @@ import { deg, fwhmOf, polyFit } from '../core/maths.js';
 import { lagOf, splitRoot } from '../core/coherence.js';
 import { C_FS, PULSE_SAMPLES, pulseGrid, pulseHalf, pulseOf, pulseSpectrum, specAt } from '../core/pulses.js';
 import { getEl } from '../state/elements.js';
-import { lastTrace, lineMw } from './trace.js';
+import { lastTrace, lineMw, sourcePol } from './trace.js';
 
 
 
@@ -84,7 +84,7 @@ function pulseReportRaw(el, hits) {
     const lin = (ys) => { const n = pts.length, mx = pts.reduce((a, p) => a + p.nm, 0) / n, my = ys.reduce((a, v) => a + v, 0) / n;
       let sxy = 0, sxx = 0; pts.forEach((p, i) => { sxy += (p.nm - mx) * (ys[i] - my); sxx += (p.nm - mx) ** 2; }); return sxx > 0 ? sxy / sxx : 0; };
     const chirpY = lin(pts.map(p => p.y)), angD = lin(pts.map(p => Math.asin(clamp(p.dly, -1, 1))));
-    branches.push({ src, P, G, launch, pol: B.pol, pts, c, GD, GDD, TOD, share, chirpY, angD,
+    branches.push({ src, P, G, launch, pol: B.pol, path: B.path, pts, c, GD, GDD, TOD, share, chirpY, angD,
       pft: Math.atan(Math.abs(P.wavelength * angD)) / deg });
   }
   if (!branches.length) return null;
@@ -96,7 +96,17 @@ function pulseReportRaw(el, hits) {
   // each branch's own duration, on its own (for the table), and the window to show
   const G0 = branches[0].G, tau0 = branches[0].P.tau;
   const est = b => { const x = 4 * Math.LN2 * b.GDD / (tau0 * tau0); return tau0 * Math.sqrt(1 + x * x) + Math.abs(b.TOD) / (tau0 * tau0) * 2; };
-  let main = branches.reduce((a, b) => b.share > a.share ? b : a);
+  // an unpolarised source's s and p halves that came the same way and arrive alike are one pulse; halves something on the
+  // way told apart (a birefringent crystal) stay two, each named
+  // (at a fibre's tip each half is a launch of its own, its half in its key: launch:wavelength:q0 or q1)
+  const rootOf = b => b.src.virtual ? b.src.vRoot : b.src, halved = b => { const r = rootOf(b); return !!r && r.type === 'source' && sourcePol(r).length > 1; };
+  const halfOf = b => b.src.virtual ? +((/:q(\d)/.exec(b.src.vKey) || [])[1] || 0) : b.pol, fromOf = b => b.src.id.split('~')[0] + '|' + (b.src.vFo || 0) + '|' + b.launch + '|' + b.path;
+  const pulses = [], alike = (a, b) => Math.abs(a.GD - b.GD) < 1e-3 * tau0 && Math.abs(a.GDD - b.GDD) < 1e-3 * tau0 ** 2 && Math.abs(a.TOD - b.TOD) < 1e-3 * tau0 ** 3;
+  for (const b of branches) {
+    const q = pulses.find(q => q.of.length === 1 && halved(b) && fromOf(q.of[0]) === fromOf(b) && halfOf(q.of[0]) !== halfOf(b) && alike(q.of[0], b));
+    if (q) { q.of.push(b); q.share += b.share; } else pulses.push({ of: [b], share: b.share });
+  }
+  const top = pulses.reduce((a, q) => q.share > a.share ? q : a), main = top.of.reduce((a, b) => b.share > a.share ? b : a);
   // the pulses near the strongest one are shown together; any further off are listed
   const span = b => 4 * est(b) + 2 * tau0;
   const near = branches.filter(b => Math.abs(b.GD - main.GD) < span(main) + span(b) + 30 * tau0);
@@ -172,13 +182,13 @@ function pulseReportRaw(el, hits) {
   const dur = fwhmOf(ts, Array.from(I));
   const nmAt = d => 2 * Math.PI * C_FS / (G0.w0 + d);
   return {
-    branches: branches.map((b, i) => ({ n: i + 1, source: b.src.name, launch: b.launch, pol: b.pol ? 'p' : 's', arrive: b.GD - tMin, GD: b.GD, GDD: b.GDD, TOD: b.TOD,
-      share: b.share, dur: est(b), chirpY: b.chirpY, angD: b.angD, pft: b.pft, shown: near.includes(b) })),
+    branches: pulses.map(({ of: [b, two], share }, i) => ({ n: i + 1, source: b.src.name, launch: b.launch, pol: b.pol ? 'p' : 's', half: !two && halved(b) ? (halfOf(b) ? 'p' : 's') : '', arrive: b.GD - tMin, GD: b.GD, GDD: b.GDD, TOD: b.TOD,
+      share, dur: est(b), chirpY: b.chirpY, angD: b.angD, pft: b.pft, shown: near.includes(b) || !!two && near.includes(two) })),
     t: ts, I: Array.from(I), dur, tl, tau0, peak: Math.max(...I), parts, tMin,
     nm: ds.map(nmAt), S: Array.from(S), spectralPhase: (() => {
       const b = main;
       return ds.map(d => d < b.pts[0].d || d > b.pts[b.pts.length - 1].d ? NaN : polyAt(b.c, d / b.G.dW) - b.c[0] - b.c[1] * d / b.G.dW);
     })(),
-    main: branches.indexOf(main) + 1, hidden: branches.length - near.length,
+    main: pulses.indexOf(top) + 1, hidden: pulses.filter(q => !q.of.some(b => near.includes(b))).length,
   };
 }

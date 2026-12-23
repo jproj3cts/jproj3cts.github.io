@@ -1,5 +1,6 @@
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
+import { STUDY, studyAnswer } from '../core/study.js';
 import { cdotc, deg } from '../core/maths.js';
 import { C_MM } from '../core/modulators.js';
 import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
@@ -7,11 +8,11 @@ import { project } from '../state/project.js';
 import { getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
 import { lastTrace, sourceLines, traceScene } from './trace.js';
-import { arrival3, deviceCache, qpdAdd, qpdOut } from './fibre-face.js';
-import { popStats } from './field.js';
+import { arrival3, cellShare, deviceCache, faceCells, faceSets, qpdAdd, qpdOut } from './fibre-face.js';
+import { popStats, qdht } from './field.js';
 import { cavLoops } from './cavity.js';
-import { popStats2 } from './field2d.js';
-import { popRun, popRunGen } from './beam-tree.js';
+import { field2I, popStats2 } from './field2d.js';
+import { popRun, popRunGen, segW } from './beam-tree.js';
 import { diffFns, popDiffraction, popScreenPrep, popStrehlFill, popStrehlSet, popTrapOf, popTrapSet, segFieldAt } from './diffraction.js';
 import { cavLoadKey } from './scatter-cavity.js';
 
@@ -24,7 +25,10 @@ import { cavLoadKey } from './scatter-cavity.js';
 const cavReach = new WeakMap();
 export function viaCavity(el) {
   // (a cavity's solved field is the Field model's; in the Gaussian model its beams' passes are added as fields)
-  if (lightMode() !== 'field') return false;
+  return lightMode() === 'field' && throughCavity(el);
+}
+/* does light reach this part by way of a cavity on the bench, whatever the light model (its beams' paths)? */
+export function throughCavity(el) {
   let m = cavReach.get(lastTrace);
   if (!m) {
     const B = lastTrace.beams || [], inLoop = new Set();
@@ -34,6 +38,59 @@ export function viaCavity(el) {
     cavReach.set(lastTrace, m);
   }
   return m.has(el.id);
+}
+/* Where a field's light is packed closer than its widths say. Cut light brought to a focus is a bright core among faint rings
+   that reach far, and the rings set the widths (they are moments); the core's own radius is that of a Gaussian of its power
+   and brightest irradiance. So the windows a grid needs over it: four of the core's radii about its brightest point, then
+   four times as wide, and again, to the whole. As [[x, y, half across, half up]], on the field's own axes; none where the
+   widths are the core's */
+function fieldCores(G, st, two) {
+  const wx = st.wx || st.w, wy = st.wy || st.w, k = Math.sqrt(2 * st.power / (Math.PI * Math.max(st.peak, st.axis || 0)) / (wx * wy));
+  if (!(k < 0.5)) return [];
+  let x = 0, y = 0;
+  if (two) { let m = 0; for (let i = 1; i < G.N * G.N; i++) if (field2I(G, i) > field2I(G, m)) m = i; x = (m % G.N - G.N / 2) * G.ax.d; y = (Math.floor(m / G.N) - G.N / 2) * G.ay.d; }
+  const out = [];
+  for (let s = 4 * k; s < 3; s *= 4) out.push([x, y, s * wx, s * wy]);
+  return out;
+}
+/* An arrival's power on the disc of radius a, of its own field of unit Jones vector, from the field's own samples: a clipped
+   beam's rings can be as fine as the samples, and a grid that reads the field between them loses part of the light. A round
+   field: how much of it lies within each radius (each sample its own ring's), taken along each direction from where the
+   beam lands as far as the disc reaches. A field on a square grid: its cells, those the rim crosses by their share */
+function fieldOnDisc(h2, a, cz) {
+  const G = h2.G, vs = h2.vs || 0, hx = 1 / Math.sqrt(1 + vs * vs), ez = vs * hx, p = h2.p || 1, L = h2.ldy3 || cz;
+  // a step (x across, y up) of the beam's cross-section on the face (segFieldAt's, the other way round)
+  const du = (x, y) => x / p, dv = (x, y) => (y + ez * L * x / p) / hx, u0 = h2.ly, v0 = h2.lz || 0;
+  if (h2.sg.eng === '2d') {
+    const N = G.N, dx = G.ax.d, dy = G.ay.d, hu = Math.abs(dx / p) / 2, hv = dy / hx / 2, rim = Math.hypot(hu, hv), in2 = (u, v) => u * u + v * v <= a * a;
+    let P = 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = (i - N / 2) * dx, y = (j - N / 2) * dy, u = u0 + du(x, y), v = v0 + dv(x, y), r = Math.hypot(u, v);
+      if (r < a + rim) P += field2I(G, j * N + i) * (r < a - rim ? 1 : cellShare(in2, u, v, hu, hv));
+    }
+    return P * dx * dy;
+  }
+  const Q = qdht(G.re.length), V = Q.S / (2 * Math.PI * G.R), n = Q.N, r2 = new Float64Array(n), C = new Float64Array(n);
+  let A = 0, S = 0;
+  for (let i = 0; i < n; i++) { const w = Q.inv[i] / (Math.PI * V * V); A += w; S += w * (G.re[i] ** 2 + G.im[i] ** 2); r2[i] = A / Math.PI; C[i] = S; }
+  const within = r => {
+    const q = r * r;
+    if (q >= r2[n - 1]) return S;
+    let lo = -1, hi = n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r2[m] <= q) lo = m; else hi = m; }
+    const q0 = lo < 0 ? 0 : r2[lo], c0 = lo < 0 ? 0 : C[lo];
+    return c0 + (C[hi] - c0) * (q - q0) / (r2[hi] - q0);
+  };
+  const M = 720;
+  let P = 0;
+  for (let m = 0; m < M; m++) {
+    const th = 2 * Math.PI * (m + 0.5) / M, x = Math.cos(th), y = Math.sin(th), e = du(x, y), f = dv(x, y);
+    const k = e * e + f * f, b = u0 * e + v0 * f, D = b * b - k * (u0 * u0 + v0 * v0 - a * a);
+    if (!(D > 0)) continue;
+    const s = Math.sqrt(D), r1 = (-b + s) / k;
+    if (r1 > 0) P += within(r1) - within(Math.max(0, (-b - s) / k));
+  }
+  return P / M;
 }
 export function detectorField(el, R) {
   const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), nX = Math.cos(a0), nY = Math.sin(a0);
@@ -48,28 +105,42 @@ export function detectorField(el, R) {
   // a grid over the light, on the diode (round where each lands, above or below its centre too)
   const a = el.length / 2;
   let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-  for (const h2 of hits) {
+  const wins = hits.map(h2 => {
     const wx = (h2.st.wx || h2.st.w) / (Math.abs(h2.p) || 1), wy = h2.st.wy || h2.st.w, c = h2.lz || 0;
     u0 = Math.min(u0, h2.ly - 3 * wx); u1 = Math.max(u1, h2.ly + 3 * wx); v0 = Math.min(v0, c - 3 * wy); v1 = Math.max(v1, c + 3 * wy);
-  }
+    return [Math.max(h2.ly - 3 * wx, -a), Math.min(h2.ly + 3 * wx, a), Math.max(c - 3 * wy, -a), Math.min(c + 3 * wy, a)];
+  });
   u0 = Math.max(u0, -a); u1 = Math.min(u1, a); v0 = Math.max(v0, -a); v1 = Math.min(v1, a);
   if (!(u1 > u0) || !(v1 > v0)) return out;
-  const N = 96, du = (u1 - u0) / N, dv = (v1 - v0) / N, pts = [];
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const u = u0 + (i + 0.5) * du, v = v0 + (j + 0.5) * dv; if (u * u + v * v <= a * a) pts.push([u, v]); }
-  const E = hits.map(h2 => { const fn = segFieldAt(h2, sYx, sYy); return pts.map(([u, v]) => fn(u, v) || [0, 0, 0, 0]); });
+  // (arrivals that reach one another together, their grid as fine as the smallest of them needs where it lands)
+  const N = 96, inSet = hits.map(() => null), E = hits.map(() => null);
+  for (const set of faceSets(wins)) {
+    const cores = set.flatMap(i => { const h2 = hits[i], p = h2.p || 1; return fieldCores(h2.G, h2.st, h2.sg.eng === '2d').map(([x, y, a1, b1]) => [h2.ly + x / p - a1 / Math.abs(p), h2.ly + x / p + a1 / Math.abs(p), (h2.lz || 0) + y - b1, (h2.lz || 0) + y + b1]); });
+    const W = set.map(i => wins[i]).concat(cores), pts = [];
+    const U = faceCells(u0, u1, N, W.map(w => w.slice(0, 2)), N), V = faceCells(v0, v1, N, W.map(w => w.slice(2)), N);
+    for (const { x: u, d: du } of U) for (const { x: v, d: dv } of V) if (u * u + v * v <= a * a) pts.push([u, v, du, dv]);
+    const S = { dA: pts.map(p => p[2] * p[3]), q: el.qpd ? pts.map(([u, v, du, dv]) => { const q = [0, 0, 0, 0]; qpdAdd(q, u, v, 1, el.gap, du, dv); return q; }) : null };
+    for (const i of set) { const fn = segFieldAt(hits[i], sYx, sYy); inSet[i] = S; E[i] = pts.map(([u, v]) => fn(u, v) || [0, 0, 0, 0]); }
+  }
   const L = h2 => (h2.sg.b.gpl || 0) + (h2.sg.b.ng || h2.sg.b.n) * h2.sg.b.len + lagOf(h2.sg.src), root = h2 => splitRoot(h2.sg.src);
   const base = h2 => h2.sg.coh.replace(/@[^#]*/, ''), fo = h2 => h2.sg.b.fo || 0;
-  // each point's weight in what is read (1 over the disc; a QPD's quarter, or its X or Y output, the share of the point's
-  // cell it takes, as qpdAdd and qpdOut give it, the gap none)
-  const Wq = el.qpd ? pts.map(([u, v]) => { const q = [0, 0, 0, 0]; qpdAdd(q, u, v, 1, el.gap, du, dv); return q; }) : null;
-  // each pair's overlap over the diode, in the beam's own cross-section, weighed by wt (per point)
-  const ov = (i, j, wt) => {
+  // each pair's overlap over the diode, in the beam's own cross-section; wt: each point's weight in what is read (none: 1
+  // over the disc; a QPD's quarter, or its X or Y output, from the share of the point's cell each quarter takes, as qpdAdd and
+  // qpdOut give it, the gap none)
+  // (each arrival's power on the disc is its own samples', fieldOnDisc; the grid gives how alike two of them are there)
+  const own = hits.map(() => 1), ov = (i, j, wt) => {
+    const S = inSet[i];
+    if (!S || S !== inSet[j]) return [0, 0];
     let re = 0, im = 0;
-    for (let k = 0; k < pts.length; k++) { const w = wt ? wt[k] : 1; if (!w) continue; const c = cdotc(E[i][k], E[j][k]); re += w * c[0]; im += w * c[1]; }
+    for (let k = 0; k < S.dA.length; k++) { const w = wt ? wt(S.q[k]) * S.dA[k] : S.dA[k]; if (!w) continue; const c = cdotc(E[i][k], E[j][k]); re += w * c[0]; im += w * c[1]; }
     const hxOf = h2 => h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;      // a beam met sloped up the face lights more of it, less brightly
-    const w = du * dv * Math.sqrt(Math.abs(hits[i].p * hits[j].p) * hxOf(hits[i]) * hxOf(hits[j])) / Math.sqrt(hits[i].sg.repr * hits[j].sg.repr);
+    const w = Math.sqrt(Math.abs(hits[i].p * hits[j].p) * hxOf(hits[i]) * hxOf(hits[j])) / Math.sqrt(hits[i].sg.repr * hits[j].sg.repr) * own[i] * own[j];
     return [re * w, im * w];
   };
+  hits.forEach((h2, i) => {
+    const g = ov(i, i)[0], P = g > 0 ? fieldOnDisc(h2, a, sYx * h2.sg.b.dx + sYy * h2.sg.b.dy) * segW(h2.sg) / h2.sg.repr : 0;
+    if (P > 0) own[i] = Math.sqrt(P / g);
+  });
   const read = wt => {
     let mw = 0;
     const tones = new Map(), add = (fq, re, im, incoh) => { const k = (incoh ? 'x' : '') + Math.round(fq), t = tones.get(k) || { f: fq, re: 0, im: 0, incoh }; t.re += re; t.im += im; tones.set(k, t); };
@@ -93,12 +164,48 @@ export function detectorField(el, R) {
   };
   Object.assign(out, read(null));
   // a QPD: its quarters' light, and the beat notes on its X and Y outputs, each output's own weights
-  if (Wq) {
-    out.q4 = [0, 1, 2, 3].map(n => read(Wq.map(q => q[n])).mw);
-    out.qtones = { x: read(Wq.map(q => qpdOut(q, 'x'))).tones, y: read(Wq.map(q => qpdOut(q, 'y'))).tones };
+  if (el.qpd) {
+    out.q4 = [0, 1, 2, 3].map(n => read(q => q[n]).mw);
+    out.qtones = { x: read(q => qpdOut(q, 'x')).tones, y: read(q => qpdOut(q, 'y')).tones };
   }
   out.nm = hits[0].sg.b.nm;
   return out;
+}
+/* Answers asked of the field worker for a part, a few kept by their keys. The electronics trace the bench at each level of
+   a slow drive (a square wave's two, a sine's several: engines/elec.js), each sending its own light to a photodiode or a
+   fibre tip. With one answer kept, the levels took turns to replace it, each answer asked for the other's again, and the
+   worker never stopped (a modulator on a 1 Hz square wave, a reading or a tip's coupling asked for without end). Up to
+   ANSWERS_KEPT are kept, the latest shown meanwhile; one is asked for at a time. */
+const ANSWERS_KEPT = 16;
+function workerAnswer(cache, el, key, kind, now, took) {
+  // (a study's step: its own answer, never the last one shown nor one kept for the page; the electronics and the network read it again)
+  if (STUDY.step) {
+    const r = studyAnswer(kind + '|' + el.id + '|' + key, () => { took(); return now(); },
+      () => hooks.fwRequest(kind, kind + ':' + el.id, { id: el.id }).then(o => { took(); return o && o.key === key ? o.r : undefined; }));
+    return r === undefined ? null : r;
+  }
+  let c = cache.get(el.id);
+  if (c && c.got.has(key)) return c.got.get(key);
+  if (TEST_MODE || !hooks.fieldWorker()) { const r = now(); keepAnswer(cache, el.id, key, r); return r; }
+  if (!c) cache.set(el.id, c = { got: new Map(), last: null, asked: null });
+  // while the bench keeps changing, the answer being worked out is finished and shown (the last one meanwhile), then the
+  // next is asked for
+  if (!c.asked) {
+    c.asked = key;
+    hooks.fwRequest(kind, kind + ':' + el.id, { id: el.id }).then(o => {
+      if (cache.get(el.id) !== c) return;
+      c.asked = null;
+      if (o && o.key === key) { keepAnswer(cache, el.id, key, o.r); took(); }
+      deviceCache.delete(lastTrace); hooks.syncPanel(); hooks.requestRender();
+    }).catch(() => { cache.delete(el.id); hooks.syncPanel(); });
+  }
+  return c.last;
+}
+function keepAnswer(cache, id, key, r) {
+  let c = cache.get(id);
+  if (!c) cache.set(id, c = { got: new Map(), last: null, asked: null });
+  c.got.delete(key); c.got.set(key, r); c.last = r;
+  while (c.got.size > ANSWERS_KEPT) c.got.delete(c.got.keys().next().value);
 }
 /* its reading: at once in the tests and the worker, from the worker on the page (the tracer's
    meanwhile) */
@@ -107,23 +214,46 @@ export let detFieldGen = 0;                   // readings come in from the worke
 export function detectorFieldResult(el) {
   const J = popScreenPrep(el);
   if (!J) return { mw: 0, tones: [] };
-  const key = J.key + '|' + el.length + cavLoadKey(), c = detFieldCache.get(el.id);
-  if (c && c.key === key) return c.r;
-  const now = () => { const r = detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })); detFieldCache.set(el.id, { key, r }); return r; };
-  if (TEST_MODE || !hooks.fieldWorker()) return now();
-  // one at a time, as for the screens: while the bench keeps changing, the reading being
-  // worked out is finished and shown (the last one meanwhile), then the next is asked for
-  if (!c || !c.asked) {
-    detFieldCache.set(el.id, { key: c ? c.key : null, r: c ? c.r : null, asked: key });
-    hooks.fwRequest('detector', 'detector:' + el.id, { id: el.id }).then(o => {
-      const cur = detFieldCache.get(el.id);
-      if (!cur || cur.asked !== key) return;
-      detFieldCache.set(el.id, o && o.key === key ? { key, r: o.r } : { key: cur.key, r: cur.r });
-      detFieldGen++;                       // the electronics read it again
-      deviceCache.delete(lastTrace); hooks.syncPanel(); hooks.requestRender();
-    }).catch(() => { detFieldCache.delete(el.id); hooks.syncPanel(); });
-  }
-  return c && c.r ? c.r : null;
+  const key = J.key + '|' + el.length + cavLoadKey();
+  return workerAnswer(detFieldCache, el, key, 'detector', () => detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })), () => { detFieldGen++; });   // (the electronics read it again)
+}
+
+/* ---------- The diffracted field on a fibre tip, a receiving horn or a spectrometer's entrance ----------
+   What arrives on the face, leg by leg: each leg's field where it ends (its samples and how they are laid out, as
+   segFieldAt reads them), where it lands and how it meets the face, its launch, wavelength, power and path. Plain data,
+   so the field worker can send it to the page; fibre-face.js makes arrivals of it that answer arrivalField as a Gaussian
+   beam's do, so a tip's mode overlap, a horn's and a spectrometer's slit are the same sums in either model. */
+const plainOf = o => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'function'));
+const LEG_B = ['dx', 'dy', 'par', 'J', 'nm', 'lmw', 'gpl', 'ng', 'n', 'len', 'fo', 'x0', 'y0', 'src'];
+export function faceFieldLegs(el, R) {
+  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), nX = Math.cos(a0), nY = Math.sin(a0);
+  return R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0).map(sg => {
+    const G = sg.leg.at(sg.b.len), st = sg.eng === '2d' ? popStats2(G) : popStats(G);
+    const [, ly] = toLocal(f, sg.b.x0 + sg.b.dx * sg.b.len, sg.b.y0 + sg.b.dy * sg.b.len);
+    const b = {}; for (const k of LEG_B) if (sg.b[k] !== undefined) b[k] = sg.b[k];
+    return Object.assign({ G: plainOf(G), sg: { i: sg.i, eng: sg.eng, b, coh: sg.coh, src: sg.src.id, repr: sg.repr }, ly, p: sYx * -sg.b.dy + sYy * sg.b.dx,
+      st: { w: st.w, wx: st.wx, wy: st.wy }, lag: lagOf(sg.src) }, arrival3(el, sg.b));
+  });
+}
+const faceKey = (el, J) => J.key + '|face' + JSON.stringify([el.x, el.y, el.angle, el.length]) + cavLoadKey();
+/* its legs now: at once in the tests and the worker, from the worker on the page (null while they are worked out; meanwhile
+   the legs of the bench as it was, as a detector's reading is) */
+const faceFieldCache = new Map();
+export let faceFieldGen = 0;
+export function faceFieldResult(el) {
+  const J = popScreenPrep(el);
+  if (!J) return [];
+  return workerAnswer(faceFieldCache, el, faceKey(el, J), 'face', () => faceFieldLegs(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })), () => { faceFieldGen++; });
+}
+/* the light at a fibre tip, a horn or a slit asked of the worker and not yet back: the page's trace has the light out of
+   the fibre network as it was without it, while the worker traces with it worked out on the spot (the light a bench
+   couples back into a fibre and sends out of another, through a circulator), so their traces differ until it comes;
+   with faceFieldGen, what tells such a difference from a fault (fwMismatch) */
+export const faceAsked = () => [...faceFieldCache.values()].some(c => c.asked);
+/* the worker's answer for a face, its key with it */
+export function faceFieldJob(el) {
+  const J = popScreenPrep(el);
+  return J ? { key: faceKey(el, J), r: faceFieldLegs(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
 }
 
 /* The screen's answer, now: for the optimiser, the tests and the export */
@@ -211,13 +341,13 @@ export function diffractionLater(el) {
     // value being typed), the one being worked out is finished and shown, and the next is
     // asked for the bench as it is then. Starting afresh at every change would never finish.
     if (!J0) {
-      const J = { key: job.key, el, worker: true };
+      const J = { key: job.key, el, worker: true, face0: faceAsked() ? -1 : faceFieldGen };
       S.jobs.set(el.id, J);
       strehlAhead(el, job.key);
       hooks.fwRequest('screen', 'screen:' + el.id, { id: el.id, noStrehl: true }).then(o => {
         if (S.jobs.get(el.id) !== J) return;
         S.jobs.delete(el.id);
-        if (o) hooks.fwMismatch(o.key === J.key);
+        if (o) hooks.fwMismatch(o.key === J.key || J.face0 !== faceFieldGen);
         if (o && o.key === J.key) popScreenCache.set(el.id, { key: J.key, D: diffFns(o.D) });
         hooks.syncPanel(); hooks.requestRender();
       }).catch(() => { if (S.jobs.get(el.id) === J) S.jobs.delete(el.id); hooks.syncPanel(); });
@@ -298,7 +428,10 @@ function aberSweep(el, src) {
   const a0 = src.angle * deg, u0 = [Math.cos(a0), Math.sin(a0)], v0 = [-u0[1], u0[0]];
   const pivot = hit ? [hit.x0 + hit.dx * hit.len, hit.y0 + hit.dy * hit.len] : [src.x + 100 * u0[0], src.y + 100 * u0[1]];
   const nm0 = sourceLines(src)[0];
-  const save = { x: src.x, y: src.y, angle: src.angle, rays: src.rays, traceRays: src.traceRays };
+  // the sweep's own rays: a line of them across the beam in the bench plane, numbered from one edge to the other, whatever
+  // pattern, roll or angular size the source draws its own with (the fan's middle is its middle number)
+  const FAN = { traceRays: true, pattern: 'line', roll: 0, angularSize: 0 };
+  const save = {}; for (const k of ['x', 'y', 'angle', 'rays', ...Object.keys(FAN)]) save[k] = src[k];
   const nR = Math.max(11, el.abRays | 1);
   const fieldAt = f => {
     if (point) {
@@ -320,7 +453,7 @@ function aberSweep(el, src) {
     i = lastTrace.beams.findIndex(c => c.parent === i && !(c.ev && c.ev.bypass));
   }
   const missAt = P => {
-    Object.assign(src, P, { rays: 3, traceRays: true });
+    Object.assign(src, P, FAN, { rays: 3 });
     traceScene();
     const q = lastTrace.beams.find(b2 => b2.src === src.id && b2.endEl === stopEl.id && !(b2.ev && b2.ev.bypass));
     if (!q) return NaN;
@@ -345,7 +478,7 @@ function aberSweep(el, src) {
     return out;
   };
   const grab = f => {
-    Object.assign(src, aim(f), { rays: nR, traceRays: true });
+    Object.assign(src, aim(f), FAN, { rays: nR });
     traceScene();
     const hits = (lastTrace.screens[el.id] || []).filter(t => !t.chief && t.sid === src.id && t.nm === nm0);
     // the main path: the one most rays take
@@ -375,7 +508,7 @@ function aberSweep(el, src) {
       fields.push(aberField(g, H, f, nR, chiefY(g), par, point));
     }
   } finally {
-    Object.assign(src, save);
+    for (const k in save) if (save[k] === undefined) delete src[k]; else src[k] = save[k];
     traceScene();
   }
   return aberFit({ src: src.id, srcName: src.name, point, max, nm: nm0, fields, par, rays: nR });
@@ -484,5 +617,24 @@ export function pctOfSources(w, ids) {
   const E = list.reduce((a, id) => a + (by[id] || 0), 0);
   return E > 0 ? 100 * w / E : 100 * w / Math.max(1, lastTrace.emitted);
 }
-export const blockedPct = el => pctOfSources(lastTrace.blocked[el.id] || 0, (lastTrace.blockedSrc || {})[el.id] || []);
+/* what a stop stops, as a percentage of what the sources whose light reaches it send out, in mW: from the rays, or, in
+   Gaussian beams and the field, from the beams, each by the share of it that lands off the opening. Null where no light
+   reaches it. */
+export function blockedPct(el) {
+  const ids = (lastTrace.blockedSrc || {})[el.id];
+  if (!ids) return null;
+  let sent = 0;
+  for (const id of ids) {
+    const rays = ((lastTrace.emittedBy || {})[id] || 0) * ((lastTrace.raySc || {})[id] || 0), src = getEl(id);
+    sent += rays || (src ? Math.max(0, src.power || 0) : (lastTrace.srcMw || {})[id] || 0);
+  }
+  return sent > 0 ? 100 * ((lastTrace.blockedMw || {})[el.id] || 0) / sent : null;
+}
+/* how many rays the share a stop stops is counted from: 0 where it is worked out from beams alone */
+export const blockedRays = el => [...((lastTrace.blockedSrc || {})[el.id] || [])].reduce((n, id) => n + ((lastTrace.emittedBy || {})[id] > 0 ? (lastTrace.rayN || {})[id] || 0 : 0), 0);
+/* which light that is: rays, Gaussian beams (a source that sent no rays) or both */
+export function blockedFrom(el) {
+  const rays = ((lastTrace.blockedSrc || {})[el.id] ? [...lastTrace.blockedSrc[el.id]] : []).map(id => (lastTrace.emittedBy || {})[id] > 0);
+  return [...(rays.includes(false) ? ['Gaussian beams'] : []), ...(rays.includes(true) ? ['rays'] : [])];
+}
 

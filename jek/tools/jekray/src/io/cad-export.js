@@ -125,6 +125,9 @@ export function cadTriangles(sol, n, m) {
       const t0 = 2 * Math.PI * q / m, t1 = q + 1 === m ? 0 : 2 * Math.PI * (q + 1) / m;      // the seam's points the same both sides
       const A0 = at(ra, za, t0, sa), A1 = at(ra, za, t1, sa), B0 = at(rb, zb, t0, sb), B1 = at(rb, zb, t1, sb);
       // the profile runs so that the solid lies to its left in the (r, z) plane: these turn outward
+      // (each four-sided piece cut from its inner corner at t0 to its outer at t1, whichever way the profile runs, so the
+      // two solids that share a cemented face have the same triangles there)
+      if (rb < ra) { T.push([A0, A1, B0]); if (rb > 1e-12) T.push([A1, B1, B0]); continue; }
       if (ra > 1e-12) T.push([A0, A1, B1]);
       if (rb > 1e-12) T.push([A0, B1, B0]);
     }
@@ -132,13 +135,18 @@ export function cadTriangles(sol, n, m) {
   return T;
 }
 export function cadSTL(asm) {
-  const C = cadSolids(asm), lines = ['solid ' + (C.name || 'design').replace(/\s+/g, '_')];
-  for (const sol of C.solids) for (const t of cadTriangles(sol)) {
-    const u = [t[1][0] - t[0][0], t[1][1] - t[0][1], t[1][2] - t[0][2]], v = [t[2][0] - t[0][0], t[2][1] - t[0][1], t[2][2] - t[0][2]];
-    const nrm = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...nrm) || 1;
-    lines.push(' facet normal ' + nrm.map(x => (x / l).toExponential(6)).join(' '), '  outer loop', ...t.map(p => '   vertex ' + p.map(x => x.toExponential(9)).join(' ')), '  endloop', ' endfacet');
+  // a solid of the file's a body, under its own name: a cemented lens's two meet on their shared face, and read as one
+  // mesh the four faces about that face's rim close nothing
+  const C = cadSolids(asm), lines = [], word = t => String(t || 'design').trim().replace(/\s+/g, '_');
+  for (const sol of C.solids) {
+    lines.push('solid ' + word(sol.name));
+    for (const t of cadTriangles(sol)) {
+      const u = [t[1][0] - t[0][0], t[1][1] - t[0][1], t[1][2] - t[0][2]], v = [t[2][0] - t[0][0], t[2][1] - t[0][1], t[2][2] - t[0][2]];
+      const nrm = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...nrm) || 1;
+      lines.push(' facet normal ' + nrm.map(x => (x / l).toExponential(6)).join(' '), '  outer loop', ...t.map(p => '   vertex ' + p.map(x => x.toExponential(9)).join(' ')), '  endloop', ' endfacet');
+    }
+    lines.push('endsolid ' + word(sol.name));
   }
-  lines.push('endsolid ' + (C.name || 'design').replace(/\s+/g, '_'));
   return { text: lines.join('\n') + '\n', warnings: C.warnings, solids: C.solids.length };
 }
 

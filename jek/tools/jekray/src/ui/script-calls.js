@@ -3,7 +3,7 @@ import { accuracy, setAccuracy } from '../state/accuracy.js';
 import { normElement, normFibres, serialize } from '../state/elements.js';
 import { lastTrace, paraxial, setLastTraceKey, sourceLines, subFrame, traceScene } from '../engines/trace.js';
 import { elementSurfaces } from '../core/stl.js';
-import { sagFn } from '../core/geometry.js';
+import { sagFn, faceMadeTight, reachRefused } from '../core/geometry.js';
 import { bendDbPerTurn } from '../core/bend.js';
 import { frame, toLocal, toWorld } from '../core/mask.js';
 import { onTab } from '../state/tabs.js';
@@ -111,6 +111,7 @@ export function scriptCalls() {
       // (a part in a stock holder: post, tilt and base are its holder's own settings, state/elements.js seatHolder)
       if (props && el.held) { const hk = ['post', 'tilt', 'base'].filter(k => typeof props[k] === 'number' && isFinite(props[k])); if (hk.length) { props = Object.assign({}, props, { held: Object.assign({}, el.held, props.held) }); for (const k of hk) { props.held[k] = props[k]; delete props[k]; } } }
       const keep = { id: el.id, type: el.type, bench: el.bench }, next = normElement(Object.assign(JSON.parse(JSON.stringify(el)), props || {}, keep));
+      const tight = faceMadeTight(el, next); if (tight) throw new Error((el.name || 'The part') + ': ' + tight);
       for (const k of Object.keys(el)) delete el[k];
       Object.assign(el, next, keep);
       if (!!el.suppressed !== !project.elements.includes(el)) setSuppressed([], true);    // { suppressed } set: out of the bench, or back
@@ -168,7 +169,7 @@ export function scriptCalls() {
     metric(name, key) { return metricRaw(this.byName(name), key); },
     paraxial(name, nm) { return paraxial(this.byName(name), nm); },
     typeLabel(name) { return typeLabel(this.byName(name)); },
-    setParam(name, path, v) { setParam(this.byName(name), path, v); },
+    setParam(name, path, v) { const el = this.byName(name), no = reachRefused(el, path, v); if (no) throw new Error(name + ': ' + no); setParam(el, path, v); },
     getParam(name, path) { return getPath(this.byName(name), path); },
     diffraction(name) { const el = this.byName(name); return el ? diffraction(el) : null; },
     /* the light a screen's particle scatters (its Scattering tab), worked out now: the model used, the cross-sections

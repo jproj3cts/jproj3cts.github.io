@@ -1,17 +1,19 @@
-import { deg } from '../core/maths.js';
 import { project, typeLabel } from '../state/project.js';
-import { benchNms, getEl, serialize } from '../state/elements.js';
+import { LIGHT_NAMES, benchNms, getEl, lightMode, serialize } from '../state/elements.js';
 import { beamAt, m2Env } from '../core/beams-hom.js';
 import { mirrorFocus } from '../core/assembly.js';
 import { lastTrace, traceScene } from './trace.js';
 import { detectorReading } from './fibre-face.js';
+import { isNetPd, netPdReading } from './detector.js';
 import { specReading } from './spectrometer.js';
 import { ccdRead } from './ccd.js';
 import { linkBudget, rfSweep } from './rf-sweep.js';
 import { antennaNow } from './antenna-field.js';
 import { diffraction, pctOfSources, strehlOf, viaCavity } from './pd-cavity.js';
-import { screenStats } from './screen-stats.js';
+import { popScreenPrep } from './diffraction.js';
+import { screenReadFrom, screenStats, widthName } from './screen-stats.js';
 import { scatterCached } from './scatter.js';
+import { deg } from '../core/maths.js';
 
 /* ==========================================================================
    The bench's numbers as data: tables and arrays for File › Export › Data (io/data-export.js), a script's
@@ -28,6 +30,12 @@ export const DATA_KINDS = [['readouts', 'Readouts'], ['plots', 'Plots'], ['scree
 /* What the bench's studies found, kept for the export as they are run (ui/tours.js): the sensitivity table,
    the Monte Carlo's trials and the optimiser's search, each with what it measured. Plain data: names, not parts */
 export const STUDIES = { sensitivity: null, tolerance: null, optimiser: null, scan: null };
+/* the bench they are of: another project on the page (loadProject, New bench) is another number, and they go; Undo back
+   over that brings the number back with the bench (ui/tabs.js snapshot), and the studies of the one left go too */
+let studyBench = 0, studyBenches = 0;
+export const studiesOf = () => studyBench;
+export function studiesFor(n) { if (n === studyBench) return; studyBench = n; for (const k of Object.keys(STUDIES)) STUDIES[k] = null; }
+export const studiesNew = () => studiesFor(++studyBenches);
 export function keepStudy(kind, v) { STUDIES[kind] = v ? Object.assign({ when: new Date().toISOString(), bench: project.name }, v) : null; }
 
 const tabName = el => { const b = (project.benches || []).find(x => x.id === el.bench); return b ? b.name : ''; };
@@ -41,28 +49,34 @@ export function partSettings(el) {
 const col = (name, unit, values, type) => ({ name, unit: unit || '', values, ...(type ? { type } : {}) });
 const isRf = () => benchNms().some(nm => nm > 1e5);
 const isAntenna = el => (el.type === 'lens' && (el.mmw || el.grin) && isRf()) || (el.type === 'mirror' && isRf() && (F => !!F && !F.h)(mirrorFocus(el)));
-const readoutParts = () => project.elements.filter(el => el.type === 'screen' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'ccd' || el.type === 'particle' || isAntenna(el));
+const readoutParts = () => project.elements.filter(el => el.type === 'screen' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'ccd' || el.type === 'particle' || isNetPd(el) || isAntenna(el));
 
-/* ---------- Readouts: every screen, detector, spectrometer and antenna on the bench, as one long table ---------- */
+/* ---------- Readouts: every screen, detector (fibre and on-chip photodiodes with them), spectrometer and antenna on the bench, as one long table ---------- */
 export function readoutsData() {
   traceScene();
-  const part = [], type = [], tab = [], reading = [], value = [], unit = [], text = [], ids = new Set();
+  const part = [], type = [], tab = [], reading = [], value = [], unit = [], text = [], read = [], ids = new Set();
+  // what the rows being added are read from: the bench's light model, or what else gives them
+  const LM = LIGHT_NAMES[lightMode()], cap = s => s[0].toUpperCase() + s.slice(1);
+  let from = LM;
   const add = (el, what, v, u, t) => {
     if (v === null || v === undefined) return;
     ids.add(el.id); part.push(el.name); type.push(typeLabel(el)); tab.push(tabName(el)); reading.push(what);
     if (typeof v === 'boolean') { value.push(v ? 1 : 0); text.push(t || (v ? 'yes' : 'no')); }
     else if (typeof v === 'string') { value.push(NaN); text.push(v); }
     else { value.push(fin(v)); text.push(t || ''); }
-    unit.push(u || '');
+    unit.push(u || ''); read.push(from);
   };
   for (const el of readoutParts()) {
+    from = LM;
     if (el.type === 'screen') {
       const st = screenStats(el);
+      from = cap(screenReadFrom(st).join(' and '));
       if (!st || st.empty) { add(el, el.absorb ? 'Rays hitting' : 'Crossings recorded', 0, ''); }
       else {
-        add(el, el.absorb ? 'Rays hitting' : 'Crossings recorded', st.count, '');
+        if (st.beams) add(el, el.absorb ? 'Beams arriving' : 'Beams crossing', st.beams, '');
+        if (!st.beams || st.rays) add(el, el.absorb ? 'Rays hitting' : 'Crossings recorded', st.beams ? st.rays : st.count, '');
         add(el, el.absorb ? 'Power received' : 'Power, all crossings', st.powerPct, '%', 'of what its sources emit');
-        add(el, 'Centroid', st.centroid, 'mm'); add(el, 'RMS spot', st.rms, 'mm'); add(el, 'Full width', st.full, 'mm');
+        add(el, 'Centroid', st.centroid, 'mm'); add(el, 'RMS spot', st.rms, 'mm'); add(el, widthName(st), st.full, 'mm');
         add(el, 'Mean optical path', st.oplMean, 'mm'); add(el, 'Wavelength of the path figures', st.nm, 'nm');
         add(el, 'Wavefront, peak to valley', st.wfPV, 'mm', 'optical path'); add(el, 'Wavefront, RMS', st.wfRMS, 'mm', 'optical path');
         add(el, 'Round trip', st.roundTrip, 'mm', 'optical path'); add(el, 'Fringe visibility', st.visibility, ''); add(el, 'Interference', st.interference, '', 'coherent over incoherent power');
@@ -72,11 +86,13 @@ export function readoutsData() {
       }
       const B = st && st.beam;
       if (B) {
+        from = LIGHT_NAMES.gauss;
         add(el, 'Beam radius (1/e²)', B.w, 'mm'); add(el, 'Wavefront radius of curvature', B.R, 'mm'); add(el, 'Waist radius', B.w0, 'mm');
         add(el, 'Waist ahead of the screen', B.waistDist, 'mm', 'negative: behind it'); add(el, 'Rayleigh range', B.zR, 'mm');
       }
       const D = diffraction(el);
       if (D) {
+        from = LIGHT_NAMES.field;
         add(el, 'Strehl ratio', D.strehlLeft ? strehlOf(el) : D.strehl, ''); add(el, 'Peak irradiance', D.peak, 'relative'); add(el, 'FWHM', D.fwhm, 'mm');
         add(el, 'FWHM along the screen', D.fwhmX, 'mm'); add(el, 'FWHM out of the plane', D.fwhmY, 'mm');
         add(el, 'Radius holding 50% of the energy', D.ee50, 'mm'); add(el, 'Radius holding 80% of the energy', D.ee80, 'mm');
@@ -86,6 +102,7 @@ export function readoutsData() {
       // its particle's scattering, where its Scattering tab has worked it out (not run here: a dipole array can take minutes)
       const S = scatterCached(el);
       if (S && !S.error) {
+        from = 'Scattering model';
         add(el, 'Scattering model', ({ mie: 'Lorenz–Mie', dda: 'dipole array', rayleigh: 'Rayleigh' })[S.model]);
         add(el, 'Scattering cross-section', S.Csca, 'm²'); add(el, 'Extinction cross-section', S.Cext, 'm²'); add(el, 'Absorption cross-section', S.Cabs, 'm²');
         add(el, 'Scattering efficiency', S.Qsca, ''); add(el, 'Extinction efficiency', S.Qext, ''); add(el, 'Asymmetry g', S.g, '');
@@ -97,6 +114,7 @@ export function readoutsData() {
     } else if (el.type === 'particle') {
       // a Particle part: its scattering where it has been worked out, and where its scattered light goes on the bench
       const S = scatterCached(el), R = lastTrace.scat && lastTrace.scat.parts[el.id];
+      from = 'Scattering model';
       if (S && !S.error) {
         add(el, 'Scattering model', ({ mie: 'Lorenz–Mie', dda: 'dipole array', rayleigh: 'Rayleigh' })[S.model]);
         add(el, 'Scattering cross-section', S.Csca, 'm²'); add(el, 'Extinction cross-section', S.Cext, 'm²'); add(el, 'Absorption cross-section', S.Cabs, 'm²');
@@ -125,6 +143,11 @@ export function readoutsData() {
         add(el, 'From the cavity’s field', !!viaCavity(el));
         if (r.scat) { add(el, 'Scattered light on it', r.scat.mw - r.scat.cross, 'mW', 'a particle’s'); add(el, 'Its interference with the beam', r.scat.cross, 'mW'); }
       }
+    } else if (isNetPd(el)) {
+      const r = netPdReading(el);
+      from = 'Fibre network';
+      add(el, 'Power', r.mw, 'mW'); add(el, 'Photocurrent', r.mA, 'mA'); add(el, 'Output', r.V, 'V'); if (r.V !== null) add(el, 'Saturated', r.sat);
+      add(el, 'Noise, rms', r.noiseV, 'V'); add(el, 'Signal to noise', r.snr, 'dB');
     } else if (el.type === 'ccd') {
       const r = ccdRead(el);
       add(el, 'Light on its pixels', r.mW, 'mW'); add(el, 'Signal in the brightest pixel', Math.min(r.S.well, r.peak), 'e⁻'); add(el, 'Signal to noise there', r.snr, '');
@@ -138,6 +161,7 @@ export function readoutsData() {
     } else {
       const A = antennaNow(el, 'ant');
       if (!A) continue;
+      from = LIGHT_NAMES.field;
       add(el, 'Gain, horn and lens', A.Gdbi, 'dBi'); add(el, 'Directivity', A.Ddbi, 'dBi'); add(el, 'Horn alone', A.hornDbi, 'dBi');
       add(el, 'Half-power beamwidth', A.hpbw, '°', 'in the bench plane'); if (!A.round) add(el, 'Half-power beamwidth across', A.hpbwY, '°');
       add(el, 'Highest sidelobe', A.sll, 'dB'); add(el, 'Beam direction', A.beam, '°', 'from the axis'); add(el, 'Feed direction', A.feed, '°', 'from the axis');
@@ -146,12 +170,20 @@ export function readoutsData() {
     }
   }
   const item = { kind: 'table', name: 'readouts', about: 'every screen, detector, spectrometer and antenna on the bench: one row for each reading, as its panel gives it',
-    cols: [col('part', '', part, 'str'), col('type', '', type, 'str'), col('tab', '', tab, 'str'), col('reading', '', reading, 'str'), col('value', '', value, 'num'), col('unit', '', unit, 'str'), col('note', '', text, 'str')] };
+    cols: [col('part', '', part, 'str'), col('type', '', type, 'str'), col('tab', '', tab, 'str'), col('reading', '', reading, 'str'), col('value', '', value, 'num'), col('unit', '', unit, 'str'), col('note', '', text, 'str'), col('read from', '', read, 'str')] };
   return { items: part.length ? [item] : [], parts: ids };
 }
 
 /* ---------- Screen data: each screen's ray hits, and the diffracted field's map where there is one ---------- */
 const screensOf = () => project.elements.filter(el => el.type === 'screen');
+// is there anything to give for it as the light is worked out now? (its field map only asked after, not worked out)
+const screenHasData = el => ((lastTrace.screens || {})[el.id] || []).some(t => !t.chief) || !!popScreenPrep(el) || (S => !!S && !S.error)(scatterCached(el));
+/* why the bench's screens have none, in words; '' where one has, or there is no screen */
+export function screensWhy() {
+  const all = screensOf(), mode = lightMode();
+  if (!all.length || all.some(screenHasData)) return '';
+  return mode === 'gauss' ? 'none in ' + LIGHT_NAMES.gauss + ': Settings \u203a ' + LIGHT_NAMES.rays + ' gives each screen\u2019s ray hits, Settings \u203a ' + LIGHT_NAMES.field + ' its field map' : 'no light reaches a screen';
+}
 export function screensData() {
   traceScene();
   const items = [], ids = new Set();
@@ -251,7 +283,7 @@ export function sweepsData() {
     cols: [col('trial', '', M.samples.map((_, i) => i + 1), 'int'), col(M.metric, '', M.samples.slice())] });
   const Sc = STUDIES.scan;
   if (Sc) items.push({ kind: 'table', name: 'scan', about: 'Sweeps › Scan: ' + Sc.setting + ' stepped through its range, the bench traced at each step, and ' + Sc.metric + ' on ' + Sc.target + ' (set at ' + Sc.start + ')',
-    cols: [col(Sc.setting, '', Sc.points.map(q => q.v)), col(Sc.metric, '', Sc.points.map(q => (q.raw === null ? NaN : q.raw)))] });
+    cols: [col(Sc.setting, Sc.unit || '', Sc.points.map(q => q.v)), col(Sc.metric, '', Sc.points.map(q => (q.raw === null ? NaN : q.raw)))] });
   const O = STUDIES.optimiser;
   if (O) {
     items.push({ kind: 'table', name: 'optimiser', about: 'Sweeps › Optimise: each value varied and each goal, at the start and at the best found (' + O.evals + ' traces' + (O.stopped ? ', stopped early' : '') + '; merit ' + O.startMerit + ' to ' + O.bestMerit + ')',
@@ -279,11 +311,19 @@ export function benchData() {
 export function dataCounts() {
   return {
     readouts: readoutParts().length,
-    screens: screensOf().length,
+    screens: screensOf().filter(screenHasData).length + project.elements.filter(el => el.type === 'ccd').length,
     beams: (lastTrace.beams || []).filter(b => !b.fan).length,
     sweeps: project.elements.reduce((a, el) => a + Object.keys(el.sweeps || {}).length + (el.type === 'detector' && el.mmw && !el.mmw.part ? 1 : 0), 0) + Object.values(STUDIES).filter(Boolean).length,
     bench: project.elements.length,
   };
+}
+/* what Sweep results holds now, in words: the sweeps set, the receiving horns' and each study found; '' with nothing */
+export function sweepsHeld() {
+  const E = project.elements, out = [];
+  if (E.some(el => Object.keys(el.sweeps || {}).length)) out.push('the sweeps set');
+  if (E.some(el => el.type === 'detector' && el.mmw && !el.mmw.part)) out.push('RF frequency sweeps');
+  for (const [k, t] of [['scan', 'the last scan'], ['sensitivity', 'the sensitivities'], ['tolerance', 'the Monte Carlo trials'], ['optimiser', 'the optimiser’s search']]) if (STUDIES[k]) out.push(t);
+  return out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out.join('');
 }
 /* the kinds named, gathered: { items, parts } (the plots left to the page) */
 export function gatherData(kinds) {

@@ -293,7 +293,8 @@ test('layers on a face: a coating on the second layer works; an index-matched ba
 test('a mirror with a bare layer over it: from the front the layer is never met; from behind it reflects its Fresnel share first', async () => {
   const S = [{ R: null, coat: { mode: 'ar', R: 0 } }, { R: null, coat: { mode: 'mirror', metal: 'ideal' } }, { R: null }];
   const front = await layerTrace(S, [10, 0], [LAH, LAH], -1);
-  assert.ok(Math.abs(front.left - 1) < 1e-3 && front.right < 1e-9, JSON.stringify([front.left, front.right]));
+  // (all of it but what the glass takes, 10 mm in and 10 mm back: Ohara's S-LAH64 passes 0.998 in 10 mm)
+  assert.ok(Math.abs(front.left - 0.998 ** 2) < 1e-3 && front.right < 1e-9, JSON.stringify([front.left, front.right]));
   const back = await layerTrace(S, [10, 0], [LAH, LAH], 1);
   // all of it comes back (an ideal mirror), the bare face's first reflection among it, the rest after the mirror
   assert.ok(Math.abs(back.right - 1) < 2e-3 && back.left < 1e-9, JSON.stringify([back.left, back.right]));

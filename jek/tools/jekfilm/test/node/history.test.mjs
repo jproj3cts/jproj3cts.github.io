@@ -8,7 +8,8 @@ function start(t) {
   const events = [];
   globalThis.document = { getElementById(id) { assert.equal(id, 'filmBody'); events.push('draw'); return null; } };
   appHooks.filmChanged = () => events.push('changed');
-  t.after(() => { delete globalThis.document; delete appHooks.filmChanged; });
+  appHooks.filmBack = () => {};   // (the cloud's side of a step: which coating is back)
+  t.after(() => { delete globalThis.document; delete appHooks.filmChanged; delete appHooks.filmBack; });
   setFilm({ name: 'A' }, true);
   events.length = 0;
   return events;

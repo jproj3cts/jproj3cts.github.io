@@ -6,9 +6,11 @@ import { wavelengthColour } from '../../core/colour.js';
 import { V, project } from '../../state/project.js';
 import { getEl, lampFootprint, lampRaysOf, lightOf, srcBody } from '../../state/elements.js';
 import { frame } from '../../core/mask.js';
-import { RAY_PATTERNS, rayPattern } from '../../engines/trace.js';
+import { RAY_PATTERNS, rayPattern, sourceLines } from '../../engines/trace.js';
 import { ctx, drawHorn, getCss, pathLocal, selInk, sx, sy } from '../render.js';
 import { applyFibre } from '../../engines/fibre-face.js';
+import { mfdRow } from './fibre.js';
+import { setParam } from '../../state/params.js';
 import { gaussFromFan } from '../../engines/cavity.js';
 import { fanEdgeAuto } from '../../core/fan-edge.js';
 import { beginEdit, bindSync, coherenceNote, coherenceRows, endEdit, panel, propTable, renderPanel, helpLine } from '../panel.js';
@@ -55,16 +57,21 @@ function drawLamp(el, sel) {
   ctx.restore();
 }
 /* a Circular lamp: a point shining round the bench plane only, the quick flat fan of a 2D bench */
+/* its power: with more than one wavelength, what they share between them (the name says so as lines are added) */
+const powerRow = el => ({ name: 'Power', path: 'power', unit: 'mW', title: 'All it sends out: with more wavelengths, shared equally between them',
+  row: r => { const t = r.querySelector('label').firstChild; bindSync(r, () => { t.data = sourceLines(el).length > 1 ? 'Power, all lines' : 'Power'; }); } });
 /* a light's more wavelengths, for white light: typed, beside a list of the usual sets (each fires the same rays) */
 const WL_SETS = [['', 'None'], ['486.1,656.3', 'F and C lines'], ['450,550,650', 'Visible (3)'], ['1530,1565', 'Telecom C-band']];
 const wlRows = el => {
-  const cur = el.lines.join(','), known = WL_SETS.some(q => q[0] === cur);
+  const now = () => { const cur = el.lines.join(','); return WL_SETS.some(q => q[0] === cur) ? cur : 'custom'; };
   return [
     { name: 'More wavelengths', text: () => el.lines.join(', '), placeholder: 'nm, as 486, 656', set: v => {
       const a = v.split(/[,;\s]+/).filter(Boolean).map(Number);
       if (a.every(q => isFinite(q) && q >= 100 && q <= 20000)) el.lines = a.slice(0, 12);
     }, title: 'Wavelengths besides the first (nm), comma separated: each fires the same rays, so chromatic focal shift and lateral colour show directly' },
-    { name: 'Or a set', choose: known ? WL_SETS : [['custom', 'Typed'], ...WL_SETS], get: () => (known ? cur : 'custom'), set: v => { if (v !== 'custom') el.lines = v ? v.split(',').map(Number) : []; } }];
+    { name: 'Or add a set', choose: WL_SETS, title: 'A usual set, added to the wavelength above: the power is shared equally between them all', get: now, set: v => { if (v !== 'custom') el.lines = v ? v.split(',').map(Number) : []; },
+      // (kept to what is typed above it: Typed is in the list only while it is so)
+      row: r => { const s = r.querySelector('select'), typed = h('option', { value: 'custom' }, 'Typed'); bindSync(s, () => { const v = now(); if (v === 'custom') s.prepend(typed); else typed.remove(); s.value = v; }); } }];
 };
 /* which way a lamp shines: every way (a bulb with a shape and size) or round the bench plane only (a point, quick); the
    change gives it the other's own rays and size, as a new one has */
@@ -83,7 +90,7 @@ function lampHousing(el) {
 }
 function flatLampPanel(el) {
   panel.append(h('h3', null, 'Lamp'), propTable(el, [lampShines(el),
-    { name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, raysRow(el, el.lampCone > 0 ? 'Rays across it' : 'Rays round it'), ...wlRows(el)]));
+    { name: 'Wavelength', path: 'wavelength', unit: 'nm' }, powerRow(el), darkRow(el), raysRow(el, el.lampCone > 0 ? 'Rays across it' : 'Rays round it'), ...wlRows(el)]));
   lampHousing(el);
   panel.append(helpLine('A point shining round the bench plane only: quick, for 2D benches.', ['A point whose rays leave round the bench plane only, 360° over their number apart, the first along its direction: the plain fan of a 2D bench, traced quickly. For light every way, from a lamp with a shape and size, set Shines to every way. Its power is shared by its rays, so a detector reads the share that reaches it.'], 'note', 'margin-top:0.2rem'));
 }
@@ -98,7 +105,7 @@ function lampPanel(el) {
   lampHousing(el);
   // its light
   panel.append(h('h3', null, 'Light'));
-  panel.append(propTable(el, [{ name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, ...wlRows(el)]));
+  panel.append(propTable(el, [{ name: 'Wavelength', path: 'wavelength', unit: 'nm' }, powerRow(el), darkRow(el), ...wlRows(el)]));
   // its rays: spread evenly over the directions it shines in, rings of them above and below the plane (0: a flat fan)
   panel.append(h('h3', null, 'Rays'));
   panel.append(propTable(el, [raysRow(el, 'Rays in all'), { name: 'Up and down to', path: 'elev', unit: '°', opts: { placeholder: '0: flat' } },
@@ -126,8 +133,8 @@ function drawSource(el, sel) {
 function edgeRows(el) {
   if (el.softAuto !== false) el.soft = fanEdgeAuto(el.width, el.popN);
   return [
-    // typing a value, 0 included, ends the automatic one: caught on the way down, before the field takes the value
-    { name: 'Edge softness', path: 'soft', unit: 'mm', row: r => r.addEventListener('input', ev => { if (ev.target.tagName === 'INPUT' && ev.target.type === 'text') el.softAuto = false; }, true) },
+    // typing a value, 0 included, ends the automatic one
+    { name: 'Edge softness', path: 'soft', unit: 'mm', opts: { onTake: () => { el.softAuto = false; } } },
     { name: 'Automatic: just enough for the field grid', tick: () => { const a = fanEdgeAuto(el.width, el.popN); if (el.softAuto !== false && el.soft !== a) el.soft = a; return el.softAuto !== false; },
       set: on => { el.softAuto = on; if (on) el.soft = fanEdgeAuto(el.width, el.popN); } }];
 }
@@ -177,6 +184,8 @@ function polDiagram(el) {
   bindSync(box, draw);
   return box;
 }
+// (at 0 mW it is not launched at all: said beside its power)
+const darkRow = el => ({ name: 'Light sent', read: () => (el.power > 0 ? null : 'none'), title: 'At 0 mW it sends no light, in any light model' });
 function sourcePanel(el) {
   if (el.lamp) return lampPanel(el);
   panel.append(h('h3', null, 'Light'));
@@ -188,7 +197,7 @@ function sourcePanel(el) {
   // its wavelength (a copy split from a laser has the laser's) and power; more wavelengths; the colour it is drawn in
   panel.append(propTable(el, [
     linked ? { name: 'Wavelength', unit: 'nm', read: () => String(root.wavelength), title: 'Set on ' + root.name } : { name: 'Wavelength', path: 'wavelength', unit: 'nm' },
-    { name: 'Power', path: 'power', unit: 'mW' },
+    powerRow(el), darkRow(el),
     ...wlRows(el),
     { name: 'Colour from its wavelength', tick: () => !!el.colourAuto, set: on => { el.colourAuto = on; if (on) el.colour = wavelengthColour(el.wavelength); } },
     el.colourAuto ? null : { name: 'Colour', cell: col }]));
@@ -232,7 +241,7 @@ function sourcePanel(el) {
     const lam0 = () => el.wavelength * 1e-6;
     panel.append(propTable(el, [
       { name: 'Launch from a single-mode fibre', tick: () => !!el.fibre, set: on => { if (on) { el.fibre = { core: 4.4, na: 0.12 }; applyFibre(el); } else delete el.fibre; } },
-      ...(el.fibre ? [{ name: 'Fibre core', path: 'fibre.core', unit: 'µm' }, { name: 'Fibre NA', path: 'fibre.na' }] : [
+      ...(el.fibre ? [{ name: 'Fibre core', path: 'fibre.core', unit: 'µm' }, { name: 'Fibre NA', path: 'fibre.na' }, mfdRow('Fibre mode field diameter', () => el.fibre.core, () => el.fibre.na, v => setParam(el, 'fibre.na', v), () => el.wavelength)] : [
         { name: 'Waist radius', path: 'w0', unit: 'mm' },
         { name: 'Waist at', path: 'z0', unit: 'mm', dflt: 0, title: 'How far ahead of the source its waist sits; negative puts it behind' },
         { name: 'Beam mode', choose: [['gauss', 'Gaussian TEM₀₀'], ['hg', 'Hermite–Gauss'], ['lg', 'Laguerre–Gauss']], get: () => el.tem, set: v => { el.tem = v; fanFromGauss(el); },

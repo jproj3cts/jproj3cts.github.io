@@ -32,7 +32,7 @@ The choice you make is kept as the default for the next file. A file of one soli
 
 ## Kept with the bench
 
-The triangles are kept with the bench, so a saved bench, a cloud bench or a share link carries the object. They are kept compactly: corners shared by triangles once, and each coordinate as one of 65 536 steps across the object (1.5 µm on a 100 mm part). A mesh of more than 40 000 triangles is simplified as it comes in, by merging the corners that fall in each cell of a grid just coarse enough, so that a bench with a CAD part in it still fits the cloud's 2 MB. The panel says when it was, and to what detail; since the object only stops light, its outline is what matters.
+The triangles are kept with the bench, so a saved bench, a cloud bench or a share link carries the object. They are kept compactly: corners shared by triangles once, and each coordinate as one of 65 536 steps across the object (1.5 µm on a 100 mm part). A mesh of more than 40 000 triangles is simplified as it comes in, by merging the corners that fall in each cell of a grid just coarse enough, so that a bench with a CAD part in it still fits the cloud's 10 MB. The panel says when it was, and to what detail; since the object only stops light, its outline is what matters.
 
 ## From your cloud files
 
@@ -46,9 +46,11 @@ A ray is taken into the object's own frame (its facing, then its tip, then its r
 
 ## Its shadow on a beam
 
-A Gaussian beam, and the field of a uniform fan, meet an opaque object as they meet a stop. Where the beam passes the object, at the point of its way nearest the object's centre, the object's shadow is laid on a plane square to the beam: its own triangles carried along the beam onto the plane, the outline of everything they cover. The beam keeps the share of its light that lands outside the shadow, its field is cut to the shadow's outline there and diffracts from it, and a detector, a fibre or a camera behind it reads the light that is left. So a strut across a telescope's beam takes its share of the light and throws its diffraction spikes, a bar across a beam's middle leaves the beam going on round it, and a solid's edge across a beam cuts it as a knife edge does (the two agree on a camera behind them to about a percent). A beam the object covers entirely ends there.
+A Gaussian beam, and the field of a uniform fan, meet an opaque object as they meet a stop. The object's own triangles are carried along the beam onto a plane square to it, and at each point of the plane the light meets the object at the depth the nearest triangle has there. The beam is cut on a few such planes, from the first point of the object it meets to the last, each time to the outline of what the light has reached by then. A block square to the beam takes its light at its front face, on one plane. A wedge or a ball takes it on several, at most eight, spaced so that each takes an equal share of what the object stops; two planes closer together than the light needs to spread by a fiftieth of the beam's radius are one. A part standing beside the object or inside it is lit by what the object has not reached yet, so a screen inside a block reads nothing, as in Rays.
 
-The shadow is worked out on a grid 512 points across, nine of the beam's radii, and kept as the distance to its edge on a grid of 256, so its edge is placed to about a hundredth of the beam's radius.
+At each plane the beam keeps the share of its light that lands outside the shadow, its field is cut to the shadow's outline there and diffracts from it, and a detector, a fibre or a camera behind it reads the light that is left. So a strut across a telescope's beam takes its share of the light and throws its diffraction spikes, a bar across a beam's middle leaves the beam going on round it, and a solid's edge across a beam cuts it as a knife edge does (the two agree on a camera behind them to about a percent). A beam the object covers entirely ends there.
+
+The last plane's shadow is worked out on a grid 512 points across, nine of the beam's radii, and kept as the distance to its edge on a grid of 256, so its edge is placed to about a hundredth of the beam's radius. The planes before it are on grids half as fine. In the diffracted field each plane is a step of the field's propagation, so a wedge in the beam takes a few times as long to work out as a block.
 
 On the 2D bench the object is drawn as a drawing of it seen from above, tipped and rolled as it is: the area it covers is filled, with any hole through it left open, and its outline and sharp edges are drawn over that. An edge is a line where a face turns away from the eye, or where two faces meet at more than 28°, so a round wall or a fillet carries no lines down it. Whatever lies under a higher part of the same object is left out. Faces that point towards the eye are filled a little lighter and faces that slope steeply away a little darker, so a round bar shows a band along its top. The lines are dark on a light object and light on a dark one. They keep their width as the bench is zoomed, the inner ones fade as the object gets small, and the layout export (SVG, PDF) carries them as lines.
 
@@ -184,7 +186,7 @@ A flat face is exact. A curved one is not: a sphere of radius $$R$$ drawn with f
 <div class="dx-warn" markdown="1">
 - Opaque and black, unless made of a glass or plastic: it neither reflects nor scatters what it stops.
 - A clear object's faces are its triangles, flat and smooth, uncoated; a curved face is as true as its facets. The object must be closed (a solid, not a single sheet).
-- An opaque object cuts a beam as a thin screen at one plane, its shadow along the beam: the light that grazes the object's sides along its length is not followed, nor any light it would turn back. Its rays meet its real faces.
+- An opaque object cuts a beam as thin screens at the depths its surface has, at most eight of them. Light that bends round its front edge into its shadow goes on as if the object ended there: the sides along its length take no more of it. No light is turned back. Its rays meet its real faces.
 - An STL file's units are taken as millimetres unless set otherwise; a STEP file's are its own.
 - A STEP file's solids are kept as triangles: their exact faces are not, and its curved faces are flat facets to the chord above.
 </div>

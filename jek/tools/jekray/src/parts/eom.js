@@ -16,6 +16,6 @@ export const EOM = {
   guide: {
     what: 'A free-space electro-optic modulator: phase (sidebands) or amplitude modulation.',
     angle: 'its normal: 0 for a beam travelling ±x.',
-    fields: { length: 'mm aperture.', fm: 'MHz drive.', beta: 'modulation depth in radians.', emode: '"phase" (sidebands) or "amplitude".', bias: 'degrees, for "amplitude".', loss: 'dB insertion loss.' },
+    fields: { modBw: 'Hz: how quickly it follows its mod input (one pole; 0 or left out: at once).', length: 'mm aperture.', fm: 'MHz drive.', beta: 'modulation depth in radians.', emode: '"phase" (sidebands) or "amplitude".', bias: 'degrees, for "amplitude".', loss: 'dB insertion loss.' },
   },
 };

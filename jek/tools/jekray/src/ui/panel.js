@@ -1,35 +1,44 @@
 import { hooks } from '../core/hooks.js';
+import { tourSweep } from './tours.js';
 import { BEAM_Z } from '../core/constants.js';
-import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
 import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
-import { V, dropParts, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
+import {
+  V, dropParts, extraSel, future, history, nextName, project, selectOne, selectedId, suppressedPart, typeLabel, uid
+} from '../state/project.js';
+import { onTab } from '../state/tabs.js';
 import { applyHolders, getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
 import { KIN_TIP, adjTravel, adjTurn, holdLens, postLens, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
+import { partDocs } from '../core/part-docs.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
-import { tippable, zOf } from '../engines/trace.js';
+import { lastTrace, tippable, zOf } from '../engines/trace.js';
 import { NET_SIZE } from '../core/net-size.js';
-import { H, requestRender, selFibre, selection, setSelFibreId, setSelection, sy } from './render.js';
+import { H, requestRender, selFibre, selFibreId, selection, setSelFibreId, setSelection, showBesidePanel, sy } from './render.js';
 import { drawBarShown, ungroupEls } from './drawings.js';
+import { reachRefused } from '../core/geometry.js';
 import { getPath, setParam } from '../state/params.js';
-import { isPlaying, jobHas, pause, play, sweepDefault, sweepJob, sweepKey } from './sweeps.js';
+import { isPlaying, jobHas, pause, play, playing, sweepDefault, sweepJob, sweepKey } from './sweeps.js';
 import { V3D } from './view3d.js';
 import { ELEC_UI } from './elec.js';
 import { PIC_UI } from './pic.js';
 import { PART_UI } from './parts/registry.js';
-import { updateReadouts } from './readouts.js';
+import { readoutsTraced, updateReadouts } from './readouts.js';
 import { coloursRows, fibreLinkPanel, groupPanel, rfHornPanel } from './panels.js';
 import { assumedBox } from './plots.js';
 import { renderOverview, setBenchTab } from './panel-cavity.js';
+import { namedValues, nameFollowing } from '../engines/part-names.js';
+import { exerciseOn } from './challenge.js';
+import { scriptsName } from './scripts.js';
 import { cavitiesOf } from '../engines/cavity.js';
-import { changed, duplicate, duplicateSel, removeEl, removeEls, suppressEls, toast } from './actions.js';
-import { checkpoint, selectEl, switchTab } from './tabs.js';
+import { changed, duplicate, duplicateSel, lockedSays, removeEl, removeEls, suppressEls, toast } from './actions.js';
+import { checkpoint, checkpointWith, dropStep, selectEl, snapshot, switchTab } from './tabs.js';
 import { modPanel } from '../io/mods.js';
 import { h } from '../../../shared/ui/dom.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* ==========================================================================
    Properties panel
@@ -98,6 +107,7 @@ export function grid2(...items) {
    shown is never cut short */
 export function stackLongSelects(root) {
   for (const sel of root.querySelectorAll('.rt-rows > .rt-f > select, .rt-rows > .rt-f > .rt-lab ~ select')) {
+    if (sel.closest('dialog')) continue;                  // a window has the width, and keeps the layout it opened with
     const long = [...sel.options].some(o => o.textContent.length > 17);
     sel.parentElement.classList.toggle('rt-fstack', long);
   }
@@ -106,63 +116,250 @@ export function bindSync(node, sync) { refs.push({ node, sync }); sync(); }
 /* what fn binds, kept apart from a panel being drawn: for a box outside the panels that syncPanel keeps up too (the sweeps dock's Play list) */
 export function withRefs(fn) { const saved = refs; refs = []; try { fn(); return refs; } finally { refs = saved; } }
 
-/* A plain number input. `onValue` receives a number (or `blank` when emptied). */
+/* ---------- What a number box says ----------
+   One quiet line over the box, for every number box (a part's panel, the Sweeps dock): why an entry was refused, or what
+   it was limited to. It comes only when an entry is finished (Enter, or leaving the box), takes no room and no clicks,
+   and goes when typing starts again, at the next press of the pointer, or by itself. at: where the box was, if the panel
+   may have been drawn again since. */
+let boxNoteTimer = 0;
+export function boxNote(inp, text, at) {
+  let n = document.getElementById('boxNote');
+  clearTimeout(boxNoteTimer);
+  if (!text) { if (n) n.hidden = true; return; }
+  if (!n) {
+    n = h('div', { id: 'boxNote', class: 'rt-boxnote', role: 'status' });
+    document.addEventListener('pointerdown', () => { n.hidden = true; }, true);
+  }
+  const host = inp.closest('dialog') || document.body, r = at || inp.getBoundingClientRect();
+  if (n.parentNode !== host) host.append(n);
+  n.textContent = text; n.hidden = false;
+  // over the box, its right edge on the box's: the box below is the next one typed in
+  const b = n.getBoundingClientRect(), up = r.top - b.height - 4;
+  n.style.left = Math.max(8, Math.min(r.right - b.width, window.innerWidth - b.width - 8)) + 'px';
+  n.style.top = (up < 8 ? r.bottom + 4 : up) + 'px';
+  boxNoteTimer = setTimeout(() => { n.hidden = true; }, 7000);
+}
+/* what was typed in a number box, read whole or not at all: { v } or { why }. A comma is never guessed at: it is a
+   decimal point to some and a thousands mark to others */
+export function readEntry(text, blank) {
+  const t = text.trim();
+  if (t === '') return blank !== undefined ? { v: blank } : { why: 'Left empty' };
+  const v = Number(t);
+  if (isFinite(v)) return { v };
+  return { why: /\d\s*,/.test(t) || /,\s*\d/.test(t) ? 'A comma is not read (use a point for decimals)' : '\u201c' + (t.length > 20 ? t.slice(0, 19) + '\u2026' : t) + '\u201d is not a number' };
+}
+/* what a number typed (v) was limited to, if what is kept (got) is not it; nothing for one rounded, or an angle brought
+   round the circle (turn) */
+export function limitText(v, got, turn) {
+  if (typeof v !== 'number' || typeof got !== 'number' || !isFinite(got)) return '';
+  const d = Math.abs(got - v), turns = d / 360;
+  if (d <= 1e-5 * Math.max(Math.abs(v), Math.abs(got)) || (turn && Math.abs(turns - Math.round(turns)) < 1e-9)) return '';
+  for (let k = 3; k < 10; k++) if (got === +v.toFixed(k)) return '';
+  if (v > 0 && !Number.isInteger(v) && got === Math.round(v)) return 'Taken as ' + fmtNum(got);
+  return 'Limited to ' + fmtNum(got) + (got > v ? ' or more' : ' or less');
+}
+export const refusalText = (why, kept) => why + (kept ? ': ' + kept + ' kept' : ': not changed');
+
+/* a number longer than its box: how long it is, for the page's styles, which make its type smaller and, in a table's row,
+   let it into the name's column, so that no digit or exponent is cut off (.rt-long) */
+function fitBox(inp) {
+  const n = inp.value.length, row = inp.closest('.rt-pt-row') || inp;
+  if (row !== inp) { inp.classList.remove('rt-long'); inp.style.removeProperty('--ch'); }
+  row.classList.toggle('rt-long', n > 8);
+  if (n > 8) row.style.setProperty('--ch', n); else row.style.removeProperty('--ch');
+}
+/* A plain number input. `onValue` receives a number (or `blank` when emptied). It may refuse one, leaving things as they
+   were: by returning why ("Must be over 0"), or false. An entry that is refused, or does not read as a number, is refused
+   whole: the value from before the edit comes back, no Undo step is left, and the box says why (boxNote).
+   One taken but limited to a range has that said too (limitText); opts.limit(v): words of its own for it, opts.turn: an
+   angle, opts.near: a value shown rounded or worked back from, never said to be limited.
+   opts.onTake: called as a value is about to be taken. */
 export const EDIT_SETTLE = 140;          // ms of no typing before a number typed reaches the bench (numInput)
+/* The program's own names follow the values they state (engines/part-names.js): what the selected parts' names could state,
+   read before an edit made by hand, then their names brought up to it. A name typed by someone is left, and one that a
+   script kept in this browser finds its part by, and every name in an exercise, whose words give them */
+const namesWere = () => (exerciseOn() ? [] : selection().filter(el => !el.named && el.type !== 'draw' && el.name !== typeLabel(el)).map(el => ({ el, V: namedValues(el) })));
+function namesFollow(was) {
+  let any = false;
+  for (const { el, V: A } of was) {
+    const n = nameFollowing(el.name, A, namedValues(el));
+    if (n === el.name || scriptsName(el.name)) continue;
+    el.name = project.elements.some(e => e !== el && e.name === n) ? nextName(n.replace(/\s+\d+$/, '')) : n; any = true;
+  }
+  return any;
+}
+/* an edit made in a window of its own (a glass searched for), its names following */
+export function naming(fn) { const was = namesWere(); fn(); if (namesFollow(was)) changed(true); }
+/* The settings that followed the one just changed (a waist, a beam's width and its divergence are one thing said three
+   ways) are lit for a moment in the same panel: rowsWere reads its rows before the edit, rowsFollowed lights those of the
+   others that read something else after it. Settings and the figures worked out from them; not the Readout, nor a sweep */
+const rowSays = r => [...r.querySelectorAll('input, select')].map(n => (n.type === 'checkbox' ? n.checked : n.value)).join('|') + '|' + (r.classList.contains('derived') ? r.textContent : '');
+function rowsOf(box) {
+  const M = new Map();
+  if (box) for (const r of box.querySelectorAll('.rt-pt-row')) {
+    if (r.closest('.rt-readout') || r.classList.contains('rt-part-name-row')) continue;
+    const s = r.closest('.rt-sec'), l = r.querySelector('.rt-pt-name, label'); let k = (s ? s.querySelector('h3').textContent.trim() : '') + '|' + (l || r).textContent.trim();
+    while (M.has(k)) k += '\u00b7';
+    M.set(k, r);
+  }
+  return M;
+}
+const rowsWere = node => { const box = node.closest('.rt-panel'), W = new Map(), mine = node.closest('.rt-pt-row'); let me = null; if (box) for (const [k, r] of rowsOf(box)) { W.set(k, rowSays(r)); if (r === mine) me = k; } return box && { box, W, me, id: selectedId }; };
+function rowsFollowed(was) {
+  if (!was || playing.size) return;
+  setTimeout(() => {                     // (the panel may be drawn again by the change)
+    if (!was.box.isConnected || (was.box === mainPanel && selectedId !== was.id)) return;
+    for (const [k, r] of rowsOf(was.box)) {
+      if (k === was.me || !was.W.has(k) || was.W.get(k) === rowSays(r)) continue;
+      // (in a folded section, its heading)
+      const s = r.closest('.rt-sec.shut'), n = s ? s.querySelector('h3') : r;
+      n.classList.remove('rt-followed'); void n.offsetWidth; n.classList.add('rt-followed');
+      setTimeout(() => n.classList.remove('rt-followed'), 1800);
+    }
+  });
+}
 export function numInput(id, get, onValue, opts = {}) {
   const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', placeholder: opts.placeholder });
   const show = opts.fmt || fmtNum;
+  let put = '';                          // the text it was last given: still there, nothing has been typed
+  const fill = () => { inp.value = show(get()); put = inp.value; fitBox(inp); };
+  inp._untyped = () => inp.value === put;
+  // (a box still too narrow for its number: the whole of it on pointing at it)
+  inp.addEventListener('pointerenter', () => { const cut = inp.scrollWidth > inp.clientWidth; if (cut) inp.title = inp.value; else if (inp._cut) inp.removeAttribute('title'); inp._cut = cut; });
+  const tryValue = v => { if (opts.onTake) opts.onTake(); const r = onValue(v); return r === false ? 'That cannot be used here' : typeof r === 'string' ? r : ''; };
+  // the entry finished: the box shows what is kept, and says why if that is not what was typed (v: the number typed)
+  const finish = (why, v, at) => {
+    fill(); inp._refused = !!why;
+    const lim = why || opts.near ? '' : limitText(v, get(), opts.turn);
+    boxNote(inp, why ? refusalText(why, inp.value) : lim && opts.limit && opts.limit(v) || lim, at);
+  };
+  // a double click picks the whole number (the browser's own leaves out a minus sign, or all but one side of the point)
+  inp.addEventListener('dblclick', () => inp.select());
+  // Escape leaves the box (in a dialog it closes the dialog, as ever)
+  inp.addEventListener('keydown', e => { if (e.key === 'Escape' && !inp.closest('dialog')) { e.preventDefault(); inp.blur(); } });
   // taken only once typed (Enter, or leaving the field): for a value that rebuilds the part, so
   // its first digit alone (the 1 of 12 branches) does not take effect on the way
   if (opts.commit) {
     // (opts.blank: what an emptied box means, where it means something)
-    inp.addEventListener('change', () => { const raw = inp.value.trim(), v = raw === '' ? opts.blank : Number(raw); if (raw === '' ? opts.blank !== undefined : isFinite(v)) { checkpoint(); onValue(v); changed(true); } inp.value = show(get()); });
-    bindSync(inp, () => { inp.value = show(get()); });
+    inp.addEventListener('change', () => {
+      const at = inp.getBoundingClientRect(), v = readEntry(inp.value).v, q = readEntry(inp.value, opts.blank);
+      let why = q.why || '';
+      if (!why) {
+        const before = snapshot(), ahead = future, names = namesWere(), rows = rowsWere(inp);
+        why = tryValue(q.v); if (!why) namesFollow(names);
+        if (why) { if (dropStep(before)) changed(true); }
+        // (a step of onValue's own is the step; none for a value that comes to what was there, one held to its limit again)
+        else { if (snapshot() === before) dropStep(before, ahead); else if (history[history.length - 1] !== before) checkpointWith(before); changed(true); rowsFollowed(rows); }
+      }
+      finish(why, v, at);
+    });
+    inp.addEventListener('input', () => boxNote(inp, ''));
+    bindSync(inp, fill);
     return inp;
   }
   // Typing is kept apart from the bench: each keystroke takes the value at once (the part holds it), and what the bench
   // does with it (the panel's readouts, the trace, the 3D view, the workers: changed) waits until the typing pauses
   // (EDIT_SETTLE ms), or Enter or leaving the box, so a key never waits on a slow bench. One Undo step an edit, as before.
-  let settle = 0, owed = false;
+  // A keystroke that leaves what cannot be read or used (the comma of 12,5) puts the value from before the edit back.
+  let settle = 0, owed = false, edit = null;              // edit: { was, why, took, step, ahead } while one goes on
   const flush = () => { clearTimeout(settle); settle = 0; if (owed) { owed = false; changed(false); } };
-  inp.addEventListener('input', () => {
-    const raw = inp.value.trim();
-    let v;
-    if (raw === '') { if (opts.blank === undefined) return; v = opts.blank; }
-    else { v = Number(raw); if (!isFinite(v)) return; }
-    beginEdit(); onValue(v);
-    owed = true; clearTimeout(settle); settle = setTimeout(flush, EDIT_SETTLE);
-  });
-  inp.addEventListener('change', () => { flush(); endEdit(); inp.value = show(get()); });
-  inp.addEventListener('blur', () => { flush(); endEdit(); });
-  bindSync(inp, () => { inp.value = show(get()); });
+  const owe = () => { owed = true; clearTimeout(settle); settle = setTimeout(flush, EDIT_SETTLE); };
+  const typed = () => {
+    if (!edit) edit = { was: get(), why: '', took: false, step: null, ahead: null, names: namesWere(), rows: rowsWere(inp) };
+    const q = readEntry(inp.value, opts.blank);
+    edit.why = q.why || '';
+    if (!edit.why) {
+      const before = editing ? null : snapshot(), ahead = future;
+      edit.why = tryValue(q.v);
+      if (!edit.why) {
+        if (before !== null) { checkpointWith(before); editing = true; edit.step = before; edit.ahead = ahead; }
+        edit.took = true; owe();
+        return;
+      }
+    }
+    if (edit.took) { edit.took = false; onValue(edit.was); owe(); }
+  };
+  const done = () => {
+    // (read first: the panel, drawn again in flush, writes over a box no longer typed in)
+    const e = edit, at = inp.getBoundingClientRect(), v = readEntry(inp.value).v; edit = null;
+    if (e && e.took && !e.why && namesFollow(e.names)) owed = true;
+    flush(); endEdit();
+    if (!e) return;
+    // (refused, or come back to what was there, as one held to its limit again is: no step for it)
+    const redraw = e.step !== null && (!!e.why || snapshot() === e.step) && dropStep(e.step, e.ahead);
+    finish(e.why, v, at);
+    if (redraw) changed(true); else if (e.took && !e.why) rowsFollowed(e.rows);
+  };
+  inp.addEventListener('input', () => { boxNote(inp, ''); typed(); });
+  inp.addEventListener('change', () => { if (!edit) typed(); done(); });
+  inp.addEventListener('blur', done);
+  bindSync(inp, fill);
   return inp;
 }
 
-/* Keep the field label with its unit for the Sweeps dock, even after another part is selected. */
+/* The click that takes up a number picks the whole of it, so what is typed next replaces it; a second click places the
+   caret, and a drag across part of it picks that part, from the first press on. Every number box of the page: the panels',
+   the tables', the sweeps', the designers' */
+const isNumBox = n => !!n && n.tagName === 'INPUT' && (n.type === 'number' || (n.type === 'text' && /^(decimal|numeric)$/.test(n.inputMode)));
+export function wireNumbers() {
+  let press = null;                      // { box, fresh, x, y }: the last press of the pointer, on a number box or not
+  document.addEventListener('pointerdown', e => {
+    const box = isNumBox(e.target) ? e.target : null;
+    press = { box, fresh: box !== document.activeElement, x: e.clientX, y: e.clientY };
+    // (pressed again while the whole is picked: let go first, or a drag would carry the text away)
+    if (box && !press.fresh && box.type === 'text' && box.value && box.selectionStart === 0 && box.selectionEnd === box.value.length) box.setSelectionRange(0, 0);
+  }, true);
+  document.addEventListener('click', e => {
+    const box = isNumBox(e.target) ? e.target : null, p = press; press = null;
+    if (!box || box.disabled || !p) return;
+    // (clicked by its label: the press was not on the box)
+    if (p.box !== box ? document.activeElement === box : p.fresh && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4 && (box.type === 'number' || box.selectionStart === box.selectionEnd)) box.select();
+  });
+}
+
+export const wavelengthLimit = v => (v > 1e6 ? 'Light runs from 100 nm to 1 mm here; beyond that is radio: use a horn from the RF parts' : '');
+/* the label a panel gives a setting, with its unit ("Radius (mm)"), kept as its panel is drawn: the Sweeps dock names and
+   units its rows by it (ui/sweeps-window.js) */
 const SWEEP_LABELS = new Map();
 export const panelSweepLabel = key => SWEEP_LABELS.get(key);
 let openPanelSweep;
 export function wirePanelSweeps(open) { openPanelSweep = open; }
-
+/* An element parameter with its optional sweep button */
 /* A number's input and its sweep button (∿): pressed, it sweeps the number over a range (if it is not swept yet) and
    opens the Sweeps dock under the bench at that sweep's row, where the whole of a sweep is edited and played
    (ui/sweeps-window.js). Lit while the number is swept. */
+// (a radius too tight for its face, or a width, conic or offset that would make one so, is refused with the reason: reachRefused)
+// where a part stands and faces: what Lock in place holds, against a number typed as against a drag
+const POSE = new Set(['x', 'y', 'z', 'angle', 'tip', 'roll']);
 function paramBits(label, el, path, opts, id) {
   const sweeps = el.sweeps || (el.sweeps = {});
   const sw = sweeps[path], key = sweepKey(el, path);
   // (a sweep of it playing or rendering stops: looked for first, as pausing redraws the panel)
-  const inp = numInput(id, () => getPath(el, path), v => { const H = opts.carry ? mateHold(el) : null; if (isPlaying(el, path) || jobHas(sweepJob, el, path)) pause(el, path); setParam(el, path, v); mateFollow(H); }, opts);
+  const inp = numInput(id, () => getPath(el, path), v => { const no = (el.locked && POSE.has(path) && lockedSays([el])) || reachRefused(el, path, v); if (no) return no; const H = opts.carry ? mateHold(el) : null; if (isPlaying(el, path) || jobHas(sweepJob, el, path)) pause(el, path); setParam(el, path, v); mateFollow(H); },
+    Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null }, opts));
   inp.dataset.path = path;                      // which setting it is (an exercise lets only some be changed: ui/challenge.js)
   const name = label.replace(/\s*\(.*\)$/, '');
   if (!opts.noSweep) SWEEP_LABELS.set(key, label);           // (the dock names its row, and its unit, by it)
   const tip = sw ? 'Edit the sweep of ' + name + ' (in the Sweeps panel under the bench)' : 'Sweep ' + name + ' over a range';
+  const sweepIt = () => {
+    const e = getEl(el.id) || el, S = e.sweeps || (e.sweeps = {});
+    if (!S[path]) { checkpoint(); S[path] = Object.assign(sweepDefault(path, getPath(e, path), e), tourSweep(e, path)); changed(true); }
+    openPanelSweep(key);
+  };
   const toggle = opts.noSweep ? null : h('button', {
     class: 'rt-sweep-toggle' + (sw ? ' on' : ''), type: 'button', 'aria-pressed': sw ? 'true' : 'false', title: tip, 'aria-label': tip,
-    onclick: () => {
-      if (!sweeps[path]) { checkpoint(); sweeps[path] = sweepDefault(path, getPath(el, path)); changed(true); }
-      openPanelSweep(key);
-    },
+    // (out of the way of Tab, which goes from number to number: Shift+Enter in the box does the same)
+    tabindex: '-1', onclick: sweepIt,
   }, '\u223f');
+  if (toggle) {
+    inp.setAttribute('aria-keyshortcuts', 'Shift+Enter');
+    inp.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || !e.shiftKey) return;
+      e.preventDefault(); e.stopPropagation();
+      inp.blur();                                                // what was typed is taken first
+      if (!inp._refused) sweepIt();
+    });
+  }
   return { inp, toggle, box: null, sw };
 }
 /* a number with no name row of its own (a table's cell: the lens's faces), named for a screen reader; its sweep's ∿ and
@@ -189,6 +386,7 @@ export function param(label, el, path, opts = {}) {
      { name, choose: [[value, words]…], get, set, title }   a choice from a list
      { name, tick: () => on, set: on => …, title }          a setting that is on or off
      { name, text: () => words, set, placeholder, title }   words typed
+     { name, num, set, unit, title }           a number worked back from other settings, which set changes
      { name, cell: node, title }               anything else beside its name; { node } anything across the whole row
    (null: no row; row(r): given a setting's row once made). The unit is in the label for a screen reader, out of sight. */
 /* a table's row for a figure worked out from the settings ({ name, read: () => text, unit, title }): shown among them, in
@@ -210,6 +408,12 @@ export function propTable(el, rows) {
     if (typeof r === 'string') { T.append(h('div', { class: 'rt-pt-sec' }, r)); continue; }
     if (r.read) { T.append(readRow(r)); continue; }
     if (r.node) { T.append(h('div', { class: 'rt-pt-wide' }, r.node)); continue; }
+    // a number worked back from the settings and typed all the same (num: what it is now; set: takes one, or says why not)
+    if (r.num) {
+      const id = 'rtf' + (++fid), inp = numInput(id, r.num, r.set, Object.assign({ commit: true, near: true }, r.opts));
+      T.append(h('div', { class: 'rt-pt-row', title: r.title }, h('label', { class: 'rt-pt-name', for: id }, r.name, r.unit ? h('span', { class: 'rt-sr' }, ' (' + r.unit + ')') : null), inp, h('span', { class: 'rt-pt-unit' }, r.unit || ''), h('span')));
+      continue;
+    }
     if (r.choose || r.tick || r.text || r.cell) {
       const id = 'rtf' + (++fid);
       let c;
@@ -228,12 +432,13 @@ export function propTable(el, rows) {
     const id = 'rtf' + (++fid), full = r.name + (r.unit ? ' (' + r.unit + ')' : '');
     const P = paramBits(full, el, r.path, Object.assign({ prefix: r.name }, r.opts), id);
     const row = h('div', { class: 'rt-pt-row' + (P.sw ? ' swept' : ''), title: r.title },
-      h('label', { class: 'rt-pt-name', for: id }, r.name, r.unit ? h('span', { class: 'rt-sr' }, ' (' + r.unit + ')') : null),
+      h('label', { class: 'rt-pt-name', for: id, 'data-aside': r.aside }, r.name, r.unit ? h('span', { class: 'rt-sr' }, ' (' + r.unit + ')') : null),
       P.inp, h('span', { class: 'rt-pt-unit' }, r.unit || ''), P.toggle || h('span'));
     if ('dflt' in r) bindSync(row, () => { const v = getPath(el, r.path); row.classList.toggle('dflt', v === r.dflt || (v === undefined || v === null || v === 0) && (r.dflt === null || r.dflt === 0)); });
     // a count that follows the bench's accuracy until it is typed in (r.auto: does it follow now; r.onEdit: it was typed)
+    fitBox(P.inp);
     if (r.auto) bindSync(row, () => { row.classList.toggle('dflt', !!r.auto()); });
-    if (r.onEdit) P.inp.addEventListener('change', () => { r.onEdit(); changed(true); });
+    if (r.onEdit) P.inp.addEventListener('change', () => { if (!P.inp._refused) { r.onEdit(); changed(true); } });
     if (r.row) r.row(row);
     T.append(row);
     if (P.box) T.append(h('div', { class: 'rt-pt-box' }, P.box));
@@ -285,6 +490,7 @@ function tabulate(root, el) {
     const lone = lab.childNodes.length === 1 && lab.firstChild.nodeType === 3, w = lone ? /^(.*\S)\s*\(([%\u00b0]) [^()]+\)$/.exec(lab.textContent) || /^(.*\S)\s*\(([^();\s]{1,7});\s[^()]+\)$/.exec(lab.textContent) : null;
     if (w && !f.title) f.title = lab.textContent;
     const m = w || (lone ? UNIT_IN_LABEL.exec(lab.textContent) : null);
+    if (ctl.inputMode === 'decimal') fitBox(ctl);
     if (!ctl.dataset.path && !m) { f.classList.add('rt-pt-text'); shorten(lab, lab); return; }
     if (m) { const whole = lab.textContent; lab.textContent = m[1]; lab.append(h('span', { class: 'rt-sr' }, whole.slice(m[1].length))); }
     f.append(h('span', { class: 'rt-pt-unit' }, m ? m[2] : ''));
@@ -382,7 +588,7 @@ export function selectBox(options, get, set, opts = {}) {
   if (opts.aria) sel.setAttribute('aria-label', opts.aria);
   for (const [v, t] of options) sel.append(h('option', { value: v }, t));
   sel.value = get();
-  sel.addEventListener('change', () => { checkpoint(); set(sel.value); changed(opts.rebuild !== false); });
+  sel.addEventListener('change', () => { checkpoint(); const names = namesWere(), rows = rowsWere(sel); set(sel.value); namesFollow(names); changed(opts.rebuild !== false); rowsFollowed(rows); });
   return sel;
 }
 
@@ -397,6 +603,20 @@ export function syncPanel() {
   // (the Bench panel too: its list of sweeps has their play buttons)
   for (const box of new Set([mainPanel, benchBox, ...pinBoxes.values(), document.getElementById('swPlayList')])) if (box)
     for (const r of box._refs || []) if (document.activeElement !== r.node || r.node.tagName === 'BUTTON') r.sync();
+  syncedTrace = lastTrace;
+  readoutsTraced();                      // (a sweep's step is traced before its panels are synced: the Readout with them, not a frame later)
+}
+/* A change syncs the panels at once, and the bench is traced only as it is next drawn: what a panel shows of the light (the
+   line under a part's name, its readout tabs' greying, its plots) is brought up to that trace here, with the Readout
+   (updateReadouts, after every drawing). Nothing to do while the trace is the one the panels already show, and the boxes
+   typed in are left alone: no trace changes a setting. */
+let syncedTrace = null;
+const TYPED = new Set(['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON']);
+export function syncTraced() {
+  if (syncedTrace === lastTrace) return;
+  for (const box of new Set([mainPanel, benchBox, ...pinBoxes.values()]))
+    if (box && box.style.display !== 'none') for (const r of box._refs || []) if (!TYPED.has(r.node.tagName)) r.sync();
+  syncedTrace = lastTrace;
 }
 
 const PADLOCK_SVG = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="1.2" fill="currentColor"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
@@ -419,15 +639,15 @@ export function pinTitle(title, id, onSelect) {
     onclick: () => togglePinId(id) });
   pinBtn.innerHTML = PIN_SVG;
   // and closed: a pinned panel is unpinned; the main one goes, the selection with it, until
-  // something is selected again (or View › Side panel). On a wide screen the Bench panel's
+  // something is selected again (or View › Panels). On a wide screen the Bench panel's
   // × is not shown: the tab on the bench's left edge (sideTab) closes it
   const host = panel, main = host === mainPanel || host === benchBox;
   const closeBtn = h('button', { class: 'rt-pin rt-close' + (main ? ' rt-mainclose' : '') + (main && id === BENCH_PIN ? ' rt-benchclose' : ''), type: 'button', title: main ? 'Close this panel' : 'Close: unpin this panel',
     'aria-label': main ? 'Close the panel' : 'Close this pinned panel',
     onclick: () => {
       if (!main) { togglePinId(id); return; }
-      if (host === benchBox || id === BENCH_PIN) { panelClosed = true; renderPanel(); requestRender(); return; }
-      selectOne(null); setSelFibreId(null); if (phoneSheet()) panelClosed = true; renderPanel(); requestRender();
+      if (host === benchBox || id === BENCH_PIN) { panelClosed = true; xClosed = null; renderPanel(); requestRender(); return; }
+      xClosed = selection().map(e => e.id); selectOne(null); setSelFibreId(null); if (phoneSheet()) panelClosed = true; renderPanel(); requestRender();
     } }, '\u00d7');
   // on a phone the main panel is a sheet over the bench's lower part: this makes it taller, or shorter again
   const sheetBtn = main ? h('button', { class: 'rt-pin rt-sheetbtn', type: 'button', 'aria-pressed': sheetTall ? 'true' : 'false',
@@ -509,7 +729,22 @@ function sheetReveal(el) {
 }
 /* (a part put somewhere after it was selected, a drop: shown above the sheet where it now is) */
 export const sheetShows = el => sheetReveal(el);
-export function setPanelClosed(v) { return (panelClosed = v); }
+export function setPanelClosed(v) { if (!v) hidBy = null; return (panelClosed = v); }
+/* View › Panels, ticked while a panel is out: it puts them all away (the Bench panel, the selection's, the pinned ones),
+   the selection kept, and brings back what it put away, or what a × closed last. A part newly picked brings the panels out
+   again, as after a × */
+let hidBy = null, xClosed = null;         // hidBy: { pick, bench }, while View has them put away; xClosed: what a × closed, a selection's ids or null
+const pickKey = () => selection().map(e => e.id).join() + '|' + (selFibreId || '') + '|' + (selectedId || '');
+const panelsOut = () => [mainPanel, benchBox, ...pinBoxes.values()].some(b => b.isConnected && b.style.display !== 'none');
+export function panelsToggle() {
+  if (panelsOut()) { hidBy = { pick: pickKey(), bench: !panelClosed }; panelClosed = true; }
+  else if (hidBy) { panelClosed = !hidBy.bench && !!(selected() || selFibre() || pins.length); if (phoneSheet()) panelClosed = false; hidBy = null; }
+  else {
+    const back = (xClosed || []).map(getEl).filter(e => e && onTab(e)); xClosed = null;
+    if (back.length) setSelection(back); else panelClosed = false;
+  }
+  renderPanel(); requestRender();
+}
 export function renderPanel() {
   pins = pins.filter(pinOk);
   for (const [id, box] of pinBoxes) if (!pins.includes(id)) { box.remove(); pinBoxes.delete(id); }
@@ -524,13 +759,15 @@ export function renderPanel() {
   // bench's left edge alone; a selection's panel opens on the right, and closes when it is put down. On a phone one
   // sheet from below shows either: the selection's, or (nothing selected, the tab pulled) the bench's
   if (phone && picked) panelClosed = true;
+  if (hidBy && picked && pickKey() !== hidBy.pick) hidBy = null;
   const benchPinned = pins.includes(BENCH_PIN);
-  const benchShows = !phone && !panelClosed && !benchPinned;
-  const mainShows = picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned;
+  const benchShows = !hidBy && !phone && !panelClosed && !benchPinned;
+  const mainShows = !hidBy && (picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned);
+  const opens = mainShows && mainPanel.style.display === 'none';
   benchBox.style.display = benchShows ? '' : 'none';
   mainPanel.style.display = mainShows ? '' : 'none';
   // the columns first, so plots drawn below measure the width they will actually have
-  const grid = mainPanel.parentElement, right = (mainShows ? 1 : 0) + pins.length;
+  const grid = mainPanel.parentElement, right = (mainShows ? 1 : 0) + (hidBy ? 0 : pins.length);
   grid.style.setProperty('--rt-cols', String(Math.max(1, right)));
   grid.classList.toggle('rt-nopanel', !right && !benchShows);          // the bench across the whole width
   grid.style.gridTemplateColumns = phone ? '' : (benchShows ? '330px ' : '') + 'minmax(240px, 1fr)' + (right ? ' repeat(' + right + ', 330px)' : '');
@@ -538,14 +775,14 @@ export function renderPanel() {
   if (mainShows) renderInto(mainPanel, sel);
   mainPanel.classList.toggle('rt-tall', sheetTall);
   // newly selected on a phone: kept clear of the sheet
-  if (sel && sel.id !== sheetFor && mainShows) { sheetReveal(sel); requestRender(); }
+  if (sel && sel.id !== sheetFor && mainShows) { sheetReveal(sel); if (opens && !phone) showBesidePanel(selection().length ? selection().map(e => e.id) : [sel.id]); requestRender(); }
   sheetFor = sel ? sel.id : null;
   let after = mainPanel;
   for (const id of pins) {
     let box = pinBoxes.get(id);
     if (!box) { box = h('aside', { class: 'rt-panel rt-pinned', 'aria-label': 'Pinned properties' }); pinBoxes.set(id, box); }
     if (after.nextElementSibling !== box) after.after(box);
-    after = box;
+    after = box; box.style.display = hidBy ? 'none' : '';
     box.classList.toggle('current', sel ? sel.id === id : id === BENCH_PIN && !selFibre());
     renderInto(box, getEl(id));
     if (scrolls.has(id)) holdScroll(box, scrolls.get(id));
@@ -561,10 +798,13 @@ export function renderPanel() {
     tab.title = benchShown ? 'Hide the Bench panel' : 'Bench settings: light, snapping and the parts list';
     tab.setAttribute('aria-label', benchShown ? 'Hide the Bench panel' : 'Bench settings');
   }
+  const item = document.getElementById('btnShowPanel');
+  if (item) item.setAttribute('aria-checked', panelsOut() ? 'true' : 'false');
 }
 /* the tab on the bench's left edge: the Bench panel brought out or put away, the selection left as it is (on a phone,
    where one sheet shows either, the selection put down to show the bench's) */
 export function sideTab() {
+  hidBy = null;
   if (phoneSheet()) {
     const shown = mainPanel.style.display !== 'none' && !(selected() || selFibre());
     selectOne(null); setSelFibreId(null);
@@ -628,6 +868,14 @@ function makeSection(h3, body, key, dflt) {
   h3.addEventListener('click', e => { if (e.target === btn || !e.target.closest('a, button, input, select, label')) flip(); });
   return sec;
 }
+/* a section of the selection's panel by its heading, opened and scrolled to (a menu item for what is in it) */
+export function showSection(name) {
+  const h3 = [...mainPanel.querySelectorAll('.rt-sech')].find(q => q.textContent.trim() === name);
+  if (!h3) return false;
+  if (h3.parentElement.classList.contains('shut')) h3.click();
+  h3.scrollIntoView({ block: 'start' });
+  return true;
+}
 function sectionise(box, kind) {
   const kids = [...box.children];
   const order = [], secs = [], about = [], reads = [];
@@ -684,7 +932,12 @@ export function showAboutPart() {
   const sel = selected();
   if (!sel) { infoDialog('About the selected part', [h('p', null, 'Select a part on the bench first: this tells you what it models and how to use it.')]); return; }
   const name = sel.name || typeLabel(sel);
-  infoDialog('About ' + name, mainAbout ? [mainAbout.cloneNode(true)] : [h('p', null, 'Its panel says all there is to say about it.')]);
+  // what it is, its page in the docs, then the longer explanations its own panel gave up
+  const G = sel.mod || (sel.type === 'source' && sel.lamp) || !PARTS[sel.type] ? null : PARTS[sel.type].guide, page = partDocs(sel);
+  infoDialog('About ' + name, [
+    h('p', null, G ? G.what : typeLabel(sel) + '.'),
+    ...(page ? [h('p', null, h('a', { class: 'rt-link', href: page, target: '_blank', rel: 'noopener' }, 'Its page in the docs'), ': what it models, its settings and its assumptions.')] : []),
+    ...(mainAbout ? [h('h3', null, 'About its settings'), mainAbout.cloneNode(true)] : [])]);
 }
 /* a suppressed part's panel: what it is, that it is out of the bench, and the way back. Nothing of it is read while it
    is suppressed, so none of its readouts are shown */
@@ -811,13 +1064,15 @@ function renderPanelBody(el) {
   const asm = assumedBox(el);
   if (asm) panel.append(asm);
   if (!onSub) {
-    const nameF = textField('Name', () => el.name, v => { el.name = v; title.firstChild.textContent = v; }, { wide: true });
+    const nameF = textField('Name', () => el.name, v => { el.name = v; el.named = true; title.firstChild.textContent = v; }, { wide: true });
     if (asTable) {
       nameF.className = 'rt-pt-row rt-pt-text rt-part-name-row';
       nameF.querySelector('label').className = 'rt-pt-name';
       panel.append(h('div', { class: 'rt-pt' }, nameF));
     } else panel.append(h('div', { class: 'rt-rows' }, nameF));
   }
+  // (and a name that states a value follows it, namesFollow)
+  bindSync(title.firstChild, () => { title.firstChild.textContent = el.name; });
   // what it reads now, in one line (a detector's mW, a screen's spot, a lens's focal length), kept up to date
   const head = h('p', { class: 'rt-headline', 'aria-live': 'polite' });
   bindSync(head, () => { const t = hooks.partHeadline(el); head.textContent = t; head.hidden = !t; });
@@ -837,9 +1092,10 @@ function renderPanelBody(el) {
   if (asTable && !onSub) {
     const o = { noSweep: noSw, carry: true };
     panel.append(propTable(el, [
-      { name: 'X', path: 'x', unit: 'mm', opts: o }, { name: 'Y', path: 'y', unit: 'mm', opts: o },
-      hasZ ? { name: 'Z', path: 'z', unit: 'mm', opts: o, dflt: BEAM_Z, title: 'Its height above the breadboard: its optical centre. The beam is at ' + BEAM_Z + ' mm unless a part sets it otherwise.' } : null,
-      NET_3D.has(el.type) ? { name: 'Z', path: 'lift', unit: 'mm', opts: Object.assign({}, o, { fmt: v => fmtNum(v || 0), blank: 0 }), dflt: 0, title: 'The height of its base above the table (or its box\u2019s floor): 0 stands it on the table.' } : null,
+      { name: 'X', path: 'x', unit: 'mm', opts: o, title: 'Its place along the bench, seen from above: more is further right.' },
+      { name: 'Y', path: 'y', unit: 'mm', opts: o, title: 'Its place across the bench, seen from above: more is further up the screen.' },
+      hasZ ? { name: 'Z', aside: 'height', path: 'z', unit: 'mm', opts: o, dflt: BEAM_Z, title: 'Its height above the breadboard: its optical centre. The beam is at ' + BEAM_Z + ' mm unless a part sets it otherwise.' } : null,
+      NET_3D.has(el.type) ? { name: 'Z', aside: 'height', path: 'lift', unit: 'mm', opts: Object.assign({}, o, { fmt: v => fmtNum(v || 0), blank: 0 }), dflt: 0, title: 'The height of its base above the table (or its box\u2019s floor): 0 stands it on the table.' } : null,
       { name: 'Angle', path: 'angle', unit: '\u00b0', opts: o, title: 'Angle: ' + angleMeans(el) + '.' },
       tips ? { name: 'Tip', path: 'tip', unit: '\u00b0', opts: o, dflt: 0, title: el.type === 'mirror' ? 'Tips the mirror up (positive) or down out of the bench plane, as the vertical knob of a kinematic mount does. The reflected light rises or falls by twice the tip.' : 'Tips the part up (positive) or down out of the bench plane, about its own across axis.' } : null,
       tips ? { name: 'Roll', path: 'roll', unit: '\u00b0', opts: o, dflt: 0, title: 'Turns the part about its own axis (the way it faces), right-handed.' } : null]));

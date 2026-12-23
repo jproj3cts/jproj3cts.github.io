@@ -1,0 +1,88 @@
+import { beamOn, getEl } from '../state/elements.js';
+import { cavEventABCD, qThrough } from './cavity.js';
+import { popInvR, popPhiExact } from './field.js';
+import { popScreen } from './phase-screen.js';
+import { lastTrace } from './trace.js';
+
+/* What a Gaussian beam's figures leave out: the aberration of the parts it came through. The rays are drawn from the beam,
+   each a place and a slope in it (in units of the beam's own radius and divergence, where a stretch of space turns the pair by the
+   Gouy phase it adds), and at each surface each is bent by the slope of the surface's wavefront error there, the real surface
+   traced against the pilot's spheres (engines/phase-screen.js, as the diffracted field takes it). For one thin lens the
+   spread of their places is the second-moment radius of the aberrated wave, exactly. */
+const RAYS = 512, WIDE = 1.6;
+/* places and slopes across the beam and up it, each a normal deviate of variance 1/4: a lattice of points in four dimensions,
+   each with its mirror image. Spread WIDE times as far as the beam and weighed back (the fifth number), for a lens's error is
+   mostly in the beam's skirts */
+let drawn = null;
+function draws() {
+  if (drawn) return drawn;
+  const g = 1.1673039782614187, out = [];
+  for (let i = 0; i < RAYS / 2; i++) {
+    const u = [1, 2, 3, 4].map(k => (0.5 + (i + 1) / g ** k) % 1), p = [0, 2].flatMap(k => { const r = Math.sqrt(-2 * Math.log(1 - u[k])), a = 2 * Math.PI * u[k + 1]; return [r * Math.cos(a), r * Math.sin(a)]; });
+    const w = Math.exp(-0.5 * (WIDE * WIDE - 1) * p.reduce((a, v) => a + v * v, 0)), q = p.map(v => v * WIDE / 2);
+    out.push([...q, w], [...q.map(v => -v), w]);
+  }
+  return (drawn = out);
+}
+const spreadOf = (R, of) => { let s = 0, m = 0, q = 0; R.forEach((p, i) => { const v = of(p, i); s += p[4]; m += p[4] * v; q += p[4] * v * v; }); return Math.sqrt(Math.max(0, q / s - (m / s) ** 2)); };
+const LONG = 60;                                     // parts met past which a beam is not followed (light held in a cavity)
+
+/* how many times as wide in the bench plane beam i of the trace is at its end with its parts' aberration in, and the part
+   that adds most of it: { ratio, el }, or null where it cannot be told */
+export function beamAberration(i) {
+  const B = lastTrace.beams || [], chain = [];
+  for (let j = i; j >= 0 && chain.length <= LONG; j = B[j].parent) chain.unshift(j);
+  if (!chain.length || chain.length > LONG) return null;
+  const b0 = B[chain[0]], src = getEl(b0.src);
+  if (!src || !beamOn(src)) return null;
+  const lam0 = b0.nm * 1e-6, m2 = src.m2 > 1 ? src.m2 : 1, k0 = 2 * Math.PI / lam0;
+  let qx = [b0.qr / b0.n, b0.qi / b0.n], qy = qx, rays = draws().map(p => p.slice()), free = rays.map(p => p.slice()), most = 0, el = null;
+  const run = (q, L) => [q[0] + L, q[1]], turn = (R, k, g) => { const c = Math.cos(g), s = Math.sin(g); for (const p of R) { const x = p[k], y = p[k + 1]; p[k] = x * c + y * s; p[k + 1] = y * c - x * s; } };
+  for (let c = 0; c < chain.length; c++) {
+    const b = B[chain[c]], ev = c ? b.ev : null;
+    if (ev) {
+      const m = cavEventABCD(ev, lam0);
+      const ox = m && qThrough(m.x, qx), oy = m && qThrough(m.y, qy);
+      if (!ox || !oy || !(ox[1] > 0) || !(oy[1] > 0)) return null;
+      if (ev.surf && (ev.mode !== 'P' || ev.surf.kind === 'iris')) {
+        const n1 = ev.n1, n2 = ev.mode === 'T' ? ev.n2 : ev.n1, inv = [popInvR(qx) / n1, popInvR(qy) / n1], outv = [popInvR(ox) / n2, popInvR(oy) / n2];
+        const w = [qx, qy].map(q => Math.sqrt(lam0 * m2 * (q[0] * q[0] + q[1] * q[1]) / (Math.PI * q[1])));
+        const tr = popScreen(ev, inv[0], inv[1], lam0);
+        // the path the surface adds at a point of the beam beyond what the beam's own parabolas are given
+        const err = (x, y) => {
+          const r = tr(x, y);
+          if (!r[4] || r[3] < 0) return null;
+          return k0 * r[0] - popPhiExact(k0 * n1, inv[0], inv[1], x, y) + popPhiExact(k0 * n2, outv[0], outv[1], r[1], r[2]);
+        };
+        const kicks = [], h = 1e-3, plate = ev.mode === 'P';       // (a stop: it bends none, and those off its opening end there)
+        rays = rays.filter((p, j) => {
+          const x = p[0] * w[0], y = p[2] * w[1];
+          if (plate) { if (tr(x, y)[3] >= 0) return true; free[j] = null; return false; }
+          const a = err(x + h * w[0], y), z = err(x - h * w[0], y), u = err(x, y + h * w[1]), v = err(x, y - h * w[1]);
+          if (a === null || z === null || u === null || v === null) { free[j] = null; return false; }
+          const kx = (a - z) / (4 * h * m2), ky = (u - v) / (4 * h * m2);
+          p[1] += kx; p[3] += ky; kicks.push(kx);
+          return true;
+        });
+        free = free.filter(Boolean);
+        if (rays.length < RAYS / 16) return null;
+        const s = plate ? 0 : spreadOf(rays, (p, j) => kicks[j]);
+        if (s > most) { most = s; el = ev.surf.el.id; }
+        for (const R of [rays, free]) for (const p of R) { if (m.x[0] < 0) { p[0] = -p[0]; p[1] = -p[1]; } if (m.y[0] < 0) { p[2] = -p[2]; p[3] = -p[3]; } }
+      }
+      qx = ox; qy = oy;
+    }
+    const L = (b.len3 || b.len) / b.n;
+    for (const [q, k] of [[qx, 0], [qy, 2]]) { const g = Math.atan((q[0] + L) / q[1]) - Math.atan(q[0] / q[1]); turn(rays, k, g); turn(free, k, g); }
+    qx = run(qx, L); qy = run(qy, L);
+  }
+  return { ratio: spreadOf(rays, p => p[0]) / spreadOf(free, p => p[0]), el };
+}
+
+/* the same for the beam a screen's own figures are of, the first to arrive: kept for the trace */
+let abKept = new Map(), abOf = null;
+export function aberrationAt(el) {
+  if (abOf !== lastTrace) { abOf = lastTrace; abKept = new Map(); }
+  if (!abKept.has(el.id)) { const i = (lastTrace.beams || []).findIndex(b => b.endEl === el.id && !b.fan); abKept.set(el.id, i < 0 ? null : beamAberration(i)); }
+  return abKept.get(el.id);
+}

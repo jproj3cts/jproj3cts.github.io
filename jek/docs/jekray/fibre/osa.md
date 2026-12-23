@@ -36,7 +36,7 @@ The trace is in dBm, ten divisions down from a top level set in dBm, at a set nu
 
 ### Marker and keypad
 
-**Marker on the highest peak** (its panel's Front panel section, or the MARKER menu in 3D) marks the highest point of its trace on its screen, with that wavelength and level. In 3D its front is laid out as the spectrum analyser's: CENTER (the centre wavelength, the span, and the span to fit its light), LEVEL (the reference level and dB per division), RES (its resolution, a step narrower or wider) and MARKER each open a menu over the five keys under its screen. A value picked there is typed on its keypad and taken with nm, pm or ENTER, or stepped with the ADJUST knob. AUTO sets the span to fit its light. Setting the centre keeps the span, and setting the span keeps the centre. PRESET puts its settings back to a new analyser's.
+**Marker on the highest peak** (its panel's Front panel section, or the MARKER menu in 3D) marks the highest point of its trace, on its panel's plot and on its screen in 3D. The wavelength and level there are in its Readout and on the screen. In 3D its front is laid out as the spectrum analyser's: CENTER (the centre wavelength, the span, and the span to fit its light), LEVEL (the reference level and dB per division), RES (its resolution, a step narrower or wider) and MARKER each open a menu over the five keys under its screen. A value picked there is typed on its keypad and taken with nm, pm or ENTER, or stepped with the ADJUST knob. AUTO sets the span to fit its light. Setting the centre keeps the span, and setting the span keeps the centre. PRESET puts its settings back to a new analyser's.
 
 ## Settings
 

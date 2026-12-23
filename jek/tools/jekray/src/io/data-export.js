@@ -1,8 +1,8 @@
 import { project } from '../state/project.js';
 import { curBench } from '../state/tabs.js';
-import { getEl, selected } from '../state/elements.js';
+import { LIGHT_NAMES, getEl, lightMode, selected } from '../state/elements.js';
 import { DATA_FORMATS, dfWrite } from '../../../shared/core/datafiles.js';
-import { DATA_KINDS, dataCounts, gatherData, partsMeta } from '../engines/data-export.js';
+import { DATA_KINDS, dataCounts, gatherData, partsMeta, screensWhy, sweepsHeld } from '../engines/data-export.js';
 import { mainPanel, panelInto, pinBoxes, viewState, vs } from '../ui/panel.js';
 import { diffraction } from '../engines/pd-cavity.js';
 import { downloadFile, safeFileName, toast } from '../ui/actions.js';
@@ -22,9 +22,9 @@ export const DATA_PRO = new Set(['xlsx', 'npz', 'mat']);
 export const DATA_FMT_LIST = [['csv', 'CSV (zip)'], ['json', 'JSON'], ['xlsx', 'Excel (.xlsx)'], ['npz', 'NumPy (.npz)'], ['mat', 'MATLAB (.mat)']];
 const PRO_FMT_WHAT = 'export data as Excel, NumPy or MATLAB files', PRO_ALL_WHAT = 'export everything at once';
 
-/* what every file says of itself: the bench, the tab, JEKray's version and when */
+/* what every file says of itself: the bench, the tab, its light model, JEKray's version and when */
 export function dataMeta(extra) {
-  return Object.assign({ title: 'JEKray data', bench: project.name, tab: (curBench() || {}).name || '', version: APP_VERSION, created: new Date().toISOString(),
+  return Object.assign({ title: 'JEKray data', bench: project.name, tab: (curBench() || {}).name || '', lightModel: LIGHT_NAMES[lightMode()], version: APP_VERSION, created: new Date().toISOString(),
     source: 'JEKray, https://jeksys.net/jek/tools/jekray.html' }, extra || {});
 }
 
@@ -40,7 +40,7 @@ function plotItem(D, el) {
     cols: D.cols.map((c, j) => ({ name: String(c), unit: '', values: rows.map(r => (r[j] === '' ? null : r[j])) })) };
 }
 // (the bench as it stands, and the views its plots are set to)
-const plotsKey = () => { let v = ''; try { v = JSON.stringify([...viewState]); } catch (err) { v = String(Math.random()); } return snapshot() + '|' + v; };
+const plotsKey = () => { let v = ''; try { v = JSON.stringify([...viewState]); } catch (err) { v = String(Math.random()); } return snapshot(false, true) + '|' + v; };
 export async function plotsData() {
   const key = plotsKey();
   if (PLOTS.key === key && PLOTS.out) return PLOTS.out;
@@ -85,8 +85,8 @@ export async function plotsData() {
   })();
   PLOTS.busy = { key, p };
   // kept for the bench as it stands after (a panel made the first time gives its part its views' defaults), if it did not change meanwhile
-  const bench = snapshot();
-  try { const out = await p; if (snapshot() === bench) { PLOTS.key = plotsKey(); PLOTS.out = out; } return out; } finally { if (PLOTS.busy && PLOTS.busy.p === p) PLOTS.busy = null; }
+  const bench = snapshot(false, true);
+  try { const out = await p; if (snapshot(false, true) === bench) { PLOTS.key = plotsKey(); PLOTS.out = out; } return out; } finally { if (PLOTS.busy && PLOTS.busy.p === p) PLOTS.busy = null; }
 }
 
 /* the kinds asked for, as one file in the format: { name, blob, count } */
@@ -133,8 +133,8 @@ export async function exportEverything(fmt) {
 }
 
 /* ---- the dialog ---- */
-const DATA_HINT = { readouts: 'every screen, detector, spectrometer and antenna: one table', plots: 'the curves each part’s panel plots', screens: 'each screen’s ray hits, and its field map',
-  beams: 'each Gaussian beam’s q, size, waist and divergence', sweeps: 'the sweeps set, RF frequency sweeps and the bench’s studies', bench: 'every part and its settings' };
+const DATA_HINT = { readouts: 'every screen, detector (fibre and on-chip photodiodes too), spectrometer and antenna: one table', plots: 'the curves each part’s panel plots', screens: 'each screen’s ray hits and field map, each camera’s frame',
+  beams: 'each Gaussian beam’s q, size, waist and divergence', sweeps: 'sweeps set, scans, tolerances and optimiser runs', bench: 'every part and its settings' };
 export function wireDataExport() {
   const btn = document.getElementById('btnExportData'), dlg = document.getElementById('dataDialog');
   if (!btn || !dlg) return;
@@ -157,12 +157,17 @@ export function wireDataExport() {
   const counts = { plots: null };
   const say = () => {
     const ks = kindsNow();
-    go.disabled = !ks.length;
-    note.textContent = !ks.length ? 'Tick at least one kind of data.' : designWhy('export data') ? (/^Sign in/.test(designWhy('export data')) ? 'Exporting data needs JEKrayPro: sign in, top right.' : 'Exporting data needs JEKrayPro: subscribe from the account menu, or join a team with a plan.')
-      : 'Each file says what it holds: the bench, the JEKray version, the date, every column’s unit and the settings of the parts the numbers come from.';
+    const none = !project.elements.length;                              // an empty bench: nothing can be ticked
+    go.disabled = !ks.length; all.disabled = none;
+    note.textContent = none ? 'There is nothing on the bench to export.' : !ks.length ? 'Tick at least one kind of data.' : designWhy('export data') ? (/^Sign in/.test(designWhy('export data')) ? 'Exporting data needs JEKrayPro: sign in, top right.' : 'Exporting data needs JEKrayPro: subscribe from the account menu, or join a team with a plan.')
+      : NOTE;
     go.textContent = ks.length > 1 ? 'Export ' + ks.length + ' kinds' : 'Export';
   };
+  // the note's room is its longest text's, so that a shorter one does not move the rows above it
+  const NOTE = 'Each file says what it holds: the bench, the JEKray version, the date, every column’s unit and the settings of the parts the numbers come from.';
+  const noteRoom = () => { note.style.minHeight = ''; note.textContent = NOTE; note.style.minHeight = note.offsetHeight + 'px'; say(); };
   const fill = () => {
+    document.getElementById('dataTabs').hidden = project.benches.length < 2;
     const C = Object.assign(dataCounts(), counts);
     list.replaceChildren();
     for (const [k, label] of DATA_KINDS) {
@@ -170,7 +175,7 @@ export function wireDataExport() {
       lab.className = 'rt-check';
       lab.innerHTML = '<input type="checkbox" value="' + k + '"> <span class="rt-dk"><b></b><i></i></span>';
       lab.querySelector('b').textContent = label + (n === null ? ' (counting…)' : ' (' + n + ')');
-      lab.querySelector('i').textContent = ': ' + DATA_HINT[k];
+      lab.querySelector('i').textContent = ': ' + (n === null ? 'the light at each part is being worked out for them. On a fine field that can take a while, and nothing here answers until it is done' : (k === 'sweeps' && sweepsHeld()) || (k === 'screens' && n === 0 && screensWhy()) || DATA_HINT[k]);
       const cb = lab.querySelector('input');
       cb.checked = kept.kinds ? kept.kinds.includes(k) : k === 'readouts';
       if (n === 0) { cb.checked = false; cb.disabled = true; lab.classList.add('off'); }
@@ -187,9 +192,11 @@ export function wireDataExport() {
     if (r) r.checked = true;
     fill();
     dlg.showModal();
+    noteRoom();
     const first = list.querySelector('input:checked') || list.querySelector('input:not(:disabled)');
     if (first) first.focus();
-    plotsData().then(P => { counts.plots = P.items.length; if (dlg.open) { const was = kindsNow(); fill(); for (const cb of list.querySelectorAll('input')) if (was.includes(cb.value) && !cb.disabled) cb.checked = true; say(); } })
+    // (the window on show first: working the plots' light out holds the page while it is done)
+    nextFrame().then(() => new Promise(r => setTimeout(r, 0))).then(() => dlg.open ? plotsData() : { items: [] }).then(P => { counts.plots = P.items.length; if (dlg.open) { const was = kindsNow(); fill(); for (const cb of list.querySelectorAll('input')) if (was.includes(cb.value) && !cb.disabled) cb.checked = true; say(); } })
       .catch(() => { counts.plots = 0; if (dlg.open) fill(); });
   });
   const busy = async (b, fn) => { const t = b.textContent; b.disabled = true; b.textContent = 'Exporting…'; try { const name = await fn(); if (name) dlg.close(); } finally { b.disabled = false; b.textContent = t; say(); } };

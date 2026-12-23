@@ -1,6 +1,7 @@
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { accountGate } from '../../../shared/ui/pro.js';
 import { account, accountsOn, api } from '../../../shared/io/account.js';
+import { shareLinksInto, shareWords, sharesOpen } from '../../../shared/io/share-links.js';
 import { track } from '../../../shared/io/usage.js';
 import { CAD_FORMAT, fileData, normFile } from '../core/doc.js';
 import { app, fileText, toast } from '../ui/app.js';
@@ -47,21 +48,41 @@ async function cadShortLink(text) {
   CAD_MADE.set(text, r.id);
   return r.id;
 }
+/* a link on show, or none yet (not made, or deleted): why, and Make a link */
+function cadShareLive(on, why) {
+  for (const id of ['shareUrl', 'shareCopy']) document.getElementById(id).hidden = !on;
+  document.getElementById('shareMake').hidden = on;
+  if (!on) document.getElementById('shareNote').textContent = why;
+}
+const cadLinks = current => shareLinksInto(document.getElementById('shareLinks'), { url: cadShortUrl, current, note: 'The links from the other JEK apps are among them; each opens in its own app.',
+  gone: id => {
+    for (const [k, v] of CAD_MADE) if (v === id) CAD_MADE.delete(k);
+    if (id === current) cadShareLive(false, 'You deleted this link, and it no longer opens. ' + shareWords('this Part Studio'));
+  } });
+/* Share: the links there are, and the button that makes one (opening it makes none); signed out, as cadShare says */
+async function openShare() {
+  if (!sharesOpen() || !account) { document.getElementById('shareLinks').replaceChildren(); return cadShare(); }
+  cadShareLive(false, shareWords('this Part Studio'));
+  cadLinks(null);
+  document.getElementById('shareDialog').showModal(); document.getElementById('shareMake').focus();
+}
 export async function cadShare() {
   if (!accountGate('share a link')) return false;
   const text = await cadShareHash();
   let url = location.origin + location.pathname + '#p=' + text, short = false, why = '';
   if (!TEST_MODE && accountsOn() && account) {
-    try { url = cadShortUrl(await cadShortLink(text)); short = true; }
-    catch (err) { why = err.status === 402 ? 'A free account keeps three short links at once (JEKsuite’s My links lists them, to delete), so this is the long one. ' : err.status === 413 ? 'This Part Studio is too big for a short link, so this is the long one. ' : 'A short link could not be made just now, so this is the long one. '; }
+    try { url = cadShortUrl(await cadShortLink(text)); short = true; cadLinks(await cadShortLink(text)); }
+    catch (err) { why = err.status === 402 ? 'A free account keeps three short links at once (delete one below for another), so this is the long one. ' : err.status === 413 ? 'This Part Studio is too big for a short link, so this is the long one. ' : 'A short link could not be made just now, so this is the long one. '; }
   }
   const dlg = document.getElementById('shareDialog'), box = document.getElementById('shareUrl');
+  cadShareLive(true);
   box.value = url;
-  if (short) { document.getElementById('shareNote').textContent = 'Anyone with the link opens this Part Studio as it is now, as a copy of their own. The link is kept with your account: JEKsuite’s My links lists it, to delete.'; document.getElementById('shareCopy').textContent = 'Copy link'; dlg.showModal(); box.focus(); box.select(); track('share', 'cad-link'); try { await navigator.clipboard.writeText(url); document.getElementById('shareCopy').textContent = 'Copied'; } catch (err) { /* the button copies */ } return true; }
+  if (short) { document.getElementById('shareNote').textContent = 'Anyone with the link opens this Part Studio as it is now, as a copy of their own. The link is kept with your account: delete it below, or in JEKsuite’s My links.'; document.getElementById('shareCopy').textContent = 'Copy link'; if (!dlg.open) dlg.showModal(); box.focus(); box.select(); track('share', 'cad-link'); try { await navigator.clipboard.writeText(url); document.getElementById('shareCopy').textContent = 'Copied'; } catch (err) { /* the button copies */ } return true; }
   const noteWhy = why;
   document.getElementById('shareNote').textContent = noteWhy + url.length.toLocaleString() + ' characters. ' + (url.length > 2000 ? 'That is long: some chat and email apps cut links this size. If it arrives cut short, send the .jekcad file instead.' : 'Anyone with the link opens this Part Studio as it is now. Nothing is uploaded: the Part Studio travels in the link itself.');
   document.getElementById('shareCopy').textContent = 'Copy link';
-  dlg.showModal(); box.focus(); box.select();
+  if (!dlg.open) dlg.showModal();
+  box.focus(); box.select();
   track('share', 'cad-link');
   try { await navigator.clipboard.writeText(url); document.getElementById('shareCopy').textContent = 'Copied'; } catch (err) { /* the button copies */ }
   return true;
@@ -87,7 +108,9 @@ export async function cadOpenShort(id) {
 export function wireShare() {
   const dlg = document.getElementById('shareDialog');
   if (!dlg) return;
-  document.getElementById('btnShare').addEventListener('click', () => { cadShare().catch(err => toast('Could not make a link: ' + err.message, true)); });
+  const failed = err => toast('Could not make a link: ' + err.message, true);
+  document.getElementById('btnShare').addEventListener('click', () => { openShare().catch(failed); });
+  document.getElementById('shareMake').addEventListener('click', e => { e.target.disabled = true; cadShare().catch(failed).finally(() => { e.target.disabled = false; }); });
   document.getElementById('shareClose').addEventListener('click', () => dlg.close());
   document.getElementById('shareCopy').addEventListener('click', e => { const box = document.getElementById('shareUrl'); box.select(); navigator.clipboard.writeText(box.value).then(() => { e.target.textContent = 'Copied'; }, () => { document.execCommand('copy'); e.target.textContent = 'Copied'; }); });
   void TEST_MODE;

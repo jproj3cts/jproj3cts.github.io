@@ -18,14 +18,15 @@ import { GAIN_HOSTS } from '../parts/gain.js';
 import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
 import { netAccent, netSize } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
+import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
 import { BASE_SLOT, holderPieces } from '../core/holders.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
-import { FREE_3D, NET_3D, fieldDec, getEl, heldWhole, holderOf, holderPost, lightMode, lightOf, srcBody } from '../state/elements.js';
+import { FREE_3D, NET_3D, applyHolders, fieldDec, getEl, heldWhole, holderOf, holderPost, lightMode, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeSignals, solve, specSignal } from '../engines/elec.js';
 import { INST } from './instruments.js';
-import { osaLines, osaSpan, osaTrace } from '../engines/detector.js';
+import { osaLines, osaPeak, osaSpan, osaTrace } from '../engines/detector.js';
 import { PIC_GREEN } from '../engines/pic.js';
 import { benchName, curBench, linkPartner } from '../state/tabs.js';
 import { lensSurfaces, polyVerts, rawSag, sagFn, lensStacks } from '../core/geometry.js';
@@ -40,15 +41,23 @@ import { BOX_INK } from './boxes.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops,
-  requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints
-, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM } from './render.js';
+  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour,
+  halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
+  rayTops, beamSkin, requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
+  otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
+} from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
-import { snapVal } from './pointer.js';
-import { SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepJob, sweepVol } from './sweeps.js';
+import { snapMove, snapStep, snapVal } from './pointer.js';
+import {
+  MOVES, SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepsGiveWay,
+  sweepJob, sweepVol
+} from './sweeps.js';
 import { qW } from '../engines/fibre-face.js';
-import { stepClaim, stepDelete, stepDropLayer, stepKeep, stepMaps, stepNow, stepOnDrop, stepRunEntries, stepStore, stepTouch } from '../engines/sweep-store.js';
+import {
+  stepClaim, stepDelete, stepDropLayer, stepKeep, stepMaps, stepNow, stepOnDrop, stepRunEntries, stepStore,
+  stepTouch
+} from '../engines/sweep-store.js';
 import { renderPanel, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { magma, scatRamp } from './plots.js';
@@ -57,7 +66,7 @@ import { popKeyOf, popRun, popSources, popState } from '../engines/beam-tree.js'
 import { volData, volDisp, volDispLine, volLightBox, volMerge, volPartners, volRay, volShare, volStitch } from '../engines/volume.js';
 import { diffractionLater, popScreenCache } from '../engines/pd-cavity.js';
 import { phosphorCanvas, phosphorForget, phosphorRoll, phosphorTexture } from './phosphor.js';
-import { benchMenu, changed, hideCtxMenu, toast } from './actions.js';
+import { benchMenu, changed, hideCtxMenu, toast, typingIn } from './actions.js';
 import { accountGate } from '../../../shared/ui/pro.js';
 import { checkpoint, undo } from './tabs.js';
 import { qrLink } from '../io/share.js';
@@ -79,7 +88,7 @@ export const V3D = (() => {
   const BEAM_H = BEAM_Z;                                 // mm: the beam above the breadboard's top, unless a part says otherwise
   const BOARD_T = 12.7, PITCH = 25;
   const VIEWS = { front: [0, -1, 0], back: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0], top: [0, -1e-4, 1], bottom: [0, -1e-4, -1], iso: [1, -1, 0.85] };
-  let T = null, RoomEnv = null, GTAO = null, loading = null;           // three.js, once loaded
+  let T = null, RoomEnv = null, loading = null;           // three.js, once loaded
   let D = null, R = null;                                 // the page's parts, and the renderer's
   const st = new Map();                                   // per tab: { on, cam: { p, t } }
   let ctrl = (() => { try { return localStorage.getItem('jek-3d-mouse') === 'trackpad' ? 'trackpad' : 'default'; } catch (e) { return 'default'; } })();
@@ -112,9 +121,8 @@ export const V3D = (() => {
     if (T) return Promise.resolve();
     if (!loading) {
       const base = new URL('../assets/vendor/three/', location.href).href;
-      // (the ambient occlusion's pass, three.js's GTAO, loaded beside it: without it the view is drawn as before)
-      loading = Promise.all([import(base + 'three.module.min.js'), import(base + 'RoomEnvironment.js'), import(base + 'GTAOPass.js').catch(() => null)])
-        .then(([m, r, g]) => { T = m; RoomEnv = r.RoomEnvironment; GTAO = g && g.GTAOPass; });
+      loading = Promise.all([import(base + 'three.module.min.js'), import(base + 'RoomEnvironment.js')])
+        .then(([m, r]) => { T = m; RoomEnv = r.RoomEnvironment; });
       loading.catch(() => { loading = null; });
     }
     return loading;
@@ -236,6 +244,13 @@ export const V3D = (() => {
     gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     // (filtered over a few texels, sun.shadow.radius: a shadow's edge soft, as a lab's broad lamps give, not a point sun's)
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap;
+    // the picture's range pressed into the screen's (toneCurve): a highlight on steel rolls off instead of clipping white,
+    // and a face in shadow is lifted a little, so a black mount shows its shape and a knob does not glare. Only the
+    // brightness is pressed, never the hue or the saturation, so a part keeps its colour. The breadboard, the light
+    // itself (beams, the field, the glow), the names and the handles are drawn as they are (untoned)
+    toneCurve();
+    gl.toneMapping = T.CustomToneMapping;
+    gl.toneMappingExposure = 1;
     gl.shadowMap.autoUpdate = false;                      // shadows are drawn again only when the scene is (see build), not as the view turns
     gl.autoClear = false;
     gl.localClippingEnabled = true;                      // beams cut along the surfaces they meet (see segPlanes)
@@ -249,8 +264,10 @@ export const V3D = (() => {
     const sun = new T.DirectionalLight(0xffffff, 1.6);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.radius = 4; sun.shadow.blurSamples = 12;
     const hemi = new T.HemisphereLight(0xffffff, 0x404850, 0.5);
-    scene.add(sun, sun.target, hemi);
-    for (const l of [sun, hemi]) l.layers.enable(3);      // (layer 3: what is drawn after the occlusion, see draw)
+    // the sun's light that no part shades (from where it is), and a soft light from the far side: a part in another's
+    // shadow, or a face turned from the sun, is dimmed, not lost to black, as under a lab's broad lamps and pale walls
+    const sunSoft = new T.DirectionalLight(0xffffff, 0), back = new T.DirectionalLight(0xffffff, 0);
+    scene.add(sun, sun.target, hemi, sunSoft, sunSoft.target, back, back.target);
     const groups = { board: new T.Group(), parts: new T.Group(), wires: new T.Group(), light: new T.Group(), names: new T.Group(), sel: new T.Group() };
     for (const g of Object.values(groups)) scene.add(g);
     // a beam that is never rebuilt, too small to see, for each way beams are blended: it keeps the
@@ -278,68 +295,73 @@ export const V3D = (() => {
       axes.add(new T.Line(g, new T.LineBasicMaterial({ color: c })));
     }
     cube.add(axes);
-    R = { gl, scene, camera, sun, hemi, groups, cube, cubeCam, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
+    R = { gl, scene, camera, sun, hemi, sunSoft, back, groups, cube, cubeCam, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
     return R;
   }
   const CUBE_PX = 104, CUBE_M = 8;
 // css px, from the top left: clear of the parts rail across the top (its height, --rt-top, however many rows it takes)
   const cubeRect = () => ({ x: R.w - CUBE_PX - CUBE_M, y: Math.max(36, (parseFloat(D.stage.style.getPropertyValue('--rt-top')) || 0) + 10), w: CUBE_PX, h: CUBE_PX });
-  /* the picture R.shift css px right of the canvas's middle (what keeps the view in place as panels open and close) */
+  /* the picture R.shift css px right of the canvas's middle and R.shiftY px below it (what keeps the view in place as
+     panels and the Sweeps dock open, close or are dragged) */
   function lensShift() {
-    const s = R.shift || 0;
-    if (Math.abs(s) < 0.5) { R.shift = 0; R.camera.clearViewOffset(); }
-    else R.camera.setViewOffset(R.w, R.h, -s, 0, R.w, R.h);
+    const s = R.shift || 0, sy = R.shiftY || 0;
+    if (Math.abs(s) < 0.5) R.shift = 0;
+    if (Math.abs(sy) < 0.5) R.shiftY = 0;
+    if (!R.shift && !R.shiftY) R.camera.clearViewOffset();
+    else R.camera.setViewOffset(R.w, R.h, -R.shift, -R.shiftY, R.w, R.h);
     R.camera.updateProjectionMatrix();
   }
   function resize() {
-    const w = D.stage.clientWidth, hgt = D.stage.clientHeight, mid = D.stage.getBoundingClientRect().left + w / 2;
-    if (!w || !hgt || (w === R.w && hgt === R.h && mid === R.mid)) return;
-    const w0 = R.w, mid0 = R.mid;
-    R.mid = mid;
+    const box = D.stage.getBoundingClientRect(), w = D.stage.clientWidth, hgt = D.stage.clientHeight, mid = box.left + w / 2, midY = box.top + hgt / 2;
+    if (!w || !hgt || (w === R.w && hgt === R.h && mid === R.mid && midY === R.midY)) return;
+    const w0 = R.w, h0 = R.h, mid0 = R.mid, midY0 = R.midY;
+    R.mid = mid; R.midY = midY;
     R.w = w; R.h = hgt;
     R.gl.setSize(w, hgt, false);
     R.camera.aspect = w / hgt;
+    // the canvas made taller or shorter (the Sweeps dock opened, closed or dragged under it, the window resized): the
+    // field of view widened or narrowed with it, so a millimetre at the target stays as many pixels as it was (a fixed
+    // field of view zoomed the picture in and out as the dock moved); in 2D the scale is kept the same way
+    if (h0 > 0 && hgt !== h0) R.camera.fov = 2 * Math.atan(Math.tan(R.camera.fov * deg / 2) * hgt / h0) / deg;
     // as in 2D, what is drawn stays where it was on the screen when a panel opens or closes on either side: the picture
     // shifted on the canvas by as much as the canvas's middle moved, the camera left where it is (a lens shift), so
     // near parts and far ones stay put alike (moving the camera instead slid them by different amounts)
     // (not while flying: a first-person view stays on its course)
     if (w0 > 0 && mid0 !== undefined && mid !== mid0 && !fly) R.shift = (R.shift || 0) + (mid0 - mid);
+    if (h0 > 0 && midY0 !== undefined && midY !== midY0 && !fly) R.shiftY = (R.shiftY || 0) + (midY0 - midY);
     lensShift();
     R.key = null;                                         // the names are sized to the canvas
   }
-  /* Ambient occlusion: the light of the room and the sky kept out of the corners, where a clamp meets its post, a
-     screw its plate, a part the bench (three.js's GTAO, from the solid parts' depth and normals, at half the canvas's
-     size, its noise smoothed, then multiplied into the picture). Its reach is a few millimetres, as a holder's are. */
-  const AO = { radius: 10, thickness: 8, distanceFallOff: 1, scale: 1.2, samples: 16, strength: 1 };
-  function aoPass() {
-    if (!GTAO || !R || R.aoFailed) return null;
-    const { gl, scene, camera } = R, sz = gl.getDrawingBufferSize(new T.Vector2());
-    const w = Math.max(1, Math.round(sz.x / 2)), hh = Math.max(1, Math.round(sz.y / 2));
-    try {
-      if (!R.ao) {
-        R.ao = new GTAO(scene, camera, w, hh, undefined, { radius: AO.radius, thickness: AO.thickness, distanceFallOff: AO.distanceFallOff, scale: AO.scale, samples: AO.samples });
-        R.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
-      }
-      const p = R.ao;
-      if (p.width !== w || p.height !== hh) p.setSize(w, hh);
-      return () => {
-        const u = p.gtaoMaterial.uniforms;
-        p.overrideVisibility(); p.renderOverride(gl, p.normalMaterial, p.normalRenderTarget, 0x7777ff, 1.0); p.restoreVisibility();
-        u.cameraNear.value = camera.near; u.cameraFar.value = camera.far;
-        u.cameraProjectionMatrix.value.copy(camera.projectionMatrix); u.cameraProjectionMatrixInverse.value.copy(camera.projectionMatrixInverse);
-        u.cameraWorldMatrix.value.copy(camera.matrixWorld);
-        p.renderPass(gl, p.gtaoMaterial, p.gtaoRenderTarget, 0xffffff, 1.0);
-        p.pdMaterial.uniforms.cameraProjectionMatrixInverse.value.copy(camera.projectionMatrixInverse);
-        p.renderPass(gl, p.pdMaterial, p.pdRenderTarget, 0xffffff, 1.0);
-        p.blendMaterial.uniforms.intensity.value = AO.strength;
-        p.blendMaterial.uniforms.tDiffuse.value = p.pdRenderTarget.texture;
-        p.renderPass(gl, p.blendMaterial, null);
-      };
-    } catch (e) { R.aoFailed = true; return null; }      // (a graphics card without half floats: drawn as before)
+  /* the tone curve, on the brightness alone (linear light, before the screen's encoding): straight up to TONE.knee, then
+     a shoulder that runs smoothly up to white (1 − e^−x, its slope 1 where it starts), and a toe that lifts the dark
+     (brightness to the power TONE.toe, below 1); the colour scaled by the new brightness over the old, so its hue and
+     saturation are kept (a channel past white clipped) */
+  const TONE = { knee: 0.45, toe: 0.8 };
+  function toneCurve() {
+    const C = T.ShaderChunk, was = 'vec3 CustomToneMapping( vec3 color ) { return color; }';
+    if (!C.tonemapping_pars_fragment.includes(was)) return;
+    C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace(was, `vec3 CustomToneMapping( vec3 color ) {
+      color *= toneMappingExposure;
+      float L = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
+      if ( L <= 1e-6 ) return color;
+      float k = ${TONE.knee.toFixed(3)};
+      float S = L < k ? L : k + ( 1.0 - k ) * ( 1.0 - exp( - ( L - k ) / ( 1.0 - k ) ) );
+      float O = pow( S, ${TONE.toe.toFixed(3)} );
+      return clamp( color * ( O / L ), 0.0, 1.0 );
+    }`);
+  }
+  /* the breadboard (its colour the bench's own), the light, the names, the handles and the view cube kept out of the
+     tone mapping (each material once) */
+  const toneSeen = new WeakSet();
+  function untoned() {
+    const off = o => { for (const m of [].concat(o.material || [])) if (m && !toneSeen.has(m)) { toneSeen.add(m); if (m.toneMapped !== false) { m.toneMapped = false; m.needsUpdate = true; } } };
+    for (const g of [R.groups.board, R.groups.light, R.groups.names, R.groups.sel]) g.traverse(off);
+    R.cube.traverse(off);
   }
   function draw() {
     if (!R || !active()) return;
     R.draws = (R.draws || 0) + 1;
+    untoned();
     const { gl, scene, camera } = R;
     gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false);
     gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear();
@@ -352,30 +374,8 @@ export const V3D = (() => {
     particleSizes(camera);
     spreadNames(camera);
     volPass();
-    // (not while the view is moving, turned, flown or played through a sweep, frame after frame: those frames are
-    // drawn plain, and the picture once it has stood still for a moment, with the occlusion)
-    const now = performance.now(), moving = now - (R.lastDraw || -1e9) < 180;
-    R.lastDraw = now;
-    const ao = moving ? null : aoPass();
-    if (moving && GTAO && !R.aoFailed) {
-      clearTimeout(R.aoT);
-      R.aoT = setTimeout(() => { R.aoT = null; if (R && performance.now() - R.lastDraw >= 180) draw(); }, 220);
-    }
-    if (!ao) gl.render(scene, camera);
-    else {
-      // the solid parts first, then their occlusion laid over them, then what is seen through or over them (glass,
-      // beams, the field, lines, names) on layer 3 for the moment, so the light and the glass are never darkened by it
-      const moved = [];
-      scene.traverse(o => {
-        if (!o.visible || !(o.isMesh || o.isLine || o.isPoints || o.isSprite) || !o.layers.isEnabled(0)) return;
-        const m = [].concat(o.material)[0];
-        if (!o.isMesh || !m || m.transparent || m.depthWrite === false || m.depthTest === false) { moved.push([o, o.layers.mask]); o.layers.set(3); }
-      });
-      gl.render(scene, camera);
-      ao();
-      camera.layers.set(3); gl.render(scene, camera); camera.layers.set(0);
-      for (const [o, k] of moved) o.layers.mask = k;
-    }
+    // (no ambient occlusion: it darkened corners only once the view stood still, so the picture changed as it stopped)
+    gl.render(scene, camera);
     // a tool's own overlay kept with the picture (as the view turns)
     if (tool && tool.frame) tool.frame();
     // the view cube, looking the way the camera looks
@@ -432,7 +432,7 @@ export const V3D = (() => {
     const s = tabState(); if (s) s.cam = { p: R.camera.position.toArray(), t: R.target.toArray() };
     // the tab's 2D view centred where this one looks: a part added from the menu lands in sight
     // (the point under the target, where the picture's middle is: off the canvas's own by its shift, lensShift)
-    const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, 0), v = curBench().view;
+    const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, R.h ? -2 * (R.shiftY || 0) / R.h : 0), v = curBench().view;
     if (c && v) { v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2); }
   }
 
@@ -492,7 +492,7 @@ export const V3D = (() => {
   }
   const mat = {
     glass: (c = 0xa9d8e6, o = 0.3) => new T.MeshStandardMaterial({ color: col(c), transparent: true, opacity: o, roughness: 0.05, metalness: 0, side: T.DoubleSide, depthWrite: false }),
-    metal: (c = 0xe6eaee, r = 0.12) => new T.MeshStandardMaterial({ color: col(c), metalness: 1, roughness: benchLight() ? Math.max(r, 0.35) : r, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.6 : 1 }),   // satin on paper: a sharp mirror shows the dark it faces
+    metal: (c = 0xe6eaee, r = 0.12) => new T.MeshStandardMaterial({ color: col(c), metalness: 0.9, roughness: benchLight() ? Math.max(r, 0.35) : Math.max(r, 0.2), side: T.DoubleSide, envMapIntensity: benchLight() ? 3.2 : 1.4 }),   // (a little of it lit as paint, and more of the room: a mirror seen from above showed the room's dark as a grey disc)   // satin on paper: a sharp mirror shows the dark it faces
     body: (c = 0x262b30) => new T.MeshStandardMaterial({ color: paperBody3(c), metalness: 0.35, roughness: benchLight() ? 0.45 : 0.55, side: T.DoubleSide }),
     matte: c => new T.MeshStandardMaterial({ color: col(c), metalness: 0, roughness: 0.8, side: T.DoubleSide }),
     glow: c => new T.MeshStandardMaterial({ color: col(c), emissive: col(c), emissiveIntensity: 0.7, roughness: 0.4, side: T.DoubleSide }),
@@ -506,11 +506,11 @@ export const V3D = (() => {
     // a black-anodised part: dyed oxide on aluminium. The oxide is a dielectric, dark and diffuse, sealed under a thin
     // clear sheen: lit as paint is (every face shaded by the lamps and the room), not as a dark mirror, which showed a
     // flat face turned from the sun as a black hole wherever it reflected a dark part of the room
-    anodised: () => grain(new T.MeshPhysicalMaterial({ color: benchLight() ? 0x16191c : 0x14171a, metalness: 0, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.28, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
+    anodised: () => grain(new T.MeshPhysicalMaterial({ color: benchLight() ? 0x2a2e33 : 0x24282c, metalness: 0, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.28, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
     // black-oxide steel (a cap screw's head): a dark finish over the metal, some of it still a mirror
     oxide: () => new T.MeshPhysicalMaterial({ color: 0x33383d, metalness: 0.35, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.25, side: T.DoubleSide, envMapIntensity: 1.3 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
-    steel: () => grain(new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.42 : 0.34, anisotropy: 0.6, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.4 : 1.1 }), 'ground'),
+    steel: () => grain(new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.5 : 0.45, anisotropy: 0.3, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.5 : 0.9 }), 'ground'),   // (rougher and less of the room than it was: a small knob caught the sun and the room's lamps as a white blaze)
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
   };
   const mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = !m.transparent; o.receiveShadow = true; return o; };
@@ -1137,7 +1137,7 @@ export const V3D = (() => {
     const out = { curve: T.ys.map(p => r3(Math.max(0, Math.min(1, ((p > 0 ? 10 * Math.log10(p) : -1e9) - bot) / (top - bot))))),
       top: ['REF ' + (+top.toFixed(1)) + ' dBm', el.dbdiv + ' dB/D'], bottom: ['CTR ' + ((lo + hi) / 2).toFixed(2) + ' nm', 'SPAN ' + +(hi - lo).toPrecision(3) + ' nm'] };
     // its marker on the highest point of its trace: the wavelength and the level there
-    if (el.mkr === 'peak') { const j = T.ys.indexOf(Math.max(...T.ys)); if (T.ys[j] > 0) { out.mkr = { t: j / (T.ys.length - 1), y: out.curve[j] }; out.top.push('MKR ' + T.xs[j].toFixed(2) + ' nm ' + (10 * Math.log10(T.ys[j])).toFixed(1) + ' dBm'); } }
+    if (el.mkr === 'peak') { const M = osaPeak(el, lines, lo, hi); if (M) { out.mkr = { t: (M.nm - lo) / (hi - lo), y: r3(Math.max(0, Math.min(1, (M.dbm - bot) / (top - bot)))) }; out.top.push('MKR ' + M.nm.toFixed(2) + ' nm ' + M.dbm.toFixed(1) + ' dBm'); } }
     return out;
   }
   function lockShows(el) {
@@ -2295,8 +2295,10 @@ export const V3D = (() => {
         add(mesh(disc(4, L), m)); return g;
       }
       case 'faraday': case 'isolator': {
-        add(mesh(disc(Math.max(8, L * 1.4), L), mat.metal(0xff9f6b, 0.35)));
-        const cone = new T.ConeGeometry(1.6, 4, 16); cone.rotateZ(-Math.PI / 2); cone.translate(0, 0, L + 3);
+        // (its housing a tube, its crystal in the bore)
+        const R = rotatorOD(el) / 2, t = rotatorLength(el), s = shapeOf(circle(R)); s.holes.push(circle(L));
+        add(mesh(plateShape(s, t), mat.metal(0xff9f6b, 0.35))); add(mesh(disc(t * 0.6, L), mat.glass(0x9fd8a0, 0.35)));
+        const cone = new T.ConeGeometry(1.6, 4, 16); cone.rotateZ(-Math.PI / 2); cone.translate(0, 0, R + 3);
         add(mesh(cone, mat.matte(0xff9f6b)));
         return g;
       }
@@ -2499,8 +2501,8 @@ export const V3D = (() => {
      point by point at every step of a sweep held the page over half a second a step. The colours from a table of 256.) */
   const faceCvs = new WeakMap();
   let faceLut = null;
-  function faceCanvas(M, log) {
-    const kept = faceCvs.get(M) || {}, k = log ? 'log' : 'lin';
+  function faceCanvas(M, dec) {
+    const kept = faceCvs.get(M) || {}, k = 'dec' + dec;
     if (kept[k]) return kept[k];
     if (!faceLut) { faceLut = new Uint8Array(256 * 3); for (let i = 0; i < 256; i++) { const c = magma(i / 255); faceLut[3 * i] = c[0]; faceLut[3 * i + 1] = c[1]; faceLut[3 * i + 2] = c[2]; } }
     const n = M.n;
@@ -2510,7 +2512,7 @@ export const V3D = (() => {
     const cx = cv.getContext('2d'), img = cx.createImageData(n, n), d = img.data;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       let v = M.v[j * n + i] / pk;
-      if (log) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / 3);
+      if (dec) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec);
       const q = 3 * Math.round(255 * Math.min(1, Math.max(0, v))), o = ((n - 1 - j) * n + i) * 4;
       d[o] = faceLut[q]; d[o + 1] = faceLut[q + 1]; d[o + 2] = faceLut[q + 2]; d[o + 3] = 255;
     }
@@ -2521,7 +2523,7 @@ export const V3D = (() => {
   function faceMapMesh(el, x0) {
     const r = diffractionLater(el), D = r && r.D;
     if (!D || !D.map) return null;
-    const M = D.map, L = el.length / 2, cv = faceCanvas(M, el.mapScale === 'log');
+    const M = D.map, L = el.length / 2, cv = faceCanvas(M, fieldDec(el.mapScale));
     // the map's rectangle on the face, cut to the face's square
     const u0 = Math.max(M.u0, -L), u1 = Math.min(M.u1, L), v0 = Math.max(M.v0, -L), v1 = Math.min(M.v1, L);
     if (!(u1 > u0 && v1 > v0)) return null;
@@ -2704,11 +2706,17 @@ export const V3D = (() => {
     (box.isEmpty() ? new T.Vector3(200, 200, 100) : box.getSize(s));
     const rad = Math.max(150, Math.hypot(s.x, s.y) / 2 + 60);
     R.sun.position.set(c.x - 0.45 * rad, c.y - 0.75 * rad, 2.2 * rad); R.sun.target.position.copy(c);
+    R.sunSoft.position.copy(R.sun.position); R.sunSoft.target.position.copy(c);
+    R.back.position.set(c.x + 0.6 * rad, c.y + 0.9 * rad, 1.4 * rad); R.back.target.position.copy(c);
+    for (const l of [R.sun.target, R.sunSoft.target, R.back.target]) l.updateMatrixWorld();
     // the lab's light: brighter, from a warm sky and a pale floor, in the Light theme. Soft: less of it from the sun,
     // more from the sky and the room, so a face turned from the sun is still seen and a highlight does not glare
     const paper = benchLight();
-    R.sun.intensity = paper ? 1.3 : 1.15;
-    R.hemi.intensity = paper ? 1.35 : 0.85; R.hemi.color.set(paper ? 0xfffaf4 : 0xffffff); R.hemi.groundColor.set(paper ? 0xb9b0a2 : 0x404850);
+    // (the sun split in two: half of it shaded by the parts, half not, so a shadow takes half its light, not all)
+    const sunAll = paper ? 1.3 : 1.15;
+    R.sun.intensity = sunAll * 0.5; R.sunSoft.intensity = sunAll * 0.5;
+    R.back.intensity = paper ? 0.45 : 0.4;
+    R.hemi.intensity = paper ? 1.4 : 1.05; R.hemi.color.set(paper ? 0xfffaf4 : 0xffffff); R.hemi.groundColor.set(paper ? 0xb9b0a2 : 0x5a6470);
     const sc = R.sun.shadow.camera; sc.left = -rad * 1.2; sc.right = rad * 1.2; sc.top = rad * 1.2; sc.bottom = -rad * 1.2; sc.near = 1; sc.far = 6 * rad; sc.updateProjectionMatrix();
     R.content = box;
     R.selKey = null;
@@ -2803,7 +2811,7 @@ export const V3D = (() => {
        line and alike to a few per cent. Drawn each on the last they were tens of see-through tubes to fill for one
        that looks the same; the strongest of each family is drawn, as bright as the family's power together. */
     const fam = new Map(), lead = new Map();
-    const envOk = seg => lightMode() === 'gauss' && !seg.fan && !seg.pol && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
+    const envOk = seg => lightMode() === 'gauss' && !seg.fan && !otherHalf(seg) && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
     B.forEach((seg, i) => {
       if (!envOk(seg)) return;
       const src = getEl(seg.src);
@@ -2856,7 +2864,7 @@ export const V3D = (() => {
       }
       for (let s = 0; s < steps; s++) for (let j = 0; j < nt; j++) { const a = s * nt + j, b = s * nt + (j + 1) % nt; idx.push(a, a + nt, b + nt, a, b + nt, b); }
       const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.16 : 0.22) * (byPow ? Math.sqrt(powerFade(share)) : clamp(Math.sqrt(share), 0.15, 1)), blending: blend, side: T.DoubleSide, depthWrite: false })));
+      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.2 : 0.26) * beamSkin(share, !byPow), blending: blend, side: T.DoubleSide, depthWrite: false })));
       R.nBeams++;
       geo.computeBoundingBox(); box.union(geo.boundingBox);
     });
@@ -3698,8 +3706,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   /* the camera to a new place, turning smoothly about the target there */
   function go(p, t, animate) {
     // (a view chosen afresh is centred on the canvas again: the shift that kept the old one in place goes with the move)
-    const s0 = R.shift || 0;
-    if (!animate) { R.shift = 0; lensShift(); setCam(p.toArray(), t.toArray()); keepCam(); need(); return; }
+    const s0 = R.shift || 0, sy0 = R.shiftY || 0;
+    if (!animate) { R.shift = 0; R.shiftY = 0; lensShift(); setCam(p.toArray(), t.toArray()); keepCam(); need(); return; }
     const p0 = R.camera.position.clone(), t0 = R.target.clone(), d0 = p0.clone().sub(t0), d1 = p.clone().sub(t);
     const l0 = d0.length(), l1 = d1.length(), q = new T.Quaternion().setFromUnitVectors(d0.clone().normalize(), d1.clone().normalize()), I = new T.Quaternion();
     const t1 = performance.now(), dur = 320, id = {};
@@ -3708,7 +3716,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       if (R.anim !== id) return;
       const u = Math.min(1, (performance.now() - t1) / dur), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
       const tt = t0.clone().lerp(t, e), dd = d0.clone().normalize().applyQuaternion(I.clone().slerp(q, e)).multiplyScalar(l0 + (l1 - l0) * e);
-      R.camera.position.copy(tt).add(dd); R.target.copy(tt); aim(); if (s0) { R.shift = s0 * (1 - e); lensShift(); } if (u < 1) camMoved(); draw();
+      R.camera.position.copy(tt).add(dd); R.target.copy(tt); aim(); if (s0 || sy0) { R.shift = s0 * (1 - e); R.shiftY = sy0 * (1 - e); lensShift(); } if (u < 1) camMoved(); draw();
       if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(); }
     };
     step();
@@ -3727,6 +3735,19 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   /* ...under a point on the screen (client px): for a part dropped onto the 3D view */
   function tablePoint(cx, cy) { if (!R) return null; const b = D.cv.getBoundingClientRect(); return tablePointNdc((cx - b.left) / b.width * 2 - 1, -(cy - b.top) / b.height * 2 + 1); }
   function ndc(e) { const b = D.cv.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width * 2 - 1, y: -(e.clientY - b.top) / b.height * 2 + 1, px: e.clientX - b.left, py: e.clientY - b.top }; }
+  /* the parts being dragged in from their list, where they would land (none: taken away) */
+  let ghostG = null, ghostOf = '';
+  function carry3(els) {
+    if (!R) return;
+    const show = active() ? els : [], of = show.map(e => e.id).join();
+    if (of !== ghostOf) {
+      if (ghostG) { R.scene.remove(ghostG); disposeAll(ghostG); ghostG = null; }
+      if (show.length) { ghostG = new T.Group(); for (const el of show) { let p = null; try { p = part(el); } catch (e) { p = null; } ghostG.add(p || new T.Group()); } R.scene.add(ghostG); }
+      ghostOf = of;
+    }
+    show.forEach((el, i) => { const p = ghostG.children[i]; p.position.set(el.x, el.y, z3(el)); p.rotation.set((el.roll || 0) * deg, -(el.tip || 0) * deg, el.angle * deg, 'ZYX'); });
+    need();
+  }
   /* the handle under a point (ndc): 'x', 'y' or 'lift' (the arrows), 'ring', 'tip' or 'roll' (the
      rings), the nearest to the eye where they cross */
   function handleUnder(n) {
@@ -3756,6 +3777,16 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     const b = rc.intersectObjects(R.groups.board.children, true)[0];
     if (b) return b;
     const p = new T.Vector3(); return rc.ray.intersectPlane(new T.Plane(new T.Vector3(0, 0, 1), -BEAM_H), p) ? { point: p } : null;
+  }
+  /* what a drag from the pointer turns, pans or zooms about: the part or the breadboard under it, else (pressed on the sky
+     or on the table far off the board) the middle of what is on the bench, so a drag begun beside the bench turns it in
+     place rather than swinging it out of sight about a point at the horizon */
+  function turnAbout(e, h0) {
+    const hit = h0 && h0.object ? h0 : null;
+    if (hit) return hit.point.clone();
+    const box = R.content;
+    if (box && !box.isEmpty()) { const c = box.getCenter(new T.Vector3()); c.z = Math.min(Math.max(c.z, 0), BEAM_H); return c; }
+    return R.target.clone();
   }
   /* the fibre, wire or waveguide under the pointer (a part in front of it wins) */
   function fibreAt(e) {
@@ -3909,10 +3940,10 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         if (drag && drag.started) { changed(); }
         const [a, b] = [...P.values()], h0 = pick(e);
         // (two fingers after one that was turning the view: the pinch is about the point it turned about)
-        drag = { mode: 'touch2', moved: 99, pivot: drag && drag.mode === 'orbit' && drag.pivot ? drag.pivot : h0 ? h0.point.clone() : R.target.clone(), pinch: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+        drag = { mode: 'touch2', moved: 99, pivot: drag && drag.mode === 'orbit' && drag.pivot ? drag.pivot : turnAbout(e, h0), pinch: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
         return;
       }
-      const h0 = pick(e), pivot = h0 ? h0.point.clone() : R.target.clone();
+      const h0 = pick(e), pivot = turnAbout(e, h0);
       // the left button (or one finger) on the ring turns the part; on a part, moves it
       if (e.button === 0 && !noParts()) {
         const hk = handleAt(e);
@@ -3972,14 +4003,14 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           if (!(el.id === selectedId || extraSel.has(el.id))) { setSelection(groupOf(el)); renderPanel(); }
           drag.group = mateSpread(selection()).filter(x => !x.locked && x.bench === project.tab);
           if (el.locked || !drag.group.includes(el)) { toast(el.name + ' is locked in place'); drag = null; return; }
-          checkpoint(); drag.started = true;
+          checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide);
           drag.x0 = el.x; drag.y0 = el.y; drag.starts = drag.group.map(g => [g.x, g.y]);
           cv.style.cursor = 'grabbing';
         }
         const p = plane(e, z3(drag.el));
         if (!p) return;
         // the grabbed part snaps, as on the bench; the rest keep their places against it
-        const nx = snapVal(drag.x0 + p[0] - drag.p0[0], e), ny = snapVal(drag.y0 + p[1] - drag.p0[1], e), mx = nx - drag.x0, my = ny - drag.y0;
+        const nx = snapMove(drag.x0, p[0] - drag.p0[0], e), ny = snapMove(drag.y0, p[1] - drag.p0[1], e), mx = nx - drag.x0, my = ny - drag.y0;
         drag.group.forEach((g, i) => { g.x = drag.starts[i][0] + mx; g.y = drag.starts[i][1] + my; });
         syncPanel(); requestRender();
         return;
@@ -4006,23 +4037,23 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         if (!drag.started) {
           if (drag.moved < 3 || !(drag.L2 > 1e-6)) return;
           if (!dragBody(drag)) { drag = null; return; }
-          checkpoint(); drag.started = true; cv.style.cursor = 'grabbing';
+          checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, [drag.mode === 'lift' ? 'z' : drag.key]);
         }
-        // how far along the arrow's picture the pointer has gone, in mm; snapped as on the bench (one part: where it
-        // lands; several: how far they go)
+        // how far along the arrow's picture the pointer has gone, in mm; snapped as on the bench (how far they go, so
+        // a part off the grid never goes against the drag)
         const mm = ((e.clientX - drag.x) * drag.vx + (e.clientY - drag.y) * drag.vy) / drag.L2 * 10;
         let d;
         if (drag.mode === 'lift') {
-          const st = e.shiftKey ? 0.1 : project.snap || 0.5;
-          d = (drag.el ? clamp(Math.round((drag.v0 + mm) / st) * st, 0, 2000) : Math.round(mm / st) * st) - drag.v0;
-        } else d = (drag.el ? snapVal(drag.v0 + mm, e) : snapVal(mm, e)) - drag.v0;
+          const st = e.shiftKey ? 0.1 : snapStep() || 0.5;
+          d = (drag.el ? clamp(+(drag.v0 + Math.round(mm / st) * st).toFixed(9), 0, 2000) : +(Math.round(mm / st) * st).toFixed(9)) - drag.v0;
+        } else d = snapMove(drag.v0, mm, e) - drag.v0;
         const k = drag.mode === 'lift' ? 2 : drag.key === 'x' ? 0 : 1;
         drag.body.forEach((g, i) => { const s = drag.starts[i]; if (k === 2) setZ(g, s.p[2] + d); else g[drag.key] = +(s.p[k] + d).toFixed(6); });
         syncPanel(); requestRender();
         return;
       }
       if (drag.mode === 'rot') {
-        if (!drag.started) { if (drag.moved < 3) return; if (!dragBody(drag)) { drag = null; return; } checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; }
+        if (!drag.started) { if (drag.moved < 3) return; if (!dragBody(drag)) { drag = null; return; } checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, drag.el && drag.body.length === 1 ? (drag.key === 'tip' || drag.key === 'roll' ? [drag.key] : MOVES.turn) : MOVES.any); }
         // round the ring from where it was taken hold of; Alt for a tenth as fast, Shift in 15° steps
         const G = drag.G, a = ringAngle(G, e);
         if (a !== null && drag.last !== null) { let d = a - drag.last; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); drag.acc += d; }
@@ -4045,6 +4076,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           else if (drag.key === 'tip') setTip(el, v);
           else setRoll(el, v);
           poseCarry(el, drag.lead0, drag.body.filter(g => g !== el), drag.starts.filter((s, i) => drag.body[i] !== el));
+          if (el.held) applyHolders();      // (its holder brought to the turn now, as on the bench, not at the next trace)
         }
         syncPanel(); requestRender();
         return;
@@ -4134,19 +4166,18 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     // whether or not the bench is drawn just now (a sweep held while its steps are worked out draws nothing new)
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (R && active()) { resize(); need(); requestRender(); } }).observe(D.stage);
   }
-  /* The 3D view's keys: F fits, Shift+1 to 7 the standard views; the 2D view's own keys that mean
-     nothing here (measure, pan with Space) are left alone */
+  /* Space and the arrows go to the shared bench shortcuts in pointer.js. */
   function keys(e) {
     if (!active() || !R) return;
     const t = e.target;
     if (tool && tool.key && tool.key(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (typingIn(t) || t?.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (dragNow() && e.key.startsWith('Arrow')) { e.preventDefault(); e.stopPropagation(); return; }
     const k = e.code, views = { Digit1: 'front', Digit2: 'back', Digit3: 'left', Digit4: 'right', Digit5: 'top', Digit6: 'bottom', Digit7: 'iso' };
     if (!e.shiftKey && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); e.stopPropagation(); fit(null, true); return; }
     if (e.shiftKey && views[k]) { e.preventDefault(); e.stopPropagation(); view(views[k]); return; }
     if (!e.shiftKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); e.stopPropagation(); zoomSel(); return; }
-    if (e.key === ' ' || e.key === 'm' || e.key === 'M') { e.preventDefault(); e.stopPropagation(); }
+    if (e.key === 'm' || e.key === 'M') { e.preventDefault(); e.stopPropagation(); }
   }
   function zoomSel() {
     const ids = new Set(selection().map(e => e.id));
@@ -4313,10 +4344,12 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
 
   function reset() { if (fly) flyStop(); st.clear(); gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; } if (D) { D.hint.classList.remove('faded'); show(); } }
   return {
-    init, sync, active, eligible, setOn, view, fit, reset, zoomSel, tablePoint, boardBox, fieldReady,
+    init, sync, active, eligible, setOn, view, fit, carry3, reset, zoomSel, png, tablePoint, boardBox, fieldReady,
     // a recording's frame (io/video.js): the view's size on the page, and the view drawn now at k pixels to the page's
     // one, without the view cube, copied into c (cw × ch) before anything else is drawn on the canvas
     size: () => (R && active() ? [R.w, R.h] : null),
+    // how big a millimetre is on the screen at what the view turns about (the snap's step: ui/pointer.js)
+    pxPerMm: () => (R ? R.h / (2 * Math.tan(R.camera.fov / 2 * Math.PI / 180) * Math.max(1e-6, R.camera.position.distanceTo(R.target))) : 1),
     snap(c, cw, ch, k) {
       if (!R || !active()) return false;
       sync();
@@ -4328,6 +4361,12 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         c.drawImage(D.cv, 0, 0, cw, ch);
       } finally { if (other) gl.setPixelRatio(pr); need(); }
       return true;
+    },
+    panBy(dx, dy) {
+      if (!R || !active() || fly) return;
+      R.anim = null;
+      pan(-dx, dy);   // dragging the scene left moves the camera right
+      keepCam(); need();
     },
     disposeLight: o => disposeObj(o),
     // the view's own tool (ui/mate3d.js)

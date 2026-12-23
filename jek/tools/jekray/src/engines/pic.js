@@ -272,6 +272,11 @@ function picNorm(e, base) {
     // a preset's own numbers where the file gives none
     if (base.wg !== 'custom') for (const k of ['neff', 'ng', 'loss']) if (e[k] === undefined) base[k] = PIC_WG[base.wg][k];
   }
+  // its panel's spectrum, as last set there: from and to a part's port ([id, port]; of no use once they are off the chip), centre and span in nm
+  if (e.spectrum && typeof e.spectrum === 'object') {
+    const q = e.spectrum, port = p => Array.isArray(p) && typeof p[0] === 'string' && p[1] >= 0 && p[1] < 8 ? [p[0], p[1] | 0] : undefined, nm = v => Number.isFinite(v) && v > 0 ? v : undefined;
+    base.spectrum = Object.fromEntries(Object.entries({ from: port(q.from), to: port(q.to), centre: nm(q.centre), span: nm(q.span) }).filter(([, v]) => v !== undefined));
+  }
   return base;
 }
 /* a waveguide: its length is a setting (a layout would measure it from the drawn path) */
@@ -372,20 +377,30 @@ export function spectrum(c, from, to, lams) {
   const j = c.ext.indexOf(from), io = c.obs.indexOf(to), ie = c.ext.indexOf(to);
   return lams.map(lam => { const r = solveChip(c, lam, j); return io >= 0 ? cabs2At(r.into, r.ne, io, j) : cabs2At(r.S, r.ne, ie, j); });
 }
+/* what the grating couplers at the two ends pass of it at lam: each end that is a coupler's fibre side multiplies the
+   spectrum by its own band (it sends nothing back), a slow slope with no line in it */
+export function endsT(c, from, to) {
+  const gc = [from, to].map(g => c.ports.find(q => q.g === g)).filter(P => P && P.el.kind === 'gc' && P.i === 1).map(P => P.el);
+  return lam => gc.reduce((a, el) => a * cabs2(cget(PIC_KINDS.gc.S(el, lam), 2, 0, 1)), 1);
+}
 /* The lines in a spectrum: dips (a notch) or peaks (a pass band), whichever stand out more.
    Each is measured against its own surroundings, the lower of the highest points either side
    of a dip before anything deeper (the higher of the lowest, for a peak), so a slope under it
-   (a grating coupler's band) does not count; then refined: where, how deep, how wide at half
-   its depth, its Q; and the mean spacing between neighbours. The refining needs the spectrum
+   does not count; the bands of the couplers at its ends (ends, endsT) are divided out first,
+   as the top of one between two dips was taken for a peak; then refined: where, how deep, how
+   wide at half its depth, its Q; and the mean spacing between neighbours, where they are one
+   set: alike in width (within a factor of 2) and evenly spaced. The refining needs the spectrum
    at wavelengths of its own: linesGen yields each one and takes back its value, so the panel
    can spread the work over time; lines answers them at once. */
 function lines(c, from, to, lams, T) {
-  const g = linesGen(lams, T);
+  const g = linesGen(lams, T, endsT(c, from, to));
   let r = g.next();
   while (!r.done) r = g.next(spectrum(c, from, to, [r.value])[0]);
   return r.value;
 }
-export function* linesGen(lams, T) {
+export function* linesGen(lams, T0, ends = () => 1) {
+  const own = (v, x) => { const e = ends(x); return e > 0 ? v / e : 0; }, T = Float64Array.from(T0, (v, i) => own(v, lams[i]));
+  const at1 = function* (x) { return own(yield x, x); };
   const n = T.length, step = lams[1] - lams[0];
   const find = sg => {
     const out = [];
@@ -402,19 +417,21 @@ export function* linesGen(lams, T) {
   const dips = sum(D) >= sum(P), sg = dips ? -1 : 1, list = [];
   for (const q of dips ? D : P) {
     let a = lams[q.i] - step, b = lams[q.i] + step;
-    for (let it = 0; it < 50; it++) { const m1 = a + 0.382 * (b - a), m2 = a + 0.618 * (b - a); if (sg * (yield m1) > sg * (yield m2)) b = m2; else a = m1; }
-    const at = 0.5 * (a + b), ext = yield at, half = 0.5 * (ext + q.base);
+    for (let it = 0; it < 50; it++) { const m1 = a + 0.382 * (b - a), m2 = a + 0.618 * (b - a); if (sg * (yield* at1(m1)) > sg * (yield* at1(m2))) b = m2; else a = m1; }
+    const at = 0.5 * (a + b), ext = yield* at1(at), half = 0.5 * (ext + q.base);
     const side = function* (dir) {
       let lo = at, hi = null;
-      for (let k = 1; k <= 8 * n; k++) { const x = at + dir * k * step / 8; if (sg * ((yield x) - half) <= 0) { hi = x; break; } lo = x; if (Math.abs(x - at) > lams[n - 1] - lams[0]) break; }
+      for (let k = 1; k <= 8 * n; k++) { const x = at + dir * k * step / 8; if (sg * ((yield* at1(x)) - half) <= 0) { hi = x; break; } lo = x; if (Math.abs(x - at) > lams[n - 1] - lams[0]) break; }
       if (hi === null) return null;
-      for (let it = 0; it < 50; it++) { const m = 0.5 * (lo + hi); if (sg * ((yield m) - half) > 0) lo = m; else hi = m; }
+      for (let it = 0; it < 50; it++) { const m = 0.5 * (lo + hi); if (sg * ((yield* at1(m)) - half) > 0) lo = m; else hi = m; }
       return Math.abs(0.5 * (lo + hi) - at);
     };
     const l = yield* side(-1), r = yield* side(1), fw = l !== null && r !== null ? l + r : null;
-    list.push({ at, T: ext, er: 10 * Math.log10(Math.max(ext, 1e-30) / Math.max(q.base, 1e-30)), fwhm: fw, Q: fw ? at / fw : null });
+    list.push({ at, T: ext * ends(at), er: 10 * Math.log10(Math.max(ext, 1e-30) / Math.max(q.base, 1e-30)), fwhm: fw, Q: fw ? at / fw : null });
   }
-  const fsr = list.length > 1 ? (list[list.length - 1].at - list[0].at) / (list.length - 1) : null;
+  const gaps = list.slice(1).map((q, i) => q.at - list[i].at), wd = list.map(q => q.fwhm).filter(w => w > 0);
+  const oneSet = Math.max(...gaps) <= 1.25 * Math.min(...gaps) && !(Math.max(...wd) > 2 * Math.min(...wd));
+  const fsr = gaps.length && oneSet ? (list[list.length - 1].at - list[0].at) / (list.length - 1) : null;
   return { dips, list, fsr };
 }
 /* ---------- the parts as schematic symbols, in green, as on the review sheet: each drawn in

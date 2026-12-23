@@ -56,16 +56,69 @@ describe('creating and reading', () => {
     expect((await call(`/v1/workspaces/${s.workspaceId}/benches`, { token: s.token })).status).toBe(200);
   });
 
-  it('refuses what is not a bench, and anything over 2 MB', async () => {
+  it('refuses what is not a bench, and anything over 10 MB', async () => {
     const s = await pro();
     const url = `/v1/workspaces/${s.workspaceId}/benches`;
     for (const content of [undefined, 42, 'not json', '[1,2]', '{"no":"format"}']) {
       const r = await json(await send(url, 'POST', s.token, { name: 'x', content }));
       expect(r.status).toBe(400);
     }
-    const big = bench('big', { notes: 'x'.repeat(2 * 1024 * 1024) });
+    const big = bench('big', { notes: 'x'.repeat(10 * 1024 * 1024) });
     expect((await send(url, 'POST', s.token, { name: 'x', content: big })).status).toBe(413);
   });
+
+  it('keeps a bench over 1 MB in R2, and its head follows every save, restore, fork, export and purge', async () => {
+    const s = await pro();
+    const large = (tag) => bench('Large', { notes: tag + 'x'.repeat(3 * 1024 * 1024) });
+    const row = (id) => env.DB.prepare('SELECT head_json, head_key FROM benches WHERE id = ?').bind(id).first();
+    const there = async (key) => !!(await env.BENCHES.get(key));
+    const r = await json(await send(`/v1/workspaces/${s.workspaceId}/benches`, 'POST', s.token, { name: 'Large', content: large('one') }));
+    expect(r.status).toBe(201);
+    const id = r.body.id;
+    let h = await row(id);
+    expect(h.head_json).toBe('');
+    expect(await there(h.head_key)).toBe(true);
+    const got = await json(await call(`/v1/benches/${id}`, { token: s.token }));
+    expect(got.body.content).toBe(large('one'));
+    // another large save: a new key, the old one gone
+    const k1 = h.head_key;
+    expect((await put(s, id, 1, large('two'))).status).toBe(200);
+    h = await row(id);
+    expect(h.head_key).not.toBe(k1);
+    expect(await there(k1)).toBe(false);
+    expect((await json(await call(`/v1/benches/${id}`, { token: s.token }))).body.content).toBe(large('two'));
+    // a save that loses the race leaves the winner's head as it was, and no head of its own behind
+    expect((await put(s, id, 1, large('late'))).status).toBe(409);
+    expect((await json(await call(`/v1/benches/${id}`, { token: s.token }))).body.content).toBe(large('two'));
+    const { objects } = await env.BENCHES.list({ prefix: `w/${s.workspaceId}/b/${id}/h/` });
+    expect(objects.map((o) => o.key)).toEqual([h.head_key]);
+    // a small save comes back into D1
+    const k2 = h.head_key;
+    expect((await put(s, id, 2, bench('Small'))).status).toBe(200);
+    h = await row(id);
+    expect(h.head_key).toBe(null);
+    expect(h.head_json).toBe(bench('Small'));
+    expect(await there(k2)).toBe(false);
+    // restoring the large first version puts it back in R2
+    expect((await call(`/v1/benches/${id}/versions/1/restore`, { method: 'POST', token: s.token })).status).toBe(200);
+    h = await row(id);
+    expect(h.head_json).toBe('');
+    expect((await json(await call(`/v1/benches/${id}`, { token: s.token }))).body.content).toBe(large('one'));
+    // a fork of it has a head of its own
+    const f = await json(await send(`/v1/benches/${id}/fork`, 'POST', s.token, {}));
+    expect(f.status).toBe(201);
+    const fh = await row(f.body.id);
+    expect(fh.head_key).toBeTruthy();
+    expect(fh.head_key).not.toBe(h.head_key);
+    expect((await json(await call(`/v1/benches/${f.body.id}`, { token: s.token }))).body.content).toBe(large('one').replace('"Large"', '"Large (fork)"'));
+    // the export carries it
+    expect(new TextDecoder().decode(await (await call('/v1/me/export', { token: s.token })).arrayBuffer())).toContain('one' + 'x'.repeat(100));
+    // binned and purged: the head goes with the rest
+    expect((await call(`/v1/benches/${id}`, { method: 'DELETE', token: s.token })).status).toBe(200);
+    await env.DB.prepare('UPDATE benches SET deleted_at = ? WHERE id = ?').bind(Date.now() - BIN_MS - 1, id).run();
+    await purgeBin(env);
+    expect(await there(h.head_key)).toBe(false);
+  }, 30000);
 
   it('cleans names: control characters out, blank becomes Untitled', async () => {
     const s = await pro();

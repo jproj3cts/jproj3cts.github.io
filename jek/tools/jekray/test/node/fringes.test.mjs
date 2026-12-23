@@ -9,7 +9,7 @@ const screen = { type: 'screen', id: 'scr', name: 'Screen', x: -25, y: 11, angle
 test('two separate lasers overlapping on a screen show no fringes, though the overlap is brighter', async () => {
   const B = await openBench({ format: 'jekray', version: 1, elements: [hene('A', 0, 16.2), { ...hene('B', 20, -15.9), x: -58 }, screen] });
   const s = B.screen('Screen');
-  assert.ok(s.count === 60, JSON.stringify(s.count));
+  assert.ok(s.count === 30, JSON.stringify(s.count));      // (15 rays each, their s and p halves one ray)
   assert.equal(s.visibility, null, 'no fringe visibility between separate lasers');
   const one = await openBench({ format: 'jekray', version: 1, elements: [hene('A', 0, 16.2), screen] });
   assert.equal(one.screen('Screen').visibility, null, 'nor across one beam’s own profile');

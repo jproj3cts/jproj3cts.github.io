@@ -1,4 +1,4 @@
-import { stackR } from './coatdesign.js';
+import { COAT_POINTS, stackR } from './coatdesign.js';
 import { faceAmps } from './face-pol.js';
 import { cabs2 } from './numeric.js';
 
@@ -33,8 +33,8 @@ export function surfaceT(layers, spec, ci, nm, pol = spec.pol) {
 /* the reflectance (or, kind 'T', the transmittance) over the band and the angles judged, five angles across them */
 function sampleR(layers, spec, keep, kind) {
   const out = [], nA = spec.theta > spec.theta0 ? 5 : 1;
-  for (let i = 0; i < 61; i++) {
-    const nm = spec.lo + (spec.hi - spec.lo) * i / 60;
+  for (let i = 0; i < COAT_POINTS; i++) {
+    const nm = spec.lo + (spec.hi - spec.lo) * i / (COAT_POINTS - 1);
     if (keep && !keep(nm)) continue;
     for (let j = 0; j < nA; j++) {
       const a = spec.theta0 + (spec.theta - spec.theta0) * (nA > 1 ? j / (nA - 1) : 0), ci = Math.cos(a * Math.PI / 180);

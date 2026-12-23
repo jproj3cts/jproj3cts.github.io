@@ -101,9 +101,9 @@ test('rays beyond a surface’s clear radius are vignetted there; the triplet’
   const on = E.spotOf(S2, 0, ring), off = E.spotOf(S2, 20, ring);
   assert.ok(on.rms > 0 && off.rms > on.rms, on.rms + ' then ' + off.rms);
   // speed: rays traced (each aimed) per second
-  const t0 = performance.now(), grid = E.pupilGrid(40);
+  const t0 = process.cpuUsage(), grid = E.pupilGrid(40);     // (the processor's time, not the clock's: the suites run beside others)
   let n = 0;
   for (const f of [0, 10, 20]) n += E.traceField(S2, f, grid).rays.length;
-  const per = n / ((performance.now() - t0) / 1000);
+  const t1 = process.cpuUsage(t0), per = n / ((t1.user + t1.system) / 1e6);
   assert.ok(per > 2e4, per.toFixed(0) + ' aimed rays a second');
 });

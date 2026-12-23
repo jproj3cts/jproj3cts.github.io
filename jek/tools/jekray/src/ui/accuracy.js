@@ -1,3 +1,4 @@
+import { POP_N_MAX } from '../engines/field.js';
 import { ACCURACIES, accuracy, autoPop, autoRays, countSet, popFollows, raysFollow } from '../state/accuracy.js';
 
 /* A part's rays and field grid in its panel: each follows the bench's accuracy (the row dimmed, its title saying so)
@@ -26,4 +27,11 @@ export function finerHint(els, own) {
   if (!list.length || !list.every(e => popFollows(e))) return own;
   if (accuracy() === 'custom') return autoPop(accuracy()) < 1024 ? 'raise the field grid in Settings \u203a Custom accuracy' : own;
   return accuracy() !== 'fine' ? 'choose Settings \u203a Fine accuracy' : own;
+}
+/* what helps where a surface turns the wavefront faster than the field's grid can follow: a round field has already gone
+   to its finest grid by itself (popSurface), so more points asked for change nothing there */
+export function steepHint(round, els, own) {
+  if (round) return 'The grid is already at its finest (' + POP_N_MAX + ' points): narrow the beam there, or read the spot in Rays';
+  const s = finerHint(els, own);
+  return s[0].toUpperCase() + s.slice(1) + ', or narrow the beam there';
 }

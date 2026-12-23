@@ -10,6 +10,7 @@ import { changed, clipOf, fitView, pasteClip, toast } from '../ui/actions.js';
 import { stopSweepsFor } from '../ui/optimise.js';
 import { checkpoint } from '../ui/tabs.js';
 import { boxCan } from '../ui/boxes.js';
+import { restParts } from '../ui/sweeps.js';
 import { selection, setSelection } from '../ui/render.js';
 import { startNewBench } from '../ui/tours.js';
 import { account, accountLoaded, api } from '../../../shared/io/account.js';
@@ -56,7 +57,7 @@ export async function boxSave(b, anew) {
   if (!boxCan()) return;
   if (!account) { toast('Sign in to keep a Box in your cloud folders', true); return; }
   const members = bxMembers(project, b).filter(e => project.elements.includes(e));
-  const content = JSON.stringify(bxFile(clipOf(members), b));
+  const content = JSON.stringify(bxFile(clipOf(restParts(members)), b));
   try {
     let m;
     if (b.src && !anew) m = await api('/v1/benches/' + b.src.id, { method: 'PUT', headers: { ...JSON_HEAD, 'If-Match': '"' + b.src.v + '"' }, body: JSON.stringify({ content, name: b.name, checkpoint: true }) });

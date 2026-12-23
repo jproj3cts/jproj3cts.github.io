@@ -28,7 +28,9 @@ An offset moves the opening, the slits, the edge or the block along the stop.
 
 ### Rays
 
-A ray through an opening carries on untouched. A ray striking a blade stops there. The panel gives the power the stop removes, as a share of what its sources emit.
+A ray through an opening carries on untouched. A ray striking a blade stops there. Each ray meets the opening where it is in 3D: a fan that spreads out of the plane (hexapolar rings, a grid) is cut by an iris's round hole and a slit's height, and a line of rays in the plane by the width alone.
+
+The panel gives the power stopped, as a share of what the sources whose light reaches the stop send out. In Rays it is counted from the rays, and so is an evenly lit source's in Gaussian beams, which has no beam: the panel then says how many (**counted from 91 rays**). A 4 mm disc of 91 even rays on a 1 mm opening reads 92.31% where the areas give 93.75%; more rays across the source bring it closer. In Gaussian beams and in the diffracted field it is worked out from the beams, each by the share of its power that lands off the opening. Light an earlier stop took is gone: the first stop's shadow goes on with the beam, turned and mirrored by the parts on the way and turned over past a focus, and the next stop takes its share of the light that is left. Two equal irises in line stop what the first alone does.
 
 ### The field
 
@@ -42,7 +44,7 @@ The field after it then diffracts as it propagates, so a slit's far field is the
 
 Where an edge falls inside a grid sample, the sample takes the mean transmission over its footprint rather than the value at its centre. A hard edge is then anti-aliased, and the grid does not ring.
 
-A Gaussian beam's reference ray is not stopped by a blade: the beam's power is cut as the field is, and a beam that lands half on the stop is split there, the part that passes carrying on (see [Free-space optics: branches](/jek/docs/jekray/free-space/#branches)).
+A Gaussian beam's reference ray is not stopped by a blade: the beam's power is cut as the field is, and a beam that lands half on the stop is split there, the part that passes carrying on (see [Free-space optics: branches](/jek/docs/jekray/free-space/#branches)). It does not spread from the cut, and nor does its shadow: it goes on at the size it had, so a focus behind a small iris reads as small as without one. A screen it reaches says so, and the diffracted field has the spread.
 
 ## Settings
 
@@ -52,7 +54,7 @@ A Gaussian beam's reference ray is not stopped by a blade: the beam's power is c
 
 <div class="dx-warn" markdown="1">
 - The plate is infinitely thin and perfectly black: no edge diffraction from its thickness, no reflection from its blades.
-- A slit's height out of the plane applies to the field; rays stay in the plane, so they see only its width.
+- In the diffracted field the power stopped is still the Gaussian beams'. Light that has already spread from an earlier edge lands differently on the stop in the field: a screen behind it gives what the field passes.
 </div>
 
 ## Related

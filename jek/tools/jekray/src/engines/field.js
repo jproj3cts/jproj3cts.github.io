@@ -253,6 +253,21 @@ function popResample(r0, re0, im0, r1) {
   return [re, im];
 }
 
+/* A round field's samples four times as close, by the cubic: what is read straight between them (a screen's map, a sensor's
+   pixels) then follows an edge's fringes, a few samples each, where straight lines between the samples themselves cut
+   across them and lose about 1% of the light. { x, re, im }, kept with the field */
+const fineKept = new WeakMap();
+export function popFine(F) {
+  let f = fineKept.get(F);
+  if (!f) {
+    const r = popRadii(qdht(F.re.length), F.R), n = r.length, x = new Float64Array(4 * n - 3);
+    for (let i = 0; i < x.length; i++) { const k = i >> 2, t = (i & 3) / 4; x[i] = t ? r[k] + (r[k + 1] - r[k]) * t : r[k]; }
+    const [re, im] = popResample(r, F.re, F.im, x);
+    fineKept.set(F, f = { x, re, im });
+  }
+  return f;
+}
+
 /* Second-moment beam radius, sqrt(2 <r^2>): the 1/e^2 radius for a Gaussian */
 export function popStats(F) {
   const Q = qdht(F.re.length), r = popRadii(Q, F.R);
@@ -440,7 +455,7 @@ export let BAB_N = 1024;                       // samples for the light a disc t
 export function setBAB_N(v) { return (BAB_N = v); }
 /* Behind a phase mask the pilot is refitted where the light's M^2 is this many times the pilot's own */
 export const SPREAD_M2 = 1.2;
-export const POP_N_MAX = 1024;                    // the most radial points a steep surface refines a field to
+export const POP_N_MAX = 2048;                    // the most radial points a steep surface refines a field to (its kernel is 34 MB, made once in a fifth of a second)
 export function popSurface(F, q, ev) {
   // Behind an obscuring disc the light is the free beam less what a round opening of the
   // disc's size would pass (Babinet). Its grid, sized to hold the whole beam, cannot also hold
@@ -562,7 +577,7 @@ export function popSurface(F, q, ev) {
   const abAt = (xx, r) => -k0 * r[0] + 0.5 * k2 * C * A * xx * xx
     + popPhiExact(kIn, iRi, iRi, xx, 0) - popPhiPar(kIn, iRi, iRi, xx, 0)
     - popPhiExact(k2, iRo, iRo, Math.abs(r[1]), 0) + popPhiPar(k2, iRo, iRo, aA * xx, 0);
-  let steep = 0;
+  let steep = 0, need = 0;
   const wOut = popW(qr, qi, lam2);
   // the light itself, which can reach well past the pilot (a ring cut from a wide beam, whose pilot is fitted as its
   // embedded Gaussian, M times narrower): the radius holding all but 1/200 of what gets through, which the new grid
@@ -589,11 +604,12 @@ export function popSurface(F, q, ev) {
     // (a mask finer than these 41 points: its slope from the fit made of it across the beam)
     g = Math.max(g, gMask) / aA;
     if (g > 0) Rn = Math.min(Rn, Q.N * Math.PI / (2 * g));
-    if (Rn < wFloor) { steep = 1; Rn = wFloor; }
+    if (Rn < wFloor) { steep = 1; need = N * wFloor / Rn; Rn = wFloor; }
     // a surface that turns the wavefront faster than the grid can follow (a high-NA objective):
-    // the field on twice the points, up to 1024, and the surface taken again on them
+    // the field on as many points as it needs (doubled, up to POP_N_MAX), and the surface taken again on them
     if (steep && N < POP_N_MAX && !ev.fixed && !ev.holeRn) {
-      const n2 = 2 * N, [hr, hi] = popResample(r, F.re, F.im, popRadii(qdht(n2), F.R));
+      let n2 = 2 * N; while (n2 < need && n2 < POP_N_MAX) n2 *= 2;
+      const [hr, hi] = popResample(r, F.re, F.im, popRadii(qdht(n2), F.R));
       const out = popSurface(Object.assign({}, F, { re: hr, im: hi }), q, ev);
       out.refined = n2;
       return out;
@@ -607,15 +623,25 @@ export function popSurface(F, q, ev) {
     // and the slope the incoming light already carries, where it has any
     const rIn = popRadii(Q, F.R);
     let pk = 0; for (let i = 0; i < N; i++) pk = Math.max(pk, F.re[i] ** 2 + F.im[i] ** 2);
-    let gIn = 0;
+    // A slope runs on over neighbouring steps; one lone big step is a dark ring, where the field changes its sign and the
+    // light is nothing (the fringes of an evenly lit beam's edge are full of them): each counts only as much as the lesser
+    // of it and the step before, as on the 2D grid (field2Slope), or every surface would halve the grid for no reason
+    let gIn = 0, last = -1;
     for (let i = 0; i < N - 1; i++) {
       const a = F.re[i] ** 2 + F.im[i] ** 2, b = F.re[i + 1] ** 2 + F.im[i + 1] ** 2;
-      if (a < 1e-8 * pk || b < 1e-8 * pk) continue;
+      if (a < 1e-8 * pk || b < 1e-8 * pk) { last = -1; continue; }
       const dph = Math.atan2(F.im[i + 1] * F.re[i] - F.re[i + 1] * F.im[i], F.re[i + 1] * F.re[i] + F.im[i + 1] * F.im[i]);
-      gIn = Math.max(gIn, Math.abs(dph) / (rIn[i + 1] - rIn[i]));
+      const gi = Math.abs(dph) / (rIn[i + 1] - rIn[i]);
+      if (last >= 0) gIn = Math.max(gIn, Math.min(gi, last));
+      last = gi;
     }
     gIn /= aA;
-    if (gIn > 0 && Q.N * Math.PI / (2 * gIn) < Rn) { Rn = Math.max(wFloor, Q.N * Math.PI / (2 * gIn)); if (Rn === wFloor) steep = 1; }
+    // (a quarter of a turn a sample is asked for, and light is still followed short of half a turn: too steep is said past
+    // three eighths, where the grid that holds the light is half as coarse again as it should be)
+    const lim = Q.N * Math.PI / (2 * gIn);
+    // (and never a finer grid than the light came on, which holds its phase already: the ringing of a hard edge changes sign
+    // at every sample, and would ask for half the grid at each surface it met until the light no longer fitted)
+    if (gIn > 0 && lim < Rn) { Rn = Math.max(wFloor, lim, Math.min(Rn, aA * F.R)); if (wFloor > 1.5 * lim) steep = 1; }
   }
   // a round edge that cuts the beam: sample for its fringes at the next surface (see the 2D step)
   const maskEdge = raw && raw.surf && raw.surf.maskFn && maskJumps(raw.surf.maskFn, raw.ly, 0, 3 * wOut, 0, lam0);

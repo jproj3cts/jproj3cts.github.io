@@ -22,9 +22,6 @@ export async function checkDirect(browser, base) {
     await page.evaluate(() => document.getElementById('btnAuto').click());
     await savedAuto(!auto);
     assert.equal(await dirty(), false);
-    await page.fill('#projName', 'Detector test');
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('jek-ion-session-v1'))?.name === 'Detector test');
-    assert.equal(await dirty(), false);
     await page.click('#btnAdd');
     await page.getByRole('menuitem', { name: /^Detector/ }).click();
     assert.equal(await dirty(), true, 'adding a detector marks the cloud link dirty');
@@ -33,6 +30,8 @@ export async function checkDirect(browser, base) {
     await page.click('#btnRedo');
     assert.equal(await page.evaluate(() => window.JEKion.project().detectors.length), count + 1);
     await page.waitForFunction(n => JSON.parse(localStorage.getItem('jek-ion-session-v1')).detectors.length === n, count + 1);
+    await page.fill('#projName', 'Detector test');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('jek-ion-session-v1'))?.name === 'Detector test');
     await checkRetry(page, saves, () => window.JEKion.cloud.push(), 'jek-ion', 'bion', 'Detector test');
     assert.equal(JSON.parse(saves[0].content).detectors.length, count + 1);
     await page.reload();

@@ -1,0 +1,106 @@
+# Plans and work in progress
+
+What is being worked on, what has been decided but not started, and what is known to be wrong. Every session reads this
+before starting work and keeps it current (CLAUDE.md, "Working rules"). It is for the people building the site and the
+tools: nothing secret, no customer or account details.
+
+How to keep it:
+- **Start of work**: add or update the item under *In progress*, with the branch, whose it is and a one-line state.
+- **A decision**: write it under *Decided, not started* with what was settled and why, so a later session does not
+  argue it again. A decision the owner made carries their name and the date.
+- **Landed**: delete the item. The commit, its pull request and the release notes (`news.mjs`) are the record from
+  then on; this file is not a changelog.
+- **A bug or flaky test found and not fixed**: one line under *Known problems*, with where it shows.
+- Keep each item to a few lines. Detail belongs in the branch, the pull request or the docs.
+
+## In progress
+
+- **The `shared/` restructure** (Qiongyuan). Branch `shared-restructure` and its pull request 56, moving shared modules to
+  `jek/tools/shared/`. Restore point `pre-shared-restructure` (see CLAUDE.md). Branch `shared-restructure-merge` (owner,
+  23 Dec 2026) is a copy of it with `main` merged in, the QA campaign included: Qiongyuan's layout, `main`'s behaviour.
+  Saving to the cloud, Earlier versions, share links, a bench's place in Undo and the glasses' transmission moved to
+  `shared/` with it. Waiting for Qiongyuan's review, then it goes into the pull request. Until then keep large changes out
+  of both `shared-restructure` and `main`.
+
+## Decided, not started
+
+- **Vapour cell: rate equations over every Zeeman sublevel** (owner, 22 Dec 2026; pinned, not needed now). Replaces each
+  hyperfine line saturating on its own (`cellPlan` / `evalPlan` in `core/nlc.js`) for a cell with no field: populations
+  of every m sublevel of the ground and excited levels, Clebsch-Gordan strengths, decay by the branching ratios, and
+  relaxation as atoms cross the beam (transit), integrated over the atoms' velocities; no coherences. Reason: it puts
+  the crossovers at their right heights (optical pumping between hyperfine levels) and keeps Steck's saturation
+  intensity for linear light (2.50 mW/cm² on Rb 87 F=2→3), which the validation "Lamb dips and crossovers of
+  rubidium 87" checks the dip widths against to 3%. Lumping the sublevels was rejected: it moves that intensity to about
+  4.2 mW/cm² and fails the check. Beams must share a polarisation axis (parallel linear, or circular along the cell);
+  crossed linear needs coherences (the density matrix, later) and keeps today's model, the readout saying so. Cost:
+  tables over the beams' intensities, worked out in the worker.
+- **Overhauls 3 to 5** (owner, noted after overhauls 1 and 2):
+  - 3: a screen's readout tabs follow the bench's light model.
+  - 4: a source's kind chosen first (laser beam, ray fan, lamp or LED), its settings following.
+  - 5: saving and keeping routes.
+  Each needs its own plan agreed with the owner before building.
+
+### After the QA campaign (owner, 23 Dec 2026)
+From its ledger (`USERSIM-BUGS.md`, the US numbers). Its reset point is the branch `pre-qa-campaign`: never push to it,
+merge into it or delete it. Next: real users on the same tasks, then perhaps a second campaign.
+- Broadband light traced in several colours (US-135): in the docs' Assumptions now.
+- Prisms, gratings, corner cubes and lenses at steep angles in Gaussian beams (US-198), one at a time; the docs say it now.
+- A plan for the field's own readouts (US-54, overhaul 3), for the owner to agree before it is built.
+- Left as they are: US-91, 171, 172, 223, 248.
+
+## Later (agreed as the proper model, not scheduled)
+
+- **Coherent ray sums in Rays.** Rays carry no phase today, so in Rays a detector reached by one laser's light by two
+  paths refuses its reading. The proper model: each ray carries an amplitude and its optical path, added as fields.
+- **Mixing of unrelated tones in the electronics.** Two tones with no common period (1 kHz and 1.1 kHz) through a
+  nonlinear block make no mixing products: the electronics work period by period. Needs a solve in time (the servo
+  branch's time solve may be the base). Named in the electronics docs' limits.
+- **The vapour cell's density matrix.** After the sublevel rate equations above: coherences, so crossed linear pump and
+  probe, EIT and a cell in a magnetic field with optical pumping.
+
+## Known problems
+
+- An older check, “A scan's plot says when the bench has been changed since…”, fails after certain other groups in one browser run, and did before the campaign's last fixes; it passes alone.
+- A bench with cubes traces more slowly in Gaussian beams since the light is shared between faces (US-305): split-laser about 14 to 46 ms a trace, whole-experiment 14 to 56 ms. A mask behind another cut takes 25 to 40 ms (`litShare`'s lattice, `engines/beam-cut.js`).
+- An unpolarised pulse's s and p halves are added as fields (`engines/pulse.js`, from reading, not tested): a crystal and then a polariser may show interference that is not there.
+- Hikari J-LASF09's published table has 0.43 and 0.39 in 10 mm at 900 and 1000 nm between neighbours of 0.983 and 0.996, probably a misprint; kept as published.
+- N-SF11's extrapolated index at 100 nm is not a number.
+- Rays that leave a lens whose faces cross still count as in its glass, and so absorb along the air.
+- The browser check “What a sweep keeps for its steps…” failed once on GitHub (run 51302212392, at 52452181) and passed in the next run and here; the cause is not known. It now logs what differed when it fails (“sweep store: audit”).
+- The diffracted field is wrong for a beam sent in off a curved cavity's axis (0.807 in one case where the exact answer, and Gaussian beams, give 0.386).
+- Gaussian beams that interfere after different curved optics, with no cavity, lack the Gouy phase between them.
+- A mirror's own light inside a lasing cavity takes about 13 s a reading: each of some 700 passes is evaluated at every point of the face.
+- “Fringe visibility” and “Interference vs incoherent” inside a cavity are not checked since its passes are weighted (US-251).
+- **The gallery check cannot fail in the suites' own runs**: "The examples gallery lists every example file" reads the
+  demos folder's listing, which `test/run.mjs`'s server does not give. Served by one that does, it names
+  `whole-experiment`, which has no card in the gallery (nor a picture). Either give it a card or say in the check why not.
+- **Gaussian mode's fibre coupling efficiency behind an aperture**: the light "arriving" is counted before the cut, so
+  a fibre behind an iris reads, for example, 54% where the diffracted field reads 75% of what actually arrives. The
+  power into the fibre agrees; only the percentage is off.
+- **The diffracted field against the Gaussian beams on two benches**: on the gain-sheet and solid-shadow benches a
+  detector read from the field is about 1% off the Gaussian figure (before the single light model too; those tests
+  run with Gaussian beams). A steering-mirror drive bench reads 1.7% below the ray trace in the field. Both look like
+  the field engine's own accuracy; not looked into further.
+- **JEKray's reel bug ledger** is `REEL-BUGS.md` on the branch `claude/reel-bug-ledger`: left alone until the owner
+  says to work on it (CLAUDE.md).
+- **Flaky browser checks** (passed on rerun, never reproduced locally):
+  - 'A rendered sweep plays with a screen open' failed once on CI (437da450, 23 Dec 2026), passed five times here, twice on one
+    core; it now logs at which stage a screen's field was worked out on the spot.
+  - "Orbiting the 3D view while a rod's tilt sweep plays…" (Smoothness), two ways: a long task over its 200 ms limit
+    on a loaded CI runner (227 ms on main 7c67b9fa, 204 ms on the servo branch), and one GPU geometry more after the
+    counted orbit than before it (`gpu: [0,0,1]`). The orbit now goes round one closed loop, the warm-up and the counted
+    orbit alike (so not a view the warm-up missed), and it still failed once that way: the geometries' count goes down
+    as well as up between runs (64, 65), so something is likely freed and made again during the orbit. Next: log each
+    geometry made and freed, on CI. The log names the five longest tasks and when they began.
+    (23 Dec 2026: the warm-up now goes round until an orbit adds nothing, and the limit is 300 ms: with nothing built again,
+    CI's software-drawn orbit still had tasks of 211 to 225 ms.)
+  - "Dragging a part, typing a value and playing a sweep keep the page free" (Smoothness): a drag's press did not land
+    (`moved: false`), seen on `claude/accuracy` and `claude/servo-loop`, and on `qa-campaign` (run 51348986081; passed here, its longest task 53 ms).
+  - JEKcad's "A dimension typed on the model that grows the part past the view's edge" failed once in the same run, its double-click
+    letting go of the feature. Four runs here passed. Likely the view fitted again just after the label was found; the check now
+    waits for the labels to stand still.
+  - "A held sweep keeps the bench at its true shape when the bench changes size" (Fibre extras): once in a full run.
+
+## Ideas, undecided
+
+(none written down yet)

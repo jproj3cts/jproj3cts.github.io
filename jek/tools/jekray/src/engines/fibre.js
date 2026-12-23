@@ -15,7 +15,7 @@ import { ELEC } from './elec.js';
 import { modS } from './mods.js';
 import { cmul } from '../../../shared/core/numeric.js';
 import { fibreBendDb } from '../core/bend.js';
-import { fbgAt, fbgBand } from '../core/fbg.js';
+import { fbgAt, fbgReach } from '../core/fbg.js';
 import { netFit, netPlace } from '../core/net-size.js';
 
 /* ==========================================================================
@@ -101,13 +101,13 @@ export function ampGain(el, nm, small) {
    n_sp from the noise figure (NF = 2 n_sp at high gain), in slices across the band so that a
    filter after it takes its share. Returns the slices { nm, W (per polarisation), B (Hz) } */
 const ASE_SLICES = 25;
-export function ampASE(el) {
-  const nsp = Math.max(1, Math.pow(10, el.nf / 10) / 2), span = 1.6 * el.bw, slices = [];
+export function ampASE(el, bands = []) {
+  const nsp = Math.max(1, Math.pow(10, el.nf / 10) / 2), d0 = 1.6 * el.bw / (ASE_SLICES - 1), half = ASE_SLICES / 2 * d0, slices = [];
   let perPol = 0;
-  for (let i = 0; i < ASE_SLICES; i++) {
-    const nm = el.centre + (i / (ASE_SLICES - 1) - 0.5) * span, lam = nm * 1e-9;
-    const B = C_SI * (span / (ASE_SLICES - 1)) * 1e-9 / (lam * lam), W = nsp * HPL * C_SI / lam * Math.max(0, ampGain(el, nm) - 1) * B;
-    slices.push({ nm, W, B }); perPol += W;
+  for (const { nm, d } of bandCells(el.centre - half, el.centre + half, d0, bands)) {
+    const lam = nm * 1e-9;
+    const B = C_SI * d * 1e-9 / (lam * lam), W = nsp * HPL * C_SI / lam * Math.max(0, ampGain(el, nm) - 1) * B;
+    slices.push({ nm, W, B, wide: d0 / d }); perPol += W;
   }
   return { perPol, slices, G: ampGain(el, el.centre) };
 }
@@ -421,25 +421,64 @@ export function fibreNetCached() {
   } else if (fibreNetMemo.sat) ampSat = new Map(fibreNetMemo.sat);
   return fibreNetMemo.net;
 }
-/* A broadband source's band as slices: 21 or more across +-3 sigma of its Gaussian (sigma its FWHM
-   over 2.355), close enough that the narrowest filter in the fibres (a tunable filter, Bragg
-   grating or WDM band) spans twelve (up to 801 slices), each itself a Gaussian line 1.5 slices wide (so a comb of them shows no coherence
-   revivals: they would come where the slices' own lines have faded to exp(-8)), their weights a
-   Gaussian narrower by the slices' own width, so together they are the source's spectrum. Each
-   carries its share of the band for the noise its light makes beating with itself (nb, Hz). */
-const BROAD_N = 21, BROAD_MAX = 801;
-function broadSlices(el, feat) {
-  const sg = Math.max(1e-6, el.bw) / 2.3548;
-  const N = Math.min(BROAD_MAX, Math.max(BROAD_N, 2 * Math.ceil(3 * sg / (feat > 0 ? feat / 12 : Infinity)) + 1));
-  // the weights' Gaussian narrower by a slice's own line (1.5 spacings, as the analyser draws it too, smooth to 1e-3), so together they are the spectrum
-  const d = 6 * sg / (N - 1), ss = 1.5 * d / 2.3548, sw = Math.sqrt(Math.max(1e-12, sg * sg - ss * ss));
+/* What tells wavelengths apart in the fibres, as the bands to slice broadband light finely over: each a middle (at), how
+   far either side its detail reaches (half) and the step that resolves it. A Gaussian or flat-topped band: a
+   twenty-fourth of its width. A Bragg grating: its reflection rises and falls every lambda^2 / 2 n L (its lobes, and the
+   ripple of a chirped one), out to its first zeros and a chirp's spread and two lobes more: a twenty-fourth of a lobe,
+   or, where a strong or chirped grating has very many, a two-hundredth of its band */
+function fineBands(comps) {
   const out = [];
-  for (let i = 0; i < N; i++) { const x = (i - (N - 1) / 2) * d; out.push({ nm: el.wavelength + x, w: Math.exp(-x * x / (2 * sw * sw)) }); }
-  const W = out.reduce((a, q) => a + q.w, 0), lam = el.wavelength * 1e-9;
+  for (const e of comps) {
+    if (e.type !== 'fcomp') continue;
+    if (e.kind === 'fbg' && e.model !== 'band') { const b = fbgReach(e); out.push({ at: b.at, half: b.half + 2 * b.lobe, step: Math.max(b.lobe / 24, b.half / 100) }); }
+    else if (e.kind === 'tbf' || e.kind === 'fbg' || e.kind === 'wdm') out.push({ at: e.centre, half: e.fwhm, step: Math.max(1e-6, e.fwhm / 24) });
+  }
+  return out;
+}
+/* A stretch of wavelengths, lo to hi, cut into cells { nm, d }: step wide at most, as fine as each band asks over it, and
+   from its edge outwards each cell 3% wider than the last (what a filter does far off it is faint and changes
+   slowly, and cells that grow by little keep the slices' lines a smooth sum). At most CELLS_MAX of them, all wider alike if more
+   are asked for */
+const CELLS_MAX = 2400;
+export function bandCells(lo, hi, step, bands) {
+  const at = x => bands.reduce((a, b) => Math.min(a, b.step + 0.03 * Math.max(0, Math.abs(x - b.at) - b.half)), step);
+  // the cells' count up to x, the sum of dx / step(x), taken in stretches short against the step
+  const xs = [lo], us = [0];
+  for (let x = lo; x < hi;) {
+    const h = at(x), y = Math.min(hi, x + 0.5 * Math.min(h, at(x + 0.5 * h)));
+    us.push(us[us.length - 1] + (y - x) / at(0.5 * (x + y))); xs.push(y); x = y;
+  }
+  const U = us[us.length - 1], N = Math.max(1, Math.min(CELLS_MAX, Math.ceil(U - 1e-9))), edge = [lo];
+  for (let k = 1, i = 1; k < N; k++) { const u = U * k / N; while (us[i] < u) i++; edge.push(xs[i - 1] + (xs[i] - xs[i - 1]) * (u - us[i - 1]) / (us[i] - us[i - 1])); }
+  edge.push(hi);
+  return edge.slice(1).map((b, k) => ({ nm: 0.5 * (edge[k] + b), d: b - edge[k] }));
+}
+/* A broadband source's band as slices, each a Gaussian line 1.5 slices wide (so a comb of them shows no coherence
+   revivals: they would come where the slices' own lines have faded to exp(-8)) and its own share of the band for the
+   noise its light makes beating with itself (nb, Hz). With nothing in the fibres finer than that, 21 across +-3 sigma of
+   its Gaussian (sigma its FWHM over 2.355), their weights a Gaussian narrower by the slices' own width, so together they
+   are the source's spectrum. Where a filter asks for finer (fineBands), cells across +-5 sigma, narrow over the filter's
+   band and wide away from it, each with the power the source has in it: what a filter passes or reflects is then the
+   sum over its own spectrum, wherever that sits in the source's, however wide the source. */
+const BROAD_N = 21;
+function broadSlices(el, bands) {
+  const sg = Math.max(1e-6, el.bw) / 2.3548, d0 = 6 * sg / (BROAD_N - 1), lam = el.wavelength * 1e-9, line = nm => nm * nm * 1e-6 / 1.5;
   // the band each slice stands for: chosen so the sum of P_i^2 / nb is the integral of S^2 over the
   // source's Gaussian spectrum, 1 / (2 sigma_nu sqrt(pi)) of P^2, which sets its beat noise
-  const sgHz = 299792458 * sg * 1e-9 / (lam * lam), nb = out.reduce((a, q) => a + (q.w / W) ** 2, 0) * 2 * sgHz * Math.sqrt(Math.PI);
-  return out.map(q => ({ nm: q.nm, w: q.w / W, coh: q.nm * q.nm * 1e-6 / (1.5 * d), nb, slice: true, d }));
+  const sgHz = 299792458 * sg * 1e-9 / (lam * lam);
+  const near = bands.filter(b => b.step + 0.03 * Math.max(0, Math.abs(el.wavelength - b.at) - b.half - 5 * sg) < d0);
+  let out = [];
+  if (near.length) {
+    // the source's Gaussian's power in each cell: Simpson's rule across it (cells of an eighth of sigma at most)
+    const S = x => Math.exp(-(((x - el.wavelength) / sg) ** 2) / 2), lo = Math.max(1, el.wavelength - 5 * sg);
+    out = bandCells(lo, el.wavelength + 5 * sg, sg / 8, near).map(c => ({ nm: c.nm, d: c.d, w: c.d * (S(c.nm - c.d / 2) + 4 * S(c.nm) + S(c.nm + c.d / 2)) / 6 }));
+  } else {
+    // the weights' Gaussian narrower by a slice's own line (1.5 spacings, as the analyser draws it too, smooth to 1e-3), so together they are the spectrum
+    const ss = 1.5 * d0 / 2.3548, sw = Math.sqrt(Math.max(1e-12, sg * sg - ss * ss));
+    for (let i = 0; i < BROAD_N; i++) { const x = (i - (BROAD_N - 1) / 2) * d0; out.push({ nm: el.wavelength + x, d: d0, w: Math.exp(-x * x / (2 * sw * sw)) }); }
+  }
+  const W = out.reduce((a, q) => a + q.w, 0), c = out.reduce((a, q) => a + (q.w / W) ** 2 / q.d, 0) * 2 * sgHz * Math.sqrt(Math.PI);
+  return out.map(q => ({ nm: q.nm, w: q.w / W, coh: line(q.nm) / q.d, nb: c * q.d, slice: true, d: q.d }));
 }
 export function fibreNet() {
   const comps = project.elements.filter(e => e.type === 'fcomp' || e.type === 'fibre');
@@ -455,15 +494,14 @@ export function fibreNet() {
   }
   // the light put in: lasers, and tips taking in free-space light (lp: the mW of its line, its laser's power unless that has several)
   const inputs = [];
-  // the narrowest band a filter in the fibres passes or reflects, for how finely broadband light is sliced
-  const feat = Math.min(Infinity, ...comps.filter(e => e.type === 'fcomp' && (e.kind === 'tbf' || e.kind === 'fbg' || e.kind === 'wdm')).map(e => e.kind === 'fbg' && e.model !== 'band' ? fbgBand(e).fwhm : e.fwhm));
+  const bands = fineBands(comps);          // where a filter in the fibres tells wavelengths apart: how finely broadband light is sliced
   for (const el of comps) {
     if (el.type === 'fcomp' && el.kind === 'laser' && fcLive(el)) {     // (switched off, its key turned off or not enabled: no light)
       // unpolarised: s and p halves as launches of their own, so they add as powers
       const halves = el.pol === 'unpolarised' ? [[[Math.SQRT1_2, 0, 0, 0], ''], [[0, 0, Math.SQRT1_2, 0], '~p']] : [[fibreLaserField(el), '']];
       // broadband light across its band, in slices (each its own launch), so what passes and reflects
       // it is worked out wavelength by wavelength
-      const sl = el.cmode === 'broad' && !(el.tau > 0) ? broadSlices(el, feat) : null;
+      const sl = el.cmode === 'broad' && !(el.tau > 0) ? broadSlices(el, bands) : null;
       for (const [E, k] of halves) {
         if (sl) sl.forEach((S, i) => inputs.push({ port: [el.id, 0], E, key: el.id + k + '~b' + i + ':0:q0', nm: S.nm, dl: 0, fo: 0,
           root: Object.assign({}, S, { id: el.id + k + '~b' + i, of: el, half: k, name: el.name, power: el.power * S.w, lineshape: 'gauss', cmode: 'broad', wavelength: S.nm }) }));
@@ -474,11 +512,11 @@ export function fibreNet() {
     // an amplifier's spontaneous emission: broadband light of its own, unpolarised (s and p
     // apart, so they add as powers), out of both ports
     if (el.type === 'fcomp' && el.kind === 'amp' && fcLive(el)) {
-      const A = ampASE(el);
+      const A = ampASE(el, bands);
       A.slices.forEach((S, i) => { if (S.W > 0) for (const [port, dir] of [[1, 'f'], [0, 'b']]) for (const [pol, E] of [['s', [1, 0, 0, 0]], ['p', [0, 0, 1, 0]]]) {
         const id = 'ase~' + el.id + '~' + dir + pol + i;
         inputs.push({ port: [el.id, port], E, key: id + ':0:q0', nm: S.nm, dl: 0, fo: 0,
-          root: { id, ase: true, amp: el.id, name: el.name + ' ASE', power: S.W * 1e3, coh: C_MM / S.B, lineshape: 'gauss', wavelength: S.nm } });
+          root: { id, ase: true, amp: el.id, name: el.name + ' ASE', power: S.W * 1e3, coh: C_MM / S.B, wide: S.wide, lineshape: 'gauss', wavelength: S.nm } });
       } });
     }
   }
@@ -501,7 +539,7 @@ export function fibreNet() {
        drive frequency apart land inside the slice they came from and change nothing that can be measured. It goes
        through as one wave with the power of all its orders together (a phase modulator's: all of it, less the loss),
        not as an order each to be followed on through the network and out of every tip. */
-    const noise = G.root && G.root.ase && G.root.coh > 0 ? C_MM / G.root.coh : 0;                 // the slice's width, Hz
+    const noise = G.root && G.root.ase && G.root.coh > 0 ? C_MM / G.root.coh * (G.root.wide || 1) : 0;                 // the slice's width, Hz (one cut finely over a filter's band: its neighbours' too, whose light its sidebands trade places with)
     const Smemo = new Map(), Sof = (el, fo) => {
       const K = el.type === 'fcomp' ? FC[el.kind] : null, k = K && fo && K.byFreq && K.byFreq(el) ? el.id + '@' + fo : el.id;
       if (K && el.kind === 'eom' && noise > 20 * el.fm * 1e6 && !Smemo.has(k)) {
@@ -630,6 +668,9 @@ export function tipSources(net) {
   for (const [tipId, byG] of net.tips) {
     const tip = getEl(tipId);
     if (!tip) continue;
+    // (numbered tip by tip: a tip's launches keep their ids whether or not another tip sends light out too, so what they
+    // light keeps its key: the light round a loop out of a second tip once the first's has come back)
+    let nTip = 0;
     for (const [K, ws] of tipLaunches(net, byG)) {
       const Lc = K.root.coh > 0 ? K.root.coh : Infinity;
       const sorted = ws.slice().sort((a, b) => (a.fo || 0) - (b.fo || 0) || a.dl - b.dl);
@@ -653,7 +694,7 @@ export function tipSources(net) {
         const P = pw(c);
         if (!(P > 1e-12)) return;
         const nm = K.nm, v = {
-          type: 'source', virtual: true, id: tipId + '~' + out.length, name: tip.name, bench: tip.bench,
+          type: 'source', virtual: true, id: tipId + '~' + nTip++, name: tip.name, bench: tip.bench,
           x: tip.x, y: tip.y, ...(tip.z !== undefined ? { z: tip.z } : {}), ...(tip.tip ? { tip: tip.tip } : {}), ...(tip.roll ? { roll: tip.roll } : {}), angle: tip.angle, wavelength: nm, lines: [], colourAuto: true, colour: wavelengthColour(nm),
           // single mode: the fibre's mode; multimode: a filled core, waist the core's radius
           // and M^2 = pi a NA / lambda so it leaves at the NA (partly coherent across itself)

@@ -13,10 +13,10 @@ import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
 import { exportCad } from '../io/cad-export.js';
 import { exportZmx } from '../io/zmx-export.js';
-import { condMismatch } from '../engines/lens-design.js';
+import { LENS_STARTS, condMismatch, startDesign } from '../engines/lens-design.js';
 import { asmBenchLight, openLensDesign } from './lens-workspace.js';
 import { acctMark, proMark } from '../../../shared/ui/pro.js';
-import { openDesign } from '../io/designs.js';
+import { designParts, openDesign } from '../io/designs.js';
 
 /* ---------- Assemblies on the bench ----------
    Made from lenses and stops picked on the bench, split back into them, or started afresh from the
@@ -25,18 +25,25 @@ import { openDesign } from '../io/designs.js';
 const sources = () => project.elements.filter(e => e.type === 'source' && onTab(e));
 const nextAsmName = () => { let n = 1; while ((project.assemblies || []).some(a => a.name === 'Assembly ' + n)) n++; return 'Assembly ' + n; };
 /* conditions to start from: the aperture its stop (or smallest part) sets, the axis alone, the bench's wavelengths */
+const lensPupil = e => (e.epd > 0 ? Math.min(e.epd, e.diameter) : e.diameter);        // (its lens file's own, where it came from one)
 function startCond(els) {
-  const ap = Math.min(...els.map(e => e.type === 'stop' ? e.aperture : e.type === 'lens' ? e.diameter : e.type === 'mask' ? e.length : e.size));
+  const ap = Math.min(...els.map(e => e.type === 'stop' ? e.aperture : e.type === 'lens' ? lensPupil(e) : e.type === 'mask' ? e.length : e.size));
   const nms = benchNms().filter(nm => nm < 1e5).slice(0, 3);
   return normCond({ aperture: { kind: 'epd', v: ap }, fields: [{ deg: 0, w: 1 }], waves: (nms.length ? nms : [587.56]).map(nm => ({ nm, w: 1 })) });
+}
+const asmRecord = (list, C) => ({ id: 'g' + uid().slice(1), name: nextAsmName(), bench: list[0].bench, ref: C.ref, rev: C.rev, cond: startCond(list) });
+/* the record of the assembly these parts would make, with nothing on the bench changed (null, said why, when they can't) */
+export function draftAssembly(list) {
+  const C = asmCheck(list, { sources: sources() });
+  if (!C.ok) { toast(C.why, true); return null; }
+  return asmRecord(list, C);
 }
 export function makeAssembly(list) {
   const C = asmCheck(list, { sources: sources() });
   if (!C.ok) { toast(C.why, true); return null; }
   checkpoint();
-  const id = 'g' + uid().slice(1);
-  for (const e of list) e.group = id;
-  const asm = { id, name: nextAsmName(), bench: list[0].bench, ref: C.ref, rev: C.rev, cond: startCond(list) };
+  const asm = asmRecord(list, C);
+  for (const e of list) e.group = asm.id;
   project.assemblies = (project.assemblies || []).concat([asm]);
   setSelection(list);
   toast('Made ' + asm.name + ' from ' + (list.length === 1 ? list[0].name : list.length + ' parts'));
@@ -52,14 +59,14 @@ export function splitAssembly(asm) {
   toast('Split ' + asm.name + ' into its ' + M.length + ' parts');
   changed(true);
 }
-/* a new design: a stop and a singlet, f about 50 mm at f/5, in the middle of the view */
-export function newLensDesign() {
+/* a new design: a stop and a singlet, or a cemented doublet, f about 50 mm at f/5, in the middle of the view */
+export function newLensDesign(kind = 'singlet') {
   checkpoint();
   const id = 'g' + uid().slice(1), x = Math.round(V().cx), y = Math.round(V().cy);
   const stop = normElement({ type: 'stop', id: uid(), name: 'Stop', x: x - 8, y, angle: 0, aperture: 10, outer: 25.4, group: id, bench: project.tab });
-  const lens = normElement({ type: 'lens', id: uid(), name: 'Singlet', x, y, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }], group: id, bench: project.tab });
+  const lens = normElement(Object.assign({ type: 'lens', id: uid(), name: LENS_STARTS[kind].label, x, y, angle: 0, group: id, bench: project.tab }, JSON.parse(JSON.stringify(LENS_STARTS[kind].lens))));
   project.elements.push(stop, lens);
-  const asm = { id, name: 'New design', bench: project.tab, ref: lens.id, rev: false, cond: normCond({ aperture: { kind: 'epd', v: 10 }, fields: [{ deg: 0, w: 1 }, { deg: 5, w: 1 }], waves: [{ nm: 486.13, w: 1 }, { nm: 587.56, w: 2 }, { nm: 656.27, w: 1 }], primary: 1 }) };
+  const asm = { id, name: 'New design', bench: project.tab, ref: lens.id, rev: false, design: startDesign(kind), cond: normCond({ aperture: { kind: 'epd', v: 10 }, fields: [{ deg: 0, w: 1 }, { deg: 5, w: 1 }], waves: [{ nm: 486.13, w: 1 }, { nm: 587.56, w: 2 }, { nm: 656.27, w: 1 }], primary: 1 }) };
   project.assemblies = (project.assemblies || []).concat([asm]);
   setSelection([stop, lens]);
   changed(true);
@@ -92,7 +99,7 @@ export function asmMoveTo(asm, to) {
 function asmPlaceFields(asm, M, P) {
   const f = (label, key, title) => {
     const id = 'asm-' + key;
-    const inp = numInput(id, () => { const at = asmPlace(asm); return at ? +at[key].toFixed(4) : 0; }, v => asmMoveTo(asm, { [key]: v }), { commit: true });
+    const inp = numInput(id, () => { const at = asmPlace(asm); return at ? +at[key].toFixed(4) : 0; }, v => asmMoveTo(asm, { [key]: v }), { commit: true, near: true });
     return h('div', { class: 'rt-f', title }, h('label', { for: id }, label), inp);
   };
   const out = [f('X (mm)', 'x', 'Its first vertex: where the axis meets its first surface'), f('Y (mm)', 'y', 'Its first vertex: where the axis meets its first surface'),
@@ -145,12 +152,8 @@ export function assemblyPanel(asm) {
 }
 const ordinal = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
 
-/* a single lens, mirror or window made an assembly of its own and opened to design at once */
-export function designOne(el) {
-  const asm = makeAssembly([el]);
-  if (asm) openDesign(asm);
-  return asm;
-}
+/* a single lens, mirror or window opened to design at once, as an assembly of its own */
+export const designOne = el => designParts([el]);
 /* in a part's own panel: the way into the Optics designer for it alone */
 export function designOneRow(el) {
   const k = asmKind(el), A = asmOf(el);
@@ -159,7 +162,7 @@ export function designOneRow(el) {
   if (!k || k === 'stop' || el.group) return null;
   const C = asmCheck([el], {});
   if (!C.ok) return null;
-  return h('button', { class: 'rt-btn primary', type: 'button', title: 'Make it an assembly of its own and open it in the Optics designer: conditions, element data, optimising, analyses. Lenses, mirrors and a stop can be added there; nothing on the bench changes until you change the design.', onclick: () => designOne(el) }, 'Design as an assembly\u2026');
+  return h('button', { class: 'rt-btn primary', type: 'button', title: 'Open it in the Optics designer as an assembly of its own: conditions, element data, optimising, analyses. Lenses, mirrors and a stop can be added there. Nothing on the bench changes until you change the design; then it becomes a linked assembly here.', onclick: () => designOne(el) }, 'Design as an assembly\u2026');
 }
 /* in a selection's panel: the button that makes these parts one, or why it can't */
 export function makeAssemblyRow(list) {

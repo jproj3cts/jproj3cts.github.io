@@ -43,13 +43,19 @@ test('a Michelson: its two screens’ readouts, ray hits and field maps, its bea
   const RG = rowsOf(byName(Gi, 'readouts')), RF = rowsOf(byName(Fi, 'readouts'));
   assert.ok(RG.find(r => r.part === 'Output port' && r.reading === 'Beam radius (1/e²)').value > 0.9 && RF.find(r => r.part === 'Output port' && r.reading === 'Strehl ratio').unit === '');
   assert.ok(R.every(r => typeof r.unit === 'string' && r.type === 'Screen' && r.tab === 'Bench 1'));
+  // what each row was read from: the bench's light model, the beams beside the field in the diffracted field
+  const from = (Rs, what) => (Rs.find(r => r.part === 'Output port' && r.reading === what) || {})['read from'];
+  assert.deepEqual([from(R, 'RMS spot'), from(RG, 'RMS spot'), from(RF, 'RMS spot'), from(RF, 'Beam radius (1/e²)'), from(RF, 'Strehl ratio'), from(RF, 'FWHM')],
+    ['Rays', 'Gaussian beams', 'Gaussian beams', 'Gaussian beams', 'Diffracted field', 'Diffracted field']);
+  assert.ok([...R, ...RG, ...RF].every(r => r['read from']), 'every row says');
   // the hits: a row for each ray, every column with its unit
   const H = byName(items, 'Output port hits');
   assert.equal(H.cols[0].values.length, 14);
   for (const [n, u] of [['across', 'mm'], ['up', 'mm'], ['angle from the normal', '°'], ['power', '% of its source'], ['wavelength', 'nm'], ['optical path', 'mm']]) assert.equal(colOf(H, n).unit, u, n);
   assert.ok(colOf(H, 'wavelength').values.every(v => v === 633) && colOf(H, 'source').values.every(v => v === 'Laser'));
   const pw = colOf(H, 'power').values.reduce((a, b) => a + b, 0);
-  assert.ok(Math.abs(pw - st.powerPct) < 1e-6, 'the hits’ shares add up to the screen’s');
+  // (the screen's share is given to four decimals)
+  assert.ok(Math.abs(pw - st.powerPct) < 6e-5, 'the hits’ shares add up to the screen’s');
   // the field map: square, its axes in mm, as the plot draws it
   const F = byName(Fi, 'Output port field'), U = byName(Fi, 'Output port field along');
   assert.deepEqual(F.shape, [256, 256]); assert.equal(U.unit, 'mm'); assert.equal(U.shape[0], 256);
@@ -68,6 +74,13 @@ test('a Michelson: its two screens’ readouts, ray hits and field maps, its bea
   assert.equal(byName(items, 'bench').value.elements.length, 6);
   // the counts the dialog shows
   assert.deepEqual(DX.dataCounts(), { readouts: 2, screens: 2, beams: 0, sweeps: 1, bench: 6 });   // (the bench in Rays: no beams)
+  // (a screen counts where there is something of it to give: in Gaussian beams neither ray hits nor a map, and the window
+  // says what gives them; in the diffracted field its map, not worked out for the count)
+  assert.equal(DX.screensWhy(), '');
+  assert.equal((await inModel('gauss')).data(['screens']).length, 0);
+  assert.equal(DX.dataCounts().screens, 0); assert.match(DX.screensWhy(), /Settings › Rays .*Settings › Diffracted field/);
+  (await inModel('field')).data(['beams']);
+  assert.deepEqual([DX.dataCounts().screens, DX.screensWhy()], [2, '']);
 });
 
 test('RF: an antenna’s and a receiving horn’s readouts, its link budget, and its frequency sweep', async () => {
@@ -108,13 +121,25 @@ test('the bench’s studies are kept for the export as they are run: sensitivity
   } finally { DX.keepStudy('tolerance', null); DX.keepStudy('optimiser', null); }
 });
 
+test('another bench opened leaves none of the studies of the one before; a file that cannot be opened leaves them', async () => {
+  const B = await openFile(DEMO('michelson'));
+  DX.keepStudy('scan', { part: 'Moving mirror', path: 'x', setting: 'Moving mirror: x', target: 'Output port', metric: 'RMS spot', start: 0, points: [{ v: 0, raw: 1 }] });
+  assert.deepEqual(B.data(['sweeps']).map(i => i.name), ['sweeps', 'scan']);
+  const { loadProject } = await import('../../src/state/elements.js'), { project, setProject } = await import('../../src/state/project.js'), prev = project;
+  assert.throws(() => loadProject({ format: 'jekray', version: 1, elements: [{ type: 'source' }], get benches() { throw new Error('broken'); } }), /broken/);
+  setProject(prev);
+  assert.deepEqual(B.data(['sweeps']).map(i => i.name), ['sweeps', 'scan']);
+  const B2 = await openFile(DEMO('czerny-turner'));
+  assert.ok(!B2.data(['sweeps']).some(i => i.name === 'scan'));
+});
+
 test('Node’s exportData: every format, the context with the parts the numbers come from', async () => {
   const B = await openFile(DEMO('michelson'));
   for (const fmt of ['csv', 'json', 'xlsx', 'npz', 'mat']) {
     const bytes = await B.exportData(['readouts', 'beams'], fmt);
     fs.writeFileSync(path.join(TMP, 'm.' + fmt), bytes);
     if (fmt === 'mat') assert.match(Buffer.from(bytes.subarray(0, 60)).toString('latin1'), /^MATLAB 5\.0 MAT-file, Platform: JEKray, Created on: /);
-    else if (fmt === 'json') { const J = JSON.parse(Buffer.from(bytes)); assert.deepEqual(Object.keys(J.tables), ['readouts', 'beams']); assert.ok(J.meta.parts['Output port'] && J.meta.parts.Laser); assert.match(J.meta.version, /^\d+\.\d+/); }
+    else if (fmt === 'json') { const J = JSON.parse(Buffer.from(bytes)); assert.deepEqual(Object.keys(J.tables), ['readouts', 'beams']); assert.ok(J.meta.parts['Output port'] && J.meta.parts.Laser); assert.equal(J.meta.lightModel, 'Diffracted field'); assert.match(J.meta.version, /^\d+\.\d+/); }
     else assert.equal(Buffer.from(bytes.subarray(0, 2)).toString(), 'PK');
   }
   if (PY) {
@@ -128,7 +153,7 @@ print(json.dumps({'npz': sorted(set(k.split('/')[0] for k in n.files)), 'units':
   'w': m['beams']['units']['radius_at_the_start_mm'], 'sheets': w.sheetnames, 'csv': list(c.columns), 'n': len(c)}))`, TMP);
     assert.deepEqual(r.npz, ['beams', 'meta', 'readouts']); assert.deepEqual(r.units, { name: 'wavelength', unit: 'nm', key: 'wavelength_nm', type: 'num' });
     assert.deepEqual(r.mat, ['beams', 'meta', 'readouts']); assert.equal(r.w, 'mm');
-    assert.deepEqual(r.sheets, ['About', 'readouts', 'beams']); assert.deepEqual(r.csv, ['part', 'type', 'tab', 'reading', 'value', 'unit', 'note']); assert.ok(r.n > 20);
+    assert.deepEqual(r.sheets, ['About', 'readouts', 'beams']); assert.deepEqual(r.csv, ['part', 'type', 'tab', 'reading', 'value', 'unit', 'note', 'read from']); assert.ok(r.n > 20);
   }
 });
 

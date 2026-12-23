@@ -133,6 +133,7 @@ The light that leaves after it is not changed by reading it.
 - A metal's index beyond its measured table (silver and gold past 1.94 µm) is its last measured value.
 - The mirror has no thickness: transmitted light passes straight through, without a substrate's refraction.
 - The surface is a perfect conic: no surface figure error or roughness.
+- At steep angles a Gaussian beam is less exact than the rays: on a corner cube turned to the beam, the share of a wide beam that gets through can differ from the share of the rays. To check a steep one, work the light out as rays (**Settings › Rays**).
 </div>
 
 ## Related

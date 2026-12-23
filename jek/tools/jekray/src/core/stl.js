@@ -4,9 +4,10 @@ import { ffList } from './freeform.js';
 import { CRYSTALS, bireMat } from './crystals.js';
 import { deg, num } from './maths.js';
 import { faceSurf, lensSurfaces, makeSurf, polySurfaces } from './geometry.js';
-import { maskFns, stopBlades } from './mask.js';
+import { maskFns, stopMargin, stopReach } from './mask.js';
 import { grinSlab } from './grin.js';
 import { grH } from './gradient.js';
+import { isHoused, rotatorOD } from './rotator-housing.js';
 import { zOf } from '../engines/trace.js';
 import { ELEC } from '../engines/elec.js';
 
@@ -45,7 +46,7 @@ export function parseSTL(src) {
 const b64OfBytes = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 const bytesOfB64 = b => { const s = atob(b), u8 = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i); return u8; };
 /* The mesh as kept with the bench: centred on its bounding box, its size, in file units. Kept
-   compact, so a bench with a CAD part in it still fits the cloud's 2 MB and a part My parts'
+   compact, so a bench with a CAD part in it still fits the cloud's 10 MB and a part My parts'
    256 KB: corners shared by triangles are kept once (welded), each coordinate a 16-bit step
    across the object's size (a 65535th of it: 1.5 µm on a 100 mm part), and the triangles as
    indices into them ('q16'). A mesh of more than `budget` triangles is simplified first, by
@@ -154,45 +155,104 @@ export function meshOf(el) {
   meshCache.set(el.id, out);
   return out;
 }
-/* An opaque object's shadow on a beam: its triangles carried along the beam's way (the unit d, in 3D) onto the upright
+/* What an opaque object takes of a beam: its triangles carried along the beam's way (the unit d, in 3D) onto the upright
    plane through P (x, y, height) square to the beam's way in the bench plane, where u runs across the beam (to the left
-   of its way) and v is the height above the object's own centre. Laid on a grid over u0 ± L, v0 ± L, and kept as the
-   signed distance to the shadow's edge (positive in the light, in mm), as a stop's edge is told to the beam and the
-   field: (u, v) => margin. Null when the shadow misses the square. */
-const shadowKept = new Map();
-export function meshShadow(el, P, d, u0, v0, L, N = 256) {
+   of its way) and v is the height above P. Laid on a grid of n by n over ±L: at each point, how far along d from that
+   plane the light there first meets the object, past from (a beam that sets out beside the object, or inside it, meets
+   only what is ahead of it), or Infinity where it meets none. Null when none of the grid does. */
+export function meshDepth(el, P, d, L, n, from = -Infinity) {
   const M = meshOf(el); if (!M || !M.n) return null;
   const h = Math.hypot(d[0], d[1]); if (h < 1e-6) return null;
-  const key = [el.id, M.data.length, M.size, el.x, el.y, zOf(el), el.angle, el.tip, el.roll, el.scale, ...P, ...d, u0, v0, L, N].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join(',');
-  if (shadowKept.has(key)) return shadowKept.get(key);
   const a = el.angle * deg, ca = Math.cos(a), sa = Math.sin(a), t = (el.tip || 0) * deg, ct = Math.cos(t), st = Math.sin(t), r = (el.roll || 0) * deg, cr = Math.cos(r), sr = Math.sin(r);
-  const sc = el.scale || 1, z0 = zOf(el), nx = d[0] / h, ny = d[1] / h, ax = -ny, ay = nx, dn = d[0] * nx + d[1] * ny;
-  // each corner of the object (its own frame) to where its shadow falls on the plane, in the fine grid's pixels: rolled,
+  const sc = el.scale || 1, z0 = zOf(el) - P[2], nx = d[0] / h, ny = d[1] / h, ax = -ny, ay = nx, dn = d[0] * nx + d[1] * ny;
+  // each corner of the object (its own frame) to where it falls on the plane, in pixels, and how far along: rolled,
   // tipped, then turned onto the bench (meshRay's frame, the other way), then along d to the plane
-  // (laid on a grid twice as fine as the one kept, so the edge's place is good to a quarter of a kept pixel)
-  const NF = 2 * N, px = 2 * L / NF, dark = new Uint8Array(NF * NF), T = M.T, nv = 3 * M.n, G = new Float64Array(2 * nv);
+  const px = 2 * L / n, Z = new Float32Array(n * n).fill(Infinity), T = M.T, nv = 3 * M.n, G = new Float64Array(3 * nv);
   for (let q = 0; q < nv; q++) {
     let x = T[3 * q] * sc, y = T[3 * q + 1] * sc, z = T[3 * q + 2] * sc;
-    const y1 = y * cr - z * sr, z1 = y * sr + z * cr, x2 = x * ct - z1 * st, z2 = x * st + z1 * ct;
+    const y1 = y * cr - z * sr, z1 = y * sr + z * cr, x2 = x * ct - z1 * st, z2 = x * st + z1 * ct + z0;
     const X = el.x + x2 * ca - y1 * sa - P[0], Y = el.y + x2 * sa + y1 * ca - P[1], s = (X * nx + Y * ny) / dn;
-    G[2 * q] = ((X - d[0] * s) * ax + (Y - d[1] * s) * ay - u0 + L) / px - 0.5;
-    G[2 * q + 1] = (z2 - d[2] * s - v0 + L) / px - 0.5;
+    G[3 * q] = ((X - d[0] * s) * ax + (Y - d[1] * s) * ay + L) / px - 0.5;
+    G[3 * q + 1] = (z2 - d[2] * s + L) / px - 0.5;
+    G[3 * q + 2] = s;
   }
   let any = false;
   for (let j = 0; j < M.n; j++) {
     // the pixels whose centres the triangle covers (edges taken either way round; a triangle seen edge-on covers none,
     // and its neighbours cover what it would)
-    const ax0 = G[6 * j], ay0 = G[6 * j + 1], bx = G[6 * j + 2], by = G[6 * j + 3], cx = G[6 * j + 4], cy = G[6 * j + 5];
-    const i0 = Math.max(0, Math.ceil(Math.min(ax0, bx, cx))), i1 = Math.min(NF - 1, Math.floor(Math.max(ax0, bx, cx)));
-    const k0 = Math.max(0, Math.ceil(Math.min(ay0, by, cy))), k1 = Math.min(NF - 1, Math.floor(Math.max(ay0, by, cy)));
+    const o = 9 * j, ax0 = G[o], ay0 = G[o + 1], as = G[o + 2], bx = G[o + 3], by = G[o + 4], bs = G[o + 5], cx = G[o + 6], cy = G[o + 7], cs = G[o + 8];
+    if (as <= from && bs <= from && cs <= from) continue;
+    const i0 = Math.max(0, Math.ceil(Math.min(ax0, bx, cx))), i1 = Math.min(n - 1, Math.floor(Math.max(ax0, bx, cx)));
+    const k0 = Math.max(0, Math.ceil(Math.min(ay0, by, cy))), k1 = Math.min(n - 1, Math.floor(Math.max(ay0, by, cy)));
     if (i0 > i1 || k0 > k1) continue;
     const ar = (bx - ax0) * (cy - ay0) - (by - ay0) * (cx - ax0);
     if (Math.abs(ar) < 1e-12) continue;
-    const sg = ar > 0 ? 1 : -1;
+    const sg = ar > 0 ? 1 : -1, aa = Math.abs(ar), sLo = Math.min(as, bs, cs), sHi = Math.max(as, bs, cs);
     for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
-      if (sg * ((bx - ax0) * (k - ay0) - (by - ay0) * (i - ax0)) >= 0 && sg * ((cx - bx) * (k - by) - (cy - by) * (i - bx)) >= 0 && sg * ((ax0 - cx) * (k - cy) - (ay0 - cy) * (i - cx)) >= 0) { dark[k * NF + i] = 1; any = true; }
+      const wc = sg * ((bx - ax0) * (k - ay0) - (by - ay0) * (i - ax0)); if (wc < 0) continue;
+      const wa = sg * ((cx - bx) * (k - by) - (cy - by) * (i - bx)); if (wa < 0) continue;
+      const wb = sg * ((ax0 - cx) * (k - cy) - (ay0 - cy) * (i - cx)); if (wb < 0) continue;
+      const s = Math.min(sHi, Math.max(sLo, (wa * as + wb * bs + wc * cs) / aa));
+      if (s > from && s < Z[k * n + i]) { Z[k * n + i] = s; any = true; }
     }
   }
+  return any ? { Z, n, px, L } : null;
+}
+/* The planes a solid cuts a beam at. Light meets it at the depth its surface has there, so the beam, which is one ray and a
+   width, is cut in a few planes, from the first point of the solid in it to the last, at each of all the light the solid
+   has met by then: a face square to the beam is one plane, a slope or a ball several. They stand where equal shares of the
+   light it takes have been met, at most SOLID_CUTS of them, and never closer than light needs to spread by a fiftieth of
+   the beam's width (sqrt(lam s) = w / 50), below which one plane does for both. w: the beam's radius a depth along.
+   { ends: the planes' depths from P, last: that of all of it, before(s): the deepest of the light met short of depth s, of
+   at least a ten-thousandth of the beam since since(null: none) }. Null when the solid takes none of the beam */
+export const SOLID_CUTS = 8;
+const cutsKept = new Map();
+export function meshCuts(el, P, d, L, w, lam, from) {
+  const M = meshOf(el); if (!M) return null;
+  const R = Math.hypot(...meshSize(el)) / 2, key = [placeKey(el, M), ...P, ...d, L, w(-R), w(0), w(R), lam, from].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
+  if (cutsKept.has(key)) return cutsKept.get(key);
+  const D = meshDepth(el, P, d, L, 256, from);
+  let out = null;
+  if (D) {
+    const { Z, n, px } = D, H = [];
+    let W = 0;
+    for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) {
+      const s = Z[k * n + i]; if (s === Infinity) continue;
+      const x = (i + 0.5) * px - L, y = (k + 0.5) * px - L, ws = w(s), g = Math.exp(-2 * (x * x + y * y) / (ws * ws)) * px * px / (Math.PI / 2 * ws * ws);
+      if (g > 1e-15) { H.push([s, g]); W += g; }
+    }
+    H.sort((a, b) => a[0] - b[0]);
+    // (what lies deeper than all but a millionth of the beam is met with the last of it)
+    let run = 0, m = H.length;
+    while (m > 1 && (run += H[m - 1][1]) < Math.min(1e-6, 1e-3 * W)) m--;
+    if (m) {
+      const last = H[m - 1][0], ends = [], ws = w((H[0][0] + last) / 2), apart = Math.max(1e-6, ws * ws / (2500 * lam)), K = Math.min(SOLID_CUTS, Math.max(1, Math.ceil((last - H[0][0]) / apart)));
+      const cum = new Float64Array(m); let c = 0;
+      for (let i = 0; i < m; i++) cum[i] = c += H[i][1];
+      for (let q = 1, i = 0; q <= K; q++) { while (i < m - 1 && cum[i] < q / K * c - 1e-12) i++; ends.push(q === K ? last : H[i][0]); }
+      for (let i = ends.length - 2; i >= 0; i--) if (ends[i + 1] - ends[i] < apart) ends.splice(i, 1);
+      const upTo = s => { let a = 0, b = m; while (a < b) { const q = (a + b) >> 1; if (H[q][0] < s) a = q + 1; else b = q; } return a; };
+      out = { ends, last, before: (s, since) => { const i = upTo(s), j = upTo(since + 1e-9); return i > j && cum[i - 1] - (j ? cum[j - 1] : 0) > 1e-4 ? H[i - 1][0] : null; } };
+    }
+  }
+  if (cutsKept.size > 256) cutsKept.delete(cutsKept.keys().next().value);
+  cutsKept.set(key, out);
+  return out;
+}
+// an object as it stands, for what is kept of it
+const placeKey = (el, M) => [el.id, meshMark(el.mesh), M.size, el.x, el.y, zOf(el), el.angle, el.tip, el.roll, el.scale].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
+/* An opaque object's shadow on a beam at the plane through P: what it has met of the light by then (meshDepth, past from),
+   kept as the signed distance to the shadow's edge (positive in the light, in mm), as a stop's edge is told to the beam and
+   the field: (u, v) => margin, on a grid N by N over ±L. Null when the shadow misses the square. */
+const shadowKept = new Map();
+export function meshShadow(el, P, d, L, from, upTo = Infinity, N = 256) {
+  const M = meshOf(el); if (!M || !M.n) return null;
+  const key = [placeKey(el, M), ...P, ...d, L, N, from, upTo].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join(',');
+  if (shadowKept.has(key)) return shadowKept.get(key);
+  // (laid on a grid twice as fine as the one kept, so the edge's place is good to a quarter of a kept pixel)
+  const NF = 2 * N, px = 2 * L / NF, D = meshDepth(el, P, d, L, NF, from), dark = new Uint8Array(NF * NF), u0 = 0, v0 = 0;
+  let any = false;
+  if (D) for (let o = 0; o < NF * NF; o++) if (D.Z[o] <= upTo) { dark[o] = 1; any = true; }
   if (!any) { shadowKept.set(key, null); return null; }
   // the distance from each pixel to the nearest of the other kind (Felzenszwalb and Huttenlocher's exact transform)
   const edt = want => {
@@ -227,7 +287,7 @@ export function meshShadow(el, P, d, u0, v0, L, N = 256) {
   const pc = 2 * L / N, m = new Float32Array(N * N);
   for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) m[k * N + i] = lerp(mf, NF, px, u0 - L + (i + 0.5) * pc, v0 - L + (k + 0.5) * pc);
   const margin = (u, v) => lerp(m, N, pc, u, v);
-  if (shadowKept.size > 64) shadowKept.delete(shadowKept.keys().next().value);
+  if (shadowKept.size > 256) shadowKept.delete(shadowKept.keys().next().value);
   shadowKept.set(key, margin);
   return margin;
 }
@@ -393,7 +453,8 @@ export function elementSurfaces(el) {
   if (el.type === 'grating' || el.type === 'aom') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'grating' })];
   if (el.type === 'eom') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'eom' })];
   if (el.type === 'fibre' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'ccd') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'screen' })];
-  if (el.type === 'faraday' || el.type === 'isolator') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'jones' })];
+  // (a rotator's crystal fills its housing's bore: the housing, a solid of its own in the trace, is what stops the light outside it)
+  if (isHoused(el)) return [makeSurf(el, 0, 0, 0, 0, [], rotatorOD(el) / 2, { kind: 'jones' })];
   if (el.type === 'filter') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'filter' })];
   if (el.type === 'gain') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'gain' })];
   if (el.type === 'cell') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'cell' })];
@@ -412,8 +473,12 @@ export function elementSurfaces(el) {
   if (el.type === 'stop') {
     // a box's wall (core/boxes.js bxWallParts): the whole plate, open at its holes
     if (el.wall) return [makeSurf(el, 0, 0, 0, 0, [], el.wall.len / 2, { kind: 'absorb', open: (u, v) => bxWallOpen(el, u, v) })];
-    return stopBlades(el).map(([lo, hi]) => makeSurf(el, 0, 0, 0, 0, [], (hi - lo) / 2,
-      { kind: 'absorb', lf: { x: 0, y: (lo + hi) / 2, a: 0 } }));
+    // the whole plate (a beam block's disc, wherever its offset puts it), open where the stop is: a ray at a height meets
+    // the round hole, or the slit of its height, that a beam and the field do (stopMargin). A ray on the very edge passes, as one on a
+    // lens's rim does: an iris as wide as the fan stops none of it, and one shut stops it all. Of a row of slits each has
+    // one of its edges, not both, or a fan whose rays fall on them would give every slit a ray too many
+    const row = el.shape === 'double' || el.shape === 'comb', open = stopMargin(el), edge = !row && (el.aperture > 0 || el.shape === 'knife') ? -1e-9 : 0, by = row ? 1e-9 : 0;
+    return [makeSurf(el, 0, 0, 0, 0, [], stopReach(el), { kind: 'absorb', open: (u, v) => open(u + by, v) > edge })];
   }
   if (el.type === 'lens') return lensSurfaces(el);
   if (el.type === 'mirror') {

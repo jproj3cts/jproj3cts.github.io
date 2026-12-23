@@ -102,6 +102,16 @@ test('solves: the image at focus, a radius for an F-number, a thickness for an e
   assert.deepEqual(bad.solves, {}); assert.deepEqual(bad.pickups, {}); assert.deepEqual(bad.vars, ['R:L1.0']);
 });
 
+test('a lens still called Singlet is called by its glasses as surfaces go in and out; a name given by hand stays', () => {
+  const asm = published(), P = () => D.designPrescription(asm), one = by('L1'), was = one.name;
+  D.insertSurface(asm, P(), 0); assert.equal(one.name, was, 'its own name stays');
+  D.removeSurface(asm, P(), 1);
+  one.name = 'Singlet 1';
+  D.insertSurface(asm, P(), 0); assert.equal(one.name, 'Cemented doublet');
+  D.insertSurface(asm, P(), 2); assert.equal(one.name, 'Cemented triplet');
+  D.removeSurface(asm, P(), 1); D.removeSurface(asm, P(), 1); assert.equal(one.name, 'Singlet');
+});
+
 test('surfaces in and out: a cemented surface, a new singlet, each taken out again; the other parts stay put and the keys follow', () => {
   const asm = published();
   let P = D.designPrescription(asm);

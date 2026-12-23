@@ -31,7 +31,7 @@ import { stackMet, stackOrder } from '../core/sag.js';
 import { ffGrad, ffSag } from '../core/freeform.js';
 import { dpBend, dpPhase, dpPower, dpSlopeOverR } from '../core/diffractive.js';
 import { GR_REACH, grDelta, grH, grSlopeOverR, grStep } from '../core/gradient.js';
-import { elementSurfaces, meshFace, meshMark, meshRay, meshShadow, meshSize } from '../core/stl.js';
+import { elementSurfaces, meshCuts, meshFace, meshMark, meshRay, meshShadow, meshSize } from '../core/stl.js';
 import { ELEC } from './elec.js';
 import {
   frame, lensEdges, maskBeamFit, maskMeanSlope, stopExtent, stopMargin, stopSlitLike, toLocal, toLocalDir, toWorld,
@@ -282,6 +282,9 @@ export function beamCut(s, X, Y, Z, dx, dy, uz, anyZ, inside) {
   return (x, y) => { const [u, v] = at(x, y); return (edge(u, v) > 0) === inside; };
 }
 const SHADE_MAX = 6;                   // the cuts a branch remembers (the oldest go first)
+/* the dark parts of a branch as they lie where the beam is now, of radius w and its q's real part qr: a cut told with the
+   beam's own there (at: [w, qr]) is carried along the beam, wider or narrower as it is, and turned over past its waist */
+const shadeAt = (shade, w, qr) => shade && shade.map(f => { if (!f.at) return f; const k = f.at[0] / w * (f.at[1] < 0 && qr > 0 ? -1 : 1); return (x, y) => f(k * x, k * y); });
 const shaded = (shade, cut) => [...(shade || []).slice(1 - SHADE_MAX), cut];
 /* a surface carried on past its rim, for a reference ray that must meet it off the element */
 function extendedSurf(s) {
@@ -1298,13 +1301,49 @@ function meshSurf(s, info, note) {
   F.f = subFrame(s.f, F.lf); F.tilt = true; F.tip = F.ownTip; F.roll = 0; F.ef = s.f;
   return note ? surfMade(F, s, 'mesh', { n: info.n, z0: info.z0 }) : F;
 }
-// the shadow of an opaque imported body on the upright plane through P, square to a beam along d3, reaching Ls across; null: none
-function shadowSurf(s, P, d3, Ls) {
-  const margin = meshShadow(s.el, P, d3, 0, P[2] - zOf(s.el), Ls), hD = Math.hypot(d3[0], d3[1]);
+/* An opaque imported body in a beam's way, at one of the planes it cuts the beam at (meshCuts): on the upright plane through P,
+   square to a beam along d3, the shadow of all of it the light has met between two depths along the beam from there (from:
+   where the beam set out, upTo), reaching Ls across; null: none. (N: how fine a grid: finest for the edges light is read past, the last and one short of a part) */
+function shadowSurf(s, P, d3, Ls, from, upTo, N) {
+  const h0 = P[2] - zOf(s.el), margin = meshShadow(s.el, P, d3, Ls, from, upTo, N), hD = Math.hypot(d3[0], d3[1]);
   if (!margin) return null;
-  const ir = makeSurf(s.el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: s.el.id });
-  ir.f = { ox: P[0], oy: P[1], c: d3[0] / hD, s: d3[1] / hD }; ir.maskMargin = margin;
-  return surfMade(ir, s, 'shadow', P, d3, Ls);
+  const ir = makeSurf(s.el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: s.el.id, solidOf: s.el.id });
+  ir.f = { ox: P[0], oy: P[1], c: d3[0] / hD, s: d3[1] / hD }; ir.maskMargin = h0 ? (u, v) => margin(u, v - h0) : margin;
+  ir.at = (P[0] - s.el.x) * d3[0] + (P[1] - s.el.y) * d3[1] + (P[2] - zOf(s.el)) * d3[2];      // (which of its planes: cavKey)
+  return surfMade(ir, s, 'shadow', P, d3, Ls, from, upTo, N);
+}
+/* A beam and a solid ahead of it: { t: how far off the next plane it is cut at is, ir: the solid's shadow there }, or null.
+   The solid's planes are worked out once for the beam's line (kept in solids, with what the beam has met of it so far and
+   the share it has kept), and one is put in where another part stands among them (lim: how far off the next part met is),
+   at the deepest of the solid short of it, so what stands beside the solid, or in it, is lit by what has got that far. */
+function solidAhead(s, solids, lines, px, py, zh, d3, lim, wAt, lam) {
+  if (Math.hypot(d3[0], d3[1]) < 1e-6) return null;
+  const C = [s.el.x - px, s.el.y - py, zOf(s.el) - zh], tc = C[0] * d3[0] + C[1] * d3[1] + C[2] * d3[2], R = Math.hypot(...meshSize(s.el)) / 2;
+  if (tc < -R) return null;
+  const P = [px + d3[0] * tc, py + d3[1] * tc, zh + d3[2] * tc], near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-7;
+  const w = e => wAt(tc + e);
+  let S = solids.get(s.el.id);
+  if (!S || !near(S.P, P) || !near(S.d3, d3)) {
+    const wM = Math.max(w(-R), w(0), w(R));
+    solids.set(s.el.id, S = { P, d3, from: tc > R ? -1e9 : -tc + 1e-6, done: -1e9, kept: 1, cuts: null });
+    if (Math.hypot(P[0] - s.el.x, P[1] - s.el.y, P[2] - zOf(s.el)) <= R + 4 * wM) {
+      // (light that comes this way again, each pass of a cavity a little wider or narrower, is cut at the same planes, so
+      // that its passes are told to be alike: cavLoops)
+      const k = [s.el.id, lam, ...P, ...d3, S.from].map(v => typeof v === 'number' ? +v.toFixed(6) : v).join(), had = lines.get(k);
+      S.cuts = had || meshCuts(s.el, P, d3, 4.5 * wM, w, lam, S.from);
+      if (!had && S.cuts) lines.set(k, S.cuts);
+    }
+  }
+  if (!S.cuts) return null;
+  let e = S.cuts.ends.find(q => q > S.done + 1e-6);
+  if (e === undefined) return null;
+  let upTo = 1e-6, N = 128;
+  if (tc + e >= lim - 1e-9) { const to = lim - tc - 1e-6; e = S.cuts.before(to, S.done); if (e === null) return null; upTo = to - e; N = 256; }
+  if (e >= S.cuts.last) { upTo = 1e9; N = 256; }
+  const ir = shadowSurf(s, P.map((v, k) => v + d3[k] * e), d3, 4.5 * w(e), S.from === -1e9 ? -1e9 : S.from - e, upTo, N);
+  if (!ir) return null;
+  Object.defineProperties(ir, { solid: { value: S, enumerable: false }, depth: { value: e, enumerable: false } });      // (the trace's own notes: no part of the surface)
+  return { t: Math.max(0, tc + e), ir };
 }
 /* ---------- A part met on its edge ----------
    A beam's reference ray may meet a part on its ground rim, or so nearly along its faces that they take next to nothing of
@@ -1497,6 +1536,7 @@ function traceSceneAsPosed() {
   // splits at element edges, at most this many a trace (each part keeps 1% of its beam or more,
   // which bounds them too; a pile of elements on one spot would otherwise split every branch again)
   let splitsLeft = 200;
+  const solidLines = new Map();                  // the planes opaque objects cut each line of light at (solidAhead)
   setCellPlanMemo(new Map());
 
   for (const src of project.elements) if (src.type === 'source') syncSplit(src);
@@ -1704,6 +1744,7 @@ function traceSceneAsPosed() {
       // the surface met before the last one: a ray at two parts' faces in contact (a doublet of two
       // lenses touching) goes on through the second face at no distance at all, but never back to either
       let lastSeen = last, lastPrev = null;
+      const solids = new Map();         // the opaque objects this beam has met on its way, each with what it has met of them (solidAhead)
       /* A ray is kept as one line with one power, and drawn by it. Where a part changes its power by more than a quarter
          without splitting it (an isolator met from behind, a filter, a polariser, a lossy mirror, a stretch of absorbing
          glass), the line so far is kept with the power it had and a new one begun there: the leg out to a mirror behind
@@ -1730,6 +1771,7 @@ function traceSceneAsPosed() {
         // and, a ray fan's as well as a beam's, the rings of a face it meets (stackZones)
         const zsplits = isQ && !pls;
         let near = null, nearT = Infinity, holeS = null, holeT = Infinity;
+        let bulk = null;                       // the opaque objects on a beam's bench
         let thru = null;                       // the stops a ray of light found open on its way, each with how far off it is
         // at a layer just met: the next layer the way the ray now goes is met at once, where it is; past the last, the ray
         // leaves the layers (none of them met again from where it is)
@@ -1746,22 +1788,9 @@ function traceSceneAsPosed() {
           const zb = !!(zoneS && s.el === zoneS.el && s.stack === zoneS.stack);
           if (zb && !(zoneS.base && zoneS.base.layers ? zoneS.base.layers.includes(s) : s === zoneS.base)) continue;   // (a hole's ring: none)
           if (s.mesh && isQ && s.kind === 'absorb') {
-            // An opaque object and a beam: its reference ray is no light, and passes it; the object is met as a stop is, by
-            // the upright plane square to the beam through the point nearest the object's centre, its shadow (its own
-            // triangles carried along the beam onto that plane, meshShadow) the mask. The beam keeps the share that lands
-            // in the light, its field is cut to the shadow there and diffracts from it; its rays still meet the triangles.
-            if (last && last.shadowOf === s.el.id) continue;
-            const hD = Math.hypot(dx, dy); if (hD < 1e-6) continue;
-            const C = [s.el.x - px, s.el.y - py, zOf(s.el) - zh], d3 = [dx, dy, uz || 0];
-            const tc = C[0] * d3[0] + C[1] * d3[1] + C[2] * d3[2];
-            if (!(tc > 1e-6) || tc >= best) continue;
-            const R = Math.hypot(...meshSize(s.el)) / 2, off = Math.hypot(C[0] - d3[0] * tc, C[1] - d3[1] * tc, C[2] - d3[2] * tc);
-            const bwS = beamAt(qr + tc, qi, nCur, nm, m2Env(src)).w;
-            if (off > R + 4 * bwS) continue;
-            const P = [px + dx * tc, py + dy * tc, zh + (uz || 0) * tc], Ls = 4.5 * bwS;
-            const ir = shadowSurf(s, P, d3, Ls);
-            if (!ir) continue;
-            best = tc; hit = ir; hitSeg = false;
+            // An opaque object and a beam: its reference ray is no light, and passes it; the object is met as stops are, on
+            // the upright planes square to the beam at the depths its surface has there (solidAhead), once the next part is known
+            (bulk || (bulk = [])).push(s);
             continue;
           }
           if (s.mesh) {
@@ -1849,6 +1878,10 @@ function traceSceneAsPosed() {
           const t = own ? best : tc, d3 = [dx, dy, uz || 0], P = [px + dx * t, py + dy * t, zh + (uz || 0) * t], ir = bodyShadow(el, P, d3);
           if (!ir || (!own && beamShare(ir, P[0], P[1], P[2], dx, dy, uz, bwE, anyZ, shade) > 0.9999)) continue;
           best = t; hit = ir; hitSeg = false; near = null; holeS = null;
+        }
+        if (bulk && !gr) for (const o of bulk) {
+          const G = solidAhead(o, solids, solidLines, px, py, zh, [dx, dy, uz || 0], Math.min(best, near ? nearT : Infinity, holeS ? holeT : Infinity), t => beamAt(qr + t, qi, nCur, nm, m2Env(src)).w, nm * 1e-6 / nCur);
+          if (G) { best = G.t; hit = G.ir; hitSeg = false; near = null; holeS = null; }
         }
         if (thru) for (let i = 0; i < thru.length; i += 2) if (thru[i + 1] < best) reachedStop(thru[i], src.id);
         // the beam overlaps an element its reference ray misses: if enough of it lands on the
@@ -2132,18 +2165,26 @@ function traceSceneAsPosed() {
           // past its plate), as a lens's rim takes its share. Its field has the stop as a mask and loses the same there;
           // without this the beam carried all its power on, and a photodiode behind an iris narrower than the beam read
           // the whole of it while the rays drawn stopped at the blades.
-          if (isQ && !pls && !(hole > 0)) {
+          if (isQ && !pls && (!(hole > 0) || s.solid)) {
             // (a stop tipped or rolled: the beam met on its turned face, so a knife edge rolled level cuts a beam above or below it)
-            const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, through = s.shadowOf ? beamShare(s, px, py, zh, dx, dy, uz, bwI, anyZ) : throughShare(s, px, py, zh, dx, dy, uz, bwI, anyZ)[0];
+            const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, S = s.solid, base = S && shade ? shade.filter(f => f.solid !== S) : null;
+            // (a solid met in planes: each plane's share is what is left of the beam there, of what was left at the one before)
+            const all = s.shadowOf ? beamShare(s, px, py, zh, dx, dy, uz, bwI, anyZ, S ? shadeAt(base, bwI, qr) : null) : 0, through = S ? Math.min(1, all / S.kept) : s.shadowOf ? all : throughShare(s, px, py, zh, dx, dy, uz, bwI, anyZ)[0];
+            if (S) {
+              S.kept = all;
+              const cut = beamCut(s, px, py, zh, dx, dy, uz, anyZ, false); cut.at = [bwI, qr]; cut.solid = S;
+              shade = shaded(base, cut);
+            }
             qShare *= through; cutQ *= through;          // (however little: a slit's is small, and its light is all the bench has)
             // (shut, the beam ends on the plate, the millionths of it beyond the plate's own rim with it; a plate smaller than
             // the beam still has light round it. An opening the Gaussian misses may yet pass the field's light: that goes on)
             if (m.type === 'stop' && !m.wall && m.shape !== 'knife' && m.shape !== 'disc' && !(m.aperture > 0) && through < 1e-4) { took(0); pts.length -= 2; break; }
             // a box's wall with no hole where the beam lands takes it all: the beam ends there, as its rays do (and an
             // object's shadow over the whole beam)
-            if ((m.wall || s.shadowOf) && through <= SPLIT_MIN) { took(0); pts.length -= 2; break; }
+            if ((m.wall || s.shadowOf) && (S ? all : through) <= SPLIT_MIN) { took(0); pts.length -= 2; break; }
           }
           took(qShare);
+          if (s.solid) { if (s.solid.done > -1e9) bounce--; s.solid.done = s.depth; }      // (one solid is one part met, in however many planes)
           // an object's shadow: its mask is told by its edge alone (the distance to it, maskMargin), as a cut's is
           if (s.shadowOf) { if (s.outline) { skipEl = s.shadowOf; shade = shaded(shade, beamCut(s, px, py, zh, dx, dy, uz, anyZ, false)); } evt = passEv(); pts.length -= 2; last = s; continue; }
           // (a wall's mask is told as the hole nearest the beam: a round opening there, across the plate (o) and up it

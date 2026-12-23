@@ -224,14 +224,16 @@ function beamCuts(el, B, chain, b, lam0) {
   for (let c = chain.length - 1; c > 0; c--) {
     const seg = c === chain.length - 1 ? b : B[chain[c]], prev = B[chain[c - 1]], ev = seg.ev, s = ev && ev.surf;
     const { sh, graded } = cutShare(seg, prev);
-    if (Math.abs(sh - 1) > 1e-9 && (sh < 1 || graded)) {
+    // (a solid the beam is cut at in several planes: the last holds all the others')
+    if (s && s.solidOf && L.length && L[L.length - 1].solidOf === s.solidOf) L[L.length - 1].sh *= sh;
+    else if (Math.abs(sh - 1) > 1e-9 && (sh < 1 || graded)) {
       if (!s || !s.f || !(sh > 0)) break;
       const at = [seg.x0, seg.y0, seg.z0 !== undefined ? seg.z0 : zOf(s.el)], d = dir(prev);
       const w = qW([seg.qr / seg.n, seg.qi / seg.n], lam0), amp = graded ? beamAmp(s, at[0], at[1], at[2], d[0], d[1], d[2], true, lam0) : null;
       // (where the light it let through lies: a stop's or a mask's, as the tracer's share of it found)
       const bx = graded || ev.kind === 'iris' && !s.shadowOf ? throughShare(s, at[0], at[1], at[2], d[0], d[1], d[2], beamAt(seg.qr, seg.qi, seg.n, b.nm, m2Env(getEl(b.src))).w, true, lam0) : null;
       L.push({ amp, box: bx && bx.length > 1 ? bx.slice(1) : null, dark: amp ? (x, y) => amp(x, y) === 0 : beamCut(s, at[0], at[1], at[2], d[0], d[1], d[2], true, false),
-        w, sh, flip: flips % 2 ? -1 : 1 });
+        w, sh, flip: flips % 2 ? -1 : 1, solidOf: s.solidOf });
     }
     if (!same(seg, prev)) break;
     if (waist(prev)) flips++;

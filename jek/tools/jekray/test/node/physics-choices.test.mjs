@@ -13,6 +13,12 @@ const { screenStats, widthName } = await import('../../src/engines/screen-stats.
 const { metricName, metricRaw } = await import('../../src/ui/optimise.js');
 const { gatherData } = await import('../../src/engines/data-export.js');
 
+const { BEAM_Z } = await import('../../src/core/constants.js');
+const { meshEncode } = await import('../../src/core/stl.js');
+const { diffraction } = await import('../../src/engines/pd-cavity.js');
+const { findCavities } = await import('../../src/engines/cavity.js');
+const { detectorReading } = await import('../../src/engines/fibre-face.js');
+
 const LIGHT = { rays: { rays: true, envelope: false, field: false }, gauss: { rays: false, envelope: true, field: false }, field: { rays: false, envelope: false, field: true } };
 const load = (elements, m = 'gauss', more) => { loadProject({ format: 'jekray', version: 1, name: 'choices', elements, light: LIGHT[m], ...more }); TRACE.setLastTraceKey(null); TRACE.traceScene(); return TRACE.lastTrace; };
 const byId = id => ST.project.elements.find(e => e.id === id);
@@ -39,4 +45,61 @@ test('a Gaussian beam on a screen is 2w wide (1/e²), and a fan of rays as wide 
   load([{ ...SRC, gauss: false }, scr], 'gauss');
   near(screenStats(byId('D')).full, 4, 1e-9, 'rays alone in Gaussian light');
   assert.equal(widthName(screenStats(byId('D'))), 'Full width');
+});
+
+// US-219: it was cut at its middle, so half the solid was lit
+// a solid of the outline P (x along the beam, y across it), as tall as c, where its corners say: the mesh and its middle
+const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+function solid(P, c = 30) {
+  const T = [], tri = (p, q, r) => T.push(...p, ...q, ...r), lo = P.map(([x, y]) => [x, y, -c / 2]), hi = P.map(([x, y]) => [x, y, c / 2]), n = P.length;
+  for (let i = 1; i < n - 1; i++) { tri(lo[0], lo[i + 1], lo[i]); tri(hi[0], hi[i], hi[i + 1]); }
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri(lo[i], lo[j], hi[j]); tri(lo[i], hi[j], hi[i]); }
+  const mid = k => (Math.min(...P.map(p => p[k])) + Math.max(...P.map(p => p[k]))) / 2;
+  return { type: 'stl', id: 'T', name: 'T', x: mid(0), y: mid(1), angle: 0, mesh: meshEncode(T, 'solid') };
+}
+const at = x => ({ type: 'screen', id: 'D', name: 'D', x, y: 0, angle: 180, length: 20 });
+const reads = (els, m, more) => { load(els, m, more); const d = byId('D'); return d.type === 'detector' ? detectorReading(d).mw : m === 'field' ? (diffraction(d) || { power: 0 }).power : (screenStats(d) || { mw: 0 }).mw || 0; };
+// the share of a beam of radius w left by a straight edge at y = e with the solid below it
+const above = (e, w = 1) => 0.5 * (1 - erf(Math.SQRT2 * e / w));
+test('an opaque block takes a beam at its front face, and a screen inside it reads nothing', () => {
+  const block = solid([[20, -10], [50, -10], [50, 10], [20, 10]]);
+  for (const m of ['rays', 'gauss', 'field']) {
+    near(reads([SRC, block, at(19.9)], m), 1, 1e-6, m + ', before it');
+    for (const x of [20.1, 28, 49, 60]) assert.equal(reads([SRC, block, at(x)], m), 0, m + ', at ' + x);
+  }
+  // half across the beam: half of it from the front face on, at one plane
+  const half = solid([[20, -10], [50, -10], [50, 0.3], [20, 0.3]]);
+  for (const m of ['gauss', 'field']) for (const x of [21, 35, 60]) near(reads([SRC, half, at(x)], m), above(0.3), 0.004, m + ', at ' + x);
+  assert.deepEqual(TRACE.lastTrace.beams.map(b => b.x0), [0, 20]);
+});
+test('a slope takes a beam along its depth: a screen beside it is lit by what the solid has not reached yet', () => {
+  // from y = -2 at x = 20 up to y = 1 at x = 50: at depth x its edge is at -2 + (x - 20) / 10
+  const wedge = solid([[20, -10], [50, -10], [50, 1], [20, -2]]);
+  for (const m of ['gauss', 'field']) for (const x of [25, 30, 38, 45, 49, 60, 200]) near(reads([SRC, wedge, at(x)], m), above(Math.min(1, -2 + (x - 20) / 10)), m === 'field' ? 0.012 : 0.008, m + ', at ' + x);
+  assert.ok(TRACE.lastTrace.beams.length > 4 && TRACE.lastTrace.beams.length <= 10, 'a few planes: ' + (TRACE.lastTrace.beams.length - 1));
+  // the same turned round, its square face first: one plane
+  const back = solid([[20, -10], [50, -10], [50, -2], [20, 1]]);
+  for (const m of ['gauss', 'field']) for (const x of [21, 60]) near(reads([SRC, back, at(x)], m), above(1), 0.004, m + ' turned, at ' + x);
+  assert.equal(TRACE.lastTrace.beams.length, 2);
+});
+test('a ball takes the light inside its radius, and none of it twice', () => {
+  const T = [], n = 48, p = (i, j) => { const a = Math.PI * (i / n - 0.5), b = 2 * Math.PI * j / n; return [Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)]; };
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { T.push(...p(i, j), ...p(i, j + 1), ...p(i + 1, j + 1)); T.push(...p(i, j), ...p(i + 1, j + 1), ...p(i + 1, j)); }
+  const ball = { type: 'stl', id: 'T', name: 'T', x: 20, y: 0, angle: 0, mesh: meshEncode(T, 'ball') };
+  for (const m of ['gauss', 'field']) near(reads([SRC, ball, at(60)], m), Math.exp(-2), 0.003, m);
+  // a second one behind it in its shadow takes nothing more
+  near(reads([SRC, ball, { ...ball, id: 'U', name: 'U', x: 24 }, at(60)], 'gauss'), Math.exp(-2), 0.006, 'two in line');
+});
+test('a solid under a beam, and one in a cavity, are cut at their planes as one beside it is', () => {
+  // the top of a sloping block 0.3 mm above the beam's axis at its far end, 0.7 mm below at its near one
+  const low = { ...solid([[20, -10], [50, -10], [50, 0.3], [20, -0.7]]), roll: 90 };
+  low.y = 0; low.z = BEAM_Z + (0.3 - 10) / 2;
+  for (const m of ['gauss', 'field']) near(reads([SRC, low, at(60)], m), above(0.3), 0.005, m);
+  near(reads([SRC, low, at(35)], 'gauss'), above(-0.2), 0.01, 'beside its middle');
+  // between two mirrors: the light meets the slope pass after pass, and the cavity is told as one, of its two mirrors and the solid
+  const M = (id, x, a) => ({ type: 'mirror', id, name: id, x, y: 0, angle: a, diameter: 25, R: 0, thickness: 3, coat: { mode: 'band', R: 97, lo: 380, hi: 780 } });
+  const src = { ...SRC, w0: 0.14, x: -40 }, slope = solid([[20, -10], [50, -10], [50, -0.35], [20, -0.75]]), found = els => { load(els, 'gauss', { maxBounces: 80 }); return findCavities().map(c => c.id); };
+  const clear = found([src, M('A', 0, 0), M('B', 100, 180)]), cut = found([src, M('A', 0, 0), slope, M('B', 100, 180)]);
+  assert.equal(clear.length, 1); assert.equal(cut.length, 1);
+  assert.ok(/A@/.test(cut[0]) && /B@/.test(cut[0]) && cut[0].split('T@').length > 3, 'both mirrors, and the slope at its planes each way: ' + cut[0]);
 });

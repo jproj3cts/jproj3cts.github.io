@@ -4576,6 +4576,58 @@ const TESTS = [
     },
   },
   {
+    name: 'With several bench tabs a sweep\u2019s row, and the other tabs\u2019 lists, say which its part is on, follow a tab\u2019s new name, and the table still fits its dock',
+    why: 'two tabs each with a Lens swept gave two rows \u201cLens x\u201d that nothing told apart; with one tab no tab is named (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      const L = (id, bench, sweeps) => Object.assign(bk7Lens({ name: 'f = 50 mm biconvex', sweeps }), { id, bench });
+      const B = bench('swtabs', [src({ name: 'HeNe', width: 10, rays: 15 }), L('a', 'b1', { x: sw(-12.25, 20.75) }), L('b', 'b2', { x: sw(-12.25, 20.75), 'surfaces.0.R': { min: 40.125, max: 60.25, freq: 0.25, phase: 120, wave: 'triangle' } })]);
+      J.load(Object.assign({}, B, { benches: [{ id: 'b1', name: 'Bench 1', view: { cx: 0, cy: 0, scale: 4 } }, { id: 'b2', name: 'Interferometer arm', view: { cx: 0, cy: 0, scale: 4 } }], tab: 'b1' }));
+      $('btnSweepsWin').click(); await wait(40);
+      const list = $('swPlayList'), tabs = () => [...list.querySelectorAll('td.rt-swname')].map(c => (c.querySelector('.rt-swtab') || {}).textContent || ''), bad = [];
+      const named = tabs().join('|') === 'Bench 1|Interferometer arm|Interferometer arm';
+      for (const w of [708, 674, 588]) {
+        list.style.width = w + 'px'; await wait(80);
+        const box = list.getBoundingClientRect(), t = list.querySelector('.rt-swtable');
+        if (t.getBoundingClientRect().right > box.right + 0.5 || list.scrollWidth > list.clientWidth) bad.push([w, t.offsetWidth, list.clientWidth]);
+        for (const c of list.querySelectorAll('td.rt-swname')) if (c.scrollWidth > c.clientWidth) bad.push([w, c.textContent, c.scrollWidth, c.clientWidth]);
+      }
+      list.style.width = '';
+      d.querySelector('[data-swtab="scan"]').click(); await wait(40);
+      const scan = $('scanVar').options[1].textContent === 'x of f = 50 mm biconvex (Interferometer arm)';
+      $('btnTol').click(); await wait(40);
+      const tol = /^f = 50 mm biconvex \(Interferometer arm\): x/.test($('tolVars').children[1].textContent);
+      d.querySelector('[data-swtab="play"]').click();
+      const P = J.serialize(); P.benches[1].name = 'Arm B'; J.load(P); await wait(40); const again = tabs()[1] === 'Arm B';
+      J.load(bench('swonetab', [src({ name: 'HeNe' }), bk7Lens({ name: 'Lens', sweeps: { x: sw(-1, 1) } })])); await wait(40); const alone = tabs().join() === '';
+      $('sweepsClose').click();
+      const ok = named && !bad.length && scan && tol && again && alone;
+      if (!ok) console.log('sweeps by tab', JSON.stringify({ named, bad, scan, tol, again, alone, tabs: tabs() }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'On a window of 1280 x 720 with both side panels open, Sensitivity and Monte Carlo are in view and can be pressed, at the dock\u2019s own height and at its least',
+    why: 'with several settings swept the two buttons stood under the list, 82 px below the window\u2019s foot (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), rig = document.getElementById('rig'), was = rig.style.cssText, wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      try {
+        rig.style.width = '1280px'; rig.style.height = '720px'; await wait(200);
+        J.load(bench('toltabs', [src({ name: 'HeNe', width: 10, rays: 15, sweeps: { y: sw(-1, 1) } }), bk7Lens({ name: 'Lens', sweeps: { x: sw(-1, 1), y: sw(-1, 1), angle: sw(-1, 1), 'gaps.0': sw(4, 6) } }), screen({ name: 'Screen', x: 60, sweeps: { x: sw(50, 70) } })]));
+        J.select('Lens'); $('btnTol').click(); await wait(80);
+        const look = () => ['tolSensRun', 'tolRun'].every(id => { const r = $(id).getBoundingClientRect(); return r.bottom <= W.innerHeight && [r.top + 4, r.bottom - 4].every(y => d.elementFromPoint(r.left + 6, y) === $(id)); });
+        const sides = $('panel').offsetWidth > 100 && $('sweepsDock').offsetWidth < 700, a = look(), h0 = $('sweepsDock').offsetHeight;
+        for (let i = 0; i < 20; i++) $('sweepsGrip').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowDown' }));
+        await wait(60); const low = $('sweepsDock').offsetHeight, b = look();
+        for (let i = 0; i < 40 && $('sweepsDock').offsetHeight < h0; i++) $('sweepsGrip').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowUp' }));
+        if (!(sides && a && b && low < h0)) console.log('tolerance buttons', JSON.stringify({ sides, a, b, low, h0, w: $('sweepsDock').offsetWidth, vh: W.innerHeight }));
+        return sides && a && b && low < h0 ? 1 : 0;
+      } finally { $('sweepsClose').click(); rig.style.cssText = was; await wait(100); }
+    },
+  },
+  {
     name: 'The Scan tab\u2019s Setting list has the setting first, then its part, so the closed box tells two settings of one part apart; pointed at, it has them in full',
     why: 'the box cut \u201cf = 50 mm biconv\u201d for the lens\u2019s X and its thickness alike (1 = as described)',
     want: 1, tol: 0, unit: '',

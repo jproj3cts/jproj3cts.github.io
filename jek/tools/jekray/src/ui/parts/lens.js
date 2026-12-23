@@ -15,7 +15,7 @@ import {
   askForGlass, askForMaterial, flipLens, glassNote, materialOptions, pickMaterial, removeSweeps, unknownGlass,
   unknownGlassNote
 } from '../plots.js';
-import { changed, toast } from '../actions.js';
+import { changed } from '../actions.js';
 import { FF_KEYS, ffLabel } from '../../core/freeform.js';
 import { DP_N, dpLabel, normOrder } from '../../core/diffractive.js';
 import { GR_N, grLabel } from '../../core/gradient.js';
@@ -125,7 +125,7 @@ const lensNm = () => { const s0 = project.elements.find(e => e.type === 'source'
 function focalRow(el) {
   const id = 'rtf' + (setFid(fid + 1)), nm = lensNm();
   const inp = numInput(id, () => { const v = paraxial(el, nm).efl; return isFinite(v) ? +v.toPrecision(6) : ''; }, v => {
-    if (!setLensFocal(el, v, nm)) toast('That focal length cannot be reached by scaling its faces');
+    if (!setLensFocal(el, v, nm)) return 'That focal length cannot be reached by scaling its faces';
   }, { commit: true, placeholder: 'none', near: true });
   return h('div', { class: 'rt-f wide', title: 'Its effective focal length at ' + nm + ' nm (the bench\u2019s first source). Type one to have it: every face\u2019s radius (with its aspheric and diffractive terms) is scaled together, so it keeps its form; its thickness stays.' },
     h('label', { for: id }, 'Focal length (mm)'), inp);

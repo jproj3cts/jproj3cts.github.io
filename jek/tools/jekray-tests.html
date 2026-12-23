@@ -5444,6 +5444,27 @@ const TESTS = [
   },
   { group: 'Working with several elements' },
   {
+    name: 'A number box whose part refuses a focal length (0, then -5) says why and leaves no Undo step',
+    why: 'nothing changed, so there is nothing to undo; what could be redone still can (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const box = n => d.getElementById([...d.querySelectorAll('#panel label')].find(l => l.textContent.trim().startsWith(n)).htmlFor);
+      const said = () => { const n = d.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      const put = (inp, t) => { inp.focus(); inp.value = t; inp.dispatchEvent(new W.Event('input', { bubbles: true })); inp.dispatchEvent(new W.Event('change', { bubbles: true })); return said(); };
+      J.load(bench('focal', [src({ name: 'L', x: -20, rays: 5 }), bk7Lens()]));
+      J.select('Lens'); await wait(50);
+      put(box('Focal length'), '70'); J.undo(); J.select('Lens'); await wait(50);
+      const R0 = JSON.stringify(J.byName('Lens').surfaces), n0 = J.historyInfo().steps;
+      const a = put(box('Focal length'), '0'), b = put(box('Focal length'), '-5');
+      const same = JSON.stringify(J.byName('Lens').surfaces) === R0 && J.historyInfo().steps === n0;
+      J.redo(); const redone = JSON.stringify(J.byName('Lens').surfaces) !== R0;
+      const ok = same && redone && [a, b].every(t => /cannot be reached by scaling its faces: .+ kept/.test(t));
+      if (!ok) console.log('focal', JSON.stringify({ a, b, same, redone }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A number box limited to a range says so, in a part\u2019s panel, the Sweeps list and the scan\u2019s Steps, and shows the value used',
     why: 'wavelength -5 is 100 nm, 1e9 rays 501, 2001 scan steps 1001: none is what was typed; an angle past a turn and a number rounded are no limit, and setting one from a script says nothing (1 when all hold)',
     want: 1, tol: 0, unit: '',

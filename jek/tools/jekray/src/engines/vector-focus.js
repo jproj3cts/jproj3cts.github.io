@@ -253,6 +253,12 @@ export function vfApply(el, D, hits, launches, R, sYx, sYy, MNv) {
     if (mode === 'on' || (P.NA > VF_NA && near)) pupils.set(h2, P);
   }
   if (!pupils.size) return;
+  // (the figures are of the light as a whole: where the steep arrivals carry less than half of it, a stray reflection
+  // brought to a focus on a wide beam's screen, they stay those of the beam that carries it)
+  const powerOf = h2 => h2.st.power * segW(h2.sg) * (h2.Pl || 1);
+  let steep = 0, all = 0;
+  for (const h2 of hits) { const w = powerOf(h2); all += w; if (pupils.has(h2)) steep += w; }
+  if (!(steep >= 0.5 * all)) return;
   const MN = MNv || 48;
   // the map: a few spot sizes of the steepest arrival about the paraxial map's centre
   let NAmax = 0; for (const P of pupils.values()) NAmax = Math.max(NAmax, P.NA);

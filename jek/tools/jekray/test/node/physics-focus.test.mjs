@@ -92,3 +92,25 @@ test('a thin mask holds its field in its plane: its pupil keeps the transverse p
   let pt = 0; for (let o = 0; o < P.n; o++) pt += (P.U[0][o] ** 2 + P.U[1][o] ** 2 + P.U[2][o] ** 2 + P.U[3][o] ** 2) * P.W[o];
   assert.ok(P.NA > 0.7 && Math.abs(pt - 1) < 0.01, P.NA + ' ' + pt);
 });
+
+test('a stray steep focus on a wide beam\u2019s screen: the figures stay those of the light that carries the power', async () => {
+  const { popDiffraction } = await import('../../src/engines/diffraction.js');
+  const c = Math.cos(Math.PI / 6), s = 0.5, f = 12, n = 1.5;
+  const wide = power => ({ type: 'source', id: 'A', name: 'Wide', x: -100 * c, y: -100 * s, angle: 30, wavelength: NM, gauss: true, w0: 1.4, width: 2.8, rays: 3, pol: 'p', power });
+  const steep = power => [{ type: 'source', id: 'B', name: 'Stray', x: -60 * c, y: 60 * s, angle: -30, wavelength: NM, gauss: true, w0: 4, width: 8, rays: 3, pol: 'p', power },
+    { type: 'lens', id: 'L', name: 'L', x: -(f + 2) * c, y: (f + 2) * s, angle: -30, diameter: 12, gaps: [4], materials: [{ glass: 'custom', n }],
+      surfaces: [{ R: null, coat: { mode: 'custom', R: 0 } }, { R: -(n - 1) * f, k: -n * n, coat: { mode: 'custom', R: 0 } }] }];
+  const figures = async els => {
+    const B = await openBench(bench('stray', [...els, { type: 'screen', id: 'F', name: 'Focus', x: 0, y: 0, angle: 180, length: 20 }]));
+    B.trace();
+    const el = E.ST.project.elements.find(e => e.id === 'F'), job = popScreenPrep(el);
+    return popDiffraction(el, popRun(E.TRACE.lastTrace.beams, job.srcs, { keep: job.keep }), { noStrehl: true });
+  };
+  const lone = await figures([wide(999)]), both = await figures([wide(999), ...steep(1)]);
+  assert.ok(Math.abs(lone.wy - 1.4) < 0.02, 'the wide beam alone: ' + lone.wy);
+  assert.ok(!both.vector && Math.abs(both.wy / lone.wy - 1) < 0.01 && Math.abs(both.ee80 / lone.ee80 - 1) < 0.01, 'with 0.1% focused on it: w ' + both.wy + ', 80% in ' + both.ee80 + ', not ' + lone.wy + ', ' + lone.ee80);
+  // the same focus carrying the light: read by the vector focus, as alone
+  const spot = await figures(steep(1)), most = await figures([wide(1), ...steep(999)]);
+  assert.ok(spot.vector && spot.vector.NA > 0.3 && spot.fwhm < 2e-3, 'the focus alone: ' + JSON.stringify(spot.vector) + ' ' + spot.fwhm);
+  assert.ok(most.vector && Math.abs(most.fwhm / spot.fwhm - 1) < 0.01, 'and with a weak wide beam: ' + most.fwhm + ', not ' + spot.fwhm);
+});

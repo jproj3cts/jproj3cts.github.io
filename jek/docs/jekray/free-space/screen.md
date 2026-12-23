@@ -17,7 +17,7 @@ A screen is a line across the bench, flat or curved, facing the light it records
 
 Each ray that lands is recorded with where it lands, its power, its direction, its optical path and its polarisation. From the rays the screen gives:
 
-- the spot's power, its centroid $$\bar y$$ and its RMS radius about the centroid, weighted by power:
+- the spot's power, its centroid $$\bar y$$ and its RMS radius about the centroid, weighted by power (the Readout also gives the centroid's place on the bench, X and Y, as the distance along the screen runs down the bench on a screen facing back along x):
 
   $$
   \sigma_y = \sqrt{\frac{\sum_k P_k\,(y_k - \bar y)^2}{\sum_k P_k}};

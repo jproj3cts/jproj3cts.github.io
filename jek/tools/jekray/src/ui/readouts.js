@@ -137,6 +137,13 @@ export function benchReadout() {
     : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. Each reflection, refraction or pass through a screen counts as one interaction.' +
       (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : '')];
 }
+/* where on the bench a screen's centroid is: along the screen it goes by the screen's own axis, which on one facing back
+   along x runs down the bench. (a flat, upright screen's: tipped or rolled, the place along it is not one across the bench) */
+function centroidPlace(el, u) {
+  if (el.R || el.tip || el.roll || !isFinite(u)) return [];
+  const [x, y] = toWorld(frame(el), 0, u), mm = v => String(+v.toFixed(4) || 0);
+  return [['Centroid on the bench', 'X ' + mm(x) + ', Y ' + mm(y) + ' mm']];
+}
 function updateReadoutsIn(container, el) {
   const box = container.querySelector('[data-readout]');
   if (!box) return;
@@ -154,7 +161,7 @@ function updateReadoutsIn(container, el) {
     else {
       rows = [model, ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
         [el.absorb ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit'],
-        ['Centroid', fmtLen(st.centroid)], ['RMS spot', fmtLen(st.rms)], ['Full width', fmtLen(st.full)],
+        ['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid), ['RMS spot', fmtLen(st.rms)], ['Full width', fmtLen(st.full)],
         ['Mean optical path', fmtLen(st.oplMean)]];
       const K = st.stokes;
       if (K.S0 > 0) {

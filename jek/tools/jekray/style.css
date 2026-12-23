@@ -575,8 +575,10 @@
   .rt-figside { display: grid; gap: 0.4rem; min-width: 0; }
   .rt-figzoom { display: flex; gap: 0.3rem; justify-content: flex-end; }
   .rt-figzoom .rt-btn { font-size: 0.78rem; padding: 0.15rem 0.55rem; }
-  .rt-figprev { min-height: 14rem; max-height: 26rem; overflow: auto; display: grid; place-items: center; background: repeating-conic-gradient(#e9e5de 0% 25%, #f6f3ee 0% 50%) 0 0 / 16px 16px; border-radius: 6px; padding: 0.6rem; }
-  .rt-figprev img { max-width: 100%; max-height: 22rem; box-shadow: 0 2px 10px rgba(0,0,0,0.18); background: #fff; }
+  /* (one height whatever the kind, and two lines kept for the note: the window's buttons stay where they are, and in sight in a low window) */
+  .rt-figure .rt-fignote { min-height: 2.6em; }
+  .rt-figprev { height: clamp(12rem, calc(100vh - 21rem), 26rem); overflow: auto; display: grid; place-items: center; background: repeating-conic-gradient(#e9e5de 0% 25%, #f6f3ee 0% 50%) 0 0 / 16px 16px; border-radius: 6px; padding: 0.6rem; }
+  .rt-figprev img { max-width: 100%; max-height: min(22rem, calc(100vh - 23rem)); box-shadow: 0 2px 10px rgba(0,0,0,0.18); background: #fff; }
   .rt-figprev[data-zoom="width"], .rt-figprev[data-zoom="2"] { place-items: start; }
   .rt-figprev[data-zoom="width"] img { width: 100%; max-height: none; }
   .rt-figprev[data-zoom="2"] img { width: 200%; max-width: none; max-height: none; }

@@ -20259,6 +20259,24 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'File › Export › Figure… opens at once, its preview after it, and its buttons stay where they are whichever kind is chosen',
+    why: 'the page as a reader has it, 700 px high: in the click’s own call the window is open and says it is drawing the preview (the preview was made first, a second and more for forty parts); chosen in turn, a journal’s, a drawing’s and a slide’s leave the kinds’ buttons, Close and Export where they were, to 1 px, and Export in the window. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, until }) => {
+      J.load(JSON.parse(getDemo('michelson'))); await J.settled(20000);
+      D.getElementById('btnExportFigure').click();
+      const dlg = D.getElementById('figureDialog'), note = dlg.querySelector('.rt-fignote'), first = dlg.open && /^Drawing/.test(note.textContent);
+      const at = () => [...dlg.querySelectorAll('.rt-figtabs button'), ...dlg.querySelectorAll('.rt-actions button')].map(b => { const r = b.getBoundingClientRect(); return [r.x, r.y]; }).flat();
+      const done = () => until(() => !/^Drawing/.test(note.textContent) && dlg.querySelector('img').complete, 400), all = [];
+      await done();
+      for (const k of ['journal', 'technical', 'slides', 'journal']) { dlg.querySelector('[data-preset="' + k + '"]').click(); all.push(at()); await done(); all.push(at()); }
+      const moved = Math.max(...all.map(a => Math.max(...a.map((v, i) => Math.abs(v - all[0][i])))));
+      const foot = dlg.querySelector('#figureGo').getBoundingClientRect().bottom, ok = first && moved <= 1 && foot < Math.min(700, dlg.getBoundingClientRect().bottom);
+      if (!ok) console.log('figure window', JSON.stringify({ first, moved, foot, note: note.textContent }));
+      return ok ? 1 : 0;
+    }),
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

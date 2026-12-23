@@ -1998,8 +1998,8 @@ const TESTS = [
     run: J => {
       const zmx = ['VERS 1', 'MODE SEQ', 'NAME A240TM-C', 'UNIT MM',
         'SURF 0', ' CURV 0', ' DISZ INFINITY',
-        'SURF 1', ' CURV 3.125E-1', ' DISZ 2.97', ' GLAS N-BK7 0 0 1.5168 64.17', ' DIAM 4 1', ' COAT AR',
-        'SURF 2', ' CURV -1.25E-1', ' DISZ 4', ' DIAM 4 1', ' COAT AR',
+        'SURF 1', ' CURV 3.125E-1', ' DISZ 2.97', ' GLAS N-BK7 0 0 1.5168 64.17', ' DIAM 3 1', ' COAT AR',
+        'SURF 2', ' CURV -1.25E-1', ' DISZ 4', ' DIAM 3 1', ' COAT AR',
         'SURF 9', ' CURV 0', ' DISZ 0'].join('\r\n');
       J.load(bench('asm', []));
       const name = J.importZmxBench(zmx, 'A240TM-C.zmx', 'lens');

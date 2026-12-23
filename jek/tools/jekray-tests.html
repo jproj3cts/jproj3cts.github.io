@@ -17001,6 +17001,30 @@ const TESTS = [
     },
   },
   {
+    name: 'Add\u2019s window is out of the way while a part is dragged from it, and back if nothing was put down',
+    why: 'the window lay over the bench its own words say to drag onto: a part let go over it was lost without a word (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), pick = D.getElementById('picker');
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [] });
+      D.getElementById('btnAddPart').click();
+      const tile = pick.querySelector('[data-add="lens"]'), dt = new W.DataTransfer(), under = () => W.getComputedStyle(pick).pointerEvents !== 'none';
+      const send = (to, type) => to.dispatchEvent(new W.DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: 700, clientY: 400 }));
+      const before = under();
+      send(tile, 'dragstart'); await wait(30);
+      const away = !under() && W.getComputedStyle(pick).opacity === '0';
+      send(tile, 'dragend'); await wait(30);
+      const back = under() && W.getComputedStyle(pick).opacity === '1';
+      send(tile, 'dragstart'); await wait(30); send(D.getElementById('stage'), 'drop'); await wait(30);
+      const shut = pick.hidden && J.serialize().elements.length === 1;
+      D.getElementById('btnAddPart').click(); await wait(30); const again = W.getComputedStyle(pick).opacity === '1'; D.getElementById('btnAddPart').click();
+      J.select(null);
+      const ok = before && away && back && shut && again;
+      if (!ok) console.log('add while dragging', JSON.stringify({ before, away, back, shut, again }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A tour highlights the parts bar\u2019s button that holds the part it asks for, then the part in its list',
     why: 'the tour said \u201c+ Add part\u201d and \u201cLens\u201d, which no button on the screen says, and highlighted Add: now the Sources button at the first step, and Source itself once its list is open (1 when both hold and the words name no \u201c+ Add part\u201d)',
     want: 1, tol: 0, unit: '',

@@ -182,8 +182,18 @@ function wireRailDrag() {
   document.addEventListener('pointerup', () => { from = null; });
   document.addEventListener('click', e => { if (eat) { eat = false; e.stopPropagation(); } }, true);
 }
+/* the list a part is dragged from (Add's window, a group's list) keeps out of the bench's way from the drag's start, and
+   is back if nothing was put down; a drop on the bench closes it (its drop, below) */
+function wireListAway() {
+  const carrying = on => document.body.classList.toggle('rt-carrying', on);
+  // (a moment later: a list gone as its own drag starts would end the drag)
+  document.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('.rt-ptile')) setTimeout(() => carrying(true), 0); });
+  document.addEventListener('dragend', () => setTimeout(() => carrying(false), 0));
+  document.addEventListener('drop', () => carrying(false), true);
+}
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireRail() {
+  wireListAway();
   stage.append(rail);
   wireRailDrag();
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => railHeight()).observe(rail);

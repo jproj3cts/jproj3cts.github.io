@@ -327,7 +327,7 @@ export function trapReport(el, T) {
   // the light it is in: where the trap holds it, and with no trap where it is (the search's end is not a place it sits)
   const E2 = T.trap || !(T.E2at >= 0) ? T.E2 : T.E2at, I = 0.5 * T.nMed * EPS0 * C_SI * E2;     // W/m^2
   const out = { I, dx: T.x, dy: T.y, dz: T.z, fx: T.fx, fy: T.fy, fz: T.fz, k: T.k, U: T.U, depthK: -T.U / KB, depthHz: -T.U / HPL,
-    trap: T.trap, tilted: !!T.tilted, converged: T.converged, nMed: T.nMed, nBench: T.nBench, beams: T.beams, launches: T.launches, skipped: T.skipped, mass: T.mass, away: T.away };
+    trap: T.trap, tilted: !!T.tilted, converged: T.converged, nMed: T.nMed, nBench: T.nBench, beams: T.beams, launches: T.launches, lasers: T.lasers, skipped: T.skipped, mass: T.mass, away: T.away };
   if (T.isAtom) {
     const nm = el.trap && (T.nm || lastTraceNm(el));
     out.sc = T.alpha[1] * E2 / (2 * HBAR);                            // photons/s

@@ -572,3 +572,13 @@ test('a particle\u2019s diameter is a setting that can be scanned, and its scatt
     P.setParam(el, 'trapD', 0.1); assert.equal(el.trapR, 1);
   }
 });
+test('the beams at a particle are named for what they are: one unpolarised source\u2019s halves are not separate lasers', async () => {
+  const { beamsSaid } = await import('../../src/ui/scatter.js'), SS = await import('../../src/engines/screen-stats.js');
+  const back = laser({ id: 'l2', name: 'Laser 2', x: 40, angle: 180, z0: 40 });
+  for (const [els, want] of [[[laser()], /^one beam$/], [[laser({ pol: 'unpolarised' })], /^2 beams, the s and p halves of one unpolarised source/], [[laser(), back], /^2 beams, from separate lasers$/],
+    [[laser({ pol: 'unpolarised' }), back], /^3 beams, from 2 lasers, an unpolarised one/]]) {
+    await open([...els, particle({ x: 0 })]);
+    const el = getEl('p'), S = SC.scatterNow(el), T = SS.trapReport(el, SC.particleTrapNow(el));
+    assert.match(beamsSaid(S), want); assert.match(beamsSaid(T), want);
+  }
+});

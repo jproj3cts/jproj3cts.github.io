@@ -1352,7 +1352,8 @@
   .rt-btn.rt-icon { min-width: 2.1rem; padding: 0.4rem 0.5rem; text-align: center; }
   .rt-tight { gap: 0.2rem; }
   /* black, as the site's bar: the main action, belonging to no palette (their colours mean them) */
-  .rt-swcount { display: inline-block; width: 1.9em; margin-left: 0.35em; margin-right: -0.35em; text-align: left; white-space: nowrap; font-size: 0.85em; }
+  .rt-app .rt-toolbar .rt-menubar #btnSweeps.rt-mbar { padding-right: 0; }          /* (the count's room, most of it the button's own padding) */
+  .rt-swcount { display: inline-block; width: 1.15rem; margin-left: 0.15rem; text-align: left; white-space: nowrap; font-size: 0.62rem; }
   #btnSweeps.playing { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
   .rt-menubar { display: flex; align-items: center; gap: 0.05rem; flex: none; }
   .rt-menubar .rt-btn.rt-mbar { padding: 0.4rem 0.6rem; font-weight: 500; }

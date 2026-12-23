@@ -16477,6 +16477,22 @@ const TESTS = [
       return a && b ? 1 : 0;
     },
   },
+  {
+    name: 'The minimap draws each beam in its own colour',
+    why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), hue = async nm => {
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, view: { cx: 0, cy: 0, scale: 6 }, elements: [{ type: 'source', id: 'S', name: 'S', x: 0, y: 0, angle: 0, wavelength: nm, width: 2, gauss: true, w0: 1 }, { type: 'screen', id: 'T', name: 'T', x: 900, y: 0, angle: 180, length: 20 }] });
+        for (let i = 0; i < 6; i++) await new Promise(r => rigWin().requestAnimationFrame(r));
+        const c = D.getElementById('minimap'); if (c.hidden) return 0;
+        const d = c.getContext('2d').getImageData(Math.round(c.width * 0.5), 0, Math.round(c.width * 0.2), c.height).data;
+        let v = 0; for (let i = 0; i < d.length; i += 4) v += (d[i + 1] - d[i]) * d[i + 3];
+        return v;
+      };
+      return await hue(532) > 0 && await hue(633) < 0 ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

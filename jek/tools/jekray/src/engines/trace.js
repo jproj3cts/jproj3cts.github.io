@@ -584,7 +584,7 @@ export function subFrame(f, lf) {
 
 /* The Jones states a source launches. Rays carry complex s and p amplitudes;
    an unpolarised source is two half-power rays that never interfere. */
-function sourcePol(src) {
+export function sourcePol(src) {
   const r2 = Math.SQRT1_2;
   if (src.pol === 's') return [{ as: 1, ap: 0 }];
   if (src.pol === 'p') return [{ as: 0, ap: 1 }];

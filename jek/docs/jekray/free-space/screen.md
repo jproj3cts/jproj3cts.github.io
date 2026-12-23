@@ -34,7 +34,7 @@ With interpolation on (the default, `binInterp`), each beam of rays is laid onto
 
 ### Gaussian beams
 
-With the bench's light worked out as **Gaussian beams** (**Settings › Gaussian beams**), the **Screen** tab's readout is of the beams that arrive, those of one launch added as fields. It says **Read from** the Gaussian beams, and counts **Beams arriving**, where in Rays it counts **Rays hitting**. An unpolarised source sends its light as two beams, its s and p halves, so its one spot counts as two beams. A source with no beam of its own, a lamp for instance, is still traced as rays, and they are counted beside the beams. **Power received** is in mW and as a share of what the sources emit.
+With the bench's light worked out as **Gaussian beams** (**Settings › Gaussian beams**), the **Screen** tab's readout is of the beams that arrive, those of one launch added as fields. It says **Read from** the Gaussian beams, and counts **Beams arriving**, where in Rays it counts **Rays hitting**. An unpolarised source sends its light as two beams, its s and p halves, so its one spot counts as two beams. Its rays are counted once each, not once a half. A source with no beam of its own, a lamp for instance, is still traced as rays, and they are counted beside the beams. **Power received** is in mW and as a share of what the sources emit.
 
 A beam has no outermost ray, so in place of Full width the readout gives its **Width (1/e²)** along the screen, four times the RMS radius above:
 
@@ -84,7 +84,7 @@ The bench is two-dimensional, so this is the tangential (meridional) section onl
 
 ### Pulses
 
-For a pulsed source, the **Pulse** tab shows the pulse that arrives: its duration, group delay, GDD and TOD, from a polynomial fit to its spectral phase, with its spatial chirp and pulse-front tilt. Branches of one laser add as fields, separate lasers and the two polarisations as powers.
+For a pulsed source, the **Pulse** tab shows the pulse that arrives: its duration, group delay, GDD and TOD, from a polynomial fit to its spectral phase, with its spatial chirp and pulse-front tilt. Branches of one laser add as fields, separate lasers and the two polarisations as powers. The s and p halves of an unpolarised source that arrive alike are one pulse; where a birefringent crystal has parted them they are two, each named (**the s half**).
 
 ### Optical traps
 

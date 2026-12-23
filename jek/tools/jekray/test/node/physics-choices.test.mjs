@@ -201,3 +201,31 @@ test('a beam is drawn by its power: a quarter plainly fainter than the whole, a 
   assert.ok(beamFill(0.5) < 0.7 && beamFill(0.25) < 0.45 && beamSkin(0.25) < 0.45, 'a half and a quarter');
   assert.ok(beamEdge(0.001) > 0.3 && beamEdge(0.001) > powerFade(0.001), 'a weak beam keeps its outline');
 });
+
+// US-136: one unpolarised laser read "Pulse 1 (45.9 %)" and "Pulse 2 (45.9 %)", and 338 rays for its 169
+test('the s and p halves of an unpolarised source are one pulse and one ray each, but where a crystal parts them', async () => {
+  const { pulseReport } = await import('../../src/engines/pulse.js');
+  const P = { ...SRC, pol: 'none', tau: 100, wavelength: 800, w0: 0.5, width: 1 }, D = { type: 'screen', id: 'D', name: 'D', x: 300, y: 0, angle: 180, length: 60 };
+  const G = { type: 'waveplate', id: 'W', name: 'W', x: 100, y: 0, angle: 0, axis: 30 };
+  const read = (els, m = 'rays') => { load([...els, D], m); return { R: pulseReport(byId('D')), st: screenStats(byId('D')) }; };
+  for (const extra of [[], [G]]) {
+    const a = read([P, ...extra]), b = read([{ ...P, pol: 'p' }, ...extra]);
+    assert.equal(a.R.branches.length, 1); assert.equal(a.R.branches[0].half, '');
+    near(a.R.branches[0].share, b.R.branches[0].share, 1e-9, 'all of it'); near(a.R.dur, b.R.dur, 1e-6 * b.R.dur, 'the same pulse'); near(a.R.peak, b.R.peak, 1e-6 * b.R.peak, 'its peak');
+    assert.equal(a.st.count, 11); assert.equal(b.st.count, 11);
+  }
+  // a calcite displacer: e and o rays side by side, at their own delays, a half each
+  const C = read([P, { type: 'crystal', id: 'C', name: 'C', x: 100, y: 0, angle: 180, shape: 'displacer', crystal: 'calcite', size: 20, length: 20 }]);
+  assert.deepEqual(C.R.branches.map(b => b.half).sort(), ['p', 's']); assert.equal(C.st.count, 22);
+  // through a fibre, whose tip launches each half by itself
+  const F = pol => { load([{ ...SRC, pol, w0: 0.0025, tau: 100, wavelength: 800 }, { type: 'fibre', id: 'A', name: 'A', x: 0.01, y: 0, angle: 180 }, { type: 'fibre', id: 'E', name: 'E', x: 50, y: 0, angle: 0 }, { ...D, x: 60 }], 'gauss', { fibres: [{ a: ['A', 0], b: ['E', 0], len: 1 }] });
+    return pulseReport(byId('D')).branches.map(b => b.share); };
+  assert.equal(F('none').length, 1); near(F('none')[0], F('p')[0], 1e-6, 'through a fibre');
+  // a Michelson's two arms arrive as two rays from each, whatever the path between them
+  const mich = (pol, d) => {
+    load([{ ...SRC, x: -100, pol, rays: 3, tau: 100, wavelength: 800 }, { type: 'cube', id: 'B', name: 'B', x: 0, y: 0, angle: 0, size: 20 }, { type: 'mirror', id: 'M1', name: 'M1', x: 100 + d, y: 0, angle: 180, height: 20 },
+      { type: 'mirror', id: 'M2', name: 'M2', x: 0, y: 100, angle: -90, height: 20 }, { ...D, x: 0, y: -100, angle: 90 }], 'rays');
+    return [screenStats(byId('D')).count, pulseReport(byId('D')).branches.length];
+  };
+  assert.deepEqual([mich('p', 0), mich('none', 0)], [[6, 2], [6, 2]]); assert.deepEqual([mich('p', 1), mich('none', 1)], [[6, 2], [6, 2]]);
+});

@@ -144,6 +144,18 @@ export function screenStats(el) {
   return out;
 }
 
+/* how many rays arrived: an unpolarised source's s and p halves, on the same line at the same path, are one ray */
+function rayCount(hits) {
+  const by = new Map();
+  for (const t of hits) {
+    const k = t.id + '|' + t.path + '|' + t.y.toPrecision(12) + '|' + t.opl.toPrecision(12);
+    if (!by.has(k)) by.set(k, new Map());
+    const f = by.get(k); f.set(t.fam, (f.get(t.fam) || 0) + 1);
+  }
+  let n = 0;
+  for (const f of by.values()) n += Math.max(...f.values());
+  return n;
+}
 /* what a screen's figures (screenStats) are read from: the rays, or in the other light models the Gaussian beams; rays
    too where a source with no beam (a lamp) lands with them, or alone. (Its diffracted field is read by diffraction().) */
 export const screenReadFrom = st => (lightMode() === 'rays' || st && st.rays && !st.beams ? ['rays'] : ['Gaussian beams', ...(st && st.rays ? ['rays'] : [])]);
@@ -227,7 +239,7 @@ function screenStatsRaw(el) {
   }
   const dirDeg = W0 > 0 ? Math.atan2(dY, dX) * 180 / Math.PI : null, tiltDeg = W0 > 0 ? tilt / W0 * 180 / Math.PI : null;
   return {
-    count: hits.length,
+    count: rayCount(hits),
     power: W0, mw: lampRays(el).reduce((a, t) => a + t.w, 0),
     dirDeg, tiltDeg,
     stokes: { S0, S1, S2, S3 },
@@ -300,11 +312,11 @@ function gaussStats(el, beam) {
   for (const t of LR) { if (!seen.has(t.sid)) seen.set(t.sid, []); seen.get(t.sid).push(t.opl); }
   for (const L of seen.values()) { L.sort((x, y) => x - y); for (let i = 1; i < L.length; i++) if (L[i] - L[i - 1] > 1e-6) trips.push(L[i] - L[i - 1]); }
   trips.sort((x, y) => x - y);
-  const profile = { lo: g.lo, hi: g.hi, binC: g.coh, binI: g.inc, nb: g.n, max: g.max };
+  const profile = { lo: g.lo, hi: g.hi, binC: g.coh, binI: g.inc, nb: g.n, max: g.max }, nLR = LR.length ? rayCount(((lastTrace.screens || {})[el.id] || []).filter(t => !t.chief)) : 0;
   return {
     model: 'gauss',
-    count: new Set(A.map(a => a.b)).size + LR.length,
-    beams: new Set(A.map(a => a.b)).size, rays: LR.length,
+    count: new Set(A.map(a => a.b)).size + nLR,
+    beams: new Set(A.map(a => a.b)).size, rays: nLR,
     power: g.power, mw: g.power,
     dirDeg: pw > 0 ? Math.atan2(dY, dX) * 180 / Math.PI : null, tiltDeg: pw > 0 ? tilt / pw * 180 / Math.PI : null,
     stokes: g.stokes,

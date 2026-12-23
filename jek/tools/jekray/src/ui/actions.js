@@ -559,7 +559,7 @@ export function downloadFile(filename, blob) {
 }
 
 export function safeFileName(name) {
-  return (name || 'bench').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'bench';
+  return (name || 'bench').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80).trim() || 'bench';
 }
 /* Save's dot: an edit since the bench was opened or saved (a cloud bench is saved as it goes) */
 export let unsaved = false;

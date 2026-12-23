@@ -10917,6 +10917,25 @@ const TESTS = [
     },
   },
   {
+    name: 'Return in the bench’s title leaves it; a long title’s file name does not end in a space; two parts’ colours say default clear of the button',
+    why: 'the cursor stayed in the title after Return; the name was cut at 80 characters with the space it was cut at left on ("somebody .png"); with two parts selected "default" was drawn under the Default button (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), t = D.getElementById('projName'), tick = () => new Promise(r => setTimeout(r, 60)), got = [], A = W.HTMLAnchorElement.prototype, was = A.click;
+      A.click = function () { if (this.download) got.push(this.download); else return was.call(this); };
+      try {
+        J.load(bench('x'.repeat(79) + ' somebody', [src({ name: 'A', x: -20 }), screen({ name: 'B', x: 20 })]));
+        t.focus(); t.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); const left = D.activeElement !== t;
+        D.getElementById('btnExportPicture').click(); await tick(); D.getElementById('rtPicGo').click(); for (let k = 0; k < 200 && !got.length; k++) await new Promise(r => setTimeout(r, 20));
+        const named = got.length === 1 && got[0].startsWith('x'.repeat(79) + '.');
+        J.selectMany(['A', 'B']); await tick();
+        const rows = [...D.querySelectorAll('#panel .rt-partcol')], clear = rows.length === 2 && rows.every(r => { const s = r.querySelector('.rt-colstate'), g = D.createRange(); g.selectNodeContents(s); const w = g.getBoundingClientRect(), b = r.querySelector('.rt-btn').getBoundingClientRect(); return s.textContent === 'default' && (w.right <= b.left || w.bottom <= b.top) && b.right <= D.getElementById('panel').getBoundingClientRect().right; });
+        if (!(left && named && clear)) console.warn('small ones', JSON.stringify({ left, got, clear, n: rows.length }));
+        return left && named && clear ? 1 : 0;
+      } finally { A.click = was; }
+    },
+  },
+  {
     name: 'File’s submenus can be read at every width: inside the menu where the menu scrolls, beside it where there is room',
     why: 'the window made 640, 700 and 760 wide, where the menu scrolls and a submenu placed beside it was cut off, then 900: Open recent, Import and Export each opened in turn, its first and last items the thing under the pointer at their middle (1 when all hold)',
     want: 1, tol: 0, unit: '',

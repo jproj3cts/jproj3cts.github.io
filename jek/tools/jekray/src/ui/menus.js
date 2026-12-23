@@ -89,6 +89,8 @@ export function opticsDesigner() {
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireMenus() {
+  // Return in the bench's title is done with it, as leaving it is
+  document.getElementById('projName').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); });
   document.getElementById('btnDisplay').addEventListener('click', () => setTimeout(showDisplay));
   document.getElementById('btnExportPicture').addEventListener('click', () => setTimeout(showPicture));
   document.getElementById('btnAbout').addEventListener('click', () => setTimeout(showAboutJekray));

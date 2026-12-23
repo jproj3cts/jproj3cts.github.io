@@ -18953,6 +18953,31 @@ const TESTS = [
     },
   },
   {
+    name: 'Across + on a radial profile keeps radius 0 in view; on a plot either side of 0 it zooms about the middle',
+    why: 'four presses on Profiles took the axis from 0 to 1.5 mm to 1.0 to 1.47 mm, a flat line at nothing (1 when 0 is still numbered, the peak in view)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), P = rigWin().CanvasRenderingContext2D.prototype, was = P.fillText, wait = ms => new Promise(r => setTimeout(r, ms)); let seen = [];
+      const press = async view => {
+        const box = D.querySelector('.rt-panel:not(.rt-benchbox)'), tab = [...box.querySelectorAll('.rt-view')].find(b => b.textContent === view);
+        tab.click(); await wait(100);
+        [...box.querySelectorAll('.rt-zb')].find(b => b.textContent === 'Reset').click();
+        for (let i = 0; i < 4; i++) { seen = []; [...box.querySelectorAll('.rt-zb')].find(b => b.title === 'Zoom in across').click(); }
+        const y = Math.max(...seen.map(q => q[1])); return seen.filter(q => q[1] > y - 14).map(q => q[0]);
+      };
+      try {
+        P.fillText = function (t, x, y) { seen.push([String(t), y]); return was.apply(this, arguments); };
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: true }, elements: [{ type: 'source', name: 'S', x: -60, y: 0, gauss: true, w0: 0.5 }, { type: 'screen', name: 'C', x: 60, y: 0, angle: 180, length: 10 }] });
+        J.select('C'); await wait(100);
+        const t = [...D.querySelectorAll('.rt-panel:not(.rt-benchbox) button')].find(b => b.textContent === 'Diffraction'); if (t) t.click(); await wait(600);
+        const prof = await press('Profiles'), en = await press('Enclosed energy'), map = await press('Irradiance');
+        const zero = a => a.some(v => /^0(\.0+)?$/.test(v)), ok = zero(prof) && zero(en) && zero(map);
+        if (!ok) console.warn('zoom across', JSON.stringify([prof, en, map]));
+        return ok ? 1 : 0;
+      } finally { P.fillText = was; }
+    },
+  },
+  {
     name: 'The minimap draws each beam in its own colour',
     why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
     want: 1, tol: 0, unit: '',

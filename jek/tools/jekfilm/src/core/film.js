@@ -2,7 +2,7 @@ import { coatPreset, qwot } from '../../../jekray/src/core/coatings.js';
 import { coatAngles, coatCurve, coatSpec, coatToStack, coatWant } from '../../../jekray/src/core/coatdesign.js';
 import { METAL_NK } from '../../../jekray/src/core/metals.js';
 import { CATALOG } from '../../../jekray/src/core/glass-catalog.js';
-import { catalogN, catalogRange } from '../../../jekray/src/core/glass-cat.js';
+import { catalogN, catalogRange, glassAlpha, transRange } from '../../../jekray/src/core/glass-cat.js';
 import { normFilmTol } from './film-tol.js';
 import { normMake } from './film-make.js';
 
@@ -56,6 +56,11 @@ export const FILM_CLEAR = { Germanium: [1800, 23000], Silicon: [1200, 14000], Zn
 /* a catalogue substrate's range ([lo, hi] nm) when some of lo..hi lies outside the range its formula is fitted over
    (its index there extrapolated, not clamped); null when the band is inside it, or the substrate has no catalogue range */
 export const subOutOfRange = (sub, lo, hi) => { const r = sub && sub.glass ? catalogRange(sub.glass) : null; return r && (lo < r[0] || hi > r[1]) ? r : null; };
+/* what the substrate itself takes at nm, by its maker's transmission table (core/glass-cat.js): the share of the light
+   lost in 10 mm of it, or null where none is held; and the wavelengths that table runs over, null for no table. The
+   coating's own figures are one face's, into the substrate, so none of them counts it. */
+export const subAbsorbed = (sub, nm) => { const a = sub && sub.glass ? glassAlpha(sub.glass, nm) : null; return a === null ? null : -Math.expm1(-10 * a); };
+export const subTransRange = sub => (sub && sub.glass ? transRange(sub.glass) : null);
 /* whether the substrate is clear at nm, so its index there means something */
 export const subClear = (sub, nm) => { const r = sub && sub.glass && FILM_CLEAR[sub.glass]; return isFinite(subIndex(sub, nm)) && (!r || (nm >= r[0] && nm <= r[1])); };
 

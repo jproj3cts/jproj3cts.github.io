@@ -15,6 +15,7 @@ import { GAIN_HOSTS } from '../parts/gain.js';
 import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
 import { netAccent, netSize } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
+import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
 import { BASE_SLOT, holderPieces } from '../core/holders.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
@@ -22,7 +23,7 @@ import { FREE_3D, NET_3D, applyHolders, fieldDec, getEl, heldWhole, holderOf, ho
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeSignals, solve, specSignal } from '../engines/elec.js';
 import { INST } from './instruments.js';
-import { osaLines, osaSpan, osaTrace } from '../engines/detector.js';
+import { osaLines, osaPeak, osaSpan, osaTrace } from '../engines/detector.js';
 import { PIC_GREEN } from '../engines/pic.js';
 import { benchName, curBench, linkPartner } from '../state/tabs.js';
 import { lensSurfaces, polyVerts, rawSag, sagFn, lensStacks } from '../core/geometry.js';
@@ -37,13 +38,13 @@ import { BOX_INK } from './boxes.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops,
+  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops, beamSkin,
   requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints
-, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM } from './render.js';
+, otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
-import { snapVal } from './pointer.js';
-import { SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepJob, sweepVol } from './sweeps.js';
+import { snapMove, snapStep, snapVal } from './pointer.js';
+import { MOVES, SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepsGiveWay, sweepJob, sweepVol } from './sweeps.js';
 import { qW } from '../engines/fibre-face.js';
 import { stepClaim, stepDelete, stepDropLayer, stepKeep, stepMaps, stepNow, stepOnDrop, stepRunEntries, stepStore, stepTouch } from '../engines/sweep-store.js';
 import { renderPanel, syncPanel } from './panel.js';
@@ -1125,7 +1126,7 @@ export const V3D = (() => {
     const out = { curve: T.ys.map(p => r3(Math.max(0, Math.min(1, ((p > 0 ? 10 * Math.log10(p) : -1e9) - bot) / (top - bot))))),
       top: ['REF ' + (+top.toFixed(1)) + ' dBm', el.dbdiv + ' dB/D'], bottom: ['CTR ' + ((lo + hi) / 2).toFixed(2) + ' nm', 'SPAN ' + +(hi - lo).toPrecision(3) + ' nm'] };
     // its marker on the highest point of its trace: the wavelength and the level there
-    if (el.mkr === 'peak') { const j = T.ys.indexOf(Math.max(...T.ys)); if (T.ys[j] > 0) { out.mkr = { t: j / (T.ys.length - 1), y: out.curve[j] }; out.top.push('MKR ' + T.xs[j].toFixed(2) + ' nm ' + (10 * Math.log10(T.ys[j])).toFixed(1) + ' dBm'); } }
+    if (el.mkr === 'peak') { const M = osaPeak(el, lines, lo, hi); if (M) { out.mkr = { t: (M.nm - lo) / (hi - lo), y: r3(Math.max(0, Math.min(1, (M.dbm - bot) / (top - bot)))) }; out.top.push('MKR ' + M.nm.toFixed(2) + ' nm ' + M.dbm.toFixed(1) + ' dBm'); } }
     return out;
   }
   function lockShows(el) {
@@ -2283,8 +2284,10 @@ export const V3D = (() => {
         add(mesh(disc(4, L), m)); return g;
       }
       case 'faraday': case 'isolator': {
-        add(mesh(disc(Math.max(8, L * 1.4), L), mat.metal(0xff9f6b, 0.35)));
-        const cone = new T.ConeGeometry(1.6, 4, 16); cone.rotateZ(-Math.PI / 2); cone.translate(0, 0, L + 3);
+        // (its housing a tube, its crystal in the bore)
+        const R = rotatorOD(el) / 2, t = rotatorLength(el), s = shapeOf(circle(R)); s.holes.push(circle(L));
+        add(mesh(plateShape(s, t), mat.metal(0xff9f6b, 0.35))); add(mesh(disc(t * 0.6, L), mat.glass(0x9fd8a0, 0.35)));
+        const cone = new T.ConeGeometry(1.6, 4, 16); cone.rotateZ(-Math.PI / 2); cone.translate(0, 0, R + 3);
         add(mesh(cone, mat.matte(0xff9f6b)));
         return g;
       }
@@ -2487,8 +2490,8 @@ export const V3D = (() => {
      point by point at every step of a sweep held the page over half a second a step. The colours from a table of 256.) */
   const faceCvs = new WeakMap();
   let faceLut = null;
-  function faceCanvas(M, log) {
-    const kept = faceCvs.get(M) || {}, k = log ? 'log' : 'lin';
+  function faceCanvas(M, dec) {
+    const kept = faceCvs.get(M) || {}, k = 'dec' + dec;
     if (kept[k]) return kept[k];
     if (!faceLut) { faceLut = new Uint8Array(256 * 3); for (let i = 0; i < 256; i++) { const c = magma(i / 255); faceLut[3 * i] = c[0]; faceLut[3 * i + 1] = c[1]; faceLut[3 * i + 2] = c[2]; } }
     const n = M.n;
@@ -2498,7 +2501,7 @@ export const V3D = (() => {
     const cx = cv.getContext('2d'), img = cx.createImageData(n, n), d = img.data;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       let v = M.v[j * n + i] / pk;
-      if (log) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / 3);
+      if (dec) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec);
       const q = 3 * Math.round(255 * Math.min(1, Math.max(0, v))), o = ((n - 1 - j) * n + i) * 4;
       d[o] = faceLut[q]; d[o + 1] = faceLut[q + 1]; d[o + 2] = faceLut[q + 2]; d[o + 3] = 255;
     }
@@ -2509,7 +2512,7 @@ export const V3D = (() => {
   function faceMapMesh(el, x0) {
     const r = diffractionLater(el), D = r && r.D;
     if (!D || !D.map) return null;
-    const M = D.map, L = el.length / 2, cv = faceCanvas(M, el.mapScale === 'log');
+    const M = D.map, L = el.length / 2, cv = faceCanvas(M, fieldDec(el.mapScale));
     // the map's rectangle on the face, cut to the face's square
     const u0 = Math.max(M.u0, -L), u1 = Math.min(M.u1, L), v0 = Math.max(M.v0, -L), v1 = Math.min(M.v1, L);
     if (!(u1 > u0 && v1 > v0)) return null;
@@ -2797,7 +2800,7 @@ export const V3D = (() => {
        line and alike to a few per cent. Drawn each on the last they were tens of see-through tubes to fill for one
        that looks the same; the strongest of each family is drawn, as bright as the family's power together. */
     const fam = new Map(), lead = new Map();
-    const envOk = seg => lightMode() === 'gauss' && !seg.fan && !seg.pol && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
+    const envOk = seg => lightMode() === 'gauss' && !seg.fan && !otherHalf(seg) && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
     B.forEach((seg, i) => {
       if (!envOk(seg)) return;
       const src = getEl(seg.src);
@@ -2850,7 +2853,7 @@ export const V3D = (() => {
       }
       for (let s = 0; s < steps; s++) for (let j = 0; j < nt; j++) { const a = s * nt + j, b = s * nt + (j + 1) % nt; idx.push(a, a + nt, b + nt, a, b + nt, b); }
       const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.16 : 0.22) * (byPow ? Math.sqrt(powerFade(share)) : clamp(Math.sqrt(share), 0.15, 1)), blending: blend, side: T.DoubleSide, depthWrite: false })));
+      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.2 : 0.26) * beamSkin(share, !byPow), blending: blend, side: T.DoubleSide, depthWrite: false })));
       R.nBeams++;
       geo.computeBoundingBox(); box.union(geo.boundingBox);
     });
@@ -3721,6 +3724,19 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   /* ...under a point on the screen (client px): for a part dropped onto the 3D view */
   function tablePoint(cx, cy) { if (!R) return null; const b = D.cv.getBoundingClientRect(); return tablePointNdc((cx - b.left) / b.width * 2 - 1, -(cy - b.top) / b.height * 2 + 1); }
   function ndc(e) { const b = D.cv.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width * 2 - 1, y: -(e.clientY - b.top) / b.height * 2 + 1, px: e.clientX - b.left, py: e.clientY - b.top }; }
+  /* the parts being dragged in from their list, where they would land (none: taken away) */
+  let ghostG = null, ghostOf = '';
+  function carry3(els) {
+    if (!R) return;
+    const show = active() ? els : [], of = show.map(e => e.id).join();
+    if (of !== ghostOf) {
+      if (ghostG) { R.scene.remove(ghostG); disposeAll(ghostG); ghostG = null; }
+      if (show.length) { ghostG = new T.Group(); for (const el of show) { let p = null; try { p = part(el); } catch (e) { p = null; } ghostG.add(p || new T.Group()); } R.scene.add(ghostG); }
+      ghostOf = of;
+    }
+    show.forEach((el, i) => { const p = ghostG.children[i]; p.position.set(el.x, el.y, z3(el)); p.rotation.set((el.roll || 0) * deg, -(el.tip || 0) * deg, el.angle * deg, 'ZYX'); });
+    need();
+  }
   /* the handle under a point (ndc): 'x', 'y' or 'lift' (the arrows), 'ring', 'tip' or 'roll' (the
      rings), the nearest to the eye where they cross */
   function handleUnder(n) {
@@ -3976,14 +3992,14 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           if (!(el.id === selectedId || extraSel.has(el.id))) { setSelection(groupOf(el)); renderPanel(); }
           drag.group = mateSpread(selection()).filter(x => !x.locked && x.bench === project.tab);
           if (el.locked || !drag.group.includes(el)) { toast(el.name + ' is locked in place'); drag = null; return; }
-          checkpoint(); drag.started = true;
+          checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide);
           drag.x0 = el.x; drag.y0 = el.y; drag.starts = drag.group.map(g => [g.x, g.y]);
           cv.style.cursor = 'grabbing';
         }
         const p = plane(e, z3(drag.el));
         if (!p) return;
         // the grabbed part snaps, as on the bench; the rest keep their places against it
-        const nx = snapVal(drag.x0 + p[0] - drag.p0[0], e), ny = snapVal(drag.y0 + p[1] - drag.p0[1], e), mx = nx - drag.x0, my = ny - drag.y0;
+        const nx = snapMove(drag.x0, p[0] - drag.p0[0], e), ny = snapMove(drag.y0, p[1] - drag.p0[1], e), mx = nx - drag.x0, my = ny - drag.y0;
         drag.group.forEach((g, i) => { g.x = drag.starts[i][0] + mx; g.y = drag.starts[i][1] + my; });
         syncPanel(); requestRender();
         return;
@@ -4010,23 +4026,23 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         if (!drag.started) {
           if (drag.moved < 3 || !(drag.L2 > 1e-6)) return;
           if (!dragBody(drag)) { drag = null; return; }
-          checkpoint(); drag.started = true; cv.style.cursor = 'grabbing';
+          checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, [drag.mode === 'lift' ? 'z' : drag.key]);
         }
-        // how far along the arrow's picture the pointer has gone, in mm; snapped as on the bench (one part: where it
-        // lands; several: how far they go)
+        // how far along the arrow's picture the pointer has gone, in mm; snapped as on the bench (how far they go, so
+        // a part off the grid never goes against the drag)
         const mm = ((e.clientX - drag.x) * drag.vx + (e.clientY - drag.y) * drag.vy) / drag.L2 * 10;
         let d;
         if (drag.mode === 'lift') {
-          const st = e.shiftKey ? 0.1 : project.snap || 0.5;
-          d = (drag.el ? clamp(Math.round((drag.v0 + mm) / st) * st, 0, 2000) : Math.round(mm / st) * st) - drag.v0;
-        } else d = (drag.el ? snapVal(drag.v0 + mm, e) : snapVal(mm, e)) - drag.v0;
+          const st = e.shiftKey ? 0.1 : snapStep() || 0.5;
+          d = (drag.el ? clamp(+(drag.v0 + Math.round(mm / st) * st).toFixed(9), 0, 2000) : +(Math.round(mm / st) * st).toFixed(9)) - drag.v0;
+        } else d = snapMove(drag.v0, mm, e) - drag.v0;
         const k = drag.mode === 'lift' ? 2 : drag.key === 'x' ? 0 : 1;
         drag.body.forEach((g, i) => { const s = drag.starts[i]; if (k === 2) setZ(g, s.p[2] + d); else g[drag.key] = +(s.p[k] + d).toFixed(6); });
         syncPanel(); requestRender();
         return;
       }
       if (drag.mode === 'rot') {
-        if (!drag.started) { if (drag.moved < 3) return; if (!dragBody(drag)) { drag = null; return; } checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; }
+        if (!drag.started) { if (drag.moved < 3) return; if (!dragBody(drag)) { drag = null; return; } checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, drag.el && drag.body.length === 1 ? (drag.key === 'tip' || drag.key === 'roll' ? [drag.key] : MOVES.turn) : MOVES.any); }
         // round the ring from where it was taken hold of; Alt for a tenth as fast, Shift in 15° steps
         const G = drag.G, a = ringAngle(G, e);
         if (a !== null && drag.last !== null) { let d = a - drag.last; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); drag.acc += d; }
@@ -4317,10 +4333,12 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
 
   function reset() { if (fly) flyStop(); st.clear(); gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; } if (D) { D.hint.classList.remove('faded'); show(); } }
   return {
-    init, sync, active, eligible, setOn, view, fit, reset, zoomSel, tablePoint, boardBox, fieldReady,
+    init, sync, active, eligible, setOn, view, fit, carry3, reset, zoomSel, png, tablePoint, boardBox, fieldReady,
     // a recording's frame (io/video.js): the view's size on the page, and the view drawn now at k pixels to the page's
     // one, without the view cube, copied into c (cw × ch) before anything else is drawn on the canvas
     size: () => (R && active() ? [R.w, R.h] : null),
+    // how big a millimetre is on the screen at what the view turns about (the snap's step: ui/pointer.js)
+    pxPerMm: () => (R ? R.h / (2 * Math.tan(R.camera.fov / 2 * Math.PI / 180) * Math.max(1e-6, R.camera.position.distanceTo(R.target))) : 1),
     snap(c, cw, ch, k) {
       if (!R || !active()) return false;
       sync();

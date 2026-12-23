@@ -36,8 +36,11 @@ One table, a row for each reading of every screen, photodetector, spectrometer, 
 | `value` | the number (blank where it is not a number) |
 | `unit` | its unit: mm, nm, mW, V, %, dB, dBi, °, lp/mm; empty for a ratio |
 | `note` | what the number needs said: *of what its sources emit*, *negative: behind it*, *yes* or *no* for a flag |
+| `read from` | what the number was read from: *Rays*, *Gaussian beams*, *Diffracted field*, or *Scattering model* for a particle's figures |
 
-A screen gives its rays (count, the share of its sources' light, centroid, RMS spot, full width, optical path, wavefront error, Stokes parameters), the Gaussian beam arriving (radius, wavefront radius, waist, Rayleigh range) and its diffracted field's figures (Strehl ratio, FWHM, the radii holding 50% and 80% of the energy, MTF 50%). A photodetector gives its power (mW), photocurrent (mA), output (V), noise and signal to noise; a receiving horn its power into its mode, coupling, output, noise floor and link budget; a spectrometer its peak and width (nm), resolution, power and counts; an RF lens or mirror fed by a horn its gain and directivity (dBi), beamwidths (°), sidelobe (dB) and efficiencies.
+In the diffracted field a screen has rows of both kinds: its spot, power and beam radius are read from the Gaussian beams, its Strehl ratio, FWHM and energy radii from the field. The two give different sizes for the same light, so compare rows with the same `read from`.
+
+A screen gives its rays (count, the share of its sources' light, centroid, RMS spot, width (*Full width* from rays, *Width (1/e²)* from beams), optical path, wavefront error, Stokes parameters), the Gaussian beam arriving (radius, wavefront radius, waist, Rayleigh range) and its diffracted field's figures (Strehl ratio, FWHM, the radii holding 50% and 80% of the energy, MTF 50%). A photodetector gives its power (mW), photocurrent (mA), output (V), noise and signal to noise; a receiving horn its power into its mode, coupling, output, noise floor and link budget; a spectrometer its peak and width (nm), resolution, power and counts; an RF lens or mirror fed by a horn its gain and directivity (dBi), beamwidths (°), sidelobe (dB) and efficiencies.
 
 ### Plots
 
@@ -47,7 +50,7 @@ Each plot in each part's panel, as the **CSV** button under it gives it: one tab
 
 For each [CCD sensor](/jek/docs/jekray/free-space/ccd/), two arrays, a row of the array a row of pixels from the top down: its **frame** (counts) and its **electrons** (what each pixel held before the read).
 
-For each screen, its **hits**: one row for each ray arriving.
+For each screen, its **hits**: one row for each ray arriving. The rays are there in **Settings › Rays**, and the field map below in **Settings › Diffracted field**; in Gaussian beams a screen has neither, and the window says so.
 
 | Column | Unit | What it is |
 |---|---|---|
@@ -77,7 +80,7 @@ A `parts` table, a row for each part: its name, type and kind, its tab, x, y and
 
 ## How each format is laid out
 
-Every file carries its context: a title, the bench's name, the tab, the JEKray version, the date and time it was made (ISO 8601, UTC), and, under `parts`, the settings of every part the numbers come from. Each table's columns have a name and a unit, and a **key**: the two joined into one name a program can use, letters, digits and _ only (`across_mm`, `power_pct_of_its_source`, `angle_from_the_normal_deg`; µ becomes u, % pct, ° deg). Numbers are written in full: the shortest text that reads back as the same 64-bit float, so nothing is rounded.
+Every file carries its context: a title, the bench's name, the tab, the bench's light model (`lightModel`), the JEKray version, the date and time it was made (ISO 8601, UTC), and, under `parts`, the settings of every part the numbers come from. Each table's columns have a name and a unit, and a **key**: the two joined into one name a program can use, letters, digits and _ only (`across_mm`, `power_pct_of_its_source`, `angle_from_the_normal_deg`; µ becomes u, % pct, ° deg). Numbers are written in full: the shortest text that reads back as the same 64-bit float, so nothing is rounded.
 
 ### CSV (a zip)
 
@@ -101,7 +104,7 @@ One object:
 
 ```json
 { "format": "JEKray data",
-  "meta": { "title": "…", "bench": "Michelson", "tab": "Bench 1", "version": "1.2", "created": "2026-10-23T10:15:00.000Z", "parts": { "Laser": { … } },
+  "meta": { "title": "…", "bench": "Michelson", "tab": "Bench 1", "lightModel": "Gaussian beams", "version": "1.2", "created": "2026-10-23T10:15:00.000Z", "parts": { "Laser": { … } },
             "items": { "readouts": { "kind": "table", "rows": 57, "columns": [ … ] } } },
   "tables": { "readouts": { "about": "…", "columns": [{ "name": "value", "unit": "", "key": "value", "type": "num" }, …], "data": { "part": […], "value": […] } } },
   "arrays": { "Output port field": { "unit": "relative", "dtype": "float64", "shape": [256, 256], "data": [[…], …] } },
@@ -171,7 +174,7 @@ A script writes these same files with `save(name, data, format='csv', meta=None)
 
 **File › Export › Video or GIF…** records the 2D bench, or the 3D view when it is open, as a clip. It needs a free account, as every export does. There are two ways to record.
 
-- **A set time**: a frame every 1/frame-rate seconds for the length chosen, the bench as it stands at that moment. Sweeps that are playing go on playing, so this records them in real time, as you see them.
+- **A set time**: a frame every 1/frame-rate seconds for the length chosen, the bench as it stands at that moment. Sweeps that are playing go on playing, so this records them in real time, as you see them. Where the bench is slower to draw than the frame rate, the frames that fall due while one is being drawn are not taken: the clip keeps its length and what moves in it keeps its speed, and the message at the end says how many frames it has. For every step of a sweep, record it a frame a step.
 - **A sweep, a frame a step**: the sweep plays on its steps (its **Steps** a cycle, or the automatic count), and each step from **From step** to **To step** becomes one frame. A step is taken only once it is drawn in full (its rays, its diffracted field rendered for the step, every screen's field and a particle's scattered light). A slow bench makes a clip that is slow to record, never one with steps missing. With no range given, it records one cycle. The sweep's own **Record this sweep** button, beside **Remove sweep**, opens the same window for that sweep alone. From the File menu, it records the sweeps playing, or every sweep on the bench if none is.
 
 The options:
@@ -181,17 +184,17 @@ The options:
 | Record | The 2D bench (drawn again at the size asked, without the handles) or the 3D view |
 | For | A set time, or a sweep a frame a step |
 | Length, or From step and To step | How long, or which steps |
-| Format | WebM, made by the browser's own recorder; MP4 where the browser can make it (only then is it offered); GIF |
+| Format | WebM or MP4, encoded by the browser (MP4 is offered only where it can); GIF |
 | Width, Scale | The clip's width in pixels, at 1× or 2× (a 960 px clip at 2× is 1920 pixels wide); the height follows the view's shape |
-| Frame rate | Frames a second; each frame of a sweep is shown for 1/frame-rate seconds, however long the step took to work out |
+| Frame rate | Frames a second. For a sweep it starts at the sweep’s own steps a second (its steps a cycle × its Hz, 60 at the most, 50 for a GIF), so the clip plays as the bench does; type another to play it slower or faster, and the window says how long the clip lasts and how long the bench takes. Each frame of a sweep is shown for 1/frame-rate seconds, however long the step took to work out |
 | The sweep's step label | A line at the foot of each frame naming each swept setting, its value and, for a sweep, the step |
 | The readouts | The readout of the part whose panel is open (or the bench's), at the top of each frame |
 
-While it records, a bar at the foot of the page counts the frames. **Stop** ends the recording and saves the frames recorded so far.
+While it records, a bar at the foot of the page counts the frames. **Stop** ends the recording, once the frame being drawn is done, and asks whether to **Save the clip so far** or **Discard** it. Escape saves it.
 
 Recording changes nothing on the bench. A sweep recorded steps through the very steps the play does, so each frame is the trace, field and light the sweep keeps for that step. Afterwards every swept setting, the sweep's clock and what was playing are as they were, and **Undo** has no new step.
 
-A GIF is written by JEKray itself, with no library. Each frame has its own palette: the frame's own colours when it has 256 or fewer (a bench drawing often does), or else 256 chosen from its colours by median cut, each pixel then the nearest. A GIF's frame time is kept in hundredths of a second, so 24 frames a second plays as 25. A WebM or MP4 is made by the browser's MediaRecorder from a canvas the frames are drawn on, in real time: it is paused while a sweep's next step is worked out, so the clip keeps its frame rate.
+A GIF is written by JEKray itself, with no library. Each frame has its own palette: the frame's own colours when it has 256 or fewer (a bench drawing often does), or else 256 chosen from its colours by median cut, each pixel then the nearest. A GIF's frame time is kept in hundredths of a second, so 24 frames a second plays as 25. A WebM (VP9 or VP8) or MP4 (H.264) is encoded by the browser's `VideoEncoder`, each frame handed to it with its own time, and JEKray writes the file round the frames it gives back. How long a frame took to draw makes no difference to the clip. In a browser without `VideoEncoder`, its `MediaRecorder` records the canvas instead, in real time. Either way the finished file is read back and its frames counted, and it is saved only if every frame taken is in it; if not, the message says so, and a GIF can be made in any browser.
 
 ## What is not here
 

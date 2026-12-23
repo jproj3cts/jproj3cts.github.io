@@ -2,12 +2,12 @@ import { BEAM_Z, DESIGNER, FORMAT, OPTIC_FORMAT, PAGE_FORMAT, PAGE_MODE, RFD_FOR
 import { GLASS, glassKey } from '../core/glass.js';
 import { RF_MAT } from '../core/rf.js';
 import { TYPE_LABEL } from '../parts/registry.js';
-import { history, project, selectOne, setProject, typeLabel } from '../state/project.js';
+import { allFibres, allParts, history, project, selectOne, setProject, typeLabel } from '../state/project.js';
 import { loadProject } from '../state/elements.js';
 import { tippable } from '../engines/trace.js';
 import { stepInvalidate } from '../engines/sweep-store.js';
 import { W, setSelFibreId } from '../ui/render.js';
-import { pauseAll, playing } from '../ui/sweeps.js';
+import { benchToSave, pauseAll, playing } from '../ui/sweeps.js';
 import { FC, FC_ORDER, fcNames, fcPortsOf, pkey, portsOf } from '../engines/fibre.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
@@ -16,7 +16,8 @@ import { updateSweepButtons } from '../ui/optimise.js';
 import { changed, fitView, markUnsaved, toast, unsaved, updateUndoButtons } from '../ui/actions.js';
 import { checkpoint, renderBenchTabs } from '../ui/tabs.js';
 import { applyUi } from './share.js';
-import { cloudLink } from './cloud.js';
+import { saver } from './cloud.js';
+import { placeNew } from '../core/bench-place.js';
 import { keepSnapshot } from './autosave.js';
 import { opticOffers, opticShow, placeDesignFile } from './designs.js';
 import { modsOffer } from './mods.js';
@@ -68,7 +69,8 @@ function prepImport(data, notes) {
 }
 export const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 function checkImport(raw, p, notes) {
-  const got = new Map(p.elements.map(e => [e.id, e]));
+  // (the suppressed parts too, and the fibres waiting for them: on the bench, kept apart)
+  const got = new Map(allParts(p).map(e => [e.id, e]));
   const fmtV = v => typeof v === 'string' ? '"' + esc(v) + '"' : esc(JSON.stringify(v));
   const glassNote = (who, m, where) => {
     if (!m || typeof m !== 'object' || m.glass === 'AIR' || m.glass === 'custom' || m.table || isFinite(m.nd)) return;
@@ -126,7 +128,7 @@ function checkImport(raw, p, notes) {
   });
   // fibres: the ones that could not be joined, and why
   // a wire's ends may have been put output first, so either way round counts (ELEC hook)
-  const kept = new Set(p.fibres.flatMap(F => [pkey(...F.a) + '|' + pkey(...F.b), pkey(...F.b) + '|' + pkey(...F.a)]));
+  const kept = new Set(allFibres(p).flatMap(F => [pkey(...F.a) + '|' + pkey(...F.b), pkey(...F.b) + '|' + pkey(...F.a)]));
   const isElec = e => e.type === 'elec' && ELEC.KINDS[e.kind];
   // optical parts' electrical ports (a photodiode's out, a laser's mod and fm) count too, after any fibre ones
   const nPorts = e => isElec(e) ? ELEC.ports(e).length : (e.type === 'fcomp' ? fcPortsOf(e).length : e.type === 'fibre' ? 1 : e.type === 'pic' ? PIC.ports(e).length : 0) + ELEC.extra(e).length;
@@ -207,16 +209,19 @@ export function openProjectData(data, label) {
     if (PAGE_MODE === 'ray' && f === RF_FORMAT) throw new Error('that is a JEKrf bench: open it in JEKrf.');
     if (PAGE_MODE === 'rf' && f === FORMAT) data.format = RF_FORMAT;
   }
-  if (cloud && !cloudOpening) cloudLink(null);  // something else on the bench: no longer the cloud's
   const notes = [];
   data = JSON.parse(JSON.stringify(data));
   prepImport(data, notes);
   const raw = JSON.parse(JSON.stringify(data)), prev = project, hist = history.length;
   const dropped = unsaved && prev && prev.elements.length > 0;     // a bench with changes not saved, replaced: said so, and how to get it back
-  pauseAll();
-  keepSnapshot('Before opening ' + label, true);
+  // (both before the sweeps stop: a setting a sweep is moving is kept as it was before it)
+  keepSnapshot('Before opening ' + label);
   if (prev && prev.elements.length) checkpoint(true);
+  pauseAll();
+  // (something else on the bench: no longer the cloud's, once it has loaded)
+  const text = cloud && !cloudOpening ? JSON.stringify(benchToSave()) : '';
   try { loadProject(data); } catch (err) { setProject(prev); history.length = hist; updateUndoButtons(); throw err; }
+  if (cloudOpening) placeNew(cloud); else saver.leave(text, prev && prev.name);
   checkImport(raw, project, notes);
   lastImport = notes;
   playing.clear(); stepInvalidate('file'); updateSweepButtons();
@@ -226,7 +231,7 @@ export function openProjectData(data, label) {
   changed(true);
   // a phone (the window narrow, not just the bench between two panels): a view kept from a desk does not fit
   if (!raw.view || Math.min(W, typeof innerWidth === 'number' ? innerWidth : W) < 600 && (typeof innerWidth !== 'number' || innerWidth < 760)) fitView();
-  toast('Opened ' + label + (notes.length ? ', with ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') : '') + (dropped ? '. The bench you had, not saved, is kept in File \u203a Open recent \u203a Earlier versions' : ''));
+  toast('Opened ' + label + (notes.length ? ', with ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') : '') + (dropped ? '. The bench you had, not saved, is kept in File \u203a Earlier versions' : ''));
   if (notes.length && !TEST_MODE) showImportReport(notes);
   if (project.mods.length) setTimeout(modsOffer, notes.length ? 600 : 0);   // its mods: offered, never run unasked
   // a link (or an example) may say which panels to show and how

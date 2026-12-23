@@ -2,15 +2,15 @@ import { EMBED, LOCKED, appStoreKey } from '../core/constants.js';
 import { project } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import {
-  benchHoles, benchStyleShown, labelFixedSet, labelSize, requestRender, selFibreId, selection, setSelFibreId,
-  setSelection, stage
+  benchHoles, benchStyleShown, labelFixedSet, labelHideSet, labelSize, requestRender, selFibreId, selection, setSelFibreId,
+  setSelection, showGhosts, stage
 } from './render.js';
 import { DRAW_TOOLS, drawIcon, drawTool, drawToolsShown, setDrawTool } from './drawings.js';
 import { V3D } from './view3d.js';
 import { h } from './dom.js';
-import { addElement } from './actions.js';
+import { addElement, turnToLight } from './actions.js';
 import {
-  PALETTE_NAMES, PART_DRAG, addPart, assignPalette, exp, palette, palettesOn,
+  PALETTE_NAMES, PART_DRAG, addPart, assignPalette, dropPoint, exp, palette, palettesOn,
   partGroups, partIcon, partTile
 } from './experimental.js';
 import { addBtn, fillPicker, picker, pickerShown } from './picker.js';
@@ -115,7 +115,7 @@ export function fillRail() {
     // every palette's groups, one after another, a line between palettes, each group its palette's colour
     i ? h('span', { class: 'rt-rsep ' + pal, 'aria-hidden': 'true' }) : null,
     ...partGroups(pal).map(g => {
-      const b = h('button', { type: 'button', class: 'rt-rgroup ' + pal, title: PALETTE_NAMES[pal] + ': ' + g.name, 'aria-label': PALETTE_NAMES[pal] + ': ' + g.name }, h('img', { alt: '', src: partIcon(g.parts[0].key), width: '26', height: '26' }));
+      const b = h('button', { type: 'button', class: 'rt-rgroup ' + pal, title: PALETTE_NAMES[pal] + ': ' + g.name, 'aria-label': PALETTE_NAMES[pal] + ': ' + g.name, 'data-parts': g.parts.map(p => p.key).join(' ') }, h('img', { alt: '', src: partIcon(g.parts[0].key), width: '26', height: '26' }));
       b.addEventListener('click', e => { e.stopPropagation(); if (palette !== pal) { assignPalette(pal); lastParts = pal; try { localStorage.setItem(appStoreKey('jek-raytracer-palette'), pal); } catch (err) { /* fine */ } } flyShown(b, g); });
       return b;
     })]).filter(Boolean);
@@ -142,11 +142,61 @@ export function layoutPalette() {
   fillRail();
   if (!picker.hidden) fillPicker('');
 }
-/* a part dragged from the picker or the rail onto the bench lands where it is dropped */
+/* a part dragged from the picker or the rail onto the bench: drawn where it would land as it is dragged over, and it
+   lands where it is dropped (carried: its parts, about their middle) */
+let carried = null;
+export function carryPart(e, key, img, make) {
+  e.dataTransfer.setData(PART_DRAG, key); e.dataTransfer.effectAllowed = 'copy';
+  e.dataTransfer.setDragImage(img, 47, 47);                               // (its icon beside the pointer, not over what is drawn there)
+  let els = [];
+  try { els = make().filter(Boolean); } catch (err) { /* placed without being shown first */ }
+  const mx = els.reduce((a, q) => a + q.x, 0) / (els.length || 1), my = els.reduce((a, q) => a + q.y, 0) / (els.length || 1);
+  carried = { at: els.map(q => [q, q.x - mx, q.y - my, q.angle]), x: null, y: null, part: els.length === 1 && !key.startsWith('pack:') };
+}
+function carriedOver(at) {
+  if (!carried) return;
+  const q = at && dropPoint(at);
+  if (!q) { carried.x = null; showGhosts([]); return; }
+  if (q[0] === carried.x && q[1] === carried.y) return;
+  [carried.x, carried.y] = q;
+  for (const [el, dx, dy] of carried.at) { el.x = q[0] + dx; el.y = q[1] + dy; el.bench = project.tab; }
+  if (carried.part) turnToLight(carried.at[0][0], carried.at[0][3]);      // (shown as it will land)
+  showGhosts(carried.at.map(([el]) => el));
+}
+function carryDone() { if (!carried) return; carried = null; showGhosts([]); }
 
+/* a group's button dragged as if it were a part (with a mouse): its list opens, to drag the part from. The click that ends
+   the drag, wherever it lands, is not one of the list's or the bench's */
+function wireRailDrag() {
+  let from = null, eat = false;
+  rail.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.rt-rgroup[data-parts]');
+    from = b && e.button === 0 && e.pointerType !== 'touch' ? { b, x: e.clientX, y: e.clientY } : null;
+  });
+  document.addEventListener('pointerdown', () => { eat = false; }, true);
+  document.addEventListener('pointermove', e => {
+    if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) < 6) return;
+    const { b } = from; from = null;
+    if (flyFor !== b) b.click();
+    eat = true;
+  });
+  document.addEventListener('pointerup', () => { from = null; });
+  document.addEventListener('click', e => { if (eat) { eat = false; e.stopPropagation(); } }, true);
+}
+/* the list a part is dragged from (Add's window, a group's list) keeps out of the bench's way from the drag's start, and
+   is back if nothing was put down; a drop on the bench closes it (its drop, below) */
+function wireListAway() {
+  const carrying = on => document.body.classList.toggle('rt-carrying', on);
+  // (a moment later: a list gone as its own drag starts would end the drag)
+  document.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('.rt-ptile')) setTimeout(() => carrying(true), 0); });
+  document.addEventListener('dragend', () => setTimeout(() => carrying(false), 0));
+  document.addEventListener('drop', () => carrying(false), true);
+}
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireRail() {
+  wireListAway();
   stage.append(rail);
+  wireRailDrag();
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => railHeight()).observe(rail);
 
   stage.append(flyout);
@@ -161,6 +211,13 @@ export function wireRail() {
   });
 
   document.addEventListener('click', e => { if (!flyout.hidden && !flyout.contains(e.target) && !e.target.closest('#ctxMenu')) flyShown(null); });
+  // Escape closes it too, and only it: heard before the bench's own keys, which would drop the selection (the menu on
+  // one of its parts, open over it, goes first)
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || flyout.hidden || document.querySelector('dialog[open], #ctxMenu:not([hidden])')) return;
+    e.preventDefault(); e.stopPropagation();
+    const b = flyFor; flyShown(null); if (b && b.isConnected) b.focus();
+  }, true);
 
   document.getElementById('btnHoles').addEventListener('click', () => {
     project.style = Object.assign({}, project.style);
@@ -174,6 +231,7 @@ export function wireRail() {
   document.getElementById('btnNamesUp').addEventListener('click', () => labelSize(1.25));
 
   document.getElementById('btnNamesDown').addEventListener('click', () => labelSize(0.8));
+  document.getElementById('btnNames').addEventListener('click', () => labelHideSet(!project.labelHide));
   document.getElementById('btnNamesFixed').addEventListener('click', () => labelFixedSet(!project.labelFixed));
 
   document.getElementById('btnRailToggle').addEventListener('click', () => {
@@ -184,12 +242,14 @@ export function wireRail() {
 
   layoutPalette();
 
-  stage.addEventListener('dragover', e => { if (e.dataTransfer.types.includes(PART_DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  stage.addEventListener('dragover', e => { if (e.dataTransfer.types.includes(PART_DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (!LOCKED) carriedOver([e.clientX, e.clientY]); } });
+  stage.addEventListener('dragleave', e => { if (!stage.contains(e.relatedTarget)) carriedOver(null); });
+  document.addEventListener('dragend', carryDone);
 
   stage.addEventListener('drop', e => {
     const k = e.dataTransfer.getData(PART_DRAG);
     if (!k || LOCKED) return;
-    e.preventDefault(); e.stopImmediatePropagation(); stage.classList.remove('drop'); pickerShown(false); flyShown(null);
+    e.preventDefault(); e.stopImmediatePropagation(); stage.classList.remove('drop'); carryDone(); pickerShown(false); flyShown(null);
     if (k.startsWith('pack:')) { const m = /^pack:(.+):(\d+)$/.exec(k), pk = m && PACKS.list.find(p => p.id === m[1]); if (pk) placePackPart(pk, +m[2], [e.clientX, e.clientY]); }
     else addPart(k, [e.clientX, e.clientY]);
   }, true);

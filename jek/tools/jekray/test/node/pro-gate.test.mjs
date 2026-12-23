@@ -112,6 +112,10 @@ test('each piece of the designers’ work asks for JEKrayPro before it is done, 
   // a design (an assembly's parts) is JEKrayPro's to export; a lens or a mirror of the bench's own is anyone's
   const zx = assertGated('io/zmx-export.js', 'exportZmx', 'export a design');
   assert.ok(has(zx.guard.test, n => n.type === 'CallExpression' && n.callee.name === 'asmOfSelection'), 'exportZmx gates only a design (asmOfSelection)');
+  // a coating put straight on its JEKray face is a free account's, as its .coat file is; keeping it in the cloud is not
+  for (const [fn, why] of [['putOnFace', 'put the coating on its face'], ['saveToCloud', 'save to the cloud']]) assertGated('../../jekfilm/src/io/cloud.js', fn, why);
+  const free = new RegExp(/const FREE_WORK = \/(.*)\/;/.exec(src)[1]);
+  assert.ok(free.test('put the coating on its face') && free.test('save a coating file') && !free.test('save to the cloud'));
   // the RF designer's way to a lens that can be made and quoted, and the coating designer, are open to all
   for (const fn of ['rwSynthCard', 'rwMakeCard', 'rwApplySynth']) assert.ok(!hasGate(fnOf('ui/rf-workspace.js', fn)), fn + ' is not gated');
   assert.ok(!astOf('ui/coat-workspace.js').body.some(s => s.type === 'ImportDeclaration' && /(^|\/)pro\.js$/.test(s.source.value)), 'the coating designer is not gated');
@@ -120,7 +124,7 @@ test('each piece of the designers’ work asks for JEKrayPro before it is done, 
 test('share links are JEKrayPro’s: made through the API with a plan, the QR code a short link, old links still opened, /s/ forwarded', () => {
   const read = p => p.startsWith('src/') ? readSrc(p.slice(4)) : readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
   const boot = read('src/ui/boot.js'), nf = read('../../../404.html');
-  // signed out, Share asks for a sign-in first (or offers a file); signed in without a plan, it says JEKrayPro is needed
+  // signed out, Share asks for a sign-in first; signed in without a plan, it says JEKrayPro is needed
   const sl = assertGated('io/share.js', 'shareLink', 'share a link');
   assert.ok(sl.before.some(s => s.type === 'IfStatement' && has(s.test, n => n.type === 'BinaryExpression' && n.operator === '===' && n.left.name === 'account' && n.right.type === 'Literal' && n.right.value === null)
     && has(s.consequent, n => n.type === 'CallExpression' && n.callee.name === 'shareSignIn')), 'shareLink asks a signed-out person to sign in before the plan is asked for');

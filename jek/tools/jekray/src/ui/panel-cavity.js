@@ -1,6 +1,5 @@
 import { TEST_MODE, clamp } from '../core/constants.js';
 import { fmtHz, fmtLen, fmtW } from '../core/format.js';
-import { cavLine } from '../core/beams-hom.js';
 import { allParts, deg, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
 import { allSources, getEl, holderOf, lightMode, lightOf, setLightMode } from '../state/elements.js';
 import { curBench } from '../state/tabs.js';
@@ -18,7 +17,7 @@ import {
   zoomRange
 } from './plots.js';
 import { popRadii, popStats, qdht } from '../engines/field.js';
-import { cavModes, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
+import { cavCold, cavHolds, cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
 import { interp2, popStats2 } from '../engines/field2d.js';
 import { popRunGen } from '../engines/beam-tree.js';
 import { changed, partsListMenu } from './actions.js';
@@ -35,7 +34,7 @@ export function cavityLater() {
   // (a cavity the worker found nothing to solve in, no light in it, is kept as such: asked again at every step, it held the
   // worker at work for nothing all the time a sweep played)
   const kept = cavByTrace.get(lastTrace);
-  if (kept && findCavities().every(c => kept.has(c.id))) { let any = false; for (const [k, v] of kept) if (v) { cavSolved.set(k, v); any = true; } if (any) syncPanel(); return; }
+  if (kept && findCavities().every(c => kept.has(c.id))) { let any = false; for (const [k, v] of kept) if (v.none) { if (!cavNone.has(k) || cavNone.get(k).trace !== lastTrace) { cavNone.set(k, { trace: lastTrace, why: v.none }); any = true; } } else { cavSolved.set(k, v); any = true; } if (any) syncPanel(); return; }
   // while a sweep plays, one being solved is let finish (kept for its step) rather than replaced at every step, which
   // stopped the worker each time and never solved any
   if (hooks.playing() && cavJob && !cavJob.done && cavJob.worker) return;
@@ -45,8 +44,8 @@ export function cavityLater() {
     // (done: and if the bench moved on meanwhile, asked again for where it is now)
     const asked = findCavities().map(c => c.id);
     fwRequest('cavity', 'cavity').then(o => {
-      // (answered, not replaced: what it found for each cavity asked about kept with the trace, nothing for one it did not solve)
-      if (o === true) { const M = cavByTrace.get(job.trace) || new Map(); for (const id of asked) if (!M.has(id)) M.set(id, null); cavByTrace.set(job.trace, M); }
+      // (answered, not replaced: what it found for each cavity asked about kept with the trace, the reason for one it did not solve)
+      if (o && o.none) { const why = new Map(o.none); if (job.trace === lastTrace) for (const [k, w] of why) cavNone.set(k, { trace: lastTrace, why: w }); const M = cavByTrace.get(job.trace) || new Map(); for (const id of asked) if (!M.has(id)) M.set(id, { none: why.get(id) || 'faint' }); cavByTrace.set(job.trace, M); }
       if (cavJob === job) { job.done = true; syncPanel(); if (job.trace !== lastTrace) cavityLater(); }
     })
       .catch(() => { if (cavJob === job) cavJob = null; cavityLater(); });
@@ -74,9 +73,19 @@ function cavGainRows(c) {
     ['Saturated gain', L.G.map((q, i) => '\u00d7' + (+L.Gsat[i].toPrecision(4)) + ' a pass in ' + q.e.name + ' (small-signal \u00d7' + (+q.g0.toPrecision(4)) + ', mode ' + fmtLen(q.w) + ')').join('; ')],
     ['Threshold', '\u00d7' + (+L.need.toPrecision(4)) + ' a pass: ' + (+(Math.log(g.g0) / Math.log(L.need)).toPrecision(3)) + '\u00d7 above it']];
   for (const o of L.outs) rows.push(['Output through ' + o.e.name, fmtW(o.P) + ' (T ' + (+(100 * o.T).toPrecision(3)) + '%)']);
-  if (L.best) rows.push(['Best output coupler', 'R ' + (+(100 * L.best.R).toPrecision(3)) + '% on ' + L.best.e.name + ' gives ' + fmtW(L.best.P)]);
+  if (L.best) rows.push(['Best output coupler', L.best.least ? 'as little transmission on ' + L.best.e.name + ' as you can: up to ' + fmtW(+L.best.P.toPrecision(3)) : 'R ' + (+(100 * L.best.R).toPrecision(3)) + '% on ' + L.best.e.name + ' gives ' + fmtW(L.best.P)]);
   return rows;
 }
+/* Why a cavity has no steady state, where a run has been and found none: null while it is still to be worked out */
+const CAV_NONE = {
+  many: 'not worked out: the light here splits into more beams than the field follows, and this loop\u2019s are past them. Fewer wavelengths, or a higher minimum power, may bring it in',
+  faint: 'none: too little light gets into the loop to build one up',
+};
+/* the steady state a card shows: of a cavity that lases, without its gain. What the seed builds up in the gain held a hair
+   below threshold says nothing of the laser, whose own light is the Laser row's; the cavity's lines and modes are still its own */
+const lasing = c => { const L = c.gained !== 1 ? laserState(c) : null; return !!(L && L.above); };
+const cavShown = (c, S) => (lasing(c) ? cavCold(S, c.gained) : S);
+const cavNoneOf = (id, S) => { if (S && !S.res) return 'faint'; const N = S ? null : cavNone.get(id); return N && N.trace === lastTrace ? N.why : null; };
 function cavityCard(c) {
   const box = h('div', { class: 'rt-cavity' });
   const head = h('h3', null, c.name + ': ' + (c.kind === 'linear' ? 'linear, ' : 'ring, ') + c.names.join(' \u2192 ') + (c.kind === 'ring' ? ' \u2192 ' + c.names[0] : ''));
@@ -94,17 +103,21 @@ function cavityCard(c) {
   const refresh = () => {
     let S = cavSolved.get(c.id);
     if (S && S.trace !== lastTrace) S = null;
+    const laser = lasing(c), bare = c.gained !== 1 ? ', without the gain' : '';
+    S = cavShown(c, S);
     const P = S && S.res;
-    if (!P) cavityLater();
+    const none = cavNoneOf(c.id, S);
+    if (!P && !none) cavityLater();
     const rows = [
       ['Free spectral range', fmtHz(c.fsr)],
       ['Round-trip optical path', fmtLen(c.Lopt)],
-      ['Finesse', c.finesse ? String(+c.finesse.toPrecision(4)) : '\u2014'.replace('\u2014', 'n/a')],
-      ['Linewidth (FWHM)', c.linewidth ? fmtHz(c.linewidth) : 'n/a'],
-      ['Round-trip power kept', c.rho !== null ? (100 * c.rho * c.rho).toPrecision(5) + '%' : 'n/a'],
+      ['Finesse' + bare, c.finesse ? String(+c.finesse.toPrecision(4)) : '\u2014'.replace('\u2014', 'n/a')],
+      ['Linewidth (FWHM)' + bare, c.linewidth ? fmtHz(c.linewidth) : 'n/a'],
+      ['Round-trip power kept' + bare, c.rho0 !== null ? (100 * c.rho0 * c.rho0).toPrecision(5) + '%' : 'n/a'],
+      ...(bare && !laser && c.rho !== null ? [['Round-trip power kept, with it', (100 * c.rho * c.rho).toPrecision(5) + '%']] : []),
       ...cavGainRows(c),
       ['Input coupler lets in', c.Tin !== null ? (100 * c.Tin).toPrecision(3) + '%' : 'n/a'],
-      ['Build-up on resonance', c.buildup !== null ? String(+c.buildup.toPrecision(4)) + '\u00d7' : 'n/a'],
+      ['Build-up on resonance' + bare, c.buildup !== null ? String(+c.buildup.toPrecision(4)) + '\u00d7' : 'n/a'],
       ['Stability', c.stability.x === c.stability.y && Math.abs(c.stability.hx - c.stability.hy) < 1e-9 ? c.stability.x + ', m = ' + (+c.stability.hx.toFixed(4))
         : c.stability.turned ? c.stability.x + ' along one axis (m = ' + (+c.stability.hx.toFixed(4)) + '), ' + c.stability.y + ' along the other (m = ' + (+c.stability.hy.toFixed(4)) + '); its axes turned out of the plane'
         : c.stability.x + ' in the plane, ' + c.stability.y + ' out of it'],
@@ -135,26 +148,23 @@ function cavityCard(c) {
       }
     }
     if (P) {
-      const scale = S.eng === '2d' ? 1 : (() => { const J = c.segs[0].J; return J.reduce((a, v) => a + v * v, 0); })();
       const off = -P.dLock * c.fsr / (2 * Math.PI), src = getEl(c.segs[0].src);
-      // every mode of a beam of M^2 above 1, and over the laser's line when it has one
-      const all = [S, ...(S.others || [])], line = r => cavLine(r.res, c.Lg || c.Lopt, src);
-      const circ0 = all.reduce((a, r) => a + r.res.at(r.delta).P, 0) * scale;
-      const circ = all.reduce((a, r) => { const l = line(r); return a + (l ? l.avg(r.delta) : r.res.at(r.delta).P); }, 0) * scale;
-      rows.push(['Circulating (\u00d7 the source)', String(+circ.toPrecision(4)) + (S.mode === 'lock' ? ', locked' : ', as built') + (circ !== circ0 ? ', over the laser\u2019s line' : '')]);
-      if (circ !== circ0) rows.push(['At the line\u2019s centre', String(+circ0.toPrecision(4))]);
-      if (all.length > 1) rows.push(['Beam modes summed (M\u00b2)', String(all.length)]);
-      rows.push(['Built up from what gets in', String(+(P.at(S.delta).P / (P.beta * P.beta)).toPrecision(4)) + '\u00d7']);
+      // both halves of unpolarised light, every mode of a beam of M^2 above 1, and over the laser's line when it has one
+      const Hd = cavHolds(S, c.Lg || c.Lopt, src), circ0 = Hd.centre, circ = Hd.circ;
+      if (!laser) rows.push(['Circulating (\u00d7 the source)', String(+circ.toPrecision(4)) + (S.mode === 'lock' ? ', locked' : ', as built') + (circ !== circ0 ? ', over the laser\u2019s line' : '')]);
+      if (!laser && circ !== circ0) rows.push(['At the line\u2019s centre', String(+circ0.toPrecision(4))]);
+      if (Hd.modes > 1) rows.push(['Beam modes summed (M\u00b2)', String(Hd.modes)]);
+      rows.push(['Built up from what gets in' + (laser ? bare : ''), String(+Hd.gain.toPrecision(4)) + '\u00d7']);
       rows.push(['As built, off resonance by', fmtHz(Math.abs(off))]);
-    } else rows.push(['Steady state', 'working it out\u2026']);
+    } else rows.push(['Steady state', none ? CAV_NONE[none] : 'working it out\u2026']);
     const s2 = JSON.stringify(rows);
     if (s2 !== sig) { sig = s2; dl.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }
     drawCavityScan(cv, c, pseudo);
     // its own modes, from the round trip: once per solve
     if (P && modesFor !== P) {
       modesFor = P;
-      const ms = cavModes(P, c.fsr, 6);
-      modesBox.replaceChildren(h('h4', null, 'Modes of the cavity'));
+      const ms = cavModes(cavCold(cavSolved.get(c.id), c.gained).res, c.fsr, 6);
+      modesBox.replaceChildren(h('h4', null, 'Modes of the cavity' + bare));
       if (!ms.length) modesBox.append(h('p', { class: 'note' }, 'None settled yet.'));
       for (const md of ms) {
         const th = h('canvas');
@@ -196,9 +206,9 @@ function drawCavityScan(cv, c, pseudo) {
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, hgt);
   cv._full = null; cv._csv = null;
   updateSyncButtons();
-  const S0 = cavSolved.get(c.id), S = S0 && S0.trace === lastTrace ? S0 : null, P = S && S.res;
+  const S0 = cavSolved.get(c.id), S = S0 && S0.trace === lastTrace ? cavShown(c, S0) : null, P = S && S.res;
   g.fillStyle = getCss('--jek-ink-soft'); g.font = axisFont();
-  if (!P) { g.fillText('working out the steady state…', 4, 14); return; }
+  if (!P) { g.fillText(cavNoneOf(c.id, S) ? 'no steady state to scan' : 'working out the steady state…', 4, 14); return; }
   const Z = plotZoom(pseudo, 'scan');
   // across: the laser's detuning over one free spectral range; up: the circulating power, as
   // a share of its peak (a log scale shows the small higher-mode lines)
@@ -210,9 +220,7 @@ function drawCavityScan(cv, c, pseudo) {
   const n = Math.max(400, Math.round(A.w * 2));
   // every mode of a beam of M^2 above 1 adds its power; a laser with a line of its own
   // builds up the average over it (solid), the line's centre alone shown faint
-  const all = [S, ...(S.others || [])], src = getEl(c.segs[0].src);
-  const lines = all.map(r => cavLine(r.res, c.Lg || c.Lopt, src));
-  const pk = all.reduce((a, r) => a + r.res.Plock, 0);
+  const Hd = cavHolds(S, c.Lg || c.Lopt, getEl(c.segs[0].src)), pk = Hd.locked;
   const curve = (fn, style, lw) => {
     g.strokeStyle = style; g.lineWidth = lw; g.beginPath();
     for (let i = 0; i <= n; i++) {
@@ -223,16 +231,15 @@ function drawCavityScan(cv, c, pseudo) {
     g.stroke();
   };
   g.save(); g.beginPath(); g.rect(A.l, A.t - 2, A.w + 2, A.h + 4); g.clip();
-  const centre = d => all.reduce((a, r) => a + r.res.at(d).P, 0);
-  const avgd = d => all.reduce((a, r, k) => a + (lines[k] ? lines[k].avg(d) : r.res.at(d).P), 0);
-  plotCsv(cv, 'cavity scan', ['detuning_Hz', 'circulating_of_peak', ...(lines.some(Boolean) ? ['over_the_line'] : [])], () => {
+  const centre = Hd.centreAt, avgd = Hd.lineAt;
+  plotCsv(cv, 'cavity scan', ['detuning_Hz', 'circulating_of_peak', ...(Hd.broad ? ['over_the_line'] : [])], () => {
     const r = [];
-    for (let i = 0; i <= 1000; i++) { const f = -0.5 + i / 1000, d = -2 * Math.PI * f; r.push([f * c.fsr, centre(d) / pk, ...(lines.some(Boolean) ? [avgd(d) / pk] : [])]); }
+    for (let i = 0; i <= 1000; i++) { const f = -0.5 + i / 1000, d = -2 * Math.PI * f; r.push([f * c.fsr, centre(d) / pk, ...(Hd.broad ? [avgd(d) / pk] : [])]); }
     return r;
   });
-  if (lines.some(Boolean)) {
+  if (Hd.broad) {
     curve(centre, 'rgba(90,180,200,0.35)', 1);
-    curve(d => all.reduce((a, r, k) => a + (lines[k] ? lines[k].avg(d) : r.res.at(d).P), 0), getCss('--jek-cyan'), 1.6);
+    curve(avgd, getCss('--jek-cyan'), 1.6);
   } else curve(centre, getCss('--jek-cyan'), 1.3);
   // where the laser is as built (0) and where the lock puts it
   const mark = (f, dash) => { const X = A.l + (f - xa) / (xb - xa) * A.w; g.strokeStyle = inkA(0.35); g.setLineDash(dash); g.beginPath(); g.moveTo(X, A.t); g.lineTo(X, A.t + A.h); g.stroke(); g.setLineDash([]); };
@@ -274,6 +281,13 @@ export function renderOverview() {
       screen: '#ffb347', stop: '#9aa4ab', waveplate: '#73b9ca', polariser: '#b79bff', mask: '#d8b35a',
       grating: '#c9a6ff', crystal: '#b79bff', fibre: '#e86fa6', detector: '#7ee0a1', ccd: '#4a5a86', faraday: '#ff9f6b', isolator: '#ff9f6b',
       filter: '#9aa4ab', gain: '#ff6a3d', cell: '#c79bff', nlc: '#78c8a0', link: '#7fdcff', fcomp: '#e86fa6', elec: '#f2c14e', aom: '#9ad0ff', eom: '#c6a8ff' };
+    // (kept up with the part: a source's colour changes with its wavelength and as one is picked)
+    const swatch = el => {
+      const s = h('span', { class: 'swatch' }); let was = null;
+      bindSync(s, () => { const c = col[el.type] || (el.type === 'draw' ? (el.stroke !== 'none' ? el.stroke : el.fill !== 'none' ? el.fill : '#9aa4ab') : el.colour); if (c !== was) s.style.background = was = c; });
+      return s;
+    };
+    const named = el => { const s = h('span', { class: 'nm' }); bindSync(s, () => { if (s.textContent !== el.name) s.textContent = el.name; }); return s; };
     // with several benches, a tab for each (the one on show first, and chosen when it changes): the parts of the one chosen
     const multi = project.benches.length > 1;
     if (listShown !== curBench().id) { listShown = curBench().id; listTab = curBench().id; }
@@ -288,6 +302,8 @@ export function renderOverview() {
     if (suppressedPart(selectedId)) chosen.add(selectedId);
     for (const b of project.benches.filter(b2 => !multi || b2.id === listTab)) {
       const mine = every.filter(e => e.bench === b.id);
+      // the groups on it, by number where there are several (a part and its holder are one part, not a group here)
+      const groups = [...new Set(mine.filter(e => e.group && !holderOf(e)).map(e => e.group))];
       if (multi && !mine.length) list.append(h('li', { class: 'tabhead' }, 'No parts on ' + b.name + ' yet'));
       for (const [key, title] of LIST_KINDS) {
         const of = mine.filter(e => listKind(e) === key && !(e.type === 'stl' && e.group && holderOf(e)));   // (a holder's bodies are part of their optic's row)
@@ -300,14 +316,15 @@ export function renderOverview() {
             'aria-label': (el.hide3d ? 'Show ' : 'Hide ') + el.name + ' on the bench',
             onclick: () => { checkpoint(); if (el.hide3d) delete el.hide3d; else el.hide3d = true; changed(true); } }) : null;
           if (eye) eye.innerHTML = el.hide3d ? EYE_SHUT : EYE_OPEN;
-          const kind = typeLabel(el) + (el.group && holderOf(el) ? ', in its holder' : '');
+          const kind = typeLabel(el) + (el.group ? holderOf(el) ? ', in its holder' : groups.length > 1 ? ', group ' + (groups.indexOf(el.group) + 1) : ', grouped' : '');
+          const mates = el.group && !holderOf(el) ? mine.filter(e => e !== el && e.group === el.group).map(e => e.name) : [];
           // suppressed: struck through, its menu's Unsuppress bringing it back (the bench's menu for the rest)
           list.append(h('li', { class: 'rt-plrow' + (chosen.has(el.id) ? ' on' : '') + (el.hide3d ? ' hid' : '') + (el.suppressed ? ' sup' : ''),
             oncontextmenu: ev => { ev.preventDefault(); partsListMenu(ev.clientX, ev.clientY, el); } },
-            h('button', { type: 'button', class: 'rt-plname', title: el.name + ' (' + kind + ')' + (el.suppressed ? ', suppressed: right-click to unsuppress' : ''), // (Shift or Ctrl with the click: added to those chosen, or taken from them, as on the bench)
+            h('button', { type: 'button', class: 'rt-plname', title: el.name + ' (' + kind + ')' + (el.suppressed ? ', suppressed: right-click to unsuppress' : '') + (mates.length ? '. Grouped with ' + mates.join(', ') + ': picked and moved as one (Ctrl+Shift+G ungroups them)' : ''), // (Shift or Ctrl with the click: added to those chosen, or taken from them, as on the bench)
               onclick: ev => { const S0 = selection(); if ((ev.shiftKey || ev.ctrlKey || ev.metaKey) && S0.length && !el.suppressed && S0.every(x => x.bench === el.bench)) { setSelection(S0.some(x => x.id === el.id) ? S0.filter(x => x.id !== el.id) : S0.concat([el])); renderPanel(); requestRender(); } else { const H = holderOf(el); if (H) setSelection([el, ...H.bodies]); else selectEl(el); } } },
-              h('span', { class: 'swatch', style: 'background:' + (col[el.type] || (el.type === 'draw' ? (el.stroke !== 'none' ? el.stroke : el.fill !== 'none' ? el.fill : '#9aa4ab') : el.colour)) }),
-              h('span', { class: 'nm' }, el.name), h('span', { class: 't' }, kind)), ...(eye ? [eye] : [])));
+              swatch(el),
+              named(el), h('span', { class: 't' }, kind)), ...(eye ? [eye] : [])));
         }
       }
     }
@@ -335,7 +352,7 @@ export function showBenchSettings() {
   const lim = numInput(limId, () => project.maxBounces, v => { project.maxBounces = Math.round(clamp(v, 1, 100000)); });
   const floorId = 'rtf' + (setFid(fid + 1));
   // (a floor typed in is the bench's own, kept whatever its accuracy)
-  const floor = numInput(floorId, () => project.minPower, v => { if (v > 0) { project.minPower = clamp(v, 1e-6, 50); project.floorSet = true; } });
+  const floor = numInput(floorId, () => project.minPower, v => { if (!(v > 0)) return 'Must be over 0'; project.minPower = clamp(v, 1e-6, 50); project.floorSet = true; });
   // how finely the light is worked out, one choice for the bench: its parts' rays and grids, its power floor and the
   // samples the engines take (state/accuracy.js)
   nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
@@ -343,7 +360,7 @@ export function showBenchSettings() {
       title: 'How finely the light is worked out: Draft half the rays and samples (a field grid of 128, a 1% power floor), Normal as always (256, 0.1%), Fine twice (512, 0.01%). A count set by hand in a part\u2019s panel stays as set' })),
     h('p', { class: 'note', style: 'margin-top:0.2rem' }, 'The rays and field grid of each part, the power floor and the samples each reading takes: Draft for a quick look, Fine to check a figure. A count set by hand in a part\u2019s panel stays as set.'));
   nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
-    selectField('Snap while dragging', [['0', 'Off'], ['0.1', '0.1 mm'], ['1', '1 mm'], ['5', '5 mm'], ['12.5', '12.5 mm'], ['25', '25 mm (hole pitch)']],
+    selectField('Snap while dragging', [['0', 'Off'], ['1', '1 mm, finer as you zoom in'], ['0.1', '0.1 mm'], ['5', '5 mm'], ['12.5', '12.5 mm'], ['25', '25 mm (hole pitch)']],
       () => String(project.snap), v => project.snap = +v, { wide: true }),
     selectField('Hardware', [['metric', 'Metric'], ['imperial', 'Imperial']], () => (project.hardware === 'imperial' ? 'imperial' : 'metric'), v => { project.hardware = v; },
       { wide: true, title: 'The posts and post holders that stock holders stand on: metric lengths (20, 30, 40, 50, 75 mm and up) or imperial (1", 1.5", 2", 3" and up). Changed, each holder is given a post and post holder of the other kind that reach its optic.' }),
@@ -362,7 +379,7 @@ export function showBenchSettings() {
   };
   // (the fading by power is View › Display's)
   nodes.push(pick('rays', 'Rays'), pick('gauss', 'Gaussian beams'), pick('field', 'Diffracted field (slower)'));
-  if (L.field) nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.4rem' },
+  if (L.field) nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.4rem', title: 'The field drawn on the bench between the parts. A screen\u2019s map has a Map scale of its own, on its Diffraction tab' },
     selectField('Field intensity', [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], () => L.scale, v => { L.scale = v; }, { wide: true })));
   nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'For every source on the bench, and what every part reads: a detector, a screen or a fibre takes its light from the model chosen. Rays carry power but no phase, so a detector reached by one laser\u2019s light along two paths reads nothing in Rays (its fringe needs the beams or the field). A lamp or an LED is rays in every model, its light added as power. A part with no reading in a model yet says so.'));
   const gh = h('input', { type: 'checkbox' });
@@ -379,7 +396,7 @@ export function showBenchSettings() {
   infoDialog('Bench settings', nodes);
 }
 /* Settings' light model (one of three) and the fading by power */
-const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightEnv', 'gauss'], ['btnLightField', 'field']];
+export const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightEnv', 'gauss'], ['btnLightField', 'field']];
 const ACC_ITEMS = [['btnAccDraft', 'draft'], ['btnAccNormal', 'normal'], ['btnAccFine', 'fine'], ['btnAccCustom', 'custom']];
 /* Settings › Custom…: the bench's accuracy setting by setting, in a window of its own. It opens on the level the bench is
    at; the first change makes the bench Custom, and each change is a step Undo takes back. */
@@ -405,7 +422,7 @@ export function showAccCustom() {
     return selectField(name, opts.map(f => [String(f), fx(f) + ' \u00b7 ' + what(f)]), () => String(S[k]), v => set(k, +v), { wide: true, title });
   };
   const floorId = 'rtf' + (setFid(fid + 1));
-  const floor = numInput(floorId, () => accSpec().floor, v => { if (v > 0) set('floor', clamp(v, 1e-6, 50), false); });
+  const floor = numInput(floorId, () => accSpec().floor, v => { if (!(v > 0)) return 'Must be over 0'; set('floor', clamp(v, 1e-6, 50), false); });
   const from = a => h('button', { type: 'button', class: 'rt-btn', onclick: () => { checkpoint(); setAccuracy('custom', ACC_PRESETS[a]); changed(true); lightMenuShown(); showAccCustom(); } }, 'Start from ' + ({ draft: 'Draft', normal: 'Normal', fine: 'Fine' })[a]);
   infoDialog('Custom accuracy', [
     h('p', { class: 'note', style: 'margin-top:0' }, accuracy() === 'custom' ? 'The bench is at Custom accuracy: each setting below as chosen. Normal is \u00d71 throughout.'
@@ -424,6 +441,11 @@ export function applyAccuracy(level) {
   if (level === accuracy()) return;
   checkpoint(); setAccuracy(level); changed(true); lightMenuShown();
 }
+/* the bench's light set (Settings › Light, and the switch on the bench), as one Undo step */
+export function applyLight(k) {
+  if (lightMode() === k) return;
+  checkpoint(); setLightMode(k); changed(false); lightMenuShown();
+}
 export function lightMenuShown() {
   if (!project) return;
   const m = lightMode();
@@ -434,10 +456,7 @@ export function lightMenuShown() {
 }
 export function wireBenchSettings() {
   document.getElementById('btnBenchSet').addEventListener('click', showBenchSettings);
-  for (const [id, k] of LIGHT_ITEMS) document.getElementById(id).addEventListener('click', () => {
-    if (lightMode() === k) return;
-    checkpoint(); setLightMode(k); changed(false); lightMenuShown();
-  });
+  for (const [id, k] of LIGHT_ITEMS) document.getElementById(id).addEventListener('click', () => applyLight(k));
   for (const [id, k] of ACC_ITEMS) document.getElementById(id).addEventListener('click', () => (k === 'custom' ? showAccCustom() : applyAccuracy(k)));
   document.getElementById('btnLightFade').addEventListener('click', () => {
     const L = lightOf(); checkpoint(); L.byPower = L.byPower === false; changed(false); lightMenuShown();
@@ -475,7 +494,7 @@ export function showUsingBench() {
     h('li', null, 'On a screen\u2019s plots, scroll to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan and double-click to see the whole plot again; the buttons under each plot zoom one axis at a time. Curves that rise from zero stretch up from their baseline.'),
     h('li', null, 'The tab on the bench\u2019s left edge brings out the Bench panel (the parts list and the count of rays; snapping and the light\u2019s ticks are in Settings \u203a Bench settings\u2026); a part\u2019s panel opens on the right. The pin in a panel\u2019s title keeps it open: what you select next opens beside it, so a screen\u2019s plots stay in view while you change other things. Click a pinned panel\u2019s title to select its element.'),
     h('li', null, h('kbd', null, '\u2190\u2191\u2192\u2193'), ' nudge, ', h('kbd', null, 'Del'), ' delete, ', h('kbd', null, 'Ctrl'), ' ', h('kbd', null, 'D'), ' duplicate, ', h('kbd', null, 'Ctrl'), ' ', h('kbd', null, 'Z'), ' undo.')),
-    h('p', { style: 'margin-top:0.75rem' }, 'Your work is kept in this browser automatically. To move a project to another browser or share it, use Save .jekray and open the file there.')]);
+    h('p', { style: 'margin-top:0.75rem' }, 'Your work is kept in this browser automatically. To move a bench to another browser or share it, use Save .jekray and open the file there.')]);
 }
 /* File › Bench notes…: what the bench is, where it came from, what was assumed (the author's, or an assistant's) */
 export function showNotes() {

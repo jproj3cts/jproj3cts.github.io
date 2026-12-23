@@ -41,9 +41,7 @@ export function fillRecent() {
   menu.replaceChildren(...(list.length ? list.map(r => h('button', { type: 'button', role: 'menuitem', title: r.label, onclick: () => openRecent(r) },
     h('span', { class: 'rt-recentname' }, r.label), h('span', { class: 'k' }, KIND[r.kind] || ''))) : [h('span', { class: 'rt-menunote' }, out ? 'Signed out, the files you open are not kept here: a free account keeps them.' : 'Nothing opened yet: a file, an example or a cloud bench you open is kept here.')]),
     ...(out && list.length ? [h('span', { class: 'rt-menunote' }, 'A free account keeps the files you open here too.')] : []),
-    ...(list.length && !out ? [h('div', { class: 'sep' }), h('button', { type: 'button', role: 'menuitem', onclick: () => { try { localStorage.removeItem(OPENED_KEY); } catch (err) { /* none */ } fillRecent(); } }, 'Clear this list')] : []),
-    // this bench's own earlier versions, as this browser kept them (File › Open recent › Earlier versions… it was)
-    h('div', { class: 'sep' }), h('button', { type: 'button', role: 'menuitem', 'data-click': 'btnSnaps' }, 'Earlier versions\u2026'));
+    ...(list.length && !out ? [h('div', { class: 'sep' }), h('button', { type: 'button', role: 'menuitem', onclick: () => { try { localStorage.removeItem(OPENED_KEY); } catch (err) { /* none */ } fillRecent(); } }, 'Clear this list')] : []));
 }
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */

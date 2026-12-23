@@ -89,6 +89,7 @@ The Spectrum tab plots counts against wavelength, on a linear or log scale, and 
 - The dispersion is even across the array.
 - Quantum efficiencies are typical curves for each sensor, not a particular instrument's.
 - Light reaching the body other than through its face is not stopped by it.
+- At steep angles a Gaussian beam is less exact than the rays: with the light 80° or more from its axis, the share of a wide beam that gets through can differ from the share of the rays. To check a steep one, work the light out as rays (**Settings › Rays**).
 </div>
 
 ## Related

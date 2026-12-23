@@ -5,6 +5,8 @@ import { diffraction } from '../engines/pd-cavity.js';
 import { binnedField, screenStats } from '../engines/screen-stats.js';
 import { downloadFile, fitView, safeFileName, toast } from '../ui/actions.js';
 import { accountGate } from '../ui/pro.js';
+import { onTab } from '../state/tabs.js';
+import { V3D } from '../ui/view3d.js';
 import { VecCtx, pdfDoc } from './pdf.js';
 
 /* ---------- The layout as a vector drawing ----------
@@ -43,9 +45,11 @@ export function layoutSvg(rec, title, unit = '') {     // unit: 'pt' for a figur
       out.push(a + bl + '/>');
     } else if (o.k === 'text') {
       const q = op(o.fill, o.alpha);
-      out.push('<text x="' + svgNum(o.x) + '" y="' + svgNum(o.y) + '" font-family="' + xmlEsc(o.family.replace(/"/g, "'")) + '" font-size="' + svgNum(o.size) + '"' +
+      // anchored where it was set from, its end or its middle: opened without its font, it keeps its place
+      const by = o.anchor === 'end' ? o.w : o.anchor === 'middle' ? o.w / 2 : 0, X = svgNum(o.x + by * Math.cos(o.rot)), Y = svgNum(o.y + by * Math.sin(o.rot));
+      out.push('<text x="' + X + '" y="' + Y + '"' + (by ? ' text-anchor="' + o.anchor + '"' : '') + ' font-family="' + xmlEsc(o.family.replace(/"/g, "'")) + '" font-size="' + svgNum(o.size) + '"' +
         (o.bold ? ' font-weight="600"' : '') + (o.italic ? ' font-style="italic"' : '') + ' fill="' + hex(o.fill) + '"' + (q ? ' fill-opacity="' + q.trim() + '"' : '') +
-        (Math.abs(o.rot) > 1e-6 ? ' transform="rotate(' + svgNum(o.rot / deg) + ' ' + svgNum(o.x) + ' ' + svgNum(o.y) + ')"' : '') + bl + '>' + xmlEsc(o.t) + '</text>');
+        (Math.abs(o.rot) > 1e-6 ? ' transform="rotate(' + svgNum(o.rot / deg) + ' ' + X + ' ' + Y + ')"' : '') + bl + '>' + xmlEsc(o.t) + '</text>');
     } else if (o.k === 'layer') {
       out.push('<image x="0" y="0" width="' + svgNum(rec.w) + '" height="' + svgNum(rec.h) + '" preserveAspectRatio="none" xlink:href="' + rec.layer.toDataURL('image/png') + '"' + bl + '/>');
     }
@@ -58,25 +62,28 @@ const layoutPdf = rec => pdfDoc([rec], project.name);
 /* the layout as a picture: the whole tab, framed as Fit frames it, or (view) just what is on screen now */
 export async function exportLayout(kind, view) {
   if (!accountGate('export the layout')) return;
-  const base = safeFileName(project.name) + (project.benches.length > 1 ? ' - ' + safeFileName((project.benches.find(b => b.id === project.tab) || {}).name) : '');
-  const keep = Object.assign({}, V());
+  // what is on the screen in 3D is the 3D view, which comes as pixels alone
+  const in3d = view && V3D.active();
+  if (in3d && kind === 'png') { V3D.png(); return; }
+  const base = safeFileName(project.name) + (project.benches.length > 1 ? ' - ' + safeFileName((project.benches.find(b => b.id === project.tab) || {}).name) : '') + (view ? ' - view' : '');
+  const keep = Object.assign({}, V()), empty = project.elements.some(onTab) ? '' : '. There is nothing on the bench yet', above = (in3d ? ', the bench from above: the 3D view is saved as a PNG' : '') + empty;
   if (!view) fitView();                                         // put back as soon as it is drawn
   try {
     if (kind === 'svg') {
       const name = base + '.svg';
       downloadFile(name, new Blob([layoutSvg(recordLayout())], { type: 'image/svg+xml' }));
-      toast('Saved ' + name);
+      toast('Saved ' + name + above);
     } else if (kind === 'pdf') {
       const name = base + '.pdf';
       downloadFile(name, await layoutPdf(recordLayout()));
-      toast('Saved ' + name);
+      toast('Saved ' + name + above);
     } else {
       const name = base + '.png';
       setExporting(true); render(); setExporting(false);           // without the handles
       canvas.toBlob(blob => {
         if (!blob) { toast('The layout could not be exported here.', true); return; }
         downloadFile(name, blob);
-        toast('Saved ' + name);
+        toast('Saved ' + name + empty);
       }, 'image/png');
       requestRender();
     }

@@ -68,10 +68,12 @@
             <button type="button" role="menuitem" data-icon="gallery" data-click="btnExamples">Open an example…</button>
             <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" hidden title="Every cloud bench, of every app, on JEKsuite (in its own tab)">My benches on JEKsuite…</button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" data-icon="save" data-click="btnSave" data-need="account" data-what="save the bench as a file">Save<span class="k">Ctrl+S</span></button>
+            <button type="button" role="menuitem" id="btnSaveFile" data-icon="save" data-need="account" data-what="save the bench as a file">Save as .jekray<span class="k">Ctrl+S</span></button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" hidden>Save to cloud</button>
             <button type="button" role="menuitem" id="btnCloudFork" data-icon="fork" hidden title="Carry on in a new cloud bench, leaving this one as it is">Fork this bench…</button>
-            <button type="button" role="menuitem" data-icon="link" data-click="btnShare" data-need="pro" data-what="share a link">Copy a share link</button>
+            <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="history" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">History of this bench…</button>
+            <button type="button" role="menuitem" data-icon="link" data-click="btnShare" data-need="pro" data-what="share a link">Share a link…</button>
+            <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Versions this browser kept as you worked, and before you opened something else">Earlier versions…</button>
             <button type="button" role="menuitem" id="btnNotes" data-icon="quote" title="What this bench is, where it comes from, what was assumed">Bench notes…</button>
             <div class="sep"></div>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="import" id="importSub">Import
@@ -117,7 +119,7 @@
         <div class="rt-more rt-phonegone">
           <button class="rt-btn rt-mbar" id="btnView" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="viewMenu">View</button>
           <div class="rt-menu rt-imenu" id="viewMenu" role="menu" hidden>
-            <button type="button" role="menuitem" id="btnFit" data-icon="fit">Fit view</button>
+            <button type="button" role="menuitem" id="btnFit" data-icon="fit">Fit view<span class="k">F</span></button>
             <button type="button" role="menuitem" id="btnZoomSel" data-icon="zoom">Zoom to selection<span class="k">Z</span></button>
             <div class="sep"></div>
             <button type="button" role="menuitemcheckbox" id="btnView3d" aria-checked="false" data-icon="check" hidden title="This tab in three dimensions (its free-space parts)">3D view</button>
@@ -128,8 +130,7 @@
             </div>
             </div>
             <div class="sep"></div>
-            <button type="button" role="menuitem" data-icon="parts" id="btnShowPanel" title="The panel of the selection, or of the bench, after its × closed it">Side panel</button>
-            <button type="button" role="menuitem" data-click="btnSideTab" data-icon="parts" title="The Bench panel: every part on the bench, and the count of its rays">Parts list and readout</button>
+            <button type="button" role="menuitemcheckbox" id="btnShowPanel" aria-checked="false" data-icon="check" title="The Bench panel, the selected part's and the pinned ones: put away together, and brought back, or the one its × closed">Panels</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnDisplay" data-icon="beam" title="How the bench is drawn: the names, the theme, the grid holes, the parts rail and the fading of weak light">Display…</button>
           </div>
@@ -174,11 +175,11 @@
           </div>
         </div>
         <div class="rt-more rt-phonegone">
-          <button class="rt-btn rt-mbar" id="btnSweeps" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="sweepsMenu">Sweeps</button>
+          <button class="rt-btn rt-mbar" id="btnSweeps" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="sweepsMenu">Sweeps<span class="rt-swcount"></span></button>
           <div class="rt-menu rt-imenu" id="sweepsMenu" role="menu" hidden>
             <button type="button" role="menuitem" id="btnPlayAll" data-icon="play" disabled>Play all</button>
             <button type="button" role="menuitem" id="btnPauseAll" data-icon="pause" disabled><span class="lbl">Pause all</span></button>
-            <button type="button" role="menuitem" id="btnSync" data-icon="sync" disabled title="Set every sweep to phase 0 and restart the shared clock">Sync phases</button>
+            <button type="button" role="menuitem" id="btnSync" data-icon="sync" disabled title="Set the phase of every sweep to 0&#176; and start the shared clock again">Zero phases</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSweepsWin" data-icon="wave" title="Every swept setting in one list: its range, waveform and rate, its spread, and Play all">All sweeps…</button>
             <button type="button" role="menuitem" id="btnScan" data-icon="chart" title="One swept setting stepped through its range, a reading plotted against it">Scan…</button>
@@ -216,13 +217,13 @@
         <!-- the items a window holds now (Display…, Bench settings…, About JEKray…, the Export picture), and those one
              item stands for: still found by Search commands, under their data-path, and clicked by the windows -->
         <div class="rt-menu rt-imenu" id="menuPool" role="menu" hidden>
-          <button data-path="File › Open recent" type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Versions this browser kept as you worked, and before you opened something else">Earlier versions…</button>
           <button data-path="Tools › Optics designer" type="button" role="menuitem" id="btnNewLens" data-ws="lens" data-icon="new" title="An assembly to design: a stop and a singlet to start from, in the Optics designer">Optics designer, new…</button>
           <button data-path="Tools › Optics designer" type="button" role="menuitem" id="btnLensOfSel" data-ws="lens" data-icon="open" title="The selected lenses, mirrors and stops, on one axis, designed as one in the Optics designer">Optics designer, of the selection</button>
           <button data-path="Settings › Bench settings" type="button" role="menuitemcheckbox" id="btnSquare" aria-checked="false" data-icon="check" title="New fibres, wires and waveguides laid square, as in a schematic: click for each corner. Links already laid keep their own way; a link’s panel changes it">Lay new links square</button>
           <button data-path="View › Display" type="button" role="menuitemcheckbox" id="btnLightFade" aria-checked="true" data-icon="check" title="Each ray and beam outline as bright as the power it carries, against the brightest source on the bench">Fade weak rays and beams</button>
           <button data-path="View › Display" type="button" role="menuitem" id="btnNamesUp" data-icon="blank" title="Parts' names bigger on the bench, at every zoom">Larger names</button>
           <button data-path="View › Display" type="button" role="menuitem" id="btnNamesDown" data-icon="blank" title="Parts' names smaller on the bench, at every zoom">Smaller names</button>
+          <button data-path="View › Display" type="button" role="menuitemcheckbox" id="btnNames" aria-checked="true" data-icon="check" title="The parts' names on the 2D bench (Names in 3D is in the View menu)">Names on the bench</button>
           <button data-path="View › Display" type="button" role="menuitemcheckbox" id="btnNamesFixed" aria-checked="false" data-icon="check" title="Parts' names the same size on the screen at any zoom, rather than a size on the bench (exports and figures keep their own sizes)">A fixed size on screen</button>
           <button data-path="View › Display" type="button" role="menuitemcheckbox" id="btnHoles" aria-checked="true" data-icon="check">Grid holes on the bench</button>
           <button data-path="View › Display" type="button" role="menuitemcheckbox" id="btnRailToggle" aria-checked="true" data-icon="check">Parts rail on the bench</button>
@@ -263,9 +264,9 @@
         </div>
         <div class="rt-group rt-right">
           <button class="rt-btn rt-tbl rt-getpro" id="btnGetPro" type="button" hidden title="JEKrayPro: plans and prices">Get Pro</button>
-          <button class="rt-btn rt-tbl" id="btnShare" data-icon="share" data-need="pro" data-what="share a link" title="Copy a short link that opens this bench as it is now (a free account keeps three at once; JEKrayPro any number)">Share</button>
+          <button class="rt-btn rt-tbl" id="btnShare" data-icon="share" data-need="pro" data-what="share a link" title="Your share links, and a new one that opens this bench as it is now (a free account keeps three at once; JEKrayPro any number)">Share</button>
           <button class="rt-btn rt-tbl" id="btnSave" data-icon="save" data-need="account" data-what="save the bench as a file" title="Save the bench as a .jekray file (Ctrl+S)"><span class="rt-savedot" id="saveDot" title="Changed since it was opened or saved" hidden></span>Save</button>
-          <button class="rt-btn rt-icon quiet rt-tbi" id="btnExamples" type="button" data-icon="gallery" aria-haspopup="dialog" title="Examples: benches to open and learn from" aria-label="Examples"></button>
+          <button class="rt-btn rt-icon quiet rt-tbi" id="btnExamples" type="button" data-icon="gallery" aria-haspopup="dialog" title="Examples: benches to open and learn from" aria-label="Examples"><span class="rt-tbword">Examples</span></button>
           <a class="rt-btn rt-icon rt-cartbtn quiet rt-tbi" id="btnCart" href="/jek/cart.html" target="_blank" rel="noopener" data-icon="cart" title="Your quote cart, on the JEK Systems site, in a new tab" aria-label="Quote cart"><span class="rt-cartcount" id="cartCount" hidden>0</span></a>
           <div class="rt-more rt-phonegone" id="acct" hidden>
             <button class="rt-btn rt-acct quiet" id="btnAcct" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="acctMenu">Sign in</button>
@@ -287,7 +288,7 @@
               <div class="sep"></div>
               <button type="button" role="menuitem" data-click="btnCmd" data-icon="search">Search commands…</button>
               <button type="button" role="menuitem" data-click="btnExamples" data-icon="gallery">Examples…</button>
-              <button type="button" role="menuitem" data-click="btnShare" data-icon="link" data-need="pro" data-what="share a link">Copy a share link</button>
+              <button type="button" role="menuitem" data-click="btnShare" data-icon="link" data-need="pro" data-what="share a link">Share a link…</button>
               <div class="sep"></div>
               <a role="menuitem" href="/jek/cart.html" target="_blank" rel="noopener" data-icon="cart">Quote cart<span class="k" id="moreCart"></span></a>
               <button type="button" role="menuitem" data-click="btnAcct" data-icon="user" id="moreAcct"><span class="lbl">Sign in…</span></button>
@@ -312,12 +313,16 @@
           <button type="button" class="rt-btn" id="cloudLockCopy">Work on a copy</button>
         </div>
         <canvas id="bench" tabindex="0" aria-label="Optical bench. Click an element to select it."></canvas>
+        <!-- until the bench is first drawn (the app's code comes after this markup); taken away by ui/boot.js -->
+        <p class="rt-opening rt-opening-t" id="stageLoading" role="status">Loading the bench…</p>
         <div class="rt-benchtabs" id="benchTabs" role="tablist" aria-label="Benches"></div>
         <canvas class="rt-minimap" id="minimap" hidden aria-label="Minimap: click or drag to move the view"></canvas>
         <div class="rt-measurebar" id="measureBar" hidden>
           <button type="button" data-mtool="ruler" class="on">Ruler</button><button type="button" data-mtool="angle">Angle</button><button type="button" data-mtool="clear" title="Remove every measurement on this tab (Delete removes the last one; Ctrl+Z brings them back)">Clear</button><button type="button" data-mtool="done">Done</button>
+          <span id="measureHint" role="status">Drag from one point to another</span>
         </div>
         <div class="rt-drawhint" id="drawHint" role="status" hidden></div>
+        <div class="rt-beamtip" id="beamTip" hidden></div>
         <div class="rt-menu rt-ctx" id="ctxMenu" role="menu" hidden></div>
         <div class="rt-coords" id="coords"></div>
         <button type="button" class="rt-sidetab" id="btnSideTab" aria-pressed="false" aria-label="Bench panel" title="The bench: its parts list and readout"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg></button>
@@ -338,7 +343,7 @@
             <div class="rt-swhead-acts" id="swPlayActs" role="group" aria-label="Every sweep">
               <button class="rt-dock-btn rt-ico" type="button" id="swPlayAll" title="Play every sweep" aria-label="Play every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4.5 3v10l8.5-5z"/></svg></button>
               <button class="rt-dock-btn rt-ico" type="button" id="swPauseAll" title="Pause every sweep" aria-label="Pause every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
-              <button class="rt-dock-btn rt-ico" type="button" id="swSync" title="Sync phases: every sweep back to the start of its cycle together" aria-label="Sync the sweeps' phases"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 6.5A5 5 0 0 0 3.6 5M3 9.5A5 5 0 0 0 12.4 11"/><path d="M3.2 2.5v2.8H6M12.8 13.5v-2.8H10"/></svg></button>
+              <button class="rt-dock-btn rt-ico" type="button" id="swSync" title="Zero phases: set the phase of every sweep to 0&#176; and start the shared clock again" aria-label="Zero phases"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 6.5A5 5 0 0 0 3.6 5M3 9.5A5 5 0 0 0 12.4 11"/><path d="M3.2 2.5v2.8H6M12.8 13.5v-2.8H10"/></svg></button>
             </div>
             <button class="rt-dock-btn" type="button" id="sweepsFold" aria-expanded="true" title="Fold the sweeps down to their tabs">&#x2304;</button>
             <button class="rt-dock-btn" type="button" id="sweepsClose" title="Close the sweeps" aria-label="Close the sweeps">&#xd7;</button>
@@ -456,7 +461,7 @@
 
   <dialog class="rt-dialog rt-wide" id="helpDialog" aria-labelledby="helpTitle">
     <h2 id="helpTitle">Shortcuts</h2>
-    <div class="rt-keycols"><h3>Selecting</h3><dl class="rt-shortcuts"><dt>Click</dt><dd>select an element, a fibre or a tab</dd><dt>Shift- or Ctrl-click</dt><dd>add to the selection, or take out</dd><dt>Drag on empty bench</dt><dd>select a boxful (Shift adds)</dd><dt>Ctrl+A</dt><dd>everything on this tab</dd><dt>Esc</dt><dd>select nothing</dd></dl><h3>Adding</h3><dl class="rt-shortcuts"><dt>A or /</dt><dd>add a part: search, or pick from the tabs</dd><dt>Shift-click a part</dt><dd>add several, the list staying open</dd><dt>Drag a part</dt><dd>from the list or the rail onto the bench, to put it there</dd><dt>View › Display… › Parts rail</dt><dd>show or hide the parts rail</dd></dl><h3>Changing</h3><dl class="rt-shortcuts"><dt>Drag</dt><dd>move (the whole selection); the handle turns one</dd><dt>Arrow keys</dt><dd>nudge selected parts by the snap step; Shift: 10 mm</dd><dt>Ctrl+C, Ctrl+X, Ctrl+V</dt><dd>copy, cut, paste, between tabs too</dd><dt>R, Shift+R</dt><dd>turn 90° anticlockwise, clockwise</dd><dt>Ctrl+D</dt><dd>duplicate</dd><dt>Delete</dt><dd>remove</dd><dt>Right-click</dt><dd>rotate, turn round, lock, move to a tab and more</dd><dt>Ctrl+Z, Ctrl+Shift+Z</dt><dd>undo, redo</dd></dl><h3>Looking</h3><dl class="rt-shortcuts"><dt>Arrow keys</dt><dd>pan in 2D or 3D with no part selected. Hold Space to pan with a selection.</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>Right-drag, middle-drag, or Space and drag</dt><dd>pan (one finger on a touch screen); a right-click that does not drag opens the menu</dd><dt>Z</dt><dd>zoom to the selection</dd><dt>Minimap</dt><dd>click or drag it to move about</dd></dl><h3>3D view</h3><dl class="rt-shortcuts"><dt>Drag a part</dt><dd>move it on the table (snapped)</dd><dt>Click a part</dt><dd>its arrows, out of both sides: orange along x, green along y, blue up (snapped; up in 0.5 mm steps, Shift: 0.1 mm)</dd><dt>Click it again</dt><dd>its rings, crossing: drag a ring or its dot; blue turns it (facing), green tips it, orange rolls it about its own axis; Shift: 15° steps, Alt: a tenth as fast</dd><dt>Click it a third time</dt><dd>its arrows again</dd><dt>Right-drag</dt><dd>turn (or drag, set to Trackpad)</dd><dt>Middle-drag, Ctrl+right-drag</dt><dd>pan</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>F, Z</dt><dd>fit, zoom to the selection</dd><dt>Shift+1 to 7</dt><dd>front, back, left, right, top, bottom, isometric</dd></dl><h3>Measuring</h3><dl class="rt-shortcuts"><dt>M</dt><dd>measure: drag a ruler, or pick Angle and click three points</dd><dt>On a beam</dt><dd>the ruler gives the optical path too</dd><dt>Shift</dt><dd>place a point freely, not snapped</dd><dt>Delete, Esc</dt><dd>remove the last one, stop measuring</dd></dl><h3>Plots</h3><dl class="rt-shortcuts"><dt>Scroll, drag</dt><dd>zoom and pan (Shift: across only, Alt: up only)</dd><dt>Double-click</dt><dd>back to the whole plot</dd><dt>PNG, CSV</dt><dd>save the plot, or the numbers behind it</dd></dl><h3>Files</h3><dl class="rt-shortcuts"><dt>Ctrl+S</dt><dd>save a .jekray file</dd><dt>Drop a .zmx or .jekray</dt><dd>onto the bench to open it</dd><dt>Ctrl+K</dt><dd>search every command in the menus</dd><dt>?</dt><dd>this list</dd></dl></div>
+    <div class="rt-keycols"><h3>Selecting</h3><dl class="rt-shortcuts"><dt>Click</dt><dd>select an element, a fibre or a tab</dd><dt>Shift- or Ctrl-click</dt><dd>add to the selection, or take out</dd><dt>Drag on empty bench</dt><dd>select a boxful (Shift adds)</dd><dt>Ctrl+A</dt><dd>everything on this tab</dd><dt>Esc</dt><dd>select nothing</dd></dl><h3>Adding</h3><dl class="rt-shortcuts"><dt>A or /</dt><dd>add a part: search, or pick from the tabs</dd><dt>Shift-click a part</dt><dd>add several, the list staying open</dd><dt>Drag a part</dt><dd>from its list onto the bench, to put it there (each button of the rail opens a list)</dd><dt>View › Display… › Parts rail</dt><dd>show or hide the parts rail</dd></dl><h3>Changing</h3><dl class="rt-shortcuts"><dt>Drag</dt><dd>move (the whole selection); the handle turns one</dd><dt>Arrow keys</dt><dd>nudge selected parts by the snap step; Shift: 10 mm</dd><dt>Ctrl+C, Ctrl+X, Ctrl+V</dt><dd>copy, cut, paste, between tabs too</dd><dt>R, Shift+R</dt><dd>turn 90° anticlockwise, clockwise</dd><dt>Ctrl+D</dt><dd>duplicate</dd><dt>Delete</dt><dd>remove</dd><dt>Right-click</dt><dd>rotate, turn round, lock, move to a tab and more</dd><dt>Ctrl+Z, Ctrl+Shift+Z</dt><dd>undo, redo</dd><dt>Tab, Enter</dt><dd>in a part’s number box: the next box</dd><dt>Shift+Enter</dt><dd>in a part’s number box: sweep it, or open its sweep (its ∿)</dd></dl><h3>Looking</h3><dl class="rt-shortcuts"><dt>Arrow keys</dt><dd>pan in 2D or 3D with no part selected. Hold Space to pan with a selection.</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>Right-drag, middle-drag, or Space and drag</dt><dd>pan (one finger on a touch screen); a right-click that does not drag opens the menu</dd><dt>F</dt><dd>fit the view to the bench</dd><dt>Z</dt><dd>zoom to the selection</dd><dt>Point at a beam</dt><dd>its radius there and its waist, in Gaussian beams</dd><dt>Minimap</dt><dd>click or drag it to move about</dd></dl><h3>3D view</h3><dl class="rt-shortcuts"><dt>Drag a part</dt><dd>move it on the table (snapped)</dd><dt>Click a part</dt><dd>its arrows, out of both sides: orange along x, green along y, blue up (in the snap's steps; up, Shift: 0.1 mm)</dd><dt>Click it again</dt><dd>its rings, crossing: drag a ring or its dot; blue turns it (facing), green tips it, orange rolls it about its own axis; Shift: 15° steps, Alt: a tenth as fast</dd><dt>Click it a third time</dt><dd>its arrows again</dd><dt>Right-drag</dt><dd>turn (or drag, set to Trackpad)</dd><dt>Middle-drag, Ctrl+right-drag</dt><dd>pan</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>F, Z</dt><dd>fit, zoom to the selection</dd><dt>Shift+1 to 7</dt><dd>front, back, left, right, top, bottom, isometric</dd></dl><h3>Measuring</h3><dl class="rt-shortcuts"><dt>M</dt><dd>measure: drag a ruler, or pick Angle and click three points</dd><dt>On a beam’s centre line</dt><dd>the ruler gives the optical path too: it snaps to the line within 8 pixels</dd><dt>Shift</dt><dd>place a point freely, not snapped</dd><dt>Delete, Esc</dt><dd>remove the last one, stop measuring</dd></dl><h3>Plots</h3><dl class="rt-shortcuts"><dt>Scroll, drag</dt><dd>zoom and pan (Shift: across only, Alt: up only)</dd><dt>Double-click</dt><dd>back to the whole plot</dd><dt>PNG, CSV</dt><dd>save the plot, or the numbers behind it</dd></dl><h3>Files</h3><dl class="rt-shortcuts"><dt>Ctrl+S</dt><dd>save a .jekray file</dd><dt>Drop a .zmx or .jekray</dt><dd>onto the bench to open it</dd><dt>Ctrl+K</dt><dd>search every command in the menus</dd><dt>?</dt><dd>this list</dd></dl></div>
     <p class="rt-aihint">Want an AI assistant to design a bench, or rebuild one from a paper? Give it <a href="jekray-ai-guide.md" download>the JEKray guide for AI assistants</a>, ask for a .jekray file, and paste its answer onto the bench with Ctrl+V.</p>
     <div class="rt-actions"><button class="rt-btn primary" id="helpClose">Close</button></div>
   </dialog>
@@ -476,13 +481,16 @@
     <input type="text" id="shareUrl" readonly spellcheck="false" aria-label="Link to this bench">
     <p class="note" id="shareNote"></p>
     <div id="shareLinks"></div>
+    <div id="shareEmbedPart">
     <h3 class="rt-subhead">Embed in a web page</h3>
     <textarea id="shareEmbed" rows="3" readonly spellcheck="false" aria-label="Code to embed this bench in a web page"></textarea>
     <p class="note"><label><input type="checkbox" id="shareLocked"> Lock the parts: readers pan, zoom, turn the 3D view and play the sweeps, but cannot move or change anything</label></p>
     <p class="note">Paste this into a web page, a course site or a blog: readers can drag, zoom and play the sweeps (or only look, with the parts locked), and open the bench in JEKray. Nothing they do changes your copy.</p>
+    </div>
     <div class="rt-actions">
       <button class="rt-btn" id="shareEmbedCopy">Copy embed code</button>
       <button class="rt-btn" id="shareClose">Close</button>
+      <button class="rt-btn primary" id="shareMake" hidden>Make a link</button>
       <button class="rt-btn primary" id="shareCopy">Copy link</button>
     </div>
   </dialog>
@@ -546,7 +554,7 @@
 
   <dialog class="rt-dialog rt-wide" id="snapsDialog" aria-labelledby="snapsTitle">
     <h2 id="snapsTitle">Earlier versions</h2>
-    <p>This browser keeps a copy of your project every few minutes as you work, and just before you open another project or clear the bench. Opening one replaces what is on the bench; Undo brings it back.</p>
+    <p>This browser keeps copies of your bench: every few minutes as you work, when the page is closed, and before another bench takes its place. Opening one replaces what is on the bench. Undo brings it back.</p>
     <div class="rt-snaps" id="snapsList"></div>
     <div class="rt-actions"><button class="rt-btn primary" id="snapsClose">Close</button></div>
   </dialog>
@@ -585,7 +593,7 @@
 
   <dialog class="rt-dialog rt-wide" id="subDialog" aria-labelledby="subTitle">
     <h2 id="subTitle">JEKrayPro</h2>
-    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, fork one to try an idea without touching the original, and organise them in folders in JEKsuite. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. Everything done in the apps themselves needs only a free account.</p>
+    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, fork one to try an idea without touching the original, and organise them in folders in JEKsuite. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
     <p class="rt-founding"><b>Founding member price.</b> Subscribe while JEKray is in its open beta and you keep the price you start on for as long as your subscription carries on, whatever later prices are.</p>
     <div id="subPlans"></div>
     <p class="rt-subsmall">Prices include VAT where it applies. Payment is taken securely by Stripe; cancel any time from Billing in the account menu. By subscribing you agree to the <a href="/jek/terms.html" target="_blank">JEKrayPro Terms</a>.</p>
@@ -595,17 +603,18 @@
   <dialog class="rt-dialog" id="cloudConflict" aria-labelledby="ccTitle">
     <h2 id="ccTitle">Saved somewhere else</h2>
     <p id="cloudConflictText"></p>
+    <p class="rt-subsmall" id="ccWhyNot" hidden></p>
     <div class="rt-actions rt-ccacts">
       <button class="rt-btn" id="ccTheirs">Open the newer one</button>
       <button class="rt-btn" id="ccCopy">Keep mine as a copy</button>
       <button class="rt-btn" id="ccMerge" hidden>Merge the two…</button>
-      <button class="rt-btn primary" id="ccMine">Overwrite with mine</button>
+      <button class="rt-btn primary" id="ccMine">Save mine over it</button>
     </div>
   </dialog>
 
   <dialog class="rt-dialog rt-wide" id="dataDialog" aria-labelledby="dataTitle">
     <h2 id="dataTitle">Export data</h2>
-    <p>The numbers behind this bench, as a file to open in a spreadsheet, in Python or in MATLAB. <a class="rt-link" href="/jek/docs/jekray/data-export/" target="_blank" rel="noopener">What each file holds, and how to open it</a>.</p>
+    <p>The numbers behind this bench<span id="dataTabs" hidden>, from every tab of it</span>, as a file to open in a spreadsheet, in Python or in MATLAB. <a class="rt-link" href="/jek/docs/jekray/data-export/" target="_blank" rel="noopener">What each file holds, and how to open it</a>.</p>
     <h3 class="rt-subhead">What to export</h3>
     <div class="rt-datakinds" id="dataKinds"></div>
     <h3 class="rt-subhead">As</h3>
@@ -630,8 +639,8 @@
   </dialog>
 
   <dialog class="rt-dialog" id="newDialog">
-    <h2>Start a new project?</h2>
-    <p>The current bench will be cleared. Save it as a .jekray file first if you want to keep it. You can still undo this.</p>
+    <h2>Start a new bench?</h2>
+    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Earlier versions. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
     <div class="rt-actions">
       <button class="rt-btn" id="newCancel">Keep working</button>
       <button class="rt-btn primary" id="newConfirm">Clear the bench</button>

@@ -1,4 +1,4 @@
-import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
+import { EMBED, TEST_MODE, cloud, cloudOpening } from '../../../jekray/src/core/constants.js';
 import { hooks } from '../../../jekray/src/core/hooks.js';
 import { accountGate, keepHere } from '../../../jekray/src/ui/pro.js';
 import { drwDxf, drwPdf } from '../ui/drawing.js';
@@ -12,6 +12,10 @@ import { chooseFile } from '../../../jekray/src/io/my-files.js';
 import { app, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, toast } from '../ui/app.js';
 import { kernelAsk } from '../page/kernel.js';
 import { fit } from '../ui/view3d.js';
+import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../jekray/src/io/earlier.js';
+import { placeNew } from '../../../jekray/src/core/bench-place.js';
+import { saver, savesToCloud } from './cloud.js';
+import { downloaded, hereSays } from '../../../jekray/src/io/cloud-save.js';
 
 /* ==========================================================================
    Files: the .jekcad (the Part Studio as JSON: saving it needs no account), opened from a file or dropped on the
@@ -20,25 +24,42 @@ import { fit } from '../ui/view3d.js';
    ========================================================================== */
 const SAVE_EVERY = 800;
 let saveTimer = null;
+export const keeper = benchKeeper({
+  store: CAD_STORE_KEY, snaps: 'jek-cad-snapshots', bench: () => JSON.parse(fileText()), link: () => cloud,
+  may: () => !TEST_MODE && !EMBED && !!app.file && keepHere(), parts: cadParts,
+});
+/* how much is in a document: the features of its Part Studios, an Assembly's parts, a Drawing's views */
+function cadParts(d) { return (d.tabs || [d]).reduce((n, t) => { const x = t.doc || t; return n + ['features', 'instances', 'views'].reduce((k, a) => k + (Array.isArray(x[a]) ? x[a].length : 0), 0); }, 0); }
+/* the document and its cloud link, kept now */
+export function keepWorkNow(handed) { clearTimeout(saveTimer); saveTimer = null; try { keeper.write(handed); return true; } catch (err) { setStatus('Not autosaved: this browser has no room for it. Save it as a file.'); return false; } }
 export function scheduleSave() {
   if (TEST_MODE || EMBED) return;
   clearTimeout(saveTimer);
   // (ui/pro.js keepHere: kept signed in or not; signed out, a Part Studio cannot be changed anyway)
-  saveTimer = setTimeout(() => { if (!keepHere()) return; try { localStorage.setItem(CAD_STORE_KEY, fileText()); setStatus(hooks.cadCloudLinked && hooks.cadCloudLinked() ? '' : 'Autosaved in this browser'); } catch (err) { setStatus('Not autosaved: this browser’s storage is full'); } }, SAVE_EVERY);
+  saveTimer = setTimeout(() => { saveTimer = null; if (keepHere() && keepWorkNow() && !cloud) setStatus(hereSays(app.file.name)); }, SAVE_EVERY);
 }
+let restoredLink = null;
+export const savedLink = () => restoredLink;
 export function restoreSaved() {
   if (TEST_MODE || EMBED) return null;
-  try { const d = JSON.parse(localStorage.getItem(CAD_STORE_KEY) || 'null'); return d && d.format === CAD_FORMAT ? d : null; } catch (err) { return null; }
+  try { const d = JSON.parse(keeper.begin() || 'null'); if (d && d.format === CAD_FORMAT) { restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-cad-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
+  return null;
 }
-/* a document opened in place of this one (Undo brings this one back) */
+export function earlierVersions() {
+  earlierDialog(keeper, { word: ['feature', 'features'], thing: 'the document', now: () => fileText(), open: (d, when) => { if (openDocData(d)) toast('Opened the version from ' + when + '. Undo brings the last one back.'); } });
+}
+/* a document opened in place of this one (Undo brings this one back). stay: a newer version of the same one, on the tab and in the view there are */
 export function openDocData(d, label, opts) {
   if (!d || typeof d !== 'object' || (d.format && d.format !== CAD_FORMAT)) { toast('That is not a .jekcad file', true); return false; }
+  const text = fileText(), name = app.file.name;            // (what leaves: a copy kept here, and its last changes for its own cloud copy)
+  keeper.keep('Before opening ' + (d.name || 'another document'));
   if (!(opts && opts.fresh)) checkpoint();
-  setFile(d); app.sel = []; app.editing = null; app.sketch = null; app.picked = null;
+  setFile(d, opts && opts.stay); app.sel = []; app.editing = null; app.sketch = null; app.picked = null;
   emit('tab'); emit('sel'); emit('sketch'); emit('editing');
   const nm = document.getElementById('docName'); if (nm) nm.value = app.file.name;
+  if (cloudOpening) placeNew(cloud); else saver.leave(text, name);
   changed();
-  regenNow().then(() => fit());
+  regenNow().then(() => { if (!(opts && opts.stay)) fit(); });
   if (label) toast('Opened ' + label);
   return true;
 }
@@ -49,8 +70,9 @@ export function newDocument() {
   track('new', 'cad');
 }
 export function saveFile() {
-  downloadFile(safeName(app.file.name) + '.jekcad', fileText(true), 'application/json');
-  app.unsaved = false; emit('saved');
+  const name = safeName(app.file.name) + '.jekcad';
+  downloadFile(name, fileText(true), 'application/json'); toast(downloaded(name));
+  if (!savesToCloud()) { app.unsaved = false; emit('saved'); }
   track('save', 'cad-file');
 }
 export function openFile() {
@@ -144,6 +166,8 @@ export function wireFiles() {
   hooks.cadExportPdf = exportPdf;
   hooks.cadExportDxf = exportDxf;
   hooks.cadSaveLater = scheduleSave;
+  wireKeeper(keeper, () => { const on = !!saveTimer; clearTimeout(saveTimer); saveTimer = null; return on; });
+  document.getElementById('btnSnaps').addEventListener('click', earlierVersions);
   on('exportPart', x => exportParts(x.fmt, [x.id]));
   const stage = document.getElementById('stage');
   stage.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); stage.classList.add('dropping'); } });

@@ -367,6 +367,8 @@ export function zmxToElement(Z, fileName, mode) {
   const diameter = semis.length ? 2 * Math.max(...semis) : 25.4;
   // keep per-surface apertures only where they differ from the lens diameter
   surfaces.forEach(s => { if (s.semi && Math.abs(s.semi * 2 - diameter) < 1e-6) s.semi = null; });
-  return Object.assign(pos, { type: 'lens', angle: 0, diameter, surfaces, gaps, materials, ...(cylinder ? { cyl: 'plane' } : {}), ...(Z.design ? { design: Z.design } : {}) });
+  return Object.assign(pos, { type: 'lens', angle: 0, diameter, surfaces, gaps, materials, ...(cylinder ? { cyl: 'plane' } : {}), ...(Z.design ? { design: Z.design } : {}),
+    // (the file's own entrance pupil, for a design made of the lens and for writing it out again)
+    ...(Z.cond && Z.cond.aperture && Z.cond.aperture.kind === 'epd' ? { epd: Z.cond.aperture.v } : {}) });
 }
 

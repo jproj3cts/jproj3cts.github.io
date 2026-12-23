@@ -59,13 +59,13 @@ export const MIRROR = {
       ...(e.coat && typeof e.coat === 'object' && !Array.isArray(e.coat) ? { coat: normCoat(e.coat) } : {}),
       ...(e.film && typeof e.film === 'object' ? { film: { n: clamp(num(e.film.n, 1.73), 1, 20), t: clamp(num(e.film.t, 0.1), 1e-4, 100) } } : {}),
       // its readouts of the light arriving, as a screen's
-      mapScale: e.mapScale === 'log' ? 'log' : 'lin',
+      mapScale: e.mapScale === 'log' || e.mapScale === 'log60' ? e.mapScale : 'lin',
       vectorFocus: ['auto', 'on', 'off'].includes(e.vectorFocus) ? e.vectorFocus : 'auto',
       mtfFreq: Math.max(0, num(e.mtfFreq, 50)),
     });
   },
   guide: {
-    what: 'A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if reflect < 100.',
+    what: 'A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if it reflects less than 100%.',
     angle: 'the direction its reflecting face points (its normal, towards the light it reflects).',
     fields: { length: 'mm: the mirror’s width across the bench.', reflect: '% reflected, 0 to 100 (the rest is transmitted, unless transmit says otherwise).', transmit: '% passed through, 0 to 100 − reflect; what is neither reflected nor passed is absorbed (a black wall: reflect 10, transmit 0). Left out: all that is not reflected passes.', height: 'mm: its height out of the bench plane, where not its width: the outline is then an ellipse, length across the bench and height up (left out: a round disc as wide as length). Not for a retroreflector.', hole: 'mm across: a hole through its middle that light passes through (0 or left out: none).',
     R: 'mm radius of curvature, null for flat. Positive: concave towards the light it faces (focuses, f = R/2); negative: convex.',
@@ -79,7 +79,7 @@ export const MIRROR = {
     coat: 'optional: its coating, as a lens face\u2019s (see Coatings): a protected metal is {"mode": "stack", "layers": [{"n": 1.46, "d": 188.4}, {"metal": "Ag", "d": 150}]}. Its reflectance and what it passes then come from its layers at each wavelength, angle and polarisation, and reflect and transmit are not used. Left out: reflect and transmit, the same at every wavelength. A new mirror is protected silver.',
     metal: 'an RF metal mirror: "Al", "Cu", "Au", "brass", "steel" or "ideal", for its loss by surface resistance.',
     film: 'a film beam splitter (RF): { "n": index, "t": mm thickness } of a dielectric sheet, reflecting by its two faces\u2019 interference; then reflect is ignored.',
-    mapScale: '"lin" or "log": the irradiance map of the light arriving (its Diffraction tab, as a screen’s).', vectorFocus: '"auto", "on" or "off": the vector focus model for steep beams arriving.',
+    mapScale: '"lin", "log" (30 dB) or "log60" (60 dB): the irradiance map of the light arriving (its Diffraction tab, as a screen’s).', vectorFocus: '"auto", "on" or "off": the vector focus model for steep beams arriving.',
     mtfFreq: 'lp/mm at which its Diffraction tab quotes the MTF.' },
   },
 };

@@ -14,7 +14,7 @@ import { fieldWasm } from './field-wasm.js';
 import { fieldGpu, fieldGpuMaxN, gpuBegin, gpuCuts, gpuEnd, gpuFillAsk, gpuLaunch, gpuReads, gpuUp, gpuWaited } from './field-gpu.js';
 import { lastTrace, zOf } from './trace.js';
 import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
-import { cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
+import { cavNone, cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
 import { FILL_FULL, cardPre, field2Fill, fillFrom, field2Vector, popGaussAxes, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
 import { popSliceDraw, popSlices, popSlicesAhead } from './volume.js';
 import { fanShape, popFan2, popFanRound } from './diffraction.js';
@@ -63,17 +63,19 @@ const evElementKey = ev => { const e = evElement(ev); if (!e || !(e.sweeps || e.
    sweep then wrote the same light as two keys, and half a rendered sweep's fields were kept under keys the page never
    asked for: it worked those steps out again as it played. */
 const keySorted = (k, v) => { if (!v || typeof v !== 'object' || Array.isArray(v) || ArrayBuffer.isView(v)) return v; const o = {}; for (const q of Object.keys(v).sort()) o[q] = v[q]; return o; };
+// (what a run reads of a source, a beam or the bench belongs in here: test/node/field-keys.test.mjs changes each setting in
+// turn and looks for a field that moves while this stays)
 // asked for several times a frame: the beams part once per trace
 let popKeyMemo = { beams: null, cfg: '', key: '' };
 export function popKeyOf(beams, srcs, all = beams) {
   const ids = new Set(srcs.map(e => e.id));
-  const cfg = accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)]));
+  const cfg = accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.popModel, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)])) + JSON.stringify(project.cavityLock || {});
   if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg) return popKeyMemo.key;
   // (a beam's parent by its place among these beams, not the whole trace's (all, of which beams may be a part): the same
   // light keeps its key when other sources' beams come before it)
   const mine = beams.filter(b => ids.has(b.src)), at = new Map(mine.map((b, i) => [b, i]));
   const key = '[' + cfg + ',' + JSON.stringify(mine.map(b =>
-    [b.parent >= 0 && all[b.parent] ? (at.has(all[b.parent]) ? at.get(all[b.parent]) : -2) : b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3]), keySorted) + ']';
+    [b.parent >= 0 && all[b.parent] ? (at.has(all[b.parent]) ? at.get(all[b.parent]) : -2) : b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3, b.par, b.fo, !!b.fan, b.cutQ, b.gpl, b.ng]), keySorted) + ']';
   popKeyMemo = { beams, cfg, key };
   return key;
 }
@@ -89,16 +91,72 @@ export const popClear = ev => {
   // a beam's part that meets an element its reference ray is carried past the rim of: the
   // light is all to one side, and the grid is sized by the light itself
   if (ev && ev.semi > 0 && Math.abs(ev.ly) >= ev.semi) return Infinity;
+  // the share of a beam on one face of a part of several: its light may all be to one side of where its reference ray
+  // meets the face, however near the face's edge that is, so what bounds it is the far side
+  if (ev && ev.semi > 0 && ev.surf && ev.surf.onFace) return (ev.semi + Math.abs(ev.ly)) * ev.cth;
   return (ev && ev.semi > 0) ? Math.max(0, ev.semi - Math.abs(ev.ly)) * ev.cth : Infinity;
 };
 
+/* ---------- The openings light has come through ----------
+   The light on a screen that came through an opening is that opening's field carried on by one quadratic step, so the
+   irradiance's spectrum is the field against itself slid across by lambda B nu (B: what a unit angle at the opening
+   becomes in millimetres on the screen). Nothing overlaps once that is the opening's own width: past 2a / (lambda B)
+   the irradiance has no detail at all, whatever light filled the opening. A segment keeps every opening on its way
+   (opens): its half width each way across, and the A, B, C, D from just behind it to the segment's start, each way. */
+/* is a beam a ray fan's light? In Rays every beam is traced as one; a laser's is its Gaussian still, for what is solved of it
+   there (the Cavity card), as in the other light models */
+const fanned = (b, src) => !!b.fan && !src.gauss;
+/* A fan's own edge as an opening: its disc where it starts, or, from a point, the disc its cone fills far out (a
+   kilometre on: only there has the cone an edge) */
+function fanOpening(b, src) {
+  if (!fanned(b, src)) return [];
+  const far = src.width > 0 ? 0 : 1e6, h = far ? far * Math.tan(Math.min(85, src.divergence / 2) * Math.PI / 180) : src.width / 2, M = () => [1, -far, 0, 1];
+  return h > 0 ? [{ launch: true, n: b.n, hx: h, hy: h, x: M(), y: M() }] : [];
+}
+function openOf(ev, half) {
+  if (!ev) return null;
+  const tilt = ev.surf && ev.surf.tilt;
+  if (ev.mask) {
+    const M = ev.mask;
+    // (a knife edge and a disc bound nothing; nor does a plate the light also goes round)
+    if (M.shape === 'knife' || M.shape === 'disc' || (M.b > 0 && 2 * half > M.b)) return null;
+    const hx = (M.slits ? M.ext : M.a) * (tilt ? 1 : ev.cth), hy = M.slits ? (M.h > 0 ? M.h : Infinity) : M.a;
+    return tilt && M.slits ? [Math.hypot(hx, hy), Math.hypot(hx, hy)] : [hx, hy];
+  }
+  if (!(ev.semi > 0) || !isFinite(ev.semi) || !ev.surf || ev.surf.maskMargin) return null;
+  return [ev.semi * (tilt ? 1 : ev.cth), ev.semi];
+}
+/* The openings behind a surface: those before it carried over the leg (len) and through the surface (its A, C, D each
+   way), and its own */
+function opensOn(opens, len, ab, own, n2) {
+  const on = (M, S) => { const a = M[0] + len * M[2], b = M[1] + len * M[3]; return [S[0] * a, S[0] * b, S[1] * a + S[2] * M[2], S[1] * b + S[2] * M[3]]; };
+  const out = opens.map(o => (ab.swapped ? { ...o, hx: o.hy, hy: o.hx, x: on(o.y, ab.x), y: on(o.x, ab.y) } : { ...o, x: on(o.x, ab.x), y: on(o.y, ab.y) }));
+  if (own) out.push({ n: n2, hx: own[0] * Math.abs(ab.x[0]), hy: own[1] * Math.abs(ab.y[0]), x: [1, 0, 0, 1], y: [1, 0, 0, 1] });
+  return out;
+}
+/* The highest spatial frequency there can be in the irradiance at the end of a segment (cycles a millimetre across the
+   beam, in the plane and out of it), from the tightest opening on the light's way, and whether that is a part's (a
+   stop, a rim) and not a ray fan's own width */
+export function openCutoff(sg) {
+  const len = sg.b.len3 || sg.b.len, lam0 = sg.b.nm * 1e-6;
+  const at = (h, M, n) => { const B = Math.abs(M[1] + len * M[3]); return h < Infinity && B > 0 ? 2 * h * n / (lam0 * B) : Infinity; };
+  let x = Infinity, y = Infinity, px = false, py = false;
+  for (const o of sg.opens || []) {
+    const a = at(o.hx, o.x, o.n), b = at(o.hy, o.y, o.n);
+    if (a < x) { x = a; px = !o.launch; }
+    if (b < y) { y = b; py = !o.launch; }
+  }
+  return { x, y, px, py };
+}
+
 /* Does the beam stay round through this surface? Centred on it, square to it where it is
    curved, no anamorphic stretch, and not an off-axis segment of a larger surface. */
-export function popRoundEv(ev) {
+export function popRoundEv(ev, nm) {
   if (!ev) return true;
   // off the plane: a part met above or below its centre, tipped or rolled, or a beam that rises
   if (ev.surf && ev.surf.tilt) return false;
   if (ev.surf && ev.surf.shadowOf) return false;            // an object's shadow is no round opening
+  if (ev.surf && ev.surf.onFace && ev.cut < 1 - 1e-4) return false;            // nor is a face that takes a share of the beam
   if (ev.hz !== undefined && ev.surf && ev.surf.el && Math.abs(ev.hz - zOf(ev.surf.el)) > 1e-9) return false;
   if ((ev.din3 && ev.din3[2]) || (ev.dout3 && ev.dout3[2])) return false;
   // a link plane is no surface: where on it the beam crosses changes nothing about the beam
@@ -109,7 +167,7 @@ export function popRoundEv(ev) {
     if (Math.abs(ev.ly - M.o) > 1e-9 * Math.max(1, M.a) || M.ov) return false;
     return Math.abs(ev.cth - 1) < 1e-9;
   }
-  if (ev.surf && ev.surf.maskFn && !popMaskRound(ev)) return false;
+  if (ev.surf && ev.surf.maskFn && !popMaskRound(ev, nm * 1e-6)) return false;
   if (Math.abs(ev.A - 1) > 1e-9) return false;
   if (Math.abs(ev.ly) > 1e-9 * Math.max(1, ev.semi)) return false;
   const s = ev.surf;
@@ -256,7 +314,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
     if (!bySrc.has(b.src) || (opts.keep && !opts.keep.has(i))) return;
     if (!kids.has(b.parent)) kids.set(b.parent, []);
     kids.get(b.parent).push(i);
-    if (!popRoundEv(b.ev)) { if (!why.has(b.src)) why.set(b.src, new Set()); why.get(b.src).add(b.ev.el); }
+    if (!popRoundEv(b.ev, b.nm)) { if (!why.has(b.src)) why.set(b.src, new Set()); why.get(b.src).add(b.ev.el); }
   });
   // a beam of M^2 above 1 is a sum of Hermite-Gauss modes, which are not round; so is a higher-order mode
   // and a loop whose pilot misses itself (a mirror tilted or tipped off its axis) walks the light off it
@@ -269,6 +327,10 @@ export function* popRunGen(beams, srcs, opts = {}) {
   // one root per launch, or per mode of a launch for a beam of M^2 above 1: the modes add as
   // powers, so each runs through the tree on its own and counts as a launch of its own
   // (the strongest mode is taken first, so a cavity's lock is its to set)
+  // how far light goes on from the start of beam i before it next meets something: where it is shared out at once (a face of
+  // a part of several, then the faces behind it), as far as the longest of its shares go
+  const shared = i => [i, ...(kids.get(i) || [])].some(k => { const s = beams[k].ev && beams[k].ev.surf; return s && s.onFace; });
+  const onFrom = i => beams[i].len > 1e-3 || !shared(i) ? beams[i].len : Math.max(beams[i].len, ...(kids.get(i) || []).map(onFrom));
   const todo = (kids.get(-1) || []).flatMap(i => srcModes(bySrc.get(beams[i].src)).map((md, k) =>
     ({ i, F: null, root: beams[i].w || 1, repr: 1, mode: k, mn: md })).reverse());
   const lockOf = new Map();
@@ -318,13 +380,13 @@ export function* popRunGen(beams, srcs, opts = {}) {
     // within one, launches the same light)
     const lk = !job.F && job.fk ? 'launch|' + job.fk : null, kept = lk ? stepGet(lk) : undefined;
     // (on the card a beam is made there from its axes: nothing of the size of the grid is made here or sent)
-    if (card && eng === '2d' && !F0 && !b.fan && gridN <= fieldGpuMaxN()) {
+    if (card && eng === '2d' && !F0 && !fanned(b, src) && gridN <= fieldGpuMaxN()) {
       const L = popGaussAxes(gridN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null, b.J);
       F0 = { N: L.N, ax: L.ax, ay: L.ay, n: L.n, lam0: L.lam0, g: gpuLaunch(gridN, L) };
       job.fk = null;
     } else if (kept) F0 = kept;
     else {
-      if (!F0 && b.fan) {
+      if (!F0 && fanned(b, src)) {
         const shape = fanShape(src, b.nm);
         F0 = eng === '2d' ? popFan2(gridN, q, b.n, lam0, 1, shape) : popFanRound(src.popN, q, b.n, lam0, 1, shape);
       } else if (!F0) F0 = eng === '2d' ? popGaussian2(gridN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null) : popGaussian(src.popN, q, b.n, lam0, 1);
@@ -383,11 +445,19 @@ export function* popRunGen(beams, srcs, opts = {}) {
         }
         got = { X, Xinc, res, delta, mode, bRef: F0 };
         store.set(key, got);
-        if (!opts.paraxial && !job.mode && !b.fo) cavSolved.set(L.canon, Object.assign({ eng, trace: lastTrace, others: [] }, got));
+        // (at: which launch and which of its modes this is, and what its field's unit of power is of the source: the round
+        // engine's profile holds unit power, its Jones vector the amplitude)
+        const at = { launch: L.path[0], mode: job.mode || 0, scale: eng === '2d' ? 1 : b.J.reduce((a, v) => a + v * v, 0) };
+        if (!opts.paraxial && !job.mode && !b.fo) {
+          // (unpolarised light is two launches, its s and p halves, each half the power: the other half's solve is kept with this one's)
+          const S = cavSolved.get(L.canon), B0 = beams[L.path[0]], P0 = S && S.trace === lastTrace && beams[S.launch];
+          const half = P0 && S.eng === eng && S.launch !== L.path[0] && P0.src === B0.src && P0.nm === B0.nm && P0.coh !== B0.coh;
+          cavSolved.set(L.canon, Object.assign({ eng, trace: lastTrace, others: half ? [{ res: S.res, delta: S.delta, launch: S.launch, mode: 0, scale: S.scale }, ...S.others] : [] }, got, { launch: at.launch, scale: at.scale }));
+        }
         else if (b.fo) { /* a sideband's solve: not the laser's own, so not for the card */ }
         else if (!opts.paraxial && res) {         // the other modes' solves, for the readouts
           const S = cavSolved.get(L.canon);
-          if (S && S.trace === lastTrace) S.others.push({ res, delta });
+          if (S && S.trace === lastTrace) S.others.push({ res, delta, ...at });
         }
       }
       // what the steady state holds against the injected light: a branch leaking out of the
@@ -411,7 +481,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
     }
     const leg = legAlong(eng === '2d' ? popLeg2(F0) : popLeg(F0), b);
     const repr = job.F ? job.repr : (F0.repr || 1);
-    const sg = { i: job.i, b, src, eng, F0, leg, fk: job.fk || null, root: job.root, clipped: !!job.clipped, repr, boost: job.boost || 1,
+    const sg = { i: job.i, b, src, eng, F0, leg, fk: job.fk || null, root: job.root, clipped: !!job.clipped, repr, boost: job.boost || 1, opens: job.opens || fanOpening(b, src), edged: fanned(b, src) || !!job.edged,
       mode: job.mode || 0, coh: b.coh + (job.mode ? '#m' + job.mode : '') + (job.tag || '') };
     segs.push(sg); sg.key = job.key;
     busy += performance.now() - t0; yield; t0 = performance.now();
@@ -420,8 +490,10 @@ export function* popRunGen(beams, srcs, opts = {}) {
     // waveplate or polariser: the tracer's Jones vector speaks for the beam's centre only, and a
     // vector field can carry light off-centre that the centre lacks (a lens between crossed
     // polarisers leaks at its edges). Those are judged by their field instead, below.
+    // (against what the stops and masks on its way let through, cutQ: behind a pinhole all the light there is may be
+    // a thousandth of the launch, and it is what the bench is about)
     const polEl = c => { const e = beams[c].ev; return e && e.mode === 'P' && e.surf && e.surf.el && (JONES_TYPES.has(e.surf.el.type) || !!e.jm); };
-    const ch = (kids.get(job.i) || []).filter(c => entries.has(job.i) || beams[c].w * (job.boost || 1) >= (eng === '2d' ? 1e-3 : 1e-4) * job.root || (eng === '2d' && polEl(c)))
+    const ch = (kids.get(job.i) || []).filter(c => entries.has(job.i) || beams[c].w * (job.boost || 1) >= (eng === '2d' ? 1e-3 : 1e-4) * job.root * (beams[c].cutQ ?? 1) || (eng === '2d' && polEl(c)))
       .sort((a, c) => beams[a].w - beams[c].w);
     if (!ch.length) return;
     const endKey = job.fk ? stepHash(job.fk + '|end|' + b.len + '|' + (b.len3 || '')) : null;
@@ -444,12 +516,12 @@ export function* popRunGen(beams, srcs, opts = {}) {
     const onward = function* (c) {
       const cb = beams[c], ev = cb.ev || { A: 1, C: 0, D: 1, n2: b.n };
       const gain = 1;          // the field keeps unit power; each segment's Jones vector carries its amplitude
-      const sd = endKey ? stepJSON([stepDesc(cb), opts.paraxial ? 1 : 0, b.J, b.par, eng]) : null;
+      const sd = endKey ? stepJSON([stepDesc(cb), opts.paraxial ? 1 : 0, b.J, b.par, eng, onFrom(c)]) : null;
       const outKey = sd === null ? null : stepHash(endKey + '|surf|' + sd);
       let out = outKey ? stepGet(outKey) : undefined;
       if (!out) {
-        if (eng === '2d') out = cb.ev ? yield* popSurface2Gen(Fend, cb.ev, gain, opts.paraxial, cb.len, { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true }) : { field: Fend, clipped: false };
-        else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: cb.len,
+        if (eng === '2d') out = cb.ev ? yield* popSurface2Gen(Fend, cb.ev, gain, opts.paraxial, onFrom(c), { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true }) : { field: Fend, clipped: false };
+        else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: onFrom(c),
           disc: cb.ev && cb.ev.mask && cb.ev.mask.shape === 'disc' ? cb.ev.mask.a : cb.ev && cb.ev.surf && cb.ev.surf.ringIn > 0 ? cb.ev.surf.ringIn : null });
         if (eng === '2d' && cb.ev && !opts.paraxial) {
           if (!out.field.g) out.fill = field2Fill(out.field);
@@ -462,8 +534,9 @@ export function* popRunGen(beams, srcs, opts = {}) {
       if (out.steep && ev.el) notes.steep.add(ev.el);
       if (out.coarse && ev.el) notes.coarse.add(ev.el);
       if (out.polErr) notes.polErr = Math.max(notes.polErr || 0, out.polErr);
-      if (eng === '2d' && polEl(c) && beams[c].w < 1e-3 * job.root && (out.field.g ? (yield* cardPre(out.field)).S : popStats2(out.field)).power < 1e-12 * job.root) return null;
-      return ({ i: c, F: out.field, fk: outKey, root: job.root, clipped: out.clipped, repr: sg.repr, decision: out.decision, boost: job.boost, mode: job.mode, mn: job.mn, tag: job.tag });
+      if (eng === '2d' && polEl(c) && beams[c].w < 1e-3 * job.root * (beams[c].cutQ ?? 1) && (out.field.g ? (yield* cardPre(out.field)).S : popStats2(out.field)).power < 1e-12 * job.root) return null;
+      const ab = out.abcd || { x: [ev.A, ev.C, ev.D], y: [ev.A, ev.C, ev.D] }, wEnd = Fend.ax ? Math.max(popW(Fend.ax.z, Fend.ax.zR, Fend.lam0 / Fend.n), popW(Fend.ay.z, Fend.ay.zR, Fend.lam0 / Fend.n)) : popW(Fend.z, Fend.zR, Fend.lam0 / Fend.n);
+      return ({ i: c, F: out.field, opens: opensOn(sg.opens, b.len3 || b.len, ab, openOf(cb.ev, wEnd), ev.n2), edged: sg.edged || (out.clipped && !(cb.ev && cb.ev.surf && cb.ev.surf.maskFn)), fk: outKey, root: job.root, clipped: out.clipped, repr: sg.repr, decision: out.decision, boost: job.boost, mode: job.mode, mn: job.mn, tag: job.tag });
     };
     const outs = card ? yield* together(ch.map(onward)) : [];
     if (!card) for (const c of ch) outs.push(yield* onward(c));
@@ -501,6 +574,8 @@ export function* popRunGen(beams, srcs, opts = {}) {
     yield* runJob(job, sent);
     todo.push(...sent);
   }
+  // a loop the run never came to: why, for its card (engines/cavity.js cavNone)
+  if (!opts.paraxial && !opts.keep) for (const L of loops) if (!notes.cavities.includes(L.canon)) cavNone.set(L.canon, { trace: lastTrace, why: truncated ? 'many' : 'faint' });
   if (opts.draw) {
     // branches that run together add as fields, so they are drawn as one
     const items = popGroups(segs);

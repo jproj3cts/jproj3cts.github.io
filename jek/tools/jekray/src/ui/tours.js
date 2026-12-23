@@ -1,30 +1,29 @@
 import { BEAM_Z, EMBED, IN_WORKER, DESIGNER, LOCKED, TEST_MODE, clamp, cloud } from '../core/constants.js';
-import { makeAssembly } from './assembly.js';
 import { designInFilm } from '../io/film-coats.js';
-import { newOpticDesign, newRfdDesign, openDesign, opticShow } from '../io/designs.js';
-import { asmOfSelection } from '../core/assembly.js';
-import { V, normMat, project, selectOne, setFuture, setHistory, typeLabel } from '../state/project.js';
+import { designParts, newOpticDesign, newRfdDesign, opticShow } from '../io/designs.js';
+import { V, allParts, normMat, project, selectOne, setFuture, setHistory, typeLabel } from '../state/project.js';
 import { getEl, lightMode, selected } from '../state/elements.js';
+import { newBenchSettings } from '../state/slim.js';
 import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, zOf } from '../engines/trace.js';
-import { W, requestRender, selection, stage } from './render.js';
-import { snapVal } from './pointer.js';
-import { allSweeps, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.js';
+import { W, requestRender, selection, stage, sx, sy } from './render.js';
+import { drag, snapVal } from './pointer.js';
+import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
-  GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey,
-  metricKind, metricRaw, metricText, metricsFor, monteCarlo, optimiseGen, runStudy, scanSteps, sensitivitySteps, setStudy, studyJob
+  GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy, scanBench,
+  metricRaw, metricRead, metricText, metricsOf, monteCarloGen, plotGone, optimiseGen, runStudy, scanGen, scanValue, sensitivityGen, studyJob
 } from './optimise.js';
-import { SW_FILL, SW_GATE, openSweeps } from './sweeps-window.js';
+import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
-import { renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
+import { boxNote, limitText, mainPanel, naming, panelsToggle, phoneSheet, readEntry, refusalText, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
 import { designPro } from './pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
 import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots.js';
 import { screenStats } from '../engines/screen-stats.js';
-import { keepStudy } from '../engines/data-export.js';
-import { changed, fitView, saveFile, toast, updateUndoButtons } from './actions.js';
+import { STUDIES, keepStudy, studiesNew, studiesOf } from '../engines/data-export.js';
+import { changed, fitView, suppressEls, toast, updateUndoButtons } from './actions.js';
 import { addBench, checkpoint, redo, renderBenchTabs, undo } from './tabs.js';
 import { exportLayout } from '../io/layout.js';
 import { openJekray, openProjectData } from '../io/open.js';
@@ -35,7 +34,7 @@ import { assignPalette, expMenuShown, importStl, palette } from './experimental.
 import { importStep } from '../io/step.js';
 import { layoutPalette } from './rail.js';
 import { packInstallText } from '../io/packs.js';
-import { cloudLink } from '../io/cloud.js';
+import { saveBench, saver } from '../io/cloud.js';
 import { keepSnapshot, scheduleSave } from '../io/autosave.js';
 import { hideWelcome } from './news.js';
 import { track } from '../io/usage.js';
@@ -53,30 +52,63 @@ const tourRetro = el => !!(lastTrace && (lastTrace.beams || []).some(b => {
   const p = b.parent >= 0 ? lastTrace.beams[b.parent] : null;
   return p && p.endEl === el.id && p.dx * b.dx + p.dy * b.dy < -0.95;
 }));
+/* how far the screen stands from where the light on it is smallest, along the beam, mm: by its rays, each going on as it
+   arrives, or by its beam's waist (null: no light) */
+function tourOffFocus(e) {
+  const hits = lightMode() === 'rays' ? ((lastTrace.screens && lastTrace.screens[e.id]) || []).filter(t => !t.chief) : [];
+  if (hits.length > 1) {
+    const s = hits.map(t => t.dly / Math.sqrt(Math.max(1e-9, 1 - t.dly * t.dly))), W = hits.reduce((a, t) => a + t.w, 0);
+    const mean = f => hits.reduce((a, t, i) => a + t.w * f(t, i), 0) / W, my = mean(t => t.y), ms = mean((t, i) => s[i]);
+    const vs = mean((t, i) => (s[i] - ms) ** 2);
+    return vs > 0 ? Math.abs(mean((t, i) => (t.y - my) * (s[i] - ms)) / vs) : null;
+  }
+  const st = screenStats(e);
+  return st && st.beam ? Math.abs(st.beam.waistDist) : null;
+}
+/* the mirrors whose light reaches a part, and whether light reaches it that has met none: each beam on it followed back
+   to the last mirror it came off */
+function tourMirrors(e) {
+  const beams = (lastTrace && lastTrace.beams) || [], mirrors = new Set(tourEls('mirror').map(m => m.id)), from = new Set();
+  let direct = false;
+  for (const b of beams) {
+    if (b.endEl !== e.id) continue;
+    let p = b.parent >= 0 ? beams[b.parent] : null;
+    while (p && !mirrors.has(p.endEl)) p = p.parent >= 0 ? beams[p.parent] : null;
+    if (p) from.add(p.endEl); else direct = true;
+  }
+  return { from, direct };
+}
+/* the tour's mirrors' places being swept: [part, path] */
+const tourSwept = () => tourEls('mirror').flatMap(e => ['x', 'y'].filter(p => e.sweeps && e.sweeps[p]).map(p => [e, p]));
 export const TOURS = {
   focus: { title: 'Focus a laser beam', tab: 'Tour: focus', steps: [
-    { text: 'Add a light source: click <b>+ Add part</b> (or press A) and choose <b>Source</b>. It sends a collimated beam to the right.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
-    { text: 'Add a lens with <b>Lens</b>.', target: 'lens', done: () => tourEls('lens').length, after: () => tourPlace('lens', -20, -35) },
+    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends a collimated beam to the right. (<b>Add</b>, at the bar\u2019s left, lists every part.)', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
+    { text: 'Add a lens: click the highlighted button in the parts bar, then <b>Lens</b>.', target: 'lens', done: () => tourEls('lens').length, after: () => tourPlace('lens', -20, -35) },
     { text: 'Drag the lens up into the beam. The rays bend towards a focus about 50 mm past it.', done: () => tourEls('lens').some(tourLit) },
-    { text: 'Add a <b>Screen</b> (+ Add part, or type \u201cscreen\u201d in its search) and drag it past the lens into the rays.', target: 'screen', done: () => tourEls('screen').some(tourLit) },
+    { text: 'Add a <b>Screen</b>, from the highlighted button, and drag it past the lens into the rays.', target: 'screen', done: () => tourEls('screen').some(tourLit) },
     { text: 'Click the screen. The panel on the right shows what arrives: the spot, its size, and the beam’s profile.', done: () => { const e = selected(); return e && e.type === 'screen'; } },
-    { text: 'Drag the screen along the beam until the spot is smallest. The <b>RMS spot</b> in the panel falls as you reach the focus.', done: () => tourEls('screen').some(e => { const st = screenStats(e); return st && st.rms < 0.05; }) },
+    { text: 'Drag the screen along the beam until the spot is smallest. The <b>RMS spot</b> in the panel falls as you reach the focus.', 
+      // (as near as a drag gets, on the grid it snaps to: its nearest stop to the focus)
+      done: () => tourEls('screen').some(e => { const d = tourOffFocus(e); return d !== null && d <= 0.51 * Math.max(1, project.snap || 0); }) },
     { text: 'That’s the focus. Click the lens to change its curvatures or glass and watch the focus move, or turn it round with a right-click. Try the Michelson tour next, or open an example.', final: true }] },
   michelson: { title: 'Build a Michelson interferometer', tab: 'Tour: Michelson', steps: [
-    { text: 'Add a light source: <b>+ Add part</b> (or A), then <b>Source</b>.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
-    { text: 'Add a <b>Beam splitter</b> and drag it into the beam. Half the light goes on, half is turned through 90°.', target: 'cube', done: () => tourEls('cube').some(tourLit), before: () => tourPlace('cube', -20, -35) },
-    { text: 'Add a <b>Mirror</b> and drag it into the straight-through beam. Then turn it to face the splitter: click it and set its <b>Angle</b> to 180 in the panel (the way it faces), or drag its round handle.', target: 'mirror', done: () => tourEls('mirror').some(tourRetro) },
+    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
+    { text: 'Add a <b>Beam splitter</b>, from the highlighted button, and drag it into the beam. Half the light goes on, half is turned through 90°.', target: 'cube', done: () => tourEls('cube').some(tourLit), before: () => tourPlace('cube', -20, -35) },
+    { text: 'Add a <b>Mirror</b>, from the highlighted button, and drag it into the straight-through beam. Then turn it to face the splitter: click it and set its <b>Angle</b> to 180 in the panel (the way it faces), or drag its round handle.', target: 'mirror', done: () => tourEls('mirror').some(tourRetro) },
     { text: 'Add a second <b>Mirror</b> in the beam the splitter turned, and turn it to face the splitter too (Angle 90 or −90, whichever points back at it).', target: 'mirror', done: () => tourEls('mirror').filter(tourRetro).length >= 2 },
     { text: 'Light from both arms now meets again at the splitter. Add a <b>Screen</b> on the splitter’s fourth side, the output port, and turn it to face the splitter (its Angle is the way it faces).', target: 'screen',
-      // (both arms: in Rays, more rays than one arm sends; with beams, two beams)
-      done: () => { const n = lightMode() === 'rays' ? 1.5 * Math.max(1, ...tourEls('source').map(e => e.rays || 1)) : 2; return tourEls('screen').some(e => { const st = screenStats(e); return st && st.count >= n; }); } },
-    { text: 'Click the screen: its plot shows the two beams interfering. Now nudge one mirror with the arrow keys, or give its position a sweep and press Play, and watch the output rise and fall.', final: true }] },
+      // (both arms' light, and none that has not been to a mirror: not a screen standing in one arm, or before the splitter)
+      done: () => tourEls('screen').some(e => { const L = tourMirrors(e); return L.from.size >= 2 && !L.direct; }) },
+    { text: 'The light from the two mirrors interferes on the screen. Click the mirror in the straight-through beam and press the <b>\u223f</b> beside its <b>X</b> in the panel, to sweep it.', done: () => tourSwept().length > 0 },
+    { text: 'Press <b>\u25b6</b> at its row in the Sweeps panel, then click the screen and watch <b>Interference</b> in its Readout. The mirror moves by one wavelength, and the screen goes bright and dark twice. Pause it when you have seen enough.',
+      done: () => { const on = tourSwept().some(([e, p]) => isPlaying(e, p)); if (on) tour.played = true; return !on && !!tour.played; } },
+    { text: 'That\u2019s a Michelson interferometer. Try it with another wavelength (click the source), or sweep the other mirror along its own beam.', final: true }] },
   periscope: { title: 'Build a periscope in 3D', tab: 'Tour: periscope', steps: [
-    { text: 'Add a light source: <b>+ Add part</b> (or A), then <b>Source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
+    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
     { text: 'Click <b>3D</b> at the bench\u2019s bottom right to see the bench in three dimensions (a bench opens in 2D, the view from above; 3D, beside it, stays for the visit once chosen). Right-drag to turn the view, scroll to zoom.', done: () => V3D.active() },
-    { text: 'Add a <b>Mirror</b>. It lands in the beam, facing the source.', target: 'mirror', done: () => tourEls('mirror').some(tourLit), before: () => tourSet('mirror', 90, 0, { angle: 180 }) },
+    { text: 'Add a <b>Mirror</b>, from the highlighted button. It lands in the beam, facing the source.', target: 'mirror', done: () => tourEls('mirror').some(tourLit), before: () => tourSet('mirror', 90, 0, { angle: 180 }) },
     { text: 'Click the mirror, then click it again: its arrows give way to three rings. Drag the <b>green</b> ring up to tip the mirror 45\u00b0 (hold Shift for 15\u00b0 steps), or type 45 in its <b>Tip</b>. The beam now goes straight up.', done: () => tourEls('mirror').some(e => Math.abs((e.tip || 0) - 45) < 0.5) },
-    { text: 'Add a second <b>Mirror</b>. It goes straight over the first, 100 mm higher, where the beam meets it (its <b>blue arrow</b> raises and lowers it, or type its <b>z</b>).', target: 'mirror', done: () => tourEls('mirror').length >= 2, before: () => tourSet('mirror', 90, 0, { angle: 0, z: BEAM_Z + 100 }) },
+    { text: 'Add a second <b>Mirror</b>. It goes straight over the first, 100 mm higher, where the beam meets it (its <b>blue arrow</b> raises and lowers it, or type its <b>z</b>).', target: 'mirror', nth: 2, done: () => tourEls('mirror').length >= 2, before: () => tourSet('mirror', 90, 0, { angle: 0, z: BEAM_Z + 100 }) },
     { text: 'Click the upper mirror twice for its rings and tip it down 45\u00b0 with the green ring, or type \u221245 in its Tip. The light leaves level again, 100 mm higher: a periscope.', done: () => tourEls('mirror').some(e => zOf(e) > BEAM_Z + 50 && Math.abs((e.tip || 0) + 45) < 0.5) },
     { text: 'Add a <b>Screen</b> to catch the raised beam. It goes in the beam\u2019s way, at its new height.', target: 'screen', done: () => tourEls('screen').some(tourLit), before: () => tourSet('screen', 170, 0, { angle: 180, z: BEAM_Z + 100 }) },
     { text: 'That\u2019s a periscope. Turn the upper mirror\u2019s facing with its <b>blue</b> ring and the beam turns too, its polarisation and image turned with it, as on a real bench. Roll a part with its <b>orange</b> ring, and click a part once more for its arrows.', final: true }] },
@@ -92,12 +124,27 @@ function tourSet(type, dx, dy, props) {
   changed(true);
 }
 export let tour = null;
+/* the sweep a tour has a setting asked for start with, in place of the usual one (ui/sweeps.js sweepDefault): the
+   Michelson's mirrors by one wavelength in all, slowly and in steps small enough to see each fringe pass. The usual
+   \u00b110 mm goes by thousands of fringes at a step (null: the usual) */
+export function tourSweep(el, path) {
+  if (!tour || tour.name !== 'michelson' || el.type !== 'mirror' || el.bench !== tour.bench || (path !== 'x' && path !== 'y')) return null;
+  const s0 = tourEls('source')[0], half = (s0 ? s0.wavelength : 632.8) * 1e-6 / 2, v = getPath(el, path);
+  return { min: +(v - half).toFixed(6), max: +(v + half).toFixed(6), freq: 0.1, steps: 120 };
+}
 /* put the newest element of a type where the tour wants it, relative to the middle of the view
    (y up the bench); done once per step */
 function tourPlace(type, dx, dy) {
   const list = tourEls(type), el = list[list.length - 1];
   if (!el) return;
-  el.x = snapVal(V().cx + dx); el.y = snapVal(V().cy + dy);
+  // its source, the first part: at the tour's own scale, whatever a narrow bench made of the view as the panel opened
+  // (and as far under the tour's card as leaves the same room above the beam as below; on a phone the panel is below)
+  if (type === 'source' && tour) {
+    V().scale = tour.scale;
+    const card = document.getElementById('coach'), under = card && !phoneSheet() ? card.getBoundingClientRect().bottom - stage.getBoundingClientRect().top : 0;
+    tour.low = Math.max(0, (under - 40) / 2) / tour.scale;
+  }
+  el.x = snapVal(V().cx + dx); el.y = snapVal(V().cy + dy - (tour && tour.low || 0));
   changed(true);
 }
 export function startTour(name) {
@@ -108,12 +155,14 @@ export function startTour(name) {
   hideWelcome();
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   if (palette !== 'free') { assignPalette('free'); layoutPalette(); }
+  // room for the tour's bench beside the panel each part opens as it is added (330 px, ui/panel.js; none on a phone)
+  const room = (W || 800) - (phoneSheet() || mainPanel.style.display !== 'none' ? 0 : 330);
   addBench();
   const b = curBench();
-  b.name = T.tab; b.view.cx = 60; b.view.cy = 0; b.view.scale = Math.max(2, Math.min(6, (W || 800) / 230));
+  b.name = T.tab; b.view.cx = 60; b.view.cy = 0; b.view.scale = Math.max(1.5, Math.min(6, room / 230));
   project.view = b.view;
   renderBenchTabs(); changed(true);
-  tour = { name, T, i: 0, bench: b.id, timer: setInterval(tourTick, 300) };
+  tour = { name, T, i: 0, bench: b.id, scale: b.view.scale, timer: setInterval(tourTick, 300) };
   tourShow();
 }
 export function endTour() {
@@ -124,9 +173,10 @@ export function endTour() {
   if (c) c.remove();
   for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse');
 }
+/* where a step's part is found: itself in an open list, else the parts bar's button whose list holds it, else Add */
 function tourTarget(kind) {
   const all = [...document.querySelectorAll('[data-add="' + kind + '"]')];
-  return all.find(e => e.offsetParent !== null) || document.getElementById('btnAddPart');
+  return [...all, ...document.querySelectorAll('.rt-rgroup[data-parts~="' + kind + '"]')].find(e => e.offsetParent !== null) || document.getElementById('btnAddPart');
 }
 function tourShow() {
   if (!tour) return;
@@ -139,8 +189,8 @@ function tourShow() {
     ? [tour.name === 'focus' ? h('button', { class: 'rt-btn', type: 'button', onclick: () => startTour('michelson') }, 'Michelson tour')
         : tour.name === 'michelson' ? h('button', { class: 'rt-btn', type: 'button', onclick: () => startTour('periscope') }, 'Periscope tour, in 3D') : null,
        h('button', { class: 'rt-btn', type: 'button', onclick: () => { endTour(); openGallery(); } }, 'Examples'),
-       // the bench made, kept as a file; signed out, the save note may follow (once a week at most)
-       h('button', { class: 'rt-btn', type: 'button', onclick: () => { if (out) track('prompt', 'tour.file'); endTour(); saveFile(); } }, 'Save this bench'),
+       // the bench made, kept (in the cloud with JEKrayPro, else as a file); signed out, the save note may follow (once a week at most)
+       h('button', { class: 'rt-btn', type: 'button', onclick: () => { if (out) track('prompt', 'tour.file'); endTour(); saveBench(); } }, 'Save this bench'),
        h('button', { class: 'rt-btn primary', type: 'button', onclick: endTour }, 'Done')]
     : [h('button', { class: 'rt-btn', type: 'button', onclick: endTour }, 'End tour'),
        i > 0 ? h('button', { class: 'rt-btn', type: 'button', onclick: () => { tour.i--; tourShow(); } }, 'Back') : null,
@@ -151,10 +201,37 @@ function tourShow() {
     h('div', { class: 'rt-actions' }, ...signInRow('tour', endTour))) : null;
   c.replaceChildren(h('button', { class: 'rt-wx', type: 'button', title: 'End the tour', 'aria-label': 'End the tour', onclick: endTour }, '\u00d7'),
     h('div', { class: 'rt-coachhead' }, h('h3', null, T.title), h('span', null, st.final ? 'Done' : 'Step ' + (i + 1) + ' of ' + (T.steps.length - 1))),
-    p, join, h('div', { class: 'rt-actions' }, ...acts.filter(Boolean)));
+    ...[p, join].filter(Boolean), h('div', { class: 'rt-actions' }, ...acts.filter(Boolean)));
   for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse');
   const tg = st.target && tourTarget(st.target);
   if (tg) tg.classList.add('rt-pulse');
+  tourCardPlace(c);
+}
+/* the card in the bench's top left corner, or, where it would lie over a part of the tour's bench, in the first corner
+   where it lies over none. Over some in every corner (the last step's, tall, on a small window): across the foot of the
+   bench, and the view moved so that the parts are in the room above it */
+function tourCardPlace(c) {
+  if (!c) return;
+  tour.h = stage.clientHeight;
+  const at = ['', 'rt-coach-tr', 'rt-coach-bl', 'rt-coach-br'];
+  c.classList.remove(...at.slice(1), 'rt-coach-wide');
+  const parts = project.elements.filter(onTab);
+  if (phoneSheet() || V3D.active() || !parts.length) return;
+  const S = stage.getBoundingClientRect(), PAD = 20;                  // (px: a part's middle is not its edge)
+  for (const k of at) {
+    if (k) c.classList.add(k);
+    const r = c.getBoundingClientRect();
+    if (!parts.some(e => { const x = sx(e.x) + S.left, y = sy(e.y) + S.top; return x > r.left - PAD && x < r.right + PAD && y > r.top - PAD && y < r.bottom + PAD; })) return;
+    if (k) c.classList.remove(k);
+  }
+  const top = c.getBoundingClientRect().top - S.top;                  // (at the top left still: under the parts bar)
+  c.classList.add('rt-coach-wide');
+  const foot = c.getBoundingClientRect().top - S.top, xs = parts.map(e => e.x), ys = parts.map(e => e.y), v = V(), EDGE = 18;      // (mm round their middles)
+  const x0 = Math.min(...xs) - EDGE, x1 = Math.max(...xs) + EDGE, y0 = Math.min(...ys) - EDGE, y1 = Math.max(...ys) + EDGE;
+  if (foot - top < 80) return;
+  v.scale = Math.min(v.scale, W / (x1 - x0), (foot - top) / (y1 - y0));
+  v.cx = (x0 + x1) / 2; v.cy = (y0 + y1) / 2 + ((top + foot) / 2 - (sy(v.cy))) / v.scale;
+  requestRender();
 }
 export function tourTick() {
   if (!tour) return;
@@ -162,29 +239,38 @@ export function tourTick() {
   if (!project.benches.some(b => b.id === tour.bench)) { endTour(); return; }
   if (project.tab !== tour.bench) return;
   const st = tour.T.steps[tour.i];
+  if (tour.h !== stage.clientHeight) tourCardPlace(document.getElementById('coach'));       // (the Sweeps panel opened under the bench)
   if (st.final) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); return; }
   const tg = st.target && tourTarget(st.target);           // the palette may have moved it into More
   if (tg && !tg.classList.contains('rt-pulse')) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); tg.classList.add('rt-pulse'); }
   // a part the step asks for, just added: put where the step can use it
-  if (st.before && !tour.placed && tourEls(st.target).length) { tour.placed = true; st.before(); }
+  // (nth: the second of its kind the tour asks for; the first stays where it is)
+  if (st.before && !tour.placed && tourEls(st.target).length >= (st.nth || 1)) { tour.placed = true; st.before(); }
   let ok = false;
   try { ok = !!st.done(); } catch (err) { ok = false; }
+  // (not while a part is being dragged past the place: where it is let go)
+  if (ok && drag) ok = false;
   if (ok && st.after) st.after();
   if (ok) { tour.placed = false; tour.i++; tourShow(); const c = document.getElementById('coach'); if (c) { c.classList.remove('rt-flash'); void c.offsetWidth; c.classList.add('rt-flash'); } }
 }
 /* An empty tab: what to do first */
-export function updateEmpty() {
+export function updateEmpty(testing = !TEST_MODE) {
   // (not while a bench is being opened: its loading bar is there instead, ui/opening.js)
-  const empty = !TEST_MODE && !EMBED && !tour && !project.elements.some(onTab) && !document.getElementById('welcome') && !document.getElementById('benchOpening');
+  const empty = testing && !EMBED && !tour && !project.elements.some(onTab) && !document.getElementById('welcome') && !document.getElementById('benchOpening');
+  // (its parts all suppressed: that, and how to have them back)
+  const off = empty ? allParts().filter(e => e.suppressed && onTab(e)) : [], n = String(off.length);
   let c = document.getElementById('emptyHint');
-  if (!empty) { if (c) c.remove(); return; }
-  if (c) return;
+  if (c && (!empty || c.dataset.off !== n)) { c.remove(); c = null; }
+  if (!empty || c) return;
   const pk = document.getElementById('picker');
-  document.getElementById('stage').append(h('div', { class: 'rt-empty', id: 'emptyHint', hidden: !!(pk && !pk.hidden) },
-    h('p', null, h('b', null, 'This bench is empty.'), ' Add a part with Add, at the top of the parts rail on the left (or press A), or:'),
+  document.getElementById('stage').append(h('div', { class: 'rt-empty', id: 'emptyHint', 'data-off': n, hidden: !!(pk && !pk.hidden) }, ...(off.length ? [
+    h('p', null, h('b', null, off.length === 1 ? 'The one part here is suppressed.' : 'All ' + n + ' parts here are suppressed.'), off.length === 1 ? ' The parts list keeps it, struck through: right-click it there and choose Unsuppress, or:'
+      : ' The parts list keeps them, struck through: right-click one there and choose Unsuppress, or:'),
+    h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn primary', type: 'button', onclick: () => suppressEls(off, false) }, off.length === 1 ? 'Unsuppress it' : 'Unsuppress them all'))] : [
+    h('p', null, h('b', null, 'This bench is empty.'), ' Add a part with Add, the first button of the parts rail across the top (or press A), or:'),
     h('div', { class: 'rt-actions' },
       h('button', { class: 'rt-btn primary', type: 'button', onclick: () => startTour('focus') }, 'Take the 2-minute tour'),
-      h('button', { class: 'rt-btn', type: 'button', onclick: () => openGallery() }, 'Browse examples'))));
+      h('button', { class: 'rt-btn', type: 'button', onclick: () => openGallery() }, 'Browse examples'))])));
 }
 // the dialog: a lens, mirror or prism file onto the bench (File > Import an element)
 export function openZmx() {
@@ -218,37 +304,53 @@ function fillTargets(sel) {
   const was = sel.value;
   sel.replaceChildren();
   for (const el of measurable()) sel.append(h('option', { value: el.id }, el.name + ' (' + typeLabel(el).toLowerCase() + ')'));
+  // (an empty list says why)
+  if (!sel.options.length) sel.append(h('option', { value: '', disabled: '', selected: '' }, 'none: no screen or detector'));
+  sel.title = sel.options[0].value ? '' : NOTHING_READS;
   if ([...sel.options].some(o => o.value === was)) sel.value = was;
 }
+const NOTHING_READS = 'Nothing on the bench can be measured: add a screen, a detector, a camera or a fibre photodetector.';
 /* "Measured with": a choice of each kind of measurement the chosen element offers; the metric list shows that kind
    only, the metric picked kept where the kind still offers it. The kind is remembered across openings and other parts
-   measured on. Picking another kind fills the metric list again and tells it (its change event). */
+   measured on. Picking another kind fills the metric list again and tells it (its change event). What the bench's light
+   model does not give is greyed in both lists, with the model to choose. */
 function fillMetrics(targetSel, metricSel, famSel) {
-  const el = getEl(targetSel.value), had = metricSel.value;
+  const el = getEl(targetSel.value), had = metricSel.value, mode = lightMode();
   metricSel.replaceChildren();
   famSel.replaceChildren();
   famSel.onchange = () => { famSel.dataset.fam = famSel.value; fillMetrics(targetSel, metricSel, famSel); metricSel.dispatchEvent(new Event('change')); };
-  if (!el) return;
-  const all = metricsFor(metricKind(el));
+  // the light model changed while this is shown: the lists again, and what follows the metric with them if it had to change
+  famSel._again = () => { if (lightMode() === mode) return; const k = metricSel.value; fillMetrics(targetSel, metricSel, famSel); if (metricSel.value !== k) metricSel.dispatchEvent(new Event('change')); };
+  if (!el) { for (const s of [famSel, metricSel]) s.append(h('option', { value: '', disabled: '', selected: '' }, 'none')); return; }
+  const all = metricsOf(el);
   const fams = METRIC_FAMS.filter(([f]) => all.some(m => m.fam === f));
-  if (!fams.some(([f]) => f === famSel.dataset.fam)) famSel.dataset.fam = fams.length ? fams[0][0] : '';
-  for (const [f, label] of fams) famSel.append(h('option', { value: f }, label));
+  const option = (value, label, no) => h('option', { value, disabled: no ? '' : undefined, title: no || undefined }, label + (no ? ' (' + no.replace(/^.*: choose /, 'choose ') + ')' : ''));
+  const why = new Map(fams.map(([f]) => { const w = all.filter(m => m.fam === f).map(m => metricWhy(el, m)); return [f, w.every(x => x) ? w[0] : '']; }));
+  if (!fams.some(([f]) => f === famSel.dataset.fam && !why.get(f))) famSel.dataset.fam = (fams.find(([f]) => !why.get(f)) || fams[0] || [''])[0];
+  for (const [f, label] of fams) famSel.append(option(f, label, why.get(f)));
   famSel.value = famSel.dataset.fam;
-  for (const m of all) if (m.fam === famSel.dataset.fam) metricSel.append(h('option', { value: m.key }, m.label));
-  if ([...metricSel.options].some(o => o.value === had)) metricSel.value = had;
+  for (const m of all) if (m.fam === famSel.dataset.fam) metricSel.append(option(m.key, metricName(m.key, el), metricWhy(el, m)));
+  const left = [...metricSel.options].filter(o => !o.disabled);
+  metricSel.value = left.some(o => o.value === had) ? had : left.length ? left[0].value : '';
 }
 
 /* a new bench, from JEKsuite's New (#new): what was on the bench kept in Earlier versions, unlinked from the cloud */
-export function startNewBench() { if (project.elements.length) keepSnapshot('Before New', true); if (cloud) cloudLink(null); newProject(); if (DESIGNER) opticShow(); }
+export function startNewBench() { if (project.elements.length) keepSnapshot('Before New'); newProject(); if (DESIGNER) opticShow(); }
+/* which light a study's figures were read from, said after them (metricRead, kept with the study) */
+const readSaid = S => S.read ? ' R' + S.read.slice(1) : '';
 export function newProject() {
+  const text = cloud ? JSON.stringify(benchToSave()) : '', name = project.name;     // (the bench that leaves, for its own cloud copy)
   pauseAll();
-  checkpoint();
+  checkpoint(false, true);
+  studiesNew();
   project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
+  newBenchSettings(project);
   project.benches = [{ id: 'b1', name: 'Bench 1', view: project.view }]; project.tab = 'b1';
   ensureBenches(project); renderBenchTabs();
   project.name = 'Untitled bench';
   document.getElementById('projName').value = project.name;
   selectOne(null);
+  saver.leave(text, name);
   changed(true);
 }
 const newDlg = document.getElementById('newDialog');
@@ -274,8 +376,7 @@ export function wireTours() {
     const list = selection().filter(e => e.type !== 'source' && e.type !== 'screen' && e.type !== 'detector');
     if (!list.length) { toast(rf ? 'Select the RF lenses and mirrors to design as a system first (their horns follow)' : 'Select the lenses and stops to design first', true); return; }
     if (rf && !list.every(e => e.mmw)) { toast('Not an RF system: every part selected must be an RF part', true); return; }
-    const a = asmOfSelection(list) || makeAssembly(list);
-    if (a) openDesign(a, rf ? {} : { optical: true });
+    designParts(list, rf ? {} : { optical: true });
   };
   document.getElementById('btnLensOfSel').addEventListener('click', () => ofSelection(false));
   document.getElementById('btnRfOfSel').addEventListener('click', () => ofSelection(true));
@@ -283,7 +384,7 @@ export function wireTours() {
 
   document.getElementById('btnExportZmx').addEventListener('click', exportZmx);
 
-  document.getElementById('btnShowPanel').addEventListener('click', () => { setPanelClosed(false); renderPanel(); requestRender(); });
+  document.getElementById('btnShowPanel').addEventListener('click', panelsToggle);
   document.getElementById('btnRayLook').addEventListener('click', showRayLook);
   wireBenchSettings();
   expMenuShown();
@@ -338,7 +439,7 @@ export function wireTours() {
         project.library = project.library || [];
         if (!project.library.some(m => m.glass === name)) project.library.push(mat);
         checkpoint();
-        if (materialWanted) materialWanted(normMat(mat));
+        if (materialWanted) naming(() => materialWanted(normMat(mat)));
         setMaterialWanted(null);
         dlg.close();
         paste.value = ''; nameIn.value = '';
@@ -373,7 +474,8 @@ export function wireTours() {
     const result = document.getElementById('tolResult'), hist = document.getElementById('tolHist');
     hist.after(plotSaveRow(hist, true));
     const sens = document.getElementById('tolSens');
-    let running = false;
+    // what is on show: the last sensitivities or trials found with the settings swept now (kept by keepStudy)
+    let shown = null;
     const pickedVars = () => {
       const out = [];
       for (const cb of varsBox.querySelectorAll('input:checked')) {
@@ -386,6 +488,7 @@ export function wireTours() {
     const famBox = document.getElementById('tolFam');
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
     // each swept setting: ticked, and its spread, ± about where it is (blank: its From–To range)
+    SW_SYNC.tol = () => { if (famBox._again) famBox._again(); for (const pm of varsBox.querySelectorAll('.rt-tolpm')) pm._show(); };
     SW_GATE.tol = () => designPro('tolerance the bench');
     SW_FILL.tol = keep => {
       // (the ticks kept as they were for the settings still swept; a new one ticked)
@@ -393,43 +496,33 @@ export function wireTours() {
       varsBox.replaceChildren();
       for (const [el, path] of allSweeps()) {
         const cb = h('input', { type: 'checkbox', checked: !off.has(el.id + '|' + path), 'data-k': el.id + '|' + path });
-        const sw = el.sweeps[path], name = el.name + ': ' + paramLabel(path);
+        const sw = el.sweeps[path], name = sweptPart(el) + ': ' + settingName(el, path);
         const pm = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-tolpm', 'aria-label': name + ': spread, ±', placeholder: (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)),
           value: sw.tol > 0 ? String(sw.tol) : '', title: 'The spread: ± about the setting\u2019s value. Blank: its From\u2013To range' });
         pm.addEventListener('change', () => {
           const v = Number(pm.value.trim());
+          if (pm.value.trim() && !(v > 0 && isFinite(v))) { pm.value = sw.tol > 0 ? String(sw.tol) : ''; boxNote(pm, 'Must be over 0'); return; }
           checkpoint();
-          if (pm.value.trim() && v > 0 && isFinite(v)) sw.tol = v; else { delete sw.tol; pm.value = ''; }
+          if (pm.value.trim()) sw.tol = v; else delete sw.tol;
           changed(false);
         });
+        // (its range changed on Play, or put back by Undo: the same here)
+        pm._show = () => { if (document.activeElement === pm) return; pm.value = sw.tol > 0 ? String(sw.tol) : ''; pm.placeholder = (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)); };
         varsBox.append(h('label', null, cb, name, h('span', { class: 'r' }, '\u00b1 ', pm)));
       }
       fillTargets(targetSel);
       fillMetrics(targetSel, metricSel, famBox);
-      if (keep) return;
-      result.textContent = '';
-      hist.style.display = 'none';
-      sens.replaceChildren();
+      showTol(keep);
     };
-    document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
-    dlg.addEventListener('close', () => { running = false; });
-    const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun');
-    senBtn.addEventListener('click', () => {
-      if (!designPro('tolerance the bench')) return;
-      if (running) return;
-      const vars = pickedVars();
-      const target = getEl(targetSel.value), key = metricSel.value;
-      if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
-      hist.style.display = 'none';
-      checkpoint();
-      running = true; senBtn.disabled = mcBtn.disabled = true;
-      result.textContent = '';
-      runStudy(sensitivitySteps(vars, target, key), 'Sensitivity', vars.length, (S, stopped) => {
-      running = false; senBtn.disabled = mcBtn.disabled = false;
-      changed(true);
-      if (stopped) { result.textContent = 'Stopped: the bench is as it was.'; return; }
-      keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss,
-        rows: S.rows.map(r => ({ part: r.el.name, path: r.path, lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
+    // what was last found with these settings, the sensitivities or the trials: as it ends, and again when the tab is filled
+    const showTol = keep => {
+      if (!keep || shown !== STUDIES.sensitivity && shown !== STUDIES.tolerance) shown = null;
+      if (!shown) { result.textContent = ''; plotGone(hist); sens.replaceChildren(); }
+      else if (shown === STUDIES.sensitivity) showSens(); else showTrials();
+    };
+    const showSens = () => {
+      const S = STUDIES.sensitivity, key = S.key;
+      plotGone(hist);
       const head = h('tr', null, h('th', null, 'Parameter'), h('th', null, 'At the low end'),
         h('th', null, 'At the high end'), h('th', null, 'Worst swing'), h('th', null, ''));
       const table = h('table', { class: 'rt-sens' }, head);
@@ -437,7 +530,7 @@ export function wireTours() {
       for (const r of S.rows) {
         const d = v => v === null ? 'no reading' : (v > 0 ? '+' : '') + metricText(key, v);
         table.append(h('tr', null,
-          h('td', null, r.el.name + ': ' + paramLabel(r.path)),
+          h('td', null, r.part + ': ' + r.name),
           h('td', { class: 'n' }, d(r.dLo)),
           h('td', { class: 'n' }, d(r.dHi)),
           h('td', { class: 'n' }, metricText(key, r.worst)),
@@ -446,53 +539,76 @@ export function wireTours() {
       sens.replaceChildren(table);
       result.textContent = 'Nominal ' + metricText(key, S.base) + '. Worst case if every tolerance went the wrong way at once: ' +
         metricText(key, S.rows.reduce((a, r) => a + r.worst, 0)) + ' of change; ' + metricText(key, S.rss) +
-        ' added in quadrature, which is the realistic figure.';
-      }).tab = 'tol';
+        ' added in quadrature, which is the realistic figure.' + readSaid(S);
+    };
+    const showTrials = () => {
+      const { samples, nominal, key } = STUDIES.tolerance, S = STUDIES.tolerance;
+      const n = samples.length;
+      const mean = samples.reduce((a, b) => a + b, 0) / n;
+      const sd = Math.sqrt(samples.reduce((a, b) => a + (b - mean) * (b - mean), 0) / n);
+      const pick = q => samples[Math.min(n - 1, Math.floor(q * n))];
+      sens.replaceChildren();
+      hist.style.display = 'block';
+      drawHistogram(hist, samples, key);
+      result.textContent = n + ' trials of ' + (S.metric || metricName(key)).toLowerCase() + '. Nominal ' + metricText(key, nominal) +
+        '; mean ' + metricText(key, mean) + ', sigma ' + metricText(key, sd) +
+        '; median ' + metricText(key, pick(0.5)) + ', 90% within ' + metricText(key, pick(0.9)) +
+        ', worst ' + metricText(key, samples[n - 1]) + '.' + readSaid(S);
+    };
+    document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
+    const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun');
+    // either study run on the page (runStudy), and its answer kept and shown
+    const run = (gen, what, n, unit, keep) => {
+      const of = studiesOf();
+      senBtn.disabled = mcBtn.disabled = true;
+      shown = null; showTol();
+      runStudy(gen, what, n, (r, stopped) => {
+        senBtn.disabled = mcBtn.disabled = false;
+        changed(false);
+        if (studiesOf() !== of) result.textContent = 'Stopped, as another bench was opened.';
+        else if (stopped) result.textContent = 'Stopped: the bench is as it was.';
+        else if (!r) result.textContent = 'Stopped, as the bench was changed: run it again.';
+        else keep(r);
+      }, { tab: 'tol', unit });
+    };
+    senBtn.addEventListener('click', () => {
+      if (!designPro('tolerance the bench')) return;
+      if (studyJob) return;
+      const vars = pickedVars();
+      const target = getEl(targetSel.value), key = metricSel.value;
+      if (!vars.length || !target || !key) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
+      const read = metricRead([[target, key]]);
+      run(sensitivityGen(vars, target, key, true), 'Sensitivity', vars.length, '', S => {
+        keepStudy('sensitivity', { target: target.name, metric: metricName(key, target) || key, base: S.base, rss: S.rss, key, read,
+          rows: S.rows.map(r => ({ part: r.el.name, path: r.path, name: settingName(r.el, r.path), lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
+        shown = STUDIES.sensitivity; showSens();
+      });
     });
     mcBtn.addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
-      if (running) return;
+      if (studyJob) return;
       const vars = pickedVars();
       const target = getEl(targetSel.value);
       const key = metricSel.value;
       const trials = Math.round(clamp(Number(document.getElementById('tolN').value) || 200, 10, 5000));
       const dist = document.getElementById('tolDist').value;
-      if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
-      running = true; senBtn.disabled = mcBtn.disabled = true;
-      result.textContent = '';
-      monteCarlo(vars, target, key, trials, dist,
-        () => {},
-        (samples, nominal, stopped) => {
-          running = false; senBtn.disabled = mcBtn.disabled = false;
-          if (stopped) { result.textContent = 'Stopped: the bench is as it was.'; return; }
-          if (!samples.length) { result.textContent = 'No trial produced a reading there.'; return; }
-          keepStudy('tolerance', { target: target.name, metric: (metricByKey(key) || {}).label || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', samples: samples.slice() });
-          const n = samples.length;
-          const mean = samples.reduce((a, b) => a + b, 0) / n;
-          const sd = Math.sqrt(samples.reduce((a, b) => a + (b - mean) * (b - mean), 0) / n);
-          const pick = q => samples[Math.min(n - 1, Math.floor(q * n))];
-          sens.replaceChildren();
-          hist.style.display = 'block';
-          drawHistogram(hist, samples, key);
-          result.textContent = n + ' trials of ' + metricByKey(key).label.toLowerCase() + '. Nominal ' + metricText(key, nominal) +
-            '; mean ' + metricText(key, mean) + ', sigma ' + metricText(key, sd) +
-            '; median ' + metricText(key, pick(0.5)) + ', 90% within ' + metricText(key, pick(0.9)) +
-            ', worst ' + metricText(key, samples[n - 1]) + '.';
-        },
-        () => running && !dlg.hidden);
-      if (studyJob) studyJob.tab = 'tol';
+      if (!vars.length || !target || !key) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
+      const read = metricRead([[target, key]]);
+      run(monteCarloGen(vars, target, key, trials, dist), 'Tolerance study', trials, 'trials', ({ samples, nominal }) => {
+        if (!samples.length) { result.textContent = 'No trial produced a reading there.'; return; }
+        keepStudy('tolerance', { target: target.name, metric: metricName(key, target) || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', key, read, samples: samples.slice() });
+        shown = STUDIES.tolerance; showTrials();
+      });
     });
   }
 
   {
-    const dlg = document.getElementById('sweepsDock');
     const varsBox = document.getElementById('optVars'), termsBox = document.getElementById('optTerms');
     const result = document.getElementById('optResult'), scanCv = document.getElementById('optScan'), table = document.getElementById('optTable');
     const runBtn = document.getElementById('optRun');
     scanCv.after(plotSaveRow(scanCv, true));
-    let job = null;
     // one goal: what it is measured on, with what, which way, and its weight among several
-    const termRow = k => {
+    const termRow = was => {
       const targetSel = h('select', { 'aria-label': 'Measured on' }), metricSel = h('select', { 'aria-label': 'Metric' }), goalSel = h('select', { 'aria-label': 'Looking for' });
       const famBox = h('select', { 'aria-label': 'Measured with' });
       const tVal = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'target' }), wVal = h('input', { type: 'text', inputmode: 'decimal', value: '1' });
@@ -513,96 +629,104 @@ export function wireTours() {
           tVal.value = now !== null ? String(+now.toPrecision(5)) : (m && m.absolute ? '0' : '');
         }
       };
-      const fillGoals = keepGoal => {
-        const m = metricByKey(metricSel.value), was = goalSel.value;
+      const fillGoals = () => {
+        const m = metricByKey(metricSel.value);
         goalSel.replaceChildren();
         if (m) for (const g of m.goals) goalSel.append(h('option', { value: g }, GOAL_LABEL[g]));
-        if (keepGoal && m && m.goals.includes(was)) goalSel.value = was;
         showTarget();
       };
       targetSel.addEventListener('change', () => { fillMetrics(targetSel, metricSel, famBox); tVal.value = ''; fillGoals(); });
       metricSel.addEventListener('change', () => { tVal.value = ''; fillGoals(); });
       goalSel.addEventListener('change', showTarget);
       fillTargets(targetSel);
-      if (k > 0 && targetSel.options.length) targetSel.selectedIndex = Math.min(k, targetSel.options.length - 1);     // a new goal: the next thing to measure
-      fillMetrics(targetSel, metricSel, famBox); fillGoals();
-      // its lists filled again for the bench as it is now, what was picked kept where it still can be
-      row._refresh = () => {
-        const tWas = targetSel.value, mWas = metricSel.value;
-        fillTargets(targetSel); fillMetrics(targetSel, metricSel, famBox);
-        if (targetSel.value !== tWas || metricSel.value !== mWas) tVal.value = '';
-        fillGoals(true);
-      };
+      const opts = s => [...s.options].filter(o => !o.disabled).map(o => o.value);
+      if (was) {
+        // a goal set up already, the list filled again
+        if (opts(targetSel).includes(was.target)) { targetSel.value = was.target; famBox.dataset.fam = was.fam; }
+        fillMetrics(targetSel, metricSel, famBox);
+        if (opts(metricSel).includes(was.key)) { metricSel.value = was.key; fillGoals(); goalSel.value = was.goal; tVal.value = was.tVal; wVal.value = was.wVal; showTarget(); } else fillGoals();
+      } else {
+        // a new goal: the next thing to measure where the goal before it is measured, as what is varied changes the light
+        // there; the next part when every measure there is taken
+        const rows = [...termsBox.children].map(r => r._keep()), prev = rows[rows.length - 1], ids = opts(targetSel);
+        const at = prev ? Math.max(0, ids.indexOf(prev.target)) : 0;
+        if (prev) famBox.dataset.fam = prev.fam;
+        for (const id of [...ids.slice(at), ...ids.slice(0, at)]) {
+          targetSel.value = id; fillMetrics(targetSel, metricSel, famBox);
+          const free = opts(metricSel).find(key => !rows.some(r => r.target === id && r.key === key));
+          if (free) { metricSel.value = free; break; }
+        }
+        fillGoals();
+      }
+      row._keep = () => ({ target: targetSel.value, fam: famBox.dataset.fam, key: metricSel.value, goal: goalSel.value, tVal: tVal.value, wVal: wVal.value });
       row._read = () => ({ target: getEl(targetSel.value), key: metricSel.value, goal: goalSel.value, targetVal: Number(tVal.value), weight: Number(wVal.value) });
       return row;
     };
     // weights and Remove only mean something with more than one goal
     const relabel = () => { const rows = [...termsBox.children]; rows.forEach(r => { r.querySelector('.rt-opt-del').hidden = rows.length < 2; r.querySelectorAll('.rt-f')[5].hidden = rows.length < 2; }); };
-    document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow(termsBox.children.length)); relabel(); });
+    document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow()); relabel(); });
     SW_GATE.opt = () => designPro('optimise the bench');
     document.getElementById('btnOptimise').addEventListener('click', () => openSweeps('opt'));
+    SW_SYNC.opt = () => { for (const b of termsBox.querySelectorAll('select')) if (b._again) b._again(); };
+    // (filled again for a list changed, by Undo say, or the dock opened again: what was set up on this bench stays, and what
+    // the last search found with it while the same settings are swept)
+    let filledFor = null, ticks = new Map();
     SW_FILL.opt = keep => {
-      // (kept: the ticks as they were, and the goals; else the first setting ticked and one goal)
-      const on = keep && varsBox.children.length ? new Set([...varsBox.querySelectorAll('input:checked')].map(cb => cb.dataset.k)) : null;
+      const same = filledFor === studiesOf(), was = same ? [...termsBox.children].map(r => r._keep()) : [];
+      if (!same) ticks = new Map();
+      for (const cb of same ? varsBox.querySelectorAll('input') : []) ticks.set(cb.dataset.k, cb.checked);
+      filledFor = studiesOf();
+      const known = allSweeps().some(([el, path]) => ticks.has(el.id + '|' + path));
       varsBox.replaceChildren();
       allSweeps().forEach(([el, path], i) => {
         const cb = h('input', { type: 'checkbox', 'data-k': el.id + '|' + path });
-        cb.checked = on ? on.has(el.id + '|' + path) : i === 0;
+        cb.checked = known ? !!ticks.get(el.id + '|' + path) : i === 0;
         const sw = el.sweeps[path];
-        varsBox.append(h('label', null, cb, el.name + ': ' + paramLabel(path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
+        varsBox.append(h('label', null, cb, sweptPart(el) + ': ' + settingName(el, path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
       });
-      if (keep && termsBox.children.length) { for (const r of termsBox.children) r._refresh(); return; }
-      termsBox.replaceChildren(termRow(0)); relabel();
-      result.textContent = ''; table.hidden = true; scanCv.style.display = 'none';
+      termsBox.replaceChildren();
+      for (const q of was.length ? was : [null]) termsBox.append(termRow(q));
+      relabel();
+      if (same && keep) return;
+      result.textContent = ''; table.hidden = true; plotGone(scanCv);
     };
-    const stop = () => { if (job) job.stop = true; };
-    dlg.addEventListener('close', stop);
     const f = v => +(+v).toPrecision(6);
     runBtn.addEventListener('click', () => {
       if (!designPro('optimise the bench')) return;
-      if (job) return;
+      if (studyJob) return;
       const vars = [...varsBox.querySelectorAll('input:checked')].map(cb => { const [id, path] = cb.dataset.k.split('|'); return [getEl(id), path]; }).filter(([el, path]) => el && el.sweeps[path]);
       const terms = [...termsBox.children].map(r => r._read());
       if (!vars.length) { result.textContent = 'Tick at least one parameter to vary.'; return; }
       if (terms.some(q => !q.target || !q.key)) { result.textContent = 'Every goal needs something to measure.'; return; }
       if (terms.some(q => q.goal === 'match' && !isFinite(q.targetVal))) { result.textContent = 'Give each Match goal a target value.'; return; }
       checkpoint();
-      const me = job = { stop: false };
-      const gen = optimiseGen(vars, terms, { stop: () => me.stop });
+      const of = studiesOf(), read = metricRead(terms.map(q => [q.target, q.key]));
+      const gen = optimiseGen(vars, terms, { wait: true, stop: () => me.stopped || studiesOf() !== of });
       runBtn.disabled = true; table.hidden = true;
-      // (the dock's bar says how far it has got, its Stop ends the search with the best found so far)
-      const study = { what: 'Optimising', tab: 'opt', i: 0, n: 0, unit: 'traces', t0: performance.now(), stop: () => { me.stop = true; } };
-      setStudy(study);
       const finish = r => {
-        job = null; runBtn.disabled = false;
-        if (studyJob === study) setStudy(null);
+        runBtn.disabled = false;
         changed(true);
+        if (studiesOf() !== of) { result.textContent = 'Stopped, as another bench was opened.'; return; }
+        if (!r) { result.textContent = 'Stopped: the bench is as it was.'; return; }
+        if (r.moved) { result.textContent = 'Stopped after ' + r.evals + ' traces, as the bench was changed: its settings are as they were left. Run it again.'; return; }
         keepStudy('optimiser', { evals: r.evals, stopped: !!r.stopped, improved: !!r.improved, startMerit: r.startMerit, bestMerit: r.bestMerit,
           vars: vars.map(([el, path], i) => ({ part: el.name, path, start: r.start[i], best: r.improved ? r.best[i] : r.start[i] })),
-          terms: terms.map((q, i) => ({ target: q.target.name, metric: (metricByKey(q.key) || {}).label || q.key, goal: q.goal === 'match' ? 'match ' + q.targetVal : q.goal, start: r.raw0[i], best: r.improved ? r.rawBest[i] : r.raw0[i] })),
+          terms: terms.map((q, i) => ({ target: q.target.name, metric: metricName(q.key, q.target) || q.key, goal: q.goal === 'match' ? 'match ' + q.targetVal : q.goal, start: r.raw0[i], best: r.improved ? r.rawBest[i] : r.raw0[i] })),
           history: r.history.slice(), scan: r.scan.map(q => ({ v: q.v, raw: q.raw })) });
         scanCv.style.display = 'block';
-        if (vars.length === 1 && terms.length === 1 && r.scan.length && !r.stopped) drawScan(scanCv, r.scan, terms[0].key, r.improved ? r.best[0] : r.start[0]);
+        if (vars.length === 1 && terms.length === 1 && r.scan.length && !r.stopped) drawScan(scanCv, r.scan, terms[0].key, r.improved ? r.best[0] : r.start[0], { measure: metricName(terms[0].key, terms[0].target) });
         else drawConvergence(scanCv, r.history);
-        result.textContent = (r.improved ? 'Better' : 'Nothing beat the starting settings; they are kept') + ' (' + r.evals + ' traces' + (r.stopped ? ', stopped early' : '') + ').';
-        const rows = vars.map(([el, path], i) => [el.name + ': ' + paramLabel(path), f(r.start[i]) + (r.improved ? ' \u2192 ' + f(r.best[i]) : '')]);
-        terms.forEach((q, i) => rows.push([q.target.name + ', ' + (metricByKey(q.key) || {}).label + (q.goal === 'match' ? ' (target ' + q.targetVal + ')' : ''),
+        result.textContent = (r.improved ? 'Better' : 'Nothing beat the starting settings; they are kept') + ' (' + r.evals + ' traces' + (r.stopped ? ', stopped early' : '') + ').' + readSaid({ read });
+        const rows = vars.map(([el, path], i) => [el.name + ': ' + settingName(el, path), f(r.start[i]) + (r.improved ? ' \u2192 ' + f(r.best[i]) : '')]);
+        terms.forEach((q, i) => rows.push([q.target.name + ', ' + metricName(q.key, q.target) + (q.goal === 'match' ? ' (target ' + q.targetVal + ')' : ''),
           metricText(q.key, r.raw0[i]) + (r.improved ? ' \u2192 ' + metricText(q.key, r.rawBest[i]) : '')]));
         if (terms.length > 1) rows.push(['Merit (1 each at the start, weighted)', f(r.startMerit) + (r.improved ? ' \u2192 ' + f(r.bestMerit) : '')]);
         table.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])));
         table.hidden = false;
       };
-      const step = () => {
-        const until = performance.now() + 60;
-        let r;
-        do r = gen.next(); while (!r.done && performance.now() < until);
-        if (r.done) return finish(r.value);
-        study.i = r.value.evals; study.n = Math.max(r.value.evals, r.value.budget);
-        result.textContent = 'Best merit so far ' + f(r.value.best) + '.';
-        setTimeout(step, 0);
-      };
+      // (Stop ends the search with the best found so far)
+      const me = runStudy(gen, 'Optimising', 0, finish, { tab: 'opt', unit: 'traces', keeps: true, slice: q => { if (isFinite(q.best)) result.textContent = 'Best merit so far ' + f(q.best) + '.'; } });
       result.textContent = '';
-      setTimeout(step, 20);
     });
   }
 
@@ -611,18 +735,48 @@ export function wireTours() {
   {
     const varSel = document.getElementById('scanVar'), targetSel = document.getElementById('scanTarget'), metricSel = document.getElementById('scanMetric');
     const famBox = document.getElementById('scanFam'), cv = document.getElementById('scanPlot'), result = document.getElementById('scanResult');
-    const setBox = document.getElementById('scanSet');
+    const runBtn = document.getElementById('scanRun'), setBox = document.getElementById('scanSet');
     cv.after(plotSaveRow(cv, true));
-    targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
-    const clearScan = () => { result.textContent = ''; cv.style.display = 'none'; setBox.replaceChildren(); setBox.hidden = true; };
+    // what it measures (the tab of measures and the one picked in it), kept in the browser as its Steps are: found again
+    // wherever the part measured offers it
+    const measure = () => {
+      if (sweepsPref('scanFam')) famBox.dataset.fam = sweepsPref('scanFam');
+      fillMetrics(targetSel, metricSel, famBox);
+      const key = sweepsPref('scanMetric'); if ([...metricSel.options].some(o => o.value === key)) metricSel.value = key;
+    };
+    metricSel.addEventListener('change', () => { sweepsPref('scanFam', famBox.dataset.fam); sweepsPref('scanMetric', metricSel.value); });
+    targetSel.addEventListener('change', measure);
+    // its steps, 2 to 1001, kept in the browser: the box shows the count used
+    const nBox = document.getElementById('scanN');
+    let nWas = sweepsPref('scanN') > 0 ? Math.round(clamp(sweepsPref('scanN'), 2, 1001)) : 41;
+    nBox.value = String(nWas);
+    const scanSteps = () => {
+      const q = readEntry(nBox.value);
+      if (!q.why) nWas = Math.round(clamp(q.v, 2, 1001));
+      nBox.value = String(nWas);
+      const why = q.why ? refusalText(q.why, nBox.value) : limitText(q.v, nWas);
+      if (why) boxNote(nBox, why);
+      sweepsPref('scanN', nWas);
+      return nWas;
+    };
+    nBox.addEventListener('change', scanSteps);
+    nBox.addEventListener('input', () => boxNote(nBox, ''));
+    nBox.addEventListener('dblclick', () => nBox.select());
     SW_FILL.scan = keep => {
       const was = varSel.value;
-      varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, el.name + ': ' + paramLabel(path))));
+      varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, settingName(el, path) + ' of ' + sweptPart(el))));      // (the setting first: a closed box too narrow for both cuts the part's name)
       if ([...varSel.options].some(o => o.value === was)) varSel.value = was;
+      nameVar();
       fillTargets(targetSel);
-      fillMetrics(targetSel, metricSel, famBox);
-      if (!keep) clearScan();
+      measure();
+      if (studyJob && studyJob.tab === 'scan') return;       // (one under way: its plot, till it ends)
+      if (keep && shown && shown === STUDIES.scan) showScan(); else clearScan();
     };
+    // the scan on show and the state it was last drawn in: where its setting was, and whether the bench had changed since
+    let shown = null, shownAt = null, shownOld = false;
+    const nameVar = () => { const o = varSel.selectedOptions[0]; varSel.title = o ? o.textContent : ''; };
+    varSel.addEventListener('change', nameVar);
+    const clearScan = () => { shown = null; result.textContent = ''; plotGone(cv); cv.style.opacity = ''; setBox.replaceChildren(); setBox.hidden = true; };
     /* where the reading was best, as the metric's goals have it: its first goal if that is the smallest or the largest
        (the smallest of its size for a reading that counts either way of 0, as the optimiser does); a metric first
        matched to a target offers each of the two it also allows */
@@ -631,56 +785,80 @@ export function wireTours() {
       const ways = m.goals[0] === 'match' ? m.goals.filter(g => g !== 'match') : [m.goals[0]];
       return ways.map(g => ({ g, abs, q: good.reduce((a, q) => (g === 'max' ? q.raw > a.raw : (abs ? Math.abs(q.raw) < Math.abs(a.raw) : q.raw < a.raw)) ? q : a) }));
     };
-    const runBtn = document.getElementById('scanRun');
+    const offerSets = (S, good) => {
+      if (!good.length || !getEl(S.id)) { setBox.replaceChildren(); setBox.hidden = true; return; }
+      const best = bestOf(S.key, good), word = { min: 'smallest', max: 'largest' };
+      setBox.replaceChildren(...best.map(({ g, abs, q }) => h('button', { class: 'rt-btn', type: 'button',
+        title: 'Where ' + S.metric.toLowerCase() + ' on ' + S.target + ' was ' + (g === 'min' && abs ? 'nearest 0' : word[g]) + ' (' + metricText(S.key, q.raw) + '). One Undo step',
+        onclick: () => {
+          const el = getEl(S.id);
+          if (!el || !el.sweeps || !el.sweeps[S.path]) { toast('That setting is no longer swept.', true); return; }
+          pauseAll(); checkpoint(); setParam(el, S.path, q.v); changed(true);
+        } }, 'Set ' + S.setting + ' to ' + scanValue(q.v, S.points) + (best.length > 1 ? ' (' + word[g] + ')' : ''))));
+      setBox.hidden = false;
+    };
+    // the last scan, its plot and what it says: as it ends, and again when the dock is next opened
+    const showScan = () => {
+      const S = STUDIES.scan;
+      // (where the setting is now: null with its part gone)
+      const el = getEl(S.id), v = el && getPath(el, S.path), now = typeof v === 'number' ? v : null;
+      const fresh = shown !== S, { points: pts, key, n, range } = S, good = pts.filter(q => q.raw !== null), cut = pts.length < n;
+      shown = S; shownAt = now; shownOld = behind(S);
+      if (fresh || setBox.hidden) offerSets(S, good);
+      if (pts.length) { cv.style.display = 'block'; drawScan(cv, pts, key, now, { name: 'scan', x: S.setting, unit: S.unit, range, measure: S.metric }); } else plotGone(cv);
+      cv.style.opacity = shownOld ? '0.55' : '';
+      const old = shownOld && !S.moved ? 'Of the bench as it was before it was changed: scan again to read it as it is. ' : '';
+      const did = (cut ? 'Stopped after ' + pts.length + ' of ' : '') + n + ' steps of ' + S.setting + (S.moved ? ', as the bench was changed' : cut ? ', which is back where it was' : '') + '. ';
+      // the steps the part cannot be at, and why (from the first such step to the last)
+      const no = [...new Set(pts.map(q => q.why).filter(Boolean))].map(why => { const on = pts.filter(q => q.why === why), a = on[0].v, b = on[on.length - 1].v;
+        return ' At ' + scanValue(a, pts) + (on.length > 1 ? ' to ' + scanValue(b, pts) : '') + ', ' + why + '.'; }).join('');
+      // (and the steps that read nothing because the light on its way there fell below the power floor)
+      const low = pts.filter(q => q.under), lowSays = low.length ? ' ' + (low.length > 1 ? 'Between ' + scanValue(low[0].v, pts) + ' and ' + scanValue(low[low.length - 1].v, pts) + ', at ' + low.length + ' steps, its light is' : 'At ' + scanValue(low[0].v, pts) + ' its light is') +
+        ' below the power floor (' + low[0].under + '% of its source) and is not followed: Settings \u203a Bench settings\u2026 \u203a Power floor.' : '';
+      // (and by way of a cavity, the steps whose reading leaves out light still going round it)
+      const left = pts.filter(q => q.left).length, leftSays = left ? ' At ' + left + (left > 1 ? ' steps' : ' step') + ' light still going round a cavity when the power floor or the interaction limit stopped the trace is left out.' : '';
+      if (!good.length) { result.textContent = old + (cut ? did : '') + 'Nothing read there at any step.' + no + lowSays; return; }
+      const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
+      const at = v => scanValue(v, pts);
+      result.textContent = old + did + S.metric + ' on ' + S.target + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
+        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' + readSaid(S) + no + lowSays + leftSays +
+        (now === null ? '' : Math.min(...range) <= now && now <= Math.max(...range) ? ' The dashed line is where it is set now.' : ' It is set at ' + at(now) + ' now, off this plot.');
+    };
+    // the bench changed since, by anything but the setting scanned (undone, it is the scan's again)
+    const behind = S => { const el = getEl(S.id); return !el || !getEl(S.targetId) || scanBench(el, S.path, S.start) !== S.of; };
+    // the line follows the setting, by hand or as a sweep plays
+    SW_SYNC.scan = () => {
+      if (studyJob) return;
+      if (famBox._again) famBox._again();
+      if (!shown || STUDIES.scan !== shown) return;
+      const el = getEl(shown.id), v = el && getPath(el, shown.path);
+      if ((typeof v === 'number' ? v : null) !== shownAt || behind(shown) !== shownOld) showScan();
+    };
     runBtn.addEventListener('click', () => {
       const [id, path] = (varSel.value || '|').split('|'), el = getEl(id), target = getEl(targetSel.value), key = metricSel.value;
       if (!el || !el.sweeps[path]) { clearScan(); result.textContent = 'Sweep a setting first: the \u223f beside it in its part\u2019s panel.'; return; }
-      if (!target || !key) { clearScan(); result.textContent = 'Pick something to measure.'; return; }
-      const n = Math.round(clamp(Number(document.getElementById('scanN').value) || 41, 2, 1001));
+      if (!target || !key) { clearScan(); result.textContent = measurable().length ? 'Pick something to measure.' : NOTHING_READS; return; }
+      const n = scanSteps();
       if (studyJob) return;
-      const start = getPath(el, path), sw = el.sweeps[path], range = [sw.min, sw.max];
-      const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);
+      const start = getPath(el, path), sw = el.sweeps[path], range = [sw.min, sw.max], read = metricRead([[target, key]]);
+      const m = metricByKey(key) || {}, name = el.name + ': ' + settingName(el, path);
+      const own = studiesOf(), of = scanBench(el, path, start), unit = swUnit(el, path);
       runBtn.disabled = true; clearScan();
-      // (drawn after each slice with the points so far, over the whole range, so its shape shows early)
-      const pts = [], draw = mark => { cv.style.display = 'block'; drawScan(cv, pts.slice(), key, mark, { name: 'scan', x: name, range }); };
-      // a value to as many figures as its step needs (a mirror stepped by nanometres at 50 mm)
-      const span = Math.abs(range[1] - range[0]) / (n - 1) || 1, at = v => String(+v.toPrecision(clamp(Math.ceil(Math.log10(Math.max(Math.abs(v), span) / span)) + 2, 3, 15)));
-      const offerSets = good => {
-        const best = bestOf(key, good), word = { min: 'smallest', max: 'largest' };
-        setBox.replaceChildren(...best.map(({ g, abs, q }) => h('button', { class: 'rt-btn', type: 'button',
-          title: 'Where ' + (m.label || key).toLowerCase() + ' on ' + target.name + ' was ' + (g === 'min' && abs ? 'nearest 0' : word[g]) + ' (' + metricText(key, q.raw) + '). One Undo step',
-          onclick: () => {
-            if (getEl(el.id) !== el || !el.sweeps[path]) { toast('That setting is no longer swept.', true); return; }
-            pauseAll(); checkpoint(); setParam(el, path, q.v); changed(true);
-            draw(q.v);
-            result.textContent = result.textContent.replace(/ ?The dashed line[^.]*\.$/, '') + ' The dashed line is where it is set now.';
-          } }, 'Set ' + name + ' to ' + at(q.v) + (best.length > 1 ? ' (' + word[g] + ')' : ''))));
-        setBox.hidden = false;
-      };
-      runStudy(scanSteps(el, path, target, key, n, pts), 'Scanning ' + name, n, (out, stopped) => {
-      runBtn.disabled = false;
-      changed(true);
-      const good = pts.filter(q => q.raw !== null);
-      if (stopped) {
-        // (what it got through kept on the plot; the setting is back where it was)
-        if (pts.length) draw(start);
-        result.textContent = 'Stopped after ' + pts.length + ' of ' + n + ' steps: ' + name + ' is back where it was.';
-        if (good.length) offerSets(good);
-        return;
-      }
-      keepStudy('scan', { part: el.name, path, setting: name, target: target.name, metric: m.label || key, start, points: pts.map(q => ({ v: q.v, raw: q.raw })) });
-      draw(start);
-      if (!good.length) { result.textContent = 'Nothing read there at any step.'; return; }
-      const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
-      result.textContent = n + ' steps of ' + name + '. ' + (m.label || key) + ' on ' + target.name + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
-        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '. The dashed line is where it is set now.';
-      offerSets(good);
-      }, () => draw(start)).tab = 'scan';
+      let had = [], drawn = 0;
+      runStudy(scanGen(el, path, target, key, n, 50), 'Scanning ' + name, n, r => {
+        const { pts, moved } = r || { pts: had };                              // (stopped: what it had read)
+        runBtn.disabled = false;
+        changed(false);
+        if (studiesOf() !== own) { clearScan(); result.textContent = 'Stopped, as another bench was opened.'; return; }
+        keepStudy('scan', { id, part: el.name, path, setting: name, unit, of, range, target: target.name, targetId: target.id, key, read, metric: metricName(key, target) || key, start, n, moved, points: pts.map(q => ({ ...q })) });
+        showScan();
+        // (drawn after each slice with the points so far, over the whole range, so its shape shows early)
+      }, { tab: 'scan', slice: q => { had = q.pts; if (had.length === drawn) return; drawn = had.length; cv.style.display = 'block'; drawScan(cv, had.slice(), key, start, { name: 'scan', x: name, unit, range, measure: metricName(key, target) }); } });
     });
   }
 
   document.getElementById('btnNew').addEventListener('click', () => {
-    if (project.elements.length) newDlg.showModal(); else newProject();
+    if (project.elements.length) newDlg.showModal(); else startNewBench();
   });
 
   document.getElementById('newCancel').addEventListener('click', () => newDlg.close());
@@ -701,16 +879,19 @@ export function wireTours() {
        width), wherever it then clears both sides; else back in the gap */
     const centreName = () => {
       const file = nameInput.closest('.rt-file'), bar = file && file.parentElement;
-      if (!bar || window.innerWidth <= 960) { if (file) file.classList.remove('rt-centred', 'rt-squeezed'); return; }
+      if (bar) bar.classList.remove('rt-short', 'rt-shorter', 'rt-shortest');
+      if (!bar || window.innerWidth <= 960) { if (file) file.classList.remove('rt-centred'); return; }
       file.classList.remove('rt-centred');
-      const B = bar.getBoundingClientRect(), F = file.getBoundingClientRect();
-      const before = [...bar.children].slice(0, [...bar.children].indexOf(file)).filter(n => n.getClientRects().length);
-      const leftEnd = Math.max(B.left, ...before.map(n => n.getBoundingClientRect().right));
-      const right = bar.querySelector('.rt-right'), rightStart = right ? right.getBoundingClientRect().left : B.right;
+      const before = [...bar.children].slice(0, [...bar.children].indexOf(file)), right = bar.querySelector('.rt-right');
+      const ends = () => {
+        const B = bar.getBoundingClientRect(), rights = before.filter(n => n.getClientRects().length).map(n => n.getBoundingClientRect().right);
+        return [Math.max(B.left, ...rights), right ? right.getBoundingClientRect().left : B.right];
+      };
+      // too little room between the two sides to read it: the bar's own words and icons give way, one lot at a time
+      for (const c of ['rt-short', 'rt-shorter', 'rt-shortest']) { const [a, b] = ends(); if (b - a < 112 + 24) bar.classList.add(c); }
+      const B = bar.getBoundingClientRect(), F = file.getBoundingClientRect(), [leftEnd, rightStart] = ends();
       const l = B.left + B.width / 2 - F.width / 2;
       if (l > leftEnd + 12 && l + F.width < rightStart - 12) file.classList.add('rt-centred');
-      // too little room between the two sides to read it (a stub of the name helps no one): hidden till there is
-      file.classList.toggle('rt-squeezed', !file.classList.contains('rt-centred') && rightStart - leftEnd < 112 + 24);
     };
     // (worked out again when the bar or either side of it changes: Get Pro shown, the 3D view's icons)
     const ro = new ResizeObserver(centreName);
@@ -727,7 +908,7 @@ export function wireTours() {
 
   nameInput.addEventListener('change', () => { if (!nameInput.value.trim()) { project.name = 'Untitled bench'; nameInput.value = project.name; scheduleSave(); } });
 
-  ['dragenter', 'dragover'].forEach(t => stage.addEventListener(t, e => { e.preventDefault(); stage.classList.add('drop'); }));
+  ['dragenter', 'dragover'].forEach(t => stage.addEventListener(t, e => { e.preventDefault(); if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) stage.classList.add('drop'); }));     // (a part from its list is not a file)
 
   ['dragleave', 'drop'].forEach(t => stage.addEventListener(t, e => { e.preventDefault(); if (t === 'dragleave' && stage.contains(e.relatedTarget)) return; stage.classList.remove('drop'); }));
 

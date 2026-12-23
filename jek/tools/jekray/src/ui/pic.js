@@ -7,11 +7,11 @@ import { lastTrace } from '../engines/trace.js';
 import { bodyFill, ctx, getCss, portFill, portR, portsInUse, removeFibre, selInk, sx, sy, untinted } from './render.js';
 import { netPower, pkey, portWorld } from '../engines/fibre.js';
 import {
-  C_NM, LAM0, PIC_DARK, PIC_GREEN, PIC_KINDS, PIC_WG, PMAP, PSYM, PVAL, chipOf, coarseToFine, laserNms,
+  C_NM, LAM0, PIC_DARK, PIC_GREEN, PIC_KINDS, PIC_WG, PMAP, PSYM, PVAL, chipOf, coarseToFine, endsT, laserNms,
   linesGen, picPortList, portLabel, ringLine, samplesFor, spectrum
 } from '../engines/pic.js';
 import { signalSection } from './instruments.js';
-import { helpLine, bindSync, fid, numInput, panel, param, selectField, setFid, vs } from './panel.js';
+import { helpLine, bindSync, fid, numInput, panel, param, selectField, setFid } from './panel.js';
 import { h } from './dom.js';
 import { portRows, readoutBox } from './panels.js';
 import { drawAxes, plotArea, plotCsv, plotSaveRow } from './plots.js';
@@ -88,21 +88,22 @@ function spectrumSection(el) {
   panel.append(h('h3', null, 'Spectrum'));
   if (!c || !c.ext.length) { panel.append(h('p', null, 'Nothing to put light in by: leave a port open or add a grating coupler.')); return; }
   // the grating couplers' fibre sides and the photodiodes first, then the chip ports left open
-  const V2 = vs(el), P = g => c.ports.find(q => q.g === g), isGc = g => P(g).el.kind === 'gc';
-  const froms = [...c.ext.filter(isGc), ...c.ext.filter(g => !isGc(g))], outs = [...c.obs, ...froms];
-  const pick = (k, list, dflt) => { if (!list.includes(V2[k])) V2[k] = dflt; };
-  pick('picFrom', froms, froms[0]);
+  // (what is picked is kept with the part, by part and port: a chip's ports are numbered afresh as parts join it)
+  const set = (k, v) => { el.spectrum = Object.assign({}, el.spectrum, { [k]: v }); }, portOf = g => [P(g).el.id, P(g).i];
+  const kept = (k, list) => { const q = el.spectrum && el.spectrum[k], g = q && c.off.has(q[0]) ? c.off.get(q[0]) + q[1] : -1; return list.includes(g) ? g : undefined; };
+  const P = g => c.ports.find(q => q.g === g), isGc = g => P(g).el.kind === 'gc';
+  const froms = [...c.ext.filter(isGc), ...c.ext.filter(g => !isGc(g))], from = kept('from', froms) ?? froms[0];
+  // (no part of a chip sends light back out of the port it came in by, so To leaves out From)
+  const all = [...c.obs, ...froms], outs = all.length > 1 ? all.filter(g => g !== from) : all;
   // to this photodiode, or the first photodiode, or another coupler, or whatever else there is
   const mine = c.obs.find(g => P(g).el.id === el.id);
-  pick('picTo', outs, mine ?? c.obs[0] ?? froms.find(g => g !== V2.picFrom && isGc(g)) ?? outs.find(g => g !== V2.picFrom) ?? outs[0]);
-  if (!(V2.picC > 0)) V2.picC = 1550;
-  if (!(V2.picSpan > 0)) V2.picSpan = 20;
+  const V2 = { picFrom: from, picTo: kept('to', outs) ?? mine ?? outs[0], get picC() { return (el.spectrum || {}).centre || 1550; }, get picSpan() { return (el.spectrum || {}).span || 20; } };
   const opts = list => list.map(g => [String(g), portLabel(c, g)]);
   const rows = h('div', { class: 'rt-rows' },
-    selectField('From', opts(froms), () => String(V2.picFrom), v => { V2.picFrom = +v; }),
-    selectField('To', opts(outs), () => String(V2.picTo), v => { V2.picTo = +v; }));
-  const numF = (label, key, lo) => { const id = 'rtf' + (setFid(fid + 1)); return h('div', { class: 'rt-f' }, h('label', { for: id }, label), numInput(id, () => V2[key], v => { if (v > lo) V2[key] = v; })); };
-  rows.append(numF('Centre (nm)', 'picC', 0), numF('Span (nm)', 'picSpan', 0));
+    selectField('From', opts(froms), () => String(V2.picFrom), v => { set('from', portOf(+v)); }),
+    selectField('To', opts(outs), () => String(V2.picTo), v => { set('to', portOf(+v)); }));
+  const numF = (label, key, as) => { const id = 'rtf' + (setFid(fid + 1)); return h('div', { class: 'rt-f' }, h('label', { for: id }, label), numInput(id, () => V2[key], v => { if (!(v > 0)) return 'Must be over 0'; set(as, v); })); };
+  rows.append(numF('Centre (nm)', 'picC', 'centre'), numF('Span (nm)', 'picSpan', 'span'));
   const cv = h('canvas', { height: '160', style: 'width:100%;display:block;margin-top:0.4rem' });
   const box = h('div', { class: 'rt-readout' });
   panel.append(rows, cv, plotSaveRow(cv), box);
@@ -132,7 +133,7 @@ function spectrumSection(el) {
       if (k === order.length || (k >= first && (!drawn || now - drawn > 150))) { show(); drawn = now; }
       if (k < order.length) { if (k >= first) box.replaceChildren(dl('Refining', Math.round(100 * k / order.length) + '% of ' + n.toLocaleString() + ' points')); setTimeout(sweep, 0); return; }
       box.replaceChildren(dl('Lines', 'finding…'));
-      const g = linesGen(lams, T);
+      const g = linesGen(lams, T, endsT(cc, from, to));
       let r = g.next();
       const refine = () => {
         if (!live()) return;
@@ -143,8 +144,9 @@ function spectrumSection(el) {
         L.list.slice(0, 8).forEach(q => rows.push([nmT(q.at), (q.er >= 0 ? '+' : '') + q.er.toFixed(2) + ' dB' + (q.fwhm ? ', FWHM ' + (q.fwhm < 0.1 ? (+(q.fwhm * 1e3).toPrecision(3)) + ' pm' : (+q.fwhm.toPrecision(3)) + ' nm') + ', Q ' + (+q.Q.toPrecision(3)).toLocaleString() : '')]));
         if (L.list.length > 8) rows.push(['', (L.list.length - 8) + ' more']);
         if (L.fsr) rows.push(['Spacing (FSR)', (+L.fsr.toPrecision(4)) + ' nm (' + fmtHz(C_NM * L.fsr / (C0 * C0)) + ')']);
+        else if (L.list.length > 1) rows.push(['Spacing', 'uneven, or lines of different widths: more than one set']);
         if (!L.list.length) rows.push(['Lines', 'none deeper than 0.3 dB in this span']);
-        else rows.unshift([L.dips ? 'Dips' : 'Peaks', 'each against the level either side of it']);
+        else rows.unshift([L.dips ? 'Dips' : 'Peaks', 'each against the level either side of it' + (endsT(cc, from, to)(C0) < 1 ? ', the grating couplers\u2019 bands taken out' : '')]);
         box.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])));
       };
       refine();

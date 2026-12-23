@@ -1,3 +1,4 @@
+import { studiesNew } from '../engines/data-export.js';
 import { bxClone, bxNorm } from '../core/boxes.js';
 import { BEAM_Z, DESIGNER, PAGE_FORMAT, PAGE_FORMATS, VERSION, ZOOM_MAX, clamp } from '../core/constants.js';
 import { keptAssemblies, normAssemblies } from '../core/assembly.js';
@@ -91,6 +92,7 @@ export function normElementBase(e) {
     x: num(e.x, 0), y: num(e.y, 0), angle: num(e.angle, 0),
     bench: typeof e.bench === 'string' ? e.bench : null,     // the tab it is on (ensureBenches fills it in)
   };
+  if (e.named === true) base.named = true;                    // its name typed by someone: it does not follow the part's values (engines/part-names.js)
   if (e.locked === true) base.locked = true;                  // held in place: not moved by dragging or the arrow keys
   if (e.hide3d === true) base.hide3d = true;                  // not drawn on the bench, 2D or 3D (the light still meets it)
   if (e.suppressed === true) base.suppressed = true;          // out of the bench until unsuppressed: not drawn, and nothing meets it (state/project.js allParts)
@@ -166,7 +168,7 @@ export function demoProject() {
    the rays, which is what it read by. (Older benches set this source by source: a bench with any source showing its
    field shows every beam's field.) A source with no beam (a lamp, an LED, even illumination) is traced as rays in every
    model, its light added as power where the others' is a field. */
-export const LIGHT_MODES = ['rays', 'gauss', 'field'];
+export const LIGHT_MODES = ['rays', 'gauss', 'field'], LIGHT_NAMES = { rays: 'Rays', gauss: 'Gaussian beams', field: 'Diffracted field' };
 export const lightModeOf = L => (L && L.field ? 'field' : L && L.envelope !== false ? 'gauss' : 'rays');
 export const lightMode = () => lightModeOf(lightOf());
 export function setLightMode(m) { const L = lightOf(); L.rays = m === 'rays'; L.envelope = m === 'gauss'; L.field = m === 'field'; }
@@ -570,7 +572,7 @@ export function serialize() {
     // a design (.optic, .rfd) carries the uid the benches using it are linked by (io/designs.js)
     ...(DESIGNER ? { uid: project.uid || (project.uid = opticUid()) } : {}),
     saved: new Date().toISOString(),
-    view: project.view, snap: project.snap, ...(project.hardware === 'imperial' ? { hardware: 'imperial' } : {}), maxBounces: project.maxBounces, minPower: project.minPower, ...(project.floorSet ? { floorSet: true } : {}), ghosts: project.ghosts, light: lightOf(),
+    view: project.view, snap: project.snap, ...(project.hardware === 'imperial' ? { hardware: 'imperial' } : inchHolders(allParts()) ? { hardware: 'metric' } : {}), maxBounces: project.maxBounces, minPower: project.minPower, ...(project.floorSet ? { floorSet: true } : {}), ghosts: project.ghosts, light: lightOf(),
     ...(project.accuracy && project.accuracy !== 'normal' ? { accuracy: project.accuracy } : {}), ...(project.accuracy === 'custom' ? { accCustom: normAccCustom(project.accCustom) } : {}),
     library: project.library || [],
     cavityLock: project.cavityLock || {},
@@ -582,6 +584,7 @@ export function serialize() {
     measures: project.measures || [],
     notes: project.notes || '',
     ...(project.labelMm > 0 ? { labelMm: project.labelMm } : {}),
+    ...(project.labelHide ? { labelHide: true } : {}),
     ...(project.labelFixed ? { labelFixed: true, labelPx: project.labelPx || 12 } : {}),
     ...(allParts().some(e => e.mod) ? { mods: modsCarried() } : {}),
     ...(project.style && (project.style.bg || project.style.holes === false) ? { style: project.style } : {}),
@@ -733,6 +736,7 @@ export function loadProject(data) {
   p.measures = normMeasures(data.measures, p.benches);
   p.notes = typeof data.notes === 'string' ? data.notes.slice(0, 20000) : '';
   if (isFinite(data.labelMm) && data.labelMm > 0) p.labelMm = clamp(+data.labelMm, 1e-6, 1e4);     // parts' names, mm high
+  if (data.labelHide === true) p.labelHide = true;
   if (data.labelFixed === true) { p.labelFixed = true; p.labelPx = isFinite(data.labelPx) ? clamp(Math.round(+data.labelPx), 6, 40) : 12; }   // or px on the screen
   // the bench's colour and its holes (View › Display… › Theme)
   const st = data.style && typeof data.style === 'object' ? data.style : {};
@@ -741,6 +745,7 @@ export function loadProject(data) {
   if (st.holes === false) p.style.holes = false;
   hooks.benchStyleShown();      // after the page is set up, on first load
   p.boxes = bxNorm(data.boxes, p);
+  studiesNew();                 // (read whole: what was found on the bench before is not this one's)
   return p;
 }
 

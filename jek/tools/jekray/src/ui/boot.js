@@ -1,7 +1,7 @@
 import { wireBoxes } from './boxes.js';
 import { boxTestKit, wireBoxFiles } from '../io/box-files.js';
-import { scheduleSave } from '../io/autosave.js';
-import { DESIGNER, EMBED, PAGE_MODE, PAGE_QUERY, STORE_KEY, TEST_MODE, cloud, cloudOpening } from '../core/constants.js';
+import { autosaveText, keeper, scheduleSave, wireAutosave } from '../io/autosave.js';
+import { DESIGNER, EMBED, PAGE_MODE, PAGE_QUERY, TEST_MODE, cloud, cloudOpening } from '../core/constants.js';
 import { hooks, installHooks } from '../core/hooks.js';
 import { glassInfo, refIndex } from '../core/glass.js';
 import { atomLines, gasDamping, sphereAlpha, trapAlpha, trapPhysics, waterViscosity } from '../core/traps.js';
@@ -26,12 +26,12 @@ import { compileMaskExpr, maskFns } from '../core/mask.js';
 import { lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceCount, traceKeyNow, traceScene, setTraceStoreTest, traceStore, traceStoreHits } from '../engines/trace.js';
 import {
   beamPowerShare, benchStyleShown, bez, byPowerOn, fibreSegs, powerFade, powerTop, rayDensity, rayLegs, rayPowerShare, rayTops, handlePos, baseHandlePos, hornShape, requestRender, resize, segPlanes, selection,
-  setSelection, sx, sy, toScr, wireRender, lightLayer, drawCount
+  setSelection, sx, sy, toScr, wireRender, lightLayer, drawCount, otherHalf
 } from './render.js';
 import { hitTest, wirePointer } from './pointer.js';
 import { getPath, setParam } from '../state/params.js';
 import {
-  fieldFrames, fieldHeld, fieldReadouts, fieldRendered, pauseAll, scatLayerHeld, play, playAll, playing, renderedPeriod, showActivityNow,
+  benchToSave, fieldFrames, fieldHeld, fieldReadouts, fieldRendered, pauseAll, scatLayerHeld, play, playAll, playing, renderedPeriod, showActivityNow,
   activityBars, activityNow, frameBytes, framesBytes, setFrameBudget, setSweepHoldLimit, setSweepPreview, stepValue, sweepHolding, SW, sweepEdited, sweepJob, updateActivity
 } from './sweeps.js';
 import { sweepAudit } from './sweep-audit.js';
@@ -49,8 +49,8 @@ import { INST } from './instruments.js';
 import { ELEC_UI } from './elec.js';
 import { steerIsPlaying, wireSteer } from './steer.js';
 import { ELEC } from '../engines/elec.js';
-import { METRICS, metricRaw, optimise, optimiseMany, scanSweep, sensitivity, updateSweepButtons } from './optimise.js';
-import { pinBoxes, pins, renderPanel, setPins, syncPanel, togglePin, viewState, vs } from './panel.js';
+import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons } from './optimise.js';
+import { pinBoxes, pins, renderPanel, setPins, syncPanel, togglePin, wireNumbers, viewState, vs } from './panel.js';
 import { portPower } from './panels.js';
 import { materialOptions, partAssumptions } from './plots.js';
 import { cavityLater } from './panel-cavity.js';
@@ -62,19 +62,19 @@ import { field2Vector, interp2, popGaussAxes, popGaussian2, popLeg2, popStats2, 
 import { popGroupCut, popGroups, popKeyOf, popPerFor, popRun, popRunCard, popSliceCache, popSources, popStepCache, segW, popState } from '../engines/beam-tree.js';
 import { fieldGpuInfo, fieldGpuStart, gpuBegin, gpuDown, gpuEnd, gpuLaunch, setGpuLinePasses } from '../engines/field-gpu.js';
 import { closeupInfoAt, fieldAlongLine, fieldAtPoint, volData, volDisp } from '../engines/volume.js';
-import { HEAVY_MS, fieldCost, popShown } from './heavy.js';
+import { HEAVY_MS, clipNote, fieldCost, popShown } from './heavy.js';
 import { popScreenPrep } from '../engines/diffraction.js';
 import { aberCache, aberrations, liveScreens, popScreenCache, trapOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
 import { trapReport } from '../engines/screen-stats.js';
 import {
-  addElement, alignEls, changed, clipOf, fitView, measureOpl, measureSnap, pasteClip, rotateEls,
+  addElement, alignEls, changed, clipOf, fitView, measureLabels, measureOpl, measureSnap, pasteClip, rotateEls,
   setStatus, toast, updateUndoButtons, wireActions
 } from './actions.js';
 import { addBench, renderBenchTabs, switchTab, undo, redo, checkpoint } from './tabs.js';
 import { layoutSvg, recordLayout } from '../io/layout.js';
 import { AI_ANGLE, AI_FIELDS, AI_WHAT, aiFieldsOf, aiGuideText, docsParams } from '../io/guide.js';
-import { b64u, embedMode, openShareHash, openShortLink, readShareHash, shareData, shareHash, uiState, unb64u, wireShare } from '../io/share.js';
+import { b64u, embedMode, openShareHash, openShortLink, readShareHash, shareData, shareHash, shortUrl, showShare, uiState, unb64u, wireShare } from '../io/share.js';
 import { openProjectData, parseProjectText, wireOpen } from '../io/open.js';
 import { parseZmx, zmxToElement, readZmxFile } from '../io/zmx-import.js';
 import { zmxAssembly, zmxPart } from '../io/zmx-export.js';
@@ -98,7 +98,7 @@ import { accountLoaded, accountsOn, proLink, wireAccount } from '../io/account.j
 import { returnNudge, wireNudges } from '../io/nudges.js';
 import { cloudLink, openCloudBench, openSpace, wireCloud } from '../io/cloud.js';
 import { benchOpened, benchOpening } from './opening.js';
-import { designContent, modePage, opticFollow, opticHash, opticOffers, opticPageSetup, opticShow, placeDesign, setOpticTabs, wireOptic } from '../io/designs.js';
+import { designContent, modePage, opticFollow, opticHash, opticOffers, opticPageSetup, opticShow, placeDesign, placeDesignFile, setOpticTabs, wireOptic } from '../io/designs.js';
 import { wireCart } from '../io/order.js';
 import { APP_VERSION, EXAMPLES, hideWelcome, showWelcome, wireNews } from './news.js';
 import { scriptCalls } from './script-calls.js';
@@ -108,14 +108,14 @@ import { wireFigure } from '../io/figure.js';
 import { wireVideo } from '../io/video.js';
 import { wireTasters } from '../io/tasters.js';
 import { gatherData } from '../engines/data-export.js';
-import { endTour, nameInput, openDemo, startNewBench, startTour, tour, TOURS, tourTick, wireTours } from './tours.js';
+import { endTour, nameInput, openDemo, startNewBench, startTour, tour, TOURS, tourTick, updateEmpty, wireTours } from './tours.js';
 import { wireMenus } from './menus.js';
 import { wireSweepsWindow } from './sweeps-window.js';
 import { modAsk, modLoad, modPrepare, modReset, wireMods } from '../io/mods.js';
 import { FW, TW, WORKERS_OK, fieldWorker, fwBusy, fwWaiting, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
 import { LIN_STATS, scatKept, scatterCached, scatterPlain, scatterPrep } from '../engines/scatter.js';
 import { setCavDegenCheck } from '../engines/scatter-cavity.js';
-import { scatActivity, scatWork, wireScatter } from './scatter.js';
+import { scatActivity, scatWork, scatterAsk, wireScatter } from './scatter.js';
 import { drawingSvgText, drawingsPdfBlob, lensDrawings } from './lens-drawing.js';
 import { partFiles } from './lens-make.js';
 import { reportPdfBlob } from './lens-report.js';
@@ -156,10 +156,10 @@ installHooks({
   benchStyleShown: () => requestAnimationFrame(() => benchStyleShown()),
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
   playing: () => playing.size > 0, sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
-  fieldWorker, fwRequest, fwMismatch, modAsk,
+  fieldWorker, fwRequest, fwMismatch, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
-wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
+wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 
@@ -179,7 +179,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   // ?ex=<id>: the visit starts in that exercise (ui/challenge.js)
   const exArr = TEST_MODE || EMBED ? null : exerciseArrival(location.search);
   try {
-    const raw = TEST_MODE || EMBED ? null : localStorage.getItem(STORE_KEY);
+    const raw = TEST_MODE || EMBED ? null : keeper.begin();
     if (raw) { loadProject(JSON.parse(raw)); restored = true; }
   } catch (err) { setProject(null); }
   const shared = !TEST_MODE && location.hash.match(/^#p=([zjq][A-Za-z0-9_-]+)/), short = !TEST_MODE && location.hash.match(/^#s=([A-Za-z2-7]{10})$/);
@@ -191,7 +191,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   // a designer or JEKrf with nothing kept: no example bench, an empty one (a designer's new design: opticShow, below)
   if (PAGE_MODE !== 'ray' && !restored && !blankFirst) { project.elements = []; project.suppressed = []; project.parked = []; project.fibres = []; project.assemblies = []; project.name = DESIGNER ? 'New design' : 'Untitled bench'; }
   nameInput.value = project.name;
-  if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026');
+  if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026', true);
   renderBenchTabs();
   setStatus(restored && !blankFirst ? 'Restored your last session' : '');
   if (EMBED) embedMode();
@@ -219,6 +219,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   usageStart(shared || short ? 'share' : /[#?&]demo=/.test(location.hash + '&' + location.search) ? 'example' : restored ? 'restored' : 'fresh');
   // the bench drawn: the next frame after this one (the load's time, and the funnel's 'land')
   requestAnimationFrame(() => requestAnimationFrame(usageDrawn));
+  document.getElementById('stageLoading')?.remove();
   // the exercises solved, from the account once it is known (and this browser's, sent to it)
   Promise.resolve(accountLoaded).then(exerciseSync);
   renderPanel();
@@ -249,6 +250,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // how many of the rendered steps, at the rates the sweeps have now, find their field ready
     sweepPlay(name, path) { play(this.byName(name), path); return new Promise(r => { const w = () => sweepJob ? setTimeout(w, 20) : r(playing.size); w(); }); },
     sweepPause() { pauseAll(); },
+    // (tests) the bench as it would be saved now: this browser's autosave, a file and the cloud's, a share link
+    savedNow() { return { autosave: JSON.parse(autosaveText()), file: JSON.parse(JSON.stringify(benchToSave())), link: JSON.parse(JSON.stringify(shareData())) }; },
     // (tests) what the particles' scattering has worked out, combined and kept so far; and what the two activity bars say now
     scatStats() { return Object.assign({ kept: scatKept.size }, LIN_STATS); },
     // (tests) the answer a particle's light on the bench is launched from now, as the trace has it: { axis, key } or null
@@ -322,10 +325,10 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       const top = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
       if (!top) return null;
       // (or each beam segment's, where it starts: { x0, y0, f })
-      if (beams) return (lastTrace.beams || []).filter(b => b.bench === project.tab && !b.fan && !b.pol).map(b => ({ x0: b.x0, y0: b.y0, f: powerFade(beamPowerShare(b, lastTrace, top)) }));
+      if (beams) return (lastTrace.beams || []).filter(b => b.bench === project.tab && !b.fan && !otherHalf(b)).map(b => ({ x0: b.x0, y0: b.y0, f: powerFade(beamPowerShare(b, lastTrace, top)) }));
       const out = {}, tops = rayTops(lastTrace.rays, project.tab), put = (id, f) => { out[id] = Math.max(out[id] || 0, f); };
       for (const r of lastTrace.rays) if (r.bench === project.tab) put(r.src, powerFade(rayPowerShare(r, lastTrace, top, tops)));
-      for (const b of lastTrace.beams || []) if (b.bench === project.tab && !b.fan && !b.pol) put(b.src, powerFade(beamPowerShare(b, lastTrace, top)));
+      for (const b of lastTrace.beams || []) if (b.bench === project.tab && !b.fan && !otherHalf(b)) put(b.src, powerFade(beamPowerShare(b, lastTrace, top)));
       return out;
     },
     /* how strongly this tab's rays are drawn for their number (1 full; many rays are each drawn fainter), and the
@@ -528,13 +531,16 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // a photodiode's own Spectrum view: its tones as drawn (f, dB at their rms level)
     pdSpectrum(name) { const el = this.byName(name), cv = document.createElement('canvas'); return INST.spectrum(cv, pdInstSignal(el), vs(el).spec || { scale: 'linear', rbw: 1000 }, el.name).tones; },
     // a swept setting stepped through its range: [{ v, raw }] (Sweeps › Scan)
+    // (tests) the same a step at a time, the bench put back between them, as the Scan tab does every few steps
+    scanSliced(name, path, targetName, key, n) { const g = scanGen(this.byName(name), path, this.byName(targetName), key, n, 0); let r; do r = g.next(); while (!r.done); return r.value.pts; },
     scan(name, path, targetName, key, n) { return scanSweep(this.byName(name), path, this.byName(targetName), key, n); },
     sensitivity(names, targetName, key) {
       const vars = names.map(([n, path]) => [this.byName(n), path]);
       return sensitivity(vars, this.byName(targetName), key);
     },
     stackAmp,
-    system() { return lastTrace.system; },
+    emptyCard() { updateEmpty(true); return document.getElementById('emptyHint'); },                          // the card on a tab with no part in play
+    system() { return (lastTrace.systems || {})[project.tab] || null; },
     // several parameters [[name, path]] against goals [{ target, key, goal, targetVal, weight }]
     optimiseMany(vars, terms, opts) { const r = optimiseMany(vars.map(([n, p]) => [this.byName(n), p]), terms.map(q => Object.assign({}, q, { target: this.byName(q.target) })), opts);
       return { best: r.best, start: r.start, improved: r.improved, evals: r.evals, startMerit: r.startMerit, bestMerit: r.bestMerit, raw0: r.raw0, rawBest: r.rawBest }; },
@@ -584,6 +590,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // the Optics designer's files (io/designs.js): a design made from an assembly, put on the bench, a change sent to it
     opticTabs(on) { setOpticTabs(on); },
     designFile(name) { const a = assemblies().find(x => x.name === name); if (!a) return null; if (!a.src) a.src = { uid: opticUid() }; return designContent(a, a.src.uid); },
+    placeDesignFile(data, label) { placeDesignFile(data, label || 'design'); traceScene(); },
     placeDesign(data, src) { const a = placeDesign(data, src || null); changed(true); traceScene(); return a.name; },
     followDesign(m) { opticFollow(m); traceScene(); },
     designLink(name) { const a = assemblies().find(x => x.name === name); return a && a.src ? Object.assign({}, a.src) : null; },
@@ -654,8 +661,10 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     pinned: () => pins.slice(),
     panelOf: id => pinBoxes.get(id) || null,
     openShareHash,
+    showShare: id => showShare(shortUrl(id), '#s=' + id, id, false),
     aiFieldCoverage() { const miss = []; for (const t of Object.keys(TYPE_LABEL)) for (const k of aiFieldsOf(t)) if (!(AI_FIELDS[t] || {})[k]) miss.push(t + '.' + k); for (const t of Object.keys(TYPE_LABEL)) if (!AI_ANGLE[t] || !AI_WHAT[t]) miss.push(t); return miss; },
     importText(text) { const n = openProjectData(parseProjectText(text), 'test'); return n.map(x => x.replace(/<[^>]+>/g, '')); },
+    measureLabels: () => measureLabels.map(q => ({ ...q })),
     measures() { return JSON.parse(JSON.stringify(project.measures || [])); },
     // the exercises and the reels' challenges (ui/challenge.js): started as from Help, the state of the one on, out of it, the goal read now
     exercises: () => EXERCISES.map(x => x.id),
@@ -670,6 +679,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     lastTrace() { return lastTrace; },
     popCore: { popFieldSeries, setBabN: n => { setBAB_N(n); }, besselJ01, besselZerosJ0, qdht, popRadii, hankel, ihankel, popPower, popGaussian, popLeg, popStats, popSurface, popW,
       popGaussian2, popLeg2, popStats2, popSurface2, popScreen },
+    clipNote(name) { return clipNote(this.byName(name), popRun(lastTrace.beams, allSources())); },
     // every Gaussian source's beam tree as fields, whatever it is set to show
     popNotes() {
       const R = popRun(lastTrace.beams, allSources());
@@ -700,7 +710,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     },
     cavitySolve() { return [...cavSolved.entries()].map(([k, v]) => v.res ? { id: k, m: v.res.m, beta: v.res.beta, P0: v.res.P0 / v.res.beta ** 2, Plock: v.res.Plock / v.res.beta ** 2, dLock: v.res.dLock, delta: v.delta,
       fwhm: (() => { const s = v.res.scan, n = s.length; let k = 0; for (let i = 1; i < n; i++) if (s[i] > s[k]) k = i; const half = 0.5 * v.res.Plock; let a = v.res.dLock, b = v.res.dLock; const f = d => v.res.at(d).P; let lo = a, hi = a + 0.5; for (let it = 0; it < 60; it++) { const mid = 0.5 * (lo + hi); if (f(mid) > half) lo = mid; else hi = mid; } return 2 * (lo - v.res.dLock) / (2 * Math.PI); })() } : { id: k }); },
-    cavities() { return findCavities().map(c => ({ name: c.name, kind: c.kind, names: c.names, p: c.p, Lopt: c.Lopt, fsr: c.fsr, rho: c.rho, finesse: c.finesse, linewidth: c.linewidth,
+    cavities() { return findCavities().map(c => ({ name: c.name, kind: c.kind, names: c.names, p: c.p, Lopt: c.Lopt, fsr: c.fsr, rho: c.rho, rho0: c.rho0, finesse: c.finesse, linewidth: c.linewidth,
       buildup: c.buildup, Tin: c.Tin, stability: c.stability, gouy: c.gouy, tms: c.tms, waists: c.mode.waists, along: c.mode.along.map(a => ({ name: a.name, wx: a.wx, wy: a.wy })),
       axis: c.axis, match: c.match, sens: c.sens, Mx: c.Mx, My: c.My, M4: c.M4, Q: c.mode.Q, angles: c.mode.along.map(a => a.angle) })); },
     vfPupilOf(name) {

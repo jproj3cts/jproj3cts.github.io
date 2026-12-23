@@ -289,6 +289,9 @@ export async function check(pw, base, shots) {
     ok('The feature picked in the list shows its sketch’s dimensions on the model; the 60 double-clicked and typed as 80, the part follows', ml.length === 2 && near(v, 80 * 40 * 10, 1e-3), JSON.stringify(ml) + ' volume ' + v);
     // a part made far bigger from the model: the view fits it again, every dimension still inside the view
     await p.waitForFunction(() => { const J = window.JEKcad; return !J.app.busy && (J.sk.mlabels || []).length === 2; }, null, { timeout: 8000 }).catch(() => {});
+    // (and the labels standing still: the view may be fitted once more just after the model is back, and a double-click
+    // where one was lands on nothing and lets go of the feature)
+    await p.evaluate(async () => { const at = () => JSON.stringify((window.JEKcad.sk.mlabels || []).map(b => [b.x0, b.y0])); let was = at(), still = 0; for (let i = 0; i < 180 && still < 12; i++) { await new Promise(r => requestAnimationFrame(r)); const now = at(); still = now === was ? still + 1 : 0; was = now; } });
     const bigDbg = await p.evaluate(() => { const J = window.JEKcad; return { picked: J.app.picked, n: (J.sk.mlabels || []).length, feats: J.app.doc.features.map(f => f.id).join(), asm: !!J.app.asm }; });
     const big = await p.evaluate(() => { const J = window.JEKcad, f = J.app.doc.features[0], b = J.sk.mlabels.find(x => f.dims.find(d => d.id === x.dim).x === '80'); return b && [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; });
     if (big) { await p.mouse.dblclick(ob.x + big[0], ob.y + big[1]); await p.waitForSelector('#dimInput', { timeout: 3000 }).catch(() => {}); if (await p.$('#dimInput')) { await p.fill('#dimInput', '400'); await p.keyboard.press('Enter'); await p.waitForFunction(() => { const J = window.JEKcad; return !J.app.busy && J.app.result && Math.abs(J.app.result.parts.reduce((t, x) => t + x.volume, 0) - 160000) < 1; }, null, { timeout: 15000 }).catch(() => {});

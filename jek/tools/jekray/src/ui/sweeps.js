@@ -1,12 +1,15 @@
+import { reachHeld } from '../core/geometry.js';
 import { IN_WORKER, TEST_MODE, clamp } from '../core/constants.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, project, selectedId } from '../state/project.js';
-import { fieldDec, getEl, lightOf } from '../state/elements.js';
+import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
 import { keepTraceFrom, lastTrace, lastTraceMs, setLastTraceKey, traceScene } from '../engines/trace.js';
 import { STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepKeep, stepKeyOf, stepMaps, stepDelete, stepRunBegin, stepStore, stepSwap } from '../engines/sweep-store.js';
-import { H, W, requestRender, setDrawHeld } from './render.js';
+import { H, W, requestRender, setDrawHeld, viewShut } from './render.js';
 import { getPath, setParam } from '../state/params.js';
 import { MODS } from '../core/modulators.js';
+import { ATOMS, ATOM_ISO, C_SI } from '../core/cells.js';
+import { fbgBand } from '../core/fbg.js';
 import { modDelta } from '../engines/mods.js';
 import { studyJob, tick, updateSweepButtons } from './optimise.js';
 import { pins, syncPanel, vs } from './panel.js';
@@ -27,7 +30,7 @@ import { fieldCardArg } from './field-card.js';
 
 /* ---------- Sweeps: each value oscillates on one shared clock ----------
    value = From + (To − From) · shape(f·T + phase/360), so phases are relative
-   to one another and "Sync phases" simply zeroes them all. */
+   to one another and "Zero phases" simply zeroes them all. */
 
 export const playing = new Map();          // "id|path" → { id, path }
 export let clockT = 0;                     // seconds; advances while anything plays
@@ -55,6 +58,7 @@ const PARAM_LABEL = {
   reflect: 'Reflectance', offset: 'Off-axis offset', diameter: 'Diameter', size: 'Size',
   thickness: 'Thickness', aperture: 'Clear aperture', outer: 'Outer size', n: 'Index',
 };
+export const paramNamed = path => /^(surfaces|gaps|materials?)\b/.test(path) || path.split('.')[0] in PARAM_LABEL;
 export function paramLabel(path) {
   const k = path.split('.');
   if (k[0] === 'surfaces') {
@@ -67,13 +71,33 @@ export function paramLabel(path) {
   return (PARAM_LABEL[k[0]] || k[0]).toLowerCase();
 }
 
-export function sweepDefault(path, v) {
+/* a filter's or a grating's own line: [centre, width], nm, or null */
+const ownLine = el => el.type === 'filter' && el.ftype === 'bandpass' ? [el.centre, el.fwhm] : el.type === 'gain' ? [el.centre, el.fwhm]
+  : el.type === 'fcomp' && (el.kind === 'fbg' || el.kind === 'tbf') ? [el.centre, el.kind === 'fbg' && el.model !== 'band' ? fbgBand(el).fwhm : el.fwhm] : null;
+/* a wavelength's sweep: three widths either side of the line it is about, the part's own or, for a source, the nearest
+   within 2% of it on the bench (reached from where it is set); 6 GHz either side for a source on the line of a vapour
+   cell, whose hyperfine lines lie within that; otherwise 2% either side */
+function wavelengthRange(v, el, own) {
+  const near = own ? [] : project.elements.filter(e => e !== el), all = (own ? [el && ownLine(el)] : near.map(ownLine)).filter(L => L && L[1] > 0 && Math.abs(L[0] - v) < 0.02 * v);
+  const L = all.sort((a, b) => Math.abs(a[0] - v) - Math.abs(b[0] - v))[0], GHZ = v * v / C_SI;
+  const cell = near.some(e => e.type === 'cell' && ATOMS[e.atom] && Math.abs(C_SI / ATOM_ISO[ATOMS[e.atom].iso[0][0]][e.line].nu * 1e9 - v) < 20 * GHZ);
+  const lo = cell ? v - 6 * GHZ : L ? Math.min(v, L[0] - 3 * L[1]) : v * 0.98, hi = cell ? v + 6 * GHZ : L ? Math.max(v, L[0] + 3 * L[1]) : v * 1.02;
+  const d = clamp(2 - Math.floor(Math.log10(hi - lo)), 0, 9);
+  return [Math.max(100, +lo.toFixed(d)), +hi.toFixed(d)];
+}
+/* the range a setting's sweep starts with: v what it is set to, el its part */
+export function sweepDefault(path, v, el) {
   const last = path.split('.').pop();
   const spans = { x: 10, y: 10, z: 10, tip: 5, roll: 15, angle: 15, divergence: 5, width: 5, rays: 10, reflect: 50 };
+  if (v > 0 && (last === 'wavelength' || last === 'centre' || last === 'edge' || last === 'blaze')) {
+    const [min, max] = wavelengthRange(v, el, last !== 'wavelength');
+    return { min, max, freq: 0.5, phase: 0, wave: 'sine' };
+  }
   let lo, hi;
-  if (last === 'wavelength') { lo = Math.max(100, v - 150); hi = v + 150; }
-  else if (last === 'R' && v === null) { lo = 100; hi = 1000; }
+  if (last === 'R' && v === null) { lo = 100; hi = 1000; }
   else if (last === 'reflect') { lo = 0; hi = 100; }
+  else if (last === 'phase' || last === 'demodPhase' || last === 'splitPhase') { lo = 0; hi = 360; }      // (a phase in degrees: one turn)
+  else if (last === 'spin') { lo = 0; hi = 360; }      // (a group's turn about its pivot: once round)
   else if (spans[last] !== undefined) { lo = v - spans[last]; hi = v + spans[last]; }
   else if (!v) { lo = 0; hi = 1; }
   else { lo = v * 0.5; hi = v * 1.5; if (lo > hi) [lo, hi] = [hi, lo]; }
@@ -82,7 +106,14 @@ export function sweepDefault(path, v) {
 }
 export const sweepKey = (el, path) => el.id + '|' + path;
 export const isPlaying = (el, path) => playing.has(sweepKey(el, path));
-export const sweepValue = (sw, frac) => sw.min + (sw.max - sw.min) * frac;
+/* (to a millionth of a millionth of the range, or a little finer: past that it is the arithmetic's own error, and a sweep
+   from −10 to 10 stood at −1.8e-15 where it crosses 0; the ends are the numbers given) */
+export function sweepValue(sw, frac) {
+  if (frac <= 0) return sw.min;
+  if (frac >= 1) return sw.max;
+  const span = Math.abs(sw.max - sw.min), v = sw.min + (sw.max - sw.min) * frac;
+  return span > 0 ? +v.toFixed(clamp(12 - Math.floor(Math.log10(span)), 0, 100)) + 0 : v;
+}
 export const clockValueAt = (sw, t) => sweepValue(sw, waveShape(sw.wave, sw.freq * t + sw.phase / 360));
 const clockValue = sw => clockValueAt(sw, clockT);
 /* step i of n over a cycle P of the clock: the sweep at that point of its own cycles (P holds a
@@ -108,6 +139,16 @@ export function sweepSnap(el, path, frac) {
   let best = want, d = Infinity;
   for (let i = 0; i < n; i++) { const v = stepValue(sw, i, n, P), e = Math.abs(v - want); if (e < d) { d = e; best = v; } }
   return best;
+}
+/* what a setting is held to where v lies past its limit, or null: tried on a copy of its part. (A count rounded and an
+   angle brought round the circle are no limit: a value further out moves them on) */
+export function sweepLimit(el, path, v) {
+  const c = Object.fromEntries(Object.entries(el).map(([k, q]) => [k, k === 'mesh' || !q || typeof q !== 'object' ? q : JSON.parse(JSON.stringify(q))]));
+  if (typeof v !== 'number' || !isFinite(v) || (typeof getPath(c, path) !== 'number' && !/(^|\.)R$/.test(path)) || (el.type === 'fcomp' && /^(ways|ins|outs)$/.test(path))) return null;
+  const held = q => { setParam(c, path, q); return getPath(c, path); }, got = held(v);
+  if (typeof got !== 'number' || Math.abs(got - v) <= 1e-9 * Math.max(1, Math.abs(v))) return null;
+  if (reachHeld(el, path, v)) return got;                 // (a radius is held away from 0 on both sides of it)
+  return held(v - Math.sign(got - v) * 10.37 * Math.max(1, Math.abs(got - v))) === got ? got : null;      // (no whole number of turns)
 }
 export function sweepFrac(el, path) {
   const sw = el.sweeps[path], v = getPath(el, path);
@@ -137,7 +178,77 @@ function sweepRun(list, n, period) {
   list.forEach(([el, path], k) => setParam(el, path, saved[k]));
   return stepRunBegin(list.map(([el, path]) => [el.id, path]), n, ask, sweepShapes(list), (k, i) => held[i][k]);
 }
+/* where each setting was as its sweep began to play (v), and where the play last left it (at): paused there, its row in
+   the dock offers the way back (ui/sweeps-window.js). Played on from there, the first is kept, and so it is when the
+   row's slider or a move of the part itself (a drag, the arrow keys) takes the setting on from there; a value typed
+   meanwhile is where the next play begins from */
+const began = new WeakMap();
+/* settings about to be moved by the slider or by moving their part. One the sweep left where it is keeps where the sweep
+   began; the slider pulled from anywhere else begins from there (own), as a play would, while a part moved from anywhere
+   else is only being placed. (on: played since, so the way back is offered.) Settled once moved: changed() */
+let byHand = [];
+export function sweepsByHand(els, paths, own) {
+  for (const el of els) for (const path of paths) {
+    if (!el.sweeps || !el.sweeps[path]) continue;
+    if (byHand.some(([e, p]) => e === el && p === path)) continue;
+    const R = began.get(el) || {}, now = getPath(el, path);
+    if (!R[path] || R[path].at !== now) { if (!own) continue; R[path] = { v: now, at: now }; began.set(el, R); }
+    byHand.push([el, path]);
+  }
+}
+export function sweepsHandDone() { if (byHand.length) { for (const [el, path] of byHand) sweepMoved(el, path); byHand = []; } }
+export function sweepMoved(el, path) { const r = began.get(el) && began.get(el)[path]; if (r) r.at = getPath(el, path); }
+export function sweepBack(el, path) {
+  const r = began.get(el) && began.get(el)[path];
+  return r && r.on && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : null;
+}
+/* While a sweep plays (or the bench stands at a step being rendered for one), its setting is the clock's. What is kept of
+   the bench, saved or for Undo, has each as it was before its sweep began: these are those settings, "id|path" → value.
+   A paused sweep's setting is the bench's own again, where it stopped (sweepBack is the way back) */
+function restValues() {
+  const out = new Map(), put = (el, path, now) => {
+    const r = began.get(el) && began.get(el)[path];
+    out.set(sweepKey(el, path), r && (now === undefined || r.at === now) ? r.v : now);
+  };
+  for (const p of playing.values()) { const el = getEl(p.id); if (el && began.get(el) && began.get(el)[p.path]) put(el, p.path); }
+  if (sweepJob && sweepJob.saved) sweepJob.list.forEach(([el, path], k) => { if (!out.has(sweepKey(el, path))) put(el, path, sweepJob.saved[k]); });
+  return out;
+}
+/* the parts given, any with a setting being swept as a copy with it as it was before (the part itself goes on moving) */
+export function restParts(els) {
+  const rest = restValues();
+  if (!rest.size) return els;
+  return els.map(el => {
+    const mine = [...rest].filter(([k]) => k.startsWith(el.id + '|')).map(([k, v]) => [k.slice(el.id.length + 1), v]).filter(([path, v]) => getPath(el, path) !== v);
+    if (!mine.length) return el;
+    // (a mesh shared, not copied: it can be tens of MB, and Undo keeps it once: ui/tabs.js)
+    const c = Object.fromEntries(Object.entries(el).map(([k, v]) => [k, k === 'mesh' || !v || typeof v !== 'object' ? v : JSON.parse(JSON.stringify(v))]));
+    for (const [path, v] of mine) {
+      // (a count of ports set by setParam moves the bench's fibres too: here it is a copy's, and only the number)
+      if (el.type === 'fcomp' && /^(ways|ins|outs)$/.test(path)) c[path] = v; else setParam(c, path, v);
+    }
+    return c;
+  });
+}
+/* the bench as it is saved: a file, this browser's autosave and earlier versions, a share link, the cloud, the benches
+   that use a design. (What is worked out from the bench as it stands, in a worker or a script, is given serialize()) */
+export function benchToSave() {
+  const d = serialize(), view = Object.assign({}, d.view, viewShut());
+  d.elements = restParts(d.elements); d.view = view; d.benches = d.benches.map(b => (b.id === project.tab ? Object.assign({}, b, { view }) : b));
+  return d;
+}
+/* the parts put back by Undo's way or a script's (new objects, the same ids): where each sweep began goes with them */
+export function sweepsCarry(was) {
+  for (const o of was) { const r = began.get(o), el = r && getEl(o.id); if (el && el !== o) began.set(el, r); }
+}
 function startLoop() {
+  for (const p of playing.values()) {
+    const el = getEl(p.id); if (!el) continue;
+    const R = began.get(el) || {}, now = getPath(el, p.path);
+    if (!R[p.path] || R[p.path].at !== now) R[p.path] = { v: now, at: now };
+    R[p.path].on = true;
+    began.set(el, R);
+  }
   playStep = null;
   fieldWantedWas = fieldWanted();      // (whether the bench shows the field as it starts: sweepBenchEdited sees it asked for later)
   if (!animFrame) { animLast = null; animFrame = requestAnimationFrame(tick); }
@@ -167,6 +278,7 @@ function aheadPlain() {
 export function play(el, path) {
   const sw = el.sweeps && el.sweeps[path];
   if (!sw) return;
+  renderStopped.clear();
   track('sweep', el.type);
   // the sweeps that will move together: the ones already playing and this one (and, during a render, the ones it is
   // for: the render starts again with this one too, and they all play once it is done)
@@ -200,18 +312,20 @@ function playNow(el, path) {
 export function playAll() {
   const list = allSweeps();
   if (!list.length) return;
+  renderStopped.clear();
   if (sweepJob) { sweepJob.quiet = true; sweepJob.cancel(); }     // rendered again, for all of them
+  const on = playing.size > 0;                    // (some playing already: Undo has its step from before they began)
   if (fieldWanted()) {
     playing.clear();
-    renderSweepFrames(list, playAllNow);
+    renderSweepFrames(list, () => playAllNow(on));
     return;
   }
-  playAllNow();
+  playAllNow(on);
 }
-function playAllNow() {
+function playAllNow(on) {
   const list = allSweeps();
   if (!list.length) return;
-  if (!playing.size) checkpoint();
+  if (!on) checkpoint();
   for (const [el, path] of list) playing.set(sweepKey(el, path), { id: el.id, path });
   startLoop();
 }
@@ -231,6 +345,7 @@ export function sweepStepsChanged(why) {
   if (job) { job.quiet = true; job.cancel(); }
   playing.clear();
   renderSweepFrames(list, () => { for (const [el, path] of list) if (el.sweeps && el.sweeps[path]) playing.set(sweepKey(el, path), { id: el.id, path }); startLoop(); syncPanel(); updateSweepButtons(); });
+  if (job && sweepJob) sweepJob.again = why === 'bench' ? 'the bench has changed' : why === 'field' ? 'what it shows has changed' : 'its steps have changed';     // (said beside its count)
 }
 /* A sweep's own settings changed in its panel (what: steps, min, max, phase, wave, freq), once the edit is finished. If it
    is playing or rendering, its steps are other steps now: everything worked out ahead for them starts again (as for
@@ -295,18 +410,37 @@ const sweepShapes = list => JSON.stringify(list.map(([el, path]) => { const sw =
 export const jobHas = (job, el, path) => !!job && job.list.some(([e, p]) => e.id === el.id && (path === undefined || p === path || (path.endsWith('.') && p.startsWith(path))));
 /* a sweep paused, removed, typed over or its part deleted: the render for it is stopped too (else it renders on, and
    when done starts the sweep playing again, over what was typed) */
+/* a render stopped before it was done: its sweeps say so in the Sweeps panel (which step it had got to, and that playing
+   starts it again) until they are played again or their steps changed */
+const renderStopped = new Map();                         // sweep's key -> [step, of]
+function jobStopped(job) { if (job) for (const [e, p] of job.list) renderStopped.set(sweepKey(e, p), [job.i + 1, job.n, e]); }
+export const sweepStoppedAt = (el, path) => { const s = renderStopped.get(sweepKey(el, path)); return s && s[2] === el ? s : null; };      // (another bench opened can have a part of the same id)
 export function cancelJobFor(el, path) {
   if (!jobHas(sweepJob, el, path)) return false;
   sweepJob.quiet = true; sweepJob.cancel();
   return true;
 }
 export function pause(el, path) {
+  jobStopped(jobHas(sweepJob, el, path) ? sweepJob : null);
   cancelJobFor(el, path);
   playing.delete(sweepKey(el, path));
   // (what is kept for the steps stays: the slider pulled along a paused sweep finds each step as it was worked out)
   if (!playing.size) { scatterAheadStop(); holdEnd(); }
   syncPanel(); updateSweepButtons(); scheduleSave(); requestRender();         // (drawn again: the rays finer once nothing plays)
 }
+/* parts about to be moved by hand (a drag, the arrow keys): the sweeps of what the move changes (paths) are paused, and it
+   says so, or the next step would put the part back on its sweep. Called once the move's Undo step is kept, which has
+   the settings as they were before their sweeps */
+export function sweepsGiveWay(els, paths) {
+  sweepsByHand(els, paths);
+  const list = [];
+  for (const el of els) for (const path of paths) if (el.sweeps && el.sweeps[path] && (isPlaying(el, path) || jobHas(sweepJob, el, path))) list.push([el, path]);
+  if (!list.length) return;
+  for (const [el, path] of list) pause(el, path);
+  toast(list.length === 1 ? 'The sweep of ' + list[0][0].name + ': ' + paramLabel(list[0][1]) + ' is paused, as you are moving it. Play it again in the Sweeps panel' : list.length + ' sweeps are paused, as you are moving what they sweep. Play them again in the Sweeps panel');
+}
+/* what a move changes of a part, by kind */
+export const MOVES = { slide: ['x', 'y'], turn: ['angle', 'held.post', 'held.base'], any: ['x', 'y', 'z', 'angle', 'tip', 'roll', 'held.post', 'held.base'] };
 export function pauseAll() {
   if (sweepJob) sweepJob.cancel();
   holdEnd();
@@ -603,7 +737,7 @@ function renderSweepFrames(list, onDone) {
   }
   // the cycle as it is now: a rate changed meanwhile moves the steps with it, each the same point of its cycle
   const cyc = () => commonPeriod(list.map(([el, path]) => el.sweeps[path] || { freq: 1 / period })) || period;
-  const job = { list, i: 0, n, t0: null, i0: 0, ref: sweepRef(list, n, period), done: new Set(), stride: 1, rs, todo: Array.from({ length: n }, (_, k) => k), held: [] };
+  const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: sweepRef(list, n, period), done: new Set(), stride: 1, rs, todo: Array.from({ length: n }, (_, k) => k), held: [] };
   keptNow.bytes = 0;
   const timing = i => { if (job.t0 === null) { job.t0 = performance.now(); job.i0 = i; } };   // timed from the first step that needs working out
   sweepJob = job;
@@ -612,6 +746,7 @@ function renderSweepFrames(list, onDone) {
     sweepJob = null; particlesAheadDone();
     list.forEach(([el, path], k) => { if (getEl(el.id)) setParam(el, path, saved[k]); });
     if (ok) fieldRendered = Object.assign({ keys: new Set(list.map(([el, path]) => sweepKey(el, path))), period: cyc(), n, ref: job.ref }, job.stride > 1 ? { done: job.done } : null);
+    if (!ok && !job.quiet) jobStopped(job);
     changed(false);
     // (held: it plays once the particles' steps are done too, the whole cycle ready)
     if (ok) whenReady(() => { holdEnd(); onDone(); });
@@ -933,7 +1068,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
     }
   };
   // stopped part way: what plays on is worked out live, not held to the coarse steps rendered so far
-  job.cancel = () => { if (!live()) return; sweepJob = null; swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
+  job.cancel = () => { if (!live()) return; sweepJob = null; if (!job.quiet) jobStopped(job); swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
   Promise.all(pool.map(runOne)).then(() => {
     if (!live()) { preDrop(); return null; }
     if (pass !== 'coarse') return null;
@@ -1068,13 +1203,13 @@ export function updateActivity() {
    drawing hint, the measuring bar, a note, an embed's bar) puts it above them; it is never higher than just under the
    rail, and never wider than the bench. */
 const DOCK_AVOID = '.rt-minimap, .rt-v3dkey, .rt-drawhint, .rt-measurebar, .rt-welcome, .rt-embedbar';
-function actDock() {
+export function actDock() {
   const stage = document.getElementById('stage');
   let d = stage.querySelector(':scope > .rt-actdock');
   if (!d) { d = h('div', { class: 'rt-actdock' }); stage.append(d); }
   return d;
 }
-function placeBars() {
+export function placeBars() {
   const stage = document.getElementById('stage'), d = stage && stage.querySelector(':scope > .rt-actdock');
   if (!d || ![...d.children].some(c => !c.hidden)) return;
   const S = stage.getBoundingClientRect(), base = 2.6 * 16, gap = 6;

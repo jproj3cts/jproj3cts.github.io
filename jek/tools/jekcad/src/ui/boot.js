@@ -15,7 +15,7 @@ import { normalToSel, pickHere, selectPick, wirePointer } from './pointer.js';
 import { exportBom, exportDxf, exportParts, exportPdf, importStep, newDocument, openDocData, openFile, restoreSaved, saveFile, wireFiles } from '../io/files.js';
 import { wireCadAccount } from '../io/cad-account.js';
 import { cadOpenShare, cadOpenShort, cadReadShare, cadShare, cadShareHash, wireShare } from '../io/share.js';
-import { cloudPush, openCloudBench, openCloudList, wireCloud } from '../io/cloud.js';
+import { cloudPush, openCloudBench, openCloudList, saveBench, wireCloud } from '../io/cloud.js';
 import { kernelAsk } from '../page/kernel.js';
 import { APP_VERSION, wireNews } from './news.js';
 
@@ -36,11 +36,11 @@ wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDraw
 const click = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
 for (const b of document.querySelectorAll('[data-feature]')) b.addEventListener('click', () => { closeMenus(); openFeature(b.dataset.feature); });
 click('btnUndo', () => { if (app.sketch) emit('sketchUndo'); else undo(); }); click('btnRedo', () => { if (!app.sketch) redo(); });
-click('btnNew', newDocument); click('btnOpen', openFile); click('btnSave', saveFile); click('btnImportStep', () => importStep());
+click('btnNew', newDocument); click('btnOpen', openFile); click('btnSave', saveBench); click('btnSaveFile', saveFile); click('btnImportStep', () => importStep());
 click('btnExportStep', () => exportParts('step')); click('btnExportStl', () => exportParts('stl'));
 click('btnVariables', showVariables); click('btnFit', () => fit()); click('btnNormal', normalToSel);
 click('btnSection', () => sectionToggle());
-window.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !e.shiftKey) { e.preventDefault(); saveFile(); } });
+window.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !e.shiftKey) { e.preventDefault(); saveBench(); } });
 for (const b of document.querySelectorAll('[data-view]:not(.cad-cubeface)')) b.addEventListener('click', () => viewFrom(b.dataset.view));
 for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => { setMode(b.dataset.mode); bootModes(); });
 function bootModes() { for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === V.mode)); }
@@ -103,7 +103,8 @@ cadIcons(document);
 renderPanel();
 initView().then(() => { regenNow().then(() => { if (!V.fitted) fit(true); usageDrawn(); }); });
 usageStart(saved ? 'cad-restored' : 'cad-fresh');
-if (!saved && !TEST_MODE && !EMBED) setTimeout(() => toast('Welcome to JEKcad. Click Sketch, pick the Top plane, draw a rectangle and dimension it (D), then Finish and Extrude.'), 700);
+// (a welcome to someone who came for nothing in particular, and not over anything the page has said since)
+if (!saved && !TEST_MODE && !EMBED && !location.hash) setTimeout(() => { if (!document.getElementById('toast').textContent) toast('Welcome to JEKcad. Click Sketch, pick the Top plane, draw a rectangle and dimension it (D), then Finish and Extrude.'); }, 700);
 // #cloud=<id> (or @<version> for a copy) opens a cloud Part Studio; #benches opens JEKsuite; #new starts a new one
 const cloudAt = !TEST_MODE && !EMBED && location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/);
 const cloudHash = async cl => { window.history.replaceState(null, '', location.pathname); await accountLoaded; openCloudBench(cl[1], cl[2] ? Number(cl[2]) : undefined); };

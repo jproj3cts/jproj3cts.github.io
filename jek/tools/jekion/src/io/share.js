@@ -5,10 +5,10 @@ import { goal, track } from '../../../jekray/src/io/usage.js';
 import { ION_FORMAT } from '../core/units.js';
 import { project } from '../state/project.js';
 import { serialize } from '../state/elements.js';
-import { h } from '../../../jekray/src/ui/dom.js';
 import { toast } from '../ui/actions.js';
 import { openProjectData } from './open.js';
 import { account, accountsOn, api } from '../../../jekray/src/io/account.js';
+import { shareLinksInto, shareWords, sharesOpen } from '../../../jekray/src/io/share-links.js';
 import { showSignIn } from './ion-account.js';
 
 /* ==========================================================================
@@ -59,29 +59,33 @@ async function shareLink() {
   if (short && !designPro('share a link')) return;
   const id = short ? await shortLink() : null, url = short ? shortUrl(id) : shareBase() + '#p=' + await shareHash();
   const dlg = document.getElementById('shareDialog'), box = document.getElementById('shareUrl'), note = document.getElementById('shareNote');
+  shareLive(true);
   box.value = url;
   note.textContent = short ? 'Anyone with the link opens this bench as it is now. A copy of it is kept with your account until you delete it.'
     : url.length.toLocaleString() + ' characters. ' + (url.length > 2000 ? 'That is long: some chat and email apps cut links this size. If it arrives cut short, send the .jekion file instead.' : 'Anyone with the link opens this bench as it is now; nothing is uploaded, the bench travels in the link itself.');
   if (short) linksList(id); else document.getElementById('shareLinks').replaceChildren();
-  dlg.showModal(); box.focus(); box.select();
+  if (!dlg.open) dlg.showModal();
+  box.focus(); box.select();
   goal('share'); track('share', 'ion-link');
   try { await navigator.clipboard.writeText(url); document.getElementById('shareCopy').textContent = 'Copied'; } catch (err) { document.getElementById('shareCopy').textContent = 'Copy link'; }
 }
-/* the person's share links, in the dialog: to copy or delete (JEKray's and JEKion's together, each on its own address) */
-async function linksList(current) {
-  const box = document.getElementById('shareLinks');
-  box.replaceChildren(h('p', { class: 'note' }, 'Your share links…'));
-  let links;
-  try { links = (await api('/v1/me/links')).links; } catch (err) { box.replaceChildren(h('p', { class: 'note' }, 'Your share links could not be listed: ' + err.message)); return; }
-  const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-  const rows = links.map(l => h('li', { class: l.id === current ? 'cur' : '' }, h('span', { class: 'nm' }, l.name), h('span', { class: 'mono' }, '/i/' + l.id), h('span', { class: 'rt-lsub' }, day(l.created_at) + ' · opened ' + l.opens + (l.opens === 1 ? ' time' : ' times')),
-    h('button', { type: 'button', class: 'rt-link', onclick: e => { navigator.clipboard.writeText(shortUrl(l.id)).then(() => { e.target.textContent = 'Copied'; }, () => {}); } }, 'Copy'),
-    h('button', { type: 'button', class: 'rt-link', 'aria-label': 'Delete the link ' + l.id, onclick: async () => {
-      try { await api('/v1/links/' + l.id, { method: 'DELETE' }); } catch (err) { toast('Could not delete it: ' + err.message, true); return; }
-      for (const [k, v] of MADE) if (v === l.id) MADE.delete(k);
-      toast('Deleted: the link no longer opens.'); linksList(current);
-    } }, 'Delete')));
-  box.replaceChildren(h('details', { open: links.length <= 5 ? '' : null }, h('summary', null, 'Your share links (' + links.length + ', JEKray’s among them)'), links.length ? h('ul', { class: 'rt-sharelinks' }, ...rows) : h('p', { class: 'note' }, 'None yet.')));
+/* a link on show, or none yet (not made, or deleted): why, and Make a link */
+function shareLive(on, why) {
+  for (const id of ['shareUrl', 'shareCopy']) document.getElementById(id).hidden = !on;
+  document.getElementById('shareMake').hidden = on || !accountsOn();
+  if (!on) document.getElementById('shareNote').textContent = why;
+}
+const linksList = current => shareLinksInto(document.getElementById('shareLinks'), { url: shortUrl, current, note: 'The links from the other JEK apps are among them; each opens in its own app.',
+  gone: id => {
+    for (const [k, v] of MADE) if (v === id) MADE.delete(k);
+    if (id === current) shareLive(false, 'You deleted this link, and it no longer opens. ' + shareWords('this bench'));
+  } });
+/* Share: the links there are, and the button that makes one (opening it makes none); signed out, the sign-in */
+function openShare() {
+  if (!sharesOpen()) return shareLink();
+  shareLive(false, shareWords('this bench'));
+  linksList(null);
+  document.getElementById('shareDialog').showModal(); document.getElementById('shareMake').focus();
 }
 /* a short link opened: its bench fetched, for anyone */
 export async function openShortLink(id) {
@@ -109,8 +113,9 @@ export async function shareRoundTrip() {
   return { same: JSON.stringify(shareData()) === before, length: hash.length, kind: hash[0] };
 }
 export function wireShare() {
-  const dlg = document.getElementById('shareDialog');
-  document.getElementById('btnShare').addEventListener('click', () => { document.getElementById('shareCopy').textContent = 'Copy link'; shareLink().catch(err => toast('Could not make a link: ' + err.message, true)); });
+  const dlg = document.getElementById('shareDialog'), failed = err => toast('Could not make a link: ' + err.message, true);
+  document.getElementById('btnShare').addEventListener('click', () => { document.getElementById('shareCopy').textContent = 'Copy link'; Promise.resolve(openShare()).catch(failed); });
+  document.getElementById('shareMake').addEventListener('click', e => { e.target.disabled = true; shareLink().catch(failed).finally(() => { e.target.disabled = false; }); });
   document.getElementById('shareClose').addEventListener('click', () => dlg.close());
   document.getElementById('shareCopy').addEventListener('click', e => { const box = document.getElementById('shareUrl'); box.select(); navigator.clipboard.writeText(box.value).then(() => { e.target.textContent = 'Copied'; }, () => { document.execCommand('copy'); e.target.textContent = 'Copied'; }); });
   if (TEST_MODE) hooks.ionShare = shareRoundTrip;

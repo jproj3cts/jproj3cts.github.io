@@ -121,14 +121,13 @@ function zmxAssemblySystem(asm) {
   if (P.materials.some(m => m && m.grad && m.grad.some(v => v))) warnings.add('graded glass is not written: it goes as the glass on its axis');
   const mc = asm.design && asm.design.mc && asm.design.mc.configs && asm.design.mc.configs.length > 1 ? asm.design.mc : null;
   if (mc) warnings.add('only the configuration shown (' + mc.configs[mc.active].name + ') is written');
-  // an object at a finite distance: its entrance pupil worked out (whatever the aperture is given as), and its image distance
-  const d = objectOf(asm.cond);
-  let fin = null;
-  if (d) { const F = designFigures(asm, designPrescription(asm)); fin = { d, epd: F.epd, image: F.S.imageZ - F.S.z[F.S.N - 1] }; }
+  // its entrance pupil worked out, whatever its aperture is given as; for an object at a finite distance, its image distance too
+  const d = objectOf(asm.cond), F = designFigures(asm, designPrescription(asm)), epd = F.epd;
+  const fin = d ? { d, image: F.S.imageZ - F.S.z[F.S.N - 1] } : null;
   // a fold, a tilt or a decentre: written with coordinate breaks, from the design's own geometry
   const broken = P.surfaces.some(s => s.mirror || s.tilt || s.dtilt || (s.dec && s.dec.some(v => v)));
   const DP = designPrescription(asm);
-  return { surfaces: P.surfaces, gaps: P.gaps, materials: P.materials, stopIndex: P.stopIndex, cond: asm.cond, name: asm.name, warnings, fin, broken, asm, DP };
+  return { surfaces: P.surfaces, gaps: P.gaps, materials: P.materials, stopIndex: P.stopIndex, cond: asm.cond, name: asm.name, warnings, epd, fin, broken, asm, DP };
 }
 
 /* ---------- Coordinate breaks ----------
@@ -169,8 +168,9 @@ export function zmxExport(els, nms) {
   nms = (nms && nms.length ? nms : [587.56]).slice(0, 24);
   const C = S.cond || null, waves = C ? C.waves : nms.map(nm => ({ nm, w: 1 })), fields = C ? C.fields : [{ deg: 0, w: 1 }];
   const L = [];
-  const semiFirst = S.mirror ? S.mirror.length / 2 : S.surfaces[0].semi;
-  const aperture = S.fin ? 'ENPD ' + zmxNum(S.fin.epd) : C && C.aperture.kind === 'fno' ? 'FNUM ' + zmxNum(C.aperture.v) + ' 0' : 'ENPD ' + zmxNum(C ? C.aperture.v : 2 * semiFirst);
+  // the design's own entrance pupil; a lens by itself, the one its lens file gave; else as wide as the first face
+  const wide = S.mirror ? S.mirror.length : 2 * S.surfaces[0].semi;
+  const aperture = 'ENPD ' + zmxNum(C ? S.epd : els.length === 1 && els[0].epd > 0 ? Math.min(els[0].epd, wide) : wide);
   L.push('VERS 190000 0 0', 'MODE SEQ', 'NAME ' + S.name.replace(/[\r\n"]+/g, ' '),
     'NOTE 0 Exported from JEKray. Coatings are not included' + (S.broken ? '; folds, tilts and decentres are coordinate breaks.' : '.'),
     'UNIT MM X W X CM MR CPMM', aperture, 'GCAT SCHOTT OHARA MISC',
@@ -267,12 +267,18 @@ function zmxBroken(S, L, n, nm, diam) {
   S.warnings.add('folds, tilts and decentres are written as coordinate breaks');
   return { text: L.join('\r\n') + '\r\n', name: S.name, warnings: S.warnings, efl: Sy.par.efl, bfl: Sy.par.bfl };
 }
+/* the wavelengths a file is written at: the bench's sources'; with no source on it, those the parts were designed for (a
+   lens file's own, kept as it was imported), before the bench's usual one */
+export function exportNms(els) {
+  const own = [...new Set(els.map(e => e.design).filter(v => v > 0))];
+  return own.length && !project.elements.some(e => e.type === 'source') ? own : benchNms();
+}
 export function exportZmx() {
   if (!accountGate('export an element')) return;
   // a design (an assembly's parts) is JEKrayPro's to export; a lens or a mirror of the bench's own is anyone's
   if (asmOfSelection(selection()) && !designPro('export a design')) return;
   try {
-    const out = zmxExport(selection(), benchNms());
+    const out = zmxExport(selection(), exportNms(selection()));
     const fname = safeFileName(out.name) + '.zmx';
     downloadFile(fname, new Blob([out.text], { type: 'text/plain' }));
     const w = [...out.warnings];

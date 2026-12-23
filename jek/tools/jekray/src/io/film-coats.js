@@ -153,7 +153,8 @@ export function filmUpdates() {
 }
 /* JEKfilm opened to design a coating, in its tab: on its own (from = null), or for a face ({ el, holder, label }),
    starting from the face's glass, the bench's wavelength and the face's stack, and offering the bench's folder to save
-   it in. Saved to the cloud there, the coating comes back onto the face (wireFilmCoats hears it, by the face's token). */
+   it in. Put on the face there (a copy), or saved to the cloud (linked to it), the coating comes back onto the face
+   (wireFilmCoats hears it, by the face's token). */
 export function designInFilm(from) {
   track('designer', 'film-from-jekray');
   const el = from && from.el, holder = from && from.holder;
@@ -165,7 +166,7 @@ export function designInFilm(from) {
     const m = i >= 0 ? ((el.materials[i] && el.materials[i].glass !== 'AIR' ? el.materials[i] : el.materials[i - 1]) || { glass: 'N-BK7' }) : (el.material || { glass: 'N-BK7' });
     const key = glassKey(m.glass), design = coat && coat.mode === 'stack' && coat.design ? coat.design : Math.round(nm);
     const token = 'f' + Math.random().toString(36).slice(2, 10);
-    filmFaces.set(token, { elId: el.id, i, label: from.label || el.name });
+    filmFaces.set(token, { uid: project.uid, elId: el.id, i, label: from.label || el.name });
     const seed = { format: 'jekfilm', version: 1, name: (from.label || el.name) + ' coating',
       spec: { target: 'ar', sub: { glass: key || m.glass, n: +refIndex(m, design).toFixed(5) }, design, lo: Math.max(100, Math.round(design * 0.85)), hi: Math.round(design * 1.15) },
       layers: coat && coat.mode === 'stack' ? coat.layers : [{ n: 1.38, d: design / (4 * 1.38) }] };
@@ -175,8 +176,9 @@ export function designInFilm(from) {
   const w = window.open(JEKFILM_TAB + '#' + hash, 'jekfilm'); if (w) w.focus();
   return hash;
 }
-/* a face sent to JEKfilm, found again (the part may have been replaced by an undo since: found by its id) */
+/* a face sent to JEKfilm, found again (the part may have been replaced by an undo since: found by its id, on that bench) */
 function faceOf(f) {
+  if (f.uid && project.uid !== f.uid) return null;
   const el = getEl(f.elId);
   return !el ? null : f.i >= 0 ? (el.surfaces && el.surfaces[f.i]) || null : el;
 }
@@ -190,6 +192,15 @@ export function wireFilmCoats() {
   const ch = new BroadcastChannel('jek-film');
   ch.addEventListener('message', e => {
     const m = e.data || {};
+    // the coating as it stands there, for a face here (its Put it on the face): a copy, and an answer, unless it has given up waiting
+    if (m.put && m.coat) {
+      const f = filmFaces.get(m.face), holder = f && Date.now() < m.by ? faceOf(f) : null;
+      if (!f || !(Date.now() < m.by)) return;
+      const ok = !!holder && filmDocOn(holder, m.coat, m.name);
+      ch.postMessage({ put: m.put, ok });
+      if (ok) { toast('“' + holder.coat.label + '” is on ' + f.label + ', from the Coating designer'); track('designer', 'film-use'); }
+      return;
+    }
     if (!m.id || !(m.version > 0)) return;
     // the coating designed for a face here: on that face now
     const f = m.face && filmFaces.get(m.face), holder = f && faceOf(f);

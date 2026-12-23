@@ -1,4 +1,5 @@
 import { applyRf, rfBeam } from '../core/rf.js';
+import { studyNow } from '../core/study.js';
 import { project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { lastTrace, setLastTraceKey, traceScene } from './trace.js';
@@ -19,7 +20,7 @@ const rfSetMw = srcs => srcs.reduce((a, s) => a + Math.pow(10, s.mmw.dbm / 10), 
 export function rfSweep(rx) {
   const srcs = rfSources();
   if (!srcs.length || !rx.mmw || rx.mmw.part) return null;
-  const key = JSON.stringify(project.elements) + '|' + rx.id;
+  const key = JSON.stringify(project.elements) + '|' + JSON.stringify(project.light || null) + '|' + rx.id;
   if (cache.key === key) return cache.out;
   const f0 = srcs[0].mmw.ghz, span = rx.mmw.span / 100, N = rx.mmw.points, saved = srcs.map(s => s.mmw.ghz);
   const ghz = [], s21 = [], eff = [];
@@ -28,7 +29,7 @@ export function rfSweep(rx) {
     const f = f0 * (1 - span / 2 + span * k / (N - 1));
     srcs.forEach((s, i) => { s.mmw.ghz = saved[i] * f / f0; applyRf(s); });
     setLastTraceKey(null); traceScene();
-    const C = rfCoupling(rx), Pin = rfSetMw(srcs);
+    const C = studyNow(() => rfCoupling(rx)), Pin = rfSetMw(srcs);
     ghz.push(f); s21.push(C && C.mw > 0 && Pin > 0 ? 10 * Math.log10(C.mw / Pin) : -200); eff.push(C ? C.eff : 0);
   }
   srcs.forEach((s, i) => { s.mmw.ghz = saved[i]; applyRf(s); });

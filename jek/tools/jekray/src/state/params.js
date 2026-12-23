@@ -6,9 +6,11 @@ import { applyRf, normRf } from '../core/rf.js';
 import { applyPulse } from '../core/pulses.js';
 import { fanFromGauss } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
+import { reachHeld } from '../core/geometry.js';
 import { project } from './project.js';
 import { ccdSettle } from '../parts/ccd.js';
 import { selected } from './elements.js';
+import { isHoused, rotatorOD } from '../core/rotator-housing.js';
 import { setRoll, setTip, setZ, zOf } from '../engines/trace.js';
 import { applyFibre } from '../engines/fibre-face.js';
 import { gaussFromFan } from '../engines/cavity.js';
@@ -21,11 +23,30 @@ import { gaussFromFan } from '../engines/cavity.js';
 export function getPath(el, path) {
   // a free-space part's place out of the plane: kept only when not the default
   if (path === 'z' || path === 'tip' || path === 'roll') return path === 'z' ? zOf(el) : el[path] || 0;
+  if (path === 'trapD') return el.trapR > 0 ? 2 * el.trapR : undefined;      // a particle's diameter, kept as its radius
+  if (path === 'outer' && isHoused(el)) return rotatorOD(el);          // (as it stands: round an aperture set wider than it was)
   let o = el;
   for (const k of path.split('.')) { if (o === null || o === undefined) return undefined; o = o[k]; }
   return o;
 }
+/* a face's settings asked for past what it can reach, kept until this run of settings is over: several set one after
+   another (a sweep's step, a bench put back) are each had once the others allow it, whatever their order */
+let asked = null;
+function reachSet(el, path, v) {
+  const h = reachHeld(el, path, v), A = asked && asked.get(el);
+  if (A) delete A[path];
+  if (!h) return v;
+  if (!asked) { asked = new Map(); queueMicrotask(() => { asked = null; }); }
+  if (!asked.has(el)) asked.set(el, {});
+  asked.get(el)[path] = v;
+  return h.v;
+}
 export function setParam(el, path, v) {
+  setOne(el, path, v);
+  const A = asked && asked.get(el);
+  if (A) for (const q of Object.keys(A)) if (q !== path) { const h = reachHeld(el, q, A[q]); if ((h ? h.v : A[q]) !== getPath(el, q)) setOne(el, q, A[q]); }
+}
+function setOne(el, path, v) {
   const keys = path.split('.');
   const last = keys.pop();
   let starWas = null;                                      // a star coupler's counts before, to move its fibres
@@ -37,7 +58,6 @@ export function setParam(el, path, v) {
   switch (last) {
     case 'wavelength':
       if (el.mmw) return;                                 // a horn's is its frequency's
-      if (v > 1e6 && el.type === 'source') hooks.toast('Light runs from 100 nm to 1 mm here; beyond that is radio: use a horn from the RF parts.');
       v = clamp(v, 100, el.type === 'source' ? 1e6 : 20000); break;
     case 'rays': v = Math.round(clamp(v, 1, 501)); break;
     case 'width': v = Math.max(0, v); break;
@@ -60,7 +80,7 @@ export function setParam(el, path, v) {
     case 'd': v = Math.max(0, v); break;
     case 'retard': break;
     case 'R': if (keys[keys.length - 1] === 'coat' || (o && o.mode)) v = clamp(v, 0, 100); break;
-    case 'outer': v = Math.max(0.2, v); break;
+    case 'outer': v = Math.max(isHoused(el) ? el.length + 2 : 0.2, v); break;
     case 'lpmm': v = clamp(v, 1, 10000); break;
     case 'eff': case 'tmax': v = clamp(v, 0, 100); break;
     case 'blaze': case 'edge': case 'centre': v = clamp(v, 100, 20000); break;
@@ -116,6 +136,8 @@ export function setParam(el, path, v) {
   }
   if (keys[0] === 'gaps') v = Math.max(0, v);
   if (!keys.length && (last === 'z' || last === 'tip' || last === 'roll')) { ({ z: setZ, tip: setTip, roll: setRoll })[last](el, v); return; }
+  v = reachSet(el, path, v);                              // a face kept to what can be made
+  if (path === 'trapD') { el.trapR = Math.max(1, v / 2); return; }
   o[last] = v;
   if (el.type === 'ccd') ccdSettle(el);                   // its pixels kept in range, its width its pixels' own
   if (keys[0] === 'mount') { el.mount = normMount(el.mount); return; }          // a flange's sizes, kept to what can be made

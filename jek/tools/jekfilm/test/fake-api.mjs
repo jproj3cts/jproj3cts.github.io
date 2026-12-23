@@ -23,6 +23,7 @@ export async function route(page, opts = {}) {
     if (p === `/v1/workspaces/${WS}/folders`) return j({ folders: [{ id: 'f1', name: 'Nd:YAG laser', parent_id: null }, { id: 'f2', name: 'Cavity', parent_id: 'f1' }] });
     if (p === `/v1/workspaces/${WS}/benches` && m === 'POST') { const b = JSON.parse(req.postData()); bodies.push(b); if (opts.pro) benches.cnew = { id: 'cnew', name: b.name, tool: 'jekfilm', workspace_id: WS, folder_id: b.folder_id, version: 1, content: b.content, editing: null };
       return opts.pro ? j({ id: 'cnew', name: b.name, workspace_id: WS, folder_id: b.folder_id, version: 1, tool: 'jekfilm' }) : j({ error: { message: 'Needs JEKrayPro' } }, 402); }
+    if (p === '/v1/me/links') return j({ links: Object.keys(links).map(id => ({ id, name: 'Coating', created_at: 1.8e12, opens: 0 })) });
     if (p === '/v1/links' && m === 'POST') { const b = JSON.parse(req.postData()); bodies.push(b); links.ABCDEFGHJK = b.data; return opts.pro ? j({ id: 'ABCDEFGHJK' }) : j({ error: { message: 'Needs JEKrayPro' } }, 402); }
     let mm = p.match(/^\/v1\/links\/(\w+)$/);
     if (mm) return links[mm[1]] ? j({ id: mm[1], data: links[mm[1]] }) : j({ error: { message: 'No such link.' } }, 404);
@@ -33,6 +34,9 @@ export async function route(page, opts = {}) {
       if (b.editing && b.editing.id !== 'u1' && !take) return j({ held: false, editing: b.editing, version: b.version });
       b.editing = { id: 'u1', name: 'Jo Kelly' }; return j({ held: true, editing: b.editing, version: b.version });
     }
+    // the versions kept in its history
+    mm = p.match(/^\/v1\/benches\/(\w+)\/versions$/);
+    if (mm) return j({ versions: Object.entries(benches[mm[1]].kept || {}).map(([v, k]) => ({ version: +v, label: k.label })) });
     mm = p.match(/^\/v1\/benches\/(\w+)\/thumb$/);
     if (mm) return j({ thumb: '/t' });
     mm = p.match(/^\/v1\/benches\/(\w+)$/);
@@ -42,7 +46,10 @@ export async function route(page, opts = {}) {
       if (!opts.pro) return j({ error: { message: 'Needs JEKrayPro' } }, 402);
       if (b.editing && b.editing.id !== 'u1') return j({ error: { code: 'locked', message: 'editing', editing: b.editing } }, 423);
       if (v !== b.version) return j({ error: { code: 'conflict', message: 'newer', version: b.version } }, 409);
-      b.version++; return j({ id: b.id, name: b.name, version: b.version });
+      const body = bodies.at(-1);
+      b.version++; b.content = body.content; if (body.name !== undefined) b.name = body.name;
+      if (body.checkpoint) (b.kept || (b.kept = {}))[b.version] = { label: body.label || null, content: body.content };
+      return j({ id: b.id, name: b.name, version: b.version });
     }
     if (mm) { const b = benches[mm[1]]; return b ? j(b) : j({ error: { message: 'not found' } }, 404); }
     return j({ ok: true });

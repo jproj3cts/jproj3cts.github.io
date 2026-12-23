@@ -89,6 +89,12 @@ export function fbgAt(el, nm) {
    reflectance and where, the band between the first zeros either side (a uniform grating's:
    lambda_B^2 sqrt((kappa L)^2 + pi^2) / (pi neff L)), its full width at half the peak, the period, and the delay of
    the reflection at the peak (ps). An apodised or chirped grating's peak and width are read off its spectrum. */
+/* where a grating tells wavelengths apart (nm): its middle, how far either side its first zeros are (a uniform grating's,
+   with a chirp's spread added), and the spacing of its lobes, lambda^2 / 2 neff L */
+export function fbgReach(el) {
+  const g = fbgOf(el), lobe = g.lb * g.lb * 1e-6 / (2 * g.n * g.L), kL = Math.PI * g.vis * g.dn / (g.lb * 1e-6) * g.L;
+  return { at: g.lb, lobe, half: lobe * Math.sqrt(1 + (kL / Math.PI) ** 2) + 0.5 * Math.abs(g.chirp) * g.L };
+}
 let fbgBandMemo = { key: null, band: null };
 export function fbgBand(el) {
   const g = fbgOf(el), key = JSON.stringify(g);

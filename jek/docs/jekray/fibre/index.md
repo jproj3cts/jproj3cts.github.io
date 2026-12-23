@@ -106,7 +106,7 @@ Two arms of an interferometer within the laser's coherence length interfere full
 
 ### Broadband light
 
-A broadband source (an LED, a superluminescent diode, an amplifier's spontaneous emission) is followed in spectral slices: 21 or more across $$\pm 3\sigma$$ of its Gaussian spectrum. There are enough that the narrowest filter in the network (a tunable filter, Bragg grating or WDM band) spans twelve, up to 801 slices. Each slice is itself a Gaussian line 1.5 slices wide, so a comb of them shows no false coherence revivals. Together they rebuild the source's spectrum, so filters and gratings shape it as they should, and an optical spectrum analyser shows the result.
+A broadband source (an LED, a superluminescent diode, an amplifier's spontaneous emission) is followed in spectral slices: 21 across $$\pm 3\sigma$$ of its Gaussian spectrum (an amplifier's emission in 25 across its band). Where a filter in the network (a tunable filter, Bragg grating or WDM band) is finer than that, the slices are uneven: 24 or more across each filter's width, or across each lobe of a grating's reflection, and wider by 3% from one to the next away from it, each carrying the power the source has in it. So the power through a filter is the sum over its own spectrum wherever it sits in the source's. At most 2400 slices are followed. Each slice is itself a Gaussian line 1.5 slices wide, so a comb of them shows no false coherence revivals. Together they rebuild the source's spectrum, so filters and gratings shape it as they should, and an optical spectrum analyser shows the result.
 
 ## Amplifiers
 

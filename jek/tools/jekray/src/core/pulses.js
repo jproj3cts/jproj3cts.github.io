@@ -1,5 +1,6 @@
 import { IN_WORKER, TEST_MODE, clamp } from './constants.js';
 import { hooks } from './hooks.js';
+import { STUDY, studyAnswer } from './study.js';
 import { C_MM } from './modulators.js';
 import { splitRoot } from './coherence.js';
 import { fanFromGauss } from './beams-hom.js';
@@ -117,6 +118,7 @@ export function fibreSPMLater(F, nm, len, P, Pavg, gdd, sp) {
     while (spmCache.size > 200) spmCache.delete(spmCache.keys().next().value);
     return r || null;
   };
+  if (STUDY.step) return studyAnswer('spm|' + key, () => keep(fibreSPM(F, nm, len, P, Pavg, gdd, sp)), () => hooks.fwRequest('spm', 'spm:' + key, { F, nm, len, P, Pavg, gdd, sp }).then(keep)) || null;
   if (TEST_MODE || IN_WORKER || !hooks.fieldWorker()) return keep(fibreSPM(F, nm, len, P, Pavg, gdd, sp));
   if (!spmAsked.has(key)) {
     spmAsked.add(key);

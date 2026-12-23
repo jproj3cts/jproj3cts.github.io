@@ -23,3 +23,16 @@ test('a source that is not one is dropped; an object from this computer has none
   }
   assert.equal((await openBench({ format: 'jekray', version: 1, elements: [obj()] })).element('M').src, undefined);
 });
+test('my files, asked for signed out, opens the sign-in window; while the account is not known, a line says to sign in', async () => {
+  const had = globalThis.location, { hooks } = await import('../../src/core/hooks.js'), was = { account: hooks.account, exportSignIn: hooks.exportSignIn, toast: hooks.toast };
+  globalThis.location = had || { hostname: 'localhost' };
+  try {
+    const { pickCloudFile } = await import('../../src/io/my-files.js'), said = [];
+    hooks.exportSignIn = what => said.push('window: ' + what); hooks.toast = t => said.push('line: ' + t);
+    for (const a of [{ on: true, signedIn: false, known: true }, { on: true, signedIn: false, known: false }]) {
+      hooks.account = () => a;
+      assert.equal(await pickCloudFile({ kinds: ['stl'] }), null);
+    }
+    assert.deepEqual(said, ['window: use the files in your cloud folders', 'line: Sign in to use the files in your cloud folders']);
+  } finally { Object.assign(hooks, was); if (!had) delete globalThis.location; }
+});

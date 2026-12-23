@@ -156,7 +156,7 @@ function dfMetaPairs(meta) {
   for (const [k, v] of Object.entries(meta || {})) if (k !== 'parts' && k !== 'items' && k !== 'title' && v !== undefined && v !== null && v !== '') out.push([DF_META_LABEL[k] || k, typeof v === 'object' ? JSON.stringify(v) : v]);
   return out;
 }
-const DF_META_LABEL = { title: 'What', bench: 'Bench', tab: 'Tab', version: 'JEKray version', created: 'Created', source: 'Made by', script: 'Script', note: 'Note' };
+const DF_META_LABEL = { title: 'What', bench: 'Bench', tab: 'Tab', lightModel: 'Light model', version: 'JEKray version', created: 'Created', source: 'Made by', script: 'Script', note: 'Note' };
 /* what each item is, for the file's own description of itself */
 export function dfDescribe(item) {
   if (item.kind === 'table') return { kind: 'table', about: item.about || '', rows: item.cols.length ? item.cols[0].values.length : 0, columns: item.cols.map(c => ({ name: c.name, unit: c.unit || '', key: dfColKey(c), type: dfColType(c) })) };

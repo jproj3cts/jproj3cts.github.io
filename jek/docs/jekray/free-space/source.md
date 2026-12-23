@@ -44,15 +44,17 @@ A line of rays stands for the light all across the beam, but in the plane view e
 
 ### The fan's diffracted field
 
-Without a Gaussian beam, the diffracted field starts from the fan as a uniform top-hat of its width, curved to its divergence. Its **edge softness** is the distance over which the edge rises from 10% to 90%, a Gaussian blur of the top-hat:
+Without a Gaussian beam, the diffracted field starts from the fan as a uniform top-hat of its width, curved to its divergence. Its **edge softness** is the distance over which the edge rises from 10% to 90%. One you set is a Gaussian blur of the top-hat:
 
 $$
 E(r) = \left(\text{disc}_{W/2} * g_\sigma\right)(r), \qquad \sigma = \frac{\text{edge}}{2.563}.
 $$
 
-**Automatic** (the default) sets it to just what the field grid needs to hold the edge without ringing: 8% of the width on 256 grid points, in proportion less on a finer grid (4% on 512). A hard edge, 0, rings on the grid, about 1% across the middle of a wide beam. Set a value for an LED or lamp behind an aperture with a soft edge of its own. For a laser, use the Gaussian beam instead. To compare a lens's spot with the textbook Airy pattern or diffraction-limited MTF, which assume a uniform pupil with a hard edge, set the edge softness to 0; the automatic edge puts a few percent more of the light inside the first dark ring.
+**Automatic** (the default) sets it to just what the field grid needs to hold the edge without ringing: 5% of the width on 256 grid points, in proportion less on a finer grid (2.5% on 512). It stands for a hard edge, so it is shaped to take no light from the disc: the blur's spectrum is multiplied by $$1 + (\sqrt 8 - 2)\,(2\pi\sigma\nu)^2$$, with $$\sigma = \text{edge}/1.234$$, which leaves both the power and the summed amplitude those of the hard disc. The light the rise leaves out lies just inside the rim, a ring up to 20% brighter than the rest, much as a real edge's first fringe is a little further on. The power through a small hole in the beam and the brightness of its focus are then the hard disc's to within 1%. A hard edge, 0, rings on the grid, about 1% across the middle of a wide beam. Set a value for an LED or lamp behind an aperture with a soft edge of its own. For a laser, use the Gaussian beam instead. To compare a lens's spot with the textbook Airy pattern or diffraction-limited MTF, which assume a uniform pupil with a hard edge, set the edge softness to 0; the automatic edge puts 1% more of the light inside the first dark ring.
 
 **When the grid is too small.** The diffracted field of a beam that is not round is carried on a square grid of **Grid points** a side. The source's panel and a screen's Diffraction readout say when, after some part, the light fills that grid: more than four fifths of its width, or of the finest detail its samples can carry. The field from that part on can then be a few percent out, so raise **Grid points**, or choose **Settings › Fine** accuracy for every source whose grid follows the bench ([Accuracy](../#accuracy)). On 256 points the example benches with slits or a mask written as a formula are 3% to 6% from the same bench on 1024, and under 1% on 512 (Young's slits, with their hard edges, 2.8%).
+
+A round field is one line of samples across the beam. Behind a lens whose aberration turns the wavefront faster than they can follow, it goes on to as many as it needs by itself, up to 2048. Past that the lens's aberration is left out, and the Diffraction tab says so above its figures: the spot then reads smaller and brighter than it is, so narrow the beam at the lens, or read the spot in Rays.
 
 ### The Gaussian beam
 
@@ -64,7 +66,7 @@ $$
 
 for a waist of radius $$w_0$$ (at $$1/e^2$$) a distance $$z_0$$ ahead of the source. The fan and the beam describe the same light, so they are kept in step: the fan's width is the beam's diameter at the source, and its divergence the beam's wavefront there. Change one and the other follows.
 
-The beam is what carries the diffracted field, interference, coupling into fibres and cavity modes (see [Free-space optics: Gaussian beams](/jek/docs/jekray/free-space/#gaussian-beams)). What is shown is set for the whole bench, under **Light** in **Settings › Bench settings** (and in the View menu), as three ticks: the rays, the beams' outline (**envelope**), and the **diffracted field** itself (on a linear or log scale). With the field and the envelope both on, the envelope marks the field's 1/e² edge. The field is worked out on a grid of 128 to 1024 points, set per source.
+The beam is what carries the diffracted field, interference, coupling into fibres and cavity modes (see [Free-space optics: Gaussian beams](/jek/docs/jekray/free-space/#gaussian-beams)). How the light is modelled is set for the whole bench, under **Light** in the **Settings** menu (and in **Settings › Bench settings…**): **Rays**, **Gaussian beams**, drawn by their 1/e² edge, or the **Diffracted field**, drawn on a linear or log scale. What is drawn is what every part reads. The field is worked out on a grid of 128 to 1024 points, set per source.
 
 ### Beam quality
 
@@ -86,7 +88,7 @@ A source is s (out of the plane), p (in it), linear at an angle from p, or unpol
 
 ### Wavelengths
 
-A source has a main wavelength and up to 12 more, each between 100 nm and 1 mm. Longer waves are the [RF tab](/jek/docs/jekray/rf/)'s: its feed horns go from 1 GHz (30 cm) to 3 THz. Each wavelength is traced on its own, and wavelengths add as powers. A source's colour on the bench follows its wavelength, unless you set one.
+A source has a main wavelength and up to 12 more, each between 100 nm and 1 mm. Longer waves are the [RF tab](/jek/docs/jekray/rf/)'s: its feed horns go from 1 GHz (30 cm) to 3 THz. Each wavelength is traced on its own, and wavelengths add as powers. The source's power is shared equally between them. **Or add a set** adds a usual set to the main wavelength. A source's colour on the bench follows its wavelength, unless you set one.
 
 ### Coherence
 
@@ -118,7 +120,7 @@ and that bandwidth sets its coherence length. Reference rays are traced at 33 wa
 
 ### Launch from a fibre
 
-A source can be a launch from a single-mode fibre, given its core diameter and NA. Its beam is then the fibre's mode, with its waist on the tip, by Marcuse's fit (see [Fibre optics](/jek/docs/jekray/fibre/#into-a-fibre)).
+A source can be a launch from a single-mode fibre, given its core diameter and NA, or its core and mode field diameter (the NA then follows). Its beam is then the fibre's mode, with its waist on the tip, by Marcuse's fit (see [Fibre optics](/jek/docs/jekray/fibre/#into-a-fibre)).
 
 ### Its body
 
@@ -135,6 +137,7 @@ A source is drawn in 3D as a laser module, a tube 20 mm long held in a V-clamp. 
 - Separate sources never interfere. Two sources that should, need one to be split from the other.
 - The ray fan's rays carry equal power: a fan is a uniform pupil, not a Gaussian one.
 - A laser source is its steady output: no relaxation oscillations, no mode-locking dynamics and no semiconductor-laser model (carriers, gain compression, linewidth enhancement). Its light is classical: no squeezed light.
+- A broadband source is traced at its centre wavelength: its bandwidth sets where its fringes fade, and does not spread its light through a lens, a prism or a grating. A lens of f = 50 mm in N-BK7 focuses 613 nm about 0.13 mm short of 653 nm, and a source with 40 nm of bandwidth at 633 nm shows none of it. To see the spread, give the source several wavelengths across the band.
 </div>
 
 ## Related

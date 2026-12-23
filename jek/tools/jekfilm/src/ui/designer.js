@@ -5,7 +5,7 @@ import { track } from '../../../jekray/src/io/usage.js';
 import { COAT_MATERIALS, qwot } from '../../../jekray/src/core/coatings.js';
 import { METAL_NAMES, metalCovers, metalNK } from '../../../jekray/src/core/metals.js';
 import { coatMerit, coatOptimise, stackR } from '../../../jekray/src/core/coatdesign.js';
-import { dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, normFilm, subClear, subIndex, subOutOfRange } from '../core/film.js';
+import { dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, normFilm, subAbsorbed, subClear, subIndex, subOutOfRange, subTransRange } from '../core/film.js';
 import { CATALOG } from '../../../jekray/src/core/glass-catalog.js';
 import { catalogFind, catalogKey, catalogRange, rangeWords } from '../../../jekray/src/core/glass-cat.js';
 import { linePlotSvg } from './plot.js';
@@ -14,6 +14,7 @@ import { filmTolerance } from '../core/film-tol.js';
 import { filmYield, surfaceT } from '../core/film-make.js';
 import { toast } from './bar.js';
 import { stackField } from '../core/film-field.js';
+import { placeSplit, placeStep } from '../../../jekray/src/core/bench-place.js';
 
 /* ==========================================================================
    The designer: the coating being worked on (film), its undo history, and the page drawn from it. What the stack is
@@ -27,7 +28,7 @@ const FILM_UNDO_MAX = 100;
 const snap = () => JSON.stringify(film);
 /* a coating put in place of the one here: opened, new, restored (fresh: its undo history starts again) */
 export function setFilm(f, fresh) {
-  if (!fresh) { filmPast.push(snap()); if (filmPast.length > FILM_UNDO_MAX) filmPast.shift(); filmFuture = []; }
+  if (!fresh) { filmPast.push(placeStep(snap())); if (filmPast.length > FILM_UNDO_MAX) filmPast.shift(); filmFuture = []; }
   else { filmPast = []; filmFuture = []; }
   film = normFilm(f);
   render();
@@ -38,12 +39,22 @@ export function edit(fn, quiet) {
   fn(film);
   film = normFilm(film);
   if (snap() === before) { render(); return; }
-  filmPast.push(before); if (filmPast.length > FILM_UNDO_MAX) filmPast.shift(); filmFuture = [];
+  filmPast.push(placeStep(before)); if (filmPast.length > FILM_UNDO_MAX) filmPast.shift(); filmFuture = [];
   render();
   if (!quiet) hooks.filmChanged();
 }
-export function undo() { if (!filmPast.length) return; filmFuture.push(snap()); film = normFilm(JSON.parse(filmPast.pop())); render(); hooks.filmChanged(); }
-export function redo() { if (!filmFuture.length) return; filmPast.push(snap()); film = normFilm(JSON.parse(filmFuture.pop())); render(); hooks.filmChanged(); }
+/* (what a step brings back may be another coating, with its own cloud link: core/bench-place.js) */
+function filmStep(from, onto) {
+  if (!from.length) return;
+  const text = snap(), name = film.name, s = placeSplit(from.pop());
+  onto.push(placeStep(text));
+  film = normFilm(JSON.parse(s.json)); render();
+  hooks.filmBack(s.at, text, name); hooks.filmChanged();
+}
+export function undo() { filmStep(filmPast, filmFuture); }
+export function redo() { filmStep(filmFuture, filmPast); }
+/* a newer version from the cloud taken up: nothing to undo behind it */
+export function forgetUndo() { filmPast = []; filmFuture = []; render(); }
 export const canUndo = () => filmPast.length > 0, canRedo = () => filmFuture.length > 0;
 
 /* ---------- the controls ---------- */
@@ -70,7 +81,16 @@ function dsHelp(short, long) {
 }
 
 /* ---------- the page: the design's properties, its results, its curves and its layers, each a table ---------- */
+/* (up to some version of Chrome a box taken off the page while it is typed in reports its change there and then, in the
+   middle of the page being drawn: what that asks to be drawn waits its turn. Drawn inside the first, it threw, and the
+   edit was never kept: it was gone on a reload) */
+let drawing = false, drawAgain = false;
 export function render() {
+  if (drawing) { drawAgain = true; return; }
+  drawing = true;
+  try { do { drawAgain = false; drawPage(); } while (drawAgain); } finally { drawing = false; }
+}
+function drawPage() {
   const body = document.getElementById('filmBody');
   if (!body) return;
   const scroll = body.scrollTop, spec = filmSpec(film);
@@ -136,6 +156,11 @@ function settingsCard(spec) {
     propRow('Substrate', substrateCell(S)),
     S.sub.glass ? propRow('Substrate n at λ₀', h('span', { class: 'mono' }, subClear(S.sub, S.design) ? dsFmt(spec.ns, 5) : '—'), '')
       : propRow('Substrate n', dsNum(S.sub.n, v => { film.spec.sub = { n: Math.max(1, v) }; }, 'Substrate index'), ''));
+  if (S.sub.glass) {
+    const lost = subAbsorbed(S.sub, S.design), r = subTransRange(S.sub), row = propRow('Substrate absorbs at λ₀', h('span', { class: 'mono' }, lost === null ? 'not held' : lost > 0 ? dsFmt(100 * lost, 3) : '0'), lost === null ? '' : '% in 10 mm');
+    row.title = (lost !== null ? 'From its maker\u2019s internal transmission table.' : r ? 'Its maker\u2019s transmission table runs ' + rangeWords(r) + ': none is held at λ₀.' : 'No maker\u2019s transmission table is held for it.') + ' The coating\u2019s own figures are its face\u2019s alone, into the substrate, and do not count it.';
+    tb.append(row);
+  }
   const out = section('Design', h('table', { class: 'film-props' }, tb));
   if (S.sub.glass && !subClear(S.sub, S.design)) out.append(h('p', { class: 'film-warn' }, S.sub.glass + ' is not transparent at ' + dsFmt(S.design, 5) + ' nm: choose a design wavelength where it is, or another substrate.'));
   const oor = subOutOfRange(S.sub, Math.min(S.lo, S.design), Math.max(S.hi, S.design));

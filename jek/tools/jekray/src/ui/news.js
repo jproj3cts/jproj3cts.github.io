@@ -9,7 +9,10 @@ import { shareBase, shareHash } from '../io/share.js';
 import { openProjectData } from '../io/open.js';
 import { exp, expOn, expWhy, setExperimental } from './experimental.js';
 import { expWindow } from './exp-window.js';
-import { readSnaps } from '../io/autosave.js';
+import { keeper } from '../io/autosave.js';
+import { earlierRows } from '../io/earlier.js';
+import { diffProject, showValue } from '../io/merge.js';
+import { benchToSave } from './sweeps.js';
 import { openDemo, startTour } from './tours.js';
 import { API_BASE } from '../io/account.js';
 import { accountOffer } from '../io/nudges.js';
@@ -40,7 +43,7 @@ export const EXAMPLES = [
     ['pdh-lock', 'Pound–Drever–Hall lock', 'Sidebands, a cavity and a photodiode give the error signal, and a servo on the laser’s tuning holds it on the cavity.'],
     ['laser-threshold', 'Laser cavity with gain', 'A Nd:YAG gain sheet in a cavity: threshold, output power and the mode.']]],
   ['Diffraction and imaging', false, [
-    ['youngs-double-slit', 'Young’s double slit', 'Two slits, one screen, and the fringe spacing you expect.'],
+    ['youngs-double-slit', 'Young’s double slit', 'Two slits and a screen 1 m away: fringes λL/d = 1.27 mm apart.'],
     ['poissons-spot', 'Poisson’s spot', 'The bright spot in the shadow of an opaque disc.'],
     ['plano-convex', 'Plano-convex lens, both ways round', 'Why the curved side should face the collimated beam.'],
     ['lens-aberrations', 'Aberrations of a singlet across the field', 'Seidel and Zernike terms, spot diagrams, field curvature and distortion.'],
@@ -141,11 +144,11 @@ export function showWelcome() {
     phone ? h('p', { class: 'rt-wdesk' }, 'JEKray is best used on a desktop or laptop: the bench works here, but the designers, plots and shortcuts need a larger screen and a mouse.') : null,
     phone ? remindForm() : null,
     touch ? h('ul', null,
-      h('li', null, 'Tap + to add parts, or drag one from the rail at the bench\u2019s left.'),
+      h('li', null, 'Tap + Add, at the top of the bench, to add parts, or pick one from the lists beside it.'),
       h('li', null, 'Drag a part to move it; drag the blue handle to turn it. Drag the empty bench with one finger to pan, pinch to zoom.'),
       h('li', null, 'Tap a part for its settings and readings: they open at the bottom, \u2191 makes them taller. Tap the empty bench to close them.'))
     : h('ul', null,
-      h('li', null, 'Add parts with Add, the first button of the parts rail across the top of the bench (or press A), or from the rail\u2019s own buttons; its switcher changes the palette: free space, fibre, circuits, RF or drawing.'),
+      h('li', null, 'Add parts with Add, the first button of the parts rail across the top of the bench (or press A), or from the rail\u2019s own buttons; its switcher changes it between Parts and Draw.'),
       h('li', null, 'Drag to move, scroll to zoom, right-drag (or middle-drag, or Space-drag) to pan.'),
       h('li', null, 'Click anything for its settings and readings; right-click for more. The arrow tab on the bench\u2019s left edge brings out the bench\u2019s own settings.'),
       h('li', null, 'Ctrl+K finds any command, part or example by name; ? lists every shortcut.')),
@@ -249,21 +252,19 @@ export function wireNews() {
 
   {
     const dlg = document.getElementById('snapsDialog'), box = document.getElementById('snapsList');
-    const when = t => {
-      const d = new Date(t), today = new Date().toDateString() === d.toDateString();
-      const hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-      return today ? 'Today ' + hm : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + hm;
+    // how a copy differs from the bench on the screen: its first differences, and how many more
+    const differs = json => {
+      const seen = b => ({ ...b, benches: (b.benches || []).map(({ view, ...rest }) => rest) });     // (where each tab was looked at from is no difference)
+      const d = diffProject(seen(benchToSave()), seen(JSON.parse(json)));
+      const say = [...d.items.map(i => (i.change === 'added' ? 'with ' : i.change === 'removed' ? 'without ' : '') + i.label + (i.fields && i.fields.length ? ', ' + i.fields[0].key + ' ' + showValue(i.fields[0].to) + ' (now ' + showValue(i.fields[0].from) + ')' : '')),
+        ...d.settings.filter(f => !['view', 'tab', 'labelMm'].includes(f.key)).map(f => f.key + ' differs')];
+      return say.length ? 'Against now: ' + say.slice(0, 2).join('; ') + (say.length > 2 ? '; and ' + (say.length - 2) + ' more' : '') : 'As it is on the screen now, but for the view';
     };
-    const fill = () => {
-      const list = readSnaps();
-      box.replaceChildren(...(list.length ? list.map((S, i) => h('div', null,
-        h('span', { class: 'when' }, when(S.t)),
-        h('span', { class: 'what', title: S.name }, S.name || 'Untitled bench', ' ', h('small', null, S.n + ' part' + (S.n === 1 ? '' : 's') + ' · ' + S.why)),
-        h('button', { class: 'rt-btn', type: 'button', onclick: () => {
-          try { dlg.close(); openProjectData(JSON.parse(S.json), 'the version from ' + when(S.t).replace('Today ', '')); }
-          catch (err) { toast('Could not open that version (' + err.message + ').', true); }
-        } }, 'Open'))) : [h('p', null, 'Nothing kept yet. Copies appear here once you have been working for a few minutes.')]));
-    };
+    const fill = () => box.replaceChildren(...earlierRows(keeper.read(), { word: ['part', 'parts'], now: () => JSON.stringify(benchToSave()), differs, open: (data, when) => {
+      dlg.close();
+      try { openProjectData(data, 'the version from ' + when); }
+      catch (err) { toast('Could not open that version (' + err.message + ').', true); }
+    } }));
     document.getElementById('btnSnaps').addEventListener('click', () => { fill(); dlg.showModal(); });
     document.getElementById('snapsClose').addEventListener('click', () => dlg.close());
   }
@@ -296,11 +297,13 @@ export function wireNews() {
 
   {
     const dlg = document.getElementById('helpDialog');
-    document.getElementById('btnHelp').addEventListener('click', () => { hideWelcome(); dlg.showModal(); });
+    // (from its top: the browser would scroll to the first thing that takes the focus, a link at its foot)
+    const show = () => { hideWelcome(); dlg.showModal(); dlg.scrollTop = 0; };
+    document.getElementById('btnHelp').addEventListener('click', () => { show(); });
     document.getElementById('helpClose').addEventListener('click', () => dlg.close());
     document.addEventListener('keydown', e => {
       if (e.key !== '?' || e.ctrlKey || e.metaKey || typingIn(e.target) || document.querySelector('dialog[open]')) return;
-      e.preventDefault(); hideWelcome(); dlg.showModal();
+      e.preventDefault(); show();
     });
   }
 

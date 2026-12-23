@@ -173,6 +173,11 @@ test('what a coater is sent: the coating and its substrate only; R and T limits 
   assert.ok(Math.abs(Rm + Tm - 100) < 1e-6, 'R + T = 100 % with no absorption: ' + Rm + ' + ' + Tm);
   assert.ok(rows.every(r => r.ok && r.auto), 'the defaults are met by the design');
   assert.equal(rows[2].op, 'ge'); assert.ok(rows[2].value <= Tm);
+  // one figure for one thing: the design's curve, Make it, the tolerance run's nominal and the summary read the same wavelengths
+  const CD = await import('../../../jekray/src/core/coatdesign.js'), TL = await import('../../src/core/film-tol.js');
+  const f0 = F.normFilm({ ...ar, spec: { ...ar.spec, theta: 0 } }), s0 = F.filmSpec(f0), c0 = F.filmCurves(f0).R0, m0 = c0.reduce((a, b) => a + b, 0) / c0.length;
+  const said = { make: M.makeLimits(f0, s0, f0.make)[0].design / 100, tolerance: TL.filmTolerance(f0.layers, s0, { runs: 10 }).mean.nominal, summary: CD.coatSummary(f0.layers, s0).mean };
+  for (const [k, v] of Object.entries(said)) assert.ok(Math.abs(v - m0) < 1e-12, 'R mean, ' + k + ': ' + v + ' against the Design tab’s ' + m0);
   // a limit set by hand is kept, and one the design misses says so
   const hand = M.makeLimits(ar, as, M.normMake({ limits: { mean: 0.01 } }));
   assert.ok(hand[0].value === 0.01 && !hand[0].auto && !hand[0].ok);
@@ -244,6 +249,15 @@ test('every example meets its own Make it limits, so its coating specification s
     const miss = M.makeLimits(f, F.filmSpec(f), f.make).filter(r => !r.ok);
     assert.deepEqual(miss.map(r => r.label), [], slug + ' misses ' + miss.map(r => r.label + ' ' + r.design.toFixed(2) + ' vs ' + r.value).join(', '));
   }
+});
+test('what the substrate takes in 10 mm, by its maker’s transmission table; none held past it, or for a crystal', () => {
+  // Ohara's S-LAH64: 0.972 in 10 mm at 400 nm; Schott's N-BK7: 0.992 in 25 mm
+  assert.ok(Math.abs(F.subAbsorbed({ glass: 'S-LAH64' }, 400) - 0.028) < 1e-6);
+  assert.ok(Math.abs(F.subAbsorbed({ glass: 'N-BK7' }, 400) - (1 - 0.992 ** 0.4)) < 1e-9);
+  assert.equal(F.subAbsorbed({ glass: 'N-BK7' }, 3000), null);
+  assert.equal(F.subAbsorbed({ glass: 'CaF2' }, 550), null);
+  assert.equal(F.subAbsorbed({ n: 1.5 }, 550), null);
+  assert.deepEqual(F.subTransRange({ glass: 'N-BK7' }), [300, 2500]);
 });
 test('a substrate from the makers’ catalogues: kept by name, its index the catalogue’s, a band outside its formula’s range said', () => {
   const f = F.normFilm({ spec: { sub: { glass: 'J-LASF016' }, lo: 450, hi: 650 } });

@@ -59,7 +59,7 @@ test('every palette is built the same way: its rows the parts’ own picker entr
     for (const k of keys) assert.ok(makeElement(k, 0, 0), pal + ' ' + k + ' makes a part');
   }
   // the counts as they stand, and the experimental parts in each palette
-  assert.deepEqual(Object.fromEntries(Object.keys(PALETTE_PARTS).map(p => [p, PALETTES[p].length])), { free: 44, fibre: 33, elec: 21, rf: 12, pic: 8 });
+  assert.deepEqual(Object.fromEntries(Object.keys(PALETTE_PARTS).map(p => [p, PALETTES[p].length])), { free: 46, fibre: 33, elec: 21, rf: 12, pic: 8 });
   assert.ok(PALETTES.pic.every(r => r[3] === 'pic'));
   assert.deepEqual(PALETTES.elec.filter(r => r[3]).map(r => [r[0], r[3]]), [['elec:custom', 'customDC']]);
   // one Lamp entry (the flat one is its Shines setting; its old key still makes one), the modulators a group of their
@@ -95,5 +95,8 @@ test('every part in every palette has the plain words it is searched by (what it
   for (const k of Object.keys(PART_USES)) assert.ok(keys.includes(k), k + ' is a part');
   const find = q => keys.filter(k => q.split(' ').every(w => partWords({ key: k, short: '', long: '' }).includes(w)));
   assert.ok(find('focus').includes('lens')); assert.ok(find('measure power').includes('detector'));
+  for (const q of ['iris', 'block', 'dump', 'obstacle', 'card']) assert.ok(find(q).includes('stop'), q);
   assert.ok(find('split').includes('cube')); assert.ok(find('frequency doubling').includes('nlc'));
+  // (the part with a slit's boxes, not the mask, which would take a formula for one)
+  assert.equal(find('slit')[0], 'stop'); assert.equal(find('double slit')[0], 'stop'); assert.equal(find('knife edge')[0], 'stop'); assert.ok(!find('slit').includes('mask'));
 });

@@ -1,12 +1,14 @@
 import { DESIGNER, EMBED, OPTIC, OPTIC_FORMAT, PAGE_MODE, RFAPP, RFD, RFD_FORMAT, TEST_MODE, VERSION, cloud } from '../core/constants.js';
-import { asmCheck, asmKind, asmMembers, assemblies, normAssemblies, remapDesign } from '../core/assembly.js';
+import { asmCheck, asmKind, asmMembers, asmOfSelection, assemblies, normAssemblies, remapDesign } from '../core/assembly.js';
 import { closeRfDesign, isRfAsm, newRfDesign, openRfDesign, rfDesignAsm, rfDesignOpen, rfFollowHorns, rfPlaceOnBench } from '../ui/rf-workspace.js';
-import { V, nextName, project, uid } from '../state/project.js';
-import { isOpticUid, normElement, opticUid, serialize } from '../state/elements.js';
+import { V, deg, nextName, project, uid } from '../state/project.js';
+import { isOpticUid, normElement, opticUid } from '../state/elements.js';
+import { benchToSave } from '../ui/sweeps.js';
 import { setSelection } from '../ui/render.js';
-import { changed, toast } from '../ui/actions.js';
+import { traceScene } from '../engines/trace.js';
+import { changed, designStandsClear, showAll, toast } from '../ui/actions.js';
 import { checkpoint } from '../ui/tabs.js';
-import { asmMoveTo, asmPlace, newLensDesign } from '../ui/assembly.js';
+import { asmMoveTo, asmPlace, draftAssembly, makeAssembly, newLensDesign } from '../ui/assembly.js';
 import { asmBenchLight, closeLensDesign, lensDesignAsm, lensDesignOpen, openLensDesign, placeOnBench } from '../ui/lens-workspace.js';
 import { benchName } from '../state/tabs.js';
 import { track } from './usage.js';
@@ -23,7 +25,8 @@ import { account, accountsOn, api } from './account.js';
      the bench kept, and moved to follow it).
    - A bench opened later whose design moved on in the cloud is offered the newer version, never given it unasked.
    - From a bench, Design… hands the assembly over (localStorage '<channel>-handoff') and opens the designer's tab on it
-     (#take), linking it first if it was not; from the designer, Use on a bench hands the design to its bench's tab
+     (#take), linking it first if it was not. Parts that are no assembly yet are handed over as the one they would make
+     and the bench is left alone: they are made it at the first change that comes back, or by Use on a bench; from the designer, Use on a bench hands the design to its bench's tab
      ('<channel>-place', #place-optic or #place-rfd), which puts it on the bench with light (or horns) for it.
    ========================================================================== */
 const DESIGN_FRESH = 120e3;
@@ -94,13 +97,72 @@ export function placeDesign(data, src, opts) {
   asmMoveTo(asm, opts.at || { x: Math.round(V().cx), y: Math.round(V().cy) });
   return asm;
 }
+/* and with light (horns) for it, in clear space: over the parts and the light already there, moved to the nearest place without */
+function placeLit(K, data, src) {
+  traceScene();                          // (a page just opened by the hand-over has not drawn its light yet)
+  const was = new Set(project.elements.map(e => e.id)), asm = placeDesign(data, src);
+  K.lit(asm);
+  const at = asmPlace(asm), a = at ? at.angle * deg : 0;
+  const made = project.elements.filter(e => !was.has(e.id));
+  designStandsClear(made, at && [Math.cos(a), Math.sin(a)]);
+  showAll(made);
+  return asm;
+}
+/* parts opened to design that are no assembly on the bench yet: by the design's uid, their ids and the record they would
+   have ({ ids, asm }), kept for this tab (a reload keeps them) */
+const DRAFTS_KEY = 'jek-design-drafts';
+const designDrafts = () => { try { return JSON.parse(sessionStorage.getItem(DRAFTS_KEY)) || {}; } catch (err) { return {}; } };
+function draftKeep(u, d) {
+  const all = Object.entries(designDrafts()).slice(-9);
+  try { sessionStorage.setItem(DRAFTS_KEY, JSON.stringify(Object.fromEntries([...all, [u, d]]))); return true; } catch (err) { return false; }
+}
+/* the draft of a design whose parts are all still loose on the bench: its record, and its parts */
+function draftOf(u) {
+  const d = designDrafts()[u], els = d ? d.ids.map(id => project.elements.find(e => e.id === id)) : [];
+  return els.length && els.every(e => e && !e.group) ? { asm: d.asm, els } : null;
+}
+/* a draft made the assembly it stands for: for good, or (fn) only while fn reads it */
+function draftOn(d, fn) {
+  const was = project.assemblies;
+  for (const e of d.els) e.group = d.asm.id;
+  project.assemblies = (was || []).filter(a => a.id !== d.asm.id).concat([d.asm]);
+  if (!fn) return d.asm;
+  try { return fn(d.asm); } finally { for (const e of d.els) delete e.group; project.assemblies = was; }
+}
+/* whether a design is the one an assembly on the bench holds already: its record and its parts the same, each part where
+   it stands in the design (wherever the assembly stands on the bench; a part renamed on the bench for a name taken there
+   is no difference) */
+function designIsOn(asm, content) {
+  const D = designIn(content), M = asmMembers(asm);
+  if (!D || D.members.length !== M.length || String(content.name || D.rec.name) !== asm.name) return false;
+  const near = (a, b) => typeof a === 'number' && typeof b === 'number' ? a === b || Math.abs(a - b) <= 1e-7 * Math.max(1, Math.abs(a))
+    : a && b && typeof a === 'object' && typeof b === 'object' ? [...new Set([...Object.keys(a), ...Object.keys(b)])].every(k => near(a[k], b[k])) : a === b;
+  const N = D.members.map(e => normElement(JSON.parse(JSON.stringify(e)))), map = new Map(D.members.map((e, i) => [e.id, M[i].id]));
+  if (N.some(e => !e)) return false;
+  const r0 = Math.max(0, D.members.findIndex(e => e.id === D.rec.ref));
+  const at = (e, o) => { const c = Math.cos(o.angle * deg), s = Math.sin(o.angle * deg), x = e.x - o.x, y = e.y - o.y, z = v => v === undefined ? 75 : v;
+    return [x * c + y * s, y * c - x * s, ((e.angle - o.angle) % 360 + 540) % 360, z(e.z) - z(o.z)]; };
+  const own = e => Object.assign(JSON.parse(JSON.stringify(e)), { id: 0, group: 0, bench: 0, locked: 0, name: 0, x: 0, y: 0, z: 0, angle: 0 });
+  for (let i = 0; i < M.length; i++) {
+    if (!near(own(N[i]), own(M[i])) || !near(at(N[i], N[r0]), at(M[i], M[r0]))) return false;
+    if (N[i].name !== M[i].name && !project.elements.some(e => e !== M[i] && e.name === N[i].name)) return false;
+  }
+  const rec = (a, m) => { const [r] = normAssemblies([a], m), o = JSON.parse(JSON.stringify(Object.assign({}, r, { id: 0, name: 0, bench: 0, src: 0, lock: 0, z: 0 })));
+    if (o.rf) { if (o.rf.feed) delete o.rf.feed.id; if (o.rf.goal && o.rf.goal.rx) delete o.rf.goal.rx.id; } return o; };
+  return near(rec(Object.assign({}, D.rec, { ref: map.get(D.rec.ref), id: asm.id, design: remapDesign(D.rec.design, map) }), M), rec(asm, M));
+}
 /* a linked assembly given its design's newer content, where it stands (an RF design's horns kept, and moved to follow) */
 export function updateDesign(asm, data, src, quiet) {
   const at = asmPlace(asm), horns = asm.rf ? { feed: asm.rf.feed && asm.rf.feed.id, rx: asm.rf.goal && asm.rf.goal.rx && asm.rf.goal.rx.id } : null;
   if (!quiet) checkpoint();
+  // (its parts keep their place in the parts list)
+  const first = project.elements.findIndex(e => e.group === asm.id);
   project.elements = project.elements.filter(e => e.group !== asm.id);
   project.assemblies = (project.assemblies || []).filter(a => a.id !== asm.id);
   const a = placeDesign(data, src, { at, keep: asm.id, quiet: true });
+  const rest = project.elements.filter(e => e.group !== a.id);
+  rest.splice(first, 0, ...asmMembers(a));
+  project.elements = rest;
   if (horns && a.rf) {
     if (horns.feed && a.rf.feed) a.rf.feed.id = horns.feed;
     if (horns.rx && a.rf.goal && a.rf.goal.rx) a.rf.goal.rx.id = horns.rx;
@@ -111,15 +173,33 @@ export function updateDesign(asm, data, src, quiet) {
 /* Design…: the assembly linked to a design of its own (a new one, when it had none), handed to its designer's tab */
 export function editInOptic(asm) {
   if (!asm) return false;
-  const K = designKind(asm);
   if (!asm.src) { checkpoint(); asm.src = { uid: opticUid() }; changed(false); }
+  return designHand(asm);
+}
+/* parts to design: the assembly they are, or the one they would make. With the designer in its own tab the bench is not
+   touched yet: they are made it when the design first changes (opticFollow), or is put on the bench (Use on a bench) */
+export function designParts(list, opts) {
+  const A = asmOfSelection(list);
+  if (A || !opticTabs || DESIGNER) { const a = A || makeAssembly(list); return a ? openDesign(a, opts) : false; }
+  const asm = draftAssembly(list);
+  if (!asm) return false;
+  asm.src = { uid: opticUid() };
+  // (this browser keeps nothing: the assembly is made now, or the design would have nothing to come back to)
+  const keep = () => draftKeep(asm.src.uid, { ids: list.map(e => e.id), asm });
+  if (!keep()) { const a = makeAssembly(list); return a ? openDesign(a, opts) : false; }
+  const ok = draftOn({ asm, els: list }, a => designHand(a, list.length === 1 ? list[0].name : list.length + ' parts'));
+  if (ok) keep();                                          // (with the design settings the hand-over worked out)
+  return ok;
+}
+function designHand(asm, name) {
+  const K = designKind(asm);
   // with the light arriving at it on the bench, for the Optics designer's Take conditions from the bench
   let light = null;
   try { const B = K.light(asm); light = B ? { B: JSON.parse(JSON.stringify(B)), bench: benchName(asm.bench) } : null; } catch (err) { /* none */ }
   if (!designPut(chanName(K) + '-handoff', { t: Date.now(), content: designContent(asm, asm.src.uid), src: asm.src, light })) return false;
   track('designer', K.key + '.edit');
   toMode(K.mode, 'take');
-  toast('Opened ' + asm.name + ' in the ' + K.name + ': what you change there comes back here as you go');
+  toast('Opened ' + (name || asm.name) + ' in the ' + K.name + ': what you change there comes back here as you go');
   return true;
 }
 /* the way into a design from a bench: its designer, in its own tab; here, on the page, in a designer itself, on a test
@@ -147,12 +227,21 @@ export function newRfdDesign() {
 /* a bench's design took a change from its designer (live) */
 export function opticFollow(m) {
   if (DESIGNER || !m || m.kind !== 'design' || !isOpticUid(m.uid) || !m.content) return;
-  const mine = assemblies().filter(a => a.src && (m.id && a.src.id ? a.src.id === m.id : a.src.uid === m.uid));
-  if (!mine.length) return;
-  // one step of Undo for a run of changes to the same design
-  const quiet = designLastFollow.asm === mine.map(a => a.id).join() && Date.now() - designLastFollow.t < 4000;
-  if (!quiet) checkpoint();
   const src = { uid: m.uid, ...(m.id ? { id: m.id } : {}), ...(m.v ? { v: m.v } : {}) };
+  let mine = assemblies().filter(a => a.src && (m.id && a.src.id ? a.src.id === m.id : a.src.uid === m.uid));
+  const draft = mine.length ? null : draftOf(m.uid);
+  if (!mine.length && !draft) return;
+  // the design as the bench has it already (the designer opened, only to look): nothing changes but its cloud link
+  if (draft ? draftOn(draft, a => designIsOn(a, m.content)) : mine.every(a => designIsOn(a, m.content))) {
+    const moved = mine.filter(a => a.src.id !== src.id || a.src.v !== src.v);
+    for (const a of moved) a.src = src;
+    if (moved.length) changed(false);
+    return;
+  }
+  // one step of Undo for a run of changes to the same design
+  const quiet = !draft && designLastFollow.asm === mine.map(a => a.id).join() && Date.now() - designLastFollow.t < 4000;
+  if (!quiet) checkpoint();
+  if (draft) mine = [draftOn(draft)];
   let ok = 0;
   for (const a of mine) { try { updateDesign(a, m.content, src, true); ok++; } catch (err) { /* left as it was */ } }
   designLastFollow = { asm: mine.map(a => a.id).join(), t: Date.now() };
@@ -177,11 +266,13 @@ export async function opticOffers() {
 function designPlaceHanded(K) {
   const v = designTake(chanName(K) + '-place');
   if (!v) { toast('Nothing to put on the bench: open the design in the ' + K.name + ' and choose Use on a bench again.', true); return; }
-  const there = v.src && assemblies().find(a => a.src && a.src.uid === v.src.uid);
+  let there = v.src && assemblies().find(a => a.src && a.src.uid === v.src.uid);
+  // (parts of this bench, opened to design and not changed: made the assembly now)
+  const draft = !there && v.src && draftOf(v.src.uid);
+  if (draft) { checkpoint(); there = draftOn(draft); there.src = v.src; changed(true); }
   if (there) { setSelection(asmMembers(there)); toast(there.name + ' is on this bench already, and follows the design as it changes'); return; }
   try {
-    const asm = placeDesign(v.content, v.src && isOpticUid(v.src.uid) ? v.src : null);
-    K.lit(asm);
+    const asm = placeLit(K, v.content, v.src && isOpticUid(v.src.uid) ? v.src : null);
     setSelection(asmMembers(asm));
     changed(true);
     track('designer', K.key + '.place');
@@ -197,8 +288,8 @@ export function placeDesignFile(data, label) {
     toast(label + ' is ' + (K.key === 'rfd' ? 'an RF design' : 'an optical design') + ': put on a bench in ' + K.app + ', in its own tab');
     return;
   }
-  const asm = placeDesign(data, src);
-  K.lit(asm); setSelection(asmMembers(asm)); changed(true);
+  const asm = placeLit(K, data, src);
+  setSelection(asmMembers(asm)); changed(true);
   toast('Put the design ' + label + ' on the bench, with ' + (K.key === 'rfd' ? 'its horns' : 'light for it') + '. Edit it in the ' + K.name + ': double-click it');
 }
 
@@ -236,14 +327,14 @@ export function opticChanged() {
   if (!PAGE_KIND || TEST_MODE || EMBED || !designChan[PAGE_KIND.key]) return;
   clearTimeout(designSendTimer);
   designSendTimer = setTimeout(() => {
-    try { const content = serialize(); designChan[PAGE_KIND.key].postMessage({ kind: 'design', uid: content.uid, id: cloud ? cloud.id : null, v: cloud ? cloud.version : null, content }); } catch (err) { /* no other tab hears */ }
+    try { const content = benchToSave(); designChan[PAGE_KIND.key].postMessage({ kind: 'design', uid: content.uid, id: cloud ? cloud.id : null, v: cloud ? cloud.version : null, content }); } catch (err) { /* no other tab hears */ }
   }, 400);
 }
 /* Use on a bench: the design handed to its bench's tab (JEKray's, JEKrf's), which puts it down linked to it */
 export function useOnBench() {
   const K = PAGE_KIND;
   if (!K) return;
-  const content = serialize();
+  const content = benchToSave();
   if (!designPut(chanName(K) + '-place', { t: Date.now(), content, src: { uid: content.uid, ...(cloud ? { id: cloud.id, v: cloud.version } : {}) } })) return;
   track('designer', K.key + '.use');
   toMode(K.bench, 'place-' + K.key);
@@ -280,10 +371,9 @@ export function opticPageSetup() {
     const wm = document.querySelector('.rt-title .jek-wm'); if (wm) wm.innerHTML = 'JEK<b>rf</b>';
     const ab = document.querySelector('.rt-title a'); if (ab) { ab.href = '/jek/docs/jekray/rf/'; ab.title = 'About JEKrf: its pages in the docs'; }
     say('#btnOpen', 'Open a .jekrf file…', 'A JEKrf bench, a JEKray bench to carry on here as a JEKrf one, or an RF design (.rfd)');
-    say('#fileMenu [data-click="btnSave"]', 'Save as .jekrf');
-    const save = document.getElementById('btnSave'); if (save) save.title = 'Save the bench as a .jekrf file (Ctrl+S)';
+    say('#btnSaveFile', 'Save as .jekrf');
     const file = document.getElementById('fileJekray'); if (file) file.accept = '.jekrf,.jekray,.rfd,application/json';
-    const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current bench will be cleared. Save it as a .jekrf file first if you want to keep it. You can still undo this.';
+    const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'Everything on this bench will be cleared, on every tab. Save it as a .jekrf file first if you want to keep it. You can still undo this.';
     // the optical designers and JEKfilm are JEKray's; share links (short ones open in JEKray for now) are to come
     hide(['#btnNewLens', '#btnLensOfSel', '#btnOptics', '#btnCoatDesign', '#btnShare', '#fileMenu [data-click="btnShare"]']);
     return;
@@ -292,12 +382,13 @@ export function opticPageSetup() {
   document.title = K.name + ' | ' + K.app;
   say('#btnNew', K.key === 'rfd' ? 'New RF design' : 'New design');
   say('#btnOpen', 'Open a ' + K.ext + ' file…');
-  say('#fileMenu [data-click="btnSave"]', 'Save as ' + K.ext);
+  say('#btnSaveFile', 'Save as ' + K.ext);
   say('#btnCloudList', 'My designs on JEKsuite…', 'Every design and bench in the cloud, on JEKsuite (in its own tab)');
+  say('#btnCloudHist', 'History of this design…');
   say('#btnCloudFork', 'Fork this design…', 'Carry on in a new cloud design, leaving this one as it is');
-  const save = document.getElementById('btnSave'); if (save) save.title = 'Save the design as a ' + K.ext + ' file (Ctrl+S)';
   const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';
   const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current design will be cleared. Save it as a ' + K.ext + ' file first if you want to keep it. You can still undo this.';
+  const nh = document.querySelector('#newDialog h2'); if (nh) nh.textContent = 'Start a new design?';
   const nc = document.getElementById('newConfirm'); if (nc) nc.textContent = 'Start a new design';
   // the bench's own: examples, packs, objects, the layout's and the bench's exports, share links (a design's are to come)
   hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImport', '#btnImportStl', '#btnImportCloud', '#btnPacks', '#btnExportFigure', '#btnExportZmx', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);

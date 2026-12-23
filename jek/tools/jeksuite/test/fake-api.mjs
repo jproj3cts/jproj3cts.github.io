@@ -30,6 +30,8 @@ export function fakeData() {
 }
 export async function route(page, opts = {}) {
   const D = fakeData(), calls = [], binned = [];
+  // a free account: the workspace without a plan, and nothing in it
+  if (opts.free) { D.me.workspaces = [{ id: WS, kind: 'personal', name: 'Jo', role: 'owner', active: false, plan: null }]; D.folders[WS] = []; D.benches[WS] = []; }
   // the experimental features switched on (JEKion shown to a signed-in account), unless asked not to (exp: false)
   if (opts.exp !== false) await page.addInitScript(() => { try { if (localStorage.getItem('jek-raytracer-experimental') === null) localStorage.setItem('jek-raytracer-experimental', '1'); } catch (err) { /* none */ } });
   const corsOf = req => ({ 'Access-Control-Allow-Origin': req.headers().origin || '*', 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, If-Match', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE' });
@@ -50,7 +52,7 @@ export async function route(page, opts = {}) {
       const tool = u.searchParams.get('tool');
       let list = q ? all.filter(b => b.name.toLowerCase().includes(q.toLowerCase())) : u.searchParams.has('folder') ? all.filter(b => (b.folder_id || '') === folder) : all;
       if (tool) list = list.filter(b => b.tool === tool);
-      return j({ benches: list, role: mm[1] === TEAM ? 'owner' : 'owner', active: true, usage: { bytes: 43500, quota: 1073741824 } });
+      return j({ benches: list, role: mm[1] === TEAM ? 'owner' : 'owner', active: !opts.free, usage: { bytes: 43500, quota: 1073741824 } });
     }
     if (mm && m === 'POST') { const b = JSON.parse(req.postData()); return j({ id: 'bnew', name: b.name, workspace_id: mm[1], version: 1, tool: JSON.parse(b.content).format }); }
     // files: uploaded (the name in the query), uploaded again over, read
@@ -61,6 +63,9 @@ export async function route(page, opts = {}) {
     if (mm) { const stl = new Uint8Array(184); new DataView(stl.buffer).setUint32(80, 2, true); return r.fulfill({ status: 200, contentType: 'model/stl', headers: Object.assign({ ETag: '"2"', 'Access-Control-Expose-Headers': 'ETag' }, cors), body: Buffer.from(stl) }); }
     mm = p.match(/^\/v1\/benches\/(\w+)\/versions$/);
     if (mm) { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); return j({ bench: b, versions: [{ version: b.version, created_at: b.updated_at, size_bytes: b.size_bytes }, { version: b.version - 1, created_at: b.updated_at - 6e5, size_bytes: b.size_bytes }], forks: [], forked_from: null }); }
+    // an older version put back: the head's picture stays the old one, as the API leaves it
+    mm = p.match(/^\/v1\/benches\/(\w+)\/versions\/(\d+)\/restore$/);
+    if (mm) { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); b.version++; return j(b); }
     // what the file system changes: a bench moved, renamed or binned, a folder made, renamed or moved
     mm = p.match(/^\/v1\/benches\/(\w+)$/);
     if (mm && (m === 'PATCH' || m === 'DELETE')) {
@@ -81,5 +86,6 @@ export async function route(page, opts = {}) {
   });
   // the apps the hub opens: kept, not opened
   await page.addInitScript(() => { window.__opened = []; window.open = (url, name) => { window.__opened.push([url, name]); return { focus() {} }; }; });
+  calls.data = D;
   return calls;
 }

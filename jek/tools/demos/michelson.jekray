@@ -123,7 +123,7 @@
       "y": 0,
       "angle": 0,
       "length": 20,
-      "absorb": true,
+      "absorb": false,
       "R": null,
       "binWidth": 0,
       "binInterp": true,

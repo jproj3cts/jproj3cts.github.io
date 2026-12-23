@@ -26,7 +26,7 @@ with $$A$$ the amplitude and $$D$$ the delay, in waves. The variables are:
 - $$r = \sqrt{x^2 + y^2}$$ and $$\theta = \operatorname{atan2}(y, x)$$;
 - $$\lambda$$: the light's wavelength, in mm.
 
-A mask that is round about the beam keeps the field round. Anything else makes it a 2D field.
+A mask whose formulas use only $$r$$ and $$\lambda$$, met at its middle, keeps the field round. One that uses $$x$$, $$y$$ or $$\theta$$ makes it a 2D field, even where the pattern it draws is round.
 
 ### What it does to rays
 
@@ -37,6 +37,10 @@ $$
 $$
 
 So a phase lens focuses rays, and a grating's slope steers them. The Gaussian beam's pilot takes the lens the delay's curvature makes, in the plane and out of it. A jump in the delay, a binary grating's step, has no slope and bends nothing. A jump of whole waves, a blazed grating's or a kinoform's reset, is no jump at all.
+
+### What it does to a Gaussian beam
+
+A Gaussian beam keeps the share of its power the mask lets through, the mean of $$A^2$$ over the beam's irradiance on it, as an iris cuts it to the light in its hole. What lands beyond is the beam with the mask's amplitude carried along it as a shadow, up to the next part that bends or focuses it: a mask and a [stop](/jek/docs/jekray/free-space/stop/) of one shape give the same light. A Gaussian beam does not diffract from the mask's detail. The diffracted field does, and a screen the light reaches says so.
 
 ### Formulas
 
@@ -76,7 +80,7 @@ An **ideal lens** of focal length $$f$$ has the delay of a perfect converging sp
 
 ### Sampling
 
-Where the formula jumps inside a grid sample, the sample takes the mean transmission over its footprint, amplitude and phase alike, not the value at its centre. A hard edge is then anti-aliased, as a stop's edge is. A crease, where the delay's slope jumps and the delay does not, is carried by the sample's centre as any smooth phase is. A mask whose detail is finer than about four samples is flagged rather than quietly smoothed: raise the source's grid (`popN`) to resolve it.
+Where the formula jumps inside a grid sample, the sample takes the mean transmission over its footprint, amplitude and phase alike, not the value at its centre. A hard edge is then anti-aliased, as a stop's edge is. Where a mask is dark beyond its openings (a slit, a square hole), the grid behind it closes in on them, so a slit narrower than a sample of the light arriving is still a slit of its own width. A crease, where the delay's slope jumps and the delay does not, is carried by the sample's centre as any smooth phase is. A mask whose detail is finer than about four samples is flagged rather than quietly smoothed: raise the source's grid (`popN`) to resolve it.
 
 ## Settings
 

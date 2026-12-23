@@ -16,6 +16,22 @@ export async function check(pw, base, shots) {
   };
   const figures = p => p.evaluate(() => document.getElementById('filmFigures').innerText);
   try {
+    // a number typed and entered, in a browser that reports a box's change as the box is taken off the page (Chrome 141 does)
+    {
+      const { p, errs } = await page('');
+      await p.evaluate(() => {
+        const was = Element.prototype.replaceChildren;
+        Element.prototype.replaceChildren = function (...a) {
+          const f = document.activeElement, kid = f && f.matches('input.rt-lnum') && [...this.children].find(c => c.contains(f));
+          if (kid) { f.dispatchEvent(new Event('change')); if (kid.parentNode !== this) throw new Error('The node to be removed is no longer a child of this node.'); }
+          return was.apply(this, a);
+        };
+      });
+      const f = p.getByLabel('Layer 1 thickness (nm)').first(); await f.fill('51'); await f.press('Enter'); await p.waitForTimeout(1500);
+      const st = await p.evaluate(() => ({ d: window.JEKfilm.film().layers[0].d, kept: ((JSON.parse(localStorage.getItem('jek-film-v1') || '{}').layers || [])[0] || {}).d }));
+      ok('A number typed and entered is kept, whenever the browser reports its change', st.d === 51 && st.kept === 51 && !errs.length, JSON.stringify({ st, errs }));
+      await p.close();
+    }
     // the designer alone: a new coating, the optimiser and undo, a preset, the targets, the curves as CSV
     {
       const { p, errs } = await page('?test');
@@ -32,6 +48,14 @@ export async function check(pw, base, shots) {
       if (nd.n > 3) { await p.click('#btnUndo'); await p.waitForTimeout(100); }
       const undone = await p.evaluate(() => window.JEKfilm.film().layers.map(L => L.d));
       ok('A preset, then Optimise thicknesses: the merit falls; Undo puts the thicknesses back', before === 3 && /^Merit .* to .* in \d+ tries$/.test(opt.toast) && JSON.stringify(opt.d) !== JSON.stringify(undone) && undone.length === 3, JSON.stringify([opt, undone]));
+      // the properties, for every kind of coating: inside their panel, their units too
+      const outside = [];
+      for (const t of await p.$$eval('select[aria-label="What the coating is for"] option', o => o.map(x => x.value))) {
+        await p.selectOption('select[aria-label="What the coating is for"]', t);
+        const over = await p.evaluate(() => { const T = document.querySelector('.film-props'), q = T.parentElement; return T.getBoundingClientRect().right - (q.getBoundingClientRect().right - parseFloat(getComputedStyle(q).paddingRight)); });
+        if (over > 0.5) outside.push(t + ' by ' + over.toFixed(1) + ' px');
+      }
+      ok('The Design panel’s properties, units and all, stay inside its border', !outside.length, outside.join(', '));
       await p.selectOption('select[aria-label="What the coating is for"]', 'edge');
       const edge = await p.evaluate(() => ({ turns: !!document.querySelector('input[aria-label="Edge wavelength (nm)"]'), passes: !!document.querySelector('select[aria-label="Which side passes"]') }));
       await p.click('#tabTolerance'); await p.waitForTimeout(100);
@@ -68,7 +92,7 @@ export async function check(pw, base, shots) {
         && qs.T.head.startsWith('Angle|T mean') && qs.A.head.startsWith('Angle|A mean') && qs.T.on === 'T' && qs.R.on === 'R' && Math.abs(qs.R.mean + qs.T.mean + qs.A.mean - 100) < 0.01, JSON.stringify(qs));
       // Share at the top right, as the other apps have it, and in File; on a narrow screen only File's (as JEKray), and File keeps its examples
       const shareSeen = await p.evaluate(() => ({ bar: getComputedStyle(document.getElementById('btnShare')).display, menu: !!document.getElementById('btnShareMenu'), right: document.getElementById('btnShare').getBoundingClientRect().left > innerWidth / 2 }));
-      ok('Share: a button at the top right and File › Copy a share link…', shareSeen.bar !== 'none' && shareSeen.menu && shareSeen.right, JSON.stringify(shareSeen));
+      ok('Share: a button at the top right and File › Share a link…', shareSeen.bar !== 'none' && shareSeen.menu && shareSeen.right, JSON.stringify(shareSeen));
       ok('The field in the stack is not on the Design tab', !(await p.evaluate(() => !!document.getElementById('filmField'))));
       ok('A dichroic edge asks where it turns and which side passes', edge.turns && edge.passes, JSON.stringify(edge));
       await p.selectOption('select[aria-label="How the angles are judged"]', 'band'); await p.waitForTimeout(100);
@@ -108,7 +132,7 @@ export async function check(pw, base, shots) {
       const wide = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.getElementById('filmBody').scrollWidth <= document.getElementById('filmBody').clientWidth + 1);
       ok('At phone width: nothing wider than the screen', wide, 'scrolls sideways');
       const narrowFile = await p.evaluate(() => ['btnFilmExamples', 'btnShareMenu'].map(id => getComputedStyle(document.getElementById(id)).display));
-      ok('At phone width File still has Open an example… and Copy a share link…', narrowFile.every(d => d !== 'none'), JSON.stringify(narrowFile));
+      ok('At phone width File still has Open an example… and Share a link…', narrowFile.every(d => d !== 'none'), JSON.stringify(narrowFile));
       if (shots) await p.screenshot({ path: shots + '/jekfilm-phone.png', fullPage: true });
       // a coating through a link (no accounts here: the coating in the link itself) and back
       const link = await p.evaluate(async () => { const before = JSON.stringify(window.JEKfilm.film()); const h = await window.JEKfilm.shareHash(); window.JEKfilm.load({ format: 'jekfilm', version: 1, name: 'Other', layers: [] }); await window.JEKfilm.openHash(h); return { kind: h[0], same: JSON.stringify(window.JEKfilm.film()) === before, len: h.length }; });
@@ -124,8 +148,8 @@ export async function check(pw, base, shots) {
       ok('Signed out: Save as .jekfilm and Export the curves marked Free account; Optimise and Save to cloud marked Pro', marks.opt && marks.save && marks.csv && marks.cloud, JSON.stringify(marks));
       const d0 = await p.evaluate(() => window.JEKfilm.film().layers[0].d);
       await p.click('#filmOptimise'); await p.waitForTimeout(200);
-      const so = await p.evaluate(() => ({ open: !!document.querySelector('#filmSignIn[open]'), h: (document.querySelector('#filmSignIn h2') || {}).textContent, d: window.JEKfilm.film().layers[0].d }));
-      ok('Signed out: Optimise asks to sign in for JEKrayPro, and changes nothing', so.open && so.h === 'Sign in first' && so.d === d0, JSON.stringify(so));
+      const so = await p.evaluate(() => ({ open: !!document.querySelector('#filmSignIn[open]'), h: (document.querySelector('#filmSignIn h2') || {}).textContent, text: (document.querySelector('#filmSignIn') || {}).textContent, d: window.JEKfilm.film().layers[0].d }));
+      ok('Signed out: Optimise asks to sign in for JEKrayPro, and changes nothing', so.open && so.h === 'This needs JEKrayPro' && /free account does not include it/.test(so.text) && so.d === d0, JSON.stringify(so));
       await p.keyboard.press('Escape');
       await p.click('#btnFile'); await p.click('#btnExportCsv'); await p.waitForTimeout(200);
       ok('Signed out: Export the curves asks for a free account', await p.evaluate(() => (document.querySelector('#filmSignIn[open] h2') || {}).textContent === 'Exporting needs a free account'), 'no prompt');
@@ -144,7 +168,7 @@ export async function check(pw, base, shots) {
       await p.keyboard.press('Escape');
       await p.click('#btnFile'); await p.click('#btnCloudSave'); await p.waitForTimeout(300);
       const s = await p.evaluate(() => ({ h: (document.querySelector('#filmSignIn[open] h2') || {}).textContent, plans: !!document.querySelector('#filmSignIn[open] .rt-btn.primary') }));
-      ok('A free account: Save to cloud says JEKrayPro is needed, with the plans', s.h === 'JEKrayPro is needed' && s.plans, JSON.stringify(s));
+      ok('A free account: Save to cloud says JEKrayPro is needed, with the plans', s.h === 'This needs JEKrayPro' && s.plans, JSON.stringify(s));
       ok('A free account: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }
@@ -161,11 +185,12 @@ export async function check(pw, base, shots) {
       ok('Edited, then Ctrl+S: saved to the cloud as a version, with three layers', dirty === 'In the cloud, not saved yet' && put && put.checkpoint && JSON.parse(put.content).layers.length === 3 && saved.version === 4 && !saved.dirty, JSON.stringify([dirty, put && put.checkpoint, saved]));
       ok('Its picture sent for JEKsuite', api.calls.includes('PUT /v1/benches/c1/thumb'), api.calls.join(' '));
       // a newer version saved elsewhere: the person chooses
-      api.benches.c1.version = 9;
+      api.benches.c1.version = 9; api.benches.c1.content = JSON.stringify(Object.assign(JSON.parse(api.benches.c1.content), { layers: [{ n: 1.38, d: 111 }] }));
       await p.click('#filmAddLayer'); await p.keyboard.press('Control+s'); await p.waitForTimeout(400);
       ok('Saved elsewhere since: asked which to keep', await p.evaluate(() => !!document.querySelector('#filmConflict[open]')), 'no dialog');
-      await p.evaluate(() => [...document.querySelectorAll('#filmConflict button')].find(x => x.textContent === 'Keep mine').click()); await p.waitForTimeout(400);
-      ok('Keep mine: saved over theirs', await p.evaluate(() => window.JEKfilm.link().version) === 10, 'version ' + await p.evaluate(() => window.JEKfilm.link().version));
+      await p.evaluate(() => [...document.querySelectorAll('#filmConflict button')].find(x => x.textContent === 'Save mine over it').click()); await p.waitForTimeout(400);
+      const keptThere = Object.values(api.benches.c1.kept || {}).some(k => JSON.parse(k.content).layers[0].d === 111 && /another tab/.test(k.label || ''));
+      ok('Saved over it: the other is in the history first, under its label, and this one on top', keptThere && await p.evaluate(() => window.JEKfilm.link().version) === 11, 'version ' + await p.evaluate(() => window.JEKfilm.link().version));
       // a new coating, saved into a folder
       await p.click('#btnFile'); await p.click('#btnNew'); await p.waitForTimeout(100);
       await p.click('#btnFile'); await p.click('#btnCloudSave');
@@ -183,8 +208,11 @@ export async function check(pw, base, shots) {
       // a short link: made with JEKrayPro (/f/<id>), and opened by anyone (#s=<id>) as a copy linked to nothing
       await p.click('#btnShare');
       await p.waitForSelector('#filmShare[open]', { timeout: 3000 }).catch(() => {});
+      const opened = await p.evaluate(() => [!!document.getElementById('filmShareUrl'), !!document.getElementById('filmShareMake')]), sentYet = api.bodies.some(b => b.data);
+      ok('Opening Share makes no link', !opened[0] && opened[1] && !sentYet, JSON.stringify([opened, sentYet]));
+      await p.click('#filmShareMake'); await p.waitForSelector('#filmShareUrl', { timeout: 3000 }).catch(() => {});
       const url = await p.evaluate(() => (document.getElementById('filmShareUrl') || {}).value), posted = api.bodies.slice(-1)[0];
-      ok('Copy a share link…: a short link on /f/, holding the coating', /\/f\/ABCDEFGHJK$/.test(url || '') && posted && posted.data[0] === 'f' && posted.name === 'AR 1064', JSON.stringify([url, posted && posted.name]));
+      ok('Make a link: a short link on /f/, holding the coating', /\/f\/ABCDEFGHJK$/.test(url || '') && posted && posted.data[0] === 'f' && posted.name === 'AR 1064', JSON.stringify([url, posted && posted.name]));
       ok('JEKrayPro: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }
@@ -223,7 +251,7 @@ export async function check(pw, base, shots) {
       await p.waitForSelector('#filmFor:not([hidden])', { timeout: 8000 }).catch(() => {});
       await p.evaluate(() => { window.__said = []; const ch = new BroadcastChannel('jek-film'); ch.onmessage = e => window.__said.push(e.data); });
       const s = await p.evaluate(() => ({ f: window.JEKfilm.film(), bar: document.getElementById('filmFor').textContent, hash: location.hash }));
-      ok('#design=… from a JEKray face: the face’s glass, wavelength and stack, and a line saying which face it is for', s.f.spec.sub.glass === 'Fused silica' && s.f.spec.design === 1064 && s.f.layers.length === 1 && /For JEKray: Window, surface 1/.test(s.bar) && !s.hash, JSON.stringify(s));
+      ok('#design=… from a JEKray face: the face’s glass, wavelength and stack, and a line saying which face it is for', s.f.spec.sub.glass === 'Fused silica' && s.f.spec.design === 1064 && s.f.layers.length === 1 && /For JEKray: Window, surface 1/.test(s.bar) && /save it to the cloud/.test(s.bar) && /Put it on the face/.test(s.bar) && !s.hash, JSON.stringify(s));
       await p.click('#btnFile'); await p.click('#btnCloudSave');
       await p.waitForSelector('#filmCloudNew[open]', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(400);
       const place = await p.evaluate(() => [document.getElementById('filmCloudWhere').value, document.getElementById('filmCloudFolder').value]);
@@ -234,6 +262,20 @@ export async function check(pw, base, shots) {
         && said.length === 1 && said[0].face === 'fabc123' && said[0].id === 'cnew' && gone, JSON.stringify([place, said]));
       ok('From a JEKray face: no page errors', !errs.length, errs.join(' | '));
       await p.close();
+      const free = await page(hash, { signedIn: true });
+      await free.p.waitForSelector('#filmFor:not([hidden])', { timeout: 8000 }).catch(() => {}); await free.p.waitForTimeout(600);
+      const fb = await free.p.evaluate(() => document.getElementById('filmFor').textContent);
+      ok('From a JEKray face on a free account: the line gives the way through a .coat file, and says the cloud is JEKrayPro’s', /Save as \.coat/.test(fb) && /A coating from a file/.test(fb) && /With JEKrayPro/.test(fb) && !/Save it to the cloud/.test(fb), fb);
+      // Put it on the face: nobody answers, then a page that has the face takes it, on a free account
+      const put = async answer => {
+        await free.p.evaluate(ans => { window.__got = []; if (window.__ch) window.__ch.close(); const ch = window.__ch = new BroadcastChannel('jek-film'); ch.onmessage = e => { window.__got.push(e.data); if (ans !== null && e.data.coat) ch.postMessage({ put: e.data.put, ok: ans }); }; }, answer);
+        await free.p.click('#filmPut'); await free.p.waitForTimeout(answer === null ? 2900 : 400);
+        return free.p.evaluate(() => ({ got: window.__got, toast: document.getElementById('filmToast').textContent, bar: !document.getElementById('filmFor').hidden }));
+      };
+      const none = await put(null), yes = await put(true), no = await put(false);
+      ok('Put it on the face, on a free account: the coating sent to its face by the pages’ channel, and the line kept to put it on again', yes.got.length === 1 && yes.got[0].face === 'fabc123' && yes.got[0].coat.format === 'jekfilm' && yes.got[0].coat.layers.length === 1 && /On Window, surface 1 in JEKray/.test(yes.toast) && yes.bar, JSON.stringify(yes));
+      ok('With no bench open, or the face gone, it says so and gives the .coat file', /No bench with that face is open/.test(none.toast) && /Save as \.coat/.test(none.toast) && /no longer on the bench/.test(no.toast), JSON.stringify([none.toast, no.toast]));
+      await free.p.close();
     }
     // a short link opened signed out: the coating, a copy linked to nothing
     {

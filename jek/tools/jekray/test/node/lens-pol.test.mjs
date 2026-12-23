@@ -1,7 +1,7 @@
 /* Polarisation through a lens design, against closed forms: a bare face passes 1 - R by Fresnel, s and p alike square
    on; at Brewster's angle p passes whole and s 1 - Rs, the diattenuation between them; a quarter-wave MgF2 layer
    passes 1 - ((ns - nc²)/(ns + nc²))²; every face passes what it does not reflect, s and p, bare or coated, at any
-   angle; a glass that absorbs takes exp(-α L); a stack at a slant gives the retardance and diattenuation its own s
+   angle; a glass that absorbs takes exp(-α L), N-BK7 by its maker's transmission table; a stack at a slant gives the retardance and diattenuation its own s
    and p amplitudes have; and a round lens, on its axis, unpolarised, passes the same at each pupil point as its turn
    by 90° does. */
 import { test } from 'node:test';
@@ -73,13 +73,13 @@ test('a round lens on its axis, unpolarised: the same at each pupil point as at 
   let worst = 0;
   for (let j = 0; j < 21; j++) for (let i = 0; i < 21; i++) { const a = at(i, j), b = at(20 - j, i); if (a && b) worst = Math.max(worst, Math.abs(a.T - b.T), Math.abs(a.D - b.D), Math.abs(a.ret - b.ret)); }
   assert.ok(worst < 1e-9, 'worst ' + worst);
-  // the middle passes as the two faces square on do; the edge, slanted more, differently
-  const mid = at(10, 10), edge = at(10, 0), Tmid = (1 - C.coatR(coats[1], 1, 1.5168, 587.56)) * (1 - ((1.5168 - 1) / 2.5168) ** 2);
+  // the middle passes as the two faces square on do, and 5 mm of N-BK7 (0.995 at 580 nm in Schott's 25 mm); the edge, slanted more, differently
+  const mid = at(10, 10), edge = at(10, 0), Tmid = (1 - C.coatR(coats[1], 1, 1.5168, 587.56)) * (1 - ((1.5168 - 1) / 2.5168) ** 2) * 0.995 ** (5 / 25);
   assert.ok(Math.abs(mid.T - Tmid) < 2e-4 && mid.D < 1e-9 && edge.D > 1e-4, `${mid.T} against ${Tmid}, D ${mid.D}, ${edge.D}`);
 });
 
 test('faces that reflect nothing: a meridional ray’s matrix the identity, a skew ray’s a pure rotation (skew aberration)', () => {
-  const P = { surfaces: [surf(null, { stop: true, semi: 6 }), surf(40), surf(-60)], gaps: [2, 5], materials: [{ glass: 'AIR' }, { glass: 'N-BK7' }], stopIndex: 0 };
+  const P = { surfaces: [surf(null, { stop: true, semi: 6 }), surf(40), surf(-60)], gaps: [2, 5], materials: [{ glass: 'AIR' }, glass(1.5168)], stopIndex: 0 };
   P.image = E.lensSystem(P, 587.56).par.bfl;
   const A = sys(P, [0, 10], 587.56, 12), none = { mode: 'custom', R: 0 };
   for (const [px, py] of [[0, 0], [0, 0.9], [0, -0.9], [0.9, 0], [0.6, 0.6], [-0.5, 0.7]]) {

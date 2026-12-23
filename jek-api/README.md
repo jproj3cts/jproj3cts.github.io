@@ -193,6 +193,24 @@ smaller one stays in `head_json`. A save drops the head it replaced; the bin's p
 account drop what is left. Turning it on: `npm run migrate:remote` (0024), then `npm run deploy`, then the pages. No new
 secret. The migration must come first: the API writes `head_key`.
 
+## Saving over, a lease a tab, names and pictures (migration 0025)
+
+- `PUT /v1/benches/:b` takes `over: true`: the save goes over a version newer than the one in `If-Match`, and that
+  version is put into the history first, whoever saved it, in the same request (`kept` in the answer is its number).
+  `keep: true` keeps the version replaced though it was seen. Without either, a newer version refuses the save (409),
+  as before.
+- A lease is renewed and let go of by each tab (`tab` in `POST …/lease`, `?tab=` in `DELETE …/lease`; table
+  `bench_tabs`), and ends with the person's last one. A page that names no tab is one tab, `''`. The answer has the
+  bench's `name` with its `version`, and `keeps: true`, which tells a page that it may send `over` and `keep`.
+- Renaming, forking and restoring write the bench's name into its content (`named`). Renaming does not make a version.
+- Restoring drops the picture, which was of what it replaced: the app sends one with its next save.
+
+Turning it on: `npm run migrate:remote` (0025_bench_tabs.sql), then `npm run deploy`. No new secret. The migration must
+come first: a lease is refused without the table. The pages can go out before or after: with an API from before, a page
+keeps the version it goes over in two saves of its own (`saveOver` in `jek/tools/jekray/src/io/cloud-save.js`), and a
+page from before asks this API for none of it (`test/saving-over.test.js`; the pages against either API in
+`jek/tools/jekray/test/cloud-conflict.mjs`, with `--new-api` for this one).
+
 ## Working on it
 
 ```sh

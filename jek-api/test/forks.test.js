@@ -14,7 +14,7 @@ async function pro(name) {
 async function make(s, name, extra = {}) {
   return (await json(await send(`/v1/workspaces/${s.workspaceId}/benches`, 'POST', s.token, { name, content: bench(name), ...extra }))).body;
 }
-const put = (s, id, version, name) => send(`/v1/benches/${id}`, 'PUT', s.token, { content: bench(name), checkpoint: true }, { 'If-Match': `"${version}"` });
+const put = (s, id, version, name) => send(`/v1/benches/${id}`, 'PUT', s.token, { content: bench(name, { notes: name }), checkpoint: true }, { 'If-Match': `"${version}"` });
 const fork = async (s, id, body = {}) => json(await send(`/v1/benches/${id}/fork`, 'POST', s.token, body));
 const content = async (s, id) => (await json(await call(`/v1/benches/${id}`, { token: s.token }))).body;
 const history = async (s, id) => (await json(await call(`/v1/benches/${id}/versions`, { token: s.token }))).body;
@@ -31,13 +31,13 @@ describe('forks', () => {
     expect(r.body).toMatchObject({ name: 'Michelson (fork)', version: 1, folder_id: f.id, forked_from: { id: b.id, version: 2, name: 'Michelson' } });
     expect(r.body.thumb).toMatch(/^\/v1\/benches\/[0-9a-f]{32}\/thumb\?k=/);
     expect((await call(r.body.thumb, { token: s.token })).status).toBe(200);
-    expect((await content(s, r.body.id)).content).toBe(bench('Michelson v2'));
+    expect((await content(s, r.body.id)).content).toBe(bench('Michelson (fork)', { notes: 'Michelson v2' }));     // (its own name in it)
     const h = await history(s, r.body.id);
     expect(h.forked_from).toEqual({ id: b.id, version: 2, name: 'Michelson' });
     expect(h.bench).toMatchObject({ id: r.body.id, name: 'Michelson (fork)', version: 1, thumb: r.body.thumb });
     expect(h.versions).toMatchObject([{ version: 1, label: 'Forked from “Michelson”, version 2' }]);
     // the original is untouched, and lists its fork
-    expect(await content(s, b.id)).toMatchObject({ version: 2, content: bench('Michelson v2'), forked_from: null });
+    expect(await content(s, b.id)).toMatchObject({ version: 2, content: bench('Michelson v2', { notes: 'Michelson v2' }), forked_from: null });
     expect((await history(s, b.id)).forks).toMatchObject([{ id: r.body.id, name: 'Michelson (fork)', version: 2 }]);
   });
 
@@ -47,7 +47,7 @@ describe('forks', () => {
     await put(s, b.id, 1, 'Cavity v2');
     const r = await fork(s, b.id, { version: 1, name: 'Cavity, other mirror', folder_id: null });
     expect(r.body).toMatchObject({ name: 'Cavity, other mirror', folder_id: null, thumb: null, forked_from: { id: b.id, version: 1 } });
-    expect((await content(s, r.body.id)).content).toBe(bench('Cavity'));
+    expect((await content(s, r.body.id)).content).toBe(bench('Cavity, other mirror'));
     // a fork of a fork names its own parent
     const r2 = await fork(s, r.body.id);
     expect(r2.body.forked_from).toEqual({ id: r.body.id, version: 1, name: 'Cavity, other mirror' });

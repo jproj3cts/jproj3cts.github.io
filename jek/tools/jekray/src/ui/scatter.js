@@ -223,6 +223,12 @@ export function scatterAhead(elId, proj, sets, trace) {
   if (TEST_MODE || SCW.failed || !WORKERS_OK || !scatWorker()) return null;
   return new Promise((resolve, reject) => { SCW.queue.push({ kind: 'scatter', elId, key: null, proj, sets, trace, gen: stepStore.gen, resolve, reject }); scatPump(); });
 }
+/* a study's step (core/study.js): the bench as it is now, solved on the worker and kept by its key, ahead of what the
+   page asks for (it is waited for) */
+export function scatterAsk(el) {
+  if (TEST_MODE || SCW.failed || !WORKERS_OK || !scatWorker()) return null;
+  return new Promise((resolve, reject) => { SCW.queue.unshift({ kind: 'scatter', elId: el.id, key: null, proj: fwProject(), sets: null, gen: -1, resolve, reject }); scatPump(); }).then(o => (o && o.S ? true : undefined));
+}
 /* A sweep's steps solved ahead for every Particle part whose light is on, one after another on the scattering worker
    (beside the field's workers), each answer kept by its key (engines/scatter.js scatKept) so that each step, played,
    finds its own. valueAt(el, path, i) the step's value, as the sweep will set it; live() false once the sweep is gone;
@@ -409,6 +415,10 @@ const CAV_WHY = {
   noimage: 'the cavity is degenerate, but its mirrors do not bring the particle\u2019s light back to a focus on it within six reflections: not solved here.',
   parts: 'one of the cavity\u2019s mirrors is not a mirror part, or is tipped or rolled: its returns are not traced here.',
 };
+/* the beams at a particle and how they add, for its Trap and Scattering tabs: { beams, launches, lasers } */
+export const beamsSaid = q => q.beams < 2 ? 'one beam' : q.beams + ' beams, ' + (q.launches < q.beams ? 'interfering'
+  : q.lasers === 1 ? 'the s and p halves of one unpolarised source, which add as powers'
+  : q.lasers < q.launches ? 'from ' + q.lasers + ' lasers, an unpolarised one\u2019s s and p halves counted apart' : 'from separate lasers');
 /* the readout's rows for an answer */
 function scatterRows(el, S) {
   const rows = [], D = S.dda;
@@ -423,7 +433,7 @@ function scatterRows(el, S) {
   const oor = !METAL_NAMES[S.mat] && outOfRange({ glass: S.mat }, S.nm);
   if (oor) rows.push(['Outside its range', S.nm + ' nm is outside ' + S.mat + '\u2019s range: its formula is fitted over ' + rangeWords(oor) + ', so its index here is extrapolated']);
   const I = S.I0, It = I >= 1e7 ? scatSig(I / 1e7, 4) + ' kW/cm²' : scatSig(I / 1e4, 4) + ' W/cm²';
-  rows.push(['Light', (S.beams > 1 ? S.beams + ' beams' + (S.launches < S.beams ? ', interfering' : ', from separate lasers') : 'one beam') + ' at ' + S.nm + ' nm, ' +
+  rows.push(['Light', beamsSaid(S) + ' at ' + S.nm + ' nm, ' +
     (S.pupils ? 'the tight focus as ' + S.waves + ' plane waves' : 'taken as a plane wave where the particle is') + '; ' + It + ' at the particle']);
   rows.push(['Cross-sections', 'scattering ' + scatArea(S.Csca) + ', extinction ' + scatArea(S.Cext) + ', absorption ' + (Math.abs(S.Cabs) < 1e-6 * Math.abs(S.Cext) ? 'none' : scatArea(S.Cabs)) +
     (S.model === 'mie' && S.shape === 'sphere' ? '' : ' (a plane wave along the beam, polarised as the light at the particle)')]);

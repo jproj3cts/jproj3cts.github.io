@@ -5,12 +5,12 @@ import { selected } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { frame, toLocal } from '../core/mask.js';
 import {
-  H, W, canvas, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, baseHandlePos, handleEl, handlePos, moveGrip, portAt,
-  halfSize, removeFibre, requestRender, squareCornerTake, squareMove, squareTake, squareTidy, selFibre, selFibreId, selection, setSelFibreId, setSelection, setSquareMode, squareOn, sx, sy, wx,
+  H, W, canvas, setHoverPort, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, baseHandlePos, handleEl, handlePos, moveGrip, portAt,
+  halfSize, inSolid, removeFibre, requestRender, squareCornerTake, squareMove, squareTake, squareTidy, selFibre, selFibreId, selection, setSelFibreId, setSelection, setSquareMode, squareOn, sx, sy, wx,
   wy
 } from './render.js';
 import {
-  DRAW_DRAGS, alignBox, alignShown, drawDblClick, drawDown, drawKey, drawMove, drawTool, drawUp,
+  DRAW_DRAGS, alignBox, alignShown, drawDblClick, drawDown, drawKey, drawMove, drawTool, drawToolsShown, drawUp,
   finishPen, groupEls, groupOf, labelAt, partsLocked, penDraft, scaleDrawing, scaleGrips, setPenCursor,
   setPenEnded, setXformMode, snap15, ungroupEls, xformMode
 } from './drawings.js';
@@ -23,18 +23,22 @@ import { ELEC } from '../engines/elec.js';
 import { hitSurface } from './parts/hits.js';
 import { PART_UI } from './parts/registry.js';
 import { renderPanel, syncPanel } from './panel.js';
-import {
+import { fitView,
   changed, duplicateSel, hideCtxMenu, measureDown, measureDraft, measureMode, measureMove, measureUp,
-  moveEls, panView, removeEl, removeEls, rotateEls, saveFile, setMeasure, setMeasureDraft, toast,
+  moveEls, panView, removeEl, removeEls, rotateEls, setMeasure, setMeasureDraft, toast,
   typingIn, zoomToSelection
 } from './actions.js';
+import { saveBench } from '../io/cloud.js';
 import { checkpoint, redo, undo } from './tabs.js';
 import { palette } from './experimental.js';
 import { setPalette } from './rail.js';
 import { scheduleSave } from '../io/autosave.js';
 import { fwPump, midDrag } from '../page/workers.js';
 import { asmOf } from '../core/assembly.js';
+import { MOVES, sweepsGiveWay } from './sweeps.js';
+import { beamHover } from './beam-hover.js';
 import { openDesign } from '../io/designs.js';
+import { V3D } from './view3d.js';
 
 /* ==========================================================================
    Hit testing and pointer interaction
@@ -55,6 +59,8 @@ export function hitTest(px, py) {
     const U = PART_UI[el.type];
     if ((U ? U.hit : hitSurface)(el, lx, ly, tol)) return el;
   }
+  // failing that, the body it is drawn with: a screen's, a stop's or a holder's depth behind its face
+  for (const el of els) if (inSolid(el, ...toLocal(frame(el), x, y))) return el;
   return null;
 }
 
@@ -82,16 +88,18 @@ export const RIGHT = { on: false, moved: false, menu: null, panned: 0 };
    beam's line, once within a few pixels of it; a faint line shows what it has lined up with. Shift (no snapping)
    turns them off. guides: what render draws, as lines on the bench (mm), while the drag lasts */
 export let guides = null;
-function alignDrag(el, nx, ny, skip, e) {
+function alignDrag(el, nx, ny, skip, e, dX, dY) {
   guides = null;
   if (e && e.shiftKey) return [nx, ny];
-  const tol = 6 / V().scale;
+  const tol = 6 / V().scale, still = 3 / V().scale;
+  // (never back against the drag: a hand going straight up is off by a pixel or two across, which is no drag)
+  const back = (d, to) => Math.abs(d) > still && to * d < 0 && Math.abs(to) > 1e-9;
   let gx = null, gy = null, bx = tol, by = tol;
   for (const o of project.elements) {
     if (skip.has(o.id) || !onTab(o) || o.type === 'draw') continue;
     const ax = Math.abs(o.x - nx), ay = Math.abs(o.y - ny);
-    if (ax < bx) { bx = ax; gx = o; }
-    if (ay < by) { by = ay; gy = o; }
+    if (ax < bx && !back(dX, o.x - drag.x0)) { bx = ax; gx = o; }
+    if (ay < by && !back(dY, o.y - drag.y0)) { by = ay; gy = o; }
   }
   const G = [];
   if (gx) { nx = gx.x; G.push([nx, Math.min(ny, gx.y) - 15, nx, Math.max(ny, gx.y) + 15]); }
@@ -105,23 +113,46 @@ function alignDrag(el, nx, ny, skip, e) {
       const t = (nx - b.x0) * b.dx + (ny - b.y0) * b.dy;
       if (t < 0 || t > b.len) continue;
       const d = Math.abs((nx - b.x0) * b.dy - (ny - b.y0) * b.dx);
-      if (d < bd) { bd = d; best = { b, t }; }
+      if (d < bd && !back(Math.hypot(dX, dY), ((b.x0 + b.dx * t - drag.x0) * dX + (b.y0 + b.dy * t - drag.y0) * dY) / (Math.hypot(dX, dY) || 1))) { bd = d; best = { b, t }; }
     }
     if (best) { const { b, t } = best; nx = b.x0 + b.dx * t; ny = b.y0 + b.dy * t; G.push([b.x0, b.y0, b.x0 + b.dx * Math.min(b.len, t + 40), b.y0 + b.dy * Math.min(b.len, t + 40)]); }
   }
   if (G.length) guides = G;
   return [nx, ny];
 }
+/* while a part is dragged and the step it keeps to can be felt (3 px on the screen or more), the bench says the step and
+   what frees it; the Draw palette's own hint has that line the rest of the time */
+function dragHint(e) {
+  const n = document.getElementById('drawHint'), st = snapStep();
+  if (!e || !st || st * V().scale < 3) { drawToolsShown(); return; }
+  n.textContent = e.shiftKey ? 'Moving freely' : 'Moves in ' + st + ' mm steps' + (project.snap === 1 && st > 0.01 ? ', finer as you zoom in' : '') + (e.pointerType === 'touch' ? '' : ' \u00b7 hold Shift to move freely');
+  n.hidden = false;
+}
+/* the step parts are moved and put down by, mm (0: none). A bench's 1 mm (the usual) gets finer as the view does: 0.1 mm
+   where a millimetre is 30 px or more on the screen, 0.01 mm where it is 300; any other step chosen in Bench settings stays */
+export function snapStep() {
+  if (project.snap !== 1) return project.snap;
+  const px = V3D.active() ? V3D.pxPerMm() : V().scale;
+  return px >= 300 ? 0.01 : px >= 30 ? 0.1 : 1;
+}
+const tidyMm = v => +v.toFixed(9);
 export function snapVal(v, e) {
-  const st = project.snap;
+  const st = snapStep();
   if (!st || (e && e.shiftKey)) return +v.toFixed(4);
-  return Math.round(v / st) * st;
+  return tidyMm(Math.round(v / st) * st);
+}
+/* where a part dragged by d from v0 stands: the distance is in steps, not the place, so one off the grid never goes
+   against the drag */
+export function snapMove(v0, d, e) {
+  const st = snapStep();
+  return !st || (e && e.shiftKey) ? +(v0 + d).toFixed(4) : tidyMm(v0 + Math.round(d / st) * st);
 }
 
 function endPointer(e) {
   pointers.delete(e.pointerId);
   if (guides) { guides = null; requestRender(); }
   if (!drag) return;
+  if (drag.mode === 'move' && drag.started) dragHint(null);
   setTimeout(() => { if (!midDrag()) fwPump(); }, 0);    // what the drag held back
   if (drag.mode === 'pinch') { if (pointers.size === 0) { drag = null; scheduleSave(); } return; }
   if (DRAW_DRAGS.has(drag.mode)) { drawUp(e); return; }
@@ -283,7 +314,7 @@ export function wirePointer() {
       if (g) { drag = { mode: 'grip', F: SF, g, started: false, px0: px, py0: py }; return; }
     }
     // a port: draw a fibre from it, or take up the end of the one already there
-    const port = partsLocked() ? null : portAt(px, py);
+    const port = partsLocked() ? null : portAt(px, py, true);
     if (port) {
       // ELEC hook: an electrical output feeds any number of wires, so a drag from it always draws a new one
       const F = ELEC.dirOf(port) === 'out' || ELEC.dirOf(port) === 'io' ? null : (project.fibres || []).find(G => pkey(...G.a) === pkey(...port) || pkey(...G.b) === pkey(...port));
@@ -346,6 +377,7 @@ export function wirePointer() {
     }
     if (drag && DRAW_DRAGS.has(drag.mode)) { drawMove(px, py, e); return; }
     if (!drag) {
+      setHoverPort(e.pointerType === 'touch' ? null : portAt(px, py, true));
       const sel = selected();
       let cls = !partsLocked() && hooks.boxTurnAt(px,py) ? 'rotate' : '';
       const hs = handleEl();
@@ -354,6 +386,8 @@ export function wirePointer() {
       if (!cls && (hitTest(px, py) || labelAt(px, py) || (sd && scaleGrips(sd).some(q => Math.hypot(px - q.at[0], py - q.at[1]) <= 7)) || (!partsLocked() && (portAt(px, py) || (selFibre() && (fibreGrip(selFibre(), px, py) || fibreAtPx(px, py) === selFibre())))))) cls = 'over';
       canvas.classList.toggle('rotate', cls === 'rotate');
       canvas.classList.toggle('over', cls === 'over');
+      // (a beam's radius and waist, off the parts and their handles)
+      beamHover(cls || e.buttons || e.pointerType === 'touch' ? null : px, py);
       return;
     }
     if (drag.mode === 'pinch') {
@@ -399,6 +433,7 @@ export function wirePointer() {
     if (drag.mode === 'fibre') {
       if (!drag.cur && Math.hypot(px - drag.px0, py - drag.py0) < 3) return;
       drag.cur = [px, py];
+      setHoverPort(portAt(px, py));
       requestRender();
       return;
     }
@@ -419,10 +454,12 @@ export function wirePointer() {
       if (drag.el.locked || !drag.group.length) return;
       if (!drag.started) {
         if (Math.hypot(px - drag.px0, py - drag.py0) < 3) return;
-        checkpoint(); drag.started = true;
+        checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide);
       }
+      dragHint(e);
+      const dX = wx(px) - drag.ox - drag.x0, dY = wy(py) - drag.oy - drag.y0;
       // the grabbed element snaps; the rest keep their places against it
-      const [nx, ny] = alignDrag(drag.el, snapVal(wx(px) - drag.ox, e), snapVal(wy(py) - drag.oy, e), new Set(drag.group.map(g => g.id)), e), dx = nx - drag.x0, dy = ny - drag.y0;
+      const [nx, ny] = alignDrag(drag.el, snapMove(drag.x0, dX, e), snapMove(drag.y0, dY, e), new Set(drag.group.map(g => g.id)), e, dX, dY), dx = nx - drag.x0, dy = ny - drag.y0;
       drag.group.forEach((g, i) => { g.x = drag.starts[i][0] + dx; g.y = drag.starts[i][1] + dy; });
       for (const [n, x0, y0, t] of drag.nodes) { const k = t === undefined ? 1 : t; n.x = x0 + k * dx; n.y = y0 + k * dy; }
       syncPanel(); requestRender();
@@ -430,10 +467,10 @@ export function wirePointer() {
     }
     if (drag.mode === 'rotate') {
       if (drag.boxTurn) {
-        if (!drag.started) { if (Math.hypot(px-drag.px0,py-drag.py0)<3) return; checkpoint(); drag.started=true; }
+        if (!drag.started) { if (Math.hypot(px-drag.px0,py-drag.py0)<3) return; checkpoint(); drag.started=true; sweepsGiveWay(selection(), MOVES.any); }
         drag.boxTurn.move(px,py,e.shiftKey); return;
       }
-      if (!drag.started) { checkpoint(); drag.started = true; }
+      if (!drag.started) { checkpoint(); drag.started = true; sweepsGiveWay([drag.el], MOVES.turn); }
       if (drag.pivot) {
         // (Shift: the way it faces to the nearest 15°)
         let f = drag.face0 + Math.atan2(-(py - sy(drag.pivot.y)), px - sx(drag.pivot.x)) / deg - drag.a0;
@@ -473,7 +510,8 @@ export function wirePointer() {
 
   canvas.addEventListener('pointercancel', endPointer);
 
-  canvas.addEventListener('pointerleave', () => { document.getElementById('coords').textContent = ''; });
+  canvas.addEventListener('pointerleave', () => { document.getElementById('coords').textContent = ''; setHoverPort(null); beamHover(null); });
+  for (const t of ['pointerdown', 'wheel']) canvas.addEventListener(t, () => beamHover(null), { passive: true });
 
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
@@ -498,8 +536,10 @@ export function wirePointer() {
 
   document.addEventListener('keydown', e => {
     const t = e.target, mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); return; }
-    if (typingIn(t) || t?.isContentEditable) return;
+    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveBench(); return; }
+    // (in a number box nothing has been typed in since it was filled, Ctrl+Z is the bench's: _untyped, ui/panel.js)
+    const benchUndo = mod && e.key.toLowerCase() === 'z' && t?._untyped?.();
+    if ((typingIn(t) && !benchUndo) || t?.isContentEditable) return;
     const mv = arrowSteps[e.key];
     if (mv || e.key === ' ') {
       // The context menu can leave focus on the canvas. A drag owns its starting view.
@@ -514,13 +554,13 @@ export function wirePointer() {
         e.preventDefault(); panKeys.add(e.key);
         return panView(mv[0] * PAN_STEP_PX, mv[1] * PAN_STEP_PX);
       }
-      const step = e.shiftKey ? 10 : (project.snap || 0.1), dx = mv[0] * step, dy = mv[1] * step;
-      if (group.length > 1) { e.preventDefault(); checkpoint(); moveEls(group, dx, dy); changed(false); return; }
+      const step = e.shiftKey ? 10 : (snapStep() || 0.1), dx = mv[0] * step, dy = mv[1] * step, along = dx ? ['x'] : ['y'];
+      if (group.length > 1) { e.preventDefault(); checkpoint(); sweepsGiveWay(group, along); moveEls(group, dx, dy); changed(false); return; }
       const el = selected();
       if (!el) return;
       e.preventDefault();
       if (el.locked) return toast(el.name + ' is locked in place');
-      checkpoint();
+      checkpoint(); sweepsGiveWay([el], along);
       el.x = +(el.x + dx).toFixed(4); el.y = +(el.y + dy).toFixed(4);
       return changed();
     }
@@ -531,10 +571,11 @@ export function wirePointer() {
     }
     if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
-    if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); setSelection(project.elements.filter(x => onTab(x) && (!partsLocked() || x.type === 'draw'))); return; }
+    if (mod && !e.shiftKey && e.key.toLowerCase() === 'a') { e.preventDefault(); setSelection(project.elements.filter(x => onTab(x) && (!partsLocked() || x.type === 'draw'))); return; }
     if (mod && e.shiftKey && e.key.toLowerCase() === 'a') { e.preventDefault(); if (palette !== 'draw') setPalette('draw'); alignShown(!alignBox || alignBox.hidden); return; }
     if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); if (e.shiftKey) ungroupEls(selection()); else groupEls(selection()); return; }
     if (!mod && !e.altKey && !EMBED && drawKey(e)) return;
+    if (!mod && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); fitView(); return; }
     if (!mod && (e.key === 'z' || e.key === 'Z')) { zoomToSelection(); return; }
     if (!mod && (e.key === 'm' || e.key === 'M')) { setMeasure(!measureMode); return; }
     // R turns the selection 90 degrees anticlockwise, Shift+R clockwise

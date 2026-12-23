@@ -129,7 +129,7 @@ When a file is opened, JEKray lists anything it could not use as written: an unk
 
 ## Part packs
 
-A person may instead ask for a **part pack**: a set of ready-made parts and glasses (a catalogue, a course kit) that they install with **Tools › Part packs and modules…** and then add from **+ Add part › Packs**. A pack is one JSON object, {"format": "jekpack", "version": 1, "id": "maker.name" (2 to 64 lower-case letters, digits, dots, dashes or underscores), "name", "author", "packVersion", "description", "licence", "glasses": [{"glass": a name, "table": {"wl": [µm], "n": [...]}} or {"glass", "nd", "vd"}], "parts": [{"name", "summary", "group", "elements": [elements exactly as in a .jekray file, positioned about (0, 0)], "fibres": [...]}]}. A material naming one of the pack's glasses gets its data. Packs hold data only: never add "code" or "scripts", which make the tool refuse the pack.
+A person may instead ask for a **part pack**: a set of ready-made parts and glasses (a catalogue, a course kit) that they install with **Tools › Part packs and modules…** and then add from **+ Add › Packs**. A pack is one JSON object, {"format": "jekpack", "version": 1, "id": "maker.name" (2 to 64 lower-case letters, digits, dots, dashes or underscores), "name", "author", "packVersion", "description", "licence", "glasses": [{"glass": a name, "table": {"wl": [µm], "n": [...]}} or {"glass", "nd", "vd"}], "parts": [{"name", "summary", "group", "elements": [elements exactly as in a .jekray file, positioned about (0, 0)], "fibres": [...]}]}. A material naming one of the pack's glasses gets its data. Packs hold data only: never add "code" or "scripts", which make the tool refuse the pack.
 
 ## Element reference
 
@@ -141,7 +141,7 @@ Any element may also have "suppressed": true: it is kept in the file but taken o
 
 ### "source": Source
 
-A light source: a fan of rays and, its field starting from a Gaussian beam ("gauss": true, a new source’s) or from even illumination across the fan, a diffracted field that can be shown; the bench’s light turns the rays or the beams off.
+A light source: a fan of rays and, its field starting from a Gaussian beam or from even illumination across the fan, a diffracted field that can be shown. "gauss": true, a new source’s, starts its field from the Gaussian beam; the bench’s light turns the rays or the beams off.
 
 **angle:** the direction the light leaves in (0 = travelling +x).
 
@@ -184,7 +184,7 @@ A light source: a fan of rays and, its field starting from a Gaussian beam ("gau
 
 ### "mirror": Mirror
 
-A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if reflect < 100.
+A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if it reflects less than 100%.
 
 **angle:** the direction its reflecting face points (its normal, towards the light it reflects).
 
@@ -196,7 +196,7 @@ A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if 
 | k | `0` | conic constant (0 sphere, −1 paraboloid). |
 | R | `null` | mm radius of curvature, null for flat. Positive: concave towards the light it faces (focuses, f = R/2); negative: convex. |
 | gdd | `0` | fs² added to each reflection (a chirped mirror; negative compresses a pulse); 0 for an ordinary mirror. |
-| mapScale | `"lin"` | "lin" or "log": the irradiance map of the light arriving (its Diffraction tab, as a screen’s). |
+| mapScale | `"lin"` | "lin", "log" (30 dB) or "log60" (60 dB): the irradiance map of the light arriving (its Diffraction tab, as a screen’s). |
 | vectorFocus | `"auto"` | "auto", "on" or "off": the vector focus model for steep beams arriving. |
 | mtfFreq | `50` | lp/mm at which its Diffraction tab quotes the MTF. |
 
@@ -214,6 +214,7 @@ A lens of any number of surfaces (singlet, doublet, asphere, diffractive, cylind
 | materials | `[{"glass":"N-BK7"}]` | one material per gap, e.g. {"glass": "N-BK7"}. |
 | cyl | (none) | optional: "plane" for a cylindrical lens with power in the bench plane, "out" for power out of it. |
 | design | (none) | optional: nm, the wavelength the lens was designed for (an imported lens file’s primary wavelength); for the reader only, it changes nothing in the trace. |
+| epd | (none) | optional: mm, the entrance pupil diameter it was designed for (an imported lens file’s): the aperture written when it is exported, and a design made of it starts with; it changes nothing in the trace. |
 | mount | (none) | optional, a made-to-order RF lens only: {"kind": "flange", "width": mm out from the rim, "thick": mm along the axis, "holes": bolt holes (0 to 12), "hole": their diameter, mm}, on the circle through the flange’s middle. Outside the lens: not traced. |
 | zoned | (none) | optional, a made-to-order RF lens of two faces only: {"ghz": its zone frequency} to have it cut in zones, whole layers a wave of path deep at that frequency taken out of its curved face where it is thick. The bench traces it as cut (a ray meeting a step’s wall is lost); the RF designer, its weight and its quote take it as cut too. |
 | make | (none) | optional: what the lens is made to, for its drawing and Make the part (each value optional; one not given follows the lens designer’s tolerance settings, else a commercial grade): {"qty": quantity ordered, "diaTol": mm, the diameter’s tolerance (+0/−diaTol), "ctTol": ± mm on each centre thickness, "cent": centring 4/, arcminutes, "faces": one per surface, each {"finish": "polished" \| "ground", "form": fringes of power and "irr": fringes of irregularity at 632.8 nm (3/form(irr)), "sd": scratch-dig to MIL-PRF-13830B as "60-40", "chamfer": mm, the widest protective chamfer at 45°}}. |
@@ -234,7 +235,7 @@ A screen: records the rays and the field arriving on its face, and gives spot si
 | R | `null` | mm: a curved screen; negative puts its centre of curvature on the side the light comes from (like a retina); null for flat. |
 | binWidth | `0` | mm for the binned intensity; 0 chooses. |
 | binInterp | `true` | true interpolates the rays into the bins. |
-| mapScale | `"lin"` | "lin" or "log" irradiance map. |
+| mapScale | `"lin"` | "lin", "log" (30 dB) or "log60" (60 dB) irradiance map. |
 | vectorFocus | `"auto"` | "auto", "on" or "off": the vector focus model for steep beams. |
 | trap | `"none"` | "none", an atom ("Rb87", "Rb85", "Cs133", "K39", "K41", "Na23") to read an optical trap for near this screen (the Trap tab): where it sits, depth, trap frequencies each way and scattering, from every beam through the screen’s region. A particle is a Particle part of its own; a file with "sphere" here opens with its particle moved onto one. |
 | trapF | `"avg"` | for atoms, the ground hyperfine level they are in: "avg" (the centroid), "lo" or "hi" (F = I ∓ 1/2); it moves the lines by a few GHz, which matters close to them (the tune-out wavelength between D1 and D2 moves by picometres). |
@@ -268,7 +269,7 @@ An aperture: iris, slit, double slit, slit comb, knife edge or beam block.
 
 ### "cube": Beam splitter cube
 
-A beam-splitter cube: non-polarising ("npbs", reflect %) or polarising ("pbs", reflectS/reflectP %).
+A beam-splitter cube: non-polarising or polarising. "npbs" takes reflect (%), "pbs" reflectS and reflectP (%).
 
 **angle:** turns its internal diagonal. At 0 the diagonal runs like "/": light travelling +x reflects to +y, travelling −x reflects to −y, and it transmits straight on. At 90 the diagonal is "\": +x reflects to −y.
 
@@ -408,7 +409,7 @@ A free-space spectrometer: the light through its entrance (a slit, or a fibre co
 
 ### "ccd": CCD sensor
 
-A CCD sensor: a grid of pixels (line: true, one row) that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray.
+A CCD sensor: a grid of pixels, or one row of them, that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray. line: true is the one row.
 
 **angle:** the direction its face points: towards the light it records.
 
@@ -447,7 +448,8 @@ A Faraday rotator (non-reciprocal).
 
 | field | default | meaning |
 |---|---|---|
-| length | `5` | mm aperture. |
+| length | `5` | mm: the aperture, the bore through its housing. |
+| outer | `15` | mm: the housing’s outer diameter, at least 2 more than the aperture. It stops all light that meets it. |
 | rotation | `45` | degrees of rotation. |
 
 ### "isolator": Optical isolator
@@ -458,7 +460,8 @@ An optical isolator (polariser, 45° Faraday rotator, polariser).
 
 | field | default | meaning |
 |---|---|---|
-| length | `5` | mm aperture. |
+| length | `5` | mm: the aperture, the bore through its housing. |
+| outer | `15` | mm: the housing’s outer diameter, at least 2 more than the aperture. It stops all light that meets it. |
 | axis | `0` | degrees: the input polariser from p. |
 | extinction | `40` | dB, 0 to 80. |
 
@@ -565,7 +568,7 @@ One small particle at a point of the bench: a sphere, a rod or a spheroid, in wh
 |---|---|---|
 | trap | `"sphere"` | always "sphere": the part is a particle (the field a screen’s particle is told by). |
 | trapMat | `"Fused silica"` | the particle’s material: a glass ("Fused silica", "Polystyrene" and so on), or "Au", "Ag", "Al" (metals, which absorb: their measured complex index). |
-| trapR | `150` | the particle’s radius, nm: half its diameter (for a rod or spheroid, half the diameter across its axis). |
+| trapR | `150` | the particle’s radius, nm: half its diameter (for a rod or spheroid, half the diameter across its axis). A sweep, and get or set by path, may take the diameter instead: trapD, nm. |
 | trapRho | `2200` | its density, kg/m³. |
 | trapMed | `"bench"` | "bench" (the index where the light is), "vacuum", "air" (with trapP) or "water". |
 | trapShape | `"sphere"` | "sphere", "cylinder" (a rod with flat ends), "capsule" (a rod with round ends) or "spheroid". |
@@ -1214,7 +1217,7 @@ Custom component is experimental. To add or edit one, enable it under Settings �
 
 ## Catalogues
 
-**Glasses** ("material": {"glass": name}): N-BK7, Fused silica, CaF2, N-LAK22, N-SF6, N-SF10, N-SF11, S-LAH64, N-SK5, D-ZK3M, D-ZLAF52LAM, H-LAK54M, N-FK51A, N-PK51, N-BAK1, N-BAK4, N-BAF10, N-KZFS4, N-LAK10, N-LASF9, N-F2, N-SF2, N-SF5, N-SF8, N-SF57, F2, SF2, SF5, SF10, SF11, Sapphire, MgF2, ZnSe, Silicon, Germanium, Water, Polystyrene, PMMA, Polycarbonate, Zeonex E48R, B270, and any glass of the Schott, Ohara, Hoya, CDGM, Sumita and Hikari catalogues by its catalogue name (N-SF11, S-LAH64, M-TAF1, H-K9L, K-VC89). Also "AIR"; {"glass": "custom", "n": 1.52} for a fixed index; {"glass": name, "nd": 1.52, "vd": 64} from catalogue nd and Vd. Common aliases (BK7, UVFS, F_SILICA, CAF2, PMMA, ACRYLIC) are understood.
+**Glasses** ("material": {"glass": name}): N-BK7, Fused silica, CaF2, N-LAK22, N-SF6, N-SF10, N-SF11, S-LAH64, N-SK5, D-ZK3M, D-ZLAF52LAM, H-LAK54M, N-FK51A, N-PK51, N-BAK1, N-BAK4, N-BAF10, N-KZFS4, N-LAK10, N-LASF9, N-F2, N-SF2, N-SF5, N-SF8, N-SF57, F2, SF2, SF5, SF10, SF11, Sapphire, MgF2, ZnSe, Silicon, Germanium, Water, Polystyrene, PMMA, Polycarbonate, Zeonex E48R, B270, and any glass of the Schott, Ohara, Hoya, CDGM, Sumita and Hikari catalogues by its catalogue name (N-SF11, S-LAH64, M-TAF1, H-K9L, K-VC89). Also "AIR"; {"glass": "custom", "n": 1.52} for a fixed index; {"glass": name, "nd": 1.52, "vd": 64} from catalogue nd and Vd. Common aliases (BK7, UVFS, F_SILICA, CAF2, PMMA, ACRYLIC) are understood. A catalogue glass absorbs by its maker’s transmission table; "abs" sets a coefficient of your own (per mm).
 
 **Crystals** ("crystal"): "calcite" (Calcite), "yvo4" (YVO₄), "abbo" (α-BBO).
 

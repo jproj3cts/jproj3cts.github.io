@@ -11,11 +11,11 @@ description: The Optics designer, JEKray's lens designer. Lenses, mirrors and st
 
 ## The Optics designer and its files
 
-The Optics designer opens in a tab of its own, at [jekray.html?optic](/jek/tools/jekray.html?optic), or from **Optics designer** under JEKray in [JEKsuite](/jek/docs/jekray/jeksuite/). Each design is a file of its own, a **.optic**: **Save** in its bar downloads it, **File › Save to cloud** keeps it in JEKsuite beside your benches, and **File › Open a .optic file…** opens one. It keeps its work in your browser apart from JEKray's bench, so a design and a bench can both be open at once.
+The Optics designer opens in a tab of its own, at [jekray.html?optic](/jek/tools/jekray.html?optic), or from **Optics designer** under JEKray in [JEKsuite](/jek/docs/jekray/jeksuite/). Each design is a file of its own, a **.optic**: **Save** in its bar keeps it in JEKsuite beside your benches with JEKrayPro and downloads it with a free account, **File › Save as .optic** always downloads it, and **File › Open a .optic file…** opens one. It keeps its work in your browser apart from JEKray's bench, so a design and a bench can both be open at once.
 
 A design is used on a bench as a copy of its parts, an assembly linked to the design:
 
-- **Use on a bench**, in the designer's bar, puts the design on the bench in JEKray's tab (opening one if none is open), with a source for each field and a screen at its image.
+- **Use on a bench**, in the designer's bar, puts the design on the bench in JEKray's tab (opening one if none is open), with a source for each field and a screen at its image. Where parts or beams are in its way there, it goes to the nearest clear space instead, and the view widens to show all of it.
 - **Design…** on an assembly in JEKray (or a double-click on it) opens it in the Optics designer, linked to it. An assembly made on the bench becomes a design of its own the first time.
 - While both are open, each change in the designer reaches the bench at once, where it stands, as a step of Undo there.
 - A bench opened later whose design has moved on in the cloud offers the newer version. It never takes it by itself.
@@ -26,7 +26,7 @@ The RF designer still opens on the bench itself; it gets files of its own (.rfd)
 
 ## Making an assembly
 
-**One part.** A lens, mirror or window on its own has **Design…** at the foot of its panel, beside Duplicate and Delete (and **Design as an assembly…** in its right-click menu). It is made an assembly of one and opened in the Optics designer, where surfaces and singlets can be added to it.
+**One part.** A lens, mirror or window on its own has **Design…** at the foot of its panel, beside Duplicate and Delete (and **Design as an assembly…** in its right-click menu). It opens in the Optics designer as an assembly of one, where surfaces and singlets can be added to it. Nothing on the bench changes while you only look: the lens becomes a linked assembly there at your first change to the design, and one Undo gives the separate lens back.
 
 **Several parts.** Select the lenses, mirrors and stops (Shift- or Ctrl-click, or drag a box round them), then **Make an assembly** in their panel or the right-click menu. They must be:
 
@@ -39,7 +39,7 @@ A lens off the axis by less than its half-width is *decentred*, one turned from 
 
 An assembly is picked and moved as one, drawn with a dashed outline and its name. Its panel places it by its **X** and **Y** (its first vertex), **Angle** (the way its axis runs) and **Height z**: these move or turn every part together, leaving the design unchanged. Ctrl-click a part to edit it alone; a part moved off the axis turns the outline red. **Split into parts** gives back the separate lenses and stops where they are.
 
-**Starting from nothing.** **Tools › Optics designer…** in JEKray, **File › New design** in the Optics designer, or **New › Optical design** in JEKsuite starts a design (a 10 mm stop and a biconvex N-BK7 singlet of about 50 mm focal length, designed for the F, d and C lines) in the Optics designer. **Optics designer, of the selection** opens the selected lenses and stops as one design, making them an assembly if they are not one already. The same menu opens the [RF designer](/jek/docs/jekray/rf/designer/) and the [Coating designer](/jek/docs/jekray/jekfilm/).
+**Starting from nothing.** **Tools › Optics designer…** in JEKray, **File › New design** in the Optics designer, or **New › Optical design** in JEKsuite starts a design in the Optics designer: a 10 mm stop and a lens of 50 mm focal length, for the F, d and C lines. **Start from**, above its element data, chooses the lens until something in it is changed: a **Singlet** (biconvex N-BK7) or a **Cemented doublet**. The doublet is an achromat of N-BK7 and N-SF5, radii 29.45, −19.67 and −62 mm, 9 and 2.5 mm thick: F and C light come to one focus, d about 0.03 mm short of it, where the singlet’s F and C are 0.77 mm apart. Its merit has the axial colour as a term, so optimising keeps it corrected. **Optics designer, of the selection** opens the selected lenses and stops as one design; if they are not an assembly already, they become one at the first change to it. The same menu opens the [RF designer](/jek/docs/jekray/rf/designer/) and the [Coating designer](/jek/docs/jekray/jekfilm/).
 
 ## The prescription
 
@@ -126,7 +126,7 @@ One row a surface, from the object to the image:
 
 | column | |
 |---|---|
-| Radius | in mm; Flat (or empty) for a plane surface |
+| Radius | in mm; Flat (or empty) for a plane surface. One too tight for the surface to reach its clear radius (see [Lens](/jek/docs/jekray/free-space/lens/)) is refused |
 | Thickness | the gap to the next surface: a lens's centre thickness inside it, the air between parts (negative puts the next part behind this one; after a mirror the distance runs along the turned light, so it is positive); on the last surface, the image distance |
 | Glass | inside a lens, any catalogue glass by name, or a model glass as nd/Vd; air between parts |
 | Clear radius | a lens surface's own (set larger than its lens, the lens grows); the stop's is set by the aperture |
@@ -144,7 +144,7 @@ Beside each radius, thickness and conic:
 
   Pickups are worked out, then solves, then pickups again, twice over so a chain settles, then the image distance.
 
-Click a row to select it. **Insert a surface** opens a list of kinds (flat, spherical, conic, freeform, diffractive, graded glass) and puts one after the selected surface: inside a lens it splits the glass (a cemented doublet); after a lens's back it adds 2 mm of the same glass. **Duplicate surface type** puts a surface of the selected one's kind after it. **Insert an element** offers a flat N-BK7 singlet 2 mm thick, or the bench's asphere, diffractive lens, GRIN rod lens or cylindrical lens, after the selected part (in front with the Object row selected, at the end with nothing selected), pushing the rest back only if there is no room. **Remove** takes out a surface, or a two-surface lens whole. Every other surface keeps its place, and marks, solves and pickups stay with their surfaces.
+Click a row to select it. **Insert a surface** opens a list of kinds (flat, spherical, conic, freeform, diffractive, graded glass) and puts one after the selected surface: inside a lens it splits the glass (a cemented doublet); after a lens's back it adds 2 mm of the same glass. A lens still called Singlet is then called Cemented doublet, or triplet, by the glasses in it; a name you gave it stays. **Duplicate surface type** puts a surface of the selected one's kind after it. **Insert an element** offers a flat N-BK7 singlet 2 mm thick, or the bench's asphere, diffractive lens, GRIN rod lens or cylindrical lens, after the selected part (in front with the Object row selected, at the end with nothing selected), pushing the rest back only if there is no room. **Remove** takes out a surface, or a two-surface lens whole. Every other surface keeps its place, and marks, solves and pickups stay with their surfaces.
 
 ### Merit
 
@@ -435,7 +435,7 @@ An assembly's panel compares the light the bench sends it with its design condit
 
 **File › Import › An element (.zmx)…** reads a file of several lenses, or one with a stop of its own, as an assembly with the file's aperture, fields and wavelengths as its conditions. **Export as an element file** from an assembly's panel writes its prescription with the stop where it is and its conditions (a finite object as the object surface's thickness, its fields as object heights). A folded, tilted or decentred assembly is written with coordinate breaks, each surface in its own frame: the step along the current z is the previous thickness, then a break decentres along x and y and tilts about x, the new y and the new z, right-handed, in degrees. After an odd number of mirrors the light runs along −z, with negative thicknesses and sags of the other sign, as the format has it. Coatings are not written.
 
-**Export for CAD (.step)** (with a free account) writes the parts as solids for mechanical design, in the design's own frame (first vertex at the origin, light along +z, folds and tilts as designed), to ISO 10303-21 and the AP214 protocol, in millimetres; **Export as a mesh (.stl)** writes the same solids in triangles. Each glass between two faces is a solid (a cemented doublet gives two), its faces run out to the diameter with a flat shoulder where a steep face cannot, and its edge a cylinder; a mirror is a disk with a flat back; a stop a washer 1 mm thick. A sphere is written as a sphere, a flat as a plane, and a conic or asphere as its profile turned about the axis, a cubic B-spline through 33 points. Cylindrical and freeform faces are left out, and the export says so.
+**Export for CAD (.step)** (with a free account) writes the parts as solids for mechanical design, in the design's own frame (first vertex at the origin, light along +z, folds and tilts as designed), to ISO 10303-21 and the AP214 protocol, in millimetres; **Export as a mesh (.stl)** writes the same solids in triangles, each a closed body of its own (a `solid` of the file, under the part's name); the two of a cemented lens have the same triangles on the face they share. Each glass between two faces is a solid (a cemented doublet gives two), its faces run out to the diameter with a flat shoulder where a steep face cannot, and its edge a cylinder; a mirror is a disk with a flat back; a stop a washer 1 mm thick. A sphere is written as a sphere, a flat as a plane, and a conic or asphere as its profile turned about the axis, a cubic B-spline through 33 points. Cylindrical and freeform faces are left out, and the export says so.
 
 **Checked against.** A lens, a 45° fold and a tilted, decentred lens, in the plane and out of it, read back by a sequential tracer of its own built from the file's coordinate breaks: ten rays over two fields within 10⁻⁷ mm of the lens engine's. A stop, a cemented doublet, a conic asphere, a fold mirror and a tilted lens exported as STEP: every solid valid in OpenCascade, each volume within 10⁻⁸ of its profile turned, each centre of mass within 10⁻⁸ mm, the true asphere within 3 × 10⁻¹⁰ mm of the solid; the STL closed and of the same volume to the facets' error.
 

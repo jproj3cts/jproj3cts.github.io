@@ -222,7 +222,7 @@ function screenStatsRaw(el) {
   const dirDeg = W0 > 0 ? Math.atan2(dY, dX) * 180 / Math.PI : null, tiltDeg = W0 > 0 ? tilt / W0 * 180 / Math.PI : null;
   return {
     count: hits.length,
-    power: W0,
+    power: W0, mw: lampRays(el).reduce((a, t) => a + t.w, 0),
     dirDeg, tiltDeg,
     stokes: { S0, S1, S2, S3 },
     profile,
@@ -298,7 +298,8 @@ function gaussStats(el, beam) {
   return {
     model: 'gauss',
     count: new Set(A.map(a => a.b)).size + LR.length,
-    power: g.power,
+    beams: new Set(A.map(a => a.b)).size, rays: LR.length,
+    power: g.power, mw: g.power,
     dirDeg: pw > 0 ? Math.atan2(dY, dX) * 180 / Math.PI : null, tiltDeg: pw > 0 ? tilt / pw * 180 / Math.PI : null,
     stokes: g.stokes,
     profile,

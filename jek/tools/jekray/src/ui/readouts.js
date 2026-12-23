@@ -131,11 +131,14 @@ function updateReadoutsIn(container, el) {
     parts = benchReadout();
   } else if (el.type === 'screen') {
     const st = screenStats(el);
+    // what its figures are read from, as a detector says it: beams counted as beams, and rays only where rays land
+    const mode = lightMode(), beamsIn = mode !== 'rays', rayRow = n => [el.absorb ? 'Rays hitting' : 'Crossings recorded', String(n)];
+    const model = ['Read from', mode === 'rays' ? 'the rays' : 'the Gaussian beams' + (mode === 'field' ? '; the Diffraction tab reads the field' : '')];
     let rows;
-    if (!st || st.empty) rows = [[el.absorb ? 'Rays hitting' : 'Crossings recorded', '0']];
+    if (!st || st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0)];
     else {
-      rows = [[el.absorb ? 'Rays hitting' : 'Crossings recorded', String(st.count)],
-        [el.absorb ? 'Power received' : 'Power, all crossings', (+st.powerPct.toPrecision(4)) + '% of what its sources emit'],
+      rows = [model, ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
+        [el.absorb ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit'],
         ['Centroid', fmtLen(st.centroid)], ['RMS spot', fmtLen(st.rms)], ['Full width', fmtLen(st.full)],
         ['Mean optical path', fmtLen(st.oplMean)]];
       const K = st.stokes;
@@ -170,7 +173,8 @@ function updateReadoutsIn(container, el) {
         rows.push(['Colour spread', fmtLen(Math.max(...cs) - Math.min(...cs))]);
       }
     }
-    parts = [rows, 'Spot statistics are measured along the screen from its centre and weighted by ray power. Wavefront error is the spread in optical path to the centroid.' +
+    parts = [rows, 'Spot statistics are measured along the screen from its centre and weighted by power.' + (st && st.wfRMS != null ? ' Wavefront error is the spread in optical path to the centroid.' : '') +
+      (st && st.beams ? ' An unpolarised source\u2019s light arrives as two beams, its s and p halves.' : '') +
       (st && st.mixed ? ' Path figures use the most common wavelength on this screen.' : '')];
   } else if (el.type === 'pic') {
     parts = PIC_UI.readout(el);                                                                   // PIC hook

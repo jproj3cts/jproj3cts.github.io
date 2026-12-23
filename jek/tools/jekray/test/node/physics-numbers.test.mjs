@@ -262,3 +262,18 @@ test('the Bench panel’s share absorbed in glass is Beer and Lambert’s in eve
     near(parseFloat(benchRows()['Absorbed in glass']), (want + 100 * (1 - Math.exp(-4 * Math.PI * k / 532e-6 * 5))) / 2, 0.01, name + ' ' + pol);
   }
 });
+
+/* ---------- a screen's readout ---------- */
+test('a screen’s power in mW is what lands on it, in Rays as with Gaussian beams, and its beams are counted as beams', () => {
+  for (const pol of ['p', 'unpolarised']) for (const lines of [[], [450, 532]]) {
+    const S = { ...SRC, pol, lines, power: 3 };
+    const T = [632.8, ...lines].reduce((a, nm, i, L) => { const n = refIndex({ glass: 'N-BK7' }, nm); return a + (1 - ((n - 1) / (n + 1)) ** 2) ** 2 / L.length; }, 0);
+    for (const [name, light] of Object.entries({ RAYS, GAUSS })) {
+      load([S, LENS, SCREEN], light);
+      const s = screenStats(byId('D')), k = lines.length + 1;
+      near(s.mw, 3 * T, 0.005, `${name}, ${pol}, ${k} lines (mW)`);
+      near(s.mw / 3 * 100, s.powerPct, 1e-6, 'and the share is of the same light');
+      if (light === GAUSS) assert.deepEqual([s.beams, s.rays], [(pol === 'p' ? 1 : 2) * k, 0]); else assert.equal(s.beams, undefined);
+    }
+  }
+});

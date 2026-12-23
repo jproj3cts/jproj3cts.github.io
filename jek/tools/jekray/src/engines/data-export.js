@@ -59,7 +59,8 @@ export function readoutsData() {
       const st = screenStats(el);
       if (!st || st.empty) { add(el, el.absorb ? 'Rays hitting' : 'Crossings recorded', 0, ''); }
       else {
-        add(el, el.absorb ? 'Rays hitting' : 'Crossings recorded', st.count, '');
+        if (st.beams) add(el, el.absorb ? 'Beams arriving' : 'Beams crossing', st.beams, '');
+        if (!st.beams || st.rays) add(el, el.absorb ? 'Rays hitting' : 'Crossings recorded', st.beams ? st.rays : st.count, '');
         add(el, el.absorb ? 'Power received' : 'Power, all crossings', st.powerPct, '%', 'of what its sources emit');
         add(el, 'Centroid', st.centroid, 'mm'); add(el, 'RMS spot', st.rms, 'mm'); add(el, 'Full width', st.full, 'mm');
         add(el, 'Mean optical path', st.oplMean, 'mm'); add(el, 'Wavelength of the path figures', st.nm, 'nm');

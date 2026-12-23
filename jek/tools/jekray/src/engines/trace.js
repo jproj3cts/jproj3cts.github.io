@@ -1772,7 +1772,7 @@ function traceSceneAsPosed() {
         if (src.vPol && bounce > 0 && cavPolStep(src.vPol, bounce, px, py, zh, dx, dy, sr, si, pr, pi, par)) break;
         if (last !== lastSeen) { lastPrev = lastSeen; lastSeen = last; }
         const tMin = s => s === last ? 1e-4 : s.clip && last && last.el === s.el ? -EPS : s === lastPrev ? 1e-4 : last && last.el && s.el !== last.el ? -EPS : EPS;   // (a corner cube's other faces: met at once where they join)
-        let best = Infinity, hit = null, hitSeg = false;
+        let best = Infinity, hit = null, hitSeg = false, opened = null;        // (opened: the openings a probe is about to go through)
         if (shade) shade = shadeOn(shade, [dx, dy, uz || 0], par);       // (what it met last may have turned the beam, or mirrored it)
         const surfs = surfsBy.get(bn) || NONE, segs = segsBy.get(bn) || NONE;
         // a Gaussian beam's reference ray also looks for elements its beam overlaps though it misses them
@@ -1875,11 +1875,13 @@ function traceSceneAsPosed() {
           // a plate with openings anywhere on it (a box's wall): through one, the ray goes on
           if (tt !== null && s.open && !s.tilt && s.open(ly + ldy * tt, zh + (uz || 0) * tt - zOf(s.el))) {
             if (!chief && s.el.type === 'stop' && !s.el.wall) (thru || (thru = [])).push(s.el.id, tt);
+            if (probe) (opened || (opened = [])).push([tt, s]);
             tt = null;
           }
-          else if (s.tilt && s.open && !chief && tt === null && s.el.type === 'stop') {       // (a stop tipped or rolled the same: its plate met, had it no opening)
+          else if (s.tilt && s.open && (!chief || probe) && tt === null && s.el.type === 'stop') {       // (a stop tipped or rolled the same: its plate met, had it no opening)
             const to = intersectTip(Object.create(s, { open: { value: null } }), ...toLocal(s.ef, px, py), zh - zOf(s.el), ...toLocalDir(s.ef, dx, dy), uz, tMin(s));
-            if (to !== null) (thru || (thru = [])).push(s.el.id, to);
+            if (to !== null && probe) (opened || (opened = [])).push([to, s]);
+            else if (to !== null) (thru || (thru = [])).push(s.el.id, to);
           }
           if (tt !== null && tt < best) { best = tt; hit = zb ? (zoneS.wraps ? zoneS.wraps.get(s) : zoneS.wrap) : s; hitSeg = wallHit; }      // at a step's wall the ray ends, as at a rim
           // a beam's reference ray through a hole in a face: the face's rings still take the beam (stackZones)
@@ -1972,6 +1974,7 @@ function traceSceneAsPosed() {
         // a cone's ray is for the part the cone is aimed at: one that meets another part first (that part's own cone has its
         // direction) stops here, is not drawn, and is counted for neither
         if (src.vAim && bounce === 0 && path === '' && !(hit && (hitSeg ? hit.el : hit.el.id) === src.vAim)) { const V = src.vRays[vK]; V.off = true; V.draw = 0; break; }
+        if (opened) for (const [t, s] of opened.sort((a, b) => a[0] - b[0])) if (t < best) probeLast = metBy(probeLast, s, px + dx * t, py + dy * t, zh + (uz || 0) * t, dx, dy, uz, anyZ, probeH);
         if (!hit) {
           if (probe) probes.push({ src: src.id, h: probeH, x: px, y: py, dx, dy, last: probeLast, par });
           if (isQ) beams.push(Object.assign({ x0: px, y0: py, qr, qi, n: nCur, nm, colour, src: src.id, lmw, parent: bid, ev: evt, w: w * qShare, fan: !!fan, endEl: null,
@@ -1997,7 +2000,7 @@ function traceSceneAsPosed() {
         }
         px += dx * best; py += dy * best;
         if (anyZ) zh += uz * best;
-        if (probe && hit.kind !== 'screen') probeLast = { way: [...(probeLast ? probeLast.way : []), hitSeg ? hit.el : cutBy(hit)], px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent), skew: (probeLast && probeLast.skew) || (hitSeg ? null : skewPower(hit.el, dx, dy)) };   // the last optic it met, whether any so far bends light, and the first whose power is not the same in the bench plane and out of it
+        if (probe && hit.kind !== 'screen') probeLast = { way: metBy(probeLast, hitSeg ? null : hit, px, py, zh, dx, dy, uz, anyZ, probeH, hit.el).way, px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent), skew: (probeLast && probeLast.skew) || (hitSeg ? null : skewPower(hit.el, dx, dy)) };   // the last optic it met, whether any so far bends light, and the first whose power is not the same in the bench plane and out of it
         if (probe && probeLast) probeAt.set(src.id + probeH, { el: hitSeg ? hit.el : hit.el.id, bent: probeLast.bent });
         const L3 = best;                       // t is the length along the ray, in 3D
         opl += nCur * L3; gpl += gCur * L3;
@@ -2989,6 +2992,36 @@ function skewPower(el, dx, dy) {
   if (el.type !== 'lens' && !((el.type === 'mirror' || el.type === 'grating') && el.R)) return null;
   return el.cyl || Math.abs(toLocalDir(frame(el), dx, dy)[0]) < Math.cos(2 * deg) ? el.id : null;
 }
+/* what a probe has met so far (p: probeLast) and surface s (null: a part's plain side, el) now, where it met it, or the
+   opening of it that it went through: the surface, the place, across the probe there and, for the middle probe, openAcross */
+function metBy(p, s, X, Y, Z, dx, dy, uz, anyZ, h, el) {
+  const face = s && s.open && s.el.type === 'stop' ? Object.assign(Object.create(s), { maskMargin: s.el.wall ? bxWallMargin(s.el) : stopMargin(s.el) }) : s;
+  return { ...p, way: [...(p && p.way || []), { of: s ? cutBy(s) : el, at: [X, Y], L: [-dy, dx], open: h || !s || s.mesh ? null : openAcross(face, X, Y, Z, dx, dy, uz, anyZ) }] };
+}
+/* how far a surface lets light through on either side of a ray that meets it, across the ray in the bench plane: [to its
+   right, to its left] in mm, null where it lets none of it through there */
+function openAcross(s, X, Y, Z, dx, dy, uz, anyZ) {
+  const { edge } = beamCut(s, X, Y, Z, dx, dy, uz, anyZ, false), out = [];
+  if (!(edge(0, 0) > 0)) return null;
+  for (const side of [-1, 1]) {
+    let x = 0;
+    for (let i = 0; i < 60 && x < 1e4; i++) { const e = edge(side * x, 0); if (!(e > 1e-7)) break; x += Math.min(e, 1e4); }
+    out.push(side * x);
+  }
+  return out;
+}
+/* the width of a source's light, across it in the bench plane, that every opening on its way lets through: how far apart the
+   probes are at each says how wide the light is there */
+function openWidth(axis, up, D) {
+  let lo = -D / 2, hi = D / 2;
+  axis.last.way.forEach((a, k) => {
+    const b = up.last.way[k], m = ((b.at[0] - a.at[0]) * a.L[0] + (b.at[1] - a.at[1]) * a.L[1]) / up.h;
+    if (!a.open || Math.abs(m) < 1e-9) return;
+    const [p, q] = a.open.map(x => x / m);
+    lo = Math.max(lo, Math.min(p, q)); hi = Math.min(hi, Math.max(p, q));
+  });
+  return Math.max(0, hi - lo);
+}
 function firstOrder(probes, src) {
   if (!src || probes.length < 3) return null;
   const axis = probes.find(p => p.h === 0);
@@ -3001,7 +3034,7 @@ function firstOrder(probes, src) {
   const h = up.h;
   if (Math.abs(u) < 1e-9) return { efl: Infinity, bfd: Infinity, collimated: true };
   // (on either side of a prism's edge the three leave by different faces: they are bent apart, and no focal length says how)
-  if (![up, dn].every(p => p.last && p.last.way.length === axis.last.way.length && p.last.way.every((s, k) => s === axis.last.way[k]))) return null;
+  if (![up, dn].every(p => p.last && p.last.way.length === axis.last.way.length && p.last.way.every((m, k) => m.of === axis.last.way[k].of))) return null;
   // measure from the last optic each ray met, not from wherever it happened to stop
   const org = p => (p.last ? [p.last.px, p.last.py] : [p.x, p.y]);
   const [ax0, ay0] = org(axis), [ux0, uy0] = org(up);
@@ -3018,7 +3051,7 @@ function firstOrder(probes, src) {
   // it crosses ahead or has crossed on the way (a relay's inner focus turns the light over, and the figure with it). Each
   // mirror swaps the axis's left for its right, and the slope's sign with it
   const efl = (axis.par ? 1 : -1) * h / Math.tan(u);
-  const D = src.width || 0;
+  const D = openWidth(axis, up, src.width || 0);
   return {
     efl, bfd, focus, skew: axis.last.skew || null, last: axis.last.el,       // (the part whose face the back focal distance is from)
     fnum: D > 0 ? Math.abs(efl) / D : null,

@@ -565,7 +565,7 @@ export function popDiffraction(el, R, opts) {
   }
   const lam0 = G.lam0, airy = NA ? 0.61 * lam0 / NA : null, cutoff = NA ? 2 * NA / lam0 : null;
   const nR = 512, rho = new Float64Array(nR), psf = new Float64Array(nR), ee = new Float64Array(nR);
-  let peak, px = 0, py = 0, fwhmX, fwhmY, cutX = null, cutY = null, freq, mtf, mtfY, wx = st.wx || st.w, wy = st.wy || st.w;
+  let peak, pkX = 0, pkY = 0, px = 0, py = 0, fwhmX, fwhmY, cutX = null, cutY = null, freq, mtf, mtfY, wx = st.wx || st.w, wy = st.wy || st.w;
   const half = (xs, ys) => {                                 // half width at half maximum of a curve from its peak
     let k = 0; for (let i = 1; i < ys.length; i++) if (ys[i] > ys[k]) k = i;
     const h = 0.5 * ys[k];
@@ -610,7 +610,7 @@ export function popDiffraction(el, R, opts) {
         if (hi !== null) { for (let it = 0; it < 40; it++) { const m = 0.5 * (lo + hi); if (Ir(m) > h) lo = m; else hi = m; } fwhmX = fwhmY = lo + hi; }
         else fwhmX = fwhmY = 0;
         peak = Math.max(peak, Ir(0));
-      } else fwhmX = fwhmY = 2 * (half(Array.from(rho), Array.from(psf)) || 0);
+      } else { fwhmX = fwhmY = 2 * (half(Array.from(rho), Array.from(psf)) || 0); pkX = rho[k0]; }        // (a ring: any of its points)
     }
     const fmax = cutoff || 1.2 / st.w, nF = 128;
     freq = new Float64Array(nF); mtf = new Float64Array(nF);
@@ -653,6 +653,7 @@ export function popDiffraction(el, R, opts) {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const v = I[j * N + i]; sI += v; sx += v * (i - N / 2); sy += v * (j - N / 2); }
     px = sI > 0 ? sx / sI * dx : 0; py = sI > 0 ? sy / sI * dy : 0;
     const ix = ip % N, iy = Math.floor(ip / N);          // the profiles and cuts still run through the peak
+    pkX = (ix - N / 2) * dx; pkY = (iy - N / 2) * dy;
     const rMax = Math.min(N / 2 * Math.min(dx, dy), airy ? 16 * airy : 4 * Math.max(wx, wy));
     const sum = new Float64Array(nR), cnt = new Float64Array(nR), pw = new Float64Array(nR);
     let tot = 0;
@@ -833,13 +834,47 @@ export function popDiffraction(el, R, opts) {
   const fine = pFine < 3 * 2 * H / MN;
 
   const tilt = Math.acos(Math.min(1, Math.abs(dom.p))) / deg;
+  // The peak is all the light's at the brightest point: what arrives added as the map adds it (an unpolarised source's
+  // two halves, other lines and lasers as powers, one launch's arrivals as fields). Looked for from each arrival's own
+  // brightest point and the map's, and at the strongest arrival's (whose peak is known between its samples, where the
+  // fields read here are taken straight from one to the next) counted against that arrival's own there
+  let peakAll = peak * segW(sg) * dom.lw * dom.lw;
+  if (hits.length > 1 + sibs.length) {
+    const groups = [...vLaunches.values()].map(L2 => L2.map((h2, i) => ({ D: mapPart(h2, sYx, sYy), c: (L2.cs ? L2.cs[i] : 1) * h2.lw }))), own = [dom, ...sibs].map(h2 => [{ D: mapPart(h2, sYx, sYy), c: h2.lw }]);
+    const at = (gs, u, v) => {
+      let I = 0;
+      for (const ps of gs) { let a0 = 0, a1 = 0, a2 = 0, a3 = 0; for (const P of ps) if (mapFieldTo(P.D, u, v, e4)) { a0 += P.c * e4[0]; a1 += P.c * e4[1]; a2 += P.c * e4[2]; a3 += P.c * e4[3]; } I += a0 * a0 + a1 * a1 + a2 * a2 + a3 * a3; }
+      return I;
+    };
+    const uD = dom.ly + pkX / (dom.p || 1), vD = (dom.lz || 0) + pkY, I1 = at(own, uD, vD);
+    const best = I1 > 0 ? peakAll * at(groups, uD, vD) / I1 : peakAll;
+    const starts = hits.map(h2 => {
+      if (h2 === dom) return [uD, vD];
+      const F = h2.G; if (h2.sg.eng !== '2d') return [h2.ly, h2.lz || 0];
+      let m = 0; for (let i = 1; i < F.N * F.N; i++) if (field2I(F, i) > field2I(F, m)) m = i;
+      return [h2.ly + (m % F.N - F.N / 2) * F.ax.d / (h2.p || 1), (h2.lz || 0) + (Math.floor(m / F.N) - F.N / 2) * F.ay.d];
+    });
+    let im = 0; for (let i = 1; i < MN * MN; i++) if (map[i] > map[im]) im = i;
+    starts.push([cU + ((im % MN + 0.5) / MN * 2 - 1) * H, cV + ((Math.floor(im / MN) + 0.5) / MN * 2 - 1) * H]);
+    // the brightest start, then steps of a map pixel, halved while none is brighter
+    let [u, v] = starts[0], I = at(groups, u, v);
+    for (const [a1, b1] of starts) { const q = at(groups, a1, b1); if (q > I) { I = q; u = a1; v = b1; } }
+    for (let s = 2 * H / MN, it = 0; it < 400 && s > 2 * H / MN * 1e-3; it++) {
+      let q = I, to = null;
+      for (const [a1, b1] of [[s, 0], [-s, 0], [0, s], [0, -s]]) { const w = at(groups, u + a1, v + b1); if (w > q) { q = w; to = [u + a1, v + b1]; } }
+      if (to) { [u, v] = to; I = q; } else s /= 2;
+    }
+    peakAll = Math.max(best, I);
+  }
+  // one source's light arriving as its two polarisations, each a launch of its own and nothing else with it: its name
+  const halves = new Set(hits.map(h2 => String(h2.sg.coh).replace(/:q\d+/, ':q'))), unpol = launches.size === 2 && halves.size === 1 && dom.sg.src ? dom.sg.src.name : null;
   // power arriving: each arrival's field power times its Jones power; where they
   // interfere, scaled by what the fields added up to on the map
   const powerInc = hits.reduce((s, h2) => s + h2.st.power * segW(h2.sg) * h2.lw * h2.lw / h2.sg.repr, 0);
   const power = interference === null ? powerInc : powerInc * interference;
   const Dout = {
     symmetric: sg.eng !== '2d', engine: sg.eng, NA, nm: sg.b.nm, airy, cutoff,
-    strehl: Iideal > 0 && !sibs.length ? peak * calib / Iideal : null, ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peak * segW(sg) * dom.lw * dom.lw, power, powerInc, interference, visibility, fine,
+    strehl: Iideal > 0 && !sibs.length ? peak * calib / Iideal : null, ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peakAll, ...(unpol ? { unpol } : {}), power, powerInc, interference, visibility, fine,
     coherent, wx, wy, arrivals: hits.length, launches: launches.size, tilt,
     laser: dom.sg.src ? { name: splitRoot(dom.sg.src).name, mW: PL } : null, lasers: new Set(hits.map(h2 => splitRoot(h2.sg.src).id)).size,
     stokes: stokes[0] > 0 ? stokes.map(v => v / stokes[0]) : null,

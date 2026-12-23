@@ -240,6 +240,48 @@ export function arrivalWindow(arr, a) {
   }
   return [Math.max(u0, -a), Math.min(u1, a), Math.max(v0, -a), Math.min(v1, a)];
 }
+/* Light of very different sizes on one face (a focus 2 µm across among the millimetres that went round the lens): a grid
+   over all of it steps over the small, whose light is then lost from what the face adds up. So a face's grid has two parts.
+   faceSets: the windows ([u0, u1, v0, v1], one an arrival) that reach one another, as lists of their numbers: light that
+   lands apart does not add to itself, and each set has a grid of its own. A window with nothing on the face is in none.
+   faceCells: the cells of one set along one way of the face: those of the grid over the whole light (n from lo to hi) where
+   the set is, split at the edges of each window the grid is too coarse for (its own N cells less than half one of the
+   grid's) and as fine as that window needs inside it. Each: { x its middle, d its width, b the grid's cell it is in } */
+export function faceSets(wins) {
+  const on = wins.map((w, i) => i).filter(i => wins[i][1] > wins[i][0] && wins[i][3] > wins[i][2]), sets = [];
+  for (const i of on) {
+    const W = wins[i], hit = s => s.some(j => { const Q = wins[j]; return W[0] < Q[1] && Q[0] < W[1] && W[2] < Q[3] && Q[2] < W[3]; });
+    const join = [i];
+    for (let s = sets.length - 1; s >= 0; s--) if (hit(sets[s])) join.push(...sets.splice(s, 1)[0]);
+    sets.push(join.sort((a, b) => a - b));
+  }
+  return sets;
+}
+export function faceCells(lo, hi, n, wins, N) {
+  const W = (hi - lo) / n, out = [], a = Math.min(...wins.map(w => w[0])), z = Math.max(...wins.map(w => w[1]));
+  const fine = wins.filter(w => (w[1] - w[0]) / N < W / 2), cuts = [...new Set(fine.flat())].sort((x, y) => x - y);
+  for (let b = 0; b < n; b++) {
+    const p = lo + b * W, q = p + W;
+    if (q <= a || p >= z) continue;
+    const E = cuts.filter(c => c > p && c < q);
+    if (!E.length && !fine.some(w => w[0] <= p && w[1] >= q)) { out.push({ x: lo + (b + 0.5) * W, d: W, b }); continue; }
+    E.unshift(p); E.push(q);
+    for (let i = 0; i + 1 < E.length; i++) {
+      const s = E[i], e = E[i + 1], m = (s + e) / 2;
+      let h = W;
+      for (const w of fine) if (w[0] <= m && w[1] >= m) h = Math.min(h, (w[1] - w[0]) / N);
+      const k = Math.max(1, Math.ceil((e - s) / h - 1e-6)), d = (e - s) / k;
+      for (let j = 0; j < k; j++) out.push({ x: s + (j + 0.5) * d, d, b });
+    }
+  }
+  return out;
+}
+/* The arrivals given on a face of radius a, a set at a time (faceSets), each with its cells across (U) and up (V): the grid
+   over box ([u0, u1, v0, v1], nu by nv) made finer where a set's smallest needs it */
+export function faceGrids(arr, a, box, nu, nv) {
+  const wins = arr.map(A => arrivalWindow([A], a)), own = n => Math.max(64, Math.min(n, 128));      // (a window's own cells, whatever a screen's bins)
+  return faceSets(wins).map(set => ({ G: set.map(i => arr[i]), U: faceCells(box[0], box[1], nu, set.map(i => wins[i].slice(0, 2)), own(nu)), V: faceCells(box[2], box[3], nv, set.map(i => wins[i].slice(2)), own(nv)) }));
+}
 /* One arrival's s and p field at a point (u along the face, v out of the plane), in power
    per unit face area, in the field's e^{-ikz} convention */
 const QM_FACE = new WeakMap();
@@ -1156,11 +1198,8 @@ export function detectorReading(el) {
       if (qpd) for (let n = 0; n < 4; n++) { Q4[n] = (F.q4 ? F.q4[n] : 0); QI[n] = Q4[n] * R; }
     }
     let SCA = null;
-    if (mode === 'gauss') for (const G of groupsOf(faceArrivals(el))) {
-      const [u0, u1, v0, v1] = arrivalWindow(G, a);
-      if (!(u1 > u0) || !(v1 > v0)) continue;
-      // while the cavity's field is worked out in the worker, the figure meanwhile on a coarser grid
-      const N = pending ? 48 : 128, du = (u1 - u0) / N, dv = (v1 - v0) / N;
+    // (each launch's arrivals that reach one another, on a grid as fine as the smallest of them needs where it lands)
+    if (mode === 'gauss') for (const { G, U, V } of groupsOf(faceArrivals(el)).flatMap(L => faceGrids(L, a, arrivalWindow(L, a), 128, 128))) {
       let pw = 0;
       const q4 = qpd ? [0, 0, 0, 0] : null;
       // (light cut on its way is lit by its share of each cell across a cut's edge (arrivalField): the disc's own rim then
@@ -1169,12 +1208,12 @@ export function detectorReading(el) {
       // smooth as an edge moves). Arrivals cut alike share one mask; two masks overlap only where both let light through,
       // so their fields interfere over that share alone. A cut whose edge is the disc's rim (its housing's bore) is that
       // rim, once
-      const in2 = (u, v) => u * u + v * v <= a * a, rimBand = Math.hypot(du, dv);
+      const in2 = (u, v) => u * u + v * v <= a * a;
       const masks = [];
       for (const A of G) { const f = A.cut || null; let m = masks.find(q => q.f === f); if (!m) masks.push(m = { f, ks: [] }); m.ks.push(G.indexOf(A)); }
       const plain = masks.length === 1 && !masks[0].f;
-      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-        const u = u0 + (i + 0.5) * du, v = v0 + (j + 0.5) * dv, r = Math.hypot(u, v);
+      for (const { x: u, d: du } of U) for (const { x: v, d: dv } of V) {
+        const r = Math.hypot(u, v), rimBand = Math.hypot(du, dv);
         if (r > a + rimBand) continue;
         const nearRim = Math.abs(r - a) < rimBand;
         let c = 0;
@@ -1196,10 +1235,11 @@ export function detectorReading(el) {
           }
           if (!c) continue;
         }
+        c *= du * dv;
         pw += c;
         if (q4) qpdAdd(q4, u, v, c, g, du, dv);
       }
-      const k = du * dv * G[0].b.lmw, mw = pw * k, R = responsivity(el, G[0].nm);
+      const k = G[0].b.lmw, mw = pw * k, R = responsivity(el, G[0].nm);
       P += mw; I += mw * R;
       if (q4) for (let n = 0; n < 4; n++) { Q4[n] += q4[n] * k; QI[n] += q4[n] * k * R; }
     }
@@ -1246,7 +1286,8 @@ export function twoPaths(el) {
     if (t.chief) continue;
     const src = getEl(t.sid || t.id.split(':')[0]);
     if (!src || src.lamp) continue;
-    const root = splitRoot(src), k = root.id + '|' + t.nm;
+    // (an unpolarised source is two launches, its s and p halves, which never interfere: each is asked by how many paths it comes)
+    const root = splitRoot(src), k = root.id + '|' + t.nm + '|' + String(t.fam).replace(/@.*$/, '');
     if (!by.has(k)) by.set(k, { name: root.name, paths: new Set() });
     by.get(k).paths.add(t.id.split(':')[0] + '|' + t.fam + '|' + t.path);
   }
@@ -1273,13 +1314,13 @@ export function gaussScreen(el, nb, rays, bins) {
   const coh = new Float64Array(n), inc = new Float64Array(n), cross = new Float64Array(n);
   let W0 = 0, m1 = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;
   const perNm = new Map(), nmAdd = (nm, w, u, c) => { const P = perNm.get(nm) || { w: 0, m: 0, q: 0, count: 0 }; P.w += w; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
-  if (dv > 0) for (const g of G) {
-    const k = g[0].b.lmw * width * dv, nm = g[0].nm || g[0].b.nm;
-    nmAdd(nm, 0, 0, g.length);
-    for (let b = 0; b < n; b++) {
-      const u = lo + (b + 0.5) * width;
-      for (let j = 0; j < NV; j++) {
-        const v = vlo + (j + 0.5) * dv;
+  if (dv > 0) for (const L of G) {
+    const nm = L[0].nm || L[0].b.nm;
+    nmAdd(nm, 0, 0, L.length);
+    // (those of its arrivals that reach one another, on a grid as fine as the smallest of them needs where it lands)
+    for (const { G: g, U, V } of faceGrids(L, a, [lo, hi, vlo, vhi], n, NV)) {
+      for (const { x: u, d: du, b } of U) for (const { x: v, d: dw } of V) {
+        const k = g[0].b.lmw * du * dw;
         let sr = 0, si = 0, pr = 0, pi = 0, xr = 0, xi = 0, ii = 0;
         const Es = g.length > 1 ? [] : null;
         for (const A of g) { const E = arrivalField(A, u, v); sr += E[0]; si += E[1]; pr += E[2]; pi += E[3]; ii += E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3]; if (Es) Es.push(E); }

@@ -537,7 +537,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       return sensitivity(vars, this.byName(targetName), key);
     },
     stackAmp,
-    system() { return lastTrace.system; },
+    system() { return (lastTrace.systems || {})[project.tab] || null; },
     // several parameters [[name, path]] against goals [{ target, key, goal, targetVal, weight }]
     optimiseMany(vars, terms, opts) { const r = optimiseMany(vars.map(([n, p]) => [this.byName(n), p]), terms.map(q => Object.assign({}, q, { target: this.byName(q.target) })), opts);
       return { best: r.best, start: r.start, improved: r.improved, evals: r.evals, startMerit: r.startMerit, bestMerit: r.bestMerit, raw0: r.raw0, rawBest: r.rawBest }; },

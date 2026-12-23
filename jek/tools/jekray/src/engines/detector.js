@@ -5,7 +5,7 @@ import { cohGamma, splitRoot } from '../core/coherence.js';
 import { deg } from '../state/project.js';
 import { benchNms, lightMode } from '../state/elements.js';
 import { lastTrace } from './trace.js';
-import { arrivalField, arrivalWindow, detectorReading, deviceMemo, faceArrivals, qpdAdd, qpdOut } from './fibre-face.js';
+import { arrivalField, arrivalWindow, detectorReading, deviceMemo, faceArrivals, faceGrids, qpdAdd, qpdOut } from './fibre-face.js';
 import { netPower } from './fibre.js';
 import { ELEC } from './elec.js';
 import { detectorFieldResult, viaCavity } from './pd-cavity.js';
@@ -65,58 +65,63 @@ function fibrePdParts(el, minus) {
    each other's, a pair at a time. Its parts' E are then the pair integrals' square roots, so
    they are handled here directly */
 function freePdTones(el, coarse, ch) {
-  const arr = faceArrivals(el);
-  if (arr.length < 2) return [];
-  const a = el.length / 2, [u0, u1, v0, v1] = arrivalWindow(arr, a);
+  const all = faceArrivals(el);
+  if (all.length < 2) return [];
+  const a = el.length / 2, [u0, u1, v0, v1] = arrivalWindow(all, a);
   if (!(u1 > u0) || !(v1 > v0)) return [];
-  const N = coarse ? 32 : 64, du = (u1 - u0) / N, dv = (v1 - v0) / N, pts = [];   // (coarse: meanwhile, the cavity's field on its way)
-  // (a QPD's output ch: each point weighed by its share of the quarters that output adds, + or -, its gap none)
-  const wts = [];
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-    const u = u0 + (i + 0.5) * du, v = v0 + (j + 0.5) * dv;
-    if (u * u + v * v > a * a) continue;
-    if (ch) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, u, v, 1, el.gap, du, dv); const w = qpdOut(q4, ch); if (!w) continue; wts.push(w); }
-    pts.push([u, v]);
-  }
-  const key = A => A.coh.replace(/@[^#]*/, ''), root = A => splitRoot(A.src), dA = du * dv;
-  // beams of one fully coherent laser at one offset do not beat with each other, and every pair
-  // of them across two offsets is weighted alike: their fields are summed first and the sums
-  // paired (a cavity's dozens of round trips become one beam a sideband). A laser of finite
-  // coherence weighs each pair by its delay, so its beams stay apart; so do pairs across lasers,
-  // each adding its own magnitude
-  const groups = new Map();
-  arr.forEach((A, i) => {
-    const k = cohGamma(root(A)) ? 'i' + i : key(A) + '|' + A.fo;
-    const g = groups.get(k);
-    if (g) { g.mem.push(i); return; }
-    groups.set(k, { A, mem: [i] });
-  });
-  const Fi = arr.map(A => pts.map(([u, v]) => arrivalField(A, u, v)));
-  const G = [...groups.values()];
-  const F = G.map(g => g.mem.length === 1 ? Fi[g.mem[0]] : Fi[g.mem[0]].map((_, k) => { const t = [0, 0, 0, 0]; for (const m of g.mem) for (let c = 0; c < 4; c++) t[c] += Fi[m][k][c]; return t; }));
-  const pairInt = (FA, FB) => { let re = 0, im = 0; for (let k = 0; k < pts.length; k++) { const c = cdotc(FA[k], FB[k]), w = ch ? wts[k] : 1; re += w * c[0]; im += w * c[1]; } return [re * dA, im * dA]; };
+  const N = coarse ? 32 : 64;   // (coarse: meanwhile, the cavity's field on its way)
+  const key = A => A.coh.replace(/@[^#]*/, ''), root = A => splitRoot(A.src);
   const tones = new Map(), add = (f, re, im, incoh) => {
     const k = (incoh ? 'x' : '') + Math.round(f), t = tones.get(k) || { f, re: 0, im: 0, incoh }; t.re += re; t.im += im; tones.set(k, t);
   };
-  for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) {
-    let A = G[i].A, B = G[j].A;
-    const same = key(A) === key(B);
-    if (same && A.fo === B.fo) continue;
-    if (!same && root(A) === root(B)) continue;
-    let re, im;
-    if (same) {
-      [re, im] = pairInt(F[i], F[j]);
-      if (A.fo > B.fo) { [A, B] = [B, A]; im = -im; }
-      // re + i im is now <E_A conj(E_B)>, A the lower: the beat's phase is its conjugate's
-      const g = cohGamma(root(A)), w = 2 * (g ? g(A.gpl + A.lag - B.gpl - B.lag) : 1) * (A.b.lmw || 0);
-      add(B.fo - A.fo, w * re, -w * im, false);
-    } else {
-      let df = C_MM / (B.nm * 1e-6) + B.fo - (C_MM / (A.nm * 1e-6) + A.fo);
-      if (Math.abs(df) > 1e12) continue;
-      // two lasers: each pair of their beams on its own, as before
-      let m = 0;
-      for (const p of G[i].mem) for (const q of G[j].mem) { const [r2, i2] = pairInt(Fi[p], Fi[q]); m += Math.hypot(r2, i2); }
-      add(Math.abs(df), 2 * Math.sqrt((A.b.lmw || 0) * (B.b.lmw || 0)) * m, 0, true);
+  // beams that land apart make no beat: those that reach one another are taken together, on a grid as fine as the smallest needs
+  for (const { G: arr, U, V } of faceGrids(all, a, [u0, u1, v0, v1], N, N)) {
+    if (arr.length < 2) continue;
+    const pts = [];
+    // (each point weighed by its cell; for a QPD's output ch by its share of the quarters that output adds too, + or -, its gap none)
+    const wts = [];
+    for (const { x: u, d: du } of U) for (const { x: v, d: dv } of V) {
+      if (u * u + v * v > a * a) continue;
+      let w = du * dv;
+      if (ch) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, u, v, 1, el.gap, du, dv); w *= qpdOut(q4, ch); if (!w) continue; }
+      wts.push(w); pts.push([u, v]);
+    }
+    // beams of one fully coherent laser at one offset do not beat with each other, and every pair
+    // of them across two offsets is weighted alike: their fields are summed first and the sums
+    // paired (a cavity's dozens of round trips become one beam a sideband). A laser of finite
+    // coherence weighs each pair by its delay, so its beams stay apart; so do pairs across lasers,
+    // each adding its own magnitude
+    const groups = new Map();
+    arr.forEach((A, i) => {
+      const k = cohGamma(root(A)) ? 'i' + i : key(A) + '|' + A.fo;
+      const g = groups.get(k);
+      if (g) { g.mem.push(i); return; }
+      groups.set(k, { A, mem: [i] });
+    });
+    const Fi = arr.map(A => pts.map(([u, v]) => arrivalField(A, u, v)));
+    const G = [...groups.values()];
+    const F = G.map(g => g.mem.length === 1 ? Fi[g.mem[0]] : Fi[g.mem[0]].map((_, k) => { const t = [0, 0, 0, 0]; for (const m of g.mem) for (let c = 0; c < 4; c++) t[c] += Fi[m][k][c]; return t; }));
+    const pairInt = (FA, FB) => { let re = 0, im = 0; for (let k = 0; k < pts.length; k++) { const c = cdotc(FA[k], FB[k]), w = wts[k]; re += w * c[0]; im += w * c[1]; } return [re, im]; };
+    for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) {
+      let A = G[i].A, B = G[j].A;
+      const same = key(A) === key(B);
+      if (same && A.fo === B.fo) continue;
+      if (!same && root(A) === root(B)) continue;
+      let re, im;
+      if (same) {
+        [re, im] = pairInt(F[i], F[j]);
+        if (A.fo > B.fo) { [A, B] = [B, A]; im = -im; }
+        // re + i im is now <E_A conj(E_B)>, A the lower: the beat's phase is its conjugate's
+        const g = cohGamma(root(A)), w = 2 * (g ? g(A.gpl + A.lag - B.gpl - B.lag) : 1) * (A.b.lmw || 0);
+        add(B.fo - A.fo, w * re, -w * im, false);
+      } else {
+        let df = C_MM / (B.nm * 1e-6) + B.fo - (C_MM / (A.nm * 1e-6) + A.fo);
+        if (Math.abs(df) > 1e12) continue;
+        // two lasers: each pair of their beams on its own, as before
+        let m = 0;
+        for (const p of G[i].mem) for (const q of G[j].mem) { const [r2, i2] = pairInt(Fi[p], Fi[q]); m += Math.hypot(r2, i2); }
+        add(Math.abs(df), 2 * Math.sqrt((A.b.lmw || 0) * (B.b.lmw || 0)) * m, 0, true);
+      }
     }
   }
   return [...tones.values()].map(t => ({ f: t.f, amp: Math.hypot(t.re, t.im), ph: Math.atan2(t.im, t.re), incoh: t.incoh })).filter(t => t.amp > 1e-12).sort((x, y) => x.f - y.f);

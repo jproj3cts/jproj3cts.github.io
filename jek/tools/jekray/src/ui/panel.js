@@ -10,7 +10,7 @@ import { KIN_TIP, adjTravel, adjTurn, holdLens, postLens, holderBodies, holderHo
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
-import { tippable, zOf } from '../engines/trace.js';
+import { lastTrace, tippable, zOf } from '../engines/trace.js';
 import { NET_SIZE } from '../core/net-size.js';
 import { H, requestRender, selFibre, selection, setSelFibreId, setSelection, showBesidePanel, sy } from './render.js';
 import { drawBarShown, ungroupEls } from './drawings.js';
@@ -20,7 +20,7 @@ import { V3D } from './view3d.js';
 import { ELEC_UI } from './elec.js';
 import { PIC_UI } from './pic.js';
 import { PART_UI } from './parts/registry.js';
-import { updateReadouts } from './readouts.js';
+import { readoutsTraced, updateReadouts } from './readouts.js';
 import { coloursRows, fibreLinkPanel, groupPanel, rfHornPanel } from './panels.js';
 import { assumedBox } from './plots.js';
 import { renderOverview, setBenchTab } from './panel-cavity.js';
@@ -392,6 +392,20 @@ export function syncPanel() {
   // (the Bench panel too: its list of sweeps has their play buttons)
   for (const box of new Set([mainPanel, benchBox, ...pinBoxes.values(), document.getElementById('swPlayList')])) if (box)
     for (const r of box._refs || []) if (document.activeElement !== r.node || r.node.tagName === 'BUTTON') r.sync();
+  syncedTrace = lastTrace;
+  readoutsTraced();                      // (a sweep's step is traced before its panels are synced: the Readout with them, not a frame later)
+}
+/* A change syncs the panels at once, and the bench is traced only as it is next drawn: what a panel shows of the light (the
+   line under a part's name, its readout tabs' greying, its plots) is brought up to that trace here, with the Readout
+   (updateReadouts, after every drawing). Nothing to do while the trace is the one the panels already show, and the boxes
+   typed in are left alone: no trace changes a setting. */
+let syncedTrace = null;
+const TYPED = new Set(['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON']);
+export function syncTraced() {
+  if (syncedTrace === lastTrace) return;
+  for (const box of new Set([mainPanel, benchBox, ...pinBoxes.values()]))
+    if (box && box.style.display !== 'none') for (const r of box._refs || []) if (!TYPED.has(r.node.tagName)) r.sync();
+  syncedTrace = lastTrace;
 }
 
 const PADLOCK_SVG = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="1.2" fill="currentColor"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';

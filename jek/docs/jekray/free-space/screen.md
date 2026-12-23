@@ -29,6 +29,12 @@ Each ray that lands is recorded with where it lands, its power, its direction, i
 
 With interpolation on (the default, `binInterp`), each beam of rays is laid onto the bins as a sampled wavefront before the fields are added, which stops fringes aliasing against the ray spacing.
 
+### Gaussian beams
+
+With the bench's light worked out as **Gaussian beams** (**Settings › Gaussian beams**), the **Screen** tab's readout is of the beams that arrive, those of one launch added as fields. It says **Read from** the Gaussian beams, and counts **Beams arriving**, where in Rays it counts **Rays hitting**. An unpolarised source sends its light as two beams, its s and p halves, so its one spot counts as two beams. A source with no beam of its own, a lamp for instance, is still traced as rays, and they are counted beside the beams. **Power received** is in mW and as a share of what the sources emit.
+
+In the diffracted field that readout, and the line under the screen's name, are still the Gaussian beams' and say so. The field's own figures are on the Diffraction tab.
+
 ### The diffracted field
 
 The **Diffraction** tab shows the field that arrives from every Gaussian beam and every ray fan:
@@ -36,7 +42,7 @@ The **Diffraction** tab shows the field that arrives from every Gaussian beam an
 - **Gaussian beams**, from the field engine;
 - **Ray fans**, taken as uniform pupils of their width and curvature.
 
-Light from separate lasers counts for each one's power: the map and figures are per unit power of the strongest arrival's laser, the others in proportion. From the strongest arrival it gives the irradiance map, the point spread function, the MTF (quoted at a spatial frequency you set), enclosed energy, and the Strehl ratio. Strehl is the peak against the peak a perfect wave from the same amplitude at the last surface would reach, which makes defocus against the screen count. On a still bench the figures show first and the Strehl ratio reads **working it out…** until its ideal, a second run of the whole field, is in. While a sweep plays with the diffracted field shown, the Strehl ratio reads **when paused**: working it out takes as long as the field itself, so it is left out of the steps rendered ahead and filled in when the sweep is paused. The optimiser's Strehl goal and File › Export › Data get it at every step. The trap of the Trap tab is treated the same way unless that tab is open when the sweep starts: then it is worked out for every step.
+Light from separate lasers counts for each one's power: the map and figures are per unit power of the strongest arrival's laser, the others in proportion. The irradiance map and the **peak irradiance** count all the light that arrives, at the brightest point: an unpolarised source's two halves, every line and laser, and the interference of one laser's own beams. From the strongest arrival alone it gives the point spread function, the MTF (quoted at a spatial frequency you set), enclosed energy, and the Strehl ratio. Strehl is the peak against the peak a perfect wave from the same amplitude at the last surface would reach, which makes defocus against the screen count. On a still bench the figures show first and the Strehl ratio reads **working it out…** until its ideal, a second run of the whole field, is in. While a sweep plays with the diffracted field shown, the Strehl ratio reads **when paused**: working it out takes as long as the field itself, so it is left out of the steps rendered ahead and filled in when the sweep is paused. The optimiser's Strehl goal and File › Export › Data get it at every step. The trap of the Trap tab is treated the same way unless that tab is open when the sweep starts: then it is worked out for every step.
 
 Near a steep focus the vector focal field is used (**Vector focus**: auto, on or off), so a screen at the focus of a high-NA objective shows the field along the axis too (see [Free-space optics: steep foci](/jek/docs/jekray/free-space/#steep-foci)).
 
@@ -55,7 +61,7 @@ The **Aberrations** tab sweeps a fan source across the field:
 - a collimated source by a field angle;
 - a diverging source (a point object) by an object height.
 
-The fan is traced again at each field. Where an aperture stop lies further along, each field's chief ray is aimed through the stop's centre. At each field the screen gives the chief ray (so the distortion), the spot, the best focus along the screen's normal (the tangential field curvature), and the wavefront, carried back to a sphere about where the chief ray lands. The wavefront is fitted with Zernike polynomials along the meridian, and across the fields with Seidel's terms $$W_{040}, W_{131}, W_{222}, W_{311}$$.
+The fan is a line of rays across the beam in the bench plane, whatever pattern the source draws its own rays in. It is traced again at each field. Where an aperture stop lies further along, each field's chief ray is aimed through the stop's centre. At each field the screen gives the chief ray (so the distortion), the spot, the best focus along the screen's normal (the tangential field curvature), and the wavefront, carried back to a sphere about where the chief ray lands. The wavefront is fitted with Zernike polynomials along the meridian, and across the fields with Seidel's terms $$W_{040}, W_{131}, W_{222}, W_{311}$$.
 
 The bench is two-dimensional, so this is the tangential (meridional) section only: astigmatism shows as a focus that moves with the field.
 

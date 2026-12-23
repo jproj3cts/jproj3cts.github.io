@@ -244,6 +244,20 @@ export function pulseLine(el) {
     'Pulse energy ' + fmtJ(E) + ' at ' + fmtW(E * P.rep * 1e6) + ' average; peak power ' + fmtW(pk) + ' at the transform limit.' +
     (P.gdd0 ? ' With that chirp it leaves ' + fmtFs(P.tau * Math.sqrt(1 + x * x)) + ' long.' : '');
 }
+/* why each of a part's readout tabs has nothing to show here ('': it has), for the tab's tooltip and for the tab opened */
+function tabWhy(el) {
+  const what = el.type === 'screen' ? 'this screen' : 'this ' + typeLabel(el).toLowerCase();
+  const all = (lastTrace.screens && lastTrace.screens[el.id]) || [];
+  const mode = lightMode(), inField = 'read in the diffracted field: Settings \u203a Diffracted field';
+  return {
+    rays: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Rays are traced in the Rays model: Settings \u203a Rays' : 'No rays of a fan reach ' + what,
+    aber: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Aberrations are worked out from rays: Settings \u203a Rays' : 'No rays of a fan reach ' + what + ' to sweep across the field',
+    plots: mode !== 'field' ? 'Its diffraction maps and plots are ' + inField : all.length ? '' : 'Nothing reaches ' + what,
+    pulse: ((lastTrace.pulses && lastTrace.pulses[el.id]) || []).length ? '' : 'No pulse reaches ' + what + ' (a source or fibre laser with \u201cPulsed\u201d ticked)',
+    trap: mode !== 'field' ? 'A trap is ' + inField : (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what,
+    scatter: mode !== 'field' ? 'A particle\u2019s light is ' + inField : scatterPrep(el) ? '' : 'No Gaussian beam reaches ' + what,
+  };
+}
 /* The tabs of an element that reads the light arriving at it (a screen, a mirror's face):
    its own settings first, then the readouts. Draws the open readout and returns true, or
    false to leave the settings to the caller. */
@@ -251,23 +265,14 @@ export function readoutTabs(el, stabs) {
   const tabs = h('div', { class: 'rt-tabs' });
   // every tab is always there; one with nothing to show here is greyed, and says why
   if (!stabs.some(([k]) => k === vs(el).screenTab)) vs(el).screenTab = 'params';
-  const btns = {}, what = el.type === 'screen' ? 'this screen' : 'this ' + typeLabel(el).toLowerCase();
+  const btns = {};
   for (const [key, label] of stabs) {
     btns[key] = h('button', { class: 'rt-tab' + (vs(el).screenTab === key ? ' on' : ''), type: 'button',
       onclick: () => { vs(el).screenTab = key; renderPanel(); } }, label);
     tabs.append(btns[key]);
   }
   bindSync(tabs, () => {
-    const all = (lastTrace.screens && lastTrace.screens[el.id]) || [];
-    const mode = lightMode(), inField = 'read in the diffracted field: Settings \u203a Diffracted field';
-    const why = {
-      rays: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Rays are traced in the Rays model: Settings \u203a Rays' : 'No rays of a fan reach ' + what,
-      aber: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Aberrations are worked out from rays: Settings \u203a Rays' : 'No rays of a fan reach ' + what + ' to sweep across the field',
-      plots: mode !== 'field' ? 'Its diffraction maps and plots are ' + inField : all.length ? '' : 'Nothing reaches ' + what,
-      pulse: ((lastTrace.pulses && lastTrace.pulses[el.id]) || []).length ? '' : 'No pulse reaches ' + what + ' (a source or fibre laser with \u201cPulsed\u201d ticked)',
-      trap: mode !== 'field' ? 'A trap is ' + inField : (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what,
-      scatter: mode !== 'field' ? 'A particle\u2019s light is ' + inField : scatterPrep(el) ? '' : 'No Gaussian beam reaches ' + what,
-    };
+    const why = tabWhy(el);
     for (const [k, w] of Object.entries(why)) if (btns[k]) { btns[k].classList.toggle('empty', !!w); btns[k].title = w; }
   });
   panel.append(tabs);
@@ -391,7 +396,7 @@ function aberSection(el) {
     'Zernike terms are fitted along the meridian (fringe numbering, the tangential ones), and Seidel’s across the fields; H is the field over its largest. The bench is 2D, so this is the tangential section only: astigmatism and field curvature show together as W22T, a focus that moves with the field. One wavelength (the first) down the path most rays take.'], 'note', 'margin-top:0.4rem'));
 }
 function aberReadout(el, A) {
-  if (!A) return [h('p', { class: 'note' }, 'No rays of a fan reach this screen.')];
+  if (!A) return [];                                    // (the note under the plot says why)
   const ok = A.fields.filter(f => f.ok);
   if (!ok.length) return [h('p', { class: 'note' }, 'Too few rays of ' + A.srcName + ' reach this screen at any field (five or more are needed).')];
   const w = v => isFinite(v) ? (Math.abs(v) < 5e-6 ? '0' : Math.abs(v) >= 100 ? v.toFixed(0) : (+v.toPrecision(3)).toString()) + ' λ' : '–';
@@ -426,7 +431,7 @@ function drawAberPlot(cv, note, el) {
   cv._full = null; cv._csv = null;
   const A = aberrations(el), view = vs(el).aberView;
   const ok = A ? A.fields.filter(f => f.ok) : [];
-  if (!ok.length) { note.textContent = A ? 'Too few rays reach this screen.' : 'No rays of a fan reach this screen.'; return; }
+  if (!ok.length) { note.textContent = A ? 'Too few rays reach this screen.' : (tabWhy(el).aber || 'No rays of a fan reach this screen') + '.'; return; }
   const fT = A.point ? { kind: 'len', title: 'object height' } : { kind: 'plain', title: 'field angle, °' };
   const col = H => { const t = (H + 1) / 2; return 'hsl(' + Math.round(220 - 220 * t) + ',70%,' + (45 - 10 * Math.abs(H)) + '%)'; };
   let series = [], sx, sy, lines = false, text = '';
@@ -492,7 +497,7 @@ function drawRayPlot(cv, note, el) {
   c.clearRect(0, 0, w, hgt);
   cv._full = null; cv._csv = null;
   updateSyncButtons();
-  if (!all.length || !st || st.empty) { note.textContent = 'Nothing has reached this screen.'; return; }
+  if (!all.length || !st || st.empty) { note.textContent = (tabWhy(el).rays || 'Nothing has reached this screen') + '.'; return; }
 
   const lam = (st.nm || 633) * 1e-6;
   const centroid = st.centroid;

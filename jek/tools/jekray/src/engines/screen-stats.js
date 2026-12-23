@@ -222,7 +222,7 @@ function screenStatsRaw(el) {
   const dirDeg = W0 > 0 ? Math.atan2(dY, dX) * 180 / Math.PI : null, tiltDeg = W0 > 0 ? tilt / W0 * 180 / Math.PI : null;
   return {
     count: hits.length,
-    power: W0,
+    power: W0, mw: lampRays(el).reduce((a, t) => a + t.w, 0),
     dirDeg, tiltDeg,
     stokes: { S0, S1, S2, S3 },
     profile,
@@ -265,6 +265,12 @@ const lampBins = el => (lo, width, n) => {
   }
   return out;
 };
+/* what a source drawn as rays sends in all, mW: every ray of every line of it, by what a ray carries (a particle's scattered
+   light by the power its cone carries) */
+const raysMw = id => ((lastTrace.emittedBy || {})[id] || 0) * ((lastTrace.raySc || {})[id] || 0) || (lastTrace.srcMw || {})[id] || 0;
+/* what an arrival's source sends in all, mW: its power, shared among every line it has whether or not that line gets here
+   (b.lmw is one line's); a copy split from a laser has its own share as its power. A tip's or a harmonic's is one line */
+const sentMw = a => a.src.virtual ? a.b.lmw : Math.max(0, a.src.power || 0);
 function gaussStats(el, beam) {
   const LR = lampRays(el), g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round(el.length / el.binWidth))) : 96, LR, lampBins(el));
   if (!g || g.empty || !(g.power > 0)) return beam ? { count: 0, power: 0, beam, empty: true, model: 'gauss' } : null;
@@ -284,7 +290,7 @@ function gaussStats(el, beam) {
   }
   const nmMain = g.perNm.length ? g.perNm.reduce((x, y) => (y.count > x.count ? y : x)).nm : null;
   const trips = [], seen = new Map();
-  for (const a of A) { const k = a.src.id; if (!seen.has(k)) seen.set(k, []); seen.get(k).push(a.opl); }
+  for (const a of A) { const k = a.src.id + '|' + a.nm; if (!seen.has(k)) seen.set(k, []); seen.get(k).push(a.opl); }
   for (const t of LR) { if (!seen.has(t.sid)) seen.set(t.sid, []); seen.get(t.sid).push(t.opl); }
   for (const L of seen.values()) { L.sort((x, y) => x - y); for (let i = 1; i < L.length; i++) if (L[i] - L[i - 1] > 1e-6) trips.push(L[i] - L[i - 1]); }
   trips.sort((x, y) => x - y);
@@ -292,7 +298,8 @@ function gaussStats(el, beam) {
   return {
     model: 'gauss',
     count: new Set(A.map(a => a.b)).size + LR.length,
-    power: g.power,
+    beams: new Set(A.map(a => a.b)).size, rays: LR.length,
+    power: g.power, mw: g.power,
     dirDeg: pw > 0 ? Math.atan2(dY, dX) * 180 / Math.PI : null, tiltDeg: pw > 0 ? tilt / pw * 180 / Math.PI : null,
     stokes: g.stokes,
     profile,
@@ -301,7 +308,7 @@ function gaussStats(el, beam) {
     beam,
     perNm: g.perNm,
     // (of what the sources whose beams reach it send out, mW against mW)
-    powerPct: (() => { const by = new Map(A.map(a => [a.src.id, a.b.lmw])); for (const t of LR) if (!by.has(t.sid)) by.set(t.sid, (lastTrace.srcMw || {})[t.sid] || 0); const E = [...by.values()].reduce((x, y) => x + y, 0); return E > 0 ? 100 * g.power / E : 0; })(),
+    powerPct: (() => { const by = new Map(A.map(a => [a.src.id, sentMw(a)])); for (const t of LR) if (!by.has(t.sid)) by.set(t.sid, raysMw(t.sid)); const E = [...by.values()].reduce((x, y) => x + y, 0); return E > 0 ? 100 * g.power / E : 0; })(),
     centroid: g.centroid,
     rms: g.rms,
     full: g.hi - g.lo,

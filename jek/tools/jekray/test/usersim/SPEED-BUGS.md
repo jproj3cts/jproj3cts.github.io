@@ -174,3 +174,13 @@ Seen again: SP-80 (J23E, Fabry-Perot and Fox-Li), SP-81 (J24E: 4.641 kW/cm² whe
 
 **The owner's decision, 23 Dec 2026**: correct all four wrong figures: SP-30 (Strehl ratio away from focus), SP-32 (back focal distance off the axis), SP-81 (light at a
 particle away from the focus) and SP-92 (the Trap's scattered power for a larger sphere), each tested against an independent calculation.
+
+Checked, SP-50 to SP-72, 23 Dec 2026 (by an agent that made none of the visits):
+- **Confirmed**, to be fixed: SP-61 (engines/pd-cavity.js:202 gives the last answer unmarked, engines/fibre-face.js:954 keeps it as that step's own for good; fibre tips too),
+  SP-50 (Undo works; the mouse on its way to it crosses View, which opens, and Fit view is under the click), SP-52 (`lensNm`, ui/parts/lens.js:130), SP-54, SP-55,
+  SP-57, SP-59, SP-60 (`sensitivityGen`, ui/optimise.js:687: never asks whether parts overlap), SP-63, SP-64 (the time left, the count of passes), SP-65,
+  SP-66 (engines/volume.js:667: 0.13% of the light, focused, sets the brightness of the whole slice; at rest too), SP-68, SP-71, SP-72 (by its cause), SP-53.
+- **New, SP-112**: a screen's Diffraction figures are taken over by a stray focus: w 17.8 µm where 99.87% of the light is a beam of 1.40 mm (`vfApply`, engines/vector-focus.js:238).
+- **As earlier ones**: SP-62 (SP-1, SP-2, SP-11), SP-69 (SP-3).
+- **For the owner**: SP-51 (source files whose width and waist disagree: setting the width on load moves the rays of six examples), SP-58 (what ∿ does on
+  Scan), SP-67 ("none: at its limit", or 75.7 dB), SP-70 (names in 3D).

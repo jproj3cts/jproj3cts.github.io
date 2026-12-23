@@ -27,7 +27,7 @@ import { fieldCardArg } from './field-card.js';
 
 /* ---------- Sweeps: each value oscillates on one shared clock ----------
    value = From + (To − From) · shape(f·T + phase/360), so phases are relative
-   to one another and "Sync phases" simply zeroes them all. */
+   to one another and "Zero phases" simply zeroes them all. */
 
 export const playing = new Map();          // "id|path" → { id, path }
 export let clockT = 0;                     // seconds; advances while anything plays

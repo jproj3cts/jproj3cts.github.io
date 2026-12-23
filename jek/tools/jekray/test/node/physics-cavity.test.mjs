@@ -128,3 +128,20 @@ test('the laser locked or left as built: a detector follows the choice at once',
   assert.ok(built < 0.1 * lock, 'as built, off resonance: ' + built);
   assert.equal(again, lock);
 });
+
+test('the light circulating is the source’s, whatever its polarisation', async () => {
+  const { openBench } = await import('../../headless.mjs'), { cavSolved, cavHolds } = await import('../../src/engines/cavity.js');
+  const { popRun } = await import('../../src/engines/beam-tree.js'), { allSources } = await import('../../src/state/elements.js');
+  // on the lock T / (1 - R)^2 of the source goes forward, for all of its light: its s and p halves together
+  for (const pol of ['s', 'p', 'unpolarised']) {
+    (await openBench(plates({ pol }))).trace();
+    const c = findCavities()[0];
+    popRun(TRACE.lastTrace.beams, allSources());
+    const H = cavHolds(cavSolved.get(c.id), c.Lg, allSources()[0]);
+    // (the loop's start is behind one mirror or the other: 10 behind the first, 9 behind the second)
+    const want = c.names[0] === 'M1' ? 10 : 9;
+    assert.ok(Math.abs(H.circ / want - 1) < 2e-3, pol + ': ' + H.circ + ' against ' + want);
+    assert.ok(Math.abs(H.gain / 100 - 1) < 2e-3, pol + ': built up ' + H.gain);
+    assert.equal(H.modes, 1);
+  }
+});

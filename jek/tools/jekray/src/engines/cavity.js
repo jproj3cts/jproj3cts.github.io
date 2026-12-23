@@ -1,7 +1,7 @@
 import { gainAt, gainSmall } from '../core/crystals.js';
 import { accN } from '../state/accuracy.js';
 import { hermite, m2Of } from '../core/pulses.js';
-import { fanFromGauss, modeM2 } from '../core/beams-hom.js';
+import { cavLine, fanFromGauss, modeM2 } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
 import { deg } from '../state/project.js';
 import { getEl } from '../state/elements.js';
@@ -832,6 +832,21 @@ export function* cavSteady(inst, beams, b, decision0, eng) {
   for (let it = 0; it < 60; it++) { const a = lo + (hi - lo) * 0.382, c = lo + (hi - lo) * 0.618; if (at(a).P > at(c).P) hi = c; else lo = a; }
   const dLock = 0.5 * (lo + hi);
   return { ctx, Q, H, m, beta, at, scan, dLock, P0: at(0).P, Plock: at(dLock).P };
+}
+
+/* What a solved loop (cavSolved) holds at a detuning, in the source's own power: every launch of it (the s and p halves of
+   unpolarised light), every mode of a beam of M^2 above 1, each solve's field in its own unit (scale). centre: at the
+   laser line's centre; circ: over its line, where it has one; locked: the sum of their peaks; gain: circ at the centre
+   against the light let in */
+export function cavHolds(S, Lg, src) {
+  const all = [S, ...(S.others || [])].filter(r => r.res), k = r => r.scale ?? 1, line = all.map(r => cavLine(r.res, Lg, src));
+  const sum = f => all.reduce((a, r, i) => a + k(r) * f(r, i), 0), centreAt = (r, d) => r.res.at(d).P, lineAt = (r, i, d) => (line[i] ? line[i].avg(d) : centreAt(r, d));
+  const first = all.filter(r => !(typeof r.mode === 'number' && r.mode > 0)), of = f => first.reduce((a, r) => a + k(r) * f(r), 0);
+  return {
+    centre: sum(r => centreAt(r, r.delta)), circ: sum((r, i) => lineAt(r, i, r.delta)), locked: sum(r => r.res.Plock), broad: line.some(Boolean),
+    gain: of(r => centreAt(r, r.delta)) / of(r => r.res.beta ** 2), modes: new Set(all.map(r => (typeof r.mode === 'number' ? r.mode : 0))).size,
+    centreAt: d => sum(r => centreAt(r, d)), lineAt: d => sum((r, i) => lineAt(r, i, d)),
+  };
 }
 
 /* ---------- Cavities: their own modes (Fox and Li) ----------

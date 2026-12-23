@@ -434,11 +434,19 @@ export function* popRunGen(beams, srcs, opts = {}) {
         }
         got = { X, Xinc, res, delta, mode, bRef: F0 };
         store.set(key, got);
-        if (!opts.paraxial && !job.mode && !b.fo) cavSolved.set(L.canon, Object.assign({ eng, trace: lastTrace, others: [] }, got));
+        // (at: which launch and which of its modes this is, and what its field's unit of power is of the source: the round
+        // engine's profile holds unit power, its Jones vector the amplitude)
+        const at = { launch: L.path[0], mode: job.mode || 0, scale: eng === '2d' ? 1 : b.J.reduce((a, v) => a + v * v, 0) };
+        if (!opts.paraxial && !job.mode && !b.fo) {
+          // (unpolarised light is two launches, its s and p halves, each half the power: the other half's solve is kept with this one's)
+          const S = cavSolved.get(L.canon), B0 = beams[L.path[0]], P0 = S && S.trace === lastTrace && beams[S.launch];
+          const half = P0 && S.eng === eng && S.launch !== L.path[0] && P0.src === B0.src && P0.nm === B0.nm && P0.coh !== B0.coh;
+          cavSolved.set(L.canon, Object.assign({ eng, trace: lastTrace, others: half ? [{ res: S.res, delta: S.delta, launch: S.launch, mode: 0, scale: S.scale }, ...S.others] : [] }, got, { launch: at.launch, scale: at.scale }));
+        }
         else if (b.fo) { /* a sideband's solve: not the laser's own, so not for the card */ }
         else if (!opts.paraxial && res) {         // the other modes' solves, for the readouts
           const S = cavSolved.get(L.canon);
-          if (S && S.trace === lastTrace) S.others.push({ res, delta });
+          if (S && S.trace === lastTrace) S.others.push({ res, delta, ...at });
         }
       }
       // what the steady state holds against the injected light: a branch leaking out of the

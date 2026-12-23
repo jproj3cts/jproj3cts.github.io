@@ -1,6 +1,5 @@
 import { TEST_MODE, clamp } from '../core/constants.js';
 import { fmtHz, fmtLen, fmtW } from '../core/format.js';
-import { cavLine } from '../core/beams-hom.js';
 import { allParts, deg, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
 import { allSources, getEl, holderOf, lightMode, lightOf, setLightMode } from '../state/elements.js';
 import { curBench } from '../state/tabs.js';
@@ -18,7 +17,7 @@ import {
   zoomRange
 } from './plots.js';
 import { popRadii, popStats, qdht } from '../engines/field.js';
-import { cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
+import { cavHolds, cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
 import { interp2, popStats2 } from '../engines/field2d.js';
 import { popRunGen } from '../engines/beam-tree.js';
 import { changed, partsListMenu } from './actions.js';
@@ -142,16 +141,13 @@ function cavityCard(c) {
       }
     }
     if (P) {
-      const scale = S.eng === '2d' ? 1 : (() => { const J = c.segs[0].J; return J.reduce((a, v) => a + v * v, 0); })();
       const off = -P.dLock * c.fsr / (2 * Math.PI), src = getEl(c.segs[0].src);
-      // every mode of a beam of M^2 above 1, and over the laser's line when it has one
-      const all = [S, ...(S.others || [])], line = r => cavLine(r.res, c.Lg || c.Lopt, src);
-      const circ0 = all.reduce((a, r) => a + r.res.at(r.delta).P, 0) * scale;
-      const circ = all.reduce((a, r) => { const l = line(r); return a + (l ? l.avg(r.delta) : r.res.at(r.delta).P); }, 0) * scale;
+      // both halves of unpolarised light, every mode of a beam of M^2 above 1, and over the laser's line when it has one
+      const Hd = cavHolds(S, c.Lg || c.Lopt, src), circ0 = Hd.centre, circ = Hd.circ;
       rows.push(['Circulating (\u00d7 the source)', String(+circ.toPrecision(4)) + (S.mode === 'lock' ? ', locked' : ', as built') + (circ !== circ0 ? ', over the laser\u2019s line' : '')]);
       if (circ !== circ0) rows.push(['At the line\u2019s centre', String(+circ0.toPrecision(4))]);
-      if (all.length > 1) rows.push(['Beam modes summed (M\u00b2)', String(all.length)]);
-      rows.push(['Built up from what gets in', String(+(P.at(S.delta).P / (P.beta * P.beta)).toPrecision(4)) + '\u00d7']);
+      if (Hd.modes > 1) rows.push(['Beam modes summed (M\u00b2)', String(Hd.modes)]);
+      rows.push(['Built up from what gets in', String(+Hd.gain.toPrecision(4)) + '\u00d7']);
       rows.push(['As built, off resonance by', fmtHz(Math.abs(off))]);
     } else rows.push(['Steady state', none ? CAV_NONE[none] : 'working it out\u2026']);
     const s2 = JSON.stringify(rows);
@@ -217,9 +213,7 @@ function drawCavityScan(cv, c, pseudo) {
   const n = Math.max(400, Math.round(A.w * 2));
   // every mode of a beam of M^2 above 1 adds its power; a laser with a line of its own
   // builds up the average over it (solid), the line's centre alone shown faint
-  const all = [S, ...(S.others || [])], src = getEl(c.segs[0].src);
-  const lines = all.map(r => cavLine(r.res, c.Lg || c.Lopt, src));
-  const pk = all.reduce((a, r) => a + r.res.Plock, 0);
+  const Hd = cavHolds(S, c.Lg || c.Lopt, getEl(c.segs[0].src)), pk = Hd.locked;
   const curve = (fn, style, lw) => {
     g.strokeStyle = style; g.lineWidth = lw; g.beginPath();
     for (let i = 0; i <= n; i++) {
@@ -230,16 +224,15 @@ function drawCavityScan(cv, c, pseudo) {
     g.stroke();
   };
   g.save(); g.beginPath(); g.rect(A.l, A.t - 2, A.w + 2, A.h + 4); g.clip();
-  const centre = d => all.reduce((a, r) => a + r.res.at(d).P, 0);
-  const avgd = d => all.reduce((a, r, k) => a + (lines[k] ? lines[k].avg(d) : r.res.at(d).P), 0);
-  plotCsv(cv, 'cavity scan', ['detuning_Hz', 'circulating_of_peak', ...(lines.some(Boolean) ? ['over_the_line'] : [])], () => {
+  const centre = Hd.centreAt, avgd = Hd.lineAt;
+  plotCsv(cv, 'cavity scan', ['detuning_Hz', 'circulating_of_peak', ...(Hd.broad ? ['over_the_line'] : [])], () => {
     const r = [];
-    for (let i = 0; i <= 1000; i++) { const f = -0.5 + i / 1000, d = -2 * Math.PI * f; r.push([f * c.fsr, centre(d) / pk, ...(lines.some(Boolean) ? [avgd(d) / pk] : [])]); }
+    for (let i = 0; i <= 1000; i++) { const f = -0.5 + i / 1000, d = -2 * Math.PI * f; r.push([f * c.fsr, centre(d) / pk, ...(Hd.broad ? [avgd(d) / pk] : [])]); }
     return r;
   });
-  if (lines.some(Boolean)) {
+  if (Hd.broad) {
     curve(centre, 'rgba(90,180,200,0.35)', 1);
-    curve(d => all.reduce((a, r, k) => a + (lines[k] ? lines[k].avg(d) : r.res.at(d).P), 0), getCss('--jek-cyan'), 1.6);
+    curve(avgd, getCss('--jek-cyan'), 1.6);
   } else curve(centre, getCss('--jek-cyan'), 1.3);
   // where the laser is as built (0) and where the lock puts it
   const mark = (f, dash) => { const X = A.l + (f - xa) / (xb - xa) * A.w; g.strokeStyle = inkA(0.35); g.setLineDash(dash); g.beginPath(); g.moveTo(X, A.t); g.lineTo(X, A.t + A.h); g.stroke(); g.setLineDash([]); };

@@ -600,7 +600,7 @@ export function popSlices(items, perIn) {
     const cols = [], Ys = [], gains = [], cuts = [], inners = [];
     sliceAhead(item, ts);
     for (const t of ts) {
-      const { x, I, sym, w, half, gain, inner, dys } = grouped ? popGroupCut(item, t) : sg.leg.cut(t);
+      const { x, I, sym, w, half, gain, inner, dys, top } = grouped ? popGroupCut(item, t) : sg.leg.cut(t);
       inners.push(inner || 0);
       gains.push(grouped ? gain : 1);
       const n = x.length;
@@ -636,7 +636,7 @@ export function popSlices(items, perIn) {
         }
       }
       Ys.push(Math.min(half, 1.3 * Math.max(X99, w)));
-      cuts.push({ x, I, sym, n, Imax });
+      cuts.push({ x, I, sym, n, Imax: grouped ? top : Imax });       // (a group's: of the light that carries it, see popGroupCut)
     }
     // The drawn width, steadied along the beam: each slice as wide as the widest of its near
     // neighbours. Light that fills its own grid (what went round a lens) is drawn to the grid's
@@ -668,7 +668,7 @@ export function popSlices(items, perIn) {
           if (i1 - i0 >= 3) { let a = 0; for (let i = i0; i <= i1; i++) a += I[i]; v = a / (i1 - i0 + 1); }
           else v = I[lo] + (I[hi] - I[lo]) * (y - x[lo]) / (x[hi] - x[lo]);
         }
-        v = Imax > 0 ? v / Imax : 0;
+        v = Imax > 0 ? Math.min(1, v / Imax) : 0;
         // the outer fifth fades to nothing, so light that reaches the edge of what is drawn ends softly
         const au = Math.abs(u);
         if (au > 0.8) v *= 0.5 * (1 + Math.cos(Math.PI * (au - 0.8) / 0.2));

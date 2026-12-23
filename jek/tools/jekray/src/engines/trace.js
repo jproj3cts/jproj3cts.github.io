@@ -2513,7 +2513,9 @@ function traceSceneAsPosed() {
       if (probe && bounce >= maxB) probes.push({ src: src.id, h: probeH, x: px, y: py, dx, dy, last: probeLast, par });
       // (of a particle's scattered light: not its probes, nor the rays that only carry a figure, nor a ray stopped short of its part; sc 1 a ray of the
       // cone's cut by the bench plane, drawn in 2D too, sc 2 the rest of the cone, in 3D)
-      if (!chief && !src.vProbe && !(src.vRays && !src.vRays[vK].draw)) rays.push({ pts, zs: pts.zs && pts.zs.slice(0, pts.length >> 1), colour, w, src: src.id, bench: bn, rid: id, fam, ev: path, J: [sr, si, pr, pi], ...(src.vRays ? { sc: src.vRays[vK].draw } : {}) });
+      // (one that ends on what takes its light, a mask's dark part or a crossed polariser, came there with the power its line set out with)
+      const kept = w >= 0.75 * wLine;
+      if (!chief && !src.vProbe && !(src.vRays && !src.vRays[vK].draw)) rays.push({ pts, zs: pts.zs && pts.zs.slice(0, pts.length >> 1), colour, ...(kept ? { w, J: [sr, si, pr, pi] } : { w: wLine, J: jLine }), src: src.id, bench: bn, rid: id, fam, ev: path, ...(src.vRays ? { sc: src.vRays[vK].draw } : {}) });
     }
     }
   }

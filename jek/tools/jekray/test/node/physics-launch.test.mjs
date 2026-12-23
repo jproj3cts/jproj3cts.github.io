@@ -1,0 +1,32 @@
+/* What a source sends out, and what the bench counts of it: nothing at 0 mW, the power floor as a share of each launch,
+   the light drawn up to what stops it, and the Bench panel's count of straight legs. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { engine } from '../../headless.mjs';
+const E = await engine();                                       // first: the page's stand-ins, then the modules in order
+const PC = await import('../../src/engines/pd-cavity.js');
+const FF = await import('../../src/engines/fibre-face.js');
+const SS = await import('../../src/engines/screen-stats.js');
+const RO = await import('../../src/ui/readouts.js');
+
+function open(model, elements, more) {
+  E.EL.loadProject(JSON.parse(JSON.stringify({ format: 'jekray', version: 1, light: { rays: model === 'rays', envelope: model === 'gauss', field: model === 'field' }, elements, ...more })));
+  E.TRACE.setLastTraceKey(null); E.TRACE.traceScene(); PC.popScreenCache.clear();
+  return { el: id => E.ST.project.elements.find(e => e.id === id), T: E.TRACE.lastTrace };
+}
+const near = (got, want, rel, msg) => assert.ok(Math.abs(got - want) <= rel * Math.abs(want), msg + ': ' + got + ', ' + want + ' expected');
+const laser = o => ({ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 632.8, width: 4, gauss: true, w0: 2, popN: 128, popSet: true, pol: 'p', rays: 9, power: 1, ...o });
+const screen = o => ({ type: 'screen', id: 'C', name: 'C', x: 60, y: 0, angle: 180, length: 25.4, ...o });
+const plate = { type: 'prism', shape: 'window', id: 'W', name: 'W', x: 0, y: 0, angle: 0, size: 25, thickness: 5, material: { glass: 'N-BK7' } };
+const bench = () => Object.fromEntries(RO.benchReadout()[0]);
+
+test('rays that a mask or a crossed polariser stops are drawn up to it, with the power they come with', () => {
+  const slits = { type: 'mask', id: 'M', name: 'M', x: 0, y: 0, angle: 0, length: 25.4, amp: '(abs(abs(x)-0.25)<0.025)', delay: '0' };
+  const wall = { type: 'polariser', id: 'M', name: 'M', x: 0, y: 0, angle: 0, length: 25.4, axis: 90 };
+  for (const part of [slits, wall]) {
+    const { T } = open('rays', [laser({ rays: 21 }), part, screen()]);
+    const upTo = T.rays.filter(r => Math.abs(r.pts[0] + 60) < 1e-6);
+    assert.equal(upTo.length, 21, part.type + ': every ray leaves the source');
+    for (const r of upTo) { near(r.w, 1, 1e-9, 'its power'); assert.ok(r.pts[r.pts.length - 2] > -1e-3, 'and reaches the ' + part.type); }
+  }
+});

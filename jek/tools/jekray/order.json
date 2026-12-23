@@ -13,6 +13,7 @@
   "core/format.js",
   "core/datafiles.js",
   "core/gif.js",
+  "core/video-file.js",
   "core/glass-catalog.js",
   "core/glass-cat.js",
   "core/glass-thermal.js",

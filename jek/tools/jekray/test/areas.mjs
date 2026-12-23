@@ -85,9 +85,9 @@ export const AREAS = {
     browser: ['Scripts', 'Data export'],
   },
   data: {
-    what: 'data export: the file writers (zip, CSV, JSON, Excel, NumPy, MATLAB), the bench’s numbers gathered, File › Export data, a script’s save(); video and GIF (the GIF encoder, the recorder)',
-    src: ['src/core/datafiles.js', 'src/engines/data-export.js', 'src/io/data-export.js', 'src/core/gif.js', 'src/io/video.js'],
-    node: ['datafiles.test.mjs', 'data-export.test.mjs', 'pro-gate.test.mjs', 'headless.test.mjs', 'gif.test.mjs'],
+    what: 'data export: the file writers (zip, CSV, JSON, Excel, NumPy, MATLAB), the bench’s numbers gathered, File › Export data, a script’s save(); video and GIF (the GIF encoder, the WebM and MP4 writers, the recorder)',
+    src: ['src/core/datafiles.js', 'src/engines/data-export.js', 'src/io/data-export.js', 'src/core/gif.js', 'src/core/video-file.js', 'src/io/video.js'],
+    node: ['datafiles.test.mjs', 'data-export.test.mjs', 'pro-gate.test.mjs', 'headless.test.mjs', 'gif.test.mjs', 'video-file.test.mjs'],
     browser: ['Data export', 'Scripts'],
   },
   scatter: {

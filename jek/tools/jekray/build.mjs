@@ -151,7 +151,7 @@ export function scan() {
 /* what a browser, its workers and the page's own <script> tags give every module */
 const PAGE_NAMES = new Set(`self window document location screen innerWidth innerHeight addEventListener matchMedia getComputedStyle
   requestAnimationFrame cancelAnimationFrame localStorage sessionStorage indexedDB alert confirm prompt createImageBitmap
-  WorkerGlobalScope Worker OffscreenCanvas ImageData ImageBitmap Image FileReader MediaRecorder ResizeObserver MutationObserver
+  WorkerGlobalScope Worker OffscreenCanvas ImageData ImageBitmap Image FileReader MediaRecorder VideoEncoder VideoFrame ResizeObserver MutationObserver
   Node HTMLCanvasElement HTMLInputElement PointerEvent WheelEvent KeyboardEvent GPUBufferUsage GPUMapMode qrcode`.split(/\s+/));
 /* a name a module uses that nothing declares: it would only fail once that line runs. (Node's own globals pass; so does a
    name set on window by a module, and any name declared at some depth in the same module.) Every tool's lint asks this. */

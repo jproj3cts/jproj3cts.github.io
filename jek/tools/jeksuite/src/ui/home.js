@@ -79,6 +79,8 @@ export const personalWs = () => account && (account.workspaces.find(w => w.kind 
 /* why the cloud's work is not open ('' when it is): no plan anywhere the person can save */
 const newPlaces = () => (account ? account.workspaces : []).filter(w => w.kind === 'personal' || (w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')));
 const proWhy = () => (!account ? 'Sign in, top right' : newPlaces().some(w => w.active) ? '' : 'Needs JEKrayPro');
+/* an empty list without a plan: where the work is instead */
+const NO_CLOUD = 'Keeping work in the cloud needs JEKrayPro. Without it, each app keeps yours in this browser, and saves it as a file from its File menu.';
 const homeSay = (fn, ok) => async () => {
   try { const out = await fn(); if (ok) toast(typeof ok === 'function' ? ok(out) : ok); }
   catch (err) { toast(err.status === 402 ? 'That needs JEKrayPro.' : err.message, true); }
@@ -772,7 +774,7 @@ export async function fillHome() {
   if (!folderCards.length && !benchCards.length) out.push(h('p', { class: 'rt-hempty' }, bin ? 'The bin is empty. Deleted benches stay here for 30 days.'
     : !appPage && homeView.only ? 'No ' + filesOf(homeView.only) + ' here.'
     : P.q ? 'No bench matches “' + P.q + '”.' : P.view === 'recent' ? 'Nothing yet.' : P.folder ? 'This folder is empty.'
-    : appPage ? 'No ' + filesOf(appPage.id) + ' here yet.' : 'No benches yet. Start one with New, top right, or use Save to cloud in an app’s File menu.'));
+    : appPage ? 'No ' + filesOf(appPage.id) + ' here yet.' : proWhy() ? 'No benches yet. ' + NO_CLOUD : 'No benches yet. Start one with New, top right, or use Save to cloud in an app’s File menu.'));
   homeKeys = {
     clear: () => { picked.clear(); pickedF.clear(); paintPicked(); },
     all: () => { if (!order.length && !foldersHere.length) return false; for (const id of order) picked.add(id); if (can) for (const f of foldersHere) pickedF.add(f.id); paintPicked(); return true; },
@@ -790,7 +792,7 @@ export async function fillHome() {
     const b = benches.find(x => x.id === P.sel);
     if (!b) {
       prev.replaceChildren(h('span', { class: 'thumb rt-nopic' }, 'No bench picked'), h('h3', null, 'No ' + filesOf(appPage.id) + (P.folder || P.q ? ' here' : ' yet')),
-        h('p', null, P.folder || P.q ? 'Pick another folder, or start one.' : 'Start one, or save one from ' + inApp(appPage.id) + ' with File › Save to cloud.'),
+        h('p', null, P.folder || P.q ? 'Pick another folder, or start one.' : proWhy() ? NO_CLOUD : 'Start one, or save one from ' + inApp(appPage.id) + ' with File › Save to cloud.'),
         h('div', { class: 'rt-actions' }, h('button', { type: 'button', class: 'rt-btn primary', onclick: () => startNew(appPage.id) }, 'New ' + thingOf(appPage.id))));
       return;
     }

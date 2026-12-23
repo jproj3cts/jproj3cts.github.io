@@ -3,7 +3,9 @@
    browser's own dialogs and the pointer are all on the screen, as they are not in a headless page's screenshots.
    What the hands and eyes may use is act(); everything else kept here is evidence for afterwards (sealed/).
    USERSIM_WINDOW=1 (a laptop with a desktop of its own): the display is a window on that desktop (Xwayland), drawn by its own
-   graphics chip. USERSIM_SLOW=<n>: the page's processor slowed n times. */
+   graphics chip. USERSIM_SLOW=<n>: the page's processor slowed n times.
+   (With no graphics chip the 2D bench is drawn by the processor, --disable-gpu, at about 55 frames a second; through SwiftShader it was 5.
+   Only 3D goes through SwiftShader, and is far slower than on any real machine.) */
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -164,7 +166,7 @@ export async function openScreen({ out, size = '1400x900', path = PAGE, token = 
   start('openbox', []); await sleep(400);
   const profile = join(sealed, 'profile'), url = `http://localhost:${site.port}${path}`;
   start(findChrome(), ['--no-sandbox', '--test-type', '--disable-infobars', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--password-store=basic', '--disable-features=Translate,MediaRouter',
-    ...(WINDOW ? ['--ozone-platform=x11'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--proxy-server=direct://', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1',
+    ...(WINDOW ? ['--ozone-platform=x11'] : ['--disable-gpu', '--enable-unsafe-swiftshader']), '--proxy-server=direct://', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1',
     `--user-data-dir=${profile}`, '--remote-debugging-port=0', `--window-size=${W},${H}`, '--window-position=0,0', '--start-maximized', token ? 'about:blank' : url]);
   const ear = await listenIn(profile, note, slow);
   if (token) await ear.openAs(token, url);

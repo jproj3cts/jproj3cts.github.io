@@ -1,0 +1,406 @@
+{
+ "format": "jekray",
+ "version": 1,
+ "light": {
+  "rays": false,
+  "envelope": true,
+  "field": false
+ },
+ "elements": [
+  {
+   "type": "source",
+   "id": "S0",
+   "name": "Laser 1",
+   "x": -180,
+   "y": 120,
+   "angle": 0,
+   "wavelength": 633,
+   "gauss": true,
+   "w0": 0.5,
+   "width": 2,
+   "rays": 7
+  },
+  {
+   "type": "lens",
+   "id": "L0",
+   "name": "Lens 1",
+   "x": -120,
+   "y": 120,
+   "angle": 0,
+   "f": 100,
+   "length": 20
+  },
+  {
+   "type": "splitter",
+   "id": "B0",
+   "name": "Splitter 1",
+   "x": -40,
+   "y": 120,
+   "angle": 45,
+   "length": 20
+  },
+  {
+   "type": "mirror",
+   "id": "M0",
+   "name": "Mirror 1",
+   "x": 60,
+   "y": 120,
+   "angle": 170,
+   "length": 20
+  },
+  {
+   "type": "lens",
+   "id": "K0",
+   "name": "Second lens 1",
+   "x": 10,
+   "y": 120,
+   "angle": 0,
+   "f": 80,
+   "length": 20
+  },
+  {
+   "type": "stop",
+   "id": "I0",
+   "name": "Iris 1",
+   "x": -80,
+   "y": 120,
+   "angle": 0,
+   "length": 20,
+   "aperture": 8
+  },
+  {
+   "type": "screen",
+   "id": "D0",
+   "name": "Screen 1",
+   "x": 130,
+   "y": 132,
+   "angle": 180,
+   "length": 20
+  },
+  {
+   "type": "detector",
+   "id": "P0",
+   "name": "Detector 1",
+   "x": -40,
+   "y": 145,
+   "angle": -90,
+   "length": 10
+  },
+  {
+   "type": "source",
+   "id": "S1",
+   "name": "Laser 2",
+   "x": -180,
+   "y": 60,
+   "angle": 0,
+   "wavelength": 633,
+   "gauss": true,
+   "w0": 0.5,
+   "width": 2,
+   "rays": 7
+  },
+  {
+   "type": "lens",
+   "id": "L1",
+   "name": "Lens 2",
+   "x": -120,
+   "y": 60,
+   "angle": 0,
+   "f": 100,
+   "length": 20
+  },
+  {
+   "type": "splitter",
+   "id": "B1",
+   "name": "Splitter 2",
+   "x": -40,
+   "y": 60,
+   "angle": 45,
+   "length": 20
+  },
+  {
+   "type": "mirror",
+   "id": "M1",
+   "name": "Mirror 2",
+   "x": 60,
+   "y": 60,
+   "angle": 170,
+   "length": 20
+  },
+  {
+   "type": "lens",
+   "id": "K1",
+   "name": "Second lens 2",
+   "x": 10,
+   "y": 60,
+   "angle": 0,
+   "f": 80,
+   "length": 20
+  },
+  {
+   "type": "stop",
+   "id": "I1",
+   "name": "Iris 2",
+   "x": -80,
+   "y": 60,
+   "angle": 0,
+   "length": 20,
+   "aperture": 8
+  },
+  {
+   "type": "screen",
+   "id": "D1",
+   "name": "Screen 2",
+   "x": 130,
+   "y": 72,
+   "angle": 180,
+   "length": 20
+  },
+  {
+   "type": "detector",
+   "id": "P1",
+   "name": "Detector 2",
+   "x": -40,
+   "y": 85,
+   "angle": -90,
+   "length": 10
+  },
+  {
+   "type": "source",
+   "id": "S2",
+   "name": "Laser 3",
+   "x": -180,
+   "y": 0,
+   "angle": 0,
+   "wavelength": 633,
+   "gauss": true,
+   "w0": 0.5,
+   "width": 2,
+   "rays": 7
+  },
+  {
+   "type": "lens",
+   "id": "L2",
+   "name": "Lens 3",
+   "x": -120,
+   "y": 0,
+   "angle": 0,
+   "f": 100,
+   "length": 20
+  },
+  {
+   "type": "splitter",
+   "id": "B2",
+   "name": "Splitter 3",
+   "x": -40,
+   "y": 0,
+   "angle": 45,
+   "length": 20
+  },
+  {
+   "type": "mirror",
+   "id": "M2",
+   "name": "Mirror 3",
+   "x": 60,
+   "y": 0,
+   "angle": 170,
+   "length": 20
+  },
+  {
+   "type": "lens",
+   "id": "K2",
+   "name": "Second lens 3",
+   "x": 10,
+   "y": 0,
+   "angle": 0,
+   "f": 80,
+   "length": 20
+  },
+  {
+   "type": "stop",
+   "id": "I2",
+   "name": "Iris 3",
+   "x": -80,
+   "y": 0,
+   "angle": 0,
+   "length": 20,
+   "aperture": 8
+  },
+  {
+   "type": "screen",
+   "id": "D2",
+   "name": "Screen 3",
+   "x": 130,
+   "y": 12,
+   "angle": 180,
+   "length": 20
+  },
+  {
+   "type": "detector",
+   "id": "P2",
+   "name": "Detector 3",
+   "x": -40,
+   "y": 25,
+   "angle": -90,
+   "length": 10
+  },
+  {
+   "type": "source",
+   "id": "S3",
+   "name": "Laser 4",
+   "x": -180,
+   "y": -60,
+   "angle": 0,
+   "wavelength": 633,
+   "gauss": true,
+   "w0": 0.5,
+   "width": 2,
+   "rays": 7
+  },
+  {
+   "type": "lens",
+   "id": "L3",
+   "name": "Lens 4",
+   "x": -120,
+   "y": -60,
+   "angle": 0,
+   "f": 100,
+   "length": 20
+  },
+  {
+   "type": "splitter",
+   "id": "B3",
+   "name": "Splitter 4",
+   "x": -40,
+   "y": -60,
+   "angle": 45,
+   "length": 20
+  },
+  {
+   "type": "mirror",
+   "id": "M3",
+   "name": "Mirror 4",
+   "x": 60,
+   "y": -60,
+   "angle": 170,
+   "length": 20
+  },
+  {
+   "type": "lens",
+   "id": "K3",
+   "name": "Second lens 4",
+   "x": 10,
+   "y": -60,
+   "angle": 0,
+   "f": 80,
+   "length": 20
+  },
+  {
+   "type": "stop",
+   "id": "I3",
+   "name": "Iris 4",
+   "x": -80,
+   "y": -60,
+   "angle": 0,
+   "length": 20,
+   "aperture": 8
+  },
+  {
+   "type": "screen",
+   "id": "D3",
+   "name": "Screen 4",
+   "x": 130,
+   "y": -48,
+   "angle": 180,
+   "length": 20
+  },
+  {
+   "type": "detector",
+   "id": "P3",
+   "name": "Detector 4",
+   "x": -40,
+   "y": -35,
+   "angle": -90,
+   "length": 10
+  },
+  {
+   "type": "source",
+   "id": "S4",
+   "name": "Laser 5",
+   "x": -180,
+   "y": -120,
+   "angle": 0,
+   "wavelength": 633,
+   "gauss": true,
+   "w0": 0.5,
+   "width": 2,
+   "rays": 7
+  },
+  {
+   "type": "lens",
+   "id": "L4",
+   "name": "Lens 5",
+   "x": -120,
+   "y": -120,
+   "angle": 0,
+   "f": 100,
+   "length": 20
+  },
+  {
+   "type": "splitter",
+   "id": "B4",
+   "name": "Splitter 5",
+   "x": -40,
+   "y": -120,
+   "angle": 45,
+   "length": 20
+  },
+  {
+   "type": "mirror",
+   "id": "M4",
+   "name": "Mirror 5",
+   "x": 60,
+   "y": -120,
+   "angle": 170,
+   "length": 20
+  },
+  {
+   "type": "lens",
+   "id": "K4",
+   "name": "Second lens 5",
+   "x": 10,
+   "y": -120,
+   "angle": 0,
+   "f": 80,
+   "length": 20
+  },
+  {
+   "type": "stop",
+   "id": "I4",
+   "name": "Iris 5",
+   "x": -80,
+   "y": -120,
+   "angle": 0,
+   "length": 20,
+   "aperture": 8
+  },
+  {
+   "type": "screen",
+   "id": "D4",
+   "name": "Screen 5",
+   "x": 130,
+   "y": -108,
+   "angle": 180,
+   "length": 20
+  },
+  {
+   "type": "detector",
+   "id": "P4",
+   "name": "Detector 5",
+   "x": -40,
+   "y": -95,
+   "angle": -90,
+   "length": 10
+  }
+ ]
+}

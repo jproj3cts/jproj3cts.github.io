@@ -4674,6 +4674,24 @@ const TESTS = [
   },
 
   {
+    name: 'A Rays or Aberrations plot with nothing in it says why in the plot\u2019s place, and draws again when there is',
+    why: 'the sentence stood under an empty plot and its buttons, and was missed',
+    want: 1, tol: 0, unit: ' (1 = both tabs, there and back)',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], P = doc.getElementById('panel');
+      J.load(bench('none', [src({ id: 'S', name: 'S', x: -60, width: 10, rays: 15, gauss: true, w0: 5 }), bk7Lens({ id: 'L', name: 'Lens' }), screen({ id: 'D', name: 'Screen', x: 51.2, length: 12 })], { light: { rays: false, envelope: true, field: false } }));
+      for (const [tab, says] of [['rays', /^Rays are traced in the Rays model/], ['aber', /^Aberrations are worked out from rays/]]) {
+        doc.getElementById('btnLightEnv').click(); J.select('Screen', tab); await wait(250);
+        const look = () => { const n = [...P.querySelectorAll('.rt-plotnone')].find(x => x.offsetHeight), cv = P.querySelector('.rt-plot canvas'), z = P.querySelector('.rt-zoom');
+          return { words: n ? n.textContent : '', plot: cv.offsetHeight > 0, above: !!n && n.getBoundingClientRect().bottom <= z.getBoundingClientRect().top + 1, w: cv.width / (doc.defaultView.devicePixelRatio || 1), cw: cv.clientWidth }; };
+        const a = look(); if (!says.test(a.words) || a.plot || !a.above) bad.push(tab + ' ' + JSON.stringify(a));
+        doc.getElementById('btnLightRays').click(); await wait(400);
+        const b = look(); if (b.words || !b.plot || Math.abs(b.w - b.cw) > 1) bad.push(tab + ' in Rays ' + JSON.stringify(b));
+      }
+      return bad.length ? bad.join('; ') : 1;
+    }
+  },
+  {
     name: 'In the diffracted field a screen\u2019s line says first which model its spot is from',
     why: 'its figure and the Diffraction tab\u2019s differ, and the words at its end were missed',
     want: 1, tol: 0, unit: '',

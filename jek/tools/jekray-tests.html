@@ -16373,6 +16373,22 @@ const TESTS = [
       } finally { J.tourEnd(); }
     },
   },
+  {
+    name: 'The tour\u2019s source is put where it can be seen, with its panel open beside the bench',
+    why: 'the panel that opens as the source is added takes 330 px of the bench, and the tour put the source 90 mm left of the middle of what was left, off its edge: 1 when the source, 20 mm long, is inside the bench',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.tourStart('focus'); await frames(4);
+      try {
+        const name = J.add('source'); await frames(4);
+        J.tourTick(); await frames(4);
+        const w = D.getElementById('bench').getBoundingClientRect().width, v = J.serialize().view, x = w / 2 + (J.byName(name).x - v.cx) * v.scale;
+        if (!(x - 20 * v.scale > 0 && x < w)) console.log('tour source', x, w, v.scale);
+        return D.getElementById('panel').style.display !== 'none' && x - 20 * v.scale > 0 && x < w ? 1 : 0;
+      } finally { J.tourEnd(); }
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

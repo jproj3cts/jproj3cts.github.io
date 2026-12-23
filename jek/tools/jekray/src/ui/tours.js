@@ -17,7 +17,7 @@ import {
 } from './optimise.js';
 import { SW_FILL, SW_GATE, openSweeps } from './sweeps-window.js';
 import { getPath } from '../state/params.js';
-import { renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
+import { mainPanel, phoneSheet, renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
 import { designPro } from './pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
@@ -97,7 +97,14 @@ export let tour = null;
 function tourPlace(type, dx, dy) {
   const list = tourEls(type), el = list[list.length - 1];
   if (!el) return;
-  el.x = snapVal(V().cx + dx); el.y = snapVal(V().cy + dy);
+  // its source, the first part: at the tour's own scale, whatever a narrow bench made of the view as the panel opened
+  // (and as far under the tour's card as leaves the same room above the beam as below; on a phone the panel is below)
+  if (type === 'source' && tour) {
+    V().scale = tour.scale;
+    const card = document.getElementById('coach'), under = card && !phoneSheet() ? card.getBoundingClientRect().bottom - stage.getBoundingClientRect().top : 0;
+    tour.low = Math.max(0, (under - 40) / 2) / tour.scale;
+  }
+  el.x = snapVal(V().cx + dx); el.y = snapVal(V().cy + dy - (tour && tour.low || 0));
   changed(true);
 }
 export function startTour(name) {
@@ -108,12 +115,14 @@ export function startTour(name) {
   hideWelcome();
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   if (palette !== 'free') { assignPalette('free'); layoutPalette(); }
+  // room for the tour's bench beside the panel each part opens as it is added (330 px, ui/panel.js; none on a phone)
+  const room = (W || 800) - (phoneSheet() || mainPanel.style.display !== 'none' ? 0 : 330);
   addBench();
   const b = curBench();
-  b.name = T.tab; b.view.cx = 60; b.view.cy = 0; b.view.scale = Math.max(2, Math.min(6, (W || 800) / 230));
+  b.name = T.tab; b.view.cx = 60; b.view.cy = 0; b.view.scale = Math.max(1.5, Math.min(6, room / 230));
   project.view = b.view;
   renderBenchTabs(); changed(true);
-  tour = { name, T, i: 0, bench: b.id, timer: setInterval(tourTick, 300) };
+  tour = { name, T, i: 0, bench: b.id, scale: b.view.scale, timer: setInterval(tourTick, 300) };
   tourShow();
 }
 export function endTour() {

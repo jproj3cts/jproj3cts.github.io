@@ -18899,6 +18899,23 @@ const TESTS = [
     },
   },
   {
+    name: 'A scope’s chosen measurements are under its traces, and choosing one switches them on',
+    why: 'Measurement 1 chosen changed nothing on the page: the numbers were only on the 3D model’s screen, with Measurements on (1 when peak to peak of a 1 V sine reads 2 V in the panel)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load({ format: 'jekray', version: 1, elements: [{ id: 'g', type: 'elec', kind: 'sig', name: 'G', x: -60, y: 0, f: 1000, amp: 1 }, { id: 'o', type: 'elec', kind: 'scope', name: 'O', x: 60, y: 0 }], fibres: [{ a: ['g', 0], b: ['o', 0], wire: true }] });
+      J.select('O'); await wait(150);
+      const box = () => D.querySelector('.rt-panel:not(.rt-benchbox) [data-scope-meas]'), was = box() && !box().hidden ? box().textContent : '';
+      const row = [...D.querySelectorAll('.rt-panel:not(.rt-benchbox) label')].find(l => /^Measurement 1/.test(l.textContent)), sel = row && D.getElementById(row.htmlFor);
+      if (sel) { sel.value = 'vpp1'; sel.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); await wait(150); }
+      const now = box() ? box().textContent : '', on = J.byName('O').meas;
+      const ok = was === '' && /^Peak to peak, Ch12(\.0+)? V$/.test(now) && on === 'on';
+      if (!ok) console.warn('scope measurements', JSON.stringify([was, now, on, !!sel]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The minimap draws each beam in its own colour',
     why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
     want: 1, tol: 0, unit: '',

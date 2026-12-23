@@ -20352,6 +20352,25 @@ const TESTS = [
       return out[0] && !out[1] ? 1 : 0;
     },
   },
+  {
+    name: 'The overview map draws the rays past the first lens',
+    why: 'a hundred rays and one more laser of 1 ray, each through two lenses to a screen, the map’s light counted before the first lens, between the lenses and after them: some of it in all three, of both lasers. It kept every so many pieces of the rays, which fell on the same place in each, and stopped at the first lens. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), lens = (id, x, y) => bk7Lens({ id, name: id, x, y, surfaces: [{ R: 300 }, { R: -300 }] });
+      J.load({ format: 'jekray', version: 1, light: LM.rays, view: { cx: 0, cy: 0, scale: 6 }, elements: [
+        src({ id: 'S', x: 0, y: 0, width: 20, rays: 100 }), lens('A', 300, 0), lens('B', 600, 0), screen({ id: 'T', x: 900 }),
+        src({ id: 'S2', name: 'S2', x: 0, y: 250, width: 1, rays: 1 }), lens('A2', 300, 250), lens('B2', 600, 250), screen({ id: 'T2', name: 'T2', x: 900, y: 250 })] });
+      for (let i = 0; i < 6; i++) await new Promise(r => rigWin().requestAnimationFrame(r));
+      const c = D.getElementById('minimap'); if (c.hidden) return 0;
+      // (the map holds what the bench and its parts take up: the light is every pixel redder than it is green, away from the parts)
+      const w = c.width, hgt = c.height, d = c.getContext('2d').getImageData(0, 0, w, hgt).data, lit = (x, top) => { let n = 0; for (let y = top ? 0 : hgt >> 1; y < (top ? hgt >> 1 : hgt); y++) for (let q = -2; q <= 2; q++) { const o = 4 * (y * w + Math.round(x * w) + q); if (d[o + 3] > 20 && d[o] - d[o + 1] > 40) n++; } return n; };
+      const got = [0.3, 0.55, 0.8].map(x => [lit(x, true), lit(x, false)]);
+      const ok = got.every(([a, b]) => a > 0 && b > 0);
+      if (!ok) console.log('overview light', JSON.stringify(got));
+      return ok ? 1 : 0;
+    },
+  },
 ];
 /* ---------- Lasers, cells and fibre benches ---------- */
 const rigJ = () => document.getElementById('rig').contentWindow.JEKray;

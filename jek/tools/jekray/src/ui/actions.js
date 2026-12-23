@@ -498,10 +498,15 @@ export function drawMinimap() {
     const L = Math.min(b.len, 4 * (x1 - x0 + y1 - y0));
     g.moveTo(MX(b.x0), MY(b.y0)); g.lineTo(MX(b.x0 + b.dx * L), MY(b.y0 + b.dy * L));
   } g.stroke(); }
-  // and the rays, where the light is rays: at this size a couple of hundred, evenly through them, look like all of them
-  const rays = (lastTrace.rays || []).filter(r => r.bench === project.tab && r.pts.length >= 4), every = Math.max(1, Math.ceil(rays.length / 200));
-  for (let i = 0; i < rays.length; i += every) {
-    const p = rays[i].pts; g.strokeStyle = rays[i].colour; g.beginPath(); g.moveTo(MX(p[0]), MY(p[1]));
+  // and the rays, where the light is rays: at this size some of them, evenly through each source's, look like all of
+  // them. Each one drawn is drawn whole, every piece of it from the source on (a lens, a splitter starts a new piece:
+  // every so many pieces kept one place in the ray and left out the rest), and a source with few keeps them all
+  const rays = (lastTrace.rays || []).filter(r => r.bench === project.tab && r.pts.length >= 4), bySrc = new Map();
+  for (const r of rays) { let m = bySrc.get(r.src); if (!m) bySrc.set(r.src, m = new Map()); if (!m.has(r.rid)) m.set(r.rid, m.size); }
+  const thin = Math.ceil(rays.length / 200), every = new Map([...bySrc].map(([s, m]) => [s, clamp(thin, 1, Math.max(1, Math.floor(m.size / 24)))]));
+  for (const r of rays) {
+    const m = bySrc.get(r.src), n = every.get(r.src); if (m.get(r.rid) % n !== (m.size >> 1) % n) continue;      // (its middle one among them)
+    const p = r.pts; g.strokeStyle = r.colour; g.beginPath(); g.moveTo(MX(p[0]), MY(p[1]));
     for (let j = 2; j + 1 < p.length; j += 2) g.lineTo(MX(p[j]), MY(p[j + 1]));
     g.stroke();
   }

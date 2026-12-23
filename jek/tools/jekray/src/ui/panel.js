@@ -223,7 +223,7 @@ export function propTable(el, rows) {
     const id = 'rtf' + (++fid), full = r.name + (r.unit ? ' (' + r.unit + ')' : '');
     const P = paramBits(full, el, r.path, Object.assign({ prefix: r.name }, r.opts), id);
     const row = h('div', { class: 'rt-pt-row' + (P.sw ? ' swept' : ''), title: r.title },
-      h('label', { class: 'rt-pt-name', for: id }, r.name, r.unit ? h('span', { class: 'rt-sr' }, ' (' + r.unit + ')') : null),
+      h('label', { class: 'rt-pt-name', for: id, 'data-aside': r.aside }, r.name, r.unit ? h('span', { class: 'rt-sr' }, ' (' + r.unit + ')') : null),
       P.inp, h('span', { class: 'rt-pt-unit' }, r.unit || ''), P.toggle || h('span'));
     if ('dflt' in r) bindSync(row, () => { const v = getPath(el, r.path); row.classList.toggle('dflt', v === r.dflt || (v === undefined || v === null || v === 0) && (r.dflt === null || r.dflt === 0)); });
     // a count that follows the bench's accuracy until it is typed in (r.auto: does it follow now; r.onEdit: it was typed)
@@ -833,9 +833,10 @@ function renderPanelBody(el) {
   if (asTable && !onSub) {
     const o = { noSweep: noSw, carry: true };
     panel.append(propTable(el, [
-      { name: 'X', path: 'x', unit: 'mm', opts: o }, { name: 'Y', path: 'y', unit: 'mm', opts: o },
-      hasZ ? { name: 'Z', path: 'z', unit: 'mm', opts: o, dflt: BEAM_Z, title: 'Its height above the breadboard: its optical centre. The beam is at ' + BEAM_Z + ' mm unless a part sets it otherwise.' } : null,
-      NET_3D.has(el.type) ? { name: 'Z', path: 'lift', unit: 'mm', opts: Object.assign({}, o, { fmt: v => fmtNum(v || 0), blank: 0 }), dflt: 0, title: 'The height of its base above the table (or its box\u2019s floor): 0 stands it on the table.' } : null,
+      { name: 'X', path: 'x', unit: 'mm', opts: o, title: 'Its place along the bench, seen from above: more is further right.' },
+      { name: 'Y', path: 'y', unit: 'mm', opts: o, title: 'Its place across the bench, seen from above: more is further up the screen.' },
+      hasZ ? { name: 'Z', aside: 'height', path: 'z', unit: 'mm', opts: o, dflt: BEAM_Z, title: 'Its height above the breadboard: its optical centre. The beam is at ' + BEAM_Z + ' mm unless a part sets it otherwise.' } : null,
+      NET_3D.has(el.type) ? { name: 'Z', aside: 'height', path: 'lift', unit: 'mm', opts: Object.assign({}, o, { fmt: v => fmtNum(v || 0), blank: 0 }), dflt: 0, title: 'The height of its base above the table (or its box\u2019s floor): 0 stands it on the table.' } : null,
       { name: 'Angle', path: 'angle', unit: '\u00b0', opts: o, title: 'Angle: ' + angleMeans(el) + '.' },
       tips ? { name: 'Tip', path: 'tip', unit: '\u00b0', opts: o, dflt: 0, title: el.type === 'mirror' ? 'Tips the mirror up (positive) or down out of the bench plane, as the vertical knob of a kinematic mount does. The reflected light rises or falls by twice the tip.' : 'Tips the part up (positive) or down out of the bench plane, about its own across axis.' } : null,
       tips ? { name: 'Roll', path: 'roll', unit: '\u00b0', opts: o, dflt: 0, title: 'Turns the part about its own axis (the way it faces), right-handed.' } : null]));

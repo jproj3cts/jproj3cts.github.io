@@ -16511,6 +16511,18 @@ const TESTS = [
       return await hue(532) > 0 && await hue(633) < 0 ? 1 : 0;
     },
   },
+  {
+    name: 'A part\u2019s Position says Z is its height, and X and Y say which way they go',
+    why: 'two people swept Z to move a lens along the beam: the row reads Z (height) while the setting\u2019s name, in the Sweeps dock and to a screen reader\u2019s label, stays Z (mm) (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc();
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0 }] }); J.select('L');
+      const row = t => [...D.querySelectorAll('#panel .rt-pt-name')].find(l => l.textContent === t), z = row('Z (mm)'), x = row('X (mm)'), y = row('Y (mm)');
+      const says = z && W.getComputedStyle(z, '::after').content.replace(/["\\\\]/g, '').includes('height'), one = z && z.getBoundingClientRect().height < 30;
+      return says && one && /right/.test(x.parentElement.title) && /up/.test(y.parentElement.title) && /height/i.test(z.parentElement.title) ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

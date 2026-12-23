@@ -570,6 +570,8 @@
   /* (a tick made the older way is its label, the box inside it: the words to the left, the box at the right edge) */
   .rt-panel label.rt-check.rt-pt-row { font-size: 0.875rem; font-weight: 400; color: var(--jek-ink-soft); cursor: pointer; margin: 0; gap: 0; }
   .rt-panel .rt-pt-row.rt-pt-cell > input[type="color"] { width: 2.6rem; height: 1.3rem; padding: 0; margin-right: 0.3rem; }
+  /* (a letter said in a word beside it, Z (height): shown only, the setting's name staying the letter) */
+  .rt-pt-name[data-aside]::after { content: ' (' attr(data-aside) ')'; }
   /* (a name shown short: its aside is in its tooltip) */
   .rt-panel .rt-pt .rt-pt-name[data-short], .rt-panel label.rt-check.rt-pt-row[data-short] { font-size: 0; }
   .rt-panel .rt-pt .rt-pt-name[data-short]::before, .rt-panel label.rt-check.rt-pt-row[data-short]::before { content: attr(data-short); font-size: 0.875rem; }

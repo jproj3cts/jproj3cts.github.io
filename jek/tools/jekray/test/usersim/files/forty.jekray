@@ -27,8 +27,23 @@
    "x": -120,
    "y": 120,
    "angle": 0,
-   "f": 100,
-   "length": 20
+   "diameter": 20,
+   "surfaces": [
+    {
+     "R": 103
+    },
+    {
+     "R": -103
+    }
+   ],
+   "gaps": [
+    3
+   ],
+   "materials": [
+    {
+     "glass": "N-BK7"
+    }
+   ]
   },
   {
    "type": "splitter",
@@ -55,8 +70,23 @@
    "x": 10,
    "y": 120,
    "angle": 0,
-   "f": 80,
-   "length": 20
+   "diameter": 20,
+   "surfaces": [
+    {
+     "R": 82.4
+    },
+    {
+     "R": -82.4
+    }
+   ],
+   "gaps": [
+    3
+   ],
+   "materials": [
+    {
+     "glass": "N-BK7"
+    }
+   ]
   },
   {
    "type": "stop",
@@ -106,8 +136,23 @@
    "x": -120,
    "y": 60,
    "angle": 0,
-   "f": 100,
-   "length": 20
+   "diameter": 20,
+   "surfaces": [
+    {
+     "R": 103
+    },
+    {
+     "R": -103
+    }
+   ],
+   "gaps": [
+    3
+   ],
+   "materials": [
+    {
+     "glass": "N-BK7"
+    }
+   ]
   },
   {
    "type": "splitter",
@@ -134,8 +179,23 @@
    "x": 10,
    "y": 60,
    "angle": 0,
-   "f": 80,
-   "length": 20
+   "diameter": 20,
+   "surfaces": [
+    {
+     "R": 82.4
+    },
+    {
+     "R": -82.4
+    }
+   ],
+   "gaps": [
+    3
+   ],
+   "materials": [
+    {
+     "glass": "N-BK7"
+    }
+   ]
   },
   {
    "type": "stop",
@@ -185,8 +245,23 @@
    "x": -120,
    "y": 0,
    "angle": 0,
-   "f": 100,
-   "length": 20
+   "diameter": 20,
+   "surfaces": [
+    {
+     "R": 103
+    },
+    {
+     "R": -103
+    }
+   ],
+   "gaps": [
+    3
+   ],
+   "materials": [
+    {
+     "glass": "N-BK7"
+    }
+   ]
   },
   {
    "type": "splitter",
@@ -213,8 +288,23 @@
    "x": 10,
    "y": 0,
    "angle": 0,
-   "f": 80,
-   "length": 20
+   "diameter": 20,
+   "surfaces": [
+    {
+     "R": 82.4
+    },
+    {
+     "R": -82.4
+    }
+   ],
+   "gaps": [
+    3
+   ],
+   "materials": [
+    {
+     "glass": "N-BK7"
+    }
+   ]
   },
   {
    "type": "stop",
@@ -264,8 +354,23 @@
    "x": -120,
    "y": -60,
    "angle": 0,
-   "f": 100,
-   "length": 20
+   "diameter": 20,
+   "surfaces": [
+    {
+     "R": 103
+    },
+    {
+     "R": -103
+    }
+   ],
+   "gaps": [
+    3
+   ],
+   "materials": [
+    {
+     "glass": "N-BK7"
+    }
+   ]
   },
   {
    "type": "splitter",
@@ -292,8 +397,23 @@
    "x": 10,
    "y": -60,
    "angle": 0,
-   "f": 80,
-   "length": 20
+   "diameter": 20,
+   "surfaces": [
+    {
+     "R": 82.4
+    },
+    {
+     "R": -82.4
+    }
+   ],
+   "gaps": [
+    3
+   ],
+   "materials": [
+    {
+     "glass": "N-BK7"
+    }
+   ]
   },
   {
    "type": "stop",
@@ -343,8 +463,23 @@
    "x": -120,
    "y": -120,
    "angle": 0,
-   "f": 100,
-   "length": 20
+   "diameter": 20,
+   "surfaces": [
+    {
+     "R": 103
+    },
+    {
+     "R": -103
+    }
+   ],
+   "gaps": [
+    3
+   ],
+   "materials": [
+    {
+     "glass": "N-BK7"
+    }
+   ]
   },
   {
    "type": "splitter",
@@ -371,8 +506,23 @@
    "x": 10,
    "y": -120,
    "angle": 0,
-   "f": 80,
-   "length": 20
+   "diameter": 20,
+   "surfaces": [
+    {
+     "R": 82.4
+    },
+    {
+     "R": -82.4
+    }
+   ],
+   "gaps": [
+    3
+   ],
+   "materials": [
+    {
+     "glass": "N-BK7"
+    }
+   ]
   },
   {
    "type": "stop",

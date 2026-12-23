@@ -9,7 +9,7 @@ import { film, forgetUndo, render } from '../ui/designer.js';
 import { setStatus, toast } from '../ui/bar.js';
 import { filmAutosave, filmKeepNow, openFilmData, savedLink } from './files.js';
 import { placeNew, placeNow } from '../../../jekray/src/core/bench-place.js';
-import { askOpen, cloudSaver } from '../../../jekray/src/io/cloud-save.js';
+import { askOpen, cloudSaver, openedOld, versionName } from '../../../jekray/src/io/cloud-save.js';
 
 /* ==========================================================================
    Coatings in the cloud: the same accounts, workspaces, folders and API as every JEK app's benches, so a coating sits
@@ -67,8 +67,8 @@ export const saver = cloudSaver({
     if (opts.same) return;
     if (opts.checkpoint && !opts.over) toast('Saved to the cloud, as version ' + link.version);
     filmTell(link);
-    if (!opts.keepalive) filmThumb(link, opts.checkpoint);
-  },
+    if (opts.keepalive) link.thumbOld = true; else filmThumb(link, opts.checkpoint);
+  }, picture: link => filmThumb(link, true),
   kept: (link, v) => toast('Saved. The one it was saved over is version ' + v + ' in this coating\u2019s history', false, { label: 'Open that version', fn: () => openCloudFilm(link.id, v) }),
   refused: (err, opts) => { if (!opts.quiet) designPro('save to the cloud'); },
   signedOut: () => { setAccount(null); fillAccount(); },
@@ -103,6 +103,7 @@ async function keepAsCopy(link) {
     const b = await api('/v1/workspaces/' + link.ws + '/benches', Object.assign({ method: 'POST' }, filmJson({ name: nm, folder_id: link.folder || null, content: filmText(Object.assign({}, film, { name: nm })) })));
     film.name = b.name || nm; render();
     setFilmLink({ id: b.id, ws: b.workspace_id || link.ws, folder: link.folder || null, version: b.version || 1, name: b.name || nm, dirty: false });
+    filmThumb(filmLink, true);
     toast('Carrying on in “' + film.name + '”');
   } catch (err) { toast(err.status === 402 ? 'Coatings in the cloud need JEKrayPro.' : 'Could not make a copy: ' + err.message, true); }
 }
@@ -112,7 +113,7 @@ export function cloudShown() {
   const on = accountsOn();
   for (const id of ['btnCloudSave', 'btnCloudHist', 'cloudSep']) { const el = document.getElementById(id); if (el) el.hidden = !on; }
   const where = document.getElementById('filmWhere');
-  if (where) where.textContent = filmLink ? 'In the cloud' + (filmLease.editing && !filmLease.held ? ', ' + filmLease.editing.name + ' is editing' : filmLink.dirty ? ', not saved yet' : '') : 'In this browser';
+  if (where) where.textContent = filmLink ? 'In the cloud' + (filmLease.editing && !filmLease.held ? ', ' + filmLease.editing.name + ' is editing' : filmLink.dirty ? ', not saved yet' : '') : /\(version \d+\)$/.test(film.name) ? 'A copy, in this browser: not in the cloud' : 'In this browser';
   const hist = document.getElementById('btnCloudHist');
   if (hist) hist.disabled = !filmLink;
   const b = document.getElementById('btnCloudSave');
@@ -216,11 +217,13 @@ export function filmThumbCanvas(f) {
   return cv;
 }
 async function filmThumb(link, force) {
-  if (!link || TEST_MODE || (!force && Date.now() - (link.thumbAt || 0) < FILM_THUMB_EVERY)) return;
+  if (!link || TEST_MODE) return;
+  link.thumbOld = true;                    // (until this one is there: sent as the page is looked away from, io/cloud-save.js)
+  if (!force && Date.now() - (link.thumbAt || 0) < FILM_THUMB_EVERY) return;
   link.thumbAt = Date.now();
   const blob = await new Promise(res => filmThumbCanvas(film).toBlob(res, 'image/webp', 0.85));
   if (!blob || filmLink !== link) return;
-  try { await api('/v1/benches/' + link.id + '/thumb', { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob }); }
+  try { await api('/v1/benches/' + link.id + '/thumb', { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob }); link.thumbOld = false; }
   catch (err) { link.thumbAt = 0; }
 }
 /* ---------- opening ---------- */
@@ -240,9 +243,9 @@ async function filmCloudOpen(id, version, still) {
   let d = null;
   try { d = JSON.parse(b.content); } catch (err) { toast('That coating could not be read', true); return; }
   filmOpening = !version;
-  try { if (!openFilmData(Object.assign(d, { name: meta.name }))) return; } finally { filmOpening = false; }
+  try { if (!openFilmData(Object.assign(d, { name: version ? versionName(meta.name, version) : meta.name }))) return; } finally { filmOpening = false; }
   // an old version opens as a copy: Save to the cloud makes it a coating of its own
-  if (version) { setFilmLink(null); toast('Version ' + version + ' of “' + meta.name + '” opened as a copy'); }
+  if (version) { setFilmLink(null); toast(openedOld(meta.name, version, 'coating'), false, { label: 'Open the newest', fn: () => openCloudFilm(meta.id) }); }
   else { setFilmLink({ id: meta.id, ws: meta.workspace_id, folder: meta.folder_id || null, version: meta.version, name: meta.name, dirty: false }); setStatus(''); }
   filmAutosave(); track('cloud', 'film-open');
   return true;

@@ -23,7 +23,12 @@
     20  a newer version taken up from another tab: Undo does not go back behind it, and nothing is saved over it
     21  a newer version waits while a box is typed in; then the view, the tab, the part chosen and its panel are as they were
     22  changes in both while typing: the question waits for a pause, and an Enter meant for the box answers nothing
-    23  a bench kept with a part's panel open comes back where it was, however many times (no cloud) */
+    23  a bench kept with a part's panel open comes back where it was, however many times (no cloud)
+    24  an old version opened: a copy, whose name and the line under File say which version it is and that it is not in the cloud
+    25  Keep mine as a copy: Save's dot goes, and the copy has its picture
+    26  the version this copy came from no longer in the history: why the two cannot be merged is said
+    27  a narrow window: File's rows stay where they are as the pointer passes Open recent, which opens at a press
+    28  looked away from soon after a save: the picture in the cloud is brought up to date */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -41,7 +46,7 @@ async function scene(name, run) {
   const only = process.argv.find(a => /^--only=/.test(a));
   if (only && !only.slice(7).split(',').includes(name.split(' ')[0])) return;
   const ctx = await b.newContext({ viewport: { width: 1300, height: 850 } }), p = await ctx.newPage();
-  const S = { versions: [null, JSON.stringify(bench()), JSON.stringify(bench())], by: ME, puts: [], drop: false, name: 'Bench', kept: new Set([1, 2]), labels: {}, lease: null };   // versions[v]: its content; head: the last
+  const S = { versions: [null, JSON.stringify(bench()), JSON.stringify(bench())], by: ME, puts: [], drop: false, name: 'Bench', kept: new Set([1, 2]), labels: {}, lease: null, made: [], pics: [] };   // versions[v]: its content; head: the last
   const head = () => S.versions.length - 1, j = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify(body) });
   // Only the local app and this stand-in API may receive requests.
   await ctx.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
@@ -69,6 +74,8 @@ async function scene(name, run) {
       if (S.drop) { S.drop = false; return route.abort(); }                // (saved, and the answer lost: the page was closing)
       return j(route, { id: 'b1', name: S.name, version: head() });
     }
+    if (path === '/v1/workspaces/w1/benches' && m === 'POST') { const x = JSON.parse(q.postData()); S.made.push(x); return j(route, { id: 'n' + S.made.length, workspace_id: 'w1', name: x.name, version: 1 }, 201); }
+    if (path.endsWith('/thumb') && m === 'PUT') { S.pics.push(path.split('/')[3]); return j(route, { thumb: '/x' }); }
     if (path.endsWith('/lease')) {
       if (m === 'POST' && S.lease && JSON.parse(q.postData() || '{}').take) S.lease = null;
       return j(route, { held: !S.lease, editing: S.lease, version: head(), updated_at: Date.now() - 4000, updated_by: S.by });
@@ -365,6 +372,45 @@ await scene('23 kept with a panel open, reloaded', async ({ p, S, reload }) => {
     await reload(); list.push(await where());
   }
   return [list.every(x => Math.abs(x - at0) <= 1), JSON.stringify({ at0, list })];
+});
+const statusOf = p => p.evaluate(() => document.getElementById('status').textContent);
+await scene('24 an old version opened', async ({ p, S, reload }) => {
+  await p.evaluate(() => { location.hash = '#cloud=b1@1'; }); await p.waitForTimeout(2500);
+  const st = { name: await p.inputValue('#projName'), toast: await p.textContent('#toast'), status: await statusOf(p), link: await p.evaluate(() => localStorage.getItem('jek-cloud-link')) };
+  await p.waitForTimeout(500); await reload(); st.after = await statusOf(p); await nudge(p, 33); await p.waitForTimeout(700); st.edited = await statusOf(p);
+  await p.evaluate(() => { document.getElementById('btnSnaps').click(); });
+  const inFile = await p.evaluate(() => !!document.querySelector('#fileMenu > #btnSnaps'));
+  return [st.name === 'Bench (version 1)' && /copy/.test(st.toast) && /not in the cloud/.test(st.toast) && /version 1.*not in the cloud/.test(st.status) && /version 1.*not in the cloud/.test(st.edited) && !st.link && !S.puts.length && inFile, JSON.stringify(st)];
+});
+await scene('25 kept as a copy', async ({ p, S, other, edit, save }) => {
+  S.versions.push(await other(o => { o.elements[1].x = 120; })); await p.waitForTimeout(300);
+  await p.evaluate(() => window.JEKray.select('C')); await p.waitForTimeout(600);
+  await p.getByRole('textbox', { name: /^X \(mm\)/ }).first().fill('70'); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+  await save(); const dot = () => p.evaluate(() => !document.getElementById('saveDot').hidden), was = await dot();
+  await p.click('#ccCopy'); await p.waitForTimeout(1800);
+  return [was && !(await dot()) && S.made.length === 1 && S.pics.includes('n1'), JSON.stringify({ was, dot: await dot(), made: S.made.length, pics: S.pics })];
+});
+await scene('26 not to be merged', async ({ p, S, other, edit, save }) => {
+  S.kept.delete(2); S.versions.push(await other(o => { o.elements[1].x = 120; }));
+  await edit(70); await save();
+  const st = await p.evaluate(() => ({ merge: !document.getElementById('ccMerge').hidden, why: document.getElementById('ccWhyNot') && !document.getElementById('ccWhyNot').hidden ? document.getElementById('ccWhyNot').textContent : '' }));
+  return [!st.merge && /version 2/.test(st.why), JSON.stringify(st)];
+});
+await scene('27 a narrow window', async ({ p }) => {
+  await p.setViewportSize({ width: 700, height: 850 }); await p.waitForTimeout(400);
+  await p.locator('#btnFile:visible, #btnMore:visible').first().click(); await p.waitForTimeout(200);
+  if (!(await p.locator('#recentItem').isVisible())) await p.locator('#moreMenu [data-click="btnFile"]').click(); await p.waitForTimeout(300);
+  const y = () => p.evaluate(() => Math.round(document.getElementById('btnCloudList').getBoundingClientRect().top)), shown = () => p.locator('#recentMenu').isVisible();
+  const at0 = await y(); await p.locator('#recentItem').hover(); await p.waitForTimeout(300);
+  const st = { at0, hover: await y(), open: await shown() };
+  await p.locator('#recentItem').click({ position: { x: 40, y: 10 } }); await p.waitForTimeout(300); st.pressed = await shown();
+  return [st.hover === at0 && !st.open && st.pressed, JSON.stringify(st)];
+});
+await scene('28 looked away from soon after a save', async ({ p, S, save }) => {
+  await nudge(p, 60); await save(); const first = S.pics.length;
+  await nudge(p, 61); await p.waitForTimeout(400);
+  await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.visibilityState; }); await p.waitForTimeout(1500);
+  return [first === 1 && S.pics.length === 2 && S.versions.length === 5, JSON.stringify({ first, pics: S.pics, head: S.versions.length })];
 });
 // the other apps that save to the cloud, by the same rules
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);

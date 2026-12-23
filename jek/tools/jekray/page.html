@@ -75,6 +75,7 @@
             <button type="button" role="menuitem" id="btnCloudFork" data-icon="fork" hidden title="Carry on in a new cloud bench, leaving this one as it is">Fork this bench…</button>
             <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="history" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">History of this bench…</button>
             <button type="button" role="menuitem" data-icon="link" data-click="btnShare" data-need="pro" data-what="share a link">Copy a share link</button>
+            <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Versions this browser kept as you worked, and before you opened something else">Earlier versions…</button>
             <button type="button" role="menuitem" id="btnNotes" data-icon="quote" title="What this bench is, where it comes from, what was assumed">Bench notes…</button>
             <div class="sep"></div>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="import" id="importSub">Import
@@ -219,7 +220,6 @@
         <!-- the items a window holds now (Display…, Bench settings…, About JEKray…, the Export picture), and those one
              item stands for: still found by Search commands, under their data-path, and clicked by the windows -->
         <div class="rt-menu rt-imenu" id="menuPool" role="menu" hidden>
-          <button data-path="File › Open recent" type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Versions this browser kept as you worked, and before you opened something else">Earlier versions…</button>
           <button data-path="Tools › Optics designer" type="button" role="menuitem" id="btnNewLens" data-ws="lens" data-icon="new" title="An assembly to design: a stop and a singlet to start from, in the Optics designer">Optics designer, new…</button>
           <button data-path="Tools › Optics designer" type="button" role="menuitem" id="btnLensOfSel" data-ws="lens" data-icon="open" title="The selected lenses, mirrors and stops, on one axis, designed as one in the Optics designer">Optics designer, of the selection</button>
           <button data-path="Settings › Bench settings" type="button" role="menuitemcheckbox" id="btnSquare" aria-checked="false" data-icon="check" title="New fibres, wires and waveguides laid square, as in a schematic: click for each corner. Links already laid keep their own way; a link’s panel changes it">Lay new links square</button>
@@ -603,6 +603,7 @@
   <dialog class="rt-dialog" id="cloudConflict" aria-labelledby="ccTitle">
     <h2 id="ccTitle">Saved somewhere else</h2>
     <p id="cloudConflictText"></p>
+    <p class="rt-subsmall" id="ccWhyNot" hidden></p>
     <div class="rt-actions rt-ccacts">
       <button class="rt-btn" id="ccTheirs">Open the newer one</button>
       <button class="rt-btn" id="ccCopy">Keep mine as a copy</button>
@@ -639,7 +640,7 @@
 
   <dialog class="rt-dialog" id="newDialog">
     <h2>Start a new bench?</h2>
-    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Open recent › Earlier versions. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
+    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Earlier versions. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
     <div class="rt-actions">
       <button class="rt-btn" id="newCancel">Keep working</button>
       <button class="rt-btn primary" id="newConfirm">Clear the bench</button>

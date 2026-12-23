@@ -11,6 +11,7 @@ import { accountGate, keepHere, workChanged } from '../../../jekray/src/ui/pro.j
 import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../jekray/src/io/earlier.js';
 import { placeNew } from '../../../jekray/src/core/bench-place.js';
 import { saver } from './cloud.js';
+import { hereSays } from '../../../jekray/src/io/cloud-save.js';
 
 /* ==========================================================================
    Files: saving and opening .jekion files, the autosave in this browser, a new bench, the examples, and what to
@@ -29,7 +30,7 @@ export function scheduleSave() {
   saveTimer = setTimeout(() => {
     saveTimer = null;
     if (!keepHere()) { workChanged(); setStatus('Not saved: a free account keeps your work'); return; }
-    if (!cloud) setStatus('Autosaved in this browser');                       // a cloud bench's status is the cloud's
+    if (!cloud) setStatus(hereSays(project.name));                       // a cloud bench's status is the cloud's
     keepWorkNow();
   }, 350);
 }

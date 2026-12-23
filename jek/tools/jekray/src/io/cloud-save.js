@@ -76,6 +76,11 @@ export async function saveOver({ api, id, put, body, seen, only, label, tries = 
   }
   throw last;
 }
+/* An old version opens as a copy, in this browser alone: its name says which it is, and so does the line that says where
+   the bench is kept, until it is saved to the cloud as one of its own */
+export const versionName = (name, version) => (name || 'Untitled').slice(0, 100) + ' (version ' + version + ')';
+export const hereSays = name => { const m = /\(version (\d+)\)$/.exec(name || ''); return m ? 'A copy of version ' + m[1] + ', in this browser: not in the cloud' : 'Autosaved in this browser'; };
+export const openedOld = (name, version, what) => 'Version ' + version + ' of \u201c' + name + '\u201d opened as a copy, which is not in the cloud. Save to cloud makes it a ' + what + ' of its own; Undo goes back';
 /* ---------- what the person is at ----------
    A bench must not change under someone's hands. held: a pointer down (a part, a pan, a slider); boxed: in a box to type in,
    on the page they are in, or with something typed in it and not yet entered; a dialog open. stirring: any of these just now */
@@ -123,6 +128,7 @@ export const savedAgo = t => {
      open(id, still)             the cloud's bench opened here and linked; still(), asked after it has come, may call it off
      stay()                      (or none) before a newer version is taken up: gives what puts the view, selection and panels back
      forget()                    nothing before the bench that is here now is left to Undo
+     picture(link)               (or none) the bench's picture sent, when the one in the cloud is behind (link.thumbOld)
      atWork()                    (or none) something of the app's own that a bench changing under it would lose
      unlink()                    no longer that bench's (it is gone from the cloud)
      ask(head, words, answers)   the one question, when both have changed: { theirs, mine } to call
@@ -240,7 +246,7 @@ export function cloudSaver(app) {
     try { head = await app.api('/v1/benches/' + link.id); }
     catch (err) { if (app.link() === link) { app.say('Not saved: changed somewhere else'); later(CLOUD_TRY_AGAIN, { quiet: true }); } return false; }
     if (app.link() !== link || busy || !(head.version > link.version)) return false;
-    const how = (h => (h === 'ask' && nothingNew(link) ? 'newer' : h))(meetHow(link, head.content, app.content()));
+    const how = (h => (h === 'ask' && opts.renewed && nothingNew(link) ? 'newer' : h))(meetHow(link, head.content, app.content()));
     if (how === 'same') {
       link.version = head.version; link.dirty = false; link.base = benchMark(app.content()); link.sent = []; delete link.newer;
       takeName(link, head.name); app.keep(); app.say('Saved to the cloud'); app.saved(link, { same: true });
@@ -283,7 +289,7 @@ export function cloudSaver(app) {
   }
   function waitFor(link) {
     clearTimeout(waiting);
-    waiting = setTimeout(() => { waiting = null; if (app.link() !== link || !app.on()) return; if (nothingNew(link) ? atWork() : stirring()) waitFor(link); else meet(link); }, 700);
+    waiting = setTimeout(() => { waiting = null; if (app.link() !== link || !app.on()) return; if (nothingNew(link) ? atWork() : stirring()) waitFor(link); else meet(link, { renewed: true }); }, 700);
   }
   /* ---------- the editing lease ----------
      Whoever has a cloud bench open to edit holds its lease, renewed every minute while the page has it; the API refuses a
@@ -315,7 +321,7 @@ export function cloudSaver(app) {
     if (!lease.held && lease.editing) app.say(lockedBy());
     else if (!was && lease.held && !link.newer) { app.say(link.dirty ? 'Saving to the cloud\u2026' : 'Saved to the cloud'); if (link.dirty && !timer && !take) later(2000, { quiet: true }); }
     if (!(r.version > link.version) || busy) return;             // (busy: the newer one may be the save on its way)
-    if (nothingNew(link)) { if (!waiting) await meet(link); return; }
+    if (nothingNew(link)) { if (!waiting) await meet(link, { renewed: true }); return; }
     if (take) return;                                            // (taking over: what is here goes on top, below)
     if (!lease.held && lease.editing) { if (was) app.toast(lease.editing.name + ' took over this ' + app.thing + ' and saved it. Your changes here are not in the cloud: take it back, or work on a copy.', true); return; }
     if (link.newer !== r.version) await meet(link);
@@ -348,8 +354,10 @@ export function cloudSaver(app) {
   function wire() {
     watchHands();
     if (typeof BroadcastChannel === 'function') try { chan = new BroadcastChannel('jek-cloud'); chan.onmessage = e => heard(e.data); } catch (err) { chan = null; }
-    const up = () => { const link = app.link(); if (link && link.dirty) push({ keepalive: true, quiet: true }); };
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') up(); });
+    const up = () => { const link = app.link(); return link && link.dirty ? push({ keepalive: true, quiet: true }) : null; };
+    // (looked away from, for JEKsuite perhaps: the last changes go up, then the picture they made old)
+    const away = async () => { const link = app.link(); await up(); if (app.picture && link && link.thumbOld && app.link() === link && app.on()) { await app.picture(link); tell({ id: link.id, picture: true }); } };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') away(); });
     window.addEventListener('pagehide', () => { up(); leaseStop(app.link()); });
     window.addEventListener('pageshow', e => { if (e.persisted) leaseStart(); });
   }

@@ -20,7 +20,7 @@ import { benchIsOpening, benchOpened, benchOpening, heldLink } from '../ui/openi
 import { API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, api, avatarNode, awaitPlan, fillAccount, setAccount, showSubscribe } from './account.js';
 import { gateSignIn } from './nudges.js';
 import { autosaveCloudOf, autosaveNow, keepSnapshot, scheduleSave } from './autosave.js';
-import { askOpen, cloudSaver } from './cloud-save.js';
+import { askOpen, cloudSaver, hereSays, openedOld, versionName } from './cloud-save.js';
 import { loadTasters } from './tasters.js';
 import { newProject } from '../ui/tours.js';
 import { newLensDesign } from '../ui/assembly.js';
@@ -55,7 +55,7 @@ export const saver = cloudSaver({
   unask: () => document.getElementById('cloudConflict').close(),
   lease: () => lockShow(),
   askLock: () => toast((lease.editing ? lease.editing.name : 'Someone') + ' is editing this bench: your changes stay in this browser. Take over, or work on a copy.', true),
-  saved: (link, opts) => { if (!link.dirty) markUnsaved(false); if (!opts.keepalive && !opts.same) cloudThumb(link, opts.checkpoint); },
+  saved: (link, opts) => { if (!link.dirty) markUnsaved(false); if (opts.keepalive) link.thumbOld = true; else if (!opts.same) cloudThumb(link, opts.checkpoint); }, picture: link => cloudThumb(link, true),
   kept: (link, v) => toast('Saved. The one it was saved over is version ' + v + ' in this bench\u2019s history', false, { label: 'Open that version', fn: () => cloudOpen(link.id, v).catch(err => toast(err.message, true)) }),
   refused: (err, opts) => { if (!opts.quiet) toast('Saving to the cloud needs JEKrayPro: Subscribe from the account menu, top right. This bench is still kept in this browser.', true); },
   signedOut: () => { setAccount(null); fillAccount(); },
@@ -74,6 +74,7 @@ function setLink(link) {
 export function cloudLink(link) {
   if (cloud && (!link || link.id !== cloud.id)) saver.leaseStop(cloud);
   saver.relink(link ? (link.dirty ? link : saver.linked(link)) : null);
+  if (link && !link.dirty) markUnsaved(false);          // (as it is in the cloud: the first save, a copy, a fork)
 }
 /* who else is editing it: the bench here is theirs to look at, and edits stay in this browser until they are done (it
    follows their saves), or you take over, or you work on a copy */
@@ -88,7 +89,7 @@ function lockShow() {
 }
 function cloudSay(text) {
   cloudNote = text;
-  setStatus(cloud ? text : 'Autosaved in this browser');
+  setStatus(cloud ? text : hereSays(project.name));
 }
 export const cloudOn = () => accountsOn() && !!account;
 /* why saving to the cloud, forking and keeping parts are not possible now: not signed in, or no plan anywhere the
@@ -232,11 +233,13 @@ function benchThumb() {
   });
 }
 async function cloudThumb(link, force) {
-  if (!link || TEST_MODE || (!force && Date.now() - (link.thumbAt || 0) < THUMB_EVERY)) return;
+  if (!link || TEST_MODE) return;
+  link.thumbOld = true;                    // (until this one is there: sent as the page is looked away from, io/cloud-save.js)
+  if (!force && Date.now() - (link.thumbAt || 0) < THUMB_EVERY) return;
   link.thumbAt = Date.now();
   const blob = await benchThumb();
   if (!blob || cloud !== link) return;
-  try { await api('/v1/benches/' + link.id + '/thumb', { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob }); }
+  try { await api('/v1/benches/' + link.id + '/thumb', { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob }); link.thumbOld = false; }
   catch (err) { link.thumbAt = 0; }
 }
 /* still: asked once the bench has come, before it takes the place of the one here (io/cloud-save.js). True when it did */
@@ -261,12 +264,12 @@ async function cloudOpen(id, version, still) {
     return;
   }
   // (its name is the cloud's, whatever the content was called when it was saved: renamed or forked in JEKsuite since)
-  const data = Object.assign(JSON.parse(b.content), meta.name ? { name: meta.name } : {});
+  const data = Object.assign(JSON.parse(b.content), meta.name ? { name: version ? versionName(meta.name, version) : meta.name } : {});
   if (!version) setCloudOpening(true);
   try { openProjectData(data, '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud'); }
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
-  if (version) cloudLink(null);
+  if (version) { cloudLink(null); toast(openedOld(meta.name || 'bench', version, 'bench'), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id).catch(err => toast(err.message, true)) }); }
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); noteRecent({ kind: 'cloud', id: meta.id, label: meta.name || 'Cloud bench' }); }
   return true;
 }
@@ -312,19 +315,25 @@ function cloudConflict(head, words, answers) {
         body: JSON.stringify({ name: project.name + ' (my copy)', content: cloudContent() }) });
       setBenchName(b.name);
       cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
+      cloudThumb(cloud, true);
       toast('Kept yours as “' + b.name + '”');
     } catch (err) { toast(err.message, true); }
   };
   document.getElementById('ccMine').onclick = () => { done(); answers.mine(); };
   dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
   // merging the two: only when the version this copy came from is still in the history
-  const mergeBtn = document.getElementById('ccMerge');
-  mergeBtn.hidden = true;
+  const mergeBtn = document.getElementById('ccMerge'), why = document.getElementById('ccWhyNot');
+  mergeBtn.hidden = why.hidden = true;
   if (link.version) versionContent(link.id, link.version).then(base => {
     if (!dlg.open || cloud !== link) return;
     mergeBtn.hidden = false;
     mergeBtn.onclick = () => { done(); conflictMerge(link, base, head.updated_by && account && head.updated_by.id !== account.user.id ? 'by ' + head.updated_by.name : 'from another tab or device'); };
-  }).catch(() => {});
+  }).catch(err => {
+    if (cloud !== link) return;
+    why.hidden = false;
+    why.textContent = err.status === 404 ? 'They cannot be merged: version ' + link.version + ', which this copy came from, is no longer in the history, so what each has changed cannot be told apart.'
+      : 'Merging the two is not possible just now: the version this copy came from could not be read (' + err.message + ').';
+  });
   askOpen(dlg);
 }
 /* the save conflict resolved as a merge: the cloud's newer version is the target, this copy the
@@ -499,6 +508,7 @@ export function wireCloud() {
         setCloudOpening(true);
         try { setBenchName(f.name); scheduleSave(); } finally { setCloudOpening(false); }
         cloudLink({ id: f.id, ws: f.workspace_id, version: f.version, name: f.name, dirty: false });
+        cloudThumb(cloud, true);
         toast('Forked: you are now working on “' + f.name + '”. “' + link.name + '” is as it was.');
       } catch (err) { toast(err.status === 402 ? 'Forking needs JEKrayPro.' : 'Could not fork: ' + err.message, true); }
     });

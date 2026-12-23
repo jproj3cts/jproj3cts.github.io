@@ -11,7 +11,7 @@ import { renderPanel } from '../ui/panel.js';
 import { keepWorkNow, openProjectData, savedLink, scheduleSave } from './open.js';
 import { API_BASE, account, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
 import { showSignIn } from './ion-account.js';
-import { askOpen, cloudSaver } from '../../../jekray/src/io/cloud-save.js';
+import { askOpen, cloudSaver, hereSays, openedOld, versionName } from '../../../jekray/src/io/cloud-save.js';
 
 /* ==========================================================================
    Cloud benches, as JEKray's: the same accounts, workspaces and API, so a person's My benches holds both tools'
@@ -50,7 +50,7 @@ export const saver = cloudSaver({
   unask: () => document.getElementById('cloudConflict').close(),
   lease: (was, take) => { if (lease.editing && !lease.held && !was && !take) lockAsk(); },
   askLock: () => lockAsk(),
-  saved: (link, opts) => { if (!link.dirty) markSaved(); if (!opts.keepalive && !opts.same) cloudThumb(link, opts.checkpoint); },
+  saved: (link, opts) => { if (!link.dirty) markSaved(); if (opts.keepalive) link.thumbOld = true; else if (!opts.same) cloudThumb(link, opts.checkpoint); }, picture: link => cloudThumb(link, true),
   kept: (link, v) => toast('Saved. The one it was saved over is version ' + v + ' in this bench\u2019s history', false, { label: 'Open that version', fn: () => openCloudBench(link.id, v) }),
   refused: (err, opts) => { if (!opts.quiet) toast('Saving to the cloud needs JEKrayPro: subscribe from the account menu. This bench is still kept in this browser.', true); },
   signedOut: () => { setAccount(null); fillAccount(); },
@@ -62,8 +62,9 @@ export const cloudChanged = () => { if (!cloudOpening) saver.edited(); };       
 export function cloudLink(link) {
   if (cloud && (!link || link.id !== cloud.id)) saver.leaseStop(cloud);
   saver.relink(link ? saver.linked(link) : null);
+  if (link) markSaved();                            // (as it is in the cloud: the first save, a copy, a fork)
 }
-function cloudSay(text) { setStatus(cloud ? text : 'Autosaved in this browser'); }
+function cloudSay(text) { setStatus(cloud ? text : hereSays(project.name)); }
 /* someone else is editing the bench just opened: look, take over, or work on a copy */
 function lockAsk() {
   const dlg = document.getElementById('cloudLockDialog'), e = lease.editing, link = cloud;
@@ -116,7 +117,6 @@ export function newCloudBench(ws) {
       dlg.close();
       const w = places.find(x => x.id === wsId);
       cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
-      markUnsaved(false);
       cloudThumb(cloud, true);
       track('save', 'ion-cloud');
       toast('Saved to the cloud: “' + b.name + '” is in ' + placeName(w) + ', and saves there as you work');
@@ -134,6 +134,7 @@ async function keepAsCopy(link, suffix) {
     const b = await api('/v1/workspaces/' + link.ws + '/benches', Object.assign({ method: 'POST' }, jsonBody({ name: project.name + suffix, content: cloudContent() })));
     setName(b.name);
     cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
+    cloudThumb(cloud, true);
     toast('Kept yours as “' + b.name + '”');
   } catch (err) { toast(err.message, true); }
 }
@@ -149,6 +150,7 @@ async function cloudFork() {
     setName(f.name); scheduleSave();
     cloudLink({ id: f.id, ws: f.workspace_id, version: f.version, name: f.name, dirty: false });
     track('save', 'ion-fork');
+    cloudThumb(cloud, true);
     toast('Forked: you are now working on “' + f.name + '”');
   } catch (err) { toast('Could not fork: ' + err.message, true); }
 }
@@ -169,11 +171,13 @@ function benchThumb() {
   });
 }
 async function cloudThumb(link, force) {
-  if (!link || TEST_MODE || (!force && Date.now() - (link.thumbAt || 0) < THUMB_EVERY)) return;
+  if (!link || TEST_MODE) return;
+  link.thumbOld = true;                    // (until this one is there: sent as the page is looked away from, io/cloud-save.js)
+  if (!force && Date.now() - (link.thumbAt || 0) < THUMB_EVERY) return;
   link.thumbAt = Date.now();
   const blob = await benchThumb();
   if (!blob || cloud !== link) return;
-  try { await api('/v1/benches/' + link.id + '/thumb', { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob }); }
+  try { await api('/v1/benches/' + link.id + '/thumb', { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob }); link.thumbOld = false; }
   catch (err) { link.thumbAt = 0; }
 }
 /* ---------- opening ---------- */
@@ -193,11 +197,11 @@ async function cloudOpen(id, version, still) {
   }
   // (its name is the cloud's, whatever the content was called when it was saved: renamed or forked in JEKsuite since)
   if (!version) setCloudOpening(true);
-  try { if (!openProjectData(Object.assign(JSON.parse(b.content), meta.name ? { name: meta.name } : {}), '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud')) return; }
+  try { if (!openProjectData(Object.assign(JSON.parse(b.content), meta.name ? { name: version ? versionName(meta.name, version) : meta.name } : {}), '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud')) return; }
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
-  if (version) { cloudLink(null); toast('Version ' + version + ' of “' + meta.name + '” opened as a copy: Save to cloud puts it in the cloud as a bench of its own'); }
-  else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); markUnsaved(false); }
+  if (version) { cloudLink(null); toast(openedOld(meta.name, version, 'bench'), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id) }); }
+  else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); }
   return true;
 }
 /* a newer version taken up: the view and what is selected stay as they are; and nothing is left to undo behind it */

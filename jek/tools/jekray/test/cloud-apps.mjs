@@ -8,7 +8,9 @@
      e  reloaded: what was there is in Earlier versions, and the bench comes back with its own link
      f  offline: the work goes on, and goes up afterwards
      g  a newer version taken up: Undo does not go back behind it, and nothing is saved over it
-     h  a newer version waits while a box is typed in */
+     h  a newer version waits while a box is typed in
+     i  an old version opens as a copy whose name says which, and the page says it is not in the cloud
+     j  Keep mine as a copy: nothing is shown as unsaved, and the copy has its picture */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url)), arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm' };
@@ -31,7 +33,7 @@ export async function cloudApps(b, only) {
     if (only && only !== app) continue;
     const scene = async (name, run) => {
       const ctx = await b.newContext({ viewport: { width: 1300, height: 850 } }), errs = [];
-      const S = { name: 'Bench', versions: [null, A.file('Bench', 11), A.file('Bench', 11)].map(v => v && JSON.stringify(v)), kept: new Set([1, 2]), labels: {}, puts: 0 }, head = () => S.versions.length - 1;
+      const S = { name: 'Bench', versions: [null, A.file('Bench', 11), A.file('Bench', 11)].map(v => v && JSON.stringify(v)), kept: new Set([1, 2]), labels: {}, puts: 0, made: 0, pics: [] }, head = () => S.versions.length - 1;
       await ctx.route('**/*', r => (new URL(r.request().url()).origin === origin ? r.continue() : r.abort()));
       await ctx.route('http://localhost:8787/**', async r => {
         if (S.offline) return r.abort();
@@ -52,6 +54,8 @@ export async function cloudApps(b, only) {
           if (x.checkpoint) { S.kept.add(head()); if (x.label) S.labels[head()] = x.label; }
           return j({ id: 'b1', name: S.name, version: head() });
         }
+        if (path === '/v1/workspaces/w1/benches' && m === 'POST') { S.made++; return j({ id: 'n' + S.made, workspace_id: 'w1', name: body().name, version: 1 }, 201); }
+        if (path.endsWith('/thumb') && m === 'PUT') { S.pics.push(path.split('/')[3]); return j({ thumb: '/x' }); }
         return j({});
       });
       const tab = async () => {
@@ -128,6 +132,18 @@ export async function cloudApps(b, only) {
       const st = [await at(q)]; await q.waitForTimeout(1500); st.push(await at(q), await q.evaluate(n => document.activeElement === document.querySelector(n), A.name));
       await q.evaluate(() => document.activeElement.blur()); await q.waitForTimeout(2500); st.push(await at(q));
       return [(app === 'jekfilm' || st[1] === 11) && st[2] && st[3] === 21, JSON.stringify(st)];
+    });
+    await scene('i an old version opened', async ({ tab, link }) => {
+      const p = await tab(); await p.evaluate(() => { location.hash = '#cloud=b1@1'; }); await p.waitForTimeout(2500);
+      const st = { name: await p.inputValue(A.name), toast: await p.evaluate(() => (document.getElementById('toast') || document.getElementById('filmToast')).textContent), link: await link(p), where: await p.evaluate(() => (document.getElementById('filmWhere') || document.getElementById('status')).textContent) };
+      return [st.name === 'Bench (version 1)' && /copy/.test(st.toast) && /not in the cloud/.test(st.where) && !st.link, JSON.stringify(st)];
+    });
+    await scene('j kept as a copy', async ({ S, tab, set, save, asked }) => {
+      const p = await tab(), q = await tab();
+      await set(q, 31); await set(p, 21); await save(p); if (!(await asked(q))) await q.waitForTimeout(4000);
+      await q.locator(A.dlg + ' button', { hasText: 'Keep mine as a copy' }).click(); await q.waitForTimeout(1500);
+      const dot = await q.evaluate(() => { const d = document.getElementById('saveDot'); return !!d && !d.hidden; });
+      return [S.made === 1 && S.pics.includes('n1') && !dot, JSON.stringify({ made: S.made, pics: S.pics, dot })];
     });
   }
   srv.close();

@@ -15,6 +15,7 @@ import { fit } from '../ui/view3d.js';
 import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../jekray/src/io/earlier.js';
 import { placeNew } from '../../../jekray/src/core/bench-place.js';
 import { saver } from './cloud.js';
+import { hereSays } from '../../../jekray/src/io/cloud-save.js';
 
 /* ==========================================================================
    Files: the .jekcad (the Part Studio as JSON: saving it needs no account), opened from a file or dropped on the
@@ -35,7 +36,7 @@ export function scheduleSave() {
   if (TEST_MODE || EMBED) return;
   clearTimeout(saveTimer);
   // (ui/pro.js keepHere: kept signed in or not; signed out, a Part Studio cannot be changed anyway)
-  saveTimer = setTimeout(() => { saveTimer = null; if (keepHere() && keepWorkNow() && !cloud) setStatus('Autosaved in this browser'); }, SAVE_EVERY);
+  saveTimer = setTimeout(() => { saveTimer = null; if (keepHere() && keepWorkNow() && !cloud) setStatus(hereSays(app.file.name)); }, SAVE_EVERY);
 }
 let restoredLink = null;
 export const savedLink = () => restoredLink;

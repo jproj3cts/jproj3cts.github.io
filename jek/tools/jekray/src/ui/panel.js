@@ -194,10 +194,11 @@ export function numInput(id, get, onValue, opts = {}) {
       const at = inp.getBoundingClientRect(), v = readEntry(inp.value).v, q = readEntry(inp.value, opts.blank);
       let why = q.why || '';
       if (!why) {
-        const before = snapshot();
+        const before = snapshot(), ahead = future;
         why = tryValue(q.v);
         if (why) { if (dropStep(before)) changed(true); }
-        else { if (history[history.length - 1] !== before) checkpointWith(before); changed(true); }     // (a step of onValue's own is the step)
+        // (a step of onValue's own is the step; none for a value that comes to what was there, one held to its limit again)
+        else { if (snapshot() === before) dropStep(before, ahead); else if (history[history.length - 1] !== before) checkpointWith(before); changed(true); }
       }
       finish(why, v, at);
     });
@@ -232,7 +233,8 @@ export function numInput(id, get, onValue, opts = {}) {
     const e = edit, at = inp.getBoundingClientRect(), v = readEntry(inp.value).v; edit = null;
     flush(); endEdit();
     if (!e) return;
-    const redraw = !!e.why && e.step !== null && dropStep(e.step, e.ahead);
+    // (refused, or come back to what was there, as one held to its limit again is: no step for it)
+    const redraw = e.step !== null && (!!e.why || snapshot() === e.step) && dropStep(e.step, e.ahead);
     finish(e.why, v, at);
     if (redraw) changed(true);
   };

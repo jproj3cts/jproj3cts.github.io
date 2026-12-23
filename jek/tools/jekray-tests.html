@@ -4346,6 +4346,26 @@ const TESTS = [
     },
   },
   {
+    name: 'A number that comes to what was there already adds no Undo step: one held to its limit again, one typed back, in a part\u2019s panel or the Sweeps table; what could be redone stays',
+    why: 'a lamp\u2019s rays at their most, 501: each 9999 typed again added a step that changed nothing',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), undo = D.getElementById('btnUndo'), redo = D.getElementById('btnRedo'), bad = [];
+      const type = async (q, v) => { const n = D.querySelector(q); n.focus(); for (let i = 1; i <= v.length; i++) { n.value = v.slice(0, i); n.dispatchEvent(new W.Event('input', { bubbles: true })); } n.dispatchEvent(new W.Event('change', { bubbles: true })); n.blur(); await wait(200); };
+      J.load(bench('nostep', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.5, phase: 0, wave: 'sine' } }, x: 20 })])); J.select('HeNe'); await wait(30);
+      const R = '#panel input[data-path="rays"]', rays = () => J.getParam('HeNe', 'rays');
+      await type(R, '9999'); if (rays() !== 501 || undo.disabled) bad.push('the first ' + rays());
+      J.undo(); await wait(30); J.select('HeNe'); if (rays() !== 15 || !undo.disabled || redo.disabled) bad.push('undone ' + rays());
+      await type(R, '15'); if (!undo.disabled || redo.disabled) bad.push('typed back');
+      J.redo(); await wait(30); J.select('HeNe'); await type(R, '9999'); await type(R, '9999'); J.undo(); await wait(30); if (rays() !== 15 || !undo.disabled) bad.push('at its limit again ' + rays());
+      D.getElementById('btnSweepsWin').click(); await wait(60); await type('#swPlayList input[aria-label*=": to"]', '30'); if (!undo.disabled) bad.push('the table');
+      await type('#swPlayList input[aria-label*=": to"]', '31'); if (undo.disabled) bad.push('the table, changed');
+      D.getElementById('sweepsClose').click();
+      if (bad.length) console.log('no step', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'System focal length from the probe rays',
     why: 'it must match the lens it contains',
     want: null, tol: 1e-4, rel: true, unit: ' mm',

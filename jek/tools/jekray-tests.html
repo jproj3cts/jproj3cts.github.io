@@ -3925,6 +3925,7 @@ const TESTS = [
         src({ name: 'HeNe', width: 10, rays: 15 }),
         bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }),
         screen({ name: 'Screen', x: 60 })]));
+      J.setView({ cy: -d.getElementById('stage').getBoundingClientRect().height / 4 / J.setView({}).scale });     // (the lens in the upper half, where the dock does not reach it)
       await frame(); await frame();
       // where the lens (at 0, 0) is drawn on the page, and the scale
       const at = () => { const v = J.setView({}), b = d.getElementById('stage').getBoundingClientRect(); return { x: b.left + b.width / 2 - v.cx * v.scale, y: b.top + b.height / 2 + v.cy * v.scale, s: v.scale, h: b.height }; };
@@ -3939,6 +3940,33 @@ const TESTS = [
       const same = (a, b) => Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 && a.s === b.s;
       const ok = p1.h < p0.h - 50 && p2.h < p1.h && same(p0, p1) && same(p0, p2) && same(p0, p3) && Math.abs(p3.h - p0.h) < 1;
       if (!ok) console.log('dock still', { p0, p1, p2, p3 });
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A swept part the Sweeps dock would cover is brought up above it, smaller only if the bench left cannot hold it, and nothing moves while a sweep plays',
+    why: 'the dock takes the lower half of a small window, and the part whose sweep it opens at lay under it: the view moves by the least that shows it, and a bench made smaller for it is its own size again when the dock closes',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), frames = async () => { for (let i = 0; i < 6; i++) await new Promise(r => W.requestAnimationFrame(r)); }, dlg = d.getElementById('sweepsDock');
+      d.getElementById('sweepsClose').click(); dlg.style.removeProperty('--dock-h'); await frames();
+      const stage = d.getElementById('stage'), H = stage.getBoundingClientRect().height;
+      // the lens 25 mm tall with its middle 90 px above the bench's foot, at a scale
+      const at = () => { const v = J.setView({}), b = stage.getBoundingClientRect(), y = b.height / 2 + v.cy * v.scale; return { top: y - 12.7 * v.scale, foot: y + 12.7 * v.scale, y, s: v.scale, h: b.height }; };
+      const put = async scale => {
+        J.load(bench('swabove', [src({ name: 'HeNe', width: 10, rays: 5 }), bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }), screen({ name: 'Screen', x: 60 })]));
+        J.setView({ cx: 0, cy: (H / 2 - 90) / scale, scale }); J.select(null); await frames(); return at();
+      };
+      const open = async () => { d.getElementById('btnSweepsWin').click(); await frames(); return at(); }, close = async () => { d.getElementById('sweepsClose').click(); await frames(); return at(); };
+      const a0 = await put(4), a1 = await open(); await close();
+      const pan = a1.h < a0.h - 100 && a1.s === 4 && a1.foot <= a1.h && a1.foot > a1.h - 60 && a1.top > 0;
+      const big = (H - 160) / 25.4, b0 = await put(big), b1 = await open(), b2 = await close();
+      const smaller = b1.s < b0.s && b1.foot <= b1.h && b1.top > 0 && Math.abs(b2.s - b0.s) < 1e-9 && Math.abs(b2.y - b0.y) < 1;
+      const c0 = await put(4); d.getElementById('swPlayAll').click(); await frames();
+      const c1 = await open(); d.getElementById('swPauseAll').click(); await close();
+      const still = c1.h < c0.h - 100 && Math.abs(c1.y - c0.y) < 1 && c1.s === c0.s;
+      const ok = pan && smaller && still;
+      if (!ok) console.log('above the dock', JSON.stringify({ H, a0, a1, b0, b1, b2, c0, c1 }));
       return ok ? 1 : 0;
     },
   },

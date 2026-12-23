@@ -383,6 +383,7 @@ export function param(label, el, path, opts = {}) {
      { name, choose: [[value, words]…], get, set, title }   a choice from a list
      { name, tick: () => on, set: on => …, title }          a setting that is on or off
      { name, text: () => words, set, placeholder, title }   words typed
+     { name, num, set, unit, title }           a number worked back from other settings, which set changes
      { name, cell: node, title }               anything else beside its name; { node } anything across the whole row
    (null: no row; row(r): given a setting's row once made). The unit is in the label for a screen reader, out of sight. */
 /* a table's row for a figure worked out from the settings ({ name, read: () => text, unit, title }): shown among them, in
@@ -404,6 +405,12 @@ export function propTable(el, rows) {
     if (typeof r === 'string') { T.append(h('div', { class: 'rt-pt-sec' }, r)); continue; }
     if (r.read) { T.append(readRow(r)); continue; }
     if (r.node) { T.append(h('div', { class: 'rt-pt-wide' }, r.node)); continue; }
+    // a number worked back from the settings and typed all the same (num: what it is now; set: takes one, or says why not)
+    if (r.num) {
+      const id = 'rtf' + (++fid), inp = numInput(id, r.num, r.set, Object.assign({ commit: true, near: true }, r.opts));
+      T.append(h('div', { class: 'rt-pt-row', title: r.title }, h('label', { class: 'rt-pt-name', for: id }, r.name, r.unit ? h('span', { class: 'rt-sr' }, ' (' + r.unit + ')') : null), inp, h('span', { class: 'rt-pt-unit' }, r.unit || ''), h('span')));
+      continue;
+    }
     if (r.choose || r.tick || r.text || r.cell) {
       const id = 'rtf' + (++fid);
       let c;

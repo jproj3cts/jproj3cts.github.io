@@ -19,6 +19,8 @@ $$
 w = a\left(0.65 + \frac{1.619}{V^{3/2}} + \frac{2.879}{V^6}\right), \qquad V = \frac{2\pi a\,\mathrm{NA}}{\lambda}.
 $$
 
+A datasheet often gives the mode field diameter $$2w$$ instead. Type it in the panel's **Mode field diameter** and the NA follows, the core kept: for a given core one NA alone gives a mode that size. It is the diameter at the wavelength of the bench's first source, which the row's tip names. A diameter the core cannot hold is refused, with the least or the most it can.
+
 ### Light into the fibre
 
 With Gaussian beams, the field arriving on the face is rebuilt from the beams that reach it: each beam's $$q$$ in the plane and out of it, where it lands, its tilt and its optical path. With the diffracted field, it is the field itself, propagated to the face, so an iris, a lens's aberration or a grating before the tip is in it as it is in the light. Beams of one launch add as fields first. The tip then takes in the overlap of that field with its mode, for each polarisation:

@@ -120,7 +120,7 @@ and that bandwidth sets its coherence length. Reference rays are traced at 33 wa
 
 ### Launch from a fibre
 
-A source can be a launch from a single-mode fibre, given its core diameter and NA. Its beam is then the fibre's mode, with its waist on the tip, by Marcuse's fit (see [Fibre optics](/jek/docs/jekray/fibre/#into-a-fibre)).
+A source can be a launch from a single-mode fibre, given its core diameter and NA, or its core and mode field diameter (the NA then follows). Its beam is then the fibre's mode, with its waist on the tip, by Marcuse's fit (see [Fibre optics](/jek/docs/jekray/fibre/#into-a-fibre)).
 
 ### Its body
 

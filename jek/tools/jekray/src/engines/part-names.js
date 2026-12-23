@@ -44,9 +44,11 @@ export function namedValues(el) {
   else if (el.type === 'lens') {
     const s0 = project.elements.find(e => e.type === 'source');
     Object.assign(o, { f: paraxial(el, s0 ? s0.wavelength : 587.6).efl, mm: el.diameter, glass: el.materials.map(m => m.glass), form: lensForm(el) });
+    o.kind = o.f < 0 ? 'Diverging lens' : 'Lens';
   } else if (el.type === 'mirror') Object.assign(o, { mm: el.length }, el.R ? { f: el.R / 2 } : {});
   else if (el.type === 'prism' || el.type === 'cube') Object.assign(o, { mm: el.size, glass: [el.material && el.material.glass] });
   else if (el.type === 'filter') Object.assign(o, { nm: el.ftype === 'bandpass' ? el.centre : el.edge, mm: el.length });
+  else if (el.type === 'waveplate') Object.assign(o, { mm: el.length, kind: el.retard === 0.5 ? 'Half-wave plate' : el.retard === 0.25 ? 'Quarter-wave plate' : 'Waveplate' });
   else if (el.type === 'particle') Object.assign(o, { nm: 2 * el.trapR });
   else Object.assign(o, { mm: { cell: el.cellLen, nlc: el.nlLen, stop: el.aperture }[el.type] ?? el.length });
   for (const k of ['f', 'nm', 'power', 'mm']) if (!(typeof o[k] === 'number' && isFinite(o[k]))) delete o[k];
@@ -61,6 +63,8 @@ function ownWords(name, V) {
 }
 /* the name once the part's values have gone from A to B (namedValues' both); the same when it states none of what changed */
 export function nameFollowing(name, A, B) {
+  // (a kind that is a value in words: a half-wave plate made a quarter's, a diverging lens made to converge)
+  if (A.kind !== B.kind && B.kind && /-wave plate|^Diverging/.test(A.kind) && new RegExp('^' + A.kind + '(?: \\d+)?$').test(name)) return name.replace(A.kind, B.kind);
   if (!ownWords(name, A)) return name;
   let s = name;
   for (const k of Object.keys(KINDS)) {

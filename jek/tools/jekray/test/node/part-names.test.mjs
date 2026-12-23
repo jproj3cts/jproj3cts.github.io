@@ -35,3 +35,9 @@ test('left alone: a name in words of someone\u2019s own, a figure that is not th
   await openBench({ format: 'jekray', version: 1, elements: [{ type: 'source', name: 'X', named: true }] });
   assert.equal(ST.project.elements[0].named, true);
 });
+test('a kind that is a value in words: a diverging lens made to converge, a half-wave plate made a quarter\u2019s', async () => {
+  assert.equal(await after(lens('Diverging lens 2', -52.2), e => { for (const q of e.surfaces) q.R *= -1; }), 'Lens 2');
+  assert.equal(await after(lens('Lens', 52.2), e => { for (const q of e.surfaces) q.R *= -1; }), 'Lens');
+  assert.equal(await after({ type: 'waveplate', name: 'Half-wave plate', retard: 0.5 }, e => { e.retard = 0.25; }), 'Quarter-wave plate');
+  assert.equal(await after({ type: 'waveplate', name: 'Waveplate', retard: 0.25 }, e => { e.retard = 0.5; }), 'Waveplate');
+});

@@ -6784,7 +6784,7 @@ const TESTS = [
       const a = put(box('Focal length'), '0'), b = put(box('Focal length'), '-5');
       const same = JSON.stringify(J.byName('Lens').surfaces) === R0 && J.historyInfo().steps === n0;
       J.redo(); const redone = JSON.stringify(J.byName('Lens').surfaces) !== R0;
-      const ok = same && redone && [a, b].every(t => /cannot be reached by scaling its faces: .+ kept/.test(t));
+      const ok = same && redone && /cannot be reached by scaling its faces: .+ kept/.test(a) && /too curved to reach the lens\u2019s edge: .+ kept/.test(b);
       if (!ok) console.log('focal', JSON.stringify({ a, b, same, redone }));
       return ok ? 1 : 0;
     },
@@ -19813,6 +19813,28 @@ const TESTS = [
       if (!lit.some(t => /^Beam width/.test(t)) || !lit.some(t => /^Rayleigh/.test(t)) || lit.some(t => /^(Waist radius|X|Wavelength|Power)/.test(t))) bad.push('lit: ' + lit.join(', '));
       await wait(1900); if (D.querySelector('#panel .rt-followed')) bad.push('still lit');
       if (bad.length) console.warn('panels: ' + bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'Add has a diverging lens and a half-wave plate; a negative focal length turns a lens’s faces the other way; a fibre’s mode field diameter typed sets its NA',
+    why: '-25 in the opening lens’s Focal length was refused (US-143) and Add had no concave lens; “half” found only the quarter-wave plate (US-196); a datasheet’s 10.4 µm at 1550 nm had to be worked back by hand (US-132) (1 when all hold)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], near = (a, b, t) => Math.abs(a - b) <= t;
+      const box = t => { const l = [...D.querySelectorAll('#panel label')].find(l => l.textContent.startsWith(t)); return l && D.getElementById(l.htmlFor); };
+      const type = async (t, v) => { const i = box(t); i.focus(); i.value = String(v); i.dispatchEvent(new W.Event('input', { bubbles: true })); i.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(60); const n = D.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 1550 }] });
+      J.add('diverging'); const d = J.serialize().elements.find(e => e.type === 'lens'); J.select(d.name); await wait(40);
+      if (!/^Diverging lens/.test(d.name) || !(+box('Focal length').value < -49 && +box('Focal length').value > -53)) bad.push('the diverging lens: ' + d.name + ' ' + box('Focal length').value);
+      const said = await type('Focal length', 20), e = J.serialize().elements.find(q => q.type === 'lens'), s = e.surfaces;
+      if (said || !near(+box('Focal length').value, 20, 0.01) || !(s[0].R > 0 && s[1].R < 0) || e.gaps[0] <= 3 || !/^Lens/.test(e.name)) bad.push('made to converge: ' + said + JSON.stringify([s.map(q => q.R), e.gaps, e.name]));
+      await type('Focal length', -25); if (!near(+box('Focal length').value, -25, 0.01) || !(s[0].R < 0 && s[1].R > 0)) bad.push('and back: ' + s.map(q => q.R));
+      J.add('halfwave'); const h = J.serialize().elements.find(q => q.type === 'waveplate'); if (!h || !/^Half-wave plate/.test(h.name) || h.retard !== 0.5) bad.push('the half-wave plate');
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 1550, gauss: true, w0: 1 }, { type: 'fibre', id: 'F', name: 'F', x: 0, y: 0, angle: 180, core: 8.2, na: 0.14 }] }); J.select('F'); await wait(40);
+      const no = await type('Mode field diameter', 10.4), F = J.byName('F'); if (no || F.core !== 8.2 || !near(F.na, 0.1204, 5e-4) || !near(+box('Mode field').value, 10.4, 1e-3)) bad.push('mode field: ' + no + ' ' + F.na);
+      const small = await type('Mode field diameter', 2); if (!/narrowest mode/.test(small) || !near(F.na, 0.1204, 5e-4)) bad.push('too narrow: ' + small);
+      if (bad.length) console.warn('add: ' + bad.join('; '));
       return bad.length ? 0 : 1;
     },
   },

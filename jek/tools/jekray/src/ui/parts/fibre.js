@@ -3,10 +3,13 @@ import { FIBRE_COLOUR } from '../../state/elements.js';
 import { frame } from '../../core/mask.js';
 import { RAY_PATTERNS } from '../../engines/trace.js';
 import { bodyFill, ctx, drawPorts, pathLocal, selInk } from '../render.js';
-import { bindSync, panel, param, propTable, readRow } from '../panel.js';
+import { bindSync, panel, propTable } from '../panel.js';
 import { gridRow, raysRow } from '../accuracy.js';
 import { h } from '../dom.js';
-import { fibreMode } from '../../engines/fibre-face.js';
+import { fibreMode, naForMode } from '../../engines/fibre-face.js';
+import { benchNms } from '../../state/elements.js';
+import { setParam } from '../../state/params.js';
+import { fmtNum } from '../../core/format.js';
 import { fibreBody, portsOfOptic } from '../../engines/fibre.js';
 import { anyPulse, pulseSection, pulseSectionEmpty, readoutBox } from '../panels.js';
 
@@ -32,16 +35,27 @@ function drawFibre(el, sel) {
   drawPorts(el);
 }
 
+/* a fibre's mode field diameter as a row: worked out from its core and NA, and typed off a datasheet it sets the NA, the core kept */
+export function mfdRow(name, core, na, setNa, nm) {
+  return { name, unit: '\u00b5m', num: () => +(2e3 * fibreMode(core(), na(), nm()).w).toPrecision(5), set: v => {
+    if (!(v > 0)) return 'Must be over 0';
+    const q = naForMode(core(), v, nm()), um = w => fmtNum(+w.toPrecision(4)) + ' \u00b5m';
+    if (q.least) return 'The narrowest mode a ' + um(core()) + ' core holds here is ' + um(q.least) + ': a narrower core first';
+    if (q.most) return 'The widest mode a ' + um(core()) + ' core holds here is ' + um(q.most) + ': a wider core first';
+    setNa(q.na);
+  }, title: 'Its mode\u2019s 1/e\u00b2 diameter at ' + nm() + ' nm. Type a datasheet\u2019s and the NA follows, the core kept (Marcuse\u2019s fit for a step-index fibre).' };
+}
+
 function fibrePanel(el) {
   panel.append(h('h3', null, 'Fibre'));
-  panel.append(h('div', { class: 'rt-rows' },
-    param('Core (µm)', el, 'core'), param('NA', el, 'na'),
-    param('Collimating lens f (mm)', el, 'coll', { wide: true }),
-    param('Diameter (mm)', el, 'length', { wide: true }),
+  panel.append(propTable(el, [
+    { name: 'Core', path: 'core', unit: '\u00b5m' }, { name: 'NA', path: 'na' },
+    el.mm ? null : mfdRow('Mode field diameter', () => el.core, () => el.na, v => setParam(el, 'na', v), () => benchNms()[0]),
+    { name: 'Collimating lens f', path: 'coll', unit: 'mm' }, { name: 'Diameter', path: 'length', unit: 'mm' },
     // what follows from its core and NA alone: the cone it takes light in over, and the wavelength above which it
     // guides one mode only (V = \u03c0 d NA / \u03bb below 2.405)
-    readRow({ name: 'Acceptance half-angle', unit: '\u00b0', read: () => (el.na > 0 && el.na <= 1 ? String(+(Math.asin(el.na) * 180 / Math.PI).toPrecision(4)) : null), title: 'The half-angle of the cone of light it guides, in air: sin \u03b8 = NA.' }),
-    readRow({ name: 'Single-mode above', unit: 'nm', read: () => (el.mm || !(el.core > 0 && el.na > 0) ? null : String(+(Math.PI * el.core * 1000 * el.na / 2.405).toPrecision(4))), title: 'Its cut-off wavelength: above it the fibre guides one mode only (V = \u03c0 d NA / \u03bb below 2.405).' })));
+    { name: 'Acceptance half-angle', unit: '\u00b0', read: () => (el.na > 0 && el.na <= 1 ? String(+(Math.asin(el.na) * 180 / Math.PI).toPrecision(4)) : null), title: 'The half-angle of the cone of light it guides, in air: sin \u03b8 = NA.' },
+    { name: 'Single-mode above', unit: 'nm', read: () => (el.mm || !(el.core > 0 && el.na > 0) ? null : String(+(Math.PI * el.core * 1000 * el.na / 2.405).toPrecision(4))), title: 'Its cut-off wavelength: above it the fibre guides one mode only (V = \u03c0 d NA / \u03bb below 2.405).' }]));
   if (el.coll > 0 && !el.mm) {
     // the beam it sends out, as the focal length is edited: lambda f / (pi w) at 1550 nm
     const note = h('p', { class: 'note', style: 'margin-top:0.3rem' });

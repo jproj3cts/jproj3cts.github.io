@@ -33,10 +33,13 @@ function split(text) {
 }
 /* a module's code as the page carries it */
 export function stripModule(text) {
-  const body = split(text).body;
+  const { header, body } = split(text);
   // (an import below the header would be carried into the page as it is, where it cannot run: the page then loads nothing)
   const stray = body.find(l => /^import\s.*\sfrom\s+['"]\.{1,2}\//.test(l));
   if (stray) throw new Error('an import after a module\u2019s header (imports open the file, a blank line after them): ' + stray);
+  // (and anything but an import in the header would be left out of the page: a name used there, defined nowhere)
+  const lost = header.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '').replace(/\bimport\s[^;]*;/g, '').trim();
+  if (lost) throw new Error('a line among a module\u2019s imports that is not one (it would be left out of the page): ' + lost.split('\n')[0]);
   return body.map(l => l.startsWith('export ') ? l.slice(7) : l).join('\n');
 }
 /* the modules loaded directly, for development: an entry that imports them all in order, and

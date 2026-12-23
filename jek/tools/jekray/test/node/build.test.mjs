@@ -22,6 +22,9 @@ test('the build drops import lines and export keywords and nothing else', () => 
   const src = "import { a } from './a.js';\n// Shared mutable state read or set here, not yet imported (see state/shared.md): b\n\nexport const x = 1;\nfunction f() { return 'export '; }\n";
   assert.equal(stripModule(src), "const x = 1;\nfunction f() { return 'export '; }\n");
   assert.equal(stripModule("const y = 2;\n"), "const y = 2;\n");
+  // a line among the imports that is not one would be left out with them, and what uses it would find nothing
+  assert.throws(() => stripModule("import { a } from './a.js';\nconst b = () => a;\nimport {\n  c, d\n} from './c.js';\n\nb();\n"), /const b/);
+  assert.equal(stripModule("import {\n  c, d\n} from './c.js';\n// a note\nimport './e.js';\n\nc();\n"), 'c();\n');
 });
 test('order.json lists every module once, and every module exists', () => {
   const files = order();

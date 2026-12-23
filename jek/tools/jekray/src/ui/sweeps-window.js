@@ -265,7 +265,7 @@ function fillPlay() {
             ? 'Playing at about ' + Math.max(1, Math.round(fieldRendered.rate.achieved)) + ' of the ' + Math.round(fieldRendered.rate.asked) + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.'
             : isPlaying(el, path) && sweepPace() !== null && sweepPace() < 0.85
               ? 'Playing at about ' + fmtNum(+(sw.freq * sweepPace()).toPrecision(2)) + ' Hz, not ' + fmtNum(sw.freq) + ': this computer takes longer to work out and draw a step than that allows.'
-            : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + '. Play starts it again.' : '';
+            : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + '. Play takes it up again.' : '';
         const v0 = r ? null : sweepBack(el, path);
         back.hidden = v0 === null;
         if (v0 !== null) back.textContent = 'Back to ' + fmtNum(v0) + (unit ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';

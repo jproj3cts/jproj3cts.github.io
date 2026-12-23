@@ -130,7 +130,11 @@ export function workerMain() {
         setPopCoarse(coarse);
         const tStep = Date.now();
         const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = (args.vol ? JSON.stringify(args.vol) : '') + ck;
-        const sameB = !!key && !args.force && sent.bench === key && sent.vol === vk;
+        // (args.have: the keys of the fields the page kept for this step from a render that was stopped, whole and in full:
+        // the light still the same, there is nothing to work out)
+        const have = args.have || null, haveB = !!have && !!key && have.bench === key, haveS = have ? new Map(have.screens) : null;
+        let had = !!have && (!key || haveB);
+        const sameB = !!key && !args.force && (haveB || (sent.bench === key && sent.vol === vk));
         let R = null;
         if (key && !sameB && args.card) R = (await cardFor(args, srcs, true)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
         else if (key && !sameB) R = popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
@@ -142,6 +146,8 @@ export function workerMain() {
             if (!J) return null;
             // (its trap only where its Trap tab is open, args.traps: nothing else shows it, and it is asked for on a pause)
             const trap = !!(args.traps && args.traps.includes(id)), sk = J.key + (trap ? '|trap' : '') + ck;
+            if (have && haveS.get(id) === J.key) return { key: J.key, same: true };
+            had = false;
             if (!args.force && sent.screens.get(id) === sk) return { key: J.key, same: true };
             sent.screens.set(id, sk);
             // (a sweep's step, rendered ahead: without the Strehl ratio, whose ideal is the whole field run over again;
@@ -151,7 +157,8 @@ export function workerMain() {
           trace: tr };
         out.ms = Date.now() - tStep;
         // (what was held coarse: a step whose fields were all sent before ran nothing, and is as its last was)
-        if (coarse) { if (popCoarseHit()) sent.hit = popCoarseHit(); out.coarse = sent.hit || 0; }
+        out.had = had;
+        if (coarse && !had) { if (popCoarseHit()) sent.hit = popCoarseHit(); out.coarse = sent.hit || 0; }
         setPopCoarse(0);
       } else if (kind === 'antenna') {
         // an RF lens as an antenna: its far field, its tolerance or its scan, the bench traced again as they need

@@ -3811,7 +3811,7 @@ const TESTS = [
 
   { group: 'The Sweeps dock' },
   {
-    name: 'A sweep paused while its field renders says where the render had got to and that playing starts it again; its screen\u2019s profile is marked as of the sweep\u2019s peak while it plays',
+    name: 'A sweep paused while its field renders says where the render had got to and that playing takes it up again; its screen\u2019s profile is marked as of the sweep\u2019s peak while it plays',
     why: 'both progress lines went without a word and the count began again at 1; the profile keeps the sweep\u2019s brightest scale and its axis said of the peak (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
@@ -3828,7 +3828,7 @@ const TESTS = [
       let playing, still;
       try { J.select('Screen', 'plots'); J.redraw(); const tab = [...D.querySelectorAll('#panel .rt-views button')].find(b => /rofile/.test(b.textContent)); if (tab) tab.click(); await wait(400); playing = [...words].filter(t => /peak/.test(t)).join(); J.sweepPause(); await wait(100); words.clear(); J.select(null); J.select('Screen', 'plots'); J.redraw(); await wait(200); still = [...words].filter(t => /peak/.test(t)).join(); }
       finally { P.fillText = was; D.getElementById('sweepsClose').click(); }
-      const ok = /Rendering the field: step \d+ of 24/.test(during) && stopped && /stopped at step \d+ of 24\. Play starts it again/.test(after) && !/stopped/.test(again) && /of the sweep\u2019s peak/.test(playing) && /of the peak/.test(still);
+      const ok = /Rendering the field: step \d+ of 24/.test(during) && stopped && /stopped at step \d+ of 24\. Play takes it up again/.test(after) && !/stopped/.test(again) && /of the sweep\u2019s peak/.test(playing) && /of the peak/.test(still);
       if (!ok) console.log('stopped render', JSON.stringify({ during, after, stopped, again, playing, still }));
       return ok ? 1 : 0;
     },
@@ -20118,6 +20118,28 @@ const TESTS = [
       D.getElementById('sweepsClose').click();
       return at;
     },
+  },
+  {
+    name: 'A sweep paused while its field renders keeps the steps it finished, and played again goes on from them',
+    why: 'the page as a reader has it (workers on), in a frame of its own: a lens swept in 24 steps before a screen, its field a 2D one of 256 points with the preview made whatever the time, paused once 8 steps are in full and played again: the first count it says is at least those 8 (it was 1), and at the end every step has its field, each what a fresh run gives. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      J.sweepPreview(0);
+      J.load({ format: 'jekray', version: 1, light: LM.field, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, rays: 7, width: 2, gauss: true, w0: 0.43, popModel: '2d', popN: 256 },
+        { type: 'lens', id: 'L', name: 'Lens', x: -10, y: 0, angle: 0, f: 40, length: 20, sweeps: { y: { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'ramp', steps: 24 } } },
+        { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] });
+      await J.settled(20000); D.getElementById('btnSweepsWin').click(); await wait(300);
+      const btn = () => D.querySelector('#swPlayList tr[data-k] button'), line = () => { const r = D.querySelector('#swPlayList .rt-swsub'); return r && !r.hidden ? r.textContent : ''; };
+      const at = re => { const m = re.exec(line()); return m ? +m[1] : 0; }, FULL = /(?:Full render|Rendering the field): step (\d+)/;
+      btn().click(); await until(() => at(FULL) >= 8, 1200); const got = at(FULL); btn().click(); await wait(200);
+      const said = line(); btn().click(); await until(() => at(/step (\d+) of 24/)); const first = at(/step (\d+) of 24/);
+      await until(() => !J.layers().rendering, 2400); await wait(1500);
+      const A = J.sweepAudit(), whole = A.steps === 24 && !A.bad.length && ['bench', 'screens'].every(n => A.layers[n].kept === 24 && A.layers[n].same === 24); J.sweepPause();
+      const ok = got >= 8 && first >= got - 1 && /stopped at step \d+ of 24\. Play takes it up/.test(said) && whole;
+      if (!ok) console.log('render taken up', JSON.stringify({ got, said, first, A }).slice(0, 1500));
+      return ok ? 1 : 0;
+    }),
   },
   { group: 'Smoothness' },
   {

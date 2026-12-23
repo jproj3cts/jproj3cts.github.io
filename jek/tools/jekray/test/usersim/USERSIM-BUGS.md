@@ -297,7 +297,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: stroke each beam with its own colour, as the bench does.
 
 ## US-28: A comma or a sum in a part's number box keeps only the start of what was typed
-- Status: open
+- Status: fixed in c08aaea7 (an entry with a comma is refused, not read: what a comma means is not guessed)
 - Kind: bug, high (wrong number, nothing said)
 - Area: ui/panel.js:127-135 (numInput: each keystroke that parses is taken; leaving the box writes that back)
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -307,7 +307,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: in numInput, when the final text does not parse, put back the value from before the edit and say why. Reading "," as a decimal point is the owner's choice (thousands separators).
 
 ## US-29: Double-click in a box holding a negative number leaves the minus sign, and the new number is dropped
-- Status: open
+- Status: fixed in d9efde5c
 - Kind: usability, medium
 - Area: ui/panel.js:111-139 (no select-all on focus or double-click; unreadable text is ignored)
 - Found: visits D1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -317,7 +317,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: select the whole value on double-click (or focus) in number boxes, and say when an entry is refused.
 
 ## US-30: Values are clamped or refused with no message
-- Status: open
+- Status: fixed in f2a8b5b2
 - Kind: usability, medium
 - Area: state/params.js:37-134 (clamps); ui/sweeps-window.js (steps at least 2 and at most 600, Hz over 0 and at most 50); ui/tours.js:599 (scan steps 2 to 1001, not written back to #scanN)
 - Found: visits J2D, D1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -327,7 +327,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: one shared way of saying "limited to ..." from setParam and the Sweeps boxes; write the clamped count back to #scanN.
 
 ## US-31: A lens face radius smaller than half the diameter is accepted
-- Status: open
+- Status: fixed in 8fd736a1 for a radius typed on a lens's face, a mirror or a curved screen, and for a focal length typed that would need such faces. Left for the owner: a file, a script, a sweep and the optimiser can still set one, and so can a wider Diameter, Width or Clear radius, or another Conic, typed after the radius; the Optics designer's own radius boxes are not checked either
 - Kind: bug, medium
 - Area: state/params.js:34 (a surface's R is only nulled at 0, never checked against the clear radius)
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -337,7 +337,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: check |R| against the face's clear radius (with its conic constant). Refuse or trim is a modelling choice for the owner.
 
 ## US-32: Lengths have no upper limit
-- Status: open
+- Status: open; the limits are the owner's choice
 - Kind: usability, low
 - Area: state/params.js:43-45, 118 (lower limits only)
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -347,7 +347,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the limits are the owner's choice.
 
 ## US-33: Number boxes cut values short
-- Status: open
+- Status: fixed in 98a7f35c (the Sweeps list's From and To: US-4)
 - Kind: bug, medium
 - Area: jek/tools/jekray/style.css:542-545 (panel boxes, ellipsis when not focused), 2249 and 2262 (Sweeps table boxes)
 - Found: visits C3E, J2D, F7S; Sweeps From/To is US-4 in USERSIM-BUGS.md, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -357,7 +357,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: size the value column to its content (or smaller type when too long), keep the exponent visible, widen the Sweeps cells. Layout choice.
 
 ## US-34: A refused focal length adds an undo step that undoes nothing
-- Status: open
+- Status: fixed in be138c80
 - Kind: bug, low
 - Area: ui/panel.js:132 (beginEdit before the value is accepted); ui/parts/lens.js:127-128
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -367,7 +367,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: let onValue return false and drop the step.
 
 ## US-35: Ctrl+Z just after Enter does not undo the bench, and Escape does not leave the box
-- Status: open
+- Status: fixed in 00965f2b
 - Kind: usability, medium
 - Area: ui/pointer.js:502 (bench keys ignored while a box has focus); ui/panel.js:237-242 (Enter moves to the next box)
 - Found: visits J2D (C3E had one Ctrl+Z that changed nothing), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -377,7 +377,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: with nothing typed in the focused box, let Ctrl+Z undo the bench; Escape blurs. Low priority: most users use a mouse.
 
 ## US-36: Tab from a number box goes to the sweep button, and Return then adds a sweep
-- Status: open
+- Status: fixed in 0e6c936c (Shift+Enter in the box sweeps it; it is in the shortcuts list)
 - Kind: usability, medium
 - Area: ui/panel.js:154-160 (paramBits: the sweep button is in the tab order between the boxes)
 - Found: visits C3E, 23 Dec 2026 at 8402c8fa; reproduced by a checker

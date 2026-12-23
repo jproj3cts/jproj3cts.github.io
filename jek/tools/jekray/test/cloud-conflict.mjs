@@ -22,7 +22,8 @@
     19  offline: the lease cannot be renewed, the work goes on and goes up afterwards
     20  a newer version taken up from another tab: Undo does not go back behind it, and nothing is saved over it
     21  a newer version waits while a box is typed in; then the view, the tab, the part chosen and its panel are as they were
-    22  changes in both while typing: the question waits for a pause, and an Enter meant for the box answers nothing */
+    22  changes in both while typing: the question waits for a pause, and an Enter meant for the box answers nothing
+    23  a bench kept with a part's panel open comes back where it was, however many times (no cloud) */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -352,6 +353,18 @@ await scene('22 changes in both, asked while typing', async ({ p, ctx, S, head, 
   await q.keyboard.press('Enter'); await q.waitForTimeout(800);
   const st = { early, asked, still: await xOf(q), open: await q.evaluate(() => document.getElementById('cloudConflict').open), cloud: at(S, head()) };
   return [!early && asked.open && asked.on === 'DIALOG' && st.open && st.still === 55 && st.cloud === 95, JSON.stringify(st)];
+});
+await scene('23 kept with a panel open, reloaded', async ({ p, S, reload }) => {
+  S.signedOut = true; await p.evaluate(() => localStorage.clear()); await p.goto('about:blank');
+  await p.goto(origin + '/jek/tools/jekray.html'); await ready(p); await another(p);
+  const where = () => p.evaluate(() => { const v = window.JEKray.serialize().view, r = document.getElementById('bench').getBoundingClientRect(); return Math.round(r.left + r.width / 2 + (50 - v.cx) * v.scale); });
+  const at0 = await where(), list = [];
+  for (let i = 0; i < 3; i++) {
+    await p.evaluate(() => window.JEKray.select('C3')); await p.waitForTimeout(600);
+    await p.evaluate(x => { const J = window.JEKray; J.checkpoint(); J.set('C3', { y: -30 - x }); document.getElementById('projName').dispatchEvent(new Event('input', { bubbles: true })); }, i); await p.waitForTimeout(900);
+    await reload(); list.push(await where());
+  }
+  return [list.every(x => Math.abs(x - at0) <= 1), JSON.stringify({ at0, list })];
 });
 // the other apps that save to the cloud, by the same rules
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);

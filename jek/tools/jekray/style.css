@@ -1,3 +1,8 @@
+  /* until Source Sans arrives, Arial at its width stands in (Latin only, as the files are), so the bar's menus do not move
+     under the pointer when it does; it is never used once the font is here */
+  @font-face { font-family: 'Source Sans stand-in'; font-weight: 400; src: local('Arial'), local('ArialMT'), local('Liberation Sans'); size-adjust: 92%; unicode-range: U+20-7E, U+A0-FF, U+2013-2026; }
+  @font-face { font-family: 'Source Sans stand-in'; font-weight: 600 700; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'); size-adjust: 90%; unicode-range: U+20-7E, U+A0-FF, U+2013-2026; }
+  :root { --jek-sans: "Source Sans 3", "Source Sans stand-in", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
   /* Ray tracer: page-specific styles. Site tokens come from jek.css. */
   :root {
     /* the site is flat (no shadows); here menus, popovers and the bench's overlays still float */

@@ -20326,6 +20326,36 @@ const TESTS = [
       return ok ? 1 : 0;
     }),
   },
+  {
+    name: 'The Optics designer while it optimises: scrolled, it stays; a press held over a redraw is a click; Optimising… and Stop stand beside the tabs; and the last image simulation stays in place',
+    why: 'a new doublet, four values to vary, a global search on and Analyses open: scrolled down it is where it was put after eight redraws; a tab pressed for 300 ms and let go is the tab chosen (the button was replaced under the pointer); beside the tabs are Optimising… and Stop, and Stop ends it. In Image simulation a picture comes while it runs and is there at every look after (each new design began it again, at 0%). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), until = async (is, n) => { for (let i = 0; i < n; i++) { if (is()) return true; await wait(50); } return false; };
+      J.load({ format: 'jekray', version: 1, elements: [] }); J.newLensDesign(); await wait(200);
+      const Q = s => D.querySelector('#lensWs ' + s), btn = (t, s = 'button') => [...D.querySelectorAll('#lensWs ' + s)].find(b => (b.textContent.trim() === t || b.getAttribute('aria-label') === t) && b.getClientRects().length);
+      Q('[data-start="doublet"]').click(); await wait(200);
+      for (const v of ['Vary radius of surface 2', 'Vary radius of surface 3', 'Vary radius of surface 4']) { btn(v).click(); await wait(100); }
+      if (!J.lensOptimise('global', { trials: 100000, sync: false })) throw new Error('not begun');
+      btn('Analyses', '.rt-ltab').click(); await wait(300); btn('Image simulation', '.rt-lchip').click(); await wait(300);
+      const run = Q('.rt-lrun'), said = !!run && /^Optimising…/.test(run.textContent) && !!run.querySelector('button');
+      // scrolled, and left through its redraws
+      const body = Q('.rt-lbody'), drawn = () => Q('.rt-llayout'); body.scrollTop = 200; const at = body.scrollTop; let n = 0, was = drawn(), off = 0;
+      await until(() => { if (drawn() !== was) { was = drawn(); n++; } off = Math.max(off, Math.abs(Q('.rt-lbody').scrollTop - at)); return n >= 8; }, 1200);
+      const kept = at > 0 && n >= 8 && off < 1;
+      // a press held over a redraw
+      const tab = btn('Merit', '.rt-ltab'), o = { bubbles: true, cancelable: true, button: 0, pointerId: 1, pointerType: 'mouse' };
+      tab.dispatchEvent(new W.PointerEvent('pointerdown', { ...o, buttons: 1 })); await wait(1500); const held = tab.isConnected; tab.dispatchEvent(new W.PointerEvent('pointerup', o)); if (held) tab.click(); await wait(300);
+      const taken = held && btn('Merit', '.rt-ltab').getAttribute('aria-selected') === 'true';
+      // the picture, while the design goes on moving
+      btn('Analyses', '.rt-ltab').click(); const pics = () => D.querySelectorAll('#lensWs .rt-lanabody canvas').length;
+      const came = await until(() => pics() >= 2, 2400), running = J.lensOptState().running; let gone = 0; for (let i = 0; i < 40; i++) { await wait(50); if (pics() < 2) gone++; }
+      const stop = Q('.rt-lrun button'); if (stop) stop.click(); await wait(300); const ended = !J.lensOptState().running && !Q('.rt-lrun');
+      const ok = said && kept && taken && came && running && !gone && ended;
+      if (!ok) console.log('designer while optimising', JSON.stringify({ said, at, n, off, held, taken, came, running, gone, ended }));
+      J.closeLensDesign(); return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

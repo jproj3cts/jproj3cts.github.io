@@ -34,9 +34,9 @@ import { PIC_UI } from './pic.js';
 import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
 import { h } from './dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
-import { blockedFrom, blockedPct, viaCavity } from '../engines/pd-cavity.js';
-import { screenReadFrom, screenStats } from '../engines/screen-stats.js';
-import { noSource, underFloor } from '../engines/dark.js';
+import { blockedFrom, blockedPct, blockedRays, viaCavity } from '../engines/pd-cavity.js';
+import { screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
+import { lightEnds, missedSide, noSource, underFloor, unlit } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
 import { gainNow } from '../engines/cavity.js';
 import { pctThrough } from './optimise.js';
@@ -170,6 +170,9 @@ export function benchReadout() {
   rows.push(['Stopped at the limit', String(C.limited || 0)]);
   if (C.weak) rows.push(['Weak reflections not followed', String(C.weak)]);
   rows.push(['Dropped below the power floor', String(C.dropped || 0)]);
+  // (a screen or detector that no light reaches: where it stops on the way)
+  const ends = project.elements.some(e => onTab(e) && (e.type === 'screen' || e.type === 'detector' || e.type === 'ccd' || e.type === 'fibre') && unlit(e)) && lightEnds(tab);
+  if (ends) rows.push(['The light ends at', ends.replace(/^The light ends at /, '')]);
   const sent = project.elements.reduce((a, e) => a + (e.type === 'source' && onTab(e) ? Math.max(0, e.power || 0) : 0), 0);
   if (sent > 0 && C.absorbedMw > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * C.absorbedMw / sent).toPrecision(3)) + '% of emitted']);
   rows.push(...benchRangeRows());
@@ -231,13 +234,13 @@ function updateReadoutsIn(container, el) {
     const model = ['Read from', from + (mode === 'field' && from !== 'the rays' ? '; the Diffraction tab reads the field' : '')];
     let rows;
     // (nothing arrives: nothing is read from anything)
-    if (!st) rows = [['Light', 'none reaches it'], beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
+    if (!st) rows = [['Light', el.absorb && missedSide(el) === 'back' ? 'reaches its back, which stops it' : 'none reaches it'], beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
     else if (st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
     else {
-      rows = [model, ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
+      rows = [model, ...(el.absorb && missedSide(el) === 'back' ? [['Light on its back', 'some, stopped there']] : []), ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
         [el.absorb ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit'],
         ...cavityRow(el), ...(st.beams && beamWasCut(el) ? [['Beam', 'cut on its way; its spread from the cut is in the diffracted field']] : []),
-        ['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid), ['RMS spot', fmtLen(st.rms)], ['Full width', fmtLen(st.full)],
+        ['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid), ['RMS spot', fmtLen(st.rms)], [widthName(st), fmtLen(st.full)],
         ['Mean optical path', fmtLen(st.oplMean)]];
       const K = st.stokes;
       if (K.S0 > 0) {
@@ -423,8 +426,8 @@ function updateReadoutsIn(container, el) {
       : '×' + (+gainNow(el, nm).toPrecision(4)) + ' a pass']);
     parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : none ? 'Power gain at the centre of its line, as there is no source.' : 'Power gain at each source wavelength.'];
   } else if (el.type === 'stop') {
-    const pct = blockedPct(el), mode = lightMode(), from = blockedFrom(el);
-    parts = [[['Read from', 'the ' + (from.join(' and the ') || (mode === 'rays' ? 'rays' : 'Gaussian beams'))], ['Power stopped', pct === null ? 'no light reaches it' : (+pct.toPrecision(4)) + '% of what its sources emit']],
+    const pct = blockedPct(el), mode = lightMode(), from = blockedFrom(el), nRays = blockedRays(el);
+    parts = [[['Read from', 'the ' + (from.join(' and the ') || (mode === 'rays' ? 'rays' : 'Gaussian beams'))], ['Power stopped', pct === null ? 'no light reaches it' : (+pct.toPrecision(4)) + '% of what its sources emit' + (nRays ? ', counted from ' + nRays + (nRays === 1 ? ' ray' : ' rays') : '')]],
       'How much of the light from the sources that reach it this aperture removes.' + (from.includes('rays') ? ' Rays are counted one by one, each an equal share, so a small opening in a wide beam reads coarsely: more rays across the source bring it closer.' : '') + (mode === 'field' ? ' Light that has spread from an earlier edge lands differently in the diffracted field: a screen behind the stop reads what passes there.' : '')];
   } else if (el.type === 'lens') {
     const { wls, lit } = partNms(el), hit = lit ? wls : [];

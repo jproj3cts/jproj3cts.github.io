@@ -944,7 +944,12 @@
     {
      "k": "length",
      "def": "5",
-     "meaning": "mm aperture."
+     "meaning": "mm: the aperture, the bore through its housing."
+    },
+    {
+     "k": "outer",
+     "def": "15",
+     "meaning": "mm: the housing’s outer diameter, at least 2 more than the aperture. It stops all light that meets it."
     },
     {
      "k": "rotation",

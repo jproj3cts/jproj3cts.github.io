@@ -160,7 +160,7 @@ Out of the plane the matching sagittal matrices carry a second $$q$$, so a beam 
 
 ### Branches
 
-Wherever the reference ray splits, the beam branches. A beam wider than the element it meets is also split there: the part that lands on the element goes through it, and the part that misses carries on past. Each part keeps its share of the power as the Gaussian lands, so a half-blocked beam is half-blocked.
+Wherever the reference ray splits, the beam branches. A beam wider than the element it meets is also split there: the part that lands on the element goes through it, and the part that misses carries on past. Each part keeps its share of the power as the Gaussian lands, so a half-blocked beam is half-blocked. A lens or a mirror that less than 1% of the beam lands on does not split it: the beam is sent on through it, or off it, whole, and the line under the part's name says that most of the beam misses it. (In the diffracted field what lands on it goes on, and the light that goes round it is not followed.)
 
 What misses is what lies outside the element's outline along the beam. A lens met at a slant or on its edge hides what its faces and its rim cover, and a curved mirror met edge-on and a lamp's body what they cover. Where the faces would take less than about a hundredth of the beam, the element is met by its outline alone.
 

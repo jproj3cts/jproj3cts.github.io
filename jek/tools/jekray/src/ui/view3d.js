@@ -15,6 +15,7 @@ import { GAIN_HOSTS } from '../parts/gain.js';
 import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
 import { netAccent, netSize } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
+import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
 import { BASE_SLOT, holderPieces } from '../core/holders.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
@@ -37,7 +38,7 @@ import { BOX_INK } from './boxes.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops, unfadedBeam,
+  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops, beamSkin,
   requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints
 , otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM } from './render.js';
 import { groupOf } from './drawings.js';
@@ -2283,8 +2284,13 @@ export const V3D = (() => {
         add(mesh(disc(4, L), m)); return g;
       }
       case 'faraday': case 'isolator': {
-        add(mesh(disc(Math.max(8, L * 1.4), L), mat.metal(0xff9f6b, 0.35)));
-        const cone = new T.ConeGeometry(1.6, 4, 16); cone.rotateZ(-Math.PI / 2); cone.translate(0, 0, L + 3);
+        // (a rotator's housing a tube, its crystal in the bore; an isolator one body)
+        const R = el.type === 'faraday' ? rotatorOD(el) / 2 : L;
+        if (el.type === 'faraday') {
+          const t = rotatorLength(el), s = shapeOf(circle(R)); s.holes.push(circle(L));
+          add(mesh(plateShape(s, t), mat.metal(0xff9f6b, 0.35))); add(mesh(disc(t * 0.6, L), mat.glass(0x9fd8a0, 0.35)));
+        } else add(mesh(disc(Math.max(8, L * 1.4), L), mat.metal(0xff9f6b, 0.35)));
+        const cone = new T.ConeGeometry(1.6, 4, 16); cone.rotateZ(-Math.PI / 2); cone.translate(0, 0, R + 3);
         add(mesh(cone, mat.matte(0xff9f6b)));
         return g;
       }
@@ -2850,7 +2856,7 @@ export const V3D = (() => {
       }
       for (let s = 0; s < steps; s++) for (let j = 0; j < nt; j++) { const a = s * nt + j, b = s * nt + (j + 1) % nt; idx.push(a, a + nt, b + nt, a, b + nt, b); }
       const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.16 : 0.22) * (byPow ? Math.sqrt(powerFade(share)) : unfadedBeam(share)), blending: blend, side: T.DoubleSide, depthWrite: false })));
+      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.2 : 0.26) * beamSkin(share, !byPow), blending: blend, side: T.DoubleSide, depthWrite: false })));
       R.nBeams++;
       geo.computeBoundingBox(); box.union(geo.boundingBox);
     });

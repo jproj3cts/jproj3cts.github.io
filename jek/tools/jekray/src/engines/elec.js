@@ -1897,7 +1897,8 @@ function makeOptic(kind, x, y) {
   if (kind === 'chopper') return normElement({ type: 'chopper', name: nextName('Chopper'), x, y, angle: 0 });
   return null;
 }
-function describe(S) {
+// from: a filter's input, for what it does to each tone
+function describe(S, from) {
   if (S.pending) return [['Being worked out', 'From the diffracted field at each level of its drive, in the background']];
   if (S.refused && S.cause) return [['Not worked out', S.cause[0].toUpperCase() + S.cause.slice(1) + ': see the notes']];
   if (S.refused) return [['Not worked out', 'Clipped past what can be followed (' + S.refused + '): see the notes']];
@@ -1908,6 +1909,9 @@ function describe(S) {
     const A = Math.hypot(t.re, t.im);
     // a figure a row: its peak, its rms and its phase
     rows.push([fmtHz(t.f) + ', peak', elecFmtSig(A, u)], [fmtHz(t.f) + ', rms', elecFmtSig(A / Math.SQRT2, u)], [fmtHz(t.f) + ', phase', (+(Math.atan2(t.im, t.re) * 180 / Math.PI).toFixed(1)) + '°']);
+    const q = from && !from.refused && from.tones.find(o => Math.abs(o.f - t.f) <= 1e-9 * t.f), h = q && Math.hypot(q.re, q.im) > 0 ? cdiv([t.re, t.im], [q.re, q.im]) : null;
+    if (h) rows.push([fmtHz(t.f) + ', gain from its input', (+Math.hypot(h[0], h[1]).toPrecision(4)) + ' (' + (+(20 * Math.log10(Math.hypot(h[0], h[1]))).toFixed(2) || 0) + ' dB)'],
+      [fmtHz(t.f) + ', phase from its input', (+(Math.atan2(h[1], h[0]) * 180 / Math.PI).toFixed(1) || 0) + '°']);
   }
   if (S.tones.length > 5) rows.push(['', (S.tones.length - 5) + ' more tones']);
   let pk = 0, fpk = 0; for (let i = 0; i < NF; i++) if (S.psd[i] > pk) { pk = S.psd[i]; fpk = FG[i]; }
@@ -1920,7 +1924,7 @@ function elecReadout(el) {
     const S = signalOf(el, j);
     if (!S || el.kind === 'scope' || el.kind === 'spec' || el.kind === 'lockin') return;
     rows.push([K.outs.length > 1 ? 'Output ' + name : 'Output', '']);
-    rows.push(...describe(S));
+    rows.push(...describe(S, ELEC_FILTER[el.kind] ? inputOf(el, 0) : null));
   });
   if (el.kind === 'lockin') {
     const L = R.lock.get(el.id), u = L && L.unit || 'V';

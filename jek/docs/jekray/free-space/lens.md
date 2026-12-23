@@ -152,6 +152,7 @@ The .zmx format is plain text. Reading or writing it needs no licence. Zemax and
 - A glass's absorption is its maker's typical figure for the glass, printed to a thousandth of the light and joined up between the wavelengths printed, $$\ln\alpha$$ in a straight line. A real melt differs a little. Outside the table the glass is taken as clear, where the readout flags it. A moulded glass (D-ZK3M, D-ZLAF52LAM, H-LAK54M) absorbs as the glass it is moulded from.
 - Non-sequential files (prisms and some mirrors are published that way) are not read: they fold the light in ways a sequential prescription cannot hold. Build the prism from the [prism](/jek/docs/jekray/free-space/prism/) part instead.
 - No thermal effects, stress birefringence or surface errors.
+- At steep angles a Gaussian beam is less exact than the rays: turned about 75° or more, the share of a wide beam that gets through can differ from the share of the rays. To check a steep one, work the light out as rays (**Settings › Rays**).
 </div>
 
 ## Related

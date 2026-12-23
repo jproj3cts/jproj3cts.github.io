@@ -24,15 +24,15 @@ import { loopReading } from '../engines/elec.js';
 import { loopOf, loopStand } from '../engines/loop.js';
 import { ccdRead } from '../engines/ccd.js';
 import { laserAt } from '../engines/cavity.js';
-import { darkLine, noSource, underFloor } from '../engines/dark.js';
+import { darkLine, mostMisses, noSource, underFloor } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
 import { syncPanel } from './panel.js';
 import { scatterAheadStop } from './scatter.js';
 import { h } from './dom.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
-import { blockedFrom, blockedPct, diffraction, strehlOf } from '../engines/pd-cavity.js';
+import { blockedFrom, blockedPct, blockedRays, diffraction, strehlOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
-import { screenReadFrom, screenStats } from '../engines/screen-stats.js';
+import { screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
 import { randn, seededRng } from '../core/numeric.js';
 import { recHolds } from '../io/video.js';
 
@@ -55,7 +55,7 @@ export function refNm() {
 
 export const METRICS = [
   { key: 'rms', fam: 'rays', on: 'screen', label: 'RMS spot', fmt: fmtLen, goals: ['min', 'match'], get: st => st.rms },
-  { key: 'full', fam: 'rays', on: 'screen', label: 'Full width', fmt: fmtLen, goals: ['min', 'match'], get: st => st.full },
+  { key: 'full', fam: 'rays', on: 'screen', label: 'Full width', name: el => widthName(screenStats(el)), fmt: fmtLen, goals: ['min', 'match'], get: st => st.full },
   { key: 'centroid', fam: 'rays', on: 'screen', label: 'Centroid position', fmt: fmtLen, goals: ['match', 'min'], get: st => st.centroid, absolute: true },
   // which way the light arrives: its mean direction on the bench (as a part's angle), and off the screen's normal
   { key: 'dir', fam: 'rays', on: 'screen', label: 'Beam direction on the bench (°)', fmt: v => (+v).toFixed(3) + '\u00b0', goals: ['match', 'min', 'max'], get: st => st.dirDeg },
@@ -191,13 +191,16 @@ export function metricWhy(el, m) {
   return (m.key === 'wfRMS' || m.key === 'wfPV') && mode !== 'rays' ? choose('rays') : '';
 }
 export const metricByKey = key => METRICS.find(m => m.key === key);
+/* a measure's name as this part gives it: a screen's width is one thing from rays and another from beams (widthName) */
+export const metricName = (key, el) => { const m = metricByKey(key); return !m ? '' : m.name && el ? m.name(el) : m.label; };
 /* the one line under a part's name in its panel: what it reads now, in a few words (ui/panel.js, through hooks:
    the same measures the optimiser takes, so the line and the readouts agree); '' for a part that reads nothing */
 export function partHeadline(el) {
   if (!el) return '';
   const v = k => metricRaw(el, k), t = (k, x) => metricText(k, x);
+  // (what a crossed polariser's rounding lets by is nothing)
   // nothing read, and why if the bench or the part's own turn says it (engines/dark.js)
-  const reads = { screen: ['rms', x => x !== null], detector: ['dmw', x => x > 0], ccd: ['cmw', x => x > 0], fibre: ['couple', x => x !== null] }[el.type];
+  const reads = { screen: ['power', x => x > 1e-12], detector: ['dmw', x => x > 1e-20], ccd: ['cmw', x => x > 1e-20], fibre: ['couple', x => x !== null] }[el.type];
   if (reads && (noSource() || !reads[1](v(reads[0])))) { const why = darkLine(el); if (why) return why; }
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   if ((el.type === 'detector' || el.type === 'ccd') && notRead(el)) return 'Not read in Rays';
@@ -214,9 +217,11 @@ export function partHeadline(el) {
     if (lightMode() !== 'field') return 'Spot ' + says;
     const from = screenReadFrom(screenStats(el)).join(' and ');
     return from[0].toUpperCase() + from.slice(1) + ', not the field: spot ' + says + '. The field\u2019s figures: Diffraction tab'; }
+  const whole = mostMisses(el);
+  if (whole) return whole;
   if (el.type === 'lens') { const f = v('efl'), b = v('bfl'); return f === null || !isFinite(f) ? '' : 'f ' + t('efl', f) + (b !== null && isFinite(b) ? ' \u00b7 BFL ' + t('bfl', b) : ''); }
   if (el.type === 'fibre') { const c = v('couple'), mw = v('fibremw'); return c === null ? 'No light on its end' : t('couple', c) + ' into the fibre' + (mw !== null ? ' \u00b7 ' + t('fibremw', mw) + ' mW' : ''); }
-  if (el.type === 'stop') { const b = v('blocked'); return b === null ? 'No light reaches it' : 'Stops ' + t('blocked', b) + ' of what its sources emit' + (lightMode() === 'field' ? ' \u00b7 from the ' + blockedFrom(el).join(' and the ') : ''); }
+  if (el.type === 'stop') { const b = v('blocked'); return b === null ? 'No light reaches it' : 'Stops ' + t('blocked', b) + ' of what its sources emit' + (blockedRays(el) ? ', counted from ' + blockedRays(el) + (blockedRays(el) === 1 ? ' ray' : ' rays') : '') + (lightMode() === 'field' ? ' \u00b7 from the ' + blockedFrom(el).join(' and the ') : ''); }
   return '';
 }
 export const measurable = () => {                    // screens first: they are what most studies measure
@@ -556,7 +561,7 @@ export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
   let y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (y1 - y0 < 1e-12) { y0 -= 1; y1 += 1; }
   const m = METRICS.find(q => q.key === key);
-  const sx = { kind: 'plain', title: xName }, sy = metricAxis(key, m ? m.label : '');
+  const sx = { kind: 'plain', title: xName }, sy = metricAxis(key, opts.measure || (m ? m.label : ''));
   const A = plotArea(c, w, hgt, [y0, y1], sy, { top: 20 });
   const X = v => A.l + ((v - v0) / (v1 - v0 || 1)) * A.w;
   const Y = y => A.t + A.h - ((y - y0) / (y1 - y0)) * A.h;

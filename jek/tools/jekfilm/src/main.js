@@ -13,6 +13,7 @@ import './../../jekray/src/io/pdf.js';
 import './core/film-tol.js';
 import './core/film-make.js';
 import './../../jekray/src/core/glass-catalog.js';
+import './../../jekray/src/core/glass-trans.js';
 import './../../jekray/src/core/glass-cat.js';
 import './core/film.js';
 import './core/film-opt.js';

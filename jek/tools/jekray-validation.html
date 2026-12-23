@@ -1289,7 +1289,7 @@ const ALL_CASES = [
         { type: 'cell', name: 'Cell', x: 0, y: 40, angle: 0, length: 25, cellLen: 2, atom: 'Rb87', temp: 25 },
         { type: 'cube', name: 'Beam splitter, 50:50', x: 52, y: 40, angle: 90, reflect: 50 },
         { type: 'detector', name: 'Photodiode', x: 92, y: 40, angle: 180, length: 5, material: 'custom', resp: 1 },
-        { type: 'screen', name: 'Pump dump', x: -48, y: 40, angle: 0, length: 6 }, { type: 'screen', name: 'Dump', x: 52, y: 75, angle: 270, length: 6 }, { type: 'screen', name: 'Dump 2', x: 52, y: 10, angle: 90, length: 6 }], { minPower: 1e-6 });
+        { type: 'screen', name: 'Pump dump', x: -48, y: 40, angle: 0, length: 6, absorb: false }, { type: 'screen', name: 'Dump', x: 52, y: 75, angle: 270, length: 6 }, { type: 'screen', name: 'Dump 2', x: 52, y: 10, angle: 90, length: 6, absorb: false }], { minPower: 1e-6 });
       // the photodiode with the pump on over off, at laser frequencies nu3 + d (MHz)
       const sig = async (Pp, ds) => { const on = [], off = [];
         J.load(mk(Pp));

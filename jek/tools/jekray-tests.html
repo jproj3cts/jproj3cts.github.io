@@ -1301,7 +1301,7 @@ const michelsonCube = (dL, tilt, srcOpts, extra) => bench('mich', [
   { type: 'mirror', name: 'M1', x: 50 + (dL || 0), y: 0, angle: 180, length: 25, reflect: 100 },
   { type: 'mirror', name: 'M2', x: 0, y: 50, angle: -90 + (tilt || 0), length: 25, reflect: 100 },
   screen({ name: 'Out', x: 0, y: -50, angle: 90, length: 20 }),
-  screen({ name: 'Back', x: -30, y: 0, angle: 0, length: 20 }),
+  screen({ name: 'Back', x: -30, y: 0, angle: 0, absorb: false, length: 20 }),
   ...(extra || []),
 ]);
 
@@ -1446,7 +1446,7 @@ const fpBench = o => { o = Object.assign({ R1: 99, R2: 99.9, Rc: 500, L: 250, w0
     { type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25, reflect: o.R1, ...(o.tip1 ? { tip: o.tip1 * 180 / Math.PI } : {}) },
     { type: 'mirror', name: 'M2', x: o.L, y: 0, angle: 180 + o.tilt * 180 / Math.PI, length: 25, reflect: o.R2, R: o.Rc, ...(o.tip ? { tip: o.tip * 180 / Math.PI } : {}) },
     screen({ name: 'Trans', x: o.L + 50, angle: 180, length: 20 }),
-    screen({ name: 'Refl', x: -20, angle: 0, length: 20 }),
+    screen({ name: 'Refl', x: -20, angle: 0, absorb: false, length: 20 }),
   ], { maxBounces: 40, minPower: 0.001 }); };
 const C0 = 299792458;
 
@@ -1460,7 +1460,7 @@ const foxLiBench = N => { const a = 0.5, L = a * a / (LAM * N); return bench('fo
   src({ name: 'Laser', x: -50, width: 0.5, rays: 1, gauss: true, w0: 0.3, z0: 50, pol: 's', popN: 256 }),
   { type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 2 * a, reflect: 99.99 },
   { type: 'mirror', name: 'M2', x: L, y: 0, angle: 180, length: 2 * a, reflect: 100 },
-  screen({ name: 'Leak', x: -20, angle: 0, length: 20 }),
+  screen({ name: 'Leak', x: -20, angle: 0, absorb: false, length: 20 }),
 ], { maxBounces: 40, minPower: 1e-6 }); };
 /* Its loss per transit written independently: the Fresnel integral equation for one transit
    between identical flat circular mirrors, gamma u(r) = -i 2 pi N int J0(2 pi N r r')
@@ -1745,7 +1745,7 @@ const TESTS = [
       J.load(bench('oap', [
         src({ name: 'Beam', x: -90, width: 20, rays: 21 }),
         { type: 'mirror', name: 'OAP', x: 0, y: 0, angle: 180, R: 101.6, k: -1, offset: 25.4, length: 25.4, reflect: 100 },
-        screen({ name: 'Focus', x: -47.625, y: 25.4, angle: 0, length: 10 }),
+        screen({ name: 'Focus', x: -47.625, y: 25.4, angle: 0, absorb: false, length: 10 }),
       ]));
       return J.metric('Focus', 'wfRMS');
     },
@@ -2278,7 +2278,7 @@ const TESTS = [
         src({ name: 'Beam', x: -100, width: 2, rays: 3, gauss: true, w0: 1, z0: 0 }),
         { type: 'mirror', name: 'Coupler', x: 0, y: 0, angle: 180, length: 25, reflect: 50, R: 100 },
         screen({ name: 'Behind', x: 100, angle: 180 }),
-        screen({ name: 'Back', x: -50, angle: 0 }),
+        screen({ name: 'Back', x: -50, angle: 0, absorb: false }),
       ]));
       return J.stats('Behind').beam.w;
     },
@@ -2438,7 +2438,7 @@ const TESTS = [
   { group: 'The 2D field on the graphics card' },
   {
     name: 'A Michelson’s field on the card is the processor’s',
-    why: 'the example’s 2D field on a 128 grid, run on the processor and on the graphics card (WebGPU; the software renderer here): the drawn slices’ worst difference as a share of each slice’s brightest, the two dark-port groups aside; every leg on the card, none left with its samples',
+    why: 'the example’s 2D field on a 128 grid, run on the processor and on the graphics card (WebGPU; the software renderer here): the drawn slices’ worst difference as a share of each slice’s brightest, the three dark-port groups aside (the input port’s screen lets its light on to the laser); every leg on the card, none left with its samples',
     want: 0, tol: 2e-5, unit: '',
     run: async J => {
       const d = JSON.parse(getDemo('michelson'));
@@ -2446,7 +2446,7 @@ const TESTS = [
       J.load(d);
       const r = await J.fieldCardCheck();
       if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser: ' + r.none); return 0; }   // (a browser with no WebGPU has nothing to check; the suite’s own must have one)
-      if (r.segs[0] !== r.segs[1] || !(r.reads > 10) || r.legs !== 0 || !r.notes || r.dark !== 2) throw new Error(JSON.stringify(r));
+      if (r.segs[0] !== r.segs[1] || !(r.reads > 10) || r.legs !== 0 || !r.notes || r.dark !== 3) throw new Error(JSON.stringify(r));
       return r.worst;
     },
   },
@@ -2474,21 +2474,21 @@ const TESTS = [
       J.load(d);
       const a = await J.fieldCardCheck(), b = await J.fieldCardCheck(true);
       if (a.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser'); return 0; }
-      if (a.segs[0] !== a.segs[1] || a.dark !== 2 || b.dark !== 2 || !a.notes || !(b.worst < 2e-5)) throw new Error(JSON.stringify({ a: [a.segs, a.dark, a.worst], b: [b.segs, b.dark, b.worst] }));
+      if (a.segs[0] !== a.segs[1] || a.dark !== 3 || b.dark !== 3 || !a.notes || !(b.worst < 2e-5)) throw new Error(JSON.stringify({ a: [a.segs, a.dark, a.worst], b: [b.segs, b.dark, b.worst] }));
       return a.worst;
     },
   },
   {
     name: 'The branches of a run go on side by side on the card, their reads made together',
-    why: 'the Michelson on 128 points: its two arms and their returns go through their surfaces side by side, and whatever they ask the card for is read at once, so the run waits for the card 17 times (two reads a surface down the deepest branch, and the cuts) where one branch at a time waited 34; its segments come back in the processor’s order and its slices as before',
-    want: 17, tol: 0, unit: ' reads',
+    why: 'the Michelson on 128 points: its two arms and their returns go through their surfaces side by side, and whatever they ask the card for is read at once, so the run waits for the card 19 times (two reads a surface down the deepest branch, and the cuts) where one branch at a time waited 34; its segments come back in the processor’s order and its slices as before',
+    want: 19, tol: 0, unit: ' reads',
     run: async J => {
       const d = JSON.parse(getDemo('michelson'));
       for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
       J.load(d);
       const r = await J.fieldCardCheck();
-      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser'); return 17; }
-      if (r.segs[0] !== r.segs[1] || r.dark !== 2 || !r.notes || !(r.worst < 2e-5)) throw new Error(JSON.stringify(r));
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser'); return 19; }
+      if (r.segs[0] !== r.segs[1] || r.dark !== 3 || !r.notes || !(r.worst < 2e-5)) throw new Error(JSON.stringify(r));
       return r.reads;
     },
   },
@@ -2616,7 +2616,7 @@ const TESTS = [
       J.load(bench('oap-diff', [
         src({ name: 'Beam', x: -90, width: 20, rays: 41 }),
         { type: 'mirror', name: 'OAP', x: 0, y: 0, angle: 180, R: 101.6, k: -1, offset: 25.4, length: 25.4, reflect: 100 },
-        screen({ name: 'Focus', x: -47.625, y: 25.4, angle: 0, length: 10 }),
+        screen({ name: 'Focus', x: -47.625, y: 25.4, angle: 0, absorb: false, length: 10 }),
       ]));
       const D = J.diffraction('Focus');
       return D && D.symmetric ? 1 : 0;
@@ -2926,7 +2926,7 @@ const TESTS = [
         src({ name: 'Laser', x: -47, gauss: true, w0: 2, width: 4, rays: 11, wavelength: 1550, pol: 'unpolarised', traceRays: false }),
         asph('L1', -8, 0), asph('L2', 1.1, -180), stop('S1', -8, 3), stop('S2', 1, 3), stop('S3', -4, 1.5), stop('S4', -3, 1.5),
         { type: 'mirror', name: 'M', x: 22, y: 0, angle: -180, length: 25.4 },
-        { type: 'screen', name: 'Back', x: -48, y: 0, angle: 0, length: 50 },
+        { type: 'screen', name: 'Back', x: -48, y: 0, angle: 0, absorb: false, length: 50 },
       ]));
       TESTS_EXPECT.asphBeams = J.beamsAt();
       return TESTS_EXPECT.asphBeams < 48 ? 1 : 0;
@@ -2945,7 +2945,7 @@ const TESTS = [
         src({ name: 'Laser', x: -47, gauss: true, w0: 2, width: 4, rays: 11, wavelength: 1550, pol: 's', traceRays: false }),
         asph('L1', -8, 0), asph('L2', 1.15, -180), stop('S1', -8, 3), stop('S2', 1, 3),
         { type: 'mirror', name: 'M', x: 12, y: 0, angle: -180, length: 25.4 },
-        { type: 'screen', name: 'Back', x: -48, y: 0, angle: 0, length: 50 },
+        { type: 'screen', name: 'Back', x: -48, y: 0, angle: 0, absorb: false, length: 50 },
       ]));
       const B = J.beamList(), holed = i => { for (let j = B[i].parent; j >= 0; j = B[j].parent) if (B[j].kind === 'split') return true; return false; };
       if (!B.some(b => b.kind === 'split')) return NaN;
@@ -2965,7 +2965,7 @@ const TESTS = [
         src({ name: 'Laser', x: -47, gauss: true, w0: 2, width: 4, rays: 11, wavelength: 1550, pol: 's', traceRays: false }),
         asph('L1', -8, 0), asph('L2', 1.15, -180), stop('S1', -8, 3), stop('S2', 1, 3),
         { type: 'mirror', name: 'M', x: 12, y: 0, angle: -180, length: 25.4 },
-        { type: 'screen', name: 'Back', x: -48, y: 0, angle: 0, length: 50 },
+        { type: 'screen', name: 'Back', x: -48, y: 0, angle: 0, absorb: false, length: 50 },
       ]));
       const B = J.beamList();
       if (!B.some(b => b.kind === 'split')) return NaN;
@@ -8008,7 +8008,7 @@ const TESTS = [
     run: J => {
       J.load(bench('ab', [src({ name: 'S', x: -200, width: 10, rays: 11, pol: 's', wavelength: 633 }),
         { type: 'mirror', name: 'M', x: 0, y: 0, angle: 180, R: 100, length: 25.4, reflect: 100 },
-        screen({ name: 'Sc', x: -50, angle: 0, length: 20 })]));
+        screen({ name: 'Sc', x: -50, angle: 0, absorb: false, length: 20 })]));
       const A = J.aberrations('Sc', { abAng: 2, abN: 7, abRays: 61 }), S = A.seidel, lam = 633e-6, h = 5, R = 100, th = 2 * Math.PI / 180;
       return Math.max(Math.abs(S.W040 / (h ** 4 / (4 * R ** 3) / lam) - 1), Math.abs(Math.abs(S.W131) / (h ** 3 * th / R ** 2 / lam) - 1), Math.abs(S.W020), Math.abs(S.distPct));
     },
@@ -10988,7 +10988,7 @@ const TESTS = [
       // a Mangin mirror's light comes back: the lens folds the axis for the assembly
       J.load(bench('mangin', [src({ name: 'Src', x: -80, width: 20, rays: 9 }),
         { type: 'lens', id: 'M', name: 'Mangin', x: 0, y: 0, angle: 0, diameter: 30, surfaces: [{ R: -200 }, { R: -100, coat: { mode: 'mirror' } }], gaps: [6], materials: [{ glass: 'N-BK7' }] },
-        screen({ name: 'F', x: -3 - 34.94, angle: 0, length: 10 })], { minPower: 1e-6 }));     // the front vertex is at -3; the focus 34.94 before it
+        screen({ name: 'F', x: -3 - 34.94, angle: 0, absorb: false, length: 10 })], { minPower: 1e-6 }));     // the front vertex is at -3; the focus 34.94 before it
       J.trace();
       const sf = J.stats('F'); J.makeAssembly(['Mangin']);
       const b = J.assemblies()[0], PM = J.asmPrescription(b.name);

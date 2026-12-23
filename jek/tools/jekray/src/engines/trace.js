@@ -1531,7 +1531,7 @@ function traceSceneAsPosed() {
   const blockedMw = {}, blockedSrc = {};
   const reachedStop = (id, from) => { (blockedSrc[id] || (blockedSrc[id] = new Set())).add(from); };
   const stopTook = (id, from, mw) => { blockedMw[id] = (blockedMw[id] || 0) + (mw || 0); reachedStop(id, from); };
-  const blocked = {}, touched = {};          // touched: each part's id to the set of wavelengths (nm) whose light reached it
+  const blocked = {}, caught = {}, touched = {};          // touched: each part's id to the set of wavelengths (nm) whose light reached it; caught: a lens's or mirror's, where less than SPLIT_MIN of a beam lands on it and it is still sent on whole, that share
   for (const el of project.elements) if (el.type === 'screen' || el.type === 'fibre' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'ccd' || el.type === 'mirror') { screens[el.id] = []; pulses[el.id] = []; }
   const cellHits = [], nlcHits = [], scHits = {};
   // splits at element edges, at most this many a trace (each part keeps 1% of its beam or more,
@@ -2052,6 +2052,10 @@ function traceSceneAsPosed() {
             skipEl = hit.el.id; path += 'b' + bounce;
             pts.length -= 2; last = null;
             continue;
+          } else if (fin < SPLIT_MIN && past > SPLIT_MIN && !probe && !fan && (hit.el.type === 'lens' || hit.el.type === 'mirror')) {
+            // (its share worked out as the beam's intensity there over the part's area: the grid of beamShare may miss one so small)
+            const [u, v] = beamMap(hit, px, py, zh, dx, dy, uz, anyZ)(0, 0);
+            caught[hit.el.id] = Math.max(caught[hit.el.id] || 0, 2 * (hit.semi / bw) ** 2 * cth * Math.exp(-2 * ((u * cth) ** 2 + v * v) / (bw * bw)));
           }
         }
         // the face is rings (stackZones): a branch for each ring the beam lands on, and this ray ends here
@@ -2802,7 +2806,7 @@ function traceSceneAsPosed() {
   };
   runSources(project.elements);
   // The fibre network, from what reached its tips, and the light it sends back out of them
-  lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, absorbed, tally, systems: {}, pulses };
+  lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, absorbed, tally, systems: {}, pulses };
   let net = fibreNetCached();
   // on a second pass, what the tips sent out last pass, which already includes the light
   // that came back into them
@@ -2815,7 +2819,7 @@ function traceSceneAsPosed() {
     const at = [...probeAt].find(([k, p]) => p.bent && k.startsWith(e.id) && Math.sign(+k.slice(e.id.length)) === hgt);
     if (at) { tallyOf(b).axisStop = at[1].el; break; }
   }
-  lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, absorbed,
+  lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, absorbed,
     tally, systems: Object.fromEntries([...probeSrcs].map(([b, e]) => [b, firstOrder(probes.filter(p => p.src === e.id), e)])), net, pulses };
   // Light the tips sent out may come back into a fibre (off a mirror into the same tip, or
   // across to another): the network again with it, so it reaches the photodiodes. If that
@@ -2863,14 +2867,14 @@ function traceSceneAsPosed() {
     const shg = nlcSources(nlcDone);
     for (const v of shg) VSRC.set(v.id, v);
     runSources(shg);
-    lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, absorbed, tally, systems: lastTrace.systems, net: lastTrace.net, pulses, cells: cellHits, nlc: nlcDone };
+    lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, absorbed, tally, systems: lastTrace.systems, net: lastTrace.net, pulses, cells: cellHits, nlc: nlcDone };
   }
   if (hasGain) {
     const las = laserSources();
     if (las.length) {
       for (const v of las) VSRC.set(v.id, v);
       runSources(las);
-      lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, absorbed, tally, systems: lastTrace.systems, net, pulses, cells: cellHits, nlc: lastTrace.nlc };
+      lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, absorbed, tally, systems: lastTrace.systems, net, pulses, cells: cellHits, nlc: lastTrace.nlc };
       setCavCache(null);
     }
   }

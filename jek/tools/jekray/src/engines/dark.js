@@ -91,3 +91,9 @@ export function darkLine(el) {
   if (m) return m === 'back' ? (el.type === 'screen' && el.absorb ? 'Light reaches its back, which stops it' : 'The light meets its back') + ': right-click it \u203a Turn round' : 'The light meets it edge-on: turn it to face the light';
   return underFloor(el) ? 'Its light is below the power floor' : '';
 }
+/* a lens or a mirror that less than a hundredth of a beam lands on: the trace neither splits the beam there nor cuts it, but
+   sends it on through the part, or off it, whole (trace.js), its field cut to the part; '' for any other */
+export function mostMisses(el) {
+  const c = lightMode() !== 'rays' && lastTrace && lastTrace.caught ? lastTrace.caught[el.id] : undefined;
+  return c === undefined ? '' : 'Most of the beam misses it: ' + (100 * c < 1e-4 ? 'under 0.0001' : +(100 * c).toPrecision(2)) + '% lands on it. ' + (lightMode() === 'field' ? 'The light that goes round it is not followed' : 'The beam is still sent ' + (el.type === 'lens' ? 'through' : 'off') + ' it whole');
+}

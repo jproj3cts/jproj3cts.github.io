@@ -17,7 +17,7 @@ const { BEAM_Z } = await import('../../src/core/constants.js');
 const { meshEncode } = await import('../../src/core/stl.js');
 const { diffraction } = await import('../../src/engines/pd-cavity.js');
 const { findCavities } = await import('../../src/engines/cavity.js');
-const { darkLine, missedSide } = await import('../../src/engines/dark.js');
+const { darkLine, missedSide, mostMisses } = await import('../../src/engines/dark.js');
 const { detectorReading } = await import('../../src/engines/fibre-face.js');
 
 const LIGHT = { rays: { rays: true, envelope: false, field: false }, gauss: { rays: false, envelope: true, field: false }, field: { rays: false, envelope: false, field: true } };
@@ -138,5 +138,20 @@ test('the back of a screen stops the light, where the screen stops what it recor
     // half of the beam past its end goes on
     const over = angle => reads([{ ...SRC, rays: 100 }, { ...back(true), y: -10.1, angle }, at(60)], m);
     near(over(0), over(180), 1e-9, m + ', half over it, as from the front'); near(over(0), m === 'rays' ? 0.525 : above(-0.1), 0.02, m + ', half over it');
+  }
+});
+
+// US-53: a lens or a mirror that next to none of a beam lands on sends all of it on, and said nothing
+test('a lens or a mirror that catches less than 1% of a beam says so', () => {
+  const lens = d => ({ type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: d, surfaces: [{ R: 50 }, { R: -50 }], gaps: [1], materials: [{ glass: 'N-BK7' }] });
+  const mirror = d => ({ type: 'mirror', id: 'L', name: 'L', x: 0, y: 0, angle: 180, length: d }), W = { ...SRC, x: -50, w0: 5, width: 10 };
+  for (const [part, way] of [[lens, 'through'], [mirror, 'off']]) {
+    load([W, part(0.1)], 'gauss');
+    // 1 - exp(-2 x 0.05^2 / 5^2) = 0.02% of it
+    near(TRACE.lastTrace.caught.L, 1 - Math.exp(-2 * 0.05 ** 2 / 25), 2e-6, way);
+    assert.equal(mostMisses(byId('L')), 'Most of the beam misses it: 0.02% lands on it. The beam is still sent ' + way + ' it whole');
+    load([W, part(0.1)], 'field'); assert.match(mostMisses(byId('L')), /The light that goes round it is not followed$/);
+    load([W, part(0.1)], 'rays'); assert.equal(mostMisses(byId('L')), '');
+    for (const d of [1, 25]) { load([W, part(d)], 'gauss'); assert.equal(mostMisses(byId('L')), '', way + ' ' + d); }
   }
 });

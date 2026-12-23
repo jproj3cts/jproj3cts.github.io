@@ -60,7 +60,6 @@ export function fillPicker(q) {
   search.addEventListener('input', show);
   search.addEventListener('keydown', e => {
     if (e.key === 'Enter') { const b = body.querySelector('[data-add]'); if (b) add(b.dataset.add, e); }
-    if (e.key === 'Escape') { pickerShown(false); if (addBtn.isConnected) addBtn.focus(); }
     e.stopPropagation();
   });
   const tabs = h('div', { class: 'rt-ptabs', role: 'tablist' }, ...palettesOn().map(pal => {
@@ -95,7 +94,11 @@ export function wirePicker() {
   document.addEventListener('keydown', e => {
     if (EMBED || e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target) || document.querySelector('dialog[open]')) return;
     if (e.key === 'a' || e.key === 'A' || e.key === '/') { e.preventDefault(); pickerShown(true); }
-    else if (e.key === 'Escape' && !picker.hidden) pickerShown(false);
   });
+  // (Escape shuts it, and only it, wherever in it the keyboard is; the menu on one of its parts, open over it, goes first)
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || picker.hidden || document.querySelector('dialog[open], #ctxMenu:not([hidden])')) return;
+    e.preventDefault(); e.stopPropagation(); pickerShown(false); if (addBtn.isConnected) addBtn.focus();
+  }, true);
 
 }

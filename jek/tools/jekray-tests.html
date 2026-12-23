@@ -20427,6 +20427,29 @@ const TESTS = [
       return away && pointed && back && kept && shut ? 1 : 0;
     },
   },
+  {
+    name: 'Escape with a menu open shuts the menu and leaves the selection',
+    why: 'a lens selected: Escape in the File menu, in the lens’s own menu, in the palettes’ list and in the parts picker shuts what is open and the lens stays selected; Escape again, with nothing open, clears the selection (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), $ = id => D.getElementById(id), sel = () => (J.selected ? J.selected() : null), wait = () => new Promise(r => setTimeout(r, 30));
+      J.load({ format: 'jekray', version: 1, elements: [bk7Lens({ id: 'L', name: 'Lens', x: 0, gaps: [4] })] });
+      const esc = () => (D.activeElement || D.body).dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      const picked = () => [...D.querySelectorAll('.rt-panel h2')].some(h => h.offsetParent && /Lens/.test(h.textContent));
+      const out = {};
+      const one = async (name, open, shown) => { D.body.click(); J.select('Lens'); if (D.activeElement) D.activeElement.blur(); open(); await wait(); if (name === 'picker') D.activeElement.blur(); const was = shown(); esc(); await wait(); out[name] = [was, shown(), picked()]; };
+      await one('file', () => $('btnFile').click(), () => !$('fileMenu').hidden);
+      const c = $('bench').getBoundingClientRect();
+      await one('part', () => $('bench').dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: c.left + c.width / 2, clientY: c.top + c.height / 2 })), () => !$('ctxMenu').hidden);
+      if ($('palSwitch')) await one('palettes', () => $('palSwitch').click(), () => { const m = D.querySelector('.rt-palmenu'); return !!m && !m.hidden; });
+      await one('picker', () => $('btnAddPart').click(), () => $('btnAddPart').getAttribute('aria-expanded') === 'true');
+      const kept = Object.values(out).every(o => o[0] && !o[1] && o[2]);
+      if (D.activeElement) D.activeElement.blur(); esc(); await wait();
+      const cleared = !picked();
+      if (!(kept && cleared)) console.log('Escape', JSON.stringify({ out, cleared }));
+      return kept && cleared ? 1 : 0;
+    },
+  },
 ];
 /* ---------- Lasers, cells and fibre benches ---------- */
 const rigJ = () => document.getElementById('rig').contentWindow.JEKray;

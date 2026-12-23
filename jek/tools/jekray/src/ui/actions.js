@@ -853,7 +853,11 @@ export function wireActions() {
 
   document.addEventListener('pointerdown', e => { const m = document.getElementById('ctxMenu'); if (m && !m.hidden && !m.contains(e.target)) hideCtxMenu(); }, true);
 
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCtxMenu(); });
+  // (Escape shuts it, and only it: heard before the bench's own keys, which would drop the selection)
+  document.addEventListener('keydown', e => {
+    const m = document.getElementById('ctxMenu');
+    if (e.key === 'Escape' && m && !m.hidden) { e.preventDefault(); e.stopImmediatePropagation(); hideCtxMenu(); }
+  }, true);
 
   // leaving the page with changes not saved to a file (or the cloud): this browser keeps the bench, up to its last edit,
   // and opens it again next time. The browser's question is asked only when that cannot be done (no room for it, or

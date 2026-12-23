@@ -563,7 +563,11 @@ export function wirePacks() {
     });
     menu.addEventListener('click', e => { if (e.target.closest('button')) show(false); });
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) show(false); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); btn.focus(); } });
+    // Escape shuts it, and only it: heard before the bench's own keys, which would drop the selection
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || menu.hidden || document.querySelector('dialog[open]')) return;
+      e.preventDefault(); e.stopImmediatePropagation(); show(false); btn.focus();
+    }, true);
   }
 
   wireMenuAim();

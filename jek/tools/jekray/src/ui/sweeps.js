@@ -145,13 +145,28 @@ function sweepRun(list, n, period) {
   return stepRunBegin(list.map(([el, path]) => [el.id, path]), n, ask, sweepShapes(list), (k, i) => held[i][k]);
 }
 /* where each setting was as its sweep began to play (v), and where the play last left it (at): paused there, its row in
-   the dock offers the way back (ui/sweeps-window.js). Played on from there, the first is kept; set by hand meanwhile,
-   the next play begins from that */
+   the dock offers the way back (ui/sweeps-window.js). Played on from there, the first is kept, and so it is when the
+   row's slider or a move of the part itself (a drag, the arrow keys) takes the setting on from there; a value typed
+   meanwhile is where the next play begins from */
 const began = new WeakMap();
+/* settings about to be moved by the slider or by moving their part. One the sweep left where it is keeps where the sweep
+   began; the slider pulled from anywhere else begins from there (own), as a play would, while a part moved from anywhere
+   else is only being placed. (on: played since, so the way back is offered.) Settled once moved: changed() */
+let byHand = [];
+export function sweepsByHand(els, paths, own) {
+  for (const el of els) for (const path of paths) {
+    if (!el.sweeps || !el.sweeps[path]) continue;
+    if (byHand.some(([e, p]) => e === el && p === path)) continue;
+    const R = began.get(el) || {}, now = getPath(el, path);
+    if (!R[path] || R[path].at !== now) { if (!own) continue; R[path] = { v: now, at: now }; began.set(el, R); }
+    byHand.push([el, path]);
+  }
+}
+export function sweepsHandDone() { if (byHand.length) { for (const [el, path] of byHand) sweepMoved(el, path); byHand = []; } }
 export function sweepMoved(el, path) { const r = began.get(el) && began.get(el)[path]; if (r) r.at = getPath(el, path); }
 export function sweepBack(el, path) {
   const r = began.get(el) && began.get(el)[path];
-  return r && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : null;
+  return r && r.on && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : null;
 }
 /* While a sweep plays (or the bench stands at a step being rendered for one), its setting is the clock's. What is kept of
    the bench, saved or for Undo, has each as it was before its sweep began: these are those settings, "id|path" → value.
@@ -193,6 +208,7 @@ function startLoop() {
     const el = getEl(p.id); if (!el) continue;
     const R = began.get(el) || {}, now = getPath(el, p.path);
     if (!R[p.path] || R[p.path].at !== now) R[p.path] = { v: now, at: now };
+    R[p.path].on = true;
     began.set(el, R);
   }
   playStep = null;
@@ -369,6 +385,7 @@ export function pause(el, path) {
    says so, or the next step would put the part back on its sweep. Called once the move's Undo step is kept, which has
    the settings as they were before their sweeps */
 export function sweepsGiveWay(els, paths) {
+  sweepsByHand(els, paths);
   const list = [];
   for (const el of els) for (const path of paths) if (el.sweeps && el.sweeps[path] && (isPlaying(el, path) || jobHas(sweepJob, el, path))) list.push([el, path]);
   if (!list.length) return;

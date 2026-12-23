@@ -4,7 +4,7 @@ import { showAboveDock } from './render.js';
 import { beginEdit, bindSync, endEdit, fid, numInput, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay, withRefs } from './panel.js';
 import {
   WAVES, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, pause, pauseAll, playAll, sweepBack, sweepEdited, sweepEta,
-  sweepFrac, sweepJob, sweepKey, sweepShowsField, sweepSnap, swPool, swRelease, syncPhases
+  sweepFrac, sweepJob, sweepKey, sweepShowsField, sweepSnap, sweepsByHand, swPool, swRelease, syncPhases
 } from './sweeps.js';
 import { fmtNum } from '../core/format.js';
 import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
@@ -164,7 +164,7 @@ function fillPlay() {
       const at = h('output', { class: 'rt-swat', title: label + ': where it is set now' + u });
       slider.addEventListener('input', () => {
         if (isPlaying(el, path) || rendering()) pause(el, path);
-        beginEdit();
+        beginEdit(); sweepsByHand([el], [path], true);
         setParam(el, path, sweepSnap(el, path, slider.value / 1000));
         changed(false);
       });

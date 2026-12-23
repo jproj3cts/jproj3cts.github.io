@@ -26,7 +26,7 @@ import { saveNudge } from '../io/nudges.js';
 import { goal } from '../io/usage.js';
 import { hooks } from '../core/hooks.js';
 import { scheduleSave } from '../io/autosave.js';
-import { benchToSave, sweepBenchEdited } from './sweeps.js';
+import { benchToSave, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
 
 /* ==========================================================================
@@ -35,6 +35,7 @@ import { openDesign } from '../io/designs.js';
 
 export function changed(rebuildPanel) {
   hooks.boxChanged();
+  sweepsHandDone();
   if (rebuildPanel) renderPanel(); else syncPanel();
   sweepBenchEdited();                                    // a field sweep's frames kept unless the light changed
   updateSweepButtons();

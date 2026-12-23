@@ -4205,7 +4205,7 @@ const TESTS = [
     },
   },
   {
-    name: 'A sweep paused away from where it began says so on its row and goes back when pressed, after one play or two; set by hand since, or playing, it does not',
+    name: 'A sweep paused away from where it began says so on its row and goes back when pressed, after one play or two and wherever its slider or a drag then takes it; typed since, or playing, it does not',
     why: 'Pause leaves the setting where it stopped, and nothing on the screen said what it had been',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async J => {
@@ -4215,17 +4215,23 @@ const TESTS = [
       const shown = () => { const b = btn(); return !!b && b.getClientRects().length > 0; }, none = !shown();
       const round = async () => { d.getElementById('swPlayAll').click(); const v = x(); for (let i = 0; i < 200 && Math.abs(x() - v) < 1; i++) await wait(10); const during = shown(); d.getElementById('swPauseAll').click(); await wait(20); return during; };
       const d1 = await round(), one = shown() && x() !== 20 && /^Back to 20\b/.test(btn().textContent);
-      const d2 = await round(), two = shown() && x() !== 20 && /^Back to 20\b/.test(btn().textContent), stopped = x();
+      const pull = async v => { const s = d.querySelector('#swPlayList input[type=range]'); s.value = v; s.dispatchEvent(new (rigWin().Event)('input', { bubbles: true })); await wait(80); };
+      // (its slider pulled to an end, and the part dragged on the bench: still the value from before the sweep, and after another play)
+      const is20 = () => shown() && /^Back to 20\b/.test(btn().textContent);
+      await pull('0'); const end = x() === 10 && is20();
+      J.select('Lens'); d.body.dispatchEvent(new (rigWin().KeyboardEvent)('keydown', { key: 'ArrowRight', bubbles: true })); await wait(80); const nudged = x() > 10 && is20();
+      const d2 = await round(), two = x() !== 20 && is20(), stopped = x();
       if (btn()) btn().click(); await wait(20);
       const back = x() === 20 && !shown();
       J.undo(); const undone = x() === stopped; J.redo(); await wait(20);
       await round();
-      J.setParam('Lens', 'x', 12.5); J.select('Screen'); J.select('Lens'); await wait(20);
-      const s = d.querySelector('#swPlayList input[type=range]'); s.value = '900'; s.dispatchEvent(new (rigWin().Event)('input', { bubbles: true })); await wait(20);
-      const byHand = !shown();
+      J.setParam('Lens', 'x', 12.5); J.select('Screen'); J.select('Lens'); await wait(80);
+      await pull('900');
+      const pulled = !shown(); await round();
+      const byHand = pulled && shown() && /^Back to 12\.5\b/.test(btn().textContent);
       d.getElementById('sweepsClose').click();
-      const ok = none && !d1 && one && !d2 && two && back && undone && byHand;
-      if (!ok) console.log('sweep back', { none, d1, one, d2, two, back, undone, byHand, x: x(), t: btn() && btn().textContent });
+      const ok = none && !d1 && one && end && nudged && !d2 && two && back && undone && byHand;
+      if (!ok) console.log('sweep back', JSON.stringify({ none, d1, one, end, nudged, d2, two, back, undone, pulled, byHand, x: x(), t: btn() && btn().textContent }));
       return ok ? 1 : 0;
     },
   },

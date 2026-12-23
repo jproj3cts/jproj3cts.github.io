@@ -19243,6 +19243,27 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'A fibre part drawn smaller than its ports’ reach is moved by its middle, and a fibre still starts from its port',
+    why: 'zoomed out, a circulator’s ports covered all of it: a drag from its middle drew a fibre to nowhere',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const cv = D.getElementById('bench'), ev = (t, x, y, b) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new W.PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: t === 'pointermove' ? -1 : 0, buttons: b, clientX: r.left + x, clientY: r.top + y })); };
+      const drag = async (a, b) => { ev('pointermove', ...a, 0); ev('pointerdown', ...a, 1); ev('pointermove', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1); ev('pointermove', ...b, 1); ev('pointerup', ...b, 0); await frames(); };
+      const got = [];
+      for (const scale of [5, 1, 0.5, 0.2, 0.15]) {
+        J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale }, elements: [{ type: 'fcomp', kind: 'circ', id: 'C', name: 'C', x: 0, y: 0, angle: 0 }, { type: 'fcomp', kind: 'laser', id: 'L', name: 'L', x: -100 / scale, y: 60 / scale, angle: 0 }] }); await frames();
+        const c = J.elScreen('C'); await drag(c, [c[0], c[1] - 60]);
+        const y = J.byName('C').y * scale, c2 = J.elScreen('C'), p = J.portScreen('C', 0), q = J.portScreen('L', 0), d = Math.hypot(p[0] - c2[0], p[1] - c2[1]), k = Math.max(d, 7) / d;   // (from the port, or just past it where it is on top of the middle)
+        await drag([c2[0] + (p[0] - c2[0]) * k, c2[1] + (p[1] - c2[1]) * k], q);
+        got.push([Math.abs(y - 60) < 6, J.serialize().fibres.length]);
+      }
+      const ok = got.every(([m, n]) => m && n === 1);
+      if (!ok) console.log('small part', JSON.stringify(got));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

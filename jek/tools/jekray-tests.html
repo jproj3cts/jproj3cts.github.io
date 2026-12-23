@@ -4812,7 +4812,7 @@ const TESTS = [
       const W = rigWin(), P = W.CanvasRenderingContext2D.prototype, was = P.fillText, seen = [];
       const m = (name, z, tip) => ({ type: 'mirror', id: name, name, x: 20, y: 0, z, angle: z ? 0 : 180, tip });
       try {
-        P.fillText = function (t, x, y) { if (/^Mirror|tipped|^[\u2191\u2193]/.test(t)) { const M = this.getTransform(), w = this.measureText(t).width, fs = parseFloat(this.font); seen.push({ t, x: x - w / 2, y: y - 0.75 * fs, w, h: 0.95 * fs, on: this.canvas, M: M.e + ',' + M.f }); } return was.apply(this, arguments); };
+        P.fillText = function (t, x, y) { if (/^Mirror|tipped|beam height$/.test(t)) { const M = this.getTransform(), w = this.measureText(t).width, fs = parseFloat(this.font); seen.push({ t, x: x - w / 2, y: y - 0.75 * fs, w, h: 0.95 * fs, on: this.canvas, M: M.e + ',' + M.f }); } return was.apply(this, arguments); };
         J.load({ format: 'jekray', version: 1, elements: [src({ name: 'Laser' }), m('Mirror 1', 0, 45), m('Mirror 2', 125, -45), { ...m('Mirror 3', 60, -45), roll: 5 }, screen({ name: 'Screen', x: 90 })] });
         await new Promise(r => setTimeout(r, 300));
       } finally { P.fillText = was; }
@@ -18774,6 +18774,22 @@ const TESTS = [
       J.load({ format: 'jekray', version: 1, elements: [] }); const inp = D.getElementById('fileStl'), T = new W.DataTransfer(); T.items.add(new W.File([new Uint8Array(19)], 'bracket.stl')); inp.files = T.files; inp.dispatchEvent(new W.Event('change'));
       await new Promise(r => setTimeout(r, 200)); const said = D.getElementById('toast').textContent, ok = /bracket\.stl/.test(said) && J.serialize().elements.length === 0;
       if (!ok) console.log('damaged file', said);
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A part above or below the beam height says by how much, in words, under its name',
+    why: 'it had an arrow and a length, which a tester had to guess at',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const P = W.CanvasRenderingContext2D.prototype, was = P.fillText, seen = new Set();
+      try {
+        P.fillText = function (t) { seen.add(String(t)); return was.apply(this, arguments); };
+        J.load({ format: 'jekray', version: 1, elements: [5, 75, 95.5].map((z, i) => ({ type: 'mirror', id: 'M' + i, name: 'M' + i, x: 40 * i, y: 0, z, angle: 180 })) }); await frames(10);
+      } finally { P.fillText = was; }
+      const got = [...seen].filter(t => /beam height/.test(t)).sort(), ok = got.join('|') === '20.5 mm above beam height|70 mm below beam height';
+      if (!ok) console.log('height words', [...seen].join('|'));
       return ok ? 1 : 0;
     },
   },

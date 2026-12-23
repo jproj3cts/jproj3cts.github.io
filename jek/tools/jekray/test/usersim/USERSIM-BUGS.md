@@ -250,7 +250,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the name with an ellipsis at a small minimum width and drop an icon or "Share" instead. Which item gives way is a layout decision.
 
 ## US-20: No way to hide parts' names in 2D
-- Status: open. Not built: found by one visit only
+- Status: fixed in 72dfd08f
 - Kind: usability, low
 - Area: src/ui/menus.js:35-50 (Display has Larger, Smaller, A fixed size); only View > In 3D > Names in 3D exists
 - Found: visits A5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -323,7 +323,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, E2S, H5N
 
 ## US-26: Names that state a value keep it when the value changes
-- Status: left as it is, by the lead’s decision, 23 Dec 2026: by design; the wording or the choice is the owner’s
+- Status: fixed in 71961717
 - Kind: usability, low
 - Area: the opening bench's and examples' saved names
 - Found: visits A5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1002,7 +1002,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the bench's undo mark with the scan and say when it is behind; add the setting's unit to the title and the CSV heading.
 
 ## US-83: Nothing on the bench shows which light model it is in
-- Status: open: the owner's choice, see Proposed. Nothing built
+- Status: fixed in dfdbaca9
 - Kind: usability, medium
 - Area: page.html, ui/render.js:490
 - Found: visits D2S, G5S, C2S, D5S, C5E, D7S (looked in View, or found it through a grey tab's tip), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1080,7 +1080,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, B6D 1; fixed for after a drop, the window still covers the left of the bench while open.
 
 ## US-90: Waist radius, Beam width and Divergence change one another without a word
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in 1ac4939d
 - Kind: usability, medium as usability
 - Area: ui/parts/source.js (the Rays and Field sections)
 - Found: visits D2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1273,7 +1273,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: `V3D.active() ? V3D.zoomSel() : …` in the menu's handler (and the same for button in the panel of several parts, ui/panels.js:1150).
 
 ## US-107: View › Side panel does nothing when there is nothing closed to bring back
-- Status: open: the owner's choice. Proposal: take "Side panel" out of View, and let "Parts list and readout" be the one item, ticked while the panels show, that hides them and brings back a panel closed by its ×
+- Status: fixed in 1ac4939d
 - Kind: usability, low
 - Area: ui/tours.js:295; page.html:133
 - Found: visits A2N, F4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1314,7 +1314,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: load the defaults (Undo now brings the whole bench back, US-15). Whether the light model and snap are the person's habit or the bench's is the owner's choice; the notes are not.
 
 ## US-111: A new part arrives at a fixed angle; it does not turn to the light
-- Status: half done in aa1a7f27: a screen, a detector or a CCD says when the light meets its back or its edge. Turning a dropped part to the light is the owner's choice, see Proposed
+- Status: fixed in e57d1e14 (a dropped part turns to the light; the note about a back or an edge was aa1a7f27)
 - Kind: usability, medium
 - Area: ui/experimental.js:172 (`addPart`), each part's `make` in parts/
 - Found: visits B2S (photodetector back to front), H1S (screen edge-on). A2N and B2S took a mirror's fixed 135° for turning by itself, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1324,7 +1324,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: on dropping, find the beam under the part and face it. Smaller: "The light meets its back: right-click, Turn round". The owner should choose the first, since it changes where a part lands.
 
 ## US-112: A part's drag snaps to 1 mm at any zoom, and nothing says so
-- Status: the hint while dragging is in 92d76982. A step that follows the zoom, and snapping the distance moved, are the owner's choice, see Proposed
+- Status: fixed in 9f18d321 (the hint was 92d76982)
 - Kind: usability, medium
 - Area: ui/pointer.js:116 (`snapVal`)
 - Found: visits B1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1528,7 +1528,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the same key handler for the table.
 
 ## US-132: Two tiles are called "Fibre tip" and a fibre has no mode field diameter to type
-- Status: open
+- Status: fixed in 7b1ad3b8 (the mode field diameter; the two names stay, by the owner’s decision)
 - Kind: usability, low
 - Area: parts/fibre.js:8 and parts/fcomp.js:17-18 (same short names); the fibre's panel takes Core and NA only
 - Found: visits D6E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1643,7 +1643,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: let the values wrap or widen the column.
 
 ## US-143: Add has no diverging lens and a negative focal length is refused
-- Status: open
+- Status: fixed in 7b1ad3b8
 - Kind: usability, low
 - Area: parts/lens.js picker (likely)
 - Found: visits D3E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -2090,7 +2090,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: moveTo after a missing step.
 
 ## US-187: A lens moved into the mirror gives no warning and the focal figures vanish
-- Status: fixed in 6fe4668b (the Bench panel says what stops the light); a warning for parts that overlap is the owner’s choice
+- Status: fixed in 6fe4668b (the Bench panel says what stops the light) and 72dfd08f (parts that overlap are said)
 - Kind: usability, low
 - Area: Bench panel; no check for overlapping parts
 - Found: visits E12D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2181,7 +2181,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: 0 to 360, as the panel's own help line says.
 
 ## US-196: Other single-tester notes that do happen
-- Status: part fixed in 6fe4668b (degree of polarisation; Parts list and readout ticked in View). Open: the sweep rows’ bench tab, Sensitivity and Monte Carlo below the fold, Side panel’s state (its row only brings a closed panel back), a half-wave plate of its own in Add (a choice for the owner). The focal length is rounding, not a fault
+- Status: part fixed in 6fe4668b (degree of polarisation; Parts list and readout ticked in View). Open: the sweep rows’ bench tab, Sensitivity and Monte Carlo below the fold. Fixed since: Side panel’s state in 1ac4939d, a half-wave plate in Add in 7b1ad3b8. The focal length is rounding, not a fault
 - Kind: usability, low
 - Area: as named
 - Found: visits E10E, F9E, E8E, G9D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2672,7 +2672,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: phase 0 to 360, for every part with a phase in degrees.
 
 ## US-244: A beam gives no radius or waist when clicked
-- Status: open, for the owner. Left as it was
+- Status: fixed in 72dfd08f
 - Kind: usability, low
 - Area: ui/pointer.js, the bench's context menu (a beam is not a thing that can be picked)
 - Found: visits D10S 3, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2864,7 +2864,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: clear the run's rows when the merit or the design changes.
 
 ## US-263: "Use on a bench" puts the design on top of the parts already there
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in a86d13ed (the nearest clear space, by the owner’s decision, not a new tab)
 - Kind: usability, medium (about fifteen actions to clear)
 - Area: io/designs.js (the hand-over's placing)
 - Found: visits I1E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2874,7 +2874,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a new bench tab when the current one has parts where the design would go. Owner's choice.
 
 ## US-264: One click in a number places a caret, so typing adds to the old value
-- Status: open: the owner’s choice. Table cells and boxes are one input (`numInput`), so they do not differ: one click places the caret in both, a double click picks the whole number, Tab picks it too. Proposal: pick the whole number on the click that focuses it, a second click placing the caret; it changes every number in every app, and a drag across part of a number must still pick that part
+- Status: fixed in 7fd2556c
 - Kind: usability, low
 - Area: ui/panel.js `numInput`
 - Found: visits I1E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -3176,7 +3176,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: grey Position when locked. Whether lock covers typing is the owner's choice.
 
 ## US-294: F does nothing in 2D
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in 72dfd08f
 - Kind: usability, low
 - Area: ui/view3d.js:4163 (F handled in 3D only)
 - Found: visits B4E 2, 23 Dec 2026, on the build at 8a1019f6; reproduced by a checker

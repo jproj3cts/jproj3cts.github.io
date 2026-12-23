@@ -111,7 +111,7 @@ When the import has to assume something (a coating from the part number, a fold 
 **File › Export › Element (.zmx)** writes the lenses you have selected as a sequential .zmx prescription, which lens-design programs open. It needs a free account. It holds:
 
 - every face's radius, conic and aspheric terms (even or odd), its glass and its semi-diameter;
-- the wavelengths of the bench's sources, the first as the primary;
+- the wavelengths of the bench's sources, the first as the primary (with no source on the bench, the wavelength each lens was designed for, where its file gave one);
 - an object at infinity, the stop on the first face, and the image at the paraxial back focus at the primary wavelength.
 
 Several lenses and [windows](/jek/docs/jekray/free-space/prism/) on one axis are written as one system, with the air between them. The faces are written in the order the light meets them, going away from a source on the axis; with no source there, the way most of the parts face. A lens turned round is written with its faces reversed. A single mirror can be exported too.

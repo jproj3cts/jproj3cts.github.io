@@ -3,7 +3,7 @@ import { clamp } from '../core/constants.js';
 import { fmtFs, fmtFs2, fmtLen } from '../core/format.js';
 import { project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
-import { paraxial, traceScene } from '../engines/trace.js';
+import { holdTrace, paraxial, traceKeyRestNow, traceScene } from '../engines/trace.js';
 import { getCss, inkA, requestRender } from './render.js';
 import { getPath, setParam } from '../state/params.js';
 import {
@@ -431,21 +431,40 @@ export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
 
 /* ---------- A scan: one swept setting stepped through its range ---------- */
 /* n values evenly from From to To, the bench traced at each and the reading taken; the setting put back after.
-   [{ v, raw }] (raw null where nothing reads) */
-export function scanSweep(el, path, target, key, n) {
+   Returns { pts: [{ v, raw }] (raw null where nothing reads), n, moved }.
+   ms given: it yields { i, n, pts } after each so many milliseconds' steps, for the page to go on. The bench is then as
+   it was set, traced so, and is what the page draws, saves and lets be changed meanwhile; the scan takes up again from
+   its own last trace, so it reads what it would have read all at once. The bench changed meanwhile, it ends there
+   (moved), as the steps to come would be another bench's. */
+export function* scanGen(el, path, target, key, n, ms) {
   pauseAll();
-  const sw = el.sweeps[path], start = getPath(el, path);
+  const { min, max } = el.sweeps[path], start = getPath(el, path), pts = [];
   n = Math.round(clamp(n || 41, 2, 1001));
-  const out = [];
+  const as = () => project.tab + '|' + traceKeyRestNow();
+  let own = null, t0 = performance.now();
+  if (ms !== undefined) { traceScene(); own = holdTrace(); }
   for (let i = 0; i < n; i++) {
-    const v = sw.min + (sw.max - sw.min) * i / (n - 1);
+    const v = min + (max - min) * i / (n - 1);
     setParam(el, path, v); traceScene();
     const m = metricRaw(target, key);
-    out.push({ v, raw: m !== null && isFinite(m) ? m : null });
+    pts.push({ v, raw: m !== null && isFinite(m) ? m : null });
+    if (!own || i === n - 1 || performance.now() - t0 < ms) continue;
+    const at = holdTrace();
+    setParam(el, path, start); own(); traceScene();
+    const was = as();
+    yield { i: i + 1, n, pts };
+    if (getEl(el.id) !== el || getEl(target.id) !== target || as() !== was) return { pts, n, moved: true };
+    traceScene(); own = holdTrace();
+    at();
+    t0 = performance.now();
   }
-  setParam(el, path, start); traceScene();
-  return out;
+  setParam(el, path, start); if (own) own(); traceScene();
+  return { pts, n, moved: false };
 }
+/* the whole scan at once (a script, the tests) */
+export function scanSweep(el, path, target, key, n) { return scanGen(el, path, target, key, n).next().value.pts; }
+export let scanJob = null;                     // { i, n } while the Scan tab's scan runs
+export function setScanJob(v) { return (scanJob = v); }
 
 /* ---------- Tolerances: each setting's spread ---------- */
 /* the spread a tolerance study moves a setting through: ± its tol about where it is (start), or, with none set,

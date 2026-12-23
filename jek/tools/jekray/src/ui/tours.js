@@ -13,7 +13,7 @@ import { allSweeps, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.j
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey,
-  metricKind, metricRaw, metricText, metricsFor, monteCarlo, optimiseGen, scanSweep, scanValue, sensitivity
+  metricKind, metricRaw, metricText, metricsFor, monteCarlo, optimiseGen, scanGen, scanJob, scanValue, sensitivity, setScanJob
 } from './optimise.js';
 import { SW_FILL, SW_GATE, openSweeps } from './sweeps-window.js';
 import { getPath } from '../state/params.js';
@@ -580,9 +580,15 @@ export function wireTours() {
   {
     const varSel = document.getElementById('scanVar'), targetSel = document.getElementById('scanTarget'), metricSel = document.getElementById('scanMetric');
     const famBox = document.getElementById('scanFam'), cv = document.getElementById('scanPlot'), result = document.getElementById('scanResult');
+    const runBtn = document.getElementById('scanRun'), stopBtn = document.getElementById('scanStop');
+    // a scan under way: Stop ends it with what it has read; closing the dock, or its list filled afresh, drops it
+    const ended = () => { setScanJob(null); runBtn.disabled = false; stopBtn.hidden = true; };
+    stopBtn.addEventListener('click', () => { if (scanJob) scanJob.stop = true; });
+    document.getElementById('sweepsDock').addEventListener('close', ended);
     cv.after(plotSaveRow(cv, true));
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
     SW_FILL.scan = () => {
+      ended();
       const was = varSel.value;
       varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, el.name + ': ' + paramLabel(path))));
       if ([...varSel.options].some(o => o.value === was)) varSel.value = was;
@@ -592,24 +598,43 @@ export function wireTours() {
       fillMetrics(targetSel, metricSel, famBox);
       result.textContent = ''; cv.style.display = 'none';
     };
-    document.getElementById('scanRun').addEventListener('click', () => {
+    runBtn.addEventListener('click', () => {
       const [id, path] = (varSel.value || '|').split('|'), el = getEl(id), target = getEl(targetSel.value), key = metricSel.value;
       if (!el || !el.sweeps[path]) { result.textContent = 'Sweep a setting first: the \u223f beside it in its part\u2019s panel.'; return; }
       if (!target || !key) { result.textContent = 'Pick something to measure.'; return; }
       const n = Math.round(clamp(Number(document.getElementById('scanN').value) || 41, 2, 1001));
       const start = getPath(el, path);
-      const pts = scanSweep(el, path, target, key, n);
-      changed(true);
-      const good = pts.filter(q => q.raw !== null);
+      if (scanJob) return;
       const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);
-      keepStudy('scan', { part: el.name, path, setting: name, target: target.name, metric: m.label || key, start, points: pts.map(q => ({ v: q.v, raw: q.raw })) });
-      cv.style.display = 'block';
-      drawScan(cv, pts, key, start, { name: 'scan', x: name });
-      if (!good.length) { result.textContent = 'Nothing read there at any step.'; return; }
-      const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
-      const at = v => scanValue(v, pts);
-      result.textContent = n + ' steps of ' + name + '. ' + (m.label || key) + ' on ' + target.name + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
-        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '. The dashed line is where it is set now.';
+      const me = setScanJob({ i: 0, n, stop: false }), gen = scanGen(el, path, target, key, n, 40);
+      runBtn.disabled = true; stopBtn.hidden = false;
+      const finish = ({ pts, moved }) => {
+        ended();
+        changed(false);
+        const good = pts.filter(q => q.raw !== null), cut = pts.length < n;
+        keepStudy('scan', { part: el.name, path, setting: name, target: target.name, metric: m.label || key, start, points: pts.map(q => ({ v: q.v, raw: q.raw })) });
+        cv.style.display = 'block';
+        drawScan(cv, pts, key, start, { name: 'scan', x: name });
+        const did = (cut ? 'Stopped after ' + pts.length + ' of ' : '') + n + ' steps of ' + name + (moved ? ', as the bench was changed' : '') + '. ';
+        if (!good.length) { result.textContent = (cut ? did : '') + 'Nothing read there at any step.'; return; }
+        const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
+        const at = v => scanValue(v, pts);
+        result.textContent = did + (m.label || key) + ' on ' + target.name + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
+          metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '. The dashed line is where it is set now.';
+      };
+      // (a few steps, then the page's turn: ui/optimise.js scanGen)
+      let had = [];
+      const step = () => {
+        if (scanJob !== me) return;                                            // (the dock closed, or its list another)
+        if (me.stop) return finish({ pts: had });
+        const r = gen.next();
+        if (r.done) return finish(r.value);
+        me.i = r.value.i; had = r.value.pts;
+        result.textContent = 'Scanning: ' + me.i + ' of ' + n + ' steps\u2026';
+        setTimeout(step, 0);
+      };
+      result.textContent = 'Scanning\u2026';
+      setTimeout(step, 0);
     });
   }
 

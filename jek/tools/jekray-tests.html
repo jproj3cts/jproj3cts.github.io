@@ -3903,7 +3903,8 @@ const TESTS = [
       d.getElementById('btnScan').click(); await wait(30);
       const onTab = !dlg.querySelector('[data-swpane="scan"]').hidden;
       d.getElementById('scanMetric').value = 'rms';
-      d.getElementById('scanRun').click(); await wait(30);
+      d.getElementById('scanRun').click();
+      for (let i = 0; i < 200 && !/steps of/.test(d.getElementById('scanResult').textContent); i++) await wait(20);
       const drawn = d.getElementById('scanPlot').style.display === 'block' && /41 steps/.test(d.getElementById('scanResult').textContent);
       const back = J.getParam('Lens', 'x') === 0;
       const item = J.dataItems(['sweeps']).find(i => i.name === 'scan');
@@ -3970,6 +3971,63 @@ const TESTS = [
     },
   },
   {
+    name: 'A scan leaves the page free: it says how far it has got, Stop ends it with what it has, a change to the bench ends it, and between its steps the bench is as it was set',
+    why: '201 steps held the page for four seconds: nothing on it answered, and nothing said why',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), said = () => d.getElementById('scanResult').textContent, stop = d.getElementById('scanStop'), go = d.getElementById('scanRun');
+      const until = async ok => { for (let i = 0; i < 1000 && !ok(); i++) await wait(5); return ok(); };
+      J.load(bench('swfree', [
+        src({ name: 'HeNe', width: 10, rays: 301 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      d.getElementById('btnScan').click(); await wait(30);
+      d.getElementById('scanMetric').value = 'rms';
+      d.getElementById('scanN').value = '1001';
+      go.click();
+      const free = !!stop && await until(() => /^Scanning: [1-9]\d* of 1001 steps/.test(said())) && !stop.hidden && go.disabled && J.getParam('Lens', 'x') === 0;
+      if (!free) { d.getElementById('sweepsClose').click(); console.log('scan free', { stop: !!stop, s: said() }); return 0; }
+      stop.click();
+      const stopped = await until(() => /^Stopped after \d+ of 1001 steps of/.test(said())) && stop.hidden && !go.disabled && d.getElementById('scanPlot').style.display === 'block' && J.getParam('Lens', 'x') === 0;
+      go.click(); await until(() => /^Scanning: [1-9]/.test(said()));
+      J.set('Screen', { x: 70 });
+      const moved = await until(() => /^Stopped after \d+ of 1001 steps of .*bench was changed/.test(said())) && J.getParam('Screen', 'x') === 70 && J.getParam('Lens', 'x') === 0;
+      d.getElementById('sweepsClose').click();
+      if (!(stopped && moved)) console.log('scan free', { free, stopped, moved, s: said() });
+      return stopped && moved ? 1 : 0;
+    },
+  },
+  {
+    name: 'A scan worked out in slices reads to the last figure what it does all at once: a lens, a fringe, a laser whose gain settles, a vapour cell burnt by its beams, a doubling crystal, a group turned by its spin',
+    why: 'the bench goes back to how it was set between slices, and where a trace starts from the one before (a gain), the next slice takes up from the scan\u2019s own (a spin turns its group by the difference each time, so its places round off differently: within 1e-9 of it)',
+    want: 1, tol: 0, unit: ' (1 = the same)',
+    run: J => {
+      const say = [], same = (label, load, name, path, on, key, n, sw, tol = 0) => {
+        // (each from the same start: the bench opened afresh and traced)
+        const run = sliced => { load(); if (sw) J.byName(name).sweeps = { [path]: Object.assign({ freq: 0.25, phase: 0, wave: 'sine' }, sw) }; J.trace(); return (sliced ? J.scanSliced : J.scan).call(J, name, path, on, key, n); };
+        const a = run(false), b = run(true);
+        const ok = a.length === n && a.some(q => q.raw !== null) && new Set(a.map(q => q.raw)).size > 2 && a.every((q, i) => q.v === b[i].v && (q.raw === b[i].raw || Math.abs(q.raw - b[i].raw) <= tol * Math.abs(q.raw)));
+        if (!ok) say.push([label, a.map((q, i) => [q.v, q.raw, b[i].raw])]);
+        return ok;
+      };
+      const demo = k => () => J.load(JSON.parse(getDemo(k)));
+      const lamp = () => {
+        const els = [{ type: 'lamp2d', id: 'S', name: 'Lamp', x: 0, y: 0, angle: 0, wavelength: 580, rays: 240, group: 'ring', pivot: true, spin: 0, pol: 's' }];
+        for (let i = 0; i < 4; i++) { const a = i * 90; els.push({ type: 'lens', id: 'L' + i, name: 'Panel ' + (i + 1), x: 87.5 * Math.cos(a * Math.PI / 180), y: 87.5 * Math.sin(a * Math.PI / 180), angle: a, diameter: 70, surfaces: [{ R: null }, { R: -40, fresnel: 4 }], gaps: [3], materials: [{ glass: 'N-BK7' }], group: 'ring' }); }
+        J.load({ format: 'jekray', version: 1, light: { rays: true }, elements: [...els, { type: 'detector', id: 'D', name: 'Ship', x: 400, y: 0, angle: 180 }] });
+      };
+      const ok = [
+        same('lens', () => J.load(bench('sl', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({}), screen({ name: 'Screen', x: 60 })])), 'Lens', 'x', 'Screen', 'rms', 21, { min: -20, max: 20 }),
+        same('fringe', demo('michelson'), 'Moving mirror', 'x', 'Output port', 'interf', 21),
+        same('gain', demo('laser-threshold'), 'Nd:YAG gain', 'g0', 'Output power', 'dmw', 21),
+        same('cell', demo('saturated-absorption'), 'Laser, 780 nm (probe)', 'wavelength', 'Photodiode', 'dmw', 11),
+        same('crystal', demo('frequency-doubling'), 'MgO:PPLN, 50 mm', 'temp', 'Photodiode, 780 nm', 'dmw', 11),
+        same('spin', lamp, 'Lamp', 'spin', 'Ship', 'dmw', 10, { min: 0, max: 3 }, 1e-9)].every(Boolean);
+      if (!ok) console.log('scan sliced', JSON.stringify(say));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',
@@ -3983,7 +4041,9 @@ const TESTS = [
       d.getElementById('btnScan').click(); await frame();
       d.getElementById('scanMetric').value = 'rms';
       d.getElementById('scanN').value = '11';
-      d.getElementById('scanRun').click(); await frame();
+      d.getElementById('scanRun').click();
+      for (let i = 0; i < 200 && !/steps of/.test(d.getElementById('scanResult').textContent); i++) await wait(20);
+      await frame(); await frame(); await wait(30);
       const cv = d.getElementById('scanPlot'), dpr = W.devicePixelRatio || 1;
       const fits = () => cv.clientWidth > 0 && Math.abs(cv.width - Math.round(cv.clientWidth * dpr)) <= 1 && Math.abs(cv.height - Math.round(Math.max(80, cv.clientHeight) * dpr)) <= 1;
       const a = fits(), h0 = cv.clientHeight;

@@ -8,7 +8,7 @@ import { C_NM_GHZ, filmCoef, gridCoef, metalR } from '../core/rf.js';
 import { C_SI } from '../core/cells.js';
 import { cellJones, cellPolar, circShares } from '../core/zeeman.js';
 import {
-  beamReach, beamShape, cellPlanFor, evalPlan, gratingOrders, nlcConv, nlcConvert, nlcSources,
+  beamReach, beamShape, cellPlanFor, cellPlanMemo, evalPlan, gratingOrders, nlcConv, nlcConvert, nlcSources,
   setCellPlanMemo, setNlcConv
 } from '../core/nlc.js';
 import { MODS, aomOrders, eomSidebands, famAt, jonesAt, linesPerMm } from '../core/modulators.js';
@@ -583,6 +583,16 @@ export function traceScene() {
   lastTraceMs = performance.now() - t0;
   scatPicsNote(lastTrace); scatPics(lastTrace);
   if (keep) keepTrace(traceKeyBase(), lastTrace, lastTraceMs);
+}
+/* The last trace held, with what the next one starts from (a laser's gain, a crystal's conversion, the beams that burn
+   a vapour cell's holes): called, it is all put back, so a study may leave the bench as the page has it between its
+   steps and take up again from its own last one (ui/optimise.js scanGen) */
+export function holdTrace() {
+  const T = lastTrace, K = lastTraceKey, ms = lastTraceMs, V = VSRC, G = gainSat, N = nlcConv, C = cellPumps, P = cellPlanMemo;
+  return () => {
+    lastTrace = T; lastTraceKey = K; lastTraceMs = ms; setVSRC(V); setGainSat(G); setNlcConv(N); cellPumps = C; setCellPlanMemo(P);
+    statsCache.clear(); diffCache.clear(); binCache.clear();
+  };
 }
 /* While a sweep plays, the traces of its steps are kept, so the second cycle and after (and a sweep played over steps
    rendered ahead) only draw them. A trace is a function of the bench as its key has it: within one trace the fibre

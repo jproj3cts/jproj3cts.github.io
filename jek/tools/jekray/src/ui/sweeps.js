@@ -8,7 +8,7 @@ import { H, W, requestRender, setDrawHeld } from './render.js';
 import { getPath, setParam } from '../state/params.js';
 import { MODS } from '../core/modulators.js';
 import { modDelta } from '../engines/mods.js';
-import { mcJob, tick, updateSweepButtons } from './optimise.js';
+import { mcJob, scanJob, tick, updateSweepButtons } from './optimise.js';
 import { pins, syncPanel, vs } from './panel.js';
 import { h } from './dom.js';
 import { cavJob } from './panel-cavity.js';
@@ -1001,6 +1001,7 @@ export function activityNow() {
       frac: (j.i + (j.part || 0) + (j.pool ? 1 : 0)) / j.n };
   }
   if (HOLD.on) { const A = scatAheadEta(), eta = leftText(holdLeft(null)); return { text: 'The sweep plays once its steps are worked out' + (eta ? ' (' + eta + ')' : ''), frac: A ? A.done / A.of : null }; }
+  if (scanJob) return { text: 'Scan: ' + scanJob.i + ' of ' + scanJob.n + ' steps', frac: scanJob.i / scanJob.n };
   if (mcJob) return { text: 'Tolerance study: ' + mcJob.i + ' of ' + mcJob.n + ' trials', frac: mcJob.i / mcJob.n };
   const jobs = [];
   if (popState.job) jobs.push('the diffracted field on the bench');

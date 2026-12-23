@@ -11147,6 +11147,28 @@ const TESTS = [
     },
   },
   {
+    name: 'Search commands finds the parts on the bench, everyday words for the commands, and says why a greyed one is; 2D view has its own row',
+    why: 'nothing matched 532, hide names, labels, measure distance, second screen, waves or animate; “fold mirror”, a part on the bench, offered only a mirror to add; Rotate was greyed with no reason',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), wait = async (f, n = 80) => { for (let k = 0; k < n && !f(); k++) await new Promise(r => setTimeout(r, 25)); return f(); };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 's', name: 'Green', x: -50, y: 0, angle: 0, wavelength: 532 }, { type: 'mirror', id: 'm', name: 'Fold mirror', x: 50, y: 0, angle: 135, length: 25 }] });
+      D.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); J.select(null);
+      D.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+      const dlg = D.getElementById('cmdDialog'), input = dlg.querySelector('input');
+      const find = q => { input.value = q; input.dispatchEvent(new W.Event('input')); return [...dlg.querySelectorAll('li[role="option"]')].map(li => li.querySelector('.rt-cmdpath').textContent + ' | ' + li.querySelector('.rt-cmdname').textContent + (li.querySelector('.rt-cmdwhy') ? ' | ' + li.querySelector('.rt-cmdwhy').textContent : '')); };
+      const want = [['532', /^On the bench › Source \| Green$/], ['1064', /^On the bench › Source \| Green$/], ['hide names', /Display…$/], ['labels', /Display…$/], ['measure distance', /^Tools \| Measure$/], ['second screen', /^Add a part.*\| .*[Ss]creen/],
+        ['waves', /Diffracted field/], ['animate', /Play all/], ['turn', /Rotate 90/], ['rotate', /Rotate 90.* \| select a part first$/], ['2D', /^View \| 2D view \| the bench is in 2D now$/]];
+      const bad = want.filter(([q, re]) => !find(q).some(t => re.test(t))).map(([q]) => q + ': ' + find(q).slice(0, 4).join('; '));
+      const fold = find('fold mirror')[0], none = !find('zzzz').length;
+      find('fold mirror'); input.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      const picked = await wait(() => /Fold mirror/.test(D.getElementById('panel').textContent));
+      const ok = !bad.length && /^On the bench/.test(fold) && none && picked && !dlg.open;
+      if (!ok) console.warn('found: ' + JSON.stringify([bad, fold, none, picked]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Search commands finds parts and examples too, and adds or opens the one chosen',
     why: '“michelson” offers the Michelson example; “beam splitter” offers the part under Add a part, and Enter adds one to the bench (1 when all hold)',
     want: 1, tol: 0, unit: '',

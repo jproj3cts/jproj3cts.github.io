@@ -151,6 +151,14 @@ export function limitText(v, got, turn) {
 }
 export const refusalText = (why, kept) => why + (kept ? ': ' + kept + ' kept' : ': not changed');
 
+/* a number longer than its box: how long it is, for the page's styles, which make its type smaller and, in a table's row,
+   let it into the name's column, so that no digit or exponent is cut off (.rt-long) */
+function fitBox(inp) {
+  const n = inp.value.length, row = inp.closest('.rt-pt-row') || inp;
+  if (row !== inp) { inp.classList.remove('rt-long'); inp.style.removeProperty('--ch'); }
+  row.classList.toggle('rt-long', n > 8);
+  if (n > 8) row.style.setProperty('--ch', n); else row.style.removeProperty('--ch');
+}
 /* A plain number input. `onValue` receives a number (or `blank` when emptied). It may refuse one, leaving things as they
    were: by returning why ("Must be over 0"), or false. An entry that is refused, or does not read as a number, is refused
    whole: the value from before the edit comes back, no Undo step is left, and the box says why (boxNote).
@@ -161,7 +169,9 @@ export const EDIT_SETTLE = 140;          // ms of no typing before a number type
 export function numInput(id, get, onValue, opts = {}) {
   const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', placeholder: opts.placeholder });
   const show = opts.fmt || fmtNum;
-  const fill = () => { inp.value = show(get()); };
+  const fill = () => { inp.value = show(get()); fitBox(inp); };
+  // (a box still too narrow for its number: the whole of it on pointing at it)
+  inp.addEventListener('pointerenter', () => { const cut = inp.scrollWidth > inp.clientWidth; if (cut) inp.title = inp.value; else if (inp._cut) inp.removeAttribute('title'); inp._cut = cut; });
   const tryValue = v => { if (opts.onTake) opts.onTake(); const r = onValue(v); return r === false ? 'That cannot be used here' : typeof r === 'string' ? r : ''; };
   // the entry finished: the box shows what is kept, and says why if that is not what was typed (v: the number typed)
   const finish = (why, v, at) => {
@@ -325,6 +335,7 @@ export function propTable(el, rows) {
       P.inp, h('span', { class: 'rt-pt-unit' }, r.unit || ''), P.toggle || h('span'));
     if ('dflt' in r) bindSync(row, () => { const v = getPath(el, r.path); row.classList.toggle('dflt', v === r.dflt || (v === undefined || v === null || v === 0) && (r.dflt === null || r.dflt === 0)); });
     // a count that follows the bench's accuracy until it is typed in (r.auto: does it follow now; r.onEdit: it was typed)
+    fitBox(P.inp);
     if (r.auto) bindSync(row, () => { row.classList.toggle('dflt', !!r.auto()); });
     if (r.onEdit) P.inp.addEventListener('change', () => { if (!P.inp._refused) { r.onEdit(); changed(true); } });
     if (r.row) r.row(row);
@@ -378,6 +389,7 @@ function tabulate(root, el) {
     const lone = lab.childNodes.length === 1 && lab.firstChild.nodeType === 3, w = lone ? /^(.*\S)\s*\(([%\u00b0]) [^()]+\)$/.exec(lab.textContent) || /^(.*\S)\s*\(([^();\s]{1,7});\s[^()]+\)$/.exec(lab.textContent) : null;
     if (w && !f.title) f.title = lab.textContent;
     const m = w || (lone ? UNIT_IN_LABEL.exec(lab.textContent) : null);
+    if (ctl.inputMode === 'decimal') fitBox(ctl);
     if (!ctl.dataset.path && !m) { f.classList.add('rt-pt-text'); shorten(lab, lab); return; }
     if (m) { const whole = lab.textContent; lab.textContent = m[1]; lab.append(h('span', { class: 'rt-sr' }, whole.slice(m[1].length))); }
     f.append(h('span', { class: 'rt-pt-unit' }, m ? m[2] : ''));

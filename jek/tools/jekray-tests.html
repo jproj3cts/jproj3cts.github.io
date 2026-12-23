@@ -5444,6 +5444,34 @@ const TESTS = [
   },
   { group: 'Working with several elements' },
   {
+    name: 'A number box shows the whole of a long number, its exponent too: 100.000158, -0.000018656 and -1.2345679e-9 in a part\u2019s table',
+    why: 'a number cut to 1.98867\u2026 reads as a different one (1 when none is wider than its box)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(bench('long', [src({ name: 'L', x: -20, rays: 5 }), bk7Lens({ surfaces: [{ R: -123456.78 }, { R: 100.00016 }] }), { type: 'mirror', name: 'M', x: 100.00016, y: -0.000018656, length: 25.4, k: -1.2345679e-9, R: -123456.78 }]));
+      const cut = [];
+      for (const n of ['M', 'Lens']) {
+        J.select(n); await wait(80);
+        // (as wide as the panel leaves it with a scrollbar beside it, as on Windows)
+        d.getElementById('panel').style.paddingRight = '27px';
+        for (const i of d.querySelectorAll('#panel input[type=text]')) if (i.offsetWidth && i.scrollWidth > i.clientWidth) cut.push(n + ' ' + i.value + ' ' + i.scrollWidth + '/' + i.clientWidth);
+        d.getElementById('panel').style.paddingRight = '';
+      }
+      const seen = [...d.querySelectorAll('#panel input')].some(i => i.value === '-123456.78');
+      J.load(bench('wave', [src({ name: 'L', x: -20, rays: 5 }), bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.5, phase: 0, wave: 'triangle' } } })]));
+      d.getElementById('btnSweepsWin').click(); await wait(80);
+      const s = d.querySelector('#swPlayList select'), t = s.cloneNode(true); t.style.cssText = 'position:fixed;width:auto;min-width:0'; s.after(t);
+      if (s.offsetWidth < t.offsetWidth) cut.push('waveform ' + s.offsetWidth + '/' + t.offsetWidth); t.remove();
+      const tol = d.querySelector('#swPlayList input[aria-label*="tolerance"]'), c = d.createElement('canvas').getContext('2d'), st = rigWin().getComputedStyle(tol);
+      c.font = st.font; const need = c.measureText(tol.placeholder).width, room = tol.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+      if (need > room + 0.5) cut.push('tolerance ' + room + '/' + need);
+      d.getElementById('sweepsClose').click();
+      if (cut.length || !seen) console.log('long', seen, JSON.stringify(cut));
+      return seen && !cut.length ? 1 : 0;
+    },
+  },
+  {
     name: 'A number box for a radius refuses one too tight for its face to reach the edge, on a lens and a mirror; a paraboloid may have it',
     why: 'a sphere of radius R spans 2R at most: under 12.7 mm it cannot cross a 25.4 mm lens, 12.7 mm (a ball) can; a paraboloid has no such limit; a script still sets what it likes (1 when all hold)',
     want: 1, tol: 0, unit: '',

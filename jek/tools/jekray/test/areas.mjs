@@ -31,7 +31,7 @@ export const AREAS = {
     what: 'the diffracted field: propagation, the close-up, vector focusing, coherence and the 3D field volume',
     src: ['src/engines/field.js', 'src/engines/field2d.js', 'src/engines/field-wasm.js', 'src/engines/field-wasm-bin.js', 'src/engines/field-gpu.js', 'src/engines/field-gpu-wgsl.js', 'src/ui/field-card.js', 'wasm.mjs', 'wasm/', 'src/engines/diffraction.js', 'src/engines/closeup.js', 'src/engines/vector-focus.js', 'src/engines/volume.js', 'src/engines/phase-screen.js',
       'src/core/beams-hom.js', 'src/core/coherence.js', 'src/ui/closeup.js'],
-    node: ['demos.test.mjs', 'sweep-field.test.mjs', 'field-wasm.test.mjs', 'frames-budget.test.mjs', 'physics-gain-aperture.test.mjs', 'physics-diffraction.test.mjs', 'physics-even-focus.test.mjs', 'physics-stops-masks.test.mjs', 'physics-spot.test.mjs', 'physics-launch.test.mjs'],
+    node: ['demos.test.mjs', 'sweep-field.test.mjs', 'field-wasm.test.mjs', 'field-keys.test.mjs', 'frames-budget.test.mjs', 'physics-gain-aperture.test.mjs', 'physics-diffraction.test.mjs', 'physics-even-focus.test.mjs', 'physics-stops-masks.test.mjs', 'physics-spot.test.mjs', 'physics-launch.test.mjs'],
     browser: ['Physical optics propagation', 'Aberrations and the 2D field', 'The 2D field on the graphics card', 'Diffraction and MTF', 'The field on a screen', 'Interference', 'Close-up: standing waves',
       'Double slits, slit combs and hard-edged masks', 'Polarisation across the field', 'Vector focusing at high NA', 'Coherence and beam quality', 'Higher-order beams and phase masks',
       'The close-up', 'Dipole traps', 'The field in 3D', 'Off-axis apertures, near and far', 'Stops and masks on the field'],

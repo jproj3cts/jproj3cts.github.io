@@ -63,14 +63,16 @@ const evElementKey = ev => { const e = evElement(ev); if (!e || !(e.sweeps || e.
    sweep then wrote the same light as two keys, and half a rendered sweep's fields were kept under keys the page never
    asked for: it worked those steps out again as it played. */
 const keySorted = (k, v) => { if (!v || typeof v !== 'object' || Array.isArray(v) || ArrayBuffer.isView(v)) return v; const o = {}; for (const q of Object.keys(v).sort()) o[q] = v[q]; return o; };
+// (what a run reads of a source, a beam or the bench belongs in here: test/node/field-keys.test.mjs changes each setting in
+// turn and looks for a field that moves while this stays)
 // asked for several times a frame: the beams part once per trace
 let popKeyMemo = { beams: null, cfg: '', key: '' };
 export function popKeyOf(beams, srcs) {
   const ids = new Set(srcs.map(e => e.id));
-  const cfg = accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)]));
+  const cfg = accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.popModel, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)])) + JSON.stringify(project.cavityLock || {});
   if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg) return popKeyMemo.key;
   const key = '[' + cfg + ',' + JSON.stringify(beams.filter(b => ids.has(b.src)).map(b =>
-    [b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3]), keySorted) + ']';
+    [b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3, b.par, b.fo, !!b.fan, b.cutQ, b.gpl, b.ng]), keySorted) + ']';
   popKeyMemo = { beams, cfg, key };
   return key;
 }

@@ -139,7 +139,7 @@ function offerShown() {
     h('div', { class: 'rt-actions' }, ...signInRow(where, () => {})));
 }
 /* ---------- A bench worked on, signed out ----------
-   Once a signed-out visitor has made a bench their own (a few edits, or a minute since the first), one note offers
+   Once a signed-out visitor has made a bench their own (ten edits, or five minutes since the first), one note offers
    a free account for what it gives (exports, part packs, the experimental features), once a session and only
    in a quiet moment (core/nudge.js quietNow), and the bench is kept across the sign-in. Back signed in, it goes to the cloud when their plan saves
    there (Save to cloud's dialog, named already); on the free plan it stays here, and they are told what is theirs. Counted as 'prompt' work.<answer>, and against where the visit came from: the first edit

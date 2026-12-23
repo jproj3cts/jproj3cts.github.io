@@ -2070,6 +2070,8 @@
 /* the note after a file save, signed out, and the share dialog's sign-in row (account.js) */
 .rt-welcome.rt-nudge p { margin: 0 0 0.6rem; color: var(--jek-ink-soft); }
 .rt-welcome.rt-nudge .rt-actions { flex-wrap: wrap; }
+/* the note on a bench worked on, small in the bench's corner: beside two open panels, the parts in the middle stay in sight */
+@media (min-width: 761px) { .rt-app .rt-welcome#workNudge { width: 17.5rem; padding: 0.6rem 0.75rem; font-size: 0.8rem; } #workNudge .rt-actions { justify-content: flex-start; } #workNudge .rt-btn { padding: 0.25rem 0.5rem; font-size: 0.8rem; } }
 dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; margin: 0.6rem 0; }
 /* the university line under a prompt's account offer, and the tour's last step, whose buttons wrap */
 .rt-welcome.rt-nudge p.rt-uni, dialog.rt-dialog p.rt-uni { font-size: 0.8rem; }

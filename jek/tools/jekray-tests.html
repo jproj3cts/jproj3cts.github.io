@@ -17239,6 +17239,31 @@ const TESTS = [
     },
   },
   {
+    name: 'What the bench\u2019s light model does not give is greyed in Scan\u2019s measures, and says which model to choose',
+    why: 'a scan of a diffracted-field measure in Rays read nothing at any step and did not say why. In Rays, Gaussian beam and Diffracted field are greyed with the model to choose, and a press leaves the measure as it was; in Gaussian beams the wavefront\u2019s spread cannot be picked; in the Diffracted field its measures can, the lists following the light as it is changed (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id);
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -40, y: 0, width: 2, rays: 9, gauss: true, w0: 1 }, { type: 'screen', id: 'C', name: 'Cam', x: 50, y: 0, angle: 180, length: 25, sweeps: { y: { min: -2, max: 2, freq: 0.5, phase: 0, wave: 'sine' } } }] });
+      $('btnScan').click(); await wait(200);
+      const tab = t => [...$('scanFam').children].find(b => b.textContent === t), off = t => tab(t).classList.contains('empty'), opt = k => [...$('scanMetric').options].find(o => o.value === k);
+      const rays = off('Gaussian beam') && off('Diffracted field') && !off('Rays') && tab('Diffracted field').title === 'The bench is in Rays: choose Settings \u203a Diffracted field' && !opt('wfRMS').disabled;
+      const was = $('scanMetric').value; tab('Diffracted field').click(); await wait(30);
+      const kept = $('scanMetric').value === was && was && tab('Rays').classList.contains('on');
+      $('btnLightEnv').click(); await wait(200);
+      const gauss = !off('Gaussian beam') && off('Diffracted field') && opt('wfRMS').disabled && opt('wfPV').disabled && !opt('rms').disabled;
+      $('btnLightField').click(); await wait(300);
+      tab('Diffracted field').click(); await wait(30);
+      const field = !off('Diffracted field') && !!opt('fw') && !opt('fw').disabled;
+      $('btnLightRays').click(); await wait(200);
+      const back = tab('Rays').classList.contains('on') && !!$('scanMetric').value && !opt($('scanMetric').value).disabled;
+      $('sweepsClose').click(); await wait(50);
+      const ok = rays && kept && gauss && field && back;
+      if (!ok) console.log('measures of the light', JSON.stringify({ rays, kept, gauss, field, back }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The shortcuts window opens at its top',
     why: 'the browser scrolled it to the first thing that takes the focus, a link at its foot, so it opened at its very end: 1 when it is longer than its window and starts at the top, from the menu and by the ? key',
     want: 1, tol: 0, unit: '',

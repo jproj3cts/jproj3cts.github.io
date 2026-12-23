@@ -12,7 +12,7 @@ import { snapVal } from './pointer.js';
 import { allSweeps, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
-  GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey,
+  GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricWhy,
   metricKind, metricRaw, metricText, metricsFor, monteCarlo, plotGone, optimiseGen, scanGen, scanJob, scanValue, sensitivity, setScanJob
 } from './optimise.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, sweepsPref } from './sweeps-window.js';
@@ -232,18 +232,25 @@ function fillTargets(sel) {
 /* One tab per kind of measurement the chosen element offers; the metric list shows that
    kind only. The tabs remember their choice across openings. */
 function fillMetrics(targetSel, metricSel, famBox) {
-  const el = getEl(targetSel.value);
+  const el = getEl(targetSel.value), was = metricSel.value, mode = lightMode();
   metricSel.replaceChildren();
   famBox.replaceChildren();
+  // the light model changed while this is shown: the lists again, and what follows the metric with them if it had to change
+  famBox._again = () => { if (lightMode() === mode) return; const k = metricSel.value; fillMetrics(targetSel, metricSel, famBox); if (metricSel.value !== k) metricSel.dispatchEvent(new Event('change')); };
   if (!el) return;
   const all = metricsFor(metricKind(el));
   const fams = METRIC_FAMS.filter(([f]) => all.some(m => m.fam === f));
-  if (!fams.some(([f]) => f === famBox.dataset.fam)) famBox.dataset.fam = fams.length ? fams[0][0] : '';
+  // what the light model does not give is greyed, and says why
+  const why = new Map(fams.map(([f]) => { const of = all.filter(m => m.fam === f), w = of.map(m => metricWhy(el, m)); return [f, w.every(x => x) ? w[0] : '']; }));
+  if (!fams.some(([f]) => f === famBox.dataset.fam && !why.get(f))) famBox.dataset.fam = (fams.find(([f]) => !why.get(f)) || fams[0] || [''])[0];
   for (const [f, label] of fams) {
-    famBox.append(h('button', { class: 'rt-tab' + (f === famBox.dataset.fam ? ' on' : ''), type: 'button',
-      onclick: () => { famBox.dataset.fam = f; fillMetrics(targetSel, metricSel, famBox); metricSel.dispatchEvent(new Event('change')); } }, label));
+    const no = why.get(f);
+    famBox.append(h('button', { class: 'rt-tab' + (f === famBox.dataset.fam ? ' on' : '') + (no ? ' empty' : ''), type: 'button', title: no || undefined, 'aria-disabled': no ? 'true' : undefined,
+      onclick: () => { if (no) { toast(no + '.', true); return; } famBox.dataset.fam = f; fillMetrics(targetSel, metricSel, famBox); metricSel.dispatchEvent(new Event('change')); } }, label));
   }
-  for (const m of all) if (m.fam === famBox.dataset.fam) metricSel.append(h('option', { value: m.key }, m.label));
+  for (const m of all) if (m.fam === famBox.dataset.fam) { const no = metricWhy(el, m); metricSel.append(h('option', { value: m.key, disabled: no ? '' : undefined, title: no || undefined }, m.label + (no ? ' (not in this light model)' : ''))); }
+  const left = [...metricSel.options].filter(o => !o.disabled);
+  metricSel.value = left.some(o => o.value === was) ? was : left.length ? left[0].value : '';
 }
 
 /* a new bench, from JEKsuite's New (#new): what was on the bench kept in Earlier versions, unlinked from the cloud */
@@ -395,7 +402,7 @@ export function wireTours() {
     const famBox = document.getElementById('tolFam');
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
     // each swept setting: ticked, and its spread, ± about where it is (blank: its From–To range)
-    SW_SYNC.tol = () => { for (const pm of varsBox.querySelectorAll('.rt-tolpm')) pm._show(); };
+    SW_SYNC.tol = () => { if (famBox._again) famBox._again(); for (const pm of varsBox.querySelectorAll('.rt-tolpm')) pm._show(); };
     SW_GATE.tol = () => designPro('tolerance the bench');
     SW_FILL.tol = () => {
       varsBox.replaceChildren();
@@ -546,6 +553,7 @@ export function wireTours() {
     document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow(termsBox.children.length)); relabel(); });
     SW_GATE.opt = () => designPro('optimise the bench');
     document.getElementById('btnOptimise').addEventListener('click', () => openSweeps('opt'));
+    SW_SYNC.opt = () => { for (const b of termsBox.querySelectorAll('.rt-tabs')) if (b._again) b._again(); };
     SW_FILL.opt = () => {
       varsBox.replaceChildren();
       allSweeps().forEach(([el, path], i) => {
@@ -664,6 +672,7 @@ export function wireTours() {
     // the line follows the setting, by hand or as a sweep plays
     let shown = null, shownAt = null;
     SW_SYNC.scan = () => {
+      if (!scanJob && famBox._again) famBox._again();
       if (scanJob || !shown || STUDIES.scan !== shown) return;
       const el = getEl(shown.id), v = el && getPath(el, shown.path);
       if ((typeof v === 'number' ? v : null) !== shownAt) showScan();

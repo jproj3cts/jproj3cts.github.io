@@ -119,6 +119,16 @@ export const METRIC_FAMS = [['rays', 'Rays'], ['gauss', 'Gaussian beam'], ['fiel
 export const metricsFor = kind => METRICS.filter(m => m.on === kind);
 /* a mirror reads the light arriving at its face as a screen does, so it is measured as one */
 export const metricKind = el => el.type === 'mirror' ? 'screen' : el.type;
+/* what the bench's light model does not give of a measure, whatever the bench is set to, and the model to choose for it
+   ('' when it is read): the field's figures come from the diffracted field, a beam's and a fibre's from a beam, and a
+   wavefront's spread from a fan of rays (engines/screen-stats.js gaussStats) */
+export function metricWhy(el, m) {
+  const mode = lightMode(), choose = to => 'The bench is in ' + LIGHT_NAMES[mode] + ': choose Settings \u203a ' + LIGHT_NAMES[to];
+  if (m.fam === 'field') return mode === 'field' ? '' : choose('field');
+  if (m.fam === 'gauss' || el && (el.type === 'fibre' || el.mmw)) return mode === 'rays' ? choose('gauss') : '';
+  return (m.key === 'wfRMS' || m.key === 'wfPV') && mode !== 'rays' ? choose('rays') : '';
+}
+const LIGHT_NAMES = { rays: 'Rays', gauss: 'Gaussian beams', field: 'Diffracted field' };
 export const metricByKey = key => METRICS.find(m => m.key === key);
 /* the one line under a part's name in its panel: what it reads now, in a few words (ui/panel.js, through hooks:
    the same measures the optimiser takes, so the line and the readouts agree); '' for a part that reads nothing */

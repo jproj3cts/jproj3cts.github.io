@@ -16693,6 +16693,7 @@ const TESTS = [
         b.light = { rays: !envelope, envelope, field: false, scale: 'lin', byPower }; b.view = { cx: 0, cy: 0, scale: 10 }; J.load(b); J.trace(); J.setView({ cx: 0, cy: 0, scale: 10 }); await raf(); await raf();
         // the reddest of a small patch: straight on past the mirror, and up what it reflects
         const r = cv.getBoundingClientRect(), k = cv.width / r.width, at = (x, y) => { const d = cv.getContext('2d').getImageData(Math.round((r.width / 2 + 10 * x - 6) * k), Math.round((r.height / 2 - 10 * y - 6) * k), Math.round(12 * k), Math.round(12 * k)).data; let m = -999; for (let i = 0; i < d.length; i += 4) m = Math.max(m, d[i] - d[i + 2]); return m; };
+        for (let i = 0; i < 60 && !(at(-13, 0.5) > 20); i++) await raf();          // (a page still busy with the check before draws late)
         return [at(-13, 0.5), at(0.5, 13), at(0.5, -13)];
       };
       const out = [];

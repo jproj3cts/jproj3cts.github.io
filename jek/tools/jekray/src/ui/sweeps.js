@@ -358,6 +358,18 @@ export function pause(el, path) {
   if (!playing.size) { scatterAheadStop(); holdEnd(); }
   syncPanel(); updateSweepButtons(); scheduleSave(); requestRender();         // (drawn again: the rays finer once nothing plays)
 }
+/* parts about to be moved by hand (a drag, the arrow keys): the sweeps of what the move changes (paths) are paused, and it
+   says so, or the next step would put the part back on its sweep. Called once the move's Undo step is kept, which has
+   the settings as they were before their sweeps */
+export function sweepsGiveWay(els, paths) {
+  const list = [];
+  for (const el of els) for (const path of paths) if (el.sweeps && el.sweeps[path] && (isPlaying(el, path) || jobHas(sweepJob, el, path))) list.push([el, path]);
+  if (!list.length) return;
+  for (const [el, path] of list) pause(el, path);
+  toast(list.length === 1 ? 'The sweep of ' + list[0][0].name + ': ' + paramLabel(list[0][1]) + ' is paused, as you are moving it. Play it again in the Sweeps panel' : list.length + ' sweeps are paused, as you are moving what they sweep. Play them again in the Sweeps panel');
+}
+/* what a move changes of a part, by kind */
+export const MOVES = { slide: ['x', 'y'], turn: ['angle', 'held.post', 'held.base'], any: ['x', 'y', 'z', 'angle', 'tip', 'roll', 'held.post', 'held.base'] };
 export function pauseAll() {
   if (sweepJob) sweepJob.cancel();
   holdEnd();

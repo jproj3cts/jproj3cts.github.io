@@ -1247,7 +1247,8 @@
   }
   dialog.rt-dialog::backdrop { background: rgba(20,15,10,0.45); }
   dialog.rt-dialog h2 { margin: 0 0 0.75rem; font-size: 1.15rem; }
-  dialog.rt-dialog ol { margin: 0 0 0.75rem; padding-left: 1.25rem; font-size: 0.9375rem; line-height: 1.55; }
+  #zmxDialog { text-align: left; }          /* (steps to read, not a question: as the wide windows are) */
+  dialog.rt-dialog ol { margin: 0 0 0.75rem; padding-left: 1.25rem; text-align: left; font-size: 0.9375rem; line-height: 1.55; }
   dialog.rt-dialog li { margin-bottom: 0.35rem; }
   dialog.rt-dialog textarea {
     width: 100%;

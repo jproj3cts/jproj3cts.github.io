@@ -4332,6 +4332,17 @@ const TESTS = [
 
   { group: 'System, absorption and screens' },
   {
+    name: 'The steps in the .zmx import window start at one edge, each beside its number',
+    why: 'they were centred: \u201c3.\u201d stood far to the left of its words',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => {
+      const D = rigDoc(), dlg = D.getElementById('zmxDialog'); dlg.showModal();
+      const at = [...dlg.querySelectorAll('ol li')].map(li => { const r = D.createRange(); r.selectNodeContents(li); return Math.min(...[...r.getClientRects()].map(q => q.left)) - li.getBoundingClientRect().left; });
+      dlg.close();
+      return at.length === 3 && at.every(x => Math.abs(x) < 1) ? 1 : 0;
+    },
+  },
+  {
     name: 'A screen\u2019s Readout says it is read from the rays with a lamp alone, the Gaussian beams with a laser alone, and both with both',
     why: 'with a lamp alone, whose light is rays in every light model, it named the Gaussian beams',
     want: 1, tol: 0, unit: ' (1 = as described)',

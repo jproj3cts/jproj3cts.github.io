@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { openScreen } from './screen.mjs';
 
-const { OUT, SIZE, PAGE_PATH } = process.env;
+const { OUT, SIZE, PAGE_PATH, TOKEN, FILES } = process.env;
 let screen = null, queue = Promise.resolve();
-const opened = openScreen({ out: OUT, size: SIZE, path: PAGE_PATH || undefined }).then(s => (screen = s));
+const opened = openScreen({ out: OUT, size: SIZE, path: PAGE_PATH || undefined, token: TOKEN || null, files: FILES ? FILES.split('\n') : [] }).then(s => (screen = s));
 opened.catch(() => {});
 
 const num = d => ({ type: 'number', description: d }), str = d => ({ type: 'string', description: d });
@@ -28,7 +28,10 @@ const TOOLS = [
   tool('wait', 'Wait, then see the screen.', { seconds: num('up to 60'), film }, ['seconds']),
   tool('note', 'Write down something that went wrong, surprised you or slowed you down, when it happens. The screen as it is now is kept with it.', {
     kind: { type: 'string', enum: ['broken', 'wrong result', 'confusing', 'looks wrong', 'slow'] }, tried: str('what you were doing'), expected: str('what you expected'), happened: str('what you saw instead'), sure: { type: 'string', enum: ['certain', 'likely', 'maybe my mistake'] } }, ['kind', 'tried', 'expected', 'happened', 'sure']),
-  tool('finish', 'End the visit, with your account of it.', { done: { type: 'string', enum: ['yes', 'partly', 'no'], description: 'whether you built what you came to build' }, result: str('what the bench shows: the numbers you read off it, with units, and where on the screen you read them'), account: str('how it went, in the order it happened') }, ['done', 'result', 'account']),
+  tool('tick', 'For a visit that goes through options one by one: write down one option, once tried.', { option: str('its name as shown, with its menu'), expected: str('what you thought it would do, before choosing it'), happened: str('what it did'), verdict: { type: 'string', enum: ['as expected', 'worked, not what the name said', 'broken', 'greyed with a reason', 'greyed without a reason', 'not tried'] } }, ['option', 'expected', 'happened', 'verdict']),
+  tool('finish', 'End the visit, with your account of it.', {
+    ...Object.fromEntries([['start', 'easy to start'], ['find', 'easy to find things'], ['clear', 'clear what the program was doing'], ['trust', 'you trust the numbers'], ['again', 'you would use it again']].map(([k, d]) => ['score_' + k, { type: 'integer', minimum: 1, maximum: 7, description: `1 to 7: ${d}, as the person you are` }])),
+    why: str('the reasons for the scores that are not 6 or 7'), change: str('the one thing you would change'), keep: str('the one thing you would keep'), done: { type: 'string', enum: ['yes', 'partly', 'no'], description: 'whether you built what you came to build' }, result: str('what the bench shows: the numbers you read off it, with units, and where on the screen you read them'), account: str('how it went, in the order it happened') }, ['done', 'result', 'account', 'score_start', 'score_find', 'score_clear', 'score_trust', 'score_again', 'why', 'change', 'keep']),
 ];
 const text = t => ({ type: 'text', text: t }), image = f => ({ type: 'image', data: readFileSync(f).toString('base64'), mimeType: 'image/png' });
 
@@ -36,6 +39,7 @@ async function call(name, a) {
   await opened;
   if (name === 'zoom') return [image(await screen.zoom(a))];
   if (name === 'note') { const r = await screen.act('look'); screen.say({ ...a, screen: r.step }); return [text('Noted.')]; }
+  if (name === 'tick') { screen.say({ tick: true, ...a }); return [text('Written down.')]; }
   if (name === 'finish') { await screen.act('look'); writeFileSync(join(OUT, 'account.json'), JSON.stringify(a, null, 1)); await screen.close(); return [text('The visit is over. Thank you.')]; }
   const r = await screen.act(name, a), c = [];
   if (r.film) c.push(text(`Nine frames over ${r.film.sec} s, left to right then down:`), image(r.film.f), text('The screen now:'));

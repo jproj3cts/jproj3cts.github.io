@@ -3,14 +3,16 @@
    browser's own dialogs and the pointer are all on the screen, as they are not in a headless page's screenshots.
    What the hands and eyes may use is act(); everything else kept here is evidence for afterwards (sealed/). */
 import { execFile, execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
+import { basename, dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const HERE = dirname(fileURLToPath(import.meta.url)), REPO = resolve(HERE, '../../../../..');
 export const PAGE = '/jek/tools/jekray.html';
 const API_PORT = 8787;                 // where a page on localhost looks for the API (API_BASE, src/io/account.js)
+export const SITE_PORTS = Array.from({ length: 29 }, (_, i) => 8771 + i).filter(p => p !== API_PORT);      // one a visit, each allowed by the local API
+const SITE = resolve(process.env.USERSIM_SITE || REPO);        // the copy of the repository that is served: frozen while a batch runs
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.wasm': 'application/wasm', '.jekray': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const run = (cmd, args, env) => new Promise((res, rej) => execFile(cmd, args, { env: { ...process.env, ...env }, maxBuffer: 1 << 26, encoding: 'buffer' }, (e, out, err) => (e ? rej(new Error(`${cmd}: ${String(err).slice(-300) || e.message}`)) : res(out))));
@@ -24,16 +26,18 @@ const listen = (server, port) => new Promise((res, rej) => { server.once('error'
 /* the repository as a site; the pages Jekyll would build are not there, and say so rather than looking broken */
 async function serveSite() {
   const s = createServer((req, rs) => {
-    const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)), f = join(REPO, p);
-    if (f.startsWith(REPO + sep) && !p.includes('/.git') && existsSync(f) && statSync(f).isFile() && !(extname(f) === '.html' && readFileSync(f, 'utf8').startsWith('---'))) {
+    const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)), f = join(SITE, p);
+    if (f.startsWith(SITE + sep) && !p.includes('/.git') && existsSync(f) && statSync(f).isFile() && !(extname(f) === '.html' && readFileSync(f, 'utf8').startsWith('---'))) {
       rs.writeHead(200, { 'Content-Type': MIME[extname(f)] || 'application/octet-stream' }); createReadStream(f).pipe(rs); return;
     }
     rs.writeHead(404, { 'Content-Type': 'text/html' }); rs.end('<p style="font:16px sans-serif;margin:3em">This page is not part of the test copy. Close this tab or go back.');
   });
-  return { server: s, port: await listen(s, 0) };
+  for (const port of SITE_PORTS.slice().sort(() => Math.random() - 0.5)) { try { return { server: s, port: await listen(s, port) }; } catch { /* another visit has it */ } }
+  throw new Error('no port free for the site');
 }
-/* the API as someone signed out meets it: 401 to who they are, nothing counted, nothing sent anywhere */
+/* the API as someone signed out, when the real one (api.mjs) is not up on this machine meets it: 401 to who they are, nothing counted, nothing sent anywhere */
 async function serveApi() {
+  try { await fetch(`http://localhost:${API_PORT}/v1/me`); return null; } catch { /* nothing there: this one */ }
   const s = createServer((req, rs) => {
     const cors = { 'Access-Control-Allow-Origin': req.headers.origin || '*', 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, If-Match', 'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS' };
     req.resume();
@@ -80,6 +84,12 @@ async function listenIn(profile, note) {
     if (Date.now() - t > 1000) note({ kind: 'held up', ms: Date.now() - t });
   }, 1000);
   return {
+    /* a page opened with someone signed in: their session's cookie first, as the browser keeps it */
+    async openAs(token, url) {
+      await send('Storage.setCookies', { cookies: [{ name: 'jek_session', value: token, url: `http://localhost:${API_PORT}/`, path: '/', httpOnly: true, secure: true, sameSite: 'Lax' }] });
+      const { result } = await send('Target.getTargets'); await send('Target.createTarget', { url });
+      for (const t of result.targetInfos) if (t.type === 'page') await send('Target.closeTarget', { targetId: t.targetId });
+    },
     async storage() {
       const out = {};
       for (const [s, t] of pages) if (t.type === 'page') {
@@ -95,10 +105,11 @@ async function listenIn(profile, note) {
 const KEYS_NO = /(^|\+)(f12)$|ctrl\+shift\+[ijc]$|ctrl\+u$/i;      // the developer tools: not part of using the app
 const BUTTON = { left: 1, middle: 2, right: 3 };
 
-export async function openScreen({ out, size = '1400x900', path = PAGE }) {
+export async function openScreen({ out, size = '1400x900', path = PAGE, token = null, files = [] }) {
   const missing = missingTools(); if (missing.length) throw new Error('missing: ' + missing.join(', ') + ' (apt-get install -y xvfb xdotool openbox ffmpeg)');
   const [W, H] = size.split('x').map(Number), sealed = join(out, 'sealed'), screens = join(out, 'screens'), home = join(sealed, 'home');
   for (const d of [screens, join(home, 'Downloads'), join(sealed, 'profile')]) mkdirSync(d, { recursive: true });
+  for (const f of files) copyFileSync(f, join(home, 'Downloads', basename(f)));
   const kids = [], t0 = Date.now(), at = () => +((Date.now() - t0) / 1000).toFixed(2);
   let step = 0, closed = false;
   const line = (f, o) => appendFileSync(join(sealed, f), JSON.stringify(o) + '\n');
@@ -113,8 +124,9 @@ export async function openScreen({ out, size = '1400x900', path = PAGE }) {
   const profile = join(sealed, 'profile'), url = `http://localhost:${site.port}${path}`;
   start(findChrome(), ['--no-sandbox', '--test-type', '--disable-infobars', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--password-store=basic', '--disable-features=Translate,MediaRouter',
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--proxy-server=direct://', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1',
-    `--user-data-dir=${profile}`, '--remote-debugging-port=0', `--window-size=${W},${H}`, '--window-position=0,0', '--start-maximized', url]);
+    `--user-data-dir=${profile}`, '--remote-debugging-port=0', `--window-size=${W},${H}`, '--window-position=0,0', '--start-maximized', token ? 'about:blank' : url]);
   const ear = await listenIn(profile, note);
+  if (token) await ear.openAs(token, url);
   // the whole visit as a film, for whoever goes through it afterwards (Matroska: it survives being cut short)
   const film = spawn('ffmpeg', ['-loglevel', 'error', '-f', 'x11grab', '-framerate', '10', '-video_size', size, '-i', env.DISPLAY, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '30', '-pix_fmt', 'yuv420p', join(sealed, 'visit.mkv')], { stdio: ['pipe', 'ignore', 'ignore'], env: full });
   note({ kind: 'film starts' });
@@ -177,7 +189,7 @@ export async function openScreen({ out, size = '1400x900', path = PAGE }) {
       note({ kind: 'end' }); ear.close();
       if (film.exitCode === null) { const gone = new Promise(r => film.once('exit', r)); film.stdin.write('q'); await Promise.race([gone, sleep(5000)]); film.kill(); }
       for (const p of kids.reverse()) p.kill();
-      site.server.close(); site.server.closeAllConnections(); api.close(); api.closeAllConnections();
+      site.server.close(); site.server.closeAllConnections(); if (api) { api.close(); api.closeAllConnections(); }
     },
   };
 }

@@ -92,6 +92,11 @@ test('the result: what result is set to, else the last line’s value; print() a
   R = await run(`J.set('Collimator A', 'x', ${x0 + 1}).get('Collimator A', 'x')`, 'py');
   assert.equal(R.result, x0 + 1);
   J.set('Collimator A', 'x', x0);
+  // ending in J.set, which gives the bench back for chaining: nothing to show
+  said.length = 0;
+  R = await run(`J.set('Collimator A', 'x', ${x0})`, 'py');
+  assert.ok(!R.error); assert.equal(R.result, undefined, 'the bench itself is nothing to show');
+  assert.equal(said.at(-1), '', 'what Python’s loading said is cleared as the script starts');
 });
 
 test('an error comes back as a traceback of the script’s own lines', async () => {

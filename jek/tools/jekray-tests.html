@@ -19360,6 +19360,24 @@ const TESTS = [
     },
   },
   {
+    name: 'New in the Scripts window starts in the language of the script on show, and an empty script’s hint is short lines',
+    why: 'New beside a JavaScript script gave Python where Python was the last chosen; the hint was one line of 167 characters, cut at the right',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), L = W.localStorage, K = ['jek-raytracer-scripts', 'jek-raytracer-scripts-lang'], kept = K.map(k => L.getItem(k)), ask = W.prompt;
+      try {
+        W.prompt = () => 'Mine'; D.getElementById('btnScripts').click();
+        const ex = D.querySelector('#scriptDialog [aria-label="Start from an example"]'), which = D.querySelector('#scriptDialog [aria-label="Which script"]'), lang = D.getElementById('scriptLang'), ed = D.getElementById('scriptCode');
+        const pick = (s, v) => { s.value = v; s.dispatchEvent(new W.Event('change', { bubbles: true })); }, of = l => [...ex.querySelectorAll('optgroup')].find(g => g.label === l).querySelector('option').value;
+        pick(ex, of('JavaScript')); const js = which.value; pick(ex, of('Python')); pick(which, js);
+        [...D.querySelectorAll('#scriptDialog button')].find(b => b.textContent === 'New').click();
+        const hint = ed.placeholder.split('\n'), ok = lang.value === 'js' && ed.value === '' && /^JavaScript/.test(hint[0]) && hint.every(l => l.length < 70);
+        if (!ok) console.log('new script', lang.value, JSON.stringify(hint));
+        return ok ? 1 : 0;
+      } finally { W.prompt = ask; const d = D.getElementById('scriptDialog'); if (d && d.open) d.close(); K.forEach((k, i) => (kept[i] === null ? L.removeItem(k) : L.setItem(k, kept[i]))); }
+    },
+  },
+  {
     name: 'The Bench list’s square beside a source follows its colour as one is picked, and as its wavelength changes',
     why: 'it stayed at the old colour until something else drew the list again',
     want: 1, tol: 0, unit: ' (1 = as described)',

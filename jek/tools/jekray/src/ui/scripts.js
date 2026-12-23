@@ -38,7 +38,7 @@ const CALLS = ['load', 'serialize', 'trace', 'select', 'stats', 'detector', 'ccd
 
 export const EXAMPLE_SCRIPTS = [
   ['Read a screen', `// The spot on the first screen: its rms radius, and the share of the sources' light that reaches it.
-// (A screen counts rays, not milliwatts: for mW, read a photodetector there.)
+// (Its power is a count of rays by weight, not milliwatts: the milliwatts are its mw.)
 const screen = J.elements().find(e => e.type === 'screen');
 if (!screen) throw new Error('Put a screen on the bench first.');
 const S = J.stats(screen.name);
@@ -60,7 +60,7 @@ return R;`, 'js'],
   ['Every part', `// Every part on this bench, with its type and place.
 return J.elements();`, 'js'],
   ['Read a screen', `# The spot on the first screen: its rms radius, and the share of the sources' light that reaches it.
-# (A screen counts rays, not milliwatts: for mW, read a photodetector there.)
+# (Its power is a count of rays by weight, not milliwatts: the milliwatts are its mw.)
 screen = next((e for e in J.elements() if e['type'] == 'screen'), None)
 if screen is None:
     raise RuntimeError('Put a screen on the bench first.')
@@ -340,12 +340,13 @@ function loadScripts() {
   } catch (err) { return []; }
 }
 function saveScripts(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (err) { /* not kept: fine */ } }
-// the language a new script starts in: the last one chosen
+// the language a new script starts in with none on show: the last one chosen
 const lastLang = () => { try { return localStorage.getItem(LANG_KEY) === 'py' ? 'py' : 'js'; } catch (err) { return 'js'; } };
 const keepLang = lang => { try { localStorage.setItem(LANG_KEY, lang); } catch (err) { /* not kept: fine */ } };
+// (a line each: the box does not wrap)
 const SCRIPT_HINT = {
-  js: 'JavaScript. J is the bench: J.stats(\'Screen\'), J.set(\'Lens\', \'x\', 120), J.sweep(…). log() writes below; what you return is shown; save(name, data, \'csv\') keeps a file.',
-  py: 'Python. J is the bench: J.stats(\'Screen\'), J.set(\'Lens\', \'x\', 120), J.sweep(…). log() and print() write below; set result to what to show (or end with it); save(name, data, \'csv\') keeps a file.',
+  js: 'JavaScript. J is the bench:\nJ.stats(\'Screen\'), J.set(\'Lens\', \'x\', 120), J.sweep(…).\nlog() writes below; what you return is shown;\nsave(name, data, \'csv\') keeps a file.',
+  py: 'Python. J is the bench:\nJ.stats(\'Screen\'), J.set(\'Lens\', \'x\', 120), J.sweep(…).\nlog() and print() write below;\nset result to what to show (or end with it);\nsave(name, data, \'csv\') keeps a file.',
 };
 
 export function wireScripts() {
@@ -464,7 +465,7 @@ export function wireScripts() {
         h('a', { class: 'rt-link', href: '/jek/docs/jekray/scripting/', target: '_blank', rel: 'noopener' }, 'scripting documentation'), ' lists. Python is fetched the first time a Python script runs (' + (PY_BYTES / 1e6).toFixed(1) + ' MB, once; NumPy ' + (NUMPY_BYTES / 1e6).toFixed(1) + ' MB more, if a script imports it). A script runs in the background on a copy of the bench: Stop ends it at once, and what it changed is applied when it ends, as one step Undo puts back. Scripts are kept in this browser.'),
       gate,
       h('div', { class: 'rt-script-bar' }, pick, langPick,
-        h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => { const n = prompt('A name for the script', 'Script ' + (scripts.length + 1)); if (n) add(n.trim().slice(0, 60) || 'Script', '', lastLang()); } }, 'New'),
+        h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => { const n = prompt('A name for the script', 'Script ' + (scripts.length + 1)); if (n) add(n.trim().slice(0, 60) || 'Script', '', langOf()); } }, 'New'),
         h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => { if (!current()) return; const n = prompt('Rename the script', current().name); if (n) { current().name = n.trim().slice(0, 60) || current().name; saveScripts(scripts); showList(); } } }, 'Rename'),
         h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => { if (!current() || !confirm('Delete “' + current().name + '”?')) return; scripts.splice(cur, 1); cur = Math.max(0, cur - 1); saveScripts(scripts); showList(); } }, 'Delete'),
         exPick),

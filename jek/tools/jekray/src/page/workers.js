@@ -171,7 +171,7 @@ export function fwUnpackRun(R, beams) {
 export const cavByTrace = stepCav;                 // (kept with the sweeps' steps: engines/sweep-store.js)
 function fwCavities(list, trace) {
   const fix = r => { if (r) r.at = cavAtOf(r.H, r.m, r.beta); return r; };
-  const got = list.map(c => [c.k, { eng: c.eng, delta: c.delta, mode: c.mode, trace, res: fix(c.res), others: c.others.map(o => ({ delta: o.delta, res: fix(o.res) })) }]);
+  const got = list.map(c => [c.k, { eng: c.eng, delta: c.delta, mode: c.mode, launch: c.launch, scale: c.scale, trace, res: fix(c.res), others: c.others.map(o => ({ delta: o.delta, launch: o.launch, mode: o.mode, scale: o.scale, res: fix(o.res) })) }]);
   if (trace) { const M = cavByTrace.get(trace) || new Map(); for (const [k, v] of got) M.set(k, v); cavByTrace.set(trace, M); }
   // (one for a trace the bench has moved on from is kept for it, not shown)
   if (trace !== lastTrace) return;

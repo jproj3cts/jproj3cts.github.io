@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 452 changes</p>
+<p class="note">12 October 2026, 455 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,9 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li><b>Cavities in Gaussian beams</b> read their steady state, locked or as built, so a detector behind a locked cavity sees the light it passes; an unpolarised source’s circulating power is no longer halved.</li>
+<li><b>Lasers</b>: a laser cavity’s card gives its own finesse, line width and modes, the same in every light model; Scan and Optimise measure its output and circulating power, in mW; and a gain medium with no source on the bench asks for a seed.</li>
+<li>Broadband light through a <b>fibre grating or filter</b> keeps its right width and power.</li>
 <li>A <b>sweep</b> of a wavelength starts close to its value, or across the filter’s, grating’s or vapour line it is on; the Sweeps table’s columns stay still as you type; and a sweep that cannot keep up with its Hz says the rate it manages.</li>
 <li>A <b>script</b> left running when its window is closed shows on the bench, with Open and Stop.</li>
 <li>A <b>new part</b> added by a click lands clear of the ones already there, and a small fibre part can be dragged when the view is zoomed out.</li>

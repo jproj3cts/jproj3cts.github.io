@@ -282,7 +282,7 @@ export function fwPackCavities(before) {
   const out = [], pr = r => r && { Q: r.Q, H: r.H, m: r.m, beta: r.beta, scan: r.scan, dLock: r.dLock, P0: r.P0, Plock: r.Plock };
   for (const [k, v] of cavSolved) {
     if (v.trace !== lastTrace || (before && before.get(k) === v)) continue;
-    out.push({ k, eng: v.eng, delta: v.delta, mode: v.mode, res: pr(v.res), others: (v.others || []).map(o => ({ delta: o.delta, res: pr(o.res) })) });
+    out.push({ k, eng: v.eng, delta: v.delta, mode: v.mode, launch: v.launch, scale: v.scale, res: pr(v.res), others: (v.others || []).map(o => ({ delta: o.delta, launch: o.launch, mode: o.mode, scale: o.scale, res: pr(o.res) })) });
   }
   return out;
 }

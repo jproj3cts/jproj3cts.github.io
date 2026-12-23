@@ -12,7 +12,7 @@ import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, syncPhases } from
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricWhy, scanBench,
-  metricKind, metricRaw, metricRead, metricText, metricsFor, monteCarloGen, plotGone, optimiseGen, runStudy, scanGen, scanValue, sensitivityGen, studyJob
+  metricRaw, metricRead, metricText, metricsFor, monteCarloGen, plotGone, optimiseGen, runStudy, scanGen, scanValue, sensitivityGen, studyJob
 } from './optimise.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
@@ -322,7 +322,7 @@ function fillMetrics(targetSel, metricSel, famSel) {
   // the light model changed while this is shown: the lists again, and what follows the metric with them if it had to change
   famSel._again = () => { if (lightMode() === mode) return; const k = metricSel.value; fillMetrics(targetSel, metricSel, famSel); if (metricSel.value !== k) metricSel.dispatchEvent(new Event('change')); };
   if (!el) { for (const s of [famSel, metricSel]) s.append(h('option', { value: '', disabled: '', selected: '' }, 'none')); return; }
-  const all = metricsFor(metricKind(el));
+  const all = metricsFor(el);
   const fams = METRIC_FAMS.filter(([f]) => all.some(m => m.fam === f));
   const option = (value, label, no) => h('option', { value, disabled: no ? '' : undefined, title: no || undefined }, label + (no ? ' (' + no.replace(/^.*: choose /, 'choose ') + ')' : ''));
   const why = new Map(fams.map(([f]) => { const w = all.filter(m => m.fam === f).map(m => metricWhy(el, m)); return [f, w.every(x => x) ? w[0] : '']; }));
@@ -815,11 +815,13 @@ export function wireTours() {
       // (and the steps that read nothing because the light on its way there fell below the power floor)
       const low = pts.filter(q => q.under), lowSays = low.length ? ' ' + (low.length > 1 ? 'Between ' + scanValue(low[0].v, pts) + ' and ' + scanValue(low[low.length - 1].v, pts) + ', at ' + low.length + ' steps, its light is' : 'At ' + scanValue(low[0].v, pts) + ' its light is') +
         ' below the power floor (' + low[0].under + '% of its source) and is not followed: Settings \u203a Bench settings\u2026 \u203a Power floor.' : '';
+      // (and by way of a cavity, the steps whose reading leaves out light still going round it)
+      const left = pts.filter(q => q.left).length, leftSays = left ? ' At ' + left + (left > 1 ? ' steps' : ' step') + ' light still going round a cavity when the power floor or the interaction limit stopped the trace is left out.' : '';
       if (!good.length) { result.textContent = old + (cut ? did : '') + 'Nothing read there at any step.' + no + lowSays; return; }
       const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
       const at = v => scanValue(v, pts);
       result.textContent = old + did + S.metric + ' on ' + S.target + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
-        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' + readSaid(S) + no + lowSays +
+        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' + readSaid(S) + no + lowSays + leftSays +
         (now === null ? '' : Math.min(...range) <= now && now <= Math.max(...range) ? ' The dashed line is where it is set now.' : ' It is set at ' + at(now) + ' now, off this plot.');
     };
     // the bench changed since, by anything but the setting scanned (undone, it is the scan's again)

@@ -122,6 +122,7 @@
   "ui/sweep-audit.js",
   "ui/steer.js",
   "engines/fibre-face.js",
+  "engines/gauss-cavity.js",
   "engines/fibre.js",
   "engines/pic.js",
   "engines/elec.js",

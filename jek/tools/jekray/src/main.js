@@ -122,6 +122,7 @@ import './ui/sweeps.js';
 import './ui/sweep-audit.js';
 import './ui/steer.js';
 import './engines/fibre-face.js';
+import './engines/gauss-cavity.js';
 import './engines/fibre.js';
 import './engines/pic.js';
 import './engines/elec.js';

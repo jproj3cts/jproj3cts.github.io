@@ -1,6 +1,5 @@
 import { TEST_MODE, clamp } from '../core/constants.js';
 import { fmtHz, fmtLen, fmtW } from '../core/format.js';
-import { cavLine } from '../core/beams-hom.js';
 import { allParts, deg, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
 import { allSources, getEl, holderOf, lightMode, lightOf, setLightMode } from '../state/elements.js';
 import { curBench } from '../state/tabs.js';
@@ -18,7 +17,7 @@ import {
   zoomRange
 } from './plots.js';
 import { popRadii, popStats, qdht } from '../engines/field.js';
-import { cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
+import { cavCold, cavHolds, cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
 import { interp2, popStats2 } from '../engines/field2d.js';
 import { popRunGen } from '../engines/beam-tree.js';
 import { changed, partsListMenu } from './actions.js';
@@ -74,7 +73,7 @@ function cavGainRows(c) {
     ['Saturated gain', L.G.map((q, i) => '\u00d7' + (+L.Gsat[i].toPrecision(4)) + ' a pass in ' + q.e.name + ' (small-signal \u00d7' + (+q.g0.toPrecision(4)) + ', mode ' + fmtLen(q.w) + ')').join('; ')],
     ['Threshold', '\u00d7' + (+L.need.toPrecision(4)) + ' a pass: ' + (+(Math.log(g.g0) / Math.log(L.need)).toPrecision(3)) + '\u00d7 above it']];
   for (const o of L.outs) rows.push(['Output through ' + o.e.name, fmtW(o.P) + ' (T ' + (+(100 * o.T).toPrecision(3)) + '%)']);
-  if (L.best) rows.push(['Best output coupler', 'R ' + (+(100 * L.best.R).toPrecision(3)) + '% on ' + L.best.e.name + ' gives ' + fmtW(L.best.P)]);
+  if (L.best) rows.push(['Best output coupler', L.best.least ? 'as little transmission on ' + L.best.e.name + ' as you can: up to ' + fmtW(+L.best.P.toPrecision(3)) : 'R ' + (+(100 * L.best.R).toPrecision(3)) + '% on ' + L.best.e.name + ' gives ' + fmtW(L.best.P)]);
   return rows;
 }
 /* Why a cavity has no steady state, where a run has been and found none: null while it is still to be worked out */
@@ -82,6 +81,10 @@ const CAV_NONE = {
   many: 'not worked out: the light here splits into more beams than the field follows, and this loop\u2019s are past them. Fewer wavelengths, or a higher minimum power, may bring it in',
   faint: 'none: too little light gets into the loop to build one up',
 };
+/* the steady state a card shows: of a cavity that lases, without its gain. What the seed builds up in the gain held a hair
+   below threshold says nothing of the laser, whose own light is the Laser row's; the cavity's lines and modes are still its own */
+const lasing = c => { const L = c.gained !== 1 ? laserState(c) : null; return !!(L && L.above); };
+const cavShown = (c, S) => (lasing(c) ? cavCold(S, c.gained) : S);
 const cavNoneOf = (id, S) => { if (S && !S.res) return 'faint'; const N = S ? null : cavNone.get(id); return N && N.trace === lastTrace ? N.why : null; };
 function cavityCard(c) {
   const box = h('div', { class: 'rt-cavity' });
@@ -100,18 +103,21 @@ function cavityCard(c) {
   const refresh = () => {
     let S = cavSolved.get(c.id);
     if (S && S.trace !== lastTrace) S = null;
+    const laser = lasing(c), bare = c.gained !== 1 ? ', without the gain' : '';
+    S = cavShown(c, S);
     const P = S && S.res;
     const none = cavNoneOf(c.id, S);
     if (!P && !none) cavityLater();
     const rows = [
       ['Free spectral range', fmtHz(c.fsr)],
       ['Round-trip optical path', fmtLen(c.Lopt)],
-      ['Finesse', c.finesse ? String(+c.finesse.toPrecision(4)) : '\u2014'.replace('\u2014', 'n/a')],
-      ['Linewidth (FWHM)', c.linewidth ? fmtHz(c.linewidth) : 'n/a'],
-      ['Round-trip power kept', c.rho !== null ? (100 * c.rho * c.rho).toPrecision(5) + '%' : 'n/a'],
+      ['Finesse' + bare, c.finesse ? String(+c.finesse.toPrecision(4)) : '\u2014'.replace('\u2014', 'n/a')],
+      ['Linewidth (FWHM)' + bare, c.linewidth ? fmtHz(c.linewidth) : 'n/a'],
+      ['Round-trip power kept' + bare, c.rho0 !== null ? (100 * c.rho0 * c.rho0).toPrecision(5) + '%' : 'n/a'],
+      ...(bare && !laser && c.rho !== null ? [['Round-trip power kept, with it', (100 * c.rho * c.rho).toPrecision(5) + '%']] : []),
       ...cavGainRows(c),
       ['Input coupler lets in', c.Tin !== null ? (100 * c.Tin).toPrecision(3) + '%' : 'n/a'],
-      ['Build-up on resonance', c.buildup !== null ? String(+c.buildup.toPrecision(4)) + '\u00d7' : 'n/a'],
+      ['Build-up on resonance' + bare, c.buildup !== null ? String(+c.buildup.toPrecision(4)) + '\u00d7' : 'n/a'],
       ['Stability', c.stability.x === c.stability.y && Math.abs(c.stability.hx - c.stability.hy) < 1e-9 ? c.stability.x + ', m = ' + (+c.stability.hx.toFixed(4))
         : c.stability.turned ? c.stability.x + ' along one axis (m = ' + (+c.stability.hx.toFixed(4)) + '), ' + c.stability.y + ' along the other (m = ' + (+c.stability.hy.toFixed(4)) + '); its axes turned out of the plane'
         : c.stability.x + ' in the plane, ' + c.stability.y + ' out of it'],
@@ -142,16 +148,13 @@ function cavityCard(c) {
       }
     }
     if (P) {
-      const scale = S.eng === '2d' ? 1 : (() => { const J = c.segs[0].J; return J.reduce((a, v) => a + v * v, 0); })();
       const off = -P.dLock * c.fsr / (2 * Math.PI), src = getEl(c.segs[0].src);
-      // every mode of a beam of M^2 above 1, and over the laser's line when it has one
-      const all = [S, ...(S.others || [])], line = r => cavLine(r.res, c.Lg || c.Lopt, src);
-      const circ0 = all.reduce((a, r) => a + r.res.at(r.delta).P, 0) * scale;
-      const circ = all.reduce((a, r) => { const l = line(r); return a + (l ? l.avg(r.delta) : r.res.at(r.delta).P); }, 0) * scale;
-      rows.push(['Circulating (\u00d7 the source)', String(+circ.toPrecision(4)) + (S.mode === 'lock' ? ', locked' : ', as built') + (circ !== circ0 ? ', over the laser\u2019s line' : '')]);
-      if (circ !== circ0) rows.push(['At the line\u2019s centre', String(+circ0.toPrecision(4))]);
-      if (all.length > 1) rows.push(['Beam modes summed (M\u00b2)', String(all.length)]);
-      rows.push(['Built up from what gets in', String(+(P.at(S.delta).P / (P.beta * P.beta)).toPrecision(4)) + '\u00d7']);
+      // both halves of unpolarised light, every mode of a beam of M^2 above 1, and over the laser's line when it has one
+      const Hd = cavHolds(S, c.Lg || c.Lopt, src), circ0 = Hd.centre, circ = Hd.circ;
+      if (!laser) rows.push(['Circulating (\u00d7 the source)', String(+circ.toPrecision(4)) + (S.mode === 'lock' ? ', locked' : ', as built') + (circ !== circ0 ? ', over the laser\u2019s line' : '')]);
+      if (!laser && circ !== circ0) rows.push(['At the line\u2019s centre', String(+circ0.toPrecision(4))]);
+      if (Hd.modes > 1) rows.push(['Beam modes summed (M\u00b2)', String(Hd.modes)]);
+      rows.push(['Built up from what gets in' + (laser ? bare : ''), String(+Hd.gain.toPrecision(4)) + '\u00d7']);
       rows.push(['As built, off resonance by', fmtHz(Math.abs(off))]);
     } else rows.push(['Steady state', none ? CAV_NONE[none] : 'working it out\u2026']);
     const s2 = JSON.stringify(rows);
@@ -160,8 +163,8 @@ function cavityCard(c) {
     // its own modes, from the round trip: once per solve
     if (P && modesFor !== P) {
       modesFor = P;
-      const ms = cavModes(P, c.fsr, 6);
-      modesBox.replaceChildren(h('h4', null, 'Modes of the cavity'));
+      const ms = cavModes(cavCold(cavSolved.get(c.id), c.gained).res, c.fsr, 6);
+      modesBox.replaceChildren(h('h4', null, 'Modes of the cavity' + bare));
       if (!ms.length) modesBox.append(h('p', { class: 'note' }, 'None settled yet.'));
       for (const md of ms) {
         const th = h('canvas');
@@ -203,7 +206,7 @@ function drawCavityScan(cv, c, pseudo) {
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, hgt);
   cv._full = null; cv._csv = null;
   updateSyncButtons();
-  const S0 = cavSolved.get(c.id), S = S0 && S0.trace === lastTrace ? S0 : null, P = S && S.res;
+  const S0 = cavSolved.get(c.id), S = S0 && S0.trace === lastTrace ? cavShown(c, S0) : null, P = S && S.res;
   g.fillStyle = getCss('--jek-ink-soft'); g.font = axisFont();
   if (!P) { g.fillText(cavNoneOf(c.id, S) ? 'no steady state to scan' : 'working out the steady state…', 4, 14); return; }
   const Z = plotZoom(pseudo, 'scan');
@@ -217,9 +220,7 @@ function drawCavityScan(cv, c, pseudo) {
   const n = Math.max(400, Math.round(A.w * 2));
   // every mode of a beam of M^2 above 1 adds its power; a laser with a line of its own
   // builds up the average over it (solid), the line's centre alone shown faint
-  const all = [S, ...(S.others || [])], src = getEl(c.segs[0].src);
-  const lines = all.map(r => cavLine(r.res, c.Lg || c.Lopt, src));
-  const pk = all.reduce((a, r) => a + r.res.Plock, 0);
+  const Hd = cavHolds(S, c.Lg || c.Lopt, getEl(c.segs[0].src)), pk = Hd.locked;
   const curve = (fn, style, lw) => {
     g.strokeStyle = style; g.lineWidth = lw; g.beginPath();
     for (let i = 0; i <= n; i++) {
@@ -230,16 +231,15 @@ function drawCavityScan(cv, c, pseudo) {
     g.stroke();
   };
   g.save(); g.beginPath(); g.rect(A.l, A.t - 2, A.w + 2, A.h + 4); g.clip();
-  const centre = d => all.reduce((a, r) => a + r.res.at(d).P, 0);
-  const avgd = d => all.reduce((a, r, k) => a + (lines[k] ? lines[k].avg(d) : r.res.at(d).P), 0);
-  plotCsv(cv, 'cavity scan', ['detuning_Hz', 'circulating_of_peak', ...(lines.some(Boolean) ? ['over_the_line'] : [])], () => {
+  const centre = Hd.centreAt, avgd = Hd.lineAt;
+  plotCsv(cv, 'cavity scan', ['detuning_Hz', 'circulating_of_peak', ...(Hd.broad ? ['over_the_line'] : [])], () => {
     const r = [];
-    for (let i = 0; i <= 1000; i++) { const f = -0.5 + i / 1000, d = -2 * Math.PI * f; r.push([f * c.fsr, centre(d) / pk, ...(lines.some(Boolean) ? [avgd(d) / pk] : [])]); }
+    for (let i = 0; i <= 1000; i++) { const f = -0.5 + i / 1000, d = -2 * Math.PI * f; r.push([f * c.fsr, centre(d) / pk, ...(Hd.broad ? [avgd(d) / pk] : [])]); }
     return r;
   });
-  if (lines.some(Boolean)) {
+  if (Hd.broad) {
     curve(centre, 'rgba(90,180,200,0.35)', 1);
-    curve(d => all.reduce((a, r, k) => a + (lines[k] ? lines[k].avg(d) : r.res.at(d).P), 0), getCss('--jek-cyan'), 1.6);
+    curve(avgd, getCss('--jek-cyan'), 1.6);
   } else curve(centre, getCss('--jek-cyan'), 1.3);
   // where the laser is as built (0) and where the lock puts it
   const mark = (f, dash) => { const X = A.l + (f - xa) / (xb - xa) * A.w; g.strokeStyle = inkA(0.35); g.setLineDash(dash); g.beginPath(); g.moveTo(X, A.t); g.lineTo(X, A.t + A.h); g.stroke(); g.setLineDash([]); };

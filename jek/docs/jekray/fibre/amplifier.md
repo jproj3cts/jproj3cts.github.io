@@ -41,7 +41,7 @@ $$
 P_\text{ASE} = n_\text{sp}\,h\nu\,(G - 1)\,B, \qquad n_\text{sp} = \max\!\left(1, \tfrac{\mathrm{NF}}{2}\right),
 $$
 
-with NF the noise figure as a ratio. It is followed in 25 slices across 1.6 times the band, each its own broadband light, so a filter after it takes its share. It reaches photodiodes as broadband light and adds its beat noise to theirs (see [Fibre photodetector: noise](/jek/docs/jekray/fibre/photodetector/#noise)).
+with NF the noise figure as a ratio. It is followed in 25 slices across 1.6 times the band (narrower ones over the band of a filter or grating in the network), each its own broadband light, so a filter after it takes its share. It reaches photodiodes as broadband light and adds its beat noise to theirs (see [Fibre photodetector: noise](/jek/docs/jekray/fibre/photodetector/#noise)).
 
 ### Forward and back
 

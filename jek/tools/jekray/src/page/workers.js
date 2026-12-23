@@ -260,6 +260,8 @@ function readNow() {
 /* a trace of the bench as it stood when the worker was sent it: drawn and read until the next */
 function takeBehind(job, out) {
   TW.n++;
+  // (the bench traced here, or its kept step taken up, since it was sent: the light on show is the later)
+  if (lastTraceKey !== null && (lastTraceKey === traceKeyNow() || TW.of > job.t0 && !TW.proj)) return;
   // (a part put on or taken off meanwhile, an Undo: the light is not this bench's, and its own is on the way)
   if (!out.T || !job.was || job.was.length !== project.elements.length || job.was.some(([e], i) => project.elements[i] !== e)) return;
   TW.sound = traceBehind(out.rest, out.T, out.ms, out.V, job.was, sound => { if (sound) readNow(); });

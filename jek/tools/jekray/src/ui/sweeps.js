@@ -2,7 +2,7 @@ import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, project, selectedId } from '../state/project.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
-import { keepTraceFrom, lastTrace, lastTraceMs, setLastTraceKey, traceScene, traceStoreCan } from '../engines/trace.js';
+import { keepTraceFrom, lastTrace, lastTraceMs, setLastTraceKey, traceAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
 import { lightMs } from '../engines/screen-stats.js';
 import {
   STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepKeep, stepKeyOf, stepMaps, stepDelete,
@@ -774,6 +774,8 @@ function renderSweepFrames(list, onDone) {
     for (let i = 0; i < n && all; i++) {
       if (!TEST_MODE && performance.now() > tEnd) { all = false; break; }
       list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, period)));
+      // (nor is one step traced here where a trace is slow and the step's is not kept: the workers trace them, tracesAhead)
+      if (lightMs() > TRACE_SHARE_MS && traceStoreCan() && !closeupOnShow() && !SW.failed && !traceAtHand()) { all = false; break; }
       traceScene();
       const srcs = popSources();
       // (the bench's field, and in 3D its volume: a step with only one of them would be worked out live as it played)

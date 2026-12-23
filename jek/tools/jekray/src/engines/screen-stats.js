@@ -5,7 +5,7 @@ import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { getEl, lightMode } from '../state/elements.js';
 import { gaussScreen } from './fibre-face.js';
-import { lastTrace, lastTraceMs, traceIsBench, traceStoreOn } from './trace.js';
+import { lastTrace, lastTraceMs, loadGen, traceIsBench, traceStoreOn } from './trace.js';
 import { pctOfSources, statsCache } from './pd-cavity.js';
 
 
@@ -28,18 +28,23 @@ export function binnedField(el) {
    again reads them and works nothing out: only what was read of the bench the trace is of (traceIsBench). The workers
    that trace for the page send them with the trace (figsFor). figMs: the time they took, which a drag or a sweep
    weighs with the trace's own (page/workers.js). */
+let figMsOf = { gen: -1, ms: 0 };         // (the last trace's that was read, and the bench it was of: lightMs)
 function screenFigKept(cache, name, key, work) {
   if (cache.has(key)) return cache.get(key);
   const T = lastTrace;
   if (T.figs && T.figs.has(name)) return T.figs.get(name);
   const t0 = performance.now(), out = work(), ms = performance.now() - t0;
-  if (name[0] === 'S') T.figMs = (T.figMs || 0) + ms;
+  if (name[0] === 'S') { T.figMs = (T.figMs || 0) + ms; figMsOf = { gen: loadGen, ms: T.figMs }; }
   if (traceStoreOn() && traceIsBench()) (T.figs || (T.figs = new Map())).set(name, out);
   else cache.set(key, out);
   return out;
 }
 /* how long the bench's light takes, traced and read at its screens (ms): what is weighed for whether a worker does it */
-export const lightMs = () => lastTraceMs + (lastTrace.figMs || 0);
+// (a trace not read yet is taken to be as slow to read as the one before it, on the same bench)
+export function lightMs() {
+  if (lastTrace.figMs !== undefined) figMsOf = { gen: loadGen, ms: lastTrace.figMs };
+  return lastTraceMs + (figMsOf.gen === loadGen ? figMsOf.ms : 0);
+}
 /* the figures of the screens asked for (ids), worked out in a worker for the trace it has just made, to go with it */
 export function figsFor(ids) {
   const T = lastTrace;

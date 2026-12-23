@@ -12855,11 +12855,11 @@ const TESTS = [
     name: 'With Boxes switched on, the Photonic palette is still experimental and network parts outside a box stay on the table',
     why: 'Boxes change nothing outside a box: chip parts are offered only with their own switch, and a fibre component not in a box has no floor under it.',
     want: 1, tol: 0, unit: '',
-    run: J => {
+    run: async J => {
       J.experimental(true, { boxes: true, pic: false });
       const pic = J.exp('pic');
       J.load({ format: 'jekray', version: 1, name: 'Boxes', elements: [{ type: 'fcomp', kind: 'laser', id: 'Seed', name: 'Seed', x: 0, y: 0, angle: 0 }], fibres: [] });
-      J.view3d.set(true);
+      await J.view3d.set(true);
       const none = J.view3d.boxObjects().length, frames = J.boxes.frames().length;
       J.view3d.set(false); J.experimental(false);
       return !pic && none === 0 && frames === 0 ? 1 : 0;
@@ -20080,6 +20080,50 @@ const TESTS = [
   },
   { group: 'Smoothness' },
   {
+    name: 'The first 3D view is got ready while the 2D bench goes on working, and going back or to another tab leaves nothing behind',
+    why: 'a page opened afresh in a frame of its own, 3D asked for: before the click is over a note over the button says so, and the bench is still the 2D one; a part moved then is drawn; 2D clicked, the note is gone and the view does not come up later, nor its help or bar; asked for again and another tab gone to, the same there, and back on the first tab the view opens; the page’s longest wait between two frames on the way is under 400 ms where the shaders take seconds (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:0;top:0;width:900px;height:600px;border:0;opacity:0;pointer-events:none';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '#test';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 1200 && !(W.JEKray && W.JEKray.load && W.JEKray.view3d); i++) await wait(25);
+        const J = W.JEKray, D = W.document, V = J.view3d, out = {};
+        J.load(bench('open 3D', [
+          { type: 'source', name: 'Laser', x: 0, y: 0, angle: 0, gauss: true, w0: 0.5, z0: 0, wavelength: 633, rays: 1 },
+          { type: 'lens', name: 'Lens', x: 40, y: 0, diameter: 25.4, surfaces: [{ R: 50 }, { R: -50 }], gaps: [5], materials: [{ glass: 'N-BK7' }] },
+          { type: 'screen', name: 'Screen', x: 100, y: 0, angle: 180, length: 20 }], { benches: [{ id: 'b1', name: 'One' }, { id: 'b2', name: 'Two' }], tab: 'b1' }));
+        await wait(300);
+        const [b2, b3] = [...D.querySelectorAll('.rt-v3dswitch:not(.rt-lightswitch) button')], cv3 = D.querySelector('canvas.rt-v3d'), note = D.querySelector('.rt-v3dopen');
+        // (nothing of the 3D view on the page, and the 2D bench drawn)
+        const flat = () => !V.on() && cv3.hidden && note.hidden && D.querySelector('.rt-v3dhint').hidden && D.getElementById('btn3dFly').hidden && b2.classList.contains('on') && !D.getElementById('stage').classList.contains('v3d');
+        const pic = () => D.getElementById('bench').toDataURL(), view = () => JSON.stringify(J.setView({}));
+        let last = performance.now(), gap = 0, run = true;
+        const tick = () => { const q = performance.now(); gap = Math.max(gap, q - last); last = q; if (run) W.requestAnimationFrame(tick); }; W.requestAnimationFrame(tick);
+        const v0 = view(), p0 = pic();
+        b3.click();
+        out.note = !note.hidden && V.opening() && !V.on() && cv3.hidden;
+        J.set('Lens', { x: 45 }); await wait(120); out.works = V.on() || pic() !== p0;
+        b2.click(); out.back = flat();
+        await wait(2500); out.stays = flat() && view() === v0;
+        b3.click(); await wait(60);
+        const tabs = [...D.querySelectorAll('.rt-benchtabs [role="tab"], .rt-benchtabs button')].filter(b => /Two|One/.test(b.textContent)), tab = n => tabs.find(b => b.textContent.includes(n)) || [...D.querySelectorAll('.rt-benchtabs button')].find(b => b.textContent.includes(n));
+        tab('Two').click(); await wait(200); out.other = flat() && J.project().tab === 'b2';
+        await wait(1500); out.otherStays = flat();
+        gap = 0; tab('One').click();
+        for (let i = 0; i < 1200 && !V.on(); i++) await wait(25);
+        run = false; await wait(100);
+        out.opens = V.on() && !cv3.hidden && note.hidden && V.stats().parts === 3; out.gap = Math.round(gap);
+        const ok = out.note && out.works && out.back && out.stays && out.other && out.otherStays && out.opens && gap < 400;
+        if (!ok) console.warn('open 3D', JSON.stringify(out));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'A change of theme shows its colours and its name at once, the parts’ symbols following',
     why: 'a page opened afresh in a frame of its own, the other theme chosen: before the click is over the page’s colours, the bench’s and the menu’s tick are the new theme’s, while the bar’s symbols still wait to be made on it, the old ones in their place; a little later all of them are new (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -20232,7 +20276,7 @@ const TESTS = [
         for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.view3d); i++) await wait(100);
         const J = W.JEKray, V = J.view3d;
         J.load(bench); await wait(1500);
-        V.set(true); await wait(1500);
+        await V.set(true); await wait(1500);
         J.sweepPlay('Rod', 'trapTilt');
         // rendered, the particle's steps solved, and playing: then a cycle (2 s) and a little more, each step seen once
         for (let i = 0; i < 1800 && (!J.renderedSteps || J.renderedSteps() < 0 || J.activity().bench || J.activity().scat || J.sweepHold().holding); i++) await wait(100);

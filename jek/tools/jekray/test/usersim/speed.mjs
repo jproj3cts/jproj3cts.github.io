@@ -53,7 +53,7 @@ export async function runScene(name, o = {}) {
     const MOVES = { 'drag a part': 'parts', 'drag in field': 'parts', 'type a value': 'parts', 'to field': 'light', 'to rays': 'light', 'to Gaussian': 'light', pan: 'view', '3D orbit': 'view' };
     const time = async (what, go) => {
       await rest(); const was = MOVES[what] && await state(); const a = await ask('return performance.now()'); let z;
-      try { await go(); z = await ask('return performance.now()'); await sleep(120); await rest(); } catch (e) { errs.push(what + ': ' + e.message.split('\n')[0]); return; }
+      try { await go(); z = await ask('return performance.now()'); await rest(); } catch (e) { errs.push(what + ': ' + e.message.split('\n')[0]); return; }
       if (was && (await state())[MOVES[what]] === was[MOVES[what]]) errs.push(what + ': changed nothing');
       if (process.env.SPEED_SHOTS) await s.act('look');
       rows[what] = await ask(`const S=__sp,a=${a},z=${z},f=S.fr.filter(t=>t>=a&&t<=z+200),g=[a,...f].map((t,i,q)=>(q[i+1]??Math.max(t,z+200))-t),l=S.lt.filter(e=>e[0]>=a),v=S.ev.filter(e=>e[0]>=a).map(e=>e[1]),e=l.at(-1),st=${still};

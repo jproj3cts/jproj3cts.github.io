@@ -1,8 +1,6 @@
 import { BEAM_Z, EMBED, IN_WORKER, DESIGNER, LOCKED, TEST_MODE, clamp, cloud } from '../core/constants.js';
-import { makeAssembly } from './assembly.js';
 import { designInFilm } from '../io/film-coats.js';
-import { newOpticDesign, newRfdDesign, openDesign, opticShow } from '../io/designs.js';
-import { asmOfSelection } from '../core/assembly.js';
+import { designParts, newOpticDesign, newRfdDesign, opticShow } from '../io/designs.js';
 import { V, normMat, project, selectOne, setFuture, setHistory, typeLabel } from '../state/project.js';
 import { getEl, lightMode, selected } from '../state/elements.js';
 import { newBenchSettings } from '../state/slim.js';
@@ -370,8 +368,7 @@ export function wireTours() {
     const list = selection().filter(e => e.type !== 'source' && e.type !== 'screen' && e.type !== 'detector');
     if (!list.length) { toast(rf ? 'Select the RF lenses and mirrors to design as a system first (their horns follow)' : 'Select the lenses and stops to design first', true); return; }
     if (rf && !list.every(e => e.mmw)) { toast('Not an RF system: every part selected must be an RF part', true); return; }
-    const a = asmOfSelection(list) || makeAssembly(list);
-    if (a) openDesign(a, rf ? {} : { optical: true });
+    designParts(list, rf ? {} : { optical: true });
   };
   document.getElementById('btnLensOfSel').addEventListener('click', () => ofSelection(false));
   document.getElementById('btnRfOfSel').addEventListener('click', () => ofSelection(true));

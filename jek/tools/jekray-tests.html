@@ -14413,6 +14413,38 @@ const TESTS = [
     },
   },
   {
+    name: 'A lens opened in the Optics designer, only to look, leaves the bench as it was',
+    why: 'with the designer in its own tab: the lens is handed over as an assembly of one while the bench keeps its parts, their order and nothing to undo; the same design sent back changes nothing; a first radius of 60 makes the lens a linked assembly in its own place in the list, and one Undo gives the loose lens back; the same design sent to a linked assembly changes nothing either (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wasOpen = W.open, opened = [];
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', name: 'Lens', x: 5, y: 3, angle: 90, diameter: 25, surfaces: [{ R: 80 }, { R: -80 }], gaps: [5], materials: [{ glass: 'N-BK7' }] }, { type: 'mirror', name: 'Mirror', x: 100, y: 0, angle: 45, length: 25 }] });
+      const bench = () => { const P = J.serialize(); return JSON.stringify([P.elements, P.assemblies || []]); };
+      try {
+        J.opticTabs(true);
+        W.open = (url, name) => { opened.push([url, name]); return { focus() {} }; };
+        const before = bench(), undo = D.getElementById('btnUndo'), undoWas = undo.disabled + undo.title;
+        J.select('Lens'); D.getElementById('btnLensOfSel').click();
+        let hand = null; try { hand = JSON.parse(W.localStorage.getItem('jek-optic-handoff')); W.localStorage.removeItem('jek-optic-handoff'); } catch (err) { /* none */ }
+        const handed = opened.length === 1 && hand && hand.content.elements.length === 1 && hand.content.assemblies.length === 1 && hand.content.uid === hand.src.uid && bench() === before;
+        if (!hand) return 0;
+        J.followDesign({ kind: 'design', uid: hand.content.uid, content: JSON.parse(JSON.stringify(hand.content)) });
+        const same = bench() === before && undo.disabled + undo.title === undoWas;
+        const G = JSON.parse(JSON.stringify(hand.content)); G.elements[0].surfaces[0].R = 60;
+        J.followDesign({ kind: 'design', uid: hand.content.uid, content: G });
+        const P = J.serialize(), A = (P.assemblies || [])[0], L = P.elements[0];
+        const made = !!A && A.src.uid === hand.content.uid && L.name === 'Lens' && L.group === A.id && L.surfaces[0].R === 60 && Math.abs(L.x - 5) < 1e-6 && Math.abs(L.y - 3) < 1e-6 && Math.abs(L.angle - 90) < 1e-6;
+        const linked = bench();
+        J.followDesign({ kind: 'design', uid: hand.content.uid, content: JSON.parse(JSON.stringify(G)) });
+        const still = bench() === linked;
+        J.undo();
+        const back = bench() === before;
+        if (!(handed && same && made && still && back)) console.log('optic look', JSON.stringify({ handed, same, made, still, back, opened, P }));
+        return handed && same && made && still && back ? 1 : 0;
+      } finally { W.open = wasOpen; J.opticTabs(false); J.closeLensDesign(); }
+    },
+  },
+  {
     name: 'The page as the Optics designer (?optic): a new design, the bar in its head, a .optic file',
     why: 'jekray.html?optic in a frame of its own: its title, the design open with no bench to go back to, Save, File and Use on a bench in its head, the bench’s exports out of File, New design and Open a .optic file there, and the file it keeps a design (format jekoptic with a uid) (1 when all hold)',
     want: 1, tol: 0, unit: '',

@@ -26,7 +26,7 @@ The RF designer still opens on the bench itself; it gets files of its own (.rfd)
 
 ## Making an assembly
 
-**One part.** A lens, mirror or window on its own has **Design…** at the foot of its panel, beside Duplicate and Delete (and **Design as an assembly…** in its right-click menu). It is made an assembly of one and opened in the Optics designer, where surfaces and singlets can be added to it.
+**One part.** A lens, mirror or window on its own has **Design…** at the foot of its panel, beside Duplicate and Delete (and **Design as an assembly…** in its right-click menu). It opens in the Optics designer as an assembly of one, where surfaces and singlets can be added to it. Nothing on the bench changes while you only look: the lens becomes a linked assembly there at your first change to the design, and one Undo gives the separate lens back.
 
 **Several parts.** Select the lenses, mirrors and stops (Shift- or Ctrl-click, or drag a box round them), then **Make an assembly** in their panel or the right-click menu. They must be:
 
@@ -39,7 +39,7 @@ A lens off the axis by less than its half-width is *decentred*, one turned from 
 
 An assembly is picked and moved as one, drawn with a dashed outline and its name. Its panel places it by its **X** and **Y** (its first vertex), **Angle** (the way its axis runs) and **Height z**: these move or turn every part together, leaving the design unchanged. Ctrl-click a part to edit it alone; a part moved off the axis turns the outline red. **Split into parts** gives back the separate lenses and stops where they are.
 
-**Starting from nothing.** **Tools › Optics designer…** in JEKray, **File › New design** in the Optics designer, or **New › Optical design** in JEKsuite starts a design (a 10 mm stop and a biconvex N-BK7 singlet of about 50 mm focal length, designed for the F, d and C lines) in the Optics designer. **Optics designer, of the selection** opens the selected lenses and stops as one design, making them an assembly if they are not one already. The same menu opens the [RF designer](/jek/docs/jekray/rf/designer/) and the [Coating designer](/jek/docs/jekray/jekfilm/).
+**Starting from nothing.** **Tools › Optics designer…** in JEKray, **File › New design** in the Optics designer, or **New › Optical design** in JEKsuite starts a design (a 10 mm stop and a biconvex N-BK7 singlet of about 50 mm focal length, designed for the F, d and C lines) in the Optics designer. **Optics designer, of the selection** opens the selected lenses and stops as one design; if they are not an assembly already, they become one at the first change to it. The same menu opens the [RF designer](/jek/docs/jekray/rf/designer/) and the [Coating designer](/jek/docs/jekray/jekfilm/).
 
 ## The prescription
 

@@ -6382,6 +6382,24 @@ const TESTS = [
       return (here && on && off ? 1 : 0) + (none ? 1 : 0);
     },
   },
+  {
+    name: 'An embedded bench: Open in JEKray and the small map stand clear of the 2D and 3D tabs',
+    why: 'the embed in an 800 by 500 frame, zoomed in so that the small map shows: what is met at each corner of the button is the button (1), and the button, the map and the tabs do not overlap (1)',
+    want: 2, tol: 0, unit: ' of 2',
+    run: async J => {
+      const W = ms => new Promise(r => setTimeout(r, ms)), dev = /[?&]dev=1/.test(location.search), f = document.createElement('iframe');
+      f.style.cssText = 'position:fixed;left:0;top:0;width:800px;height:500px;border:0;opacity:0.01'; f.src = '/jek/tools/jekray' + (dev ? '-dev' : '') + '.html?embed';
+      document.body.append(f);
+      try {
+        for (let i = 0; i < 100 && !(f.contentWindow.JEKray && f.contentDocument.querySelector('.rt-embedbar a')); i++) await W(200);
+        const D = f.contentDocument, K = f.contentWindow.JEKray; K.setView({ cx: 0, cy: 0, scale: 40 }); await W(500);
+        const R = q => D.querySelector(q).getBoundingClientRect(), a = R('.rt-embedbar a'), m = R('#minimap'), t = R('.rt-v3dswitch');
+        const at = [[2, 2], [a.width - 2, 2], [2, a.height - 2], [a.width - 2, a.height - 2]].every(([x, y]) => D.elementFromPoint(a.left + x, a.top + y) === D.querySelector('.rt-embedbar a'));
+        const off = (p, q) => p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top;
+        return (at ? 1 : 0) + (m.width > 0 && off(a, m) && off(a, t) && off(m, t) ? 1 : 0);
+      } finally { f.remove(); }
+    },
+  },
   { group: 'Short pulses' },
   {
     name: 'N-BK7 adds its group-delay dispersion',

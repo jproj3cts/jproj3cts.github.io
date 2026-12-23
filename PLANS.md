@@ -104,6 +104,7 @@ fixes, on `qa-campaign`; nothing goes live before the owner's review, the Fork f
 
 ## Known problems
 
+- The browser check “What a sweep keeps for its steps…” failed once on GitHub (run 51302212392, at 52452181) and passed in the next run and here; the cause is not known. It now logs what differed when it fails (“sweep store: audit”).
 - The diffracted field is wrong for a beam sent in off a curved cavity's axis (0.807 in one case where the exact answer, and Gaussian beams, give 0.386).
 - Gaussian beams that interfere after different curved optics, with no cavity, lack the Gouy phase between them.
 - A mirror's own light inside a lasing cavity takes about 13 s a reading: each of some 700 passes is evaluated at every point of the face.

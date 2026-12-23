@@ -6338,6 +6338,32 @@ const TESTS = [
     },
   },
   {
+    name: 'The focus tour moves on at the screen\u2019s nearest whole mm to the focus and nowhere else, in Rays and with beams',
+    why: 'it said \u201cThat\u2019s the focus\u201d 2 mm short, at a spot 17 times the smallest (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const bad = [];
+      for (const light of [{ rays: true, envelope: false, field: false }, { rays: false, envelope: true, field: false }]) {
+        J.load({ format: 'jekray', version: 1, name: 'T', light, elements: [] });
+        J.tourStart('focus');
+        try {
+          const step = () => { J.trace(); return J.tourTick().i; };
+          const s0 = J.add('source'); step(); const y0 = J.getParam(s0, 'y'), l = J.add('lens'); step();
+          J.setParam(l, 'x', 100); J.setParam(l, 'y', y0); step();
+          const sc = J.add('screen'); J.setParam(sc, 'x', 130); J.setParam(sc, 'y', y0); step(); J.select(sc); const at = step();
+          let best = [0, Infinity];
+          for (let x = 135; x < 170; x += 0.1) { J.setParam(sc, 'x', x); J.trace(); const st = J.stats(sc), r = st && (light.rays ? st.rms : st.beam.w); if (r < best[1]) best = [x, r]; }
+          const near = Math.round(best[0]), pass = [];
+          for (let x = near - 6; x <= near + 6; x++) if (x !== near) { J.setParam(sc, 'x', x); if (step() !== at) { pass.push(x); break; } }
+          J.setParam(sc, 'x', near); if (step() !== at + 1) pass.push('not at ' + near);
+          if (at !== 5 || pass.length) bad.push([JSON.stringify(light), at, best, pass]);
+        } finally { J.tourEnd(); }
+      }
+      if (bad.length) console.log('focus tour', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A ray through an axicon\u2019s tip goes straight on',
     why: 'a 1\u00b0 fused silica axicon: the ray on its axis is not bent, and rays 1 mm either side cross the axis at equal and opposite angles',
     want: 0, tol: 1e-9, unit: ' mm',

@@ -233,11 +233,12 @@ export function openCloudList() {
 /* ---------- the gates and the wiring ---------- */
 export function cloudGates() {
   const show = accountsOn();
-  for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork']) { const el = document.getElementById(id); if (el) el.hidden = !show; }
+  for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) { const el = document.getElementById(id); if (el) el.hidden = !show; }
   if (!show) return;
   needsShown();
   const fork = document.getElementById('btnCloudFork');
   fork.disabled = !cloud; fork.title = cloud ? 'Carry on in a new cloud document, leaving this one as it is' : 'This Part Studio is not in the cloud yet: Save to cloud first';
+  document.getElementById('btnCloudHist').disabled = !cloud;
 }
 export function wireCloud() {
   hooks.cadBack = (at, text, name) => { if (at !== placeNow()) saver.sendLeft(cloud, text, name); saver.backTo(at); document.getElementById('docName').value = app.file.name; };
@@ -249,6 +250,8 @@ export function wireCloud() {
   document.getElementById('btnCloudList').addEventListener('click', openCloudList);
   document.getElementById('btnCloudSave').addEventListener('click', cloudSave);
   document.getElementById('btnCloudFork').addEventListener('click', cloudFork);
+  // its history, on JEKsuite, with the last changes made here in it
+  document.getElementById('btnCloudHist').addEventListener('click', () => { if (!cloud) return; if (cloud.dirty) cloudPush({ quiet: true }); const w = window.open(SPACE_URL + '#history=' + cloud.id, 'jeksuite'); if (w) w.focus(); });
   saver.wire();                      // (the page hidden or closed, the browser's other tabs: io/cloud-save.js)
   window.addEventListener('online', () => { if (cloud && cloud.dirty) cloudPush({ quiet: true }); });
   if (cloud) cloudSay(cloud.dirty ? 'Not yet saved to the cloud' : 'Saved to the cloud');

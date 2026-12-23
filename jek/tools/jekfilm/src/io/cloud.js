@@ -107,9 +107,11 @@ async function keepAsCopy(link) {
 /* where the coating is, in the bar: its place in the cloud, or this browser */
 export function cloudShown() {
   const on = accountsOn();
-  for (const id of ['btnCloudSave', 'cloudSep']) { const el = document.getElementById(id); if (el) el.hidden = !on; }
+  for (const id of ['btnCloudSave', 'btnCloudHist', 'cloudSep']) { const el = document.getElementById(id); if (el) el.hidden = !on; }
   const where = document.getElementById('filmWhere');
   if (where) where.textContent = filmLink ? 'In the cloud' + (filmLease.editing && !filmLease.held ? ', ' + filmLease.editing.name + ' is editing' : filmLink.dirty ? ', not saved yet' : '') : 'In this browser';
+  const hist = document.getElementById('btnCloudHist');
+  if (hist) hist.disabled = !filmLink;
   const b = document.getElementById('btnCloudSave');
   if (b) b.querySelector('.lbl').textContent = filmLink ? 'Save to cloud' : 'Save to cloud…';
 }
@@ -251,15 +253,17 @@ export async function openCloudFilm(id, version) {
   catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that coating' : err.status === 404 ? 'That coating is not available to you' : err.message, true); }
 }
 /* JEKsuite, in its own tab, at JEKfilm's page: every coating, in its folders */
-export function openSpace() {
+export function openSpace(at = 'app=jekfilm') {
   track('view', 'film-space');
-  const w = window.open(SPACE_URL + '#app=jekfilm', 'jeksuite'); if (w) w.focus();
+  const w = window.open(SPACE_URL + '#' + at, 'jeksuite'); if (w) w.focus();
 }
 export function wireCloud() {
   linkRestore();
   Object.assign(hooks, { filmLinked: () => !!filmLink, filmLink: () => filmLink, filmPlaced: (text, name) => { if (filmOpening) placeNew(filmLink); else saver.leave(text, name); },
     filmBack: (at, text, name) => { if (at !== placeNow()) saver.sendLeft(filmLink, text, name); saver.backTo(at); }, filmCloudShown: cloudShown });
   document.getElementById('btnCloudSave').addEventListener('click', saveToCloud);
+  // its history, on JEKsuite, with the last changes made here in it
+  document.getElementById('btnCloudHist').addEventListener('click', () => { if (!filmLink) return; if (filmLink.dirty) filmPush({ quiet: true }); openSpace('history=' + filmLink.id); });
   document.getElementById('btnSpace').addEventListener('click', e => { if (accountsOn()) { e.preventDefault(); openSpace(); } });
   saver.wire();                      // (the page hidden or closed, the browser's other tabs: io/cloud-save.js)
   window.addEventListener('online', () => { if (filmLink && filmLink.dirty) filmPush({ quiet: true }); });

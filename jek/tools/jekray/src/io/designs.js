@@ -374,6 +374,7 @@ export function opticPageSetup() {
   say('#btnOpen', 'Open a ' + K.ext + ' file…');
   say('#fileMenu [data-click="btnSave"]', 'Save as ' + K.ext);
   say('#btnCloudList', 'My designs on JEKsuite…', 'Every design and bench in the cloud, on JEKsuite (in its own tab)');
+  say('#btnCloudHist', 'History of this design…');
   say('#btnCloudFork', 'Fork this design…', 'Carry on in a new cloud design, leaving this one as it is');
   const save = document.getElementById('btnSave'); if (save) save.title = 'Save the design as a ' + K.ext + ' file (Ctrl+S)';
   const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';

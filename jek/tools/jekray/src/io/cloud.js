@@ -410,11 +410,12 @@ function cloudGates() {
   loadTasters(!!account && !!why);                     // signed in without a plan: this month's free uses
   // the badges (Pro, Free account) on what needs them, Share link among them, shown while it is needed
   needsShown();
-  for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork']) document.getElementById(id).hidden = !show;
+  for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) document.getElementById(id).hidden = !show;
   if (!show) return;
   gateItem(document.getElementById('btnCloudList'), account ? '' : why, 'account');
   gateItem(document.getElementById('btnCloudSave'), why);
   gateItem(document.getElementById('btnCloudFork'), why || (cloud ? '' : 'This bench is not in the cloud yet: Save to cloud first'), why ? null : 'Not in the cloud');
+  gateItem(document.getElementById('btnCloudHist'), !account ? why : cloud ? '' : 'This bench is not in the cloud yet: Save to cloud first', account ? 'Not in the cloud' : 'account');
 }
 export function cloudMenuShown() {
   const on = cloudOn();
@@ -459,6 +460,8 @@ export function wireCloud() {
     } catch (err) { /* none */ }
     document.getElementById('btnCloudSave').addEventListener('click', e => { if (!gated(e.currentTarget)) cloudSave(); });
     document.getElementById('btnCloudList').addEventListener('click', e => { if (!gated(e.currentTarget)) openSpace(); });
+    // its history, on JEKsuite, with the last changes made here in it
+    document.getElementById('btnCloudHist').addEventListener('click', e => { if (gated(e.currentTarget) || !cloud) return; if (cloud.dirty) cloudPush({ quiet: true }); openSpace('history=' + cloud.id); });
     // JEKsuite's mark at the bar's far left, always there (JEKsuite signs people in itself): its own tab, the same one
     // each time, brought to the front
     document.getElementById('btnSpace').addEventListener('click', e => { e.preventDefault(); const w = window.open(e.currentTarget.href, 'jeksuite'); if (w) w.focus(); });

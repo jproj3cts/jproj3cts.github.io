@@ -258,7 +258,10 @@ await scene('14 a name given elsewhere', async ({ p, S, head, reload, edit, save
   await edit(75); await save();
   const shown = await p.inputValue('#projName'), kept = S.name;
   await p.fill('#projName', 'Typed here'); await save();
-  return [kept === 'Given in JEKsuite' && shown === kept && S.name === 'Typed here', JSON.stringify({ kept, shown, now: S.name })];
+  // renamed on JEKsuite's page in this browser: shown at once. And its history, from the File menu, on JEKsuite
+  await p.evaluate(() => { const c = new BroadcastChannel('jek-cloud'); c.postMessage({ page: 'jeksuite', id: 'b1', name: 'Again there', changed: true }); c.close(); }); await p.waitForTimeout(500);
+  const again = await p.inputValue('#projName'), hist = await p.evaluate(() => { let at = ''; window.open = u => { at = u; return null; }; document.getElementById('btnCloudHist').click(); return at; });
+  return [kept === 'Given in JEKsuite' && shown === kept && S.name === 'Typed here' && again === 'Again there' && hist === '/jek/tools/jeksuite.html#history=b1', JSON.stringify({ kept, shown, now: S.name, again, hist })];
 });
 await scene('15 Undo past a cloud bench opened', async ({ p, S, head, errs }) => {
   await another(p); await p.waitForTimeout(500);
@@ -291,7 +294,9 @@ await scene('17 closed, reloaded, and changed after a pause', async ({ p, S, rel
   await put(61); await p.waitForTimeout(600); await put(62); await p.waitForTimeout(600);
   await reload(); const shut = await xs();
   await put(63); await p.waitForTimeout(600); const list = await xs();
-  return [shut.some(s => s.x === 62) && list.some(s => s.x === 62), JSON.stringify({ shut, list })];
+  // the rows tell one from another: the second it was kept, and what is different in it, never where it was looked at from
+  const rows = await p.evaluate(() => { document.getElementById('btnSnaps').click(); const t = [...document.getElementById('snapsList').children].map(r => r.textContent); document.getElementById('snapsDialog').close(); return t; });
+  return [shut.some(s => s.x === 62) && list.some(s => s.x === 62) && rows.length === list.length && rows.every(r => /\d\d:\d\d:\d\d/.test(r) && !/view \{/.test(r)) && rows.some(r => /x 62 \(now 63\)/.test(r)), JSON.stringify({ shut, list, rows })];
 });
 await scene('18 someone else holds the lease', async ({ p, S, head, other, say, save }) => {
   S.lease = SAM; S.versions.push(await other(o => { o.elements[1].x = 120; })); S.by = SAM;

@@ -88,8 +88,8 @@ export async function cloudApps(b, only) {
     await scene('c renamed elsewhere', async ({ S, tab, set, save }) => {
       const p = await tab(); S.name = 'Given in JEKsuite';
       await set(p, 21); await save(p);
-      const shown = await p.inputValue(A.name);
-      return [S.name === 'Given in JEKsuite' && shown === S.name, JSON.stringify([S.name, shown])];
+      const shown = await p.inputValue(A.name), hist = await p.evaluate(() => { let at = ''; window.open = u => { at = u; return null; }; document.getElementById('btnCloudHist').click(); return at; });
+      return [S.name === 'Given in JEKsuite' && shown === S.name && hist === '/jek/tools/jeksuite.html#history=b1', JSON.stringify([S.name, shown, hist])];
     });
     await scene('d another file opened, and Undo', async ({ S, head, tab, set, save, at, open, link, inCloud }) => {
       const p = await tab(); await set(p, 21);

@@ -18846,6 +18846,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A chip’s spectrum opens from one coupler to the other, as parts are joined to it, and keeps what is set with the bench',
+    why: 'a coupler clicked before the second was there kept From and To the same port, an empty plot, and a span typed was 20 nm again after a reload (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), f = t => [...D.querySelectorAll('#panel .rt-f')].find(q => { const l = q.querySelector('label'); return l && l.textContent.startsWith(t); }), pick = t => f(t).querySelector('select').selectedOptions[0].textContent, nm = t => f(t).querySelector('input').value;
+      const B = picFibreBench(1550), G1 = B.elements[1];
+      J.load({ format: 'jekray', version: 1, elements: [G1] }); J.select('GC in'); await wait(60);
+      J.load(B); J.select('GC in'); await wait(60);
+      const from = pick('From'), to = pick('To'), box = f('Span').querySelector('input');
+      box.focus(); box.value = '25'; box.dispatchEvent(new (rigWin().Event)('input', { bubbles: true })); box.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); box.blur(); await wait(500);
+      const file = J.serialize(); J.load(JSON.parse(JSON.stringify(file)).elements.length ? { format: 'jekray', version: 1, elements: [] } : file); await wait(30); J.load(file); J.select('GC in'); await wait(60);
+      const kept = nm('Span'), again = file.elements.find(e => e.name === 'GC in').spectrum;
+      const ok = from === 'GC in fibre' && to === 'GC out fibre' && kept === '25' && again && again.span === 25;
+      if (!ok) console.warn('chip spectrum', JSON.stringify({ from, to, kept, again }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The minimap draws each beam in its own colour',
     why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
     want: 1, tol: 0, unit: '',

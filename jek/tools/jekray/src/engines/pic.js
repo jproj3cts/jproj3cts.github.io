@@ -271,6 +271,11 @@ function picNorm(e, base) {
     // a preset's own numbers where the file gives none
     if (base.wg !== 'custom') for (const k of ['neff', 'ng', 'loss']) if (e[k] === undefined) base[k] = PIC_WG[base.wg][k];
   }
+  // its panel's spectrum, as last set there: from and to a part's port ([id, port]; of no use once they are off the chip), centre and span in nm
+  if (e.spectrum && typeof e.spectrum === 'object') {
+    const q = e.spectrum, port = p => Array.isArray(p) && typeof p[0] === 'string' && p[1] >= 0 && p[1] < 8 ? [p[0], p[1] | 0] : undefined, nm = v => Number.isFinite(v) && v > 0 ? v : undefined;
+    base.spectrum = Object.fromEntries(Object.entries({ from: port(q.from), to: port(q.to), centre: nm(q.centre), span: nm(q.span) }).filter(([, v]) => v !== undefined));
+  }
   return base;
 }
 /* a waveguide: its length is a setting (a layout would measure it from the drawn path) */
@@ -371,6 +376,12 @@ export function spectrum(c, from, to, lams) {
   const j = c.ext.indexOf(from), io = c.obs.indexOf(to), ie = c.ext.indexOf(to);
   return lams.map(lam => { const r = solveChip(c, lam, j); return io >= 0 ? cabs2At(r.into, r.ne, io, j) : cabs2At(r.S, r.ne, ie, j); });
 }
+/* what the grating couplers at the two ends pass of it at lam: each end that is a coupler's fibre side multiplies the
+   spectrum by its own band (it sends nothing back), a slow slope with no line in it */
+export function endsT(c, from, to) {
+  const gc = [from, to].map(g => c.ports.find(q => q.g === g)).filter(P => P && P.el.kind === 'gc' && P.i === 1).map(P => P.el);
+  return lam => gc.reduce((a, el) => a * cabs2(cget(PIC_KINDS.gc.S(el, lam), 2, 0, 1)), 1);
+}
 /* The lines in a spectrum: dips (a notch) or peaks (a pass band), whichever stand out more.
    Each is measured against its own surroundings, the lower of the highest points either side
    of a dip before anything deeper (the higher of the lowest, for a peak), so a slope under it
@@ -378,12 +389,6 @@ export function spectrum(c, from, to, lams) {
    as the top of one between two dips was taken for a peak; then refined: where, how deep, how
    wide at half its depth, its Q; and the mean spacing between neighbours, where they are one
    set: alike in width (within a factor of 2) and evenly spaced. The refining needs the spectrum
-/* what the grating couplers at the two ends pass of it at lam: each end that is a coupler's fibre side multiplies the
-   spectrum by its own band (it sends nothing back), a slow slope with no line in it */
-export function endsT(c, from, to) {
-  const gc = [from, to].map(g => c.ports.find(q => q.g === g)).filter(P => P && P.el.kind === 'gc' && P.i === 1).map(P => P.el);
-  return lam => gc.reduce((a, el) => a * cabs2(cget(PIC_KINDS.gc.S(el, lam), 2, 0, 1)), 1);
-}
    at wavelengths of its own: linesGen yields each one and takes back its value, so the panel
    can spread the work over time; lines answers them at once. */
 function lines(c, from, to, lams, T) {

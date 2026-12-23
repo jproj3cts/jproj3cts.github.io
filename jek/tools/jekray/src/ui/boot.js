@@ -68,7 +68,7 @@ import { aberCache, aberrations, liveScreens, popScreenCache, trapOf } from '../
 import { pulseReport } from '../engines/pulse.js';
 import { trapReport } from '../engines/screen-stats.js';
 import {
-  addElement, alignEls, changed, clipOf, fitView, measureOpl, measureSnap, pasteClip, rotateEls,
+  addElement, alignEls, changed, clipOf, fitView, measureLabels, measureOpl, measureSnap, pasteClip, rotateEls,
   setStatus, toast, updateUndoButtons, wireActions
 } from './actions.js';
 import { addBench, renderBenchTabs, switchTab, undo, redo, checkpoint } from './tabs.js';
@@ -663,6 +663,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     showShare: id => showShare(shortUrl(id), '#s=' + id, id, false),
     aiFieldCoverage() { const miss = []; for (const t of Object.keys(TYPE_LABEL)) for (const k of aiFieldsOf(t)) if (!(AI_FIELDS[t] || {})[k]) miss.push(t + '.' + k); for (const t of Object.keys(TYPE_LABEL)) if (!AI_ANGLE[t] || !AI_WHAT[t]) miss.push(t); return miss; },
     importText(text) { const n = openProjectData(parseProjectText(text), 'test'); return n.map(x => x.replace(/<[^>]+>/g, '')); },
+    measureLabels: () => measureLabels.map(q => ({ ...q })),
     measures() { return JSON.parse(JSON.stringify(project.measures || [])); },
     // the exercises and the reels' challenges (ui/challenge.js): started as from Help, the state of the one on, out of it, the goal read now
     exercises: () => EXERCISES.map(x => x.id),

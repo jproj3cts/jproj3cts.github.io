@@ -17752,6 +17752,34 @@ const TESTS = [
     },
   },
   {
+    name: 'Measure in Angle mode: a drag gives a length, three clicks the angle, its figure inside its arc and clear of the ruler\u2019s',
+    why: 'the tool keeps its mode, and a drag then drew a bare line; the angle\u2019s figure lay against the ruler\u2019s (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), cv = D.getElementById('bench'), frames = async () => { for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [] }); J.select(null); await frames();
+      const R = cv.getBoundingClientRect(), at = (x, y) => ({ clientX: R.left + R.width / 2 + x * 5, clientY: R.top + R.height / 2 - y * 5 });
+      const ev = (t, x, y, buttons) => cv.dispatchEvent(new W.PointerEvent(t, Object.assign({ bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: t === 'pointermove' ? -1 : 0, buttons }, at(x, y))));
+      const drag = (a, b) => { ev('pointerdown', ...a, 1); ev('pointermove', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1); ev('pointermove', ...b, 1); ev('pointerup', ...b, 0); }, click = p => { ev('pointermove', ...p, 0); ev('pointerdown', ...p, 1); ev('pointerup', ...p, 0); };
+      D.getElementById('btnMeasure').click(); D.querySelector('#measureBar [data-mtool="angle"]').click();
+      try {
+        drag([-30, 0], [0, 0]); await frames();
+        const m1 = J.measures(), dragged = m1.length === 1 && m1[0].type === 'ruler' && Math.abs(m1[0].pts[1].x - m1[0].pts[0].x - 30) < 0.3;
+        // (three ways round: the arms up and back, up and on, down and back, where the ruler\u2019s own figure is)
+        const seen = [];
+        for (const [p, q] of [[[-30, 0], [0, 25]], [[0, 25], [30, 0]], [[-30, 0], [0, -25]]]) {
+          click([0, 0]); click(p); click(q); await frames();
+          const L = J.measureLabels(), r = L.find(l => /mm/.test(l.text)), a = L.find(l => /^90/.test(l.text)), cx = R.width / 2, cy = R.height / 2, side = [Math.sign(a.x + a.w / 2 - cx), Math.sign(cy - a.y - a.h / 2)];
+          const apart = a.x >= r.x + r.w || r.x >= a.x + a.w || a.y >= r.y + r.h || r.y >= a.y + a.h, inside = side[0] === Math.sign(p[0] + q[0]) && side[1] === Math.sign(p[1] + q[1]);
+          seen.push([apart, inside]); J.undo(); await frames();
+        }
+        const ok = dragged && seen.every(s => s[0]) && seen[0][1] && seen[1][1] && J.measures().length === 1;
+        if (!ok) console.log('measure', JSON.stringify({ m1, seen }));
+        return ok ? 1 : 0;
+      } finally { D.querySelector('#measureBar [data-mtool="ruler"]').click(); D.querySelector('#measureBar [data-mtool="done"]').click(); }
+    },
+  },
+  {
     name: 'The page says it is loading until its bench is drawn, and not after',
     why: 'the line is in the page\u2019s own markup, before the app\u2019s code, so it shows while that is still being read; the bench drawn, it is gone (1 when both hold)',
     want: 1, tol: 0, unit: '',

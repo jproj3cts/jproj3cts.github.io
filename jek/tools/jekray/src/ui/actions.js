@@ -352,6 +352,7 @@ export function drawMinimap() {
    the beams; Shift turns snapping off. A ruler with both ends on one beam's path also gives
    the optical path between them. Measurements stay on their tab until cleared. */
 export let measureMode = false, measureTool = 'ruler', measureDraft = null;
+export let measureLabels = [];                           // where the figures were last drawn: { x, y, w, h, text }, in pixels
 export function setMeasureDraft(v) { return (measureDraft = v); }
 const addMeasure = m => { checkpoint(); (project.measures = project.measures || []).push(m); scheduleSave(); };
 export function setMeasure(on) {
@@ -448,14 +449,19 @@ export function drawMeasures() {
      black when the parts are black and white */
   const paper = figure && figure.tidy, k = paper && figure.labelPx ? figure.labelPx / 11 : 1, INK = paper ? (partsBw() ? '#000000' : '#8a5a00') : '#ffe28a';
   ctx.font = (11 * k).toFixed(3) + 'px ' + (paper ? figure.font : getCss('--jek-mono')); ctx.lineWidth = 1.4 * k;
+  // an angle's figure stands inside its arc, or where that would lie on another figure, about its corner where it does
+  // not; the rulers' are put first, so it is the angles' that give way
+  const put = measureLabels = [], sizeOf = lines => [Math.max(...lines.map(t => ctx.measureText(t).width)) + 10 * k, (14 * lines.length + 6) * k];
+  const clear = (x, y, w, hh) => put.every(q => x >= q.x + q.w + 2 || q.x >= x + w + 2 || y >= q.y + q.h + 2 || q.y >= y + hh + 2);
   const label = (x, y, lines) => {
-    const w = Math.max(...lines.map(t => ctx.measureText(t).width)) + 10 * k, hh = (14 * lines.length + 6) * k;
+    const [w, hh] = sizeOf(lines);
+    put.push({ x, y, w, h: hh, text: lines[0] });
     ctx.fillStyle = paper ? 'rgba(255,255,255,0.9)' : lightLayer ? 'rgba(255,253,248,0.9)' : 'rgba(12,16,18,0.82)'; ctx.fillRect(x, y, w, hh);   // a light card, with dark words, on a light bench
     ctx.fillStyle = INK; ctx.textAlign = 'left';
     lines.forEach((t, i) => ctx.fillText(t, x + 5 * k, y + (14 + 14 * i) * k));
   };
   const dot = p => { ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), 3, 0, 2 * Math.PI); ctx.fill(); };
-  for (const m of list) {
+  for (const m of list.filter(q => q.type === 'ruler').concat(list.filter(q => q.type !== 'ruler'))) {
     ctx.strokeStyle = INK; ctx.fillStyle = INK;
     const [a, b, c2] = m.pts;
     ctx.beginPath(); ctx.moveTo(sx(a.x), sy(a.y)); ctx.lineTo(sx(b.x), sy(b.y)); if (c2) { ctx.moveTo(sx(a.x), sy(a.y)); ctx.lineTo(sx(c2.x), sy(c2.y)); } ctx.stroke();
@@ -469,8 +475,11 @@ export function drawMeasures() {
     } else if (c2) {
       const a1 = Math.atan2(b.y - a.y, b.x - a.x), a2 = Math.atan2(c2.y - a.y, c2.x - a.x);
       let dA = Math.abs(a2 - a1) / deg; if (dA > 180) dA = 360 - dA;
-      const r = 22; ctx.beginPath(); ctx.arc(sx(a.x), sy(a.y), r, -a1, -a2, ((a2 - a1 + 2 * Math.PI) % (2 * Math.PI)) < Math.PI); ctx.stroke();
-      label(sx(a.x) + 26, sy(a.y) + 6, [dA.toFixed(2) + '\u00b0']);
+      const r = 22, turn = (a2 - a1 + 2 * Math.PI) % (2 * Math.PI), mid = turn < Math.PI ? a1 + turn / 2 : a1 - (2 * Math.PI - turn) / 2;
+      ctx.beginPath(); ctx.arc(sx(a.x), sy(a.y), r, -a1, -a2, turn < Math.PI); ctx.stroke();
+      const lines = [dA.toFixed(2) + '\u00b0'], [w, hh] = sizeOf(lines);
+      const spots = [0, 1, 0.5, -0.5].map(q => { const t = mid + q * Math.PI, c = Math.cos(t), s = Math.sin(t), d = r + 5 + Math.abs(c) * w / 2 + Math.abs(s) * hh / 2; return [sx(a.x) + d * c - w / 2, sy(a.y) - d * s - hh / 2]; });
+      label(...(spots.find(p => clear(p[0], p[1], w, hh)) || spots[0]), lines);
     }
   }
   ctx.restore();

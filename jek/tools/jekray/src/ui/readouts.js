@@ -120,7 +120,7 @@ export function benchReadout() {
   // (with nothing on the tab that focuses, there is no focal length to say anything of)
   const focuses = project.elements.some(e => onTab(e) && (e.type === 'lens' || e.type === 'mask' || e.type === 'stl' || (e.type === 'mirror' || e.type === 'grating') && e.R));
   if (S && !S.collimated && isFinite(S.efl)) {
-    rows.push(['System focal length', fmtLen(S.efl)]);
+    rows.push(['System focal length' + (S.skew ? ', in the bench plane' : ''), fmtLen(S.efl)]);
     if (S.bfd !== null) { const L = getEl(S.last); rows.push(['Back focal distance' + (L ? ', from ' + L.name : ''), fmtLen(S.bfd)]); }
     if (S.fnum) rows.push(['Working f/number', 'f/' + (+S.fnum.toPrecision(4))]);
     if (S.na) rows.push(['Working NA', (+S.na.toPrecision(4))]);
@@ -145,7 +145,9 @@ export function benchReadout() {
   if (sent > 0 && C.absorbedMw > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * C.absorbedMw / sent).toPrecision(3)) + '% of emitted']);
   rows.push(...benchRangeRows());
   return [rows, T.truncated ? 'The scene needs more work than one redraw allows, so some rays were cut short. Choose Settings \u203a Draft accuracy, or lower the ray count or the interaction limit.'
-    : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. Each reflection, refraction or pass through a screen counts as one interaction.' +
+    : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. ' +
+      (S && S.skew && getEl(S.skew) ? 'They are sent in the bench plane: ' + getEl(S.skew).name + (getEl(S.skew).cyl ? ' is a cylinder' : ' is met at an angle') + ', so out of that plane the light focuses at another length. ' : '') +
+      'Each reflection, refraction or pass through a screen counts as one interaction.' +
       (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : '')];
 }
 /* the row for a part whose light fell below the power floor on its way, and so reads nothing (engines/dark.js), and the words under it */

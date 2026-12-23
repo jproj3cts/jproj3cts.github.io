@@ -95,5 +95,6 @@ test('every part in every palette has the plain words it is searched by (what it
   for (const k of Object.keys(PART_USES)) assert.ok(keys.includes(k), k + ' is a part');
   const find = q => keys.filter(k => q.split(' ').every(w => partWords({ key: k, short: '', long: '' }).includes(w)));
   assert.ok(find('focus').includes('lens')); assert.ok(find('measure power').includes('detector'));
+  for (const q of ['iris', 'block', 'dump', 'obstacle', 'card']) assert.ok(find(q).includes('stop'), q);
   assert.ok(find('split').includes('cube')); assert.ok(find('frequency doubling').includes('nlc'));
 });

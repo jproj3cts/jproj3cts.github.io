@@ -1,7 +1,7 @@
 import { IN_WORKER, TEST_MODE, clamp } from '../core/constants.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, project, selectedId } from '../state/project.js';
-import { fieldDec, getEl, lightOf } from '../state/elements.js';
+import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
 import { keepTraceFrom, lastTrace, lastTraceMs, setLastTraceKey, traceScene } from '../engines/trace.js';
 import { STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepKeep, stepKeyOf, stepMaps, stepDelete, stepRunBegin, stepStore, stepSwap } from '../engines/sweep-store.js';
 import { H, W, requestRender, setDrawHeld } from './render.js';
@@ -146,6 +146,41 @@ export function sweepBack(el, path) {
   const r = began.get(el) && began.get(el)[path];
   return r && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : null;
 }
+/* While a sweep plays (or the bench stands at a step being rendered for one), its setting is the clock's. What is kept of
+   the bench, saved or for Undo, has each as it was before its sweep began: these are those settings, "id|path" → value.
+   A paused sweep's setting is the bench's own again, where it stopped (sweepBack is the way back) */
+function restValues() {
+  const out = new Map(), put = (el, path, now) => {
+    const r = began.get(el) && began.get(el)[path];
+    out.set(sweepKey(el, path), r && (now === undefined || r.at === now) ? r.v : now);
+  };
+  for (const p of playing.values()) { const el = getEl(p.id); if (el && began.get(el) && began.get(el)[p.path]) put(el, p.path); }
+  if (sweepJob && sweepJob.saved) sweepJob.list.forEach(([el, path], k) => { if (!out.has(sweepKey(el, path))) put(el, path, sweepJob.saved[k]); });
+  return out;
+}
+/* the parts given, any with a setting being swept as a copy with it as it was before (the part itself goes on moving) */
+export function restParts(els) {
+  const rest = restValues();
+  if (!rest.size) return els;
+  return els.map(el => {
+    const mine = [...rest].filter(([k]) => k.startsWith(el.id + '|')).map(([k, v]) => [k.slice(el.id.length + 1), v]).filter(([path, v]) => getPath(el, path) !== v);
+    if (!mine.length) return el;
+    // (a mesh shared, not copied: it can be tens of MB, and Undo keeps it once: ui/tabs.js)
+    const c = Object.fromEntries(Object.entries(el).map(([k, v]) => [k, k === 'mesh' || !v || typeof v !== 'object' ? v : JSON.parse(JSON.stringify(v))]));
+    for (const [path, v] of mine) {
+      // (a count of ports set by setParam moves the bench's fibres too: here it is a copy's, and only the number)
+      if (el.type === 'fcomp' && /^(ways|ins|outs)$/.test(path)) c[path] = v; else setParam(c, path, v);
+    }
+    return c;
+  });
+}
+/* the bench as it is saved: a file, this browser's autosave and earlier versions, a share link, the cloud, the benches
+   that use a design. (What is worked out from the bench as it stands, in a worker or a script, is given serialize()) */
+export function benchToSave() { const d = serialize(); d.elements = restParts(d.elements); return d; }
+/* the parts put back by Undo's way or a script's (new objects, the same ids): where each sweep began goes with them */
+export function sweepsCarry(was) {
+  for (const o of was) { const r = began.get(o), el = r && getEl(o.id); if (el && el !== o) began.set(el, r); }
+}
 function startLoop() {
   for (const p of playing.values()) {
     const el = getEl(p.id); if (!el) continue;
@@ -216,17 +251,18 @@ export function playAll() {
   const list = allSweeps();
   if (!list.length) return;
   if (sweepJob) { sweepJob.quiet = true; sweepJob.cancel(); }     // rendered again, for all of them
+  const on = playing.size > 0;                    // (some playing already: Undo has its step from before they began)
   if (fieldWanted()) {
     playing.clear();
-    renderSweepFrames(list, playAllNow);
+    renderSweepFrames(list, () => playAllNow(on));
     return;
   }
-  playAllNow();
+  playAllNow(on);
 }
-function playAllNow() {
+function playAllNow(on) {
   const list = allSweeps();
   if (!list.length) return;
-  if (!playing.size) checkpoint();
+  if (!on) checkpoint();
   for (const [el, path] of list) playing.set(sweepKey(el, path), { id: el.id, path });
   startLoop();
 }
@@ -618,7 +654,7 @@ function renderSweepFrames(list, onDone) {
   }
   // the cycle as it is now: a rate changed meanwhile moves the steps with it, each the same point of its cycle
   const cyc = () => commonPeriod(list.map(([el, path]) => el.sweeps[path] || { freq: 1 / period })) || period;
-  const job = { list, i: 0, n, t0: null, i0: 0, ref: sweepRef(list, n, period), done: new Set(), stride: 1, rs, todo: Array.from({ length: n }, (_, k) => k), held: [] };
+  const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: sweepRef(list, n, period), done: new Set(), stride: 1, rs, todo: Array.from({ length: n }, (_, k) => k), held: [] };
   keptNow.bytes = 0;
   const timing = i => { if (job.t0 === null) { job.t0 = performance.now(); job.i0 = i; } };   // timed from the first step that needs working out
   sweepJob = job;

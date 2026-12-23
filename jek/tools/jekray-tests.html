@@ -4185,6 +4185,34 @@ const TESTS = [
     },
   },
   {
+    name: 'While a sweep plays, what is saved and what Undo puts back has the setting where it was before; what works from the bench as it stands does not',
+    why: 'an edit made as the sweep played saved the lens wherever it was at that moment, and Undo put it back there',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), x = () => J.getParam('Lens', 'x'), R = () => J.getParam('Lens', 'surfaces.0.R');
+      const sw = (min, max) => ({ min, max, freq: 0.5, phase: 0, wave: 'sine' }), d = rigDoc();
+      const open = () => J.load(bench('swsave', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: sw(10, 30), 'surfaces.0.R': sw(40, 80) }, x: 20 }), screen({ name: 'Screen', x: 80 })]));
+      const go = async () => { await J.sweepPlay('Lens', 'x'); await J.sweepPlay('Lens', 'surfaces.0.R'); for (let i = 0; i < 300 && (Math.abs(x() - 20) < 1 || Math.abs(R() - r0) < 1); i++) await wait(10); };
+      const lensOf = o => o.elements.find(e => e.type === 'lens');
+      open(); const r0 = R(), bad = [];
+      await go();
+      const K = J.savedNow();
+      for (const [k, o] of Object.entries(K)) { const l = lensOf(o); if (l.x !== 20 || l.surfaces[0].R !== r0) bad.push(k + ' ' + l.x + ' ' + l.surfaces[0].R); }
+      const live = lensOf(J.serialize()); if (live.x === 20 || live.x !== x()) bad.push('live ' + live.x);
+      // an edit, and a part deleted, as it plays; each taken back
+      const button = t => [...d.querySelectorAll('#panel button')].find(b => b.textContent === t);
+      J.select('Screen'); button('Duplicate').click(); J.undo(); await wait(40);
+      if (x() !== 20 || R() !== r0 || J.serialize().elements.length !== 3) bad.push('undo of an edit ' + x() + ' ' + R());
+      open(); await go(); J.select('Lens'); button('Delete').click(); J.undo(); await wait(40);
+      if (x() !== 20 || R() !== r0) bad.push('undo of a deletion ' + x() + ' ' + R());
+      // paused, it is where it stopped, as before
+      open(); await go(); J.sweepPause(); const l = lensOf(J.savedNow().autosave);
+      if (l.x === 20 || l.x !== x()) bad.push('paused ' + l.x);
+      if (bad.length) console.log('sweep saved', bad);
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',

@@ -40,7 +40,7 @@ function plotItem(D, el) {
     cols: D.cols.map((c, j) => ({ name: String(c), unit: '', values: rows.map(r => (r[j] === '' ? null : r[j])) })) };
 }
 // (the bench as it stands, and the views its plots are set to)
-const plotsKey = () => { let v = ''; try { v = JSON.stringify([...viewState]); } catch (err) { v = String(Math.random()); } return snapshot() + '|' + v; };
+const plotsKey = () => { let v = ''; try { v = JSON.stringify([...viewState]); } catch (err) { v = String(Math.random()); } return snapshot(false, true) + '|' + v; };
 export async function plotsData() {
   const key = plotsKey();
   if (PLOTS.key === key && PLOTS.out) return PLOTS.out;
@@ -85,8 +85,8 @@ export async function plotsData() {
   })();
   PLOTS.busy = { key, p };
   // kept for the bench as it stands after (a panel made the first time gives its part its views' defaults), if it did not change meanwhile
-  const bench = snapshot();
-  try { const out = await p; if (snapshot() === bench) { PLOTS.key = plotsKey(); PLOTS.out = out; } return out; } finally { if (PLOTS.busy && PLOTS.busy.p === p) PLOTS.busy = null; }
+  const bench = snapshot(false, true);
+  try { const out = await p; if (snapshot(false, true) === bench) { PLOTS.key = plotsKey(); PLOTS.out = out; } return out; } finally { if (PLOTS.busy && PLOTS.busy.p === p) PLOTS.busy = null; }
 }
 
 /* the kinds asked for, as one file in the format: { name, blob, count } */

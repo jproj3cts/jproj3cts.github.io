@@ -5,7 +5,7 @@ import { liveMates, mateSpread, matesCopied, normMates } from '../core/mates.js'
 import { designOne, makeAssembly, splitAssembly } from './assembly.js';
 import { fmtLen } from '../core/format.js';
 import { V, deg, dropParts, extraSel, future, history, nextName, num, project, selectOne, selectedId, setSuppressed, uid } from '../state/project.js';
-import { makeElement, normElement, serialize } from '../state/elements.js';
+import { makeElement, normElement } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import {
@@ -26,7 +26,7 @@ import { saveNudge } from '../io/nudges.js';
 import { goal } from '../io/usage.js';
 import { hooks } from '../core/hooks.js';
 import { scheduleSave } from '../io/autosave.js';
-import { sweepBenchEdited } from './sweeps.js';
+import { benchToSave, sweepBenchEdited } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
 
 /* ==========================================================================
@@ -558,7 +558,7 @@ export function saveFile() {
   // each program's own file: JEKray's .jekray, the Optics designer's .optic, JEKrf's .jekrf, its RF designer's .rfd
   const ext = { ray: 'jekray', optic: 'optic', rf: 'jekrf', rfd: 'rfd' }[PAGE_MODE];
   const name = safeFileName(project.name) + '.' + ext;
-  downloadFile(name, new Blob([JSON.stringify(serialize(), null, 2)], { type: 'application/x-' + PAGE_FORMAT }));
+  downloadFile(name, new Blob([JSON.stringify(benchToSave(), null, 2)], { type: 'application/x-' + PAGE_FORMAT }));
   toast('Saved ' + name);
   markUnsaved(false);
   goal('save');

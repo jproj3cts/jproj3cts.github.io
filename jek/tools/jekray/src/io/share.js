@@ -1,9 +1,9 @@
 import { EMBED, FORMAT, LOCKED, PAGE_QUERY, VERSION } from '../core/constants.js';
 import { history, project, selectOne, selectedId } from '../state/project.js';
-import { getEl, normElementBase, serialize } from '../state/elements.js';
+import { getEl, normElementBase } from '../state/elements.js';
 import { traceScene } from '../engines/trace.js';
 import { requestRender } from '../ui/render.js';
-import { allSweeps, pauseAll, playAll, playing } from '../ui/sweeps.js';
+import { allSweeps, benchToSave, pauseAll, playAll, playing } from '../ui/sweeps.js';
 import { V3D } from '../ui/view3d.js';
 import { holdScroll, mainPanel, pinBoxes, pinOk, pins, renderPanel, setPins, viewState, vs } from '../ui/panel.js';
 import { h } from '../ui/dom.js';
@@ -64,7 +64,7 @@ export function applyUi(ui) {
   });
 }
 export function shareData() {
-  const d = serialize(), multi = d.benches.length > 1;
+  const d = benchToSave(), multi = d.benches.length > 1;
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const els = d.elements.map(e => {
     const def = normElementBase(e.type === 'fcomp' ? { type: 'fcomp', kind: e.kind, name: 'x' } : { type: e.type, name: 'x' }) || {};

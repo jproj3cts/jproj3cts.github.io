@@ -118,3 +118,13 @@ test('a bench with gain and no source says a seed lets its cavity be found', asy
   run({ ...bare, elements: bare.elements.filter(e => e.type !== 'gain') });
   assert.doesNotMatch(benchReadout()[1], /seed/);
 });
+
+test('with no loss but the output coupler, the best is the least transmission, up to Psat ln g0', () => {
+  const { L } = run(osc(1.2)), most = L.G[0].Psat * Math.log(1.2);
+  assert.equal(L.best.least, true);
+  assert.ok(Math.abs(L.best.P / most - 1) < 1e-3, L.best.P + ' W for ' + most);
+  // a second mirror that lets 1% out gives the coupler a best of its own (Rigrod)
+  const lossy = osc(1.2); lossy.elements[0].reflect = 99;
+  const M = run(lossy).L;
+  assert.ok(!M.best.least && M.best.R > 0.9 && M.best.R < 0.99, 'R ' + M.best.R);
+});

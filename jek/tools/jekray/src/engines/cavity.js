@@ -1070,7 +1070,7 @@ export function laserState(c) {
     let a = Tg[Math.max(0, kb - 1)], b = Tg[Math.min(Tg.length - 1, kb + 1)];
     for (let i = 0; i < 60; i++) { const m1 = a + (b - a) * 0.382, m2 = a + (b - a) * 0.618; Pof(1 - m1) < Pof(1 - m2) ? a = m1 : b = m2; }
     const Tb = 0.5 * (a + b);
-    out.best = { e: oc.e, R: 1 - Tb, P: Pof(1 - Tb) };
+    out.best = { e: oc.e, R: 1 - Tb, P: Pof(1 - Tb), least: kb === 0 };     // (least: still rising at the least transmission tried, where nothing but the coupler takes light)
   }
   return out;
 }

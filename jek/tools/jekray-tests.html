@@ -7475,6 +7475,35 @@ const TESTS = [
     tol: 2e-4, unit: ' (reflectance)',
     run: J => { J.load(laserBench(1.06)); return J.laser().best.R; },
   },
+  {
+    name: 'A laser cavity’s panels: its own finesse, the same saturated gain on the card and the part, its best output coupler, and with no source what lets it be found',
+    why: 'a flat 90% output mirror, gain ×1.2 a pass: finesse 59.63, line width 28.57 MHz, ×1.054 a pass, whichever the light model. With no loss but the coupler the less it lets out the better, up to Psat ln g0 = 350 mW. With no source the bench asks for a seed and the gain is read at its line centre (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const seed = src({ id: 's', name: 'Seed', x: 60, angle: 180, wavelength: 1064, gauss: true, w0: 2, width: 4 });
+      const els = [{ type: 'mirror', id: 'a', name: 'HR', x: -38, y: 0, angle: 0, R: 200, reflect: 100 }, { type: 'gain', id: 'g', name: 'Gain', x: 0, y: 0, angle: 0, g0: 1.2, isat: 2.9, centre: 1064, fwhm: 0.6 },
+        { type: 'mirror', id: 'm', name: 'OC', x: 50, y: 0, angle: 180, reflect: 90, transmit: 10 }];
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), box = id => [...doc.querySelectorAll('#' + id + ' dt')].map(d => d.textContent + ': ' + (d.nextSibling || {}).textContent).join('\n') + '\n' + doc.getElementById(id).textContent, panel = () => box('panel'), bad = [];
+      if (doc.getElementById('benchPanel').style.display === 'none') doc.getElementById('btnSideTab').click();   // the Bench panel, from the gear
+      for (const light of [{ rays: true, envelope: false, field: false }, { rays: false, envelope: true, field: false }, { rays: false, envelope: false, field: true }]) {
+        J.load(bench('laser', [...els, seed], { maxBounces: 200, minPower: 0.1, light }));
+        J.select(null); await wait(50);
+        const tab = doc.querySelector('#benchPanel .rt-tab.cav');
+        if (!tab) { bad.push('no Cavity tab'); continue; }
+        tab.click(); await wait(50);
+        const card = box('benchPanel');
+        for (const want of [/Finesse, without the gain: 59\.63/, /Linewidth \(FWHM\), without the gain: 28\.57 MHz/, /Round-trip power kept, without the gain: 90\.000%/, /×1\.054 a pass in Gain/, /Best output coupler: as little transmission on OC as you can: up to 350 mW/]) if (!want.test(card)) bad.push(want + ' not on the card: ' + card.slice(0, 500));
+        J.select('Gain'); await wait(50);
+        if (!/1064 nm: ×1\.054 a pass/.test(panel())) bad.push('the part: ' + panel().slice(0, 300));
+      }
+      J.load(bench('laser', els)); J.select(null); await wait(50);
+      if (!/a weak seed source aimed along the cavity lets it be found/.test(box('benchPanel'))) bad.push('no word of a seed');
+      J.select('Gain'); await wait(50);
+      if (!/1064 nm: ×1\.2 a pass/.test(panel())) bad.push('no source: ' + panel().slice(0, 300));
+      if (bad.length) console.log('laser panels', bad.join(' | '));
+      return bad.length ? 0 : 1;
+    },
+  },
   { group: 'Atomic vapour cells' },
   {
     name: 'Rubidium vapour has its density at room temperature',

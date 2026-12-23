@@ -1348,7 +1348,11 @@
   .rt-btn.rt-tbl { display: inline-flex; align-items: center; gap: 0.4rem; }
   .rt-tbl .ic { width: 15px; height: 15px; }
   .rt-bar .rt-file { margin: 0 auto; }
-  .rt-bar .rt-file.rt-squeezed { visibility: hidden; }
+  /* the name is always there: where the bar is short of room for it (ui/tours.js centreName), Share gives up its word, then
+     the fit and measure icons go (they are in the View menu), then group and ungroup (Edit); a name still too long ends in an ellipsis */
+  .rt-bar.rt-short #btnShare { gap: 0; font-size: 0; }
+  .rt-bar.rt-shorter .rt-quick [data-click], .rt-bar.rt-shortest #btnQGroup, .rt-bar.rt-shortest #btnQUngroup { display: none; }
+  .rt-bar.rt-shortest #projName { min-width: 3.5rem; }
   /* centred on the page when it clears both sides (ui/tours.js centreName) */
   @media (min-width: 961px) {
     .rt-bar { position: relative; }
@@ -1462,7 +1466,7 @@
     .rt-bar { flex-wrap: nowrap; }
     .rt-bar .rt-group { flex-wrap: nowrap; flex: none; }
     .rt-file { flex: 0 1 auto; min-width: 0; }
-    .rt-file .rt-name { flex: 0 1 var(--name-w, 15rem); width: var(--name-w, 15rem); min-width: 0; max-width: 26rem; }
+    .rt-file .rt-name { flex: 0 1 var(--name-w, 15rem); width: var(--name-w, 15rem); min-width: 5rem; max-width: 26rem; text-overflow: ellipsis; }
   }
   @media (max-width: 1140px) { #btnExamples, #btnShare { display: none; } }
   @media (max-width: 1040px) { .rt-quick [data-click], .rt-qsep { display: none; } }

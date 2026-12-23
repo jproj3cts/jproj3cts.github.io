@@ -647,16 +647,19 @@ export function wireTours() {
        width), wherever it then clears both sides; else back in the gap */
     const centreName = () => {
       const file = nameInput.closest('.rt-file'), bar = file && file.parentElement;
-      if (!bar || window.innerWidth <= 960) { if (file) file.classList.remove('rt-centred', 'rt-squeezed'); return; }
+      if (bar) bar.classList.remove('rt-short', 'rt-shorter', 'rt-shortest');
+      if (!bar || window.innerWidth <= 960) { if (file) file.classList.remove('rt-centred'); return; }
       file.classList.remove('rt-centred');
-      const B = bar.getBoundingClientRect(), F = file.getBoundingClientRect();
-      const before = [...bar.children].slice(0, [...bar.children].indexOf(file)).filter(n => n.getClientRects().length);
-      const leftEnd = Math.max(B.left, ...before.map(n => n.getBoundingClientRect().right));
-      const right = bar.querySelector('.rt-right'), rightStart = right ? right.getBoundingClientRect().left : B.right;
+      const before = [...bar.children].slice(0, [...bar.children].indexOf(file)), right = bar.querySelector('.rt-right');
+      const ends = () => {
+        const B = bar.getBoundingClientRect(), rights = before.filter(n => n.getClientRects().length).map(n => n.getBoundingClientRect().right);
+        return [Math.max(B.left, ...rights), right ? right.getBoundingClientRect().left : B.right];
+      };
+      // too little room between the two sides to read it: the bar's own words and icons give way, one lot at a time
+      for (const c of ['rt-short', 'rt-shorter', 'rt-shortest']) { const [a, b] = ends(); if (b - a < 112 + 24) bar.classList.add(c); }
+      const B = bar.getBoundingClientRect(), F = file.getBoundingClientRect(), [leftEnd, rightStart] = ends();
       const l = B.left + B.width / 2 - F.width / 2;
       if (l > leftEnd + 12 && l + F.width < rightStart - 12) file.classList.add('rt-centred');
-      // too little room between the two sides to read it (a stub of the name helps no one): hidden till there is
-      file.classList.toggle('rt-squeezed', !file.classList.contains('rt-centred') && rightStart - leftEnd < 112 + 24);
     };
     // (worked out again when the bar or either side of it changes: Get Pro shown, the 3D view's icons)
     const ro = new ResizeObserver(centreName);

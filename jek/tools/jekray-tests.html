@@ -16445,6 +16445,27 @@ const TESTS = [
       return open && fly.hidden && J.serialize().elements.length === n ? 1 : 0;
     },
   },
+  {
+    name: 'The bench\u2019s name stays in the bar at every window width',
+    why: 'signed out, a change that put the dot on Save hid the name in windows from 1100 to 1262 px wide: at each width it is shown, at least 80 px of it (56 in the narrowest), clear of what is on either side (the number of widths where it is)',
+    want: 8, tol: 0, unit: '',
+    run: async J => {
+      J.load({ format: 'jekray', version: 1, name: 'Michelson interferometer', elements: [] });
+      const rig = document.getElementById('rig'), D = rigDoc(), W = rigWin(), was = rig.style.width, ids = ['btnGetPro', 'acct', 'saveDot'], hid = ids.map(i => D.getElementById(i).hidden);
+      let n = 0;
+      try {
+        for (const i of ids) D.getElementById(i).hidden = false;
+        for (const w of [970, 1060, 1100, 1160, 1272, 1280, 1366, 1920]) {
+          rig.style.width = w + 'px';
+          for (let i = 0; i < 5; i++) await new Promise(r => W.requestAnimationFrame(r));
+          const N = D.getElementById('projName'), r = N.getBoundingClientRect(), R = D.querySelector('.rt-bar .rt-right').getBoundingClientRect(), L = D.querySelector('.rt-bar .rt-quick').getBoundingClientRect(), B = D.querySelector('.rt-bar').getBoundingClientRect();
+          const ok = W.getComputedStyle(N).visibility === 'visible' && r.width >= (w < 1000 ? 56 : 80) && r.left >= L.right - 1 && r.right <= R.left + 1 && R.right <= B.right + 1;
+          if (ok) n++; else console.log('bench name at ' + w, r.left, r.right, L.right, R.left, R.right, B.right);
+        }
+      } finally { ids.forEach((id, i) => { D.getElementById(id).hidden = hid[i]; }); rig.style.width = was; }
+      return n;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

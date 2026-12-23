@@ -90,6 +90,12 @@ A loop past its gain margin does not settle: its run in time swings, held by the
 
 The readout gives the error and the output at the end (their means over the run's last tenth), where each drive stands from rest (a laser's frequency in Hz, a piezo's travel in nm), the margins, the noise left on the error and on each drive, and how long the solve took. As a sweep plays, the loop is solved for its steps one after another; until a step's answer comes the last figures stay, marked as a moment old. **Loop in time** draws the error and the output through the run; **Loop gain** draws $$|L|$$ and its phase against frequency. Both save as PNG or CSV.
 
+## Loop closed, and the drives at rest
+
+The bench is traced and drawn with the servo's drives at rest. A photodetector the loop holds therefore has two readings, and its panel names them: **loop closed**, where the loop ends, and **drives at rest**. The line under its name is the first, and so is what its **Out port** carries.
+
+A scan, a tolerance study or the optimiser reads the light with the drives at rest, and its result says so, unless the measure is one of **Servo's loop** under **Measured with**: a photodetector's output voltage or power with the loop closed, or the servo's own output and error. Those solve the loop at every setting, which takes a second or two each on a small bench and much longer for a cavity in the diffracted field; the scan can be stopped. Scan the free mirror of a locked interferometer and the detector stays at its setpoint while the servo's output runs. With the servo's **Loop** set to Open none is closed, and these measures are not offered.
+
 In a script, `J.elec.loop('Servo')` returns all of it: the run in time (`t`, `series.e`, `series.u`, each drive's `x`), the loop gain (`f`, `Lre`, `Lim`), `fu`, `pm`, `f180`, `gm`, `osc`, and the noise spectra.
 
 ## Standing alone

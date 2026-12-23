@@ -93,3 +93,44 @@ test('while a sweep plays the servo\u2019s readout keeps its last solved figures
     assert.ok(!loopOf(getEl('servo')).old && row('Loop') === 'Solved');
   });
 });
+
+/* The mirror scanned moves 100 nm: at 2 x 2 pi / 633 nm of phase a metre the light swings through 0.316 of a fringe with
+   the drives at rest. With the loop closed the piezo (20 nm a volt) takes up the 100 nm, 5 V of the servo's output, and
+   the detector stays at the 1.26 V it is held at. */
+const O = await import('../../src/ui/optimise.js');
+test('a scan with the servo\u2019s loop closed holds the setpoint, one with its drives at rest runs over the fringe, and each says which', async () => {
+  const B = michelson({ servo: { tsim: 0.05 } });
+  B.elements[3].sweeps = { y: { min: 25, max: 25.0001, freq: 0.5, phase: 0, wave: 'sine' } };
+  loadProject(B); TRACE.setLastTraceKey(null); TRACE.traceScene();
+  const pd = getEl('pd'), S = getEl('servo'), m2 = getEl('m2');
+  assert.ok(O.measurable().includes(S), 'the servo can be measured');
+  assert.deepEqual(O.metricsOf(pd).filter(m => m.fam === 'servo').map(m => m.key), ['lvolt', 'lmw']);
+  const scan = (t, k) => O.scanSweep(m2, 'y', t, k, 3).map(q => q.raw);
+  const V = scan(pd, 'lvolt'), rest = scan(pd, 'dvolt'), out = scan(S, 'sout'), err = scan(S, 'serr');
+  assert.ok(V.every(v => Math.abs(v - 1.26) < 0.01), 'held: ' + V);
+  assert.ok(err.every(v => Math.abs(v) < 1e-4), 'its error: ' + err);
+  assert.ok(Math.abs(out[0] - out[2] - 5) < 0.05, '100 nm at 20 nm a volt: ' + out);
+  assert.ok(rest[0] - rest[2] > 2, 'at rest: ' + rest);
+  assert.match(O.metricRead([[pd, 'lvolt']]), /^read with the servo\u2019s loop solved at each setting/);
+  assert.match(O.metricRead([[pd, 'dvolt']]), /^read with the servo\u2019s drives at rest: its loop is not closed/);
+  // the panel's line is the loop's, and says so; with the lock off there is no loop closed and nothing is said of one
+  assert.match(O.partHeadline(pd), /1\.25\d+ V out, the servo\u2019s loop closed$/);
+  S.lock = 'off'; TRACE.setLastTraceKey(null); TRACE.traceScene();
+  assert.match(O.partHeadline(pd), / V out$/);
+  assert.equal(O.metricRead([[pd, 'dvolt']]), '');
+  assert.ok(!O.measurable().includes(S) && !O.metricsOf(pd).some(m => m.fam === 'servo'));
+});
+test('on the page, a scan with the loop closed waits for the worker\u2019s loop at each step', async () => {
+  const B = michelson({ servo: { tsim: 0.05 } });
+  B.elements[3].sweeps = { y: { min: 25, max: 25.0001, freq: 0.5, phase: 0, wave: 'sine' } };
+  loadProject(B); TRACE.setLastTraceKey(null); TRACE.traceScene();
+  const want = O.scanSweep(getEl('m2'), 'y', getEl('servo'), 'sout', 3).map(q => q.raw);
+  loadProject(B); TRACE.setLastTraceKey(null); TRACE.traceScene();
+  await onPage(async (jobs, land) => {
+    const g = O.scanGen(getEl('m2'), 'y', getEl('servo'), 'sout', 3, 0);
+    let r = g.next(), asked = 0;
+    while (!r.done) { if (r.value.wait) { asked += jobs.length; while (jobs.length) await land(); await r.value.wait; } r = g.next(); }
+    assert.ok(asked >= 2, 'asked of the worker: ' + asked);
+    r.value.pts.forEach((q, i) => assert.ok(Math.abs(q.raw - want[i]) < 1e-4, i + ': ' + q.raw + ' for ' + want[i]));
+  });
+});

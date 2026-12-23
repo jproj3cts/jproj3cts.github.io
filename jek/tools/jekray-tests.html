@@ -3177,7 +3177,7 @@ const TESTS = [
     name: 'Every optimiser metric says what it is measured with',
     why: 'rays, the Gaussian beam, the diffracted field, first-order optics, a fibre or detector, or the pulse, so the dialogs can sort them into tabs',
     want: 0, tol: 0, unit: ' unlabelled',
-    run: J => J.metricList().filter(m => !['rays', 'gauss', 'field', 'paraxial', 'device', 'pulse'].includes(m.fam)).length,
+    run: J => J.metricList().filter(m => !['rays', 'gauss', 'field', 'paraxial', 'device', 'pulse', 'servo'].includes(m.fam)).length,
   },
   {
     light: 'field',

@@ -26,7 +26,7 @@ import { binCache } from './screen-stats.js';
 import { cdiv, cmul } from '../core/numeric.js';
 import { besselJn } from '../core/special.js';
 import { compileSignalFunction } from '../core/mask.js';
-import { loopOf, loopSeeds, loopState, loopSystem } from './loop.js';
+import { loopOf, loopSeeds, loopStand, loopState, loopSystem } from './loop.js';
 
 export const ELEC_YELLOW = '#f2c14e';
 export const DARK = '#2b2617';
@@ -922,7 +922,7 @@ export function solve(lite) {
   const seeds = lite ? null : loopSeeds(lkey), key = lite ? '' : key0 + loopState(lkey);
   if (!lite && memo.key === key) return memo.R;
   const feed = new Map(wires.map(F => [pkey(...F.b), F.a]));     // an input's port, to the output wired to it
-  const out = new Map(), warn = new Map(), state = new Map(), lock = new Map();
+  const out = new Map(), warn = new Map(), state = new Map(), lock = new Map(), light = new Map();   // (light: what each photodetector takes in with the drives as they are, mW)
   const note = (el, msg) => { if (!warn.has(el.id)) warn.set(el.id, []); if (!warn.get(el.id).includes(msg)) warn.get(el.id).push(msg); };
   const byId = new Map(els.map(e => [e.id, e]));
   const input = (el, i, allowEmpty = false) => {
@@ -988,6 +988,7 @@ export function solve(lite) {
         if (why) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, why); out.set(pkey(E.id, k), refusedSig('V', 'not read in this light model', 'its light is not read in this light model')); continue; }
         if (P.pending) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is being worked out from the diffracted field, at each level of its drive: its output follows when it is'); out.set(pkey(E.id, k), pendingSig('V')); continue; }
         if (P.refused && D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is not worked out (' + P.refused + '): neither is its output');
+        if (!P.refused && !D.ch) light.set(E.id, P.dc);
         out.set(pkey(E.id, k), P.refused ? refusedSig('V', P.refused) : detOutput(E, P, m => note(E, m), D.ch));
       }
       for (const m of OS.notes) for (const { el: E, ch } of dets) if (ch !== 'y' && ch !== 'sum' && wires.some(F => F.a[0] === E.id)) note(E, m);
@@ -1107,7 +1108,7 @@ export function solve(lite) {
   }
   for (const el of els) visit(el);
   if (optical && optState === 0) runOptics();
-  memo = { key, R: { out, warn, lock, driven } };
+  memo = { key, R: { out, warn, lock, light, driven } };
   return memo.R;
 }
 /* what one of a part's later ports carries (a lock-in's SINE OUT) */
@@ -1128,6 +1129,20 @@ function elecDetSignal(el) {
   if (!isDet(el)) return null;
   const R = solve();
   return R.driven ? R.out.get(pkey(el.id, portsOf(el).length - 1)) || null : null;
+}
+/* What a photodetector reads with the servos' loops closed, as solved: its light (mW) and output (V) where the run ends.
+   detectorReading and every other figure of the light are of the bench traced with the drives at rest, so a detector a
+   loop holds has two readings, and each is said to be which. null where no loop is closed on the bench, or it is not
+   solved; { pending } while it is worked out, with the last answer's figures where there are any ({ old: true }) */
+export function loopReading(el) {
+  if (el.type !== 'detector' || el.qpd || el.mmw || notRead(el)) return null;
+  const L = loopStand();
+  if (!L || L.refused) return null;
+  if (!L.R) { const d = L.old && L.old.dets && L.old.dets[el.id]; return Object.assign({ pending: true }, d ? { old: true, ...d } : {}); }
+  if (L.R.dets && L.R.dets[el.id]) return Object.assign({}, L.R.dets[el.id]);
+  // (one the loop does not read, in the light its drives move)
+  const R = solve(), S = R.out.get(pkey(el.id, portsOf(el).length - 1)), mw = R.light.get(el.id);
+  return S && S.pending ? { pending: true } : !S || S.refused || mw === undefined ? null : { V: S.dc, mw };
 }
 /* what a part's input receives */
 export function inputOf(el, i) {

@@ -247,7 +247,7 @@ function makeMap(Sys, others) {
       if (!Number.isFinite(P.dc)) return { refused: D.el.name + '\u2019s light is not worked out' };
       const S = ELEC_IN.detOutput(D.el, P, () => {}, D.ch);
       if (S.refused) return { refused: D.el.name + '\u2019s output is not worked out (' + S.refused + ')' };
-      out.push({ dc: S.dc, T: S.tones.map(t => ({ f: t.f, re: t.re, im: t.im })), psd: S.psd });
+      out.push({ dc: S.dc, mw: P.dc, T: S.tones.map(t => ({ f: t.f, re: t.re, im: t.im })), psd: S.psd });
     }
     return out;
   });
@@ -418,6 +418,16 @@ export function loopOf(el) {
   const now = LS.last && LS.cache.get(LS.last), R = now || LS.last && landed(loopSystem());
   return R && R.servos && R.servos[el.id] ? Object.assign({ ...(now ? {} : { old: true }), evals: R.evals, ms: R.ms, t: R.t, acts: R.acts, f: R.f, dt: R.dt, N: R.N, loopNotes: R.notes }, R.servos[el.id]) : null;
 }
+/* The bench's servo loops as its figures stand: null with no loop through the light, or with every servo's lock off; else
+   { servos, refused (not solved, so the drives are at rest), R: the answer for the bench as it is, or null while it is
+   worked out, old: the last one that came } */
+export function loopStand() {
+  const Sys = loopSystem();
+  if (!Sys || Sys.servos.every(S => S.lock === 'off')) return null;
+  solve();
+  const R = (LS.last && LS.cache.get(LS.last)) || null, old = R ? null : landed(Sys), Q = R || old;
+  return { servos: Sys.servos, dets: Sys.dets, R, old, refused: !!Q && Sys.servos.every(S => (Q.servos[S.id] || {}).refused) };
+}
 function lpBenchKey() {
   const els = project.elements.filter(e => e.type === 'elec' && ELEC_KINDS[e.kind]);
   return ELEC_IN.restKey() + '|' + JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = e; return rest; }), (project.fibres || []).filter(F => F.wire).map(F => [F.a, F.b])]);
@@ -521,8 +531,10 @@ function loopRun0() {
   if (Map0.over) notes.push('The drive went further than ' + LOOP_EVALS + ' traces of the bench reach: the loop is solved to ' + fmtT(run.tEnd) + ', where the traces ran out');
   // where it ends: the drives' and the outputs' mean over its last tenth
   const xEnd = run.xEnd, uEnd = run.uEnd;
-  const lin = linear(Sys, R0, Map0, xEnd, uEnd, cavPole, false, run.limits);
-  const out = { key, t: run.t, f: Array.from(ELEC_IN.FG), dt, N: run.n, evals: Map0.evals, ms: 0, servos: {}, acts: [], notes };
+  const lin = linear(Sys, R0, Map0, xEnd, uEnd, cavPole, false, run.limits), end = Map0.exact(xEnd);
+  const out = { key, t: run.t, f: Array.from(ELEC_IN.FG), dt, N: run.n, evals: Map0.evals, ms: 0, servos: {}, acts: [], notes,
+    // (what each photodiode in the loop reads there, for the readouts: engines/elec.js loopReading)
+    dets: Object.fromEntries(Sys.dets.map((D, j) => [D.el.id, end && !D.ch ? { V: end[j].dc, mw: end[j].mw } : null]).filter(q => q[1])) };
   Sv.forEach((S, i) => {
     const q = lin ? lin.servos[i] : null, nts = servoNotes.get(S.id);
     if (lin && lin.servos[i].limit) nts.push('Its integrator stands at its limit (' + fmtV(S.ilim) + ')');

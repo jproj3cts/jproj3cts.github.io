@@ -14506,7 +14506,7 @@ const TESTS = [
       J.load({ format: 'jekray', version: 1, elements: [] });
       const name = J.newLensDesign();
       try {
-        for (let k = 0; k < 2; k++) { wsPick('OBJ'); wsClick('Insert an element'); wsClick('Singlet'); }
+        for (let k = 0; k < 2; k++) { wsPick('OBJ'); wsClick('Insert an element'); wsClick('Singlet', null, 'menuitem'); }
         const R = [22.01359, -435.76044, -22.21328, 20.29192, null, 79.68360, -18.39533], T = [3.25896, 6.00755, 0.99997, 0, 4.75041, 2.95208];
         R.forEach((r, i) => { if (r !== null) wsSet('Radius of surface ' + (i + 1), r); });
         T.forEach((t, i) => wsSet('Thickness of surface ' + (i + 1), t));

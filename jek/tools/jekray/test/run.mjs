@@ -87,7 +87,7 @@ if (!failed && plan.node.length && !flag('--no-node')) {
   console.log(`\n== Node: ${plan.node.length} file(s)`);
   const r = spawn(process.execPath, ['--test', ...plan.node.map(f => join('test', 'node', f))], { cwd: rootT, stdio: ['ignore', 'pipe', 'inherit'] });
   let out = ''; r.stdout.on('data', d => { out += d; });
-  await new Promise(res => r.on('close', code => { const m = /# pass (\d+)\s+# fail (\d+)/.exec(out); console.log(m ? `Node: ${m[1]} passed, ${m[2]} failed` : out.slice(-400)); if (code) { failed = true; console.log(out.split('\n').filter(l => /^not ok/.test(l)).join('\n')); } res(); }));
+  await new Promise(res => r.on('close', code => { const m = /# pass (\d+)\s+# fail (\d+)/.exec(out); console.log(m ? `Node: ${m[1]} passed, ${m[2]} failed` : out.slice(-400)); if (code) { failed = true; console.log(out.split('\n').filter(l => /^\s*(not ok|error: )/.test(l)).join('\n')); } res(); }));
 }
 
 // the browser suite: the chosen groups, on the repository served locally

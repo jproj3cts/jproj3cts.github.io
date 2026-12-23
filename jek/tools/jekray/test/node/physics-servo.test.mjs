@@ -221,8 +221,9 @@ test('a servo alone, past its range: stepped in time, its waveform as a brute-fo
     assert.ok(Math.abs(A.o.dc - B.dc) < 2e-3, 'dc ' + A.o.dc + ' for ' + B.dc);
     for (const f of C.fs) near(A.at(f), B.at(f), 2e-3, JSON.stringify(C.gens) + ' at ' + f + ' Hz');
     assert.ok(A.notes.some(n => /end of its range/.test(n)), JSON.stringify(A.notes));
-    // fast enough to follow a knob: some milliseconds, the second time it is asked (the first compiles the code)
-    const ms = Math.min(A.ms, alone(C.gens, Object.assign({}, C.sv, { voff: 1e-9 })).ms);
+    // fast enough to follow a knob: some milliseconds, the best of five more (the first compiles the code, and the
+    // compiler's and the garbage collector's own time falls on any of them)
+    const ms = Math.min(A.ms, ...[1, 2, 3, 4, 5].map(i => alone(C.gens, Object.assign({}, C.sv, { voff: i * 1e-9 })).ms));
     assert.ok(ms < 50, ms + ' ms');
   }
 });

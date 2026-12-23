@@ -4573,6 +4573,22 @@ const TESTS = [
     },
   },
   {
+    name: 'The Scan tab\u2019s Setting list has the setting first, then its part, so the closed box tells two settings of one part apart; pointed at, it has them in full',
+    why: 'the box cut \u201cf = 50 mm biconv\u201d for the lens\u2019s X and its thickness alike (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      J.load(bench('swname', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ name: 'f = 50 mm biconvex', sweeps: { x: sw(-20, 20), 'gaps.0': sw(4, 6) } }), screen({ name: 'Screen', x: 60 })]));
+      $('btnTol').click(); await wait(40); d.querySelector('[data-swtab="scan"]').click(); await wait(40);
+      const s = $('scanVar'), names = [...s.options].map(o => o.textContent), t0 = s.title;
+      s.value = s.options[1].value; s.dispatchEvent(new W.Event('change', { bubbles: true })); const t1 = s.title;
+      $('sweepsClose').click();
+      const ok = names[0] === 'x of f = 50 mm biconvex' && names[1] === 'thickness 1 of f = 50 mm biconvex' && t0 === names[0] && t1 === names[1];
+      if (!ok) console.log('setting names', JSON.stringify([names, t0, t1]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',

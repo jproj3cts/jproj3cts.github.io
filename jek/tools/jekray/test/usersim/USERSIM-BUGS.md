@@ -2050,7 +2050,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: narrow the Tolerance and Steps columns, or drop Tolerance from the Play tab below a width.
 
 ## US-185: The scan's Setting box cuts the name before the setting
-- Status: open
+- Status: fixed on `qa-campaign` (on `main` until that is merged)
 - Kind: usability, low
 - Area: src/ui (Scan tab form)
 - Found: visits E12D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker

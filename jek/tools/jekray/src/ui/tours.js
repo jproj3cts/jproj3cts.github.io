@@ -758,8 +758,9 @@ export function wireTours() {
     nBox.addEventListener('dblclick', () => nBox.select());
     SW_FILL.scan = keep => {
       const was = varSel.value;
-      varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, el.name + ': ' + paramLabel(path))));
+      varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, paramLabel(path) + ' of ' + el.name)));      // (the setting first: a closed box too narrow for both cuts the part's name)
       if ([...varSel.options].some(o => o.value === was)) varSel.value = was;
+      nameVar();
       fillTargets(targetSel);
       measure();
       if (studyJob && studyJob.tab === 'scan') return;       // (one under way: its plot, till it ends)
@@ -767,6 +768,8 @@ export function wireTours() {
     };
     // the scan on show and the state it was last drawn in: where its setting was, and whether the bench had changed since
     let shown = null, shownAt = null, shownOld = false;
+    const nameVar = () => { const o = varSel.selectedOptions[0]; varSel.title = o ? o.textContent : ''; };
+    varSel.addEventListener('change', nameVar);
     const clearScan = () => { shown = null; result.textContent = ''; plotGone(cv); cv.style.opacity = ''; setBox.replaceChildren(); setBox.hidden = true; };
     /* where the reading was best, as the metric's goals have it: its first goal if that is the smallest or the largest
        (the smallest of its size for a reading that counts either way of 0, as the optimiser does); a metric first

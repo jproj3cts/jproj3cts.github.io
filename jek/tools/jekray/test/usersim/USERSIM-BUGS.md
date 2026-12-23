@@ -34,7 +34,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: click the rail's lens button, press Escape: the list is still open.
 
 ## US-3: The Bench panel counts no rays while light is on the bench, and does not say why
-- Status: open. Confirmed 23 Dec 2026.
+- Status: fixed in fec766b2 (as US-57)
 - Kind: usability.
 - Area: the Bench panel's figures, `src/ui/readouts.js:113`.
 - What happens: "Rays from sources 0" and "Ray segments drawn 0" with a beam drawn and 0.96938 mW on a detector, and
@@ -467,7 +467,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a "back to where it was" control or a mark on the slider. Whether Pause should restore is the owner's choice.
 
 ## US-45: A lens 0.2 mm or more off the beam's height bends a Gaussian beam twice, so the spot reads 1.2 mm in place of micrometres
-- Status: open
+- Status: fixed in f6f8a573. The faces are met in 3D past their rims too, so a face just left is no longer met again, and a real second meeting (a beam going back and forth between two faces) still is. The same commit puts right the s and p losses of a beam above or below a curved face's middle, which were the wrong way round. Left: a beam rising steeply (some 40°) and split at a screen's edge has its footprint there drawn unstretched up the face.
 - Kind: bug, high
 - Area: engines/trace.js:1480-1489 and 1504 (the "near" test for a beam that overlaps an element its reference ray misses)
 - Found: visits F7S (blamed on two faint stray rays; that is not the cause), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -484,7 +484,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
   height, as the main test does. The first was tried on a served copy of the page (nothing in the repository): Z 74.5 gives 1.339 µm and 91.79%, Z 76 2.26 µm, two beams. The suites were not run on it. Test: a lens off in Z against the same lens off in Y.
 
 ## US-46: In Rays, a detector lit by one unpolarised laser along one path refuses to read
-- Status: open
+- Status: fixed in b68fd58e
 - Kind: bug, high (no reading at all, and a wrong reason, with a new source's default polarisation)
 - Area: engines/fibre-face.js:1243-1256 (`twoPaths`)
 - Found: visits C3E ("4 paths" with two arms: two arms × two polarisations), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -498,7 +498,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
   from one laser must still count as two paths.
 
 ## US-47: A small spot is lost from the screen's figures when wider light also reaches the screen
-- Status: open
+- Status: fixed in 5920afc5, with the photodiode's same fault in the diffracted field; the demos' snapshot in e51c9379
 - Kind: bug, high
 - Area: engines/fibre-face.js:1263-1294 (`gaussScreen`: one grid of 96 × 128 points over a window that holds every arrival). The photodiode in the diffracted
   field shows the same fault (likely the same kind of grid; line not traced)
@@ -514,7 +514,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
   drawn profile only. A check: the grid's power against each arrival's own, worked out in closed form.
 
 ## US-48: "Peak irradiance" is half what it should be for an unpolarised source
-- Status: open
+- Status: fixed in 2cd3b88f (the figure Scan, the optimiser and the data export take too)
 - Kind: bug, high
 - Area: engines/diffraction.js:842 (`peak` from the strongest arrival alone, times its share `segW`)
 - Found: visits G2E, C1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -529,7 +529,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: take the peak from all that adds up at the brightest point (the two halves of one unpolarised source at least). Scan, the optimiser and the data export take the same figure (`fpeak`).
 
 ## US-49: A screen reports over 100% of the light from a source with several wavelengths
-- Status: open
+- Status: fixed in 15749201
 - Kind: bug, high
 - Area: engines/screen-stats.js:304, `powerPct` in `gaussStats` (`new Map(A.map(a => [a.src.id, a.b.lmw]))` keeps one line's mW a source)
 - Found: visits A1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -541,7 +541,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: add up the mW of each source's lines that reach the screen's sources: the key `src.id + nm`, or `lmw × sourceLines(src).length`, as Rays does.
 
 ## US-50: The Aberrations tab's figures are wrong unless the source's rays are in a line
-- Status: open
+- Status: fixed in 937eaa23
 - Kind: bug, high
 - Area: engines/pd-cavity.js:342-420 (`aberrations`: sets the number of rays but leaves the source's `pattern`), and `aberField` after it
 - Found: visits C1S (NA 0.0425 against 0.0395), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -554,7 +554,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: set `pattern: 'line'` (and the fan's weights off) while the tab traces, and put it back after with the rest of `save`.
 
 ## US-51: The line under a part's name, and the greyed tabs, show the bench before the last change
-- Status: open
+- Status: fixed in ac192bf9
 - Kind: bug, high (a wrong number in the most prominent place)
 - Area: ui/panel.js:817-819 (the line), ui/panels.js:262 (the tabs), ui/actions.js:36-44: `changed()` syncs the panel, and only then asks for the drawing that traces the bench
 - Found: visits A1N, J2D, E6S, C1S, C3E, D1S, G2E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -567,7 +567,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: run the syncs that read the trace (the line, the tabs' greying) after the trace, with `updateReadouts()` (ui/render.js:1356), including when the diffracted field or a worker's answer arrives.
 
 ## US-52: The detector's line says "0 mW on it · 0 V out" where its Readout says "Not read"
-- Status: open
+- Status: fixed in 5a7bcedf
 - Kind: bug, high (a false zero)
 - Area: ui/optimise.js:124-127 (`partHeadline` takes `detectorReading(el).mw`, which is 0 when `refused` is set)
 - Found: visits C3E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -578,7 +578,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: return no value where `refused`; the line says "Not read". "(View)" to "(Settings)" in ui/readouts.js:231. docs/jekray/free-space/source.md:67 also says View.
 
 ## US-53: A beam goes whole through a lens too small to pass 1% of it
-- Status: open
+- Status: open: the owner's choice, see Proposed
 - Kind: bug, medium
 - Area: engines/trace.js:1630 (`SPLIT_MIN` 0.01, line 125): when less than 1% lands on the lens the beam is neither split nor cut
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -589,9 +589,16 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: opening bench, lens Diameter 0 (becomes 0.1), click the screen.
 - Proposed: where less than 1% lands on it, send the beam round, as line 1640 on does for a gain sheet or filter. The owner should decide: the comment there keeps the beam on a small mirror
   or lens on purpose, for cavities. A rule by case (the beam goes round unless it comes back from a cavity) is a physics choice.
+- Proposed (23 Dec 2026, for the owner to agree): send the light where it goes whatever the share. Below 1% the beam goes round as the main branch, its field cut by the
+  part's shadow, as a gain sheet's or a filter's already does (`bypassEvent`, trace.js by `past > fin`), and the little that lands is followed as a branch of its own while it is above the
+  power floor. No rule by case is needed for a cavity: one whose mode fits its mirrors has nearly all its light on them, so it never comes to the 1%. What would change is a cavity whose
+  mirrors are far smaller than its beam: its light would leave round the mirrors, as it would on a table, and its field runs, which now hold the beam on the mirrors and cut it to their rims at
+  each pass, would lose it. To settle first: whether any demo or exercise relies on that, and what the extra branches cost. The Bench panel's f/number should then take the
+  narrower of the source's width and the lens's opening. Test: a 0.1 mm lens in a 10 mm beam against the same bench without the lens.
+
 
 ## US-54: In the diffracted field, the line and the Screen tab's Readout give the Gaussian beam's figures
-- Status: open
+- Status: fixed in cf72b0cf as far as the wording goes: the line and the Screen tab say they are read from the Gaussian beams. Their figures from the field itself are left for overhaul 3 (PLANS.md)
 - Kind: bug, medium
 - Area: engines/screen-stats.js:156 (`if (lightMode() !== 'rays') return gaussStats(...)`)
 - Found: visits G2E, C1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -603,7 +610,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
   model"), decided and not started; the owner agrees that plan first. Until then, "Read from the Gaussian beams" as the detector says.
 
 ## US-55: "Full width" in Gaussian light is the width of the calculation's window
-- Status: open
+- Status: the count is fixed in cf72b0cf ("Beams arriving", and in the docs' Screen page). The width is open: the owner's choice, see Proposed
 - Kind: bug, medium
 - Area: engines/screen-stats.js:307, `full: g.hi - g.lo` in `gaussStats`; the window is ±4w, engines/fibre-face.js:238
 - Found: visits G1S, E1N, E6S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -612,9 +619,13 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: a width of the light, defined, or no row.
 - Reproduce: opening bench, click the screen.
 - Proposed: the owner chooses the definition: the 1/e² width (2w; 4 × RMS for a Gaussian beam) is the usual one for a laser, or leave the row out in Gaussian light. Name the count "Beams arriving" there, and add both to the docs' Screen page.
+- Proposed (23 Dec 2026, for the owner to choose): in Gaussian light call the row "Width (1/e²)" and give 4 × RMS, the second-moment width (ISO 11146's D4σ), which is 2w for a Gaussian
+  beam and still defined for fringes and several beams; keep "Full width", the distance between the outermost rays, for Rays. Scan, the optimiser and the data export then take the same figure,
+  and saved sweeps of Full width in Gaussian light change by the definition (from 8w to 2w).
+
 
 ## US-56: The Bench panel gives the first source's figures on every tab, an empty one included
-- Status: open
+- Status: fixed in fec766b2 and 622efd50
 - Kind: bug, medium
 - Area: engines/trace.js:1151 (`probeSrc`: the first source in the whole project), ui/readouts.js:99-117 (shown whichever tab is open)
 - Found: visits A1N, G2E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -625,7 +636,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: take `probeSrc` from the open tab (it must then be in the trace's key, or the probes traced for each tab), and count per tab. Light that comes in from another tab through a link plane needs a choice.
 
 ## US-57: The Bench panel says 0 rays and "Dropped below the power floor 4" while a beam is drawn
-- Status: open
+- Status: fixed in fec766b2
 - Kind: usability, medium (eight visits noted it; several doubted the program's numbers for it)
 - Area: ui/readouts.js:113-114; engines/trace.js:2121 and 2135
 - Found: visits A1N, J2D, E6S, D1S, G1S, E1N, F7S, A5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -636,7 +647,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: rows by light model; two counters in place of one, "Weak reflections not followed" for line 2135 when only `ghosts` stops it.
 
 ## US-58: A screen gives its power as a percentage only
-- Status: open
+- Status: fixed in cf72b0cf
 - Kind: usability, low
 - Area: ui/readouts.js:124, ui/optimise.js:129
 - Found: visits A5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -647,7 +658,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: `gaussStats` has the power in mW already (`g.power`); in Rays, the rays' weights times `raySc`. Show both. With several sources of different powers mW is the plainer of the two.
 
 ## US-59: The Rays tab says "Nothing has reached this screen" under a line that gives a spot
-- Status: open
+- Status: fixed in ebccbdec (the Aberrations tab too)
 - Kind: usability, low
 - Area: ui/panels.js:495 (`drawRayPlot`), and `aberReadout` ("No rays of a fan reach this screen.")
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -658,7 +669,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: use the reason the tab already works out (`why.rays`, `why.aber`) as the note. Goes with overhaul 3 in PLANS.md.
 
 ## US-60: "2 beams arrive here … from separate launches" with one source
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in 545a6d93. Found on the way and fixed in 54d49ee5: that tab stopped at "Computing the field…" wherever it had a note about the grid to give, the opening bench included
 - Kind: usability, low
 - Area: ui/plots.js:401-403
 - Found: visits G2E, C1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -669,7 +680,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: where the launches are one source's s and p, say so, or leave the note out once the peak counts both.
 
 ## US-61: Glass outside its measured range is flagged only in the lens's own Readout
-- Status: by design; the wording or the choice is the owner’s
+- Status: the word in the Bench panel is fixed in 02439b9a. Absorption outside the range is open: the owner's choice, see Proposed
 - Kind: usability, low
 - Area: ui/readouts.js:60-75 (`rangeRows`)
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -679,3 +690,5 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: a word where the wavelength is set, or beside the system's focal length.
 - Reproduce: opening bench, source Wavelength 100, read the Bench panel; then click the lens.
 - Proposed: the same row in the Bench panel when any lens on the bench is outside its range. Whether glass should absorb there is the owner's choice (a physics choice: it needs transmission data).
+- Proposed (23 Dec 2026, for the owner to choose): give a glass absorption only from data, the makers' internal transmission tables in their catalogues, as the extinction the engine already
+  takes from a measured table (`k`, Beer and Lambert's law in the trace); outside the table hold no value and say so in the row there now. No edge put in by hand.

@@ -13,6 +13,7 @@ const { refIndex } = await import('../../src/core/glass.js');
 const { faceArrivals, detectorReading } = await import('../../src/engines/fibre-face.js');
 
 const { screenStats } = await import('../../src/engines/screen-stats.js');
+const { diffraction } = await import('../../src/engines/pd-cavity.js');
 const { pdSignal } = await import('../../src/engines/detector.js');
 
 const load = (elements, more) => { loadProject({ format: 'jekray', version: 1, name: 'numbers', elements, ...more }); TRACE.setLastTraceKey(null); TRACE.traceScene(); return TRACE.lastTrace; };
@@ -132,4 +133,22 @@ test('two lasers’ beat note counts their focus among the light that went round
   const t = pdSignal(byId('D')).tones;
   assert.equal(t.length, 1, 'one beat note');
   near(t[0].amp, 2 * P, 6e-3, 'its amplitude (mW)');
+});
+
+/* ---------- the peak irradiance in the diffracted field ---------- */
+test('the peak irradiance is all the light’s at the brightest point, whatever the source’s polarisation', () => {
+  // a weak lens and a beam well inside it: the focus is a Gaussian, 2 P / (π w²) at its middle, w = λ f / (π w₀)
+  const S = { ...SRC, w0: 0.5, width: 1, power: 1 }, bench = (src, more = []) => load([src, ...more, { ...LENS, surfaces: [{ R: 515 }, { R: -515 }] }, { ...SCREEN, x: 501 }], FIELD);
+  const peak = () => diffraction(byId('D')).peak;
+  bench({ ...S, pol: 'p' });
+  // (its radius where the screen stands, from the beam the tracer carries there: ABCD, not the field)
+  const b = TRACE.lastTrace.beams.find(q => q.endEl === 'D'), zR = b.qi, z = b.qr + b.len, w = Math.sqrt(0.6328e-3 / Math.PI * (zR + z * z / zR)), one = peak();
+  near(one / (2 * FACES / (Math.PI * w * w)), 1, 0.01, 'one polarisation against the Gaussian beam’s 2P/πw²');
+  bench(S);
+  near(peak() / one, 1, 1e-3, 'unpolarised against polarised');
+  // the same power in two lines a hair apart, and in two lasers of half as much each: per unit of the light sent
+  bench({ ...S, pol: 'p', lines: [632.801] });
+  near(peak() / one, 1, 2e-3, 'two lines');
+  bench({ ...S, pol: 'p' }, [{ ...S, id: 'S2', name: 'S2', pol: 'p', wavelength: 632.801 }]);
+  near(peak() / one, 2, 4e-3, 'a second laser of the same power, per unit of the first’s');
 });

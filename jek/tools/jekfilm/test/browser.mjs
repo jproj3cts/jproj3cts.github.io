@@ -16,6 +16,22 @@ export async function check(pw, base, shots) {
   };
   const figures = p => p.evaluate(() => document.getElementById('filmFigures').innerText);
   try {
+    // a number typed and entered, in a browser that reports a box's change as the box is taken off the page (Chrome 141 does)
+    {
+      const { p, errs } = await page('');
+      await p.evaluate(() => {
+        const was = Element.prototype.replaceChildren;
+        Element.prototype.replaceChildren = function (...a) {
+          const f = document.activeElement, kid = f && f.matches('input.rt-lnum') && [...this.children].find(c => c.contains(f));
+          if (kid) { f.dispatchEvent(new Event('change')); if (kid.parentNode !== this) throw new Error('The node to be removed is no longer a child of this node.'); }
+          return was.apply(this, a);
+        };
+      });
+      const f = p.getByLabel('Layer 1 thickness (nm)').first(); await f.fill('51'); await f.press('Enter'); await p.waitForTimeout(1500);
+      const st = await p.evaluate(() => ({ d: window.JEKfilm.film().layers[0].d, kept: ((JSON.parse(localStorage.getItem('jek-film-v1') || '{}').layers || [])[0] || {}).d }));
+      ok('A number typed and entered is kept, whenever the browser reports its change', st.d === 51 && st.kept === 51 && !errs.length, JSON.stringify({ st, errs }));
+      await p.close();
+    }
     // the designer alone: a new coating, the optimiser and undo, a preset, the targets, the curves as CSV
     {
       const { p, errs } = await page('?test');

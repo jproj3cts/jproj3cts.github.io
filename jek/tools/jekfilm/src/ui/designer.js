@@ -79,7 +79,16 @@ function dsHelp(short, long) {
 }
 
 /* ---------- the page: the design's properties, its results, its curves and its layers, each a table ---------- */
+/* (up to some version of Chrome a box taken off the page while it is typed in reports its change there and then, in the
+   middle of the page being drawn: what that asks to be drawn waits its turn. Drawn inside the first, it threw, and the
+   edit was never kept: it was gone on a reload) */
+let drawing = false, drawAgain = false;
 export function render() {
+  if (drawing) { drawAgain = true; return; }
+  drawing = true;
+  try { do { drawAgain = false; drawPage(); } while (drawAgain); } finally { drawing = false; }
+}
+function drawPage() {
   const body = document.getElementById('filmBody');
   if (!body) return;
   const scroll = body.scrollTop, spec = filmSpec(film);

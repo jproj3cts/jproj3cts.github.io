@@ -22,7 +22,7 @@ import { onTab } from '../state/tabs.js';
 import { meshSize } from '../core/stl.js';
 import { frame, toLocalDir } from '../core/mask.js';
 import { lastTrace, paraxial, sourceLines } from '../engines/trace.js';
-import { portsInUse } from './render.js';
+import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
 import { detectorReading, faceArrivals, facePending, fibreCoupling, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
@@ -126,7 +126,7 @@ export function benchReadout() {
   const rays = (T.rays || []).filter(r => r.bench === tab), beams = lightMode() === 'rays' ? [] : (T.beams || []).filter(b => b.bench === tab && !b.fan);
   if (!S && !rays.length && !beams.length) return [rows, 'No light crosses this tab: its figures show once a source on it sends some.'];
   if (beams.length) rows.push(['Beams from sources', String(beams.filter(b => b.parent === -1).length)], ['Beam segments', String(beams.length)]);
-  if (rays.length || !beams.length) rows.push(['Rays from sources', String(C.emitted || 0)], ['Ray segments drawn', String(rays.length)]);
+  if (rays.length || !beams.length) rows.push(['Rays from sources', String(C.emitted || 0)], ['Ray segments drawn', String(rays.reduce((a, r) => a + rayLegs(r), 0))]);
   rows.push(['Stopped at the limit', String(C.limited || 0)]);
   if (C.weak) rows.push(['Weak reflections not followed', String(C.weak)]);
   rows.push(['Dropped below the power floor', String(C.dropped || 0)]);

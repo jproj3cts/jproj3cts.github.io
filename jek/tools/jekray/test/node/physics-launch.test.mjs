@@ -52,3 +52,12 @@ test('rays that a mask or a crossed polariser stops are drawn up to it, with the
     for (const r of upTo) { near(r.w, 1, 1e-9, 'its power'); assert.ok(r.pts[r.pts.length - 2] > -1e-3, 'and reaches the ' + part.type); }
   }
 });
+
+test('the Bench panel counts straight legs, and at the limit only the light that was stopped there', () => {
+  const mirror = { type: 'mirror', id: 'F', name: 'F', x: 0, y: 0, angle: 135, length: 25.4, reflect: 100 }, up = screen({ x: 0, y: 40, angle: 270 });
+  open('rays', [laser(), mirror, up]);
+  assert.equal(bench()['Ray segments drawn'], String(9 * 2), 'to the mirror and up to the screen');
+  open('rays', [laser(), mirror, up], { maxBounces: 1 });
+  assert.equal(bench()['Ray segments drawn'], '9', 'only as far as the mirror');
+  assert.equal(bench()['Stopped at the limit'], '9', 'the nine rays, not the probes');
+});

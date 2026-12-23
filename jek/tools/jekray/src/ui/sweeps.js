@@ -142,7 +142,7 @@ export function stepValue(sw, i, n, P) {
    worked out from nothing at every move of the hand */
 export function sweepSnap(el, path, frac) {
   const sw = el.sweeps[path], want = sweepValue(sw, frac);
-  const R = fieldRendered && fieldRendered.keys.has(sweepKey(el, path)) ? fieldRendered : null, n = R ? R.n : fieldFramesOf(sw), P = R ? R.period : 1 / sw.freq;
+  const R = fieldRendered && fieldWanted() && fieldRendered.keys.has(sweepKey(el, path)) ? fieldRendered : null, n = R ? R.n : fieldFramesOf(sw), P = R ? R.period : 1 / sw.freq;
   let best = want, d = Infinity;
   for (let i = 0; i < n; i++) { const v = stepValue(sw, i, n, P), e = Math.abs(v - want); if (e < d) { d = e; best = v; } }
   return best;
@@ -260,6 +260,9 @@ function startLoop() {
   fieldWantedWas = fieldWanted();      // (whether the bench shows the field as it starts: sweepBenchEdited sees it asked for later)
   if (!animFrame) { animLast = null; animFrame = requestAnimationFrame(tick); }
   scatWork.letFinish = () => playing.size > 0;
+  // (played with the field not on show, on steps that may be others than the field's: shown again, it is looked up or
+  // rendered for the steps played: sweepBenchEdited)
+  if (!sweepJob && !fieldWanted()) fieldRendered = null;
   if (!sweepJob && !renderedPeriod()) aheadPlain();
   syncPanel(); updateSweepButtons();
 }
@@ -568,9 +571,10 @@ export function setStepSince(v) { return (stepSince = v); }
 export function setPlayStep(v) { return (playStep = v); }
 /* the cycle the rendered steps cover, if they are for exactly what is playing. One sweep's steps
    are points of its cycle, so they hold at any rate: its frequency can change as it plays and
-   every step is still found. Sweeps together hold while their rates keep the same cycle. */
+   every step is still found. Sweeps together hold while their rates keep the same cycle. None with the field not on
+   show: on rays and beams each sweep plays on its own steps, whatever the field was last rendered at */
 export function renderedPeriod() {
-  if (!fieldRendered || ![...playing.keys()].every(k => fieldRendered.keys.has(k))) return 0;
+  if (!fieldRendered || !fieldWanted() || ![...playing.keys()].every(k => fieldRendered.keys.has(k))) return 0;
   const sws = [...playing.values()].map(p => { const e = getEl(p.id); return e && e.sweeps && e.sweeps[p.path]; });
   if (!sws.length || sws.some(sw => !sw || !(sw.freq > 0))) return 0;
   if (sws.length === 1 && fieldRendered.keys.size === 1) return 1 / sws[0].freq;

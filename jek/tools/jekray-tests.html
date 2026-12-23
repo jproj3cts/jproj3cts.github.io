@@ -17042,6 +17042,23 @@ const TESTS = [
     },
   },
   {
+    name: 'A grating\u2019s Readout gives its orders at each wavelength landing on it',
+    why: 'with 633 and 532 nm on a 600 lines/mm grating only the first was given; order 1 goes at asin(\u03bb/d): 22.32\u00b0 and 18.61\u00b0 (1 when both are read, and one wavelength is named once, under them)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const read = async lines => {
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -40, y: 0, width: 2, wavelength: 633, lines }, { type: 'grating', id: 'G', name: 'G', x: 0, y: 0, angle: 180, length: 20, lpmm: 600 }] });
+        J.select('G'); await new Promise(r => setTimeout(r, 150));
+        const box = rigDoc().querySelector('#panel [data-readout]'), t = [...box.querySelectorAll('dt')].map(d => d.textContent + ': ' + d.nextElementSibling.textContent).join('\n') + '\n' + box.querySelector('.note, p').textContent;
+        J.select(null); return t;
+      };
+      const two = await read([532]), one = await read([]);
+      const ok = /Order \+1 at 532 nm: 18\.61\u00b0/.test(two) && /Order \+1 at 633 nm: 22\.32\u00b0/.test(two) && /Order \+1: 22\.32\u00b0/.test(one) && /At 633 nm/.test(one);
+      if (!ok) console.log('grating orders', two, one);
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The tour\u2019s source is put where it can be seen, with its panel open beside the bench',
     why: 'the panel that opens as the source is added takes 330 px of the bench, and the tour put the source 90 mm left of the middle of what was left, off its edge: 1 when the source, 20 mm long, is inside the bench',
     want: 1, tol: 0, unit: '',

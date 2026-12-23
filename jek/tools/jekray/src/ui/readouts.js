@@ -280,13 +280,16 @@ function updateReadoutsIn(container, el) {
     if (tot < 0.999) rows.push(['Lost', (100 * (1 - tot)).toPrecision(3) + '%']);
     parts = [rows, el.emode === 'amplitude' ? 'Shares of the power that goes in, at the bias set.' : 'Shares of the power that goes in: J\u2099(\u03b2)\u00b2.'];
   } else if (el.type === 'grating') {
-    const nm = benchNms()[0], arr = (lastTrace.beams || []).find(b => b.endEl === el.id);
-    const f = frame(el), ldy = arr ? toLocalDir(f, arr.dx, arr.dy)[1] : 0;
-    const rows = gratingOrders(el, nm, ldy, 1).map(o => ['Order ' + (o.m > 0 ? '+' : '') + o.m,
-      (Math.asin(o.ty) / deg).toFixed(2) + '°, ' + (100 * o.eff).toPrecision(3) + '%']);
-    const lit = Math.asin(clamp(nm * 1e-6 * el.lpmm / 2, -1, 1)) / deg;
-    rows.push(['Littrow angle, order 1', lit.toFixed(2) + '°']);
-    parts = [rows, 'At ' + nm + ' nm, for the light ' + (arr ? 'arriving' : 'arriving square on') + '. Angles from the grating’s normal.'];
+    // at each wavelength landing on it (none does: each on the bench, met square on), the first eight
+    const came = new Map(), f = frame(el);
+    for (const b of lastTrace.beams || []) if (b.endEl === el.id && !came.has(+b.nm.toFixed(2))) came.set(+b.nm.toFixed(2), toLocalDir(f, b.dx, b.dy)[1]);
+    const all = (came.size ? [...came] : benchNms().map(nm => [nm, 0])).sort((a, b) => a[0] - b[0]), few = all.slice(0, 8);
+    const rows = few.flatMap(([nm, ldy]) => {
+      const at = all.length > 1 ? ' at ' + nm + ' nm' : '', lit = Math.asin(clamp(nm * 1e-6 * el.lpmm / 2, -1, 1)) / deg;
+      return [...gratingOrders(el, nm, ldy, 1).map(o => ['Order ' + (o.m > 0 ? '+' : '') + o.m + at, (Math.asin(o.ty) / deg).toFixed(2) + '°, ' + (100 * o.eff).toPrecision(3) + '%']),
+        ['Littrow angle, order 1' + at, lit.toFixed(2) + '°']];
+    });
+    parts = [rows, (all.length > 1 ? (few.length < all.length ? 'The first ' + few.length + ' of ' + all.length + ' wavelengths, for' : 'For') : 'At ' + all[0][0] + ' nm, for') + ' the light ' + (came.size ? 'arriving' : 'arriving square on') + '. Angles from the grating’s normal.'];
   } else if (el.type === 'stl') {
     const sz = meshSize(el), M = el.mesh, hit = (lastTrace && lastTrace.blocked && lastTrace.blocked[el.id]) || 0;
     const base = [['Size (along, across, up)', sz.map(v => fmtLen(v)).join(' \u00d7 ')], ['Triangles', M ? String(M.n) : 'none'], ['From', M && M.file ? M.file : '\u2014']];

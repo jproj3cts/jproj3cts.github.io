@@ -258,7 +258,7 @@ function drawPopOn(c, R) {
 /* A line for the source panel on what the field run found */
 /* a lens (or window) whose rim clips the Gaussian beam: a note for its panel, with the share of the
    light the tracer carries round it ({ small, text }: small when that is next to none), or null when nothing is clipped there */
-export function clipNote(el, R = popState.key === popKeyOf(lastTrace.beams, popSources()) ? popState.result : null) {
+export function clipNote(el, R = popState.key && popState.key === popKeyOf(lastTrace.beams, popSources()) ? popState.result : null) {
   if (!R || !R.notes.clipped.has(el.id)) return null;
   // the light round the rim, as the tracer splits it off: against its siblings through the glass
   // (a rim beam of a rim beam, the light passing the part again on its way back, has no sibling

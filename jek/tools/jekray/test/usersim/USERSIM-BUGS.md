@@ -2177,3 +2177,13 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - What happens: `jsonBody` is called and nothing declares it. Fork says "Could not fork: jsonBody is not defined". The editing lease's renewal, each minute, fails without a word: no lease is taken, no "… is editing this bench", and a bench saved from another tab is not followed.
 - Expected: the fork is made; the lease is held and renewed.
 - Fix: the helper is there again. Every tool's build now refuses a name that nothing declares (`undefinedNames` in `jekray/build.mjs`): with the helper out, the build stops on this line; it found no other in the five tools.
+
+## US-198: At steep angles a prism, a grating and a tilted corner cube differ between Gaussian beams and Rays
+- Status: open
+- Kind: bug, medium
+- Area: src/engines/trace.js (how each part takes a tilted beam)
+- Found: by the fixer of US-149, 23 Dec 2026, not by a visit
+- What happens: a prism turned 60 to 85 degrees, a grating or spectrometer near 80 to 85, and a corner cube at an angle pass a share of a Gaussian beam that is not the rays' share. A lens turned 75 degrees or more passes 0.49 against the rays' 0.89: the light enters it and is lost inside.
+- Expected: the same share in both, to the hundredth or so that US-149's outline gives.
+- Reproduce: a wide Gaussian beam onto the part, the power on a screen behind it, in Gaussian beams and in Rays.
+- Proposed: each has a cause of its own; one at a time, as US-149 was.

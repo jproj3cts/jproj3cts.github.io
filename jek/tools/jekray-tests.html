@@ -4709,6 +4709,7 @@ const TESTS = [
         doc.getElementById('btnLightRays').click(); await wait(400);
         const b = look(); if (b.words || !b.plot || Math.abs(b.w - b.cw) > 1) bad.push(tab + ' in Rays ' + JSON.stringify(b));
       }
+      J.select('Screen', 'params');                // (a screen's tab is remembered by its id: the first again, for what follows)
       return bad.length ? bad.join('; ') : 1;
     }
   },

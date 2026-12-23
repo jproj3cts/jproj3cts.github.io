@@ -18794,6 +18794,22 @@ const TESTS = [
     },
   },
   {
+    name: 'After a polariser, the half of an unpolarised source’s light that passes is drawn, whichever half it is',
+    why: 'the half the polariser stops was met first, was too faint to draw, and stood for the other: the pixel in the beam behind it against the bare bench beside it, at axes of 0 and 90° (1 when both are lit)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), cv = D.getElementById('bench'), lit = async axis => {
+        J.load({ format: 'jekray', version: 1, light: LM.gauss, view: { cx: 0, cy: 0, scale: 8 }, elements: [{ type: 'source', name: 'S', x: -40, y: 0, gauss: true, w0: 1.5, width: 3, pol: 'unpolarised' }, { type: 'polariser', name: 'P', x: -10, y: 0, axis }, { type: 'screen', name: 'C', x: 50, y: 0, angle: 180 }] });
+        J.select(null); for (let i = 0; i < 4; i++) await new Promise(r => rigWin().requestAnimationFrame(r));
+        const r = cv.getBoundingClientRect(), k = cv.width / r.width, at = y => { const [X, Y] = J.screenOf ? J.screenOf(17, y) : [r.width / 2 + 8 * 17, r.height / 2 - 8 * y]; return cv.getContext('2d').getImageData(Math.round(X * k), Math.round(Y * k), 1, 1).data; };
+        const a = at(0.3), b = at(5.3); return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+      };
+      const p = await lit(0), s = await lit(90);
+      if (!(p > 20 && s > 20)) console.warn('polarised halves', p, s);
+      return p > 20 && s > 20 ? 1 : 0;
+    },
+  },
+  {
     name: 'The minimap draws each beam in its own colour',
     why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
     want: 1, tol: 0, unit: '',

@@ -10,7 +10,7 @@ import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import {
   H, W, canvas, ctx, fibreAtPx, figure, getCss, halfSize, hornShape, lightLayer, partsBw, removeFibre, requestRender,
-  selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy
+  selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalf
 } from './render.js';
 import { arrowAt, editText, flipEls, groupEls, groupOf, labelAt, noteAt, partsLocked, penEnded, restack, ungroupEls } from './drawings.js';
 import { RIGHT, drag, hitTest, setDrag, snapVal } from './pointer.js';
@@ -328,7 +328,7 @@ export function drawMinimap() {
   g.lineWidth = 1; g.globalAlpha = dark ? 0.45 : 0.55;
   const byColour = new Map();              // each colour's beams, stroked at once in it, as on the bench
   for (const b of lastTrace.beams || []) {
-    if (b.bench !== project.tab || b.fan || b.pol) continue;
+    if (b.bench !== project.tab || b.fan || otherHalf(b)) continue;
     if (!byColour.has(b.colour)) byColour.set(b.colour, []);
     byColour.get(b.colour).push(b);
   }
@@ -376,7 +376,7 @@ export function measureSnap(px, py, free) {
   // the nearest beam, and where along it
   let bb = null; bd = 8;
   (lastTrace.beams || []).forEach((b, i) => {
-    if (b.bench !== project.tab || b.fan || b.pol) return;
+    if (b.bench !== project.tab || b.fan || otherHalf(b)) return;
     const t = clamp((P.x - b.x0) * b.dx + (P.y - b.y0) * b.dy, 0, b.len), x = b.x0 + b.dx * t, y = b.y0 + b.dy * t, d = Math.hypot(sx(x) - px, sy(y) - py);
     if (d < bd) { bd = d; bb = { x, y, beam: i, t, dx: b.dx, dy: b.dy, what: 'beam' }; }
   });
@@ -418,7 +418,7 @@ function beamsThrough(p) {
   if (p.dx === undefined) return [];
   const B = lastTrace.beams || [], tol = Math.max(1e-6, 0.5 / V().scale), out = [];
   B.forEach((b, i) => {
-    if (b.bench !== project.tab || b.fan || b.pol || Math.abs(b.dx - p.dx) > 1e-6 || Math.abs(b.dy - p.dy) > 1e-6) return;
+    if (b.bench !== project.tab || b.fan || otherHalf(b) || Math.abs(b.dx - p.dx) > 1e-6 || Math.abs(b.dy - p.dy) > 1e-6) return;
     const t = (p.x - b.x0) * b.dx + (p.y - b.y0) * b.dy;
     if (Math.abs((p.x - b.x0) * b.dy - (p.y - b.y0) * b.dx) < tol && t > -tol && t < b.len + tol) out.push({ beam: i, t });
   });

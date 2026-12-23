@@ -3214,3 +3214,171 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: "DC: not read in Rays".
 - Reproduce: any two-path detector in Rays, Signal tab. (triage/c5/d9-rays.png)
 - Proposed: use S.refused for the DC row and leave the plot out.
+
+## US-298: Undo in a tab that took up a newer cloud version puts the old bench back and saves it over the other tab's change, unasked
+- Status: open
+- Kind: bug, medium (the replaced version is kept, so nothing is lost for good)
+- Area: jek/tools/jekray/src/io/open.js:219 (following adds an Undo step), ui/tabs.js:230 ("change to another bench"), ui/tabs.js goBack, io/cloud-save.js backTo (sets keepFirst) and push
+- What happens (t1.js): tab B moves the lens to -10 and saves (version 2). Tab A follows: "Opened the newer version of ...". Step by step: (1) A's Edit menu reads "Undo change to another bench", though it is the same bench. (2) One Ctrl+Z puts the lens back to 0. No message, and no dot on Save; File says "Saving to the cloud shortly"; the cloud still holds -10. (3) About 30 s later A saves without asking: it first puts version 2 back up as version 3, labelled "From another tab or device" (lens -10), then saves its own as version 4 (lens 0). (4) Tab B follows: "Opened the newer version", lens 0.
+- Found: visits H6D 3, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: 
+- Expected: a plain Undo does not revert work that was not done in this tab, or says so before it saves.
+- Reproduce: one cloud bench in two tabs; change and save in B; in A press Ctrl+Z once; wait 30 s.
+- Proposed: do not give a follow an Undo step (the earlier bench is already kept in Earlier versions), or ask when Undo reaches it. If the step stays, name it "Undo the newer version from another tab" and toast that the replaced one is in the history. The owner may want to decide which; the code does this on purpose (keepFirst).
+
+## US-299: A newer version taken up while a box is selected closes the panel, and what is then typed goes nowhere; typed mid-way, Enter discards it
+- Status: open
+- Kind: bug, medium
+- Area: io/cloud-save.js follow (nothingNew looks only at the bench) and leaseRenew; io/open.js:228 selectOne(null); io/cloud.js cloudConflict (Open the newer one has the focus)
+- What happens (t3.js, t2.js): (a) A's lens X box picked (triple click), B saves: A follows, the panel closes; "-8" Enter typed afterwards changes nothing (lens stays 0). (b) The box applies as one types, so after "-8" A counts as changed; B's save then raises "Saved somewhere else" in the middle of typing, and the Enter meant for the box presses the focused "Open the newer one": the typed -8 is dropped (kept only in Earlier versions, "Before opening the cloud's newer version").
+- Found: visits H6D 5, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: 
+- Expected: following waits while a box is being edited, and keeps the selection and panel; the question does not take an Enter meant for something else.
+- Reproduce: as above, two tabs.
+- Proposed: in follow, hold while an input has focus, and re-select afterwards; open the dialog with no button focused.
+
+## US-300: A bench saved with a panel open comes back shifted by half the panel's width, and the shift adds up
+- Status: open
+- Kind: bug, medium (parts end up off the window)
+- Area: the view's cx is stored as it stands with the narrowed bench (ui/render.js besidePanel and the resize; ui/sweeps.js benchToSave), and loadProject restores it on the full width
+- What happens (t25.js, no cloud and one tab): 1280 wide, opening bench. Click the laser, type a value, reload: the laser moves from x 547 to 712 px. Again: 877, then 1042; by the third the screen is at x 1601, off the window. cx goes -20.8, -45.9, -71, -96.1. The same stored view travels to another tab on a follow (H6D's "about 165 px") and is restored with an earlier version (H2D's screen off the right edge).
+- Found: visits H6D 2, 4, 5; H2D 3, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: 
+- Expected: the bench comes back where it was.
+- Reproduce: click a part, change a value with the panel open, reload.
+- Proposed: store the view as it would be with the panel shut (or store the left edge and the width). Also, on a follow, keep this tab's own views and tab rather than the sender's.
+
+## US-301: "Open that version" after "Save mine over it" leaves a bench of the same name that no longer saves to the cloud
+- Status: open
+- Kind: usability, medium
+- Area: io/cloud.js cloudOpen (`if (version) cloudLink(null)`)
+- What happens (t4.js): after Save mine over it, "Open that version": title still "Two tab test", the link is gone, the only word is a 2.5 s toast 'Opened "Two tab test", version 5 from the cloud'. Later edits stay in the browser; Fork and History are greyed "Not in the cloud"; Save to cloud offers the same name, so a second bench of that name.
+- Found: visits H6D 10, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: 
+- Expected: the screen says it is a copy.
+- Reproduce: make a clash, Save mine over it, Open that version.
+- Proposed: name it "Two tab test (version 5)", and keep a line saying it is not in the cloud. Ctrl+Z does get the linked bench back.
+
+## US-302: The Save button keeps its blue dot after "Keep mine as a copy" (and after a first Save to cloud), and the copy has no picture
+- Status: open
+- Kind: bug, low
+- Area: io/cloud.js ccCopy and newCloudBench: neither calls markUnsaved(false); ccCopy does not call cloudThumb
+- Found: visits H6D 9, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: "Kept yours as ... (my copy)", File says "Saved to the cloud", dot still there after 36 s; the copy's tile has no thumbnail. A first Save to cloud made after an edit leaves the dot on too (t2.js) until a later autosave.
+- Expected: no dot once it is in the cloud; a picture.
+- Reproduce: clash, Keep mine as a copy.
+- Proposed: markUnsaved(false) and cloudThumb(cloud, true) on those paths (Fork looks the same by code).
+
+## US-303: "Merge the two..." is in one clash dialog and missing from the next, with no word why
+- Status: open
+- Kind: usability, low
+- Area: io/cloud.js cloudConflict (the button shows only if the version this copy came from is in the history)
+- Found: visits H6D 7, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: base version 1: four buttons. Base an autosaved version 2, which the history does not hold: three (t4.js). H6D's page log has the 404 on versions/14.
+- Expected: the choice always there, or a line saying why not.
+- Reproduce: let both tabs follow an autosave, then change both.
+- Proposed: keep the base's text with the link (or have the API keep it), or say "Merge is not possible: the version you started from was not kept".
+
+## US-304: In a narrow window, File's rows move 94 px when the pointer passes "Open recent"
+- Status: open
+- Kind: usability, low
+- Area: jek/tools/jekray/style.css, the in-place submenu rule up to 760 px (from the US-183 fix, 63ffcaba)
+- What happens (t23.js, 680 px wide): pointing at Open recent unfolds it inside the menu; Save to cloud moves from y 215 to 309. H6D clicked Earlier versions meaning Save to cloud.
+- Found: visits H6D 6, 8, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: 
+- Expected: rows stay put under a moving pointer.
+- Reproduce: under 760 px, File, move down across Open recent.
+- Proposed: where submenus open in place, open on click, not on hover.
+
+## US-305: In Gaussian beams a wide beam goes straight through a prism (adds much to US-198, which should be high)
+- Status: open
+- Kind: bug, high (default light model; the bench and every screen and detector behind are wrong)
+- Area: engines/trace.js "the beam overlaps an element its reference ray misses" (near/nearShare, about line 1850-1970) and the split at a face's rim (about line 1990): each prism face is treated as a whole part
+- What happens (t13, t15, t19): 4 mm beam (w 2 mm), equilateral N-BK7 prism of side 20 on the beam, screen straight ahead. Angle 71, prism Y 0: Rays "No light reaches it", Gaussian beams 98.66% of the light. Angle 71, Y 4: 96.6%. Angle 60, Y -2, 0, 2: Gaussian 97.84%, 51%, 97.84%; Rays none. Angle 30, Y -4: 91.8% straight on in Gaussian (not comparable there, Rays also reaches that screen). The cause at angle 71 Y 0: the reference ray's line crosses the lower face carried on (x -73.7, in empty space) before it meets the front face; 1.4% of the beam's tail lands on that face, the beam splits there, and the other 98.6% skips the whole prism.
+- Found: visits A1N 4 (and likely 3's odd picture), 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: 
+- Expected: as Rays: all of it refracted.
+- Reproduce: a source of width 4 at Y 0, a prism at Y 0 turned 71 degrees 40 mm along; Screen straight ahead.
+- Proposed: do not take the "near" face when the ray does hit another face of the same part, and judge a rim split against the part's outline, not one face's. I tried only the first on a copy of the page (patched.html): Y 0 falls from 98.7% to 2.8% and Y 4 from 96.6% to 3.8%, but Y 2 stays at 65%, so the second is needed too.
+
+## US-306: A second iris on the same beam takes light again, and past a mirror a detector does too
+- Status: open
+- Kind: bug, high (wrong power)
+- Area: engines/trace.js (the stop's share is of the beam's whole Gaussian each time); engines/fibre-face.js (the shadow is not carried past a mirror)
+- Found: visits B2S 4, 5, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: 1 mW, w 2 mm, 3 mm iris passes 1 - exp(-1.125) = 67.5%. Straight line, two 3 mm irises in a row: detector 0.67532 mW, the same as with one, but Stop 2 reads "Stops 21.94% of what its sources emit" where it stops nothing (so the figures add to more than the light). B2S's bench (mirror, iris, mirror, iris, 3.6 mm detector): Gaussian beams 0.4445 mW; diffracted field 0.6565 mW; true about 0.66. With one iris only, Gaussian 0.528, field 0.6565.
+- Expected: the second iris stops about 0; the detector reads about 0.66.
+- Reproduce: two equal irises on one beam, read the second; or iris, mirror, small detector.
+- Proposed: carry the cut's shadow with the branch (through plane mirrors at least) and judge later apertures against it. Until then, say on those readouts that the figure is taken from the uncut Gaussian. The model is the owner's call.
+
+## US-307: A sweep set ten times slower runs slower still on a slow machine, and the line under it gives a wrong reason (US-271's figure)
+- Status: open
+- Kind: bug, medium
+- Area: ui/optimise.js:727, `Math.min(0.1, (t - animLast) / 1000)`: any frame over 0.1 s slows the clock, however few steps are due
+- What happens (t9.js, CPU slowed 20 times): 0.5 Hz runs at 0.063 Hz; 0.05 Hz runs at 0.02 Hz with 4.1 frames and 0.5 steps a second, when 0.05 Hz needs only 1.2 steps a second. It says "this computer takes longer to work out and draw a step than that allows". E1N had 0.012 for 0.05.
+- Found: visits E1N 3, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: 
+- Expected: 0.05 Hz when the machine can draw its steps.
+- Reproduce: opening bench, sweep the lens's X at 0.05 Hz on a throttled processor.
+- Proposed: cap the clock's jump by one step of the fastest sweep, not by 0.1 s; and do not trace again while the step has not changed.
+
+## US-308: A prism with the beam on its point gives a focal length of micrometres
+- Status: open
+- Kind: bug, medium
+- Area: engines/trace.js firstOrder (about line 2885)
+- Found: visits A1N 3, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: prism at angle 0 on the beam's axis, so the point is at Y 0: "System focal length -34.64 um", f/0.00866, NA 0.9999 with a 4 mm source; -3.464 um with 0.4 mm. The two probe rays leave by different faces. At Y 0.5 or -3 nothing is shown.
+- Expected: no focal figures for flat faces.
+- Reproduce: source at Y 0, equilateral prism at Y 0, angle 0.
+- Proposed: give none when the three probes did not meet the same faces in the same order.
+
+## US-309: "Power arriving" behind a 1 mm hole is 7.5% high at the default grid
+- Status: open
+- Kind: bug, medium
+- Area: likely engines/field*.js, the stop's mask on the source's grid
+- What happens (t21.js): even 4 mm source, 1 mm iris, uncoated lens: true 0.9179 / 16 = 5.737%. Grid 256 (default) 6.169%, 512 5.946%, 1024 5.842%. The line above it, from 91 rays, says 7.061% (US-230). Strehl reads 0.9807 at every grid where f/200 at focus should give about 1; I did not find why.
+- Found: visits C6S 5, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: 
+- Expected: within about 1%.
+- Reproduce: C6S's bench, Screen, Diffraction tab.
+- Proposed: size the grid to the clipped beam, or take the power from the mask's exact area as Gaussian beams do.
+
+## US-310: The Bench panel's f/number ignores an iris
+- Status: open
+- Kind: bug, low
+- Area: engines/trace.js:2911, fnum = |efl| / source width
+- Found: visits C6S 6, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: 4 mm source, 1 mm iris, f 200: Bench panel "Working f/number f/50, NA 0.01"; the screen's Diffraction tab "0.0025 (f/200)".
+- Expected: f/200, or a name that says it is of the source's width.
+- Reproduce: as above.
+- Proposed: take the width from the tightest opening on the way, as the field does.
+
+## US-311: The default Gaussian figures give no word that a lens's aberration is left out
+- Status: open
+- Kind: usability, medium
+- Area: the screen's Readout (ui/readouts.js)
+- Found: visits B1N 6, C1N 6-9, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: f 50.6 lens, 4 mm beam: Gaussian best focus at X 1.19 (w 5.097 um); there the field has w 7.845 um and Strehl 0.54; its best is near 1.04 (0.82). Both testers focused with the default figure first.
+- Expected: the screen says the figure ignores aberration when the field or rays differ much.
+- Reproduce: C1N's bench.
+- Proposed: a line under the Readout; the wording is the owner's.
+
+## US-312: The "Power of each ray" plot shows one number on its axis, in another unit from its caption
+- Status: open
+- Kind: bug, low
+- Area: ui/plots.js (screen's Rays tab)
+- Found: visits C1N 3, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: at the focus, the across axis reads only "0", unit um, caption "power per ray against position (mm), 182 rays"; no unit on the power. (182 rays against 91 in the Bench panel: the two polarisation halves.)
+- Expected: numbered ticks, one unit.
+- Reproduce: C1N's bench in Rays, Screen, Rays tab.
+- Proposed: ticks at the ends at least; the axis's unit in the caption; "(mW)" on the power.
+
+## US-313: Smaller things from one tester each
+- Status: open
+- Kind: usability, low
+- Area: 
+- Found: visits C6S 3, 4; H2D 4; H3S 4, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
+- What happens: the wheel over the diffraction map zooms it and the panel does not scroll (C6S 3, confirmed). The radial profile's dashed line has no label (C6S 4, by eye; hover not tested). Earlier versions sits under Open recent below "Nothing opened yet", beside a "History of this bench" marked Free account (H2D 4). The JEKsuite picture of an autosaved bench lags: a thumbnail is sent at most every 2 minutes (io/cloud.js cloudThumb), so "Version 3, changed just now" shows the older lens place (H3S 4, by code and the request log; not US-208).
+- Expected: 
+- Reproduce: 
+- Proposed: label the line; put "Earlier versions" directly in File; send the picture as the page is hidden.

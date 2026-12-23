@@ -23,7 +23,7 @@ The pump sets $$g_0$$. The sheet multiplies each ray's field by $$\sqrt{G}$$.
 
 ### In a cavity
 
-The cavity is found from the light's own path (see [Free-space optics: cavities](/jek/docs/jekray/free-space/#cavities)). Its round-trip passive loss is what a pilot beam lost round the loop, less what the gain gave it. The small-signal gain against that loss says whether it lases. A weak seed source at the lasing wavelength, aimed along the cavity, is what lets the cavity be found.
+The cavity is found from the light's own path (see [Free-space optics: cavities](/jek/docs/jekray/free-space/#cavities)). Its round-trip passive loss is what a pilot beam lost round the loop, less what the gain gave it. The small-signal gain against that loss says whether it lases. A weak seed source at the lasing wavelength, aimed along the cavity, is what lets the cavity be found: with no source on it, the bench's panel says so, and the gain's own readout is at its line centre.
 
 ### Saturation
 

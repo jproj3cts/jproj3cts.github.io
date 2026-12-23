@@ -133,7 +133,7 @@ export function benchReadout() {
   }
   const rays = (T.rays || []).filter(r => r.bench === tab), beams = lightMode() === 'rays' ? [] : (T.beams || []).filter(b => b.bench === tab && !b.fan);
   const dark = noSource();
-  if (dark) return [rows, 'No light: ' + dark + '. Its figures show once a source on it sends some.'];
+  if (dark) return [rows, 'No light: ' + dark + '. Its figures show once a source on it sends some.' + (project.elements.some(e => e.type === 'gain' && onTab(e)) ? ' A laser cavity is found from light sent into it: a weak seed source aimed along the cavity lets it be found.' : '')];
   // light in fibre or on a chip crosses no free space: its figures are its parts' own
   const inFibre = () => T.net && project.elements.some(e => onTab(e) && (e.type === 'fcomp' || e.type === 'pic' || e.type === 'fibre') && [...T.net.out, ...T.net.inn].some(([k, g]) => k.startsWith(pkey(e.id, '')) && netPower(g, T.net.keys) > 0));
   if (!S && !rays.length && !beams.length && inFibre()) return [rows, 'This tab\u2019s light is in fibre or on a chip: each part\u2019s panel gives the power at its ports.'];
@@ -356,9 +356,11 @@ function updateReadoutsIn(container, el) {
     if (!C.beams.length) rows.push(['', 'No Gaussian beam crosses it: the plot shows a weak beam\u2019s transmission.']);
     parts = [rows, ''];
   } else if (el.type === 'filter' || el.type === 'gain') {
-    const rows = benchNms().slice(0, 6).map(nm => [el.mmw ? fmtGHz(C_NM_GHZ / nm) : nm + ' nm', el.type === 'filter' ? pctThrough(100 * filterT(el, nm)) + ' through'
+    // (with no source, a gain medium's at the centre of its line)
+    const none = el.type === 'gain' && !project.elements.some(e => e.type === 'source');
+    const rows = (none ? [el.centre] : benchNms().slice(0, 6)).map(nm => [el.mmw ? fmtGHz(C_NM_GHZ / nm) : nm + ' nm', el.type === 'filter' ? pctThrough(100 * filterT(el, nm)) + ' through'
       : '×' + (+gainNow(el, nm).toPrecision(4)) + ' a pass']);
-    parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : 'Power gain at each source wavelength.'];
+    parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : none ? 'Power gain at the centre of its line, as there is no source.' : 'Power gain at each source wavelength.'];
   } else if (el.type === 'stop') {
     const pct = blockedPct(el), mode = lightMode(), from = blockedFrom(el);
     parts = [[['Read from', 'the ' + (from.join(' and the ') || (mode === 'rays' ? 'rays' : 'Gaussian beams'))], ['Power stopped', pct === null ? 'no light reaches it' : (+pct.toPrecision(4)) + '% of what its sources emit']],

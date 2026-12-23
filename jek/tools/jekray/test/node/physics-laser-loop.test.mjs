@@ -109,3 +109,12 @@ test('a laser\u2019s output and circulating power are measures of its mirrors, i
   const { traceScene } = await import('../../src/engines/trace.js'); traceScene();
   assert.ok(!keys('m').includes('lasout') && metricRaw(getEl('m'), 'lasout') === null);
 });
+
+test('a bench with gain and no source says a seed lets its cavity be found', async () => {
+  const { benchReadout } = await import('../../src/ui/readouts.js'), bare = osc(1.2);
+  bare.elements = bare.elements.filter(e => e.type !== 'source');
+  run(bare);
+  assert.match(benchReadout()[1], /there is no source on the bench.*A laser cavity is found from light sent into it: a weak seed source aimed along the cavity lets it be found\.$/);
+  run({ ...bare, elements: bare.elements.filter(e => e.type !== 'gain') });
+  assert.doesNotMatch(benchReadout()[1], /seed/);
+});

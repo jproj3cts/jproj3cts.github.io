@@ -5784,6 +5784,30 @@ const TESTS = [
   },
   { group: 'Working with several elements' },
   {
+    name: 'A part is picked and dragged by the whole of the body it is drawn with, however far the bench is zoomed in',
+    why: 'at 40 px/mm, away from its face by more than the pointer\u2019s reach: a screen 1 mm behind its face, a stop 0.6 mm, a mirror tipped 45\u00b0 in front of its middle, a corner cube inside its corner; and 1 mm in front of the screen, bare bench (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), cv = rigDoc().getElementById('bench'), N = ['Screen', 'Stop', 'Tipped', 'Cube'], raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
+      J.load({ format: 'jekray', version: 1, snap: 0, elements: [
+        { type: 'screen', name: 'Screen', x: 0, y: 0, angle: 0, length: 6 }, { type: 'stop', name: 'Stop', x: 30, y: 0, angle: 0, aperture: 2, outer: 6 },
+        { type: 'mirror', name: 'Tipped', x: 60, y: 0, angle: 0, tip: 45, length: 10 }, { type: 'mirror', name: 'Cube', x: 90, y: 0, angle: 0, retro: true, length: 10 }] });
+      const grab = async (x, y) => {
+        J.setView({ cx: x, cy: y, scale: 40 }); await raf(); await raf();
+        const r = cv.getBoundingClientRect(), [px, py] = [r.width / 2, r.height / 2];
+        const P = (t, dx, b) => cv.dispatchEvent(new W.PointerEvent(t, { clientX: r.left + px + dx, clientY: r.top + py, pointerId: 11, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse' }));
+        const was = N.map(n => J.byName(n).x); J.select(null);
+        P('pointerdown', 0, 1); P('pointermove', 20, 1); P('pointermove', 40, 1); P('pointerup', 40, 0); await raf();
+        const i = N.findIndex((n, k) => Math.abs(J.byName(n).x - was[k] - 1) < 1e-6);
+        if (i >= 0) J.byName(N[i]).x = was[i];
+        return i < 0 ? 'none' : N[i];
+      };
+      const got = [await grab(-1, 1), await grab(29.4, 1), await grab(61.5, 1), await grab(87.5, 0), await grab(1, 1)].join();
+      if (got !== 'Screen,Stop,Tipped,Cube,none') console.log('body', got);
+      return got === 'Screen,Stop,Tipped,Cube,none' ? 1 : 0;
+    },
+  },
+  {
     name: 'A number box is followed by the next number box on Tab, not by its \u223f; Shift+Enter in it sweeps it, and the shortcuts list says so',
     why: 'Tab then Enter used to add a sweep nobody asked for (1 when all hold)',
     want: 1, tol: 0, unit: '',

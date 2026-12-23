@@ -6,7 +6,7 @@ import { onTab } from '../state/tabs.js';
 import { frame, toLocal } from '../core/mask.js';
 import {
   H, W, canvas, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, baseHandlePos, handleEl, handlePos, moveGrip, portAt,
-  halfSize, removeFibre, requestRender, squareCornerTake, squareMove, squareTake, squareTidy, selFibre, selFibreId, selection, setSelFibreId, setSelection, setSquareMode, squareOn, sx, sy, wx,
+  halfSize, inSolid, removeFibre, requestRender, squareCornerTake, squareMove, squareTake, squareTidy, selFibre, selFibreId, selection, setSelFibreId, setSelection, setSquareMode, squareOn, sx, sy, wx,
   wy
 } from './render.js';
 import {
@@ -55,6 +55,8 @@ export function hitTest(px, py) {
     const U = PART_UI[el.type];
     if ((U ? U.hit : hitSurface)(el, lx, ly, tol)) return el;
   }
+  // failing that, the body it is drawn with: a screen's, a stop's or a holder's depth behind its face
+  for (const el of els) if (inSolid(el, ...toLocal(frame(el), x, y))) return el;
   return null;
 }
 

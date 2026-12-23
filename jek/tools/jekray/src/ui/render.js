@@ -2245,6 +2245,21 @@ let symFillOff = false;
 const HOUSING = { '#2b3338': '#737e86', '#2b2622': '#737e86', '#1b1f22': '#5a646b' };
 /* is this the pass of the parts' lines over the light? (a part leaves out what is no outline: a graph beside it) */
 export const overLight = () => linesOnly;
+/* is (lx, ly), in the part's own frame, on the body it is drawn with? (as drawSolid draws it) */
+export function inSolid(el, lx, ly) {
+  if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre' || NET_3D.has(el.type)) return false;
+  if (!(el.tip || 0) && !(el.roll || 0) && !SOLID_LEVEL.has(el.type)) return false;
+  return inViews(bodyViews(el, () => partSolids(el)), lx, ly);
+}
+/* is (lx, ly) on one of a body's views from above? (its outline goes one way round it and the other way round a hole:
+   on it where the two do not cancel) */
+export function inViews(views, lx, ly) {
+  return (views || []).some(({ v }) => {
+    let n = 0;
+    for (const P of v.loops) for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if ((P[i + 1] > ly) !== (P[j + 1] > ly) && lx < (P[j] - P[i]) * (ly - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) n += P[i + 1] > P[j + 1] ? 1 : -1;
+    return n !== 0;
+  });
+}
 function drawSolid(el, sel) {
   // (a fibre port keeps its symbol: its lead is part of it)
   if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre') return false;

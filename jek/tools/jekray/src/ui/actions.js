@@ -148,6 +148,44 @@ function standClear(el) {
   if (!NET_PART.has(el.type)) { find(st, seen); return; }
   if (find(st, (dx, dy) => !lit(dx, dy)) || find(2 * st, () => true)) showToo(box(el));
 }
+/* A design just put on the bench with its light (els, already on it), moved as one to the nearest place where nothing stands
+   and no light that was there passes, when its own is taken. Where its light leaves it (dir, the way it goes) is kept clear of
+   parts too, if it can be, or what was there would be lit by it. In view first; else past the view's edge (showAll brings it in).
+   Returns whether it was moved */
+export function designStandsClear(els, dir) {
+  const box = e => { const b = worldBox(e); return isFinite(b.x0 + b.x1 + b.y0 + b.y1) ? b : null; }, mine = new Set(els.map(e => e.id)), gap = 2;
+  const around = L => L.reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1) }));
+  const own = els.map(box).filter(Boolean), there = project.elements.filter(e => onTab(e) && e.type !== 'draw' && !mine.has(e.id)).map(box).filter(Boolean);
+  if (!own.length || !there.length) return false;
+  // (the light as it was last drawn, before the design came)
+  const O = around(own), T = around(there), light = lightLines(), far = 1e5;
+  const S = !dir ? O : Math.abs(dir[0]) >= Math.abs(dir[1]) ? { ...O, [dir[0] > 0 ? 'x1' : 'x0']: (dir[0] > 0 ? O.x1 + far : O.x0 - far) } : { ...O, [dir[1] > 0 ? 'y1' : 'y0']: (dir[1] > 0 ? O.y1 + far : O.y0 - far) };
+  const hits = (B, dx, dy) => there.some(b => B.x0 + dx < b.x1 + gap && B.x1 + dx > b.x0 - gap && B.y0 + dy < b.y1 + gap && B.y1 + dy > b.y0 - gap);
+  const free = (dx, dy) => !hits(O, dx, dy) && !light.some(q => lineHits(q, O.x0 + dx, O.x1 + dx, O.y0 + dy, O.y1 + dy, gap)), ahead = (dx, dy) => !hits(S, dx, dy);
+  if (free(0, 0) && ahead(0, 0)) return false;
+  const { mL, mR, mT, mB } = stageClear(), seen = (dx, dy) => sx(O.x0 + dx) > mL && sx(O.x1 + dx) < W - mR && sy(O.y1 + dy) > mT && sy(O.y0 + dy) < H - mB;
+  // (as far as clear past everything there, in twenty-four steps or fewer each way, whole millimetres; the nearest first)
+  const w = O.x1 - O.x0, ht = O.y1 - O.y0, rx = Math.max(Math.abs(T.x1 - O.x0), Math.abs(O.x1 - T.x0)) + 3 * gap, ry = Math.max(Math.abs(T.y1 - O.y0), Math.abs(O.y1 - T.y0)) + 3 * gap;
+  const st = (r, d) => Math.max(1, Math.ceil(Math.min(r / 24, Math.max(d / 4, 1)))), dxs = st(rx, w), dys = st(ry, ht), at = [];
+  for (let i = -Math.ceil(rx / dxs); i <= Math.ceil(rx / dxs); i++) for (let j = -Math.ceil(ry / dys); j <= Math.ceil(ry / dys); j++) if (Math.max(Math.abs(i), Math.abs(j)) <= 60) at.push([i * dxs, j * dys]);
+  at.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+  let to = null;
+  const ok = at.filter(p => free(...p));
+  for (const good of [p => seen(...p) && ahead(...p), p => ahead(...p), p => seen(...p), () => true]) if ((to = ok.find(good))) break;
+  if (!to) return false;
+  for (const e of els) { e.x = +(e.x + to[0]).toFixed(6); e.y = +(e.y + to[1]).toFixed(6); }
+  return true;
+}
+/* parts just put on the bench brought into view, all of them, once their panel has opened beside it: the view widened no
+   more than it takes */
+export function showAll(els) {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const L = els.filter(e => project.elements.includes(e) && onTab(e)).map(worldBox).filter(b => isFinite(b.x0 + b.x1 + b.y0 + b.y1));
+    if (!L.length || V3D.active()) return;
+    showToo({ x0: Math.min(...L.map(b => b.x0)), x1: Math.max(...L.map(b => b.x1)), y0: Math.min(...L.map(b => b.y0)), y1: Math.max(...L.map(b => b.y1)) });
+    scheduleSave(); requestRender();
+  }));
+}
 const NET_PART = new Set(['elec', 'fcomp', 'pic']);
 /* the view widened, no more than it takes, to hold a box beside what it shows */
 function showToo(b) {

@@ -98,7 +98,7 @@ import { accountLoaded, accountsOn, proLink, wireAccount } from '../io/account.j
 import { returnNudge, wireNudges } from '../io/nudges.js';
 import { cloudLink, openCloudBench, openSpace, wireCloud } from '../io/cloud.js';
 import { benchOpened, benchOpening } from './opening.js';
-import { designContent, modePage, opticFollow, opticHash, opticOffers, opticPageSetup, opticShow, placeDesign, setOpticTabs, wireOptic } from '../io/designs.js';
+import { designContent, modePage, opticFollow, opticHash, opticOffers, opticPageSetup, opticShow, placeDesign, placeDesignFile, setOpticTabs, wireOptic } from '../io/designs.js';
 import { wireCart } from '../io/order.js';
 import { APP_VERSION, EXAMPLES, hideWelcome, showWelcome, wireNews } from './news.js';
 import { scriptCalls } from './script-calls.js';
@@ -590,6 +590,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // the Optics designer's files (io/designs.js): a design made from an assembly, put on the bench, a change sent to it
     opticTabs(on) { setOpticTabs(on); },
     designFile(name) { const a = assemblies().find(x => x.name === name); if (!a) return null; if (!a.src) a.src = { uid: opticUid() }; return designContent(a, a.src.uid); },
+    placeDesignFile(data, label) { placeDesignFile(data, label || 'design'); traceScene(); },
     placeDesign(data, src) { const a = placeDesign(data, src || null); changed(true); traceScene(); return a.name; },
     followDesign(m) { opticFollow(m); traceScene(); },
     designLink(name) { const a = assemblies().find(x => x.name === name); return a && a.src ? Object.assign({}, a.src) : null; },

@@ -9739,6 +9739,26 @@ const TESTS = [
     },
   },
   {
+    name: 'Escape closes a parts group\u2019s list on the rail, and leaves the selection for the next one',
+    why: 'as it does Add\u2019s panel and the modes\u2019 list: someone who took it as closed pressed its button again and dragged on the bench instead (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const D = rigDoc(), group = D.querySelector('#rail .rt-rgroup.free'), flyout = D.querySelector('.rt-flyout');
+      const esc = () => (D.activeElement || D.body).dispatchEvent(new D.defaultView.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      J.load(bench('flyesc', [src({ name: 'HeNe' }), screen({ name: 'Screen', x: 60 })]));
+      J.select('Screen');
+      group.click();
+      const opened = !flyout.hidden;
+      flyout.querySelector('button').focus();
+      esc();
+      const closed = flyout.hidden && !group.classList.contains('on') && D.activeElement === group, kept = J.selectedName() === 'Screen';
+      esc();
+      const dropped = !J.selectedName();
+      if (!(opened && closed && kept && dropped)) console.log('flyout escape', { opened, closed, kept, dropped, sel: J.selectedName() });
+      return opened && closed && kept && dropped ? 1 : 0;
+    },
+  },
+  {
     name: 'The bar holds every palette\u2019s groups, and its switcher changes the mode (in 2D: in 3D there is no switcher)',
     why: 'the bar across the bench: + Add, the mode (Parts) and the groups of every palette at once (free space, fibre, circuits: RF is JEKrf’s), a line between palettes; the switcher lists Parts and Draw (in 2D), each with a line of what it is; Draw shows its tools in the bar, Parts brings the groups back; a fibre group\u2019s parts open from the bar with no change of mode (1 when all hold)',
     want: 1, tol: 0, unit: '',

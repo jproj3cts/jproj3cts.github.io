@@ -260,6 +260,8 @@ export function openJekray(file) {
     try {
       let data;
       try { data = JSON.parse(r.result); } catch (err) { data = parseProjectText(r.result); }
+      // (no name inside it: the file's own)
+      if (data && typeof data === 'object' && !Array.isArray(data) && !String(data.name || '').trim()) data.name = file.name.replace(/\.(jekray|jekrf|optic|rfd|json)$/i, '') || undefined;
       openProjectData(data, file.name);
       noteRecent({ kind: 'file', label: file.name, json: JSON.stringify(data) });
     } catch (err) {

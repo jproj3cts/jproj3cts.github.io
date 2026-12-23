@@ -7095,6 +7095,23 @@ const TESTS = [
     },
   },
   {
+    name: 'A bench file with no name inside opens under the file’s name; one with a name keeps it',
+    why: 'the same bench opened from the Open file box twice: “Beam expander v2.jekray” with no name in it, and “copy (1).jekray” with the name “Expander”. The bench’s name, and the box in the bar: the file’s without its ending, then Expander (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const open = async (file, name) => {
+        J.load(bench('before', [])); const d = bench(name, [src({}), screen({ x: 60 })]); if (!name) delete d.name;
+        const inp = D.getElementById('fileJekray'), T = new W.DataTransfer(); T.items.add(new W.File([JSON.stringify(d)], file)); inp.files = T.files; inp.dispatchEvent(new W.Event('change'));
+        for (let i = 0; i < 100 && J.serialize().elements.length < 2; i++) await wait(50);
+        return [J.serialize().name, D.getElementById('projName').value].join('|');
+      };
+      const a = await open('Beam expander v2.jekray', ''), b = await open('copy (1).jekray', 'Expander');
+      if (!(a === 'Beam expander v2|Beam expander v2' && b === 'Expander|Expander')) throw new Error(a + ' / ' + b);
+      return 1;
+    },
+  },
+  {
     name: 'A bench with a suppressed part opens with nothing to report: the part and its fibre are there',
     why: 'a screen suppressed, and a coupler suppressed with fibres in it, each saved and opened: no notes on what was changed (1 each)',
     want: 2, tol: 0, unit: ' of 2',

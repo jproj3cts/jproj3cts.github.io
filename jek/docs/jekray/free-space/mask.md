@@ -26,7 +26,7 @@ with $$A$$ the amplitude and $$D$$ the delay, in waves. The variables are:
 - $$r = \sqrt{x^2 + y^2}$$ and $$\theta = \operatorname{atan2}(y, x)$$;
 - $$\lambda$$: the light's wavelength, in mm.
 
-A mask that is round about the beam keeps the field round. Anything else makes it a 2D field.
+A mask whose formulas use only $$r$$ and $$\lambda$$, met at its middle, keeps the field round. One that uses $$x$$, $$y$$ or $$\theta$$ makes it a 2D field, even where the pattern it draws is round.
 
 ### What it does to rays
 
@@ -80,7 +80,7 @@ An **ideal lens** of focal length $$f$$ has the delay of a perfect converging sp
 
 ### Sampling
 
-Where the formula jumps inside a grid sample, the sample takes the mean transmission over its footprint, amplitude and phase alike, not the value at its centre. A hard edge is then anti-aliased, as a stop's edge is. A crease, where the delay's slope jumps and the delay does not, is carried by the sample's centre as any smooth phase is. A mask whose detail is finer than about four samples is flagged rather than quietly smoothed: raise the source's grid (`popN`) to resolve it.
+Where the formula jumps inside a grid sample, the sample takes the mean transmission over its footprint, amplitude and phase alike, not the value at its centre. A hard edge is then anti-aliased, as a stop's edge is. Where a mask is dark beyond its openings (a slit, a square hole), the grid behind it closes in on them, so a slit narrower than a sample of the light arriving is still a slit of its own width. A crease, where the delay's slope jumps and the delay does not, is carried by the sample's centre as any smooth phase is. A mask whose detail is finer than about four samples is flagged rather than quietly smoothed: raise the source's grid (`popN`) to resolve it.
 
 ## Settings
 

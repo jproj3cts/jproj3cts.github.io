@@ -74,3 +74,41 @@ test('an iris passes its closed-form share down to a pinhole, and shut it passes
     assert.ok(s === null || s.empty || m === 'rays', m + ': shut');
   }
 });
+
+/* the irradiance across a screen t mm past slits [a, b] the beam (its wavefront's radius on the plate counted) shines on:
+   |sum E exp(i pi (x - X)^2 / lambda t)|^2 / lambda t, times the beam's own peak across y; of a beam of power 1 */
+const wavefront = 100 * (1 + (Math.PI * W * W / LAM / 100) ** 2);
+function across(segs, X, t) {
+  let re = 0, im = 0;
+  for (const [a, b] of segs) { const n = 4000, h = (b - a) / n; for (let k = 0; k < n; k++) {
+    const x = a + (k + 0.5) * h, A = Math.exp(-x * x / (WM * WM)) * h, p = Math.PI / LAM * ((x - X) ** 2 / t + x * x / wavefront);
+    re += A * Math.cos(p); im += A * Math.sin(p);
+  } }
+  return (re * re + im * im) / (LAM * t) * Math.sqrt(2 / Math.PI) / WM;
+}
+const upY = Math.sqrt(2 / Math.PI) / wAt(1100);
+test('a mask that is not round gives straight fringes, with the power and the spacing of its slits', () => {
+  const slits = [[-0.15, -0.1], [0.1, 0.15]];
+  for (const N of [256, 512]) {
+    const D = open('field', [laser({ popN: N }), mask('abs(abs(x)-0.125)<0.025'), screen()]).field();
+    assert.equal(D.engine, '2d');
+    near(D.power, DOUBLE, 0.005, N + ' points: a double slit\'s power');
+    near(D.peak, across(slits, 0, 1000) * upY, 0.05, N + ' points: the middle fringe');
+    const { x, I: i } = D.cutX, at = X => { let k = 0; x.forEach((v, j) => { if (Math.abs(v - X) < Math.abs(x[k] - X)) k = j; }); return k; };
+    const top = (a, b) => { let k = at(a); for (let j = k; j <= at(b); j++) if (i[j] > i[k]) k = j; const m = (i[k + 1] - i[k - 1]) / (2 * (2 * i[k] - i[k + 1] - i[k - 1])); return x[k] + m * (x[k + 1] - x[k]); };
+    near(top(1.2, 3.2), LAM * 1000 / 0.25, 0.03, N + ' points: the next fringe over');
+    const S = open('field', [laser({ popN: N }), mask('rect(x/0.5)*rect(y/0.5)'), screen()]).field();
+    near(S.power, SQUARE, 0.005, 'a square hole\'s power');
+    near(S.peak, across([[-0.25, 0.25]], 0, 1000) ** 2, 0.03, 'and its peak');
+  }
+});
+
+test('a slit narrower than a sample of the grid is still a slit of its own width', () => {
+  for (const [amp, want] of [['abs(x)<0.025', 2 * band(0, 0.025)], ['rect(x/0.05)', 2 * band(0, 0.025)], ['rect(x/0.01)', 2 * band(0, 0.005)], ['rect(x/0.05)*rect(y/6)', 2 * band(0, 0.025) * 2 * band(0, 3)]])
+    for (const N of [256, 512]) {
+      const D = open('field', [laser({ popN: N }), mask(amp), screen()]).field();
+      near(D.power, want, 0.02, amp + ' at ' + N);
+      if (!/y/.test(amp)) near(D.peak, across([[-want / 2 * Math.sqrt(Math.PI / 2) * WM, want / 2 * Math.sqrt(Math.PI / 2) * WM]], 0, 1000) * upY, 0.03, amp + ' at ' + N + ': its peak');
+      assert.ok(isFinite(D.wx) && isFinite(D.wy));
+    }
+});

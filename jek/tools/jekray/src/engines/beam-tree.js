@@ -91,7 +91,7 @@ export const popClear = ev => {
 
 /* Does the beam stay round through this surface? Centred on it, square to it where it is
    curved, no anamorphic stretch, and not an off-axis segment of a larger surface. */
-export function popRoundEv(ev) {
+export function popRoundEv(ev, nm) {
   if (!ev) return true;
   // off the plane: a part met above or below its centre, tipped or rolled, or a beam that rises
   if (ev.surf && ev.surf.tilt) return false;
@@ -106,7 +106,7 @@ export function popRoundEv(ev) {
     if (Math.abs(ev.ly - M.o) > 1e-9 * Math.max(1, M.a) || M.ov) return false;
     return Math.abs(ev.cth - 1) < 1e-9;
   }
-  if (ev.surf && ev.surf.maskFn && !popMaskRound(ev)) return false;
+  if (ev.surf && ev.surf.maskFn && !popMaskRound(ev, nm * 1e-6)) return false;
   if (Math.abs(ev.A - 1) > 1e-9) return false;
   if (Math.abs(ev.ly) > 1e-9 * Math.max(1, ev.semi)) return false;
   const s = ev.surf;
@@ -253,7 +253,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
     if (!bySrc.has(b.src) || (opts.keep && !opts.keep.has(i))) return;
     if (!kids.has(b.parent)) kids.set(b.parent, []);
     kids.get(b.parent).push(i);
-    if (!popRoundEv(b.ev)) { if (!why.has(b.src)) why.set(b.src, new Set()); why.get(b.src).add(b.ev.el); }
+    if (!popRoundEv(b.ev, b.nm)) { if (!why.has(b.src)) why.set(b.src, new Set()); why.get(b.src).add(b.ev.el); }
   });
   // a beam of M^2 above 1 is a sum of Hermite-Gauss modes, which are not round; so is a higher-order mode
   // and a loop whose pilot misses itself (a mirror tilted or tipped off its axis) walks the light off it

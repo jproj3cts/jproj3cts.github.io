@@ -38,7 +38,7 @@ export function fieldCost(beams, srcs) {
     const S = by.get(b.src);
     if (!S) return;
     ghostAt[i] = (b.ev && b.ev.ghost) || (b.parent >= 0 && ghostAt[b.parent]) ? 1 : 0;
-    if (!popRoundEv(b.ev)) S.twoD = true;
+    if (!popRoundEv(b.ev, b.nm)) S.twoD = true;
     if (b.parent < 0) S.root = Math.max(S.root, b.w || 1);
   });
   beams.forEach((b, i) => {

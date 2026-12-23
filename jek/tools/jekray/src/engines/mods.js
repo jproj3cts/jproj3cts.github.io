@@ -141,6 +141,11 @@ export function modMaskFns(el) {
     const T = byNm.get(nm);
     return T ? modTableAt(T, N, R, u, v) : [0, 0];
   };
+  fn.round = lam => {                                       // (squares of samples are round only where they are all alike)
+    const T = byNm.get(Math.round(lam * 1e12) / 1e6) || (fn(0, 0, lam), byNm.get(Math.round(lam * 1e12) / 1e6));
+    if (T) for (let q = 2; q < T.length; q++) if (Math.abs(T[q] - T[q & 1]) > 1e-9) return false;
+    return true;
+  };
   fn.cell = N > 1 ? 2 * R / (N - 1) : 0;                   // its samples' spacing (see maskMeanSlope)
   const out = { fn, err: modStatus(el) || null };
   if (modMaskMemo.size > 200) modMaskMemo.clear();

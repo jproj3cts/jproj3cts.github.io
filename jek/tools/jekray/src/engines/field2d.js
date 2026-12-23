@@ -1,7 +1,7 @@
 import { JONES_TYPES, linesPerMm } from '../core/modulators.js';
 import { hermite } from '../core/pulses.js';
 import { sinCosTo } from '../core/special.js';
-import { MASK_EDGE_SHARE, maskFootprint, maskFootprintRow, maskJumps, maskResets, maskRows, stopBlades } from '../core/mask.js';
+import { MASK_EDGE_SHARE, maskFootprint, maskFootprintRow, maskJumps, maskOpenings, maskResets, maskRows, stopBlades } from '../core/mask.js';
 import { SPREAD_M2, popInside, popInvR, popPhiExact, popPhiPar, popW } from './field.js';
 import { jonesOf, polCoeff, polMatrixTo, polUnitTo } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
@@ -849,11 +849,22 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       ax.d = Math.min(ax.d, Math.max(feat * ev.cth * aAx / 4, spanX / N));
       if (M.shape === 'disc' || M.h > 0) ay.d = Math.min(ay.d, Math.max((M.h > 0 ? 2 * M.h : feat) * aAy / 4, spanY / N));
     }
-    if (feat * ev.cth * aAx < 3 * ax.d || (!M.slits || M.h > 0) && feat * aAy < 3 * ay.d) coarse = 1;
+    if (feat * ev.cth * aAx < 3 * ax.d || (!M.slits || M.h > 0) && (M.slits ? 2 * M.h : feat) * aAy < 3 * ay.d) coarse = 1;
     // behind a disc, Poisson's spot at the next surface, 0.38 lambda t / a in radius: narrower
     // than three samples and its height is wrong (the round field carries the disc's light on
     // a grid of its own and gets it right; this one does not)
     if (M.shape === 'disc' && tNext > 0 && isFinite(tNext) && 0.38 * (F.lam0 / ev.n2) * tNext / (M.a * Math.min(aAx, aAy)) < 3 * Math.max(ax.d, ay.d)) coarse = 1;
+  }
+  // and a mask's openings, where they are all it lets through, as a slit's: finer, 64 samples across, since a sample its
+  // edge crosses keeps the power but not the amplitude of what passes, which makes the slit look wider by part of a sample
+  if (!replay && maskFn && !swapped) {
+    const Sin = statsIn();
+    for (const [st, w, c, du, dv, k] of [[ax, Sin.wx, Sin.cx, 1, 0, ev.cth * aAx], [ay, Sin.wy, Sin.cy, 0, 1, aAy]]) {
+      const reach = (3 * w + Math.abs(c)) / (du ? ev.cth : 1), o = maskOpenings(maskFn, ev.ly, 0, du * reach, dv * reach, lam0);
+      if (!o) continue;
+      st.d = Math.min(st.d, Math.max(o[0] * k / 64, 6 * o[1] * k / N));
+      if (o[0] * k < 3 * st.d) coarse = 1;
+    }
   }
   const sphXi = !popInside(qx[0], qx[1]), sphYi = !popInside(qy[0], qy[1]);
   const sphXo = !popInside(qxo[0], qxo[1]), sphYo = !popInside(qyo[0], qyo[1]);
@@ -1212,6 +1223,9 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   const isPol = ev.surf && ev.surf.el && (ev.surf.el.type === 'polariser' || ev.surf.el.type === 'isolator');
   const resScale = fixed ? fixed.resScale || 1 : (!clipped && ev.mode !== 'M' && !isPol && pU > 0 ? Math.sqrt(pIn / (pU * g * g * ax.d * ay.d)) : 1);
   if (resScale !== 1) scaleAll(resScale);
+  // a width is never less than one sample's own, d / sqrt 12 as a deviation: all the light on one line of samples has no
+  // width between them, but it fills that line
+  const wOf = (w, d) => Math.max(w, d / Math.sqrt(3));
   // each axis's M^2 from the light's own spectrum (see the refit below)
   const M2 = axis => {
     const q = axis === 'x' ? qxo : qyo, st = axis === 'x' ? ax : ay, sph = !popInside(q[0], q[1]);
@@ -1234,7 +1248,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     }
     let s0 = 0, s1 = 0, s2 = 0, se = 0;
     for (let m = 0; m < N; m++) { const f = (m - N / 2) / (N * st.d); s0 += P[m]; s1 += P[m] * f; s2 += P[m] * f * f; if (Math.abs(m - N / 2) > 0.4 * N) se += P[m]; }
-    const sf = Math.sqrt(Math.max(0, s2 / s0 - (s1 / s0) ** 2)), sx = 0.5 * (axis === 'x' ? S.wx : S.wy);
+    const sf = Math.sqrt(Math.max(0, s2 / s0 - (s1 / s0) ** 2)), sx = 0.5 * (axis === 'x' ? wOf(S.wx, ax.d) : wOf(S.wy, ay.d));
     // (and for the light a mask spreads: its spread in spatial frequency, and the share of it in the
     // outer fifth of what the samples can carry)
     spec[axis] = { sf, edge: se / s0 };
@@ -1283,7 +1297,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       const den = q[0] * q[0] + q[1] * q[1], ir = q[0] / den, ii = -m2 * lam2 / (Math.PI * w * w), d2 = ir * ir + ii * ii;
       return [ir / d2, -ii / d2];
     };
-    const nx = fixed ? fixed.nx : refitM(qxo, S.wx, mx2), ny = fixed ? fixed.ny : refitM(qyo, S.wy, my2);
+    const nx = fixed ? fixed.nx : refitM(qxo, wOf(S.wx, ax.d), mx2), ny = fixed ? fixed.ny : refitM(qyo, wOf(S.wy, ay.d), my2);
     nxD = nx; nyD = ny;
     // the residual is held against the old references; swap them for the new ones
     const ref = (q, x) => popInside(q[0], q[1]) ? 0 : -k2 * x * x / (2 * q[0]);

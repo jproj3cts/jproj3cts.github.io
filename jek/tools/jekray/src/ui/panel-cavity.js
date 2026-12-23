@@ -365,7 +365,7 @@ export function showBenchSettings() {
   };
   // (the fading by power is View › Display's)
   nodes.push(pick('rays', 'Rays'), pick('gauss', 'Gaussian beams'), pick('field', 'Diffracted field (slower)'));
-  if (L.field) nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.4rem' },
+  if (L.field) nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.4rem', title: 'The field drawn on the bench between the parts. A screen\u2019s map has a Map scale of its own, on its Diffraction tab' },
     selectField('Field intensity', [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], () => L.scale, v => { L.scale = v; }, { wide: true })));
   nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'For every source on the bench, and what every part reads: a detector, a screen or a fibre takes its light from the model chosen. Rays carry power but no phase, so a detector reached by one laser\u2019s light along two paths reads nothing in Rays (its fringe needs the beams or the field). A lamp or an LED is rays in every model, its light added as power. A part with no reading in a model yet says so.'));
   const gh = h('input', { type: 'checkbox' });

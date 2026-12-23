@@ -5,7 +5,7 @@ import { catalogRange, rangeWords } from '../core/glass-cat.js';
 import { RF_MAT } from '../core/rf.js';
 import { normMat, project } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
-import { allSources, benchNms, getEl, lightMode } from '../state/elements.js';
+import { allSources, benchNms, fieldDec, getEl, lightMode } from '../state/elements.js';
 import { finerHint, steepHint } from './accuracy.js';
 import { getCss, inkA, niceStep } from './render.js';
 import { playing } from './sweeps.js';
@@ -368,7 +368,8 @@ export function diffractionSection(el, more) {
   const face = h('button', { class: 'rt-zb', type: 'button', title: 'Show all of the face, the light where it lands on it', onclick: () => { wholeFace(getZ()); redraw(); } }, 'Whole face');
   const refresh = () => {
     const pv = vs(el).diffView === 'phase' || vs(el).diffView === 'pol';
-    keyBox.style.display = pv ? '' : 'none';
+    const keyed = pv || vs(el).diffView === 'map';
+    keyBox.style.display = keyed ? '' : 'none';
     face.hidden = !['map', 'phase', 'pol'].includes(vs(el).diffView);
     const { D, busy } = diffractionLater(el);
     views.forEach(([key], i) => {
@@ -381,6 +382,7 @@ export function diffractionSection(el, more) {
     curveKey.textContent = says; curveKey.hidden = !says;
     cv.style.opacity = busy && !playing.size ? '0.5' : '1';      // while sweeps play, each field shows as it arrives
     if (!D) {
+      keyBox.style.display = 'none';
       drawDiff(cv, null, el);
       box.replaceChildren(h('p', { class: 'note' }, busy ? 'Computing the field\u2026' : lightMode() !== 'field' ? 'The diffracted field is worked out in the Diffracted field light model (Settings \u203a Diffracted field). In this model the readout reads the ' + (lightMode() === 'gauss' ? 'Gaussian beams.' : 'rays.') :
         'No beam reaches the front of this screen. The field comes from Gaussian sources and from ray fans with a width or a divergence: a single ray has no aperture to diffract.'));
@@ -389,7 +391,7 @@ export function diffractionSection(el, more) {
     drawDiff(cv, D, el);
     const two = !D.symmetric;
     const rows2 = [];
-    if (pv) keyBox.replaceChildren(...diffKey(vs(el).diffView));
+    if (keyed) keyBox.replaceChildren(...diffKey(vs(el).diffView, el));
     if (vs(el).diffView === 'phase') {
       rows2.push(['Phase of', D.launches > 1 ? 'the strongest beam\u2019s laser' : 'the light'], ['Along', 'its polarisation at its brightest point']);
     }
@@ -472,12 +474,14 @@ function polRgb(c, a) {
   return rgb.map(x => Math.round(x * v));
 }
 /* the key under the phase and polarisation maps */
-function diffKey(view) {
+/* (a map's: its colours against the brightest point, in dB on a logarithmic scale) */
+function diffKey(view, el) {
   const bar = document.createElement('canvas'); bar.width = 240; bar.height = 1;
   const g = bar.getContext('2d'), im = g.createImageData(240, 1);
-  for (let i = 0; i < 240; i++) { const t = i / 239, q = view === 'phase' ? phaseRgb(-Math.PI + 2 * Math.PI * t, 1) : polRgb(2 * t - 1, 1); im.data.set([q[0], q[1], q[2], 255], i * 4); }
+  for (let i = 0; i < 240; i++) { const t = i / 239, q = view === 'map' ? magma(t) : view === 'phase' ? phaseRgb(-Math.PI + 2 * Math.PI * t, 1) : polRgb(2 * t - 1, 1); im.data.set([q[0], q[1], q[2], 255], i * 4); }
   g.putImageData(im, 0, 0);
-  const ticks = view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
+  const dB = 10 * fieldDec(el.mapScale);
+  const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, the peak']] : [[0, '0'], [0.5, 'half'], [1, 'the peak']]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
   return [bar, h('div', { class: 'tk' }, ...ticks.map(([f, t]) => h('span', { style: 'left:' + (100 * f) + '%' }, t)))];
 }
 function drawDiff(cv, D, el) {
@@ -526,7 +530,7 @@ function drawDiff(cv, D, el) {
     pk = holdScale(el, 'map', Math.max(pk, 0.02 * pi));
     if (Z.freeze && Z.freeze.pk) pk = Z.freeze.pk;
     cv._full.pk = pk;
-    const log = el.mapScale === 'log';
+    const dec = fieldDec(el.mapScale);
     let pa = 0; if (view === 'phase' && P.pa) for (let i = 0; i < P.pa.length; i++) pa = Math.max(pa, P.pa[i]);
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
       const q = j * M + i, o = ((M - 1 - j) * M + i) * 4;
@@ -535,7 +539,7 @@ function drawDiff(cv, D, el) {
       else if (view === 'pol' && P.s3) rgb = polRgb(P.s3[q] / (P.v[q] || 1), Math.sqrt(P.v[q] / (pk || 1)));
       else {
         let v = P.v[q] / (pk || 1);
-        if (log) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / 3);
+        if (dec) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec);
         rgb = magma(v);
       }
       img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255;

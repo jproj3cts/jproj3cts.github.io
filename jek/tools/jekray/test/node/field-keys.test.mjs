@@ -81,7 +81,7 @@ const BENCHES = {
   'a trap': [src({ w0: 2, wavelength: 1064, power: 500 }), lens, scr({ trap: 'Rb87' })],
 };
 const WORDS = { popModel: ['auto', '2d'], tem: ['gauss', 'hg', 'lg'], cmode: ['single', 'line', 'broad'], lineshape: ['lorentz', 'gauss'], pshape: ['sech2', 'gauss'], pol: ['unpolarised', 's', 'p', 'linear'], pattern: ['line', 'hex'],
-  vectorFocus: ['auto', 'on', 'off'], trap: ['none', 'Rb87'], trapF: ['avg', 'lo', 'hi'], mapScale: ['lin', 'log'], body: ['chip', 'none'], splitFrom: [null, 's1'] };
+  vectorFocus: ['auto', 'on', 'off'], trap: ['none', 'Rb87'], trapF: ['avg', 'lo', 'hi'], mapScale: ['lin', 'log', 'log60'], body: ['chip', 'none'], splitFrom: [null, 's1'] };
 // what a setting is changed to: another of its words, the other way, a number near and one well away
 const others = (k, v) => k in WORDS ? WORDS[k].filter(w => w !== v) : k === 'popN' ? [256] : typeof v === 'number' ? [v + 1, v * 1.5 + 0.3] : typeof v === 'boolean' ? [!v]
   : k === 'fibre' ? [{ core: 4, na: 0.12 }] : k === 'lines' ? [[500]] : k === 'R' ? [80] : [];

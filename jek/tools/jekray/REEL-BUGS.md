@@ -1043,3 +1043,19 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Expected: the map drawn only on the screen's face, inside the frame.
 - Reproduce: Examples › Michelson; Output port › Face map on; Moving mirror 180.00; look at the Output port in 3D.
 - Reel's handling: shown as the app draws it.
+
+## RB-73: In 3D, the field-only beam is hidden by a screen's face where it passes in front of it
+- Status: reported (23 Dec 2026).
+- Area: 3D view, draw order of the diffracted-field beam glow against screen faces and face maps (`ui/view3d.js`).
+- Found: 23 Dec 2026, the Michelson build reel's payoff (jek-insta vid/fieldonly.cjs; probe in the session scratchpad).
+- What happens: light set to field only (rays and envelope off). Looking at the Output port (0, −45, 75) from the beam's
+  side and above (target the face centre, azimuth 66°, elevation 34°, 95 mm away), the beam from the cube runs towards
+  the face, but its last ~15 mm, which lies in front of the screen (y −44 to −30) and projects onto the face, isn't
+  drawn: the glow stops with a hard edge at the face's outline and the face map shows through. With the envelope on,
+  the envelope is drawn over the face as expected, so it seems only the field glow is drawn underneath (transparent
+  pass order or depth).
+- Expected: the beam drawn in front of the face wherever it is nearer the camera, up to where it lands.
+- Reproduce: Examples › Michelson; Output port › Face map on; light: rays off, Gaussian off, field on; 3D; look at the
+  Output port from the cube's side and above.
+- Reel's handling: to be decided by the user (frame the close-ups so the incoming beam isn't in front of the face, or
+  show it as the app draws it).

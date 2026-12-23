@@ -13,6 +13,7 @@ import { KIND_WORD, diffProject, merge3, resolve, showValue } from './merge.js';
 import { setExpGate } from '../ui/experimental.js';
 import { needsShown } from '../ui/pro.js';
 import { fillRail } from '../ui/rail.js';
+import { benchOpened, benchOpening } from '../ui/opening.js';
 import { API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, api, avatarNode, awaitPlan, fillAccount, setAccount, showSubscribe } from './account.js';
 import { gateSignIn } from './nudges.js';
 import { autosaveCloudOf, autosaveNow, keepSnapshot, scheduleSave } from './autosave.js';
@@ -381,7 +382,11 @@ async function cloudOpen(id, version) {
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); noteRecent({ kind: 'cloud', id: meta.id, label: meta.name || 'Cloud bench' }); }
 }
 // a cloud bench opened by its id (File › Open recent, #cloud=<id>, or #cloud=<id>@<version> for a copy of a version)
-export const openCloudBench = (id, version) => cloudOpen(id, version);
+// (an empty bench and a loading bar meanwhile, never the bench that was here: ui/opening.js)
+export async function openCloudBench(id, version) {
+  benchOpening('Opening the bench\u2026');
+  try { await cloudOpen(id, version); } finally { benchOpened(); }
+}
 /* the conflict: someone saved this bench elsewhere since this copy was opened */
 function cloudConflict(theirs, by, at) {
   const dlg = document.getElementById('cloudConflict'), link = cloud;

@@ -267,6 +267,7 @@
   "ui/scripts.js",
   "ui/sweeps-window.js",
   "ui/tours.js",
+  "ui/opening.js",
   "ui/menus.js",
   "ui/challenge.js",
   "ui/commands.js",

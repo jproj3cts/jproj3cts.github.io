@@ -15,7 +15,7 @@ import { beamAt, lgComps } from '../core/beams-hom.js';
 import { lensAntenna } from '../core/antenna.js';
 import { grinDesign, normGrin } from '../core/grin.js';
 import { TYPE_LABEL } from '../parts/registry.js';
-import { V, allParts, project, selectOne, setFuture, setHistory, setProject, uid, history } from '../state/project.js';
+import { V, project, selectOne, setFuture, setHistory, setProject, uid, history } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import { stackAmp } from '../core/coatings.js';
 import { VSRC, allSources, demoProject, getEl, loadProject, opticUid, selected, serialize, lightOf } from '../state/elements.js';
@@ -97,6 +97,7 @@ import { packTrustLabel } from '../core/packsig.js';
 import { accountLoaded, accountsOn, proLink, wireAccount } from '../io/account.js';
 import { returnNudge, wireNudges } from '../io/nudges.js';
 import { cloudLink, openCloudBench, openSpace, wireCloud } from '../io/cloud.js';
+import { benchOpened, benchOpening } from './opening.js';
 import { designContent, modePage, opticFollow, opticHash, opticOffers, opticPageSetup, opticShow, placeDesign, setOpticTabs, wireOptic } from '../io/designs.js';
 import { wireCart } from '../io/order.js';
 import { APP_VERSION, EXAMPLES, hideWelcome, showWelcome, wireNews } from './news.js';
@@ -182,20 +183,22 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     if (raw) { loadProject(JSON.parse(raw)); restored = true; }
   } catch (err) { setProject(null); }
   const shared = !TEST_MODE && location.hash.match(/^#p=([zjq][A-Za-z0-9_-]+)/), short = !TEST_MODE && location.hash.match(/^#s=([A-Za-z2-7]{10})$/);
-  // a share link opened with nothing kept here: an empty bench while the link's own is fetched, not the example first
-  const blankFirst = !project && !!(shared || short);
+  // a share link or a cloud bench being opened: an empty bench and a loading bar while it is fetched, never the bench
+  // kept here nor the example (ui/opening.js; what was here comes back if it cannot be opened)
+  const cloudArriving = !TEST_MODE && !EMBED && /^#cloud=[A-Za-z0-9_-]+/.test(location.hash);
+  const blankFirst = !!(shared || short || cloudArriving);
   if (!project) demoProject();
   // a designer or JEKrf with nothing kept: no example bench, an empty one (a designer's new design: opticShow, below)
   if (PAGE_MODE !== 'ray' && !restored && !blankFirst) { project.elements = []; project.suppressed = []; project.parked = []; project.fibres = []; project.assemblies = []; project.name = DESIGNER ? 'New design' : 'Untitled bench'; }
-  if (blankFirst) { project.elements = []; project.suppressed = []; project.parked = []; project.name = 'Opening the shared bench\u2026'; }
   nameInput.value = project.name;
+  if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026');
   renderBenchTabs();
-  setStatus(restored ? 'Restored your last session' : '');
+  setStatus(restored && !blankFirst ? 'Restored your last session' : '');
   if (EMBED) embedMode();
   if (shared || short) {
     if (!EMBED) window.history.replaceState(null, '', location.pathname + PAGE_QUERY);
     // (the link could not be opened: the example after all, rather than an empty bench)
-    Promise.resolve(short ? openShortLink(short[1]) : openShareHash(shared[1])).then(() => { if (blankFirst && !allParts().length) { demoProject(); nameInput.value = project.name; renderBenchTabs(); changed(true); } });
+    Promise.resolve(short ? openShortLink(short[1]) : openShareHash(shared[1])).finally(benchOpened);
   }
   else if (exArr) {
     if (/[?&]ex=/.test(location.search)) { const u = new URL(location.href); u.searchParams.delete('ex'); window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash); }
@@ -841,7 +844,13 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     const into = w => { if (w === 'lens') newLensDesign(); else if (w === 'rf') newRfDesign(); else if (w === 'coat') designInFilm(null); };
     setTimeout(async () => {
       if (tr) startTour(tr[1]); else if (pro) proLink();
-      else if (cl) { await accountLoaded; try { await openCloudBench(cl[1], cl[2] ? Number(cl[2]) : undefined); into(cl[3]); } catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That bench is not available to you' : err.message, true); } }
+      else if (cl) {
+        // (the empty bench and its loading bar from the start, while the account is still being looked at too)
+        benchOpening('Opening the bench\u2026');
+        try { await accountLoaded; await openCloudBench(cl[1], cl[2] ? Number(cl[2]) : undefined); into(cl[3]); }
+        catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That bench is not available to you' : err.message, true); }
+        finally { benchOpened(); }
+      }
       else if (nw) { startNewBench(); into(nw[1]); }
       else if (benches) openSpace();
       else openGallery();

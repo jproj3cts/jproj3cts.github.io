@@ -458,6 +458,9 @@
   .rt-activity.indeterminate .rt-act-bar i { width: 30%; animation: rt-slide 1.2s ease-in-out infinite; will-change: transform; }
   @keyframes rt-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
   @media (prefers-reduced-motion: reduce) { .rt-activity.indeterminate .rt-act-bar i { animation: none; width: 100%; opacity: 0.45; } }
+  /* a bench being opened (ui/opening.js): an empty bench, and its name and a loading bar over the middle of it */
+  .rt-opening { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 6; width: min(18rem, 70%); display: flex; flex-direction: column; gap: 0.6rem; align-items: stretch; text-align: center; pointer-events: none; }
+  .rt-opening-t { font-size: 0.95rem; color: var(--jek-ink-soft); }
   /* Every progress bar pulses while its work goes on (class rt-busy on the track): a soft highlight sweeping left to right
      across the filled part, and across the whole track when how far it has got is not known (rt-indet), so a slow bar is
      seen not to have stopped. Moved by transform alone, which the compositor keeps running while a long step holds the

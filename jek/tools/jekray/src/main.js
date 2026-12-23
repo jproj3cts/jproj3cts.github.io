@@ -267,6 +267,7 @@ import './ui/script-calls.js';
 import './ui/scripts.js';
 import './ui/sweeps-window.js';
 import './ui/tours.js';
+import './ui/opening.js';
 import './ui/menus.js';
 import './ui/challenge.js';
 import './ui/commands.js';

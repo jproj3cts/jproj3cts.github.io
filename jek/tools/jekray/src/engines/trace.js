@@ -1556,6 +1556,7 @@ function traceSceneAsPosed() {
   surfsOfTrace.set(beams, surfsBy);
   // the first source on each tab: the system it sees is measured with thin rays of its own
   const probeSrcs = new Map(), probeAt = new Map();                 // (probeAt: the last thing each probe met, for the one that never came out)
+  const probeScr = new Map();                                      // each probe as it was at each screen that ends the light: { el, p }, in the order met
   for (const e of project.elements) if (e.type === 'source' && !probeSrcs.has(e.bench)) probeSrcs.set(e.bench, e);
   let probeLast = null;
   const maxB = project.maxBounces;
@@ -2640,6 +2641,7 @@ function traceSceneAsPosed() {
             else if (!probe && !fan) screens[s.el.id].push({ y: ly, ...(anyZ ? { z: zh - zOf(s.el), dz: uz / Math.max(1e-12, Math.hypot(dx, dy)) } : {}), w, sr, si, pr, pi, opl, gpl, nm, id, sid: src.id, fam, k, path, dly: ldy, n: nCur, chief, qr, qi, back: best });
             if (s.el.absorb && !probe) { ended(s.el, w); break; }     // probe rays are not light; they measure the system
           } else if (s.el.type === 'screen' && s.el.absorb && !probe) { ended(s.el, w); break; }
+          if (probe && s.el.absorb) { const k = src.id + probeH; probeScr.set(k, [...(probeScr.get(k) || []), { el: s.el.id, p: { src: src.id, h: probeH, x: px, y: py, dx, dy, last: probeLast, par } }]); }
           if (isQ) evt = passEv();
           pts.length -= 2;           // no kink in the drawn ray
           last = s;
@@ -2954,6 +2956,13 @@ function traceSceneAsPosed() {
   const vs = tipCarry || tipSources(net);
   setVSRC(new Map(vs.map(v => [v.id, v])));
   if (vs.length) runSources(vs);
+  // Behind a screen that ends the light there is none to measure, only what stands there: a probe stopped after one (by a
+  // block, a wall) is taken as it was at the screen, and the other two with it, so all three have met the same parts
+  for (const [, e] of probeSrcs) {
+    const mine = [...probeScr.values()].filter(L => L[0].p.src === e.id), out = h => probes.some(p => p.src === e.id && Math.sign(p.h) === Math.sign(h));
+    const cut = mine.find(L => !out(L[0].p.h)), scr = cut && cut[cut.length - 1].el, at = scr ? mine.flatMap(L => L.filter(q => q.el === scr).slice(-1).map(q => q.p)) : [];
+    if (at.length === 3) { for (let i = probes.length - 1; i >= 0; i--) if (probes[i].src === e.id) probes.splice(i, 1); probes.push(...at); }
+  }
   // a probe stopped on its way leaves the tab without its first-order figures: the part that stopped it, for the Bench panel
   for (const [b, e] of probeSrcs) for (const hgt of [0, 1, -1]) {
     if (probes.some(p => p.src === e.id && Math.sign(p.h) === hgt)) continue;

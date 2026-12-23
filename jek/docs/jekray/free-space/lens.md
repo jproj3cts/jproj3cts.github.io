@@ -72,7 +72,7 @@ $$
 
 These are read-outs only. The trace itself is exact.
 
-The Bench panel's **System focal length** is that of the whole system the tab's first source sees, from thin rays sent in the bench plane. A lens or curved mirror met at an angle, or a cylinder, focuses the light in the bench plane and out of it at different lengths (astigmatism); the figure is then marked as the bench plane's.
+The Bench panel's **System focal length** is that of the whole system the tab's first source sees, from thin rays sent in the bench plane. A lens or curved mirror met at an angle, or a cylinder, focuses the light in the bench plane and out of it at different lengths (astigmatism); the figure is then marked as the bench plane's. A block or a housing standing behind a screen or a detector that stops the light does not take the figure away; the figure is then of the system as far as that screen.
 
 ### Beams and the field
 

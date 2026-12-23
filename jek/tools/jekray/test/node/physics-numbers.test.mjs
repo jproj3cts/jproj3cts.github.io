@@ -12,6 +12,9 @@ const TRACE = await import('../../src/engines/trace.js');
 const { refIndex } = await import('../../src/core/glass.js');
 const { faceArrivals, detectorReading } = await import('../../src/engines/fibre-face.js');
 
+const { screenStats } = await import('../../src/engines/screen-stats.js');
+const { pdSignal } = await import('../../src/engines/detector.js');
+
 const load = (elements, more) => { loadProject({ format: 'jekray', version: 1, name: 'numbers', elements, ...more }); TRACE.setLastTraceKey(null); TRACE.traceScene(); return TRACE.lastTrace; };
 const byId = id => ST.project.elements.find(e => e.id === id);
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} against ${b} (within ${tol})`);
@@ -82,4 +85,51 @@ test('in Rays a detector reads one unpolarised laser along one path, and refuses
     assert.equal(paths, 2, 'both arms land on it');
     assert.match(detectorReading(byId('D')).refused || '', /by 2 paths/);
   }
+});
+
+/* ---------- a small spot among wide light ---------- */
+/* A Gaussian of radius w sends 1 - exp(-2 r²/w²) of its light within r. A lens narrower than the beam focuses that share
+   (less its faces' loss) to a point; the rest goes round, and what of it lands on a disc is the ring from the lens's rim
+   to the disc's. */
+const within = r => 1 - Math.exp(-2 * r * r / 25);
+const FACES = (1 - ((refIndex({ glass: 'N-BK7' }, 632.8) - 1) / (refIndex({ glass: 'N-BK7' }, 632.8) + 1)) ** 2) ** 2;
+test('a focus of micrometres is counted whole on a detector and a screen that also catch the light that went round the lens', () => {
+  for (const [light, tol, name] of [[GAUSS, 2e-3, 'Gaussian beams'], [FIELD, 0.012, 'the diffracted field']]) for (const D of [10, 15]) for (const L of [0.2, 3.6, 12]) {
+    // (the field's edges bend a little of its light past the disc's rim: a hundredth)
+    load([SRC, { ...LENS, diameter: D }, { ...DET, length: L }], light);
+    near(detectorReading(byId('D')).mw, FACES * within(D / 2) + Math.max(0, within(L / 2) - within(D / 2)), tol + (light === FIELD && L < 1 ? 0.005 : 0), `${name}, a lens ${D} mm across, a detector ${L} mm`);
+  }
+  // a screen is square: over it all, 12 mm across, erf(√2 6/5)² of the beam, less what the lens took
+  const square = 0.9836905 ** 2;       // erf(1.697056)
+  for (const D of [10, 15]) {
+    load([SRC, { ...LENS, diameter: D }, SCREEN], GAUSS);
+    const S = screenStats(byId('D'));
+    // (the lens 15 mm across is wider than the screen: what went round it lands in the screen's corners)
+    const round = D === 10 ? square - within(5) : cornersPast(7.5);
+    near(S.power, FACES * within(D / 2) + round, 2e-3, `the screen’s power, lens ${D} mm`);
+    near(S.profile.binC.reduce((a, b) => a + b, 0), S.power, 1e-6, 'and its profile holds it all');
+  }
+  function cornersPast(r) {
+    let s = 0; const N = 600, d = 12 / N;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = -6 + (i + 0.5) * d, y = -6 + (j + 0.5) * d; if (x * x + y * y > r * r) s += Math.exp(-2 * (x * x + y * y) / 25); }
+    return s * d * d * 2 / (Math.PI * 25);
+  }
+});
+
+test('a line’s own spot on a screen is the same whether other colours land there too', () => {
+  const spot = nms => { load([{ ...SRC, lines: nms }, LENS, SCREEN], GAUSS); return screenStats(byId('D')).perNm.find(q => Math.abs(q.nm - 632.8) < 1e-9).rms; };
+  const alone = spot(undefined);
+  near(alone * 1e3, 1.129, 0.002, 'the 632.8 nm spot alone (µm)');
+  load([SRC, LENS, { ...SCREEN, binWidth: 6 }], GAUSS);
+  near(screenStats(byId('D')).rms / alone, 1, 0.01, 'and however wide the screen’s bins');
+  near(spot([450, 486, 530, 580, 610, 656]) / alone, 1, 0.01, 'and among seven');
+});
+
+test('two lasers’ beat note counts their focus among the light that went round the lens', () => {
+  // two of 1 mW, 7.5 MHz apart, one beam on the other: 2 √(P₁ P₂) of what each puts on the disc
+  const P = FACES * within(5) + within(6) - within(5);
+  load([{ ...SRC, pol: 'p', power: 1 }, { ...SRC, id: 'S2', name: 'S2', pol: 'p', power: 1, wavelength: 632.80001 }, { ...LENS, diameter: 10 }, DET], GAUSS);
+  const t = pdSignal(byId('D')).tones;
+  assert.equal(t.length, 1, 'one beat note');
+  near(t[0].amp, 2 * P, 6e-3, 'its amplitude (mW)');
 });

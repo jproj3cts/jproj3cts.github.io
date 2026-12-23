@@ -13,6 +13,7 @@ import { MODS } from '../core/modulators.js';
 import { ATOMS, ATOM_ISO, C_SI } from '../core/cells.js';
 import { fbgBand } from '../core/fbg.js';
 import { modDelta } from '../engines/mods.js';
+import { sweepRowsSay } from './sweeps-window.js';
 import { studyJob, tick, updateSweepButtons } from './optimise.js';
 import { pins, syncPanel, vs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -1139,13 +1140,7 @@ export function benchWhole(key) {
 export function activityNow() {
   // (a preview on show: its box at the top of the bench says so and carries the bar, previewBox)
   if (sweepJob && sweepJob.preview === 'playing') return null;
-  if (sweepJob) {
-    const j = sweepJob, what = j.stage === 'the bench' ? 'the bench' : j.stage && j.stage !== 'tracing' ? j.stage : '';
-    // (held: the time left on all of it, field and particles, and that it plays once ready)
-    const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
-    return { text: 'Rendering the field for the sweep: step ' + (j.i + 1) + ' of ' + j.n + (what ? ', ' + what : '') + (eta ? ' (' + eta + ')' : '') + (HOLD.on ? '; it plays once all of it is ready' : j.preview === 'first' ? '; low-resolution preview first' : j.layered ? '; added once every step is in' : ''),
-      frac: (j.i + (j.part || 0) + (j.pool ? 1 : 0)) / j.n };
-  }
+  if (sweepJob) return sweepJobSaid();
   if (HOLD.on) { const A = scatAheadEta(), eta = leftText(holdLeft(null)); return { text: 'The sweep plays once its steps are worked out' + (eta ? ' (' + eta + ')' : ''), frac: A ? A.done / A.of : null }; }
   if (studyJob) return { text: studyText(studyJob), frac: studyJob.n ? studyJob.i / studyJob.n : null };
   const jobs = [];
@@ -1160,6 +1155,19 @@ export function activityNow() {
   const text = jobs.join(', ');
   return { text: 'Computing ' + text, frac: null };
 }
+/* A sweep's field being rendered, in words: which pass (the low-resolution preview, which counts its own steps, then the
+   full render), how far and how long is left. The bench's bar, the preview's box and the sweep's row in the dock all say
+   this one, worked out as the bars are drawn (updateActivity), so no two of them are a step or a second apart */
+let jobSaid = null;
+export function sweepJobSaid(fresh) {
+  const j = sweepJob;
+  if (!j) return (jobSaid = null);
+  if (jobSaid && jobSaid.job === j && !fresh && !TEST_MODE) return jobSaid;
+  const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
+  return (jobSaid = { job: j, text: (j.preview === 'first' ? 'Low-resolution preview' : j.preview === 'playing' ? 'Full render' : 'Rendering the field') +
+    ': step ' + (j.i + 1) + ' of ' + j.n + (eta ? ', ' + eta : '') + (HOLD.on ? '; then it plays' : ''),
+    frac: clamp((j.i + (j.part || 0) + (j.pool ? 1 : 0)) / j.n, 0, 1) });
+}
 /* a study at work said in words: what, how far, and the time left once it has run long enough to tell */
 export function studyText(j) {
   const el = (performance.now() - j.t0) / 1000, left = j.i > 0 && j.i < j.n && el > 1 ? el * (j.n - j.i) / j.i : null;
@@ -1172,22 +1180,12 @@ const activity = { box: null, text: null, bar: null, since: 0, now: false, shown
 const scatBar = { box: null, text: null, bar: null, since: 0, now: false, shown: 0, cls: ' rt-act-scat' };
 /* for a job about to block the page: show the bar straight away, skipping the usual delay */
 export function showActivityNow() { if (TEST_MODE) return; activity.now = true; updateActivity(); }
-/* the same said in the Bench panel's list of sweeps, under its heading (ui/panel-cavity.js puts the line there): the
-   field being worked out for a playing sweep's steps, how far it has got and how long is left */
-export const sweepStatusLine = { node: null };
-export function sweepStatus() {
-  const j = sweepJob; if (!j) return '';
-  const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
-  return 'Diffracted field: step ' + Math.max(1, Math.min(j.n, j.i + 1)) + ' of ' + j.n + (eta ? ', ' + eta : '') + '. ' + (HOLD.on ? 'The sweep plays once every step is ready.' : j.preview === 'playing' ? 'Showing a low-resolution preview, which may be wrong, until then.' : j.layered ? 'The sweep plays on rays and beams meanwhile; the field is added once every step is in.' : 'Worked out once for each step, then played back.');
-}
-function sweepStatusShow() { const n = sweepStatusLine.node; if (!n || !n.isConnected) return; const t = sweepStatus(); if (n.textContent !== t) n.textContent = t; n.hidden = !t; }
 /* The preview's box, top middle of the bench (style.css .rt-previewbox): while a sweep plays its field's coarse first
    pass (renderOnPool), it says that what is drawn and read is a preview and can be wrong, and carries the bar of the
    full render that will take its place. */
 const previewBox = { box: null, line: null, bar: null };
-export const previewNow = () => { const j = sweepJob; return j && j.preview === 'playing' ? { step: Math.max(0, j.i + 1), n: j.n, eta: sweepEta(j), frac: clamp((j.i + 1) / j.n, 0, 1) } : null; };
 function previewShow() {
-  const P = previewNow(), B = previewBox;
+  const P = sweepJob && sweepJob.preview === 'playing' ? sweepJobSaid() : null, B = previewBox;
   if (!P) { if (B.box) B.box.hidden = true; return; }
   if (!B.box) {
     B.line = h('span');
@@ -1198,12 +1196,11 @@ function previewShow() {
     document.getElementById('stage').append(B.box);
   }
   B.box.hidden = false;
-  const t = 'Full render: step ' + P.step + ' of ' + P.n + (P.eta ? ', ' + P.eta : '');
-  if (B.line.textContent !== t) B.line.textContent = t;
+  if (B.line.textContent !== P.text) B.line.textContent = P.text;
   B.bar.style.width = (100 * P.frac).toFixed(1) + '%';
 }
 export function updateActivity() {
-  sweepStatusShow(); previewShow();
+  sweepJobSaid(true); sweepRowsSay(); previewShow();
   barShow(activity, activityNow());
   const s = scatActivity(), A = s && scatAheadEta(), left = A && A.done >= 1 ? leftText(A.dt / A.done * (A.of - A.done)) : '';
   barShow(scatBar, s && left ? Object.assign({}, s, { text: s.text + ' (' + left + ')' }) : s);

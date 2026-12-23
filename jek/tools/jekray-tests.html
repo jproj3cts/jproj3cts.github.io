@@ -3828,7 +3828,7 @@ const TESTS = [
       let playing, still;
       try { J.select('Screen', 'plots'); J.redraw(); const tab = [...D.querySelectorAll('#panel .rt-views button')].find(b => /rofile/.test(b.textContent)); if (tab) tab.click(); await wait(400); playing = [...words].filter(t => /peak/.test(t)).join(); J.sweepPause(); await wait(100); words.clear(); J.select(null); J.select('Screen', 'plots'); J.redraw(); await wait(200); still = [...words].filter(t => /peak/.test(t)).join(); }
       finally { P.fillText = was; D.getElementById('sweepsClose').click(); }
-      const ok = /Rendering the field: \d+ of 24/.test(during) && stopped && /stopped at step \d+ of 24\. Play starts it again/.test(after) && !/stopped/.test(again) && /of the sweep\u2019s peak/.test(playing) && /of the peak/.test(still);
+      const ok = /Rendering the field: step \d+ of 24/.test(during) && stopped && /stopped at step \d+ of 24\. Play starts it again/.test(after) && !/stopped/.test(again) && /of the sweep\u2019s peak/.test(playing) && /of the peak/.test(still);
       if (!ok) console.log('stopped render', JSON.stringify({ during, after, stopped, again, playing, still }));
       return ok ? 1 : 0;
     },
@@ -8699,7 +8699,7 @@ const TESTS = [
   },
   {
     name: 'A sweep predicted to render for longer than the limit holds the bench and shows only its bars until the cycle is ready',
-    why: 'a lens swept across a beam shown as its field, 8 steps rendered ahead, with the limit (SWEEP_HOLD_S, 30 s) lowered so the first step’s time predicts more than it: from then on no frame is drawn (the bench stays as it was), the bar says it plays once all of it is ready and pulses, and when the cycle is done the hold lets go and the sweep plays; with the limit as it is, the same sweep draws its steps as it renders them, as before (1 when all hold)',
+    why: 'a lens swept across a beam shown as its field, 8 steps rendered ahead, with the limit (SWEEP_HOLD_S, 30 s) lowered so the first step’s time predicts more than it: from then on no frame is drawn (the bench stays as it was), the bar says that it then plays and pulses, and when the cycle is done the hold lets go and the sweep plays; with the limit as it is, the same sweep draws its steps as it renders them, as before (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const mk = (x = 40) => bench('hold', [
@@ -8714,7 +8714,7 @@ const TESTS = [
         done.then(() => { busy = false; });
         while (busy) {
           const h = J.sweepHold(), bars = J.activityBars();
-          if (h.holding) { if (!o.held) { o.held = true; o.heldAt = h.drawn; } o.drawnHeld = h.drawn - o.heldAt; if (/plays once all of it is ready/.test(bars[0].text)) o.said = true; if (bars[0].busy) o.pulsed = true; }
+          if (h.holding) { if (!o.held) { o.held = true; o.heldAt = h.drawn; } o.drawnHeld = h.drawn - o.heldAt; if (/then it plays/.test(bars[0].text)) o.said = true; if (bars[0].busy) o.pulsed = true; }
           else if (last !== null && h.drawn > last) o.drewWhileRendering++;
           last = h.drawn;
           await new Promise(r => setTimeout(r, 0));
@@ -20284,6 +20284,49 @@ const TESTS = [
         if (!ok) console.log('sweep in step', JSON.stringify({ apart, twice, places: moved.size, drawnX }));
         return ok ? 1 : 0;
       } finally { delete cv.setTransform; J.sweepPause(); J.select(null); }
+    },
+  },
+  {
+    name: 'One render, one message: the bench and the sweep’s row in the dock say the same step and time of the same pass, and Play stays under the mouse',
+    why: 'the page as a reader has it (workers on), in a frame of its own: a lens swept before a screen, its field a 2D one, with the low-resolution preview made whatever the time. All the while it renders, every 40 ms: what the bench says (its bar, or the preview’s box) is what the row says, word for word; the pass is named, so a count that starts again is another pass’s; the strip under the dock’s head stays away; and the row’s button is where it was pressed. The strip shows on the Scan tab, where no row says it. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:700px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?said';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.sweepPreview); i++) await wait(100);
+        const J = W.JEKray, D = W.document;
+        J.sweepPreview(0);
+        J.load({ format: 'jekray', version: 1, light: LM.field, elements: [
+          { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, rays: 7, width: 2, gauss: true, w0: 0.43, popModel: '2d', popN: 512 },
+          { type: 'lens', id: 'L', name: 'Lens', x: -10, y: 0, angle: 0, f: 40, length: 20, sweeps: { y: { min: -1, max: 1, freq: 1, phase: 0, wave: 'ramp', steps: 10 } } },
+          { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] });
+        await J.settled(20000);
+        D.getElementById('btnSweepsWin').click(); await wait(400);
+        const up = e => e && !e.hidden && e.offsetParent !== null, btn = () => D.querySelector('#swPlayList tr[data-k] button'), at = () => Math.round(btn().getBoundingClientRect().top);
+        const y0 = at(); btn().click();
+        const apart = [], passes = new Set(); let moved = 0, strip = 0, n = 0, scan = null;
+        for (let i = 0; i < 3000; i++) {
+          await wait(40);
+          if (!J.layers().rendering) { if (i > 10) break; continue; }
+          const bar = [...D.querySelectorAll('.rt-activity:not(.rt-act-scat) .rt-act-text span:first-child')].find(e => up(e.closest('.rt-activity'))), box = D.querySelector('.rt-previewbox');
+          const bench = up(box) ? box.querySelector('.rt-preview-step').textContent : bar ? bar.textContent : null;
+          const row = (D.querySelector('#swPlayList .rt-swsub:not([hidden]) td:nth-child(2) > span') || {}).textContent || null;
+          if (at() !== y0) moved++;
+          if (up(D.getElementById('swBusy'))) strip++;
+          if (row) passes.add(row.split(':')[0]);
+          if (bench && row) { n++; if (bench !== row) apart.push([bench, row]); }
+          if (scan === null && passes.has('Full render')) { D.querySelector('[data-swtab="scan"]').click(); await wait(300); scan = up(D.getElementById('swBusy')) && D.getElementById('swBusyText').textContent; D.querySelector('[data-swtab="play"]').click(); await wait(250); }
+        }
+        J.sweepPause();
+        const ok = n > 5 && !apart.length && !moved && !strip && passes.has('Low-resolution preview') && passes.has('Full render') && /^Full render: step \d+ of 10/.test(scan || '');
+        if (!ok) console.log('one message', JSON.stringify({ n, apart: apart.slice(0, 3), moved, strip, passes: [...passes], scan }));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
     },
   },
 ];

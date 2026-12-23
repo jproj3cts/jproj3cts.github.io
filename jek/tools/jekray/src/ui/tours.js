@@ -174,7 +174,8 @@ export function tourTick() {
 }
 /* An empty tab: what to do first */
 export function updateEmpty() {
-  const empty = !TEST_MODE && !EMBED && !tour && !project.elements.some(onTab) && !document.getElementById('welcome');
+  // (not while a bench is being opened: its loading bar is there instead, ui/opening.js)
+  const empty = !TEST_MODE && !EMBED && !tour && !project.elements.some(onTab) && !document.getElementById('welcome') && !document.getElementById('benchOpening');
   let c = document.getElementById('emptyHint');
   if (!empty) { if (c) c.remove(); return; }
   if (c) return;

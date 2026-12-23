@@ -121,7 +121,7 @@ export async function openScreen({ out, size = '1400x900', path = PAGE, token = 
   // the display, on the next free number
   const X = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', `${W}x${H}x24`, '-nolisten', 'tcp'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] }); kids.push(X);
   const n = await new Promise((r, j) => { X.stdio[3].once('data', d => r(String(d).trim())); X.once('exit', () => j(new Error('Xvfb did not start'))); });
-  const env = { DISPLAY: ':' + n, HOME: home }, full = { ...process.env, ...env };
+  const env = { DISPLAY: ':' + n, HOME: home, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }, full = { ...process.env, ...env };
   const start = (cmd, args) => { const p = spawn(cmd, args, { env: full, stdio: 'ignore' }); kids.push(p); return p; };
   start('openbox', []); await sleep(400);
   const profile = join(sealed, 'profile'), url = `http://localhost:${site.port}${path}`;

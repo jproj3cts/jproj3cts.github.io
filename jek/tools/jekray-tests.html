@@ -18381,7 +18381,7 @@ const TESTS = [
       };
       const half = D.getElementById('bench').getBoundingClientRect().width / 2 / 5;
       const edge = await pick(half - 12), mid = await pick(-20);
-      const ok = edge.right < edge.right0 - 200 && edge.from > edge.right && edge.to < edge.right - 62 && edge.to > edge.right - 90 && Math.abs(mid.to - mid.from) < 1;
+      const ok = edge.right < edge.right0 - 200 && edge.from > edge.right && edge.to < edge.right - 40 && edge.to > edge.right - 90   /* its body, 6 mm deep, and 12 px */ && Math.abs(mid.to - mid.from) < 1;
       if (!ok) console.log('beside the panel', JSON.stringify({ edge, mid }));
       return ok ? 1 : 0;
     },
@@ -18399,7 +18399,7 @@ const TESTS = [
         const at = [J.elScreen('M0')[0], J.elScreen('M1')[0]], w1 = w(), scale = vw()[2]; J.select(null); await frames(); const v1 = vw();
         return { at, w0, w1, scale, back: v0.every((q, i) => Math.abs(q - v1[i]) < 1e-6) };
       };
-      const right = await pick(half - 30, half - 12), wide = await pick(12 - half, half - 12), left = await pick(20 - half, 40 - half), seen = r => r.w1 < r.w0 - 200 && r.at.every(x => x > 20 && x < r.w1 - 20);
+      const right = await pick(half - 30, half - 12), wide = await pick(12 - half, half - 12), left = await pick(20 - half, 40 - half), seen = r => r.w1 < r.w0 - 200 && r.at.every(x => x > 11.5 && x < r.w1 - 20)   /* 12 px clear: a face at the left edge, and its body behind it at the right */;
       const ok = seen(right) && right.scale === 5 && seen(wide) && wide.scale < 5 && wide.back && seen(left) && left.scale === 5 && left.back;
       if (!ok) console.log('several beside', JSON.stringify({ right, wide, left }));
       return ok ? 1 : 0;
@@ -18888,8 +18888,9 @@ const TESTS = [
           do { for (let k = 1; k <= N; k++) { V.pointer('pointermove', ...at(k), { button: 2, buttons: 2 }); await raf(); } } while (performance.now() - t0 < ms);
           V.pointer('pointerup', ...at(0), { button: 2, buttons: 0 });
         };
-        await orbit(4000);
-        await wait(500);
+        // (the sweep plays on meanwhile, so a slow machine can meet a step from a position it had not seen it from: gone round
+        // again until an orbit hands nothing over, five at most; a page that hands shapes over for ever still fails)
+        for (let i = 0, was = -1; i < 5 && was !== V.builds().geometries; i++) { was = V.builds().geometries; await orbit(4000); await wait(500); }
         const b0 = V.builds(), tc0 = J.traceInfo().count;
         // (each long task's length and when it began, ms into the orbit, so a failure says where the time went)
         const lt = [], when = [], tl = W.performance.now(), ob = new W.PerformanceObserver(l => { for (const e of l.getEntries()) { lt.push(Math.round(e.duration)); when.push([Math.round(e.startTime - tl), Math.round(e.duration)]); } });

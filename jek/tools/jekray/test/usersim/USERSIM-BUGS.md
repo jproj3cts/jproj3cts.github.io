@@ -105,6 +105,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, E3E 2 (the pop-up after the second part).
 - Seen again: 23 Dec 2026, met by people after the fix: E10E, E12D, F9E, F10S still met the card unasked, over a playing sweep or the bench. The title now reads "Save this bench as a file?".
 - Seen again: 23 Dec 2026, H2D 2, B6D 2.
+- Seen again: 23 Dec 2026, C6S: the “Save this bench as a file?” note a minute in, while parts were being added.
 
 ## US-9: Welcome card offers a free account to someone signed in
 - Status: fixed in 4ff4633c
@@ -289,6 +290,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, H5N (on reload)
 - Seen again: 23 Dec 2026, A3N, D3E, D6E.
 - Seen again: 23 Dec 2026, H2D 3, B7S 7; the reload warning still shows although the bench is autosaved and came back; both could not tell whether work was safe.
+- Seen again: 23 Dec 2026, D8E, D10S, D13S, D15S, D17E: all five said it made them unsure the bench would come back; it did each time.
 
 ## US-24: A part's panel hides the part just selected
 - Status: fixed in 4a45457e (the view moves only when the panel would cover the part)
@@ -2086,6 +2088,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 
 - Reproduce: 
 - Proposed: a line saying why there is no first-order figure. A collision warning is the owner's choice.
+- Seen again: 23 Dec 2026, on e77cd4d7, found while checking D8E: with a polariser, a rotator and a flat mirror only, the row reads “none: Source 1 stops the light along the source’s axis” (the mirror sends it back). With no lens on the bench no row is wanted.
 
 ## US-188: An export from an empty bench is saved without a word, and Data asks for a tick that cannot be made
 - Status: fixed in 0f99d3bd
@@ -2177,6 +2180,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: 
 - Proposed: one line each.
 - Seen again: 23 Dec 2026, B7S result, degree of polarisation 1.983e-14%.
+- Seen again: 23 Dec 2026, D10S: a filter reads “3.971e-49 % of 1064 nm gets through”.
 
 ## US-197: Forking a cloud bench fails with "jsonBody is not defined", and nobody is told who else is editing
 - Status: fixed on `qa-campaign` (on `main` until that is merged)
@@ -2497,3 +2501,223 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: menu items for both.
 - Reproduce: right-click a part.
 - Proposed: two menu items.
+
+## US-229: Airy radius, NA and cutoff of an evenly lit aperture come from the outermost traced ray, not the aperture
+- Status: open
+- Kind: bug, high
+- Area: jek/tools/jekray/src/engines/diffraction.js:565-569 (NA is the largest |n dly| among the screen's rays)
+- Found: visits C6S 4, 6, 10, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: 633 nm, Even illumination, width 4 mm, 91 rays, 1 mm iris, f 200, diffracted field. Airy radius 193.1 um, NA 0.002 (f/250), cutoff 6.319 lp/mm. The dashed marker on Profiles sits there, past the plotted first minimum at about 154 um. Width 4.9 mm, hole unchanged: 157.6 um, NA 0.00245, 7.741 lp/mm. The outermost ray to pass is at 0.4 mm (0.4/200 = 0.002).
+- Expected: NA = 0.5/200 = 0.0025; first zero 1.22 x 0.6328 um x 200 / 1 = 154.4 um; cutoff 1/(lambda f) = 7.9 lp/mm, whatever the beam width.
+- Reproduce: Source (Even illumination, width 4), Stop 1 mm, lens f 200, Screen at the focus; Screen > Diffraction.
+- Proposed: take the NA from the edge of the clipping aperture (or the lit pupil of the field), not from ray samples. Same place as US-220, which is the Gaussian source with no NA at all; its fixer should be told of this one.
+
+## US-230: An aperture's share of an evenly lit source is a count of rays, and the Stop calls it Gaussian beams
+- Status: open
+- Kind: bug, medium
+- Area: jek/tools/jekray/src/ui/readouts.js:348-349 (label is "the Gaussian beams" for every mode but Rays; blockedFrom in engines/pd-cavity.js:634 is not used); the figure is blockedPct over the ray fan
+- Found: visits C6S 2, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: the bench above: "Power stopped 92.31%" (84 of 91 rays), "Read from: the Gaussian beams", with no Gaussian beam on the bench. The screen behind gets the same ray share (7.69% before the lens's faces).
+- Expected: 1 - (1/4)^2 = 93.75% stopped; 6.25% passes, so the ray figure passes 1.23 times too much. "the rays".
+- Reproduce: Source (Even illumination), Stop 1 mm, click the Stop, Gaussian beams or field.
+- Proposed: use blockedFrom for the label. For the figure, weight each ray of an even disc by the area it stands for, or say how many rays it is counted from.
+
+## US-231: In Gaussian beams a rotator's 5 mm aperture lets light past on the way back that went through on the way out
+- Status: open
+- Kind: bug, high
+- Area: likely engines/trace.js (the "split" child a clipped thin part makes: each pass takes a fresh share of a whole Gaussian); parts/faraday.js (5 mm, no body round it)
+- Found: visits D8E 3, 5, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: source p 1 mW (w 2 mm), 50:50 cube, polariser 0, Faraday rotator 45, polariser 45, mirror, 20 mm detector on the return port. Rays: 0. Gaussian beams: 0.0052 mW on D8E's layout, 0.0035 on mine; on both 0.0844 of the reading at 0 deg (10.7 dB isolation). Rotator Diameter 25 mm: exactly 0. Cube faces make no difference. Nothing says that any light misses the rotator.
+- Expected: the share outside radius 2.5 mm is f = exp(-2 x 2.5^2 / 2^2) = 0.044. For a bare crystal that annulus stays outside both ways (Rayleigh range 20 m), is never rotated, and reads f of the 0 deg figure: 0.0027 mW on D8E's layout. JEKray reads 2f(1-f) = 0.084, which is the 4.4% of the already rotated light also "missing" on the way back. A real rotator's magnet blocks it all: 0.
+- Reproduce: as above; set the rotation to 45.
+- Proposed: the owner's physics choice. Give the rotator a housing that absorbs outside its aperture (as a real one), and/or keep track that light inside an aperture stays inside at the same aperture; meanwhile a clipping line on the part, as a lens has.
+
+## US-232: After a polariser, half of an unpolarised source's light is not drawn at all
+- Status: open
+- Kind: bug, medium (D8E read it as everything blocked)
+- Area: jek/tools/jekray/src/ui/render.js:567-571 (drawBeams adds the envelope's key to `done` before the `faint` test; the key has no power in it)
+- Found: visits D8E 1, 2, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: unpolarised 1 mW source, polariser axis 0: the beam stops at the polariser on screen, fading on or off, while 0.5 mW goes on to the mirror. Axis 90: drawn. The half that is blocked (w = 0) comes first in the list, claims the outline, is skipped for being too faint, and the lit half is then skipped as a copy.
+- Expected: the passing half drawn.
+- Reproduce: Source, Polariser (axis 0), anything behind it, Gaussian beams.
+- Proposed: add to `done` only what is drawn (move the add below the faint test). (pictures: c4-whole/d8-unpol.png, d8-s.png)
+
+## US-233: Light under the power floor reads exactly 0 on a detector and in a scan, with nothing said there
+- Status: open
+- Kind: usability, medium
+- Area: Bench settings' power floor (0.1% of the source); ui/readouts.js detector rows; ui/tours.js scan caption
+- Found: visits D8E 4, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: isolator at 42 deg: detector "0 mW", scan flat at 0 from about 42 to 48 deg, in Rays and Gaussian beams. With the floor at 0.000001% the reading is right. Only the Bench panel says "Dropped below the power floor".
+- Expected: the closed form is cos^2(2 theta)/4 x 1/4 of 1 mW = 0.00068 mW at 42 deg, against a floor of 0.001 mW. A word at the reading and on the plot.
+- Reproduce: the bench above, Faraday rotator 25 mm diameter, rotation 42, read the detector.
+- Proposed: say "below the power floor" on a detector or screen that lost light to it, and in the scan's caption. A lower default floor is the owner's choice.
+
+## US-234: Fibre and on-chip photodiodes cannot be scanned, optimised or exported as readouts
+- Status: open
+- Kind: bug, medium (two testers gave up on the curve the task asked for)
+- Area: jek/tools/jekray/src/ui/optimise.js:173-176 (measurable: screen, detector, ccd, fibre, mirror, stop, lens; not fcomp pd or pic pd); engines/data-export.js:50 (readoutParts, the same gap)
+- Found: visits D13S 3, 4; D17E 6, 7, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: fibre laser, couplers, stretcher, two fibre photodetectors reading 0.9884 mW: Scan's "Measured on", "Measured with" and "Metric" are empty lists with no word; the data items for Readouts are none ("Readouts (0)", greyed).
+- Expected: the fibre and chip photodiodes in all three, reading what their panels read.
+- Reproduce: any fibre laser into a fibre photodetector; sweep a setting; Sweeps > Scan.
+- Proposed: add them to measurable and readoutParts with power, current and voltage measures; an empty list should say why. (picture: c4-whole/d13-scan.png)
+
+## US-235: The Bench panel says no light crosses a tab whose light is in fibre or on a chip
+- Status: open
+- Kind: bug, medium
+- Area: jek/tools/jekray/src/ui/readouts.js:132 (counts free-space rays and beams only)
+- Found: visits D13S 6, D17E 12, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: fibre laser sending 1 mW, photodetectors reading it: "No light crosses this tab: its figures show once a source on it sends some."
+- Expected: no such line, or fibre figures.
+- Reproduce: fibre laser wired to a fibre photodetector.
+- Proposed: leave the line out when the fibre network or a chip on the tab carries light.
+
+## US-236: The chip spectrum's Peaks and Spacing are bumps of the grating envelope, not the ring's dips
+- Status: open
+- Kind: bug, high (wrong number beside the right one)
+- Area: jek/tools/jekray/src/engines/pic.js:400-401 (dips or peaks, whichever has the larger total depth in dB), and linesGen's mean spacing
+- Found: visits D17E 5, 8, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: laser, grating coupler, all-pass ring 10 um, grating coupler; From GC1 fibre To GC2 fibre. Span 20: "Peaks 1548.58, 1550.25; Spacing (FSR) 1.67 nm". Span 25: 1539.837, 1548.58, 1550.25, 1558.645; 6.269 nm. Span 40: five lines, 6.998 nm. The same panel says Free spectral range 9.104 nm.
+- Expected: dips at about 1540.1, 1549.2, 1558.3 nm (ring in to through gives 1540.135, 1549.177, 1558.325); lambda^2/(ng 2 pi R) = 1550^2/(4.2 x 62832) nm = 9.10 nm.
+- Reproduce: as above; click the ring.
+- Proposed: find lines against the slow envelope (divide out the ports' coupler response, or take the narrow features), and give a spacing only between lines of one kind and like width.
+
+## US-237: The first fibre or circuit part on a bench fills the screen at the free-space zoom
+- Status: open
+- Kind: usability, medium
+- Area: ui/experimental.js addPart (the view is kept)
+- Found: visits D15S 1, D17E 3, D13S 1 (coupler ports 8 px apart once everything fits), 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: empty bench at the opening zoom (7.4 px/mm): adding a Signal generator gives a grey slab wider and taller than the bench area; D17E's fibre laser is about 250 mm on a chip bench and hid the chip parts.
+- Expected: the part in view, with room for the next.
+- Reproduce: New bench, Add > Signal generator. (picture: c4-whole/d15-first.png)
+- Proposed: on a bench with nothing else of its size, zoom out to fit on adding. The parts' drawn sizes are the owner's choice.
+
+## US-238: Circuit ports have no name at the zoom where the instruments fit, and no tooltip
+- Status: open
+- Kind: usability, low
+- Area: jek/tools/jekray/src/ui/elec.js:411 (names only above 2.2 px/mm)
+- Found: visits D15S 2, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: signal generator and scope in one view (0.75 px/mm): identical dots; resting on one shows nothing. The tester wired Ch2's source to Ch1 first.
+- Expected: the port's name on hover.
+- Reproduce: two instruments 700 mm apart, rest on a port.
+- Proposed: a hover label for any port (fibre and chip ports too).
+
+## US-239: The oscilloscope's chosen measurements show nowhere in 2D
+- Status: open
+- Kind: usability, medium (D15S opened 3D and zoomed about ten notches to read four numbers)
+- Area: engines/elec.js:94-97 ("Measurements: Off / On its screen", a setting apart from Measurement 1-4); ui/elec.js scope panel
+- Found: visits D15S 4, 5, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: choosing Measurement 1-4 changes nothing anywhere while "Measurements" is Off; when on, they are only on the 3D model's screen. The panel's Readout stays "What reaches its inputs, in steady state."
+- Expected: the chosen numbers under the panel's trace.
+- Reproduce: scope, Measurement 1 = Peak to peak Ch1.
+- Proposed: list them under Traces; choosing one should switch them on.
+
+## US-240: The scope's second channel is scaled on its own, labelled over the traces, and its zero reads -157.5 nV
+- Status: open
+- Kind: bug, low
+- Area: ui/instruments.js:300 and ui/elec.js:384 on (drawScope)
+- Found: visits D15S 7, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: 1 kHz, corner 100 Hz: Ch2 (99.5 mV) is drawn as tall as Ch1 (1 V); its labels 115.4 mV, -157.5 nV, -115.4 mV sit inside the plot; the axis title names only ch1.
+- Expected: a middle label of 0, a second axis outside the traces, titled.
+- Reproduce: as above. (picture: c4-whole/d15-plot.png)
+- Proposed: round the right-hand ticks to their step; give them a margin and a title.
+
+## US-241: A filter's phase is that of a cosine, so -45 degrees of lag reads -135
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, low
+- Area: ui/elec.js readout of a tone
+- Found: visits D15S 6, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: sine in at 1 kHz, corner 1 kHz: "1 kHz, phase -135 deg"; 100 Hz corner: -174.3. The lags are 45 and 84.3 deg.
+- Expected: -
+- Reproduce: generator into low-pass, click the filter.
+- Proposed: owner's choice; a "gain and phase from input" row on filters and amplifiers would answer the question asked.
+
+## US-242: The crystal reads "Fundamental 0 mW" when the light arrives in the other polarisation
+- Status: open
+- Kind: usability, medium
+- Area: the crystal's readout (ui/readouts.js, nlc)
+- Found: visits D10S 2, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: 100 mW p at 1064 nm into the default crystal (converts s, poling period 0): Fundamental 0 mW, Harmonic 0 mW, Converted 0%, no sentence. The only hint is "(s converts)" in a choice.
+- Expected: about 100 mW arriving, and "it is polarised p; this crystal converts s".
+- Reproduce: Source 1064 nm p, Nonlinear crystal, click it.
+- Proposed: show the power arriving and say why none converts, and say "no poling period set" beside the best period it already gives.
+
+## US-243: A fibre stretcher's phase sweep starts at 0 to 1 degree
+- Status: open
+- Kind: usability, low
+- Area: ui/sweeps.js:72 (spans has no "phase"; the same class as US-195, fixed for spin only)
+- Found: visits D13S 2, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: the sweep made is min 0, max 1: a flat line.
+- Expected: 0 to 360.
+- Reproduce: Fibre stretcher, the sweep button beside Phase.
+- Proposed: phase 0 to 360, for every part with a phase in degrees.
+
+## US-244: A beam gives no radius or waist when clicked
+- Status: open
+- Kind: usability, low
+- Area: ui/pointer.js, the bench's context menu (a beam is not a thing that can be picked)
+- Found: visits D10S 3, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: clicking a beam does nothing; right-click gives the empty bench's menu. To read w at a crystal a Screen has to be put there.
+- Expected: w, waist size and place at the point clicked.
+- Reproduce: opening bench, click the beam between source and lens. (picture: c4-whole/beam.png)
+- Proposed: a small reading on hover or click in Gaussian beams. Whether beams are things to click is the owner's choice.
+
+## US-245: A plot's axis title takes the tick labels' row, leaving part of the axis without numbers
+- Status: open
+- Kind: usability, low
+- Area: ui/plots.js:87-97 (labels that would meet the title are dropped)
+- Found: visits D8E 6, C6S 7, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: scan of 0 to 90 deg: no labels past 50 under "Faraday rotator 1: rotation". The irradiance map shows only "-1" across.
+- Expected: labels on the whole axis, the title under them.
+- Reproduce: scan a rotator 0 to 90; or a screen's irradiance map in the side panel.
+- Proposed: a second row for the title.
+
+## US-246: Across + on a radial profile zooms about the middle and loses the peak
+- Status: open
+- Kind: usability, low
+- Area: ui/plots.js:312-313 (zoomAxis at 0.5)
+- Found: visits C6S 5, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: Profiles, four presses: the axis runs 1.0 to 1.47 mm, a flat zero line.
+- Expected: zoom that keeps radius 0 for Profiles and Energy.
+- Reproduce: screen > Diffraction > Profiles > Across + four times.
+- Proposed: zoom about the left end where the axis starts at 0, as Up does with yFromBase.
+
+## US-247: The logarithmic map says nowhere that it is logarithmic, and 60 dB is another setting elsewhere
+- Status: open
+- Kind: usability, low
+- Area: ui/plots.js:357 (Map scale: Linear, 30 dB) and ui/panel-cavity.js:369 (Field intensity: Linear, 30, 60 dB, the bench's field)
+- Found: visits C6S 7, 8, 9, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: no key or label on the map; the two controls differ in name and choices, and the second does not change the map. C6S never found 60 dB doing anything (its black 3D face: a 0.3 mm pattern on a 12 mm face; not run).
+- Expected: a key on the map, and the same choices.
+- Reproduce: Map scale > 30 dB; Bench settings > Field intensity > 60 dB.
+- Proposed: a small colour bar with its dB; add 60 dB to Map scale.
+
+## US-248: Searching Add for a chip part says no part matches, when it is behind an experimental switch
+- Status: open
+- Kind: usability, medium (about a dozen actions)
+- Area: ui/rail.js Add search
+- Found: visits D17E 1, 2, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: "grating coupler": No part matches.
+- Expected: "in Photonic circuits, an experimental feature", with the way to switch it on.
+- Reproduce: experimental features off, Add, type "grating coupler".
+- Proposed: the line under an empty search. Whether to name unreleased features is the owner's choice.
+
+## US-249: A grating coupler's spectrum opens from its fibre port to the same port
+- Status: open
+- Kind: bug, low
+- Area: jek/tools/jekray/src/ui/pic.js:96 (picTo falls to the first of outs when there is no photodiode on the chip)
+- Found: visits D17E 4, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: From and To both "Grating coupler 1 fibre": an empty plot.
+- Expected: To = the other coupler.
+- Reproduce: two grating couplers round a ring, click the first.
+- Proposed: the default To must differ from From.
+
+## US-250: The chip spectrum's span is back to 20 nm after a reload
+- Status: open
+- Kind: usability, low
+- Area: ui/pic.js:98-99 (vs(el), kept for the visit only)
+- Found: visits D17E 11, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
+- What happens: 25 typed, reload: 20.
+- Expected: kept, as the sweep's range is.
+- Reproduce: as above.
+- Proposed: keep From, To, Centre and Span with the bench, or in the browser.

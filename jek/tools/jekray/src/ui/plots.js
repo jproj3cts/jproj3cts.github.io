@@ -473,9 +473,14 @@ function drawDiff(cv, D, el) {
     const M = D.map.n;
     if (!(M >= 1 && Number.isFinite(M) && D.map.v && D.map.v.length >= M * M)) return;   // no map to draw (none is better than a page error)
     const img = c.createImageData(M, M);
-    plotCsv(cv, el.name + ' irradiance map', ['along_mm', 'out_of_plane_mm', 'irradiance', 'incoherent'], () => {
+    // the numbers of the map shown: its irradiance, its phase (with the irradiance along the polarisation it is taken on,
+    // to weigh it by), or its Stokes parameters in the irradiance's units
+    const P = D.map, [what, cols, of] = view === 'phase' && P.ph ? ['phase map', ['phase_rad', 'irradiance_along_its_polarisation'], [P.ph, P.pa]]
+      : view === 'pol' && P.s3 ? ['polarisation map', ['irradiance', 'S1', 'S2', 'S3'], [P.v, P.s1, P.s2, P.s3]]
+      : ['irradiance map', ['irradiance', 'incoherent'], [P.v, P.inc]];
+    plotCsv(cv, el.name + ' ' + what, ['along_mm', 'out_of_plane_mm', ...cols], () => {
       const r = [];
-      for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) r.push([u0 + (i + 0.5) * (u1 - u0) / M, v0 + (j + 0.5) * (v1 - v0) / M, D.map.v[j * M + i], D.map.inc[j * M + i]]);
+      for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) r.push([u0 + (i + 0.5) * (u1 - u0) / M, v0 + (j + 0.5) * (v1 - v0) / M, ...of.map(a => a[j * M + i])]);
       return r;
     });
     // scaled to its own peak, but never above what the beams would give without interfering,
@@ -484,7 +489,7 @@ function drawDiff(cv, D, el) {
     pk = holdScale(el, 'map', Math.max(pk, 0.02 * pi));
     if (Z.freeze && Z.freeze.pk) pk = Z.freeze.pk;
     cv._full.pk = pk;
-    const log = el.mapScale === 'log', P = D.map;
+    const log = el.mapScale === 'log';
     let pa = 0; if (view === 'phase' && P.pa) for (let i = 0; i < P.pa.length; i++) pa = Math.max(pa, P.pa[i]);
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
       const q = j * M + i, o = ((M - 1 - j) * M + i) * 4;

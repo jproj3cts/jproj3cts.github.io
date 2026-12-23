@@ -10668,6 +10668,32 @@ const TESTS = [
     },
   },
   {
+    name: 'A field map’s CSV holds the map shown: its irradiance, its phase in radians, its Stokes parameters; each named for what it is',
+    why: 'the phase and polarisation maps saved the irradiance’s numbers, under its name. A beam of w0 0.2 mm, 500 mm on, linear at 30 degrees: the phase bends as k r^2 / 2R, R = z (1 + (zR / z)^2), and S1 and S2 are cos 60 and sin 60 of the irradiance',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load(Object.assign({}, bench('map-csv', [src({ name: 'Laser', gauss: true, w0: 0.2, x: 0, wavelength: 632.8, pol: 'linear', polAngle: 30 }), screen({ name: 'Sc', x: 500, length: 3 })]), { light: LM.field })); J.trace();
+      J.diffraction('Sc');
+      J.select('Sc', 'plots');
+      const doc = rigDoc(), wait = async f => { for (let k = 0; k < 400 && !f(); k++) await new Promise(r => setTimeout(r, 25)); return f(); };
+      const got = {}, cvOf = () => [...doc.querySelectorAll('#panel canvas')].find(c => c._csv && / map$/.test(c._csv.name));
+      for (const v of ['Irradiance', 'Phase', 'Polarisation']) {
+        const b = await wait(() => [...doc.querySelectorAll('#panel .rt-view')].find(q => q.textContent === v));
+        if (!b) throw new Error('no ' + v + ' view: ' + [...doc.querySelectorAll('#panel button')].map(q => q.textContent).join('|'));
+        b.click(); await wait(cvOf);
+        const D = cvOf()._csv; got[v] = { name: D.name, cols: D.cols.join(), rows: typeof D.rows === 'function' ? D.rows() : D.rows };
+      }
+      const names = Object.values(got).map(g => g.name).join('|') === 'Sc irradiance map|Sc phase map|Sc polarisation map';
+      const zR = Math.PI * 0.04 / 632.8e-6, R = 500 * (1 + (zR / 500) ** 2), k = 2 * Math.PI / 632.8e-6, r2 = q => q[0] ** 2 + q[1] ** 2;
+      const mid = got.Phase.rows.reduce((a, q) => r2(q) < r2(a) ? q : a), near = got.Phase.rows.filter(q => r2(q) < 0.16);
+      const bend = near.length > 50 ? Math.max(...near.map(q => Math.abs(Math.abs(q[2] - mid[2]) - k * (r2(q) - r2(mid)) / (2 * R)))) : 9;
+      const P = got.Polarisation.rows, top = Math.max(...P.map(q => q[2])), lit = P.filter(q => q[2] > 0.1 * top), off = (i, w) => Math.max(...lit.map(q => Math.abs(Math.abs(q[i] / q[2]) - w)));
+      const pol = Math.max(off(3, 0.5), off(4, Math.sqrt(0.75)), off(5, 0));
+      if (!(names && /phase_rad/.test(got.Phase.cols) && bend < 0.02 && pol < 1e-3)) throw new Error(JSON.stringify({ names: Object.values(got).map(g => [g.name, g.cols]), bend, pol, n: near.length }));
+      return 1;
+    },
+  },
+  {
     name: 'A script’s save() becomes files when the run ends, in JavaScript and Python, and none when it is stopped; Save as… keeps a result in any format',
     why: 'save() in the background comes back with the run (a NumPy array with its shape and type); in File › Scripts a run that saves a table as CSV and a matrix as NumPy downloads spot.csv and grid.npz once it ends and says so; Save as… offers CSV, JSON, Excel, NumPy and MATLAB for the table it returned, and MATLAB gives a .mat; a run stopped after a save() downloads nothing (1 when all hold)',
     want: 1, tol: 0, unit: '',

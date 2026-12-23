@@ -5,7 +5,7 @@ import { STOP_SHAPES } from '../core/mask.js';
 /* Stop: An aperture: iris, slit, double slit, slit comb, knife edge or beam block. */
 export const STOP = {
   type: 'stop', label: 'Stop',
-  picker: [{ key: 'stop', short: 'Stop' }],
+  picker: [{ key: 'stop', short: 'Stop (iris, slit, block)', long: 'Stop: an iris, a slit, a knife edge or a beam block' }],
   keys: ['stop'],
   make: (x, y) => ({ type: 'stop', name: nextName('Stop'), x, y, angle: 0, aperture: 5, outer: 25.4 }),
   norm(e, base) {

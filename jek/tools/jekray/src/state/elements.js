@@ -571,7 +571,7 @@ export function serialize() {
     // a design (.optic, .rfd) carries the uid the benches using it are linked by (io/designs.js)
     ...(DESIGNER ? { uid: project.uid || (project.uid = opticUid()) } : {}),
     saved: new Date().toISOString(),
-    view: project.view, snap: project.snap, ...(project.hardware === 'imperial' ? { hardware: 'imperial' } : {}), maxBounces: project.maxBounces, minPower: project.minPower, ...(project.floorSet ? { floorSet: true } : {}), ghosts: project.ghosts, light: lightOf(),
+    view: project.view, snap: project.snap, ...(project.hardware === 'imperial' ? { hardware: 'imperial' } : inchHolders(allParts()) ? { hardware: 'metric' } : {}), maxBounces: project.maxBounces, minPower: project.minPower, ...(project.floorSet ? { floorSet: true } : {}), ghosts: project.ghosts, light: lightOf(),
     ...(project.accuracy && project.accuracy !== 'normal' ? { accuracy: project.accuracy } : {}), ...(project.accuracy === 'custom' ? { accCustom: normAccCustom(project.accCustom) } : {}),
     library: project.library || [],
     cavityLock: project.cavityLock || {},

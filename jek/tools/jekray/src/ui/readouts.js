@@ -35,6 +35,7 @@ import { h } from './dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
 import { blockedPct, viaCavity } from '../engines/pd-cavity.js';
 import { screenStats } from '../engines/screen-stats.js';
+import { noSource } from '../engines/dark.js';
 
 /* ==========================================================================
    Readouts: the live numbers in a part's panel, refreshed as the bench plays.
@@ -124,6 +125,8 @@ export function benchReadout() {
     rows.push(['System focal length', 'collimated: the beam leaves parallel']);
   }
   const rays = (T.rays || []).filter(r => r.bench === tab), beams = lightMode() === 'rays' ? [] : (T.beams || []).filter(b => b.bench === tab && !b.fan);
+  const dark = noSource();
+  if (dark) return [rows, 'No light: ' + dark + '. Its figures show once a source on it sends some.'];
   if (!S && !rays.length && !beams.length) return [rows, 'No light crosses this tab: its figures show once a source on it sends some.'];
   if (beams.length) rows.push(['Beams from sources', String(beams.filter(b => b.parent === -1).length)], ['Beam segments', String(beams.length)]);
   if (rays.length || !beams.length) rows.push(['Rays from sources', String(C.emitted || 0)], ['Ray segments drawn', String(rays.length)]);

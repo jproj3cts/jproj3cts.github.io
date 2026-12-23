@@ -5,7 +5,7 @@ import {
   sweepFrac, sweepJob, sweepKey, sweepShowsField, sweepSnap, swPool, swRelease, syncPhases
 } from './sweeps.js';
 import { fmtNum } from '../core/format.js';
-import { SWEEP_STEPS_MAX, setParam } from '../state/params.js';
+import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
 import { checkpoint } from './tabs.js';
 import { changed } from './actions.js';
 import { needMark } from './pro.js';
@@ -147,6 +147,7 @@ function fillPlay() {
       wave.value = sw.wave;
       wave.addEventListener('change', () => { checkpoint(); sw.wave = wave.value; sweepEdited(el, path, 'wave'); changed(false); });
       const slider = h('input', { type: 'range', min: '0', max: '1000', step: '1', 'aria-label': label + ' within its range' });
+      const at = h('output', { class: 'rt-swat', title: label + ': where it is set now' + u });
       slider.addEventListener('input', () => {
         if (isPlaying(el, path) || rendering()) pause(el, path);
         beginEdit();
@@ -170,7 +171,7 @@ function fillPlay() {
         h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? h('span', { class: 'rt-swunit' }, ' ' + unit) : null),
         num(el, path, 'min', label + ': from' + u), num(el, path, 'max', label + ': to' + u), tol, steps,
         h('td', null, wave), num(el, path, 'freq', label + ': frequency (Hz)', { check: v => (v > 0 && v <= 50 ? '' : 'Over 0 and up to 50') }),
-        num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, slider), h('td', { class: 'rt-swacts' }, rec, del));
+        num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, at, slider), h('td', { class: 'rt-swacts' }, rec, del));
       // its render of the field, or a note that the computer cannot keep up, under it
       const status = h('span'), pfill = h('i'), pbar = h('div', { class: 'rt-pbar', role: 'progressbar', 'aria-label': 'Rendering the field for ' + label }, pfill);
       // paused away from where it began: the way back
@@ -180,6 +181,7 @@ function fillPlay() {
       sub.hidden = true;
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
       tr._sync = () => {
+        at.textContent = fmtNum(+(+getPath(el, path)).toPrecision(5));
         if (document.activeElement !== slider) slider.value = String(Math.round(sweepFrac(el, path) * 1000));
         const r = rendering();
         status.textContent = r ? 'Rendering the field: ' + (sweepJob.i + 1) + ' of ' + sweepJob.n + (sweepEta(sweepJob) ? ', ' + sweepEta(sweepJob) : '') + (sweepJob.layered ? '; it is added to the sweep once every step is in' : '')

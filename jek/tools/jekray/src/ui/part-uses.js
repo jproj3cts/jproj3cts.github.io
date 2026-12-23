@@ -28,7 +28,7 @@ export const PART_USES = {
   prism: 'disperse refract bend deviate spectrum rainbow wavelength separate',
   waveplate: 'rotate polarisation retarder half wave quarter wave circular',
   polariser: USE_POL + ' polarizer polariser block',
-  stop: 'aperture iris block limit stop pinhole spatial filter clip',
+  stop: 'aperture iris block limit stop pinhole spatial filter clip beam dump obstacle card',
   mask: 'aperture slit double slit pattern block diffraction mask',
   screen: 'view see image spot profile camera beam profile observe pattern ccd',
   lamp: 'light bulb lighthouse all round 360 omnidirectional point lamp shine every direction torch candle circular flat 2d plane fast',

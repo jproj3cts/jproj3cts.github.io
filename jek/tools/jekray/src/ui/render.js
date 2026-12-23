@@ -492,7 +492,7 @@ function drawBeams(fieldShown) {
   const byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
   ctx.save();
   // a cavity's round trips land on one another: each envelope once, to the pixel
-  const done = new Set(), m2 = new Map(), idx = new Map(B.map((b, i) => [b, i]));
+  const tops = byPow ? null : rayTops(B, project.tab), done = new Set(), m2 = new Map(), idx = new Map(B.map((b, i) => [b, i]));
   /* on a figure, a beam that leaves the bench with nothing to meet is drawn a short way and stops (an eighth of the
      bench's longest side): run to the figure's edge, a spreading beam was a wedge across half the page */
   let stray = 0;
@@ -541,8 +541,9 @@ function drawBeams(fieldShown) {
     // the envelope carries the beam's power: its fill in proportion to the share of the source's power the beam
     // has (so power moving between the two arms of a polarising split is seen moving), its edges as the amplitude,
     // with a floor so a weak beam (a ghost, a share that went round a rim) still shows as an outline
-    // (by power: against the bench's brightest source, on the rays' scale as an amplitude, the faintest gone)
-    const faint = byPow ? Math.sqrt(powerFade(beamPowerShare(seg, lastTrace, byPow))) : clamp(Math.sqrt(seg.w === undefined ? 1 : seg.w), 0.15, 1);
+    // (by power: against the bench's brightest source, on the rays' scale as an amplitude, the faintest gone; else
+    // against its own source's strongest, so each half of an unpolarised source's light is as bright as a whole)
+    const faint = byPow ? Math.sqrt(powerFade(beamPowerShare(seg, lastTrace, byPow))) : unfadedBeam((seg.w === undefined ? 1 : seg.w) / (tops.get(seg.src) || 1));
     if (!(faint > 0.05)) continue;
     ctx.save(); clipSegPlanes(PL, seg.len + wMax * 6);
     ctx.beginPath();
@@ -842,8 +843,11 @@ function drawRaysOn(ctx, rays, shared) {
    plainly dimmer than the beam that fed them and power moving between the arms of a polarising split is seen
    moving (on a log scale a beam kept nearly its full brightness down to a tenth of the power, then went out
    within a few degrees of a waveplate), while a 4% Fresnel ghost still shows at about a third of the
-   brightness and a beam 40 dB down is a trace. w: its power as a fraction */
-export function rayAlpha(w) { return 0.8 * Math.min(1, Math.max(0.06, Math.pow(Math.max(w, 1e-9), 0.4))); }
+   brightness and a beam 40 dB down is a trace; never fainter than the same share is with weak light faded (below).
+   w: its power as a fraction */
+export function rayAlpha(w) { return 0.8 * Math.min(1, Math.max(0.06, Math.pow(Math.max(w, 1e-9), 0.4), powerFade(w))); }
+/* a beam's envelope with the fading off, from its share of its source: as with it on, but never gone */
+export const unfadedBeam = share => Math.max(0.15, Math.sqrt(powerFade(share)));
 /* ---------- Light by its power ----------
    Light: Fade weak rays and beams (it was "Draw light by its power"; on unless a bench turns it off, project.light.byPower false): every ray and every
    beam's envelope as bright as the power it carries, against the bench's brightest source, on a log scale over
@@ -2245,6 +2249,21 @@ let symFillOff = false;
 const HOUSING = { '#2b3338': '#737e86', '#2b2622': '#737e86', '#1b1f22': '#5a646b' };
 /* is this the pass of the parts' lines over the light? (a part leaves out what is no outline: a graph beside it) */
 export const overLight = () => linesOnly;
+/* is (lx, ly), in the part's own frame, on the body it is drawn with? (as drawSolid draws it) */
+export function inSolid(el, lx, ly) {
+  if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre' || NET_3D.has(el.type)) return false;
+  if (!(el.tip || 0) && !(el.roll || 0) && !SOLID_LEVEL.has(el.type)) return false;
+  return inViews(bodyViews(el, () => partSolids(el)), lx, ly);
+}
+/* is (lx, ly) on one of a body's views from above? (its outline goes one way round it and the other way round a hole:
+   on it where the two do not cancel) */
+export function inViews(views, lx, ly) {
+  return (views || []).some(({ v }) => {
+    let n = 0;
+    for (const P of v.loops) for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if ((P[i + 1] > ly) !== (P[j + 1] > ly) && lx < (P[j] - P[i]) * (ly - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) n += P[i + 1] > P[j + 1] ? 1 : -1;
+    return n !== 0;
+  });
+}
 function drawSolid(el, sel) {
   // (a fibre port keeps its symbol: its lead is part of it)
   if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre') return false;

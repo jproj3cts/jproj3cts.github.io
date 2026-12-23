@@ -13,6 +13,7 @@ import {
 } from './sweeps.js';
 import { detectorReading, fibreCoupling, notRead } from '../engines/fibre-face.js';
 import { ccdRead } from '../engines/ccd.js';
+import { darkLine, noSource } from '../engines/dark.js';
 import { syncPanel } from './panel.js';
 import { h } from './dom.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
@@ -125,6 +126,9 @@ export const metricByKey = key => METRICS.find(m => m.key === key);
 export function partHeadline(el) {
   if (!el) return '';
   const v = k => metricRaw(el, k), t = (k, x) => metricText(k, x);
+  // nothing read, and why if the bench or the part's own turn says it (engines/dark.js)
+  const reads = { screen: ['rms', x => x !== null], detector: ['dmw', x => x > 0], ccd: ['cmw', x => x > 0], fibre: ['couple', x => x !== null] }[el.type];
+  if (reads && (noSource() || !reads[1](v(reads[0])))) { const why = darkLine(el); if (why) return why; }
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   if ((el.type === 'detector' || el.type === 'ccd') && notRead(el)) return 'Not read in Rays';
   if (el.type === 'detector') { const r = detectorReading(el); if (r.pending && !(r.mw > 0)) return 'Its light is being worked out\u2026'; }

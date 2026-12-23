@@ -1117,7 +1117,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: tell "no top known" from "top is 0", and do not launch a source of 0 mW, or skip its light in both places.
 
 ## US-98: A share link loses the light model, the accuracy, the boxes and how the bench is shown
-- Status: open
+- Status: fixed in 56918bef
 - Kind: bug, high (whoever opens the link reads other numbers)
 - Area: io/share.js:77-121 (`shareData` lists what it sends; `serialize()` in state/elements.js:565 has more). The same data makes the QR code, the embed and the old #p= link
 - Found: visits none noticed. H4S shared a bench in Gaussian beams, the default, so "light included" passed by luck, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1134,7 +1134,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: start from `serialize()` and leave out what equals the default. Add a test that a bench with every setting changed comes back the same. Links already made cannot be mended.
 
 ## US-99: A shared bench with a sweep gives no sign of the sweep
-- Status: open
+- Status: fixed in 4f2f8dca
 - Kind: usability, low
 - Area: io/share.js:33 (`uiState`: part panels only, not the Sweeps panel); the words at io/share.js:209
 - Found: visits H4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1144,7 +1144,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: put the dock's state and tab in `ui`, or a Play button in `sharedBar`.
 
 ## US-100: Opening Share makes and stores a new link each time anything at all differs, a selection or zoom included
-- Status: open
+- Status: fixed in 0e5de641: the link is used again when only the view or the selection differs, and the rows have their time. When a link is made is the owner's choice, see Proposed
 - Kind: bug, medium (a free account has three links)
 - Area: io/share.js:169-181 (`shortLink` is keyed by the whole data, `ui` and `view` included); 199-203 (made on opening the box)
 - Found: visits H4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1154,7 +1154,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: open the box with the links there are and a "Make a link" button; or reuse the link when only the view or selection differs. Add the time to each row and "a link stays as the bench was when it was made". Making one on opening saves a click, so the owner should choose.
 
 ## US-101: Share, signed out: the way out it offers asks for an account again, and it says links need JEKrayPro
-- Status: open
+- Status: fixed in f217069c (the words, and the way out that did not work signed out)
 - Kind: bug, medium
 - Area: io/nudges.js:37-48 (`shareSignIn`); ui/actions.js `saveFile` (behind `accountGate`); jek-api/src/links.js:43
 - Found: visits H5N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1165,7 +1165,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, F2N (share window says Pro where the menu says Free account; the file offered instead needs an account too).
 
 ## US-102: The embed's "Open in JEKray" is half under the 2D/3D tabs
-- Status: open
+- Status: fixed in 1339cf3a
 - Kind: bug, medium
 - Area: style.css:894 (`.rt-embedbar`, right 0.6rem, bottom 0.6rem) under `.rt-benchtabs`
 - Found: visits H4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1175,7 +1175,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: put the bar above the tab strip (bottom: the strip's height + 0.6rem).
 
 ## US-103: Opening a file or link with a suppressed part reports it as "left out", though it is there
-- Status: open
+- Status: fixed in aa31d829
 - Kind: bug, medium (it tells the user their file is faulty)
 - Area: io/open.js, `checkImport` (lines 74-84): `got` holds the project's elements, not the suppressed ones, which are kept apart
 - Found: visits none; found while checking H4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1205,7 +1205,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: sum the legs (`rayLegs`), leave the probes out of `limited`. Goes with US-57.
 
 ## US-106: Zoom to selection in the 3D view moves the hidden 2D view
-- Status: open
+- Status: fixed in c591e6a2
 - Kind: bug, medium
 - Area: ui/actions.js:703 (the menu's `zoomToSelection` has no 3D case; the right-click menu's, line 282, has one)
 - Found: visits F4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1215,7 +1215,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: `V3D.active() ? V3D.zoomSel() : …` in the menu's handler (and the same for button in the panel of several parts, ui/panels.js:1150).
 
 ## US-107: View › Side panel does nothing when there is nothing closed to bring back
-- Status: open
+- Status: open: the owner's choice. Proposal: take "Side panel" out of View, and let "Parts list and readout" be the one item, ticked while the panels show, that hides them and brings back a panel closed by its ×
 - Kind: usability, low
 - Area: ui/tours.js:295; page.html:133
 - Found: visits A2N, F4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1225,7 +1225,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: take it out, or make the two items one. Layout: the owner's choice.
 
 ## US-108: The Exercises window ends with "nullnullnull"
-- Status: open
+- Status: fixed in 1e8451e1
 - Kind: bug, low
 - Area: ui/challenge.js:272-282 (`replaceChildren` given null for each part of the empty Challenges section, and a fourth for someone signed in)
 - Found: visits F8N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1235,7 +1235,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: `[…].filter(Boolean)`. Look for other `replaceChildren(… : null)`: ui/dom.js could offer one that skips null.
 
 ## US-109: An exercise's card covers the part to be turned
-- Status: open
+- Status: fixed in a82dcb4c
 - Kind: usability, medium
 - Area: ui/challenge.js:40 (`fitView()` does not know of the card); style.css:2045
 - Found: visits F8N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1246,7 +1246,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, A3N. New: at 1280x720 and 1400x900 the cards of "focus into a fibre", "close the gap" and "fix the polarisation" also cover Laser, Lens and the fibre; none covered at 1920x1080.
 
 ## US-110: New bench keeps the last bench's notes and settings
-- Status: open
+- Status: fixed in e658b9db
 - Kind: bug, medium
 - Area: ui/tours.js:263 (`newProject` clears parts, tabs, name; not `notes`, `light`, `accuracy`, `minPower`, `maxBounces`, `ghosts`, `snap`, `hardware`)
 - Found: visits H1S (light model and view), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1256,7 +1256,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: load the defaults (Undo now brings the whole bench back, US-15). Whether the light model and snap are the person's habit or the bench's is the owner's choice; the notes are not.
 
 ## US-111: A new part arrives at a fixed angle; it does not turn to the light
-- Status: open
+- Status: half done in aa1a7f27: a screen, a detector or a CCD says when the light meets its back or its edge. Turning a dropped part to the light is the owner's choice, see Proposed
 - Kind: usability, medium
 - Area: ui/experimental.js:172 (`addPart`), each part's `make` in parts/
 - Found: visits B2S (photodetector back to front), H1S (screen edge-on). A2N and B2S took a mirror's fixed 135° for turning by itself, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1266,7 +1266,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: on dropping, find the beam under the part and face it. Smaller: "The light meets its back: right-click, Turn round". The owner should choose the first, since it changes where a part lands.
 
 ## US-112: A part's drag snaps to 1 mm at any zoom, and nothing says so
-- Status: open
+- Status: the hint while dragging is in 92d76982. A step that follows the zoom, and snapping the distance moved, are the owner's choice, see Proposed
 - Kind: usability, medium
 - Area: ui/pointer.js:116 (`snapVal`)
 - Found: visits B1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1276,7 +1276,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the hint is small. A step that follows the zoom changes how parts line up: owner. Also snap the distance moved, not the place, so a part off the grid does not go backwards.
 
 ## US-113: A screen can be picked only by its front face, not by its body
-- Status: open
+- Status: fixed in bc34bfa6
 - Kind: bug, medium
 - Area: ui/parts/hits.js:12, `hitSurface` (7 px either side of the face); the body drawn behind it is 1.5 mm deep
 - Found: visits B1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1286,7 +1286,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: test the body's outline as well. Look at the mirror too, which has a drawn body.
 
 ## US-114: Sync phases sets every phase to 0
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in 78206b1f: it is called Zero phases, with a tooltip on both buttons
 - Kind: usability, low
 - Area: ui/sweeps.js:332; page.html:355 (the button in the Sweeps panel has no tooltip)
 - Found: visits E2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1296,7 +1296,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: name it "Zero phases", or restart the clock and keep the phases. Give it the tooltip.
 
 ## US-115: A sweep's slider shows no value
-- Status: open
+- Status: fixed in eef5bfef (over the slider)
 - Kind: usability, low
 - Area: ui/sweeps-window.js (the Position column)
 - Found: visits E2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1306,7 +1306,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the value in the row. The row is full at 1070 px, so what gives way is a layout choice.
 
 ## US-116: Pictures are all named after the bench alone, and in 3D the picture is of the 2D bench
-- Status: open
+- Status: fixed in 4377d383
 - Kind: usability, medium (the 3D part misleads), low (names)
 - Area: io/layout.js:61 (`base`); ui/menus.js:50 (`showPicture`)
 - Found: visits G6S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1316,7 +1316,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: in 3D let that choice save the 3D view, or relabel it. Keep the last choices for the visit.
 
 ## US-117: With "Fade weak rays and beams" off, the beam is fainter
-- Status: open
+- Status: fixed in 59e9afbf
 - Kind: bug, low
 - Area: ui/render.js:545 (off: the square root of the segment's share, 0.5 for each half of an unpolarised source; on: the fade's gentler law)
 - Found: visits F4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1326,7 +1326,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: off, draw against the strongest segment of the same source.
 
 ## US-118: A window's rows jump to another layout when a panel is redrawn behind it
-- Status: open
+- Status: fixed in be8300b5
 - Kind: bug, low
 - Area: ui/panel.js:549 (`stackLongSelects(document)` in `renderPanel`: it stacks every long list on the page, open windows too, but a window is not stacked when it opens)
 - Found: visits F4S (Display, on choosing a theme), F5S (Custom accuracy: a click meant for Power floor landed on a heading), 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1336,7 +1336,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: run it on the panels only, or also when a window is opened (`infoDialog`).
 
 ## US-119: "About the selected part" says nothing for a lens
-- Status: open
+- Status: fixed in c9460e79
 - Kind: usability, low
 - Area: ui/panel.js:683
 - Found: visits F8N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1346,7 +1346,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the part's own `guide.what` and its docs page, both of which exist for each part.
 
 ## US-120: The dark bench does not say why it is dark
-- Status: open
+- Status: the first two cases are fixed in aa1a7f27. "The light ends at Stop 1" is open: the trace would have to say where the light went
 - Kind: usability, medium
 - Area: ui/optimise.js (the line under the name), ui/readouts.js (the Bench panel)
 - What happens, from J1N's screens: laser deleted, mirror turned away, power 0: "No light reaches it" each time (the first tried again: the same). The Bench panel's note still speaks of "the first source" with no source on the bench.
@@ -1357,7 +1357,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the first two are cheap. The last needs the trace to say where the light went.
 
 ## US-121: Finding an iris, and something to block a beam
-- Status: open
+- Status: fixed in 1ab086d1
 - Kind: usability, low
 - Area: parts/stop.js (`picker`: "Stop")
 - Found: visits B2S, J1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker

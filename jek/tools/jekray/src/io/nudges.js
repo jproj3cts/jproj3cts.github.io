@@ -19,8 +19,8 @@ import { FREE_GIVES, UNI_LINE, account, accountKnown, accountsOn, showEmailSignI
    ========================================================================== */
 /* ---------- Sign-in, offered where it helps ----------
    Signed out, at the moments an account would have helped. Each says first what a free account gives, then
-   JEKrayPro, then the university line. Share asks in a dialog, as a short link is JEKrayPro's and it cannot go on
-   without one; so does an export (ui/pro.js accountGate), as exporting needs an account. Save has already saved the
+   JEKrayPro, then the university line. Share asks in a dialog, as a short link is kept with an account and it cannot
+   go on without one; so does an export (ui/pro.js accountGate), as exporting needs an account. Save has already saved the
    file, so it only offers, in a note. A bench restored on a later visit, and a shared bench kept, offer the file and
    an account. One cap for the notes and the share dialog: once a week (core/nudge.js), which the export dialog
    counts against but is not held back by. Each is counted as 'prompt' <where>.<answer>: shown, the way in chosen, file, no. */
@@ -34,16 +34,15 @@ function promptDialog(id) {
   if (!dlg) { dlg = h('dialog', { class: 'rt-dialog', id, 'aria-labelledby': id + 'Title' }); document.body.append(dlg); }
   return dlg;
 }
-export function shareSignIn(saveInstead) {
+export function shareSignIn() {
   track('prompt', 'share.shown');
   nudgeTaken();
   const dlg = promptDialog('shareSignIn'), close = () => dlg.close();
   dlg.replaceChildren(h('h2', { id: 'shareSignInTitle' }, 'Share this bench as a link'),
     h('p', null, 'A short link opens this bench as it is now, for anyone, with your panels open and its sweeps ready to play.'),
-    freeLead('Create a free account or sign in.', 'Short links come with JEKrayPro, along with saving to the cloud as you work. Your bench stays here while you sign in.'),
+    freeLead('Create a free account or sign in.', 'It keeps three share links at a time; JEKrayPro keeps any number, and saves your benches to the cloud as you work. Your bench stays here while you sign in.'),
     uniNote(),
     h('div', { class: 'rt-actions rt-signrow' }, ...signInRow('share', close)),
-    h('p', { class: 'note' }, 'Or send it as a file: ', h('button', { class: 'rt-link', type: 'button', onclick: () => { track('prompt', 'share.file'); close(); saveInstead(); } }, 'save it as a .jekray file'), ' and attach that.'),
     h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => { track('prompt', 'share.no'); close(); } }, 'Not now')));
   dlg.showModal();
 }

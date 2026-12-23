@@ -5,6 +5,7 @@ import { diffraction } from '../engines/pd-cavity.js';
 import { binnedField, screenStats } from '../engines/screen-stats.js';
 import { downloadFile, fitView, safeFileName, toast } from '../ui/actions.js';
 import { accountGate } from '../ui/pro.js';
+import { V3D } from '../ui/view3d.js';
 import { VecCtx, pdfDoc } from './pdf.js';
 
 /* ---------- The layout as a vector drawing ----------
@@ -58,18 +59,21 @@ const layoutPdf = rec => pdfDoc([rec], project.name);
 /* the layout as a picture: the whole tab, framed as Fit frames it, or (view) just what is on screen now */
 export async function exportLayout(kind, view) {
   if (!accountGate('export the layout')) return;
-  const base = safeFileName(project.name) + (project.benches.length > 1 ? ' - ' + safeFileName((project.benches.find(b => b.id === project.tab) || {}).name) : '');
-  const keep = Object.assign({}, V());
+  // what is on the screen in 3D is the 3D view, which comes as pixels alone
+  const in3d = view && V3D.active();
+  if (in3d && kind === 'png') { V3D.png(); return; }
+  const base = safeFileName(project.name) + (project.benches.length > 1 ? ' - ' + safeFileName((project.benches.find(b => b.id === project.tab) || {}).name) : '') + (view ? ' - view' : '');
+  const keep = Object.assign({}, V()), above = in3d ? ', the bench from above: the 3D view is saved as a PNG' : '';
   if (!view) fitView();                                         // put back as soon as it is drawn
   try {
     if (kind === 'svg') {
       const name = base + '.svg';
       downloadFile(name, new Blob([layoutSvg(recordLayout())], { type: 'image/svg+xml' }));
-      toast('Saved ' + name);
+      toast('Saved ' + name + above);
     } else if (kind === 'pdf') {
       const name = base + '.pdf';
       downloadFile(name, await layoutPdf(recordLayout()));
-      toast('Saved ' + name);
+      toast('Saved ' + name + above);
     } else {
       const name = base + '.png';
       setExporting(true); render(); setExporting(false);           // without the handles

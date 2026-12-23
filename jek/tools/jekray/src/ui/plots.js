@@ -1,6 +1,6 @@
 import { POP_N_MAX } from '../engines/field.js';
 import { clamp } from '../core/constants.js';
-import { fmtGHz, fmtLen } from '../core/format.js';
+import { fmtGHz, fmtLen, fmtWl } from '../core/format.js';
 import { GLASS, glassKey, matLabel, refIndex, glassInfo, glassSearch } from '../core/glass.js';
 import { catalogRange, rangeWords } from '../core/glass-cat.js';
 import { RF_MAT } from '../core/rf.js';
@@ -344,7 +344,7 @@ export function diffractionSection(el, more) {
   // (the two long names shown short, so the six fit a row: each keeps its words for a screen reader and in its tooltip)
   const SHORT = { Polarisation: 'Polar.', 'Enclosed energy': 'Energy' };
   for (const [key, text] of views) tabs.append(h('button', { class: 'rt-link rt-view', type: 'button', title: SHORT[text] ? text : undefined, 'data-short': SHORT[text], onclick: () => { vs(el).diffView = key; refresh(); } }, text));
-  const keyBox = h('div', { class: 'rt-diffkey' });
+  const keyBox = h('div', { class: 'rt-diffkey' }), curveKey = h('p', { class: 'note', 'data-curves': '' });
   const refresh = () => {
     const pv = vs(el).diffView === 'phase' || vs(el).diffView === 'pol';
     keyBox.style.display = pv ? '' : 'none';
@@ -355,6 +355,8 @@ export function diffractionSection(el, more) {
       tabs.children[i].classList.toggle('on', vs(el).diffView === key);
     });
     scaleRow.style.display = vs(el).diffView === 'map' ? '' : 'none';
+    const says = D ? curveWords(D, vs(el).diffView) : '';
+    curveKey.textContent = says; curveKey.hidden = !says;
     cv.style.opacity = busy && !playing.size ? '0.5' : '1';      // while sweeps play, each field shows as it arrives
     if (!D) {
       drawDiff(cv, null, el);
@@ -417,11 +419,22 @@ export function diffractionSection(el, more) {
       ...notes.map(t => h('p', { class: 'note' }, t)));
   };
   const getZ = () => plotZoom(el, vs(el).diffView), redraw = () => drawDiff(cv, diffractionLater(el).D, el);
-  panel.append(tabs, scaleRow, plotFrame(cv, () => 'diff-' + vs(el).diffView, getZ, redraw), keyBox,
+  panel.append(tabs, scaleRow, plotFrame(cv, () => 'diff-' + vs(el).diffView, getZ, redraw), keyBox, curveKey,
     zoomControls(cv, getZ, redraw, () => !['map', 'phase', 'pol'].includes(vs(el).diffView), more), box);
   bindSync(cv, refresh);
 }
 
+/* the line under the curves (Profiles, MTF, Enclosed energy): which line is which way and, with more than one light
+   arriving, whose curves they are and where their 0 is */
+function curveWords(D, view) {
+  if (['map', 'phase', 'pol'].includes(view)) return '';
+  const out = [], bands = (D.map.bands || []).length;
+  if (!D.symmetric && view !== 'ee') out.push('Solid: in the bench plane. Dashed: out of it.');
+  if (D.laser && (D.lasers > 1 || bands > 1 || D.arrivals > 1 && !D.unpol)) {
+    out.push('The strongest spot here alone: ' + D.laser.name + (D.nm > 0 ? ', ' + fmtWl(+D.nm.toFixed(2)) : '') + (view === 'mtf' ? '.' : '; 0 is ' + (D.symmetric || view === 'ee' ? 'its middle.' : 'its brightest point.')));
+  }
+  return out.join(' ');
+}
 /* phase as hue round the circle, amplitude as brightness */
 function phaseRgb(ph, a) {
   const h = (ph / (2 * Math.PI) + 1) % 1, f = k => { const t = (k + h * 6) % 6; return Math.max(0, Math.min(1, Math.min(t, 4 - t))); };
@@ -583,11 +596,6 @@ function drawDiff(cv, D, el) {
   c.restore();
   c.setLineDash([]);
   drawAxes(c, A, [xa, xb], [fa, fb], sx, sy);
-  if (!D.symmetric && view !== 'ee') {
-    // clear of the sync button in the corner
-    c.fillStyle = getCss('--jek-ink-soft'); c.font = axisFont();
-    c.textAlign = 'right'; c.fillText('solid: in the plane, dashed: out', w - 28, A.t - 8);
-  }
   updateSyncButtons();
 }
 

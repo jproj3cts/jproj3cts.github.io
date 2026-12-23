@@ -17158,6 +17158,30 @@ const TESTS = [
     },
   },
   {
+    name: 'A screen\u2019s Profiles says whose spot it is when two lasers land, and which line is which, under the plot',
+    why: 'spots of 633 and 532 nm at 3.6 and \u22123.8 mm: the stronger one\u2019s curve, set at 0, was not named, and the key to its two lines was printed over the axis\u2019s title (1 when the line under the plot says both, and one laser alone is not named)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), P = () => doc.querySelector('#panel');
+      const S = (id, y, wavelength, power) => ({ type: 'source', id, name: id, x: -40, y, wavelength, gauss: true, w0: 0.4, power, popModel: '2d' });
+      const read = async srcs => {
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: true }, elements: [...srcs, { type: 'screen', id: 'C', name: 'Cam', x: 25, y: 0, angle: 180, length: 25 }] }); J.select('Cam', 'plots');
+        let note = null;
+        for (let i = 0; i < 100; i++) {
+          const v = [...P().querySelectorAll('.rt-view')].find(b => b.textContent === 'Profiles'); if (v && !v.classList.contains('on')) v.click();
+          await wait(100);
+          note = P().querySelector('[data-curves]'); const cv = P().querySelector('canvas'); if (cv && cv._csv && /profile/.test(cv._csv.name) && !P().querySelector('canvas').style.opacity.startsWith('0')) break;
+        }
+        return note ? note.textContent : null;
+      };
+      const two = await read([S('Red', 3.6, 633, 2), S('Green', -3.8, 532, 1)]), one = await read([S('Red', 3.6, 633, 2)]);
+      const ok = /Solid: in the bench plane\. Dashed: out of it\./.test(two) && /Red, 633 nm/.test(two) && /0 is its brightest point/.test(two) && /^Solid/.test(one) && !/Red/.test(one);
+      if (!ok) console.log('profile words', two, '|', one);
+      J.select(null);
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A button of the parts rail dragged onto the bench opens its list, which stays open',
     why: 'dragging the Lenses button onto the bench did nothing at all: now its list opens to pick or drag the lens from, and the click the browser sends as the button is let go over the bench does not close it (1 when both hold and no part was added)',
     want: 1, tol: 0, unit: '',

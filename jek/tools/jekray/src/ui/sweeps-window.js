@@ -29,6 +29,8 @@ let swFilled = new Set();
 const SW_KEY = 'jek-sweeps-dock';
 const swPrefs = () => { try { return JSON.parse(localStorage.getItem(SW_KEY) || '{}') || {}; } catch (err) { return {}; } };
 const swKeep = o => { try { localStorage.setItem(SW_KEY, JSON.stringify(Object.assign(swPrefs(), o))); } catch (err) { /* private window: not kept */ } };
+/* a setting of a tab's own kept in the browser with the dock's */
+export const sweepsPref = (k, v) => { if (v === undefined) return swPrefs()[k]; swKeep({ [k]: v }); };
 const swDock = () => document.getElementById('sweepsDock');
 
 function swShow(tab) {

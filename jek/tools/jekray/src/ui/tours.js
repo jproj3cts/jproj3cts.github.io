@@ -15,7 +15,7 @@ import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey,
   metricKind, metricRaw, metricText, metricsFor, monteCarlo, plotGone, optimiseGen, scanGen, scanJob, scanValue, sensitivity, setScanJob
 } from './optimise.js';
-import { SW_FILL, SW_GATE, SW_SYNC, openSweeps } from './sweeps-window.js';
+import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, sweepsPref } from './sweeps-window.js';
 import { getPath } from '../state/params.js';
 import { renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
@@ -602,6 +602,10 @@ export function wireTours() {
     document.getElementById('sweepsDock').addEventListener('close', ended);
     cv.after(plotSaveRow(cv, true));
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
+    // its Steps, kept in the browser
+    const stepsBox = document.getElementById('scanN'), scanSteps = () => Math.round(clamp(Number(stepsBox.value) || 41, 2, 1001));
+    stepsBox.addEventListener('change', () => { stepsBox.value = String(scanSteps()); sweepsPref('scanN', scanSteps()); });
+    if (sweepsPref('scanN') > 0) { stepsBox.value = String(sweepsPref('scanN')); stepsBox.value = String(scanSteps()); }
     SW_FILL.scan = () => {
       ended();
       const was = varSel.value;
@@ -642,7 +646,7 @@ export function wireTours() {
       const [id, path] = (varSel.value || '|').split('|'), el = getEl(id), target = getEl(targetSel.value), key = metricSel.value;
       if (!el || !el.sweeps[path]) { result.textContent = 'Sweep a setting first: the \u223f beside it in its part\u2019s panel.'; return; }
       if (!target || !key) { result.textContent = 'Pick something to measure.'; return; }
-      const n = Math.round(clamp(Number(document.getElementById('scanN').value) || 41, 2, 1001));
+      const n = scanSteps();
       const start = getPath(el, path);
       if (scanJob) return;
       const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);

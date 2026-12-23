@@ -4121,6 +4121,25 @@ const TESTS = [
     },
   },
   {
+    name: 'The Scan tab\u2019s Steps are kept in the browser, held to 2 to 1001, and are there again when the page is opened again',
+    why: '201 steps set, then a reload: the sweep was kept and Steps read 41',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async () => {
+      const d = rigDoc(), W = rigWin(), KEY = 'jek-sweeps-dock', was = W.localStorage.getItem(KEY), box = d.getElementById('scanN');
+      const put = (doc, v) => { const n = doc.getElementById('scanN'); n.value = v; n.dispatchEvent(new doc.defaultView.Event('change', { bubbles: true })); return n.value; };
+      const fr = document.createElement('iframe'); fr.style.cssText = 'position:absolute;left:-3000px;width:1200px;height:800px';
+      try {
+        const held = put(d, '5000') === '1001' && put(d, '') === '41' && put(d, '201') === '201';
+        fr.src = W.location.href; document.body.append(fr);
+        for (let i = 0; i < 600 && !(fr.contentWindow && fr.contentWindow.JEKray && fr.contentWindow.JEKray.project && fr.contentWindow.JEKray.project()); i++) await new Promise(r => setTimeout(r, 50));
+        await new Promise(r => setTimeout(r, 200));
+        const again = fr.contentDocument.getElementById('scanN').value;
+        if (!(held && again === '201')) console.log('scan steps', { held, again });
+        return held && again === '201' ? 1 : 0;
+      } finally { fr.remove(); box.value = '41'; if (was === null) W.localStorage.removeItem(KEY); else W.localStorage.setItem(KEY, was); }
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',

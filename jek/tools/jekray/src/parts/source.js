@@ -88,7 +88,8 @@ export const SOURCE = {
     return out;
   },
   guide: {
-    what: 'A light source: a fan of rays and, its field starting from a Gaussian beam ("gauss": true, a new source\u2019s) or from even illumination across the fan, a diffracted field that can be shown; the bench\u2019s light turns the rays or the beams off.',
+    what: 'A light source: a fan of rays and, its field starting from a Gaussian beam or from even illumination across the fan, a diffracted field that can be shown.',
+    how: '"gauss": true, a new source\u2019s, starts its field from the Gaussian beam; the bench\u2019s light turns the rays or the beams off.',
     angle: 'the direction the light leaves in (0 = travelling +x).',
     fields: {
       fmBw: 'Hz: under external control, how quickly its frequency follows its fm input (one pole; 0 or left out: at once).', fmF0: 'Hz: a resonance in that response (a laser tuned by a piezo; 0 or left out: none).', fmQ: 'the Q of that resonance; 10 when left out.', modBw: 'Hz: how quickly its power follows its mod input (one pole; 0 or left out: at once).',

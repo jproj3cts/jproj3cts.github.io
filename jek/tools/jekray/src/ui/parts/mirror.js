@@ -3,8 +3,9 @@ import { sagFn } from '../../core/geometry.js';
 import { elementSurfaces } from '../../core/stl.js';
 import { ELEC } from '../../engines/elec.js';
 import { frame, toWorld } from '../../core/mask.js';
-import { ctx, getCss, lightLayer, metal, bodyViews, paintTopView, pathLocal, selInk, surfPoints, sx, sy } from '../render.js';
+import { ctx, getCss, lightLayer, metal, bodyViews, inViews, paintTopView, pathLocal, selInk, surfPoints, sx, sy } from '../render.js';
 import { hitSurface } from './hits.js';
+import { inPolygon } from '../pointer.js';
 import { mirrorSolid } from '../../core/part-solids.js';
 import { panel, param, propTable, radiusRefused, selectField } from '../panel.js';
 import { h } from '../dom.js';
@@ -67,12 +68,21 @@ function drawMirrorPosed(el, sel) {
   ctx.lineCap = 'butt';
 }
 
+const mirrorViews = (el, s) => bodyViews(el, () => { const M = mirrorSolid(el, s); return [{ T: M.T, back: M.back }, { T: M.F }]; }, 384);
+/* picked on its face, or anywhere on the body it is drawn with: tipped, more of it is in sight; a corner cube's, the
+   triangle its mirrors close */
+function hitMirror(el, lx, ly, tol) {
+  if (hitSurface(el, lx, ly, tol)) return true;
+  const [s] = elementSurfaces(el);
+  if (el.retro) return inPolygon([[0, -s.semi], [-s.retro, 0], [0, s.semi]], lx, ly, tol);
+  return !el.film && !!(el.tip || el.roll) && inViews(mirrorViews(el, s), lx, ly);
+}
 /* A mirror as the thing it is, seen from above: its glass (or metal) body, as thick as the 3D view shows it, with its
    reflecting face marked. Level, the face is seen edge-on: the bright line along the body's front. Tipped up, the
    face itself comes into sight and is filled bright; tipped down, it is the back that shows. */
 function drawMirrorBody(el, sel, f, s, pts) {
   const tip = el.tip || 0;
-  const [{ p: B, v: tv }, { v: fv }] = bodyViews(el, () => { const M = mirrorSolid(el, s); return [{ T: M.T, back: M.back }, { T: M.F }]; }, 384);
+  const [{ p: B, v: tv }, { v: fv }] = mirrorViews(el, s);
   const faceInk = el.reflect >= 100 ? (lightLayer ? metal() : getCss('--rt-metal')) : metal(0.35 + 0.6 * el.reflect / 100);
   const ink = lightLayer ? '0,0,0' : '255,255,255';
   paintTopView(f, tv, 1, { fill: lightLayer ? '#cdd5da' : '#5d6870', line: 'rgba(' + ink + ',0.75)', fold: a => 'rgba(' + ink + ',' + (0.4 * a).toFixed(3) + ')', tone: 0.8, sel });
@@ -154,5 +164,5 @@ function mirrorPanel(el) {
 /* a figure in the table: four figures, no trailing noughts */
 const fmtPt = v => String(+(+v).toPrecision(4));
 export const MIRROR_UI = {
-  draw: drawMirror, hit: hitSurface, panel: mirrorPanel, rank: 2, table: true,
+  draw: drawMirror, hit: hitMirror, panel: mirrorPanel, rank: 2, table: true,
 };

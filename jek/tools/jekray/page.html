@@ -176,11 +176,11 @@
           </div>
         </div>
         <div class="rt-more rt-phonegone">
-          <button class="rt-btn rt-mbar" id="btnSweeps" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="sweepsMenu">Sweeps</button>
+          <button class="rt-btn rt-mbar" id="btnSweeps" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="sweepsMenu">Sweeps<span class="rt-swcount"></span></button>
           <div class="rt-menu rt-imenu" id="sweepsMenu" role="menu" hidden>
             <button type="button" role="menuitem" id="btnPlayAll" data-icon="play" disabled>Play all</button>
             <button type="button" role="menuitem" id="btnPauseAll" data-icon="pause" disabled><span class="lbl">Pause all</span></button>
-            <button type="button" role="menuitem" id="btnSync" data-icon="sync" disabled title="Set every sweep to phase 0 and restart the shared clock">Sync phases</button>
+            <button type="button" role="menuitem" id="btnSync" data-icon="sync" disabled title="Set the phase of every sweep to 0&#176; and start the shared clock again">Zero phases</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSweepsWin" data-icon="wave" title="Every swept setting in one list: its range, waveform and rate, its spread, and Play all">All sweeps…</button>
             <button type="button" role="menuitem" id="btnScan" data-icon="chart" title="One swept setting stepped through its range, a reading plotted against it">Scan…</button>
@@ -267,7 +267,7 @@
           <button class="rt-btn rt-tbl rt-getpro" id="btnGetPro" type="button" hidden title="JEKrayPro: plans and prices">Get Pro</button>
           <button class="rt-btn rt-tbl" id="btnShare" data-icon="share" data-need="pro" data-what="share a link" title="Copy a short link that opens this bench as it is now (a free account keeps three at once; JEKrayPro any number)">Share</button>
           <button class="rt-btn rt-tbl" id="btnSave" data-icon="save" data-need="account" data-what="save the bench as a file" title="Save the bench as a .jekray file (Ctrl+S)"><span class="rt-savedot" id="saveDot" title="Changed since it was opened or saved" hidden></span>Save</button>
-          <button class="rt-btn rt-icon quiet rt-tbi" id="btnExamples" type="button" data-icon="gallery" aria-haspopup="dialog" title="Examples: benches to open and learn from" aria-label="Examples"></button>
+          <button class="rt-btn rt-icon quiet rt-tbi" id="btnExamples" type="button" data-icon="gallery" aria-haspopup="dialog" title="Examples: benches to open and learn from" aria-label="Examples"><span class="rt-tbword">Examples</span></button>
           <a class="rt-btn rt-icon rt-cartbtn quiet rt-tbi" id="btnCart" href="/jek/cart.html" target="_blank" rel="noopener" data-icon="cart" title="Your quote cart, on the JEK Systems site, in a new tab" aria-label="Quote cart"><span class="rt-cartcount" id="cartCount" hidden>0</span></a>
           <div class="rt-more rt-phonegone" id="acct" hidden>
             <button class="rt-btn rt-acct quiet" id="btnAcct" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="acctMenu">Sign in</button>
@@ -352,7 +352,7 @@
               <div class="rt-actions" style="justify-content:flex-start;margin-top:0.5rem">
                 <button class="rt-btn" type="button" id="swPlayAll">Play all</button>
                 <button class="rt-btn" type="button" id="swPauseAll">Pause all</button>
-                <button class="rt-btn" type="button" id="swSync">Sync phases</button>
+                <button class="rt-btn" type="button" id="swSync" title="Set the phase of every sweep to 0&#176; and start the shared clock again">Zero phases</button>
               </div>
             </section>
             <section data-swpane="scan" role="tabpanel" class="rt-dock-two" hidden>
@@ -632,7 +632,7 @@
 
   <dialog class="rt-dialog" id="newDialog">
     <h2>Start a new bench?</h2>
-    <p>Everything on this bench will be cleared, on every tab. Save it as a .jekray file first if you want to keep it. You can still undo this.</p>
+    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Open recent › Earlier versions. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
     <div class="rt-actions">
       <button class="rt-btn" id="newCancel">Keep working</button>
       <button class="rt-btn primary" id="newConfirm">Clear the bench</button>

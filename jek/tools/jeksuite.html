@@ -268,7 +268,7 @@
   .rt-v3dkey .tk span:first-child { transform: none; } .rt-v3dkey .tk span:last-child { transform: translateX(-100%); }
   .rt-v3dkey b.sc { display: block; margin-top: 5px; }
   .rt-v3dkey .rd { margin-top: 3px; color: var(--rt-over-ink); font-weight: 600; min-height: 1.35em; }
-  .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 6; max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
+  .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 5;   /* (under the parts' list, .rt-flyout) */ max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
   .rt-v3dhint[hidden] { display: none; }
   .rt-stage:has(.rt-coach) .rt-v3dhint { display: none; }   /* a tour's card is in the same corner, and says what to do */
   .rt-v3dhint.faded { opacity: 0; transition: opacity 0.6s ease 1.5s; }
@@ -580,6 +580,7 @@
   .rt-pt-box { grid-column: 1 / -1; padding: 0.3rem 0 0.4rem; border-bottom: 1px solid var(--jek-line); }
   /* a row of text (the part's name), a choice or anything else: its value across the unit and sweep columns too */
   .rt-panel .rt-pt-row.rt-pt-text > input { grid-column: 2 / -1; font-family: var(--jek-sans); }
+  .rt-panel .rt-pt-row.rt-formula > input { grid-column: 1 / -1; grid-row: 2; font-size: 0.8125rem; text-align: left; }
   .rt-panel .rt-part-name-row { border-bottom: 0; }
   .rt-pt-row.rt-pt-choose, .rt-pt-row.rt-pt-cell, .rt-pt-row.rt-pt-tick, .rt-panel .rt-pt > .rt-f.rt-pt-choose, .rt-panel .rt-pt > .rt-f.rt-pt-cell, .rt-panel .rt-pt > .rt-pt-tick { grid-template-columns: auto minmax(0, 1fr); }
   .rt-pt-row.rt-pt-choose .rt-pt-name, .rt-pt-row.rt-pt-cell .rt-pt-name { white-space: nowrap; }
@@ -911,7 +912,8 @@
   body.rt-embed .rt-stage { position: fixed; inset: 0; width: auto; height: auto !important; min-height: 0; margin: 0; border-radius: 0; }
   body.rt-locked canvas { cursor: grab !important; }
   body.rt-locked canvas.dragging { cursor: grabbing !important; }
-  .rt-embedbar { position: absolute; right: 0.6rem; bottom: 0.6rem; z-index: 6; display: flex; gap: 0.4rem; align-items: center; }
+  .rt-embedbar { position: absolute; right: 0.6rem; bottom: 2.35rem; z-index: 6; display: flex; gap: 0.4rem; align-items: center; }
+  body.rt-embed .rt-stage canvas.rt-minimap { bottom: 5rem; }   /* above the bar, which is above the 2D and 3D tabs */
   .rt-embedbar a, .rt-embedbar button { padding: 0.3rem 0.6rem; font: inherit; font-size: 0.78rem; font-weight: 600; text-decoration: none; color: #fff; background: rgba(20, 25, 28, 0.78); border: 1px solid rgba(255,255,255,0.25); border-radius: 2px; cursor: pointer; }
   .rt-embedbar a:hover, .rt-embedbar button:hover { background: rgba(0, 146, 178, 0.9); }
   .rt-meta { font-size: 0.8125rem; color: var(--jek-ink-soft); }
@@ -1025,9 +1027,10 @@
   /* File › Export figure: the kinds as tabs, the choices beside a preview of the figure */
   .rt-figtabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.4rem 0 0.7rem; }
   .rt-figtabs .rt-btn.on { background: var(--jek-ink); color: var(--rt-surface); border-color: var(--jek-ink); }
-  .rt-figbody { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+  .rt-figbody { display: grid; grid-template-columns: minmax(0, 23.5rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
   .rt-figopts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.45rem 0.6rem; min-width: 0; align-items: end; }
   .rt-figrow { display: grid; gap: 0.15rem; font-size: 0.82rem; font-weight: 600; min-width: 0; }
+  .rt-figrow.long { grid-column: 1 / -1; }          /* a choice in more words than half the width holds */
   .rt-figrow select, .rt-figrow input { font: inherit; font-weight: 400; font-size: 0.88rem; padding: 0.3rem 0.4rem; border: 1px solid var(--rt-line, #c9c0b0); border-radius: 4px; background: var(--rt-surface); color: inherit; width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
   /* the video and GIF dialog (io/video.js): the figure dialog's rows; a tick beside its name; the bar while it records */
   .rt-video { max-width: 34rem; }
@@ -1214,6 +1217,10 @@
   .rt-subform .rt-error { margin: 0 !important; font-size: 0.8rem; }
   .rt-subsmall { font-size: 0.78rem; color: var(--jek-ink-soft); }
   .rt-welcome.rt-coach { top: calc(var(--rt-top) + 0.6rem); bottom: auto; width: min(24rem, calc(100% - 1.6rem)); }
+  /* (moved from the top left where it would cover a part of the tour's bench: ui/tours.js tourCardPlace) */
+  .rt-welcome.rt-coach-tr, .rt-welcome.rt-coach-br { left: auto; right: 0.8rem; }
+  .rt-welcome.rt-coach-bl, .rt-welcome.rt-coach-br { top: auto; bottom: 2.8rem; }
+  .rt-welcome.rt-coach-wide { top: auto; bottom: 2.8rem; right: 0.8rem; width: auto; max-width: 52rem; }
   .rt-coach p { margin: 0 0 0.65rem; font-size: 0.875rem; line-height: 1.5; color: var(--jek-ink); }
   .rt-coachhead { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; padding-right: 1.8rem; }
   @media (pointer: coarse) { .rt-coachhead { padding-right: 2.6rem; } }
@@ -1257,7 +1264,8 @@
   }
   dialog.rt-dialog::backdrop { background: rgba(20,15,10,0.45); }
   dialog.rt-dialog h2 { margin: 0 0 0.75rem; font-size: 1.15rem; }
-  dialog.rt-dialog ol { margin: 0 0 0.75rem; padding-left: 1.25rem; font-size: 0.9375rem; line-height: 1.55; }
+  #zmxDialog { text-align: left; }          /* (steps to read, not a question: as the wide windows are) */
+  dialog.rt-dialog ol { margin: 0 0 0.75rem; padding-left: 1.25rem; text-align: left; font-size: 0.9375rem; line-height: 1.55; }
   dialog.rt-dialog li { margin-bottom: 0.35rem; }
   dialog.rt-dialog textarea {
     width: 100%;
@@ -1362,6 +1370,8 @@
   .rt-btn.rt-icon { min-width: 2.1rem; padding: 0.4rem 0.5rem; text-align: center; }
   .rt-tight { gap: 0.2rem; }
   /* black, as the site's bar: the main action, belonging to no palette (their colours mean them) */
+  .rt-app .rt-toolbar .rt-menubar #btnSweeps.rt-mbar { padding-right: 0; }          /* (the count's room, most of it the button's own padding) */
+  .rt-swcount { display: inline-block; width: 1.15rem; margin-left: 0.15rem; text-align: left; white-space: nowrap; font-size: 0.62rem; }
   #btnSweeps.playing { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
   .rt-menubar { display: flex; align-items: center; gap: 0.05rem; flex: none; }
   .rt-menubar .rt-btn.rt-mbar { padding: 0.4rem 0.6rem; font-weight: 500; }
@@ -1372,6 +1382,9 @@
   .rt-qsep { width: 1px; height: 1.3rem; margin: 0 0.25rem; background: var(--jek-line-2); }
   .rt-btn.rt-tbi { display: inline-grid; place-items: center; position: relative; min-width: 2.1rem; height: 2.1rem; padding: 0; color: var(--jek-ink); }
   .rt-tbi .ic, .rt-tbl .ic { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  /* (its word beside it where the bar has room) */
+  .rt-tbword { display: none; }
+  @media (min-width: 1700px) { .rt-app .rt-toolbar #btnExamples { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0 0.5rem; } #btnExamples .rt-tbword { display: inline; } }
   .rt-btn.rt-tbl { display: inline-flex; align-items: center; gap: 0.4rem; }
   .rt-tbl .ic { width: 15px; height: 15px; }
   .rt-bar .rt-file { margin: 0 auto; }
@@ -1459,7 +1472,7 @@
     font: 400 0.8125rem/1.35 var(--jek-sans); color: var(--jek-ink); background: none; border: 0; border-radius: 0; text-align: left; cursor: pointer; white-space: nowrap; }
   .rt-imenu .ic { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
   .rt-menu.rt-imenu button .k { float: none; margin-left: auto; padding-left: 1.5rem; font: 0.75rem var(--jek-mono); color: var(--jek-ink-soft); }
-  .rt-imenu > a:hover, .rt-imenu > a:focus-visible, .rt-imenu > button:hover, .rt-imenu > button:focus-visible, .rt-imenu > .rt-sub:hover, .rt-imenu > .rt-sub:focus-within { background: var(--jek-cyan); color: #fff; outline: none; }
+  .rt-imenu > a:hover, .rt-imenu > a:focus-visible, .rt-imenu > button:hover, .rt-imenu > button:focus-visible, .rt-imenu > .rt-sub:hover, .rt-imenu > .rt-sub:focus-within, .rt-imenu > .rt-sub.rt-held { background: var(--jek-cyan); color: #fff; outline: none; }
   .rt-menu.rt-imenu > button:hover .k, .rt-menu.rt-imenu > button:focus-visible .k { color: rgba(255,255,255,0.85); }
   .rt-imenu > button:hover .ic, .rt-imenu > .rt-sub:hover > .ic { opacity: 1; }
   .rt-imenu > button:disabled, .rt-imenu > button:disabled:hover { color: var(--jek-ink); background: none; opacity: 0.4; cursor: default; }
@@ -1480,7 +1493,9 @@
   .rt-sub::after { content: '\25b8'; margin-left: auto; padding-left: 1.5rem; font-size: 0.7rem; opacity: 0.7; }
   .rt-sub > .rt-menu { display: none; position: absolute; top: -5px; left: 100%; min-width: 12rem; }
   .rt-sub.rt-subleft > .rt-menu { left: auto; right: 100%; }
-  .rt-sub:hover > .rt-menu, .rt-sub:focus-within > .rt-menu { display: flex; }
+  .rt-sub:hover > .rt-menu, .rt-sub:focus-within > .rt-menu, .rt-sub.rt-held > .rt-menu { display: flex; }
+  /* (the pointer on its way to an open submenu, over the rows between: ui/menu-aim.js) */
+  .rt-aiming > .rt-sub:not(.rt-held):hover > .rt-menu { display: none; }
   .rt-sub > .rt-menu > button { color: var(--jek-ink); }
   /* the menu bar's own items: flat words, lit on hover, as a menu bar's */
   .rt-btn.rt-mbar { background: none; border-color: transparent; font-weight: 600; }
@@ -1540,6 +1555,7 @@
   .rt-picker { position: fixed; z-index: 60; width: min(660px, calc(100vw - 16px)); max-height: min(72vh, 640px); display: flex; flex-direction: column;
     background: var(--jek-panel); border: 1px solid var(--jek-line-2); border-radius: 2px; box-shadow: 0 12px 34px rgba(0,0,0,0.22); }
   .rt-picker[hidden] { display: none; }
+  .rt-carrying .rt-picker, .rt-carrying .rt-flyout { opacity: 0; pointer-events: none; }     /* a part dragged from it: out of the bench's way */
   .rt-phead { display: flex; gap: 0.4rem; padding: 0.6rem 0.6rem 0.4rem; }
   .rt-psearch { flex: 1; padding: 0.45rem 0.6rem; font: inherit; font-size: 0.9rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); color: var(--jek-ink); }
   .rt-psearch:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
@@ -2289,7 +2305,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td.rt-swname b { font-weight: 600; color: var(--jek-ink); margin-right: 0.35rem; }
   .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8125rem; }
   .rt-swtable td.rt-swslider { min-width: 4.5rem; }
-  .rt-swtable td.rt-swslider input { width: 100%; min-width: 0; height: 1rem; margin: 0; accent-color: var(--jek-cyan); }
+  .rt-swtable .rt-swat { display: block; font-size: 0.75rem; line-height: 0.85rem; text-align: center; white-space: nowrap; color: var(--jek-ink-soft); }      /* over the slider: the row has no width to spare */
+  .rt-swtable td.rt-swslider input { display: block; width: 100%; min-width: 0; height: 0.8rem; margin: 0; accent-color: var(--jek-cyan); }
   /* (kept in view at the right where long values make the table wider than the dock) */
   .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; text-align: right; position: sticky; right: -0.7rem; background: var(--jek-panel); }
   .rt-swtable .rt-swicon { width: 1.5rem; height: 1.5rem; padding: 0; margin-left: 0.1rem; font-size: 0.8rem; background: transparent; border-color: transparent; color: var(--jek-ink-soft); }
@@ -2762,6 +2779,8 @@ const hooks = {
   cavExperimental: () => true,
   // the field worker, when the page has one
   fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwMismatch() {},
+  // a particle's scattering for the bench as it is now, asked of its own worker for a study: a promise of it kept, or null
+  scatterAsk: () => null,
   // the cloud: why a saving, forking or keeping action is not possible now ('' when it is), and the way to make it so (sign in, or subscribe)
   proWhy: () => '', proFix(what, kind) {},
   // a free account's tasters of that work (io/tasters.js): how many are left, spend one, and the card once spent
@@ -4153,7 +4172,7 @@ function showDeleteAccount() {
       h('li', null, 'your name, email address, sign-ins (' + (account.identities || []).map(i => PROVIDER_NAMES[i.provider]).join(' and ') + ') and every session, on every device.'),
       paying.length ? h('li', null, h('b', null, 'Your JEKrayPro subscription is cancelled now'), ', not at the end of the period, and the rest of the period is not refunded. If you subscribed in the last 14 days, email ', h('a', { href: 'mailto:support@jeksys.net' }, 'support@jeksys.net'), ' for your refund.') : null,
       mine && mine.plan && mine.plan.billing ? h('li', null, 'Stripe keeps your invoices for six years, as UK tax law requires.') : null),
-    teams.length ? h('p', null, 'Benches you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : '')) : null,
+    ...(teams.length ? [h('p', null, 'Benches you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : ''))] : []),
     h('p', null, 'This cannot be undone. Your benches in this browser are kept. ', h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download all your cloud benches (.zip)'), ' first if you want a copy.'));
   input.value = ''; go.disabled = true; err.hidden = true;
   dlg.showModal(); input.focus();
@@ -4323,6 +4342,9 @@ const PICK = { ws: null, folder: null };
 function pickCloudFile(opts = {}) {
   const kinds = opts.kinds || Object.keys(FILE_KINDS), tool = opts.tool || 'file';
   const places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [];
+  // (signed out for sure: the window with the ways in, as whatever else needs an account opens it)
+  const who = hooks.account();
+  if (!places.length && who.on && who.known && !who.signedIn) { hooks.exportSignIn('use the files in your cloud folders'); return Promise.resolve(null); }
   if (!places.length) { hooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
   const at = { ws: opts.ws || PICK.ws || (places.find(w => w.kind === 'personal') || places[0]).id, folder: opts.ws ? opts.folder || null : PICK.folder };
   if (!places.some(w => w.id === at.ws)) Object.assign(at, { ws: places[0].id, folder: null });

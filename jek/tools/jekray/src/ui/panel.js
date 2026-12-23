@@ -1,4 +1,5 @@
 import { hooks } from '../core/hooks.js';
+import { tourSweep } from './tours.js';
 import { BEAM_Z, TEST_MODE } from '../core/constants.js';
 import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
@@ -8,6 +9,7 @@ import { V, dropParts, extraSel, future, history, project, selectOne, selectedId
 import { applyHolders, getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
 import { KIN_TIP, adjTravel, adjTurn, holdLens, postLens, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
+import { partDocs } from '../core/part-docs.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
 import { lastTrace, tippable, zOf } from '../engines/trace.js';
@@ -99,6 +101,7 @@ export function grid2(...items) {
    shown is never cut short */
 export function stackLongSelects(root) {
   for (const sel of root.querySelectorAll('.rt-rows > .rt-f > select, .rt-rows > .rt-f > .rt-lab ~ select')) {
+    if (sel.closest('dialog')) continue;                  // a window has the width, and keeps the layout it opened with
     const long = [...sel.options].some(o => o.textContent.length > 17);
     sel.parentElement.classList.toggle('rt-fstack', long);
   }
@@ -193,10 +196,11 @@ export function numInput(id, get, onValue, opts = {}) {
       const at = inp.getBoundingClientRect(), v = readEntry(inp.value).v, q = readEntry(inp.value, opts.blank);
       let why = q.why || '';
       if (!why) {
-        const before = snapshot();
+        const before = snapshot(), ahead = future;
         why = tryValue(q.v);
         if (why) { if (dropStep(before)) changed(true); }
-        else { if (history[history.length - 1] !== before) checkpointWith(before); changed(true); }     // (a step of onValue's own is the step)
+        // (a step of onValue's own is the step; none for a value that comes to what was there, one held to its limit again)
+        else { if (snapshot() === before) dropStep(before, ahead); else if (history[history.length - 1] !== before) checkpointWith(before); changed(true); }
       }
       finish(why, v, at);
     });
@@ -231,7 +235,8 @@ export function numInput(id, get, onValue, opts = {}) {
     const e = edit, at = inp.getBoundingClientRect(), v = readEntry(inp.value).v; edit = null;
     flush(); endEdit();
     if (!e) return;
-    const redraw = !!e.why && e.step !== null && dropStep(e.step, e.ahead);
+    // (refused, or come back to what was there, as one held to its limit again is: no step for it)
+    const redraw = e.step !== null && (!!e.why || snapshot() === e.step) && dropStep(e.step, e.ahead);
     finish(e.why, v, at);
     if (redraw) changed(true);
   };
@@ -265,7 +270,7 @@ function paramBits(label, el, path, opts, id) {
   const tip = sw ? 'Edit the sweep of ' + name + ' (in the Sweeps panel under the bench)' : 'Sweep ' + name + ' over a range';
   const sweepIt = () => {
     const e = getEl(el.id) || el, S = e.sweeps || (e.sweeps = {});
-    if (!S[path]) { checkpoint(); S[path] = sweepDefault(path, getPath(e, path)); changed(true); }
+    if (!S[path]) { checkpoint(); S[path] = Object.assign(sweepDefault(path, getPath(e, path)), tourSweep(e, path)); changed(true); }
     openSweeps('play', key);
   };
   const toggle = opts.noSweep ? null : h('button', {
@@ -820,7 +825,12 @@ export function showAboutPart() {
   const sel = selected();
   if (!sel) { infoDialog('About the selected part', [h('p', null, 'Select a part on the bench first: this tells you what it models and how to use it.')]); return; }
   const name = sel.name || typeLabel(sel);
-  infoDialog('About ' + name, mainAbout ? [mainAbout.cloneNode(true)] : [h('p', null, 'Its panel says all there is to say about it.')]);
+  // what it is, its page in the docs, then the longer explanations its own panel gave up
+  const G = sel.mod || (sel.type === 'source' && sel.lamp) || !PARTS[sel.type] ? null : PARTS[sel.type].guide, page = partDocs(sel);
+  infoDialog('About ' + name, [
+    h('p', null, G ? G.what : typeLabel(sel) + '.'),
+    ...(page ? [h('p', null, h('a', { class: 'rt-link', href: page, target: '_blank', rel: 'noopener' }, 'Its page in the docs'), ': what it models, its settings and its assumptions.')] : []),
+    ...(mainAbout ? [h('h3', null, 'About its settings'), mainAbout.cloneNode(true)] : [])]);
 }
 /* a suppressed part's panel: what it is, that it is out of the bench, and the way back. Nothing of it is read while it
    is suppressed, so none of its readouts are shown */

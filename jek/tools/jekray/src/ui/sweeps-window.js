@@ -1,11 +1,13 @@
 import { h } from './dom.js';
+import { selected } from '../state/elements.js';
+import { showAboveDock } from './render.js';
 import { beginEdit, bindSync, endEdit, fid, numInput, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay, withRefs } from './panel.js';
 import {
   WAVES, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, pause, pauseAll, playAll, sweepBack, sweepEdited, sweepEta,
   sweepFrac, sweepJob, sweepKey, sweepShowsField, sweepSnap, swPool, swRelease, syncPhases
 } from './sweeps.js';
 import { fmtNum } from '../core/format.js';
-import { SWEEP_STEPS_MAX, setParam } from '../state/params.js';
+import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
 import { checkpoint } from './tabs.js';
 import { changed } from './actions.js';
 import { needMark } from './pro.js';
@@ -45,15 +47,24 @@ function swShow(tab) {
   swKeep({ tab });
 }
 
+/* the dock about to take room from the bench: the part whose sweep it opens at stays in sight above it, else the swept
+   parts, else the one selected (ui/render.js) */
+function swTakesRoom(focus) {
+  const swept = allSweeps().map(([el]) => el.id), one = selected();
+  showAboveDock(focus ? [focus.split('|')[0]] : swept.length ? [...new Set(swept)] : one ? [one.id] : []);
+}
+
 // the dock's height, within a quarter and four fifths of what holds it (the bench and the dock)
 function swHeight(px) {
   const dock = swDock(), col = dock.parentElement, room = col.getBoundingClientRect().height || window.innerHeight;
   const hgt = Math.round(Math.max(Math.min(140, room * 0.25), Math.min(px, room * 0.8)));
+  if (!dock.hidden && hgt > dock.getBoundingClientRect().height) swTakesRoom();
   dock.style.setProperty('--dock-h', hgt + 'px');
   return hgt;
 }
 function swFold(folded) {
   const dock = swDock(), b = document.getElementById('sweepsFold');
+  if (!dock.hidden) { if (folded) showAboveDock('closing'); else swTakesRoom(); }
   dock.classList.toggle('rt-folded', folded);
   b.setAttribute('aria-expanded', String(!folded));
   b.title = folded ? 'Open the sweeps out again' : 'Fold the sweeps down to their tabs';
@@ -71,6 +82,7 @@ export function openSweeps(tab, focus) {
   if (opening && phoneSheet()) { setPanelClosed(true); renderPanel(); }
   if (opening) { swFilled = new Set(); swSig = swSigNow(); dock.hidden = false; swHeight(P.h || 300); }
   if (dock.classList.contains('rt-folded')) swFold(false);
+  if (opening) swTakesRoom(focus);
   if (focus) { swFilled.delete('play'); swSig = swSigNow(); }
   swShow(tab);
   if (focus) {
@@ -88,6 +100,7 @@ export function closeSweeps() {
   const dock = swDock();
   if (dock.hidden) return;
   dock.hidden = true;
+  showAboveDock('closing');
   dock.dispatchEvent(new Event('close'));
 }
 export const sweepsOpen = () => !swDock().hidden;
@@ -111,7 +124,8 @@ export function sweepsListChanged() {
    and units its rows by it (a sweep not drawn in a panel yet: by its path) */
 export const SWEEP_LABELS = new Map();
 const swLabel = (el, path) => SWEEP_LABELS.get(sweepKey(el, path)) || paramLabel(path);
-const swUnit = (el, path) => (/\(([^()]+)\)\s*$/.exec(SWEEP_LABELS.get(sweepKey(el, path)) || '') || [])[1] || '';
+export const swUnit = (el, path) => { const l = SWEEP_LABELS.get(sweepKey(el, path)); return l ? (/\(([^()]+)\)\s*$/.exec(l) || [])[1] || '' : PLACE_UNIT[path] || ''; };
+const PLACE_UNIT = { x: 'mm', y: 'mm', z: 'mm', angle: '\u00b0', tip: '\u00b0', roll: '\u00b0' };      // (before its panel is drawn)
 
 /* Play: every swept setting a row of its own, the whole of its sweep: play, its From and To, its spread for a
    tolerance study (±), its Steps a cycle, waveform, rate and phase, a slider through its range, a clip of it and
@@ -147,6 +161,7 @@ function fillPlay() {
       wave.value = sw.wave;
       wave.addEventListener('change', () => { checkpoint(); sw.wave = wave.value; sweepEdited(el, path, 'wave'); changed(false); });
       const slider = h('input', { type: 'range', min: '0', max: '1000', step: '1', 'aria-label': label + ' within its range' });
+      const at = h('output', { class: 'rt-swat', title: label + ': where it is set now' + u });
       slider.addEventListener('input', () => {
         if (isPlaying(el, path) || rendering()) pause(el, path);
         beginEdit();
@@ -170,7 +185,7 @@ function fillPlay() {
         h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? h('span', { class: 'rt-swunit' }, ' ' + unit) : null),
         num(el, path, 'min', label + ': from' + u), num(el, path, 'max', label + ': to' + u), tol, steps,
         h('td', null, wave), num(el, path, 'freq', label + ': frequency (Hz)', { check: v => (v > 0 && v <= 50 ? '' : 'Over 0 and up to 50') }),
-        num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, slider), h('td', { class: 'rt-swacts' }, rec, del));
+        num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, at, slider), h('td', { class: 'rt-swacts' }, rec, del));
       // its render of the field, or a note that the computer cannot keep up, under it
       const status = h('span'), pfill = h('i'), pbar = h('div', { class: 'rt-pbar', role: 'progressbar', 'aria-label': 'Rendering the field for ' + label }, pfill);
       // paused away from where it began: the way back
@@ -180,6 +195,7 @@ function fillPlay() {
       sub.hidden = true;
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
       tr._sync = () => {
+        at.textContent = fmtNum(+(+getPath(el, path)).toPrecision(5));
         if (document.activeElement !== slider) slider.value = String(Math.round(sweepFrac(el, path) * 1000));
         const r = rendering();
         status.textContent = r ? 'Rendering the field: ' + (sweepJob.i + 1) + ' of ' + sweepJob.n + (sweepEta(sweepJob) ? ', ' + sweepEta(sweepJob) : '') + (sweepJob.layered ? '; it is added to the sweep once every step is in' : '')
@@ -201,6 +217,15 @@ function fillPlay() {
         h('th', { title: 'Its spread for a tolerance study, either way of where it is set' }, 'Tolerance \u00b1'), h('th', { title: 'The positions it steps through a cycle' }, 'Steps'),
         h('th', null, 'Waveform'), h('th', null, 'Hz'), h('th', null, 'Phase (\u00b0)'), h('th', null, 'Position'), h('th', null, '')),
       ...rows));
+  });
+  // from box to box, as in a part's panel: Enter to the next along the row (From to To), then on to the next sweep's; the
+  // up and down arrows to the same setting of the sweep above or below
+  const table = box.firstChild, SEL = 'td > input:not([type="range"])';
+  table.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || !e.target.matches(SEL)) return;
+    const trs = [...table.querySelectorAll('tr')].map(r => [...r.querySelectorAll(SEL)]).filter(r => r.length), i = trs.findIndex(r => r.includes(e.target)), k = trs[i].indexOf(e.target);
+    const to = e.key === 'Enter' ? trs[i][k + 1] || (trs[i + 1] || [])[0] : (trs[i + (e.key === 'ArrowUp' ? -1 : 1)] || [])[k];
+    if (to) { e.preventDefault(); to.focus(); to.select(); }
   });
   // the bench shows the diffracted field: what Play does about it, said once for every sweep
   note.textContent = sweepShowsField() ? 'The bench shows the diffracted field, so Play renders it at each sweep\u2019s steps, on the bench and on every screen it reaches. The sweep plays at once without it, and the field is added once every step is ready.' : '';

@@ -335,6 +335,8 @@ const RAY_PLOTS = [
   ['angle', 'Arrival angle against position'],
   ['opl', 'Optical path against position'],
 ];
+/* a plot's file is named as the plot is in its list ("Spot diagram: across and up" is "Screen spot diagram") */
+const plotName = (el, list, view) => el.name + ' ' + (list.find(([v]) => v === view) || ['', view])[1].split(':')[0].replace(/^[A-Z](?=[a-z])/, a => a.toLowerCase());
 function rayPlots(el) {
   const st = screenStats(el);
   if (!RAY_PLOTS.some(([v]) => v === vs(el).rayView)) vs(el).rayView = 'power';
@@ -462,8 +464,8 @@ function drawAberPlot(cv, note, el) {
     text = 'RMS wavefront error at the screen (blue) and at each field’s best focus (red); 0.07 waves is the Maréchal criterion for diffraction-limited.';
   }
   const all = series.flatMap(S => S.pts).filter(q => isFinite(q[0]) && isFinite(q[1]));
-  plotCsv(cv, el.name + ' ' + view, ['x', 'y', 'field'], series.flatMap(S => S.pts.map(q => [q[0], q[1], S.H])));
   if (!all.length) { note.textContent = 'Nothing to show.'; return; }
+  plotCsv(cv, plotName(el, ABER_PLOTS, view), ['x', 'y', 'field'], series.flatMap(S => S.pts.map(q => [q[0], q[1], S.H])));
   let x0 = Math.min(...all.map(q => q[0])), x1 = Math.max(...all.map(q => q[0])), y0 = Math.min(...all.map(q => q[1])), y1 = Math.max(...all.map(q => q[1]));
   if (x1 - x0 < 1e-12) { const m = Math.abs(x0) * 0.1 + 1e-6; x0 -= m; x1 += m; }
   if (y1 - y0 < 1e-12) { const m = Math.abs(y0) * 0.1 + 1e-6; y0 -= m; y1 += m; }
@@ -526,8 +528,8 @@ function drawRayPlot(cv, note, el) {
     pts = all.map(t => [t.y, t.opl, t]); yl = 'optical path (mm)'; sy = { kind: 'len', title: 'optical path' };
   }
   pts = pts.filter(q => isFinite(q[0]) && isFinite(q[1]));
-  plotCsv(cv, el.name + ' ' + yl.replace(/ \(.*\)$/, ''), [xl, yl, ...(st.mixed ? ['wavelength (nm)'] : [])], pts.map(([x, y, t]) => st.mixed ? [x, y, t.nm] : [x, y]));
   if (!pts.length) { note.textContent = 'That plot has nothing to show for these rays.'; return; }
+  plotCsv(cv, plotName(el, RAY_PLOTS, vs(el).rayView), [xl, yl, ...(st.mixed ? ['wavelength (nm)'] : [])], pts.map(([x, y, t]) => st.mixed ? [x, y, t.nm] : [x, y]));
 
   const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -555,9 +557,9 @@ function drawRayPlot(cv, note, el) {
       : ' Every ray lands at the beam height: give a source a pattern across the beam (a cross, a grid or hexapolar rings, with the 3D view on) to spread them up and down.') : '');
 }
 
-/* a part's data saved from beside a plot's own PNG and CSV: the same small button, "Data" (its full words for a screen
-   reader, and in its tooltip) */
-const dataBtn = el => h('button', { class: 'rt-zb', type: 'button', 'data-short': 'Data', title: 'Export data (CSV): everything this part records, its rays, its plots and what it reads', onclick: () => exportScreen(el) }, 'Export data (CSV)');
+/* a part's data saved from beside a plot's own PNG and CSV: the same small button, in words that say it is not this
+   plot's numbers alone */
+const dataBtn = el => h('button', { class: 'rt-zb', type: 'button', title: 'Everything this ' + el.type + ' records in one file: its rays, its plots and what it reads. CSV, beside it, is this plot alone', onclick: () => exportScreen(el) }, 'All ' + el.type + ' data (CSV)');
 function screenPlots(el) {
   panel.append(propTable(el, [{ name: 'MTF quoted at', path: 'mtfFreq', unit: 'lp/mm' },
     { name: 'Focus model', choose: [['auto', 'Vector when steep'], ['on', 'Always vector'], ['off', 'Paraxial only']], get: () => el.vectorFocus, set: v => { el.vectorFocus = v; },
@@ -788,7 +790,9 @@ function rfReceiverSections(el) {
     const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = 190, c = cv.getContext('2d');
     cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
-    const S = rfSweep(el);
+    // (in the diffracted field each point is a field run of its own: in the worker, the last sweep shown meanwhile)
+    const { A: S, busy } = lightMode() === 'field' ? antennaLater(el, 'band') : { A: rfSweep(el), busy: false };
+    if (!S && busy) { info.textContent = 'Working out the diffracted field at each frequency\u2026'; return; }
     if (!S) { info.textContent = 'No feed horn on the bench to sweep.'; return; }
     const lo = S.ghz[0], hi = S.ghz[S.ghz.length - 1], vals = S.s21.filter(v => v > -199);
     const top = vals.length ? Math.ceil(Math.max(...vals) / 5) * 5 : 0, bot = Math.max(top - 60, vals.length ? Math.floor(Math.min(...vals) / 5) * 5 : -60);
@@ -803,7 +807,7 @@ function rfReceiverSections(el) {
     drawAxes(c, A, [lo, hi], [bot, top], sx, sy);
     plotCsv(cv, el.name + ' sweep', ['frequency_GHz', 'S21_dB', 'coupling'], () => S.ghz.map((x, i) => [x, S.s21[i], S.eff[i]]));
     const at = S.ghz.reduce((m, x, i) => (Math.abs(x - S.f0) < Math.abs(S.ghz[m] - S.f0) ? i : m), 0);
-    info.textContent = 'The power into this horn\u2019s mode over the power the feed horns are set to (the share their modes carry counted), every feed horn swept together; ' + S.ghz.length + ' points, the bench traced at each (' + Math.round(S.ms) + ' ms). At ' + (+S.f0.toPrecision(4)) + ' GHz: ' + S.s21[at].toFixed(2) + ' dB.';
+    info.textContent = 'The power into this horn\u2019s mode over the power the feed horns are set to (the share their modes carry counted), every feed horn swept together; ' + S.ghz.length + ' points, the bench traced at each (' + Math.round(S.ms) + ' ms). At ' + (+S.f0.toPrecision(4)) + ' GHz: ' + S.s21[at].toFixed(2) + ' dB.' + (busy ? ' From before the last change: being worked out again.' : '');
   });
   panel.append(h('h3', null, 'Link budget'));
   const box = h('div', { class: 'rt-readout' });

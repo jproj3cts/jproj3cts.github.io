@@ -5,7 +5,7 @@ import { liveMates, mateSpread, matesCopied, normMates } from '../core/mates.js'
 import { designOne, makeAssembly, splitAssembly } from './assembly.js';
 import { fmtLen } from '../core/format.js';
 import { V, deg, dropParts, extraSel, future, history, nextName, num, project, selectOne, selectedId, setSuppressed, uid } from '../state/project.js';
-import { makeElement, normElement, serialize } from '../state/elements.js';
+import { makeElement, normElement } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import {
@@ -26,7 +26,7 @@ import { saveNudge } from '../io/nudges.js';
 import { goal } from '../io/usage.js';
 import { hooks } from '../core/hooks.js';
 import { scheduleSave } from '../io/autosave.js';
-import { sweepBenchEdited } from './sweeps.js';
+import { benchToSave, sweepBenchEdited } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
 
 /* ==========================================================================
@@ -279,7 +279,7 @@ export function benchMenu(X, Y, hit, at, in3d) {
     // out of the bench and the light until unsuppressed: the parts list keeps it, struck through
     { label: n > 1 ? 'Suppress ' + n + ' parts' : 'Suppress', fn: () => suppressEls(list, true) }, '-',
     ...project.benches.filter(b => !list.every(x => x.bench === b.id)).map(b => ({ label: 'Move to ' + b.name, fn: () => moveToTab(list, b.id) })),
-    { label: 'Zoom to selection', key: 'Z', fn: in3d ? () => V3D.zoomSel() : zoomToSelection }, ...hooks.boxMenu(list)]);
+    { label: 'Zoom to selection', key: 'Z', fn: zoomToSelection }, ...hooks.boxMenu(list)]);
 }
 
 /* ---------- View navigation and the minimap ---------- */
@@ -299,7 +299,8 @@ function zoomTo(els) {
   Object.assign(V(), { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, scale: Math.min(200, Math.max(0.05, sc)) });
   scheduleSave(); requestRender();
 }
-export function zoomToSelection() { const list = selection(); if (list.length) zoomTo(list); else fitView(); }
+/* (the 3D view's own camera while that is the view: the 2D one, out of sight, stays as it is) */
+export function zoomToSelection() { if (V3D.active()) { V3D.zoomSel(); return; } const list = selection(); if (list.length) zoomTo(list); else fitView(); }
 /* The minimap: everything on this tab small, with the view as a rectangle; shown only when
    some of it is off screen. Click or drag on it to move the view there. */
 let miniMap = null;
@@ -500,8 +501,9 @@ export function fitView(quiet) {                // quiet === true: framed for a 
     if (!ids.has(F.a[0]) || !ids.has(F.b[0])) continue;
     for (const n of F.path || []) { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); }
   }
-  // the stage less what lies over it: the parts rail above, the bench tabs and the scale bar below
-  const rail = document.getElementById('partsRail'), mL = rail && !rail.hidden ? 60 : 8, mR = 8, mT = 40, mB = 36;
+  // the stage less what lies over it: the parts rail above (or an exercise's card, which comes further down), the bench
+  // tabs and the scale bar below
+  const rail = document.getElementById('partsRail'), mL = rail && !rail.hidden ? 60 : 8, mR = 8, card = document.getElementById('exBar'), mT = Math.max(40, card ? card.offsetTop + card.offsetHeight + 8 : 0), mB = 36;
   const pad = 1.2, vw = Math.max(80, W - mL - mR), vh = Math.max(80, H - mT - mB);
   const s = Math.min(200, Math.max(0.05, Math.min(vw / ((x1 - x0) * pad || 1), vh / ((y1 - y0) * pad || 1))));
   Object.assign(V(), { cx: (x0 + x1) / 2 - (mL - mR) / (2 * s), cy: (y0 + y1) / 2 + (mT - mB) / (2 * s), scale: s });
@@ -558,7 +560,7 @@ export function saveFile() {
   // each program's own file: JEKray's .jekray, the Optics designer's .optic, JEKrf's .jekrf, its RF designer's .rfd
   const ext = { ray: 'jekray', optic: 'optic', rf: 'jekrf', rfd: 'rfd' }[PAGE_MODE];
   const name = safeFileName(project.name) + '.' + ext;
-  downloadFile(name, new Blob([JSON.stringify(serialize(), null, 2)], { type: 'application/x-' + PAGE_FORMAT }));
+  downloadFile(name, new Blob([JSON.stringify(benchToSave(), null, 2)], { type: 'application/x-' + PAGE_FORMAT }));
   toast('Saved ' + name);
   markUnsaved(false);
   goal('save');

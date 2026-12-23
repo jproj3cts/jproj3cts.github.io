@@ -1,5 +1,6 @@
 import { TEST_MODE, clamp } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
+import { STUDY } from '../core/study.js';
 import { fmtHz } from '../core/format.js';
 import { MODS } from '../core/modulators.js';
 import { hornGeom, pdResp, responsivity, rfBeam } from '../core/rf.js';
@@ -910,7 +911,7 @@ export function solve(lite) {
   const blocks = JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = e; return rest; }), wires.map(F => [F.a, F.b])]);
   // (lite: only what the wires carry to the steering mirrors, which no light decides: see steerLevels)
   if (lite && liteMemo.key === blocks) return liteMemo.R;
-  const key0 = lite ? '' : (optical ? restKey() + '|' + detFieldGen + '.' + FL.gen : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
+  const key0 = lite ? '' : (optical ? restKey() + '|' + detFieldGen + '.' + FL.gen + (STUDY.step ? '.study' + STUDY.n : '') : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
   // (and where a loop's solve stands: the open bench while it is worked out, the loop's answer once it is; asked for
   // first, as a loop solved here and now changes it)
   // (the loop's own key: the bench and its wiring, not the field results its photodiodes come back with)
@@ -1469,7 +1470,9 @@ function fieldLevelMw(el, ch) {
   if (!J) return 0;
   const key = el.id + '|' + J.key + '|' + el.length + cavLoadKey(), pick = v => typeof v === 'number' ? v : v[ch || 'sum'];
   if (FL.got.has(key)) return pick(FL.got.get(key)) + scatOnDet(el, ch);
-  if (TEST_MODE || FL.failed || !hooks.fieldWorker()) {
+  // (a study that can wait asks for its levels too, once: what did not come is worked out here)
+  const S = STUDY.step, here = S && !(S.waits && !S.asked.has('level|' + key));
+  if (here || TEST_MODE && !S || FL.failed || !hooks.fieldWorker()) {
     const v = levelOf(el, detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })));
     FL.got.set(key, v);
     return pick(v) + scatOnDet(el, ch);
@@ -1479,20 +1482,22 @@ function fieldLevelMw(el, ch) {
 }
 function askLevels() {
   const list = [...FL.want].map(([key, w]) => ({ key, id: w.id, sets: w.sets })), sig = JSON.stringify(list.map(l => l.key));
-  if (FL.asked === sig) return;                     // (asked already: the answer is on its way)
-  FL.asked = sig;
+  const S = STUDY.step;
+  if (!S && FL.asked === sig) return;               // (asked already: the answer is on its way)
+  if (!S) FL.asked = sig;
   // one trace a level, however many detectors read it
   const states = [], at = new Map();
   for (const l of list) { const k = JSON.stringify(l.sets); if (!at.has(k)) { at.set(k, states.length); states.push({ sets: l.sets, ids: [] }); } l.at = [at.get(k), states[at.get(k)].ids.push(l.id) - 1]; }
-  hooks.fwRequest('detlevels', 'detlevels', { states }).then(o => {
-    if (FL.asked !== sig) return;
-    FL.asked = '';
+  const P = hooks.fwRequest('detlevels', 'detlevels', { states }).then(o => {
+    // (kept by their own keys, whatever has been asked for since)
+    if (FL.asked === sig) FL.asked = '';
     if (!o) return;
     if (FL.got.size > 20000) FL.got.clear();
     for (const l of list) FL.got.set(l.key, o.mw[l.at[0]][l.at[1]]);
     FL.gen++;                                       // the electronics read it again
     hooks.syncPanel(); hooks.requestRender();
   }).catch(() => { FL.asked = ''; FL.failed = true; FL.gen++; hooks.syncPanel(); hooks.requestRender(); });
+  if (S) { for (const l of list) S.asked.add('level|' + l.key); S.owing.set('levels', P); }
 }
 /* the field worker's side: each state's detectors read from the field, with the bench set as the page had it */
 export function detLevels(states) {

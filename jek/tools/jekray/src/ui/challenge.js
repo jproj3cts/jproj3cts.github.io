@@ -9,7 +9,7 @@ import { changed, fitView, toast } from './actions.js';
 import { metricRaw, optimiseMany } from './optimise.js';
 import { accountGate } from './pro.js';
 import { EXERCISE_BENCHES } from '../core/exercise-benches.js';
-import { requestRender, sx, sy } from './render.js';
+import { requestRender, sx, sy, worldBox } from './render.js';
 import { openProjectData } from '../io/open.js';
 import { checkpoint } from './tabs.js';
 import { account, accountLoaded, accountsOn, api, signInRow } from '../io/account.js';
@@ -119,6 +119,7 @@ function exRead() {
   const ok = EX.ex.checks.map((c, i) => checkPasses(c, EX.values[i]));
   if (!EX.solved && ok.every(Boolean)) exSolvedNow();
   exBarReading(ok);
+  if (!EX.fitted) { EX.fitted = true; fitView(); }        // (the bench under the card, now it has its reading and is as tall as it starts)
 }
 // when a change is made (ui/tabs.js checkpoint): counted until solved
 export function exerciseStep() { if (EX && !EX.solved) EX.changes++; }
@@ -192,6 +193,12 @@ function exOptimise() {
   }, 30);
 }
 
+/* the bar grown by a hint: the bench fitted again if it has come over a part that may be changed */
+function exClear() {
+  const bar = document.getElementById('exBar'), foot = bar.offsetTop + bar.offsetHeight;
+  if (project.elements.some(e => EX.ids[e.id] && onTab(e) && sy(worldBox(e).y1) < foot)) fitView();
+}
+
 /* the bar at the bench's top */
 function exBar() {
   let bar = document.getElementById('exBar');
@@ -205,7 +212,7 @@ function exBar() {
   if (!EX.solved) {
     for (let i = 0; i < EX.hints; i++) body.push(h('p', { class: 'rt-exhint' }, h('b', null, 'Hint ' + (i + 1) + ': '), E.hints[i]));
     const acts = h('div', { class: 'rt-actions' });
-    if (EX.hints < E.hints.length) acts.append(h('button', { class: 'rt-btn', type: 'button', onclick: () => { EX.hints++; track('exercise', E.id + '.hint' + EX.hints); exBar(); } }, EX.hints ? 'Another hint' : 'Hint'));
+    if (EX.hints < E.hints.length) acts.append(h('button', { class: 'rt-btn', type: 'button', onclick: () => { EX.hints++; track('exercise', E.id + '.hint' + EX.hints); exBar(); exClear(); } }, EX.hints ? 'Another hint' : 'Hint'));
     else if (E.optimiser) acts.append(h('button', { class: 'rt-btn', type: 'button', title: 'The optimiser searches the settings you may change for the goal (it needs a free account)', onclick: exOptimise }, 'Let the optimiser find it'));
     acts.append(h('span', { class: 'rt-exmay' }, 'You can change ' + exAllowedText() + '.'));
     body.push(acts);
@@ -273,9 +280,9 @@ export function showExercises(from) {
     h('p', null, EXERCISES.length + ' short exercises on the bench, about two minutes each, from aiming a mirror to fixing a fibre’s polarisation. Each says what to reach, checks it as you go, and has two hints.' + (done ? ' Solved: ' + done + ' of ' + EXERCISES.length + '.' : '')),
     h('ol', { class: 'rt-exlist' }, ...EXERCISES.map(x => h('li', null, h('button', { type: 'button', class: 'rt-exitem' + (S[x.id] ? ' done' : ''), onclick: () => { dlg.close(); startExercise(x.id, 'help'); } },
       h('b', null, x.title, S[x.id] ? h('span', { class: 'rt-extick', title: 'Solved in ' + S[x.id].changes + ' changes' }, ' ✓') : null), h('small', null, x.teaches))))),
-    ...(CHALLENGES.length ? [h('h3', { id: 'exChallenges' }, 'Challenges')] : []),
-    ...(CHALLENGES.length ? [h('p', null, 'Puzzles, newest first: no lesson, just a goal to reach.' + (CHALLENGES.some(x => S[x.id]) ? ' Solved: ' + CHALLENGES.filter(x => S[x.id]).length + ' of ' + CHALLENGES.length + '.' : ''))] : []),
-    ...(CHALLENGES.length ? [chList] : []),
+    ...(CHALLENGES.length ? [h('h3', { id: 'exChallenges' }, 'Challenges'),
+    h('p', null, 'Puzzles, newest first: no lesson, just a goal to reach.' + (CHALLENGES.some(x => S[x.id]) ? ' Solved: ' + CHALLENGES.filter(x => S[x.id]).length + ' of ' + CHALLENGES.length + '.' : '')),
+    chList] : []),
     ...(accountsOn() && !account ? [h('p', { class: 'note' }, 'Signed out, the ones you solve are kept in this browser; a free account keeps them in any.')] : []),
     h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Close')));
   dlg.showModal();

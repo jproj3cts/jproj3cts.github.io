@@ -1,6 +1,6 @@
 import { wireBoxes } from './boxes.js';
 import { boxTestKit, wireBoxFiles } from '../io/box-files.js';
-import { scheduleSave } from '../io/autosave.js';
+import { autosaveText, scheduleSave } from '../io/autosave.js';
 import { DESIGNER, EMBED, PAGE_MODE, PAGE_QUERY, STORE_KEY, TEST_MODE, cloud, cloudOpening } from '../core/constants.js';
 import { hooks, installHooks } from '../core/hooks.js';
 import { glassInfo, refIndex } from '../core/glass.js';
@@ -31,7 +31,7 @@ import {
 import { hitTest, wirePointer } from './pointer.js';
 import { getPath, setParam } from '../state/params.js';
 import {
-  fieldFrames, fieldHeld, fieldReadouts, fieldRendered, pauseAll, scatLayerHeld, play, playAll, playing, renderedPeriod, showActivityNow,
+  benchToSave, fieldFrames, fieldHeld, fieldReadouts, fieldRendered, pauseAll, scatLayerHeld, play, playAll, playing, renderedPeriod, showActivityNow,
   activityBars, activityNow, frameBytes, framesBytes, setFrameBudget, setSweepHoldLimit, setSweepPreview, stepValue, sweepHolding, SW, sweepEdited, sweepJob, updateActivity
 } from './sweeps.js';
 import { sweepAudit } from './sweep-audit.js';
@@ -115,7 +115,7 @@ import { modAsk, modLoad, modPrepare, modReset, wireMods } from '../io/mods.js';
 import { FW, TW, WORKERS_OK, fieldWorker, fwBusy, fwWaiting, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
 import { LIN_STATS, scatKept, scatterCached, scatterPlain, scatterPrep } from '../engines/scatter.js';
 import { setCavDegenCheck } from '../engines/scatter-cavity.js';
-import { scatActivity, scatWork, wireScatter } from './scatter.js';
+import { scatActivity, scatWork, scatterAsk, wireScatter } from './scatter.js';
 import { drawingSvgText, drawingsPdfBlob, lensDrawings } from './lens-drawing.js';
 import { partFiles } from './lens-make.js';
 import { reportPdfBlob } from './lens-report.js';
@@ -156,7 +156,7 @@ installHooks({
   benchStyleShown: () => requestAnimationFrame(() => benchStyleShown()),
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
   playing: () => playing.size > 0, sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
-  fieldWorker, fwRequest, fwMismatch, modAsk,
+  fieldWorker, fwRequest, fwMismatch, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
 wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
@@ -250,6 +250,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // how many of the rendered steps, at the rates the sweeps have now, find their field ready
     sweepPlay(name, path) { play(this.byName(name), path); return new Promise(r => { const w = () => sweepJob ? setTimeout(w, 20) : r(playing.size); w(); }); },
     sweepPause() { pauseAll(); },
+    // (tests) the bench as it would be saved now: this browser's autosave, a file and the cloud's, a share link
+    savedNow() { return { autosave: JSON.parse(autosaveText()), file: JSON.parse(JSON.stringify(benchToSave())), link: JSON.parse(JSON.stringify(shareData())) }; },
     // (tests) what the particles' scattering has worked out, combined and kept so far; and what the two activity bars say now
     scatStats() { return Object.assign({ kept: scatKept.size }, LIN_STATS); },
     // (tests) the answer a particle's light on the bench is launched from now, as the trace has it: { axis, key } or null

@@ -3,13 +3,12 @@ import { packText } from '../core/format.js';
 import { V, normMat, num, project, typeLabel, uid } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import { heldWhole, normElement } from '../state/elements.js';
-import { canvas, selection, wx, wy } from '../ui/render.js';
-import { snapVal } from '../ui/pointer.js';
+import { selection } from '../ui/render.js';
 import { MOD_CODE_MAX } from '../engines/mods.js';
-import { V3D } from '../ui/view3d.js';
 import { h } from '../ui/dom.js';
+import { carryPart } from '../ui/rail.js';
 import { clipOf, downloadFile, pasteClip, saveFile, toast } from '../ui/actions.js';
-import { PART_DRAG, exp } from '../ui/experimental.js';
+import { dropPoint, exp } from '../ui/experimental.js';
 import { fillPicker, picker } from '../ui/picker.js';
 import { clipIcon, palOf } from '../ui/part-icon.js';
 import { startTour } from '../ui/tours.js';
@@ -18,6 +17,7 @@ import { track } from './usage.js';
 import { accountGate } from '../ui/pro.js';
 import { packDecide, packKeyFor, packTrustHelp, packTrustLabel, packVerify } from '../core/packsig.js';
 import { API_BASE, account, api } from './account.js';
+import { wireMenuAim } from '../ui/menu-aim.js';
 
 /* ==========================================================================
    Part packs: sets of parts and glasses made by others (a maker's catalogue, a course's kit),
@@ -137,7 +137,7 @@ export function placePackPart(pk, i, at) {
   const P = pk && pk.parts[i];
   if (!P) return;
   let pt = [V().cx, V().cy];
-  if (at) { const r = canvas.getBoundingClientRect(), q = V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)]; if (q) pt = [snapVal(q[0]), snapVal(q[1])]; }
+  if (at) pt = dropPoint(at) || pt;
   if (!pasteClip(JSON.parse(JSON.stringify(P.clip)), pt)) toast('Could not add ' + P.name, true);
 }
 const packIcon = (pk, i) => {
@@ -151,7 +151,7 @@ export function packTile(pk, i, after) {
   const b = h('button', { type: 'button', class: 'rt-ptile ' + P.palette, 'data-pack': pk.id + ':' + i, title: P.name + ' (' + P.summary + '), from ' + pk.name, draggable: 'true' },
     img, h('span', null, P.name, h('small', null, P.summary)));
   b.addEventListener('click', e => { e.stopPropagation(); placePackPart(pk, i); if (after) after(e); });
-  b.addEventListener('dragstart', e => { e.dataTransfer.setData(PART_DRAG, 'pack:' + pk.id + ':' + i); e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setDragImage(img, 24, 24); });
+  b.addEventListener('dragstart', e => carryPart(e, 'pack:' + pk.id + ':' + i, img, () => P.clip.elements.map(c => normElement(Object.assign({}, c)))));
   return b;
 }
 // the Packs tab of the picker: each pack, its parts by group
@@ -349,7 +349,7 @@ export const MENU_ICONS = {
   save: 'M2.5 2.5H11.5L13.5 4.5V13.5H2.5Z M5 2.5V6H10.5V2.5 M5 13.5V9.5H11V13.5', import: 'M8 1.5V10 M4.5 6.5L8 10L11.5 6.5 M2.5 10.5V14H13.5V10.5',
   export: 'M8 10.5V2 M4.5 5.5L8 2L11.5 5.5 M2.5 10.5V14H13.5V10.5', image: 'M2 3H14V13H2Z M2 11L6 7L9 10L11 8L14 11 M10.5 5.6A0.9 0.9 0 1 0 10.49 5.6',
   vector: 'M3 13C5 4 11 12 13 3 M2 12H4V14H2Z M12 2H14V4H12Z', pdf: 'M4 1.5H9.5L12.5 4.5V14.5H4Z M6 9H10 M6 11.5H10 M6 6.5H8',
-  gallery: 'M1.5 2.5H14.5V13.5H1.5Z M1.5 10.5L5.5 6.5L8.5 9.5L10.5 7.5L14.5 11.5 M11 5A0.5 0.5 0 1 0 11 4.9', link: 'M6.5 9.5L9.5 6.5 M7 4.5L8.5 3A2.5 2.5 0 0 1 13 6.5L11.5 8 M9 11.5L7.5 13A2.5 2.5 0 0 1 3 9.5L4.5 8',
+  gallery: 'M1.5 2.5H6V7H1.5Z M1.5 9H6V13.5H1.5Z M8.5 3.5H14.5 M8.5 6H12.5 M8.5 10H14.5 M8.5 12.5H12.5', link: 'M6.5 9.5L9.5 6.5 M7 4.5L8.5 3A2.5 2.5 0 0 1 13 6.5L11.5 8 M9 11.5L7.5 13A2.5 2.5 0 0 1 3 9.5L4.5 8',
   fit: 'M2 5.5V2H5.5 M10.5 2H14V5.5 M14 10.5V14H10.5 M5.5 14H2V10.5', zoom: 'M7 2.5A4.5 4.5 0 1 1 6.99 2.5 M10.3 10.3L14 14 M5 7H9 M7 5V9',
   ruler: 'M1.5 10.5L10.5 1.5L14.5 5.5L5.5 14.5Z M4.5 7.5L6 9 M6.5 5.5L8.5 7.5 M8.5 3.5L10 5', parts: 'M8 2V14 M2 8H14',
   check: 'M3 8.5L6.5 12L13 4.5', play: 'M4.5 2.5L13 8L4.5 13.5Z', pause: 'M4.5 2.5V13.5 M11.5 2.5V13.5',
@@ -555,6 +555,8 @@ export function wirePacks() {
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) show(false); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); btn.focus(); } });
   }
+
+  wireMenuAim();
 
   /* the keyboard, as a desktop menu bar has it: in a menu, Up and Down (and Home, End) move between its items,
      Right opens a submenu and Left comes back out of one; Left and Right from a menu bar's menu open the menu

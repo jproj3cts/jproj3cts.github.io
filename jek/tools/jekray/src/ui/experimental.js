@@ -11,7 +11,7 @@ import { renderPanel, sheetShows } from './panel.js';
 import { h } from './dom.js';
 import { addElement, changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
-import { layoutPalette, railRecent } from './rail.js';
+import { carryPart, layoutPalette, railRecent } from './rail.js';
 import { accountShown } from '../io/account.js';
 import { modsSync } from '../io/mods.js';
 import { track } from '../io/usage.js';
@@ -169,16 +169,21 @@ export function importStl(file, at, el, src) {
   fr.onerror = () => toast('Could not read ' + file.name, true);
   fr.readAsArrayBuffer(file);
 }
+// where on the bench a part let go at a point of the page lands
+export function dropPoint(at) {
+  const r = canvas.getBoundingClientRect(), q = V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)];
+  return q && [snapVal(q[0]), snapVal(q[1])];
+}
 export function addPart(key, at) {
   // where it was dropped, in the bench, read before the part is made: making it selects it, and on a phone that opens
   // its sheet and may move the view to show it, after which the same point on the page is somewhere else on the bench
   // (a part dropped at 540 px landed about 50 mm from the pointer). The view is put back as it was for the placing, and
   // moved once, for where the part really is, if the sheet would cover it there.
-  const r = at ? canvas.getBoundingClientRect() : null, q = !at ? null : V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)];
+  const q = at ? dropPoint(at) : null;
   const v0 = Object.assign({}, V());
   addElement(key); track('part', key);
   const el = selected();
-  if (el && q) { Object.assign(V(), v0); el.x = snapVal(q[0]); el.y = snapVal(q[1]); sheetShows(el); changed(true); }
+  if (el && q) { Object.assign(V(), v0); [el.x, el.y] = q; sheetShows(el); changed(true); }
   try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...recentParts().filter(k => k !== key)].slice(0, 8))); } catch (err) { /* not kept: fine */ }
   railRecent();
 }
@@ -188,6 +193,6 @@ export function partTile(p, onAdd, where) {
   const img = h('img', { alt: '', src: partIcon(p.key), width: '48', height: '48' });
   const b = h('button', { type: 'button', class: 'rt-ptile ' + p.pal, 'data-add': p.key, title: p.long, draggable: 'true' }, img, h('span', null, p.short, where ? h('small', null, PALETTE_NAMES[p.pal]) : null));
   b.addEventListener('click', e => { e.stopPropagation(); onAdd(p.key, e); });
-  b.addEventListener('dragstart', e => { e.dataTransfer.setData(PART_DRAG, p.key); e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setDragImage(img, 24, 24); });
+  b.addEventListener('dragstart', e => carryPart(e, p.key, img, () => [makeElement(p.key, 0, 0)]));
   return b;
 }

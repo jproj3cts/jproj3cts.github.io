@@ -6,11 +6,11 @@ import { onTab } from '../state/tabs.js';
 import { frame, toLocal } from '../core/mask.js';
 import {
   H, W, canvas, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, baseHandlePos, handleEl, handlePos, moveGrip, portAt,
-  halfSize, removeFibre, requestRender, squareCornerTake, squareMove, squareTake, squareTidy, selFibre, selFibreId, selection, setSelFibreId, setSelection, setSquareMode, squareOn, sx, sy, wx,
+  halfSize, inSolid, removeFibre, requestRender, squareCornerTake, squareMove, squareTake, squareTidy, selFibre, selFibreId, selection, setSelFibreId, setSelection, setSquareMode, squareOn, sx, sy, wx,
   wy
 } from './render.js';
 import {
-  DRAW_DRAGS, alignBox, alignShown, drawDblClick, drawDown, drawKey, drawMove, drawTool, drawUp,
+  DRAW_DRAGS, alignBox, alignShown, drawDblClick, drawDown, drawKey, drawMove, drawTool, drawToolsShown, drawUp,
   finishPen, groupEls, groupOf, labelAt, partsLocked, penDraft, scaleDrawing, scaleGrips, setPenCursor,
   setPenEnded, setXformMode, snap15, ungroupEls, xformMode
 } from './drawings.js';
@@ -34,6 +34,7 @@ import { setPalette } from './rail.js';
 import { scheduleSave } from '../io/autosave.js';
 import { fwPump, midDrag } from '../page/workers.js';
 import { asmOf } from '../core/assembly.js';
+import { MOVES, sweepsGiveWay } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
 
 /* ==========================================================================
@@ -55,6 +56,8 @@ export function hitTest(px, py) {
     const U = PART_UI[el.type];
     if ((U ? U.hit : hitSurface)(el, lx, ly, tol)) return el;
   }
+  // failing that, the body it is drawn with: a screen's, a stop's or a holder's depth behind its face
+  for (const el of els) if (inSolid(el, ...toLocal(frame(el), x, y))) return el;
   return null;
 }
 
@@ -112,6 +115,14 @@ function alignDrag(el, nx, ny, skip, e) {
   if (G.length) guides = G;
   return [nx, ny];
 }
+/* while a part is dragged and the step it keeps to can be felt (5 px on the screen or more), the bench says the step and
+   what frees it; the Draw palette's own hint has that line the rest of the time */
+function dragHint(e) {
+  const n = document.getElementById('drawHint'), st = project.snap;
+  if (!e || !st || st * V().scale < 5) { drawToolsShown(); return; }
+  n.textContent = e.shiftKey ? 'Moving freely' : 'Moves in ' + st + ' mm steps' + (e.pointerType === 'touch' ? '' : ' \u00b7 hold Shift to move freely');
+  n.hidden = false;
+}
 export function snapVal(v, e) {
   const st = project.snap;
   if (!st || (e && e.shiftKey)) return +v.toFixed(4);
@@ -122,6 +133,7 @@ function endPointer(e) {
   pointers.delete(e.pointerId);
   if (guides) { guides = null; requestRender(); }
   if (!drag) return;
+  if (drag.mode === 'move' && drag.started) dragHint(null);
   setTimeout(() => { if (!midDrag()) fwPump(); }, 0);    // what the drag held back
   if (drag.mode === 'pinch') { if (pointers.size === 0) { drag = null; scheduleSave(); } return; }
   if (DRAW_DRAGS.has(drag.mode)) { drawUp(e); return; }
@@ -419,8 +431,9 @@ export function wirePointer() {
       if (drag.el.locked || !drag.group.length) return;
       if (!drag.started) {
         if (Math.hypot(px - drag.px0, py - drag.py0) < 3) return;
-        checkpoint(); drag.started = true;
+        checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide);
       }
+      dragHint(e);
       // the grabbed element snaps; the rest keep their places against it
       const [nx, ny] = alignDrag(drag.el, snapVal(wx(px) - drag.ox, e), snapVal(wy(py) - drag.oy, e), new Set(drag.group.map(g => g.id)), e), dx = nx - drag.x0, dy = ny - drag.y0;
       drag.group.forEach((g, i) => { g.x = drag.starts[i][0] + dx; g.y = drag.starts[i][1] + dy; });
@@ -430,10 +443,10 @@ export function wirePointer() {
     }
     if (drag.mode === 'rotate') {
       if (drag.boxTurn) {
-        if (!drag.started) { if (Math.hypot(px-drag.px0,py-drag.py0)<3) return; checkpoint(); drag.started=true; }
+        if (!drag.started) { if (Math.hypot(px-drag.px0,py-drag.py0)<3) return; checkpoint(); drag.started=true; sweepsGiveWay(selection(), MOVES.any); }
         drag.boxTurn.move(px,py,e.shiftKey); return;
       }
-      if (!drag.started) { checkpoint(); drag.started = true; }
+      if (!drag.started) { checkpoint(); drag.started = true; sweepsGiveWay([drag.el], MOVES.turn); }
       if (drag.pivot) {
         // (Shift: the way it faces to the nearest 15°)
         let f = drag.face0 + Math.atan2(-(py - sy(drag.pivot.y)), px - sx(drag.pivot.x)) / deg - drag.a0;
@@ -516,13 +529,13 @@ export function wirePointer() {
         e.preventDefault(); panKeys.add(e.key);
         return panView(mv[0] * PAN_STEP_PX, mv[1] * PAN_STEP_PX);
       }
-      const step = e.shiftKey ? 10 : (project.snap || 0.1), dx = mv[0] * step, dy = mv[1] * step;
-      if (group.length > 1) { e.preventDefault(); checkpoint(); moveEls(group, dx, dy); changed(false); return; }
+      const step = e.shiftKey ? 10 : (project.snap || 0.1), dx = mv[0] * step, dy = mv[1] * step, along = dx ? ['x'] : ['y'];
+      if (group.length > 1) { e.preventDefault(); checkpoint(); sweepsGiveWay(group, along); moveEls(group, dx, dy); changed(false); return; }
       const el = selected();
       if (!el) return;
       e.preventDefault();
       if (el.locked) return toast(el.name + ' is locked in place');
-      checkpoint();
+      checkpoint(); sweepsGiveWay([el], along);
       el.x = +(el.x + dx).toFixed(4); el.y = +(el.y + dy).toFixed(4);
       return changed();
     }

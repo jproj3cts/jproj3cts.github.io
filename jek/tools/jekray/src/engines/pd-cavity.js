@@ -1,5 +1,6 @@
 import { TEST_MODE } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
+import { STUDY, studyAnswer } from '../core/study.js';
 import { cdotc } from '../core/maths.js';
 import { C_MM } from '../core/modulators.js';
 import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
@@ -180,6 +181,9 @@ export function detectorFieldResult(el) {
   const key = J.key + '|' + el.length + cavLoadKey(), c = detFieldCache.get(el.id);
   if (c && c.key === key) return c.r;
   const now = () => { const r = detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })); detFieldCache.set(el.id, { key, r }); return r; };
+  // (a study's step: its own answer, never the last one's; the electronics and the network read it again)
+  if (STUDY.step) { const r = studyAnswer('det|' + el.id + '|' + key, () => { detFieldGen++; return detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })); },
+    () => hooks.fwRequest('detector', 'detector:' + el.id, { id: el.id }).then(o => { detFieldGen++; return o && o.key === key ? o.r : undefined; })); return r === undefined ? null : r; }
   if (TEST_MODE || !hooks.fieldWorker()) return now();
   // one at a time, as for the screens: while the bench keeps changing, the reading being
   // worked out is finished and shown (the last one meanwhile), then the next is asked for
@@ -223,6 +227,8 @@ export function faceFieldResult(el) {
   const key = faceKey(el, J), c = faceFieldCache.get(el.id);
   if (c && c.key === key) return c.r;
   const now = () => { const r = faceFieldLegs(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })); faceFieldCache.set(el.id, { key, r }); return r; };
+  if (STUDY.step) { const r = studyAnswer('face|' + el.id + '|' + key, () => { faceFieldGen++; return faceFieldLegs(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })); },
+    () => hooks.fwRequest('face', 'face:' + el.id, { id: el.id }).then(o => { faceFieldGen++; return o && o.key === key ? o.r : undefined; })); return r === undefined ? null : r; }
   if (TEST_MODE || !hooks.fieldWorker()) return now();
   if (!c || !c.asked) {
     faceFieldCache.set(el.id, { key: c ? c.key : null, r: c ? c.r : null, asked: key });

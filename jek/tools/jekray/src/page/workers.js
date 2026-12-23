@@ -17,6 +17,7 @@ import { diffCache } from '../engines/diffraction.js';
 import { statsCache } from '../engines/pd-cavity.js';
 import { binCache } from '../engines/screen-stats.js';
 import { workerShim } from '../worker/shim.js';
+import { STUDY } from '../core/study.js';
 import { stepCav } from '../engines/sweep-store.js';
 
 /* ==========================================================================
@@ -90,6 +91,8 @@ export function fwProject() { const d = serialize(); delete d.mods; d.saved = ''
    abandoned, and rejects if the worker failed (the caller then does it on the page) */
 export function fwRequest(kind, slot, args) {
   return new Promise((resolve, reject) => {
+    // (a study's own: what the page asks for of the bench on show neither replaces it nor stops it)
+    if (STUDY.step) slot = 'study|' + slot;
     const L = fwLane(slot);
     const job = { kind, slot, args: args || {}, proj: fwProject(), trace: lastTrace, resolve, reject };
     const k = L.queue.findIndex(j => j.slot === slot);

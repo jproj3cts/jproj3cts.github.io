@@ -17,7 +17,7 @@ A screen is a line across the bench, flat or curved, facing the light it records
 
 Each ray that lands is recorded with where it lands, its power, its direction, its optical path and its polarisation. From the rays the screen gives:
 
-- the spot's power, its centroid $$\bar y$$ and its RMS radius about the centroid, weighted by power:
+- the spot's power, its centroid $$\bar y$$ and its RMS radius about the centroid, weighted by power (the Readout also gives the centroid's place on the bench, X and Y, as the distance along the screen runs down the bench on a screen facing back along x):
 
   $$
   \sigma_y = \sqrt{\frac{\sum_k P_k\,(y_k - \bar y)^2}{\sum_k P_k}};
@@ -46,7 +46,7 @@ Light from separate lasers counts for each one's power: the map and figures are 
 
 Near a steep focus the vector focal field is used (**Vector focus**: auto, on or off), so a screen at the focus of a high-NA objective shows the field along the axis too (see [Free-space optics: steep foci](/jek/docs/jekray/free-space/#steep-foci)).
 
-The map is placed where the light lands on the face, above or below its centre too, and on a screen tipped or rolled out of the plane it is the pattern on the face itself, stretched up it where the light meets it at a slope.
+The map is placed where the light lands on the face, above or below its centre too, and on a screen tipped or rolled out of the plane it is the pattern on the face itself, stretched up it where the light meets it at a slope. When the light covers less than a quarter of the face across, the map opens framed on the light, and keeps to it until the view is changed. **Whole face** shows all of the face, and **Reset** goes back to the light.
 
 **Phase** shows the phase of the field across the screen, from −π to π as hue, its brightness the field's amplitude. It is taken along the polarisation of the brightest point, whose phase is zero there. A beam meeting the screen at an angle shows tilt fringes, a diverging or converging one rings of its curvature, and a vortex turns once round its dark core for each unit of its charge. With several lasers, only the strongest one's light has a phase.
 

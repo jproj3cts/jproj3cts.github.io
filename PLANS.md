@@ -56,6 +56,9 @@ How to keep it:
 
 ## Known problems
 
+- **The gallery check cannot fail in the suites' own runs**: "The examples gallery lists every example file" reads the
+  demos folder's listing, which `test/run.mjs`'s server does not give. Served by one that does, it names
+  `whole-experiment`, which has no card in the gallery (nor a picture). Either give it a card or say in the check why not.
 - **Gaussian mode's fibre coupling efficiency behind an aperture**: the light "arriving" is counted before the cut, so
   a fibre behind an iris reads, for example, 54% where the diffracted field reads 75% of what actually arrives. The
   power into the fibre agrees; only the percentage is off.

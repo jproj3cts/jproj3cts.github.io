@@ -6368,6 +6368,20 @@ const TESTS = [
       return [b, Object.assign({}, b, { light: { rays: true, envelope: false, field: false } })].reduce((n, x) => { J.load(x); const r = J.shareRoundTrip(), d = JSON.parse(r.after); return n + (r.same && d.boxes.length === 1 && d.light.rays === !!x.light.rays && d.fibres[0].ftype === 'pm' ? 1 : 0); }, 0);
     },
   },
+  {
+    name: 'A shared bench with a sweep has a Play button in its bar; one without has none to see',
+    why: 'a link to a swept lens opened over a bench: Play in the bar plays it and reads Pause, and stops it again (1); a link to a bench with no sweep shows no Play (1)',
+    want: 2, tol: 0, unit: ' of 2',
+    run: async J => {
+      const D = document.getElementById('rig').contentDocument, W = ms => new Promise(r => setTimeout(r, ms));
+      const b = sw => bench('Shared', [src({}), { type: 'lens', name: 'Sw', x: 0, y: 0, angle: 0, ...(sw ? { sweeps: { x: { min: -5, max: 5, freq: 0.5 } } } : {}) }]);
+      const at = async sw => { J.load(b(sw)); await J.openShareHash(await J.shareHash()); return [...D.querySelectorAll('#sharedBar button')].find(x => /Play|Pause/.test(x.textContent)); };
+      const no = await at(false), none = !!no && no.hidden, p = await at(true), here = !!p && !p.hidden && /Play/.test(p.textContent);
+      if (p) p.click(); const on = !!p && /Pause/.test(p.textContent); if (p) p.click(); const off = !!p && /Play/.test(p.textContent);
+      const bar = D.getElementById('sharedBar'); if (bar) bar.remove();
+      return (here && on && off ? 1 : 0) + (none ? 1 : 0);
+    },
+  },
   { group: 'Short pulses' },
   {
     name: 'N-BK7 adds its group-delay dispersion',

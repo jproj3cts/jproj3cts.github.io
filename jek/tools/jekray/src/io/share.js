@@ -220,11 +220,17 @@ export async function openShareHash(h) {
 export function embedMode() {
   document.body.classList.add('rt-embed');
   if (LOCKED) document.body.classList.add('rt-locked');
-  const full = location.pathname + location.hash;
-  const play = h('button', { type: 'button', hidden: true, onclick: () => { if (playing.size) pauseAll(); else playAll(); } }, '\u25b6 Play');
+  const full = location.pathname + location.hash, play = playButton();
   document.getElementById('stage').append(h('div', { class: 'rt-embedbar' }, play,
     h('a', { href: full, target: '_blank', rel: 'noopener' }, 'Open in JEKray \u2197')));
-  setInterval(() => { play.hidden = !allSweeps().length; play.textContent = playing.size ? '\u275a\u275a Pause' : '\u25b6 Play'; }, 400);
+}
+/* Play and Pause for all the bench's sweeps, out of sight while it has none: in the embed's bar and a shared bench's */
+function playButton(cls = '') {
+  const b = h('button', { class: cls, type: 'button', title: 'Play or pause the sweeps on this bench', onclick: () => { if (playing.size) pauseAll(); else playAll(); show(); } });
+  const show = () => { b.hidden = !allSweeps().length; b.textContent = playing.size ? '\u275a\u275a Pause' : '\u25b6 Play'; };
+  show();
+  const t = setInterval(() => { if (b.isConnected) show(); else clearInterval(t); }, 400);
+  return b;
 }
 /* A shared bench opened over the user's own: keep it (and change it as they like), save a copy, or go
    straight back to their work. Their work is kept under Open \u25be Earlier versions either way. */
@@ -232,7 +238,7 @@ function sharedBar() {
   const old = document.getElementById('sharedBar');
   if (old) old.remove();
   const mark = history.length, bar = h('div', { class: 'rt-sharedbar', id: 'sharedBar', role: 'status' },
-    h('span', null, h('b', null, 'A shared bench.'), ' Change it as you like; your own work is kept.'),
+    h('span', null, h('b', null, 'A shared bench.'), ' Change it as you like; your own work is kept.'), playButton('rt-btn'),
     h('button', { class: 'rt-btn', type: 'button', onclick: () => { bar.remove(); if (history.length >= mark) { while (history.length > mark) undo(); undo(); toast('Back to your work'); } } }, 'Back to my work'),
     h('button', { class: 'rt-btn', type: 'button', onclick: () => { bar.remove(); saveSharedCopy(); } }, 'Save a copy'),
     h('button', { class: 'rt-btn primary', type: 'button', onclick: () => bar.remove() }, 'Keep this bench'));

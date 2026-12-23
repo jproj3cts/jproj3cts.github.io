@@ -104,6 +104,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, A3N, B5E, C8D, J5S, E11D.
 - Seen again: 23 Dec 2026, E3E 2 (the pop-up after the second part).
 - Seen again: 23 Dec 2026, met by people after the fix: E10E, E12D, F9E, F10S still met the card unasked, over a playing sweep or the bench. The title now reads "Save this bench as a file?".
+- Seen again: 23 Dec 2026, H2D 2, B6D 2.
 
 ## US-9: Welcome card offers a free account to someone signed in
 - Status: fixed in 4ff4633c
@@ -232,6 +233,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, A2N, B1N, H1S, H4S
 - Seen again: 23 Dec 2026, B5E.
 - Seen again: 23 Dec 2026, met by people after the first fixes: E3E 1, dragging a group icon now opens its list, but a second drag is still needed.
+- Seen again: 23 Dec 2026, H2D 1; a second drag still needed.
 
 ## US-19: Bench's name disappears from the bar after the first change
 - Status: fixed in 321a78d9
@@ -286,6 +288,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, D2S, D5S, D7S
 - Seen again: 23 Dec 2026, H5N (on reload)
 - Seen again: 23 Dec 2026, A3N, D3E, D6E.
+- Seen again: 23 Dec 2026, H2D 3, B7S 7; the reload warning still shows although the bench is autosaved and came back; both could not tell whether work was safe.
 
 ## US-24: A part's panel hides the part just selected
 - Status: fixed in 4a45457e (the view moves only when the panel would cover the part)
@@ -667,6 +670,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, J1N's bench in the diffracted field: 1.129 µm behind any iris
 - Seen again: 23 Dec 2026, G3E: the panel’s line and the Diffraction tab give two sizes
 - Seen again: 23 Dec 2026, met by people after the first fixes: G3E 2, 3; E5E 5; G4D. The screen now says "from the Gaussian beams", and all three still looked for one answer or did not expect the headline to ignore a mask (91.79% against 3.7%). G3E detector 0.36774 mW (field) beside screen 0.4212 mW with its own model named. The export says nothing (entry above).
+- Seen again: 23 Dec 2026, C7E account.
 
 ## US-55: "Full width" in Gaussian light is the width of the calculation's window
 - Status: the count is fixed in cf72b0cf ("Beams arriving", and in the docs' Screen page). The width is open: the owner's choice, see Proposed
@@ -684,6 +688,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, C4E, D2S
 - Seen again: 23 Dec 2026, A2N, B1N. B1N worked out that it is 16 × RMS
 - Seen again: 23 Dec 2026, B5E, D3E.
+- Seen again: 23 Dec 2026, B7S 1; "Full width 16 mm" under a 4 mm beam, on the slide the tester was making.
 
 ## US-56: The Bench panel gives the first source's figures on every tab, an empty one included
 - Status: fixed in fec766b2 and 622efd50
@@ -1061,6 +1066,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: hide or fade it from the drag's start.
 - Seen again: 23 Dec 2026, D3E, J5S.
 - Seen again: 23 Dec 2026, E7E 1.
+- Seen again: 23 Dec 2026, B6D 1; fixed for after a drop, the window still covers the left of the bench while open.
 
 ## US-90: Waist radius, Beam width and Divergence change one another without a word
 - Status: by design; the wording or the choice is the owner’s
@@ -1706,6 +1712,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: "2D field on N x N points", and the bench redrawn.
 - Reproduce: as above.
 - Proposed: add `popModel` to `popKeyOf`'s settings.
+- Seen again: 23 Dec 2026, C7E 5 (the 45 s of the old note), 6; fixed on the current build.
 
 ## US-151: Opening the Optics designer on a lens, only to look, changes the bench
 - Status: fixed in 677f5625
@@ -1988,6 +1995,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: names and dimensions clear of the bodies.
 - Reproduce: 
 - Proposed: the body outline fix; then check the dimension line's offset.
+- Seen again: 23 Dec 2026, B7S 8; Journal figure puts a name over mirror M2.
 
 ## US-179: Removing a paused sweep's row leaves the swept value and takes away the way back
 - Status: fixed on `qa-campaign` (on `main` until that is merged)
@@ -2168,6 +2176,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 
 - Reproduce: 
 - Proposed: one line each.
+- Seen again: 23 Dec 2026, B7S result, degree of polarisation 1.983e-14%.
 
 ## US-197: Forking a cloud bench fails with "jsonBody is not defined", and nobody is told who else is editing
 - Status: fixed on `qa-campaign` (on `main` until that is merged)
@@ -2177,6 +2186,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - What happens: `jsonBody` is called and nothing declares it. Fork says "Could not fork: jsonBody is not defined". The editing lease's renewal, each minute, fails without a word: no lease is taken, no "… is editing this bench", and a bench saved from another tab is not followed.
 - Expected: the fork is made; the lease is held and renewed.
 - Fix: the helper is there again. Every tool's build now refuses a name that nothing declares (`undefinedNames` in `jekray/build.mjs`): with the helper out, the build stops on this line; it found no other in the five tools.
+- Seen again: 23 Dec 2026, H3S 6 (fixed on the current build).
 
 ## US-198: At steep angles a prism, a grating and a tilted corner cube differ between Gaussian beams and Rays
 - Status: open
@@ -2187,3 +2197,303 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the same share in both, to the hundredth or so that US-149's outline gives.
 - Reproduce: a wide Gaussian beam onto the part, the power on a screen behind it, in Gaussian beams and in Rays.
 - Proposed: each has a cause of its own; one at a time, as US-149 was.
+
+## US-199: Two tabs of one browser on a cloud bench: the stale tab saves over the other, and the overwritten work is nowhere
+- Status: open
+- Kind: bug, high
+- Area: jek/tools/jekray/src/io/cloud.js:170-210 (cloudPush conflict path, sentRead/sentWas); jek-api/src/benches.js:353-400 (save)
+- Found: visits H6D 3, 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: tab B moves the lens to X=-20 and saves (head 2). Tab A, stale, File > Save to cloud: head 3 has lens 0, B's edit gone, toast "Saved to the cloud, and kept in its history"; the history lists version 1 only. With A dirty and B saving -15, A's autosave makes head 5 with lens 0 and no message at all. PUT log: 409 then 200 each time. jek-cloud-sent is shared by the tabs, so A takes B's save for "this browser's own save whose answer never came" and writes over it, with no checkpoint.
+- Expected: a warning or a choice before one writes over the other; the overwritten version kept.
+- Reproduce: one cloud bench in two tabs; change and save in B; change anything in A and wait 30 s.
+- Proposed: keep the "what I sent" mark per tab (sessionStorage or memory, plus the closing save's case), and have the server keep the replaced head whenever a save follows a 409.
+
+## US-200: A clash between two browsers: "it is in this bench's history" is false, and "Open that version" says "No such version."
+- Status: open
+- Kind: bug, high
+- Area: jek-api/src/benches.js:397 (a version is cut only for the new content, on checkpoint, label or every 10 minutes); jek/tools/jekray/src/io/cloud.js:200-210
+- Found: visits none directly (the lead's reading of H6D 3, 4; confirmed), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: same account in two separate browsers. The second save says "Saved over a version from another tab or device (it is in this bench's history)". History holds versions 3 and 1; version 2, the one overwritten, is not there, and GET versions/2 is 404. JEKsuite's list is not stale. The same API behaviour sits under the conflict dialog's "Keep mine" and Take over's "their last save stays in its history", and under Keep mine in JEKion, JEKfilm and JEKcad (by code, not run).
+- Expected: the version written over is in the history.
+- Reproduce: two browsers, one bench, save in one, then in the other within 10 minutes.
+- Proposed: in save(), cut the current head as a version before replacing it when the client says it is saving over another's (a flag with the retry, or whenever If-Match was refused just before). The API needs the owner's deploy.
+
+## US-201: The editing lease warns and follows only a tab with nothing unsaved
+- Status: open
+- Kind: bug, high
+- Area: jek/tools/jekray/src/io/cloud.js:53-97 (the lease is per user, not per tab)
+- Found: visits H6D 3, 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: a clean tab follows the other's save within the minute (51 s measured): "Sam Visitor saved a newer version of this bench: it is shown now.", and its earlier content is kept in that browser's Earlier versions. A tab with unsaved changes gets no warning (the same user holds the lease, so "held" stays true); its 30 s autosave then overwrites, as in the first entry.
+- Expected: a tab with unsaved changes is told that the cloud has moved on, before it writes.
+- Reproduce: as the first entry.
+- Proposed: compare the lease reply's version with this tab's own; if newer and this tab is dirty, hold the autosave and offer the choice.
+
+## US-202: A bench forked or renamed in JEKsuite opens under the old name, and the next autosave renames it back
+- Status: open
+- Kind: bug, high
+- Area: jek/tools/jekray/src/io/cloud.js:359 (cloudOpen takes the name from the content) and :184 (cloudPush sends project.name); jek-api/src/benches.js:404 (patch) and :544 (fork) leave content.name alone
+- Found: visits H3S 7, 8, 9, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: File > Fork now works (title "SV fork from File"), though the fork's content keeps the old name until its first autosave. Fork from JEKsuite's history page, then Open: the right bench opens (the link is the fork's) but the title reads "SV HeNe fold"; after one edit the fork is renamed to "SV HeNe fold", two tiles alike. A JEKsuite rename is undone the same way. H3S 7 ("still the original") is this, not the wrong bench. Originals were not changed.
+- Expected: the title and the name are the fork's (or the new one).
+- Reproduce: History > Fork > Open on the fork row; change the lens; wait; look at My benches.
+- Proposed: cloudOpen and the follow set project.name from the bench's name (meta), in every app.
+
+## US-203: Earlier versions holds nothing of new work for five minutes, and after an idle spell keeps the spoiled state
+- Status: open
+- Kind: bug, high
+- Area: jek/tools/jekray/src/io/autosave.js:18-26, 58 (keepSnapshot after the change, throttled by SNAP_EVERY)
+- Found: visits H2D 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: New bench and build: the list holds only the example ("Before New", "Autosave"); no copy of the new bench for 5 minutes and none on reload or close. After 6 idle minutes (clock moved), deleting the lens makes an "Autosave" copy of the bench without the lens; the good state is in no copy.
+- Expected: the state a person would want back, the one before the change, is in the list.
+- Reproduce: build three parts within 5 minutes and look; or wait 6 minutes, delete a part, look.
+- Proposed: snapshot the state before the first change after the interval, and on pagehide.
+
+## US-204: Two tabs signed out share one autosave, and the last to write wins
+- Status: open
+- Kind: bug, high
+- Area: jek/tools/jekray/src/io/autosave.js:52-58
+- Found: visits none (found while checking H2D), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: tab 1 moved the source to X=-90, tab 2 later to -60; both closed and reopened: -60. Tab 1's bench was not in Earlier versions. No word.
+- Expected: both can be had back, or a warning that another tab is editing.
+- Reproduce: two tabs of jekray.html, change one then the other, close both, open.
+- Proposed: before writing over an autosave another tab wrote, keep it in Earlier versions. The owner may want per-tab sessions instead.
+
+## US-205: Earlier versions rows cannot be told apart
+- Status: open
+- Kind: usability, medium
+- Area: jek/tools/jekray/src/ui/news.js ~250-280
+- Found: visits H2D 5, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: a row is day and minute, name, part count and reason; no seconds, picture or what changed, so two copies from one minute read alike. (By code and my own list; the identical pair was not remade.)
+- Expected: rows that differ when the benches do.
+- Reproduce: open an earlier version twice within a minute.
+- Proposed: a small picture or a line of what differs.
+
+## US-206: The Save button downloads a file although the person is signed in
+- Status: open
+- Kind: usability, medium
+- Area: jek/tools/jekray/src/ui/actions.js:571 (saveFile)
+- Found: visits H3S 1, H6D 1, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: the bar's Save downloads "Untitled bench.jekray"; the toast says "Saved ...". Both testers expected the cloud.
+- Expected: signed in, the button saves to the cloud, or says which of the two it did.
+- Reproduce: sign in, press Save.
+- Proposed: the owner's choice (what the bar's button is). At least the toast should say "Downloaded".
+
+## US-207: Cloud history is hard to find, and "Saved to the cloud" does not say that most saves are not kept
+- Status: open
+- Kind: usability, low
+- Area: jek/tools/jekray/src File menu; jek/tools/jeksuite history page
+- Found: visits H3S 2, 3, 5, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: the cloud history is only in a JEKsuite tile's menu; File > Open recent > Earlier versions is this browser's copies. The head reads "Version 3" over a list of one.
+- Expected: a way from the open bench to its history.
+- Reproduce: save twice within 10 minutes, open History.
+- Proposed: "History of this bench" in File; name the gap in the list.
+
+## US-208: Restoring a cloud version keeps the old thumbnail
+- Status: open
+- Kind: bug, low
+- Area: jek-api/src/benches.js:507 (restore's UPDATE leaves thumb_key)
+- Found: visits H3S 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: through the API, the thumbnail's key is the same before and after restore; the picture stays that of the replaced state until the app next saves one.
+- Expected: the restored state's picture, or none.
+- Reproduce: save a picture, restore version 1, list the bench.
+- Proposed: clear or copy the thumbnail on restore (needs a deploy).
+
+## US-209: Undo after changing Light (or Fade, ray look) is an empty step
+- Status: open
+- Kind: bug, medium
+- Area: jek/tools/jekray/src/ui/panel-cavity.js:442 (checkpoint before setLightMode); ui/tabs.js snapshot() keeps light only in whole-bench steps
+- Found: visits C9D 2, 4, 6, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: Undo after Gaussian > Rays changes nothing (the menu says bare "Undo"); the second press moves the lens. After six switches three presses change nothing. Undo while a sweep renders stops the sweep and leaves Light as it was. Fade and ray-look ticks: same by code, not run.
+- Expected: Undo restores the light, or these make no step.
+- Reproduce: move a lens, change Light, press Undo.
+- Proposed: put light in the step, or drop the checkpoint. Owner's choice which.
+
+## US-210: In Rays the overview map shows no light
+- Status: open
+- Kind: bug, low
+- Area: jek/tools/jekray/src/ui/actions.js:331 (the minimap skips fan beams)
+- Found: visits C9D 1, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: the map draws the red path in Gaussian beams and only the parts in Rays.
+- Expected: light in both.
+- Reproduce: Settings > Light > Rays.
+- Proposed: draw the rays, thinned.
+
+## US-211: A greyed Diffraction tab stays open and empty after switching to Rays
+- Status: open
+- Kind: bug, low
+- Area: likely the screen's readout tabs (ui/panels.js)
+- Found: visits C9D 5, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: the tab is greyed but selected, with a hole for the map, its MTF, focus and export controls, and a line about a readout the tab does not have.
+- Expected: the panel falls back to the first tab.
+- Reproduce: open a screen's Diffraction tab in the diffracted field, choose Rays.
+- Proposed: leave a disabled tab when it is disabled.
+
+## US-212: Switching to Rays while a sweep plays leaves the Gaussian rows with dashes
+- Status: open
+- Kind: bug, low
+- Area: likely the Bench panel's readouts not rebuilt during playback (ui/panels.js)
+- Found: visits C9D 3, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: "Beams from sources —, Beam segments —" stay above "Rays from sources 169, Ray segments drawn 1352".
+- Expected: the rays rows only, as when stopped.
+- Reproduce: sweep a lens's X, play, Settings > Light > Rays.
+- Proposed: rebuild the rows when the light changes.
+
+## US-213: Undo changes a tab that is not on show, says nothing, and leaves the panel of a part on another tab
+- Status: open
+- Kind: usability, medium
+- Area: jek/tools/jekray/src/ui/tabs.js:156 (restore) and :266 (undo)
+- Found: visits B6D 6, 8, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: delete a lens on Focusing, go to Folding, Undo: the lens returns on Focusing, the view stays, no message. After moving a mirror with "On tab" and Undo, the view stays on Folding while the mirror is back on Focusing and its panel stays open and editable.
+- Expected: Undo goes to where the change is, or says so; a panel of a part not on show closes.
+- Reproduce: as above.
+- Proposed: switch to the changed tab, or name it in a toast. Owner's choice.
+
+## US-214: Opening a part's panel pans the view, and it stays panned
+- Status: open
+- Kind: usability, low
+- Area: likely ui/panel.js opening (the stage keeps the selected part clear of the panel)
+- Found: visits B6D 5, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: selecting the screen pans the view from cx 0 to -41.2; closing the panel or switching tabs and back does not return it, and the screen at the other end can sit half off the edge.
+- Expected: the view returns when the panel closes.
+- Reproduce: select a part at the right, close the panel.
+- Proposed: undo the automatic pan on close if the person has not panned since.
+
+## US-215: A bench's tab has no right-click menu
+- Status: open
+- Kind: usability, low
+- Area: jek/tools/jekray/src/ui/tabs.js
+- Found: visits B6D 3, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: the browser's page menu; renaming is by double-click only. B6D's account also says nothing tells that Undo brings back a closed tab (it does).
+- Expected: Rename, Close.
+- Reproduce: right-click a tab.
+- Proposed: a small menu.
+
+## US-216: Draw > Text near the right edge scrolls the bench sideways
+- Status: open
+- Kind: bug, medium
+- Area: jek/tools/jekray/src/ui/drawings.js:615 (box.focus() without preventScroll)
+- Found: visits B7S 6, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: at 1280 x 720, click (975, 560) with Text: #stage scrollLeft becomes 93 and the Add button is cut off; back to 0 on Escape.
+- Expected: the bench stays put.
+- Reproduce: as above.
+- Proposed: focus({ preventScroll: true }) and place the box clear of the panel.
+
+## US-217: Fit view leaves the top part under the parts rail
+- Status: open
+- Kind: bug, low
+- Area: jek/tools/jekray/src/ui/actions.js:519 (looks for #partsRail; the rail's id is "rail", and the top margin is a fixed 40 px)
+- Found: visits B7S 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: with a tall bench and a part panel open (two-row rail, its bottom 74 px down the stage) a mirror at the top is half under the rail.
+- Expected: all parts clear of the rail.
+- Reproduce: 1280 x 720, parts at y +/- 55, select one, Fit.
+- Proposed: measure #rail.
+
+## US-218: An opaque object that stops a Gaussian beam reads "Stops light: none meets it"
+- Status: open
+- Kind: bug, medium
+- Area: jek/tools/jekray/src/ui/readouts.js:310 (counts rays ending on it only, not the beam's shadow)
+- Found: visits B8E 2, 3, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: block 30 x 20 x 10 mm in the 633 nm beam, Gaussian beams or diffracted field: nothing passes, and its readout says it meets none. In Rays it says "yes".
+- Expected: "yes" in all three.
+- Reproduce: import a block, set it in the beam, select it.
+- Proposed: count the shadow as meeting it.
+
+## US-219: In Gaussian and field light an opaque block cuts at its middle plane, so a screen inside the solid reads all the power
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, medium
+- Area: jek/tools/jekray/src/engines/trace.js:1748
+- Found: visits B8E 2, 3, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: faces at X=-38 and -8, screen at X=-30: "Beams arriving 2", 1 mW, 100%; the beam is drawn to X=-23. Rays stop at X=-38 and the screen gets nothing. Nothing on screen says the two differ.
+- Expected: 0 inside an opaque solid.
+- Reproduce: as above.
+- Proposed: cut at the first face met (or along the depth). The modelling rule makes this the owner's physics choice.
+
+## US-220: MTF at 50 lp/mm is the last point of the curve for a Gaussian source clipped by an aperture (C7E 1, 2, 4)
+- Status: open
+- Kind: bug, high
+- Area: jek/tools/jekray/src/engines/diffraction.js:620, 717 (no NA for a Gaussian beam, so fmax = 1.2 / w) and :944-951 (past fmax returns the last value)
+- Found: visits C7E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: 633 nm, 2 mm waist, 1 mm stop, f=200. Cutoff D/(lambda f) = 7.9 lp/mm, so MTF(50) = 0. Read on the current build: 0.391 (Normal), 0.592 (Fine), 0.575 (Custom 1024), 0.281 (2D 256), 0.565 (2D 1024). "Drops to 0.5 at" reads 3.275, 2.631, 2.755, 3.268, 2.802 lp/mm; uniform circular pupil theory 0.404 x 7.9 = 3.2.
+- Expected: 0, or "beyond the curve"; 3.2 at every accuracy.
+- Reproduce: that bench, diffracted field, Screen > Diffraction.
+- Proposed: not one of US-147 to 150, 173, 174, and still there with them. Take the cutoff from the clipping aperture, and never extrapolate with the last value.
+
+## US-221: Strehl ratio 1.11 in the 2D field at 1024 points (C7E 5)
+- Status: open
+- Kind: bug, high
+- Area: likely engines/diffraction.js (peak calibration against the ideal); cause not run down
+- Found: visits C7E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: the bench above, Always 2D, Custom Fine with 1024: Strehl 1.110. Round field 0.982 to 0.985, 2D at 256 points 0.980. Width at half maximum 131.1 um in all.
+- Expected: at most 1, about 0.98.
+- Reproduce: as above.
+- Proposed: not US-148 (that fix is in this build) and not the others listed; test Strehl <= 1 for a clipped beam in 2D.
+
+## US-222: "Beam radius w" of a clipped beam depends on the accuracy setting (C7E 3)
+- Status: open
+- Kind: bug, medium
+- Area: likely engines/diffraction.js (second moment over the whole window, which grows with the grid)
+- Found: visits C7E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: 299.8 um (Normal), 456.1 (Fine), 435.5 (Custom 1024), 251.3 (2D 256), about 428 (2D 1024); the width at half maximum holds at 131.1 um.
+- Expected: one figure, or a word that an Airy pattern's second-moment radius has no limit and depends on the window.
+- Reproduce: as above, change Accuracy.
+- Proposed: same root as the MTF entry (no aperture known for a Gaussian source); not one of the faults being fixed.
+
+## US-223: The graphics card choice for the field cannot be found signed out (C7E 7)
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, low
+- Area: ui/exp-window.js; the feature's description
+- Found: visits C7E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: nothing in Settings or search; the description names "Settings > Field rendering", which is there only once experimental features are on. "A missing card is said plainly" was not tested (no account on the visit, no card here).
+- Expected: -
+- Reproduce: signed out, Settings > Experimental features.
+- Proposed: none needed beyond wording ("appears in Settings once turned on").
+
+## US-224: The Cavity card of a prism with s light can say "working it out..." for ever
+- Status: open
+- Kind: bug, medium
+- Area: jek/tools/jekray/src/ui/panel-cavity.js:49 (a cavity the worker solved nothing for is kept as null) and :149 (the card shows that as still working)
+- Found: visits A1S 2, 3, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: dispersing prism example, More wavelengths "405, 450, 486, 530, 610, 656, 700", State s: a ring "Prism x3" (round trip keeps 2.7%); "Steady state: working it out..." still at 45 s, nothing running. With the example's own two lines it solves within 20 s. On the current build.
+- Expected: a result, or "nothing to solve".
+- Reproduce: as above.
+- Proposed: say so when the answer is empty, and find why it is empty with these lines (not run down). The ring itself is a real closed path (R about 0.3 three times), not US-147's false one; whether it merits a tab, its axis 4.7 mm from the beam, is the owner's choice.
+
+## US-225: "Or a set" still reads "F and C lines" after other wavelengths are typed
+- Status: open
+- Kind: bug, low
+- Area: jek/tools/jekray/src/ui/parts/source.js:67 (the panel is not rebuilt after More wavelengths)
+- Found: visits A1S 1, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: after typing four lines and Enter the box still reads "F and C lines"; it reads "Typed" once the part is selected again.
+- Expected: "Typed" at once.
+- Reproduce: a source with F and C lines, type other wavelengths.
+- Proposed: redraw the row on change.
+
+## US-226: A damaged object file's message goes after a few seconds and names no file
+- Status: open
+- Kind: usability, low
+- Area: STL import (io/cloud-files.js, parts/stl.js)
+- Found: visits B8E 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: "This is not an STL file: its triangle count does not match its length.", gone within 8 s.
+- Expected: the file's name in it.
+- Reproduce: import a 19 byte .stl.
+- Proposed: add the name.
+
+## US-227: An imported object's height shows only as a small "down 70 mm"
+- Status: open
+- Kind: usability, low
+- Area: 2D label of a part off the beam height (ui/render.js)
+- Found: visits B8E 1, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: the block arrives at Z=5 with an arrow and "70 mm" under its name; the tester had to guess. Read from the screen, not judged further.
+- Expected: words such as "70 mm below the beam".
+- Reproduce: import an object.
+- Proposed: a tooltip or longer label.
+
+## US-228: Colour and name position are not in a part's right-click menu, and a name moves only in Draw
+- Status: open
+- Kind: usability, low
+- Area: ui/actions.js context menu
+- Found: visits B7S 2, 3, 5, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
+- What happens: dragging a name moves the part; the hint is only in Draw's pop-up. One tester; not run again beyond reading the screens.
+- Expected: menu items for both.
+- Reproduce: right-click a part.
+- Proposed: two menu items.

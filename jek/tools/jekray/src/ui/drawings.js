@@ -7,7 +7,7 @@ import { onTab } from '../state/tabs.js';
 import { frame, toLocal, toWorld, toWorldDir } from '../core/mask.js';
 import { exporting } from '../engines/trace.js';
 import {
-  benchLight, canvas, ctx, getCss, halfSize, pathLocal, requestRender, selFibreId, selInk, selection,
+  W, benchLight, canvas, ctx, getCss, halfSize, pathLocal, requestRender, selFibreId, selInk, selection,
   setSelFibreId, stage, sx, sy, wx, wy
 } from './render.js';
 import { drag, hitTest, inPolygon, setDrag, snapVal } from './pointer.js';
@@ -444,6 +444,7 @@ function shapeBox(d, e) {
 }
 /* what a tool shows as it works: the shape being dragged out, the pen's path so far, the node tool's grips */
 export function drawToolOverlay() {
+  if (textEdit && !exporting) placeTextEdit();             // (the bench moved, or narrowed by a panel opening: the box with it)
   ctx.save();
   const ink = getCss('--jek-cyan');
   if (drag && drag.mode === 'drawshape' && drag.cur) {
@@ -612,7 +613,7 @@ export function editText(el, kind, fresh) {
   });
   box.addEventListener('blur', () => { if (textEdit && textEdit.box === box) closeTextEdit(); });
   requestRender();
-  setTimeout(() => { box.focus(); if (!fresh) box.select(); }, 0);
+  setTimeout(() => { box.focus({ preventScroll: true }); if (!fresh) box.select(); }, 0);
 }
 /* whether words in this box's colour want a dark box behind them: its relative luminance over the one that reads as well on black as on white */
 function paleWords(b) {
@@ -637,8 +638,10 @@ function placeTextEdit() {
     b.style.font = '600 ' + fs + 'px ' + getCss('--jek-sans'); b.style.color = '';
   }
   const lines = b.value.split('\n'), longest = Math.max(4, ...lines.map(l => l.length));
-  b.style.left = Math.round(x - 4) + 'px'; b.style.top = Math.round(y - 3) + 'px';
-  b.style.width = Math.round(longest * fs * 0.62 + 24) + 'px';
+  // (moved in from the bench's right edge, where the panel begins, by as much as it runs past it)
+  const wide = Math.round(longest * fs * 0.62 + 24);
+  b.style.left = Math.round(Math.max(0, Math.min(x - 4, W - wide - 14))) + 'px'; b.style.top = Math.round(y - 3) + 'px';
+  b.style.width = wide + 'px';
   if (T.kind === 'text') b.style.height = Math.round(lines.length * fs * 1.3 + 10) + 'px';
 }
 function closeTextEdit() {

@@ -18679,6 +18679,22 @@ const TESTS = [
       } finally { J.sweepPause('L', 'x'); if (opened) tab.click(); }
     },
   },
+  {
+    name: 'A note begun near the bench\u2019s right edge is typed inside it, and the bench stays put',
+    why: 'focusing the box scrolled the stage 93 px sideways, and the Add button with it',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: -20, y: 0, angle: 180, length: 25 }] }); J.select(null); await frames();
+      const cv = D.getElementById('bench'), st = D.getElementById('stage'), r = cv.getBoundingClientRect(), at = { clientX: r.right - 12, clientY: r.top + r.height / 2, bubbles: true, cancelable: true };
+      cv.dispatchEvent(new W.MouseEvent('contextmenu', { ...at, button: 2 })); await frames(3);
+      [...D.querySelectorAll('#ctxMenu button')].find(b => /^Add a note here/.test(b.textContent)).click(); await new Promise(q => setTimeout(q, 80)); await frames(3);
+      const box = D.querySelector('.rt-textedit'), b = box.getBoundingClientRect(), s = st.getBoundingClientRect(), ok = st.scrollLeft === 0 && b.right <= s.right + 0.5 && b.left >= s.left && D.activeElement === box;
+      if (!ok) console.log('note at the edge', st.scrollLeft, b.left, b.right, s.left, s.right, box.style.cssText);
+      box.blur(); st.scrollLeft = 0; await frames(3);
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

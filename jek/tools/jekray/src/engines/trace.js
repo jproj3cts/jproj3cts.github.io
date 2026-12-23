@@ -1,3 +1,4 @@
+import { beamAxes } from './phase-screen.js';
 import { bxDue, bxHoles, bxLightKey, bxWallMargin, bxWallParts, setBxDue } from '../core/boxes.js';
 import { detHoused, detHousingParts } from '../core/det-housing.js';
 import { isHoused, rotatorHousingParts } from '../core/rotator-housing.js';
@@ -1036,6 +1037,29 @@ function normal3(s, y, h) {
   }
   const l = Math.hypot(nx, ny, nz);
   return [nx / l, ny / l, nz / l];
+}
+/* How a face curves where a ray meets it, whichever way it stands: two directions along it there (T) and its curvature
+   between them (S), from how its normal turns a hair to either side */
+function faceShape(s, px, py, h, N) {
+  const l = Math.hypot(N[0], N[1]), T1 = [-N[1] / l, N[0] / l, 0], T2 = [N[1] * T1[2] - N[2] * T1[1], N[2] * T1[0] - N[0] * T1[2], N[0] * T1[1] - N[1] * T1[0]];
+  const e = 1e-3 * Math.max(1e-2, Math.min(s.semi || 1, 1));
+  const turn = T => { const [wx, wy] = toWorldDir(s.f, T[0], T[1]), a = hitNormal(s, px + e * wx, py + e * wy, h + e * T[2]), b = hitNormal(s, px - e * wx, py - e * wy, h - e * T[2]); return a.map((v, i) => (b[i] - v) / (2 * e)); };
+  const D1 = turn(T1), D2 = turn(T2), m = (vdot3(T1, D2) + vdot3(T2, D1)) / 2;
+  return { T: [T1, T2], S: [vdot3(T1, D1), m, m, vdot3(T2, D2)] };
+}
+/* A face's ray matrix across a beam that meets it out of the bench plane: [A, C, D] along the beam's own axis in the plane
+   (beamAxes). The wave's curvature is matched along the face: what the face adds is g times its curvature, less a
+   diffractive face's power, seen along the beam before it (d1) and after it (d2). In the plane this is the tangential
+   matrix; a mirror tipped back has its sagittal one here */
+function abcd3(F, d1, d2, g, Pd, n1, n2) {
+  const [T1, T2] = F.T, across = d => { const l = Math.hypot(...d), [x, y] = beamAxes(d.map(v => v / l)); return [vdot3(x, T1), vdot3(x, T2), vdot3(y, T1), vdot3(y, T2)]; };
+  const P = across(d1), Q = across(d2), dp = P[0] * P[3] - P[1] * P[2], dq = Q[0] * Q[3] - Q[1] * Q[2];
+  if (Math.abs(dp) < 1e-9 || Math.abs(dq) < 1e-9) return null;
+  // what one step across the beam before the face is along the face (u), and one after it (v)
+  const u = [P[3] / dp, -P[2] / dp], v = [Q[3] / dq, -Q[2] / dq], S = F.S, A = Q[0] * u[0] + Q[1] * u[1];
+  if (Math.abs(A) < 1e-9) return null;
+  const C = (g * (v[0] * (S[0] * u[0] + S[1] * u[1]) + v[1] * (S[2] * u[0] + S[3] * u[1])) - Pd * (v[0] * u[0] + v[1] * u[1])) / n2, sg = A < 0 ? -1 : 1;
+  return [sg * A, sg * C, n1 / (n2 * sg * A)];
 }
 // where a ray from (px, py) at h0 up, along (dx, dy) in the plane rising u per unit, first meets
 // a curved surface: t along the plane, as intersectSurf gives it
@@ -2786,7 +2810,10 @@ function traceSceneAsPosed() {
           };
           const kap = kapIn(s, ly);
           const cth = Math.abs(cosd) || 1;
-          const rf = abcd(1, -2 * (cosd < 0 ? kap : -kap) / cth, 1, nCur, 'R');   // a concave face focuses what it reflects
+          // a face met out of the plane (tipped, off its middle's height, or by light that rises): see abcd3
+          const F3 = (Math.abs(ldz) > 1e-12 || Math.abs(nz) > 1e-12) && !(s.odd && s.odd[0]) ? faceShape(s, px, py, hS, [nx, ny, nz]) : null;
+          const back3 = cosd < 0 ? 1 : -1, r3 = F3 && abcd3(F3, [ldx, ldy, ldz], [ldx - 2 * cosd * nx, ldy - 2 * cosd * ny, ldz - 2 * cosd * nz], -2 * cth * back3, 0, 1, 1);
+          const rf = r3 ? abcd(...r3, nCur, 'R') : abcd(1, -2 * (cosd < 0 ? kap : -kap) / cth, 1, nCur, 'R');   // a concave face focuses what it reflects
           let tr = abcd(1, 0, 1, nCur, 'T');
           if (s.kind === 'refract') {
             const goingBack0 = cosd > 0;
@@ -2799,7 +2826,9 @@ function traceSceneAsPosed() {
               const kp = kap * (goingBack0 ? 1 : -1);
               // a diffractive face's own power on top, as its phase's curvature gives it
               const Pd = s.ph ? dpPower(s.ph, s.dm, nm * 1e-6) : 0;
-              tr = abcd(ct0 / ci0, ((n1 * ci0 - n2 * ct0) * kp - Pd) / (n2 * ci0 * ct0), n1 * ci0 / (n2 * ct0), n2, 'T', n1);
+              const mu = n1 / n2, kN = goingBack0 ? ct0 - mu * ci0 : mu * ci0 - ct0;
+              const t3 = F3 && abcd3(F3, [ldx, ldy, ldz], [mu * ldx + kN * nx, mu * ldy + kN * ny, mu * ldz + kN * nz], (n1 * ci0 - n2 * ct0) * (goingBack0 ? 1 : -1), Pd, n1, n2);
+              tr = t3 ? abcd(...t3, n2, 'T', n1) : abcd(ct0 / ci0, ((n1 * ci0 - n2 * ct0) * kp - Pd) / (n2 * ci0 * ct0), n1 * ci0 / (n2 * ct0), n2, 'T', n1);
             }
             // both media, so the field can work out each sample's own Fresnel coefficients
             rf.ev.nIn = tr.ev.nIn = n1; rf.ev.nOut = tr.ev.nOut = n2;

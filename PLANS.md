@@ -15,9 +15,9 @@ How to keep it:
 
 ## In progress
 
-- **The reel bug ledger, in batches** (owner, 23 Dec 2026), branch `claude/reel-bugs-1`. First batch done on the branch, for the
-  owner to look at: RB-47, 51, 53, 54, 55, 67, 72, 75 fixed; RB-68 can't be reproduced. Next the rest of the 3D drawing, then
-  RB-38, 40, 50 and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.
+- **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch
+  `claude/reel-bugs-2`: RB-76 done; then the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
+  and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.
 
 ## Decided, not started
 
@@ -63,7 +63,7 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 - Hikari J-LASF09's published table has 0.43 and 0.39 in 10 mm at 900 and 1000 nm between neighbours of 0.983 and 0.996, probably a misprint; kept as published.
 - N-SF11's extrapolated index at 100 nm is not a number.
 - Rays that leave a lens whose faces cross still count as in its glass, and so absorb along the air.
-- The browser check “What a sweep keeps for its steps…” failed once on GitHub (run 51302212392, at 52452181) and passed in the next run and here; the cause is not known. It now logs what differed when it fails (“sweep store: audit”).
+- The browser check “What a sweep keeps for its steps…” failed twice on GitHub (run 51302212392, and at fc13a9d3) and passed when run again. The second time its log showed no kept step wrong, only not every step kept yet; it now waits for them. If it fails again a step is never kept.
 - The diffracted field is wrong for a beam sent in off a curved cavity's axis (0.807 in one case where the exact answer, and Gaussian beams, give 0.386).
 - Gaussian beams that interfere after different curved optics, with no cavity, lack the Gouy phase between them.
 - A mirror's own light inside a lasing cavity takes about 13 s a reading: each of some 700 passes is evaluated at every point of the face.

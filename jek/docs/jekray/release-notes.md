@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>490 changes</small></summary>
+<summary>3D benches, STL models and data export <small>491 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>A Gaussian beam met by a <b>curved part out of the bench plane</b> (a mirror or lens tipped, or a beam that rises) has the right focus in the plane: a concave mirror tipped back has its two focuses the right way round, and a fibre launch falls off alike for a tip and a turn. Before, the whole angle was counted in the plane.</li>
 <li><b>Parts face to face</b> (a tank’s glass wall against its water, a doublet as two lenses) meet as one face between their glasses, as in a cemented lens. Before, blocks of glass touching let no rays through.</li>
 <li>Three or more <b>filters in one plane</b> each act once; before, they stopped all the light.</li>
 <li>A <b>glass with no index</b> at a wavelength, such as N-BK7 at 10 µm, is opaque there and its readout says why. Fused silica, water, silicon, germanium and the other built-in materials now say when light is outside the range their formula is fitted over.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li><b>Beams</b> dim more clearly with their power, an electronic filter gives its gain and phase from its input, and an unpolarised pulse is listed once.</li>
 <li><b>Save</b> and Ctrl+S put your bench in the cloud with JEKrayPro; the file is in File › Save as .jekray. Leaving the page asks only if your work could not be kept in this browser.</li>
 <li>A <b>newer cloud version</b> saved elsewhere waits until you pause and keeps your view and panel, Undo no longer goes back past it, and an old version opens as a copy that says so.</li>
-<li><b>Share</b> shows your links first, and makes one when you press Make a link; Earlier versions is directly in the File menu.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>470</small></summary>
+<summary>Earlier changes <small>471</small></summary>
 <ul>
+<li><b>Share</b> shows your links first, and makes one when you press Make a link; Earlier versions is directly in the File menu.</li>
 <li>A bench saved with a <b>panel open</b> no longer comes back shifted to the side.</li>
 <li>Choose <b>Rays, Gaussian beams or Diffracted field</b> from a switch on the bench, beside 2D and 3D.</li>
 <li>A <b>part dropped on a beam</b> turns to face it, parts move in finer steps as you zoom in, and Use on a bench puts a design in clear space beside what is there.</li>

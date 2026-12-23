@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A Gaussian beam met by a <b>curved part out of the bench plane</b> (a mirror or lens tipped, or a beam that rises) has the right focus in the plane: a concave mirror tipped back has its two focuses the right way round, and a fibre launch falls off alike for a tip and a turn. Before, the whole angle was counted in the plane.',
     '<b>Parts face to face</b> (a tank’s glass wall against its water, a doublet as two lenses) meet as one face between their glasses, as in a cemented lens. Before, blocks of glass touching let no rays through.',
     'Three or more <b>filters in one plane</b> each act once; before, they stopped all the light.',
     'A <b>glass with no index</b> at a wavelength, such as N-BK7 at 10 µm, is opaque there and its readout says why. Fused silica, water, silicon, germanium and the other built-in materials now say when light is outside the range their formula is fitted over.',

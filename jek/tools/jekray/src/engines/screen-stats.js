@@ -249,8 +249,9 @@ function screenStatsRaw(el) {
 /* a screen's figures in the Gaussian model (and, until the field gives them, the field's): from the beams on its face
    (gaussScreen), as the rays give them (screenStatsRaw). A beam has no ray fan across it, so no wavefront's spread
    (wfPV, wfRMS); its optical path is its axis's. */
-/* the rays on a screen of sources with no beam, in mW (lastTrace.raySc: what a ray of weight 1 carries), for gaussScreen */
-function lampRays(el) {
+/* the rays on a screen of sources with no beam, in mW (lastTrace.raySc: what a ray of weight 1 carries), for gaussScreen and
+   the plot of each ray's power */
+export function lampRays(el) {
   const sc = lastTrace.raySc || {};
   return ((lastTrace.screens && lastTrace.screens[el.id]) || []).filter(t => !t.chief).map(t => ({ y: t.y, w: t.w * (sc[t.sid] || sc[t.id.split(':')[0]] || 0), sr: t.sr, si: t.si, pr: t.pr, pi: t.pi, nm: t.nm, sid: t.sid || t.id.split(':')[0], dly: t.dly, opl: t.opl }));
 }

@@ -35,13 +35,13 @@ import { refNm } from './optimise.js';
 import { helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, param, propTable, radiusRefused, renderPanel, selectBox, selectField, setFid, syncPanel, vs, wavelengthLimit } from './panel.js';
 import { h } from './dom.js';
 import {
-  askForGlass, askForMaterial, axisFont, diffractionSection, drawAxes, glassNote, materialOptions, pickMaterial, plotArea,
+  askForGlass, askForMaterial, axisFont, axisUnit, diffractionSection, drawAxes, glassNote, materialOptions, pickMaterial, plotArea,
   plotCsv, plotFrame, plotSaveRow, plotZoom, removeSweeps, unknownGlass, unknownGlassNote,
   updateSyncButtons, zoomControls, zoomRange
 } from './plots.js';
 import { aberCache, aberSource, aberrations, diffractionLater } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
-import { screenStats, trapReport } from '../engines/screen-stats.js';
+import { lampRays, screenStats, trapReport } from '../engines/screen-stats.js';
 import { beamsSaid, particleTrapLater, scatterSection } from './scatter.js';
 import { scatterPrep } from '../engines/scatter.js';
 import { alignEls, changed, duplicateSel, lockedSays, moveToTab, removeEls, rotateEls, setLocked, zoomToSelection } from './actions.js';
@@ -531,7 +531,8 @@ function drawRayPlot(cv, note, el) {
     // where each ray lands on the face, across it and up it (up is the beam height on a 2D bench)
     pts = all.map(t => [t.y, t.z || 0, t]); xl = 'across (mm)'; yl = 'up (mm)'; sx = { kind: 'len', title: 'across' }; sy = { kind: 'len', title: 'up' };
   } else if (vs(el).rayView === 'power') {
-    pts = all.map(t => [t.y, t.w, t]); yl = 'power per ray'; sy.title = 'power per ray';
+    const mw = lampRays(el), some = mw.some(t => t.w > 0);       // (in mW, what its source sends out shared among its rays)
+    pts = all.map((t, i) => [t.y, some ? mw[i].w : t.w, t]); yl = 'power per ray' + (some ? ' (mW)' : ''); sy.title = 'power per ray' + (some ? ', mW' : '');
   } else if (vs(el).rayView === 'phase') {
     pts = all.map(t => [t.y, ((t.opl / ((t.nm || st.nm) * 1e-6)) % 1 + 1) % 1, t]); yl = 'phase (waves, wrapped)'; sy.title = 'phase, waves (wrapped)';
   } else if (vs(el).rayView === 'wave') {
@@ -571,7 +572,9 @@ function drawRayPlot(cv, note, el) {
   c.restore();
   drawAxes(c, A, [xa, xb], [ya, yb], sx, sy);
   updateSyncButtons();
-  note.textContent = yl + ' against ' + xl + ', ' + pts.length + ' rays' +
+  // (the words give a length in the unit its axis is in; the CSV keeps to mm)
+  const inUnit = (t, s, a, b) => (s.kind === 'len' ? t.replace(/\(mm\)$/, '(' + axisUnit('len', a, b) + ')') : t);
+  note.textContent = inUnit(yl, sy, ya, yb) + ' against ' + inUnit(xl, sx, xa, xb) + ', ' + pts.length + ' rays' +
     (st.mixed && vs(el).rayView === 'wave' ? ', ' + (+st.nm.toPrecision(6)) + ' nm only' : '') + '.' +
     (vs(el).rayView === 'spot' ? (all.some(t => t.z) ? ' Every ray is traced exactly in 3D, up and down as across, so the spot shows the aberrations as they are.'
       : ' Every ray lands at the beam height: give a source a pattern across the beam (a cross, a grid or hexapolar rings, with the 3D view on) to spread them up and down.') : '');

@@ -14872,6 +14872,58 @@ const TESTS = [
       } finally { J.closeLensDesign(); try { rigWin().localStorage.removeItem('JEK_STOCK_LENSES'); } catch (e) { /* none */ } }
     },
   },
+  {
+    name: 'The Rays tab’s plot of each ray’s power has two numbers or more on both axes at a focus, in mW and the unit its words give; the diffraction profile’s dashed line is named the Airy radius',
+    why: 'the axis across read only 0, in µm under words that said mm, the power had no unit, and the dashed line had no name; the powers add to the screen’s power (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), P = rigWin().CanvasRenderingContext2D.prototype, was = P.fillText, wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      let seen = [];
+      const tab = t => [...D.querySelectorAll('#panel .rt-tab')].find(b => b.textContent.trim() === t).click();
+      try {
+        P.fillText = function (t, x, y) { seen.push([String(t), Math.round(y)]); return was.apply(this, arguments); };
+        for (const at of [97, 97.4, 98, 99, 120]) {
+          J.load(bench('raypower', [src({ name: 'L', x: -20, rays: 21, width: 8, power: 5 }), bk7Lens({ diameter: 25.4, surfaces: [{ R: 100 }, { R: -100 }] }), screen({ name: 'S', x: at, length: 30 })])); J.trace();
+          J.select('S'); await wait(40); tab('Rays'); await wait(40);
+          const sel = [...D.querySelectorAll('#panel select')].find(s => [...s.options].some(o => o.value === 'power')); seen = []; sel.value = 'power'; sel.dispatchEvent(new (rigWin().Event)('change')); await wait(80);
+          const cv = [...D.querySelectorAll('#panel canvas')].find(c => c._csv), title = seen.map(q => q[0]).find(t => /^[mµn]?m$/.test(t)), foot = seen.filter(q => q[0] === title)[0];
+          const across = new Set(seen.filter(q => /^-?[\d.]+$/.test(q[0]) && foot && q[1] === foot[1] - 12).map(q => q[0])), up = seen.some(q => q[0] === 'power per ray, mW');
+          const words = [...D.querySelectorAll('#panel .note')].map(n => n.textContent).find(t => /power per ray/.test(t)) || '';
+          if (across.size < 2 || !up || !words.startsWith('power per ray (mW) against position (' + title + '), ')) bad.push([at, [...across], title, up, words]);
+          const rows = cv && cv._csv && cv._csv.rows ? (typeof cv._csv.rows === 'function' ? cv._csv.rows() : cv._csv.rows) : null, sum = rows ? rows.reduce((a, r) => a + r[1], 0) : NaN;
+          if (!(Math.abs(sum - J.stats('S').mw) < 1e-9 * 5)) bad.push([at, 'sum', sum, J.stats('S').mw]);
+        }
+        J.load(bench('airy', [src({ name: 'L', x: -20, rays: 21, width: 8 }), { type: 'stop', name: 'Iris', x: -5, y: 0, angle: 0, aperture: 6, outer: 25.4 }, bk7Lens({ diameter: 25.4, surfaces: [{ R: 100 }, { R: -100 }] }), screen({ name: 'S', x: 98, length: 5 })], { light: LM.field })); J.trace();
+        J.select('S'); await wait(40); tab('Diffraction'); await wait(200);
+        seen = []; [...D.querySelectorAll('#panel .rt-view')].find(b => b.textContent.trim() === 'Profiles').click();
+        for (let i = 0; i < 60 && !seen.some(q => /^Airy radius [\d.]+ /.test(q[0])); i++) await wait(100);
+        if (!seen.some(q => /^Airy radius [\d.]+ /.test(q[0]))) bad.push(['airy', seen.map(q => q[0]).slice(-20)]);
+      } finally { P.fillText = was; }
+      if (bad.length) console.log('raypower', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'The Optics designer refuses a radius too tight for its surface to reach its edge, a clear radius past the curve, and a focal length that needs one: the design as it was, no Undo step',
+    why: 'the element data took any radius: R 5 mm on a 25.4 mm lens drew a cone, and every figure went (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = () => new Promise(r => setTimeout(r, 60)), lens = () => J.serialize().elements.find(e => e.type === 'lens');
+      const said = () => (d.getElementById('lensToast') || {}).textContent || '', type = async (sel, t) => { const i = d.querySelector('#lensWs ' + sel); i.value = t; i.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(); return said(); };
+      try {
+        J.load({ format: 'jekray', version: 1, elements: [] }); J.newLensDesign(); await wait();
+        const was = JSON.stringify(lens()), all = [...d.querySelectorAll('#lensWs .rt-ltable input[aria-label]')].map(i => i.getAttribute('aria-label'));
+        const rs = all.filter(a => /^Radius/.test(a)), cs = all.filter(a => /^Clear radius/.test(a));
+        const a = await type('input[aria-label="' + rs[0] + '"]', '5'), kept = JSON.stringify(lens()) === was;
+        await type('input[aria-label="' + rs[0] + '"]', '14'); const took = lens().surfaces[0].R === 14;
+        const b = await type('input[aria-label="' + cs[0] + '"]', '20'), kept2 = lens().diameter === 25.4 && lens().surfaces[0].R === 14;
+        J.undo(); const step = JSON.stringify(lens()) === was;
+        const ok = /face 1 has a radius of 5 mm, which does not reach its edge/.test(a) && kept && took && /does not reach its edge, 20 mm/.test(b) && kept2 && step;
+        if (!ok) console.log('ws tight', JSON.stringify({ a, kept, took, b, kept2, step, all }));
+        return ok ? 1 : 0;
+      } finally { J.closeLensDesign(); }
+    },
+  },
   { group: 'JEKfilm coatings on the faces' },
   {
     name: 'A designed coating from the bench’s cloud folder: offered in a face’s Coating list, put on as a linked copy, offered again when it is saved anew, and unlinked as a plain stack',

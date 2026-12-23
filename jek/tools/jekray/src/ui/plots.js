@@ -42,13 +42,19 @@ function axisTicks(a, b, spec, target) {
   const [k, unit] = axisScale(spec.kind, a, b);
   const A = a * k, B = b * k, span = B - A, ticks = [];
   if (!(span > 0) || !isFinite(span)) return { ticks, unit };
-  const step = niceStep(span / Math.max(1, target)), dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  // (two labels at least, whatever round numbers the range happens to miss: one alone gives no scale)
+  const held = s => Math.floor(B / s + 1e-9) - Math.ceil(A / s - 1e-9) + 1;
+  let step = niceStep(span / Math.max(1, target));
+  for (let i = 0; i < 4 && held(step) < 2; i++) step = niceStep(step / 2.5);
+  const dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
   for (let i = Math.ceil(A / step - 1e-9); i * step <= B + step * 1e-9; i++) {
     const v = Math.abs(i) < 1e-9 ? 0 : i * step;
     ticks.push({ at: v / k, text: spec.fmt ? spec.fmt(v / k) : v.toFixed(dec) });
   }
   return { ticks, unit };
 }
+/* the unit an axis over [a, b] shows its lengths in, for the words under the plot */
+export const axisUnit = (kind, a, b) => axisScale(kind, a, b)[1];
 const axisTitle = (spec, unit) => [spec.title, unit].filter(Boolean).join(', ');
 /* what an across axis takes under the plot: a row of tick labels, and its title on a row of its own */
 const AXIS_FOOT = 30;
@@ -93,8 +99,8 @@ export function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
   const limit = c.canvas.clientWidth || right + 6;
   let last = -Infinity; c.textAlign = 'center';
   for (const t of tx.ticks) {
-    const p = X(t.at), half = c.measureText(t.text).width / 2;
-    if (p < A.l - 1 || p > right + 1 || p - half < 0 || p + half > limit || p - half < last + 6) continue;
+    const at = X(t.at), half = c.measureText(t.text).width / 2, p = Math.max(half, Math.min(limit - half, at));    // (one at the very edge is moved in to fit)
+    if (at < A.l - 1 || at > right + 1 || p - half < last + 6) continue;
     c.fillText(t.text, p, yB + 14); last = p + half;
   }
   // up: labels to the left of the axis, the title above it
@@ -618,7 +624,7 @@ function drawDiff(cv, D, el) {
   c.save();
   c.beginPath(); c.rect(A.l, A.t - 2, A.w + 2, A.h + 4); c.clip();
   if (marker) {
-    c.strokeStyle = inkA(0.18); c.setLineDash([3, 3]); c.beginPath();
+    c.strokeStyle = inkA(0.3); c.setLineDash([3, 3]); c.beginPath();
     c.moveTo(X(marker), A.t); c.lineTo(X(marker), A.t + A.h); c.stroke(); c.setLineDash([]);
   }
   for (const S of series) {
@@ -630,7 +636,21 @@ function drawDiff(cv, D, el) {
     c.stroke();
   }
   c.restore();
+  // what each line is: the upright one named beside it, and more than one curve in a list at the right
+  c.font = axisFont(); c.textBaseline = 'middle'; c.fillStyle = getCss('--jek-ink-soft');
+  let ly = A.t + 7;
+  if (series.length > 1) for (const S of series) {
+    const wt = c.measureText(S.name).width, xr = A.l + A.w - 4;
+    c.textAlign = 'right'; c.fillText(S.name, xr, ly);
+    c.strokeStyle = S.faint ? 'rgba(0,0,0,0.45)' : getCss('--jek-cyan'); c.lineWidth = 1.5; c.setLineDash(S.dash ? [4, 3] : S.faint ? [1, 3] : []);
+    c.beginPath(); c.moveTo(xr - wt - 24, ly); c.lineTo(xr - wt - 5, ly); c.stroke(); ly += 12;
+  }
   c.setLineDash([]);
+  if (marker > xa && marker < xb) {
+    const t = 'Airy radius ' + fmtLen(marker), x = X(marker), left = x + 5 + c.measureText(t).width > A.l + A.w;
+    c.textAlign = left ? 'right' : 'left'; c.fillText(t, x + (left ? -5 : 5), view === 'ee' ? A.t + A.h - 8 : ly);
+    cv._mark = t;
+  }
   drawAxes(c, A, [xa, xb], [fa, fb], sx, sy);
   updateSyncButtons();
 }

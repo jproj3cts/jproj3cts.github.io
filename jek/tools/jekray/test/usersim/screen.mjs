@@ -161,7 +161,8 @@ export async function openScreen({ out, size = '1400x900', path = PAGE, token = 
   const X = spawn(WINDOW ? 'Xwayland' : 'Xvfb', [...(WINDOW ? ['-geometry', `${W}x${H}`, '-decorate'] : ['-screen', '0', `${W}x${H}x24`]), '-displayfd', '3', '-noreset', '-nolisten', 'tcp'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] }); kids.push(X);
   const n = await new Promise((r, j) => { X.stdio[3].once('data', d => r(String(d).trim())); X.once('exit', () => j(new Error('Xvfb did not start'))); });
   const env = { DISPLAY: ':' + n, HOME: home, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }, full = { ...process.env, ...env };
-  if (WINDOW) delete full.WAYLAND_DISPLAY;
+  // (on a desktop: the file window is the browser's own, on this display, not one the desktop is asked to put up on its own)
+  if (WINDOW) { for (const k of ['WAYLAND_DISPLAY', 'XDG_CURRENT_DESKTOP', 'DESKTOP_SESSION']) delete full[k]; Object.assign(full, { DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nonexistent', GTK_USE_PORTAL: '0', GDK_BACKEND: 'x11', XDG_SESSION_TYPE: 'x11' }); }
   const start = (cmd, args) => { const p = spawn(cmd, args, { env: full, stdio: 'ignore' }); kids.push(p); return p; };
   start('openbox', []); await sleep(400);
   const profile = join(sealed, 'profile'), url = `http://localhost:${site.port}${path}`;

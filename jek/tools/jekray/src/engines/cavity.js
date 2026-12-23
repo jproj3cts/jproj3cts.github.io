@@ -35,6 +35,7 @@ const surfId = s => {
     + (s.lf ? '/' + s.lf.x.toFixed(4) + ',' + s.lf.y.toFixed(4) : '') + (s.layers ? '#' + s.si : '');
   if (!surfIds.has(s)) surfIds.set(s, surfNext++); return surfIds.get(s);
 };
+export const cavEventKey = ev => cavKey(ev);
 function cavKey(ev) {
   if (!ev) return 'src';
   // the direction by its rounded components, not its angle: an angle flips between +pi and
@@ -596,7 +597,7 @@ function cavAnalyse(path, s, p, beams) {
 export const cavSolved = new Map();          // cavity id -> its latest steady state and scan
 export const cavNone = new Map();            // cavity id -> { trace, why }: a run that found nothing to solve there ('many': the light splits into more beams than a run follows; 'faint': too little gets in)
 export const cavRunCache = new WeakMap();    // trace -> solved loops, so the twin and screen runs reuse them
-const cavC = { mul: (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], conj: a => [a[0], -a[1]], abs2: a => a[0] * a[0] + a[1] * a[1] };
+export const cavC = { mul: (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], conj: a => [a[0], -a[1]], abs2: a => a[0] * a[0] + a[1] * a[1] };
 export function cavWeights(F) {
   if (F.ax) return null;
   const Q = qdht(F.re.length), V = Q.S / (2 * Math.PI * F.R), w = new Float64Array(Q.N);
@@ -700,7 +701,7 @@ function cavShift(G, m) {
   return out;
 }
 /* v -= c q, in place (v's own arrays: v is always a fresh round trip's output) */
-function cavSubInPlace(v, c, q) {
+export function cavSubInPlace(v, c, q) {
   for (const [kr, ki] of (v.ax ? fieldComps(v) : [['re', 'im']])) {
     const R = v[kr], I = v[ki], a = q[kr], b = q[ki];
     for (let i = 0; i < R.length; i++) { R[i] -= c[0] * a[i] - c[1] * b[i]; I[i] -= c[0] * b[i] + c[1] * a[i]; }

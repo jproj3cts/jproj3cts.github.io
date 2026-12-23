@@ -10,6 +10,7 @@ import { frame, toLocal, toLocalDir, toWorld } from '../core/mask.js';
 import { beamAmp, beamCut, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, throughShare, tipFrame, zOf } from './trace.js';
 import { beamFrame } from './phase-screen.js';
 import { QEig, QRot, beamQ, beamQM, cavEventABCD, ccInv, mfree, qThrough } from './cavity.js';
+import { gaussCavities } from './gauss-cavity.js';
 import { detectorFieldResult, faceFieldGen, faceFieldResult, viaCavity } from './pd-cavity.js';
 import { popScreenPrep, segFieldAt } from './diffraction.js';
 import { popJ } from './beam-tree.js';
@@ -90,9 +91,35 @@ function faceArrivalsOf(el) {
   const B = lastTrace.beams || [], out = [], f = frame(el);
   B.forEach((b, i) => {
     if (b.endEl !== el.id || b.fan || b.dx * f.c + b.dy * f.s >= 0) return;
+    const n = out.length;
     beamArrivals(el, B, i, b, out);
+    heldArrivals(B, i, out, n);
   });
   return out;
+}
+/* an arrival with its Gouy phase as it built up along its way, what arg(q) jumped by at the parts it passed taken out (gj):
+   a pass of a cavity has met the cavity's curved mirrors once more than the pass before, so passes do not share those
+   jumps, and it is the Gouy phase that puts a cavity's modes where they are */
+export function gouyRun(A) {
+  if (!A.gj) return A;
+  const turn = (v, p) => { const c = Math.cos(p), s = Math.sin(p); return v.flatMap((_, q) => (q % 2 ? [] : [v[q] * c + v[q + 1] * s, v[q + 1] * c - v[q] * s])); }, gy = A.gj - A.gx, o = Object.assign({}, A, { J: turn(A.J, A.gj / 2), gj: 0, gx: 0 });
+  // (a higher mode's part m, n has m and n times them too, unless its own frame's sum has them already: beamQM)
+  if (A.comps && !A.QM) o.comps = A.comps.map(([m, n, a, b]) => { const p = m * A.gx + n * gy, c = Math.cos(p), s = Math.sin(p); return [m, n, a * c - b * s, b * c + a * s]; });
+  return o;
+}
+/* Light that came by way of a cavity: each pass the tracer followed counts for what the steady state makes of it
+   (engines/gauss-cavity.js), its amplitude weighted, for the arrivals of out from n on (beam i's, one a mode of its source) */
+function heldArrivals(B, i, out, n) {
+  const K = gaussCavities(B), got = K && out.length > n ? out.splice(n).map((A, k) => [gouyRun(A), K.held(i, k)]) : null;
+  if (!got) return;
+  const way = K.way(i);
+  for (const [A, H] of got) {
+    // (passes cut alike on their one way here from the loop are one light still, and add as fields)
+    if (way) A.coh = A.coh.replace('#split' + i, '#split' + way);
+    if (!H) { out.push(A); continue; }
+    // (the face's field takes J conjugated: arrivalField)
+    for (const h of H) out.push(Object.assign({}, A, { J: [0, 2].flatMap(q => [A.J[q] * h.w[0] + A.J[q + 1] * h.w[1], A.J[q + 1] * h.w[0] - A.J[q] * h.w[1]]), coh: A.coh + h.inc, gpl: A.gpl - h.back }));
+  }
 }
 /* beam i of the trace as it lands on a face: b is the beam itself, or the beam cut short where a face that is not
    a part stands in it (beamFieldAt) */
@@ -111,7 +138,7 @@ function beamArrivals(el, B, i, b, out) {
     // changes q at once and the phase not at all). Two branches of one beam through the same parts share them, so nothing
     // else here needs them; light that leaves the beam part way (a particle's scattered light) is set against the beam
     // with them taken out (scatOnDisc)
-    let gj = 0, qyOk = true;
+    let gj = 0, gx = 0, qyOk = true;
     const arg = q => Math.atan2(q[1], q[0]);
     for (let c = 0; c < chain.length; c++) {
       const bb = c === chain.length - 1 ? b : B[chain[c]];
@@ -120,7 +147,7 @@ function beamArrivals(el, B, i, b, out) {
         let jy = jx;
         if (qy) { const m = cavEventABCD(bb.ev, lam0), q2 = m ? qThrough(m.y, qy) : null; if (q2 && qyOk) jy = arg(q2) - arg(qy); qy = q2; }
         if (!qy) qyOk = false;
-        gj += jx + jy;
+        gj += jx + jy; gx += jx;
       }
       if (qy) qy = qThrough(mfree(bb.len3 || bb.len, bb.n), qy);
     }
@@ -139,7 +166,7 @@ function beamArrivals(el, B, i, b, out) {
     const cuts = split ? beamCuts(el, B, chain, b, lam0) : null;
     // a beam whose axes were turned on its way: its whole Q (see beamQ)
     const QG = beamQ(B, i, lam0);
-    const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj, J: split ? b.J.map(v => v * Math.sqrt(share)) : b.J, ...(cuts ? { cut: cuts.open } : {}), coh: split ? b.coh + '#split' + i : b.coh, opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
+    const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj, gx, J: split ? b.J.map(v => v * Math.sqrt(share)) : b.J, ...(cuts ? { cut: cuts.open } : {}), coh: split ? b.coh + '#split' + i : b.coh, opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
     // cut to its shadows, its power is what it had before them (less what else it lost on the way): the cuts' shares put
     // back, the shadows taking them out again where it lands; and where it can land, the shadows' extent, so a face's
     // grid is spent on the light and not on the dark round a small hole's
@@ -251,6 +278,16 @@ function cutBox(A) {
     if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v;
   }
   return u1 >= u0 ? [u0 - du, u1 + du, v0 - dv, v1 + dv] : null;
+}
+/* beam i of the trace carried to a face that is no part (el: where it stands and how it is turned), as it lands there: its
+   arrivals, one a mode of its source, each pass of a cavity as it was traced */
+export function beamOnFace(i, el) {
+  const B = lastTrace.beams || [], b = B[i], F = beamFrame(b), rise = !F.level, a = el.angle * deg, tp = (el.tip || 0) * deg, out = [];
+  const n = [Math.cos(a) * Math.cos(tp), Math.sin(a) * Math.cos(tp), Math.sin(tp)], den = F.d[0] * n[0] + F.d[1] * n[1] + F.d[2] * n[2];
+  if (Math.abs(den) < 1e-3) return null;
+  const t = ((el.x - F.P0[0]) * n[0] + (el.y - F.P0[1]) * n[1] + (el.z - F.P0[2]) * n[2]) / den;
+  beamArrivals(el, B, i, Object.assign({}, b, rise ? { len: t * b.len / F.L, len3: t } : { len: t }), out);
+  return out.map(gouyRun);
 }
 /* One Gaussian beam's field at a point of the bench it passes (Z the height above the breadboard), exactly as a
    face standing there square to the beam would read it: [s re, s im, p re, p im] in the faces' convention

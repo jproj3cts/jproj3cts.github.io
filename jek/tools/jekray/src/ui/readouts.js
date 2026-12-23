@@ -36,6 +36,7 @@ import { cellInfo, portPower, portRows } from './panels.js';
 import { blockedFrom, blockedPct, viaCavity } from '../engines/pd-cavity.js';
 import { screenReadFrom, screenStats } from '../engines/screen-stats.js';
 import { noSource, underFloor } from '../engines/dark.js';
+import { cavityShort } from '../engines/gauss-cavity.js';
 import { pctThrough } from './optimise.js';
 
 /* ==========================================================================
@@ -153,6 +154,8 @@ const floorRow = el => { const u = underFloor(el);
   return u ? [['Below the power floor', u.mw === null ? 'its light' : fmtMw(u.mw)]] : []; };
 const floorNote = el => { const u = underFloor(el);
   return u ? 'The light on its way here falls under ' + u.floor + '% of its source, the power floor, and is not followed further: Settings \u203a Bench settings\u2026 \u203a Power floor. ' : ''; };
+/* the row for a part read by way of a cavity whose light the passes followed do not settle (engines/gauss-cavity.js) */
+const cavityRow = el => (cavityShort(el) ? [['Cavity', 'light still going round it when the power floor or the interaction limit stops the trace is left out']] : []);
 /* where on the bench a screen's centroid is: along the screen it goes by the screen's own axis, which on one facing back
    along x runs down the bench. (a flat, upright screen's: tipped or rolled, the place along it is not one across the bench) */
 function centroidPlace(el, u) {
@@ -179,7 +182,7 @@ function updateReadoutsIn(container, el) {
     else {
       rows = [model, ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
         [el.absorb ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit'],
-        ...(st.beams && beamWasCut(el) ? [['Beam', 'cut on its way; its spread from the cut is in the diffracted field']] : []),
+        ...cavityRow(el), ...(st.beams && beamWasCut(el) ? [['Beam', 'cut on its way; its spread from the cut is in the diffracted field']] : []),
         ['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid), ['RMS spot', fmtLen(st.rms)], ['Full width', fmtLen(st.full)],
         ['Mean optical path', fmtLen(st.oplMean)]];
       const K = st.stokes;
@@ -289,7 +292,7 @@ function updateReadoutsIn(container, el) {
     const model = lightMode() === 'field' ? 'the diffracted field' : lightMode() === 'gauss' ? 'the Gaussian beams' : 'the rays';
     if (r.refused) parts = [[['Not read', r.refused]], 'What a detector reads follows the bench\u2019s light model (Settings \u203a Light).'];
     else parts = [[...(twisted && lightMode() === 'gauss' ? [twistNote] : []), ['Read from', model + (r.pending ? ', being worked out\u2026' : '')],
-      ['Optical power', f(r.mw) + ' mW'], ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
+      ['Optical power', f(r.mw) + ' mW'], ...cavityRow(el), ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
       ...(r.scat ? [['Scattered light', f(r.scat.mw - r.scat.cross) + ' mW from a particle' + (Math.abs(r.scat.cross) > 0 ? '; its interference with the beam ' + (r.scat.cross < 0 ? 'takes ' : 'adds ') + f(Math.abs(r.scat.cross)) + ' mW' : '')]] : []),
       ...(r.qpd ? qpdRows(r.qpd, f) : []),
       r.mw > 0 ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],

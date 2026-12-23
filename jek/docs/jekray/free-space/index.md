@@ -21,7 +21,8 @@ A bench is worked out in one of the three, chosen in the **Settings** menu or **
 | Camera | ray hits, a pixel each | the beams' fields over each pixel | the field's map over each pixel |
 | Fibre tip, horn | not read | mode overlap with the beams | mode overlap with the field |
 | Spectrometer | ray hits | the beams | the field through the entrance; lamps' rays |
-| Particle, trap, a cavity's solved field | not read | not read | read |
+| Light through a cavity | each pass, as rays | its steady state, from the beams' passes | its steady state, on the field's grid |
+| Particle, trap | not read | not read | read |
 
 A part that has no reading in the model chosen reads nothing and says so in its readout, with the model that reads it; it never takes another model's figure. In **Rays**, a laser's light reaching a photodiode or a camera by two paths (a split beam brought back together) is not read, and the readout says why: the fringe between the paths depends on their phases, which rays do not carry to the face. A lamp's light by two paths adds as power there, as it does.
 
@@ -274,6 +275,10 @@ at round-trip detuning $$\delta$$. That is solved in a Krylov space built from $
 
 A laser with a line of its own drives the cavity with its line, and the circulating power is averaged over it.
 
+In **Gaussian beams** the same equation is solved without a grid. The tracer follows the light round as a beam a pass, $$g_0, g_1 = T g_0, g_2 = T g_1 \ldots$$, until a pass falls below the power floor or the interaction limit. So $$T$$ is known on every pass but the last, and $$x$$ is found as a sum of passes, $$x = \sum_k y_k\, g_k$$, the passes held against each other as fields on a plane across the loop. Each pass's light, and all it sends on through the mirrors, then counts by its $$y_k$$ wherever it is read: on a photodiode, a screen, a camera, a fibre tip or a spectrometer. The Cavity card's **Resonance** setting holds in both models: locked, the laser is put on the strongest resonance; as built, the lengths and the wavelength have it.
+
+Two mirrors of reflectance $$R$$ that lose nothing pass all of a matched beam on resonance and $$\left(\tfrac{1 - R}{1 + R}\right)^2$$ of it half way between two resonances. A cavity whose passes walk away from each other, by a mirror tilted a hundredth of a degree say, may not be settled by the passes followed. What is read is then the passes alone, and the readout and a scan say that the light still going round is left out.
+
 ### Misaligned cavities
 
 A mirror turned in the bench plane or tipped out of it, or a beam sent in off the cavity's axis, leaves the reference ray missing itself after one round trip: it comes back offset by $$\boldsymbol\delta$$ in position and slope, across the beam and up it. The cavity's own axis is the ray that does close, the fixed point of the round trip with its $$4\times4$$ matrix $$M$$ (in position and reduced slope, both ways):
@@ -370,6 +375,7 @@ with $$\theta_\parallel$$ the beam's angle to the face's normal across and $$\th
 <div class="dx-warn" markdown="1">
 - Parts sit at heights and can be tipped and rolled, but are placed on the bench plane. The Gaussian beam and the diffracted field follow heights, tips and rolls (see [beams through turned optics](#beams-through-turned-optics) and [the field out of the plane](#the-field-out-of-the-plane)). A tipped lens has no edge for light to meet between its faces. A lens or curved mirror met so nearly edge-on that its faces would take less than about a hundredth of a Gaussian beam stops what falls on it: the light those faces would bend or reflect at grazing incidence is followed in Rays only. A crystal's faces keep the ray's own polarisation frame.
 - A cavity's built-up field is as good as its round trip on the grid. For a beam matched to the mode, the light through a two-mirror cavity on its lock is within 0.1% of the Airy value at a finesse of 3,000 and 0.5% at 30,000. A beam of the wrong size reads low: with 57% of it in the mode, the transmitted light is 5% low in the round field and 17% low in the 2D field, while the reflected light is right. A cavity whose higher modes come round in step with its lowest (a confocal one) at a finesse of 30,000 is 4% out.
+- In Gaussian beams, a cavity's mirrors cut nothing off a beam wider than they are, and a cavity's own modes at its mirrors' edges are in the diffracted field alone.
 - Mirrors that each pass 0.005% or less leave the transmitted reference ray too weak to follow, so a screen behind such a cavity reads nothing. The cavity's panel still gives its mode, finesse and scan.
 - A ring cavity whose path leaves the bench plane turns its image each round trip. The cavity's panel takes that into its mode. Its built-up field has not been checked against a reference.
 - The round field assumes a figure of revolution about the axis. Off-axis and tilted cases use the 2D field, which is paraxial in free space and slower.

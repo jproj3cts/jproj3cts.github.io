@@ -21,6 +21,7 @@ import {
 import { detectorReading, fibreCoupling, notRead } from '../engines/fibre-face.js';
 import { ccdRead } from '../engines/ccd.js';
 import { darkLine, noSource, underFloor } from '../engines/dark.js';
+import { cavityShort } from '../engines/gauss-cavity.js';
 import { syncPanel } from './panel.js';
 import { scatterAheadStop } from './scatter.js';
 import { h } from './dom.js';
@@ -569,10 +570,10 @@ export function* scanGen(el, path, target, key, n, ms) {
     const v = min + (max - min) * i / (n - 1);
     // (a step the part cannot be at reads nothing: read as it is held at its limit, it would be a flat line of one value)
     const lim = sweepLimit(el, path, v);
-    let under = null, why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
-    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } if (why) return null; const x = metricRaw(target, key); under = x ? null : underFloor(target); return x; }, () => ({ i, n, pts }));
+    let under = null, left = false, why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
+    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } if (why) return null; const x = metricRaw(target, key); under = x ? null : underFloor(target); left = cavityShort(target); return x; }, () => ({ i, n, pts }));
     if (r.moved) return { pts, n, moved: true };
-    pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null, ...(why ? { why } : under ? { under: under.floor } : {}) });
+    pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null, ...(why ? { why } : under ? { under: under.floor } : {}), ...(left ? { left } : {}) });
     if (i < n - 1 && !(yield* run.turn(() => ({ i: i + 1, n, pts })))) return { pts, n, moved: true };
   }
   run.end();

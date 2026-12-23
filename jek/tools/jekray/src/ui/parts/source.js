@@ -83,7 +83,7 @@ function lampHousing(el) {
 }
 function flatLampPanel(el) {
   panel.append(h('h3', null, 'Lamp'), propTable(el, [lampShines(el),
-    { name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, raysRow(el, el.lampCone > 0 ? 'Rays across it' : 'Rays round it'), ...wlRows(el)]));
+    { name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, darkRow(el), raysRow(el, el.lampCone > 0 ? 'Rays across it' : 'Rays round it'), ...wlRows(el)]));
   lampHousing(el);
   panel.append(helpLine('A point shining round the bench plane only: quick, for 2D benches.', ['A point whose rays leave round the bench plane only, 360° over their number apart, the first along its direction: the plain fan of a 2D bench, traced quickly. For light every way, from a lamp with a shape and size, set Shines to every way. Its power is shared by its rays, so a detector reads the share that reaches it.'], 'note', 'margin-top:0.2rem'));
 }
@@ -98,7 +98,7 @@ function lampPanel(el) {
   lampHousing(el);
   // its light
   panel.append(h('h3', null, 'Light'));
-  panel.append(propTable(el, [{ name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, ...wlRows(el)]));
+  panel.append(propTable(el, [{ name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, darkRow(el), ...wlRows(el)]));
   // its rays: spread evenly over the directions it shines in, rings of them above and below the plane (0: a flat fan)
   panel.append(h('h3', null, 'Rays'));
   panel.append(propTable(el, [raysRow(el, 'Rays in all'), { name: 'Up and down to', path: 'elev', unit: '°', opts: { placeholder: '0: flat' } },
@@ -177,6 +177,8 @@ function polDiagram(el) {
   bindSync(box, draw);
   return box;
 }
+// (at 0 mW it is not launched at all: said beside its power)
+const darkRow = el => ({ name: 'Light', read: () => (el.power > 0 ? null : '0 mW: it sends no light') });
 function sourcePanel(el) {
   if (el.lamp) return lampPanel(el);
   panel.append(h('h3', null, 'Light'));
@@ -188,7 +190,7 @@ function sourcePanel(el) {
   // its wavelength (a copy split from a laser has the laser's) and power; more wavelengths; the colour it is drawn in
   panel.append(propTable(el, [
     linked ? { name: 'Wavelength', unit: 'nm', read: () => String(root.wavelength), title: 'Set on ' + root.name } : { name: 'Wavelength', path: 'wavelength', unit: 'nm' },
-    { name: 'Power', path: 'power', unit: 'mW' },
+    { name: 'Power', path: 'power', unit: 'mW' }, darkRow(el),
     ...wlRows(el),
     { name: 'Colour from its wavelength', tick: () => !!el.colourAuto, set: on => { el.colourAuto = on; if (on) el.colour = wavelengthColour(el.wavelength); } },
     el.colourAuto ? null : { name: 'Colour', cell: col }]));

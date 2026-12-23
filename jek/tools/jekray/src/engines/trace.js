@@ -1295,7 +1295,7 @@ function traceSceneAsPosed() {
     const root = splitRoot(src), launch = root.id;
     const sAmp = root === src || src.virtual ? 1 : Math.sqrt(Math.max(0, src.power) / Math.max(1e-12, root.power)), sPh = splitOffset(src).ph;
     const cA = sAmp * Math.cos(sPh), sA = sAmp * Math.sin(sPh);
-    const PG = pulseGrid(src), lmw = lineMw(src);
+    const lmw = lineMw(src), dark = !src.virtual && !(lmw > 0 && src.power > 0), PG = dark ? null : pulseGrid(src);       // (dark: at 0 mW, no light in any model)
     // (a fibre tip's light is what the fibre carries to it, src.power, not its laser's whole launch: a tip fed 2% of
     // the laser is drawn as 2% of it)
     srcMw[src.id] = Math.max(srcMw[src.id] || 0, src.virtual && !src.vRays && src.vLp !== undefined && src.power >= 0 ? Math.min(lmw, src.power) : lmw);
@@ -1347,7 +1347,7 @@ function traceSceneAsPosed() {
       }
     } else {
     // the fan is optional: the Gaussian beam and the diffracted field follow their own reference rays
-    const n = raysOn(src) ? src.rays : 0;
+    const n = raysOn(src) && !dark ? src.rays : 0;
     // across the beam as the source's pattern lays them out: a line in the bench plane, or
     // spread up and down it too (each then starting off the beam height, with its slope)
     const pat = rayPattern(src, n);
@@ -1415,10 +1415,10 @@ function traceSceneAsPosed() {
     // One extra ray down the axis per polarisation state carries the beam parameter q; it is
     // not drawn. Its branches form the beam tree whose fields add coherently within a state.
     // A ray fan is a uniform pupil: its hidden axis ray carries the pilot the same way.
-    const gB = beamOn(src), fanQ = gB ? null : fanPilot(src, nm);
+    const gB = beamOn(src), fanQ = gB || dark ? null : fanPilot(src, nm);
     // a beam of M^2 above 1 is traced as its embedded Gaussian, 1/M the width of the real one
     const q0 = gB ? [-src.z0, Math.PI * src.w0 * src.w0 / (m2Of(src) * nm * 1e-6)] : fanQ;
-    if (q0) states.forEach((st, si0) => {
+    if (q0 && !dark) states.forEach((st, si0) => {
       const a = src.angle * deg, fam = famAt(famOf(si0, true), src.vFo || 0);
       stack.push({ px: src.x, py: src.y, dx: Math.cos(a) * ce0, dy: Math.sin(a) * ce0,
         sr: amp(st)[0], si: amp(st)[1], pr: amp(st)[2], pi: amp(st)[3], bounce: 0, last: null, opl: 0, nCur: 1,

@@ -20,6 +20,17 @@ const screen = o => ({ type: 'screen', id: 'C', name: 'C', x: 60, y: 0, angle: 1
 const plate = { type: 'prism', shape: 'window', id: 'W', name: 'W', x: 0, y: 0, angle: 0, size: 25, thickness: 5, material: { glass: 'N-BK7' } };
 const bench = () => Object.fromEntries(RO.benchReadout()[0]);
 
+test('a source at 0 mW sends no light, in any light model', () => {
+  for (const model of ['rays', 'gauss', 'field']) for (const over of [{}, { pol: 'none' }, { lamp: true, gauss: false }, { tau: 100 }]) {
+    const { el, T } = open(model, [laser({ power: 0, ...over }), screen()]), st = SS.screenStats(el('C'));
+    assert.equal(T.rays.length + T.beams.length, 0, model + ' ' + JSON.stringify(over) + ': nothing drawn');
+    assert.ok(!st || st.empty, 'nothing on the screen');
+    if (model === 'field') assert.equal(PC.diffraction(el('C')), null, 'and no field');
+  }
+  // a second source beside it still shines, all of its light its own
+  near(SS.screenStats(open('rays', [laser({ power: 0 }), laser({ id: 'S2', name: 'S2', y: 5, power: 2 }), screen()]).el('C')).powerPct, 100, 1e-9, 'the lit one');
+});
+
 test('rays that a mask or a crossed polariser stops are drawn up to it, with the power they come with', () => {
   const slits = { type: 'mask', id: 'M', name: 'M', x: 0, y: 0, angle: 0, length: 25.4, amp: '(abs(abs(x)-0.25)<0.025)', delay: '0' };
   const wall = { type: 'polariser', id: 'M', name: 'M', x: 0, y: 0, angle: 0, length: 25.4, axis: 90 };

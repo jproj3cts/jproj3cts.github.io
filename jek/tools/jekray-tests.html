@@ -18864,6 +18864,25 @@ const TESTS = [
     },
   },
   {
+    name: 'Light under the power floor: a detector and a scan that read nothing for it say so',
+    why: 'an isolator near its best read 0 mW and scanned flat, with nothing said there (1 when the line, the readout and the caption name the floor)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), $ = i => D.getElementById(i), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load({ format: 'jekray', version: 1, light: LM.gauss, elements: [{ type: 'source', name: 'S', x: -100, y: 0, gauss: true, w0: 0.5, width: 0, rays: 1, pol: 'p', power: 1 }, { type: 'cube', name: 'C', x: -60, y: 0, size: 20, reflect: 50 },
+        { type: 'polariser', name: 'A', x: -30, y: 0, axis: 0 }, { type: 'faraday', name: 'F', x: 0, y: 0, length: 25, rotation: 42, sweeps: { rotation: { min: 30, max: 48, freq: 0.5, phase: 0, wave: 'sine' } } }, { type: 'polariser', name: 'B', x: 30, y: 0, axis: 45 },
+        { type: 'mirror', name: 'M', x: 60, y: 0, angle: 180, length: 25 }, { type: 'detector', name: 'D', x: -60, y: -50, angle: 90, length: 20 }] });
+      J.select('D'); await wait(200);
+      const panel = D.querySelector('.rt-panel:not(.rt-benchbox)').textContent;
+      $('btnScan').click(); await wait(100); $('scanMetric').value = 'dmw'; $('scanN').value = '10'; $('scanRun').click();
+      for (let i = 0; i < 400 && !/steps of/.test($('scanResult').textContent); i++) await wait(20);
+      const said = $('scanResult').textContent; $('sweepsClose').click(); await wait(50);
+      const ok = /Its light is below the power floor/.test(panel) && /reaches it and is not followed, under 0.1% of its source/.test(panel) && /Between .* its light is below the power floor/.test(said);
+      if (!ok) console.warn('power floor', JSON.stringify([panel.slice(0, 700), said]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The minimap draws each beam in its own colour',
     why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
     want: 1, tol: 0, unit: '',

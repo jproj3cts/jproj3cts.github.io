@@ -35,7 +35,7 @@ import { h } from './dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
 import { blockedPct, viaCavity } from '../engines/pd-cavity.js';
 import { screenReadFrom, screenStats } from '../engines/screen-stats.js';
-import { noSource } from '../engines/dark.js';
+import { noSource, underFloor } from '../engines/dark.js';
 
 /* ==========================================================================
    Readouts: the live numbers in a part's panel, refreshed as the bench plays.
@@ -147,6 +147,9 @@ export function benchReadout() {
     : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. Each reflection, refraction or pass through a screen counts as one interaction.' +
       (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : '')];
 }
+/* the row for a part whose light fell below the power floor on its way, and so reads nothing (engines/dark.js) */
+const floorRow = el => { const u = underFloor(el);
+  return u ? [['Below the power floor', (u.mw === null ? 'light' : fmtMw(u.mw)) + ' reaches it and is not followed, under ' + u.floor + '% of its source: Settings \u203a Bench settings\u2026 \u203a Power floor']] : []; };
 /* where on the bench a screen's centroid is: along the screen it goes by the screen's own axis, which on one facing back
    along x runs down the bench. (a flat, upright screen's: tipped or rolled, the place along it is not one across the bench) */
 function centroidPlace(el, u) {
@@ -169,7 +172,7 @@ function updateReadoutsIn(container, el) {
     const from = screenReadFrom(st).map(w => 'the ' + w).join(' and ');
     const model = ['Read from', from + (mode === 'field' && from !== 'the rays' ? '; the Diffraction tab reads the field' : '')];
     let rows;
-    if (!st || st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0)];
+    if (!st || st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
     else {
       rows = [model, ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
         [el.absorb ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit'],
@@ -283,7 +286,7 @@ function updateReadoutsIn(container, el) {
     const model = lightMode() === 'field' ? 'the diffracted field' : lightMode() === 'gauss' ? 'the Gaussian beams' : 'the rays';
     if (r.refused) parts = [[['Not read', r.refused]], 'What a detector reads follows the bench\u2019s light model (Settings \u203a Light).'];
     else parts = [[...(twisted && lightMode() === 'gauss' ? [twistNote] : []), ['Read from', model + (r.pending ? ', being worked out\u2026' : '')],
-      ['Optical power', f(r.mw) + ' mW'],
+      ['Optical power', f(r.mw) + ' mW'], ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
       ...(r.scat ? [['Scattered light', f(r.scat.mw - r.scat.cross) + ' mW from a particle' + (Math.abs(r.scat.cross) > 0 ? '; its interference with the beam ' + (r.scat.cross < 0 ? 'takes ' : 'adds ') + f(Math.abs(r.scat.cross)) + ' mW' : '')]] : []),
       ...(r.qpd ? qpdRows(r.qpd, f) : []),
       r.mw > 0 ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],

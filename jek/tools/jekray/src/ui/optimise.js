@@ -20,7 +20,7 @@ import {
 } from './sweeps.js';
 import { detectorReading, fibreCoupling, notRead } from '../engines/fibre-face.js';
 import { ccdRead } from '../engines/ccd.js';
-import { darkLine, noSource } from '../engines/dark.js';
+import { darkLine, noSource, underFloor } from '../engines/dark.js';
 import { syncPanel } from './panel.js';
 import { scatterAheadStop } from './scatter.js';
 import { h } from './dom.js';
@@ -551,7 +551,8 @@ export function scanBench(el, path, v) {
 }
 /* ---------- A scan: one swept setting stepped through its range ---------- */
 /* n values evenly from From to To, the bench traced at each and the reading taken; the setting put back after.
-   Returns { pts: [{ v, raw, why? }] (raw null where nothing reads, why where the part cannot be so), n, moved }.
+   Returns { pts: [{ v, raw, why?, under? }] (raw null where nothing reads, why where the part cannot be so, under where
+   its light fell below the power floor: the floor, %), n, moved }.
    ms given: it yields { i, n, pts } after each so many milliseconds' steps, for the page to go on. The bench is then as
    it was set, traced so, and is what the page draws, saves and lets be changed meanwhile; the scan takes up again from
    its own last trace, so it reads what it would have read all at once. The bench changed meanwhile, it ends there
@@ -565,10 +566,10 @@ export function* scanGen(el, path, target, key, n, ms) {
     const v = min + (max - min) * i / (n - 1);
     // (a step the part cannot be at reads nothing: read as it is held at its limit, it would be a flat line of one value)
     const lim = sweepLimit(el, path, v);
-    let why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
-    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } return why ? null : metricRaw(target, key); }, () => ({ i, n, pts }));
+    let under = null, why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
+    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } if (why) return null; const x = metricRaw(target, key); under = x ? null : underFloor(target); return x; }, () => ({ i, n, pts }));
     if (r.moved) return { pts, n, moved: true };
-    pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null, ...(why ? { why } : {}) });
+    pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null, ...(why ? { why } : under ? { under: under.floor } : {}) });
     if (i < n - 1 && !(yield* run.turn(() => ({ i: i + 1, n, pts })))) return { pts, n, moved: true };
   }
   run.end();

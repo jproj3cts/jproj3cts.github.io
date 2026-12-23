@@ -4332,6 +4332,20 @@ const TESTS = [
 
   { group: 'System, absorption and screens' },
   {
+    name: 'A screen\u2019s Readout says it is read from the rays with a lamp alone, the Gaussian beams with a laser alone, and both with both',
+    why: 'with a lamp alone, whose light is rays in every light model, it named the Gaussian beams',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: J => {
+      const D = rigDoc(), lamp = { type: 'lamp', id: 'L', name: 'Lamp', x: 0, y: 0 }, laser = { type: 'source', id: 'S', name: 'Laser', x: -10, y: 2, angle: 0, gauss: true, w0: 1, width: 2, rays: 5 }, scr = { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 0, angle: 180, length: 40 };
+      const said = (light, ...els) => { J.load({ format: 'jekray', version: 1, light, elements: [...els, scr] }); J.trace(); J.select('Screen'); return (/Read from\s*(.*?)(Rays|Beams)/.exec(D.querySelector('#panel [data-readout]').textContent) || [])[1]; };
+      const G = { rays: false, envelope: true, field: false }, F = { rays: false, envelope: false, field: true };
+      const got = [said(G, lamp), said(F, lamp), said(G, laser), said(G, lamp, laser), said({ rays: true, envelope: false, field: false }, laser)];
+      const ok = got.join('|') === 'the rays|the rays|the Gaussian beams|the Gaussian beams and the rays|the rays';
+      if (!ok) console.log('read from', got.join('|'));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'System focal length from the probe rays',
     why: 'it must match the lens it contains',
     want: null, tol: 1e-4, rel: true, unit: ' mm',

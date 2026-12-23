@@ -41,11 +41,15 @@ export function nlcPanel(el) {
       const r = H.r, S = getEl(H.src);
       // a figure a row, under the beam they are for
       const nm2 = (+(H.nm / 2).toPrecision(6)) + ' nm', who = hits.length > 1 ? (S ? S.name : 'Beam') + ': ' : '';
-      rows.push([who + 'Fundamental, ' + (+H.nm.toPrecision(6)) + ' nm', fmtW(H.P)]);
+      // (what arrives, and how much of it lies along the crystal's z axis: only that converts)
+      const along = H.Pin > 0 ? H.P / H.Pin : 0, z = el.axis, across = z === 's' ? 'p' : 's';
+      rows.push([who + 'Fundamental arriving, ' + (+H.nm.toPrecision(6)) + ' nm', fmtW(H.Pin)]);
+      if (along < 0.999) rows.push([who + 'Along its z axis', fmtW(H.P) + (along > 0.001 ? ', ' + (+(100 * along).toPrecision(3)) + '%: only this converts'
+        : H.phiR ? ': none of it converts. Roll the crystal, or turn the light with a half-wave plate' : ': the light is polarised ' + across + ', and this crystal converts ' + z)]);
       rows.push([who + 'Harmonic, ' + nm2, fmtW(r.P2)]);
       rows.push([who + 'Converted', (+(100 * r.conv).toPrecision(3)) + '%']);
       rows.push([who + 'Efficiency, small-signal', (+(r.eta * 100).toPrecision(3)) + ' %/W']);
-      rows.push([who + 'Poling period' + (el.period > 0 ? '' : ', best for this beam'), (el.period > 0 ? el.period : +r.period.toPrecision(5)) + ' \u00b5m']);
+      rows.push([who + 'Poling period' + (el.period > 0 ? '' : ', best for this beam'), (el.period > 0 ? el.period : +r.period.toPrecision(5)) + ' \u00b5m' + (el.period > 0 ? '' : ' (no poling period set, so it is taken to be this)')]);
       rows.push([who + 'Period for a plane wave at ' + el.temp + ' \u00b0C', (+r.periodPW.toPrecision(5)) + ' \u00b5m']);
       rows.push([who + 'Indices, fundamental and harmonic', r.n1.toFixed(4) + ', ' + r.n2.toFixed(4)]);
       rows.push([who + 'Focusing \u03be = L/b (best 2.84)', String(+r.xi.toPrecision(3))]);

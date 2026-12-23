@@ -18883,6 +18883,22 @@ const TESTS = [
     },
   },
   {
+    name: 'A doubling crystal says what arrives on it, and why none of it converts',
+    why: '100 mW of p light into a crystal that converts s read a fundamental of 0 mW with no word (1 when the panel says what arrives, its polarisation and that no period is set)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), read = async pol => {
+        J.load({ format: 'jekray', version: 1, light: LM.gauss, elements: [{ type: 'source', name: 'S', x: -60, y: 0, gauss: true, w0: 0.1, wavelength: 1064, pol, power: 100 }, { type: 'nlc', name: 'X', x: 0, y: 0 }] });
+        J.select('X'); await new Promise(r => setTimeout(r, 150));
+        return D.querySelector('.rt-panel:not(.rt-benchbox) .rt-readout').textContent;
+      };
+      const p = await read('p'), s = await read('s');
+      const ok = /arriving, 1064 nm9\d(\.\d+)? mW|arriving, 1064 nm100 mW/.test(p) && /polarised p, and this crystal converts s/.test(p) && /no poling period set/.test(p) && !/converts s/.test(s) && /arriving/.test(s);
+      if (!ok) console.warn('crystal', JSON.stringify([p, s]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The minimap draws each beam in its own colour',
     why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
     want: 1, tol: 0, unit: '',

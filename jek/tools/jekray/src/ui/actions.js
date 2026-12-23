@@ -20,7 +20,8 @@ import { V3D } from './view3d.js';
 import { stopSweepsFor, updateSweepButtons } from './optimise.js';
 import { renderPanel, showSection, syncPanel } from './panel.js';
 import { h } from './dom.js';
-import { accountGate } from './pro.js';
+import { accountGate, keepHere } from './pro.js';
+import { benchIsOpening } from './opening.js';
 import { checkpoint, redoWords, switchTab, undoWords } from './tabs.js';
 import { openProjectData, parseProjectText } from '../io/open.js';
 import { saveNudge } from '../io/nudges.js';
@@ -28,7 +29,7 @@ import { goal } from '../io/usage.js';
 import { savesToCloud } from '../io/cloud.js';
 import { downloaded } from '../io/cloud-save.js';
 import { hooks } from '../core/hooks.js';
-import { scheduleSave } from '../io/autosave.js';
+import { autosaveNow, scheduleSave } from '../io/autosave.js';
 import { benchToSave, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
 
@@ -765,10 +766,12 @@ export function wireActions() {
 
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCtxMenu(); });
 
-  // leaving the page with changes not saved to a file (or the cloud): the browser asks first. This browser keeps
-  // the bench anyway (it opens again next time, and File › Earlier versions), so the question is only a reminder
+  // leaving the page with changes not saved to a file (or the cloud): this browser keeps the bench, up to its last edit,
+  // and opens it again next time. The browser's question is asked only when that cannot be done (no room for it, or
+  // keeping is off), as the changes would be lost
   window.addEventListener('beforeunload', e => {
     if (TEST_MODE || EMBED || !unsaved || !project.elements.length || (cloud && !cloud.dirty)) return;
+    if (benchIsOpening() || (keepHere() && autosaveNow())) return;
     e.preventDefault(); e.returnValue = '';
   });
 

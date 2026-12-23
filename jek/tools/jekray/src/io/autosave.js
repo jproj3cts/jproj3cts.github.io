@@ -29,7 +29,7 @@ export function autosaveCloudOf(text) {
 /* written now, as it stands with the link it has now */
 export function autosaveNow(handed) {
   clearTimeout(saveTimer); saveTimer = null;
-  try { keeper.write(handed); } catch (err) { /* the next autosave tries again */ }
+  try { keeper.write(handed); return true; } catch (err) { return false; }        // (the next autosave tries again)
 }
 export let saveTimer = null;
 export function scheduleSave() {

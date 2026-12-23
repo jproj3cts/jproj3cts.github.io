@@ -30,7 +30,8 @@
     27  a narrow window: File's rows stay where they are as the pointer passes Open recent, which opens at a press
     28  looked away from soon after a save: the picture in the cloud is brought up to date
     29  Save with JEKrayPro: to the cloud, its name asked the first time; Ctrl+S the same; the file is in the File menu
-    30  Save with a free account: the file, and said to be downloaded */
+    30  Save with a free account: the file, and said to be downloaded
+    31  leaving with changes: not asked when they are kept in this browser, the last one too; asked when there is no room */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -439,6 +440,18 @@ await scene('30 Save with a free account', async ({ p, S, reload }) => {
   await p.click('#btnSave'); await p.waitForTimeout(700); st.toast = await p.textContent('#toast'); st.after = await saveLooks(p); st.got = got.join();
   await typed(p, 'C3', 56); await p.keyboard.press('Control+s'); await p.waitForTimeout(700); st.again = got.length;
   return [st.before.dot && /\.jekray file/.test(st.before.title) && st.before.key === 'btnSaveFile' && /Downloaded/.test(st.toast) && !st.after.dot && st.got === 'My own bench.jekray' && st.again === 2 && !S.made.length, JSON.stringify(st)];
+});
+await scene('31 leaving the page', async ({ p, S }) => {
+  S.signedOut = true; await p.evaluate(() => localStorage.clear()); await p.goto('about:blank'); await p.goto(origin + '/jek/tools/jekray.html'); await ready(p); await another(p);
+  const asked = []; p.on('dialog', d => { asked.push(d.type()); d.accept(); });
+  await typed(p, 'C3', 55);
+  // (an edit, and gone before the autosave's own moment)
+  await p.evaluate(() => { const J = window.JEKray; J.checkpoint(); J.set('C3', { x: 57 }); document.getElementById('projName').dispatchEvent(new Event('input', { bubbles: true })); location.reload(); });
+  await p.waitForTimeout(500); await ready(p); const st = { quiet: asked.length, x: await p.evaluate(() => (window.JEKray.byName('C3') || {}).x) };
+  await typed(p, 'C3', 58);
+  await p.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; location.reload(); });
+  await p.waitForTimeout(500); await ready(p); st.full = asked.join();
+  return [!st.quiet && st.x === 57 && st.full === 'beforeunload', JSON.stringify(st)];
 });
 // the other apps that save to the cloud, by the same rules
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);

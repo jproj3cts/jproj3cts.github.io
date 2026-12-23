@@ -61,13 +61,16 @@ async function listenIn(profile, note) {
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = () => j(new Error('no debugging port')); });
   const send = (method, params = {}, sessionId) => new Promise(r => { const n = ++id; wait.set(n, r); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
   ws.onclose = () => { for (const r of wait.values()) r({}); wait.clear(); };
-  const attach = s => send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, s);
+  // a page's workers with it; tabs one by one as they open (attached to through the page that opened them, a new tab hangs)
+  const attach = s => send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true, filter: [{ type: 'worker' }, { type: 'shared_worker' }, { exclude: true }] }, s), had = new Set();
   ws.onmessage = m => {
     const d = JSON.parse(m.data);
     if (d.id) { const r = wait.get(d.id); wait.delete(d.id); if (r) r(d); return; }
     const p = d.params, u = pages.get(d.sessionId)?.url;
-    if (d.method === 'Target.attachedToTarget') {
-      const { type, url } = p.targetInfo; pages.set(p.sessionId, { type, url });
+    if (d.method === 'Target.targetCreated') { const t = p.targetInfo; if (t.type === 'page' && !had.has(t.targetId)) { had.add(t.targetId); send('Target.attachToTarget', { targetId: t.targetId, flatten: true }); } }
+    else if (d.method === 'Target.targetInfoChanged') { for (const v of pages.values()) if (v.id === p.targetInfo.targetId) v.url = p.targetInfo.url; }
+    else if (d.method === 'Target.attachedToTarget') {
+      const { type, url, targetId } = p.targetInfo; pages.set(p.sessionId, { type, url, id: targetId });
       send('Runtime.enable', {}, p.sessionId); send('Log.enable', {}, p.sessionId); attach(p.sessionId);
     } else if (d.method === 'Target.detachedFromTarget') pages.delete(p.sessionId);
     else if (d.method === 'Runtime.exceptionThrown') note({ kind: 'exception', page: u, text: p.exceptionDetails.exception?.description || p.exceptionDetails.text });
@@ -75,7 +78,7 @@ async function listenIn(profile, note) {
     else if (d.method === 'Log.entryAdded' && /error|warning/.test(p.entry.level)) note({ kind: 'log.' + p.entry.level, page: u, text: p.entry.text, url: p.entry.url });
     else if (d.method === 'Inspector.targetCrashed') note({ kind: 'crash', page: u });
   };
-  await attach();
+  await send('Target.setDiscoverTargets', { discover: true, filter: [{ type: 'page' }, { exclude: true }] });
   // is the page answering? how long it was held up, when it was
   let busy = false;
   const beat = setInterval(async () => {

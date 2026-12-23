@@ -61,7 +61,7 @@ html, body { margin: 0; background: var(--jek-well); }
 
 /* properties: name | value | unit */
 .film-props { width: 100%; }
-.film-props th { text-align: left; font-weight: 400; color: var(--jek-ink-soft); padding: 0.28rem 0.5rem 0.28rem 0; white-space: nowrap; }
+.film-props th { text-align: left; font-weight: 400; color: var(--jek-ink-soft); padding: 0.28rem 0.5rem 0.28rem 0; }
 .film-props td { padding: 0.12rem 0; text-align: right; }
 .film-props td.unit { width: 1.6rem; padding-left: 0.35rem; text-align: left; color: var(--jek-ink-soft); font-size: 0.78rem; }
 .film-props tr + tr th, .film-props tr + tr td { border-top: 1px solid var(--jek-line); }

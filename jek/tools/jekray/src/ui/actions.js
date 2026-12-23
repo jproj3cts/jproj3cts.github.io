@@ -193,6 +193,8 @@ export function partsListMenu(X, Y, el) {
     { label: 'Unsuppress', fn: () => suppressEls([el], false) },
     { label: 'Delete', key: 'Del', fn: () => removeEls([el]) }]);
 }
+/* why parts locked in place do not move, or '' when one of them can */
+export const lockedSays = list => (list.length && list.every(e => e.locked) ? (list.length === 1 ? list[0].name + ' is' : 'They are') + ' locked in place' : '');
 export function setLocked(list, on) { checkpoint(); for (const e of list) { if (on) e.locked = true; else delete e.locked; } changed(true); }
 export function moveToTab(list, id) { checkpoint(); for (const e of list) e.bench = id; switchTab(id); setSelection(list); changed(true); }
 /* line up and space out: the middles on one line, or evenly between the outermost two */
@@ -278,7 +280,7 @@ export function editCommand(k) {
   else if (k === 'dup') duplicateSel();
   else if (k === 'del') removeEls(list);
   else if (k === 'all') setSelection(project.elements.filter(x => onTab(x) && (!partsLocked() || x.type === 'draw')));
-  else if (k === 'rot') { if (list.every(x => x.locked)) toast((list.length === 1 ? list[0].name + ' is' : 'They are') + ' locked in place'); else rotateEls(list, 90); }
+  else if (k === 'rot') { if (list.every(x => x.locked)) toast(lockedSays(list)); else rotateEls(list, 90); }
   else if (k === 'group') groupEls(list);
   else if (k === 'ungroup') ungroupEls(list);
 }

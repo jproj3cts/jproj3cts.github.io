@@ -19499,6 +19499,22 @@ const TESTS = [
     },
   },
   {
+    name: 'A part locked in place refuses a typed position or angle and says why, as it refuses a drag; its other settings are typed as before',
+    why: 'X typed on a locked screen moved it, and nothing said it was locked',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'screen', id: 'D', name: 'Scr', x: 44, y: 3, angle: 180, length: 40, locked: true }] }); J.select('Scr'); await frames();
+      const type = async (path, v) => { const i = D.querySelector('#panel input[data-path="' + path + '"]'); i.focus(); i.value = v; i.dispatchEvent(new W.Event('input', { bubbles: true })); await frames(1);
+        const during = J.byName('Scr')[path]; i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); i.dispatchEvent(new W.Event('change', { bubbles: true })); i.blur(); await frames();
+        return [during, J.byName('Scr')[path], D.body.textContent.includes('Scr is locked in place')]; };
+      const undo0 = D.getElementById('btnUndo').disabled, x = await type('x', '10'), a = await type('angle', '90'), undo1 = D.getElementById('btnUndo').disabled, len = await type('length', '30');
+      const ok = x[0] === 44 && x[1] === 44 && x[2] && a[1] === 180 && undo0 === undo1 && len[1] === 30;
+      if (!ok) console.warn('locked: ' + JSON.stringify([x, a, undo0, undo1, len]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A source with more wavelengths calls its Power that of all its lines',
     why: 'Or a set kept the wavelength above and shared the power with those it added, and nothing on the panel said so',
     want: 1, tol: 0, unit: ' (1 = as described)',

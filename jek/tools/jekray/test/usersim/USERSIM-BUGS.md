@@ -2199,7 +2199,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: each has a cause of its own; one at a time, as US-149 was.
 
 ## US-199: Two tabs of one browser on a cloud bench: the stale tab saves over the other, and the overwritten work is nowhere
-- Status: open
+- Status: fixed in aa3669fe, in JEKray, JEKion, JEKfilm and JEKcad (`io/cloud-save.js`)
 - Kind: bug, high
 - Area: jek/tools/jekray/src/io/cloud.js:170-210 (cloudPush conflict path, sentRead/sentWas); jek-api/src/benches.js:353-400 (save)
 - Found: visits H6D 3, 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2207,9 +2207,11 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: a warning or a choice before one writes over the other; the overwritten version kept.
 - Reproduce: one cloud bench in two tabs; change and save in B; change anything in A and wait 30 s.
 - Proposed: keep the "what I sent" mark per tab (sessionStorage or memory, plus the closing save's case), and have the server keep the replaced head whenever a save follows a 409.
+- Fix: what a tab last sent is kept in its own link. A save over a version the page has not seen puts that version into the history first ("From another tab or device", or "Saved by" and the person), then saves over it, and does it again if a third save arrives in between. Offline, or as the page closes, nothing is written over.
+- Proposed for the API, in the long run: keep the replaced head itself when a save says it goes over another version, so two calls (and the moment between them) become one.
 
 ## US-200: A clash between two browsers: "it is in this bench's history" is false, and "Open that version" says "No such version."
-- Status: open
+- Status: fixed in aa3669fe, with the API as it is: the page puts the version there before it saves over it
 - Kind: bug, high
 - Area: jek-api/src/benches.js:397 (a version is cut only for the new content, on checkpoint, label or every 10 minutes); jek/tools/jekray/src/io/cloud.js:200-210
 - Found: visits none directly (the lead's reading of H6D 3, 4; confirmed), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2217,9 +2219,10 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the version written over is in the history.
 - Reproduce: two browsers, one bench, save in one, then in the other within 10 minutes.
 - Proposed: in save(), cut the current head as a version before replacing it when the client says it is saving over another's (a flag with the retry, or whenever If-Match was refused just before). The API needs the owner's deploy.
+- Proposed for the API: as US-199.
 
 ## US-201: The editing lease warns and follows only a tab with nothing unsaved
-- Status: open
+- Status: fixed in aa3669fe: asked at the lease’s renewal, within the minute, and at once for another tab of the same browser
 - Kind: bug, high
 - Area: jek/tools/jekray/src/io/cloud.js:53-97 (the lease is per user, not per tab)
 - Found: visits H6D 3, 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2227,9 +2230,10 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: a tab with unsaved changes is told that the cloud has moved on, before it writes.
 - Reproduce: as the first entry.
 - Proposed: compare the lease reply's version with this tab's own; if newer and this tab is dirty, hold the autosave and offer the choice.
+- Proposed for the API: a lease for each tab, so two tabs of one person can be told apart; the bench’s name in the lease’s reply, so a rename made in another browser shows before the next save.
 
 ## US-202: A bench forked or renamed in JEKsuite opens under the old name, and the next autosave renames it back
-- Status: open
+- Status: fixed in aa3669fe, in every app; the name inside the content still differs until the next save
 - Kind: bug, high
 - Area: jek/tools/jekray/src/io/cloud.js:359 (cloudOpen takes the name from the content) and :184 (cloudPush sends project.name); jek-api/src/benches.js:404 (patch) and :544 (fork) leave content.name alone
 - Found: visits H3S 7, 8, 9, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2237,9 +2241,10 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the title and the name are the fork's (or the new one).
 - Reproduce: History > Fork > Open on the fork row; change the lens; wait; look at My benches.
 - Proposed: cloudOpen and the follow set project.name from the bench's name (meta), in every app.
+- Proposed for the API: fork and rename write the name into the content too.
 
 ## US-203: Earlier versions holds nothing of new work for five minutes, and after an idle spell keeps the spoiled state
-- Status: open
+- Status: fixed in aa3669fe
 - Kind: bug, high
 - Area: jek/tools/jekray/src/io/autosave.js:18-26, 58 (keepSnapshot after the change, throttled by SNAP_EVERY)
 - Found: visits H2D 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2249,7 +2254,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: snapshot the state before the first change after the interval, and on pagehide.
 
 ## US-204: Two tabs signed out share one autosave, and the last to write wins
-- Status: open
+- Status: fixed in aa3669fe: the other tab’s bench is kept in Earlier versions before it is written over
 - Kind: bug, high
 - Area: jek/tools/jekray/src/io/autosave.js:52-58
 - Found: visits none (found while checking H2D), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2259,7 +2264,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: before writing over an autosave another tab wrote, keep it in Earlier versions. The owner may want per-tab sessions instead.
 
 ## US-205: Earlier versions rows cannot be told apart
-- Status: open
+- Status: fixed in aa3669fe and da4d10c2: the seconds, and a line of what differs
 - Kind: usability, medium
 - Area: jek/tools/jekray/src/ui/news.js ~250-280
 - Found: visits H2D 5, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2279,7 +2284,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the owner's choice (what the bar's button is). At least the toast should say "Downloaded".
 
 ## US-207: Cloud history is hard to find, and "Saved to the cloud" does not say that most saves are not kept
-- Status: open
+- Status: fixed in da4d10c2
 - Kind: usability, low
 - Area: jek/tools/jekray/src File menu; jek/tools/jeksuite history page
 - Found: visits H3S 2, 3, 5, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2289,7 +2294,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: "History of this bench" in File; name the gap in the list.
 
 ## US-208: Restoring a cloud version keeps the old thumbnail
-- Status: open
+- Status: fixed on JEKsuite in da4d10c2, in the browser that did the restore or the merge; elsewhere the old picture shows until the next save
 - Kind: bug, low
 - Area: jek-api/src/benches.js:507 (restore's UPDATE leaves thumb_key)
 - Found: visits H3S 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2297,9 +2302,10 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the restored state's picture, or none.
 - Reproduce: save a picture, restore version 1, list the bench.
 - Proposed: clear or copy the thumbnail on restore (needs a deploy).
+- Proposed for the API: `restore` clears `thumb_key`, or copies the picture of the version restored. Needs the owner’s deploy.
 
 ## US-209: Undo after changing Light (or Fade, ray look) is an empty step
-- Status: open
+- Status: fixed in 67a2acd1: every step keeps the light, and Edit names it
 - Kind: bug, medium
 - Area: jek/tools/jekray/src/ui/panel-cavity.js:442 (checkpoint before setLightMode); ui/tabs.js snapshot() keeps light only in whole-bench steps
 - Found: visits C9D 2, 4, 6, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2339,7 +2345,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: rebuild the rows when the light changes.
 
 ## US-213: Undo changes a tab that is not on show, says nothing, and leaves the panel of a part on another tab
-- Status: open
+- Status: fixed in 67a2acd1: Undo and Redo go to the tab the change is on and say so
 - Kind: usability, medium
 - Area: jek/tools/jekray/src/ui/tabs.js:156 (restore) and :266 (undo)
 - Found: visits B6D 6, 8, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2359,7 +2365,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: undo the automatic pan on close if the person has not panned since.
 
 ## US-215: A bench's tab has no right-click menu
-- Status: open
+- Status: fixed in 67a2acd1: Rename and Close; closing a tab says that Undo brings it back
 - Kind: usability, low
 - Area: jek/tools/jekray/src/ui/tabs.js
 - Found: visits B6D 3, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker

@@ -32,6 +32,14 @@ export async function check(pw, base, shots) {
       if (nd.n > 3) { await p.click('#btnUndo'); await p.waitForTimeout(100); }
       const undone = await p.evaluate(() => window.JEKfilm.film().layers.map(L => L.d));
       ok('A preset, then Optimise thicknesses: the merit falls; Undo puts the thicknesses back', before === 3 && /^Merit .* to .* in \d+ tries$/.test(opt.toast) && JSON.stringify(opt.d) !== JSON.stringify(undone) && undone.length === 3, JSON.stringify([opt, undone]));
+      // the properties, for every kind of coating: inside their panel, their units too
+      const outside = [];
+      for (const t of await p.$$eval('select[aria-label="What the coating is for"] option', o => o.map(x => x.value))) {
+        await p.selectOption('select[aria-label="What the coating is for"]', t);
+        const over = await p.evaluate(() => { const T = document.querySelector('.film-props'), q = T.parentElement; return T.getBoundingClientRect().right - (q.getBoundingClientRect().right - parseFloat(getComputedStyle(q).paddingRight)); });
+        if (over > 0.5) outside.push(t + ' by ' + over.toFixed(1) + ' px');
+      }
+      ok('The Design panel’s properties, units and all, stay inside its border', !outside.length, outside.join(', '));
       await p.selectOption('select[aria-label="What the coating is for"]', 'edge');
       const edge = await p.evaluate(() => ({ turns: !!document.querySelector('input[aria-label="Edge wavelength (nm)"]'), passes: !!document.querySelector('select[aria-label="Which side passes"]') }));
       await p.click('#tabTolerance'); await p.waitForTimeout(100);

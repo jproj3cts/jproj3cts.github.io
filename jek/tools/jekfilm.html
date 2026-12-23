@@ -355,6 +355,7 @@
   .rt-mode canvas { flex: none; border-radius: 2px; }
   /* the zoom buttons and the save buttons: each at its own width, the row wrapping when the
      panel is narrow rather than squeezing one into the next */
+  .rt-plotnone { display: flex; align-items: center; justify-content: center; min-height: 6rem; margin: 0; padding: 0.5rem 1rem; border: 1px dashed var(--jek-line-2); text-align: center; font-size: 0.85rem; }   /* why a plot is empty, where it would be */
   .rt-zoom { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem; margin-top: 0.35rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
   .rt-zoom > * { flex: none; }
   .rt-zoom span { margin-left: 0.35rem; }
@@ -1679,6 +1680,7 @@
   #bench.texting, #bench.texting.over { cursor: text; }
   .rt-textedit { position: absolute; z-index: 7; margin: 0; padding: 2px 4px; box-sizing: content-box; min-width: 3rem; resize: none; overflow: hidden; white-space: pre;
     line-height: 1.25; color: #1b2328; background: rgba(255,255,255,0.94); border: 1px dashed #8b6ee0; border-radius: 0; outline: none; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+  .rt-textedit.pale { background: rgba(27,35,40,0.96); }
   .rt-rgroup { flex: none; width: 42px; height: 42px; padding: 2px; background: none; border: 1px solid transparent; border-radius: 2px; cursor: pointer; }
   .rt-rgroup img { display: block; width: 36px; height: 36px; border-radius: 2px; pointer-events: none; }
   .rt-rgroup:hover, .rt-rgroup.on, .rt-rgroup:focus-visible { outline: none; border-color: var(--rt-over-mute); }
@@ -1866,6 +1868,8 @@
   /* a free account's free uses of it left this month (io/tasters.js) */
   .rt-proneed[data-free]::after, .rt-sub.rt-proneed[data-free]::before { content: attr(data-free) ' free'; background: var(--jek-cyan-dark, #0e6e7a); }
   .rt-acctneed::after, .rt-sub.rt-acctneed::before { content: 'Free account'; background: var(--jek-cyan-dark, #007893); }
+  /* (a button that is only an icon has no room for one: its tooltip says it, and pressing it asks) */
+  .rt-icon.rt-proneed::after, .rt-icon.rt-acctneed::after, .rt-swicon.rt-proneed::after, .rt-swicon.rt-acctneed::after { content: none; }
   /* in a menu, at the row's right; a submenu's own arrow (its ::after) stays last, the badge before it */
   .rt-imenu > .rt-proneed::after, .rt-imenu > .rt-acctneed::after, .rt-ctx > .rt-proneed::after { margin-left: auto; font-size: 0.66rem; }
   .rt-imenu > .rt-sub.rt-acctneed::before, .rt-imenu > .rt-sub.rt-proneed::before { order: 1; margin-left: auto; font-size: 0.66rem; }
@@ -2310,12 +2314,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   /* (kept in view at the right where long values make the table wider than the dock) */
   .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; text-align: right; position: sticky; right: -0.7rem; background: var(--jek-panel); }
   .rt-swtable .rt-swicon { width: 1.5rem; height: 1.5rem; padding: 0; margin-left: 0.1rem; font-size: 0.8rem; background: transparent; border-color: transparent; color: var(--jek-ink-soft); }
-  /* signed out, the record button is as wide as its badge; where the dock has no room for that the badge rests, its
-     reason in the tooltip, as the bar's do */
-  .rt-swtable .rt-swicon.rt-acctneed { width: auto; min-width: 1.5rem; }
   #swPlayList { container-type: inline-size; }
   @container (max-width: 52rem) {
-    .rt-swtable .rt-swicon.rt-acctneed::after { content: none; }
     .rt-swtable td.rt-swslider { min-width: 3rem; }
     .rt-swtable td input[type=text]:not(:placeholder-shown) { min-width: max(2.2rem, calc(var(--ch, 0) * 1ch + 0.6rem + 4px)); }
   }
@@ -2402,8 +2402,8 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-props td { padding: 0.12rem 0; text-align: right; }
 .film-props td.unit { width: 1.6rem; padding-left: 0.35rem; text-align: left; color: var(--jek-ink-soft); font-size: 0.78rem; }
 .film-props tr + tr th, .film-props tr + tr td { border-top: 1px solid var(--jek-line); }
-.film-props select { max-width: 10.5rem; text-align: right; }
-.film-props input.film-subsearch { width: 10.5rem; max-width: 100%; font: inherit; }
+.film-props select { max-width: 9rem; text-align: right; }
+.film-props input.film-subsearch { width: 9rem; max-width: 100%; font: inherit; }
 .film-props td > .mono { padding-right: 0.4rem; }
 .film-ws .rt-lcond .rt-lsub { margin: 0.8rem 0 0; font-size: 0.76rem; color: var(--jek-ink-soft); }
 .film-warn { margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--rt-warm-ink2); }
@@ -2996,8 +2996,11 @@ function coatMerit(layers, spec, nW = 41, nA = 5) {
   }
   return cnt ? sum / cnt : 0;
 }
+/* the wavelengths across the band that every figure and curve of a coating is read at (its mean, largest and least, the
+   limits of JEKfilm's Make it, its tolerance runs), so one figure is the same wherever it is shown */
+const COAT_POINTS = 121;
 /* the reflectance across the band at an angle (degrees), N points: { nms, R } */
-function coatCurve(layers, spec, deg, N = 121) {
+function coatCurve(layers, spec, deg, N = COAT_POINTS) {
   const ci = Math.cos((deg || 0) * Math.PI / 180), nms = [], R = [];
   for (let i = 0; i < N; i++) { const nm = spec.lo + (spec.hi - spec.lo) * i / (N - 1); nms.push(nm); R.push(stackR(layers, spec.n0, spec.ns, ci, nm, spec.pol)); }
   return { nms, R };
@@ -3011,7 +3014,7 @@ function coatAngles(layers, spec, N = 91) {
 /* the figures a designer reads: the mean and worst reflectance over the band at the smallest angle (square on unless
    theta0 is given) and at the largest, the reflectance at the design wavelength at the smallest angle, and the merit */
 function coatSummary(layers, spec) {
-  const at = deg => { const c = coatCurve(layers, spec, deg, 61); let m = 0, w = 0; for (const r of c.R) { m += r; w = Math.max(w, r); } return { mean: m / c.R.length, worst: w }; };
+  const at = deg => { const c = coatCurve(layers, spec, deg); let m = 0, w = 0; for (const r of c.R) { m += r; w = Math.max(w, r); } return { mean: m / c.R.length, worst: w }; };
   const a0 = spec.theta0 || 0, c0 = at(a0), ct = spec.theta > a0 ? at(spec.theta) : c0;
   return { mean: c0.mean, worst: c0.worst, meanAt: ct.mean, worstAt: ct.worst, design: stackR(layers, spec.n0, spec.ns, Math.cos(a0 * Math.PI / 180), spec.design, spec.pol), merit: coatMerit(layers, spec), bare: ((spec.n0 - spec.ns) / (spec.n0 + spec.ns)) ** 2 };
 }
@@ -3378,7 +3381,7 @@ function dfMetaPairs(meta) {
   for (const [k, v] of Object.entries(meta || {})) if (k !== 'parts' && k !== 'items' && k !== 'title' && v !== undefined && v !== null && v !== '') out.push([DF_META_LABEL[k] || k, typeof v === 'object' ? JSON.stringify(v) : v]);
   return out;
 }
-const DF_META_LABEL = { title: 'What', bench: 'Bench', tab: 'Tab', version: 'JEKray version', created: 'Created', source: 'Made by', script: 'Script', note: 'Note' };
+const DF_META_LABEL = { title: 'What', bench: 'Bench', tab: 'Tab', lightModel: 'Light model', version: 'JEKray version', created: 'Created', source: 'Made by', script: 'Script', note: 'Note' };
 /* what each item is, for the file's own description of itself */
 function dfDescribe(item) {
   if (item.kind === 'table') return { kind: 'table', about: item.about || '', rows: item.cols.length ? item.cols[0].values.length : 0, columns: item.cols.map(c => ({ name: c.name, unit: c.unit || '', key: dfColKey(c), type: dfColType(c) })) };
@@ -4053,7 +4056,7 @@ function normFilmTol(t) {
 }
 const tolPct = (sorted, p) => { if (!sorted.length) return NaN; const x = (sorted.length - 1) * p, i = Math.floor(x), f = x - i; return sorted[i] + (sorted[Math.min(sorted.length - 1, i + 1)] - sorted[i]) * f; };
 function filmTolerance(layers, spec, tol) {
-  const T = normFilmTol(tol), rnd = seededRng(T.seed), N = 81, a0 = spec.theta0 || 0;
+  const T = normFilmTol(tol), rnd = seededRng(T.seed), N = COAT_POINTS, a0 = spec.theta0 || 0;
   const stat = R => { let m = 0, w = 0; for (const r of R) { m += r; w = Math.max(w, r); } return [m / R.length, w]; };
   const nom = coatCurve(layers, spec, a0, N), nomMerit = coatMerit(layers, spec), [nomMean, nomWorst] = stat(nom.R);
   const cols = nom.nms.map(() => []), merits = [], means = [], worsts = [], stacks = [];
@@ -4102,8 +4105,8 @@ function surfaceT(layers, spec, ci, nm, pol = spec.pol) {
 /* the reflectance (or, kind 'T', the transmittance) over the band and the angles judged, five angles across them */
 function sampleR(layers, spec, keep, kind) {
   const out = [], nA = spec.theta > spec.theta0 ? 5 : 1;
-  for (let i = 0; i < 61; i++) {
-    const nm = spec.lo + (spec.hi - spec.lo) * i / 60;
+  for (let i = 0; i < COAT_POINTS; i++) {
+    const nm = spec.lo + (spec.hi - spec.lo) * i / (COAT_POINTS - 1);
     if (keep && !keep(nm)) continue;
     for (let j = 0; j < nA; j++) {
       const a = spec.theta0 + (spec.theta - spec.theta0) * (nA > 1 ? j / (nA - 1) : 0), ci = Math.cos(a * Math.PI / 180);

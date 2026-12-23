@@ -679,7 +679,7 @@ export function renderPanel() {
   if (mainShows) renderInto(mainPanel, sel);
   mainPanel.classList.toggle('rt-tall', sheetTall);
   // newly selected on a phone: kept clear of the sheet
-  if (sel && sel.id !== sheetFor && mainShows) { sheetReveal(sel); if (opens && !phone) showBesidePanel(sel.id); requestRender(); }
+  if (sel && sel.id !== sheetFor && mainShows) { sheetReveal(sel); if (opens && !phone) showBesidePanel(selection().length ? selection().map(e => e.id) : [sel.id]); requestRender(); }
   sheetFor = sel ? sel.id : null;
   let after = mainPanel;
   for (const id of pins) {

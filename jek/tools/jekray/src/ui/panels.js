@@ -399,7 +399,7 @@ function aberSection(el) {
     'Zernike terms are fitted along the meridian (fringe numbering, the tangential ones), and Seidel’s across the fields; H is the field over its largest. The bench is 2D, so this is the tangential section only: astigmatism and field curvature show together as W22T, a focus that moves with the field. One wavelength (the first) down the path most rays take.'], 'note', 'margin-top:0.4rem'));
 }
 function aberReadout(el, A) {
-  if (!A) return [];                                    // (the note under the plot says why)
+  if (!A) return [];                                    // (the words in the plot's place say why)
   const ok = A.fields.filter(f => f.ok);
   if (!ok.length) return [h('p', { class: 'note' }, 'Too few rays of ' + A.srcName + ' reach this screen at any field (five or more are needed).')];
   const w = v => isFinite(v) ? (Math.abs(v) < 5e-6 ? '0' : Math.abs(v) >= 100 ? v.toFixed(0) : (+v.toPrecision(3)).toString()) + ' λ' : '–';
@@ -426,7 +426,15 @@ function aberReadout(el, A) {
   const scroll = t => h('div', { style: 'overflow-x:auto;max-width:100%' }, t);
   return [dl, scroll(tab), helpLine('Best focus, Strehl ratio and Zernike terms (in waves):', ['Best focus: how far before the screen (+) the fan is narrowest. Strehl ratio from the RMS wavefront error about the best focus, exp(−(2πσ)²), where that is small. Zernike terms along the meridian, in waves:'], 'note'), scroll(zt)];
 }
+/* a plot with nothing in it: why, in words, where the plot would be ('' puts the plot back, before it is measured to be
+   drawn). Under the empty axes and their buttons it was missed. */
+function plotNone(cv, note, why) {
+  const frame = cv.parentElement;
+  if (!cv._none) frame.before(cv._none = h('p', { class: 'rt-plotnone' }));
+  cv._none.hidden = !why; frame.hidden = !!why; cv._none.textContent = why; note.textContent = '';
+}
 function drawAberPlot(cv, note, el) {
+  plotNone(cv, note, '');
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = 200;
   cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
   const c = cv.getContext('2d');
@@ -434,7 +442,7 @@ function drawAberPlot(cv, note, el) {
   cv._full = null; cv._csv = null;
   const A = aberrations(el), view = vs(el).aberView;
   const ok = A ? A.fields.filter(f => f.ok) : [];
-  if (!ok.length) { note.textContent = A ? 'Too few rays reach this screen.' : (tabWhy(el).aber || 'No rays of a fan reach this screen') + '.'; return; }
+  if (!ok.length) { plotNone(cv, note, A ? 'Too few rays reach this screen.' : (tabWhy(el).aber || 'No rays of a fan reach this screen') + '.'); return; }
   const fT = A.point ? { kind: 'len', title: 'object height' } : { kind: 'plain', title: 'field angle, °' };
   const col = H => { const t = (H + 1) / 2; return 'hsl(' + Math.round(220 - 220 * t) + ',70%,' + (45 - 10 * Math.abs(H)) + '%)'; };
   let series = [], sx, sy, lines = false, text = '';
@@ -464,7 +472,7 @@ function drawAberPlot(cv, note, el) {
     text = 'RMS wavefront error at the screen (blue) and at each field’s best focus (red); 0.07 waves is the Maréchal criterion for diffraction-limited.';
   }
   const all = series.flatMap(S => S.pts).filter(q => isFinite(q[0]) && isFinite(q[1]));
-  if (!all.length) { note.textContent = 'Nothing to show.'; return; }
+  if (!all.length) { plotNone(cv, note, 'Nothing to show.'); return; }
   plotCsv(cv, plotName(el, ABER_PLOTS, view), ['x', 'y', 'field'], series.flatMap(S => S.pts.map(q => [q[0], q[1], S.H])));
   let x0 = Math.min(...all.map(q => q[0])), x1 = Math.max(...all.map(q => q[0])), y0 = Math.min(...all.map(q => q[1])), y1 = Math.max(...all.map(q => q[1]));
   if (x1 - x0 < 1e-12) { const m = Math.abs(x0) * 0.1 + 1e-6; x0 -= m; x1 += m; }
@@ -489,6 +497,7 @@ function drawAberPlot(cv, note, el) {
 }
 
 function drawRayPlot(cv, note, el) {
+  plotNone(cv, note, '');
   const all = (lastTrace.screens[el.id] || []).filter(t => !t.chief);
   const st = screenStats(el);
   const dpr = window.devicePixelRatio || 1;
@@ -500,7 +509,7 @@ function drawRayPlot(cv, note, el) {
   c.clearRect(0, 0, w, hgt);
   cv._full = null; cv._csv = null;
   updateSyncButtons();
-  if (!all.length || !st || st.empty) { note.textContent = (tabWhy(el).rays || 'Nothing has reached this screen') + '.'; return; }
+  if (!all.length || !st || st.empty) { plotNone(cv, note, (tabWhy(el).rays || 'Nothing has reached this screen') + '.'); return; }
 
   const lam = (st.nm || 633) * 1e-6;
   const centroid = st.centroid;
@@ -528,7 +537,7 @@ function drawRayPlot(cv, note, el) {
     pts = all.map(t => [t.y, t.opl, t]); yl = 'optical path (mm)'; sy = { kind: 'len', title: 'optical path' };
   }
   pts = pts.filter(q => isFinite(q[0]) && isFinite(q[1]));
-  if (!pts.length) { note.textContent = 'That plot has nothing to show for these rays.'; return; }
+  if (!pts.length) { plotNone(cv, note, 'That plot has nothing to show for these rays.'); return; }
   plotCsv(cv, plotName(el, RAY_PLOTS, vs(el).rayView), [xl, yl, ...(st.mixed ? ['wavelength (nm)'] : [])], pts.map(([x, y, t]) => st.mixed ? [x, y, t.nm] : [x, y]));
 
   const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);

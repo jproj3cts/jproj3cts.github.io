@@ -4,7 +4,7 @@ import { fmtFs, fmtFs2, fmtLen } from '../core/format.js';
 import { hooks } from '../core/hooks.js';
 import { studyNow, studyStep } from '../core/study.js';
 import { project } from '../state/project.js';
-import { getEl, lightMode } from '../state/elements.js';
+import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { holdTrace, paraxial, setLastTraceKey, traceKeyRestNow, traceScene } from '../engines/trace.js';
 import { setFibreNetMemo } from '../engines/fibre.js';
 import { stepStore } from '../engines/sweep-store.js';
@@ -23,7 +23,7 @@ import { h } from './dom.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
 import { blockedPct, diffraction, strehlOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
-import { screenStats } from '../engines/screen-stats.js';
+import { screenReadFrom, screenStats } from '../engines/screen-stats.js';
 import { changed } from './actions.js';
 import { randn, seededRng } from '../core/numeric.js';
 import { recHolds } from '../io/video.js';
@@ -133,7 +133,6 @@ export function metricWhy(el, m) {
   if (m.fam === 'gauss' || el && (el.type === 'fibre' || el.mmw)) return mode === 'rays' ? choose('gauss') : '';
   return (m.key === 'wfRMS' || m.key === 'wfPV') && mode !== 'rays' ? choose('rays') : '';
 }
-const LIGHT_NAMES = { rays: 'Rays', gauss: 'Gaussian beams', field: 'Diffracted field' };
 export const metricByKey = key => METRICS.find(m => m.key === key);
 /* the one line under a part's name in its panel: what it reads now, in a few words (ui/panel.js, through hooks:
    the same measures the optimiser takes, so the line and the readouts agree); '' for a part that reads nothing */
@@ -148,7 +147,12 @@ export function partHeadline(el) {
   if (el.type === 'detector') { const r = detectorReading(el); if (r.pending && !(r.mw > 0)) return 'Its light is being worked out\u2026'; }
   if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' mW on it' + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : ''); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + ' \u00b7 ' + t('cmw', w) + ' mW on its pixels'; }
-  if (el.type === 'screen') { const r = v('rms'), p = v('power'); return r === null ? (lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it') : 'Spot ' + t('rms', r) + ' RMS' + (p !== null ? ' \u00b7 ' + t('power', p) + ' of the light' : '') + (lightMode() === 'field' ? ' \u00b7 from the Gaussian beams' : ''); }
+  if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
+    const says = t('rms', r) + ' RMS' + (p !== null ? ' \u00b7 ' + t('power', p) + ' of the light' : '');
+    // (in the diffracted field these are the beams' figures, not the field's, which the Diffraction tab has: said first)
+    if (lightMode() !== 'field') return 'Spot ' + says;
+    const from = screenReadFrom(screenStats(el)).join(' and ');
+    return from[0].toUpperCase() + from.slice(1) + ', not the field: spot ' + says + '. The field\u2019s figures: Diffraction tab'; }
   if (el.type === 'lens') { const f = v('efl'), b = v('bfl'); return f === null || !isFinite(f) ? '' : 'f ' + t('efl', f) + (b !== null && isFinite(b) ? ' \u00b7 BFL ' + t('bfl', b) : ''); }
   if (el.type === 'fibre') { const c = v('couple'), mw = v('fibremw'); return c === null ? 'No light on its end' : t('couple', c) + ' into the fibre' + (mw !== null ? ' \u00b7 ' + t('fibremw', mw) + ' mW' : ''); }
   if (el.type === 'stop') { const b = v('blocked'); return b === null ? 'No light reaches it' : 'Stops ' + t('blocked', b) + ' of what its sources emit' + (lightMode() === 'field' ? ' \u00b7 from the Gaussian beams' : ''); }

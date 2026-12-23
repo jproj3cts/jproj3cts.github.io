@@ -35,6 +35,21 @@ export async function check(pw, base, shots) {
       ok('Signed out: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }
+    // a free account with nothing in the cloud: what the empty list says it can do
+    {
+      const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
+      await route(p, { signedIn: true, free: true });
+      await p.goto(base + '/jek/tools/jeksuite.html');
+      await p.waitForSelector('.rt-hempty', { timeout: 10000 }).catch(() => {});
+      const list = await p.evaluate(() => (document.querySelector('.rt-hempty') || {}).textContent);
+      if (shots) await p.screenshot({ path: shots + '/jeksuite-free.png' });
+      await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'JEKray').click());
+      await p.waitForSelector('#appPreview p', { timeout: 5000 }).catch(() => {});
+      const app = await p.evaluate(() => (document.querySelector('#appPreview p') || {}).textContent);
+      ok('A free account’s empty list says that the cloud needs JEKrayPro and where its work is kept, and does not send it to Save to cloud', [list, app].every(t => /needs JEKrayPro.*in this browser/.test(t) && !/Save to cloud/.test(t)), JSON.stringify([list, app]));
+      ok('A free account: no page errors', !errs.length, errs.join(' | '));
+      await p.close();
+    }
     // signed in: benches of both apps, the filter, opening, New, the account menu, history
     {
       const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = []; p.on('pageerror', e => errs.push(e.message));

@@ -257,10 +257,9 @@ function drawPopOn(c, R) {
 
 /* A line for the source panel on what the field run found */
 /* a lens (or window) whose rim clips the Gaussian beam: a note for its panel, with the share of the
-   light the tracer carries round it, or null when nothing is clipped there */
-export function clipNote(el) {
-  const R = popState.result;
-  if (!R || popState.key !== popKeyOf(lastTrace.beams, popSources()) || !R.notes.clipped.has(el.id)) return null;
+   light the tracer carries round it ({ small, text }: small when that is next to none), or null when nothing is clipped there */
+export function clipNote(el, R = popState.key === popKeyOf(lastTrace.beams, popSources()) ? popState.result : null) {
+  if (!R || !R.notes.clipped.has(el.id)) return null;
   // the light round the rim, as the tracer splits it off: against its siblings through the glass
   // (a rim beam of a rim beam, the light passing the part again on its way back, has no sibling
   // through the glass to count against)
@@ -271,8 +270,13 @@ export function clipNote(el) {
     if (t > 0) { rim += b.w; thru += t; }
   }
   const share = rim + thru > 0 ? Math.round(100 * rim / (rim + thru)) : 0;
-  return 'The beam is wider than this part: ' + (share > 0 ? 'about ' + share + ' % of its light' : 'some of its light') +
-    ' goes round the rim, traced on its own, and the field through it is clipped (its pilot beam refitted after). A larger aperture, or a smaller beam, keeps it whole.';
+  // no beam split off round the rim, though the trace had splits left (200 a source): what passes outside is under its
+  // SPLIT_MIN (engines/trace.js), a hundredth of the beam. Said, and not as a fault
+  // (in under 90 characters: a longer note is put behind the panel's i)
+  if (!rim && lastTrace.beams.filter(b => b.ev && b.ev.kind === 'split').length < 200)
+    return { small: true, text: 'Under 1 % of the source\u2019s light misses this part, too little to follow: it is left out.' };
+  return { small: false, text: 'The beam is wider than this part: ' + (share > 0 ? 'about ' + share + ' % of its light' : 'some of its light') +
+    ' goes round the rim, traced on its own, and the field through it is clipped (its pilot beam refitted after). A larger aperture, or a smaller beam, keeps it whole.' };
 }
 export function popNote(el) {
   const R = popState.result;

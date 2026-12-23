@@ -546,7 +546,7 @@ export function wirePointer() {
     }
     if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
-    if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); setSelection(project.elements.filter(x => onTab(x) && (!partsLocked() || x.type === 'draw'))); return; }
+    if (mod && !e.shiftKey && e.key.toLowerCase() === 'a') { e.preventDefault(); setSelection(project.elements.filter(x => onTab(x) && (!partsLocked() || x.type === 'draw'))); return; }
     if (mod && e.shiftKey && e.key.toLowerCase() === 'a') { e.preventDefault(); if (palette !== 'draw') setPalette('draw'); alignShown(!alignBox || alignBox.hidden); return; }
     if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); if (e.shiftKey) ungroupEls(selection()); else groupEls(selection()); return; }
     if (!mod && !e.altKey && !EMBED && drawKey(e)) return;

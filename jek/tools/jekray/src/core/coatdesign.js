@@ -59,8 +59,11 @@ export function coatMerit(layers, spec, nW = 41, nA = 5) {
   }
   return cnt ? sum / cnt : 0;
 }
+/* the wavelengths across the band that every figure and curve of a coating is read at (its mean, largest and least, the
+   limits of JEKfilm's Make it, its tolerance runs), so one figure is the same wherever it is shown */
+export const COAT_POINTS = 121;
 /* the reflectance across the band at an angle (degrees), N points: { nms, R } */
-export function coatCurve(layers, spec, deg, N = 121) {
+export function coatCurve(layers, spec, deg, N = COAT_POINTS) {
   const ci = Math.cos((deg || 0) * Math.PI / 180), nms = [], R = [];
   for (let i = 0; i < N; i++) { const nm = spec.lo + (spec.hi - spec.lo) * i / (N - 1); nms.push(nm); R.push(stackR(layers, spec.n0, spec.ns, ci, nm, spec.pol)); }
   return { nms, R };
@@ -74,7 +77,7 @@ export function coatAngles(layers, spec, N = 91) {
 /* the figures a designer reads: the mean and worst reflectance over the band at the smallest angle (square on unless
    theta0 is given) and at the largest, the reflectance at the design wavelength at the smallest angle, and the merit */
 export function coatSummary(layers, spec) {
-  const at = deg => { const c = coatCurve(layers, spec, deg, 61); let m = 0, w = 0; for (const r of c.R) { m += r; w = Math.max(w, r); } return { mean: m / c.R.length, worst: w }; };
+  const at = deg => { const c = coatCurve(layers, spec, deg); let m = 0, w = 0; for (const r of c.R) { m += r; w = Math.max(w, r); } return { mean: m / c.R.length, worst: w }; };
   const a0 = spec.theta0 || 0, c0 = at(a0), ct = spec.theta > a0 ? at(spec.theta) : c0;
   return { mean: c0.mean, worst: c0.worst, meanAt: ct.mean, worstAt: ct.worst, design: stackR(layers, spec.n0, spec.ns, Math.cos(a0 * Math.PI / 180), spec.design, spec.pol), merit: coatMerit(layers, spec), bare: ((spec.n0 - spec.ns) / (spec.n0 + spec.ns)) ** 2 };
 }

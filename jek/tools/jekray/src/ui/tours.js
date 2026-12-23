@@ -1,9 +1,7 @@
 import { BEAM_Z, EMBED, IN_WORKER, DESIGNER, LOCKED, TEST_MODE, clamp, cloud } from '../core/constants.js';
-import { makeAssembly } from './assembly.js';
 import { designInFilm } from '../io/film-coats.js';
-import { newOpticDesign, newRfdDesign, openDesign, opticShow } from '../io/designs.js';
-import { asmOfSelection } from '../core/assembly.js';
-import { V, normMat, project, selectOne, setFuture, setHistory, typeLabel } from '../state/project.js';
+import { designParts, newOpticDesign, newRfdDesign, opticShow } from '../io/designs.js';
+import { V, allParts, normMat, project, selectOne, setFuture, setHistory, typeLabel } from '../state/project.js';
 import { getEl, lightMode, selected } from '../state/elements.js';
 import { newBenchSettings } from '../state/slim.js';
 import { curBench, ensureBenches, onTab } from '../state/tabs.js';
@@ -26,7 +24,7 @@ import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './pan
 import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots.js';
 import { screenStats } from '../engines/screen-stats.js';
 import { STUDIES, keepStudy, studiesNew, studiesOf } from '../engines/data-export.js';
-import { changed, fitView, saveFile, toast, updateUndoButtons } from './actions.js';
+import { changed, fitView, saveFile, suppressEls, toast, updateUndoButtons } from './actions.js';
 import { addBench, checkpoint, redo, renderBenchTabs, undo } from './tabs.js';
 import { exportLayout } from '../io/layout.js';
 import { openJekray, openProjectData } from '../io/open.js';
@@ -257,18 +255,23 @@ export function tourTick() {
   if (ok) { tour.placed = false; tour.i++; tourShow(); const c = document.getElementById('coach'); if (c) { c.classList.remove('rt-flash'); void c.offsetWidth; c.classList.add('rt-flash'); } }
 }
 /* An empty tab: what to do first */
-export function updateEmpty() {
+export function updateEmpty(testing = !TEST_MODE) {
   // (not while a bench is being opened: its loading bar is there instead, ui/opening.js)
-  const empty = !TEST_MODE && !EMBED && !tour && !project.elements.some(onTab) && !document.getElementById('welcome') && !document.getElementById('benchOpening');
+  const empty = testing && !EMBED && !tour && !project.elements.some(onTab) && !document.getElementById('welcome') && !document.getElementById('benchOpening');
+  // (its parts all suppressed: that, and how to have them back)
+  const off = empty ? allParts().filter(e => e.suppressed && onTab(e)) : [], n = String(off.length);
   let c = document.getElementById('emptyHint');
-  if (!empty) { if (c) c.remove(); return; }
-  if (c) return;
+  if (c && (!empty || c.dataset.off !== n)) { c.remove(); c = null; }
+  if (!empty || c) return;
   const pk = document.getElementById('picker');
-  document.getElementById('stage').append(h('div', { class: 'rt-empty', id: 'emptyHint', hidden: !!(pk && !pk.hidden) },
+  document.getElementById('stage').append(h('div', { class: 'rt-empty', id: 'emptyHint', 'data-off': n, hidden: !!(pk && !pk.hidden) }, ...(off.length ? [
+    h('p', null, h('b', null, off.length === 1 ? 'The one part here is suppressed.' : 'All ' + n + ' parts here are suppressed.'), off.length === 1 ? ' The parts list keeps it, struck through: right-click it there and choose Unsuppress, or:'
+      : ' The parts list keeps them, struck through: right-click one there and choose Unsuppress, or:'),
+    h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn primary', type: 'button', onclick: () => suppressEls(off, false) }, off.length === 1 ? 'Unsuppress it' : 'Unsuppress them all'))] : [
     h('p', null, h('b', null, 'This bench is empty.'), ' Add a part with Add, the first button of the parts rail across the top (or press A), or:'),
     h('div', { class: 'rt-actions' },
       h('button', { class: 'rt-btn primary', type: 'button', onclick: () => startTour('focus') }, 'Take the 2-minute tour'),
-      h('button', { class: 'rt-btn', type: 'button', onclick: () => openGallery() }, 'Browse examples'))));
+      h('button', { class: 'rt-btn', type: 'button', onclick: () => openGallery() }, 'Browse examples'))])));
 }
 // the dialog: a lens, mirror or prism file onto the bench (File > Import an element)
 export function openZmx() {
@@ -370,8 +373,7 @@ export function wireTours() {
     const list = selection().filter(e => e.type !== 'source' && e.type !== 'screen' && e.type !== 'detector');
     if (!list.length) { toast(rf ? 'Select the RF lenses and mirrors to design as a system first (their horns follow)' : 'Select the lenses and stops to design first', true); return; }
     if (rf && !list.every(e => e.mmw)) { toast('Not an RF system: every part selected must be an RF part', true); return; }
-    const a = asmOfSelection(list) || makeAssembly(list);
-    if (a) openDesign(a, rf ? {} : { optical: true });
+    designParts(list, rf ? {} : { optical: true });
   };
   document.getElementById('btnLensOfSel').addEventListener('click', () => ofSelection(false));
   document.getElementById('btnRfOfSel').addEventListener('click', () => ofSelection(true));
@@ -606,7 +608,7 @@ export function wireTours() {
     scanCv.after(plotSaveRow(scanCv, true));
     let job = null;
     // one goal: what it is measured on, with what, which way, and its weight among several
-    const termRow = k => {
+    const termRow = was => {
       const targetSel = h('select'), metricSel = h('select'), goalSel = h('select'), famBox = h('div', { class: 'rt-tabs', style: 'margin:0' });
       const tVal = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'target' }), wVal = h('input', { type: 'text', inputmode: 'decimal', value: '1' });
       const tWrap = h('div', { class: 'rt-f', hidden: '' }, h('label', null, 'Target'), tVal), wWrap = h('div', { class: 'rt-f' }, h('label', null, 'Weight'), wVal);
@@ -636,26 +638,54 @@ export function wireTours() {
       metricSel.addEventListener('change', () => { tVal.value = ''; fillGoals(); });
       goalSel.addEventListener('change', showTarget);
       fillTargets(targetSel);
-      if (k > 0 && targetSel.options.length) targetSel.selectedIndex = Math.min(k, targetSel.options.length - 1);     // a new goal: the next thing to measure
-      fillMetrics(targetSel, metricSel, famBox); fillGoals();
+      const opts = s => [...s.options].filter(o => !o.disabled).map(o => o.value);
+      if (was) {
+        // a goal set up already, the list filled again
+        if (opts(targetSel).includes(was.target)) { targetSel.value = was.target; famBox.dataset.fam = was.fam; }
+        fillMetrics(targetSel, metricSel, famBox);
+        if (opts(metricSel).includes(was.key)) { metricSel.value = was.key; fillGoals(); goalSel.value = was.goal; tVal.value = was.tVal; wVal.value = was.wVal; showTarget(); } else fillGoals();
+      } else {
+        // a new goal: the next thing to measure where the goal before it is measured, as what is varied changes the light
+        // there; the next part when every measure there is taken
+        const rows = [...termsBox.children].map(r => r._keep()), prev = rows[rows.length - 1], ids = opts(targetSel);
+        const at = prev ? Math.max(0, ids.indexOf(prev.target)) : 0;
+        if (prev) famBox.dataset.fam = prev.fam;
+        for (const id of [...ids.slice(at), ...ids.slice(0, at)]) {
+          targetSel.value = id; fillMetrics(targetSel, metricSel, famBox);
+          const free = opts(metricSel).find(key => !rows.some(r => r.target === id && r.key === key));
+          if (free) { metricSel.value = free; break; }
+        }
+        fillGoals();
+      }
+      row._keep = () => ({ target: targetSel.value, fam: famBox.dataset.fam, key: metricSel.value, goal: goalSel.value, tVal: tVal.value, wVal: wVal.value });
       row._read = () => ({ target: getEl(targetSel.value), key: metricSel.value, goal: goalSel.value, targetVal: Number(tVal.value), weight: Number(wVal.value) });
       return row;
     };
     // weights and Remove only mean something with more than one goal
     const relabel = () => { const rows = [...termsBox.children]; rows.forEach(r => { r.querySelector('.rt-opt-del').hidden = rows.length < 2; r.querySelectorAll('.rt-f')[5].hidden = rows.length < 2; }); };
-    document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow(termsBox.children.length)); relabel(); });
+    document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow()); relabel(); });
     SW_GATE.opt = () => designPro('optimise the bench');
     document.getElementById('btnOptimise').addEventListener('click', () => openSweeps('opt'));
     SW_SYNC.opt = () => { for (const b of termsBox.querySelectorAll('.rt-tabs')) if (b._again) b._again(); };
+    // (filled again for a list changed, by Undo say, or the dock opened again: what was set up on this bench stays)
+    let filledFor = null, ticks = new Map();
     SW_FILL.opt = () => {
+      const same = filledFor === studiesOf(), was = same ? [...termsBox.children].map(r => r._keep()) : [];
+      if (!same) ticks = new Map();
+      for (const cb of same ? varsBox.querySelectorAll('input') : []) ticks.set(cb.dataset.k, cb.checked);
+      filledFor = studiesOf();
+      const known = allSweeps().some(([el, path]) => ticks.has(el.id + '|' + path));
       varsBox.replaceChildren();
       allSweeps().forEach(([el, path], i) => {
         const cb = h('input', { type: 'checkbox', 'data-k': el.id + '|' + path });
-        if (i === 0) cb.checked = true;
+        cb.checked = known ? !!ticks.get(el.id + '|' + path) : i === 0;
         const sw = el.sweeps[path];
         varsBox.append(h('label', null, cb, el.name + ': ' + paramLabel(path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
       });
-      termsBox.replaceChildren(termRow(0)); relabel();
+      termsBox.replaceChildren();
+      for (const q of was.length ? was : [null]) termsBox.append(termRow(q));
+      relabel();
+      if (same) return;                                    // (and what the last search here found)
       result.textContent = ''; table.hidden = true; plotGone(scanCv);
     };
     const stop = () => { if (job) job.end(); };

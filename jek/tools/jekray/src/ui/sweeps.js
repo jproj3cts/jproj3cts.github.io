@@ -145,13 +145,28 @@ function sweepRun(list, n, period) {
   return stepRunBegin(list.map(([el, path]) => [el.id, path]), n, ask, sweepShapes(list), (k, i) => held[i][k]);
 }
 /* where each setting was as its sweep began to play (v), and where the play last left it (at): paused there, its row in
-   the dock offers the way back (ui/sweeps-window.js). Played on from there, the first is kept; set by hand meanwhile,
-   the next play begins from that */
+   the dock offers the way back (ui/sweeps-window.js). Played on from there, the first is kept, and so it is when the
+   row's slider or a move of the part itself (a drag, the arrow keys) takes the setting on from there; a value typed
+   meanwhile is where the next play begins from */
 const began = new WeakMap();
+/* settings about to be moved by the slider or by moving their part. One the sweep left where it is keeps where the sweep
+   began; the slider pulled from anywhere else begins from there (own), as a play would, while a part moved from anywhere
+   else is only being placed. (on: played since, so the way back is offered.) Settled once moved: changed() */
+let byHand = [];
+export function sweepsByHand(els, paths, own) {
+  for (const el of els) for (const path of paths) {
+    if (!el.sweeps || !el.sweeps[path]) continue;
+    if (byHand.some(([e, p]) => e === el && p === path)) continue;
+    const R = began.get(el) || {}, now = getPath(el, path);
+    if (!R[path] || R[path].at !== now) { if (!own) continue; R[path] = { v: now, at: now }; began.set(el, R); }
+    byHand.push([el, path]);
+  }
+}
+export function sweepsHandDone() { if (byHand.length) { for (const [el, path] of byHand) sweepMoved(el, path); byHand = []; } }
 export function sweepMoved(el, path) { const r = began.get(el) && began.get(el)[path]; if (r) r.at = getPath(el, path); }
 export function sweepBack(el, path) {
   const r = began.get(el) && began.get(el)[path];
-  return r && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : null;
+  return r && r.on && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : null;
 }
 /* While a sweep plays (or the bench stands at a step being rendered for one), its setting is the clock's. What is kept of
    the bench, saved or for Undo, has each as it was before its sweep began: these are those settings, "id|path" → value.
@@ -193,6 +208,7 @@ function startLoop() {
     const el = getEl(p.id); if (!el) continue;
     const R = began.get(el) || {}, now = getPath(el, p.path);
     if (!R[p.path] || R[p.path].at !== now) R[p.path] = { v: now, at: now };
+    R[p.path].on = true;
     began.set(el, R);
   }
   playStep = null;
@@ -224,6 +240,7 @@ function aheadPlain() {
 export function play(el, path) {
   const sw = el.sweeps && el.sweeps[path];
   if (!sw) return;
+  renderStopped.clear();
   track('sweep', el.type);
   // the sweeps that will move together: the ones already playing and this one (and, during a render, the ones it is
   // for: the render starts again with this one too, and they all play once it is done)
@@ -257,6 +274,7 @@ function playNow(el, path) {
 export function playAll() {
   const list = allSweeps();
   if (!list.length) return;
+  renderStopped.clear();
   if (sweepJob) { sweepJob.quiet = true; sweepJob.cancel(); }     // rendered again, for all of them
   const on = playing.size > 0;                    // (some playing already: Undo has its step from before they began)
   if (fieldWanted()) {
@@ -289,6 +307,7 @@ export function sweepStepsChanged(why) {
   if (job) { job.quiet = true; job.cancel(); }
   playing.clear();
   renderSweepFrames(list, () => { for (const [el, path] of list) if (el.sweeps && el.sweeps[path]) playing.set(sweepKey(el, path), { id: el.id, path }); startLoop(); syncPanel(); updateSweepButtons(); });
+  if (job && sweepJob) sweepJob.again = why === 'bench' ? 'the bench has changed' : why === 'field' ? 'what it shows has changed' : 'its steps have changed';     // (said beside its count)
 }
 /* A sweep's own settings changed in its panel (what: steps, min, max, phase, wave, freq), once the edit is finished. If it
    is playing or rendering, its steps are other steps now: everything worked out ahead for them starts again (as for
@@ -353,12 +372,18 @@ const sweepShapes = list => JSON.stringify(list.map(([el, path]) => { const sw =
 export const jobHas = (job, el, path) => !!job && job.list.some(([e, p]) => e.id === el.id && (path === undefined || p === path || (path.endsWith('.') && p.startsWith(path))));
 /* a sweep paused, removed, typed over or its part deleted: the render for it is stopped too (else it renders on, and
    when done starts the sweep playing again, over what was typed) */
+/* a render stopped before it was done: its sweeps say so in the Sweeps panel (which step it had got to, and that playing
+   starts it again) until they are played again or their steps changed */
+const renderStopped = new Map();                         // sweep's key -> [step, of]
+function jobStopped(job) { if (job) for (const [e, p] of job.list) renderStopped.set(sweepKey(e, p), [job.i + 1, job.n, e]); }
+export const sweepStoppedAt = (el, path) => { const s = renderStopped.get(sweepKey(el, path)); return s && s[2] === el ? s : null; };      // (another bench opened can have a part of the same id)
 export function cancelJobFor(el, path) {
   if (!jobHas(sweepJob, el, path)) return false;
   sweepJob.quiet = true; sweepJob.cancel();
   return true;
 }
 export function pause(el, path) {
+  jobStopped(jobHas(sweepJob, el, path) ? sweepJob : null);
   cancelJobFor(el, path);
   playing.delete(sweepKey(el, path));
   // (what is kept for the steps stays: the slider pulled along a paused sweep finds each step as it was worked out)
@@ -369,6 +394,7 @@ export function pause(el, path) {
    says so, or the next step would put the part back on its sweep. Called once the move's Undo step is kept, which has
    the settings as they were before their sweeps */
 export function sweepsGiveWay(els, paths) {
+  sweepsByHand(els, paths);
   const list = [];
   for (const el of els) for (const path of paths) if (el.sweeps && el.sweeps[path] && (isPlaying(el, path) || jobHas(sweepJob, el, path))) list.push([el, path]);
   if (!list.length) return;
@@ -682,6 +708,7 @@ function renderSweepFrames(list, onDone) {
     sweepJob = null; particlesAheadDone();
     list.forEach(([el, path], k) => { if (getEl(el.id)) setParam(el, path, saved[k]); });
     if (ok) fieldRendered = Object.assign({ keys: new Set(list.map(([el, path]) => sweepKey(el, path))), period: cyc(), n, ref: job.ref }, job.stride > 1 ? { done: job.done } : null);
+    if (!ok && !job.quiet) jobStopped(job);
     changed(false);
     // (held: it plays once the particles' steps are done too, the whole cycle ready)
     if (ok) whenReady(() => { holdEnd(); onDone(); });
@@ -1003,7 +1030,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
     }
   };
   // stopped part way: what plays on is worked out live, not held to the coarse steps rendered so far
-  job.cancel = () => { if (!live()) return; sweepJob = null; swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
+  job.cancel = () => { if (!live()) return; sweepJob = null; if (!job.quiet) jobStopped(job); swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
   Promise.all(pool.map(runOne)).then(() => {
     if (!live()) { preDrop(); return null; }
     if (pass !== 'coarse') return null;

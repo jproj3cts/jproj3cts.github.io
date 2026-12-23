@@ -62,19 +62,19 @@ import { field2Vector, interp2, popGaussAxes, popGaussian2, popLeg2, popStats2, 
 import { popGroupCut, popGroups, popKeyOf, popPerFor, popRun, popRunCard, popSliceCache, popSources, popStepCache, segW, popState } from '../engines/beam-tree.js';
 import { fieldGpuInfo, fieldGpuStart, gpuBegin, gpuDown, gpuEnd, gpuLaunch, setGpuLinePasses } from '../engines/field-gpu.js';
 import { closeupInfoAt, fieldAlongLine, fieldAtPoint, volData, volDisp } from '../engines/volume.js';
-import { HEAVY_MS, fieldCost, popShown } from './heavy.js';
+import { HEAVY_MS, clipNote, fieldCost, popShown } from './heavy.js';
 import { popScreenPrep } from '../engines/diffraction.js';
 import { aberCache, aberrations, liveScreens, popScreenCache, trapOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
 import { trapReport } from '../engines/screen-stats.js';
 import {
-  addElement, alignEls, changed, clipOf, fitView, measureOpl, measureSnap, pasteClip, rotateEls,
+  addElement, alignEls, changed, clipOf, fitView, measureLabels, measureOpl, measureSnap, pasteClip, rotateEls,
   setStatus, toast, updateUndoButtons, wireActions
 } from './actions.js';
 import { addBench, renderBenchTabs, switchTab, undo, redo, checkpoint } from './tabs.js';
 import { layoutSvg, recordLayout } from '../io/layout.js';
 import { AI_ANGLE, AI_FIELDS, AI_WHAT, aiFieldsOf, aiGuideText, docsParams } from '../io/guide.js';
-import { b64u, embedMode, openShareHash, openShortLink, readShareHash, shareData, shareHash, uiState, unb64u, wireShare } from '../io/share.js';
+import { b64u, embedMode, openShareHash, openShortLink, readShareHash, shareData, shareHash, shortUrl, showShare, uiState, unb64u, wireShare } from '../io/share.js';
 import { openProjectData, parseProjectText, wireOpen } from '../io/open.js';
 import { parseZmx, zmxToElement, readZmxFile } from '../io/zmx-import.js';
 import { zmxAssembly, zmxPart } from '../io/zmx-export.js';
@@ -108,7 +108,7 @@ import { wireFigure } from '../io/figure.js';
 import { wireVideo } from '../io/video.js';
 import { wireTasters } from '../io/tasters.js';
 import { gatherData } from '../engines/data-export.js';
-import { endTour, nameInput, openDemo, startNewBench, startTour, tour, TOURS, tourTick, wireTours } from './tours.js';
+import { endTour, nameInput, openDemo, startNewBench, startTour, tour, TOURS, tourTick, updateEmpty, wireTours } from './tours.js';
 import { wireMenus } from './menus.js';
 import { wireSweepsWindow } from './sweeps-window.js';
 import { modAsk, modLoad, modPrepare, modReset, wireMods } from '../io/mods.js';
@@ -539,6 +539,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       return sensitivity(vars, this.byName(targetName), key);
     },
     stackAmp,
+    emptyCard() { updateEmpty(true); return document.getElementById('emptyHint'); },                          // the card on a tab with no part in play
     system() { return (lastTrace.systems || {})[project.tab] || null; },
     // several parameters [[name, path]] against goals [{ target, key, goal, targetVal, weight }]
     optimiseMany(vars, terms, opts) { const r = optimiseMany(vars.map(([n, p]) => [this.byName(n), p]), terms.map(q => Object.assign({}, q, { target: this.byName(q.target) })), opts);
@@ -659,8 +660,10 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     pinned: () => pins.slice(),
     panelOf: id => pinBoxes.get(id) || null,
     openShareHash,
+    showShare: id => showShare(shortUrl(id), '#s=' + id, id, false),
     aiFieldCoverage() { const miss = []; for (const t of Object.keys(TYPE_LABEL)) for (const k of aiFieldsOf(t)) if (!(AI_FIELDS[t] || {})[k]) miss.push(t + '.' + k); for (const t of Object.keys(TYPE_LABEL)) if (!AI_ANGLE[t] || !AI_WHAT[t]) miss.push(t); return miss; },
     importText(text) { const n = openProjectData(parseProjectText(text), 'test'); return n.map(x => x.replace(/<[^>]+>/g, '')); },
+    measureLabels: () => measureLabels.map(q => ({ ...q })),
     measures() { return JSON.parse(JSON.stringify(project.measures || [])); },
     // the exercises and the reels' challenges (ui/challenge.js): started as from Help, the state of the one on, out of it, the goal read now
     exercises: () => EXERCISES.map(x => x.id),
@@ -675,6 +678,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     lastTrace() { return lastTrace; },
     popCore: { popFieldSeries, setBabN: n => { setBAB_N(n); }, besselJ01, besselZerosJ0, qdht, popRadii, hankel, ihankel, popPower, popGaussian, popLeg, popStats, popSurface, popW,
       popGaussian2, popLeg2, popStats2, popSurface2, popScreen },
+    clipNote(name) { return clipNote(this.byName(name), popRun(lastTrace.beams, allSources())); },
     // every Gaussian source's beam tree as fields, whatever it is set to show
     popNotes() {
       const R = popRun(lastTrace.beams, allSources());

@@ -58,10 +58,20 @@ export function setW(v) { return (W = v); }
 export function setH(v) { return (H = v); }
 export function setDPR(v) { return (DPR = v); }
 
-/* a part just selected whose panel is opening beside the bench (ui/panel.js): once the bench has narrowed, one that was
-   in view and is now under the panel is brought back by the least that shows it; else nothing moves */
-let besideId = null;
-export function showBesidePanel(id) { besideId = id; }
+/* a part just selected, or several, whose panel is opening beside the bench (ui/panel.js): once the bench has narrowed,
+   what was in view and is now under the panel is brought back by the least that shows it, smaller only where the room
+   left cannot hold several at their size (and as it was once the panel closes, if the view was left so); else nothing moves */
+let besideId = null, besideView = null;                          // besideView { v, was, now }: as dockView below
+export function showBesidePanel(ids) { besideId = ids; }
+function besideSeveral(els) {
+  const v = V(); let x0 = Infinity, x1 = -Infinity;
+  for (const el of els) { const b = worldBox(el), r = bodyOutline(el).length > 2 ? 0 : halfSize(el); x0 = Math.min(x0, b.x0, el.x - r); x1 = Math.max(x1, b.x1, el.x + r); }
+  if (sx(x1) + 12 <= W) return;
+  const was = viewAt(v), fit = Math.min(1, (W - 24) / ((x1 - x0) * v.scale || 1));
+  if (fit < 1) { v.scale = Math.max(0.05, v.scale * fit); v.cx = (x0 + x1) / 2; besideView = { v, was, now: viewAt(v) }; }
+  else v.cx += Math.min(sx(x1) + 12 - W, Math.max(0, sx(x0) - 12)) / v.scale;
+  requestRender();
+}
 function besidePanel(el) {
   // the press that picked it is still down: when it is let go (a drag moves the part itself, and then the view stays)
   if (drag) { const { x, y } = el; window.addEventListener('pointerup', () => setTimeout(() => { if (selected() === el && el.x === x && el.y === y) besidePanel(el); }, 0), { once: true }); return; }
@@ -118,11 +128,15 @@ export function resize() {
   const under = Array.isArray(aboveIds) && !V3D.active() && r.height < H && v === benchMidView ? aboveIds.map(getEl).filter(e => e && onTab(e) && sx(e.x) >= 0 && sx(e.x) <= W && sy(e.y) >= 0 && sy(e.y) <= H) : [];
   const closing = aboveIds === 'closing';
   aboveIds = null;
-  const el = besideId && !V3D.active() ? getEl(besideId) : null, inView = !!el && el === selected() && el.type !== 'draw' && onTab(el) && r.width < W && v === benchMidView && sx(el.x) >= 0 && sx(el.x) <= W;
+  const beside = besideId && !V3D.active() ? besideId.map(getEl).filter(e => e && onTab(e)) : [], several = beside.length > 1 && r.width < W && v === benchMidView && beside.length === selection().length ? beside.filter(e => sx(e.x) >= 0 && sx(e.x) <= W) : [];
+  const wider = besideView && besideView.v === v && r.width > W && ['cx', 'cy', 'scale'].every(k => besideView.now[k] === v[k]) ? besideView : null;
+  if (r.width !== W) besideView = null;
+  const el = beside.length === 1 ? beside[0] : null, inView = !!el && el === selected() && el.type !== 'draw' && onTab(el) && r.width < W && v === benchMidView && sx(el.x) >= 0 && sx(el.x) <= W;
   besideId = null;
   if (W > 0 && H > 0 && r.width > 0 && r.height > 0 && v && v === benchMidView && v.scale > 0) {
     if (mid !== benchMid) v.cx += (mid - benchMid) / v.scale;
     if (midY !== benchMidY) v.cy -= (midY - benchMidY) / v.scale;
+    if (wider) Object.assign(v, wider.was, { cx: wider.was.cx + (mid - benchMid) / wider.was.scale });
     if (smaller) { smaller.was.cx += (mid - benchMid) / smaller.was.scale; smaller.was.cy -= (midY - benchMidY) / smaller.was.scale; }
   }
   if (closing) { if (smaller) Object.assign(v, smaller.was); dockView = null; }
@@ -132,6 +146,7 @@ export function resize() {
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   resizedSinceDraw = true;
   if (inView) besidePanel(el);
+  else if (several.length) besideSeveral(several);
   aboveDock(under, true);
   if (dockView) dockView.now = viewAt(v);
   // a window narrowed until none of the bench's parts is left in it (a wide window made a phone's width): the bench is

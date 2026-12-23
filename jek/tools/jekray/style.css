@@ -341,6 +341,7 @@
   .rt-mode canvas { flex: none; border-radius: 2px; }
   /* the zoom buttons and the save buttons: each at its own width, the row wrapping when the
      panel is narrow rather than squeezing one into the next */
+  .rt-plotnone { display: flex; align-items: center; justify-content: center; min-height: 6rem; margin: 0; padding: 0.5rem 1rem; border: 1px dashed var(--jek-line-2); text-align: center; font-size: 0.85rem; }   /* why a plot is empty, where it would be */
   .rt-zoom { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem; margin-top: 0.35rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
   .rt-zoom > * { flex: none; }
   .rt-zoom span { margin-left: 0.35rem; }
@@ -1665,6 +1666,7 @@
   #bench.texting, #bench.texting.over { cursor: text; }
   .rt-textedit { position: absolute; z-index: 7; margin: 0; padding: 2px 4px; box-sizing: content-box; min-width: 3rem; resize: none; overflow: hidden; white-space: pre;
     line-height: 1.25; color: #1b2328; background: rgba(255,255,255,0.94); border: 1px dashed #8b6ee0; border-radius: 0; outline: none; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+  .rt-textedit.pale { background: rgba(27,35,40,0.96); }
   .rt-rgroup { flex: none; width: 42px; height: 42px; padding: 2px; background: none; border: 1px solid transparent; border-radius: 2px; cursor: pointer; }
   .rt-rgroup img { display: block; width: 36px; height: 36px; border-radius: 2px; pointer-events: none; }
   .rt-rgroup:hover, .rt-rgroup.on, .rt-rgroup:focus-visible { outline: none; border-color: var(--rt-over-mute); }
@@ -1852,6 +1854,8 @@
   /* a free account's free uses of it left this month (io/tasters.js) */
   .rt-proneed[data-free]::after, .rt-sub.rt-proneed[data-free]::before { content: attr(data-free) ' free'; background: var(--jek-cyan-dark, #0e6e7a); }
   .rt-acctneed::after, .rt-sub.rt-acctneed::before { content: 'Free account'; background: var(--jek-cyan-dark, #007893); }
+  /* (a button that is only an icon has no room for one: its tooltip says it, and pressing it asks) */
+  .rt-icon.rt-proneed::after, .rt-icon.rt-acctneed::after, .rt-swicon.rt-proneed::after, .rt-swicon.rt-acctneed::after { content: none; }
   /* in a menu, at the row's right; a submenu's own arrow (its ::after) stays last, the badge before it */
   .rt-imenu > .rt-proneed::after, .rt-imenu > .rt-acctneed::after, .rt-ctx > .rt-proneed::after { margin-left: auto; font-size: 0.66rem; }
   .rt-imenu > .rt-sub.rt-acctneed::before, .rt-imenu > .rt-sub.rt-proneed::before { order: 1; margin-left: auto; font-size: 0.66rem; }
@@ -2296,12 +2300,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   /* (kept in view at the right where long values make the table wider than the dock) */
   .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; text-align: right; position: sticky; right: -0.7rem; background: var(--jek-panel); }
   .rt-swtable .rt-swicon { width: 1.5rem; height: 1.5rem; padding: 0; margin-left: 0.1rem; font-size: 0.8rem; background: transparent; border-color: transparent; color: var(--jek-ink-soft); }
-  /* signed out, the record button is as wide as its badge; where the dock has no room for that the badge rests, its
-     reason in the tooltip, as the bar's do */
-  .rt-swtable .rt-swicon.rt-acctneed { width: auto; min-width: 1.5rem; }
   #swPlayList { container-type: inline-size; }
   @container (max-width: 52rem) {
-    .rt-swtable .rt-swicon.rt-acctneed::after { content: none; }
     .rt-swtable td.rt-swslider { min-width: 3rem; }
     .rt-swtable td input[type=text]:not(:placeholder-shown) { min-width: max(2.2rem, calc(var(--ch, 0) * 1ch + 0.6rem + 4px)); }
   }

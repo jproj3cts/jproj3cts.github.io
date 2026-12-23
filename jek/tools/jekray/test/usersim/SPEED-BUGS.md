@@ -263,3 +263,11 @@ Left, to be looked at: degenerate cavities still read a particle's light by the 
 | SP-163 | 3D: a mirror looks like a lens (pale blue disc) | E21N 5 |
 Seen again: SP-80, SP-101, SP-103, SP-104 (twice; a cycle took 20 s for 2), SP-100 (stills of up to 8.7 s), SP-43, SP-42, SP-98, SP-94, SP-63 and SP-126, SP-3, SP-1, SP-2, SP-64 and SP-127, SP-121 (four visits),
 SP-122, SP-123 (five visits; people meet the "Save this bench as a file?" card unasked while they build), SP-124 (five visits: up and down goes against the hand), SP-91, SP-31, SP-70, Escape shutting a menu and the panel (SP-46 or SP-48).
+
+Checked, the figures and physics among SP-101 to SP-132, 23 Dec 2026 (by an agent that made none of the visits): all confirmed, SP-110 and SP-132 in part.
+- **To be fixed** (words, drawing, a figure read at the wrong wavelength): SP-102 (engines/cavity.js:948 sorts by loss, not by light), SP-103 (engines/elec.js:1980, "Solved" is of the run, not the lock),
+  SP-105 (ui/render.js ~628, 96 even steps miss a waist), SP-106 and SP-132 (`benchNms`, state/elements.js:669, knows no fibre laser and falls back to 633 nm), SP-110 and SP-133 (the close-up's caption, ui/closeup.js:55).
+- **For the owner, built on the branch `hold2-physics` and not merged** (they change what the engine works out): SP-115 (engines/trace.js:1976: the search for a solid ends at a lens's sphere carried on past its
+  rim, so light passes a block; 0.894 on a detector that should read 0), SP-118 (`volPw`, engines/volume.js:76: a cavity's build-up counted twice in 3D, 2.17 MW/cm² for about 262 W/cm² at a crest),
+  SP-131 and SP-107 (engines/beam-tree.js:317: 1% of stray light puts a whole launch on the 2D engine; 263 and 335 mW where both are about 365), SP-117 (`volData`, engines/volume.js: a focus of 1 µm on cells of 146 µm),
+  SP-116 (engines/trace.js:2952: a block behind an absorbing screen takes the focal length away), SP-130 (clipped beams round a loop never interfere in Gaussian beams), SP-101 (finesse 62 829 by the coatings, 16.7 with the mode's own loss).

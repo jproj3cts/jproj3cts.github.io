@@ -18,17 +18,13 @@ How to keep it:
 - **The `shared/` restructure** (Qiongyuan). Branch `shared-restructure`, moving shared modules to `jek/tools/shared/`.
   Restore point `pre-shared-restructure` (see CLAUDE.md). Waiting on Qiongyuan before deciding how it lands.
 
-- **The user simulator** (owner, 23 Dec 2026). Branch `claude/intelligent-brahmagupta-h1s4f4`, `jek/tools/jekray/test/usersim/`
-  (`README.md` there): a Claude with only a mouse, a keyboard and the screen builds a bench from nothing, and what goes
-  wrong is reproduced and kept in the ledger `USERSIM-BUGS.md` beside it. First visit made (a Michelson: US-1 to US-7). Next: three to
-  five visits started by hand; scheduled daily only if most of what they find is real.
-- **The QA campaign** (owner, 23 Dec 2026). Branch `qa-campaign`: some 90 simulated visits, 274 entries in the ledger
-  `usersim/USERSIM-BUGS.md`, each reproduced before it was logged; most fixed there, for the owner to review before
-  anything goes to main. Tasks and rules in `usersim/SYLLABUS.md`. Entries whose Status says so wait on the owner, each
-  with a proposal. It contains main as of `fed990af`. Reset point: the branch `pre-qa-campaign`; never push to it, merge
-  into it or delete it.
-  - Left out on purpose: `jek-api/`. The ledger has proposals for it under US-199 on (keep a replaced version on the
-    server, a lease for each tab, the name written on fork and rename, the picture on restore).
+- **The QA campaign and the user simulator** (owner, 23 Dec 2026). Branch `qa-campaign`, waiting for the owner's review;
+  it goes to main as one release, API changes included. 103 simulated visits, 313 entries in the ledger
+  `usersim/USERSIM-BUGS.md`, each reproduced before it was logged; 304 fixed. Tasks, rules and the menu checklist's
+  outcome in `usersim/SYLLABUS.md`. It contains main as of `fed990af`. Reset point: the branch `pre-qa-campaign`; never
+  push to it, merge into it or delete it. It changes most of JEKray's modules, so it and `shared-restructure` will
+  conflict: whichever lands second takes the work. Next, if the owner likes the result: real users on the same tasks, then
+  perhaps a second campaign.
 
 ## Decided, not started
 

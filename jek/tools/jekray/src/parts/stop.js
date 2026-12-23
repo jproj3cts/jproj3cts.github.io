@@ -1,6 +1,6 @@
 import { clamp } from '../core/constants.js';
 import { nextName, num } from '../state/project.js';
-import { STOP_SHAPES } from '../core/mask.js';
+import { STOP_SHAPES, stopReach } from '../core/mask.js';
 
 /* Stop: An aperture: iris, slit, double slit, slit comb, knife edge or beam block. */
 export const STOP = {
@@ -21,7 +21,7 @@ export const STOP = {
       side: e.side === -1 ? -1 : 1,                  // which side of its edge a knife covers
     });
   },
-  zHalf: el => el.outer / 2,
+  zHalf: el => stopReach(el),
   zSquare: true,
   guide: {
     what: 'An aperture: iris, slit, double slit, slit comb, knife edge or beam block.',

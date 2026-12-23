@@ -527,6 +527,8 @@ export function stopBlades(el) {
   else { add(-b, o - a); add(o + a, b); }
   return out;
 }
+/* how far a stop's plate reaches from its middle: half its outer size, or, a beam block, to the far edge of its disc */
+export const stopReach = el => el.shape === 'disc' ? Math.abs(el.offset) + el.aperture / 2 : el.outer / 2;
 /* Signed distance to a stop's edge at (u along it, v out of the plane): positive where
    light gets through. The plate itself is a disc of the outer size. */
 export function stopMargin(el) {

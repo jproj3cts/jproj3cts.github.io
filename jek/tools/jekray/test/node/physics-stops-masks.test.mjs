@@ -112,3 +112,39 @@ test('a slit narrower than a sample of the grid is still a slit of its own width
       assert.ok(isFinite(D.wx) && isFinite(D.wy));
     }
 });
+
+test('rays spread out of the plane meet an iris as a round hole, a slit by its height, and a block as a disc', () => {
+  // seven hexapolar rings of a 10 mm beam at 0, 0.714, 1.429 ... 5 mm: 1, 6, 12 ... 42 rays, 169 in all, each checked by hand
+  const src = laser({ width: 10, rays: 15, x: -30 }), through = st => { const b = open('rays', [src, stop(st), screen({ x: 10 })]), s = b.screen(); return s && !s.empty ? s.count : 0; };
+  const pts = [[0, 0]]; for (let k = 1; k <= 7; k++) for (let m = 0; m < 6 * k; m++) pts.push([5 * k / 7 * Math.cos(Math.PI * m / 3 / k), 5 * k / 7 * Math.sin(Math.PI * m / 3 / k)]);
+  const count = f => pts.filter(([x, y]) => f(x, y)).length;
+  assert.equal(count((x, y) => Math.hypot(x, y) < 2.5), 37);
+  assert.equal(through({ aperture: 5 }), 37, 'an iris');
+  assert.equal(through({ aperture: 5, offset: 1 }), count((x, y) => Math.hypot(x - 1, y) < 2.5), 'off the axis');
+  assert.equal(through({ shape: 'slit', aperture: 5 }), count(x => Math.abs(x) < 2.5 + 1e-9), 'a slit, its edge rays with it');
+  assert.equal(through({ shape: 'slit', aperture: 5, height: 2 }), count((x, y) => Math.abs(x) < 2.5 + 1e-9 && Math.abs(y) < 1), 'a slit 2 mm high');
+  assert.equal(through({ shape: 'disc', aperture: 5 }), 169 - 37, 'a beam block');
+  assert.equal(through({ aperture: 0 }), 0, 'shut');
+  assert.equal(through({ aperture: 10 }), 169, 'as wide as the fan');
+  assert.equal(through({ aperture: 5, tip: 1e-4 }), 37, 'tipped a hair');
+  // many rays: a uniform disc through a hole of half its width
+  const many = open('rays', [laser({ width: 10, rays: 81, pattern: 'grid', x: -30 }), stop({ aperture: 5 }), screen({ x: 10 })]);
+  near(many.screen().powerPct, 25, 0.02, 'a quarter');
+  near(PC.blockedPct(many.el('M')), 75, 0.01, 'and the rest stopped');
+  // a line in the plane is cut by the width alone, as it was
+  near(open('rays', [laser({ width: 10, rays: 200, pattern: 'line', x: -30 }), stop({ aperture: 5 }), screen({ x: 10 })]).screen().powerPct, 50, 0.01, 'a line');
+});
+
+test('what a stop stops, in Gaussian beams as in rays, of what the sources that reach it send', () => {
+  const s = o => laser({ x: -1, w0: 1, width: 2, ...o }), pct = (m, list) => PC.blockedPct(open(m, list).el('M'));
+  for (const m of ['gauss', 'field']) {
+    near(pct(m, [s(), stop({ aperture: 2 }), screen()]), 100 * Math.exp(-2), 0.002, m + ': iris 2 mm');
+    near(pct(m, [s(), stop({ aperture: 1 }), screen()]), 100 * Math.exp(-0.5), 0.002, m + ': iris 1 mm');
+    near(pct(m, [s(), stop({ shape: 'knife' }), screen()]), 50, 0.002, m + ': a knife edge on the axis');
+    near(pct(m, [s(), stop({ aperture: 0 }), screen()]), 100, 1e-6, m + ': shut');
+    near(pct(m, [s({ pol: 'unpolarised', power: 7 }), stop({ aperture: 1 }), screen()]), 100 * Math.exp(-0.5), 0.002, m + ': unpolarised');
+  }
+  // two lasers, one through the middle and 3 mW, one wholly on the plate and 1 mW: a quarter, in either model
+  for (const m of ['rays', 'gauss']) near(pct(m, [s({ w0: 0.5, width: 1, power: 3 }), s({ id: 'S2', name: 'S2', y: 6, w0: 0.5, width: 1, power: 1 }), stop({ aperture: 5 }), screen()]), 25, 0.002, m + ': two lasers');
+  assert.equal(pct('gauss', [s({ y: 100 }), stop({ aperture: 1 }), screen()]), null, 'no light: no figure');
+});

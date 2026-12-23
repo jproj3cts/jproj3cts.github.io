@@ -327,10 +327,9 @@ function updateReadoutsIn(container, el) {
       : '×' + (+gainAt(el, nm).toPrecision(4)) + ' a pass']);
     parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : 'Power gain at each source wavelength.'];
   } else if (el.type === 'stop') {
-    const w = lastTrace.blocked[el.id] || 0;
-    const pct = blockedPct(el);
-    parts = [[['Power stopped', (+pct.toPrecision(4)) + '% of what its sources emit']],
-      'How much of the light from the sources that reach it this aperture removes.'];
+    const pct = blockedPct(el), mode = lightMode();
+    parts = [[['Read from', mode === 'rays' ? 'the rays' : 'the Gaussian beams'], ['Power stopped', pct === null ? 'no light reaches it' : (+pct.toPrecision(4)) + '% of what its sources emit']],
+      'How much of the light from the sources that reach it this aperture removes.' + (mode === 'field' ? ' Light that has spread from an earlier edge lands differently in the diffracted field: a screen behind the stop reads what passes there.' : '')];
   } else if (el.type === 'lens') {
     const { wls, lit } = partNms(el), hit = lit ? wls : [];
     const rows = [];

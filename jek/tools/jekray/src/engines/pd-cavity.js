@@ -604,5 +604,17 @@ export function pctOfSources(w, ids) {
   const E = list.reduce((a, id) => a + (by[id] || 0), 0);
   return E > 0 ? 100 * w / E : 100 * w / Math.max(1, lastTrace.emitted);
 }
-export const blockedPct = el => pctOfSources(lastTrace.blocked[el.id] || 0, (lastTrace.blockedSrc || {})[el.id] || []);
+/* what a stop stops, as a percentage of what the sources whose light reaches it send out, in mW: from the rays, or, in
+   Gaussian beams and the field, from the beams, each by the share of it that lands off the opening. Null where no light
+   reaches it. */
+export function blockedPct(el) {
+  const ids = (lastTrace.blockedSrc || {})[el.id];
+  if (!ids) return null;
+  let sent = 0;
+  for (const id of ids) {
+    const rays = ((lastTrace.emittedBy || {})[id] || 0) * ((lastTrace.raySc || {})[id] || 0), src = getEl(id);
+    sent += rays || (src ? Math.max(0, src.power || 0) : (lastTrace.srcMw || {})[id] || 0);
+  }
+  return sent > 0 ? 100 * ((lastTrace.blockedMw || {})[el.id] || 0) / sent : null;
+}
 

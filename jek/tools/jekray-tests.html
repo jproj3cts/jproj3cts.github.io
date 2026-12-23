@@ -10928,6 +10928,18 @@ const TESTS = [
     },
   },
   {
+    name: 'The picture’s SVG keeps its right-hand words on the page in any font: set from their right end',
+    why: 'the signature and a journal figure’s key numbers are set right-aligned; written from their left end, where they stood in the page’s own font, a computer without it drew the signature past the edge. In the SVG the signature is anchored at its end, 10 px in from the edge, a part’s name at its middle, and what the browser draws of them ends where the canvas’s would (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      J.load(bench('svgtext', [src({ name: 'Laser' }), screen({ name: 'Sc', x: 60 })]));
+      const root = new DOMParser().parseFromString(J.layoutSvg(), 'image/svg+xml').documentElement, w = parseFloat(root.getAttribute('width')), T = [...root.querySelectorAll('text')], sign = T.find(t => /^Made with/.test(t.textContent)), name = T.find(t => t.textContent === 'Laser');
+      const ok = sign && sign.getAttribute('text-anchor') === 'end' && Math.abs(+sign.getAttribute('x') - (w - 10)) < 0.05 && name && name.getAttribute('text-anchor') === 'middle';
+      if (!ok) console.warn('svg text', w, sign && sign.outerHTML, name && name.outerHTML);
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A figure holds every part whole, whichever way it is turned, and its name keeps off the body it is drawn with',
     why: 'each of the parts whose face is its line across the beam (a mirror, a parabola, a film and a corner cube, a screen, a stop, plates, a grating, modulators, a detector, a fibre port), alone on the bench facing up and facing down as a journal figure: with no name, every line of it is on the page; with its name beside it, no point of the name’s line of words is inside the box the part is drawn in. A mirror’s was its face alone: half of one facing down was off the top of the page (1 when all hold)',
     want: 1, tol: 0, unit: '',

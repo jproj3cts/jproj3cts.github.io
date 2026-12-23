@@ -44,9 +44,11 @@ export function layoutSvg(rec, title, unit = '') {     // unit: 'pt' for a figur
       out.push(a + bl + '/>');
     } else if (o.k === 'text') {
       const q = op(o.fill, o.alpha);
-      out.push('<text x="' + svgNum(o.x) + '" y="' + svgNum(o.y) + '" font-family="' + xmlEsc(o.family.replace(/"/g, "'")) + '" font-size="' + svgNum(o.size) + '"' +
+      // anchored where it was set from, its end or its middle: opened without its font, it keeps its place
+      const by = o.anchor === 'end' ? o.w : o.anchor === 'middle' ? o.w / 2 : 0, X = svgNum(o.x + by * Math.cos(o.rot)), Y = svgNum(o.y + by * Math.sin(o.rot));
+      out.push('<text x="' + X + '" y="' + Y + '"' + (by ? ' text-anchor="' + o.anchor + '"' : '') + ' font-family="' + xmlEsc(o.family.replace(/"/g, "'")) + '" font-size="' + svgNum(o.size) + '"' +
         (o.bold ? ' font-weight="600"' : '') + (o.italic ? ' font-style="italic"' : '') + ' fill="' + hex(o.fill) + '"' + (q ? ' fill-opacity="' + q.trim() + '"' : '') +
-        (Math.abs(o.rot) > 1e-6 ? ' transform="rotate(' + svgNum(o.rot / deg) + ' ' + svgNum(o.x) + ' ' + svgNum(o.y) + ')"' : '') + bl + '>' + xmlEsc(o.t) + '</text>');
+        (Math.abs(o.rot) > 1e-6 ? ' transform="rotate(' + svgNum(o.rot / deg) + ' ' + X + ' ' + Y + ')"' : '') + bl + '>' + xmlEsc(o.t) + '</text>');
     } else if (o.k === 'layer') {
       out.push('<image x="0" y="0" width="' + svgNum(rec.w) + '" height="' + svgNum(rec.h) + '" preserveAspectRatio="none" xlink:href="' + rec.layer.toDataURL('image/png') + '"' + bl + '/>');
     }

@@ -23,7 +23,7 @@ How to keep it:
   wrong is reproduced and kept in the ledger `USERSIM-BUGS.md` beside it. First visit made (a Michelson: US-1 to US-7). Next: three to
   five visits started by hand; scheduled daily only if most of what they find is real.
 - **The QA campaign** (owner, 23 Dec 2026). Branch `qa-campaign`: many simulated visits, their bugs reproduced and fixed
-  by agents, for the owner to review before anything goes to main. Tasks and rules in `usersim/SYLLABUS.md` (a draft).
+  by agents, for the owner to review before anything goes to main. Tasks and rules in `usersim/SYLLABUS.md`; under way since 23 Dec 2026, a first batch of 12 visits.
   Reset point: the branch `pre-qa-campaign`; never push to it, merge into it or delete it.
 
 ## Decided, not started

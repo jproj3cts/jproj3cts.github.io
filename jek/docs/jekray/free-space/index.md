@@ -259,7 +259,7 @@ A screen records the rays and the field arriving on its face. From the field it 
 - **For a round pupil**, the Hankel transform, which is the true 2D PSF;
 - **Otherwise**, the tangential line spread function.
 
-The Strehl ratio is the peak against the highest peak the same light could reach at the screen, $$\max_{b}\,\left\vert \int E_0\, e^{i b r^2} \mathrm{d}A \right\vert ^2 / (\lambda d)^2$$, with $$E_0$$ the field leaving the last surface when every surface’s aberration is taken out and $$b$$ the curvature put on it (one in the plane and one out of it for a 2D field). For a flat wave filling an opening at the last surface this is the classic $$\left(\int \vert E\vert \,\mathrm{d}A / \lambda d\right)^2$$.
+The Strehl ratio is the peak against the highest peak the same light could reach at the screen, $$\max_{b}\,\left\vert \int E_0\, e^{i b r^2} \mathrm{d}A \right\vert ^2 / (\lambda d)^2$$, with $$E_0$$ the field leaving the last surface when every surface’s aberration is taken out and $$b$$ the curvature put on it (one in the plane and one out of it for a 2D field). For a flat wave filling an opening at the last surface this is the classic $$\left(\int \vert E\vert \,\mathrm{d}A / \lambda d\right)^2$$. It can therefore read a little under 1 at the focus of a perfect lens whose opening stands well before it and is small ($$a^2/\lambda f$$ about 2 or less): a slightly stronger lens would image the opening smaller and light the screen's middle more. A 1 mm iris 50 mm before an f = 200 mm lens reads 0.98 for that reason.
 
 Fibre tips and photodiodes read the same arriving field: a fibre by its overlap with its own mode, a photodiode by $$\vert E\vert ^2$$ over its area. See their element pages.
 

@@ -148,3 +148,16 @@ test('what a stop stops, in Gaussian beams as in rays, of what the sources that 
   for (const m of ['rays', 'gauss']) near(pct(m, [s({ w0: 0.5, width: 1, power: 3 }), s({ id: 'S2', name: 'S2', y: 6, w0: 0.5, width: 1, power: 1 }), stop({ aperture: 5 }), screen()]), 25, 0.002, m + ': two lasers');
   assert.equal(pct('gauss', [s({ y: 100 }), stop({ aperture: 1 }), screen()]), null, 'no light: no figure');
 });
+
+test('a row of slits passes the share of a fan it leaves open, rays that fall on its edges among them', () => {
+  // 0.1 mm slits 0.2 mm apart: rays 0.01 mm apart, ten a slit
+  for (const [o, n] of [[{ shape: 'comb', aperture: 0.1, pitch: 0.2, count: 5 }, 50], [{ shape: 'double', aperture: 0.1, sep: 0.4 }, 20]])
+    assert.equal(open('rays', [laser({ width: 2, rays: 201, pattern: 'line' }), stop(o), screen()]).screen().count, n, o.shape);
+});
+
+test('rings finer than the round grid are said to be, wherever its samples fall on them', async () => {
+  const BT = await import('../../src/engines/beam-tree.js');
+  // (at 0.02 mm the grid's half sample is two rings, so its ends read what its middle does)
+  for (const d of [0.02, 0.021, 0.0195]) { const { T } = open('field', [laser({ w0: 1, width: 2, wavelength: 633, popN: 256 }), mask('step(sin(2*pi*r/' + d + '))')]); assert.deepEqual([...BT.popRun(T.beams, BT.popSources()).notes.coarse], ['M'], d + ' mm'); }
+  const { T } = open('field', [laser({ w0: 1, width: 2, popN: 256 }), mask('circ(r/0.5)')]); assert.deepEqual([...BT.popRun(T.beams, BT.popSources()).notes.coarse], [], 'a pinhole is not');
+});

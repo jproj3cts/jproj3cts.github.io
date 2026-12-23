@@ -276,7 +276,8 @@ export function maskFootprint(fn, u, v, du, dv, lam, radial) {
   fpRelOf(A0, d0, 0, 0);                           // the centre, whose pair is already in hand
   const t0r = fpRelR, t0i = fpRelI, tol = 0.05 * (1 + Math.hypot(t0r, t0i));
   const off = (a, b) => { fpRel(a, b); return Math.hypot(fpRelR - t0r, fpRelI - t0i) > tol; };
-  if (!(off(0.5 * du, 0) || off(-0.5 * du, 0) || (!radial && (off(0, 0.5 * dv) || off(0, -0.5 * dv))))) return null;
+  // (across a ring, inside it too, at uneven places: detail finer than the sample can come round to the centre's value at its ends)
+  if (!(off(0.5 * du, 0) || off(-0.5 * du, 0) || (radial && [0.31, -0.31, 0.19, -0.19, 0.07, -0.07].some(f => off(f * du, 0))) || (!radial && (off(0, 0.5 * dv) || off(0, -0.5 * dv))))) return null;
   if (!radial && fpCD === null) fpHuv = (fpWrap(fpD(e, e) - d0) - fpWrap(fpD(e, -e) - d0) - fpWrap(fpD(-e, e) - d0) + fpWrap(fpD(-e, -e) - d0)) / (4 * e * e);
   const K = radial ? 64 : 55;
   let sr = 0, si = 0, sp = 0, n = 0;

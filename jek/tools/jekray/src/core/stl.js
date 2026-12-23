@@ -414,9 +414,10 @@ export function elementSurfaces(el) {
     if (el.wall) return [makeSurf(el, 0, 0, 0, 0, [], el.wall.len / 2, { kind: 'absorb', open: (u, v) => bxWallOpen(el, u, v) })];
     // the whole plate (a beam block's disc, wherever its offset puts it), open where the stop is: a ray at a height meets
     // the round hole, or the slit of its height, that a beam and the field do (stopMargin). A ray on the very edge passes, as one on a
-    // lens's rim does: an iris as wide as the fan stops none of it, and one shut stops it all
-    const open = stopMargin(el), edge = el.aperture > 0 || el.shape === 'knife' ? -1e-9 : 0;
-    return [makeSurf(el, 0, 0, 0, 0, [], stopReach(el), { kind: 'absorb', open: (u, v) => open(u, v) > edge })];
+    // lens's rim does: an iris as wide as the fan stops none of it, and one shut stops it all. Of a row of slits each has
+    // one of its edges, not both, or a fan whose rays fall on them would give every slit a ray too many
+    const row = el.shape === 'double' || el.shape === 'comb', open = stopMargin(el), edge = !row && (el.aperture > 0 || el.shape === 'knife') ? -1e-9 : 0, by = row ? 1e-9 : 0;
+    return [makeSurf(el, 0, 0, 0, 0, [], stopReach(el), { kind: 'absorb', open: (u, v) => open(u + by, v) > edge })];
   }
   if (el.type === 'lens') return lensSurfaces(el);
   if (el.type === 'mirror') {

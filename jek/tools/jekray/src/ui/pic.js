@@ -7,7 +7,7 @@ import { lastTrace } from '../engines/trace.js';
 import { bodyFill, ctx, getCss, portFill, portR, portsInUse, removeFibre, selInk, sx, sy, untinted } from './render.js';
 import { netPower, pkey, portWorld } from '../engines/fibre.js';
 import {
-  C_NM, LAM0, PIC_DARK, PIC_GREEN, PIC_KINDS, PIC_WG, PMAP, PSYM, PVAL, chipOf, coarseToFine, laserNms,
+  C_NM, LAM0, PIC_DARK, PIC_GREEN, PIC_KINDS, PIC_WG, PMAP, PSYM, PVAL, chipOf, coarseToFine, endsT, laserNms,
   linesGen, picPortList, portLabel, ringLine, samplesFor, spectrum
 } from '../engines/pic.js';
 import { signalSection } from './instruments.js';
@@ -132,7 +132,7 @@ function spectrumSection(el) {
       if (k === order.length || (k >= first && (!drawn || now - drawn > 150))) { show(); drawn = now; }
       if (k < order.length) { if (k >= first) box.replaceChildren(dl('Refining', Math.round(100 * k / order.length) + '% of ' + n.toLocaleString() + ' points')); setTimeout(sweep, 0); return; }
       box.replaceChildren(dl('Lines', 'finding…'));
-      const g = linesGen(lams, T);
+      const g = linesGen(lams, T, endsT(cc, from, to));
       let r = g.next();
       const refine = () => {
         if (!live()) return;
@@ -144,7 +144,8 @@ function spectrumSection(el) {
         if (L.list.length > 8) rows.push(['', (L.list.length - 8) + ' more']);
         if (L.fsr) rows.push(['Spacing (FSR)', (+L.fsr.toPrecision(4)) + ' nm (' + fmtHz(C_NM * L.fsr / (C0 * C0)) + ')']);
         if (!L.list.length) rows.push(['Lines', 'none deeper than 0.3 dB in this span']);
-        else rows.unshift([L.dips ? 'Dips' : 'Peaks', 'each against the level either side of it']);
+        else if (L.list.length > 1) rows.push(['Spacing', 'uneven, or lines of different widths: more than one set']);
+        else rows.unshift([L.dips ? 'Dips' : 'Peaks', 'each against the level either side of it' + (endsT(cc, from, to)(C0) < 1 ? ', the grating couplers\u2019 bands taken out' : '')]);
         box.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])));
       };
       refine();

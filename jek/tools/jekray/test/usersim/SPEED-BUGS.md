@@ -145,6 +145,15 @@ SP-40 (all but F22E F25E), SP-41 (C24D F21E), SP-43 (C24D), SP-44 (I22D), SP-53 
 | SP-97 | Optics designer: a centre thickness thinner than the edge allows is taken with no word beside the table | F25E |
 | SP-98 | The levitated example is titled "in air" and described "in vacuum" | F21E |
 
+Checked, 23 Dec 2026 (by an agent that made none of the visits):
+- **Confirmed**, to be fixed: SP-80 (`cavityCard`, ui/panel-cavity.js:88, keeps the cavity it was made with), SP-82 (`bodyViews`, ui/render.js:2360: every part's picture is drawn
+  again after an undo), SP-83, SP-84, SP-85 (rounding in `popTimes`, engines/volume.js:491: the last slice lost for 8% of lengths), SP-86, SP-88, SP-89, SP-90, SP-91, SP-94, SP-95,
+  SP-96, SP-97, SP-98; SP-87 in part (0.8 s here, the click waits behind the frame being drawn).
+- **Confirmed, wait for the owner** (physics): SP-81 (engines/scatter.js:341: a fixed grid of plane waves, so the focus repeats every 14 µm across; right at the
+  focus, within 1% to 2 µm across and 2% to 20 µm along; 48.87 kW/cm² where 2.61 W/cm² is right at 20 µm); SP-92 (the Trap's Rayleigh formula for a 500 nm sphere: 53.2 mW where Mie gives 33.7).
+  Till then the readings say where they are not to be relied on.
+- **Known**: SP-93 (US-209, on purpose).
+
 # The laptop, J23E and J24E, 23 Dec 2026 (reported; not yet checked)
 Seen again: SP-80 (J23E, Fabry-Perot and Fox-Li), SP-81 (J24E: 4.641 kW/cm² where about 0.01 is right), SP-82, SP-44, SP-24, SP-63, SP-40, SP-6, SP-98, SP-92, SP-13.
 

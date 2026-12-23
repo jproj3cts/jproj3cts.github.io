@@ -10,7 +10,7 @@ const { loadProject } = await import('../../src/state/elements.js');
 const ST = await import('../../src/state/project.js');
 const TRACE = await import('../../src/engines/trace.js');
 const { refIndex } = await import('../../src/core/glass.js');
-const { faceArrivals } = await import('../../src/engines/fibre-face.js');
+const { faceArrivals, detectorReading } = await import('../../src/engines/fibre-face.js');
 
 const load = (elements, more) => { loadProject({ format: 'jekray', version: 1, name: 'numbers', elements, ...more }); TRACE.setLastTraceKey(null); TRACE.traceScene(); return TRACE.lastTrace; };
 const byId = id => ST.project.elements.find(e => e.id === id);
@@ -59,5 +59,27 @@ test('a polarised beam off a lens’s middle loses at its face what Fresnel give
   for (const [up, pol, T] of [[false, 's', Ts], [false, 'p', Tp], [true, 's', Tp], [true, 'p', Ts]]) {
     const L = load([{ ...SRC, w0: 0.15, pol }, { ...LENS, diameter: 9.8, surfaces: [{ R: 5.2 }, { R: -30 }], gaps: [5], y: up ? 0 : 4, z: 75 + (up ? 4 : 0) }, SCREEN], GAUSS);
     near(L.beams[1].w, T, 5e-3, `the lens ${up ? 'above' : 'beside'} the beam, polarised ${pol}`);
+  }
+});
+
+/* ---------- a detector in Rays ---------- */
+const DET = { type: 'detector', id: 'D', name: 'D', x: 51.2, y: 0, angle: 180, length: 12 };
+test('in Rays a detector reads one unpolarised laser along one path, and refuses only the same light by two', () => {
+  // two faces of N-BK7 met nearly square: (1 - R)² of the milliwatt sent
+  const n = refIndex({ glass: 'N-BK7' }, 632.8), T = (1 - ((n - 1) / (n + 1)) ** 2) ** 2;
+  for (const pol of [undefined, 'p']) {
+    load([{ ...SRC, power: 1, pol }, LENS, DET], RAYS);
+    const r = detectorReading(byId('D'));
+    assert.ok(!r.refused, `polarised ${pol}: ${r.refused}`);
+    near(r.mw, T, 1e-3, 'what gets through the lens');
+  }
+  // a Mach-Zehnder's two arms brought back together: each half of the light by two paths, whatever its polarisation
+  const cube = (id, x, y) => ({ type: 'cube', id, name: id, x, y, angle: 0, size: 12.7 });
+  const mir = (id, x, y) => ({ type: 'mirror', id, name: id, x, y, angle: id === 'M1' ? 135 : -45, length: 25 });
+  for (const pol of [undefined, 'p']) {
+    load([{ ...SRC, width: 2, w0: 1, pol }, cube('B1', 0, 0), mir('M1', 50, 0), mir('M2', 0, 50), cube('B2', 50, 50), { ...DET, x: 100, y: 50 }], RAYS);
+    const paths = new Set(TRACE.lastTrace.screens.D.map(t => t.path)).size;
+    assert.equal(paths, 2, 'both arms land on it');
+    assert.match(detectorReading(byId('D')).refused || '', /by 2 paths/);
   }
 });

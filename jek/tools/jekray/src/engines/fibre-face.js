@@ -1246,7 +1246,8 @@ export function twoPaths(el) {
     if (t.chief) continue;
     const src = getEl(t.sid || t.id.split(':')[0]);
     if (!src || src.lamp) continue;
-    const root = splitRoot(src), k = root.id + '|' + t.nm;
+    // (an unpolarised source is two launches, its s and p halves, which never interfere: each is asked by how many paths it comes)
+    const root = splitRoot(src), k = root.id + '|' + t.nm + '|' + String(t.fam).replace(/@.*$/, '');
     if (!by.has(k)) by.set(k, { name: root.name, paths: new Set() });
     by.get(k).paths.add(t.id.split(':')[0] + '|' + t.fam + '|' + t.path);
   }

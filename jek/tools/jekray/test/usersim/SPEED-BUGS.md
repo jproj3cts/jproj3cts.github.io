@@ -271,3 +271,11 @@ Checked, the figures and physics among SP-101 to SP-132, 23 Dec 2026 (by an agen
   rim, so light passes a block; 0.894 on a detector that should read 0), SP-118 (`volPw`, engines/volume.js:76: a cavity's build-up counted twice in 3D, 2.17 MW/cm² for about 262 W/cm² at a crest),
   SP-131 and SP-107 (engines/beam-tree.js:317: 1% of stray light puts a whole launch on the 2D engine; 263 and 335 mW where both are about 365), SP-117 (`volData`, engines/volume.js: a focus of 1 µm on cells of 146 µm),
   SP-116 (engines/trace.js:2952: a block behind an absorbing screen takes the focal length away), SP-130 (clipped beams round a loop never interfere in Gaussian beams), SP-101 (finesse 62 829 by the coatings, 16.7 with the mode's own loss).
+
+Checked, the page, 3D and freezes among SP-100 to SP-157, 23 Dec 2026 (by another such agent, on the branch with most fixes in):
+- **To be fixed**: SP-114 (ui/view3d.js:2784, the last volume kept by a tab id that repeats between benches), SP-120 (ui/view3d.js:4112, the panel narrows the canvas and the camera is not resized: the part is thrown),
+  SP-157 (ui/view3d.js:3792), SP-143 (page/workers.js:273), SP-100 and SP-141 (engines/loop.js:418: the servo's loop traces the bench at many drive levels on the page, 5 to 8 s on choosing it), SP-104, SP-111,
+  SP-123 (the scale over the card's buttons), SP-129, SP-133 (the preview box), SP-134, SP-135 (ui/render.js:112).
+- **For the owner**: SP-107 (with SP-131: two faults in the 2D engine, 90.0% where 68.7% is right; built on `hold2-physics`), SP-121 (2D recentred after Fit or a zoom in 3D), SP-123 (when the save card opens), SP-124 (3D turns about the point
+  pressed; dragging down lowers the view), SP-137 (the 2D/3D buttons move with the panel).
+- **Gone with the fixes**: SP-119 (mostly), SP-122, SP-125, SP-126, SP-127, SP-136, SP-155; likely SP-108, SP-128. **Known**: SP-109 (US-112).

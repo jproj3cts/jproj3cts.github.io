@@ -19,12 +19,12 @@ import { detectorReading, fibreCoupling, notRead } from '../engines/fibre-face.j
 import { ccdRead } from '../engines/ccd.js';
 import { darkLine, noSource } from '../engines/dark.js';
 import { syncPanel } from './panel.js';
+import { scatterAheadStop } from './scatter.js';
 import { h } from './dom.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
 import { blockedPct, diffraction, strehlOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
 import { screenReadFrom, screenStats } from '../engines/screen-stats.js';
-import { changed } from './actions.js';
 import { randn, seededRng } from '../core/numeric.js';
 import { recHolds } from '../io/video.js';
 
@@ -203,11 +203,12 @@ const studyGet = read => studyNow(() => { studyTrace(); return read(); });
 /* A study that may give the page its turn between steps (sliced), and there wait for a worker's answer rather than hold
    the page while it is worked out here. back() puts its settings back, live() says its parts are still on the bench.
    away(out) yields out with the bench as it was set, traced so (what the page draws, saves and lets be changed), and
-   takes up again from the study's own last trace; false with the bench changed meanwhile. read(put, get, out) sets a
-   step (put) and reads it (get): { v }, or { moved: true }; end() puts it all back. */
-function studyRun(sliced, back, live) {
+   takes up again from the study's own last trace; false with the bench changed meanwhile. turn(out) does that once ms
+   have gone by since the page last had its turn. read(put, get, out) sets a step (put) and reads it (get): { v }, or
+   { moved: true }; end() puts it all back, as a step that fails does. */
+function studyRun(sliced, back, live, ms = 50) {
   const as = () => project.tab + '|' + traceKeyRestNow();
-  let own = null;
+  let own = null, t0 = performance.now();
   if (sliced) { traceScene(); own = holdTrace(); }
   const R = {
     *away(out) {
@@ -217,16 +218,17 @@ function studyRun(sliced, back, live) {
       yield out;
       if (!live() || as() !== was) return false;
       traceScene(); own = holdTrace();
-      at();
+      at(); t0 = performance.now();
       return true;
     },
+    *turn(out) { return !sliced || performance.now() - t0 < ms || (yield* R.away(out())); },
     *read(put, get, out) {
       const S = studyStep(sliced && !!hooks.fieldWorker());
       for (;;) {
-        put();
-        const { v, owed } = S.take(() => { studyTrace(); return get(); });
-        if (!owed || !sliced) return { v };
-        if (!(yield* R.away(Object.assign(out(), { wait: owed })))) return { moved: true };
+        let q;
+        try { put(); q = S.take(() => { studyTrace(); return get(); }); } catch (err) { R.end(); throw err; }
+        if (!q.owed || !sliced) return { v: q.v };
+        if (!(yield* R.away(Object.assign(out(), { wait: q.owed })))) return { moved: true };
       }
     },
     end() { back(); if (own) own(); traceScene(); }
@@ -311,12 +313,15 @@ export function* optimiseGen(vars, terms, opts) {
   const put = x => { vars.forEach(([el, path], i) => setParam(el, path, x[i])); };
   // (opts.wait: the search gives the page its turn, and there waits for a reading a worker has still to work out)
   const run = studyRun(!!opts.wait, () => put(start), () => vars.every(([el]) => getEl(el.id) === el) && terms.every(t => getEl(t.target.id) === t.target));
-  let evals = 0, stopped = false, best = null, budget = opts.budget || (n === 1 ? 90 : Math.min(600, 80 + 70 * n));
+  let evals = 0, stopped = false, moved = false, best = null, budget = opts.budget || (n === 1 ? 90 : Math.min(600, 80 + 70 * n));
+  const now = () => ({ i: evals, n: Math.max(evals, budget), evals, budget, best: best ? best.m : Infinity });
   const raws = function* (x) {
-    const r = yield* run.read(() => put(x), () => terms.map(t => metricRaw(t.target, t.key)), () => ({ evals, budget, best: best ? best.m : Infinity }));
-    if (r.moved) stopped = true;                   // (the bench changed meanwhile: it ends there)
+    const r = yield* run.read(() => put(x), () => terms.map(t => metricRaw(t.target, t.key)), now);
+    if (r.moved) stopped = moved = true;           // (the bench changed meanwhile: it ends there)
     return r.v || terms.map(() => null);
   };
+  // the page's turn, with the bench as it was set; without opts.wait, whoever runs it is told after each step
+  const turn = function* () { if (!opts.wait) yield now(); else if (!stopped && !(yield* run.turn(now))) stopped = moved = true; };
   // sizes for normalising, from the start
   const raw0 = yield* raws(start);
   const scale = terms.map((t, i) => {
@@ -358,14 +363,14 @@ export function* optimiseGen(vars, terms, opts) {
   if (n === 1) {
     const N = 40;
     let bi = 0, bv = Infinity;
-    for (let i = 0; i <= N; i++) { const m = yield* f([i / N]); scan.push({ v: toX([i / N])[0], m, raw: terms.length === 1 ? raw1 && raw1[0] : m }); if (m < bv) { bv = m; bi = i; } yield { evals, budget, best: best.m }; }
+    for (let i = 0; i <= N; i++) { const m = yield* f([i / N]); scan.push({ v: toX([i / N])[0], m, raw: terms.length === 1 ? raw1 && raw1[0] : m }); if (m < bv) { bv = m; bi = i; } yield* turn(); }
     let a = Math.max(0, bi - 1) / N, b = Math.min(N, bi + 1) / N;
     const g = (Math.sqrt(5) - 1) / 2;
     let c = b - g * (b - a), d = a + g * (b - a), fc = yield* f([c]), fd = yield* f([d]);
     for (let it = 0; it < 40 && (b - a) > 1e-5 && !stopped; it++) {
       if (fc < fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = yield* f([c]); }
       else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = yield* f([d]); }
-      yield { evals, budget, best: best.m };
+      yield* turn();
     }
   } else {
     // a Latin hypercube: each range cut into S strata, one sample in each, shuffled per axis
@@ -373,7 +378,7 @@ export function* optimiseGen(vars, terms, opts) {
     const S = Math.min(80, 10 + 10 * n), rnd = seededRng(opts.seed || 1);
     const perm = () => { const p = [...Array(S).keys()]; for (let i = S - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } return p; };
     const P = vars.map(perm), samples = [{ u: toU(start), m: startMerit }];
-    for (let s = 0; s < S; s++) { const u = P.map(p => (p[s] + rnd()) / S); samples.push({ u, m: yield* f(u) }); yield { evals, budget, best: best.m }; }
+    for (let s = 0; s < S; s++) { const u = P.map(p => (p[s] + rnd()) / S); samples.push({ u, m: yield* f(u) }); yield* turn(); }
     samples.sort((a, b) => a.m - b.m);
     // Nelder-Mead from the best sample, then once more from where it ended with a small simplex
     const nm = function* (u0, step) {
@@ -397,15 +402,16 @@ export function* optimiseGen(vars, terms, opts) {
           if (fc < Math.min(fr, vals[n])) { simp[n] = xc; vals[n] = fc; }
           else for (let i = 1; i <= n; i++) { simp[i] = cl(simp[i].map((v, k) => simp[0][k] + 0.5 * (v - simp[0][k]))); vals[i] = yield* f(simp[i]); }
         }
-        yield { evals, budget, best: best.m };
+        yield* turn();
       }
     };
     yield* nm(samples[0].u, 0.08);
     if (evals < budget) yield* nm(toU(best.x), 0.01);
   }
   const improved = best.m < startMerit;
-  put(improved ? best.x : start); traceScene();
-  return { vars, terms, start, best: best.x, startMerit, bestMerit: best.m, improved, evals: stopped ? history.length - 1 : evals, history, scan, raw0, rawBest: improved ? best.raw : raw0, scale, stopped };
+  // (the bench changed by hand meanwhile: left as it is now)
+  if (improved && !moved) { put(best.x); traceScene(); } else if (!moved) run.end();
+  return { vars, terms, start, best: best.x, startMerit, bestMerit: best.m, improved, evals: stopped ? history.length - 1 : evals, history, scan, raw0, rawBest: improved ? best.raw : raw0, scale, stopped, moved };
 }
 /* the whole search at once (the tests, and a script) */
 export function optimiseMany(vars, terms, opts) {
@@ -483,7 +489,8 @@ export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
   plotCsv(cv, opts.name || 'optimiser scan', [opts.x ? xName.replace(/\u00b0/g, 'deg').replace(/[\u00b5\u03bc]/g, 'u').replace(/[^\w.]+/g, '_').replace(/_+$/, '') : 'value_tried', key], () => pts.map(q => [q.v, q.raw]));
   if (pts.length < 2) return;
   const vs = pts.map(q => q.v), ys = pts.map(q => q.raw);
-  const v0 = Math.min(...vs), v1 = Math.max(...vs);
+  // (opts.range: the x axis over the whole range from the start, for a scan drawn as it goes)
+  const v0 = opts.range ? Math.min(...opts.range) : Math.min(...vs), v1 = opts.range ? Math.max(...opts.range) : Math.max(...vs);
   let y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (y1 - y0 < 1e-12) { y0 -= 1; y1 += 1; }
   const m = METRICS.find(q => q.key === key);
@@ -533,24 +540,47 @@ export function* scanGen(el, path, target, key, n, ms) {
   pauseAll();
   const { min, max } = el.sweeps[path], start = getPath(el, path), pts = [];
   n = Math.round(clamp(n || 41, 2, 1001));
-  const run = studyRun(ms !== undefined, () => setParam(el, path, start), () => getEl(el.id) === el && getEl(target.id) === target);
-  let t0 = performance.now();
+  const run = studyRun(ms !== undefined, () => setParam(el, path, start), () => getEl(el.id) === el && getEl(target.id) === target, ms);
   for (let i = 0; i < n; i++) {
     const v = min + (max - min) * i / (n - 1);
     const r = yield* run.read(() => setParam(el, path, v), () => metricRaw(target, key), () => ({ i, n, pts }));
     if (r.moved) return { pts, n, moved: true };
     pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null });
-    if (ms === undefined || i === n - 1 || performance.now() - t0 < ms) continue;
-    if (!(yield* run.away({ i: i + 1, n, pts }))) return { pts, n, moved: true };
-    t0 = performance.now();
+    if (i < n - 1 && !(yield* run.turn(() => ({ i: i + 1, n, pts })))) return { pts, n, moved: true };
   }
   run.end();
   return { pts, n, moved: false };
 }
 /* the whole scan at once (a script, the tests) */
 export function scanSweep(el, path, target, key, n) { return scanGen(el, path, target, key, n).next().value.pts; }
-export let scanJob = null;                     // { i, n } while the Scan tab's scan runs
-export function setScanJob(v) { return (scanJob = v); }
+
+/* ---------- A study at work: a scan, a sensitivity run, a tolerance study or the optimiser ----------
+   { what, tab, i, n, unit, t0, stopped, halt, stop } while one runs on the page, so the Sweeps dock's bar and the
+   window's activity bar say so. stop() ends it: halt is a promise of that, so a wait for a worker ends with it. */
+export let studyJob = null;
+/* A study's steps run on the page in slices of about 50 ms, so the page paints between them and Stop can be pressed.
+   gen yields { i, n } (how many of n steps are done) each time the page is to have its turn, the bench as it was set
+   (studyRun), and { wait } with it where a worker's answer is still to come. It returns its answer, given to
+   done(answer, stopped). opts: tab, whose tab of the dock it is; unit, what is counted; slice(out), after each slice
+   but the last (a plot drawn as it goes); keeps, a study that is stopped by its own means and still has an answer (the
+   optimiser's best so far). */
+export function runStudy(gen, what, n, done, opts = {}) {
+  const job = { what, tab: opts.tab, unit: opts.unit, i: 0, n, t0: performance.now(), stopped: false };
+  job.halt = new Promise(r => { job.stop = () => { job.stopped = true; scatterAheadStop(); r(); }; });
+  studyJob = job;
+  const end = (r, stopped) => { if (studyJob === job) studyJob = null; done(r, stopped); };
+  const step = () => {
+    if (job.stopped && !opts.keeps) { gen.return(); end(null, true); return; }
+    let r;
+    try { r = gen.next(); } catch (err) { end(null, true); throw err; }
+    if (r.done) { end(r.value, job.stopped); return; }
+    job.i = r.value.i; if (r.value.n) job.n = r.value.n;
+    if (opts.slice && !job.stopped) opts.slice(r.value);
+    if (r.value.wait) Promise.race([r.value.wait, job.halt]).then(step); else setTimeout(step, 0);
+  };
+  setTimeout(step, 0);
+  return job;
+}
 
 /* ---------- Tolerances: each setting's spread ---------- */
 /* the spread a tolerance study moves a setting through: ± its tol about where it is (start), or, with none set,
@@ -564,21 +594,20 @@ export function tolSpread(el, path, start) {
 /* Move each parameter alone to the ends of its spread and see what the metric does.
    Ranked worst first, with a root-sum-square of the individual swings. */
 export function sensitivity(vars, target, key) { return sensitivityGen(vars, target, key).next().value; }
-/* the same, giving the page its turn wherever a reading waits for a worker (sliced), as scanGen does: it yields
-   { i, n, wait }, and returns null with the bench changed meanwhile */
+/* the same, giving the page its turn (sliced), as scanGen does: it yields { i, n }, how many settings are done, and
+   returns null with the bench changed meanwhile */
 export function* sensitivityGen(vars, target, key, sliced) {
   pauseAll();
   const starts = vars.map(([el, path]) => getPath(el, path)), back = () => vars.forEach(([el, path], k) => setParam(el, path, starts[k]));
   const run = studyRun(!!sliced, back, () => vars.every(([el]) => getEl(el.id) === el) && getEl(target.id) === target);
-  let i = 0, moved = false;
+  const rows = [], now = () => ({ i: rows.length, n: vars.length });
+  let moved = false;
   const at = function* (put) {
-    const r = moved ? null : yield* run.read(() => { back(); put(); }, () => metricRaw(target, key), () => ({ i, n: 1 + 2 * vars.length }));
-    i++;
-    if (!r || r.moved) { moved = true; return null; }
+    const r = moved ? null : yield* run.read(() => { back(); put(); }, () => metricRaw(target, key), now);
+    if (!r || r.moved || !(yield* run.turn(now))) { moved = true; return null; }
     return r.v;
   };
   const base = yield* at(() => {});
-  const rows = [];
   for (const [k, [el, path]] of vars.entries()) {
     const [a, b] = tolSpread(el, path, starts[k]);
     const lo = yield* at(() => setParam(el, path, a));
@@ -598,47 +627,30 @@ export function* sensitivityGen(vars, target, key, sliced) {
 // seeded by the number of trials asked for, so a study repeats
 let mcRnd = seededRng(1);
 
-/* Runs in slices so the page keeps painting; `onDone` gets the sorted samples. */
-export let mcJob = null;                       // { i, n } while a tolerance study runs
-export function monteCarlo(vars, target, key, trials, dist, onProgress, onDone, alive) {
+/* The settings moved at random within their spreads, the bench traced for each of so many trials, for the page to run
+   in slices (runStudy): returns { samples (sorted), nominal }, or null with the bench changed meanwhile. */
+export function* monteCarloGen(vars, target, key, trials, dist) {
   pauseAll();
-  const job = mcJob = { i: 0, n: trials };
-  const start = vars.map(([el, path]) => getPath(el, path));
-  const samples = [];
+  const start = vars.map(([el, path]) => getPath(el, path)), samples = [];
   mcRnd = seededRng(trials);
   const put = () => vars.forEach(([el, path], k) => setParam(el, path, start[k]));
   const run = studyRun(true, put, () => vars.every(([el]) => getEl(el.id) === el) && getEl(target.id) === target);
-  let nominal = null;
-  const gen = (function* () {
-    const out = () => ({ i: job.i });
-    const r0 = yield* run.read(put, () => metricRaw(target, key), out);
-    if (r0.moved) return;
-    nominal = r0.v;
-    while (job.i < trials) {
-      const at = vars.map(([el, path], k) => {
-        const [lo, hi] = tolSpread(el, path, start[k]);
-        return dist === 'uniform' ? lo + mcRnd() * (hi - lo) : clamp(start[k] + randn(mcRnd) * (hi - lo) / 6, lo, hi);
-      });
-      const r = yield* run.read(() => vars.forEach(([el, path], k) => setParam(el, path, at[k])), () => metricRaw(target, key), out);
-      if (r.moved) return;                         // (the bench changed meanwhile: it ends there)
-      if (r.v !== null && isFinite(r.v)) samples.push(r.v);
-      job.i++;
-      if (job.i < trials && job.i % 15 === 0) yield out();
-    }
-  })();
-  const step = () => {
-    if (!alive()) { if (mcJob === job) mcJob = null; restore(); return; }
-    const r = gen.next();
-    onProgress(job.i, trials);
-    if (r.done) { if (mcJob === job) mcJob = null; restore(); samples.sort((a, b) => a - b); onDone(samples, nominal); }
-    else if (r.value.wait) r.value.wait.then(step);
-    else requestAnimationFrame(step);
-  };
-  const restore = () => {
-    vars.forEach(([el, path], k) => setParam(el, path, start[k]));
-    changed(true);
-  };
-  requestAnimationFrame(step);
+  let i = 0;
+  const now = () => ({ i, n: trials }), r0 = yield* run.read(put, () => metricRaw(target, key), now);
+  if (r0.moved) return null;
+  while (i < trials) {
+    const at = vars.map(([el, path], k) => {
+      const [lo, hi] = tolSpread(el, path, start[k]);
+      return dist === 'uniform' ? lo + mcRnd() * (hi - lo) : clamp(start[k] + randn(mcRnd) * (hi - lo) / 6, lo, hi);
+    });
+    const r = yield* run.read(() => vars.forEach(([el, path], k) => setParam(el, path, at[k])), () => metricRaw(target, key), now);
+    if (r.moved) return null;
+    if (r.v !== null && isFinite(r.v)) samples.push(r.v);
+    i++;
+    if (i < trials && !(yield* run.turn(now))) return null;
+  }
+  run.end();
+  return { samples: samples.sort((a, b) => a - b), nominal: r0.v };
 }
 
 export function drawHistogram(cv, samples, key) {

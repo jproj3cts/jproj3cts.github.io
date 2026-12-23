@@ -35,7 +35,8 @@ import { h } from './dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
 import { blockedPct, viaCavity } from '../engines/pd-cavity.js';
 import { screenReadFrom, screenStats } from '../engines/screen-stats.js';
-import { noSource } from '../engines/dark.js';
+import { noSource, underFloor } from '../engines/dark.js';
+import { pctThrough } from './optimise.js';
 
 /* ==========================================================================
    Readouts: the live numbers in a part's panel, refreshed as the bench plays.
@@ -116,19 +117,24 @@ const steadyNums = t => t.replace(/-?\d+\.\d+(?:e[+-]?\d+)?/g, m => { const x = 
    tally); a bench worked out as beams counts beams, and rays only where something on it is drawn as rays */
 export function benchReadout() {
   const T = lastTrace, tab = project.tab, S = (T.systems || {})[tab], C = (T.tally || {})[tab] || {}, rows = [];
+  // (with nothing on the tab that focuses, there is no focal length to say anything of)
+  const focuses = project.elements.some(e => onTab(e) && (e.type === 'lens' || e.type === 'mask' || e.type === 'stl' || (e.type === 'mirror' || e.type === 'grating') && e.R));
   if (S && !S.collimated && isFinite(S.efl)) {
     rows.push(['System focal length', fmtLen(S.efl)]);
     if (S.bfd !== null) { const L = getEl(S.last); rows.push(['Back focal distance' + (L ? ', from ' + L.name : ''), fmtLen(S.bfd)]); }
     if (S.fnum) rows.push(['Working f/number', 'f/' + (+S.fnum.toPrecision(4))]);
     if (S.na) rows.push(['Working NA', (+S.na.toPrecision(4))]);
-  } else if (S && S.collimated) {
+  } else if (S && S.collimated && focuses) {
     rows.push(['System focal length', 'collimated: the beam leaves parallel']);
-  } else if (C.axisStop && getEl(C.axisStop)) {
+  } else if (!S && focuses && C.axisStop && getEl(C.axisStop)) {
     rows.push(['System focal length', 'none: ' + getEl(C.axisStop).name + ' stops the light along the source\u2019s axis']);
   }
   const rays = (T.rays || []).filter(r => r.bench === tab), beams = lightMode() === 'rays' ? [] : (T.beams || []).filter(b => b.bench === tab && !b.fan);
   const dark = noSource();
   if (dark) return [rows, 'No light: ' + dark + '. Its figures show once a source on it sends some.'];
+  // light in fibre or on a chip crosses no free space: its figures are its parts' own
+  const inFibre = () => T.net && project.elements.some(e => onTab(e) && (e.type === 'fcomp' || e.type === 'pic' || e.type === 'fibre') && [...T.net.out, ...T.net.inn].some(([k, g]) => k.startsWith(pkey(e.id, '')) && netPower(g, T.net.keys) > 0));
+  if (!S && !rays.length && !beams.length && inFibre()) return [rows, 'This tab\u2019s light is in fibre or on a chip: each part\u2019s panel gives the power at its ports.'];
   if (!S && !rays.length && !beams.length) return [rows, 'No light crosses this tab: its figures show once a source on it sends some.'];
   if (beams.length) rows.push(['Beams from sources', String(beams.filter(b => b.parent === -1).length)], ['Beam segments', String(beams.length)]);
   if (rays.length || !beams.length) rows.push(['Rays from sources', String(C.emitted || 0)], ['Ray segments drawn', String(rays.reduce((a, r) => a + rayLegs(r), 0))]);
@@ -142,6 +148,11 @@ export function benchReadout() {
     : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. Each reflection, refraction or pass through a screen counts as one interaction.' +
       (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : '')];
 }
+/* the row for a part whose light fell below the power floor on its way, and so reads nothing (engines/dark.js), and the words under it */
+const floorRow = el => { const u = underFloor(el);
+  return u ? [['Below the power floor', u.mw === null ? 'its light' : fmtMw(u.mw)]] : []; };
+const floorNote = el => { const u = underFloor(el);
+  return u ? 'The light on its way here falls under ' + u.floor + '% of its source, the power floor, and is not followed further: Settings \u203a Bench settings\u2026 \u203a Power floor. ' : ''; };
 /* where on the bench a screen's centroid is: along the screen it goes by the screen's own axis, which on one facing back
    along x runs down the bench. (a flat, upright screen's: tipped or rolled, the place along it is not one across the bench) */
 function centroidPlace(el, u) {
@@ -164,7 +175,7 @@ function updateReadoutsIn(container, el) {
     const from = screenReadFrom(st).map(w => 'the ' + w).join(' and ');
     const model = ['Read from', from + (mode === 'field' && from !== 'the rays' ? '; the Diffraction tab reads the field' : '')];
     let rows;
-    if (!st || st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0)];
+    if (!st || st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
     else {
       rows = [model, ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
         [el.absorb ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit'],
@@ -203,7 +214,7 @@ function updateReadoutsIn(container, el) {
         rows.push(['Colour spread', fmtLen(Math.max(...cs) - Math.min(...cs))]);
       }
     }
-    parts = [rows, 'Spot statistics are measured along the screen from its centre and weighted by power.' + (st && st.wfRMS != null ? ' Wavefront error is the spread in optical path to the centroid.' : '') +
+    parts = [rows, (!st || st.empty ? floorNote(el) : '') + 'Spot statistics are measured along the screen from its centre and weighted by power.' + (st && st.wfRMS != null ? ' Wavefront error is the spread in optical path to the centroid.' : '') +
       (st && st.beams ? ' An unpolarised source\u2019s light arrives as two beams, its s and p halves.' : '') +
       (st && st.mixed ? ' Path figures use the most common wavelength on this screen.' : '')];
   } else if (el.type === 'pic') {
@@ -278,13 +289,13 @@ function updateReadoutsIn(container, el) {
     const model = lightMode() === 'field' ? 'the diffracted field' : lightMode() === 'gauss' ? 'the Gaussian beams' : 'the rays';
     if (r.refused) parts = [[['Not read', r.refused]], 'What a detector reads follows the bench\u2019s light model (Settings \u203a Light).'];
     else parts = [[...(twisted && lightMode() === 'gauss' ? [twistNote] : []), ['Read from', model + (r.pending ? ', being worked out\u2026' : '')],
-      ['Optical power', f(r.mw) + ' mW'],
+      ['Optical power', f(r.mw) + ' mW'], ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
       ...(r.scat ? [['Scattered light', f(r.scat.mw - r.scat.cross) + ' mW from a particle' + (Math.abs(r.scat.cross) > 0 ? '; its interference with the beam ' + (r.scat.cross < 0 ? 'takes ' : 'adds ') + f(Math.abs(r.scat.cross)) + ' mW' : '')]] : []),
       ...(r.qpd ? qpdRows(r.qpd, f) : []),
       r.mw > 0 ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
       ...(r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : [['Photocurrent', f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output', f(r.V) + ' V' + (r.sat ? ', at its limit' : '')],
       ['Noise', f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise', r.snr === null ? 'n/a' : (+r.snr.toPrecision(4)) + ' dB']])],
-      'Sources count at the power set on each. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).'];
+      (r.mw > 0 || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).'];
   } else if (el.type === 'aom') {
     const nm = benchNms()[0], lam = nm * 1e-6, Lam = el.v * 1e3 / (el.rf * 1e6);
     parts = [[['Deflection at ' + nm + ' nm', (Math.asin(clamp(lam / Lam, -1, 1)) / deg * 1000).toPrecision(4) + ' mdeg (' + (lam / Lam * 1000).toPrecision(4) + ' mrad)'],
@@ -341,7 +352,7 @@ function updateReadoutsIn(container, el) {
     if (!C.beams.length) rows.push(['', 'No Gaussian beam crosses it: the plot shows a weak beam\u2019s transmission.']);
     parts = [rows, ''];
   } else if (el.type === 'filter' || el.type === 'gain') {
-    const rows = benchNms().slice(0, 6).map(nm => [el.mmw ? fmtGHz(C_NM_GHZ / nm) : nm + ' nm', el.type === 'filter' ? (100 * filterT(el, nm)).toPrecision(4) + '% through'
+    const rows = benchNms().slice(0, 6).map(nm => [el.mmw ? fmtGHz(C_NM_GHZ / nm) : nm + ' nm', el.type === 'filter' ? pctThrough(100 * filterT(el, nm)) + ' through'
       : '×' + (+gainAt(el, nm).toPrecision(4)) + ' a pass']);
     parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : 'Power gain at each source wavelength.'];
   } else if (el.type === 'stop') {

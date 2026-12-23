@@ -133,7 +133,7 @@ export async function exportEverything(fmt) {
 }
 
 /* ---- the dialog ---- */
-const DATA_HINT = { readouts: 'every screen, detector, spectrometer and antenna: one table', plots: 'the curves each part’s panel plots', screens: 'each screen’s ray hits and field map, each camera’s frame',
+const DATA_HINT = { readouts: 'every screen, detector (fibre and on-chip photodiodes too), spectrometer and antenna: one table', plots: 'the curves each part’s panel plots', screens: 'each screen’s ray hits and field map, each camera’s frame',
   beams: 'each Gaussian beam’s q, size, waist and divergence', sweeps: 'sweeps set, scans, tolerances and optimiser runs', bench: 'every part and its settings' };
 export function wireDataExport() {
   const btn = document.getElementById('btnExportData'), dlg = document.getElementById('dataDialog');

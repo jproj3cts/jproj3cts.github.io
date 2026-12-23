@@ -2280,7 +2280,7 @@ function traceSceneAsPosed() {
           const er = pr * ac + sr * as, ei = pi * ac + si * as;          // the field along the axis
           if (isQ && w > 0 && !src.shg) {
             const Pw = w * qShare * Math.max(0, lmw) * 1e-3, share = (er * er + ei * ei) / w;
-            nlcHits.push({ id: s.el.id, k, src: src.id, nm, fo, P: Pw * share, q: [qr, qi], n: nCur, x: px, y: py, dir: [dx, dy], bench: bn, phiR, cth: Math.abs(cosd) });
+            nlcHits.push({ id: s.el.id, k, src: src.id, nm, fo, P: Pw * share, Pin: Pw, q: [qr, qi], n: nCur, x: px, y: py, dir: [dx, dy], bench: bn, phiR, cth: Math.abs(cosd) });
             if (anyZ) { nlcHits[nlcHits.length - 1].z = zh; nlcPend = { H: nlcHits[nlcHits.length - 1], el: s.el.id }; }
           }
           const c = src.shg ? 0 : nlcConv.get(k) || 0, f = Math.sqrt(Math.max(0, 1 - c)), g = 1 - f;

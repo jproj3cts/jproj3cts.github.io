@@ -39,7 +39,7 @@ import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
   beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops, unfadedBeam,
   requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints
-, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM } from './render.js';
+, otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
 import { snapVal } from './pointer.js';
@@ -2487,8 +2487,8 @@ export const V3D = (() => {
      point by point at every step of a sweep held the page over half a second a step. The colours from a table of 256.) */
   const faceCvs = new WeakMap();
   let faceLut = null;
-  function faceCanvas(M, log) {
-    const kept = faceCvs.get(M) || {}, k = log ? 'log' : 'lin';
+  function faceCanvas(M, dec) {
+    const kept = faceCvs.get(M) || {}, k = 'dec' + dec;
     if (kept[k]) return kept[k];
     if (!faceLut) { faceLut = new Uint8Array(256 * 3); for (let i = 0; i < 256; i++) { const c = magma(i / 255); faceLut[3 * i] = c[0]; faceLut[3 * i + 1] = c[1]; faceLut[3 * i + 2] = c[2]; } }
     const n = M.n;
@@ -2498,7 +2498,7 @@ export const V3D = (() => {
     const cx = cv.getContext('2d'), img = cx.createImageData(n, n), d = img.data;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       let v = M.v[j * n + i] / pk;
-      if (log) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / 3);
+      if (dec) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec);
       const q = 3 * Math.round(255 * Math.min(1, Math.max(0, v))), o = ((n - 1 - j) * n + i) * 4;
       d[o] = faceLut[q]; d[o + 1] = faceLut[q + 1]; d[o + 2] = faceLut[q + 2]; d[o + 3] = 255;
     }
@@ -2509,7 +2509,7 @@ export const V3D = (() => {
   function faceMapMesh(el, x0) {
     const r = diffractionLater(el), D = r && r.D;
     if (!D || !D.map) return null;
-    const M = D.map, L = el.length / 2, cv = faceCanvas(M, el.mapScale === 'log');
+    const M = D.map, L = el.length / 2, cv = faceCanvas(M, fieldDec(el.mapScale));
     // the map's rectangle on the face, cut to the face's square
     const u0 = Math.max(M.u0, -L), u1 = Math.min(M.u1, L), v0 = Math.max(M.v0, -L), v1 = Math.min(M.v1, L);
     if (!(u1 > u0 && v1 > v0)) return null;
@@ -2797,7 +2797,7 @@ export const V3D = (() => {
        line and alike to a few per cent. Drawn each on the last they were tens of see-through tubes to fill for one
        that looks the same; the strongest of each family is drawn, as bright as the family's power together. */
     const fam = new Map(), lead = new Map();
-    const envOk = seg => lightMode() === 'gauss' && !seg.fan && !seg.pol && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
+    const envOk = seg => lightMode() === 'gauss' && !seg.fan && !otherHalf(seg) && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
     B.forEach((seg, i) => {
       if (!envOk(seg)) return;
       const src = getEl(seg.src);

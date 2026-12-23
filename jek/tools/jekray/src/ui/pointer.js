@@ -5,7 +5,7 @@ import { selected } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { frame, toLocal } from '../core/mask.js';
 import {
-  H, W, canvas, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, baseHandlePos, handleEl, handlePos, moveGrip, portAt,
+  H, W, canvas, setHoverPort, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, baseHandlePos, handleEl, handlePos, moveGrip, portAt,
   halfSize, inSolid, removeFibre, requestRender, squareCornerTake, squareMove, squareTake, squareTidy, selFibre, selFibreId, selection, setSelFibreId, setSelection, setSquareMode, squareOn, sx, sy, wx,
   wy
 } from './render.js';
@@ -358,6 +358,7 @@ export function wirePointer() {
     }
     if (drag && DRAW_DRAGS.has(drag.mode)) { drawMove(px, py, e); return; }
     if (!drag) {
+      setHoverPort(e.pointerType === 'touch' ? null : portAt(px, py));
       const sel = selected();
       let cls = !partsLocked() && hooks.boxTurnAt(px,py) ? 'rotate' : '';
       const hs = handleEl();
@@ -411,6 +412,7 @@ export function wirePointer() {
     if (drag.mode === 'fibre') {
       if (!drag.cur && Math.hypot(px - drag.px0, py - drag.py0) < 3) return;
       drag.cur = [px, py];
+      setHoverPort(portAt(px, py));
       requestRender();
       return;
     }
@@ -486,7 +488,7 @@ export function wirePointer() {
 
   canvas.addEventListener('pointercancel', endPointer);
 
-  canvas.addEventListener('pointerleave', () => { document.getElementById('coords').textContent = ''; });
+  canvas.addEventListener('pointerleave', () => { document.getElementById('coords').textContent = ''; setHoverPort(null); });
 
   canvas.addEventListener('wheel', e => {
     e.preventDefault();

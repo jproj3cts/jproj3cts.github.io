@@ -12480,7 +12480,7 @@ const MIRROR = {
       ...(e.coat && typeof e.coat === 'object' && !Array.isArray(e.coat) ? { coat: normCoat(e.coat) } : {}),
       ...(e.film && typeof e.film === 'object' ? { film: { n: clamp(num(e.film.n, 1.73), 1, 20), t: clamp(num(e.film.t, 0.1), 1e-4, 100) } } : {}),
       // its readouts of the light arriving, as a screen's
-      mapScale: e.mapScale === 'log' ? 'log' : 'lin',
+      mapScale: e.mapScale === 'log' || e.mapScale === 'log60' ? e.mapScale : 'lin',
       vectorFocus: ['auto', 'on', 'off'].includes(e.vectorFocus) ? e.vectorFocus : 'auto',
       mtfFreq: Math.max(0, num(e.mtfFreq, 50)),
     });
@@ -12500,7 +12500,7 @@ const MIRROR = {
     coat: 'optional: its coating, as a lens face\u2019s (see Coatings): a protected metal is {"mode": "stack", "layers": [{"n": 1.46, "d": 188.4}, {"metal": "Ag", "d": 150}]}. Its reflectance and what it passes then come from its layers at each wavelength, angle and polarisation, and reflect and transmit are not used. Left out: reflect and transmit, the same at every wavelength. A new mirror is protected silver.',
     metal: 'an RF metal mirror: "Al", "Cu", "Au", "brass", "steel" or "ideal", for its loss by surface resistance.',
     film: 'a film beam splitter (RF): { "n": index, "t": mm thickness } of a dielectric sheet, reflecting by its two faces\u2019 interference; then reflect is ignored.',
-    mapScale: '"lin" or "log": the irradiance map of the light arriving (its Diffraction tab, as a screen’s).', vectorFocus: '"auto", "on" or "off": the vector focus model for steep beams arriving.',
+    mapScale: '"lin", "log" (30 dB) or "log60" (60 dB): the irradiance map of the light arriving (its Diffraction tab, as a screen’s).', vectorFocus: '"auto", "on" or "off": the vector focus model for steep beams arriving.',
     mtfFreq: 'lp/mm at which its Diffraction tab quotes the MTF.' },
   },
 };
@@ -12524,7 +12524,7 @@ const SCREEN = {
       R: (isFinite(e.R) && e.R !== 0 && e.R !== null) ? +e.R : null,
       binWidth: Math.max(0, num(e.binWidth, 0)),
       binInterp: e.binInterp !== false,
-      mapScale: e.mapScale === 'log' ? 'log' : 'lin',
+      mapScale: e.mapScale === 'log' || e.mapScale === 'log60' ? e.mapScale : 'lin',
       vectorFocus: ['auto', 'on', 'off'].includes(e.vectorFocus) ? e.vectorFocus : 'auto',
       // an atom to read an optical trap at this focus for (a particle is a Particle part of its own: a file whose screen held
       // one, trap 'sphere', opens with it moved onto one, state/elements.js)
@@ -12543,7 +12543,7 @@ const SCREEN = {
     angle: 'the direction its face points: towards the light it records.',
     fields: { length: 'mm: the width of its face.', phosphor: 'true: a phosphor screen, whose face glows where the light lands and fades after the light moves on, leaving a trail (from the rays, or the diffracted field when it is shown); its face shows the glow in 3D. Made by the picker\u2019s Phosphor.', decay: 'a phosphor screen\u2019s decay time, s: the glow falls to 1/e of its brightness this long after the light leaves (0.01 to 120).', glow: 'a phosphor screen\u2019s glow colour, "#rrggbb".', absorb: 'true stops the light it records; false lets it pass (to sample a beam).',
     R: 'mm: a curved screen; negative puts its centre of curvature on the side the light comes from (like a retina); null for flat.', binWidth: 'mm for the binned intensity; 0 chooses.', binInterp: 'true interpolates the rays into the bins.',
-    mapScale: '"lin" or "log" irradiance map.', vectorFocus: '"auto", "on" or "off": the vector focus model for steep beams.', trap: '"none", an atom (' + Object.keys(TRAP_ATOMS).map(k => '"' + k + '"').join(', ') + ') to read an optical trap for near this screen (the Trap tab): where it sits, depth, trap frequencies each way and scattering, from every beam through the screen\u2019s region. A particle is a Particle part of its own; a file with "sphere" here opens with its particle moved onto one.', trapF: 'for atoms, the ground hyperfine level they are in: "avg" (the centroid), "lo" or "hi" (F = I \u2213 1/2); it moves the lines by a few GHz, which matters close to them (the tune-out wavelength between D1 and D2 moves by picometres).', mtfFreq: 'lp/mm at which the MTF is quoted.', abSrc: 'the id of the fan source the Aberrations tab sweeps across the field ("" for the first reaching the screen).', abAng: 'its largest field angle, degrees, for a collimated source.', abH: 'its largest object height, mm, for a diverging source (a point object).', abN: 'fields across, 3 to 21.', abRays: 'rays in each field\u2019s fan, odd, 11 to 401.' },
+    mapScale: '"lin", "log" (30 dB) or "log60" (60 dB) irradiance map.', vectorFocus: '"auto", "on" or "off": the vector focus model for steep beams.', trap: '"none", an atom (' + Object.keys(TRAP_ATOMS).map(k => '"' + k + '"').join(', ') + ') to read an optical trap for near this screen (the Trap tab): where it sits, depth, trap frequencies each way and scattering, from every beam through the screen\u2019s region. A particle is a Particle part of its own; a file with "sphere" here opens with its particle moved onto one.', trapF: 'for atoms, the ground hyperfine level they are in: "avg" (the centroid), "lo" or "hi" (F = I \u2213 1/2); it moves the lines by a few GHz, which matters close to them (the tune-out wavelength between D1 and D2 moves by picometres).', mtfFreq: 'lp/mm at which the MTF is quoted.', abSrc: 'the id of the fan source the Aberrations tab sweeps across the field ("" for the first reaching the screen).', abAng: 'its largest field angle, degrees, for a collimated source.', abH: 'its largest object height, mm, for a diverging source (a point object).', abN: 'fields across, 3 to 21.', abRays: 'rays in each field\u2019s fan, odd, 11 to 401.' },
   },
 };
 /* Waveplate: A waveplate (retardance in waves). */
@@ -20469,7 +20469,7 @@ function traceSceneAsPosed() {
           const er = pr * ac + sr * as, ei = pi * ac + si * as;          // the field along the axis
           if (isQ && w > 0 && !src.shg) {
             const Pw = w * qShare * Math.max(0, lmw) * 1e-3, share = (er * er + ei * ei) / w;
-            nlcHits.push({ id: s.el.id, k, src: src.id, nm, fo, P: Pw * share, q: [qr, qi], n: nCur, x: px, y: py, dir: [dx, dy], bench: bn, phiR, cth: Math.abs(cosd) });
+            nlcHits.push({ id: s.el.id, k, src: src.id, nm, fo, P: Pw * share, Pin: Pw, q: [qr, qi], n: nCur, x: px, y: py, dir: [dx, dy], bench: bn, phiR, cth: Math.abs(cosd) });
             if (anyZ) { nlcHits[nlcHits.length - 1].z = zh; nlcPend = { H: nlcHits[nlcHits.length - 1], el: s.el.id }; }
           }
           const c = src.shg ? 0 : nlcConv.get(k) || 0, f = Math.sqrt(Math.max(0, 1 - c)), g = 1 - f;
@@ -22088,17 +22088,18 @@ function drawBeams(fieldShown) {
   for (const seg0 of B) {
     if (figure && figure.noLight) break;
     const seg = stray && !seg0.endEl && seg0.len > stray ? Object.assign({}, seg0, { len: stray }) : seg0;
-    if (seg.fan || seg.pol || seg.bench !== project.tab) continue;       // a ray fan's pilot is not a beam; one envelope per beam
+    if (seg.fan || otherHalf(seg0) || seg.bench !== project.tab) continue;       // a ray fan's pilot is not a beam; one envelope per beam
     if (closeupOn && fieldShown && fieldShown.has(seg.src)) continue;   // meaningless at this scale
     if (mode === 'field' && fieldShown && fieldShown.has(seg.src)) continue;
     const outline = false;
+    let drawnAs = null;
     if (!m2.has(seg.src)) m2.set(seg.src, m2Env(getEl(seg.src)));
     const M2 = m2.get(seg.src);
     const bA = beamAt(seg.qr, seg.qi, seg.n, seg.nm, M2), bB = beamAt(seg.qr + seg.len, seg.qi, seg.n, seg.nm, M2);
     if (bA && bB) {
       const k = [sx(seg.x0), sy(seg.y0), sx(seg.x0 + seg.dx * seg.len), sy(seg.y0 + seg.dy * seg.len), bA.w * V().scale, bB.w * V().scale].map(Math.round).join(',') + seg.colour + outline;
       if (done.has(k)) continue;
-      done.add(k);
+      drawnAs = k;
     }
     const nxp = -seg.dy, nyp = seg.dx;
     const steps = Math.max(12, Math.min(96, Math.round(seg.len * V().scale / 6)));
@@ -22133,6 +22134,7 @@ function drawBeams(fieldShown) {
     // against its own source's strongest, so each half of an unpolarised source's light is as bright as a whole)
     const faint = byPow ? Math.sqrt(powerFade(beamPowerShare(seg, lastTrace, byPow))) : unfadedBeam((seg.w === undefined ? 1 : seg.w) / (tops.get(seg.src) || 1));
     if (!(faint > 0.05)) continue;
+    if (drawnAs) done.add(drawnAs);         // (only once it is drawn: an unpolarised source's blocked half is not to stand for its lit half)
     ctx.save(); clipSegPlanes(PL, seg.len + wMax * 6);
     ctx.beginPath();
     if (upIn.length === up.length) {
@@ -22472,6 +22474,20 @@ function powerTop(T, tab) {
 const rayPowerShare = (r, T, top, tops) => (r.w / (tops.get(r.src) || 1)) * ((T.srcMw && T.srcMw[r.src]) || top) / top;
 /* a beam's: its share of its line's launch, times that launch */
 const beamPowerShare = (seg, T, top) => (seg.w === undefined ? 1 : seg.w) * (seg.lmw !== undefined ? seg.lmw : (T.srcMw && T.srcMw[seg.src]) || top) / top;
+/* An unpolarised source is traced as two beams, its s and p halves (pol 1 and 0), one on the other until a part treats
+   them differently. One envelope stands for the pair wherever both run: the stronger, as a polariser may have stopped
+   either. The other of the two is told here; a half on a path of its own (off a polarising cube) is nobody's other. */
+let halves = { beams: null, others: null };
+function otherHalf(b) {
+  const B = lastTrace.beams;
+  if (halves.beams !== B) {
+    const at = new Map(), others = new Set(), key = s => [s.src, s.nm, s.fo || 0, s.x0, s.y0, s.z0 || 0, s.dx, s.dy, s.len].map(v => typeof v === 'number' ? v.toPrecision(8) : v).join();
+    if (B && B.some(s => s.pol)) for (const s of B) if (!s.fan) { const k = key(s), q = at.get(k) || at.set(k, [[], []]).get(k); q[s.pol ? 1 : 0].push(s); }
+    for (const [p, s] of at.values()) if (p.length && s.length) for (const b2 of Math.max(...s.map(x => x.w)) > Math.max(...p.map(x => x.w)) ? p : s) others.add(b2);
+    halves = { beams: B, others };
+  }
+  return halves.others.has(b);
+}
 /* the strongest ray of each source on a tab, by source id: a ray's brightness is against its own
    launch, so a fibre tip fed through a lossy network is as bright as a laser, and a return beam
    or a window's reflection is fainter than the beam it came off (a kept ray is never drawn at
@@ -23018,6 +23034,7 @@ function renderAll(stale) {
     ctx.beginPath(); for (const [x0, y0, x1, y1] of guides) { ctx.moveTo(sx(x0), sy(y0)); ctx.lineTo(sx(x1), sy(y1)); } ctx.stroke(); ctx.restore();
   }
   if (!exporting) { hooks.exerciseDraw(ctx); drawMinimap(); drawSelection(); drawToolOverlay(); hooks.boxTurnDraw(ctx); hooks.exerciseTick(); }
+  if (!exporting) drawPortName();
   if (!figure) drawScaleBar();
   if (exporting && !thumbing && !figure) drawCredit();
 }
@@ -23616,15 +23633,34 @@ function drawFibreNodes(F, segs) {
     ctx.fillRect(X - 4.5, Y - 4.5, 9, 9); ctx.strokeRect(X - 4.5, Y - 4.5, 9, 9);
   }
 }
-/* the port under a point on screen, on this tab */
+/* the name of the port the pointer rests on, or that a link being drawn is held over, whatever the zoom: [id, port] */
+let hoverPort = null;
+function setHoverPort(P) {
+  if ((P && P.join('#')) === (hoverPort && hoverPort.join('#'))) return;
+  hoverPort = P; requestRender();
+}
+const hoverPortText = () => { const el = hoverPort && getEl(hoverPort[0]); return el && onTab(el) && hoverPort[1] < portsOf(el).length ? el.name + ': ' + portName(el, hoverPort[1]) : ''; };
+function drawPortName() {
+  const t = hoverPortText();
+  if (!t) return;
+  const Q = boxRenderPort(getEl(hoverPort[0]), hoverPort[1]), fs = 11;
+  ctx.save();
+  ctx.font = fs + 'px ' + getCss('--jek-mono'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(t).width + 10, x = clamp(sx(Q.x) + 12, 2, Math.max(2, W - w - 2)), y = clamp(sy(Q.y) - 26, 2, Math.max(2, H - 22));
+  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, 19, 3); else ctx.rect(x, y, w, 19);
+  ctx.fillStyle = 'rgba(28,31,33,0.94)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#f2ede2'; ctx.fillText(t, x + 5, y + 10);
+  ctx.restore();
+}
+/* the port under a point on screen, on this tab: the nearest, where two are in reach */
 function portAt(px, py) {
-  const r = 8;
+  let best = null, bd = Infinity;
   for (const el of project.elements) {
     if (!onTab(el) || (el.type !== 'fcomp' && el.type !== 'fibre' && el.type !== 'pic' && el.type !== 'elec' && !ELEC.extra(el).length)) continue;   // ELEC hook
     const ps = portsOf(el), n = ps.length;
-    for (let i = 0; i < n; i++) { if (!hooks.boxPortVisible(el, i)) continue; const Q = boxRenderPort(el, i), r = ps[i].elec === 'io' ? 5 : 8; if (Math.hypot(sx(Q.x) - px, sy(Q.y) - py) <= r) return [el.id, i]; }
+    for (let i = 0; i < n; i++) { if (!hooks.boxPortVisible(el, i)) continue; const Q = boxRenderPort(el, i), r = ps[i].elec === 'io' ? 5 : 8; const d = Math.hypot(sx(Q.x) - px, sy(Q.y) - py); if (d <= r && d < bd) { bd = d; best = [el.id, i]; } }
   }
-  return null;
+  return best;
 }
 function fibreAtPx(px, py) {
   let best = null, bd = 6;
@@ -25249,6 +25285,7 @@ function wirePointer() {
     }
     if (drag && DRAW_DRAGS.has(drag.mode)) { drawMove(px, py, e); return; }
     if (!drag) {
+      setHoverPort(e.pointerType === 'touch' ? null : portAt(px, py));
       const sel = selected();
       let cls = !partsLocked() && hooks.boxTurnAt(px,py) ? 'rotate' : '';
       const hs = handleEl();
@@ -25302,6 +25339,7 @@ function wirePointer() {
     if (drag.mode === 'fibre') {
       if (!drag.cur && Math.hypot(px - drag.px0, py - drag.py0) < 3) return;
       drag.cur = [px, py];
+      setHoverPort(portAt(px, py));
       requestRender();
       return;
     }
@@ -25377,7 +25415,7 @@ function wirePointer() {
 
   canvas.addEventListener('pointercancel', endPointer);
 
-  canvas.addEventListener('pointerleave', () => { document.getElementById('coords').textContent = ''; });
+  canvas.addEventListener('pointerleave', () => { document.getElementById('coords').textContent = ''; setHoverPort(null); });
 
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
@@ -25654,6 +25692,7 @@ function sweepDefault(path, v) {
   if (last === 'wavelength') { lo = Math.max(100, v - 150); hi = v + 150; }
   else if (last === 'R' && v === null) { lo = 100; hi = 1000; }
   else if (last === 'reflect') { lo = 0; hi = 100; }
+  else if (last === 'phase' || last === 'demodPhase' || last === 'splitPhase') { lo = 0; hi = 360; }      // (a phase in degrees: one turn)
   else if (last === 'spin') { lo = 0; hi = 360; }      // (a group's turn about its pivot: once round)
   else if (spans[last] !== undefined) { lo = v - spans[last]; hi = v + spans[last]; }
   else if (!v) { lo = 0; hi = 1; }
@@ -29263,6 +29302,11 @@ function picNorm(e, base) {
     // a preset's own numbers where the file gives none
     if (base.wg !== 'custom') for (const k of ['neff', 'ng', 'loss']) if (e[k] === undefined) base[k] = PIC_WG[base.wg][k];
   }
+  // its panel's spectrum, as last set there: from and to a part's port ([id, port]; of no use once they are off the chip), centre and span in nm
+  if (e.spectrum && typeof e.spectrum === 'object') {
+    const q = e.spectrum, port = p => Array.isArray(p) && typeof p[0] === 'string' && p[1] >= 0 && p[1] < 8 ? [p[0], p[1] | 0] : undefined, nm = v => Number.isFinite(v) && v > 0 ? v : undefined;
+    base.spectrum = Object.fromEntries(Object.entries({ from: port(q.from), to: port(q.to), centre: nm(q.centre), span: nm(q.span) }).filter(([, v]) => v !== undefined));
+  }
   return base;
 }
 /* a waveguide: its length is a setting (a layout would measure it from the drawn path) */
@@ -29363,20 +29407,30 @@ function spectrum(c, from, to, lams) {
   const j = c.ext.indexOf(from), io = c.obs.indexOf(to), ie = c.ext.indexOf(to);
   return lams.map(lam => { const r = solveChip(c, lam, j); return io >= 0 ? cabs2At(r.into, r.ne, io, j) : cabs2At(r.S, r.ne, ie, j); });
 }
+/* what the grating couplers at the two ends pass of it at lam: each end that is a coupler's fibre side multiplies the
+   spectrum by its own band (it sends nothing back), a slow slope with no line in it */
+function endsT(c, from, to) {
+  const gc = [from, to].map(g => c.ports.find(q => q.g === g)).filter(P => P && P.el.kind === 'gc' && P.i === 1).map(P => P.el);
+  return lam => gc.reduce((a, el) => a * cabs2(cget(PIC_KINDS.gc.S(el, lam), 2, 0, 1)), 1);
+}
 /* The lines in a spectrum: dips (a notch) or peaks (a pass band), whichever stand out more.
    Each is measured against its own surroundings, the lower of the highest points either side
    of a dip before anything deeper (the higher of the lowest, for a peak), so a slope under it
-   (a grating coupler's band) does not count; then refined: where, how deep, how wide at half
-   its depth, its Q; and the mean spacing between neighbours. The refining needs the spectrum
+   does not count; the bands of the couplers at its ends (ends, endsT) are divided out first,
+   as the top of one between two dips was taken for a peak; then refined: where, how deep, how
+   wide at half its depth, its Q; and the mean spacing between neighbours, where they are one
+   set: alike in width (within a factor of 2) and evenly spaced. The refining needs the spectrum
    at wavelengths of its own: linesGen yields each one and takes back its value, so the panel
    can spread the work over time; lines answers them at once. */
 function lines(c, from, to, lams, T) {
-  const g = linesGen(lams, T);
+  const g = linesGen(lams, T, endsT(c, from, to));
   let r = g.next();
   while (!r.done) r = g.next(spectrum(c, from, to, [r.value])[0]);
   return r.value;
 }
-function* linesGen(lams, T) {
+function* linesGen(lams, T0, ends = () => 1) {
+  const own = (v, x) => { const e = ends(x); return e > 0 ? v / e : 0; }, T = Float64Array.from(T0, (v, i) => own(v, lams[i]));
+  const at1 = function* (x) { return own(yield x, x); };
   const n = T.length, step = lams[1] - lams[0];
   const find = sg => {
     const out = [];
@@ -29393,19 +29447,21 @@ function* linesGen(lams, T) {
   const dips = sum(D) >= sum(P), sg = dips ? -1 : 1, list = [];
   for (const q of dips ? D : P) {
     let a = lams[q.i] - step, b = lams[q.i] + step;
-    for (let it = 0; it < 50; it++) { const m1 = a + 0.382 * (b - a), m2 = a + 0.618 * (b - a); if (sg * (yield m1) > sg * (yield m2)) b = m2; else a = m1; }
-    const at = 0.5 * (a + b), ext = yield at, half = 0.5 * (ext + q.base);
+    for (let it = 0; it < 50; it++) { const m1 = a + 0.382 * (b - a), m2 = a + 0.618 * (b - a); if (sg * (yield* at1(m1)) > sg * (yield* at1(m2))) b = m2; else a = m1; }
+    const at = 0.5 * (a + b), ext = yield* at1(at), half = 0.5 * (ext + q.base);
     const side = function* (dir) {
       let lo = at, hi = null;
-      for (let k = 1; k <= 8 * n; k++) { const x = at + dir * k * step / 8; if (sg * ((yield x) - half) <= 0) { hi = x; break; } lo = x; if (Math.abs(x - at) > lams[n - 1] - lams[0]) break; }
+      for (let k = 1; k <= 8 * n; k++) { const x = at + dir * k * step / 8; if (sg * ((yield* at1(x)) - half) <= 0) { hi = x; break; } lo = x; if (Math.abs(x - at) > lams[n - 1] - lams[0]) break; }
       if (hi === null) return null;
-      for (let it = 0; it < 50; it++) { const m = 0.5 * (lo + hi); if (sg * ((yield m) - half) > 0) lo = m; else hi = m; }
+      for (let it = 0; it < 50; it++) { const m = 0.5 * (lo + hi); if (sg * ((yield* at1(m)) - half) > 0) lo = m; else hi = m; }
       return Math.abs(0.5 * (lo + hi) - at);
     };
     const l = yield* side(-1), r = yield* side(1), fw = l !== null && r !== null ? l + r : null;
-    list.push({ at, T: ext, er: 10 * Math.log10(Math.max(ext, 1e-30) / Math.max(q.base, 1e-30)), fwhm: fw, Q: fw ? at / fw : null });
+    list.push({ at, T: ext * ends(at), er: 10 * Math.log10(Math.max(ext, 1e-30) / Math.max(q.base, 1e-30)), fwhm: fw, Q: fw ? at / fw : null });
   }
-  const fsr = list.length > 1 ? (list[list.length - 1].at - list[0].at) / (list.length - 1) : null;
+  const gaps = list.slice(1).map((q, i) => q.at - list[i].at), wd = list.map(q => q.fwhm).filter(w => w > 0);
+  const oneSet = Math.max(...gaps) <= 1.25 * Math.min(...gaps) && !(Math.max(...wd) > 2 * Math.min(...wd));
+  const fsr = gaps.length && oneSet ? (list[list.length - 1].at - list[0].at) / (list.length - 1) : null;
   return { dips, list, fsr };
 }
 /* ---------- the parts as schematic symbols, in green, as on the review sheet: each drawn in
@@ -32757,6 +32813,16 @@ function pdNetMw(el) {
   return el.balanced ? p - netPower(net.pd.get(el.id + '~'), net.keys) : p;
 }
 
+/* the photodiodes that read a fibre network's light: a fibre photodetector, and an on-chip photodiode */
+const isNetPd = el => (el.type === 'fcomp' || el.type === 'pic') && el.kind === 'pd';
+/* what one reads, as its panel gives it: the light on it (mW), the photocurrent (mA), and its output (V, null for a bare
+   diode), at its limit or not, with the noise (V rms) and signal to noise (dB) where they are worked out */
+function netPdReading(el) {
+  const net = lastTrace.net, mw = el.type === 'fcomp' ? pdNetMw(el) : net ? netPower(net.pd.get(el.id), net.keys) : 0, mA = mw * pdResp(el), V = mA * 1e-3 * el.gain;
+  const N = pdSignal(el).noise;
+  return { mw, mA, V: el.diode ? null : Math.min(V, el.vmax), sat: !el.diode && V > el.vmax, noiseV: N && !el.diode ? N.V : null, snr: N ? N.snr : null };
+}
+
 /* a fibre photodiode's light, as parts */
 function fibrePdParts(el, minus) {
   const net = lastTrace.net, out = [];
@@ -35584,8 +35650,8 @@ const V3D = (() => {
      point by point at every step of a sweep held the page over half a second a step. The colours from a table of 256.) */
   const faceCvs = new WeakMap();
   let faceLut = null;
-  function faceCanvas(M, log) {
-    const kept = faceCvs.get(M) || {}, k = log ? 'log' : 'lin';
+  function faceCanvas(M, dec) {
+    const kept = faceCvs.get(M) || {}, k = 'dec' + dec;
     if (kept[k]) return kept[k];
     if (!faceLut) { faceLut = new Uint8Array(256 * 3); for (let i = 0; i < 256; i++) { const c = magma(i / 255); faceLut[3 * i] = c[0]; faceLut[3 * i + 1] = c[1]; faceLut[3 * i + 2] = c[2]; } }
     const n = M.n;
@@ -35595,7 +35661,7 @@ const V3D = (() => {
     const cx = cv.getContext('2d'), img = cx.createImageData(n, n), d = img.data;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       let v = M.v[j * n + i] / pk;
-      if (log) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / 3);
+      if (dec) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec);
       const q = 3 * Math.round(255 * Math.min(1, Math.max(0, v))), o = ((n - 1 - j) * n + i) * 4;
       d[o] = faceLut[q]; d[o + 1] = faceLut[q + 1]; d[o + 2] = faceLut[q + 2]; d[o + 3] = 255;
     }
@@ -35606,7 +35672,7 @@ const V3D = (() => {
   function faceMapMesh(el, x0) {
     const r = diffractionLater(el), D = r && r.D;
     if (!D || !D.map) return null;
-    const M = D.map, L = el.length / 2, cv = faceCanvas(M, el.mapScale === 'log');
+    const M = D.map, L = el.length / 2, cv = faceCanvas(M, fieldDec(el.mapScale));
     // the map's rectangle on the face, cut to the face's square
     const u0 = Math.max(M.u0, -L), u1 = Math.min(M.u1, L), v0 = Math.max(M.v0, -L), v1 = Math.min(M.v1, L);
     if (!(u1 > u0 && v1 > v0)) return null;
@@ -35894,7 +35960,7 @@ const V3D = (() => {
        line and alike to a few per cent. Drawn each on the last they were tens of see-through tubes to fill for one
        that looks the same; the strongest of each family is drawn, as bright as the family's power together. */
     const fam = new Map(), lead = new Map();
-    const envOk = seg => lightMode() === 'gauss' && !seg.fan && !seg.pol && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
+    const envOk = seg => lightMode() === 'gauss' && !seg.fan && !otherHalf(seg) && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
     B.forEach((seg, i) => {
       if (!envOk(seg)) return;
       const src = getEl(seg.src);
@@ -38246,7 +38312,20 @@ const INST = (() => {
     const sy = { kind: 'plain', title: (two ? (shared ? 'ch1, ch2 ' : 'ch' + (fi + 1) + ' ') : '') + (set0 ? fmtSig(st.ch[fi].vdiv, u0) + '/div' : u0) + (off[fi] ? ', swing about the level' : ''),
       fmt: v => Math.abs(v) < 1e-9 * Math.max(1e-15, Math.abs(hi - lo)) ? fmtSig(off[fi] || 0, u0) : (off[fi] && v > 0 ? '+' : off[fi] ? '\u2212' : v < 0 ? '-' : '') + fmtSig(Math.abs(v), u0) };
     const sx = { kind: 's', title: roll ? 'time, last ' + fmtTime(span) + ' (rolling)' : 'time' };
-    const A = plotArea(c, w, hgt, [lo, hi], sy);
+    // a second channel on a scale of its own: down the right-hand edge, outside the traces, in its colour, its ticks round numbers
+    // (of its swing about the level, where that is drawn as an offset)
+    const other = two && !shared ? 1 - fi : -1, side = [];
+    let sideTitle = '', right = 6;
+    if (other >= 0) {
+      const [a, b] = rg[other], u = tr[other].unit, o = off[other], set = st.ch && st.ch[other] && st.ch[other].vdiv > 0, step = niceStep((b - a) / 5);
+      for (let i = Math.ceil((a - o) / step - 1e-9); i * step <= b - o + step * 1e-9; i++) {
+        const v = i * step;
+        side.push([o + v, i === 0 ? fmtSig(o, u) : (o && v > 0 ? '+' : v < 0 ? '\u2212' : '') + fmtSig(Math.abs(v), u)]);
+      }
+      sideTitle = 'ch' + (other + 1) + ' ' + (set ? fmtSig(st.ch[other].vdiv, u) + '/div' : u);
+      c.font = axisFont(); right = Math.ceil(Math.max(...side.map(q => c.measureText(q[1]).width), 0)) + 9;
+    }
+    const A = plotArea(c, w, hgt, [lo, hi], sy, { right });
     const X = t => A.l + t / span * A.w;
     // the graticule: ten divisions across, eight up
     c.strokeStyle = inkA(0.07); c.lineWidth = 1; c.beginPath();
@@ -38265,18 +38344,13 @@ const INST = (() => {
       pts.forEach(([x, v], k) => k ? c.lineTo(x, Y(v)) : c.moveTo(x, Y(v))); c.stroke();
     });
     c.restore();
-    drawAxes(c, A, [0, span], [lo, hi], sx, sy, { noGrid: true });
-    // a second channel's scale down the right-hand edge, in its colour
-    const other = two && !shared ? 1 - fi : -1;
+    drawAxes(c, A, [0, span], [lo, hi], sx, sy, { noGrid: true, titleRoom: sideTitle ? w - c.measureText(sideTitle).width - 12 : 0 });
     if (other >= 0) {
-      const [a, b] = rg[other], u = tr[other].unit, o = off[other], set = st.ch && st.ch[other] && st.ch[other].vdiv > 0;
-      const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + fmtSig(Math.abs(v), u);
-      c.save(); c.fillStyle = CH[other]; c.font = axisFont(); c.textAlign = 'right';
-      for (const q of [0, 0.5, 1]) {
-        c.textBaseline = q === 1 ? 'top' : q === 0 ? 'bottom' : 'middle';
-        const v = a + (b - a) * q;
-        c.fillText(q === 1 && set ? fmtSig(st.ch[other].vdiv, u) + '/div' : o ? (q === 0.5 ? fmtSig(o, u) : sg(v - o)) : fmtSig(v, u), A.l + A.w - 3, A.t + A.h - q * A.h);
-      }
+      const [a, b] = rg[other], x0 = Math.round(A.l + A.w) + 0.5;
+      c.save(); c.fillStyle = c.strokeStyle = CH[other]; c.font = axisFont(); c.lineWidth = 1; c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.beginPath(); c.moveTo(x0, A.t); c.lineTo(x0, A.t + A.h);
+      for (const [v, text] of side) { const p = Math.round(A.t + A.h - (v - a) / (b - a) * A.h) + 0.5; c.moveTo(x0, p); c.lineTo(x0 + 4, p); c.fillText(text, x0 + 6, p); }
+      c.stroke(); c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.fillText(sideTitle, w - 2, A.t - 8);
       c.restore();
     }
     // the numbers behind it
@@ -38625,7 +38699,7 @@ function elecPanelFor(el) {
   const box = h('div', { class: 'rt-rows' });
   for (const [k, label, , opts, show] of K.params) {
     if (show && !show(el)) continue;            // (a setting that means nothing as the others stand: a modulation's depth with none on)
-    if (opts) box.append(selectField(label, opts.map(([v, t]) => [String(v), t]), () => String(el[k]), v => { const o = opts.find(([x]) => String(x) === v); el[k] = o ? o[0] : el[k]; }));
+    if (opts) box.append(selectField(label, opts.map(([v, t]) => [String(v), t]), () => String(el[k]), v => { const o = opts.find(([x]) => String(x) === v); el[k] = o ? o[0] : el[k]; if (el.kind === 'scope' && /^m[1-4]$/.test(k) && el[k] !== 'off') el.meas = 'on'; }));   // (a measurement chosen is one to show)
     else box.append(param(label, el, k));
   }
   // a figure or two that follow from a block's settings alone, among them
@@ -38815,6 +38889,16 @@ function scopeInputs(cv, el) {
   cv._solve = { id: el.id, at: now, cost: Math.max(took, B && B.id === el.id ? 0.7 * B.cost : 0), chans };
   return chans;
 }
+/* a scope's measurements as rows: the ones chosen, or, with Measurements on and none chosen, each channel's frequency and
+   peak to peak, as its screen in 3D has them */
+function scopeMeasRows(el, ch) {
+  const set = [1, 2, 3, 4].map(i => el['m' + i]).filter(m => m && m !== 'off');
+  const said = R => !R ? '\u2014' : R.unit === 'Hz' ? fmtHz(R.v) : R.unit === 's' ? (R.v < 0 ? '\u2212' : '') + fmtTime(Math.abs(R.v)) : R.unit === '%' ? R.v.toFixed(1) + '%' : R.unit === '\u00b0' ? R.v.toFixed(1) + '\u00b0' : ELEC.fmtSig(R.v, R.unit);
+  return (set.length ? set : el.meas === 'on' ? ['freq1', 'vpp1', 'freq2', 'vpp2'].filter(m => ch[+m.slice(-1) - 1]) : []).map(m => {
+    const two = m === 'phase' || m === 'delay', i = two ? 0 : +m.slice(-1) - 1, kind = two ? m : m.slice(0, -1);
+    return [two ? (kind === 'phase' ? 'Phase, Ch1 to Ch2' : 'Delay, Ch1 to Ch2') : (SCOPE_MEAS.find(q => q[0] === kind) || [0, kind])[1] + ', Ch' + (i + 1), said(INST.measureOne(kind, ch[i], ch[1 - i]))];
+  });
+}
 function drawScope(cv, el) {
   const chans = scopeInputs(cv, el);
   return INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }] }, el.name, () => drawScope(cv, el));
@@ -38826,7 +38910,17 @@ function instrumentSection(el) {
   if (el.kind !== 'scope' && el.kind !== 'spec') return;
   const cv = h('canvas', { height: '170', style: 'width:100%;display:block;margin-top:0.5rem' });
   panel.append(h('h3', null, el.kind === 'scope' ? 'Traces' : 'Spectrum'), cv, plotSaveRow(cv));
-  bindSync(cv, () => { if (el.kind === 'scope') drawScope(cv, el); else drawSpectrum(cv, el); });
+  const nums = h('div', { class: 'rt-readout', 'data-scope-meas': '' });
+  if (el.kind === 'scope') panel.append(nums);
+  let sig = '';
+  bindSync(cv, () => {
+    if (el.kind !== 'scope') { drawSpectrum(cv, el); return; }
+    drawScope(cv, el);
+    const rows = scopeMeasRows(el, scopeInputs(cv, el).map(q => q.S)), s2 = JSON.stringify(rows);
+    if (s2 === sig) return;
+    sig = s2; nums.hidden = !rows.length;
+    nums.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])));
+  });
   panel.append(helpLine(el.kind === 'scope' ? 'Channel 1 red, channel 2 blue, each on its own scale.' : 'Each tone a peak at its rms level, over the noise.', [el.kind === 'scope'
     ? 'Channel 1 red, channel 2 blue, each on its own scale (channel 1’s on the left, channel 2’s down the right), set as so much a division about an offset (the level at the centre line) or 0 for auto; a band of ±1σ for its noise up to 100 MHz, and a lighter band where a tone is too fast for the span. Normal shows the steady waveform, time starting where the generators’ cycles start; Roll shows the level as the sweeps play, over the last span of their clock (10 s on auto), flat with its bands when nothing changes.'
     : 'Each tone a peak at its rms level, over the noise in the resolution bandwidth (the noise density times it), in dB of a volt; both axes auto (0) or set.'], 'note', 'margin-top:0.35rem'));
@@ -39078,21 +39172,22 @@ function spectrumSection(el) {
   panel.append(h('h3', null, 'Spectrum'));
   if (!c || !c.ext.length) { panel.append(h('p', null, 'Nothing to put light in by: leave a port open or add a grating coupler.')); return; }
   // the grating couplers' fibre sides and the photodiodes first, then the chip ports left open
-  const V2 = vs(el), P = g => c.ports.find(q => q.g === g), isGc = g => P(g).el.kind === 'gc';
-  const froms = [...c.ext.filter(isGc), ...c.ext.filter(g => !isGc(g))], outs = [...c.obs, ...froms];
-  const pick = (k, list, dflt) => { if (!list.includes(V2[k])) V2[k] = dflt; };
-  pick('picFrom', froms, froms[0]);
+  // (what is picked is kept with the part, by part and port: a chip's ports are numbered afresh as parts join it)
+  const set = (k, v) => { el.spectrum = Object.assign({}, el.spectrum, { [k]: v }); }, portOf = g => [P(g).el.id, P(g).i];
+  const kept = (k, list) => { const q = el.spectrum && el.spectrum[k], g = q && c.off.has(q[0]) ? c.off.get(q[0]) + q[1] : -1; return list.includes(g) ? g : undefined; };
+  const P = g => c.ports.find(q => q.g === g), isGc = g => P(g).el.kind === 'gc';
+  const froms = [...c.ext.filter(isGc), ...c.ext.filter(g => !isGc(g))], from = kept('from', froms) ?? froms[0];
+  // (no part of a chip sends light back out of the port it came in by, so To leaves out From)
+  const all = [...c.obs, ...froms], outs = all.length > 1 ? all.filter(g => g !== from) : all;
   // to this photodiode, or the first photodiode, or another coupler, or whatever else there is
   const mine = c.obs.find(g => P(g).el.id === el.id);
-  pick('picTo', outs, mine ?? c.obs[0] ?? froms.find(g => g !== V2.picFrom && isGc(g)) ?? outs.find(g => g !== V2.picFrom) ?? outs[0]);
-  if (!(V2.picC > 0)) V2.picC = 1550;
-  if (!(V2.picSpan > 0)) V2.picSpan = 20;
+  const V2 = { picFrom: from, picTo: kept('to', outs) ?? mine ?? outs[0], get picC() { return (el.spectrum || {}).centre || 1550; }, get picSpan() { return (el.spectrum || {}).span || 20; } };
   const opts = list => list.map(g => [String(g), portLabel(c, g)]);
   const rows = h('div', { class: 'rt-rows' },
-    selectField('From', opts(froms), () => String(V2.picFrom), v => { V2.picFrom = +v; }),
-    selectField('To', opts(outs), () => String(V2.picTo), v => { V2.picTo = +v; }));
-  const numF = (label, key, lo) => { const id = 'rtf' + (setFid(fid + 1)); return h('div', { class: 'rt-f' }, h('label', { for: id }, label), numInput(id, () => V2[key], v => { if (!(v > lo)) return 'Must be over ' + lo; V2[key] = v; })); };
-  rows.append(numF('Centre (nm)', 'picC', 0), numF('Span (nm)', 'picSpan', 0));
+    selectField('From', opts(froms), () => String(V2.picFrom), v => { set('from', portOf(+v)); }),
+    selectField('To', opts(outs), () => String(V2.picTo), v => { set('to', portOf(+v)); }));
+  const numF = (label, key, as) => { const id = 'rtf' + (setFid(fid + 1)); return h('div', { class: 'rt-f' }, h('label', { for: id }, label), numInput(id, () => V2[key], v => { if (!(v > 0)) return 'Must be over 0'; set(as, v); })); };
+  rows.append(numF('Centre (nm)', 'picC', 'centre'), numF('Span (nm)', 'picSpan', 'span'));
   const cv = h('canvas', { height: '160', style: 'width:100%;display:block;margin-top:0.4rem' });
   const box = h('div', { class: 'rt-readout' });
   panel.append(rows, cv, plotSaveRow(cv), box);
@@ -39122,7 +39217,7 @@ function spectrumSection(el) {
       if (k === order.length || (k >= first && (!drawn || now - drawn > 150))) { show(); drawn = now; }
       if (k < order.length) { if (k >= first) box.replaceChildren(dl('Refining', Math.round(100 * k / order.length) + '% of ' + n.toLocaleString() + ' points')); setTimeout(sweep, 0); return; }
       box.replaceChildren(dl('Lines', 'finding…'));
-      const g = linesGen(lams, T);
+      const g = linesGen(lams, T, endsT(cc, from, to));
       let r = g.next();
       const refine = () => {
         if (!live()) return;
@@ -39133,8 +39228,9 @@ function spectrumSection(el) {
         L.list.slice(0, 8).forEach(q => rows.push([nmT(q.at), (q.er >= 0 ? '+' : '') + q.er.toFixed(2) + ' dB' + (q.fwhm ? ', FWHM ' + (q.fwhm < 0.1 ? (+(q.fwhm * 1e3).toPrecision(3)) + ' pm' : (+q.fwhm.toPrecision(3)) + ' nm') + ', Q ' + (+q.Q.toPrecision(3)).toLocaleString() : '')]));
         if (L.list.length > 8) rows.push(['', (L.list.length - 8) + ' more']);
         if (L.fsr) rows.push(['Spacing (FSR)', (+L.fsr.toPrecision(4)) + ' nm (' + fmtHz(C_NM * L.fsr / (C0 * C0)) + ')']);
+        else if (L.list.length > 1) rows.push(['Spacing', 'uneven, or lines of different widths: more than one set']);
         if (!L.list.length) rows.push(['Lines', 'none deeper than 0.3 dB in this span']);
-        else rows.unshift([L.dips ? 'Dips' : 'Peaks', 'each against the level either side of it']);
+        else rows.unshift([L.dips ? 'Dips' : 'Peaks', 'each against the level either side of it' + (endsT(cc, from, to)(C0) < 1 ? ', the grating couplers\u2019 bands taken out' : '')]);
         box.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])));
       };
       refine();
@@ -41140,12 +41236,17 @@ function nlcPanel(el) {
   panel.append(box, h('div', { style: 'margin-top:0.5rem' }, cv), plotSaveRow(cv));
   let sig = '';
   bindSync(box, () => {
-    const hits = ((lastTrace.nlc) || []).filter(H => H.id === el.id), rows = [];
+    const hits = ((lastTrace.nlc) || []).filter(H => H.id === el.id), rows = [], says = new Set();
     for (const H of hits.slice(0, 4)) {
       const r = H.r, S = getEl(H.src);
       // a figure a row, under the beam they are for
       const nm2 = (+(H.nm / 2).toPrecision(6)) + ' nm', who = hits.length > 1 ? (S ? S.name : 'Beam') + ': ' : '';
-      rows.push([who + 'Fundamental, ' + (+H.nm.toPrecision(6)) + ' nm', fmtW(H.P)]);
+      // (what arrives, and how much of it lies along the crystal's z axis: only that converts)
+      const along = H.Pin > 0 ? H.P / H.Pin : 0, z = el.axis, across = z === 's' ? 'p' : 's';
+      rows.push([who + 'Fundamental arriving, ' + (+H.nm.toPrecision(6)) + ' nm', fmtW(H.Pin)]);
+      if (along < 0.999) rows.push([who + 'Along its z axis', fmtW(H.P) + (along > 0.001 ? ', ' + (+(100 * along).toPrecision(3)) + '%' : '')]);
+      if (along < 0.999) says.add(along > 0.001 ? 'Only the light polarised along its z axis converts.' : (who || 'The light: ').replace(/: $/, ' is ') + 'polarised ' + (H.phiR ? 'across its z axis, so none of it converts.' : across + ', and this crystal converts ' + z + '.'));
+      if (!(el.period > 0)) says.add('No poling period is set, so it is taken to be the best for the beam.');
       rows.push([who + 'Harmonic, ' + nm2, fmtW(r.P2)]);
       rows.push([who + 'Converted', (+(100 * r.conv).toPrecision(3)) + '%']);
       rows.push([who + 'Efficiency, small-signal', (+(r.eta * 100).toPrecision(3)) + ' %/W']);
@@ -41158,7 +41259,7 @@ function nlcPanel(el) {
     }
     if (!hits.length) rows.push(['', 'No Gaussian beam crosses it. Send a laser through it focused near its middle (the bench’s light model, Gaussian beams or the diffracted field).']);
     const s2 = JSON.stringify(rows);
-    if (s2 !== sig) { sig = s2; box.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }
+    if (s2 !== sig) { sig = s2; box.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])), ...(says.size ? [h('p', { class: 'note' }, [...says].join(' '))] : [])); }
     drawNlcTuning(cv, el, hits);
   });
   panel.append(helpLine('Second-harmonic generation in a poled crystal, by Boyd and Kleinman’s theory.', ['Second-harmonic generation in a periodically poled crystal (quasi-phase-matched, type 0: light polarised along the crystal’s z axis makes a harmonic polarised the same way). The harmonic of a Gaussian beam is Boyd and Kleinman’s: it depends on how tightly the beam is focused inside (best when the crystal is 2.84 confocal parameters long) and on how well the poling period cancels the mismatch between the two wavelengths’ indices, which the temperature tunes. The fundamental is used up as P₂ = P₁ tanh²(√(ηP₁)). The harmonic leaves as a beam of its own, with the fundamental’s confocal parameter and waist position. The indices are MgO:LiNbO₃’s (Gayer et al. 2008) and KTP’s (Kato and Takaoka 2002, Emanueli and Arie 2003). The crystal is a block of its own index (along its z axis) with anti-reflection coated faces (0.1%, or bare): it moves a focus inside it by L(1 − 1/n), so focus the beam for its middle inside the glass; the harmonic leaves through the exit face. Left out: absorption and heating, walk-off, the index the other polarisation sees, a laser’s linewidth and a pulse’s peak power (a pulsed laser is taken at its average power). The plot shows the harmonic against the crystal’s temperature, the period held.'], 'note', 'margin-top:0.5rem'));
@@ -41554,19 +41655,24 @@ const steadyNums = t => t.replace(/-?\d+\.\d+(?:e[+-]?\d+)?/g, m => { const x = 
    tally); a bench worked out as beams counts beams, and rays only where something on it is drawn as rays */
 function benchReadout() {
   const T = lastTrace, tab = project.tab, S = (T.systems || {})[tab], C = (T.tally || {})[tab] || {}, rows = [];
+  // (with nothing on the tab that focuses, there is no focal length to say anything of)
+  const focuses = project.elements.some(e => onTab(e) && (e.type === 'lens' || e.type === 'mask' || e.type === 'stl' || (e.type === 'mirror' || e.type === 'grating') && e.R));
   if (S && !S.collimated && isFinite(S.efl)) {
     rows.push(['System focal length', fmtLen(S.efl)]);
     if (S.bfd !== null) { const L = getEl(S.last); rows.push(['Back focal distance' + (L ? ', from ' + L.name : ''), fmtLen(S.bfd)]); }
     if (S.fnum) rows.push(['Working f/number', 'f/' + (+S.fnum.toPrecision(4))]);
     if (S.na) rows.push(['Working NA', (+S.na.toPrecision(4))]);
-  } else if (S && S.collimated) {
+  } else if (S && S.collimated && focuses) {
     rows.push(['System focal length', 'collimated: the beam leaves parallel']);
-  } else if (C.axisStop && getEl(C.axisStop)) {
+  } else if (!S && focuses && C.axisStop && getEl(C.axisStop)) {
     rows.push(['System focal length', 'none: ' + getEl(C.axisStop).name + ' stops the light along the source\u2019s axis']);
   }
   const rays = (T.rays || []).filter(r => r.bench === tab), beams = lightMode() === 'rays' ? [] : (T.beams || []).filter(b => b.bench === tab && !b.fan);
   const dark = noSource();
   if (dark) return [rows, 'No light: ' + dark + '. Its figures show once a source on it sends some.'];
+  // light in fibre or on a chip crosses no free space: its figures are its parts' own
+  const inFibre = () => T.net && project.elements.some(e => onTab(e) && (e.type === 'fcomp' || e.type === 'pic' || e.type === 'fibre') && [...T.net.out, ...T.net.inn].some(([k, g]) => k.startsWith(pkey(e.id, '')) && netPower(g, T.net.keys) > 0));
+  if (!S && !rays.length && !beams.length && inFibre()) return [rows, 'This tab\u2019s light is in fibre or on a chip: each part\u2019s panel gives the power at its ports.'];
   if (!S && !rays.length && !beams.length) return [rows, 'No light crosses this tab: its figures show once a source on it sends some.'];
   if (beams.length) rows.push(['Beams from sources', String(beams.filter(b => b.parent === -1).length)], ['Beam segments', String(beams.length)]);
   if (rays.length || !beams.length) rows.push(['Rays from sources', String(C.emitted || 0)], ['Ray segments drawn', String(rays.reduce((a, r) => a + rayLegs(r), 0))]);
@@ -41580,6 +41686,11 @@ function benchReadout() {
     : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. Each reflection, refraction or pass through a screen counts as one interaction.' +
       (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : '')];
 }
+/* the row for a part whose light fell below the power floor on its way, and so reads nothing (engines/dark.js), and the words under it */
+const floorRow = el => { const u = underFloor(el);
+  return u ? [['Below the power floor', u.mw === null ? 'its light' : fmtMw(u.mw)]] : []; };
+const floorNote = el => { const u = underFloor(el);
+  return u ? 'The light on its way here falls under ' + u.floor + '% of its source, the power floor, and is not followed further: Settings \u203a Bench settings\u2026 \u203a Power floor. ' : ''; };
 /* where on the bench a screen's centroid is: along the screen it goes by the screen's own axis, which on one facing back
    along x runs down the bench. (a flat, upright screen's: tipped or rolled, the place along it is not one across the bench) */
 function centroidPlace(el, u) {
@@ -41602,7 +41713,7 @@ function updateReadoutsIn(container, el) {
     const from = screenReadFrom(st).map(w => 'the ' + w).join(' and ');
     const model = ['Read from', from + (mode === 'field' && from !== 'the rays' ? '; the Diffraction tab reads the field' : '')];
     let rows;
-    if (!st || st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0)];
+    if (!st || st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
     else {
       rows = [model, ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
         [el.absorb ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit'],
@@ -41641,7 +41752,7 @@ function updateReadoutsIn(container, el) {
         rows.push(['Colour spread', fmtLen(Math.max(...cs) - Math.min(...cs))]);
       }
     }
-    parts = [rows, 'Spot statistics are measured along the screen from its centre and weighted by power.' + (st && st.wfRMS != null ? ' Wavefront error is the spread in optical path to the centroid.' : '') +
+    parts = [rows, (!st || st.empty ? floorNote(el) : '') + 'Spot statistics are measured along the screen from its centre and weighted by power.' + (st && st.wfRMS != null ? ' Wavefront error is the spread in optical path to the centroid.' : '') +
       (st && st.beams ? ' An unpolarised source\u2019s light arrives as two beams, its s and p halves.' : '') +
       (st && st.mixed ? ' Path figures use the most common wavelength on this screen.' : '')];
   } else if (el.type === 'pic') {
@@ -41716,13 +41827,13 @@ function updateReadoutsIn(container, el) {
     const model = lightMode() === 'field' ? 'the diffracted field' : lightMode() === 'gauss' ? 'the Gaussian beams' : 'the rays';
     if (r.refused) parts = [[['Not read', r.refused]], 'What a detector reads follows the bench\u2019s light model (Settings \u203a Light).'];
     else parts = [[...(twisted && lightMode() === 'gauss' ? [twistNote] : []), ['Read from', model + (r.pending ? ', being worked out\u2026' : '')],
-      ['Optical power', f(r.mw) + ' mW'],
+      ['Optical power', f(r.mw) + ' mW'], ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
       ...(r.scat ? [['Scattered light', f(r.scat.mw - r.scat.cross) + ' mW from a particle' + (Math.abs(r.scat.cross) > 0 ? '; its interference with the beam ' + (r.scat.cross < 0 ? 'takes ' : 'adds ') + f(Math.abs(r.scat.cross)) + ' mW' : '')]] : []),
       ...(r.qpd ? qpdRows(r.qpd, f) : []),
       r.mw > 0 ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
       ...(r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : [['Photocurrent', f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output', f(r.V) + ' V' + (r.sat ? ', at its limit' : '')],
       ['Noise', f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise', r.snr === null ? 'n/a' : (+r.snr.toPrecision(4)) + ' dB']])],
-      'Sources count at the power set on each. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).'];
+      (r.mw > 0 || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).'];
   } else if (el.type === 'aom') {
     const nm = benchNms()[0], lam = nm * 1e-6, Lam = el.v * 1e3 / (el.rf * 1e6);
     parts = [[['Deflection at ' + nm + ' nm', (Math.asin(clamp(lam / Lam, -1, 1)) / deg * 1000).toPrecision(4) + ' mdeg (' + (lam / Lam * 1000).toPrecision(4) + ' mrad)'],
@@ -41779,7 +41890,7 @@ function updateReadoutsIn(container, el) {
     if (!C.beams.length) rows.push(['', 'No Gaussian beam crosses it: the plot shows a weak beam\u2019s transmission.']);
     parts = [rows, ''];
   } else if (el.type === 'filter' || el.type === 'gain') {
-    const rows = benchNms().slice(0, 6).map(nm => [el.mmw ? fmtGHz(C_NM_GHZ / nm) : nm + ' nm', el.type === 'filter' ? (100 * filterT(el, nm)).toPrecision(4) + '% through'
+    const rows = benchNms().slice(0, 6).map(nm => [el.mmw ? fmtGHz(C_NM_GHZ / nm) : nm + ' nm', el.type === 'filter' ? pctThrough(100 * filterT(el, nm)) + ' through'
       : '×' + (+gainAt(el, nm).toPrecision(4)) + ' a pass']);
     parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : 'Power gain at each source wavelength.'];
   } else if (el.type === 'stop') {
@@ -42033,7 +42144,10 @@ function grinReadout(el) {
 /* ---------- What can be measured, and which way is "better" ----------
    One table feeds the optimiser and the tolerance study. */
 
-const pctTxt = v => (+v.toPrecision(4)) + '%';
+/* a share, %: under 1e-10 it is the arithmetic's own rounding, or a filter's fitted edge far past anything measured */
+const pctNone = v => Math.abs(v) < 1e-10;
+const pctTxt = v => (pctNone(v) ? 0 : +v.toPrecision(4)) + '%';
+const pctThrough = v => v > 0 && pctNone(v) ? 'under 1e-10%' : v.toPrecision(4) + '%';
 const wavesTxt = v => (+v.toPrecision(4)) + ' waves';
 const plainTxt = v => String(+v.toPrecision(5));
 
@@ -42108,6 +42222,10 @@ const METRICS = [
   { key: 'csnr', fam: 'device', on: 'ccd', label: 'Signal to noise at the brightest pixel', fmt: plainTxt, goals: ['max', 'match'], getEl: el => notRead(el) ? null : ccdRead(el).snr },
   { key: 'dsnr', fam: 'device', on: 'detector', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'],
     getEl: el => detectorReading(el).snr },
+  { key: 'nmw', fam: 'device', on: 'netpd', label: 'Optical power (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mw },
+  { key: 'nma', fam: 'device', on: 'netpd', label: 'Photocurrent (mA)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mA },
+  { key: 'nvolt', fam: 'device', on: 'netpd', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).V },
+  { key: 'nsnr', fam: 'device', on: 'netpd', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'], getEl: el => netPdReading(el).snr },
   { key: 'pdur', fam: 'pulse', on: 'screen', label: 'Pulse duration (fs)', fmt: v => fmtFs(v), goals: ['min', 'match'], getEl: el => { const R = pulseReport(el); return R && R.dur ? R.dur : null; } },
   { key: 'pgdd', fam: 'pulse', on: 'screen', label: 'GDD of the main pulse (fs\u00b2)', fmt: v => fmtFs2(v), goals: ['match', 'min'], absolute: true, getEl: el => { const R = pulseReport(el); return R ? R.branches[R.main - 1].GDD : null; } },
   { key: 'ppk', fam: 'pulse', on: 'screen', label: 'Peak power (W)', fmt: plainTxt, goals: ['max', 'match'], getEl: el => { const R = pulseReport(el); return R ? R.peak : null; } },
@@ -42132,8 +42250,9 @@ function metricRead(readings) {
   return from.size ? 'read from the ' + [...from].join(' and the ') + '.' : '';
 }
 const metricsFor = kind => METRICS.filter(m => m.on === kind);
-/* a mirror reads the light arriving at its face as a screen does, so it is measured as one */
-const metricKind = el => el.type === 'mirror' ? 'screen' : el.type;
+/* a mirror reads the light arriving at its face as a screen does, so it is measured as one; a fibre photodetector and an
+   on-chip photodiode alike, by what the fibre network brings them */
+const metricKind = el => el.type === 'mirror' ? 'screen' : isNetPd(el) ? 'netpd' : el.type;
 /* what the bench's light model does not give of a measure, whatever the bench is set to, and the model to choose for it
    ('' when it is read): the field's figures come from the diffracted field, a beam's and a fibre's from a beam, and a
    wavefront's spread from a fan of rays (engines/screen-stats.js gaussStats) */
@@ -42169,8 +42288,8 @@ function partHeadline(el) {
   return '';
 }
 const measurable = () => {                    // screens first: they are what most studies measure
-  const rank = { screen: 0, detector: 0, ccd: 0, fibre: 0, mirror: 1, stop: 1, lens: 2 };
-  return project.elements.filter(e => rank[e.type] !== undefined).sort((a, b) => rank[a.type] - rank[b.type]);
+  const rank = { screen: 0, detector: 0, ccd: 0, fibre: 0, netpd: 0, mirror: 1, stop: 1, lens: 2 }, of = e => rank[isNetPd(e) ? 'netpd' : e.type];
+  return project.elements.filter(e => of(e) !== undefined).sort((a, b) => of(a) - of(b));
 };
 
 function metricRaw(el, key) {
@@ -42543,7 +42662,8 @@ function scanBench(el, path, v) {
 }
 /* ---------- A scan: one swept setting stepped through its range ---------- */
 /* n values evenly from From to To, the bench traced at each and the reading taken; the setting put back after.
-   Returns { pts: [{ v, raw, why? }] (raw null where nothing reads, why where the part cannot be so), n, moved }.
+   Returns { pts: [{ v, raw, why?, under? }] (raw null where nothing reads, why where the part cannot be so, under where
+   its light fell below the power floor: the floor, %), n, moved }.
    ms given: it yields { i, n, pts } after each so many milliseconds' steps, for the page to go on. The bench is then as
    it was set, traced so, and is what the page draws, saves and lets be changed meanwhile; the scan takes up again from
    its own last trace, so it reads what it would have read all at once. The bench changed meanwhile, it ends there
@@ -42557,10 +42677,10 @@ function* scanGen(el, path, target, key, n, ms) {
     const v = min + (max - min) * i / (n - 1);
     // (a step the part cannot be at reads nothing: read as it is held at its limit, it would be a flat line of one value)
     const lim = sweepLimit(el, path, v);
-    let why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
-    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } return why ? null : metricRaw(target, key); }, () => ({ i, n, pts }));
+    let under = null, why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
+    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } if (why) return null; const x = metricRaw(target, key); under = x ? null : underFloor(target); return x; }, () => ({ i, n, pts }));
     if (r.moved) return { pts, n, moved: true };
-    pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null, ...(why ? { why } : {}) });
+    pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null, ...(why ? { why } : under ? { under: under.floor } : {}) });
     if (i < n - 1 && !(yield* run.turn(() => ({ i: i + 1, n, pts })))) return { pts, n, moved: true };
   }
   run.end();
@@ -50385,13 +50505,15 @@ function axisTicks(a, b, spec, target) {
   return { ticks, unit };
 }
 const axisTitle = (spec, unit) => [spec.title, unit].filter(Boolean).join(', ');
+/* what an across axis takes under the plot: a row of tick labels, and its title on a row of its own */
+const AXIS_FOOT = 30;
 /* The plotting area inside a w x hgt canvas: room on the left for the up axis's labels,
-   under it for the across axis's, and above it for the up axis's title, with the top right
+   under it for the across axis's and its title, and above it for the up axis's title, with the top right
    corner kept clear for the button that matches plots to each other */
 function plotArea(c, w, hgt, yr, sy, opt = {}) {
   c.font = axisFont();
   // measured over the ticks drawAxes will draw (as many as the height takes)
-  const t = opt.top !== undefined ? opt.top : 26, b = 18;
+  const t = opt.top !== undefined ? opt.top : 26, b = AXIS_FOOT;
   let lw = 0;
   for (const k of axisTicks(yr[0], yr[1], sy, Math.max(4, Math.floor((hgt - t - b) / 20))).ticks) lw = Math.max(lw, c.measureText(k.text).width);
   const l = Math.ceil(lw) + 8;
@@ -50419,11 +50541,11 @@ function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
   for (const t of ty.ticks) { const p = Math.round(Y(t.at)) + 0.5; if (p >= A.t - 1 && p <= bottom + 1) { c.moveTo(x0, p); c.lineTo(x0 - 4, p); } }
   c.stroke();
   c.fillStyle = ink;
-  // across: the title at the right end, tick labels wherever they fit clear of it and each other
-  const titleX = axisTitle(sx, tx.unit), tw = titleX ? c.measureText(titleX).width : 0;
+  // across: tick labels wherever they fit clear of each other, the title under them at the right end
+  const titleX = axisTitle(sx, tx.unit);
   c.textBaseline = 'alphabetic';
-  if (titleX) { c.textAlign = 'right'; c.fillText(titleX, right, yB + 14); }
-  const limit = titleX ? right - tw - 8 : c.canvas.clientWidth || right + 6;
+  if (titleX) { c.textAlign = 'right'; c.fillText(titleX, right, yB + 26); }
+  const limit = c.canvas.clientWidth || right + 6;
   let last = -Infinity; c.textAlign = 'center';
   for (const t of tx.ticks) {
     const p = X(t.at), half = c.measureText(t.text).width / 2;
@@ -50441,7 +50563,7 @@ function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
   if (titleY && A.t >= 16) {
     // clear of the top tick's label, and of the sync button in the corner: a long title shrinks, then is cut short
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    const room = (c.canvas.clientWidth || right + 6) - 30;
+    const room = opt.titleRoom || (c.canvas.clientWidth || right + 6) - 30;
     let t = titleY, px = parseFloat(c.font) || 11;
     while (c.measureText(t).width > room && px > 8.5) { px -= 0.5; c.font = c.font.replace(/[\d.]+px/, px + 'px'); }
     while (c.measureText(t + '\u2026').width > room && t.length > 4) t = t.slice(0, -1);
@@ -50611,6 +50733,8 @@ function plotSaveRow(cv, hidden) { const r = h('div', { class: 'rt-zoom rt-saver
 function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       // (beside: a button that goes next to Reset)
   // curves that rise from zero stretch up and down from their baseline, wherever the cursor is
   const yAt = p => yFromBase && yFromBase() ? 0 : p;
+  // (an axis that starts at 0, a radius or a frequency, keeps its 0 where the view shows it: the light is there)
+  const xAt = Z => { const F = Z.freeze && Z.freeze.x || cv._full && cv._full.x; return F && F[0] === 0 && Z.cx - 0.5 / Z.kx < 1e-9 ? 0 : 0.5; };
   const area = () => cv._area || { l: 0, t: 0, w: cv.clientWidth || 1, h: cv.clientHeight || 1 };
   cv.style.cursor = 'crosshair';
   cv.addEventListener('wheel', e => {
@@ -50644,8 +50768,8 @@ function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       // (bes
   const btn = (text, title, fn) => h('button', { class: 'rt-zb', type: 'button', title, onclick: () => { const Z = getZ(); if (Z) { fn(Z); redraw(); } } }, text);
   return h('div', { class: 'rt-zoom', title: 'Scroll on the plot to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan, double-click to reset' },
     h('span', null, 'Across'),
-    btn('\u2212', 'Zoom out across', Z => zoomAxis(Z, 'x', 1 / 1.5, 0.5)),
-    btn('+', 'Zoom in across', Z => zoomAxis(Z, 'x', 1.5, 0.5)),
+    btn('\u2212', 'Zoom out across', Z => zoomAxis(Z, 'x', 1 / 1.5, xAt(Z))),
+    btn('+', 'Zoom in across', Z => zoomAxis(Z, 'x', 1.5, xAt(Z))),
     h('span', null, 'Up'),
     btn('\u2212', 'Zoom out up and down', Z => zoomAxis(Z, 'y', 1 / 1.5, yAt(0.5))),
     btn('+', 'Zoom in up and down', Z => zoomAxis(Z, 'y', 1.5, yAt(0.5))),
@@ -50689,7 +50813,7 @@ function diffractionSection(el, more) {
   // (its views chosen as a readout tab's views are: a row of tabs, the one shown marked)
   const tabs = h('div', { class: 'rt-views' });
   const cv = h('canvas', { style: 'width:100%;display:block' });
-  const scaleRow = propTable(el, [{ name: 'Map scale', choose: [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB']], get: () => el.mapScale, set: v => { el.mapScale = v; }, opts: { rebuild: false } }]);
+  const scaleRow = propTable(el, [{ name: 'Map scale', choose: [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], get: () => el.mapScale, set: v => { el.mapScale = v; }, opts: { rebuild: false } }]);
   const box = h('div', { class: 'rt-readout' });
   const views = [['map', 'Irradiance'], ['phase', 'Phase'], ['pol', 'Polarisation'], ['psf', 'Profiles'], ['mtf', 'MTF'], ['ee', 'Enclosed energy']];
   // (the two long names shown short, so the six fit a row: each keeps its words for a screen reader and in its tooltip)
@@ -50699,7 +50823,8 @@ function diffractionSection(el, more) {
   const face = h('button', { class: 'rt-zb', type: 'button', title: 'Show all of the face, the light where it lands on it', onclick: () => { wholeFace(getZ()); redraw(); } }, 'Whole face');
   const refresh = () => {
     const pv = vs(el).diffView === 'phase' || vs(el).diffView === 'pol';
-    keyBox.style.display = pv ? '' : 'none';
+    const keyed = pv || vs(el).diffView === 'map';
+    keyBox.style.display = keyed ? '' : 'none';
     face.hidden = !['map', 'phase', 'pol'].includes(vs(el).diffView);
     const { D, busy } = diffractionLater(el);
     views.forEach(([key], i) => {
@@ -50712,6 +50837,7 @@ function diffractionSection(el, more) {
     curveKey.textContent = says; curveKey.hidden = !says;
     cv.style.opacity = busy && !playing.size ? '0.5' : '1';      // while sweeps play, each field shows as it arrives
     if (!D) {
+      keyBox.style.display = 'none';
       drawDiff(cv, null, el);
       box.replaceChildren(h('p', { class: 'note' }, busy ? 'Computing the field\u2026' : lightMode() !== 'field' ? 'The diffracted field is worked out in the Diffracted field light model (Settings \u203a Diffracted field). In this model the readout reads the ' + (lightMode() === 'gauss' ? 'Gaussian beams.' : 'rays.') :
         'No beam reaches the front of this screen. The field comes from Gaussian sources and from ray fans with a width or a divergence: a single ray has no aperture to diffract.'));
@@ -50720,7 +50846,7 @@ function diffractionSection(el, more) {
     drawDiff(cv, D, el);
     const two = !D.symmetric;
     const rows2 = [];
-    if (pv) keyBox.replaceChildren(...diffKey(vs(el).diffView));
+    if (keyed) keyBox.replaceChildren(...diffKey(vs(el).diffView, el));
     if (vs(el).diffView === 'phase') {
       rows2.push(['Phase of', D.launches > 1 ? 'the strongest beam\u2019s laser' : 'the light'], ['Along', 'its polarisation at its brightest point']);
     }
@@ -50737,7 +50863,7 @@ function diffractionSection(el, more) {
     }
     if (D.stokes) {
       const f = v => (v >= 0 ? '+' : '\u2212') + Math.abs(v).toFixed(3);
-      rows2.push(['Degree of polarisation', String(+D.dop.toPrecision(4))]);
+      rows2.push(['Degree of polarisation', String(D.dop < 1e-8 ? 0 : +D.dop.toPrecision(4))]);
       rows2.push(['Stokes S1, S2, S3 / S0', f(D.stokes[1]) + ', ' + f(D.stokes[2]) + ', ' + f(D.stokes[3])]);
     }
     rows2.push(two ? ['Beam radius w (in, out of plane)', fmtLen(D.wx) + ', ' + fmtLen(D.wy)] : ['Beam radius w', fmtLen(D.wx)]);
@@ -50803,12 +50929,14 @@ function polRgb(c, a) {
   return rgb.map(x => Math.round(x * v));
 }
 /* the key under the phase and polarisation maps */
-function diffKey(view) {
+/* (a map's: its colours against the brightest point, in dB on a logarithmic scale) */
+function diffKey(view, el) {
   const bar = document.createElement('canvas'); bar.width = 240; bar.height = 1;
   const g = bar.getContext('2d'), im = g.createImageData(240, 1);
-  for (let i = 0; i < 240; i++) { const t = i / 239, q = view === 'phase' ? phaseRgb(-Math.PI + 2 * Math.PI * t, 1) : polRgb(2 * t - 1, 1); im.data.set([q[0], q[1], q[2], 255], i * 4); }
+  for (let i = 0; i < 240; i++) { const t = i / 239, q = view === 'map' ? magma(t) : view === 'phase' ? phaseRgb(-Math.PI + 2 * Math.PI * t, 1) : polRgb(2 * t - 1, 1); im.data.set([q[0], q[1], q[2], 255], i * 4); }
   g.putImageData(im, 0, 0);
-  const ticks = view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
+  const dB = 10 * fieldDec(el.mapScale);
+  const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, the peak']] : [[0, '0'], [0.5, 'half'], [1, 'the peak']]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
   return [bar, h('div', { class: 'tk' }, ...ticks.map(([f, t]) => h('span', { style: 'left:' + (100 * f) + '%' }, t)))];
 }
 function drawDiff(cv, D, el) {
@@ -50833,8 +50961,8 @@ function drawDiff(cv, D, el) {
     const [xa, xb] = zoomRange(Z, 'x', -L, L), [ya, yb] = zoomRange(Z, 'y', -L, L);
     const sx = { kind: 'len', title: 'along the screen' }, sy = { kind: 'len', title: 'out of the plane' };
     // its margin measured at about its own height, where the axis has as many labels as it will be drawn with
-    const A1 = plotArea(c, w, 100, [ya, yb], sy), A0 = plotArea(c, w, Math.max(40, w - A1.l - 6) + A1.t + 18, [ya, yb], sy);
-    const side = Math.max(40, w - A0.l - 6), hgt = side + A0.t + 18;
+    const A1 = plotArea(c, w, 100, [ya, yb], sy), A0 = plotArea(c, w, Math.max(40, w - A1.l - 6) + A1.t + AXIS_FOOT, [ya, yb], sy);
+    const side = Math.max(40, w - A0.l - 6), hgt = side + A0.t + AXIS_FOOT;
     size(hgt);
     const A = { l: A0.l, t: A0.t, w: side, h: side };
     cv._area = A; cv._full = { x: [-L, L], y: [-L, L] };
@@ -50857,7 +50985,7 @@ function drawDiff(cv, D, el) {
     pk = holdScale(el, 'map', Math.max(pk, 0.02 * pi));
     if (Z.freeze && Z.freeze.pk) pk = Z.freeze.pk;
     cv._full.pk = pk;
-    const log = el.mapScale === 'log';
+    const dec = fieldDec(el.mapScale);
     let pa = 0; if (view === 'phase' && P.pa) for (let i = 0; i < P.pa.length; i++) pa = Math.max(pa, P.pa[i]);
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
       const q = j * M + i, o = ((M - 1 - j) * M + i) * 4;
@@ -50866,7 +50994,7 @@ function drawDiff(cv, D, el) {
       else if (view === 'pol' && P.s3) rgb = polRgb(P.s3[q] / (P.v[q] || 1), Math.sqrt(P.v[q] / (pk || 1)));
       else {
         let v = P.v[q] / (pk || 1);
-        if (log) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / 3);
+        if (dec) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec);
         rgb = magma(v);
       }
       img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255;
@@ -52102,7 +52230,7 @@ function showBenchSettings() {
   };
   // (the fading by power is View › Display's)
   nodes.push(pick('rays', 'Rays'), pick('gauss', 'Gaussian beams'), pick('field', 'Diffracted field (slower)'));
-  if (L.field) nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.4rem' },
+  if (L.field) nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.4rem', title: 'The field drawn on the bench between the parts. A screen\u2019s map has a Map scale of its own, on its Diffraction tab' },
     selectField('Field intensity', [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], () => L.scale, v => { L.scale = v; }, { wide: true })));
   nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'For every source on the bench, and what every part reads: a detector, a screen or a fibre takes its light from the model chosen. Rays carry power but no phase, so a detector reached by one laser\u2019s light along two paths reads nothing in Rays (its fringe needs the beams or the field). A lamp or an LED is rays in every model, its light added as power. A part with no reading in a model yet says so.'));
   const gh = h('input', { type: 'checkbox' });
@@ -69600,13 +69728,46 @@ function missedSide(el) {
   }
   return edge ? 'edge' : '';
 }
+/* A part that reads nothing because the light on its way to it fell below the bench's power floor: { mw, floor }, what it
+   would read were the floor ten thousand times lower, from the bench traced so and put back (mw null in the diffracted
+   field, whose reading is a worker's), and the floor, % of the source; null when that is not why. Kept with the trace it
+   is asked of. Not asked while sweeps play, of a trace that takes long, nor where a trace starts from the one before. */
+const FLOOR_ASKED = new WeakMap();
+/* the light a part reads, mW: in the diffracted field, 1 where a beam reaches it, 0 where none does */
+function mwOn(el) {
+  if (isNetPd(el)) return netPdReading(el).mw;
+  if (el.type === 'detector' || el.type === 'ccd') return lightMode() === 'field' ? +(lastTrace.beams || []).some(b => b.endEl === el.id) : el.type === 'detector' ? detectorReading(el).mw : ccdRead(el).mW;
+  const st = screenStats(el);
+  return st && !st.empty ? st.mw : 0;
+}
+function underFloor(el) {
+  const T = lastTrace, t = T && T.tally && T.tally[el.bench], floor = project.minPower;
+  if (!t || !t.dropped || hooks.playing() || lastTraceMs > 250 || floor <= 1e-6) return null;
+  if (!(el.type === 'screen' || el.type === 'mirror' || el.type === 'detector' || el.type === 'ccd' || isNetPd(el))) return null;
+  if (project.elements.some(e => TRACE_STATEFUL.has(e.type))) return null;
+  let M = FLOOR_ASKED.get(T);
+  if (!M) FLOOR_ASKED.set(T, M = new Map());
+  if (M.has(el.id)) return M.get(el.id);
+  if (mwOn(el) > 0) { M.set(el.id, null); return null; }
+  const back = holdTrace(), was = stepStore.bypass;
+  let r = null;
+  try {
+    stepStore.bypass = true; project.minPower = Math.max(1e-6, floor * 1e-4);
+    traceScene();
+    const mw = mwOn(el);
+    if (mw > 0) r = { mw: lightMode() === 'field' && (el.type === 'detector' || el.type === 'ccd') ? null : mw, floor };
+  } finally { project.minPower = floor; stepStore.bypass = was; back(); }
+  M.set(el.id, r);
+  return r;
+}
 /* the line for a part that reads nothing */
 function darkLine(el) {
   const s = noSource();
   if (s) return 'No light: ' + s;
   if (el.type !== 'screen' && el.type !== 'detector' && el.type !== 'ccd') return '';
   const m = missedSide(el);
-  return m === 'back' ? 'The light meets its back: right-click it \u203a Turn round' : m === 'edge' ? 'The light meets it edge-on: turn it to face the light' : '';
+  if (m) return m === 'back' ? 'The light meets its back: right-click it \u203a Turn round' : 'The light meets it edge-on: turn it to face the light';
+  return underFloor(el) ? 'Its light is below the power floor' : '';
 }
 
 
@@ -70130,9 +70291,9 @@ function partSettings(el) {
 const col = (name, unit, values, type) => ({ name, unit: unit || '', values, ...(type ? { type } : {}) });
 const isRf = () => benchNms().some(nm => nm > 1e5);
 const isAntenna = el => (el.type === 'lens' && (el.mmw || el.grin) && isRf()) || (el.type === 'mirror' && isRf() && (F => !!F && !F.h)(mirrorFocus(el)));
-const readoutParts = () => project.elements.filter(el => el.type === 'screen' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'ccd' || el.type === 'particle' || isAntenna(el));
+const readoutParts = () => project.elements.filter(el => el.type === 'screen' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'ccd' || el.type === 'particle' || isNetPd(el) || isAntenna(el));
 
-/* ---------- Readouts: every screen, detector, spectrometer and antenna on the bench, as one long table ---------- */
+/* ---------- Readouts: every screen, detector (fibre and on-chip photodiodes with them), spectrometer and antenna on the bench, as one long table ---------- */
 function readoutsData() {
   traceScene();
   const part = [], type = [], tab = [], reading = [], value = [], unit = [], text = [], read = [], ids = new Set();
@@ -70224,6 +70385,11 @@ function readoutsData() {
         add(el, 'From the cavity’s field', !!viaCavity(el));
         if (r.scat) { add(el, 'Scattered light on it', r.scat.mw - r.scat.cross, 'mW', 'a particle’s'); add(el, 'Its interference with the beam', r.scat.cross, 'mW'); }
       }
+    } else if (isNetPd(el)) {
+      const r = netPdReading(el);
+      from = 'Fibre network';
+      add(el, 'Power', r.mw, 'mW'); add(el, 'Photocurrent', r.mA, 'mA'); add(el, 'Output', r.V, 'V'); if (r.V !== null) add(el, 'Saturated', r.sat);
+      add(el, 'Noise, rms', r.noiseV, 'V'); add(el, 'Signal to noise', r.snr, 'dB');
     } else if (el.type === 'ccd') {
       const r = ccdRead(el);
       add(el, 'Light on its pixels', r.mW, 'mW'); add(el, 'Signal in the brightest pixel', Math.min(r.S.well, r.peak), 'e⁻'); add(el, 'Signal to noise there', r.snr, '');
@@ -70708,7 +70874,7 @@ function drawMinimap() {
   g.lineWidth = 1; g.globalAlpha = dark ? 0.45 : 0.55;
   const byColour = new Map();              // each colour's beams, stroked at once in it, as on the bench
   for (const b of lastTrace.beams || []) {
-    if (b.bench !== project.tab || b.fan || b.pol) continue;
+    if (b.bench !== project.tab || b.fan || otherHalf(b)) continue;
     if (!byColour.has(b.colour)) byColour.set(b.colour, []);
     byColour.get(b.colour).push(b);
   }
@@ -70756,7 +70922,7 @@ function measureSnap(px, py, free) {
   // the nearest beam, and where along it
   let bb = null; bd = 8;
   (lastTrace.beams || []).forEach((b, i) => {
-    if (b.bench !== project.tab || b.fan || b.pol) return;
+    if (b.bench !== project.tab || b.fan || otherHalf(b)) return;
     const t = clamp((P.x - b.x0) * b.dx + (P.y - b.y0) * b.dy, 0, b.len), x = b.x0 + b.dx * t, y = b.y0 + b.dy * t, d = Math.hypot(sx(x) - px, sy(y) - py);
     if (d < bd) { bd = d; bb = { x, y, beam: i, t, dx: b.dx, dy: b.dy, what: 'beam' }; }
   });
@@ -70798,7 +70964,7 @@ function beamsThrough(p) {
   if (p.dx === undefined) return [];
   const B = lastTrace.beams || [], tol = Math.max(1e-6, 0.5 / V().scale), out = [];
   B.forEach((b, i) => {
-    if (b.bench !== project.tab || b.fan || b.pol || Math.abs(b.dx - p.dx) > 1e-6 || Math.abs(b.dy - p.dy) > 1e-6) return;
+    if (b.bench !== project.tab || b.fan || otherHalf(b) || Math.abs(b.dx - p.dx) > 1e-6 || Math.abs(b.dy - p.dy) > 1e-6) return;
     const t = (p.x - b.x0) * b.dx + (p.y - b.y0) * b.dy;
     if (Math.abs((p.x - b.x0) * b.dy - (p.y - b.y0) * b.dx) < tol && t > -tol && t < b.len + tol) out.push({ beam: i, t });
   });
@@ -70873,6 +71039,29 @@ function removeEl(el) {
   changed(true);
 }
 
+/* the stage less what lies over it, px: the parts rail above (or an exercise's card, which comes further down), the bench
+   tabs and the scale bar below */
+function stageClear() {
+  const rail = document.getElementById('partsRail'), mL = rail && !rail.hidden ? 60 : 8, mR = 8, card = document.getElementById('exBar'), mT = Math.max(40, card ? card.offsetTop + card.offsetHeight + 8 : 0), mB = 36;
+  return { mL, mR, mT, mB, vw: Math.max(80, W - mL - mR), vh: Math.max(80, H - mT - mB) };
+}
+/* a part just added that is far bigger than the view (an instrument at a lens's zoom): zoomed out to take it. The first
+   part on its tab is given room for the next beside it; with others there, the view moves no more than takes the part in */
+function viewTakes(el) {
+  if (V3D.active()) return;
+  const B = worldBox(el), { mL, mR, mT, mB, vw, vh } = stageClear(), s0 = V().scale;
+  for (let i = 0; i < portsOf(el).length; i++) { const Q = portWorld(el, i); B.x0 = Math.min(B.x0, Q.x); B.x1 = Math.max(B.x1, Q.x); B.y0 = Math.min(B.y0, Q.y); B.y1 = Math.max(B.y1, Q.y); }
+  const w = B.x1 - B.x0, hh = B.y1 - B.y0, first = !project.elements.some(e => e !== el && onTab(e)), most = first ? 0.7 : 1;
+  if (!(w * s0 > most * vw || hh * s0 > most * vh)) return;
+  const s = Math.max(0.05, Math.min(vw / w, vh / hh) * (first ? 0.35 : 0.95));
+  if (first) Object.assign(V(), { cx: (B.x0 + B.x1) / 2 - (mL - mR) / (2 * s), cy: (B.y0 + B.y1) / 2 + (mT - mB) / (2 * s), scale: s });
+  else {
+    // (the point in the middle of the view stays there, but for what brings the part's edges in)
+    const fit = (c, lo, hi) => Math.min(Math.max(c, lo), Math.max(lo, hi));
+    Object.assign(V(), { cx: fit(V().cx, B.x1 - (W / 2 - mR) / s, B.x0 + (W / 2 - mL) / s), cy: fit(V().cy, B.y1 - (H / 2 - mT) / s, B.y0 + (H / 2 - mB) / s), scale: s });
+  }
+  scheduleSave(); requestRender();
+}
 function fitView(quiet) {                // quiet === true: framed for a moment (a figure drawn), not kept
   const els = project.elements.filter(onTab);
   if (!els.length) { Object.assign(V(), { cx: 0, cy: 0, scale: 4 }); requestRender(); return; }
@@ -70894,10 +71083,7 @@ function fitView(quiet) {                // quiet === true: framed for a moment 
     if (!ids.has(F.a[0]) || !ids.has(F.b[0])) continue;
     for (const n of F.path || []) { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); }
   }
-  // the stage less what lies over it: the parts rail above (or an exercise's card, which comes further down), the bench
-  // tabs and the scale bar below
-  const rail = document.getElementById('partsRail'), mL = rail && !rail.hidden ? 60 : 8, mR = 8, card = document.getElementById('exBar'), mT = Math.max(40, card ? card.offsetTop + card.offsetHeight + 8 : 0), mB = 36;
-  const pad = 1.2, vw = Math.max(80, W - mL - mR), vh = Math.max(80, H - mT - mB);
+  const { mL, mR, mT, mB, vw, vh } = stageClear(), pad = 1.2;
   const s = Math.min(200, Math.max(0.05, Math.min(vw / ((x1 - x0) * pad || 1), vh / ((y1 - y0) * pad || 1))));
   Object.assign(V(), { cx: (x0 + x1) / 2 - (mL - mR) / (2 * s), cy: (y0 + y1) / 2 + (mT - mB) / (2 * s), scale: s });
   if (quiet !== true) scheduleSave();
@@ -71616,7 +71802,7 @@ async function exportEverything(fmt) {
 }
 
 /* ---- the dialog ---- */
-const DATA_HINT = { readouts: 'every screen, detector, spectrometer and antenna: one table', plots: 'the curves each part’s panel plots', screens: 'each screen’s ray hits and field map, each camera’s frame',
+const DATA_HINT = { readouts: 'every screen, detector (fibre and on-chip photodiodes too), spectrometer and antenna: one table', plots: 'the curves each part’s panel plots', screens: 'each screen’s ray hits and field map, each camera’s frame',
   beams: 'each Gaussian beam’s q, size, waist and divergence', sweeps: 'sweeps set, scans, tolerances and optimiser runs', bench: 'every part and its settings' };
 function wireDataExport() {
   const btn = document.getElementById('btnExportData'), dlg = document.getElementById('dataDialog');
@@ -74816,6 +75002,7 @@ function addPart(key, at) {
   addElement(key); track('part', key);
   const el = selected();
   if (el && q) { Object.assign(V(), v0); [el.x, el.y] = q; sheetShows(el); changed(true); }
+  if (el) viewTakes(el);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...recentParts().filter(k => k !== key)].slice(0, 8))); } catch (err) { /* not kept: fine */ }
   railRecent();
 }
@@ -80627,8 +80814,12 @@ function fillTargets(sel) {
   const was = sel.value;
   sel.replaceChildren();
   for (const el of measurable()) sel.append(h('option', { value: el.id }, el.name + ' (' + typeLabel(el).toLowerCase() + ')'));
+  // (an empty list says why)
+  if (!sel.options.length) sel.append(h('option', { value: '', disabled: '', selected: '' }, 'none: no screen or detector'));
+  sel.title = sel.options[0].value ? '' : NOTHING_READS;
   if ([...sel.options].some(o => o.value === was)) sel.value = was;
 }
+const NOTHING_READS = 'Nothing on the bench can be measured: add a screen, a detector, a camera or a fibre photodetector.';
 /* "Measured with": a choice of each kind of measurement the chosen element offers; the metric list shows that kind
    only, the metric picked kept where the kind still offers it. The kind is remembered across openings and other parts
    measured on. Picking another kind fills the metric list again and tells it (its change event). What the bench's light
@@ -80640,7 +80831,7 @@ function fillMetrics(targetSel, metricSel, famSel) {
   famSel.onchange = () => { famSel.dataset.fam = famSel.value; fillMetrics(targetSel, metricSel, famSel); metricSel.dispatchEvent(new Event('change')); };
   // the light model changed while this is shown: the lists again, and what follows the metric with them if it had to change
   famSel._again = () => { if (lightMode() === mode) return; const k = metricSel.value; fillMetrics(targetSel, metricSel, famSel); if (metricSel.value !== k) metricSel.dispatchEvent(new Event('change')); };
-  if (!el) return;
+  if (!el) { for (const s of [famSel, metricSel]) s.append(h('option', { value: '', disabled: '', selected: '' }, 'none')); return; }
   const all = metricsFor(metricKind(el));
   const fams = METRIC_FAMS.filter(([f]) => all.some(m => m.fam === f));
   const option = (value, label, no) => h('option', { value, disabled: no ? '' : undefined, title: no || undefined }, label + (no ? ' (' + no.replace(/^.*: choose /, 'choose ') + ')' : ''));
@@ -81129,11 +81320,14 @@ function wireTours() {
       // the steps the part cannot be at, and why (from the first such step to the last)
       const no = [...new Set(pts.map(q => q.why).filter(Boolean))].map(why => { const on = pts.filter(q => q.why === why), a = on[0].v, b = on[on.length - 1].v;
         return ' At ' + scanValue(a, pts) + (on.length > 1 ? ' to ' + scanValue(b, pts) : '') + ', ' + why + '.'; }).join('');
-      if (!good.length) { result.textContent = old + (cut ? did : '') + 'Nothing read there at any step.' + no; return; }
+      // (and the steps that read nothing because the light on its way there fell below the power floor)
+      const low = pts.filter(q => q.under), lowSays = low.length ? ' ' + (low.length > 1 ? 'Between ' + scanValue(low[0].v, pts) + ' and ' + scanValue(low[low.length - 1].v, pts) + ', at ' + low.length + ' steps, its light is' : 'At ' + scanValue(low[0].v, pts) + ' its light is') +
+        ' below the power floor (' + low[0].under + '% of its source) and is not followed: Settings \u203a Bench settings\u2026 \u203a Power floor.' : '';
+      if (!good.length) { result.textContent = old + (cut ? did : '') + 'Nothing read there at any step.' + no + lowSays; return; }
       const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
       const at = v => scanValue(v, pts);
       result.textContent = old + did + S.metric + ' on ' + S.target + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
-        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' + readSaid(S) + no +
+        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' + readSaid(S) + no + lowSays +
         (now === null ? '' : Math.min(...range) <= now && now <= Math.max(...range) ? ' The dashed line is where it is set now.' : ' It is set at ' + at(now) + ' now, off this plot.');
     };
     // the bench changed since, by anything but the setting scanned (undone, it is the scan's again)
@@ -81149,7 +81343,7 @@ function wireTours() {
     runBtn.addEventListener('click', () => {
       const [id, path] = (varSel.value || '|').split('|'), el = getEl(id), target = getEl(targetSel.value), key = metricSel.value;
       if (!el || !el.sweeps[path]) { clearScan(); result.textContent = 'Sweep a setting first: the \u223f beside it in its part\u2019s panel.'; return; }
-      if (!target || !key) { clearScan(); result.textContent = 'Pick something to measure.'; return; }
+      if (!target || !key) { clearScan(); result.textContent = measurable().length ? 'Pick something to measure.' : NOTHING_READS; return; }
       const n = scanSteps();
       if (studyJob) return;
       const start = getPath(el, path), sw = el.sweeps[path], range = [sw.min, sw.max], read = metricRead([[target, key]]);
@@ -83657,10 +83851,10 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       const top = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
       if (!top) return null;
       // (or each beam segment's, where it starts: { x0, y0, f })
-      if (beams) return (lastTrace.beams || []).filter(b => b.bench === project.tab && !b.fan && !b.pol).map(b => ({ x0: b.x0, y0: b.y0, f: powerFade(beamPowerShare(b, lastTrace, top)) }));
+      if (beams) return (lastTrace.beams || []).filter(b => b.bench === project.tab && !b.fan && !otherHalf(b)).map(b => ({ x0: b.x0, y0: b.y0, f: powerFade(beamPowerShare(b, lastTrace, top)) }));
       const out = {}, tops = rayTops(lastTrace.rays, project.tab), put = (id, f) => { out[id] = Math.max(out[id] || 0, f); };
       for (const r of lastTrace.rays) if (r.bench === project.tab) put(r.src, powerFade(rayPowerShare(r, lastTrace, top, tops)));
-      for (const b of lastTrace.beams || []) if (b.bench === project.tab && !b.fan && !b.pol) put(b.src, powerFade(beamPowerShare(b, lastTrace, top)));
+      for (const b of lastTrace.beams || []) if (b.bench === project.tab && !b.fan && !otherHalf(b)) put(b.src, powerFade(beamPowerShare(b, lastTrace, top)));
       return out;
     },
     /* how strongly this tab's rays are drawn for their number (1 full; many rays are each drawn fainter), and the

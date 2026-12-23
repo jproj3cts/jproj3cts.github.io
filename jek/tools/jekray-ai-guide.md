@@ -196,7 +196,7 @@ A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if 
 | k | `0` | conic constant (0 sphere, −1 paraboloid). |
 | R | `null` | mm radius of curvature, null for flat. Positive: concave towards the light it faces (focuses, f = R/2); negative: convex. |
 | gdd | `0` | fs² added to each reflection (a chirped mirror; negative compresses a pulse); 0 for an ordinary mirror. |
-| mapScale | `"lin"` | "lin" or "log": the irradiance map of the light arriving (its Diffraction tab, as a screen’s). |
+| mapScale | `"lin"` | "lin", "log" (30 dB) or "log60" (60 dB): the irradiance map of the light arriving (its Diffraction tab, as a screen’s). |
 | vectorFocus | `"auto"` | "auto", "on" or "off": the vector focus model for steep beams arriving. |
 | mtfFreq | `50` | lp/mm at which its Diffraction tab quotes the MTF. |
 
@@ -234,7 +234,7 @@ A screen: records the rays and the field arriving on its face, and gives spot si
 | R | `null` | mm: a curved screen; negative puts its centre of curvature on the side the light comes from (like a retina); null for flat. |
 | binWidth | `0` | mm for the binned intensity; 0 chooses. |
 | binInterp | `true` | true interpolates the rays into the bins. |
-| mapScale | `"lin"` | "lin" or "log" irradiance map. |
+| mapScale | `"lin"` | "lin", "log" (30 dB) or "log60" (60 dB) irradiance map. |
 | vectorFocus | `"auto"` | "auto", "on" or "off": the vector focus model for steep beams. |
 | trap | `"none"` | "none", an atom ("Rb87", "Rb85", "Cs133", "K39", "K41", "Na23") to read an optical trap for near this screen (the Trap tab): where it sits, depth, trap frequencies each way and scattering, from every beam through the screen’s region. A particle is a Particle part of its own; a file with "sphere" here opens with its particle moved onto one. |
 | trapF | `"avg"` | for atoms, the ground hyperfine level they are in: "avg" (the centroid), "lo" or "hi" (F = I ∓ 1/2); it moves the lines by a few GHz, which matters close to them (the tune-out wavelength between D1 and D2 moves by picometres). |

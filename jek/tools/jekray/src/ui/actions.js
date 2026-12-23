@@ -10,7 +10,7 @@ import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import {
   H, W, canvas, ctx, fibreAtPx, figure, getCss, halfSize, hornShape, lightLayer, partsBw, removeFibre, requestRender,
-  selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy
+  selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalf
 } from './render.js';
 import { arrowAt, editText, flipEls, groupEls, groupOf, labelAt, noteAt, partsLocked, penEnded, restack, ungroupEls } from './drawings.js';
 import { RIGHT, drag, hitTest, setDrag, snapVal } from './pointer.js';
@@ -328,7 +328,7 @@ export function drawMinimap() {
   g.lineWidth = 1; g.globalAlpha = dark ? 0.45 : 0.55;
   const byColour = new Map();              // each colour's beams, stroked at once in it, as on the bench
   for (const b of lastTrace.beams || []) {
-    if (b.bench !== project.tab || b.fan || b.pol) continue;
+    if (b.bench !== project.tab || b.fan || otherHalf(b)) continue;
     if (!byColour.has(b.colour)) byColour.set(b.colour, []);
     byColour.get(b.colour).push(b);
   }
@@ -376,7 +376,7 @@ export function measureSnap(px, py, free) {
   // the nearest beam, and where along it
   let bb = null; bd = 8;
   (lastTrace.beams || []).forEach((b, i) => {
-    if (b.bench !== project.tab || b.fan || b.pol) return;
+    if (b.bench !== project.tab || b.fan || otherHalf(b)) return;
     const t = clamp((P.x - b.x0) * b.dx + (P.y - b.y0) * b.dy, 0, b.len), x = b.x0 + b.dx * t, y = b.y0 + b.dy * t, d = Math.hypot(sx(x) - px, sy(y) - py);
     if (d < bd) { bd = d; bb = { x, y, beam: i, t, dx: b.dx, dy: b.dy, what: 'beam' }; }
   });
@@ -418,7 +418,7 @@ function beamsThrough(p) {
   if (p.dx === undefined) return [];
   const B = lastTrace.beams || [], tol = Math.max(1e-6, 0.5 / V().scale), out = [];
   B.forEach((b, i) => {
-    if (b.bench !== project.tab || b.fan || b.pol || Math.abs(b.dx - p.dx) > 1e-6 || Math.abs(b.dy - p.dy) > 1e-6) return;
+    if (b.bench !== project.tab || b.fan || otherHalf(b) || Math.abs(b.dx - p.dx) > 1e-6 || Math.abs(b.dy - p.dy) > 1e-6) return;
     const t = (p.x - b.x0) * b.dx + (p.y - b.y0) * b.dy;
     if (Math.abs((p.x - b.x0) * b.dy - (p.y - b.y0) * b.dx) < tol && t > -tol && t < b.len + tol) out.push({ beam: i, t });
   });
@@ -493,6 +493,29 @@ export function removeEl(el) {
   changed(true);
 }
 
+/* the stage less what lies over it, px: the parts rail above (or an exercise's card, which comes further down), the bench
+   tabs and the scale bar below */
+function stageClear() {
+  const rail = document.getElementById('partsRail'), mL = rail && !rail.hidden ? 60 : 8, mR = 8, card = document.getElementById('exBar'), mT = Math.max(40, card ? card.offsetTop + card.offsetHeight + 8 : 0), mB = 36;
+  return { mL, mR, mT, mB, vw: Math.max(80, W - mL - mR), vh: Math.max(80, H - mT - mB) };
+}
+/* a part just added that is far bigger than the view (an instrument at a lens's zoom): zoomed out to take it. The first
+   part on its tab is given room for the next beside it; with others there, the view moves no more than takes the part in */
+export function viewTakes(el) {
+  if (V3D.active()) return;
+  const B = worldBox(el), { mL, mR, mT, mB, vw, vh } = stageClear(), s0 = V().scale;
+  for (let i = 0; i < portsOf(el).length; i++) { const Q = portWorld(el, i); B.x0 = Math.min(B.x0, Q.x); B.x1 = Math.max(B.x1, Q.x); B.y0 = Math.min(B.y0, Q.y); B.y1 = Math.max(B.y1, Q.y); }
+  const w = B.x1 - B.x0, hh = B.y1 - B.y0, first = !project.elements.some(e => e !== el && onTab(e)), most = first ? 0.7 : 1;
+  if (!(w * s0 > most * vw || hh * s0 > most * vh)) return;
+  const s = Math.max(0.05, Math.min(vw / w, vh / hh) * (first ? 0.35 : 0.95));
+  if (first) Object.assign(V(), { cx: (B.x0 + B.x1) / 2 - (mL - mR) / (2 * s), cy: (B.y0 + B.y1) / 2 + (mT - mB) / (2 * s), scale: s });
+  else {
+    // (the point in the middle of the view stays there, but for what brings the part's edges in)
+    const fit = (c, lo, hi) => Math.min(Math.max(c, lo), Math.max(lo, hi));
+    Object.assign(V(), { cx: fit(V().cx, B.x1 - (W / 2 - mR) / s, B.x0 + (W / 2 - mL) / s), cy: fit(V().cy, B.y1 - (H / 2 - mT) / s, B.y0 + (H / 2 - mB) / s), scale: s });
+  }
+  scheduleSave(); requestRender();
+}
 export function fitView(quiet) {                // quiet === true: framed for a moment (a figure drawn), not kept
   const els = project.elements.filter(onTab);
   if (!els.length) { Object.assign(V(), { cx: 0, cy: 0, scale: 4 }); requestRender(); return; }
@@ -514,10 +537,7 @@ export function fitView(quiet) {                // quiet === true: framed for a 
     if (!ids.has(F.a[0]) || !ids.has(F.b[0])) continue;
     for (const n of F.path || []) { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); }
   }
-  // the stage less what lies over it: the parts rail above (or an exercise's card, which comes further down), the bench
-  // tabs and the scale bar below
-  const rail = document.getElementById('partsRail'), mL = rail && !rail.hidden ? 60 : 8, mR = 8, card = document.getElementById('exBar'), mT = Math.max(40, card ? card.offsetTop + card.offsetHeight + 8 : 0), mB = 36;
-  const pad = 1.2, vw = Math.max(80, W - mL - mR), vh = Math.max(80, H - mT - mB);
+  const { mL, mR, mT, mB, vw, vh } = stageClear(), pad = 1.2;
   const s = Math.min(200, Math.max(0.05, Math.min(vw / ((x1 - x0) * pad || 1), vh / ((y1 - y0) * pad || 1))));
   Object.assign(V(), { cx: (x0 + x1) / 2 - (mL - mR) / (2 * s), cy: (y0 + y1) / 2 + (mT - mB) / (2 * s), scale: s });
   if (quiet !== true) scheduleSave();

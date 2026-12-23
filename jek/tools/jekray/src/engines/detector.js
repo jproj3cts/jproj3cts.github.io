@@ -50,6 +50,16 @@ export function pdNetMw(el) {
   return el.balanced ? p - netPower(net.pd.get(el.id + '~'), net.keys) : p;
 }
 
+/* the photodiodes that read a fibre network's light: a fibre photodetector, and an on-chip photodiode */
+export const isNetPd = el => (el.type === 'fcomp' || el.type === 'pic') && el.kind === 'pd';
+/* what one reads, as its panel gives it: the light on it (mW), the photocurrent (mA), and its output (V, null for a bare
+   diode), at its limit or not, with the noise (V rms) and signal to noise (dB) where they are worked out */
+export function netPdReading(el) {
+  const net = lastTrace.net, mw = el.type === 'fcomp' ? pdNetMw(el) : net ? netPower(net.pd.get(el.id), net.keys) : 0, mA = mw * pdResp(el), V = mA * 1e-3 * el.gain;
+  const N = pdSignal(el).noise;
+  return { mw, mA, V: el.diode ? null : Math.min(V, el.vmax), sat: !el.diode && V > el.vmax, noiseV: N && !el.diode ? N.V : null, snr: N ? N.snr : null };
+}
+
 /* a fibre photodiode's light, as parts */
 function fibrePdParts(el, minus) {
   const net = lastTrace.net, out = [];

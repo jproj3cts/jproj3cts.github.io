@@ -216,7 +216,7 @@
     {
      "k": "mapScale",
      "def": "\"lin\"",
-     "meaning": "\"lin\" or \"log\": the irradiance map of the light arriving (its Diffraction tab, as a screen’s)."
+     "meaning": "\"lin\", \"log\" (30 dB) or \"log60\" (60 dB): the irradiance map of the light arriving (its Diffraction tab, as a screen’s)."
     },
     {
      "k": "vectorFocus",
@@ -330,7 +330,7 @@
     {
      "k": "mapScale",
      "def": "\"lin\"",
-     "meaning": "\"lin\" or \"log\" irradiance map."
+     "meaning": "\"lin\", \"log\" (30 dB) or \"log60\" (60 dB) irradiance map."
     },
     {
      "k": "vectorFocus",

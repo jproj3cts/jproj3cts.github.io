@@ -1,5 +1,5 @@
 import { clamp } from '../core/constants.js';
-import { fmtHz } from '../core/format.js';
+import { fmtHz, fmtTime } from '../core/format.js';
 import { V, deg, nextName, project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { benchName } from '../state/tabs.js';
@@ -8,7 +8,7 @@ import { bodyFill, ctx, drawNetBody, figure, getCss, keepOffLabel, portR, pathLo
 import { pkey, portName, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import {
   CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, elecFit, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH, boxH, circ,
-  customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, line, partner, portList, scopeExt, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC, STEER_SLOW_HZ
+  customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, SCOPE_MEAS, line, partner, portList, scopeExt, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC, STEER_SLOW_HZ
 } from '../engines/elec.js';
 import { loopOf } from '../engines/loop.js';
 import { INST } from './instruments.js';
@@ -191,7 +191,7 @@ function elecPanelFor(el) {
   const box = h('div', { class: 'rt-rows' });
   for (const [k, label, , opts, show] of K.params) {
     if (show && !show(el)) continue;            // (a setting that means nothing as the others stand: a modulation's depth with none on)
-    if (opts) box.append(selectField(label, opts.map(([v, t]) => [String(v), t]), () => String(el[k]), v => { const o = opts.find(([x]) => String(x) === v); el[k] = o ? o[0] : el[k]; }));
+    if (opts) box.append(selectField(label, opts.map(([v, t]) => [String(v), t]), () => String(el[k]), v => { const o = opts.find(([x]) => String(x) === v); el[k] = o ? o[0] : el[k]; if (el.kind === 'scope' && /^m[1-4]$/.test(k) && el[k] !== 'off') el.meas = 'on'; }));   // (a measurement chosen is one to show)
     else box.append(param(label, el, k));
   }
   // a figure or two that follow from a block's settings alone, among them
@@ -381,6 +381,16 @@ function scopeInputs(cv, el) {
   cv._solve = { id: el.id, at: now, cost: Math.max(took, B && B.id === el.id ? 0.7 * B.cost : 0), chans };
   return chans;
 }
+/* a scope's measurements as rows: the ones chosen, or, with Measurements on and none chosen, each channel's frequency and
+   peak to peak, as its screen in 3D has them */
+function scopeMeasRows(el, ch) {
+  const set = [1, 2, 3, 4].map(i => el['m' + i]).filter(m => m && m !== 'off');
+  const said = R => !R ? '\u2014' : R.unit === 'Hz' ? fmtHz(R.v) : R.unit === 's' ? (R.v < 0 ? '\u2212' : '') + fmtTime(Math.abs(R.v)) : R.unit === '%' ? R.v.toFixed(1) + '%' : R.unit === '\u00b0' ? R.v.toFixed(1) + '\u00b0' : ELEC.fmtSig(R.v, R.unit);
+  return (set.length ? set : el.meas === 'on' ? ['freq1', 'vpp1', 'freq2', 'vpp2'].filter(m => ch[+m.slice(-1) - 1]) : []).map(m => {
+    const two = m === 'phase' || m === 'delay', i = two ? 0 : +m.slice(-1) - 1, kind = two ? m : m.slice(0, -1);
+    return [two ? (kind === 'phase' ? 'Phase, Ch1 to Ch2' : 'Delay, Ch1 to Ch2') : (SCOPE_MEAS.find(q => q[0] === kind) || [0, kind])[1] + ', Ch' + (i + 1), said(INST.measureOne(kind, ch[i], ch[1 - i]))];
+  });
+}
 function drawScope(cv, el) {
   const chans = scopeInputs(cv, el);
   return INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }] }, el.name, () => drawScope(cv, el));
@@ -392,7 +402,17 @@ function instrumentSection(el) {
   if (el.kind !== 'scope' && el.kind !== 'spec') return;
   const cv = h('canvas', { height: '170', style: 'width:100%;display:block;margin-top:0.5rem' });
   panel.append(h('h3', null, el.kind === 'scope' ? 'Traces' : 'Spectrum'), cv, plotSaveRow(cv));
-  bindSync(cv, () => { if (el.kind === 'scope') drawScope(cv, el); else drawSpectrum(cv, el); });
+  const nums = h('div', { class: 'rt-readout', 'data-scope-meas': '' });
+  if (el.kind === 'scope') panel.append(nums);
+  let sig = '';
+  bindSync(cv, () => {
+    if (el.kind !== 'scope') { drawSpectrum(cv, el); return; }
+    drawScope(cv, el);
+    const rows = scopeMeasRows(el, scopeInputs(cv, el).map(q => q.S)), s2 = JSON.stringify(rows);
+    if (s2 === sig) return;
+    sig = s2; nums.hidden = !rows.length;
+    nums.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])));
+  });
   panel.append(helpLine(el.kind === 'scope' ? 'Channel 1 red, channel 2 blue, each on its own scale.' : 'Each tone a peak at its rms level, over the noise.', [el.kind === 'scope'
     ? 'Channel 1 red, channel 2 blue, each on its own scale (channel 1’s on the left, channel 2’s down the right), set as so much a division about an offset (the level at the centre line) or 0 for auto; a band of ±1σ for its noise up to 100 MHz, and a lighter band where a tone is too fast for the span. Normal shows the steady waveform, time starting where the generators’ cycles start; Roll shows the level as the sweeps play, over the last span of their clock (10 s on auto), flat with its bands when nothing changes.'
     : 'Each tone a peak at its rms level, over the noise in the resolution bandwidth (the noise density times it), in dB of a volt; both axes auto (0) or set.'], 'note', 'margin-top:0.35rem'));

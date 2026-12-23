@@ -559,17 +559,18 @@ function drawBeams(fieldShown) {
   for (const seg0 of B) {
     if (figure && figure.noLight) break;
     const seg = stray && !seg0.endEl && seg0.len > stray ? Object.assign({}, seg0, { len: stray }) : seg0;
-    if (seg.fan || seg.pol || seg.bench !== project.tab) continue;       // a ray fan's pilot is not a beam; one envelope per beam
+    if (seg.fan || otherHalf(seg0) || seg.bench !== project.tab) continue;       // a ray fan's pilot is not a beam; one envelope per beam
     if (closeupOn && fieldShown && fieldShown.has(seg.src)) continue;   // meaningless at this scale
     if (mode === 'field' && fieldShown && fieldShown.has(seg.src)) continue;
     const outline = false;
+    let drawnAs = null;
     if (!m2.has(seg.src)) m2.set(seg.src, m2Env(getEl(seg.src)));
     const M2 = m2.get(seg.src);
     const bA = beamAt(seg.qr, seg.qi, seg.n, seg.nm, M2), bB = beamAt(seg.qr + seg.len, seg.qi, seg.n, seg.nm, M2);
     if (bA && bB) {
       const k = [sx(seg.x0), sy(seg.y0), sx(seg.x0 + seg.dx * seg.len), sy(seg.y0 + seg.dy * seg.len), bA.w * V().scale, bB.w * V().scale].map(Math.round).join(',') + seg.colour + outline;
       if (done.has(k)) continue;
-      done.add(k);
+      drawnAs = k;
     }
     const nxp = -seg.dy, nyp = seg.dx;
     const steps = Math.max(12, Math.min(96, Math.round(seg.len * V().scale / 6)));
@@ -604,6 +605,7 @@ function drawBeams(fieldShown) {
     // against its own source's strongest, so each half of an unpolarised source's light is as bright as a whole)
     const faint = byPow ? Math.sqrt(powerFade(beamPowerShare(seg, lastTrace, byPow))) : unfadedBeam((seg.w === undefined ? 1 : seg.w) / (tops.get(seg.src) || 1));
     if (!(faint > 0.05)) continue;
+    if (drawnAs) done.add(drawnAs);         // (only once it is drawn: an unpolarised source's blocked half is not to stand for its lit half)
     ctx.save(); clipSegPlanes(PL, seg.len + wMax * 6);
     ctx.beginPath();
     if (upIn.length === up.length) {
@@ -943,6 +945,20 @@ export function powerTop(T, tab) {
 export const rayPowerShare = (r, T, top, tops) => (r.w / (tops.get(r.src) || 1)) * ((T.srcMw && T.srcMw[r.src]) || top) / top;
 /* a beam's: its share of its line's launch, times that launch */
 export const beamPowerShare = (seg, T, top) => (seg.w === undefined ? 1 : seg.w) * (seg.lmw !== undefined ? seg.lmw : (T.srcMw && T.srcMw[seg.src]) || top) / top;
+/* An unpolarised source is traced as two beams, its s and p halves (pol 1 and 0), one on the other until a part treats
+   them differently. One envelope stands for the pair wherever both run: the stronger, as a polariser may have stopped
+   either. The other of the two is told here; a half on a path of its own (off a polarising cube) is nobody's other. */
+let halves = { beams: null, others: null };
+export function otherHalf(b) {
+  const B = lastTrace.beams;
+  if (halves.beams !== B) {
+    const at = new Map(), others = new Set(), key = s => [s.src, s.nm, s.fo || 0, s.x0, s.y0, s.z0 || 0, s.dx, s.dy, s.len].map(v => typeof v === 'number' ? v.toPrecision(8) : v).join();
+    if (B && B.some(s => s.pol)) for (const s of B) if (!s.fan) { const k = key(s), q = at.get(k) || at.set(k, [[], []]).get(k); q[s.pol ? 1 : 0].push(s); }
+    for (const [p, s] of at.values()) if (p.length && s.length) for (const b2 of Math.max(...s.map(x => x.w)) > Math.max(...p.map(x => x.w)) ? p : s) others.add(b2);
+    halves = { beams: B, others };
+  }
+  return halves.others.has(b);
+}
 /* the strongest ray of each source on a tab, by source id: a ray's brightness is against its own
    launch, so a fibre tip fed through a lossy network is as bright as a laser, and a return beam
    or a window's reflection is fainter than the beam it came off (a kept ray is never drawn at
@@ -1489,6 +1505,7 @@ function renderAll(stale) {
     ctx.beginPath(); for (const [x0, y0, x1, y1] of guides) { ctx.moveTo(sx(x0), sy(y0)); ctx.lineTo(sx(x1), sy(y1)); } ctx.stroke(); ctx.restore();
   }
   if (!exporting) { hooks.exerciseDraw(ctx); drawMinimap(); drawSelection(); drawToolOverlay(); hooks.boxTurnDraw(ctx); hooks.exerciseTick(); }
+  if (!exporting) drawPortName();
   if (!figure) drawScaleBar();
   if (exporting && !thumbing && !figure) drawCredit();
 }
@@ -2087,15 +2104,34 @@ function drawFibreNodes(F, segs) {
     ctx.fillRect(X - 4.5, Y - 4.5, 9, 9); ctx.strokeRect(X - 4.5, Y - 4.5, 9, 9);
   }
 }
-/* the port under a point on screen, on this tab */
+/* the name of the port the pointer rests on, or that a link being drawn is held over, whatever the zoom: [id, port] */
+let hoverPort = null;
+export function setHoverPort(P) {
+  if ((P && P.join('#')) === (hoverPort && hoverPort.join('#'))) return;
+  hoverPort = P; requestRender();
+}
+export const hoverPortText = () => { const el = hoverPort && getEl(hoverPort[0]); return el && onTab(el) && hoverPort[1] < portsOf(el).length ? el.name + ': ' + portName(el, hoverPort[1]) : ''; };
+function drawPortName() {
+  const t = hoverPortText();
+  if (!t) return;
+  const Q = boxRenderPort(getEl(hoverPort[0]), hoverPort[1]), fs = 11;
+  ctx.save();
+  ctx.font = fs + 'px ' + getCss('--jek-mono'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(t).width + 10, x = clamp(sx(Q.x) + 12, 2, Math.max(2, W - w - 2)), y = clamp(sy(Q.y) - 26, 2, Math.max(2, H - 22));
+  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, 19, 3); else ctx.rect(x, y, w, 19);
+  ctx.fillStyle = 'rgba(28,31,33,0.94)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#f2ede2'; ctx.fillText(t, x + 5, y + 10);
+  ctx.restore();
+}
+/* the port under a point on screen, on this tab: the nearest, where two are in reach */
 export function portAt(px, py) {
-  const r = 8;
+  let best = null, bd = Infinity;
   for (const el of project.elements) {
     if (!onTab(el) || (el.type !== 'fcomp' && el.type !== 'fibre' && el.type !== 'pic' && el.type !== 'elec' && !ELEC.extra(el).length)) continue;   // ELEC hook
     const ps = portsOf(el), n = ps.length;
-    for (let i = 0; i < n; i++) { if (!hooks.boxPortVisible(el, i)) continue; const Q = boxRenderPort(el, i), r = ps[i].elec === 'io' ? 5 : 8; if (Math.hypot(sx(Q.x) - px, sy(Q.y) - py) <= r) return [el.id, i]; }
+    for (let i = 0; i < n; i++) { if (!hooks.boxPortVisible(el, i)) continue; const Q = boxRenderPort(el, i), r = ps[i].elec === 'io' ? 5 : 8; const d = Math.hypot(sx(Q.x) - px, sy(Q.y) - py); if (d <= r && d < bd) { bd = d; best = [el.id, i]; } }
   }
-  return null;
+  return best;
 }
 export function fibreAtPx(px, py) {
   let best = null, bd = 6;

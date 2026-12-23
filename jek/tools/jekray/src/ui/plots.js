@@ -5,7 +5,7 @@ import { catalogRange, rangeWords } from '../core/glass-cat.js';
 import { RF_MAT } from '../core/rf.js';
 import { normMat, project } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
-import { allSources, benchNms, getEl, lightMode } from '../state/elements.js';
+import { allSources, benchNms, fieldDec, getEl, lightMode } from '../state/elements.js';
 import { finerHint, steepHint } from './accuracy.js';
 import { getCss, inkA, niceStep } from './render.js';
 import { playing } from './sweeps.js';
@@ -50,13 +50,15 @@ function axisTicks(a, b, spec, target) {
   return { ticks, unit };
 }
 const axisTitle = (spec, unit) => [spec.title, unit].filter(Boolean).join(', ');
+/* what an across axis takes under the plot: a row of tick labels, and its title on a row of its own */
+const AXIS_FOOT = 30;
 /* The plotting area inside a w x hgt canvas: room on the left for the up axis's labels,
-   under it for the across axis's, and above it for the up axis's title, with the top right
+   under it for the across axis's and its title, and above it for the up axis's title, with the top right
    corner kept clear for the button that matches plots to each other */
 export function plotArea(c, w, hgt, yr, sy, opt = {}) {
   c.font = axisFont();
   // measured over the ticks drawAxes will draw (as many as the height takes)
-  const t = opt.top !== undefined ? opt.top : 26, b = 18;
+  const t = opt.top !== undefined ? opt.top : 26, b = AXIS_FOOT;
   let lw = 0;
   for (const k of axisTicks(yr[0], yr[1], sy, Math.max(4, Math.floor((hgt - t - b) / 20))).ticks) lw = Math.max(lw, c.measureText(k.text).width);
   const l = Math.ceil(lw) + 8;
@@ -84,11 +86,11 @@ export function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
   for (const t of ty.ticks) { const p = Math.round(Y(t.at)) + 0.5; if (p >= A.t - 1 && p <= bottom + 1) { c.moveTo(x0, p); c.lineTo(x0 - 4, p); } }
   c.stroke();
   c.fillStyle = ink;
-  // across: the title at the right end, tick labels wherever they fit clear of it and each other
-  const titleX = axisTitle(sx, tx.unit), tw = titleX ? c.measureText(titleX).width : 0;
+  // across: tick labels wherever they fit clear of each other, the title under them at the right end
+  const titleX = axisTitle(sx, tx.unit);
   c.textBaseline = 'alphabetic';
-  if (titleX) { c.textAlign = 'right'; c.fillText(titleX, right, yB + 14); }
-  const limit = titleX ? right - tw - 8 : c.canvas.clientWidth || right + 6;
+  if (titleX) { c.textAlign = 'right'; c.fillText(titleX, right, yB + 26); }
+  const limit = c.canvas.clientWidth || right + 6;
   let last = -Infinity; c.textAlign = 'center';
   for (const t of tx.ticks) {
     const p = X(t.at), half = c.measureText(t.text).width / 2;
@@ -106,7 +108,7 @@ export function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
   if (titleY && A.t >= 16) {
     // clear of the top tick's label, and of the sync button in the corner: a long title shrinks, then is cut short
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    const room = (c.canvas.clientWidth || right + 6) - 30;
+    const room = opt.titleRoom || (c.canvas.clientWidth || right + 6) - 30;
     let t = titleY, px = parseFloat(c.font) || 11;
     while (c.measureText(t).width > room && px > 8.5) { px -= 0.5; c.font = c.font.replace(/[\d.]+px/, px + 'px'); }
     while (c.measureText(t + '\u2026').width > room && t.length > 4) t = t.slice(0, -1);
@@ -276,6 +278,8 @@ export function plotSaveRow(cv, hidden) { const r = h('div', { class: 'rt-zoom r
 export function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       // (beside: a button that goes next to Reset)
   // curves that rise from zero stretch up and down from their baseline, wherever the cursor is
   const yAt = p => yFromBase && yFromBase() ? 0 : p;
+  // (an axis that starts at 0, a radius or a frequency, keeps its 0 where the view shows it: the light is there)
+  const xAt = Z => { const F = Z.freeze && Z.freeze.x || cv._full && cv._full.x; return F && F[0] === 0 && Z.cx - 0.5 / Z.kx < 1e-9 ? 0 : 0.5; };
   const area = () => cv._area || { l: 0, t: 0, w: cv.clientWidth || 1, h: cv.clientHeight || 1 };
   cv.style.cursor = 'crosshair';
   cv.addEventListener('wheel', e => {
@@ -309,8 +313,8 @@ export function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       
   const btn = (text, title, fn) => h('button', { class: 'rt-zb', type: 'button', title, onclick: () => { const Z = getZ(); if (Z) { fn(Z); redraw(); } } }, text);
   return h('div', { class: 'rt-zoom', title: 'Scroll on the plot to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan, double-click to reset' },
     h('span', null, 'Across'),
-    btn('\u2212', 'Zoom out across', Z => zoomAxis(Z, 'x', 1 / 1.5, 0.5)),
-    btn('+', 'Zoom in across', Z => zoomAxis(Z, 'x', 1.5, 0.5)),
+    btn('\u2212', 'Zoom out across', Z => zoomAxis(Z, 'x', 1 / 1.5, xAt(Z))),
+    btn('+', 'Zoom in across', Z => zoomAxis(Z, 'x', 1.5, xAt(Z))),
     h('span', null, 'Up'),
     btn('\u2212', 'Zoom out up and down', Z => zoomAxis(Z, 'y', 1 / 1.5, yAt(0.5))),
     btn('+', 'Zoom in up and down', Z => zoomAxis(Z, 'y', 1.5, yAt(0.5))),
@@ -354,7 +358,7 @@ export function diffractionSection(el, more) {
   // (its views chosen as a readout tab's views are: a row of tabs, the one shown marked)
   const tabs = h('div', { class: 'rt-views' });
   const cv = h('canvas', { style: 'width:100%;display:block' });
-  const scaleRow = propTable(el, [{ name: 'Map scale', choose: [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB']], get: () => el.mapScale, set: v => { el.mapScale = v; }, opts: { rebuild: false } }]);
+  const scaleRow = propTable(el, [{ name: 'Map scale', choose: [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], get: () => el.mapScale, set: v => { el.mapScale = v; }, opts: { rebuild: false } }]);
   const box = h('div', { class: 'rt-readout' });
   const views = [['map', 'Irradiance'], ['phase', 'Phase'], ['pol', 'Polarisation'], ['psf', 'Profiles'], ['mtf', 'MTF'], ['ee', 'Enclosed energy']];
   // (the two long names shown short, so the six fit a row: each keeps its words for a screen reader and in its tooltip)
@@ -364,7 +368,8 @@ export function diffractionSection(el, more) {
   const face = h('button', { class: 'rt-zb', type: 'button', title: 'Show all of the face, the light where it lands on it', onclick: () => { wholeFace(getZ()); redraw(); } }, 'Whole face');
   const refresh = () => {
     const pv = vs(el).diffView === 'phase' || vs(el).diffView === 'pol';
-    keyBox.style.display = pv ? '' : 'none';
+    const keyed = pv || vs(el).diffView === 'map';
+    keyBox.style.display = keyed ? '' : 'none';
     face.hidden = !['map', 'phase', 'pol'].includes(vs(el).diffView);
     const { D, busy } = diffractionLater(el);
     views.forEach(([key], i) => {
@@ -377,6 +382,7 @@ export function diffractionSection(el, more) {
     curveKey.textContent = says; curveKey.hidden = !says;
     cv.style.opacity = busy && !playing.size ? '0.5' : '1';      // while sweeps play, each field shows as it arrives
     if (!D) {
+      keyBox.style.display = 'none';
       drawDiff(cv, null, el);
       box.replaceChildren(h('p', { class: 'note' }, busy ? 'Computing the field\u2026' : lightMode() !== 'field' ? 'The diffracted field is worked out in the Diffracted field light model (Settings \u203a Diffracted field). In this model the readout reads the ' + (lightMode() === 'gauss' ? 'Gaussian beams.' : 'rays.') :
         'No beam reaches the front of this screen. The field comes from Gaussian sources and from ray fans with a width or a divergence: a single ray has no aperture to diffract.'));
@@ -385,7 +391,7 @@ export function diffractionSection(el, more) {
     drawDiff(cv, D, el);
     const two = !D.symmetric;
     const rows2 = [];
-    if (pv) keyBox.replaceChildren(...diffKey(vs(el).diffView));
+    if (keyed) keyBox.replaceChildren(...diffKey(vs(el).diffView, el));
     if (vs(el).diffView === 'phase') {
       rows2.push(['Phase of', D.launches > 1 ? 'the strongest beam\u2019s laser' : 'the light'], ['Along', 'its polarisation at its brightest point']);
     }
@@ -402,7 +408,7 @@ export function diffractionSection(el, more) {
     }
     if (D.stokes) {
       const f = v => (v >= 0 ? '+' : '\u2212') + Math.abs(v).toFixed(3);
-      rows2.push(['Degree of polarisation', String(+D.dop.toPrecision(4))]);
+      rows2.push(['Degree of polarisation', String(D.dop < 1e-8 ? 0 : +D.dop.toPrecision(4))]);
       rows2.push(['Stokes S1, S2, S3 / S0', f(D.stokes[1]) + ', ' + f(D.stokes[2]) + ', ' + f(D.stokes[3])]);
     }
     rows2.push(two ? ['Beam radius w (in, out of plane)', fmtLen(D.wx) + ', ' + fmtLen(D.wy)] : ['Beam radius w', fmtLen(D.wx)]);
@@ -468,12 +474,14 @@ function polRgb(c, a) {
   return rgb.map(x => Math.round(x * v));
 }
 /* the key under the phase and polarisation maps */
-function diffKey(view) {
+/* (a map's: its colours against the brightest point, in dB on a logarithmic scale) */
+function diffKey(view, el) {
   const bar = document.createElement('canvas'); bar.width = 240; bar.height = 1;
   const g = bar.getContext('2d'), im = g.createImageData(240, 1);
-  for (let i = 0; i < 240; i++) { const t = i / 239, q = view === 'phase' ? phaseRgb(-Math.PI + 2 * Math.PI * t, 1) : polRgb(2 * t - 1, 1); im.data.set([q[0], q[1], q[2], 255], i * 4); }
+  for (let i = 0; i < 240; i++) { const t = i / 239, q = view === 'map' ? magma(t) : view === 'phase' ? phaseRgb(-Math.PI + 2 * Math.PI * t, 1) : polRgb(2 * t - 1, 1); im.data.set([q[0], q[1], q[2], 255], i * 4); }
   g.putImageData(im, 0, 0);
-  const ticks = view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
+  const dB = 10 * fieldDec(el.mapScale);
+  const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, the peak']] : [[0, '0'], [0.5, 'half'], [1, 'the peak']]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
   return [bar, h('div', { class: 'tk' }, ...ticks.map(([f, t]) => h('span', { style: 'left:' + (100 * f) + '%' }, t)))];
 }
 function drawDiff(cv, D, el) {
@@ -498,8 +506,8 @@ function drawDiff(cv, D, el) {
     const [xa, xb] = zoomRange(Z, 'x', -L, L), [ya, yb] = zoomRange(Z, 'y', -L, L);
     const sx = { kind: 'len', title: 'along the screen' }, sy = { kind: 'len', title: 'out of the plane' };
     // its margin measured at about its own height, where the axis has as many labels as it will be drawn with
-    const A1 = plotArea(c, w, 100, [ya, yb], sy), A0 = plotArea(c, w, Math.max(40, w - A1.l - 6) + A1.t + 18, [ya, yb], sy);
-    const side = Math.max(40, w - A0.l - 6), hgt = side + A0.t + 18;
+    const A1 = plotArea(c, w, 100, [ya, yb], sy), A0 = plotArea(c, w, Math.max(40, w - A1.l - 6) + A1.t + AXIS_FOOT, [ya, yb], sy);
+    const side = Math.max(40, w - A0.l - 6), hgt = side + A0.t + AXIS_FOOT;
     size(hgt);
     const A = { l: A0.l, t: A0.t, w: side, h: side };
     cv._area = A; cv._full = { x: [-L, L], y: [-L, L] };
@@ -522,7 +530,7 @@ function drawDiff(cv, D, el) {
     pk = holdScale(el, 'map', Math.max(pk, 0.02 * pi));
     if (Z.freeze && Z.freeze.pk) pk = Z.freeze.pk;
     cv._full.pk = pk;
-    const log = el.mapScale === 'log';
+    const dec = fieldDec(el.mapScale);
     let pa = 0; if (view === 'phase' && P.pa) for (let i = 0; i < P.pa.length; i++) pa = Math.max(pa, P.pa[i]);
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
       const q = j * M + i, o = ((M - 1 - j) * M + i) * 4;
@@ -531,7 +539,7 @@ function drawDiff(cv, D, el) {
       else if (view === 'pol' && P.s3) rgb = polRgb(P.s3[q] / (P.v[q] || 1), Math.sqrt(P.v[q] / (pk || 1)));
       else {
         let v = P.v[q] / (pk || 1);
-        if (log) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / 3);
+        if (dec) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec);
         rgb = magma(v);
       }
       img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255;

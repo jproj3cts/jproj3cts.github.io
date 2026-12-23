@@ -1,7 +1,13 @@
 import { DET_HOUSING, detHoused } from '../core/det-housing.js';
 import { allParts, deg, project } from '../state/project.js';
-import { VSRC } from '../state/elements.js';
-import { lastTrace, zOf } from './trace.js';
+import { VSRC, lightMode } from '../state/elements.js';
+import { hooks } from '../core/hooks.js';
+import { TRACE_STATEFUL, holdTrace, lastTrace, lastTraceMs, traceScene, zOf } from './trace.js';
+import { ccdRead } from './ccd.js';
+import { isNetPd, netPdReading } from './detector.js';
+import { detectorReading } from './fibre-face.js';
+import { screenStats } from './screen-stats.js';
+import { stepStore } from './sweep-store.js';
 
 /* ---------- Why a part is dark ----------
    In words, for the line under its name and the Bench panel (ui/optimise.js, ui/readouts.js), from what is on the
@@ -44,11 +50,44 @@ export function missedSide(el) {
   }
   return edge ? 'edge' : '';
 }
+/* A part that reads nothing because the light on its way to it fell below the bench's power floor: { mw, floor }, what it
+   would read were the floor ten thousand times lower, from the bench traced so and put back (mw null in the diffracted
+   field, whose reading is a worker's), and the floor, % of the source; null when that is not why. Kept with the trace it
+   is asked of. Not asked while sweeps play, of a trace that takes long, nor where a trace starts from the one before. */
+const FLOOR_ASKED = new WeakMap();
+/* the light a part reads, mW: in the diffracted field, 1 where a beam reaches it, 0 where none does */
+function mwOn(el) {
+  if (isNetPd(el)) return netPdReading(el).mw;
+  if (el.type === 'detector' || el.type === 'ccd') return lightMode() === 'field' ? +(lastTrace.beams || []).some(b => b.endEl === el.id) : el.type === 'detector' ? detectorReading(el).mw : ccdRead(el).mW;
+  const st = screenStats(el);
+  return st && !st.empty ? st.mw : 0;
+}
+export function underFloor(el) {
+  const T = lastTrace, t = T && T.tally && T.tally[el.bench], floor = project.minPower;
+  if (!t || !t.dropped || hooks.playing() || lastTraceMs > 250 || floor <= 1e-6) return null;
+  if (!(el.type === 'screen' || el.type === 'mirror' || el.type === 'detector' || el.type === 'ccd' || isNetPd(el))) return null;
+  if (project.elements.some(e => TRACE_STATEFUL.has(e.type))) return null;
+  let M = FLOOR_ASKED.get(T);
+  if (!M) FLOOR_ASKED.set(T, M = new Map());
+  if (M.has(el.id)) return M.get(el.id);
+  if (mwOn(el) > 0) { M.set(el.id, null); return null; }
+  const back = holdTrace(), was = stepStore.bypass;
+  let r = null;
+  try {
+    stepStore.bypass = true; project.minPower = Math.max(1e-6, floor * 1e-4);
+    traceScene();
+    const mw = mwOn(el);
+    if (mw > 0) r = { mw: lightMode() === 'field' && (el.type === 'detector' || el.type === 'ccd') ? null : mw, floor };
+  } finally { project.minPower = floor; stepStore.bypass = was; back(); }
+  M.set(el.id, r);
+  return r;
+}
 /* the line for a part that reads nothing */
 export function darkLine(el) {
   const s = noSource();
   if (s) return 'No light: ' + s;
   if (el.type !== 'screen' && el.type !== 'detector' && el.type !== 'ccd') return '';
   const m = missedSide(el);
-  return m === 'back' ? 'The light meets its back: right-click it \u203a Turn round' : m === 'edge' ? 'The light meets it edge-on: turn it to face the light' : '';
+  if (m) return m === 'back' ? 'The light meets its back: right-click it \u203a Turn round' : 'The light meets it edge-on: turn it to face the light';
+  return underFloor(el) ? 'Its light is below the power floor' : '';
 }

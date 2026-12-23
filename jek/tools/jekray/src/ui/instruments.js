@@ -1,5 +1,5 @@
 import { fmtHz, fmtMw, fmtTime } from '../core/format.js';
-import { inkA } from './render.js';
+import { inkA, niceStep } from './render.js';
 import { deg } from '../state/project.js';
 import { loadGen } from '../engines/trace.js';
 import { spectrum } from '../engines/pic.js';
@@ -300,7 +300,20 @@ export const INST = (() => {
     const sy = { kind: 'plain', title: (two ? (shared ? 'ch1, ch2 ' : 'ch' + (fi + 1) + ' ') : '') + (set0 ? fmtSig(st.ch[fi].vdiv, u0) + '/div' : u0) + (off[fi] ? ', swing about the level' : ''),
       fmt: v => Math.abs(v) < 1e-9 * Math.max(1e-15, Math.abs(hi - lo)) ? fmtSig(off[fi] || 0, u0) : (off[fi] && v > 0 ? '+' : off[fi] ? '\u2212' : v < 0 ? '-' : '') + fmtSig(Math.abs(v), u0) };
     const sx = { kind: 's', title: roll ? 'time, last ' + fmtTime(span) + ' (rolling)' : 'time' };
-    const A = plotArea(c, w, hgt, [lo, hi], sy);
+    // a second channel on a scale of its own: down the right-hand edge, outside the traces, in its colour, its ticks round numbers
+    // (of its swing about the level, where that is drawn as an offset)
+    const other = two && !shared ? 1 - fi : -1, side = [];
+    let sideTitle = '', right = 6;
+    if (other >= 0) {
+      const [a, b] = rg[other], u = tr[other].unit, o = off[other], set = st.ch && st.ch[other] && st.ch[other].vdiv > 0, step = niceStep((b - a) / 5);
+      for (let i = Math.ceil((a - o) / step - 1e-9); i * step <= b - o + step * 1e-9; i++) {
+        const v = i * step;
+        side.push([o + v, i === 0 ? fmtSig(o, u) : (o && v > 0 ? '+' : v < 0 ? '\u2212' : '') + fmtSig(Math.abs(v), u)]);
+      }
+      sideTitle = 'ch' + (other + 1) + ' ' + (set ? fmtSig(st.ch[other].vdiv, u) + '/div' : u);
+      c.font = axisFont(); right = Math.ceil(Math.max(...side.map(q => c.measureText(q[1]).width), 0)) + 9;
+    }
+    const A = plotArea(c, w, hgt, [lo, hi], sy, { right });
     const X = t => A.l + t / span * A.w;
     // the graticule: ten divisions across, eight up
     c.strokeStyle = inkA(0.07); c.lineWidth = 1; c.beginPath();
@@ -319,18 +332,13 @@ export const INST = (() => {
       pts.forEach(([x, v], k) => k ? c.lineTo(x, Y(v)) : c.moveTo(x, Y(v))); c.stroke();
     });
     c.restore();
-    drawAxes(c, A, [0, span], [lo, hi], sx, sy, { noGrid: true });
-    // a second channel's scale down the right-hand edge, in its colour
-    const other = two && !shared ? 1 - fi : -1;
+    drawAxes(c, A, [0, span], [lo, hi], sx, sy, { noGrid: true, titleRoom: sideTitle ? w - c.measureText(sideTitle).width - 12 : 0 });
     if (other >= 0) {
-      const [a, b] = rg[other], u = tr[other].unit, o = off[other], set = st.ch && st.ch[other] && st.ch[other].vdiv > 0;
-      const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + fmtSig(Math.abs(v), u);
-      c.save(); c.fillStyle = CH[other]; c.font = axisFont(); c.textAlign = 'right';
-      for (const q of [0, 0.5, 1]) {
-        c.textBaseline = q === 1 ? 'top' : q === 0 ? 'bottom' : 'middle';
-        const v = a + (b - a) * q;
-        c.fillText(q === 1 && set ? fmtSig(st.ch[other].vdiv, u) + '/div' : o ? (q === 0.5 ? fmtSig(o, u) : sg(v - o)) : fmtSig(v, u), A.l + A.w - 3, A.t + A.h - q * A.h);
-      }
+      const [a, b] = rg[other], x0 = Math.round(A.l + A.w) + 0.5;
+      c.save(); c.fillStyle = c.strokeStyle = CH[other]; c.font = axisFont(); c.lineWidth = 1; c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.beginPath(); c.moveTo(x0, A.t); c.lineTo(x0, A.t + A.h);
+      for (const [v, text] of side) { const p = Math.round(A.t + A.h - (v - a) / (b - a) * A.h) + 0.5; c.moveTo(x0, p); c.lineTo(x0 + 4, p); c.fillText(text, x0 + 6, p); }
+      c.stroke(); c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.fillText(sideTitle, w - 2, A.t - 8);
       c.restore();
     }
     // the numbers behind it

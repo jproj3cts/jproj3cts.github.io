@@ -26,7 +26,7 @@ import { compileMaskExpr, maskFns } from '../core/mask.js';
 import { lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceCount, traceKeyNow, traceScene, setTraceStoreTest, traceStore, traceStoreHits } from '../engines/trace.js';
 import {
   beamPowerShare, benchStyleShown, bez, byPowerOn, fibreSegs, powerFade, powerTop, rayDensity, rayLegs, rayPowerShare, rayTops, handlePos, baseHandlePos, hornShape, requestRender, resize, segPlanes, selection,
-  setSelection, sx, sy, toScr, wireRender, lightLayer, drawCount
+  setSelection, sx, sy, toScr, wireRender, lightLayer, drawCount, otherHalf
 } from './render.js';
 import { hitTest, wirePointer } from './pointer.js';
 import { getPath, setParam } from '../state/params.js';
@@ -325,10 +325,10 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       const top = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
       if (!top) return null;
       // (or each beam segment's, where it starts: { x0, y0, f })
-      if (beams) return (lastTrace.beams || []).filter(b => b.bench === project.tab && !b.fan && !b.pol).map(b => ({ x0: b.x0, y0: b.y0, f: powerFade(beamPowerShare(b, lastTrace, top)) }));
+      if (beams) return (lastTrace.beams || []).filter(b => b.bench === project.tab && !b.fan && !otherHalf(b)).map(b => ({ x0: b.x0, y0: b.y0, f: powerFade(beamPowerShare(b, lastTrace, top)) }));
       const out = {}, tops = rayTops(lastTrace.rays, project.tab), put = (id, f) => { out[id] = Math.max(out[id] || 0, f); };
       for (const r of lastTrace.rays) if (r.bench === project.tab) put(r.src, powerFade(rayPowerShare(r, lastTrace, top, tops)));
-      for (const b of lastTrace.beams || []) if (b.bench === project.tab && !b.fan && !b.pol) put(b.src, powerFade(beamPowerShare(b, lastTrace, top)));
+      for (const b of lastTrace.beams || []) if (b.bench === project.tab && !b.fan && !otherHalf(b)) put(b.src, powerFade(beamPowerShare(b, lastTrace, top)));
       return out;
     },
     /* how strongly this tab's rays are drawn for their number (1 full; many rays are each drawn fainter), and the

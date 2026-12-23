@@ -4,6 +4,7 @@ import { beamAt, m2Env } from '../core/beams-hom.js';
 import { mirrorFocus } from '../core/assembly.js';
 import { lastTrace, traceScene } from './trace.js';
 import { detectorReading } from './fibre-face.js';
+import { isNetPd, netPdReading } from './detector.js';
 import { specReading } from './spectrometer.js';
 import { ccdRead } from './ccd.js';
 import { linkBudget, rfSweep } from './rf-sweep.js';
@@ -47,9 +48,9 @@ export function partSettings(el) {
 const col = (name, unit, values, type) => ({ name, unit: unit || '', values, ...(type ? { type } : {}) });
 const isRf = () => benchNms().some(nm => nm > 1e5);
 const isAntenna = el => (el.type === 'lens' && (el.mmw || el.grin) && isRf()) || (el.type === 'mirror' && isRf() && (F => !!F && !F.h)(mirrorFocus(el)));
-const readoutParts = () => project.elements.filter(el => el.type === 'screen' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'ccd' || el.type === 'particle' || isAntenna(el));
+const readoutParts = () => project.elements.filter(el => el.type === 'screen' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'ccd' || el.type === 'particle' || isNetPd(el) || isAntenna(el));
 
-/* ---------- Readouts: every screen, detector, spectrometer and antenna on the bench, as one long table ---------- */
+/* ---------- Readouts: every screen, detector (fibre and on-chip photodiodes with them), spectrometer and antenna on the bench, as one long table ---------- */
 export function readoutsData() {
   traceScene();
   const part = [], type = [], tab = [], reading = [], value = [], unit = [], text = [], read = [], ids = new Set();
@@ -141,6 +142,11 @@ export function readoutsData() {
         add(el, 'From the cavity’s field', !!viaCavity(el));
         if (r.scat) { add(el, 'Scattered light on it', r.scat.mw - r.scat.cross, 'mW', 'a particle’s'); add(el, 'Its interference with the beam', r.scat.cross, 'mW'); }
       }
+    } else if (isNetPd(el)) {
+      const r = netPdReading(el);
+      from = 'Fibre network';
+      add(el, 'Power', r.mw, 'mW'); add(el, 'Photocurrent', r.mA, 'mA'); add(el, 'Output', r.V, 'V'); if (r.V !== null) add(el, 'Saturated', r.sat);
+      add(el, 'Noise, rms', r.noiseV, 'V'); add(el, 'Signal to noise', r.snr, 'dB');
     } else if (el.type === 'ccd') {
       const r = ccdRead(el);
       add(el, 'Light on its pixels', r.mW, 'mW'); add(el, 'Signal in the brightest pixel', Math.min(r.S.well, r.peak), 'e⁻'); add(el, 'Signal to noise there', r.snr, '');

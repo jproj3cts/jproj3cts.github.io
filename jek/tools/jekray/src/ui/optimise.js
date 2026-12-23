@@ -10,6 +10,7 @@ import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { holdTrace, paraxial, setLastTraceKey, traceKeyRestNow, traceScene } from '../engines/trace.js';
 import { setFibreNetMemo } from '../engines/fibre.js';
 import { stepStore } from '../engines/sweep-store.js';
+import { isNetPd, netPdReading } from '../engines/detector.js';
 import { getCss, inkA, requestRender } from './render.js';
 import { getPath, setParam } from '../state/params.js';
 import {
@@ -19,7 +20,7 @@ import {
 } from './sweeps.js';
 import { detectorReading, fibreCoupling, notRead } from '../engines/fibre-face.js';
 import { ccdRead } from '../engines/ccd.js';
-import { darkLine, noSource } from '../engines/dark.js';
+import { darkLine, noSource, underFloor } from '../engines/dark.js';
 import { syncPanel } from './panel.js';
 import { scatterAheadStop } from './scatter.js';
 import { h } from './dom.js';
@@ -35,7 +36,10 @@ import { recHolds } from '../io/video.js';
 /* ---------- What can be measured, and which way is "better" ----------
    One table feeds the optimiser and the tolerance study. */
 
-export const pctTxt = v => (+v.toPrecision(4)) + '%';
+/* a share, %: under 1e-10 it is the arithmetic's own rounding, or a filter's fitted edge far past anything measured */
+const pctNone = v => Math.abs(v) < 1e-10;
+export const pctTxt = v => (pctNone(v) ? 0 : +v.toPrecision(4)) + '%';
+export const pctThrough = v => v > 0 && pctNone(v) ? 'under 1e-10%' : v.toPrecision(4) + '%';
 const wavesTxt = v => (+v.toPrecision(4)) + ' waves';
 const plainTxt = v => String(+v.toPrecision(5));
 
@@ -110,6 +114,10 @@ export const METRICS = [
   { key: 'csnr', fam: 'device', on: 'ccd', label: 'Signal to noise at the brightest pixel', fmt: plainTxt, goals: ['max', 'match'], getEl: el => notRead(el) ? null : ccdRead(el).snr },
   { key: 'dsnr', fam: 'device', on: 'detector', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'],
     getEl: el => detectorReading(el).snr },
+  { key: 'nmw', fam: 'device', on: 'netpd', label: 'Optical power (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mw },
+  { key: 'nma', fam: 'device', on: 'netpd', label: 'Photocurrent (mA)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mA },
+  { key: 'nvolt', fam: 'device', on: 'netpd', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).V },
+  { key: 'nsnr', fam: 'device', on: 'netpd', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'], getEl: el => netPdReading(el).snr },
   { key: 'pdur', fam: 'pulse', on: 'screen', label: 'Pulse duration (fs)', fmt: v => fmtFs(v), goals: ['min', 'match'], getEl: el => { const R = pulseReport(el); return R && R.dur ? R.dur : null; } },
   { key: 'pgdd', fam: 'pulse', on: 'screen', label: 'GDD of the main pulse (fs\u00b2)', fmt: v => fmtFs2(v), goals: ['match', 'min'], absolute: true, getEl: el => { const R = pulseReport(el); return R ? R.branches[R.main - 1].GDD : null; } },
   { key: 'ppk', fam: 'pulse', on: 'screen', label: 'Peak power (W)', fmt: plainTxt, goals: ['max', 'match'], getEl: el => { const R = pulseReport(el); return R ? R.peak : null; } },
@@ -134,8 +142,9 @@ export function metricRead(readings) {
   return from.size ? 'read from the ' + [...from].join(' and the ') + '.' : '';
 }
 export const metricsFor = kind => METRICS.filter(m => m.on === kind);
-/* a mirror reads the light arriving at its face as a screen does, so it is measured as one */
-export const metricKind = el => el.type === 'mirror' ? 'screen' : el.type;
+/* a mirror reads the light arriving at its face as a screen does, so it is measured as one; a fibre photodetector and an
+   on-chip photodiode alike, by what the fibre network brings them */
+export const metricKind = el => el.type === 'mirror' ? 'screen' : isNetPd(el) ? 'netpd' : el.type;
 /* what the bench's light model does not give of a measure, whatever the bench is set to, and the model to choose for it
    ('' when it is read): the field's figures come from the diffracted field, a beam's and a fibre's from a beam, and a
    wavefront's spread from a fan of rays (engines/screen-stats.js gaussStats) */
@@ -171,8 +180,8 @@ export function partHeadline(el) {
   return '';
 }
 export const measurable = () => {                    // screens first: they are what most studies measure
-  const rank = { screen: 0, detector: 0, ccd: 0, fibre: 0, mirror: 1, stop: 1, lens: 2 };
-  return project.elements.filter(e => rank[e.type] !== undefined).sort((a, b) => rank[a.type] - rank[b.type]);
+  const rank = { screen: 0, detector: 0, ccd: 0, fibre: 0, netpd: 0, mirror: 1, stop: 1, lens: 2 }, of = e => rank[isNetPd(e) ? 'netpd' : e.type];
+  return project.elements.filter(e => of(e) !== undefined).sort((a, b) => of(a) - of(b));
 };
 
 export function metricRaw(el, key) {
@@ -545,7 +554,8 @@ export function scanBench(el, path, v) {
 }
 /* ---------- A scan: one swept setting stepped through its range ---------- */
 /* n values evenly from From to To, the bench traced at each and the reading taken; the setting put back after.
-   Returns { pts: [{ v, raw, why? }] (raw null where nothing reads, why where the part cannot be so), n, moved }.
+   Returns { pts: [{ v, raw, why?, under? }] (raw null where nothing reads, why where the part cannot be so, under where
+   its light fell below the power floor: the floor, %), n, moved }.
    ms given: it yields { i, n, pts } after each so many milliseconds' steps, for the page to go on. The bench is then as
    it was set, traced so, and is what the page draws, saves and lets be changed meanwhile; the scan takes up again from
    its own last trace, so it reads what it would have read all at once. The bench changed meanwhile, it ends there
@@ -559,10 +569,10 @@ export function* scanGen(el, path, target, key, n, ms) {
     const v = min + (max - min) * i / (n - 1);
     // (a step the part cannot be at reads nothing: read as it is held at its limit, it would be a flat line of one value)
     const lim = sweepLimit(el, path, v);
-    let why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
-    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } return why ? null : metricRaw(target, key); }, () => ({ i, n, pts }));
+    let under = null, why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
+    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } if (why) return null; const x = metricRaw(target, key); under = x ? null : underFloor(target); return x; }, () => ({ i, n, pts }));
     if (r.moved) return { pts, n, moved: true };
-    pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null, ...(why ? { why } : {}) });
+    pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null, ...(why ? { why } : under ? { under: under.floor } : {}) });
     if (i < n - 1 && !(yield* run.turn(() => ({ i: i + 1, n, pts })))) return { pts, n, moved: true };
   }
   run.end();

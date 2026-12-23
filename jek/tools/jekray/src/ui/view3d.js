@@ -38,7 +38,7 @@ import { BOX_INK } from './boxes.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops, unfadedBeam,
+  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops, beamSkin,
   requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints
 , otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM } from './render.js';
 import { groupOf } from './drawings.js';
@@ -2856,7 +2856,7 @@ export const V3D = (() => {
       }
       for (let s = 0; s < steps; s++) for (let j = 0; j < nt; j++) { const a = s * nt + j, b = s * nt + (j + 1) % nt; idx.push(a, a + nt, b + nt, a, b + nt, b); }
       const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.16 : 0.22) * (byPow ? Math.sqrt(powerFade(share)) : unfadedBeam(share)), blending: blend, side: T.DoubleSide, depthWrite: false })));
+      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.2 : 0.26) * beamSkin(share, !byPow), blending: blend, side: T.DoubleSide, depthWrite: false })));
       R.nBeams++;
       geo.computeBoundingBox(); box.union(geo.boundingBox);
     });

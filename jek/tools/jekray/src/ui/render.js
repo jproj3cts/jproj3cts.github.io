@@ -602,13 +602,12 @@ function drawBeams(fieldShown) {
       for (let i = 0; i < up.length; i++) wide = Math.max(wide, Math.hypot(up[i][0] - dn[i][0], up[i][1] - dn[i][1]));
       if (wide < 10) continue;
     }
-    // the envelope carries the beam's power: its fill in proportion to the share of the source's power the beam
-    // has (so power moving between the two arms of a polarising split is seen moving), its edges as the amplitude,
-    // with a floor so a weak beam (a ghost, a share that went round a rim) still shows as an outline
-    // (by power: against the bench's brightest source, on the rays' scale as an amplitude, the faintest gone; else
+    // the envelope carries the beam's power (beamFill, beamEdge), so power moving between the two arms of a polarising
+    // split is seen moving, and a weak beam (a ghost, a share that went round a rim) still shows as an outline
+    // (by power: against the bench's brightest source, the faintest gone; else
     // against its own source's strongest, so each half of an unpolarised source's light is as bright as a whole)
-    const faint = byPow ? Math.sqrt(powerFade(beamPowerShare(seg, lastTrace, byPow))) : unfadedBeam((seg.w === undefined ? 1 : seg.w) / (tops.get(seg.src) || 1));
-    if (!(faint > 0.05)) continue;
+    const share = byPow ? beamPowerShare(seg, lastTrace, byPow) : (seg.w === undefined ? 1 : seg.w) / (tops.get(seg.src) || 1);
+    if (byPow && !(powerFade(share) > 0.0025)) continue;
     if (drawnAs) done.add(drawnAs);         // (only once it is drawn: an unpolarised source's blocked half is not to stand for its lit half)
     ctx.save(); clipSegPlanes(PL, seg.len + wMax * 6);
     ctx.beginPath();
@@ -625,10 +624,10 @@ function drawBeams(fieldShown) {
       ctx.closePath();
     }
     ctx.fillStyle = lightInk(seg.colour);
-    ctx.globalAlpha = outline ? 0 : glowA(0.16 * faint * faint);
+    ctx.globalAlpha = outline ? 0 : glowA(0.22 * beamFill(share, !byPow));
     ctx.fill();
     // stroke the two edges only: closing the path would draw a bar at every surface
-    ctx.globalAlpha = glowA((outline ? 0.35 * Math.min(1, seg.w || 1) : 0.55) * faint);
+    ctx.globalAlpha = glowA((outline ? 0.35 * Math.min(1, seg.w || 1) : 0.6) * beamEdge(share, !byPow));
     ctx.setLineDash(outline ? [3, 4] : []);
     ctx.strokeStyle = lightInk(seg.colour);
     ctx.lineWidth = 1;
@@ -911,8 +910,13 @@ function drawRaysOn(ctx, rays, shared) {
    brightness and a beam 40 dB down is a trace; never fainter than the same share is with weak light faded (below).
    w: its power as a fraction */
 export function rayAlpha(w) { return 0.8 * Math.min(1, Math.max(0.06, Math.pow(Math.max(w, 1e-9), 0.4), powerFade(w))); }
-/* a beam's envelope with the fading off, from its share of its source: as with it on, but never gone */
-export const unfadedBeam = share => Math.max(0.15, Math.sqrt(powerFade(share)));
+/* A beam's envelope, a wide pale band, needs more than a ray's line does for its power to be seen: its fill follows the
+   power more steeply (a half 0.67 of the whole, a quarter 0.44, a sixteenth 0.20), and its edges, and a beam in 3D, which
+   has none, less so, so that a weak beam still shows where it goes (a quarter 0.72, a thousandth 0.35) and fades out where
+   the rays do. p: its share of the brightest; all: the fading off, never gone. Each 0 to 1. */
+export const beamFill = (p, all) => Math.max(all ? 0.03 : 0, powerFade(p) * Math.pow(clamp(p, 0, 1), 0.35));
+export const beamEdge = (p, all) => Math.max(all ? 0.15 : 0, Math.sqrt(beamFill(p)), 0.85 * Math.sqrt(powerFade(p)));
+export const beamSkin = (p, all) => Math.max(beamFill(p, all), 0.6 * beamEdge(p, all) ** 2);
 /* ---------- Light by its power ----------
    Light: Fade weak rays and beams (it was "Draw light by its power"; on unless a bench turns it off, project.light.byPower false): every ray and every
    beam's envelope as bright as the power it carries, against the bench's brightest source, on a log scale over

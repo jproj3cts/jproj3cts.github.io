@@ -190,3 +190,14 @@ test('a part no light reaches says where the light ends', () => {
   load([SRC, { type: 'cube', id: 'C', name: 'Cube', x: 20, y: 0, angle: 0, size: 12, split: true, R: 30 }, { type: 'screen', id: 'A', name: 'A', x: 40, y: 0, angle: 180, length: 20 }, { type: 'screen', id: 'B', name: 'B', x: 20, y: 30, angle: 270, length: 20 }, { type: 'screen', id: 'B2', name: 'B', x: 20, y: -30, angle: 90, length: 20 }, D[0]], 'gauss');
   assert.equal(darkLine(byId('D')), 'The light ends at A and B');
 });
+
+// US-92: a quarter of the power was drawn 0.72 as strong as the whole of it, in a band already faint
+test('a beam is drawn by its power: a quarter plainly fainter than the whole, a thousandth still there, a ten-thousandth gone', async () => {
+  const { beamEdge, beamFill, beamSkin, powerFade } = await import('../../src/ui/render.js');
+  for (const f of [beamFill, beamEdge, beamSkin]) {
+    near(f(1), 1, 1e-12, f.name); assert.equal(f(1e-4), 0, f.name);
+    for (let p = 1e-4; p < 1; p *= 1.2) { assert.ok(f(Math.min(1, p * 1.2)) >= f(p), f.name + ' grows'); assert.ok(f(p, true) >= f(p), f.name + ': no fainter with the fading off'); }
+  }
+  assert.ok(beamFill(0.5) < 0.7 && beamFill(0.25) < 0.45 && beamSkin(0.25) < 0.45, 'a half and a quarter');
+  assert.ok(beamEdge(0.001) > 0.3 && beamEdge(0.001) > powerFade(0.001), 'a weak beam keeps its outline');
+});

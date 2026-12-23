@@ -1608,10 +1608,10 @@ const TESTS = [
       const doc = rigDoc(), field = t => { const l = [...doc.querySelectorAll('#panel label')].find(x => x.textContent === t); return l && doc.getElementById(l.htmlFor); };
       J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Src', x: 0, y: 0, angle: 0, wavelength: 587.6 }] }); J.select('Src'); await frame();
       const g = field('Wavelength (nm)'), pairOk = !!g && g.closest('.rt-pgrid2') === field('Power (mW)').closest('.rt-pgrid2');
-      const set = field('Or a set'); set.value = '486.1,656.3'; set.dispatchEvent(new (rigWin().Event)('change')); await frame();
+      const set = field('Or add a set'); set.value = '486.1,656.3'; set.dispatchEvent(new (rigWin().Event)('change')); await frame();
       const lines = J.byName('Src').lines.join(), shown = field('More wavelengths').value;
       J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Src', x: 0, y: 0, angle: 0, wavelength: 587.6, lines: [500, 600] }] }); J.select('Src'); await frame();
-      const typed = field('Or a set').value === 'custom';
+      const typed = field('Or add a set').value === 'custom';
       const sn = J.add('source'); await frame();
       const hex = J.byName(sn).pattern === 'hex', pcap = doc.querySelector('#panel .rt-polcap'), pd = !!doc.querySelector('#panel canvas.rt-poldiag') && !!pcap && /Unpolarised/.test(pcap.textContent);
       const st = field('State'); st.value = 's'; st.dispatchEvent(new (rigWin().Event)('change')); await frame();
@@ -19189,7 +19189,7 @@ const TESTS = [
     run: async J => {
       const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
       J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Src', x: 0, y: 0, angle: 0, wavelength: 587.6, lines: [486.1, 656.3] }] }); J.select('Src'); await frames(3);
-      const field = t => { const l = [...D.querySelectorAll('#panel label')].find(x => x.textContent === t); return l && D.getElementById(l.htmlFor); }, says = () => { const s = field('Or a set'); return s.options[s.selectedIndex] && s.options[s.selectedIndex].textContent; };
+      const field = t => { const l = [...D.querySelectorAll('#panel label')].find(x => x.textContent === t); return l && D.getElementById(l.htmlFor); }, says = () => { const s = field('Or add a set'); return s.options[s.selectedIndex] && s.options[s.selectedIndex].textContent; };
       const type = async v => { const t = field('More wavelengths'); t.focus(); t.value = v; t.dispatchEvent(new W.Event('input', { bubbles: true })); await frames(3); return says(); };
       const got = [says(), await type('450, 500, 550, 600'), await type('450, 550, 650'), await type('')], ok = got.join('|') === 'F and C lines|Typed|Visible (3)|None';
       if (!ok) console.log('or a set', got.join('|'));
@@ -19375,6 +19375,20 @@ const TESTS = [
         if (!ok) console.log('new script', lang.value, JSON.stringify(hint));
         return ok ? 1 : 0;
       } finally { W.prompt = ask; const d = D.getElementById('scriptDialog'); if (d && d.open) d.close(); K.forEach((k, i) => (kept[i] === null ? L.removeItem(k) : L.setItem(k, kept[i]))); }
+    },
+  },
+  {
+    name: 'A source with more wavelengths calls its Power that of all its lines',
+    why: 'Or a set kept the wavelength above and shared the power with those it added, and nothing on the panel said so',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const lab = () => [...D.querySelectorAll('#panel label.rt-pt-name')].map(x => x.textContent).filter(t => /^Power(,| \()/.test(t)).join('|');
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Src', x: 0, y: 0, angle: 0, wavelength: 633 }] }); J.select('Src'); await frames(); const one = lab();
+      const s = [...D.querySelectorAll('#panel select')].find(x => [...x.options].some(o => /F and C lines/.test(o.textContent))); s.value = '486.1,656.3'; s.dispatchEvent(new W.Event('change', { bubbles: true })); await frames(); const all = lab();
+      const ok = one === 'Power (mW)' && all === 'Power, all lines (mW)';
+      if (!ok) console.log('power label', one, all);
+      return ok ? 1 : 0;
     },
   },
   {

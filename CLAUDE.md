@@ -317,6 +317,9 @@ new sections with `propTable`. When adding to a panel:
   (`wireNudges`, which also holds its bench sign-in prompts: shareSignIn, exportSignIn, gateSignIn, the save/return/work
   notes), JEKion in `io/ion-account.js` (`wireIonAccount`, with its own sign-in prompt `showSignIn`), JEKsuite in
   `src/ui/boot.js`. A change to sign-in, plans, billing or teams is made once, there; rebuild all three.
+- JEKray's `jek/tools/jekray/style.css` is built into JEKion's, JEKsuite's, JEKfilm's and JEKcad's pages too (each
+  `build.mjs` puts it before the app's own `style.css`). After changing it, run `node build.mjs` in all five folders and
+  commit the five built pages; CI's `build.mjs --check` fails for each app left out.
 - Site search: the box in the nav bar (`_includes/site-nav.html`, `.nav-search`) sends `?q=` to `jek/search-results.html`, which reads
   only the pages listed in its `PAGES`: add a new page there.
 - Thorlabs/vendor files are not committed; reproduce them in tests with synthetic text.

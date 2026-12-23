@@ -3844,10 +3844,10 @@ const TESTS = [
       boxes()[0].checked = false; boxes()[1].checked = true;
       const scr = [...goals()[0].querySelector('select').options].find(o => /^Screen/.test(o.textContent)).value; pick(goals()[0].querySelector('select'), scr);
       D.getElementById('optAddTerm').click(); await wait(20);
-      const two = goals().map(r => [...r.querySelectorAll('select')].map(s => s.value)), beside = two.length === 2 && two[1][0] === scr && two[1][1] !== two[0][1] && !!two[1][1];
+      const two = goals().map(r => [...r.querySelectorAll('select')].map(s => s.value)), beside = two.length === 2 && two[1][0] === scr && two[1][2] !== two[0][2] && !!two[1][2];      // (measured on, with, metric)
       goals()[1].querySelectorAll('input')[1].value = '3';
       const set = says();
-      D.getElementById('optRun').click(); for (let i = 0; i < 400 && (i < 5 || !D.getElementById('optStop').hidden); i++) await wait(50);
+      D.getElementById('optRun').click(); for (let i = 0; i < 400 && (i < 5 || D.getElementById('optRun').disabled); i++) await wait(50);
       const found = D.getElementById('optResult').textContent, table = () => !D.getElementById('optTable').hidden;
       J.undo(); J.redraw(); await wait(80);
       const undone = says() === set && table() && D.getElementById('optResult').textContent === found;
@@ -3974,8 +3974,9 @@ const TESTS = [
       d.getElementById('btnScan').click(); await wait(30);
       const onTab = !dlg.querySelector('[data-swpane="scan"]').hidden;
       d.getElementById('scanMetric').value = 'rms';
+      // (the scan runs in slices, its bar under the dock's head: waited for until its result is written)
       d.getElementById('scanRun').click();
-      for (let i = 0; i < 200 && !/steps of/.test(d.getElementById('scanResult').textContent); i++) await wait(20);
+      for (let i = 0; i < 200 && !d.getElementById('scanResult').textContent; i++) await wait(20);
       const drawn = d.getElementById('scanPlot').style.display === 'block' && /41 steps/.test(d.getElementById('scanResult').textContent);
       const back = J.getParam('Lens', 'x') === 0;
       const item = J.dataItems(['sweeps']).find(i => i.name === 'scan');
@@ -4074,7 +4075,8 @@ const TESTS = [
     why: '201 steps held the page for four seconds: nothing on it answered, and nothing said why',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async J => {
-      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), said = () => d.getElementById('scanResult').textContent, stop = d.getElementById('scanStop'), go = d.getElementById('scanRun');
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), said = () => d.getElementById('scanResult').textContent, bar = d.getElementById('swBusy'), stop = d.getElementById('swBusyStop'), go = d.getElementById('scanRun');
+      const count = () => !bar.hidden && /^Scanning Lens: x: [1-9]\d* of 1001/.test(d.getElementById('swBusyText').textContent);
       const until = async ok => { for (let i = 0; i < 1000 && !ok(); i++) await wait(5); return ok(); };
       J.load(bench('swfree', [
         src({ name: 'HeNe', width: 10, rays: 301 }),
@@ -4084,11 +4086,11 @@ const TESTS = [
       d.getElementById('scanMetric').value = 'rms';
       d.getElementById('scanN').value = '1001';
       go.click();
-      const free = !!stop && await until(() => /^Scanning: [1-9]\d* of 1001 steps/.test(said())) && !stop.hidden && go.disabled && J.getParam('Lens', 'x') === 0;
-      if (!free) { d.getElementById('sweepsClose').click(); console.log('scan free', { stop: !!stop, s: said() }); return 0; }
+      const free = !!stop && await until(count) && stop.getClientRects().length > 0 && go.disabled && J.getParam('Lens', 'x') === 0;
+      if (!free) { d.getElementById('sweepsClose').click(); console.log('scan free', { stop: !!stop, s: said(), bar: bar.textContent }); return 0; }
       stop.click();
-      const stopped = await until(() => /^Stopped after \d+ of 1001 steps of/.test(said())) && stop.hidden && !go.disabled && d.getElementById('scanPlot').style.display === 'block' && J.getParam('Lens', 'x') === 0;
-      go.click(); await until(() => /^Scanning: [1-9]/.test(said()));
+      const stopped = await until(() => /^Stopped after \d+ of 1001 steps of/.test(said())) && await until(() => bar.hidden) && !go.disabled && d.getElementById('scanPlot').style.display === 'block' && J.getParam('Lens', 'x') === 0;
+      go.click(); await until(count);
       J.set('Screen', { x: 70 });
       const moved = await until(() => /^Stopped after \d+ of 1001 steps of .*bench was changed/.test(said())) && J.getParam('Screen', 'x') === 70 && J.getParam('Lens', 'x') === 0;
       d.getElementById('sweepsClose').click();
@@ -4133,7 +4135,7 @@ const TESTS = [
     run: async J => {
       const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), said = () => d.getElementById('scanResult').textContent, names = () => J.dataItems(['sweeps']).map(i => i.name).join();
       const load = () => { J.load(bench('swown', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.25, phase: 0, wave: 'sine' } }, x: 20 }), screen({ name: 'Screen', x: 80 })])); };
-      const scan = async (n, full) => { d.getElementById('btnScan').click(); await wait(30); d.getElementById('scanMetric').value = 'rms'; d.getElementById('scanN').value = n; d.getElementById('scanRun').click(); for (let i = 0; i < 400 && !(full ? /steps of/ : /^Scanning: \\d/).test(said()); i++) await wait(5); };
+      const scan = async (n, full) => { d.getElementById('btnScan').click(); await wait(30); d.getElementById('scanMetric').value = 'rms'; d.getElementById('scanN').value = n; d.getElementById('scanRun').click(); for (let i = 0; i < 400 && !(full ? /steps of/.test(said()) : !d.getElementById('swBusy').hidden && / [1-9]\d* of 1001/.test(d.getElementById('swBusyText').textContent)); i++) await wait(5); };
       load(); await scan('5', true);
       const kept = names() === 'sweeps,scan';
       d.getElementById('btnNew').click(); d.getElementById('newConfirm').click(); await wait(30);
@@ -4150,7 +4152,7 @@ const TESTS = [
       // the bench replaced while one runs, from another tab of the dock
       load(); await scan('1001', false); d.querySelector('[data-swtab="play"]').click();
       load(); await wait(200);
-      const dropped = names() === 'sweeps' && d.getElementById('scanStop').hidden && !d.getElementById('scanRun').disabled;
+      const dropped = names() === 'sweeps' && d.getElementById('swBusy').hidden && !d.getElementById('scanRun').disabled;
       d.getElementById('sweepsClose').click();
       const ok = kept && fresh && back && second && still && clean && dropped;
       if (!ok) console.log('own scan', { kept, fresh, back, second, still, clean, dropped, n: names(), s: said() });
@@ -4239,8 +4241,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A Tolerance ± typed on Play, and a range changed there, show on the Tolerance tab opened before',
-    why: 'its box stayed empty while the study used the value typed',
+    name: 'A spread typed on the Tolerance tab is kept, over another tab too, one that is no spread is refused at the box, and a range changed on Play shows there',
+    why: 'its box stayed as it was while the study used the range typed on Play; and a spread of 0 or a word cleared it without a word',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async J => {
       const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), tab = t => d.querySelector('[data-swtab="' + t + '"]').click(), box = () => d.querySelector('#tolVars .rt-tolpm');
@@ -4248,9 +4250,12 @@ const TESTS = [
       d.getElementById('btnTol').click(); await wait(30);
       const first = box().value === '' && box().placeholder === '10 to 30';
       tab('play'); await wait(30);
-      const put = (label, v) => { const n = d.querySelector('#swPlayList input[aria-label*="' + label + '"]'); n.value = v; n.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); };
-      put('tolerance', '0.3'); put(': to', '40'); tab('tol'); await wait(30);
-      const then = box().value === '0.3' && box().placeholder === '10 to 40';
+      const put = (n, v) => { n.value = v; n.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); }, to = () => d.querySelector('#swPlayList input[aria-label*=": to"]');
+      const none = !d.querySelector('#swPlayList input[aria-label*="tolerance"]');
+      tab('tol'); await wait(30); put(box(), '0.3'); put(box(), '0');
+      const refused = box().value === '0.3' && /over 0/.test(d.getElementById('boxNote').textContent) && !d.getElementById('boxNote').hidden;
+      tab('play'); await wait(30); put(to(), '40'); tab('tol'); await wait(30);
+      const then = none && refused && box().value === '0.3' && box().placeholder === '10 to 40';
       J.undo(); J.undo(); await wait(30);
       const back = box().value === '';
       d.getElementById('sweepsClose').click();
@@ -4395,7 +4400,7 @@ const TESTS = [
       const from = d.querySelector('#swPlayList input[aria-label*=": from"]'); from.focus(); from.value = '12'; from.dispatchEvent(new W.Event('input', { bubbles: true }));
       const seen = []; for (const k of ['Enter', 'Enter', 'Enter', 'Enter', 'Enter', 'Enter', 'ArrowUp', 'ArrowDown']) { await key(k); if (seen.length === 0) from.dispatchEvent(new W.Event('change', { bubbles: true })); seen.push(at().replace(/^Lens: /, '')); }
       const min = J.serialize().elements.find(e => e.type === 'lens').sweeps.x.min; d.getElementById('sweepsClose').click();
-      const ok = min === 12 && seen.join('|').toLowerCase() === 'x: to|x: tolerance \u00b1|x: steps a cycle|x: frequency|x: phase|y: from|x: from|y: from';
+      const ok = min === 12 && seen.join('|').toLowerCase() === 'x: to|x: steps a cycle|x: frequency|x: phase|y: from|y: to|x: to|y: to';
       if (!ok) console.log('sweeps enter', min, seen.join('|'));
       return ok ? 1 : 0;
     },
@@ -4408,10 +4413,10 @@ const TESTS = [
       const d = rigDoc(), W = rigWin(), KEY = 'jek-sweeps-dock', was = W.localStorage.getItem(KEY), wait = ms => new Promise(r => setTimeout(r, ms));
       const fr = document.createElement('iframe'); fr.style.cssText = 'position:absolute;left:-3000px;width:1200px;height:800px';
       const B = bench('swmeas', [src({ name: 'HeNe', gauss: true, w0: 1, width: 2, rays: 15 }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.5, phase: 0, wave: 'sine' } }, x: 20 }), screen({ name: 'Screen', x: 80 })]);
-      const at = q => (q.querySelector('#scanFam .on') || {}).textContent + '/' + q.getElementById('scanMetric').value;
+      const at = q => (q.getElementById('scanFam').selectedOptions[0] || {}).textContent + '/' + q.getElementById('scanMetric').value, fam = v => { const f = d.getElementById('scanFam'); f.value = v; f.dispatchEvent(new W.Event('change')); };
       try {
         J.load(B); d.getElementById('btnScan').click(); await wait(40);
-        [...d.querySelectorAll('#scanFam button')].find(b => /Gaussian/.test(b.textContent)).click();
+        fam('gauss');
         const m = d.getElementById('scanMetric'); m.value = m.options[m.options.length - 1].value; m.dispatchEvent(new W.Event('change', { bubbles: true }));
         const set = at(d);
         J.select('Lens'); J.setParam('Lens', 'x', 21); d.getElementById('sweepsClose').click(); d.getElementById('btnScan').click(); await wait(40); const refilled = at(d);
@@ -4421,7 +4426,191 @@ const TESTS = [
         const again = at(fr.contentDocument), ok = /^Gaussian/.test(set) && refilled === set && again === set;
         if (!ok) console.log('scan measure', { set, refilled, again });
         return ok ? 1 : 0;
-      } finally { fr.remove(); d.querySelector('#scanFam button').click(); d.getElementById('sweepsClose').click(); if (was === null) W.localStorage.removeItem(KEY); else W.localStorage.setItem(KEY, was); }
+      } finally { fr.remove(); fam('rays'); d.getElementById('sweepsClose').click(); if (was === null) W.localStorage.removeItem(KEY); else W.localStorage.setItem(KEY, was); }
+    },
+  },
+  {
+    name: 'In 3D, opening and dragging the Sweeps dock leaves the bench where it was on the screen, at its size',
+    why: 'the dock takes the bench\u2019s lower part; a fixed field of view zoomed the 3D picture out and in as the canvas grew shorter and taller. A point on the table should stay on the same pixel',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), frame = () => new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r))), dlg = d.getElementById('sweepsDock');
+      J.load(bench('sw3dstill', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      await J.view3d.set(true); await frame(); await frame();
+      // where the lens and the screen are drawn on the page (css px), from the 3D view's own projection
+      const at = () => { const b = d.getElementById('stage').getBoundingClientRect(); return ['Lens', 'Screen'].map(n => { const q = J.view3d.screenOf(n); return q ? [b.left + q.x, b.top + q.y] : null; }); };
+      const p0 = at();
+      d.getElementById('btnSweepsWin').click(); await frame(); await frame();
+      const p1 = at();
+      dlg.style.setProperty('--dock-h', '380px'); await frame(); await frame();
+      const p2 = at();
+      d.getElementById('sweepsClose').click(); await frame(); await frame();
+      const p3 = at();
+      dlg.style.removeProperty('--dock-h');
+      J.view3d.set(false);
+      const same = (a, b) => a.every((q, i) => q && b[i] && Math.hypot(q[0] - b[i][0], q[1] - b[i][1]) < 1.5);
+      const ok = same(p0, p1) && same(p0, p2) && same(p0, p3);
+      if (!ok) console.log('dock still 3d', JSON.stringify({ p0, p1, p2, p3 }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A scan runs with a bar under the dock\u2019s head that fills as it goes, and Stop puts the bench back as it was',
+    why: 'a scan of many steps on a slow bench held the page with nothing to say it was working. It now runs in slices: the bar shows how far it has got, the Scan tab carries a dot, and Stop ends it with the setting where it started',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(bench('swscanbar', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      d.getElementById('btnScan').click(); await wait(30);
+      d.getElementById('scanMetric').value = 'rms';
+      d.getElementById('scanN').value = '1001';
+      d.getElementById('scanRun').click();
+      const box = d.getElementById('swBusy');
+      let seen = null;
+      for (let i = 0; i < 100 && !seen; i++) { await wait(20); const w = parseFloat(box.querySelector('.rt-pbar > i').style.width) || 0; if (!box.hidden && w > 0 && w < 100) seen = { text: d.getElementById('swBusyText').textContent, w, dot: d.querySelector('[data-swtab="scan"]').classList.contains('rt-working'), disabled: d.getElementById('scanRun').disabled }; }
+      d.getElementById('swBusyStop').click();
+      for (let i = 0; i < 100 && !d.getElementById('scanResult').textContent; i++) await wait(20);
+      await wait(250);
+      const back = J.getParam('Lens', 'x') === 0, said = /Stopped/.test(d.getElementById('scanResult').textContent), gone = box.hidden && !d.querySelector('.rt-working') && !d.getElementById('scanRun').disabled;
+      d.getElementById('sweepsClose').click();
+      const ok = !!seen && /Scanning Lens/.test(seen.text) && / of 1001/.test(seen.text) && seen.dot && seen.disabled && back && said && gone;
+      if (!ok) console.log('scan bar', JSON.stringify({ seen, back, said, gone }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'While the optimiser, a sensitivity run or the trials work, the bench stands as it was set, and a change to it or another bench opened ends them and says so',
+    why: 'the page draws, saves and keeps for Undo what the bench is between a study\u2019s slices: a step of the study caught there was drawn, and saved. A change made meanwhile was written over, or the study went on with half its steps of another bench (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), bad = [], sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      const B = () => bench('swset', [src({ name: 'HeNe', width: 10, rays: 301 }), bk7Lens({ sweeps: { x: sw(-20, 20), y: sw(-2, 2) } }), screen({ name: 'Screen', x: 60 })]);
+      const at = () => [J.getParam('Lens', 'x'), J.getParam('Lens', 'y')].join();
+      for (const [tab, go, out, steps] of [['btnOptimise', 'optRun', 'optResult'], ['btnTol', 'tolRun', 'tolResult', 5000]]) {
+        J.load(B()); $(tab).click(); await wait(60);
+        for (const c of d.querySelectorAll('#optVars input, #tolVars input[type=checkbox]')) c.checked = true;
+        if (steps) $('tolN').value = String(steps);
+        const run = async () => { $(go).click(); let n = 0; const seen = new Set(); for (let i = 0; i < 40 && n < 8; i++) { await wait(3); if ($(go).disabled) { n++; seen.add(at()); } } return [n, ...seen].join(' '); };
+        const s = await run(); if (s !== '8 0,0') bad.push([go, 'between slices', s]);
+        J.set('Screen', { x: 70 }); for (let i = 0; i < 400 && $(go).disabled; i++) await wait(5);
+        if ($(go).disabled || !/^Stopped.* as the bench was changed/.test($(out).textContent) || at() !== '0,0' || J.getParam('Screen', 'x') !== 70) bad.push([go, 'changed', $(out).textContent, at()]);
+        await run(); J.load(B()); for (let i = 0; i < 400 && $(go).disabled; i++) await wait(5);
+        if ($(go).disabled || !/another bench was opened/.test($(out).textContent) || at() !== '0,0') bad.push([go, 'another', $(out).textContent, at()]);
+        $('sweepsClose').click();
+      }
+      $('tolN').value = '200';
+      if (bad.length) console.log('between slices', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'Removing a sweep puts its setting back to where the sweep began, paused or playing, and one Undo step brings back the sweep and where it stood',
+    why: 'a wavelength paused at 526.73 nm stayed there when its row was removed, and the row\u2019s way back went with it (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      J.load(bench('swdel', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: sw(-20, 20) } }), screen({ name: 'Screen', x: 60 })]));
+      J.setParam('Lens', 'x', 3); $('btnSweepsWin').click(); await wait(60);
+      const row = () => d.querySelector('#swPlayList tr[data-k]:not(.rt-swsub)'), at = () => J.getParam('Lens', 'x'), swept = () => !!(J.byName('Lens').sweeps || {}).x, del = () => row().querySelector('[aria-label^="Remove the sweep"]').click();
+      const go = async () => { row().querySelector('button').click(); for (let i = 0; i < 200 && Math.abs(at() - 3) < 1; i++) await wait(10); };
+      await go(); row().querySelector('button').click(); await wait(40);
+      const left = at(); del(); await wait(40);
+      const paused = left !== 3 && at() === 3 && !swept();
+      J.undo(); await wait(40);
+      const undone = at() === left && swept();
+      await go(); del(); await wait(80);
+      const playing = at() === 3 && !swept();
+      J.load(bench('swdel2', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: sw(-20, 20) } })])); J.setParam('Lens', 'x', 7); await wait(40); del(); await wait(40);
+      const set = at() === 7 && !swept();
+      $('sweepsClose').click();
+      if (!(paused && undone && playing && set)) console.log('sweep removed', JSON.stringify({ paused, undone, playing, set, left, at: at() }));
+      return paused && undone && playing && set ? 1 : 0;
+    },
+  },
+  {
+    name: 'A study\u2019s spot and power say which light they were read from: the Gaussian beams, or the rays with the bench in Rays',
+    why: 'the kind was called Rays while a bench in Gaussian beams gave it their figures, 1.129 \u00b5m where the rays give 33.88 (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      const said = {};
+      for (const mode of ['beams', 'rays']) {
+        J.load(bench('swfrom', [src({ name: 'HeNe', width: 10, rays: 15, gauss: true, w0: 1 }), bk7Lens({ sweeps: { x: sw(-5, 5) } }), screen({ name: 'Screen', x: 60 })], { light: { rays: mode === 'rays', envelope: mode === 'beams', field: false } }));
+        const run = async (tab, go, out) => { $(tab).click(); await wait(40); $(go).click(); for (let i = 0; i < 600 && ($(go).disabled || !$(out).textContent); i++) await wait(10); return $(out).textContent; };
+        $('btnTol').click(); await wait(40); d.querySelector('[data-swtab="scan"]').click(); await wait(40);
+        const names = [...$('scanFam').options].map(o => o.textContent);
+        $('scanRun').click(); for (let i = 0; i < 400 && !/steps of/.test($('scanResult').textContent); i++) await wait(10);
+        said[mode] = [names[0], $('scanResult').textContent, await run('btnTol', 'tolSensRun', 'tolResult'), await run('btnTol', 'tolRun', 'tolResult'), await run('btnOptimise', 'optRun', 'optResult')];
+      }
+      $('sweepsClose').click();
+      const ok = ['beams', 'rays'].every(m => said[m][0] === 'Spot and power' && said[m].slice(1).every(t => (m === 'rays' ? /read from the rays\./i : /read from the Gaussian beams\./i).test(t)));
+      if (!ok) console.log('read from', JSON.stringify(said));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The Sweeps table is whole in the dock with the Bench panel and a part\u2019s panel open: its slider and its last button in view, and the settings\u2019 names in full',
+    why: 'on a screen 1400 px wide the dock has 708 px for it, and the table ran 60 px past them (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      J.load(bench('swwide', [src({ name: 'HeNe 633 nm', width: 10, rays: 15, sweeps: { wavelength: sw(482.8, 782.85) } }), bk7Lens({ name: 'f = 50 mm biconvex', sweeps: { x: sw(-12.25, 20.75), 'surfaces.0.R': { min: 40.125, max: 60.25, freq: 0.25, phase: 120, wave: 'triangle' } } }), screen({ name: 'Screen', x: 60 })]));
+      J.select('f = 50 mm biconvex'); $('btnSweepsWin').click(); const list = $('swPlayList'), bad = [];
+      list.style.width = '708px'; await wait(80);
+      const box = list.getBoundingClientRect(), t = list.querySelector('.rt-swtable');
+      if (t.getBoundingClientRect().right > box.right + 0.5 || list.scrollWidth > list.clientWidth) bad.push(['table', t.offsetWidth, list.clientWidth]);
+      for (const c of list.querySelectorAll('td.rt-swname')) if (c.scrollWidth > c.clientWidth) bad.push([c.textContent, c.scrollWidth, c.clientWidth]);
+      for (const c of list.querySelectorAll('input[type=text]')) if (c.scrollWidth > c.clientWidth) bad.push([c.getAttribute('aria-label'), c.value, c.scrollWidth, c.clientWidth]);
+      list.style.width = ''; $('sweepsClose').click();
+      if (bad.length) console.log('sweeps table', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'The Scan tab\u2019s Setting list has the setting first, then its part, so the closed box tells two settings of one part apart; pointed at, it has them in full',
+    why: 'the box cut \u201cf = 50 mm biconv\u201d for the lens\u2019s X and its thickness alike (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      J.load(bench('swname', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ name: 'f = 50 mm biconvex', sweeps: { x: sw(-20, 20), 'gaps.0': sw(4, 6) } }), screen({ name: 'Screen', x: 60 })]));
+      $('btnTol').click(); await wait(40); d.querySelector('[data-swtab="scan"]').click(); await wait(40);
+      const s = $('scanVar'), names = [...s.options].map(o => o.textContent), t0 = s.title;
+      s.value = s.options[1].value; s.dispatchEvent(new W.Event('change', { bubbles: true })); const t1 = s.title;
+      $('sweepsClose').click();
+      const ok = names[0] === 'x of f = 50 mm biconvex' && names[1] === 'thickness 1 of f = 50 mm biconvex' && t0 === names[0] && t1 === names[1];
+      if (!ok) console.log('setting names', JSON.stringify([names, t0, t1]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A scan\u2019s curve is broken across the steps that read nothing',
+    why: 'a part that covered the light for some steps had them drawn through, as if read (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      J.load(bench('swgap', [src({ name: 'HeNe', width: 1, rays: 15 }), { type: 'mirror', id: 'm', name: 'Block', x: 20, y: 0, angle: 180, length: 5, sweeps: { y: sw(-10, 10) } }, screen({ name: 'Screen', x: 60 })]));
+      $('btnTol').click(); await wait(40); d.querySelector('[data-swtab="scan"]').click(); await wait(40);
+      const on = [...$('scanTarget').options].find(o => /^Screen/.test(o.textContent)); $('scanTarget').value = on.value; $('scanTarget').dispatchEvent(new W.Event('change', { bubbles: true }));
+      const P = W.CanvasRenderingContext2D.prototype, { moveTo, lineTo, beginPath } = P, cv = $('scanPlot'); let path = [], text = '';
+      const cyan = W.getComputedStyle(d.documentElement).getPropertyValue('--jek-cyan').trim(), keep = c => { const m = d.createElement('canvas').getContext('2d'); m.strokeStyle = cyan; return c.canvas === cv && c.strokeStyle === m.strokeStyle; };
+      try {
+        P.beginPath = function () { if (keep(this)) path = []; return beginPath.call(this); };
+        P.moveTo = function (x, y) { if (keep(this)) path.push([x, 0]); return moveTo.call(this, x, y); };
+        P.lineTo = function (x, y) { if (keep(this)) path.push([x, 1]); return lineTo.call(this, x, y); };
+        $('scanRun').click(); for (let i = 0; i < 400 && !/steps of/.test($('scanResult').textContent); i++) await wait(10); await wait(30); text = $('scanResult').textContent;
+      } finally { Object.assign(P, { moveTo, lineTo, beginPath }); }
+      $('sweepsClose').click();
+      const nothing = +(/(\d+) steps read nothing/.exec(text) || [])[1], step = (path[path.length - 1][0] - path[0][0]) / (parseInt(text, 10) - 1);
+      const longest = Math.max(...path.map((q, i) => i && q[1] ? q[0] - path[i - 1][0] : 0)), pieces = path.filter(q => !q[1]).length;
+      const ok = nothing > 3 && pieces === 2 && longest < 1.5 * step;
+      if (!ok) console.log('scan gap', JSON.stringify({ text, pieces, longest, step }));
+      return ok ? 1 : 0;
     },
   },
   {
@@ -4439,7 +4628,7 @@ const TESTS = [
       d.getElementById('scanMetric').value = 'rms';
       d.getElementById('scanN').value = '11';
       d.getElementById('scanRun').click();
-      for (let i = 0; i < 200 && !/steps of/.test(d.getElementById('scanResult').textContent); i++) await wait(20);
+      for (let i = 0; i < 200 && !d.getElementById('scanResult').textContent; i++) await frame();
       await frame(); await frame(); await wait(30);
       const cv = d.getElementById('scanPlot'), dpr = W.devicePixelRatio || 1;
       const fits = () => cv.clientWidth > 0 && Math.abs(cv.width - Math.round(cv.clientWidth * dpr)) <= 1 && Math.abs(cv.height - Math.round(Math.max(80, cv.clientHeight) * dpr)) <= 1;
@@ -4452,6 +4641,164 @@ const TESTS = [
       d.getElementById('sweepsClose').click();
       const ok = a && b && c;
       if (!ok) console.log('scan plot size', { a, b, c, h0, h: cv.clientHeight, w: cv.clientWidth, cw: cv.width, ch: cv.height });
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The Scan plot is drawn as the scan goes, over the whole From\u2013To range from the start; stopped, it keeps what it drew and says how many steps it got through',
+    why: 'a long scan showed nothing until it ended. Drawn after each slice, with its x axis already spanning the range (so it does not rescale sideways), the curve grows from the left and the shape shows early enough to stop it. Mid-run the curve\u2019s pixels end well short of the plot\u2019s right edge, and the plot holds fewer points than the scan asks for',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(bench('swscanlive', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      d.getElementById('btnScan').click(); await wait(30);
+      d.getElementById('scanMetric').value = 'rms';
+      d.getElementById('scanN').value = '1001';
+      const cv = d.getElementById('scanPlot');
+      d.getElementById('scanRun').click();
+      // the rightmost column of the canvas with the curve's colour in it, as a share of the width
+      const cyan = W.getComputedStyle(d.documentElement).getPropertyValue('--jek-cyan').trim();
+      const probe = d.createElement('canvas').getContext('2d'); probe.fillStyle = cyan; probe.fillRect(0, 0, 1, 1); const [cr, cg, cb] = probe.getImageData(0, 0, 1, 1).data;
+      const reach = () => {
+        const c = cv.getContext('2d'), w = cv.width, hh = cv.height, px = c.getImageData(0, 0, w, hh).data;
+        for (let x = w - 1; x >= 0; x--) for (let y = 0; y < hh; y++) { const i = 4 * (y * w + x); if (px[i + 3] > 200 && Math.abs(px[i] - cr) < 30 && Math.abs(px[i + 1] - cg) < 30 && Math.abs(px[i + 2] - cb) < 30) return x / w; }
+        return 0;
+      };
+      let mid = null;
+      for (let i = 0; i < 300 && !mid; i++) {
+        await wait(20);
+        const n = cv._csv ? cv._csv.rows().length : 0;
+        if (cv.style.display === 'block' && n >= 20 && n < 600 && !d.getElementById('scanResult').textContent) mid = { n, reach: reach() };
+      }
+      d.getElementById('swBusyStop').click();
+      for (let i = 0; i < 100 && !d.getElementById('scanResult').textContent; i++) await wait(20);
+      const text = d.getElementById('scanResult').textContent, m = /Stopped after (\d+) of 1001 steps/.exec(text);
+      const kept = cv.style.display === 'block' && !!m && +m[1] > 0 && +m[1] < 1001 && cv._csv.rows().length > 1;
+      const back = J.getParam('Lens', 'x') === 0;
+      d.getElementById('sweepsClose').click();
+      const ok = !!mid && mid.reach > 0.05 && mid.reach < 0.8 && kept && back;
+      if (!ok) console.log('scan live', JSON.stringify({ mid, text, kept, back }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Measured with is a list on Scan, Tolerance and each optimiser goal: picking a kind fills Metric with that kind\u2019s readings and tells it',
+    why: 'the kinds were a row of tabs that wrapped over several lines in a narrow column. A list takes one row, as Metric does, and does what the tabs did',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = d.getElementById('sweepsDock');
+      J.load(bench('swfam', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      const pick = (fam, metric) => {
+        let told = 0; const on = () => told++;
+        metric.addEventListener('change', on);
+        fam.value = 'gauss'; fam.dispatchEvent(new W.Event('change'));
+        metric.removeEventListener('change', on);
+        const keys = [...metric.options].map(o => o.value);
+        return fam.tagName === 'SELECT' && [...fam.options].some(o => o.value === 'rays') && told === 1 && keys.includes('bw') && !keys.includes('rms');
+      };
+      d.getElementById('btnScan').click(); await wait(30);
+      const scan = pick(d.getElementById('scanFam'), d.getElementById('scanMetric')) && !dlg.querySelector('[data-swpane="scan"] .rt-tabs');
+      dlg.querySelector('[data-swtab="tol"]').click(); await wait(30);
+      const tol = pick(d.getElementById('tolFam'), d.getElementById('tolMetric'));
+      dlg.querySelector('[data-swtab="opt"]').click(); await wait(30);
+      const row = d.querySelector('#optTerms .rt-opt-term'), sels = row ? [...row.querySelectorAll('select')] : [];
+      const by = l => sels.find(x => x.getAttribute('aria-label') === l), fam = by('Measured with'), metric = by('Metric'), goal = by('Looking for');
+      const opt = !!fam && !!metric && pick(fam, metric) && !!goal && goal.options.length > 0 && !row.querySelector('.rt-tabs');
+      d.getElementById('sweepsClose').click();
+      const ok = scan && tol && opt;
+      if (!ok) console.log('measured with', { scan, tol, opt });
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'After a scan, a button sets the setting where the reading was best (smallest for a spot, both ends for a reading matched first), as one Undo step',
+    why: 'the scan found the best place but left the setting where it was, to be typed in by hand. For the RMS spot (made small) one button, at the scan\u2019s smallest; for the mean optical path (matched to a target first, made small or large) one for each end. Undo puts it back',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(bench('swscanset', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      const pts = J.scan('Lens', 'x', 'Screen', 'rms', 41), best = pts.filter(q => q.raw !== null).reduce((a, q) => q.raw < a.raw ? q : a);
+      const box = d.getElementById('scanSet'), res = d.getElementById('scanResult');
+      const scan = async (fam, key) => {
+        res.textContent = '';
+        const f = d.getElementById('scanFam'); f.value = fam; f.dispatchEvent(new (rigWin().Event)('change'));
+        d.getElementById('scanMetric').value = key; d.getElementById('scanN').value = '41';
+        d.getElementById('scanRun').click();
+        for (let i = 0; i < 200 && !res.textContent; i++) await wait(20);
+        return [...box.querySelectorAll('button')];
+      };
+      d.getElementById('btnScan').click(); await wait(30);
+      const hiddenBefore = box.hidden;
+      const one = await scan('rays', 'rms');
+      const label = one.length === 1 ? one[0].textContent : '';
+      const named = /^Set Lens: x to /.test(label) && Math.abs(parseFloat(label.replace(/^Set Lens: x to /, '')) - best.v) < 1e-6;
+      if (one[0]) one[0].click();
+      await wait(30);
+      const moved = Math.abs(J.getParam('Lens', 'x') - best.v) < 1e-9 && best.v !== 0;
+      d.getElementById('btnUndo').click(); await wait(30);
+      const undone = J.getParam('Lens', 'x') === 0;
+      const two = await scan('rays', 'opl');
+      const ends = two.length === 2 && /\(smallest\)$/.test(two[0].textContent) && /\(largest\)$/.test(two[1].textContent);
+      d.getElementById('sweepsClose').click();
+      const ok = hiddenBefore && named && moved && undone && ends;
+      if (!ok) console.log('scan set', { hiddenBefore, label, best, moved, undone, two: two.map(b => b.textContent) });
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Each Sweeps tab keeps its last result across tabs and the dock closed and opened again while the same settings are swept; removing a sweep or another bench clears it',
+    why: 'the scan\u2019s plot and text went each time the dock was opened again. They belong to the swept settings they were made on: kept while that list is the same, cleared when it changes. Nothing of it is in the file',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = d.getElementById('sweepsDock');
+      const mk = () => bench('swkeep', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' }, y: { min: -1, max: 1, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]);
+      J.load(mk());
+      const res = d.getElementById('scanResult'), cv = d.getElementById('scanPlot');
+      const shown = () => !!res.textContent && cv.style.display === 'block' && !d.getElementById('scanSet').hidden;
+      const run = async () => {
+        d.getElementById('scanVar').value = J.byName('Lens').id + '|x';
+        d.getElementById('scanMetric').value = 'rms'; d.getElementById('scanN').value = '21';
+        d.getElementById('scanRun').click();
+        for (let i = 0; i < 200 && !res.textContent; i++) await wait(20);
+      };
+      d.getElementById('btnScan').click(); await wait(30);
+      await run();
+      const text = res.textContent, metric = d.getElementById('scanMetric').value;
+      dlg.querySelector('[data-swtab="tol"]').click(); await wait(30);
+      dlg.querySelector('[data-swtab="scan"]').click(); await wait(30);
+      const acrossTabs = shown() && res.textContent === text;
+      d.getElementById('sweepsClose').click(); await wait(30);
+      d.getElementById('btnScan').click(); await wait(30);
+      const reopened = shown() && res.textContent === text && d.getElementById('scanMetric').value === metric;
+      const notSaved = !JSON.stringify(J.serialize()).includes('steps of');
+      // a sweep removed (Play's Remove on the second row) while the dock is open: cleared
+      dlg.querySelector('[data-swtab="play"]').click(); await wait(30);
+      const rows = d.querySelectorAll('#swPlayList tr[data-k]:not(.rt-swsub)');
+      rows[1].querySelector('.rt-swacts button:last-child').click(); await wait(60);
+      dlg.querySelector('[data-swtab="scan"]').click(); await wait(30);
+      const removed = !J.byName('Lens').sweeps.y && !res.textContent && cv.style.display === 'none' && d.getElementById('scanSet').hidden;
+      // a new result, then another bench (the same file again: other parts) while the dock is closed: cleared on opening
+      await run();
+      const again = shown();
+      d.getElementById('sweepsClose').click(); await wait(30);
+      J.load(mk());
+      d.getElementById('btnScan').click(); await wait(30);
+      const other = !res.textContent && cv.style.display === 'none';
+      d.getElementById('sweepsClose').click();
+      const ok = !!text && acrossTabs && reopened && notSaved && removed && again && other;
+      if (!ok) console.log('dock keeps', { text, acrossTabs, reopened, notSaved, removed, again, other });
       return ok ? 1 : 0;
     },
   },
@@ -8984,6 +9331,29 @@ const TESTS = [
         const c1 = V.camera();
         if (far(c1) >= 0.9 * far(c0) || JSON.stringify(J.serialize().view) !== v0) console.log('zoomed', far(c0), far(c1), v0, JSON.stringify(J.serialize().view));
         return (far(c1) < 0.9 * far(c0) ? 1 : 0) + (JSON.stringify(J.serialize().view) === v0 ? 1 : 0);
+      } finally { await V.set(false); }
+    },
+  },
+  {
+    name: 'Turning the 3D view by a right-drag begun on the sky turns it about the middle of the bench, which stays in sight',
+    why: 'pressed where neither a part nor the breadboard is, the view turned about the point where the pointer met the beam\u2019s height, near the horizon, so a short drag swung the whole bench out of view. It now turns about the middle of what is on the bench; pressed on a part, it still turns about the part',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const V = J.view3d;
+      J.load(JSON.parse(getDemo('michelson'))); J.select(null);
+      try {
+        await V.set(true); V.view('iso');
+        const b = rigDoc().getElementById('stage').getBoundingClientRect();
+        const inView = () => ['Laser', '50/50 cube', 'Moving mirror', 'Fixed mirror'].every(n => { const q = V.screenOf(n); return q && q.x > 0 && q.x < b.width && q.y > 0 && q.y < b.height; });
+        const before = inView();
+        // the top left corner: the sky above the far edge of the bench
+        V.pointer('pointerdown', 30, 20, { button: 2, buttons: 2 });
+        for (let i = 1; i <= 15; i++) V.pointer('pointermove', 30, 20 + 15 * i, { button: 2, buttons: 2 });
+        V.pointer('pointerup', 30, 245, { button: 2, buttons: 0 });
+        const after = inView(), cube = V.screenOf('50/50 cube');
+        const ok = before && after;
+        if (!ok) console.log('sky orbit', JSON.stringify({ before, after, cube, w: b.width, h: b.height }));
+        return ok ? 1 : 0;
       } finally { await V.set(false); }
     },
   },
@@ -18179,23 +18549,22 @@ const TESTS = [
   },
   {
     name: 'What the bench\u2019s light model does not give is greyed in Scan\u2019s measures, and says which model to choose',
-    why: 'a scan of a diffracted-field measure in Rays read nothing at any step and did not say why. In Rays, Gaussian beam and Diffracted field are greyed with the model to choose, and a press leaves the measure as it was; in Gaussian beams the wavefront\u2019s spread cannot be picked; in the Diffracted field its measures can, the lists following the light as it is changed (1 when all hold)',
+    why: 'a scan of a diffracted-field measure in Rays read nothing at any step and did not say why. In Rays, Gaussian beam and Diffracted field are greyed with the model to choose, and neither can be picked; in Gaussian beams the wavefront\u2019s spread cannot be picked; in the Diffracted field its measures can, the lists following the light as it is changed (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id);
       J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -40, y: 0, width: 2, rays: 9, gauss: true, w0: 1 }, { type: 'screen', id: 'C', name: 'Cam', x: 50, y: 0, angle: 180, length: 25, sweeps: { y: { min: -2, max: 2, freq: 0.5, phase: 0, wave: 'sine' } } }] });
       $('btnScan').click(); await wait(200);
-      const tab = t => [...$('scanFam').children].find(b => b.textContent === t), off = t => tab(t).classList.contains('empty'), opt = k => [...$('scanMetric').options].find(o => o.value === k);
-      const rays = off('Gaussian beam') && off('Diffracted field') && !off('Rays') && tab('Diffracted field').title === 'The bench is in Rays: choose Settings \u203a Diffracted field' && !opt('wfRMS').disabled;
-      const was = $('scanMetric').value; tab('Diffracted field').click(); await wait(30);
-      const kept = $('scanMetric').value === was && was && tab('Rays').classList.contains('on');
+      const fam = $('scanFam'), tab = t => [...fam.options].find(b => b.textContent.startsWith(t)), off = t => tab(t).disabled, opt = k => [...$('scanMetric').options].find(o => o.value === k);
+      const rays = off('Gaussian beam') && off('Diffracted field') && !off('Spot and power') && tab('Diffracted field').title === 'The bench is in Rays: choose Settings \u203a Diffracted field' && /choose Settings \u203a Diffracted field/.test(tab('Diffracted field').textContent) && !opt('wfRMS').disabled;
+      const kept = !!$('scanMetric').value && tab('Spot and power').selected;
       $('btnLightEnv').click(); await wait(200);
       const gauss = !off('Gaussian beam') && off('Diffracted field') && opt('wfRMS').disabled && opt('wfPV').disabled && !opt('rms').disabled;
       $('btnLightField').click(); await wait(300);
-      tab('Diffracted field').click(); await wait(30);
+      fam.value = 'field'; fam.dispatchEvent(new (rigWin().Event)('change')); await wait(30);
       const field = !off('Diffracted field') && !!opt('fw') && !opt('fw').disabled;
       $('btnLightRays').click(); await wait(200);
-      const back = tab('Rays').classList.contains('on') && !!$('scanMetric').value && !opt($('scanMetric').value).disabled;
+      const back = tab('Spot and power').selected && !!$('scanMetric').value && !opt($('scanMetric').value).disabled;
       $('sweepsClose').click(); await wait(50);
       const ok = rays && kept && gauss && field && back;
       if (!ok) console.log('measures of the light', JSON.stringify({ rays, kept, gauss, field, back }));

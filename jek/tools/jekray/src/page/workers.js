@@ -94,6 +94,9 @@ export function fwRequest(kind, slot, args) {
     // (a study's own: what the page asks for of the bench on show neither replaces it nor stops it)
     if (STUDY.step) slot = 'study|' + slot;
     const L = fwLane(slot);
+    // (the worker given up on since this was decided on: done on the page instead, not left waiting for a worker that will
+    // never come, the activity bar saying it is at work for ever)
+    if (!laneWorker(L)) { reject(new Error('no field worker')); return; }
     const job = { kind, slot, args: args || {}, proj: fwProject(), trace: lastTrace, resolve, reject };
     const k = L.queue.findIndex(j => j.slot === slot);
     if (k >= 0) { L.queue[k].resolve(null); L.queue.splice(k, 1); }

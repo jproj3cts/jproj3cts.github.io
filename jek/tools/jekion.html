@@ -2246,6 +2246,26 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-dock-head .rt-tabs { margin: 0; border-bottom: 0; flex: 1 1 auto; }
   .rt-dock-btn { align-self: center; width: 1.9rem; height: 1.9rem; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--jek-ink-soft); font: 1.1rem/1 var(--jek-sans); cursor: pointer; }
   .rt-dock-btn:hover { background: var(--rt-chip); color: var(--jek-ink); }
+  /* the dock's icon buttons: every sweep played, paused or synced (in its head, on the Play tab, folded or not), a
+     study stopped, a row's clip and Remove */
+  .rt-ico { display: inline-flex; align-items: center; justify-content: center; }
+  .rt-ico svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .rt-ico svg .fill { fill: currentColor; stroke: none; }
+  .rt-swhead-acts { display: flex; gap: 0.1rem; align-self: center; padding-right: 0.4rem; margin-right: 0.2rem; border-right: 1px solid var(--jek-line); }
+  .rt-dock:not([data-tab="play"]) .rt-swhead-acts { display: none; }
+  /* a study or a render at work: what, how far, the time left, and Stop, under the head on every tab, folded too */
+  .rt-swbusy { display: flex; align-items: center; gap: 0.75rem; padding: 0.3rem 0.6rem 0.3rem 1rem; border-bottom: 1px solid var(--jek-line); background: var(--rt-chip); font-size: 0.85rem; flex: 0 0 auto; }
+  .rt-swbusy[hidden] { display: none; }
+  .rt-swbusy > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rt-swbusy > .rt-pbar { flex: 1 1 8rem; min-width: 4rem; }
+  .rt-swbusy > .rt-dock-btn { width: 1.6rem; height: 1.6rem; }
+  .rt-swbusy:not(.rt-stoppable) > .rt-dock-btn { display: none; }
+  /* the tab whose study is running: a dot beside its name */
+  .rt-dock-head .rt-tab.rt-working::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 0.35rem; vertical-align: 0.15em; border-radius: 50%; background: var(--jek-cyan, #4fc0d8); animation: rt-swdot 1s ease-in-out infinite alternate; }
+  @keyframes rt-swdot { from { opacity: 0.35; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .rt-dock-head .rt-tab.rt-working::after { animation: none; } }
+  /* a tab's Run kept in sight at the foot of its column, however far its settings go */
+  .rt-dock-two > div > .rt-actions { position: sticky; bottom: -0.8rem; z-index: 1; margin: 0.6rem 0 -0.8rem; padding: 0.45rem 0 0.8rem; background: var(--jek-panel); }
   .rt-dock-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   .rt-dock-body > .rt-hint { margin: 0.5rem 1rem 0; }
   /* each tab scrolls by itself; a tab of two columns scrolls each column by itself, so its results stay in view */
@@ -2258,6 +2278,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-dock-two > div > canvas:first-child { margin-top: 0.2rem; }
   .rt-dock-two:not([hidden]) { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.5fr); gap: 0 1.5rem; align-items: start; }
   .rt-dock-two .rt-actions { justify-content: flex-start; margin-top: 0.6rem; }
+  /* a scan's Set buttons beside Scan, in sight with it at the column's foot */
+  .rt-swset:not([hidden]) { display: contents; }
   @media (max-width: 900px) {
     .rt-dock-body > .rt-dock-two:not([hidden]) { display: block; overflow: auto; padding: 0 1rem 0.8rem; }
     .rt-dock-two > div { overflow: visible; padding: 0.6rem 0 0 !important; }
@@ -2281,8 +2303,6 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   #sweepsDock .rt-rows > .rt-f > select:hover, #sweepsDock .rt-rows > .rt-f > input:hover { border-color: var(--jek-line-2); }
   #sweepsDock .rt-rows > .rt-f > select:focus, #sweepsDock .rt-rows > .rt-f > input:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; }
   #sweepsDock .rt-rows > .rt-f > input:focus { text-align: left; }
-  .rt-dock .rt-rows > .rt-f > .rt-tabs { flex-wrap: wrap; border-bottom: 0; justify-content: flex-end; }
-  .rt-dock .rt-rows > .rt-f > .rt-tabs .rt-tab { padding-top: 0.15rem; padding-bottom: 0.25rem; font-size: 0.8125rem; }
   /* a study's plot fills the height its column has (redrawn as it changes: plotSize in ui/optimise.js) */
   .rt-dock-two > div:last-child { display: flex; flex-direction: column; }
   .rt-dock-two > div:last-child > * { flex: none; }
@@ -2299,7 +2319,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   /* the Sweeps dock's Play list and Tolerance's spreads */
   .rt-swtable { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
   .rt-swtable th { white-space: nowrap; text-align: right; font-size: 0.8125rem; font-weight: 700; color: var(--jek-ink); padding: 0.1rem 0.3rem 0.25rem; border-bottom: 1px solid var(--jek-line-2); }
-  .rt-swtable th:nth-child(2), .rt-swtable th:nth-child(7), .rt-swtable th:nth-child(10) { text-align: left; }
+  .rt-swtable th:nth-child(2), .rt-swtable th:nth-child(6), .rt-swtable th:nth-child(9) { text-align: left; }
   .rt-swtable td { padding: 0.1rem 0.2rem; vertical-align: middle; border-bottom: 1px solid var(--jek-line); height: 1.7rem; }
   .rt-swtable td:first-child { width: 1.8rem; padding-left: 0; }
   .rt-swtable td:first-child > * { width: 1.6rem; min-width: 0; height: 1.4rem; padding: 0; }
@@ -2316,7 +2336,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable .rt-swicon { width: 1.5rem; height: 1.5rem; padding: 0; margin-left: 0.1rem; font-size: 0.8rem; background: transparent; border-color: transparent; color: var(--jek-ink-soft); }
   #swPlayList { container-type: inline-size; }
   @container (max-width: 52rem) {
+    .rt-swtable th { padding: 0.1rem 0.2rem 0.25rem; }
     .rt-swtable td.rt-swslider { min-width: 3rem; }
+    .rt-swtable td.rt-swname { width: 100%; min-width: 7.5rem; white-space: normal; line-height: 1.2; }        /* on two lines, not cut */
     .rt-swtable td input[type=text]:not(:placeholder-shown) { min-width: max(2.2rem, calc(var(--ch, 0) * 1ch + 0.6rem + 4px)); }
   }
   .rt-swtable .rt-swicon:hover { border-color: var(--jek-line-2); color: var(--jek-ink); }
@@ -2332,9 +2354,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td select { height: 1.5rem; padding: 0 0.2rem; background: transparent; border: 1px solid transparent; border-radius: 2px; box-shadow: none; color: var(--jek-ink); font: 600 0.875rem var(--jek-sans); cursor: pointer; }
   .rt-swtable td select:hover, .rt-swtable td select:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; }
   .rt-tol-vars .rt-tolpm { width: 8rem; margin-left: 0.25rem; }
-  /* the longest waveform's name, and From–To standing in an empty Tolerance, in full */
+  /* the longest waveform's name, and what stands in an empty Steps (auto), in full */
   .rt-swtable td select { min-width: 5.2rem; }
-  .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(7ch + 0.6rem + 4px); }
+  .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(4ch + 0.6rem + 4px); }
   /* JEKion: what it adds to JEKray's style (which it shares, loaded before this) */
   .ion-simbar { position: absolute; left: 50%; bottom: 2.6rem; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 0.6rem; max-width: calc(100% - 2rem);
     padding: 0.35rem 0.8rem; font-size: 0.8125rem; color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-radius: 2px; pointer-events: none; white-space: nowrap; }

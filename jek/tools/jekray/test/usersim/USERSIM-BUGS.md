@@ -1990,7 +1990,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the body outline fix; then check the dimension line's offset.
 
 ## US-179: Removing a paused sweep's row leaves the swept value and takes away the way back
-- Status: open
+- Status: fixed on `qa-campaign` (on `main` until that is merged)
 - Kind: bug, medium (the bench is changed without a word)
 - Area: src/ui/sweeps-window.js:175
 - Found: visits E10E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2000,7 +2000,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: restore the sweep's start value before deleting it (Undo would then bring both back). See also "The fixes, met by people".
 
 ## US-180: A tolerance study, scan or goal "Measured with: Rays" gives Gaussian-beam figures
-- Status: open
+- Status: fixed on `qa-campaign` (on `main` until that is merged)
 - Kind: bug, medium
 - Area: src/ui/optimise.js:46-66 and :123 (the family "Rays" is the screen's statistics in whatever light model is on: engines/screen-stats.js gaussStats)
 - Found: visits E8E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2040,7 +2040,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: use the open-in-place rules (the 600 px block) up to 760 px too, and for coarse pointers up to 960 px.
 
 ## US-184: The Sweeps table is wider than its dock when a part panel is open
-- Status: open
+- Status: fixed on `qa-campaign` (on `main` until that is merged)
 - Kind: usability, low
 - Area: src/ui/sweeps-window.js (table) and style.css
 - Found: visits E10E, E12D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2050,7 +2050,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: narrow the Tolerance and Steps columns, or drop Tolerance from the Play tab below a width.
 
 ## US-185: The scan's Setting box cuts the name before the setting
-- Status: open
+- Status: fixed on `qa-campaign` (on `main` until that is merged)
 - Kind: usability, low
 - Area: src/ui (Scan tab form)
 - Found: visits E12D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2060,7 +2060,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a wider box, or the setting first.
 
 ## US-186: A scan draws its line across steps that read nothing
-- Status: open
+- Status: fixed on `qa-campaign` (on `main` until that is merged)
 - Kind: usability, low
 - Area: src/ui/optimise.js:493
 - Found: visits E12D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2150,7 +2150,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: reword.
 
 ## US-195: A sweep of a group's Spin starts at 0 to 1 degree
-- Status: open
+- Status: fixed on `qa-campaign` (on `main` until that is merged)
 - Kind: usability, low
 - Area: src/ui/sweeps.js:70-80 (spin is not in the spans; value 0 gives 0 to 1)
 - Found: visits E10E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker

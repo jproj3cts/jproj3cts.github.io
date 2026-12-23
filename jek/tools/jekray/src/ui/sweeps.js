@@ -8,7 +8,7 @@ import { H, W, requestRender, setDrawHeld } from './render.js';
 import { getPath, setParam } from '../state/params.js';
 import { MODS } from '../core/modulators.js';
 import { modDelta } from '../engines/mods.js';
-import { mcJob, scanJob, tick, updateSweepButtons } from './optimise.js';
+import { studyJob, tick, updateSweepButtons } from './optimise.js';
 import { pins, syncPanel, vs } from './panel.js';
 import { h } from './dom.js';
 import { cavJob } from './panel-cavity.js';
@@ -74,6 +74,7 @@ export function sweepDefault(path, v) {
   if (last === 'wavelength') { lo = Math.max(100, v - 150); hi = v + 150; }
   else if (last === 'R' && v === null) { lo = 100; hi = 1000; }
   else if (last === 'reflect') { lo = 0; hi = 100; }
+  else if (last === 'spin') { lo = 0; hi = 360; }      // (a group's turn about its pivot: once round)
   else if (spans[last] !== undefined) { lo = v - spans[last]; hi = v + spans[last]; }
   else if (!v) { lo = 0; hi = 1; }
   else { lo = v * 0.5; hi = v * 1.5; if (lo > hi) [lo, hi] = [hi, lo]; }
@@ -1107,8 +1108,7 @@ export function activityNow() {
       frac: (j.i + (j.part || 0) + (j.pool ? 1 : 0)) / j.n };
   }
   if (HOLD.on) { const A = scatAheadEta(), eta = leftText(holdLeft(null)); return { text: 'The sweep plays once its steps are worked out' + (eta ? ' (' + eta + ')' : ''), frac: A ? A.done / A.of : null }; }
-  if (scanJob) return { text: 'Scan: ' + scanJob.i + ' of ' + scanJob.n + ' steps', frac: scanJob.i / scanJob.n };
-  if (mcJob) return { text: 'Tolerance study: ' + mcJob.i + ' of ' + mcJob.n + ' trials', frac: mcJob.i / mcJob.n };
+  if (studyJob) return { text: studyText(studyJob), frac: studyJob.n ? studyJob.i / studyJob.n : null };
   const jobs = [];
   if (popState.job) jobs.push('the diffracted field on the bench');
   const J0 = [...popScreenState.jobs.values()], scr = J0.map(J => J.el.name);
@@ -1120,6 +1120,12 @@ export function activityNow() {
   if (!jobs.length) return null;
   const text = jobs.join(', ');
   return { text: 'Computing ' + text, frac: null };
+}
+/* a study at work said in words: what, how far, and the time left once it has run long enough to tell */
+export function studyText(j) {
+  const el = (performance.now() - j.t0) / 1000, left = j.i > 0 && j.i < j.n && el > 1 ? el * (j.n - j.i) / j.i : null;
+  const lt = left !== null ? leftText(left) : '';
+  return j.what + ': ' + j.i + ' of ' + j.n + (j.unit ? ' ' + j.unit : '') + (lt ? ' (' + lt + ')' : '');
 }
 /* two bars: what the bench is working out, and below it, apart, the particles' scattering (ui/scatter.js scatActivity:
    a sweep's steps solved ahead, or a solve on show), so a slow particle is seen to be at work beside the field */

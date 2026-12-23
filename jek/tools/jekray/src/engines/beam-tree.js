@@ -67,12 +67,15 @@ const keySorted = (k, v) => { if (!v || typeof v !== 'object' || Array.isArray(v
 // turn and looks for a field that moves while this stays)
 // asked for several times a frame: the beams part once per trace
 let popKeyMemo = { beams: null, cfg: '', key: '' };
-export function popKeyOf(beams, srcs) {
+export function popKeyOf(beams, srcs, all = beams) {
   const ids = new Set(srcs.map(e => e.id));
   const cfg = accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.popModel, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)])) + JSON.stringify(project.cavityLock || {});
   if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg) return popKeyMemo.key;
-  const key = '[' + cfg + ',' + JSON.stringify(beams.filter(b => ids.has(b.src)).map(b =>
-    [b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3, b.par, b.fo, !!b.fan, b.cutQ, b.gpl, b.ng]), keySorted) + ']';
+  // (a beam's parent by its place among these beams, not the whole trace's (all, of which beams may be a part): the same
+  // light keeps its key when other sources' beams come before it)
+  const mine = beams.filter(b => ids.has(b.src)), at = new Map(mine.map((b, i) => [b, i]));
+  const key = '[' + cfg + ',' + JSON.stringify(mine.map(b =>
+    [b.parent >= 0 && all[b.parent] ? (at.has(all[b.parent]) ? at.get(all[b.parent]) : -2) : b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3, b.par, b.fo, !!b.fan, b.cutQ, b.gpl, b.ng]), keySorted) + ']';
   popKeyMemo = { beams, cfg, key };
   return key;
 }

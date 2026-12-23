@@ -43,7 +43,7 @@ import { cavPolProbes, cavPolStep, cavSolved, findCavities, laserSources, laserS
 import { erfA } from './fibre-face.js';
 import { jonesOf, jonesRoll, rollJones } from './polarisation.js';
 import { diffCache } from './diffraction.js';
-import { statsCache } from './pd-cavity.js';
+import { faceFieldGen, statsCache } from './pd-cavity.js';
 import { binCache } from './screen-stats.js';
 import { cabs2, cmul } from '../core/numeric.js';
 import { coatOpaque, mirrorCoatAmps, mirrorCoated } from '../core/mirror-coat.js';
@@ -639,7 +639,11 @@ export const rfNotes = new Set();
 // (the bench's light model among it: in Rays a Gaussian source sends rays and no beam, in the others a beam and no rays)
 // (a sweep's particles' scattered light held while it is worked out for every step: a trace without it, kept apart)
 const heldMark = () => (hooks.scatHeld() ? 'H|' : '');
-export const traceKeyNow = () => loadGen + '|' + MODS.rev + '|' + scatRevNow() + '|' + heldMark() + traceKeyRest();
+/* (faceMark: with the diffracted field, the light at a fibre tip comes from the field worker after the trace that wanted it
+   (pd-cavity.js faceFieldResult): when it comes the bench is traced again, so the light it couples into the fibre goes
+   round the network and out of the tips it reaches, as the worker's own trace, which works it out on the spot, has it) */
+const faceMark = () => (lightMode() === 'field' && faceFieldGen ? 'f' + faceFieldGen + '|' : '');
+export const traceKeyNow = () => loadGen + '|' + MODS.rev + '|' + scatRevNow() + '|' + heldMark() + faceMark() + traceKeyRest();
 /* the bench's key without the particles' answers' count: what a kept trace is filed under (traceStore), whose particles'
    answers are looked up again when it is taken */
 const traceKeyBase = () => loadGen + '|' + MODS.rev + '|' + heldMark() + traceKeyRest();

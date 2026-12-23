@@ -629,6 +629,9 @@ export function tipSources(net) {
   for (const [tipId, byG] of net.tips) {
     const tip = getEl(tipId);
     if (!tip) continue;
+    // (numbered tip by tip: a tip's launches keep their ids whether or not another tip sends light out too, so what they
+    // light keeps its key: the light round a loop out of a second tip once the first's has come back)
+    let nTip = 0;
     for (const [K, ws] of tipLaunches(net, byG)) {
       const Lc = K.root.coh > 0 ? K.root.coh : Infinity;
       const sorted = ws.slice().sort((a, b) => (a.fo || 0) - (b.fo || 0) || a.dl - b.dl);
@@ -652,7 +655,7 @@ export function tipSources(net) {
         const P = pw(c);
         if (!(P > 1e-12)) return;
         const nm = K.nm, v = {
-          type: 'source', virtual: true, id: tipId + '~' + out.length, name: tip.name, bench: tip.bench,
+          type: 'source', virtual: true, id: tipId + '~' + nTip++, name: tip.name, bench: tip.bench,
           x: tip.x, y: tip.y, ...(tip.z !== undefined ? { z: tip.z } : {}), ...(tip.tip ? { tip: tip.tip } : {}), ...(tip.roll ? { roll: tip.roll } : {}), angle: tip.angle, wavelength: nm, lines: [], colourAuto: true, colour: wavelengthColour(nm),
           // single mode: the fibre's mode; multimode: a filled core, waist the core's radius
           // and M^2 = pi a NA / lambda so it leaves at the NA (partly coherent across itself)

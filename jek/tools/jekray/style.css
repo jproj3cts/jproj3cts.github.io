@@ -2276,7 +2276,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td.rt-swname b { font-weight: 600; color: var(--jek-ink); margin-right: 0.35rem; }
   .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8125rem; }
   .rt-swtable td.rt-swslider { min-width: 4.5rem; }
-  .rt-swtable td.rt-swslider input { width: 100%; min-width: 0; height: 1rem; margin: 0; accent-color: var(--jek-cyan); }
+  .rt-swtable .rt-swat { display: block; font-size: 0.75rem; line-height: 0.85rem; text-align: center; white-space: nowrap; color: var(--jek-ink-soft); }      /* over the slider: the row has no width to spare */
+  .rt-swtable td.rt-swslider input { display: block; width: 100%; min-width: 0; height: 0.8rem; margin: 0; accent-color: var(--jek-cyan); }
   /* (kept in view at the right where long values make the table wider than the dock) */
   .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; text-align: right; position: sticky; right: -0.7rem; background: var(--jek-panel); }
   .rt-swtable .rt-swicon { width: 1.5rem; height: 1.5rem; padding: 0; margin-left: 0.1rem; font-size: 0.8rem; background: transparent; border-color: transparent; color: var(--jek-ink-soft); }

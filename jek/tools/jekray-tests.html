@@ -3808,6 +3808,23 @@ const TESTS = [
 
   { group: 'The Sweeps dock' },
   {
+    name: 'A sweep\u2019s row says where its setting stands, over its slider, and follows the slider and the play',
+    why: 'the value was only in the part\u2019s own panel (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'screen', name: 'S', x: 0, y: 1.5, angle: 0, length: 6, sweeps: { y: { min: 0, max: 10, freq: 0.2 } } }] });
+      J.select(null); D.getElementById('btnSweepsWin').click(); await wait(150);
+      const q = c => D.querySelector('#swPlayList ' + c), at = () => q('.rt-swat').textContent, was = at(), r = q('.rt-swslider input');
+      r.value = '750'; r.dispatchEvent(new W.Event('input', { bubbles: true })); r.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(150);
+      const slid = at(), y = J.byName('S').y;
+      D.getElementById('sweepsClose').click();
+      const ok = was === '1.5' && slid === '7.5' && Math.abs(y - 7.5) < 1e-9;
+      if (!ok) console.log('at', was, slid, y);
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Sweeps \u203a All sweeps\u2026 docks under the bench (which gives up its height) and lists every swept setting under Play, Scan, Optimise and Tolerance; with nothing swept it says to press \u223f',
     why: 'one window for every way of varying a setting, on the one list the \u223f buttons make',
     want: 1, tol: 0, unit: ' (1 = as described)',

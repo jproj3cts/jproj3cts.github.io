@@ -16,8 +16,8 @@ How to keep it:
 ## In progress
 
 - **Second QA campaign: JEKray's speed and use on an older laptop** (owner, 23 Dec 2026). Branch `qa-campaign-2`; reset point
-  `pre-qa-campaign-2` (never push to it, merge into it or delete it). Preparing: testers who can notice lag, a measuring
-  script, the tasks. Decided by the owner: JEKray only; the target is a student laptop about six years old (reference: a
+  `pre-qa-campaign-2` (never push to it, merge into it or delete it). The visits are being made; plan, targets and
+  tasks in `jek/tools/jekray/test/usersim/SYLLABUS-2.md`. Decided by the owner: JEKray only; the target is a student laptop about six years old (reference: a
   ThinkPad T14 Gen 1, i5-10310U, Intel UHD), in a 1366 × 768 window; full detail always, so no fix may thin rays, coarsen the
   field or simplify 3D to gain speed, and readings stay as they were; when the light cannot keep up with a drag the part
   follows the mouse and the light catches up. The coarse preview of a slow field sweep stays.

@@ -42,7 +42,7 @@ import {
 , otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
-import { snapVal } from './pointer.js';
+import { snapMove, snapStep, snapVal } from './pointer.js';
 import { MOVES, SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepsGiveWay, sweepJob, sweepVol } from './sweeps.js';
 import { qW } from '../engines/fibre-face.js';
 import { stepClaim, stepDelete, stepDropLayer, stepKeep, stepMaps, stepNow, stepOnDrop, stepRunEntries, stepStore, stepTouch } from '../engines/sweep-store.js';
@@ -3996,7 +3996,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         const p = plane(e, z3(drag.el));
         if (!p) return;
         // the grabbed part snaps, as on the bench; the rest keep their places against it
-        const nx = snapVal(drag.x0 + p[0] - drag.p0[0], e), ny = snapVal(drag.y0 + p[1] - drag.p0[1], e), mx = nx - drag.x0, my = ny - drag.y0;
+        const nx = snapMove(drag.x0, p[0] - drag.p0[0], e), ny = snapMove(drag.y0, p[1] - drag.p0[1], e), mx = nx - drag.x0, my = ny - drag.y0;
         drag.group.forEach((g, i) => { g.x = drag.starts[i][0] + mx; g.y = drag.starts[i][1] + my; });
         syncPanel(); requestRender();
         return;
@@ -4025,14 +4025,14 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           if (!dragBody(drag)) { drag = null; return; }
           checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, [drag.mode === 'lift' ? 'z' : drag.key]);
         }
-        // how far along the arrow's picture the pointer has gone, in mm; snapped as on the bench (one part: where it
-        // lands; several: how far they go)
+        // how far along the arrow's picture the pointer has gone, in mm; snapped as on the bench (how far they go, so
+        // a part off the grid never goes against the drag)
         const mm = ((e.clientX - drag.x) * drag.vx + (e.clientY - drag.y) * drag.vy) / drag.L2 * 10;
         let d;
         if (drag.mode === 'lift') {
-          const st = e.shiftKey ? 0.1 : project.snap || 0.5;
-          d = (drag.el ? clamp(Math.round((drag.v0 + mm) / st) * st, 0, 2000) : Math.round(mm / st) * st) - drag.v0;
-        } else d = (drag.el ? snapVal(drag.v0 + mm, e) : snapVal(mm, e)) - drag.v0;
+          const st = e.shiftKey ? 0.1 : snapStep() || 0.5;
+          d = (drag.el ? clamp(+(drag.v0 + Math.round(mm / st) * st).toFixed(9), 0, 2000) : +(Math.round(mm / st) * st).toFixed(9)) - drag.v0;
+        } else d = snapMove(drag.v0, mm, e) - drag.v0;
         const k = drag.mode === 'lift' ? 2 : drag.key === 'x' ? 0 : 1;
         drag.body.forEach((g, i) => { const s = drag.starts[i]; if (k === 2) setZ(g, s.p[2] + d); else g[drag.key] = +(s.p[k] + d).toFixed(6); });
         syncPanel(); requestRender();
@@ -4334,6 +4334,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     // a recording's frame (io/video.js): the view's size on the page, and the view drawn now at k pixels to the page's
     // one, without the view cube, copied into c (cw × ch) before anything else is drawn on the canvas
     size: () => (R && active() ? [R.w, R.h] : null),
+    // how big a millimetre is on the screen at what the view turns about (the snap's step: ui/pointer.js)
+    pxPerMm: () => (R ? R.h / (2 * Math.tan(R.camera.fov / 2 * Math.PI / 180) * Math.max(1e-6, R.camera.position.distanceTo(R.target))) : 1),
     snap(c, cw, ch, k) {
       if (!R || !active()) return false;
       sync();

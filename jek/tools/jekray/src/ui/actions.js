@@ -14,7 +14,7 @@ import {
   selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalf
 } from './render.js';
 import { arrowAt, editText, flipEls, groupEls, groupOf, holdName, labelAt, noteAt, partsLocked, penEnded, restack, ungroupEls } from './drawings.js';
-import { RIGHT, drag, hitTest, setDrag, snapVal } from './pointer.js';
+import { RIGHT, drag, hitTest, setDrag, snapStep, snapVal } from './pointer.js';
 import { portWorld, portsOf } from '../engines/fibre.js';
 import { V3D } from './view3d.js';
 import { stopSweepsFor, updateSweepButtons } from './optimise.js';
@@ -134,7 +134,7 @@ function standClear(el) {
   const { mL, mR, mT, mB } = stageClear();
   const seen = (dx, dy) => sx(own.x0 + dx) > mL && sx(own.x1 + dx) < W - mR && sy(own.y1 + dy) > mT && sy(own.y0 + dy) < H - mB;
   // (steps of an eighth of the part, at least the snap's, sixteen each way; the nearest first)
-  const st = Math.max(project.snap || 0, own.x1 - own.x0, own.y1 - own.y0) / 8;
+  const st = Math.max(snapStep(), own.x1 - own.x0, own.y1 - own.y0) / 8;
   const find = (step, ok) => {
     const at = [];
     for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) at.push([i * step, j * step]);

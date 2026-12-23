@@ -36,6 +36,7 @@ import { fwPump, midDrag } from '../page/workers.js';
 import { asmOf } from '../core/assembly.js';
 import { MOVES, sweepsGiveWay } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
+import { V3D } from './view3d.js';
 
 /* ==========================================================================
    Hit testing and pointer interaction
@@ -85,16 +86,18 @@ export const RIGHT = { on: false, moved: false, menu: null, panned: 0 };
    beam's line, once within a few pixels of it; a faint line shows what it has lined up with. Shift (no snapping)
    turns them off. guides: what render draws, as lines on the bench (mm), while the drag lasts */
 export let guides = null;
-function alignDrag(el, nx, ny, skip, e) {
+function alignDrag(el, nx, ny, skip, e, dX, dY) {
   guides = null;
   if (e && e.shiftKey) return [nx, ny];
-  const tol = 6 / V().scale;
+  const tol = 6 / V().scale, still = 3 / V().scale;
+  // (never back against the drag: a hand going straight up is off by a pixel or two across, which is no drag)
+  const back = (d, to) => Math.abs(d) > still && to * d < 0 && Math.abs(to) > 1e-9;
   let gx = null, gy = null, bx = tol, by = tol;
   for (const o of project.elements) {
     if (skip.has(o.id) || !onTab(o) || o.type === 'draw') continue;
     const ax = Math.abs(o.x - nx), ay = Math.abs(o.y - ny);
-    if (ax < bx) { bx = ax; gx = o; }
-    if (ay < by) { by = ay; gy = o; }
+    if (ax < bx && !back(dX, o.x - drag.x0)) { bx = ax; gx = o; }
+    if (ay < by && !back(dY, o.y - drag.y0)) { by = ay; gy = o; }
   }
   const G = [];
   if (gx) { nx = gx.x; G.push([nx, Math.min(ny, gx.y) - 15, nx, Math.max(ny, gx.y) + 15]); }
@@ -108,25 +111,39 @@ function alignDrag(el, nx, ny, skip, e) {
       const t = (nx - b.x0) * b.dx + (ny - b.y0) * b.dy;
       if (t < 0 || t > b.len) continue;
       const d = Math.abs((nx - b.x0) * b.dy - (ny - b.y0) * b.dx);
-      if (d < bd) { bd = d; best = { b, t }; }
+      if (d < bd && !back(Math.hypot(dX, dY), ((b.x0 + b.dx * t - drag.x0) * dX + (b.y0 + b.dy * t - drag.y0) * dY) / (Math.hypot(dX, dY) || 1))) { bd = d; best = { b, t }; }
     }
     if (best) { const { b, t } = best; nx = b.x0 + b.dx * t; ny = b.y0 + b.dy * t; G.push([b.x0, b.y0, b.x0 + b.dx * Math.min(b.len, t + 40), b.y0 + b.dy * Math.min(b.len, t + 40)]); }
   }
   if (G.length) guides = G;
   return [nx, ny];
 }
-/* while a part is dragged and the step it keeps to can be felt (5 px on the screen or more), the bench says the step and
+/* while a part is dragged and the step it keeps to can be felt (3 px on the screen or more), the bench says the step and
    what frees it; the Draw palette's own hint has that line the rest of the time */
 function dragHint(e) {
-  const n = document.getElementById('drawHint'), st = project.snap;
-  if (!e || !st || st * V().scale < 5) { drawToolsShown(); return; }
-  n.textContent = e.shiftKey ? 'Moving freely' : 'Moves in ' + st + ' mm steps' + (e.pointerType === 'touch' ? '' : ' \u00b7 hold Shift to move freely');
+  const n = document.getElementById('drawHint'), st = snapStep();
+  if (!e || !st || st * V().scale < 3) { drawToolsShown(); return; }
+  n.textContent = e.shiftKey ? 'Moving freely' : 'Moves in ' + st + ' mm steps' + (project.snap === 1 && st > 0.01 ? ', finer as you zoom in' : '') + (e.pointerType === 'touch' ? '' : ' \u00b7 hold Shift to move freely');
   n.hidden = false;
 }
+/* the step parts are moved and put down by, mm (0: none). A bench's 1 mm (the usual) gets finer as the view does: 0.1 mm
+   where a millimetre is 30 px or more on the screen, 0.01 mm where it is 300; any other step chosen in Bench settings stays */
+export function snapStep() {
+  if (project.snap !== 1) return project.snap;
+  const px = V3D.active() ? V3D.pxPerMm() : V().scale;
+  return px >= 300 ? 0.01 : px >= 30 ? 0.1 : 1;
+}
+const tidyMm = v => +v.toFixed(9);
 export function snapVal(v, e) {
-  const st = project.snap;
+  const st = snapStep();
   if (!st || (e && e.shiftKey)) return +v.toFixed(4);
-  return Math.round(v / st) * st;
+  return tidyMm(Math.round(v / st) * st);
+}
+/* where a part dragged by d from v0 stands: the distance is in steps, not the place, so one off the grid never goes
+   against the drag */
+export function snapMove(v0, d, e) {
+  const st = snapStep();
+  return !st || (e && e.shiftKey) ? +(v0 + d).toFixed(4) : tidyMm(v0 + Math.round(d / st) * st);
 }
 
 function endPointer(e) {
@@ -436,8 +453,9 @@ export function wirePointer() {
         checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide);
       }
       dragHint(e);
+      const dX = wx(px) - drag.ox - drag.x0, dY = wy(py) - drag.oy - drag.y0;
       // the grabbed element snaps; the rest keep their places against it
-      const [nx, ny] = alignDrag(drag.el, snapVal(wx(px) - drag.ox, e), snapVal(wy(py) - drag.oy, e), new Set(drag.group.map(g => g.id)), e), dx = nx - drag.x0, dy = ny - drag.y0;
+      const [nx, ny] = alignDrag(drag.el, snapMove(drag.x0, dX, e), snapMove(drag.y0, dY, e), new Set(drag.group.map(g => g.id)), e, dX, dY), dx = nx - drag.x0, dy = ny - drag.y0;
       drag.group.forEach((g, i) => { g.x = drag.starts[i][0] + dx; g.y = drag.starts[i][1] + dy; });
       for (const [n, x0, y0, t] of drag.nodes) { const k = t === undefined ? 1 : t; n.x = x0 + k * dx; n.y = y0 + k * dy; }
       syncPanel(); requestRender();
@@ -531,7 +549,7 @@ export function wirePointer() {
         e.preventDefault(); panKeys.add(e.key);
         return panView(mv[0] * PAN_STEP_PX, mv[1] * PAN_STEP_PX);
       }
-      const step = e.shiftKey ? 10 : (project.snap || 0.1), dx = mv[0] * step, dy = mv[1] * step, along = dx ? ['x'] : ['y'];
+      const step = e.shiftKey ? 10 : (snapStep() || 0.1), dx = mv[0] * step, dy = mv[1] * step, along = dx ? ['x'] : ['y'];
       if (group.length > 1) { e.preventDefault(); checkpoint(); sweepsGiveWay(group, along); moveEls(group, dx, dy); changed(false); return; }
       const el = selected();
       if (!el) return;

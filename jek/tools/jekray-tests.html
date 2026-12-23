@@ -6644,9 +6644,9 @@ const TESTS = [
         P('pointerdown', 0, 1); P('pointermove', 20, 1); const said = n.hidden ? '' : n.textContent; P('pointerup', 20, 0);
         return said + (n.hidden ? '' : '!');
       };
-      const got = [await drag(1, 40), await drag(1, 40, true), await drag(1, 2), await drag(0, 40)].join('|');
-      if (got !== 'Moves in 1 mm steps \u00b7 hold Shift to move freely|Moving freely||') console.log('hint', got);
-      return got === 'Moves in 1 mm steps \u00b7 hold Shift to move freely|Moving freely||' ? 1 : 0;
+      const got = [await drag(1, 20), await drag(1, 40), await drag(1, 400), await drag(5, 40), await drag(1, 40, true), await drag(1, 2), await drag(0, 40)].join('|'), free = ' \u00b7 hold Shift to move freely', want = ['Moves in 1 mm steps, finer as you zoom in' + free, 'Moves in 0.1 mm steps, finer as you zoom in' + free, 'Moves in 0.01 mm steps' + free, 'Moves in 5 mm steps' + free, 'Moving freely', '', ''].join('|');
+      if (got !== want) console.log('hint', got);
+      return got === want ? 1 : 0;
     },
   },
   {
@@ -19706,6 +19706,27 @@ const TESTS = [
       } finally { J.sweepPause(); if (kept === null) W.localStorage.removeItem('jek-raytracer-scripts'); else W.localStorage.setItem('jek-raytracer-scripts', kept); }
       if (out.some(x => !x)) console.warn('names', JSON.stringify(out), names());
       return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'A part dragged moves in steps that follow the zoom and never against the drag, and still lines up with the others',
+    why: 'a screen at Y 26.2, dragged up 0.27 mm at 150 px a mm, went down to 26 and stayed (US-112): it goes up 0.3 mm. At 6 px a mm it moves in whole millimetres from where it was, at 400 in hundredths; within a few pixels of another part’s middle it takes that, unless that is back against the drag',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), bad = [];
+      const drag = (at, scale, dx, dy, more) => {
+        J.load({ format: 'jekray', version: 1, snap: 1, view: { cx: at[0], cy: at[1], scale }, elements: [{ type: 'screen', name: 'S', x: at[0], y: at[1], angle: 0, length: 6 }, ...(more || [])] }); J.render && J.render();
+        const p = J.elScreen('S'), r = cv.getBoundingClientRect(), P = (t, x, y, b) => cv.dispatchEvent(new W.PointerEvent(t, { clientX: r.left + p[0] + x, clientY: r.top + p[1] + y, pointerId: 12, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse' }));
+        P('pointerdown', 0, 0, 1); P('pointermove', dx / 2, dy / 2, 1); P('pointermove', dx, dy, 1); P('pointerup', dx, dy, 0);
+        const e = J.byName('S'); return e.x + ' ' + e.y;
+      };
+      const is = (what, got, want) => { if (got !== want) bad.push(what + ': ' + got + ', not ' + want); };
+      is('up at 150', drag([25, 26.2], 150, 0, -40), '25 26.5'); is('at 6', drag([25, 26.2], 6, 0, -18), '25 29.2'); is('at 400', drag([25, 26.2], 400, 12, 0), '25.03 26.2');
+      const o = (x, y) => [{ type: 'screen', name: 'O', x, y, angle: 0, length: 6 }];
+      is('lines up', drag([0, 0.3], 6, 0, -58, o(-20, 10)), '0 10'); is('not back', drag([0, 10.5], 6, 0, -12, o(-20, 10)), '0 12.5');
+      is('not back, near', drag([0, 10.3], 6, 0, -4, o(-20, 10)), '0 11.3');
+      if (bad.length) console.warn('snap ' + bad.join('; '));
+      return bad.length ? 0 : 1;
     },
   },
   { group: 'Smoothness' },

@@ -112,6 +112,24 @@ test('a system\'s focal length has the closed form\'s sign: a relay, a folded on
 });
 
 const firstOf = (S, ...els) => { const { T } = open('rays', [S, ...els]); return T.systems[E.ST.project.tab]; };
+test('off a lens\'s middle the back focal distance is where the light round the beam\'s middle ray meets it, the same either side', () => {
+  // SP-32: 44.607 and 44.577 mm at +8 and -8 mm. The place, in the plane of the bench, is Coddington's: at each face
+  // n' cos^2 I' / t' = n cos^2 I / t + (n' cos I' - n cos I) / R along the middle ray, bent here by Snell's law alone
+  const R = 51.5, T = 3.6, L2 = 0.633 ** 2, n = Math.sqrt(1 + 1.03961212 * L2 / (L2 - 0.00600069867) + 0.231792344 * L2 / (L2 - 0.0200179144) + 1.01046945 * L2 / (L2 - 103.560653));
+  const back = h => {
+    const s1 = Math.asin(h / R), r1 = Math.asin(Math.sin(s1) / n), u = r1 - s1, x1 = R - Math.sqrt(R * R - h * h);    // u: its slope in the glass
+    const t1 = n * Math.cos(r1) ** 2 / ((n * Math.cos(r1) - Math.cos(s1)) / R);
+    // the second face, centre at T - R: along the ray from (x1, h) to it
+    const c = T - R, bx = x1 - c, b = bx * Math.cos(u) + h * Math.sin(u), D = -b + Math.sqrt(b * b - bx * bx - h * h + R * R), y2 = h + D * Math.sin(u);
+    const i2 = u - Math.asin(y2 / R), r2 = Math.asin(n * Math.sin(i2)), g = (Math.cos(r2) - n * Math.cos(i2)) / -R;
+    return Math.cos(r2) ** 2 / (n * Math.cos(i2) ** 2 / (t1 - D) + g);
+  };
+  const lens = y => ({ type: 'lens', id: 'L', name: 'L', x: 0, y, angle: 0, diameter: 25.4, surfaces: [{ R }, { R: -R }], gaps: [T], materials: [{ glass: 'N-BK7' }] });
+  for (const y of [0, 1, 3, 5, 8]) {
+    const [a, b] = [y, -y].map(v => firstOf(laser({ x: -60, wavelength: 633, width: 1, w0: 1, pattern: 'line', rays: 3 }), lens(v)).bfd);
+    near(a, back(y), 1e-7, 'at ' + y); near(b, a, 1e-9, 'at -' + y);
+  }
+});
 test('light on the edge of a prism has no focal length: the flat faces it leaves by only part it', () => {
   // (US-308: −34.64 µm, f/0.00866; ±0.1 mm of light either side of the edge)
   const S = laser({ x: -75, width: 4, pattern: 'line', rays: 3 }), prism = y => ({ type: 'prism', id: 'P', name: 'P', shape: 'equilateral', x: 0, y, angle: 0, size: 20, material: { glass: 'N-BK7' } });

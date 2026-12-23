@@ -1003,3 +1003,43 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: as RB-68 with holders on (each optic's Holder section), then read `J.diffraction('Output port')` on both
   builds.
 - Reel's handling: recorded on the earlier build; numbers on screen are from that build.
+
+## RB-70: A broadband source's fringes ignore the path difference across the screen (tilted beams)
+- Status: reported (23 Dec 2026).
+- Area: coherence in the diffracted field (`cmode` "broad" / "line" on screens and face maps; `engines/field2d.js`,
+  `engines/diffraction.js`).
+- Found: 23 Dec 2026, the Michelson build reel's white-light beat (jek-insta vid/wlprobe.cjs, vid/wlcheck.py).
+- What happens: Michelson, Laser cmode "broad", centre 560 nm, bw 150 nm (the app gives coh 2.09 µm), Moving mirror tilted
+  0.02°, arms equal. The Output port's map shows full-contrast fringes across the whole 8 mm spot, identical to the
+  560 nm single-frequency map. The tilt changes the path difference by about ±2.8 µm across the spot, more than the
+  coherence length, so the outer fringes should wash out. Summing the app's own single-wavelength maps (400–700 nm,
+  10 nm steps, Gaussian weights) differs from its broad map by up to 21 % at equal arms, 27 % at +0.5 µm and 41 % at
+  +1 µm. With the mirror square (path difference uniform across the screen) the two agree to within 5.6 %. The
+  coherence factor seems to be taken once per pair of beams (from the on-axis path difference), not point by point.
+- Expected: the broad map equal to the spectrum-weighted sum of single-wavelength maps, so tilted white-light fringes
+  are confined to a few fringes around the zero-path line.
+- Reproduce: Examples › Michelson; Moving mirror 180.02; Laser cmode broad, wavelength 560, bw 150; read the Output
+  port's map (or `J.diffraction`); compare with the weighted sum of cmode single maps at 400…700 nm.
+- Reel's handling: not worked round. The white-light beat waits on the user's call (square mirror, where the app is
+  exact, or drop it).
+
+## RB-71: Two holders can be placed overlapping with no warning
+- Status: reported (23 Dec 2026).
+- Area: stock holders (STL bodies), placement checks.
+- Found: 23 Dec 2026, same reel.
+- What happens: in the Michelson with every optic in its stock holder and the Laser at x −60, the Laser's V-clamp, post
+  and post holder overlap the Input port's plate holder and clamp screw (mesh bounding boxes from `J.view3d.meshAt` and
+  `partSize`: four overlapping pairs). The app draws them through each other and says nothing.
+- Expected: a note or warning when two parts' solid bodies intersect, naming them.
+- Reproduce: Examples › Michelson; holders on for the Laser and the Input port; Laser at x −60; look in 3D.
+- Reel's handling: the Laser moved to x −90 (7 mm clear).
+
+## RB-72: With the mirror square, the screen's 3D face map spreads over the screen's frame
+- Status: reported (23 Dec 2026).
+- Area: 3D view, screen face maps (`ui/view3d.js`).
+- Found: 23 Dec 2026, same reel.
+- What happens: in the Michelson with the Moving mirror at 180.00 (one fringe fills the screen), the Output port's face
+  map paints over its orange frame as well as the face.
+- Expected: the map drawn only on the screen's face, inside the frame.
+- Reproduce: Examples › Michelson; Output port › Face map on; Moving mirror 180.00; look at the Output port in 3D.
+- Reel's handling: shown as the app draws it.

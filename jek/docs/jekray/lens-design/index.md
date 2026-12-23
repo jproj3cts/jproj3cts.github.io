@@ -132,6 +132,8 @@ One row a surface, from the object to the image:
 | Clear radius | a lens surface's own (set larger than its lens, the lens grows); the stop's is set by the aperture |
 | Conic | the conic constant k |
 
+A glass so thin that its two faces cross before the rim is named under the table, with the thickness its edge would come to. The design is still traced as typed.
+
 Beside each radius, thickness and conic:
 
 - **V** marks a variable for the optimiser. A glass's V makes it a model glass.

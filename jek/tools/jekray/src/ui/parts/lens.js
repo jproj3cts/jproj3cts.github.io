@@ -27,6 +27,11 @@ import { deg } from '../../core/maths.js';
 
 /* Lens on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/lens.js */
 
+/* faces that cross before the rim, the glass between them thinner than nothing: said in the panel and beside the designer's table; '' for none */
+export function crossSays(el) {
+  const x = facesCross(el, elementSurfaces(el));
+  return x ? 'Faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' cross before its rim (its edge would be ' + (+x[1].toPrecision(3)) + ' mm thick): make it thicker, or smaller across.' : '';
+}
 /* a stack's face across, [x, y] in the part's frame: sampled over its width, with a point either side of each member's edge */
 function stackPoints(st, n, reverse) {
   const ys = []; for (let i = 0; i <= n; i++) ys.push(st.semi * (2 * i / n - 1));
@@ -238,9 +243,7 @@ function lensDiagram(el, rIn) {
     const xd = W - 12; g.beginPath(); g.moveTo(xd, Y(a)); g.lineTo(xd, Y(-a)); g.stroke();
     for (const yy of [Y(a), Y(-a)]) { g.beginPath(); g.moveTo(xd - 3, yy); g.lineTo(xd + 3, yy); g.stroke(); }
     g.save(); g.translate(xd - 7, cy); g.rotate(-Math.PI / 2); g.fillText('\u00d8 ' + (+(2 * a).toPrecision(4)), 0, 0); g.restore();
-    // faces that cross before the rim: the glass between them thinner than nothing
-    const x = facesCross(el, elementSurfaces(el));
-    const cross = x ? 'Faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' cross before its rim (its edge would be ' + (+x[1].toPrecision(3)) + ' mm thick): make it thicker, or smaller across.' : '';
+    const cross = crossSays(el);
     warn.textContent = cross; warn.hidden = !cross;
   };
   bindSync(cv, () => requestAnimationFrame(draw));

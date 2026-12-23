@@ -20356,6 +20356,23 @@ const TESTS = [
       J.closeLensDesign(); return ok ? 1 : 0;
     },
   },
+  {
+    name: 'The Optics designer says beside its element table that a glass is thinner than its edge allows, in the bench’s own words, and no more once it is not',
+    why: 'a new doublet’s first glass (surface 2, the stop is 1) set 0.5 mm thick: under the table, the doublet’s name and the sentence its panel on the bench gives (nothing in the designer said it, and the design traced on). Set 9 mm thick, it goes. 1 when both hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), wait = () => new Promise(r => setTimeout(r, 60)), says = () => [...d.querySelectorAll('#lensWs .rt-ldata .rt-lnote')].map(e => e.textContent).filter(t => /cross before its rim/.test(t));
+      J.load({ format: 'jekray', version: 1, elements: [] }); J.newLensDesign(); await wait();
+      d.querySelector('#lensWs [data-start="doublet"]').click(); await wait();
+      const label = 'Thickness of surface 2', before = says().length;
+      wsSet(label, 0.5); await wait(); const thin = says();
+      wsSet(label, 9); await wait(); const thick = says();
+      J.closeLensDesign();
+      const ok = !before && thin.length === 1 && /: faces 1 and 2 cross before its rim \(its edge would be -[\d.]+ mm thick\): make it thicker, or smaller across\.$/.test(thin[0]) && !thick.length;
+      if (!ok) console.log('designer edge', JSON.stringify({ label, before, thin, thick }));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

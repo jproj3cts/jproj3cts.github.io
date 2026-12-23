@@ -926,6 +926,7 @@
 
   .rt-ltake { margin-top: 0.9rem; white-space: normal; text-align: center; border-color: var(--jek-cyan); color: var(--jek-cyan-dark, #007790); font-weight: 600; min-height: 2.5rem; }
   .rt-lnote { margin-top: 0.6rem; padding: 0.55rem 0.7rem; border-radius: 4px; background: var(--jek-well); font-size: 0.82rem; line-height: 1.45; color: var(--jek-ink-soft); }
+  .rt-lnote.bad { background: var(--rt-bad-bg); color: var(--jek-ink); }
   .rt-lnote.good { background: var(--rt-good-bg); color: var(--rt-good-ink); }
   .rt-llayout { background: #1e2227; border-color: #1e2227; padding: 0.6rem; }
   .rt-lltop { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; color: #c9cfd6; font-size: 0.8rem; margin: 0 0.2rem 0.4rem; }

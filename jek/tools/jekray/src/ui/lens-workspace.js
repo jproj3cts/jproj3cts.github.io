@@ -26,6 +26,7 @@ import {
   trackOf
 } from '../engines/lens-design.js';
 import { helpLine, stopButton, throttle } from './panel.js';
+import { crossSays } from './parts/lens.js';
 import { h } from '../../../shared/ui/dom.js';
 import { FF_KEYS, ffLabel } from '../core/freeform.js';
 import { DP_KEYS, DP_N, dpLabel } from '../core/diffractive.js';
@@ -745,6 +746,8 @@ function dataCard(asm, P) {
   tb.append(h('tr', { class: 'obj' }, h('td', { class: 'n' }, 'IMA'), h('td', null, 'Image'), h('td', { class: 'mono' }, 'Flat'), h('td'), h('td'), h('td'), h('td', { class: 'mono ro', title: 'Paraxial image height at the largest field' }, wsFmt(Math.abs(F.imgH), 5)), h('td'), h('td'), ...PQ.map(() => h('td'))));
   tbl.append(tb);
   card.append(h('div', { class: 'rt-ltwrap' }, tbl));
+  // a glass too thin for its edge, in the words of the lens's own panel (its faces numbered as the Surface column names them)
+  for (const part of P.parts) { const el = part.kind === 'lens' ? getEl(part.id) : null, no = el && crossSays(el); if (no) card.append(h('div', { class: 'rt-lnote bad', role: 'status' }, el.name + ': ' + no[0].toLowerCase() + no.slice(1))); }
   if (pathed) {
     // the light's path: each meeting of a surface in the order the light makes them, read only (the surfaces are edited above)
     const pt = h('table', { class: 'rt-ltable rt-lpath' });

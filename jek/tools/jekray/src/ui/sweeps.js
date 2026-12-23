@@ -1165,7 +1165,7 @@ export function sweepJobSaid(fresh) {
   if (jobSaid && jobSaid.job === j && !fresh && !TEST_MODE) return jobSaid;
   const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
   return (jobSaid = { job: j, text: (j.preview === 'first' ? 'Low-resolution preview' : j.preview === 'playing' ? 'Full render' : 'Rendering the field') +
-    ': step ' + (j.i + 1) + ' of ' + j.n + (eta ? ', ' + eta : '') + (HOLD.on ? '; then it plays' : ''),
+    ': step ' + Math.max(1, j.i + 1) + ' of ' + j.n + (eta ? ', ' + eta : '') + (HOLD.on ? '; then it plays' : ''),
     frac: clamp((j.i + (j.part || 0) + (j.pool ? 1 : 0)) / j.n, 0, 1) });
 }
 /* a study at work said in words: what, how far, and the time left once it has run long enough to tell */

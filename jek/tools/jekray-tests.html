@@ -20403,7 +20403,7 @@ const TESTS = [
         await look(30);
         const c = col(40, 30), top = Math.max(...c); out.wide = c.filter(v => v > top / 2).length;
         ok = ok && Math.abs(out.wide / dpr - 16) <= 1;
-        console.log('glow at a focus', JSON.stringify(out));
+        if (!ok) console.log('glow at a focus', JSON.stringify(out));
         return ok ? 1 : 0;
       } finally { f.remove(); }
     },
@@ -20485,7 +20485,7 @@ const TESTS = [
         await wait(400);
         const acc = dlg.querySelector('.rt-accbusy'), quiet = !!acc && !acc.textContent;
         const ok = down > 0 && room > 0 && top === 0 && bar > 0 && said >= 0.8 * bar && quiet;
-        console.log('Custom accuracy', JSON.stringify({ down, room, first, again, bar, said, words, quiet }));
+        if (!ok) console.log('Custom accuracy', JSON.stringify({ down, room, first, again, bar, said, words, quiet }));
         return ok ? 1 : 0;
       } finally { f.remove(); }
     },
@@ -20505,7 +20505,7 @@ const TESTS = [
       const cmd = [...D.querySelectorAll('#cmdList li')].filter(li => /Add a part/.test(li.textContent)).map(li => li.querySelector('.rt-cmdname').textContent), top = D.querySelector('#cmdList .rt-cmdname').textContent;
       D.getElementById('cmdDialog').close();
       const ok = free[0] === 'source' && free.includes('laser') && lamp[0] !== 'source' && fibre[0] === 'laser' && fibre.includes('source') && cmd[0] === 'Source' && top === 'Source';
-      console.log('laser', JSON.stringify({ free: free.slice(0, 4), lamp: lamp.slice(0, 3), fibre: fibre.slice(0, 4), cmd: cmd.slice(0, 4), top }));
+      if (!ok) console.log('laser', JSON.stringify({ free: free.slice(0, 4), lamp: lamp.slice(0, 3), fibre: fibre.slice(0, 4), cmd: cmd.slice(0, 4), top }));
       return ok ? 1 : 0;
     },
   },

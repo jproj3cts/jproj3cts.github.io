@@ -20219,6 +20219,25 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  { group: 'Working on the bench' },
+  {
+    name: 'A part\u2019s panel opens at its top, and keeps its place while the same part is changed',
+    why: 'a mirror\u2019s panel scrolled down, then a lens selected: its panel starts at the top, its name in sight (it opened as far down as the mirror\u2019s had been, and a number meant for its X went into another box); scrolled down again and the lens\u2019s name changed, it stays where it is. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), P = D.getElementById('panel'), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 40, y: 0, angle: 180, length: 25 }, bk7Lens({ id: 'L', name: 'L' })] });
+      const put = P.style.cssText; P.style.maxHeight = '260px'; P.style.overflowY = 'auto';
+      try {
+        J.select('M'); P.scrollTop = 150; await wait(60); const was = P.scrollTop;
+        J.select('L'); await wait(100); const top = P.scrollTop;
+        P.dispatchEvent(new (rigWin().Event)('wheel')); P.scrollTop = 120; J.setParam('L', 'diameter', 20); J.select('L'); await wait(100);
+        const kept = P.scrollTop;
+        if (!(was > 100 && top === 0 && kept === 120)) console.log('panel scroll', { was, top, kept });
+        return was > 100 && top === 0 && kept === 120 ? 1 : 0;
+      } finally { P.style.cssText = put; J.select(null); }
+    },
+  },
 ];
 /* ---------- Lasers, cells and fibre benches ---------- */
 const rigJ = () => document.getElementById('rig').contentWindow.JEKray;

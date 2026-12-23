@@ -254,7 +254,7 @@ function lensPanel(el) {
   }
   if (rows.childNodes.length) panel.append(rows);
   const clip = clipNote(el);
-  if (clip) panel.append(h('p', { class: 'rt-assumed' }, clip));
+  if (clip) panel.append(h('p', { class: clip.small ? 'note' : 'rt-assumed' }, clip.text));
   if (el.diffractive) {
     // a diffractive lens: the order its faces send the light into (all of it, as a blaze would)
     const oid = 'rtf' + (setFid(fid + 1));

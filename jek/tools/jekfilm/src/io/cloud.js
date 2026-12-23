@@ -1,6 +1,6 @@
 import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
 import { hooks } from '../../../jekray/src/core/hooks.js';
-import { designPro, designWhy } from '../../../jekray/src/ui/pro.js';
+import { designPro, designWhy, proMark } from '../../../jekray/src/ui/pro.js';
 import { track } from '../../../jekray/src/io/usage.js';
 import { API_BASE, account, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
 import { h } from '../../../jekray/src/ui/dom.js';
@@ -30,10 +30,28 @@ function forShown() {
   const bar = document.getElementById('filmFor');
   if (!bar) return;
   bar.hidden = !filmFor;
-  // (without a plan the cloud is not there to save to, so the way that needs only a free account)
-  const byFile = 'Save it (File › Save as .coat), then in JEKray choose A coating from a file (.coat)… in that face’s Coating list. With JEKrayPro, Save to cloud… puts it on the face and keeps it linked.';
-  if (filmFor) bar.replaceChildren(h('b', null, 'For JEKray: ' + filmFor.label + '. '), designWhy('save to the cloud') ? byFile : 'Save it to the cloud (File › Save to cloud…) and it goes onto that face, linked to this coating.',
+  // put on the face from here, a copy; with a plan, the cloud's way too, which keeps it linked
+  const put = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmPut', title: 'A copy of this coating on that face, on the bench open in JEKray', onclick: () => putOnFace() }, 'Put it on the face'), 'put the coating on its face');
+  const words = designWhy('save to the cloud') ? 'It takes the bench open in JEKray. Closed since? Save it (File › Save as .coat) and choose A coating from a file (.coat)… in that face’s Coating list. With JEKrayPro, Save to cloud… puts it on the face and keeps it linked.'
+    : 'Or save it to the cloud (File › Save to cloud…) and it goes onto that face linked to this coating.';
+  if (filmFor) bar.replaceChildren(h('b', null, 'For JEKray: ' + filmFor.label + '. '), put, words,
     h('button', { class: 'rt-link', type: 'button', onclick: () => setFilmFor(null) }, 'Not for that face'));
+}
+/* the coating as it stands onto the JEKray face it is for: a copy, sent to the page with that bench open, which answers.
+   No answer in PUT_WAIT ms: the bench is not open (one that wakes later leaves it), and a .coat file is the way */
+const PUT_WAIT = 2500;
+export async function putOnFace() {
+  if (!filmFor) return false;
+  if (!designPro('put the coating on its face')) return false;
+  const to = filmFor, put = 'p' + Math.random().toString(36).slice(2, 10);
+  const said = typeof BroadcastChannel !== 'function' ? null : await new Promise(res => {
+    const ch = new BroadcastChannel('jek-film'), end = m => { ch.close(); clearTimeout(t); res(m); }, t = setTimeout(() => end(null), PUT_WAIT);
+    ch.onmessage = e => { if (e.data && e.data.put === put && !e.data.coat) end(e.data); };
+    ch.postMessage({ face: to.face, put, by: Date.now() + PUT_WAIT, coat: JSON.parse(filmText(film)), name: film.name });
+  });
+  if (said && said.ok) { toast('On ' + to.label + ' in JEKray, as a copy. Change it here and put it on again'); track('designer', 'film-put'); return true; }
+  toast((said ? to.label + ' is no longer on the bench open in JEKray.' : 'No bench with that face is open in JEKray.') + ' Save it (File › Save as .coat), then choose A coating from a file (.coat)… in the face’s Coating list', true);
+  return false;
 }
 const filmJson = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 export const filmCloudOn = () => accountsOn() && !!account;

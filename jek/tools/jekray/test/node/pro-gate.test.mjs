@@ -112,6 +112,10 @@ test('each piece of the designers’ work asks for JEKrayPro before it is done, 
   // a design (an assembly's parts) is JEKrayPro's to export; a lens or a mirror of the bench's own is anyone's
   const zx = assertGated('io/zmx-export.js', 'exportZmx', 'export a design');
   assert.ok(has(zx.guard.test, n => n.type === 'CallExpression' && n.callee.name === 'asmOfSelection'), 'exportZmx gates only a design (asmOfSelection)');
+  // a coating put straight on its JEKray face is a free account's, as its .coat file is; keeping it in the cloud is not
+  for (const [fn, why] of [['putOnFace', 'put the coating on its face'], ['saveToCloud', 'save to the cloud']]) assertGated('../../jekfilm/src/io/cloud.js', fn, why);
+  const free = new RegExp(/const FREE_WORK = \/(.*)\/;/.exec(src)[1]);
+  assert.ok(free.test('put the coating on its face') && free.test('save a coating file') && !free.test('save to the cloud'));
   // the RF designer's way to a lens that can be made and quoted, and the coating designer, are open to all
   for (const fn of ['rwSynthCard', 'rwMakeCard', 'rwApplySynth']) assert.ok(!hasGate(fnOf('ui/rf-workspace.js', fn)), fn + ' is not gated');
   assert.ok(!astOf('ui/coat-workspace.js').body.some(s => s.type === 'ImportDeclaration' && /(^|\/)pro\.js$/.test(s.source.value)), 'the coating designer is not gated');

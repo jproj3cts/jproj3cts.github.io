@@ -14989,6 +14989,32 @@ const TESTS = [
       } finally { W.fetch = was; F.list = []; }
     },
   },
+  {
+    name: 'A coating put on its face from the Coating designer’s tab: on that face as a copy, one step of Undo, answered; for a face no longer there it says no, and one that comes too late is left',
+    why: 'a free account had to save a .coat file and open it from the face’s list; the coating now comes over the pages’ channel by the face’s token (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), open = W.open, wait = ms => new Promise(r => setTimeout(r, ms)), ch = new BroadcastChannel('jek-film'), said = [];
+      let url = ''; W.open = u => { url = String(u); return null; }; ch.onmessage = e => said.push(e.data);
+      try {
+        J.load(bench('filmput', [coatedPlate({ mode: 'bare' })])); J.select('Plate');
+        const sel = [...D.querySelectorAll('select')].find(s => [...s.options].some(o => /Design a coating/.test(o.textContent)));
+        sel.value = [...sel.options].find(o => /Design a coating/.test(o.textContent)).value; sel.dispatchEvent(new W.Event('change')); await wait(50);
+        const pass = JSON.parse(decodeURIComponent(escape(atob(url.split('#design=')[1].replace(/-/g, '+').replace(/_/g, '/')))));
+        const coat = { format: 'jekfilm', version: 1, name: 'V-coat 1064', spec: { target: 'ar', design: 1064, sub: { glass: 'N-BK7' } }, layers: [{ n: 1.38, d: 192.75 }, { n: 1.7, d: 156.47 }] };
+        const send = async (put, by, face = pass.face) => { ch.postMessage({ face, put, by: Date.now() + by, coat, name: 'V-coat 1064' }); await wait(150); return said.find(m => m.put === put); };
+        const c = () => J.serialize().elements[0].surfaces.map(s => s.coat)[0];
+        const a = await send('p1', 2000), on = a && a.ok === true && c().mode === 'stack' && c().layers.length === 2 && c().label === 'V-coat 1064' && !c().src;
+        J.undo(); const back = c().mode === 'bare';
+        const late = !(await send('p2', -10)) && !(await send('p3', 2000, 'fnobody')) && c().mode === 'bare';
+        const again = (await send('p4', 2000)).ok === true && c().mode === 'stack';
+        J.load(bench('filmput2', [])); const gone = (await send('p5', 2000)).ok === false;
+        const ok = on && back && late && again && gone;
+        if (!ok) console.log('film put', JSON.stringify({ on, back, late, again, gone, said, c: J.serialize().elements.length ? c() : null }));
+        return ok ? 1 : 0;
+      } finally { W.open = open; ch.close(); }
+    },
+  },
   { group: 'The RF designer' },
   {
     name: 'RF designer: a new design collimates its feed, a two-face lens designed to couple into a receiver, placed on the bench with its horns',

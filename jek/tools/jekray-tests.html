@@ -16431,6 +16431,20 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'A button of the parts rail dragged onto the bench opens its list, which stays open',
+    why: 'dragging the Lenses button onto the bench did nothing at all: now its list opens to pick or drag the lens from, and the click the browser sends as the button is let go over the bench does not close it (1 when both hold and no part was added)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const W = rigWin(), D = rigDoc(), b = [...D.querySelectorAll('.rt-rgroup')].find(x => /: Lenses$/.test(x.title)), bench = D.getElementById('bench'), r = b.getBoundingClientRect(), n = J.serialize().elements.length;
+      const ev = (t, type, x, y, buttons) => t.dispatchEvent(new W.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons, clientX: x, clientY: y }));
+      const x = r.left + 10, y = r.top + 10;
+      ev(b, 'pointerdown', x, y, 1); ev(b, 'pointermove', x + 3, y + 3, 1); ev(bench, 'pointermove', x + 80, y + 250, 1); ev(bench, 'pointerup', x + 80, y + 250, 0); ev(D.getElementById('stage'), 'click', x + 80, y + 250, 0);
+      const fly = D.querySelector('.rt-flyout'), open = !fly.hidden && !!fly.querySelector('[data-add="lens"]');
+      D.body.click();
+      return open && fly.hidden && J.serialize().elements.length === n ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

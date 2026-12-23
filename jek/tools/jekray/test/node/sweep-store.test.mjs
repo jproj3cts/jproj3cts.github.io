@@ -183,3 +183,14 @@ test('a sine or triangle sweep’s cycle is half as many states as steps; a ramp
     assert.ok(Math.abs(SW.stepValue(s, i, n, 4) - want) < 1e-9, wave + ' ' + phase + ' step ' + i);
   }
 });
+
+test('a step’s value has no rounding error left in it: 0 where the sweep crosses 0, its ends the numbers given', async () => {
+  const SW = await import('../../src/ui/sweeps.js');
+  const v = (min, max, n = 24, o = {}) => Array.from({ length: n }, (_, i) => SW.stepValue({ min, max, freq: 0.5, phase: 0, wave: 'sine', ...o }, i, n, 2));
+  const a = v(-10, 10);
+  assert.equal(a[6], 0); assert.ok(Object.is(a[6], 0), 'and not −0'); assert.equal(a[0], -10); assert.equal(a[12], 10); assert.equal(a[4], -5);
+  assert.equal(v(-0.3, 0.3, 24, { wave: 'triangle' })[6], 0);
+  // a sweep of a wavelength about 29 mm keeps its steps to a millionth of it
+  const lo = 28.999683, hi = 29.000317; v(lo, hi, 120).forEach((x, i) => assert.ok(Math.abs(x - (lo + (hi - lo) * (1 - Math.cos(2 * Math.PI * i / 120)) / 2)) < 1e-12));
+  assert.equal(v(1 / 3, 7)[0], 1 / 3);
+});

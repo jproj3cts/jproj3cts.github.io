@@ -82,7 +82,14 @@ export function sweepDefault(path, v) {
 }
 export const sweepKey = (el, path) => el.id + '|' + path;
 export const isPlaying = (el, path) => playing.has(sweepKey(el, path));
-export const sweepValue = (sw, frac) => sw.min + (sw.max - sw.min) * frac;
+/* (to a millionth of a millionth of the range, or a little finer: past that it is the arithmetic's own error, and a sweep
+   from −10 to 10 stood at −1.8e-15 where it crosses 0; the ends are the numbers given) */
+export function sweepValue(sw, frac) {
+  if (frac <= 0) return sw.min;
+  if (frac >= 1) return sw.max;
+  const span = Math.abs(sw.max - sw.min), v = sw.min + (sw.max - sw.min) * frac;
+  return span > 0 ? +v.toFixed(clamp(12 - Math.floor(Math.log10(span)), 0, 100)) + 0 : v;
+}
 export const clockValueAt = (sw, t) => sweepValue(sw, waveShape(sw.wave, sw.freq * t + sw.phase / 360));
 const clockValue = sw => clockValueAt(sw, clockT);
 /* step i of n over a cycle P of the clock: the sweep at that point of its own cycles (P holds a

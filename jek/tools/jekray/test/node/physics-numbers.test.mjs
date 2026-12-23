@@ -159,3 +159,16 @@ test('the diffraction figures know one unpolarised source’s two halves from tw
   assert.equal(D({ ...SRC, pol: 'p' }).unpol, undefined);
   assert.equal(D({ ...SRC, pol: 'p' }, { ...SRC, id: 'S2', name: 'S2', pol: 's' }).unpol, undefined, 'two sources are two sources');
 });
+
+/* ---------- a screen's share of the light ---------- */
+test('a screen’s share of the light is of all its sources send, in every light model', () => {
+  const pct = (els, light) => { load(els, light); return light === FIELD ? 100 * diffraction(byId('D')).power : screenStats(byId('D')).powerPct; };
+  // seven lines share the laser's power; each loses at the lens's faces what its own index gives
+  const nms = [632.8, 450, 486, 530, 580, 610, 656], T = nms.reduce((a, nm) => { const n = refIndex({ glass: 'N-BK7' }, nm); return a + (1 - ((n - 1) / (n + 1)) ** 2) ** 2 / nms.length; }, 0);
+  const seven = [{ ...SRC, lines: nms.slice(1) }, LENS, SCREEN];
+  for (const [name, light] of Object.entries({ RAYS, GAUSS, FIELD })) near(pct(seven, light), 100 * T, 0.15, name + ', seven lines');
+  assert.equal(screenStats(byId('D')).roundTrip, null, 'seven lines’ optical paths are no cavity’s round trips');
+  // a line stopped on the way (a filter's) is still light its source sends
+  const cut = [{ ...SRC, lines: [450] }, { type: 'filter', id: 'F', name: 'F', x: -20, y: 0, angle: 0, length: 25.4, ftype: 'longpass', edge: 550 }, LENS, SCREEN];
+  near(pct(cut, GAUSS), pct(cut, RAYS), 0.3, 'one line of two let through: Gaussian beams against rays');
+});

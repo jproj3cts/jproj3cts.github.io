@@ -3882,7 +3882,7 @@ const TESTS = [
     },
   },
   {
-    name: 'Signed out, the Free account badge of a sweep\u2019s record button stays on that button, clear of the remove button, wide or narrow',
+    name: 'Signed out, a sweep\u2019s record button carries no Free account badge (its tooltip says it) and stays clear of the remove button, wide or narrow',
     why: 'the badge lay over the \u00d7: a click on it took the sweep away',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async J => {
@@ -3899,7 +3899,7 @@ const TESTS = [
       const wide = at(1100), narrow = at(709);
       list.style.width = '';
       d.getElementById('sweepsClose').click();
-      const ok = wide.shown && wide.held && wide.clear && narrow.held && narrow.clear && narrow.over <= 1;
+      const ok = !wide.shown && !narrow.shown && wide.held && wide.clear && narrow.held && narrow.clear && narrow.over <= 1;
       if (!ok) console.log('sweep badge', { wide, narrow });
       return ok ? 1 : 0;
     },
@@ -17548,6 +17548,26 @@ const TESTS = [
       }
       if (bad.length) console.log('note words', JSON.stringify(bad));
       return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'What needs an account is marked as that alone: no badge on the drawing bar\u2019s buttons, nor on any button that is only an icon',
+    why: 'Ctrl+Shift+A opens the drawing bar with Align (it was taken as Ctrl+A); the drawing bar\u2019s buttons said what they need selected in the same attribute as the account badges, so signed out each carried one, piled on the next (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin();
+      J.load(bench('drawbar', [src({ name: 'HeNe' })]));
+      d.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, shiftKey: true, bubbles: true })); await new Promise(r => setTimeout(r, 40));
+      const needs = [...d.querySelectorAll('[data-need]')].filter(b => !['pro', 'account'].includes(b.dataset.need)).map(b => b.title);
+      const cam = d.getElementById('btnUndo'), was = cam.className; cam.classList.add('rt-acctneed');
+      const badge = W.getComputedStyle(cam, '::after').content; cam.className = was;
+      const bar = [...d.querySelectorAll('#drawBar button')], dis = bar.filter(b => b.disabled).length;
+      const align = d.querySelector('.rt-alignbox'), opened = !!align && !align.hidden && !d.getElementById('drawBar').hidden;
+      if (opened) align.querySelector('.rt-pclose').click();
+      d.getElementById('palSwitch').click(); d.querySelector('.rt-palmenu button.parts').click();
+      const ok = !needs.length && badge === 'none' && bar.length > 6 && opened;
+      if (!ok) console.log('draw bar', JSON.stringify({ needs, badge, dis, opened, n: bar.length }));
+      return ok ? 1 : 0;
     },
   },
   {

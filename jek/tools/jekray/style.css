@@ -1853,6 +1853,8 @@
   /* a free account's free uses of it left this month (io/tasters.js) */
   .rt-proneed[data-free]::after, .rt-sub.rt-proneed[data-free]::before { content: attr(data-free) ' free'; background: var(--jek-cyan-dark, #0e6e7a); }
   .rt-acctneed::after, .rt-sub.rt-acctneed::before { content: 'Free account'; background: var(--jek-cyan-dark, #007893); }
+  /* (a button that is only an icon has no room for one: its tooltip says it, and pressing it asks) */
+  .rt-icon.rt-proneed::after, .rt-icon.rt-acctneed::after, .rt-swicon.rt-proneed::after, .rt-swicon.rt-acctneed::after { content: none; }
   /* in a menu, at the row's right; a submenu's own arrow (its ::after) stays last, the badge before it */
   .rt-imenu > .rt-proneed::after, .rt-imenu > .rt-acctneed::after, .rt-ctx > .rt-proneed::after { margin-left: auto; font-size: 0.66rem; }
   .rt-imenu > .rt-sub.rt-acctneed::before, .rt-imenu > .rt-sub.rt-proneed::before { order: 1; margin-left: auto; font-size: 0.66rem; }
@@ -2297,12 +2299,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   /* (kept in view at the right where long values make the table wider than the dock) */
   .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; text-align: right; position: sticky; right: -0.7rem; background: var(--jek-panel); }
   .rt-swtable .rt-swicon { width: 1.5rem; height: 1.5rem; padding: 0; margin-left: 0.1rem; font-size: 0.8rem; background: transparent; border-color: transparent; color: var(--jek-ink-soft); }
-  /* signed out, the record button is as wide as its badge; where the dock has no room for that the badge rests, its
-     reason in the tooltip, as the bar's do */
-  .rt-swtable .rt-swicon.rt-acctneed { width: auto; min-width: 1.5rem; }
   #swPlayList { container-type: inline-size; }
   @container (max-width: 52rem) {
-    .rt-swtable .rt-swicon.rt-acctneed::after { content: none; }
     .rt-swtable td.rt-swslider { min-width: 3rem; }
     .rt-swtable td input[type=text]:not(:placeholder-shown) { min-width: max(2.2rem, calc(var(--ch, 0) * 1ch + 0.6rem + 4px)); }
   }

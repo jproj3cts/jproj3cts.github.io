@@ -816,7 +816,7 @@ const dbIco = k => { const s = h('span', { class: 'rt-ico' }); s.innerHTML = '<s
 export let drawBarEl = null, alignBox = null;
 export function drawBarShown() {
   if (!drawBarEl) {
-    const B = (k, title, fn, need) => { const b = h('button', { type: 'button', title, 'aria-label': title, 'data-need': need || '' }, dbIco(k)); b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b; };
+    const B = (k, title, fn, need) => { const b = h('button', { type: 'button', title, 'aria-label': title, 'data-sel': need || '' }, dbIco(k)); b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b; };
     const sep = () => h('span', { class: 'sep' });
     drawBarEl = h('div', { class: 'rt-drawbar', id: 'drawBar', role: 'toolbar', 'aria-label': 'Drawing', hidden: '' },
       B('flipH', 'Flip horizontal (H)', () => flipEls(selection(), 'h'), 'draw'), B('flipV', 'Flip vertical (V)', () => flipEls(selection(), 'v'), 'draw'), sep(),
@@ -830,7 +830,7 @@ export function drawBarShown() {
   drawBarEl.hidden = !on;
   if (!on && alignBox) alignBox.hidden = true;
   const L = selection(), hasDraw = L.some(e => e.type === 'draw');
-  drawBarEl.querySelectorAll('button[data-need]').forEach(b => { b.disabled = b.dataset.need === 'draw' ? !hasDraw : b.dataset.need === 'any' ? !L.length : false; });
+  drawBarEl.querySelectorAll('button[data-sel]').forEach(b => { b.disabled = b.dataset.sel === 'draw' ? !hasDraw : b.dataset.sel === 'any' ? !L.length : false; });
   const ab = drawBarEl.querySelector('button:last-child');
   if (ab) ab.classList.toggle('on', !!alignBox && !alignBox.hidden);
 }

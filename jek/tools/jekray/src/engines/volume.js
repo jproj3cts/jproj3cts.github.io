@@ -8,7 +8,7 @@ import { allSources, beamOn, fieldDec, lightOf } from '../state/elements.js';
 import { lastTrace } from './trace.js';
 import { interpL, popInside, popRadii, popStats, qdht } from './field.js';
 import { field2I, field2Propagate, field2Slope, fieldComps, popStats2 } from './field2d.js';
-import { POP_ROWS, POP_SLICES, popGroupAhead, popGroupCut, popKeyOf, popRun } from './beam-tree.js';
+import { POP_ROWS, POP_SLICES, popGroupAhead, popGroupCut, popKeyOf, popRun, segW } from './beam-tree.js';
 import { closeupAt, closeupImage, closeupPrep } from './closeup.js';
 import { trapLegPart } from './diffraction.js';
 
@@ -72,8 +72,9 @@ function volCutAt(L, G, px, py, J) {
 }
 /* the share of its laser's power a segment's field is per unit of, in W (its line's, of a laser of several): the field has unit power
    (a cavity's build-up aside), and the segment's Jones vector carries its launch's share and every
-   reflection, transmission and loss on its way, so a 5 % leak through a mirror is 5 % here too */
-const volPw = sg => Math.max(0, (sg.b && sg.b.lmw !== undefined ? sg.b.lmw : splitRoot(sg.src).power) || 0) * 1e-3 * (sg.b && sg.b.J ? sg.b.J.reduce((a, v) => a + v * v, 0) : (sg.root || 1));
+   reflection, transmission and loss on its way, so a 5 % leak through a mirror is 5 % here too. (On the 2D engine the
+   field has been through them itself, and holds them already: segW) */
+const volPw = sg => Math.max(0, (sg.b && sg.b.lmw !== undefined ? sg.b.lmw : splitRoot(sg.src).power) || 0) * 1e-3 * (sg.b && sg.b.J ? segW(sg) : (sg.root || 1));
 /* Beams of one launch that run the same way through the same space interfere, and fringes
    across them are on a scale the 3D view can show: each such segment's mates, the others of its
    launch on the bench plane running within 6 degrees of it, side by side within a few beam
@@ -271,7 +272,7 @@ export function volData(segs, tab, bb, only) {
     if (!(pk > 0) && !ranges) continue;          // (a share's dark cuts still go back, to be stitched)
     const hl = Math.hypot(e[0], e[1]), n = hl > 1e-9 ? [-e[1] / hl, e[0] / hl] : [-b.dy, b.dx];
     // (rgb: its beam's colour, 0 to 1, for the 3D view's true-colour field; cw: the power it stands for when segments are added)
-    out.push({ i: sg.i, two, coh, launch: sg.coh, M, ts, rmax, I, peak: pk, ta: ts[0], tb: ts[ts.length - 1], o: [b.x0, b.y0, z0], e, n, rgb: volRgb(b.colour), cw: Pw, ...(ranges ? { ranges } : {}) });
+    out.push({ i: sg.i, two, coh, launch: sg.coh, M, ts, rmax, I, peak: pk, ta: ts[0], tb: ts[ts.length - 1], o: [b.x0, b.y0, z0], e, n, rgb: volRgb(b.colour), cw: volSegPower(sg), ...(ranges ? { ranges } : {}) });
   }
   return ranges0(only) ? { segs: out, peak: 0 } : volMerge(out);
 }

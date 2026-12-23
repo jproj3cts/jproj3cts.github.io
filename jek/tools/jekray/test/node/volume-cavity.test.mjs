@@ -20,17 +20,28 @@ const through = (s, j) => {
   else for (let i = 0; i < M - 1; i++) p += 0.5 * (s.I[j * M + i] + s.I[j * M + i + 1]) * Math.PI * (((i + 1) / (M - 1)) ** 4 - (i / (M - 1)) ** 4) * r * r;
   return 1e3 * p;
 };
-for (const model of ['round']) test('a cavity\u2019s light in 3D is its build-up times the light let in, once (' + model + ')', async () => {
+for (const model of ['round', '2d']) test('a cavity\u2019s light in 3D is its build-up times the light let in, once (' + model + ')', async () => {
   const B = await openBench(bench(model)); B.trace();
   const srcs = E.EL.allSources(), R = BT.popRun(E.TRACE.lastTrace.beams, srcs), V = VOL.volData(R.segs, E.ST.project.tab, null);
   const P = (1 - r1) / (1 - Math.sqrt(r1 * r2)) ** 2;               // mW each way, on resonance
-  // (the first pass, a thirty-thousandth of it, is a segment of its own)
+  // (the first pass, a thirty-thousandth of it, is a segment of its own; so may be the part of the light its line's width leaves incoherent)
   const at = (x, dx) => V.segs.filter(s => Math.abs(s.o[0] - x) < 1 && s.e[0] * dx > 0.9 && E.TRACE.lastTrace.beams[s.i].len > 200 && through(s, 0) > 1), there = at(0, 1), back = at(L, -1);
-  assert.ok(there.length === 1 && back.length === 1, 'the light each way: ' + there.length + ', ' + back.length);
-  near(there[0].peak * 100, 0.2 * P / (Math.PI * w0 * w0), 0.02, 'peak at the flat mirror, W/cm²');
-  for (const s of [...there, ...back]) for (const j of [0, s.ts.length >> 1, s.ts.length - 1]) near(through(s, j), s === there[0] ? P : P * r2, 0.03, 'mW through cut ' + j);
+  assert.ok(there.length && back.length, 'the light each way: ' + there.length + ', ' + back.length);
+  near(there.reduce((a, s) => a + s.peak, 0) * 100, 0.2 * P / (Math.PI * w0 * w0), 0.03, 'peak at the flat mirror, W/cm²');
+  for (const [way, want] of [[there, P], [back, P * r2]]) for (const f of [0, 0.5, 1]) near(way.reduce((a, s) => a + through(s, Math.round(f * (s.ts.length - 1))), 0), want, 0.03, 'mW through the cut ' + f + ' of the way along');
   // what leaks out of the end mirror is what a detector there reads
   const out = V.segs.filter(s => s.o[0] > L - 1 && s.e[0] > 0.9);
   near(out.reduce((a, s) => a + through(s, 0), 0), P * (1 - r2), 0.03, 'mW past the end mirror');
   near(B.detector('D').mw, P * (1 - r2), 0.03, 'the detector there');
+});
+
+test('past a splitter each way\u2019s light in 3D is its share of the laser, on both field engines', async () => {
+  for (const popModel of ['round', '2d']) for (const angle of [0, 45]) {
+    const B = await openBench({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, fibres: [], elements: [
+      { type: 'source', id: 'S', name: 'S', x: -50, y: 0, angle: 0, wavelength: 1064, power: 1, w0: 0.5, z0: 50, gauss: true, popModel, pol: 'linear', polAngle: angle },
+      { type: 'cube', id: 'P', name: 'P', x: 0, y: 0, angle: 0, size: 20, mode: 'npbs', reflect: 30, coat: { mode: 'custom', R: 0 } }, { type: 'detector', id: 'D', name: 'D', x: 100, y: 0, angle: 180, length: 30 }] });
+    B.trace();
+    const R = BT.popRun(E.TRACE.lastTrace.beams, E.EL.allSources()), V = VOL.volData(R.segs, E.ST.project.tab, null), last = V.segs.find(s => s.e[0] > 0.9 && s.tb > 60 && s.o[0] > 5);
+    near(through(last, 0), B.detector('D').mw, 0.03, popModel + ', polarised at ' + angle + ': mW in 3D against the detector');
+  }
 });

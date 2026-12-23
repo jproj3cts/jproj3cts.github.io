@@ -3291,7 +3291,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: where submenus open in place, open on click, not on hover.
 
 ## US-305: In Gaussian beams a wide beam goes straight through a prism (adds much to US-198, which should be high)
-- Status: open
+- Status: fixed in fba09109, 23 Dec 2026: a part of several faces is met as one part, each face taking the light that lands on it, and only what passes its whole outline goes on; a branch keeps the shadow of each cut. Straight on at 71 degrees: none, as Rays
 - Kind: bug, high (default light model; the bench and every screen and detector behind are wrong)
 - Area: engines/trace.js "the beam overlaps an element its reference ray misses" (near/nearShare, about line 1850-1970) and the split at a face's rim (about line 1990): each prism face is treated as a whole part
 - What happens (t13, t15, t19): 4 mm beam (w 2 mm), equilateral N-BK7 prism of side 20 on the beam, screen straight ahead. Angle 71, prism Y 0: Rays "No light reaches it", Gaussian beams 98.66% of the light. Angle 71, Y 4: 96.6%. Angle 60, Y -2, 0, 2: Gaussian 97.84%, 51%, 97.84%; Rays none. Angle 30, Y -4: 91.8% straight on in Gaussian (not comparable there, Rays also reaches that screen). The cause at angle 71 Y 0: the reference ray's line crosses the lower face carried on (x -73.7, in empty space) before it meets the front face; 1.4% of the beam's tail lands on that face, the beam splits there, and the other 98.6% skips the whole prism.
@@ -3302,7 +3302,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: do not take the "near" face when the ray does hit another face of the same part, and judge a rim split against the part's outline, not one face's. I tried only the first on a copy of the page (patched.html): Y 0 falls from 98.7% to 2.8% and Y 4 from 96.6% to 3.8%, but Y 2 stays at 65%, so the second is needed too.
 
 ## US-306: A second iris on the same beam takes light again, and past a mirror a detector does too
-- Status: open
+- Status: fixed in 8ab4e8c3, 23 Dec 2026: a stop, a mask or a detector takes its share of the light that is left, the shadows of the cuts before it carried with the beam through mirrors, lenses and prisms. The second equal iris stops 0.0004%, B2S's detector reads 0.6585 mW. The shadow is carried without the spread the cut gives it, and the stop's readout says so
 - Kind: bug, high (wrong power)
 - Area: engines/trace.js (the stop's share is of the beam's whole Gaussian each time); engines/fibre-face.js (the shadow is not carried past a mirror)
 - Found: visits B2S 4, 5, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
@@ -3323,7 +3323,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: cap the clock's jump by one step of the fastest sweep, not by 0.1 s; and do not trace again while the step has not changed.
 
 ## US-308: A prism with the beam on its point gives a focal length of micrometres
-- Status: open
+- Status: fixed in b53adc10, 23 Dec 2026: no focal figures where the three probes did not meet the same faces in the same order
 - Kind: bug, medium
 - Area: engines/trace.js firstOrder (about line 2885)
 - Found: visits A1N 3, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
@@ -3333,7 +3333,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: give none when the three probes did not meet the same faces in the same order.
 
 ## US-309: "Power arriving" behind a 1 mm hole is 7.5% high at the default grid
-- Status: open
+- Status: fixed in 7cb5bf6b, 23 Dec 2026: the automatic soft edge of an even source took light at its rim, and with the power put back all over the middle was 7.5% bright. The edge now keeps the disc's power and amplitude: 5.736% on 256 points. Not a fault: the Strehl ratio of 0.98 is right by its definition (docs, Diffraction); a lens a little stronger images an iris 50 mm before it smaller and lights that screen's middle 2% more
 - Kind: bug, medium
 - Area: likely engines/field*.js, the stop's mask on the source's grid
 - What happens (t21.js): even 4 mm source, 1 mm iris, uncoated lens: true 0.9179 / 16 = 5.737%. Grid 256 (default) 6.169%, 512 5.946%, 1024 5.842%. The line above it, from 91 rays, says 7.061% (US-230). Strehl reads 0.9807 at every grid where f/200 at focus should give about 1; I did not find why.
@@ -3344,7 +3344,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: size the grid to the clipped beam, or take the power from the mask's exact area as Gaussian beams do.
 
 ## US-310: The Bench panel's f/number ignores an iris
-- Status: open
+- Status: fixed in a114aeb7, 23 Dec 2026: the f/number and NA are of the light the tightest opening on the way lets through (stops, rims and mirrors, wherever they stand)
 - Kind: bug, low
 - Area: engines/trace.js:2911, fnum = |efl| / source width
 - Found: visits C6S 6, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
@@ -3354,7 +3354,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: take the width from the tightest opening on the way, as the field does.
 
 ## US-311: The default Gaussian figures give no word that a lens's aberration is left out
-- Status: open
+- Status: fixed in 7cbeb3c3, 23 Dec 2026: where aberration changes w by a tenth or more the screen's Readout has a row "w with Lens 1's aberration" (about 8 um on C1N's bench, 7.845 in the field) and a line under it; the wording can be changed by the owner
 - Kind: usability, medium
 - Area: the screen's Readout (ui/readouts.js)
 - Found: visits B1N 6, C1N 6-9, 23 Dec 2026, on the build at b00f754e; reproduced by a checker

@@ -295,3 +295,173 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the beam's colour.
 - Reproduce: set the laser to 532 nm and select a part so the minimap shows.
 - Proposed: stroke each beam with its own colour, as the bench does.
+
+## US-28: A comma or a sum in a part's number box keeps only the start of what was typed
+- Status: open
+- Kind: bug, high (wrong number, nothing said)
+- Area: ui/panel.js:127-135 (numInput: each keystroke that parses is taken; leaving the box writes that back)
+- Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: source X "-12,5" stored -12; Beam width "5+5+2" stored 5; wavelength "500,5" stored 500; wavelength "12,5" stored 100 (12, then clamped); screen Y "26,2" (was 26.2) stored 26. "abc" is ignored and the old value returns. No message in any case. The Sweeps boxes (commit mode, ui/panel.js:116-118) read the whole text and refuse "36,9" and "5+5", also without a message.
+- Expected: the whole entry is read, or the whole entry is refused and the box says so.
+- Reproduce: click the laser, triple-click X, type -12,5, Enter.
+- Proposed: in numInput, when the final text does not parse, put back the value from before the edit and say why. Reading "," as a decimal point is the owner's choice (thousands separators).
+
+## US-29: Double-click in a box holding a negative number leaves the minus sign, and the new number is dropped
+- Status: open
+- Kind: usability, medium
+- Area: ui/panel.js:111-139 (no select-all on focus or double-click; unreadable text is ignored)
+- Found: visits D1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: X = -23, double-click selects "23". Typing -100 makes "--100"; the bench stays at -23; Enter puts "-23" back with no message.
+- Expected: the whole number is selected, or the refusal is said.
+- Reproduce: set the laser's X to -23, double-click it, type -100, Enter.
+- Proposed: select the whole value on double-click (or focus) in number boxes, and say when an entry is refused.
+
+## US-30: Values are clamped or refused with no message
+- Status: open
+- Kind: usability, medium
+- Area: state/params.js:37-134 (clamps); ui/sweeps-window.js (steps at least 2 and at most 600, Hz over 0 and at most 50); ui/tours.js:599 (scan steps 2 to 1001, not written back to #scanN)
+- Found: visits J2D, D1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: wavelength -5 gives 100 nm; lens Diameter 0 gives 0.1 mm; screen Width -5 gives 0.1 mm; Power -5 gives 0; Rays 1e9 gives 501; Reflectance 1e9 gives 100; emptied Power returns 1; Hz -5, 0 or 1e9 returns 0.5; sweep Steps 1e9 gives 600 and Steps 1 is ignored; scan Steps 2001 runs 1001, the caption says 1001 and the box still says 2001. The one message is for a wavelength above 1 mm. The release notes state the 600.
+- Expected: a short line by the box giving the allowed range; the box shows the value used.
+- Reproduce: laser wavelength -5, Enter. Scan tab, Steps 2001, Scan.
+- Proposed: one shared way of saying "limited to ..." from setParam and the Sweeps boxes; write the clamped count back to #scanN.
+
+## US-31: A lens face radius smaller than half the diameter is accepted
+- Status: open
+- Kind: bug, medium
+- Area: state/params.js:34 (a surface's R is only nulled at 0, never checked against the clear radius)
+- Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: R1 = 1e-9 mm on a 25.4 mm lens. A sphere of that radius spans 2e-9 mm, not 25.4 mm. The lens is drawn with a cone for a face, the header reads "f 0.001989 nm, BFL -2.4339 mm" (the formula R/(n-1) gives 1.94e-9 mm), and the system focal length, back focal distance, f/number and NA rows vanish without a reason.
+- Expected: refused with a reason, or the clear radius of that face cut to |R| and shown so.
+- Reproduce: click the starting lens, Faces, Radius 1: 1e-9, Enter.
+- Proposed: check |R| against the face's clear radius (with its conic constant). Refuse or trim is a modelling choice for the owner.
+
+## US-32: Lengths have no upper limit
+- Status: open
+- Kind: usability, low
+- Area: state/params.js:43-45, 118 (lower limits only)
+- Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: thickness 1e9 mm is taken (header f = -15.15 nm, which agrees with the thick-lens formula for that glass and those radii); mirror Width 123456789012345678901234567890 is stored as 1.2345679e+29 mm and drawn as lines across the view. Nothing is said.
+- Expected: refused beyond a stated size, or a warning.
+- Reproduce: 
+- Proposed: the limits are the owner's choice.
+
+## US-33: Number boxes cut values short
+- Status: open
+- Kind: bug, medium
+- Area: jek/tools/jekray/style.css:542-545 (panel boxes, ellipsis when not focused), 2249 and 2262 (Sweeps table boxes)
+- Found: visits C3E, J2D, F7S; Sweeps From/To is US-4 in USERSIM-BUGS.md, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: with a panel scrollbar the box has 73 px: mirror X 100.000158 shows "100.000…" (needs 76 px); focal length 1.98867e-9 shows "1.98867…", which reads as 1.99 mm; 0.000018656 needs 92 px. Without a scrollbar 100.00016 just fits (79 px). Sweeps at 1400x900 with a panel open: From 100.0001 and To 100.0002 both show "100.0(" (45 px, need 67); the waveform shows "Triang" (60 px, need 74); the Tolerance placeholder shows "From–Tc".
+- Expected: the value can be read; an exponent is never hidden.
+- Reproduce: window with visible scrollbars, mirror X 100.000158, Enter. Sweeps: From 100.0001, To 100.0002.
+- Proposed: size the value column to its content (or smaller type when too long), keep the exponent visible, widen the Sweeps cells. Layout choice.
+
+## US-34: A refused focal length adds an undo step that undoes nothing
+- Status: open
+- Kind: bug, low
+- Area: ui/panel.js:132 (beginEdit before the value is accepted); ui/parts/lens.js:127-128
+- Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: Focal length 0 then -5: both refused with "That focal length cannot be reached by scaling its faces", history goes from 0 to 1 to 2 steps, the Undo arrow lights, the lens is unchanged.
+- Expected: no step.
+- Reproduce: starting bench, lens, Focal length 0, Enter; look at Undo.
+- Proposed: let onValue return false and drop the step.
+
+## US-35: Ctrl+Z just after Enter does not undo the bench, and Escape does not leave the box
+- Status: open
+- Kind: usability, medium
+- Area: ui/pointer.js:502 (bench keys ignored while a box has focus); ui/panel.js:237-242 (Enter moves to the next box)
+- Found: visits J2D (C3E had one Ctrl+Z that changed nothing), 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: after Enter the next box has focus, so Ctrl+Z goes to the browser's text undo. If the value was clamped (wavelength -5 to 100), nothing visible happens, though a further history step is counted. If it was not clamped (500), focus jumps back to Wavelength, the old 632.8 returns as a new edit (2 steps, not 0) and further Ctrl+Z does nothing. Escape leaves focus where it is. The toolbar arrow works; so does Ctrl+Z after clicking the bench.
+- Expected: Ctrl+Z undoes the change just made, or Escape leaves the box.
+- Reproduce: laser wavelength -5, Enter, Ctrl+Z.
+- Proposed: with nothing typed in the focused box, let Ctrl+Z undo the bench; Escape blurs. Low priority: most users use a mouse.
+
+## US-36: Tab from a number box goes to the sweep button, and Return then adds a sweep
+- Status: open
+- Kind: usability, medium
+- Area: ui/panel.js:154-160 (paramBits: the sweep button is in the tab order between the boxes)
+- Found: visits C3E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: Tab from X lands on "Sweep X over a range" (likewise Y, Reflectance). Return adds a sweep (X = 30 gives 20 to 40, saved on the bench), opens the Sweeps panel and puts focus in From. It does not start playing.
+- Expected: Tab goes to the next number.
+- Reproduce: click a mirror, click X, type 30, Tab, Return.
+- Proposed: take the sweep buttons out of the Tab order (the owner to decide, as keyboard users then need another way to them). Low priority for mouse users.
+
+## US-37: Closing and reopening Sweeps drops the scan plot and caption but leaves its PNG and CSV buttons
+- Status: open
+- Kind: bug, low
+- Area: ui/tours.js:585-594 (SW_FILL.scan hides the canvas and caption, not the canvas's save row); the same shape in SW_FILL.tol, ui/tours.js:387-406 (likely)
+- Found: visits F7S, G2E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: scan, close with ×, reopen, Scan tab: no plot, no caption, PNG and CSV in the empty area. The scan's numbers are still held for File > Export > Data. Changing tabs alone keeps the plot.
+- Expected: the plot kept, or plot and buttons gone together.
+- Reproduce: any sweep, Scan, ×, open Sweeps again, Scan tab.
+- Proposed: keep the last scan and redraw it, or hide the save row with the canvas.
+
+## US-38: The scan's "where it is set now" line does not move with the setting, and is missing if the setting was outside the range
+- Status: open
+- Kind: bug, medium (the caption says something untrue)
+- Area: ui/tours.js:600-615 (draws the line at the value held when Scan was pressed, never again); ui/optimise.js drawScan (no handling of a value outside From to To)
+- Found: visits E6S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: screen Y 26.2, scan 15 to 40, then type Y = 30: the line stays at 26.2. Scan 30 to 40 with Y = 26.2: no line, and the caption still says "The dashed line is where it is set now".
+- Expected: the line follows the setting; outside the range the caption says so.
+- Reproduce: as above.
+- Proposed: redraw from the current value on bench changes; drop or change the sentence when outside.
+
+## US-39: The scan's Steps and plot are not kept over a reload
+- Status: open
+- Kind: usability, low
+- Area: ui/tours.js:599 (#scanN is a page field, not saved; the scan is held in memory only)
+- Found: visits D1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: Steps 201, reload: the sweep is kept, Steps reads 41, the plot is gone. The docs say "41 steps unless set" and nothing about keeping them.
+- Expected: Steps kept with the sweep.
+- Reproduce: 
+- Proposed: keep the scan's step count in the bench or the browser. Owner's choice whether results are kept.
+
+## US-40: A tolerance ± typed on the Play tab does not show on the Tolerance tab
+- Status: open
+- Kind: bug, medium (the box is empty while the study uses the value)
+- Area: ui/tours.js:387-406 (tab filled once; its boxes not bound to the sweep); ui/sweeps-window.js swShow (swFilled)
+- Found: visits F7S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: with the Tolerance tab opened once, then 0.3 typed in Play: the Tolerance box stays empty with placeholder "16.2 to 36.2" after the ± sign, while the sweep holds tol 0.3, which tolSpread uses. The other direction works (0.7 typed on Tolerance shows on Play). Checked with a Pro account.
+- Expected: both tabs show the same value.
+- Reproduce: Pro, sweep a setting, open Tolerance, go to Play, type 0.3 in Tolerance ±, go back.
+- Proposed: bindSync the .rt-tolpm boxes, or refill the tab when shown.
+
+## US-41: Export data keeps the scan of a bench that New bench has cleared
+- Status: open
+- Kind: bug, high (another bench's numbers go out in a file)
+- Area: engines/data-export.js:29-30 (STUDIES is never cleared); ui/tours.js:240 newProject (likely the same on opening a file, not tried)
+- Found: visits G1S (label), G2E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: scan, File > New bench, Export data: every kind reads (0) except "Sweep results (1)". The zip holds scan.csv with the old bench's "Screen: y, RMS spot" rows under the new bench's name. Sensitivity, Monte Carlo and optimiser results are held the same way (by the code).
+- Expected: (0).
+- Reproduce: Pro, sweep, Scan, New bench, File > Export > Data, tick Sweep results, Export.
+- Proposed: clear STUDIES whenever the project is replaced.
+
+## US-42: The Export data window does not say what Sweep results holds or that its counts cover every tab
+- Status: open
+- Kind: usability, low
+- Area: io/data-export.js:137 and fill(); engines/data-export.js:278-285 (dataCounts)
+- Found: visits G1S, G2E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: one sweep plus one scan reads "Sweep results (2)" with the hint "the sweeps set, RF frequency sweeps and the bench's studies". With an empty Bench 2 in front, the window says "The numbers behind this bench" and counts Bench 1's parts (Readouts 1, Screen data 1, Beams 8, The bench 4). The files have a tab column.
+- Expected: the scan named, and "all tabs" said.
+- Reproduce: scan, open the window; add a tab and open it again.
+- Proposed: list the studies by name in the hint; say "every tab" when there is more than one.
+
+## US-43: Rows in Export data move 11 px when nothing is ticked
+- Status: open
+- Kind: usability, low
+- Area: io/data-export.js say() (the note under the formats shrinks from two lines to one and the centred dialog re-centres)
+- Found: visits G2E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: at 1400x900 the first row goes from y 347 to 358.
+- Expected: rows stay put.
+- Reproduce: open Export data, untick the ticked kind.
+- Proposed: give #dataNote a fixed minimum height.
+
+## US-44: A paused sweep leaves the setting where it stopped, and nothing on screen says how to get back
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, low
+- Area: ui/sweeps.js:189-198 (playNow takes a checkpoint at the first play), 303-309 (pause)
+- Found: visits E1N (F7S noted it), 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: Z 75, play and pause: 82.07; one Undo gives 75 again. After two play and pause rounds one Undo gives the first pause (82.07) and a second gives 75. Removing with × leaves the value (84.66), and Undo restores the sweep. The × tooltip says the setting stays; Pause says nothing and the slider has no mark for the starting value.
+- Expected: a visible way to put it back.
+- Reproduce: 
+- Proposed: a "back to where it was" control or a mark on the slider. Whether Pause should restore is the owner's choice.

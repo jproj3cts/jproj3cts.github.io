@@ -4215,7 +4215,7 @@ const TESTS = [
       d.querySelector('[data-swtab="scan"]').click(); await wait(30);
       d.getElementById('scanRun').click();
       for (let i = 0; i < 200 && !/steps of/.test(d.getElementById('scanResult').textContent); i++) await wait(50);
-      const said = d.getElementById('scanResult').textContent, told = /At -5 to [^,]*, it is limited to 0 or more\./.test(said) && !/\(at -/.test(said);
+      const said = d.getElementById('scanResult').textContent, told = /At -5 to [^,]*, it is limited to 0 or more\./.test(said) && /faces 1 and 2 of the lens cross\./.test(said) && !/\(at -/.test(said);
       d.querySelector('[data-swtab="play"]').click(); await wait(30);
       const box = () => d.querySelector('#swPlayList input[aria-label*=": from"]'), n = box();
       n.focus(); n.value = '-4'; n.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(30);

@@ -49,6 +49,8 @@ So chromatic aberration, spherical aberration and the rest come out of the trace
 
 The lens's edges are faces too. A ray that leaves through its rim, outside the clear aperture, is stopped there.
 
+A lens too thin for its faces has them cross inside its diameter, and cannot be made: a biconvex lens of R 51.5 mm, 25.4 mm across, needs 3.18 mm. The panel says so under the drawing, with what the thickness at the edge would be, down to a thickness of 0. The bench still traces it, but a scan (**Sweeps › Scan**) reads nothing there.
+
 A Gaussian beam met by the rim, a lens turned edge-on or nearly so, loses what the lens covers and goes on with the rest, its field cut to the lens's outline as seen along the beam: its faces and rim as they stand, the glass of a cemented lens as one body, and the air between two elements left open. A flat plate 5 mm thick met edge-on in the middle of a beam of radius 3 mm passes 9.6% of it, as the error function gives, and a biconvex lens passes what rays across the same beam do, to within 2% of the beam.
 
 ### Paraxial readouts

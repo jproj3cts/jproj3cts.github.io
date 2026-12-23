@@ -2,6 +2,8 @@ import { sweepsListChanged, sweepsSync } from './sweeps-window.js';
 import { TEST_MODE, clamp } from '../core/constants.js';
 import { fmtFs, fmtFs2, fmtLen } from '../core/format.js';
 import { hooks } from '../core/hooks.js';
+import { facesCross } from '../core/mask.js';
+import { elementSurfaces } from '../core/stl.js';
 import { studyNow, studyStep } from '../core/study.js';
 import { project } from '../state/project.js';
 import { getEl, lightMode } from '../state/elements.js';
@@ -537,8 +539,8 @@ export function* scanGen(el, path, target, key, n, ms) {
     const v = min + (max - min) * i / (n - 1);
     // (a step the part cannot be at reads nothing: read as it is held at its limit, it would be a flat line of one value)
     const lim = sweepLimit(el, path, v);
-    const why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
-    const r = yield* run.read(() => setParam(el, path, v), () => (why ? null : metricRaw(target, key)), () => ({ i, n, pts }));
+    let why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
+    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } return why ? null : metricRaw(target, key); }, () => ({ i, n, pts }));
     if (r.moved) return { pts, n, moved: true };
     pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null, ...(why ? { why } : {}) });
     if (ms === undefined || i === n - 1 || performance.now() - t0 < ms) continue;

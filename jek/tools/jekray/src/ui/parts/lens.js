@@ -3,7 +3,7 @@ import { glassKey } from '../../core/glass.js';
 import { deg, project } from '../../state/project.js';
 import { lensStacks, lensSurfaces, sagFn } from '../../core/geometry.js';
 import { elementSurfaces } from '../../core/stl.js';
-import { frame } from '../../core/mask.js';
+import { facesCross, frame } from '../../core/mask.js';
 import { ctx, drawMount, getCss, lightLayer, pathLocal, selInk, surfPoints } from '../render.js';
 import { bindSync, fid, numInput, panel, param, paramCell, radiusRefused, selectBox, selectField, setFid } from '../panel.js';
 import { h } from '../dom.js';
@@ -205,14 +205,9 @@ function lensDiagram(el, rIn) {
     const xd = W - 12; g.beginPath(); g.moveTo(xd, Y(a)); g.lineTo(xd, Y(-a)); g.stroke();
     for (const yy of [Y(a), Y(-a)]) { g.beginPath(); g.moveTo(xd - 3, yy); g.lineTo(xd + 3, yy); g.stroke(); }
     g.save(); g.translate(xd - 7, cy); g.rotate(-Math.PI / 2); g.fillText('\u00d8 ' + (+(2 * a).toPrecision(4)), 0, 0); g.restore();
-    // faces that cross before the rim: the edge thinner than nothing
-    let cross = '';
-    for (let i = 0; i + 1 < ss.length; i++) {
-      const A = P[i], B = P[i + 1], m = el.materials[Math.min(i, el.materials.length - 1)];
-      if (!m || m.glass === 'AIR' || el.gaps[i] === 0) continue;
-      const e = Math.min(B[0][0] - A[0][0], B[B.length - 1][0] - A[A.length - 1][0]);
-      if (e < -1e-9) cross = 'Faces ' + (i + 1) + ' and ' + (i + 2) + ' cross before its rim (its edge would be ' + (+e.toPrecision(3)) + ' mm thick): make it thicker, or smaller across.';
-    }
+    // faces that cross before the rim: the glass between them thinner than nothing
+    const x = facesCross(el, elementSurfaces(el));
+    const cross = x ? 'Faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' cross before its rim (its edge would be ' + (+x[1].toPrecision(3)) + ' mm thick): make it thicker, or smaller across.' : '';
     warn.textContent = cross; warn.hidden = !cross;
   };
   bindSync(cv, () => requestAnimationFrame(draw));

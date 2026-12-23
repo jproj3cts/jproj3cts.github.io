@@ -20298,6 +20298,34 @@ const TESTS = [
       return out.every(Boolean) ? 1 : 0;
     }),
   },
+  {
+    name: 'The second click of a double click does not go through a menu or a dock the first one shut; a double click on the bench is as it was',
+    why: 'the page as a reader has it, a mirror chosen: Fit view in the View menu double-clicked with a button of the bar moved under it, and the Sweeps dock’s Close with the bench behind it: what is behind takes no press and no click, and the mirror stays chosen (it was let go). The same two presses on the bench both arrive, and one press after the time of a double click does. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, W, wait }) => {
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 0, length: 20 }] }); await J.settled(20000);
+      let got = []; const cv = D.getElementById('bench'); for (const t of ['pointerdown', 'click', 'dblclick']) D.addEventListener(t, e => got.push(t + ':' + (e.target.id || e.target.tagName)));
+      const press = (x, y, detail) => {
+        const el = D.elementFromPoint(x, y), o = { clientX: x, clientY: y, button: 0, bubbles: true, cancelable: true, view: W, detail };
+        el.dispatchEvent(new W.PointerEvent('pointerdown', { ...o, buttons: 1, pointerId: 1, isPrimary: true, pointerType: 'mouse' }));
+        el.dispatchEvent(new W.PointerEvent('pointerup', { ...o, pointerId: 1, isPrimary: true, pointerType: 'mouse' })); el.dispatchEvent(new W.MouseEvent('click', o)); return el;
+      };
+      const mid = el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+      // a menu
+      J.select('M'); await wait(100); const item = D.getElementById('btnFit'), menu = item.closest('.rt-menu');
+      D.querySelector('[aria-controls="' + menu.id + '"], [aria-haspopup]') && [...D.querySelectorAll('[aria-haspopup]')].find(b => b.closest('.rt-more') && b.closest('.rt-more').contains(item)).click(); await wait(300);
+      const p = mid(item), on1 = press(...p, 1) === item || item.contains(D.elementFromPoint(...p)); await wait(110); const shut = !menu.getClientRects().length; got = []; press(...p, 2);
+      const menuOk = on1 && shut && !got.length && J.selectedName() === 'M'; const a = JSON.stringify({ on1, shut, got, sel: J.selectedName() });
+      // the Sweeps dock
+      await wait(700); D.getElementById('btnSweepsWin').click(); await wait(500); const x = D.getElementById('sweepsClose'), q = mid(x);
+      press(...q, 1); await wait(110); got = []; const behind = D.elementFromPoint(...q); press(...q, 2);
+      const dockOk = !x.getClientRects().length && !got.length && J.selectedName() === 'M', b = JSON.stringify({ behind: behind.id, got, sel: J.selectedName() });
+      await wait(700); got = []; press(...q, 1); await wait(110); press(...q, 2); const bench = got.filter(t => /^pointerdown/.test(t)).length === 2 && got.filter(t => /^click/.test(t)).length === 2;
+      const ok = menuOk && dockOk && bench;
+      if (!ok) console.log('second press', a, b, JSON.stringify(got), J.selectedName());
+      return ok ? 1 : 0;
+    }),
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

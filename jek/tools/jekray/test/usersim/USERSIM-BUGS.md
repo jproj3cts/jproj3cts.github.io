@@ -23,6 +23,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the hint says where Add is.
 - Reproduce: File › New bench, close the welcome card.
 - Seen again: 23 Dec 2026, C2S, C4E, C5E, D2S, D7S
+- Seen again: 23 Dec 2026, B1N, B2S, F8N, H1S, H4S, A2N
 
 ## US-2: Escape does not close a parts group's list on the rail
 - Status: fixed in 26c64746. Confirmed 23 Dec 2026.
@@ -43,6 +44,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
   count, but the panel reads as if no light were launched. The bench a new visitor meets shows it too (0, 0, 0, 4).
 - Expected: figures for the light as it is being worked out, or none for rays when there are none.
 - Reproduce: open JEKray for the first time and read the Bench panel.
+- Seen again: 23 Dec 2026, A2N, B1N, E2S, F4S, F5S, F8N, G6S, H1S, H4S, H5N, J1N. J1N read it as "the bench is already broken"
 
 ## US-4: A sweep's From and To boxes cut a long value short, so two different values look the same
 - Status: fixed in 31e9d27f. Confirmed 23 Dec 2026.
@@ -63,6 +65,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
   narrowed by hand round one fringe.
 - Expected: position and reading at the pointer.
 - Reproduce: scan any setting, rest the pointer on the curve.
+- Seen again: 23 Dec 2026, H5N
 
 ## US-6: A scan holds the whole page until it is done
 - Status: fixed in 45de9a42. Confirmed 23 Dec 2026 (4.1 s in the visit, 3.7 s when replayed). Not noted by the user; from the page's
@@ -84,6 +87,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
   shows), so someone going for the free account would take their sweep away.
 - Expected: badge and button side by side.
 - Reproduce: signed out, 1400x900, the starting bench: select Fold mirror, the ∿ beside X; look at the row's right end.
+- Seen again: 23 Dec 2026, E2S
 
 ## US-8: Sign-up note about exporting images appears when no export was asked for
 - Status: fixed in c8a6bcfe (the title only)
@@ -95,6 +99,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: signed out, close the welcome card, click Screen, set X to 26, 27, 28, wait 2 s.
 - Proposed: change the title to fit the trigger. The timing and what the prompt offers are the owner's decision (the code comment says it is meant).
 - Seen again: 23 Dec 2026, C4E, C5E, E4S
+- Seen again: 23 Dec 2026, A2N, B1N, B2S, E2S, F4S, F8N, H5N, J1N. In F4S it came over the 3D view, in H5N on opening the Sweeps menu
 
 ## US-9: Welcome card offers a free account to someone signed in
 - Status: fixed in 4ff4633c
@@ -106,6 +111,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: signed in, first visit, on a connection where /v1/me takes more than about 0.4 s.
 - Proposed: add the offer only when accountKnown && !account; add it from accountLoadedHere if the card is still up.
 - Seen again: 23 Dec 2026, D2S, D5S
+- Seen again: 23 Dec 2026, G6S, H1S
 
 ## US-10: Menu bar moves while the page loads, so a click lands on the next menu
 - Status: fixed in 479f5215
@@ -136,6 +142,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: no such word.
 - Reproduce: Take the tour.
 - Proposed: put join in the filtered list, e.g. ...[p, join].filter(Boolean).
+- Seen again: 23 Dec 2026, F8N (the Exercises window has the same fault, an entry above)
 
 ## US-13: Tour names buttons that are not on screen
 - Status: fixed in 6e889a38 and 92361947
@@ -146,6 +153,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: "Add, then Lens", with the Lenses icon or Add highlighted.
 - Reproduce: Take the tour, add the source.
 - Proposed: reword the three tours; point tourTarget at the group icon holding the part.
+- Seen again: 23 Dec 2026, F8N
 
 ## US-14: Tour puts the source outside the view
 - Status: fixed in 8321477c
@@ -156,6 +164,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the source in view.
 - Reproduce: 1400x900, Take the tour, Add, Source.
 - Proposed: place from the visible width, or fit the view after placing.
+- Seen again: 23 Dec 2026, F8N
 
 ## US-15: Undo after opening an example leaves the example's name, light model and view
 - Status: fixed in 73c398b5
@@ -166,6 +175,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the bench as it was.
 - Reproduce: first visit, File > Open an example, Michelson, Undo.
 - Proposed: for the step taken when another bench replaces this one (checkpoint(true)), keep the whole project's settings, name and views.
+- Seen again: 23 Dec 2026, F8N: after an exercise as well; checked in the current build, Undo there brings back name, light, notes and settings
 
 ## US-16: "New bench" clears every tab but says "the current bench"
 - Status: fixed in bd8bc7cd (words only; what is cleared is unchanged)
@@ -198,6 +208,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: as the screen is.
 - Reproduce: 
 - Proposed: correct the words; rebuild and regenerate the guide.
+- Seen again: 23 Dec 2026, F8N ("+ Add part")
 
 ## US-18: Dragging a group icon from the rail on to the bench does nothing
 - Status: fixed in a2e34a74
@@ -209,6 +220,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: as above.
 - Proposed: open the group's list when a drag starts on its icon; correct the shortcuts line.
 - Seen again: 23 Dec 2026, C4E, C5E, D7S
+- Seen again: 23 Dec 2026, A2N, B1N, H1S, H4S
 
 ## US-19: Bench's name disappears from the bar after the first change
 - Status: fixed in 321a78d9
@@ -249,6 +261,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: opens at the top.
 - Reproduce: Help > Keyboard and mouse shortcuts.
 - Proposed: autofocus on the heading or set scrollTop = 0 after showModal.
+- Seen again: 23 Dec 2026, F8N
 
 ## US-23: "Leave site?" on closing although the bench is autosaved
 - Status: left as it is, by the lead’s decision, 23 Dec 2026: by design; the wording or the choice is the owner’s
@@ -260,6 +273,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: change a value, close the tab.
 - Proposed: owner's call whether to ask at all when the autosave has succeeded.
 - Seen again: 23 Dec 2026, D2S, D5S, D7S
+- Seen again: 23 Dec 2026, H5N (on reload)
 
 ## US-24: A part's panel hides the part just selected
 - Status: fixed in 4a45457e (the view moves only when the panel would cover the part)
@@ -271,6 +285,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: first visit, click Fold mirror in the Bench list or on the bench.
 - Proposed: if the selected part falls under the panel, pan by the least that shows it. The comment shows the stillness is meant, so the owner should choose.
 - Seen again: 23 Dec 2026, E4S (lens, mirror and screen hidden with the screen's panel and Sweeps open at 1280 × 720)
+- Seen again: 23 Dec 2026, J1N; H1S, H4S and E2S add that the Sweeps panel covers the swept part and the view does not move
 
 ## US-25: Z is not marked as height in the Position rows
 - Status: fixed in bd4268b2 (shown as "Z (height)"; the setting’s name in sweeps, scripts and files is unchanged)
@@ -281,6 +296,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the row says height without hovering.
 - Reproduce: click the lens, read Position.
 - Proposed: name the row "Height (Z)". Owner's call, as the name is also in sweeps and scripts.
+- Seen again: 23 Dec 2026, E2S, H5N
 
 ## US-26: Names that state a value keep it when the value changes
 - Status: left as it is, by the lead’s decision, 23 Dec 2026: by design; the wording or the choice is the owner’s
@@ -391,6 +407,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: Tab goes to the next number.
 - Reproduce: click a mirror, click X, type 30, Tab, Return.
 - Proposed: take the sweep buttons out of the Tab order (the owner to decide, as keyboard users then need another way to them). Low priority for mouse users.
+- Seen again: 23 Dec 2026, H5N (Return went to the Angle box)
 
 ## US-37: Closing and reopening Sweeps drops the scan plot and caption but leaves its PNG and CSV buttons
 - Status: fixed in 753e395e
@@ -473,6 +490,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: 
 - Proposed: a "back to where it was" control or a mark on the slider. Whether Pause should restore is the owner's choice.
 - Seen again: 23 Dec 2026, D7S (left at 153.64°)
+- Seen again: 23 Dec 2026, E2S (after removing the sweep)
 
 ## US-45: A lens 0.2 mm or more off the beam's height bends a Gaussian beam twice, so the spot reads 1.2 mm in place of micrometres
 - Status: fixed in f6f8a573. The faces are met in 3D past their rims too, so a face just left is no longer met again, and a real second meeting (a beam going back and forth between two faces) still is. The same commit puts right the s and p losses of a beam above or below a curved face's middle, which were the wrong way round. Left: a beam rising steeply (some 40°) and split at a screen's edge has its footprint there drawn unstretched up the face.
@@ -577,6 +595,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: opening bench, click the screen, Y 26, Enter.
 - Proposed: run the syncs that read the trace (the line, the tabs' greying) after the trace, with `updateReadouts()` (ui/render.js:1356), including when the diffracted field or a worker's answer arrives.
 - Seen again: 23 Dec 2026, C2S, C4E, D5S, D7S (line and Readout apart during a sweep), E4S (line 143.7 µm, Readout 186.7 µm). New: the Rays tab's plot and CSV too, above
+- Seen again: 23 Dec 2026, A2N, B1N, H4S
 
 ## US-52: The detector's line says "0 mW on it · 0 V out" where its Readout says "Not read"
 - Status: fixed in 5a7bcedf
@@ -622,6 +641,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: take the RMS, w and power from the field's result once it is in ("being worked out" until then). PLANS.md has this as overhaul 3 ("a screen's readout tabs follow the bench's light
   model"), decided and not started; the owner agrees that plan first. Until then, "Read from the Gaussian beams" as the detector says.
 - Seen again: 23 Dec 2026, C2S (100% through a slit mask), C4E, D5S, E4S, G5S. New: "No light reaches it" behind a slit, above
+- Seen again: 23 Dec 2026, J1N's bench in the diffracted field: 1.129 µm behind any iris
 
 ## US-55: "Full width" in Gaussian light is the width of the calculation's window
 - Status: the count is fixed in cf72b0cf ("Beams arriving", and in the docs' Screen page). The width is open: the owner's choice, see Proposed
@@ -637,6 +657,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
   beam and still defined for fringes and several beams; keep "Full width", the distance between the outermost rays, for Rays. Scan, the optimiser and the data export then take the same figure,
   and saved sweeps of Full width in Gaussian light change by the definition (from 8w to 2w).
 - Seen again: 23 Dec 2026, C4E, D2S
+- Seen again: 23 Dec 2026, A2N, B1N. B1N worked out that it is 16 × RMS
 
 ## US-56: The Bench panel gives the first source's figures on every tab, an empty one included
 - Status: fixed in fec766b2 and 622efd50
@@ -648,6 +669,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the figures of the open tab's first source; none on an empty tab.
 - Reproduce: "+" beside Bench 1.
 - Proposed: take `probeSrc` from the open tab (it must then be in the trace's key, or the probes traced for each tab), and count per tab. Light that comes in from another tab through a link plane needs a choice.
+- Seen again: 23 Dec 2026, A2N, F8N
 
 ## US-57: The Bench panel says 0 rays and "Dropped below the power floor 4" while a beam is drawn
 - Status: fixed in fec766b2
@@ -660,6 +682,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: open the page, read the Bench panel.
 - Proposed: rows by light model; two counters in place of one, "Weak reflections not followed" for line 2135 when only `ghosts` stops it.
 - Seen again: 23 Dec 2026, C4E, D2S, D5S, E4S, G5S
+- Seen again: 23 Dec 2026, A2N, B1N, E2S, F4S, F5S, F8N, G6S, H1S, H4S, H5N, J1N. J1N read it as "the bench is already broken"
 
 ## US-58: A screen gives its power as a percentage only
 - Status: fixed in cf72b0cf
@@ -695,6 +718,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: Diffracted field, the screen's Diffraction tab, a source left unpolarised.
 - Proposed: where the launches are one source's s and p, say so, or leave the note out once the peak counts both.
 - Seen again: 23 Dec 2026, C4E
+- Seen again: 23 Dec 2026, H1S
 
 ## US-61: Glass outside its measured range is flagged only in the lens's own Readout
 - Status: the word in the Bench panel is fixed in 02439b9a. Absorption outside the range is open: the owner's choice, see Proposed
@@ -789,6 +813,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 25%. (Not 39.3%: a fan is a uniform pupil by design, source.md: "The ray fan's rays carry equal power: a fan is a uniform pupil, not a Gaussian one".)
 - Reproduce: source w 1 mm, Stop 1 mm, screen, Rays.
 - Proposed: test a ray that carries a height against `stopMargin(el)` (it exists, and holds the slit's height too), as `open` does for a box's wall. Update the assumption in stop.md. Lines of rays stay as they are.
+- Seen again: 23 Dec 2026, found again by a second checker
 
 ## US-70: The iris's "Power stopped" reads 0% in Gaussian beams and in the diffracted field
 - Status: open
@@ -799,6 +824,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 13.5%, 60.7%, 50%.
 - Reproduce: opening page, a source, a Stop, click the stop.
 - Proposed: in Gaussian beams add w × (1 − through) to `blocked` where `qShare` is cut; in the field, the field's own loss there, or "read in Rays or Gaussian beams".
+- Seen again: 23 Dec 2026, B2S, J1N (closed iris, 0% too)
 
 ## US-71: Opening bench, diffracted field: the lens's aberration is left out, the spot comes out 7.6 times too bright, and the advice given does not help
 - Status: open
@@ -820,6 +846,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: +132.3 mm.
 - Reproduce: two lenses f 100 and f 200, 150 mm apart, collimated source, read the Bench panel.
 - Proposed: the sign from the outgoing slope against the incoming height (the outer ray crossing the axis is what tells them apart), with the handedness turned once for each mirror. Test: a relay and a folded one.
+- Seen again: 23 Dec 2026, H5N (one lens and a fold mirror)
 
 ## US-73: "Radius holding 80%" and the enclosed energy curve go in steps, a few percent out
 - Status: open
@@ -980,6 +1007,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: an icon or word for examples.
 - Reproduce: look at the bar.
 - Proposed: the word "Examples", or another icon.
+- Seen again: 23 Dec 2026, G6S, H5N
 
 ## US-89: Add's window covers the bench it asks to be dragged on to
 - Status: open
@@ -1020,3 +1048,292 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 
 - Reproduce: 
 - Proposed: 
+
+## US-95: The light through a small iris is wrong, and a closed one lets some through
+- Status: open
+- Kind: bug, high for a pinhole, low for a closed iris
+- Area: engines/trace.js:134-159 (`apertureShare`: 64 x 64 samples over ±2.6 w, each counted in part by its distance from the edge). For w 5 mm a cell is 0.41 mm. Likely also line 1752 on, where the share has a floor (closed and 0.1 mm give the same number)
+- Found: visits J1N (the closed iris: 0.0001988%), 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: opening bench without lens and mirror; "true" is 1 - exp(-2a²/w²):
+  | Aperture | Trace's share (two halves added) | True |
+  |---|---|---|
+  | 5 mm | 39.43% | 39.35% |
+  | 2 mm | 7.66% | 7.69% |
+  | 1 mm | 2.157% | 1.980% |
+  | 0.5 mm | 0.682% | 0.499% |
+  | 0.3 mm | 0.271% | 0.180% |
+  | 0.1 mm | 0.0002% | 0.0200% |
+  | 0 | 0.0002% | 0 |
+
+  On the opening bench's screen, which should read 91.79% of the true share: 0.626% at 0.5 mm (0.458%), 0.2487% at 0.3 mm (0.165%). A 0.1 mm pinhole passes about 100 times too little. A closed iris reads "Spot 1.129 µm RMS · 0.0001988% of the light".
+- Expected: the true share, and "No light reaches it" for a closed iris.
+- Reproduce: opening bench, Stop at X -30, aperture 0.5, then 0.
+- Proposed: sample the opening rather than the beam when the opening is the smaller (or use `cellShare`, which engines/fibre-face.js already has, or the closed form for a round centred hole). A share of 0 ends the beam.
+
+## US-96: In Gaussian beams, the spot behind an iris stays the size it was without one
+- Status: open
+- Kind: usability, medium
+- Area: ui/readouts.js (screen); docs free-space/stop.md, "The field"
+- Found: visits J1N (the beam drawn at 10 mm past a 5 mm hole; the spot still 1.129 µm), 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: at 5, 1, 0.5 and 0.3 mm the screen reads 1.129 µm RMS each time. Behind a 1 mm hole at f 50.6 mm the first dark ring has a radius of 1.22 λf/D = 39 µm. In the diffracted field the line under the name gives the same 1.129 µm (US-54). The bench draws the beam past the hole at its full width.
+- Expected: a note on a screen that a cut beam reaches: "cut on its way; its spread from the cut is in the diffracted field".
+- Reproduce: opening bench, Stop at X -30, 1 mm, click the screen.
+- Proposed: that note, a line in the docs, and the envelope drawn no wider than the hole. The owner should decide whether the drawing changes.
+
+## US-97: A laser at 0 mW is still drawn, and in Rays the screen says it gets 91.79% of the light
+- Status: open
+- Kind: bug, medium
+- Area: ui/render.js:492 and 780: `powerTop` is 0, `byPow` is then falsy, and the light is drawn as with fading off (line 545). For the figure in Rays: engines/screen-stats.js:234 (`powerPct` from ray weights, not mW)
+- Found: visits J1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: Power 0: the beam is drawn to the screen, one step paler (pixel 67,59,58 against 79,59,54 at 1 mW). Gaussian beams and the field: "No light reaches it". Rays: "Spot 33.88 µm RMS · 91.79% of the light".
+- Expected: no light drawn, no reading in any model, and on the source "0 mW: it sends no light".
+- Reproduce: opening bench, source, Power 0; then Settings > Rays, click the screen.
+- Proposed: tell "no top known" from "top is 0", and do not launch a source of 0 mW, or skip its light in both places.
+
+## US-98: A share link loses the light model, the accuracy, the boxes and how the bench is shown
+- Status: open
+- Kind: bug, high (whoever opens the link reads other numbers)
+- Area: io/share.js:77-121 (`shareData` lists what it sends; `serialize()` in state/elements.js:565 has more). The same data makes the QR code, the embed and the old #p= link
+- Found: visits none noticed. H4S shared a bench in Gaussian beams, the default, so "light included" passed by luck, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: shared and opened in a fresh browser:
+  - light: diffracted field, logarithmic → Gaussian beams, linear
+  - accuracy Fine → Normal; hardware Imperial → Metric; the mark of a power floor typed by hand gone
+  - boxes: 1 → 0
+  - name size (3 mm; fixed size 20 px) → 1.43 mm, not fixed; grid holes off → on
+  - from the code, not tried: `mods`, the modules a bench carries
+
+  The opening bench shared in Rays: the sender's screen reads 33.88 µm RMS, the reader's 1.129 µm. The Share box says "Anyone with the link opens this bench as it is now". Kept: parts, sweeps, suppressed parts, notes, view, snap, interactions, power floor, ghosts, the part panel. The current build loses the light and the boxes too.
+- Expected: the bench as it is.
+- Reproduce: Settings > Rays, Share, open the link in a private window.
+- Proposed: start from `serialize()` and leave out what equals the default. Add a test that a bench with every setting changed comes back the same. Links already made cannot be mended.
+
+## US-99: A shared bench with a sweep gives no sign of the sweep
+- Status: open
+- Kind: usability, low
+- Area: io/share.js:33 (`uiState`: part panels only, not the Sweeps panel); the words at io/share.js:209
+- Found: visits H4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: H4S shared with the Sweeps panel open and playing; the reader got a still bench with the Sweeps panel shut. In my own run the link's state held the part panels and nothing of the Sweeps panel. The box says "the same panels open … and its sweeps ready to play". The embed has a Play button; the page has none.
+- Expected: the Sweeps panel open if it was, or Play in the "A shared bench" bar.
+- Reproduce: add a sweep with the panel open, Share, open the link.
+- Proposed: put the dock's state and tab in `ui`, or a Play button in `sharedBar`.
+
+## US-100: Opening Share makes and stores a new link each time anything at all differs, a selection or zoom included
+- Status: open
+- Kind: bug, medium (a free account has three links)
+- Area: io/share.js:169-181 (`shortLink` is keyed by the whole data, `ui` and `view` included); 199-203 (made on opening the box)
+- Found: visits H4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: Share: 1 link. Share again: still 1. Select another part, Share: 2. Zoom, Share: 3. The list shows three rows alike: name, code, date, "opened 0 times". From `FREE_LINKS = 3`, a free account's would then be used up.
+- Expected: a link made when asked for, and rows that can be told apart.
+- Reproduce: signed in, Share, Close, click another part, Share.
+- Proposed: open the box with the links there are and a "Make a link" button; or reuse the link when only the view or selection differs. Add the time to each row and "a link stays as the bench was when it was made". Making one on opening saves a click, so the owner should choose.
+
+## US-101: Share, signed out: the way out it offers asks for an account again, and it says links need JEKrayPro
+- Status: open
+- Kind: bug, medium
+- Area: io/nudges.js:37-48 (`shareSignIn`); ui/actions.js `saveFile` (behind `accountGate`); jek-api/src/links.js:43
+- Found: visits H5N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: "Or send it as a file: save it as a .jekray file" opens "Saving the file needs a free account". The box also says "Short links come with JEKrayPro", while the Share button's own tooltip says "a free account keeps three at once; JEKrayPro any number", which is what the API gives, and File > Copy a share link is marked "Free account".
+- Expected: only ways out that work; "a free account keeps three links".
+- Reproduce: signed out, Share, then "save it as a .jekray file".
+- Proposed: take the line out, or let the file be saved from there (what is free is the owner's decision). Correct the sentence about links.
+
+## US-102: The embed's "Open in JEKray" is half under the 2D/3D tabs
+- Status: open
+- Kind: bug, medium
+- Area: style.css:894 (`.rt-embedbar`, right 0.6rem, bottom 0.6rem) under `.rt-benchtabs`
+- Found: visits H4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: at 1272 x 630 the button runs from x 1148 to 1262 and y 590 to 620; the 2D and 3D tabs cover it from about x 1192 and y 602. It reads "Open i".
+- Expected: the whole button.
+- Reproduce: the Share box's embed address in a window.
+- Proposed: put the bar above the tab strip (bottom: the strip's height + 0.6rem).
+
+## US-103: Opening a file or link with a suppressed part reports it as "left out", though it is there
+- Status: open
+- Kind: bug, medium (it tells the user their file is faulty)
+- Area: io/open.js, `checkImport` (lines 74-84): `got` holds the project's elements, not the suppressed ones, which are kept apart
+- Found: visits none; found while checking H4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: "Opened, with 1 change … Spare: type "screen" is not one of source, mirror, lens, screen, stop…: left out." The part is on the bench, struck through in the list. Both by File > Open and by a share link.
+- Expected: no report.
+- Reproduce: suppress a part, save, open the file.
+- Proposed: build `got` from `allParts()`.
+
+## US-104: A power floor just under 50% puts out an unpolarised laser that keeps 96% at each face
+- Status: open
+- Kind: bug, low (nobody needs a floor this high; Draft uses 1%)
+- Area: engines/trace.js:1169 (`floorOf`) and the tests `w < floorOf(fo)`; an unpolarised source is two launches of half its power
+- Found: visits F5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: in Rays, floors 40 and 45%: 91.79% on the screen. 47%: "No light reaches it" (each half carries 0.479 past the first face and 0.459 past the second). 50%: dark after the first face. The same source polarised, floor 50%: 91.79%. In Gaussian beams the floor of 50% stops nothing (91.79%). Nothing says that the floor stopped the light.
+- Expected: the floor taken against the ray's own launch.
+- Reproduce: Rays, Bench settings, Power floor 50.
+- Proposed: compare with the launch's own weight (halve the floor for each half). Say in the Bench panel when light above 1% was dropped.
+
+## US-105: "Ray segments drawn" does not count segments, and "Interactions per ray" does not move it
+- Status: open
+- Kind: bug, low
+- Area: ui/readouts.js:129 (`T.rays.length`, pieces of ray kept, not legs)
+- Found: visits F5S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: 1014 with the light reaching the screen (338 lines of 4 straight legs: 1352) and 1014 with Interactions 2, where the light ends at the mirror. Stopped at the limit: 343, for 338 lines (three first-order probes and others are counted too). The back focal distance changes from 26.19 to 49.39 mm, since the mirror is no longer reached: right for that setting, but not said.
+- Expected: a count of legs, or no row.
+- Reproduce: Rays, Bench settings, Interactions per ray 2.
+- Proposed: sum the legs (`rayLegs`), leave the probes out of `limited`. Goes with US-57.
+
+## US-106: Zoom to selection in the 3D view moves the hidden 2D view
+- Status: open
+- Kind: bug, medium
+- Area: ui/actions.js:703 (the menu's `zoomToSelection` has no 3D case; the right-click menu's, line 282, has one)
+- Found: visits F4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: lens selected, 3D, View > Zoom to selection: the camera does not move. The 2D view goes from (-44.4, 7.0) at 7.71 px/mm to (0, 0) at 19.42. The Z key in 3D does move the camera.
+- Expected: the camera moves; the 2D view stays.
+- Reproduce: as above, then back to 2D.
+- Proposed: `V3D.active() ? V3D.zoomSel() : …` in the menu's handler (and the same for button in the panel of several parts, ui/panels.js:1150).
+
+## US-107: View › Side panel does nothing when there is nothing closed to bring back
+- Status: open
+- Kind: usability, low
+- Area: ui/tours.js:295; page.html:133
+- Found: visits A2N, F4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: it only undoes the × of the Bench panel. With a part's panel closed by × (which also drops the selection), or with both panels open, nothing happens. The item has a + icon, is not greyed, and cannot close a panel. "Parts list and readout" beside it does the hiding and showing. Its tooltip: "The panel of the selection, or of the bench, after its × closed it".
+- Expected: a tick that shows and hides, or no item.
+- Reproduce: click a part, close its panel with ×, View > Side panel.
+- Proposed: take it out, or make the two items one. Layout: the owner's choice.
+
+## US-108: The Exercises window ends with "nullnullnull"
+- Status: open
+- Kind: bug, low
+- Area: ui/challenge.js:272-282 (`replaceChildren` given null for each part of the empty Challenges section, and a fourth for someone signed in)
+- Found: visits F8N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: "nullnullnull" signed out, "nullnullnullnull" signed in. Still so in the current build (US-12 fixed the tour's card only).
+- Expected: no such words.
+- Reproduce: Help > Tours and exercises > Exercises…
+- Proposed: `[…].filter(Boolean)`. Look for other `replaceChildren(… : null)`: ui/dom.js could offer one that skips null.
+
+## US-109: An exercise's card covers the part to be turned
+- Status: open
+- Kind: usability, medium
+- Area: ui/challenge.js:40 (`fitView()` does not know of the card); style.css:2045
+- Found: visits F8N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: exercise 1 at 1400 x 900: the card covers y 50 to 193 at the top middle, and most of Mirror 2, the one part that may be changed. Its turning handle may be under it as well. The card also covers the parts rail.
+- Expected: the part the exercise names in the open.
+- Reproduce: Exercises…, Aim with a mirror.
+- Proposed: fit the bench into what the card leaves, or put the card at the foot.
+
+## US-110: New bench keeps the last bench's notes and settings
+- Status: open
+- Kind: bug, medium
+- Area: ui/tours.js:263 (`newProject` clears parts, tabs, name; not `notes`, `light`, `accuracy`, `minPower`, `maxBounces`, `ghosts`, `snap`, `hardware`)
+- Found: visits H1S (light model and view), 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: before: notes "mine", field light, interactions 2, floor 5%, ghosts on, snap 25 mm, Fine. After Clear the bench: all of them as before. With 2 interactions the new bench stops its light after one lens, and nothing on it says why. The current build keeps the notes ("my notes") too. The docs (stl.md) say "A new bench is metric".
+- Expected: a new bench as one opened for the first time; the notes gone.
+- Reproduce: File > Notes, write something; Bench settings, Interactions 2; File > New bench.
+- Proposed: load the defaults (Undo now brings the whole bench back, US-15). Whether the light model and snap are the person's habit or the bench's is the owner's choice; the notes are not.
+
+## US-111: A new part arrives at a fixed angle; it does not turn to the light
+- Status: open
+- Kind: usability, medium
+- Area: ui/experimental.js:172 (`addPart`), each part's `make` in parts/
+- Found: visits B2S (photodetector back to front), H1S (screen edge-on). A2N and B2S took a mirror's fixed 135° for turning by itself, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: a screen dropped at (25, -11) on the folded line: Angle 180. A mirror always comes at 135, B2S's second one too, where -135 was needed. A photodetector comes at 180; with its back to the beam it says "0 mW on it · 0 V out" and nothing about its back. A screen edge-on says "No light reaches it".
+- Expected: a detector or screen dropped on a beam faces it; or a line that says it is edge-on or back to front.
+- Reproduce: opening bench, drag a screen between the mirror and the Screen.
+- Proposed: on dropping, find the beam under the part and face it. Smaller: "The light meets its back: right-click, Turn round". The owner should choose the first, since it changes where a part lands.
+
+## US-112: A part's drag snaps to 1 mm at any zoom, and nothing says so
+- Status: open
+- Kind: usability, medium
+- Area: ui/pointer.js:116 (`snapVal`)
+- Found: visits B1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: at 150 px/mm the screen at Y 26.2 was dragged up 40 px (0.27 mm): it went to 26, down 0.2 mm, and four more such drags left it there. Shift drags freely; that is only in the shortcuts list for a ruler. B1N had to find the setting.
+- Expected: a step that gets finer as the view does, or a hint while dragging ("1 mm steps, Shift: free").
+- Reproduce: opening bench, zoom in on the screen, drag it by less than half a millimetre.
+- Proposed: the hint is small. A step that follows the zoom changes how parts line up: owner. Also snap the distance moved, not the place, so a part off the grid does not go backwards.
+
+## US-113: A screen can be picked only by its front face, not by its body
+- Status: open
+- Kind: bug, medium
+- Area: ui/parts/hits.js:12, `hitSurface` (7 px either side of the face); the body drawn behind it is 1.5 mm deep
+- Found: visits B1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: dragging from 2 px in front of the face and 4 px behind it moves the screen. From 10, 20, 40 and 80 px behind it does not, at 7.7, 40 and 150 px/mm. At 150 px/mm the body is 225 px deep, and about 3% of it can be picked.
+- Expected: the drawn body picks the part.
+- Reproduce: zoom in on the screen, drag its orange body.
+- Proposed: test the body's outline as well. Look at the mirror too, which has a drawn body.
+
+## US-114: Sync phases sets every phase to 0
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, low
+- Area: ui/sweeps.js:332; page.html:355 (the button in the Sweeps panel has no tooltip)
+- Found: visits E2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: phases 90 and 45 → 0 and 0. Undo brings them back.
+- Expected: a button of that name restarts the sweeps together at their phases.
+- Reproduce: Sweeps, Phase 90, Sync phases.
+- Proposed: name it "Zero phases", or restart the clock and keep the phases. Give it the tooltip.
+
+## US-115: A sweep's slider shows no value
+- Status: open
+- Kind: usability, low
+- Area: ui/sweeps-window.js (the Position column)
+- Found: visits E2S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: the slider has no number beside it; the value is only in the part's own panel.
+- Expected: the value beside the slider.
+- Reproduce: Sweeps, drag Position with no part selected.
+- Proposed: the value in the row. The row is full at 1070 px, so what gives way is a layout choice.
+
+## US-116: Pictures are all named after the bench alone, and in 3D the picture is of the 2D bench
+- Status: open
+- Kind: usability, medium (the 3D part misleads), low (names)
+- Area: io/layout.js:61 (`base`); ui/menus.js:50 (`showPicture`)
+- Found: visits G6S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: whole bench, current view: both "Untitled bench.png". With the 3D view open, "What is on the screen now" saved a picture of the 2D bench, which was not on the screen; the window does not say so. The 3D view's camera button saves "…-3d.png". The window goes back to whole bench and PNG each time.
+- Expected: "- view" in the name; in 3D, the 3D view, or a line naming the camera button.
+- Reproduce: 3D, File > Export > Picture of the bench…, What is on the screen now.
+- Proposed: in 3D let that choice save the 3D view, or relabel it. Keep the last choices for the visit.
+
+## US-117: With "Fade weak rays and beams" off, the beam is fainter
+- Status: open
+- Kind: bug, low
+- Area: ui/render.js:545 (off: the square root of the segment's share, 0.5 for each half of an unpolarised source; on: the fade's gentler law)
+- Found: visits F4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: the beam's fill on the bench: 79,59,54 with fading on, 67,59,58 off (background about 44,52,57).
+- Expected: off, no fainter than on.
+- Reproduce: View > Display…, untick it.
+- Proposed: off, draw against the strongest segment of the same source.
+
+## US-118: A window's rows jump to another layout when a panel is redrawn behind it
+- Status: open
+- Kind: bug, low
+- Area: ui/panel.js:549 (`stackLongSelects(document)` in `renderPanel`: it stacks every long list on the page, open windows too, but a window is not stacked when it opens)
+- Found: visits F4S (Display, on choosing a theme), F5S (Custom accuracy: a click meant for Power floor landed on a heading), 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: Display's Theme list is 369 px wide beside its name when opened; after the part panel is redrawn it is 785 px, on a line of its own, and the window is taller. Choosing a theme or an accuracy alone did not set it off in my runs.
+- Expected: one layout.
+- Reproduce: open Display…, then anything that redraws a panel (in the test, `JEKray.select('Screen')`).
+- Proposed: run it on the panels only, or also when a window is opened (`infoDialog`).
+
+## US-119: "About the selected part" says nothing for a lens
+- Status: open
+- Kind: usability, low
+- Area: ui/panel.js:683
+- Found: visits F8N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: "Its panel says all there is to say about it." For the laser it shows the panel's help sentences out of their places.
+- Expected: what the part is, and a link to its docs page.
+- Reproduce: 
+- Proposed: the part's own `guide.what` and its docs page, both of which exist for each part.
+
+## US-120: The dark bench does not say why it is dark
+- Status: open
+- Kind: usability, medium
+- Area: ui/optimise.js (the line under the name), ui/readouts.js (the Bench panel)
+- What happens, from J1N's screens: laser deleted, mirror turned away, power 0: "No light reaches it" each time (the first tried again: the same). The Bench panel's note still speaks of "the first source" with no source on the bench.
+- Found: visits J1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: 
+- Expected: "no source on the bench", "every source is at 0 mW", "the light ends at Stop 1".
+- Reproduce: 
+- Proposed: the first two are cheap. The last needs the trace to say where the light went.
+
+## US-121: Finding an iris, and something to block a beam
+- Status: open
+- Kind: usability, low
+- Area: parts/stop.js (`picker`: "Stop")
+- Found: visits B2S, J1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
+- What happens: "iris" finds a part called "Stop" that does not say it is an iris; "dump" finds only the fibre Terminator, "object" only Lens. "block" does list Stop. J1N took a Mask at amplitude 0, which stops no Gaussian beam (the other checker's entry).
+- Expected: "Stop (iris, slit, block)" on the tile.
+- Reproduce: 
+- Proposed: that label, and "dump, obstacle, card" as search words.

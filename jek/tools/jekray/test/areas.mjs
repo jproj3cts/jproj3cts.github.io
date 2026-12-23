@@ -113,7 +113,7 @@ export const AREAS = {
 };
 
 /* files that need no test of their own: notes, ignore rules, pictures, the test runner's own records */
-const QUIET = /(^|\/)(\.gitignore|README\.md|\.runs\.json|[^/]*\.(png|jpg|svg|mp4|pdf|ico))$/;
+const QUIET = /^test\/usersim\/|(^|\/)(\.gitignore|README\.md|\.runs\.json|[^/]*\.(png|jpg|svg|mp4|pdf|ico))$/;
 /* the areas a list of changed files (paths relative to jek/tools/jekray) falls in: { areas, node } with the areas (null
    for "everything") and any Node test files changed themselves (run as they are) */
 export function areasOf(files) {

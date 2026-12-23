@@ -60,6 +60,7 @@ The site should read as written by the people who build the things on it. Before
 | The tool (source) | `jek/tools/jekray/src/` — built into `jek/tools/jekray.html` (committed) |
 | Browser test suite | `jek/tools/jekray-tests.html` (`?dev=1` runs it on the unbuilt modules via `jekray-dev.html`) |
 | Example benches | `jek/tools/demos/*.jekray` (+ `thumbs/`) |
+| The user simulator (a Claude with only a mouse, keyboard and screen builds a bench a visit) and its bug ledger | `jek/tools/jekray/test/usersim/` (`README.md`, `USERSIM-BUGS.md`; briefs in `briefs/`) |
 | Physics validation against external references | `jek/tools/validation/` |
 | Docs (Jekyll, `layout: docs`) | `jek/docs/jekray/**.md`; sidebar/prev-next from `_data/jekray_docs.yml` |
 | Docs parameter tables / AI guide (generated) | `_data/jekray_params.json`, `jek/tools/jekray-ai-guide.md` |

@@ -1,5 +1,6 @@
 import { fibreSPMLater } from '../core/pulses.js';
 import { VSRC, allSources, getEl, loadProject } from '../state/elements.js';
+import { figsFor } from '../engines/screen-stats.js';
 import { lastTrace, lastTraceMs, setLastTraceKey, surfsNoted, traceKeepable, traceKeyRestNow, traceScene } from '../engines/trace.js';
 import { setParam } from '../state/params.js';
 import { modAbsorb } from '../engines/mods.js';
@@ -31,8 +32,10 @@ function volOut(R, key, vol, transfer) {
    is not traced again there: the bench's key as it stands after the trace, the trace, how long it took and the sources a
    fibre tip made; copied now, before any field run on it, with where its beams' surfaces came from (surfsNoted). None while a particle's answer is still to come here (one the
    page would not keep). */
-function stepTrace() {
-  const T = traceKeepable(lastTrace) ? surfsNoted(lastTrace) : null;
+function stepTrace(ids) {
+  const keep = traceKeepable(lastTrace);
+  if (keep) figsFor(ids);
+  const T = keep ? surfsNoted(lastTrace) : null;
   return T ? structuredClone({ rest: traceKeyRestNow(), T, ms: lastTraceMs, V: [...VSRC.values()] }) : null;
 }
 /* Whether this job's fields go to the graphics card (args.card, the page's choice: 'card', or 'auto', whichever is
@@ -119,7 +122,7 @@ export function workerMain() {
         for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }
         traceScene();
         // (asked for on a bench slow to trace: the step's trace too, as it stands before the fields are run on it)
-        const tr = args.trace ? stepTrace() : null;
+        const tr = args.trace ? stepTrace(args.figs) : null;
         // (A field this worker has sent the page already, the same key and the same board for its volume, is not worked
         // out or sent again: a sweep that moves nothing of the beams, a particle turned, has one field for all its steps,
         // and working it out at every step was most of the render. The page says so if it no longer has it: force.)
@@ -166,12 +169,15 @@ export function workerMain() {
       } else if (kind === 'spm') {
         out = fibreSPMLater(args.F, args.nm, args.len, args.P, args.Pavg, args.gdd, args.sp);
       } else if (kind === 'trace') {
+        figsFor(args.figs);
         // (the whole trace, for the page to draw and read until the next one: traceBehind)
         out = { key: args.key, behind: true, rest: traceKeyRestNow(), T: surfsNoted(lastTrace, true), ms: lastTraceMs, V: [...VSRC.values()] };
       } else if (kind === 'full') {
+        figsFor(args.figs);
         out = { key: args.key, full: true, rest: traceKeyRestNow(), T: surfsNoted(lastTrace), ms: lastTraceMs, V: [] };
       } else if (kind === 'fullany') {
         if (!proj && args.scat && args.scat.length) { keepScat(); setLastTraceKey(null); traceScene(); }
+        figsFor(args.figs);
         out = { key: args.key, any: true, rest: traceKeyRestNow(), T: surfsNoted(lastTrace), ms: lastTraceMs, V: [...VSRC.values()] };
       } else if (kind === 'closeup') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
@@ -229,7 +235,7 @@ export function workerMain() {
       if (kind === 'trap') { self.postMessage({ id, ok: true, out: { key: J.key, T: particleTrapRaw(el, R) } }); return; }
       // (an answer this worker has worked out before, a state come back to: sent again as it is)
       // (a sweep's step solved ahead on a bench slow to trace: the step traced again here with its answer, and sent with it)
-      const traced = () => { if (!args.trace) return null; setLastTraceKey(null); traceScene(); return stepTrace(); };
+      const traced = () => { if (!args.trace) return null; setLastTraceKey(null); traceScene(); return stepTrace(args.figs); };
       const was = scatFind(el.id, J.key, true);
       if (was && (was.S.trapRaw || !args.trap)) { self.postMessage({ id, ok: true, out: { key: J.key, S: was.S, trace: traced() } }); return; }
       const g = scatterGen(el, R, { trap: !!args.trap });

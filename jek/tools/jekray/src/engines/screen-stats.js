@@ -5,7 +5,7 @@ import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { getEl, lightMode } from '../state/elements.js';
 import { gaussScreen } from './fibre-face.js';
-import { lastTrace } from './trace.js';
+import { lastTrace, lastTraceMs, traceIsBench, traceStoreOn } from './trace.js';
 import { pctOfSources, statsCache } from './pd-cavity.js';
 
 
@@ -21,11 +21,34 @@ export const binCache = new Map();
 export const binKey = el => el.id + '|' + el.binWidth + '|' + (el.binInterp !== false);
 
 export function binnedField(el) {
-  const key = binKey(el);
-  if (binCache.has(key)) return binCache.get(key);
-  const out = binnedFieldRaw(el);
-  binCache.set(key, out);
+  return screenFigKept(binCache, 'B|' + binKey(el), binKey(el), () => binnedFieldRaw(el));
+}
+/* A screen's figures and its light in bins, worked out once for a trace. They are kept for the trace on show (cache, let
+   go when another is taken up) and, while a sweep's traces are kept, with the trace (its figs, by name), so a step played
+   again reads them and works nothing out: only what was read of the bench the trace is of (traceIsBench). The workers
+   that trace for the page send them with the trace (figsFor). figMs: the time they took, which a drag or a sweep
+   weighs with the trace's own (page/workers.js). */
+function screenFigKept(cache, name, key, work) {
+  if (cache.has(key)) return cache.get(key);
+  const T = lastTrace;
+  if (T.figs && T.figs.has(name)) return T.figs.get(name);
+  const t0 = performance.now(), out = work(), ms = performance.now() - t0;
+  if (name[0] === 'S') T.figMs = (T.figMs || 0) + ms;
+  if (traceStoreOn() && traceIsBench()) (T.figs || (T.figs = new Map())).set(name, out);
+  else cache.set(key, out);
   return out;
+}
+/* how long the bench's light takes, traced and read at its screens (ms): what is weighed for whether a worker does it */
+export const lightMs = () => lastTraceMs + (lastTrace.figMs || 0);
+/* the figures of the screens asked for (ids), worked out in a worker for the trace it has just made, to go with it */
+export function figsFor(ids) {
+  const T = lastTrace;
+  for (const id of ids || []) {
+    const el = getEl(id);
+    if (!el || el.type !== 'screen') continue;
+    const st = screenStats(el);
+    (T.figs || (T.figs = new Map())).set('S|' + binKey(el), st);
+  }
 }
 
 function binnedFieldRaw(el) {
@@ -138,10 +161,7 @@ export function rayBins(all, lo, width, n, interp) {
 }
 export function screenStats(el) {
   const key = el.type === 'screen' ? binKey(el) : el.id;
-  if (statsCache.has(key)) return statsCache.get(key);
-  const out = screenStatsRaw(el);
-  statsCache.set(key, out);
-  return out;
+  return screenFigKept(statsCache, 'S|' + key, key, () => screenStatsRaw(el));
 }
 
 /* how many rays arrived: an unpolarised source's s and p halves, on the same line at the same path, are one ray */

@@ -715,6 +715,9 @@ const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + JSON.s
 // fibre component or a chip part sits (their networks are solved by what joins what: a fibre's length is its own
 // setting), and the way a fibre or waveguide is drawn across the bench
 const COSMETIC = new Set(['hide3d', 'label', 'name', 'assumed', 'design', 'source', 'lineColour', 'fillColour', 'scatScale', 'faceMap', 'mapScale', 'scatField', 'scatShape3d']);   // (scatScale: a particle's plots and pictures; faceMap, mapScale: how a screen's pattern is drawn; scatField, scatShape3d: a particle's pictures, see scatPics)
+/* those of them a trace's kept answers may carry (a part's name in a cavity's list, in a field's key), as they stand: an
+   answer kept with a trace that comes back after a part was renamed is worked out again */
+export const cosmeticMark = () => project.elements.map(e => { let s = ''; for (const k of COSMETIC) if (e[k] !== undefined) s += k + ':' + (typeof e[k] === 'object' ? JSON.stringify(e[k]) : e[k]) + ';'; return s; }).join('|');
 const PLACED = new Set(['x', 'y', 'angle']), DRAWN = new Set(['path', 'ta', 'tb', 'route']);
 function keyCut(k, v) {
   if (COSMETIC.has(k)) return undefined;
@@ -949,6 +952,16 @@ export function traceBehind(rest, T, ms, list, was, read) {
     return sound;
   } finally { put(now); }
 }
+/* ---------- What is worked out from a trace, kept with it ----------
+   A screen's figures (engines/screen-stats.js), a field's key, the cavities found: each is worked out from the last trace
+   and the parts as they stand. A sweep's step kept (traceStore) comes round with its trace, and theirs came with it only
+   if they were kept by the trace. They were let go at every trace taken up, as what was kept was named by the part alone,
+   and one trace's figures would have been read for another's. Kept by the trace itself they cannot be; what is still to
+   be kept out is one worked out with the parts elsewhere than the trace has them (a part moved and not traced yet), so
+   one is kept only while the bench is the trace's own (traceIsBench). */
+// (or the trace is being made: what the tracer itself asks for as it ends, the cavities)
+export const tracing = () => traceDepth > 0;
+export const traceIsBench = () => lastTraceKey !== null && lastTraceKey === traceKeyNow();
 /* light round loops through free space and the fibres: what the tips send out, carried from
    one pass of the trace to the next, and how many passes it has had */
 let tipCarry = null, tipPass = 0, traceDepth = 0;

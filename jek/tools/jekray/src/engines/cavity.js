@@ -6,7 +6,7 @@ import { wavelengthColour } from '../core/colour.js';
 import { deg } from '../core/maths.js';
 import { getEl } from '../state/elements.js';
 import { maskOf } from '../core/geometry.js';
-import { lastTrace, vdot3 } from './trace.js';
+import { cosmeticMark, lastTrace, traceIsBench, traceStoreOn, tracing, vdot3 } from './trace.js';
 import { popInside, popLeg, popRadii, popSurface, qdht } from './field.js';
 import { beamAxes, popScreen } from './phase-screen.js';
 import { fft, fieldComps, popLeg2, popSurface2 } from './field2d.js';
@@ -24,7 +24,9 @@ import { mirrorRT } from '../core/mirror-coat.js';
    Gaussian mode, spectrum and losses. */
 const CAV_TOL_ANGLE = 0.01;          // rad: incoming directions this close count as the same event
 export let cavCache = null;
-export function setCavCache(v) { return (cavCache = v); }
+export function setCavCache(v) { if (lastTrace) cavKept.delete(lastTrace); return (cavCache = v); }
+// (and by the trace, for a sweep's step that comes round again: traceIsBench, engines/trace.js)
+const cavKept = new WeakMap();
 const surfIds = new WeakMap(); let surfNext = 1;
 const surfId = s => {
   // an element and where along it: the same across reloads, so a cavity keeps its name and settings
@@ -414,6 +416,8 @@ export function cavLoops(beams) {
 }
 export function findCavities() {
   if (cavCache && cavCache.trace === lastTrace) return cavCache.list;
+  const had = lastTrace && cavKept.get(lastTrace);
+  if (had && had.mark === cosmeticMark()) { cavCache = had; return had.list; }
   const beams = (lastTrace && lastTrace.beams) || [];
   const best = new Map();
   for (const L of cavLoops(beams)) { const had = best.get(L.canon); if (!had || L.reps > had.reps) best.set(L.canon, L); }
@@ -427,6 +431,7 @@ export function findCavities() {
     list.push(c);
   }
   cavCache = { trace: lastTrace, list };
+  if (lastTrace && traceStoreOn() && (tracing() || traceIsBench())) cavKept.set(lastTrace, Object.assign(cavCache, { mark: cosmeticMark() }));
   return list;
 }
 function cavAnalyse(path, s, p, beams) {

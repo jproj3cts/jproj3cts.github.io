@@ -2,7 +2,7 @@ import { APP_SRC, DEV_WORKER, TEST_MODE } from '../../../shared/core/runtime.js'
 import { project } from '../state/project.js';
 import { VSRC, applyHolders, getEl, serialize } from '../state/elements.js';
 import {
-  TW_FREE, adoptTraceFrom, afterTrace, benchPose, lastTrace, lastTraceKey, lastTraceMs, setLastTrace, setLastTraceKey,
+  TW_FREE, adoptTraceFrom, afterTrace, benchPose, lastTrace, lastTraceKey, setLastTrace, setLastTraceKey,
   setLastTraceMs, setTraceCount, scatPics, surfsBack, traceAdoptable, traceAtHand, traceAnswers, traceBehind, traceCount,
   traceKeyNow, traceScene, loadGen
 } from '../engines/trace.js';
@@ -17,7 +17,7 @@ import { cavAtOf, cavSolved } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
 import { diffCache } from '../engines/diffraction.js';
 import { statsCache } from '../engines/pd-cavity.js';
-import { binCache, screenStats } from '../engines/screen-stats.js';
+import { binCache, lightMs, screenStats } from '../engines/screen-stats.js';
 import { updateReadouts } from '../ui/readouts.js';
 import { workerShim } from '../../../shared/worker/shim.js';
 import { STUDY } from '../core/study.js';
@@ -232,7 +232,7 @@ function twPump() {
   if (TW.busy || !TW.want || !traceWorker()) return;
   // (the bench as it is sent, for its trace to be taken up as it stood: traceBehind)
   TW.busy = { id: ++TW.n, generation: loadGen, was: TW.want.was, t0: TW.want.t0 };
-  const args = { key: TW.want.key };
+  const args = { key: TW.want.key, figs: figIds() };
   if (TW.want.any || !TW.want.full) {
     // the particles' answers the page has and the worker has not had yet (it keeps them from one job to the next)
     args.scat = traceAnswers().filter(([id, k]) => TW.sentScat.get(id) !== k);
@@ -241,6 +241,8 @@ function twPump() {
   TW.w.postMessage({ id: TW.busy.id, kind: TW.want.any ? 'fullany' : TW.want.full ? 'full' : 'trace', proj: TW.want.proj, args, mods: modDelta(TW.w) });
   TW.want = null;
 }
+/* the screens on show, whose figures the bench draws beside them: worked out where the light is traced (engines/screen-stats.js) */
+export const figIds = () => project.elements.filter(e => e.type === 'screen' && onTab(e)).map(e => e.id);
 /* How far behind the bench the light on show is, and so whether the figures beside it are to be dimmed (ui/panel.js): a
    trace a moment old is read as it is, as it follows the hand; one the bench has left for longer, or that only shows the
    light, is dimmed until the bench's own is in */
@@ -249,7 +251,7 @@ export const lightBehind = () => !TW.sound || performance.now() - TW.of > BEHIND
 /* what is read from the trace on show, read now, while the parts stand where it has them: the panels' figures, and each
    screen's, whose curve the bench draws beside it (kept with the trace: engines/screen-stats.js) */
 function readNow() {
-  for (const e of project.elements) if (e.type === 'screen' && onTab(e)) screenStats(e);
+  for (const id of figIds()) screenStats(getEl(id));
   updateReadouts();
 }
 /* a trace of the bench as it stood when the worker was sent it: drawn and read until the next */
@@ -286,8 +288,8 @@ function adoptAny(out, cav, job) {
   if (cav && cav.length) fwCavities(cav, lastTrace);
   syncPanel();
 }
-const fullOffloadAny = () => lastTraceMs > TRACE_FULL_MS && traceAdoptable();
-const fullOffload = () => lastTraceMs > TRACE_FULL_MS && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
+const fullOffloadAny = () => lightMs() > TRACE_FULL_MS && traceAdoptable();
+const fullOffload = () => lightMs() > TRACE_FULL_MS && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
 /* Brings the trace up to date, or has it brought up to date in the background; true while
    what is drawn comes from the background (the full trace is behind the bench) */
 export function traceLater() {
@@ -299,7 +301,7 @@ export function traceLater() {
   const caughtUp = () => { TW.of = performance.now(); TW.sound = true; return false; };
   if (key === lastTraceKey && lastTrace.beams) return caughtUp();
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();
-  const bg = (dragging || anim) && lastTraceMs > TRACE_ASYNC_MS && traceWorker();
+  const bg = (dragging || anim) && lightMs() > TRACE_ASYNC_MS && traceWorker();
   // a slow bench let go of: the full trace too is done in the worker, and the page carries on
   if (!dragging && !anim && TW.refused !== key && fullOffload() && traceWorker()) {
     if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, was: benchPose(), t0: now }; twPump(); showActivityNow(); setTimeout(() => requestRender(), BEHIND_MS + 10); }
@@ -311,7 +313,7 @@ export function traceLater() {
     return true;
   }
   // a sweep's readouts still follow it, from a full trace every so often
-  if (!bg || (!dragging && now - TW.lastSync > Math.max(500, 6 * lastTraceMs))) { traceScene(); TW.lastSync = now; return caughtUp(); }
+  if (!bg || (!dragging && now - TW.lastSync > Math.max(500, 6 * lightMs()))) { traceScene(); TW.lastSync = now; return caughtUp(); }
   TW.want = { key, proj: fwProject(), was: benchPose(), t0: now }; TW.full = null;
   twPump();
   // once the dragging or playing stops, trace in full (nothing else may ask for a redraw)

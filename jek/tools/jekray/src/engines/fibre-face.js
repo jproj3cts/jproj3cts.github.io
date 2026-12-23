@@ -8,7 +8,7 @@ import { beamAt, fanFromGauss, m2Env, srcModes } from '../core/beams-hom.js';
 import { beamOn, benchNms, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal, toLocalDir, toWorld } from '../core/mask.js';
 import { beamTurn, sameLine } from './beam-cut.js';
-import { beamAmp, beamCut, cutBy, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, throughShare, tipFrame, zOf } from './trace.js';
+import { beamAmp, beamCut, cutBy, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, throughShare, tipFrame, traceIsBench, traceStoreOn, tracing, zOf } from './trace.js';
 import { beamFrame } from './phase-screen.js';
 import { QEig, QRot, beamQ, beamQM, cavEventABCD, ccInv, mfree, qThrough } from './cavity.js';
 import { gaussCavities } from './gauss-cavity.js';
@@ -97,8 +97,12 @@ export function faceArrivals(el) {
   let M = FACE_ARRIVALS.get(B);
   if (!M) FACE_ARRIVALS.set(B, M = new Map());
   const k = el.id + '|' + B.length + '|' + JSON.stringify([el.x, el.y, el.z, el.angle, el.tip, el.roll, el.length, el.core, el.na, el.mm, el.coll, el.type]);
-  if (!M.has(k)) M.set(k, faceArrivalsOf(el));
-  return M.get(k);
+  if (M.has(k)) return M.get(k);
+  const out = faceArrivalsOf(el);
+  // (a trace that may come round again, a sweep's: only what is read with the parts where it has them, traceIsBench; the
+  // stops on the way are the parts' own)
+  if (!traceStoreOn() || tracing() || traceIsBench()) M.set(k, out);
+  return out;
 }
 function faceArrivalsOf(el) {
   const B = lastTrace.beams || [], out = [], f = frame(el);

@@ -14,14 +14,14 @@ import {
   scatterRun, setScatMode, trapKeep, trapKeyOf, trapKept
 } from '../engines/scatter.js';
 import { popRun } from '../engines/beam-tree.js';
-import { lastTrace, lastTraceMs, offerTrace } from '../engines/trace.js';
-import { trapReport } from '../engines/screen-stats.js';
+import { lastTrace, offerTrace } from '../engines/trace.js';
+import { lightMs, trapReport } from '../engines/screen-stats.js';
 import { DPR, H, W, benchLight, ctx, getCss, glowA, glowOp, inkA, lightLayer, requestRender, sx, sy } from './render.js';
 import { SCAT_SCALES, scatDbOf, scatFieldLevel, scatPlaneAt, scatReach } from '../engines/scatter-field.js';
 import { bindSync, helpLine, panel, param, selectField, syncPanel, vs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { axisFont, drawAxes, magma, plotArea, plotCsv, plotSaveRow, scatRamp } from './plots.js';
-import { WORKERS_OK, fwProject, midDrag, newAppWorker } from '../page/workers.js';
+import { WORKERS_OK, figIds, fwProject, midDrag, newAppWorker } from '../page/workers.js';
 import { TRACE_SHARE_MS, traceAhead } from './sweeps.js';
 import { stepKeyOf, stepStore } from '../engines/sweep-store.js';
 import { changed } from './actions.js';
@@ -202,7 +202,7 @@ function scatPump() {
     // (one asked for live: still wanted only if the bench still asks for it)
     if (!w || (!q.proj && (!scatterPrep(el) || scatterPrep(el).key !== q.key))) { if (q.resolve) q.resolve(null); syncPanel(); scatPump(); return; }
     SCW.job = Object.assign(q, { id: ++SCW.seq, t0: performance.now(), prog: null });
-    w.postMessage({ id: SCW.job.id, kind: q.kind, args: { id: q.elId, sets: q.sets || null, trap: false, trace: !!q.trace, cavx: cavExperimental() }, proj: q.proj || fwProject(), mods: modDelta(w) });
+    w.postMessage({ id: SCW.job.id, kind: q.kind, args: { id: q.elId, sets: q.sets || null, trap: false, trace: !!q.trace, figs: figIds(), cavx: cavExperimental() }, proj: q.proj || fwProject(), mods: modDelta(w) });
     syncPanel();
   }, SCW.queue[0].proj ? 0 : 120);
 }
@@ -210,7 +210,7 @@ function scatPump() {
    is replaced, and one running for a state the bench has left is dropped */
 function scatWant(el, key, kind) {
   SCW.queue = SCW.queue.filter(q => q.proj || q.elId !== el.id || q.kind !== kind);
-  const live = { kind, elId: el.id, key, trace: kind === 'scatter' && lastTraceMs > TRACE_SHARE_MS };
+  const live = { kind, elId: el.id, key, trace: kind === 'scatter' && lightMs() > TRACE_SHARE_MS };
   // (live work goes before a sweep's steps solved ahead)
   const at = SCW.queue.findIndex(q => q.proj);
   if (at < 0) SCW.queue.push(live); else SCW.queue.splice(at, 0, live);
@@ -245,7 +245,7 @@ export async function particlesAhead(list, n, valueAt, live, wanted) {
   const run = SCW.ahead = { i: 0, n, done: 0, of: n * parts.length, t0: performance.now(), names: parts.map(e => e.name) };
   // (on a bench slow to trace, each step's trace comes back with its answer, the last particle's of the step, so that the
   // page need not trace the step when it plays: TRACE_SHARE_MS in ui/sweeps.js)
-  const proj = fwProject(), slow = lastTraceMs > TRACE_SHARE_MS;
+  const proj = fwProject(), slow = lightMs() > TRACE_SHARE_MS;
   try {
     // (a step the render does not keep is put by, not solved and not counted in what is left, and looked at again after
     // the rest: the render may take it up after all, once it knows what each step takes: ui/sweeps.js stepDone)

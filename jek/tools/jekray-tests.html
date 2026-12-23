@@ -4556,17 +4556,19 @@ const TESTS = [
   },
   {
     name: 'The Sweeps table is whole in the dock with the Bench panel and a part\u2019s panel open: its slider and its last button in view, and the settings\u2019 names in full',
-    why: 'on a screen 1400 px wide the dock has 708 px for it, and the table ran 60 px past them (1 = as described)',
+    why: 'on a screen 1400 px wide the dock has 708 px for it, on one of 1280 px 588, and the table ran 60 and 88 px past them (1 = as described)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
       J.load(bench('swwide', [src({ name: 'HeNe 633 nm', width: 10, rays: 15, sweeps: { wavelength: sw(482.8, 782.85) } }), bk7Lens({ name: 'f = 50 mm biconvex', sweeps: { x: sw(-12.25, 20.75), 'surfaces.0.R': { min: 40.125, max: 60.25, freq: 0.25, phase: 120, wave: 'triangle' } } }), screen({ name: 'Screen', x: 60 })]));
       J.select('f = 50 mm biconvex'); $('btnSweepsWin').click(); const list = $('swPlayList'), bad = [];
-      list.style.width = '708px'; await wait(80);
-      const box = list.getBoundingClientRect(), t = list.querySelector('.rt-swtable');
-      if (t.getBoundingClientRect().right > box.right + 0.5 || list.scrollWidth > list.clientWidth) bad.push(['table', t.offsetWidth, list.clientWidth]);
-      for (const c of list.querySelectorAll('td.rt-swname')) if (c.scrollWidth > c.clientWidth) bad.push([c.textContent, c.scrollWidth, c.clientWidth]);
-      for (const c of list.querySelectorAll('input[type=text]')) if (c.scrollWidth > c.clientWidth) bad.push([c.getAttribute('aria-label'), c.value, c.scrollWidth, c.clientWidth]);
+      for (const w of [708, 674, 588]) {
+        list.style.width = w + 'px'; await wait(80);
+        const box = list.getBoundingClientRect(), t = list.querySelector('.rt-swtable');
+        if (t.getBoundingClientRect().right > box.right + 0.5 || list.scrollWidth > list.clientWidth) bad.push([w, 'table', t.offsetWidth, list.clientWidth]);
+        for (const c of list.querySelectorAll('td.rt-swname')) if (c.scrollWidth > c.clientWidth) bad.push([w, c.textContent, c.scrollWidth, c.clientWidth]);
+        for (const c of list.querySelectorAll('input[type=text]')) if (c.scrollWidth > c.clientWidth) bad.push([w, c.getAttribute('aria-label'), c.value, c.scrollWidth, c.clientWidth]);
+      }
       list.style.width = ''; $('sweepsClose').click();
       if (bad.length) console.log('sweeps table', JSON.stringify(bad));
       return bad.length ? 0 : 1;

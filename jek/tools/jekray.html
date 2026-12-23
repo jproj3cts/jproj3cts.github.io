@@ -2383,6 +2383,17 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
     .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: calc(8ch + 0.3rem + 2px); padding: 0 0.15rem; }
     .rt-swtable td:nth-child(7) input[type=text] { width: calc(5ch + 0.3rem + 2px); padding: 0 0.15rem; }        /* Hz: 0.125 */
   }
+  /* a window of 1280 or 1366 px with a panel open on each side */
+  @container (max-width: 43rem) {
+    .rt-swtable th { padding: 0.1rem 0.1rem 0.25rem; font-size: 0.75rem; }
+    .rt-swtable td { padding: 0.1rem 0.1rem; }
+    .rt-swtable td.rt-swname { min-width: 5.2rem; }
+    .rt-swtable td.rt-swname b { display: block; margin: 0; }
+    .rt-swtable td.rt-swslider { min-width: 2.6rem; }
+    .rt-swtable td input[type=text], .rt-swtable td select { font-size: 0.8125rem; }
+    #swPlayList td select { min-width: 4.6rem; padding: 0; }
+    .rt-swtable .rt-swicon { width: 1.3rem; margin-left: 0; }
+  }
   .rt-swtable .rt-swicon:hover { border-color: var(--jek-line-2); color: var(--jek-ink); }
   .rt-swtable tr.rt-swfocus > td { background: var(--rt-chip); }
   .rt-swtable tr.rt-swsub > td { padding-top: 0; font-size: 0.8125rem; color: var(--jek-ink-soft); height: auto; }

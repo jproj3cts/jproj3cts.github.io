@@ -7,6 +7,8 @@ import { STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepK
 import { H, W, requestRender, setDrawHeld } from './render.js';
 import { getPath, setParam } from '../state/params.js';
 import { MODS } from '../core/modulators.js';
+import { ATOMS, ATOM_ISO, C_SI } from '../core/cells.js';
+import { fbgBand } from '../core/fbg.js';
 import { modDelta } from '../engines/mods.js';
 import { studyJob, tick, updateSweepButtons } from './optimise.js';
 import { pins, syncPanel, vs } from './panel.js';
@@ -55,6 +57,7 @@ const PARAM_LABEL = {
   reflect: 'Reflectance', offset: 'Off-axis offset', diameter: 'Diameter', size: 'Size',
   thickness: 'Thickness', aperture: 'Clear aperture', outer: 'Outer size', n: 'Index',
 };
+export const paramNamed = path => /^(surfaces|gaps|materials?)\b/.test(path) || path.split('.')[0] in PARAM_LABEL;
 export function paramLabel(path) {
   const k = path.split('.');
   if (k[0] === 'surfaces') {
@@ -67,12 +70,30 @@ export function paramLabel(path) {
   return (PARAM_LABEL[k[0]] || k[0]).toLowerCase();
 }
 
-export function sweepDefault(path, v) {
+/* a filter's or a grating's own line: [centre, width], nm, or null */
+const ownLine = el => el.type === 'filter' && el.ftype === 'bandpass' ? [el.centre, el.fwhm] : el.type === 'gain' ? [el.centre, el.fwhm]
+  : el.type === 'fcomp' && (el.kind === 'fbg' || el.kind === 'tbf') ? [el.centre, el.kind === 'fbg' && el.model !== 'band' ? fbgBand(el).fwhm : el.fwhm] : null;
+/* a wavelength's sweep: three widths either side of the line it is about, the part's own or, for a source, the nearest
+   within 2% of it on the bench (reached from where it is set); 6 GHz either side for a source on the line of a vapour
+   cell, whose hyperfine lines lie within that; otherwise 2% either side */
+function wavelengthRange(v, el, own) {
+  const near = own ? [] : project.elements.filter(e => e !== el), all = (own ? [el && ownLine(el)] : near.map(ownLine)).filter(L => L && L[1] > 0 && Math.abs(L[0] - v) < 0.02 * v);
+  const L = all.sort((a, b) => Math.abs(a[0] - v) - Math.abs(b[0] - v))[0], GHZ = v * v / C_SI;
+  const cell = near.some(e => e.type === 'cell' && ATOMS[e.atom] && Math.abs(C_SI / ATOM_ISO[ATOMS[e.atom].iso[0][0]][e.line].nu * 1e9 - v) < 20 * GHZ);
+  const lo = cell ? v - 6 * GHZ : L ? Math.min(v, L[0] - 3 * L[1]) : v * 0.98, hi = cell ? v + 6 * GHZ : L ? Math.max(v, L[0] + 3 * L[1]) : v * 1.02;
+  const d = clamp(2 - Math.floor(Math.log10(hi - lo)), 0, 9);
+  return [Math.max(100, +lo.toFixed(d)), +hi.toFixed(d)];
+}
+/* the range a setting's sweep starts with: v what it is set to, el its part */
+export function sweepDefault(path, v, el) {
   const last = path.split('.').pop();
   const spans = { x: 10, y: 10, z: 10, tip: 5, roll: 15, angle: 15, divergence: 5, width: 5, rays: 10, reflect: 50 };
+  if (v > 0 && (last === 'wavelength' || last === 'centre' || last === 'edge' || last === 'blaze')) {
+    const [min, max] = wavelengthRange(v, el, last !== 'wavelength');
+    return { min, max, freq: 0.5, phase: 0, wave: 'sine' };
+  }
   let lo, hi;
-  if (last === 'wavelength') { lo = Math.max(100, v - 150); hi = v + 150; }
-  else if (last === 'R' && v === null) { lo = 100; hi = 1000; }
+  if (last === 'R' && v === null) { lo = 100; hi = 1000; }
   else if (last === 'reflect') { lo = 0; hi = 100; }
   else if (last === 'phase' || last === 'demodPhase' || last === 'splitPhase') { lo = 0; hi = 360; }      // (a phase in degrees: one turn)
   else if (last === 'spin') { lo = 0; hi = 360; }      // (a group's turn about its pivot: once round)

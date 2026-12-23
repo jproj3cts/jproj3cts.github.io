@@ -485,10 +485,10 @@ export function fieldAlongLine(x0, y0, x1, y1, n) {
 
 /* Where to cut a segment into slices: evenly along it, and evenly in Gouy phase so a
    focus gets as many slices as the long legs either side of it */
-function popTimes(F0, len, n) {
+export function popTimes(F0, len, n) {
   const ts = [];
   const nu = Math.max(2, Math.round(n / 2)), ng = Math.max(2, n - nu);
-  for (let k = 0; k <= nu; k++) ts.push(len * k / nu);
+  for (let k = 0; k <= nu; k++) ts.push(k === nu ? len : len * k / nu);      // (len * nu / nu can come a hair past len, and the end was dropped)
   const a0 = Math.atan(F0.z / F0.zR), a1 = Math.atan((F0.z + len) / F0.zR);
   for (let k = 1; k < ng; k++) ts.push(F0.zR * Math.tan(a0 + (a1 - a0) * k / ng) - F0.z);
   // the waist itself, where the width turns round

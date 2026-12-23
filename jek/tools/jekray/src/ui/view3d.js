@@ -223,45 +223,21 @@ export const V3D = (() => {
   }
   async function setOn(on) {
     init();
-<<<<<<< HEAD
-    const id = project.tab;
-    st.set(id, Object.assign(st.get(id) || {}, { on }));
-    // back to 2D with the 3D camera never moved: the bench where it was (a view set some other way meanwhile stays)
-    const T0 = st.get(id), f = T0.flat, v = curBench().view;
-    if (!on) T0.flat = null;
-    if (!on && f && v && v.cx === f.put[0] && v.cy === f.put[1]) { v.cx = f.cx; v.cy = f.cy; }
-    show();
-    if (on) {
-      D.hint.classList.remove('faded');
-      try { await load(); renderer(); }
-      catch (e) { st.get(id).on = false; show(); toast('The 3D view could not start in this browser (it needs WebGL)', true); return; }
-      if (R) R.key = null;
-      show(); sync();                                     // sized and built now, not at the next frame
-      D.cv.focus({ preventScroll: true });
-||||||| 783b9777
-    const id = project.tab;
-    st.set(id, Object.assign(st.get(id) || {}, { on }));
-    show();
-    if (on) {
-      D.hint.classList.remove('faded');
-      try { await load(); renderer(); }
-      catch (e) { st.get(id).on = false; show(); toast('The 3D view could not start in this browser (it needs WebGL)', true); return; }
-      if (R) R.key = null;
-      show(); sync();                                     // sized and built now, not at the next frame
-      D.cv.focus({ preventScroll: true });
-=======
     const id = project.tab, s = st.get(id) || {};
     if (on && opening && opening.tab === id) return opening.done;
     opening = null;
     if (!on || active()) {
       st.set(id, Object.assign(s, { on, want: false }));
+      // back to 2D with the 3D camera never moved: the bench where it was (a view set some other way meanwhile stays)
+      const f = s.flat, v = curBench().view;
+      if (!on) s.flat = null;
+      if (!on && f && v && v.cx === f.put[0] && v.cy === f.put[1]) { v.cx = f.cx; v.cy = f.cy; }
       if (on) { D.hint.classList.remove('faded'); R.key = null; show(); sync(); D.cv.focus({ preventScroll: true }); }
     } else {
       st.set(id, Object.assign(s, { want: true }));
       const O = opening = { tab: id };
       show();
       return O.done = openView(O, s);
->>>>>>> fix2-open
     }
     show(); requestRender();
     // (a sweep playing its field: in 3D each step has a volume too, which its render made only if the view was open)

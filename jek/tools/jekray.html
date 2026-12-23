@@ -1055,6 +1055,11 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-v3dkey .rd { margin-top: 3px; color: var(--rt-over-ink); font-weight: 600; min-height: 1.35em; }
   .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 5;   /* (under the parts' list, .rt-flyout) */ max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
   .rt-v3dhint[hidden] { display: none; }
+  /* the 3D view being got ready: over its button, a bar moving in it */
+  .rt-v3dopen { position: absolute; right: 0.6rem; bottom: 2.4rem; z-index: 7; font: 600 0.75rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-radius: 4px; padding: 6px 10px 8px; pointer-events: none; }
+  .rt-v3dopen[hidden] { display: none; }
+  .rt-v3dopen .rt-pbar { margin-top: 6px; }
+  .rt-v3dswitch button.opening { color: var(--jek-ink); }
   .rt-stage:has(.rt-coach) .rt-v3dhint { display: none; }   /* a tour's card is in the same corner, and says what to do */
   .rt-v3dhint.faded { opacity: 0; transition: opacity 0.6s ease 1.5s; }
 
@@ -1725,6 +1730,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.3rem, 1fr)); gap: 0.35rem; }
   .rt-ptile { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.35rem 0.25rem 0.4rem; font: 600 0.72rem var(--jek-sans); line-height: 1.2;
     color: var(--jek-ink); background: none; border: 1px solid var(--jek-line); border-radius: 2px; cursor: pointer; text-align: center; }
+  .rt-picon { background: var(--rt-bench); }   /* (a part's symbol still to be drawn: its room, in the bench's colour) */
   .rt-ptile img { display: block; width: 48px; height: 48px; border-radius: 2px; pointer-events: none; }
   .rt-ptile:hover, .rt-ptile:focus-visible { outline: none; border-color: var(--jek-orange); background: var(--jek-well); }
   .rt-ptile.fibre:hover, .rt-ptile.fibre:focus-visible { border-color: var(--jek-red); }
@@ -2174,7 +2180,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 .rt-landacct { border-top: 1px solid var(--jek-line, #ddd5c6); padding-top: 0.55rem; margin-bottom: 0.4rem; }
 .rt-landacct p { font-size: 0.85rem; }
 /* Recording mode (ui/boot.js kioskSet): the bench alone */
-.rt-kiosk .rt-activity, .rt-kiosk #emptyHint, .rt-kiosk #welcome, .rt-kiosk .rt-nudge, .rt-kiosk .rt-coach, .rt-kiosk .rt-toast,
+.rt-kiosk .rt-activity, .rt-kiosk .rt-v3dopen, .rt-kiosk #emptyHint, .rt-kiosk #welcome, .rt-kiosk .rt-nudge, .rt-kiosk .rt-coach, .rt-kiosk .rt-toast,
 .rt-kiosk .rt-panel, .rt-kiosk #minimap, .rt-kiosk .rt-coords, .rt-kiosk .rt-sidetab, .rt-kiosk .rt-drawhint, .rt-kiosk .rt-picker { display: none !important; }
 .rt-kiosk .rt-grid { grid-template-columns: 1fr !important; }
 .rt-kiosk-all .rt-rail, .rt-kiosk-all .rt-flyout, .rt-kiosk-all .rt-benchtabs, .rt-kiosk-all .rt-v3dswitch { display: none !important; }
@@ -24095,16 +24101,30 @@ const sy = y => H / 2 - (y - V().cy) * V().scale;
 const wx = px => V().cx + (px - W / 2) / V().scale;
 const wy = py => V().cy - (py - H / 2) / V().scale;
 
-let renderQueued = 0;                      // the frame asked for, 0 with none
+let renderQueued = false, renderDue = false;
 function requestRender() {
+  renderDue = true;
   if (renderQueued) return;
-  renderQueued = requestAnimationFrame(() => { renderQueued = 0; render(); });
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; if (!renderDue) return; renderDue = false; if (project && roomChanged()) resize(); renderDue = false; render(); });
 }
 /* drawn in the frame it is called from (a sweep's step: its panels, readings and bench together), and not again for a
    drawing already asked for */
 function renderNow() {
-  if (renderQueued) { cancelAnimationFrame(renderQueued); renderQueued = 0; }
-  render();
+  if (project && roomChanged()) resize();
+  renderDue = false; render();
+}
+/* The bench's room changed (a panel opened or closed, the Sweeps dock dragged, the window resized): the canvas is
+   cleared as its size changes, so it is drawn again there and then. Drawn in the next frame, as it was, the whole bench
+   went blank for one. Seen before a frame that is to be drawn (requestRender), or after its layout (the observer). */
+function roomChanged() {
+  const r = stage.getBoundingClientRect();
+  return r.width !== W || r.height !== H;
+}
+function resized() {
+  if (!project) { resize(); return; }
+  if (!roomChanged()) return;
+  resize(); renderDue = false; render();
 }
 
 /* ---------- The theme ----------
@@ -26350,7 +26370,7 @@ function drawBody(el) {
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 function wireRender() {
-  new ResizeObserver(resize).observe(stage);
+  new ResizeObserver(resized).observe(stage);
 
   document.documentElement.classList.add('rt-noscroll');
 
@@ -36240,9 +36260,14 @@ const V3D = (() => {
   const allowed = () => true;
   const active = () => allowed() && !!(tabState() && tabState().on);
   // the board the field volumes are cut to, [x0, y0, x1, y1], while the view is on; else null
-  const boardBox = () => { const vb = active() && R && R.boardBox; return vb ? [vb.min.x, vb.min.y, vb.max.x, vb.max.y] : null; };
+  const boardBox = () => { const vb = (active() || prep) && R && R.boardBox; return vb ? [vb.min.x, vb.min.y, vb.max.x, vb.max.y] : null; };
   // whether the field the 3D view shows is in (a sweep's step waits for it); null when the 3D view is not showing the field
   const fieldReady = () => { if (!active() || !R || !lightOf().field) return null; if (!lightOnTab()) return true; sync(); return !R.volBusy; };   // (no light on this tab: nothing to wait for)
+
+  /* The view being got ready for a tab (setOn): { tab, done }. The tab stays in 2D, and at work, until its first picture is
+     drawn; then it is on. The person going back to 2D or to another tab ends it (a tab left while its view was opening
+     has it opened when it is come back to: its state's `want`) */
+  let opening = null, prep = false;                       // (prep: the scene being built for it, ahead of its being on)
 
   function load() {
     if (T) return Promise.resolve();
@@ -36283,8 +36308,9 @@ const V3D = (() => {
     const flyHint = h('div', { class: 'rt-flyhint', hidden: true, role: 'status' });
     const vkey = h('div', { class: 'rt-v3dkey', hidden: true, role: 'status' });
     const box = h('div', { class: 'rt-v3dbox', hidden: true, 'aria-hidden': 'true' });
-    stage.append(sw, hint, flyHint, vkey, box);
-    D = { stage, cv, sw, b2, b3, bar, hint, mouse, nm, tc, flyBtn, flyHint, vkey, box };
+    const wait = h('div', { class: 'rt-v3dopen', hidden: true, role: 'status' }, 'Opening the 3D view\u2026', h('div', { class: 'rt-pbar rt-busy rt-indet' }));
+    stage.append(sw, hint, flyHint, vkey, box, wait);
+    D = { stage, cv, sw, b2, b3, bar, hint, wait, mouse, nm, tc, flyBtn, flyHint, vkey, box };
     // the view's own tool first: a press it takes is not the view's
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'dblclick']) cv.addEventListener(type, e => {
       if (tool && !fly && R && tool[type] && tool[type](e)) { e.stopImmediatePropagation(); e.preventDefault(); }
@@ -36296,15 +36322,13 @@ const V3D = (() => {
     events();
     document.addEventListener('keydown', keys, true);
     const it = document.getElementById('btnView3d');
-    if (it) it.addEventListener('click', () => setOn(!active()));
+    if (it) it.addEventListener('click', () => setOn(!(active() || opening)));
     const fv = document.getElementById('btnFit');
     if (fv) fv.addEventListener('click', () => { if (active() && R) fit(null, true); });
   }
   function hintText() {
     if (!D) return;
     if (tool && tool.hintText) { D.hint.textContent = tool.hintText(); return; }
-    const s = tabState();
-    if (s && s.on && !R) { D.hint.textContent = 'Opening the 3D view…'; return; }
     const draw = project.elements.some(e => e.bench === project.tab && e.type === 'draw') ? ' · Drawings show in 2D only' : '';
     const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     D.touch = touch;
@@ -36319,6 +36343,7 @@ const V3D = (() => {
     if (!D) return;
     const on = active(), ok = eligible(project.tab), there = allowed();
     D.sw.hidden = !there;
+    D.wait.hidden = !opening; D.b3.classList.toggle('opening', !!opening);
     const mi = document.getElementById('btnView3d');
     if (mi) mi.hidden = !there;
     D.stage.classList.toggle('v3d', on);
@@ -36345,24 +36370,94 @@ const V3D = (() => {
   }
   async function setOn(on) {
     init();
-    const id = project.tab;
-    st.set(id, Object.assign(st.get(id) || {}, { on }));
-    // back to 2D with the 3D camera never moved: the bench where it was (a view set some other way meanwhile stays)
-    const T0 = st.get(id), f = T0.flat, v = curBench().view;
-    if (!on) T0.flat = null;
-    if (!on && f && v && v.cx === f.put[0] && v.cy === f.put[1]) { v.cx = f.cx; v.cy = f.cy; }
-    show();
-    if (on) {
-      D.hint.classList.remove('faded');
-      try { await load(); renderer(); }
-      catch (e) { st.get(id).on = false; show(); toast('The 3D view could not start in this browser (it needs WebGL)', true); return; }
-      if (R) R.key = null;
-      show(); sync();                                     // sized and built now, not at the next frame
-      D.cv.focus({ preventScroll: true });
+    const id = project.tab, s = st.get(id) || {};
+    if (on && opening && opening.tab === id) return opening.done;
+    opening = null;
+    if (!on || active()) {
+      st.set(id, Object.assign(s, { on, want: false }));
+      // back to 2D with the 3D camera never moved: the bench where it was (a view set some other way meanwhile stays)
+      const f = s.flat, v = curBench().view;
+      if (!on) s.flat = null;
+      if (!on && f && v && v.cx === f.put[0] && v.cy === f.put[1]) { v.cx = f.cx; v.cy = f.cy; }
+      if (on) { D.hint.classList.remove('faded'); R.key = null; show(); sync(); D.cv.focus({ preventScroll: true }); }
+    } else {
+      st.set(id, Object.assign(s, { want: true }));
+      const O = opening = { tab: id };
+      show();
+      return O.done = openView(O, s);
     }
     show(); requestRender();
     // (a sweep playing its field: in 3D each step has a volume too, which its render made only if the view was open)
     sweepBenchEdited();
+  }
+  async function openView(O, s) {
+    const going = () => opening === O && project.tab === O.tab;
+    try { await load(); if (going()) await getReady(going, s); }
+    catch (e) { if (going()) { opening = null; s.want = false; show(); toast('The 3D view could not start in this browser (it needs WebGL)', true); } return; }
+    if (!going()) return;
+    opening = null; s.on = true; s.want = false;
+    D.hint.classList.remove('faded');
+    show(); sync(); keyShow(); draw();
+    D.cv.focus({ preventScroll: true });
+    requestRender(); sweepBenchEdited();
+  }
+  const pause = ms => new Promise(r => setTimeout(r, ms || 0));
+  /* Everything the first picture needs, made while the bench goes on in 2D: the models a few at a time; the shaders, which
+     the graphics driver compiles by itself (with no graphics card it takes seconds) and which are only used once it has;
+     and that picture, drawn on the canvas still out of sight, as a driver may leave the last of its work to it. Asked for
+     by drawing straight away, they kept the whole page still until they were done. */
+  async function getReady(going, s) {
+    renderer();
+    if (!R.scene.environment) { studioShaders(); await driverDone(going); if (!going()) return; studio(); await driverDone(going); if (!going()) return; }
+    resize(); await pause(); if (!going()) return;
+    let t0 = performance.now();
+    for (const el of project.elements.filter(e => e.bench === project.tab && shown3(e) && !e.hide3d)) {
+      if (!hooks.boxHidden(el)) standOf(el);
+      if (performance.now() - t0 > 12) { await pause(); if (!going()) return; t0 = performance.now(); }
+    }
+    const n = R.gl.info.programs.length;
+    prep = true;
+    try { upToDate(); } finally { prep = false; }
+    untoned();
+    shadersAsked();
+    if (R.gl.info.programs.length === n) return;            // (all of its shaders there already: a second opening)
+    await driverDone(going); if (!going()) return;
+    // the picture as it will be, from the camera it will have (the 2D view, which a camera moved takes with it, left alone)
+    const v = curBench().view, was = v && [v.cx, v.cy], cam = s.cam;
+    if (cam) setCam(cam.p, cam.t); else fit('iso', false);
+    if (v) [v.cx, v.cy] = was;
+    if (cam) s.cam = cam; else delete s.cam;
+    R.camTab = null;
+    draw(true); await driverDone(going);
+  }
+  /* the first picture's shaders asked for, all of them, as it will use them: three.js makes a shader for what is cut by
+     planes only with that many planes in force (an empty scene drawn under as many puts them so), and the sun's shadow is
+     drawn with one of its own, onto its own target. One left out is not wrong, only waited for as it is drawn */
+  function shadersAsked() {
+    const { gl, scene, camera } = R, none = new T.Scene(), cut = new Map();
+    scene.traverse(o => { for (const m of [].concat(o.material || [])) if (m.clippingPlanes && m.clippingPlanes.length) { const n = m.clippingPlanes.length; if (!cut.has(n)) cut.set(n, new T.Group()); cut.get(n).add(o.clone(false)); break; } });
+    gl.compile(scene, camera); gl.compile(R.cube, R.cubeCam);
+    try {
+      for (const [n, g] of cut) { gl.clippingPlanes = Array.from({ length: n }, () => new T.Plane(new T.Vector3(0, 0, 1), 1e9)); gl.render(none, camera); gl.compile(g, camera, scene); }
+    } finally { gl.clippingPlanes = []; gl.render(none, camera); }
+    const to = new T.WebGLRenderTarget(4, 4);
+    gl.setRenderTarget(to);
+    try { for (const side of [T.BackSide, T.DoubleSide]) gl.compile(new T.Mesh(new T.BufferGeometry(), new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side })), camera, scene); } finally { gl.setRenderTarget(null); to.dispose(); }
+  }
+  /* until the graphics driver has done what it has been given so far, without holding the page (asking a shader anything
+     sooner does): each shader said to be ready, where the driver can say so; else checked by the driver itself, which
+     finishes it first; and a fence after that passed. Then what three.js asks of each shader before its first use is
+     asked, while the driver has nothing else to do: in the midst of drawing, the answer waits for all drawn before it */
+  const checked = new WeakSet();
+  async function driverDone(going) {
+    const g = R.gl.getContext(), par = g.getExtension('KHR_parallel_shader_compile'), t0 = performance.now(), more = () => going() && !g.isContextLost() && performance.now() - t0 < 60000;
+    const fresh = R.gl.info.programs.filter(p => !checked.has(p));
+    if (!par) for (const p of fresh) g.validateProgram(p.program);
+    const f = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); g.flush();
+    if (f) { do await pause(15); while (more() && g.getSyncParameter(f, g.SYNC_STATUS) !== g.SIGNALED); g.deleteSync(f); }
+    if (par) while (more() && R.gl.info.programs.some(p => g.isProgram(p.program) && !g.getProgramParameter(p.program, par.COMPLETION_STATUS_KHR))) await pause(15);
+    if (more()) R.gl.capabilities.getMaxAnisotropy();       // (asked at the first picture on a surface)
+    if (more()) for (const p of fresh) { p.getUniforms(); p.getAttributes(); checked.add(p); }
   }
 
   /* ---------- the renderer, its scene, camera and view cube ---------- */
@@ -36386,10 +36481,6 @@ const V3D = (() => {
     gl.autoClear = false;
     gl.localClippingEnabled = true;                      // beams cut along the surfaces they meet (see segPlanes)
     const scene = new T.Scene();
-    const pm = new T.PMREMGenerator(gl);
-    // the studio light round it all, its ceiling turned to be up (+z) as the bench's is
-    const room = new RoomEnv(); room.rotation.x = Math.PI / 2; room.updateMatrixWorld(true);
-    scene.environment = pm.fromScene(room, 0.04).texture;
     const camera = new T.PerspectiveCamera(35, 1, 1, 2e5);
     camera.up.set(0, 0, 1);
     const sun = new T.DirectionalLight(0xffffff, 1.6);
@@ -36429,6 +36520,16 @@ const V3D = (() => {
     R = { gl, scene, camera, sun, hemi, sunSoft, back, groups, cube, cubeCam, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
     return R;
   }
+  /* the studio light round it all, its ceiling turned to be up (+z) as the bench's is; and its shaders asked for ahead of
+     it, as the generator draws with them: onto a target of its own, untoned */
+  let room = null;
+  function studioShaders() {
+    const gl = R.gl, tone = gl.toneMapping, to = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType });
+    room = room || new RoomEnv(); room.rotation.x = Math.PI / 2; room.updateMatrixWorld(true);
+    gl.toneMapping = T.NoToneMapping; gl.setRenderTarget(to);
+    try { gl.compile(room, R.camera); } finally { gl.setRenderTarget(null); gl.toneMapping = tone; to.dispose(); }
+  }
+  function studio() { R.scene.environment = new T.PMREMGenerator(R.gl).fromScene(room, 0.04).texture; }
   const CUBE_PX = 104, CUBE_M = 8;
 // css px, from the top left: clear of the parts rail across the top (its height, --rt-top, however many rows it takes)
   const cubeRect = () => ({ x: R.w - CUBE_PX - CUBE_M, y: Math.max(36, (parseFloat(D.stage.style.getPropertyValue('--rt-top')) || 0) + 10), w: CUBE_PX, h: CUBE_PX });
@@ -36448,7 +36549,7 @@ const V3D = (() => {
     const w0 = R.w, h0 = R.h, mid0 = R.mid, midY0 = R.midY;
     R.mid = mid; R.midY = midY;
     R.w = w; R.h = hgt;
-    R.gl.setSize(w, hgt, false);
+    R.gl.setSize(w, hgt, false); R.cleared = true;        // (its canvas is blank until it is drawn again: see events)
     R.camera.aspect = w / hgt;
     // the canvas made taller or shorter (the Sweeps dock opened, closed or dragged under it, the window resized): the
     // field of view widened or narrowed with it, so a millimetre at the target stays as many pixels as it was (a fixed
@@ -36489,9 +36590,9 @@ const V3D = (() => {
     for (const g of [R.groups.board, R.groups.light, R.groups.names, R.groups.sel]) g.traverse(off);
     R.cube.traverse(off);
   }
-  function draw() {
-    if (!R || !active()) return;
-    R.draws = (R.draws || 0) + 1;
+  function draw(ahead) {                                   // (ahead: the first picture, drawn before the view is on: getReady)
+    if (!R || !(active() || ahead)) return;
+    R.draws = (R.draws || 0) + 1; R.cleared = false;
     untoned();
     const { gl, scene, camera } = R;
     gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false);
@@ -36536,16 +36637,22 @@ const V3D = (() => {
     // a tab not yet shown either way opens in 2D (3D, once chosen, stays for the visit; a share link made in 3D opens there)
     if (D && !st.has(project.tab)) st.set(project.tab, { on: false });
     const s = tabState();
+    if (opening && opening.tab !== project.tab) opening = null;
+    if (s && s.want && !s.on && !opening) setOn(true);
     show();
     if (!active() || !R) return;
-    resize();
-    const key = traceKeyNow() + '|' + netKey() + '|' + (lightOf().field3d || '') + '|' + picsKey() + '|' + project.tab + '|' + benchBg() + benchHoles() + names + '|' + R.w + 'x' + R.h + '|' + faceMapsKey() + '|' + project.elements.filter(e => e.hide3d).map(e => e.id).join() + '|L' + (lightOf().rays ? 'r' : '') + (lightOf().envelope ? 'e' : '') + (byPowerOn() ? 'p' : '') + (lightOf().field ? 'f|v' + VOL.rev + lightOf().scale + (fieldHeld() ? 'h' : '') : '') + '|' + scatVolKey();   // (a particle's Scale changes no trace)
-    if (key !== R.key || lastTrace !== R.trace) { R.key = key; R.trace = lastTrace; build(); }
+    upToDate();
     if (R.camTab !== project.tab) { if (tool && tool.off && R.camTab !== null) tool.off(); R.camTab = project.tab; if (s.cam) setCam(s.cam.p, s.cam.t); else fit('iso', false); }
     // (and where the selected parts are and how they are turned, so their handles follow them, through an undo too)
     const sk = gz.mode + '|' + gzView() + '|' + selection().map(e => [e.id, e.x, e.y, zOf(e), e.angle, e.tip || 0, e.roll || 0, e.locked ? 1 : 0].join()).join('|');
     if (sk !== R.selKey) { R.selKey = sk; highlight(); }
     need();
+  }
+  /* the canvas at the bench's size, and the scene built from the bench as it is now, if either has changed */
+  function upToDate() {
+    resize();
+    const key = traceKeyNow() + '|' + netKey() + '|' + (lightOf().field3d || '') + '|' + picsKey() + '|' + project.tab + '|' + benchBg() + benchHoles() + names + '|' + R.w + 'x' + R.h + '|' + faceMapsKey() + '|' + project.elements.filter(e => e.hide3d).map(e => e.id).join() + '|L' + (lightOf().rays ? 'r' : '') + (lightOf().envelope ? 'e' : '') + (byPowerOn() ? 'p' : '') + (lightOf().field ? 'f|v' + VOL.rev + lightOf().scale + (fieldHeld() ? 'h' : '') : '') + '|' + scatVolKey();   // (a particle's Scale changes no trace)
+    if (key !== R.key || lastTrace !== R.trace) { R.key = key; R.trace = lastTrace; build(); }
   }
   /* the camera turned to look at the target, from its angle down from straight up (th) and its
      heading round the vertical (ph): exact straight above or below too, where "up" alone cannot
@@ -38712,6 +38819,17 @@ const V3D = (() => {
     lightSigs.set(Tr, v);
     return v;
   }
+  /* a part's model, kept for as long as the part keeps its shape */
+  function standOf(el) {
+    const parts = R.partCache || (R.partCache = new Map());
+    const k0 = shapeKey(el), k = k0 === null ? null : k0 + '|' + benchLight(), c = parts.get(el.id);   // a part made again in the other theme
+    if (c && k !== null && c.k === k) return c.obj;
+    if (c) { disposeObj(c.obj); parts.delete(el.id); }
+    let p = null;
+    try { p = part(el); } catch (e) { p = null; }
+    if (p) parts.set(el.id, { k, obj: p });
+    return p;
+  }
   const LIGHT_KEEP = 256;                                 // a sweep's steps' light kept built (each a few meshes and textures)
   function build() {
     const G = R.groups;
@@ -38728,14 +38846,7 @@ const V3D = (() => {
     const els = project.elements.filter(e => e.bench === project.tab && shown3(e) && !e.hide3d), box = new T.Box3();
     for (const el of els) {
       if (hooks.boxHidden(el)) continue;                   // under its box's cover
-      const k0 = shapeKey(el), k = k0 === null ? null : k0 + '|' + benchLight(), c = parts.get(el.id);   // a part made again in the other theme
-      let p = null;
-      if (c && k !== null && c.k === k) p = c.obj;
-      else {
-        if (c) { disposeObj(c.obj); parts.delete(el.id); }
-        try { p = part(el); } catch (e) { p = null; }
-        if (p) parts.set(el.id, { k, obj: p });
-      }
+      const p = standOf(el);
       if (!p) continue;
       used.add(el.id);
       const sp = ELEC.steerPose(el);            // a steering mirror stands where its drive puts it
@@ -40300,7 +40411,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     window.addEventListener('resize', () => { if (R && active()) { resize(); requestRender(); } });
     // the bench's own size, as a panel opens or closes beside it: the picture is drawn again at once at its new shape,
     // whether or not the bench is drawn just now (a sweep held while its steps are worked out draws nothing new)
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (R && active()) { resize(); need(); requestRender(); } }).observe(D.stage);
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (R && active()) { resize(); if (R.cleared) draw(); else need(); requestRender(); } }).observe(D.stage);
   }
   /* Space and the arrows go to the shared bench shortcuts in pointer.js. */
   function keys(e) {
@@ -40478,7 +40589,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     fly.raf = requestAnimationFrame(flyStep);
   }
 
-  function reset() { if (fly) flyStop(); st.clear(); gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; } if (D) { D.hint.classList.remove('faded'); show(); } }
+  function reset() { if (fly) flyStop(); st.clear(); opening = null; gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; } if (D) { D.hint.classList.remove('faded'); show(); } }
   return {
     init, sync, active, eligible, setOn, view, fit, carry3, reset, zoomSel, png, tablePoint, boardBox, fieldReady,
     // a recording's frame (io/video.js): the view's size on the page, and the view drawn now at k pixels to the page's
@@ -40520,6 +40631,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       blockers: () => blockers(project.tab).map(e => e.name),
       set: on => setOn(on),
       on: () => active(),
+      opening: () => !!opening,
       ready: () => !!R,
       switchShown: () => { init(); show(); return !!(D && !D.sw.hidden); },
       stats() {
@@ -40855,7 +40967,7 @@ function pickFace(P) {
 }
 async function startMate() {
   if (!V3D.active()) await V3D.setOn(true);
-  if (!kit()) return false;
+  if (!kit() || !V3D.active()) return false;               // (none to be had, or gone back to 2D while it opened)
   MT.on = true; MT.first = null; MT.second = null; MT.hover = null;
   V3D.setTool(TOOL);
   const b = btn(); if (b) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
@@ -79856,6 +79968,56 @@ function partIcon(key) {
   partIcons.set(ck, url);
   return url;
 }
+/* The symbols on the page are made a few at a time, each few after a frame has been drawn, so that neither the bench's
+   first drawing nor a click waits for them all. A symbol still to come has its room kept, in the bench's colour. */
+const ICON_MS = 8, iconWaits = new Map();                                 // the pictures waiting for their symbol, with its part
+// (a clear dot stands in it meanwhile: a picture with none is drawn with a frame round it)
+const ICON_CLEAR = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+let iconsDue = false;
+function iconOf(key, size) {
+  const img = h('img', { alt: '', class: 'rt-picon', 'data-icon': key, width: size, height: size });
+  iconInto(img, key);
+  return img;
+}
+function iconInto(img, key) {
+  const kept = partIcons.get(key + '|' + benchBg());
+  if (kept !== undefined) { iconPut(img, kept); return; }
+  if (!img.src) img.src = ICON_CLEAR;
+  img.dataset.wait = ''; iconWaits.set(img, key); iconsSoon();
+}
+/* the theme changed: each symbol on show made again on the new bench's colour, the old one there until it is */
+function iconsAgain() { for (const img of document.querySelectorAll('.rt-picon')) if (!img.closest('[hidden]')) iconInto(img, img.dataset.icon); }
+function iconPut(img, src) { iconWaits.delete(img); delete img.dataset.wait; img.src = src; }
+function iconsSoon() {
+  if (iconsDue) return;
+  iconsDue = true;
+  // (after the frame, not in it: what has just been asked for is seen first)
+  requestAnimationFrame(() => setTimeout(iconsSome, 0));
+}
+function iconsSome() {
+  iconsDue = false;
+  const t0 = performance.now();
+  for (const [img, key] of project ? iconWaits : []) {
+    if (!img.isConnected) { iconWaits.delete(img); continue; }            // (its list closed or made again since)
+    iconPut(img, partIcon(key));
+    if (performance.now() - t0 > ICON_MS) break;
+  }
+  if (iconWaits.size) iconsSoon(); else iconsAhead();
+}
+/* with none on show left to make, the others are made while the page has nothing else to do, so that Add opens with them */
+let aheadDue = false;
+function iconsAhead() {
+  if (aheadDue || TEST_MODE || typeof window.requestIdleCallback !== 'function') return;
+  aheadDue = true;
+  window.requestIdleCallback(d => {
+    aheadDue = false;
+    if (iconWaits.size) return;                                           // (those first: iconsSome comes back here)
+    const p = project && palettesOn().flatMap(partsOf).find(q => !partIcons.has(q.key + '|' + benchBg()));
+    if (!p) return;
+    if (d.timeRemaining() > 8) partIcon(p.key);
+    iconsAhead();
+  });
+}
 const RECENT_KEY = 'jek-raytracer-recent-parts';
 const recentParts = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').filter(k => palettesOn().some(p => partsOf(p).some(q => q.key === k))); } catch (err) { return []; } };
 /* add a part: in the middle of the view, or where it was dropped (screen point) */
@@ -79919,9 +80081,10 @@ function addPart(key, at) {
 const PART_DRAG = 'application/x-jekray-part';
 // a part's tile: its symbol and name; clicked to add, dragged onto the bench
 function partTile(p, onAdd, where) {
-  const img = h('img', { alt: '', src: partIcon(p.key), width: '48', height: '48' });
+  const img = iconOf(p.key, 48);
   const b = h('button', { type: 'button', class: 'rt-ptile ' + p.pal, 'data-add': p.key, title: p.long, draggable: 'true' }, img, h('span', null, p.short, where ? h('small', null, PALETTE_NAMES[p.pal]) : null));
   b.addEventListener('click', e => { e.stopPropagation(); onAdd(p.key, e); });
+  b.addEventListener('pointerdown', () => { if (iconWaits.has(img)) iconPut(img, partIcon(p.key)); });     // (a drag carries it)
   b.addEventListener('dragstart', e => carryPart(e, p.key, img, () => [makeElement(p.key, 0, 0)]));
   return b;
 }
@@ -80321,7 +80484,7 @@ function fillRail() {
     // every palette's groups, one after another, a line between palettes, each group its palette's colour
     i ? h('span', { class: 'rt-rsep ' + pal, 'aria-hidden': 'true' }) : null,
     ...partGroups(pal).map(g => {
-      const b = h('button', { type: 'button', class: 'rt-rgroup ' + pal, title: PALETTE_NAMES[pal] + ': ' + g.name, 'aria-label': PALETTE_NAMES[pal] + ': ' + g.name, 'data-parts': g.parts.map(p => p.key).join(' ') }, h('img', { alt: '', src: partIcon(g.parts[0].key), width: '26', height: '26' }));
+      const b = h('button', { type: 'button', class: 'rt-rgroup ' + pal, title: PALETTE_NAMES[pal] + ': ' + g.name, 'aria-label': PALETTE_NAMES[pal] + ': ' + g.name, 'data-parts': g.parts.map(p => p.key).join(' ') }, iconOf(g.parts[0].key, 26));
       b.addEventListener('click', e => { e.stopPropagation(); if (palette !== pal) { assignPalette(pal); lastParts = pal; try { localStorage.setItem(appStoreKey('jek-raytracer-palette'), pal); } catch (err) { /* fine */ } } flyShown(b, g); });
       return b;
     })]).filter(Boolean);
@@ -80432,7 +80595,7 @@ function wireRail() {
   });
 
   benchStyleShown();
-  document.addEventListener('rt-theme', () => fillRail());
+  document.addEventListener('rt-theme', iconsAgain);
 
   document.getElementById('btnNamesUp').addEventListener('click', () => labelSize(1.25));
 

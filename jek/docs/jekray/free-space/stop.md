@@ -30,7 +30,7 @@ An offset moves the opening, the slits, the edge or the block along the stop.
 
 A ray through an opening carries on untouched. A ray striking a blade stops there. Each ray meets the opening where it is in 3D: a fan that spreads out of the plane (hexapolar rings, a grid) is cut by an iris's round hole and a slit's height, and a line of rays in the plane by the width alone.
 
-The panel gives the power stopped, as a share of what the sources whose light reaches the stop send out. In Rays it is counted from the rays. In Gaussian beams and in the diffracted field it is worked out from the beams, each by the share of its power that lands off the opening.
+The panel gives the power stopped, as a share of what the sources whose light reaches the stop send out. In Rays it is counted from the rays, and so is an evenly lit source's in Gaussian beams, which has no beam: the panel then says how many (**counted from 91 rays**). A 4 mm disc of 91 even rays on a 1 mm opening reads 92.31% where the areas give 93.75%; more rays across the source bring it closer. In Gaussian beams and in the diffracted field it is worked out from the beams, each by the share of its power that lands off the opening.
 
 ### The field
 

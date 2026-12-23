@@ -10,12 +10,12 @@ const { loadProject } = await import('../../src/state/elements.js');
 const ST = await import('../../src/state/project.js');
 const TRACE = await import('../../src/engines/trace.js');
 const { screenStats, widthName } = await import('../../src/engines/screen-stats.js');
-const { metricName, metricRaw } = await import('../../src/ui/optimise.js');
+const { metricName, metricRaw, partHeadline } = await import('../../src/ui/optimise.js');
 const { gatherData } = await import('../../src/engines/data-export.js');
 
 const { BEAM_Z } = await import('../../src/core/constants.js');
 const { meshEncode } = await import('../../src/core/stl.js');
-const { diffraction } = await import('../../src/engines/pd-cavity.js');
+const { blockedPct, blockedRays, diffraction } = await import('../../src/engines/pd-cavity.js');
 const { findCavities } = await import('../../src/engines/cavity.js');
 const { darkLine, missedSide, mostMisses } = await import('../../src/engines/dark.js');
 const { detectorReading } = await import('../../src/engines/fibre-face.js');
@@ -154,4 +154,15 @@ test('a lens or a mirror that catches less than 1% of a beam says so', () => {
     load([W, part(0.1)], 'rays'); assert.equal(mostMisses(byId('L')), '');
     for (const d of [1, 25]) { load([W, part(d)], 'gauss'); assert.equal(mostMisses(byId('L')), '', way + ' ' + d); }
   }
+});
+
+// US-230: 92.31% where the areas give 93.75%, and no word that it is a count
+test('the share an aperture stops of an evenly lit source says how many rays it is counted from', () => {
+  const even = { ...SRC, gauss: false, pattern: 'hex', rays: 11, pol: undefined }, stop = { type: 'stop', id: 'A', name: 'A', x: 30, y: 0, angle: 0, shape: 'round', aperture: 1, outer: 25 };
+  for (const m of Object.keys(LIGHT)) {
+    load([even, stop], m);
+    near(blockedPct(byId('A')), 100 * 84 / 91, 1e-6, m); assert.equal(blockedRays(byId('A')), 91, m);
+    assert.match(partHeadline(byId('A')), /^Stops 92\.31% of what its sources emit, counted from 91 rays/, m);
+  }
+  load([SRC, stop], 'gauss'); assert.equal(blockedRays(byId('A')), 0); assert.doesNotMatch(partHeadline(byId('A')), /counted/);
 });

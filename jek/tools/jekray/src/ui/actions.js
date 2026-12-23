@@ -336,6 +336,13 @@ export function drawMinimap() {
     const L = Math.min(b.len, 4 * (x1 - x0 + y1 - y0));
     g.moveTo(MX(b.x0), MY(b.y0)); g.lineTo(MX(b.x0 + b.dx * L), MY(b.y0 + b.dy * L));
   } g.stroke(); }
+  // and the rays, where the light is rays: at this size a couple of hundred, evenly through them, look like all of them
+  const rays = (lastTrace.rays || []).filter(r => r.bench === project.tab && r.pts.length >= 4), every = Math.max(1, Math.ceil(rays.length / 200));
+  for (let i = 0; i < rays.length; i += every) {
+    const p = rays[i].pts; g.strokeStyle = rays[i].colour; g.beginPath(); g.moveTo(MX(p[0]), MY(p[1]));
+    for (let j = 2; j + 1 < p.length; j += 2) g.lineTo(MX(p[j]), MY(p[j + 1]));
+    g.stroke();
+  }
   g.globalAlpha = 1;
   for (const e of els) {
     const r = Math.max(halfSize(e), 1.5 / k), a = e.angle * deg, sel = e.id === selectedId || extraSel.has(e.id);

@@ -18716,6 +18716,24 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'The overview map shows the light in Rays as in Gaussian beams',
+    why: 'it drew the beam in one and only the parts in the other',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const lit = async m => {
+        J.load({ format: 'jekray', version: 1, light: { rays: m === 'rays', envelope: m === 'gauss', field: false }, view: { cx: 0, cy: 0, scale: 8 }, elements: [{ type: 'source', id: 'S', name: 'S', x: -300, y: 0, angle: 0, wavelength: 633, colour: '#ff0000', colourAuto: false, gauss: true, w0: 1, rays: 11, width: 4 }, { type: 'screen', id: 'C', name: 'Sc', x: 300, y: 0, angle: 180 }] });
+        J.select(null); await frames(); const mc = D.getElementById('minimap'); if (mc.hidden) return -1;
+        const d = mc.getContext('2d').getImageData(0, 0, mc.width, mc.height).data, w = mc.width; let n = 0;
+        for (let x = Math.round(w * 0.3); x < w * 0.7; x++) { let hit = false; for (let y = 0; y < mc.height; y++) { const i = 4 * (y * w + x); if (d[i + 3] > 20 && d[i] > d[i + 1] + 40) hit = true; } n += hit; }
+        return n / (w * 0.4);
+      };
+      const g = await lit('gauss'), r = await lit('rays'), ok = g > 0.9 && r > 0.9;
+      if (!ok) console.log('map', g, r);
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

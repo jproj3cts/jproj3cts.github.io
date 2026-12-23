@@ -20,7 +20,7 @@ How to keep it:
 
 - **The user simulator** (owner, 23 Dec 2026). Branch `claude/intelligent-brahmagupta-h1s4f4`, `jek/tools/jekray/test/usersim/`
   (`README.md` there): a Claude with only a mouse, a keyboard and the screen builds a bench from nothing, and what goes
-  wrong is reproduced and kept in the ledger `USERSIM-BUGS.md` beside it. First visit under way (a Michelson). Next: three to
+  wrong is reproduced and kept in the ledger `USERSIM-BUGS.md` beside it. First visit made (a Michelson: US-1 to US-7). Next: three to
   five visits started by hand; scheduled daily only if most of what they find is real.
 
 ## Decided, not started

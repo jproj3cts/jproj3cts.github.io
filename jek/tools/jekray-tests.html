@@ -4258,6 +4258,23 @@ const TESTS = [
     },
   },
   {
+    name: 'Enter in the Sweeps table goes from From to To and on along the row, then to the next sweep; the arrows go up and down a column; what was typed is taken',
+    why: 'after From, Enter stayed in From, and the number meant for To replaced it',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), at = () => (d.activeElement.getAttribute('aria-label') || '').replace(/ \(.*?\)/g, '');
+      const sw = (min, max) => ({ min, max, freq: 0.5, phase: 0, wave: 'sine' }), key = async k => { d.activeElement.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); await wait(10); };
+      J.load(bench('swenter', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: sw(10, 30), y: sw(-1, 1) }, x: 20 })]));
+      d.getElementById('btnSweepsWin').click(); await wait(60); W.focus();
+      const from = d.querySelector('#swPlayList input[aria-label*=": from"]'); from.focus(); from.value = '12'; from.dispatchEvent(new W.Event('input', { bubbles: true }));
+      const seen = []; for (const k of ['Enter', 'Enter', 'Enter', 'Enter', 'Enter', 'Enter', 'ArrowUp', 'ArrowDown']) { await key(k); if (seen.length === 0) from.dispatchEvent(new W.Event('change', { bubbles: true })); seen.push(at().replace(/^Lens: /, '')); }
+      const min = J.serialize().elements.find(e => e.type === 'lens').sweeps.x.min; d.getElementById('sweepsClose').click();
+      const ok = min === 12 && seen.join('|').toLowerCase() === 'x: to|x: tolerance \u00b1|x: steps a cycle|x: frequency|x: phase|y: from|x: from|y: from';
+      if (!ok) console.log('sweeps enter', min, seen.join('|'));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',

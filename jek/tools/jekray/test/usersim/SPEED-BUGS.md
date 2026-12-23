@@ -70,3 +70,20 @@ on the laptop and the server.
   where the focal length averages two).
 - **The owner's choice**: SP-21 (24 places a cycle is meant; about 30 a second would look even), SP-31 (averaging each pixel of the map), SP-42 (US-24, US-214), SP-43 (US-313).
 - **Known**: SP-40 (US-8, US-274: the owner chose when it opens).
+
+# Batch 2, 23 Dec 2026 (reported; not yet checked)
+D25D found no bench file: the test machine's fault (its launcher gave all browsers one home), put right in `screen.mjs`; made again.
+
+| | Reported | By |
+|---|---|---|
+| SP-50 | Edit › "Undo move 8 parts" does nothing, three times of three, and only refits the view; the arrow in the bar does undo it, after 0.4 to 0.8 s of nothing | B23S |
+| SP-51 | A laser of the file forty.jekray: changing its wavelength changes its beam width from 2 to 1 mm (the file holds width 2 and waist radius 0.5) | B24E |
+| SP-52 | Every lens's focal length is given at the first laser's wavelength, not its own light's, and the wavelength is not said | B24E |
+| SP-53 | A bench opened from a file keeps the title "Untitled bench" | B24E B23S |
+| SP-54 | "The light ends at Detector 2, 3 and 4" leaves out others where light ends | B23S |
+| SP-55 | Several parts chosen: a click on one of them does not choose it alone; Escape on their menu drops them all (as SP-46) | B24E |
+| SP-56 | Deleting parts: the whole bench blank for a frame (as SP-6) | B24E |
+| SP-57 | A scan stopped or outdated still offers "Set Screen: y to …", a worse or old place; changing the bench ends a scan without warning | D23S |
+| SP-58 | Pressing ∿ while on Scan jumps to Play | D23S |
+| SP-59 | Optimise says "Better" alike when it settled, ran out of traces or stopped at the end of a range; a start outside the range is kept unsaid | D24E |
+| SP-60 | Tolerance: ends that push touching lenses into each other are counted, unsaid, and rank the wrong lens first | D24E |

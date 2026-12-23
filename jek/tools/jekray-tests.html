@@ -4121,7 +4121,7 @@ const TESTS = [
     },
   },
   {
-    name: 'The Scan tab\u2019s Steps are kept in the browser, held to 2 to 1001, and are there again when the page is opened again',
+    name: 'The Scan tab\u2019s Steps are kept in the browser, held to 2 to 1001 (an empty box keeps the last), and are there again when the page is opened again',
     why: '201 steps set, then a reload: the sweep was kept and Steps read 41',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async () => {
@@ -4129,7 +4129,7 @@ const TESTS = [
       const put = (doc, v) => { const n = doc.getElementById('scanN'); n.value = v; n.dispatchEvent(new doc.defaultView.Event('change', { bubbles: true })); return n.value; };
       const fr = document.createElement('iframe'); fr.style.cssText = 'position:absolute;left:-3000px;width:1200px;height:800px';
       try {
-        const held = put(d, '5000') === '1001' && put(d, '') === '41' && put(d, '201') === '201';
+        const held = put(d, '5000') === '1001' && put(d, '') === '1001' && put(d, '201') === '201';
         fr.src = W.location.href; document.body.append(fr);
         for (let i = 0; i < 600 && !(fr.contentWindow && fr.contentWindow.JEKray && fr.contentWindow.JEKray.project && fr.contentWindow.JEKray.project()); i++) await new Promise(r => setTimeout(r, 50));
         await new Promise(r => setTimeout(r, 200));

@@ -120,7 +120,7 @@ test('each piece of the designers’ work asks for JEKrayPro before it is done, 
 test('share links are JEKrayPro’s: made through the API with a plan, the QR code a short link, old links still opened, /s/ forwarded', () => {
   const read = p => p.startsWith('src/') ? readSrc(p.slice(4)) : readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
   const boot = read('src/ui/boot.js'), nf = read('../../../404.html');
-  // signed out, Share asks for a sign-in first (or offers a file); signed in without a plan, it says JEKrayPro is needed
+  // signed out, Share asks for a sign-in first; signed in without a plan, it says JEKrayPro is needed
   const sl = assertGated('io/share.js', 'shareLink', 'share a link');
   assert.ok(sl.before.some(s => s.type === 'IfStatement' && has(s.test, n => n.type === 'BinaryExpression' && n.operator === '===' && n.left.name === 'account' && n.right.type === 'Literal' && n.right.value === null)
     && has(s.consequent, n => n.type === 'CallExpression' && n.callee.name === 'shareSignIn')), 'shareLink asks a signed-out person to sign in before the plan is asked for');

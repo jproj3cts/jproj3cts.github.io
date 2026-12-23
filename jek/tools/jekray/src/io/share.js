@@ -19,9 +19,9 @@ import { goal, track } from './usage.js';
 import { hooks } from '../core/hooks.js';
 
 /* ---------- Sharing a bench as a link ----------
-   The project, less everything that is its default, compressed. A share link is JEKrayPro's: the
-   compressed bench is kept with the person's account and the link is short, /s/ and ten capitals,
-   which the API makes only for someone with a plan (jek-api src/links.js); anyone opens it. Links made
+   The project, less everything that is its default, compressed. A share link needs an account: the
+   compressed bench is kept with it and the link is short, /s/ and ten capitals (a free account keeps
+   three at once, JEKrayPro any number: jek-api src/links.js); anyone opens it. Links made
    before, which carried the bench itself after #p=, and the QR codes' /R/ ones, still open. Either way
    it opens through the same door as a pasted project, so a damaged link gets the same report. A build
    without accounts (the tests) still makes the long kind. */
@@ -159,7 +159,7 @@ export async function qrLink() {
 }
 async function shareLink() {
   const short = accountsOn(), made = MADE.size;
-  if (short && account === null) { shareSignIn(saveFile); return; }
+  if (short && account === null) { shareSignIn(); return; }
   if (short && !designPro('share a link')) return;
   const id = short ? await shortLink() : null, hash = short ? '#s=' + id : '#p=' + await shareHash(), url = short ? shortUrl(id) : shareBase() + hash;
   const dlg = document.getElementById('shareDialog'), box = document.getElementById('shareUrl'), note = document.getElementById('shareNote');

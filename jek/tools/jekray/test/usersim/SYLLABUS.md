@@ -103,7 +103,7 @@ answer, **export** the result, close the page and come back to it.
 |---|---|---|---|---|
 | E1 | "Make the lens slide back and forth and watch the spot." No other help | they find ∿, Play and Pause; they can tell what is moving and how to stop it | N S | – |
 | E2 | One sweep, every box in its row: From, To, Tolerance, Steps, waveform, Hz, phase, the slider, ● and × | each does what it says; × leaves the setting where it is | S | – |
-| E3 | Two mirrors swept against each other: phases, Sync phases, Play all, Pause all, one paused alone | they keep step; the Bench panel's list and the Sweeps panel agree | E | – |
+| E3 | Two mirrors swept against each other: phases, Zero phases, Play all, Pause all, one paused alone | they keep step; the Bench panel's list and the Sweeps panel agree | E | – |
 | E4 | One sweep played in all three light types, the light changed while it plays | the picture belongs to the step on show; readings in step with it | S | – |
 | E5 | A sweep of a slow field: the preview, its bars, pausing half way, editing a part meanwhile | it says what is being worked out and that a preview may be wrong; the page stays free; Pause stops at once | E | – |
 | E6 | Scan: choose the setting, the part and the reading, 41 then 201 steps, read a value off the curve | the setting is put back; the numbers match the bench set to that value by hand | S | F |
@@ -197,7 +197,7 @@ Each option and the task that must reach it. An option no visit reached is repor
 | View › Display… | theme · Fade weak rays and beams · Larger names · Smaller names · A fixed size on screen · Grid holes on the bench · Parts rail on the bench · How the rays look… | F4, B7 |
 | Settings | Rays · Gaussian beams · Diffracted field · The processor · The graphics card · Whichever is quicker · Draft · Normal · Fine · Custom… · Bench settings… · Lay new links square · Experimental features… | F5, Part C |
 | Tools | Measure (ruler, angle, clear) · Optics designer… (new, of the selection) · RF designer, new and of the selection · Coating designer… · Scripts… · Part packs and modules… | F6, Part I |
-| Sweeps | Play all · Pause all · Sync phases · All sweeps… · Scan… · Optimise… · Tolerance… | F7, Part E |
+| Sweeps | Play all · Pause all · Zero phases · All sweeps… · Scan… · Optimise… · Tolerance… | F7, Part E |
 | Help | Search commands… · Keyboard and mouse shortcuts · About the selected part… · Focus a laser beam · Build a Michelson · Build a periscope in 3D · Exercises… · What's new · Report a bug (not sent) · Using the bench… · Cite JEKray · About JEKray… | F8, A3 A6 |
 | Right-click, a part | Duplicate · Copy · Cut · Paste here · Delete · Rotate both ways · Turn round · Group · Ungroup · Make, open and split an assembly · Design as an assembly… · Edit name · Put the name back · Lock in place · Suppress · Move to (tab) · Zoom to selection; a drawing's flips and raising | F3 |
 | Right-click, the bench | Paste here · Select all on this tab · Zoom to fit · Measure · Add a note here · Add an arrow here | F3 |

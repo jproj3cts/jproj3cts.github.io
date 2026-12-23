@@ -102,6 +102,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, C4E, C5E, E4S
 - Seen again: 23 Dec 2026, A2N, B1N, B2S, E2S, F4S, F8N, H5N, J1N. In F4S it came over the 3D view, in H5N on opening the Sweeps menu
 - Seen again: 23 Dec 2026, A3N, B5E, C8D, J5S, E11D.
+- Seen again: 23 Dec 2026, E3E 2 (the pop-up after the second part).
 
 ## US-9: Welcome card offers a free account to someone signed in
 - Status: fixed in 4ff4633c
@@ -229,6 +230,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, C4E, C5E, D7S
 - Seen again: 23 Dec 2026, A2N, B1N, H1S, H4S
 - Seen again: 23 Dec 2026, B5E.
+- Seen again: 23 Dec 2026, met by people after the first fixes: E3E 1, dragging a group icon now opens its list, but a second drag is still needed.
 
 ## US-19: Bench's name disappears from the bar after the first change
 - Status: fixed in 321a78d9
@@ -295,6 +297,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: if the selected part falls under the panel, pan by the least that shows it. The comment shows the stillness is meant, so the owner should choose.
 - Seen again: 23 Dec 2026, E4S (lens, mirror and screen hidden with the screen's panel and Sweeps open at 1280 × 720)
 - Seen again: 23 Dec 2026, J1N; H1S, H4S and E2S add that the Sweeps panel covers the swept part and the view does not move
+- Seen again: 23 Dec 2026, met by people after the first fixes: F3E 1, a selection of several is still covered.
 
 ## US-25: Z is not marked as height in the Position rows
 - Status: fixed in bd4268b2 (shown as "Z (height)"; the setting’s name in sweeps, scripts and files is unchanged)
@@ -504,6 +507,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a "back to where it was" control or a mark on the slider. Whether Pause should restore is the owner's choice.
 - Seen again: 23 Dec 2026, D7S (left at 153.64°)
 - Seen again: 23 Dec 2026, E2S (after removing the sweep)
+- Seen again: 23 Dec 2026, met by people after the first fixes: E3E 3, the slider replaces the value (entry above). G4D and others liked the link.
 
 ## US-45: A lens 0.2 mm or more off the beam's height bends a Gaussian beam twice, so the spot reads 1.2 mm in place of micrometres
 - Status: fixed in f6f8a573. The faces are met in 3D past their rims too, so a face just left is no longer met again, and a real second meeting (a beam going back and forth between two faces) still is. The same commit puts right the s and p losses of a beam above or below a curved face's middle, which were the wrong way round. Left: a beam rising steeply (some 40°) and split at a screen's edge has its footprint there drawn unstretched up the face.
@@ -659,6 +663,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, C2S (100% through a slit mask), C4E, D5S, E4S, G5S. New: "No light reaches it" behind a slit, above
 - Seen again: 23 Dec 2026, J1N's bench in the diffracted field: 1.129 µm behind any iris
 - Seen again: 23 Dec 2026, G3E: the panel’s line and the Diffraction tab give two sizes
+- Seen again: 23 Dec 2026, met by people after the first fixes: G3E 2, 3; E5E 5; G4D. The screen now says "from the Gaussian beams", and all three still looked for one answer or did not expect the headline to ignore a mask (91.79% against 3.7%). G3E detector 0.36774 mW (field) beside screen 0.4212 mW with its own model named. The export says nothing (entry above).
 
 ## US-55: "Full width" in Gaussian light is the width of the calculation's window
 - Status: the count is fixed in cf72b0cf ("Beams arriving", and in the docs' Screen page). The width is open: the owner's choice, see Proposed
@@ -727,6 +732,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: use the reason the tab already works out (`why.rays`, `why.aber`) as the note. Goes with overhaul 3 in PLANS.md.
 - Seen again: 23 Dec 2026, D2S, D5S, G5S. New: the Aberrations tab's Source list is empty with no reason
 - Seen again: 23 Dec 2026, C8D.
+- Seen again: 23 Dec 2026, met by people after the first fixes: E7E 3 saw a "completely blank" Rays plot. The sentence "Rays are traced in the Rays model" is there, under the empty plot and its export buttons, and an expert missed it. Put it in the plot's place.
 
 ## US-60: "2 beams arrive here … from separate launches" with one source
 - Status: fixed in 545a6d93. Found on the way and fixed in 54d49ee5: that tab stopped at "Computing the field…" wherever it had a note about the grid to give, the opening bench included
@@ -784,6 +790,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: straight fringes 2.13 mm apart, 3.98%.
 - Reproduce: source 532 nm, waist radius 2; Mask, amplitude `abs(abs(x)-0.125)<0.025`; screen 1000 mm on; Diffracted field, Diffraction tab.
 - Proposed: take a mask as round only if its formula uses r and lambda and no x, y or theta (the parser knows), or for functions without a formula sample the rings over the beam's width as well as the part's, on enough radii to meet the grid. Test: square hole and double slit against the Stop.
+- Seen again: 23 Dec 2026, E5E 6 (an x-only Custom mask treated as a ring: 0.4495% against 3.7%).
 
 ## US-65: A slit narrower than a grid sample, centred on the beam, gives NaN% and a black map
 - Status: open
@@ -804,6 +811,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: Stop first.
 - Reproduce: Add, type "slit".
 - Proposed: add "slit double slit grating comb knife edge" to stop's words and take the slits off mask's.
+- Seen again: 23 Dec 2026, E5E 4 (no slit preset), likely.
 
 ## US-67: The mask's formula boxes give no units, no list of functions, and cut the formula short
 - Status: fixed in 622fc498
@@ -857,6 +865,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the aberrated spot; or no figures.
 - Reproduce: open the page, Settings › Light › Diffracted field, click the screen, Diffraction tab.
 - Proposed: this is a round field, one line of samples: `POP_N_MAX` 1024 could go to 4096 for it (about 2000 points are needed here). Where it still cannot follow, keep the aberration as far out as the grid can. The note first in the list, near the figures, and without "Fine" when 1024 is already in use. The cost of more points is the owner's choice.
+- Seen again: 23 Dec 2026, G4D 4 (Strehl 0.246 round against 0.032 in 2D).
 
 ## US-72: "System focal length" has the wrong sign whenever the light comes to a focus inside the system
 - Status: open
@@ -940,6 +949,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: opening bench, Diffracted field, Diffraction tab.
 - Proposed: open on the map's own rectangle when it is a small part of the face, with "Whole face" beside Reset. The default view is the owner's choice.
 - Seen again: 23 Dec 2026, G3E: a 7 µm spot on a 25.4 mm screen
+- Seen again: 23 Dec 2026, G3E 1.
 
 ## US-80: "null" printed in a polariser's panel
 - Status: open
@@ -1046,6 +1056,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: Add, drag Source a short way, let go over the window.
 - Proposed: hide or fade it from the drag's start.
 - Seen again: 23 Dec 2026, D3E, J5S.
+- Seen again: 23 Dec 2026, E7E 1.
 
 ## US-90: Waist radius, Beam width and Divergence change one another without a word
 - Status: by design; the wording or the choice is the owner’s
@@ -1097,6 +1108,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the part drawn where it will land, as a part being moved is; the sign for a file alone.
 - Reproduce: drag any tile from the Add window or a rail list over the bench.
 - Proposed: as expected.
+- Seen again: 23 Dec 2026, met by people after the first fixes: E3E 2, E5E 3, E7E 2 saw "Drop a .zmx…" while dragging a part. It did not show on the current build.
 
 ## US-95: The light through a small iris is wrong, and a closed one lets some through
 - Status: open
@@ -1317,6 +1329,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: a button of that name restarts the sweeps together at their phases.
 - Reproduce: Sweeps, Phase 90, Sync phases.
 - Proposed: name it "Zero phases", or restart the clock and keep the phases. Give it the tooltip.
+- Seen again: 23 Dec 2026, met by people after the first fixes: E3E's judging line asks for "Sync phases"; the button is now "Zero phases". The line needs updating, not the page.
 
 ## US-115: A sweep's slider shows no value
 - Status: fixed in eef5bfef (over the slider)
@@ -1468,6 +1481,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 0.
 - Reproduce: play a sweep on X and watch the box.
 - Proposed: round a step's value to the span's resolution.
+- Seen again: 23 Dec 2026, G4D 2 (X reads -1.7763568e-15 mm).
 
 ## US-130: The sweep's Play turns the menu title into "Sweeps ▶ 1" and moves the toolbar
 - Status: fixed in d229605d and d49b513a
@@ -1548,6 +1562,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: it stays while the pointer heads for it.
 - Reproduce: File, hover Open recent, move down and right.
 - Proposed: a short closing delay.
+- Seen again: 23 Dec 2026, F1S 1, 5, 7 (three times; also over the footer "Autosaved in this browser" row, which closes the submenu).
 
 ## US-138: "An object from my files…" signed out gives a red toast and no way to sign in
 - Status: fixed in d3e16d43
@@ -1568,6 +1583,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: one offer, or "a free account does not include this".
 - Reproduce: signed out, File > Save to cloud (also Export > Data).
 - Proposed: drop the free-account paragraph from Pro gates, or say it does not cover the thing asked. Layout and wording for the owner.
+- Seen again: 23 Dec 2026, F1S 2, likely.
 
 ## US-140: New bench, signed out, says to save a .jekray file first
 - Status: fixed in ffa1ed3b
@@ -1588,6 +1604,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: a left-aligned list.
 - Reproduce: File > Import > An element (.zmx).
 - Proposed: text-align: left on the list.
+- Seen again: 23 Dec 2026, F1S 4.
 
 ## US-142: Figure window values are cut off at 1024x700
 - Status: fixed in 3a8727cb
@@ -1638,3 +1655,263 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: both readable.
 - Reproduce: periscope tour, 2D.
 - Proposed: offset labels that coincide, or add the height.
+
+## US-147: A lone lens gets a "Cavity" tab with figures for a cavity that is not there
+- Status: open
+- Kind: bug, high
+- Area: likely engines/trace.js ~2187 (`ev.surf` is non-enumerable, so it is lost when a trace comes back from the trace worker) and engines/cavity.js:28-44 (`cavKey` falls back to the element id); the tab is ui/panel-cavity.js
+- Found: visits F3E 3, 8; E5E 12, 13; G4D 3, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: default bench, one uncoated lens. `JEKray.cavities()` gives a ring "lens -> lens": path 5.4543 mm, FSR 54.19 GHz, finesse 146.6, rho 0.9788 (95.8% kept), and "Steady state: working it out". The same figures F3E saw. Reproduced twice with the processor throttled 40 times; comes and goes. 2025 lens positions without throttling gave none. The tab also moves the parts list down about 42 px.
+- Expected: no cavity. The faces reflect 4.2% each, R^2 = 0.18% a round trip, round trip 2nt = 10.91 mm.
+- Reproduce: slow machine (CDP CPU throttle 40), default bench, set the lens X to 1 or 2, look at the Bench panel.
+- Proposed: carry the surface's identity on `ev` as an ordinary field, or put `surf` back when a worker trace is adopted. Check the other readers of `ev.surf` (engines/beam-tree.js popRoundEv, core/mask.js); I did not show a wrong figure from them.
+
+## US-148: A beam splitter cube in front of a lens gives a Strehl ratio of 1.6
+- Status: open
+- Kind: bug, high
+- Area: likely engines/diffraction.js ~875-930 (Strehl = peak against the ideal peak); cause not run down
+- Found: visits none of the visits; found while checking G3E, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: diffracted field, source with Even illumination, width 4, 633 nm, f = 50.59 lens at x = 0, screen at x = 51 facing back, width 12. Without a cube: Strehl 0.911, FWHM 7.57 um, power 0.918. With a beam splitter cube at x = -50, in the collimated light before the lens: Strehl 1.601, FWHM 4.48 um, power 0.421, RMS unchanged at 2.729 um. The Diffraction tab shows 1.601. Moving the source back by the glass's reduced distance, with no cube, gives 0.910, so it is the cube. With a Gaussian source (w0 = 2) the cube changes nothing (0.797).
+- Expected: Strehl at most 1 (docs, screen: "the peak against the peak a perfect wave from the same amplitude at the last surface would reach"), and the same focal pattern with a plane block in collimated light.
+- Reproduce: as above.
+- Proposed: find why the field after the cube's faces differs; add a test that Strehl <= 1.
+
+## US-149: In Gaussian beams a lens met edge-on stops the whole beam
+- Status: open
+- Kind: bug, high (unusual arrangement)
+- Area: likely engines/trace.js ~1650 (a beam is shared out only at a face, `!hitSeg`; when the centre ray meets the edge the whole beam ends there). Not the same as US-53
+- Found: visits F3E 4, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: default bench, lens turned 90 degrees. Rays: 65.42% reaches the screen. Gaussian beams: 2 beam segments, "No light reaches it". No word why.
+- Expected: the part of the beam outside the lens's 3.6 mm thickness goes on.
+- Reproduce: default bench, select the lens, press R, click the screen; compare Settings > Rays.
+- Proposed: share the beam at an edge as at a face.
+
+## US-150: Changing a source's Field model leaves the bench's field, and its note, as they were
+- Status: open
+- Kind: bug, medium
+- Area: engines/beam-tree.js:68-71 (`popKeyOf` leaves out `popModel`; the screen's own key, engines/diffraction.js:137, adds it)
+- Found: visits G4D 5, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: diffracted field, HeNe, Field model to Always 2D. `popModel` is "2d"; 40 s later the source still says "Round field on 256 radial points along 8 segments (452 ms)". The screen's figures do change (G4D: Strehl 0.246 to 0.032). By the same key the field drawn on the bench is not worked out again either (from the code; I read the note, not the picture).
+- Expected: "2D field on N x N points", and the bench redrawn.
+- Reproduce: as above.
+- Proposed: add `popModel` to `popKeyOf`'s settings.
+
+## US-151: Opening the Optics designer on a lens, only to look, changes the bench
+- Status: open
+- Kind: bug, medium
+- Area: io/designs.js ~235 and ~148 (`opticChanged` posts the design 400 ms after it opens; `opticFollow` applies it without asking whether it differs); ~92 sets `lock: true`; ui/assembly.js:32, 154-161
+- Found: visits F6E 3; F3E 7, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: select the lens, Tools > Optics designer…, touch nothing, close. The lens is in a locked "Assembly 1" and has moved from second to last in the parts list; this happens while the tab is still open. Undo brings it all back, in three steps: lock and order, then the link to the design, then the assembly.
+- Expected: docs/lens-design line 29 says a lone lens "is made an assembly of one and opened in the Optics designer", so the wrapping is meant. The same page says "Leaving the workspace locks its parts", and the panel button's tooltip says "nothing on the bench changes until you change the design", which is not true.
+- Reproduce: as above.
+- Proposed: ignore a design equal to the assembly's own. Better, make the assembly only at the first change or Use on a bench (owner's choice).
+
+## US-152: Exported readouts do not say which light model each row is from
+- Status: open
+- Kind: usability, medium
+- Area: io/data-export.js:26-29 (`dataMeta` has no light model), engines/data-export.js ~46-140
+- Found: visits G3E 3; G4D (its "the file says which light"), 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: in field mode the file puts Gaussian RMS 0.0011288 mm and beam radius 0.0022576 mm beside the field's Strehl 0.246 and FWHM 0.00443 mm, with no column or meta saying which. The values themselves match the panels (checked in json, npz, xlsx, mat, csv).
+- Expected: each row, or the file, names the model.
+- Reproduce: diffracted field, screen at the focus, File > Export > Data, Readouts.
+- Proposed: a "read from" column and the bench's light model in `meta`.
+
+## US-153: A sweep's "Back to" value is replaced by wherever its slider was dragged
+- Status: open
+- Kind: bug, medium
+- Area: ui/sweeps-window.js ~151-156 (the slider does not call `sweepMoved`), ui/sweeps.js:140-163
+- Found: visits E3E 3, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: lens X, sweep -10..10. Play, pause: "Back to 0 mm, where the sweep began". Drag the slider to the left end, play, pause: "Back to -10 mm, where the sweep began". The 0 comes back only at the fourth Undo.
+- Expected: still 0 mm.
+- Reproduce: as above.
+- Proposed: the slider keeps `began` as a step of the sweep does. The comment says a value set by hand starts the next play; the owner may want that for a typed value only.
+
+## US-154: Text typed in a note on the bench is near-white on a near-white box
+- Status: open
+- Kind: bug, medium
+- Area: ui/drawings.js `placeTextEdit` (colour `#e8edf0` when the text has no fill) over style.css:1666-1667 (background white at 0.94)
+- Found: visits F3E 10, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: right-click the empty bench, Add a note here, type: the words cannot be read in the box.
+- Expected: dark words while editing.
+- Reproduce: as above, dark theme.
+- Proposed: keep the box's own dark colour, or give the box a dark background.
+
+## US-155: Signed out, the Draw palette's arrange bar is covered in piled "Free account" badges
+- Status: open
+- Kind: bug, low
+- Area: likely the `data-need` badges on the arrange bar's icon buttons (ui/pro.js `needsShown`)
+- Found: visits E5E 2, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: at 1920 x 1080, Parts > Draw: a badge on each of about ten small icons, one over another, unreadable, the first icon outside the bar.
+- Expected: one mark for the bar, or a small one.
+- Reproduce: signed out, Parts > Draw.
+- Proposed: no chip on icon-only buttons; say it in the tooltip.
+
+## US-156: Select all opens a panel over the parts selected
+- Status: open
+- Kind: usability, low
+- Area: ui/render.js (the US-24 pan does not act for a selection of several)
+- Found: visits F3E 1 (see US-24), 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: default bench at 1400 x 900, Ctrl+A: the panel covers the lens's edge, the fold mirror and the screen.
+- Expected: the selection stays in view.
+- Reproduce: as above.
+- Proposed: fit the selection's bounds into what is left of the bench.
+
+## US-157: Grouping leaves no lasting sign
+- Status: open
+- Kind: usability, low
+- Area: parts list and bench drawing
+- Found: visits F3E 5, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: a toast "Grouped 4" shows (the tester missed it); nothing on the bench or in the list afterwards; Undo reads "change 4 parts".
+- Expected: a group shown in the list or outlined when selected.
+- Reproduce: Ctrl+A, Ctrl+G.
+- Proposed: a mark in the list; name the Undo step "group".
+
+## US-158: With every part suppressed the bench says it is empty
+- Status: open
+- Kind: bug, low
+- Area: likely the empty-bench card's test (ui/render.js)
+- Found: visits F3E 9, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: "This bench is empty", with a tour and examples, while four struck-through parts are listed; the panel says "No light: the source is suppressed".
+- Expected: say the parts are suppressed and how to bring them back.
+- Reproduce: Ctrl+A, right-click, Suppress 4 parts.
+- Proposed: show the card only when the tab has no parts.
+
+## US-159: The optimiser forgets its goals and ticks on Undo and on reopening
+- Status: open
+- Kind: usability, low
+- Area: ui/tours.js ~650-660 (`SW_FILL.opt` rebuilds with the first sweep ticked and one goal)
+- Found: visits E7E 5, 6, 7, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: tick two settings, add a goal, run (210 traces, Better), Undo: one tick, one goal, no results table. The second goal starts on the next part in the list, which the ticked settings may not change (E7E got a lens EFL goal for positions).
+- Expected: the set-up stays; Undo puts back positions only.
+- Reproduce: as above.
+- Proposed: keep ticks and goals by sweep key while the bench is open.
+
+## US-160: "Data…" appears dead while the field is being worked out
+- Status: open
+- Kind: usability, low
+- Area: likely io/data-export.js ~60-100, ~139 (`plotsData` works the diffraction out before the dialog is painted)
+- Found: visits G4D 6, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: field mode, 2D source: the page was held 2.7 s between the click and the window, with the field already worked out; a second try took 5 ms. G4D, on 1024 points, saw over 30 s.
+- Expected: the window at once, saying it is waiting.
+- Reproduce: diffracted field, 2D, File > Export > Data.
+- Proposed: paint the dialog, then gather.
+
+## US-161: Pausing while a sweep renders drops the frames without a word
+- Status: open
+- Kind: usability, low
+- Area: ui/sweeps.js `pause` / `cancelJobFor`
+- Found: visits E5E 9, 11, 12; (E5E judge "Pause stops at once": it did, 2.5 s in my run at most), 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: pause at step 8 of 24: both progress lines vanish; play again starts the count over (step 5 after 2.5 s). Moving a part during the render also restarts at 0 silently. E5E's two counts that disagreed (3 and 6) did not happen in mine.
+- Expected: a line saying the render was dropped, or kept steps.
+- Reproduce: diffracted field, lens X sweep, play, pause during "Rendering the field".
+- Proposed: say it, or keep the finished steps.
+
+## US-162: A share link just deleted stays in the Share window with "Copied"
+- Status: open
+- Kind: bug, low
+- Area: io/share.js ~170 and `linksList`
+- Found: visits F1S 3, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: Share, delete the link under "Your share links": the list says "(0) None yet", but the address, the embed code and the "Copied" button remain.
+- Expected: the box cleared or marked dead.
+- Reproduce: free account, Share, Delete.
+- Proposed: hide the link and embed boxes when the link shown is deleted.
+
+## US-163: "Back focal distance" is measured from the fold mirror and does not say so
+- Status: open
+- Kind: usability, low
+- Area: ui/readouts.js:121
+- Found: visits F1S 6 (F3E noted the same figure), 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: Bench panel 26.19 mm; the lens's panel says BFL 49.39 mm. 26.19 is from the mirror; cutting the mirror gives 49.39.
+- Expected: "from the last surface (Fold mirror)".
+- Reproduce: default bench.
+- Proposed: name the surface in the row's title.
+
+## US-164: The clipping warning on a lens gives no figure when the share is under 0.5%
+- Status: open
+- Kind: usability, low
+- Area: ui/heavy.js:264-276 (`share` rounds to 0, giving "some of its light")
+- Found: visits E5E 7, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: red box "The beam is wider than this part" behind two 50 um slits. A rough sinc^2 estimate of what misses the 25.4 mm lens is 0.5%, so the light is there; the wording reads as a fault.
+- Expected: "under 1% of its light", and no alarm for that.
+- Reproduce: E5E's slits and lens.
+- Proposed: word the small case; consider a higher threshold.
+
+## US-165: The second Measure opens in Angle mode and a drag gives no number
+- Status: open
+- Kind: usability, low
+- Area: ui/actions.js (measure mode kept)
+- Found: visits F6E 2, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: use Angle, leave, press M, drag: Angle is selected and a bare line is drawn; only the hint says to click a corner and two arms.
+- Expected: a drag measures a length, or the tool opens on Ruler.
+- Reproduce: as above.
+- Proposed: a drag in Angle mode makes a ruler.
+
+## US-166: The angle's label sits against the ruler's
+- Status: open
+- Kind: usability, low
+- Area: ui/actions.js:461, 469 (`drawMeasures` places each label without regard to others)
+- Found: visits F6E 1, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: ruler lens to mirror, then angle at the mirror: "25 mm, at 0.00°" and "90.00°" boxes read as one line.
+- Expected: apart.
+- Reproduce: as above.
+- Proposed: put the angle's label inside its arc's quadrant.
+
+## US-167: JEKfilm: "nm" runs over the Design panel's right border
+- Status: open
+- Kind: bug, low
+- Area: jek/tools/jekfilm/src style of the Design panel's unit column
+- Found: visits F6E 4, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: at 1400 px the three "nm" cross the border.
+- Expected: inside.
+- Reproduce: open jekfilm.html at 1400 x 900.
+- Proposed: narrow the value column.
+
+## US-168: JEKfilm: R mean is 1.359% on Design and 1.360% on Make it
+- Status: open
+- Kind: bug, low
+- Area: jekray/src/core/coatdesign.js `coatCurve` (121 wavelengths) against jekfilm/src/core/film-make.js `sampleR` (61)
+- Found: visits F6E 5, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: the default coating: 1.359 and 1.360 for the same band and angle.
+- Expected: one number.
+- Reproduce: open JEKfilm, Design, then Make it.
+- Proposed: one set of sample points.
+
+## US-169: JEKsuite's empty list tells a free account to use Save to cloud
+- Status: open
+- Kind: usability, low
+- Area: jek/tools/jeksuite/src/ui/home.js:775, 793 (from the code; not run)
+- Found: visits F1S (option "My benches on JEKsuite"), 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: the banner says saving needs Pro; the hint says to use Save to cloud.
+- Expected: a hint that fits the plan.
+- Reproduce: free account, File > My benches.
+- Proposed: change the hint without Pro.
+
+## US-170: The defocused profile is flat along the bottom while a sweep plays
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, low
+- Area: ui/plots.js:343-351 ("While sweeps play, a screen's irradiance keeps the brightest scale it has shown"). Not in the docs
+- Found: visits E5E 10, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: the scale is the focus's peak, so other positions look like zero until the sweep stops.
+- Expected: as designed; the axis "of the peak" could say "of the sweep's peak".
+- Reproduce: E5E's bench.
+- Proposed: the axis title.
+
+## US-171: RMS spot is half the marginal radius and 1.5 um is under the Airy radius
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, low
+- Area: docs free-space/screen.md:20-23
+- Found: visits E7E 8, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: the figure is the RMS along the screen about the centroid (docs give the formula), one axis. For a Gaussian beam that is w/2. The source is Gaussian, so the focus is not an Airy disc.
+- Expected: -
+- Reproduce: 
+- Proposed: none; "RMS radius" in the docs could say "along the screen".
+
+## US-172: The optimiser is under Sweeps; the Bench panel lists no sweeps
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, low
+- Area: menu (CLAUDE.md "Sweeps menu"); release notes say the Bench panel no longer holds the list of sweeps
+- Found: visits E7E 4; E3E 4, 23 Dec 2026, on the build at d7bcce0e; reproduced by a checker
+- What happens: as the notes say.
+- Expected: 
+- Reproduce: 
+- Proposed: none.

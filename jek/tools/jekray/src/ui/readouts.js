@@ -375,6 +375,8 @@ function updateReadoutsIn(container, el) {
   if (no && !parts[0].some(r => r[1] === no)) parts = [[['Not read', no], ...parts[0]], ...parts.slice(1)];
   // and while it plays, a line that comes and goes (a reading only shown past a threshold) keeps
   // its place, blank, so the lines below it do not jump; nor does the box shrink and grow
+  // (another light model, other rows: none kept from the last one's)
+  if (box._light !== lightMode()) { box._light = lightMode(); box._rows = box._w = null; }
   if (live && box._rows) {
     const have = new Set(parts[0].map(r => r[0]));
     box._rows.forEach((r, i) => { if (!have.has(r[0])) { parts[0].splice(Math.min(i, parts[0].length), 0, [r[0], '\u2014']); have.add(r[0]); } });

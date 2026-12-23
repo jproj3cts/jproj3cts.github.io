@@ -18662,6 +18662,23 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'Changed to Rays while a sweep plays, the Bench panel shows the rays\u2019 rows and none of the beams\u2019',
+    why: 'Beams from sources and Beam segments stayed above them, blank, until the sweep was stopped',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1 }, { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, surfaces: [{ R: 50 }, { R: -50 }], sweeps: { x: { min: 0, max: 20, freq: 0.25, phase: 0, wave: 'triangle', steps: 24 } } }, { type: 'screen', id: 'C', name: 'Sc', x: 60, y: 0, angle: 180 }] });
+      J.select(null); await frames(); const tab = D.getElementById('btnSideTab'), box = () => D.querySelector('.rt-panel:not([style*="none"]) [data-readout]'), opened = !box(); if (opened) tab.click(); await frames();
+      const rows = () => [...box().querySelectorAll('dt')].map(t => t.textContent);
+      try {
+        await J.sweepPlay('L', 'x'); await frames(10); const beams = rows().includes('Beams from sources');
+        D.getElementById('btnLightRays').click(); await frames(20); const now = rows(), ok = beams && now.includes('Rays from sources') && !now.some(t => /^Beam/.test(t));
+        if (!ok) console.log('bench rows', beams, now.join('|'));
+        return ok ? 1 : 0;
+      } finally { J.sweepPause('L', 'x'); if (opened) tab.click(); }
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

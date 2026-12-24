@@ -693,3 +693,23 @@ CB-191, CB-192.
 
 Full suite on the merged code: Node 136, browser 351, none failed. Speed: 15 of 16 targets, 400 holes 2.81 s against 2 s. Report: `REPORT.md`.
 **Not tried:** an edge behind the cut face of a section may still be picked through it.
+
+## The owner's decisions, built 24 Dec 2026
+Numbers as in `REPORT.md`; yes to all but 5 (the view goes on turning freely: CB-14 and CB-172 are left as they are, on purpose).
+Merged as 06b3f76 (sketching), 2331463 (holes and parts), dbbf6e5 (drawings and mates) and a21257f (layout, names and accounts).
+
+| Decision | Settles | Checked by |
+|---|---|---|
+| 1 Hole by a click on a face, 2 new holes into the part | CB-145, 144, 15, 1 | `browser-holes`, `holes.test` |
+| 3 level, upright or straight dimensions, 6 mouse habits, 15 fewer ties | CB-146, 201, 17, 38, 41, 97, 43, 44 | `browser-picks` |
+| 4 sizes kept at a rounded or cut corner | CB-36, 175 | `browser-picks`, Node |
+| 7 bars held still, 8 small windows | CB-23, 169, 6, 66, 167, 132 | `browser-layout` |
+| 9 a new drawing's layout | CB-7, 83, 84, 166, 79 | `browser-tidy`, `tidy.test` |
+| 10 the second part's colour, 16 every size shown, 17 section in the middle, 19 nested outlines | CB-200, 52, 187, 150, 163 | `browser-holes` |
+| 11 what needs an account, 12 the document's own name, 13 the view after Finish | CB-10, 30, 81, 3, 157 | `browser-layout`, `names.test` |
+| 14 a new mate's way round | CB-188's other half | `browser-tidy` |
+| 18 small things | CB-99, 74, 85, 93 and the words | `browser-holes`, `browser-tidy`, `browser-layout` |
+
+**Known and left:** one Hole drills from one face; a hole's place snapped to an edge is not tied to it; Loft does not ask about nested
+outlines; deleting a sketch's fillet leaves its lines cut short (Undo restores them); 240 circles nested in one another freeze the
+page about 1 s; a plate of 400 holes takes over 2 s.

@@ -75,7 +75,7 @@ test('Monte Carlo samples about the design as it was set, and edits and saves be
     if (turns === 5) lens.name = 'Renamed';                 // (no change to the light: the study goes on, and the name stays)
   }
   assert.equal(turns, trials - 1);
-  assert.deepEqual(r.value, { samples: expected, nominal, met: 0 });
+  assert.deepEqual(r.value, { samples: expected, nominal, met: 0, done: trials });
   assert.deepEqual([lens.x, lens.name], [0, 'Renamed']);
   // the setting changed by hand meanwhile: the study ends there, and the change stands
   g = start(); g.next(); g.next();

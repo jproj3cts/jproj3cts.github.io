@@ -4503,6 +4503,19 @@ const TESTS = [
     },
   },
   {
+    name: 'A row of the Sweeps panel names a place as its part\u2019s panel does, before that panel has been open',
+    why: 'after a reload the row said x mm for X mm (SP-266)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), d = rigDoc(), sw = { min: 1, max: 9, freq: 0.5, phase: 0, wave: 'sine' };
+      J.load(bench('swnames', [src({ name: 'HeNe' }), bk7Lens({ id: 'never' + Date.now(), name: 'Lens', sweeps: { x: sw, y: sw, z: { ...sw, min: 70, max: 80 }, angle: sw, tip: sw, roll: sw } })]));
+      const names = async () => { d.getElementById('btnSweepsWin').click(); await wait(60); const t = [...d.querySelectorAll('#swPlayList .rt-swname')].map(e => e.textContent.replace(/^Lens/, '').trim()).join('|'); d.getElementById('sweepsClose').click(); return t; };
+      const was = await names(); J.select('Lens'); await wait(60); J.select(null); J.setParam('Lens', 'x', 2); const now = await names();
+      if (!/^X/.test(was) || was !== now) { console.log('sweep names', was, 'then', now); return 0; }
+      return 1;
+    },
+  },
+  {
     name: 'New while a sweep plays, undone, brings the bench back with the part where it was before the sweep, on the tab it had',
     why: 'the sweep was stopped before the step was kept, so Undo brought the lens back part way through its sweep (SP-262)',
     want: 1, tol: 0, unit: ' (1 = as described)',

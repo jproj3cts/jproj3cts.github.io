@@ -176,7 +176,8 @@ export function sweepsListChanged() {
 const labelled = new WeakSet();
 function swLabel(el, path) {
   const key = sweepKey(el, path);
-  if (!panelSweepLabel(key) && !labelled.has(el) && !(path in PLACE_UNIT)) {
+  if (!panelSweepLabel(key) && path in PLACE) return PLACE[path][0] + ' (' + PLACE[path][1] + ')';
+  if (!panelSweepLabel(key) && !labelled.has(el)) {
     labelled.add(el);
     const box = h('aside', { class: 'rt-panel rt-dataprobe', 'aria-hidden': 'true' });
     document.body.append(box);
@@ -186,11 +187,11 @@ function swLabel(el, path) {
 }
 /* a swept setting's name on the other tabs and in a video's caption: the words the page has for it, else its panel's */
 export const settingName = (el, path) => paramNamed(path) ? paramLabel(path) : swLabel(el, path).replace(/\s*\(.*\)$/, '');
-export const swUnit = (el, path) => PLACE_UNIT[path] || (/\(([^()]+)\)\s*$/.exec(swLabel(el, path)) || [])[1] || '';
+export const swUnit = (el, path) => (PLACE[path] || [])[1] || (/\(([^()]+)\)\s*$/.exec(swLabel(el, path)) || [])[1] || '';
 /* the bench tab a swept part is on, said where there is more than one: parts on two tabs often have one name */
 export const sweptTab = el => project.benches.length > 1 ? benchName(el.bench) : '';
 export const sweptPart = el => el.name + (sweptTab(el) ? ' (' + sweptTab(el) + ')' : '');
-const PLACE_UNIT = { x: 'mm', y: 'mm', z: 'mm', angle: '\u00b0', tip: '\u00b0', roll: '\u00b0' };      // (known without its panel)
+const PLACE = { x: ['X', 'mm'], y: ['Y', 'mm'], z: ['Z', 'mm'], angle: ['Angle', '\u00b0'], tip: ['Tip', '\u00b0'], roll: ['Roll', '\u00b0'] };      // (known without its panel, as the panel has them)
 
 /* Play: every swept setting a row of its own, the whole of its sweep: play, its From and To (its spread for a
    tolerance study, ±, is on the Tolerance tab), its Steps a cycle, waveform, rate and phase, a slider through its range, a clip of it and

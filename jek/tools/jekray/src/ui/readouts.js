@@ -37,7 +37,7 @@ import { PIC_UI } from './pic.js';
 import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
-import { blockedFrom, blockedPct, blockedRays, fieldLeftOut, viaCavity } from '../engines/pd-cavity.js';
+import { blockedFrom, blockedPct, blockedRays, fieldLeftOut, throughCavity } from '../engines/pd-cavity.js';
 import { leftOutWords } from './heavy.js';
 import { screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
 import { lightEnds, missedSide, noSource, underFloor, unlit } from '../engines/dark.js';
@@ -246,7 +246,7 @@ export function rowKeys(rows) {
     return k + '|' + i;
   });
 }
-function updateReadoutsIn(container, el) {
+export function updateReadoutsIn(container, el) {
   const box = container.querySelector('[data-readout]');
   if (!box) return;
   const live = playing.size > 0;
@@ -293,11 +293,14 @@ function updateReadoutsIn(container, el) {
         ['Wavefront radius', fmtLen(B.R)],
         ['Waist', fmtLen(B.w0)], ['Waist at', Math.abs(B.waistDist) < 1e-6 ? 'here' : fmtLen(Math.abs(B.waistDist)) + (B.waistDist > 0 ? ' ahead' : ' behind')], ['Rayleigh range', fmtLen(B.zR)]);
       if (lost) rows.splice(rows.findIndex(r => /^Beam radius w/.test(r[0])) + 1, 0, ['w with ' + lost.name + '\u2019s aberration', 'about ' + fmtLen(+(B.w * lost.ratio).toPrecision(2))]);
+    }
+    // (rays have these and no beam, beams these and no wavefront's spread)
+    if (st && !st.empty) {
       if (st.wfRMS != null && isFinite(st.wfRMS)) {
         const waves = d => (+(d / (st.nm * 1e-6)).toPrecision(4)) + ' λ';
         rows.push(['Wavefront P–V', waves(st.wfPV) + '  (' + fmtLen(st.wfPV) + ')'], ['Wavefront RMS', waves(st.wfRMS)]);
       }
-      if (st.roundTrip > 0 && viaCavity(el)) rows.push(['Round-trip path', fmtLen(st.roundTrip)], ['Free spectral range', fmtFreq(299792458 / (st.roundTrip / 1000))]);
+      if (st.roundTrip > 0 && throughCavity(el)) rows.push(['Round-trip path', fmtLen(st.roundTrip)], ['Free spectral range', fmtFreq(299792458 / (st.roundTrip / 1000))]);
       if (st.perNm && st.perNm.length > 1) {
         for (const q of st.perNm.slice(0, 6)) rows.push([q.nm + ' nm', q.dark ? 'dark: its beams cancel' : fmtLen(q.rms) + ' RMS at ' + fmtLen(q.centroid)]);
         const cs = st.perNm.filter(q => !q.dark).map(q => q.centroid);

@@ -32,3 +32,28 @@ test('the f/number of a lamp that spreads is that of its own cone where it comes
   const s = E.TRACE.lastTrace.systems[E.ST.project.tab];
   near(s.fnum, s.efl / 4, 1e-6, 'parallel light');
 });
+
+/* a part's Readout as its panel has it: [rows, the words under them] */
+function readout(id) {
+  const box = { childNodes: [], style: {}, replaceChildren() {} };
+  try { RO.updateReadoutsIn({ querySelector: () => box }, by(id)); } catch (err) { if (!box._sig) throw err; }
+  const [rows, note] = JSON.parse(box._sig);
+  return { rows, note, get: n => (rows.find(r => r[0] === n) || [])[1] };
+}
+const LENS = { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: null }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] };
+
+test('in Rays a screen gives the wavefront error, the round trip and each colour (SP-316)', async () => {
+  await open({ elements: [{ ...SRC, lines: [500] }, LENS, { ...SCREEN, x: 80 }] }, 'rays');
+  const st = (await import('../../src/engines/screen-stats.js')).screenStats(by('D')), R = readout('D');
+  assert.ok(st.wfRMS > 0 && st.wfPV > st.wfRMS);
+  near(parseFloat(R.get('Wavefront RMS')), st.wfRMS / (st.nm * 1e-6), 1e-3, 'the wavefront error, in waves');
+  assert.match(R.get('Wavefront P\u2013V'), /\u03bb/);
+  assert.match(R.note, /Wavefront error is/);
+  assert.ok(R.get('633 nm') && R.get('500 nm') && R.get('Colour spread'), 'its colours');
+  // light round two half mirrors 100 mm apart
+  const half = (id, x) => ({ type: 'mirror', id, name: id, x, y: 0, angle: id === 'A' ? 0 : 180, length: 25, reflect: 50 });
+  await open({ elements: [SRC, half('A', -50), half('B', 50), SCREEN] }, 'rays');
+  const T = readout('D');
+  near(parseFloat(T.get('Round-trip path')), 200, 1e-6, 'round trip');
+  near(parseFloat(T.get('Free spectral range')), 299.792458 / 200, 1e-3, 'free spectral range, GHz');
+});

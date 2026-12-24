@@ -109,14 +109,14 @@ export function fwRequest(kind, slot, args, proj) {
     // (the worker given up on since this was decided on: done on the page instead, not left waiting for a worker that will
     // never come, the activity bar saying it is at work for ever)
     if (!laneWorker(L)) { reject(new Error('no field worker')); return; }
-    const job = { kind, slot, args: args || {}, generation: loadGen, proj: proj || fwProject(), trace: lastTrace, resolve, reject };
+    const job = { kind, slot, args: args || {}, generation: loadGen, proj: proj || fwProject(), trace: lastTrace, resolve, reject, passed: midDrag() };
     const k = L.queue.findIndex(j => j.slot === slot);
     if (k >= 0) { L.queue[k].resolve(null); L.queue.splice(k, 1); }
     L.queue.push(job);
     // mid-drag each step replaces the last: the worker gets the one where the drag ends. The bench's own field runs on
     // through the drag, one place after another, each finished before the next is asked for (ui/heavy.js schedulePop)
     if (midDrag()) { lanePump(L); return; }
-    if (L.busy && L.busy.slot === slot && performance.now() - L.busy.t0 > 250) fwRestart(L);
+    if (L.busy && L.busy.slot === slot && (L.busy.passed || performance.now() - L.busy.t0 > 250)) fwStop(L);
     lanePump(L);
   });
 }
@@ -172,6 +172,18 @@ function fwReply(L, e) {
 export function fwMismatch(same) {
   FW.mismatch = same ? 0 : (FW.mismatch || 0) + 1;
   if (FW.mismatch > 4) { console.warn('JEKray field worker: its trace keeps differing from the page\u2019s; working on the page instead'); fwFail('trace mismatch'); }
+}
+/* The running job is out of date. The bench's field is worked out a slice at a time and hears that it is (worker/main.js):
+   the worker stays, warm and with the steps it keeps, and answers in a moment; one that has not by then, and any other
+   job, is stopped by starting a fresh worker for what is waiting. passed: asked for in a drag, of a place since passed */
+const STOP_MS = 400;
+function fwStop(L) {
+  const job = L.busy;
+  if (job.kind !== 'bench') { fwRestart(L); return; }
+  if (job.stopped) return;
+  job.stopped = true;
+  L.w.postMessage({ cancel: job.id });
+  setTimeout(() => { if (L.busy === job) { fwRestart(L); lanePump(L); } }, STOP_MS);
 }
 /* the running job is out of date: drop it and start a fresh worker for what is waiting */
 function fwRestart(L) {

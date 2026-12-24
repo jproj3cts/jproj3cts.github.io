@@ -323,6 +323,24 @@ export async function popRunCard(beams, srcs, opts = {}) {
     return r.value;
   } finally { gpuEnd(); }
 }
+/* A run that can be given up on the way (the field worker's, for the bench: worker/main.js), on the card or not: stop, a
+   promise asked every few tens of milliseconds between two segments, says so; null where it was. The steps it had worked
+   out are kept (stepGet), so the run asked for in its place begins with them */
+const RUN_SLICE_MS = 40;
+export async function popRunStop(beams, srcs, opts, stop) {
+  const at = {}, g = popRunGen(beams, srcs, Object.assign({}, opts, { at }));
+  try {
+    let r = g.next(), t0 = performance.now();
+    while (!r.done) {
+      runTold.said(at);
+      const got = r.value && typeof r.value.then === 'function' ? await r.value : undefined;
+      if (performance.now() - t0 > RUN_SLICE_MS) { if (await stop()) { g.return(); return null; } t0 = performance.now(); }
+      r = g.next(got);
+    }
+    runTold.done();
+    return r.value;
+  } finally { if (opts.card) gpuEnd(); }
+}
 /* Generators run side by side, for the graphics card: each goes on until it waits for a read, the reads all of them
    asked for are made together (see readAsk in field-gpu.js) and each is handed its own; their values, in order */
 function* together(gens) {

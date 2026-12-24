@@ -1,7 +1,11 @@
 # jeksys.net
 
-The JEK Systems website, with the μRPG site beside it. Published with GitHub
-Pages from this repository's default branch; `CNAME` carries the domain.
+The JEK Systems website, with the μRPG site beside it. Published on Cloudflare
+Pages from this repository's default branch: Cloudflare builds it with
+`bundle exec jekyll build --config _config.yml,_config.cloudflare.yml` (the
+`Gemfile` here, the versions GitHub Pages used) into `_site`, and serves each
+page without its `.html`. The domain, jeksys.net, is set in Cloudflare (www
+forwards to it). GitHub Pages is switched off.
 
 | | | |
 |---|---|---|
@@ -23,18 +27,12 @@ python3 -m http.server 8000     # then open http://localhost:8000
 That shows μRPG as published, but not the JEK side: its pages are built by
 Jekyll (the docs are Markdown, and the HTML pages pull in the shared nav and
 the `jek.css` stamp, so served raw they show `{% include %}` tags). Preview
-those with a local Jekyll build, using the `github-pages` gem so the versions
-match Pages:
+those with a local Jekyll build, the same as Cloudflare's:
 
 ```sh
-# Gemfile somewhere outside the repo: gem "github-pages"; gem "webrick"
-LANG=C.UTF-8 PAGES_REPO_NWO=jproj3cts/jproj3cts.github.io \
-  bundle exec jekyll serve -s /path/to/this/repo   # then open http://localhost:4000/jek/
+bundle install
+bundle exec jekyll serve --config _config.yml,_config.cloudflare.yml   # then open http://localhost:4000/jek/
 ```
-
-Without access to the GitHub API the metadata plugin may stop the build; it is
-not used by any page, so stub it out (e.g. preload a file that redefines
-`Jekyll::GitHubMetadata::Client#internet_connected?` to return false).
 
 ## Navigation and the stylesheet stamp
 

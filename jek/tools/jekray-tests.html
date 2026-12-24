@@ -21061,6 +21061,28 @@ const TESTS = [
     },
   },
   {
+    name: 'With a panel pinned, a part dragged has its panel come out when it is let go; a click brings it out as ever',
+    why: 'the laser’s panel pinned, the lens pressed and dragged 40 px: its panel is not out and the bench has not changed its width while the button is down, and is out once it is let go; the mirror clicked: its panel is out. With nothing pinned a press brings the panel out at once (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), main = D.getElementById('panel'), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      const load = () => { J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 3 }, elements: [{ type: 'source', id: 'S', name: 'S', x: -90, y: 0, angle: 0 }, { type: 'lens', id: 'L', name: 'L', x: -20, y: 0, angle: 0, diameter: 25 }, { type: 'mirror', id: 'M', name: 'M', x: 30, y: 0, angle: 180, diameter: 25 }] }); J.select(null); };
+      let at = [0, 0]; const on = n => { const r = cv.getBoundingClientRect(), p = J.elScreen(n); at = [r.left + p[0], r.top + p[1]]; };
+      const P = (t, dy, b) => cv.dispatchEvent(new W.PointerEvent(t, { clientX: at[0], clientY: at[1] + dy, pointerId: 11, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse' }));
+      const out = () => main.style.display !== 'none' && main.getClientRects().length > 0;
+      load(); J.pin('S'); await wait(80); if (out()) bad.push('a panel was out');
+      const w0 = cv.getBoundingClientRect().width;
+      on('L'); P('pointerdown', 0, 1); await wait(60); if (J.selectedName() !== 'L') bad.push('not picked'); if (out()) bad.push('out at the press');
+      for (let k = 1; k <= 4; k++) { P('pointermove', -10 * k, 1); await wait(30); }
+      if (out() || cv.getBoundingClientRect().width !== w0) bad.push('out in the drag'); if (!(J.byName('L').y > 5)) bad.push('not dragged');
+      P('pointerup', -40, 0); await wait(80); if (!out()) bad.push('not out when let go');
+      J.select(null); await wait(80); on('M'); P('pointerdown', 0, 1); P('pointerup', 0, 0); await wait(80); if (!out() || J.selectedName() !== 'M') bad.push('not out at a click');
+      J.load({ format: 'jekray', version: 1, elements: [] }); J.select(null); load(); await wait(80); on('L'); P('pointerdown', 0, 1); await wait(60); if (!out()) bad.push('not out at a press with none pinned'); P('pointerup', 0, 0);
+      if (bad.length) console.warn('pinned and dragged', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A right click on a part moves nothing on the bench: its panel comes out when the menu goes',
     why: 'the panel opened under the menu and the drawing slid 250 px to clear it (1 when the part is picked and its panel away while the menu is open, the view as it was, and the panel out after Escape, or at once for a menu item that is in it)',
     want: 1, tol: 0, unit: '',

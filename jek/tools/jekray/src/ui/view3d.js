@@ -58,7 +58,7 @@ import {
   stepClaim, stepDelete, stepDropLayer, stepKeep, stepMaps, stepNow, stepOnDrop, stepRunEntries, stepStore,
   stepTouch
 } from '../engines/sweep-store.js';
-import { renderPanel, syncPanel } from './panel.js';
+import { panelHeld, renderPanel, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { magma, scatRamp } from './plots.js';
 import { QFree, beamQ, cavEventABCD, ccInv, mfree, qThrough } from '../engines/cavity.js';
@@ -4186,6 +4186,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     cv.addEventListener('pointerdown', e => {
       if (!R) return;
       cv.focus({ preventScroll: true });
+      panelHeld(true);
       R.anim = null;
       hintSoon();
       hideCtxMenu();

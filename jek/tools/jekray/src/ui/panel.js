@@ -769,8 +769,11 @@ export function panelsToggle() {
 }
 /* a right click's menu is open: a part it picked has its panel come out once the menu is gone, so that nothing on the
    bench moves under it */
-let menuHolds = false;
+let menuHolds = false, dragHolds = false;
 export function panelWaits(on) { const was = menuHolds; menuHolds = on; if (was && !on) { renderPanel(); requestRender(); } }
+/* with a panel pinned, a part pressed on has its own panel come out when the button is let go: it is a second one, and a
+   part being dragged would go under it. (on: the press; the click that follows opens it, as a drag's end does) */
+export function panelHeld(on) { const was = dragHolds; dragHolds = on && pins.length > 0 && mainPanel.style.display === 'none'; if (was && !on) { renderPanel(); requestRender(); } }
 export function renderPanel() {
   pins = pins.filter(pinOk);
   for (const [id, box] of pinBoxes) if (!pins.includes(id)) { box.remove(); pinBoxes.delete(id); }
@@ -787,8 +790,8 @@ export function renderPanel() {
   if (phone && picked) panelClosed = true;
   if (hidBy && picked && pickKey() !== hidBy.pick) hidBy = null;
   const benchPinned = pins.includes(BENCH_PIN);
-  const benchShows = !hidBy && !phone && !panelClosed && !benchPinned && !(picked && oneColumn() && !menuHolds);
-  const waits = menuHolds && picked && !phone && mainPanel.style.display === 'none';
+  const benchShows = !hidBy && !phone && !panelClosed && !benchPinned && !(picked && oneColumn() && !menuHolds && !dragHolds);
+  const waits = (menuHolds || dragHolds) && picked && !phone && mainPanel.style.display === 'none';
   const mainShows = !hidBy && !waits && (picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned);
   const opens = mainShows && mainPanel.style.display === 'none';
   benchBox.style.display = benchShows ? '' : 'none';

@@ -19,10 +19,6 @@ How to keep it:
   `claude/reel-bugs-2`: RB-76 done; then the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
   and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.
 
-- **Laser housings** (owner, 24 Dec 2026), branch `claude/festive-shannon-xi8wyw`: a source's Body can be a laser head, a
-  tunable diode laser or a HeNe tube (`core/laser-housing.js`), solid to light. Built; waiting for the owner's look before
-  main. Not started, suggested after it: a housing for the AOM, a butterfly package.
-
 ## Decided, not started
 
 - **Vapour cell: rate equations over every Zeeman sublevel** (owner, 22 Dec 2026; pinned, not needed now). Replaces each
@@ -109,4 +105,4 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 
 ## Ideas, undecided
 
-(none written down yet)
+- **More housings like the lasers'** (`core/laser-housing.js`): one for the AOM, and a butterfly package for a source.

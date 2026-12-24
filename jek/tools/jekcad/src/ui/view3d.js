@@ -227,6 +227,11 @@ function previewShown(pv) {
     if (pv.tool) grp.add(new T.Mesh(g, new T.MeshStandardMaterial({ color: col, transparent: true, opacity: 0.38, depthWrite: false, roughness: 0.7 })));
     const eg = new T.BufferGeometry(); eg.setAttribute('position', new T.BufferAttribute(p.seg, 3));
     grp.add(new T.LineSegments(eg, new T.LineBasicMaterial({ color: pv.tool ? col : 0xe0892e, depthTest: !pv.parts })));
+    // (a cut's tool is inside the part: its edges show through it, faint and broken)
+    if (pv.tool && op === 'remove') {
+      const thru = new T.LineSegments(eg, new T.LineDashedMaterial({ color: col, transparent: true, opacity: 0.75, depthFunc: T.GreaterDepth, depthWrite: false, dashSize: pxToMm(5), gapSize: pxToMm(4) }));
+      thru.computeLineDistances(); thru.renderOrder = 3; grp.add(thru);
+    }
   }
   V.preview = grp; V.scene.add(grp);
 }

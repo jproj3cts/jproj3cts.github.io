@@ -213,7 +213,7 @@ function renderParts() {
   const box = document.getElementById('partsList');
   if (!box) return;
   const parts = app.result ? app.result.parts : [];
-  document.getElementById('partsCount').textContent = '(' + parts.length + ')';
+  document.getElementById('partsCount').textContent = '(' + parts.length + ')' + beforeWords();
   box.replaceChildren(...parts.map((p, i) => {
     const look = partLook(app.doc, p.id, i), sel = app.sel.some(s => s.kind === 'part' && s.part === p.id);
     const colour = h('input', { type: 'color', value: look.colour, 'aria-label': 'Colour of ' + look.name, title: 'Appearance', onchange: e => setPartLook(p.id, 'colour', e.target.value) });
@@ -232,6 +232,8 @@ function renderParts() {
   }));
   emit('icons', box);
 }
+/* while a feature's dialog is open the model is the one before it: said beside what is counted and measured */
+const beforeWords = () => (app.editing && !app.editing.sketchPlane && !app.asm ? ' before ' + app.editing.f.name : '');
 /* ---------- measure: what the selection measures, in the view's corner ---------- */
 let measureSeq = 0;
 async function measureShown() {
@@ -255,7 +257,7 @@ async function measureShown() {
   const body = h('dl', { id: 'measureRows' }, ...R.rows.flatMap(r => (r.length === 1 ? [h('dt', { class: 'grp' }, r[0]), h('dd', { class: 'grp' })] : [h('dt', null, r[0]), h('dd', Object.assign({ onclick: e => copy(r[2], e.currentTarget) }, r[2] !== undefined && r[2] !== null ? { title: 'Click to copy', class: 'num' } : {}), r[1])])));
   body.hidden = !open;
   const tab = h('button', { type: 'button', class: 'cad-mtab', id: 'measureTab', 'aria-expanded': String(open), 'aria-controls': 'measureRows', title: open ? 'Hide the other measurements' : 'Show every measurement of the selection' },
-    h('span', { class: 'k' }, R.head[0]), h('span', { class: 'v' }, R.head[1]), h('span', { class: 'car', 'aria-hidden': 'true' }, open ? '▾' : '▴'));
+    h('span', { class: 'k' }, R.head[0] + beforeWords()), h('span', { class: 'v' }, R.head[1]), h('span', { class: 'car', 'aria-hidden': 'true' }, open ? '▾' : '▴'));
   tab.addEventListener('click', () => { try { if (measureOpen()) localStorage.setItem(MEASURE_KEY, 'shut'); else localStorage.removeItem(MEASURE_KEY); } catch (err) { /* this visit */ } measureWide = !open; measureShown(); });
   box.replaceChildren(body, tab);
   box.hidden = false;

@@ -2,7 +2,7 @@
 // the document model (core/doc.js): pure, no kernel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { definedEnts, solveSketch, solveNear, dimMeasure, sketchId, normDims, curvePts, splineEnd } from '../../src/core/sketch.js';
+import { addCons, addsNothing, definedEnts, solveSketch, solveNear, dimMeasure, sketchId, normDims, curvePts, splineEnd } from '../../src/core/sketch.js';
 import { rectEnts, regionsOf, defaultRegionPts, trimEnt, filletCorner, offsetEnts, mirrorEnts, slotEnts, polygonEnts, arc3, tangentArc, entCross, carryPt, carryRegions, alignedRectEnts, centreArc, chamferCorner, extendEnt, splitEnt, linearPattern, circularPattern, transformEnts, dxfEnts, normEnts, distToEnt } from '../../src/core/sketch-tools.js';
 import { evalExpr, evalVars } from '../../src/core/units.js';
 import { normDoc, newDoc, newFeature, prepareDoc, canMove, CAD_FORMAT } from '../../src/core/doc.js';
@@ -413,4 +413,57 @@ test('DXF: text, a block put in twice (moved, turned and scaled), and a hatch’
   assert.ok(areas.some(a => Math.abs(a - Math.PI * 25 / 2) < 0.05), 'the half disc: ' + areas);
   const arc = es.find(e => e.t === 'arc');
   assert.ok(arc && Math.abs(arc.a0) < 1e-9 && Math.abs(arc.a1 - 180) < 1e-9, 'the arc, anticlockwise: ' + JSON.stringify(arc));
+});
+
+test('a constraint added by hand: refused, nothing changed, when it is there already, contradicts another or shrinks a line to nothing', () => {
+  const line = () => ({ ents: [{ id: 'l', t: 'line', a: [0, 0], b: [20, 3] }, { id: 'm', t: 'line', a: [20, 3], b: [25, 18] }], cons: [{ id: 'j', t: 'coincident', r: [{ e: 'l', k: 'b' }, { e: 'm', k: 'a' }] }], dims: [] });
+  const s = line(), con = (t, ...r) => ({ id: t + r.length, t, r });
+  assert.deepEqual(addCons(s, [con('horizontal', { e: 'l' })]), { ok: true });
+  near(s.ents[0].a[1], s.ents[0].b[1]);
+  const was = JSON.stringify(s), no = (made, why) => { assert.deepEqual(addCons(s, made), { ok: false, why }); assert.equal(JSON.stringify(s), was, why + ': the sketch as it was'); };
+  no([con('vertical', { e: 'l' })], 'collapse');
+  no([con('horizontal', { e: 'l' })], 'already');
+  no([con('coincident', { e: 'm', k: 'a' }, { e: 'l', k: 'b' })], 'already');
+  no([con('coincident', { e: 'l', k: 'a' }, { e: 'l', k: 'b' })], 'collapse');
+  // of two asked for, the one not there yet is added
+  assert.ok(addCons(s, [con('horizontal', { e: 'l' }), con('perpendicular', { e: 'l' }, { e: 'm' })]).ok);
+  assert.equal(s.cons.filter(c => c.t === 'horizontal').length, 1);
+  near(s.ents[1].a[0], s.ents[1].b[0], 1e-5);
+  // two sizes that say otherwise
+  const q = line(); q.dims = [{ id: 'd1', t: 'len', r: [{ e: 'l' }], v: 20 }, { id: 'd2', t: 'len', r: [{ e: 'm' }], v: 10 }]; solveSketch(q.ents, q.cons, q.dims);
+  assert.equal(addCons(q, [con('equal', { e: 'l' }, { e: 'm' })]).ok, false);
+});
+
+test('curvature between an arc and a spline: the arc keeps its size and place, the spline bends where it is, or it is refused', () => {
+  const a = arc3([-12, 0], [0, 5], [-7, 6]), end = { e: 'a', k: a.rev ? 'p0' : 'p1' };
+  const kappa = e => splineEnd(e, true).k;
+  for (const cv of [false, true]) for (const pts of [[[0, 5], [8, 9], [16, 2], [22, 6]], [[0, 5], [10, -4], [20, 3]]]) {
+    const s = { ents: [{ id: 'a', t: 'arc', c: a.c, r: a.r, a0: a.a0, a1: a.a1 }, Object.assign({ id: 's', t: 'spline', pts }, cv ? { cv } : {})], cons: [{ id: 'j', t: 'coincident', r: [{ e: 's', k: 'q0' }, end] }], dims: [] };
+    s.ents = JSON.parse(JSON.stringify(s.ents));
+    const r = addCons(s, [{ id: 't', t: 'tangent', r: [{ e: 's', k: 'q0' }, { e: 'a' }] }, { id: 'k', t: 'curvature', r: [{ e: 's', k: 'q0' }, { e: 'a' }] }]);
+    assert.ok(r.ok, r.why);
+    near(s.ents[0].r, a.r, 0.3);
+    near(Math.abs(kappa(s.ents[1])), 1 / s.ents[0].r, 1e-6);
+    assert.ok(curvePts(s.ents[1], 6).every(q => q[0] > -5 && q[0] < 30 && Math.abs(q[1]) < 15), 'no spike: ' + JSON.stringify(s.ents[1].pts));
+  }
+  // through two points a spline is straight: it cannot bend as the arc does, and nothing is changed
+  const s = { ents: [{ id: 'a', t: 'arc', c: a.c, r: a.r, a0: a.a0, a1: a.a1 }, { id: 's', t: 'spline', pts: [[0, 5], [10, -4]] }], cons: [{ id: 'j', t: 'coincident', r: [{ e: 's', k: 'q0' }, end] }], dims: [] }, was = JSON.stringify(s);
+  assert.equal(addCons(s, [{ id: 'k', t: 'curvature', r: [{ e: 's', k: 'q0' }, { e: 'a' }] }]).ok, false);
+  assert.equal(JSON.stringify(s), was);
+});
+
+test('a dimension that adds nothing is known from one that fixes something', () => {
+  const s = dimRect(); solveSketch(s.ents, s.cons, s.dims);
+  assert.ok(addsNothing(s.ents, s.cons, s.dims, { id: 'x', t: 'len', r: [{ e: s.ents[2].id }], v: 40 }), 'the side opposite');
+  assert.ok(addsNothing(s.ents, s.cons, s.dims, { id: 'x', t: 'dist', r: [{ e: s.ents[0].id, k: 'a' }, { e: s.ents[2].id, k: 'a' }], v: Math.hypot(40, 20) }), 'the diagonal');
+  assert.ok(!addsNothing(s.ents, s.cons, s.dims.slice(0, 1), s.dims[1]), 'the height, not given yet');
+  assert.ok(!addsNothing(s.ents, s.cons, s.dims, s.dims[1]), 'one of them, against the others');
+});
+
+test('an offset of a curve is as fixed as its curve', () => {
+  const s = { ents: [{ id: 'e', t: 'ellipse', c: [0, 0], rx: 10, ry: 5, rot: 0 }], cons: [], dims: [] };
+  offsetEnts(s, ['e'], 2);
+  assert.equal(definedEnts(s.ents, s.cons, s.dims).size, 0);
+  for (const k of ['c', 'pa', 'pb']) s.cons.push({ id: 'f' + k, t: 'fix', r: [{ e: 'e', k }], at: k === 'c' ? [0, 0] : k === 'pa' ? [10, 0] : [0, 5] });
+  assert.equal(definedEnts(s.ents, s.cons, s.dims).size, 2);
 });

@@ -2078,10 +2078,12 @@ function solveNear(ents, cons, dims, freeIds, opts) {
   solveSketch(ents, cons, dims, hold, opts);
   return solveSketch(ents, cons, dims, null, opts);
 }
+/* is a sketch small enough for definedEnts to work out? */
+const definedKnown = ents => ents.reduce((n, e) => n + paramsOf(e).length, 0) <= 240;
 function definedEnts(ents, cons, dims) {
   const S = system(ents, cons || [], dims || []);
   const n = S.vars.length; if (!n) return new Set();
-  if (n > 240) return new Set();               // (a sketch this big is not worked out: nothing is shown as fully defined)
+  if (!definedKnown(ents)) return new Set();               // (a sketch this big is not worked out: nothing is shown as fully defined)
   const { F, rows } = evalAll(S), J = jacobian(S, F, rows), m = F.length;
   // J^T J, its eigenvectors by Jacobi's rotations; those with a (relatively) zero eigenvalue span the freedom left
   const A = Array.from({ length: n }, () => new Float64Array(n));
@@ -2103,7 +2105,86 @@ function definedEnts(ents, cons, dims) {
   for (let k = 0; k < n; k++) if (Math.abs(ev[k]) < 1e-9 * top) for (let i = 0; i < n; i++) free[i] += V[i][k] * V[i][k];
   const out = new Set();
   for (const e of ents) { const a = S.at.get(e.id), np = paramsOf(e).length; let ok = np > 0; for (let j = a; j < a + np; j++) if (free[j] > 1e-8) ok = false; if (ok) out.add(e.id); }
+  // (an offset of a curve has no numbers of its own: it is as fixed as its curve is)
+  for (const e of ents) if (e.of && out.has(e.of.e)) out.add(e.id);
   return out;
+}
+/* does a constraint or a dimension say nothing that the others do not say already? Its equations' slopes (at the shapes
+   as they are, solved) made of the others' slopes: taking it away would free nothing. (A sketch too big to work it out
+   says no.) */
+function addsNothing(ents, cons, dims, x) {
+  const S = system(ents, cons.filter(c => c !== x), dims.filter(d => d !== x)), one = system(ents, x.v === undefined ? [x] : [], x.v === undefined ? [] : [x]);
+  if (!S.vars.length || S.vars.length > 400 || S.eqs.length > 800) return false;
+  const slopes = Q => { const { F, rows } = evalAll(Q); return jacobian(Q, F, rows); };
+  const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+  // each row with the part along the rows before it taken away (twice, against rounding): what is left, of a length of 1
+  const base = [], left = r => { const L = Math.sqrt(dot(r, r)); if (L < 1e-9) return null; const q = r.map(v => v / L); for (let k = 0; k < 2; k++) for (const b of base) { const t = dot(q, b); for (let i = 0; i < q.length; i++) q[i] -= t * b[i]; } return q; };
+  for (const r of slopes(S)) { const q = left(r), L = q ? Math.sqrt(dot(q, q)) : 0; if (L > 1e-5) base.push(q.map(v => v / L)); }
+  return slopes(one).every(r => { const q = left(r); return !q || Math.sqrt(dot(q, q)) < 1e-5; });
+}
+/* ---------- constraints added by hand: taken only if the sketch stays the sketch it was ---------- */
+const SWAPS = { coincident: 1, parallel: 1, perpendicular: 1, equal: 1, tangent: 1, concentric: 1, horizontal: 1, vertical: 1, curvature: 1, normal: 1 };
+const refKey = r => r.e + (r.k ? '.' + r.k : '');
+/* two constraints that say the same thing of the same shapes (in either order, where the order says nothing) */
+function sameCon(a, b) {
+  if (a.t !== b.t || a.r.length !== b.r.length) return false;
+  const A = a.r.map(refKey), B = b.r.map(refKey);
+  if (a.t === 'symmetric') return A[2] === B[2] && A.slice(0, 2).sort().join() === B.slice(0, 2).sort().join();
+  return SWAPS[a.t] ? A.sort().join() === B.sort().join() : A.join() === B.join();
+}
+/* what a solve did to the shapes: null if they are still themselves, 'collapse' if a line or a round shape shrank to
+   nothing, 'jump' if one was thrown far outside the sketch (or, with round, an arc or circle made a different size) */
+function solveHarm(was, now, round) {
+  const W = new Map(was.map(e => [e.id, e])), size = e => (e.t === 'line' ? Math.hypot(...lineDir(e)) : e.t === 'ellipse' ? Math.min(e.rx, e.ry) : e.r);
+  for (const e of now) { const a = size(W.get(e.id)), b = size(e); if (a > 1e-6 && b < a * 1e-3) return 'collapse'; }
+  const ptsOf = e => (e.t === 'spline' ? curvePts(e, 6) : entKeys(e).map(k => hpt(new Map([[e.id, e]]), { e: e.id, k })));
+  let lo = [0, 0], hi = [0, 0];
+  for (const e of was) for (const p of ptsOf(e).concat(e.t === 'circle' ? [[e.c[0] - e.r, e.c[1] - e.r], [e.c[0] + e.r, e.c[1] + e.r]] : [])) { lo = [Math.min(lo[0], p[0]), Math.min(lo[1], p[1])]; hi = [Math.max(hi[0], p[0]), Math.max(hi[1], p[1])]; }
+  const far = (round ? 0.75 : 1.5) * Math.hypot(hi[0] - lo[0], hi[1] - lo[1]);
+  for (const e of now) {
+    if (e.t !== 'arc' && ptsOf(e).some(p => p[0] < lo[0] - far || p[0] > hi[0] + far || p[1] < lo[1] - far || p[1] > hi[1] + far)) return 'jump';
+    if (round && e.r !== undefined) { const a = W.get(e.id).r; if (e.r > a * 1.5 || e.r < a / 1.5) return 'jump'; }
+  }
+  return null;
+}
+/* constraints put on a sketch: the shapes solved as gently as they can be, and nothing changed at all if they are held
+   already ('already'), cannot hold with the others ('clash'), or hold only with a shape shrunk to nothing ('collapse')
+   or thrown far off ('jump'). { ok, why } */
+function addCons(sk, made) {
+  const fresh = made.filter((c, i) => !sk.cons.some(x => sameCon(x, c)) && !made.slice(0, i).some(x => sameCon(x, c)));
+  if (!fresh.length) return { ok: false, why: 'already' };
+  const was = JSON.parse(JSON.stringify(sk.ents)), cons = sk.cons.concat(fresh), opts = { iters: 80 };
+  const E = new Map(was.map(e => [e.id, e])), curved = fresh.some(c => (c.t === 'curvature' || c.t === 'tangent') && c.r.some(r => r.k && E.get(r.e) && E.get(r.e).t === 'spline'));
+  const ways = [es => solveSketch(es, cons, sk.dims, null, opts), es => solveNear(es, cons, sk.dims, [], opts)];
+  if (curved) {
+    // a spline's end is bent to the shape it meets, not that shape to the spline: the shape held where it is first
+    const splines = new Set(fresh.flatMap(c => c.r.map(r => r.e)).filter(id => E.get(id) && E.get(id).t === 'spline').slice(0, 1));
+    // (its own points lightly, by a weight, before they are let go, so it bends where it is)
+    const hold = w => es => {
+      const M = new Map(es.map(e => [e.id, e])), at = (e, w2) => entKeys(e).map(k => ({ r: { e: e.id, k }, to: hpt(M, { e: e.id, k }).slice(), w: w2 }));
+      const still = es.filter(e => !splines.has(e.id)).flatMap(e => at(e, 1));
+      if (w) solveSketch(es, cons, sk.dims, still.concat(es.filter(e => splines.has(e.id)).flatMap(e => at(e, w))), opts);
+      solveSketch(es, cons, sk.dims, still, opts);
+      return solveSketch(es, cons, sk.dims, null, opts);
+    };
+    const kept = [0.3, 0.03, 0].map(hold);
+    // (only if it cannot be so: both free to move)
+    if (kept.some(way => { const es = JSON.parse(JSON.stringify(was)); return way(es).ok && !solveHarm(was, es, true); })) ways.length = 0;
+    ways.unshift(...kept);
+  }
+  // (a spline has many ways to bend: of those that hold, the one that moves its points least, and
+  // the shapes it meets hardly at all)
+  let why = 'clash', best = null, least = Infinity;
+  for (const way of ways) {
+    const es = JSON.parse(JSON.stringify(was)), r = way(es), harm = r.ok ? solveHarm(was, es, curved) : null;
+    if (harm && why !== 'collapse') why = harm;
+    if (!r.ok || harm) continue;
+    const moved = !curved ? 0 : Math.max(...es.map((e, i) => { const at = (x, k) => hpt(new Map([[x.id, x]]), { e: x.id, k }), d = entKeys(e).map(k => { const p = at(e, k), q = at(was[i], k); return Math.hypot(p[0] - q[0], p[1] - q[1]); }); return e.t === 'spline' ? Math.max(...d) : 10 * Math.max(Math.abs((e.r || 0) - (was[i].r || 0)), ...d); }));
+    if (moved < least) { least = moved; best = es; }
+    if (!curved) break;
+  }
+  if (best) { sk.ents = best; sk.cons = cons; return { ok: true }; }
+  return { ok: false, why };
 }
 
 /* ---------- regions: the plane cut by every curve of the sketch, as a CAD program's sketch regions ----------

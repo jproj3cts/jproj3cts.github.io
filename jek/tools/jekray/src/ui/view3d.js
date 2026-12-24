@@ -3956,7 +3956,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   /* the camera to a new place, turning smoothly about the target there */
   function go(p, t, animate) {
     // (a view chosen afresh is centred on the canvas again: the shift that kept the old one in place goes with the move)
-    const s0 = R.shift || 0, sy0 = R.shiftY || 0;
+    const s0 = R.shift || 0, sy0 = R.shiftY || 0, st0 = tabState(); if (st0) st0.loose = false;
     if (!animate) { R.shift = 0; R.shiftY = 0; lensShift(); setCam(p.toArray(), t.toArray()); keepCam(true); need(); return; }
     const p0 = R.camera.position.clone(), t0 = R.target.clone(), d0 = p0.clone().sub(t0), d1 = p.clone().sub(t);
     const l0 = d0.length(), l1 = d1.length(), q = new T.Quaternion().setFromUnitVectors(d0.clone().normalize(), d1.clone().normalize()), I = new T.Quaternion();
@@ -4028,9 +4028,25 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (b) return b;
     const p = new T.Vector3(); return rc.ray.intersectPlane(new T.Plane(new T.Vector3(0, 0, 1), -BEAM_H), p) ? { point: p } : null;
   }
-  /* what a drag from the pointer turns, pans or zooms about: the part or the breadboard under it, else (pressed on the sky
-     or on the table far off the board) the middle of what is on the bench, so a drag begun beside the bench turns it in
-     place rather than swinging it out of sight about a point at the horizon */
+  /* what the view turns about: what it is centred on (after a fit, a part zoomed to, a face of the cube). Once it has been
+     zoomed or slid since, how far off that is no longer means anything, so it is set afresh, on the same line of sight: at
+     the part in the middle of the picture, else where that line meets the light's height, no further off than the bench */
+  function middle() {
+    const s = tabState(), cam = R.camera.position;
+    if (!s || !s.loose) return R.target;
+    s.loose = false;
+    const rc = ray.get(), dir = R.target.clone().sub(cam).normalize();
+    rc.set(cam, dir);
+    const hit = rc.intersectObjects(R.groups.parts.children, true)[0];
+    const box = contentBox(), mid = box.getCenter(new T.Vector3()), bench = mid.sub(cam).dot(dir), far = bench + box.getSize(mid).length() / 2, down = (BEAM_H - cam.z) / dir.z;
+    const d = hit ? hit.distance : down > 0 ? Math.min(down, far) : bench;
+    if (d > 1) R.target.copy(cam).addScaledVector(dir, d);
+    return R.target;
+  }
+  const loosen = () => { const s = tabState(); if (s) s.loose = true; };
+  /* what a drag from the pointer pans or pinches about: the part or the breadboard under it, else (pressed on the sky
+     or on the table far off the board) the middle of what is on the bench, so a drag begun beside the bench moves it as far
+     as the pointer goes, not as far as something at the horizon would */
   function turnAbout(e, h0) {
     const hit = h0 && h0.object ? h0 : null;
     if (hit) return hit.point.clone();
@@ -4095,6 +4111,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   function cubeClick(e) {
     const s = cubeRegion(e);
     if (!s || s.every(v => v === 0)) return;
+    middle();
     const dir = new T.Vector3(...s).normalize();
     if (Math.abs(dir.z) > 0.999) dir.y = -1e-4;
     // about where the view looks, as far off as it is; with no part in sight from there (the view moved off the bench), the
@@ -4105,9 +4122,9 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (parts.length && !parts.some(p => seen.intersectsBox(new T.Box3().setFromObject(p)))) { fit(dir, true); return; }
     go(at, R.target.clone(), true);
   }
-  function orbit(dx, dy, pivot) {
+  function orbit(dx, dy) {
     camMoved();
-    const cam = R.camera, k = 0.008;
+    const cam = R.camera, k = 0.008, pivot = middle().clone();
     const rot = (axis, a) => { const q = new T.Quaternion().setFromAxisAngle(axis, a); for (const v of [cam.position, R.target]) v.sub(pivot).applyQuaternion(q).add(pivot); };
     rot(new T.Vector3(0, 0, 1), -dx * k);
     if (R.heading !== undefined) R.heading -= dx * k;              // (kept turning straight above or below, where the view alone cannot show it)
@@ -4122,19 +4139,20 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     aim();
   }
   function pan(dx, dy, depthAt) {
-    camMoved();
+    camMoved(); loosen();
     const cam = R.camera, d = depthAt ? cam.position.distanceTo(depthAt) : cam.position.distanceTo(R.target);
     const k = 2 * d * Math.tan(cam.fov * deg / 2) / R.h, right = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
     const m = right.multiplyScalar(-dx * k).add(up.multiplyScalar(dy * k));
     cam.position.add(m); R.target.add(m); cam.updateMatrixWorld(); R.panned[0] += m.x; R.panned[1] += m.y;
   }
-  /* the point the view was last turned about, and when the turn ended: the wheel zooms towards it for ORBIT_ZOOM_MS after */
+  /* the point the view was last turned about (its middle), and when the turn ended: the wheel zooms towards it for ORBIT_ZOOM_MS after */
   let orbited = null;
   const ORBIT_ZOOM_MS = 700;
   function zoom(f, at) {
     camMoved();
-    const P = at || R.target, cam = R.camera;
+    const P = at || R.target.clone(), cam = R.camera;
     if (cam.position.distanceTo(P) * f < 5 && f < 1) return;
+    if (P.distanceTo(R.target) > 1e-6) loosen();
     cam.position.sub(P).multiplyScalar(f).add(P); R.target.sub(P).multiplyScalar(f).add(P); cam.updateMatrixWorld();
   }
   /* the parts whose middles lie in a box on the screen (client px) selected, each with its group; add: to the selection */
@@ -4197,7 +4215,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         // a second finger: whatever the first was doing becomes pan and pinch
         if (drag && drag.started) { changed(); }
         const [a, b] = [...P.values()], h0 = pick(e);
-        // (two fingers after one that was turning the view: the pinch is about the point it turned about)
+        // (two fingers after one that was turning the view: the pinch is about where that one was put down)
         drag = { mode: 'touch2', moved: 99, pivot: drag && drag.mode === 'orbit' && drag.pivot ? drag.pivot : turnAbout(e, h0), pinch: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
         return;
       }
@@ -4374,7 +4392,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         D.box.hidden = false;
         return;
       }
-      if (drag.mode === 'orbit') orbit(dx, dy, drag.pivot);
+      if (drag.mode === 'orbit') orbit(dx, dy);
       else if (drag.mode === 'pan') pan(dx, dy, drag.pivot);
       else if (drag.mode === 'touch2') {
         const [a, b] = [...P.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -4401,7 +4419,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       cv.style.cursor = '';
       // let go of a control: it comes back up, and does what it does (unless the pointer slid off it)
       if (d.mode === 'ctl') { const el = getEl(d.C.id), act = el && d.moved < 8; if (!(act && d.C.kind === 'slide')) pressCtl(d.C, false); clickSound(true); if (act) instrAct(el, d.C, d.dir); return; }
-      if (d.mode === 'orbit' && d.pivot) orbited = { pivot: d.pivot.clone(), t: performance.now() };
+      if (d.mode === 'orbit' && d.moved) orbited = { pivot: R.target.clone(), t: performance.now() };
       if (d.moved >= 5 && (d.mode === 'orbit' || d.mode === 'touch2')) hintGo();
       if (d.cube) { if (d.moved < 5) { cubeClick(e); hintGo(); } return; }
       if (d.mode === 'box') { D.box.hidden = true; boxSelect(d.x0, d.y0, e.clientX, e.clientY, e.shiftKey || e.ctrlKey || e.metaKey); return; }
@@ -4446,7 +4464,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       else {
         // while the view is being turned about a point, and for a moment after, in and out is towards that point (the
         // one being looked round), wherever the cursor has got to; otherwise towards what is under the cursor
-        const now = performance.now(), held = drag && drag.mode === 'orbit' ? drag.pivot : orbited && now - orbited.t < ORBIT_ZOOM_MS ? orbited.pivot : null;
+        const now = performance.now(), held = drag && drag.mode === 'orbit' ? middle().clone() : orbited && now - orbited.t < ORBIT_ZOOM_MS ? orbited.pivot : null;
         if (held && orbited) orbited.t = now;                       // (a scroll carried on keeps it)
         const h0 = held ? null : pick(e);
         zoom(Math.exp(e.deltaY * d * (e.ctrlKey ? 0.01 : 0.0015)), held || (h0 ? h0.point : null));
@@ -4595,7 +4613,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     tryMe(false);
     if (document.pointerLockElement === D.cv) try { document.exitPointerLock(); } catch (e) { /* gone already */ }
     if (document.fullscreenElement === D.stage) { const q = document.exitFullscreen(); if (q && q.catch) q.catch(() => {}); }
-    aim(); keepCam(true); requestRender();
+    aim(); keepCam(true); loosen(); requestRender();
   }
   // full screen left (Esc, which the browser keeps for itself there): landed
   function flyFull() { if (!fly) return; if (document.fullscreenElement === D.stage) fly.fs = true; else if (fly.fs) flyStop(); requestRender(); }
@@ -4693,7 +4711,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // (tests) the names as last drawn: each one's box on the canvas, css px, how far it stands over its place, and whether it shows
       names() { if (!R) return []; sync(); spreadNames(R.camera); return R.groups.names.children.map(sp => { const v = sp.position.clone().project(R.camera), [w, h] = sp.userData.px, y = (1 - v.y) / 2 * R.h + sp.center.y * h; return { name: (getEl(sp.userData.id) || {}).name, shown: sp.visible, x0: (v.x + 1) / 2 * R.w - w / 2, x1: (v.x + 1) / 2 * R.w + w / 2, y0: y - h, y1: y, up: -sp.center.y * h }; }); },
       camera: () => R ? { p: R.camera.position.toArray(), t: R.target.toArray(), up: new T.Vector3(0, 1, 0).applyQuaternion(R.camera.quaternion).toArray() } : null,
-      look(p, t) { if (!R) return; sync(); R.anim = null; setCam(p, t); keepCam(true); need(); },
+      look(p, t) { if (!R) return; sync(); R.anim = null; if (tabState()) tabState().loose = false; setCam(p, t); keepCam(true); need(); },
       // (tests) where on the page an instrument's control is (its act, the ith of them): its middle, to press
       ctlPoint(name, act, i) {
         const el = project.elements.find(e => e.name === name); if (!R || !el) return null;

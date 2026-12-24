@@ -10331,8 +10331,33 @@ const TESTS = [
     },
   },
   {
-    name: 'Turning the 3D view by a right-drag begun on the sky turns it about the middle of the bench, which stays in sight',
-    why: 'pressed where neither a part nor the breadboard is, the view turned about the point where the pointer met the beam\u2019s height, near the horizon, so a short drag swung the whole bench out of view. It now turns about the middle of what is on the bench; pressed on a part, it still turns about the part',
+    name: 'A right-drag in 3D turns the view about its middle, wherever it is pressed: the part zoomed to stays in the picture',
+    why: 'the view turned about the point pressed, so a press at the edge swung the bench out of the picture (SP-124). A bench of a mirror and eight screens. Centred on the mirror and pressed on a screen at the edge: the mirror stays within 1 px as the view turns 90\u00b0 and tips. Zoomed in with the wheel on a screen at the far corner, slid till that is in the middle, and turned as far from a press at the edge: it stays within 25 px of the middle, and a face of the cube then keeps it there. Dragged down, the camera still goes down (1 each)',
+    want: 4, tol: 0, unit: ' of 4',
+    run: async J => {
+      const V = J.view3d, wait = ms => new Promise(r => setTimeout(r, ms)), els = [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180, length: 25 }];
+      for (let i = 0; i < 8; i++) els.push(screen({ name: 'P' + i, x: 300 * Math.cos(i * Math.PI / 4), y: 200 * Math.sin(i * Math.PI / 4), angle: 90, length: 14 }));
+      const turn = (x, y, dx, dy) => { V.pointer('pointerdown', x, y, { button: 2, buttons: 2 }); for (let i = 1; i <= 20; i++) V.pointer('pointermove', x + dx * i / 20, y + dy * i / 20, { button: 2, buttons: 2 }); V.pointer('pointerup', x + dx, y + dy, { button: 2, buttons: 0 }); };
+      try {
+        J.load(bench('turn', els)); await V.set(true); J.select(null);
+        const b = rigDoc().querySelector('canvas.rt-v3d').getBoundingClientRect(), off = (n, x, y) => { const q = V.screenOf(n); return Math.hypot(q.x - x, q.y - y); };
+        V.look([-250, -500, 420], [0, 0, 75]); const a = V.screenOf('M'), e = V.screenOf('P3'), z0 = V.camera().p[2];
+        turn(e.x, e.y, 196, 30); const c1 = V.camera(), one = off('M', a.x, a.y) < 1, down = c1.p[2] < z0 - 5;
+        // zoomed in on a far corner's part, and slid till it is in the middle
+        V.look([-250, -500, 420], [0, 0, 75]); let q = V.screenOf('P1'); for (let i = 0; i < 6; i++) V.wheel(q.x, q.y, -250); await wait(50);
+        for (let i = 0; i < 4; i++) { q = V.screenOf('P1'); V.pointer('pointerdown', q.x, q.y, { button: 1, buttons: 4 }); V.pointer('pointermove', b.width / 2, b.height / 2, { button: 1, buttons: 4 }); V.pointer('pointerup', b.width / 2, b.height / 2, { button: 1, buttons: 0 }); }
+        const c = off('P1', b.width / 2, b.height / 2); turn(40, b.height - 60, 196, -30); const two = c < 5 && off('P1', b.width / 2, b.height / 2) < 25, o2 = off('P1', b.width / 2, b.height / 2);
+        const R = V.cubeRect(); let p = null; for (let y = 0.2; y < 0.9 && !p; y += 0.04) for (let x = 0.2; x < 0.9 && !p; x += 0.04) { const k = V.cubeAt(R.x + x * R.w, R.y + y * R.h); if (k && k.s[2] === 1) p = [R.x + x * R.w, R.y + y * R.h]; }
+        V.pointer('pointerdown', p[0], p[1], { button: 0 }); V.pointer('pointerup', p[0], p[1], { button: 0, buttons: 0 }); for (let i = 0, was = ''; i < 60; i++) { await wait(150); const now = JSON.stringify(V.camera()); if (now === was) break; was = now; }
+        const three = off('P1', b.width / 2, b.height / 2) < 25, ok = [one, two, three, down];
+        if (ok.includes(false)) console.warn('turned about the middle', JSON.stringify({ ok, c, o2, o3: off('P1', b.width / 2, b.height / 2), z0, z1: c1.p[2] }));
+        return ok.filter(Boolean).length;
+      } finally { await V.set(false); }
+    },
+  },
+  {
+    name: 'Turning the 3D view by a right-drag begun on the sky turns it about the middle of the view, and the bench stays in sight',
+    why: 'pressed where neither a part nor the breadboard is, the view turned about the point where the pointer met the beam\u2019s height, near the horizon, so a short drag swung the whole bench out of view. It now turns about the middle of the view wherever it is pressed',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async J => {
       const V = J.view3d;
@@ -19559,7 +19584,7 @@ const TESTS = [
   },
   {
     name: 'In 3D the wheel zooms towards the point the view is being turned about while it is held, and for a moment after; otherwise towards the cursor',
-    why: 'two mirrors on a bench in 3D. The right button is pressed on the first and the view turned a little: with the button still held, the wheel turned with the cursor far away over the second mirror brings the camera in along its line to the first (the first mirror stays where it is on the screen, within a few pixels, where zooming to the cursor moved it hundreds). Just after letting go the same holds; a second later the wheel over the second mirror zooms towards the second, as it always did (that one stays put, the first moves). 1 when all hold',
+    why: 'two mirrors on a bench in 3D, the view centred on the first (it turns about its middle). The right button is pressed on it and the view turned a little: with the button still held, the wheel turned with the cursor far away over the second mirror brings the camera in along its line to the first (the first mirror stays where it is on the screen, within a few pixels, where zooming to the cursor moved it hundreds). Just after letting go the same holds; a second later the wheel over the second mirror zooms towards the second, as it always did (that one stays put, the first moves). 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const wait = ms => new Promise(r => setTimeout(r, ms)), V = J.view3d;
@@ -19569,6 +19594,7 @@ const TESTS = [
       await V.set(true);
       try {
         const at = n => V.screenOf(n), far = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+        V.look([-40, -330, 330], [-40, 0, 75]);
         const a0 = at('A');
         V.pointer('pointerdown', a0.x, a0.y, { button: 2, buttons: 2 });
         for (let k = 1; k <= 6; k++) V.pointer('pointermove', a0.x + 4 * k, a0.y + 2 * k, { button: 2, buttons: 2 });
@@ -19582,7 +19608,6 @@ const TESTS = [
         const a4 = at('A'), b4 = at('B'); V.wheel(b4.x, b4.y, -300);
         const a5 = at('A'), b5 = at('B'), later = far(b4, b5), laterA = far(a4, a5);
         const res = { held, moved, after, later, laterA };
-        // (the point turned about is the one pressed on the mirror's face, a little off its middle, which is what is measured)
         const ok = moved > 5 && held < 6 && after < 6 && later < 2 && laterA > 30;
         if (!ok) console.log('sweep store: orbit zoom', JSON.stringify(res));
         return ok ? 1 : 0;

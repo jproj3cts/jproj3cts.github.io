@@ -541,10 +541,12 @@ export function drawHorn(el, sel) {
 /* The surfaces a beam segment runs between, so it is drawn cut along them, not square across
    its axis: at a 45° mirror the beam in ends on the mirror and the beam out starts on it, each
    edge where it meets the surface. Each plane is its point on the axis and its normal, turned so
-   the segment lies on its positive side. The normal at a surface comes from what it did to the
-   axis: a reflection's along the change in direction, a refraction's from Snell's law (n1 d1 -
-   n2 d2 lies along it); where the axis went straight on, from the part's own facing. The end's
-   is the next segment's start, or the part the beam ends on. Null where there is none. */
+   the segment lies on its positive side. The normal is the one the tracer met there (sn), whatever
+   the surface did to the axis (a grating's orders and a mask's light leave by no law of reflection
+   or refraction); with none told, from what it did to the axis: a reflection's along the change in
+   direction, a refraction's from Snell's law (n1 d1 - n2 d2 lies along it), or, where the axis went
+   straight on, the part's own facing. The end's is the next segment's start, or the part the beam
+   ends on. Null where there is none. */
 // each segment's first child (the segment that leaves its end), by index
 function segKids(B) {
   if (segKids.B === B) return segKids.m;
@@ -557,12 +559,11 @@ export function segPlanes(B, i) {
   const b = B[i], len = b.len3 || b.len, d3 = b.d3 || [b.dx, b.dy, b.uz || 0], dl = Math.hypot(...d3), dir = d3.map(v => v / dl);
   const plane = (ev, hx, hy, hz, sgn, el) => {
     let n = [0, 0, 0];
-    if (ev && ev.dIn && ev.dOut) {
+    if (ev && ev.sn) n = ev.sn.slice();
+    else if (ev && ev.dIn && ev.dOut) {
       const a = ev.din3 || [...ev.dIn, 0], c = ev.dout3 || [...ev.dOut, 0], n1 = ev.n1 || 1, n2 = ev.n2 || 1;
       n = ev.mode === 'R' ? [0, 1, 2].map(k => c[k] - a[k]) : [0, 1, 2].map(k => n1 * a[k] - n2 * c[k]);
     }
-    // straight on through a surface with the same index either side (a cube's diagonal): the surface's own normal
-    if (Math.hypot(...n) < 1e-6 && ev && ev.sn) n = ev.sn.slice();
     if (Math.hypot(...n) < 1e-6 && el && !['source', 'fcomp', 'elec', 'pic', 'draw', 'fibre'].includes(el.type)) n = [Math.cos(el.angle * deg), Math.sin(el.angle * deg), 0];
     const m = Math.hypot(...n);
     if (m < 1e-6) return null;

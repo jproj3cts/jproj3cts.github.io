@@ -2282,7 +2282,7 @@ function traceSceneAsPosed() {
         const withSurf = ev => Object.defineProperty(ev, 'surf', { value: s, enumerable: false, configurable: true });
         const cutTold = cutNow !== 1 ? { cut: cutNow } : null;
         const passEv = () => g3(withSurf({ el: s.el.id, kind: s.kind, semi: s.semi, ly, cth: Math.abs(cosd) || 1, A: 1, C: 0, D: 1,
-          n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy], ...cutTold }), din3);
+          n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy], sn: [...toWorldDir(s.f, nx, ny), nz], ...cutTold }), din3);
         if (s.kind === 'eom') {
           // each sideband carries on as a branch of its own, n f_m from where it came in
           // (light crossing it at an angle, in the plane or tipped, is modulated over a longer path: beta / cos)
@@ -2661,7 +2661,7 @@ function traceSceneAsPosed() {
             // the beam is stretched across by cos(out)/cos(in) in the bench plane
             const A = Math.abs(tx) / (cIn || 1);
             const ev = isQ ? withSurf({ el: el.id, kind: 'grating', semi: s.semi, ly, cth: cIn || 1, A, C: 0, D: 1 / A,
-              n1: nCur, n2: nCur, mode: refl ? 'R' : 'T', order: o.m, hx: px, hy: py, dIn: [dx, dy], dOut: [odx, ody], ...cutTold }) : null;
+              n1: nCur, n2: nCur, mode: refl ? 'R' : 'T', order: o.m, hx: px, hy: py, dIn: [dx, dy], dOut: [odx, ody], sn: [...toWorldDir(s.f, nx, ny), nz], ...cutTold }) : null;
             g3(ev, [odx, ody, oz / lo]);
             const f2 = fo + (o.df || 0);
             // the phase across the grooves that makes the order: m waves a line, as a path

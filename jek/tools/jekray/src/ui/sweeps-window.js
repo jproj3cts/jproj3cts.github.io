@@ -10,7 +10,7 @@ import {
   playAll, studyText, sweepBack, sweepEdited, sweepFrac, sweepJob, sweepJobSaid, sweepKey, sweepLimit, sweepShowsField,
   sweepSnap, sweepStoppedAt, sweepsByHand, swPool, swRelease, syncPhases
 } from './sweeps.js';
-import { fmtNum } from '../core/format.js';
+import { fmtNum, fmtStep } from '../core/format.js';
 import { project } from '../state/project.js';
 import { benchName } from '../state/tabs.js';
 import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
@@ -257,14 +257,15 @@ function fillPlay() {
       sub.hidden = true;
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
       tr._sync = () => {
-        at.textContent = fmtNum(+(+getPath(el, path)).toPrecision(5));
+        at.textContent = fmtStep(+getPath(el, path), (sw.max - sw.min) / fieldFramesOf(sw));
         if (document.activeElement !== slider) slider.value = String(Math.round(sweepFrac(el, path) * 1000));
-        const r = rendering(), stop = sweepStoppedAt(el, path);
+        const r = rendering(), stop = sweepStoppedAt(el, path), slow = sweepPace() !== null && sweepPace() < 0.85;
+        // (a clock held back by its steps shows them all, slower: only one that keeps its time skips any)
         status.textContent = r ? sweepJobSaid().text + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '')
-          : sweepShowsField() && isPlaying(el, path) && fieldRendered && fieldRendered.rate && fieldRendered.rate.achieved !== null && fieldRendered.rate.achieved < 0.85 * fieldRendered.rate.asked
-            ? 'Playing at about ' + Math.max(1, Math.round(fieldRendered.rate.achieved)) + ' of the ' + Math.round(fieldRendered.rate.asked) + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.'
-            : isPlaying(el, path) && sweepPace() !== null && sweepPace() < 0.85
-              ? 'Playing at about ' + fmtNum(+(sw.freq * sweepPace()).toPrecision(2)) + ' Hz, not ' + fmtNum(sw.freq) + ': this computer takes longer to work out and draw a step than that allows.'
+          : isPlaying(el, path) && slow
+            ? 'Playing at about ' + fmtNum(+(sw.freq * sweepPace()).toPrecision(2)) + ' Hz, not ' + fmtNum(sw.freq) + ': this computer takes longer to work out and draw a step than that allows.'
+            : sweepShowsField() && isPlaying(el, path) && sweepPace() !== null && fieldRendered && fieldRendered.rate && fieldRendered.rate.achieved !== null && fieldRendered.rate.achieved < 0.85 * fieldRendered.rate.asked
+              ? 'Playing at about ' + Math.max(1, Math.round(fieldRendered.rate.achieved)) + ' of the ' + Math.round(fieldRendered.rate.asked) + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.'
             : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + '. Play takes it up again.' : '';
         const v0 = r ? null : sweepBack(el, path);
         back.hidden = v0 === null;

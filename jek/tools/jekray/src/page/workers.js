@@ -3,7 +3,7 @@ import { project } from '../state/project.js';
 import { VSRC, applyHolders, getEl, serialize } from '../state/elements.js';
 import {
   TW_FREE, adoptTraceFrom, afterTrace, lastTrace, lastTraceKey, lastTraceMs, setLastTrace, setLastTraceKey,
-  setLastTraceMs, setTraceCount, scatPics, surfsBack, traceAdoptable, traceAtHand, traceAnswers, traceCount,
+  setLastTraceMs, setTraceCount, scatPics, surfsBack, traceAdoptable, traceAtHand, traceAnswers, traceCount, traceHasPics,
   traceKeyNow, traceScene, loadGen
 } from '../engines/trace.js';
 import { requestRender } from '../ui/render.js';
@@ -276,7 +276,8 @@ export function traceLater() {
   // holder's reach and its holder to it, as traceScene does, and its answer must be for the bench the page holds)
   applyHolders();
   const key = traceKeyNow();
-  if (key === lastTraceKey && lastTrace.beams) { TW.rays = null; return false; }
+  // (with the particles' pictures ticked now, as traceScene has it)
+  if (key === lastTraceKey && lastTrace.beams && traceHasPics(lastTrace)) { scatPics(lastTrace); TW.rays = null; return false; }
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();
   const bg = (dragging || anim) && lastTraceMs > TRACE_ASYNC_MS && traceWorker();
   // a slow bench let go of: the full trace too is done in the worker, and the page carries on

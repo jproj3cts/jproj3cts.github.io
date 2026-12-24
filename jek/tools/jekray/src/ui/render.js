@@ -85,14 +85,14 @@ function besidePanel(el) {
   const v = V(), was = viewAt(v);
   if (x1 > W && by > 0) { v.cx += by / v.scale; requestRender(); }
   // (the bench narrower, its rail takes another row: with the Sweeps dock under it, up and down too)
-  if (!document.getElementById('sweepsDock').hidden) aboveDock([el]);
+  if (!document.getElementById('sweepsDock').hidden) { aboveDock([el]); if (dockView) dockView.now = viewAt(v); }
   // (put back as the panel closes, as for several)
   if (v.cx !== was.cx || v.cy !== was.cy) besideView = { v, was, now: viewAt(v) };
 }
 /* the Sweeps dock about to open under the bench, or to grow (ui/sweeps-window.js): once the bench has given up the room,
    those of these parts that were in sight and are now under the dock are brought back by the least that shows them,
    smaller only where what is left of the bench cannot hold them at their size; while a sweep plays, nothing moves.
-   'closing': the dock giving the room back, the bench made smaller for it is its own size again, if it was left so */
+   'closing': the dock giving the room back, the bench moved or made smaller for it is as it was, if it was left so */
 let aboveIds = null, dockView = null;                            // { v, was, now }: the view before it was made smaller, and since
 export function showAboveDock(ids) { aboveIds = ids; }
 const viewAt = v => ({ cx: v.cx, cy: v.cy, scale: v.scale });
@@ -115,6 +115,8 @@ function aboveDock(els, dock) {
   if (by) v.cy -= by / v.scale;
   const over = Math.max(sx(x1) + 12 - W, 0) || Math.min(sx(x0) - 12, 0);
   if (over && fit < 1) v.cx += over / v.scale;
+  // (moved without being made smaller: put back all the same as the dock closes, if the view is left so)
+  if (!dockView && (v.cx !== was.cx || v.cy !== was.cy)) dockView = { v, was, now: null };
   // clear of the minimap, in the corner over the tabs, where there is room beside it
   const mini = document.getElementById('minimap'), mr = mini && !mini.hidden ? mini.getBoundingClientRect() : null, s = stage.getBoundingClientRect();
   if (mr && by) { const l = sx(x1) + 12 - (mr.left - s.left); if (l > 0 && sy(y0) > mr.top - s.top && sx(x0) - l >= 12) v.cx += l / v.scale; }

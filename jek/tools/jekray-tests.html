@@ -21160,6 +21160,173 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'Another bench opened from 3D never shows the light or the scale of the one before it',
+    why: 'the last field drawn was filed by its tab, whose id two benches share: for as long as the new bench’s took to work out (12 s) the old one’s light stood on it, its scale in the key. A bench of a 1 mm beam at rest in 3D, one of a 4 mm beam at a hundredth of the power opened over it: every scale shown from then on is the second’s own. Then its lens is moved: until its new field is in, the key says the light is of a moment ago (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const B = (power, w0) => ({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true, scale: 'lin' }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -40, y: 0, angle: 0, gauss: true, w0, z0: 0, wavelength: 633, power, rays: 1, popN: 128 },
+        bk7Lens({ id: 'L', name: 'Lens', x: 0, gaps: [4] }), { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 0, angle: 180, length: 25 }] });
+      const F = () => J.view3d.field(), rest = () => until(() => { const f = F(); return f && !f.busy && f.peak; }, 900), key = () => { const k = D.querySelector('.rt-v3dkey'); return k && !k.hidden ? k.textContent : ''; };
+      J.load(B(1, 1)); await J.settled(30000); await J.view3d.set(true); await rest(); const a = F().peak;
+      J.load(B(0.01, 4)); J.view3d.set(true); const seen = new Set();
+      for (let i = 0; i < 900; i++) { const f = J.view3d.on() && F(); if (f && f.peak) { seen.add(f.peak); if (!f.busy) break; } await wait(20); }
+      await rest(); const b = F().peak, own = b < a / 50 && [...seen].every(p => p < a / 10);
+      const said = /Light along the line of sight/.test(key()); let late = false;
+      J.set('Lens', { x: 5 }); await until(() => { const f = F(); if (f && f.busy && f.peak) late = late || /A moment ago/.test(key()); return late; }, 200);
+      await rest(); await wait(100); const again = /Light along the line of sight/.test(key()) && !/A moment ago/.test(key());
+      const ok = own && said && late && again;
+      if (!ok) console.log('the bench before in 3D', JSON.stringify({ a, b, seen: [...seen], said, late, again, key: key() }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
+    name: 'In 3D, a part dragged with no panel open follows the pointer as its panel opens',
+    why: 'the panel opened as the drag began and narrowed the view, which was measured again only later: the pointer was read against the wider view and the mirror jumped 77 mm. A mirror of two dragged 28 px in 2 px steps, nothing chosen: no step moves it over 5 mm',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, W, D, wait, raf }) => {
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, rays: 3, width: 4 },
+        { type: 'mirror', id: 'M', name: 'M1', x: 0, y: 0, angle: 180, length: 25.4 }, { type: 'mirror', id: 'N', name: 'M2', x: 60, y: 30, angle: 180, length: 25.4 }] });
+      await J.view3d.set(true); await wait(1500); J.select(null); await wait(400);
+      const cv = D.querySelector('canvas.rt-v3d'), PE = W.PointerEvent, b = cv.getBoundingClientRect(), p = J.view3d.screenOf('M1'), xs = [];
+      const ev = (type, dx) => cv.dispatchEvent(new PE(type, { clientX: b.left + p.x + dx, clientY: b.top + p.y, button: 0, buttons: 1, pointerId: 7, pointerType: 'mouse', bubbles: true }));
+      ev('pointerdown', 0);
+      for (let i = 0; i <= 14; i++) { ev('pointermove', 2 * i); xs.push([J.byName('M1').x, J.byName('M1').y]); await raf(); xs.push([J.byName('M1').x, J.byName('M1').y]); }
+      ev('pointerup', 28);
+      const jump = Math.max(...xs.slice(1).map((q, i) => Math.hypot(q[0] - xs[i][0], q[1] - xs[i][1]))), went = Math.hypot(...xs[xs.length - 1]);
+      const narrower = cv.getBoundingClientRect().width < b.width, ok = narrower && went > 1 && jump < 5;
+      if (!ok) console.log('first drag in 3D', JSON.stringify({ narrower, went, jump, xs }));
+      return ok ? 1 : 0;
+    }, { width: 1366, height: 676 }),
+  },
+  {
+    name: 'The first part added to an empty bench in 3D lands at the middle of the table',
+    why: 'the view of an empty table looked at the board, and a part is put at the light’s height under the middle of the view: 95.7 mm right and 95.7 down of the middle',
+    want: 0, tol: 1, unit: ' mm',
+    run: async J => {
+      J.load({ format: 'jekray', version: 1, elements: [] });
+      try { await J.view3d.set(true); const m = J.byName(J.add('lens')); return Math.hypot(m.x, m.y); } finally { await J.view3d.set(false); }
+    },
+  },
+  {
+    name: 'A particle’s scattered field and its radiation pattern are drawn as they are ticked, nothing moved',
+    why: 'the bench as traced was taken to be up to date though it had not made the picture just asked for: the tick changed nothing until a part was moved. Ticked, the bench’s picture changes and the panel gives the field’s scale; ticked in 3D, the pattern stands about the particle (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -20, y: 0, angle: 0, gauss: true, w0: 0.05, z0: 20, wavelength: 532, power: 100, rays: 1 },
+        { type: 'particle', id: 'P', name: 'Bead', x: 0, y: 0, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum' }] });
+      J.select('Bead', 'scatter'); await J.settled(30000); await wait(500);
+      const box = t => [...D.querySelectorAll('#panel label')].find(l => l.textContent.includes(t)).querySelector('input');
+      const scale = () => [...D.querySelectorAll('#panel .rt-note')].some(e => !e.hidden && /^Its scale/.test(e.textContent)), F = k => ((J.lastTrace().scat || {}).fans || []).some(f => f[k]);
+      const before = F('field') || F('lobe') || scale();
+      box('Draw an estimate of its scattered field').click(); const field = await until(() => F('field') && scale(), 100);
+      box('Draw its radiation pattern in 3D').click(); const lobe = await until(() => F('lobe'), 100);
+      const ok = !before && field && lobe;
+      if (!ok) console.log('ticked', JSON.stringify({ before, field, lobe }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
+    name: 'The Sweeps dock opened and closed leaves the bench where it was, a part it covered brought up meanwhile',
+    why: 'a view moved up for the dock without being made smaller was not put back as it closed: each opening left the bench 110 px higher. A swept lens low on the bench, nothing chosen, the dock opened and closed twice',
+    want: 0, tol: 0.5, unit: ' px',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), frames = async () => { for (let i = 0; i < 6; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      d.getElementById('sweepsClose').click(); d.getElementById('sweepsDock').style.removeProperty('--dock-h'); await frames();
+      const H = d.getElementById('stage').getBoundingClientRect().height;
+      J.load(bench('swback', [src({ name: 'HeNe', width: 10, rays: 5 }), bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }), screen({ name: 'Screen', x: 60 })]));
+      J.setView({ cx: 0, cy: (H / 2 - 90) / 4, scale: 4 }); J.select(null); await frames();
+      const cy = () => J.setView({}).cy * 4, was = cy(); let up = 0;
+      for (let i = 0; i < 2; i++) { d.getElementById('btnSweepsWin').click(); await frames(); up = Math.max(up, Math.abs(cy() - was)); d.getElementById('sweepsClose').click(); await frames(); }
+      if (!(up > 20)) { console.log('not brought up', up); return NaN; }
+      return Math.abs(cy() - was);
+    },
+  },
+  {
+    name: 'A card on the bench keeps its buttons in reach in 3D, with the light’s scale at the foot and the Sweeps dock open',
+    why: 'the key of the 3D light lay over the save card and took the presses meant for its buttons, and on a bench made short by the dock the card stood taller than the room. A card as long as the save card’s: each of its buttons, scrolled to, is what a press there meets, and the card stays inside the bench',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true, scale: 'lin' }, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -40, y: 0, angle: 0, gauss: true, w0: 1, z0: 0, wavelength: 633, rays: 1, popN: 128 }, { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 0, angle: 180, length: 25 }] });
+      await J.view3d.set(true); const key = () => D.querySelector('.rt-v3dkey'), stage = D.getElementById('stage');
+      const shown = await until(() => key() && key().getBoundingClientRect().height > 30, 400);
+      const card = D.createElement('div'); card.className = 'rt-welcome rt-nudge';
+      card.innerHTML = '<button class="rt-wx">×</button><h3>Save this bench as a file? Free account, one click</h3><p>A free account saves files, exports images, and keeps part packs. One click with Google, Microsoft or your email. Your bench stays as it is while you sign in.</p><p class="rt-uni">At a university? Your department may have a licence.</p><div class="rt-actions"><button class="rt-btn primary">Continue with Google</button><button class="rt-btn">Microsoft</button><button class="rt-btn">Email</button><button class="rt-btn">Not now</button></div>';
+      stage.append(card);
+      const fine = () => { const S = stage.getBoundingClientRect(), c = card.getBoundingClientRect(); return c.top >= S.top && c.bottom <= S.bottom && [...card.querySelectorAll('.rt-btn')].every(b => { b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); return [0.1, 0.5, 0.9].every(f => D.elementFromPoint(r.left + f * r.width, r.top + r.height / 2) === b); }); };
+      const open = fine(); D.getElementById('btnSweepsWin').click(); D.getElementById('sweepsDock').style.setProperty('--dock-h', '420px'); await wait(600); const short = fine();
+      if (!(shown && open && short)) console.log('card in 3D', JSON.stringify({ shown, open, short, card: card.getBoundingClientRect(), stage: stage.getBoundingClientRect() }));
+      return shown && open && short ? 1 : 0;
+    }, { width: 1100, height: 676 }),
+  },
+  {
+    name: 'A sweep’s row says the rate its field plays at when each step holds the clock, and tells its steps apart by the Position',
+    why: 'with the field on show the row said steps were skipped and the cycle kept its time, while every step was played, slower: frames a quarter of a second apart play 0.5 Hz at 0.2. And a wavelength swept over 1.1 pm about 780.2437 nm read 780.24 throughout: at least 20 positions of its 24 steps are to read differently (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), was = W.requestAnimationFrame, wait = ms => new Promise(r => setTimeout(r, ms));
+      const says = () => [...D.querySelectorAll('#swPlayList .rt-swsub')].filter(r => !r.hidden).map(r => r.textContent).join();
+      try {
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true, scale: 'lin' }, elements: [
+          { type: 'source', id: 'S', name: 'Laser', x: 0, y: 0, angle: 0, gauss: true, w0: 0.5, z0: 0, wavelength: 780.24375, rays: 1, popN: 128, sweeps: { wavelength: { min: 780.2432, max: 780.2443, freq: 0.1, phase: 0, wave: 'triangle' } } },
+          bk7Lens({ id: 'L', name: 'Lens', x: 40, sweeps: { y: { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'sine', steps: 24 } } }), { type: 'screen', id: 'Sc', name: 'Screen', x: 90, y: 0, angle: 180, length: 10 }] });
+        D.getElementById('btnSweepsWin').click(); await wait(100);
+        const reads = new Set(); for (let i = 0; i < 24; i++) { J.set('Laser', { wavelength: 780.2432 + 0.0011 * i / 23 }); await wait(30); const r = [...D.querySelectorAll('#swPlayList .rt-swat')].find(o => /avelength/.test(o.title)); reads.add(r.textContent); }
+        await J.sweepPlay('Lens', 'y'); J.sweepPause(); await wait(60);
+        let t = 1e7, at = 0; W.requestAnimationFrame = f => was.call(W, q => { if (q !== at) { at = q; t += 250; } f(t); });
+        J.sweepPlay('Lens', 'y'); const seen = new Set(); for (let i = 0; i < 120; i++) { await wait(25); const s = says(); if (/Playing at/.test(s)) seen.add(s); }
+        const said = [...seen], ok = reads.size >= 20 && said.length > 0 && said.every(s => /Playing at about 0\.2\d* Hz, not 0\.5/.test(s));
+        if (!ok) console.log('a sweep’s row', JSON.stringify({ reads: [...reads], said }));
+        return ok ? 1 : 0;
+      } finally { W.requestAnimationFrame = was; J.sweepPause(); D.getElementById('sweepsClose').click(); }
+    },
+  },
+  {
+    name: 'On a short bench the scattering’s bar stands clear of the low-resolution preview’s box',
+    why: 'with the Sweeps dock open at 1366 x 676 the bar, put above the minimap, reached 10 px into the box at the top of the bench: there it stands beside the minimap instead. The box and the bar as they are drawn, put up by hand',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait }) => {
+      J.load(bench('bars2', [src({ name: 'HeNe', width: 10, rays: 5 }), bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }), screen({ name: 'Screen', x: 60 })]));
+      D.getElementById('btnSweepsWin').click(); await wait(800);
+      const stage = D.getElementById('stage'), S0 = stage.getBoundingClientRect(), mm = D.createElement('div'); mm.className = 'rt-minimap'; mm.style.cssText = 'display:block;position:absolute;right:10px;bottom:46px;width:180px;height:120px';
+      stage.append(mm);
+      let dk = stage.querySelector(':scope > .rt-actdock'); if (!dk) { dk = D.createElement('div'); dk.className = 'rt-actdock'; stage.append(dk); }
+      dk.insertAdjacentHTML('beforeend', '<div class="rt-activity rt-act-scat"><span class="rt-act-text"><span>Scattering by Silica sphere, 300 nm for the sweep: step 2 of 24, the pattern (about 1 min 30 s left)</span> <span class="rt-act-pct">4%</span></span><div class="rt-act-bar"><i></i></div></div>');
+      stage.insertAdjacentHTML('beforeend', '<div class="rt-previewbox"><b>Low-resolution preview</b><p>The field and its readings may be wrong until the full render is done.</p><p class="rt-preview-step">Pass 2 of 2, full render: step 3 of 24, about 40 s left</p><div class="rt-act-bar"><i></i></div></div>');
+      J.activityBars();
+      const R = q => stage.querySelector(q).getBoundingClientRect(), hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, bar = R('.rt-act-scat'), box = R('.rt-previewbox');
+      const ok = !hit(bar, box) && !hit(bar, mm.getBoundingClientRect()) && bar.bottom < S0.bottom && bar.left > S0.left;
+      if (!ok) console.log('bar and preview', JSON.stringify({ S0, bar, box, mm: mm.getBoundingClientRect() }));
+      return ok ? 1 : 0;
+    }, { width: 1366, height: 676 }),
+  },
+  {
+    name: 'The Trap tab says how far its trap has got, with a bar, and in a sweep that every step’s is being worked out, before it plays too',
+    why: 'the tab said “Working out the trap…” and no more, for as long as three minutes, while a sweep’s steps were worked out before it played. A particle at a tight focus with its size swept: from Play to the figures the tab’s words are the sweep’s own, and a line under them with a bar at work names a step of its 6; the figures in, the line goes',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait }) => {
+      const vis = e => !!(e && e.getClientRects().length), read = () => { const b = D.querySelector('#panel .rt-readout'); return b ? b.textContent : ''; }, line = () => D.querySelector('#panel .rt-traprun');
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -25, y: 0, angle: 0, wavelength: 1064, power: 200, rays: 7, width: 8, gauss: true, w0: 1.5, popN: 128 },
+        { type: 'mask', id: 'L', name: 'Lens', x: -2, y: 0, angle: 0, length: 5.333, amp: '1', delay: '-(sqrt(r^2+4)-2)/lambda' },
+        { type: 'particle', id: 'P', name: 'Particle', x: 0, y: 0, angle: 90, trapMat: 'Fused silica', trapR: 100, trapMed: 'vacuum', sweeps: { trapR: { min: 60, max: 120, freq: 0.5, phase: 0, wave: 'triangle', steps: 6 } } }] });
+      J.select('Particle', 'trap'); await J.settled(30000); await wait(300);
+      const rest = /Frequencies/.test(read()) && !vis(line());
+      J.sweepPlay('Particle', 'trapR'); await wait(100);
+      const words = new Set(), lines = new Set(); let bare = 0, done = false;
+      for (const t0 = performance.now(); performance.now() - t0 < 90000 && !done; await wait(30)) {
+        const s = read(); if (/Frequencies/.test(s)) { done = J.layers().playing && !J.layers().rendering; continue; }
+        words.add(s); if (vis(line()) && line().querySelector('.rt-busy')) lines.add(line().textContent); else bare++;
+      }
+      const gone = !vis(line()); J.sweepPause();
+      const ok = rest && done && gone && words.size === 1 && /every step of the sweep/.test([...words][0]) && !bare && [...lines].some(t => /step \d of 6/.test(t));
+      if (!ok) console.log('trap progress', JSON.stringify({ rest, done, gone, words: [...words], lines: [...lines].slice(0, 8), bare }));
+      return ok ? 1 : 0;
+    }),
+  },
 ];
 /* ---------- Lasers, cells and fibre benches ---------- */
 const rigJ = () => document.getElementById('rig').contentWindow.JEKray;

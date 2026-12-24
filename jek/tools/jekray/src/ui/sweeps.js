@@ -30,7 +30,7 @@ import { TW, WORKERS_OK, fieldWorker, fwBusy, fwProject, fwRequest, fwUnpackRun,
 import { track } from '../../../shared/io/usage.js';
 import { clamp } from '../../../shared/core/limits.js';
 import {
-  particlesAhead, particlesAheadDone, particlesAheadNow, scatActivity, scatAheadEta, scatAheadOn, scatWork,
+  particlesAhead, particlesAheadDone, particlesAheadNow, scatAheadEta, scatAheadOn, scatSaid, scatWork,
   scatterAheadStop
 } from './scatter.js';
 import { IN_WORKER, TEST_MODE } from '../../../shared/core/runtime.js';
@@ -279,6 +279,7 @@ function plainRun(list) {
   return n;
 }
 function aheadPlain() {
+  scatWork.inSweep = () => playing.size > 0 || !!sweepJob || HOLD.on;
   const list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
   const n = plainRun(list);
   scatWork.sweep = null;
@@ -752,6 +753,7 @@ function renderSweepFrames(list, onDone) {
   const n = sweepFrames(list);
   framesLast = n;
   sweepRun(list, n, () => period);
+  scatWork.inSweep = () => playing.size > 0 || !!sweepJob || HOLD.on;
   // the particles' scattering for every step, solved ahead on their own worker beside the field (ui/scatter.js)
   setDrawHeld(sweepHolding); holdEnd();
   // (only the steps the render keeps: a cycle too large to keep whole renders every so many, see renderStride)
@@ -1243,7 +1245,7 @@ export function studyText(j) {
   const lt = left !== null ? leftText(left) : '';
   return j.what + ': ' + j.i + ' of ' + j.n + (j.unit ? ' ' + j.unit : '') + (lt ? ' (' + lt + ')' : '');
 }
-/* two bars: what the bench is working out, and below it, apart, the particles' scattering (ui/scatter.js scatActivity:
+/* two bars: what the bench is working out, and below it, apart, the particles' scattering (ui/scatter.js scatSaid:
    a sweep's steps solved ahead, or a solve on show), so a slow particle is seen to be at work beside the field */
 const activity = { box: null, text: null, bar: null, since: 0, now: false, shown: 0, cls: '' };
 const scatBar = { box: null, text: null, bar: null, since: 0, now: false, shown: 0, cls: ' rt-act-scat' };
@@ -1276,8 +1278,7 @@ export function updateActivity() {
   // (the Custom accuracy window, open over the bench: what the bar says, as the bar comes and goes)
   const acc = document.getElementById('accBusy'), said = activity.box && !activity.box.hidden ? activity.text.textContent.trim() : '';
   if (acc && acc.textContent !== said) acc.textContent = said;
-  const s = scatActivity(), A = s && scatAheadEta(), left = A && A.done >= 1 ? leftText(A.dt / A.done * (A.of - A.done)) : '';
-  barShow(scatBar, s && left ? Object.assign({}, s, { text: s.text + ' (' + left + ')' }) : s);
+  barShow(scatBar, scatSaid());
   placeBars();
 }
 /* The bars' dock (style.css .rt-actdock): at the bottom right of the bench, above its tab strip, clear of the parts rail
@@ -1295,20 +1296,29 @@ export function placeBars() {
   const stage = document.getElementById('stage'), d = stage && stage.querySelector(':scope > .rt-actdock');
   if (!d || ![...d.children].some(c => !c.hidden)) return;
   const S = stage.getBoundingClientRect(), base = 2.6 * 16, gap = 6;
-  d.style.bottom = base + 'px';
-  const D = d.getBoundingClientRect();
+  d.style.bottom = base + 'px'; d.style.right = '';
+  const D = d.getBoundingClientRect(), over = [];
   let bottom = base;
   for (const o of stage.querySelectorAll(DOCK_AVOID)) {
     if (o.hidden || !o.offsetParent || getComputedStyle(o).display === 'none' || getComputedStyle(o).visibility === 'hidden') continue;
     const r = o.getBoundingClientRect();
-    if (!r.width || !r.height || r.right <= D.left || r.left >= D.right || r.top >= S.bottom) continue;
+    if (!r.width || !r.height || r.top >= S.bottom) continue;
+    over.push(r);
+    if (r.right <= D.left || r.left >= D.right) continue;
     bottom = Math.max(bottom, S.bottom - r.top + gap);
   }
   // (on a phone the panel is a sheet over the bottom of the bench: above it)
   for (const sheet of document.querySelectorAll('.rt-panel')) if (!sheet.hidden && sheet.offsetParent && getComputedStyle(sheet).position === 'absolute') { const r = sheet.getBoundingClientRect(); if (r.height && r.top < S.bottom && r.left < D.right && r.right > D.left) bottom = Math.max(bottom, S.bottom - r.top + gap); }
   // (no higher than just under the rail and what the top overlays need: on a short bench it stays at its base)
   const top = parseFloat(getComputedStyle(stage).getPropertyValue('--rt-top')) || 0;
-  if (S.height - bottom - D.height < top + gap) bottom = base;
+  // (nor over the preview's box at the top: on a short bench it stands at its base, beside what is in its way there)
+  const box = stage.querySelector(':scope > .rt-previewbox:not([hidden])'), B = box && box.getBoundingClientRect();
+  const under = B && B.right > D.left && B.left < D.right ? Math.max(top, B.bottom - S.top) : top;
+  if (S.height - bottom - D.height < under + gap) {
+    bottom = base;
+    const left = Math.min(...over.filter(r => r.right > D.left && r.left < D.right).map(r => r.left)) - gap - D.width;
+    if (isFinite(left) && left > S.left + gap && !over.some(r => r.right > left && r.left < left + D.width)) d.style.right = S.right - left - D.width + 'px';
+  }
   d.style.bottom = bottom + 'px';
 }
 /* (the tests) the two bars drawn now, as they stand: shown, pulsing, what they say */

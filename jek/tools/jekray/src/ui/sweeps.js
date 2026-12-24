@@ -183,14 +183,19 @@ export function traceAhead(t, step) {
    before any field, coarse to fine as the field is rendered. Until each is in the play shows the nearest step before it
    that is, the part and its light of that one step (ui/optimise.js tick), so the page traces none of them itself: it did,
    each step as it came, while the workers traced the same ones. in: the steps in. Over (run null) once all are, or where
-   they cannot be kept, or are for another bench than the page now has: the play then traces as it goes. */
-export const TRACES = { run: null };
+   they cannot be kept, or are for another bench than the page now has: the play then traces as it goes.
+   Workers only just started take a second or so to load before the first answers. Until it does the page traces the steps
+   as they come (cold; tracedHere), each kept as the workers' are, so the sweep moves from the press of Play; not where a
+   trace is itself a wait: one here took longer than max (ms), or the bench's last, often its first and so its slowest,
+   four times that. min: how slow a trace is shared at all (both changed by the tests alone). */
+export const TRACES = { run: null, min: TRACE_SHARE_MS, max: 250, here: 0 };
 export const tracesStop = () => { TRACES.run = null; };
 function tracesAhead(list, n, valueAt, live) {
   tracesStop();
-  const pool = lightMs() > TRACE_SHARE_MS && traceStoreCan() && !closeupOnShow() && swPool();
+  const pool = lightMs() > TRACES.min && traceStoreCan() && !closeupOnShow() && swPool();
+  TRACES.here = 0;
   if (!pool) return Promise.resolve(false);
-  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld() }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
+  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), cold: !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
   // (those kept from an earlier play, read at the screens, are in already)
   const saved = list.map(([el, path]) => getPath(el, path)), figs = figIds();
   for (let i = 0; i < n; i++) { list.forEach(([el, path]) => setParam(el, path, valueAt(el, path, i))); if (figs.length ? traceReadAtHand() : traceAtHand()) run.in.add(i); }
@@ -200,7 +205,9 @@ function tracesAhead(list, n, valueAt, live) {
   const one = async W => {
     while (on() && next < order.length) {
       const i = order[next++], sets = list.map(([el, path]) => [el.id, path, valueAt(el, path, i)]);
+      if (run.in.has(i)) continue;
       const o = await swAsk(W, proj, { sets, figs: figIds(), held: run.held }, 'steptrace');
+      run.cold = false;
       if (!on()) return;
       if (!traceAhead(o, stepKeyOf(sets))) { tracesStop(); return; }
       run.in.add(i);
@@ -215,8 +222,17 @@ function tracesAhead(list, n, valueAt, live) {
 export function tracedStep(i, n) {
   const R = TRACES.run;
   if (!R || R.n !== n || R.held !== scatLayerHeld()) return i;
+  if (R.cold) { R.at = i; return i; }
   for (let k = 0; k < n; k++) { const j = (((i - k) % n) + n) % n; if (R.in.has(j)) return j; }
   return null;
+}
+/* the step just set was traced on the page: true where that was its turn to (no worker having answered yet), and the step is in */
+export function tracedHere() {
+  const R = TRACES.run;
+  if (!R || !R.cold || R.at === null) return false;
+  R.in.add(R.at); TRACES.here++;
+  if (lastTraceMs > TRACES.max) R.cold = false;
+  return true;
 }
 /* the steps of a cycle, coarse to fine: every 8th, then every 4th, 2nd, and the rest */
 function sweepCoarseToFine(n) {
@@ -824,7 +840,7 @@ function renderSweepFrames(list, onDone) {
       if (!TEST_MODE && performance.now() > tEnd) { all = false; break; }
       list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, period)));
       // (nor is one step traced here where a trace is slow and the step's is not kept: the workers trace them, tracesAhead)
-      if (lightMs() > TRACE_SHARE_MS && traceStoreCan() && !closeupOnShow() && !SW.failed && !traceAtHand()) { all = false; break; }
+      if (lightMs() > TRACES.min && traceStoreCan() && !closeupOnShow() && !SW.failed && !traceAtHand()) { all = false; break; }
       traceScene();
       const srcs = popSources();
       // (the bench's field, and in 3D its volume: a step with only one of them would be worked out live as it played)
@@ -1013,7 +1029,7 @@ export function swPool() {
   try {
     while (SW.pool.length < swSize()) {
       const W = { w: newAppWorker(), sent: null, jobs: new Map(), seq: 0 };
-      W.w.onmessage = e => { const j = W.jobs.get(e.data.id); if (!j) return; W.jobs.delete(e.data.id); if (e.data.ok) j.resolve(e.data.out); else j.reject(new Error(e.data.err)); };
+      W.w.onmessage = e => { W.up = true; const j = W.jobs.get(e.data.id); if (!j) return; W.jobs.delete(e.data.id); if (e.data.ok) j.resolve(e.data.out); else j.reject(new Error(e.data.err)); };
       W.w.onerror = e => { e.preventDefault(); for (const j of W.jobs.values()) j.reject(new Error(e.message || 'a render worker stopped')); W.jobs.clear(); };
       SW.pool.push(W);
     }
@@ -1085,7 +1101,7 @@ let previewMs = 3000, previewOff = false;
 /* (the tests: the least full render a preview is made for, ms; off: false) */
 export function setSweepPreview(ms) { previewOff = ms === false; previewMs = ms > 0 || ms === 0 ? ms : 3000; }
 function renderOnPool(pool, list, n, cyc, job, onDone) {
-  const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), traps = trapScreens(), prep = modsPrep(list), slow = lightMs() > TRACE_SHARE_MS && !MODS.packs.size;
+  const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), traps = trapScreens(), prep = modsPrep(list), slow = lightMs() > TRACES.min && !MODS.packs.size;
   let trace = slow;
   const gone = () => list.some(([el, path]) => !getEl(el.id) || !el.sweeps || !el.sweeps[path]);
   const keys = new Set(list.map(([el, path]) => sweepKey(el, path)));
@@ -1208,7 +1224,8 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   job.cancel = () => { if (!live()) return; sweepJob = null; if (!job.quiet) { jobStopped(job); barsDown(); } swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
   // (playing beside it on a bench slow to trace: the steps' traces first, which the play goes by, then their fields)
   const stepsTraced = slow && job.layered ? tracesAhead(list, n, (el, path, i) => stepValue(el.sweeps[path], i, n, cyc()), () => live() && !gone()) : Promise.resolve(false);
-  stepsTraced.then(all => { if (all) trace = false; job.t0 = performance.now(); job.clock.clear(); return Promise.all(pool.map(runOne)); }).then(() => {
+  job.tracing = !!TRACES.run && slow && job.layered;
+  stepsTraced.then(all => { job.tracing = false; if (all) trace = false; job.t0 = performance.now(); job.clock.clear(); return Promise.all(pool.map(runOne)); }).then(() => {
     if (!live()) { preDrop(); return null; }
     if (pass !== 'coarse') return null;
     // the preview is in: added to the playing sweep, and every step it holds rendered again in full, each put in its place
@@ -1290,6 +1307,8 @@ export function sweepJobSaid(fresh) {
   const j = sweepJob;
   if (!j) return (jobSaid = null);
   if (jobSaid && jobSaid.job === j && !fresh && !TEST_MODE) return jobSaid;
+  // (its steps' traces first, which the fields are worked out on)
+  if (j.tracing && TRACES.run) { const { in: { size }, n } = TRACES.run; return (jobSaid = { job: j, text: 'Tracing the steps: ' + size + ' of ' + n, frac: size / n }); }
   const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
   return (jobSaid = { job: j, text: (j.preview === 'first' ? 'Pass 1 of 2, low-resolution preview' : j.preview === 'playing' ? 'Pass 2 of 2, full render' : 'Rendering the field') +
     ': step ' + Math.max(1, j.i + 1) + ' of ' + j.n + (eta ? ', ' + eta : '') + (HOLD.on ? '; then it plays' : ''),

@@ -16,7 +16,7 @@ import { getPath, holdSettings, setParam } from '../state/params.js';
 import {
   allSweeps, animLast, clockT, fieldFramesOf, fieldRendered, pauseAll, playStep, playing, renderedPeriod,
   sampleShown, setAnimFrame, setAnimLast, setClockT, setPlayStep, setStepSince, stepSince, stepValue, sweepHoldTick,
-  sweepJob, sweepLimit, sweepMoved, tracedStep, tracesStop
+  sweepJob, sweepLimit, sweepMoved, tracedHere, tracedStep, tracesStop
 } from './sweeps.js';
 import { detectorReading, facePending, fibreCoupling, notRead } from '../engines/fibre-face.js';
 import { scatterStudied } from '../engines/scatter.js';
@@ -898,7 +898,7 @@ export function tick(t) {
   // that frame and its drawing stands for both)
   setAnimFrame(requestAnimationFrame(tick));
   // (a step said to be in and traced here all the same is not this bench's: no more is made of the steps ahead)
-  if (moved) { const c = traceCount; traceScene(); if (traceCount !== c) tracesStop(); syncPanel(); renderNow(); }
+  if (moved) { const c = traceCount; traceScene(); if (traceCount !== c && !tracedHere()) tracesStop(); syncPanel(); renderNow(); }
   sweepsSync();
 }
 export function updateSweepButtons() {

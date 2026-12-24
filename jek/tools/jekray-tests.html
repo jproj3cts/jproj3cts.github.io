@@ -21331,6 +21331,30 @@ const TESTS = [
     },
   },
   {
+    name: 'The first Play of a bench slow to trace moves from the press, before any worker has started; with the field, the bar counts the steps traced',
+    why: 'forty parts stood still over a second at the first Play, until a worker just started had loaded and answered; and while the steps were traced for the field, its bar stood at step 1 of 24, 0%. The bench here is a small one taken for a slow one',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => asReader(async ({ J, D, wait, raf }) => {
+      const make = field => bench('coldplay', [src({ name: 'HeNe', width: 10, rays: 15, gauss: true, w0: 1 }), bk7Lens({ x: 20, sweeps: { x: { min: 10, max: 30, freq: 1, phase: 0, wave: 'sine', steps: 24 } } }), screen({ name: 'Screen', x: 80 })], { light: { rays: false, envelope: !field, field } });
+      J.tracesAhead(0, 1e9); const x = () => J.byName('Lens').x, out = {};
+      J.load(make(false)); await J.settled(20000);
+      D.getElementById('btnPlayAll').click(); const cold = J.layers().cold, seen = new Set();
+      for (let i = 0; i < 2000 && J.layers().cold; i++) { await raf(); if (J.layers().cold) seen.add(x()); }
+      out.moved = cold ? [...seen].filter(v => v !== 20).length : 'not cold';
+      for (let i = 0; i < 400 && J.layers().traced; i++) await wait(25);
+      out.kept = J.stepInfo().layers.trace.run; J.sweepPause();
+      // the field: what the bar says while the steps are traced for it
+      J.load(make(true)); await J.settled(30000); const said = [];
+      D.getElementById('btnPlayAll').click();
+      for (let i = 0; i < 2000 && J.layers().rendering; i++) { const t = J.activity().bench, L = J.layers(); if (L.traced && L.rendering && t && t !== said[said.length - 1]) said.push(t); await raf(); }
+      J.sweepPause();
+      out.bar = said.length > 0 && said.every(t => /^Tracing the steps: \d+ of 24$/.test(t)); out.said = said;
+      const ok = out.moved >= 2 && out.kept >= 12 && out.bar;
+      if (!ok) console.log('first play', JSON.stringify(out));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
     name: 'A sweep of a bench slow to trace: its steps are traced by the workers, the nearest one in shown meanwhile, none traced on the page',
     why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own: a mirror of the Fabry-Perot cavity swept over 24 steps. In its first cycle the page traced every step the workers were tracing too, half a second and more each, and stood still for it',
     want: 1, tol: 0, unit: '',
@@ -21353,7 +21377,7 @@ const TESTS = [
         let most = 0;
         for (let i = 0; i < 1200 && (i < 30 || J.layers().traced); i++) { await wait(50); places.add(at()); if (J.layers().traced) most = Math.max(most, J.layers().traced[0]); }
         for (let i = 0; i < 60; i++) { await wait(50); places.add(at()); }
-        const t1 = J.traceInfo(), here = t1.count - t0.count; J.sweepPause();
+        const t1 = J.traceInfo(), here = t1.count - t0.count - J.layers().tracedHere; J.sweepPause();     // (but for those before a worker had started and answered)
         const ok = !slow || (most > 0 && here <= 2 && places.size >= 8);
         if (!ok) console.log('a sweep traced ahead: traced on the page ' + here + ', most steps in ' + most + ', places shown ' + places.size + ', a trace and its figures ' + Math.round(t0.light) + ' ms');
         return ok ? 1 : 0;

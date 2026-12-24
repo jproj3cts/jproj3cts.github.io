@@ -1,11 +1,11 @@
 import { appHooks } from '../../../shared/core/app-hooks.js';
-import { STD_PLANES, appliedCount } from '../core/doc.js';
+import { STD_PLANES, appliedCount, partLook } from '../core/doc.js';
 import { addCons, addsNothing, curveIsClosed, definedEnts, definedKnown, dimMeasure, inside, entKeys, hpt, lineDir, sketchId, solveNear, solveSketch } from '../core/sketch.js';
 import { alignedRectEnts, arc3, arcSweep, carryRegions, defaultRegionPts, centreArc, chamferCorner, circularPattern, distToEnt, entCross, dxfEnts, entOutline, extendEnt, filletCorner, imageCorners, linearPattern, mirrorEnts, offsetEnts, polygonEnts, rectEnts, regionAt, regionsOf, slotEnts, silhouetteOf, splitEnt, tangentArc, textFonts, textRings, transformEnts, trimEnt } from '../core/sketch-tools.js';
 import { evalExpr, fmtNum } from '../core/units.js';
 import { toWorld } from '../engines/kernel.js';
-import { app, bindTab, changed, checkpoint, editGate, emit, isDark, on, regenDone, regenNow, stepBack, toast } from './app.js';
-import { V, fit, normalTo, pickAt, project, pxToMm, rayAt, rayPlane, redraw } from './view3d.js';
+import { app, bindTab, changed, checkpoint, editGate, emit, isDark, on, regenDone, regenNow, stepBack, toast, toastOff } from './app.js';
+import { V, animateTo, behindFace, fit, normalTo, pickAt, project, pxToMm, rayAt, rayPlane, redraw } from './view3d.js';
 import { kernelAsk } from '../page/kernel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { chooseFile } from '../../../shared/io/my-files.js';
@@ -52,7 +52,16 @@ export async function startSketch(f, at, isNew, left) {
   resolve();
   emit('sketch');
   sketchBar();
+  // (which plane or face it took, where one lies over another)
+  if (isNew && !left) toast('Sketching on ' + planeWords(f.plane));
   return true;
+}
+/* a plane or a flat face of the model, as chosen for a feature, in words */
+export function planeWords(ref) {
+  if (ref.std) return 'the ' + STD_PLANES[ref.std].name + ' plane';
+  if (ref.feature) { const f = app.doc.features.find(x => x.id === ref.feature); return f ? f.name : 'a plane that is not there'; }
+  const ps = app.result ? app.result.parts : [], i = ps.findIndex(p => p.id === ref.part);
+  return 'a face' + (i >= 0 ? ' of ' + partLook(app.doc, ref.part, i).name : '');
 }
 /* the holes of the face sketched on that lie inside what was drawn (round edges of the model in the sketch's
    plane, wholly inside a region and touching no shape): brought into the sketch as Use would bring them, so the
@@ -1132,15 +1141,26 @@ export function shownPlanes() {
 const planeSize = () => { let s = 0; for (const o of V.parts.values()) { const b = o.userData.p.bbox; s = Math.max(s, ...b[1].map((v, i) => Math.abs(v - b[0][i]))); } return s ? Math.max(10, s * 0.3) : 30; };
 export function planeCorners(P) { const s = P.std ? planeSize() : planeSize() * 0.8; return [[-s, -s], [s, -s], [s, s], [-s, s]].map(q => toWorld(P.F, q)); }
 const inPoly = (P, q) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-/* what of the overlay is under a screen point: a plane, or a sketch's region, shape or point */
-export function overlayPick(sx, sy, want) {
+/* a plane's name, by its corner: where it is written, and which plane's is under a screen point */
+const LABEL_FONT = '11px system-ui, sans-serif', labelSpot = cs => [cs[3][0] + 4, cs[3][1] + 13];
+export function labelAt(sx, sy) {
+  const cv = document.getElementById('over'), c = cv && !app.sketch && !app.drw && cv.getContext('2d');
+  if (!c) return null;
+  c.save(); c.font = LABEL_FONT;
+  const P = shownPlanes().reverse().find(x => { const [x0, y0] = labelSpot(planeCorners(x).map(project)); return sx >= x0 - 2 && sx <= x0 + c.measureText(x.name).width + 2 && sy >= y0 - 11 && sy <= y0 + 4; });
+  c.restore();
+  return P ? { kind: 'plane', ...P.key, name: P.name } : null;
+}
+/* what of the overlay is under a screen point: a plane, or a sketch's region, shape or point. face: the face of the model
+   there (pickAt), which hides a region behind it. all: a plane's border counts behind a part too */
+export function overlayPick(sx, sy, want, { face, all } = {}) {
   if (want === 'plane' || want === 'any') {
     // anywhere in a plane counts; where planes overlap on screen, the one in front there (nearest the eye)
     let best = null, bz = -Infinity;
     const r = rayAt(sx, sy);
     for (const P of shownPlanes()) {
       const cs = planeCorners(P).map(project), inside = inPoly(cs, [sx, sy]);
-      if (!inside && edgeNear(cs, sx, sy) >= 8) continue;
+      if (!inside) { const e = edgeNear(cs, sx, sy); if (e.d >= 8 || (!all && behindFace(e.p, pickAt(e.p[0], e.p[1], 'face')))) continue; }
       const uv = rayPlane(r, P.F), z = uv ? project(toWorld(P.F, uv))[2] : -Infinity, zz = inside ? z : -1e30;   // (a plane seen edge on: by its line, behind any plane the pointer is in)
       if (zz > bz || !best) { bz = zz; best = P; }
     }
@@ -1155,11 +1175,12 @@ export function overlayPick(sx, sy, want) {
       if (best) return { kind: 'sketchEnt', sketch: f.id, ent: best.id };
       continue;
     }
-    if (want === 'regions' || want === 'any' || want === 'region') { const R = regionsShown(f), r = regionAt(R, uv); if (r) return { kind: 'region', sketch: f.id, pt: r.pt.map(v => +v.toFixed(6)) }; }
+    if (want === 'regions' || want === 'any' || want === 'region') { const R = regionsShown(f), r = regionAt(R, uv); if (r && !behindFace(project(toWorld(F, uv)), face)) return { kind: 'region', sketch: f.id, pt: r.pt.map(v => +v.toFixed(6)) }; }
   }
   return null;
 }
-function edgeNear(cs, sx, sy) { let d = Infinity; for (let i = 0; i < cs.length; i++) { const a = cs[i], b = cs[(i + 1) % cs.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((sx - a[0]) * dx + (sy - a[1]) * dy) / L2)); d = Math.min(d, Math.hypot(a[0] + dx * t - sx, a[1] + dy * t - sy)); } return d; }
+/* the nearest point of a closed outline on the screen, with its depth, and how far it is */
+function edgeNear(cs, sx, sy) { let d = Infinity, p = null; for (let i = 0; i < cs.length; i++) { const a = cs[i], b = cs[(i + 1) % cs.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((sx - a[0]) * dx + (sy - a[1]) * dy) / L2)); const n = Math.hypot(a[0] + dx * t - sx, a[1] + dy * t - sy); if (n < d) { d = n; p = a.map((v, k) => v + (b[k] - v) * t); } } return { d, p }; }
 const COLS = () => (isDark() ? { ink: '#e9e6df', free: '#4f9ef0', con: '#9aa3ae', sel: '#f0a040', hov: '#f7c27a', plane: 'rgba(120,170,220,', glyph: '#1c1f24', glyphBg: '#cfd6de', dim: '#f2d27a', sk: '#7fb2e8', region: 'rgba(224,137,46,' }
   : { ink: '#1f232a', free: '#1f6fd0', con: '#7c8591', sel: '#d0701a', hov: '#e9a14a', plane: 'rgba(60,110,170,', glyph: '#fff', glyphBg: '#4a5360', dim: '#8a5a00', sk: '#3d6fa8', region: 'rgba(224,137,46,' });
 export function drawOverlay() {
@@ -1180,7 +1201,7 @@ export function drawOverlay() {
     c.beginPath(); cs.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath();
     c.fillStyle = C.plane + (isSel ? '0.28)' : isHov ? '0.2)' : '0.04)'); c.fill();
     c.strokeStyle = isSel ? C.sel : isHov ? C.hov : C.plane + '0.45)'; c.lineWidth = isSel || isHov ? 2 : 1; c.stroke();
-    c.fillStyle = isSel ? C.sel : C.plane + '0.9)'; c.font = '11px system-ui, sans-serif'; c.fillText(P.name, cs[3][0] + 4, cs[3][1] + 13);
+    c.fillStyle = isSel ? C.sel : C.plane + '0.9)'; c.font = LABEL_FONT; c.fillText(P.name, ...labelSpot(cs));
   }
   // sketches not being edited: their shapes, and their regions lit when they can be chosen
   for (const { f, F } of shownSketches()) {

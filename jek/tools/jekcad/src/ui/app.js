@@ -175,6 +175,8 @@ export function toast(msg, bad, action) {
   // (long enough to read: a long line stays longer)
   toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : Math.max(bad ? 6000 : 3000, Math.min(10000, msg.length * 60)));
 }
+/* one thing said taken down, if it is still what is said */
+export function toastOff(msg) { const t = document.getElementById('toast'); if (t && t.textContent === msg) { t.classList.remove('show', 'act'); t.textContent = ''; } }
 export function setStatus(text) { const s = document.getElementById('status'); if (s) s.textContent = text || ''; }
 /* a question before something goes, in a dialog of the page: what is asked, what is said of it, and the words for going on.
    Its Save keeps the document first, and goes on only once it is kept. Resolves true to go on */

@@ -321,6 +321,13 @@ export function pickAt(sx, sy, filter) {
 }
 /* the screen depth (along the view, towards the camera) of the nearest face hit, and whether s is not behind it */
 function depthOk(s, hit) { const d = project([hit.point.x, hit.point.y, hit.point.z])[2]; return s[2] >= d - pxToMm(2); }
+/* is a point of the screen, with its depth (project), behind a face picked there */
+export const behindFace = (s, face) => !!face && s[2] < project(face.point)[2] - Math.max(0.01, V.hh * 1e-4);
+/* the face just beside the pointer, when it is on none: the nearest within a few pixels */
+export function faceNear(sx, sy) {
+  for (const r of [3, 7]) for (let k = 0; k < 8; k++) { const p = pickAt(sx + r * Math.cos(k * Math.PI / 4), sy + r * Math.sin(k * Math.PI / 4), 'face'); if (p) return p; }
+  return null;
+}
 function sectionKeeps(pt) { const s = V.section, n = s.n.map(v => v * (s.flip ? 1 : -1)); return (pt.x - s.o[0]) * n[0] + (pt.y - s.o[1]) * n[1] + (pt.z - s.o[2]) * n[2] >= -1e-6; }
 /* everything whose screen position falls in a box (faces by their middles, edges by all their points) */
 export function pickBox(x0, y0, x1, y1, filter) {

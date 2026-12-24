@@ -193,6 +193,9 @@ function trapSection(el) {
         rows.push(['Depth', tK(T.depthK) + (sph ? ' (' + (+T.kT.toPrecision(4)) + ' kT at ' + el.trapT + ' K)' : ' (' + fmtHz(T.depthHz) + ')')]);
         // (a beam that rises: its own axes, across it level and up from it square to it)
         rows.push(['Frequencies', 'across ' + fq(T.fx) + (T.tilted ? ' level, ' + fq(T.fy) + ' up from the beam' : ' in the plane, ' + fq(T.fy) + ' out of it') + '; along the beam ' + fq(T.fz)]);
+        // (N/m, as pN per µm: what a trap's calibration is quoted in)
+        const kq = v => (+(v * 1e6).toPrecision(4)) + ' pN/\u00b5m';
+        if (sph && T.k) rows.push(['Stiffness', 'across ' + kq(T.k[0]) + (T.tilted ? ' level, ' + kq(T.k[1]) + ' up from the beam' : ' in the plane, ' + kq(T.k[1]) + ' out of it') + '; along the beam ' + kq(T.k[2])]);
       }
       const pw = v => v >= 1e-3 ? (+(v * 1e3).toPrecision(3)) + ' mW' : v >= 1e-6 ? (+(v * 1e6).toPrecision(3)) + ' \u00b5W' : v >= 1e-9 ? (+(v * 1e9).toPrecision(3)) + ' nW' : (+(v * 1e12).toPrecision(3)) + ' pW';
       if (sph && T.trap) {
@@ -201,7 +204,7 @@ function trapSection(el) {
           '; Q ' + q(T.Q[0]) + ', ' + q(T.Q[1]) + ', ' + q(T.Q[2]) + ' (x, y, z)' + (T.Q.some(v => v !== null && v < 0.5) ? ': overdamped where Q is under \u00bd' : '')]);
         // gas damping is still beta: Gieseler et al.'s own measurements differ from the formula it uses
         if (T.G > 0 && T.dampBy === 'air') rows.push(['Gas damping (beta)', 'Gieseler et al.\u2019s formula for a sphere of the nominal size and density. Their own measurements differ from it by 25 to 55% (see the validation page), so read the damping and Q as estimates.']);
-        else rows.push(['Damping', T.dampBy === 'vacuum' ? 'none from a gas (vacuum): only photon recoil and the laser\u2019s noise, not modelled' : 'none from a gas here: set the medium to Air for a pressure']);
+        if (!(T.G > 0)) rows.push(['Damping', T.dampBy === 'vacuum' ? 'none from a gas (vacuum): only photon recoil and the laser\u2019s noise, not modelled' : 'none from a gas here: set the medium to Air for a pressure']);
       }
       if (sph) rows.push(['Scattering', pw(T.Psc) + ' scattered; radiation pressure ' + (+(T.Fscat * 1e15).toPrecision(3)) + ' fN from one beam of this intensity']);
       else {

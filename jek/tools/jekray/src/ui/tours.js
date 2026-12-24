@@ -12,7 +12,7 @@ import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, syncPhases } from
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy,
-  scanBench, metricRaw, metricRead, metricText, metricsOf, monteCarloGen, plotGone, optimiseGen, optimiseSaid, runStudy, scanGen, scanPeaks,
+  scanBench, metricBare, metricRaw, metricRead, metricText, metricsOf, monteCarloGen, plotGone, optimiseGen, optimiseSaid, runStudy, scanGen, scanPeaks,
   scanValue, sensitivityGen, studyJob
 } from './optimise.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
@@ -307,7 +307,7 @@ export async function openDemo(name, undoable) {
 function fillTargets(sel) {
   const was = sel.value;
   sel.replaceChildren();
-  for (const el of measurable()) sel.append(h('option', { value: el.id }, el.name + ' (' + typeLabel(el).toLowerCase() + ')'));
+  for (const el of measurable()) sel.append(h('option', { value: el.id }, el.name + (el.name.toLowerCase().includes(typeLabel(el).toLowerCase()) ? '' : ' (' + typeLabel(el).toLowerCase() + ')')));      // (its kind, where its name does not say it)
   // (an empty list says why)
   if (!sel.options.length) sel.append(h('option', { value: '', disabled: '', selected: '' }, 'none: no screen or detector'));
   sel.title = sel.options[0].value ? '' : NOTHING_READS;
@@ -554,7 +554,7 @@ export function wireTours() {
       sens.replaceChildren();
       hist.style.display = 'block';
       drawHistogram(hist, samples, key);
-      result.textContent = n + ' trials of ' + (S.metric || metricName(key)).toLowerCase() + '. Nominal ' + metricText(key, nominal) +
+      result.textContent = n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + metricText(key, nominal) +
         '; mean ' + metricText(key, mean) + ', sigma ' + metricText(key, sd) +
         '; median ' + metricText(key, pick(0.5)) + ', 90% within ' + metricText(key, pick(0.9)) +
         ', worst ' + metricText(key, samples[n - 1]) + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
@@ -746,7 +746,20 @@ export function wireTours() {
       if (sweepsPref('scanFam')) famBox.dataset.fam = sweepsPref('scanFam');
       fillMetrics(targetSel, metricSel, famBox);
       const key = sweepsPref('scanMetric'); if ([...metricSel.options].some(o => o.value === key)) metricSel.value = key;
+      fitWords();
     };
+    // a choice too long for its box's line on two (a closed box cuts what does not fit): asked again as it changes, and as
+    // the box does
+    const lists = [varSel, targetSel, famBox, metricSel], pen = document.createElement('canvas').getContext('2d');
+    const fitWords = () => {
+      for (const s of lists) {
+        const o = s.selectedOptions[0]; if (!s.clientWidth || !o) continue;
+        const cs = getComputedStyle(s); pen.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+        s.classList.toggle('rt-two', pen.measureText(o.textContent).width > s.clientWidth - 30);      // (30: its arrow and padding)
+      }
+    };
+    for (const s of lists) s.addEventListener('change', fitWords);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fitWords)).observe(varSel.closest('.rt-rows'));
     metricSel.addEventListener('change', () => { sweepsPref('scanFam', famBox.dataset.fam); sweepsPref('scanMetric', metricSel.value); });
     targetSel.addEventListener('change', measure);
     // its steps, 2 to 1001, kept in the browser: the box shows the count used
@@ -792,12 +805,12 @@ export function wireTours() {
       if (!good.length || !getEl(S.id)) { setBox.replaceChildren(); setBox.hidden = true; return; }
       const best = bestOf(S.key, good), word = { min: 'smallest', max: 'largest' };
       setBox.replaceChildren(...best.map(({ g, abs, q }) => h('button', { class: 'rt-btn', type: 'button',
-        title: 'Where ' + S.metric.toLowerCase() + ' on ' + S.target + ' was ' + (g === 'min' && abs ? 'nearest 0' : word[g]) + ' (' + metricText(S.key, q.raw) + '). One Undo step',
+        title: 'Set ' + S.setting + ' to ' + scanValue(q.v, S.points) + (S.unit ? ' ' + S.unit : '') + ', where ' + metricBare(S.key, S.metric).toLowerCase() + ' on ' + S.target + ' was ' + (g === 'min' && abs ? 'nearest 0' : word[g]) + ' (' + metricText(S.key, q.raw) + '). One Undo step',
         onclick: () => {
           const el = getEl(S.id);
           if (!el || !el.sweeps || !el.sweeps[S.path]) { toast('That setting is no longer swept.', true); return; }
           pauseAll(); checkpoint(); setParam(el, S.path, q.v); changed(true);
-        } }, 'Set ' + S.setting + ' to ' + scanValue(q.v, S.points) + (best.length > 1 ? ' (' + word[g] + ')' : ''))));
+        } }, 'Set to ' + scanValue(q.v, S.points) + (best.length > 1 ? ' (' + word[g] + ')' : ''))));
       setBox.hidden = false;
     };
     // the last scan, its plot and what it says: as it ends, and again when the dock is next opened
@@ -809,7 +822,7 @@ export function wireTours() {
       shown = S; shownAt = now; shownOld = behind(S);
       // (a scan stopped early has not seen the whole range, and one of another bench not this one: no best place to go to)
       if (cut || S.moved || shownOld) { setBox.replaceChildren(); setBox.hidden = true; } else if (fresh || setBox.hidden) offerSets(S, good);
-      if (pts.length) { cv.style.display = 'block'; drawScan(cv, pts, key, now, { name: 'scan', x: S.setting, unit: S.unit, range, measure: S.metric }); } else plotGone(cv);
+      if (pts.length) { cv.style.display = 'block'; drawScan(cv, pts, key, now, { name: 'scan', x: S.setting, xShort: S.short, unit: S.unit, range, measure: S.metric }); } else plotGone(cv);
       cv.style.opacity = shownOld ? '0.55' : '';
       const old = shownOld && !S.moved ? 'Of the bench as it was before it was changed: scan again to read it as it is. ' : '';
       const did = (cut ? 'Stopped after ' + pts.length + ' of ' : '') + n + ' steps of ' + S.setting + (S.moved ? ', as the bench was changed' : cut ? ', which is back where it was' : '') + '. ';
@@ -824,7 +837,7 @@ export function wireTours() {
       if (!good.length) { result.textContent = old + (cut ? did : '') + 'Nothing read there at any step.' + no + lowSays; return; }
       const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
       const at = v => scanValue(v, pts);
-      result.textContent = old + did + S.metric + ' on ' + S.target + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
+      result.textContent = old + did + metricBare(key, S.metric) + ' on ' + S.target + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
         metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' + readSaid(S) + (S.peaks ? ' ' + S.peaks : '') + no + lowSays + leftSays +
         (now === null ? '' : Math.min(...range) <= now && now <= Math.max(...range) ? ' The dashed line is where it is set now.' : ' It is set at ' + at(now) + ' now, off this plot.');
     };
@@ -854,10 +867,10 @@ export function wireTours() {
         runBtn.disabled = false;
         changed(false);
         if (studiesOf() !== own) { clearScan(); result.textContent = 'Stopped, as another bench was opened.'; return; }
-        keepStudy('scan', { id, part: el.name, path, setting: name, unit, of, range, target: target.name, targetId: target.id, key, read, metric: metricName(key, target) || key, start, n, moved, peaks: ends ? scanPeaks(ends, n, range, unit) : '', points: pts.map(q => ({ ...q })) });
+        keepStudy('scan', { id, part: el.name, path, setting: name, short: settingName(el, path), unit, of, range, target: target.name, targetId: target.id, key, read, metric: metricName(key, target) || key, start, n, moved, peaks: ends ? scanPeaks(ends, n, range, unit) : '', points: pts.map(q => ({ ...q })) });
         showScan();
         // (drawn after each slice with the points so far, over the whole range, so its shape shows early)
-      }, { tab: 'scan', slice: q => { had = q.pts; if (had.length === drawn) return; drawn = had.length; cv.style.display = 'block'; drawScan(cv, had.slice(), key, start, { name: 'scan', x: name, unit, range, measure: metricName(key, target) }); } });
+      }, { tab: 'scan', slice: q => { had = q.pts; if (had.length === drawn) return; drawn = had.length; cv.style.display = 'block'; drawScan(cv, had.slice(), key, start, { name: 'scan', x: name, xShort: settingName(el, path), unit, range, measure: metricName(key, target) }); } });
     });
   }
 

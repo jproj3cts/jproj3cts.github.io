@@ -4064,7 +4064,7 @@ const TESTS = [
       const at = f => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new W.PointerEvent('pointermove', { clientX: r.left + A.l + f * A.w, clientY: r.top + A.t + A.h / 2, bubbles: true })); return read.textContent; };
       const a = at(0.27), b = at(0.73), end = at(1.2);
       const pts = J.scan('Lens', 'x', 'Screen', 'rms', 5), um = t => parseFloat((/RMS spot ([\d.]+) \u00b5m/.exec(t) || [])[1]);
-      const reads = [[a, '1.1', 1], [b, '1.3', 3], [end, '1.4', 4]].every(([t, v, i]) => t.startsWith('Lens: x ' + v + ' ') && Math.abs(um(t) / (1000 * pts[i].raw) - 1) < 1e-3) && a !== b;
+      const reads = [[a, '1.1', 1], [b, '1.3', 3], [end, '1.4', 4]].every(([t, v, i]) => t.startsWith('x ' + v + ' ') && Math.abs(um(t) / (1000 * pts[i].raw) - 1) < 1e-3) && a !== b;
       cv.dispatchEvent(new W.PointerEvent('pointerleave', {}));
       const gone = !read.textContent.trim();
       d.getElementById('sweepsClose').click();
@@ -4774,6 +4774,37 @@ const TESTS = [
     },
   },
   {
+    name: 'The Scan tab at a laptop\u2019s size: every row clear of its buttons, no choice cut short, its buttons inside their column, a power in the unit that suits it',
+    why: 'a window of 1357 by 676 with both side panels open: the Steps row and half the Metric row were under the buttons, \u201cPower of 1064 nm laser, 100 mW\u201d ended at \u201c1064 n\u201d, the button \u201cSet 1064 nm laser, 100 mW: Power to 100\u201d ran off its column, 80229 nW was read out so, and the plot was 112 px high (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, W, wait, until }) => {
+      const $ = i => D.getElementById(i), R = e => e.getBoundingClientRect(), bad = [], KEY = 'jek-sweeps-dock', was = W.localStorage.getItem(KEY);
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [
+        { type: 'source', id: 'S', name: '1064 nm laser, 100 mW', x: 0, y: 0, angle: 0, wavelength: 1064, power: 0.05, width: 2, gauss: true, w0: 1, sweeps: { power: { min: 0.02, max: 0.08, freq: 0.5, phase: 0, wave: 'triangle' } } },
+        { type: 'screen', id: 'T', name: 'Screen past the sample', x: 100, y: 0, angle: 180, length: 25 }] });
+      J.select('Screen past the sample'); await wait(300); $('btnScan').click(); await wait(300);
+      const set = (i, v) => { $(i).value = v; $(i).dispatchEvent(new W.Event('change', { bubbles: true })); };
+      const fits = when => {
+        const pane = D.querySelector('[data-swpane="scan"]'), col = R(pane.firstElementChild), acts = R(pane.querySelector('.rt-actions')), pen = D.createElement('canvas').getContext('2d');
+        for (const r of pane.querySelectorAll('.rt-rows > .rt-f')) if (R(r).bottom > acts.top + 0.5) bad.push(when + ': ' + r.textContent.slice(0, 12) + ' under the buttons');
+        for (const b of pane.querySelectorAll('.rt-actions button')) if (R(b).right > col.right + 0.5 || b.scrollWidth > b.clientWidth + 1) bad.push(when + ': ' + b.textContent + ' off its column');
+        for (const q of pane.querySelectorAll('select')) { const cs = W.getComputedStyle(q); pen.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; const lines = q.clientHeight > 34 ? 2 : 1, room = q.clientWidth - 24;
+          if (pen.measureText(q.selectedOptions[0].textContent).width > lines * room) bad.push(when + ': ' + q.selectedOptions[0].textContent + ' cut'); }
+      };
+      set('scanFam', 'rays'); set('scanMetric', 'mw'); set('scanN', '9'); $('scanRun').click();
+      await until(() => $('scanSet').querySelector('button')); await wait(300);
+      const said = $('scanResult').textContent, plot = R($('scanPlot')).height;
+      fits('a power');
+      if (!/Power received on .* from 20 \u00b5W \(at 0\.02\) to 80 \u00b5W \(at 0\.08\)/.test(said)) bad.push(said);
+      if (!(plot >= 125)) bad.push('the plot ' + plot + ' px high');
+      // (a measure with two best places, so two buttons)
+      set('scanMetric', 'dir'); $('scanRun').click(); await until(() => $('scanSet').querySelectorAll('button').length === 2); await wait(300); fits('two buttons');
+      if (was === null) W.localStorage.removeItem(KEY); else W.localStorage.setItem(KEY, was);      // (the metric chosen here is not the next test's)
+      if (bad.length) throw new Error(bad.join('; '));
+      return 1;
+    }, { width: 1357, height: 676 }),
+  },
+  {
     name: 'After a scan, a button sets the setting where the reading was best (smallest for a spot, both ends for a reading matched first), as one Undo step',
     why: 'the scan found the best place but left the setting where it was, to be typed in by hand. For the RMS spot (made small) one button, at the scan\u2019s smallest; for the mean optical path (matched to a target first, made small or large) one for each end. Undo puts it back',
     want: 1, tol: 0, unit: ' (1 = as described)',
@@ -4797,7 +4828,7 @@ const TESTS = [
       const hiddenBefore = box.hidden;
       const one = await scan('rays', 'rms');
       const label = one.length === 1 ? one[0].textContent : '';
-      const named = /^Set Lens: x to /.test(label) && Math.abs(parseFloat(label.replace(/^Set Lens: x to /, '')) - best.v) < 1e-6;
+      const named = /^Set to /.test(label) && Math.abs(parseFloat(label.replace(/^Set to /, '')) - best.v) < 1e-6;
       if (one[0]) one[0].click();
       await wait(30);
       const moved = Math.abs(J.getParam('Lens', 'x') - best.v) < 1e-9 && best.v !== 0;
@@ -7109,6 +7140,25 @@ const TESTS = [
       await fresh(); const xs = () => all.map(n => J.byName(n).x), x0 = xs(), kept = press('A', 50), moved = xs().map((x, i) => x - x0[i]);
       const got = { one, group, out, kept, moved };
       if (!(one === 'B' && group === 'C D' && out === 'B C D' && kept.split(' ').sort().join(' ') === 'A B C D' && moved.every(d => Math.abs(d - moved[0]) < 1e-6 && d > 5))) throw new Error(JSON.stringify(got).replace(/"/g, ''));
+      return 1;
+    },
+  },
+  {
+    name: 'A drag begun on a chosen part takes the choice, though a part not chosen lies over it there; a click there chooses that other one',
+    why: 'a lens chosen with a mirror beside it, and a second lens, listed before it, standing in the same place. A drag from there moved the second lens alone and lost the choice. Now the chosen two move and stay chosen; a press let go without a drag chooses the other lens; with Shift it joins the choice; with the one lens alone chosen, a drag moves that (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const cv = rigDoc().getElementById('bench'), W = rigWin(), names = ['Over', 'Mine', 'Mate'], L = (name, x) => ({ type: 'lens', id: name, name, x, y: 0, angle: 0, diameter: 25 });
+      const go = async (chosen, dx, o = {}) => {
+        J.load(bench('over', [L('Over', 0), L('Mine', 0.5), { type: 'mirror', id: 'Mate', name: 'Mate', x: 40, y: 0, angle: 90, length: 10 }])); J.selectMany(chosen); for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); J.setView({ cx: 0, cy: 0, scale: 5 }); J.redraw();
+        const r = cv.getBoundingClientRect(), at = q => ({ bubbles: true, cancelable: true, view: W, clientX: r.left + r.width / 2 + q, clientY: r.top + r.height / 2, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...o }), x0 = names.map(n => J.byName(n).x);
+        cv.dispatchEvent(new W.PointerEvent('pointerdown', { ...at(0), button: 0, buttons: 1 }));
+        if (dx) for (const q of [dx / 2, dx]) cv.dispatchEvent(new W.PointerEvent('pointermove', { ...at(q), buttons: 1 }));
+        cv.dispatchEvent(new W.PointerEvent('pointerup', { ...at(dx), button: 0, buttons: 0 }));
+        return J.sel().sort().join(' ') + ' | ' + names.map((n, i) => Math.abs(J.byName(n).x - x0[i]) > 5 ? 1 : 0).join('');
+      };
+      const got = [await go(['Mine', 'Mate'], 50), await go(['Mine', 'Mate'], 0), await go(['Mine', 'Mate'], 0, { shiftKey: true }), await go(['Mine'], 50), await go(['Mine'], 0)].join('; ');
+      if (got !== 'Mate Mine | 011; Over | 000; Mate Mine Over | 000; Mine | 010; Over | 000') throw new Error(got);
       return 1;
     },
   },
@@ -11216,6 +11266,21 @@ const TESTS = [
       }
       if (bad.length || n < 4) console.log('submenus', n, bad.join('; '));
       return bad.length || n < 4 ? 0 : 1;
+    },
+  },
+  {
+    name: 'A menu opened by pointing at its name is not shut by the first click on that name, however long after; the next one shuts it',
+    why: 'File open, the pointer moved on to View, which opened, and the click a second and more later shut it: a click within the second did not. A menu opened by a click is shut by the next (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), file = D.getElementById('btnFile'), view = D.getElementById('btnView'), vm = D.getElementById('viewMenu'), got = [];
+      if (D.getElementById('fileMenu').hidden) file.click();
+      const r = view.getBoundingClientRect(); view.dispatchEvent(new W.PointerEvent('pointerenter', { clientX: r.left + 9, clientY: r.top + 9, pointerType: 'mouse' }));
+      got.push(!vm.hidden); await new Promise(q => setTimeout(q, 1300));
+      for (let i = 0; i < 4; i++) { view.click(); got.push(!vm.hidden); }
+      if (!vm.hidden) view.click();
+      if (got.join() !== 'true,true,false,true,false') throw new Error(got.join());
+      return 1;
     },
   },
   {
@@ -19451,6 +19516,21 @@ const TESTS = [
     },
   },
   {
+    name: 'A lock-in\u2019s full scale has its input\u2019s unit, volts or amps, and the row under it says what the outputs carry, at 0 too',
+    why: 'the row read Sensitivity, full scale 0, with no unit and nothing to say what 0 is (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), got = [];
+      for (const [input, sens] of [['a', 0], ['a', 0.001], ['i6', 0]]) {
+        J.load({ format: 'jekray', version: 1, elements: [{ id: 'k', type: 'elec', kind: 'lockin', name: 'K', x: 0, y: 0, input, sens }] }); J.select('K'); await new Promise(r => setTimeout(r, 100));
+        const rows = [...D.querySelectorAll('#panel .rt-pt-row')], find = t => rows.find(r => r.querySelector('.rt-pt-name')?.textContent.startsWith(t)), a = find('Sensitivity, full scale'), b = find('Outputs carry');
+        got.push([a?.querySelector('.rt-pt-unit')?.textContent, b ? b.textContent.replace('Outputs carry', '').trim() : 'no row'].join(': '));
+      }
+      if (got.join('; ') !== 'V: X and Y themselves; V: X and Y, 10 V at full scale; A: X and Y themselves') throw new Error(got.join('; '));
+      return 1;
+    },
+  },
+  {
     name: 'A scope’s second channel has a titled axis of its own beside the traces, its ticks round numbers with 0 among them',
     why: 'its three labels were written over the traces at the ends and middle of its range, whose middle read −157.5 nV, with no title (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -19565,6 +19645,21 @@ const TESTS = [
       open([{ type: 'lens', name: 'L', x: 20, y: 5 }]); await frames(); const h = await add('elec:sig'), v3 = view(), d = inside(h) && v3[2] < 7.4 && v3[2] > v1[2] * 1.5;
       if (!(a && b && c && d)) console.warn('view taken', JSON.stringify([a, b, c, d, v1, v2, v3, !!o]));
       return a && b && c && d ? 1 : 0;
+    },
+  },
+  {
+    name: 'The wheel over the overview map zooms the bench about the middle of the view',
+    why: 'the map comes up under the pointer as the bench is zoomed in, and the wheel did nothing from then on: the scale after a turn of 100 over it is e^0.15 of what it was, the middle where it was (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), mc = D.getElementById('minimap');
+      J.load({ format: 'jekray', version: 1, view: { cx: 7, cy: 3, scale: 6 }, elements: [{ type: 'screen', id: 'A', name: 'A', x: 0, y: 0, angle: 0 }, { type: 'screen', id: 'B', name: 'B', x: 900, y: 0, angle: 180 }] });
+      for (let i = 0; i < 4; i++) await new Promise(r => W.requestAnimationFrame(r));
+      if (mc.hidden) throw new Error('no map');
+      const r = mc.getBoundingClientRect(), e = new W.WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + 20 });
+      mc.dispatchEvent(e); const v = J.serialize().view;
+      if (!(Math.abs(v.scale / 6 / Math.exp(0.15) - 1) < 1e-3 && Math.abs(v.cx - 7) < 1e-6 && Math.abs(v.cy - 3) < 1e-6 && e.defaultPrevented)) throw new Error(JSON.stringify(v));
+      return 1;
     },
   },
   {
@@ -19754,6 +19849,35 @@ const TESTS = [
       const got = [...seen].filter(t => /beam height/.test(t)).sort(), ok = got.join('|') === '20.5 mm above beam height|70 mm below beam height';
       if (!ok) console.log('height words', [...seen].join('|'));
       return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The turning handle is taken before a part\u2019s name it lies over; a name asked for by Move its name still is',
+    why: 'a mirror picked, and another part\u2019s name drawn where its handle is: the press took the name, and that part with it. The mirror turns, the name stays; after Move its name the same press moves the name and nothing turns (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), frames = async (n = 4) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const P = W.CanvasRenderingContext2D.prototype, was = P.fillText, at = (x, y) => { const r = cv.getBoundingClientRect(); return { bubbles: true, cancelable: true, view: W, clientX: r.left + x, clientY: r.top + y }; };
+      const ev = (t, x, y, b) => cv.dispatchEvent(new W.PointerEvent(t, { ...at(x, y), pointerId: 1, pointerType: 'mouse', isPrimary: true, button: t === 'pointermove' ? -1 : 0, buttons: b }));
+      const go = async asked => {
+        let B = null;
+        J.load(bench('grip', [{ type: 'mirror', id: 'T', name: 'Turner', x: 0, y: 0, angle: 0, length: 25 }, { type: 'mirror', id: 'N', name: 'Neighbour', x: 0, y: -30, angle: 0, length: 10 }]));
+        await frames(); J.setView({ cx: 0, cy: 0, scale: 5 }); J.select('Turner'); await frames();
+        // the handle: found by the cursor, out along the way the mirror faces; then the name brought under it
+        const c = J.elScreen('Turner'); let x = 0; for (let r = 20; r < 200 && !x; r += 2) { ev('pointermove', c[0] + r, c[1], 0); if (cv.classList.contains('rotate')) x = c[0] + r + 8; }
+        if (!x) return 'no handle';
+        const place = async () => { B = null; try { P.fillText = function (t, u, v) { if (t === 'Neighbour') { const m = this.getTransform(), d = W.devicePixelRatio || 1; B = [m.e / d + u, m.f / d + v - 4]; } return was.apply(this, arguments); }; J.redraw(); await frames(); } finally { P.fillText = was; } };
+        J.set('Neighbour', { label: { dx: 0, dy: 0, s: 1 } }); await place(); if (!B) return 'no name';
+        J.set('Neighbour', { label: { dx: (x - B[0]) / 5, dy: -(c[1] - B[1]) / 5, s: 1 } }); await place();
+        if (Math.hypot(B[0] - x, B[1] - c[1]) > 4) return 'the name is not under it';
+        if (asked) { cv.dispatchEvent(new W.MouseEvent('contextmenu', { ...at(...J.elScreen('Neighbour')), button: 2 })); await frames(2); const b = [...D.querySelectorAll('#ctxMenu button')].find(q => q.textContent.startsWith('Move its name')); if (!b) return 'no menu'; b.click(); await frames(2); J.select('Turner'); await frames(2); }
+        const l0 = JSON.stringify(J.byName('Neighbour').label), y = c[1];
+        ev('pointerdown', x, y, 1); ev('pointermove', x, y - 20, 1); ev('pointermove', x, y - 50, 1); ev('pointerup', x, y - 50, 0); await frames(2);
+        return (Math.abs(J.byName('Turner').angle) > 5 ? 'turned' : 'still') + (JSON.stringify(J.byName('Neighbour').label) !== l0 ? ', name moved' : ', name kept');
+      };
+      const got = await go(false) + '; ' + await go(true);
+      if (got !== 'turned, name kept; still, name moved') throw new Error(got);
+      return 1;
     },
   },
   {
@@ -21259,7 +21383,7 @@ const TESTS = [
   },
   {
     name: 'Custom accuracy opens at its top, and says inside itself what is being worked out',
-    why: 'the page as a reader has it (workers on), 1100 × 640 px, in a frame of its own: Bench settings scrolled to its end and shut, then Custom accuracy: at its top; that scrolled to its end, shut and opened again: at its top. Its field grid put at 1024 points: while the bench’s bar says Computing, the window says the same, and it says nothing once that is done (1 when all hold)',
+    why: 'the page as a reader has it (workers on), 1100 × 640 px, in a frame of its own: Bench settings scrolled to its end and shut, then Custom accuracy: at its top; that scrolled to its end, shut and opened again: at its top. Its field, in full 2D so that it takes long enough for the bar to come up, put at 1024 points: while the bench’s bar says Computing, the window says the same, and it says nothing once that is done (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -21272,7 +21396,7 @@ const TESTS = [
         for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.settled); i++) await wait(100);
         const J = W.JEKray, $ = id => W.document.getElementById(id);
         J.load({ format: 'jekray', version: 1, light: LM.field, elements: [
-          { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 2, width: 8, rays: 11 }, bk7Lens({ id: 'L', name: 'Lens', gaps: [4] }), { type: 'screen', id: 'D', name: 'Screen', x: 90, y: 0, angle: 180, length: 12 }] });
+          { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 2, width: 8, rays: 11, popModel: '2d' }, bk7Lens({ id: 'L', name: 'Lens', gaps: [4] }), { type: 'screen', id: 'D', name: 'Screen', x: 90, y: 0, angle: 180, length: 12 }] });
         J.select(null); await J.settled(20000);
         const dlg = $('infoDialog');
         $('btnBenchSet').click(); await wait(100); dlg.scrollTop = 9999; await wait(100); const down = dlg.scrollTop; dlg.close(); await wait(200);
@@ -21509,6 +21633,27 @@ const TESTS = [
       if (!ok) console.log('bar and preview', JSON.stringify({ S0, bar, box, mm: mm.getBoundingClientRect() }));
       return ok ? 1 : 0;
     }, { width: 1366, height: 676 }),
+  },
+  {
+    name: 'The Trap tab gives a sphere\u2019s damping once, whatever it is in, and the trap\u2019s stiffness each way',
+    why: 'in water it had a Damping row by the water\u2019s viscosity and a second one, \u201cnone from a gas here\u201d, and no stiffness anywhere. A 100 nm silica sphere at a tight focus in water, in air and in a vacuum: one Damping row, by the water, the air or none; the stiffness is the mass times (2\u03c0 f)\u00b2 with the mass and the frequencies of the rows beside it, to 2% (1 when all hold)',
+    want: 1, tol: 0, unit: '', light: 'field',
+    run: async J => {
+      const D = rigDoc(), got = [];
+      for (const [med, by] of [['water', /viscosity/], ['air', /by the air/], ['vacuum', /^none from a gas \(vacuum\)/]]) {
+        J.load({ format: 'jekray', version: 1, elements: [
+          { type: 'source', id: 'S', name: 'Laser', x: -25, y: 0, angle: 0, wavelength: 1064, power: 200, rays: 7, width: 8, gauss: true, w0: 1.5, popN: 128 },
+          { type: 'mask', id: 'L', name: 'Lens', x: -2, y: 0, angle: 0, length: 5.333, amp: '1', delay: '-(sqrt(r^2+4)-2)/lambda' },
+          { type: 'particle', id: 'P', name: 'Particle', x: 0, y: 0, angle: 90, trapMat: 'Fused silica', trapR: 100, trapMed: med, trapP: 10 }] });
+        J.select('Particle', 'trap'); let rows = [];
+        for (let i = 0; i < 100; i++) { await J.settled(3000); rows = [...D.querySelectorAll('#panel .rt-readout dt')].map(t => [t.textContent, t.nextElementSibling.textContent]); if (rows.some(r => r[0] === 'Frequencies')) break; await new Promise(r => setTimeout(r, 100)); }
+        const of = n => rows.filter(r => r[0] === n).map(r => r[1]), damp = of('Damping'), m = parseFloat(/mass ([\d.e-]+) g/.exec(of('Particle')[0] || '')?.[1]) / 1e3;
+        const f = [...(of('Frequencies')[0] || '').matchAll(/([\d.]+) (k?)Hz/g)].map(q => q[1] * (q[2] ? 1e3 : 1)), k = [...(of('Stiffness')[0] || '').matchAll(/([\d.e-]+) pN\/\u00b5m/g)].map(q => +q[1]);
+        got.push(damp.length === 1 && by.test(damp[0]) && f.length === 3 && k.length === 3 && k.every((v, i) => Math.abs(v * 1e-6 / (m * (2 * Math.PI * f[i]) ** 2) - 1) < 0.02) ? 'ok' : JSON.stringify([med, damp, m, f, k]));
+      }
+      if (got.join() !== 'ok,ok,ok') throw new Error(got.join('; '));
+      return 1;
+    },
   },
   {
     name: 'The Trap tab says how far its trap has got, with a bar, and in a sweep that every step’s is being worked out, before it plays too',

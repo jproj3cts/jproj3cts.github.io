@@ -50,6 +50,9 @@ export const pctTxt = v => (pctNone(v) ? 0 : +v.toPrecision(4)) + '%';
 export const pctThrough = v => v > 0 && pctNone(v) ? 'under 1e-10%' : v.toPrecision(4) + '%';
 const wavesTxt = v => (+v.toPrecision(4)) + ' waves';
 const plainTxt = v => String(+v.toPrecision(5));
+/* a power of v mW in mW, \u00b5W or nW, whichever keeps its figures short; [its unit, mW per one of it] for a power of that size */
+const mwUnit = v => { const a = Math.abs(v); return a >= 1 || !(a > 0) ? ['mW', 1] : a >= 1e-3 ? ['\u00b5W', 1e-3] : ['nW', 1e-6]; };
+const mwTxt = v => { const [u, k] = mwUnit(v); return plainTxt(v / k) + ' ' + u; };
 
 export function refNm() {
   const s0 = project.elements.find(e => e.type === 'source');
@@ -64,7 +67,7 @@ export const METRICS = [
   { key: 'dir', fam: 'rays', on: 'screen', label: 'Beam direction on the bench (°)', fmt: v => (+v).toFixed(3) + '\u00b0', goals: ['match', 'min', 'max'], get: st => st.dirDeg },
   { key: 'tilt', fam: 'rays', on: 'screen', label: 'Arrival angle off the normal (°)', fmt: v => (+v).toFixed(3) + '\u00b0', goals: ['match', 'min', 'max'], get: st => st.tiltDeg, absolute: true },
   { key: 'power', fam: 'rays', on: 'screen', label: 'Power received (% of its sources)', fmt: pctTxt, goals: ['max', 'match', 'min'], get: st => st.powerPct },
-  { key: 'mw', fam: 'rays', on: 'screen', label: 'Power received (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'], get: st => st.mw },
+  { key: 'mw', fam: 'rays', on: 'screen', label: 'Power received (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'], get: st => st.mw },
   { key: 'wfRMS', fam: 'rays', on: 'screen', label: 'Wavefront RMS', fmt: wavesTxt, goals: ['min', 'match'], get: st => st.wfRMS === null ? null : st.wfRMS / (st.nm * 1e-6) },
   { key: 'wfPV', fam: 'rays', on: 'screen', label: 'Wavefront P\u2013V', fmt: wavesTxt, goals: ['min', 'match'], get: st => st.wfPV === null ? null : st.wfPV / (st.nm * 1e-6) },
   { key: 'colour', fam: 'rays', on: 'screen', label: 'Colour spread', fmt: fmtLen, goals: ['min', 'match'], get: st => {
@@ -107,22 +110,22 @@ export const METRICS = [
   { key: 'fvis', fam: 'field', on: 'screen', label: 'Fringe visibility', fmt: pctTxt, goals: ['max', 'min', 'match'],
     getEl: el => { const D = diffraction(el); return D && D.visibility !== null ? 100 * D.visibility : null; } },
   // a mirror of a laser's cavity: its steady state's own figures (engines/cavity.js laserState), 0 below threshold
-  { key: 'lasout', fam: 'laser', on: 'screen', has: el => !!laserAt(el), label: 'Laser output through it (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+  { key: 'lasout', fam: 'laser', on: 'screen', has: el => !!laserAt(el), label: 'Laser output through it (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
     getEl: el => { const L = laserAt(el); return L ? 1000 * L.out : null; } },
-  { key: 'lascirc', fam: 'laser', on: 'screen', has: el => !!laserAt(el), label: 'Laser power circulating (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+  { key: 'lascirc', fam: 'laser', on: 'screen', has: el => !!laserAt(el), label: 'Laser power circulating (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
     getEl: el => { const L = laserAt(el); return L ? 1000 * L.circ : null; } },
   { key: 'blocked', fam: 'rays', on: 'stop', label: 'Power stopped', fmt: pctTxt, goals: ['min', 'max', 'match'],
     getEl: el => blockedPct(el) },
   { key: 'efl', fam: 'paraxial', on: 'lens', label: 'EFL', fmt: fmtLen, goals: ['match', 'min', 'max'], getEl: el => paraxial(el, partNm(el)).efl },
   { key: 'couple', fam: 'device', on: 'fibre', label: 'Coupling efficiency', fmt: pctTxt, goals: ['max', 'match', 'min'],
     getEl: el => { const r = fibreCoupling(el); return r ? 100 * r.eff : null; } },
-  { key: 'fibremw', fam: 'device', on: 'fibre', label: 'Power into the fibre (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+  { key: 'fibremw', fam: 'device', on: 'fibre', label: 'Power into the fibre (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
     getEl: el => { const r = fibreCoupling(el); return r ? r.mw : null; } },
-  { key: 'dmw', fam: 'device', on: 'detector', label: 'Optical power on the diode (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+  { key: 'dmw', fam: 'device', on: 'detector', label: 'Optical power on the diode (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
     getEl: el => notRead(el) ? null : detectorReading(el).mw },
   { key: 'dvolt', fam: 'device', on: 'detector', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'],
     getEl: el => notRead(el) ? null : detectorReading(el).V },
-  { key: 'cmw', fam: 'device', on: 'ccd', label: 'Light on the pixels (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => notRead(el) ? null : ccdRead(el).mW },
+  { key: 'cmw', fam: 'device', on: 'ccd', label: 'Light on the pixels (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'], getEl: el => notRead(el) ? null : ccdRead(el).mW },
   { key: 'cmax', fam: 'device', on: 'ccd', label: 'Highest count', fmt: plainTxt, goals: ['match', 'max', 'min'], getEl: el => notRead(el) ? null : ccdRead(el).max },
   { key: 'cwell', fam: 'device', on: 'ccd', label: 'Brightest pixel, share of the full well', fmt: pctTxt, goals: ['match', 'max', 'min'], getEl: el => notRead(el) ? null : 100 * ccdRead(el).fillOfWell },
   { key: 'csnr', fam: 'device', on: 'ccd', label: 'Signal to noise at the brightest pixel', fmt: plainTxt, goals: ['max', 'match'], getEl: el => notRead(el) ? null : ccdRead(el).snr },
@@ -132,19 +135,19 @@ export const METRICS = [
   // figures above are with the drives at rest (metricRead says so)
   { key: 'lvolt', fam: 'servo', on: 'detector', label: 'Output voltage, the loop closed (V)', fmt: plainTxt, goals: ['max', 'match', 'min'],
     getEl: el => { const L = loopReading(el); return L && !L.pending && !el.diode ? L.V : null; } },
-  { key: 'lmw', fam: 'servo', on: 'detector', label: 'Optical power, the loop closed (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+  { key: 'lmw', fam: 'servo', on: 'detector', label: 'Optical power, the loop closed (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
     getEl: el => { const L = loopReading(el); return L && !L.pending ? L.mw : null; } },
   { key: 'sout', fam: 'servo', on: 'servo', label: 'Output, where the loop ends (V)', fmt: plainTxt, goals: ['match', 'max', 'min'],
     getEl: el => { const L = loopOf(el); return L && !L.old && !L.refused ? L.u : null; } },
   { key: 'serr', fam: 'servo', on: 'servo', label: 'Error, where the loop ends (V)', fmt: plainTxt, goals: ['match', 'min', 'max'], absolute: true,
     getEl: el => { const L = loopOf(el); return L && !L.old && !L.refused ? L.e : null; } },
-  { key: 'psca', fam: 'field', on: 'particle', label: 'Scattered power (nW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+  { key: 'psca', fam: 'field', on: 'particle', label: 'Scattered power (nW)', fmt: v => mwTxt(v * 1e-6), per: 1e-6, goals: ['max', 'match', 'min'],
     getEl: el => { const S = scatterStudied(el); return S ? S.Psca * 1e9 : null; } },
-  { key: 'pcol', fam: 'field', on: 'particle', label: 'Scattered power collected (nW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+  { key: 'pcol', fam: 'field', on: 'particle', label: 'Scattered power collected (nW)', fmt: v => mwTxt(v * 1e-6), per: 1e-6, goals: ['max', 'match', 'min'],
     getEl: el => { const S = scatterStudied(el); return S ? S.collect.P * 1e9 : null; } },
   { key: 'pcsca', fam: 'field', on: 'particle', label: 'Scattering cross-section (nm\u00b2)', fmt: plainTxt, goals: ['max', 'match', 'min'],
     getEl: el => { const S = scatterStudied(el); return S ? S.Csca * 1e18 : null; } },
-  { key: 'nmw', fam: 'device', on: 'netpd', label: 'Optical power (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mw },
+  { key: 'nmw', fam: 'device', on: 'netpd', label: 'Optical power (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mw },
   { key: 'nma', fam: 'device', on: 'netpd', label: 'Photocurrent (mA)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mA },
   { key: 'nvolt', fam: 'device', on: 'netpd', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).V },
   { key: 'nsnr', fam: 'device', on: 'netpd', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'], getEl: el => netPdReading(el).snr },
@@ -196,11 +199,18 @@ export function metricWhy(el, m) {
 export const metricByKey = key => METRICS.find(m => m.key === key);
 /* a measure's name as this part gives it: a screen's width is one thing from rays and another from beams (widthName) */
 export const metricName = (key, el) => { const m = metricByKey(key); return !m ? '' : m.name && el ? m.name(el) : m.label; };
+/* whose light a screen's share is of (its powerPct): the sources that reach it, by name where there is one of several on
+   the bench and counted where there are more; "the light" where the bench has but one */
+function whoseLight(st) {
+  const ids = st.srcs || [], one = ids.length === 1 && getEl(ids[0]);
+  if (ids.length < 2 && project.elements.filter(e => e.type === 'source').length < 2) return 'the light';
+  return ids.length > 1 ? 'its ' + ids.length + ' sources\u2019 light' : one ? one.name + '\u2019s light' : 'its source\u2019s light';
+}
 /* the one line under a part's name in its panel: what it reads now, in a few words (ui/panel.js, through hooks:
    the same measures the optimiser takes, so the line and the readouts agree); '' for a part that reads nothing */
 export function partHeadline(el) {
   if (!el) return '';
-  const v = k => metricRaw(el, k), t = (k, x) => metricText(k, x);
+  const v = k => metricRaw(el, k), t = (k, x) => (x !== null && isFinite(x) && metricByKey(k).per ? plainTxt(x) : metricText(k, x));      // (a power in mW, as the Readout has it)
   // (what a crossed polariser's rounding lets by is nothing)
   // nothing read, and why if the bench or the part's own turn says it (engines/dark.js)
   const reads = { screen: ['power', x => x > 1e-12], detector: ['dmw', x => x > 1e-20], ccd: ['cmw', x => x > 1e-20], fibre: ['couple', x => x !== null] }[el.type];
@@ -216,7 +226,7 @@ export function partHeadline(el) {
   if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' mW on it' + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (loop ? ', the servo\u2019s drives at rest' : ''); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + ' \u00b7 ' + t('cmw', w) + ' mW on its pixels'; }
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
-    const says = t('rms', r) + ' RMS' + (p !== null ? ' \u00b7 ' + t('power', p) + ' of the light' : '');
+    const says = t('rms', r) + ' RMS' + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) : '');
     // (in the diffracted field these are the beams' figures, not the field's, which the Diffraction tab has: said first)
     if (lightMode() !== 'field') return 'Spot ' + says;
     const from = screenReadFrom(screenStats(el)).join(' and ');
@@ -244,6 +254,8 @@ export function metricRaw(el, key) {
   const v = m.get(st);
   return (v === null || v === undefined || !isFinite(v)) ? null : v;
 }
+/* a measure's name for beside its reading, which has the unit where it is a power: "Scattered power", not "(nW)" */
+export const metricBare = (key, name) => (metricByKey(key) || {}).per ? name.replace(/ \([mn]W\)$/, '') : name;
 export function metricText(key, v) {
   const m = metricByKey(key);
   if (v === null || v === undefined || !isFinite(v)) return 'n/a';
@@ -538,8 +550,10 @@ export function drawConvergence(cv, hist) {
 }
 
 /* The axis a metric's values go on: lengths get the length units, the rest their own format */
-function metricAxis(key, title) {
+function metricAxis(key, title, top) {
   const m = METRICS.find(q => q.key === key);
+  // (a power: one unit for the whole axis, by its largest, top, and in its title where it has one)
+  if (m && m.per) { const [u, k] = mwUnit(top * m.per); return { kind: 'plain', title: title && metricBare(key, title) + ' (' + u + ')', fmt: v => plainTxt(v * m.per / k) + (title ? '' : ' ' + u) }; }
   return m && m.fmt === fmtLen ? { kind: 'len', title } : { kind: 'plain', title, fmt: v => metricText(key, v) };
 }
 /* The coarse scan, drawn so a comb or a plateau is obvious at a glance */
@@ -596,7 +610,7 @@ export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
   let y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (y1 - y0 < 1e-12) { y0 -= 1; y1 += 1; }
   const m = METRICS.find(q => q.key === key);
-  const sx = { kind: 'plain', title: xName }, sy = metricAxis(key, opts.measure || (m ? m.label : ''));
+  const sx = { kind: 'plain', title: xName }, sy = metricAxis(key, opts.measure || (m ? m.label : ''), Math.max(Math.abs(y0), Math.abs(y1)));
   const A = plotArea(c, w, hgt, [y0, y1], sy, { top: 20 });
   const X = v => A.l + ((v - v0) / (v1 - v0 || 1)) * A.w;
   const Y = y => A.t + A.h - ((y - y0) / (y1 - y0)) * A.h;
@@ -620,7 +634,7 @@ export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
     if (px === null) { drawScan(cv, scan, key, best, opts); return ''; }
     const v = v0 + (px - A.l) / A.w * (v1 - v0), q = pts.reduce((a, b) => Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a);
     drawScan(cv, scan, key, best, opts, q);
-    return (opts.x || 'value tried') + ' ' + scanValue(q.v, scan) + (opts.unit ? (opts.unit === '\u00b0' ? '' : ' ') + opts.unit : '') + ' \u00b7 ' + sy.title + ' ' + metricText(key, q.raw);
+    return (opts.xShort || opts.x || 'value tried') + ' ' + scanValue(q.v, scan) + (opts.unit ? (opts.unit === '\u00b0' ? '' : ' ') + opts.unit : '') + ' \u00b7 ' + metricBare(key, opts.measure || (m ? m.label : '')) + ' ' + metricText(key, q.raw);
   };
 }
 
@@ -795,7 +809,7 @@ export function drawHistogram(cv, samples, key) {
   for (const v of samples) bins[clamp(Math.floor((v - lo) / (hi - lo) * nb), 0, nb - 1)]++;
   plotCsv(cv, 'tolerance trials', ['from', 'to', 'trials'], () => bins.map((b, i) => [lo + (hi - lo) * i / nb, lo + (hi - lo) * (i + 1) / nb, b]));
   const peak = Math.max(...bins);
-  const sx = metricAxis(key, ''), sy = { kind: 'plain', title: 'trials', fmt: v => Number.isInteger(v) ? String(v) : '' };
+  const sx = metricAxis(key, '', Math.max(Math.abs(lo), Math.abs(hi))), sy = { kind: 'plain', title: 'trials', fmt: v => Number.isInteger(v) ? String(v) : '' };
   const A = plotArea(c, w, hgt, [0, peak], sy, { top: 20 });
   const bw = A.w / nb;
   c.fillStyle = getCss('--jek-cyan');

@@ -33,7 +33,7 @@ import { autosaveNow, scheduleSave } from '../io/autosave.js';
 import { benchToSave, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
 import { deg, num } from '../core/maths.js';
-import { clamp } from '../../../shared/core/limits.js';
+import { ZOOM_MAX, clamp } from '../../../shared/core/limits.js';
 import { EMBED, LOCKED, TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* ==========================================================================
@@ -454,6 +454,12 @@ export function panView(dx, dy) {
   requestRender();
 }
 
+/* the wheel turned by dy: the bench zoomed about the point px, py of the page's view, which stays where it is */
+export function wheelZoom(dy, px, py) {
+  const v = V(), bx = wx(px), by = wy(py), s = Math.min(ZOOM_MAX, Math.max(0.05, v.scale * Math.exp(-dy * 0.0015)));
+  v.scale = s; v.cx = bx - (px - W / 2) / s; v.cy = by + (py - H / 2) / s;
+  scheduleSave(); requestRender();
+}
 function zoomTo(els) {
   if (!els.length) return;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -900,6 +906,8 @@ export function wireActions() {
     mc.addEventListener('pointermove', e => { if (on) go(e); });
     const end = () => { if (on) { on = false; scheduleSave(); } };
     mc.addEventListener('pointerup', end); mc.addEventListener('pointercancel', end);
+    // the wheel over it zooms the bench, about the middle of the view: it comes up under the pointer as the bench is zoomed
+    mc.addEventListener('wheel', e => { e.preventDefault(); wheelZoom(e.deltaY, W / 2, H / 2); }, { passive: false });
   }
 
   document.getElementById('measureBar').addEventListener('click', e => {

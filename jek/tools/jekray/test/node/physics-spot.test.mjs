@@ -111,6 +111,24 @@ test('a system\'s focal length has the closed form\'s sign: a relay, a folded on
   assert.equal(sys({ type: 'stop', id: 'I', name: 'I', x: 30, y: 0, angle: 0, aperture: 5, outer: 25.4 }), null, 'nor behind a stop');
 });
 
+test('past a splitter the figures say which arm they are of; a housed detector at an arm\'s end does not take them away', async () => {
+  const { benchReadout } = await import('../../src/ui/readouts.js');
+  const S = laser({ x: 0, width: 1, w0: 1, pattern: 'line', rays: 3 }), f = { x: 100, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [4], materials: [{ glass: 'N-BK7' }] };
+  const L = { type: 'lens', id: 'L', name: 'L', ...f }, cube = (reflect, o) => ({ type: 'cube', id: 'B', name: 'Beam splitter 1', x: 130, y: 0, angle: 0, size: 12.7, reflect, ...o });
+  const read = (...els) => { const { T } = open('rays', [S, ...els]), rows = new Map(benchReadout()[0].map(r => [r[0].split(',')[0], r[1]])); return { s: T.systems[E.ST.project.tab], efl: rows.get('System focal length'), bfd: rows.get('Back focal distance') }; };
+  const alone = read(L), half = read(L, cube(50)), less = read(L, cube(30));
+  assert.match(alone.efl, /mm$/);
+  // (no arm named without a splitter; the reflected one of two alike, else the stronger; the focal length is the lens's in either)
+  for (const [r, way] of [[half, 'reflects'], [less, 'passes']]) { near(r.s.efl, alone.s.efl, 1e-9, way); for (const k of ['efl', 'bfd']) assert.match(r[k], new RegExp('mm, by the arm Beam splitter 1 ' + way + '$')); }
+  assert.match(read(L, cube(50), { type: 'mirror', id: 'M', name: 'Half mirror', x: 130, y: 60, angle: -135, length: 25.4, reflect: 50 }).efl, /by the arm Beam splitter 1 reflects and Half mirror reflects$/);
+  // SP-175: with an amplified photodetector at the end of the arm there were no figures at all: the first-order rays, through
+  // its face, stopped at the housing behind it
+  const D = { type: 'detector', id: 'D', name: 'D', x: 180, y: 0, angle: 180, length: 3.6 }, bare = read(L, { ...D, diode: true }), boxed = read(L, D);
+  assert.ok(boxed.s, 'figures with a housed detector'); near(boxed.s.efl, alone.s.efl, 1e-12); near(boxed.s.bfd, bare.s.bfd, 1e-12);
+  // off its face the housing does stop the axis, and the row names the detector
+  const off = read(L, { ...D, y: 8 }); assert.equal(off.s, null); assert.equal(off.efl, 'none: D stops the light along the source\u2019s axis');
+});
+
 const firstOf = (S, ...els) => { const { T } = open('rays', [S, ...els]); return T.systems[E.ST.project.tab]; };
 test('off a lens\'s middle the back focal distance is where the light round the beam\'s middle ray meets it, the same either side', () => {
   // SP-32: 44.607 and 44.577 mm at +8 and -8 mm. The place, in the plane of the bench, is Coddington's: at each face

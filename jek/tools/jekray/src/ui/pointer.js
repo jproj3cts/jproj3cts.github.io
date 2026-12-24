@@ -26,7 +26,7 @@ import { PART_UI } from './parts/registry.js';
 import { renderPanel, syncPanel } from './panel.js';
 import {
   fitView, changed, duplicateSel, hideCtxMenu, measureDown, measureDraft, measureMode, measureMove, measureUp,
-  moveEls, panView, removeEl, removeEls, rotateEls, setMeasure, setMeasureDraft, toast, typingIn, zoomToSelection
+  moveEls, panView, removeEl, removeEls, rotateEls, setMeasure, setMeasureDraft, toast, typingIn, wheelZoom, zoomToSelection
 } from './actions.js';
 import { saveBench } from '../io/cloud.js';
 import { checkpoint, redo, undo } from './tabs.js';
@@ -44,7 +44,8 @@ import { V3D } from './view3d.js';
    Hit testing and pointer interaction
    ========================================================================== */
 
-export function hitTest(px, py) {
+/* of (a test on a part): only among those, a box's cover aside, which is met before all */
+export function hitTest(px, py, of = null) {
   const tol = 7 / V().scale;
   const x = wx(px), y = wy(py);
   const boxHit = hooks.boxHit(x, y); if (boxHit) return boxHit;
@@ -52,7 +53,7 @@ export function hitTest(px, py) {
   const rank = e => e.type === 'draw' ? (e.layer === 'over' ? -1 : 9) : PART_UI[e.type] ? PART_UI[e.type].rank : 9;
   const at = new Map(project.elements.map((e, i) => [e, i]));
   // in the Draw palette only drawings are picked on the bench (a part by its name, for moving that)
-  const els = project.elements.filter(e => onTab(e) && !e.hide3d && !hooks.boxHidden(e) && (!partsLocked() || e.type === 'draw')).sort((a, b) => rank(a) - rank(b) || (a.type === 'draw' && b.type === 'draw' ? at.get(b) - at.get(a) : 0));
+  const els = project.elements.filter(e => onTab(e) && !e.hide3d && !hooks.boxHidden(e) && (!partsLocked() || e.type === 'draw') && (!of || of(e))).sort((a, b) => rank(a) - rank(b) || (a.type === 'draw' && b.type === 'draw' ? at.get(b) - at.get(a) : 0));
   for (const el of els) {
     const f = frame(el);
     const [lx, ly] = toLocal(f, x, y);
@@ -62,6 +63,17 @@ export function hitTest(px, py) {
   // failing that, the body it is drawn with: a screen's, a stop's or a holder's depth behind its face
   for (const el of els) if (inSolid(el, ...toLocal(frame(el), x, y))) return el;
   return null;
+}
+
+/* the turning handle under the pointer, of the part (or the box) that has one: { el, base: its base's own, on the wider
+   ring, or null }, { box }, or null */
+export function turnHandleAt(px, py) {
+  if (partsLocked()) return null;
+  const box = hooks.boxTurnAt(px, py); if (box) return { box };
+  const el = handleEl(); if (!el || !onTab(el) || el.type === 'draw' || el.locked) return null;
+  const base = baseHandlePos(el), [hx, hy] = handlePos(el);
+  if (base && Math.hypot(px - base.x, py - base.y) < 11) return { el, base };
+  return Math.hypot(px - hx, py - hy) < 11 ? { el, base: null } : null;
 }
 
 export function inPolygon(V, x, y, tol) {
@@ -244,9 +256,12 @@ function endPointer(e) {
     if (!drag.moved && menu) menu();
   }
   else if (drag.mode === 'pan' && !drag.moved && (selectedId || selFibreId)) { selectOne(null); setSelFibreId(null); renderPanel(); }
-  if (drag.mode === 'move' && !drag.started && drag.wasSel && drag.el.type === 'draw' && drawTool === 'select') setXformMode(xformMode === 'scale' ? 'rotate' : 'scale');
+  // a chosen part pressed on where another lies over it, and not dragged: that other one, or its group
+  const over = drag.mode === 'move' && !drag.started && e.type === 'pointerup' && drag.over;
+  if (over) setSelection([over, ...groupOf(over).filter(m => m !== over && (!partsLocked() || m.type === 'draw'))]);
+  else if (drag.mode === 'move' && !drag.started && drag.wasSel && drag.el.type === 'draw' && drawTool === 'select') setXformMode(xformMode === 'scale' ? 'rotate' : 'scale');
   // one of several chosen, clicked and not dragged: it, or its group, alone
-  if (drag.mode === 'move' && !drag.started && e.type === 'pointerup' && extraSel.size) {
+  if (!over && drag.mode === 'move' && !drag.started && e.type === 'pointerup' && extraSel.size) {
     const r = canvas.getBoundingClientRect(), el = drag.el, own = groupOf(el).filter(m => !partsLocked() || m.type === 'draw');
     if (Math.hypot(e.clientX - r.left - drag.px0, e.clientY - r.top - drag.py0) < 3 && !selection().every(x => own.includes(x))) setSelection([el, ...own.filter(m => m !== el)]);
   }
@@ -293,24 +308,20 @@ export function wirePointer() {
     if (panNow) { e.preventDefault(); drag = { mode: 'pan', px0: px, py0: py, cx0: V().cx, cy0: V().cy, moved: true }; canvas.classList.add('dragging'); return; }
     if (measureMode) { measureDown(px, py, e); return; }
     if (!EMBED && e.button === 0 && drawDown(px, py, e)) return;
-    const boxTurn = !partsLocked() && e.button === 0 && hooks.boxTurnAt(px,py);
-    if (boxTurn) { drag = {mode:'rotate',boxTurn:boxTurn.begin(),px0:px,py0:py,started:false}; canvas.classList.add('rotate'); return; }
-    const sel = handleEl();
-    if (sel && onTab(sel) && sel.type !== 'draw' && !partsLocked()) {
+    const turn = turnHandleAt(px, py);
+    if (turn && turn.box) { if (e.button === 0) { drag = {mode:'rotate',boxTurn:turn.box.begin(),px0:px,py0:py,started:false}; canvas.classList.add('rotate'); return; } }
+    else if (turn) {
+      const sel = turn.el, B = turn.base;
       // its base's own handle, on the wider ring: the base turned about the post, the optic still
-      const B = sel.locked ? null : baseHandlePos(sel);
-      if (B && Math.hypot(px - B.x, py - B.y) < 11) {
+      if (B) {
         drag = { mode: 'rotate', el: sel, started: false, pivot: holderPost(sel), base: true, post0: sel.held.base, a0: Math.atan2(-(py - B.cy), px - B.cx) / deg, face0: sel.held.base };
         return;
       }
-      const [hx, hy] = handlePos(sel);
-      if (Math.hypot(px - hx, py - hy) < 11 && !sel.locked) {
-        // (in a stock holder the handle turns its post in the post holder: round the post's axis, from where it was taken hold of)
-        // (and a holder's base, picked on its own, turns about the post it stands under)
-        const unit = sel.type === 'stl' && sel.stock && sel.stock.unit ? holderOf(sel) : null, pv = unit ? holderPost(unit.optic) : sel.held ? holderPost(sel) : null;
-        drag = { mode: 'rotate', el: sel, started: false, pivot: pv, unit: !!unit, post0: pv && !unit ? sel.held.post : 0, a0: pv ? Math.atan2(-(py - sy(pv.y)), px - sx(pv.x)) / deg : 0, face0: sel.angle || 0 };
-        return;
-      }
+      // (in a stock holder the handle turns its post in the post holder: round the post's axis, from where it was taken hold of)
+      // (and a holder's base, picked on its own, turns about the post it stands under)
+      const unit = sel.type === 'stl' && sel.stock && sel.stock.unit ? holderOf(sel) : null, pv = unit ? holderPost(unit.optic) : sel.held ? holderPost(sel) : null;
+      drag = { mode: 'rotate', el: sel, started: false, pivot: pv, unit: !!unit, post0: pv && !unit ? sel.held.post : 0, a0: pv ? Math.atan2(-(py - sy(pv.y)), px - sx(pv.x)) / deg : 0, face0: sel.angle || 0 };
+      return;
     }
     // the selected fibre's nodes and handles
     const SF = partsLocked() ? null : selFibre();
@@ -327,7 +338,11 @@ export function wirePointer() {
         square: F ? F.route === 'square' : squareOn(), corners: [] };          // a new link laid square in square mode; a link taken up keeps its own way
       return;
     }
-    const hit = hitTest(px, py);
+    // (a chosen part under the pointer is the one pressed on, though another lies over it: a drag moves what is chosen. That
+    // other one, drag.over, is chosen by a click without a drag)
+    const top = hitTest(px, py), chosen = x => x.id === selectedId || extraSel.has(x.id);
+    const under = top && !chosen(top) && !(e.shiftKey || e.ctrlKey || e.metaKey) ? hitTest(px, py, x => chosen(x) && !x.locked) : null;
+    const hit = under || top;
     const fh = hit || partsLocked() ? null : fibreAtPx(px, py);
     if (fh) {
       // the selected fibre's curve: pulled, it gives up a node there to drag
@@ -354,7 +369,7 @@ export function wirePointer() {
       // a curved fibre with one end moving: its bends follow in proportion, those nearest the moving end most
       const halfway = (project.fibres || []).filter(F => F.route !== 'square' && (F.path || []).length && ids.has(F.a[0]) !== ids.has(F.b[0]))
         .flatMap(F => { const n = F.path.length, fromA = ids.has(F.a[0]); return F.path.map((p, j) => [p, p.x, p.y, fromA ? 1 - (j + 1) / (n + 1) : (j + 1) / (n + 1)]); });
-      drag = { mode: 'move', wasSel, el: hit, group, ids, starts: group.map(x => [x.x, x.y]), nodes: [...fibres.flatMap(F => (F.path || []).map(n => [n, n.x, n.y])), ...halfway],
+      drag = { mode: 'move', wasSel, el: hit, over: under && under !== top ? top : null, group, ids, starts: group.map(x => [x.x, x.y]), nodes: [...fibres.flatMap(F => (F.path || []).map(n => [n, n.x, n.y])), ...halfway],
         ox: wx(px) - hit.x, oy: wy(py) - hit.y, px0: px, py0: py, started: false, x0: hit.x, y0: hit.y };
     } else if (e.pointerType === 'touch') {
       drag = { mode: 'pan', px0: px, py0: py, cx0: V().cx, cy0: V().cy, moved: false };
@@ -384,9 +399,7 @@ export function wirePointer() {
     if (!drag) {
       setHoverPort(e.pointerType === 'touch' ? null : portAt(px, py, true));
       const sel = selected();
-      let cls = !partsLocked() && hooks.boxTurnAt(px,py) ? 'rotate' : '';
-      const hs = handleEl();
-      if (hs && !hs.locked && hs.type !== 'draw' && !partsLocked()) { const [hx, hy] = handlePos(hs), B = baseHandlePos(hs); if (Math.hypot(px - hx, py - hy) < 11 || (B && Math.hypot(px - B.x, py - B.y) < 11)) cls = 'rotate'; }
+      let cls = turnHandleAt(px, py) ? 'rotate' : '';
       const sd = scaleDrawing();
       if (!cls && (hitTest(px, py) || labelAt(px, py) || (sd && scaleGrips(sd).some(q => Math.hypot(px - q.at[0], py - q.at[1]) <= 7)) || (!partsLocked() && (portAt(px, py) || (selFibre() && (fibreGrip(selFibre(), px, py) || fibreAtPx(px, py) === selFibre())))))) cls = 'over';
       canvas.classList.toggle('rotate', cls === 'rotate');
@@ -521,14 +534,7 @@ export function wirePointer() {
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
     const rect = canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left, py = e.clientY - rect.top;
-    const bx = wx(px), by = wy(py);
-    const s = Math.min(ZOOM_MAX, Math.max(0.05, V().scale * Math.exp(-e.deltaY * 0.0015)));
-    V().scale = s;
-    V().cx = bx - (px - W / 2) / s;
-    V().cy = by + (py - H / 2) / s;
-    scheduleSave();
-    requestRender();
+    wheelZoom(e.deltaY, e.clientX - rect.left, e.clientY - rect.top);
   }, { passive: false });
 
   const panKeys = new Set();

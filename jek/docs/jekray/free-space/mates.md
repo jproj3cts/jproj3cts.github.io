@@ -13,6 +13,7 @@ description: Select several parts in JEKray's 3D view and move or turn them as o
 - **Shift-click** (or Ctrl-click) a part to add it to the selection, or to take it out.
 - **Drag across empty space** to select every part whose middle is inside the box. Hold Shift to add them to what is already selected. With the trackpad controls, where a drag turns the view, hold **Alt** and drag.
 - On the 2D bench, **click** one of several selected, without dragging it, to select it alone (or its group). In 3D that click brings the rings.
+- On the 2D bench, a drag begun where a selected part and another lie one over the other moves the selected one, and all that is selected with it. A click there, without a drag, selects the other.
 - A part in a group brings its group.
 
 With several selected, the arrows and rings sit at the middle of their box. The arrows move them all together. Click the arrows (or a selected part) to get the rings: blue turns them about the vertical, green about the bench's y and orange about its x, all about that middle. Parts that can only turn on the table (the fibre, circuit and chip parts) take the blue ring only. Shift turns in 15° steps, and Alt turns ten times finer.

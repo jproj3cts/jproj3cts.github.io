@@ -13,7 +13,7 @@ import {
   W, benchLight, canvas, ctx, getCss, halfSize, pathLocal, requestRender, selFibreId, selInk, selection,
   setSelFibreId, stage, sx, sy, wx, wy
 } from './render.js';
-import { drag, hitTest, inPolygon, setDrag, snapVal } from './pointer.js';
+import { drag, hitTest, inPolygon, setDrag, snapVal, turnHandleAt } from './pointer.js';
 import { fcDepth, fcLen } from '../engines/fibre.js';
 import { elecFit } from '../engines/elec.js';
 import { helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, renderPanel, setFid, syncPanel, vs } from './panel.js';
@@ -298,7 +298,8 @@ export function drawDown(px, py, e) {
     if (g) { setDrag({ mode: 'dscale', el, g, orig: JSON.parse(JSON.stringify(el)), started: false, px0: px, py0: py }); return true; }
     const own = heldName; heldName = null;
     const lab = labelAt(px, py, own);
-    if (lab && (lab.k === 'scale' || lab.el.id === own || !hitTest(px, py))) {
+    // (the turning handle of the part picked is met before a name it lies over, unless that name was asked for)
+    if (lab && (lab.el.id === own || !turnHandleAt(px, py) && (lab.k === 'scale' || !hitTest(px, py)))) {
       // in Draw just the name is picked, not its part; elsewhere the part with it
       if (partsLocked()) { if (selectedId || extraSel.size || selFibreId) { selectOne(null); setSelFibreId(null); renderPanel(); } }
       else if (selectedId !== lab.el.id || extraSel.size) { selectOne(lab.el.id); setSelFibreId(null); renderPanel(); }

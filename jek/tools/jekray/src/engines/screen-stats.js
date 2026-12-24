@@ -274,7 +274,7 @@ function screenStatsRaw(el) {
     beam,
     perNm,
     // of the light the sources that reach this screen send out, not every source on the bench
-    powerPct: pctOfSources(W0, new Set(hits.map(t => t.sid))),
+    powerPct: pctOfSources(W0, new Set(hits.map(t => t.sid))), srcs: [...new Set(hits.map(t => t.sid))],
     centroid: m,
     rms: Math.sqrt(v2 / W0),
     full: hi - lo,
@@ -353,6 +353,7 @@ function gaussStats(el, beam) {
     perNm: g.perNm,
     // (of what the sources whose beams reach it send out, mW against mW)
     powerPct: (() => { const by = new Map(A.map(a => [a.src.id, sentMw(a)])); for (const t of LR) if (!by.has(t.sid)) by.set(t.sid, raysMw(t.sid)); const E = [...by.values()].reduce((x, y) => x + y, 0); return E > 0 ? 100 * g.power / E : 0; })(),
+    srcs: [...new Set([...A.map(a => a.src.id), ...LR.map(t => t.sid)])],
     centroid: g.centroid,
     rms: g.rms,
     full: A.length ? 4 * g.rms : g.hi - g.lo,      // (see widthName)

@@ -260,7 +260,7 @@ export async function checkDrawing(b, base, ok, shot) {
   // the figures of the two faces are of the parts as they are shown
   await q.waitForFunction(() => window.JEKcad.app.sel.length === 2 && !document.getElementById('measure').hidden, null, { timeout: 5000 }).catch(() => {}); await wait(300);
   r = await J(() => document.getElementById('measure').textContent);
-  ok('With a mate looked at, what is measured is what is shown: the two faces in one plane (CB-186)', /distance\D*0(\.0+)? mm/i.test(r), r.slice(0, 300));
+  ok('With a mate looked at, what is measured is what is shown: one face over the other, as far off as the part is drawn (a slider may stand anywhere along its line) (CB-186)', /dX0 mm/.test(r) && /dY0 mm/.test(r) && look.some(c => near(Math.abs(c[2] - 10), parseFloat((/^Parallel distance([\d.]+)/.exec(r) || [])[1]), 2e-3)), JSON.stringify([look, r.slice(0, 300)]));
   await q.click('#mateFlip'); await wait(200); const flipped = await pz(2);
   await q.click('#mateFlip'); await wait(200);
   const still = await kept() === doc0 && await J(() => window.JEKcad.app.history.length) === hist;

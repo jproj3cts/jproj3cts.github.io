@@ -99,3 +99,13 @@ test('a trace of another light model is not read as of this one (SP-305, SP-281)
   E.TRACE.setLastTraceKey(null); E.TRACE.traceScene();
   assert.match(partHeadline(by('D')), /^Spot/); assert.ok(readout('D').get('Rays hitting')); assert.ok(+readout(null).get('Rays from sources') > 0);
 });
+
+test('the field from before a part was let go of is not drawn once another light has been chosen (SP-283)', async () => {
+  const HV = await import('../../src/ui/heavy.js'), { popState } = await import('../../src/engines/beam-tree.js');
+  await open({ elements: [{ ...SRC, gauss: true, w0: 1 }, LENS, SCREEN] }, 'field');
+  const R = popState.result = {}; popState.key = 'before'; popState.of = { R, beams: [], held: true, parts: E.ST.project.elements.slice() };
+  HV.heavyLook(); assert.equal(HV.popHeld('after'), true, 'let go of, the last field stays until the new one is in');
+  E.EL.setLightMode('rays'); HV.heavyLook(); E.EL.setLightMode('field'); HV.heavyLook();
+  assert.equal(HV.popHeld('after'), false);
+  Object.assign(popState, { key: '', result: null, of: null });
+});

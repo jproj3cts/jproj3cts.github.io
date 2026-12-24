@@ -95,6 +95,9 @@ function heavySay(key, beams, srcs) {
 }
 /* ... looked at as each frame and the activity bar are drawn: up until the bench's field and those asked for with it are in */
 export function heavyLook() {
+  // (another light chosen once the drag is over: come back to the field, the outline is drawn until this place's is in, not
+  // the field of where the part stood before)
+  if (popState.of && lightMode() !== 'field' && !midDrag()) popState.of.held = false;
   if (TEST_MODE) return;
   fieldLeft();
   if (heavy.key && !heavy.cut && popState.key === heavy.key && !popState.job && !popScreenState.jobs.size) heavyHide();

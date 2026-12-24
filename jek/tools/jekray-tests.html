@@ -17173,6 +17173,40 @@ const TESTS = [
       } finally { await V.set(false); }
     },
   },
+  {
+    name: 'In 3D a turning ring\u2019s dot stays with the hand while it is dragged',
+    why: 'the blue ring of one mirror, and of two grouped, taken by its dot in the isometric view and drawn 200\u00b0 round, past the ends of the arc that faces the eye, one part in Shift\u2019s 15\u00b0 steps too: at each move the dot lies on the line from the ring\u2019s middle through the pointer; the one part\u2019s dot stopped at the arc\u2019s end or waited for its step, and the group\u2019s stood still (SP-159). Let go, seen from above, the one part\u2019s dot is an eighth of a turn on from where the part now faces (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, P = V.pointer, W = rigWin(), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); }, bad = [], rad = Math.PI / 180;
+      const bench = g => J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 40, y: 0, angle: 180, ...g }, { type: 'mirror', id: 'N', name: 'N', x: -40, y: 0, angle: 0, ...g }] });
+      // how far the dot is from the line from the ring's middle through a place on the ring, px (it is on that side of it)
+      const turn = async (what, o, view) => {
+        await V.set(true); V.view(view); J.select('M'); await frames();
+        for (let i = 0; i < 2 && V.gizmo() !== 'rotate'; i++) { const s = V.screenOf('M'); P('pointerdown', s.x, s.y); P('pointerup', s.x, s.y, { buttons: 0 }); await frames(); }
+        const k = V.handleScreen('ring'), m = V.handleMid('ring'), c = V.pointOnScreen(m), at = t => V.pointOnScreen([m[0] + 25 * Math.cos(t), m[1] + 25 * Math.sin(t), m[2]]);
+        // where round the ring its dot is now
+        let t0 = 0, best = -2; for (let t = 0; t < 360; t += 0.5) { const q = at(t * rad), l = Math.hypot(q.x - c.x, q.y - c.y) * Math.hypot(k.x - c.x, k.y - c.y), d = ((q.x - c.x) * (k.x - c.x) + (q.y - c.y) * (k.y - c.y)) / l; if (d > best) { best = d; t0 = t; } }
+        P('pointerdown', k.x, k.y, o); let worst = 0, q;
+        for (let i = 1; i <= 50; i++) {
+          q = at((t0 + 4 * i) * rad); P('pointermove', q.x, q.y, o); if (i % 5) continue; await frames(2);
+          const h = V.handleScreen('ring'), l = Math.hypot(q.x - c.x, q.y - c.y); if (!h) { bad.push(what + ': no ring'); break; }
+          const along = ((h.x - c.x) * (q.x - c.x) + (h.y - c.y) * (q.y - c.y)) / l, off = Math.abs((h.x - c.x) * (q.y - c.y) - (h.y - c.y) * (q.x - c.x)) / l; worst = Math.max(worst, along > 0 ? off : 999);
+        }
+        P('pointerup', q.x, q.y, { buttons: 0, ...o }); await frames();
+        if (worst > 2) bad.push(what + ': the dot ' + worst.toFixed(1) + ' px off the hand\u2019s line');
+      };
+      try {
+        bench({}); await turn('one', {}, 'iso'); bench({}); await turn('one, Shift', { shiftKey: true }, 'iso');
+        bench({}); await turn('one from above', {}, 'top');
+        const a = (J.byName('M').angle + 45) * rad, m = V.handleMid('ring'), h = V.handleScreen('ring'), c = V.pointOnScreen(m), e = V.pointOnScreen([m[0] + 10 * Math.cos(a), m[1] + 10 * Math.sin(a), m[2]]);
+        const d = Math.abs(Math.atan2(h.y - c.y, h.x - c.x) - Math.atan2(e.y - c.y, e.x - c.x)); if (Math.min(d, 2 * Math.PI - d) > 0.03) bad.push('at rest ' + d.toFixed(2) + ' rad off');
+        bench({ group: 'g' }); await turn('two', {}, 'iso');
+        if (bad.length) console.log('ring dot', bad.join('; '));
+        return bad.length ? 0 : 1;
+      } finally { await V.set(false); }
+    },
+  },
   { group: 'Physical optics propagation', light: 'field' },
   {
     name: 'A narrow slit\u2019s first minimum lands where \u03bbL/a says, at the default sampling',

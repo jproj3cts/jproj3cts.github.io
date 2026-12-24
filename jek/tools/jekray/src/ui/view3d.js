@@ -3667,7 +3667,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     const S = selection();
     if (!S.length || gz.mode === 'none' || !R) return '';
     const e = S[0], cam = R.camera, w = cam.getWorldDirection(new T.Vector3()), d = new T.Vector3(e.x, e.y, zOf(e)).sub(cam.position), l = d.length() || 1;
-    const dg = dragNow(), act = dg && dg.started && /^(axis|lift|rot)$/.test(dg.mode) ? dg.key : '';
+    const dg = dragNow(), act = dg && dg.started && /^(axis|lift|rot)$/.test(dg.mode) ? dg.key + (dg.mode === 'rot' ? dg.hand.toFixed(3) : '') : '';
     return Math.round(Math.log(Math.max(1e-6, d.dot(w))) * 12) + ':' + act + (gz.mode === 'rotate' ? ':' + Math.round(Math.atan2(d.y, d.x) * 18 / Math.PI) + ':' + Math.round(Math.asin(Math.max(-1, Math.min(1, d.z / l))) * 18 / Math.PI) : '');
   }
   /* how strongly each handle is drawn: all of them faint until the pointer is near one, then that one full and the rest
@@ -3740,16 +3740,20 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         const rad0 = 64 * px, mid = c, eye = cam.position.clone().sub(c).normalize();
         const ring = (n, u, v, color, ang, off, key, c = mid, rad = rad0) => {
           if (act && act !== key) return null;
-          const face = Math.abs(eye.dot(n)) > 0.9, t0 = Math.atan2(eye.dot(v), eye.dot(u)), half = face ? Math.PI : 75 * deg, N = face ? 96 : 40;
+          const face = Math.abs(eye.dot(n)) > 0.9, half = face ? Math.PI : 75 * deg, N = face ? 96 : 40, held = act && dg.mode === 'rot' ? dg.hand : null;
+          let t0 = Math.atan2(eye.dot(v), eye.dot(u));
+          // (several turn about the middle they were taken hold of by: their box, and its middle, change as they turn)
+          if (held !== null && !P) c = dg.G.c;
           const at = t => c.clone().addScaledVector(u, rad * Math.cos(t)).addScaledVector(v, rad * Math.sin(t));
+          // the dot: an eighth of a turn from where the part is turned to (on for two rings, back for the third, so no
+          // two dots meet), kept on the arc that is drawn; it moves round as the part turns. While it is dragged it is
+          // where the hand is, and the arc goes round with it
+          let tk = held !== null ? held : ang + off;
+          if (!face) { let dl = tk - t0; dl -= 2 * Math.PI * Math.round(dl / (2 * Math.PI)); const on = Math.max(-half + 0.2, Math.min(half - 0.2, dl)); if (held !== null) t0 += dl - on; tk = t0 + on; }
           const pts = []; for (let i = 0; i < (face ? N : N + 1); i++) pts.push(at(t0 - half + 2 * half * i / N));
           const curve = new T.CatmullRomCurve3(pts, face), m = mat(color);
           put(new T.Mesh(new T.TubeGeometry(curve, 2 * N, 1.1 * px, 6, face), m));
           const grip = new T.Mesh(new T.TubeGeometry(curve, N, 8 * px, 6, face), unseen()); R.groups.sel.add(grip);
-          // the dot: an eighth of a turn from where the part is turned to (on for two rings, back for the third, so no
-          // two dots meet), kept on the arc that is drawn; it moves round as the part turns
-          let tk = ang + off;
-          if (!face) { let dl = tk - t0; dl -= 2 * Math.PI * Math.round(dl / (2 * Math.PI)); tk = t0 + Math.max(-half + 0.2, Math.min(half - 0.2, dl)); }
           const grab = at(tk);
           const knob = put(new T.Mesh(new T.SphereGeometry(4.5 * px, 16, 12), m)); knob.position.copy(grab);
           const kh = new T.Mesh(new T.SphereGeometry(9 * px, 10, 8), unseen()); kh.position.copy(grab); R.groups.sel.add(kh);
@@ -4079,6 +4083,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         if (hk === 'ring' || hk === 'tip' || hk === 'roll' || hk === 'base') {
           const G = R[hk], el = G.el && (getEl(G.el.id) || G.el);
           drag = { mode: 'rot', key: hk, G, el, els: G.els, multi: G.multi, v0: !el ? 0 : hk === 'base' ? el.held.base : hk === 'ring' ? el.angle : hk === 'tip' ? el.tip || 0 : el.roll || 0, post0: el && hk === 'ring' && el.held && holderPost(el) ? el.held.post : null, last: ringAngle(G, e), acc: 0, x: e.clientX, y: e.clientY, moved: 0, started: false };
+          // (hand: where round the ring the hand is, its dot drawn there: from where it was taken hold of, or from the dot, the ring seen edge on)
+          const q = G.grab.clone().sub(G.c); drag.hand = drag.last === null ? Math.atan2(q.dot(G.v), q.dot(G.u)) : drag.last;
           return;
         }
         // an instrument's key, knob or switch: pressed in (a knob turned the way of the side clicked), with a click
@@ -4192,7 +4198,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       if (drag.mode === 'rot') {
         if (!drag.started) { if (drag.moved < 3) return; if (!dragBody(drag)) { drag = null; return; } checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, drag.el && drag.body.length === 1 ? (drag.key === 'tip' || drag.key === 'roll' ? [drag.key] : MOVES.turn) : MOVES.any); }
         // round the ring from where it was taken hold of; Alt for a tenth as fast, Shift in 15° steps
-        const G = drag.G, a = ringAngle(G, e);
+        const G = drag.G, a = ringAngle(G, e), acc0 = drag.acc;
         if (a !== null && drag.last !== null) { let d = a - drag.last; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); drag.acc += d; }
         else if (a === null) {
           // seen edge on: along the knob's picture on the screen, 0.2° a pixel
@@ -4200,7 +4206,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           const vx = (p1.x - p0.x) * R.w, vy = -(p1.y - p0.y) * R.h, l = Math.hypot(vx, vy) || 1;
           drag.acc += (dx * vx + dy * vy) / l * 0.2 * deg;
         }
-        drag.last = a;
+        drag.last = a; drag.hand += drag.acc - acc0;
         let v = drag.v0 + drag.acc / deg * (e.altKey ? 0.1 : 1);
         v = e.shiftKey ? Math.round(v / 15) * 15 : e.altKey ? Math.round(v * 1000) / 1000 : Math.round(v * 10) / 10;
         const el = drag.el;
@@ -4594,6 +4600,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         const G = { x: R.moveX, y: R.moveY, lift: R.lift, ring: R.ring, tip: R.tip, roll: R.roll, base: R.base }[k]; if (!G) return null;
         const v = (G.grab || G.end).clone().project(R.camera); return { x: (v.x + 1) / 2 * R.w, y: (1 - v.y) / 2 * R.h };
       },
+      // the middle an arrow or a ring is drawn about, mm
+      handleMid(k) { if (!R) return null; sync(); const G = { x: R.moveX, y: R.moveY, lift: R.lift, ring: R.ring, tip: R.tip, roll: R.roll, base: R.base }[k]; return G ? (G.c || G.o).toArray() : null; },
       // how strongly a handle is drawn now (1 lit, 0.2 another being lit, 0.6 none)
       handleLit(k) { const G = R && { x: R.moveX, y: R.moveY, lift: R.lift, ring: R.ring, tip: R.tip, roll: R.roll, base: R.base }[k]; return G && G.mat ? G.mat.opacity : null; },
       // how wide an arrow's head is on the canvas as it was last made, css px (9 by design), nothing brought up to date first

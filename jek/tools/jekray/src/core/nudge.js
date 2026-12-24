@@ -16,20 +16,16 @@ export function returnDue(s) {
 /* A free account offered in a note: only once the person is known to be signed out (not while the account is still being
    looked up, nor when it could not be). s: { on, known, signedIn } */
 export const offerDue = s => !!(s.on && s.known && !s.signedIn);
-/* The note on a bench worked on (io/account.js workNudge): the person is known to be signed out, has not been asked
-   this session, the bench has parts, and it has had WORK_EDITS edits or WORK_MS since the first; held back (not
-   dropped) while something is being dragged or something else is up.
-   s: { on, signedOut, asked, parts, edits, since, busy }; 'now', 'later' (looked at again) or '' (not this time) */
-/* A quiet moment, the only time that note may open: nothing held down (a drag, a part off the palette), nothing pressed,
-   typed or moved for QUIET_MS, no measuring, no sweep or study running, no dialog, menu or list open, no box being typed
-   in, and no part in use under where the note would stand.
-   s: { held, still (ms since the last of them), measuring, running, open, typing, under } */
-export const QUIET_MS = 2500;
-export const quietNow = s => !(s.held || !(s.still >= QUIET_MS) || s.measuring || s.running || s.open || s.typing || s.under);
-export const WORK_EDITS = 10, WORK_MS = 5 * 60e3;
-export function workDue(s) {
-  if (!s.on || !s.signedOut || s.asked || !(s.edits > 0)) return '';
-  if (s.edits < WORK_EDITS && s.since < WORK_MS) return 'later';
-  if (!(s.parts > 0)) return '';
+/* The note after another bench was opened over one with changes not saved (io/nudges.js workLeft): never while someone
+   builds, so it goes with the opening or not at all. The person is known to be signed out, has not been asked this
+   session, the bench that was there had parts and changes not saved, and this browser keeps it (kept), as the note says.
+   Held back while something else is up (busy), and given up once the new bench is changed or LEFT_MS have gone by.
+   s: { on, signedOut, asked, parts, unsaved, kept, changed, since, busy }; 'now', 'later' (looked at again) or '' (not this time) */
+export const LEFT_MS = 8e3;
+export function leftDue(s) {
+  if (!s.on || !s.signedOut || s.asked || !(s.parts > 0) || !s.unsaved || !s.kept || s.changed || s.since > LEFT_MS) return '';
   return s.busy ? 'later' : 'now';
 }
+/* A moment that note may open in: nothing held down (a drag, a part off the palette), no dialog, menu or list open, no
+   box being typed in, and no part in use under where the note would stand. s: { held, open, typing, under } */
+export const quietNow = s => !(s.held || s.open || s.typing || s.under);

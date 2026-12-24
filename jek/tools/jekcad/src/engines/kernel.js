@@ -1453,6 +1453,24 @@ export function makeKernel(oc) {
     } finally { flush(); }
     return out;
   }
+  /* a curve as points along it: a line its two ends; anything else n0 steps, each cut into k where the curve would be
+     further than tol from a step, or turn more than a 96th of a circle in one. { pts, k } */
+  function curveSteps(c, n0, tol) {
+    const t0 = c.FirstParameter(), t1 = c.LastParameter(), at = (i, n) => xyz(T(c.Value(t0 + (t1 - t0) * i / n)));
+    if (c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Line) return { pts: [at(0, 1), at(1, 1)], k: 1 };
+    const P = [];
+    for (let i = 0; i <= n0; i++) P.push(at(i, n0));
+    let sag = 0, turn = 0;
+    for (let i = 0; i < n0; i++) {
+      const u = v3.sub(P[i + 1], P[i]), len = Math.hypot(...u);
+      if (!(len > 1e-9)) continue;
+      const d = Math.hypot(...v3.cross(u, v3.sub(at(2 * i + 1, 2 * n0), P[i]))) / len;
+      sag = Math.max(sag, d); turn = Math.max(turn, 8 * d / len);
+    }
+    const k = Math.max(1, Math.min(40, Math.ceil(Math.max(Math.sqrt(sag / tol), Math.min(4, turn * 96 / (2 * Math.PI))) - 0.05)));
+    if (k === 1) return { pts: P, k };
+    return { pts: Array.from({ length: n0 * k + 1 }, (_, i) => (i % k ? at(i, n0 * k) : P[i / k])), k };
+  }
   /* ---------- a drawing: parts seen square on from a direction, as lines on paper ----------
      items as an assembly's (a Part Studio's parts are items at the origin). views: [{ id, n, x }]: n towards the
      eye, x across the paper (up the paper is n × x). Each view comes back as the lines that show and the lines
@@ -1461,6 +1479,8 @@ export function makeKernel(oc) {
     const out = [];
     try {
       const bodies = asmBodies(items), shapes = bodies.map(x => moved(x.b.shape, x.t));
+      // how far a curve may be from the lines it is drawn as: 0.01 mm on the paper with the parts right across an A2 sheet
+      const fine = 2.5e-5 * Math.max(1e-3, ...shapes.map(sh => { const bb = bbox(sh); return bb ? near(bb[0], bb[1]) : 0; }));
       // each part's threads, where the drawing has it
       const turnQ = (q, v) => { const [x, y, z, w] = q, ux = [x, y, z], t = v3.mul(v3.cross(ux, v), 2), c = v3.cross(ux, t); return [v[0] + w * t[0] + c[0], v[1] + w * t[1] + c[1], v[2] + w * t[2] + c[2]]; };
       const threads = bodies.flatMap(x => { let ts = []; try { ts = threadsOf(x.S, x.b); } catch (err) { ts = []; } const q = x.it.q || [0, 0, 0, 1], p = x.it.p || [0, 0, 0]; return ts.map(t => Object.assign({}, t, { from: v3.add(turnQ(q, t.from), p), dir: turnQ(q, t.dir) })); });
@@ -1484,7 +1504,7 @@ export function makeKernel(oc) {
             if (!vs.length || !vs.every(p => Math.abs(v3.dot(p, v.cut.n) - h0) < 1e-6)) continue;
             // each of its loops as a ring of points: its edges stepped along and joined end to end
             for (const wr of subShapes(fc, TA.TopAbs_WIRE)) {
-              const segs = subShapes(wr, TA.TopAbs_EDGE).map(e => { const c = T(new oc.BRepAdaptor_Curve(e)), t0 = c.FirstParameter(), t1 = c.LastParameter(), n = c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Line ? 1 : 24, pts = []; for (let k = 0; k <= n; k++) pts.push(P2(xyz(T(c.Value(t0 + (t1 - t0) * k / n))))); return pts; });
+              const segs = subShapes(wr, TA.TopAbs_EDGE).map(e => { return curveSteps(T(new oc.BRepAdaptor_Curve(e)), 24, fine).pts.map(P2); });
               if (!segs.length) continue;
               const ring = segs.shift().slice(), same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-5;
               for (let guard = 0; segs.length && guard < 10000; guard++) {
@@ -1502,6 +1522,9 @@ export function makeKernel(oc) {
           hlr.Projector(T(new oc.HLRAlgo_Projector(T(new oc.gp_Ax2(pnt([0, 0, 0]), gdir(v.n), gdir(v.x))))));
           hlr.Update(); hlr.Hide();
           const hs = T(new oc.HLRBRep_HLRToShape(hlr));
+          // (box: the view's size as it is placed by on the sheet: by each curve in 32 steps, however finely it is drawn,
+          // so a drawing keeps its views where they were)
+          const bx = [Infinity, Infinity, -Infinity, -Infinity];
           const take = (comp, into) => {
             if (!comp || comp.IsNull()) return;
             try { oc.BRepLib.BuildCurves3d(comp); } catch (err) { /* as they are */ }
@@ -1509,14 +1532,15 @@ export function makeKernel(oc) {
               try {
                 const c = T(new oc.BRepAdaptor_Curve(e)), t0 = c.FirstParameter(), t1 = c.LastParameter();
                 if (!(Math.abs(t1 - t0) > 1e-12) || !Number.isFinite(t0) || !Number.isFinite(t1)) continue;
-                const n = c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Line ? 1 : 32, run = [];
-                for (let i = 0; i <= n; i++) { const p = T(c.Value(t0 + (t1 - t0) * i / n)); run.push(+p.X().toFixed(6), +p.Y().toFixed(6)); }
+                const { pts, k } = curveSteps(c, 32, fine), run = [];
+                pts.forEach((p, i) => { const x = +p[0].toFixed(6), y = +p[1].toFixed(6); run.push(x, y); if (i % k === 0) { bx[0] = Math.min(bx[0], x); bx[1] = Math.min(bx[1], y); bx[2] = Math.max(bx[2], x); bx[3] = Math.max(bx[3], y); } });
                 into.push(run);
               } catch (err) { /* that edge left out */ }
             }
           };
           take(hs.VCompound(), res.vis); take(hs.OutLineVCompound(), res.vis);
           take(hs.HCompound(), res.hid); take(hs.OutLineHCompound(), res.hid);
+          if (bx[0] !== Infinity) res.box = bx;
           // round edges seen end on (each centre once, at its size): where the centre marks go
           for (const sh of shown) for (const e of subShapes(sh, TA.TopAbs_EDGE)) {
             try {

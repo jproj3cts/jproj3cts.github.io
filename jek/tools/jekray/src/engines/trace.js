@@ -1972,6 +1972,15 @@ function traceSceneAsPosed() {
           if (!ir || (!own && beamShare(ir, P[0], P[1], P[2], dx, dy, uz, bwE, anyZ, shade) > 0.9999)) continue;
           best = t; hit = ir; hitSeg = false; near = null; holeS = null;
         }
+        // the share of the beam that lands on the part it seems to meet beside its reference ray, its face carried on past its rim
+        // (the rim is seen along the element's axis). A face that takes next to none of the light, or has no ring to give it
+        // to, is nothing the beam meets: it hides no solid behind it
+        const nearFin = near && nearT < best - 1e-9 ? beamShare(near, px + dx * nearT, py + dy * nearT, zh + (uz || 0) * nearT, dx, dy, uz, beamAt(qr + nearT, qi, nCur, nm, m2Env(src)).w, anyZ, shade) : 0;
+        const nearTakes = nearFin * qShare > SPLIT_MIN * cutQ && splitsLeft > 0;
+        if (bulk && !gr) {
+          if (!nearTakes) near = null;
+          if (holeS && !(holeT < best - 1e-9 && stackZones(surfs, holeS))) holeS = null;
+        }
         if (bulk && !gr) for (const o of bulk) {
           const G = solidAhead(o, solids, solidLines, px, py, zh, [dx, dy, uz || 0], Math.min(best, near ? nearT : Infinity, holeS ? holeT : Infinity), t => beamAt(qr + t, qi, nCur, nm, m2Env(src)).w, nm * 1e-6 / nCur);
           if (G) { best = G.t; hit = G.ir; hitSeg = false; near = null; holeS = null; }
@@ -1982,11 +1991,7 @@ function traceSceneAsPosed() {
         // (nearAhead: the part is still ahead, not one the light has come out of and whose face, carried on, it crosses again)
         let nearShare = null; const nearAhead = !!near && !(last && last.el === near.el) && (near.el.x - px) * dx + (near.el.y - py) * dy + (zOf(near.el) - zh) * (uz || 0) > 0;
         if (holeS && holeT < best - 1e-9 && stackZones(surfs, holeS)) { best = holeT; hit = holeS; hitSeg = false; }
-        if (near && nearT < best - 1e-9) {
-          const bw = beamAt(qr + nearT, qi, nCur, nm, m2Env(src)).w;     // the rim is seen along the element's axis
-          const fin = beamShare(near, px + dx * nearT, py + dy * nearT, zh + (uz || 0) * nearT, dx, dy, uz, bw, anyZ, shade);
-          if (fin * qShare > SPLIT_MIN * cutQ && splitsLeft > 0) { best = nearT; hit = near; hitSeg = false; nearShare = fin; splitsLeft--; }
-        }
+        if (near && nearTakes && nearT < best - 1e-9) { best = nearT; hit = near; hitSeg = false; nearShare = nearFin; splitsLeft--; }
         let onFacets = met && met.t < best ? met : null;
         // (all of it on one face: met as it is, no branch made)
         if (onFacets && met.faces.length === 1 && met.faces[0].share / met.sum > 1 - 1e-9) {

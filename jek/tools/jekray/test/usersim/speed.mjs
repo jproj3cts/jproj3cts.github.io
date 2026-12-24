@@ -4,14 +4,16 @@
    USERSIM_WINDOW=1 on a laptop: in a window, drawn by its own graphics chip. Run it with nothing else at work.
    For each action: fps, frames a second while it lasts; gap, the longest time (ms) without a frame; task, the longest one thing
    the page did; answer, how long a click or a key waited for the next picture; done, ms after the hand let go until the page
-   was at rest (the light caught up). A row over its target is marked !. */
+   was at rest (the light caught up); lit, in a drag, the least light on the bench while it lasted, looked at five times a second,
+   in percent of the light there before (the coloured dots of its picture: a few are the parts' own, so light that is not
+   drawn leaves a small figure, not 0). A row over its target, or lit under it, is marked !. */
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HERE, PAGE, openScreen } from './screen.mjs';
 const args = process.argv.slice(2), val = (n, d) => { const i = args.indexOf(n); return i < 0 ? d : args[i + 1]; }, sleep = ms => new Promise(r => setTimeout(r, ms));
 const slow = +val('--slow', 1), quick = args.includes('--quick'), DEMOS = join(HERE, '../../../demos');
-export const TARGET = { fps: 30, gap: 500, task: 500, answer: 200, done: 500 };
+export const TARGET = { fps: 30, gap: 500, task: 500, answer: 200, done: 500, lit: 60 };
 
 /* forty parts: five lines of a laser, a lens, a splitter, mirrors and screens */
 const biconvex = (f, d) => ({ diameter: d, surfaces: [{ R: +(1.03 * f).toFixed(1) }, { R: -+(1.03 * f).toFixed(1) }], gaps: [3], materials: [{ glass: 'N-BK7' }] });
@@ -29,6 +31,11 @@ export const SCENES = { ...Object.fromEntries(readdirSync(DEMOS).filter(f => /\.
 const PROBE = `(() => { if (window.__sp) return; const S = window.__sp = { lt: [], fr: [], ev: [] };
   new PerformanceObserver(l => { for (const e of l.getEntries()) S.lt.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true });
   new PerformanceObserver(l => { for (const e of l.getEntries()) if (/^(pointerdown|click|keydown|wheel|pointerup)$/.test(e.name)) S.ev.push([e.startTime, e.duration]); }).observe({ type: 'event', durationThreshold: 16, buffered: true });
+  // (read off a copy: a canvas read back itself is drawn slower from then on)
+  S.lit = () => { const b = document.getElementById('bench'), c = S.cv || (S.cv = document.createElement('canvas')); c.width = b.width; c.height = b.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 70) n++; return n; };
+  S.watch = () => { S.was = S.lit(); S.least = null; S.eye = setInterval(() => { const n = S.lit(); S.least = S.least === null ? n : Math.min(S.least, n); }, 200); };
+  S.seen = () => { clearInterval(S.eye); return S.was && S.least !== null ? Math.round(100 * S.least / S.was) : null; };
   const f = () => { S.fr.push(performance.now()); requestAnimationFrame(f); }; requestAnimationFrame(f); })()`;
 
 export async function runScene(name, o = {}) {
@@ -52,12 +59,13 @@ export async function runScene(name, o = {}) {
     const state = () => ask(`const s=JEKray.serialize();return JSON.stringify({parts:JSON.stringify(s.elements),light:JSON.stringify(s.light),view:JSON.stringify([JEKray.elScreen(s.elements.find(e=>e.name).name),JEKray.view3d?.camera?.()])})`);
     const MOVES = { 'drag a part': 'parts', 'drag in field': 'parts', 'type a value': 'parts', 'to field': 'light', 'to rays': 'light', 'to Gaussian': 'light', pan: 'view', '3D orbit': 'view' };
     const time = async (what, go) => {
-      await rest(); const was = MOVES[what] && await state(); const a = await ask('return performance.now()'); let z;
-      try { await go(); z = await ask('return performance.now()'); await rest(); } catch (e) { errs.push(what + ': ' + e.message.split('\n')[0]); return; }
+      await rest(); const was = MOVES[what] && await state(), eye = /^drag/.test(what); let lit = null; if (eye) await ask('__sp.watch()'); const a = await ask('return performance.now()'); let z;
+      try { await go(); z = await ask('return performance.now()'); if (eye) lit = await ask('return __sp.seen()'); await rest(); } catch (e) { errs.push(what + ': ' + e.message.split('\n')[0]); return; }
       if (was && (await state())[MOVES[what]] === was[MOVES[what]]) errs.push(what + ': changed nothing');
       if (process.env.SPEED_SHOTS) await s.act('look');
       rows[what] = await ask(`const S=__sp,a=${a},z=${z},f=S.fr.filter(t=>t>=a&&t<=z+200),g=[a,...f].map((t,i,q)=>(q[i+1]??Math.max(t,z+200))-t),l=S.lt.filter(e=>e[0]>=a),v=S.ev.filter(e=>e[0]>=a).map(e=>e[1]),e=l.at(-1),st=${still};
         return JSON.stringify({fps:Math.round(f.length/((z+200-a)/1000)),gap:Math.round(Math.max(0,...g)),task:Math.round(Math.max(0,...l.map(e=>e[1]))),answer:Math.round(Math.max(0,...v)),done:Math.round(Math.max(0,st-z,e&&e[0]<st+50?e[0]+e[1]-z:0))})`);
+      if (lit !== null) rows[what] = Object.fromEntries(Object.entries(rows[what]).flatMap(([k, v]) => (k === 'fps' ? [[k, v], ['lit', lit]] : [[k, v]])));
     };
     const grab = await ask(`const J=JEKray,r=document.getElementById('bench').getBoundingClientRect();const q=J.serialize().elements.filter(e=>e.name&&!e.lock&&['lens','mirror','screen','splitter'].includes(e.type)).map(e=>{const p=J.elScreen(e.name);return{n:e.name,t:e.type,x:p[0]+r.x,y:p[1]+r.y}}).filter(e=>e.x>400&&e.x<innerWidth-90&&e.y>r.y+70&&e.y<r.bottom-60&&document.elementFromPoint(e.x,e.y)?.id==='bench');q.sort((a,b)=>(b.t==='lens')-(a.t==='lens'));return JSON.stringify(q[0]||{})`);
     let drag = null;
@@ -101,7 +109,7 @@ if (process.argv[1] && import.meta.url.endsWith('speed.mjs') && process.argv[1].
   for (const n of (val('--scenes') === 'all' ? Object.keys(SCENES) : val('--scenes', 'opening,michelson,forty,field,whole-experiment,levitated-trap,polarisation-spectroscopy').split(','))) {
     const r = await runScene(n, { slow, size: val('--size') }); all.push(r);
     console.log(`\n${n}${r.errs.length ? '   (' + r.errs.join('; ') + ')' : ''}`);
-    for (const [k, v] of Object.entries(r.rows)) console.log('  ' + k.padEnd(14) + Object.entries(v).map(([m, x]) => `${m} ${x}${m === 'fps' ? (x < TARGET.fps ? '!' : '') : m === 'done' && k === 'open' ? (x > 5000 ? '!' : '') : TARGET[m] && x > TARGET[m] ? '!' : ''}`.padEnd(14)).join(''));
+    for (const [k, v] of Object.entries(r.rows)) console.log('  ' + k.padEnd(14) + Object.entries(v).map(([m, x]) => `${m} ${x}${m === 'fps' || m === 'lit' ? (x < TARGET[m] ? '!' : '') : m === 'done' && k === 'open' ? (x > 5000 ? '!' : '') : TARGET[m] && x > TARGET[m] ? '!' : ''}`.padEnd(14)).join(''));
   }
   if (val('--json')) writeFileSync(val('--json'), JSON.stringify({ slow, yardstick: y, when: new Date().toISOString(), scenes: all }, null, 1));
   process.exit(0);

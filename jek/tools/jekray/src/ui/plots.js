@@ -364,9 +364,9 @@ function holdScale(el, which, v) {
 export function diffractionSection(el, more) {
   // (its views chosen as a readout tab's views are: a row of tabs, the one shown marked)
   const tabs = h('div', { class: 'rt-views' });
-  const cv = h('canvas', { style: 'width:100%;display:block' });
+  const cv = h('canvas', { class: 'rt-diffcv', style: 'width:100%;display:block' });
   const scaleRow = propTable(el, [{ name: 'Map scale', choose: [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], get: () => el.mapScale, set: v => { el.mapScale = v; }, opts: { rebuild: false } }]);
-  const box = h('div', { class: 'rt-readout' });
+  const box = h('div', { class: 'rt-readout rt-difffigs' });
   const views = [['map', 'Irradiance'], ['phase', 'Phase'], ['pol', 'Polarisation'], ['psf', 'Profiles'], ['mtf', 'MTF'], ['ee', 'Enclosed energy']];
   // (the two long names shown short, so the six fit a row: each keeps its words for a screen reader and in its tooltip)
   const SHORT = { Polarisation: 'Polar.', 'Enclosed energy': 'Energy' };
@@ -387,7 +387,7 @@ export function diffractionSection(el, more) {
     scaleRow.style.display = vs(el).diffView === 'map' ? '' : 'none';
     const says = D ? curveWords(D, vs(el).diffView) : '';
     curveKey.textContent = says; curveKey.hidden = !says;
-    cv.style.opacity = busy && !playing.size ? '0.5' : '1';      // while sweeps play, each field shows as it arrives
+    cv.style.opacity = box.style.opacity = busy && !playing.size ? '0.5' : '';      // while sweeps play, each field shows as it arrives
     if (!D) {
       keyBox.style.display = 'none';
       drawDiff(cv, null, el);

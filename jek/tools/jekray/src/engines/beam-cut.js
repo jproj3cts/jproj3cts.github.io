@@ -192,7 +192,7 @@ export function regionAt(R, x, y) {
   for (let i = 0; i < I.length; i++) { const s = I[i], d = s[0] * x + s[1] * y + s[2]; if (d < m) m = d; }
   for (let k = 0; k < O.length; k++) {
     const H = O[k]; let o = Infinity;
-    for (let i = 0; i < H.length; i++) { const s = H[i], d = s[0] * x + s[1] * y + s[2]; if (d < o) o = d; }
+    for (let i = 0; i < H.length && -o < m; i++) { const s = H[i], d = s[0] * x + s[1] * y + s[2]; if (d < o) o = d; }      // (a piece further off than the nearest so far is passed over)
     if (-o < m) m = -o;
   }
   return m;
@@ -211,6 +211,21 @@ function hullOf(P) {
 }
 // where one linear function of the cross-section is above 0: a side of its own, or everywhere or nowhere
 const above = (a, b, c) => { const l = Math.hypot(a, b); return l > 1e-9 ? [a / l, b / l, c / l] : [0, 0, c > 0 ? 1e9 : -1e9]; };
+/* The share of a beam in a region R (regionAt), after a shade's cuts. A beam not cut before it asks for the same few regions
+   over and over (the branches between the faces of two cubes, each as wide as the last): their answers are kept, by every
+   number that goes into them */
+const REGIONS_KEPT = 4096, regionShares = new Map();
+function regionShare(shade, R, tol) {
+  const cut = { lit: (x, y) => regionAt(R, x, y) };
+  if (shade && shade.cuts.length) return litShare(shade, cut, null, tol);
+  const key = R.in.join() + '|' + R.out.map(H => H.join()).join(';') + '|' + tol;
+  let S = regionShares.get(key);
+  if (S === undefined) {
+    if (regionShares.size >= REGIONS_KEPT) regionShares.clear();
+    regionShares.set(key, S = litShare(shade, cut, null, tol));
+  }
+  return S;
+}
 /* Where a beam of radius w that sets out from P on its way (axes X) lands on a body: from, the face plane it sets out from
    (null: across the beam at P), shade, its cuts. Null where all of it goes by; { whole: true, t } where it is all on the
    face its own axis meets (or next to all: less than a branch is followed for goes elsewhere); else { faces: [{ f, share, R, t }],
@@ -250,8 +265,8 @@ export function facetsMet(B, P, X, w, from, shade) {
   shade = shadeAgain(shade, of => (own ? from && of !== from.s && met.some(a => a.f.s === of) : of === B.el.id || B.faces.some(f => f.s === of)), X.d, P, w);
   // (each share told to 1e-4 of the light: one of less than a hundredth is not followed)
   const S0 = shadeS(shade), tol = 1e-4 * S0, pastR = { in: [], out: B.convex ? [sidesOf(hullOf(met.flatMap(a => a.Q)))] : met.map(a => a.H) };
-  const faces = met.map(({ f, t, Q, R }) => ({ f, R, t: t[2] * w, at: Math.max(t[2] - 1.5 * Math.hypot(t[0], t[1]), Math.min(...Q.map(q => t[0] * q[0] + t[1] * q[1] + t[2]))) * w, S: regionAt(R, 0, 0) <= -REACH ? 0 : litShare(shade, { lit: (x, y) => regionAt(R, x, y) }, null, tol) })).filter(a => a.S > 0);
-  const Sp = own && B.convex ? 0 : litShare(shade, { lit: (x, y) => regionAt(pastR, x, y) }, null, tol), all = faces.reduce((a, q) => a + q.S, Sp);
+  const faces = met.map(({ f, t, Q, R }) => ({ f, R, t: t[2] * w, at: Math.max(t[2] - 1.5 * Math.hypot(t[0], t[1]), Math.min(...Q.map(q => t[0] * q[0] + t[1] * q[1] + t[2]))) * w, S: regionAt(R, 0, 0) <= -REACH ? 0 : regionShare(shade, R, tol) })).filter(a => a.S > 0);
+  const Sp = own && B.convex ? 0 : regionShare(shade, pastR, tol), all = faces.reduce((a, q) => a + q.S, Sp);
   // (light inside glass that comes to none of its faces, a focused beam's as wide as they are, ends on its top, its bottom or
   // a side its axis runs along: lost)
   const sum = own && B.convex && all < 0.995 * S0 ? S0 : all;

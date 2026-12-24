@@ -207,9 +207,18 @@ function readAsk(r) {
   });
 }
 async function readFlush() {
+  const R = readTake();
+  if (!R) return;                              // (taken along with the cuts: gpuCuts)
+  submit();
+  try { await mapped(R.maps); } catch (err) { R.fail(err); return; }
+  R.give();
+}
+/* the reads asked for, their copies queued: the buffers to wait for, and what to do once they are in or have failed (null: none asked) */
+function readTake() {
   const q = readQ, G = GPU;
   readQ = null;
-  if (!G) { for (const r of q) r.rej(new Error('JEKray card: lost')); return; }
+  if (!q) return null;
+  if (!G) { for (const r of q) r.rej(new Error('JEKray card: lost')); return null; }
   // each size's sums since its last read, and each field asked for in a buffer of its own (the size's own, then new ones)
   const sums = new Map(), maps = [], made = [];
   for (const r of q) {
@@ -220,8 +229,9 @@ async function readFlush() {
     enc().copyBufferToBuffer(r.F.g.s, 0, b, 0, 8 * NN); enc().copyBufferToBuffer(r.F.g.p, 0, b, 8 * NN, 8 * NN);
     maps.push(b); r.buf = b;
   }
-  submit();
-  try { await mapped(maps); } catch (err) { for (const r of q) r.rej(err); for (const b of made) b.destroy(); return; }
+  return { maps, fail: err => { for (const r of q) r.rej(err); for (const b of made) b.destroy(); }, give: () => readGive(q, sums, made) };
+}
+function readGive(q, sums, made) {
   const got = new Map();
   for (const [Z, n] of sums) {
     if (!n) { got.set(Z, () => null); continue; }
@@ -422,7 +432,8 @@ function cutRecords(R, at, plan) {
 /* How much of its grid a field fills (field2Fill in field2d.js), queued: the sums it is worked out from are read with
    the cuts, and give is handed them then (field2Fill's four sums: fillFrom in field2d.js makes them the figure) */
 export function gpuFillAsk(g, N, give) { GPU.fillJobs.push({ g, N, give }); }
-/* every cut asked for, worked out and read back together, and the fills asked for with them (a promise) */
+/* every cut asked for, worked out and read back together, and the fills asked for with them (a promise); whatever else
+   has been asked for by then (readAsk) is read in the same wait */
 export async function gpuCuts() {
   const G = GPU, jobs = G.cutJobs, fills = G.fillJobs;
   G.cutJobs = []; G.fillJobs = [];
@@ -485,8 +496,10 @@ export async function gpuCuts() {
     e.end();
   }
   enc().copyBufferToBuffer(Z.cutsOut, 0, Z.cutsRead, 0, 8 * total);
+  const more = readTake();
   submit();
-  await mapped(Z.cutsRead);
+  try { await mapped(more ? [Z.cutsRead, ...more.maps] : Z.cutsRead); } catch (err) { if (more) more.fail(err); throw err; }
+  if (more) more.give();
   const T = new Float32Array(Z.cutsRead.getMappedRange(0, 8 * total));
   for (const f of fills) { const n = f.N, o = 2 * f.at, m = k => Float64Array.from(T.subarray(o + k * n, o + (k + 1) * n)); f.give([0, 1, 2, 3].map(m)); }
   for (const j of jobs) for (let c = 0; c < 2; c++) for (let k = 0; k < j.t; k++) {

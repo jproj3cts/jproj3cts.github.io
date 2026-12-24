@@ -17900,7 +17900,7 @@ const TESTS = [
         for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.layers); i++) await wait(100);
         const J = W.JEKray, raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
         J.load(bench); await wait(1500);
-        J.sweepPlay('Lens', 'y');
+        const y0 = J.byName('Lens').y; let moved = false; J.sweepPlay('Lens', 'y');
         await raf(); await raf();
         let frames = 0, scatBad = 0, fieldBad = 0, scatBar = false, heldSeen = 0, fieldAt = null, scatAt = null, fieldGap = 0, scatGap = 0, first = null; const d0 = J.layers().drawn, t0 = performance.now();
         while (performance.now() - t0 < 120000) {
@@ -17908,7 +17908,9 @@ const TESTS = [
           const L = J.layers(), now = performance.now() - t0;
           // (how the page stood at the first frame, to say why should it fail)
           if (!first) first = { L, act: J.activity(), lens: !!J.byName('Lens'), sphere: !!J.byName('Sphere'), sweeps: J.byName('Lens') ? Object.keys(J.byName('Lens').sweeps || {}) : null };
-          if (L.scatHeld) { heldSeen++; if (L.scat.some(s => s === 'ok' || s === 'stale')) scatBad++; if (/Scattering/.test(J.activity().scat || '')) scatBar = true; }
+          // (until the first step is in from the workers the bench stands as it was, its own light on it: from the first move on, none)
+          if (J.byName('Lens').y !== y0) moved = true;
+          if (L.scatHeld) { heldSeen++; if (moved && L.scat.some(s => s === 'ok' || s === 'stale')) scatBad++; if (/Scattering/.test(J.activity().scat || '')) scatBar = true; }
           else if (scatAt === null) scatAt = now; else if (!L.scat.every(s => s === 'ok')) scatGap++;
           if (L.fieldHeld) { if (L.fieldDrawn && L.drawn > d0) fieldBad++; }
           else if (fieldAt === null) fieldAt = now; else if (!L.fieldDrawn) fieldGap++;
@@ -17916,7 +17918,7 @@ const TESTS = [
         }
         J.sweepPause();
         const res = { frames, heldSeen, scatBad, scatBar, fieldBad, fieldAt, scatAt, fieldGap, scatGap, first };
-        const ok = heldSeen >= 2 && scatBad === 0 && scatBar && fieldBad === 0 && fieldAt !== null && scatAt !== null && fieldGap === 0 && scatGap === 0;
+        const ok = moved && heldSeen >= 2 && scatBad === 0 && scatBar && fieldBad === 0 && fieldAt !== null && scatAt !== null && fieldGap === 0 && scatGap === 0;
         console.log('sweep layers: particle', JSON.stringify(res));
         return ok ? 1 : 0;
       } finally { f.remove(); }
@@ -17946,12 +17948,14 @@ const TESTS = [
         // the fixed steps: 24 a cycle, the sweep's own sine through them
         const n = 24, fixed = Array.from({ length: n }, (_, i) => sw.min + (sw.max - sw.min) * (1 - Math.cos(2 * Math.PI * i / n)) / 2);
         const onStep = y => fixed.some(v => Math.abs(v - y) < 1e-12);
-        J.sweepPlay('Lens', 'y');
+        const y0 = J.byName('Lens').y; let moved = false; J.sweepPlay('Lens', 'y');
         let frames = 0, off = 0, heldSeen = 0, scatBad = 0, scatAt = null, gap = 0; const ys = new Set(), t0 = performance.now();
         while (performance.now() - t0 < 60000) {
           await raf(); frames++;
           const y = J.byName('Lens').y, L = J.layers(); ys.add(y); if (!onStep(y)) off++;
-          if (L.scatHeld) { heldSeen++; if (L.scat.some(s => s === 'ok' || s === 'stale')) scatBad++; }
+          // (until the first step is in from the workers the bench stands as it was, its own light on it: from the first move on, none)
+          if (y !== y0) moved = true;
+          if (L.scatHeld) { heldSeen++; if (moved && L.scat.some(s => s === 'ok' || s === 'stale')) scatBad++; }
           else if (scatAt === null) scatAt = performance.now(); else if (!L.scat.every(s => s === 'ok')) gap++;
           if (scatAt !== null && performance.now() - scatAt > 2500) break;
         }
@@ -17970,7 +17974,7 @@ const TESTS = [
         const traced3 = J.traceInfo().count - c3;
         J.sweepPause();
         const res = { frames, off, off2, distinct: ys.size, heldSeen, scatBad, scatAt: scatAt !== null, gap, traced, solved, off3, distinct3: ys3.size, traced3 };
-        const ok = off === 0 && off2 === 0 && ys.size >= 10 && heldSeen >= 2 && scatBad === 0 && scatAt !== null && gap === 0 && traced === 0 && solved === 0 && off3 === 0 && ys3.size >= 10 && traced3 === 0;
+        const ok = moved && off === 0 && off2 === 0 && ys.size >= 10 && heldSeen >= 2 && scatBad === 0 && scatAt !== null && gap === 0 && traced === 0 && solved === 0 && off3 === 0 && ys3.size >= 10 && traced3 === 0;
         console.log('sweep layers: glide', JSON.stringify(res));
         return ok ? 1 : 0;
       } finally { f.remove(); }
@@ -20858,6 +20862,110 @@ const TESTS = [
         const res = { b0, b1, steps: b1.builds - b0.builds, rebuilt: b1.lightBuilt - b0.lightBuilt, reused: b1.lightReused - b0.lightReused, gpu: [b1.programs - b0.programs, b1.textures - b0.textures, b1.geometries - b0.geometries], traced: tc1 - tc0, worst: Math.max(0, ...lt), n: lt.length, longest: when.sort((p, q) => q[1] - p[1]).slice(0, 5) };
         const ok = res.steps >= 2 && res.reused >= 2 && res.rebuilt === 0 && res.gpu.every(d => d <= 0) && res.traced === 0 && res.worst < TASK_3D;
         console.log('orbit while a sweep plays', JSON.stringify(res));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
+    name: 'A part dragged in the diffracted field: the field stays drawn and follows, its graph and figures dimmed until they are of the place it is let go at',
+    why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own, with the Michelson: a mirror dragged for 3 s with a screen’s Diffraction tab pinned. The field gave way to outlines for the whole drag, and the figures of the old place stayed at full brightness beside the dimmed graph',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:800px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?heldfield#demo=michelson';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow, D = () => W.document;
+        for (let i = 0; i < 600 && !(W.JEKray && W.JEKray.benches && D().querySelector('#bench')); i++) await wait(100);
+        const J = W.JEKray; await wait(2500);
+        const d = JSON.parse(JSON.stringify(J.serialize())); d.light = { rays: false, envelope: false, field: true };
+        J.load(d); J.sweepPause(); if (J.view3d.on()) J.view3d.set(false);
+        const S = d.elements.find(e => e.type === 'screen'), P = d.elements.find(e => e.type === 'mirror');
+        J.select(S.name); await J.settled(60000);
+        const but = t => [...D().querySelectorAll('button')].find(b => b.offsetParent && t(b));
+        but(b => b.textContent === 'Diffraction').click(); await J.settled(60000);
+        but(b => /^Pin:/.test(b.title)).click(); D().getElementById('btnFit').click(); await J.settled(60000);
+        const seen = () => { const c = D().querySelector('.rt-diffcv'), b = c && [...c.closest('.rt-panel, #panel, aside, body').querySelectorAll('.rt-difffigs')][0]; return [c, b].map(e => (e ? +W.getComputedStyle(e).opacity : -1)); };
+        const rest = seen(), cv = D().getElementById('bench'), b = cv.getBoundingClientRect(), v = J.setView({});
+        const x0 = b.left + b.width / 2 + (P.x - v.cx) * v.scale, y0 = b.top + b.height / 2 - (P.y - v.cy) * v.scale;
+        const ev = (type, x, y, o) => cv.dispatchEvent(new W.PointerEvent(type, Object.assign({ pointerId: 9, pointerType: 'mouse', button: 0, buttons: 1, bubbles: true, cancelable: true, clientX: x, clientY: y }, o || {})));
+        const was = J.fieldCard().key, keys = new Set(); let gone = 0, dim = [1, 1];
+        ev('pointerdown', x0, y0);
+        for (let k = 1, t0 = performance.now(); performance.now() - t0 < 3000 || (keys.size < 2 && performance.now() - t0 < 15000); k++) {
+          ev('pointermove', x0 + 30 * Math.sin(k / 9), y0 + 20 * Math.sin(k / 7)); await new Promise(r => W.requestAnimationFrame(() => r()));
+          if (k > 3) { if (!J.layers().fieldDrawn) gone++; dim = seen(); keys.add(J.fieldCard().key); }
+        }
+        keys.delete(was);
+        ev('pointerup', x0, y0, { buttons: 0 }); await wait(50); await J.settled(60000); await wait(300);
+        const end = seen(), ok = rest.every(o => o === 1) && gone === 0 && keys.size >= 2 && dim.every(o => o === 0.5) && end.every(o => o === 1);
+        if (!ok) console.log('a drag in the field: opacity at rest ' + rest + '; frames without the field ' + gone + '; fields shown in the drag ' + keys.size + '; graph and figures in the drag ' + dim + ', after ' + end);
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
+    name: 'Sixteen parts copied at once: the page stays free while the light of the bigger bench is worked out, says so, and then reads as it does traced here',
+    why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own: two lines of a laser, lenses, a splitter cube and a screen, all copied by Edit › Duplicate. The page took the bigger bench to be as quick as the last and traced it itself: 2 to 4 s of a still page with the menu open, 18 s for forty parts (SP-178)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:800px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?copied#demo=michelson';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow, D = W.document && (() => W.document);
+        for (let i = 0; i < 600 && !(W.JEKray && W.JEKray.benches && D().querySelector('#bench')); i++) await wait(100);
+        const J = W.JEKray; await wait(2500);
+        const lens = (R, x, y, k) => ({ type: 'lens', name: 'Lens ' + k, x, y, angle: 0, diameter: 20, surfaces: [{ R }, { R: -R }], gaps: [3], materials: [{ glass: 'N-BK7' }] });
+        const line = (y, k) => [{ type: 'source', name: 'Laser ' + k, x: -180, y, angle: 0, wavelength: 633, gauss: true, w0: 1, width: 2, rays: 7 }, lens(103, -120, y, k), { type: 'cube', name: 'Splitter ' + k, x: -40, y, angle: 0, size: 20 },
+          { type: 'mirror', name: 'Mirror ' + k, x: 60, y, angle: 135, length: 25 }, lens(82.4, 10, y, k + ' b'), { type: 'stop', name: 'Iris ' + k, x: -80, y, angle: 0, aperture: 8 }, { type: 'screen', name: 'Screen ' + k, x: 60, y: y + 35, angle: -90, length: 20 }, { type: 'detector', name: 'Detector ' + k, x: -40, y: y + 35, angle: -90, length: 10 }];
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [...line(160, 1), ...line(80, 2)] });
+        if (J.view3d.on()) J.view3d.set(false);
+        await J.settled(60000);
+        const n0 = J.serialize().elements.length, cv = D().getElementById('bench'); W.focus(); cv.focus && cv.focus();
+        D().dispatchEvent(new W.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true })); await wait(300);
+        const c0 = J.traceInfo().count, t0 = performance.now(); let gap = 0, was = t0, said = false, shut = false;
+        D().querySelector('[data-edit="dup"]').click();
+        for (let i = 0; i < 2000; i++) {
+          await wait(10); const now = performance.now(); gap = Math.max(gap, now - was); was = now;
+          if (/rays/.test(J.activity().bench || '')) said = true;
+          if (J.traceInfo().count > c0) break;
+        }
+        const n1 = J.serialize().elements.length, took = performance.now() - t0; await J.settled(120000);
+        const read = () => JSON.stringify(J.dataItems(['readouts', 'screens', 'beams']), (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)), sent = read(); J.trace(); const here = read();
+        const ok = n1 === 2 * n0 && gap < 1000 && said && sent === here && sent.length > 1000;
+        if (!ok) console.log('parts copied: ' + n0 + ' then ' + n1 + ', longest the page was held ' + Math.round(gap) + ' ms of ' + Math.round(took) + ', said ' + said + ', readings the same ' + (sent === here));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
+    name: 'A sweep of a bench slow to trace: its steps are traced by the workers, the nearest one in shown meanwhile, none traced on the page',
+    why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own: a mirror of the Fabry-Perot cavity swept over 24 steps. In its first cycle the page traced every step the workers were tracing too, half a second and more each, and stood still for it',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:800px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?ahead#demo=fabry-perot';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 600 && !(W.JEKray && W.JEKray.benches && W.document.querySelector('#bench')); i++) await wait(100);
+        const J = W.JEKray; await wait(2500);
+        const d = JSON.parse(JSON.stringify(J.serialize())), M = d.elements.find(e => e.type === 'mirror');
+        d.light = { rays: false, envelope: true, field: false };
+        M.sweeps = { x: { min: M.x - 2, max: M.x + 2, freq: 0.5, phase: 0, wave: 'sine', steps: 24 } };
+        J.load(d); if (J.view3d.on()) J.view3d.set(false);
+        await J.settled(60000);
+        const slow = J.traceInfo().light > 30, at = () => J.byName(M.name).x, t0 = J.traceInfo(), places = new Set();
+        W.document.getElementById('btnPlayAll').click();
+        let most = 0;
+        for (let i = 0; i < 1200 && (i < 30 || J.layers().traced); i++) { await wait(50); places.add(at()); if (J.layers().traced) most = Math.max(most, J.layers().traced[0]); }
+        for (let i = 0; i < 60; i++) { await wait(50); places.add(at()); }
+        const t1 = J.traceInfo(), here = t1.count - t0.count; J.sweepPause();
+        const ok = !slow || (most > 0 && here <= 2 && places.size >= 8);
+        if (!ok) console.log('a sweep traced ahead: traced on the page ' + here + ', most steps in ' + most + ', places shown ' + places.size + ', a trace and its figures ' + Math.round(t0.light) + ' ms');
         return ok ? 1 : 0;
       } finally { f.remove(); }
     },

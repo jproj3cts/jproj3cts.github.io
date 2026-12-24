@@ -383,11 +383,11 @@ const SURF_MAKE = {
 };
 /* a trace as it is sent: with where each beam's surfaces came from (made.list, each [bench, which] or [its own source's
    place in the list, how, with what]), and which of its fibre network's lights are parts of the bench. Null where one
-   cannot be told (a vapour cell's, whose trace is never sent) */
-export function surfsNoted(T) {
+   cannot be told (a vapour cell's); or, to be drawn only (some), sent without those, and marked so (made.some) */
+export function surfsNoted(T, some) {
   if (!T || !T.beams) return null;
   const by = surfsOfTrace.get(T.beams), at = new Map(), list = [], base = new Map();
-  if (!by) return T.beams.length ? null : T;
+  if (!by) return !T.beams.length ? T : some ? Object.assign({}, T, { made: { list: [], ev: [], end: [], roots: null, some: true } }) : null;
   for (const [bn, L] of by) L.forEach((s, i) => base.set(s, [bn, i]));
   let ok = true;
   const ref = s => {
@@ -395,13 +395,13 @@ export function surfsNoted(T) {
     if (s === null) return -1;
     if (at.has(s)) return at.get(s);
     let q = base.get(s);
-    if (!q) { const h = surfHow.get(s); if (!h) { ok = false; return -2; } q = [h[0] ? ref(h[0]) : -1, h[1], h[2]]; }
+    if (!q) { const h = surfHow.get(s); if (!h) { ok = false; return -2; } const up = h[0] ? ref(h[0]) : -1; if (up === -2) return -2; q = [up, h[1], h[2]]; }
     list.push(q); at.set(s, list.length - 1);
     return list.length - 1;
   };
   const ev = T.beams.map(b => ref(b.ev ? b.ev.surf : undefined)), end = T.beams.map(b => ref(b.endSurf));
   const roots = T.net && T.net.keys ? T.net.keys.map(K => (K.root && project.elements.includes(K.root) ? K.root.id : null)) : null;
-  return ok ? Object.assign({}, T, { made: { list, ev, end, roots } }) : null;
+  return ok || some ? Object.assign({}, T, { made: { list, ev, end, roots, ...(ok ? {} : { some: true }) } }) : null;
 }
 /* a trace sent from elsewhere, taken for the bench as it is now, the one it was made for: its surfaces made again */
 export function surfsBack(T) {
@@ -715,6 +715,9 @@ const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + JSON.s
 // fibre component or a chip part sits (their networks are solved by what joins what: a fibre's length is its own
 // setting), and the way a fibre or waveguide is drawn across the bench
 const COSMETIC = new Set(['hide3d', 'label', 'name', 'assumed', 'design', 'source', 'lineColour', 'fillColour', 'scatScale', 'faceMap', 'mapScale', 'scatField', 'scatShape3d']);   // (scatScale: a particle's plots and pictures; faceMap, mapScale: how a screen's pattern is drawn; scatField, scatShape3d: a particle's pictures, see scatPics)
+/* those of them a trace's kept answers may carry (a part's name in a cavity's list, in a field's key), as they stand: an
+   answer kept with a trace that comes back after a part was renamed is worked out again */
+export const cosmeticMark = () => project.elements.map(e => { let s = ''; for (const k of COSMETIC) if (e[k] !== undefined) s += k + ':' + (typeof e[k] === 'object' ? JSON.stringify(e[k]) : e[k]) + ';'; return s; }).join('|');
 const PLACED = new Set(['x', 'y', 'angle']), DRAWN = new Set(['path', 'ta', 'tb', 'route']);
 function keyCut(k, v) {
   if (COSMETIC.has(k)) return undefined;
@@ -819,12 +822,15 @@ export function traceScene() {
 }
 /* The last trace held, with what the next one starts from (a laser's gain, a crystal's conversion, the beams that burn
    a vapour cell's holes): called, it is all put back, so a study may leave the bench as the page has it between its
-   steps and take up again from its own last one (ui/optimise.js scanGen) */
+   steps and take up again from its own last one (ui/optimise.js scanGen). What was read of it for the bench it is of, a
+   screen's figures, comes back with it where the bench is that one again (traceIsBench) */
 export function holdTrace() {
   const T = lastTrace, K = lastTraceKey, ms = lastTraceMs, V = VSRC, G = gainSat, N = nlcConv, C = cellPumps, P = cellPlanMemo;
+  const read = traceIsBench() ? [statsCache, diffCache, binCache].map(M => [M, [...M]]) : [];
   return () => {
     lastTrace = T; lastTraceKey = K; lastTraceMs = ms; setVSRC(V); setGainSat(G); setNlcConv(N); cellPumps = C; setCellPlanMemo(P);
     statsCache.clear(); diffCache.clear(); binCache.clear();
+    if (read.length && traceIsBench()) for (const [M, kept] of read) for (const [k, v] of kept) M.set(k, v);
   };
 }
 /* While a sweep plays, the traces of its steps are kept, so the second cycle and after (and a sweep played over steps
@@ -841,7 +847,7 @@ export const TRACE_STATEFUL = new Set(['gain', 'cell']);
 let traceStoreTest = false;
 export function setTraceStoreTest(on) { traceStoreTest = !!on; dropTraceStore(); }
 /* whether traces may be kept on this bench at all, and whether they are now: while a sweep plays */
-const traceStoreCan = () => (!TEST_MODE || traceStoreTest) && !IN_WORKER && !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
+export const traceStoreCan = () => (!TEST_MODE || traceStoreTest) && !IN_WORKER && !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 // (or the bench at one of the steps of the sweeps' run, paused: its slider pulled along a sweep already worked out)
 export const traceStoreOn = () => traceStoreCan() && (hooks.playing() || (!!stepStore.run && stepNow() !== null));
 /* the particles' answers a trace was made with, [id, key] each, or null when one was still to come for it */
@@ -877,11 +883,14 @@ export const traceKeepable = T => !!T && !!traceParts(T);
    back to the page's own laser, as a trace here leaves them. Taken only while traces are kept (traceStoreOn), and never
    over one the page traced itself. */
 export const traceKeyRestNow = () => traceKeyRest();
-export function keepTraceFrom(rest, T, ms, list, step) {
+export function keepTraceFrom(rest, T, ms, list, step, held) {
   // (while a sweep plays, or one's steps are being worked out ahead of it: stepStore.run)
   if (!traceStoreCan() || !(hooks.playing() || stepStore.run) || !T || typeof rest !== 'string') return false;
-  const key = loadGen + '|' + MODS.rev + '|' + rest;
-  if (traceStore.has(key)) return false;
+  // (held: traced with its particles' light held, as the page has it while their scattering is solved: heldMark)
+  const key = loadGen + '|' + MODS.rev + '|' + (held ? 'H|' : '') + rest;
+  // (one kept already, not read yet: read there, the very trace, it takes the figures)
+  const got = traceStore.get(key);
+  if (got) { if (!got.T.figs && T.figs) { got.T.figs = T.figs; got.T.figMs = T.figMs; } return true; }
   keepTrace(key, T, ms, sourcesFrom(list), step);
   return traceStore.has(key);
 }
@@ -911,10 +920,12 @@ export function offerTrace(rest, T, ms, list) {
    (or, still to come, the page has none either: the page then asks for it as after its own trace). */
 /* a trace to hand for the bench as it is (one offered, or kept by a sweep), which traceScene takes without tracing */
 export const traceAtHand = () => { const k = traceKeyBase(); return !!(traceOffer && traceOffer.key === k) || !!traceStore.get(k); };
+/* the same, a step's kept trace with its screens' figures too */
+export const traceReadAtHand = () => { const got = traceStore.get(traceKeyBase()); return !!(got && got.T.figs); };
 export const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 export const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatCache.get(e.id); return c && c.key && c.S && !c.S.error ? [e.id, c.key, c.S] : null; }).filter(Boolean);
 export function adoptTraceFrom(rest, T, ms, list) {
-  if (!T || typeof rest !== 'string' || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + rest !== traceKeyBase() || !traceHasPics(T)) return false;
+  if (!T || typeof rest !== 'string' || T.made && T.made.some || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + rest !== traceKeyBase() || !traceHasPics(T)) return false;
   for (const [id, R] of Object.entries((T.scat && T.scat.parts) || {})) {
     const have = R && R.key ? scatFind(id, R.key, true) : null;
     if (R && R.state === 'ok' ? !have : !!have) return false;
@@ -926,6 +937,39 @@ export function adoptTraceFrom(rest, T, ms, list) {
   afterTrace();
   return true;
 }
+/* A trace of the bench as it stood a moment ago, from the trace worker while a part is dragged (page/workers.js), taken as
+   the last trace so that all the light is drawn, and read, from one whole trace until the next comes: each beam, field and
+   figure as full as ever, only a moment behind the part. was: the parts as the worker was sent them (benchPose). They are
+   put back so for as long as it takes to take the trace up (its surfaces are the parts' own) and to read it (read()), so
+   what is read is what the bench read there; then they are where the hand has them again. It is filed under the bench it
+   is of, never this one: whatever needs the bench as it is now (traceScene) traces it. True where that trace is the one the
+   page would have made there (adoptTraceFrom); one that cannot be told so (a laser's gain settling, a mod's part) is drawn
+   under no bench's name, and its readings are not to be trusted */
+export const benchPose = () => project.elements.map(e => [e, Object.assign({}, e)]);
+export function traceBehind(rest, T, ms, list, was, read) {
+  if (!T) return false;
+  const now = new Map(benchPose()), put = q => { for (const [e, s] of q) { for (const k of Object.keys(e)) if (!(k in s)) delete e[k]; for (const k of Object.keys(s)) if (e[k] !== s[k]) e[k] = s[k]; } };
+  put(was);
+  try {
+    let sound = adoptTraceFrom(rest, T, ms, list);
+    if (!sound) {
+      statsCache.clear(); diffCache.clear(); binCache.clear();
+      lastTrace = surfsBack(T); lastTraceKey = null; setVSRC(sourcesFrom(list)); scatPics(lastTrace);
+    }
+    if (read) read(sound);
+    return sound;
+  } finally { put(now); }
+}
+/* ---------- What is worked out from a trace, kept with it ----------
+   A screen's figures (engines/screen-stats.js), a field's key, the cavities found: each is worked out from the last trace
+   and the parts as they stand. A sweep's step kept (traceStore) comes round with its trace, and theirs came with it only
+   if they were kept by the trace. They were let go at every trace taken up, as what was kept was named by the part alone,
+   and one trace's figures would have been read for another's. Kept by the trace itself they cannot be; what is still to
+   be kept out is one worked out with the parts elsewhere than the trace has them (a part moved and not traced yet), so
+   one is kept only while the bench is the trace's own (traceIsBench). */
+// (or the trace is being made: what the tracer itself asks for as it ends, the cavities)
+export const traceBeingMade = () => traceDepth > 0;
+export const traceIsBench = () => lastTraceKey !== null && lastTraceKey === traceKeyNow();
 /* light round loops through free space and the fibres: what the tips send out, carried from
    one pass of the trace to the next, and how many passes it has had */
 let tipCarry = null, tipPass = 0, traceDepth = 0;
@@ -1464,7 +1508,7 @@ function bodyShadow(el, P, d3) {
   const sides = hulls.map(H => H.map((a, i) => { const b = H[(i + 1) % H.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-12, nu = (b[1] - a[1]) / l, nv = (a[0] - b[0]) / l; return [nu, nv, -(nu * a[0] + nv * a[1])]; }));
   const ir = makeSurf(el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: el.id, outline: hulls });
   ir.f = { ox: P[0], oy: P[1], c: nx, s: ny };
-  ir.maskMargin = (u, v) => { let m = Infinity; for (const E of sides) { let o = -Infinity; for (const [a, b, c] of E) { const q = a * u + b * v + c; if (q > o) o = q; } if (o < m) m = o; } return m; };
+  ir.maskMargin = (u, v) => { let m = Infinity; for (let k = 0; k < sides.length; k++) { const E = sides[k]; let o = -Infinity; for (let i = 0; i < E.length && o < m; i++) { const e = E[i], q = e[0] * u + e[1] * v + e[2]; if (q > o) o = q; } if (o < m) m = o; } return m; };      // (a solid further off than the nearest so far is passed over)
   return surfMade(ir, null, 'edge', el.id, P, d3);
 }
 /* the share of a beam of radius w, its centre at (u0, v0), that a part's outlines leave: row by row up the beam, what lies

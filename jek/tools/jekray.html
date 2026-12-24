@@ -2444,6 +2444,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   /* the longest waveform's name, and what stands in an empty Steps (auto), in full */
   .rt-swtable td select { min-width: 5.2rem; }
   .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(4ch + 0.6rem + 4px); }
+  /* the figures of a bench whose light is still being traced: of a moment ago (page/workers.js lightBehind) */
+  .rt-readout[data-readout] { transition: opacity 0.12s; }
+  .rt-behind .rt-readout[data-readout], .rt-behind .rt-diffcv, .rt-behind .rt-difffigs { opacity: 0.5; }
 </style>
 </head>
 <body>
@@ -11097,12 +11100,24 @@ function cellPlan(el, nu, dir, self, others, qLab) {
   });
   return plan;
 }
-/* the light's field factor through the cell at (u, v) on its centre plane: { amp, ph, od } */
+/* the light's field factor through the cell at (u, v) on its centre plane: { amp, ph, od }. A field asks for the same
+   points over and over (its legs, its amplitude and then its phase), so each is worked out once and kept with the plan,
+   the last PLAN_POINTS of them at most: the plan is of one bench and one light, and nothing in it changes */
+const PLAN_POINTS = 1 << 18;
 function evalPlan(plan, u, v) {
+  let M = plan.pts;
+  if (!M || M.n >= PLAN_POINTS) M = plan.pts = { n: 0, by: new Map() };
+  let R = M.by.get(u);
+  if (!R) M.by.set(u, R = new Map());
+  let q = R.get(v);
+  if (!q) { R.set(v, q = planAt(plan, u, v)); M.n++; }
+  return q;
+}
+function planAt(plan, u, v) {
   // (each slice's path: longer by 1 / cos for light crossing the cell at an angle, in the plane or tipped out of it)
   const N = CELL_SLICES, dx = plan.L / N, dm = dx * 1e-3 * (plan.sec || 1), S = plan.self;
   let od = 0, dsp = 0, Trun = 1;
-  const IP = new Float64Array(plan.pumps.length);
+  const IP = new Float64Array(plan.pumps.length), keeps = new Float64Array(plan.tr.length), kds = new Float64Array(plan.tr.length);
   for (let k = 0; k < N; k++) {
     const x = plan.dirSign * (-plan.L / 2 + (k + 0.5) * dx);            // mm along the cell, from its centre
     const Is = S ? S.I * Trun * beamShape(S, u - S.ly, v) : 0;
@@ -11111,13 +11126,17 @@ function evalPlan(plan, u, v) {
       const d = isFinite(P.w) ? (u + x * plan.tan) - (P.ly + x * P.tan) : 0;
       IP[i] = P.I * (P.prof ? P.prof(x) : 1) * (isFinite(P.w) ? beamShape(P, d, v) : 1);
     });
+    // the holes the other beams burn in each transition here, whatever this light's own intensity: once a slice
+    for (let i = 0; i < plan.tr.length; i++) {
+      let keep = 1, kd = 0;
+      for (const hl of plan.tr[i].holes) { const s = IP[hl.p] * hl.k; if (s > 1e-9) { const h2 = 0.5 * (1 - 1 / Math.sqrt(1 + s)); keep -= hl.wgt * h2; kd += hl.wd * h2; } }
+      keeps[i] = keep; kds[i] = kd;
+    }
     // absorption at a given own intensity: a midpoint step, as the beam saturates less as it fades
     const at = I0 => {
       let al = 0, dp = 0;
-      for (const q of plan.tr) {
-        const sat = I0 > 0 ? 1 / Math.sqrt(1 + I0 * q.k) : 1;
-        let keep = 1, kd = 0;
-        for (const hl of q.holes) { const s = IP[hl.p] * hl.k; if (s > 1e-9) { const h2 = 0.5 * (1 - 1 / Math.sqrt(1 + s)); keep -= hl.wgt * h2; kd += hl.wd * h2; } }
+      for (let i = 0; i < plan.tr.length; i++) {
+        const q = plan.tr[i], sat = I0 > 0 ? 1 / Math.sqrt(1 + I0 * q.k) : 1, keep = keeps[i], kd = kds[i];
         al += q.al * sat * Math.max(0, keep); dp += q.dp * sat - q.al * sat * kd;
       }
       return [al, dp];
@@ -20374,7 +20393,7 @@ function regionAt(R, x, y) {
   for (let i = 0; i < I.length; i++) { const s = I[i], d = s[0] * x + s[1] * y + s[2]; if (d < m) m = d; }
   for (let k = 0; k < O.length; k++) {
     const H = O[k]; let o = Infinity;
-    for (let i = 0; i < H.length; i++) { const s = H[i], d = s[0] * x + s[1] * y + s[2]; if (d < o) o = d; }
+    for (let i = 0; i < H.length && -o < m; i++) { const s = H[i], d = s[0] * x + s[1] * y + s[2]; if (d < o) o = d; }      // (a piece further off than the nearest so far is passed over)
     if (-o < m) m = -o;
   }
   return m;
@@ -20393,6 +20412,21 @@ function hullOf(P) {
 }
 // where one linear function of the cross-section is above 0: a side of its own, or everywhere or nowhere
 const above = (a, b, c) => { const l = Math.hypot(a, b); return l > 1e-9 ? [a / l, b / l, c / l] : [0, 0, c > 0 ? 1e9 : -1e9]; };
+/* The share of a beam in a region R (regionAt), after a shade's cuts. A beam not cut before it asks for the same few regions
+   over and over (the branches between the faces of two cubes, each as wide as the last): their answers are kept, by every
+   number that goes into them */
+const REGIONS_KEPT = 4096, regionShares = new Map();
+function regionShare(shade, R, tol) {
+  const cut = { lit: (x, y) => regionAt(R, x, y) };
+  if (shade && shade.cuts.length) return litShare(shade, cut, null, tol);
+  const key = R.in.join() + '|' + R.out.map(H => H.join()).join(';') + '|' + tol;
+  let S = regionShares.get(key);
+  if (S === undefined) {
+    if (regionShares.size >= REGIONS_KEPT) regionShares.clear();
+    regionShares.set(key, S = litShare(shade, cut, null, tol));
+  }
+  return S;
+}
 /* Where a beam of radius w that sets out from P on its way (axes X) lands on a body: from, the face plane it sets out from
    (null: across the beam at P), shade, its cuts. Null where all of it goes by; { whole: true, t } where it is all on the
    face its own axis meets (or next to all: less than a branch is followed for goes elsewhere); else { faces: [{ f, share, R, t }],
@@ -20432,8 +20466,8 @@ function facetsMet(B, P, X, w, from, shade) {
   shade = shadeAgain(shade, of => (own ? from && of !== from.s && met.some(a => a.f.s === of) : of === B.el.id || B.faces.some(f => f.s === of)), X.d, P, w);
   // (each share told to 1e-4 of the light: one of less than a hundredth is not followed)
   const S0 = shadeS(shade), tol = 1e-4 * S0, pastR = { in: [], out: B.convex ? [sidesOf(hullOf(met.flatMap(a => a.Q)))] : met.map(a => a.H) };
-  const faces = met.map(({ f, t, Q, R }) => ({ f, R, t: t[2] * w, at: Math.max(t[2] - 1.5 * Math.hypot(t[0], t[1]), Math.min(...Q.map(q => t[0] * q[0] + t[1] * q[1] + t[2]))) * w, S: regionAt(R, 0, 0) <= -REACH ? 0 : litShare(shade, { lit: (x, y) => regionAt(R, x, y) }, null, tol) })).filter(a => a.S > 0);
-  const Sp = own && B.convex ? 0 : litShare(shade, { lit: (x, y) => regionAt(pastR, x, y) }, null, tol), all = faces.reduce((a, q) => a + q.S, Sp);
+  const faces = met.map(({ f, t, Q, R }) => ({ f, R, t: t[2] * w, at: Math.max(t[2] - 1.5 * Math.hypot(t[0], t[1]), Math.min(...Q.map(q => t[0] * q[0] + t[1] * q[1] + t[2]))) * w, S: regionAt(R, 0, 0) <= -REACH ? 0 : regionShare(shade, R, tol) })).filter(a => a.S > 0);
+  const Sp = own && B.convex ? 0 : regionShare(shade, pastR, tol), all = faces.reduce((a, q) => a + q.S, Sp);
   // (light inside glass that comes to none of its faces, a focused beam's as wide as they are, ends on its top, its bottom or
   // a side its axis runs along: lost)
   const sum = own && B.convex && all < 0.995 * S0 ? S0 : all;
@@ -20776,11 +20810,11 @@ const SURF_MAKE = {
 };
 /* a trace as it is sent: with where each beam's surfaces came from (made.list, each [bench, which] or [its own source's
    place in the list, how, with what]), and which of its fibre network's lights are parts of the bench. Null where one
-   cannot be told (a vapour cell's, whose trace is never sent) */
-function surfsNoted(T) {
+   cannot be told (a vapour cell's); or, to be drawn only (some), sent without those, and marked so (made.some) */
+function surfsNoted(T, some) {
   if (!T || !T.beams) return null;
   const by = surfsOfTrace.get(T.beams), at = new Map(), list = [], base = new Map();
-  if (!by) return T.beams.length ? null : T;
+  if (!by) return !T.beams.length ? T : some ? Object.assign({}, T, { made: { list: [], ev: [], end: [], roots: null, some: true } }) : null;
   for (const [bn, L] of by) L.forEach((s, i) => base.set(s, [bn, i]));
   let ok = true;
   const ref = s => {
@@ -20788,13 +20822,13 @@ function surfsNoted(T) {
     if (s === null) return -1;
     if (at.has(s)) return at.get(s);
     let q = base.get(s);
-    if (!q) { const h = surfHow.get(s); if (!h) { ok = false; return -2; } q = [h[0] ? ref(h[0]) : -1, h[1], h[2]]; }
+    if (!q) { const h = surfHow.get(s); if (!h) { ok = false; return -2; } const up = h[0] ? ref(h[0]) : -1; if (up === -2) return -2; q = [up, h[1], h[2]]; }
     list.push(q); at.set(s, list.length - 1);
     return list.length - 1;
   };
   const ev = T.beams.map(b => ref(b.ev ? b.ev.surf : undefined)), end = T.beams.map(b => ref(b.endSurf));
   const roots = T.net && T.net.keys ? T.net.keys.map(K => (K.root && project.elements.includes(K.root) ? K.root.id : null)) : null;
-  return ok ? Object.assign({}, T, { made: { list, ev, end, roots } }) : null;
+  return ok || some ? Object.assign({}, T, { made: { list, ev, end, roots, ...(ok ? {} : { some: true }) } }) : null;
 }
 /* a trace sent from elsewhere, taken for the bench as it is now, the one it was made for: its surfaces made again */
 function surfsBack(T) {
@@ -21108,6 +21142,9 @@ const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + JSON.s
 // fibre component or a chip part sits (their networks are solved by what joins what: a fibre's length is its own
 // setting), and the way a fibre or waveguide is drawn across the bench
 const COSMETIC = new Set(['hide3d', 'label', 'name', 'assumed', 'design', 'source', 'lineColour', 'fillColour', 'scatScale', 'faceMap', 'mapScale', 'scatField', 'scatShape3d']);   // (scatScale: a particle's plots and pictures; faceMap, mapScale: how a screen's pattern is drawn; scatField, scatShape3d: a particle's pictures, see scatPics)
+/* those of them a trace's kept answers may carry (a part's name in a cavity's list, in a field's key), as they stand: an
+   answer kept with a trace that comes back after a part was renamed is worked out again */
+const cosmeticMark = () => project.elements.map(e => { let s = ''; for (const k of COSMETIC) if (e[k] !== undefined) s += k + ':' + (typeof e[k] === 'object' ? JSON.stringify(e[k]) : e[k]) + ';'; return s; }).join('|');
 const PLACED = new Set(['x', 'y', 'angle']), DRAWN = new Set(['path', 'ta', 'tb', 'route']);
 function keyCut(k, v) {
   if (COSMETIC.has(k)) return undefined;
@@ -21212,12 +21249,15 @@ function traceScene() {
 }
 /* The last trace held, with what the next one starts from (a laser's gain, a crystal's conversion, the beams that burn
    a vapour cell's holes): called, it is all put back, so a study may leave the bench as the page has it between its
-   steps and take up again from its own last one (ui/optimise.js scanGen) */
+   steps and take up again from its own last one (ui/optimise.js scanGen). What was read of it for the bench it is of, a
+   screen's figures, comes back with it where the bench is that one again (traceIsBench) */
 function holdTrace() {
   const T = lastTrace, K = lastTraceKey, ms = lastTraceMs, V = VSRC, G = gainSat, N = nlcConv, C = cellPumps, P = cellPlanMemo;
+  const read = traceIsBench() ? [statsCache, diffCache, binCache].map(M => [M, [...M]]) : [];
   return () => {
     lastTrace = T; lastTraceKey = K; lastTraceMs = ms; setVSRC(V); setGainSat(G); setNlcConv(N); cellPumps = C; setCellPlanMemo(P);
     statsCache.clear(); diffCache.clear(); binCache.clear();
+    if (read.length && traceIsBench()) for (const [M, kept] of read) for (const [k, v] of kept) M.set(k, v);
   };
 }
 /* While a sweep plays, the traces of its steps are kept, so the second cycle and after (and a sweep played over steps
@@ -21270,11 +21310,14 @@ const traceKeepable = T => !!T && !!traceParts(T);
    back to the page's own laser, as a trace here leaves them. Taken only while traces are kept (traceStoreOn), and never
    over one the page traced itself. */
 const traceKeyRestNow = () => traceKeyRest();
-function keepTraceFrom(rest, T, ms, list, step) {
+function keepTraceFrom(rest, T, ms, list, step, held) {
   // (while a sweep plays, or one's steps are being worked out ahead of it: stepStore.run)
   if (!traceStoreCan() || !(hooks.playing() || stepStore.run) || !T || typeof rest !== 'string') return false;
-  const key = loadGen + '|' + MODS.rev + '|' + rest;
-  if (traceStore.has(key)) return false;
+  // (held: traced with its particles' light held, as the page has it while their scattering is solved: heldMark)
+  const key = loadGen + '|' + MODS.rev + '|' + (held ? 'H|' : '') + rest;
+  // (one kept already, not read yet: read there, the very trace, it takes the figures)
+  const got = traceStore.get(key);
+  if (got) { if (!got.T.figs && T.figs) { got.T.figs = T.figs; got.T.figMs = T.figMs; } return true; }
   keepTrace(key, T, ms, sourcesFrom(list), step);
   return traceStore.has(key);
 }
@@ -21304,10 +21347,12 @@ function offerTrace(rest, T, ms, list) {
    (or, still to come, the page has none either: the page then asks for it as after its own trace). */
 /* a trace to hand for the bench as it is (one offered, or kept by a sweep), which traceScene takes without tracing */
 const traceAtHand = () => { const k = traceKeyBase(); return !!(traceOffer && traceOffer.key === k) || !!traceStore.get(k); };
+/* the same, a step's kept trace with its screens' figures too */
+const traceReadAtHand = () => { const got = traceStore.get(traceKeyBase()); return !!(got && got.T.figs); };
 const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatCache.get(e.id); return c && c.key && c.S && !c.S.error ? [e.id, c.key, c.S] : null; }).filter(Boolean);
 function adoptTraceFrom(rest, T, ms, list) {
-  if (!T || typeof rest !== 'string' || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + rest !== traceKeyBase() || !traceHasPics(T)) return false;
+  if (!T || typeof rest !== 'string' || T.made && T.made.some || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + rest !== traceKeyBase() || !traceHasPics(T)) return false;
   for (const [id, R] of Object.entries((T.scat && T.scat.parts) || {})) {
     const have = R && R.key ? scatFind(id, R.key, true) : null;
     if (R && R.state === 'ok' ? !have : !!have) return false;
@@ -21319,6 +21364,39 @@ function adoptTraceFrom(rest, T, ms, list) {
   afterTrace();
   return true;
 }
+/* A trace of the bench as it stood a moment ago, from the trace worker while a part is dragged (page/workers.js), taken as
+   the last trace so that all the light is drawn, and read, from one whole trace until the next comes: each beam, field and
+   figure as full as ever, only a moment behind the part. was: the parts as the worker was sent them (benchPose). They are
+   put back so for as long as it takes to take the trace up (its surfaces are the parts' own) and to read it (read()), so
+   what is read is what the bench read there; then they are where the hand has them again. It is filed under the bench it
+   is of, never this one: whatever needs the bench as it is now (traceScene) traces it. True where that trace is the one the
+   page would have made there (adoptTraceFrom); one that cannot be told so (a laser's gain settling, a mod's part) is drawn
+   under no bench's name, and its readings are not to be trusted */
+const benchPose = () => project.elements.map(e => [e, Object.assign({}, e)]);
+function traceBehind(rest, T, ms, list, was, read) {
+  if (!T) return false;
+  const now = new Map(benchPose()), put = q => { for (const [e, s] of q) { for (const k of Object.keys(e)) if (!(k in s)) delete e[k]; for (const k of Object.keys(s)) if (e[k] !== s[k]) e[k] = s[k]; } };
+  put(was);
+  try {
+    let sound = adoptTraceFrom(rest, T, ms, list);
+    if (!sound) {
+      statsCache.clear(); diffCache.clear(); binCache.clear();
+      lastTrace = surfsBack(T); lastTraceKey = null; setVSRC(sourcesFrom(list)); scatPics(lastTrace);
+    }
+    if (read) read(sound);
+    return sound;
+  } finally { put(now); }
+}
+/* ---------- What is worked out from a trace, kept with it ----------
+   A screen's figures (engines/screen-stats.js), a field's key, the cavities found: each is worked out from the last trace
+   and the parts as they stand. A sweep's step kept (traceStore) comes round with its trace, and theirs came with it only
+   if they were kept by the trace. They were let go at every trace taken up, as what was kept was named by the part alone,
+   and one trace's figures would have been read for another's. Kept by the trace itself they cannot be; what is still to
+   be kept out is one worked out with the parts elsewhere than the trace has them (a part moved and not traced yet), so
+   one is kept only while the bench is the trace's own (traceIsBench). */
+// (or the trace is being made: what the tracer itself asks for as it ends, the cavities)
+const traceBeingMade = () => traceDepth > 0;
+const traceIsBench = () => lastTraceKey !== null && lastTraceKey === traceKeyNow();
 /* light round loops through free space and the fibres: what the tips send out, carried from
    one pass of the trace to the next, and how many passes it has had */
 let tipCarry = null, tipPass = 0, traceDepth = 0;
@@ -21857,7 +21935,7 @@ function bodyShadow(el, P, d3) {
   const sides = hulls.map(H => H.map((a, i) => { const b = H[(i + 1) % H.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-12, nu = (b[1] - a[1]) / l, nv = (a[0] - b[0]) / l; return [nu, nv, -(nu * a[0] + nv * a[1])]; }));
   const ir = makeSurf(el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: el.id, outline: hulls });
   ir.f = { ox: P[0], oy: P[1], c: nx, s: ny };
-  ir.maskMargin = (u, v) => { let m = Infinity; for (const E of sides) { let o = -Infinity; for (const [a, b, c] of E) { const q = a * u + b * v + c; if (q > o) o = q; } if (o < m) m = o; } return m; };
+  ir.maskMargin = (u, v) => { let m = Infinity; for (let k = 0; k < sides.length; k++) { const E = sides[k]; let o = -Infinity; for (let i = 0; i < E.length && o < m; i++) { const e = E[i], q = e[0] * u + e[1] * v + e[2]; if (q > o) o = q; } if (o < m) m = o; } return m; };      // (a solid further off than the nearest so far is passed over)
   return surfMade(ir, null, 'edge', el.id, P, d3);
 }
 /* the share of a beam of radius w, its centre at (u0, v0), that a part's outlines leave: row by row up the beam, what lies
@@ -24666,9 +24744,9 @@ function drawTrail() {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.7; ctx.globalCompositeOperation = glowOp();
   ctx.drawImage(cv, 0, 0); ctx.restore();
 }
-function drawRays(stale) {
+function drawRays() {
   if (figure && figure.noLight) return;                                  // a figure with the light left out
-  const rays = stale && TW.rays ? TW.rays : lastTrace.rays;
+  const rays = lastTrace.rays;
   if (rays.length < RAY_LAYER_MIN || exporting || typeof document.createElement !== 'function') { drawRaysOn(ctx, rays); return; }
   // (while sweeps play the rays change every frame: drawn at the screen's own resolution then, and finer once they stop)
   const moving = hooks.playing(), frameKey = [W, H, DPR, project.tab, lightLayer, byPowerOn(), lightOf().rayWidth || 0, !!lightOf().glow, moving].join('|'), key = [V().cx, V().cy, V().scale, frameKey].join('|');
@@ -25449,9 +25527,10 @@ function render() {
   // a view newly on the screen (a bench opened, a tab switched to) is the one a later resize keeps in place, once the
   // bench is the size it is drawn at (a resize still to come, as the panels change, leaves the new view as saved)
   if (V() !== benchMidView) { const r = stage.getBoundingClientRect(); if (r.width === W && r.height === H) { benchMid = r.left + r.width / 2; benchMidY = r.top + r.height / 2; benchMidView = V(); } }
-  // stale: the bench moved on and a background trace is catching up; its rays are drawn,
-  // and the beams and fields, which need the full trace, wait for it
+  // stale: the bench moved on and a background trace is catching up; the last whole trace is drawn meanwhile, all of its
+  // light, and read as it came (page/workers.js takeBehind): a field for the bench as it is now waits for its own trace
   const stale = traceLater();
+  document.body.classList.toggle('rt-behind', stale && lightBehind());
   if (!stale) scatterKeepUp();       // a Particle part's scattered light, where the bench has moved on from it
   phosphorKick();                    // a phosphor screen's glow moves on with the light
   // a tab shown in 3D draws there instead (the 2D bench under it waits)
@@ -25460,13 +25539,13 @@ function render() {
   lightSwitchShown();
   // (the empty bench's note is looked at in 3D too: a part added there takes it away)
   // (a figure is of the bench from above whichever view is up: recorded, it is drawn here all the same)
-  if (in3d && !exporting) { updateReadouts(); updateEmpty(); return; }
+  if (in3d && !exporting) { if (!stale) updateReadouts(); updateEmpty(); return; }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   // a light bench: the parts as ever, the words dark, the light stronger (see benchLight)
   lightLayer = benchLight(); inBench = true;
   if (lightLayer) ctx.fillText = inkedText;
   try { renderAll(stale); } finally { if (ctx.fillText === inkedText) delete ctx.fillText; lightLayer = false; inBench = false; }
-  updateReadouts();
+  if (!stale) updateReadouts();
 }
 /* a part hidden (the eye in the parts list, hide3d): not drawn on the bench, 2D or 3D, and its name not shown; the light
    still meets it. Chosen in the list, it is drawn faintly, so the choice can be seen. */
@@ -25482,18 +25561,16 @@ function renderAll(stale) {
   drawFibres();
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle') draw(el);
   // (a particle's scattered field under the rays: laid on paper, over them it would tint the beam's rays)
-  if (!stale) drawScatField();
+  drawScatField();
   // (the rays traced: every source's in Rays, a source's with no beam in the others)
   if (lightOf().trail && !exporting) drawTrail();
-  drawRays(stale);
-  if (!stale) drawScatFans();
+  drawRays();
+  drawScatFans();
   // (a particle is a dot on a beam: drawn over the light, where it can be seen)
   for (const el of els) if (el.type === 'particle') draw(el);
-  if (!stale) {
-    setCloseupOn(drawCloseup());
-    const fieldShown = closeupOn ? new Set(popSources().map(e => e.id)) : drawPop();
-    drawBeams(fieldShown);
-  }
+  setCloseupOn(drawCloseup(stale));
+  const fieldShown = closeupOn ? new Set(popSources().map(e => e.id)) : drawPop(stale);
+  drawBeams(fieldShown);
   // (the boxes over the light: under a cover it is out of sight, as the parts are; it shows again at the cover's holes)
   hooks.boxDraw(ctx);
   // (the parts' outlines over the light)
@@ -28453,7 +28530,52 @@ function allSweeps() {
    step. */
 const TRACE_SHARE_MS = 30;
 function traceAhead(t, step) {
-  if (t) keepTraceFrom(t.rest, t.T, t.ms, t.V, step);
+  return !!t && keepTraceFrom(t.rest, t.T, t.ms, t.V, step, t.held);
+}
+/* A sweep's steps traced ahead of its first cycle, on a bench slow to trace: by the render workers, the traces alone and
+   before any field, coarse to fine as the field is rendered. Until each is in the play shows the nearest step before it
+   that is, the part and its light of that one step (ui/optimise.js tick), so the page traces none of them itself: it did,
+   each step as it came, while the workers traced the same ones. in: the steps in. Over (run null) once all are, or where
+   they cannot be kept, or are for another bench than the page now has: the play then traces as it goes. */
+const TRACES = { run: null };
+const tracesStop = () => { TRACES.run = null; };
+function tracesAhead(list, n, valueAt, live) {
+  tracesStop();
+  const pool = lightMs() > TRACE_SHARE_MS && traceStoreCan() && !closeupOnShow() && swPool();
+  if (!pool) return Promise.resolve(false);
+  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld() }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
+  // (those kept from an earlier play, read at the screens, are in already)
+  const saved = list.map(([el, path]) => getPath(el, path)), figs = figIds();
+  for (let i = 0; i < n; i++) { list.forEach(([el, path]) => setParam(el, path, valueAt(el, path, i))); if (figs.length ? traceReadAtHand() : traceAtHand()) run.in.add(i); }
+  list.forEach(([el, path], k) => setParam(el, path, saved[k]));
+  for (let q = order.length - 1; q >= 0; q--) if (run.in.has(order[q])) order.splice(q, 1);
+  let next = 0;
+  const one = async W => {
+    while (on() && next < order.length) {
+      const i = order[next++], sets = list.map(([el, path]) => [el.id, path, valueAt(el, path, i)]);
+      const o = await swAsk(W, proj, { sets, figs: figIds(), held: run.held }, 'steptrace');
+      if (!on()) return;
+      if (!traceAhead(o, stepKeyOf(sets))) { tracesStop(); return; }
+      run.in.add(i);
+      syncPanel();
+    }
+  };
+  // (true: every step's trace is kept as the play will want it to the end, so the fields' jobs need not send them)
+  return Promise.all(pool.map(one)).then(() => on() && run.in.size === n && !run.held, () => false).then(all => { if (TRACES.run === run) tracesStop(); if (!sweepJob) swRelease(); return all; });
+}
+/* the step to show for step i of n while the steps are being traced ahead: i, or the nearest before it that is in; null
+   when none is yet (the bench stays as it is). i as it is when nothing is traced ahead for the bench as it stands */
+function tracedStep(i, n) {
+  const R = TRACES.run;
+  if (!R || R.n !== n || R.held !== scatLayerHeld()) return i;
+  for (let k = 0; k < n; k++) { const j = (((i - k) % n) + n) % n; if (R.in.has(j)) return j; }
+  return null;
+}
+/* the steps of a cycle, coarse to fine: every 8th, then every 4th, 2nd, and the rest */
+function sweepCoarseToFine(n) {
+  const order = [], seen = new Set();
+  for (let st = 8; st >= 1; st >>= 1) for (let i = 0; i < n; i += st) if (!seen.has(i)) { seen.add(i); order.push(i); }
+  return order;
 }
 /* the run the sweeps' store keeps steps for (engines/sweep-store.js): these sweeps over n steps of the cycle */
 function sweepRun(list, n, period) {
@@ -28560,9 +28682,13 @@ function aheadPlain() {
   const list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
   const n = plainRun(list);
   scatWork.sweep = null;
-  if (!n || !project.elements.some(e => e.type === 'particle')) return;
+  tracesStop();
+  if (!n) return;
+  const at = (e, p, i) => stepValue(e.sweeps[p], i, n, 1 / e.sweeps[p].freq), live = () => list.every(([e, p]) => getEl(e.id) && e.sweeps && e.sweeps[p] && playing.has(sweepKey(e, p)));
   // (it plays at once; the particles' scattered light is added when every step's is solved: scatLayerHeld)
-  const run = particlesAhead(list, n, (e, p, i) => stepValue(e.sweeps[p], i, n, 1 / e.sweeps[p].freq), () => list.every(([e, p]) => getEl(e.id) && e.sweeps && e.sweeps[p] && playing.has(sweepKey(e, p))));
+  const run = project.elements.some(e => e.type === 'particle') ? particlesAhead(list, n, at, live) : null;
+  tracesAhead(list, n, at, live);
+  if (!run) return;
   Promise.resolve(run).then(() => { requestRender(); syncPanel(); });
 }
 function play(el, path) {
@@ -28691,16 +28817,17 @@ function sweepEditCheck() {
    the next frame brings it up to date as it does any change (in the background while a sweep plays: page/workers.js
    traceLater), not the page held for it */
 const SWEEP_CHECK_MS = 250, SWEEP_SLOW_MS = 200;
-function traceBack() { if (TEST_MODE || !(lastTraceMs > SWEEP_SLOW_MS)) traceScene(); else requestRender(); }
+// (back: the trace held from before the look, taken up again as it was, its figures with it, where it is this bench's)
+function traceBack(back) { if (back) back(); if (lastTraceKey !== null && lastTraceKey === traceKeyNow()) return; if (TEST_MODE || !(lastTraceMs > SWEEP_SLOW_MS)) traceScene(); else requestRender(); }
 function sweepRef(list, n, period) {
   const srcs = popSources();
   if (!srcs.length) return { key: '', n, period, tab: project.tab };
-  const saved = list.map(([el, path]) => getPath(el, path));
+  const saved = list.map(([el, path]) => getPath(el, path)), back = holdTrace();
   list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], 0, n, period)));
   traceScene();
   const light = popKeyOf(lastTrace.beams, srcs), key = light + '|' + sweepVol.boxKey();
   list.forEach(([el, path], k) => setParam(el, path, saved[k]));
-  traceBack();
+  traceBack(back);
   return { key, light, n, period, shape: sweepShapes(list), tab: project.tab };
 }
 /* what a sweep's steps are, other than its rate (which the steps hold at): From, To, its phase and shape; the frames
@@ -29042,11 +29169,13 @@ function renderSweepFrames(list, onDone) {
     // as all of them took, 48 s for 30 steps of a bench at 1.6 s a trace, at every Play and every change of Steps. So it is
     // given a quarter of a second: not through them by then, it is not known, and the render sees to it on the workers,
     // where a step whose field is kept already costs its trace alone.)
-    let all = true;
+    let all = true; const back = holdTrace();
     const tEnd = performance.now() + SWEEP_CHECK_MS;
     for (let i = 0; i < n && all; i++) {
       if (!TEST_MODE && performance.now() > tEnd) { all = false; break; }
       list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, period)));
+      // (nor is one step traced here where a trace is slow and the step's is not kept: the workers trace them, tracesAhead)
+      if (lightMs() > TRACE_SHARE_MS && traceStoreCan() && !closeupOnShow() && !SW.failed && !traceAtHand()) { all = false; break; }
       traceScene();
       const srcs = popSources();
       // (the bench's field, and in 3D its volume: a step with only one of them would be worked out live as it played)
@@ -29057,7 +29186,7 @@ function renderSweepFrames(list, onDone) {
       for (const scr of fieldReadouts()) { const J = all && popScreenPrep(scr); if (J && (!fieldFrames.screens.has(J.key) || (traps.includes(scr.id) && fieldFrames.screens.get(J.key).trapLeft))) all = false; else if (J) stepClaim('screens', J.key); }
     }
     list.forEach(([el, path], k) => setParam(el, path, saved[k]));
-    traceBack();
+    traceBack(back);
     if (all) { fieldRendered = { keys: new Set(list.map(([el, path]) => sweepKey(el, path))), period, n, ref: sweepRef(list, n, period) }; changed(false); onDone(); return; }
   }
   // the cycle as it is now: a rate changed meanwhile moves the steps with it, each the same point of its cycle
@@ -29250,8 +29379,9 @@ function swAsk(W, proj, args, kind) {
     // (a step's swept values change the worker's bench from the one it was sent: until it is sent the bench again, only
     // another step, which sets them all again, may take it as it is. A 3D view's share of a paused step's field asked of a
     // worker still at the last step it rendered was answered as another bench's, and asked again, for ever)
-    if (W.sent !== proj || (W.stepped && msg.kind !== 'step')) { msg.proj = proj; W.sent = proj; W.stepped = false; }
-    if (msg.kind === 'step' && args && args.sets && args.sets.length) W.stepped = true;
+    const steps = /^step/.test(msg.kind);
+    if (W.sent !== proj || (W.stepped && !steps)) { msg.proj = proj; W.sent = proj; W.stepped = false; }
+    if (steps && args && args.sets && args.sets.length) W.stepped = true;
     W.w.postMessage(msg);
   });
 }
@@ -29306,12 +29436,11 @@ let previewMs = 3000, previewOff = false;
 /* (the tests: the least full render a preview is made for, ms; off: false) */
 function setSweepPreview(ms) { previewOff = ms === false; previewMs = ms > 0 || ms === 0 ? ms : 3000; }
 function renderOnPool(pool, list, n, cyc, job, onDone) {
-  const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), traps = trapScreens(), prep = modsPrep(list), trace = lastTraceMs > TRACE_SHARE_MS && !MODS.packs.size;
+  const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), traps = trapScreens(), prep = modsPrep(list), slow = lightMs() > TRACE_SHARE_MS && !MODS.packs.size;
+  let trace = slow;
   const gone = () => list.some(([el, path]) => !getEl(el.id) || !el.sweeps || !el.sweeps[path]);
   const keys = new Set(list.map(([el, path]) => sweepKey(el, path)));
-  // coarse to fine: every 8th step, then every 4th, 2nd, and the rest
-  const order = [], seen = new Set();
-  for (let st = 8; st >= 1; st >>= 1) for (let i = 0; i < n; i += st) if (!seen.has(i)) { seen.add(i); order.push(i); }
+  const order = sweepCoarseToFine(n);
   let first = Math.ceil(n / 8);
   const done = job.done;
   let next = 0, started = !!job.layered;       // (layered: playing already)
@@ -29349,7 +29478,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       await prep(sets);
       if (!live()) return;
       const cz = pass === 'coarse' ? PREVIEW_N : 0, t0 = performance.now();
-      let o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: trace && pass !== 'full', coarse: cz, card: fieldCardArg(), have: K ? stepHave(sets, ids, traps) : null });
+      let o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: trace && pass !== 'full', figs: figIds(), coarse: cz, card: fieldCardArg(), have: K ? stepHave(sets, ids, traps) : null });
       if (!live()) return;
       if (o.had) job.clock.skip(W);
       // (the first coarse step in says whether there is a preview to make: nothing of the bench was held coarse, and
@@ -29428,7 +29557,9 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   };
   // stopped part way: what plays on is worked out live, not held to the coarse steps rendered so far
   job.cancel = () => { if (!live()) return; sweepJob = null; if (!job.quiet) { jobStopped(job); barsDown(); } swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
-  Promise.all(pool.map(runOne)).then(() => {
+  // (playing beside it on a bench slow to trace: the steps' traces first, which the play goes by, then their fields)
+  const stepsTraced = slow && job.layered ? tracesAhead(list, n, (el, path, i) => stepValue(el.sweeps[path], i, n, cyc()), () => live() && !gone()) : Promise.resolve(false);
+  stepsTraced.then(all => { if (all) trace = false; job.t0 = performance.now(); job.clock.clear(); return Promise.all(pool.map(runOne)); }).then(() => {
     if (!live()) { preDrop(); return null; }
     if (pass !== 'coarse') return null;
     // the preview is in: added to the playing sweep, and every step it holds rendered again in full, each put in its place
@@ -29828,8 +29959,12 @@ function faceArrivals(el) {
   let M = FACE_ARRIVALS.get(B);
   if (!M) FACE_ARRIVALS.set(B, M = new Map());
   const k = el.id + '|' + B.length + '|' + JSON.stringify([el.x, el.y, el.z, el.angle, el.tip, el.roll, el.length, el.core, el.na, el.mm, el.coll, el.type]);
-  if (!M.has(k)) M.set(k, faceArrivalsOf(el));
-  return M.get(k);
+  if (M.has(k)) return M.get(k);
+  const out = faceArrivalsOf(el);
+  // (a trace that may come round again, a sweep's: only what is read with the parts where it has them, traceIsBench; the
+  // stops on the way are the parts' own)
+  if (!traceStoreOn() || traceBeingMade() || traceIsBench()) M.set(k, out);
+  return out;
 }
 function faceArrivalsOf(el) {
   const B = lastTrace.beams || [], out = [], f = frame(el);
@@ -46401,6 +46536,8 @@ function tick(t) {
     tq = (((playStep % n) + n) % n);
     const D = fieldRendered.done;
     if (D && D.size) for (let k = 0; k < n && !D.has(tq); k++) tq = (tq - 1 + n) % n;
+    // (its steps still being traced ahead: the nearest that is, or none moves yet)
+    tq = tracedStep(tq, n);
   } else setPlayStep(null);
   paceStep(t, last, clockT - from);
   let moved = !!P;
@@ -46412,9 +46549,10 @@ function tick(t) {
     // FIELD_FRAMES), the same points its field is rendered at. The step by its
     // number in the cycle, as stepValue has it, so each cycle comes back to the very same values: each step's trace, 3D
     // light and particle's answer are kept and found again, and the rays match the field rendered for the step
-    const n = fieldFramesOf(sw), own = P ? 0 : Math.round(clockT * n * sw.freq);
+    const n = fieldFramesOf(sw), own = P ? 0 : tracedStep(((Math.round(clockT * n * sw.freq) % n) + n) % n, n);
+    if (own === null || tq === null) { moved = false; continue; }
     const was = getPath(el, p.path);
-    setParam(el, p.path, P ? stepValue(sw, tq, fieldRendered.n, P) : stepValue(sw, ((own % n) + n) % n, n, 1 / sw.freq));
+    setParam(el, p.path, P ? stepValue(sw, tq, fieldRendered.n, P) : stepValue(sw, own, n, 1 / sw.freq));
     if (getPath(el, p.path) !== was) moved = true;
     sweepMoved(el, p.path);
   }
@@ -46424,7 +46562,8 @@ function tick(t) {
   // (the next step's frame asked for before the drawing, which may ask for another after it: the step then comes first in
   // that frame and its drawing stands for both)
   setAnimFrame(requestAnimationFrame(tick));
-  if (moved) { traceScene(); syncPanel(); renderNow(); }
+  // (a step said to be in and traced here all the same is not this bench's: no more is made of the steps ahead)
+  if (moved) { const c = traceCount; traceScene(); if (traceCount !== c) tracesStop(); syncPanel(); renderNow(); }
   sweepsSync();
 }
 function updateSweepButtons() {
@@ -55144,9 +55283,9 @@ function holdScale(el, which, v) {
 function diffractionSection(el, more) {
   // (its views chosen as a readout tab's views are: a row of tabs, the one shown marked)
   const tabs = h('div', { class: 'rt-views' });
-  const cv = h('canvas', { style: 'width:100%;display:block' });
+  const cv = h('canvas', { class: 'rt-diffcv', style: 'width:100%;display:block' });
   const scaleRow = propTable(el, [{ name: 'Map scale', choose: [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], get: () => el.mapScale, set: v => { el.mapScale = v; }, opts: { rebuild: false } }]);
-  const box = h('div', { class: 'rt-readout' });
+  const box = h('div', { class: 'rt-readout rt-difffigs' });
   const views = [['map', 'Irradiance'], ['phase', 'Phase'], ['pol', 'Polarisation'], ['psf', 'Profiles'], ['mtf', 'MTF'], ['ee', 'Enclosed energy']];
   // (the two long names shown short, so the six fit a row: each keeps its words for a screen reader and in its tooltip)
   const SHORT = { Polarisation: 'Polar.', 'Enclosed energy': 'Energy' };
@@ -55167,7 +55306,7 @@ function diffractionSection(el, more) {
     scaleRow.style.display = vs(el).diffView === 'map' ? '' : 'none';
     const says = D ? curveWords(D, vs(el).diffView) : '';
     curveKey.textContent = says; curveKey.hidden = !says;
-    cv.style.opacity = busy && !playing.size ? '0.5' : '1';      // while sweeps play, each field shows as it arrives
+    cv.style.opacity = box.style.opacity = busy && !playing.size ? '0.5' : '';      // while sweeps play, each field shows as it arrives
     if (!D) {
       keyBox.style.display = 'none';
       drawDiff(cv, null, el);
@@ -55773,7 +55912,7 @@ function scatPump() {
     // (one asked for live: still wanted only if the bench still asks for it)
     if (!w || (!q.proj && (!scatterPrep(el) || scatterPrep(el).key !== q.key))) { if (q.resolve) q.resolve(null); syncPanel(); scatPump(); return; }
     SCW.job = Object.assign(q, { id: ++SCW.seq, t0: performance.now(), prog: null });
-    w.postMessage({ id: SCW.job.id, kind: q.kind, args: { id: q.elId, sets: q.sets || null, trap: false, trace: !!q.trace, cavx: cavExperimental() }, proj: q.proj || fwProject(), mods: modDelta(w) });
+    w.postMessage({ id: SCW.job.id, kind: q.kind, args: { id: q.elId, sets: q.sets || null, trap: false, trace: !!q.trace, figs: figIds(), cavx: cavExperimental() }, proj: q.proj || fwProject(), mods: modDelta(w) });
     syncPanel();
   }, SCW.queue[0].proj ? 0 : 120);
 }
@@ -55781,7 +55920,7 @@ function scatPump() {
    is replaced, and one running for a state the bench has left is dropped */
 function scatWant(el, key, kind) {
   SCW.queue = SCW.queue.filter(q => q.proj || q.elId !== el.id || q.kind !== kind);
-  const live = { kind, elId: el.id, key, trace: kind === 'scatter' && lastTraceMs > TRACE_SHARE_MS };
+  const live = { kind, elId: el.id, key, trace: kind === 'scatter' && lightMs() > TRACE_SHARE_MS };
   // (live work goes before a sweep's steps solved ahead)
   const at = SCW.queue.findIndex(q => q.proj);
   if (at < 0) SCW.queue.push(live); else SCW.queue.splice(at, 0, live);
@@ -55817,7 +55956,7 @@ async function particlesAhead(list, n, valueAt, live, wanted) {
   const run = SCW.ahead = { i: 0, n, done: 0, of: n * parts.length, t0: performance.now(), names: parts.map(e => e.name) };
   // (on a bench slow to trace, each step's trace comes back with its answer, the last particle's of the step, so that the
   // page need not trace the step when it plays: TRACE_SHARE_MS in ui/sweeps.js)
-  const proj = fwProject(), slow = lastTraceMs > TRACE_SHARE_MS;
+  const proj = fwProject(), slow = lightMs() > TRACE_SHARE_MS;
   try {
     // (a step the render does not keep is put by, not solved and not counted in what is left, and looked at again after
     // the rest: the render may take it up after all, once it knows what each step takes: ui/sweeps.js stepDone)
@@ -57631,7 +57770,9 @@ function popSurface(F, q, ev) {
    Gaussian mode, spectrum and losses. */
 const CAV_TOL_ANGLE = 0.01;          // rad: incoming directions this close count as the same event
 let cavCache = null;
-function setCavCache(v) { return (cavCache = v); }
+function setCavCache(v) { if (lastTrace) cavKept.delete(lastTrace); return (cavCache = v); }
+// (and by the trace, for a sweep's step that comes round again: traceIsBench, engines/trace.js)
+const cavKept = new WeakMap();
 const surfIds = new WeakMap(); let surfNext = 1;
 const surfId = s => {
   // an element and where along it: the same across reloads, so a cavity keeps its name and settings
@@ -58021,6 +58162,8 @@ function cavLoops(beams) {
 }
 function findCavities() {
   if (cavCache && cavCache.trace === lastTrace) return cavCache.list;
+  const had = lastTrace && cavKept.get(lastTrace);
+  if (had && had.mark === cosmeticMark()) { cavCache = had; return had.list; }
   const beams = (lastTrace && lastTrace.beams) || [];
   const best = new Map();
   for (const L of cavLoops(beams)) { const had = best.get(L.canon); if (!had || L.reps > had.reps) best.set(L.canon, L); }
@@ -58034,6 +58177,7 @@ function findCavities() {
     list.push(c);
   }
   cavCache = { trace: lastTrace, list };
+  if (lastTrace && traceStoreOn() && (traceBeingMade() || traceIsBench())) cavKept.set(lastTrace, Object.assign(cavCache, { mark: cosmeticMark() }));
   return list;
 }
 function cavAnalyse(path, s, p, beams) {
@@ -61679,9 +61823,18 @@ function readAsk(r) {
   });
 }
 async function readFlush() {
+  const R = readTake();
+  if (!R) return;                              // (taken along with the cuts: gpuCuts)
+  submit();
+  try { await mapped(R.maps); } catch (err) { R.fail(err); return; }
+  R.give();
+}
+/* the reads asked for, their copies queued: the buffers to wait for, and what to do once they are in or have failed (null: none asked) */
+function readTake() {
   const q = readQ, G = GPU;
   readQ = null;
-  if (!G) { for (const r of q) r.rej(new Error('JEKray card: lost')); return; }
+  if (!q) return null;
+  if (!G) { for (const r of q) r.rej(new Error('JEKray card: lost')); return null; }
   // each size's sums since its last read, and each field asked for in a buffer of its own (the size's own, then new ones)
   const sums = new Map(), maps = [], made = [];
   for (const r of q) {
@@ -61692,8 +61845,9 @@ async function readFlush() {
     enc().copyBufferToBuffer(r.F.g.s, 0, b, 0, 8 * NN); enc().copyBufferToBuffer(r.F.g.p, 0, b, 8 * NN, 8 * NN);
     maps.push(b); r.buf = b;
   }
-  submit();
-  try { await mapped(maps); } catch (err) { for (const r of q) r.rej(err); for (const b of made) b.destroy(); return; }
+  return { maps, fail: err => { for (const r of q) r.rej(err); for (const b of made) b.destroy(); }, give: () => readGive(q, sums, made) };
+}
+function readGive(q, sums, made) {
   const got = new Map();
   for (const [Z, n] of sums) {
     if (!n) { got.set(Z, () => null); continue; }
@@ -61894,7 +62048,8 @@ function cutRecords(R, at, plan) {
 /* How much of its grid a field fills (field2Fill in field2d.js), queued: the sums it is worked out from are read with
    the cuts, and give is handed them then (field2Fill's four sums: fillFrom in field2d.js makes them the figure) */
 function gpuFillAsk(g, N, give) { GPU.fillJobs.push({ g, N, give }); }
-/* every cut asked for, worked out and read back together, and the fills asked for with them (a promise) */
+/* every cut asked for, worked out and read back together, and the fills asked for with them (a promise); whatever else
+   has been asked for by then (readAsk) is read in the same wait */
 async function gpuCuts() {
   const G = GPU, jobs = G.cutJobs, fills = G.fillJobs;
   G.cutJobs = []; G.fillJobs = [];
@@ -61957,8 +62112,10 @@ async function gpuCuts() {
     e.end();
   }
   enc().copyBufferToBuffer(Z.cutsOut, 0, Z.cutsRead, 0, 8 * total);
+  const more = readTake();
   submit();
-  await mapped(Z.cutsRead);
+  try { await mapped(more ? [Z.cutsRead, ...more.maps] : Z.cutsRead); } catch (err) { if (more) more.fail(err); throw err; }
+  if (more) more.give();
   const T = new Float32Array(Z.cutsRead.getMappedRange(0, 8 * total));
   for (const f of fills) { const n = f.N, o = 2 * f.at, m = k => Float64Array.from(T.subarray(o + k * n, o + (k + 1) * n)); f.give([0, 1, 2, 3].map(m)); }
   for (const j of jobs) for (let c = 0; c < 2; c++) for (let k = 0; k < j.t; k++) {
@@ -63361,7 +63518,7 @@ function runSlim(R) {
   for (const sg of R.segs) if (sg.eng === '2d' && sg.F0 && !sg.F0.slim) { sg.F0 = fieldSlim(sg.F0); sg.leg = null; R.slim = true; }
   return R;
 }
-const popState = { key: '', result: null, timer: null, job: null };
+const popState = { key: '', result: null, timer: null, job: null, of: null };      // (of: what the result is of, ui/heavy.js popHeld)
 
 const popSources = () => lightOf().field ? allSources().filter(beamOn) : [];
 /* The element a beam's surface belongs to, for the keys that say whether a field must be
@@ -63381,18 +63538,26 @@ const evElementKey = ev => { const e = evElement(ev); if (!e || !(e.sweeps || e.
 const keySorted = (k, v) => { if (!v || typeof v !== 'object' || Array.isArray(v) || ArrayBuffer.isView(v)) return v; const o = {}; for (const q of Object.keys(v).sort()) o[q] = v[q]; return o; };
 // (what a run reads of a source, a beam or the bench belongs in here: test/node/field-keys.test.mjs changes each setting in
 // turn and looks for a field that moves while this stays)
-// asked for several times a frame: the beams part once per trace
-let popKeyMemo = { beams: null, cfg: '', key: '' };
+// asked for several times a frame, and of each of a sweep's steps again as it comes round: the beams part once per trace
+// (popKeyKept: by the beams, so kept while their trace is; for the parts named and written on as they were, cosmeticMark)
+let popKeyMemo = { beams: null, cfg: '', turn: -1, key: '' };
+const popKeyKept = new WeakMap();
 function popKeyOf(beams, srcs, all = beams) {
+  if (!beams) return 'untraced';          // (a page drawn before its first trace is back from the worker: no light yet, and no field is this key's)
   const ids = new Set(srcs.map(e => e.id));
   const cfg = accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.popModel, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)])) + JSON.stringify(project.cavityLock || {});
-  if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg) return popKeyMemo.key;
+  // (the last one asked for, until another trace is taken up: this one's, come round again, is read from what was kept)
+  const turn = traceCount + traceStoreHits;
+  if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg && popKeyMemo.turn === turn) return popKeyMemo.key;
+  const mark = cosmeticMark(), old = popKeyKept.get(beams), had = old && old.mark === mark ? old : { mark, by: new Map() };
+  if (had !== old) popKeyKept.set(beams, had);
+  if (had.by.has(cfg)) { popKeyMemo = { beams, cfg, turn, key: had.by.get(cfg) }; return popKeyMemo.key; }
   // (a beam's parent by its place among these beams, not the whole trace's (all, of which beams may be a part): the same
   // light keeps its key when other sources' beams come before it)
   const mine = beams.filter(b => ids.has(b.src)), at = new Map(mine.map((b, i) => [b, i]));
   const key = '[' + cfg + ',' + JSON.stringify(mine.map(b =>
     [b.parent >= 0 && all[b.parent] ? (at.has(all[b.parent]) ? at.get(all[b.parent]) : -2) : b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3, b.par, b.fo, !!b.fan, b.cutQ, b.gpl, b.ng]), keySorted) + ']';
-  popKeyMemo = { beams, cfg, key };
+  popKeyMemo = { beams, cfg, turn, key }; if (beams === lastTrace.beams && traceIsBench()) had.by.set(cfg, key);
   return key;
 }
 
@@ -63896,7 +64061,11 @@ function* popRunGen(beams, srcs, opts = {}) {
     // branches that run together add as fields, so they are drawn as one
     const items = popGroups(segs);
     // (on the card: every group's cuts asked for, and read back together)
-    if (card) { yield* together(items.flatMap(g => (g.members.length > 1 ? g.members.filter(m => m.F0.g).map(m => cardPre(m.F0)) : []))); for (const item of items) popSlicesAhead([item], opts.per); yield gpuCuts(); }
+    // (and, with them, the power of each beam that meets others: what a slice is drawn against, popGroupCut)
+    if (card) {
+      for (const item of items) popSlicesAhead([item], opts.per);
+      yield* together([...items.flatMap(g => (g.members.length > 1 ? g.members.filter(m => m.F0.g).map(m => cardPre(m.F0)) : [])), (function* () { yield gpuCuts(); })()]);
+    }
     for (const item of items) {
       // (slices kept from a run of the same light are drawn as they are: see popSliceCache)
       const sk = sliceKey(item, opts.per), kept = sk ? sliceGet(sk) : undefined;
@@ -65187,12 +65356,56 @@ function heavyShow(key, est, held) {
 }
 function heavyHide() { if (heavy.box) heavy.box.hidden = true; heavy.key = null; }
 
+/* The field last finished, still drawn while a part is dragged and until the one where it is let go is in: the light does
+   not vanish under the hand, it follows. Only on the parts it was worked out for (none put on or taken off since, no other
+   bench). popState.of: those parts, the beams its slices are along, and whether a drag has begun on it */
+const popHeld = key => {
+  const O = popState.of;
+  if (!O || O.R !== popState.result || !O.R || playing.size) return false;
+  if (key === popState.key) { O.held = midDrag(); return false; }
+  if (midDrag()) O.held = true;
+  return O.held && O.parts.length === project.elements.length && O.parts.every((e, i) => project.elements[i] === e);
+};
+const popTaken = (R, beams, held) => { popState.of = { R, beams, held, parts: project.elements.slice() }; };
+/* The field at a place the drag has passed, worked out in the worker and shown when it is done, and then the next: one
+   under way is never let go for the next move, or none would finish. Of the bench as the trace on show has it: the bench
+   as it is, or, where the trace is behind (a bench slow to trace), as it was sent to be traced */
+function popMidDrag() {
+  if (popState.job || !popState.result) return;
+  const behind = TW.proj, srcs = popSources(), beams = lastTrace.beams;
+  if (!behind && lastTraceKey !== traceKeyNow() || !srcs.length) return;
+  const proj = behind || fwProject(), est = fieldCost(beams, srcs), job = { key: null, proj, t0: performance.now(), raw: est.raw };
+  popState.job = job;
+  const over = () => { if (popState.job === job) popState.job = null; };
+  fwRequest('bench', 'bench', { card: fieldCardArg() }, proj).then(o => {
+    if (popState.job !== job) return;
+    over();
+    // (let go where the field on show already is: this one, of a place passed, is not wanted)
+    if (!midDrag() && popState.key === popKeyOf(lastTrace.beams, popSources())) return;
+    if (o && o.R.segs.every(g => beams[g.i])) {
+      fieldSpeedLearn(performance.now() - job.t0, job.raw);
+      popState.result = fwUnpackRun(o.R, beams); popState.key = o.key;
+      popTaken(popState.result, beams, true);
+      fieldCardNote(o);
+      if (!midDrag()) syncPanel();
+    }
+    requestRender();
+  }).catch(() => { over(); requestRender(); });
+}
+
 /* Runs the field a few tens of milliseconds at a time; a change to the bench restarts it */
 function schedulePop() {
   if (popState.timer || TEST_MODE || sweepJob || fieldHeld()) return;
+  if (midDrag() && !playing.size) {
+    if (fieldWorker()) popMidDrag();
+    return;
+  }
   if (fieldWorker()) {
     popState.timer = setTimeout(() => {
       popState.timer = null;
+      if (midDrag() && !playing.size) { requestRender(); return; }
+      // (let go where the field under way is being worked out: that one is waited for)
+      if (popState.job && popState.job.proj && popState.job.proj === fwProject()) return;
       const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
       if (key === popState.key || (popState.job && popState.job.key === key)) return;
       if (!srcs.length) { popState.result = null; popState.key = key; popState.job = null; heavyHide(); requestRender(); return; }
@@ -65251,27 +65464,28 @@ function schedulePop() {
 /* The field overlay; returns the sources it drew, so their envelopes are only outlined */
 /* (tests) the bench's field as last drawn: its key, or null when none was (outlines only) */
 const popShown = { key: null };
-function drawPop() {
+function drawPop(stale) {
   popShown.key = null;
   const srcs = popSources();
-  if (!srcs.length) return new Set();
+  if (!srcs.length || !lastTrace.beams) return new Set();
   // a sweep playing while its field renders: the outlines show, and the field comes for every step at once
   if (fieldHeld()) return new Set();
-  // mid-drag the field is stale at every step: the outlines show, and it is worked out on release
-  if (drag && drag.started && (drag.mode === 'move' || drag.mode === 'rotate') && !playing.size) return new Set();
   const key = popKeyOf(lastTrace.beams, srcs);
   if (key !== popState.key && fieldFrames.bench.has(key)) {
     popState.key = key; popState.result = benchFrame(key); popState.job = null;
   }
-  if (key !== popState.key) { schedulePop(); return new Set(); }
+  const held = popHeld(key);
+  if (key !== popState.key) { if (!stale || midDrag()) schedulePop(); if (!held) return new Set(); }
   const R = popState.result;
   if (!R) return new Set();
+  const beams = held ? popState.of.beams : lastTrace.beams;
+  if (!held && (!popState.of || popState.of.R !== R || popState.of.beams !== beams)) popTaken(R, beams, midDrag());
   const shown = new Set(srcs.map(e => e.id));
   // The field is drawn once for a view, on a layer of its own (thousands of slices). While the
   // view moves (a pan, a zoom) the layer is moved and scaled to match, and drawn afresh once
   // the view has settled, as the rays' layer is: a drag stays smooth however many slices there are.
   const frameKey = [W, H, DPR, project.tab, lightLayer, lightOf().scale].join('|'), key2 = [V().cx, V().cy, V().scale, frameKey].join('|');
-  const L = popLayer, same = L.R === R && L.T === lastTrace && L.frame === frameKey;
+  const L = popLayer, same = L.R === R && L.T === beams && L.frame === frameKey;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = glowOp();
@@ -65305,7 +65519,7 @@ function drawPop() {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     clearTimeout(L.timer);
     L.timer = setTimeout(() => { L.settled = true; requestRender(); }, 200);
-    popShown.key = key;
+    popShown.key = popState.key;
     return shown;
   }
   if (!same || L.key !== key2) {
@@ -65313,24 +65527,24 @@ function drawPop() {
     if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
     const c = cv.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cw, ch);
-    drawPopOn(c, R);
-    L.R = R; L.T = lastTrace; L.frame = frameKey; L.key = key2; L.view = { cx: V().cx, cy: V().cy, scale: V().scale }; L.settled = false;
+    drawPopOn(c, R, beams);
+    L.R = R; L.T = beams; L.frame = frameKey; L.key = key2; L.view = { cx: V().cx, cy: V().cy, scale: V().scale }; L.settled = false;
   }
   ctx.drawImage(L.cv, 0, 0);
   ctx.restore();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  popShown.key = key;
+  popShown.key = popState.key;
   return shown;
 }
 const popLayer = { cv: null, R: null, T: null, frame: '', key: '', view: null, settled: true, timer: null };
 /* the field's slices onto a context, at the view as it is now */
-function drawPopOn(c, R) {
+function drawPopOn(c, R, beams) {
   const s = V().scale;
   c.save();
   c.globalCompositeOperation = glowOp();
   c.imageSmoothingEnabled = true;
   // each segment cut along the surfaces it runs between (see segPlanes), its end slices drawn on past its ends to meet them
-  const TB = lastTrace.beams || [], at = new Map(TB.map((b, i) => [[b.x0, b.y0, b.dx, b.dy].join(','), i]));
+  const TB = beams || [], at = new Map(TB.map((b, i) => [[b.x0, b.y0, b.dx, b.dy].join(','), i]));
   const dec = fieldDec(lightOf().scale);
   for (const sg of R.segs) {
     const D = sg.draw, b = sg.b;
@@ -65429,19 +65643,21 @@ const closeState = { key: '', img: null, info: null, step: 2, timer: null };
 
 /* Draws the close-up; returns true when it has taken over from the ordinary overlay. A new
    view is drawn coarse first, then refined once it has been still for a moment. */
-function drawCloseup() {
+function drawCloseup(stale) {
   const s = V().scale, wmm = W / s;
   if (wmm >= CLOSEUP_MM) return false;
   const srcs = popSources();
   if (!srcs.length || fieldHeld()) return false;     // (a sweep's field still rendering: none shown)
   const key = popKeyOf(lastTrace.beams, srcs);
   if (key !== popState.key && fieldFrames.bench.has(key)) { popState.key = key; popState.result = benchFrame(key); popState.job = null; }
-  if (key !== popState.key || !popState.result) { schedulePop(); return false; }
+  // (a part dragged: the close-up last drawn stays until the part is let go and its own is worked out)
+  const held = popHeld(key) && closeState.img && closeState.view.tab === project.tab;
+  if (key !== popState.key || !popState.result) { if (!stale || midDrag()) schedulePop(); if (!held) return false; }
   const vkey = closeupKey(key);
   // a sweep rendered ahead has this frame's close-up already
-  const pre = closeState.key !== vkey && fieldFrames.closeup.get(vkey);
+  const pre = !held && closeState.key !== vkey && fieldFrames.closeup.get(vkey);
   if (pre) { Object.assign(closeState, pre, { key: vkey, asked: vkey }); clearTimeout(closeState.timer); }
-  if (closeState.key !== vkey && closeState.asked !== vkey) {
+  if (!stale && !held && closeState.key !== vkey && closeState.asked !== vkey) {
     closeState.asked = vkey;
     closeupCompute(vkey, srcs, 2 * CLOSEUP_STEP);
     clearTimeout(closeState.timer);
@@ -75416,11 +75632,39 @@ const binCache = new Map();
 const binKey = el => el.id + '|' + el.binWidth + '|' + (el.binInterp !== false);
 
 function binnedField(el) {
-  const key = binKey(el);
-  if (binCache.has(key)) return binCache.get(key);
-  const out = binnedFieldRaw(el);
-  binCache.set(key, out);
+  return screenFigKept(binCache, 'B|' + binKey(el), binKey(el), () => binnedFieldRaw(el));
+}
+/* A screen's figures and its light in bins, worked out once for a trace. They are kept for the trace on show (cache, let
+   go when another is taken up) and, while a sweep's traces are kept, with the trace (its figs, by name), so a step played
+   again reads them and works nothing out: only what was read of the bench the trace is of (traceIsBench). The workers
+   that trace for the page send them with the trace (figsFor). figMs: the time they took, which a drag or a sweep
+   weighs with the trace's own (page/workers.js). */
+let figMsOf = { gen: -1, ms: 0 };         // (the last trace's that was read, and the bench it was of: lightMs)
+function screenFigKept(cache, name, key, work) {
+  if (cache.has(key)) return cache.get(key);
+  const T = lastTrace;
+  if (T.figs && T.figs.has(name)) return T.figs.get(name);
+  const t0 = performance.now(), out = work(), ms = performance.now() - t0;
+  if (name[0] === 'S') { T.figMs = (T.figMs || 0) + ms; figMsOf = { gen: loadGen, ms: T.figMs }; }
+  if (traceStoreOn() && traceIsBench()) (T.figs || (T.figs = new Map())).set(name, out);
+  else cache.set(key, out);
   return out;
+}
+/* how long the bench's light takes, traced and read at its screens (ms): what is weighed for whether a worker does it */
+// (a trace not read yet is taken to be as slow to read as the one before it, on the same bench)
+function lightMs() {
+  if (lastTrace.figMs !== undefined) figMsOf = { gen: loadGen, ms: lastTrace.figMs };
+  return lastTraceMs + (figMsOf.gen === loadGen ? figMsOf.ms : 0);
+}
+/* the figures of the screens asked for (ids), worked out in a worker for the trace it has just made, to go with it */
+function figsFor(ids) {
+  const T = lastTrace;
+  for (const id of ids || []) {
+    const el = getEl(id);
+    if (!el || el.type !== 'screen') continue;
+    const st = screenStats(el);
+    (T.figs || (T.figs = new Map())).set('S|' + binKey(el), st);
+  }
 }
 
 function binnedFieldRaw(el) {
@@ -75533,10 +75777,7 @@ function rayBins(all, lo, width, n, interp) {
 }
 function screenStats(el) {
   const key = el.type === 'screen' ? binKey(el) : el.id;
-  if (statsCache.has(key)) return statsCache.get(key);
-  const out = screenStatsRaw(el);
-  statsCache.set(key, out);
-  return out;
+  return screenFigKept(statsCache, 'S|' + key, key, () => screenStatsRaw(el));
 }
 
 /* how many rays arrived: an unpolarised source's s and p halves, on the same line at the same path, are one ray */
@@ -88569,8 +88810,9 @@ function fieldWorker() { return laneWorker(FW); }
 /* the bench as the worker needs it: what is saved, less the view and the time */
 function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.tab = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; return JSON.stringify(d); }
 /* Asks the worker for a job; resolves with its answer, or null if it was replaced or
-   abandoned, and rejects if the worker failed (the caller then does it on the page) */
-function fwRequest(kind, slot, args) {
+   abandoned, and rejects if the worker failed (the caller then does it on the page). proj: the bench as it stood for the
+   trace on show, where that is behind the bench (TW.proj) */
+function fwRequest(kind, slot, args, proj) {
   return new Promise((resolve, reject) => {
     // (a study's own: what the page asks for of the bench on show neither replaces it nor stops it)
     if (STUDY.step) slot = 'study|' + slot;
@@ -88578,12 +88820,13 @@ function fwRequest(kind, slot, args) {
     // (the worker given up on since this was decided on: done on the page instead, not left waiting for a worker that will
     // never come, the activity bar saying it is at work for ever)
     if (!laneWorker(L)) { reject(new Error('no field worker')); return; }
-    const job = { kind, slot, args: args || {}, generation: loadGen, proj: fwProject(), trace: lastTrace, resolve, reject };
+    const job = { kind, slot, args: args || {}, generation: loadGen, proj: proj || fwProject(), trace: lastTrace, resolve, reject };
     const k = L.queue.findIndex(j => j.slot === slot);
     if (k >= 0) { L.queue[k].resolve(null); L.queue.splice(k, 1); }
     L.queue.push(job);
-    // mid-drag each step replaces the last: the worker gets the one where the drag ends
-    if (midDrag()) return;
+    // mid-drag each step replaces the last: the worker gets the one where the drag ends. The bench's own field runs on
+    // through the drag, one place after another, each finished before the next is asked for (ui/heavy.js schedulePop)
+    if (midDrag()) { lanePump(L); return; }
     if (L.busy && L.busy.slot === slot && performance.now() - L.busy.t0 > 250) fwRestart(L);
     lanePump(L);
   });
@@ -88592,8 +88835,9 @@ const midDrag = () => !!(typeof drag !== 'undefined' && drag && drag.started && 
 function lanePump(L) {
   // A new file may reuse part IDs. Treat old requests as abandoned, including queued ones.
   while (L.queue.length && L.queue[0].generation !== loadGen) L.queue.shift().resolve(null);
-  if (L.busy || !L.queue.length || midDrag() || !laneWorker(L)) return;
-  const job = L.queue.shift();
+  const at = midDrag() ? L.queue.findIndex(j => j.slot === 'bench') : 0;
+  if (L.busy || !L.queue.length || at < 0 || !laneWorker(L)) return;
+  const job = L.queue.splice(at, 1)[0];
   L.busy = job; job.t0 = performance.now(); job.id = ++L.seq;
   const msg = { id: job.id, kind: job.kind, args: job.args, mods: modDelta(L.w) };
   if (job.proj !== L.sent) { msg.proj = job.proj; L.sent = job.proj; }
@@ -88667,18 +88911,23 @@ function fwCavities(list, trace) {
 
 /* The trace worker: a second copy of the script that only traces. A bench slower to trace
    than TRACE_ASYNC_MS is traced there while something is dragged or a sweep plays: the page
-   sends the bench as it now stands, draws the rays that come back, and asks again with
-   whatever has changed meanwhile (never more than one trace in flight). Once the dragging
-   stops the page traces in full itself, so every panel and field is exact again; while a
+   sends the bench as it now stands, takes up the whole trace that comes back (traceBehind: the light drawn and read as
+   it was a moment ago, a trace old), and asks again with whatever has changed meanwhile (never more than one trace in
+   flight). Once the dragging stops the page traces in full itself, so every panel and field is exact again; while a
    sweep plays it does so every so often, so readouts keep following. */
 const TRACE_ASYNC_MS = 30;
 const TRACE_FULL_MS = 150;          // a bench slower than this is traced in full in the worker too, once let go of
-const TW = { w: null, failed: false, busy: false, want: null, rays: null, n: 0, lastSync: 0, timer: null, full: null, refused: null, sentScat: new Map() };
-// While dragging we may preview the preceding trace, but only within the same project.
+const TRACE_NEW_PARTS = 4;           // so many parts more than the last trace had, and how long that took says nothing of this one: in the worker too
+const TW = { w: null, failed: false, busy: false, want: null, n: 0, lastSync: 0, timer: null, full: null, refused: null, sentScat: new Map(), of: 0, sound: true, parts: Infinity };
+// (of: when the bench stood as the trace shown has it; sound: whether that trace may be read, not only drawn; parts: how many
+// were on the bench at its last trace)
+// While dragging we may show the preceding trace, but only within the same project.
 function syncTraceProject() {
   if (TW.generation === loadGen) return;
   TW.generation = loadGen;
-  TW.want = TW.rays = TW.full = TW.refused = null;
+  TW.want = TW.full = TW.refused = null; TW.parts = Infinity;
+  // (the light of the file before is none of this one's: nothing is shown until its own is traced)
+  if (!String(lastTraceKey).startsWith(loadGen + '|')) { setLastTrace({ rays: [], screens: {} }); setLastTraceKey(null); }
   TW.sentScat.clear();
 }
 function traceWorker() {
@@ -88692,9 +88941,9 @@ function traceWorker() {
       TW.busy = false;
       syncTraceProject();
       if (job.generation !== loadGen) { twPump(); return; }
-      if (e.data.ok && e.data.out.any) adoptAny(e.data.out, e.data.cav);
-      else if (e.data.ok && e.data.out.full) adoptTrace(e.data.out);
-      else if (e.data.ok) { if (!TW.full) TW.rays = e.data.out.rays; TW.n++; }   // a full trace on its way supersedes it
+      if (e.data.ok && e.data.out.any) adoptAny(e.data.out, e.data.cav, job);
+      else if (e.data.ok && e.data.out.full) adoptTrace(e.data.out, job);
+      else if (e.data.ok) takeBehind(job, e.data.out);
       else { console.warn('JEKray trace worker:', e.data.err); TW.failed = true; TW.w.terminate(); TW.w = null; }
       requestRender();
       twPump();
@@ -88705,9 +88954,10 @@ function traceWorker() {
 }
 function twPump() {
   if (TW.busy || !TW.want || !traceWorker()) return;
-  TW.busy = { id: ++TW.n, generation: loadGen };
-  const args = { key: TW.want.key };
-  if (TW.want.any) {
+  // (the bench as it is sent, for its trace to be taken up as it stood: traceBehind)
+  TW.busy = { id: ++TW.n, generation: loadGen, was: TW.want.was, t0: TW.want.t0, proj: TW.want.proj };
+  const args = { key: TW.want.key, figs: figIds() };
+  if (TW.want.any || !TW.want.full) {
     // the particles' answers the page has and the worker has not had yet (it keeps them from one job to the next)
     args.scat = traceAnswers().filter(([id, k]) => TW.sentScat.get(id) !== k);
     for (const [id, k] of args.scat) TW.sentScat.set(id, k);
@@ -88715,33 +88965,58 @@ function twPump() {
   TW.w.postMessage({ id: TW.busy.id, kind: TW.want.any ? 'fullany' : TW.want.full ? 'full' : 'trace', proj: TW.want.proj, args, mods: modDelta(TW.w) });
   TW.want = null;
 }
+/* the screens on show, whose figures the bench draws beside them: worked out where the light is traced (engines/screen-stats.js) */
+const figIds = () => project.elements.filter(e => e.type === 'screen' && onTab(e)).map(e => e.id);
+/* How far behind the bench the light on show is, and so whether the figures beside it are to be dimmed (ui/panel.js): a
+   trace a moment old is read as it is, as it follows the hand; one the bench has left for longer, or that only shows the
+   light, is dimmed until the bench's own is in */
+const BEHIND_MS = 300;
+const lightBehind = () => !TW.sound || performance.now() - TW.of > BEHIND_MS;
+/* what is read from the trace on show, read now, while the parts stand where it has them: the panels' figures, and each
+   screen's, whose curve the bench draws beside it (kept with the trace: engines/screen-stats.js) */
+function readNow() {
+  for (const id of figIds()) screenStats(getEl(id));
+  updateReadouts();
+}
+/* a trace of the bench as it stood when the worker was sent it: drawn and read until the next */
+function takeBehind(job, out) {
+  TW.n++;
+  // (the bench traced here, or its kept step taken up, since it was sent: the light on show is the later)
+  if (lastTraceKey !== null && (lastTraceKey === traceKeyNow() || TW.of > job.t0 && !TW.proj)) return;
+  // (a part put on or taken off meanwhile, an Undo: the light is not this bench's, and its own is on the way)
+  if (!out.T || !job.was || job.was.length !== project.elements.length || job.was.some(([e], i) => project.elements[i] !== e)) return;
+  TW.sound = traceBehind(out.rest, out.T, out.ms, out.V, job.was, sound => { if (sound) readNow(); });
+  TW.of = job.t0; TW.proj = TW.sound ? job.proj : null;
+}
 /* A full trace from the worker, taken as this page's own if the bench is still as it was
-   when it was asked for; otherwise its rays are drawn and the next one asked for */
-function adoptTrace(out) {
+   when it was asked for; otherwise shown until the next one, asked for already (a part dragged in 3D) */
+function adoptTrace(out, job) {
   TW.n++;
   // (one whose surfaces could not be told, surfsNoted, is not asked for again: the page traces that bench itself)
   if (!out.T) { TW.full = null; TW.refused = out.key; return; }
-  if (out.key !== traceKeyNow()) { TW.rays = out.T.rays; return; }
+  if (out.key !== traceKeyNow()) { takeBehind(job, out); return; }
   statsCache.clear(); diffCache.clear(); binCache.clear();
   setLastTrace(surfsBack(out.T)); scatPics(out.T);
   setLastTraceKey(out.key); setLastTraceMs(out.ms); setTraceCount(traceCount + 1);
-  TW.rays = null; TW.full = null;
+  TW.full = null;
   afterTrace();
   syncPanel();
 }
 /* A full trace from the worker of a bench with more than free-space parts (fibres, circuits, imported bodies, particles):
    taken as this page's own when it is for the bench as it now is (adoptTraceFrom checks it, and that its particles'
    answers are the page's); one it will not take is not asked for again for that bench, which the page traces itself */
-function adoptAny(out, cav) {
-  TW.n++; TW.full = null; TW.rays = null;
+function adoptAny(out, cav, job) {
+  TW.n++; TW.full = null;
   // (one asked for before a sweep began or a drag started is dropped: the sweep's steps are its own, kept or traced)
+  if (out.key !== traceKeyNow() && !midDrag() && !playing.size) { if (out.T) takeBehind(job, out); return; }
   if (out.key !== traceKeyNow() || midDrag() || (typeof playing !== 'undefined' && playing.size > 0)) return;
   if (!adoptTraceFrom(out.rest, out.T, out.ms, out.V)) { TW.refused = out.key; return; }
   if (cav && cav.length) fwCavities(cav, lastTrace);
   syncPanel();
 }
-const fullOffloadAny = () => lastTraceMs > TRACE_FULL_MS && traceAdoptable();
-const fullOffload = () => lastTraceMs > TRACE_FULL_MS && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
+const slowTrace = () => lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS;
+const fullOffloadAny = () => slowTrace() && traceAdoptable();
+const fullOffload = () => slowTrace() && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
 /* Brings the trace up to date, or has it brought up to date in the background; true while
    what is drawn comes from the background (the full trace is behind the bench) */
 function traceLater() {
@@ -88750,26 +89025,27 @@ function traceLater() {
   // holder's reach and its holder to it, as traceScene does, and its answer must be for the bench the page holds)
   applyHolders();
   const key = traceKeyNow();
-  if (key === lastTraceKey && lastTrace.beams) { TW.rays = null; return false; }
+  const caughtUp = () => { TW.of = performance.now(); TW.sound = true; TW.proj = null; TW.parts = project.elements.length; return false; };
+  if (key === lastTraceKey && lastTrace.beams) return caughtUp();
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();
-  const bg = (dragging || anim) && lastTraceMs > TRACE_ASYNC_MS && traceWorker();
+  const bg = (dragging || anim) && lightMs() > TRACE_ASYNC_MS && traceWorker();
   // a slow bench let go of: the full trace too is done in the worker, and the page carries on
   if (!dragging && !anim && TW.refused !== key && fullOffload() && traceWorker()) {
-    if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true }; twPump(); showActivityNow(); }
+    if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, was: benchPose(), t0: now }; twPump(); showActivityNow(); setTimeout(() => requestRender(), BEHIND_MS + 10); }
     return true;
   }
   // the same for a slow bench with fibres, circuits, imported bodies or particles on it
   if (!dragging && !anim && TW.refused !== key && fullOffloadAny() && !traceAtHand() && traceWorker()) {
-    if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, any: true }; twPump(); showActivityNow(); }
+    if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, any: true, was: benchPose(), t0: now }; twPump(); showActivityNow(); setTimeout(() => requestRender(), BEHIND_MS + 10); }
     return true;
   }
   // a sweep's readouts still follow it, from a full trace every so often
-  if (!bg || (!dragging && now - TW.lastSync > Math.max(500, 6 * lastTraceMs))) { traceScene(); TW.lastSync = now; TW.rays = null; return false; }
-  TW.want = { key, proj: fwProject() }; TW.full = null;
+  if (!bg || (!dragging && now - TW.lastSync > Math.max(500, 6 * lightMs()))) { traceScene(); TW.lastSync = now; return caughtUp(); }
+  TW.want = { key, proj: fwProject(), was: benchPose(), t0: now }; TW.full = null;
   twPump();
   // once the dragging or playing stops, trace in full (nothing else may ask for a redraw)
   clearTimeout(TW.timer);
-  TW.timer = setTimeout(() => requestRender(), 250);
+  TW.timer = setTimeout(() => requestRender(), BEHIND_MS + 10);
   return true;
 }
 
@@ -88866,8 +89142,10 @@ function volOut(R, key, vol, transfer) {
    is not traced again there: the bench's key as it stands after the trace, the trace, how long it took and the sources a
    fibre tip made; copied now, before any field run on it, with where its beams' surfaces came from (surfsNoted). None while a particle's answer is still to come here (one the
    page would not keep). */
-function stepTrace() {
-  const T = traceKeepable(lastTrace) ? surfsNoted(lastTrace) : null;
+function stepTrace(ids) {
+  const keep = traceKeepable(lastTrace);
+  if (keep) figsFor(ids);
+  const T = keep ? surfsNoted(lastTrace) : null;
   return T ? structuredClone({ rest: traceKeyRestNow(), T, ms: lastTraceMs, V: [...VSRC.values()] }) : null;
 }
 /* Whether this job's fields go to the graphics card (args.card, the page's choice: 'card', or 'auto', whichever is
@@ -88904,10 +89182,11 @@ function workerMain() {
       if (proj) wLoad = JSON.parse(proj).cavLoad || null;
       if (e.data.mods) modAbsorb(e.data.mods);                 // the mods' results the page has (their code never comes here)
       // the particles' answers the page has, for a full trace to be taken as the page's own (page/workers.js)
-      const keepScat = () => { if (kind === 'fullany' && args && args.scat) for (const [sid, k, S] of args.scat) scatKeep(sid, k, S, true); };
-      if (proj) { loadProject(JSON.parse(proj)); keepScat(); traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
+      const keepScat = () => { if ((kind === 'fullany' || kind === 'trace') && args && args.scat) for (const [sid, k, S] of args.scat) scatKeep(sid, k, S, true); };
+      // (a sweep's step to be traced alone: traced once, at the step, not here first as the bench was sent)
+      if (proj) { loadProject(JSON.parse(proj)); keepScat(); if (kind !== 'steptrace') traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
       else if (e.data.mods) { traceScene(); bench = { key: null, R: null }; }   // traced again with them
-      if ((proj || e.data.mods) && wLoad) lastTrace.cavLoad = wLoad;
+      if ((proj || e.data.mods) && wLoad && kind !== 'steptrace') lastTrace.cavLoad = wLoad;
       const before = kind === 'cavity' ? null : new Map(cavSolved);
       const transfer = [];
       let out = null;
@@ -88954,7 +89233,7 @@ function workerMain() {
         for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }
         traceScene();
         // (asked for on a bench slow to trace: the step's trace too, as it stands before the fields are run on it)
-        const tr = args.trace ? stepTrace() : null;
+        const tr = args.trace ? stepTrace(args.figs) : null;
         // (A field this worker has sent the page already, the same key and the same board for its volume, is not worked
         // out or sent again: a sweep that moves nothing of the beams, a particle turned, has one field for all its steps,
         // and working it out at every step was most of the render. The page says so if it no longer has it: force.)
@@ -88995,6 +89274,14 @@ function workerMain() {
         out.had = had;
         if (coarse && !had) { if (popCoarseHit()) sent.hit = popCoarseHit(); out.coarse = sent.hit || 0; }
         setPopCoarse(0);
+      } else if (kind === 'steptrace') {
+        // a sweep's step traced, and nothing else (ui/sweeps.js tracesAhead); held: its particles' light held, as the
+        // page has it while their scattering is still being solved
+        for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }
+        const was = hooks.scatHeld;
+        hooks.scatHeld = () => !!args.held;
+        try { traceScene(); out = stepTrace(args.figs); } finally { hooks.scatHeld = was; }
+        if (out) out.held = !!args.held;
       } else if (kind === 'antenna') {
         // an RF lens as an antenna: its far field, its tolerance or its scan, the bench traced again as they need
         const el = getEl(args.id);
@@ -89008,11 +89295,15 @@ function workerMain() {
       } else if (kind === 'spm') {
         out = fibreSPMLater(args.F, args.nm, args.len, args.P, args.Pavg, args.gdd, args.sp);
       } else if (kind === 'trace') {
-        out = { key: args.key, rays: lastTrace.rays };
+        figsFor(args.figs);
+        // (the whole trace, for the page to draw and read until the next one: traceBehind)
+        out = { key: args.key, behind: true, rest: traceKeyRestNow(), T: surfsNoted(lastTrace, true), ms: lastTraceMs, V: [...VSRC.values()] };
       } else if (kind === 'full') {
-        out = { key: args.key, full: true, T: surfsNoted(lastTrace), ms: lastTraceMs };
+        figsFor(args.figs);
+        out = { key: args.key, full: true, rest: traceKeyRestNow(), T: surfsNoted(lastTrace), ms: lastTraceMs, V: [] };
       } else if (kind === 'fullany') {
         if (!proj && args.scat && args.scat.length) { keepScat(); setLastTraceKey(null); traceScene(); }
+        figsFor(args.figs);
         out = { key: args.key, any: true, rest: traceKeyRestNow(), T: surfsNoted(lastTrace), ms: lastTraceMs, V: [...VSRC.values()] };
       } else if (kind === 'closeup') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
@@ -89073,7 +89364,7 @@ function workerMain() {
       if (kind === 'trap') { const T = particleTrapRaw(el, R); trapKeep(tk, T); self.postMessage({ id, ok: true, out: { key: J.key, T } }); return; }
       // (an answer this worker has worked out before, a state come back to: sent again as it is)
       // (a sweep's step solved ahead on a bench slow to trace: the step traced again here with its answer, and sent with it)
-      const traced = () => { if (!args.trace) return null; setLastTraceKey(null); traceScene(); return stepTrace(); };
+      const traced = () => { if (!args.trace) return null; setLastTraceKey(null); traceScene(); return stepTrace(args.figs); };
       const was = scatFind(el.id, J.key, true);
       if (was && (was.S.trapRaw || !args.trap)) { self.postMessage({ id, ok: true, out: { key: J.key, S: was.S, trace: traced() } }); return; }
       const g = scatterGen(el, R, { trap: !!args.trap });
@@ -90020,7 +90311,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // (tests) a sweep's layers: the field held (rendering beside the play) or drawn on the bench in the last frame, and
     // a particle's scattered light held or launched in the trace on show; frames drawn so far
     layers() { const P = (lastTrace.scat && lastTrace.scat.parts) || {}, st = Object.values(P).map(R => R.state);
-      return { rendering: !!sweepJob, fieldHeld: fieldHeld(), fieldDrawn: popShown.key !== null, scatHeld: scatLayerHeld(), scat: st, drawn: drawCount, playing: playing.size }; },
+      return { rendering: !!sweepJob, fieldHeld: fieldHeld(), fieldDrawn: popShown.key !== null, scatHeld: scatLayerHeld(), scat: st, drawn: drawCount, playing: playing.size, traced: TRACES.run && [TRACES.run.in.size, TRACES.run.n] }; },
     // (tests) a sweep's traces kept while it plays, as off the tests they are (TEST_MODE keeps none unless asked)
     traceStoreTest(on) { setTraceStoreTest(on); },
     // (tests) the sweeps' one store (engines/sweep-store.js): what it holds, and every kept step against working it out again
@@ -90089,7 +90380,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     /* how strongly this tab's rays are drawn for their number (1 full; many rays are each drawn fainter), and the
        straight legs counted */
     rayDensity() { let legs = 0; for (const r of lastTrace.rays) if (r.bench === project.tab) legs += rayLegs(r) + 1; return { legs, density: rayDensity(legs) }; },
-    traceInfo() { return { ms: lastTraceMs, current: lastTraceKey === traceKeyNow(), rays: lastTrace.rays.length, count: traceCount, background: TW.n, stored: traceStore.size, restored: traceStoreHits }; },
+    traceInfo() { return { ms: lastTraceMs, light: lightMs(), current: lastTraceKey === traceKeyNow(), rays: lastTrace.rays.length, count: traceCount, background: TW.n, stored: traceStore.size, restored: traceStoreHits }; },
     // fibres: join two ports by element name and port number; what a fibre photodiode reads
     connect(a, pa, b, pb, len, loss) { project.fibres = project.fibres || []; project.fibres.push({ id: uid(), a: [this.byName(a).id, pa], b: [this.byName(b).id, pb], len: len ?? 1, loss: loss ?? 0 }); traceScene(); },
     elScreen(name) { const el = this.byName(name); return [sx(el.x), sy(el.y)]; },
@@ -90243,7 +90534,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
         const done = r => { clearTimeout(timer); w.terminate(); resolve(r); };
         timer = setTimeout(() => done({ ok: false, err: 'no answer' }), 10000);
         w.onerror = e => { e.preventDefault(); done({ ok: false, err: e.message }); };
-        w.onmessage = e => done(e.data.ok ? { ok: true, rays: e.data.out.rays.length } : { ok: false, err: e.data.err });
+        w.onmessage = e => done(e.data.ok ? { ok: true, rays: e.data.out.T.rays.length } : { ok: false, err: e.data.err });
         w.postMessage({ id: 1, kind: 'trace', proj: JSON.stringify(serialize()), args: { key: 'probe' } });
       });
     },

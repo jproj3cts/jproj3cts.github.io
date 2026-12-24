@@ -344,3 +344,17 @@ One commit each, so each can be taken or left. SP-118's second needs its first; 
 - Left in SP-115: a near face dismissed can still hide another part's face carried past its rim further on.
 - SP-101 will meet the labels' change to panel-cavity.js when merged.
 - To look at: the browser check "The branches of a run go on side by side on the card" read 20 for 19, on the page without these changes as well.
+
+# fix2-speed merged, 24 Dec 2026
+Fixed: SP-1 81846f52, SP-2 2ccef3a1, SP-8, 9, 10, 14, 15 f736b829, SP-13 79ccb631, SP-11, 12 26b59ed1 cd0c97bd ea740620, SP-178 792875e7.
+Single runs on the shared server, before and after:
+| | Before | After |
+|---|---|---|
+| Copy 40 parts, longest hold | 17.1 s | 0.10 s |
+| Copy 16, 8 parts, longest hold | 4.3, 2.2 s | 0.08, 0.07 s |
+| Copy 40 parts, all done | 35 to 44 s | 32 s (its light at about 20 s) |
+| Dragging in forty.jekray, light still drawn | 1% | 95% or more |
+| Field drawn anew in a drag, Michelson, Young's slits | 1, 1 | 50, 38 |
+| Polarisation spectroscopy's field | 27.4 s | 14.8 s |
+
+Left: dragging runs at 42 to 49 fps where it was 47 to 57 (the light follows now), and Young's slits' field at 34 where it was 58, right 1.8 s after letting go where it was 0.8 (target 0.5); the levitated trap's first cycle still stands still for seconds at a time; a sweep's first step is traced on the page; SP-180 (copies overlap the originals, and the cavities they make are worked out).

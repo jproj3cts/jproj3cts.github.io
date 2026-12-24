@@ -44448,19 +44448,25 @@ function lightWay(el) {
 /* the lens to scale, in its own frame: each glass tinted, each face's outline (a coated face in
    its coating's colour, a mirror in silver), its radius beside it, its thickness and diameter dimensioned, and a warning
    where faces cross. A face clicked: its radius */
+const LENS_PLACE = new Set(['x', 'y', 'z', 'angle', 'name', 'bench', 'held']);      // where a lens stands is nothing of its drawing
 function lensDiagram(el, rIn) {
   const cv = h('canvas', { class: 'rt-lensdiag', role: 'img', 'aria-label': 'The lens drawn to scale' });
   const warn = h('p', { class: 'rt-lenswarn', hidden: '' });
   const box = h('div', { class: 'rt-lensbox' }, cv, warn);
-  let faces = [];
+  let faces = [], drawn = null;
   const draw = () => {
+    // (drawn again only where what it shows has changed: a lens dragged about the bench is the same lens)
+    const W = Math.max(200, box.clientWidth || 280), dpr = window.devicePixelRatio || 1, way = lightWay(el), ink = getCss('--jek-ink') || '#222', soft = getCss('--jek-ink-soft') || '#777';
+    const key = [W, dpr, way, ink, soft, JSON.stringify(el, (k, v) => (LENS_PLACE.has(k) ? undefined : v))].join('|');
+    if (key === drawn) return;
+    drawn = key;
     let ss;
     try { ss = elementSurfaces(el).filter(q => q.kind === 'refract' || q.kind === 'mirror' || q.stack !== undefined); } catch (err) { return; }
     // a face that draws no outline (nothing of it left between its hole and its rim) is left out
     const P = [];
     ss = ss.filter(q => { const pts = surfPoints(q, 64, false, null); if (!pts || pts.length < 2) return false; P.push(pts); return true; });
     if (!ss.length) return;
-    const W = Math.max(200, box.clientWidth || 280), Hh = 132, dpr = window.devicePixelRatio || 1;
+    const Hh = 132;
     cv.width = W * dpr; cv.height = Hh * dpr; cv.style.width = W + 'px'; cv.style.height = Hh + 'px';
     const g = cv.getContext('2d');
     if (!g) return;
@@ -44469,10 +44475,9 @@ function lensDiagram(el, rIn) {
     let x0 = Infinity, x1 = -Infinity;
     for (const pts of P) for (const [x] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
     // (the light's way through it: in from the side it comes from on the bench, and no arrow where none reaches the lens)
-    const way = lightWay(el), padL = 34, padR = way < 0 ? 46 : 34, padT = 12, padB = 26, sc = Math.min((W - padL - padR) / Math.max(1e-6, x1 - x0), (Hh - padT - padB) / (2 * a));
+    const padL = 34, padR = way < 0 ? 46 : 34, padT = 12, padB = 26, sc = Math.min((W - padL - padR) / Math.max(1e-6, x1 - x0), (Hh - padT - padB) / (2 * a));
     const cx = padL + ((W - padL - padR) - (x1 - x0) * sc) / 2 - x0 * sc, cy = padT + (Hh - padT - padB) / 2;
     const X = x => cx + x * sc, Y = y => cy - y * sc;
-    const ink = getCss('--jek-ink') || '#222', soft = getCss('--jek-ink-soft') || '#777';
     // the light's way, along the axis
     g.strokeStyle = soft; g.setLineDash([3, 3]); g.lineWidth = 1; g.beginPath(); g.moveTo(6, cy); g.lineTo(W - 6, cy); g.stroke(); g.setLineDash([]);
     const p0 = way > 0 ? 14 : W - 30;                       // (clear of the diameter's figure at the right)
@@ -65287,6 +65292,24 @@ async function popRunCard(beams, srcs, opts = {}) {
     return r.value;
   } finally { gpuEnd(); }
 }
+/* A run that can be given up on the way (the field worker's, for the bench: worker/main.js), on the card or not: stop, a
+   promise asked every few tens of milliseconds between two segments, says so; null where it was. The steps it had worked
+   out are kept (stepGet), so the run asked for in its place begins with them */
+const RUN_SLICE_MS = 40;
+async function popRunStop(beams, srcs, opts, stop) {
+  const at = {}, g = popRunGen(beams, srcs, Object.assign({}, opts, { at }));
+  try {
+    let r = g.next(), t0 = performance.now();
+    while (!r.done) {
+      runTold.said(at);
+      const got = r.value && typeof r.value.then === 'function' ? await r.value : undefined;
+      if (performance.now() - t0 > RUN_SLICE_MS) { if (await stop()) { g.return(); return null; } t0 = performance.now(); }
+      r = g.next(got);
+    }
+    runTold.done();
+    return r.value;
+  } finally { if (opts.card) gpuEnd(); }
+}
 /* Generators run side by side, for the graphics card: each goes on until it waits for a read, the reads all of them
    asked for are made together (see readAsk in field-gpu.js) and each is handed its own; their values, in order */
 function* together(gens) {
@@ -67232,7 +67255,10 @@ function drawPop(stale) {
   // view moves (a pan, a zoom) the layer is moved and scaled to match, and drawn afresh once
   // the view has settled, as the rays' layer is: a drag stays smooth however many slices there are.
   const frameKey = [W, H, DPR, project.tab, lightLayer, lightOf().scale].join('|'), key2 = [V().cx, V().cy, V().scale, frameKey].join('|');
-  const L = popLayer, same = L.R === R && L.T === beams && L.frame === frameKey;
+  const L = popLayer;
+  // (a new trace of the very light the layer shows, a drag's next, cuts its segments where they were: nothing to draw again)
+  if (L.R === R && L.T !== beams && L.ends !== null && L.light === popState.key && L.ends === popEnds(beams)) L.T = beams;
+  const same = L.R === R && L.T === beams && L.frame === frameKey;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = glowOp();
@@ -67275,7 +67301,7 @@ function drawPop(stale) {
     const c = cv.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cw, ch);
     drawPopOn(c, R, beams);
-    L.R = R; L.T = beams; L.frame = frameKey; L.key = key2; L.view = { cx: V().cx, cy: V().cy, scale: V().scale }; L.settled = false;
+    L.R = R; L.T = beams; L.light = popState.key; L.ends = popEnds(beams); L.frame = frameKey; L.key = key2; L.view = { cx: V().cx, cy: V().cy, scale: V().scale }; L.settled = false;
   }
   ctx.drawImage(L.cv, 0, 0);
   ctx.restore();
@@ -67283,7 +67309,14 @@ function drawPop(stale) {
   popShown.key = popState.key;
   return shown;
 }
-const popLayer = { cv: null, R: null, T: null, frame: '', key: '', view: null, settled: true, timer: null };
+/* Where these beams end, on parts the field's key says nothing of (a screen, its tilt: segPlanes); null where one is an
+   imported body, cut along its surface */
+function popEnds(beams) {
+  const E = new Set(); for (const b of beams) if (b.endEl) E.add(b.endEl);
+  const els = [...E].map(getEl).filter(Boolean);
+  return els.some(e => e.type === 'stl') ? null : JSON.stringify(els.map(e => [e.id, e.x, e.y, e.z, e.angle, e.tip, e.roll]));
+}
+const popLayer = { cv: null, R: null, T: null, light: null, ends: null, frame: '', key: '', view: null, settled: true, timer: null };
 /* The bright core of each drawn slice, its span at half its brightest and up: how far off the axis its middle is and how
    wide it is, mm, and its brightest row. Worked out once for a drawing's slices */
 function sliceCores(D) {
@@ -83203,6 +83236,8 @@ function iconsAhead() {
   aheadDue = true;
   window.requestIdleCallback(d => {
     aheadDue = false;
+    // (a hand on the bench, or a sweep playing, has the time between two frames to itself: a symbol takes as long as a frame)
+    if (drag || playing.size) { setTimeout(iconsAhead, 1000); return; }
     if (iconWaits.size) return;                                           // (those first: iconsSome comes back here)
     const p = project && palettesOn().flatMap(partsOf).find(q => !partIcons.has(q.key + '|' + benchBg()));
     if (!p) return;
@@ -87313,7 +87348,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["<b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current.","<b>Play</b> starts at once on benches that are slow to trace, and a sweep no longer stands still through its first cycle. The Sweeps bar counts the steps and beam segments worked out, gives the time left and says when steps are skipped, without moving the bench.","<b>Opening, adding and copying</b>: the page opens in your theme with the bench drawn first, a part added is there at once, copying many parts no longer freezes the page, and Undo on a large bench is much quicker.","The first <b>3D view</b> is got ready while the 2D bench goes on working. Turning from straight above no longer swings the view half round, a ring’s dot stays where you let go of it, and View › In 3D › Fly through the bench is new.","In 3D the <b>diffracted field’s brightness</b> is right in a cavity and for unpolarised light. In the Fabry-Perot example it read about 30,000 times too high.","Behind <b>slits</b>, fringes far from the middle are as bright as they should be at Normal accuracy, the seventh of Young’s double slit reading 0.047 of the middle one where it read 0.202. Profiles and maps are read between the samples, and the light goes on through a lens with its power and fringes closer to the exact integral.","Light on a <b>particle</b> away from a tight focus, or wider than about 10 µm, is right; it could be thousands of times too bright. A trapped sphere’s scattered power and radiation pressure come from Mie theory.","The <b>diffracted field of many lasers</b> on one bench is drawn for every one of them. Twenty-four lasers of 1 mW read 9.2 mW on a detector and now read 22.0 mW.","The <b>mean optical path</b> of a screen in Rays counts all its light, and Rays now gives the wavefront error, the free spectral range and every colour that arrives.","A screen where <b>beams cancel</b> reads dark and says so, with the power there would be without interference. <b>Absorbed in glass</b> counts only the light that reaches the glass, and the f/number of a lamp that spreads is that of its own cone.","A <b>servo-locked detector</b> settles on its set point, a servo says whether it holds, and choosing or changing a servo no longer holds the page.","A <b>tolerance study</b> leaves out every trial in which parts would overlap, keeps lenses that only touch, and shows the trials it has made if you stop it early.","<b>Sweeps</b>: a paused sweep’s “Back to” is still there after a reload, a render that is stopped keeps its finished steps, Undo and Redo leave sweeps playing, and a part dragged from where a sweep left it lands on the grid.","<b>Scan</b>, Optimise and Tolerance start on a reading the swept part’s light reaches. A scan’s plot names its part and reading, gives powers in mW, µW or nW, and says when the bench has changed since.","The <b>Optics designer</b> stays in use while it optimises, with Stop beside its tabs, and Optimise says why it ended.","<b>Picking parts</b>: a click and a right click mean the part drawn on top, a chosen part can be dragged even with another lying over it, and a locked part says so when it is dragged.","<b>Undo</b> says what it did when the bench does not show it, names sweeps, heights and locks, keeps the parts selected after a paste or a delete, and brings back the dot on Save.","<b>Right-click menus</b> close at once, menus follow Escape and the pointer, and windows and panels open at their top and fit a laptop’s window.","A screen’s <b>Diffraction tab</b> says why it is empty where the plot would be, plots have one scale across and up for a spot, and a profile’s axis stays still while a sweep plays.","The <b>Scripts</b> window stays one size, keeps the last run’s output and says on the bench when a script’s changes were not applied. A new example, “Move a part”, uses J.set."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],513],
+  ["1.1","12 October 2026",["<b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current. Letting go of a part on a large bench no longer holds the page.","<b>Play</b> starts at once on benches that are slow to trace, and a sweep no longer stands still through its first cycle. The Sweeps bar counts the steps and beam segments worked out, gives the time left and says when steps are skipped, without moving the bench.","<b>Opening, adding and copying</b>: the page opens in your theme with the bench drawn first, a part added is there at once, copying many parts no longer freezes the page, and Undo on a large bench is much quicker.","The first <b>3D view</b> is got ready while the 2D bench goes on working. Turning from straight above no longer swings the view half round, a ring’s dot stays where you let go of it, the pointer over the empty table shows what a drag will do, and View › In 3D › Fly through the bench is new.","In 3D the <b>diffracted field’s brightness</b> is right in a cavity and for unpolarised light. In the Fabry-Perot example it read about 30,000 times too high. The field of a thin beam shows as an unbroken line, bright against the dark table.","Behind <b>slits</b>, fringes far from the middle are as bright as they should be at Normal accuracy, the seventh of Young’s double slit reading 0.047 of the middle one where it read 0.202. Profiles and maps are read between the samples, and the light goes on through a lens with its power and fringes closer to the exact integral.","Light on a <b>particle</b> away from a tight focus, or wider than about 10 µm, is right; it could be thousands of times too bright. A trapped sphere’s scattered power and radiation pressure come from Mie theory.","The <b>diffracted field of many lasers</b> on one bench is drawn for every one of them. Twenty-four lasers of 1 mW read 9.2 mW on a detector and now read 22.0 mW.","The <b>mean optical path</b> of a screen in Rays counts all its light, and Rays now gives the wavefront error, the free spectral range and every colour that arrives.","A screen where <b>beams cancel</b> reads dark and says so, with the power there would be without interference. <b>Absorbed in glass</b> counts only the light that reaches the glass, and the f/number of a lamp that spreads is that of its own cone.","A <b>servo-locked detector</b> settles on its set point, a servo says whether it holds, and choosing or changing a servo no longer holds the page.","A <b>tolerance study</b> leaves out every trial in which parts would overlap, keeps lenses that only touch, and shows the trials it has made if you stop it early.","<b>Sweeps</b>: a paused sweep’s “Back to” is still there after a reload, a render that is stopped keeps its finished steps, Undo and Redo leave sweeps playing, a part dragged from where a sweep left it lands on the grid, and a setting with no value yet can be swept and is kept with the file.","<b>Scan</b>, Optimise and Tolerance start on a reading the swept part’s light reaches. A scan’s plot names its part and reading, gives powers in mW, µW or nW, and says when the bench has changed since.","The <b>Optics designer</b> stays in use while it optimises, with Stop beside its tabs, and Optimise says why it ended.","<b>Picking parts</b>: a click and a right click mean the part drawn on top, a chosen part can be dragged even with another lying over it, and a locked part says so when it is dragged.","<b>Undo</b> says what it did when the bench does not show it, names sweeps, heights and locks, keeps the parts selected after a paste or a delete, and brings back the dot on Save.","<b>Right-click menus</b> close at once, menus follow Escape and the pointer, and windows and panels open at their top and fit a laptop’s window. A panel’s name, pin and close button stay in sight as it scrolls, and Display has the switch for the names in 3D.","A screen’s <b>Diffraction tab</b> says why it is empty where the plot would be, plots have one scale across and up for a spot, and a profile’s axis stays still while a sweep plays.","The <b>Scripts</b> window stays one size, keeps the last run’s output and says on the bench when a script’s changes were not applied. A new example, “Move a part”, uses J.set."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],513],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -90966,14 +91001,14 @@ function fwRequest(kind, slot, args, proj) {
     // (the worker given up on since this was decided on: done on the page instead, not left waiting for a worker that will
     // never come, the activity bar saying it is at work for ever)
     if (!laneWorker(L)) { reject(new Error('no field worker')); return; }
-    const job = { kind, slot, args: args || {}, generation: loadGen, proj: proj || fwProject(), trace: lastTrace, resolve, reject };
+    const job = { kind, slot, args: args || {}, generation: loadGen, proj: proj || fwProject(), trace: lastTrace, resolve, reject, passed: midDrag() };
     const k = L.queue.findIndex(j => j.slot === slot);
     if (k >= 0) { L.queue[k].resolve(null); L.queue.splice(k, 1); }
     L.queue.push(job);
     // mid-drag each step replaces the last: the worker gets the one where the drag ends. The bench's own field runs on
     // through the drag, one place after another, each finished before the next is asked for (ui/heavy.js schedulePop)
     if (midDrag()) { lanePump(L); return; }
-    if (L.busy && L.busy.slot === slot && performance.now() - L.busy.t0 > 250) fwRestart(L);
+    if (L.busy && L.busy.slot === slot && (L.busy.passed || performance.now() - L.busy.t0 > 250)) fwStop(L);
     lanePump(L);
   });
 }
@@ -91030,6 +91065,18 @@ function fwMismatch(same) {
   FW.mismatch = same ? 0 : (FW.mismatch || 0) + 1;
   if (FW.mismatch > 4) { console.warn('JEKray field worker: its trace keeps differing from the page\u2019s; working on the page instead'); fwFail('trace mismatch'); }
 }
+/* The running job is out of date. The bench's field is worked out a slice at a time and hears that it is (worker/main.js):
+   the worker stays, warm and with the steps it keeps, and answers in a moment; one that has not by then, and any other
+   job, is stopped by starting a fresh worker for what is waiting. passed: asked for in a drag, of a place since passed */
+const STOP_MS = 400;
+function fwStop(L) {
+  const job = L.busy;
+  if (job.kind !== 'bench') { fwRestart(L); return; }
+  if (job.stopped) return;
+  job.stopped = true;
+  L.w.postMessage({ cancel: job.id });
+  setTimeout(() => { if (L.busy === job) { fwRestart(L); lanePump(L); } }, STOP_MS);
+}
 /* the running job is out of date: drop it and start a fresh worker for what is waiting */
 function fwRestart(L) {
   const job = L.busy;
@@ -91078,8 +91125,10 @@ function fwCavities(list, trace) {
    than TRACE_ASYNC_MS is traced there while something is dragged or a sweep plays: the page
    sends the bench as it now stands, takes up the whole trace that comes back (traceBehind: the light drawn and read as
    it was a moment ago, a trace old), and asks again with whatever has changed meanwhile (never more than one trace in
-   flight). Once the dragging stops the page traces in full itself, so every panel and field is exact again; while a
-   sweep plays it does so every so often, so readouts keep following. */
+   flight). Once a drag's light has gone to the worker it stays there, however quick a trace of it turns out (the worker
+   and the page are not equally fast), and the last of it, let go of, is the worker's too wherever its answer can be taken
+   as the page's own: traced here it held the page as the hand let go. While a sweep plays the page traces every so often
+   where the worker's cannot be read, so readouts keep following. */
 const TRACE_ASYNC_MS = 30;
 // (a part dragged while sweeps play: every frame's light is a new one, and with the drawing beside it must fit a thirtieth
 // of a second. At 30 a bench whose light takes about that went to and fro between the page and the worker)
@@ -91091,14 +91140,14 @@ const asyncMs = () => (playing.size && midDrag() ? TRACE_BOTH_MS : TRACE_ASYNC_M
 const litMs = () => (traceOther() ? lastTraceMs : lightMs());
 const TRACE_FULL_MS = 150;          // a bench slower than this is traced in full in the worker too, once let go of
 const TRACE_NEW_PARTS = 4;           // so many parts more than the last trace had, and how long that took says nothing of this one: in the worker too
-const TW = { w: null, failed: false, busy: false, want: null, n: 0, lastSync: 0, timer: null, full: null, refused: null, sentScat: new Map(), of: 0, sound: true, parts: Infinity };
+const TW = { w: null, failed: false, busy: false, want: null, n: 0, lastSync: 0, timer: null, full: null, refused: null, sentScat: new Map(), of: 0, sound: true, parts: Infinity, away: false };
 // (of: when the bench stood as the trace shown has it; sound: whether that trace may be read, not only drawn; parts: how many
-// were on the bench at its last trace)
+// were on the bench at its last trace; away: the drag's light is the worker's, and stays so until the bench is caught up with)
 // While dragging we may show the preceding trace, but only within the same project.
 function syncTraceProject() {
   if (TW.generation === loadGen) return;
   TW.generation = loadGen;
-  TW.want = TW.full = TW.refused = null; TW.parts = Infinity;
+  TW.want = TW.full = TW.refused = null; TW.away = false; TW.parts = Infinity;
   // (the light of the file before is none of this one's: nothing is shown until its own is traced)
   if (!String(lastTraceKey).startsWith(loadGen + '|')) { setLastTrace({ rays: [], screens: {} }); setLastTraceKey(null); }
   TW.sentScat.clear();
@@ -91127,10 +91176,18 @@ function traceReply(d) {
   requestRender();
   twPump();
 }
+/* A bench whose light a drag will want of the worker has it started, and its script made into a Blob, while the page has
+   nothing to do: begun in the drag they took its first moved frame, and its light came a start-up later */
+let warming = false;
+function warmTracer() {
+  if (warming || TW.w || TW.failed || TEST_MODE || !WORKERS_OK || !(lightMs() > TRACE_ASYNC_MS) || typeof window.requestIdleCallback !== 'function') return;
+  warming = true;
+  window.requestIdleCallback(() => { warming = false; if (!midDrag()) traceWorker(); }, { timeout: 2000 });
+}
 function twPump() {
   if (TW.busy || !TW.want || !traceWorker()) return;
   // (the bench as it is sent, for its trace to be taken up as it stood: traceBehind)
-  TW.busy = { id: ++TW.n, generation: loadGen, was: TW.want.was, t0: TW.want.t0, proj: TW.want.proj, held: TW.want.held };
+  TW.busy = { id: ++TW.n, generation: loadGen, was: TW.want.was, t0: TW.want.t0, proj: TW.want.proj, held: TW.want.held, key: TW.want.key };
   // (held: traced with its particles' scattered light held, as the page has it while a sweep's is being solved)
   const args = { key: TW.want.key, figs: figIds(), held: TW.want.held };
   if (TW.want.any || !TW.want.full) {
@@ -91203,7 +91260,7 @@ function traceWaits() {
   if (!(litMs() > asyncMs()) || !(midDrag() || traceAdoptable() && (TRACES.run ? !TRACES.run.cold : TRACES.edited || lightMs() > TRACE_HELD_MS && renderedPeriod() > 0))) return false;
   return !traceAtHand() && !!traceWorker();
 }
-const slowTrace = () => lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS;
+const slowTrace = () => TW.away || lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS;
 const fullOffloadAny = () => slowTrace() && traceAdoptable();
 const fullOffload = () => slowTrace() && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
 /* Brings the trace up to date, or has it brought up to date in the background; true while
@@ -91217,6 +91274,7 @@ function traceLater() {
   // (a full trace still asked for is wanted no more: left standing where the page had traced the last place itself, its bar went
   // on with nothing at work)
   const caughtUp = () => {
+    warmTracer(); if (!midDrag()) TW.away = false;
     TW.of = performance.now(); TW.sound = true; TW.proj = null; TW.parts = project.elements.length;
     TW.full = null; if (TW.want && TW.want.full) TW.want = null;
     return false;
@@ -91224,7 +91282,10 @@ function traceLater() {
   // (with the particles' pictures ticked now, as traceScene has it)
   if (key === lastTraceKey && lastTrace.beams && traceHasPics(lastTrace)) { scatPics(lastTrace); return caughtUp(); }
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();
-  const bg = (dragging || anim) && litMs() > asyncMs() && traceWorker();
+  const bg = (dragging && TW.away || (dragging || anim) && litMs() > asyncMs()) && traceWorker();
+  if (bg && dragging) TW.away = true;
+  // (let go of, with the worker on this very bench already: the trace on its way is taken as the bench's own)
+  if (!dragging && !anim && TW.away && TW.busy && TW.busy.key === key) return true;
   // a slow bench let go of: the full trace too is done in the worker, and the page carries on
   if (!dragging && !anim && TW.refused !== key && fullOffload() && traceWorker()) {
     if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, was: benchPose(), t0: now }; twPump(); showActivityNow(); setTimeout(() => requestRender(), BEHIND_MS + 10); }
@@ -91403,9 +91464,11 @@ function workerMain() {
       if (kind === 'bench') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs), tRun = performance.now();
         nRun = 0;
-        let R;
-        if (args && args.card) R = (await cardFor(args, srcs, false)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
-        else R = popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
+        // (a slice at a time, a cancel heard between them: a place a drag has passed is let go of as the hand lets go, and
+        // this worker, with the steps it keeps, goes straight on to the place where it did)
+        const R = await popRunStop(lastTrace.beams, srcs, { card: !!(args && args.card) && await cardFor(args, srcs, false), draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) },
+          async () => { await tick(); return cancelled.delete(id); });
+        if (!R) { self.postMessage({ id, ok: true, out: null, cav: fwPackCavities(before) }); return; }
         const took = performance.now() - tRun;           // (the run alone, not the wait, the trace or a fibre tip's: what the page learns its speed from)
         // (a run on the card, or of many sources a lot at a time, has no fields to give a close-up or the 3D view: those ask for a run of their own)
         if (!R.slim) bench = { key, R };
@@ -91572,7 +91635,7 @@ function workerMain() {
   /* A particle's scattering (the Scattering tab's own worker, and a sweep's steps solved ahead): its progress as it goes,
      then the answer; or its trap, asked for apart. args.sets: a sweep's values for the step, set as the page sets them.
      The bench is loaded again only when it is not the one already loaded as it was sent. */
-  const tick = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
+  const tick = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
   async function particleJob(m) {
     const { id, kind, proj, args } = m;
     try {

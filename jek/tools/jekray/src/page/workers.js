@@ -270,7 +270,6 @@ function traceWorker() {
   } catch (err) { TW.failed = true; return null; }
   return TW.w;
 }
-<<<<<<< HEAD
 /* the trace worker's answer */
 export function traceReply(d) {
   const job = TW.busy;
@@ -285,8 +284,6 @@ export function traceReply(d) {
   requestRender();
   twPump();
 }
-||||||| 6da5a2cf
-=======
 /* A bench whose light a drag will want of the worker has it started, and its script made into a Blob, while the page has
    nothing to do: begun in the drag they took its first moved frame, and its light came a start-up later */
 let warming = false;
@@ -295,7 +292,6 @@ function warmTracer() {
   warming = true;
   window.requestIdleCallback(() => { warming = false; if (!midDrag()) traceWorker(); }, { timeout: 2000 });
 }
->>>>>>> fix10-drag
 function twPump() {
   if (TW.busy || !TW.want || !traceWorker()) return;
   // (the bench as it is sent, for its trace to be taken up as it stood: traceBehind)
@@ -383,19 +379,14 @@ export function traceLater() {
   // holder's reach and its holder to it, as traceScene does, and its answer must be for the bench the page holds)
   applyHolders();
   const key = traceKeyNow();
-<<<<<<< HEAD
   // (a full trace still asked for is wanted no more: left standing where the page had traced the last place itself, its bar went
   // on with nothing at work)
   const caughtUp = () => {
+    warmTracer(); if (!midDrag()) TW.away = false;
     TW.of = performance.now(); TW.sound = true; TW.proj = null; TW.parts = project.elements.length;
     TW.full = null; if (TW.want && TW.want.full) TW.want = null;
     return false;
   };
-||||||| 6da5a2cf
-  const caughtUp = () => { TW.of = performance.now(); TW.sound = true; TW.proj = null; TW.parts = project.elements.length; return false; };
-=======
-  const caughtUp = () => { warmTracer(); if (!midDrag()) TW.away = false; TW.of = performance.now(); TW.sound = true; TW.proj = null; TW.parts = project.elements.length; return false; };
->>>>>>> fix10-drag
   // (with the particles' pictures ticked now, as traceScene has it)
   if (key === lastTraceKey && lastTrace.beams && traceHasPics(lastTrace)) { scatPics(lastTrace); return caughtUp(); }
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();

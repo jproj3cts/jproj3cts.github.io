@@ -71,6 +71,11 @@ export function particleOf(el) {
   const D = 2 * el.trapR * 1e-9, L = shape === 'sphere' ? D : Math.max(shape === 'capsule' ? D : 0, (el.trapLen || 2 * el.trapR) * 1e-9), V = ddaVolume(shape, D, L);
   return { shape, D, L, V, rEq: shape === 'sphere' ? el.trapR : Math.cbrt(3 * V / (4 * Math.PI)) * 1e9 };
 }
+/* The size, k a, up to which that is a sphere's pull to about a tenth, against Mie theory's in a standing wave, where the intensity
+   varies fastest across it (test/node/trap-small.test.mjs): a glass's to 0.5, where the sphere averages the wave's bright and
+   dark over itself (3 j1(2ka) / 2ka = 0.90), or less where its relative index m brings its first resonance (m k a = pi) near;
+   a metal’s to 0.15, as currents round it, which a dipole of its electric field leaves out, grow sooner */
+export const smallKa = (mat, m) => (METAL_NK[mat] ? 0.15 : Math.min(0.5, 1.7 / m));
 export function sphereAlpha(glass, radiusNm, nm, nMed) {
   const [np, kap] = particleIndex(glass, nm), a = radiusNm * 1e-9, k = 2 * Math.PI * nMed / (nm * 1e-9);
   if (kap > 0) {

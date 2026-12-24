@@ -4067,6 +4067,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // the left button (or one finger) on the ring turns the part; on a part, moves it
       if (e.button === 0 && !noParts()) {
         const hk = handleAt(e);
+        if (hk) { gzHot = hk; gzPaint(); need(); }                       // (lit now: the pointer may have come to it since the last hover)
         if (hk === 'lift' || hk === 'x' || hk === 'y') {
           // an arrow: along its picture on the screen, 10 mm of it
           const G = hk === 'lift' ? R.lift : hk === 'x' ? R.moveX : R.moveY, el = G.el && (getEl(G.el.id) || G.el), o = G.o;
@@ -4102,6 +4103,22 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       if (e.button === 1) e.preventDefault();
       drag = { mode, moved: 0, pivot, button: e.button, x0: e.clientX, y0: e.clientY };
     });
+    // what the pointer is over, with no button down: the cube's face shaded, the handle under it lit, the cursor to match
+    const hover = e => {
+      readVol(e);
+      const cr = cubeRegion(e); cubeHover(cr);
+      if (cr) { cv.style.cursor = 'pointer'; return; }
+      if (noParts()) { cv.style.cursor = ''; return; }
+      const k = handleAt(e);
+      if (k !== gzHot) { gzHot = k; gzPaint(); requestRender(); }
+      cv.style.cursor = k === 'lift' ? 'ns-resize' : k === 'x' || k === 'y' ? 'move' : k ? 'grab' : partAt(e) || fibreAt(e) ? 'pointer' : '';
+    };
+    // a handle let go: which is lit worked out again once they are drawn where they now are (a finger lights none)
+    const letGo = e => {
+      if (drag || !gzHot || !R) return;
+      if (e.type === 'pointercancel' || e.pointerType === 'touch') { gzHot = null; gzPaint(); need(); return; }
+      requestAnimationFrame(() => { if (!drag && R && active()) { sync(); hover(e); } });
+    };
     cv.addEventListener('pointerleave', () => { if (R) cubeHover(null); if (gzHot) { gzHot = null; gzPaint(); requestRender(); } });
     cv.addEventListener('pointermove', e => {
       if (!R) return;
@@ -4109,7 +4126,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         // over a part, or the ring: say what a drag would do
         if (hoverQ || e.pointerType === 'touch') return;
         hoverQ = true;
-        requestAnimationFrame(() => { hoverQ = false; if (drag || !R) return; readVol(e); const cr = cubeRegion(e); cubeHover(cr); if (cr) { cv.style.cursor = 'pointer'; return; } { if (noParts()) { cv.style.cursor = ''; return; } const k = handleAt(e); if (k !== gzHot) { gzHot = k; gzPaint(); requestRender(); } cv.style.cursor = k === 'lift' ? 'ns-resize' : k === 'x' || k === 'y' ? 'move' : k ? 'grab' : partAt(e) || fibreAt(e) ? 'pointer' : ''; } });
+        requestAnimationFrame(() => { hoverQ = false; if (!drag && R) hover(e); });
         return;
       }
       const last = P.get(e.pointerId), dx = e.clientX - last.x, dy = e.clientY - last.y;
@@ -4265,7 +4282,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       else { extraSel.clear(); selectOne(null); setSelFibreId(null); }   // (a fibre selected too: clicking off it lets it go)
       renderPanel(); requestRender();
     };
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    for (const type of ['pointerup', 'pointercancel']) cv.addEventListener(type, e => { up(e); letGo(e); });
     cv.addEventListener('wheel', e => {
       if (!R) return;
       e.preventDefault(); R.anim = null;
@@ -4577,6 +4594,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         const G = { x: R.moveX, y: R.moveY, lift: R.lift, ring: R.ring, tip: R.tip, roll: R.roll, base: R.base }[k]; if (!G) return null;
         const v = (G.grab || G.end).clone().project(R.camera); return { x: (v.x + 1) / 2 * R.w, y: (1 - v.y) / 2 * R.h };
       },
+      // how strongly a handle is drawn now (1 lit, 0.2 another being lit, 0.6 none)
+      handleLit(k) { const G = R && { x: R.moveX, y: R.moveY, lift: R.lift, ring: R.ring, tip: R.tip, roll: R.roll, base: R.base }[k]; return G && G.mat ? G.mat.opacity : null; },
       // how wide an arrow's head is on the canvas as it was last made, css px (9 by design), nothing brought up to date first
       headWide(k) { const G = R && { x: R.moveX, y: R.moveY, lift: R.lift }[k]; if (!G) return null; const cam = R.camera, d = G.o.clone().sub(cam.position).dot(cam.getWorldDirection(new T.Vector3())); return 2 * G.hit[0].geometry.parameters.radius * R.h / (2 * Math.tan(cam.fov * deg / 2) * d); },
       // the middle of the arrow over the selected part, css px

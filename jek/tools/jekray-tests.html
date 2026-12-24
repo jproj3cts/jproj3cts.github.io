@@ -17152,6 +17152,27 @@ const TESTS = [
       } finally { await V.set(false); }
     },
   },
+  {
+    name: 'In 3D the handle taken hold of is the one lit, and on letting go the one under the pointer',
+    why: 'the green arrow pointed at, then the orange one pressed before the page had seen the pointer over it, as a quick hand does: the orange is lit through the drag, and after it only the arrow under the pointer; the green one was lit again after the drag, till the mouse moved (SP-156) (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, P = V.pointer, W = rigWin(), frames = async (n = 4) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); }, off = { button: -1, buttons: 0 };
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 633, rays: 1 }, { type: 'mirror', id: 'M', name: 'M', x: 40, y: 0, angle: 180 }] });
+      try {
+        await V.set(true); V.view('iso'); J.select('M'); await frames();
+        const lit = () => ['x', 'y', 'lift'].map(k => V.handleLit(k)), g = V.handleScreen('y'), o = V.handleScreen('x'), out = [];
+        P('pointermove', g.x, g.y, off); await frames(); out.push(lit());
+        P('pointerdown', o.x, o.y); out.push(lit());
+        for (let i = 1; i <= 8; i++) P('pointermove', o.x + 5 * i, o.y + i); await frames(); out.push(lit());
+        P('pointerup', o.x + 40, o.y + 8, { buttons: 0 }); await frames(6); out.push(lit());
+        const under = V.handleAt(o.x + 40, o.y + 8), end = ['x', 'y', 'lift'].map(k => under === k ? 1 : ['x', 'y', 'lift'].includes(under) ? 0.2 : 0.6);
+        const ok = out[0].join() === '0.2,1,0.2' && out[1].join() === '1,0.2,0.2' && out[2][0] === 1 && out[3].join() === end.join();
+        if (!ok) console.log('handles lit', JSON.stringify({ out, under, end }));
+        return ok ? 1 : 0;
+      } finally { await V.set(false); }
+    },
+  },
   { group: 'Physical optics propagation', light: 'field' },
   {
     name: 'A narrow slit\u2019s first minimum lands where \u03bbL/a says, at the default sampling',

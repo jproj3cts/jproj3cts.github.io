@@ -251,22 +251,24 @@ function traceWorker() {
   if (TW.failed || TEST_MODE || !WORKERS_OK) return null;
   try {
     TW.w = newAppWorker();
-    TW.w.onmessage = e => {
-      const job = TW.busy;
-      if (!job || job.id !== e.data.id) return;
-      TW.busy = false;
-      syncTraceProject();
-      if (job.generation !== loadGen) { twPump(); return; }
-      if (e.data.ok && e.data.out.any) adoptAny(e.data.out, e.data.cav, job);
-      else if (e.data.ok && e.data.out.full) adoptTrace(e.data.out, job);
-      else if (e.data.ok) takeBehind(job, e.data.out);
-      else { console.warn('JEKray trace worker:', e.data.err); TW.failed = true; TW.w.terminate(); TW.w = null; }
-      requestRender();
-      twPump();
-    };
+    TW.w.onmessage = e => traceReply(e.data);
     TW.w.onerror = e => { e.preventDefault(); TW.failed = true; TW.sentScat.clear(); if (TW.w) TW.w.terminate(); TW.w = null; TW.busy = false; requestRender(); };
   } catch (err) { TW.failed = true; return null; }
   return TW.w;
+}
+/* the trace worker's answer */
+export function traceReply(d) {
+  const job = TW.busy;
+  if (!job || job.id !== d.id) return;
+  TW.busy = false;
+  syncTraceProject();
+  if (job.generation !== loadGen) { twPump(); return; }
+  if (d.ok && d.out.any) adoptAny(d.out, d.cav, job);
+  else if (d.ok && d.out.full) adoptTrace(d.out, job);
+  else if (d.ok) takeBehind(job, d.out);
+  else { console.warn('JEKray trace worker:', d.err); TW.failed = true; TW.w.terminate(); TW.w = null; }
+  requestRender();
+  twPump();
 }
 function twPump() {
   if (TW.busy || !TW.want || !traceWorker()) return;
@@ -323,7 +325,9 @@ function adoptTrace(out, job) {
    taken as this page's own when it is for the bench as it now is (adoptTraceFrom checks it, and that its particles'
    answers are the page's); one it will not take is not asked for again for that bench, which the page traces itself */
 function adoptAny(out, cav, job) {
-  TW.n++; TW.full = null;
+  TW.n++;
+  // (the bench has moved on and its own is asked for already: that ask stands)
+  if (TW.full === out.key) TW.full = null;
   // (one asked for before a sweep began or a drag started is dropped: the sweep's steps are its own, kept or traced)
   if (out.key !== traceKeyNow() && !midDrag() && !playing.size) { if (out.T) takeBehind(job, out); return; }
   if (out.key !== traceKeyNow() || midDrag() || (typeof playing !== 'undefined' && playing.size > 0)) return;
@@ -353,7 +357,13 @@ export function traceLater() {
   // holder's reach and its holder to it, as traceScene does, and its answer must be for the bench the page holds)
   applyHolders();
   const key = traceKeyNow();
-  const caughtUp = () => { TW.of = performance.now(); TW.sound = true; TW.proj = null; TW.parts = project.elements.length; return false; };
+  // (a full trace still asked for is wanted no more: left standing where the page had traced the last place itself, its bar went
+  // on with nothing at work)
+  const caughtUp = () => {
+    TW.of = performance.now(); TW.sound = true; TW.proj = null; TW.parts = project.elements.length;
+    TW.full = null; if (TW.want && TW.want.full) TW.want = null;
+    return false;
+  };
   // (with the particles' pictures ticked now, as traceScene has it)
   if (key === lastTraceKey && lastTrace.beams && traceHasPics(lastTrace)) { scatPics(lastTrace); return caughtUp(); }
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();

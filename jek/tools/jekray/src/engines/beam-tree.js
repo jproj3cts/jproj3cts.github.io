@@ -332,6 +332,8 @@ function* together(gens) {
   }
   return val;
 }
+/* light just cut by a slit's edges, or a row of slits' (field2Fill weighs it its own way) */
+const slitCut = ev => !!(ev && ev.mask && ev.mask.slits);
 /* What a run left out where a source reached its cap: [source id, share of that source's light], the weakest branches (as
    the tracer weighs them); null where nothing was. For a reader's run (opts.keep) the light that would have come to it,
    which goes with the reading; for the bench's, the light followed no further from where it was left */
@@ -551,10 +553,10 @@ export function* popRunGen(beams, srcs, opts = {}) {
     // light that has spread to fill its grid by the leg's end (see field2Fill), put down to the part that sent it on
     if (eng === '2d' && !opts.paraxial && b.ev && b.ev.el && !notes.full.has(b.ev.el)) {
       // (on the card: worked out there, and read with the cuts at the run's end)
-      const el = b.ev.el;
-      if (Fend.g) gpuFillAsk(Fend.g, Fend.N, ms => { if (fillFrom(ms) > FILL_FULL) notes.full.add(el); });
+      const el = b.ev.el, slit = slitCut(b.ev);
+      if (Fend.g) gpuFillAsk(Fend.g, Fend.N, ms => { if (fillFrom(ms, slit) > FILL_FULL) notes.full.add(el); });
       else {
-        if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend), enumerable: false });
+        if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend, slit), enumerable: false });
         if (Fend.fill > FILL_FULL) notes.full.add(el);
       }
     }
@@ -573,8 +575,8 @@ export function* popRunGen(beams, srcs, opts = {}) {
         else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: onFrom(c),
           disc: cb.ev && cb.ev.mask && cb.ev.mask.shape === 'disc' ? cb.ev.mask.a : cb.ev && cb.ev.surf && cb.ev.surf.ringIn > 0 ? cb.ev.surf.ringIn : null });
         if (eng === '2d' && cb.ev && !opts.paraxial) {
-          if (!out.field.g) out.fill = field2Fill(out.field);
-          else if (ev.el) { const o = out, el = ev.el; gpuFillAsk(o.field.g, o.field.N, ms => { o.fill = fillFrom(ms); if (o.fill > FILL_FULL) notes.full.add(el); }); }
+          if (!out.field.g) out.fill = field2Fill(out.field, slitCut(cb.ev));
+          else if (ev.el) { const o = out, el = ev.el; gpuFillAsk(o.field.g, o.field.N, ms => { o.fill = fillFrom(ms, slitCut(cb.ev)); if (o.fill > FILL_FULL) notes.full.add(el); }); }
         }
         if (outKey) stepSet(outKey, out, out.field);
       }

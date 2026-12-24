@@ -3336,7 +3336,10 @@ const TESTS = [
         src({ name: 'Beam', x: -50, width: 8, rays: 3, gauss: true, w0: 4, z0: 50, popN: 256 }),
         { type: 'stop', name: 'St', x: 0, y: 0, angle: 0, shape: 'double', aperture: 0.1, sep: 0.5, offset: 0, outer: 25.4 },
       ]));
-      const at = profileAt(J.popSegments().find(x => x.el === 'St'), 20000);
+      // (the irradiance between the grid's samples, by the sum that holds for light its samples carry: five or six fall on a
+      // fringe here, and straight lines from one to the next put a peak on the nearest)
+      const { r, I } = J.popSegments().find(x => x.el === 'St').profile(20000), dr = r[1] - r[0];
+      const at = x => { let v = 0; for (let i = 0; i < r.length; i++) { const t = Math.PI * (x - r[i]) / dr; v += I[i] * (Math.abs(t) < 1e-9 ? 1 : Math.sin(t) / t); } return v; };
       const ex = peaksOf(x => slitsFresnel(4, [-0.25, 0.25], 0.05, 20000, x), -60, 60, 0.05, 0.3);
       const got = peaksOf(at, -60, 60, 0.05, 0.3);
       TESTS_EXPECT.young = (ex[ex.length - 1] - ex[0]) / (ex.length - 1);

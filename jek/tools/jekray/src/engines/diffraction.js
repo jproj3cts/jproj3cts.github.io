@@ -806,6 +806,8 @@ export function popDiffraction(el, R, opts) {
     // (a sample is a cell of the plane, its light spread over the radii the cell covers: in parts no wider than a ring, up
     // to eight a side, each counted from the first radius that holds it)
     const kx = clamp(Math.ceil(dx / rMax * (nR - 1)), 1, 8), ky = clamp(Math.ceil(dy / rMax * (nR - 1)), 1, 8);
+    // (the squares of each part's place, once along each axis: the root of their sum is all there is to do for a part)
+    const at2 = (k, i0, d) => Float64Array.from({ length: N * k }, (_, m) => ((Math.floor(m / k) - i0 + (m % k + 0.5) / k - 0.5) * d) ** 2), X2 = at2(kx, ix, dx), Y2 = at2(ky, iy, dy), per = kx * ky;
     for (let j = 0; j < N; j++) {
       const outY = far((j - iy) * dy);
       for (let i = 0; i < N; i++) {
@@ -813,9 +815,9 @@ export function popDiffraction(el, R, opts) {
         if (outY || outX[i]) continue;
         const r = Math.hypot((i - ix) * dx, (j - iy) * dy), b = Math.round(r / rMax * (nR - 1));
         if (b < nR) { sum[b] += v; cnt[b]++; }
-        if (v > 0) for (let p = 0; p < ky; p++) for (let q = 0; q < kx; q++) {
-          const c = Math.ceil(Math.hypot((i - ix + (q + 0.5) / kx - 0.5) * dx, (j - iy + (p + 0.5) / ky - 0.5) * dy) / rMax * (nR - 1));
-          if (c < nR) pw[c] += v / (kx * ky);
+        if (v > 0) for (let p = j * ky, w = v / per; p < (j + 1) * ky; p++) for (let q = i * kx, y2 = Y2[p]; q < (i + 1) * kx; q++) {
+          const c = Math.ceil(Math.sqrt(X2[q] + y2) / rMax * (nR - 1));
+          if (c < nR) pw[c] += w;
         }
       }
     }

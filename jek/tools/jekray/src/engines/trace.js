@@ -2115,7 +2115,7 @@ function traceSceneAsPosed() {
           ws = sr * sr + si * si; wp = pr * pr + pi * pi; w = ws + wp;
           const took = (1 - Math.exp(-aCur * L3)) * (ws + wp) / Math.max(1e-30, Math.exp(-aCur * L3));
           absorbed += took;
-          if (!probe && isLight(chief, pls || fan)) tallyOf(bn).absorbedMw += took * (chief ? lmw : raySc[src.id] || 0);
+          if (!probe && isLight(chief, pls || fan)) tallyOf(bn).absorbedMw += took * (chief ? qShare * lmw : raySc[src.id] || 0);
         }
         if (chief) qr += best;         // free space just adds the distance to q
         if (shade) shade = shadeLeg(shade, qr - best, qr, qi);

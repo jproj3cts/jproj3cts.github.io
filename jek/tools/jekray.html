@@ -2340,12 +2340,14 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-ico svg .fill { fill: currentColor; stroke: none; }
   .rt-swhead-acts { display: flex; gap: 0.1rem; align-self: center; padding-right: 0.4rem; margin-right: 0.2rem; border-right: 1px solid var(--jek-line); }
   .rt-dock:not([data-tab="play"]) .rt-swhead-acts { display: none; }
-  /* a study or a render at work: what, how far, the time left, and Stop, under the head on every tab, folded too */
-  .rt-swbusy { display: flex; align-items: center; gap: 0.75rem; padding: 0.3rem 0.6rem 0.3rem 1rem; border-bottom: 1px solid var(--jek-line); background: var(--rt-chip); font-size: 0.85rem; flex: 0 0 auto; }
+  /* a study or a render at work: what, how far, the time left, and Stop, in the head on every tab, folded too: in the
+     head's own height, so nothing on the bench or in the dock moves as it comes and goes */
+  .rt-swbusy { display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; align-self: center; height: 1.6rem; font-size: 0.85rem; flex: 1 1 0; min-width: 0; }
+  .rt-dock-head .rt-tabs:has(+ .rt-swbusy:not([hidden])) { flex: 0 1 auto; }
   .rt-swbusy[hidden] { display: none; }
   .rt-swbusy > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rt-swbusy > .rt-pbar { flex: 1 1 8rem; min-width: 4rem; }
-  .rt-swbusy > .rt-dock-btn { width: 1.6rem; height: 1.6rem; }
+  .rt-swbusy > .rt-pbar { flex: 0 1 8rem; min-width: 2.5rem; }
+  .rt-swbusy > .rt-dock-btn { flex: none; width: 1.6rem; height: 1.6rem; }
   .rt-swbusy:not(.rt-stoppable) > .rt-dock-btn { display: none; }
   /* the tab whose study is running: a dot beside its name */
   .rt-dock-head .rt-tab.rt-working::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 0.35rem; vertical-align: 0.15em; border-radius: 50%; background: var(--jek-cyan, #4fc0d8); animation: rt-swdot 1s ease-in-out infinite alternate; }
@@ -2374,6 +2376,11 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
     .rt-dock-head h2 { display: none; }
     .rt-dock-head .rt-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
     .rt-dock-head .rt-tab { flex: none; }
+    .rt-dock-head .rt-tabs { min-width: 0; }
+    .rt-dock-head > .rt-dock-btn, .rt-swhead-acts { flex: none; }
+    .rt-swbusy { flex: 1 0 10rem; gap: 0.3rem; }
+    .rt-swbusy > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 0.7rem; line-height: 1.1; }
+    .rt-swbusy > .rt-pbar { display: none; }
     #swPlayList { overflow-x: auto; }
     #swPlayList .rt-swtable { min-width: 40rem; }
   }
@@ -2795,6 +2802,11 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
               <button class="rt-tab" type="button" role="tab" data-swtab="opt" aria-selected="false">Optimise</button>
               <button class="rt-tab" type="button" role="tab" data-swtab="tol" aria-selected="false">Tolerance</button>
             </div>
+            <div class="rt-swbusy" id="swBusy" hidden role="status">
+              <span id="swBusyText"></span>
+              <div class="rt-pbar" role="progressbar" aria-label="How far it has got"><i></i></div>
+              <button class="rt-dock-btn rt-ico" type="button" id="swBusyStop" title="Stop: the bench goes back as it was" aria-label="Stop"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 4h8v8H4z"/></svg></button>
+            </div>
             <div class="rt-swhead-acts" id="swPlayActs" role="group" aria-label="Every sweep">
               <button class="rt-dock-btn rt-ico" type="button" id="swPlayAll" title="Play every sweep" aria-label="Play every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4.5 3v10l8.5-5z"/></svg></button>
               <button class="rt-dock-btn rt-ico" type="button" id="swPauseAll" title="Pause every sweep" aria-label="Pause every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
@@ -2802,11 +2814,6 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             </div>
             <button class="rt-dock-btn" type="button" id="sweepsFold" aria-expanded="true" title="Fold the sweeps down to their tabs">&#x2304;</button>
             <button class="rt-dock-btn" type="button" id="sweepsClose" title="Close the sweeps" aria-label="Close the sweeps">&#xd7;</button>
-          </div>
-          <div class="rt-swbusy" id="swBusy" hidden role="status">
-            <span id="swBusyText"></span>
-            <div class="rt-pbar" role="progressbar" aria-label="How far it has got"><i></i></div>
-            <button class="rt-dock-btn rt-ico" type="button" id="swBusyStop" title="Stop: the bench goes back as it was" aria-label="Stop"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 4h8v8H4z"/></svg></button>
           </div>
           <div class="rt-dock-body">
             <p id="swNone" class="rt-hint" hidden>Nothing is swept yet. Press <b>∿</b> beside a setting in a part’s panel to give it a range: every tab here works on the settings swept.</p>
@@ -3739,6 +3746,11 @@ function fwhmOf(xs, ys) {
   const xb = xs[b - 1] + (xs[b] - xs[b - 1]) * (h2 - ys[b - 1]) / (ys[b] - ys[b - 1]);
   return xb - xa;
 }
+
+/* light that cancels where it meets: coh, its power with the fields added, is only the rounding of the fields' sum, against inc,
+   the power there would be were they added as powers. (A field's phase is its path in waves, known to about 1e-16 of the path:
+   1e-9 rad for a metre of light. 1e-12 of the power is 1e-6 rad, a tenth of a picometre of path) */
+const cancels = (coh, inc) => inc > 0 && !(coh > 1e-12 * inc);
 
 /* ---------- A photodiode's signal: its DC and the beat notes in it ----------
    Light of one laser at two offsets f_a and f_b beats at f_b - f_a: the power carries
@@ -17877,6 +17889,27 @@ function meshRay(el, o, d, tmin, info) {
   }
   return best * sc;
 }
+/* Where the lines of a beam run into an opaque object: beside its axis (from o, along the unit d) by u in the plane of the
+   axis and n, how far along each first meets the object and where it is last clear of it again, over u from -R to R. Taken
+   finer where the object's outline turns or ends, to a thousandth of R. Runs of [u, in, out], one for each stretch of
+   lines that meet it. least: how far back along the axis the light set out (what is behind that is not met) */
+function meshAcross(el, o, d, n, R, least = -Infinity) {
+  const Rb = Math.hypot(...meshSize(el)) / 2, C = [el.x - o[0], el.y - o[1], zOf(el) - o[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const tc = dot(C, d), uc = dot(C, n), a = Math.max(tc - Rb - 1, least), b = tc + Rb + 1, lo = Math.max(-R, uc - Rb - 0.01), hi = Math.min(R, uc + Rb + 0.01);
+  if (!(hi > lo) || !(b > a)) return [];
+  const at = (u, t) => [0, 1, 2].map(k => o[k] + n[k] * u + d[k] * t), back = d.map(v => -v);
+  const line = u => { const i = meshRay(el, at(u, a), d, 1e-6); if (i === null) return [u, null, null]; const j = meshRay(el, at(u, b), back, 1e-6); return [u, a + i, j === null ? b : b - j]; };
+  const tol = 1e-3 * R, N = 48, L = [line(lo)];
+  const fill = (p, q, deep) => {
+    const m = line((p[0] + q[0]) / 2), none = (p[1] === null) + (q[1] === null) + (m[1] === null);
+    const bent = none ? none < 3 : Math.abs(m[1] - (p[1] + q[1]) / 2) > tol || Math.abs(m[2] - (p[2] + q[2]) / 2) > tol;
+    if (bent && deep) { fill(p, m, deep - 1); L.push(m); fill(m, q, deep - 1); }
+  };
+  for (let i = 1; i <= N; i++) { const p = L[L.length - 1], q = line(lo + (hi - lo) * i / N); fill(p, q, 9); L.push(q); }
+  const runs = []; let run = null;
+  for (const q of L) if (q[1] === null) run = null; else { if (!run) runs.push(run = []); run.push(q); }
+  return runs.filter(r => r.length > 1);
+}
 /* the face of a clear object a ray has just met (meshRay's info): a flat surface of its glass with its own place and tilt,
    met as a corner cube's faces are (retroSurfaces): its normal turned in the plane (lf.a) and tipped out of it (ownTip),
    its plane info.z0 along that normal from the part's centre. The glass is in front (behind the outward normal), the
@@ -22624,7 +22657,7 @@ function traceSceneAsPosed() {
           ws = sr * sr + si * si; wp = pr * pr + pi * pi; w = ws + wp;
           const took = (1 - Math.exp(-aCur * L3)) * (ws + wp) / Math.max(1e-30, Math.exp(-aCur * L3));
           absorbed += took;
-          if (!probe && isLight(chief, pls || fan)) tallyOf(bn).absorbedMw += took * (chief ? lmw : raySc[src.id] || 0);
+          if (!probe && isLight(chief, pls || fan)) tallyOf(bn).absorbedMw += took * (chief ? qShare * lmw : raySc[src.id] || 0);
         }
         if (chief) qr += best;         // free space just adds the distance to q
         if (shade) shade = shadeLeg(shade, qr - best, qr, qi);
@@ -23964,10 +23997,11 @@ class VecCtx {
     this.textAlign = 'start'; this.textBaseline = 'alphabetic'; this.dash = [];
     this.shadowColor = 'transparent'; this.shadowBlur = 0; this.imageSmoothingEnabled = true; this.miterLimit = 10;
     this.meas = document.createElement('canvas').getContext('2d');
+    this.clipped = null;                   // the clip what is drawn is cut to: { segs, rule, up (the one it is within) }
     this.layer = null;                     // what drawImage paints, at res times the size (twice unless asked)
   }
   static KEYS = ['M', 'fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'globalAlpha', 'globalCompositeOperation',
-    'font', 'textAlign', 'textBaseline', 'dash', 'shadowColor', 'shadowBlur', 'imageSmoothingEnabled', 'miterLimit'];
+    'font', 'textAlign', 'textBaseline', 'dash', 'shadowColor', 'shadowBlur', 'imageSmoothingEnabled', 'miterLimit', 'clipped'];
   save() { const s = {}; for (const k of VecCtx.KEYS) s[k] = this[k]; this.stack.push(s); }
   restore() { const s = this.stack.pop(); if (s) Object.assign(this, s); }
   setTransform(a, b, c, d, e, f) { this.M = [a, b, c, d, e, f]; }
@@ -24017,10 +24051,10 @@ class VecCtx {
     this.M = [M[0] * c * rx + M[2] * s * rx, M[1] * c * rx + M[3] * s * rx, -M[0] * s * ry + M[2] * c * ry, -M[1] * s * ry + M[3] * c * ry, M[0] * cx + M[2] * cy + M[4], M[1] * cx + M[3] * cy + M[5]];
     this.arc(0, 0, 1, a0, a1, ccw); this.M = M0;
   }
-  clip() { /* nothing on the bench clips */ }
+  clip(rule) { this.clipped = { segs: this.path.slice(), rule: rule === 'evenodd' ? 'evenodd' : 'nonzero', up: this.clipped }; }
   style() {
     const op = this.globalCompositeOperation;
-    return { alpha: this.globalAlpha, blend: op === 'lighter' || op === 'screen' ? 'screen' : op === 'multiply' ? 'multiply' : null };
+    return { alpha: this.globalAlpha, blend: op === 'lighter' || op === 'screen' ? 'screen' : op === 'multiply' ? 'multiply' : null, ...(this.clipped ? { clip: this.clipped } : {}) };
   }
   fill() { if (this.path.length) this.ops.push(Object.assign({ k: 'path', segs: this.path.slice(), fill: cssColour(this.fillStyle) }, this.style())); }
   stroke() {
@@ -24051,10 +24085,18 @@ class VecCtx {
       this.layer = c; this.ops.push({ k: 'layer', blend: appHooks.vecLightLayer() || this.plain ? null : 'screen', alpha: 1 });
     }
     const g = this.layer.getContext('2d'), M = this.M, r = this.res;
+    g.save();
+    g.setTransform(r, 0, 0, r, 0, 0);
+    for (let c = this.clipped; c; c = c.up) {
+      g.beginPath();
+      for (const s of c.segs) { if (s[0] === 'M') g.moveTo(s[1], s[2]); else if (s[0] === 'L') g.lineTo(s[1], s[2]); else if (s[0] === 'C') g.bezierCurveTo(...s.slice(1)); else g.closePath(); }
+      g.clip(c.rule);
+    }
     g.setTransform(r * M[0], r * M[1], r * M[2], r * M[3], r * M[4], r * M[5]);
     g.globalAlpha = this.globalAlpha; g.globalCompositeOperation = this.globalCompositeOperation === 'source-over' ? 'source-over' : this.globalCompositeOperation === 'multiply' ? 'multiply' : 'lighter';
     g.imageSmoothingEnabled = this.imageSmoothingEnabled;
     g.drawImage(img, ...a);
+    g.restore();
   }
   createImageData(w, h) { return new ImageData(w, h); }
 }
@@ -24097,29 +24139,26 @@ async function pdfDoc(recs, title, opts) {
     return gsKey.get(k);
   };
   const fonts = { F1: 'Helvetica', F2: 'Helvetica-Bold', F3: 'Courier', F4: 'Courier-Bold' };
+  const path = segs => segs.map(s => (s[0] === 'M' ? n(s[1]) + ' ' + n(s[2]) + ' m' : s[0] === 'L' ? n(s[1]) + ' ' + n(s[2]) + ' l' : s[0] === 'C' ? s.slice(1).map(n).join(' ') + ' c' : 'h')).join(' ');
+  // a clip and those it is within, each cutting what is left (one of no path leaves nothing)
+  const cut = c => (c ? cut(c.up) + (c.segs.length ? path(c.segs) : '0 0 0 0 re') + (c.rule === 'evenodd' ? ' W* n ' : ' W n ') : '');
   const streams = recs.map(rec => {
     const C = ['1 0 0 -1 0 ' + n(rec.h) + ' cm'];      // y down, as on the canvas
     for (const o of rec.ops) {
       if (o.k === 'path') {
-        const P = [];
-        for (const s of o.segs) {
-          if (s[0] === 'M') P.push(n(s[1]) + ' ' + n(s[2]) + ' m');
-          else if (s[0] === 'L') P.push(n(s[1]) + ' ' + n(s[2]) + ' l');
-          else if (s[0] === 'C') P.push(s.slice(1).map(n).join(' ') + ' c');
-          else P.push('h');
-        }
-        if (o.fill) C.push('q /' + gs(o.fill.a * o.alpha, 1, o.blend) + ' gs ' + col(o.fill) + ' rg ' + P.join(' ') + ' f Q');
+        const P = path(o.segs);
+        if (o.fill) C.push('q ' + cut(o.clip) + '/' + gs(o.fill.a * o.alpha, 1, o.blend) + ' gs ' + col(o.fill) + ' rg ' + P + ' f Q');
         else {
-          C.push('q /' + gs(1, o.stroke.a * o.alpha, o.blend) + ' gs ' + col(o.stroke) + ' RG ' + n(o.lw) + ' w ' +
+          C.push('q ' + cut(o.clip) + '/' + gs(1, o.stroke.a * o.alpha, o.blend) + ' gs ' + col(o.stroke) + ' RG ' + n(o.lw) + ' w ' +
             ({ butt: 0, round: 1, square: 2 }[o.cap] || 0) + ' J ' + ({ miter: 0, round: 1, bevel: 2 }[o.join] || 0) + ' j [' +
-            o.dash.map(n).join(' ') + '] 0 d ' + P.join(' ') + ' S Q');
+            o.dash.map(n).join(' ') + '] 0 d ' + P + ' S Q');
         }
       } else if (o.k === 'text') {
         const f = (o.mono ? (o.bold ? 'F4' : 'F3') : (o.bold ? 'F2' : 'F1')), c = Math.cos(o.rot), s = Math.sin(o.rot);
         // the standard font's own width differs from the browser's: squeeze it to fit
         // (a page drawn for print, in the standard fonts themselves, keeps their own widths)
         const est = o.t.length * (o.mono ? 0.6 : 0.52) * o.size, tz = rec.plain ? 100 : Math.min(130, Math.max(70, 100 * o.w / (est || 1)));
-        C.push('q /' + gs(o.fill.a * o.alpha, 1, o.blend) + ' gs ' + col(o.fill) + ' rg BT /' + f + ' ' + n(o.size) + ' Tf ' + n(tz) + ' Tz ' +
+        C.push('q ' + cut(o.clip) + '/' + gs(o.fill.a * o.alpha, 1, o.blend) + ' gs ' + col(o.fill) + ' rg BT /' + f + ' ' + n(o.size) + ' Tf ' + n(tz) + ' Tz ' +
           [n(c), n(s), n(s), n(-c), n(o.x), n(o.y)].join(' ') + ' Tm (' + pdfText(o.t) + ') Tj ET Q');
       } else if (o.k === 'layer') {
         C.push('q /' + gs(1, 1, o.blend) + ' gs ' + n(rec.w) + ' 0 0 ' + n(-rec.h) + ' 0 ' + n(rec.h) + ' cm /Im1 Do Q');
@@ -24681,9 +24720,40 @@ function segKids(B) {
   segKids.B = B; segKids.m = m;
   return m;
 }
+/* The opaque imported bodies a segment is cut by or has just gone past: { el, ends (the segment stops at the last of it),
+   from (how far back along the segment's line the light set out) }. A body is met in planes square to the beam (meshCuts),
+   each a segment's end, so what is drawn is cut along the body itself: each line of the beam stops where it meets it */
+const opaqueBody = el => !!el && el.type === 'stl' && !el.material;
+function segBodies(B, i) {
+  const b = B[i], end = getEl(b.endEl), out = opaqueBody(end) ? [{ el: end, ends: true }] : [];
+  let from = 0;
+  for (let q = b; q.ev && q.ev.mode === 'P'; q = B[q.parent]) {
+    const el = getEl(q.ev.el);
+    if (opaqueBody(el) && !out.some(o => o.el === el)) out.push({ el, ends: false });
+    if (!(q.parent >= 0)) break;
+    from -= B[q.parent].len3 || B[q.parent].len;
+  }
+  for (const o of out) o.from = from;
+  return out;
+}
+/* how far along a segment the line beside its axis by the vector q meets a body it is cut by (Infinity: none) */
+function bodyAhead(P, q) {
+  let t = Infinity;
+  for (const s of P.bodies || []) if (s.ends) { const o = P.o.map((v, k) => v + q[k] + P.dir[k] * (s.from || 0)), r = meshRay(s.el, o, P.dir, 1e-6); if (r !== null) t = Math.min(t, Math.max(0, r + (s.from || 0))); }
+  return t;
+}
+const bodyRuns = new WeakMap();        // a segment → each body's runs, for the width they were last asked for
+function runsOf(P, s, n, R) {
+  let m = bodyRuns.get(P.seg); if (!m) bodyRuns.set(P.seg, m = new Map());
+  const had = m.get(s.el.id); if (had && had.R === R) return had.runs;
+  const runs = meshAcross(s.el, P.o, P.dir, n, R, s.from);
+  m.set(s.el.id, { R, runs });
+  return runs;
+}
 function segPlanes(B, i) {
   const b = B[i], len = b.len3 || b.len, d3 = b.d3 || [b.dx, b.dy, b.uz || 0], dl = Math.hypot(...d3), dir = d3.map(v => v / dl);
   const plane = (ev, hx, hy, hz, sgn, el) => {
+    if (opaqueBody(el)) return null;                          // (cut along the body itself: clipSegPlanes)
     let n = [0, 0, 0];
     if (ev && ev.sn) n = ev.sn.slice();
     else if (ev && ev.dIn && ev.dOut) {
@@ -24705,7 +24775,8 @@ function segPlanes(B, i) {
   const p0 = ev0 ? plane(ev0, b.x0, b.y0, ev0.hz !== undefined ? ev0.hz : z0, 1, getEl(ev0.el)) : null;
   const k = segKids(B).get(i), ev1 = k !== undefined ? B[k].ev : null, end = getEl(b.endEl);
   const p1 = (ev1 || end) ? plane(ev1, b.x0 + b.dx * b.len, b.y0 + b.dy * b.len, ev1 && ev1.hz !== undefined ? ev1.hz : z0 + dir[2] * len, -1, ev1 ? getEl(ev1.el) : end) : null;
-  return { p0, p1, len };
+  const bodies = segBodies(B, i);
+  return bodies.length ? { p0, p1, len, bodies, o: [b.x0, b.y0, z0], dir, seg: b } : { p0, p1, len };
 }
 // the canvas clipped to between a segment's planes (screen coordinates); W the widest it is drawn, mm
 function clipSegPlanes(P, W, c = ctx, sq = false) {
@@ -24719,6 +24790,23 @@ function clipSegPlanes(P, W, c = ctx, sq = false) {
     c.moveTo(sx(q.x + tx * big), sy(q.y + ty * big)); c.lineTo(sx(q.x - tx * big), sy(q.y - ty * big));
     c.lineTo(sx(q.x - tx * big + q.nx * big), sy(q.y - ty * big + q.ny * big)); c.lineTo(sx(q.x + tx * big + q.nx * big), sy(q.y + ty * big + q.ny * big));
     c.closePath(); c.clip();
+  }
+  for (const s of P.bodies || []) {
+    // everywhere but the body, seen along the beam: from where each line meets it to where it is clear of it, or on to the
+    // segment's end where the body ends it
+    const h = Math.hypot(P.dir[0], P.dir[1]); if (h < 1e-6) continue;
+    const d = P.dir, n = [-d[1] / h, d[0] / h, 0], far = P.len + big, at = (u, t) => [sx(P.o[0] + n[0] * u + d[0] * t), sy(P.o[1] + n[1] * u + d[1] * t)];
+    const runs = runsOf(P, s, n, big);
+    if (!runs.length) continue;
+    c.beginPath();
+    const E = [at(-big, -big), at(big, -big), at(big, far + big), at(-big, far + big)];
+    E.forEach((q, k) => (k ? c.lineTo(...q) : c.moveTo(...q))); c.closePath();
+    for (const r of runs) {
+      r.forEach(([u, t], k) => (k ? c.lineTo(...at(u, t)) : c.moveTo(...at(u, t))));
+      for (let k = r.length - 1; k >= 0; k--) c.lineTo(...at(r[k][0], s.ends ? far : r[k][2]));
+      c.closePath();
+    }
+    c.clip('evenodd');
   }
 }
 function drawBeams(fieldShown) {
@@ -27782,9 +27870,11 @@ function snapVal(v, e) {
   return tidyMm(Math.round(v / st) * st);
 }
 /* where a part dragged by d from v0 stands: the distance is in steps, not the place, so one off the grid never goes
-   against the drag */
-function snapMove(v0, d, e) {
+   against the drag. swept: v0 is where a sweep left it, a place of nobody's choosing, so it is the place that comes to a
+   step, once the drag is half a step long */
+function snapMove(v0, d, e, swept) {
   const st = snapStep();
+  if (swept && st && !(e && e.shiftKey)) return Math.abs(d) < st / 2 ? v0 : tidyMm(Math.round((v0 + d) / st) * st);
   return !st || (e && e.shiftKey) ? freeMm(v0 + d) : tidyMm(v0 + Math.round(d / st) * st);
 }
 
@@ -28100,12 +28190,12 @@ function wirePointer() {
       if (drag.el.locked || !drag.group.length) return;
       if (!drag.started) {
         if (Math.hypot(px - drag.px0, py - drag.py0) < 3) return;
-        checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide);
+        checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide); drag.swept = MOVES.slide.map(k => sweepLeft(drag.el, k));
       }
       dragHint(e);
       const dX = wx(px) - drag.ox - drag.x0, dY = wy(py) - drag.oy - drag.y0;
       // the grabbed element snaps; the rest keep their places against it
-      const [nx, ny] = alignDrag(drag.el, snapMove(drag.x0, dX, e), snapMove(drag.y0, dY, e), new Set(drag.group.map(g => g.id)), e, dX, dY), dx = nx - drag.x0, dy = ny - drag.y0;
+      const [nx, ny] = alignDrag(drag.el, snapMove(drag.x0, dX, e, drag.swept[0]), snapMove(drag.y0, dY, e, drag.swept[1]), new Set(drag.group.map(g => g.id)), e, dX, dY), dx = nx - drag.x0, dy = ny - drag.y0;
       drag.group.forEach((g, i) => { g.x = drag.starts[i][0] + dx; g.y = drag.starts[i][1] + dy; });
       for (const [n, x0, y0, t] of drag.nodes) { const k = t === undefined ? 1 : t; n.x = x0 + k * dx; n.y = y0 + k * dy; }
       syncPanel(); requestRender();
@@ -28782,11 +28872,14 @@ function sweepsByHand(els, paths, own) {
     if (byHand.some(([e, p]) => e === el && p === path)) continue;
     const R = began.get(el) || {}, now = getPath(el, path);
     if (!R[path] || R[path].at !== now) { if (!own) continue; R[path] = { v: now, at: now }; began.set(el, R); }
-    byHand.push([el, path]);
+    byHand.push([el, path, !!own]);
   }
 }
-function sweepsHandDone() { if (byHand.length) { for (const [el, path] of byHand) sweepMoved(el, path); byHand = []; } }
-function sweepMoved(el, path) { const r = began.get(el) && began.get(el)[path]; if (r) r.at = getPath(el, path); }
+function sweepsHandDone() { if (byHand.length) { for (const [el, path, own] of byHand) { sweepMoved(el, path); if (!own && beganOf(el, path)) beganOf(el, path).placed = true; } byHand = []; } }
+function sweepMoved(el, path) { const r = beganOf(el, path); if (r) { r.at = getPath(el, path); r.placed = false; } }
+/* whether a setting stands at a place a sweep left it (the play, or its row's slider), not one it was put at (placed): that
+   is no place anyone chose, so a drag from it goes to whole steps of the bench (ui/pointer.js snapMove) */
+const sweepLeft = (el, path) => { const r = beganOf(el, path); return !!(r && r.on && !r.placed && r.at !== r.v && r.at === getPath(el, path)); };
 function sweepBack(el, path) {
   const r = began.get(el) && began.get(el)[path];
   return r && r.on && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : null;
@@ -29140,6 +29233,12 @@ function sweepsGiveWay(els, paths) {
   if (!list.length) return;
   for (const [el, path] of list) pause(el, path);
   toast(list.length === 1 ? 'The sweep of ' + list[0][0].name + ': ' + paramLabel(list[0][1]) + ' is paused, as you are moving it. Play it again in the Sweeps panel' : list.length + ' sweeps are paused, as you are moving what they sweep. Play them again in the Sweeps panel');
+}
+/* a value typed for a setting whose sweep plays, or is being rendered: the sweep stops, and it says so, as for a move */
+function sweepTypedOver(el, path) {
+  if (!isPlaying(el, path) && !jobHas(sweepJob, el, path)) return;
+  pause(el, path);
+  toast('The sweep of ' + el.name + ': ' + paramLabel(path) + ' is paused, as you have set a value for it. Play it again in the Sweeps panel');
 }
 /* what a move changes of a part, by kind */
 const MOVES = { slide: ['x', 'y'], turn: ['angle', 'held.post', 'held.base'], any: ['x', 'y', 'z', 'angle', 'tip', 'roll', 'held.post', 'held.base'] };
@@ -31630,8 +31729,8 @@ function gaussScreen(el, nb, rays, bins) {
   if (!(hi > lo)) { lo -= 0.005; hi += 0.005; }
   const width = (hi - lo) / n, dv = vhi > vlo ? (vhi - vlo) / NV : 0;
   const coh = new Float64Array(n), inc = new Float64Array(n), cross = new Float64Array(n);
-  let W0 = 0, m1 = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;
-  const perNm = new Map(), nmAdd = (nm, w, u, c) => { const P = perNm.get(nm) || { w: 0, m: 0, q: 0, count: 0 }; P.w += w; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
+  let W0 = 0, I0 = 0, m1 = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;       // (I0: W0 were nothing to interfere)
+  const perNm = new Map(), nmAdd = (nm, w, u, c, i = w) => { const P = perNm.get(nm) || { w: 0, i: 0, m: 0, q: 0, count: 0 }; P.w += w; P.i += i; I0 += i; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
   if (dv > 0) for (const L of G) {
     const nm = L[0].nm || L[0].b.nm;
     nmAdd(nm, 0, 0, L.length);
@@ -31652,7 +31751,7 @@ function gaussScreen(el, nb, rays, bins) {
         if (Es) for (let x = 0; x < Es.length; x++) for (let y = x + 1; y < Es.length; y++) { const E = Es[x], F = Es[y]; xr += E[0] * F[0] + E[1] * F[1] + E[2] * F[2] + E[3] * F[3]; xi += E[1] * F[0] - E[0] * F[1] + E[3] * F[2] - E[2] * F[3]; }
         const Is = sr * sr + si * si, Ip = pr * pr + pi * pi, w = (Is + Ip) * k;
         coh[b] += w; inc[b] += ii * k; cross[b] += 2 * Math.hypot(xr, xi) * k;
-        W0 += w; m1 += w * u; m2 += w * u * u; nmAdd(nm, w, u, 0);
+        W0 += w; m1 += w * u; m2 += w * u * u; nmAdd(nm, w, u, 0, ii * k);
         S0 += w; S1 += (Ip - Is) * k; S2 += 2 * (pr * sr + pi * si) * k; S3 -= 2 * (pi * sr - pr * si) * k;   // (the field's e^{-ikz} against the rays' convention: Im(Ep conj(Es)) the other way round)
       }
     }
@@ -31666,14 +31765,17 @@ function gaussScreen(el, nb, rays, bins) {
     W0 += t.w; m1 += t.w * t.y; m2 += t.w * t.y * t.y; nmAdd(t.nm, t.w, t.y, 1);
     S0 += t.w; S1 += (Ip - Is) * f; S2 += 2 * (t.pr * t.sr + t.pi * t.si) * f; S3 += 2 * (t.pi * t.sr - t.pr * t.si) * f;
   }
-  const centroid = W0 > 0 ? m1 / W0 : 0, rms = W0 > 0 ? Math.sqrt(Math.max(0, m2 / W0 - centroid * centroid)) : 0;
+  // beams that cancel over the whole face: no light, and so no spot nor any place for it, not those of the sum's rounding
+  const dark = cancels(W0, I0);
+  if (dark) { W0 = S0 = S1 = S2 = S3 = 0; coh.fill(0); }
+  const centroid = dark ? null : W0 > 0 ? m1 / W0 : 0, rms = dark ? null : W0 > 0 ? Math.sqrt(Math.max(0, m2 / W0 - centroid * centroid)) : 0;
   let cMax = 0, iMax = 0, sumC = 0, sumI = 0;
   for (let b = 0; b < n; b++) { sumC += coh[b]; sumI += inc[b]; cMax = Math.max(cMax, coh[b]); iMax = Math.max(iMax, inc[b]); }
   let vis = null;
   if (cMax > 0.05 * iMax) { let v = 0; for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) v = Math.max(v, Math.min(1, cross[b] / inc[b])); if (v > 1e-6) vis = v; }
-  return { arr, power: W0, centroid, rms, stokes: { S0, S1, S2, S3 }, lo, hi, width, n, coh, inc, max: cMax, incMax: iMax,
+  return { arr, ...(dark ? { dark } : {}), power: W0, incPower: I0, centroid, rms, stokes: { S0, S1, S2, S3 }, lo, hi, width, n, coh, inc, max: cMax, incMax: iMax,
     visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
-    perNm: [...perNm.entries()].map(([nm, P]) => ({ nm, centroid: P.w > 0 ? P.m / P.w : 0, rms: P.w > 0 ? Math.sqrt(Math.max(0, P.q / P.w - (P.m / P.w) ** 2)) : 0, count: P.count })).sort((x, y) => x.nm - y.nm) };
+    perNm: [...perNm.entries()].map(([nm, P]) => cancels(P.w, P.i) ? { nm, centroid: null, rms: null, count: P.count, dark: true } : ({ nm, centroid: P.w > 0 ? P.m / P.w : 0, rms: P.w > 0 ? Math.sqrt(Math.max(0, P.q / P.w - (P.m / P.w) ** 2)) : 0, count: P.count })).sort((x, y) => x.nm - y.nm) };
 }
 /* ---------- A cavity's steady state in Gaussian beams ----------
    The tracer follows a cavity's light round as beams of their own, one a round trip, until a pass falls below the power
@@ -39857,6 +39959,8 @@ const V3D = (() => {
       for (let s = 0; s <= steps; s++) {
         const t = ts[s], b = beamAt(seg.qr + t, seg.qi, seg.n, seg.nm, Mx);
         const wx = b ? b.w : 0, wy = q0 ? Math.sqrt(My) * qW([q0[0] + t / seg.n, q0[1]], lam0) : wx;
+        // (each line of the beam no further than the body it runs into)
+        const put = (x, y, z, u, v) => { const q = [nx * u + vx * v, ny * u + vy * v, vz * v], k = PL.bodies ? Math.max(0, t - bodyAhead(PL, q)) : 0; pos.push(x + q[0] - e[0] * k, y + q[1] - e[1] * k, z + q[2] - e[2] * k); };
         const x = seg.x0 + e[0] * t, y = seg.y0 + e[1] * t, zc = seg.z0 !== undefined ? seg.z0 + e[2] * t : BEAM_H;
         if (QG) {
           // the 1/e^2 ellipse of exp(k r.Im(P).r): its axes and their turn, from -Im P
@@ -39865,10 +39969,10 @@ const V3D = (() => {
           const W1 = Math.sqrt(Mx) * Math.sqrt(2 / (k * Math.max(1e-30, m1))), W2 = Math.sqrt(My) * Math.sqrt(2 / (k * Math.max(1e-30, m2v))), ct = Math.cos(th), st = Math.sin(th);
           // a Q the 4x4 model cannot hold (an axicon's cone, a degenerate axis) would give a sheet: the plain widths then
           const wyP = isFinite(wy) ? wy : wx, sane = isFinite(W1) && isFinite(W2) && W1 < 8 * Math.max(wx, wyP) + 2 && W2 < 8 * Math.max(wx, wyP) + 2;
-          if (sane) for (let j = 0; j < nt; j++) { const a2 = 2 * Math.PI * j / nt, p1 = Math.cos(a2) * W1, p2 = Math.sin(a2) * W2, u = p1 * ct - p2 * st, v = p1 * st + p2 * ct; pos.push(x + nx * u + vx * v, y + ny * u + vy * v, zc + vz * v); }
+          if (sane) for (let j = 0; j < nt; j++) { const a2 = 2 * Math.PI * j / nt, p1 = Math.cos(a2) * W1, p2 = Math.sin(a2) * W2, u = p1 * ct - p2 * st, v = p1 * st + p2 * ct; put(x, y, zc, u, v); }
           if (sane) continue;
         }
-        for (let j = 0; j < nt; j++) { const a = 2 * Math.PI * j / nt, u = Math.cos(a) * wx, v = Math.sin(a) * (isFinite(wy) ? wy : wx); pos.push(x + nx * u + vx * v, y + ny * u + vy * v, zc + vz * v); }
+        for (let j = 0; j < nt; j++) { const a = 2 * Math.PI * j / nt, u = Math.cos(a) * wx, v = Math.sin(a) * (isFinite(wy) ? wy : wx); put(x, y, zc, u, v); }
       }
       for (let s = 0; s < steps; s++) for (let j = 0; j < nt; j++) { const a = s * nt + j, b = s * nt + (j + 1) % nt; idx.push(a, a + nt, b + nt, a, b + nt, b); }
       const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
@@ -40659,14 +40763,21 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           if (act && act !== key) return null;
           const face = Math.abs(eye.dot(n)) > 0.9, half = face ? Math.PI : 75 * deg, N = face ? 96 : 40, held = act && dg.mode === 'rot' ? dg.hand : null;
           let t0 = Math.atan2(eye.dot(v), eye.dot(u));
+          const t0eye = t0, turn = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)), let0 = held === null && gz.hand && gz.hand.key === key ? gz.hand.at : null;
           // (several turn about the middle they were taken hold of by: their box, and its middle, change as they turn)
           if (held !== null && !P) c = dg.G.c;
           const at = t => c.clone().addScaledVector(u, rad * Math.cos(t)).addScaledVector(v, rad * Math.sin(t));
           // the dot: an eighth of a turn from where the part is turned to (on for two rings, back for the third, so no
           // two dots meet), kept on the arc that is drawn; it moves round as the part turns. While it is dragged it is
-          // where the hand is, and the arc goes round with it
-          let tk = held !== null ? held : ang + off;
-          if (!face) { let dl = tk - t0; dl -= 2 * Math.PI * Math.round(dl / (2 * Math.PI)); const on = Math.max(-half + 0.2, Math.min(half - 0.2, dl)); if (held !== null) t0 += dl - on; tk = t0 + on; }
+          // where the hand is, and the arc goes round with it. Let go, it stays where the hand left it: from then on it keeps
+          // its place against the part (gz.dots), and the arc how far it had gone round, less what the view turns after
+          const kept = let0 === null && gz.dots && gz.dots[key];
+          let tk = held !== null ? held : let0 !== null ? let0 : kept ? ang + kept.off : ang + off, gone = 0;
+          if (!face) {
+            const dl = turn(tk - t0), on = Math.max(-half + 0.2, Math.min(half - 0.2, dl)), most = held !== null || let0 !== null ? Infinity : kept ? Math.max(0, Math.abs(kept.gone) - Math.abs(turn(t0 - kept.t0))) : 0;
+            gone = Math.max(-most, Math.min(most, dl - on)); t0 += gone; tk = t0 + on;
+          }
+          if (let0 !== null) { gz.dots = { ...gz.dots, [key]: { off: let0 - ang, gone, t0: t0eye } }; gz.hand = null; }
           const pts = []; for (let i = 0; i < (face ? N : N + 1); i++) pts.push(at(t0 - half + 2 * half * i / N));
           const curve = new T.CatmullRomCurve3(pts, face), m = mat(color);
           put(new T.Mesh(new T.TubeGeometry(curve, 2 * N, 1.1 * px, 6, face), m));
@@ -41067,14 +41178,14 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           if (!(el.id === selectedId || extraSel.has(el.id))) { setSelection(groupOf(el)); renderPanel(); resize(); need(); }
           drag.group = mateSpread(selection()).filter(x => !x.locked && x.bench === project.tab);
           if (el.locked || !drag.group.includes(el)) { toast(el.name + ' is locked in place'); drag = null; return; }
-          checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide);
+          checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide); drag.swept = MOVES.slide.map(k => sweepLeft(el, k));
           drag.x0 = el.x; drag.y0 = el.y; drag.starts = drag.group.map(g => [g.x, g.y]);
           cv.style.cursor = 'grabbing';
         }
         const p = plane(e, z3(drag.el));
         if (!p) return;
         // the grabbed part snaps, as on the bench; the rest keep their places against it
-        const nx = snapMove(drag.x0, p[0] - drag.p0[0], e), ny = snapMove(drag.y0, p[1] - drag.p0[1], e), mx = nx - drag.x0, my = ny - drag.y0;
+        const nx = snapMove(drag.x0, p[0] - drag.p0[0], e, drag.swept[0]), ny = snapMove(drag.y0, p[1] - drag.p0[1], e, drag.swept[1]), mx = nx - drag.x0, my = ny - drag.y0;
         drag.group.forEach((g, i) => { g.x = drag.starts[i][0] + mx; g.y = drag.starts[i][1] + my; });
         syncPanel(); requestRender();
         return;
@@ -41101,7 +41212,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         if (!drag.started) {
           if (drag.moved < 3 || !(drag.L2 > 1e-6)) return;
           if (!dragBody(drag)) { drag = null; return; }
-          checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, [drag.mode === 'lift' ? 'z' : drag.key]);
+          checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, [drag.mode === 'lift' ? 'z' : drag.key]); drag.swept = !!drag.el && sweepLeft(drag.el, drag.mode === 'lift' ? 'z' : drag.key);
         }
         // how far along the arrow's picture the pointer has gone, in mm; snapped as on the bench (how far they go, so
         // a part off the grid never goes against the drag)
@@ -41109,8 +41220,9 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         let d;
         if (drag.mode === 'lift') {
           const st = e.shiftKey ? 0.1 : snapStep() || 0.5;
-          d = (drag.el ? clamp(+(drag.v0 + Math.round(mm / st) * st).toFixed(9), 0, 2000) : +(Math.round(mm / st) * st).toFixed(9)) - drag.v0;
-        } else d = snapMove(drag.v0, mm, e) - drag.v0;
+          if (drag.swept && !e.shiftKey && snapStep()) d = clamp(snapMove(drag.v0, mm, e, true), 0, 2000) - drag.v0;
+          else d = (drag.el ? clamp(+(drag.v0 + Math.round(mm / st) * st).toFixed(9), 0, 2000) : +(Math.round(mm / st) * st).toFixed(9)) - drag.v0;
+        } else d = snapMove(drag.v0, mm, e, drag.swept) - drag.v0;
         const k = drag.mode === 'lift' ? 2 : drag.key === 'x' ? 0 : 1;
         drag.body.forEach((g, i) => { const s = drag.starts[i]; if (k === 2) setZ(g, s.p[2] + d); else g[drag.key] = +(s.p[k] + d).toFixed(6); });
         syncPanel(); requestRender();
@@ -41127,7 +41239,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           const vx = (p1.x - p0.x) * R.w, vy = -(p1.y - p0.y) * R.h, l = Math.hypot(vx, vy) || 1;
           drag.acc += (dx * vx + dy * vy) / l * 0.2 * deg;
         }
-        drag.last = a; drag.hand += drag.acc - acc0;
+        drag.last = a; drag.hand += drag.acc - acc0; gz.hand = { key: drag.key, at: drag.hand };
         let v = drag.v0 + drag.acc / deg * (e.altKey ? 0.1 : 1);
         v = e.shiftKey ? Math.round(v / 15) * 15 : e.altKey ? Math.round(v * 1000) / 1000 : Math.round(v * 10) / 10;
         const el = drag.el;
@@ -45791,6 +45903,16 @@ function cellCrossings(list) {
 /* the part whose aberration a Gaussian beam's figures at a screen leave out, and how many times as wide the beam is with it,
    where that changes them by a tenth or more */
 function lostAberration(el) { const a = aberrationAt(el), p = a && getEl(a.el); return p && Math.abs(a.ratio - 1) > 0.1 ? { name: p.name, ratio: a.ratio } : null; }
+/* what each row of a readout is, whatever wavelength or frequency its name gives ("EFL at 645 nm"), which a sweep may be
+   moving: its name without that number, and which of that name it is */
+function rowKeys(rows) {
+  const n = new Map();
+  return rows.map(([a]) => {
+    const k = String(a).replace(/\d[\d.]*(?=\s*(?:[npm\u00b5\u03bc]m|[kMGT]?Hz)\b)|^\d[\d.]*(?=:|$)/g, '#'), i = n.get(k) || 0;
+    n.set(k, i + 1);
+    return k + '|' + i;
+  });
+}
 function updateReadoutsIn(container, el) {
   const box = container.querySelector('[data-readout]');
   if (!box) return;
@@ -45814,7 +45936,7 @@ function updateReadoutsIn(container, el) {
       rows = [model, ...(el.absorb && missedSide(el) === 'back' ? [['Light on its back', 'some, stopped there']] : []), ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
         [el.absorb ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit'],
         ...cavityRow(el), ...(st.beams && beamWasCut(el) ? [['Beam', 'cut on its way; its spread from the cut is in the diffracted field']] : []),
-        ['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid), ['RMS spot', fmtLen(st.rms)], [widthName(st), fmtLen(st.full)],
+        ...(st.dark ? [['Spot', 'none: the beams cancel'], ['Power without interference', fmtMw(st.incMw)]] : [['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid), ['RMS spot', fmtLen(st.rms)], [widthName(st), fmtLen(st.full)]]),
         ['Mean optical path', fmtLen(st.oplMean)]];
       const K = st.stokes;
       if (K.S0 > 0) {
@@ -45844,12 +45966,12 @@ function updateReadoutsIn(container, el) {
       }
       if (st.roundTrip > 0 && viaCavity(el)) rows.push(['Round-trip path', fmtLen(st.roundTrip)], ['Free spectral range', fmtFreq(299792458 / (st.roundTrip / 1000))]);
       if (st.perNm && st.perNm.length > 1) {
-        for (const q of st.perNm.slice(0, 6)) rows.push([q.nm + ' nm', fmtLen(q.rms) + ' RMS at ' + fmtLen(q.centroid)]);
-        const cs = st.perNm.map(q => q.centroid);
-        rows.push(['Colour spread', fmtLen(Math.max(...cs) - Math.min(...cs))]);
+        for (const q of st.perNm.slice(0, 6)) rows.push([q.nm + ' nm', q.dark ? 'dark: its beams cancel' : fmtLen(q.rms) + ' RMS at ' + fmtLen(q.centroid)]);
+        const cs = st.perNm.filter(q => !q.dark).map(q => q.centroid);
+        if (cs.length > 1) rows.push(['Colour spread', fmtLen(Math.max(...cs) - Math.min(...cs))]);
       }
     }
-    parts = [rows, (!st || st.empty ? floorNote(el) : '') + 'Spot statistics are measured along the screen from its centre and weighted by power.' + (st && st.wfRMS != null ? ' Wavefront error is the spread in optical path to the centroid.' : '') +
+    parts = [rows, (!st || st.empty ? floorNote(el) : '') + (st && st.dark ? 'Beams reach this screen, but their fields are equal and opposite all over it and add to nothing: their light leaves by another way. ' : '') + 'Spot statistics are measured along the screen from its centre and weighted by power.' + (st && st.wfRMS != null ? ' Wavefront error is the spread in optical path to the centroid.' : '') +
       (st && st.beams ? ' An unpolarised source\u2019s light arrives as two beams, its s and p halves.' : '') +
       (st && st.mixed ? ' Path figures use the most common wavelength on this screen.' : '') +
       (lost ? ' The Gaussian beam\u2019s radius and waist leave out ' + lost.name + '\u2019s aberration, which matters here: the diffracted field has it, and its best focus is elsewhere.' : '')];
@@ -46042,8 +46164,8 @@ function updateReadoutsIn(container, el) {
   // (another light model, other rows: none kept from the last one's)
   if (box._light !== lightMode()) { box._light = lightMode(); box._rows = box._w = null; }
   if (live && box._rows) {
-    const have = new Set(parts[0].map(r => r[0]));
-    box._rows.forEach((r, i) => { if (!have.has(r[0])) { parts[0].splice(Math.min(i, parts[0].length), 0, [r[0], '\u2014']); have.add(r[0]); } });
+    const have = new Set(rowKeys(parts[0])), was = rowKeys(box._rows);
+    box._rows.forEach((r, i) => { if (!have.has(was[i])) parts[0].splice(Math.min(i, parts[0].length), 0, [r[0], '\u2014']); });
   }
   box._rows = live ? parts[0] : null;
   if (!live) box.style.minHeight = '';
@@ -46052,10 +46174,11 @@ function updateReadoutsIn(container, el) {
   // digits change in place rather than the line growing and shrinking under them
   if (live) {
     const W = box._w || (box._w = new Map());
-    parts = [parts[0].map(([a, b, late]) => {
+    const keys = rowKeys(parts[0]);
+    parts = [parts[0].map(([a, b, late], i) => {
       if (typeof b !== 'string') return [a, b, late];
-      const v = steadyNums(b), w = Math.max(W.get(a) || 0, v.length);
-      W.set(a, w);
+      const v = steadyNums(b), w = Math.max(W.get(keys[i]) || 0, v.length);
+      W.set(keys[i], w);
       return [a, v.padStart(w, '\u2007'), late];
     }), parts[1]];
   } else box._w = null;
@@ -46287,8 +46410,8 @@ const METRICS = [
   { key: 'wfRMS', fam: 'rays', on: 'screen', label: 'Wavefront RMS', fmt: wavesTxt, goals: ['min', 'match'], get: st => st.wfRMS === null ? null : st.wfRMS / (st.nm * 1e-6) },
   { key: 'wfPV', fam: 'rays', on: 'screen', label: 'Wavefront P\u2013V', fmt: wavesTxt, goals: ['min', 'match'], get: st => st.wfPV === null ? null : st.wfPV / (st.nm * 1e-6) },
   { key: 'colour', fam: 'rays', on: 'screen', label: 'Colour spread', fmt: fmtLen, goals: ['min', 'match'], get: st => {
-      if (st.perNm.length < 2) return null;
-      const c = st.perNm.map(q => q.centroid);
+      const c = st.perNm.filter(q => !q.dark).map(q => q.centroid);
+      if (c.length < 2) return null;
       return Math.max(...c) - Math.min(...c);
     } },
   { key: 'vis', fam: 'rays', on: 'screen', label: 'Fringe visibility', fmt: pctTxt, goals: ['max', 'min', 'match'], get: st => st.visibility === null ? null : 100 * st.visibility },
@@ -47213,7 +47336,7 @@ const textMark = t => { let h1 = 0x811c9dc5, h2 = 0x1b873593; for (let i = 0; i 
 function benchMark(text) {
   try {
     const a = JSON.parse(text);
-    for (const k of ['saved', 'view', 'tab', 'active', 'name', 'cloudOf', 'cloudLink', 'keptBy', 'keptAt', 'unsaved']) delete a[k];
+    for (const k of ['saved', 'view', 'tab', 'active', 'name', 'cloudOf', 'cloudLink', 'keptBy', 'keptAt', 'unsaved', 'swept']) delete a[k];
     if (!a.labelFixed) delete a.labelMm;                         // (worked out from the view, once it is drawn)
     if (Array.isArray(a.benches)) a.benches = a.benches.map(b => ({ id: b.id, name: b.name }));
     return textMark(JSON.stringify(a));
@@ -47601,7 +47724,7 @@ function cloudSaver(app) {
    ========================================================================== */
 const EARLIER_MAX = 16;
 const EARLIER_EVERY = 5 * 60e3, EARLIER_PAUSE = 2 * 60e3, EARLIER_CHARS = 2.5e6;
-/* an autosave's own words, before the bench: { cloudOf, cloudLink, keptBy, keptAt, unsaved } (an older one has cloudOf alone, or none) */
+/* an autosave's own words, before the bench: { cloudOf, cloudLink, keptBy, keptAt, unsaved, swept } (an older one has cloudOf alone, or none) */
 function keptHead(text) {
   if (typeof text !== 'string' || !text) return {};
   const m = /^\{"cloudOf":(?:null|"(?:[^"\\]|\\.)*"),"keptBy":"(\w*)","keptAt":(\d+)[,}]/.exec(text.slice(0, 400));
@@ -47630,17 +47753,18 @@ function withEarlier(list, entry) {
 }
 /* app: { store, snaps } the two keys; bench() what is kept, as data; link() its cloud link; may() whether anything is kept
    here at all; parts(data) how many things are on it, and what they are called (word); unsaved(), for an app with a mark
-   of changes not saved, whether it is up: kept with the bench, for the page opened next to put it up again */
+   of changes not saved, whether it is up, and swept(), for one with sweeps, where the paused ones began (a list): both kept
+   with the bench, for the page opened next to put them up again */
 function benchKeeper(app) {
   const page = Math.random().toString(36).slice(2, 12);
   let seen = null, kept = 0, touched = 0, wrote = false, last = '';
   const get = k => { try { return localStorage.getItem(k); } catch (err) { return null; } };
   const read = () => { try { const v = JSON.parse(get(app.snaps)); return Array.isArray(v) ? v.filter(s => s && typeof s.json === 'string') : []; } catch (err) { return []; } };
-  const text = () => { const link = app.link(); return JSON.stringify(Object.assign({ cloudOf: link ? link.id : null, keptBy: page, keptAt: Date.now() }, link ? { cloudLink: link } : {}, app.unsaved && app.unsaved() ? { unsaved: true } : {}, app.bench())); };
+  const text = () => { const link = app.link(); return JSON.stringify(Object.assign({ cloudOf: link ? link.id : null, keptBy: page, keptAt: Date.now() }, link ? { cloudLink: link } : {}, app.unsaved && app.unsaved() ? { unsaved: true } : {}, app.swept && app.swept().length ? { swept: app.swept() } : {}, app.bench())); };
   /* into the list; false when the browser has no room for it even alone */
   function add(json, why, t, by) {
     let data; try { data = JSON.parse(json); } catch (err) { return true; }
-    for (const k of ['cloudOf', 'cloudLink', 'keptBy', 'keptAt', 'unsaved']) delete data[k];
+    for (const k of ['cloudOf', 'cloudLink', 'keptBy', 'keptAt', 'unsaved', 'swept']) delete data[k];
     const n = app.parts(data);
     if (!n) return true;
     json = JSON.stringify(data);
@@ -48128,7 +48252,7 @@ function paramBits(label, el, path, opts, id) {
   const sweeps = el.sweeps || (el.sweeps = {});
   const sw = sweeps[path], key = sweepKey(el, path);
   // (a sweep of it playing or rendering stops: looked for first, as pausing redraws the panel)
-  const inp = numInput(id, () => getPath(el, path), v => { const no = (el.locked && POSE.has(path) && lockedSays([el])) || reachRefused(el, path, v); if (no) return no; const H = opts.carry ? mateHold(el) : null; if (isPlaying(el, path) || jobHas(sweepJob, el, path)) pause(el, path); setParam(el, path, v); mateFollow(H); },
+  const inp = numInput(id, () => getPath(el, path), v => { const no = (el.locked && POSE.has(path) && lockedSays([el])) || reachRefused(el, path, v); if (no) return no; const H = opts.carry ? mateHold(el) : null; sweepTypedOver(el, path); setParam(el, path, v); mateFollow(H); },
     Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null }, opts));
   inp.dataset.path = path;                      // which setting it is (an exercise lets only some be changed: ui/challenge.js)
   const name = label.replace(/\s*\(.*\)$/, '');
@@ -55970,6 +56094,7 @@ function diffractionSection(el, more) {
     rows2.push(['MTF drops to 0.5 at', D.mtf50 === null && (!two || D.mtf50Y === null) ? 'beyond the curve' : both(D.mtf50, D.mtf50Y, 4, 'beyond the curve') + ' lp/mm']);
     if (D.cutoff || D.cutoffY) rows2.push(['Cut-off frequency', (D.cutoff === D.cutoffY || !two ? some(D.cutoff, 4, 'none') : both(D.cutoff, D.cutoffY, 4, 'none')) + ' lp/mm']);
     const notes = [];
+    if (D.dark) notes.push('The beams that reach this screen cancel all over it, so it is dark and their light leaves by another way. The numerical aperture, Strehl ratio, widths and MTF are the strongest beam\u2019s, as it would be alone.');
     if (D.vector) notes.push('The focus is steep, so these figures come from the vector field there: the Rayleigh\u2013Sommerfeld integral from the light leaving the last surface, taken ray by ray through that surface (or from the field after a flat one), with the part of the field along the axis included. The paraxial step\u2019s quadratic is not the sphere the light converges on beyond NA 0.3 or so. The Strehl ratio is against the same pupil with its wavefront made perfect.');
     notes.push(two ? 'A 2D field, carrying its polarisation at every point: pairs of figures are in the bench plane, then out of it, and the MTF is from the line spread in each direction. S1 is the bench-plane polarisation against the out-of-plane, S2 the same at 45\u00b0, S3 the circular part, positive right-handed.'
       : 'A round field, so these are the full two-dimensional figures. Its polarisation is the same across the beam; choose \u201cAlways 2D\u201d on the source to follow polarisation point by point.');
@@ -67886,6 +68011,8 @@ function popDiffraction(el, R, opts) {
   // fringe contrast point by point, from the cross terms over the powers' sum: the beams' own profile is not a fringe
   let vMax = 0;
   for (let i = 0; i < MN * MN; i++) if (inc[i] >= 0.05 * iMax) vMax = Math.max(vMax, Math.min(1, 2 * cross[i] / inc[i]));
+  const dark = coherent && cancels(sC, sI);              // (beams that cancel all over it: no light, not the rounding of their sum)
+  if (dark) { map.fill(0); if (bands) for (const b of bands.values()) b.fill(0); stokes.fill(0); sC = 0; }
   const interference = coherent && sI > 0 ? sC / sI : null;
   const visibility = coherent && iMax > 0 ? vMax : null;
   // fringes finer than the map
@@ -67924,6 +68051,7 @@ function popDiffraction(el, R, opts) {
     }
     peakAll = Math.max(best, I);
   }
+  if (dark) peakAll = 0;
   // one source's light arriving as its two polarisations, each a launch of its own and nothing else with it: its name
   const halves = new Set(hits.map(h2 => String(h2.sg.coh).replace(/:q\d+/, ':q'))), unpol = launches.size === 2 && halves.size === 1 && dom.sg.src ? dom.sg.src.name : null;
   // power arriving: each arrival's field power times its Jones power; where they
@@ -67932,7 +68060,7 @@ function popDiffraction(el, R, opts) {
   const power = interference === null ? powerInc : powerInc * interference;
   const Dout = {
     symmetric: sg.eng !== '2d', engine: sg.eng, NA, nm: sg.b.nm, airy, cutoff: shown[0], cutoffY: shown[1], mtfOpen, wEdge: edged,
-    strehl: sibs.length ? null : strehlRatio(peak * calib, Iideal), ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peakAll, ...(unpol ? { unpol } : {}), power, powerInc, interference, visibility, fine,
+    strehl: sibs.length ? null : strehlRatio(peak * calib, Iideal), ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peakAll, ...(unpol ? { unpol } : {}), power, powerInc, interference, visibility, ...(dark ? { dark } : {}), fine,
     coherent, wx, wy, arrivals: hits.length, launches: launches.size, tilt,
     laser: dom.sg.src ? { name: splitRoot(dom.sg.src).name, mW: PL } : null, lasers: new Set(hits.map(h2 => splitRoot(h2.sg.src).id)).size,
     stokes: stokes[0] > 0 ? stokes.map(v => v / stokes[0]) : null,
@@ -76633,6 +76761,8 @@ function mwOn(el) {
   const st = screenStats(el);
   return st && !st.empty ? st.mw : 0;
 }
+/* a screen whose beams cancel over its whole face */
+const allCancel = el => { const st = el.type === 'screen' ? screenStats(el) : null; return !!(st && st.dark); };
 function underFloor(el) {
   const T = lastTrace, t = T && T.tally && T.tally[el.bench], floor = project.minPower;
   if (!t || !t.dropped || hooks.playing() || lastTraceMs > 250 || floor <= 1e-6) return null;
@@ -76641,7 +76771,7 @@ function underFloor(el) {
   let M = FLOOR_ASKED.get(T);
   if (!M) FLOOR_ASKED.set(T, M = new Map());
   if (M.has(el.id)) return M.get(el.id);
-  if (mwOn(el) > 0) { M.set(el.id, null); return null; }
+  if (mwOn(el) > 0 || allCancel(el)) { M.set(el.id, null); return null; }
   const back = holdTrace(), was = stepStore.bypass;
   let r = null;
   try {
@@ -76673,6 +76803,7 @@ function darkLine(el) {
   const s = noSource();
   if (s) return 'No light: ' + s;
   if (el.type !== 'screen' && el.type !== 'detector' && el.type !== 'ccd') return el.type === 'fibre' ? lightEnds(el.bench, el) : '';
+  if (allCancel(el)) return 'Dark: the beams that reach it cancel' + (lightMode() === 'field' ? '. The field\u2019s figures: Diffraction tab' : '');
   const m = missedSide(el);
   if (m) return m === 'back' ? (el.type === 'screen' && el.absorb ? 'Light reaches its back, which stops it' : 'The light meets its back') + ': right-click it \u203a Turn round' : 'The light meets it edge-on: turn it to face the light';
   return underFloor(el) ? 'Its light is below the power floor' : noRayThrough(el.bench) || lightEnds(el.bench, el);
@@ -76950,6 +77081,7 @@ function binnedFieldRaw(el) {
     for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) vMax = Math.max(vMax, Math.min(1, cross[b] / inc[b]));
     if (vMax > 1e-6) vis = vMax;
   }
+  if (cancels(sumC, sumI)) { coh.fill(0); sumC = cMax = 0; }          // (dark by interference: no curve of the sum's rounding)
   return { lo, hi, width, n, interp, coh, inc, max: cMax, incMax: iMax,
     visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
     total: all.reduce((a, t) => a + t.w, 0) };
@@ -77179,7 +77311,7 @@ const raysMw = id => ((lastTrace.emittedBy || {})[id] || 0) * ((lastTrace.raySc 
 const sentMw = a => a.src.virtual ? a.b.lmw : Math.max(0, a.src.power || 0);
 function gaussStats(el, beam) {
   const LR = lampRays(el), g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round(el.length / el.binWidth))) : 96, LR, lampBins(el));
-  if (!g || g.empty || !(g.power > 0)) return beam ? { count: 0, power: 0, beam, empty: true, model: 'gauss' } : null;
+  if (!g || g.empty || !(g.power > 0 || g.dark)) return beam ? { count: 0, power: 0, beam, empty: true, model: 'gauss' } : null;
   const A = g.arr;
   let dX = 0, dY = 0, tilt = 0, pw = 0, pm = 0;
   const wOf = a => a.J.reduce((s, v) => s + v * v, 0) * a.b.lmw;
@@ -77202,7 +77334,7 @@ function gaussStats(el, beam) {
   trips.sort((x, y) => x - y);
   const profile = { lo: g.lo, hi: g.hi, binC: g.coh, binI: g.inc, nb: g.n, max: g.max }, nLR = LR.length ? rayCount(((lastTrace.screens || {})[el.id] || []).filter(t => !t.chief)) : 0;
   return {
-    model: 'gauss',
+    model: 'gauss', ...(g.dark ? { dark: true, incMw: g.incPower } : {}),       // (dark: beams arrive, and cancel; incMw, what they would give added as powers)
     count: new Set(A.map(a => a.b)).size + nLR,
     beams: new Set(A.map(a => a.b)).size, rays: nLR,
     power: g.power, mw: g.power,
@@ -77218,7 +77350,7 @@ function gaussStats(el, beam) {
     srcs: [...new Set([...A.map(a => a.src.id), ...LR.map(t => t.sid)])],
     centroid: g.centroid,
     rms: g.rms,
-    full: A.length ? 4 * g.rms : g.hi - g.lo,      // (see widthName)
+    full: g.dark ? null : A.length ? 4 * g.rms : g.hi - g.lo,      // (see widthName)
     nm: nmMain, oplMean: pw > 0 ? pm / pw : null,
     wfPV: null, wfRMS: null,
     roundTrip: trips.length ? trips[trips.length >> 1] : null,
@@ -78174,7 +78306,9 @@ function drawMinimap() {
   const vx0 = wx(0), vx1 = wx(W), vy0 = wy(H), vy1 = wy(0);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const e of els) { const r = halfSize(e); x0 = Math.min(x0, e.x - r); x1 = Math.max(x1, e.x + r); y0 = Math.min(y0, e.y - r); y1 = Math.max(y1, e.y + r); }
-  if (!els.length || (x0 >= vx0 && x1 <= vx1 && y0 >= vy0 && y1 <= vy1)) { mc.hidden = true; miniMap = null; return; }
+  // (kept while a sweep plays: a part swept over the view's edge would have it come and go, and what stands above it jump)
+  const kept = !mc.hidden && playing.size > 0;
+  if (!els.length || (x0 >= vx0 && x1 <= vx1 && y0 >= vy0 && y1 <= vy1) && !kept) { mc.hidden = true; miniMap = null; return; }
   mc.hidden = false;
   x0 = Math.min(x0, vx0); x1 = Math.max(x1, vx1); y0 = Math.min(y0, vy0); y1 = Math.max(y1, vy1);
   const mw = 180, mh = 120, d = window.devicePixelRatio || 1;
@@ -78965,8 +79099,18 @@ function layoutSvg(rec, title, unit = '') {     // unit: 'pt' for a figure of a 
   const out = ['<?xml version="1.0" encoding="UTF-8"?>',
     '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' + svgNum(rec.w) + unit + '" height="' + svgNum(rec.h) + unit +
     '" viewBox="0 0 ' + svgNum(rec.w) + ' ' + svgNum(rec.h) + '">', '<title>' + xmlEsc(title || project.name) + '</title>'];
+  // each clip once, before what it cuts; one within another is cut by it
+  const clips = new Map(), cut = c => {
+    if (!c) return '';
+    if (!clips.has(c)) {
+      const within = cut(c.up), id = 'clip' + (clips.size + 1);
+      clips.set(c, id);
+      out.push('<clipPath id="' + id + '"' + within + '><path d="' + segsD(c.segs) + '"' + (c.rule === 'evenodd' ? ' clip-rule="evenodd"' : '') + '/></clipPath>');
+    }
+    return ' clip-path="url(#' + clips.get(c) + ')"';
+  };
   for (const o of rec.ops) {
-    const bl = o.blend ? ' style="mix-blend-mode:' + o.blend + '"' : '';
+    const bl = cut(o.clip) + (o.blend ? ' style="mix-blend-mode:' + o.blend + '"' : '');
     if (o.k === 'path') {
       let a = '<path d="' + segsD(o.segs) + '"';
       if (o.fill) { a += ' fill="' + hex(o.fill) + '"'; const q = op(o.fill, o.alpha); if (q) a += ' fill-opacity="' + q.trim() + '"'; }
@@ -79371,9 +79515,12 @@ function figBox(rec) {
    thinner than minLw; noField: the diffracted field's glow (a coloured picture) left out, as for light in one ink */
 function figPlace(dst, src, box, ox, oy, s, minLw = 0, noField = false) {
   const X = x => ox + (x - box.x) * s, Y = y => oy + (y - box.y) * s;
-  for (const o of src.ops) {
+  const moved = segs => segs.map(g => g.length === 1 ? g : [g[0], ...g.slice(1).map((v, i) => i % 2 ? Y(v) : X(v))]);
+  const clips = new Map(), clipOn = c => { if (!clips.has(c)) clips.set(c, { segs: moved(c.segs), rule: c.rule, up: c.up && clipOn(c.up) }); return clips.get(c); };
+  for (const o0 of src.ops) {
+    const o = o0.clip ? Object.assign({}, o0, { clip: clipOn(o0.clip) }) : o0;
     if (o.k === 'path') {
-      const q = Object.assign({}, o, { segs: o.segs.map(g => g.length === 1 ? g : [g[0], ...g.slice(1).map((v, i) => i % 2 ? Y(v) : X(v))]) });
+      const q = Object.assign({}, o, { segs: moved(o.segs) });
       if (o.stroke) { q.lw = Math.max(minLw, o.lw * s); q.dash = o.dash.map(v => v * s); }
       dst.ops.push(q);
     } else if (o.k === 'text') dst.ops.push(Object.assign({}, o, { x: X(o.x), y: Y(o.y), size: o.size * s, w: o.w * s }));
@@ -86543,7 +86690,7 @@ function wireNudges() {
    ========================================================================== */
 const keeper = benchKeeper({
   store: STORE_KEY, snaps: appStoreKey('jek-raytracer-snapshots'), bench: () => benchToSave(), link: () => cloud,
-  may: () => !TEST_MODE && !EMBED && !!project && keepHere(), parts: d => (d.elements || []).length, unsaved: () => unsaved,
+  may: () => !TEST_MODE && !EMBED && !!project && keepHere(), parts: d => (d.elements || []).length, unsaved: () => unsaved, swept: () => sweepsBegan(),
 });
 /* a copy of the bench just before something replaces it */
 const keepSnapshot = why => keeper.keep(why);
@@ -87895,20 +88042,38 @@ const SW_ICONS = {
 };
 function swIcon(name) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = SW_ICONS[name]; return s; }
 
-/* what is being worked out, under the dock's head on every tab (folded too): a study (Scan, Optimise, Tolerance), with
-   its Stop, or the field rendered for a sweep's steps where its own row, which says so, is not in view (a strip above the
-   rows would push them from under the mouse as Play is pressed); the tab whose study it is marked with a dot */
+/* a sweep that plays slower than it asks for, or with steps left out: [in full, as its row has it, and in a few words] */
+function swSlow(el, path) {
+  const sw = el.sweeps && el.sweeps[path], pace = sweepPace(), r = fieldRendered && fieldRendered.rate;
+  if (!sw || pace === null || !isPlaying(el, path)) return null;
+  // (a clock held back by its steps shows them all, slower: only one that keeps its time skips any)
+  if (pace < 0.85) {
+    const at = fmtNum(+(sw.freq * pace).toPrecision(2)) + ' Hz, not ' + fmtNum(sw.freq);
+    return ['Playing at about ' + at + ': this computer takes longer to work out and draw a step than that allows.', 'Playing at about ' + at];
+  }
+  if (!sweepShowsField() || !r || r.achieved === null || r.achieved >= 0.85 * r.asked) return null;
+  const n = Math.max(1, Math.round(r.achieved)), of = Math.round(r.asked);
+  return ['Playing at about ' + n + ' of the ' + of + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.',
+    'Steps skipped: ' + n + ' of ' + of + ' a second drawn'];
+}
+/* what is being worked out, in the dock's head on every tab (folded too): a study (Scan, Optimise, Tolerance), with
+   its Stop, or, where a sweep's own row, which says so, is not in view, the field rendered for its steps or that it plays
+   slow; the tab whose study it is marked with a dot */
 function swBusyNow() {
   const box = document.getElementById('swBusy'), dock = swDock();
   if (!box || dock.hidden) return;
   const j = studyJob, onRow = dock.dataset.tab === 'play' && !dock.classList.contains('rt-folded');
-  const a = j ? { text: studyText(j), frac: j.n ? j.i / j.n : null } : sweepJob && !onRow ? sweepJobSaid() : null;
+  const slow = !j && !onRow && !sweepJob && allSweeps().map(([el, path]) => swSlow(el, path)).find(s => s);
+  const a = j ? { text: studyText(j), frac: j.n ? j.i / j.n : null } : onRow ? null : sweepJob ? sweepJobSaid() : slow ? { text: slow[1], title: slow[0] } : null;
   box.hidden = !a;
   for (const t of dock.querySelectorAll('[data-swtab]')) t.classList.toggle('rt-working', !!j && t.dataset.swtab === j.tab);
   if (!a) return;
   box.classList.toggle('rt-stoppable', !!j || !!sweepJob);
-  document.getElementById('swBusyText').textContent = a.text;
+  const said = document.getElementById('swBusyText');
+  if (said.textContent !== a.text) said.textContent = a.text;
+  said.title = a.title || a.text;
   const bar = box.querySelector('.rt-pbar'), f = a.frac === null || a.frac === undefined ? null : Math.max(0, Math.min(1, a.frac));
+  bar.hidden = !!a.title;
   bar.classList.toggle('rt-busy', f === null);
   bar.firstElementChild.style.width = f === null ? '' : (100 * f).toFixed(1) + '%';
   if (f === null) bar.removeAttribute('aria-valuenow'); else bar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
@@ -88018,7 +88183,8 @@ function sweepsListChanged() {
 const labelled = new WeakSet();
 function swLabel(el, path) {
   const key = sweepKey(el, path);
-  if (!panelSweepLabel(key) && !labelled.has(el) && !(path in PLACE_UNIT)) {
+  if (!panelSweepLabel(key) && path in PLACE) return PLACE[path][0] + ' (' + PLACE[path][1] + ')';
+  if (!panelSweepLabel(key) && !labelled.has(el)) {
     labelled.add(el);
     const box = h('aside', { class: 'rt-panel rt-dataprobe', 'aria-hidden': 'true' });
     document.body.append(box);
@@ -88028,11 +88194,11 @@ function swLabel(el, path) {
 }
 /* a swept setting's name on the other tabs and in a video's caption: the words the page has for it, else its panel's */
 const settingName = (el, path) => paramNamed(path) ? paramLabel(path) : swLabel(el, path).replace(/\s*\(.*\)$/, '');
-const swUnit = (el, path) => PLACE_UNIT[path] || (/\(([^()]+)\)\s*$/.exec(swLabel(el, path)) || [])[1] || '';
+const swUnit = (el, path) => (PLACE[path] || [])[1] || (/\(([^()]+)\)\s*$/.exec(swLabel(el, path)) || [])[1] || '';
 /* the bench tab a swept part is on, said where there is more than one: parts on two tabs often have one name */
 const sweptTab = el => project.benches.length > 1 ? benchName(el.bench) : '';
 const sweptPart = el => el.name + (sweptTab(el) ? ' (' + sweptTab(el) + ')' : '');
-const PLACE_UNIT = { x: 'mm', y: 'mm', z: 'mm', angle: '\u00b0', tip: '\u00b0', roll: '\u00b0' };      // (known without its panel)
+const PLACE = { x: ['X', 'mm'], y: ['Y', 'mm'], z: ['Z', 'mm'], angle: ['Angle', '\u00b0'], tip: ['Tip', '\u00b0'], roll: ['Roll', '\u00b0'] };      // (known without its panel, as the panel has them)
 
 /* Play: every swept setting a row of its own, the whole of its sweep: play, its From and To (its spread for a
    tolerance study, ±, is on the Tolerance tab), its Steps a cycle, waveform, rate and phase, a slider through its range, a clip of it and
@@ -88102,13 +88268,9 @@ function fillPlay() {
       tr._sync = () => {
         at.textContent = fmtStep(+getPath(el, path), (sw.max - sw.min) / fieldFramesOf(sw));
         if (document.activeElement !== slider) slider.value = String(Math.round(sweepFrac(el, path) * 1000));
-        const r = rendering(), stop = sweepStoppedAt(el, path), slow = sweepPace() !== null && sweepPace() < 0.85;
-        // (a clock held back by its steps shows them all, slower: only one that keeps its time skips any)
+        const r = rendering(), stop = sweepStoppedAt(el, path), slow = swSlow(el, path);
         status.textContent = r ? sweepJobSaid().text + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '')
-          : isPlaying(el, path) && slow
-            ? 'Playing at about ' + fmtNum(+(sw.freq * sweepPace()).toPrecision(2)) + ' Hz, not ' + fmtNum(sw.freq) + ': this computer takes longer to work out and draw a step than that allows.'
-            : sweepShowsField() && isPlaying(el, path) && sweepPace() !== null && fieldRendered && fieldRendered.rate && fieldRendered.rate.achieved !== null && fieldRendered.rate.achieved < 0.85 * fieldRendered.rate.asked
-              ? 'Playing at about ' + Math.max(1, Math.round(fieldRendered.rate.achieved)) + ' of the ' + Math.round(fieldRendered.rate.asked) + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.'
+          : slow ? slow[0]
             : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + '. Play takes it up again.' : '';
         const v0 = r ? null : sweepBack(el, path);
         back.hidden = v0 === null;
@@ -88483,15 +88645,20 @@ async function openDemo(name, undoable) {
   }
 }
 
-/* Fill a "measured on" list (what was picked kept, if it is still there) and keep its metric and goal lists in step */
+/* Fill a "measured on" list (what was picked kept, if it is still there) and keep its metric and goal lists in step. With
+   nothing picked yet, the first that reads light which has met a swept part (or is one), where there is one: each beam that
+   ends on it is followed back. In Scan, the part of the setting to be scanned */
 function fillTargets(sel) {
-  const was = sel.value;
+  const was = sel.value, of = sel.id === 'scanTarget' && document.getElementById('scanVar').value.split('|')[0], swept = new Set(of ? [of] : allSweeps().map(([el]) => el.id));
+  const beams = (lastTrace && lastTrace.beams) || [], met = b => { for (let p = b; p; p = beams[p.parent]) if (swept.has(p.endEl) || swept.has(p.src)) return true; return false; };
   sel.replaceChildren();
   for (const el of measurable()) sel.append(h('option', { value: el.id }, el.name + (el.name.toLowerCase().includes(typeLabel(el).toLowerCase()) ? '' : ' (' + typeLabel(el).toLowerCase() + ')')));      // (its kind, where its name does not say it)
   // (an empty list says why)
   if (!sel.options.length) sel.append(h('option', { value: '', disabled: '', selected: '' }, 'none: no screen or detector'));
   sel.title = sel.options[0].value ? '' : NOTHING_READS;
-  if ([...sel.options].some(o => o.value === was)) sel.value = was;
+  if ([...sel.options].some(o => o.value === was)) { sel.value = was; return; }
+  const lit = swept.size && measurable().find(e => e.type !== 'lens' && beams.some(b => b.endEl === e.id && met(b)));
+  if (lit) sel.value = lit.id;
 }
 const NOTHING_READS = 'Nothing on the bench can be measured: add a screen, a detector, a camera or a fibre photodetector.';
 /* "Measured with": a choice of each kind of measurement the chosen element offers; the metric list shows that kind
@@ -88524,8 +88691,9 @@ function startNewBench() { if (project.elements.length) keepSnapshot('Before New
 const readSaid = S => S.read ? ' R' + S.read.slice(1) : '';
 function newProject() {
   const text = cloud ? JSON.stringify(benchToSave()) : '', name = project.name;     // (the bench that leaves, for its own cloud copy)
-  pauseAll();
+  // (the step kept before the sweeps stop: a setting a sweep is moving is kept as it was before it, as opening a bench has it)
   checkpoint(false, true);
+  stopAll();
   studiesNew();
   project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
   newBenchSettings(project);
@@ -91660,7 +91828,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   const exArr = TEST_MODE || EMBED ? null : exerciseArrival(location.search);
   try {
     const raw = TEST_MODE || EMBED ? null : keeper.begin();
-    if (raw) { const kept = JSON.parse(raw); loadProject(kept); restored = true; if (kept.unsaved && !(cloud && !cloud.dirty)) markUnsaved(true); }
+    if (raw) { const kept = JSON.parse(raw); loadProject(kept); restored = true; sweepsCarry([], kept.swept); if (kept.unsaved && !(cloud && !cloud.dirty)) markUnsaved(true); }
   } catch (err) { setProject(null); }
   const shared = !TEST_MODE && location.hash.match(/^#p=([zjq][A-Za-z0-9_-]+)/), short = !TEST_MODE && location.hash.match(/^#s=([A-Za-z2-7]{10})$/);
   // a share link or a cloud bench being opened: an empty bench and a loading bar while it is fetched, never the bench

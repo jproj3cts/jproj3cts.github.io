@@ -17,7 +17,7 @@ import { answersGen, answersLate, detectorFieldResult, faceFieldResult, viaCavit
 import { segFieldAt } from './diffraction.js';
 import { popJ } from './beam-tree.js';
 import { cdft } from './field2d.js';
-import { deg } from '../core/maths.js';
+import { cancels, deg } from '../core/maths.js';
 
 /* ---------- Fibres and photodetectors: the field that reaches their face ----------
    A fibre takes in the overlap of the arriving field with its own mode; a photodiode takes
@@ -1443,8 +1443,8 @@ export function gaussScreen(el, nb, rays, bins) {
   if (!(hi > lo)) { lo -= 0.005; hi += 0.005; }
   const width = (hi - lo) / n, dv = vhi > vlo ? (vhi - vlo) / NV : 0;
   const coh = new Float64Array(n), inc = new Float64Array(n), cross = new Float64Array(n);
-  let W0 = 0, m1 = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;
-  const perNm = new Map(), nmAdd = (nm, w, u, c) => { const P = perNm.get(nm) || { w: 0, m: 0, q: 0, count: 0 }; P.w += w; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
+  let W0 = 0, I0 = 0, m1 = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;       // (I0: W0 were nothing to interfere)
+  const perNm = new Map(), nmAdd = (nm, w, u, c, i = w) => { const P = perNm.get(nm) || { w: 0, i: 0, m: 0, q: 0, count: 0 }; P.w += w; P.i += i; I0 += i; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
   if (dv > 0) for (const L of G) {
     const nm = L[0].nm || L[0].b.nm;
     nmAdd(nm, 0, 0, L.length);
@@ -1465,7 +1465,7 @@ export function gaussScreen(el, nb, rays, bins) {
         if (Es) for (let x = 0; x < Es.length; x++) for (let y = x + 1; y < Es.length; y++) { const E = Es[x], F = Es[y]; xr += E[0] * F[0] + E[1] * F[1] + E[2] * F[2] + E[3] * F[3]; xi += E[1] * F[0] - E[0] * F[1] + E[3] * F[2] - E[2] * F[3]; }
         const Is = sr * sr + si * si, Ip = pr * pr + pi * pi, w = (Is + Ip) * k;
         coh[b] += w; inc[b] += ii * k; cross[b] += 2 * Math.hypot(xr, xi) * k;
-        W0 += w; m1 += w * u; m2 += w * u * u; nmAdd(nm, w, u, 0);
+        W0 += w; m1 += w * u; m2 += w * u * u; nmAdd(nm, w, u, 0, ii * k);
         S0 += w; S1 += (Ip - Is) * k; S2 += 2 * (pr * sr + pi * si) * k; S3 -= 2 * (pi * sr - pr * si) * k;   // (the field's e^{-ikz} against the rays' convention: Im(Ep conj(Es)) the other way round)
       }
     }
@@ -1479,12 +1479,15 @@ export function gaussScreen(el, nb, rays, bins) {
     W0 += t.w; m1 += t.w * t.y; m2 += t.w * t.y * t.y; nmAdd(t.nm, t.w, t.y, 1);
     S0 += t.w; S1 += (Ip - Is) * f; S2 += 2 * (t.pr * t.sr + t.pi * t.si) * f; S3 += 2 * (t.pi * t.sr - t.pr * t.si) * f;
   }
-  const centroid = W0 > 0 ? m1 / W0 : 0, rms = W0 > 0 ? Math.sqrt(Math.max(0, m2 / W0 - centroid * centroid)) : 0;
+  // beams that cancel over the whole face: no light, and so no spot nor any place for it, not those of the sum's rounding
+  const dark = cancels(W0, I0);
+  if (dark) { W0 = S0 = S1 = S2 = S3 = 0; coh.fill(0); }
+  const centroid = dark ? null : W0 > 0 ? m1 / W0 : 0, rms = dark ? null : W0 > 0 ? Math.sqrt(Math.max(0, m2 / W0 - centroid * centroid)) : 0;
   let cMax = 0, iMax = 0, sumC = 0, sumI = 0;
   for (let b = 0; b < n; b++) { sumC += coh[b]; sumI += inc[b]; cMax = Math.max(cMax, coh[b]); iMax = Math.max(iMax, inc[b]); }
   let vis = null;
   if (cMax > 0.05 * iMax) { let v = 0; for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) v = Math.max(v, Math.min(1, cross[b] / inc[b])); if (v > 1e-6) vis = v; }
-  return { arr, power: W0, centroid, rms, stokes: { S0, S1, S2, S3 }, lo, hi, width, n, coh, inc, max: cMax, incMax: iMax,
+  return { arr, ...(dark ? { dark } : {}), power: W0, incPower: I0, centroid, rms, stokes: { S0, S1, S2, S3 }, lo, hi, width, n, coh, inc, max: cMax, incMax: iMax,
     visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
-    perNm: [...perNm.entries()].map(([nm, P]) => ({ nm, centroid: P.w > 0 ? P.m / P.w : 0, rms: P.w > 0 ? Math.sqrt(Math.max(0, P.q / P.w - (P.m / P.w) ** 2)) : 0, count: P.count })).sort((x, y) => x.nm - y.nm) };
+    perNm: [...perNm.entries()].map(([nm, P]) => cancels(P.w, P.i) ? { nm, centroid: null, rms: null, count: P.count, dark: true } : ({ nm, centroid: P.w > 0 ? P.m / P.w : 0, rms: P.w > 0 ? Math.sqrt(Math.max(0, P.q / P.w - (P.m / P.w) ** 2)) : 0, count: P.count })).sort((x, y) => x.nm - y.nm) };
 }

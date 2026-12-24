@@ -274,11 +274,14 @@ export function sweepsByHand(els, paths, own) {
     if (byHand.some(([e, p]) => e === el && p === path)) continue;
     const R = began.get(el) || {}, now = getPath(el, path);
     if (!R[path] || R[path].at !== now) { if (!own) continue; R[path] = { v: now, at: now }; began.set(el, R); }
-    byHand.push([el, path]);
+    byHand.push([el, path, !!own]);
   }
 }
-export function sweepsHandDone() { if (byHand.length) { for (const [el, path] of byHand) sweepMoved(el, path); byHand = []; } }
-export function sweepMoved(el, path) { const r = began.get(el) && began.get(el)[path]; if (r) r.at = getPath(el, path); }
+export function sweepsHandDone() { if (byHand.length) { for (const [el, path, own] of byHand) { sweepMoved(el, path); if (!own && beganOf(el, path)) beganOf(el, path).placed = true; } byHand = []; } }
+export function sweepMoved(el, path) { const r = beganOf(el, path); if (r) { r.at = getPath(el, path); r.placed = false; } }
+/* whether a setting stands at a place a sweep left it (the play, or its row's slider), not one it was put at (placed): that
+   is no place anyone chose, so a drag from it goes to whole steps of the bench (ui/pointer.js snapMove) */
+export const sweepLeft = (el, path) => { const r = beganOf(el, path); return !!(r && r.on && !r.placed && r.at !== r.v && r.at === getPath(el, path)); };
 export function sweepBack(el, path) {
   const r = began.get(el) && began.get(el)[path];
   return r && r.on && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : null;
@@ -632,6 +635,12 @@ export function sweepsGiveWay(els, paths) {
   if (!list.length) return;
   for (const [el, path] of list) pause(el, path);
   toast(list.length === 1 ? 'The sweep of ' + list[0][0].name + ': ' + paramLabel(list[0][1]) + ' is paused, as you are moving it. Play it again in the Sweeps panel' : list.length + ' sweeps are paused, as you are moving what they sweep. Play them again in the Sweeps panel');
+}
+/* a value typed for a setting whose sweep plays, or is being rendered: the sweep stops, and it says so, as for a move */
+export function sweepTypedOver(el, path) {
+  if (!isPlaying(el, path) && !jobHas(sweepJob, el, path)) return;
+  pause(el, path);
+  toast('The sweep of ' + el.name + ': ' + paramLabel(path) + ' is paused, as you have set a value for it. Play it again in the Sweeps panel');
 }
 /* what a move changes of a part, by kind */
 export const MOVES = { slide: ['x', 'y'], turn: ['angle', 'held.post', 'held.base'], any: ['x', 'y', 'z', 'angle', 'tip', 'roll', 'held.post', 'held.base'] };

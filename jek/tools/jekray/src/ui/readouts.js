@@ -235,6 +235,16 @@ function cellCrossings(list) {
 /* the part whose aberration a Gaussian beam's figures at a screen leave out, and how many times as wide the beam is with it,
    where that changes them by a tenth or more */
 function lostAberration(el) { const a = aberrationAt(el), p = a && getEl(a.el); return p && Math.abs(a.ratio - 1) > 0.1 ? { name: p.name, ratio: a.ratio } : null; }
+/* what each row of a readout is, whatever wavelength or frequency its name gives ("EFL at 645 nm"), which a sweep may be
+   moving: its name without that number, and which of that name it is */
+export function rowKeys(rows) {
+  const n = new Map();
+  return rows.map(([a]) => {
+    const k = String(a).replace(/\d[\d.]*(?=\s*(?:[npm\u00b5\u03bc]m|[kMGT]?Hz)\b)|^\d[\d.]*(?=:|$)/g, '#'), i = n.get(k) || 0;
+    n.set(k, i + 1);
+    return k + '|' + i;
+  });
+}
 function updateReadoutsIn(container, el) {
   const box = container.querySelector('[data-readout]');
   if (!box) return;
@@ -258,7 +268,7 @@ function updateReadoutsIn(container, el) {
       rows = [model, ...(el.absorb && missedSide(el) === 'back' ? [['Light on its back', 'some, stopped there']] : []), ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
         [el.absorb ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit'],
         ...cavityRow(el), ...(st.beams && beamWasCut(el) ? [['Beam', 'cut on its way; its spread from the cut is in the diffracted field']] : []),
-        ['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid), ['RMS spot', fmtLen(st.rms)], [widthName(st), fmtLen(st.full)],
+        ...(st.dark ? [['Spot', 'none: the beams cancel'], ['Power without interference', fmtMw(st.incMw)]] : [['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid), ['RMS spot', fmtLen(st.rms)], [widthName(st), fmtLen(st.full)]]),
         ['Mean optical path', fmtLen(st.oplMean)]];
       const K = st.stokes;
       if (K.S0 > 0) {
@@ -288,12 +298,12 @@ function updateReadoutsIn(container, el) {
       }
       if (st.roundTrip > 0 && viaCavity(el)) rows.push(['Round-trip path', fmtLen(st.roundTrip)], ['Free spectral range', fmtFreq(299792458 / (st.roundTrip / 1000))]);
       if (st.perNm && st.perNm.length > 1) {
-        for (const q of st.perNm.slice(0, 6)) rows.push([q.nm + ' nm', fmtLen(q.rms) + ' RMS at ' + fmtLen(q.centroid)]);
-        const cs = st.perNm.map(q => q.centroid);
-        rows.push(['Colour spread', fmtLen(Math.max(...cs) - Math.min(...cs))]);
+        for (const q of st.perNm.slice(0, 6)) rows.push([q.nm + ' nm', q.dark ? 'dark: its beams cancel' : fmtLen(q.rms) + ' RMS at ' + fmtLen(q.centroid)]);
+        const cs = st.perNm.filter(q => !q.dark).map(q => q.centroid);
+        if (cs.length > 1) rows.push(['Colour spread', fmtLen(Math.max(...cs) - Math.min(...cs))]);
       }
     }
-    parts = [rows, (!st || st.empty ? floorNote(el) : '') + 'Spot statistics are measured along the screen from its centre and weighted by power.' + (st && st.wfRMS != null ? ' Wavefront error is the spread in optical path to the centroid.' : '') +
+    parts = [rows, (!st || st.empty ? floorNote(el) : '') + (st && st.dark ? 'Beams reach this screen, but their fields are equal and opposite all over it and add to nothing: their light leaves by another way. ' : '') + 'Spot statistics are measured along the screen from its centre and weighted by power.' + (st && st.wfRMS != null ? ' Wavefront error is the spread in optical path to the centroid.' : '') +
       (st && st.beams ? ' An unpolarised source\u2019s light arrives as two beams, its s and p halves.' : '') +
       (st && st.mixed ? ' Path figures use the most common wavelength on this screen.' : '') +
       (lost ? ' The Gaussian beam\u2019s radius and waist leave out ' + lost.name + '\u2019s aberration, which matters here: the diffracted field has it, and its best focus is elsewhere.' : '')];
@@ -486,8 +496,8 @@ function updateReadoutsIn(container, el) {
   // (another light model, other rows: none kept from the last one's)
   if (box._light !== lightMode()) { box._light = lightMode(); box._rows = box._w = null; }
   if (live && box._rows) {
-    const have = new Set(parts[0].map(r => r[0]));
-    box._rows.forEach((r, i) => { if (!have.has(r[0])) { parts[0].splice(Math.min(i, parts[0].length), 0, [r[0], '\u2014']); have.add(r[0]); } });
+    const have = new Set(rowKeys(parts[0])), was = rowKeys(box._rows);
+    box._rows.forEach((r, i) => { if (!have.has(was[i])) parts[0].splice(Math.min(i, parts[0].length), 0, [r[0], '\u2014']); });
   }
   box._rows = live ? parts[0] : null;
   if (!live) box.style.minHeight = '';
@@ -496,10 +506,11 @@ function updateReadoutsIn(container, el) {
   // digits change in place rather than the line growing and shrinking under them
   if (live) {
     const W = box._w || (box._w = new Map());
-    parts = [parts[0].map(([a, b, late]) => {
+    const keys = rowKeys(parts[0]);
+    parts = [parts[0].map(([a, b, late], i) => {
       if (typeof b !== 'string') return [a, b, late];
-      const v = steadyNums(b), w = Math.max(W.get(a) || 0, v.length);
-      W.set(a, w);
+      const v = steadyNums(b), w = Math.max(W.get(keys[i]) || 0, v.length);
+      W.set(keys[i], w);
       return [a, v.padStart(w, '\u2007'), late];
     }), parts[1]];
   } else box._w = null;

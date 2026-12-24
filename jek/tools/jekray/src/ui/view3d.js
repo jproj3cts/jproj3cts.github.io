@@ -43,14 +43,14 @@ import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
   H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
-  rayTops, beamSkin, requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
+  rayTops, beamSkin, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
   otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
 } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
 import { dragHint, snapMove, snapStep, snapVal } from './pointer.js';
 import {
-  MOVES, SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepsGiveWay,
+  MOVES, SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepLeft, sweepsGiveWay,
   sweepJob, sweepVol
 } from './sweeps.js';
 import { qW } from '../engines/fibre-face.js';
@@ -2975,6 +2975,8 @@ export const V3D = (() => {
       for (let s = 0; s <= steps; s++) {
         const t = ts[s], b = beamAt(seg.qr + t, seg.qi, seg.n, seg.nm, Mx);
         const wx = b ? b.w : 0, wy = q0 ? Math.sqrt(My) * qW([q0[0] + t / seg.n, q0[1]], lam0) : wx;
+        // (each line of the beam no further than the body it runs into)
+        const put = (x, y, z, u, v) => { const q = [nx * u + vx * v, ny * u + vy * v, vz * v], k = PL.bodies ? Math.max(0, t - bodyAhead(PL, q)) : 0; pos.push(x + q[0] - e[0] * k, y + q[1] - e[1] * k, z + q[2] - e[2] * k); };
         const x = seg.x0 + e[0] * t, y = seg.y0 + e[1] * t, zc = seg.z0 !== undefined ? seg.z0 + e[2] * t : BEAM_H;
         if (QG) {
           // the 1/e^2 ellipse of exp(k r.Im(P).r): its axes and their turn, from -Im P
@@ -2983,10 +2985,10 @@ export const V3D = (() => {
           const W1 = Math.sqrt(Mx) * Math.sqrt(2 / (k * Math.max(1e-30, m1))), W2 = Math.sqrt(My) * Math.sqrt(2 / (k * Math.max(1e-30, m2v))), ct = Math.cos(th), st = Math.sin(th);
           // a Q the 4x4 model cannot hold (an axicon's cone, a degenerate axis) would give a sheet: the plain widths then
           const wyP = isFinite(wy) ? wy : wx, sane = isFinite(W1) && isFinite(W2) && W1 < 8 * Math.max(wx, wyP) + 2 && W2 < 8 * Math.max(wx, wyP) + 2;
-          if (sane) for (let j = 0; j < nt; j++) { const a2 = 2 * Math.PI * j / nt, p1 = Math.cos(a2) * W1, p2 = Math.sin(a2) * W2, u = p1 * ct - p2 * st, v = p1 * st + p2 * ct; pos.push(x + nx * u + vx * v, y + ny * u + vy * v, zc + vz * v); }
+          if (sane) for (let j = 0; j < nt; j++) { const a2 = 2 * Math.PI * j / nt, p1 = Math.cos(a2) * W1, p2 = Math.sin(a2) * W2, u = p1 * ct - p2 * st, v = p1 * st + p2 * ct; put(x, y, zc, u, v); }
           if (sane) continue;
         }
-        for (let j = 0; j < nt; j++) { const a = 2 * Math.PI * j / nt, u = Math.cos(a) * wx, v = Math.sin(a) * (isFinite(wy) ? wy : wx); pos.push(x + nx * u + vx * v, y + ny * u + vy * v, zc + vz * v); }
+        for (let j = 0; j < nt; j++) { const a = 2 * Math.PI * j / nt, u = Math.cos(a) * wx, v = Math.sin(a) * (isFinite(wy) ? wy : wx); put(x, y, zc, u, v); }
       }
       for (let s = 0; s < steps; s++) for (let j = 0; j < nt; j++) { const a = s * nt + j, b = s * nt + (j + 1) % nt; idx.push(a, a + nt, b + nt, a, b + nt, b); }
       const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
@@ -3777,14 +3779,21 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           if (act && act !== key) return null;
           const face = Math.abs(eye.dot(n)) > 0.9, half = face ? Math.PI : 75 * deg, N = face ? 96 : 40, held = act && dg.mode === 'rot' ? dg.hand : null;
           let t0 = Math.atan2(eye.dot(v), eye.dot(u));
+          const t0eye = t0, turn = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)), let0 = held === null && gz.hand && gz.hand.key === key ? gz.hand.at : null;
           // (several turn about the middle they were taken hold of by: their box, and its middle, change as they turn)
           if (held !== null && !P) c = dg.G.c;
           const at = t => c.clone().addScaledVector(u, rad * Math.cos(t)).addScaledVector(v, rad * Math.sin(t));
           // the dot: an eighth of a turn from where the part is turned to (on for two rings, back for the third, so no
           // two dots meet), kept on the arc that is drawn; it moves round as the part turns. While it is dragged it is
-          // where the hand is, and the arc goes round with it
-          let tk = held !== null ? held : ang + off;
-          if (!face) { let dl = tk - t0; dl -= 2 * Math.PI * Math.round(dl / (2 * Math.PI)); const on = Math.max(-half + 0.2, Math.min(half - 0.2, dl)); if (held !== null) t0 += dl - on; tk = t0 + on; }
+          // where the hand is, and the arc goes round with it. Let go, it stays where the hand left it: from then on it keeps
+          // its place against the part (gz.dots), and the arc how far it had gone round, less what the view turns after
+          const kept = let0 === null && gz.dots && gz.dots[key];
+          let tk = held !== null ? held : let0 !== null ? let0 : kept ? ang + kept.off : ang + off, gone = 0;
+          if (!face) {
+            const dl = turn(tk - t0), on = Math.max(-half + 0.2, Math.min(half - 0.2, dl)), most = held !== null || let0 !== null ? Infinity : kept ? Math.max(0, Math.abs(kept.gone) - Math.abs(turn(t0 - kept.t0))) : 0;
+            gone = Math.max(-most, Math.min(most, dl - on)); t0 += gone; tk = t0 + on;
+          }
+          if (let0 !== null) { gz.dots = { ...gz.dots, [key]: { off: let0 - ang, gone, t0: t0eye } }; gz.hand = null; }
           const pts = []; for (let i = 0; i < (face ? N : N + 1); i++) pts.push(at(t0 - half + 2 * half * i / N));
           const curve = new T.CatmullRomCurve3(pts, face), m = mat(color);
           put(new T.Mesh(new T.TubeGeometry(curve, 2 * N, 1.1 * px, 6, face), m));
@@ -4185,14 +4194,14 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           if (!(el.id === selectedId || extraSel.has(el.id))) { setSelection(groupOf(el)); renderPanel(); resize(); need(); }
           drag.group = mateSpread(selection()).filter(x => !x.locked && x.bench === project.tab);
           if (el.locked || !drag.group.includes(el)) { toast(el.name + ' is locked in place'); drag = null; return; }
-          checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide);
+          checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide); drag.swept = MOVES.slide.map(k => sweepLeft(el, k));
           drag.x0 = el.x; drag.y0 = el.y; drag.starts = drag.group.map(g => [g.x, g.y]);
           cv.style.cursor = 'grabbing';
         }
         const p = plane(e, z3(drag.el));
         if (!p) return;
         // the grabbed part snaps, as on the bench; the rest keep their places against it
-        const nx = snapMove(drag.x0, p[0] - drag.p0[0], e), ny = snapMove(drag.y0, p[1] - drag.p0[1], e), mx = nx - drag.x0, my = ny - drag.y0;
+        const nx = snapMove(drag.x0, p[0] - drag.p0[0], e, drag.swept[0]), ny = snapMove(drag.y0, p[1] - drag.p0[1], e, drag.swept[1]), mx = nx - drag.x0, my = ny - drag.y0;
         drag.group.forEach((g, i) => { g.x = drag.starts[i][0] + mx; g.y = drag.starts[i][1] + my; });
         syncPanel(); requestRender();
         return;
@@ -4219,7 +4228,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         if (!drag.started) {
           if (drag.moved < 3 || !(drag.L2 > 1e-6)) return;
           if (!dragBody(drag)) { drag = null; return; }
-          checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, [drag.mode === 'lift' ? 'z' : drag.key]);
+          checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, [drag.mode === 'lift' ? 'z' : drag.key]); drag.swept = !!drag.el && sweepLeft(drag.el, drag.mode === 'lift' ? 'z' : drag.key);
         }
         // how far along the arrow's picture the pointer has gone, in mm; snapped as on the bench (how far they go, so
         // a part off the grid never goes against the drag)
@@ -4227,8 +4236,9 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         let d;
         if (drag.mode === 'lift') {
           const st = e.shiftKey ? 0.1 : snapStep() || 0.5;
-          d = (drag.el ? clamp(+(drag.v0 + Math.round(mm / st) * st).toFixed(9), 0, 2000) : +(Math.round(mm / st) * st).toFixed(9)) - drag.v0;
-        } else d = snapMove(drag.v0, mm, e) - drag.v0;
+          if (drag.swept && !e.shiftKey && snapStep()) d = clamp(snapMove(drag.v0, mm, e, true), 0, 2000) - drag.v0;
+          else d = (drag.el ? clamp(+(drag.v0 + Math.round(mm / st) * st).toFixed(9), 0, 2000) : +(Math.round(mm / st) * st).toFixed(9)) - drag.v0;
+        } else d = snapMove(drag.v0, mm, e, drag.swept) - drag.v0;
         const k = drag.mode === 'lift' ? 2 : drag.key === 'x' ? 0 : 1;
         drag.body.forEach((g, i) => { const s = drag.starts[i]; if (k === 2) setZ(g, s.p[2] + d); else g[drag.key] = +(s.p[k] + d).toFixed(6); });
         syncPanel(); requestRender();
@@ -4245,7 +4255,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           const vx = (p1.x - p0.x) * R.w, vy = -(p1.y - p0.y) * R.h, l = Math.hypot(vx, vy) || 1;
           drag.acc += (dx * vx + dy * vy) / l * 0.2 * deg;
         }
-        drag.last = a; drag.hand += drag.acc - acc0;
+        drag.last = a; drag.hand += drag.acc - acc0; gz.hand = { key: drag.key, at: drag.hand };
         let v = drag.v0 + drag.acc / deg * (e.altKey ? 0.1 : 1);
         v = e.shiftKey ? Math.round(v / 15) * 15 : e.altKey ? Math.round(v * 1000) / 1000 : Math.round(v * 10) / 10;
         const el = drag.el;

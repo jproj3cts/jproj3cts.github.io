@@ -115,3 +115,15 @@ test('whether the bench has changes not saved is kept with it, for the page open
   un = true; P.k.write(); P.k.closing(false);
   assert.ok(!P.k.read()[0].json.includes('unsaved'), 'not in Earlier versions');
 });
+test('where the paused sweeps began is kept with the bench, for a reload to offer the way back, and is no part of the bench (SP-261)', () => {
+  globalThis.localStorage = store();
+  let swept = [['L', 'x', 0]];
+  const P = page(), kept = () => JSON.parse(localStorage.getItem('S'));
+  P.k = benchKeeper({ store: 'S', snaps: 'N', bench: () => P.data, link: () => null, may: () => true, parts: d => d.elements.length, swept: () => swept });
+  P.k.write(); assert.deepEqual(kept().swept, [['L', 'x', 0]]);
+  const mark = benchMark(localStorage.getItem('S'));
+  swept = []; P.k.write(); assert.ok(!('swept' in kept())); assert.equal(benchMark(localStorage.getItem('S')), mark);
+  swept = [['L', 'x', 0]]; P.k.write(); P.k.closing(false);
+  assert.ok(!P.k.read()[0].json.includes('swept'), 'not in Earlier versions');
+  assert.match(src('jekray/src/ui/boot.js'), /loadProject\(kept\);[^\n]*sweepsCarry\(\[\], kept\.swept\)/, 'taken up by the page that restores it');
+});

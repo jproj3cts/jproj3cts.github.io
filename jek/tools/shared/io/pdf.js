@@ -28,10 +28,11 @@ export class VecCtx {
     this.textAlign = 'start'; this.textBaseline = 'alphabetic'; this.dash = [];
     this.shadowColor = 'transparent'; this.shadowBlur = 0; this.imageSmoothingEnabled = true; this.miterLimit = 10;
     this.meas = document.createElement('canvas').getContext('2d');
+    this.clipped = null;                   // the clip what is drawn is cut to: { segs, rule, up (the one it is within) }
     this.layer = null;                     // what drawImage paints, at res times the size (twice unless asked)
   }
   static KEYS = ['M', 'fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'globalAlpha', 'globalCompositeOperation',
-    'font', 'textAlign', 'textBaseline', 'dash', 'shadowColor', 'shadowBlur', 'imageSmoothingEnabled', 'miterLimit'];
+    'font', 'textAlign', 'textBaseline', 'dash', 'shadowColor', 'shadowBlur', 'imageSmoothingEnabled', 'miterLimit', 'clipped'];
   save() { const s = {}; for (const k of VecCtx.KEYS) s[k] = this[k]; this.stack.push(s); }
   restore() { const s = this.stack.pop(); if (s) Object.assign(this, s); }
   setTransform(a, b, c, d, e, f) { this.M = [a, b, c, d, e, f]; }
@@ -81,10 +82,10 @@ export class VecCtx {
     this.M = [M[0] * c * rx + M[2] * s * rx, M[1] * c * rx + M[3] * s * rx, -M[0] * s * ry + M[2] * c * ry, -M[1] * s * ry + M[3] * c * ry, M[0] * cx + M[2] * cy + M[4], M[1] * cx + M[3] * cy + M[5]];
     this.arc(0, 0, 1, a0, a1, ccw); this.M = M0;
   }
-  clip() { /* nothing on the bench clips */ }
+  clip(rule) { this.clipped = { segs: this.path.slice(), rule: rule === 'evenodd' ? 'evenodd' : 'nonzero', up: this.clipped }; }
   style() {
     const op = this.globalCompositeOperation;
-    return { alpha: this.globalAlpha, blend: op === 'lighter' || op === 'screen' ? 'screen' : op === 'multiply' ? 'multiply' : null };
+    return { alpha: this.globalAlpha, blend: op === 'lighter' || op === 'screen' ? 'screen' : op === 'multiply' ? 'multiply' : null, ...(this.clipped ? { clip: this.clipped } : {}) };
   }
   fill() { if (this.path.length) this.ops.push(Object.assign({ k: 'path', segs: this.path.slice(), fill: cssColour(this.fillStyle) }, this.style())); }
   stroke() {
@@ -115,10 +116,18 @@ export class VecCtx {
       this.layer = c; this.ops.push({ k: 'layer', blend: appHooks.vecLightLayer() || this.plain ? null : 'screen', alpha: 1 });
     }
     const g = this.layer.getContext('2d'), M = this.M, r = this.res;
+    g.save();
+    g.setTransform(r, 0, 0, r, 0, 0);
+    for (let c = this.clipped; c; c = c.up) {
+      g.beginPath();
+      for (const s of c.segs) { if (s[0] === 'M') g.moveTo(s[1], s[2]); else if (s[0] === 'L') g.lineTo(s[1], s[2]); else if (s[0] === 'C') g.bezierCurveTo(...s.slice(1)); else g.closePath(); }
+      g.clip(c.rule);
+    }
     g.setTransform(r * M[0], r * M[1], r * M[2], r * M[3], r * M[4], r * M[5]);
     g.globalAlpha = this.globalAlpha; g.globalCompositeOperation = this.globalCompositeOperation === 'source-over' ? 'source-over' : this.globalCompositeOperation === 'multiply' ? 'multiply' : 'lighter';
     g.imageSmoothingEnabled = this.imageSmoothingEnabled;
     g.drawImage(img, ...a);
+    g.restore();
   }
   createImageData(w, h) { return new ImageData(w, h); }
 }
@@ -161,29 +170,26 @@ export async function pdfDoc(recs, title, opts) {
     return gsKey.get(k);
   };
   const fonts = { F1: 'Helvetica', F2: 'Helvetica-Bold', F3: 'Courier', F4: 'Courier-Bold' };
+  const path = segs => segs.map(s => (s[0] === 'M' ? n(s[1]) + ' ' + n(s[2]) + ' m' : s[0] === 'L' ? n(s[1]) + ' ' + n(s[2]) + ' l' : s[0] === 'C' ? s.slice(1).map(n).join(' ') + ' c' : 'h')).join(' ');
+  // a clip and those it is within, each cutting what is left (one of no path leaves nothing)
+  const cut = c => (c ? cut(c.up) + (c.segs.length ? path(c.segs) : '0 0 0 0 re') + (c.rule === 'evenodd' ? ' W* n ' : ' W n ') : '');
   const streams = recs.map(rec => {
     const C = ['1 0 0 -1 0 ' + n(rec.h) + ' cm'];      // y down, as on the canvas
     for (const o of rec.ops) {
       if (o.k === 'path') {
-        const P = [];
-        for (const s of o.segs) {
-          if (s[0] === 'M') P.push(n(s[1]) + ' ' + n(s[2]) + ' m');
-          else if (s[0] === 'L') P.push(n(s[1]) + ' ' + n(s[2]) + ' l');
-          else if (s[0] === 'C') P.push(s.slice(1).map(n).join(' ') + ' c');
-          else P.push('h');
-        }
-        if (o.fill) C.push('q /' + gs(o.fill.a * o.alpha, 1, o.blend) + ' gs ' + col(o.fill) + ' rg ' + P.join(' ') + ' f Q');
+        const P = path(o.segs);
+        if (o.fill) C.push('q ' + cut(o.clip) + '/' + gs(o.fill.a * o.alpha, 1, o.blend) + ' gs ' + col(o.fill) + ' rg ' + P + ' f Q');
         else {
-          C.push('q /' + gs(1, o.stroke.a * o.alpha, o.blend) + ' gs ' + col(o.stroke) + ' RG ' + n(o.lw) + ' w ' +
+          C.push('q ' + cut(o.clip) + '/' + gs(1, o.stroke.a * o.alpha, o.blend) + ' gs ' + col(o.stroke) + ' RG ' + n(o.lw) + ' w ' +
             ({ butt: 0, round: 1, square: 2 }[o.cap] || 0) + ' J ' + ({ miter: 0, round: 1, bevel: 2 }[o.join] || 0) + ' j [' +
-            o.dash.map(n).join(' ') + '] 0 d ' + P.join(' ') + ' S Q');
+            o.dash.map(n).join(' ') + '] 0 d ' + P + ' S Q');
         }
       } else if (o.k === 'text') {
         const f = (o.mono ? (o.bold ? 'F4' : 'F3') : (o.bold ? 'F2' : 'F1')), c = Math.cos(o.rot), s = Math.sin(o.rot);
         // the standard font's own width differs from the browser's: squeeze it to fit
         // (a page drawn for print, in the standard fonts themselves, keeps their own widths)
         const est = o.t.length * (o.mono ? 0.6 : 0.52) * o.size, tz = rec.plain ? 100 : Math.min(130, Math.max(70, 100 * o.w / (est || 1)));
-        C.push('q /' + gs(o.fill.a * o.alpha, 1, o.blend) + ' gs ' + col(o.fill) + ' rg BT /' + f + ' ' + n(o.size) + ' Tf ' + n(tz) + ' Tz ' +
+        C.push('q ' + cut(o.clip) + '/' + gs(o.fill.a * o.alpha, 1, o.blend) + ' gs ' + col(o.fill) + ' rg BT /' + f + ' ' + n(o.size) + ' Tf ' + n(tz) + ' Tz ' +
           [n(c), n(s), n(s), n(-c), n(o.x), n(o.y)].join(' ') + ' Tm (' + pdfText(o.t) + ') Tj ET Q');
       } else if (o.k === 'layer') {
         C.push('q /' + gs(1, 1, o.blend) + ' gs ' + n(rec.w) + ' 0 0 ' + n(-rec.h) + ' 0 ' + n(rec.h) + ' cm /Im1 Do Q');

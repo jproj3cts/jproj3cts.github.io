@@ -15,7 +15,7 @@ import { isHoused, rotatorOD } from '../core/rotator-housing.js';
 import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightMode, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
 import { benchName, linkPartner, onTab } from '../state/tabs.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
-import { crystalGeom, elementSurfaces, meshHull } from '../core/stl.js';
+import { crystalGeom, elementSurfaces, meshAcross, meshHull, meshRay } from '../core/stl.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { frame, toLocal, toWorld } from '../core/mask.js';
 import { asmCheck, asmMembers, assemblies } from '../core/assembly.js';
@@ -555,9 +555,40 @@ function segKids(B) {
   segKids.B = B; segKids.m = m;
   return m;
 }
+/* The opaque imported bodies a segment is cut by or has just gone past: { el, ends (the segment stops at the last of it),
+   from (how far back along the segment's line the light set out) }. A body is met in planes square to the beam (meshCuts),
+   each a segment's end, so what is drawn is cut along the body itself: each line of the beam stops where it meets it */
+const opaqueBody = el => !!el && el.type === 'stl' && !el.material;
+function segBodies(B, i) {
+  const b = B[i], end = getEl(b.endEl), out = opaqueBody(end) ? [{ el: end, ends: true }] : [];
+  let from = 0;
+  for (let q = b; q.ev && q.ev.mode === 'P'; q = B[q.parent]) {
+    const el = getEl(q.ev.el);
+    if (opaqueBody(el) && !out.some(o => o.el === el)) out.push({ el, ends: false });
+    if (!(q.parent >= 0)) break;
+    from -= B[q.parent].len3 || B[q.parent].len;
+  }
+  for (const o of out) o.from = from;
+  return out;
+}
+/* how far along a segment the line beside its axis by the vector q meets a body it is cut by (Infinity: none) */
+export function bodyAhead(P, q) {
+  let t = Infinity;
+  for (const s of P.bodies || []) if (s.ends) { const o = P.o.map((v, k) => v + q[k] + P.dir[k] * (s.from || 0)), r = meshRay(s.el, o, P.dir, 1e-6); if (r !== null) t = Math.min(t, Math.max(0, r + (s.from || 0))); }
+  return t;
+}
+const bodyRuns = new WeakMap();        // a segment → each body's runs, for the width they were last asked for
+function runsOf(P, s, n, R) {
+  let m = bodyRuns.get(P.seg); if (!m) bodyRuns.set(P.seg, m = new Map());
+  const had = m.get(s.el.id); if (had && had.R === R) return had.runs;
+  const runs = meshAcross(s.el, P.o, P.dir, n, R, s.from);
+  m.set(s.el.id, { R, runs });
+  return runs;
+}
 export function segPlanes(B, i) {
   const b = B[i], len = b.len3 || b.len, d3 = b.d3 || [b.dx, b.dy, b.uz || 0], dl = Math.hypot(...d3), dir = d3.map(v => v / dl);
   const plane = (ev, hx, hy, hz, sgn, el) => {
+    if (opaqueBody(el)) return null;                          // (cut along the body itself: clipSegPlanes)
     let n = [0, 0, 0];
     if (ev && ev.sn) n = ev.sn.slice();
     else if (ev && ev.dIn && ev.dOut) {
@@ -579,7 +610,8 @@ export function segPlanes(B, i) {
   const p0 = ev0 ? plane(ev0, b.x0, b.y0, ev0.hz !== undefined ? ev0.hz : z0, 1, getEl(ev0.el)) : null;
   const k = segKids(B).get(i), ev1 = k !== undefined ? B[k].ev : null, end = getEl(b.endEl);
   const p1 = (ev1 || end) ? plane(ev1, b.x0 + b.dx * b.len, b.y0 + b.dy * b.len, ev1 && ev1.hz !== undefined ? ev1.hz : z0 + dir[2] * len, -1, ev1 ? getEl(ev1.el) : end) : null;
-  return { p0, p1, len };
+  const bodies = segBodies(B, i);
+  return bodies.length ? { p0, p1, len, bodies, o: [b.x0, b.y0, z0], dir, seg: b } : { p0, p1, len };
 }
 // the canvas clipped to between a segment's planes (screen coordinates); W the widest it is drawn, mm
 export function clipSegPlanes(P, W, c = ctx, sq = false) {
@@ -593,6 +625,23 @@ export function clipSegPlanes(P, W, c = ctx, sq = false) {
     c.moveTo(sx(q.x + tx * big), sy(q.y + ty * big)); c.lineTo(sx(q.x - tx * big), sy(q.y - ty * big));
     c.lineTo(sx(q.x - tx * big + q.nx * big), sy(q.y - ty * big + q.ny * big)); c.lineTo(sx(q.x + tx * big + q.nx * big), sy(q.y + ty * big + q.ny * big));
     c.closePath(); c.clip();
+  }
+  for (const s of P.bodies || []) {
+    // everywhere but the body, seen along the beam: from where each line meets it to where it is clear of it, or on to the
+    // segment's end where the body ends it
+    const h = Math.hypot(P.dir[0], P.dir[1]); if (h < 1e-6) continue;
+    const d = P.dir, n = [-d[1] / h, d[0] / h, 0], far = P.len + big, at = (u, t) => [sx(P.o[0] + n[0] * u + d[0] * t), sy(P.o[1] + n[1] * u + d[1] * t)];
+    const runs = runsOf(P, s, n, big);
+    if (!runs.length) continue;
+    c.beginPath();
+    const E = [at(-big, -big), at(big, -big), at(big, far + big), at(-big, far + big)];
+    E.forEach((q, k) => (k ? c.lineTo(...q) : c.moveTo(...q))); c.closePath();
+    for (const r of runs) {
+      r.forEach(([u, t], k) => (k ? c.lineTo(...at(u, t)) : c.moveTo(...at(u, t))));
+      for (let k = r.length - 1; k >= 0; k--) c.lineTo(...at(r[k][0], s.ends ? far : r[k][2]));
+      c.closePath();
+    }
+    c.clip('evenodd');
   }
 }
 function drawBeams(fieldShown) {

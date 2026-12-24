@@ -117,3 +117,32 @@ test('in Rays a screen says that no ray met a stop\u2019s openings, and that two
   // (one path, through an uncoated lens: nothing to say)
   assert.match(await says('rays', [src(11), { type: 'lens', id: 'l', name: 'L', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] }, screen]), /^Spot .* of the light$/);
 });
+/* beams that cancel over the whole of a screen (SP-273): the Mach-Zehnder example's Output 2 read 5e-20 mW, and gave the RMS
+   spot and the profile of the rounding of a sum that is nothing */
+test('a screen whose beams cancel is dark: no spot, no curve, in every light model, and it says why', async () => {
+  const { default: fs } = await import('node:fs');
+  const { screenStats, binnedField } = await import('../../src/engines/screen-stats.js'), { diffraction } = await import('../../src/engines/pd-cavity.js'), { metricRaw } = await import('../../src/ui/optimise.js');
+  const demo = JSON.parse(fs.readFileSync(new URL('../../../demos/mach-zehnder.jekray', import.meta.url), 'utf8'));
+  const at = async (light, off = 0) => {
+    const d = JSON.parse(JSON.stringify(demo)); d.light = { rays: false, envelope: false, field: false, ...light };
+    const m = d.elements.find(e => e.type === 'mirror' && !(e.reflect < 100)); m.y += off;
+    const B = await openBench(d); B.trace(); return ['Output 1', 'Output 2'].map(n => ST.project.elements.find(e => e.name === n));
+  };
+  for (const light of [{ envelope: true }, { field: true }]) {
+    const [one, two] = await at(light), s = screenStats(two), b = binnedField(two);
+    assert.deepEqual([s.dark, s.beams, s.mw, s.powerPct, s.rms, s.full, s.centroid, s.stokes.S0, s.interference], [true, 2, 0, 0, null, null, null, 0, 0]);
+    assert.ok(b.max === 0 && b.coh.every(v => v === 0) && b.incMax > 0, 'no curve');
+    // what it would have were the two added as powers is half of what the bright output has, all of the light
+    assert.ok(Math.abs(s.incMw - screenStats(one).mw / 2) < 1e-9, s.incMw + ' against half of ' + screenStats(one).mw);
+    assert.equal(metricRaw(two, 'rms'), null); assert.equal(metricRaw(two, 'power'), 0);
+    assert.match(darkLine(two), /^Dark: the beams that reach it cancel/);
+    assert.equal(screenStats(one).dark, undefined);
+    if (light.field) { const D = diffraction(two); assert.deepEqual([D.dark, D.power, D.peak, D.interference, D.stokes], [true, 0, 0, 0, null]); }
+  }
+  // (Rays gives powers, added as powers; its curve, added as fields, has nothing to draw)
+  const [, r] = await at({ rays: true }); assert.equal(binnedField(r).max, 0);
+  // a hundredth of a nanometre off it there is light, little as it is, and its spot is the beam's
+  const [o1, o2] = await at({ envelope: true }, 1e-8), s = screenStats(o2);
+  assert.ok(!s.dark && s.mw > 1e-12 && s.mw < 1e-7, 'some light: ' + s.mw);
+  assert.ok(Math.abs(s.rms - screenStats(o1).rms) < 0.02, 'its spot ' + s.rms);
+});

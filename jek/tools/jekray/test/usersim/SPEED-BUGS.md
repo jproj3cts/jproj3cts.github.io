@@ -586,3 +586,5 @@ Checked (24 Dec): SP-246 to SP-272 confirmed but for these. SP-249 is SP-153 and
 - SP-318 (C1N 3) The field's tip says every reading is the field's; the Readout reads the Gaussian beams.
 - SP-319 (J4E 7) The circular arrow beside a sweep's Pause is Zero phases: it takes the part to From and "Back to ..." is gone.
 - Seen again: SP-284 (C1N 5), SP-285 (E4S 4), SP-248 (E4S 2), SP-42 (C3E 6, E4S 1), SP-43 (C1N 4, E4S 3), SP-123 (C3E, E5E, J4E: nine of twelve visits in all), SP-251 (J4E 6).
+
+Fixed on fix8-sweeps: SP-256 3eaf0cfe (0.0830 -> 0.00374% on the visit's bench; no example moves), SP-273 cde2fa89 (Mach-Zehnder output 2 and the Michelson's input port read 0 and dark), SP-262 9b9ce614, SP-261 807b181d, SP-264 2c217beb, SP-265 3777f463, SP-266 064393a1, SP-247 af0d7d35, SP-252 97b130d6, SP-248 and SP-251 73af7246, SP-257 6d8a81d7, SP-258 dd84d61e (the field was too bright in the SVG as well), SP-259 40248d90.

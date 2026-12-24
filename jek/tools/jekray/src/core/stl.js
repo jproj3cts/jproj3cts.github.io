@@ -343,6 +343,27 @@ export function meshRay(el, o, d, tmin, info) {
   }
   return best * sc;
 }
+/* Where the lines of a beam run into an opaque object: beside its axis (from o, along the unit d) by u in the plane of the
+   axis and n, how far along each first meets the object and where it is last clear of it again, over u from -R to R. Taken
+   finer where the object's outline turns or ends, to a thousandth of R. Runs of [u, in, out], one for each stretch of
+   lines that meet it. least: how far back along the axis the light set out (what is behind that is not met) */
+export function meshAcross(el, o, d, n, R, least = -Infinity) {
+  const Rb = Math.hypot(...meshSize(el)) / 2, C = [el.x - o[0], el.y - o[1], zOf(el) - o[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const tc = dot(C, d), uc = dot(C, n), a = Math.max(tc - Rb - 1, least), b = tc + Rb + 1, lo = Math.max(-R, uc - Rb - 0.01), hi = Math.min(R, uc + Rb + 0.01);
+  if (!(hi > lo) || !(b > a)) return [];
+  const at = (u, t) => [0, 1, 2].map(k => o[k] + n[k] * u + d[k] * t), back = d.map(v => -v);
+  const line = u => { const i = meshRay(el, at(u, a), d, 1e-6); if (i === null) return [u, null, null]; const j = meshRay(el, at(u, b), back, 1e-6); return [u, a + i, j === null ? b : b - j]; };
+  const tol = 1e-3 * R, N = 48, L = [line(lo)];
+  const fill = (p, q, deep) => {
+    const m = line((p[0] + q[0]) / 2), none = (p[1] === null) + (q[1] === null) + (m[1] === null);
+    const bent = none ? none < 3 : Math.abs(m[1] - (p[1] + q[1]) / 2) > tol || Math.abs(m[2] - (p[2] + q[2]) / 2) > tol;
+    if (bent && deep) { fill(p, m, deep - 1); L.push(m); fill(m, q, deep - 1); }
+  };
+  for (let i = 1; i <= N; i++) { const p = L[L.length - 1], q = line(lo + (hi - lo) * i / N); fill(p, q, 9); L.push(q); }
+  const runs = []; let run = null;
+  for (const q of L) if (q[1] === null) run = null; else { if (!run) runs.push(run = []); run.push(q); }
+  return runs.filter(r => r.length > 1);
+}
 /* the face of a clear object a ray has just met (meshRay's info): a flat surface of its glass with its own place and tilt,
    met as a corner cube's faces are (retroSurfaces): its normal turned in the plane (lf.a) and tipped out of it (ownTip),
    its plane info.z0 along that normal from the part's centre. The glass is in front (behind the outward normal), the

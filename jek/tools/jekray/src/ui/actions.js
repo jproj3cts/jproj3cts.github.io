@@ -30,7 +30,7 @@ import { savesToCloud } from '../io/cloud.js';
 import { downloaded } from '../../../shared/io/cloud-save.js';
 import { hooks } from '../core/hooks.js';
 import { autosaveNow, saveTimer, scheduleSave } from '../io/autosave.js';
-import { benchToSave, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
+import { benchToSave, playing, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
 import { deg, num } from '../core/maths.js';
 import { ZOOM_MAX, clamp } from '../../../shared/core/limits.js';
@@ -480,7 +480,9 @@ export function drawMinimap() {
   const vx0 = wx(0), vx1 = wx(W), vy0 = wy(H), vy1 = wy(0);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const e of els) { const r = halfSize(e); x0 = Math.min(x0, e.x - r); x1 = Math.max(x1, e.x + r); y0 = Math.min(y0, e.y - r); y1 = Math.max(y1, e.y + r); }
-  if (!els.length || (x0 >= vx0 && x1 <= vx1 && y0 >= vy0 && y1 <= vy1)) { mc.hidden = true; miniMap = null; return; }
+  // (kept while a sweep plays: a part swept over the view's edge would have it come and go, and what stands above it jump)
+  const kept = !mc.hidden && playing.size > 0;
+  if (!els.length || (x0 >= vx0 && x1 <= vx1 && y0 >= vy0 && y1 <= vy1) && !kept) { mc.hidden = true; miniMap = null; return; }
   mc.hidden = false;
   x0 = Math.min(x0, vx0); x1 = Math.max(x1, vx1); y0 = Math.min(y0, vy0); y1 = Math.max(y1, vy1);
   const mw = 180, mh = 120, d = window.devicePixelRatio || 1;

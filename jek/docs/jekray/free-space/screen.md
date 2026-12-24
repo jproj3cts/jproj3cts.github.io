@@ -37,6 +37,8 @@ With interpolation on (the default, `binInterp`), each beam of rays is laid onto
 
 With the bench's light worked out as **Gaussian beams** (**Settings › Gaussian beams**), the **Screen** tab's readout is of the beams that arrive, those of one launch added as fields. It says **Read from** the Gaussian beams, and counts **Beams arriving**, where in Rays it counts **Rays hitting**. An unpolarised source sends its light as two beams, its s and p halves, so its one spot counts as two beams. Its rays are counted once each, not once a half. A source with no beam of its own, a lamp for instance, is still traced as rays, and they are counted beside the beams. **Power received** is in mW and as a share of what the sources emit.
 
+Where the beams that arrive cancel all over the screen, as at the dark output of a balanced interferometer, the screen is dark: it says so under its name, gives no spot and draws no profile, and **Power without interference** is what the same beams would bring added as powers. Light under $$10^{-12}$$ of that is taken as none: it is a phase of $$10^{-6}$$ radians, less than the arithmetic keeps of a path of many wavelengths.
+
 A beam has no outermost ray, so in place of Full width the readout gives its **Width (1/e²)** along the screen, four times the RMS radius above:
 
 $$

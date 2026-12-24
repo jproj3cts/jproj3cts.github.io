@@ -8,7 +8,7 @@ import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, traceScene, zOf } from '../engines/trace.js';
 import { H, W, requestRender, resize, selection, stage, sx, sy } from './render.js';
 import { drag, snapVal } from './pointer.js';
-import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, syncPhases } from './sweeps.js';
+import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, stopAll, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy,
@@ -340,15 +340,20 @@ export async function openDemo(name, undoable) {
   }
 }
 
-/* Fill a "measured on" list (what was picked kept, if it is still there) and keep its metric and goal lists in step */
+/* Fill a "measured on" list (what was picked kept, if it is still there) and keep its metric and goal lists in step. With
+   nothing picked yet, the first that reads light which has met a swept part (or is one), where there is one: each beam that
+   ends on it is followed back. In Scan, the part of the setting to be scanned */
 function fillTargets(sel) {
-  const was = sel.value;
+  const was = sel.value, of = sel.id === 'scanTarget' && document.getElementById('scanVar').value.split('|')[0], swept = new Set(of ? [of] : allSweeps().map(([el]) => el.id));
+  const beams = (lastTrace && lastTrace.beams) || [], met = b => { for (let p = b; p; p = beams[p.parent]) if (swept.has(p.endEl) || swept.has(p.src)) return true; return false; };
   sel.replaceChildren();
   for (const el of measurable()) sel.append(h('option', { value: el.id }, el.name + (el.name.toLowerCase().includes(typeLabel(el).toLowerCase()) ? '' : ' (' + typeLabel(el).toLowerCase() + ')')));      // (its kind, where its name does not say it)
   // (an empty list says why)
   if (!sel.options.length) sel.append(h('option', { value: '', disabled: '', selected: '' }, 'none: no screen or detector'));
   sel.title = sel.options[0].value ? '' : NOTHING_READS;
-  if ([...sel.options].some(o => o.value === was)) sel.value = was;
+  if ([...sel.options].some(o => o.value === was)) { sel.value = was; return; }
+  const lit = swept.size && measurable().find(e => e.type !== 'lens' && beams.some(b => b.endEl === e.id && met(b)));
+  if (lit) sel.value = lit.id;
 }
 const NOTHING_READS = 'Nothing on the bench can be measured: add a screen, a detector, a camera or a fibre photodetector.';
 /* "Measured with": a choice of each kind of measurement the chosen element offers; the metric list shows that kind
@@ -381,8 +386,9 @@ export function startNewBench() { if (project.elements.length) keepSnapshot('Bef
 const readSaid = S => S.read ? ' R' + S.read.slice(1) : '';
 export function newProject() {
   const text = cloud ? JSON.stringify(benchToSave()) : '', name = project.name;     // (the bench that leaves, for its own cloud copy)
-  pauseAll();
+  // (the step kept before the sweeps stop: a setting a sweep is moving is kept as it was before it, as opening a bench has it)
   checkpoint(false, true);
+  stopAll();
   studiesNew();
   project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
   newBenchSettings(project);

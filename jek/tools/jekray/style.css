@@ -1324,12 +1324,14 @@
   .rt-ico svg .fill { fill: currentColor; stroke: none; }
   .rt-swhead-acts { display: flex; gap: 0.1rem; align-self: center; padding-right: 0.4rem; margin-right: 0.2rem; border-right: 1px solid var(--jek-line); }
   .rt-dock:not([data-tab="play"]) .rt-swhead-acts { display: none; }
-  /* a study or a render at work: what, how far, the time left, and Stop, under the head on every tab, folded too */
-  .rt-swbusy { display: flex; align-items: center; gap: 0.75rem; padding: 0.3rem 0.6rem 0.3rem 1rem; border-bottom: 1px solid var(--jek-line); background: var(--rt-chip); font-size: 0.85rem; flex: 0 0 auto; }
+  /* a study or a render at work: what, how far, the time left, and Stop, in the head on every tab, folded too: in the
+     head's own height, so nothing on the bench or in the dock moves as it comes and goes */
+  .rt-swbusy { display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; align-self: center; height: 1.6rem; font-size: 0.85rem; flex: 1 1 0; min-width: 0; }
+  .rt-dock-head .rt-tabs:has(+ .rt-swbusy:not([hidden])) { flex: 0 1 auto; }
   .rt-swbusy[hidden] { display: none; }
   .rt-swbusy > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rt-swbusy > .rt-pbar { flex: 1 1 8rem; min-width: 4rem; }
-  .rt-swbusy > .rt-dock-btn { width: 1.6rem; height: 1.6rem; }
+  .rt-swbusy > .rt-pbar { flex: 0 1 8rem; min-width: 2.5rem; }
+  .rt-swbusy > .rt-dock-btn { flex: none; width: 1.6rem; height: 1.6rem; }
   .rt-swbusy:not(.rt-stoppable) > .rt-dock-btn { display: none; }
   /* the tab whose study is running: a dot beside its name */
   .rt-dock-head .rt-tab.rt-working::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 0.35rem; vertical-align: 0.15em; border-radius: 50%; background: var(--jek-cyan, #4fc0d8); animation: rt-swdot 1s ease-in-out infinite alternate; }
@@ -1358,6 +1360,11 @@
     .rt-dock-head h2 { display: none; }
     .rt-dock-head .rt-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
     .rt-dock-head .rt-tab { flex: none; }
+    .rt-dock-head .rt-tabs { min-width: 0; }
+    .rt-dock-head > .rt-dock-btn, .rt-swhead-acts { flex: none; }
+    .rt-swbusy { flex: 1 0 10rem; gap: 0.3rem; }
+    .rt-swbusy > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 0.7rem; line-height: 1.1; }
+    .rt-swbusy > .rt-pbar { display: none; }
     #swPlayList { overflow-x: auto; }
     #swPlayList .rt-swtable { min-width: 40rem; }
   }

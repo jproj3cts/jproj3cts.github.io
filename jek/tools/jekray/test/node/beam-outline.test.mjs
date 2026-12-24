@@ -34,3 +34,21 @@ test('a beam is cut along a grating\u2019s own plane for every order, sent back 
     }
   }
 });
+
+/* A beam met by an opaque body is cut along the body: each of its lines from where it meets the body to where it is clear of it (SP-257) */
+test('the lines of a beam meet a turned block on its own faces, and end at its corners', async () => {
+  const { meshAcross, meshEncode } = await import('../../src/core/stl.js');
+  const T = [], P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [15 * x, 10 * y]), tri = (...v) => T.push(...v.flat());
+  for (let i = 0; i < 4; i++) { const a = P[i], b = P[(i + 1) % 4]; tri([...a, -5], [...b, -5], [...b, 5]); tri([...a, -5], [...b, 5], [...a, 5]); }
+  for (const z of [-5, 5]) { tri([...P[0], z], [...P[1], z], [...P[2], z]); tri([...P[0], z], [...P[2], z], [...P[3], z]); }
+  const el = { type: 'stl', id: 'B', name: 'B', x: 40, y: 2, z: 75, angle: 30, mesh: meshEncode(T, 'block') }, a = Math.PI / 6, c = Math.cos(a), s = Math.sin(a);
+  // by hand: the line y = u through the block's slabs |along| <= 15, |across| <= 10 in its own frame
+  const slab = u => { const f = (o, d, h) => [(-h - o) / d, (h - o) / d].sort((p, q) => p - q), A = f(-40 * c + (u - 2) * s, c, 15), B = f(40 * s + (u - 2) * c, -s, 10), i = Math.max(A[0], B[0]), o = Math.min(A[1], B[1]); return i < o ? [i, o] : null; };
+  const runs = meshAcross(el, [0, 0, 75], [1, 0, 0], [0, 1, 0], 40);
+  assert.equal(runs.length, 1);
+  for (const [u, i, o] of runs[0]) { const w = slab(u); assert.ok(w && Math.abs(i - w[0]) < 0.01 && Math.abs(o - w[1]) < 0.01, u + ': ' + [i, o] + ' for ' + w); }
+  const half = 15 * s + 10 * c;
+  assert.ok(Math.abs(runs[0][0][0] - (2 - half)) < 0.05 && Math.abs(runs[0].at(-1)[0] - (2 + half)) < 0.05, 'to its corners');
+  assert.deepEqual(meshAcross(el, [0, 0, 75], [1, 0, 0], [0, 1, 0], 40, 80), [], 'a body behind where the light set out is not met');
+  assert.deepEqual(meshAcross(el, [0, 0, 81], [1, 0, 0], [0, 1, 0], 40), [], 'nor one that lies under the beam');
+});

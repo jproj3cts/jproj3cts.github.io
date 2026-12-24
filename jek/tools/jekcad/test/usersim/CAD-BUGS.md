@@ -605,3 +605,7 @@ CB-166 REPRODUCED, all parts.
   e) Panel off, F, panel on: the sheet's right side is out of sight (boot.js:88 never calls fitSheet, ui/drawing.js:128). Fix: fit again if it was fitted.
   [MARK: a, b, c: layout of drawings saved with "To fit"; d: default controls]
 ```
+
+Fixed on 24 Dec 2026, sketches, merged from qa-fix-sketch3 with tests: CB-119, 134, 135 (new work; a saved edge come loose is warned of), 138 (Finish),
+141, 142 (in sketches; panels and Variables still take 12,500), 146 (a click with nothing typed places the box), 159 a and c, 160, 161, 162, 164, 168, 171.
+Dragging in 240 shapes: longest freeze 965 ms, now none; 120 shapes 180 ms, now none. The regions found are the same as before in 400 random sketches.

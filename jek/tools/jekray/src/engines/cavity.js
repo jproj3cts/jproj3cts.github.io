@@ -1218,6 +1218,7 @@ export function gaussFromFan(el) {
   const wsrc = el.width / 2 / fm;
   const half = el.divergence * deg / 2;
   if (wsrc <= 0) {                       // a point source: the divergence alone fixes the waist
+    if (half === 0) return;              // (with none yet, nothing does: the waist it had is kept)
     const th = Math.max(1e-9, Math.abs(Math.tan(half)));
     el.w0 = fm * lam / (Math.PI * th);
     el.z0 = 0;

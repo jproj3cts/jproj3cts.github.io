@@ -105,7 +105,16 @@ export function darkLine(el) {
   if (el.type !== 'screen' && el.type !== 'detector' && el.type !== 'ccd') return el.type === 'fibre' ? lightEnds(el.bench, el) : '';
   const m = missedSide(el);
   if (m) return m === 'back' ? (el.type === 'screen' && el.absorb ? 'Light reaches its back, which stops it' : 'The light meets its back') + ': right-click it \u203a Turn round' : 'The light meets it edge-on: turn it to face the light';
-  return underFloor(el) ? 'Its light is below the power floor' : lightEnds(el.bench, el);
+  return underFloor(el) ? 'Its light is below the power floor' : noRayThrough(el.bench) || lightEnds(el.bench, el);
+}
+/* in Rays, every ray of a tab stopped at one stop that has an opening (a double slit far narrower than the gaps between
+   the rays): none met it, though light would go through. Said so, with what shows it; '' otherwise */
+function noRayThrough(bench) {
+  const t = lastTrace && lastTrace.tally && lastTrace.tally[bench], ends = t && t.ends && Object.entries(t.ends).filter(([, mw]) => mw > 0);
+  if (lightMode() !== 'rays' || !ends || ends.length !== 1 || t.gone > 0) return '';
+  const S = getEl(ends[0][0]);
+  if (!S || S.type !== 'stop' || S.shape === 'knife' || S.shape === 'disc' || !(S.aperture > 0)) return '';
+  return 'No ray meets an opening of ' + S.name + ': choose Gaussian beams or Diffracted field, or give the source more rays';
 }
 /* a lens or a mirror that less than a hundredth of a beam lands on: the trace neither splits the beam there nor cuts it, but
    sends it on through the part, or off it, whole (trace.js), its field cut to the part; '' for any other */

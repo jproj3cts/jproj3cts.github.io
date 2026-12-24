@@ -201,7 +201,7 @@ function sourcePanel(el) {
     ...wlRows(el),
     { name: 'Colour from its wavelength', tick: () => !!el.colourAuto, set: on => { el.colourAuto = on; if (on) el.colour = wavelengthColour(el.wavelength); } },
     el.colourAuto ? null : { name: 'Colour', cell: col }]));
-  panel.append(h('p', null, 'Each extra wavelength fires the same fan of rays, so chromatic focal shift and lateral colour show up directly. Set width to 0 for a point source, or divergence to 0 for a collimated beam.'));
+  panel.append(h('p', null, 'Each extra wavelength fires the same fan of rays, so chromatic focal shift and lateral colour show up directly. Set width to 0 and give a divergence for a point source, or divergence to 0 for a collimated beam.'));
 
   // the ray fan (always traced; the bench's Light turns the rays off for every source)
   panel.append(h('h3', null, 'Rays'));
@@ -209,6 +209,7 @@ function sourcePanel(el) {
     panel.append(propTable(el, [
       { name: 'Beam width', path: 'width', unit: 'mm' },
       { name: 'Divergence', path: 'divergence', unit: '°', dflt: 0, title: 'Its full angle of spread: 0 collimated, negative converging' },
+      { name: 'Point source', read: () => (el.width > 0 || el.divergence ? null : 'needs a divergence'), title: 'With no width, the divergence alone sets the beam' },
       raysRow(el, 'Rays'),
       // how wide the source looks (the sun, half a degree): rays across that angle from each point of the beam
       { name: 'Angular size', path: 'angularSize', unit: '°', dflt: 0, opts: { placeholder: 'a point', blank: 0 } },

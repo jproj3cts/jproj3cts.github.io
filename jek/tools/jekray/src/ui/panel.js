@@ -445,14 +445,29 @@ export function propTable(el, rows) {
     T.append(row);
     if (P.box) T.append(h('div', { class: 'rt-pt-box' }, P.box));
   }
-  // from row to row
-  T.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    if (!e.target.matches || !e.target.matches('.rt-pt-row > input')) return;
-    const all = [...T.querySelectorAll('.rt-pt-row > input')], to = all[all.indexOf(e.target) + (e.key === 'ArrowUp' ? -1 : 1)];
-    if (to) { e.preventDefault(); to.focus(); to.select(); }
-  });
   return T;
+}
+/* From box to box down a panel, whichever of its tables they are in: Enter on through every number and word, a table of
+   numbers' cells among them, the up and down arrows from row to row. What was typed is taken first, which may make the
+   panel afresh (a focal length does): the next box is then found again, by its setting and its place. */
+const STEP_BOXES = 'input[type="text"]:not(:disabled)', stepsHeld = new WeakSet();
+function panelSteps(box) {
+  if (stepsHeld.has(box)) return;
+  stepsHeld.add(box);
+  const boxes = row => [...box.querySelectorAll(row ? '.rt-pt-row > ' + STEP_BOXES : STEP_BOXES)].filter(i => i.offsetParent && !i.readOnly);
+  const named = i => i.dataset.path || i.getAttribute('aria-label') || (i.labels && i.labels[0] ? i.labels[0].textContent : '');
+  box.addEventListener('keydown', e => {
+    const row = e.key !== 'Enter', from = e.target;
+    if (row && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!from.matches || !from.matches(row ? '.rt-pt-row > input' : 'input[inputmode="decimal"], .rt-pt-row > input') || from.closest('.rt-readout')) return;
+    const all = boxes(row), k = all.indexOf(from) + (e.key === 'ArrowUp' ? -1 : 1), to = all[k];
+    if (k < 0 || !to) return;
+    e.preventDefault();
+    const name = named(to);
+    from.blur();
+    const now = to.isConnected ? null : boxes(row), next = !now ? to : now.filter(i => named(i) === name).sort((a, b) => Math.abs(now.indexOf(a) - k) - Math.abs(now.indexOf(b) - k))[0] || now[k];
+    if (next) { next.focus(); next.select(); }
+  });
 }
 /* Which parts' panels are tables: every free-space part (and an imported body), every fibre component, every circuit
    block and every part of a photonic chip. */
@@ -724,9 +739,11 @@ export let panelClosed = !TEST_MODE && typeof matchMedia === 'function' && match
 let sheetTall = false, sheetFor = null;
 let mainFor = '';                          // what the main panel was last drawn for (pickKey)
 export const phoneSheet = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse)').matches;
+/* a window with room for one panel beside the bench, 330 px, and not for two: the selection's takes the Bench panel's place */
+const oneColumn = () => typeof innerWidth === 'number' && innerWidth < 900;
 /* something just selected on a phone: if the sheet would cover it, the view moves it up into the bench left showing */
 function sheetReveal(el) {
-  if (!el || !phoneSheet() || el.x === undefined) return;
+  if (!el || !phoneSheet() || el.x === undefined || document.getElementById('coach')) return;      // (a tour keeps its own parts clear of the sheet and its card, tourCardPlace)
   const top = H * (sheetTall ? 0.08 : 0.5), y = sy(el.y);
   if (y > top - 24) V().cy -= (y - top * 0.5) / V().scale;      // (the bench's y is up the screen)
 }
@@ -748,6 +765,10 @@ export function panelsToggle() {
   }
   renderPanel(); requestRender();
 }
+/* a right click's menu is open: a part it picked has its panel come out once the menu is gone, so that nothing on the
+   bench moves under it */
+let menuHolds = false;
+export function panelWaits(on) { const was = menuHolds; menuHolds = on; if (was && !on) { renderPanel(); requestRender(); } }
 export function renderPanel() {
   pins = pins.filter(pinOk);
   for (const [id, box] of pinBoxes) if (!pins.includes(id)) { box.remove(); pinBoxes.delete(id); }
@@ -764,8 +785,9 @@ export function renderPanel() {
   if (phone && picked) panelClosed = true;
   if (hidBy && picked && pickKey() !== hidBy.pick) hidBy = null;
   const benchPinned = pins.includes(BENCH_PIN);
-  const benchShows = !hidBy && !phone && !panelClosed && !benchPinned;
-  const mainShows = !hidBy && (picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned);
+  const benchShows = !hidBy && !phone && !panelClosed && !benchPinned && !(picked && oneColumn() && !menuHolds);
+  const waits = menuHolds && picked && !phone && mainPanel.style.display === 'none';
+  const mainShows = !hidBy && !waits && (picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned);
   const opens = mainShows && mainPanel.style.display === 'none';
   benchBox.style.display = benchShows ? '' : 'none';
   mainPanel.style.display = mainShows ? '' : 'none';
@@ -782,7 +804,7 @@ export function renderPanel() {
   mainPanel.classList.toggle('rt-tall', sheetTall);
   // newly selected on a phone: kept clear of the sheet
   if (sel && sel.id !== sheetFor && mainShows) { sheetReveal(sel); if (opens && !phone) showBesidePanel(selection().length ? selection().map(e => e.id) : [sel.id]); requestRender(); }
-  sheetFor = sel ? sel.id : null;
+  if (!waits) sheetFor = sel ? sel.id : null;
   let after = mainPanel;
   for (const id of pins) {
     let box = pinBoxes.get(id);
@@ -815,7 +837,10 @@ export function sideTab() {
     const shown = mainPanel.style.display !== 'none' && !(selected() || selFibre());
     selectOne(null); setSelFibreId(null);
     panelClosed = shown;
-  } else panelClosed = benchBox.style.display !== 'none';
+  } else {
+    panelClosed = benchBox.style.display !== 'none';
+    if (!panelClosed && oneColumn()) { selectOne(null); setSelFibreId(null); }
+  }
   renderPanel();
 }
 /* Put a panel back where it was scrolled to. Its content is rebuilt short and grows as
@@ -843,6 +868,7 @@ export function holdScroll(box, want) {
   requestAnimationFrame(step);
 }
 function renderInto(box, el) {
+  panelSteps(box);
   const saved = panel;
   panel = box;
   refs = [];

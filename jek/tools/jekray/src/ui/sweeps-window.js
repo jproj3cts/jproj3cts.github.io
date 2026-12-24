@@ -275,6 +275,8 @@ function fillPlay() {
         pbar.hidden = !r; pbar.classList.toggle('rt-busy', r); pfill.style.width = (100 * f).toFixed(1) + '%'; pbar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
       };
       bindSync(tr, tr._sync);
+      // (where the dock is narrow a row is two lines, each box named beside it: style.css)
+      ['', '', 'From', 'To', 'Steps', '', 'Hz', 'Phase'].forEach((t, i) => { if (t) tr.children[i].dataset.name = t; });
       rows.push(tr, sub);
     }
     box.replaceChildren(h('table', { class: 'rt-swtable' },

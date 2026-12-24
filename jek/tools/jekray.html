@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-rt-theme="dark">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -10,6 +10,8 @@
 <title>JEKray</title>
 <!-- one address: www.jeksys.net to the same page on jeksys.net, the one the account service accepts -->
 <script>if (location.hostname === 'www.jeksys.net') location.replace('https://jeksys.net' + location.pathname + location.search + location.hash);</script>
+<!-- the theme before anything is painted (render.js sets it again as the app starts; its test mode starts in the light one) -->
+<script id="jekTheme">try { var t = localStorage.getItem('jekray-theme') || (/(^|[#?&])test\b/.test(location.hash + location.search) ? 'light' : 'dark'); if (t === 'light' || (t === 'system' && !matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.rtTheme = 'light'; } catch (e) {}</script>
 <!-- the usage counts' one early part (io/usage.js has the rest, and says what is sent): a visit that ends before the
      bench is drawn, which the app's own code, further down this large page, may not have loaded yet to count. Sent
      as the app's other counts are, and not when they would not be (test mode, an embed, Do Not Track or Global
@@ -1613,11 +1615,12 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 
   .rt-ccacts { flex-wrap: wrap; }
 
-  .rt-welcome.rt-coach { top: calc(var(--rt-top) + 0.6rem); bottom: auto; width: min(24rem, calc(100% - 1.6rem)); }
+  .rt-welcome.rt-coach { top: calc(var(--rt-top) + 0.6rem); bottom: auto; width: min(24rem, calc(100% - 1.6rem)); user-select: none; -webkit-user-select: none; }
   /* (moved from the top left where it would cover a part of the tour's bench: ui/tours.js tourCardPlace) */
   .rt-welcome.rt-coach-tr, .rt-welcome.rt-coach-br { left: auto; right: 0.8rem; }
   .rt-welcome.rt-coach-bl, .rt-welcome.rt-coach-br { top: auto; bottom: 2.8rem; }
   .rt-welcome.rt-coach-wide { top: auto; bottom: 2.8rem; right: 0.8rem; width: auto; max-width: 52rem; }
+  .rt-welcome.rt-coach-side { position: fixed; top: auto; left: 0.5rem; bottom: 0.5rem; width: calc(330px - 1rem); max-width: none; max-height: 75vh; }      /* over the foot of the Bench panel, 330 px (ui/panel.js) */
   .rt-coach p { margin: 0 0 0.65rem; font-size: 0.875rem; line-height: 1.5; color: var(--jek-ink); }
   .rt-coachhead { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; padding-right: 1.8rem; }
   @media (pointer: coarse) { .rt-coachhead { padding-right: 2.6rem; } }
@@ -1860,7 +1863,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-rgroup:hover, .rt-rgroup.on, .rt-rgroup:focus-visible { outline: none; border-color: var(--rt-over-mute); }
   .rt-rgroup.free.on { border-color: var(--jek-orange); } .rt-rgroup.fibre.on { border-color: var(--jek-red); }
   .rt-rgroup.pic.on { border-color: #3a9d5d; } .rt-rgroup.elec.on { border-color: #c08a12; } .rt-rgroup.rf.on { border-color: var(--jek-amber); }
-  .rt-flyout { position: absolute; left: 0; z-index: 6; width: min(19rem, calc(100% - 1rem)); max-height: calc(100% - var(--rt-top) - 1rem); overflow-y: auto; box-sizing: border-box; padding: 0 0.55rem 0.55rem;
+  /* (over the note and the tour's card, z 7, which name the parts in it) */
+  .rt-flyout { position: absolute; left: 0; z-index: 8; width: min(19rem, calc(100% - 1rem)); max-height: calc(100% - var(--rt-top) - 1rem); overflow-y: auto; box-sizing: border-box; padding: 0 0.55rem 0.55rem;
     background: var(--jek-panel); border: 1px solid var(--jek-line-2); border-radius: 2px; box-shadow: 0 10px 28px rgba(0,0,0,0.3); }
   .rt-flyout[hidden] { display: none; }
   .rt-stage.rail { --rt-top: 42px; }
@@ -2307,6 +2311,13 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-stagecol { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .rt-stagecol > .rt-stage { flex: 1 1 auto; min-height: 0; }
   .rt-app .rt-stagecol > .rt-stage { flex: 1 1 0; }
+  /* a narrow window with its panels still beside the bench: the page the window's height, each panel scrolling in it, as
+     on a wide one (shared/base.css sets the columns out down the page there, the bench as tall as the panel's words) */
+  @media (min-width: 761px) and (max-width: 960px) {
+    html.rt-noscroll, html.rt-noscroll body { overflow: hidden; height: 100%; }
+    .rt-app .rt-wrap { height: 100vh; height: 100dvh; min-height: 0; }
+    .rt-app .rt-grid { grid-template-rows: minmax(0, 1fr); }
+  }
   .rt-dock { position: relative; flex: 0 0 var(--dock-h, 300px); display: flex; flex-direction: column; min-height: 0;
     background: var(--jek-panel); border-top: 1px solid var(--jek-line-2); box-shadow: 0 -2px 8px rgba(0,0,0,0.08); }
   .rt-dock[hidden] { display: none; }
@@ -2370,25 +2381,29 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
      pointed at, a line under each row */
   .rt-dock .rt-rows { gap: 0; margin-bottom: 0.2rem; }
   .rt-dock .rt-rows > .rt-f { display: grid; grid-template-columns: 8rem minmax(0, 1fr); align-items: center; column-gap: 0.6rem; margin: 0; min-height: 1.7rem; border-bottom: 1px solid var(--jek-line); }
-  #sweepsDock .rt-rows > .rt-f > label { grid-column: 1; grid-row: 1; margin: 0; font-size: 0.875rem; font-weight: 400; color: var(--jek-ink-soft); line-height: 1.2; padding: 0.15rem 0; }
+  #sweepsDock .rt-rows > .rt-f > label, #sweepsDock .rt-rows > .rt-f > .rt-fname { grid-column: 1; grid-row: 1; margin: 0; font-size: 0.875rem; font-weight: 400; color: var(--jek-ink-soft); line-height: 1.2; padding: 0.15rem 0; }
   #sweepsDock .rt-rows > .rt-f > :nth-child(2) { grid-column: 2 / 3; grid-row: 1; width: 100%; min-width: 0; box-sizing: border-box; }
   #sweepsDock .rt-rows > .rt-f > select, #sweepsDock .rt-rows > .rt-f > input { height: 1.5rem; padding: 0 0.3rem; text-align: right; text-align-last: right; background: transparent; border: 1px solid transparent; border-radius: 2px;
     color: var(--jek-ink); font-size: 0.875rem; font-weight: 600; box-shadow: none; }
   #sweepsDock .rt-rows > .rt-f > select { font-family: var(--jek-sans); cursor: pointer; }
   #sweepsDock .rt-rows > .rt-f > input { font-family: var(--jek-mono); }
+  #sweepsDock .rt-rows > .rt-f > output { text-align: right; font: 600 0.8125rem var(--jek-sans); font-variant-numeric: tabular-nums; color: var(--jek-ink-soft); padding: 0 0.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sweepsDock .rt-rows > .rt-f[hidden] { display: none; }
   #sweepsDock .rt-rows > .rt-f > select:hover, #sweepsDock .rt-rows > .rt-f > input:hover { border-color: var(--jek-line-2); }
   #sweepsDock .rt-rows > .rt-f > select:focus, #sweepsDock .rt-rows > .rt-f > input:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; }
   #sweepsDock .rt-rows > .rt-f > input:focus { text-align: left; }
   /* the Scan tab, whole at a laptop's height: its names no wider than their words, a choice too long for one line on two
      (ui/tours.js fitWords), its plot's PNG and CSV on the line of the reading under the pointer */
   .rt-dock-two[data-swpane="scan"]:not([hidden]) { grid-template-columns: minmax(280px, 1fr) minmax(0, 1.2fr); }
-  .rt-dock [data-swpane="scan"] .rt-rows > .rt-f { grid-template-columns: 5.9rem minmax(0, 1fr); column-gap: 0.5rem; }
+  .rt-dock [data-swpane="scan"] .rt-rows > .rt-f { grid-template-columns: 5.9rem minmax(0, 1fr); column-gap: 0.5rem; min-height: 1.35rem; }
+  #sweepsDock [data-swpane="scan"] .rt-rows > .rt-f > :is(select:not(.rt-two), input) { height: 1.35rem; }
+  #sweepsDock [data-swpane="scan"] .rt-rows > .rt-f > :is(label, .rt-fname) { padding: 0; }
   #sweepsDock .rt-rows > .rt-f > select.rt-two { height: 2.4rem; line-height: 1.15; white-space: normal; }
   [data-swpane="scan"] .rt-lread { line-height: 1.75rem; height: 1.75rem; margin: 0; padding-right: 6.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   [data-swpane="scan"] .rt-lread + .rt-saverow { margin: -1.75rem 0 0; min-height: 1.75rem; align-self: flex-end; }
   #scanPlot[style*="display: block"] ~ .rt-scan-what { display: none; }          /* (what the tab does, said where its plot will be) */
   [data-swpane="scan"] > div > .rt-actions { flex-wrap: wrap; gap: 0.3rem 0.4rem; }
-  [data-swpane="scan"] > div > .rt-actions .rt-btn { padding: 0.25rem 0.7rem; max-width: 100%; box-sizing: border-box; }
+  [data-swpane="scan"] > div > .rt-actions .rt-btn { padding: 0.15rem 0.7rem; max-width: 100%; box-sizing: border-box; }
   /* a study's plot fills the height its column has (redrawn as it changes: plotSize in ui/optimise.js) */
   .rt-dock-two > div:last-child { display: flex; flex-direction: column; }
   .rt-dock-two > div:last-child > * { flex: none; }
@@ -2426,10 +2441,10 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   #swPlayList { container-type: inline-size; }
   @container (max-width: 52rem) {
     .rt-swtable th { padding: 0.1rem 0.2rem 0.25rem; }
-    .rt-swtable td.rt-swslider { min-width: 3rem; }
-    .rt-swtable td.rt-swname { width: 100%; min-width: 7.5rem; white-space: normal; line-height: 1.2; }        /* on two lines, not cut */
+    .rt-swtable td.rt-swslider { min-width: 2.8rem; }
+    .rt-swtable td.rt-swname { width: 100%; min-width: 7rem; white-space: normal; line-height: 1.2; }        /* on two lines, not cut */
     .rt-swtable td input[type=text]:not(:placeholder-shown) { min-width: 2.2rem; }
-    .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: calc(8ch + 0.3rem + 2px); padding: 0 0.15rem; }
+    .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: calc(10ch + 0.3rem + 2px); padding: 0 0.15rem; }
     .rt-swtable td:nth-child(7) input[type=text] { width: calc(5ch + 0.3rem + 2px); padding: 0 0.15rem; }        /* Hz: 0.125 */
   }
   /* a window of 1280 or 1366 px with a panel open on each side */
@@ -2442,6 +2457,23 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
     .rt-swtable td input[type=text], .rt-swtable td select { font-size: 0.8125rem; }
     #swPlayList td select { min-width: 4.6rem; padding: 0; }
     .rt-swtable .rt-swicon { width: 1.3rem; margin-left: 0; }
+  }
+  /* narrower, a laptop with both panels open: a sweep on two lines, its name, place and buttons over its numbers, each
+     named beside its box (three lines where even those have no room) */
+  @container (max-width: 38rem) {
+    .rt-swtable, .rt-swtable tbody { display: block; }
+    .rt-swtable tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; padding: 0.15rem 0; border-bottom: 1px solid var(--jek-line); }
+    .rt-swtable tr:first-child { display: none; }
+    .rt-swtable tr td { flex: none; display: flex; align-items: center; gap: 0.25rem; height: auto; min-height: 1.6rem; padding: 0; border: 0; order: 2; }
+    .rt-swtable td[data-name]::before { content: attr(data-name); font-size: 0.75rem; color: var(--jek-ink-soft); }
+    .rt-swtable td:nth-child(1), .rt-swtable td.rt-swname, .rt-swtable td.rt-swslider, .rt-swtable td.rt-swacts { order: 1; }
+    .rt-swtable td.rt-swname { display: block; flex: 1 1 0; min-width: calc(100% - 11.5rem); width: auto; max-width: none; }
+    .rt-swtable td.rt-swname b { display: inline; margin-right: 0.35rem; }
+    .rt-swtable td.rt-swslider { display: block; width: 4.5rem; }
+    .rt-swtable td.rt-swacts { width: auto; position: static; }
+    .rt-swtable td:nth-child(5) input[type=text], .rt-swtable td:nth-child(8) input[type=text] { width: calc(4ch + 0.3rem + 2px); min-width: 0; padding: 0 0.15rem; }
+    .rt-swtable tr.rt-swsub td { flex: 1 1 100%; }
+    .rt-swtable tr.rt-swsub td:first-child { display: none; }
   }
   .rt-swtable .rt-swicon:hover { border-color: var(--jek-line-2); color: var(--jek-ink); }
   .rt-swtable tr.rt-swfocus > td { background: var(--rt-chip); }
@@ -2785,6 +2817,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
               <div>
                 <div class="rt-rows">
                   <div class="rt-f"><label for="scanVar">Setting</label><select id="scanVar"></select></div>
+                  <div class="rt-f" title="Set on the Play tab"><span class="rt-fname">From and To</span><output id="scanRange" for="scanVar"></output></div>
                   <div class="rt-f"><label for="scanTarget">Measured on</label><select id="scanTarget"></select></div>
                   <div class="rt-f"><label for="scanFam">Measured with</label><select id="scanFam"></select></div>
                   <div class="rt-f"><label for="scanMetric">Metric</label><select id="scanMetric"></select></div>
@@ -14480,7 +14513,7 @@ const MASK = {
 /* Stop: An aperture: iris, slit, double slit, slit comb, knife edge or beam block. */
 const STOP = {
   type: 'stop', label: 'Stop',
-  picker: [{ key: 'stop', short: 'Stop (iris, slit, block)', long: 'Stop: an iris, a slit, a knife edge or a beam block' }],
+  picker: [{ key: 'stop', short: 'Stop (iris, slits, block)', long: 'Stop: an iris, a slit, a double slit, a comb of slits, a knife edge or a beam block' }],
   keys: ['stop'],
   make: (x, y) => ({ type: 'stop', name: nextName('Stop'), x, y, angle: 0, aperture: 5, outer: 25.4 }),
   norm(e, base) {
@@ -32886,7 +32919,7 @@ const choice = (...v) => v;
 /* an oscilloscope's measurements: a quantity of one channel (its key ends in the channel's number), or between the two */
 const SCOPE_MEAS = [['freq', 'Frequency'], ['per', 'Period'], ['vpp', 'Peak to peak'], ['max', 'Maximum'], ['min', 'Minimum'], ['mean', 'Mean'],
   ['rms', 'RMS'], ['rise', 'Rise time'], ['fall', 'Fall time'], ['duty', 'Duty cycle']];
-const SCOPE_MEAS_CHOICES = [['off', 'Off'], ...SCOPE_MEAS.flatMap(([k, t]) => [1, 2].map(i => [k + i, t + ', Ch' + i])), ['phase', 'Phase, Ch1 to Ch2'], ['delay', 'Delay, Ch1 to Ch2']];
+const SCOPE_MEAS_CHOICES = [['off', 'Off'], ...SCOPE_MEAS.flatMap(([k, t]) => [1, 2].map(i => [k + i, t + ', Ch' + i])), ['phase', 'Phase, Ch2 behind Ch1'], ['delay', 'Delay, Ch2 behind Ch1']];
 const ONOFF = choice(['on', 'On'], ['off', 'Off']), COUPLING = choice(['dc', 'DC'], ['ac', 'AC'], ['gnd', 'GND']);
 // each part: its label and tag, its inputs and outputs (names), its settings [key, label, default, choices]
 const ELEC_KINDS = {
@@ -41926,11 +41959,14 @@ const INST = (() => {
     // two channels in one unit, both on auto, on comparable scales (two lock-in outputs, say): one scale for both, so each sits
     // at its own height rather than both filling the screen; a channel whose swing would shrink to a sliver keeps its own
     const autoCh = i => !(st.ch && st.ch[i] && st.ch[i].vdiv > 0);
-    let shared = false;
+    let shared = false, own = false;
     if (tr[0] && tr[1] && tr[0].unit === tr[1].unit && autoCh(0) && autoCh(1)) {
       const lo = Math.min(rg[0][0], rg[1][0]), hi = Math.max(rg[0][1], rg[1][1]);
       // each either flat at this scale (its swing under a percent of its level) or still filling a third of the screen
-      if (rg.every(r => r.swing <= 0.01 * Math.abs(r.mid) || r.swing >= (hi - lo) / 3)) { const m = 0.08 * (hi - lo); rg[0] = rg[1] = [lo - m, hi + m]; shared = true; }
+      // (st.share: which it was as a sweep began to play, kept while it plays, so that the axes do not come and go)
+      own = true;
+      if (st.share != null ? st.share : rg.every(r => r.swing <= 0.01 * Math.abs(r.mid) || r.swing >= (hi - lo) / 3)) { const m = 0.08 * (hi - lo); rg[0] = rg[1] = [lo - m, hi + m]; shared = true; own = false; }
+      cv._share = shared;
     }
     tr.forEach((T, i) => { if (T) T.range = rg[i]; });
     // a small swing on a large level, auto-scaled, is read as an offset and the swing about it
@@ -41950,7 +41986,7 @@ const INST = (() => {
         const v = i * step;
         side.push([o + v, i === 0 ? fmtSig(o, u) : (o && v > 0 ? '+' : v < 0 ? '\u2212' : '') + fmtSig(Math.abs(v), u)]);
       }
-      sideTitle = 'ch' + (other + 1) + ' ' + (set ? fmtSig(st.ch[other].vdiv, u) + '/div' : u);
+      sideTitle = 'ch' + (other + 1) + (own ? ' on its own scale, ' : ' ') + (set ? fmtSig(st.ch[other].vdiv, u) + '/div' : u);
       c.font = axisFont(); right = Math.ceil(Math.max(...side.map(q => c.measureText(q[1]).width), 0)) + 9;
     }
     const A = plotArea(c, w, hgt, [lo, hi], sy, { right });
@@ -42545,12 +42581,13 @@ function scopeMeasRows(el, ch) {
   const said = R => !R ? '\u2014' : R.unit === 'Hz' ? fmtHz(R.v) : R.unit === 's' ? (R.v < 0 ? '\u2212' : '') + fmtTime(Math.abs(R.v)) : R.unit === '%' ? R.v.toFixed(1) + '%' : R.unit === '\u00b0' ? R.v.toFixed(1) + '\u00b0' : ELEC.fmtSig(R.v, R.unit);
   return (set.length ? set : el.meas === 'on' ? ['freq1', 'vpp1', 'freq2', 'vpp2'].filter(m => ch[+m.slice(-1) - 1]) : []).map(m => {
     const two = m === 'phase' || m === 'delay', i = two ? 0 : +m.slice(-1) - 1, kind = two ? m : m.slice(0, -1);
-    return [two ? (kind === 'phase' ? 'Phase, Ch1 to Ch2' : 'Delay, Ch1 to Ch2') : (SCOPE_MEAS.find(q => q[0] === kind) || [0, kind])[1] + ', Ch' + (i + 1), said(INST.measureOne(kind, ch[i], ch[1 - i]))];
+    return [two ? (kind === 'phase' ? 'Phase, Ch2 behind Ch1' : 'Delay, Ch2 behind Ch1') : (SCOPE_MEAS.find(q => q[0] === kind) || [0, kind])[1] + ', Ch' + (i + 1), said(INST.measureOne(kind, ch[i], ch[1 - i]))];
   });
 }
 function drawScope(cv, el) {
   const chans = scopeInputs(cv, el);
-  return INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }] }, el.name, () => drawScope(cv, el));
+  return INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }],
+    share: playing.size && cv._share !== undefined ? cv._share : null }, el.name, () => drawScope(cv, el));
 }
 function drawSpectrum(cv, el) {
   return INST.spectrum(cv, specSignal(el).S, { scale: el.scale, fmin: el.fmin, fmax: el.fmax, rbw: el.rbw, dbdiv: el.dbdiv, ref: el.ref }, el.name);
@@ -43161,7 +43198,7 @@ function sourcePanel(el) {
     ...wlRows(el),
     { name: 'Colour from its wavelength', tick: () => !!el.colourAuto, set: on => { el.colourAuto = on; if (on) el.colour = wavelengthColour(el.wavelength); } },
     el.colourAuto ? null : { name: 'Colour', cell: col }]));
-  panel.append(h('p', null, 'Each extra wavelength fires the same fan of rays, so chromatic focal shift and lateral colour show up directly. Set width to 0 for a point source, or divergence to 0 for a collimated beam.'));
+  panel.append(h('p', null, 'Each extra wavelength fires the same fan of rays, so chromatic focal shift and lateral colour show up directly. Set width to 0 and give a divergence for a point source, or divergence to 0 for a collimated beam.'));
 
   // the ray fan (always traced; the bench's Light turns the rays off for every source)
   panel.append(h('h3', null, 'Rays'));
@@ -43169,6 +43206,7 @@ function sourcePanel(el) {
     panel.append(propTable(el, [
       { name: 'Beam width', path: 'width', unit: 'mm' },
       { name: 'Divergence', path: 'divergence', unit: '°', dflt: 0, title: 'Its full angle of spread: 0 collimated, negative converging' },
+      { name: 'Point source', read: () => (el.width > 0 || el.divergence ? null : 'needs a divergence'), title: 'With no width, the divergence alone sets the beam' },
       raysRow(el, 'Rays'),
       // how wide the source looks (the sun, half a degree): rays across that angle from each point of the beam
       { name: 'Angular size', path: 'angularSize', unit: '°', dflt: 0, opts: { placeholder: 'a point', blank: 0 } },
@@ -45950,8 +45988,9 @@ const pctThrough = v => v > 0 && pctNone(v) ? 'under 1e-10%' : v.toPrecision(4) 
 const wavesTxt = v => (+v.toPrecision(4)) + ' waves';
 const plainTxt = v => String(+v.toPrecision(5));
 /* a power of v mW in mW, \u00b5W or nW, whichever keeps its figures short; [its unit, mW per one of it] for a power of that size */
-const mwUnit = v => { const a = Math.abs(v); return a >= 1 || !(a > 0) ? ['mW', 1] : a >= 1e-3 ? ['\u00b5W', 1e-3] : ['nW', 1e-6]; };
-const mwTxt = v => { const [u, k] = mwUnit(v); return plainTxt(v / k) + ' ' + u; };
+const mwUnit = v => { const a = +Math.abs(v).toPrecision(5); return a >= 1 || !(a > 0) ? ['mW', 1] : a >= 1e-3 ? ['\u00b5W', 1e-3] : ['nW', 1e-6]; };
+/* (top: the largest of the powers said together, all in its unit; under 1e-14 of it is the arithmetic's own rounding, 0) */
+const mwTxt = (v, top = v) => { const [u, k] = mwUnit(top); return plainTxt(Math.abs(v) < 1e-14 * Math.abs(top) ? 0 : v / k) + ' ' + u; };
 
 function refNm() {
   const s0 = project.elements.find(e => e.type === 'source');
@@ -46044,9 +46083,9 @@ const METRICS = [
     getEl: el => { const L = loopOf(el); return L && !L.old && !L.refused ? L.u : null; } },
   { key: 'serr', fam: 'servo', on: 'servo', label: 'Error, where the loop ends (V)', fmt: plainTxt, goals: ['match', 'min', 'max'], absolute: true,
     getEl: el => { const L = loopOf(el); return L && !L.old && !L.refused ? L.e : null; } },
-  { key: 'psca', fam: 'field', on: 'particle', label: 'Scattered power (nW)', fmt: v => mwTxt(v * 1e-6), per: 1e-6, goals: ['max', 'match', 'min'],
+  { key: 'psca', fam: 'field', on: 'particle', label: 'Scattered power (nW)', fmt: (v, top = v) => mwTxt(v * 1e-6, top * 1e-6), per: 1e-6, goals: ['max', 'match', 'min'],
     getEl: el => { const S = scatterStudied(el); return S ? S.Psca * 1e9 : null; } },
-  { key: 'pcol', fam: 'field', on: 'particle', label: 'Scattered power collected (nW)', fmt: v => mwTxt(v * 1e-6), per: 1e-6, goals: ['max', 'match', 'min'],
+  { key: 'pcol', fam: 'field', on: 'particle', label: 'Scattered power collected (nW)', fmt: (v, top = v) => mwTxt(v * 1e-6, top * 1e-6), per: 1e-6, goals: ['max', 'match', 'min'],
     getEl: el => { const S = scatterStudied(el); return S ? S.collect.P * 1e9 : null; } },
   { key: 'pcsca', fam: 'field', on: 'particle', label: 'Scattering cross-section (nm\u00b2)', fmt: plainTxt, goals: ['max', 'match', 'min'],
     getEl: el => { const S = scatterStudied(el); return S ? S.Csca * 1e18 : null; } },
@@ -46131,7 +46170,8 @@ function partHeadline(el) {
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
     const says = t('rms', r) + ' RMS' + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) : '');
     // (in the diffracted field these are the beams' figures, not the field's, which the Diffraction tab has: said first)
-    if (lightMode() !== 'field') return 'Spot ' + says;
+    // (rays' powers add as powers, where by two paths of one laser they would interfere)
+    if (lightMode() !== 'field') return 'Spot ' + says + (lightMode() === 'rays' && twoPaths(el) ? '. Its paths add as powers in Rays, without interference: choose Gaussian beams or Diffracted field for that' : '');
     const from = screenReadFrom(screenStats(el)).join(' and ');
     return from[0].toUpperCase() + from.slice(1) + ', not the field: spot ' + says + '. The field\u2019s figures: Diffraction tab'; }
   const whole = mostMisses(el);
@@ -46159,11 +46199,14 @@ function metricRaw(el, key) {
 }
 /* a measure's name for beside its reading, which has the unit where it is a power: "Scattered power", not "(nW)" */
 const metricBare = (key, name) => (metricByKey(key) || {}).per ? name.replace(/ \([mn]W\)$/, '') : name;
-function metricText(key, v) {
+/* (top: the largest of the readings said beside it, so that powers are all in one unit) */
+function metricText(key, v, top) {
   const m = metricByKey(key);
   if (v === null || v === undefined || !isFinite(v)) return 'n/a';
-  return m ? m.fmt(v) : plainTxt(v);
+  return !m ? plainTxt(v) : m.per && isFinite(top) ? m.fmt(v, top) : m.fmt(v);
 }
+/* readings said in one sentence, each as metricText has it, the powers in the unit of the largest */
+const metricTexts = (key, vs) => { const top = Math.max(...vs.filter(v => v !== null && isFinite(v)).map(Math.abs)); return vs.map(v => metricText(key, v, top)); };
 /* Everything becomes a minimisation: "match" uses the distance to the target and
    "largest" the negative, so one search routine serves them all. */
 function meritFor(el, key, goal, targetVal) {
@@ -46537,7 +46580,8 @@ function drawScan(cv, scan, key, best, opts = {}, hover = null) {
     if (px === null) { drawScan(cv, scan, key, best, opts); return ''; }
     const v = v0 + (px - A.l) / A.w * (v1 - v0), q = pts.reduce((a, b) => Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a);
     drawScan(cv, scan, key, best, opts, q);
-    return (opts.xShort || opts.x || 'value tried') + ' ' + scanValue(q.v, scan) + (opts.unit ? (opts.unit === '\u00b0' ? '' : ' ') + opts.unit : '') + ' \u00b7 ' + metricBare(key, opts.measure || (m ? m.label : '')) + ' ' + metricText(key, q.raw);
+    // (the figures first: a narrow line cuts the names at its end)
+    return metricText(key, q.raw, Math.max(Math.abs(y0), Math.abs(y1))) + ' at ' + (opts.xShort || opts.x || 'value tried') + ' ' + scanValue(q.v, scan) + (opts.unit ? (opts.unit === '\u00b0' ? '' : ' ') + opts.unit : '') + ' \u00b7 ' + metricBare(key, opts.measure || (m ? m.label : ''));
   };
 }
 
@@ -47901,14 +47945,29 @@ function propTable(el, rows) {
     T.append(row);
     if (P.box) T.append(h('div', { class: 'rt-pt-box' }, P.box));
   }
-  // from row to row
-  T.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    if (!e.target.matches || !e.target.matches('.rt-pt-row > input')) return;
-    const all = [...T.querySelectorAll('.rt-pt-row > input')], to = all[all.indexOf(e.target) + (e.key === 'ArrowUp' ? -1 : 1)];
-    if (to) { e.preventDefault(); to.focus(); to.select(); }
-  });
   return T;
+}
+/* From box to box down a panel, whichever of its tables they are in: Enter on through every number and word, a table of
+   numbers' cells among them, the up and down arrows from row to row. What was typed is taken first, which may make the
+   panel afresh (a focal length does): the next box is then found again, by its setting and its place. */
+const STEP_BOXES = 'input[type="text"]:not(:disabled)', stepsHeld = new WeakSet();
+function panelSteps(box) {
+  if (stepsHeld.has(box)) return;
+  stepsHeld.add(box);
+  const boxes = row => [...box.querySelectorAll(row ? '.rt-pt-row > ' + STEP_BOXES : STEP_BOXES)].filter(i => i.offsetParent && !i.readOnly);
+  const named = i => i.dataset.path || i.getAttribute('aria-label') || (i.labels && i.labels[0] ? i.labels[0].textContent : '');
+  box.addEventListener('keydown', e => {
+    const row = e.key !== 'Enter', from = e.target;
+    if (row && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!from.matches || !from.matches(row ? '.rt-pt-row > input' : 'input[inputmode="decimal"], .rt-pt-row > input') || from.closest('.rt-readout')) return;
+    const all = boxes(row), k = all.indexOf(from) + (e.key === 'ArrowUp' ? -1 : 1), to = all[k];
+    if (k < 0 || !to) return;
+    e.preventDefault();
+    const name = named(to);
+    from.blur();
+    const now = to.isConnected ? null : boxes(row), next = !now ? to : now.filter(i => named(i) === name).sort((a, b) => Math.abs(now.indexOf(a) - k) - Math.abs(now.indexOf(b) - k))[0] || now[k];
+    if (next) { next.focus(); next.select(); }
+  });
 }
 /* Which parts' panels are tables: every free-space part (and an imported body), every fibre component, every circuit
    block and every part of a photonic chip. */
@@ -48180,9 +48239,11 @@ let panelClosed = !TEST_MODE && typeof matchMedia === 'function' && matchMedia('
 let sheetTall = false, sheetFor = null;
 let mainFor = '';                          // what the main panel was last drawn for (pickKey)
 const phoneSheet = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse)').matches;
+/* a window with room for one panel beside the bench, 330 px, and not for two: the selection's takes the Bench panel's place */
+const oneColumn = () => typeof innerWidth === 'number' && innerWidth < 900;
 /* something just selected on a phone: if the sheet would cover it, the view moves it up into the bench left showing */
 function sheetReveal(el) {
-  if (!el || !phoneSheet() || el.x === undefined) return;
+  if (!el || !phoneSheet() || el.x === undefined || document.getElementById('coach')) return;      // (a tour keeps its own parts clear of the sheet and its card, tourCardPlace)
   const top = H * (sheetTall ? 0.08 : 0.5), y = sy(el.y);
   if (y > top - 24) V().cy -= (y - top * 0.5) / V().scale;      // (the bench's y is up the screen)
 }
@@ -48204,6 +48265,10 @@ function panelsToggle() {
   }
   renderPanel(); requestRender();
 }
+/* a right click's menu is open: a part it picked has its panel come out once the menu is gone, so that nothing on the
+   bench moves under it */
+let menuHolds = false;
+function panelWaits(on) { const was = menuHolds; menuHolds = on; if (was && !on) { renderPanel(); requestRender(); } }
 function renderPanel() {
   pins = pins.filter(pinOk);
   for (const [id, box] of pinBoxes) if (!pins.includes(id)) { box.remove(); pinBoxes.delete(id); }
@@ -48220,8 +48285,9 @@ function renderPanel() {
   if (phone && picked) panelClosed = true;
   if (hidBy && picked && pickKey() !== hidBy.pick) hidBy = null;
   const benchPinned = pins.includes(BENCH_PIN);
-  const benchShows = !hidBy && !phone && !panelClosed && !benchPinned;
-  const mainShows = !hidBy && (picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned);
+  const benchShows = !hidBy && !phone && !panelClosed && !benchPinned && !(picked && oneColumn() && !menuHolds);
+  const waits = menuHolds && picked && !phone && mainPanel.style.display === 'none';
+  const mainShows = !hidBy && !waits && (picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned);
   const opens = mainShows && mainPanel.style.display === 'none';
   benchBox.style.display = benchShows ? '' : 'none';
   mainPanel.style.display = mainShows ? '' : 'none';
@@ -48238,7 +48304,7 @@ function renderPanel() {
   mainPanel.classList.toggle('rt-tall', sheetTall);
   // newly selected on a phone: kept clear of the sheet
   if (sel && sel.id !== sheetFor && mainShows) { sheetReveal(sel); if (opens && !phone) showBesidePanel(selection().length ? selection().map(e => e.id) : [sel.id]); requestRender(); }
-  sheetFor = sel ? sel.id : null;
+  if (!waits) sheetFor = sel ? sel.id : null;
   let after = mainPanel;
   for (const id of pins) {
     let box = pinBoxes.get(id);
@@ -48271,7 +48337,10 @@ function sideTab() {
     const shown = mainPanel.style.display !== 'none' && !(selected() || selFibre());
     selectOne(null); setSelFibreId(null);
     panelClosed = shown;
-  } else panelClosed = benchBox.style.display !== 'none';
+  } else {
+    panelClosed = benchBox.style.display !== 'none';
+    if (!panelClosed && oneColumn()) { selectOne(null); setSelFibreId(null); }
+  }
   renderPanel();
 }
 /* Put a panel back where it was scrolled to. Its content is rebuilt short and grows as
@@ -48299,6 +48368,7 @@ function holdScroll(box, want) {
   requestAnimationFrame(step);
 }
 function renderInto(box, el) {
+  panelSteps(box);
   const saved = panel;
   panel = box;
   refs = [];
@@ -59241,6 +59311,7 @@ function gaussFromFan(el) {
   const wsrc = el.width / 2 / fm;
   const half = el.divergence * deg / 2;
   if (wsrc <= 0) {                       // a point source: the divergence alone fixes the waist
+    if (half === 0) return;              // (with none yet, nothing does: the waist it had is kept)
     const th = Math.max(1e-9, Math.abs(Math.tan(half)));
     el.w0 = fm * lam / (Math.PI * th);
     el.z0 = 0;
@@ -75939,7 +76010,16 @@ function darkLine(el) {
   if (el.type !== 'screen' && el.type !== 'detector' && el.type !== 'ccd') return el.type === 'fibre' ? lightEnds(el.bench, el) : '';
   const m = missedSide(el);
   if (m) return m === 'back' ? (el.type === 'screen' && el.absorb ? 'Light reaches its back, which stops it' : 'The light meets its back') + ': right-click it \u203a Turn round' : 'The light meets it edge-on: turn it to face the light';
-  return underFloor(el) ? 'Its light is below the power floor' : lightEnds(el.bench, el);
+  return underFloor(el) ? 'Its light is below the power floor' : noRayThrough(el.bench) || lightEnds(el.bench, el);
+}
+/* in Rays, every ray of a tab stopped at one stop that has an opening (a double slit far narrower than the gaps between
+   the rays): none met it, though light would go through. Said so, with what shows it; '' otherwise */
+function noRayThrough(bench) {
+  const t = lastTrace && lastTrace.tally && lastTrace.tally[bench], ends = t && t.ends && Object.entries(t.ends).filter(([, mw]) => mw > 0);
+  if (lightMode() !== 'rays' || !ends || ends.length !== 1 || t.gone > 0) return '';
+  const S = getEl(ends[0][0]);
+  if (!S || S.type !== 'stop' || S.shape === 'knife' || S.shape === 'disc' || !(S.aperture > 0)) return '';
+  return 'No ray meets an opening of ' + S.name + ': choose Gaussian beams or Diffracted field, or give the source more rays';
 }
 /* a lens or a mirror that less than a hundredth of a beam lands on: the trace neither splits the beam there nor cuts it, but
    sends it on through the part, or off it, whole (trace.js), its field cut to the part; '' for any other */
@@ -77331,7 +77411,7 @@ const pasteOnce = fn => {
 };
 
 /* ---------- The right-click menu ---------- */
-function hideCtxMenu() { const m = document.getElementById('ctxMenu'); if (m) m.hidden = true; }
+function hideCtxMenu() { const m = document.getElementById('ctxMenu'); if (m) m.hidden = true; panelWaits(false); }
 function showCtxMenu(x, y, items) {
   const m = document.getElementById('ctxMenu');
   m.replaceChildren(...items.map(it => it === '-' ? h('div', { class: 'sep' }) :
@@ -77355,7 +77435,7 @@ function benchMenu(X, Y, hit, at, in3d) {
         '-', { label: 'Add a note here', fn: () => noteAt(snapVal(at[0]), snapVal(at[1])) }, { label: 'Add an arrow here', fn: () => arrowAt(snapVal(at[0]), snapVal(at[1])) }])]);
     return;
   }
-  if (!(hit.id === selectedId || extraSel.has(hit.id))) { setSelection(groupOf(hit).sort((a, b) => (b === hit) - (a === hit))); }
+  if (!(hit.id === selectedId || extraSel.has(hit.id))) { panelWaits(true); setSelection(groupOf(hit).sort((a, b) => (b === hit) - (a === hit))); }
   const list = selection(), n = list.length, locked = list.every(x => x.locked), one = n === 1 ? list[0] : null;
   const grouped = n > 1 && list.every(x => x.group && x.group === list[0].group);
   showCtxMenu(X, Y, [
@@ -77621,18 +77701,21 @@ function stageClear() {
   return { mL, mR, mT, mB, vw: Math.max(80, W - mL - mR), vh: Math.max(80, H - mT - mB) };
 }
 /* a part just added that is far bigger than the view (an instrument at a lens's zoom): zoomed out to take it. The first
-   part on its tab is given room for the next beside it; with others there, the view moves no more than takes the part in */
-function viewTakes(el) {
+   part on its tab is given room for the next beside it; with others there, the view moves no more than takes the part in.
+   One dropped at a point of the page (at) stays under the pointer, the bench made smaller about it, but for what brings
+   its edges in */
+function viewTakes(el, at) {
   if (V3D.active()) return;
   const B = worldBox(el), { mL, mR, mT, mB, vw, vh } = stageClear(), s0 = V().scale;
   for (let i = 0; i < portsOf(el).length; i++) { const Q = portWorld(el, i); B.x0 = Math.min(B.x0, Q.x); B.x1 = Math.max(B.x1, Q.x); B.y0 = Math.min(B.y0, Q.y); B.y1 = Math.max(B.y1, Q.y); }
-  const w = B.x1 - B.x0, hh = B.y1 - B.y0, first = !project.elements.some(e => e !== el && onTab(e)), most = first ? 0.7 : 1;
+  const w = B.x1 - B.x0, hh = B.y1 - B.y0, first = !project.elements.some(e => e !== el && onTab(e)), most = first && !at ? 0.7 : 1;
   if (!(w * s0 > most * vw || hh * s0 > most * vh)) return;
-  const s = Math.max(0.05, Math.min(vw / w, vh / hh) * (first ? 0.35 : 0.95));
-  if (first) Object.assign(V(), { cx: (B.x0 + B.x1) / 2 - (mL - mR) / (2 * s), cy: (B.y0 + B.y1) / 2 + (mT - mB) / (2 * s), scale: s });
+  const s = Math.max(0.05, Math.min(vw / w, vh / hh) * (!first ? 0.95 : at ? 0.6 : 0.35));
+  if (first && !at) Object.assign(V(), { cx: (B.x0 + B.x1) / 2 - (mL - mR) / (2 * s), cy: (B.y0 + B.y1) / 2 + (mT - mB) / (2 * s), scale: s });
   else {
     // (the point in the middle of the view stays there, but for what brings the part's edges in)
     const fit = (c, lo, hi) => Math.min(Math.max(c, lo), Math.max(lo, hi));
+    if (at) { const r = canvas.getBoundingClientRect(); Object.assign(V(), { cx: el.x - (at[0] - r.left - W / 2) / s, cy: el.y + (at[1] - r.top - H / 2) / s }); }
     Object.assign(V(), { cx: fit(V().cx, B.x1 - (W / 2 - mR) / s, B.x0 + (W / 2 - mL) / s), cy: fit(V().cy, B.y1 - (H / 2 - mT) / s, B.y0 + (H / 2 - mB) / s), scale: s });
   }
   scheduleSave(); requestRender();
@@ -77789,7 +77872,7 @@ function wireActions() {
     const rect = canvas.getBoundingClientRect(), px = e.clientX - rect.left, py = e.clientY - rect.top, at = [wx(px), wy(py)];
     const hit = hitTest(px, py) || (labelAt(px, py) || {}).el || null, fh = hit || partsLocked() ? null : fibreAtPx(px, py);
     if (fh) {
-      setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender();
+      panelWaits(true); setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender();
       showCtxMenu(e.clientX, e.clientY, [
         { label: 'Straighten', off: !((fh.path && fh.path.length) || fh.ta != null || fh.tb != null), fn: () => { checkpoint(); fh.path = []; fh.ta = null; fh.tb = null; changed(true); } },
         { label: 'Delete fibre', key: 'Del', fn: () => removeFibre(fh) }]);
@@ -81776,7 +81859,7 @@ function addPart(key, at) {
   addElement(key); track('part', key);
   const el = selected();
   if (el && put) { Object.assign(V(), v0); [el.x, el.y, el.angle] = [put.x, put.y, put.angle]; sheetShows(el); changed(true); }
-  if (el) viewTakes(el);
+  if (el) viewTakes(el, put && at);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...recentParts().filter(k => k !== key)].slice(0, 8))); } catch (err) { /* not kept: fine */ }
   railRecent();
 }
@@ -87353,6 +87436,8 @@ function fillPlay() {
         pbar.hidden = !r; pbar.classList.toggle('rt-busy', r); pfill.style.width = (100 * f).toFixed(1) + '%'; pbar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
       };
       bindSync(tr, tr._sync);
+      // (where the dock is narrow a row is two lines, each box named beside it: style.css)
+      ['', '', 'From', 'To', 'Steps', '', 'Hz', 'Phase'].forEach((t, i) => { if (t) tr.children[i].dataset.name = t; });
       rows.push(tr, sub);
     }
     box.replaceChildren(h('table', { class: 'rt-swtable' },
@@ -87464,7 +87549,8 @@ const TOURS = {
     { text: 'Add a lens: click the highlighted button in the parts bar, then <b>Lens</b>.', target: 'lens', done: () => tourEls('lens').length, after: () => tourPlace('lens', -20, -35) },
     { text: 'Drag the lens up into the beam. The rays bend towards a focus about 50 mm past it.', done: () => tourEls('lens').some(tourLit) },
     { text: 'Add a <b>Screen</b>, from the highlighted button, and drag it past the lens into the rays.', target: 'screen', done: () => tourEls('screen').some(tourLit) },
-    { text: 'Click the screen. The panel on the right shows what arrives: the spot, its size, and the beam’s profile.', done: () => { const e = selected(); return e && e.type === 'screen'; } },
+    { text: 'Click the screen. Its panel shows what arrives: the spot, its size, and the beam’s profile.',
+      ready: 'The screen is selected, and its panel shows what arrives: the spot, its size, and the beam’s profile.', done: () => { const e = selected(); return e && e.type === 'screen'; } },
     { text: 'Drag the screen along the beam until the spot is smallest. The <b>RMS spot</b> in the panel falls as you reach the focus.', 
       // (as near as a drag gets, on the grid it snaps to: its nearest stop to the focus)
       done: () => tourEls('screen').some(e => { const d = tourOffFocus(e); return d !== null && d <= 0.51 * Math.max(1, project.snap || 0); }) },
@@ -87473,8 +87559,10 @@ const TOURS = {
     { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
     { text: 'Add a <b>Beam splitter</b>, from the highlighted button, and drag it into the beam. Half the light goes on, half is turned through 90°.', target: 'cube', done: () => tourEls('cube').some(tourLit), before: () => tourPlace('cube', -20, -35) },
     { text: 'Add a <b>Mirror</b>, from the highlighted button, and drag it into the straight-through beam. Then turn it to face the splitter: click it and set its <b>Angle</b> to 180 in the panel (the way it faces), or drag its round handle.', target: 'mirror', done: () => tourEls('mirror').some(tourRetro) },
-    { text: 'Add a second <b>Mirror</b> in the beam the splitter turned, and turn it to face the splitter too (Angle 90 or −90, whichever points back at it).', target: 'mirror', done: () => tourEls('mirror').filter(tourRetro).length >= 2 },
-    { text: 'Light from both arms now meets again at the splitter. Add a <b>Screen</b> on the splitter’s fourth side, the output port, and turn it to face the splitter (its Angle is the way it faces).', target: 'screen',
+    { text: 'Add a second <b>Mirror</b> in the beam the splitter turned (up the screen, as the splitter is added), and turn it to face the splitter too (Angle 90 or −90, whichever points back at it).', target: 'mirror', ahead: 40, 
+      // (each in light straight from the splitter: at the output port the second would send back only the first one's)
+      done: () => tourEls('mirror').filter(m => tourRetro(m) && tourMirrors(m).direct).length >= 2 },
+    { text: 'Light from both arms now meets again at the splitter. Add a <b>Screen</b> on the splitter’s fourth side, the output port, and turn it to face the splitter (its Angle is the way it faces).', target: 'screen', ahead: -40,
       // (both arms' light, and none that has not been to a mirror: not a screen standing in one arm, or before the splitter)
       done: () => tourEls('screen').some(e => { const L = tourMirrors(e); return L.from.size >= 2 && !L.direct; }) },
     { text: 'The light from the two mirrors interferes on the screen. Click the mirror in the straight-through beam and press the <b>\u223f</b> beside its <b>X</b> in the panel, to sweep it.', done: () => tourSwept().length > 0 },
@@ -87483,7 +87571,7 @@ const TOURS = {
     { text: 'That\u2019s a Michelson interferometer. Try it with another wavelength (click the source), or sweep the other mirror along its own beam.', final: true }] },
   periscope: { title: 'Build a periscope in 3D', tab: 'Tour: periscope', steps: [
     { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
-    { text: 'Click <b>3D</b> at the bench\u2019s bottom right to see the bench in three dimensions (a bench opens in 2D, the view from above; 3D, beside it, stays for the visit once chosen). Right-drag to turn the view, scroll to zoom.', done: () => V3D.active() },
+    { text: 'Click <b>3D</b> at the bench\u2019s bottom right to see the bench in three dimensions (a bench opens in 2D, the view from above; 3D, beside it, stays for the visit once chosen). Right-drag to turn the view, scroll to zoom.', bare: true, done: () => V3D.active() },
     { text: 'Add a <b>Mirror</b>, from the highlighted button. It lands in the beam, facing the source.', target: 'mirror', done: () => tourEls('mirror').some(tourLit), before: () => tourSet('mirror', 90, 0, { angle: 180 }) },
     { text: 'Click the mirror, then click it again: its arrows give way to three rings. Drag the <b>green</b> ring up to tip the mirror 45\u00b0 (hold Shift for 15\u00b0 steps), or type 45 in its <b>Tip</b>. The beam now goes straight up.', done: () => tourEls('mirror').some(e => Math.abs((e.tip || 0) - 45) < 0.5) },
     { text: 'Add a second <b>Mirror</b>. It goes straight over the first, 100 mm higher, where the beam meets it (its <b>blue arrow</b> raises and lowers it, or type its <b>z</b>).', target: 'mirror', nth: 2, done: () => tourEls('mirror').length >= 2, before: () => tourSet('mirror', 90, 0, { angle: 0, z: BEAM_Z + 100 }) },
@@ -87510,8 +87598,8 @@ function tourSweep(el, path) {
   const s0 = tourEls('source')[0], half = (s0 ? s0.wavelength : 632.8) * 1e-6 / 2, v = getPath(el, path);
   return { min: +(v - half).toFixed(6), max: +(v + half).toFixed(6), freq: 0.1, steps: 120 };
 }
-/* put the newest element of a type where the tour wants it, relative to the middle of the view
-   (y up the bench); done once per step */
+/* put the newest element of a type where the tour wants it, relative to the middle of the view the source went into, 90 mm
+   on from it (y up the bench); done once per step */
 function tourPlace(type, dx, dy) {
   const list = tourEls(type), el = list[list.length - 1];
   if (!el) return;
@@ -87522,7 +87610,9 @@ function tourPlace(type, dx, dy) {
     const card = document.getElementById('coach'), under = card && !phoneSheet() ? card.getBoundingClientRect().bottom - stage.getBoundingClientRect().top : 0;
     tour.low = Math.max(0, (under - 40) / 2) / tour.scale;
   }
-  el.x = snapVal(V().cx + dx); el.y = snapVal(V().cy + dy - (tour && tour.low || 0));
+  // (the others from the source: the view may have moved since)
+  const s0 = type !== 'source' && tourEls('source')[0];
+  el.x = snapVal((s0 ? s0.x + 90 : V().cx) + dx); el.y = snapVal(s0 ? s0.y + dy : V().cy + dy - (tour && tour.low || 0));
   changed(true);
 }
 function startTour(name) {
@@ -87561,7 +87651,12 @@ function tourShow() {
   const { T, i } = tour, st = T.steps[i];
   let c = document.getElementById('coach');
   if (!c) { c = h('div', { class: 'rt-welcome rt-coach', id: 'coach', role: 'status', 'aria-live': 'polite' }); document.getElementById('stage').append(c); }
-  const p = h('p'); p.innerHTML = st.text;
+  // bare: what it asks for is at the bench's foot, under a phone's sheet: the sheet put away (and at the end, to show the bench made)
+  if ((st.bare || st.final) && phoneSheet() && selected()) { selectOne(null); changed(true); }
+  // already done as it appears (the screen just dropped is selected; Back to a step done): it waits to be read, for Next
+  try { tour.ready = !st.final && !!st.done(); } catch (err) { tour.ready = false; }
+  tour.placed = tour.ready;
+  const p = h('p'); p.innerHTML = tour.ready && st.ready || st.text;
   const out = st.final && accountsOn() && account === null;      // signed out: the end counted as a prompt to keep the bench
   const acts = st.final
     ? [tour.name === 'focus' ? h('button', { class: 'rt-btn', type: 'button', onclick: () => startTour('michelson') }, 'Michelson tour')
@@ -87572,7 +87667,7 @@ function tourShow() {
        h('button', { class: 'rt-btn primary', type: 'button', onclick: endTour }, 'Done')]
     : [h('button', { class: 'rt-btn', type: 'button', onclick: endTour }, 'End tour'),
        i > 0 ? h('button', { class: 'rt-btn', type: 'button', onclick: () => { tour.i--; tourShow(); } }, 'Back') : null,
-       h('button', { class: 'rt-btn', type: 'button', onclick: () => { tour.i++; tourShow(); } }, 'Skip step')];
+       h('button', { class: tour.ready ? 'rt-btn primary' : 'rt-btn', type: 'button', onclick: () => { tour.i++; tourShow(); } }, tour.ready ? 'Next' : 'Skip step')];
   if (out) track('prompt', 'tour.shown');
   // signed out, the end of a tour offers a free account too, one click each way (counted as 'prompt' tour.<way>)
   const join = out ? h('div', { class: 'rt-landacct' }, h('p', null, h('b', null, 'Keep going with a free account:'), ' save files, export images, part packs and the experimental features. One click.'),
@@ -87582,33 +87677,58 @@ function tourShow() {
     ...[p, join].filter(Boolean), h('div', { class: 'rt-actions' }, ...acts.filter(Boolean)));
   for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse');
   const tg = st.target && tourTarget(st.target);
-  if (tg) tg.classList.add('rt-pulse');
+  if (tg && !tour.ready) tg.classList.add('rt-pulse');
   tourCardPlace(c);
 }
-/* the card in the bench's top left corner, or, where it would lie over a part of the tour's bench, in the first corner
-   where it lies over none. Over some in every corner (the last step's, tall, on a small window): across the foot of the
-   bench, and the view moved so that the parts are in the room above it */
+/* The card in the bench's top left corner, or, where it would lie over a part of the tour's bench or leave one out of
+   sight, in the first corner where it does neither (the one it is in, while that will do). None will do on a small window,
+   with a tall card or with the Sweeps panel under the bench: the place that leaves the bench most room, the corners, across
+   the foot of the bench or over the foot of the Bench panel, and the view moved so that the parts are in that room. On a
+   phone the card stays under the parts bar and the view keeps the parts between it and the sheet */
+const COACH_AT = ['', 'rt-coach-tr', 'rt-coach-bl', 'rt-coach-br', 'rt-coach-wide', 'rt-coach-side'];
+const tourSheetTop = () => phoneSheet() && mainPanel.style.display !== 'none' ? mainPanel.getBoundingClientRect().top : Infinity;
+const tourKey = () => [W, H, Math.round(tourSheetTop()), benchBox.style.display, project.elements.filter(onTab).length, V3D.active()].join();
 function tourCardPlace(c) {
   if (!c) return;
-  tour.h = stage.clientHeight;
-  const at = ['', 'rt-coach-tr', 'rt-coach-bl', 'rt-coach-br'];
-  c.classList.remove(...at.slice(1), 'rt-coach-wide');
-  const parts = project.elements.filter(onTab);
-  if (phoneSheet() || V3D.active() || !parts.length) return;
-  const S = stage.getBoundingClientRect(), PAD = 20;                  // (px: a part's middle is not its edge)
-  for (const k of at) {
-    if (k) c.classList.add(k);
-    const r = c.getBoundingClientRect();
-    if (!parts.some(e => { const x = sx(e.x) + S.left, y = sy(e.y) + S.top; return x > r.left - PAD && x < r.right + PAD && y > r.top - PAD && y < r.bottom + PAD; })) return;
-    if (k) c.classList.remove(k);
+  tour.key = tourKey();
+  const was = COACH_AT.find(k => k && c.classList.contains(k)) || '', put = k => { c.classList.remove(...COACH_AT.slice(1)); if (k) c.classList.add(k); };
+  const parts = project.elements.filter(onTab).map(e => [e.x, e.y, zOf(e)]), s0 = tourEls('source')[0], in3d = V3D.active();
+  if (!parts.length) { put(''); return; }
+  // (and the beam as far as the parts still to come go; ahead: mm above or below the splitter for the next)
+  const st = tour.T.steps[tour.i], bs = tourEls('cube')[0];
+  if (s0 && !st.final) parts.push([s0.x + 120, s0.y, zOf(s0)]);
+  if (bs && st.ahead) parts.push([bs.x, bs.y + st.ahead, zOf(bs)]);
+  // where they are on the stage, px, and how far a part reaches about its middle
+  const at = () => parts.map(p => { const q = in3d ? V3D.api.pointOnScreen(p) : { x: sx(p[0]), y: sy(p[1]) }; return [q.x, q.y]; });
+  const EDGE = 14, reach = () => EDGE * (in3d ? V3D.pxPerMm() : V().scale), PAD = phoneSheet() || in3d ? reach() : 20;
+  const S = stage.getBoundingClientRect(), top = parseFloat(getComputedStyle(stage).getPropertyValue('--rt-top')) || 0, foot = Math.min(H - 36, tourSheetTop() - S.top);      // (above the bench's tabs)
+  let P = at();
+  const box = () => { const r = c.getBoundingClientRect(); return { l: r.left - S.left, r: r.right - S.left, t: r.top - S.top, b: r.bottom - S.top }; };
+  const over = r => P.some(([x, y]) => x > r.l - PAD && x < r.r + PAD && y > r.t - PAD && y < r.b + PAD);
+  const places = COACH_AT.filter(k => phoneSheet() ? !k : k !== 'rt-coach-side' || benchBox.style.display !== 'none');
+  if (P.every(([x, y]) => x > 0 && x < W && y > top && y < foot - PAD))
+    for (const k of new Set([was, ...places.slice(0, 4)])) { put(k); if (places.includes(k) && !over(box())) return; }
+  if (in3d) { V3D.fit(null, false); P = at(); }
+  const e = reach(), xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs) - e, x1 = Math.max(...xs) + e, y0 = Math.min(...ys) - e, y1 = Math.max(...ys) + e;
+  let best = null;                                                       // k: the view's scale times this
+  for (const p of places) {
+    put(p);
+    const { l, r, t, b } = box();
+    for (const [a0, a1, b0, b1] of p === 'rt-coach-side' ? [[0, W, top, foot]] : [[0, W, b + 8, foot], [0, W, top, t - 8], [0, l - 8, top, foot], [r + 8, W, top, foot]]) {
+      const k = Math.min(in3d ? 1 : tour.scale / V().scale, (a1 - a0) / (x1 - x0), (b1 - b0) / (y1 - y0));
+      if (!best || k > best.k * 1.001) best = { k, p, x: (a0 + a1) / 2, y: (b0 + b1) / 2 };
+    }
   }
-  const top = c.getBoundingClientRect().top - S.top;                  // (at the top left still: under the parts bar)
-  c.classList.add('rt-coach-wide');
-  const foot = c.getBoundingClientRect().top - S.top, xs = parts.map(e => e.x), ys = parts.map(e => e.y), v = V(), EDGE = 18;      // (mm round their middles)
-  const x0 = Math.min(...xs) - EDGE, x1 = Math.max(...xs) + EDGE, y0 = Math.min(...ys) - EDGE, y1 = Math.max(...ys) + EDGE;
-  if (foot - top < 80) return;
-  v.scale = Math.min(v.scale, W / (x1 - x0), (foot - top) / (y1 - y0));
-  v.cx = (x0 + x1) / 2; v.cy = (y0 + y1) / 2 + ((top + foot) / 2 - (sy(v.cy))) / v.scale;
+  put(best.p);
+  const k = best.k;
+  if (k < 0.1) return;                                                   // (no room to speak of: the view left alone)
+  // the view scaled about its middle, then slid so that the middle of the parts is in the middle of the room
+  const dx = best.x - W / 2 - k * ((x0 + x1) / 2 - W / 2), dy = best.y - H / 2 - k * ((y0 + y1) / 2 - H / 2);
+  if (in3d) {
+    const { p, t, up } = V3D.api.camera(), mm = V3D.pxPerMm() * k, d = p.map((v, i) => (v - t[i]) / k), L = Math.hypot(...d);
+    const right = [0, 1, 2].map(i => (up[(i + 1) % 3] * d[(i + 2) % 3] - up[(i + 2) % 3] * d[(i + 1) % 3]) / L), T = t.map((v, i) => v + (up[i] * dy - right[i] * dx) / mm);
+    V3D.api.look(T.map((v, i) => v + d[i]), T);
+  } else { const v = V(); v.scale *= k; v.cx -= dx / v.scale; v.cy += dy / v.scale; }
   requestRender();
 }
 function tourTick() {
@@ -87617,18 +87737,18 @@ function tourTick() {
   if (!project.benches.some(b => b.id === tour.bench)) { endTour(); return; }
   if (project.tab !== tour.bench) return;
   const st = tour.T.steps[tour.i];
-  if (tour.h !== stage.clientHeight) tourCardPlace(document.getElementById('coach'));       // (the Sweeps panel opened under the bench)
-  if (st.final) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); return; }
+  if (tour.key !== tourKey() && !drag) tourCardPlace(document.getElementById('coach'));       // (a panel opened beside the bench or under it, or a part added)
+  if (st.final || tour.ready) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); return; }
   const tg = st.target && tourTarget(st.target);           // the palette may have moved it into More
   if (tg && !tg.classList.contains('rt-pulse')) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); tg.classList.add('rt-pulse'); }
   // a part the step asks for, just added: put where the step can use it
   // (nth: the second of its kind the tour asks for; the first stays where it is)
-  if (st.before && !tour.placed && tourEls(st.target).length >= (st.nth || 1)) { tour.placed = true; st.before(); }
+  if (st.before && !tour.placed && tourEls(st.target).length >= (st.nth || 1)) { tour.placed = true; st.before(); traceScene(); }
   let ok = false;
   try { ok = !!st.done(); } catch (err) { ok = false; }
   // (not while a part is being dragged past the place: where it is let go)
   if (ok && drag) ok = false;
-  if (ok && st.after) st.after();
+  if (ok && st.after) { st.after(); traceScene(); }              // (the next step asks at once whether it is done already)
   if (ok) { tour.placed = false; tour.i++; tourShow(); const c = document.getElementById('coach'); if (c) { c.classList.remove('rt-flash'); void c.offsetWidth; c.classList.add('rt-flash'); } }
 }
 /* An empty tab: what to do first */
@@ -87917,8 +88037,8 @@ function wireTours() {
           h('td', { style: 'width:28%' }, r.meetLo && r.meetHi ? '' : h('span', { class: 'bar', style: 'width:' + (top ? Math.max(2, 100 * r.worst / top) : 2) + '%' }))));
       }
       sens.replaceChildren(table);
-      result.textContent = 'Nominal ' + metricText(key, S.base) + '. Worst case if every tolerance went the wrong way at once: ' +
-        metricText(key, S.rows.reduce((a, r) => a + r.worst, 0)) + ' of change; ' + metricText(key, S.rss) +
+      const [base, all, rss] = metricTexts(key, [S.base, S.rows.reduce((a, r) => a + r.worst, 0), S.rss]);
+      result.textContent = 'Nominal ' + base + '. Worst case if every tolerance went the wrong way at once: ' + all + ' of change; ' + rss +
         ' added in quadrature, which is the realistic figure.' + (S.rows.some(r => r.meetLo || r.meetHi) ? ' An end where the parts meet cannot be built, and is left out.' : '') + readSaid(S);
     };
     const showTrials = () => {
@@ -87930,10 +88050,8 @@ function wireTours() {
       sens.replaceChildren();
       hist.style.display = 'block';
       drawHistogram(hist, samples, key);
-      result.textContent = n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + metricText(key, nominal) +
-        '; mean ' + metricText(key, mean) + ', sigma ' + metricText(key, sd) +
-        '; median ' + metricText(key, pick(0.5)) + ', 90% within ' + metricText(key, pick(0.9)) +
-        ', worst ' + metricText(key, samples[n - 1]) + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
+      const t = metricTexts(key, [nominal, mean, sd, pick(0.5), pick(0.9), samples[n - 1]]);
+      result.textContent = n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + t[0] + '; mean ' + t[1] + ', sigma ' + t[2] + '; median ' + t[3] + ', 90% within ' + t[4] + ', worst ' + t[5] + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
     };
     document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
     const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun');
@@ -88098,7 +88216,7 @@ function wireTours() {
         result.textContent = optimiseSaid(r, vars.map(([el, path]) => el.name + ': ' + settingName(el, path))) + readSaid({ read });
         const rows = vars.map(([el, path], i) => [el.name + ': ' + settingName(el, path), f(r.start[i]) + (r.improved ? ' \u2192 ' + f(r.best[i]) : '')]);
         terms.forEach((q, i) => rows.push([q.target.name + ', ' + metricName(q.key, q.target) + (q.goal === 'match' ? ' (target ' + q.targetVal + ')' : ''),
-          metricText(q.key, r.raw0[i]) + (r.improved ? ' \u2192 ' + metricText(q.key, r.rawBest[i]) : '')]));
+          (r.improved ? metricTexts(q.key, [r.raw0[i], r.rawBest[i]]) : [metricText(q.key, r.raw0[i])]).join(' \u2192 ')]));
         if (terms.length > 1) rows.push(['Merit (1 each at the start, weighted)', f(r.startMerit) + (r.improved ? ' \u2192 ' + f(r.bestMerit) : '')]);
         table.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])));
         table.hidden = false;
@@ -88155,19 +88273,37 @@ function wireTours() {
     nBox.addEventListener('input', () => boxNote(nBox, ''));
     nBox.addEventListener('dblclick', () => nBox.select());
     SW_FILL.scan = keep => {
-      const was = varSel.value;
+      const was = varSel.value, had = varTab; varTab = project.tab;
       varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, settingName(el, path) + ' of ' + sweptPart(el))));      // (the setting first: a closed box too narrow for both cuts the part's name)
-      if ([...varSel.options].some(o => o.value === was)) varSel.value = was;
+      if (!varSel.options.length) varSel.append(h('option', { value: '', disabled: '', selected: '' }, 'none: press \u223f beside a setting'));
+      // (the one picked, or with another of the bench's tabs on show since, or none yet, one of the tab on show)
+      const has = [...varSel.options].map(o => o.value), here = allSweeps().find(([el]) => onTab(el));
+      if (has.includes(was) && (had === project.tab || !here)) varSel.value = was; else if (here) varSel.value = here[0].id + '|' + here[1];
       nameVar();
       fillTargets(targetSel);
+      if (varSel.value !== was) targetHere();
       measure();
       if (studyJob && studyJob.tab === 'scan') return;       // (one under way: its plot, till it ends)
       if (keep && shown && shown === STUDIES.scan) showScan(); else clearScan();
     };
     // the scan on show and the state it was last drawn in: where its setting was, and whether the bench had changed since
     let shown = null, shownAt = null, shownOld = false;
-    const nameVar = () => { const o = varSel.selectedOptions[0]; varSel.title = o ? o.textContent : ''; };
-    varSel.addEventListener('change', nameVar);
+    const nameVar = () => { const o = varSel.selectedOptions[0]; varSel.title = o && o.value ? o.textContent : ''; nameRange(); };
+    // (its From and To, set on the Play tab)
+    const nameRange = () => {
+      const [id, path] = varSel.value.split('|'), el = getEl(id), sw = el && el.sweeps && el.sweeps[path], box = document.getElementById('scanRange');
+      const u = sw ? swUnit(el, path) : '';
+      box.parentElement.hidden = !sw;
+      box.textContent = sw ? fmtNum(sw.min) + ' to ' + fmtNum(sw.max) + (u ? (u === '\u00b0' ? '' : ' ') + u : '') : '';
+    };
+    /* what is measured is on the tab of the setting scanned, where that tab has something to measure: light stays on its tab */
+    let varTab = null;
+    const targetHere = () => {
+      const el = getEl(varSel.value.split('|')[0]), T = getEl(targetSel.value);
+      if (!el || !T || T.bench === el.bench) return;
+      const to = measurable().find(e => e.bench === el.bench); if (to) targetSel.value = to.id;
+    };
+    varSel.addEventListener('change', () => { nameVar(); targetHere(); measure(); });
     const clearScan = () => { shown = null; result.textContent = ''; plotGone(cv); cv.style.opacity = ''; setBox.replaceChildren(); setBox.hidden = true; };
     /* where the reading was best, as the metric's goals have it: its first goal if that is the smallest or the largest
        (the smallest of its size for a reading that counts either way of 0, as the optimiser does); a metric first
@@ -88181,7 +88317,7 @@ function wireTours() {
       if (!good.length || !getEl(S.id)) { setBox.replaceChildren(); setBox.hidden = true; return; }
       const best = bestOf(S.key, good), word = { min: 'smallest', max: 'largest' };
       setBox.replaceChildren(...best.map(({ g, abs, q }) => h('button', { class: 'rt-btn', type: 'button',
-        title: 'Set ' + S.setting + ' to ' + scanValue(q.v, S.points) + (S.unit ? ' ' + S.unit : '') + ', where ' + metricBare(S.key, S.metric).toLowerCase() + ' on ' + S.target + ' was ' + (g === 'min' && abs ? 'nearest 0' : word[g]) + ' (' + metricText(S.key, q.raw) + '). One Undo step',
+        title: 'Set ' + S.setting + ' to ' + scanValue(q.v, S.points) + (S.unit ? ' ' + S.unit : '') + ', where ' + metricBare(S.key, S.metric).toLowerCase() + ' on ' + S.target + ' was ' + (g === 'min' && abs ? 'nearest 0' : word[g]) + ' (' + metricText(S.key, q.raw, Math.max(...good.map(p => Math.abs(p.raw)))) + '). One Undo step',
         onclick: () => {
           const el = getEl(S.id);
           if (!el || !el.sweeps || !el.sweeps[S.path]) { toast('That setting is no longer swept.', true); return; }
@@ -88212,9 +88348,9 @@ function wireTours() {
       const left = pts.filter(q => q.left).length, leftSays = left ? ' At ' + left + (left > 1 ? ' steps' : ' step') + ' light still going round a cavity when the power floor or the interaction limit stopped the trace is left out.' : '';
       if (!good.length) { result.textContent = old + (cut ? did : '') + 'Nothing read there at any step.' + no + lowSays; return; }
       const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
-      const at = v => scanValue(v, pts);
-      result.textContent = old + did + metricBare(key, S.metric) + ' on ' + S.target + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
-        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' + readSaid(S) + (S.peaks ? ' ' + S.peaks : '') + no + lowSays + leftSays +
+      const at = v => scanValue(v, pts), [loTxt, hiTxt] = metricTexts(key, [lo.raw, hi.raw]);
+      result.textContent = old + did + metricBare(key, S.metric) + ' on ' + S.target + ' from ' + loTxt + ' (at ' + at(lo.v) + ') to ' +
+        hiTxt + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' + readSaid(S) + (S.peaks ? ' ' + S.peaks : '') + no + lowSays + leftSays +
         (now === null ? '' : Math.min(...range) <= now && now <= Math.max(...range) ? ' The dashed line is where it is set now.' : ' It is set at ' + at(now) + ' now, off this plot.');
     };
     // the bench changed since, by anything but the setting scanned (undone, it is the scan's again)
@@ -88223,6 +88359,7 @@ function wireTours() {
     SW_SYNC.scan = () => {
       if (studyJob) return;
       if (famBox._again) famBox._again();
+      nameRange();
       if (!shown || STUDIES.scan !== shown) return;
       const el = getEl(shown.id), v = el && getPath(el, shown.path);
       if ((typeof v === 'number' ? v : null) !== shownAt || behind(shown) !== shownOld) showScan();

@@ -5,19 +5,20 @@ import { V, allParts, normMat, project, selectOne, setFuture, setHistory, typeLa
 import { getEl, lightMode, selected } from '../state/elements.js';
 import { newBenchSettings } from '../state/slim.js';
 import { curBench, ensureBenches, onTab } from '../state/tabs.js';
-import { lastTrace, setZ, zOf } from '../engines/trace.js';
-import { W, requestRender, resize, selection, stage, sx, sy } from './render.js';
+import { lastTrace, setZ, traceScene, zOf } from '../engines/trace.js';
+import { H, W, requestRender, resize, selection, stage, sx, sy } from './render.js';
 import { drag, snapVal } from './pointer.js';
 import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy,
-  scanBench, metricBare, metricRaw, metricRead, metricText, metricsOf, monteCarloGen, plotGone, optimiseGen, optimiseSaid, runStudy, scanGen, scanPeaks,
+  scanBench, metricBare, metricRaw, metricRead, metricText, metricTexts, metricsOf, monteCarloGen, plotGone, optimiseGen, optimiseSaid, runStudy, scanGen, scanPeaks,
   scanValue, sensitivityGen, studyJob
 } from './optimise.js';
+import { fmtNum } from '../core/format.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
-import { boxNote, limitText, mainPanel, naming, panelsToggle, phoneSheet, readEntry, refusalText, showAboutPart, sideTab } from './panel.js';
+import { benchBox, boxNote, limitText, mainPanel, naming, panelsToggle, phoneSheet, readEntry, refusalText, showAboutPart, sideTab } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { designPro } from '../../../shared/ui/pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
@@ -89,7 +90,8 @@ export const TOURS = {
     { text: 'Add a lens: click the highlighted button in the parts bar, then <b>Lens</b>.', target: 'lens', done: () => tourEls('lens').length, after: () => tourPlace('lens', -20, -35) },
     { text: 'Drag the lens up into the beam. The rays bend towards a focus about 50 mm past it.', done: () => tourEls('lens').some(tourLit) },
     { text: 'Add a <b>Screen</b>, from the highlighted button, and drag it past the lens into the rays.', target: 'screen', done: () => tourEls('screen').some(tourLit) },
-    { text: 'Click the screen. The panel on the right shows what arrives: the spot, its size, and the beam’s profile.', done: () => { const e = selected(); return e && e.type === 'screen'; } },
+    { text: 'Click the screen. Its panel shows what arrives: the spot, its size, and the beam’s profile.',
+      ready: 'The screen is selected, and its panel shows what arrives: the spot, its size, and the beam’s profile.', done: () => { const e = selected(); return e && e.type === 'screen'; } },
     { text: 'Drag the screen along the beam until the spot is smallest. The <b>RMS spot</b> in the panel falls as you reach the focus.', 
       // (as near as a drag gets, on the grid it snaps to: its nearest stop to the focus)
       done: () => tourEls('screen').some(e => { const d = tourOffFocus(e); return d !== null && d <= 0.51 * Math.max(1, project.snap || 0); }) },
@@ -98,8 +100,10 @@ export const TOURS = {
     { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
     { text: 'Add a <b>Beam splitter</b>, from the highlighted button, and drag it into the beam. Half the light goes on, half is turned through 90°.', target: 'cube', done: () => tourEls('cube').some(tourLit), before: () => tourPlace('cube', -20, -35) },
     { text: 'Add a <b>Mirror</b>, from the highlighted button, and drag it into the straight-through beam. Then turn it to face the splitter: click it and set its <b>Angle</b> to 180 in the panel (the way it faces), or drag its round handle.', target: 'mirror', done: () => tourEls('mirror').some(tourRetro) },
-    { text: 'Add a second <b>Mirror</b> in the beam the splitter turned, and turn it to face the splitter too (Angle 90 or −90, whichever points back at it).', target: 'mirror', done: () => tourEls('mirror').filter(tourRetro).length >= 2 },
-    { text: 'Light from both arms now meets again at the splitter. Add a <b>Screen</b> on the splitter’s fourth side, the output port, and turn it to face the splitter (its Angle is the way it faces).', target: 'screen',
+    { text: 'Add a second <b>Mirror</b> in the beam the splitter turned (up the screen, as the splitter is added), and turn it to face the splitter too (Angle 90 or −90, whichever points back at it).', target: 'mirror', ahead: 40, 
+      // (each in light straight from the splitter: at the output port the second would send back only the first one's)
+      done: () => tourEls('mirror').filter(m => tourRetro(m) && tourMirrors(m).direct).length >= 2 },
+    { text: 'Light from both arms now meets again at the splitter. Add a <b>Screen</b> on the splitter’s fourth side, the output port, and turn it to face the splitter (its Angle is the way it faces).', target: 'screen', ahead: -40,
       // (both arms' light, and none that has not been to a mirror: not a screen standing in one arm, or before the splitter)
       done: () => tourEls('screen').some(e => { const L = tourMirrors(e); return L.from.size >= 2 && !L.direct; }) },
     { text: 'The light from the two mirrors interferes on the screen. Click the mirror in the straight-through beam and press the <b>\u223f</b> beside its <b>X</b> in the panel, to sweep it.', done: () => tourSwept().length > 0 },
@@ -108,7 +112,7 @@ export const TOURS = {
     { text: 'That\u2019s a Michelson interferometer. Try it with another wavelength (click the source), or sweep the other mirror along its own beam.', final: true }] },
   periscope: { title: 'Build a periscope in 3D', tab: 'Tour: periscope', steps: [
     { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
-    { text: 'Click <b>3D</b> at the bench\u2019s bottom right to see the bench in three dimensions (a bench opens in 2D, the view from above; 3D, beside it, stays for the visit once chosen). Right-drag to turn the view, scroll to zoom.', done: () => V3D.active() },
+    { text: 'Click <b>3D</b> at the bench\u2019s bottom right to see the bench in three dimensions (a bench opens in 2D, the view from above; 3D, beside it, stays for the visit once chosen). Right-drag to turn the view, scroll to zoom.', bare: true, done: () => V3D.active() },
     { text: 'Add a <b>Mirror</b>, from the highlighted button. It lands in the beam, facing the source.', target: 'mirror', done: () => tourEls('mirror').some(tourLit), before: () => tourSet('mirror', 90, 0, { angle: 180 }) },
     { text: 'Click the mirror, then click it again: its arrows give way to three rings. Drag the <b>green</b> ring up to tip the mirror 45\u00b0 (hold Shift for 15\u00b0 steps), or type 45 in its <b>Tip</b>. The beam now goes straight up.', done: () => tourEls('mirror').some(e => Math.abs((e.tip || 0) - 45) < 0.5) },
     { text: 'Add a second <b>Mirror</b>. It goes straight over the first, 100 mm higher, where the beam meets it (its <b>blue arrow</b> raises and lowers it, or type its <b>z</b>).', target: 'mirror', nth: 2, done: () => tourEls('mirror').length >= 2, before: () => tourSet('mirror', 90, 0, { angle: 0, z: BEAM_Z + 100 }) },
@@ -135,8 +139,8 @@ export function tourSweep(el, path) {
   const s0 = tourEls('source')[0], half = (s0 ? s0.wavelength : 632.8) * 1e-6 / 2, v = getPath(el, path);
   return { min: +(v - half).toFixed(6), max: +(v + half).toFixed(6), freq: 0.1, steps: 120 };
 }
-/* put the newest element of a type where the tour wants it, relative to the middle of the view
-   (y up the bench); done once per step */
+/* put the newest element of a type where the tour wants it, relative to the middle of the view the source went into, 90 mm
+   on from it (y up the bench); done once per step */
 function tourPlace(type, dx, dy) {
   const list = tourEls(type), el = list[list.length - 1];
   if (!el) return;
@@ -147,7 +151,9 @@ function tourPlace(type, dx, dy) {
     const card = document.getElementById('coach'), under = card && !phoneSheet() ? card.getBoundingClientRect().bottom - stage.getBoundingClientRect().top : 0;
     tour.low = Math.max(0, (under - 40) / 2) / tour.scale;
   }
-  el.x = snapVal(V().cx + dx); el.y = snapVal(V().cy + dy - (tour && tour.low || 0));
+  // (the others from the source: the view may have moved since)
+  const s0 = type !== 'source' && tourEls('source')[0];
+  el.x = snapVal((s0 ? s0.x + 90 : V().cx) + dx); el.y = snapVal(s0 ? s0.y + dy : V().cy + dy - (tour && tour.low || 0));
   changed(true);
 }
 export function startTour(name) {
@@ -186,7 +192,12 @@ function tourShow() {
   const { T, i } = tour, st = T.steps[i];
   let c = document.getElementById('coach');
   if (!c) { c = h('div', { class: 'rt-welcome rt-coach', id: 'coach', role: 'status', 'aria-live': 'polite' }); document.getElementById('stage').append(c); }
-  const p = h('p'); p.innerHTML = st.text;
+  // bare: what it asks for is at the bench's foot, under a phone's sheet: the sheet put away (and at the end, to show the bench made)
+  if ((st.bare || st.final) && phoneSheet() && selected()) { selectOne(null); changed(true); }
+  // already done as it appears (the screen just dropped is selected; Back to a step done): it waits to be read, for Next
+  try { tour.ready = !st.final && !!st.done(); } catch (err) { tour.ready = false; }
+  tour.placed = tour.ready;
+  const p = h('p'); p.innerHTML = tour.ready && st.ready || st.text;
   const out = st.final && accountsOn() && account === null;      // signed out: the end counted as a prompt to keep the bench
   const acts = st.final
     ? [tour.name === 'focus' ? h('button', { class: 'rt-btn', type: 'button', onclick: () => startTour('michelson') }, 'Michelson tour')
@@ -197,7 +208,7 @@ function tourShow() {
        h('button', { class: 'rt-btn primary', type: 'button', onclick: endTour }, 'Done')]
     : [h('button', { class: 'rt-btn', type: 'button', onclick: endTour }, 'End tour'),
        i > 0 ? h('button', { class: 'rt-btn', type: 'button', onclick: () => { tour.i--; tourShow(); } }, 'Back') : null,
-       h('button', { class: 'rt-btn', type: 'button', onclick: () => { tour.i++; tourShow(); } }, 'Skip step')];
+       h('button', { class: tour.ready ? 'rt-btn primary' : 'rt-btn', type: 'button', onclick: () => { tour.i++; tourShow(); } }, tour.ready ? 'Next' : 'Skip step')];
   if (out) track('prompt', 'tour.shown');
   // signed out, the end of a tour offers a free account too, one click each way (counted as 'prompt' tour.<way>)
   const join = out ? h('div', { class: 'rt-landacct' }, h('p', null, h('b', null, 'Keep going with a free account:'), ' save files, export images, part packs and the experimental features. One click.'),
@@ -207,33 +218,58 @@ function tourShow() {
     ...[p, join].filter(Boolean), h('div', { class: 'rt-actions' }, ...acts.filter(Boolean)));
   for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse');
   const tg = st.target && tourTarget(st.target);
-  if (tg) tg.classList.add('rt-pulse');
+  if (tg && !tour.ready) tg.classList.add('rt-pulse');
   tourCardPlace(c);
 }
-/* the card in the bench's top left corner, or, where it would lie over a part of the tour's bench, in the first corner
-   where it lies over none. Over some in every corner (the last step's, tall, on a small window): across the foot of the
-   bench, and the view moved so that the parts are in the room above it */
+/* The card in the bench's top left corner, or, where it would lie over a part of the tour's bench or leave one out of
+   sight, in the first corner where it does neither (the one it is in, while that will do). None will do on a small window,
+   with a tall card or with the Sweeps panel under the bench: the place that leaves the bench most room, the corners, across
+   the foot of the bench or over the foot of the Bench panel, and the view moved so that the parts are in that room. On a
+   phone the card stays under the parts bar and the view keeps the parts between it and the sheet */
+const COACH_AT = ['', 'rt-coach-tr', 'rt-coach-bl', 'rt-coach-br', 'rt-coach-wide', 'rt-coach-side'];
+const tourSheetTop = () => phoneSheet() && mainPanel.style.display !== 'none' ? mainPanel.getBoundingClientRect().top : Infinity;
+const tourKey = () => [W, H, Math.round(tourSheetTop()), benchBox.style.display, project.elements.filter(onTab).length, V3D.active()].join();
 function tourCardPlace(c) {
   if (!c) return;
-  tour.h = stage.clientHeight;
-  const at = ['', 'rt-coach-tr', 'rt-coach-bl', 'rt-coach-br'];
-  c.classList.remove(...at.slice(1), 'rt-coach-wide');
-  const parts = project.elements.filter(onTab);
-  if (phoneSheet() || V3D.active() || !parts.length) return;
-  const S = stage.getBoundingClientRect(), PAD = 20;                  // (px: a part's middle is not its edge)
-  for (const k of at) {
-    if (k) c.classList.add(k);
-    const r = c.getBoundingClientRect();
-    if (!parts.some(e => { const x = sx(e.x) + S.left, y = sy(e.y) + S.top; return x > r.left - PAD && x < r.right + PAD && y > r.top - PAD && y < r.bottom + PAD; })) return;
-    if (k) c.classList.remove(k);
+  tour.key = tourKey();
+  const was = COACH_AT.find(k => k && c.classList.contains(k)) || '', put = k => { c.classList.remove(...COACH_AT.slice(1)); if (k) c.classList.add(k); };
+  const parts = project.elements.filter(onTab).map(e => [e.x, e.y, zOf(e)]), s0 = tourEls('source')[0], in3d = V3D.active();
+  if (!parts.length) { put(''); return; }
+  // (and the beam as far as the parts still to come go; ahead: mm above or below the splitter for the next)
+  const st = tour.T.steps[tour.i], bs = tourEls('cube')[0];
+  if (s0 && !st.final) parts.push([s0.x + 120, s0.y, zOf(s0)]);
+  if (bs && st.ahead) parts.push([bs.x, bs.y + st.ahead, zOf(bs)]);
+  // where they are on the stage, px, and how far a part reaches about its middle
+  const at = () => parts.map(p => { const q = in3d ? V3D.api.pointOnScreen(p) : { x: sx(p[0]), y: sy(p[1]) }; return [q.x, q.y]; });
+  const EDGE = 14, reach = () => EDGE * (in3d ? V3D.pxPerMm() : V().scale), PAD = phoneSheet() || in3d ? reach() : 20;
+  const S = stage.getBoundingClientRect(), top = parseFloat(getComputedStyle(stage).getPropertyValue('--rt-top')) || 0, foot = Math.min(H - 36, tourSheetTop() - S.top);      // (above the bench's tabs)
+  let P = at();
+  const box = () => { const r = c.getBoundingClientRect(); return { l: r.left - S.left, r: r.right - S.left, t: r.top - S.top, b: r.bottom - S.top }; };
+  const over = r => P.some(([x, y]) => x > r.l - PAD && x < r.r + PAD && y > r.t - PAD && y < r.b + PAD);
+  const places = COACH_AT.filter(k => phoneSheet() ? !k : k !== 'rt-coach-side' || benchBox.style.display !== 'none');
+  if (P.every(([x, y]) => x > 0 && x < W && y > top && y < foot - PAD))
+    for (const k of new Set([was, ...places.slice(0, 4)])) { put(k); if (places.includes(k) && !over(box())) return; }
+  if (in3d) { V3D.fit(null, false); P = at(); }
+  const e = reach(), xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs) - e, x1 = Math.max(...xs) + e, y0 = Math.min(...ys) - e, y1 = Math.max(...ys) + e;
+  let best = null;                                                       // k: the view's scale times this
+  for (const p of places) {
+    put(p);
+    const { l, r, t, b } = box();
+    for (const [a0, a1, b0, b1] of p === 'rt-coach-side' ? [[0, W, top, foot]] : [[0, W, b + 8, foot], [0, W, top, t - 8], [0, l - 8, top, foot], [r + 8, W, top, foot]]) {
+      const k = Math.min(in3d ? 1 : tour.scale / V().scale, (a1 - a0) / (x1 - x0), (b1 - b0) / (y1 - y0));
+      if (!best || k > best.k * 1.001) best = { k, p, x: (a0 + a1) / 2, y: (b0 + b1) / 2 };
+    }
   }
-  const top = c.getBoundingClientRect().top - S.top;                  // (at the top left still: under the parts bar)
-  c.classList.add('rt-coach-wide');
-  const foot = c.getBoundingClientRect().top - S.top, xs = parts.map(e => e.x), ys = parts.map(e => e.y), v = V(), EDGE = 18;      // (mm round their middles)
-  const x0 = Math.min(...xs) - EDGE, x1 = Math.max(...xs) + EDGE, y0 = Math.min(...ys) - EDGE, y1 = Math.max(...ys) + EDGE;
-  if (foot - top < 80) return;
-  v.scale = Math.min(v.scale, W / (x1 - x0), (foot - top) / (y1 - y0));
-  v.cx = (x0 + x1) / 2; v.cy = (y0 + y1) / 2 + ((top + foot) / 2 - (sy(v.cy))) / v.scale;
+  put(best.p);
+  const k = best.k;
+  if (k < 0.1) return;                                                   // (no room to speak of: the view left alone)
+  // the view scaled about its middle, then slid so that the middle of the parts is in the middle of the room
+  const dx = best.x - W / 2 - k * ((x0 + x1) / 2 - W / 2), dy = best.y - H / 2 - k * ((y0 + y1) / 2 - H / 2);
+  if (in3d) {
+    const { p, t, up } = V3D.api.camera(), mm = V3D.pxPerMm() * k, d = p.map((v, i) => (v - t[i]) / k), L = Math.hypot(...d);
+    const right = [0, 1, 2].map(i => (up[(i + 1) % 3] * d[(i + 2) % 3] - up[(i + 2) % 3] * d[(i + 1) % 3]) / L), T = t.map((v, i) => v + (up[i] * dy - right[i] * dx) / mm);
+    V3D.api.look(T.map((v, i) => v + d[i]), T);
+  } else { const v = V(); v.scale *= k; v.cx -= dx / v.scale; v.cy += dy / v.scale; }
   requestRender();
 }
 export function tourTick() {
@@ -242,18 +278,18 @@ export function tourTick() {
   if (!project.benches.some(b => b.id === tour.bench)) { endTour(); return; }
   if (project.tab !== tour.bench) return;
   const st = tour.T.steps[tour.i];
-  if (tour.h !== stage.clientHeight) tourCardPlace(document.getElementById('coach'));       // (the Sweeps panel opened under the bench)
-  if (st.final) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); return; }
+  if (tour.key !== tourKey() && !drag) tourCardPlace(document.getElementById('coach'));       // (a panel opened beside the bench or under it, or a part added)
+  if (st.final || tour.ready) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); return; }
   const tg = st.target && tourTarget(st.target);           // the palette may have moved it into More
   if (tg && !tg.classList.contains('rt-pulse')) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); tg.classList.add('rt-pulse'); }
   // a part the step asks for, just added: put where the step can use it
   // (nth: the second of its kind the tour asks for; the first stays where it is)
-  if (st.before && !tour.placed && tourEls(st.target).length >= (st.nth || 1)) { tour.placed = true; st.before(); }
+  if (st.before && !tour.placed && tourEls(st.target).length >= (st.nth || 1)) { tour.placed = true; st.before(); traceScene(); }
   let ok = false;
   try { ok = !!st.done(); } catch (err) { ok = false; }
   // (not while a part is being dragged past the place: where it is let go)
   if (ok && drag) ok = false;
-  if (ok && st.after) st.after();
+  if (ok && st.after) { st.after(); traceScene(); }              // (the next step asks at once whether it is done already)
   if (ok) { tour.placed = false; tour.i++; tourShow(); const c = document.getElementById('coach'); if (c) { c.classList.remove('rt-flash'); void c.offsetWidth; c.classList.add('rt-flash'); } }
 }
 /* An empty tab: what to do first */
@@ -542,8 +578,8 @@ export function wireTours() {
           h('td', { style: 'width:28%' }, r.meetLo && r.meetHi ? '' : h('span', { class: 'bar', style: 'width:' + (top ? Math.max(2, 100 * r.worst / top) : 2) + '%' }))));
       }
       sens.replaceChildren(table);
-      result.textContent = 'Nominal ' + metricText(key, S.base) + '. Worst case if every tolerance went the wrong way at once: ' +
-        metricText(key, S.rows.reduce((a, r) => a + r.worst, 0)) + ' of change; ' + metricText(key, S.rss) +
+      const [base, all, rss] = metricTexts(key, [S.base, S.rows.reduce((a, r) => a + r.worst, 0), S.rss]);
+      result.textContent = 'Nominal ' + base + '. Worst case if every tolerance went the wrong way at once: ' + all + ' of change; ' + rss +
         ' added in quadrature, which is the realistic figure.' + (S.rows.some(r => r.meetLo || r.meetHi) ? ' An end where the parts meet cannot be built, and is left out.' : '') + readSaid(S);
     };
     const showTrials = () => {
@@ -555,10 +591,8 @@ export function wireTours() {
       sens.replaceChildren();
       hist.style.display = 'block';
       drawHistogram(hist, samples, key);
-      result.textContent = n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + metricText(key, nominal) +
-        '; mean ' + metricText(key, mean) + ', sigma ' + metricText(key, sd) +
-        '; median ' + metricText(key, pick(0.5)) + ', 90% within ' + metricText(key, pick(0.9)) +
-        ', worst ' + metricText(key, samples[n - 1]) + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
+      const t = metricTexts(key, [nominal, mean, sd, pick(0.5), pick(0.9), samples[n - 1]]);
+      result.textContent = n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + t[0] + '; mean ' + t[1] + ', sigma ' + t[2] + '; median ' + t[3] + ', 90% within ' + t[4] + ', worst ' + t[5] + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
     };
     document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
     const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun');
@@ -723,7 +757,7 @@ export function wireTours() {
         result.textContent = optimiseSaid(r, vars.map(([el, path]) => el.name + ': ' + settingName(el, path))) + readSaid({ read });
         const rows = vars.map(([el, path], i) => [el.name + ': ' + settingName(el, path), f(r.start[i]) + (r.improved ? ' \u2192 ' + f(r.best[i]) : '')]);
         terms.forEach((q, i) => rows.push([q.target.name + ', ' + metricName(q.key, q.target) + (q.goal === 'match' ? ' (target ' + q.targetVal + ')' : ''),
-          metricText(q.key, r.raw0[i]) + (r.improved ? ' \u2192 ' + metricText(q.key, r.rawBest[i]) : '')]));
+          (r.improved ? metricTexts(q.key, [r.raw0[i], r.rawBest[i]]) : [metricText(q.key, r.raw0[i])]).join(' \u2192 ')]));
         if (terms.length > 1) rows.push(['Merit (1 each at the start, weighted)', f(r.startMerit) + (r.improved ? ' \u2192 ' + f(r.bestMerit) : '')]);
         table.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])));
         table.hidden = false;
@@ -780,19 +814,37 @@ export function wireTours() {
     nBox.addEventListener('input', () => boxNote(nBox, ''));
     nBox.addEventListener('dblclick', () => nBox.select());
     SW_FILL.scan = keep => {
-      const was = varSel.value;
+      const was = varSel.value, had = varTab; varTab = project.tab;
       varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, settingName(el, path) + ' of ' + sweptPart(el))));      // (the setting first: a closed box too narrow for both cuts the part's name)
-      if ([...varSel.options].some(o => o.value === was)) varSel.value = was;
+      if (!varSel.options.length) varSel.append(h('option', { value: '', disabled: '', selected: '' }, 'none: press \u223f beside a setting'));
+      // (the one picked, or with another of the bench's tabs on show since, or none yet, one of the tab on show)
+      const has = [...varSel.options].map(o => o.value), here = allSweeps().find(([el]) => onTab(el));
+      if (has.includes(was) && (had === project.tab || !here)) varSel.value = was; else if (here) varSel.value = here[0].id + '|' + here[1];
       nameVar();
       fillTargets(targetSel);
+      if (varSel.value !== was) targetHere();
       measure();
       if (studyJob && studyJob.tab === 'scan') return;       // (one under way: its plot, till it ends)
       if (keep && shown && shown === STUDIES.scan) showScan(); else clearScan();
     };
     // the scan on show and the state it was last drawn in: where its setting was, and whether the bench had changed since
     let shown = null, shownAt = null, shownOld = false;
-    const nameVar = () => { const o = varSel.selectedOptions[0]; varSel.title = o ? o.textContent : ''; };
-    varSel.addEventListener('change', nameVar);
+    const nameVar = () => { const o = varSel.selectedOptions[0]; varSel.title = o && o.value ? o.textContent : ''; nameRange(); };
+    // (its From and To, set on the Play tab)
+    const nameRange = () => {
+      const [id, path] = varSel.value.split('|'), el = getEl(id), sw = el && el.sweeps && el.sweeps[path], box = document.getElementById('scanRange');
+      const u = sw ? swUnit(el, path) : '';
+      box.parentElement.hidden = !sw;
+      box.textContent = sw ? fmtNum(sw.min) + ' to ' + fmtNum(sw.max) + (u ? (u === '\u00b0' ? '' : ' ') + u : '') : '';
+    };
+    /* what is measured is on the tab of the setting scanned, where that tab has something to measure: light stays on its tab */
+    let varTab = null;
+    const targetHere = () => {
+      const el = getEl(varSel.value.split('|')[0]), T = getEl(targetSel.value);
+      if (!el || !T || T.bench === el.bench) return;
+      const to = measurable().find(e => e.bench === el.bench); if (to) targetSel.value = to.id;
+    };
+    varSel.addEventListener('change', () => { nameVar(); targetHere(); measure(); });
     const clearScan = () => { shown = null; result.textContent = ''; plotGone(cv); cv.style.opacity = ''; setBox.replaceChildren(); setBox.hidden = true; };
     /* where the reading was best, as the metric's goals have it: its first goal if that is the smallest or the largest
        (the smallest of its size for a reading that counts either way of 0, as the optimiser does); a metric first
@@ -806,7 +858,7 @@ export function wireTours() {
       if (!good.length || !getEl(S.id)) { setBox.replaceChildren(); setBox.hidden = true; return; }
       const best = bestOf(S.key, good), word = { min: 'smallest', max: 'largest' };
       setBox.replaceChildren(...best.map(({ g, abs, q }) => h('button', { class: 'rt-btn', type: 'button',
-        title: 'Set ' + S.setting + ' to ' + scanValue(q.v, S.points) + (S.unit ? ' ' + S.unit : '') + ', where ' + metricBare(S.key, S.metric).toLowerCase() + ' on ' + S.target + ' was ' + (g === 'min' && abs ? 'nearest 0' : word[g]) + ' (' + metricText(S.key, q.raw) + '). One Undo step',
+        title: 'Set ' + S.setting + ' to ' + scanValue(q.v, S.points) + (S.unit ? ' ' + S.unit : '') + ', where ' + metricBare(S.key, S.metric).toLowerCase() + ' on ' + S.target + ' was ' + (g === 'min' && abs ? 'nearest 0' : word[g]) + ' (' + metricText(S.key, q.raw, Math.max(...good.map(p => Math.abs(p.raw)))) + '). One Undo step',
         onclick: () => {
           const el = getEl(S.id);
           if (!el || !el.sweeps || !el.sweeps[S.path]) { toast('That setting is no longer swept.', true); return; }
@@ -837,9 +889,9 @@ export function wireTours() {
       const left = pts.filter(q => q.left).length, leftSays = left ? ' At ' + left + (left > 1 ? ' steps' : ' step') + ' light still going round a cavity when the power floor or the interaction limit stopped the trace is left out.' : '';
       if (!good.length) { result.textContent = old + (cut ? did : '') + 'Nothing read there at any step.' + no + lowSays; return; }
       const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
-      const at = v => scanValue(v, pts);
-      result.textContent = old + did + metricBare(key, S.metric) + ' on ' + S.target + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
-        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' + readSaid(S) + (S.peaks ? ' ' + S.peaks : '') + no + lowSays + leftSays +
+      const at = v => scanValue(v, pts), [loTxt, hiTxt] = metricTexts(key, [lo.raw, hi.raw]);
+      result.textContent = old + did + metricBare(key, S.metric) + ' on ' + S.target + ' from ' + loTxt + ' (at ' + at(lo.v) + ') to ' +
+        hiTxt + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' + readSaid(S) + (S.peaks ? ' ' + S.peaks : '') + no + lowSays + leftSays +
         (now === null ? '' : Math.min(...range) <= now && now <= Math.max(...range) ? ' The dashed line is where it is set now.' : ' It is set at ' + at(now) + ' now, off this plot.');
     };
     // the bench changed since, by anything but the setting scanned (undone, it is the scan's again)
@@ -848,6 +900,7 @@ export function wireTours() {
     SW_SYNC.scan = () => {
       if (studyJob) return;
       if (famBox._again) famBox._again();
+      nameRange();
       if (!shown || STUDIES.scan !== shown) return;
       const el = getEl(shown.id), v = el && getPath(el, shown.path);
       if ((typeof v === 'number' ? v : null) !== shownAt || behind(shown) !== shownOld) showScan();

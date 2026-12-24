@@ -4011,11 +4011,11 @@ const TESTS = [
       const ok1 = a.value === '-100.00015' && b.value === '100.0002' && whole(a) && whole(b);
       type(0, '-2'); type(1, '2'); await wait(30);
       const back = Math.abs(ins()[0].offsetWidth - w0) <= 1;                     // its column as it was
-      // a dock too narrow for the row: its record and remove buttons stay in view
+      // a dock too narrow for the row on one line: it takes two, all of it in view
       const pane = d.querySelector('[data-swpane="play"]');
       pane.style.cssText = 'width:560px;flex:none'; type(0, '-100.00015'); type(1, '100.0002'); await wait(30);
       const X = d.querySelector('#swPlayList .rt-swacts button:last-child').getBoundingClientRect(), P = pane.getBoundingClientRect();
-      const kept = pane.scrollWidth > pane.clientWidth && X.right <= P.right + 0.5 && X.left >= P.left;
+      const kept = pane.scrollWidth <= pane.clientWidth && X.right <= P.right + 0.5 && X.left >= P.left;
       pane.style.cssText = '';
       d.getElementById('sweepsClose').click();
       if (!(ok1 && back && kept)) console.log('long range', { kept, x: X.right, p: P.right, a: [a.value, a.scrollWidth, a.clientWidth], b: [b.value, b.scrollWidth, b.clientWidth], w0, w: ins()[0] && ins()[0].offsetWidth });
@@ -4147,8 +4147,8 @@ const TESTS = [
       const cv = d.getElementById('scanPlot'), read = cv.parentElement.querySelector('.rt-lread'), A = cv._area;
       const at = f => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new W.PointerEvent('pointermove', { clientX: r.left + A.l + f * A.w, clientY: r.top + A.t + A.h / 2, bubbles: true })); return read.textContent; };
       const a = at(0.27), b = at(0.73), end = at(1.2);
-      const pts = J.scan('Lens', 'x', 'Screen', 'rms', 5), um = t => parseFloat((/RMS spot ([\d.]+) \u00b5m/.exec(t) || [])[1]);
-      const reads = [[a, '1.1', 1], [b, '1.3', 3], [end, '1.4', 4]].every(([t, v, i]) => t.startsWith('x ' + v + ' ') && Math.abs(um(t) / (1000 * pts[i].raw) - 1) < 1e-3) && a !== b;
+      const pts = J.scan('Lens', 'x', 'Screen', 'rms', 5), um = t => parseFloat((/^([\d.]+) \u00b5m at x /.exec(t) || [])[1]);
+      const reads = [[a, '1.1', 1], [b, '1.3', 3], [end, '1.4', 4]].every(([t, v, i]) => t.includes(' at x ' + v + ' ') && t.endsWith('RMS spot') && Math.abs(um(t) / (1000 * pts[i].raw) - 1) < 1e-3) && a !== b;
       cv.dispatchEvent(new W.PointerEvent('pointerleave', {}));
       const gone = !read.textContent.trim();
       d.getElementById('sweepsClose').click();
@@ -4662,6 +4662,26 @@ const TESTS = [
     },
   },
   {
+    name: 'In the narrowest dock, a laptop with both panels open, a sweep\u2019s row is whole on two or three lines, and From and To show ten figures',
+    why: 'the dock had 335 px for a row that needs 585: its Hz, slider and buttons were off its edge, and a To of 40.000633 was cut (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), bad = [];
+      J.load(bench('swnarrow', [src({ name: 'HeNe 633 nm', width: 10, rays: 15 }), { type: 'mirror', id: 'm', name: 'Moving mirror', x: 40, y: 0, angle: 180, length: 20, sweeps: { x: { min: 39.999367, max: 40.000633, freq: 0.125, phase: 120, wave: 'triangle' } } }, screen({ name: 'Screen', x: 60 })]));
+      $('btnSweepsWin').click(); const list = $('swPlayList');
+      for (const w of [335, 420, 560, 640]) {
+        list.style.width = w + 'px'; await wait(80);
+        const box = list.getBoundingClientRect();
+        for (const c of list.querySelectorAll('tr[data-k]:not(.rt-swsub) td > *')) { const r = c.getBoundingClientRect(); if (r.width < 8 || r.right > box.right + 0.5 || r.left < box.left - 0.5) bad.push([w, c.getAttribute('aria-label') || c.className || c.tagName, r.left - box.left, r.right - box.left]); }
+        for (const c of list.querySelectorAll('input[type=text]')) if (c.scrollWidth > c.clientWidth) bad.push([w, c.getAttribute('aria-label'), c.value, c.scrollWidth, c.clientWidth]);
+        const tr = list.querySelector('tr[data-k]').getBoundingClientRect(); if (tr.height > 90) bad.push([w, 'row', tr.height]);
+      }
+      list.style.width = ''; $('sweepsClose').click();
+      if (bad.length) console.log('narrow sweeps', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'With several bench tabs a sweep\u2019s row, and the other tabs\u2019 lists, say which its part is on, follow a tab\u2019s new name, and the table still fits its dock',
     why: 'two tabs each with a Lens swept gave two rows \u201cLens x\u201d that nothing told apart; with one tab no tab is named (1 = as described)',
     want: 1, tol: 0, unit: '',
@@ -4727,6 +4747,26 @@ const TESTS = [
       const ok = names[0] === 'x of f = 50 mm biconvex' && names[1] === 'thickness 1 of f = 50 mm biconvex' && t0 === names[0] && t1 === names[1];
       if (!ok) console.log('setting names', JSON.stringify([names, t0, t1]));
       return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The Scan form starts on the bench tab on show, measures there, gives the setting\u2019s From and To, and says how to sweep one when there is none',
+    why: 'with two tabs it offered the first tab\u2019s setting and screen while the second was on show, a box with nothing in it said nothing, and the range scanned was only on the Play tab (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      const on = (t, x) => [{ type: 'source', id: 'S' + t, name: 'S' + t, x: -40, y: 0, bench: 'b' + t }, { type: 'lens', id: 'L' + t, name: 'L' + t, x: 0, y: 0, angle: 0, bench: 'b' + t, sweeps: { x: sw(-x, x) } }, { type: 'screen', id: 'C' + t, name: 'Cam' + t, x: 60, y: 0, angle: 180, bench: 'b' + t }];
+      const open = async els => { J.load({ format: 'jekray', version: 1, benches: [{ id: 'b1', name: 'One', view: { cx: 0, cy: 0, scale: 4 } }, { id: 'b2', name: 'Two', view: { cx: 0, cy: 0, scale: 4 } }], tab: 'b2', elements: els }); await wait(40); $('btnScan').click(); await wait(40); };
+      const now = () => [$('scanVar').value, $('scanTarget').value, ($('scanRange') || {}).textContent, $('scanVar').selectedOptions[0] && $('scanVar').selectedOptions[0].textContent];
+      try {
+        await open([...on(1, 5), ...on(2, 7.5)]); const a = now();
+        $('scanVar').value = 'L1|x'; $('scanVar').dispatchEvent(new W.Event('change', { bubbles: true })); const b = now();
+        $('sweepsClose').click(); await wait(20);
+        const bare = on(2, 1); delete bare[1].sweeps; await open(bare); const c = now();
+        const ok = a[0] === 'L2|x' && a[1] === 'C2' && a[2] === '-7.5 to 7.5 mm' && b[1] === 'C1' && b[2] === '-5 to 5 mm' && c[0] === '' && /^none: press/.test(c[3]) && $('scanRange').parentElement.hidden;
+        if (!ok) console.log('scan form', JSON.stringify([a, b, c]));
+        return ok ? 1 : 0;
+      } finally { $('sweepsClose').click(); }
     },
   },
   {
@@ -7482,7 +7522,7 @@ const TESTS = [
   },
   {
     name: 'The focus tour can be followed to the end',
-    why: 'a source, a lens in the beam, a screen in the light, selected, then moved to the focus: each step moves the tour on by itself (steps reached, as a number)',
+    why: 'a source, a lens in the beam, a screen in the light, selected as it is added (Next), then moved to the focus: each other step moves the tour on by itself (steps reached, as a number)',
     want: 123456, tol: 0, unit: '',
     run: J => {
       J.load({ format: 'jekray', version: 1, name: 'T', elements: [] });
@@ -7493,7 +7533,7 @@ const TESTS = [
       const l = J.add('lens'); step();
       J.setParam(l, 'x', 100); J.setParam(l, 'y', y0); step();
       const sc = J.add('screen'); J.setParam(sc, 'x', 130); J.setParam(sc, 'y', y0); step();
-      J.select(sc); step();
+      [...rigDoc().querySelectorAll('#coach button')].find(b => b.textContent === 'Next').click(); step();      // (selected as it was added: the step waits to be read)
       let best = [0, Infinity];
       for (let x = 140; x < 165; x += 0.25) { J.setParam(sc, 'x', x); J.trace(); const st = J.stats(sc); if (st && st.rms < best[1]) best = [x, st.rms]; }
       J.setParam(sc, 'x', best[0]); step();
@@ -7554,7 +7594,7 @@ const TESTS = [
           const step = () => { J.trace(); return J.tourTick().i; };
           const s0 = J.add('source'); step(); const y0 = J.getParam(s0, 'y'), l = J.add('lens'); step();
           J.setParam(l, 'x', 100); J.setParam(l, 'y', y0); step();
-          const sc = J.add('screen'); J.setParam(sc, 'x', 130); J.setParam(sc, 'y', y0); step(); J.select(sc); const at = step();
+          const sc = J.add('screen'); J.setParam(sc, 'x', 130); J.setParam(sc, 'y', y0); step(); [...rigDoc().querySelectorAll('#coach button')].find(b => b.textContent === 'Next').click(); const at = step();
           let best = [0, Infinity];
           for (let x = 135; x < 170; x += 0.1) { J.setParam(sc, 'x', x); J.trace(); const st = J.stats(sc), r = st && (light.rays ? st.rms : st.beam.w); if (r < best[1]) best = [x, r]; }
           const near = Math.round(best[0]), pass = [];
@@ -9493,6 +9533,24 @@ const TESTS = [
         [['G', 0, 'SC', 0], ['D2', 0, 'SC', 1]], () => J.elec.scope('SC'));
       const [r0, r1] = [a[0].range, a[1].range];
       return (r0[0] === r1[0] && r0[1] === r1[1] ? 0 : 1) + (r0[0] < 0.25 && r0[1] > 0.8 && r0[1] - r0[0] < 1 ? 0 : 1) + (b[0].range[1] < 2 && b[1].range[0] > 50 ? 0 : 1);
+    },
+  },
+  {
+    name: 'While a sweep plays a scope\u2019s two channels keep one scale or two, as they had, and a scale of its own is said',
+    why: 'a second channel swept from a tenth to nine tenths of the first went to a volt axis of its own under a third of it and back, every cycle, with nothing said: the vertical titles drawn as it plays (1 kind), and with nothing playing and 0.1 V beside 1 V, \u201cch2 on its own scale\u201d (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), P = W.CanvasRenderingContext2D.prototype, was = P.fillText; let seen = [];
+      const B = elecBench([elecPart('sig', 'G', { amp: 1 }), elecPart('sig', 'H', { amp: 0.1, sweeps: { amp: { min: 0.1, max: 0.9, freq: 1, phase: 0, wave: 'triangle' } } }), elecPart('scope', 'SC', { span: 0.003 })], [['G', 0, 'SC', 0], ['H', 0, 'SC', 1]]);
+      J.experimental(true);
+      P.fillText = function (t, ...r) { if (/^ch\d/.test(t)) seen.push(String(t)); return was.call(this, t, ...r); };
+      try {
+        J.load(B); J.select('SC'); await wait(400); const still = [...new Set(seen)];
+        seen = []; J.sweepPlay('H', 'amp'); await wait(300); seen = []; await wait(2200); const kinds = [...new Set(seen)], n = seen.length; J.sweepPause('H', 'amp');
+        const ok = still.some(t => /^ch2 on its own scale, V/.test(t)) && n > 10 && !kinds.some(t => /^ch1, ch2/.test(t)) && kinds.some(t => /^ch2 on its own/.test(t));
+        if (!ok) console.log('scope scale', JSON.stringify([still, kinds, n]));
+        return ok ? 1 : 0;
+      } finally { P.fillText = was; J.experimental(false); }
     },
   },
   {
@@ -19102,6 +19160,35 @@ const TESTS = [
     },
   },
   {
+    name: 'Enter goes from box to box down the whole of a part\u2019s panel, from one table to the next, and on after a value that makes the panel afresh',
+    why: 'it went on within some tables, stayed in the last box of each and in every box of others, and left Focal length with no box at all, so the next number typed went nowhere. A lens and an oscilloscope: every press lands in a box, each after the one before (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      const name = i => i.dataset.path || i.getAttribute('aria-label') || (i.labels && i.labels[0] ? i.labels[0].textContent : i.tagName);
+      const key = k => d.activeElement.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      W.focus();
+      for (const el of [bk7Lens({ name: 'P' }), { type: 'elec', kind: 'scope', name: 'P', x: 0, y: 0 }, src({ name: 'P' })]) {
+        J.load(bench('steps', [el])); J.select('P'); await wait(80);
+        const shown = () => [...d.querySelectorAll('#panel input[type="text"]:not(:disabled)')].filter(i => i.offsetParent && !i.readOnly && !i.closest('.rt-readout'));
+        shown().find(i => i.dataset.path === 'x').focus();
+        let at = shown().indexOf(d.activeElement);
+        for (let n = 0; n < 8; n++) {
+          key('Enter'); await wait(5);
+          const k = shown().indexOf(d.activeElement);
+          if (k !== at + 1) { bad.push([el.type, n, at, k, name(d.activeElement)]); break; }
+          at = k;
+        }
+      }
+      // a focal length typed: the lens and its panel are made afresh, and the next box is ready
+      J.load(bench('stepf', [bk7Lens({ name: 'P' })])); J.select('P'); await wait(80);
+      const f = [...d.querySelectorAll('#panel label')].find(l => /^Focal length/.test(l.textContent)), box = f && d.getElementById(f.htmlFor);
+      if (box) { box.focus(); box.value = '80'; box.dispatchEvent(new W.Event('input', { bubbles: true })); key('Enter'); await wait(60); if (d.activeElement.tagName !== 'INPUT' || /^Focal length/.test(name(d.activeElement))) bad.push(['focal length', d.activeElement.tagName]); } else bad.push(['no focal length box']);
+      if (bad.length) console.log('enter steps', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'Figures worked out from a part’s settings sit among them, and are right',
     why: 'a figure that follows from the settings alone is a row among them, in italics. An off-axis parabola (R 50.8, conic −1, offset 50.8) turns the beam 90° to a focus 50.8 mm away; a 600 line/mm grating blazed at 500 nm has grooves 1.6667 µm apart cut at 8.627°; a fibre of 4.4 µm core and NA 0.12 accepts 6.892° and is single-mode above 689.7 nm; a 5 mm iris is 19.63 mm² open; a gain line 30 nm wide at 1064 nm is 7944 GHz; an AOM at 80 MHz in 4200 m/s has a 52.5 µm sound wave; a 20 mm right-angle prism’s hypotenuse is 28.284 mm; a quarter-wave plate delays 90°; a ×10 amplifier is 20 dB; a 3 dB fibre attenuator passes 50.12 %. A vapour cell’s Doppler width is among its settings and no longer in its readout. How many are wrong (0).',
     want: 0, tol: 0, unit: '',
@@ -19516,6 +19603,96 @@ const TESTS = [
     },
   },
   {
+    name: 'In each tour, at a laptop\u2019s, a tablet\u2019s and a phone\u2019s size, the part to click is not under the card, no part of the tour\u2019s bench is under the card or out of sight, and a step done as it appears waits for Next',
+    why: 'the card lay over the list the step asks to click in (0 to 31% of the tile showed), the lens went 169 mm under the beam on a phone, the bench lay out of sight or under the last cards once the Sweeps panel opened, and \u201cClick the screen\u201d went by unread (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const bad = [], wait = ms => new Promise(r => setTimeout(r, ms));
+      for (const [w, hh] of [[1357, 676], [1280, 720], [1024, 768], [390, 844]]) {
+        const fr = document.createElement('iframe'); fr.style.cssText = 'position:absolute;left:-3000px;top:0;border:0;width:' + w + 'px;height:' + hh + 'px';
+        try {
+          fr.src = rigWin().location.href; document.body.append(fr);
+          for (let i = 0; i < 600 && !(fr.contentWindow && fr.contentWindow.JEKray && fr.contentWindow.JEKray.project && fr.contentWindow.JEKray.project()); i++) await wait(50);
+          const W = fr.contentWindow, J = W.JEKray, D = fr.contentDocument, frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+          const tick = async (n = 2) => { let t; for (let i = 0; i < n; i++) { await frames(1); t = J.tourTick(); } await frames(1); return t; };
+          for (const tour of w === 1280 ? ['michelson'] : w === 1024 ? ['focus', 'michelson'] : ['focus', 'michelson', 'periscope']) {
+            const say = t => bad.push(w + ' ' + tour + ' ' + t);
+            J.load({ format: 'jekray', version: 1, name: 'T', elements: [] }); if (w > 760) J.select(null);
+            J.tourStart(tour); await tick();
+            const own = () => J.serialize().elements, step = () => D.querySelector('#coach .rt-coachhead span').textContent;
+            const look = () => {
+              const c = D.getElementById('coach').getBoundingClientRect(), b = D.getElementById('bench').getBoundingClientRect(), v3 = D.querySelector('.rt-stage.v3d');
+              for (const e of own()) {
+                const q = v3 ? J.view3d.pointOnScreen([e.x, e.y, e.z === undefined ? 75 : e.z]) : (p => ({ x: p[0], y: p[1] }))(J.elScreen(e.name)), x = q.x + b.x, y = q.y + b.y;
+                const at = x > 0 && y > 0 && x < w && y < hh ? D.elementFromPoint(x, y) : null, on = at && (at.id === 'bench' || at.classList.contains('rt-v3d'));
+                if (x > c.left && x < c.right && y > c.top && y < c.bottom) say(step() + ': ' + e.name + ' under the card');
+                else if (!on) say(step() + ': ' + e.name + ' out of sight (' + (at ? at.id || at.className : 'off the page') + ')');
+              }
+            };
+            const add = async kind => {
+              [...D.querySelectorAll('.rt-rgroup[data-parts~="' + kind + '"]')].find(e => e.offsetParent).click(); await tick(1);
+              const t = D.querySelector('.rt-pulse'), r = t.getBoundingClientRect();
+              if (t.dataset.add !== kind) { say(step() + ': ' + kind + ' is not the one highlighted'); return null; }
+              let seen = 0; for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) { const e = D.elementFromPoint(r.x + r.width * i / 8, r.y + r.height * j / 8); if (e && t.contains(e)) seen++; }
+              if (seen < 49) say(step() + ': ' + kind + ' covered, ' + seen + ' of 49 points show');
+              t.click(); await tick(); look();
+              return J.serialize().elements.filter(e => e.type === kind).pop().name;
+            };
+            try {
+              const s = J.byName(await add('source')), set = async (n, p) => { J.set(n, p); J.trace(); await tick(); look(); };
+              if (tour === 'focus') {
+                await set(await add('lens'), { x: s.x + 70, y: s.y });
+                await set(await add('screen'), { x: s.x + 100, y: s.y });
+                const last = await tick(3), words = D.getElementById('coach').textContent, next = [...D.querySelectorAll('#coach button')].find(b => b.textContent === 'Next');
+                if (last.i !== 4 || !/what arrives/.test(words) || !next) say('step 5 is not there to be read: ' + last.i);
+                else { next.click(); if ((await tick()).i !== 5) say('Next does not go on'); }
+              } else if (tour === 'michelson') {
+                await set(await add('cube'), { x: s.x + 70, y: s.y });
+                const m1 = await add('mirror'); await set(m1, { x: s.x + 115, y: s.y, angle: 180 });
+                const m2 = await add('mirror');
+                J.set(m2, { x: s.x + 70, y: s.y - 40, angle: 90 }); J.trace(); if ((await tick()).i !== 3) say('a mirror at the output port passes for the second arm');
+                await set(m2, { x: s.x + 70, y: s.y + 40, angle: -90 });
+                await set(await add('screen'), { x: s.x + 70, y: s.y - 35, angle: 90 });
+                J.select(m1); await tick(); look();
+                D.querySelector('#panel .rt-sweep-toggle[aria-label="Sweep X over a range"]').click(); await wait(100);
+                if ((await tick()).i !== 6) say('the sweep is not seen'); look();
+                [...D.querySelectorAll('#coach button')].find(b => b.textContent === 'Skip step').click(); await tick(); look();
+              } else {
+                await J.view3d.set(true); await tick(); look();
+                const m1 = await add('mirror'); await set(m1, { tip: 45 });
+                const m2 = await add('mirror'); await set(m2, { tip: -45 });
+                await add('screen'); if (!(await tick()).final) say('the end is not reached');
+              }
+            } catch (err) { say(step() + ' ' + err.message); }
+            J.tourEnd(); if (D.querySelector('.rt-stage.v3d')) await J.view3d.set(false);
+            const x = D.getElementById('sweepsClose'); if (x && x.offsetParent) x.click();
+          }
+        } finally { fr.remove(); }
+      }
+      if (bad.length) console.log('tours seen', bad.length, bad.slice(0, 30).join('\n'));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'On a window 761 to 960 px wide the bench and its panels are as tall as the window, and a part\u2019s panel is all in it',
+    why: 'the bench was as tall as the words of the panel beside it: 178 px on an empty bench, 1585 px with a part picked, its middle far under the window\u2019s foot; under 900 px the part\u2019s values were off the right edge (1 = the bench reaches the foot, the page does not scroll and the panel is whole)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const rig = document.getElementById('rig'), was = rig.style.cssText, D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      try {
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', name: 'S', x: 0, y: 0 }] });
+        for (const [w, hh] of [[960, 800], [820, 1180], [768, 1024], [800, 600]]) for (const pick of [null, 'S']) {
+          rig.style.width = w + 'px'; rig.style.height = hh + 'px'; J.select(pick); await wait(120);
+          const r = D.querySelector('.rt-stagecol').getBoundingClientRect();
+          const p = D.getElementById('panel').getBoundingClientRect(), scrolls = rigWin().getComputedStyle(D.documentElement).overflowY !== 'hidden';
+          if (Math.abs(r.bottom - hh) > 1 || scrolls || (pick && !(p.width > 300 && p.right <= w + 1))) bad.push([w, hh, pick, Math.round(r.height), scrolls, Math.round(p.right)].join(' '));
+        }
+      } finally { rig.style.cssText = was; J.select(null); await wait(80); }
+      if (bad.length) console.log('narrow window', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A screen\u2019s Readout gives its centroid\u2019s place on the bench beside its distance along the screen',
     why: 'light 1 mm above the axis on a screen as it is added (facing back along x) read a centroid of \u22121 mm, the screen\u2019s own axis running the other way: an inverted image could be taken for an upright one (1 when both are given)',
     want: 1, tol: 0, unit: '',
@@ -19726,7 +19903,7 @@ const TESTS = [
       $('btnScan').click(); await wait(100);
       $('scanMetric').value = 'power'; $('scanRun').click();
       for (let i = 0; i < 400 && !/steps of/.test(said()); i++) await wait(20);
-      const fresh = /^\d+ steps/.test(said()) && !old(), csv = $('scanPlot')._csv.cols[0] === 'P3_Transmission_axis_from_p_deg' && $('scanPlot')._pick($('scanPlot')._area.l + 5).startsWith('Transmission axis from p 0\u00b0 ');
+      const fresh = /^\d+ steps/.test(said()) && !old(), csv = $('scanPlot')._csv.cols[0] === 'P3_Transmission_axis_from_p_deg' && $('scanPlot')._pick($('scanPlot')._area.l + 5).includes(' at Transmission axis from p 0\u00b0 ');
       J.setParam('P3', 'axis', 30); await wait(200); const moved = !old();
       J.select('P2'); await wait(60); [...d.querySelectorAll('#panel button')].find(b => b.textContent === 'Delete').click(); await wait(250); const gone = old();
       $('btnUndo').click(); await wait(300); const undone = !old();
@@ -19991,6 +20168,26 @@ const TESTS = [
     },
   },
   {
+    name: 'A part dropped that is bigger than the view stays where it was dropped, the bench no smaller than takes it in',
+    why: 'an oscilloscope dropped on an empty bench was centred in the view and the bench made ten times smaller, away from the pointer (1 when its middle is within 60 px of the pointer, it takes over half its height, and a lens dropped moves nothing)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), frames = async () => { for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const view = () => { const S = J.serialize(), v = S.view || S.benches[0].view; return [v.cx, v.cy, v.scale]; };
+      const drop = async key => {
+        J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 7.4 }, elements: [] }); await frames();
+        const r = cv.getBoundingClientRect(), x = r.left + r.width * 0.5 + 30, y = r.top + r.height * 0.55, dt = new W.DataTransfer(); dt.setData('application/x-jekray-part', key);
+        for (const t of ['dragover', 'drop']) cv.dispatchEvent(new W.DragEvent(t, { dataTransfer: dt, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+        const el = J.serialize().elements[0], p = J.elScreen(el.name), v = view(), q = [cv.clientWidth, cv.clientHeight]; await frames();
+        return { off: Math.hypot(p[0] + r.left - x, p[1] + r.top - y), v, q };
+      };
+      const a = await drop('elec:scope'), b = await drop('lens');
+      const ok = a.off < 60 && a.v[2] < 7.4 && a.v[2] > 0.9 && b.off < 6 && b.v[2] === 7.4;
+      if (!ok) console.log('dropped part', JSON.stringify([a, b]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The wheel over the overview map zooms the bench about the middle of the view',
     why: 'the map comes up under the pointer as the bench is zoomed in, and the wheel did nothing from then on: the scale after a turn of 100 over it is e^0.15 of what it was, the middle where it was (1 when both hold)',
     want: 1, tol: 0, unit: '',
@@ -20221,6 +20418,28 @@ const TESTS = [
       const got = await go(false) + '; ' + await go(true);
       if (got !== 'turned, name kept; still, name moved') throw new Error(got);
       return 1;
+    },
+  },
+  {
+    name: 'A right click on a part moves nothing on the bench: its panel comes out when the menu goes',
+    why: 'the panel opened under the menu and the drawing slid 250 px to clear it (1 when the part is picked and its panel away while the menu is open, the view as it was, and the panel out after Escape, or at once for a menu item that is in it)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 6 }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }, { type: 'screen', id: 'C', name: 'C', x: -40, y: 0, angle: 0 }] });
+      J.select(null); await frames(3);
+      const r0 = cv.getBoundingClientRect(), right = r0.width - 30, v = J.serialize().view, x = v.cx + (right - r0.width / 2) / v.scale;
+      J.setParam('M', 'x', x); await frames(3);
+      const out = () => D.getElementById('panel').style.display !== 'none', menu = () => !D.getElementById('ctxMenu').hidden, picked = () => (J.selection ? J.selection() : [J.selected && J.selected()]).length > 0;
+      const click = async () => { const r = cv.getBoundingClientRect(), p = J.elScreen('M'); cv.dispatchEvent(new W.MouseEvent('contextmenu', { clientX: r.left + p[0], clientY: r.top + p[1], button: 2, bubbles: true, cancelable: true })); await frames(4); };
+      const was = J.elScreen('M').join(), away = !out(); await click();
+      const a = away && menu() && !out() && J.elScreen('M').join() === was;
+      D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await frames(4);
+      const b = !menu() && out() && /^M/.test(D.querySelector('#panel h2, #panel .rt-title, #panel').textContent) && J.elScreen('M')[0] < cv.clientWidth;
+      J.select(null); await frames(3); await click(); [...D.querySelectorAll('#ctxMenu button')].find(q => /^Colours/.test(q.textContent)).click(); await frames(2);
+      const c = out() && !menu();
+      if (!(a && b && c)) console.log('right click', JSON.stringify([a, b, c, away, out(), was, J.elScreen('M')]));
+      return a && b && c ? 1 : 0;
     },
   },
   {

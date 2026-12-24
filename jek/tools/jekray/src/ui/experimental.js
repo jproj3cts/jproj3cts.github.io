@@ -238,7 +238,7 @@ export function addPart(key, at) {
   addElement(key); track('part', key);
   const el = selected();
   if (el && put) { Object.assign(V(), v0); [el.x, el.y, el.angle] = [put.x, put.y, put.angle]; sheetShows(el); changed(true); }
-  if (el) viewTakes(el);
+  if (el) viewTakes(el, put && at);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...recentParts().filter(k => k !== key)].slice(0, 8))); } catch (err) { /* not kept: fine */ }
   railRecent();
 }

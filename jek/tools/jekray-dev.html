@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-rt-theme="dark">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -10,6 +10,8 @@
 <title>Dev: JEKray</title>
 <!-- one address: www.jeksys.net to the same page on jeksys.net, the one the account service accepts -->
 <script>if (location.hostname === 'www.jeksys.net') location.replace('https://jeksys.net' + location.pathname + location.search + location.hash);</script>
+<!-- the theme before anything is painted (render.js sets it again as the app starts; its test mode starts in the light one) -->
+<script id="jekTheme">try { var t = localStorage.getItem('jekray-theme') || (/(^|[#?&])test\b/.test(location.hash + location.search) ? 'light' : 'dark'); if (t === 'light' || (t === 'system' && !matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.rtTheme = 'light'; } catch (e) {}</script>
 <!-- the usage counts' one early part (io/usage.js has the rest, and says what is sent): a visit that ends before the
      bench is drawn, which the app's own code, further down this large page, may not have loaded yet to count. Sent
      as the app's other counts are, and not when they would not be (test mode, an embed, Do Not Track or Global
@@ -366,6 +368,7 @@
               <div>
                 <div class="rt-rows">
                   <div class="rt-f"><label for="scanVar">Setting</label><select id="scanVar"></select></div>
+                  <div class="rt-f" title="Set on the Play tab"><span class="rt-fname">From and To</span><output id="scanRange" for="scanVar"></output></div>
                   <div class="rt-f"><label for="scanTarget">Measured on</label><select id="scanTarget"></select></div>
                   <div class="rt-f"><label for="scanFam">Measured with</label><select id="scanFam"></select></div>
                   <div class="rt-f"><label for="scanMetric">Metric</label><select id="scanMetric"></select></div>

@@ -298,3 +298,15 @@ test('the Bench panel names a glass the light meets outside its range, and the p
   // a lens no light reaches changes no figure
   assert.match(row(100, [{ ...LENS, id: 'L2', name: 'L2', x: 20, y: 200 }]), /\(L\)$/);
 });
+
+/* A source narrowed to a point on the way to being a point source: with no divergence yet nothing fixes its waist
+   (it became lam/(pi 1e-9), 201 m); then its divergence alone does, w0 = lam/(pi tan(half)). */
+test('a beam width of 0 leaves the waist alone until there is a divergence, which then sets it', async () => {
+  const { setParam } = await import('../../src/state/params.js');
+  load([{ ...SRC, width: 4, w0: 2, divergence: 0 }], GAUSS);
+  const s = byId('S');
+  setParam(s, 'width', 0);
+  near(s.w0, 2, 1e-9, 'the waist at width 0');
+  setParam(s, 'divergence', 4);
+  near(s.w0, 632.8e-6 / (Math.PI * Math.tan(2 * Math.PI / 180)), 1e-9, 'the waist of 4 degrees');
+});

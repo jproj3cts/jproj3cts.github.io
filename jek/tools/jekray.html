@@ -1530,11 +1530,15 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-exp { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; border: 1px dashed currentColor; color: var(--jek-ink-soft); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
 
   .rt-news-all { margin: 0 0 0.6rem; }
-  .rt-scripts #scriptCode { width: 100%; min-height: 13rem; box-sizing: border-box; font-family: var(--jek-mono); font-size: 0.8rem; line-height: 1.4; tab-size: 2; resize: vertical; margin: 0.4rem 0; }
+  /* (of one height, the output's room there from the start, so that Run and Stop stay where they are as lines come) */
+  .rt-scripts[open] { display: flex; flex-direction: column; height: min(48rem, calc(100vh - 2rem)); max-height: none; box-sizing: border-box; }
+  .rt-scripts > * { flex: none; }
+  .rt-scripts #scriptCode { flex: 0 1 auto; width: 100%; height: 17rem; min-height: 6rem; box-sizing: border-box; font-family: var(--jek-mono); font-size: 0.8rem; line-height: 1.4; tab-size: 2; resize: vertical; margin: 0.4rem 0; }
   .rt-script-bar { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0; }
   .rt-script-bar select { max-width: 14rem; }
-  .rt-script-out { max-height: 32vh; overflow: auto; margin-top: 0.4rem; padding: 0.5rem 0.6rem; border: 1px solid var(--jek-line); border-radius: 3px; background: rgba(0,0,0,0.03); font-family: var(--jek-mono); font-size: 0.78rem; }
-  .rt-script-out:empty { display: none; }
+  .rt-scripts .rt-script-out { flex: 1 0 9rem; min-height: 0; }
+  .rt-script-out { overflow: auto; margin-top: 0.4rem; padding: 0.5rem 0.6rem; border: 1px solid var(--jek-line); border-radius: 3px; background: rgba(0,0,0,0.03); font-family: var(--jek-mono); font-size: 0.78rem; }
+  .rt-script-out:empty::before { content: 'What the script writes and returns is shown here.'; color: var(--jek-ink-soft); }
   .rt-script-out pre { margin: 0; white-space: pre-wrap; }
   .rt-script-out table { border-collapse: collapse; margin: 0.2rem 0; }
   .rt-script-out th, .rt-script-out td { padding: 0.15rem 0.6rem 0.15rem 0; border-bottom: 1px solid var(--jek-line); text-align: right; white-space: nowrap; }
@@ -3101,6 +3105,14 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
     </div>
   </dialog>
 
+  <dialog class="rt-dialog" id="closeTabDialog" aria-labelledby="closeTabHead">
+    <h2 id="closeTabHead">Close this tab?</h2>
+    <p id="closeTabWords"></p>
+    <div class="rt-actions">
+      <button class="rt-btn" id="closeTabNo">Keep the tab</button>
+      <button class="rt-btn primary" id="closeTabYes">Close the tab</button>
+    </div>
+  </dialog>
   <dialog class="rt-dialog" id="newDialog">
     <h2>Start a new bench?</h2>
     <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Earlier versions. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
@@ -17673,11 +17685,12 @@ function meshTris(M) {
   for (let j = 0; j < 3 * n; j++) { const v = I[j]; if (v >= nv) return new Float32Array(0); for (let k = 0; k < 3; k++) T[3 * j + k] = V[3 * v + k] / 65535 * S[k] - S[k] / 2; }
   return T;
 }
-/* its triangles and their bounding-volume tree, worked out once a mesh */
+/* its triangles and their bounding-volume tree, worked out once a mesh: a copy of a part has the original's */
 const meshCache = new Map();
 function meshOf(el) {
   const M = el.mesh; if (!M || !M.data) return null;
   const size = M.size ? M.size.join(',') : '', hit = meshCache.get(el.id); if (hit && hit.data === M.data && hit.size === size) return hit;
+  for (const o of meshCache.values()) if (o.size === size && o.data === M.data) { meshCache.set(el.id, o); return o; }
   const T = meshTris(M), n = Math.floor(T.length / 9);
   // the tree: nodes [lo xyz, hi xyz, first, count (leaf) or -1, left, right], triangles sorted into place
   const idx = new Uint32Array(n); for (let i = 0; i < n; i++) idx[i] = i;
@@ -17785,8 +17798,8 @@ function meshCuts(el, P, d, L, w, lam, from) {
   cutsKept.set(key, out);
   return out;
 }
-// an object as it stands, for what is kept of it
-const placeKey = (el, M) => [el.id, meshMark(el.mesh), M.size, el.x, el.y, zOf(el), el.angle, el.tip, el.roll, el.scale].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
+// an object as it stands, for what is kept of it (its shape and place, not its id: two alike in one place are one)
+const placeKey = (el, M) => [meshMark(el.mesh), M.size, el.x, el.y, zOf(el), el.angle, el.tip, el.roll, el.scale].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
 /* An opaque object's shadow on a beam at the plane through P: what it has met of the light by then (meshDepth, past from),
    kept as the signed distance to the shadow's edge (positive in the light, in mm), as a stop's edge is told to the beam and
    the field: (u, v) => margin, on a grid N by N over ±L. Null when the shadow misses the square. */
@@ -18330,9 +18343,10 @@ function trisTopView(name, T, tip, roll, grid) {
 /* how high a body's highest point stands over the bench (mm): bodies are drawn lowest first, so one lying over
    another covers the lines of the one beneath */
 function bodyTop(el, z) { const v = meshTopView(el); return z + (v ? v.top * (el.scale || 1) : 0); }
+/* (an imported body's by its mesh, not the part: a copy of it is drawn with the view its original has) */
 function meshTopView(el) {
   const M = meshOf(el); if (!M || !M.n) return null;
-  return topKept(el.id, meshMark(el.mesh) + '|' + (el.tip || 0) + '|' + (el.roll || 0), () => topView(M.T, el.tip || 0, el.roll || 0));
+  return topKept('mesh', meshMark(el.mesh) + '|' + (el.tip || 0) + '|' + (el.roll || 0), () => topView(M.T, el.tip || 0, el.roll || 0));
 }
 /* Each part's page in the docs, by what the part is: its type, or its kind in the fibre, circuit and chip palettes.
    A page is under its palette's folder by the part's type or kind unless it has a name of its own here
@@ -27762,9 +27776,10 @@ function hitTest(px, py, of = null) {
   const boxHit = hooks.boxHit(x, y); if (boxHit) return boxHit;
   // a drawing over the light is met first, one under it last; the parts in their own order (PART_UI)
   const rank = e => e.type === 'draw' ? (e.layer === 'over' ? -1 : 9) : PART_UI[e.type] ? PART_UI[e.type].rank : 9;
-  const at = new Map(project.elements.map((e, i) => [e, i]));
+  // (of one rank, the one drawn on top: the highest of imported bodies, else the last on the bench, as render.js draws them)
+  const at = new Map(project.elements.map((e, i) => [e, i])), tops = new Map(), top = e => { if (!tops.has(e)) tops.set(e, bodyTop(e, zOf(e))); return tops.get(e); };
   // in the Draw palette only drawings are picked on the bench (a part by its name, for moving that)
-  const els = project.elements.filter(e => onTab(e) && !e.hide3d && !hooks.boxHidden(e) && (!partsLocked() || e.type === 'draw') && (!of || of(e))).sort((a, b) => rank(a) - rank(b) || (a.type === 'draw' && b.type === 'draw' ? at.get(b) - at.get(a) : 0));
+  const els = project.elements.filter(e => onTab(e) && !e.hide3d && !hooks.boxHidden(e) && (!partsLocked() || e.type === 'draw') && (!of || of(e))).sort((a, b) => rank(a) - rank(b) || (a.type === 'stl' && b.type === 'stl' ? top(b) - top(a) : 0) || at.get(b) - at.get(a));
   for (const el of els) {
     const f = frame(el);
     const [lx, ly] = toLocal(f, x, y);
@@ -56053,11 +56068,16 @@ function diffractionSection(el, more) {
     const says = D ? curveWords(D, vs(el).diffView) : '';
     curveKey.textContent = says; curveKey.hidden = !says;
     cv.style.opacity = box.style.opacity = busy && !playing.size ? '0.5' : '';      // while sweeps play, each field shows as it arrives
+    // (nothing to draw: why, where the plot would be, and no plot or buttons for it. Its field on the way: the plot keeps its place)
+    const none = !D && !busy;
+    why.hidden = !none; frame.hidden = zoom.hidden = none;
     if (!D) {
       keyBox.style.display = 'none';
+      if (none) scaleRow.style.display = 'none';
       drawDiff(cv, null, el);
-      box.replaceChildren(h('p', { class: 'note' }, busy ? 'Computing the field\u2026' : lightMode() !== 'field' ? 'The diffracted field is worked out in the Diffracted field light model (Settings \u203a Diffracted field). In this model the readout reads the ' + (lightMode() === 'gauss' ? 'Gaussian beams.' : 'rays.') :
-        'No beam reaches the front of this screen. The field comes from Gaussian sources and from ray fans with a width or a divergence: a single ray has no aperture to diffract.'));
+      why.textContent = !none ? '' : lightMode() !== 'field' ? 'The diffracted field is worked out in the Diffracted field light model (Settings \u203a Diffracted field). In this model the readout reads the ' + (lightMode() === 'gauss' ? 'Gaussian beams.' : 'rays.') :
+        'No beam reaches the front of this screen. The field comes from Gaussian sources and from ray fans with a width or a divergence: a single ray has no aperture to diffract.';
+      box.replaceChildren(...(busy ? [h('p', { class: 'note' }, 'Computing the field\u2026')] : []));
       return;
     }
     drawDiff(cv, D, el);
@@ -56122,8 +56142,10 @@ function diffractionSection(el, more) {
       ...notes.map(t => h('p', { class: 'note' }, t)));
   };
   const getZ = () => plotZoom(el, vs(el).diffView), redraw = () => drawDiff(cv, diffractionLater(el).D, el);
-  panel.append(tabs, scaleRow, plotFrame(cv, () => 'diff-' + vs(el).diffView, getZ, redraw), keyBox, curveKey,
-    zoomControls(cv, getZ, redraw, () => !['map', 'phase', 'pol'].includes(vs(el).diffView), more, face), box);
+  const why = h('p', { class: 'rt-plotnone', hidden: true }), frame = plotFrame(cv, () => 'diff-' + vs(el).diffView, getZ, redraw);
+  // (no zoom while nothing is drawn: the plot would come up later zoomed to where the wheel had been)
+  const zoom = zoomControls(cv, () => (cv._full ? getZ() : null), redraw, () => !['map', 'phase', 'pol'].includes(vs(el).diffView), more, face);
+  panel.append(tabs, scaleRow, why, frame, keyBox, curveKey, zoom, box);
   bindSync(cv, refresh);
 }
 
@@ -78221,7 +78243,8 @@ function showCtxMenu(x, y, items) {
   const m = document.getElementById('ctxMenu');
   m.replaceChildren(...items.map(it => it === '-' ? h('div', { class: 'sep' }) :
     h('button', { type: 'button', role: 'menuitem', disabled: it.off && !it.why ? '' : null, class: it.off && it.why ? 'rt-off rt-proneed' : null, 'aria-disabled': it.off && it.why ? 'true' : null, title: it.off && it.why ? it.why : null,
-      onclick: () => { hideCtxMenu(); if (it.off) { if (it.why) { if (!/^Sign in/.test(it.why)) toast(it.why, true); hooks.proFix(it.label.toLowerCase()); } } else it.fn(); } }, it.label, it.key && !(it.off && it.why) ? h('span', { class: 'k' }, it.key) : null)));
+      // (shut and that painted before the work of it: a copy of a large body took most of a second)
+      onclick: () => { hideCtxMenu(); if (it.off) { if (it.why) { if (!/^Sign in/.test(it.why)) toast(it.why, true); hooks.proFix(it.label.toLowerCase()); } } else answerFirst(it.fn); } }, it.label, it.key && !(it.off && it.why) ? h('span', { class: 'k' }, it.key) : null)));
   m.hidden = false;
   // placed, then moved by however far off it landed: whatever box it is fixed to
   m.style.left = '0px'; m.style.top = '0px';
@@ -78680,7 +78703,8 @@ function wireActions() {
   });
   function benchContext(e) {
     const rect = canvas.getBoundingClientRect(), px = e.clientX - rect.left, py = e.clientY - rect.top, at = [wx(px), wy(py)];
-    const hit = hitTest(px, py) || (labelAt(px, py) || {}).el || null, fh = hit || partsLocked() ? null : fibreAtPx(px, py);
+    // (a chosen part under the pointer is the one meant, though another lies over it, as for the left button)
+    const hit = hitTest(px, py, x => x.id === selectedId || extraSel.has(x.id)) || hitTest(px, py) || (labelAt(px, py) || {}).el || null, fh = hit || partsLocked() ? null : fibreAtPx(px, py);
     if (fh) {
       panelWaits(true); setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender();
       showCtxMenu(e.clientX, e.clientY, [
@@ -78792,11 +78816,23 @@ function addBench() {
   changed(true);
 }
 
+/* a tab with parts on it is asked about first (the page's own question: the browser's box holds everything, the sweeps
+   playing too, until it is answered) */
 function removeBench(id) {
   if (project.benches.length < 2) return;
+  const n = allParts().filter(e => e.bench === id).length;
+  if (!n) { closeBench(id); return; }
+  const dlg = document.getElementById('closeTabDialog'), parts = n === 1 ? 'part' : n + ' parts';
+  document.getElementById('closeTabHead').textContent = 'Close ' + benchName(id) + '?';
+  document.getElementById('closeTabWords').textContent = 'The ' + parts + ' on it ' + (n === 1 ? 'goes' : 'go') + ' with it. Undo brings the tab back with ' + (n === 1 ? 'its part.' : 'its parts.');
+  document.getElementById('closeTabNo').onclick = () => dlg.close();
+  document.getElementById('closeTabYes').onclick = () => { dlg.close(); closeBench(id); };
+  if (!dlg.open) dlg.showModal();
+}
+function closeBench(id) {
+  if (project.benches.length < 2 || !project.benches.some(b => b.id === id)) return;
   const els = allParts().filter(e => e.bench === id);
   const name = benchName(id);
-  if (els.length && !confirm('Close ' + name + ', and delete the ' + els.length + ' element' + (els.length === 1 ? '' : 's') + ' on it?')) return;
   checkpoint();
   for (const e of els) stopSweepsFor(e);
   dropParts(new Set(els.map(e => e.id)));
@@ -78893,13 +78929,13 @@ function renderBenchTabs() {
    four housings were 200 MB, and of a machine's twenty, a gigabyte: the page ran out of memory.) */
 const MESH_POOL = new Map(), MESH_REF = '\u0001';
 const meshOut = (k, v) => { if (k !== 'mesh' || !v || typeof v.data !== 'string' || v.data.length < 512) return v; const mark = meshMark(v); MESH_POOL.set(mark, v.data); return Object.assign({}, v, { data: MESH_REF + mark }); };
-/* what else a bench has besides its parts: its name, its settings, the tab on show and each tab's view. Kept (first in the
-   step) by the step before another bench takes this one's place, so Undo brings back the bench whole; an ordinary step
-   leaves them out, and Undo of it leaves them as they are. */
+/* what else a bench has besides its parts: its name, its settings, the tab on show and each tab's view, and whether it had
+   changes not saved (Save's dot). Kept (first in the step) by the step before another bench takes this one's place, so Undo
+   brings back the bench whole; an ordinary step leaves them out, and Undo of it leaves them as they are. */
 const WHOLE = ['name', 'uid', 'snap', 'maxBounces', 'ghosts', 'light', 'library', 'cavityLock', 'notes', 'labelMm', 'labelFixed', 'labelHide', 'labelPx', 'style', 'mods'];
 /* the bench's settings of its light and its grid, which every step keeps */
 const LIGHT_KEPT = ['light', 'ghosts', 'maxBounces', 'snap'];
-const wholeOf = () => ({ at: placeNow(), set: Object.fromEntries(WHOLE.filter(k => project[k] !== undefined).map(k => [k, project[k]])), tab: project.tab, views: project.benches.map(b => [b.id, b.view]) });
+const wholeOf = () => ({ at: placeNow(), unsaved, set: Object.fromEntries(WHOLE.filter(k => project[k] !== undefined).map(k => [k, project[k]])), tab: project.tab, views: project.benches.map(b => [b.id, b.view]) });
 const isWhole = step => step.startsWith('{"whole":');
 /* (a setting a sweep is moving is kept as it was before the sweep began to play, s: where the sweeps away from their start began; now: as it stands at this step, for what is
    worked out from the bench on show) */
@@ -79059,6 +79095,8 @@ function goBack(step) {
   if (whole) { stopAll(); restore(step); } else sweepsThrough(() => restore(step));
   if (text) saver.sendLeft(was, text, name);
   if (whole) saver.backTo(whole.at);
+  // (another bench's: its dot as it was. The bench's own: it is not what was saved any more)
+  markUnsaved(!whole || (cloud ? cloud.dirty : whole.unsaved));
 }
 function undo() {
   if (!history.length) return;
@@ -87559,6 +87597,15 @@ if (!screen) throw new Error('Put a screen on the bench first.');
 const S = J.stats(screen.name);
 log('rms', S.rms, 'mm;', S.powerPct, '% of the light from the sources reaching it');
 return S;`, 'js'],
+  ['Move a part', `// Move the first lens 5 mm along x, and read the spot on the first screen before and after.
+// The lens stays where it is put: one step, which Undo takes back.
+const lens = J.elements().find(e => e.type === 'lens'), screen = J.elements().find(e => e.type === 'screen');
+if (!lens || !screen) throw new Error('This needs a lens and a screen.');
+const before = J.stats(screen.name).rms;
+J.set(lens.name, 'x', lens.x + 5);
+const after = J.stats(screen.name).rms;
+log(lens.name, 'moved to x =', J.get(lens.name, 'x'), 'mm; spot', before, 'mm, then', after, 'mm');
+return { before, after };`, 'js'],
   ['Sweep a part to a table', `// Move the first lens along x and read the spot at each place.
 // The result is a table; Save as keeps it (CSV, JSON, Excel, NumPy or MATLAB) for a plot.
 const lens = J.elements().find(e => e.type === 'lens'), screen = J.elements().find(e => e.type === 'screen');
@@ -87582,6 +87629,17 @@ if screen is None:
 S = J.stats(screen['name'])
 log('rms', S['rms'], 'mm;', S['powerPct'], '% of the light from the sources reaching it')
 result = S`, 'py'],
+  ['Move a part', `# Move the first lens 5 mm along x, and read the spot on the first screen before and after.
+# The lens stays where it is put: one step, which Undo takes back.
+lens = next((e for e in J.elements() if e['type'] == 'lens'), None)
+screen = next((e for e in J.elements() if e['type'] == 'screen'), None)
+if lens is None or screen is None:
+    raise RuntimeError('This needs a lens and a screen.')
+before = J.stats(screen['name'])['rms']
+J.set(lens['name'], 'x', lens['x'] + 5)
+after = J.stats(screen['name'])['rms']
+log(lens['name'], 'moved to x =', J.get(lens['name'], 'x'), 'mm; spot', before, 'mm, then', after, 'mm')
+result = {'before': before, 'after': after}`, 'py'],
   ['Sweep a part to a table', `# Move the first lens along x and read the spot at each place.
 # The result is a table; Save as keeps it (CSV, JSON, Excel, NumPy or MATLAB) for a plot.
 import numpy as np
@@ -87784,7 +87842,8 @@ function runInWorker(code, lang, say, onLog) {
       else if (m.t === 'done') {
         if (lang === 'py' && !/^Python could not be loaded/.test(m.R.error || '')) SCRIPT_W.py = true;
         const R = Object.assign(m.R, { where: 'worker', saves: m.saves || [], pageOnly: m.pageOnly || (m.R.error && /\b(window|document)\b/.test(code) ? 'page' : '') });
-        R.note = scriptTakeUp(m, run.start);
+        R.refused = !!m.bench && steadySnapshot() !== run.start;
+        R.note = scriptTakeUp(m, R.refused);
         end(R);
       }
     };
@@ -87813,10 +87872,10 @@ function steadySnapshot() {
   return JSON.stringify(S);
 }
 /* the end of a run in the worker, on the page: its bench taken up (one change, Undo puts it back) if it changed it
-   and this bench has not been changed meanwhile; then what it asked of the page (a tab shown, a part selected, sweeps paused) */
-function scriptTakeUp(m, start) {
+   and this bench has not been changed meanwhile (refused: it has); then what it asked of the page (a tab shown, a part selected, sweeps paused) */
+function scriptTakeUp(m, refused) {
   const P = window.JEKray;
-  if (m.bench && steadySnapshot() !== start) return 'The bench was changed while the script ran, so what the script changed was not applied: run it again to apply it.';
+  if (refused) return 'The bench was changed while the script ran, so what the script changed was not applied: run it again to apply it.';
   if (m.bench) adoptBench(JSON.parse(m.bench), m.whole);
   if (m.tab && !m.whole) P.showTab(m.tab);
   for (const [op, name, tab] of m.ops || []) { if (op === 'select') P.select(name, tab || undefined); else if (op === 'pause') P.sweepPause(); }
@@ -87824,7 +87883,7 @@ function scriptTakeUp(m, start) {
   return m.bench ? 'The script’s changes were applied to the bench as one step: Undo puts it back.' : '';
 }
 
-/* run a script's text: { result, logs, error, traceback, ms, where, stopped?, pageOnly?, note? }. It runs in the script
+/* run a script's text: { result, logs, error, traceback, ms, where, stopped?, pageOnly?, note?, refused? }. It runs in the script
    worker, on a copy of the bench (Stop ends it: stopScript), with what it changed taken up when it ends; or on the page
    (o.page, or where there can be no worker), as typing it into the console would, the bench checkpointed first so Undo
    puts it back. o.onLog(line) is told each log() line as it comes. Python is fetched and started first, the first time
@@ -87884,6 +87943,8 @@ function wireScripts() {
   const add = (name, code, lang) => { lang = lang === 'py' ? 'py' : 'js'; scripts.push({ name, code, lang }); cur = scripts.length - 1; keepLang(lang); saveScripts(scripts); showList(); };
   // a run's output: its log() lines as they come, what Python's loading is doing, and while it runs the time it has taken
   let logBox = null, status = null, timer = 0;
+  // (its last line kept in view as it is written, unless it has been scrolled back to read)
+  const atEnd = () => out.scrollHeight - out.scrollTop - out.clientHeight < 8, toEnd = () => { out.scrollTop = out.scrollHeight; };
   const show = (R) => {
     out.replaceChildren();
     for (const l of R.logs) out.append(h('div', { class: 'rt-script-log' }, l));
@@ -87920,7 +87981,7 @@ function wireScripts() {
     else chipShow(null);
   };
   // while the window is closed with a script running: that it is, with Open and Stop, among the bench's bars (ui/sweeps.js)
-  let chip = null, unread = false;
+  let chip = null;
   const chipShow = s => {
     const on = s !== null && !dlg.open;
     if (on && !chip) {
@@ -87942,18 +88003,18 @@ function wireScripts() {
     let seen = false;
     const into = () => { if (!seen) { seen = true; out.scrollIntoView({ block: 'nearest' }); } };     // on a phone the output is below the fold
     const say = text => { status.textContent = text; into(); };
-    const onLog = line => { logBox.append(h('div', { class: 'rt-script-log' }, line)); into(); if (out.scrollHeight - out.scrollTop - out.clientHeight < 60) out.scrollTop = out.scrollHeight; };
+    const onLog = line => { const end = atEnd(); logBox.append(h('div', { class: 'rt-script-log' }, line)); into(); if (end) toEnd(); };
     const onPage = o.page || !scriptWorkerOk();
     if (onPage) runBtn.disabled = true; else busy(true);
     try {
       const R = await runScript(ed.value, langOf(), say, { page: o.page, onLog });
-      show(R);
-      // (ended with the window closed: said on the bench, what it wrote kept for when the window is opened)
-      if (!dlg.open && !R.stopped) { unread = true; toast('The script “' + (current() ? current().name : 'script') + '” ' + (R.error ? 'failed: ' + R.error : 'is done') + '. Tools › Scripts… has what it wrote', !!R.error); }
+      const end = atEnd(); show(R); if (end) toEnd();
+      // (ended with the window closed: said on the bench, with whether what it changed was applied. What it wrote is in the window until the next run)
+      if (!dlg.open && !R.stopped) toast('The script “' + (current() ? current().name : 'script') + '” ' + (R.error ? 'failed: ' + R.error : R.refused ? 'is done, but its changes were not applied, as the bench was changed while it ran: run it again to apply them' : 'is done') + '. Tools › Scripts… has what it wrote', !!R.error || !!R.refused);
       // what it asked save() for, made into files now it has ended (a stopped run saves nothing)
       if (!R.stopped && R.saves && R.saves.length) {
         const names = await saveScriptFiles(R.saves, current() ? current().name : 'script');
-        if (names.length) out.append(h('div', { class: 'rt-script-note', id: 'scriptSaved' }, 'Saved ' + names.join(', ') + '.'));
+        if (names.length) { const end = atEnd(); out.append(h('div', { class: 'rt-script-note', id: 'scriptSaved' }, 'Saved ' + names.join(', ') + '.')); if (end) toEnd(); }
       }
     } finally { runBtn.disabled = false; busy(false); }
   };
@@ -88004,9 +88065,9 @@ function wireScripts() {
     gate.hidden = !why;
     if (why) gate.replaceChildren(h('b', null, 'Scripts need JEKrayPro. '), /^Sign in/.test(why) ? 'Sign in, top right, to run one. ' : 'Subscribe from the account menu, or join a team with a plan, to run one. ',
       h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => designPro('run scripts') }, /^Sign in/.test(why) ? 'Sign in' : 'See JEKrayPro'));
-    if (!scriptRunning()) { runBtn.disabled = !!why; if (!unread) out.replaceChildren(); unread = false; }
+    if (!scriptRunning()) { runBtn.disabled = !!why; }
     if (!why) scriptWarm(langOf());
-    dlg.showModal();
+    dlg.showModal(); toEnd();
     ed.focus();
   });
 }
@@ -88395,9 +88456,9 @@ const TOURS = {
     { text: 'Add a lens: click the highlighted button in the parts bar, then <b>Lens</b>.', target: 'lens', done: () => tourEls('lens').length, after: () => tourPlace('lens', -20, -35) },
     { text: 'Drag the lens up into the beam. The rays bend towards a focus about 50 mm past it.', done: () => tourEls('lens').some(tourLit) },
     { text: 'Add a <b>Screen</b>, from the highlighted button, and drag it past the lens into the rays.', target: 'screen', done: () => tourEls('screen').some(tourLit) },
-    { text: 'Click the screen. Its panel shows what arrives: the spot, its size, and the beam’s profile.',
-      ready: 'The screen is selected, and its panel shows what arrives: the spot, its size, and the beam’s profile.', done: () => { const e = selected(); return e && e.type === 'screen'; } },
-    { text: 'Drag the screen along the beam until the spot is smallest. The <b>RMS spot</b> in the panel falls as you reach the focus.', 
+    { text: 'Click the screen. The line at the top of its panel gives the spot’s RMS radius and how much of the light reaches the screen.',
+      ready: 'The screen is selected. The line at the top of its panel gives the spot’s RMS radius and how much of the light reaches the screen.', done: () => { const e = selected(); return e && e.type === 'screen'; } },
+    { text: 'Drag the screen along the beam until the spot is smallest. The <b>Spot</b> at the top of the panel gets smaller as you reach the focus.', 
       // (as near as a drag gets, on the grid it snaps to: its nearest stop to the focus)
       done: () => tourEls('screen').some(e => { const d = tourOffFocus(e); return d !== null && d <= 0.51 * Math.max(1, project.snap || 0); }) },
     { text: 'That’s the focus. Click the lens to change its curvatures or glass and watch the focus move, or turn it round with a right-click. Try the Michelson tour next, or open an example.', final: true }] },

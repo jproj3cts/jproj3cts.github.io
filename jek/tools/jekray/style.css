@@ -514,11 +514,15 @@
   .rt-exp { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; border: 1px dashed currentColor; color: var(--jek-ink-soft); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
 
   .rt-news-all { margin: 0 0 0.6rem; }
-  .rt-scripts #scriptCode { width: 100%; min-height: 13rem; box-sizing: border-box; font-family: var(--jek-mono); font-size: 0.8rem; line-height: 1.4; tab-size: 2; resize: vertical; margin: 0.4rem 0; }
+  /* (of one height, the output's room there from the start, so that Run and Stop stay where they are as lines come) */
+  .rt-scripts[open] { display: flex; flex-direction: column; height: min(48rem, calc(100vh - 2rem)); max-height: none; box-sizing: border-box; }
+  .rt-scripts > * { flex: none; }
+  .rt-scripts #scriptCode { flex: 0 1 auto; width: 100%; height: 17rem; min-height: 6rem; box-sizing: border-box; font-family: var(--jek-mono); font-size: 0.8rem; line-height: 1.4; tab-size: 2; resize: vertical; margin: 0.4rem 0; }
   .rt-script-bar { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0; }
   .rt-script-bar select { max-width: 14rem; }
-  .rt-script-out { max-height: 32vh; overflow: auto; margin-top: 0.4rem; padding: 0.5rem 0.6rem; border: 1px solid var(--jek-line); border-radius: 3px; background: rgba(0,0,0,0.03); font-family: var(--jek-mono); font-size: 0.78rem; }
-  .rt-script-out:empty { display: none; }
+  .rt-scripts .rt-script-out { flex: 1 0 9rem; min-height: 0; }
+  .rt-script-out { overflow: auto; margin-top: 0.4rem; padding: 0.5rem 0.6rem; border: 1px solid var(--jek-line); border-radius: 3px; background: rgba(0,0,0,0.03); font-family: var(--jek-mono); font-size: 0.78rem; }
+  .rt-script-out:empty::before { content: 'What the script writes and returns is shown here.'; color: var(--jek-ink-soft); }
   .rt-script-out pre { margin: 0; white-space: pre-wrap; }
   .rt-script-out table { border-collapse: collapse; margin: 0.2rem 0; }
   .rt-script-out th, .rt-script-out td { padding: 0.15rem 0.6rem 0.15rem 0; border-bottom: 1px solid var(--jek-line); text-align: right; white-space: nowrap; }

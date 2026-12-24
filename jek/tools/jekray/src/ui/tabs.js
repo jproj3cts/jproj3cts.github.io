@@ -16,7 +16,7 @@ import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { nameInput } from './tours.js';
-import { changed, markUnsaved, showCtxMenu, toast, updateUndoButtons } from './actions.js';
+import { changed, markUnsaved, showCtxMenu, toast, unsaved, updateUndoButtons } from './actions.js';
 import { lightMenuShown } from './panel-cavity.js';
 import { keepSnapshot, scheduleSave } from '../io/autosave.js';
 import { benchEdited } from '../io/nudges.js';
@@ -56,11 +56,23 @@ export function addBench() {
   changed(true);
 }
 
+/* a tab with parts on it is asked about first (the page's own question: the browser's box holds everything, the sweeps
+   playing too, until it is answered) */
 function removeBench(id) {
   if (project.benches.length < 2) return;
+  const n = allParts().filter(e => e.bench === id).length;
+  if (!n) { closeBench(id); return; }
+  const dlg = document.getElementById('closeTabDialog'), parts = n === 1 ? 'part' : n + ' parts';
+  document.getElementById('closeTabHead').textContent = 'Close ' + benchName(id) + '?';
+  document.getElementById('closeTabWords').textContent = 'The ' + parts + ' on it ' + (n === 1 ? 'goes' : 'go') + ' with it. Undo brings the tab back with ' + (n === 1 ? 'its part.' : 'its parts.');
+  document.getElementById('closeTabNo').onclick = () => dlg.close();
+  document.getElementById('closeTabYes').onclick = () => { dlg.close(); closeBench(id); };
+  if (!dlg.open) dlg.showModal();
+}
+function closeBench(id) {
+  if (project.benches.length < 2 || !project.benches.some(b => b.id === id)) return;
   const els = allParts().filter(e => e.bench === id);
   const name = benchName(id);
-  if (els.length && !confirm('Close ' + name + ', and delete the ' + els.length + ' element' + (els.length === 1 ? '' : 's') + ' on it?')) return;
   checkpoint();
   for (const e of els) stopSweepsFor(e);
   dropParts(new Set(els.map(e => e.id)));
@@ -157,13 +169,13 @@ export function renderBenchTabs() {
    four housings were 200 MB, and of a machine's twenty, a gigabyte: the page ran out of memory.) */
 const MESH_POOL = new Map(), MESH_REF = '\u0001';
 const meshOut = (k, v) => { if (k !== 'mesh' || !v || typeof v.data !== 'string' || v.data.length < 512) return v; const mark = meshMark(v); MESH_POOL.set(mark, v.data); return Object.assign({}, v, { data: MESH_REF + mark }); };
-/* what else a bench has besides its parts: its name, its settings, the tab on show and each tab's view. Kept (first in the
-   step) by the step before another bench takes this one's place, so Undo brings back the bench whole; an ordinary step
-   leaves them out, and Undo of it leaves them as they are. */
+/* what else a bench has besides its parts: its name, its settings, the tab on show and each tab's view, and whether it had
+   changes not saved (Save's dot). Kept (first in the step) by the step before another bench takes this one's place, so Undo
+   brings back the bench whole; an ordinary step leaves them out, and Undo of it leaves them as they are. */
 const WHOLE = ['name', 'uid', 'snap', 'maxBounces', 'ghosts', 'light', 'library', 'cavityLock', 'notes', 'labelMm', 'labelFixed', 'labelHide', 'labelPx', 'style', 'mods'];
 /* the bench's settings of its light and its grid, which every step keeps */
 const LIGHT_KEPT = ['light', 'ghosts', 'maxBounces', 'snap'];
-const wholeOf = () => ({ at: placeNow(), set: Object.fromEntries(WHOLE.filter(k => project[k] !== undefined).map(k => [k, project[k]])), tab: project.tab, views: project.benches.map(b => [b.id, b.view]) });
+const wholeOf = () => ({ at: placeNow(), unsaved, set: Object.fromEntries(WHOLE.filter(k => project[k] !== undefined).map(k => [k, project[k]])), tab: project.tab, views: project.benches.map(b => [b.id, b.view]) });
 const isWhole = step => step.startsWith('{"whole":');
 /* (a setting a sweep is moving is kept as it was before the sweep began to play, s: where the sweeps away from their start began; now: as it stands at this step, for what is
    worked out from the bench on show) */
@@ -323,6 +335,8 @@ function goBack(step) {
   if (whole) { stopAll(); restore(step); } else sweepsThrough(() => restore(step));
   if (text) saver.sendLeft(was, text, name);
   if (whole) saver.backTo(whole.at);
+  // (another bench's: its dot as it was. The bench's own: it is not what was saved any more)
+  markUnsaved(!whole || (cloud ? cloud.dirty : whole.unsaved));
 }
 export function undo() {
   if (!history.length) return;

@@ -6592,12 +6592,37 @@ const TESTS = [
       start(); tabs()[1].dispatchEvent(new (doc.defaultView.MouseEvent)('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 100 }));
       const items = [...doc.querySelectorAll('#ctxMenu button')]; if (items.map(b => b.textContent).join() !== 'Rename,Close') bad.push('menu: ' + items.map(b => b.textContent));
       else {
-        const W = doc.defaultView, conf = W.confirm; W.confirm = () => true; items[1].click(); W.confirm = conf;
+        // (asked in the page's own window, which says that Undo brings it back)
+        const W = doc.defaultView, conf = W.confirm, ask = doc.getElementById('closeTabDialog'); let box = 0; W.confirm = () => { box++; return false; };
+        const close = () => { tabs()[1].dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 100 })); [...doc.querySelectorAll('#ctxMenu button')][1].click(); };
+        try {
+          items[1].click(); const words = ask && ask.open ? ask.textContent.replace(/\s+/g, ' ') : '';
+          if (box || !/Close Folding\? The part on it goes with it\. Undo brings the tab back with its part\./.test(words)) bad.push('asked: ' + [box, words]);
+          if (ask) { doc.getElementById('closeTabNo').click(); if (ask.open || tabs().length !== 2) bad.push('kept: ' + tabs().length); close(); doc.getElementById('closeTabYes').click(); }
+        } finally { W.confirm = conf; }
         if (tabs().length !== 1 || !/Undo brings it back/.test(said())) bad.push('closed: ' + [tabs().length, said()]);
         J.undo(); if (tabs().length !== 2 || tab() !== 'b2') bad.push('closed, undone: ' + [tabs().length, tab()]);
       }
       if (bad.length) console.log('undo and tabs', JSON.stringify(bad));
       return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'Undo of a bench opened over this one brings back Save’s dot, and Undo after a save lights it',
+    why: 'a bench changed and never saved, an example opened over it, then Undo: the bench came back without the dot, as if it had been saved. Redo: the example, just opened, has none. A bench saved as a file, then Undo: it is not what was saved (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), dot = () => (D.getElementById('saveDot').hidden ? 0 : 1), bench = (id, x) => ({ format: 'jekray', version: 1, elements: [{ type: 'lens', id, name: id, x, y: 0, angle: 0 }] }), out = [];
+      J.openFileData(bench('Mine', 0)); out.push(dot());
+      const turn = () => { J.select('Mine'); D.getElementById('btnEdit').click(); D.querySelector('#editMenu [data-edit="rot"]').click(); };
+      turn(); out.push(dot());
+      J.openFileData(bench('Theirs', 5)); out.push(dot());
+      J.undo(); out.push(J.byName('Mine') ? dot() : 'no bench'); J.redo(); out.push(J.byName('Theirs') ? dot() : 'no bench');
+      J.undo(); const C = rigWin().HTMLAnchorElement.prototype, was = C.click; C.click = () => {};
+      try { D.getElementById('btnSaveFile').click(); } finally { C.click = was; }
+      out.push(dot()); J.undo(); out.push(dot());
+      if (out.join() !== '0,1,0,1,0,0,1') console.log('dot', out.join());
+      return out.join() === '0,1,0,1,0,0,1' ? 1 : 0;
     },
   },
   {
@@ -7629,12 +7654,12 @@ const TESTS = [
   },
   {
     name: 'A drag begun on a chosen part takes the choice, though a part not chosen lies over it there; a click there chooses that other one',
-    why: 'a lens chosen with a mirror beside it, and a second lens, listed before it, standing in the same place. A drag from there moved the second lens alone and lost the choice. Now the chosen two move and stay chosen; a press let go without a drag chooses the other lens; with Shift it joins the choice; with the one lens alone chosen, a drag moves that (1 when all hold)',
+    why: 'a lens chosen with a mirror beside it, and a second lens, listed after it and so drawn over it, standing in the same place. A drag from there moved the second lens alone and lost the choice. Now the chosen two move and stay chosen; a press let go without a drag chooses the other lens; with Shift it joins the choice; with the one lens alone chosen, a drag moves that (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const cv = rigDoc().getElementById('bench'), W = rigWin(), names = ['Over', 'Mine', 'Mate'], L = (name, x) => ({ type: 'lens', id: name, name, x, y: 0, angle: 0, diameter: 25 });
       const go = async (chosen, dx, o = {}) => {
-        J.load(bench('over', [L('Over', 0), L('Mine', 0.5), { type: 'mirror', id: 'Mate', name: 'Mate', x: 40, y: 0, angle: 90, length: 10 }])); J.selectMany(chosen); for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); J.setView({ cx: 0, cy: 0, scale: 5 }); J.redraw();
+        J.load(bench('over', [L('Mine', 0.5), L('Over', 0), { type: 'mirror', id: 'Mate', name: 'Mate', x: 40, y: 0, angle: 90, length: 10 }])); J.selectMany(chosen); for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); J.setView({ cx: 0, cy: 0, scale: 5 }); J.redraw();
         const r = cv.getBoundingClientRect(), at = q => ({ bubbles: true, cancelable: true, view: W, clientX: r.left + r.width / 2 + q, clientY: r.top + r.height / 2, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...o }), x0 = names.map(n => J.byName(n).x);
         cv.dispatchEvent(new W.PointerEvent('pointerdown', { ...at(0), button: 0, buttons: 1 }));
         if (dx) for (const q of [dx / 2, dx]) cv.dispatchEvent(new W.PointerEvent('pointermove', { ...at(q), buttons: 1 }));
@@ -20058,7 +20083,7 @@ const TESTS = [
                 await set(await add('lens'), { x: s.x + 70, y: s.y });
                 await set(await add('screen'), { x: s.x + 100, y: s.y });
                 const last = await tick(3), words = D.getElementById('coach').textContent, next = [...D.querySelectorAll('#coach button')].find(b => b.textContent === 'Next');
-                if (last.i !== 4 || !/what arrives/.test(words) || !next) say('step 5 is not there to be read: ' + last.i);
+                if (last.i !== 4 || !/at the top of its panel/.test(words) || !next) say('step 5 is not there to be read: ' + last.i);
                 else { next.click(); if ((await tick()).i !== 5) say('Next does not go on'); }
               } else if (tour === 'michelson') {
                 await set(await add('cube'), { x: s.x + 70, y: s.y });
@@ -20857,6 +20882,27 @@ const TESTS = [
     },
   },
   {
+    name: 'A right click means the part drawn on top, or the chosen one under the pointer',
+    why: 'two lenses, one partly over the other: the menu came up for the one underneath, though the one on top was chosen, and Delete took the wrong part. Nothing chosen: the one drawn last. The lower one chosen: that one, as a press of the left button has it (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const lens = (id, x) => ({ type: 'lens', id, name: id, x, y: 0, angle: 0, diameter: 25, surfaces: [{ R: 40 }, { R: -40 }], gaps: [8], materials: [{ glass: 'N-BK7' }] });
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 6 }, elements: [lens('Under', 0), lens('Over', 3)] });
+      const at = async who => {
+        J.select(who); await frames();
+        const p = J.elScreen('Over'), r = cv.getBoundingClientRect();
+        cv.dispatchEvent(new W.MouseEvent('contextmenu', { clientX: r.left + p[0] - 9, clientY: r.top + p[1], button: 2, bubbles: true, cancelable: true })); await frames();
+        const got = J.selectedName();
+        D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await frames();
+        return got;
+      };
+      const got = [await at('Over'), await at(null), await at('Under')].join();
+      if (got !== 'Over,Over,Under') console.log('right click on two', got);
+      return got === 'Over,Over,Under' ? 1 : 0;
+    },
+  },
+  {
     name: 'A part\u2019s right-click menu opens its colours and moves its name',
     why: 'neither was there, and a name dragged on the bench moved the part',
     want: 1, tol: 0, unit: ' (1 = as described)',
@@ -20884,8 +20930,9 @@ const TESTS = [
       const cv = D.getElementById('bench'), ev = (t, x, y, b) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new W.PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: t === 'pointermove' ? -1 : 0, buttons: b, clientX: r.left + x, clientY: r.top + y })); };
       const drag = async (a, b) => { ev('pointermove', ...a, 0); ev('pointerdown', ...a, 1); ev('pointermove', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1); ev('pointermove', ...b, 1); ev('pointerup', ...b, 0); await frames(); };
       const got = [];
+      // (the circulator second: zoomed in, the laser is large enough to reach over it, and the last on the bench is the one on top)
       for (const scale of [5, 1, 0.5, 0.2, 0.15]) {
-        J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale }, elements: [{ type: 'fcomp', kind: 'circ', id: 'C', name: 'C', x: 0, y: 0, angle: 0 }, { type: 'fcomp', kind: 'laser', id: 'L', name: 'L', x: -100 / scale, y: 60 / scale, angle: 0 }] }); await frames();
+        J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale }, elements: [{ type: 'fcomp', kind: 'laser', id: 'L', name: 'L', x: -100 / scale, y: 60 / scale, angle: 0 }, { type: 'fcomp', kind: 'circ', id: 'C', name: 'C', x: 0, y: 0, angle: 0 }] }); await frames();
         const c = J.elScreen('C'); await drag(c, [c[0], c[1] - 60]);
         const y = J.byName('C').y * scale, c2 = J.elScreen('C'), p = J.portScreen('C', 0), q = J.portScreen('L', 0), d = Math.hypot(p[0] - c2[0], p[1] - c2[1]), k = Math.max(d, 7) / d;   // (from the port, or just past it where it is on top of the middle)
         await drag([c2[0] + (p[0] - c2[0]) * k, c2[1] + (p[1] - c2[1]) * k], q);
@@ -20959,6 +21006,28 @@ const TESTS = [
     },
   },
   {
+    name: 'A Diffraction tab with no field says why where the plot would be, and the wheel zooms nothing there',
+    why: 'in Rays or Gaussian beams the tab was a tall blank plot with the reason under it, below the window’s foot, and the wheel over the blank zoomed the plot that came up later. The reason is shown at the plot’s place, no plot and no zoom buttons; a wheel over a plot still waiting is left to the panel; with the diffracted field on, the plot is there as it opens (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const load = (light, blocked) => J.load({ format: 'jekray', version: 1, light: { rays: light === 'rays', envelope: light === 'gauss', field: light === 'field' }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -40, y: blocked ? 60 : 0, angle: 0, wavelength: 633, width: 2, divergence: 0, gauss: true, w0: 1 }, { type: 'screen', id: 'C', name: 'Screen', x: 40, y: 0, angle: 180, length: 25 }] });
+      const show = async () => { J.select('Screen'); await frames(); const b = [...D.querySelectorAll('#panel button')].find(q => q.textContent === 'Diffraction'); if (b) b.click(); await frames(); };
+      const cv = () => D.querySelector('#panel .rt-diffcv'), seen = e => !!e && e.getClientRects().length > 0, why = () => [...D.querySelectorAll('#panel .rt-plotnone')].find(seen);
+      const wheel = () => { const e = new W.WheelEvent('wheel', { deltaY: -400, bubbles: true, cancelable: true, clientX: 5, clientY: 5 }); cv().dispatchEvent(e); return e.defaultPrevented; };
+      const out = [];
+      for (const [light, says] of [['rays', /reads the rays/], ['gauss', /reads the Gaussian beams/]]) {
+        load(light); await show();
+        out.push(!seen(cv()) && !!why() && says.test(why().textContent) && ![...D.querySelectorAll('#panel .rt-zoom')].some(seen) && !wheel());
+      }
+      load('field', true); await show(); out.push(!seen(cv()) && !!why() && /No beam reaches/.test(why().textContent));
+      load('field'); await show(); out.push(seen(cv()) && !why() && [...D.querySelectorAll('#panel .rt-zoom')].some(seen) && wheel());
+      if (!out.every(Boolean)) console.log('no field', JSON.stringify([out, why() && why().textContent]));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A spectrum analyser’s marker on the highest peak is drawn on its panel’s plot and read in its Readout',
     why: 'ticked, nothing on the panel changed: its marker was on its 3D screen only',
     want: 1, tol: 0, unit: ' (1 = as described)',
@@ -20989,6 +21058,49 @@ const TESTS = [
       const ok = n === 4 && at.length === 2 && at.some(r => /^Laser:/.test(r[0])) && at.some(r => /^From Back mirror:/.test(r[0])) && Math.abs(parseFloat(at[0][1]) / I - 1) < 6e-3;
       if (!ok) console.log('cell rows', n, I, JSON.stringify(rows));
       return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'In the Scripts window Run and Stop stay where they are as lines come, and the last line is in view',
+    why: 'the window grew with the output: Stop moved 70 px up under the hand, and the newest lines were below the window’s foot. 60 lines written: the button at one height before, during and after, the output inside the window, its end in view; scrolled back to read, it is left there (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), kept = W.localStorage.getItem('jek-raytracer-scripts'), $ = id => D.getElementById(id);
+      const until = async f => { for (let i = 0; i < 200 && !f(); i++) await wait(25); return !!f(); }, y = () => Math.round($('scriptRun').getBoundingClientRect().top);
+      try {
+        W.localStorage.setItem('jek-raytracer-scripts', JSON.stringify([{ name: 'Lines', code: '', lang: 'js' }]));
+        J.load({ format: 'jekray', version: 1, elements: [] });
+        $('btnScripts').click(); $('scriptCode').value = "for (let i = 1; i <= 60; i++) { log('line', i); await new Promise(r => setTimeout(r, i === 40 ? 700 : 5)); }"; $('scriptCode').dispatchEvent(new W.Event('input'));
+        const O = $('scriptOut'), end = () => O.scrollHeight - O.scrollTop - O.clientHeight < 2, inside = () => O.getBoundingClientRect().bottom <= $('scriptDialog').getBoundingClientRect().bottom, ys = [y()], out = [];
+        $('scriptRun').click(); await until(() => /line 40/.test(O.textContent)); await wait(50); ys.push(y()); out.push(end(), inside());
+        O.scrollTop = 0; O.dispatchEvent(new W.Event('scroll')); await until(() => /line 45/.test(O.textContent)); out.push(O.scrollTop === 0);
+        O.scrollTop = O.scrollHeight; await until(() => $('scriptDone')); await wait(50); ys.push(y()); out.push(end(), inside());
+        const ok = out.every(Boolean) && ys.every(v => v === ys[0]);
+        if (!ok) console.log('script window', JSON.stringify([ys, out]));
+        return ok ? 1 : 0;
+      } finally { J.scriptStop(); $('scriptDialog').close(); if (kept === null) W.localStorage.removeItem('jek-raytracer-scripts'); else W.localStorage.setItem('jek-raytracer-scripts', kept); }
+    },
+  },
+  {
+    name: 'The Scripts window keeps what the last run wrote, and a script whose changes were not applied says so on the bench',
+    why: 'a run read, the window closed and opened again: its output was gone. The bench changed while a script ran with the window closed: the message said only that the script was done (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), kept = W.localStorage.getItem('jek-raytracer-scripts'), $ = id => D.getElementById(id);
+      const until = async f => { for (let i = 0; i < 200 && !f(); i++) await wait(25); return !!f(); }, put = code => { $('scriptCode').value = code; $('scriptCode').dispatchEvent(new W.Event('input')); $('scriptRun').click(); }, said = () => $('toast').textContent;
+      try {
+        W.localStorage.setItem('jek-raytracer-scripts', JSON.stringify([{ name: 'Mover', code: '', lang: 'js' }]));
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0 }] });
+        $('btnScripts').click(); put("log('still here'); return 1;"); await until(() => $('scriptDone')); $('scriptDialog').close(); $('btnScripts').click();
+        const wrote = /still here/.test($('scriptOut').textContent);
+        const code = "J.set('Lens', 'x', 9); await new Promise(r => setTimeout(r, 400));";
+        put(code); await until(() => J.scriptBusy()); $('scriptDialog').close(); J.setParam('Lens', 'y', 3); await until(() => !J.scriptBusy()); await wait(50);
+        const refused = said(), x = J.getParam('Lens', 'x');
+        $('btnScripts').click(); put(code); await until(() => J.scriptBusy()); $('scriptDialog').close(); await until(() => !J.scriptBusy()); await wait(50);
+        const ok = wrote && /“Mover” is done, but its changes were not applied/.test(refused) && x === 0 && /“Mover” is done\. /.test(said()) && J.getParam('Lens', 'x') === 9;
+        if (!ok) console.log('script kept', JSON.stringify([wrote, refused, x, said(), J.getParam('Lens', 'x')]));
+        return ok ? 1 : 0;
+      } finally { J.scriptStop(); $('scriptDialog').close(); if (kept === null) W.localStorage.removeItem('jek-raytracer-scripts'); else W.localStorage.setItem('jek-raytracer-scripts', kept); }
     },
   },
   {
@@ -22611,6 +22723,20 @@ const TESTS = [
       const grid = n => { for (const q of ['A', 'B']) J.set(q, { popN: n }); };
       grid(1024); out.push(await until(box)); grid(128); await wait(600); out.push(!box(), !J.fieldJobs().length);
       return out.every(Boolean) ? 1 : (console.log('field left', JSON.stringify(out)), 0);
+    }),
+  },
+  {
+    name: 'A right-click menu goes before the work of what was chosen in it',
+    why: 'the page as a reader has it: Duplicate of a large imported body did its work with the menu still up, for up to a second. On the click the menu is shut and the copy not yet made; it is there a moment later (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, W, wait }) => {
+      J.load({ format: 'jekray', version: 1, light: LM.rays, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40, length: 20 }] }); await wait(200);
+      const cv = D.getElementById('bench'), r = cv.getBoundingClientRect(), p = J.elScreen('Lens'), n = () => J.serialize().elements.length;
+      cv.dispatchEvent(new W.MouseEvent('contextmenu', { clientX: r.left + p[0], clientY: r.top + p[1], button: 2, bubbles: true, cancelable: true })); await wait(100);
+      const item = [...D.querySelectorAll('#ctxMenu button')].find(b => b.textContent.startsWith('Duplicate')); item.click();
+      const at = [D.getElementById('ctxMenu').hidden, n()]; await wait(400); at.push(n());
+      if (at.join() !== 'true,1,2') console.log('menu first', at.join());
+      return at.join() === 'true,1,2' ? 1 : 0;
     }),
   },
   {

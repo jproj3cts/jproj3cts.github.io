@@ -127,11 +127,12 @@ export function meshTris(M) {
   for (let j = 0; j < 3 * n; j++) { const v = I[j]; if (v >= nv) return new Float32Array(0); for (let k = 0; k < 3; k++) T[3 * j + k] = V[3 * v + k] / 65535 * S[k] - S[k] / 2; }
   return T;
 }
-/* its triangles and their bounding-volume tree, worked out once a mesh */
+/* its triangles and their bounding-volume tree, worked out once a mesh: a copy of a part has the original's */
 export const meshCache = new Map();
 export function meshOf(el) {
   const M = el.mesh; if (!M || !M.data) return null;
   const size = M.size ? M.size.join(',') : '', hit = meshCache.get(el.id); if (hit && hit.data === M.data && hit.size === size) return hit;
+  for (const o of meshCache.values()) if (o.size === size && o.data === M.data) { meshCache.set(el.id, o); return o; }
   const T = meshTris(M), n = Math.floor(T.length / 9);
   // the tree: nodes [lo xyz, hi xyz, first, count (leaf) or -1, left, right], triangles sorted into place
   const idx = new Uint32Array(n); for (let i = 0; i < n; i++) idx[i] = i;
@@ -239,8 +240,8 @@ export function meshCuts(el, P, d, L, w, lam, from) {
   cutsKept.set(key, out);
   return out;
 }
-// an object as it stands, for what is kept of it
-const placeKey = (el, M) => [el.id, meshMark(el.mesh), M.size, el.x, el.y, zOf(el), el.angle, el.tip, el.roll, el.scale].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
+// an object as it stands, for what is kept of it (its shape and place, not its id: two alike in one place are one)
+const placeKey = (el, M) => [meshMark(el.mesh), M.size, el.x, el.y, zOf(el), el.angle, el.tip, el.roll, el.scale].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
 /* An opaque object's shadow on a beam at the plane through P: what it has met of the light by then (meshDepth, past from),
    kept as the signed distance to the shadow's edge (positive in the light, in mm), as a stop's edge is told to the beam and
    the field: (u, v) => margin, on a grid N by N over ±L. Null when the shadow misses the square. */

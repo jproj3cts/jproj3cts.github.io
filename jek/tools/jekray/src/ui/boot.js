@@ -409,8 +409,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // the bench drawn again on the next frame, as after any change made on the page
     redraw() { requestRender(); },
     /* a promise of the page having caught up with the bench: the trace is the bench's own, nothing is being worked out
-       behind it (the rays, the field, a cavity, a particle's scattering) and the bench and the readouts have been drawn
-       since. true once so; false if ms (30 s unless given) go by first. For whoever drives the page and then reads or
+       behind it (the rays, the field, a cavity, a particle's scattering, a 3D view being opened) and the bench and the
+       readouts have been drawn since. true once so; false if ms (30 s unless given) go by first. For whoever drives the page and then reads or
        photographs it: after a change, `await J.settled()` */
     async settled(ms) {
       const t0 = performance.now(), limit = ms > 0 ? +ms : 30000, frame = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -419,7 +419,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       // asked for a moment after the trace they follow, on timers of their own)
       for (let since = 0; performance.now() - t0 < limit;) {
         requestRender(); await frame(); await new Promise(r => setTimeout(r, 0));
-        const calm = lastTraceKey === traceKeyNow() && !activityNow() && !fwBusy().length && !fwWaiting().length && !TW.full && !scatWork.job && !waiting() && !popState.timer && !popState.job;
+        const calm = lastTraceKey === traceKeyNow() && !activityNow() && !fwBusy().length && !fwWaiting().length && !V3D.api.opening() && !TW.full && !scatWork.job && !waiting() && !popState.timer && !popState.job;
         if (!calm) since = 0; else if (!since) since = performance.now(); else if (performance.now() - since >= 320) return true;
       }
       return false;

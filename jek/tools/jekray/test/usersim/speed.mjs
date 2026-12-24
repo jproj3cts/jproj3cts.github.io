@@ -93,7 +93,10 @@ export async function runScene(name, o = {}) {
     await ask(`document.getElementById('btnLightEnv').click()`); await rest();
     await ask(`const J=JEKray,s=J.serialize();if(!s.elements.some(e=>e.sweeps&&Object.keys(e.sweeps).length)){const e=s.elements.find(e=>['lens','mirror'].includes(e.type));if(e){e.sweeps={x:{min:e.x-2,max:e.x+2,freq:0.5,phase:0,wave:'sine'}};J.load(s)}}`);
     await time('play sweeps', async () => { await ask(`document.getElementById('btnPlayAll').click()`); await sleep(5000); await ask('JEKray.sweepPause()'); });
-    await ask(`document.getElementById('btnView3d').click()`); await sleep(1500);
+    // (the view is got ready while the 2D bench works, for as long as the shaders take: the orbit begun before it is up timed the
+    // end of that, not the orbit, so the opening has a row of its own)
+    await time('open 3D', async () => { await ask(`document.getElementById('btnView3d').click()`); const t0 = Date.now(); while (await ask('return JEKray.view3d.opening?.() ? 1 : 0') && Date.now() - t0 < 60000) await sleep(100); });
+    await sleep(1500);
     await time('3D orbit', () => s.xdo('mousemove', 800, 450, 'sleep', 0.1, 'mousedown', 3, ...path(Array.from({ length: 90 }, (_, i) => [800 + 100 * Math.sin((i + 1) / 90 * 2 * Math.PI) + i / 3, 450 + 30 * Math.sin((i + 1) / 90 * 4 * Math.PI)])), 'mouseup', 3));
     rows.memory = { MB: await ask('return Math.round((performance.memory||{}).usedJSHeapSize/1e6)') };
   } catch (e) { errs.push('stopped: ' + e.message.split('\n')[0]); }

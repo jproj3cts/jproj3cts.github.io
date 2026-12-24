@@ -17759,6 +17759,28 @@ const TESTS = [
     },
   },
   {
+    name: 'In 3D a cable’s bends are worked out again only when its route changes',
+    why: 'a signal generator cabled twice to a scope, a mirror beside them, in 3D: the mirror moved ten times and the generator’s amplitude changed, the scene built again each time, work out no cable’s bends again (each build worked out every cable’s, a few ms apiece); the scope moved works out both (the cables’ bends worked out while no route changed)',
+    want: 0, tol: 0, unit: ' bends',
+    run: async J => {
+      J.load({ format: 'jekray', version: 1, elements: [
+        { type: 'elec', kind: 'sig', id: 'G', name: 'Gen', x: -80, y: 0 }, { type: 'elec', kind: 'scope', id: 'S', name: 'Scope', x: 80, y: 40 }, { type: 'mirror', id: 'M', name: 'Mirror', x: 0, y: -100, angle: 45, length: 20 }],
+        fibres: [{ a: ['G', 0], b: ['S', 0], wire: true }, { a: ['G', 1], b: ['S', 1], wire: true }] });
+      try {
+        await J.view3d.set(true);
+        const V = J.view3d; V.sync();
+        const a = V.builds();
+        for (let i = 1; i <= 10; i++) { J.set('Mirror', { x: i }); V.sync(); }
+        J.set('Gen', { amp: 1.7 }); V.sync();
+        const b = V.builds();
+        J.set('Scope', { x: 90 }); V.sync();
+        const c = V.builds();
+        if (!(a.bends >= 2 && b.builds - a.builds >= 10 && c.bends - b.bends === 2)) throw new Error(JSON.stringify([a, b, c]));
+        return b.bends - a.bends;
+      } finally { await J.view3d.set(false); }
+    },
+  },
+  {
     name: 'In 3D a part is rolled by its orange ring',
     why: 'a cylindrical lens (along +x) clicked twice in 3D, seen from the right (down its axis): its orange ring dragged 45° round it, towards up, with Shift, rolls it by +45° (right-handed about where it faces) (the error, degrees)',
     want: 0, tol: 1e-9, unit: '°',
@@ -22042,6 +22064,33 @@ const TESTS = [
         const ok = out.note && out.works && out.back && out.stays && out.other && out.otherStays && out.opens && gap < 400;
         if (!ok) console.warn('open 3D', JSON.stringify(out));
         return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
+    name: 'The first 3D view asks for its shaders a few at a time, and settled() waits until it is open',
+    why: 'a page opened afresh in a frame of its own, eight lenses, a laser and a screen on their mounts, 3D clicked and settled() waited for: the view is up when it answers (it answered while the view was still being got ready, and the first turn of the view met the last of that work); and no one turn of the page’s work asked the graphics driver for more than 10 shader programs, where 17 or more came at once and held it, and the page’s next frames with it (the most asked in one turn; 99: not open)',
+    want: 0, tol: 10, unit: ' programs',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:0;top:0;width:900px;height:600px;border:0;opacity:0;pointer-events:none';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '#test';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 1200 && !(W.JEKray && W.JEKray.load && W.JEKray.view3d); i++) await wait(25);
+        const J = W.JEKray, D = W.document, els = [{ type: 'source', name: 'Laser', x: -200, y: 0, angle: 0, gauss: true, w0: 0.5, z0: 0, wavelength: 633, rays: 1 }, { type: 'screen', name: 'Screen', x: 260, y: 0, angle: 180, length: 20 }];
+        for (let k = 0; k < 8; k++) els.push({ type: 'lens', name: 'Lens ' + k, x: -150 + 45 * k, y: 0, diameter: 25.4, surfaces: [{ R: 50 }, { R: -50 }], gaps: [5], materials: [{ glass: 'N-BK7' }] });
+        J.load(bench('3D in pieces', els));
+        await J.settled(20000);
+        // (a turn: what runs from one timer of the page's to the next, as the opening leaves the page its turn by them)
+        const P = W.WebGL2RenderingContext.prototype, link = P.linkProgram, later = W.setTimeout; let n = 0, most = 0, all = 0;
+        P.linkProgram = function (p) { n++; all++; most = Math.max(most, n); return link.call(this, p); };
+        W.setTimeout = (g, ms, ...a) => later.call(W, typeof g === 'function' ? () => { n = 0; g(...a); } : g, ms);
+        D.getElementById('btnView3d').click();
+        const ok = await J.settled(60000), up = J.view3d.on() && !J.view3d.opening();
+        if (!ok || !up || all < 15) { console.warn('3D in pieces', ok, up, most, all); return 99; }
+        return most;
       } finally { f.remove(); }
     },
   },

@@ -262,10 +262,13 @@ export const V3D = (() => {
     requestRender(); sweepBenchEdited();
   }
   const pause = ms => new Promise(r => setTimeout(r, ms || 0));
-  /* Everything the first picture needs, made while the bench goes on in 2D: the models a few at a time; the shaders, which
-     the graphics driver compiles by itself (with no graphics card it takes seconds) and which are only used once it has;
-     and that picture, drawn on the canvas still out of sight, as a driver may leave the last of its work to it. Asked for
-     by drawing straight away, they kept the whole page still until they were done. */
+  /* Everything the first picture needs, made while the bench goes on in 2D: the models and the cables a few at a time; the
+     shaders, which the graphics driver compiles by itself (with no graphics card it takes seconds) and which are only used
+     once it has; and that picture, drawn on the canvas still out of sight, as a driver may leave the last of its work to it.
+     Asked for by drawing straight away, they kept the whole page still until they were done; the shaders asked for all at
+     once, or the models all drawn at once, still held it for a tenth of a second and more, and the driver with it, which
+     draws the 2D bench too. So each is done a piece at a time (PIECE), the driver let finish a piece before the next. */
+  const PIECE = { ms: 12, programs: 4, models: 4 };
   async function getReady(going, s) {
     renderer();
     if (!R.scene.environment) { studioShaders(); await driverDone(going); if (!going()) return; studio(); await driverDone(going); if (!going()) return; }
@@ -273,13 +276,20 @@ export const V3D = (() => {
     let t0 = performance.now();
     for (const el of project.elements.filter(e => e.bench === project.tab && shown3(e) && !e.hide3d)) {
       if (!hooks.boxHidden(el)) standOf(el);
-      if (performance.now() - t0 > 12) { await pause(); if (!going()) return; t0 = performance.now(); }
+      if (performance.now() - t0 > PIECE.ms) { await pause(); if (!going()) return; t0 = performance.now(); }
     }
+    // (their cables too, each kept: the build below then only puts them up)
+    // (the scene no longer the one its key says until they are all up: left half way, another tab's view is built afresh)
+    const key = R.key; R.key = null;
+    for (const _ of wiresIn(R.groups.wires)) if (performance.now() - t0 > PIECE.ms) { await pause(); if (!going()) return; t0 = performance.now(); }
+    R.key = key;
+    await pause(); if (!going()) return;
     const n = R.gl.info.programs.length;
     prep = true;
     try { upToDate(); } finally { prep = false; }
     untoned();
-    shadersAsked();
+    await pause(); if (!going()) return;
+    await shadersAsked(going); if (!going()) return;
     if (R.gl.info.programs.length === n) return;            // (all of its shaders there already: a second opening)
     await driverDone(going); if (!going()) return;
     // the picture as it will be, from the camera it will have (the 2D view, which a camera moved takes with it, left alone)
@@ -288,15 +298,45 @@ export const V3D = (() => {
     if (v) [v.cx, v.cy] = was;
     if (cam) s.cam = cam; else delete s.cam;
     R.camTab = null;
+    await modelsDrawn(going); if (!going()) return;
     draw(true); await driverDone(going);
+  }
+  // the models and cables drawn a few at a time, out of sight, so that each piece of their shapes goes to the graphics by itself
+  async function modelsDrawn(going) {
+    const { gl, scene, camera, groups } = R, all = [groups.parts, groups.wires].flatMap(g => g.children);
+    for (let i = 0; i < all.length;) {
+      const t0 = performance.now(), hid = Object.values(groups).flatMap(g => g.children).filter(o => o.visible), sh = gl.shadowMap.needsUpdate;
+      for (const o of hid) o.visible = false;
+      gl.shadowMap.needsUpdate = false;                    // (drawn with the whole picture)
+      // (a few pixels of it: it is the shapes that are sent, not the picture that is wanted)
+      gl.setViewport(0, 0, 8, 8); gl.setScissor(0, 0, 8, 8); gl.setScissorTest(true);
+      try {
+        do {
+          const some = all.slice(i, i + PIECE.models).filter(o => hid.includes(o)); i += PIECE.models;
+          for (const o of some) o.visible = true;
+          gl.render(scene, camera);
+          for (const o of some) o.visible = false;
+        } while (i < all.length && performance.now() - t0 < PIECE.ms);
+      } finally { for (const o of hid) o.visible = true; gl.shadowMap.needsUpdate = sh; gl.setScissorTest(false); gl.setViewport(0, 0, R.w, R.h); }
+      await driverDone(going); if (!going()) return;
+    }
   }
   /* the first picture's shaders asked for, all of them, as it will use them: three.js makes a shader for what is cut by
      planes only with that many planes in force (an empty scene drawn under as many puts them so), and the sun's shadow is
      drawn with one of its own, onto its own target. One left out is not wrong, only waited for as it is drawn */
-  function shadersAsked() {
+  async function shadersAsked(going) {
     const { gl, scene, camera } = R, none = new T.Scene(), cut = new Map();
     scene.traverse(o => { for (const m of [].concat(o.material || [])) if (m.clippingPlanes && m.clippingPlanes.length) { const n = m.clippingPlanes.length; if (!cut.has(n)) cut.set(n, new T.Group()); cut.get(n).add(o.clone(false)); break; } });
-    gl.compile(scene, camera); gl.compile(R.cube, R.cubeCam);
+    // (each thing by itself, lit by the whole scene's lamps, so the shaders are the ones the whole scene would ask for)
+    const things = scene.children.flatMap(o => (o.isLight ? [] : o.isGroup ? [...o.children] : [o]));
+    let t0 = performance.now(), n0 = gl.info.programs.length;
+    for (const o of things) {
+      gl.compile(o, camera, scene);
+      if (gl.info.programs.length - n0 < PIECE.programs && performance.now() - t0 < PIECE.ms) continue;
+      await driverDone(going); if (!going()) return;
+      t0 = performance.now(); n0 = gl.info.programs.length;
+    }
+    gl.compile(R.cube, R.cubeCam);
     try {
       for (const [n, g] of cut) { gl.clippingPlanes = Array.from({ length: n }, () => new T.Plane(new T.Vector3(0, 0, 1), 1e9)); gl.render(none, camera); gl.compile(g, camera, scene); }
     } finally { gl.clippingPlanes = []; gl.render(none, camera); }
@@ -317,7 +357,10 @@ export const V3D = (() => {
     if (f) { do await pause(15); while (more() && g.getSyncParameter(f, g.SYNC_STATUS) !== g.SIGNALED); g.deleteSync(f); }
     if (par) while (more() && R.gl.info.programs.some(p => g.isProgram(p.program) && !g.getProgramParameter(p.program, par.COMPLETION_STATUS_KHR))) await pause(15);
     if (more()) R.gl.capabilities.getMaxAnisotropy();       // (asked at the first picture on a surface)
-    if (more()) for (const p of fresh) { p.getUniforms(); p.getAttributes(); checked.add(p); }
+    for (let i = 0, t = performance.now(); i < fresh.length && more(); i++) {
+      fresh[i].getUniforms(); fresh[i].getAttributes(); checked.add(fresh[i]);
+      if (performance.now() - t > PIECE.ms) { await pause(); t = performance.now(); }
+    }
   }
 
   /* ---------- the renderer, its scene, camera and view cube ---------- */
@@ -2040,13 +2083,22 @@ export const V3D = (() => {
     g.position.set(j.face[0], j.face[1], j.z);
     return g;
   }
-  function wires(G) {
+  const wires = G => { for (const _ of wiresIn(G)); };
+  // (one at a time, for getReady to leave the page its turn between them)
+  function* wiresIn(G) {
     for (const o of [...G.children]) G.remove(o);
-    const kept = R.wireCache || (R.wireCache = new Map()), usedW = new Set();
+    const kept = R.wireCache || (R.wireCache = new Map()), bends = R.wireBends || (R.wireBends = new Map()), usedW = new Set();
     const on = new Set(project.elements.filter(e => e.bench === project.tab && shown3(e) && !e.hide3d).map(e => e.id));
     const list = (project.fibres || []).filter(F => on.has(F.a[0]) && on.has(F.b[0]) && !hooks.boxWireHidden(F));
     const arms = teeArms(list);
-    list.forEach((F, i) => {
+    // the way a cable's stiffness gives it, worked out again only when its route has changed (a few ms each, and a build makes
+    // every one: a step of a sweep, a part moved)
+    const bent = (F, way, lead) => {
+      const k = lead + '|' + way.join(';'); let c = bends.get(F.id);
+      if (!c || c.k !== k) { R.bendsMade = (R.bendsMade || 0) + 1; bends.set(F.id, c = { k, pts: bendLimit(way, lead, CABLE_BEND) }); }
+      return c.pts.slice();
+    };
+    const one = F => {
       let segs = null; try { segs = fibreSegs(F, null, FIBRE_HANDLE_3D); } catch (e) { segs = null; }
       if (!segs || !segs.length) return;
       const xy = [];
@@ -2120,7 +2172,7 @@ export const V3D = (() => {
         return zT + (zA - zT) * f(Math.max(0, s0 - lv), zA - zT) + (zB - zT) * f(Math.max(0, S - s0 - lv), zB - zT);
       };
       // and nowhere bent tighter than a cable may be (CABLE_BEND), its straight leads kept
-      const pts = F.wg ? run.map(([x, y], k) => new T.Vector3(x, y, zAt(sAt[k]))) : bendLimit(run.map(([x, y], k) => [x, y, zAt(sAt[k])]), lead, CABLE_BEND);
+      const pts = F.wg ? run.map(([x, y], k) => new T.Vector3(x, y, zAt(sAt[k]))) : bent(F, run.map(([x, y], k) => [x, y, zAt(sAt[k])]), lead);
       // (off a tee's top arm: up out of its plug first, then over)
       // (a quarter turn of TEE_BEND radius, from straight up to the way it heads)
       const overTop = (j, d) => [0.85, 0.6, 0.3, 0].map(t => { const u = t * Math.PI / 2, k = TEE_BEND * (1 - Math.cos(u)); return new T.Vector3(j.face[0] + (d ? d[0] * k : 0), j.face[1] + (d ? d[1] * k : 0), j.z + BNC_PLUG + TEE_BEND * Math.sin(u)); });
@@ -2145,7 +2197,9 @@ export const V3D = (() => {
       const m = c.obj.material;
       m.emissive.set(picked ? 0x1fb6d4 : 0x000000); m.emissiveIntensity = picked ? 0.8 : 0;   // (the light in it is not drawn)
       usedW.add(F.id); G.add(c.obj); for (const o of c.ends || []) G.add(o);
-    });
+    };
+    for (const F of list) { one(F); yield; }
+    for (const id of [...bends.keys()]) if (!usedW.has(id)) bends.delete(id);
     for (const [id, c] of kept) if (!usedW.has(id)) { disposeObj(c.obj); for (const o of c.ends || []) disposeObj(o); kept.delete(id); }
   }
   /* one part, in its own frame: x along its axis (where it points), y across in the bench
@@ -4641,8 +4695,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // how many times the view has been drawn, and the tubes the cables and fibres are drawn with (kept while their route is)
       draws: () => (R && R.draws) || 0,
       // (tests) the scene brought up to date (builds), its light made anew (lightBuilt) or taken as kept for a sweep's step
-      // (lightReused), and the GPU's shader programs, geometries and textures alive
-      builds: () => R ? { builds: R.builds || 0, lightBuilt: R.lightBuilt || 0, lightReused: R.lightReused || 0, programs: ((R.gl.info && R.gl.info.programs) || []).length, geometries: R.gl.info.memory.geometries, textures: R.gl.info.memory.textures } : null,
+      // (lightReused), its cables' bends worked out (bends), and the GPU's shader programs, geometries and textures alive
+      builds: () => R ? { builds: R.builds || 0, lightBuilt: R.lightBuilt || 0, lightReused: R.lightReused || 0, bends: R.bendsMade || 0, programs: ((R.gl.info && R.gl.info.programs) || []).length, geometries: R.gl.info.memory.geometries, textures: R.gl.info.memory.textures } : null,
       // each fibre's tube as drawn: the box round it on the bench (mm), by the fibre's id
       fibreBoxes() { if (!R) return null; sync(); const out = {}; for (const [id, c] of R.wireCache || []) { const g = c.obj.geometry; g.computeBoundingBox(); const b = g.boundingBox; out[id] = [b.min.x, b.min.y, b.max.x, b.max.y].map(v => +v.toFixed(3)); } return out; },
       // a particle's scattered field as drawn (scatVolMeshes): its volumes; and what one frame takes, the GPU's work finished (ms)

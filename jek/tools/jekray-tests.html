@@ -17948,12 +17948,14 @@ const TESTS = [
         // the fixed steps: 24 a cycle, the sweep's own sine through them
         const n = 24, fixed = Array.from({ length: n }, (_, i) => sw.min + (sw.max - sw.min) * (1 - Math.cos(2 * Math.PI * i / n)) / 2);
         const onStep = y => fixed.some(v => Math.abs(v - y) < 1e-12);
-        J.sweepPlay('Lens', 'y');
+        const y0 = J.byName('Lens').y; let moved = false; J.sweepPlay('Lens', 'y');
         let frames = 0, off = 0, heldSeen = 0, scatBad = 0, scatAt = null, gap = 0; const ys = new Set(), t0 = performance.now();
         while (performance.now() - t0 < 60000) {
           await raf(); frames++;
           const y = J.byName('Lens').y, L = J.layers(); ys.add(y); if (!onStep(y)) off++;
-          if (L.scatHeld) { heldSeen++; if (L.scat.some(s => s === 'ok' || s === 'stale')) scatBad++; }
+          // (until the first step is in from the workers the bench stands as it was, its own light on it: from the first move on, none)
+          if (y !== y0) moved = true;
+          if (L.scatHeld) { heldSeen++; if (moved && L.scat.some(s => s === 'ok' || s === 'stale')) scatBad++; }
           else if (scatAt === null) scatAt = performance.now(); else if (!L.scat.every(s => s === 'ok')) gap++;
           if (scatAt !== null && performance.now() - scatAt > 2500) break;
         }
@@ -17972,7 +17974,7 @@ const TESTS = [
         const traced3 = J.traceInfo().count - c3;
         J.sweepPause();
         const res = { frames, off, off2, distinct: ys.size, heldSeen, scatBad, scatAt: scatAt !== null, gap, traced, solved, off3, distinct3: ys3.size, traced3 };
-        const ok = off === 0 && off2 === 0 && ys.size >= 10 && heldSeen >= 2 && scatBad === 0 && scatAt !== null && gap === 0 && traced === 0 && solved === 0 && off3 === 0 && ys3.size >= 10 && traced3 === 0;
+        const ok = moved && off === 0 && off2 === 0 && ys.size >= 10 && heldSeen >= 2 && scatBad === 0 && scatAt !== null && gap === 0 && traced === 0 && solved === 0 && off3 === 0 && ys3.size >= 10 && traced3 === 0;
         console.log('sweep layers: glide', JSON.stringify(res));
         return ok ? 1 : 0;
       } finally { f.remove(); }

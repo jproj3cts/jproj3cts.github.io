@@ -373,6 +373,7 @@
                   <div class="rt-f"><label for="scanTarget">Measured on</label><select id="scanTarget"></select></div>
                   <div class="rt-f"><label for="scanFam">Measured with</label><select id="scanFam"></select></div>
                   <div class="rt-f"><label for="scanMetric">Metric</label><select id="scanMetric"></select></div>
+                  <div class="rt-f" id="scanLoopRow" hidden title="The servo’s loop solved at each step and what is measured read where it ends. Off: read with the servo’s drives at rest, which is quicker"><label for="scanLoop">Servo’s loop</label><span class="rt-scanrange"><input id="scanLoop" type="checkbox" checked> closed at each step</span></div>
                   <div class="rt-f"><label for="scanN">Steps</label><input id="scanN" type="text" inputmode="numeric" value="41"></div>
                 </div>
                 <div class="rt-actions"><button class="rt-btn primary" type="button" id="scanRun">Scan</button><span id="scanSet" class="rt-swset" hidden></span></div>

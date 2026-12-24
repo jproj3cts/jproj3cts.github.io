@@ -121,6 +121,32 @@ test('a scan with the servo\u2019s loop closed holds the setpoint, one with its 
   assert.equal(O.metricRead([[pd, 'dvolt']]), '');
   assert.ok(!O.measurable().includes(S) && !O.metricsOf(pd).some(m => m.fam === 'servo'));
 });
+/* US-277: Scan closes the loop whatever is measured. The detector's own two are the loop's answer for it; any other figure is
+   read with the drive where the loop leaves it, which is the bench with the mirror put there by hand (20 nm a
+   volt of the servo's output, along its normal) */
+test('a scan that closes the loop reads any measure where the loop ends', async () => {
+  const B = michelson({ servo: { tsim: 0.05 } });
+  B.elements[3].sweeps = { y: { min: 25, max: 25.0001, freq: 0.5, phase: 0, wave: 'sine' } };
+  B.elements.push({ id: 'c', type: 'screen', name: 'Camera', x: 0, y: -60, angle: 90, length: 10 });
+  const load = b => { loadProject(b); TRACE.setLastTraceKey(null); TRACE.traceScene(); return ['pd', 'm2', 'servo'].map(getEl); };
+  let [pd, m2, S] = load(B);
+  const scan = (k, closed) => O.scanSweep(m2, 'y', pd, k, 3, closed).map(q => q.raw);
+  assert.ok(scan('dvolt', true).every(v => Math.abs(v - 1.26) < 0.01));
+  assert.deepEqual(scan('dvolt', true), scan('lvolt', false));
+  assert.deepEqual([O.closedName(pd, 'dvolt'), O.closedName(pd, 'dsnr'), O.closedName(S, 'sout')], ['Output voltage, the loop closed (V)', 'Signal to noise, the loop closed (dB)', 'Output, where the loop ends (V)']);
+  const shut = scan('dsnr', true), rest = scan('dsnr', false), u = O.scanSweep(m2, 'y', S, 'sout', 3).map(q => q.raw);
+  assert.ok(Math.max(...shut) - Math.min(...shut) < 0.05 && rest[0] - rest[2] > 1, shut + ' / ' + rest);
+  for (const i of [0, 2]) {
+    const C = michelson({ y: [25, 0, 25.0001][i] }); C.elements[2].x -= 20e-6 * u[i]; C.elements[2].piezo = false; C.fibres = [];
+    [pd] = load(C);
+    assert.ok(Math.abs(O.metricRaw(pd, 'dsnr') - shut[i]) < 0.01, i + ': ' + O.metricRaw(pd, 'dsnr') + ' for ' + shut[i]);
+  }
+  assert.match(O.metricRead([[load(B)[0], 'dsnr']], true), /^read with the servo\u2019s loop solved at each setting, where it ends/);
+  // (a loop that cannot be solved: nothing is read for it, and it says why)
+  [pd, m2] = load({ ...B, light: { rays: true, envelope: false, field: false } });
+  const no = O.scanSweep(m2, 'y', pd, 'dsnr', 3, true);
+  assert.ok(no.every(q => q.raw === null && /loop is not solved/.test(q.why)), JSON.stringify(no));
+});
 test('on the page, a scan with the loop closed waits for the worker\u2019s loop at each step', async () => {
   const B = michelson({ servo: { tsim: 0.05 } });
   B.elements[3].sweeps = { y: { min: 25, max: 25.0001, freq: 0.5, phase: 0, wave: 'sine' } };

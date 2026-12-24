@@ -5119,6 +5119,31 @@ const TESTS = [
     },
   },
   {
+    name: 'Scan closes a servo’s loop unless told not to, and says which it did',
+    why: 'the scan of a locked interferometer’s free mirror ran the detector over its fringe, with the drives at rest (US-277). The row is there only with a loop on the bench, ticked; the scan holds 1.26 V, says the loop is solved at each step, and names its measure so; unticked, the plot is of what was chosen before, and the next scan runs down the fringe with the drives at rest. A measure of the loop’s own has it closed whatever is ticked (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), row = () => $('scanLoopRow');
+      const M = (id, name, x, y, angle, o) => Object.assign({ id, type: 'mirror', name, x, y, angle, length: 25.4 }, o), change = n => n.dispatchEvent(new W.Event('change', { bubbles: true }));
+      const els = [{ id: 's', type: 'source', name: 'Source 1', x: -80, y: 0, angle: 0, wavelength: 633, power: 1, gauss: true, w0: 1, z0: 50, width: 2 }, { id: 'bs', type: 'cube', name: 'BS', x: 0, y: 0, angle: 0, size: 12.7, mode: 'npbs', reflect: 50 },
+        M('m1', 'Mirror 1', 25, 0, 180, { piezo: true, piezoK: 20 }), M('m2', 'Mirror 2', 0, 25, 270, { sweeps: { y: { min: 25, max: 25.0001, freq: 0.5, phase: 0, wave: 'sine' } } }), { id: 'pd', type: 'detector', name: 'Detector 1', x: 0, y: -40, angle: 90, length: 3.6, gain: 10000 },
+        { id: 'servo', type: 'elec', kind: 'servo', name: 'Servo', x: 150, y: -150, angle: 0, tsim: 0.05 }, { id: 'dc', type: 'elec', kind: 'dc', name: 'DC', x: -150, y: -150, angle: 0, v: 1.26 }];
+      const B = fibres => ({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, fibres, elements: els });
+      const pick = (id, v) => { $(id).value = v; change($(id)); }, scan = async () => { $('scanRun').click(); for (let i = 0; i < 600 && $('scanRun').disabled; i++) await wait(50); await wait(60); return $('scanResult').textContent; };
+      try {
+        J.load(B([])); await wait(60); $('btnScan').click(); await wait(60); const none = row().hidden;
+        J.load(B([['pd', 0, 'servo', 0], ['dc', 0, 'servo', 1], ['servo', 2, 'm1', 0]].map(([a, i, b, j]) => ({ a: [a, i], b: [b, j], wire: true })))); await wait(100);
+        $('scanN').value = '3'; change($('scanN')); pick('scanTarget', 'pd'); pick('scanFam', 'device'); pick('scanMetric', 'dvolt');
+        const there = [!row().hidden, $('scanLoop').checked, $('scanLoop').disabled], shut = await scan();
+        $('scanLoop').click(); await wait(60); const old = $('scanResult').textContent, rest = await scan();
+        $('scanLoop').click(); pick('scanFam', 'servo'); await wait(60); const own = $('scanLoop').disabled;
+        const ok = none && there.join() === 'true,true,false' && /the loop closed \(V\) on Detector 1 from 1\.2[56]\d* .* to 1\.26/i.test(shut) && /loop solved at each setting/.test(shut) && /^Of what was chosen before/.test(old) && /drives at rest/.test(rest) && !/1\.26 V.* to 1\.26/.test(rest) && own;
+        if (!ok) console.log('scan loop', JSON.stringify([none, there, shut, old, rest, own]));
+        return ok ? 1 : 0;
+      } finally { $('sweepsClose').click(); $('scanLoop').checked = true; pick('scanFam', $('scanFam').options[0] ? $('scanFam').options[0].value : ''); $('scanN').value = '41'; change($('scanN')); }
+    },
+  },
+  {
     name: 'The Scan form starts on the bench tab on show, measures there, gives the setting\u2019s From and To, and says how to sweep one when there is none',
     why: 'with two tabs it offered the first tab\u2019s setting and screen while the second was on show, a box with nothing in it said nothing, and the range scanned was only on the Play tab (1 = as described)',
     want: 1, tol: 0, unit: '',

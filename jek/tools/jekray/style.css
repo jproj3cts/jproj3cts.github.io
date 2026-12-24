@@ -1407,7 +1407,7 @@
   #sweepsDock [data-swpane="scan"] .rt-rows > .rt-f > :is(label, .rt-fname) { padding: 0; }
   /* (its From and To: two boxes and the unit) */
   #sweepsDock .rt-scanrange { display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; font-size: 0.8125rem; color: var(--jek-ink-soft); white-space: pre; }
-  #sweepsDock .rt-scanrange input { width: 4.4rem; height: 1.35rem; padding: 0 0.3rem; text-align: right; font: 0.8125rem var(--jek-mono); border: 1px solid var(--jek-line-2); border-radius: 4px; background: var(--jek-well); color: inherit; }
+  #sweepsDock .rt-scanrange input[type="text"] { width: 4.4rem; height: 1.35rem; padding: 0 0.3rem; text-align: right; font: 0.8125rem var(--jek-mono); border: 1px solid var(--jek-line-2); border-radius: 4px; background: var(--jek-well); color: inherit; }
   #sweepsDock .rt-rows > .rt-f > select.rt-two { height: 2.4rem; line-height: 1.15; white-space: normal; }
   [data-swpane="scan"] .rt-lread { line-height: 1.75rem; height: 1.75rem; margin: 0; padding-right: 13rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   [data-swpane="scan"] .rt-lread + .rt-saverow { margin: -1.75rem 0 0; min-height: 1.75rem; align-self: flex-end; }

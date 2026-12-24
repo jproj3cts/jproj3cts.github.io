@@ -22,7 +22,7 @@ import {
 import { detectorReading, facePending, fibreCoupling, notRead, twoPaths } from '../engines/fibre-face.js';
 import { scatterStudied } from '../engines/scatter.js';
 import { loopReading } from '../engines/elec.js';
-import { loopOf, loopStand } from '../engines/loop.js';
+import { loopEnded, loopOf, loopStand } from '../engines/loop.js';
 import { ccdRead } from '../engines/ccd.js';
 import { findCavities, laserAt } from '../engines/cavity.js';
 import { darkLine, mostMisses, noSource, underFloor } from '../engines/dark.js';
@@ -173,12 +173,13 @@ export const GOAL_LABEL = { min: 'Smallest', max: 'Largest', match: 'Match a tar
 export const METRIC_FAMS = [['laser', 'Laser'], ['rays', 'Spot and power'], ['gauss', 'Gaussian beam'], ['field', 'Diffracted field'], ['paraxial', 'First order'], ['device', 'Fibre and detector'], ['pulse', 'Pulse'], ['servo', 'Servo\u2019s loop']];
 /* which light a reading of the first kind is of: a sentence for a study's result, asked as the bench is set. The others'
    names say it themselves */
-export function metricRead(readings) {
+// (closed: read with the servo's loop closed for every measure, as Scan does it unless told not to)
+export function metricRead(readings, closed) {
   const from = new Set(), loop = new Set(), L = loopStand();
   for (const [el, key] of readings) {
     const m = metricByKey(key);
     // (a servo's loop on the bench: the trace has its drives at rest, whatever is measured but the loop's own figures)
-    if (m && L && m.fam !== 'paraxial') loop.add(m.fam === 'servo' ? 'with the servo\u2019s loop solved at each setting, where it ends'
+    if (m && L && m.fam !== 'paraxial') loop.add(m.fam === 'servo' || closed ? 'with the servo\u2019s loop solved at each setting, where it ends'
       : 'with the servo\u2019s drives at rest: its loop is not closed in ' + (m.on === 'detector' && !L.refused && !el.qpd ? 'this figure (\u201cServo\u2019s loop\u201d in the list of measures closes it)' : 'this figure'));
     if (m && m.fam === 'rays') for (const w of m.on === 'stop' ? blockedFrom(el) : screenReadFrom(screenStats(el))) from.add(w);
   }
@@ -675,19 +676,25 @@ export function scanBench(el, path, v) {
    it was set, traced so, and is what the page draws, saves and lets be changed meanwhile; the scan takes up again from
    its own last trace, so it reads what it would have read all at once. The bench changed meanwhile, it ends there
    (moved), as the steps to come would be another bench's. */
-export function* scanGen(el, path, target, key, n, ms) {
+// (closed: with the servo's loop closed at each step, where it ends, whatever is measured)
+/* the measure read with the loop closed: a photodetector's output and power are the loop's own answer for it, the rest the
+   same measure of the bench with its drives where the loop leaves them (loopEnded) */
+export const closedKey = (target, key) => (target.type === 'detector' && !target.qpd && !target.diode && { dvolt: 'lvolt', dmw: 'lmw' }[key]) || key;
+export const closedName = (target, key) => { const k = closedKey(target, key), m = metricByKey(k), name = metricName(k, target); return !m || m.fam === 'servo' || m.fam === 'paraxial' ? name : name.replace(/( \([^()]*\))?$/, ', the loop closed$1'); };
+export function* scanGen(el, path, target, key, n, ms, closed) {
   pauseAll();
   const { min, max } = el.sweeps[path], pts = [], ends = [];
   n = Math.round(clamp(n || 41, 2, 1001));
   // (a laser's figures are its steady state's: none of the light that reaches the mirror is added up for them)
-  const steady = (metricByKey(key) || {}).fam === 'laser';
+  if (closed) key = closedKey(target, key);
+  const fam = (metricByKey(key) || {}).fam, steady = fam === 'laser', shut = closed && fam !== 'servo' && fam !== 'paraxial';
   const run = studyRun(ms !== undefined, [el], () => getEl(el.id) === el && getEl(target.id) === target, ms);
   for (let i = 0; i < n; i++) {
     const v = min + (max - min) * i / (n - 1);
     // (a step the part cannot be at reads nothing: read as it is held at its limit, it would be a flat line of one value)
     const lim = sweepLimit(el, path, v);
     let under = null, left = false, why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
-    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } if (why) return null; if (i < 2) ends[i] = cavWaves(); const x = metricRaw(target, key); if (!steady) { under = x ? null : underFloor(target); left = cavityShort(target); } return x; }, () => ({ i, n, pts }));
+    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } if (why) return null; if (i < 2) ends[i] = cavWaves(); const q = shut ? loopEnded(() => metricRaw(target, key)) : { v: metricRaw(target, key), refused: closed && fam === 'servo' && loopStand()?.refused }, x = q.v; if (q.refused) { why = 'the servo\u2019s loop is not solved (its notes say why)'; return null; } if (!steady) { under = x ? null : underFloor(target); left = cavityShort(target); } return x; }, () => ({ i, n, pts }));
     if (r.moved) return { pts, n, moved: true };
     pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null, ...(why ? { why } : under ? { under: under.floor } : {}), ...(left ? { left } : {}) });
     if (i < n - 1 && !(yield* run.turn(() => ({ i: i + 1, n, pts })))) return { pts, n, moved: true };
@@ -711,7 +718,7 @@ export function scanPeaks(ends, n, range, unit) {
   return out.join(' ');
 }
 /* the whole scan at once (a script, the tests) */
-export function scanSweep(el, path, target, key, n) { return scanGen(el, path, target, key, n).next().value.pts; }
+export function scanSweep(el, path, target, key, n, closed) { return scanGen(el, path, target, key, n, undefined, closed).next().value.pts; }
 
 /* ---------- A study at work: a scan, a sensitivity run, a tolerance study or the optimiser ----------
    { what, tab, i, n, unit, t0, stopped, halt, stop } while one runs on the page, so the Sweeps dock's bar and the

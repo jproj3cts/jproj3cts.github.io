@@ -7113,6 +7113,25 @@ const TESTS = [
     },
   },
   {
+    name: 'A drag begun on a chosen part takes the choice, though a part not chosen lies over it there; a click there chooses that other one',
+    why: 'a lens chosen with a mirror beside it, and a second lens, listed before it, standing in the same place. A drag from there moved the second lens alone and lost the choice. Now the chosen two move and stay chosen; a press let go without a drag chooses the other lens; with Shift it joins the choice; with the one lens alone chosen, a drag moves that (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const cv = rigDoc().getElementById('bench'), W = rigWin(), names = ['Over', 'Mine', 'Mate'], L = (name, x) => ({ type: 'lens', id: name, name, x, y: 0, angle: 0, diameter: 25 });
+      const go = async (chosen, dx, o = {}) => {
+        J.load(bench('over', [L('Over', 0), L('Mine', 0.5), { type: 'mirror', id: 'Mate', name: 'Mate', x: 40, y: 0, angle: 90, length: 10 }])); J.selectMany(chosen); for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); J.setView({ cx: 0, cy: 0, scale: 5 }); J.redraw();
+        const r = cv.getBoundingClientRect(), at = q => ({ bubbles: true, cancelable: true, view: W, clientX: r.left + r.width / 2 + q, clientY: r.top + r.height / 2, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...o }), x0 = names.map(n => J.byName(n).x);
+        cv.dispatchEvent(new W.PointerEvent('pointerdown', { ...at(0), button: 0, buttons: 1 }));
+        if (dx) for (const q of [dx / 2, dx]) cv.dispatchEvent(new W.PointerEvent('pointermove', { ...at(q), buttons: 1 }));
+        cv.dispatchEvent(new W.PointerEvent('pointerup', { ...at(dx), button: 0, buttons: 0 }));
+        return J.sel().sort().join(' ') + ' | ' + names.map((n, i) => Math.abs(J.byName(n).x - x0[i]) > 5 ? 1 : 0).join('');
+      };
+      const got = [await go(['Mine', 'Mate'], 50), await go(['Mine', 'Mate'], 0), await go(['Mine', 'Mate'], 0, { shiftKey: true }), await go(['Mine'], 50), await go(['Mine'], 0)].join('; ');
+      if (got !== 'Mate Mine | 011; Over | 000; Mate Mine Over | 000; Mine | 010; Over | 000') throw new Error(got);
+      return 1;
+    },
+  },
+  {
     name: 'A bench file with no name inside opens under the file’s name; one with a name keeps it',
     why: 'the same bench opened from the Open file box twice: “Beam expander v2.jekray” with no name in it, and “copy (1).jekray” with the name “Expander”. The bench’s name, and the box in the bar: the file’s without its ending, then Expander (1 when all hold)',
     want: 1, tol: 0, unit: '',

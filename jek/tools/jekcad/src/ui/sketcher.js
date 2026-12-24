@@ -129,6 +129,8 @@ export function resolve() {
   const f = S().f;
   takeVars(f);
   solveSketch(f.ents, f.cons, f.dims, null, { iters: 80 });
+  // (what was said of a dimension goes when it does: undone, or deleted)
+  if (SK.dimSaid && !f.dims.some(x => x.id === SK.dimSaid.id)) { toastOff(SK.dimSaid.text); SK.dimSaid = null; }
   SK.defined = definedEnts(f.ents, f.cons, f.dims);
   // a chain of lines carries on from where its last line ends now (a dimension typed may have moved it)
   const d = SK.draft;
@@ -141,15 +143,37 @@ function sketchHint() {
   if (!el || !S()) return;
   const n = ents().length, free = ents().filter(e => !SK.defined.has(e.id)).length;
   const state = !n ? '' : !definedKnown(ents()) ? 'Too many shapes to work out whether the sketch is fully defined · ' : free ? 'Not fully defined: blue can still move · ' : 'Fully defined: nothing in it can move · ';
-  el.textContent = state + (SK.tool === 'select' ? 'Click: select · Shift+click: select more · Drag: move what is blue · Delete: remove · D: dimension · Double-click a dimension to change it'
-    : TOOL_STEPS[SK.tool] ? 'Click to draw, and type a size as you go (Enter) · Shift: nothing inferred · Right-click or Esc ends a chain · D: dimension · Double-click a dimension to change it'
+  const says = SK.tool === 'line' && SK.lineK ? TOOL_SAYS.cline : TOOL_SAYS[SK.tool];
+  el.textContent = SK.tool === 'select' ? state + 'Click: select · Shift+click: select more · Drag: move what is blue · Delete: remove · D: dimension · Double-click a dimension to change it'
+    : state + (says ? says + ' · ' : '') + (TOOL_STEPS[SK.tool] ? (TYPED[SK.tool] ? 'Type a size as you go (Enter) · ' : '') + 'Shift: nothing inferred · Right-click or Esc: stop · D: dimension'
       : 'Right-click or Esc: back to Select · Double-click a dimension to change it');
 }
+/* what each tool wants clicked, for the hint */
+const TOOL_SAYS = {
+  dim: 'Click a circle or an arc for its size, a line and then an empty place for its length, or two things for what is between them; then type the value',
+  line: 'Click each corner in turn', cline: 'Click the two ends of the centre line', mline: 'Click its middle, then an end',
+  rect: 'Click a corner, then the opposite one', crect: 'Click its centre, then a corner', arect: 'Click the two ends of a side, then how far across', slot: 'Click the middles of its two round ends, then how wide',
+  circle: 'Click its centre, then a point on it', circle3: 'Click three points on it', ellipse: 'Click its centre, the end of one half-width, then the other',
+  arc3: 'Click its two ends, then a point on it', tarc: 'Click the end of a line or an arc, then where the arc ends', carc: 'Click its centre, its start, then its end',
+  polygon: 'Click its centre, then a corner', cpolygon: 'Click its centre, then the middle of a side', spline: 'Click the points it goes through; right-click or Enter ends it', bezier: 'Click its start, the points that steer it, then its end; right-click or Enter ends it',
+  conic: 'Click its two ends, then the point that steers it', point: 'Click where each point goes', text: 'Click where the text starts',
+  use: 'Click an edge of the model to bring it into the sketch', usex: 'Click a part that the sketch’s plane cuts through: its outline there comes in', silh: 'Click a curved face of the model: its outline comes in', pierce: 'Click an edge of the model that goes through the sketch’s plane: a point comes in there',
+  trim: 'Click the piece of a shape to take away', extend: 'Click a line near the end to carry on', split: 'Click a line or an arc where to cut it in two',
+  fillet: 'Click a corner where two lines meet (the radius is on the bar above)', chamfer: 'Click a corner where two lines meet (the distance is on the bar above)',
+  mirror: 'Click the shapes to mirror, then the panel’s Mirror line box, then the line', lpat: 'Click the shapes to copy, or drag a box round them, and type the steps in the panel', cpat: 'Click the shapes to copy, or drag a box round them, and type what they go round in the panel', transform: 'Click the shapes to move, or drag a box round them, and type how far in the panel',
+};
 /* ---------- the sketch's own undo and redo: the shapes, constraints and dimensions before each change ---------- */
 const stateNow = () => JSON.stringify({ ents: ents(), cons: S().f.cons, dims: S().f.dims });
 function keep() { SK.undo.push(stateNow()); if (SK.undo.length > 200) SK.undo.shift(); SK.redoWas = SK.redoStack.splice(0); emit('history'); }
 /* the last keep() taken back, when nothing came of the change (what could be redone still can be) */
 function unkeep() { SK.undo.pop(); SK.redoStack.push(...(SK.redoWas || []).splice(0)); emit('history'); }
+/* two states of a sketch the same but for the solver's last figures */
+function sameNumbers(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-5;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return a === b;
+  const k = Object.keys(a);
+  return k.length === Object.keys(b).length && k.every(x => sameNumbers(a[x], b[x]));
+}
 function sketchStep(from, onto) {
   // a dimension whose value is still being asked for is the last thing done: it goes
   if (SK.dimInput && SK.dimInput.isNew && from === SK.undo) { dimInputClose(true); return true; }
@@ -837,7 +861,15 @@ function dimShape(id, seed) {
   return true;
 }
 export function sketchUp() {
-  if (SK.drag) { const d = SK.drag; SK.drag = null; if (d.moved) resolve(); return; }
+  if (SK.drag) {
+    const d = SK.drag; SK.drag = null;
+    if (!d.moved) return;
+    // (nothing gave way: no step to undo, and what could be redone still can be)
+    const was = SK.undo[SK.undo.length - 1], still = was && sameNumbers(JSON.parse(was), JSON.parse(stateNow()));
+    if (still) { Object.assign(S().f, JSON.parse(was)); unkeep(); }
+    resolve();
+    return;
+  }
   if (SK.box) {
     const b = SK.box; SK.box = null;
     if (Math.abs(b.x1 - b.x0) > 3 || Math.abs(b.y1 - b.y0) > 3) {
@@ -1077,7 +1109,7 @@ function dimInputCommit() {
     const fixed = D.isNew && addsNothing(f.ents, f.cons, f.dims, d) ? fmtNum(Math.abs(dimMeasure(f.ents, d)), 3) + unit : null;
     toast(fixed ? 'The others already fix this at ' + fixed + ': it cannot be ' + fmtNum(v, 3) + unit + ' as well (over-constrained). Taken back' : 'That dimension cannot hold with the others (over-constrained): taken back', true);
   }
-  else if (D.isNew && addsNothing(f.ents, f.cons, f.dims, d)) toast('This dimension adds nothing: the others already fix it at ' + fmtNum(v, 3) + unit + '. While it is here they cannot be changed to anything else: delete it to free them', true);
+  else if (D.isNew && addsNothing(f.ents, f.cons, f.dims, d)) { SK.dimSaid = { id: d.id, text: 'This dimension adds nothing: the others already fix it at ' + fmtNum(v, 3) + unit + '. While it is here they cannot be changed to anything else: delete it to free them' }; toast(SK.dimSaid.text, true); }
   inp.remove(); SK.dimInput = null;
   resolve();
 }
@@ -1373,6 +1405,9 @@ function imageOpen() {
         const e = { id: sketchId('i'), t: 'image', c: [0, 0], w: 100, ar: img.naturalHeight / (img.naturalWidth || 1), rot: 0, data: String(rd.result), k: true };
         keep(); S().f.ents.push(e); resolve(); entEdit(e.id);
         toast('The picture is in the sketch, 100 mm wide: set its width, and drag it by its corner point');
+        // (all of it in view: where the view was close in on something small it is drawn back, about its middle)
+        const past = Math.max(...imageCorners(e).map(toScreen).map(q => Math.max(Math.abs(2 * q[0] / V.w - 1), Math.abs(2 * q[1] / V.h - 1))));
+        if (past > 1) animateTo(V.q, V.target, V.hh * past * 1.1);
       };
       img.onerror = () => toast('That file is not a picture this browser can read', true);
       img.src = String(rd.result);

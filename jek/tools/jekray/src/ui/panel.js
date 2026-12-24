@@ -29,7 +29,7 @@ import { PART_UI } from './parts/registry.js';
 import { readoutsTraced, updateReadouts } from './readouts.js';
 import { coloursRows, fibreLinkPanel, groupPanel, rfHornPanel } from './panels.js';
 import { assumedBox } from './plots.js';
-import { renderOverview, setBenchTab } from './panel-cavity.js';
+import { cavOwn, renderOverview, setBenchTab } from './panel-cavity.js';
 import { namedValues, nameFollowing } from '../engines/part-names.js';
 import { exerciseOn } from './challenge.js';
 import { scriptsName } from './scripts.js';
@@ -1148,7 +1148,7 @@ function renderPanelBody(el) {
   if (el.type !== 'draw') panel.append(h('h3', { 'data-shut': '' }, 'Colours'), coloursRows([el]));
   for (const c of cavitiesOf(el)) {
     panel.append(h('div', { class: 'rt-cavlink' },
-      h('span', null, 'Part of ' + c.name + ': ' + c.kind + ', FSR ' + fmtHz(c.fsr) + (c.finesse ? ', finesse ' + (+c.finesse.toPrecision(3)) : '')),
+      h('span', null, 'Part of ' + c.name + ': ' + c.kind + ', FSR ' + fmtHz(c.fsr) + (c.finesse ? ', finesse ' + (+(cavOwn(c) || c).finesse.toPrecision(3)) : '')),
       h('button', { class: 'rt-btn', type: 'button', onclick: () => { selectOne(null); setBenchTab('cavity'); renderPanel(); requestRender(); } }, 'Show')));
   }
 

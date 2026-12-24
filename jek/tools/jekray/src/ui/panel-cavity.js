@@ -15,7 +15,7 @@ import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, render
 import { h } from '../../../shared/ui/dom.js';
 import { axisFont, drawAxes, magma, plotArea, plotCsv, plotFrame, plotZoom, updateSyncButtons, zoomControls, zoomRange } from './plots.js';
 import { popRadii, popStats, qdht } from '../engines/field.js';
-import { cavCold, cavHolds, cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
+import { cavByMode, cavCold, cavHolds, cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
 import { interp2, popStats2 } from '../engines/field2d.js';
 import { popRunGen } from '../engines/beam-tree.js';
 import { changed, partsListMenu } from './actions.js';
@@ -85,6 +85,8 @@ const CAV_NONE = {
 const lasing = c => { const L = c.gained !== 1 ? laserState(c) : null; return !!(L && L.above); };
 const cavShown = (c, S) => (lasing(c) ? cavCold(S, c.gained) : S);
 const cavNoneOf = (id, S) => { if (S && !S.res) return 'faint'; const N = S ? null : cavNone.get(id); return N && N.trace === lastTrace ? N.why : null; };
+/* its figures by its own mode on the trace on show, or null: not solved, or the coatings' figures are its own */
+export const cavOwn = c => { const S = cavSolved.get(c.id); return S && S.trace === lastTrace ? cavByMode(c, cavCold(S, c.gained)) : null; };
 function cavityCard(c) {
   const box = h('div', { class: 'rt-cavity' });
   const head = h('h3');
@@ -111,16 +113,20 @@ function cavityCard(c) {
     const P = S && S.res;
     const none = cavNoneOf(c.id, S);
     if (!P && !none) cavityLater();
+    // the figures of its own mode, once it is solved; those of the coatings alone in a row of their own, where the mode loses more
+    const own = cavOwn(c), pick = own || { finesse: c.finesse, linewidth: c.linewidth, kept: c.rho0 !== null ? c.rho0 * c.rho0 : null, buildup: c.buildup };
+    const SAY = { finesse: v => String(+v.toPrecision(4)), linewidth: fmtHz, kept: v => (100 * v).toPrecision(5) + '%', buildup: v => String(+v.toPrecision(4)) + '\u00d7' }, say = k => (pick[k] === null ? 'n/a' : SAY[k](pick[k]));
     const rows = [
       ['Free spectral range', fmtHz(c.fsr)],
       ['Round-trip optical path', fmtLen(c.Lopt)],
-      ['Finesse' + bare, c.finesse ? String(+c.finesse.toPrecision(4)) : '\u2014'.replace('\u2014', 'n/a')],
-      ['Linewidth (FWHM)' + bare, c.linewidth ? fmtHz(c.linewidth) : 'n/a'],
-      ['Round-trip power kept' + bare, c.rho0 !== null ? (100 * c.rho0 * c.rho0).toPrecision(5) + '%' : 'n/a'],
+      ['Finesse' + bare, say('finesse')],
+      ['Linewidth (FWHM)' + bare, say('linewidth')],
+      ['Round-trip power kept' + bare, say('kept')],
       ...(bare && !laser && c.rho !== null ? [['Round-trip power kept, with it', (100 * c.rho * c.rho).toPrecision(5) + '%']] : []),
       ...cavGainRows(c),
       ['Input coupler lets in', c.Tin !== null ? (100 * c.Tin).toPrecision(3) + '%' : 'n/a'],
-      ['Build-up on resonance' + bare, c.buildup !== null ? String(+c.buildup.toPrecision(4)) + '\u00d7' : 'n/a'],
+      ['Build-up on resonance' + bare, say('buildup')],
+      ...(own ? [['From the coatings alone', 'finesse ' + SAY.finesse(c.finesse) + ', line ' + fmtHz(c.linewidth) + ', ' + SAY.kept(c.rho0 * c.rho0) + ' kept a round trip' + (c.buildup !== null ? ', build-up ' + SAY.buildup(c.buildup) : '')]] : []),
       ['Stability', c.stability.x === c.stability.y && Math.abs(c.stability.hx - c.stability.hy) < 1e-9 ? c.stability.x + ', m = ' + (+c.stability.hx.toFixed(4))
         : c.stability.turned ? c.stability.x + ' along one axis (m = ' + (+c.stability.hx.toFixed(4)) + '), ' + c.stability.y + ' along the other (m = ' + (+c.stability.hy.toFixed(4)) + '); its axes turned out of the plane'
         : c.stability.x + ' in the plane, ' + c.stability.y + ' out of it'],

@@ -22898,6 +22898,21 @@ const TESTS = [
     },
   },
   {
+    name: 'Undo and Redo say what they did where the bench’s parts show nothing of it',
+    why: 'Undo took back the change of light, not the last move, without a word (SP-280). The light, a sweep and a lock are said; a part moved is seen, so not said. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], t = D.getElementById('toast');
+      const said = (f, want) => { t.textContent = ''; f(); if (t.textContent !== want) bad.push(t.textContent + ' for ' + want); };
+      J.load({ format: 'jekray', version: 1, light: LM.rays, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40 }] });
+      J.select('Lens'); benchKey('ArrowUp'); await wait(60); D.getElementById('btnLightEnv').click(); await wait(100);
+      said(() => J.undo(), 'Undone: change the light'); said(() => J.redo(), 'Redone: change the light'); J.undo(); said(() => J.undo(), '');
+      const d = JSON.parse(JSON.stringify(J.serialize())); d.elements[0].locked = true; J.adopt(d); said(() => J.undo(), 'Undone: lock Lens');
+      if (bad.length) console.log('undo says', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A straight order reads 0.00°, a ray’s s and p halves are one ray under the Rays plot, a pattern’s rays are counted beside Rays, and a waist’s size and place have a row each',
     why: 'SP-238: a grating’s order 0 read “-0.00°”; the Readout had 91 rays and the plot’s line 182; a source of 3 rays sent 7 with nothing beside the 3; the waist’s row held its size and how far off it was. 1 when all hold',
     want: 1, tol: 0, unit: '',

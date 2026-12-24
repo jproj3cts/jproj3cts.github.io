@@ -342,10 +342,13 @@ function pickAgain(before, step) {
   const ids = s => JSON.parse(s).e.map(e => e.id).sort().join(), list = (picked.get(step) || []).map(getEl).filter(e => e && onTab(e));
   if (!isWhole(before) && list.length && ids(before) !== ids(step)) setSelection(list);
 }
+/* the changes the bench's parts show nothing of, by their words: an Undo or a Redo of one says what it was */
+const UNSEEN = /^((add|remove|change) a sweep |lock |unlock |group |ungroup |change the (light|accuracy|power floor|bench\u2019s settings)$)/;
 /* after a step: the view goes to the tab the change is on, and says so, and the panel of a part not on show closes */
-function showStep(before, step, word) {
+function showStep(before, step, word, what) {
   const to = isWhole(before) ? '' : tabOfStep(before);
   if (to) { switchTab(to); toast(word + ' on ' + benchName(to)); }
+  else if (UNSEEN.test(what)) toast(word + ': ' + what);
   pickAgain(before, step);
   for (const id of [...extraSel]) { const e = getEl(id); if (!e || !onTab(e)) extraSel.delete(id); }
   const sel = selectedId && getEl(selectedId);
@@ -365,20 +368,20 @@ function goBack(step) {
 }
 export function undo() {
   if (!history.length) return;
-  const step = history.pop();
+  const what = undoWords(), step = history.pop();
   const before = snapshot(isWhole(step));        // (what the sweeps move, as it was before them)
   future.push(before); keepPicked(before);
   goBack(step);
-  showStep(before, step, 'Undone');
+  showStep(before, step, 'Undone', what);
   changed(true);
 }
 
 export function redo() {
   if (!future.length) return;
-  const step = future.pop();
+  const what = redoWords(), step = future.pop();
   const before = snapshot(isWhole(step));
   history.push(before); keepPicked(before);
   goBack(step);
-  showStep(before, step, 'Redone');
+  showStep(before, step, 'Redone', what);
   changed(true);
 }

@@ -49,10 +49,10 @@ function fitSwitch() {
 function makeSwitch() {
   const stage = document.getElementById('stage'), tabs = document.getElementById('benchTabs');
   if (EMBED || !stage || !tabs) return false;
-  const title = id => document.getElementById(id).title;
+  const ALL = 'It is for all of the bench\u2019s tabs', title = id => document.getElementById(id).title + '. ' + ALL;
   const wide = LIGHT_ITEMS.map(([id, k]) => [k, h('button', { type: 'button', 'data-light': k, 'aria-pressed': 'false', title: title(id), onclick: () => pickLight(k) }, NAMES[k])]);
   const items = LIGHT_ITEMS.map(([id, k]) => [k, h('button', { type: 'button', role: 'menuitemradio', 'data-light': k, 'aria-checked': 'false', title: title(id), onclick: () => pickLight(k) }, NAMES[k])]);
-  const word = h('span', null, ''), one = h('button', { type: 'button', class: 'on one', 'aria-haspopup': 'true', 'aria-expanded': 'false', title: 'The light: click for the other two', onclick: () => openList(S.list.hidden) }, word);
+  const word = h('span', null, ''), one = h('button', { type: 'button', class: 'on one', 'aria-haspopup': 'true', 'aria-expanded': 'false', title: 'The light: click for the other two. ' + ALL, onclick: () => openList(S.list.hidden) }, word);
   const three = h('div', { class: 'three' }, ...wide.map(w => w[1])), list = h('div', { class: 'list', role: 'menu', hidden: true }, ...items.map(w => w[1]));
   const wrap = h('div', { class: 'rt-v3dswitch rt-lightswitch', role: 'group', 'aria-label': 'Light: rays, Gaussian beams or the diffracted field' }, three, one, list);
   const view = stage.querySelector('.rt-v3dswitch');

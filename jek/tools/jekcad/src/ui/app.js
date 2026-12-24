@@ -176,6 +176,20 @@ export function toast(msg, bad, action) {
   toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : Math.max(bad ? 6000 : 3000, Math.min(10000, msg.length * 60)));
 }
 export function setStatus(text) { const s = document.getElementById('status'); if (s) s.textContent = text || ''; }
+/* a question before something goes, in a dialog of the page: what is asked, what is said of it, and the words for going on.
+   Its Save keeps the document first, and goes on only once it is kept. Resolves true to go on */
+export function askFirst(title, says, go) {
+  return new Promise(resolve => {
+    const old = document.getElementById('askDialog'); if (old) old.close();
+    let yes = false;
+    const keep = async () => { dlg.close('save'); resolve(!!(appHooks.cadKeepFirst && await appHooks.cadKeepFirst())); };
+    const btn = (id, words, fn, more) => h('button', { type: 'button', class: 'rt-btn' + (more || ''), id, onclick: fn }, words);
+    const dlg = h('dialog', { class: 'rt-dialog', id: 'askDialog', 'aria-labelledby': 'askTitle' }, h('h2', { id: 'askTitle' }, title), h('p', null, says),
+      h('div', { class: 'rt-actions' }, btn('askNo', 'Cancel', () => dlg.close()), btn('askSave', 'Save, then ' + go[0].toLowerCase() + go.slice(1), keep), btn('askGo', go, () => { yes = true; dlg.close(); }, ' primary')));
+    dlg.addEventListener('close', () => { dlg.remove(); if (dlg.returnValue !== 'save') resolve(yes); });
+    document.body.append(dlg); dlg.showModal(); document.getElementById('askGo').focus();
+  });
+}
 /* ---------- a file to save ---------- */
 export function downloadFile(name, data, type) {
   const blob = data instanceof Blob ? data : new Blob([data], { type: type || 'application/octet-stream' });

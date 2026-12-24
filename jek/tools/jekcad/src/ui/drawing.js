@@ -5,7 +5,7 @@ import { SHEETS, VIEW_DIRS, dimGeom, drawSheet, dxfOfSheets, framePoint, kernelV
 import { partLook } from '../core/doc.js';
 import { sketchId } from '../core/sketch.js';
 import { kernelAsk } from '../page/kernel.js';
-import { app, changed, checkpoint, editGate, emit, on, toast } from './app.js';
+import { app, askFirst, changed, checkpoint, editGate, emit, on, toast } from './app.js';
 import { bomOf, studioMesh, studioParts } from './assembly.js';
 import { V } from './view3d.js';
 
@@ -524,10 +524,11 @@ export function addSheet() {
   changed();
   return D.at;
 }
-export function deleteSheet() {
+export async function deleteSheet() {
   const D = app.drw; if (!D || !editGate()) return false;
   if (D.sheets.length < 2) { toast('A drawing keeps at least one sheet'); return false; }
-  if (!confirm('Delete “' + D.sheets[D.at].name + '” and everything on it? Undo brings it back.')) return false;
+  const sh = D.sheets[D.at];
+  if (!await askFirst('Delete “' + sh.name + '”?', 'Everything on it goes too. Undo brings it back.', 'Delete') || app.drw !== D || D.sheets[D.at] !== sh) return false;
   checkpoint();
   D.sheets.splice(D.at, 1); D.at = Math.max(0, D.at - 1); DR.key = ''; DR.cam = null; DR.sel = null; DR.data = null;
   changed();

@@ -4,7 +4,7 @@ import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { drwDxf, drwPdf } from '../ui/drawing.js';
 import { asmItems, bomOf } from '../ui/assembly.js';
 import { bomCsv } from '../core/drawing.js';
-import { editGate, app, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, toast } from '../ui/app.js';
+import { editGate, app, askFirst, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, toast } from '../ui/app.js';
 import { track } from '../../../shared/io/usage.js';
 import { CAD_FORMAT, CAD_STORE_KEY, appliedCount, newDoc, newFeature, partLook } from '../core/doc.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -13,7 +13,7 @@ import { kernelAsk } from '../page/kernel.js';
 import { fit } from '../ui/view3d.js';
 import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../shared/io/earlier.js';
 import { placeNew } from '../../../shared/core/bench-place.js';
-import { cloud, cloudOpening, saver, savesToCloud } from './cloud.js';
+import { cloud, cloudOpening, saveBench, saver, savesToCloud } from './cloud.js';
 import { downloaded, hereSays } from '../../../shared/io/cloud-save.js';
 
 /* ==========================================================================
@@ -62,10 +62,10 @@ export function openDocData(d, label, opts) {
   if (label) toast('Opened ' + label);
   return true;
 }
-export function newDocument() {
+export async function newDocument() {
   // (nothing in it yet, and nothing beside it: a new one would be the same, with an Undo step for nothing)
   if (app.file.tabs.length === 1 && !app.sketch && !app.editing && !app.doc.features.length && !app.doc.variables.length && !cloud) { toast('This Part Studio is new already: nothing has been drawn in it'); return; }
-  if (app.doc.features.length && !confirm('Start a new Part Studio? This one stays in Undo, and in its file if you saved it.')) return;
+  if (app.doc.features.length && !await askFirst('Start a new Part Studio?', 'This one goes from the page. Undo brings it back, until you close or reload the page.', 'Start new')) return;
   checkpoint();
   openDocData(newDoc(), null, { fresh: true });
   track('new', 'cad');
@@ -75,6 +75,14 @@ export function saveFile() {
   downloadFile(name, fileText(true), 'application/json'); toast(downloaded(name));
   if (!savesToCloud()) { app.unsaved = false; emit('saved'); }
   track('save', 'cad-file');
+}
+/* saved before something goes (ui/app.js askFirst): in the cloud, once its dialog there is done with, or as a file. Is it kept */
+async function keepFirst() {
+  await saveBench();
+  const dlg = document.getElementById('cloudNewDialog');
+  if (dlg && dlg.open) await new Promise(r => dlg.addEventListener('close', () => setTimeout(r), { once: true }));
+  if (app.unsaved) toast('It was not saved, so nothing has been changed', true);
+  return !app.unsaved;
 }
 export function openFile() {
   const inp = h('input', { type: 'file', accept: '.jekcad,.json,.step,.stp,.stl' });
@@ -163,7 +171,7 @@ export function exportBom() {
   return true;
 }
 export function wireFiles() {
-  appHooks.cadExportBom = exportBom;
+  appHooks.cadExportBom = exportBom; appHooks.cadKeepFirst = keepFirst;
   appHooks.cadExportPdf = exportPdf;
   appHooks.cadExportDxf = exportDxf;
   appHooks.cadSaveLater = scheduleSave;

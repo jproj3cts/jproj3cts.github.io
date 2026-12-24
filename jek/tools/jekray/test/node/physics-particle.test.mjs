@@ -608,3 +608,26 @@ test('a sphere\u2019s scattered power and radiation pressure in a trap are Mie t
   const el = getEl('p'), T = SS.trapReport(el, SC.particleTrapNow(el));
   near(T.apart, Math.hypot(0.0005, T.dz), 1e-3, 'half a micron off');
 });
+/* SP-220: a density or a temperature typed in the Trap tab traced the bench and solved the particle's scattering and its trap
+   again, 7.5 s with the readout empty, though no light depends on either. The trap's figures are to be what a solution with the
+   new values gives, to the last digit; in air the temperature sets the index, so there the light is worked out again. */
+test('a particle\u2019s density, and out of air its temperature and pressure, change its trap\u2019s figures and none of its light', async () => {
+  const SS = await import('../../src/engines/screen-stats.js'), TR = await import('../../src/engines/trace.js');
+  const bench = o => [laser({ wavelength: 1064, power: 200, w0: 1.5, x: -30, z0: 0 }), ideal('L', 0, 0, 0, 2, 5.333), particle({ x: 2, trapR: 75, ...o })];
+  const fresh = async o => { await open(bench(o)); const el = getEl('p'); return SS.trapReport(el, SC.particleTrapNow(el)); };
+  for (const med of ['vacuum', 'bench', 'water']) {
+    const want = await fresh({ trapMed: med, trapRho: 1050, trapT: 400, trapP: 5 }), was = await fresh({ trapMed: med });
+    const el = getEl('p'), key = SC.scatterPrep(el).key, n = TR.traceCount;
+    Object.assign(el, { trapRho: 1050, trapT: 400, trapP: 5 }); TR.traceScene();
+    assert.equal(TR.traceCount, n, med + ': not traced again');
+    assert.equal(SC.scatterPrep(el).key, key, med + ': the answer kept is still this particle\u2019s');
+    const got = SS.trapReport(el, SC.particleTrapNow(el));
+    assert.deepEqual(got, want, med); assert.notEqual(got.mass, was.mass);
+    if (got.trap) { near(got.fx / was.fx, Math.sqrt(want.mass ? was.mass / want.mass : 0), 1e-12, 'as one over the root of the mass'); near(got.kT / was.kT, el.trapT === 400 ? 295 / 400 : 0, 1e-12, 'the depth in kT'); }
+  }
+  assert.equal((await fresh({ trapMed: 'vacuum' })).trap, true, 'held, in vacuum');
+  await open(bench({ trapMed: 'air' }));
+  const el = getEl('p'), key = SC.scatterPrep(el).key;
+  el.trapRho = 1050; assert.equal(SC.scatterPrep(el).key, key, 'in air: the density changes no light');
+  el.trapT = 400; assert.notEqual(SC.scatterPrep(el).key, key, 'in air: the temperature is in the index');
+});

@@ -718,9 +718,12 @@ const COSMETIC = new Set(['hide3d', 'label', 'name', 'assumed', 'design', 'sourc
 /* those of them a trace's kept answers may carry (a part's name in a cavity's list, in a field's key), as they stand: an
    answer kept with a trace that comes back after a part was renamed is worked out again */
 export const cosmeticMark = () => project.elements.map(e => { let s = ''; for (const k of COSMETIC) if (e[k] !== undefined) s += k + ':' + (typeof e[k] === 'object' ? JSON.stringify(e[k]) : e[k]) + ';'; return s; }).join('|');
+// a Particle's density, and out of air its temperature and pressure: its trap's figures are read with them (trapReport), its light is not
+const UNLIT = new Set(['trapRho', 'trapT', 'trapP']);
 const PLACED = new Set(['x', 'y', 'angle']), DRAWN = new Set(['path', 'ta', 'tb', 'route']);
 function keyCut(k, v) {
   if (COSMETIC.has(k)) return undefined;
+  if (UNLIT.has(k) && this && this.type === 'particle' && (k === 'trapRho' || this.trapMed !== 'air')) return undefined;
   if (k === 'mesh' && v && typeof v.data === 'string') return meshMark(v);      // (an imported body: its triangles by their mark, not their megabyte of text)
   if (PLACED.has(k) && this && (this.type === 'fcomp' || this.type === 'pic')) return undefined;
   if (DRAWN.has(k) && this && Array.isArray(this.a) && Array.isArray(this.b)) return undefined;

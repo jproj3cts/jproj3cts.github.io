@@ -534,3 +534,74 @@ CB-136 REPRODUCED (Node, not in the page): two files with depth 25 and 8 compare
 NOT DONE: no fix tried in the page; H6D's and J4E's own files are not in their visits, so those sketches are rebuilt; the profiler was on during the timings; the other agent may have been running too.
 Scripts and screenshots: /tmp/claude-0/s/936684491393/scratchpad/repro3a (shots/).
 ```
+
+## Verdicts on batch 3, by a different agent (second half: saving, cloud, views, drawings)
+
+```
+JEKcad QA, batch 3 (my 37: CB-66, 116-118, 120-133, 136, 148-158, 165-167, 170, 172-174): what I saw myself. Playwright, 1366x768 unless said, real mouse and keys, frozen copy /tmp/site (its jekcad/src, shared and jeksuite are the same as the branch's), local copy of the accounts API.
+Nothing in the repo was changed. Paths are under jek/tools/jekcad/src unless they begin with shared/, jeksuite/, page.html or style.css. [MARK: ...] = the fix waits for the owner. Fixes are suggestions; none was tried.
+
+COUNT: 35 reproduced; 1 partly (CB-132); 1 not a fault (CB-172, by design); 0 not reproduced.
+Weaker basis: CB-127 simulated (the second click given to JEKcad's page, not two real windows). CB-151 from contextmenu events. Read, not run: JEKion's comparison (CB-136), CB-124 signed out, "two parts' cut faces look like one" (CB-150).
+
+== BOLD ONES ==
+CB-136 REPRODUCED, far worse than claimed. JEKsuite, a document's History, Compare v1 with v5: "No difference" (12000 / 30000 / 9600 mm3; name, colour and a variable changed too).
+  Whose: SHARED code. shared/io/merge.js:73 diffProject, shown by shared/ui/diff.js:6, called by jeksuite/src/ui/home.js:203. Its lists (merge.js:11-12 KEYED, SETTINGS) are JEKray's and JEKion's; JEKfilm has its own branch (:19, :76); JEKcad has none.
+  How far wrong: I found NO JEKcad change that it sees. Count 0 for a feature's value, a feature deleted, all features deleted, a variable, a part's look, the name, the units, v1 to v2 with tabs.
+  WORSE, work is left out: a fork with a depth of 77 mm, "Merge this fork into it..." says "0 changes go in. Nothing clashes."; Merge makes a new version of the target without the 77 mm. By reading, JEKion's own keys (electrodes, ions, detectors) are missed the same way (not run).
+  Fix: at once, for a format it does not know, say "cannot be compared" and do not offer Merge; then a jekcad branch (features, variables, parts, tabs by id). [MARK: shared/, JEKsuite]
+CB-120 REPRODUCED. Sketch on Top, draw, reload: gone, no question, no word.
+  What is kept of an open sketch: NOTHING, at any time (not after 1.5 s, not as the page is hidden, not in Earlier versions, not in the cloud) until Finish. Editing an old sketch: the old one comes back, the changes are gone. A value typed in an open feature panel (33 mm) is lost too. Changing or adding a tab is refused with a word (good).
+  Cause: the sketch lives in app.sketch.f and reaches the document only in ui/sketcher.js:83 finishSketch; autosave, pagehide and cloud write app.file. No beforeunload.
+  Same cause: (a) File > New with a sketch open says "Undo brings it back": Undo brings the features, not the sketch; in the very first sketch New asks nothing and all is gone (io/files.js:56, 68). (b) The same cloud document in two tabs: sketch open in one, the other saves; on return the newer version is taken, the sketch is gone, Undo is empty. io/cloud.js:46 gives cloudSaver no atWork (JEKray does).
+  Fix: keep the open sketch beside the autosave under a key of its own and offer it back; at least a beforeunload. New counts an open sketch as work. atWork: () => !!(app.sketch || app.editing).
+
+== CLOUD, SAVING, ACCOUNT ==
+CB-121 REPRODUCED. Dot after File > New and after opening a file; none after a reload though nothing was saved. Cause: openDocData (io/files.js:51) goes through changed(), which sets app.unsaved (ui/app.js:83); restoreSaved (files.js:42) leaves it false. The words are on the dot's own span only (page.html:114). Fix: unsaved=false after open or New; keep the flag with the autosave; put the words in the button's tip.
+CB-122 REPRODUCED. Reload: work back, no toast, status empty, Undo empty. Cause: files.js:42. Fix: one line, "Your work from <time> is back".
+CB-123 REPRODUCED. page.html:33 and :40 have the same icon. The rows do differ by time, number of features and why. Fix: another icon for one, and "in this browser" / "in the cloud" in the names.
+CB-124 REPRODUCED (Pro and free). Ctrl+S downloads at once under the document's name, dot gone; New still asks "Save, then start new". Cause: files.js:68 looks at features.length, not app.unsaved. Fix: do not ask when nothing is unsaved (after CB-121 is put right).
+CB-125 REPRODUCED. Dot for 29.6 s after a change, by design (shared/io/cloud-save.js:36, 30 s from the first change); the status line went on saying "Saved to the cloud". Fix: "Changed, saving shortly" from JEKcad's own cloudSay. [MARK: shared/, only if the interval changes]
+CB-126 REPRODUCED. prompt() in io/cloud.js:151, the File menu still open behind. JEKcad's own, not shared. Fix: a dialog like JEKsuite's askName; close the menu first.
+CB-127 REPRODUCED by simulation. Document opened, then a dblclick's second click on the view at 0, 60, 150, 300 ms: "Editing Extrude 1" each time. Cause: ui/pointer.js:137 takes any dblclick. Fix: only when the first press was on the view too. [MARK only if JEKsuite's cards change instead]
+CB-128 REPRODUCED. The friend's page has a toast of about 3.5 s, nothing after; the maker's note does say "as it is now, as a copy of their own". After Make a link, Delete lies under the button's right-hand part (the middle misses it by 6 px) and asks nothing. Cause: io/share.js:80, 95; shared/io/share-links.js:25. Fix: "copy" beside the name on a shared document; Delete asks, or the row goes elsewhere. [MARK: shared/, layout]
+CB-129 REPRODUCED, all four. The toast comes before the gate at pointer.js:157; part menu exports, Import and My part studios carry no mark (ui/panel.js:207); Share's box is headed "Exporting needs a free account" (io/cad-account.js:30); JEKrayPro has no explanation or price. Fix: gate first, then the toast; marks with acctMark; a 'share' kind of box.
+CB-133 REPRODUCED at 1920, 1366 and 1024 wide, so at any width. Cause: jeksuite/style.css:352 makes #btnAcct 34 px wide with overflow hidden, signed in or not. Fix: that width for .in only. [MARK: JEKsuite]
+CB-148 REPRODUCED. Delete, Undo: "Deleted..." stays about 4 s more. "Open the newest" goes after 12 s (ui/app.js:177). Fix: toastOff in stepTo (app.js:67); no timer on that one.
+CB-170 REPRODUCED, both. io/cloud.js:165 copies the canvas with the selection's colour; shared/io/cloud-save.js:303 forget() clears Undo and the toast does not say so. Fix: draw once without selection for the picture; say "Undo starts again from here". [MARK: shared/ for the words]
+
+== THE VIEW ==
+CB-130 REPRODUCED, 20 of 20: click a face, 0.3 s later click empty space: the box stays with nothing chosen. (Escape right after the click: 8 of 20.) Cause: ui/panel.js:243 returns before ++measureSeq (:244), so a measurement still on its way shows the box again. Fix: raise measureSeq first.
+CB-149 REPRODUCED. View > Edges only, dark: lines barely seen. Cause: ui/view3d.js:69, edge 0x0c0d10 on 0x1c1f24. Fix: a light edge colour in that mode in dark.
+CB-150 REPRODUCED. Block with a corner on the origin, Section: Front at 0.0 mm lies on the face, speckled orange, nothing cut; the offset is text only. The slider does cut well at -15. Cause: ui/boot.js:105-118 starts at 0; view3d.js:164 gives every cut the one colour. Fix: start at the part's middle; a number box; a shade a part. [MARK: default, the start]
+CB-151 REPRODUCED. The cube and the tabs' + leave the browser's menu; so do the feature bar, the list's empty part, the hint and the measure box. Cause: only #over (pointer.js:77) and the tabs' buttons (ui/assembly.js:264) stop it. Fix: stop it on the cube and #tabAdd.
+CB-152 REPRODUCED, all three. Drag off the cube: nothing; a drag let go on it counts as a click there. Front, then a step right: "ight". 1024x612 with the Sketch panel open: the welcome lies over the left and turn-left arrows. (Clicks go through it.) Cause: view3d.js:450 wireCube has no drag; :481 writes a label if vis > 0.25, unclipped, and the nearer face is painted over it; style.css:119. Fix: orbit on a cube drag; label only when it fits its face; keep the toast clear of the cube.
+CB-153 REPRODUCED. Sketch dimensions has a dimension icon (page.html:80) where the others have a tick, on or off alike to the eye; Normal to with nothing chosen (or a round face) does nothing. Cause: pointer.js:184, 188. Fix: the tick; a toast "Choose a flat face, a plane or a sketch first".
+CB-154 REPRODUCED, worse than claimed. EVERY angle between a flat face and a straight edge is 90 deg minus the true one: 0 is said as 90, 90 as 0 (then left out), 45 as 45. An upright edge on the top face shows no angle at all. Cause: engines/kernel.js:1440 gives the angle to the face's NORMAL; core/measure.js:49 takes it as it is, so its right formula (:53) never runs. Fix: 90 minus it in the kernel for a face and an edge. Both paths need a test at 30 deg.
+CB-155 REPRODUCED. page.html:227 "the filter, top right". Fix: "Select, top left" (it is on the right when the bar wraps, at 1024 wide: say "Select, in the bar").
+CB-156 REPRODUCED. Move up, Move down, Roll to here: disabled, no title (panel.js:22 rowMenu); History of this Part Studio keeps its ordinary tip (io/cloud.js:256). Fix: a reason as title.
+CB-157 REPRODUCED. Iso view, double-click a sketch, Cancel: still flat from the top and at another zoom. Finish leaves it flat too. Cause: ui/sketcher.js:51 normalTo, never put back (:98). Fix: keep view and zoom at startSketch, put them back on Cancel. [MARK: default, if Finish changes too]
+CB-158 REPRODUCED. Tab menu: Duplicate, Delete (a double-click does rename, said only in the tab's tip): assembly.js:264. A plane feature's menu: no "Sketch on it": panel.js:65 (the standard planes have it). Fix: add both rows.
+CB-167 REPRODUCED at 1024x600 of page (about what J5S had): Extrude's panel is 466 px in 446, OK cut at its foot, 40% of the view's width covered. At 1024x700 and 1366x768 it fits but still covers the part. Cause: style.css:154. Fix: head and OK row fixed, only the middle scrolls; the view fitted to the free part. [MARK: layout]
+CB-172 NOT A FAULT, though just as reported. From iso, four sideways drags of 100 px tilt the upright axis 27, 35, 26, 2 deg and end looking from below. By design: view3d.js:385-387 turns about the screen's axes "as Onshape turns a part". Fix if wanted: a choice "keep upright" in View. [MARK: default controls]
+
+== SKETCH, FEATURES, PANELS ==
+CB-66 REPRODUCED. Text is only under Point's arrow (tip "More points and text"); H V T M N K are letters or signs with tips only. Cause: the sketch bar's groups. Fix: a Text button; real icons. [MARK: layout]
+CB-131 REPRODUCED. Rename a part: the row grows 52 to 73 px and "..." drops a line; a feature's row 30 to 50. No Colour in the part's menu (the swatch does it). Cause: style.css:67 wraps, :96 .cad-rename has no min-width: 0; panel.js:205. Fix: min-width: 0; a Colour... row.
+CB-132 PARTLY. At 1024 wide the hint takes two lines; at 1366 the Select hint in a sketch was one line (635 px), clear of my part. It has no background and is 60% white, so over a part it is hard to read (by the CSS). Cause: style.css:112. Fix: the plate the drawing's hint already has; shorter words.
+CB-165 REPRODUCED. "Export as STL..." and "STEP..." download at once, "Exported Part 1.stl", no units. Cause: panel.js:207, io/files.js:151. Fix: drop the "..." and say "in mm" in the toast, or a small box.
+CB-173 REPRODUCED. Variables, name "0": the reason shows dimmed behind the grey and the name goes back to v1. Cause: ui/dialog.js:504 uses toast() under a modal. Fix: say it in the dialog, under the row.
+CB-174 REPRODUCED, and wider than claimed. Opening a fillet lights ALL the part's edges orange (the preview), never its own edge, front or back; from the back nothing of it shows. Cause: dialog.js: opened refs are not drawn, only the preview and the hover. Fix: draw the feature's own edges, thicker, through the part.
+
+== DRAWINGS ==
+CB-116 REPRODUCED, in one case: with a dimension chosen, double-click a note's row: the row moves up 215 px at the first click and the second misses, no box. With none chosen it opens. Cause: ui/drawing.js:573 onclick calls renderDrw, which takes away the dimension's tolerance box above. Fix: mark the row picked without redrawing until the double-click time is over, or the tolerance box below the lists.
+CB-117 REPRODUCED. Three holes in one Hole, diameter on the middle one (x=40). First hole moved to x=50: the diameter jumps to it. First hole deleted: it jumps to x=65. Its own hole deleted: also x=65. Never a word. Cause: the ref is "h1.m4", a place in the order (engines/kernel.js; the firm names of :1513 are used only for centres and cuts). Fix: new ones also carry the sketch point's firm name; old ones as they are. [MARK: saved drawings, an optional field]
+CB-118 REPRODUCED. Section through a countersink, Angle, click either sloping line: "That line does not end at corners of the model: choose one that does". Cause: drawing.js:271, 403 need a corner at both ends; a cone's outline ends on circles. Fix: hold such a line by its cone's face, as a cut's corner is held by its faces. [MARK: saved drawings, an optional field]
+CB-166 REPRODUCED, all parts.
+  a) To fit: a 120x60x150 box gets 1:5; 1:2 fits with 18 mm between views and clear of the title block. (80x50x30, 60x40x45, 60x20x60, 40x40x100: right as they are.) Cause: core/drawing.js:263-265 takes the gaps off, then 0.86 and 0.92 again, and the scales jump from 1:2 to 1:5. Fix: try each scale with the real layout.
+  b) Overall sizes on 60x40x45: 40 on the top view and on the right view (ui/drawing.js:520). Fix: leave out the right view's when the top shows it.
+  c) The same drawing: the label RIGHT lands on the title block's border. Fix: leave room for the dimension under a view.
+  d) The right view dragged goes from y 123.5 to 102.5, the front stays (ui/drawing.js:322 drwMove). Fix: hold it in line, Shift to let go.
+  e) Panel off, F, panel on: the sheet's right side is out of sight (boot.js:88 never calls fitSheet, ui/drawing.js:128). Fix: fit again if it was fitted.
+  [MARK: a, b, c: layout of drawings saved with "To fit"; d: default controls]
+```

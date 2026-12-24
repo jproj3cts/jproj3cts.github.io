@@ -653,3 +653,27 @@ in the bar too), CB-185 (a sketch's steps are kept with it, up to 300 kB; Undo's
 
 **Speed at e12c48b, the machine quiet:** 15 of 16 targets met (open 0.5 s; 240 shapes dragged with no freeze; 100 holes 0.45 s). Over: a plate with 400 holes, 2.57 s against 2 s.
 **More visits, on the owner's word (up to 80% of the week):** 12, tasks done before by someone else: I2S I5E C9N H6S D5S E4S I3D C5S G7S J5N@1024x612 D4N F5D, at e12c48b.
+
+## The twelve more, 24 Dec 2026, at e12c48b: 92 of 92 visits
+11 of 12 done, H6S partly; no page errors; every figure agreed (box, lid and gap, clamp, knob, flange holes, rail, undo and redo of 12 steps, a STEP file out and in).
+Seen again, the owner's: CB-145 and its like (Hole: I5E C5S G7S E4S J5N), 144, 23 (H6S), 30 (I2S D5S), 66, 166 a (E4S), 167 and 169 (J5N), 172 (I5E F5D), 132 (hint over a drawing or
+an origin: I2S I5E J5N F5D); "Blind", "Draft angle", "Suppress", "Roll to here" not understood by newcomers (C9N J5N D4N).
+
+| | Reported | By |
+|---|---|---|
+| CB-188 | **A slider made edge to edge shows the part 28 m away before Mate is pressed** (limits brought it back, sunk in the rail) | D4N |
+| CB-189 | **In a section view a click takes an edge on the half cut away, unseen: a gap of 0.2 read as 45.8** | I2S |
+| CB-190 | Turning a part about its revolute mate by hand, it lags far behind the pointer | D5S |
+| CB-191 | Intersection of an extruded ellipse with a plane through it brings in 34 shapes where 4 lines are expected | H6S |
+| CB-192 | Pierce on an oval's top edge: "does not go through the sketch's plane", though it does | H6S |
+| CB-193 | A mate's Suppress has the eye that means Hide on the rows above | D5S |
+| CB-194 | A drawing's dimensions that lost what they measured vanish unsaid; the heading counts them still; which was which is not told | E4S |
+| CB-195 | A STEP export loses the part's name: it comes back named after the file | F5D |
+| CB-196 | A chamfer dragged above the step that makes its edge: "a chosen edge is no longer there", not that it is made later | C9N |
+| CB-197 | Undo clears the part chosen, and its volume panel goes | I3D |
+| CB-198 | The sketch bar's arrow menus: only the tool in use has a picture | H6S |
+| CB-199 | On a small screen the View menu runs off the page, which then scrolls as a whole | J5N |
+| CB-200 | A part chosen turns the orange the next part has by itself: both look chosen | D4N |
+| CB-201 | A dimension between a point and another opens on the slanted distance; no way seen to have it level or upright | I5E |
+| CB-202 | The extrude panel says only "Ready" when Add would join the new block to a part it touches | D4N |
+| CB-203 | A hole tapped shows as a plain hole, "Hole 1", nothing of its thread in the list or the view | C5S |

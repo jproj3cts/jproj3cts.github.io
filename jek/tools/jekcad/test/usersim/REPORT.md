@@ -2,7 +2,10 @@
 
 92 visits, 203 reports logged, 164 fixed, each with a test. The full JEKcad suite passes on the final code: 136 Node tests and 351 browser tests, none failing.
 
-## Decisions for the owner (none is made yet)
+## Decisions for the owner
+
+**Answered by the owner, 24 Dec 2026: yes to all but 5** (the view goes on turning freely, as Onshape does; no upright default and no
+new choice in the View menu). Being built on `claude/qa-jekcad`.
 
 1. **Let a click with Hole make the hole** (CB-145, 144). People press Hole, click the face, and are told to draw a sketch with a point first. Twelve different visits hit this, more than any other fault. A second hole also forgets the type and size, and three kinds of hole need three sketches.
    *Recommended:* Yes. A click puts a point on the face and JEKcad makes the sketch behind it, so it can still be dimensioned. Hole remembers the last type and size.

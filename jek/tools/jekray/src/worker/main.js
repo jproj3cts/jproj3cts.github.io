@@ -8,7 +8,7 @@ import { modAbsorb } from '../engines/mods.js';
 import { popLeg } from '../engines/field.js';
 import { cavNone, cavSolved, findCavities } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
-import { runLeftOut, fieldSlim, legAlong, popCoarseHit, popGridMax, popKeyOf, popPerFor, popRun, popRunCard, popSources, setPopCoarse } from '../engines/beam-tree.js';
+import { runLeftOut, runSaid, fieldSlim, legAlong, popCoarseHit, popGridMax, popKeyOf, popPerFor, popRun, popRunCard, popSources, setPopCoarse } from '../engines/beam-tree.js';
 import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
@@ -25,7 +25,7 @@ import { loopRun } from '../engines/loop.js';
 /* the 3D view's field volume for a step, cut to its board, keyed as the view asks for it (by the board as the light
    meets it: volLightBox) */
 function volOut(R, key, vol, transfer) {
-  const V = Object.assign(volData(R.segs, vol.tab, vol.bb, null), { cut: runLeftOut(R) });
+  const V = Object.assign(volData(R.segs, vol.tab, vol.bb, null), { cut: runLeftOut(R), said: runSaid(R) });
   for (const v of V.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer);
   return { key, tab: vol.tab, bb: volLightBox(vol.bb, lastTrace.beams, popSources()), V };
 }
@@ -228,7 +228,7 @@ export function workerMain() {
         if (bench.key !== key) bench = { key, R: popRun(lastTrace.beams, srcs, {}) };
         if (key === args.key) {
           // one share of a pooled job, or all of it
-          out = Object.assign(volData(bench.R.segs, args.tab, args.bb, null), { cut: runLeftOut(bench.R) });
+          out = Object.assign(volData(bench.R.segs, args.tab, args.bb, null), { cut: runLeftOut(bench.R), said: runSaid(bench.R) });
           for (const v of out.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer);
         }
         else out = { mismatch: true };

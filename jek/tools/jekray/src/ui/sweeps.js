@@ -633,7 +633,7 @@ const strideNote = (n, k) => toast('This sweep\u2019s field is too large to keep
    volume filed under the key the view will ask for (both installed by the 3D view) */
 // (shown: in the 3D view, whether the step on show has its field there: null when the 3D view is not showing it)
 // (keyAt: the key a step's volume is kept under, for the bench's field key, or null when the 3D view shows no field)
-export const sweepVol = { box: () => null, keep: () => {}, shown: () => null, has: () => true, boxKey: () => '', begin: () => {}, mark: () => {}, keyAt: () => null };
+export const sweepVol = { box: () => null, keep: () => {}, shown: () => null, has: () => true, boxKey: () => '', begin: () => {}, mark: () => {}, keyAt: () => null, said: () => null };
 export let sweepJob = null;                   // { list, i, n, cancel } while a sweep's field is rendering
 export let fieldRendered = null;              // { keys, period } of the sweeps last rendered, for stepping
 export let playStep = null, stepSince = 0;    // the rendered step on show while they play, and since when

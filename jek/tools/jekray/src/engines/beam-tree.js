@@ -334,6 +334,9 @@ function* together(gens) {
 }
 /* light just cut by a slit's edges, or a row of slits' (field2Fill weighs it its own way) */
 const slitCut = ev => !!(ev && ev.mask && ev.mask.slits);
+/* What a source's panel says of a run (popNote in ui/heavy.js): its notes, how long it took and how many segments each
+   source had. Kept with the 3D view's volume, whose run is the only one while the bench is not drawn */
+export const runSaid = R => { const n = new Map(); for (const sg of R.segs) if (sg.src) n.set(sg.src.id, (n.get(sg.src.id) || 0) + 1); return { notes: R.notes, ms: R.ms, segsOf: n }; };
 /* What a run left out where a source reached its cap: [source id, share of that source's light], the weakest branches (as
    the tracer weighs them); null where nothing was. For a reader's run (opts.keep) the light that would have come to it,
    which goes with the reading; for the bench's, the light followed no further from where it was left */

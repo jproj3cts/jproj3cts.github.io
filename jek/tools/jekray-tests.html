@@ -10970,6 +10970,22 @@ const TESTS = [
     },
   },  { group: 'The field in 3D', light: 'field' },
   {
+    name: 'In 3D a source\u2019s panel says what its field\u2019s run found, once the light is drawn',
+    why: 'the words under Grid points were of the 2D bench\u2019s field, which is not worked out while the bench is in 3D: after a change there they said \u201cComputing the field\u2026\u201d for good (SP-201). A source\u2019s grid set from 128 to 256 points in 3D: the words name the new grid',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), said = () => ([...rigDoc().querySelectorAll('#panel .note')].map(p => p.textContent).find(t => /Computing the field|field on \d+/.test(t)) || '').slice(0, 40);
+      J.load(bench('says3d', [src({ name: 'HeNe', x: -60, gauss: true, w0: 1, popN: 128, popModel: '2d' }), screen({ name: 'Screen', x: 60 })], { light: { rays: false, envelope: false, field: true } }));
+      try {
+        await J.view3d.set(true); J.view3d.field(); J.select('HeNe'); await wait(60); const a = said();
+        J.set('HeNe', { popN: 256 }); J.view3d.field(); J.select(null); J.select('HeNe'); await wait(60); const b = said();
+        const ok = /^2D field on 128 /.test(a) && /^2D field on 256 /.test(b);
+        if (!ok) console.warn('says in 3D', JSON.stringify([a, b]));
+        return ok ? 1 : 0;
+      } finally { await J.view3d.set(false); }
+    },
+  },
+  {
     name: 'The field in 3D is cut to the surfaces of the beam’s own tab, whatever another tab has at the same place',
     why: 'a laser at the same place on two tabs, onto a screen 60 mm on turned 45° on tab 1, onto a square one 160 mm on on tab 2. The ends of tab 2’s light, by the planes its volume is cut to, are what they are with tab 1 empty (its light was cut at tab 1’s screen)',
     want: 1, tol: 0, unit: '',

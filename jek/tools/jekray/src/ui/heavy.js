@@ -11,12 +11,12 @@ import { popSliceImage } from '../engines/volume.js';
 import { lastTrace, lastTraceKey, traceKeyNow } from '../engines/trace.js';
 import { MODS } from '../core/modulators.js';
 import { DPR, H, W, clipSegPlanes, ctx, glowA, glowOp, lightLayer, requestRender, segPlanes, sx, sy } from './render.js';
-import { benchFrame, fieldFrames, fieldHeld, playing, showActivityNow, sweepJob } from './sweeps.js';
+import { benchFrame, fieldFrames, fieldHeld, playing, showActivityNow, sweepJob, sweepVol } from './sweeps.js';
 import { syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import {
   POP_MAX_SEGS, POP_MAX_SEGS_2D, POP_ROWS, runLeftOut, popKeyOf, popPerFor, popRoundEv, popRunGen, popSources,
-  popState
+  popState, runSaid
 } from '../engines/beam-tree.js';
 import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
@@ -439,14 +439,16 @@ export function clipNote(el, R = popState.key && popState.key === popKeyOf(lastT
   return { small: false, text: 'The beam is wider than this part: ' + (share > 0 ? 'about ' + share + ' % of its light' : 'some of its light') +
     ' goes round the rim, traced on its own, and the field through it is clipped (its pilot beam refitted after). A larger aperture, or a smaller beam, keeps it whole.' };
 }
-export function popNote(el, R = popState.key === popKeyOf(lastTrace.beams, popSources()) ? popState.result : null) {
+export function popNote(el, run) {
+  // (in 3D the bench's own field is not worked out: the volume's run says it)
+  const key = run ? null : popKeyOf(lastTrace.beams, popSources()), R = run || (popState.key === key && popState.result ? runSaid(popState.result) : sweepVol.said(key));
   if (!R) return 'Computing the field\u2026';
-  const mine = R.segs.filter(sg => sg.src === el);
-  if (!mine.length) return 'No beam to propagate.';
+  const mine = R.segsOf.get(el.id) || 0;
+  if (!mine) return 'No beam to propagate.';
   const name = id => { const e = getEl(id); return e ? e.name : '?'; };
   const two = R.notes.engine.get(el.id) === '2d';
   let t = (two ? '2D field on ' + el.popN + ' \u00d7 ' + el.popN : 'Round field on ' + el.popN + ' radial') + ' points along ' +
-    mine.length + ' segment' + (mine.length === 1 ? '' : 's') + ' (' + Math.round(R.ms) + ' ms for the scene).';
+    mine + ' segment' + (mine === 1 ? '' : 's') + ' (' + Math.round(R.ms) + ' ms for the scene).';
   const why = R.notes.why.get(el.id);
   if (two) t += (why ? ' Not round because of ' + [...why].map(name).join(', ') + '.' : ' Set to always use 2D.') + ' It carries its polarisation at every point, with each surface\u2019s s and p coefficients taken sample by sample.';
   // (a run's notes are of every source in it: the parts this one's own beams meet)

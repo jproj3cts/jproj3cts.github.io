@@ -21238,7 +21238,7 @@ const TESTS = [
         { type: 'source', id: 'S', name: 'Laser', x: -40, y: blocked ? 60 : 0, angle: 0, wavelength: 633, width: 2, divergence: 0, gauss: true, w0: 1 }, { type: 'screen', id: 'C', name: 'Screen', x: 40, y: 0, angle: 180, length: 25 }] });
       const show = async () => { J.select('Screen'); await frames(); const b = [...D.querySelectorAll('#panel button')].find(q => q.textContent === 'Diffraction'); if (b) b.click(); await frames(); };
       const cv = () => D.querySelector('#panel .rt-diffcv'), seen = e => !!e && e.getClientRects().length > 0, why = () => [...D.querySelectorAll('#panel .rt-plotnone')].find(seen);
-      const wheel = () => { const e = new W.WheelEvent('wheel', { deltaY: -400, bubbles: true, cancelable: true, clientX: 5, clientY: 5 }); cv().dispatchEvent(e); return e.defaultPrevented; };
+      const wheel = () => { const e = new W.WheelEvent('wheel', { deltaY: -400, ctrlKey: true, bubbles: true, cancelable: true, clientX: 5, clientY: 5 }); cv().dispatchEvent(e); return e.defaultPrevented; };
       const out = [];
       for (const [light, says] of [['rays', /reads the rays/], ['gauss', /reads the Gaussian beams/]]) {
         load(light); await show();
@@ -21248,6 +21248,28 @@ const TESTS = [
       load('field'); await show(); out.push(seen(cv()) && !why() && [...D.querySelectorAll('#panel .rt-zoom')].some(seen) && wheel());
       if (!out.every(Boolean)) console.log('no field', JSON.stringify([out, why() && why().textContent]));
       return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'The wheel over a plot in a panel is left to scroll the panel; Ctrl and the wheel, or a pinch, zoom the plot',
+    why: 'the screen’s diffraction plot and its rays’ spot diagram: a wheel alone is not taken and the picture is the same; with Ctrl it is taken and the picture zoomed, across only with Shift, and a pinch’s small steps zoom it too. The plot’s own tip says so (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), frames = async (n = 4) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); }, bad = [];
+      const load = field => J.load({ format: 'jekray', version: 1, light: { rays: !field, envelope: false, field }, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -40, y: 0, angle: 0, wavelength: 633, width: 2, gauss: true, w0: 1 }, { type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, diameter: 25 }, { type: 'screen', id: 'C', name: 'Screen', x: 40, y: 0, angle: 180, length: 25 }] });
+      for (const tab of ['Diffraction', 'Rays']) {
+        load(tab === 'Diffraction'); J.select('Screen'); await frames(); const b = [...D.querySelectorAll('#panel button')].find(q => q.textContent === tab); if (b) b.click(); await frames();
+        const cv = [...D.querySelectorAll('#panel canvas')].find(c => c.height > 100 && c.getClientRects().length && /scroll/i.test(c.title || (c.closest('.rt-sec, #panel').querySelector('.rt-zoom') || {}).title || ''));
+        if (!cv) { bad.push(tab + ': no plot'); continue; }
+        if (!/^Ctrl\+scroll/.test(cv.title)) bad.push(tab + ': the tip');
+        const pic = () => cv.toDataURL(), r = cv.getBoundingClientRect(), wheel = async o => { const e = new W.WheelEvent('wheel', { deltaY: -200, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, ...o }); cv.dispatchEvent(e); await frames(); return e.defaultPrevented; };
+        const p0 = pic(); if (await wheel({}) || await wheel({ shiftKey: true }) || pic() !== p0) bad.push(tab + ': the wheel alone was taken');
+        if (!(await wheel({ ctrlKey: true })) || pic() === p0) bad.push(tab + ': Ctrl and the wheel did not zoom');
+        const p1 = pic(); if (!(await wheel({ ctrlKey: true, shiftKey: true })) || pic() === p1) bad.push(tab + ': nor with Shift');
+        const p2 = pic(); if (!(await wheel({ ctrlKey: true, deltaY: -8 })) || pic() === p2) bad.push(tab + ': nor a pinch');
+      }
+      if (bad.length) console.warn('wheel over a plot: ' + bad.join('; '));
+      return bad.length ? 0 : 1;
     },
   },
   {

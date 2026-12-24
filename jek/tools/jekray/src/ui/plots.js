@@ -24,8 +24,9 @@ const gaussSrcs = () => allSources().filter(s => s.gauss);
 
 /* ---------- Zooming a panel plot ----------
    Each plot of each element keeps its own window: a zoom factor and a centre for each
-   axis, the centre as a fraction of the plot's full range. The wheel zooms about the
-   cursor (Shift: across only, Alt: up and down only), dragging pans, a double click
+   axis, the centre as a fraction of the plot's full range. Ctrl and the wheel (or a trackpad's
+   pinch, the same event) zoom about the cursor (Shift: across only, Alt: up and down only); the
+   wheel alone scrolls the panel, which a plot can fill. Dragging pans, a double click
    resets, and the buttons under the plot zoom one axis about the middle of the view. */
 /* ---------- Axes: ticks and labels, shared by every plot ----------
    An axis is described by { kind, title, fmt }: kind 'len' (mm, shown in m, mm, µm or nm to
@@ -256,7 +257,7 @@ export function frameLight(Z, L, M) {
   const k = across(), small = Z.few && k > 1;
   Object.assign(Z, small ? { kx: k, ky: k, cx: ((r[0] + r[1]) / 2 + L) / (2 * L), cy: ((r[2] + r[3]) / 2 + L) / (2 * L), light: k } : { kx: 1, ky: 1, cx: 0.5, cy: 0.5, light: 0 });
 }
-/* Wheel, drag and double click on a plot canvas, plus the buttons under it. getZ gives the
+/* Ctrl and the wheel, drag and double click on a plot canvas, plus the buttons under it. getZ gives the
    zoom state of whatever the canvas is showing now; the drawing code leaves the plot's
    area in cv._area as { l, t, w, h } in CSS pixels. */
 /* Every plot saves as a picture, and as the numbers behind it: each draw leaves them on the
@@ -293,13 +294,16 @@ export function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       
   // (an axis that starts at 0, a radius or a frequency, keeps its 0 where the view shows it: the light is there)
   const xAt = Z => { const F = Z.freeze && Z.freeze.x || cv._full && cv._full.x; return F && F[0] === 0 && Z.cx - 0.5 / Z.kx < 1e-9 ? 0 : 0.5; };
   const area = () => cv._area || { l: 0, t: 0, w: cv.clientWidth || 1, h: cv.clientHeight || 1 };
-  cv.style.cursor = 'crosshair';
+  const tip = 'Ctrl+scroll, or pinch, to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan, double-click to reset. Scroll alone moves the panel';
+  cv.style.cursor = 'crosshair'; cv.title = tip;
   cv.addEventListener('wheel', e => {
+    if (!(e.ctrlKey || e.metaKey)) return;
     const Z = getZ(); if (!Z) return;
     e.preventDefault();
     const A = area(), r = cv.getBoundingClientRect();
     const px = clamp((e.clientX - r.left - A.l) / A.w, 0, 1), py = clamp(1 - (e.clientY - r.top - A.t) / A.h, 0, 1);
-    const f = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025));
+    // (a pinch comes in steps of a few pixels, a wheel's of a hundred; Shift can turn either on its side)
+    const by = e.deltaY || e.deltaX, f = Math.exp(-by * (e.deltaMode === 1 ? 0.05 : Math.abs(by) < 40 ? 0.01 : 0.0025));
     if (!e.altKey) zoomAxis(Z, 'x', f, px);
     if (!e.shiftKey) zoomAxis(Z, 'y', f, yAt(py));
     redraw();
@@ -323,7 +327,7 @@ export function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       
   const reset = Z => { Object.assign(Z, { kx: 1, ky: 1, cx: 0.5, cy: 0.5 }); delete Z.own; delete Z.at; };
   cv.addEventListener('dblclick', () => { const Z = getZ(); if (!Z) return; reset(Z); redraw(); });
   const btn = (text, title, fn) => h('button', { class: 'rt-zb', type: 'button', title, onclick: () => { const Z = getZ(); if (Z) { fn(Z); redraw(); } } }, text);
-  return h('div', { class: 'rt-zoom', title: 'Scroll on the plot to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan, double-click to reset' },
+  return h('div', { class: 'rt-zoom', title: tip },
     h('span', null, 'Across'),
     btn('\u2212', 'Zoom out across', Z => zoomAxis(Z, 'x', 1 / 1.5, xAt(Z))),
     btn('+', 'Zoom in across', Z => zoomAxis(Z, 'x', 1.5, xAt(Z))),

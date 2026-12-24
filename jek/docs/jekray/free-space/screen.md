@@ -65,6 +65,8 @@ The MTF ends at its **cut-off frequency**, which the tightest opening on the lig
 
 **Beam radius w** is twice the standard deviation of the irradiance along each direction, the 1/e² radius for a Gaussian. Behind a hard edge that has no limit, since the rings of an Airy pattern fall off too slowly, so the panel gives the **radius at 1/e² of the peak** instead: where the irradiance last falls to 13.5% of its highest.
 
+On this plot, and every plot in a panel, **Ctrl** with the wheel, or a pinch on a trackpad, zooms about the cursor (**Shift** across only, **Alt** up and down only). Drag to pan and double-click to see it whole again. The wheel alone scrolls the panel.
+
 **Map scale** draws the map linear, or logarithmic over 30 or 60 dB below its brightest point; the bar under the map says which colour is what. It is the map's alone: **Field intensity** in Bench settings is for the field drawn between the parts.
 
 Near a steep focus the vector focal field is used (**Vector focus**: auto, on or off), so a screen at the focus of a high-NA objective shows the field along the axis too (see [Free-space optics: steep foci](/jek/docs/jekray/free-space/#steep-foci)).

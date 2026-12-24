@@ -7537,12 +7537,12 @@ const TESTS = [
   },
   {
     name: 'A drag begun on a chosen part takes the choice, though a part not chosen lies over it there; a click there chooses that other one',
-    why: 'a lens chosen with a mirror beside it, and a second lens, listed before it, standing in the same place. A drag from there moved the second lens alone and lost the choice. Now the chosen two move and stay chosen; a press let go without a drag chooses the other lens; with Shift it joins the choice; with the one lens alone chosen, a drag moves that (1 when all hold)',
+    why: 'a lens chosen with a mirror beside it, and a second lens, listed after it and so drawn over it, standing in the same place. A drag from there moved the second lens alone and lost the choice. Now the chosen two move and stay chosen; a press let go without a drag chooses the other lens; with Shift it joins the choice; with the one lens alone chosen, a drag moves that (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const cv = rigDoc().getElementById('bench'), W = rigWin(), names = ['Over', 'Mine', 'Mate'], L = (name, x) => ({ type: 'lens', id: name, name, x, y: 0, angle: 0, diameter: 25 });
       const go = async (chosen, dx, o = {}) => {
-        J.load(bench('over', [L('Over', 0), L('Mine', 0.5), { type: 'mirror', id: 'Mate', name: 'Mate', x: 40, y: 0, angle: 90, length: 10 }])); J.selectMany(chosen); for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); J.setView({ cx: 0, cy: 0, scale: 5 }); J.redraw();
+        J.load(bench('over', [L('Mine', 0.5), L('Over', 0), { type: 'mirror', id: 'Mate', name: 'Mate', x: 40, y: 0, angle: 90, length: 10 }])); J.selectMany(chosen); for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); J.setView({ cx: 0, cy: 0, scale: 5 }); J.redraw();
         const r = cv.getBoundingClientRect(), at = q => ({ bubbles: true, cancelable: true, view: W, clientX: r.left + r.width / 2 + q, clientY: r.top + r.height / 2, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...o }), x0 = names.map(n => J.byName(n).x);
         cv.dispatchEvent(new W.PointerEvent('pointerdown', { ...at(0), button: 0, buttons: 1 }));
         if (dx) for (const q of [dx / 2, dx]) cv.dispatchEvent(new W.PointerEvent('pointermove', { ...at(q), buttons: 1 }));
@@ -19913,7 +19913,7 @@ const TESTS = [
                 await set(await add('lens'), { x: s.x + 70, y: s.y });
                 await set(await add('screen'), { x: s.x + 100, y: s.y });
                 const last = await tick(3), words = D.getElementById('coach').textContent, next = [...D.querySelectorAll('#coach button')].find(b => b.textContent === 'Next');
-                if (last.i !== 4 || !/what arrives/.test(words) || !next) say('step 5 is not there to be read: ' + last.i);
+                if (last.i !== 4 || !/at the top of its panel/.test(words) || !next) say('step 5 is not there to be read: ' + last.i);
                 else { next.click(); if ((await tick()).i !== 5) say('Next does not go on'); }
               } else if (tour === 'michelson') {
                 await set(await add('cube'), { x: s.x + 70, y: s.y });
@@ -20760,8 +20760,9 @@ const TESTS = [
       const cv = D.getElementById('bench'), ev = (t, x, y, b) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new W.PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: t === 'pointermove' ? -1 : 0, buttons: b, clientX: r.left + x, clientY: r.top + y })); };
       const drag = async (a, b) => { ev('pointermove', ...a, 0); ev('pointerdown', ...a, 1); ev('pointermove', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1); ev('pointermove', ...b, 1); ev('pointerup', ...b, 0); await frames(); };
       const got = [];
+      // (the circulator second: zoomed in, the laser is large enough to reach over it, and the last on the bench is the one on top)
       for (const scale of [5, 1, 0.5, 0.2, 0.15]) {
-        J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale }, elements: [{ type: 'fcomp', kind: 'circ', id: 'C', name: 'C', x: 0, y: 0, angle: 0 }, { type: 'fcomp', kind: 'laser', id: 'L', name: 'L', x: -100 / scale, y: 60 / scale, angle: 0 }] }); await frames();
+        J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale }, elements: [{ type: 'fcomp', kind: 'laser', id: 'L', name: 'L', x: -100 / scale, y: 60 / scale, angle: 0 }, { type: 'fcomp', kind: 'circ', id: 'C', name: 'C', x: 0, y: 0, angle: 0 }] }); await frames();
         const c = J.elScreen('C'); await drag(c, [c[0], c[1] - 60]);
         const y = J.byName('C').y * scale, c2 = J.elScreen('C'), p = J.portScreen('C', 0), q = J.portScreen('L', 0), d = Math.hypot(p[0] - c2[0], p[1] - c2[1]), k = Math.max(d, 7) / d;   // (from the port, or just past it where it is on top of the middle)
         await drag([c2[0] + (p[0] - c2[0]) * k, c2[1] + (p[1] - c2[1]) * k], q);

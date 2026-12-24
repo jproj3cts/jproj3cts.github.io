@@ -423,3 +423,9 @@ All built, no page errors. To check (note numbers are each report's own):
 - SP-215 Pause on a sweep's row put the part back to its start (D2S 5, D7S; US-44 says Pause leaves it).
 - SP-216 Rays end at a double slit, or halve at a Michelson's port, with no word that rays do not interfere or that none met a slit (H21S 8, 13); the double slit is hard to find under Add (H21S 11, 12); Strehl given for a collimated beam (H21S 4).
 - Known, for the owner: overview map over the picked part (SP-42), wheel over the picture (SP-43), save card unasked (SP-123).
+
+## Checked, 24 Dec 2026
+SP-190 to SP-202 and SP-214: all confirmed (SP-194 in part). One cause is behind 190, 192, 197 and part of 200: work on one tab takes the sources of every tab. SP-196 is wrong physics (7th fringe 0.202 of the centre, true 0.047).
+SP-203 to SP-213 and SP-216: confirmed, in part or whole. SP-215 is not a bug: about 35 pauses with a real mouse all left the setting where it stood; a sine passes its middle twice a cycle, so a pause can land there.
+New from the checkers: SP-217, on windows 641 to 960 px wide the bench is only 178 to 210 px high; SP-218, the focus tour on a phone puts the lens 169 mm below the beam.
+For the owner: whether panels switched off stay off when another part is picked (SP-208, recommended); From and To editable on Scan (SP-205, with SP-58).

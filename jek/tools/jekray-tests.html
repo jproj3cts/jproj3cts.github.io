@@ -22810,6 +22810,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A locked part dragged on the bench says that it is locked, and does not move; a click on it says nothing',
+    why: 'the drag did nothing and said nothing (SP-298). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), toast = D.getElementById('toast'), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      const drag = async dx => {
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40, length: 20, locked: true }] }); J.setView({ cx: 0, cy: 0, scale: 8 }); toast.textContent = ''; await wait(80);
+        const r = cv.getBoundingClientRect(), P = (t, x, b) => cv.dispatchEvent(new W.PointerEvent(t, { clientX: r.left + r.width / 2 + x, clientY: r.top + r.height / 2 - 20, pointerId: 11, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse' }));
+        P('pointerdown', 0, 1); if (dx) { P('pointermove', dx / 2, 1); P('pointermove', dx, 1); } P('pointerup', dx, 0); await wait(60);
+        return [J.selectedName(), toast.textContent, J.byName('Lens').x];
+      };
+      const click = await drag(0), pull = await drag(60);
+      out.push(click[0] === 'Lens', !/locked/.test(click[1]), pull[1] === 'Lens is locked in place', pull[2] === 0);
+      if (!out.every(Boolean)) console.log('locked drag', JSON.stringify([out, click, pull]));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A straight order reads 0.00°, a ray’s s and p halves are one ray under the Rays plot, a pattern’s rays are counted beside Rays, and a waist’s size and place have a row each',
     why: 'SP-238: a grating’s order 0 read “-0.00°”; the Readout had 91 rays and the plot’s line 182; a source of 3 rays sent 7 with nothing beside the 3; the waist’s row held its size and how far off it was. 1 when all hold',
     want: 1, tol: 0, unit: '',

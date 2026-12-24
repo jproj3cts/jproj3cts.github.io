@@ -35,7 +35,7 @@ import { setPalette } from './rail.js';
 import { scheduleSave } from '../io/autosave.js';
 import { fwPump, midDrag } from '../page/workers.js';
 import { asmOf } from '../core/assembly.js';
-import { MOVES, sweepsGiveWay } from './sweeps.js';
+import { MOVES, sweepLeft, sweepsGiveWay } from './sweeps.js';
 import { beamHover } from './beam-hover.js';
 import { openDesign } from '../io/designs.js';
 import { V3D } from './view3d.js';
@@ -159,9 +159,11 @@ export function snapVal(v, e) {
   return tidyMm(Math.round(v / st) * st);
 }
 /* where a part dragged by d from v0 stands: the distance is in steps, not the place, so one off the grid never goes
-   against the drag */
-export function snapMove(v0, d, e) {
+   against the drag. swept: v0 is where a sweep left it, a place of nobody's choosing, so it is the place that comes to a
+   step, once the drag is half a step long */
+export function snapMove(v0, d, e, swept) {
   const st = snapStep();
+  if (swept && st && !(e && e.shiftKey)) return Math.abs(d) < st / 2 ? v0 : tidyMm(Math.round((v0 + d) / st) * st);
   return !st || (e && e.shiftKey) ? freeMm(v0 + d) : tidyMm(v0 + Math.round(d / st) * st);
 }
 
@@ -477,12 +479,12 @@ export function wirePointer() {
       if (drag.el.locked || !drag.group.length) return;
       if (!drag.started) {
         if (Math.hypot(px - drag.px0, py - drag.py0) < 3) return;
-        checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide);
+        checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide); drag.swept = MOVES.slide.map(k => sweepLeft(drag.el, k));
       }
       dragHint(e);
       const dX = wx(px) - drag.ox - drag.x0, dY = wy(py) - drag.oy - drag.y0;
       // the grabbed element snaps; the rest keep their places against it
-      const [nx, ny] = alignDrag(drag.el, snapMove(drag.x0, dX, e), snapMove(drag.y0, dY, e), new Set(drag.group.map(g => g.id)), e, dX, dY), dx = nx - drag.x0, dy = ny - drag.y0;
+      const [nx, ny] = alignDrag(drag.el, snapMove(drag.x0, dX, e, drag.swept[0]), snapMove(drag.y0, dY, e, drag.swept[1]), new Set(drag.group.map(g => g.id)), e, dX, dY), dx = nx - drag.x0, dy = ny - drag.y0;
       drag.group.forEach((g, i) => { g.x = drag.starts[i][0] + dx; g.y = drag.starts[i][1] + dy; });
       for (const [n, x0, y0, t] of drag.nodes) { const k = t === undefined ? 1 : t; n.x = x0 + k * dx; n.y = y0 + k * dy; }
       syncPanel(); requestRender();

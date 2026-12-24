@@ -7149,6 +7149,30 @@ const TESTS = [
     },
   },
   {
+    name: 'A part dragged from where a sweep left it goes to whole steps of the bench; one put off the grid by hand keeps its distance from it',
+    why: 'the steps were counted from the sweep\u2019s value, so the part went from -17.659258263 to -16.659258263 (SP-264)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), cv = rigDoc().getElementById('bench'), raf = () => new Promise(r => W.requestAnimationFrame(() => r())), bad = [], at = () => J.byName('L');
+      const drag = async (dx, dy) => {
+        J.select(null); await raf(); await raf(); J.setView({ cx: 0, cy: 0, scale: 8 }); await raf(); await raf();
+        const r = cv.getBoundingClientRect(), P = (t, k, b) => cv.dispatchEvent(new W.PointerEvent(t, { clientX: r.left + r.width / 2 + x0 * 8 + k * dx, clientY: r.top + r.height / 2 - y0 * 8 + k * dy, pointerId: 11, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse' }));
+        const x0 = at().x, y0 = at().y; P('pointerdown', 0, 1); P('pointermove', 0.5, 1); P('pointermove', 1, 1); P('pointerup', 1, 0); await raf();
+      };
+      const swept = async () => {
+        J.load({ format: 'jekray', version: 1, snap: 1, elements: [bk7Lens({ name: 'L', x: 0, y: 0, sweeps: { x: { min: -10, max: 10, freq: 0.5, phase: 0, wave: 'sine' } } })] });
+        J.sweepPlay('L', 'x'); for (let i = 0; i < 300 && (Math.abs(at().x) < 2 || Math.abs(at().x % 1) < 0.1); i++) await raf(); J.sweepPause(); return at().x;
+      };
+      const whole = v => Math.abs(v - Math.round(v)) < 1e-9;
+      const a = await swept(); await drag(26, 0); const b = at().x; if (whole(a) || !whole(b) || Math.abs(b - a - 3.25) > 0.51) bad.push('from the sweep ' + a + ' to ' + b);
+      await drag(26, 0); if (at().x !== b + 3) bad.push('and again ' + at().x);
+      const c = await swept(); await drag(0, 32); if (at().x !== c || at().y !== -4) bad.push('across it ' + [c, at().x, at().y]);
+      await swept(); J.setParam('L', 'x', 3.3); await drag(26, 0); if (at().x !== 6.3) bad.push('put by hand ' + at().x);
+      if (bad.length) console.log('swept drag', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A particle seen in a view 10 um across is dragged and nudged by steps as fine as the view, not 0.01 mm',
     why: 'its step stopped at 0.01 mm, the whole width of the view, so it could not be moved there: 100 px at 100 px a um moves it 1 um, an arrow key 0.1 um, and with Shift the drag goes to the pixel (1 when all hold)',
     want: 1, tol: 0, unit: '',

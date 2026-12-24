@@ -6499,7 +6499,14 @@ const TESTS = [
       start(); tabs()[1].dispatchEvent(new (doc.defaultView.MouseEvent)('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 100 }));
       const items = [...doc.querySelectorAll('#ctxMenu button')]; if (items.map(b => b.textContent).join() !== 'Rename,Close') bad.push('menu: ' + items.map(b => b.textContent));
       else {
-        const W = doc.defaultView, conf = W.confirm; W.confirm = () => true; items[1].click(); W.confirm = conf;
+        // (asked in the page's own window, which says that Undo brings it back)
+        const W = doc.defaultView, conf = W.confirm, ask = doc.getElementById('closeTabDialog'); let box = 0; W.confirm = () => { box++; return false; };
+        const close = () => { tabs()[1].dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 100 })); [...doc.querySelectorAll('#ctxMenu button')][1].click(); };
+        try {
+          items[1].click(); const words = ask && ask.open ? ask.textContent.replace(/\s+/g, ' ') : '';
+          if (box || !/Close Folding\? The part on it goes with it\. Undo brings the tab back with its part\./.test(words)) bad.push('asked: ' + [box, words]);
+          if (ask) { doc.getElementById('closeTabNo').click(); if (ask.open || tabs().length !== 2) bad.push('kept: ' + tabs().length); close(); doc.getElementById('closeTabYes').click(); }
+        } finally { W.confirm = conf; }
         if (tabs().length !== 1 || !/Undo brings it back/.test(said())) bad.push('closed: ' + [tabs().length, said()]);
         J.undo(); if (tabs().length !== 2 || tab() !== 'b2') bad.push('closed, undone: ' + [tabs().length, tab()]);
       }

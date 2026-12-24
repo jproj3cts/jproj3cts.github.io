@@ -56,11 +56,23 @@ export function addBench() {
   changed(true);
 }
 
+/* a tab with parts on it is asked about first (the page's own question: the browser's box holds everything, the sweeps
+   playing too, until it is answered) */
 function removeBench(id) {
   if (project.benches.length < 2) return;
+  const n = allParts().filter(e => e.bench === id).length;
+  if (!n) { closeBench(id); return; }
+  const dlg = document.getElementById('closeTabDialog'), parts = n === 1 ? 'part' : n + ' parts';
+  document.getElementById('closeTabHead').textContent = 'Close ' + benchName(id) + '?';
+  document.getElementById('closeTabWords').textContent = 'The ' + parts + ' on it ' + (n === 1 ? 'goes' : 'go') + ' with it. Undo brings the tab back with ' + (n === 1 ? 'its part.' : 'its parts.');
+  document.getElementById('closeTabNo').onclick = () => dlg.close();
+  document.getElementById('closeTabYes').onclick = () => { dlg.close(); closeBench(id); };
+  if (!dlg.open) dlg.showModal();
+}
+function closeBench(id) {
+  if (project.benches.length < 2 || !project.benches.some(b => b.id === id)) return;
   const els = allParts().filter(e => e.bench === id);
   const name = benchName(id);
-  if (els.length && !confirm('Close ' + name + ', and delete the ' + els.length + ' element' + (els.length === 1 ? '' : 's') + ' on it?')) return;
   checkpoint();
   for (const e of els) stopSweepsFor(e);
   dropParts(new Set(els.map(e => e.id)));

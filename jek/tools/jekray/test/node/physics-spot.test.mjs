@@ -206,3 +206,19 @@ test('the Strehl ratio well short of a real lens\'s focus is a ray trace and an 
   const lens = { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R }, { R: -R }], gaps: [t], materials: [{ glass: 'N-BK7' }] };
   for (const popN of [128, 256, 512]) near(PC.diffraction(open('field', [laser({ wavelength: 633, w0: w, width: 8, popN }), lens, screen({ x: 35 })]).el('C')).strehl, want, 0.01, 'at ' + popN);
 });
+
+/* A 5 mm waist through a 12.7 mm cube: the rim's faint fringes are steeper than any grid, and nothing about the flat faces
+   turns the wavefront; it was called an aberration the figures leave out, at any number of points (SP-224). The light that
+   gets through is the Gaussian's share within the faces: at least the square of erf(6.35 sqrt 2 / 5), and less than all. */
+test('a clipped beam past flat faces is not said to be aberrated; one through a lens the 2D grid cannot follow still is', () => {
+  const cube = { type: 'cube', id: 'B', name: 'B', x: 0, y: 0, angle: 0, size: 12.7, reflect: 50, coat: { mode: 'custom', R: 0 } }, mirror = { type: 'mirror', id: 'M', name: 'M', x: 50, y: 0, angle: 180, length: 25, reflect: 100 };
+  const pass = (() => { let s = 0; const n = 4000; for (let i = 0; i < n; i++) { const x = (i + 0.5) / n * 6.35; s += Math.exp(-2 * x * x / 25) * 6.35 / n; } return (s * 2 / (5 * Math.sqrt(Math.PI / 2))) ** 2; })();
+  for (const popN of [128, 256]) {
+    const { el } = open('field', [laser({ popN, popModel: '2d' }), cube, screen({ x: 60 })]), D = PC.diffraction(el('C'));
+    assert.deepEqual(D.steep, [], 'no steep wavefront on ' + popN);
+    assert.ok(D.power > 0.5 * pass && D.power < 0.55, 'the power: ' + D.power + ', half of ' + pass);
+    // a Michelson, there and back through the cube and off its mirrors
+    assert.deepEqual(PC.diffraction(open('field', [laser({ popN, popModel: '2d' }), cube, mirror, { ...mirror, id: 'F', name: 'F', x: 0, y: 50, angle: -90 }, screen({ x: 0, y: -45, angle: 90 })]).el('C')).steep, [], 'nor after its mirrors');
+  }
+  assert.deepEqual(PC.diffraction(open('field', [laser({ popN: 128, popModel: '2d' }), singlet, screen()]).el('C')).steep, ['L']);
+});

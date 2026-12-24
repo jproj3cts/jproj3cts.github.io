@@ -456,7 +456,7 @@ export function popNote(el, run) {
   const cl = named(R.notes.clipped);
   if (cl.length) t += ' Clipped at ' + cl.join(', ') + '; the pilot beam is refitted after each.';
   const st = named(R.notes.steep);
-  if (st.length) t += ' The wavefront after ' + st.join(', ') + ' turns faster than the grid can follow, so its aberration is left out. ' + steepHint(!two, [el], 'Use more points') + '.';
+  if (st.length) t += ' The wavefront after ' + st.join(', ') + ' turns faster than the grid can follow, so ' + (two ? 'the light from its steepest part lands in the wrong place' : 'its aberration is left out') + '. ' + steepHint(!two, [el], 'Use more points') + '.';
   const co = named(R.notes.coarse);
   if (co.length) t += ' ' + co.join(', ') + (co.length > 1 ? ' have' : ' has') + ' detail finer than three grid samples, so its diffraction is only roughly right: ' + finerHint([el], 'use more points') + '.';
   const fu = named(R.notes.full);

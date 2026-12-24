@@ -366,3 +366,6 @@ Longest stills with a servo (rough): choosing it 5.3 → 0.9 s, changing a value
 - Left: the servo example's stills are now its screen's picture being drawn.
 - To look at: "Custom accuracy opens at its top" failed once in its group and passed since, on the old page as well.
 - Found by the first full run of the suite: the stray-reflection fix (042c0908) waited for the graphics card once more a run than before (20 reads for 19, now 19); a page drawn before its first trace threw an error (popKeyOf). The runner now fails on any error on the page.
+
+# Full suite on d9a4bb4c, 24 Dec 2026
+Node 1678 passed; browser 1104 of 1106, no errors on the page. "A rendered sweep plays with a screen open" failed once and passed alone; its cause is not known. "The first 3D view is got ready" held the page 968 ms (limit 400) in both full runs, never outside one: opening 3D on a fresh page holds it 0.12 to 0.21 s, where main held it 1.9 to 2.2 s. The checks that time the page now have a browser of their own; whether long use slows 3D's opening is for the last long visits to show.

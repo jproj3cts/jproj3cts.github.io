@@ -304,6 +304,13 @@ export function entCross(e1, e2) {
   for (const s of hh < 1e-12 ? [0] : [-1, 1]) { const p = [mx - s * hh * dy / D, my + s * hh * dx / D]; if (onArcAt(e1, p) && onArcAt(e2, p)) out.push(p); }
   return out;
 }
+/* a line made shorter or longer: what depended on how long it was (its middle, "equal", its length) no longer fits and
+   goes, or the solver would move other shapes to make it hold again */
+function dropSpan(sk, id) {
+  const of = r => r.e === id && !r.k;
+  sk.cons = sk.cons.filter(c => !(c.r.some(r => r.e === id && r.k === 'm') || (c.t === 'midpoint' && c.r.length === 2 && of(c.r[1])) || (c.t === 'equal' && c.r.length === 2 && c.r.some(of))));
+  sk.dims = sk.dims.filter(d => !(d.r.some(r => r.e === id && r.k === 'm') || (d.t === 'len' && d.r[0].e === id)));
+}
 /* ---------- trim: the piece of a shape between its nearest crossings either side of q, taken away ----------
    sk ({ ents, cons, dims }) is changed: refs to the trimmed shape's far end move to the piece that keeps it, and
    refs that no longer mean anything go. Returns false when there is nothing to trim. */
@@ -353,7 +360,7 @@ export function trimEnt(sk, id, q) {
     const whole = r => r.k === undefined || r.k === 'm';
     keepRefs(r => r.e !== e.id || (r.k === 'a' ? keepA : r.k === 'b' ? keepB || bId === e.id : whole(r) && keepA !== keepB),
       r => (r.e === e.id && r.k === 'b' && bId && bId !== e.id ? { e: bId, k: 'b' } : r));
-    sk.dims = sk.dims.filter(dd => dd.t !== 'len' || (dd.r[0].e !== e.id && dd.r[0].e !== bId));
+    dropSpan(sk, e.id);
     return true;
   }
   const circ = e.t === 'circle', a0 = circ ? Math.atan2(q[1] - e.c[1], q[0] - e.c[0]) / DEG : e.a0, sw = circ ? 360 : arcSweep(e);
@@ -374,6 +381,8 @@ export function trimEnt(sk, id, q) {
   sk.ents = ents;
   keepRefs(r => r.e !== e.id || r.k === 'c' || (r.k === 'p0' ? keep0 : r.k === 'p1' ? keep1 || id1 === e.id : keep0 || keep1),
     r => (r.e === e.id && r.k === 'p1' && id1 && id1 !== e.id ? { e: id1, k: 'p1' } : r));
+  // (tangent at an end that is gone: it touches still, only not there)
+  for (const c of sk.cons) if (c.at && c.t === 'tangent' && c.r.some(r => r.e === e.id && !r.k) && !(c.at === 'p0' ? keep0 : keep1 && id1 === e.id)) delete c.at;
   return true;
 }
 /* a corner of two lines (A and B, each { e, k }: the line and its end there) being cut off: what held or measured the
@@ -621,7 +630,7 @@ export function extendEnt(sk, id, q) {
   if (!best) return false;
   e[k] = best.p.slice();
   sk.cons = sk.cons.filter(c => !(c.r.some(x => x.e === id && x.k === k) && (c.t === 'coincident' || c.t === 'oncurve' || c.t === 'midpoint' || c.t === 'fix')));
-  sk.dims = sk.dims.filter(dd => !(dd.t === 'len' && dd.r[0].e === id));
+  dropSpan(sk, id);
   if (best.o.t === 'line' || best.o.t === 'circle' || best.o.t === 'arc') sk.cons.push(con('oncurve', { e: id, k }, { e: best.o.id }));
   return true;
 }
@@ -662,7 +671,7 @@ export function splitEnt(sk, id, q) {
     const m = [e.a[0] + d[0] * t, e.a[1] + d[1] * t], n2 = Object.assign({ id: sketchId('l'), t: 'line', a: m.slice(), b: e.b.slice() }, e.k ? { k: true } : {});
     // what held the far end holds the new line's far end
     for (const x of sk.cons.concat(sk.dims)) x.r = x.r.map(r => (r.e === id && r.k === 'b' ? { e: n2.id, k: 'b' } : r));
-    sk.dims = sk.dims.filter(dd => !(dd.t === 'len' && dd.r[0].e === id));
+    dropSpan(sk, id);
     e.b = m.slice(); share(n2);
     sk.ents.push(n2);
     sk.cons.push(con('coincident', { e: id, k: 'b' }, { e: n2.id, k: 'a' }), con('parallel', { e: id }, { e: n2.id }));
@@ -904,5 +913,14 @@ export function silhouetteOf(M, face, F) {
     for (let j = 0; j < m; j++) { const x = closed ? j * P.length / m : j * (P.length - 1) / (m - 1), i0 = Math.floor(x), t = x - i0, a2 = P[i0 % P.length], b2 = P[Math.min(closed ? i0 + 1 : P.length - 1, i0 + 1) % P.length]; pts.push([a2[0] + (b2[0] - a2[0]) * t, a2[1] + (b2[1] - a2[1]) * t]); }
     out.push(Object.assign({ t: 'spline', pts }, closed ? { closed: true } : {}));
   }
+  return out;
+}
+/* the silhouette of a whole smooth side, of which face is one piece (an ellipse or a spline pushed out is many pieces end
+   to end, M.edgeSoft saying which edges only join two of them): [{ face, e }], a line two pieces share taken once */
+export function sideSilhouette(M, face, F) {
+  const pieces = [face], out = [], near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-3;
+  for (let i = 0; i < pieces.length; i++) (M.edgeFaces || []).forEach((fs, j) => { if (M.edgeSoft && M.edgeSoft[j] && fs.includes(pieces[i])) for (const k of fs) if (!pieces.includes(k)) pieces.push(k); });
+  const same = (x, y) => { const [p, q] = [x, y].map(e => (e.t === 'line' ? [e.a, e.b] : e.t === 'spline' ? [e.pts[0], e.pts[e.pts.length - 1], e.pts[12]] : [e.c, [e.c[0] + e.r, e.c[1]]])); return x.t === y.t && ((near(p[0], q[0]) && near(p[1], q[1])) || (x.t !== 'circle' && near(p[0], q[1]) && near(p[1], q[0]))) && (!p[2] || near(p[2], q[2]) || near(p[2], y.pts[11])); };
+  for (const f of pieces) for (const e of silhouetteOf(M, f, F)) if (!out.some(o => same(o.e, e))) out.push({ face: f, e });
   return out;
 }

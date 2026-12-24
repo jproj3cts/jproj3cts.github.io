@@ -21,11 +21,13 @@
   .cad-skrow { display: flex; align-items: center; gap: 0.15rem; min-width: 0; height: 30px; }
   .cad-skrow .rt-btn { flex: none; } #sketchCancel, #sketchOk { padding: 0.25rem 0.7rem; font-size: 0.82rem; }
   .cad-cons { display: flex; align-items: center; gap: 0.1rem; }
+  /* (its words take two lines while it is empty: nothing under it moves as the first shape is chosen) */
+  #skPanel .cad-frow:first-child .cad-selbox { min-height: 2.6em; box-sizing: content-box; }
   .cad-skopt { flex: none; width: 9.5rem; display: flex; justify-content: flex-end; }
   .cad-skname { font-weight: 700; font-size: 0.82rem; margin: 0 0.5rem 0 0.2rem; color: var(--jek-orange); max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cad-tool { width: 27px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .cad-tool[data-sktool="dim"] { width: auto; padding: 0 0.45rem; gap: 0.3rem; font-size: 0.78rem; }
-  .cad-tool.on, .cad-con:active { background: var(--jek-orange); color: #fff; }
+  .cad-tool.on, .cad-tool.on:hover, .cad-con:active { background: var(--jek-orange); color: #fff; }
   .cad-toolgroup { display: inline-flex; align-items: center; }
   .cad-caret { width: 11px; height: 28px; padding: 0; margin-left: -3px; font-size: 0.6rem; line-height: 1; color: var(--jek-ink-soft); }
   .cad-caret:hover { color: var(--jek-ink); }

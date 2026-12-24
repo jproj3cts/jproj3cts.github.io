@@ -489,6 +489,16 @@ function leftOut(E) {
   const R = regionsShown(sk), took = new Set(f.regions.map(q => regionAt(R, q))), n = R.filter(r => !took.has(r) && f.regions.some(q => inside(r.outer, q))).length;
   return n ? '. ' + n + (n === 1 ? ' region is left out: click it to add it' : ' regions are left out: click one to add it') : '';
 }
+/* a new feature that took every region of a sketch whose shapes cut one another: no rule says which pieces were meant, so it
+   is said that all of them are taken. Two regions cut from one another have a step of their outlines in common */
+const CUT_UP = new WeakMap();
+function allTaken(E) {
+  const f = E.f, sk = E.isNew && E.auto && f.regions.length > 1 && !(f.faces && f.faces.length) && app.doc.features.find(x => x.id === f.sketch);
+  if (!sk || E.nest) return null;
+  const R = regionsCached(sk);
+  if (!CUT_UP.has(R)) { const steps = new Set(), key = (p, q) => p.join() + '>' + q.join(); for (const r of R) r.outer.forEach((p, i) => steps.add(key(p, r.outer[(i + 1) % r.outer.length]))); CUT_UP.set(R, R.some(r => r.outer.some((p, i) => steps.has(key(r.outer[(i + 1) % r.outer.length], p))))); }
+  return CUT_UP.get(R) ? h('p', { class: 'cad-fhelp', id: 'allTaken' }, 'The shapes cross, so ' + (f.regions.length === regionsShown(sk).length ? 'all ' : '') + f.regions.length + ' pieces are taken. Click a piece in the view to leave it out.') : null;
+}
 /* the place in a region furthest from its outlines, for its number (of a few hundred tried: a grid, and the middles between
    its outline and the nearest hole) */
 const ROOMY = new WeakMap();
@@ -575,7 +585,7 @@ export function showDialog() {
     const [key, words, kind, more] = fd, label = typeof words === 'function' ? words(f) : words;
     if (more && more.show && !more.show(f)) continue;
     if (kind === 'expr') rows.push(exprField(f, key, label, more.unit));
-    else if (kind === 'sel') { rows.push(selField(E, fd)); if (f.type === 'hole' && key === 'sketch') rows.push(holeRows(E)); if (key === 'regions' && E.nest) rows.push(nestRows(E)); }
+    else if (kind === 'sel') { rows.push(selField(E, fd)); if (f.type === 'hole' && key === 'sketch') rows.push(holeRows(E)); if (key === 'regions') { const all = E.nest ? nestRows(E) : allTaken(E); if (all) rows.push(all); } }
     else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; if (key === 'flip') E.ownWay = true; if (key === 'two') secondDir(E); showDialog(); regenSoon(0); } }), label));
     else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); const means = /^end2?$/.test(key) && END_SAYS[f[key]]; if (means) s.setAttribute('aria-describedby', 'fw-' + key); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s, means ? h('span', { class: 'cad-means', id: 'fw-' + key }, means) : null)); }
     else if (kind === 'seg') rows.push(h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': featureLabel(f.type) + ' kind' }, ...more.options.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'data-key': key, 'data-val': v, 'aria-checked': String(f[key] === v), class: f[key] === v ? 'on' : null, onclick: () => { f[key] = v; if (key === 'of') f.items = []; if (key === 'op' && E.auto) { const sk = app.doc.features.find(x => x.id === f.sketch); if (sk) f.regions = f.split ? splitDefaultPts(sk, f.type === 'extrude' && v === 'remove') : defaultRegionPts(sk.ents, v === 'remove'); } if (E.field) activate(E.field.key); else showDialog(); regenSoon(0); if (key === 'op') wayAgain(E); } }, t))));

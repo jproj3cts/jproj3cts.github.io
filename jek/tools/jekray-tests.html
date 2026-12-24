@@ -4619,6 +4619,29 @@ const TESTS = [
     },
   },
   {
+    name: 'A scan’s plot names the part it was measured on, and is faded once another part, metric or setting is chosen, until that is scanned or the first is chosen again',
+    why: 'a lens scanned on one screen, the other chosen: the first’s curve stood beside the second’s name, unmarked (SP-236). Now it is faded, says so and offers no “Set to”; the first chosen again it is as it was; another metric fades it too. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => D.getElementById(id), out = [];
+      const pick = async (s, v) => { $(s).value = v; $(s).dispatchEvent(new W.Event('change', { bubbles: true })); await wait(30); };
+      J.load(bench('scanother', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ name: 'Lens', sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }), screen({ id: 'S1', name: 'Near', x: 40 }), screen({ id: 'S2', name: 'Far', x: 60, y: 100 })]));
+      $('btnScan').click(); await wait(60); await pick('scanTarget', 'S1');
+      const T = W.CanvasRenderingContext2D.prototype, was = T.fillText; let drawn = []; T.fillText = function (t, ...a) { drawn.push(String(t)); return was.call(this, t, ...a); };
+      try {
+        $('scanRun').click(); for (let i = 0; i < 200 && (i < 3 || $('scanRun').disabled); i++) await wait(25);
+        const faded = () => $('scanPlot').style.opacity !== '', other = () => /^Of what was chosen before/.test($('scanResult').textContent), set = () => !$('scanSet').hidden;
+        out.push(drawn.some(t => / on Near/.test(t)), !faded(), set());
+        await pick('scanTarget', 'S2'); out.push(faded(), other(), !set());
+        await pick('scanTarget', 'S1'); out.push(!faded(), !other(), set());
+        const m = [...$('scanMetric').options].find(o => !o.disabled && !o.selected).value, m0 = $('scanMetric').value; await pick('scanMetric', m); out.push(faded(), other()); await pick('scanMetric', m0); out.push(!faded());
+      } finally { T.fillText = was; }
+      $('sweepsClose').click();
+      if (!out.every(Boolean)) console.log('scan other', JSON.stringify(out), drawn.filter(t => /on|spot/.test(t)).slice(-3).join('|'));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'While the optimiser, a sensitivity run or the trials work, the bench stands as it was set, and a change to it or another bench opened ends them and says so',
     why: 'the page draws, saves and keeps for Undo what the bench is between a study\u2019s slices: a step of the study caught there was drawn, and saved. A change made meanwhile was written over, or the study went on with half its steps of another bench (1 when all hold)',
     want: 1, tol: 0, unit: '',

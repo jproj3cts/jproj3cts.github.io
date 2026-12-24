@@ -618,8 +618,9 @@ export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
   const v0 = opts.range ? Math.min(...opts.range) : Math.min(...vs), v1 = opts.range ? Math.max(...opts.range) : Math.max(...vs);
   let y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (y1 - y0 < 1e-12) { y0 -= 1; y1 += 1; }
-  const m = METRICS.find(q => q.key === key);
-  const sx = { kind: 'plain', title: xName }, sy = metricAxis(key, opts.measure || (m ? m.label : ''), Math.max(Math.abs(y0), Math.abs(y1)));
+  // (opts.on: the part it is measured on, named over the plot)
+  const m = METRICS.find(q => q.key === key), named = metricBare(key, opts.measure || (m ? m.label : ''));
+  const sx = { kind: 'plain', title: xName }, sy = metricAxis(key, named + (opts.on ? ' on ' + opts.on : ''), Math.max(Math.abs(y0), Math.abs(y1)));
   const A = plotArea(c, w, hgt, [y0, y1], sy, { top: 20 });
   const X = v => A.l + ((v - v0) / (v1 - v0 || 1)) * A.w;
   const Y = y => A.t + A.h - ((y - y0) / (y1 - y0)) * A.h;
@@ -644,7 +645,7 @@ export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
     const v = v0 + (px - A.l) / A.w * (v1 - v0), q = pts.reduce((a, b) => Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a);
     drawScan(cv, scan, key, best, opts, q);
     // (the figures first: a narrow line cuts the names at its end)
-    return metricText(key, q.raw, Math.max(Math.abs(y0), Math.abs(y1))) + ' at ' + (opts.xShort || opts.x || 'value tried') + ' ' + scanValue(q.v, scan) + (opts.unit ? (opts.unit === '\u00b0' ? '' : ' ') + opts.unit : '') + ' \u00b7 ' + metricBare(key, opts.measure || (m ? m.label : ''));
+    return metricText(key, q.raw, Math.max(Math.abs(y0), Math.abs(y1))) + ' at ' + (opts.xShort || opts.x || 'value tried') + ' ' + scanValue(q.v, scan) + (opts.unit ? (opts.unit === '\u00b0' ? '' : ' ') + opts.unit : '') + ' \u00b7 ' + named;
   };
 }
 

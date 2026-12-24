@@ -834,7 +834,9 @@ export function wireTours() {
       if (keep && shown && shown === STUDIES.scan) showScan(); else clearScan();
     };
     // the scan on show and the state it was last drawn in: where its setting was, and whether the bench had changed since
-    let shown = null, shownAt = null, shownOld = false;
+    let shown = null, shownAt = null, shownOld = false, shownOther = false;
+    // (another setting, detector or metric chosen since: the plot is not of what stands beside it)
+    const other = S => varSel.value !== S.id + '|' + S.path || targetSel.value !== S.targetId || metricSel.value !== S.key;
     const nameVar = () => { const o = varSel.selectedOptions[0]; varSel.title = o && o.value ? o.textContent : ''; nameRange(); };
     // (its From and To, set on the Play tab)
     const nameRange = () => {
@@ -878,12 +880,12 @@ export function wireTours() {
       // (where the setting is now: null with its part gone)
       const el = getEl(S.id), v = el && getPath(el, S.path), now = typeof v === 'number' ? v : null;
       const fresh = shown !== S, { points: pts, key, n, range } = S, good = pts.filter(q => q.raw !== null), cut = pts.length < n;
-      shown = S; shownAt = now; shownOld = behind(S);
+      shown = S; shownAt = now; shownOld = behind(S); shownOther = other(S);
       // (a scan stopped early has not seen the whole range, and one of another bench not this one: no best place to go to)
-      if (cut || S.moved || shownOld) { setBox.replaceChildren(); setBox.hidden = true; } else if (fresh || setBox.hidden) offerSets(S, good);
-      if (pts.length) { cv.style.display = 'block'; drawScan(cv, pts, key, now, { name: 'scan', x: S.setting, xShort: S.short, unit: S.unit, range, measure: S.metric }); } else plotGone(cv);
-      cv.style.opacity = shownOld ? '0.55' : '';
-      const old = shownOld && !S.moved ? 'Of the bench as it was before it was changed: scan again to read it as it is. ' : '';
+      if (cut || S.moved || shownOld || shownOther) { setBox.replaceChildren(); setBox.hidden = true; } else if (fresh || setBox.hidden) offerSets(S, good);
+      if (pts.length) { cv.style.display = 'block'; drawScan(cv, pts, key, now, { name: 'scan', x: S.setting, xShort: S.short, unit: S.unit, range, measure: S.metric, on: S.target }); } else plotGone(cv);
+      cv.style.opacity = shownOld || shownOther ? '0.55' : '';
+      const old = shownOld && !S.moved ? 'Of the bench as it was before it was changed: scan again to read it as it is. ' : shownOther ? 'Of what was chosen before: scan again for what is chosen now. ' : '';
       const did = (cut ? 'Stopped after ' + pts.length + ' of ' : '') + n + ' steps of ' + S.setting + (S.moved ? ', as the bench was changed' : cut ? ', which is back where it was' : '') + '. ';
       // the steps the part cannot be at, and why (from the first such step to the last)
       const no = [...new Set(pts.map(q => q.why).filter(Boolean))].map(why => { const on = pts.filter(q => q.why === why), a = on[0].v, b = on[on.length - 1].v;
@@ -909,8 +911,9 @@ export function wireTours() {
       nameRange();
       if (!shown || STUDIES.scan !== shown) return;
       const el = getEl(shown.id), v = el && getPath(el, shown.path);
-      if ((typeof v === 'number' ? v : null) !== shownAt || behind(shown) !== shownOld) showScan();
+      if ((typeof v === 'number' ? v : null) !== shownAt || behind(shown) !== shownOld || other(shown) !== shownOther) showScan();
     };
+    for (const s of lists) s.addEventListener('change', () => SW_SYNC.scan());        // (after their own: the lists as they end up)
     runBtn.addEventListener('click', () => {
       const [id, path] = (varSel.value || '|').split('|'), el = getEl(id), target = getEl(targetSel.value), key = metricSel.value;
       if (!el || !el.sweeps[path]) { clearScan(); result.textContent = 'Sweep a setting first: the \u223f beside it in its part\u2019s panel.'; return; }
@@ -930,7 +933,7 @@ export function wireTours() {
         keepStudy('scan', { id, part: el.name, path, setting: name, short: settingName(el, path), unit, of, range, target: target.name, targetId: target.id, key, read, metric: metricName(key, target) || key, start, n, moved, peaks: ends ? scanPeaks(ends, n, range, unit) : '', points: pts.map(q => ({ ...q })) });
         showScan();
         // (drawn after each slice with the points so far, over the whole range, so its shape shows early)
-      }, { tab: 'scan', slice: q => { had = q.pts; if (had.length === drawn) return; drawn = had.length; cv.style.display = 'block'; drawScan(cv, had.slice(), key, start, { name: 'scan', x: name, xShort: settingName(el, path), unit, range, measure: metricName(key, target) }); } });
+      }, { tab: 'scan', slice: q => { had = q.pts; if (had.length === drawn) return; drawn = had.length; cv.style.display = 'block'; drawScan(cv, had.slice(), key, start, { name: 'scan', x: name, xShort: settingName(el, path), unit, range, measure: metricName(key, target), on: target.name }); } });
     });
   }
 

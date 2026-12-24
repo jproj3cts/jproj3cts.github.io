@@ -90,9 +90,9 @@ export const TOURS = {
     { text: 'Add a lens: click the highlighted button in the parts bar, then <b>Lens</b>.', target: 'lens', done: () => tourEls('lens').length, after: () => tourPlace('lens', -20, -35) },
     { text: 'Drag the lens up into the beam. The rays bend towards a focus about 50 mm past it.', done: () => tourEls('lens').some(tourLit) },
     { text: 'Add a <b>Screen</b>, from the highlighted button, and drag it past the lens into the rays.', target: 'screen', done: () => tourEls('screen').some(tourLit) },
-    { text: 'Click the screen. Its panel shows what arrives: the spot, its size, and the beam’s profile.',
-      ready: 'The screen is selected, and its panel shows what arrives: the spot, its size, and the beam’s profile.', done: () => { const e = selected(); return e && e.type === 'screen'; } },
-    { text: 'Drag the screen along the beam until the spot is smallest. The <b>RMS spot</b> in the panel falls as you reach the focus.', 
+    { text: 'Click the screen. The line at the top of its panel gives the spot’s RMS radius and how much of the light reaches the screen.',
+      ready: 'The screen is selected. The line at the top of its panel gives the spot’s RMS radius and how much of the light reaches the screen.', done: () => { const e = selected(); return e && e.type === 'screen'; } },
+    { text: 'Drag the screen along the beam until the spot is smallest. The <b>Spot</b> at the top of the panel gets smaller as you reach the focus.', 
       // (as near as a drag gets, on the grid it snaps to: its nearest stop to the focus)
       done: () => tourEls('screen').some(e => { const d = tourOffFocus(e); return d !== null && d <= 0.51 * Math.max(1, project.snap || 0); }) },
     { text: 'That’s the focus. Click the lens to change its curvatures or glass and watch the focus move, or turn it round with a right-click. Try the Michelson tour next, or open an example.', final: true }] },

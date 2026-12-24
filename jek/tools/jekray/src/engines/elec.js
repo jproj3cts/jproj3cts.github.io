@@ -20,7 +20,7 @@ import { detHoused, detJacks } from '../core/det-housing.js';
 import { modBlockH, modHAt, modNAt, modStatus } from './mods.js';
 import { pdNetMw, pdSignal, qpdTones } from './detector.js';
 import { diffCache, popScreenPrep } from './diffraction.js';
-import { detFieldGen, detectorField, statsCache } from './pd-cavity.js';
+import { cavitiesOff, detFieldGen, detectorField, statsCache } from './pd-cavity.js';
 import { popRun } from './beam-tree.js';
 import { cavLoadKey } from './scatter-cavity.js';
 import { binCache } from './screen-stats.js';
@@ -1481,20 +1481,22 @@ function setsOf(snap) {
    come its output is being worked out (pendingSig), never the last reading or none taken for this one. In the tests,
    without a worker, or if the worker failed, on the spot. */
 let levelSets = null;
-const FL = { got: new Map(), want: new Map(), asked: '', gen: 0, failed: false };
+const FL = { got: new Map(), cavs: new Map(), at: [], want: new Map(), asked: '', gen: 0, failed: false };
 // (what a level keeps: the whole disc's mW, and a QPD's X and Y outputs' too; a particle's scattered light on it added on
 // the page, as detectorReading adds it, from the level's own trace)
 const levelOf = (el, r) => el.qpd ? { sum: r.mw, x: r.q4 ? qpdOut(r.q4, 'x') : 0, y: r.q4 ? qpdOut(r.q4, 'y') : 0 } : r.mw;
 function fieldLevelMw(el, ch) {
   const J = popScreenPrep(el);
+  FL.at = [];
   if (!J) return 0;
   const key = el.id + '|' + J.key + '|' + el.length + cavLoadKey(), pick = v => typeof v === 'number' ? v : v[ch || 'sum'];
+  FL.at = FL.cavs.get(key) || [];
   if (FL.got.has(key)) return pick(FL.got.get(key)) + scatOnDet(el, ch);
   // (a study that can wait asks for its levels too, once: what did not come is worked out here)
   const S = STUDY.step, here = S && !(S.waits && !S.asked.has('level|' + key));
   if (here || TEST_MODE && !S || FL.failed || !hooks.fieldWorker()) {
     const v = levelOf(el, detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })));
-    FL.got.set(key, v);
+    FL.got.set(key, v); FL.cavs.set(key, FL.at = cavitiesOff(el));
     return pick(v) + scatOnDet(el, ch);
   }
   FL.want.set(key, { id: el.id, sets: levelSets });
@@ -1512,7 +1514,7 @@ function askLevels() {
     // (kept by their own keys, whatever has been asked for since)
     if (FL.asked === sig) FL.asked = '';
     if (!o) return;
-    if (FL.got.size > 20000) FL.got.clear();
+    if (FL.got.size > 20000) { FL.got.clear(); FL.cavs.clear(); }
     for (const l of list) FL.got.set(l.key, o.mw[l.at[0]][l.at[1]]);
     FL.gen++;                                       // the electronics read it again
     hooks.syncPanel(); hooks.requestRender();
@@ -1525,6 +1527,8 @@ export function detLevels(states) {
     for (const [id, ch, del] of sets) { const e = getEl(id); if (!e) continue; Object.assign(e, ch); for (const k of del) delete e[k]; }
   }, () => ids.map(id => { const el = getEl(id), J = el && popScreenPrep(el); return J ? levelOf(el, detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }))) : 0; })));
 }
+/* how far off its cavities the light last read at a level was (cavitiesOff), kept with the level */
+const levelCavs = () => FL.at;
 const pendingSig = unit => Object.assign(refusedSig(unit, 'being worked out'), { pending: true });
 export const isDet = el => el.type === 'detector' || ((el.type === 'fcomp' || el.type === 'pic') && el.kind === 'pd');
 /* the light on a photodiode, mW, as the bench is traced now (D: { el, ch }, a QPD's output ch: what its quarters add to) */
@@ -1972,12 +1976,18 @@ function elecReadout(el) {
 const sgn4 = v => String(+v.toPrecision(4));
 const fmtQty = (v, u) => u === 'V' ? elecFmtSig(v, 'V') : u === 'Hz' ? (v < 0 ? '\u2212' : '') + fmtHz(Math.abs(v)) : sgn4(v) + ' ' + u;
 const intPsd = p => { let a = 0; for (let i = 1; i < NF; i++) a += 0.5 * (p[i] + p[i - 1]) * (FG[i] - FG[i - 1]); return Math.sqrt(Math.max(0, a)); };
+/* whether the loop holds its cavity: the laser, where the loop ends, against the cavity's strongest resonance, held when it is
+   within a linewidth of it (a lock to a line's side stands about half of one off) */
+function lockRows(el, L) {
+  const C = el.lock === 'off' ? [] : L.cavs || [];
+  return C.map(c => ['Lock' + (C.length > 1 ? ', ' + c.name : ''), Math.abs(c.off) <= c.linewidth ? 'Locked' : 'Not locked: cavity off by ' + fmtHz(Math.abs(c.off))]);
+}
 function servoRows(el) {
   const L = loopOf(el);
   if (!L) return [['Loop', loopSystem() ? 'Working out the loop\u2026' : 'Not in a loop through the light: wire its output to a drive (a laser\u2019s fm or mod, a mirror\u2019s piezo or turn) and its input back from a photodiode that sees it']];
   if (L.refused) return [['Loop', 'Not solved: see the notes']];
   // (always there, so the rows below keep their place as a sweep plays)
-  const rows = [['Loop', L.old ? 'Updating: figures of a moment ago' : 'Solved'], ['Error at the end', elecFmtSig(L.e, 'V')], ['Output at the end', elecFmtSig(L.u, 'V')]];
+  const rows = [['Loop', L.old ? 'Updating: figures of a moment ago' : 'Solved in time'], ...lockRows(el, L), ['Error at the end', elecFmtSig(L.e, 'V')], ['Output at the end', elecFmtSig(L.u, 'V')]];
   for (const a of L.acts || []) rows.push([a.name + ', ' + a.port, fmtQty(a.xEnd * a.k, a.unit) + ' (its ' + a.what + ' from rest)']);
   if (L.fu > 0) rows.push(['Unity gain at', fmtHz(L.fu)], ['Phase margin', L.pm === null ? '\u2013' : (+L.pm.toFixed(1)) + '\u00b0']);
   if (L.f180 > 0) rows.push(['Phase \u2212180\u00b0 at', fmtHz(L.f180)], ['Gain margin', L.gm > 0 ? (+(20 * Math.log10(L.gm)).toFixed(1)) + ' dB' : '\u2013']);
@@ -1993,7 +2003,7 @@ function servoRows(el) {
 
 /* what the loop's solve (engines/loop.js) works with: the blocks' own signal arithmetic, and the light's */
 export const ELEC_IN = { zero, through, mixer, sum, pole, ELEC_FILTER, addTone, tidy, sideTone, FG, NF, KT, lockin, lockinSine, biasTee, comparator,
-  customDcSignal, customDcValue, daq, applyDrive, withOptics, readDet, detOutput, detKey, lateIx, isOff: el => !!(el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case'),
+  customDcSignal, customDcValue, daq, applyDrive, withOptics, readDet, levelCavs, detOutput, detKey, lateIx, isOff: el => !!(el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case'),
   servoH, clipSig, refusedSig, steer, restKey, exactTones, fmk, piezoK: el => num(el.piezoK, 20), modk, LOCKIN_I, LOCKIN_AC_FC, LOCKIN_OUT_FS, partner };
 export const ELEC = {
   KINDS: ELEC_KINDS,

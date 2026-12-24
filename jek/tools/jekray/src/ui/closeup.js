@@ -69,8 +69,8 @@ export function closeupFrame(r, step) {
   return { img: cv, step, info: r.info, view: { cx: V().cx, cy: V().cy, s: V().scale, W, H, tab: project.tab } };
 }
 
-/* the close-up's caption: just below the bench tabs, which sit over the top left corner */
-const closeupCaptionY = () => { const tb = document.getElementById('benchTabs'); return (tb && tb.offsetHeight ? tb.offsetHeight : 0) + 18; };
+/* the close-up's caption: just below the parts rail, however many rows it wraps to */
+const closeupCaptionY = () => { const r = document.getElementById('rail'); return (r ? r.offsetHeight : 0) + 18; };
 
 function closeupCompute(vkey, srcs, step) {
   const view = { cx: V().cx, cy: V().cy, s: V().scale, W, H, tab: project.tab }, log = fieldDec(lightOf().scale);

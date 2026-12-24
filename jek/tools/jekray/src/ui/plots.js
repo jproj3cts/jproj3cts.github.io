@@ -807,3 +807,14 @@ export function flipLens(el) {
   el.materials = el.materials.slice().reverse();
 }
 
+/* A chart is drawn once its card is on the page, as it takes its size from there: at the next frame, or at once when
+   whoever put the cards in says they are all there (drawLaid). Left to the next frame a canvas stands at the browser's own
+   size for a moment, and all below it jumps: seen at each redraw while a design is optimised. */
+let laidQueue = [];
+export function whenLaid(draw) {
+  const one = { draw };
+  laidQueue.push(one);
+  requestAnimationFrame(() => { laidQueue = laidQueue.filter(q => q !== one); runLaid(one); });
+}
+function runLaid(one) { const f = one.draw; one.draw = null; if (f) f(); }
+export function drawLaid() { const all = laidQueue; laidQueue = []; for (const one of all) { try { runLaid(one); } catch (e) { setTimeout(() => { throw e; }, 0); } } }

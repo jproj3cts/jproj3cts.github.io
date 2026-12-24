@@ -4,7 +4,7 @@ import { clamp } from '../../../shared/core/limits.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { fmtHz, fmtLen } from '../core/format.js';
 import { hornGeom } from '../core/rf.js';
-import { beamAt, m2Env } from '../core/beams-hom.js';
+import { beamAt, envelopeSteps, m2Env } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
 import { partTint } from '../core/part-colours.js';
 import { deg } from '../core/maths.js';
@@ -627,9 +627,7 @@ function drawBeams(fieldShown) {
     // past each end as far as its surface runs across the beam, then cut along the surface
     const PL = segPlanes(B, idx.get(seg0)), wMax = Math.max(bA ? bA.w : 0, bB ? bB.w : 0, seg.hole || 0) * 1.6;
     const e0 = PL.p0 ? Math.min(5, PL.p0.tan) * wMax : 0, e1 = PL.p1 ? Math.min(5, PL.p1.tan) * wMax : 0;
-    for (let i = -1; i <= steps + 1; i++) {
-      const t = i < 0 ? -e0 : i > steps ? seg.len + e1 : seg.len * i / steps;
-      if ((i < 0 && !e0) || (i > steps && !e1)) continue;
+    for (const t of [...(e0 ? [-e0] : []), ...envelopeSteps(0, seg.len, steps, [[seg.qr, seg.qi]]), ...(e1 ? [seg.len + e1] : [])]) {
       const b = beamAt(seg.qr + t, seg.qi, seg.n, seg.nm, M2);
       if (!b) continue;
       const x = seg.x0 + seg.dx * t, y = seg.y0 + seg.dy * t;

@@ -13,7 +13,7 @@ import { checkpoint } from './tabs.js';
 import { getEl } from '../state/elements.js';
 import { helpLine } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
-import { drawAxes, magma, plotArea, plotCsv, plotSaveRow } from './plots.js';
+import { drawAxes, magma, plotArea, plotCsv, plotSaveRow, whenLaid } from './plots.js';
 import { fmtSig } from '../core/format.js';
 import { mirrorCoated } from '../core/mirror-coat.js';
 
@@ -150,7 +150,7 @@ export function linePlot(parent, o) {
     draw({ v: at });
   });
   cv.addEventListener('pointerleave', () => { read.textContent = ' '; draw(); });
-  requestAnimationFrame(() => draw());
+  whenLaid(() => draw());
   if (o.csv) { plotCsv(cv, o.csv.name, o.csv.cols, o.csv.rows); wrap.append(plotSaveRow(cv)); }
   return cv;
 }
@@ -169,7 +169,7 @@ function spotView(body, A, spots) {
     const cell = h('div', { class: 'rt-lspot' }), cv = h('canvas', { role: 'img', 'aria-label': 'Spot diagram at ' + anFmt(s.deg, 4) + FU + ': RMS radius ' + um(s.rms) });
     cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, anFmt(s.deg, 4) + FU), ' RMS ' + um(s.rms) + ' · largest ' + um(s.geo)));
     row.append(cell);
-    requestAnimationFrame(() => {
+    whenLaid(() => {
       const dpr = window.devicePixelRatio || 1, S = Math.max(140, Math.min(260, cell.clientWidth || 200));
       cv.width = S * dpr; cv.height = S * dpr; cv.style.width = S + 'px'; cv.style.height = S + 'px';
       const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -380,7 +380,7 @@ function footView(body, A, P, F, st, redraw) {
   body.append(legend(u.fields.map((f, fi) => [anFmt(f.deg, 4) + FU, col(fi)]).concat(u.stopped ? [['stopped here', greyInk('#888')]] : [])));
   plotCsv(cv, 'footprint surface ' + name(st.surf), ['field (' + FU_CSV + ')', 'x (mm)', 'y (mm)', 'stopped'], () => u.fields.flatMap(f => f.pts.map(p => [f.deg, p[0], p[1], 0]).concat(f.cut.map(p => [f.deg, p[0], p[1], 1]))));
   cell.append(plotSaveRow(cv));
-  requestAnimationFrame(() => {
+  whenLaid(() => {
     const dpr = window.devicePixelRatio || 1, S = Math.max(220, Math.min(380, cell.clientWidth || 340));
     cv.width = S * dpr; cv.height = S * dpr; cv.style.width = S + 'px'; cv.style.height = S + 'px';
     const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -506,7 +506,7 @@ function polView(body, A, P, st, R, redraw) {
     const cell = h('div', { class: 'rt-lspot' }), cv = h('canvas', { role: 'img', 'aria-label': 'The polarisation leaving each part of the pupil' });
     cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, 'Polarisation out'), ' across the pupil'));
     row.append(cell);
-    requestAnimationFrame(() => {
+    whenLaid(() => {
       const dpr = window.devicePixelRatio || 1, S = size;
       cv.width = S * dpr; cv.height = S * dpr; cv.style.width = S + 'px'; cv.style.height = S + 'px';
       const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = plotPaper(); g.fillRect(0, 0, S, S);
@@ -725,7 +725,7 @@ function ghostView(body, A, P, G, st, redraw) {
   const cell = h('div', { class: 'rt-lspot' }), cv = h('canvas', { role: 'img', 'aria-label': 'The ghost off surface ' + name(g.a) + ' then ' + name(g.b) + ' on the image plane: RMS radius ' + ghLen(g.rms) });
   cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, name(g.a) + ' then ' + name(g.b)), ' on the image, ' + g.n + ' rays; the image\u2019s spot in grey'));
   body.append(h('div', { class: 'rt-lspots' }, cell));
-  requestAnimationFrame(() => {
+  whenLaid(() => {
     const dpr = window.devicePixelRatio || 1, S = Math.max(160, Math.min(280, cell.clientWidth || 220));
     cv.width = S * dpr; cv.height = S * dpr; cv.style.width = S + 'px'; cv.style.height = S + 'px';
     const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);

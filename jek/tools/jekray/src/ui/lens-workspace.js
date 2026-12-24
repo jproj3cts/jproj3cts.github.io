@@ -6,7 +6,7 @@ import { OPTIC } from '../core/constants.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
 import { glassKey, glassSearch, matLabel } from '../core/glass.js';
-import { glassFacts } from './plots.js';
+import { drawLaid, glassFacts, whenLaid } from './plots.js';
 import { project, history } from '../state/project.js';
 import { getEl, normElement } from '../state/elements.js';
 import { benchName } from '../state/tabs.js';
@@ -194,12 +194,12 @@ function drawLive() {
   const P = designPrescription(asm), F = designFigures(asm, P), [layout, figs, , card] = main.children;
   rendering = true;
   try {
-    main.style.minHeight = main.offsetHeight + 'px';                    // (no shorter for a moment, its charts not drawn yet: the scroll would jump)
+    main.style.minHeight = main.offsetHeight + 'px';                    // (no shorter while its cards are changed over: the scroll would jump)
     layout.replaceWith(layoutCard(asm, P, F)); figs.replaceWith(figuresStrip(F));
     const c2 = conditionsCard(asm, F); if (c2.outerHTML !== cond.outerHTML && !wsTyping(cond)) cond.replaceWith(c2);
     if (!wsTyping(card)) card.replaceWith(tabCard(asm, P, F));
-  } finally { rendering = false; }
-  requestAnimationFrame(() => requestAnimationFrame(() => { main.style.minHeight = ''; }));
+    drawLaid();
+  } finally { rendering = false; main.style.minHeight = ''; }
 }
 /* what an analysis asks for once its own work is done (redraw.late): drawn as a run draws it, the page left where it is */
 const lateRedraw = Object.assign(() => renderWs(), { late: () => liveRender() });
@@ -238,6 +238,7 @@ function drawWs() {
   const body = h('div', { class: 'rt-lbody' });
   body.append(conditionsCard(asm, F), h('div', { class: 'rt-lmain' }, layoutCard(asm, P, F), figuresStrip(F), tabsBar(), tabCard(asm, P, F)));
   sec.append(body, said || h('div', { class: 'rt-toast', id: 'lensToast', role: 'status', 'aria-live': 'polite' }));
+  drawLaid();                              // (its charts at their own heights before the scroll is put back)
   body.scrollTop = scroll;
 }
 
@@ -370,7 +371,7 @@ function layoutCard(asm, P, F) {
   card.append(h('div', { class: 'rt-lltop' }, h('span', null, 'Layout, in the plane of the fields'), stats));
   const cv = h('canvas', { role: 'img', 'aria-label': 'The design’s layout: its lenses, stop and image plane, with rays from each field' });
   card.append(cv);
-  requestAnimationFrame(() => drawLayout(cv, asm, P, F));
+  whenLaid(() => drawLayout(cv, asm, P, F));
   return card;
 }
 /* the layout in the plane of the fields, in the engine's own frame (y across, z along the first

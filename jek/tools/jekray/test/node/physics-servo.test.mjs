@@ -266,3 +266,15 @@ test('a servo alone near its rail with noise: held there as an amplifier is (Gau
   assert.ok(A.S.dc < 9.98 && A.rms < 0.0316 && Math.abs(A.S.dc - B.S.dc) < 1e-9 && Math.abs(A.rms - B.rms) < 1e-6 * B.rms, [A.S.dc, B.S.dc, A.rms, B.rms].join(' '));
   assert.ok(A.notes.some(n => /held to its range/.test(n)), JSON.stringify(A.notes));
 });
+
+test('a loop solved in time is said to hold its cavity only where it does: the PDH example, and with its end mirror 0.23 \u00b5m on', async () => {
+  const { ELEC } = await import('../../src/engines/elec.js');
+  for (const [dx, want] of [[0, /^Locked$/], [2.332e-4, /^Not locked: cavity off by 26\d(\.\d+)? MHz$/]]) {
+    const b = JSON.parse(readFileSync(new URL('../../../demos/pdh-lock.jekray', import.meta.url)));
+    b.elements.find(e => e.name === 'End mirror').x += dx;
+    loadProject(b); setLightMode('field'); TRACE.setLastTraceKey(null); TRACE.traceScene();
+    const rows = Object.fromEntries(ELEC.readout(PROJ.project.elements.find(e => e.kind === 'servo'))[0]);
+    assert.equal(rows.Loop, 'Solved in time');
+    assert.match(String(rows.Lock), want);
+  }
+});

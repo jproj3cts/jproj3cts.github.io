@@ -314,11 +314,12 @@ Seen again: SP-1 and SP-2 (B22S 2, B22E 5, C22E 6, F27S 4), SP-52 (B22S 4), SP-1
 | SP-185 | 3D: Fly is only a small bird icon, not in the View menu, and moves by keys alone | J25S 3, J25E 3 |
 | SP-186 | 3D: a drag of 16 parts starts 0.5 to 1 s behind the hand | J25S 7 |
 | SP-187 | 3D takes 4.7 to 6 s to open on forty.jekray, the 2D page still for up to 1.3 s at a time | J25S 1, J25E 1 |
+| SP-188 | Found by a check, not a visit: while the Optics designer optimises, all below the layout jumps 192 px down and back at every redraw, several times a second, and the page's scroll now and then with it (a canvas stood at the browser's own size until the next frame). **Fixed** with the merge of fix2-labels: charts are drawn as their cards go in (`whenLaid`, `drawLaid` in ui/plots.js); the SP-84 check now watches the height at every frame | the SP-84 check, 1 in 2 |
 Seen again, before fix2-speed is in: the light gone or stale in a drag (SP-1, SP-2; J21S 5, J21E 7, 9). SP-123 (all four), SP-124, SP-159, SP-163.
 
-# Paused by the owner, 24 Dec 2026, 00:15 UTC: where everything is
+# Paused by the owner, 24 Dec 2026, 00:15 UTC, and on again at 01:20: where everything was
 - **qa-campaign-2** holds all merged so far. Not yet had: a full run of JEKray's suite, the release notes in news.mjs.
-- **fix2-labels** (done, f368273f): merges cleanly. One browser check failed under load after a trial merge, "The Optics designer while it optimises"; to be repeated alone before the merge.
+- **fix2-labels**: merged on 24 Dec; SP-102 is fixed there too (f368273f), and the check that failed was a fault of its own, SP-188.
 - **fix2-speed** (code done to ea740620, qa-campaign-2 merged in, its tests pass): its before and after timings were being taken; a change to jekray-tests.html is not committed.
 - **fix2-view**: SP-100 and SP-141 committed (81d65c38); the rest of its list is under way and not committed.
 - **hold2-physics** (for the owner's yes, never merged before it): SP-115, SP-118, SP-116 committed; SP-130 and SP-117 under way and not committed; SP-131 with SP-107, and SP-101, to do.

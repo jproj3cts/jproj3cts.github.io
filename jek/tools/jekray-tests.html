@@ -20511,7 +20511,7 @@ const TESTS = [
   },
   {
     name: 'The Optics designer while it optimises: scrolled, it stays; a press held over a redraw is a click; Optimising… and Stop stand beside the tabs; and the last image simulation stays in place',
-    why: 'a new doublet, four values to vary, a global search on and Analyses open: scrolled down it is where it was put after eight redraws; a tab pressed for 300 ms and let go is the tab chosen (the button was replaced under the pointer); beside the tabs are Optimising… and Stop, and Stop ends it. In Image simulation a picture comes while it runs and is there at every look after (each new design began it again, at 0%). 1 when all hold',
+    why: 'a new doublet, four values to vary, a global search on and Analyses open: scrolled down it is where it was put after eight redraws, and no taller at any frame between them; a tab pressed for 300 ms and let go is the tab chosen (the button was replaced under the pointer); beside the tabs are Optimising… and Stop, and Stop ends it. In Image simulation a picture comes while it runs and is there at every look after (each new design began it again, at 0%). 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), until = async (is, n) => { for (let i = 0; i < n; i++) { if (is()) return true; await wait(50); } return false; };
@@ -20524,8 +20524,10 @@ const TESTS = [
       const run = Q('.rt-lrun'), said = !!run && /^Optimising…/.test(run.textContent) && !!run.querySelector('button');
       // scrolled, and left through its redraws
       const body = Q('.rt-lbody'), drawn = () => Q('.rt-llayout'); body.scrollTop = 200; const at = body.scrollTop; let n = 0, was = drawn(), off = 0;
+      const tall = body.scrollHeight; let jumps = 0;         // (its height at each frame: a chart not drawn yet stood 192 px too tall for a moment at every redraw)
+      const watch = () => { if (body.scrollHeight - tall > 40) jumps++; if (n < 8 && body.isConnected) W.requestAnimationFrame(watch); }; W.requestAnimationFrame(watch);
       await until(() => { if (drawn() !== was) { was = drawn(); n++; } off = Math.max(off, Math.abs(Q('.rt-lbody').scrollTop - at)); return n >= 8; }, 1200);
-      const kept = at > 0 && n >= 8 && off < 1;
+      const kept = at > 0 && n >= 8 && off < 1 && !jumps;
       // a press held over a redraw
       const tab = btn('Merit', '.rt-ltab'), o = { bubbles: true, cancelable: true, button: 0, pointerId: 1, pointerType: 'mouse' };
       tab.dispatchEvent(new W.PointerEvent('pointerdown', { ...o, buttons: 1 })); await wait(1500); const held = tab.isConnected; tab.dispatchEvent(new W.PointerEvent('pointerup', o)); if (held) tab.click(); await wait(300);
@@ -20535,7 +20537,7 @@ const TESTS = [
       const came = await until(() => pics() >= 2, 2400), running = J.lensOptState().running; let gone = 0; for (let i = 0; i < 40; i++) { await wait(50); if (pics() < 2) gone++; }
       const stop = Q('.rt-lrun button'); if (stop) stop.click(); await wait(300); const ended = !J.lensOptState().running && !Q('.rt-lrun');
       const ok = said && kept && taken && came && running && !gone && ended;
-      if (!ok) console.log('designer while optimising', JSON.stringify({ said, at, n, off, held, taken, came, running, gone, ended }));
+      if (!ok) console.log('designer while optimising', JSON.stringify({ said, at, n, off, jumps, held, taken, came, running, gone, ended }));
       J.closeLensDesign(); return ok ? 1 : 0;
     },
   },
@@ -20555,6 +20557,75 @@ const TESTS = [
       if (!ok) console.log('designer edge', JSON.stringify({ label, before, thin, thick }));
       return ok ? 1 : 0;
     },
+  },
+  {
+    name: 'The close-up’s caption is drawn below the parts rail, on one row and wrapped to more',
+    why: 'the page as a reader has it (workers on), 1600 and 700 px wide: the caption’s baseline at least its own height below the rail’s bottom edge (it was drawn 18 px down whatever the rail’s height, under it)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const seen = [];
+      for (const width of [1600, 700]) seen.push(await asReader(async ({ J, W, D, until }) => {
+        let y = null; const P = W.CanvasRenderingContext2D.prototype, was = P.fillText;
+        P.fillText = function (t, x, at) { if (/^Close-up/.test(t)) y = at; return was.apply(this, arguments); };
+        const b = { format: 'jekray', version: 1, keepView: true, light: LM.field, view: { cx: 0, cy: 0, scale: 60000 }, elements: [
+          src({ id: 'A', name: 'A', x: -50, wavelength: 1064, gauss: true, w0: 0.05, z0: 50, width: 0.3, rays: 1, pol: 's', power: 1 }), screen({ name: 'S', x: 20, length: 4 })] };
+        J.load(b); await J.settled(20000); await until(() => y !== null, 200);
+        return { width, y, rail: D.getElementById('rail').offsetHeight };
+      }, { width }));
+      const ok = seen.every(q => q.y !== null && q.y >= q.rail + 11) && seen[1].rail > seen[0].rail;
+      if (!ok) console.warn('caption', JSON.stringify(seen));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The scattering’s map of every direction has its whole title, and a scale for its colours',
+    why: 'the optical tweezers’ bead, its Scattering tab, Every direction: no title cut short, the floor of the scale and the strongest intensity under the map',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, W, D, until }) => {
+      let said = []; const P = W.CanvasRenderingContext2D.prototype, was = P.fillText;
+      P.fillText = function (t) { said.push(String(t)); return was.apply(this, arguments); };
+      const b = JSON.parse(getDemo('optical-tweezers')); b.elements.find(e => e.type === 'particle').scatView = 'map';
+      J.load(b); await J.settled(20000); J.select('Particle at the focus');
+      const press = t => [...D.querySelectorAll('button')].find(q => q.textContent.trim() === t);
+      await until(() => press('Scattering')); press('Scattering').click(); await until(() => press('Every direction'));
+      await until(() => D.querySelector('.rt-readout dl') && /Scattered/.test(D.querySelector('.rt-readout dl').textContent), 300);
+      said = []; press('Every direction').click();
+      await until(() => { if (said.some(t => /angle from the beam/.test(t))) return true; said = []; press('Every direction').click(); return false; }, 100);
+      const ok = said.some(t => /^round the beam .*up$/.test(t)) && !said.some(t => /…$/.test(t)) && said.some(t => /^−\d+ dB$/.test(t)) && said.some(t => /^0 dB, .* W\/sr$/.test(t));
+      if (!ok) console.warn('map', JSON.stringify(said));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
+    name: 'The Cavity tab says its finesse is of the coatings alone where the mirrors’ edges take clearly more',
+    why: 'the Fox–Li example, whose mode loses 31% a round trip beside coatings that keep 99.99%, and the Fabry–Perot, whose mode loses what its coatings do: said of the first alone',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, until }) => {
+      const said = [];
+      for (const d of ['fox-li', 'fabry-perot']) {
+        J.load(JSON.parse(getDemo(d))); await J.settled(20000);
+        const tab = () => [...D.querySelectorAll('.rt-tabs .rt-tab')].find(b => b.textContent.startsWith('Cavit'));
+        await until(tab); tab().click(); await until(() => D.querySelector('.rt-mode'));
+        said.push([...D.querySelectorAll('.rt-cavity dt')].filter(e => /^(Finesse|Linewidth|Round-trip power kept|Build-up)/.test(e.textContent)).map(e => /from the coatings alone$/.test(e.textContent)));
+      }
+      const ok = said[0].length === 4 && said[0].every(Boolean) && said[1].length === 4 && !said[1].some(Boolean);
+      if (!ok) console.warn('coatings alone', JSON.stringify(said));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
+    name: 'The Cavity tab names the line with nearly all of the light the strongest',
+    why: 'the Pound–Drever–Hall example: two modes that lose 1.0996 and 1.1042% a round trip, with 0.1 and 99.6% of the light let in. The first listed, and it alone, is the strongest line, with over 99% of it (the one of least loss was, with 0.1%); the other’s offset is from it',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, until }) => {
+      J.load(JSON.parse(getDemo('pdh-lock'))); await J.settled(20000);
+      const tab = () => [...D.querySelectorAll('.rt-tabs .rt-tab')].find(b => b.textContent.startsWith('Cavit'));
+      await until(tab); tab().click(); await until(() => D.querySelector('.rt-mode'));
+      const said = [...D.querySelectorAll('.rt-mode')].map(e => e.textContent), share = t => +(/Takes ([\d.e+-]+)% of the light/.exec(t) || [])[1];
+      const ok = said.length > 1 && /The strongest line/.test(said[0]) && share(said[0]) > 99 && said.slice(1).every(t => /[+−][\d.]+ .?Hz from it/.test(t) && share(t) < 1);
+      if (!ok) console.warn('strongest', JSON.stringify(said));
+      return ok ? 1 : 0;
+    }),
   },
   { group: 'Smoothness' },
   {

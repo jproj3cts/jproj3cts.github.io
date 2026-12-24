@@ -23,7 +23,7 @@ import { cabs2 } from '../../../shared/core/numeric.js';
 import { filmSubCost } from '../../../shared/core/coatdesign.js';
 import { METAL_NAMES } from '../../../shared/core/metals.js';
 import { hooks } from '../core/hooks.js';
-import { benchNms, getEl, lightMode, normElement } from '../state/elements.js';
+import { benchNms, figureNms, getEl, lightMode, normElement } from '../state/elements.js';
 import { lastTrace } from '../engines/trace.js';
 import { linkBudget, rfSweep } from '../engines/rf-sweep.js';
 import { getCss, inkA, removeFibre } from './render.js';
@@ -650,12 +650,12 @@ export function mirrorCoatRows(el) {
     setCoating(el, el, v);
   };
   const pc = v => (100 * v >= 99.995 ? '100' : (100 * v).toFixed(100 * v >= 99 ? 2 : 1));
-  const at = c => { const F = mirrorCoatAmps(el.coat, c, nm, false); return [cabs2(F.rs), cabs2(F.rp), cabs2(F.ts), cabs2(F.tp)]; };
+  const seen = figureNms()[0], at = c => { const F = mirrorCoatAmps(el.coat, c, seen, false); return [cabs2(F.rs), cabs2(F.rp), cabs2(F.ts), cabs2(F.tp)]; };
   return [
     { name: 'Coating', choose: opts, get, set, title: 'What its face is coated with. Set by hand: a reflectance and what it passes, the same at every wavelength and angle. A protected metal or a dielectric mirror: traced from its layers on glass, so what it reflects changes with the wavelength, the angle and the polarisation.' },
     ...(el.coat ? [
-      { name: 'Reflects, square on', unit: '%', read: () => pc(at(1)[0]), title: 'At the bench\u2019s first wavelength, ' + Math.round(nm) + ' nm, from its layers.' },
-      { name: 'At 45\u00b0, s / p', unit: '%', read: () => { const r = at(Math.SQRT1_2); return pc(r[0]) + ' / ' + pc(r[1]); }, title: 'Light polarised across the plane of incidence (s) and in it (p), met at 45\u00b0, at ' + Math.round(nm) + ' nm.' },
+      { name: 'Reflects, square on', unit: '%', read: () => pc(at(1)[0]), title: 'At the bench\u2019s first wavelength, ' + Math.round(seen) + ' nm, from its layers.' },
+      { name: 'At 45\u00b0, s / p', unit: '%', read: () => { const r = at(Math.SQRT1_2); return pc(r[0]) + ' / ' + pc(r[1]); }, title: 'Light polarised across the plane of incidence (s) and in it (p), met at 45\u00b0, at ' + Math.round(seen) + ' nm.' },
       { name: 'Passes, square on', unit: '%', read: () => { const r = at(1); return pc((r[2] + r[3]) / 2); }, title: 'What goes through into the glass; the rest of what is not reflected is absorbed in the coating.' },
     ] : [
       { name: 'Reflectance', path: 'reflect', unit: '%', dflt: 100 },
@@ -673,7 +673,7 @@ export function coatingRows(el, holder, label, opts = {}) {
   if (holder.coat.mode === 'ar' || holder.coat.mode === 'custom') rows.append(param('Reflectance (%)', el, coatPath(el, holder) + '.R'));
   if (holder.coat.mode === 'mirror') {
     rows.append(selectField('Metal', Object.entries(MIRROR_METALS), () => holder.coat.metal, v => { holder.coat = normCoat(Object.assign({}, holder.coat, { metal: v })); }));
-    box.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, 'A mirror: the light reflects and none passes; ' + (holder.coat.metal === 'ideal' ? 'all of it, at every wavelength.' : MIRROR_METALS[holder.coat.metal] + ' reflects ' + (100 * mirrorR(holder.coat, benchNms()[0])).toFixed(1) + '% at ' + benchNms()[0] + ' nm and absorbs the rest.')));
+    box.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, 'A mirror: the light reflects and none passes; ' + (holder.coat.metal === 'ideal' ? 'all of it, at every wavelength.' : MIRROR_METALS[holder.coat.metal] + ' reflects ' + (100 * mirrorR(holder.coat, figureNms()[0])).toFixed(1) + '% at ' + figureNms()[0] + ' nm and absorbs the rest.')));
   }
   if (holder.coat.mode === 'band') {
     const base = coatPath(el, holder);

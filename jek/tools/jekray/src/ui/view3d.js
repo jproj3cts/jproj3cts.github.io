@@ -10,7 +10,7 @@ import { SWEEP_STEPS_MAX } from '../state/params.js';
 import { fmtIrr, fmtLine } from '../core/format.js';
 import { MOD_COLOURS } from '../core/modulators.js';
 import { m2Of } from '../core/pulses.js';
-import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
+import { beamAt, envelopeSteps, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { RF_METALS, hornLam } from '../core/rf.js';
 import { deg } from '../core/maths.js';
 import { extraSel, project, selectOne, selectedId, typeLabel } from '../state/project.js';
@@ -2951,12 +2951,12 @@ export const V3D = (() => {
       // past each end as far as its surface runs across the beam, cut along the surface (see segPlanes)
       const PL = segPlanes(B, i), wEnd = Math.max(...[0, L3].map(t => { const b2 = beamAt(seg.qr + t, seg.qi, seg.n, seg.nm, Mx); return b2 ? b2.w : 0; })) * 1.6;
       const ta = c[0] * L3 - (c[0] === 0 && PL.p0 ? Math.min(5, PL.p0.tan) * wEnd : 0), tb = c[1] * L3 + (c[1] === 1 && PL.p1 ? Math.min(5, PL.p1.tan) * wEnd : 0);
-      const steps = Math.max(8, Math.min(64, Math.round((tb - ta) / 4))), nt = 20, pos = [], idx = [];
+      const ts = envelopeSteps(ta, tb, Math.max(8, Math.min(64, Math.round((tb - ta) / 4))), [[seg.qr, seg.qi], q0 && [q0[0] * seg.n, q0[1] * seg.n]]), steps = ts.length - 1, nt = 20, pos = [], idx = [];
       // across it: level, and up out of the plane square to it
       const hl = Math.hypot(d[0], d[1]), nx = hl > 1e-9 ? -d[1] / hl : -seg.dy, ny = hl > 1e-9 ? d[0] / hl : seg.dx;
       const dl = Math.hypot(d[0], d[1], d[2]), e = d.map(v => v / dl), vx = e[1] * 0 - e[2] * ny, vy = e[2] * nx - e[0] * 0, vz = e[0] * ny - e[1] * nx;
       for (let s = 0; s <= steps; s++) {
-        const t = ta + (tb - ta) * s / steps, b = beamAt(seg.qr + t, seg.qi, seg.n, seg.nm, Mx);
+        const t = ts[s], b = beamAt(seg.qr + t, seg.qi, seg.n, seg.nm, Mx);
         const wx = b ? b.w : 0, wy = q0 ? Math.sqrt(My) * qW([q0[0] + t / seg.n, q0[1]], lam0) : wx;
         const x = seg.x0 + e[0] * t, y = seg.y0 + e[1] * t, zc = seg.z0 !== undefined ? seg.z0 + e[2] * t : BEAM_H;
         if (QG) {

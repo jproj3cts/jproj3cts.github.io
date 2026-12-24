@@ -10,7 +10,7 @@ import { frame, toLocal } from '../core/mask.js';
 import { lastTrace, sourceLines, traceScene } from './trace.js';
 import { arrival3, cellShare, deviceCache, faceCells, faceSets, qpdAdd, qpdOut } from './fibre-face.js';
 import { popStats, qdht } from './field.js';
-import { cavLoops } from './cavity.js';
+import { cavLoops, cavSolved, findCavities } from './cavity.js';
 import { field2I, popStats2 } from './field2d.js';
 import { popRun, popRunGen, segW } from './beam-tree.js';
 import { diffFns, popDiffraction, popScreenPrep, popStrehlFill, popStrehlSet, popTrapOf, popTrapSet, segFieldAt } from './diffraction.js';
@@ -29,16 +29,29 @@ export function viaCavity(el) {
   return lightMode() === 'field' && throughCavity(el);
 }
 /* does light reach this part by way of a cavity on the bench, whatever the light model (its beams' paths)? */
-export function throughCavity(el) {
+export const throughCavity = el => cavsTo().has(el.id);
+/* ...and which: part -> the cavities' ids */
+function cavsTo() {
   let m = cavReach.get(lastTrace);
   if (!m) {
-    const B = lastTrace.beams || [], inLoop = new Set();
-    for (const L of cavLoops(B)) for (let j = L.s; j < L.path.length; j++) inLoop.add(L.path[j]);
-    m = new Set();
-    if (inLoop.size) B.forEach((b, i) => { if (!b.endEl) return; for (let j = i; j >= 0; j = B[j].parent) if (inLoop.has(j)) { m.add(b.endEl); break; } });
+    const B = lastTrace.beams || [], inLoop = new Map();
+    for (const L of cavLoops(B)) for (let j = L.s; j < L.path.length; j++) inLoop.set(L.path[j], L.canon);
+    m = new Map();
+    if (inLoop.size) B.forEach((b, i) => { if (!b.endEl) return; for (let j = i; j >= 0; j = B[j].parent) if (inLoop.has(j)) { if (!m.has(b.endEl)) m.set(b.endEl, new Set()); m.get(b.endEl).add(inLoop.get(j)); } });
     cavReach.set(lastTrace, m);
   }
-  return m.has(el.id);
+  return m;
+}
+/* how far (Hz) the laser stands from the strongest resonance of each cavity this part's light comes by, with the bench as it
+   is traced now, and that cavity's linewidth: from their steady states where they are solved, nothing worked out for it */
+export function cavitiesOff(el) {
+  const ids = cavsTo().get(el.id);
+  return !ids ? [] : findCavities().filter(c => ids.has(c.id) && c.seen.linewidth > 0).flatMap(c => {
+    const S = cavSolved.get(c.id);
+    if (!S || !S.res || S.trace !== lastTrace) return [];
+    const f = -S.res.dLock / (2 * Math.PI);
+    return [{ id: c.id, name: c.name, off: (f - Math.round(f)) * c.fsr, linewidth: c.seen.linewidth }];
+  });
 }
 /* Where a field's light is packed closer than its widths say. Cut light brought to a focus is a bright core among faint rings
    that reach far, and the rings set the widths (they are moments); the core's own radius is that of a Gaussian of its power

@@ -11,6 +11,7 @@ import { layoutSvg } from '../io/layout.js';
 import { VecCtx, pdfDoc } from '../../../shared/io/pdf.js';
 import { downloadFile, safeFileName, toast } from './actions.js';
 import { h } from '../../../shared/ui/dom.js';
+import { whenLaid } from './plots.js';
 import { designPro, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 
@@ -312,7 +313,7 @@ export function drawingsCard(asm, state) {
     all.length > 1 ? proMark(h('button', { class: 'rt-btn', type: 'button', title: 'Every lens of the assembly, a sheet each', onclick: () => saveDrawingsPdf(asm) }, 'All ' + all.length + ' as one PDF'), 'save drawings') : ''));
   const cv = h('canvas', { class: 'rt-lsheet', role: 'img', 'aria-label': 'Drawing of ' + all[i].name + ': its section dimensioned, its surfaces and glass tabled with their tolerances' });
   card.append(h('div', { class: 'rt-lsheetwrap' }, cv));
-  requestAnimationFrame(() => {
+  whenLaid(() => {
     const dpr = window.devicePixelRatio || 1, W = Math.min(cv.parentNode ? cv.parentNode.clientWidth : 900, 1100) || 900, s = W / SHEET_W;
     cv.width = W * dpr; cv.height = SHEET_H * s * dpr; cv.style.width = W + 'px'; cv.style.height = SHEET_H * s + 'px';
     const g = cv.getContext('2d'); g.scale(dpr * s, dpr * s);

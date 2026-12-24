@@ -10915,6 +10915,21 @@ const TESTS = [
     },
   },  { group: 'The field in 3D', light: 'field' },
   {
+    name: 'The field in 3D is cut to the surfaces of the beam’s own tab, whatever another tab has at the same place',
+    why: 'a laser at the same place on two tabs, onto a screen 60 mm on turned 45° on tab 1, onto a square one 160 mm on on tab 2. The ends of tab 2’s light, by the planes its volume is cut to, are what they are with tab 1 empty (its light was cut at tab 1’s screen)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const src = b => ({ type: 'source', id: 'S' + b, name: 'S' + b, bench: b, x: -80, y: 0, angle: 0, wavelength: 633, power: 1, gauss: true, w0: 1, z0: 0, rays: 1, width: 2 });
+      const scr = (b, x, angle) => ({ type: 'screen', id: 'D' + b, name: 'D' + b, bench: b, x, y: 0, angle, length: 30 });
+      const at = async first => {
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, tab: 'b2', benches: [{ id: 'b1', name: 'One' }, { id: 'b2', name: 'Two' }], elements: [...(first ? [src('b1'), scr('b1', -20, 135)] : []), src('b2'), scr('b2', 80, 180)] });
+        await J.view3d.set(true); J.view3d.field();
+        return JSON.stringify(J.view3d.fieldSegs().map(s => [s.ta, s.tb, s.ext, s.pl]));
+      };
+      try { const a = await at(false), b = await at(true); if (a !== b) console.warn(a, b); return a.length > 20 && a === b ? 1 : 0; } finally { await J.view3d.set(false); }
+    },
+  },
+  {
     name: 'The 3D view\u2019s field is in W/cm\u00b2: a Gaussian beam peaks at 2P/\u03c0w\u00b2, an unpolarised one\u2019s halves added',
     why: 'a 1 mW beam of waist 1 mm at the source, unpolarised (two launches of half the power each, along one line, so one volume), then the same beam polarised: its brightest irradiance is 2 \u00d7 1 mW / \u03c0 (0.1 cm)\u00b2 = 63.66 mW/cm\u00b2 either way (largest relative error)',
     want: 0, tol: 0.015, unit: '',

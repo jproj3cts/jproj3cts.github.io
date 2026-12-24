@@ -3083,7 +3083,8 @@ export const V3D = (() => {
     }`;
   function volPlanes(s) {
     const B = lastTrace.beams || [], none = new T.Vector4(0, 0, 0, 1);
-    const k = B.findIndex(b => Math.abs(b.x0 - s.o[0]) < 1e-6 && Math.abs(b.y0 - s.o[1]) < 1e-6 && (() => { const d = b.d3 || [b.dx, b.dy, b.uz || 0], l = Math.hypot(...d); return (d[0] * s.e[0] + d[1] * s.e[1] + d[2] * s.e[2]) / l > 0.9999; })());
+    // (a beam of this tab: another tab's may start at the same place and go the same way, and end on other surfaces)
+    const k = B.findIndex(b => b.bench === project.tab && Math.abs(b.x0 - s.o[0]) < 1e-6 && Math.abs(b.y0 - s.o[1]) < 1e-6 && (() => { const d = b.d3 || [b.dx, b.dy, b.uz || 0], l = Math.hypot(...d); return (d[0] * s.e[0] + d[1] * s.e[1] + d[2] * s.e[2]) / l > 0.9999; })());
     if (k < 0) return { pl: [none, none], ext: [0, 0] };
     const P = segPlanes(B, k), ex = [s.n[0], s.n[1], 0], ez = s.e, ey = [ez[1] * ex[2] - ez[2] * ex[1], ez[2] * ex[0] - ez[0] * ex[2], ez[0] * ex[1] - ez[1] * ex[0]];
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

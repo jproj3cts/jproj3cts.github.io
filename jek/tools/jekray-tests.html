@@ -17207,6 +17207,27 @@ const TESTS = [
       } finally { await V.set(false); }
     },
   },
+  {
+    name: 'In 3D a drag by an arrow says the step it moves by, from the first pixels',
+    why: 'a mirror seen from 280 mm off, its orange arrow pulled 2 px, less than a step, so it does not move: the bench says \u201cMoves in 1 mm steps\u201d and what Shift does, as in 2D, where the line was hidden in 3D (SP-158); by the blue arrow it gives Shift\u2019s 0.1 mm; let go, the line is gone (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, P = V.pointer, W = rigWin(), n = rigDoc().getElementById('drawHint'), out = [], frames = async (k = 3) => { for (let i = 0; i < k; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      let still = false; const says = () => W.getComputedStyle(n).display !== 'none' && n.offsetWidth > 0 ? n.textContent : '';
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }] });
+      try {
+        await V.set(true); V.look([110, -220, 210], [0, 0, 75]); J.select('M'); await frames(); out.push(says());
+        for (const k of ['x', 'lift']) {
+          const h = V.handleScreen(k); P('pointerdown', h.x, h.y); P('pointermove', h.x + (k === 'x' ? 2 : 0), h.y + (k === 'x' ? 0 : 2)); await frames(); out.push(says()); if (k === 'x') still = J.byName('M').x === 0;
+          P('pointermove', h.x + 1, h.y, { shiftKey: true }); out.push(says());
+          P('pointerup', h.x + 1, h.y, { buttons: 0 }); await frames(); out.push(says());
+        }
+        const ok = JSON.stringify(out) === JSON.stringify(['', 'Moves in 1 mm steps, finer as you zoom in \u00b7 hold Shift to move freely', 'Moving freely', '', 'Moves in 1 mm steps, finer as you zoom in \u00b7 hold Shift for 0.1 mm', out[5], '']) && still;
+        if (!ok) console.log('3D step', JSON.stringify([out, still]));
+        return ok ? 1 : 0;
+      } finally { await V.set(false); }
+    },
+  },
   { group: 'Physical optics propagation', light: 'field' },
   {
     name: 'A narrow slit\u2019s first minimum lands where \u03bbL/a says, at the default sampling',

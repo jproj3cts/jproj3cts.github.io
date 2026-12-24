@@ -48,7 +48,7 @@ import {
 } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
-import { snapMove, snapStep, snapVal } from './pointer.js';
+import { dragHint, snapMove, snapStep, snapVal } from './pointer.js';
 import {
   MOVES, SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepsGiveWay,
   sweepJob, sweepVol
@@ -4139,6 +4139,9 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       P.set(e.pointerId, { x: e.clientX, y: e.clientY });
       drag.moved += Math.abs(dx) + Math.abs(dy);
       if (drag.cube) return;
+      // the step it moves by and what frees it, said from the first pixel (a pull of less than a step moves nothing)
+      if (drag.mode === 'axis' || drag.mode === 'lift') dragHint(e, drag.mode === 'lift');
+      else if (drag.mode === 'grab' && drag.started) dragHint(e);
       if (drag.mode === 'grab') {
         if (!drag.started) {
           if (drag.moved < 4 || !drag.p0) return;
@@ -4288,7 +4291,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       else { extraSel.clear(); selectOne(null); setSelFibreId(null); }   // (a fibre selected too: clicking off it lets it go)
       renderPanel(); requestRender();
     };
-    for (const type of ['pointerup', 'pointercancel']) cv.addEventListener(type, e => { up(e); letGo(e); });
+    for (const type of ['pointerup', 'pointercancel']) cv.addEventListener(type, e => { up(e); letGo(e); dragHint(null); });
     cv.addEventListener('wheel', e => {
       if (!R) return;
       e.preventDefault(); R.anim = null;

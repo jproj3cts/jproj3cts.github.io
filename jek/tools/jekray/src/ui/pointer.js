@@ -120,12 +120,13 @@ function alignDrag(el, nx, ny, skip, e, dX, dY) {
   if (G.length) guides = G;
   return [nx, ny];
 }
-/* while a part is dragged and the step it keeps to can be felt (3 px on the screen or more), the bench says the step and
+/* while a part is dragged and the step it keeps to can be felt (3 px on the screen or more; 1 px in 3D, where the bench is
+   seen from further off and an arrow is pulled by a pixel or two), the bench says the step and
    what frees it; the Draw palette's own hint has that line the rest of the time */
-function dragHint(e) {
-  const n = document.getElementById('drawHint'), st = snapStep();
-  if (!e || !st || st * V().scale < 3) { drawToolsShown(); return; }
-  n.textContent = e.shiftKey ? 'Moving freely' : 'Moves in ' + st + ' mm steps' + (project.snap === 1 && st > 0.01 ? ', finer as you zoom in' : '') + (e.pointerType === 'touch' ? '' : ' \u00b7 hold Shift to move freely');
+export function dragHint(e, lift) {              // (lift: up or down in 3D, half a millimetre at a time with no snap, and 0.1 mm with Shift)
+  const n = document.getElementById('drawHint'), st = lift ? e.shiftKey ? 0.1 : snapStep() || 0.5 : snapStep();
+  if (!e || !st || (V3D.active() ? st * V3D.pxPerMm() < 1 : st * V().scale < 3)) { drawToolsShown(); return; }
+  n.textContent = e.shiftKey && !lift ? 'Moving freely' : 'Moves in ' + st + ' mm steps' + (!e.shiftKey && project.snap === 1 && st > 0.01 ? ', finer as you zoom in' : '') + (e.pointerType === 'touch' || (lift && st <= 0.1) ? '' : lift ? ' \u00b7 hold Shift for 0.1 mm' : ' \u00b7 hold Shift to move freely');
   n.hidden = false;
 }
 /* the step parts are moved and put down by, mm (0: none). A bench's 1 mm (the usual) gets finer as the view does: 0.1 mm

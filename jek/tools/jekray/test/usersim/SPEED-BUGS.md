@@ -503,3 +503,34 @@ Node 1709 of 1709; browser 1154 of 1156, no page errors; "The first 3D view is g
 Node 1728 of 1728; browser 1158 of 1161. JEKion, JEKfilm, JEKcad and JEKsuite pass.
 - SP-245 A stopped render played again said "step 1 of 24" for a tenth of a second before "step 9" (SP-219's change: the row was drawn before the kept steps were counted; none was lost). Fixed: the count is said in the click's own frame. The two sweep checks that found it pass.
 - "A phosphor screen glows…" failed once in the suite and passed 13 of 13 alone, at 1x and 6x slower: it has to catch a moment 0.3 s long. It now logs its readings whenever it fails. Watch it.
+
+# Third batch of visits, on a6e0f284, 24 Dec 2026 (as reported, not yet checked)
+- SP-246 (H22E 5, 6; A22S 3) Diffraction tab open in Rays or Gaussian beams: a tall blank plot that looks as if it were working; the reason stands below the panel's foot. The blank takes the wheel, so the plot comes up later zoomed to 0.05 mm of nothing.
+- SP-247 (H22E 12) A swept wavelength: a lens's Readout fills with a row for every wavelength gone by (EFL at 629.71, 633 ...), each with a dash.
+- SP-248 (H22E 8, 11) The render's strip under the Sweeps bar pushes the 2D/3D buttons up 38 px under the hand; the overview map blinks and the bars jump with it.
+- SP-249 (H22E 9) Diffracted field in 3D: 1 mm beams of a crowded bench all but black, the scale set by a focus.
+- SP-250 (H22E 2, 3) Forty parts, a sweep playing: 3D took 9 s to open and holds the page 1 to 1.9 s at a click in the panel once there (server, no graphics chip).
+- SP-251 (H22E 7) The slow sweep's warning is not seen with the Sweeps panel folded.
+- SP-252 (H22E 10) Scan opened after sweeping a lens offers a screen that lens cannot reach.
+- SP-253 (H22E 4) Rays hides Name and Position, so the row of tabs jumps from under the hand; tabs with nothing to show look disabled.
+- SP-254 (F23S 6) Right click on the selected part, on top, picks the part underneath.
+- SP-255 (F23S 7) A second copy of the same part lands exactly on the first (see SP-180, held).
+- SP-256 (F23S 3) "Absorbed in glass" does not change when a block stops 95% of the beam before the lens (Gaussian beams).
+- SP-257 (F23S 4) A beam met by an opaque block is drawn into the block with a square end.
+- SP-258 (F26S 2) File > Export > Figure: the beam runs on into the mirror past its face; on the bench it ends there.
+- SP-259 (F23S 2) The 3D ring's handle lies 28 px from the mouse when let go.
+- SP-260 (F23S 5) Duplicate from the menu: nothing for 1.0 s, once.
+- SP-261 (E11D 6) Reload while a sweep is paused: the part stays where the pause left it and "Back to ..." is gone.
+- SP-262 (E11D 7) A sweep playing, New bench, Undo: the lens comes back part way through its sweep.
+- SP-263 (E11D 2) An example opened and undone: Save has lost its dot, though the bench was never saved.
+- SP-264 (E11D 4) A part dragged out of its sweep steps from the sweep's value (-6.3407417 mm), not to whole steps.
+- SP-265 (E11D 5) A value typed for a swept setting stops the sweep without a word; dragging says so.
+- SP-266 (E11D 1) After a reload the sweep's row says "x mm" for "X mm".
+- SP-267 (E11D 8) Closing a bench tab asks in the browser's own box, says "elements", and does not say that Undo brings it back. The page was held 5.3 s about then.
+- SP-268 (F24S 2, 4) The Scripts window grows as lines come, so Stop moves; the last lines are out of sight.
+- SP-269 (F24S 3) The Scripts window closed and opened again has lost the last run's output.
+- SP-270 (F24S 5) A script ended with its changes not applied: the bench's message does not say so.
+- SP-271 (F24S 1) No Python example moves a part with J.set.
+- SP-272 (A22S 2) The tour says the panel shows the spot and its profile; the Readout is out of sight below and there is no profile in Gaussian beams.
+- SP-273 (A22S 5) A screen that gets 0% of the light still shows a full bell curve and a spot size.
+- Seen again: the overview map over parts (SP-42: H22E, E11D); an example closing the open tabs with a passing message (A22S 4); 3D's first opening 4.2 s with its note (F23S). F26S 1: no word left that a video was saved.

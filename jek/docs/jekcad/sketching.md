@@ -109,13 +109,13 @@ For everything else press **D**, then click:
 
 The origin counts as a point. So do the corners of the model, and its straight and round edges count as lines and circles, so a hole can be dimensioned 10 mm from the edge of the part it is cut in.
 
-Type the value in the box that appears and press Enter. Esc takes back a dimension you have just made. Double-click a dimension to change it, whatever tool you have. A line's length stands where your second click was. Any other new dimension stands beside its shape, further out if another value is there already. With the select tool, drag a dimension's value to move it. Where you put it is saved with the sketch.
+Type the value in the box that appears and press Enter. Before you type, a click elsewhere places the value there and the box waits. Esc takes back a dimension you have just made, and so does choosing another tool with nothing typed. Double-click a dimension to change it, whatever tool you have. A line's length stands where your second click was. Any other new dimension stands beside its shape, further out if another value is there already. With the select tool, drag a dimension's value to move it. Where you put it is saved with the sketch.
 
 A dimension that the others already fix is kept, and JEKcad tells you that it adds nothing. While it is there the others cannot be changed to anything else, so delete it to free them. If its value disagrees with the others it is refused, and the message gives the size they fix.
 
 A new value moves the shape the dimension measures and leaves the rest of the sketch where it is, as far as its constraints allow. Between two shapes it moves the one held by less; if they are held alike, the one clicked second.
 
-A value can be a number (millimetres, or degrees for an angle), a number with a unit (`0.5 in`, `2 cm`, `30 deg`, `1 rad`), an expression (`25.4 / 2 + 1`, `sqrt(2) * 10`), or use the **Variables** table (`#width * 5 / 8`). When the value names a variable, the dimension shows both the value and what you typed.
+A value can be a number (millimetres, or degrees for an angle), a number with a unit (`0.5 in`, `2 cm`, `30 deg`, `1 rad`), an expression (`25.4 / 2 + 1`, `sqrt(2) * 10`), or use the **Variables** table (`#width * 5 / 8`). Write decimals with a point: 12.5, not 12,5. When the value names a variable, the dimension shows both the value and what you typed.
 
 ## Fully defined
 
@@ -142,7 +142,7 @@ Select a free point or shape and drag it: the sketch is solved as it moves, keep
 | | Pierce | Click an edge of the model that goes through the sketch's plane: a point comes in where it does, and follows the edge when the model changes. |
 | | Insert DXF | A DXF file's lines, circles, arcs, ellipses, splines, polylines and text come in where the file puts them, selected, ready to drag or Transform. Blocks are put in where the drawing places them, and a hatch comes in as its outlines. A drawing in inches, feet, centimetres or metres is turned into millimetres. Dimensions and pictures in the file are not read. |
 | | Insert a picture | A PNG, JPEG, WebP or GIF under 2 MB is drawn on the sketch's plane to trace over. Set its width and angle in its panel (double-click it to open the panel again; the panel closes with the sketch) and drag it by its corner point. It comes in 100 mm wide, and the view moves back if that does not fit. It makes no regions and is saved in the file. |
-| U | Use | Click edges of the model to project them into the sketch, fixed where they are. A straight or round edge follows the model when it changes. |
+| U | Use | Click edges of the model to project them into the sketch, fixed where they are. A straight or round edge follows the model when it changes. A round edge seen from its side comes in as one line, and one seen at a slant as an ellipse. A shape brought in from the model is marked ▣. |
 
 Ctrl+C and Ctrl+V copy and paste shapes, with the constraints between them. Ctrl+Z and Ctrl+Shift+Z undo and redo inside the sketch, as do the arrows at the top and the **Edit** menu. **Edit › Delete** removes what is selected, as the Delete key does.
 

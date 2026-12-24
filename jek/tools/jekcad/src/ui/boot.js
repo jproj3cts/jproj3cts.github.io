@@ -12,6 +12,8 @@ import {
   setSheet, setTol, wireDrawing
 } from './drawing.js';
 import { STD_PLANES, normDoc } from '../core/doc.js';
+import { definedEnts } from '../core/sketch.js';
+import { regionsOf } from '../core/sketch-tools.js';
 import {
   app, cadIcons, cadTheme, changed, checkpoint, closeMenus, emit, fileText, on, redo, regenDone, regenNow,
   regenPending, setCadTheme, setFile, themeNow, toast, undo, wireBusy, wireMenus
@@ -160,5 +162,6 @@ window.JEKcad = {
   share: cadShare, shareHash: cadShareHash, readShare: cadReadShare, openShare: cadOpenShare,
   dr: DR, addOverall, deleteDim, drwPdf, drwDxf, fitSheet, removeView, setDrwTool, exportPdf, exportDxf, addSheet, setSheet, deleteSheet, setTol, editNote, exportBom,
   as: AS, addTab, switchTab, renameTab, deleteTab, addInstance, addSubAssembly, poseInstance, mateOpen, matePick, mateApply, mateAxis, mateEdit, checkClash, triadPoints,
+  regionsRan: () => regionsOf.ran || 0, definedRan: () => definedEnts.ran || 0,
   flyStart, flyStop, flyTurn, cubePart, turnStep, deletePart, modelGeom, modelDimEdit, sketchRight, toggleFeatureShown, setDimsShown,
 };

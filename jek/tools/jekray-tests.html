@@ -22091,10 +22091,13 @@ const TESTS = [
       // the page's clock run fast enough for a trace to take 90 ms by it (one quicker than 30 ms is the page's to make)
       const P = W.performance, real = P.now.bind(P); let ms = Infinity;
       for (let i = 0; i < 4; i++) { J.set('First 4', { x: -100 - 0.1 * i }); await J.settled(30000); ms = Math.min(ms, J.traceInfo().light); }
-      const k = 90 / ms, t0 = real(); P.now = () => t0 + k * (real() - t0);
+      let k = 90 / ms, t0 = real(), c0 = t0; P.now = () => c0 + k * (real() - t0);
+      const pace = to => { const r = real(), c = P.now(); t0 = r; c0 = c; k = to; };
       const cp = W.HTMLCanvasElement.prototype, c2 = W.CanvasRenderingContext2D.prototype, url = cp.toDataURL, clear = c2.clearRect; let drawn = 0, symbols = 0;
       try {
         J.set('First 4', { x: -100 }); await wait(200); J.select('First 4'); await J.settled(60000); await wait(1500);
+        // (a machine busier or quieter than when it was timed: timed again, so the drag begins on a trace of about 90 ms)
+        for (let i = 0; i < 6 && !(J.traceInfo().light > 60 && J.traceInfo().light < 120); i++) { pace(k * 90 / J.traceInfo().light); J.set('First 4', { x: i % 2 ? -100 : -100.1 }); await J.settled(60000); await wait(300); }
         const light = J.traceInfo().light, cv = D.getElementById('bench'), b = cv.getBoundingClientRect(), [x, y] = J.elScreen('First 4').map((v, i) => v + (i ? b.top : b.left));
         const ev = (type, dx, dy, buttons = 1) => cv.dispatchEvent(new W.PointerEvent(type, { pointerId: 9, pointerType: 'mouse', button: 0, buttons, bubbles: true, cancelable: true, clientX: x + dx, clientY: y + dy }));
         ev('pointerdown', 0, 0); await wait(100);

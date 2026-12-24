@@ -4488,6 +4488,30 @@ const TESTS = [
     },
   },
   {
+    name: 'New while a sweep plays, undone, brings the bench back with the part where it was before the sweep, on the tab it had',
+    why: 'the sweep was stopped before the step was kept, so Undo brought the lens back part way through its sweep (SP-262)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), d = rigDoc(), bad = [], lens = () => J.serialize().elements.find(e => e.type === 'lens');
+      const doc = light => bench('swnew', [src({ name: 'HeNe', width: 10, rays: 15, gauss: true, bench: 'b2' }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.5, phase: 0, wave: 'sine', steps: 6 } }, x: 20, bench: 'b2' }), screen({ name: 'Screen', x: 80, bench: 'b2' })],
+        { light, benches: [{ id: 'b1', name: 'One' }, { id: 'b2', name: 'Two' }], tab: 'b2' });
+      const fresh = () => { d.getElementById('btnNew').click(); d.getElementById('newConfirm').click(); };
+      for (const [k, light] of [['rays', LM.rays], ['rendering', LM.field]]) {
+        J.load(doc(light)); await wait(40);
+        J.select('Screen'); [...d.querySelectorAll('#panel button')].find(b => b.textContent === 'Duplicate').click();     // (work not saved)
+        J.sweepPlay('Lens', 'x'); for (let i = 0; i < 300 && !J.layers().rendering && Math.abs(J.getParam('Lens', 'x') - 20) < 1; i++) await wait(10);
+        const back = what => { const s = J.serialize(), l = lens(), b = J.savedNow().autosave; if (!l || l.x !== 20 || !l.sweeps.x || s.elements.length !== 4 || b.tab !== 'b2' || b.benches.length !== 2 || b.name !== 'swnew' || J.layers().playing || J.layers().rendering) bad.push(k + ' ' + what + ' ' + JSON.stringify([l && l.x, s.elements.length, b.tab, b.name, J.layers().playing])); };
+        const empty = what => { if (J.serialize().elements.length || J.layers().playing || J.savedNow().autosave.benches.length !== 1) bad.push(k + ' ' + what); };
+        fresh(); empty('new'); J.undo(); back('undone'); J.redo(); empty('redone'); J.undo(); back('undone again');
+        // one Undo more is the copy's: New was one step, not one and the sweep's pause
+        J.undo(); if (J.serialize().elements.length !== 3) bad.push(k + ' the step before');
+        J.sweepPlay('Lens', 'x'); await wait(300); if (!J.layers().playing && !J.layers().rendering) bad.push(k + ' plays no more'); J.sweepPause();
+      }
+      if (bad.length) console.log('sweep new', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'Undo and Redo of a change made while sweeps play leave them playing from where they are, in rays, beams and the field, rendered or rendering; a sweep added or removed is undone too',
     why: 'the sweeps stopped at Undo, with no word, and Redo did not start them again',
     want: 1, tol: 0, unit: ' (1 = as described)',

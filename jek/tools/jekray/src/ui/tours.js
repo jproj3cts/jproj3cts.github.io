@@ -8,7 +8,7 @@ import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, traceScene, zOf } from '../engines/trace.js';
 import { H, W, requestRender, resize, selection, stage, sx, sy } from './render.js';
 import { drag, snapVal } from './pointer.js';
-import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, syncPhases } from './sweeps.js';
+import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, stopAll, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy,
@@ -381,8 +381,9 @@ export function startNewBench() { if (project.elements.length) keepSnapshot('Bef
 const readSaid = S => S.read ? ' R' + S.read.slice(1) : '';
 export function newProject() {
   const text = cloud ? JSON.stringify(benchToSave()) : '', name = project.name;     // (the bench that leaves, for its own cloud copy)
-  pauseAll();
+  // (the step kept before the sweeps stop: a setting a sweep is moving is kept as it was before it, as opening a bench has it)
   checkpoint(false, true);
+  stopAll();
   studiesNew();
   project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
   newBenchSettings(project);

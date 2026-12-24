@@ -14,9 +14,9 @@ import { updateReadouts } from './readouts.js';
 import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, renderPanel, renderPanelsRound, selectField, setFid, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { axisFont, drawAxes, magma, plotArea, plotCsv, plotFrame, plotZoom, updateSyncButtons, zoomControls, zoomRange } from './plots.js';
-import { popRadii, popStats, qdht } from '../engines/field.js';
+import { fieldNear, popRadii, popStats, qdht } from '../engines/field.js';
 import { cavCold, cavHolds, cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
-import { interp2, popStats2 } from '../engines/field2d.js';
+import { popStats2 } from '../engines/field2d.js';
 import { popRunGen } from '../engines/beam-tree.js';
 import { changed, partsListMenu } from './actions.js';
 import { checkpoint, selectEl } from './tabs.js';
@@ -204,7 +204,7 @@ function drawModeThumb(cv, F) {
   let I = null, half = 1;
   if (F.ax) {
     const st = popStats2(F); half = 2.5 * Math.max(st.wx, st.wy) || F.N / 2 * F.ax.d;
-    I = (x, y) => { const a = interp2(F, x, y); let v = a[0] * a[0] + a[1] * a[1]; if (F.re2) { const b = interp2(F, x, y, F.re2, F.im2); v += b[0] * b[0] + b[1] * b[1]; } return v; };
+    I = (x, y) => { const a = fieldNear(F, x, y); let v = a[0] * a[0] + a[1] * a[1]; if (F.re2) { const b = fieldNear(F, x, y, F.re2, F.im2); v += b[0] * b[0] + b[1] * b[1]; } return v; };
   } else {
     const r = popRadii(qdht(F.re.length), F.R), st = popStats(F); half = 2.5 * st.w || F.R;
     I = (x, y) => { const q = Math.hypot(x, y); if (q >= r[r.length - 1]) return 0; let lo = 0, hi = r.length - 1; if (q <= r[0]) return F.re[0] ** 2 + F.im[0] ** 2; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r[m] <= q) lo = m; else hi = m; } const t = (q - r[lo]) / (r[hi] - r[lo]), re = F.re[lo] + (F.re[hi] - F.re[lo]) * t, im = F.im[lo] + (F.im[hi] - F.im[lo]) * t; return re * re + im * im; };

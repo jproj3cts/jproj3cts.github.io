@@ -1,8 +1,8 @@
-import { popFieldSeries, popInside, popRadii, popStats, qdht } from './field.js';
+import { fieldNear, popFieldSeries, popInside, popRadii, popStats, qdht } from './field.js';
 import { accN } from '../state/accuracy.js';
 import { polCoeff, polMatrix } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
-import { cdft, interp2, popStats2 } from './field2d.js';
+import { cdft, popStats2 } from './field2d.js';
 import { popJ, segW } from './beam-tree.js';
 
 /* ---------- Vector focusing at a steep focus ----------
@@ -87,8 +87,8 @@ export function vfPupil(sg, R, opts) {
       // the incoming transverse field here, [s, p] in the parity basis, and its whole phase
       let s, p;
       if (twoIn) {
-        s = interp2(Fin, x, y);
-        if (Fin.re2) p = interp2(Fin, x, y, Fin.re2, Fin.im2);
+        s = fieldNear(Fin, x, y);
+        if (Fin.re2) p = fieldNear(Fin, x, y, Fin.re2, Fin.im2);
         else { const a = s; s = [a[0] * J[0] - a[1] * J[1], a[0] * J[1] + a[1] * J[0]]; p = [a[0] * J[2] - a[1] * J[3], a[0] * J[3] + a[1] * J[2]]; }
       } else {
         const q = Math.hypot(x, y);
@@ -142,8 +142,8 @@ export function vfPupil(sg, R, opts) {
     const at = (x, y, onGrid) => {
       let s, p;
       if (two) {
-        const a = interp2(F, x, y);
-        if (F.re2) { s = a; const b = interp2(F, x, y, F.re2, F.im2); p = [g * b[0], g * b[1]]; }
+        const a = fieldNear(F, x, y);
+        if (F.re2) { s = a; const b = fieldNear(F, x, y, F.re2, F.im2); p = [g * b[0], g * b[1]]; }
         else { s = [a[0] * J[0] - a[1] * J[1], a[0] * J[1] + a[1] * J[0]]; p = [a[0] * J[2] - a[1] * J[3], a[0] * J[3] + a[1] * J[2]]; }
       } else {
         const q = Math.hypot(x, y);

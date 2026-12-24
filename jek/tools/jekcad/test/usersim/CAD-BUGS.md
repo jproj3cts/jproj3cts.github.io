@@ -713,3 +713,29 @@ Merged as 06b3f76 (sketching), 2331463 (holes and parts), dbbf6e5 (drawings and 
 **Known and left:** one Hole drills from one face; a hole's place snapped to an edge is not tied to it; Loft does not ask about nested
 outlines; deleting a sketch's fillet leaves its lines cut short (Undo restores them); 240 circles nested in one another freeze the
 page about 1 s; a plate of 400 holes takes over 2 s.
+
+## Visits after the decisions, 24 Dec 2026, at 1ae348c (0.13.0)
+First eight: C5S J5N@1024x612 A1N D4N G7S E4S B3E I5E. Seven built what was asked and A1N, signed out, looked round the example;
+every volume read agrees with the sums. No page errors and nothing stood still for over 0.72 s.
+
+| | Reported | By | State |
+|---|---|---|---|
+| CB-204 | Undo from a Part Studio takes back things on a drawing with no word (four presses that look dead, then the drawing's tab is gone); from the drawing every step gets the same words; the button's tip and the Edit menu do not name the step | E4S G7S | reported |
+| CB-205 | A sketch made longer (50 to 70 mm) and finished: the part runs off the bottom of the view | E4S | reported |
+| CB-206 | Right after a constraint is added the next click begins a new selection, while the hint says clicks add and let go | B3E | reported |
+| CB-207 | Curvature between a spline and an arc throws the spline's middle points far off and leaves a small loop, unsaid; Tangent makes a loose circle much larger where it could have slid | B3E | reported |
+| CB-208 | "Cannot hold with the others (over-constrained)" does not say or show which others | B3E | reported |
+| CB-209 | Dragging the shared centre of two concentric circles to an empty place says "Joined to that point" and adds a coincident | B3E | reported |
+| CB-210 | A hole's "Set its exact place…": the banner leaves out the click that places the size | C5S | reported |
+| CB-211 | A counterbored hole has no words beside it in the list, where tapped and clearance holes have | C5S | reported |
+| CB-212 | A hole snapped to "The middle of the face" does not stay in the middle when the plate grows, unsaid | G7S | reported |
+| CB-213 | Undoing with a part picked changes its highlight from filled to edges only | G7S | reported |
+| CB-214 | Signed out: a material can be chosen from the list before the account is asked for, with no mark; a tool's tip says what it needs before what it does; nothing says how to let go of picked edges | A1N | reported |
+| CB-215 | A drawing zoomed out keeps its words at one size, so they pile up in the title block | J5N | reported |
+| CB-216 | Hidden lines shown: dashes are drawn over solid outlines | J5N | reported |
+| CB-217 | Hole: picking the face adds a button that pushes the lists down under the pointer (and End out of sight at 1024 x 612) | I5E J5N | reported |
+| CB-218 | Extrude on a square with a circle and a slit that cross chooses all five regions, holes filled in | I5E | reported |
+| CB-219 | Slider: the box speaks of "the axis" before anything says which way the part will slide | D4N | reported |
+
+Seen again and left on purpose: the view's free turning (I5E J5N), making a part needs an account (A1N).
+

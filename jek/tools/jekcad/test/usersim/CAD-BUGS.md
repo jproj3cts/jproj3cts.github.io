@@ -463,3 +463,74 @@ CB-123 (H1S H5N), CB-124 (H1S), CB-125 (G6D), CB-126 (H1S), CB-129 (H5N), CB-131
 | CB-174 | A fillet opened does not light its edge if it is at the back | J2S |
 | CB-175 | Chamfer asked at 2 is dimensioned 2.828 | H6D |
 | CB-176 | Account window: a hint cut off, initials off centre, team and plan words speak of JEKray (shared: for the owner) | H3S H5N |
+
+## Verdicts on batch 3, by a different agent (first half: sketches, panels, engine)
+
+```
+JEKcad QA, batch 3a: what I saw myself. Playwright, 1366x768 unless said, real mouse and keys, frozen copy /tmp/site.
+All 24 were looked at, and CB-136 as an extra. Nothing in the repo was changed. Paths are under jek/tools/jekcad/src.
+Block = a rectangle sketch on Top, extruded. [MARK: ...] = waits for the owner. Fixes are suggestions; only those that say "tried" were tried (in a copy, in Node).
+
+COUNT: 23 reproduced; 1 partly (CB-163); 0 not reproduced; 0 dismissed. Extra: CB-136 reproduced.
+
+== BOLD ==
+CB-134 REPRODUCED. Block 60x40x6, sketch on its top, two points at x 44 one above the other (the second is held Vertical to the first by itself), dimension the first to the right edge (reads 16), type 15: the point goes to [45, 1532]. Points not aligned: correct.
+  Cause: core/sketch.js:448 solveNear. Its first pass holds every other point but not the dimensioned one. Point 2 held at x 44 and tied by Vertical fights the 15, and the first point's free height is tied to nothing but rounding noise, so the solver runs along it by metres. solveSketch alone gives the right answer. addCons checks for such jumps (solveHarm); dimensions do not.
+  Fix (tried, 3 cases right): hold the dimensioned shape's own points too, weakly (weight about 0.003); and refuse a result that jumps, as addCons does.
+  Also: a dimension typed on the model (ui/sketcher.js:1341 modelDimEdit) uses the same solveNear, so by reading it can throw a hole in a finished part. Not tried by hand.
+CB-135 REPRODUCED, and it takes an Undo. Same block: dimension a point 15 to the right edge, Ctrl+Z, dimension it again, finish, change 60 to 75. The sketch's copy of the edge stays at 60, the point at 45 (30 from the end); all green, "fully defined". Without the Undo the point goes to 60, correct.
+  The reference: the copy of the edge (ref: true), which is named by its two faces in `src`. ui/sketcher.js:1026 dimClick brings it in (refEnt, 282) BEFORE makeDim's keep() (1071), and `src` comes later from the kernel (291). So the undo state holds the edge without `src`; after Undo refEnt finds that same edge and uses it without asking again. engines/kernel.js:585 followRefs skips it, silently.
+  A saved file IS affected: the edge is saved without `src` and never follows again (same after a reload).
+  Fix: keep() before refEnt; refEnt asks again when the edge it finds has no `src`; a warning on the sketch when an edge is lost. [MARK: mending such edges in files already saved would change saved parts]
+CB-137 REPRODUCED. Double-click OK on Extrude: "Editing Extrude 1 (it made this face)" opens. Same on Fillet. Double-click "Sketch on this face": a stray point off the part. Double-click with Point: two points in one spot; Hole then says "2 of the 4 holes remove next to nothing... Put the sketch on the face to drill", a wrong reason.
+  Cause: the panel goes on the first click and the second lands on the view: ui/pointer.js pointerdown and dblclick have no guard; ui/dialog.js:463. Wording: engines/kernel.js:1023.
+  Fix: ignore a press or double-click on the view when the press before it (about 400 ms) was on a panel or bar; Point on an existing point adds nothing; name coincident points in the warning.
+CB-139 REPRODUCED. Block 40x20x10, hole of 60 or 1e9: "Ready", OK, no parts, no warning. Draft 1e9 and depth 1e9: "Makes 1 part" (draft 100: refused).
+  Cause: engines/kernel.js:857: when a part vanishes (parts.length < before) the warning is deliberately ''. No limit on the draft.
+  Fix: there, "this leaves nothing of Part 1"; refuse a draft of 90 or more.
+CB-162 REPRODUCED. J4E's sketch rebuilt from the report (not its file), dragging the hole's centre, 30 moves, each measured twice, ms a move (worst):
+    33 shapes 26, 25 (42) | 53: 69, 68 (110) | 77: 79, 72 (128) | 95: 151, 149 (235)
+  Where it goes (of total, run 1 / run 2): regions for the shading, 53: 1381 of 1592 / 1376 of 1571; 95: 3201 of 3910 / 3285 of 3920. Solver, 95: 822 / 753. So it is NOT mainly the solver.
+  Cause: ui/sketcher.js:1487 drawSketch works out regionsOf(f.ents) at every redraw, uncached (regionsCached is at 1131); core/sketch.js:590 tests every piece with every other. Splines and ellipses are cut fine, so are far worse: 24 shapes, 8 of them splines and 8 ellipses: 0.6 to 0.7 s just to move the mouse, 1.0 to 1.4 s a click.
+  Circular pattern (that sketch, 2 shapes x 6): page stands still 2.9 + 0.8 s, then 2.3 + 1.1 s, no sign. The pattern itself is 0.2 ms; the rest is the shading.
+  "Too many shapes": core/sketch.js definedKnown, 240 numbers (a line is 4), passed at 77 shapes. Worked out by separate groups (shapes joined by constraints): 1.9 ms at 77 and 95; at 33 and 53, where the whole can be done, the same answer.
+  Fix: cache the regions for a redraw that changes nothing; leave the shading out, or as it was, while dragging; definedEnts group by group, the limit on each group.
+CB-119 REPRODUCED. Test's 60 rectangles (240 shapes): longest freeze 1262, then 1223 ms; 807 and 784 ms a move. 120 shapes: 210, 212 ms; 138 and 133 a move.
+  Where: solver, 23.2 of 23.4 s and 22.7 of 22.9 s (solveCore's own loops 20.8, 20.4 s; shading under 0.2 s). core/sketch.js:413 forms the full matrix over all 960 numbers although one rectangle moves.
+  Fix (tried in Node): solve only the group tied to what is dragged: 1240 and 1263 ms become 0.7 and 0.8 ms, positions equal to 2e-15. No help where all 240 shapes are tied together: that needs a sparse matrix.
+
+== PANELS ==
+CB-138 REPRODUCED. OK on an unchanged feature: 1 step (Cancel: none). Finish on an unchanged sketch: 1. Rename with Enter: 2 steps; by clicking away: 1. That is the empty step "between a depth and a rename".
+  Cause: ui/dialog.js:463 okDialog and ui/sketcher.js:83 finishSketch always checkpoint(). Rename: ui/panel.js:60: checkpoint() redraws the list, which removes the box, whose blur runs done() again before the name is set.
+  Fix: no step if nothing differs; a done-once flag, as renamePart has.
+CB-140 REPRODUCED. Depth 0, OK: panel closes, red Extrude 1, no part. Linear pattern, OK with nothing chosen: a failed feature. Cause: dialog.js:463 stops only "it makes nothing". Fix: keep a new feature's panel open while its status is an error.
+CB-142 REPRODUCED. Dimension box: 1/0, Enter: red toast; 40, Enter: taken, the red toast still there 3.8 s later. Same with the size box. "12,5": "“,” is out of place". A side of 1e9 is taken without a word.
+  Cause: ui/sketcher.js:1095 and 784 never take the toast down (bad ones stay 6 s, ui/app.js:169). Fix: toastOff on success; "use a point: 12.5".
+  Also: "12,500" is read as 12500 in silence (core/units.js evalExpr), which a user who writes a decimal comma will not expect.
+CB-143 REPRODUCED. Hole, clear its sketch: the box is empty and not active; clicking the sketch in the list or its point in the view does nothing. With the box active the view works, the list still does not (nor for Extrude). A reopened pattern's box is inactive too. No message in any of these.
+  Cause: ui/dialog.js:394 (clear does not activate), 124 (editFeature activates only regions), ui/panel.js:149 (the list passes on only features and planes). Fix: activate in both; pass sketches too.
+CB-144 REPRODUCED. Two point sketches, Hole on the second, then Hole again: it opens on the same, already drilled sketch, Simple 5 mm, and says "the part is not there. Put the sketch on the face to drill".
+  Cause: ui/dialog.js:149 prefill does not leave out sketches already used (regions do); kernel.js:1023 wording. Fix: take the last unused one; say "already drilled by Hole 1". [MARK: default controls, for remembering type and size]
+CB-145 REPRODUCED. Block, Hole: status only "no sketch chosen", nothing says how to get one; OK leaves a failed Hole 1. (Clicking a face does give a message with a "Sketch on this face" link, dialog.js:358.) Fix: say in the status "click a face to put a sketch with points on it". [MARK: layout, if a button is added]
+CB-147 REPRODUCED. Suppress the sketch: "its sketch is not there (it failed, or is after the rollback bar)". Cause: engines/kernel.js:424 (planes: 250). Fix: name it and say suppressed. Fillet 1e9: "cannot be rounded at 1000000000 mm or any size down to 7810000 mm. Choose other edges" while 1600 gets "up to about 25.3 mm". Cause: kernel.js:1101 edgeOpFit halves only 7 times. Fix: start from the part's size.
+
+== SKETCH ==
+CB-141 REPRODUCED. A line, Offset 0: a second line on top of it, "Offset by 0 mm". Cause: ui/sketcher.js:390 setTool, core/sketch-tools.js:412. Fix: refuse 0.
+CB-146 REPRODUCED. Point at (20, 12), Dimension, point, origin: the box opens at once with 23.3238; the click meant to place it accepts that. No way to a level or upright one except when the two are within 4 px of level. Cause: ui/sketcher.js:1026, 1071; the press commits (1095). Fix: let the mouse place it first, its side choosing level, upright or slant; until then at least do not accept on a click. [MARK: default behaviour of the tool]
+CB-159 REPRODUCED, all three. (a) Open the arrows of rectangle, circle and arc in turn, click the view: all three stay black (aria-expanded still true); Esc too. Cause: ui/sketcher.js:1756 hides the other menus without resetting their arrows, and ui/app.js:207 closes by aria-controls, which the arrows lack. Fix: aria-controls on the arrow, and closeMenus there. (b) After two clicks the centre line starts a next one, while the hint says "Click the two ends". It is the Line tool's chain. Fix: end it after two. [MARK: tool behaviour] (c) 3-point circle: after the second click the first point is no longer drawn; the 3-point arc I did not judge. Cause: ui/sketcher.js:522 and drawSketch mark only the last. Fix: draw every clicked point.
+CB-160 REPRODUCED. Line with a tangent arc at its end, split the line: "tangent" still names the half away from the arc. The half that touches is held only through "parallel"; delete the first half and the arc's tangent is gone. Cause: core/sketch-tools.js:590 splitEnt. Fix: move it to the half that has the joined end. [MARK: automatic constraints]
+CB-161 REPRODUCED. Cylinder of 40, sketch on Front, Use on its top edge: "Used 16 edges", 16 lines on one straight line, overlapping (the edge goes there and back). Cause: engines/kernel.js:1866 edgeShapes, 16 steps for any circle not square to the plane. Fix: a circle seen edge on gives one line; one at a slant an ellipse. [For new uses only; edges brought in already stay]
+CB-163 PARTLY. Three nested rectangles, Extrude: the middle ring is left out and it "Makes 2 parts", as said. But mine says "2 regions", not 3; clicking the ring gives 3 regions and 1 part. By design: even-odd, as a plate with a hole and a boss in it. Cause: core/sketch-tools.js:210. Fix: status "1 region left out: click it to add it". [MARK: default regions, if the rule itself is changed]
+CB-164 REPRODUCED. A line ended on the block's corner shows the same anchor as Fix. Cause: ui/sketcher.js:1514: the fix on the brought-in corner is drawn like any other. Hovering it gives no tip. Fix: none, or another mark, on `ref` shapes.
+CB-168 REPRODUCED. Rectangle, type 4: the box has "Width" only as placeholder and tooltip, hidden by the digit that opened it. Cause: ui/sketcher.js:784 typeSize. Fix: a visible label. (Three users.)
+CB-169 REPRODUCED, but not at 1366 and up. At 1280 wide: Select has two rows (74 px), Line, Dimension, Trim one (41): the drawing moves 16 px on the page. Cause: ui/sketcher.js:1735 sketchBar, the Offset, sides and radius boxes. Fix: keep the row's height. [MARK: layout]
+CB-171 REPRODUCED. Return takes the last size, a second Return finishes the sketch; no message. Double-click on Finish selects the word "Variables" beneath; on Top, "Front". Cause: ui/sketcher.js:895; no user-select in jekcad/style.css. Fix: toast "Sketch 1 finished"; user-select: none on the bars and lists.
+CB-175 REPRODUCED. Chamfer 2 on a 40x30 corner: the cut is right (2 along each line), the dimension shown is the slant, 2.828427. Cause: core/sketch-tools.js:571. Fix: dimension the cut along a line instead. [MARK: automatic dimension]
+
+== EXTRA ==
+CB-136 REPRODUCED (Node, not in the page): two files with depth 25 and 8 compare as 0 differences. jek/tools/shared/io/merge.js knows only JEKray's lists.
+  Worse: merging a fork of a .jekcad or .jekion gives 0 conflicts and the target unchanged, and by reading, jeksuite/src/ui/home.js:214-270 then says "Merged": the fork's changes are lost without a word. Fix in shared/. [MARK: jek/tools/shared]
+
+NOT DONE: no fix tried in the page; H6D's and J4E's own files are not in their visits, so those sketches are rebuilt; the profiler was on during the timings; the other agent may have been running too.
+Scripts and screenshots: /tmp/claude-0/s/936684491393/scratchpad/repro3a (shots/).
+```

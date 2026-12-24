@@ -26,7 +26,7 @@ import { PART_UI } from './parts/registry.js';
 import { renderPanel, syncPanel } from './panel.js';
 import {
   fitView, changed, duplicateSel, hideCtxMenu, measureDown, measureDraft, measureMode, measureMove, measureUp,
-  moveEls, panView, removeEl, removeEls, rotateEls, setMeasure, setMeasureDraft, toast, typingIn, zoomToSelection
+  moveEls, panView, removeEl, removeEls, rotateEls, setMeasure, setMeasureDraft, toast, typingIn, wheelZoom, zoomToSelection
 } from './actions.js';
 import { saveBench } from '../io/cloud.js';
 import { checkpoint, redo, undo } from './tabs.js';
@@ -534,14 +534,7 @@ export function wirePointer() {
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
     const rect = canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left, py = e.clientY - rect.top;
-    const bx = wx(px), by = wy(py);
-    const s = Math.min(ZOOM_MAX, Math.max(0.05, V().scale * Math.exp(-e.deltaY * 0.0015)));
-    V().scale = s;
-    V().cx = bx - (px - W / 2) / s;
-    V().cy = by + (py - H / 2) / s;
-    scheduleSave();
-    requestRender();
+    wheelZoom(e.deltaY, e.clientX - rect.left, e.clientY - rect.top);
   }, { passive: false });
 
   const panKeys = new Set();

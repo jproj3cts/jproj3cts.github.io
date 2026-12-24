@@ -19587,6 +19587,21 @@ const TESTS = [
     },
   },
   {
+    name: 'The wheel over the overview map zooms the bench about the middle of the view',
+    why: 'the map comes up under the pointer as the bench is zoomed in, and the wheel did nothing from then on: the scale after a turn of 100 over it is e^0.15 of what it was, the middle where it was (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), mc = D.getElementById('minimap');
+      J.load({ format: 'jekray', version: 1, view: { cx: 7, cy: 3, scale: 6 }, elements: [{ type: 'screen', id: 'A', name: 'A', x: 0, y: 0, angle: 0 }, { type: 'screen', id: 'B', name: 'B', x: 900, y: 0, angle: 180 }] });
+      for (let i = 0; i < 4; i++) await new Promise(r => W.requestAnimationFrame(r));
+      if (mc.hidden) throw new Error('no map');
+      const r = mc.getBoundingClientRect(), e = new W.WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + 20 });
+      mc.dispatchEvent(e); const v = J.serialize().view;
+      if (!(Math.abs(v.scale / 6 / Math.exp(0.15) - 1) < 1e-3 && Math.abs(v.cx - 7) < 1e-6 && Math.abs(v.cy - 3) < 1e-6 && e.defaultPrevented)) throw new Error(JSON.stringify(v));
+      return 1;
+    },
+  },
+  {
     name: 'The minimap draws each beam in its own colour',
     why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
     want: 1, tol: 0, unit: '',

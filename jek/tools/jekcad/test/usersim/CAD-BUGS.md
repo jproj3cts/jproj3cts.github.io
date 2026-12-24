@@ -382,3 +382,9 @@ a hole, sweeps, lofts and drafts, a 118° countersink), which are refused as bef
 **CB-117** (found by a fixer, open): a drawing's Ø or R on a Hole feature is held to the hole by its place in the list, so moving one hole past
 another, or deleting one, moves it to a different hole, unsaid. New ones could be held by the hole's sketch point, as centres are now;
 saved ones cannot be told apart. CB-118: a countersink's sloping line cannot be chosen for an angle.
+
+## Speed, 24 Dec 2026, at 0b18e20 (`node speed.mjs`; another job was at work on the machine, so to be measured again when it is quiet)
+Opening 0.6 s (local copy). Dragging: 17 ms a frame up to 240 shapes, the longest freeze 77 ms at 60 shapes, 185 ms at 120.
+One size changed: the lens mount plate 0.21 s, a plate with 100 holes 0.53 s, with 400 holes 3.2 s (over 2 s, but it says
+what it is doing and can be stopped).
+**CB-119** (measured, open): dragging one shape in a sketch of 240 freezes the page once for 1.4 s (target 0.5 s).

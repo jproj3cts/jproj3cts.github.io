@@ -25,7 +25,7 @@ changing a part needs an account. Windows: half 1366 × 768, the rest 1920 × 10
 | J. Mistakes, small screens, heavy parts | J1D J2S J3E J4E J5S J6E |
 
 Order: a pilot (A1N C1S D1S J3E/2), A to C, D to F, G to J, repeats. Two visits at a time and nothing heavy beside them;
-checking and fixing between batches.
+checking and fixing between batches. `speed.mjs` measures the targets below (nothing else at work).
 
 ## Speed targets
 | | Target |

@@ -17262,6 +17262,24 @@ const TESTS = [
       } finally { await V.set(false); }
     },
   },
+  {
+    name: 'Fly through the bench is in View \u203a In 3D, and Ctrl+K finds it, from 2D as well',
+    why: 'flying was only a small icon in the bar while in 3D (SP-185): \u201cfly\u201d typed in the command search in 2D finds it, under View \u203a In 3D, and the item opens the 3D view and flies (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }] });
+      try {
+        D.getElementById('btnCmd').click(); const box = D.querySelector('#cmdDialog input'); box.value = 'fly'; box.dispatchEvent(new W.Event('input'));
+        const top = D.querySelector('#cmdList li').textContent; D.getElementById('cmdDialog').close();
+        const it = D.getElementById('btnFly3d'); if (!it || !it.closest('#view3dSub') || V.on()) return 0;
+        it.click(); for (let i = 0; i < 200 && !V.flying(); i++) await wait(50);
+        const ok = /Fly through the bench/.test(top) && /In 3D/.test(top) && V.on() && V.flying();
+        if (!ok) console.log('fly', JSON.stringify([top, V.on(), V.flying()]));
+        return ok ? 1 : 0;
+      } finally { V.fly(false); await V.set(false); }
+    },
+  },
   { group: 'Physical optics propagation', light: 'field' },
   {
     name: 'A narrow slit\u2019s first minimum lands where \u03bbL/a says, at the default sampling',

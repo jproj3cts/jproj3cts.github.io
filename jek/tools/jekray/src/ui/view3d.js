@@ -155,6 +155,8 @@ export const V3D = (() => {
     const tc = byId('btnTrue3d');
     tc.addEventListener('click', () => { checkpoint(); const L = lightOf(); if (L.field3d === 'colour') delete L.field3d; else L.field3d = 'colour'; if (R) R.key = null; changed(false); });
     flyBtn.addEventListener('click', () => flyStart());
+    // (its item in View › In 3D, there in 2D too)
+    byId('btnFly3d').addEventListener('click', async () => { if (!active()) await setOn(true); flyStart(); });
     pngBtn.addEventListener('click', png);
     const bar = [byId('v3dSep'), flyBtn, mouse, byId('btn3dMate'), pngBtn];
     const hint = h('div', { class: 'rt-v3dhint', hidden: true, role: 'status' });

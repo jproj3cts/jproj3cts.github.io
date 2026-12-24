@@ -567,6 +567,25 @@ export function makeKernel(oc) {
   /* a sketch's shapes that came from edges of the model (src: the edge's ref) follow those edges: each is found
      again in the model as it is now and flattened onto the sketch's plane; if any has moved, the sketch is solved
      again, so what was drawn on it or dimensioned from it moves with it. True if the sketch changed. */
+  /* the edges and corners of the model a sketch was measured from that have come loose: brought in (as construction)
+     without the faces' names that say which they are, in a file from before that was put right, and no longer where
+     the model has one. They are left as they are, so what was saved does not change; what to say of them, or '' */
+  function looseRefs(S, f, F) {
+    let left = f.ents.filter(e => e.ref && e.k && !e.src && ['point', 'line', 'circle', 'arc'].includes(e.t));
+    if (!left.length) return '';
+    const at = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-4;
+    for (const b of S.parts) {
+      if (left.some(e => e.t === 'point')) { const qs = vertsOf(b).map(v => toPlane(F, xyz(T(oc.BRep_Tool.Pnt(v))))); left = left.filter(e => e.t !== 'point' || !qs.some(q => at(q, e.c))); }
+      for (const ed of edgesOf(b)) {
+        if (!left.some(e => e.t !== 'point')) break;
+        const sh = edgeShapes(ed, F), g = sh.length === 1 ? sh[0] : null;
+        if (g) left = left.filter(e => !(e.t === 'line' ? g.t === 'line' && ((at(e.a, g.a) && at(e.b, g.b)) || (at(e.a, g.b) && at(e.b, g.a))) : g.t === e.t && at(e.c, g.c) && Math.abs(e.r - g.r) < 1e-4));
+      }
+    }
+    if (!left.length) return '';
+    const ids = new Set(left.map(e => e.id)), from = f.dims.filter(d => d.r.length > 1 && d.r.some(r => ids.has(r.e))).map(d => +d.v.toFixed(3) + (d.t === 'ang' ? '°' : ' mm')).slice(0, 4), one = left.length === 1, what = left.every(e => e.t === 'point') ? 'corner' : 'edge';
+    return (one ? 'an ' + what + ' of the model' : left.length + ' ' + what + 's of the model') .replace('an corner', 'a corner') + ' brought into this sketch' + (from.length ? ' (' + (one ? 'the one ' : 'those ') + from.join(', ') + (from.length > 1 ? ' are' : ' is') + ' measured from)' : ' (dashed)') + (one ? ' no longer follows it. To mend it, open the sketch, delete that ' + what : ' no longer follow it. To mend it, open the sketch, delete those ' + what + 's') + ' and dimension from the model’s ' + what + ' again';
+  }
   /* where an edge goes through a plane: points of the plane (an edge that lies in it, or misses it: none) */
   function pierceOf(edge, F) {
     const c = T(new oc.BRepAdaptor_Curve(edge)), t0 = c.FirstParameter(), t1 = c.LastParameter(), N = 96, out = [];
@@ -625,12 +644,15 @@ export function makeKernel(oc) {
         moved = true; continue;
       }
       let g;
-      try { const hit = findEdge(S, e.src, true), sh = edgeShapes(hit.b.edges[hit.j], F); if (sh.length !== 1 || sh[0].t !== e.t) continue; g = sh[0]; } catch (err) { continue; }
+      try { const hit = findEdge(S, e.src, true), sh = edgeShapes(hit.b.edges[hit.j], F, e.src.round); if (sh.length !== 1 || sh[0].t !== e.t) continue; g = sh[0]; } catch (err) { continue; }
       if (e.t === 'line') {
         // the same way round as it was drawn
         if (Math.hypot(g.a[0] - e.a[0], g.a[1] - e.a[1]) + Math.hypot(g.b[0] - e.b[0], g.b[1] - e.b[1]) > Math.hypot(g.b[0] - e.a[0], g.b[1] - e.a[1]) + Math.hypot(g.a[0] - e.b[0], g.a[1] - e.b[1])) [g.a, g.b] = [g.b, g.a];
         if (!far(g.a, e.a) && !far(g.b, e.b)) continue;
         e.a = g.a; e.b = g.b;
+      } else if (e.t === 'ellipse') {
+        if (!far(g.c, e.c) && ['rx', 'ry', 'rot', 'u0', 'u1'].every(k => g[k] === e[k] || Math.abs(g[k] - e[k]) < 1e-7)) continue;
+        for (const k of ['c', 'rx', 'ry', 'rot', 'u0', 'u1']) if (g[k] !== undefined) e[k] = g[k]; else delete e[k];
       } else {
         if (!far(g.c, e.c) && Math.abs(g.r - e.r) < 1e-7 && (e.t === 'circle' || (Math.abs(g.a0 - e.a0) < 1e-6 && Math.abs(g.a1 - e.a1) < 1e-6))) continue;
         e.c = g.c; e.r = g.r; if (e.t === 'arc') { e.a0 = g.a0; e.a1 = g.a1; }
@@ -680,7 +702,8 @@ export function makeKernel(oc) {
       let extra = []; try { extra = planeEdges(S, frame); } catch (err) { extra = []; }
       S.sketches[f.id] = { frame, ents: f.ents, was: moved ? was : null, extra };
       S.frames[f.id] = frame;
-      return Object.assign({ frame, regions: regionFaces(S.sketches[f.id]).length, extra }, moved ? { ents: f.ents, cons: f.cons, dims: f.dims, was } : {});
+      let loose = ''; try { loose = looseRefs(S, f, frame); } catch (err) { loose = ''; }
+      return Object.assign({ frame, regions: regionFaces(S.sketches[f.id]).length, extra }, loose ? { warn: loose } : {}, moved ? { ents: f.ents, cons: f.cons, dims: f.dims, was } : {});
     },
     plane(S, f, V) {
       const base = planeFrame(S, f.ref), off = fieldValue(f, 'offset', V, 'len') * (f.flip ? -1 : 1);
@@ -1209,10 +1232,10 @@ export function makeKernel(oc) {
     const tools = {}, sketches = {};
     for (const [k, x] of Object.entries(t.S.tools)) tools[k] = { op: x.op, targets: x.targets, tool: bodyOut(x.tool) };
     for (const [k, x] of Object.entries(t.S.sketches)) sketches[k] = { frame: x.frame, ents: x.ents, was: x.was, extra: x.extra };
-    return JSON.parse(JSON.stringify({ v: 1, key: t.key, reps: t.reps, ran: t.ran, S: { parts: t.S.parts.map(bodyOut), frames: t.S.frames, tools, sketches, threads: t.S.threads } }));
+    return JSON.parse(JSON.stringify({ v: 2, key: t.key, reps: t.reps, ran: t.ran, S: { parts: t.S.parts.map(bodyOut), frames: t.S.frames, tools, sketches, threads: t.S.threads } }));
   }
   function restore(snap, cid) {
-    if (!snap || snap.v !== 1 || !snap.S) return false;
+    if (!snap || snap.v !== 2 || !snap.S) return false;
     const tools = {};
     for (const [k, x] of Object.entries(snap.S.tools || {})) tools[k] = { op: x.op, targets: x.targets, tool: bodyIn(x.tool) };
     const S = { parts: snap.S.parts.map(bodyIn), frames: snap.S.frames || {}, tools, sketches: snap.S.sketches || {}, threads: snap.S.threads || {} };
@@ -1862,8 +1885,27 @@ export function makeKernel(oc) {
     } finally { flush(); }
   }
   function refs(picks) { try { return picks.map(p => refOf(last.S, p)); } finally { flush(); } }
-  /* an edge flattened onto a plane, as sketch shapes: a line or a circle where it is, else steps */
-  function edgeShapes(e, F) {
+  /* a circle (or a part of one, from t0 to t1) not square to a plane, flattened onto it: a straight line where it is seen
+     edge on, else an ellipse (or that part of one) */
+  function slantCircle(c, ci, t0, t1, F) {
+    const r = ci.Radius(), cc = toPlane(F, xyz(T(ci.Location()))), ax = xyz(T(T(ci.Axis()).Direction())), w = v3.cross(ax, F.n), k = 1 / Math.hypot(...w), u = [v3.dot(w, F.x) * k, v3.dot(w, F.y) * k];
+    const tilt = Math.abs(v3.dot(ax, F.n)), full = Math.abs(t1 - t0 - 2 * Math.PI) < 1e-6, at = t => { const q = toPlane(F, xyz(T(c.Value(t)))), d = [q[0] - cc[0], q[1] - cc[1]]; return [d[0] * u[0] + d[1] * u[1], d[1] * u[0] - d[0] * u[1]]; };
+    if (tilt < 1e-6) {
+      // (its ends, or how far round it reaches between them, whichever is further out each way)
+      const xs = [at(t0)[0], at(t1)[0]], top = Math.atan2(at(Math.PI / 2)[0], at(0)[0]);
+      for (let n = -4; n <= 4; n++) { const t = top + n * Math.PI; if (t > t0 && t < t1) xs.push(n % 2 ? -r : r); }
+      const P = x => [cc[0] + u[0] * x, cc[1] + u[1] * x], lo = Math.min(...xs), hi = Math.max(...xs);
+      return hi - lo > 1e-7 ? { t: 'line', a: P(lo), b: P(hi) } : null;
+    }
+    const ry = r * tilt, E = { t: 'ellipse', c: cc, rx: r, ry, rot: Math.atan2(u[1], u[0]) / DEGR };
+    if (full) return E;
+    const m1 = v => ((v % 1) + 1) % 1, uOf = t => { const [x, y] = at(t); return m1(Math.atan2(y / ry, x / r) / (2 * Math.PI)); };
+    let a = uOf(t0), b = uOf(t1); if (m1(uOf((t0 + t1) / 2) - a) > m1(b - a)) [a, b] = [b, a];
+    return Object.assign(E, { u0: a, u1: b > a ? b : b + 1 });
+  }
+  /* an edge flattened onto a plane, as sketch shapes: a line or a circle where it is, else steps. round: a circle at a
+     slant as the one shape it is seen as (what Use brings in now; a sketch from before has the steps) */
+  function edgeShapes(e, F, round) {
     const out = [], c = T(new oc.BRepAdaptor_Curve(e)), t0 = c.FirstParameter(), t1 = c.LastParameter(), G = oc.GeomAbs_CurveType;
     if (c.GetType() === G.GeomAbs_Line) return [{ t: 'line', a: toPlane(F, xyz(T(c.Value(t0)))), b: toPlane(F, xyz(T(c.Value(t1)))) }];
     if (c.GetType() === G.GeomAbs_Circle) {
@@ -1878,6 +1920,7 @@ export function makeKernel(oc) {
         if (!ccw) [a0, a1] = [a1, a0];
         return [{ t: 'arc', c: cc, r, a0, a1 }];
       }
+      if (round) { const g = slantCircle(c, ci, t0, t1, F); return g ? [g] : []; }
     }
     const n = 16; let prev = toPlane(F, xyz(T(c.Value(t0))));
     for (let k = 1; k <= n; k++) { const q = toPlane(F, xyz(T(c.Value(t0 + (t1 - t0) * k / n)))); out.push({ t: 'line', a: prev, b: q }); prev = q; }
@@ -1910,8 +1953,8 @@ export function makeKernel(oc) {
         if (!b) continue;
         const es = p.kind === 'edge' ? [edgesOf(b)[p.index]] : p.kind === 'face' ? subShapes(b.faces[p.index], TA.TopAbs_EDGE) : [];
         for (const e of es) {
-          const sh = edgeShapes(e, F);
-          if (sh.length === 1) { edgesOf(b); const j = p.kind === 'edge' ? p.index : indexer(b.edges)(e); if (j >= 0) { const r = refOf(last.S, { part: b.id, kind: 'edge', index: j }); sh[0].src = { kind: 'edge', part: r.part, faces: r.faces, pt: r.pt }; } }
+          const sh = edgeShapes(e, F, true), slant = sh.length === 1 && edgeShapes(e, F).length !== 1;
+          if (sh.length === 1) { edgesOf(b); const j = p.kind === 'edge' ? p.index : indexer(b.edges)(e); if (j >= 0) { const r = refOf(last.S, { part: b.id, kind: 'edge', index: j }); sh[0].src = Object.assign({ kind: 'edge', part: r.part, faces: r.faces, pt: r.pt }, slant ? { round: true } : {}); } }
           out.push(...sh);
         }
       }

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { kernel, rectSketch, circleSketch, pointsSketch, newDoc, newFeature, okAll, errorsOf } from './helpers.mjs';
-import { slotEnts, regionsOf, defaultRegionPts, silhouetteOf } from '../../src/core/sketch-tools.js';
+import { distToEnt, normEnts, slotEnts, regionsOf, defaultRegionPts, silhouetteOf } from '../../src/core/sketch-tools.js';
 
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, (what || '') + ' ' + a + ' is not ' + b);
 /* a 40 × 20 block, 10 high, on the Top plane from the origin */
@@ -643,4 +643,56 @@ test('a regeneration written out and read back into a new kernel', async () => {
   const more = K2.regen(doc);
   assert.ok(okAll(more), errorsOf(more).join('; '));
   assert.ok(vol(more) < vol(back));
+});
+
+test('an edge of the model a sketch was measured from, saved without which edge it is, does not move by itself; the sketch says so once the edge has gone from there (CB-135)', async () => {
+  const K = await kernel(), doc = block(60, 40, 6), out0 = K.regen(doc), top = K.refs([faceNear(out0, [30, 20, 6], K)])[0];
+  const sk = newFeature(doc, 'sketch', { plane: top, ents: [{ id: 'l', t: 'line', a: [60, 0], b: [60, 40], ref: true, k: true }, { id: 'p', t: 'point', c: [45, 20] }],
+    cons: [{ id: 'f1', t: 'fix', r: [{ e: 'l', k: 'a' }], at: [60, 0] }, { id: 'f2', t: 'fix', r: [{ e: 'l', k: 'b' }], at: [60, 40] }], dims: [{ id: 'd', t: 'pl', r: [{ e: 'p', k: 'c' }, { e: 'l' }], s: 1, v: 15, x: '15' }] });
+  sk.dims[0].s = 1; doc.features.push(sk);
+  let out = K.regen(doc), rep = out.features.find(f => f.id === sk.id);
+  assert.ok(okAll(out), errorsOf(out).join('; ')); assert.ok(!rep.info.warn, 'where the edge still is: nothing to say');
+  const was = JSON.stringify(rep.info.ents || sk.ents);
+  doc.features[0].dims[0].x = '75';
+  out = K.regen(doc); rep = out.features.find(f => f.id === sk.id);
+  assert.ok(okAll(out)); assert.match(rep.info.warn, /15 mm is measured from.*no longer follows.*open the sketch, delete that edge and dimension/);
+  assert.equal(JSON.stringify(rep.info.ents || sk.ents), was, 'its shapes are left as they were saved');
+  // with the edge's names it follows, and there is nothing to say
+  doc.features[0].dims[0].x = '60'; const o1 = K.regen(doc);
+  sk.ents[0].src = K.refs([edgeNear(o1, [60, 20, 6])])[0];
+  doc.features[0].dims[0].x = '75'; out = K.regen(doc); rep = out.features.find(f => f.id === sk.id);
+  assert.ok(!rep.info.warn); near(rep.info.ents.find(e => e.id === 'l').a[0], 75, 1e-6);
+});
+
+test('Use on a circle seen edge on gives one line; at a slant one ellipse, or the part of one; they follow the model (CB-161)', async () => {
+  const K = await kernel(), doc = newDoc(), cs = circleSketch(doc, [3, 0], 20);
+  doc.features.push(cs, newFeature(doc, 'extrude', { sketch: cs.id, regions: [[3, 0]], depth: '10' }));
+  let out = K.regen(doc);
+  const part = out.parts[0].id, F = (n, x) => ({ o: [0, 0, 0], n, x, y: [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]] });
+  let j = 0; const n = out.parts[0].edgeGroups.length / 2;
+  const front = F([0, -1, 0], [1, 0, 0]), sq = Math.SQRT1_2, slant = F([0, -sq, sq], [1, 0, 0]);
+  let L = null; for (; j < n && !L; j++) { const g = K.project([{ part, kind: 'edge', index: j }], front); if (g.length === 1 && g[0].t === 'line' && Math.abs(g[0].a[1] - 10) < 1e-6 && Math.abs(g[0].b[1] - 10) < 1e-6) { L = g[0]; break; } }
+  assert.ok(L, 'the top edge is one line');
+  assert.deepEqual([L.a[0], L.b[0]].sort((a, b) => a - b).map(v => +v.toFixed(6)), [-17, 23]); assert.equal(L.src.round, true);
+  const E = K.project([{ part, kind: 'edge', index: j }], slant);
+  assert.equal(E.length, 1); assert.equal(E[0].t, 'ellipse'); near(E[0].rx, 20, 1e-9); near(E[0].ry, 20 * sq, 1e-9); near(E[0].c[0], 3, 1e-9); near(E[0].c[1], 10 * sq, 1e-9);
+  // kept in a sketch, the line follows the cylinder made bigger, and keeps its mark in the file
+  const ents = normEnts([Object.assign({ id: 'u' }, L, { ref: true })]);
+  assert.equal(ents[0].src.round, true);
+  const sk = newFeature(doc, 'sketch', { plane: { std: 'front' }, ents, cons: [], dims: [] }); doc.features.push(sk);
+  doc.features[0].dims[0].x = '50'; out = K.regen(doc);
+  assert.ok(okAll(out), errorsOf(out).join('; '));
+  const u = out.features.find(f => f.id === sk.id).info.ents.find(e => e.id === 'u');
+  near(Math.abs(u.b[0] - u.a[0]), 50, 1e-6);
+  // part of a circle at a slant: the part of the ellipse, its points on the edge's own shadow
+  const d2 = newDoc(), s2 = newFeature(d2, 'sketch', { plane: { std: 'top' }, ents: [{ id: 'a', t: 'arc', c: [0, 0], r: 10, a0: 30, a1: 200 }, { id: 'c', t: 'line', a: [10 * Math.cos(Math.PI / 6), 5], b: [10 * Math.cos(Math.PI * 10 / 9), 10 * Math.sin(Math.PI * 10 / 9)] }], cons: [], dims: [] });
+  d2.features.push(s2, newFeature(d2, 'extrude', { sketch: s2.id, regions: [[-2, 5]], depth: '4' }));
+  const o2 = K.regen(d2), p2 = o2.parts[0]; assert.ok(okAll(o2), errorsOf(o2).join('; '));
+  let arcs = 0;
+  for (let i = 0; i < p2.edgeGroups.length / 2; i++) for (const e of K.project([{ part: p2.id, kind: 'edge', index: i }], slant)) if (e.t === 'ellipse') {
+    arcs++;
+    const z = e.c[1] / sq, on = t => [10 * Math.cos(t), 10 * Math.sin(t) * sq + z * sq], q = [30, 115, 200].map(g => on(g * Math.PI / 180));
+    for (const x of q) assert.ok(distToEnt(e, x) < 0.02, 'on it'); assert.ok(distToEnt(e, on(280 * Math.PI / 180)) > 3, 'and not the rest of the round');
+  }
+  assert.equal(arcs, 2);
 });

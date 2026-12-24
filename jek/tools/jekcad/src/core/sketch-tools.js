@@ -31,7 +31,7 @@ export function normEnts(ents) {
     if (e.ref) n.ref = true;        // projected from the model (Use)
     // the model edge it came from (the kernel's ref for it), so it can follow the edge when the model changes
     const sr = e.ref && e.src;
-    if (sr && sr.kind === 'edge' && typeof sr.part === 'string' && sr.part.length < 80 && Array.isArray(sr.faces) && sr.faces.length >= 1 && sr.faces.length <= 2 && sr.faces.every(x => typeof x === 'string' && x.length < 120) && Array.isArray(sr.pt) && sr.pt.length === 3 && sr.pt.every(Number.isFinite)) n.src = { kind: 'edge', part: sr.part, faces: sr.faces.slice(), pt: sr.pt.slice() };
+    if (sr && sr.kind === 'edge' && typeof sr.part === 'string' && sr.part.length < 80 && Array.isArray(sr.faces) && sr.faces.length >= 1 && sr.faces.length <= 2 && sr.faces.every(x => typeof x === 'string' && x.length < 120) && Array.isArray(sr.pt) && sr.pt.length === 3 && sr.pt.every(Number.isFinite)) n.src = Object.assign({ kind: 'edge', part: sr.part, faces: sr.faces.slice(), pt: sr.pt.slice() }, sr.round === true ? { round: true } : {});
     else if (sr && sr.kind === 'silh' && typeof sr.part === 'string' && sr.part.length < 80 && Array.isArray(sr.names) && sr.names.length >= 1 && sr.names.length <= 4 && sr.names.every(x => typeof x === 'string' && x.length < 120) && Array.isArray(sr.pt) && sr.pt.length === 3 && sr.pt.every(Number.isFinite)) n.src = { kind: 'silh', part: sr.part, names: sr.names.slice(), pt: sr.pt.slice() };
     else if (sr && sr.kind === 'vertex' && e.t === 'point' && typeof sr.part === 'string' && sr.part.length < 80 && Array.isArray(sr.faces) && sr.faces.length >= 1 && sr.faces.length <= 6 && sr.faces.every(x => typeof x === 'string' && x.length < 120) && Array.isArray(sr.pt) && sr.pt.length === 3 && sr.pt.every(Number.isFinite)) n.src = { kind: 'vertex', part: sr.part, faces: sr.faces.slice(), pt: sr.pt.slice() };
     out.push(n);
@@ -168,7 +168,7 @@ function unionEnts(ents, tol) {
    it or only just touches it. Where a line or a circle touches it (or misses, or overlaps, by a hair) the corner is
    put on the line, or midway between the two circles, so both outlines pass through the one point and the regions
    either side of the touch are two regions, as they are in truth, not one joined through a gap too thin to see. */
-function roundOutline(e, all, tol) {
+function roundOutline(e, all, tol, boxes) {
   const circ = e.t === 'circle', sw = circ ? 360 : arcSweep(e), a0 = circ ? 0 : e.a0, m360 = v => ((v % 360) + 360) % 360;
   const at = [];                                          // [degrees round from a0, the point (null: on the circle)]
   const add = (p, q) => { const d = m360(Math.atan2(p[1] - e.c[1], p[0] - e.c[0]) * 180 / Math.PI - a0); if (d <= sw + 1e-9) at.push([Math.min(d, sw), q || null]); };
@@ -186,6 +186,13 @@ function roundOutline(e, all, tol) {
         if (distToEnt(o, pO) < 1e-6) { add(M, M); continue; }
       }
     }
+    // (an ellipse or a spline that lies clear of it is not walked along)
+    if (isCurve(o)) {
+      let b = boxes && boxes.get(o);
+      if (!b) { b = [Infinity, Infinity, -Infinity, -Infinity]; for (const q of curvePts(o, 2)) b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])]; if (boxes) boxes.set(o, b); }
+      const R = e.r + 0.01;
+      if (b[0] > e.c[0] + R || b[2] < e.c[0] - R || b[1] > e.c[1] + R || b[3] < e.c[1] - R) continue;
+    }
     for (const p of entCross(e, o)) add(p);
   }
   const n = Math.max(circ ? 24 : 2, Math.ceil(sw / 3));
@@ -202,9 +209,10 @@ function roundOutline(e, all, tol) {
   return out;
 }
 export function regionsOf(ents) {
+  regionsOf.ran = (regionsOf.ran || 0) + 1;          // (how many times, for the tests: it is most of the work of drawing a sketch)
   // (a text's letters go in as the lines round them, as they are: they are exact already, and are not welded)
-  const live = ents.filter(e => !e.k && e.t !== 'point'), W = weldEnts(live.filter(e => e.t !== 'text')).concat(live.filter(e => e.t === 'text').flatMap(textLines));
-  return sketchRegions(W, e => (e.t === 'circle' || e.t === 'arc' ? roundOutline(e, W, WELD) : entOutline(e, 3))).filter(r => { const A = Math.abs(r.area); if (A < 1e-3) return false; let P = 0; for (let i = 0; i < r.outer.length; i++) { const p = r.outer[i], q = r.outer[(i + 1) % r.outer.length]; P += Math.hypot(q[0] - p[0], q[1] - p[1]); } return !(A < 0.2 && A / (P * P || 1) < 0.002); });
+  const live = ents.filter(e => !e.k && e.t !== 'point'), W = weldEnts(live.filter(e => e.t !== 'text')).concat(live.filter(e => e.t === 'text').flatMap(textLines)), boxes = new Map();
+  return sketchRegions(W, e => (e.t === 'circle' || e.t === 'arc' ? roundOutline(e, W, WELD, boxes) : entOutline(e, 3))).filter(r => { const A = Math.abs(r.area); if (A < 1e-3) return false; let P = 0; for (let i = 0; i < r.outer.length; i++) { const p = r.outer[i], q = r.outer[(i + 1) % r.outer.length]; P += Math.hypot(q[0] - p[0], q[1] - p[1]); } return !(A < 0.2 && A / (P * P || 1) < 0.002); });
 }
 /* the regions an extrude takes by default: those not inside another (a ring's hole stays a hole), by their points */
 export function defaultRegionPts(ents, fill) {
@@ -586,10 +594,37 @@ export function extendEnt(sk, id, q) {
   if (best.o.t === 'line' || best.o.t === 'circle' || best.o.t === 'arc') sk.cons.push(con('oncurve', { e: id, k }, { e: best.o.id }));
   return true;
 }
+/* the Tangents and Curvatures a line or an arc is in as a whole, each with where the two shapes meet: end, the end of e
+   it says itself, or p, the place */
+function touches(sk, e) {
+  const out = [];
+  for (const c of sk.cons) {
+    if (c.t !== 'tangent' && c.t !== 'curvature') continue;
+    const r = c.r.find(x => x.e === e.id && !x.k), ro = c.r.find(x => x !== r), o = ro && sk.ents.find(x => x.id === ro.e);
+    if (!r || !o) continue;
+    // (at names an end of the arc, of a line and an arc)
+    if (c.end) { out.push({ c, r, end: c.end }); continue; }
+    if (c.at && e.t === 'arc' && o.t === 'line') { out.push({ c, r, end: c.at }); continue; }
+    const near = pts => pts.reduce((a, b) => (distToEnt(e, b) < distToEnt(e, a) ? b : a)), foot = (L, q) => { const d = lineDir(L), t = ((q[0] - L.a[0]) * d[0] + (q[1] - L.a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1] || 1e-12); return [L.a[0] + d[0] * t, L.a[1] + d[1] * t]; };
+    const round = x => x.t === 'circle' || x.t === 'arc';
+    let p;
+    if (ro.k) p = endOf(o, ro.k);
+    else if (c.at && o.t === 'arc') p = endOf(o, c.at);
+    else if (e.t === 'line' && round(o)) p = foot(e, o.c);
+    else if (o.t === 'line') p = foot(o, e.c);
+    else if (round(o)) { const D = Math.hypot(o.c[0] - e.c[0], o.c[1] - e.c[1]) || 1e-12, u = [(o.c[0] - e.c[0]) / D, (o.c[1] - e.c[1]) / D], P = [1, -1].map(s => [e.c[0] + s * e.r * u[0], e.c[1] + s * e.r * u[1]]), off = q => Math.abs(Math.hypot(q[0] - o.c[0], q[1] - o.c[1]) - o.r); p = off(P[0]) <= off(P[1]) ? P[0] : P[1]; }
+    else p = near(entOutline(o, 2));
+    out.push({ c, r, p });
+  }
+  return out;
+}
 /* a line or an arc cut in two at the point of it nearest q; the two halves stay joined (and in line, or on one circle) */
 export function splitEnt(sk, id, q) {
   const e = sk.ents.find(x => x.id === id);
   if (!e) return false;
+  const touch = touches(sk, e);
+  // what touched it touches the half that has the place they meet: its Tangent and Curvature go with that half
+  const share = n2 => { for (const { c, r, end, p } of touch) if (end ? end === (e.t === 'line' ? 'b' : 'p1') : distToEnt(n2, p) < distToEnt(e, p) - 1e-9) c.r = c.r.map(x => (x === r ? Object.assign({}, r, { e: n2.id }) : x)); };
   if (e.t === 'line') {
     const d = lineDir(e), L2 = d[0] * d[0] + d[1] * d[1] || 1e-12, t = ((q[0] - e.a[0]) * d[0] + (q[1] - e.a[1]) * d[1]) / L2;
     if (t < 0.02 || t > 0.98) return false;
@@ -597,7 +632,7 @@ export function splitEnt(sk, id, q) {
     // what held the far end holds the new line's far end
     for (const x of sk.cons.concat(sk.dims)) x.r = x.r.map(r => (r.e === id && r.k === 'b' ? { e: n2.id, k: 'b' } : r));
     sk.dims = sk.dims.filter(dd => !(dd.t === 'len' && dd.r[0].e === id));
-    e.b = m.slice();
+    e.b = m.slice(); share(n2);
     sk.ents.push(n2);
     sk.cons.push(con('coincident', { e: id, k: 'b' }, { e: n2.id, k: 'a' }), con('parallel', { e: id }, { e: n2.id }));
     return true;
@@ -607,7 +642,7 @@ export function splitEnt(sk, id, q) {
     if (at < sw * 0.02 || at > sw * 0.98) return false;
     const n2 = Object.assign({ id: sketchId('a'), t: 'arc', c: e.c.slice(), r: e.r, a0: e.a0 + at, a1: e.a0 + sw }, e.k ? { k: true } : {});
     for (const x of sk.cons.concat(sk.dims)) x.r = x.r.map(r => (r.e === id && r.k === 'p1' ? { e: n2.id, k: 'p1' } : r));
-    e.a1 = e.a0 + at;
+    e.a1 = e.a0 + at; share(n2);
     sk.ents.push(n2);
     sk.cons.push(con('coincident', { e: id, k: 'p1' }, { e: n2.id, k: 'p0' }), con('concentric', { e: id }, { e: n2.id }), con('equal', { e: id }, { e: n2.id }));
     return true;

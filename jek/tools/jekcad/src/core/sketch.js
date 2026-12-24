@@ -440,21 +440,66 @@ function solveCore(ents, cons, dims, extra, opts) {
   for (const e of ents) { if (e.r !== undefined && e.t !== 'rect') e.r = Math.abs(e.r) || 1e-4; if (e.t === 'hole') e.d = Math.abs(e.d) || 1e-3; if (e.t === 'rect') { e.w = Math.abs(e.w) || 1e-3; e.h = Math.abs(e.h) || 1e-3; } if (e.t === 'ellipse') { e.rx = Math.abs(e.rx) || 1e-4; e.ry = Math.abs(e.ry) || 1e-4; } }
   return { ok: err <= Math.max(tol * 1e3, 1e-7), err, it };
 }
-/* which shapes are fully defined: none of their numbers can move without breaking a constraint or a dimension (the
-   null space of the equations' Jacobian has no part in them). Returns a Set of their ids */
 /* a sketch solved after one thing in it changed (a dimension typed), the rest left where it was as far as it can
    be: every other shape's points are held, lightly, while the change is taken up, so it is the shape that was
-   dimensioned that moves and a loose shape it touches stays put; then solved once more with nothing held */
+   dimensioned that moves and a loose shape it touches stays put; then solved once more with nothing held. (The shape
+   that moves is held too, ten times more lightly, to where it has got to so far, a few times over: where the others'
+   holds and the change cannot both be met, a way it is free to go would otherwise be tied to nothing but rounding, and
+   it could run off along it by metres) */
 export function solveNear(ents, cons, dims, freeIds, opts) {
   const free = new Set(freeIds || []), E = new Map(ents.map(e => [e.id, e])), hold = [];
-  for (const e of ents) if (!free.has(e.id)) for (const k of entKeys(e)) hold.push({ r: { e: e.id, k }, to: hpt(E, { e: e.id, k }).slice(), w: 0.03 });
-  solveSketch(ents, cons, dims, hold, opts);
+  for (const e of ents) for (const k of entKeys(e)) hold.push({ r: { e: e.id, k }, to: hpt(E, { e: e.id, k }).slice(), w: free.has(e.id) ? 0.003 : 0.03 });
+  for (let n = 0; n < (free.size ? 5 : 1); n++) {
+    if (n) for (const h of hold) if (free.has(h.r.e)) h.to = hpt(E, h.r).slice();
+    solveSketch(ents, cons, dims, hold, opts);
+  }
   return solveSketch(ents, cons, dims, null, opts);
+}
+/* a dimension d of a sketch given a new value (d.v, set already): the shapes solved with it (solveNear), those not tied
+   to what it measures left alone. Taken only if no shape is thrown far off, further than the change of size can account
+   for: solved plainly then, and refused if that throws one too (but an angle, which can truly send a corner a long way).
+   { ok, why ('clash' or 'jump') }; refused, the shapes are as they were */
+export function solveDim(ents, cons, dims, d, freeIds, opts) {
+  const G = tiedTo(ents, cons, dims, d.r.map(r => r.e)), was = JSON.stringify(G.ents), W = JSON.parse(was), back = () => { const o = JSON.parse(was); G.ents.forEach((e, i) => Object.assign(e, o[i])); };
+  const from = Math.abs(dimMeasure(W, d)), E0 = new Map(W.map(e => [e.id, e]));
+  let lo = [0, 0], hi = [0, 0];
+  for (const e of W) for (const k of entKeys(e)) { const p = hpt(E0, { e: e.id, k }), r = e.r || 0; lo = [Math.min(lo[0], p[0] - r), Math.min(lo[1], p[1] - r)]; hi = [Math.max(hi[0], p[0] + r), Math.max(hi[1], p[1] + r)]; }
+  const size = Math.hypot(hi[0] - lo[0], hi[1] - lo[1]), far = 5 * (d.t === 'ang' ? size : size * Math.max(1, from > 1e-9 ? d.v / from : 1) + Math.abs(d.v - from));
+  const moved = () => { const E = new Map(G.ents.map(e => [e.id, e])); let m = 0; for (const e of W) { for (const k of entKeys(e)) { const p = hpt(E, { e: e.id, k }), q = hpt(E0, { e: e.id, k }); m = Math.max(m, Math.hypot(p[0] - q[0], p[1] - q[1])); } if (e.r) m = Math.max(m, Math.abs(E.get(e.id).r - e.r)); } return m; };
+  let why = 'clash', best = null, least = Infinity;
+  for (const way of [() => solveNear(G.ents, G.cons, G.dims, freeIds, opts), () => solveSketch(G.ents, G.cons, G.dims, null, opts)]) {
+    const r = way();
+    if (r.ok) { const m = moved(); if (m <= far) return { ok: true }; why = 'jump'; if (m < least) { least = m; best = JSON.stringify(G.ents); } }
+    else if (why === 'clash') { back(); return { ok: false, why }; }
+    back();
+  }
+  if (best && d.t === 'ang') { const o = JSON.parse(best); G.ents.forEach((e, i) => Object.assign(e, o[i])); return { ok: true }; }
+  return { ok: false, why };
+}
+/* ---------- a sketch's groups: the shapes joined to one another by constraints and dimensions (the origin joins
+   nothing), each group with what holds it. Nothing done to one moves another, so each can be solved by itself ---------- */
+export function sketchGroups(ents, cons, dims) {
+  const up = new Map(ents.map(e => [e.id, e.id])), top = id => { while (up.get(id) !== id) { up.set(id, up.get(up.get(id))); id = up.get(id); } return id; };
+  const join = (a, b) => { if (up.has(a) && up.has(b)) up.set(top(a), top(b)); };
+  const firstOf = x => { const r = x.r.find(y => up.has(y.e)); return r && r.e; };
+  for (const x of (cons || []).concat(dims || [])) { const a = firstOf(x); if (a) for (const r of x.r) join(a, r.e); }
+  for (const e of ents) if (e.of) join(e.id, e.of.e);          // (an offset goes with the curve it is off)
+  const G = new Map(), of = id => { const t = top(id); if (!G.has(t)) G.set(t, { ents: [], cons: [], dims: [] }); return G.get(t); };
+  for (const e of ents) of(e.id).ents.push(e);
+  for (const [list, key] of [[cons, 'cons'], [dims, 'dims']]) for (const x of list || []) { const a = firstOf(x); if (a) of(a)[key].push(x); }
+  return [...G.values()];
+}
+/* the shapes tied to some of a sketch's, those among them, with what holds them (the shapes themselves, not copies) */
+export function tiedTo(ents, cons, dims, ids) {
+  const want = new Set(ids), G = sketchGroups(ents, cons, dims).filter(g => g.ents.some(e => want.has(e.id)));
+  return { ents: G.flatMap(g => g.ents), cons: G.flatMap(g => g.cons), dims: G.flatMap(g => g.dims) };
 }
 /* a drag's step: the shapes pulled to extra, then solved with nothing pulled. A spline held to run on from an end (a
    constraint's end) could follow a pull to the other side only by its end shrinking to nothing: a step that would break
-   the sketch so is not taken, and it waits where it was for the pointer to come back */
+   the sketch so is not taken, and it waits where it was for the pointer to come back. Only the shapes tied to what is
+   pulled are solved: the work of a step goes with the cube of how many there are */
 export function dragSketch(ents, cons, dims, extra) {
+  ({ ents, cons, dims } = tiedTo(ents, cons, dims, extra.map(x => x.r.e)));
   const was = cons.some(c => c.end) && solveSketch(JSON.parse(JSON.stringify(ents)), cons, dims, null, { iters: 1 }).err < 1e-6 ? JSON.stringify(ents) : null;
   // (a pull that cannot be followed so is taken up by the rest first, and the curvatures, which bend sharply, after)
   for (const first of was ? [cons, cons.filter(c => c.t !== 'curvature')] : [cons]) {
@@ -465,12 +510,29 @@ export function dragSketch(ents, cons, dims, extra) {
   }
   return false;
 }
-/* is a sketch small enough for definedEnts to work out? */
-export const definedKnown = ents => ents.reduce((n, e) => n + paramsOf(e).length, 0) <= 240;
+/* is a sketch small enough for definedEnts to work out? Each of its groups is worked out by itself, so it is the largest
+   group that says */
+const DEFINED_MAX = 240, numbersOf = ents => ents.reduce((n, e) => n + paramsOf(e).length, 0);
+export const definedKnown = (ents, cons, dims) => numbersOf(ents) <= DEFINED_MAX || sketchGroups(ents, cons, dims).every(g => numbersOf(g.ents) <= DEFINED_MAX);
+/* which shapes are fully defined: none of their numbers can move without breaking a constraint or a dimension (the
+   null space of the equations' Jacobian has no part in them). Returns a Set of their ids. Each group's answer is kept, so
+   a change to one works out that one again; definedEnts.ran counts those worked out (for the tests) */
+const definedKept = new Map();
 export function definedEnts(ents, cons, dims) {
+  const out = new Set();
+  for (const g of sketchGroups(ents, cons, dims)) {
+    if (numbersOf(g.ents) > DEFINED_MAX) continue;          // (a group this big is not worked out: nothing in it is shown as fully defined)
+    const key = JSON.stringify([g.ents.map(e => [e.id, e.t, e.of, e.cv, e.cn, e.closed, e.u0, e.u1, ...paramsOf(e).map(p => getP(e, p))]), g.cons, g.dims.map(d => [d.t, d.r, d.v, d.dir, d.s, d.rev])]);
+    let ids = definedKept.get(key);
+    if (!ids) { ids = [...definedIn(g.ents, g.cons, g.dims)]; definedEnts.ran = (definedEnts.ran || 0) + 1; }
+    definedKept.delete(key); definedKept.set(key, ids); if (definedKept.size > 600) definedKept.delete(definedKept.keys().next().value);
+    for (const id of ids) out.add(id);
+  }
+  return out;
+}
+function definedIn(ents, cons, dims) {
   const S = system(ents, cons || [], dims || []);
   const n = S.vars.length; if (!n) return new Set();
-  if (!definedKnown(ents)) return new Set();               // (a sketch this big is not worked out: nothing is shown as fully defined)
   const { F, rows } = evalAll(S), J = jacobian(S, F, rows), m = F.length;
   // J^T J, its eigenvectors by Jacobi's rotations; those with a (relatively) zero eigenvalue span the freedom left
   const A = Array.from({ length: n }, () => new Float64Array(n));
@@ -605,8 +667,10 @@ export function sketchRegions(ents, outline) {
   const cuts = segs.map(() => [0, 1]);
   const bb = s => [Math.min(s[0][0], s[1][0]), Math.min(s[0][1], s[1][1]), Math.max(s[0][0], s[1][0]), Math.max(s[0][1], s[1][1])];
   const B = segs.map(bb);
-  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
-    const a = B[i], b = B[j];
+  // (in order across, so a piece is tried only against those that begin before it ends: the same pairs meet, far fewer tried)
+  const across = segs.map((x, i) => i).sort((i, j) => B[i][0] - B[j][0]);
+  for (let m = 0; m < across.length; m++) for (let k = m + 1; k < across.length && B[across[k]][0] <= B[across[m]][2] + tol; k++) {
+    const i = Math.min(across[m], across[k]), j = Math.max(across[m], across[k]), a = B[i], b = B[j];
     if (a[0] > b[2] + tol || b[0] > a[2] + tol || a[1] > b[3] + tol || b[1] > a[3] + tol) continue;
     const [p, p2] = segs[i], [q, q2] = segs[j], r = [p2[0] - p[0], p2[1] - p[1]], s = [q2[0] - q[0], q2[1] - q[1]], den = r[0] * s[1] - r[1] * s[0];
     if (Math.abs(den) < 1e-14 * scale * scale) continue;

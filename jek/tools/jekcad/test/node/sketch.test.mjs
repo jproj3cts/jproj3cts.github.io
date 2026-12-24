@@ -2,9 +2,9 @@
 // the document model (core/doc.js): pure, no kernel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addCons, addsNothing, definedEnts, solveSketch, solveNear, dimMeasure, sketchId, normDims, curvePts, splineEnd } from '../../src/core/sketch.js';
+import { addCons, addsNothing, definedEnts, definedKnown, dragSketch, sketchGroups, solveDim, solveSketch, solveNear, dimMeasure, sketchId, normDims, curvePts, splineEnd } from '../../src/core/sketch.js';
 import { rectEnts, regionsOf, defaultRegionPts, trimEnt, filletCorner, offsetEnts, mirrorEnts, slotEnts, polygonEnts, arc3, tangentArc, entCross, carryPt, carryRegions, alignedRectEnts, centreArc, chamferCorner, extendEnt, splitEnt, linearPattern, circularPattern, transformEnts, dxfEnts, normEnts, distToEnt } from '../../src/core/sketch-tools.js';
-import { evalExpr, evalVars } from '../../src/core/units.js';
+import { evalExpr, evalVars, typedExpr } from '../../src/core/units.js';
 import { normDoc, newDoc, newFeature, prepareDoc, canMove, CAD_FORMAT } from '../../src/core/doc.js';
 
 const near = (a, b, t = 1e-6) => assert.ok(Math.abs(a - b) <= t, a + ' is not ' + b);
@@ -466,4 +466,81 @@ test('an offset of a curve is as fixed as its curve', () => {
   assert.equal(definedEnts(s.ents, s.cons, s.dims).size, 0);
   for (const k of ['c', 'pa', 'pb']) s.cons.push({ id: 'f' + k, t: 'fix', r: [{ e: 'e', k }], at: k === 'c' ? [0, 0] : k === 'pa' ? [10, 0] : [0, 5] });
   assert.equal(definedEnts(s.ents, s.cons, s.dims).size, 2);
+});
+
+test('a dimension typed throws no shape far off (CB-134): two points held upright to each other, one 15 from an edge of the model', () => {
+  for (const x of [44, 44.82, 45.7]) {
+    const ents = [{ id: 'p1', t: 'point', c: [x, -10.2] }, { id: 'p2', t: 'point', c: [x, -30] }, { id: 'l', t: 'line', a: [60, 0], b: [60, -40], ref: true, k: true }];
+    const cons = [{ id: 'v', t: 'vertical', r: [{ e: 'p2', k: 'c' }, { e: 'p1', k: 'c' }] }, { id: 'f1', t: 'fix', r: [{ e: 'l', k: 'a' }], at: [60, 0] }, { id: 'f2', t: 'fix', r: [{ e: 'l', k: 'b' }], at: [60, -40] }];
+    const d = { id: 'd', t: 'pl', r: [{ e: 'p1', k: 'c' }, { e: 'l' }] }; d.s = dimMeasure(ents, d) < 0 ? -1 : 1; d.v = 15;
+    const near2 = JSON.parse(JSON.stringify(ents)); solveNear(near2, cons, [d], ['p1'], { iters: 100 });
+    near(near2[0].c[1], -10.2, 0.05);
+    assert.ok(solveDim(ents, cons, [d], d, ['p1'], { iters: 100 }).ok);
+    near(ents[0].c[0], 45); near(ents[1].c[0], 45); near(ents[0].c[1], -10.2, 0.05); near(ents[1].c[1], -30, 0.05);
+  }
+});
+
+test('a dimension that would throw a shape far away is refused and all put back; a big size asked for is made; shapes not tied to it are left', () => {
+  // a point on two lines a hair from parallel: their distance apart at one end sets how far off they cross
+  const mk = () => ({ ents: [{ id: 'a', t: 'line', a: [0, 0], b: [100, 0] }, { id: 'b', t: 'line', a: [0, 10], b: [100, 0] }, { id: 'p', t: 'point', c: [100, 0] }],
+    cons: [{ id: 'f1', t: 'fix', r: [{ e: 'a', k: 'a' }], at: [0, 0] }, { id: 'f2', t: 'fix', r: [{ e: 'a', k: 'b' }], at: [100, 0] }, { id: 'f3', t: 'fix', r: [{ e: 'b', k: 'a' }], at: [0, 10] }, { id: 'v', t: 'oncurve', r: [{ e: 'p', k: 'c' }, { e: 'a' }] }, { id: 'w', t: 'oncurve', r: [{ e: 'p', k: 'c' }, { e: 'b' }] }, { id: 'x', t: 'vertical', r: [{ e: 'b', k: 'b' }, { e: 'a', k: 'b' }] }] });
+  const s = mk(), d = { id: 'd', t: 'dist', dir: 'v', s: 1, r: [{ e: 'a', k: 'b' }, { e: 'b', k: 'b' }], v: 9 }, was = JSON.stringify(s.ents);
+  const r = solveDim(s.ents, s.cons, [d], d, ['b'], { iters: 100 });
+  assert.equal(r.why, 'jump'); assert.equal(JSON.stringify(s.ents), was, 'all as it was');
+  const big = { ents: [{ id: 'l', t: 'line', a: [0, 0], b: [10, 0] }, { id: 'far', t: 'line', a: [50, 50], b: [60, 51] }], d: { id: 'd', t: 'len', r: [{ e: 'l' }], v: 5000 } }, far = JSON.stringify(big.ents[1]);
+  assert.ok(solveDim(big.ents, [], [big.d], big.d, ['l'], { iters: 100 }).ok);
+  near(Math.hypot(big.ents[0].b[0] - big.ents[0].a[0], big.ents[0].b[1] - big.ents[0].a[1]), 5000, 1e-5);
+  assert.equal(JSON.stringify(big.ents[1]), far, 'a shape not tied to it has not moved at all');
+});
+
+test('a sketch is worked out by its groups of joined shapes: a drag solves the one pulled, one change works out one group again (CB-119, CB-162)', () => {
+  // 120 rectangles, 480 lines: far past what one sum could take
+  const ents = [], cons = [], dims = [];
+  for (let i = 0; i < 120; i++) { const x = (i % 12) * 14, y = Math.floor(i / 12) * 14, r = rectEnts([x, y], [x + 10, y + 10]); ents.push(...r.ents); cons.push(...r.cons); dims.push({ id: 'w' + i, t: 'len', r: [{ e: r.ents[0].id }], v: 10 }, { id: 'h' + i, t: 'len', r: [{ e: r.ents[1].id }], v: 10 }); }
+  cons.push({ id: 'o', t: 'coincident', r: [{ e: ents[0].id, k: 'a' }, { e: 'origin' }] });
+  assert.equal(sketchGroups(ents, cons, dims).length, 120);
+  assert.ok(definedKnown(ents, cons, dims));
+  assert.equal(definedEnts(ents, cons, dims).size, 4, 'the one on the origin');
+  const ran = definedEnts.ran, rest = JSON.stringify(ents.slice(8)), l = ents[4];
+  // the corner of the second pulled: the 118 others are not touched, and only its group is worked out again
+  const far = ents[400], q = far.a; let read = 0; Object.defineProperty(far, 'a', { configurable: true, enumerable: true, get: () => { read++; return q; }, set() { read++; } });
+  dragSketch(ents, cons, dims, [{ r: { e: l.id, k: 'a' }, to: [l.a[0] + 1, l.a[1] + 1], w: 0.3 }]);
+  Object.defineProperty(far, 'a', { value: q, writable: true, enumerable: true, configurable: true }); assert.equal(read, 0, 'one not joined to it is not even read');
+  assert.notEqual(l.a[0], 14); near(Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]), 10, 1e-5);
+  assert.equal(JSON.stringify(ents.slice(8)), rest);
+  definedEnts(ents, cons, dims);
+  assert.equal(definedEnts.ran - ran, 1, 'one group worked out again');
+  // two joined by a constraint are one group; the origin joins nothing
+  assert.equal(sketchGroups(ents, [...cons, { id: 'j', t: 'parallel', r: [{ e: ents[0].id }, { e: ents[4].id }] }], dims).length, 119);
+  assert.equal(sketchGroups(ents, [...cons, { id: 'j', t: 'coincident', r: [{ e: ents[4].id, k: 'a' }, { e: 'origin' }] }], dims).length, 120);
+});
+
+test('a comma typed for a point is refused with what to write; what a file says still reads as it did (CB-142)', () => {
+  assert.throws(() => typedExpr('12,5', {}, 'len'), /use a point: 12\.5$/);
+  assert.throws(() => typedExpr('12,500', {}, 'len'), /use a point: 12\.500 \(or 12500, without a comma\)/);
+  assert.throws(() => typedExpr('2 * (3,25 + 1)', {}, 'len'), /use a point: 3\.25$/);
+  assert.throws(() => typedExpr('1,234,567', {}, 'len'), /write 1234567, without a comma/);
+  near(typedExpr('max(12,5)', {}, 'len'), 12); near(typedExpr('12.5', {}, 'len'), 12.5); near(typedExpr('#w/2', { w: 9 }, 'len'), evalExpr('#w/2', { w: 9 }, 'len'));
+  near(evalExpr('12,500', {}, 'len'), 12500);
+});
+
+test('a line or an arc split: the Tangent goes with the half that touches (CB-160)', () => {
+  // a line with an arc on its far end
+  const sk = { ents: [{ id: 'l', t: 'line', a: [0, 0], b: [40, 0] }, { id: 'a', t: 'arc', c: [40, 10], r: 10, a0: 270, a1: 360 }], cons: [{ id: 'j', t: 'coincident', r: [{ e: 'l', k: 'b' }, { e: 'a', k: 'p0' }] }, { id: 't', t: 'tangent', r: [{ e: 'l' }, { e: 'a' }], at: 'p0' }], dims: [] };
+  const same = JSON.parse(JSON.stringify(sk));
+  assert.ok(splitEnt(sk, 'l', [15, 0]));
+  const half = sk.ents.find(e => e.t === 'line' && e.id !== 'l'), t = sk.cons.find(c => c.t === 'tangent');
+  assert.deepEqual(t.r.map(r => r.e), [half.id, 'a']); near(half.b[0], 40);
+  // the arc split: its first half has the end the line is on, so the tangent stays; a line on its other end goes over
+  assert.ok(splitEnt(same, 'a', [40 + 10 * Math.SQRT1_2, 10 - 10 * Math.SQRT1_2]));
+  assert.deepEqual(same.cons.find(c => c.t === 'tangent').r.map(r => r.e), ['l', 'a']);
+  const end = { ents: [{ id: 'a', t: 'arc', c: [0, 0], r: 10, a0: 0, a1: 90 }, { id: 'l', t: 'line', a: [0, 10], b: [-20, 10] }], cons: [{ id: 't', t: 'tangent', r: [{ e: 'a' }, { e: 'l' }], at: 'p1' }], dims: [] };
+  assert.ok(splitEnt(end, 'a', [Math.SQRT1_2 * 10, Math.SQRT1_2 * 10]));
+  assert.notEqual(end.cons.find(c => c.t === 'tangent').r[0].e, 'a');
+  // a circle that touches a line part-way: by where it touches
+  for (const [x, first] of [[10, true], [30, false]]) {
+    const c = { ents: [{ id: 'l', t: 'line', a: [0, 0], b: [40, 0] }, { id: 'c', t: 'circle', c: [x, 5], r: 5 }], cons: [{ id: 't', t: 'tangent', r: [{ e: 'l' }, { e: 'c' }] }], dims: [] };
+    assert.ok(splitEnt(c, 'l', [20, 0]));
+    assert.equal(c.cons.find(z => z.t === 'tangent').r[0].e === 'l', first);
+  }
 });

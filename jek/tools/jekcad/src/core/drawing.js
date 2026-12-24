@@ -59,20 +59,21 @@ function normRef(r) {
   if (!r || typeof r !== 'object' || !r.ref || typeof r.ref !== 'object' || !(r.ref.kind === 'vertex' || r.ref.kind === 'edge')) return null;
   const ref = r.ref, okS = (v, n) => typeof v === 'string' && v.length < n;
   if (!okS(ref.part, 80) || !Array.isArray(ref.faces) || ref.faces.length < 1 || ref.faces.length > 6 || !ref.faces.every(x => okS(x, 120)) || !Array.isArray(ref.pt) || ref.pt.length !== 3 || !ref.pt.every(Number.isFinite)) return null;
-  return Object.assign({ ref: { kind: ref.kind, part: ref.part, faces: ref.faces.slice(), pt: ref.pt.slice() } }, okS(r.inst, 40) ? { inst: r.inst } : {});
+  // (firm: a drilled hole's edge by names that stay with its own hole, engines/kernel.js firmOf; one from before has none)
+  const firm = ref.kind === 'edge' && Array.isArray(ref.firm) && ref.firm.length > 0 && ref.firm.length <= 2 && ref.firm.every(x => okS(x, 120)) ? { firm: ref.firm.slice() } : {};
+  return Object.assign({ ref: Object.assign({ kind: ref.kind, part: ref.part, faces: ref.faces.slice(), pt: ref.pt.slice() }, firm) }, okS(r.inst, 40) ? { inst: r.inst } : {});
 }
 /* what one end of a length, or of an angle's line, holds to: a corner; or a place on an edge, at: 'centre' (a round
    edge's centre; lengths only) or 'cut' (where the plane of the section the view shows crosses the edge; side: which of
-   two such places, the way to it from the other, in the part's own directions). An edge with neither is of no use to a
+   two such places, the way to it from the other, in the part's own directions), or 'rim' (an angle's: the end of a round
+   edge seen from the side, where the outline of a cone or a cylinder ends; side as before). An edge with none of them is of no use to a
    length: it is kept, and listed as lost */
-function normEnd(r, centre, cut) {
+function normEnd(r, centre, cut, rim) {
   const o = normRef(r);
   if (!o || o.ref.kind !== 'edge') return o;
+  const side = Array.isArray(r.side) && r.side.length === 3 && r.side.every(Number.isFinite) && Math.abs(Math.hypot(...r.side) - 1) < 0.01;
   if (r.at === 'centre' && centre) o.at = 'centre';
-  else if (r.at === 'cut' && cut) {
-    o.at = 'cut';
-    if (Array.isArray(r.side) && r.side.length === 3 && r.side.every(Number.isFinite) && Math.abs(Math.hypot(...r.side) - 1) < 0.01) o.side = r.side.slice();
-  }
+  else if ((r.at === 'cut' && cut) || (r.at === 'rim' && rim && side)) { o.at = r.at; if (side) o.side = r.side.slice(); }
   return o;
 }
 const dfin = (v, d) => (Number.isFinite(v) ? +v : d);
@@ -113,7 +114,7 @@ function normSheet(d, k, vtaken) {
     const o = { id, view: old(m.view), t: m.t, off: dfin(m.off, m.t === 'ang' ? 15 : 10) };
     if (m.t === 'lin') { const c = cuts(o.view), a = normEnd(m.a, true, c), b = normEnd(m.b, true, c); if (!a || !b) continue; Object.assign(o, { a, b, dir: ['h', 'v', 'a'].includes(m.dir) ? m.dir : 'h' }); }
     else if (m.t === 'dia' || m.t === 'rad') { const a = normRef(m.a); if (!a || a.ref.kind !== 'edge') continue; Object.assign(o, { a, ang: dfin(m.ang, 45) }); }
-    else if (m.t === 'ang') { const r = ['a', 'b', 'c', 'd'].map(k2 => normEnd(m[k2], false, cuts(o.view))); if (r.some(x => !x)) continue; Object.assign(o, { a: r[0], b: r[1], c: r[2], d: r[3] }); }
+    else if (m.t === 'ang') { const r = ['a', 'b', 'c', 'd'].map(k2 => normEnd(m[k2], false, cuts(o.view), true)); if (r.some(x => !x)) continue; Object.assign(o, { a: r[0], b: r[1], c: r[2], d: r[3] }); }
     else o.axis = m.axis === 'y' ? 'y' : 'x';
     dims.push(Object.assign(o, normTol(m)));
   }

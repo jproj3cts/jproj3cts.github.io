@@ -111,8 +111,8 @@ async function sheetMarks(D, items) {
     if (!d[k]) continue;
     const it = itemOf(d[k]);
     if (!it) continue;
-    const F = d[k].at === 'cut' && frameOf(D, D.views.find(v => v.id === d.view));
-    reqs.push(Object.assign({ doc: it.doc, part: it.part, p: it.p, q: it.q, ref: d[k].ref }, d[k].at ? { at: d[k].at } : {}, F ? { cut: F.cut, side: d[k].side } : {})); slots.push([d.id, k]);
+    const F = (d[k].at === 'cut' || d[k].at === 'rim') && frameOf(D, D.views.find(v => v.id === d.view));
+    reqs.push(Object.assign({ doc: it.doc, part: it.part, p: it.p, q: it.q, ref: d[k].ref }, d[k].at ? { at: d[k].at } : {}, F ? { cut: F.cut, eye: F.n, side: d[k].side } : {})); slots.push([d.id, k]);
   }
   const located = {};
   if (reqs.length) { const got = await kernelAsk('drawLocate', { reqs }); got.forEach((g, i) => { const [id, k] = slots[i]; (located[id] || (located[id] = {}))[k] = g; }); }
@@ -267,8 +267,28 @@ function drwLineAt(sx, sy) {
   }
   if (!best) return null;
   // its ends as corners of the model (so the angle follows the model)
-  const v = L.views.find(x => x.id === best.view), cornerAt = q => { let s0 = null, d0 = 1e-3; for (const x of drwShown(v).cuts) if (Math.hypot(x.q[0] - q[0], x.q[1] - q[1]) < d0) return Object.assign({ view: v.id }, x.s); for (const s of DR.snaps) if (s.kind === 'vertex') { const p = framePoint(v.F, s.w), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < d0) { d0 = d; s0 = Object.assign({ view: v.id }, s); } } return s0; };
+  const v = L.views.find(x => x.id === best.view), cornerAt = q => { let s0 = null, d0 = 1e-3; for (const x of drwShown(v).cuts) if (Math.hypot(x.q[0] - q[0], x.q[1] - q[1]) < d0) return Object.assign({ view: v.id }, x.s); for (const s of DR.snaps) if (s.kind === 'vertex') { const p = framePoint(v.F, s.w), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < d0) { d0 = d; s0 = Object.assign({ view: v.id }, s); } } return s0 || rimAt(v, q); };
   best.corners = best.ends.map(cornerAt);
+  return best;
+}
+/* the round edge seen from the side whose end is at a point of a view (where a cone's or a cylinder's outline ends), the
+   nearest to the eye: held to by its two faces, and which of its two ends it is, in the part's own directions */
+function rimAt(v, q) {
+  const n = v.F.n, cut = v.F.cut, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  let best = null, near = -Infinity;
+  for (const s of DR.snaps) {
+    if (s.kind !== 'edge' || Math.abs(dot(s.n, n)) > 1e-6) continue;
+    const way = dcr(s.n, n);
+    for (const sg of [1, -1]) {
+      const side = way.map(x => sg * x), w = s.w.map((x, i) => x + s.r * side[i]), p = framePoint(v.F, w);
+      if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-3 || dot(w, n) < near + 1e-6) continue;
+      if (cut && dot(w, cut.n) - dot(cut.o, cut.n) > 1e-6) continue;
+      // (part of a circle may stop short of there)
+      if (!s.full && !s.pts.some((a, i) => i && dist3(a, w) + dist3(s.pts[i - 1], w) <= 1.01 * dist3(a, s.pts[i - 1]))) continue;
+      const [x, y, z, t] = s.item.q;
+      near = dot(w, n); best = Object.assign({}, s, { view: v.id, at: 'rim', w, side: turned3({ q: [-x, -y, -z, t] }, side) });
+    }
+  }
   return best;
 }
 /* where a section line through a point of a view goes: up the view (Shift: across it), held to a hole's centre or a

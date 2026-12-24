@@ -473,6 +473,17 @@ export function loopStand() {
   const R = (LS.last && LS.cache.get(LS.last)) || null, old = R ? null : landed(Sys), Q = R || old;
   return { servos: Sys.servos, dets: Sys.dets, R, old, refused: !!Q && Sys.servos.every(S => (Q.servos[S.id] || {}).refused) };
 }
+/* whether a loop is closed on the bench at all, solved or not (cheap: asked at every look at the Scan tab) */
+export const loopClosedHere = () => { const Sys = loopSystem(); return !!Sys && Sys.servos.some(S => S.lock !== 'off'); };
+/* read() with the bench as the loops leave it: every drive where the loop ends and the other drives at their mean, the
+   bench traced there and put back. { v }, v null while the loop is being worked out; { refused } where it cannot be.
+   (What read() needs of a worker is worked out here and now: a worker is given the bench with its drives at rest) */
+export function loopEnded(read) {
+  const L = loopStand(), S = STUDY.step, waits = S && S.waits;
+  if (!L || L.refused || !L.R) return { v: null, refused: !!L && L.refused };
+  if (S) S.waits = false;
+  try { return { v: ELEC_IN.withOptics(() => { for (const d of L.R.drives) { const el = getEl(d.id); if (el) ELEC_IN.applyDrive(el, d.v, d.port); } }, read) }; } finally { if (S) S.waits = waits; }
+}
 function lpBenchKey() {
   const els = project.elements.filter(e => e.type === 'elec' && ELEC_KINDS[e.kind]);
   return ELEC_IN.restKey() + '|' + JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = e; return rest; }), (project.fibres || []).filter(F => F.wire).map(F => [F.a, F.b])]);
@@ -587,6 +598,8 @@ function loopRun0() {
   const xEnd = run.xEnd, uEnd = run.uEnd;
   const lin = linear(Sys, R0, Map0, xEnd, uEnd, cavPole, false, run.limits, end);
   const out = { key, t: run.t, f: Array.from(ELEC_IN.FG), dt, N: run.n, evals: Map0.evals, ms: 0, servos: {}, acts: [], notes,
+    // (every drive as the loop leaves it: loopEnded)
+    drives: [...others.map(o => ({ id: o.el.id, port: o.port, v: o.v })), ...A.map((a, k) => ({ id: a.el.id, port: a.port, v: xEnd[k] }))],
     // (what each photodiode in the loop reads there, for the readouts: engines/elec.js loopReading)
     dets: Object.fromEntries(Sys.dets.map((D, j) => [D.el.id, end && !D.ch ? { V: end[j].dc, mw: end[j].mw } : null]).filter(q => q[1])) };
   Sv.forEach((S, i) => {

@@ -2,7 +2,7 @@ import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, future, project, selectedId } from '../state/project.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
-import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceAdoptable, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
+import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTraceKey, traceAdoptable, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
 import { lightMs } from '../engines/screen-stats.js';
 import {
   STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepKeep, stepKeyOf, stepMaps, stepDelete,
@@ -10,7 +10,7 @@ import {
 } from '../engines/sweep-store.js';
 import { H, W, answerFirst, answering, requestRender, setDrawHeld, viewShut } from './render.js';
 import { heavyLook, heavySaid } from './heavy.js';
-import { getPath, setParam } from '../state/params.js';
+import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
 import { MODS } from '../core/modulators.js';
 import { ATOMS, ATOM_ISO, C_SI } from '../core/cells.js';
 import { fbgBand } from '../core/fbg.js';
@@ -147,7 +147,7 @@ export function stepValue(sw, i, n, P) {
    worked out from nothing at every move of the hand */
 export function sweepSnap(el, path, frac) {
   const sw = el.sweeps[path], want = sweepValue(sw, frac);
-  const R = fieldRendered && fieldWanted() && fieldRendered.keys.has(sweepKey(el, path)) ? fieldRendered : null, n = R ? R.n : fieldFramesOf(sw), P = R ? R.period : 1 / sw.freq;
+  const R = fieldRendered && fieldWanted() && fieldRendered.keys.has(sweepKey(el, path)) ? fieldRendered : null, n = R ? R.n : playStepsOf(sw), P = R ? R.period : 1 / sw.freq;
   let best = want, d = Infinity;
   for (let i = 0; i < n; i++) { const v = stepValue(sw, i, n, P), e = Math.abs(v - want); if (e < d) { d = e; best = v; } }
   return best;
@@ -242,6 +242,46 @@ export function tracedHere() {
 }
 /* the step just set is one the worker traces (page/workers.js traceWaits): steps said to be in are not this bench's */
 export function tracesLeft() { if (TRACES.run && !TRACES.run.behind) tracesStop(); }
+/* ---- the steps a sweep plays on with no field to render ----
+   Its own Steps, or, with none set, about PLAIN_HZ a second of its own clock, so that it moves evenly: 60 a cycle at 0.5 Hz.
+   Never fewer than the field's count, nor more than its Steps may be or than the memory its traces may have holds (PLAIN_BYTES).
+   With its field rendered, or with a Particle whose light on the bench is solved for each step, every step is a wait: there
+   it keeps the field's count (fieldFramesOf). A computer that cannot draw so many steps is asked for fewer (plainPace): the
+   steps are to take at most PLAIN_SHARE of its time, which leaves the page over 20 frames a second. */
+const PLAIN_HZ = 30, PLAIN_SHARE = 0.65, PLAIN_BYTES = 150e6, PLAIN_LOOK_MS = 1000;
+const PLAIN = { gen: -1, hz: PLAIN_HZ, most: SWEEP_STEPS_MAX, t0: null, n: 0, moved: 0, gap: 0, last: null };
+export function playStepsOf(sw) {
+  if (!sw || sw.steps || !(sw.freq > 0) || fieldWanted() || project.elements.some(e => e.type === 'particle' && e.scatLight !== false)) return fieldFramesOf(sw);
+  return Math.max(FIELD_FRAMES, Math.min(PLAIN.gen === loadGen ? PLAIN.most : SWEEP_STEPS_MAX, 2 * Math.round((PLAIN.gen === loadGen ? PLAIN.hz : PLAIN_HZ) / sw.freq / 2)));
+}
+/* (as a sweep starts, or its steps are other steps) */
+function plainBegin() {
+  if (PLAIN.gen !== loadGen) { PLAIN.gen = loadGen; PLAIN.hz = PLAIN_HZ; PLAIN.most = SWEEP_STEPS_MAX; }
+  PLAIN.t0 = null;
+}
+/* the steps a second a page can be asked for that drew `frames` frames in `ms`, `moved` of them a sweep's step: hz as it
+   was where it kept up (22 frames a second or more), else as many as take PLAIN_SHARE of its time, a frame that moved
+   nothing taken to last a sixtieth of a second */
+export function plainHz(hz, frames, moved, ms) {
+  if (!moved || frames * 1000 / ms >= 22) return hz;
+  const each = Math.max(1, ms - (frames - moved) * 1000 / 60) / moved;
+  return Math.min(hz, PLAIN_SHARE * 1000 / each);
+}
+/* a frame of the play at t, its sweeps on steps of their own, moved: a new step of them. Looked at once a second: fewer
+   steps from then on where the page falls behind, for as long as the bench is open (never more again: the steps would be
+   others at every look). A second with one long halt in it (the 3D view opened, another window) says nothing of the rest */
+export function plainPace(t, moved) {
+  if (PLAIN.gen !== loadGen) plainBegin();
+  if (PLAIN.t0 === null) { PLAIN.t0 = PLAIN.last = t; PLAIN.n = PLAIN.moved = PLAIN.gap = 0; return; }
+  PLAIN.gap = Math.max(PLAIN.gap, t - PLAIN.last); PLAIN.last = t; PLAIN.n++; if (moved) PLAIN.moved++;
+  const ms = t - PLAIN.t0;
+  if (ms < PLAIN_LOOK_MS) return;
+  const hz = PLAIN.gap > ms / 2 ? PLAIN.hz : plainHz(PLAIN.hz, PLAIN.n, PLAIN.moved, ms), n = () => [...playing.values()].map(p => { const e = getEl(p.id); return playStepsOf(e && e.sweeps && e.sweeps[p.path]); }).join();
+  const was = n(), kept = stepMaps.trace.size;
+  PLAIN.t0 = null; PLAIN.hz = hz;
+  if (kept) PLAIN.most = Math.min(PLAIN.most, 2 * Math.floor(PLAIN_BYTES * kept / stepBytes(['trace']) / 2));
+  if (n() !== was) aheadPlain();
+}
 /* the steps of a cycle, coarse to fine: every 8th, then every 4th, 2nd, and the rest */
 function sweepCoarseToFine(n) {
   const order = [], seen = new Set();
@@ -249,13 +289,14 @@ function sweepCoarseToFine(n) {
   return order;
 }
 /* the run the sweeps' store keeps steps for (engines/sweep-store.js): these sweeps over n steps of the cycle */
-function sweepRun(list, n, period) {
-  const ask = (k, i) => stepValue(list[k][0].sweeps[list[k][1]], i, n, period(list[k][0], list[k][1]));
+// (also: another count of steps of the same sweeps whose kept things are this run's too, after its own)
+function sweepRun(list, n, period, also = 0) {
+  const ask = (k, i) => stepValue(list[k][0].sweeps[list[k][1]], i < n ? i : i - n, i < n ? n : also, period(list[k][0], list[k][1])), all = n + also;
   // each step's values as the bench holds them (a setting keeps to its limits, an angle comes round): set, read, put back
   const saved = list.map(([el, path]) => getPath(el, path)), held = [];
-  for (let i = 0; i < n; i++) { list.forEach(([el, path], k) => setParam(el, path, ask(k, i))); held.push(list.map(([el, path]) => getPath(el, path))); }
+  for (let i = 0; i < all; i++) { list.forEach(([el, path], k) => setParam(el, path, ask(k, i))); held.push(list.map(([el, path]) => getPath(el, path))); }
   list.forEach(([el, path], k) => setParam(el, path, saved[k]));
-  return stepRunBegin(list.map(([el, path]) => [el.id, path]), n, ask, sweepShapes(list), (k, i) => held[i][k]);
+  return stepRunBegin(list.map(([el, path]) => [el.id, path]), all, ask, sweepShapes(list) + (also ? '+' + also : ''), (k, i) => held[i][k]);
 }
 /* where each setting was as its sweep began to play (v), and where the play last left it (at): paused there, its row in
    the dock offers the way back (ui/sweeps-window.js). Played on from there, the first is kept, and so it is when the
@@ -402,13 +443,15 @@ function startLoop() {
 /* (their run, for the store: the steps they share; none when each steps to its own count or rate) */
 function plainRun(list) {
   if (!list.length) return 0;
-  const sw0 = list[0][0].sweeps[list[0][1]], n = fieldFramesOf(sw0);
-  if (list.some(([e, p]) => fieldFramesOf(e.sweeps[p]) !== n || e.sweeps[p].freq !== sw0.freq)) { stepInvalidate('run'); return 0; }
-  sweepRun(list, n, (e, p) => 1 / e.sweeps[p].freq);
+  const sw0 = list[0][0].sweeps[list[0][1]], n = playStepsOf(sw0), f = fieldFramesOf(sw0);
+  if (list.some(([e, p]) => playStepsOf(e.sweeps[p]) !== n || e.sweeps[p].freq !== sw0.freq)) { stepInvalidate('run'); return 0; }
+  // (a field rendered for them before stays kept, for when it is shown again: its steps are this run's as well)
+  sweepRun(list, n, (e, p) => 1 / e.sweeps[p].freq, n !== f && (fieldFrames.bench.size || fieldFrames.screens.size) ? f : 0);
   return n;
 }
 function aheadPlain() {
   scatWork.inSweep = () => playing.size > 0 || !!sweepJob || HOLD.on;
+  plainBegin();
   const list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
   const n = plainRun(list);
   scatWork.sweep = null;
@@ -510,7 +553,7 @@ export function sweepBenchEdited() {
   // The field asked for while a sweep plays without it (Light's tick, a screen's Diffraction tab opened, an Undo):
   // rendered for the steps it plays on, as if it had been played with the field on. Nothing rendered it otherwise, and
   // the page worked each step out as it came, dropped each for the next, and never showed one.
-  { const want = fieldWanted(), on = want && fieldWantedWas === false; fieldWantedWas = want;
+  { const want = fieldWanted(), on = want && fieldWantedWas === false, off = !want && fieldWantedWas === true; fieldWantedWas = want;
     // The field no longer wanted while it renders (Rays or Gaussian beams chosen, nothing else showing it): the render
     // stops, its bars go and the sweep plays on without it. The steps it finished are kept for when it is asked for again
     if (!want && sweepJob) {
@@ -521,6 +564,8 @@ export function sweepBenchEdited() {
       updateActivity(); syncPanel(); updateSweepButtons();
       return;
     }
+    // (no longer wanted once rendered: it plays on steps of its own again, the field's kept for when it is)
+    if (off && playing.size && !sweepJob) aheadPlain();
     if (on && playing.size && !sweepJob && !fieldRendered) { clearTimeout(sweepEditTimer); sweepEditTimer = setTimeout(() => { if (playing.size && !sweepJob && !fieldRendered && fieldWanted()) sweepStepsChanged('field'); }, 350); return; } }
   if (!sweepJob && !(fieldRendered && fieldRendered.ref)) {
     // (no field: the steps of a bench slow to trace are other steps now, traced ahead again once the hand is off it)
@@ -704,8 +749,8 @@ export function syncPhases() {
    worked out live, as it always was. */
 export const FIELD_FRAMES = 24;               // samples per cycle, unless a sweep sets its steps
 /* the samples a cycle a sweep's field is rendered at: FIELD_FRAMES, unless it sets its own Steps (each step is a field
-   to render, so the count is kept low; a slow sweep that should glide asks for more with its Steps). A sweep with no
-   Steps set plays on these steps whether or not the field is rendered (ui/optimise.js tick) */
+   to render, so the count is kept low; a slow sweep that should glide asks for more with its Steps). With no field to
+   render a sweep plays on more of them (playStepsOf) */
 export const fieldFramesOf = sw => (sw && sw.steps) || FIELD_FRAMES;
 const FIELD_KEEP = 400;                // rendered fields kept, oldest dropped first
 /* (the frames are layers of the sweeps' one store, engines/sweep-store.js, where every step's kept things are, and which

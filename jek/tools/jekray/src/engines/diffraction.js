@@ -974,7 +974,7 @@ export function popDiffraction(el, R, opts) {
     cm.forEach((c, k) => { const a = L2.slice(); a.cs = c; vLaunches.set(key + '~' + k, a); });
   }
   // the finest fringes: the steepest angle between two beams of one launch. Where anything interferes the map takes three
-  // pixels to its finest fringe, from 256 across up to 1024 (past that the fringes alias, and the panel says so)
+  // pixels to its finest fringe, from 256 across up to 1024 (past that a pixel is the mean over its fringes, and the panel says so)
   let pFine = Infinity;
   for (const L2 of launches.values()) for (let i = 0; i < L2.length; i++) for (let j = i + 1; j < L2.length; j++) {
     const a = L2[i].sg.b, b = L2[j].sg.b, ang = Math.acos(Math.min(1, a.dx * b.dx + a.dy * b.dy));
@@ -984,7 +984,11 @@ export function popDiffraction(el, R, opts) {
   // the page could not draw)
   // (its size at the bench's accuracy: 128 incoherent at Normal, at least 256 coherent, fringes three pixels apart)
   const MAP_NA = accN(MAP_N, 32, 512, 'map'), MNc = coherent ? Math.max(accN(256, 64, 1024, 'map'), Math.min(1024, Math.ceil(3 * 2 * H / pFine))) : MAP_NA, MN = Number.isFinite(MNc) ? MNc : MAP_NA;
-  const map = new Float32Array(MN * MN), inc = new Float32Array(MN * MN), pm = polMaps(MN);
+  // (a field with samples closer than the map's pixels, a small spot or fine rings: nine points a pixel, meant below. Where
+  // beams interfere the map has pixels enough already, and its fringes are meant pair by pair)
+  const near = h2 => { const F = h2.Gm || h2.G, p = Math.abs(h2.p) || 1; return h2.sg.eng === '2d' ? Math.min(F.ax.d / p, F.ay.d) : F.R / F.re.length; };
+  const K = !coherent && MN * 3 <= 512 && hits.some(h2 => near(h2) < 2 * H / MN) ? 3 : 1, MS = MN * K;
+  let map = new Float32Array(MS * MS), inc = new Float32Array(MS * MS), pm = polMaps(MS);
   // Stokes parameters over the whole spot, from the fields as they add at each point:
   // S1 = |Ep|^2 - |Es|^2 (in the bench plane against out of it), S2 at 45 degrees, S3 the
   // circular part, positive right-handed as the tracer counts it. Launches add as Stokes.
@@ -992,53 +996,85 @@ export function popDiffraction(el, R, opts) {
   const domL = [...vLaunches.values()].find(L2 => L2.includes(dom));
   // the cross terms between the arrivals of one launch at each point, Σ_{i<j} E_j·E_i*, summed over its incoherent parts, so how
   // deep its fringes run there (2|X| over the powers' sum) whatever phase the map's pixels happen to fall on
-  const xr = new Float32Array(MN * MN), xi = new Float32Array(MN * MN), cross = new Float32Array(MN * MN);
+  const xr = new Float32Array(MS * MS), xi = new Float32Array(MS * MS);
+  let cross = new Float32Array(MS * MS);
   let xKey = null;
-  const flush = () => { for (let i = 0; i < MN * MN; i++) { if (xr[i] || xi[i]) cross[i] += Math.hypot(xr[i], xi[i]); xr[i] = 0; xi[i] = 0; } };
+  const flush = () => { for (let i = 0; i < MS * MS; i++) { if (xr[i] || xi[i]) cross[i] += Math.hypot(xr[i], xi[i]); xr[i] = 0; xi[i] = 0; } };
   // (the pixels in the WebAssembly kernels where they are in, and there is room for the map: the same steps in the same
   // order, field-wasm.js; its maps are read back between launches, where the cross terms are taken, and at the end)
-  const WK = fieldWasm(), WM = WK && WK.screenMap(MN), e4 = [0, 0, 0, 0];
+  const WK = fieldWasm(), WM = WK && WK.screenMap(MS), e4 = [0, 0, 0, 0];
   // the same light a wavelength at a time, where more than one arrives (a sensor answers each by its own efficiency):
   // what each launch added to the map, kept under its wavelength
   const nms = new Set(hits.map(h2 => h2.sg.b.nm)), bands = nms.size > 1 ? new Map() : null;
-  const seen = bands ? new Float32Array(MN * MN) : null, now = bands && WM ? new Float32Array(MN * MN) : null;
+  const seen = bands ? new Float32Array(MS * MS) : null, now = bands && WM ? new Float32Array(MS * MS) : null;
   const band = L2 => {
     if (!bands) return;
     const nm = L2[0].sg.b.nm, cur = WM ? WM.peek(now) : map;
-    if (!bands.has(nm)) bands.set(nm, new Float32Array(MN * MN));
+    if (!bands.has(nm)) bands.set(nm, new Float32Array(MS * MS));
     const to = bands.get(nm);
-    for (let i = 0; i < MN * MN; i++) { to[i] += cur[i] - seen[i]; seen[i] = cur[i]; }
+    for (let i = 0; i < MS * MS; i++) { to[i] += cur[i] - seen[i]; seen[i] = cur[i]; }
+  };
+  // fringes finer than three of the map's pixels, somewhere two beams of one launch have their light: a point no longer
+  // stands for its pixel there, and that launch's pixels are each the mean over their own area
+  let fine = false;
+  const fineIn = (L2, parts) => {
+    if (L2.length < 2) return false;
+    const A = [0, 0], B = [0, 0], turns = 2 * Math.PI / 3 / (2 * H / MS);
+    for (const h2 of L2) for (const [a, b] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) {
+      const u = clamp(h2.ly + a * (h2.st.wx || h2.st.w) / (h2.p || 1), cU - H, cU + H), v = clamp((h2.lz || 0) + b * (h2.st.wy || h2.st.w), cV - H, cV + H);
+      for (let i = 0; i < parts.length; i++) for (let j = 0; j < i; j++) {
+        mapSlopeTo(parts[i].D, u, v, A); mapSlopeTo(parts[j].D, u, v, B);
+        if (Math.hypot(A[0] - B[0], A[1] - B[1]) > turns) return true;
+      }
+    }
+    return false;
   };
   for (const [vk, L2] of vLaunches) {
     const base = String(vk).split('~')[0];
     if (xKey !== null && base !== xKey) { if (WM) WM.cross(cross); else flush(); }
     xKey = base;
     const parts = L2.map((h2, i) => ({ D: mapPart(h2, sYx, sYy), c: (L2.cs ? L2.cs[i] : 1) * h2.lw }));
-    if (WM) { WM.launch(parts, cU, cV, H, L2 === domL, stokes); band(L2); continue; }
-    for (let jv = 0; jv < MN; jv++) {
-      const v = cV + ((jv + 0.5) / MN * 2 - 1) * H;
-      for (let iu = 0; iu < MN; iu++) {
-        const u = cU + ((iu + 0.5) / MN * 2 - 1) * H;
+    const mean = fineIn(L2, parts), half = H / MS, es = [], gs = [0, 0];
+    fine = fine || mean;
+    if (WM) { WM.launch(parts, cU, cV, H, L2 === domL, stokes, mean); band(L2); continue; }
+    for (let jv = 0; jv < MS; jv++) {
+      const v = cV + ((jv + 0.5) / MS * 2 - 1) * H;
+      for (let iu = 0; iu < MS; iu++) {
+        const u = cU + ((iu + 0.5) / MS * 2 - 1) * H;
         let sr = 0, si = 0, pr = 0, pi = 0, ii = 0, Xr = 0, Xi = 0;
+        es.length = 0;
         for (const P of parts) {
           if (!mapFieldTo(P.D, u, v, e4)) continue;
           const c = P.c, e0 = c * e4[0], e1 = c * e4[1], e2 = c * e4[2], e3 = c * e4[3];
           Xr += e0 * sr + e1 * si + e2 * pr + e3 * pi; Xi += e1 * sr - e0 * si + e3 * pr - e2 * pi;
           sr += e0; si += e1; pr += e2; pi += e3;
           ii += e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;
+          if (mean) { mapSlopeTo(P.D, u, v, gs); es.push([e0, e1, e2, e3, gs[0], gs[1]]); }
         }
-        const Is = sr * sr + si * si, Ip = pr * pr + pi * pi;
-        map[jv * MN + iu] += Is + Ip;
-        inc[jv * MN + iu] += ii;
-        xr[jv * MN + iu] += Xr; xi[jv * MN + iu] += Xi;
-        stokes[0] += Is + Ip; stokes[1] += Ip - Is; stokes[2] += 2 * (pr * sr + pi * si); stokes[3] += -2 * (pi * sr - pr * si);
-        pm.add(jv * MN + iu, sr, si, pr, pi, L2 === domL);
+        let Is = sr * sr + si * si, Ip = pr * pr + pi * pi, S2 = 2 * (pr * sr + pi * si), S3 = -2 * (pi * sr - pr * si);
+        // (each pair's cross term as its mean over the pixel, by how far its phase runs across it)
+        for (let i = 1; i < es.length; i++) for (let j = 0; j < i; j++) {
+          const a = es[i], b = es[j], w = 2 * (1 - meanCos((a[4] - b[4]) * half) * meanCos((a[5] - b[5]) * half));
+          Is -= w * (a[0] * b[0] + a[1] * b[1]); Ip -= w * (a[2] * b[2] + a[3] * b[3]);
+          S2 -= w * (a[2] * b[0] + a[3] * b[1] + b[2] * a[0] + b[3] * a[1]); S3 += w * (a[3] * b[0] - a[2] * b[1] + b[3] * a[0] - b[2] * a[1]);
+        }
+        map[jv * MS + iu] += Is + Ip;
+        inc[jv * MS + iu] += ii;
+        xr[jv * MS + iu] += Xr; xi[jv * MS + iu] += Xi;
+        stokes[0] += Is + Ip; stokes[1] += Ip - Is; stokes[2] += S2; stokes[3] += S3;
+        if (es.length) pm.put(jv * MS + iu, Ip - Is, S2, S3, sr, si, pr, pi, L2 === domL);
+        else pm.add(jv * MS + iu, sr, si, pr, pi, L2 === domL);
       }
     }
     band(L2);
   }
   if (WM) { WM.cross(cross); WM.end(map, inc, pm); }
   else flush();
+  if (K > 1) {
+    [map, inc, cross] = [map, inc, cross].map(A => binned(A, MN, K));
+    if (bands) for (const [nm, A] of bands) bands.set(nm, binned(A, MN, K));
+    pm = pm.binned(K);
+  }
   // how much the fields added up to, and how deep the fringes run where the beams are
   let sC = 0, sI = 0, iMax = 0;
   for (let i = 0; i < MN * MN; i++) { sC += map[i]; sI += inc[i]; iMax = Math.max(iMax, inc[i]); }
@@ -1049,8 +1085,6 @@ export function popDiffraction(el, R, opts) {
   if (dark) { map.fill(0); if (bands) for (const b of bands.values()) b.fill(0); stokes.fill(0); sC = 0; }
   const interference = coherent && sI > 0 ? sC / sI : null;
   const visibility = coherent && iMax > 0 ? vMax : null;
-  // fringes finer than the map
-  const fine = pFine < 3 * 2 * H / MN;
 
   const tilt = Math.acos(Math.min(1, Math.abs(dom.p))) / deg;
   // The peak is all the light's at the brightest point: what arrives added as the map adds it (an unpolarised source's
@@ -1075,10 +1109,27 @@ export function popDiffraction(el, R, opts) {
     });
     let im = 0; for (let i = 1; i < MN * MN; i++) if (map[i] > map[im]) im = i;
     starts.push([cU + ((im % MN + 0.5) / MN * 2 - 1) * H, cV + ((Math.floor(im / MN) + 0.5) / MN * 2 - 1) * H]);
-    // the brightest start, then steps of a map pixel, halved while none is brighter
-    let [u, v] = starts[0], I = at(groups, u, v);
-    for (const [a1, b1] of starts) { const q = at(groups, a1, b1); if (q > I) { I = q; u = a1; v = b1; } }
-    for (let s = 2 * H / MN, it = 0; it < 400 && s > 2 * H / MN * 1e-3; it++) {
+    // the brightest start (where a pixel is a mean over its fringes, their crest nearest each, looked for across each pair's
+    // own fringe), then steps of a map pixel, or of a quarter fringe if finer, halved while none is brighter
+    let [u, v] = starts[0], I = at(groups, u, v), step = 2 * H / MN;
+    const better = (a1, b1) => { const q = at(groups, a1, b1); if (q > I) { I = q; u = a1; v = b1; } };
+    for (const [a1, b1] of starts) {
+      better(a1, b1);
+      if (fine) for (const ps of groups) for (let i = 1; i < ps.length; i++) for (let j = 0; j < i; j++) {
+        const a = [0, 0], b = [0, 0]; mapSlopeTo(ps[i].D, a1, b1, a); mapSlopeTo(ps[j].D, a1, b1, b);
+        const gx = a[0] - b[0], gy = a[1] - b[1], g = Math.hypot(gx, gy), P = 2 * Math.PI / g;
+        if (!(P < 3 * 2 * H / MN)) continue;
+        step = Math.min(step, P / 4);
+        for (let k = -8; k <= 8; k++) better(a1 + gx / g * P * k / 16, b1 + gy / g * P * k / 16);
+        // (and from crest to crest, by whole fringes, and along them)
+        for (let m = Math.max(1, Math.round(H / 8 / P)); m >= 1; m = m > 1 ? m >> 1 : 0) for (let it = 0; it < 20; it++) {
+          const was = I, u0 = u, v0 = v, d = m * P / g;
+          better(u0 + gx * d, v0 + gy * d); better(u0 - gx * d, v0 - gy * d); better(u0 - gy * d, v0 + gx * d); better(u0 + gy * d, v0 - gx * d);
+          if (I === was) break;
+        }
+      }
+    }
+    for (let s = step, it = 0; it < 400 && s > 2 * H / MN * 1e-3; it++) {
       let q = I, to = null;
       for (const [a1, b1] of [[s, 0], [-s, 0], [0, s], [0, -s]]) { const w = at(groups, u + a1, v + b1); if (w > q) { q = w; to = [u + a1, v + b1]; } }
       if (to) { [u, v] = to; I = q; } else s /= 2;
@@ -1177,7 +1228,22 @@ export function mapPart(h2, sYx, sYy) {
     bR: two ? 0 : (G.sphere ? -k / (2 * G.z) : 0), bx: two ? (popInside(G.ax.z, G.ax.zR) ? 0 : -k / (2 * G.ax.z)) : 0, by: two ? (popInside(G.ay.z, G.ay.zR) ? 0 : -k / (2 * G.ay.z)) : 0,
     J: popJ(b), g: b.par ? -1 : 1, ly: h2.ly, lz: h2.lz || 0, tip: h2.vs ? 1 : 0, hx, ez: (h2.vs || 0) * hx, lcz: h2.ldy3 || cz, p: h2.p };
 }
+/* a map of n K by n K points as n by n, each the mean of its K by K */
+export function binned(A, n, K) {
+  const out = new Float32Array(n * n), W = n * K;
+  for (let j = 0; j < W; j++) { const q = Math.floor(j / K) * n; for (let i = 0; i < n; i++) for (let k = 0; k < K; k++) out[q + i] += A[j * W + i * K + k]; }
+  for (let i = 0; i < out.length; i++) out[i] /= K * K;
+  return out;
+}
 const mapSC = [0, 0];
+/* the mean of cos(q + x t) over -1 < t < 1, over cos q (the kernel's own steps) */
+const meanCos = x => { if (x < 1e-4 && x > -1e-4) return 1; sinCosTo(x, mapSC); return mapSC[0] / x; };
+/* how fast an arrival's phase runs at (u, v) along the screen and up it, radians per mm: the steep part of what mapFieldTo turns by */
+export function mapSlopeTo(D, u, v, o) {
+  const s = u - D.ly, dv = v - D.lz, x = s * D.p, y = D.tip ? D.hx * dv - D.ez * D.lcz * s : dv, bx = D.two ? D.bx : D.bR, by = D.two ? D.by : D.bR;
+  if (D.tip) { o[0] = -D.k * D.cz * D.hx + 2 * bx * x * D.p - 2 * by * y * D.ez * D.lcz; o[1] = -D.k * D.ez + 2 * by * y * D.hx; }
+  else { o[0] = -D.k * D.cz + 2 * bx * x * D.p; o[1] = 2 * by * y; }
+}
 export function mapFieldTo(D, u, v, o) {
   const s = u - D.ly, dv = v - D.lz, x = s * D.p, y = D.tip ? D.hx * dv - D.ez * D.lcz * s : dv;
   let ph = D.tip ? -D.k * (s * D.cz * D.hx + dv * D.ez) : -D.k * s * D.cz;

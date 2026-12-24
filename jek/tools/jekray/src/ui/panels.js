@@ -6,7 +6,7 @@ import { fmtDbm, fmtFs, fmtFs2, fmtFs3, fmtHz, fmtJ, fmtLen, fmtMw, fmtNum, fmtW
 import { wavelengthColour } from '../core/colour.js';
 import { absorbRange, glassKey, matLabel, refIndex } from '../core/glass.js';
 import { ATOMS, ATOM_ISO, C_SI, KB } from '../core/cells.js';
-import { TRAP_ATOMS, atomLines, particleOf, trapFLabel } from '../core/traps.js';
+import { TRAP_ATOMS, atomLines, particleOf, smallKa, trapFLabel } from '../core/traps.js';
 import { MU_B } from '../core/zeeman.js';
 import { cellDensity, cellPlan, cellProfile, cellResponse, evalPlan, nlcConvert } from '../core/nlc.js';
 import { C_MM } from '../core/modulators.js';
@@ -23,7 +23,7 @@ import { cabs2 } from '../../../shared/core/numeric.js';
 import { filmSubCost } from '../../../shared/core/coatdesign.js';
 import { METAL_NAMES } from '../../../shared/core/metals.js';
 import { hooks } from '../core/hooks.js';
-import { benchNms, figureNms, getEl, lightMode, normElement } from '../state/elements.js';
+import { benchNms, getEl, lightMode, normElement } from '../state/elements.js';
 import { lastTrace } from '../engines/trace.js';
 import { linkBudget, rfSweep } from '../engines/rf-sweep.js';
 import { getCss, inkA, removeFibre } from './render.js';
@@ -145,6 +145,9 @@ export function pulseSection(el) {
   });
   panel.append(helpLine('From the spectral phase across each pulsed laser’s spectrum.', ['Worked out from reference rays traced at ' + PULSE_SAMPLES + ' wavelengths across each pulsed laser’s spectrum: their optical paths through glass, prisms, gratings, chirped mirrors and fibre are the spectral phase, taken at the centre of the arriving beam with each wavelength’s own wavefront tilt, so prism and grating compressors come out without formulas. Pulses by different paths of one laser add as fields (a delay line shows spectral fringes); separate lasers and the two polarisations add as powers. Group delay dispersion (GDD) and third-order dispersion (TOD) are from a fit to the phase; the plot uses the full fit. A pulse whose spectrum a fibre\u2019s nonlinearity reshaped (self-phase modulation) carries that spectrum and its phase on top.'], 'note', 'margin-top:0.4rem'));
 }
+/* what the Trap tab says of a sphere too large for the pull it is given, a small particle's (core/traps.js smallKa); '' for one that is not */
+export const trapRough = (mat, T) => (T.ka <= smallKa(mat, T.np / T.nMed) ? '' : 'The pull of the light is worked out as for a small particle, and this one is large for that: its radius is ' + (+T.ka.toPrecision(2)) + ' of a wavelength/2\u03c0 (ka), past ' + (+smallKa(mat, T.np / T.nMed).toPrecision(2)) + '. So ' +
+  (T.trap ? 'where it is held, the depth and the frequencies are' : 'whether it is held is') + ' rough. The scattered power and the radiation pressure are for its size (Mie theory).');
 /* The screen's Trap tab: an optical trap for a chosen atom or dielectric sphere where the light here is brightest */
 function trapSection(el) {
   const isPart = el.type === 'particle';           // a Particle part: the trap for it where it is, from its scattering run
@@ -185,6 +188,8 @@ function trapSection(el) {
       rows.push(['Light', beamsSaid(T) + ', ' + (T.I >= 1e7 ? (+(T.I / 1e7).toPrecision(4)) + ' kW/cm²' : (+(T.I / 1e4).toPrecision(4)) + ' W/cm²') + (T.trap ? ' where the trap holds it' : isPart ? ' at the particle' : ' at the screen, on the beam’s axis')]);
       if (sph && el.trapShape !== 'sphere') rows.push(['', 'The particle is ' + ({ cylinder: 'a rod', capsule: 'a rod', spheroid: 'a spheroid' })[el.trapShape] + ' (the Scattering tab has its shape): the trap is read for the sphere of the same volume, ' + fmtLen(particleOf(el).rEq * 1e-6) + ' in radius.']);
       if (sph) rows.push(['Particle', (METAL_NAMES[el.trapMat] || el.trapMat) + ', n = ' + (+T.np.toPrecision(5)) + (T.kap > 0 ? ' + ' + (+T.kap.toPrecision(4)) + 'i' : '') + ', radius ' + fmtLen(particleOf(el).rEq * 1e-6) + ' in a medium of n = ' + (+T.nMed.toPrecision(5)) + (el.trapMed === 'bench' ? ' (the bench’s, where the light is)' : '') + ', mass ' + (+(T.mass * 1e3).toPrecision(3)) + ' g']);
+      const rough = sph ? trapRough(el.trapMat, T) : '';
+      if (rough) rows.push(['Pull', rough]);
       if (!T.trap && T.depthK < 0) rows.push(['', 'The particle is repelled by the light (' + (sph ? 'its index is below the medium’s' : 'blue of the D lines') + '): a barrier ' + tK(-T.depthK) + ' high at the brightest point, not a trap.']);
       else if (!T.trap && T.away) rows.push(['', 'No trap near ' + (isPart ? 'the part' : 'the screen') + ': the light pulls the particle away along the beam (' + off(T.dz, T.dz >= 0 ? (isPart ? 'past the part' : 'past the screen') : 'before it') + '), as a collimated beam on its own does. A focus, or a second beam against it for a standing wave, would hold it here.']);
       else if (!T.trap) rows.push(['', 'No stable trap: ' + (sph ? 'radiation pressure outweighs the pull of the focus along the beam (a higher numerical aperture, a smaller particle, or a second beam against it would hold it)' : 'the force does not settle to zero here') + '.']);
@@ -212,7 +217,6 @@ function trapSection(el) {
         rows.push(['Recoil heating', tK(T.heat) + '/s' + (T.trap && T.heat > 0 ? ', the depth in ' + (+(T.depthK / T.heat).toPrecision(3)) + ' s' : '')]);
         if (T.near) rows.push(['', 'Within 1 THz of a D line: hyperfine structure and saturation, left out here, matter.']);
       }
-      if (sph && T.ka > 0.5) rows.push(['', 'The sphere\u2019s radius is ' + (+T.ka.toPrecision(2)) + ' of a wavelength/2\u03c0 (ka). Past about 0.5 the pull of the light on it' + (T.trap ? ', and so where it sits, the depth and the frequencies here, are' : ', and so whether it is held, is') + ' a small dipole\u2019s and only a guide. The scattered power and the radiation pressure are Mie theory\u2019s, for its size.']);
       if (sph && el.trapMed !== 'bench' && Math.abs(T.nMed - T.nBench) > 1e-3) rows.push(['', 'The medium set here (n = ' + (+T.nMed.toPrecision(4)) + ') is not the bench’s where the light is (n = ' + (+T.nBench.toPrecision(4)) + '): the focus is the bench’s. For a liquid, put the trap in a block of it on the bench (Water is in the catalogue) so the focus is right too.']);
       if (T.skipped) rows.push(['', T.skipped + ' beam' + (T.skipped > 1 ? 's' : '') + ' through here left out: no field could be taken for ' + (T.skipped > 1 ? 'them.' : 'it.')]);
     }
@@ -631,7 +635,7 @@ function filmOptions(holder) {
   return out;
 }
 const coatingValue = (el, holder) => (holder.coat.src ? 'film:' + holder.coat.src.id : holder.coat.label === 'Matching layer' && el.mmw ? 'match' : holder.coat.mode === 'band' && holder.coat.label === 'Dielectric HR' ? 'hr' : holder.coat.mode);
-function setCoating(el, holder, v) {
+export function setCoating(el, holder, v) {
   const keep = holder.coat;
   // the coating design workspace, on this face; a coating kept by name there, written here
   // RF's matching layer in JEKray's own coating workspace; an optical face's coating in JEKfilm, which sends it back to this face
@@ -667,7 +671,7 @@ export function mirrorCoatRows(el) {
     setCoating(el, el, v);
   };
   const pc = v => (100 * v >= 99.995 ? '100' : (100 * v).toFixed(100 * v >= 99 ? 2 : 1));
-  const seen = figureNms()[0], at = c => { const F = mirrorCoatAmps(el.coat, c, seen, false); return [cabs2(F.rs), cabs2(F.rp), cabs2(F.ts), cabs2(F.tp)]; };
+  const seen = benchNms()[0], at = c => { const F = mirrorCoatAmps(el.coat, c, seen, false); return [cabs2(F.rs), cabs2(F.rp), cabs2(F.ts), cabs2(F.tp)]; };
   return [
     { name: 'Coating', choose: opts, get, set, title: 'What its face is coated with. Set by hand: a reflectance and what it passes, the same at every wavelength and angle. A protected metal or a dielectric mirror: traced from its layers on glass, so what it reflects changes with the wavelength, the angle and the polarisation.' },
     ...(el.coat ? [
@@ -690,7 +694,7 @@ export function coatingRows(el, holder, label, opts = {}) {
   if (holder.coat.mode === 'ar' || holder.coat.mode === 'custom') rows.append(param('Reflectance (%)', el, coatPath(el, holder) + '.R'));
   if (holder.coat.mode === 'mirror') {
     rows.append(selectField('Metal', Object.entries(MIRROR_METALS), () => holder.coat.metal, v => { holder.coat = normCoat(Object.assign({}, holder.coat, { metal: v })); }));
-    box.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, 'A mirror: the light reflects and none passes; ' + (holder.coat.metal === 'ideal' ? 'all of it, at every wavelength.' : MIRROR_METALS[holder.coat.metal] + ' reflects ' + (100 * mirrorR(holder.coat, figureNms()[0])).toFixed(1) + '% at ' + figureNms()[0] + ' nm and absorbs the rest.')));
+    box.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, 'A mirror: the light reflects and none passes; ' + (holder.coat.metal === 'ideal' ? 'all of it, at every wavelength.' : MIRROR_METALS[holder.coat.metal] + ' reflects ' + (100 * mirrorR(holder.coat, benchNms()[0])).toFixed(1) + '% at ' + benchNms()[0] + ' nm and absorbs the rest.')));
   }
   if (holder.coat.mode === 'band') {
     const base = coatPath(el, holder);

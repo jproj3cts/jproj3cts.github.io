@@ -5092,6 +5092,58 @@ const TESTS = [
     },
   },
   {
+    name: 'With the Sweeps panel on Scan, a setting’s ∿ stays on Scan and picks the setting there, and From and To are edited there',
+    why: 'pressing ∿ jumped to Play, and a range could be set on the Play tab alone (SP-58, SP-205). A setting swept already is picked, one that is not is added; From typed on Scan is the sweep’s own, one Undo step; with the panel shut, or on Play, ∿ still opens Play (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.5, phase: 0, wave: 'sine' });
+      J.load(bench('scanpick', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ name: 'Lens', sweeps: { x: sw(-20, 20), y: sw(-2, 2) } }), screen({ name: 'Screen', x: 60 })]));
+      const tog = path => d.querySelector('#panel [data-path="' + path + '"]').closest('.rt-pcell, .rt-f, .rt-pt-row').querySelector('.rt-sweep-toggle'), tab = () => $('sweepsDock').dataset.tab;
+      const type = (box, v) => { box.focus(); box.value = v; box.dispatchEvent(new W.Event('input', { bubbles: true })); box.dispatchEvent(new W.Event('change', { bubbles: true })); };
+      const el = () => J.byName('Lens'), id = el().id;
+      try {
+        J.select('Lens'); await wait(60);
+        tog('y').click(); await wait(60); const shut = tab();
+        $('btnScan').click(); await wait(60); const first = $('scanVar').value;
+        tog('y').click(); await wait(60); const picked = [tab(), $('scanVar').value, $('scanFrom').value, $('scanTo').value];
+        tog('angle').click(); await wait(60); const added = [tab(), $('scanVar').value, !!el().sweeps.angle];
+        type($('scanFrom'), '-3'); type($('scanTo'), '4'); await wait(60);
+        const range = [el().sweeps.angle.min, el().sweeps.angle.max, $('scanFrom').value, $('scanTo').value];
+        $('scanN').value = '5'; $('scanN').dispatchEvent(new W.Event('change', { bubbles: true }));
+        $('btnUndo').click(); await wait(60); const undone = [el().sweeps.angle.min, el().sweeps.angle.max === 4];
+        d.querySelector('[data-swtab="play"]').click(); await wait(40); tog('y').click(); await wait(60); const play = tab();
+        const ok = shut === 'play' && first === id + '|x' && picked.join() === ['scan', id + '|y', '-2', '2'].join() && added.join() === ['scan', id + '|angle', true].join() && range.join() === '-3,4,-3,4' && undone[0] === -3 && !undone[1] && play === 'play';
+        if (!ok) console.log('scan pick', JSON.stringify([shut, first, picked, added, range, undone, play]));
+        return ok ? 1 : 0;
+      } finally { $('sweepsClose').click(); $('scanN').value = '41'; $('scanN').dispatchEvent(new W.Event('change', { bubbles: true })); }
+    },
+  },
+  {
+    name: 'Scan closes a servo’s loop unless told not to, and says which it did',
+    why: 'the scan of a locked interferometer’s free mirror ran the detector over its fringe, with the drives at rest (US-277). The row is there only with a loop on the bench, ticked; the scan holds 1.26 V, says the loop is solved at each step, and names its measure so; unticked, the plot is of what was chosen before, and the next scan runs down the fringe with the drives at rest. A measure of the loop’s own has it closed whatever is ticked (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), row = () => $('scanLoopRow');
+      const M = (id, name, x, y, angle, o) => Object.assign({ id, type: 'mirror', name, x, y, angle, length: 25.4 }, o), change = n => n.dispatchEvent(new W.Event('change', { bubbles: true }));
+      const els = [{ id: 's', type: 'source', name: 'Source 1', x: -80, y: 0, angle: 0, wavelength: 633, power: 1, gauss: true, w0: 1, z0: 50, width: 2 }, { id: 'bs', type: 'cube', name: 'BS', x: 0, y: 0, angle: 0, size: 12.7, mode: 'npbs', reflect: 50 },
+        M('m1', 'Mirror 1', 25, 0, 180, { piezo: true, piezoK: 20 }), M('m2', 'Mirror 2', 0, 25, 270, { sweeps: { y: { min: 25, max: 25.0001, freq: 0.5, phase: 0, wave: 'sine' } } }), { id: 'pd', type: 'detector', name: 'Detector 1', x: 0, y: -40, angle: 90, length: 3.6, gain: 10000 },
+        { id: 'servo', type: 'elec', kind: 'servo', name: 'Servo', x: 150, y: -150, angle: 0, tsim: 0.05 }, { id: 'dc', type: 'elec', kind: 'dc', name: 'DC', x: -150, y: -150, angle: 0, v: 1.26 }];
+      const B = fibres => ({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, fibres, elements: els });
+      const pick = (id, v) => { $(id).value = v; change($(id)); }, scan = async () => { $('scanRun').click(); for (let i = 0; i < 600 && $('scanRun').disabled; i++) await wait(50); await wait(60); return $('scanResult').textContent; };
+      try {
+        J.load(B([])); await wait(60); $('btnScan').click(); await wait(60); const none = row().hidden;
+        J.load(B([['pd', 0, 'servo', 0], ['dc', 0, 'servo', 1], ['servo', 2, 'm1', 0]].map(([a, i, b, j]) => ({ a: [a, i], b: [b, j], wire: true })))); await wait(100);
+        $('scanN').value = '3'; change($('scanN')); pick('scanTarget', 'pd'); pick('scanFam', 'device'); pick('scanMetric', 'dvolt');
+        const there = [!row().hidden, $('scanLoop').checked, $('scanLoop').disabled], shut = await scan();
+        $('scanLoop').click(); await wait(60); const old = $('scanResult').textContent, rest = await scan();
+        $('scanLoop').click(); pick('scanFam', 'servo'); await wait(60); const own = $('scanLoop').disabled;
+        const ok = none && there.join() === 'true,true,false' && /the loop closed \(V\) on Detector 1 from 1\.2[56]\d* .* to 1\.26/i.test(shut) && /loop solved at each setting/.test(shut) && /^Of what was chosen before/.test(old) && /drives at rest/.test(rest) && !/1\.26 V.* to 1\.26/.test(rest) && own;
+        if (!ok) console.log('scan loop', JSON.stringify([none, there, shut, old, rest, own]));
+        return ok ? 1 : 0;
+      } finally { $('sweepsClose').click(); $('scanLoop').checked = true; pick('scanFam', $('scanFam').options[0] ? $('scanFam').options[0].value : ''); $('scanN').value = '41'; change($('scanN')); }
+    },
+  },
+  {
     name: 'The Scan form starts on the bench tab on show, measures there, gives the setting\u2019s From and To, and says how to sweep one when there is none',
     why: 'with two tabs it offered the first tab\u2019s setting and screen while the second was on show, a box with nothing in it said nothing, and the range scanned was only on the Play tab (1 = as described)',
     want: 1, tol: 0, unit: '',
@@ -5099,7 +5151,7 @@ const TESTS = [
       const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
       const on = (t, x) => [{ type: 'source', id: 'S' + t, name: 'S' + t, x: -40, y: 0, bench: 'b' + t }, { type: 'lens', id: 'L' + t, name: 'L' + t, x: 0, y: 0, angle: 0, bench: 'b' + t, sweeps: { x: sw(-x, x) } }, { type: 'screen', id: 'C' + t, name: 'Cam' + t, x: 60, y: 0, angle: 180, bench: 'b' + t }];
       const open = async els => { J.load({ format: 'jekray', version: 1, benches: [{ id: 'b1', name: 'One', view: { cx: 0, cy: 0, scale: 4 } }, { id: 'b2', name: 'Two', view: { cx: 0, cy: 0, scale: 4 } }], tab: 'b2', elements: els }); await wait(40); $('btnScan').click(); await wait(40); };
-      const now = () => [$('scanVar').value, $('scanTarget').value, ($('scanRange') || {}).textContent, $('scanVar').selectedOptions[0] && $('scanVar').selectedOptions[0].textContent];
+      const now = () => [$('scanVar').value, $('scanTarget').value, $('scanFrom').value + ' to ' + $('scanTo').value + ' ' + $('scanRange').lastElementChild.textContent, $('scanVar').selectedOptions[0] && $('scanVar').selectedOptions[0].textContent];
       try {
         await open([...on(1, 5), ...on(2, 7.5)]); const a = now();
         $('scanVar').value = 'L1|x'; $('scanVar').dispatchEvent(new W.Event('change', { bubbles: true })); const b = now();
@@ -8162,7 +8214,7 @@ const TESTS = [
     name: 'A link opens on the same panels: selection, pins and their tabs',
     why: 'the levitated trap with its particle pinned on the Trap tab and a collimator selected: shared and opened again, the same element shown, the same one pinned, on the same tab',
     want: 1, tol: 0, unit: '',
-    run: J => { J.load(JSON.parse(getDemo('levitated-trap'))); J.select('Particle at the focus', 'trap'); J.pin('Particle at the focus'); J.select('Collimator B');
+    run: J => { J.load(JSON.parse(getDemo('levitated-trap'))); J.select('Nanorod (modelled as a sphere)', 'trap'); J.pin('Nanorod (modelled as a sphere)'); J.select('Collimator B');
       const r = J.shareUiRoundTrip(); return r.same && r.after.pins.length === 1 && r.after.views[r.after.pins[0]].screenTab === 'trap' ? 1 : 0; },
   },
   {
@@ -19063,7 +19115,7 @@ const TESTS = [
   },
   {
     name: 'A sweep with no Steps plays on its automatic fixed steps: only those values, its second cycle traces and solves nothing, its particle’s light added all at once',
-    why: 'the reader’s page: a lens swept in y at 0.5 Hz with Steps blank (automatic: 24 a cycle) before a fused-silica sphere (Mie), the field shown; then the same lens with the field off and no particle (nothing rendered ahead). Every value the lens takes while it plays is one of the cycle’s 24 fixed steps (as stepValue gives them); the particle’s light is held until every step’s answer is in, then shown at every frame; and over a cycle after that nothing is traced or solved on the page (each step’s trace and answer kept). Before, a sweep with no Steps took a new value at every frame: traced each frame, its particle solved live and lagging (1 when all hold)',
+    why: 'the reader’s page: a lens swept in y at 0.5 Hz with Steps blank (automatic: 24 a cycle) before a fused-silica sphere (Mie), the field shown; then the same lens with the field off and no particle (nothing rendered ahead), where it has 30 steps a second, 60 a cycle, or fewer on a machine too busy for them. Every value the lens takes while it plays is one of the cycle’s fixed steps (as stepValue gives them); the particle’s light is held until every step’s answer is in, then shown at every frame; and over a cycle after that nothing is traced or solved on the page (each step’s trace and answer kept). Before, a sweep with no Steps took a new value at every frame: traced each frame, its particle solved live and lagging (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -19083,7 +19135,7 @@ const TESTS = [
         const J = W.JEKray, raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
         J.load(mk(true)); await wait(1200);
         // the fixed steps: 24 a cycle, the sweep's own sine through them
-        const n = 24, fixed = Array.from({ length: n }, (_, i) => sw.min + (sw.max - sw.min) * (1 - Math.cos(2 * Math.PI * i / n)) / 2);
+        const steps = n => Array.from({ length: n }, (_, i) => sw.min + (sw.max - sw.min) * (1 - Math.cos(2 * Math.PI * i / n)) / 2), fixed = steps(24);
         const onStep = y => fixed.some(v => Math.abs(v - y) < 1e-12);
         const y0 = J.byName('Lens').y; let moved = false; J.sweepPlay('Lens', 'y');
         let frames = 0, off = 0, heldSeen = 0, scatBad = 0, scatAt = null, gap = 0; const ys = new Set(), t0 = performance.now();
@@ -19104,14 +19156,15 @@ const TESTS = [
         // with the field off and no particle (nothing rendered ahead): the same fixed steps, and its second cycle traced from those kept
         J.load(mk(false)); await wait(800);
         J.sweepPlay('Lens', 'y');
-        let off3 = 0; const t2 = performance.now(), ys3 = new Set();
-        while (performance.now() - t2 < 2300) { await raf(); const y = J.byName('Lens').y; ys3.add(y); if (!onStep(y)) off3++; }
-        const c3 = J.traceInfo().count, t3 = performance.now();
-        while (performance.now() - t3 < 2200) { await raf(); if (!onStep(J.byName('Lens').y)) off3++; }
+        const n0 = J.layers().steps, on3 = () => { const y = J.byName('Lens').y, n = J.layers().steps; ys3.add(y); most = Math.max(most, n); if (n !== n1) { n1 = n; turns++; } return steps(n).some(v => Math.abs(v - y) < 1e-12); };
+        let off3 = 0, most = 0, n1 = n0, turns = 0; const t2 = performance.now(), ys3 = new Set();
+        while (performance.now() - t2 < 2300) { await raf(); if (!on3()) off3++; }
+        const c3 = J.traceInfo().count, t3 = performance.now(), turned = turns;
+        while (performance.now() - t3 < 2200) { await raf(); if (!on3()) off3++; }
         const traced3 = J.traceInfo().count - c3;
         J.sweepPause();
-        const res = { frames, off, off2, distinct: ys.size, heldSeen, scatBad, scatAt: scatAt !== null, gap, traced, solved, off3, distinct3: ys3.size, traced3 };
-        const ok = moved && off === 0 && off2 === 0 && ys.size >= 10 && heldSeen >= 2 && scatBad === 0 && scatAt !== null && gap === 0 && traced === 0 && solved === 0 && off3 === 0 && ys3.size >= 10 && traced3 === 0;
+        const res = { frames, off, off2, distinct: ys.size, heldSeen, scatBad, scatAt: scatAt !== null, gap, traced, solved, off3, distinct3: ys3.size, traced3, n0, most, turns };
+        const ok = moved && off === 0 && off2 === 0 && ys.size >= 10 && heldSeen >= 2 && scatBad === 0 && scatAt !== null && gap === 0 && traced === 0 && solved === 0 && off3 <= turns && n0 === 60 && ys3.size >= 10 && (traced3 === 0 || turns > turned);
         console.log('sweep layers: glide', JSON.stringify(res));
         return ok ? 1 : 0;
       } finally { f.remove(); }

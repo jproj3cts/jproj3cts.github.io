@@ -1250,3 +1250,19 @@ export function gaussFromFan(el) {
   el.w0 = Math.sqrt(Math.max(1e-12, lam * (-invI / den) / Math.PI));
   el.z0 = -(invR / den);
 }
+/* A laser whose ray fan and waist are not of one beam, as a file may have them (they are kept in step only as one of them
+   is changed): the fan its waist would have, { width, divergence }; null where the two agree, to 5% of the width and of
+   the beam's own spread. A fan with no width is a point's, and is held against the waist it gives. (A fibre's fan and a
+   horn's are set by their own rules) */
+export function fanApart(el) {
+  if (el.type !== 'source' || !el.gauss || el.lamp || el.fibre || el.mmw) return null;
+  const own = Object.assign({}, el), off = (a, b, s) => Math.abs(a - b) > 0.05 * s;
+  if (!(el.width > 0)) {
+    gaussFromFan(own);
+    if (!off(own.w0, el.w0, el.w0) && !off(own.z0, el.z0, Math.PI * el.w0 * el.w0 / (el.wavelength * 1e-6))) return null;
+    Object.assign(own, el);
+  }
+  fanFromGauss(own);
+  const spread = 2 * m2Of(el) * el.wavelength * 1e-6 / (Math.PI * el.w0) / deg;
+  return off(own.width, el.width, own.width) || off(own.divergence, el.divergence || 0, Math.max(spread, Math.abs(own.divergence))) ? { width: own.width, divergence: own.divergence } : null;
+}

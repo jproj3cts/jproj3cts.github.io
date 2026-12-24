@@ -8,22 +8,22 @@ import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, traceScene, zOf } from '../engines/trace.js';
 import { H, W, openedFit, requestRender, resize, selection, stage, sx, sy } from './render.js';
 import { drag, snapVal } from './pointer.js';
-import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, stopAll, syncPhases } from './sweeps.js';
+import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, stopAll, sweepEdited, sweepLimit, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy,
-  scanBench, metricBare, metricRaw, metricRead, metricText, metricTexts, metricsOf, monteCarloGen, plotGone, optimiseGen, optimiseSaid, runStudy, scanGen, scanPeaks,
+  closedKey, closedName, scanBench, metricBare, metricRaw, metricRead, metricText, metricTexts, metricsOf, monteCarloGen, plotGone, optimiseGen, optimiseSaid, runStudy, scanGen, scanPeaks,
   scanValue, sensitivityGen, studyJob
 } from './optimise.js';
-import { fmtNum } from '../core/format.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
-import { benchBox, boxNote, limitText, mainPanel, naming, panelsAsked, panelsToggle, phoneSheet, readEntry, refusalText, renderPanel, showAboutPart, sideTab } from './panel.js';
+import { benchBox, boxNote, limitText, mainPanel, naming, numInput, panelsAsked, panelsToggle, phoneSheet, readEntry, refusalText, renderPanel, showAboutPart, sideTab, withRefs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { designPro } from '../../../shared/ui/pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
 import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots.js';
 import { screenStats } from '../engines/screen-stats.js';
+import { loopClosedHere } from '../engines/loop.js';
 import { STUDIES, keepStudy, studiesNew, studiesOf } from '../engines/data-export.js';
 import { changed, fitView, suppressEls, toast } from './actions.js';
 import { addBench, checkpoint, redo, renderBenchTabs, undo } from './tabs.js';
@@ -841,21 +841,38 @@ export function wireTours() {
       nameVar();
       fillTargets(targetSel);
       if (varSel.value !== was) targetHere();
-      measure();
+      measure(); loopSays();
       if (studyJob && studyJob.tab === 'scan') return;       // (one under way: its plot, till it ends)
       if (keep && shown && shown === STUDIES.scan) showScan(); else clearScan();
     };
     // the scan on show and the state it was last drawn in: where its setting was, and whether the bench had changed since
     let shown = null, shownAt = null, shownOld = false, shownOther = false;
     // (another setting, detector or metric chosen since: the plot is not of what stands beside it)
-    const other = S => varSel.value !== S.id + '|' + S.path || targetSel.value !== S.targetId || metricSel.value !== S.key;
+    const other = S => varSel.value !== S.id + '|' + S.path || targetSel.value !== S.targetId || metricSel.value !== S.pick || closed() !== S.closed;
+    // a servo's loop on the bench: closed at each step unless that is turned off. (One of the loop's own measures has it closed
+    // whatever is chosen)
+    const loopBox = document.getElementById('scanLoop'), loopRow = document.getElementById('scanLoopRow'), ownLoop = () => (metricByKey(metricSel.value) || {}).fam === 'servo';
+    const closed = () => loopClosedHere() && (loopBox.checked || ownLoop());
+    const loopSays = () => { loopRow.hidden = !loopClosedHere(); loopBox.disabled = ownLoop(); };
     const nameVar = () => { const o = varSel.selectedOptions[0]; varSel.title = o && o.value ? o.textContent : ''; nameRange(); };
-    // (its From and To, set on the Play tab)
+    // its From and To: the sweep's own, as on the Play tab, and changed there or here
+    const varNow = () => { const [id, path] = varSel.value.split('|'), el = path ? getEl(id) : null, sw = el && el.sweeps && el.sweeps[path]; return sw ? { el, path, sw } : null; };
+    const range = document.getElementById('scanRange'), unitOf = h('span'), ends = [];
+    withRefs(() => { for (const [key, name] of [['min', 'from'], ['max', 'to']]) {
+      const box = numInput(key === 'min' ? 'scanFrom' : 'scanTo', () => { const q = varNow(); return q ? q.sw[key] : undefined; }, v => {
+        const q = varNow(); if (!q) return false;
+        q.sw[key] = sweepLimit(q.el, q.path, v) ?? v; sweepEdited(q.el, q.path, key);
+      }, { commit: true });
+      box.setAttribute('aria-label', 'Scan ' + name); ends.push(box);
+    } });
+    range.append(ends[0], ' to ', ends[1], ' ', unitOf);
+    ends[0].addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ends[1].focus(); ends[1].select(); } });
     const nameRange = () => {
-      const [id, path] = varSel.value.split('|'), el = getEl(id), sw = el && el.sweeps && el.sweeps[path], box = document.getElementById('scanRange');
-      const u = sw ? swUnit(el, path) : '';
-      box.parentElement.hidden = !sw;
-      box.textContent = sw ? fmtNum(sw.min) + ' to ' + fmtNum(sw.max) + (u ? (u === '\u00b0' ? '' : ' ') + u : '') : '';
+      const q = varNow();
+      range.parentElement.hidden = !q;
+      if (!q) return;
+      for (const box of ends) if (document.activeElement !== box) box.reread();
+      unitOf.textContent = swUnit(q.el, q.path);
     };
     /* what is measured is on the tab of the setting scanned, where that tab has something to measure: light stays on its tab */
     let varTab = null;
@@ -920,32 +937,32 @@ export function wireTours() {
     SW_SYNC.scan = () => {
       if (studyJob) return;
       if (famBox._again) famBox._again();
-      nameRange();
+      nameRange(); loopSays();
       if (!shown || STUDIES.scan !== shown) return;
       const el = getEl(shown.id), v = el && getPath(el, shown.path);
       if ((typeof v === 'number' ? v : null) !== shownAt || behind(shown) !== shownOld || other(shown) !== shownOther) showScan();
     };
-    for (const s of lists) s.addEventListener('change', () => SW_SYNC.scan());        // (after their own: the lists as they end up)
+    for (const s of [...lists, loopBox]) s.addEventListener('change', () => SW_SYNC.scan());        // (after their own: the lists as they end up)
     runBtn.addEventListener('click', () => {
       const [id, path] = (varSel.value || '|').split('|'), el = getEl(id), target = getEl(targetSel.value), key = metricSel.value;
       if (!el || !el.sweeps[path]) { clearScan(); result.textContent = 'Sweep a setting first: the \u223f beside it in its part\u2019s panel.'; return; }
       if (!target || !key) { clearScan(); result.textContent = measurable().length ? 'Pick something to measure.' : NOTHING_READS; return; }
       const n = scanSteps();
       if (studyJob) return;
-      const start = getPath(el, path), sw = el.sweeps[path], range = [sw.min, sw.max], read = metricRead([[target, key]]);
+      const start = getPath(el, path), sw = el.sweeps[path], range = [sw.min, sw.max], shut = closed(), read = metricRead([[target, key]], shut), used = shut ? closedKey(target, key) : key, measured = (shut ? closedName : (t, k) => metricName(k, t))(target, key);
       const m = metricByKey(key) || {}, name = el.name + ': ' + settingName(el, path);
       const own = studiesOf(), of = scanBench(el, path, start), unit = swUnit(el, path);
       runBtn.disabled = true; clearScan();
       let had = [], drawn = 0;
-      runStudy(scanGen(el, path, target, key, n, 50), 'Scanning ' + name, n, r => {
+      runStudy(scanGen(el, path, target, key, n, 50, shut), 'Scanning ' + name, n, r => {
         const { pts, moved, ends } = r || { pts: had };                        // (stopped: what it had read)
         runBtn.disabled = false;
         changed(false);
         if (studiesOf() !== own) { clearScan(); result.textContent = 'Stopped, as another bench was opened.'; return; }
-        keepStudy('scan', { id, part: el.name, path, setting: name, short: settingName(el, path), unit, of, range, target: target.name, targetId: target.id, key, read, metric: metricName(key, target) || key, start, n, moved, peaks: ends ? scanPeaks(ends, n, range, unit) : '', points: pts.map(q => ({ ...q })) });
+        keepStudy('scan', { id, part: el.name, path, setting: name, short: settingName(el, path), unit, of, range, target: target.name, targetId: target.id, key: used, pick: key, closed: shut, read, metric: measured || used, start, n, moved, peaks: ends ? scanPeaks(ends, n, range, unit) : '', points: pts.map(q => ({ ...q })) });
         showScan();
         // (drawn after each slice with the points so far, over the whole range, so its shape shows early)
-      }, { tab: 'scan', slice: q => { had = q.pts; if (had.length === drawn) return; drawn = had.length; cv.style.display = 'block'; drawScan(cv, had.slice(), key, start, { name: 'scan', x: name, xShort: settingName(el, path), unit, range, measure: metricName(key, target), on: target.name }); } });
+      }, { tab: 'scan', slice: q => { had = q.pts; if (had.length === drawn) return; drawn = had.length; cv.style.display = 'block'; drawScan(cv, had.slice(), used, start, { name: 'scan', x: name, xShort: settingName(el, path), unit, range, measure: measured, on: target.name }); } });
     });
   }
 

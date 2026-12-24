@@ -1418,17 +1418,59 @@ unsafe fn map_field(d: *const f64, u: f64, v: f64, seat: &mut usize) -> Option<[
     Some([er * j0 - ei * j1, er * j1 + ei * j0, er * j2 - ei * j3, er * j3 + ei * j2])
 }
 
+/// How fast an arrival's phase runs at (u, v) along the screen and up it, radians per mm: the steep part of what
+/// map_field turns by (mapSlopeTo of diffraction.js).
+#[inline(always)]
+unsafe fn map_slope(d: *const f64, u: f64, v: f64) -> (f64, f64) {
+    let f = |k: usize| *d.add(k);
+    let (k, cz) = (f(9), f(10));
+    let s = u - f(19);
+    let dv = v - f(20);
+    let tip = f(21) != 0.0;
+    let x = s * f(25);
+    let y = if tip { f(22) * dv - f(23) * f(24) * s } else { dv };
+    let (bx, by) = if f(0) != 0.0 { (f(12), f(13)) } else { (f(11), f(11)) };
+    if tip {
+        (-k * cz * f(22) + 2.0 * bx * x * f(25) - 2.0 * by * y * f(23) * f(24), -k * f(23) + 2.0 * by * y * f(22))
+    } else {
+        (-k * cz + 2.0 * bx * x * f(25), 2.0 * by * y)
+    }
+}
+
+/// The mean of cos(q + x t) over -1 < t < 1, over cos q.
+#[inline(always)]
+unsafe fn mean_cos(x: f64) -> f64 {
+    if x < 1e-4 && x > -1e-4 { 1.0 } else { sin_cos(x).0 / x }
+}
+
 /// One launch's arrivals added over a screen's map, pixel by pixel, as popDiffraction adds them: the summed s and p
 /// fields' power into map, the arrivals' own powers into inc, the cross terms into xr and xi, the Stokes sums into s1,
 /// s2, s3 and (at `stokes`, four running sums) over the whole spot, and the strongest launch's field into e. The maps
-/// are 32-bit and each sum is taken as the JavaScript takes it into a Float32Array.
+/// are 32-bit and each sum is taken as the JavaScript takes it into a Float32Array. With mean set each pixel's power and
+/// Stokes sums are the means over its area, each pair's cross term by how far its phase runs across the pixel, where the
+/// fringes are too fine for a point to stand for it. (tab: 2 n n rows of mn numbers, for how much is left of each pair
+/// along and up; on a face not tipped the one depends on the column alone and the other on the row.)
 #[no_mangle]
 pub unsafe extern "C" fn screen_map(
-    parts: *const f64, n: usize, mn: usize, cu: f64, cv: f64, h: f64, dom: i32,
+    parts: *const f64, n: usize, mn: usize, cu: f64, cv: f64, h: f64, dom: i32, mean: i32, tab: *mut f64,
     map: *mut f32, inc: *mut f32, xr: *mut f32, xi: *mut f32, s1: *mut f32, s2: *mut f32, s3: *mut f32, e: *mut f32, stokes: *mut f64,
 ) {
     let mut seats = [0usize; 64];
+    let mut es = [[0.0f64; 4]; 64];
+    let mut who = [0usize; 64];
+    let mut flat = mean != 0;
+    for q in 0..n { if *parts.add(q * MAP_F + 21) != 0.0 { flat = false; } }
     let mf = mn as f64;
+    let half = h / mf;
+    if flat {
+        for i in 1..n { for j in 0..i { for o in 0..mn {
+            let w = cv + ((o as f64 + 0.5) / mf * 2.0 - 1.0) * h;
+            let u = cu + ((o as f64 + 0.5) / mf * 2.0 - 1.0) * h;
+            let (di, dj) = (parts.add(i * MAP_F), parts.add(j * MAP_F));
+            *tab.add((i * n + j) * mn + o) = mean_cos((map_slope(di, u, cv).0 - map_slope(dj, u, cv).0) * half);
+            *tab.add((n * n + i * n + j) * mn + o) = mean_cos((map_slope(di, cu, w).1 - map_slope(dj, cu, w).1) * half);
+        } } }
+    }
     let add = |p: *mut f32, v: f64| *p = (*p as f64 + v) as f32;
     let (mut k0, mut k1, mut k2, mut k3) = (*stokes, *stokes.add(1), *stokes.add(2), *stokes.add(3));
     for jv in 0..mn {
@@ -1436,6 +1478,7 @@ pub unsafe extern "C" fn screen_map(
         for iu in 0..mn {
             let u = cu + ((iu as f64 + 0.5) / mf * 2.0 - 1.0) * h;
             let (mut sr, mut si, mut pr, mut pi, mut ii, mut xxr, mut xxi) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+            let mut m = 0;
             for q in 0..n {
                 let d = parts.add(q * MAP_F);
                 if let Some(ev) = map_field(d, u, v, &mut seats[q]) {
@@ -1445,19 +1488,42 @@ pub unsafe extern "C" fn screen_map(
                     xxi += e1 * sr - e0 * si + e3 * pr - e2 * pi;
                     sr += e0; si += e1; pr += e2; pi += e3;
                     ii += e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;
+                    if mean != 0 {
+                        es[m] = [e0, e1, e2, e3];
+                        who[m] = q;
+                        m += 1;
+                    }
                 }
             }
-            let is = sr * sr + si * si;
-            let ip = pr * pr + pi * pi;
+            let mut is = sr * sr + si * si;
+            let mut ip = pr * pr + pi * pi;
+            let mut ps2 = 2.0 * (pr * sr + pi * si);
+            let mut ps3 = -2.0 * (pi * sr - pr * si);
+            for i in 1..m {
+                for j in 0..i {
+                    let (a, b) = (es[i], es[j]);
+                    let (mu, mv) = if flat {
+                        (*tab.add((who[i] * n + who[j]) * mn + iu), *tab.add((n * n + who[i] * n + who[j]) * mn + jv))
+                    } else {
+                        let (p, q) = (map_slope(parts.add(who[i] * MAP_F), u, v), map_slope(parts.add(who[j] * MAP_F), u, v));
+                        (mean_cos((p.0 - q.0) * half), mean_cos((p.1 - q.1) * half))
+                    };
+                    let w = 2.0 * (1.0 - mu * mv);
+                    is -= w * (a[0] * b[0] + a[1] * b[1]);
+                    ip -= w * (a[2] * b[2] + a[3] * b[3]);
+                    ps2 -= w * (a[2] * b[0] + a[3] * b[1] + b[2] * a[0] + b[3] * a[1]);
+                    ps3 += w * (a[3] * b[0] - a[2] * b[1] + b[3] * a[0] - b[2] * a[1]);
+                }
+            }
             let o = jv * mn + iu;
             add(map.add(o), is + ip);
             add(inc.add(o), ii);
             add(xr.add(o), xxr);
             add(xi.add(o), xxi);
-            k0 += is + ip; k1 += ip - is; k2 += 2.0 * (pr * sr + pi * si); k3 += -2.0 * (pi * sr - pr * si);
-            add(s1.add(o), pr * pr + pi * pi - sr * sr - si * si);
-            add(s2.add(o), 2.0 * (pr * sr + pi * si));
-            add(s3.add(o), -2.0 * (pi * sr - pr * si));
+            k0 += is + ip; k1 += ip - is; k2 += ps2; k3 += ps3;
+            add(s1.add(o), if m > 0 { ip - is } else { pr * pr + pi * pi - sr * sr - si * si });
+            add(s2.add(o), ps2);
+            add(s3.add(o), ps3);
             if dom != 0 {
                 *e.add(4 * o) = sr as f32; *e.add(4 * o + 1) = si as f32; *e.add(4 * o + 2) = pr as f32; *e.add(4 * o + 3) = pi as f32;
             }

@@ -64,7 +64,7 @@ $$
 q_0 = -z_0 + i\,\frac{\pi w_0^2}{M^2 \lambda},
 $$
 
-for a waist of radius $$w_0$$ (at $$1/e^2$$) a distance $$z_0$$ ahead of the source. The fan and the beam describe the same light, so they are kept in step: the fan's width is the beam's diameter at the source, and its divergence the beam's wavefront there. Change one and the other follows.
+for a waist of radius $$w_0$$ (at $$1/e^2$$) a distance $$z_0$$ ahead of the source. The fan and the beam describe the same light, so they are kept in step: the fan's width is the beam's diameter at the source, and its divergence the beam's wavefront there. Change one and the other follows. A file may hold a pair that do not agree: it is opened as it is, **Rays** use the fan, **Gaussian beams** and the **Diffracted field** the waist, and the source's panel says so and gives both.
 
 The beam is what carries the diffracted field, interference, coupling into fibres and cavity modes (see [Free-space optics: Gaussian beams](/jek/docs/jekray/free-space/#gaussian-beams)). How the light is modelled is set for the whole bench, under **Light** in the **Settings** menu (and in **Settings › Bench settings…**): **Rays**, **Gaussian beams**, drawn by their 1/e² edge, or the **Diffracted field**, drawn on a linear or log scale. What is drawn is what every part reads. The field is worked out on a grid of 128 to 1024 points, set per source.
 

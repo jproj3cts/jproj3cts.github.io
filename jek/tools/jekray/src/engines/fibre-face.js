@@ -1324,7 +1324,7 @@ export function detectorReading(el) {
       // the NEP over the video bandwidth's noise bandwidth: a single pole at vbw (as elec.js filters it), (pi/2) vbw
       const V = P * 1e-3 * rf.rv, Bn = Math.PI / 2 * rf.vbw * 1e6, noiseV = rf.rv * rf.nep * 1e-12 * Math.sqrt(Bn);
       return { mw: P, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV, pending: facePending(el), field: true, rf: C, mds: rf.nep * 1e-12 * Math.sqrt(Bn) * 1e3, bn: Bn,
-        snr: V > 0 ? 20 * Math.log10(V / noiseV) : null };
+        snr: V > 0 && V <= el.vmax ? 20 * Math.log10(V / noiseV) : null };
     }
     const a = el.length / 2, mode = lightMode();
     let I = 0, P = 0, pending = false;
@@ -1419,7 +1419,8 @@ export function detectorReading(el) {
     const noiseI = Math.sqrt(i2), V = Ia * el.gain;
     return { mw: P, mA: I, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV: noiseI * el.gain, noiseI, pending, field: !!F, ...(F && F.cut ? { cut: F.cut } : {}), ...(SCA && SCA.cones ? { scat: { mw: SCA.mw, cross: SCA.cross, mutual: SCA.mutual, cones: SCA.cones } } : {}),
       ...(qpd ? { qpd: qpdReading(el, Q4, QI, P, I) } : {}),
-      snr: Ia > 0 ? 20 * Math.log10(Ia / noiseI) : null };
+      // (none at the output's limit: what comes out there is the limit, not the light. A bare photodiode has none)
+      snr: Ia > 0 && (el.diode || V <= el.vmax) ? 20 * Math.log10(Ia / noiseI) : null };
   });
 }
 

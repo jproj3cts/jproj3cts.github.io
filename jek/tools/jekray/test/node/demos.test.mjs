@@ -74,3 +74,26 @@ test('the double-slit example opens on its fringes, and they are as far apart as
   let peak = want; { const f = u => Math.cos(Math.PI * u / want) ** 2 * (Math.sin(Math.PI * u / 6.33) / (Math.PI * u / 6.33)) ** 2; for (let u = 0.8 * want; u < 1.2 * want; u += 1e-4) if (f(u) > f(peak)) peak = u; }
   assert.ok(Math.abs(gap - peak) < 0.01 * want, 'fringes ' + gap + ' mm apart, ' + peak + ' wanted (lambda L/d ' + want + ')');
 });
+const open = async name => { loadProject(JSON.parse(fs.readFileSync(new URL(name + '.jekray', DEMOS), 'utf8'))); TRACE.setLastTraceKey(null); TRACE.traceScene(); return (await import('../../src/engines/elec.js')).ELEC; };
+test('nothing in the lock-in example is overloaded as it opens, and its two readings give the sample’s OD (SP-174)', async () => {
+  const ELEC = await open('lockin-absorption'), of = id => Object.fromEntries(ELEC.readout(STATE.project.elements.find(e => e.id === id))[0]);
+  const s = of('lis'), r = of('lir');
+  assert.ok(!s.Input && !r.Input, [s.Input, r.Input].join());
+  assert.ok(Math.abs(parseFloat(s.R) / parseFloat(r.R) - 10 ** -0.5) < 1e-3, s.R + ' over ' + r.R);
+});
+test('the spectroscopy and DAVLL examples have their dispersive signal, A − B, on a scope as the laser is tuned (SP-152)', async () => {
+  const { setParam } = await import('../../src/state/params.js');
+  for (const [name, laser, top] of [['polarisation-spectroscopy', 'probe', 15], ['davll-lock', 'laser', 50]]) {
+    const ELEC = await open(name), el = STATE.project.elements.find(e => e.id === laser), sw = el.sweeps.wavelength, diff = STATE.project.elements.find(e => e.kind === 'sum'), scope = STATE.project.elements.find(e => e.kind === 'scope');
+    assert.ok(STATE.project.fibres.some(f => f.a[0] === diff.id && f.b[0] === scope.id) && scope.mode === 'roll', name);
+    const at = [];
+    for (let i = 0; i <= 40; i++) {
+      setParam(el, 'wavelength', sw.min + (sw.max - sw.min) * i / 40); TRACE.setLastTraceKey(null); TRACE.traceScene();
+      const [n, u] = Object.fromEntries(ELEC.readout(diff)[0]).DC.replace('−', '-').split(' '), mV = n * { V: 1e3, mV: 1, 'µV': 1e-3, nV: 1e-6 }[u];
+      const V = id => detectorReading(STATE.project.elements.find(e => e.id === id)).V;
+      assert.ok(Math.abs(mV - 1e3 * (V('pdA') - V('pdB'))) < 0.01, name + ': ' + mV);
+      at.push(mV);
+    }
+    assert.ok(Math.max(...at) > top && Math.min(...at) < -top, name + ': ' + Math.min(...at) + ' to ' + Math.max(...at) + ' mV');
+  }
+});

@@ -67,7 +67,9 @@ The MTF ends at its **cut-off frequency**, which the tightest opening on the lig
 
 On this plot, and every plot in a panel, **Ctrl** with the wheel, or a pinch on a trackpad, zooms about the cursor (**Shift** across only, **Alt** up and down only). Drag to pan and double-click to see it whole again. The wheel alone scrolls the panel.
 
-**Map scale** draws the map linear, or logarithmic over 30 or 60 dB below its brightest point; the bar under the map says which colour is what. It is the map's alone: **Field intensity** in Bench settings is for the field drawn between the parts.
+**Map scale** draws the map linear, or logarithmic over 30 or 60 dB below its brightest point; the bar under the map says which colour is what. It is the map's alone: **Field intensity** in Bench settings is for the field drawn between the parts. While a sweep plays the map is drawn against the brightest the sweep has shown. **Its top in a sweep** (there once something is swept) set to *Each step's own* draws each step against its own brightest point, so a dim step's shape is seen.
+
+A pixel of the map is its light's mean over the pixel's area wherever the light has detail finer than the pixel: a spot smaller than one, or fringes finer than three of them. Such fringes fade to an even brightness on the map, which says so, and no coarser ones appear in their place. The **Fringe visibility** and the **peak irradiance** are still the fringes' own. The map's PNG, its CSV, the data export and a camera's picture have the same pixels.
 
 Near a steep focus the vector focal field is used (**Vector focus**: auto, on or off), so a screen at the focus of a high-NA objective shows the field along the axis too (see [Free-space optics: steep foci](/jek/docs/jekray/free-space/#steep-foci)).
 
@@ -114,7 +116,7 @@ $$
 \alpha = \frac{\alpha_0}{1 - i k^3 \alpha_0/(6\pi\varepsilon_0 n_m^2)}.
 $$
 
-The real part of $$\alpha$$ is the pull towards bright light. The imaginary part is the push of the light, radiation pressure, and it is taken from Mie theory for the sphere's size: $$\operatorname{Im}\alpha = \varepsilon_0 n_m^2 C_{pr}/k$$, with $$C_{pr} = C_{ext} - \langle\cos\theta\rangle C_{sca}$$. The scattered power and the radiation pressure the tab gives are $$C_{sca} I$$ and $$n_m C_{pr} I/c$$ of the same calculation. The pull is a small dipole's at any size. Past $$ka$$ of about 0.5 ($$a$$ the radius) it is only a guide, and so are the depth, the frequencies and whether the particle is held; the tab says so.
+The real part of $$\alpha$$ is the pull towards bright light. The imaginary part is the push of the light, radiation pressure, and it is taken from Mie theory for the sphere's size: $$\operatorname{Im}\alpha = \varepsilon_0 n_m^2 C_{pr}/k$$, with $$C_{pr} = C_{ext} - \langle\cos\theta\rangle C_{sca}$$. The scattered power and the radiation pressure the tab gives are $$C_{sca} I$$ and $$n_m C_{pr} I/c$$ of the same calculation. The pull is a small dipole's at any size. Past a $$ka$$ of 0.5 ($$a$$ the radius; 0.15 for a metal) it is rough, and so are the depth, the frequencies and whether the particle is held; the tab says so there.
 
 From the brightest point, Newton's method on the force finds where it is zero. The stiffness there, given for a sphere in pN/µm, gives the trap frequencies each way. The tab also gives the depth (in kelvin, and in units of $$kT$$), the scattering rate and recoil heating, and for a sphere the damping by the gas or water around it. **Where** gives the trap's place, and for a Particle part how far the part is from it.
 
@@ -149,6 +151,7 @@ The glow is drawn, not measured: it is the same however strong the light, and it
 - Aberrations are the tangential section only, as the bench is two-dimensional.
 - The PSF and MTF are the true 2D ones for a round pupil, and the tangential line spread function otherwise.
 - A trap's atoms are taken as two-level lines from their ground state. The excited states' hyperfine structure, the vector light shift of circular light and higher transitions are left out.
+- A particle's pull towards bright light is that of a small dipole. Against Mie theory's force in a standing wave, where the intensity varies fastest, it is within 10% (13% for germanium and aluminium) up to $$ka = 0.5$$ for a dielectric sphere (0.4 for germanium, whose index of 4.3 brings its first resonance near) and $$ka = 0.15$$ for a metal one (a radius of 85 nm and 25 nm in air at 1064 nm). Silica at $$ka = 1$$ is pulled 26% less than it gives. Past those sizes the Trap tab says that its depth, frequencies and whether the particle is held are rough.
 </div>
 
 ## Related

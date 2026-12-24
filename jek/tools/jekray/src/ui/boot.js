@@ -82,7 +82,7 @@ import {
   addElement, alignEls, changed, clipOf, fitView, markUnsaved, measureLabels, measureOpl, measureSnap, pasteClip, rotateEls,
   setStatus, toast, updateUndoButtons, wireActions
 } from './actions.js';
-import { addBench, renderBenchTabs, switchTab, undo, redo, checkpoint } from './tabs.js';
+import { addBench, adoptBench, renderBenchTabs, switchTab, undo, redo, checkpoint } from './tabs.js';
 import { layoutSvg, recordLayout } from '../io/layout.js';
 import { AI_ANGLE, AI_FIELDS, AI_WHAT, aiFieldsOf, aiGuideText, docsParams } from '../io/guide.js';
 import {
@@ -593,6 +593,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     undo() { undo(); traceScene(); }, redo() { redo(); traceScene(); },
     // (tests) the undo steps kept: how many, and the text they hold in all
     checkpoint() { checkpoint(); },
+    adopt(d) { adoptBench(d); },         // (a bench taken up as one Undo step, as a script's is)
     historyInfo() { return { steps: history.length, chars: history.reduce((n, x) => n + x.length, 0) }; },
     // (tests) the bench's Light settings as they stand
     light() { return Object.assign({}, lightOf()); },

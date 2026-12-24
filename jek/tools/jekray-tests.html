@@ -22881,6 +22881,23 @@ const TESTS = [
     },
   },
   {
+    name: 'Undo names a sweep added, changed or taken away, a height set, and a part locked or unlocked',
+    why: 'they read “change Source 1”, “move 4 parts” and “change” (SP-295). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), bad = [], sweep = { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'sine' };
+      const words = () => { D.getElementById('btnUndo').dispatchEvent(new W.Event('pointerenter')); return D.getElementById('btnUndo').title.replace(/ \(.*/, ''); };
+      const bench = els => ({ format: 'jekray', version: 1, elements: els.map((o, i) => ({ type: 'lens', id: 'L' + i, name: 'Lens ' + (i + 1), x: 40 * i, y: 0, angle: 0, f: 40, ...o })) });
+      for (const [from, to, want] of [[[{}], [{ sweeps: { x: sweep } }], 'Undo add a sweep to Lens 1'], [[{ sweeps: { x: sweep } }], [{ sweeps: undefined }], 'Undo remove a sweep from Lens 1'],
+        [[{ sweeps: { x: sweep } }], [{ sweeps: { x: { ...sweep, max: 2 } } }], 'Undo change a sweep of Lens 1'], [[{}, {}], [{ z: 80 }, { z: 80 }], 'Undo change the height of 2 parts'],
+        [[{}], [{ locked: true }], 'Undo lock Lens 1'], [[{ locked: true }], [{ locked: undefined }], 'Undo unlock Lens 1'], [[{}], [{ x: 3 }], 'Undo move Lens 1'], [[{}], [{ f: 60 }], 'Undo change Lens 1']]) {
+        J.load(bench(from)); const d = JSON.parse(JSON.stringify(J.serialize())); to.forEach((o, i) => Object.assign(d.elements[i], o)); J.adopt(d); const got = words(); if (got !== want) bad.push(got + ' for ' + want);
+      }
+      if (bad.length) console.log('step words', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A straight order reads 0.00°, a ray’s s and p halves are one ray under the Rays plot, a pattern’s rays are counted beside Rays, and a waist’s size and place have a row each',
     why: 'SP-238: a grating’s order 0 read “-0.00°”; the Readout had 91 rays and the plot’s line 182; a source of 3 rays sent 7 with nothing beside the 3; the waist’s row held its size and how far off it was. 1 when all hold',
     want: 1, tol: 0, unit: '',

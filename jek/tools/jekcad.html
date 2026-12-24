@@ -1171,6 +1171,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-selclear { border: 0; background: none; color: var(--jek-ink-soft); cursor: pointer; font-size: 1rem; }
   .cad-fhelp { margin: 0.2rem 0; color: var(--jek-ink-soft); }
   .cad-fstatus { margin: 0.45rem 0.6rem 0; font-size: 0.74rem; color: var(--rt-good-ink); }
+  .cad-fstatus.ask { color: inherit; font-weight: 600; }
+  .cad-ask { margin: 0.2rem 0 0.35rem; display: flex; flex-wrap: wrap; gap: 0.3rem; } .cad-ask p { flex: 1 0 100%; margin: 0; font-size: 0.76rem; color: var(--jek-ink-soft); } .cad-ask .rt-btn { font-size: 0.76rem; }
+  .cad-ask .cad-frow.check { flex: 1 0 100%; margin: 0; cursor: pointer; } .cad-nest { margin-left: auto; font-size: 0.74rem; } .cad-nest.out { color: var(--jek-ink-soft); font-style: italic; }
   .cad-fstatus.bad { color: var(--jek-red); font-weight: 600; }
   .cad-factions { display: flex; justify-content: flex-end; gap: 0.4rem; padding: 0.5rem 0.6rem; }
   .cad-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-bottom: 0.5rem; }
@@ -4656,6 +4659,9 @@ const MATERIALS = [
   ['PEEK', 1.32], ['Acetal (POM)', 1.41], ['Acrylic (PMMA)', 1.18], ['N-BK7 glass', 2.51], ['Fused silica', 2.20], ['Macor', 2.52],
 ];
 const PART_COLOURS = ['#9aa7b4', '#e0892e', '#5b8fd1', '#6aa56a', '#c75a5a', '#b48ad0', '#d6b44a', '#4fb3b0'];
+/* those of a Part Studio begun since 24 Dec 2026 (palette: 2 in it): none is near the orange of what is selected. One
+   without the mark keeps the colours it always had */
+const PART_COLOURS2 = ['#9aa7b4', '#5b8fd1', '#6aa56a', '#c75a5a', '#b48ad0', '#b5c96a', '#4fb3b0', '#a8587f'];
 /* the features, as the feature list names them, and each one's settings and their defaults */
 const FEATURE_KINDS = {
   sketch: { label: 'Sketch', defaults: { plane: { std: 'top' }, ents: [], cons: [], dims: [] } },
@@ -4721,6 +4727,8 @@ function normFeature(f, i) {
   }
   if (f.type === 'sketch') { o.cons = normCons(f.cons, o.ents); o.dims = normDims(f.dims, o.ents); }
   if (f.type === 'axis' && o.axis === undefined) o.axis = null;
+  // (a hole drilled up from its sketch's plane; one that goes down, as every hole did before, does not say)
+  if (f.type === 'hole' && f.flip === true) o.flip = true;
   // an imported file from the person's cloud folders: which file, and the version taken (jekray io/my-files.js)
   if (f.type === 'import' && f.src && isStr(f.src.id, 40) && /^[0-9a-f]{32}$/.test(f.src.id)) o.src = { id: f.src.id, v: Math.max(1, Math.floor(Number(f.src.v) || 1)), name: isStr(f.src.name, 200) ? f.src.name : '' };
   return o;
@@ -4743,7 +4751,9 @@ function normDoc(d) {
   const hide = {};
   for (const k of ['origin', 'top', 'front', 'right']) if ((d.hide && typeof d.hide === 'object' && d.hide[k]) || (d.hidePlanes && k !== 'origin')) hide[k] = true;
   const rb = Number.isInteger(d.rollback) && d.rollback >= 0 && d.rollback < feats.length ? d.rollback : null;
-  return { format: CAD_FORMAT, version: CAD_VERSION, name: isStr(d.name, 120) && d.name.trim() ? d.name : 'Part Studio 1', units: 'mm', variables: vars, features: feats, rollback: rb, parts, hide };
+  // (an empty one has no parts whose colours could change)
+  const palette = d.palette === 2 || !feats.length ? { palette: 2 } : {};
+  return Object.assign({ format: CAD_FORMAT, version: CAD_VERSION, name: isStr(d.name, 120) && d.name.trim() ? d.name : 'Part Studio 1', units: 'mm', variables: vars, features: feats, rollback: rb, parts, hide }, palette);
 }
 const newDoc = () => normDoc({});
 /* ---------- the whole document: tabs, each a Part Studio or an Assembly ----------
@@ -4869,8 +4879,8 @@ function canMove(doc, i, j) {
 }
 /* a part's name, colour and density as the parts list shows them: its own, or the defaults by its place */
 function partLook(doc, id, i) {
-  const p = doc.parts[id] || {}, mat = MATERIALS.find(m => m[0] === p.material);
-  return { name: p.name || 'Part ' + (i + 1), colour: p.colour || PART_COLOURS[i % PART_COLOURS.length], material: p.material || '', density: p.density || (mat ? mat[1] : 0), hidden: !!p.hidden };
+  const p = doc.parts[id] || {}, mat = MATERIALS.find(m => m[0] === p.material), cs = doc.palette === 2 ? PART_COLOURS2 : PART_COLOURS;
+  return { name: p.name || 'Part ' + (i + 1), colour: p.colour || cs[i % cs.length], material: p.material || '', density: p.density || (mat ? mat[1] : 0), hidden: !!p.hidden };
 }
 /* ==========================================================================
    The kernel: the feature list regenerated with OpenCascade (the vendored replicad-opencascadejs build), in the
@@ -5718,7 +5728,7 @@ function makeKernel(oc) {
       if ((f.kind === 'tapped' || f.kind === 'clear') && !thr) throw new Error('choose a thread size');
       const d = f.kind === 'tapped' ? thr.tap : f.kind === 'clear' ? (f.fit === 'close' ? thr.close : thr.normal) : fieldValue(f, 'dia', V, 'len'), r = d / 2;
       if (!(r > 1e-9)) throw new Error('the diameter must be more than 0');
-      const w = v3.mul(sk.frame.n, -1), u = sk.frame.x, L = bigLength(S, sk.frame);
+      const w = v3.mul(sk.frame.n, f.flip ? 1 : -1), u = sk.frame.x, L = bigLength(S, sk.frame);      // (down from the sketch's plane, or up)
       const D = f.end === 'through' ? L : fieldValue(f, 'depth', V, 'len'), z0 = -Math.max(0.5, d * 0.2);
       if (!(D > 1e-9)) throw new Error('the depth must be more than 0');
       // the profile, (radius, depth into the material), from the axis round
@@ -5761,8 +5771,8 @@ function makeKernel(oc) {
         // (the walls are known by the hole's name and their radius: so a pattern's or a mirror's copies are threaded too)
         S.threads[f.id] = { size: f.size, internal: true, prefix: f.id + '.', r, length: td };
       }
-      const warn = r2.lost.length ? '' : holesWarn(S, f, pts.map(pe => toWorld(sk.frame, pe.c)), w, prof, z0, k => S0.every(p => Math.abs(volOf(cutBody(p, tools[k], f.id, 'common'))) < 1e-6 * Math.abs(volOf(tools[k]))));
-      return Object.assign({ holes: pts.length }, warn ? { warn } : {}, leftNone(S0, S.parts, r2.lost));
+      const warn = r2.lost.length ? null : holesWarn(S, f, pts.map(pe => toWorld(sk.frame, pe.c)), w, prof, z0, k => S0.every(p => Math.abs(volOf(cutBody(p, tools[k], f.id, 'common'))) < 1e-6 * Math.abs(volOf(tools[k]))));
+      return Object.assign({ holes: pts.length }, warn ? { warn: warn.words } : {}, warn && warn.away ? { away: true } : {}, leftNone(S0, S.parts, r2.lost));
     },
     /* a cosmetic thread on round faces of the model: inside a hole drilled at the size's tap drill, or outside on a
        shaft at its major diameter */
@@ -5909,7 +5919,7 @@ function makeKernel(oc) {
      round. The drill starts a little above the sketch's plane: where the round face it starts with is left whole in the
      part, there is material over the hole; and where all that is left of the wall is that little, or nothing, the hole
      goes away from the part or beside it, or an earlier Hole has drilled there. Points in one spot are one hole, and said
-     to be. all: the points' places; w: the way they go; bare(k): does the hole of point k take nothing away */
+     to be. { words, away: is no part there for any of them }, or null. all: the points' places; w: the way they go; bare(k): does the hole of point k take nothing away */
   function holesWarn(S, f, all, w, prof, z0, bare) {
     const parts = S.parts, at = all.filter((c, i) => !all.slice(0, i).some(q => near(q, c) < 1e-3)), twins = all.length - at.length;
     const n = at.length, cap = new Float64Array(n), wall = new Float64Array(n), seen = new Uint8Array(n), reach = Math.max(...prof.map(q => q[0])) + 1e-6;
@@ -5933,12 +5943,12 @@ function makeKernel(oc) {
       else if (f.end === 'through' && cap[k] > shut) stop++;
     }
     const of = m => (n === 1 ? 'The hole' : m === n ? 'All ' + n + ' holes' : m + ' of the ' + n + ' holes'), one = m => n === 1 || (m === 1 && m !== n);
-    const out = [];
+    const out = [], goes = 'a hole goes down from its sketch’s plane', up = 'with Opposite direction on, a hole goes up from its sketch’s plane';
     if (twins) out.push(twins + ' of the ' + all.length + ' points ' + (twins === 1 ? 'is' : 'are') + ' in the same spot as another, and ' + (twins === 1 ? 'makes no hole of its own: delete it' : 'make no holes of their own: delete them') + ' from the sketch');
     if (again) out.push(of(again) + (one(again) ? ' is' : ' are') + ' already drilled by ' + [...by].join(' and ') + '. Choose another sketch, or put points in other places');
-    if (none) out.push(of(none) + (one(none) ? ' removes' : ' remove') + ' next to nothing: a hole goes down from its sketch’s plane, and the part is not there. Put the sketch on the face to drill');
-    if (stop) out.push(of(stop) + (one(stop) ? ' does' : ' do') + ' not go all the way through: a hole goes down from its sketch’s plane, and there is more of the part above it. Put the sketch on the outside face');
-    return out.join('. ');
+    if (none) out.push(of(none) + (one(none) ? ' removes' : ' remove') + ' next to nothing: ' + (f.flip ? up : goes) + ', and the part is not there. Put the sketch on the face to drill');
+    if (stop) out.push(of(stop) + (one(stop) ? ' does' : ' do') + ' not go all the way through: ' + (f.flip ? up : goes) + ', and there is more of the part ' + (f.flip ? 'below' : 'above') + ' it. Put the sketch on the outside face');
+    return out.length ? { words: out.join('. '), away: none === n } : null;
   }
   /* the earlier Hole that has drilled at a place, along the same line, if one has */
   function drilledBy(S, f, c, w) {
@@ -6155,7 +6165,9 @@ function makeKernel(oc) {
     } finally { flush(); }
   }
   /* the document regenerated up to the rollback bar (or opts.upto): every feature's outcome, the parts, the planes;
-     opts.preview = { at, feature } also regenerates that feature (being edited) on the state before place at */
+     opts.preview = { at, feature } also regenerates that feature (being edited) on the state before place at. With it: made,
+     a sketch in hand for it, made first; seek, which way a hole goes is to be found (down from its sketch's plane, unless
+     the part is only on the other side): the way found is the preview's flip */
   function regen(doc0, opts) {
     opts = opts || {};
     const doc = normDoc(JSON.parse(JSON.stringify(doc0))), { vars, errors } = prepareDoc(doc);
@@ -6194,8 +6206,20 @@ function makeKernel(oc) {
       const pf = JSON.parse(JSON.stringify(opts.preview.feature));
       if (pf.type === 'sketch') { const pd = { features: [pf] }; prepareDoc(Object.assign({ variables: doc.variables }, pd)); }
       if (opts.step) opts.step({ id: pf.id, preview: true });
-      const r = runFeature(S, pf, vars);
+      const pm = opts.preview.made ? JSON.parse(JSON.stringify(opts.preview.made)) : null;
+      if (pm) prepareDoc(Object.assign({ variables: doc.variables }, { features: [pm] }));
+      const m = pm && runFeature(S, pm, vars), seek = pf.type === 'hole' && !!opts.preview.seek, run = () => (m && !m.rep.ok ? { S, rep: Object.assign({}, m.rep, { id: pf.id }) } : runFeature(m ? m.S : S, pf, vars));
+      if (seek) delete pf.flip;
+      let r = run();
+      if (seek && r.rep.ok && r.rep.info.away) {
+        pf.flip = true;
+        const up = run();
+        if (up.rep.ok && !up.rep.info.away) r = up;
+        else { delete pf.flip; r.rep.info.warn = 'The part is on neither side of ' + (r.rep.info.holes === 1 ? 'the hole’s point' : 'these points') + ', so nothing is drilled there. Click the face to drill'; }
+      }
       preview = { rep: madeLater(doc.features.slice(opts.preview.at === undefined ? upto : opts.preview.at), r.rep, pf), frame: r.S.frames[pf.id] || null };
+      if (seek) preview.flip = !!pf.flip;
+      if (m && m.rep.ok) preview.madeFrame = m.rep.info.frame;
       // (what an Add joins: the parts it is not a part beside)
       if (r.rep.ok && pf.op === 'add' && !(r.rep.info && r.rep.info.made && r.rep.info.made.length)) preview.into = S.parts.filter(p => !r.S.parts.includes(p)).map(p => partLook(doc, p.id, S.parts.indexOf(p)).name);
       if (r.rep.ok) {
@@ -6947,7 +6971,7 @@ function makeKernel(oc) {
     } finally { flush(); }
     return out;
   }
-  return { regen, stepKeys, has, snapshot, restore, lastRan: () => (lastTop ? lastTop.ran : 0), refs, sideOf, measure, exportStep, exportStl, project: projectEdges, section: sectionEdges, pierce: piercePoints, asmExport, asmMeasure, asmClash, drawingViews, drawLocate, state: () => last.S };
+  return { regen, frameOf: ref => { try { return planeFrame(last.S, ref); } finally { flush(); } }, stepKeys, has, snapshot, restore, lastRan: () => (lastTop ? lastTop.ran : 0), refs, sideOf, measure, exportStep, exportStl, project: projectEdges, section: sectionEdges, pierce: piercePoints, asmExport, asmMeasure, asmClash, drawingViews, drawLocate, state: () => last.S };
 }
 /* ==========================================================================
    Stand-ins for the page in a worker, set up before the app's code runs: whatever it reaches for
@@ -6992,6 +7016,7 @@ function loadCad(base) {
 function cadRun(K, kind, a, step) {
   if (kind === 'regen') return K.regen(a.doc, step ? Object.assign({}, a.opts, { step }) : a.opts);
   if (kind === 'refs') return K.refs(a.picks);
+  if (kind === 'frame') return K.frameOf(a.ref);
   if (kind === 'side') return K.sideOf(a.from, a.ref);
   if (kind === 'measure') return K.measure(a.picks, a.doc);
   if (kind === 'step') return K.exportStep(a.parts);
@@ -8151,7 +8176,7 @@ function regenOpts() {
   // keep: the worker may keep what it makes in this browser, to open faster next time (ui/pro.js keepHere, as the autosave)
   const keep = keepHere();
   if (S) return { upto: S.at, preview: { at: S.at, feature: S.f }, keep };
-  if (E) return { upto: E.at, preview: { at: E.at, feature: E.f }, keep };
+  if (E) return { upto: E.at, preview: Object.assign({ at: E.at, feature: E.f }, E.made ? { made: E.made } : {}, E.f.type === 'hole' && E.isNew && !E.ownWay ? { seek: true } : {}), keep };
   return { keep };
 }
 let regenWaiters = [];
@@ -8204,7 +8229,7 @@ function busyShown() {
   clearTimeout(busyTimer);
   if (!app.busy) { busyFrom = 0; app.step = null; b.hidden = true; return; }
   if (!busyFrom) busyFrom = performance.now();
-  const s = app.step, all = app.file.tabs.filter(t => t.features).concat({ features: [app.editing, app.sketch].filter(Boolean).map(E => E.f) }), d = s && s.id && all.find(t => t.features.some(f => f.id === s.id)), f = d && d.features.find(x => x.id === s.id);
+  const s = app.step, all = app.file.tabs.filter(t => t.features).concat({ features: [app.editing, app.sketch, app.editing && app.editing.made && { f: app.editing.made }].filter(Boolean).map(E => E.f) }), d = s && s.id && all.find(t => t.features.some(f => f.id === s.id)), f = d && d.features.find(x => x.id === s.id);
   document.getElementById('busyText').textContent = s && s.draw ? 'Drawing the parts…' : f ? 'Making ' + f.name + (s.i !== undefined && d.features.length > 1 ? ' (' + (s.i + 1) + ' of ' + d.features.length + ')' : '') + '…' : 'Regenerating…';
   const left = STOP_AFTER - (performance.now() - busyFrom), can = !!KW.w && !!KW.busy;
   document.getElementById('busyStop').hidden = left > 0 || !can;
@@ -8583,6 +8608,7 @@ function setSection(s) {
 /* the feature that made a face, from the face's name (a pattern's or a mirror's copy of it: the pattern or the mirror) */
 const featureOfFace = nm => String(nm || '').split('~').pop().split('.')[0].replace(/'+$/, '');
 const faceRange = (p, i) => [p.faceGroups[2 * i], p.faceGroups[2 * i + 1]];
+const HELD_COL = new Map();                           // the parts chosen whole: the colour each had when it was chosen, or null once that has changed
 function highlight() {
   if (!V.ready) return;
   const C = COL();
@@ -8590,7 +8616,10 @@ function highlight() {
     const u = o.userData, p = u.p, col = u.mesh.geometry.getAttribute('color'), arr = col.array, base = u.base, idx = p.idx;
     const whole = app.sel.some(s => s.part === id && s.kind === 'part'), hovWhole = app.hover && app.hover.part === id && app.hover.kind === 'part';
     const paint = (c, from, n) => { for (let k = from; k < from + n; k++) { const v = idx[k] * 3; arr[v] = c.r; arr[v + 1] = c.g; arr[v + 2] = c.b; } };
-    const b = whole ? new T.Color(C.sel) : hovWhole ? base.clone().lerp(new T.Color(C.hov), 0.5) : base;
+    // (a part chosen whole is the selection's colour; given another colour while it is chosen, it shows that one, and its
+    // edges still say it is chosen)
+    if (!whole) HELD_COL.delete(id); else if (!HELD_COL.has(id)) HELD_COL.set(id, base.getHex()); else if (HELD_COL.get(id) !== base.getHex()) HELD_COL.set(id, null);
+    const b = whole ? (HELD_COL.get(id) === null ? base : new T.Color(C.sel)) : hovWhole ? base.clone().lerp(new T.Color(C.hov), 0.5) : base;
     for (let v = 0; v < arr.length; v += 3) { arr[v] = b.r; arr[v + 1] = b.g; arr[v + 2] = b.b; }
     const sc = new T.Color(C.sel), hc = base.clone().lerp(new T.Color(C.hov), 0.55);
     // the feature picked in the list: the faces it made (their names begin with its id), tinted
@@ -8613,6 +8642,11 @@ function highlight() {
   if (app.hover) add(app.hover, hseg, hv);
   const lines = (a, c, w) => { if (!a.length) return; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(a), 3)); const l = new T.LineSegments(g, new T.LineBasicMaterial({ color: c, linewidth: w, depthTest: false, transparent: true, clippingPlanes: clip })); l.renderOrder = 5; V.hl.add(l); };
   const dots = (a, c) => { if (!a.length) return; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(a), 3)); const m = new T.Points(g, new T.PointsMaterial({ color: c, size: 9, sizeAttenuation: false, depthTest: false, transparent: true, clippingPlanes: clip })); m.renderOrder = 6; V.hl.add(m); };
+  for (const [id, o] of V.parts) if (HELD_COL.get(id) === null) {
+    const g = new T.BufferGeometry(); g.setAttribute('position', o.userData.edges.geometry.getAttribute('position'));
+    const l = new T.LineSegments(g, new T.LineBasicMaterial({ color: C.sel, clippingPlanes: clip })); l.renderOrder = 4; V.hl.add(l);
+  }
+  for (const id of HELD_COL.keys()) if (!V.parts.has(id)) HELD_COL.delete(id);
   lines(hseg, C.hov, 2); lines(segs, C.sel, 3); dots(hv, C.hov); dots(vts, C.sel);
   V.dirty = true;
 }
@@ -10300,7 +10334,9 @@ function drawOverlay() {
     c.fillStyle = isSel ? C.sel : C.plane + '0.9)'; c.font = LABEL_FONT; c.fillText(P.name, ...labelSpot(cs));
   }
   // sketches not being edited: their shapes, and their regions lit when they can be chosen
-  for (const { f, F } of shownSketches()) {
+  // (one a Hole's panel has changed: as it is there)
+  for (const { f: f0, F } of shownSketches()) {
+    const f = app.editing && app.editing.made && app.editing.made.id === f0.id ? app.editing.made : f0;
     if (app.sketch && app.sketch.f.id === f.id) continue;
     const P = uv => project(toWorld(F, uv)), regionsOn = !field || field.kind === 'regions' || field.kind === 'sections';
     if (regionsOn) for (const r of regionsShown(f)) {
@@ -10377,7 +10413,8 @@ function modelDims(c, C) {
     // a picked sketch that is hidden shows its shapes too, so its dimensions have something to measure
     if (isPicked) { for (const e of f.ents) { c.strokeStyle = C.sel; c.lineWidth = 1.6; c.setLineDash(e.k ? [5, 4] : []); strokeEnt(c, e, P); } c.setLineDash([]); }
     for (const d of f.dims) {
-      if (d.r.some(r => { const e = E.get(r.e); return e && e.ref; })) continue;
+      // (one that only holds a shape brought in from the model is not a size of the sketch's)
+      if (!d.r.some(r => { const e = E.get(r.e); return e && !e.ref; })) continue;
       const at = dimPlace(d, E, P);
       if (!at) continue;
       const hov = SK.mhover && SK.mhover.dim === d.id;
@@ -10440,10 +10477,13 @@ function modelDimEdit(L) {
 let boxSel = null;
 function setBoxSel(b) { boxSel = b; drawOverlay(); }
 function fieldHasPlane(ed, key) { const f = ed.f, fk = ed.field && ed.field.key; const v = fk ? f[fk] : null; return v && !Array.isArray(v) && ((key.std && v.std === key.std) || (key.feature && v.feature === key.feature)); }
+const REGION_OF = new WeakMap();
 function fieldHasRegion(ed, sk, pt) {
   const f = ed.f, near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-5;
   const R = regionsShown(app.doc.features.find(x => x.id === sk) || { id: sk, ents: [] });
-  const regionOf = q => regionAt(R, q);
+  // (asked of every region at every drawing: each place is looked up once)
+  let M = REGION_OF.get(R); if (!M) REGION_OF.set(R, M = new Map());
+  const regionOf = q => { const k = q[0] + ',' + q[1]; if (!M.has(k)) M.set(k, regionAt(R, q)); return M.get(k); };
   const mine = regionOf(pt);
   if (f.sketch === sk && (f.regions || []).some(q => regionOf(q) === mine || near(q, pt))) return true;
   return (f.sections || []).some(s => s.sketch === sk && (s.regions || []).some(q => regionOf(q) === mine));
@@ -10882,10 +10922,10 @@ const FEATURE_FORMS = {
   fillet: [['edges', 'Edges or faces to round (tangent edges follow)', 'sel', { pick: 'edges' }], ['radius', 'Radius', 'expr', { unit: 'len' }]],
   chamfer: [['edges', 'Edges or faces to bevel (tangent edges follow)', 'sel', { pick: 'edges' }], ['distance', 'Distance', 'expr', { unit: 'len' }]],
   shell: [['faces', 'Faces to remove', 'sel', { pick: 'faces' }], ['thickness', 'Thickness', 'expr', { unit: 'len' }], ['outward', 'Thicken outward', 'check']],
-  hole: [['sketch', 'Sketch with points (each a hole)', 'sel', { pick: 'sketch' }], ['kind', 'Hole', 'select', { options: [['simple', 'Simple'], ['tapped', 'Tapped'], ['clear', 'Clearance for a screw'], ['cbore', 'Counterbore'], ['csink', 'Countersink']] }],
+  hole: [['sketch', 'Where the holes go', 'sel', { pick: 'sketch' }], ['kind', 'Hole', 'select', { options: [['simple', 'Simple'], ['tapped', 'Tapped'], ['clear', 'Clearance for a screw'], ['cbore', 'Counterbore'], ['csink', 'Countersink']] }],
     ['size', 'Thread', 'select', { options: f => THREADS.map(t => [t.size, threadWords(t, f)]), show: f => f.kind === 'tapped' || f.kind === 'clear' }], ['fit', 'Fit', 'select', { options: [['close', 'Close'], ['normal', 'Normal']], show: f => f.kind === 'clear' }],
     ['dia', 'Diameter', 'expr', { unit: 'len', show: f => f.kind !== 'tapped' && f.kind !== 'clear' }],
-    ['end', 'End', 'select', { options: [['blind', 'Blind'], ['through', 'Through all']] }], ['depth', 'Depth', 'expr', { unit: 'len', show: f => f.end === 'blind' }], ['threadDepth', 'Thread depth', 'expr', { unit: 'len', show: f => f.kind === 'tapped' && f.end === 'blind' }], ['tip', 'Drill tip (118°)', 'check', { show: f => f.end === 'blind' }],
+    ['end', 'End', 'select', { options: [['blind', 'Blind'], ['through', 'Through all']] }], ['depth', 'Depth', 'expr', { unit: 'len', show: f => f.end === 'blind' }], ['threadDepth', 'Thread depth', 'expr', { unit: 'len', show: f => f.kind === 'tapped' && f.end === 'blind' }], ['tip', 'Drill tip (118°)', 'check', { show: f => f.end === 'blind' }], ['flip', 'Opposite direction', 'check'],
     ['cbDia', 'Counterbore diameter', 'expr', { unit: 'len', show: f => f.kind === 'cbore' }], ['cbDepth', 'Counterbore depth', 'expr', { unit: 'len', show: f => f.kind === 'cbore' }],
     ['csDia', 'Countersink diameter', 'expr', { unit: 'len', show: f => f.kind === 'csink' }], ['csAngle', 'Countersink angle', 'expr', { unit: 'ang', show: f => f.kind === 'csink' }], ['targets', 'Parts to cut (none: all)', 'sel', { pick: 'parts' }]],
   lpattern: [['of', 'Pattern', 'seg', { options: [['features', 'Features'], ['parts', 'Parts']] }], ['items', 'What to pattern', 'sel', { pick: f => (f.of === 'parts' ? 'parts' : 'features') }],
@@ -10947,7 +10987,8 @@ function openFeature(type, opts) {
   }
   // (regions it was given by default follow Add or Remove until one is clicked: a cut takes in the model's holes)
   const auto = !!f.autoRegions; delete f.autoRegions;
-  app.editing = { f, at, isNew: true, field: null, auto };
+  if (type === 'hole') holeAsLast(f, at);
+  app.editing = { f, at, isNew: true, field: null, auto, autoSk: type === 'hole' && !!f.sketch };
   showDialog();
   if (faceSel.length) Promise.all(faceSel.map(refFor)).then(rs => {
     rs = rs.filter(r => r && (!r.type || r.type === 'plane'));
@@ -10957,8 +10998,10 @@ function openFeature(type, opts) {
   const first = (FEATURE_FORMS[type] || []).find(fd => fd[2] === 'sel' && (!fd[3].show || fd[3].show(f)));
   // (an extrude's or a revolve's regions stay ready to be clicked in the view, though they start chosen: one click takes
   // a region out or puts one in)
+  // (a Hole's faces stay ready to be clicked too, for another hole)
   // (and a new plane is of the next plane or face clicked, though it starts from the top one)
-  if (first && (!hasValue(f[first[0]]) || first[0] === 'regions' || type === 'plane')) activate(first[0]);
+  if (first && (!hasValue(f[first[0]]) || first[0] === 'regions' || type === 'plane' || type === 'hole')) activate(first[0]);
+  if (type === 'hole' && planeSel && planeSel.kind === 'face') holeOnChosen(app.editing, planeSel);
   regenSoon(0);
 }
 function editFeature(i) {
@@ -10984,14 +11027,17 @@ function editFeature(i) {
   showDialog();
   // (a box it needs that is empty asks; else its regions, or what it patterns, ready to be clicked as when it is new)
   const sels = (FEATURE_FORMS[f.type] || []).filter(fd => fd[2] === 'sel' && (!fd[3].show || fd[3].show(app.editing.f)));
-  const ask = sels.find(fd => needs(app.editing.f, fd[0])) || sels.find(fd => fd[0] === 'regions' || fd[0] === 'items');
+  const ask = sels.find(fd => needs(app.editing.f, fd[0])) || sels.find(fd => fd[0] === 'regions' || fd[0] === 'items' || f.type === 'hole');
   if (ask) activate(ask[0]);
   regenSoon(0);
 }
 /* a panel that was open when the page closed, open again as it was left (io/unfinished.js) */
-function reopenFeature(f, at, isNew, auto) {
-  app.editing = { f, at, isNew, field: null, auto };
+function reopenFeature(f, at, isNew, left) {
+  app.editing = { f, at, isNew, field: null, auto: left.auto, asks: left.asks || null, ownWay: !!left.ownWay };
+  { const made = left.made && normFeature(left.made, at); if (made && f.type === 'hole' && made.id === f.sketch) Object.assign(app.editing, { made, madeAt: left.madeAt < 0 ? -1 : app.doc.features.findIndex(x => x.id === made.id) }); }
+  if (!isNew) app.editing.was = JSON.stringify(app.doc.features[at]);
   showDialog();
+  if (f.type === 'hole') activate('sketch');
   if ((FEATURE_FORMS[f.type] || []).some(fd => fd[0] === 'regions')) activate('regions');
   return regenNow();
 }
@@ -11021,7 +11067,7 @@ function prefill(f, at) {
     const used = new Set(app.doc.features.flatMap(x => [x.sketch, x.path, ...(x.sections || []).map(s2 => s2.sketch)]));
     const free = app.doc.features.slice(0, at).filter(x => x.type === 'sketch' && !x.suppressed && !used.has(x.id)), closed = free.filter(x => regionsCached(x).length), open = free.filter(x => !regionsCached(x).length && x.ents.some(e => !e.k && e.t !== 'point'));
     if (f.type === 'loft' && closed.length >= 2) f.sections = closed.map(x => ({ sketch: x.id, regions: splitDefaultPts(x) }));
-    if (f.type === 'sweep' && closed.length) { const pr = closed[closed.length - 1]; f.sketch = pr.id; f.regions = splitDefaultPts(pr); if (open.length && !f.path) f.path = open[open.length - 1].id; }
+    if (f.type === 'sweep' && closed.length) { const pr = closed[closed.length - 1]; f.sketch = pr.id; f.regions = splitDefaultPts(pr); if (open.length && !f.path) f.path = open[open.length - 1].id; f.autoRegions = true; }
   }
   // a revolve about the sketch's centre line: its one construction line, if it has just one (one that runs through what
   // is to be turned, as a centre rectangle's diagonal does, is no axis for it)
@@ -11113,6 +11159,8 @@ function editOverlay(c) {
     const e = f.axis && f.axis.e && sk && sk.ents.find(x => x.id === f.axis.e);
     if (e && e.t === 'line' && F) { const a = project(toWorld(F, e.a)), b = project(toWorld(F, e.b)); c.strokeStyle = C.line; c.lineWidth = 3.5; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); }
   }
+  if (f.type === 'hole') holeOverlay(c);
+  if (E.nest) nestOverlay(c, E);
   if (f.type === 'extrude' && f.op === 'remove' && pv && pv.way && pv.tool && pv.rep.id === f.id) wayArrow(c, pv);
   c.restore();
 }
@@ -11155,6 +11203,7 @@ async function fieldPick(p) {
   const E = app.editing;
   if (!E || !E.field || !p) return false;
   const f = E.f, k = E.field.key, kind = E.field.kind;
+  if (f.type === 'hole' && (p.kind === 'holeAt' || p.kind === 'face') && kind === 'sketch') { await holeClick(p); return true; }
   if (p.kind === 'sketch') { if (!sketchRow(E, p.sketch)) return true; } else if (kind === 'regions') {
     if (p.kind === 'face' && f.type === 'extrude') {
       // a face of the model, pushed as it is: flat ones only; it takes the place of a sketch's regions
@@ -11183,10 +11232,8 @@ async function fieldPick(p) {
     if (f.sketch && p.sketch !== f.sketch) { toast('The axis must be a line of the same sketch', true); return true; }
     f.axis = { e: p.ent };
   } else if (kind === 'sketch') {
-    // (Hole: a face clicked, to drill there: its holes go where a sketch on it has points)
-    if (p.kind === 'face' && f.type === 'hole') { holeOnFace(p); return true; }
     if (p.kind !== 'sketchEnt' && p.kind !== 'region') return false;
-    f[k] = p.sketch;
+    f[k] = p.sketch; if (f.type === 'hole') noMade(E);
   } else if (kind === 'plane') {
     const r = await refFor(p);
     if (!r) { toast('Choose a plane or a flat face', true); return true; }
@@ -11221,7 +11268,7 @@ function sketchRow(E, id) {
   const f = E.f, kind = E.field.kind, sk = app.doc.features.find(x => x.id === id);
   if (!sk) return false;
   if (app.doc.features.indexOf(sk) >= E.at) { toast(sk.name + ' comes after ' + f.name + ' in the list, so it cannot be used here', true); return false; }
-  if (kind === 'sketch') { f[E.field.key] = id; return true; }
+  if (kind === 'sketch') { f[E.field.key] = id; if (f.type === 'hole') noMade(E); return true; }
   const i = kind === 'sections' ? f.sections.findIndex(s => s.sketch === id) : -1;
   if (i >= 0) { f.sections.splice(i, 1); return true; }
   // (the one it is of already keeps the regions chosen)
@@ -11234,16 +11281,8 @@ function sketchRow(E, id) {
   f.sketch = id; f.regions = pts;
   return true;
 }
-/* a face clicked while Hole asks for its sketch: said what it needs, with the way to it */
-function holeOnFace(p) {
-  toast('A hole goes where a sketch has a point. Sketch on this face, put a point (P) where each hole goes, finish, then press Hole.', false, { label: 'Sketch on this face', fn: async () => {
-    const r = await refFor(p);
-    if (!r || (r.type && r.type !== 'plane')) { toast('Only a flat face can be sketched on', true); return; }
-    if (app.editing) closeDialog();
-    openFeature('sketch', { plane: r });
-    if (app.sketch) setTool('point');
-  } });
-}
+/* another sketch chosen for a Hole, or none: the one made for it goes */
+const noMade = E => Object.assign(E, { made: null, frame: null, other: null, autoSk: false });
 /* is this pick already in the active field (the view shows it chosen) */
 function fieldHas(p) {
   const E = app.editing;
@@ -11283,6 +11322,7 @@ function selField(E, fd) {
   let n = Array.isArray(v) ? v.length : v ? 1 : 0, what;
   if (kind === 'regions' && f.faces && f.faces.length) { n = f.faces.length; what = n + ' ' + (n === 1 ? 'face' : 'faces') + ' of the model'; }
   else if (kind === 'regions') { n = f.regions.length; what = n ? n + ' ' + (n === 1 ? 'region' : 'regions') + ' of ' + sketchName(f.sketch) : ''; }
+  else if (kind === 'sketch' && f.type === 'hole') { const m = holePoints(E).length; n = v ? 1 : 0; what = v ? m + (m === 1 ? ' hole: the point of ' : ' holes: the points of ') + sketchName(v) : ''; }
   else if (kind === 'sketch') what = v ? sketchName(v) : '';
   else if (kind === 'plane') what = v ? (v.std ? STD_PLANES[v.std].name + ' plane' : v.feature ? sketchName(v.feature) : planeWords(v)) : '';
   else if (kind === 'sketchLine') what = v ? axisWords(f) : '';
@@ -11290,18 +11330,18 @@ function selField(E, fd) {
   else if (kind === 'features') what = v.map(id => sketchName(id)).join(', ');
   else if (kind === 'parts') what = v.map(id => partName(id)).join(', ');
   else what = n ? n + ' ' + (n === 1 ? words[0] : words[1]) : '';
-  const on = E.field && E.field.key === key;
+  const on = E.field && E.field.key === key, atHole = kind === 'sketch' && f.type === 'hole';
   const box = h('div', { class: 'cad-selbox' + (on ? ' on' : '') + (n ? '' : ' empty'), role: 'button', tabindex: '0', 'data-key': key, id: 'fs-' + key, 'aria-pressed': String(on),
-    title: (on ? 'Click ' : 'Click here, then ') + words[1] + (kind === 'features' ? ' in the feature list' : ' in the view' + (SKETCH_BOXES.includes(kind) ? ', or a sketch in the feature list' : '')),
-    onclick: () => activate(key) }, (what && on && kind === 'regions' ? what + (f.type === 'extrude' ? ' · click a region or a flat face in the view to add it or take it out' : ' · click a region in the view to add it or take it out') : what) || (on ? 'Click ' + (kind === 'regions' && f.type === 'extrude' ? 'regions of a sketch or flat faces of the model' : words[1]) + (kind === 'features' ? ' in the feature list' : kind === 'sketch' ? ' in the view or the feature list' : ' in the view') : 'Nothing chosen'));
-  const clear = n ? h('button', { type: 'button', class: 'cad-selclear', title: 'Clear', 'aria-label': 'Clear ' + label, onclick: e => { e.stopPropagation(); f[key] = Array.isArray(v) ? [] : null; if (key === 'regions') { f.sketch = null; if (f.faces) f.faces = []; } activate(key); regenSoon(0); } }, '×') : null;
+    title: atHole ? 'Click a flat face in the view where a hole goes, or a sketch with points in the view or the feature list' : (on ? 'Click ' : 'Click here, then ') + words[1] + (kind === 'features' ? ' in the feature list' : ' in the view' + (SKETCH_BOXES.includes(kind) ? ', or a sketch in the feature list' : '')),
+    onclick: () => activate(key) }, (what && on && kind === 'regions' ? what + (f.type === 'extrude' ? ' · click a region or a flat face in the view to add it or take it out' : ' · click a region in the view to add it or take it out') : what) || (on ? atHole ? 'Click the face where the hole goes' : 'Click ' + (kind === 'regions' && f.type === 'extrude' ? 'regions of a sketch or flat faces of the model' : words[1]) + (kind === 'features' ? ' in the feature list' : kind === 'sketch' ? ' in the view or the feature list' : ' in the view') : 'Nothing chosen'));
+  const clear = n ? h('button', { type: 'button', class: 'cad-selclear', title: 'Clear', 'aria-label': 'Clear ' + label, onclick: e => { e.stopPropagation(); f[key] = Array.isArray(v) ? [] : null; if (key === 'regions') { f.sketch = null; if (f.faces) f.faces = []; } if (atHole) noMade(E); activate(key); regenSoon(0); } }, '×') : null;
   // (the axes by name too: the origin may be out of the view)
   const axes = kind === 'sketchLine' ? h('div', { class: 'cad-axes', role: 'group', 'aria-label': 'Or an axis through the origin' }, ...['x', 'y', 'z'].map(k => h('button', { type: 'button', class: 'rt-btn', 'data-axis': k, 'aria-pressed': String(v === k), onclick: () => { f.axis = k; showDialog(); regenSoon(0); } }, k + ' axis'))) : null;
   return h('div', { class: 'cad-frow sel' }, h('label', null, label), h('div', { class: 'cad-selwrap' }, box, clear), axes || '');
 }
 /* the boxes a sketch's row in the feature list can be clicked into */
 const SKETCH_BOXES = ['sketch', 'regions', 'sections'];
-const sketchName = id => { const f = app.doc.features.find(x => x.id === id) || (app.editing && app.editing.f.id === id ? app.editing.f : null); return f ? f.name : '—'; };
+const sketchName = id => { const f = app.doc.features.find(x => x.id === id) || (app.editing && app.editing.f.id === id ? app.editing.f : app.editing && app.editing.made && app.editing.made.id === id ? app.editing.made : null); return f ? f.name : '—'; };
 const partName = id => { const ps = app.result ? app.result.parts : [], i = ps.findIndex(p => p.id === id); return i >= 0 ? partLook(app.doc, id, i).name : id; };
 /* an Import feature's file: chosen from this computer or the cloud folders; one from the folders says so, with the
    newer upload when there is one, to take in (never taken in unasked) */
@@ -11317,10 +11357,68 @@ function fileRow(f, label) {
 /* the regions of its sketch a new feature did not take of itself, said while a click would put one in. Only those with
    something chosen inside them, as the ring between two outlines: a plain hole left open is what is wanted */
 function leftOut(E) {
-  const f = E.f, sk = E.auto && E.field && E.field.kind === 'regions' && f.regions.length && app.doc.features.find(x => x.id === f.sketch);
+  const f = E.f, sk = (E.auto || E.asks) && E.field && E.field.kind === 'regions' && f.regions.length && app.doc.features.find(x => x.id === f.sketch);
   if (!sk) return '';
   const R = regionsShown(sk), took = new Set(f.regions.map(q => regionAt(R, q))), n = R.filter(r => !took.has(r) && f.regions.some(q => inside(r.outer, q))).length;
   return n ? '. ' + n + (n === 1 ? ' region is left out: click it to add it' : ' regions are left out: click one to add it') : '';
+}
+/* the place in a region furthest from its outlines, for its number (of a few hundred tried: a grid, and the middles between
+   its outline and the nearest hole) */
+const ROOMY = new WeakMap();
+function roomiest(r) {
+  if (ROOMY.has(r)) return ROOMY.get(r);
+  const rings = [r.outer, ...r.holes], step = Math.max(1, Math.floor(r.outer.length / 24)), xs = r.outer.map(p => p[0]), ys = r.outer.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, t = Math.max(...ys) - y0, tries = [r.pt];
+  for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) tries.push([x0 + w * i / 12, y0 + t * j / 12]);
+  const holes = r.holes.flat(); if (holes.length) for (let i = 0; i < r.outer.length; i += step) { const a = r.outer[i], b = holes.reduce((m, q) => (Math.hypot(q[0] - a[0], q[1] - a[1]) < Math.hypot(m[0] - a[0], m[1] - a[1]) ? q : m)); tries.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); }
+  // (of places as good, the one furthest right: the panel is on the left)
+  tries.sort((a, b) => b[0] - a[0]);
+  let best = r.pt, bd = -1;
+  for (const q of tries) {
+    if (q !== r.pt && regionAt([r], q) !== r) continue;
+    let d = Infinity;
+    for (const L of rings) for (let i = 0; i < L.length && d > bd; i++) { const a = L[i], b = L[(i + 1) % L.length], u = b[0] - a[0], v = b[1] - a[1], k = Math.max(0, Math.min(1, ((q[0] - a[0]) * u + (q[1] - a[1]) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(q[0] - a[0] - u * k, q[1] - a[1] - v * k)); }
+    if (d > bd * 1.001) { bd = d; best = q; }
+  }
+  ROOMY.set(r, best);
+  return best;
+}
+/* shapes inside shapes, taken by the usual rule (every other one, from the outermost in) with a ring left out between two
+   that are taken: which are meant cannot be told from the sketch, so it is asked. Every region of the sketch, the largest
+   first, and whether it is taken; null when there is nothing to ask. Asked once, it stays asked while the panel is open */
+function nestOf(E) {
+  const f = E.f, sk = E.isNew && Array.isArray(f.regions) && !(f.faces && f.faces.length) && app.doc.features.find(x => x.id === f.sketch);
+  if (!sk) return null;
+  const R = regionsShown(sk), key = JSON.stringify(f.regions) + E.auto;
+  if (E.nest && E.nest.R === R && E.nest.key === key) return E.nest;
+  const took = new Set(f.regions.map(q => regionAt(R, q)));
+  if (E.auto && f.regions.length) E.asks = R.some(r => !took.has(r) && f.regions.some(q => inside(r.outer, q))) ? sk.id : null;
+  if (E.asks !== sk.id) return null;
+  const area = L => Math.abs(L.reduce((s, p, i) => { const q = L[(i + 1) % L.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  return { id: sk.id, R, key, rows: R.map(r => ({ r, a: area(r.outer), on: took.has(r), spot: roomiest(r), pt: r.pt.map(v => +v.toFixed(6)) })).sort((x, y) => y.a - x.a) };
+}
+const NEST_ROWS = 12;
+function nestRows(E) {
+  const { id, rows } = E.nest, left = rows.filter(x => !x.on).length, lit = x => { app.hover = x ? { kind: 'region', sketch: id, pt: x.pt } : null; emit('hover'); };
+  return h('div', { class: 'cad-ask', id: 'nestAsk' }, h('p', null, 'These shapes lie inside one another. Tick the regions you want.'),
+    ...rows.slice(0, NEST_ROWS).map((x, i) => h('label', { class: 'cad-frow check', onmouseenter: () => lit(x), onmouseleave: () => lit(null) },
+      h('input', { type: 'checkbox', 'data-nest': String(i + 1), checked: x.on ? true : null, onchange: () => { E.field = { key: 'regions', kind: 'regions' }; fieldPick({ kind: 'region', sketch: id, pt: x.pt }); } }), 'Region ' + (i + 1), h('span', { class: 'cad-nest' + (x.on ? '' : ' out') }, x.on ? 'taken' : 'left out'))),
+    rows.length > NEST_ROWS ? h('p', null, 'And ' + (rows.length - NEST_ROWS) + ' more, numbered in the view: click one there.') : null, h('p', { class: 'n' }, (rows.length - left) + ' taken, ' + left + ' left out'));
+}
+/* the same regions told apart in the view: numbered, those left out hatched */
+function nestOverlay(c, E) {
+  const F = app.result && app.result.frames[E.nest.id];
+  if (!F) return;
+  const P = uv => project(toWorld(F, uv));
+  for (const { r, on: took } of E.nest.rows) if (!took) {
+    c.save(); c.beginPath(); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const ring of [r.outer, ...r.holes]) { ring.forEach((p, i) => { const s = P(p); x0 = Math.min(x0, s[0]); x1 = Math.max(x1, s[0]); y0 = Math.min(y0, s[1]); y1 = Math.max(y1, s[1]); if (i) c.lineTo(s[0], s[1]); else c.moveTo(s[0], s[1]); }); c.closePath(); }
+    c.clip('evenodd'); x0 = Math.max(x0, 0); y0 = Math.max(y0, 0); x1 = Math.min(x1, V.w); y1 = Math.min(y1, V.h);
+    c.strokeStyle = 'rgba(120,128,138,0.75)'; c.lineWidth = 1; c.beginPath();
+    for (let x = x0 - (y1 - y0); x < x1; x += 9) { c.moveTo(x, y1); c.lineTo(x + y1 - y0, y0); }
+    c.stroke(); c.restore();
+  }
+  c.font = '600 11px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  E.nest.rows.forEach(({ spot, on: took }, i) => { const q = P(spot); c.beginPath(); c.arc(q[0], q[1], 9, 0, 7); c.fillStyle = took ? '#c2660f' : '#fff'; c.fill(); c.strokeStyle = took ? '#fff' : '#5a626c'; c.lineWidth = 1.5; c.stroke(); c.fillStyle = took ? '#fff' : '#3a4048'; c.fillText(String(i + 1), q[0], q[1] + 0.5); });
 }
 /* an Add's preview: the parts it joins, which would otherwise go unseen until it is made */
 function joins() {
@@ -11332,10 +11430,10 @@ function repWords(rep) {
   const E = app.editing, steep = E && !E.sketchPlane && badDraft(E);
   if (steep) return [steep, ' bad'];
   if (!rep) return ['Working…', ''];
-  if (!rep.ok && E && E.f.type === 'hole' && !E.f.sketch) return [rep.error + ': click a face to put a sketch with points on it, or click a sketch in the feature list', ' bad'];
+  if (!rep.ok && E && E.f.type === 'hole' && holeAsk(E)) return [holeAsk(E), ' ask'];
   if (!rep.ok) return [rep.error, ' bad'];
   const I = rep.info || {};
-  if (I.warn) return ['⚠ ' + I.warn, ' warn'];
+  if (I.warn) return ['⚠ ' + I.warn + (I.away && E && (!E.isNew || E.ownWay) ? ', or turn Opposite direction ' + (E.f.flip ? 'off' : 'on') : ''), ' warn'];
   if (I.skipped) return [I.skipped + (I.skipped === 1 ? ' edge does' : ' edges do') + ' not fit this size and ' + (I.skipped === 1 ? 'is' : 'are') + ' left square; ' + I.edges + ' done', ' warn'];
   return [(I.made && I.made.length ? 'Makes ' + I.made.length + ' part' + (I.made.length === 1 ? '' : 's') : 'Ready' + joins()) + (E ? leftOut(E) : ''), ''];
 }
@@ -11343,13 +11441,14 @@ function showDialog() {
   const E = app.editing, box = document.getElementById('featureDialog');
   if (!E) { hideDialog(); return; }
   const f = E.f, rows = [];
+  E.nest = E.sketchPlane ? null : nestOf(E);
   if (E.sketchPlane) {
     rows.push(h('p', { class: 'cad-fhelp' }, 'Click a plane, or a flat face of a part, to sketch on.'), selField(E, ['plane', 'Sketch plane', 'sel', { pick: 'plane' }]));
   } else for (const fd of FEATURE_FORMS[f.type] || []) {
     const [key, words, kind, more] = fd, label = typeof words === 'function' ? words(f) : words;
     if (more && more.show && !more.show(f)) continue;
     if (kind === 'expr') rows.push(exprField(f, key, label, more.unit));
-    else if (kind === 'sel') rows.push(selField(E, fd));
+    else if (kind === 'sel') { rows.push(selField(E, fd)); if (f.type === 'hole' && key === 'sketch') rows.push(holeRows(E)); if (key === 'regions' && E.nest) rows.push(nestRows(E)); }
     else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; if (key === 'flip') E.ownWay = true; if (key === 'two') secondDir(E); showDialog(); regenSoon(0); } }), label));
     else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s)); }
     else if (kind === 'seg') rows.push(h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': featureLabel(f.type) + ' kind' }, ...more.options.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'data-key': key, 'data-val': v, 'aria-checked': String(f[key] === v), class: f[key] === v ? 'on' : null, onclick: () => { f[key] = v; if (key === 'of') f.items = []; if (key === 'op' && E.auto) { const sk = app.doc.features.find(x => x.id === f.sketch); if (sk) f.regions = f.split ? splitDefaultPts(sk, f.type === 'extrude' && v === 'remove') : defaultRegionPts(sk.ents, v === 'remove'); } if (E.field) activate(E.field.key); else showDialog(); regenSoon(0); if (key === 'op') wayAgain(E); } }, t))));
@@ -11371,18 +11470,27 @@ function okDialog() {
   const f = E.f, rep = app.result && app.result.preview && app.result.preview.rep, steep = badDraft(E);
   E.okFor = null;
   // (what stopped it, said until it is put right: wireDialog)
-  const no = words => { E.said = words; toast(words, true); };
+  const then = E.then, no = words => { E.said = words; E.then = null; toast(words, true); };
   if (steep) { no('OK needs another value: ' + steep + '. Change it, or press Cancel.'); return; }
   // (a new one that cannot be made is not put in the list: the panel stays, saying why. A saved one can be left so. What
   // was typed just before OK is made first, to know: OK goes on by itself when it is)
   if (E.isNew && regenPending()) { E.okFor = JSON.stringify(f); const st = document.getElementById('featureStatus'); if (st) { st.textContent = 'Working…'; st.className = 'cad-fstatus'; } return; }
+  if (E.isNew && f.type === 'hole' && holeAsk(E)) { no(holeAsk(E) + ', then press OK.'); return; }
   if (E.isNew && rep && rep.id === f.id && !rep.ok) {
     no(/^it makes nothing/.test(rep.error) ? featureLabel(f.type) + ' makes nothing as it is. Change what it takes or how far it goes, or press Cancel.' : featureLabel(f.type) + ' cannot be made yet: ' + repWords(rep)[0] + '. Change it, or press Cancel.');
     return;
   }
   if (f.type === 'lpattern') oneRow(f);
-  if (!E.isNew && JSON.stringify(f) === E.was) { closeDialog(); return; }       // (nothing changed: no step to undo)
+  if (f.type === 'hole' && !f.flip) delete f.flip;
+  // (a Hole's sketch in hand goes into the list with it: a new one just before it, one from the list where it was)
+  const made = f.type === 'hole' ? E.made : null, changedMade = !!made && (E.madeAt < 0 || JSON.stringify(made) !== JSON.stringify(app.doc.features[E.madeAt]));
+  if (!E.isNew && JSON.stringify(f) === E.was && !changedMade) { closeDialog(); if (then) then(); return; }       // (nothing changed: no step to undo)
   checkpoint();
+  if (changedMade && E.madeAt >= 0) { made.hide = app.doc.features[E.madeAt].hide; if (!made.hide) delete made.hide; carryRegions(app.doc, made.id, app.doc.features[E.madeAt].ents, made.ents); app.doc.features[E.madeAt] = made; }
+  if (changedMade && E.madeAt < 0) {
+    made.hide = true; app.doc.features.splice(E.at, 0, made); E.at++;
+    if (app.doc.rollback !== null) app.doc.rollback++;
+  }
   if (E.isNew) {
     app.doc.features.splice(E.at, 0, f);
     if (app.doc.rollback !== null) app.doc.rollback = Math.min(app.doc.features.length, app.doc.rollback + 1);
@@ -11392,6 +11500,7 @@ function okDialog() {
   if (app.doc.rollback !== null && app.doc.rollback >= app.doc.features.length) app.doc.rollback = null;
   app.editing = null; app.kept = true; hideDialog(); emit('editing');
   changed();
+  if (then) then();
 }
 function closeDialog(regen) {
   app.editing = null; app.kept = false; hideDialog(); emit('editing');
@@ -11445,16 +11554,198 @@ function setPartLook(id, k, v) {
 function wireDialog() {
   window.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { pressed = false; }, true);
+  // which way a new Hole goes, as the kernel found it, and the plane of the sketch made for it
+  on('model', () => {
+    const E = app.editing, pv = app.result && app.result.preview;
+    if (!E || !pv || !pv.rep || pv.rep.id !== E.f.id) return;
+    if (pv.madeFrame && E.made) E.frame = pv.madeFrame;
+    if (pv.flip === undefined || E.ownWay || !!E.f.flip === pv.flip) return;
+    const waits = E.okFor === JSON.stringify(E.f), box = document.getElementById('fd-flip');
+    E.f.flip = pv.flip; if (box) box.checked = pv.flip;
+    if (waits) E.okFor = JSON.stringify(E.f);
+  });
   on('model', () => { const E = app.editing, rep = app.result && app.result.preview && app.result.preview.rep; if (E && E.said && rep && rep.ok && !badDraft(E)) { toastOff(E.said); E.said = ''; } });
   on('model', () => { const st = app.editing && document.getElementById('featureStatus'), rep = app.result.preview && app.result.preview.rep; if (st && rep) { const [says, how] = repWords(rep); st.textContent = says; st.className = 'cad-fstatus' + how; } });
   // an OK that waited for the model: gone on with, unless something was changed since, or the model was not made
-  on('model', () => { const E = app.editing; if (!E || !E.okFor || regenPending()) return; if (E.okFor === JSON.stringify(E.f)) okDialog(); else E.okFor = null; });
+  on('model', () => { const E = app.editing; if (!E || !E.okFor || regenPending()) return; if (E.okFor === JSON.stringify(E.f)) okDialog(); else { E.okFor = null; E.then = null; } });
   on('busy', () => {
     if (app.editing && !app.busy && app.error) app.editing.okFor = null;
     const st = app.editing && document.getElementById('featureStatus'); if (st && !app.busy && app.error) { st.textContent = app.error === 'stopped' ? 'Stopped: change something to try again' : app.error; st.className = 'cad-fstatus bad'; }
   });
   document.getElementById('varsClose').addEventListener('click', () => document.getElementById('varsDialog').close());
   void FEATURE_KINDS;
+}
+/* ==========================================================================
+   Where a Hole goes: a click on a flat face puts a hole there. Its places are the points of a sketch on that face, an
+   ordinary one, made here and kept with the panel until OK puts both in the list (E.made: the sketch in hand, E.madeAt:
+   its place in the list, or -1 for a new one; E.frame: its plane). A sketch from the list is copied the same way as soon
+   as a click changes it, so Cancel leaves it as it was.
+   ========================================================================== */
+const HOLE_SNAP_PX = 11, HOLE_HIT_PX = 9, HOLE_TWICE_MS = 500;
+const hdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/* what a new Hole starts as: the last Hole in the list, but for where it goes and what it cuts */
+const HOLE_LIKE = ['kind', 'size', 'fit', 'threadDepth', 'dia', 'end', 'depth', 'tip', 'cbDia', 'cbDepth', 'csDia', 'csAngle'];
+function holeAsLast(f, at) {
+  const g = app.doc.features.slice(0, at).reverse().find(x => x.type === 'hole');
+  if (g) for (const k of HOLE_LIKE) f[k] = g[k];
+}
+const holeSketch = E => E.made || app.doc.features.find(x => x.id === E.f.sketch && x.type === 'sketch') || null;
+const sketchPoints = sk => (sk ? sk.ents.filter(e => e.t === 'point' && !e.k) : []);
+const holePoints = E => sketchPoints(holeSketch(E));
+const holeFrame = E => (E.made && E.frame) || (app.result && app.result.frames[E.f.sketch]) || null;
+const meshPicked = p => { const o = V.parts.get(p.part); return o && o.userData.p; };
+/* the places on a flat face a hole is likely wanted at: the centres of its round edges, and its middle (of the box round
+   it, along its longest straight edge) */
+const HOLE_SPOTS = new WeakMap();
+function likelySpots(M, i) {
+  let by = HOLE_SPOTS.get(M); if (!by) HOLE_SPOTS.set(M, by = new Map());
+  if (by.has(i)) return by.get(i);
+  const out = [], C = faceConnector(M, i), js = [];
+  (M.edgeFaces || []).forEach((fs, j) => { if (fs.includes(i)) js.push(j); });
+  for (const j of js) if (M.edgeKinds[j] === 'circle') { const c = edgeConnector(M, j); if (c && c.round && !out.some(x => Math.hypot(...x.o.map((v, k) => v - c.o[k])) < 1e-3)) out.push({ o: c.o, words: 'the centre of the round edge' }); }
+  if (C && js.length) {
+    const s = M.seg, at = k => [s[k], s[k + 1], s[k + 2]];
+    let d = C.x, long = 0;
+    for (const j of js) if (M.edgeKinds[j] === 'line') { const k = 6 * M.edgeGroups[2 * j], e = k + 6 * M.edgeGroups[2 * j + 1] - 3, v = at(e).map((x, n) => x - s[k + n]), L = Math.hypot(...v); if (L > long * 1.0001) { long = L; d = v.map(x => x / L); } }
+    const w = [C.z[1] * d[2] - C.z[2] * d[1], C.z[2] * d[0] - C.z[0] * d[2], C.z[0] * d[1] - C.z[1] * d[0]], lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+    for (const j of js) for (let k = 6 * M.edgeGroups[2 * j], e = k + 6 * M.edgeGroups[2 * j + 1]; k < e; k += 3) { const q = at(k).map((x, n) => x - C.o[n]); [d, w].forEach((a, n) => { const t = hdot(q, a); lo[n] = Math.min(lo[n], t); hi[n] = Math.max(hi[n], t); }); }
+    const o = C.o.map((x, n) => x + d[n] * (lo[0] + hi[0]) / 2 + w[n] * (lo[1] + hi[1]) / 2);
+    // (a round face's is its edge's centre, but for the straight steps the edge is drawn in)
+    const size = Math.hypot(hi[0] - lo[0], hi[1] - lo[1]);
+    if (!out.some(x => Math.hypot(...x.o.map((v, k) => v - o[k])) < 0.005 * size)) out.push({ o, words: 'the middle of the face' });
+  }
+  by.set(i, out);
+  return out;
+}
+/* a pick of a face with where the hole would go: the place under the pointer, or a likely one close by (snap: its name) */
+function holeSpot(p, sx, sy) {
+  const M = meshPicked(p);
+  if (!M || M.faceKinds[p.index] !== 'plane') return p;
+  let best = null, bd = HOLE_SNAP_PX;
+  for (const s of likelySpots(M, p.index)) { const q = project(s.o), d = Math.hypot(q[0] - sx, q[1] - sy); if (d < bd) { bd = d; best = s; } }
+  return Object.assign({}, p, best ? { at: best.o, snap: best.words } : { at: p.point });
+}
+/* the point of the Hole's own sketch under the pointer */
+function holeAt(E, sx, sy) {
+  const F = holeFrame(E); let best = null, bd = HOLE_HIT_PX;
+  if (F) for (const e of holePoints(E)) { const q = project(toWorld(F, e.c)), d = Math.hypot(q[0] - sx, q[1] - sy); if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+/* what a click would do for a Hole: a point taken off, a sketch with points chosen, or a face drilled */
+function holePick(sx, sy) {
+  const E = app.editing, e = holeAt(E, sx, sy);
+  if (e) return { kind: 'holeAt', ent: e.id };
+  const o = E.made ? null : overlayPick(sx, sy, 'sketch') || overlayPick(sx, sy, 'regions'), other = o && o.sketch !== E.f.sketch ? o : null;
+  if (other && sketchPoints(app.doc.features.find(x => x.id === other.sketch)).length) return other;
+  const p = pickAt(sx, sy, 'face');
+  return p ? holeSpot(p, sx, sy) : other;
+}
+/* the clicks, one after the other: each may have to ask the kernel */
+function holeClick(p) {
+  const E = app.editing;
+  E.turn = (E.turn || Promise.resolve()).then(() => (app.editing === E ? holePlaced(E, p) : null)).catch(err => toast('That place: ' + err.message, true));
+  return E.turn;
+}
+const HOLE_OTHER = 'That is another face. The Hole panel asks what to do.';
+const holeAgain = () => { toastOff(HOLE_OTHER); showDialog(); regenSoon(40); };
+/* the sketch in hand to be changed: a copy of the one in the list */
+function holeOwn(E) {
+  if (E.made) return;
+  E.madeAt = app.doc.features.findIndex(x => x.id === E.f.sketch); E.frame = holeFrame(E); E.made = JSON.parse(JSON.stringify(app.doc.features[E.madeAt]));
+  const by = app.doc.features.filter(g => g.type === 'hole' && g.id !== E.f.id && g.sketch === E.made.id);
+  if (by.length) toast(E.made.name + ' is also the sketch of ' + by.map(g => g.name).join(' and ') + ', so what you change here changes there too.');
+}
+const holePoint = (F, at) => ({ id: sketchId('p'), t: 'point', c: toPlane(F, at).map(v => +v.toFixed(3) + 0) });
+const holePointAt = (F, at) => ({ id: sketchId('p'), t: 'point', c: toPlane(F, at).map(v => +v.toFixed(6) + 0) });
+function holeBegin(E, ref, F, p) {
+  E.made = newFeature(app.doc, 'sketch', { plane: ref, ents: [(p.snap ? holePointAt : holePoint)(F, p.at)] });
+  Object.assign(E, { madeAt: -1, frame: F, other: null, autoSk: false, put: performance.now() });
+  E.f.sketch = E.made.id;
+  holeAgain();
+}
+/* the plane of a face picked, or null (and said) if it has none */
+async function holeFace(E, p) {
+  const r = await refFor(p), F = r && await kernelAsk('frame', { ref: r });
+  if (!F) toast('A hole goes into a flat face, and this one is not flat.', true);
+  return F && app.editing === E ? { r, F } : null;
+}
+async function holePlaced(E, p) {
+  let e = p.kind === 'holeAt' ? holePoints(E).find(x => x.id === p.ent) : null;
+  const M = p.kind === 'face' && meshPicked(p), F = holeFrame(E);
+  if (p.kind === 'holeAt' && !e) return;
+  if (p.kind === 'face') {
+    if (!M || M.faceKinds[p.index] !== 'plane') { toast('A hole goes into a flat face, and this one is not flat.', true); return; }
+    const q = project(p.at); e = holeAt(E, q[0], q[1]);
+  }
+  if (e) {
+    // (the second click of a double-click is not for the hole the first one made)
+    if (performance.now() - (E.put || -1e9) < HOLE_TWICE_MS) return;
+    holeOwn(E);
+    const S = E.made, off = x => x.r.some(r => r.e === e.id);
+    S.ents = S.ents.filter(x => x.id !== e.id); S.cons = S.cons.filter(x => !off(x)); S.dims = S.dims.filter(x => !off(x));
+    if (E.madeAt < 0 && !holePoints(E).length) { E.made = null; E.frame = null; E.f.sketch = null; }
+    E.other = null; holeAgain();
+    return;
+  }
+  const C = faceConnector(M, p.index), here = F && Math.abs(hdot(F.n, C.z)) > 1 - 1e-6 && Math.abs(hdot(p.at.map((v, i) => v - F.o[i]), F.n)) < 1e-3;
+  if (here) { holeOwn(E); E.made.ents.push((p.snap ? holePointAt : holePoint)(F, p.at)); E.put = performance.now(); E.other = null; E.autoSk = false; holeAgain(); return; }
+  // (a sketch has one plane, so one Hole has one: what is meant is asked, and nothing placed is lost. The sketch a new Hole
+  // took of itself gives way to the face clicked)
+  if (holePoints(E).length && !E.autoSk) { E.other = p; showDialog(); toast(HOLE_OTHER); return; }
+  const f = await holeFace(E, p);
+  if (f) holeBegin(E, f.r, f.F, p);
+}
+/* Hole pressed with a face chosen: a hole where it was clicked, unless the sketch it starts on lies in that face */
+async function holeOnChosen(E, p) {
+  const M = meshPicked(p), C = M && M.faceKinds[p.index] === 'plane' && faceConnector(M, p.index), F = holeFrame(E);
+  if (!C || (F && Math.abs(hdot(F.n, C.z)) > 1 - 1e-6 && Math.abs(hdot(C.o.map((v, i) => v - F.o[i]), F.n)) < 1e-3)) return;
+  const q = p.point && project(p.point), mid = likelySpots(M, p.index).find(s => /middle/.test(s.words)) || likelySpots(M, p.index)[0];
+  if (!q && !mid) return;
+  const f = await holeFace(E, p);
+  if (f && !E.made) holeBegin(E, f.r, f.F, q ? holeSpot(p, q[0], q[1]) : { at: mid.o, snap: mid.words });
+}
+/* ---------- the panel's words ---------- */
+const holeAsk = E => (holePoints(E).length ? '' : 'Click the face where the hole goes');
+function holeRows(E) {
+  const n = holePoints(E).length, btn = (id, words, fn) => h('button', { type: 'button', class: 'rt-btn', id, onclick: fn }, words);
+  if (E.other) return h('div', { class: 'cad-ask', id: 'holeOther' }, h('p', null, 'That is another face. One Hole drills from one face.'),
+    btn('holeMove', 'Start again on that face', () => holeMoved(E)), btn('holeAlso', 'OK, then a new Hole there', () => holeAlso(E)), btn('holeKeep', 'Never mind', () => { E.other = null; holeAgain(); }));
+  if (!n) return h('p', { class: 'cad-fhelp', id: 'holeHelp' }, 'Or choose a sketch that has points: each point is a hole.');
+  return h('div', { class: 'cad-ask', id: 'holeHelp' }, h('p', null, 'Click the face again for another hole. Click a hole’s point to take it off.'),
+    btn('holeSizes', n === 1 ? 'Set its exact place…' : 'Set their exact places…', () => { E.then = () => holeSizes(E.f.sketch); okDialog(); }));
+}
+async function holeMoved(E) { const p = E.other, f = await holeFace(E, p); if (f) holeBegin(E, f.r, f.F, p); }
+async function holeAlso(E) {
+  const p = E.other, f = await holeFace(E, p);
+  if (!f) return;
+  E.then = () => { openFeature('hole'); if (app.editing) holeBegin(app.editing, f.r, f.F, p); };
+  okDialog();
+}
+/* the points given sizes: the hole made as it is, and its sketch opened with Dimension in hand */
+async function holeSizes(id) {
+  const i = app.doc.features.findIndex(x => x.id === id);
+  if (i < 0 || !await startSketch(app.doc.features[i], i, false)) return;
+  setTool('dim');
+  toast('Click the point, then an edge of the part, and type the distance. Do the same for the other way. Then Finish.');
+}
+/* ---------- over the view: the points placed, and where a click would put the next ---------- */
+function holeOverlay(c) {
+  const E = app.editing, F = holeFrame(E), hov = app.hover, on = E.field && E.field.kind === 'sketch';
+  const ring = (q, r, col) => { c.strokeStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.arc(q[0], q[1], r, 0, 7); c.stroke(); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); };
+  c.setLineDash([]);
+  if (F) for (const e of holePoints(E)) {
+    const q = project(toWorld(F, e.c)), off = on && hov && hov.kind === 'holeAt' && hov.ent === e.id;
+    ring(q, 6, off ? '#d04040' : '#e0892e');
+    if (off) { c.beginPath(); for (const s of [1, -1]) { c.moveTo(q[0] - 3, q[1] - 3 * s); c.lineTo(q[0] + 3, q[1] + 3 * s); } c.stroke(); holeSay(c, q, 'Click: take it off'); }
+    else { c.fillStyle = '#e0892e'; c.beginPath(); c.arc(q[0], q[1], 2, 0, 7); c.fill(); }
+  }
+  if (on && hov && hov.kind === 'face' && hov.at) { const q = project(hov.at); ring(q, 5, '#e0892e'); if (hov.snap) holeSay(c, q, hov.snap[0].toUpperCase() + hov.snap.slice(1)); }
+}
+function holeSay(c, q, words) {
+  c.font = '12px system-ui, sans-serif'; c.textAlign = 'start'; c.textBaseline = 'middle';
+  const w = c.measureText(words).width;
+  c.fillStyle = 'rgba(28,31,36,0.88)'; c.fillRect(q[0] + 12, q[1] - 24, w + 10, 18);
+  c.fillStyle = '#fff'; c.fillText(words, q[0] + 17, q[1] - 14.5);
 }
 /* ==========================================================================
    The left panel: the feature list (the origin and the three planes, then each feature in order, the rollback bar
@@ -13162,7 +13453,8 @@ function pickHere(sx, sy) {
   if (want === 'regions' && app.editing && app.editing.f.type === 'extrude') { const face = pickAt(sx, sy, 'face'); return overlayPick(sx, sy, 'regions', { face }) || face; }
   if (want === 'regions' || want === 'sections') return overlayPick(sx, sy, 'regions');
   if (want === 'sketchLine') return overlayPick(sx, sy, 'sketchLine') || axisAt(sx, sy);
-  if (want === 'sketch') return overlayPick(sx, sy, 'sketch') || overlayPick(sx, sy, 'regions') || (app.editing.f.type === 'hole' ? pickAt(sx, sy, 'face') : null);
+  if (want === 'sketch' && app.editing.f.type === 'hole') return holePick(sx, sy);
+  if (want === 'sketch') return overlayPick(sx, sy, 'sketch') || overlayPick(sx, sy, 'regions');
   if (want === 'features') return null;
   // (a plane by its name; then a face, or the one just beside the pointer; then a plane, anywhere in it)
   if (want === 'plane') return labelAt(sx, sy) || pickAt(sx, sy, 'face') || faceNear(sx, sy) || overlayPick(sx, sy, 'plane');
@@ -13188,7 +13480,8 @@ function selectPick(p, add) {
   const i = app.sel.findIndex(s => sameSel(s, p));
   // a click adds what it picks to the selection, or takes it out if it is in it; a click on nothing empties it
   void add;
-  if (i >= 0) app.sel.splice(i, 1); else app.sel.push(p);
+  // (a face, an edge or a corner of a part chosen whole takes the part's place: measured with it, it is 0 from it)
+  if (i >= 0) app.sel.splice(i, 1); else { if (p.part && p.kind !== 'part') app.sel = app.sel.filter(s => s.kind !== 'part' || s.part !== p.part); app.sel.push(p); }
   emit('sel');
 }
 /* what Delete does now, or null when nothing it takes away is chosen (the key and Edit › Delete alike): in a sketch
@@ -13486,7 +13779,7 @@ function openWork() {
   const K = app.sketch, E = app.editing;
   if (K) return K.F && (SK.undo.length || (K.isNew && K.f.ents.length)) ? { kind: 'sketch', f: K.f, at: K.at, isNew: !!K.isNew, orig: K.orig } : null;
   if (!E || E.sketchPlane) return null;
-  return E.isNew || JSON.stringify(E.f) !== JSON.stringify(app.doc.features[E.at]) ? { kind: 'panel', f: E.f, at: E.at, isNew: !!E.isNew, auto: !!E.auto } : null;
+  return E.isNew || E.made || JSON.stringify(E.f) !== JSON.stringify(app.doc.features[E.at]) ? Object.assign({ kind: 'panel', f: E.f, at: E.at, isNew: !!E.isNew, auto: !!E.auto }, E.asks ? { asks: E.asks } : {}, E.ownWay ? { ownWay: true } : {}, E.made ? { made: E.made, madeAt: E.madeAt } : {}) : null;
 }
 /* a sketch's own undo and redo, kept with it: the latest steps, as many as there is room for */
 function sketchSteps(w) {
@@ -13543,7 +13836,7 @@ async function reopenWork(left, steps) {
     if (!steps && K && Array.isArray(K.undo) && K.undo.length && Array.isArray(K.redo)) steps = { undo: K.undo.slice(), redo: K.redo.slice() };
     if (!steps) { let o = null; try { o = JSON.parse(left.orig); } catch (err) { /* from the sketch as it is */ } o = o || f; steps = { undo: [JSON.stringify({ ents: o.ents, cons: o.cons, dims: o.dims })], redo: [] }; }
     if (!await startSketch(f, left.at, left.isNew, Object.assign({ orig: left.orig || JSON.stringify(f) }, steps))) return false;
-  } else await reopenFeature(f, left.at, left.isNew, left.auto);
+  } else await reopenFeature(f, left.at, left.isNew, left);
   mine = true; keepOpen();
   return true;
 }
@@ -15321,7 +15614,13 @@ function sectionToggle() {
   ctl.hidden = !on2;
   document.getElementById('btnSection').setAttribute('aria-checked', String(on2));
   if (!on2) { setSection(null); return; }
-  sectionApply();
+  secMiddle(); sectionApply();
+}
+// (opened, or its plane changed: through the middle of the parts shown, along the way the plane faces)
+function secMiddle() {
+  const n = STD_PLANES[document.getElementById('secPlane').value].n, at = [...V.parts.values()].flatMap(o => o.userData.p.bbox.map(b => b[0] * n[0] + b[1] * n[1] + b[2] * n[2])), r = document.getElementById('secAt');
+  secRange();
+  if (at.length) { r.step = 'any'; r.value = String(+((Math.min(...at) + Math.max(...at)) / 2).toFixed(3)); }
 }
 // the section's slider spans the parts, along the way its plane faces (Front faces -y)
 function secRange() {
@@ -15343,6 +15642,7 @@ document.getElementById('secAtBox').addEventListener('change', e => {
 });
 document.getElementById('secAtBox').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); });
 document.getElementById('secAt').addEventListener('pointerdown', e => { e.target.step = '0.1'; });
+document.getElementById('secPlane').addEventListener('input', secMiddle);
 for (const id of ['secPlane', 'secAt', 'secFlip']) document.getElementById(id).addEventListener('input', sectionApply);
 on('model', secRange);
 // the hint line: what the mouse does

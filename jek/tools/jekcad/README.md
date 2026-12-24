@@ -21,7 +21,8 @@ behind `../shared/worker/shim.js` (`page/kernel.js`), or on the dev page the mod
   fully-defined analysis, regions); the letters of a sketch's text (`font-data.js`: the outlines of six fonts, made by `scripts/fonts.py` from the site's Source Sans 3 and IBM Plex Mono and from Liberation Serif, all OFL 1.1); the sketch tools (`sketch-tools.js`: outlines, regions for features, trim,
   fillet, offset, mirror, rectangles, slots, polygons, arcs); the document (`doc.js`: the .jekcad format, every
   feature's fields and defaults in `FEATURE_KINDS`, `normDoc` so old files load, `prepareDoc` which evaluates
-  dimensions and re-solves sketches, reordering rules, materials).
+  dimensions and re-solves sketches, reordering rules, materials). A Part Studio with `palette: 2` has the parts' default
+  colours of 24 Dec 2026; one without it, saved before, keeps the older ones (`partLook`).
 - `src/engines/kernel.js`: `makeKernel(oc)`, the feature list regenerated on OpenCascade. Each feature runs in its
   own try, so a failure is reported on it and the rest carry on; states are cached by the list up to each feature.
   Faces carry names given by the feature that made them and carried by OCCT's history (Modified, Generated,
@@ -35,7 +36,9 @@ behind `../shared/worker/shim.js` (`page/kernel.js`), or on the dev page the mod
   on `JEKcad.regenIdle()` (`settled` in `test/browser.mjs`), not on the next regeneration to finish.
 - `src/ui/`: state, undo, menus and icons (`app.js`); the three.js view, picking, view cube, modes and section
   (`view3d.js`); the sketcher and the overlay of planes and sketches (`sketcher.js`); the feature dialogs and the
-  Variables table (`dialog.js`); the feature list, rollback bar, parts list and measure box (`panel.js`); the pointer
+  Variables table (`dialog.js`); where a Hole goes (`holes.js`: a face clicked puts a point in a sketch kept with the panel,
+  `app.editing.made`, until OK puts both in the list; the kernel previews the Hole on it, `preview.made`, and with
+  `preview.seek` says which way the part is, kept as the Hole's optional `flip`); the feature list, rollback bar, parts list and measure box (`panel.js`); the pointer
   and keys (`pointer.js`); `news.js`; `boot.js`, which also sets `window.JEKcad` for the tests.
   The sketcher infers from the model too (`modelGeom`, `refEnt` in `sketcher.js`): a point snapped to an edge brings
   the edge in as a fixed construction shape with `src`, the kernel's ref for the edge; `followRefs` in the kernel
@@ -66,7 +69,7 @@ the content's `format`).
 node build.mjs            # writes ../jekcad.html, ../jekcad-dev.html, src/main.js, src/worker-main.js
 node build.mjs --check    # says whether the page is current
 node --test test/node/*.test.mjs    # the solver, the model, and the kernel on the vendored OpenCascade in Node
-node test/run.mjs         # the build, the Node tests and the browser suite (test/browser.mjs, the sketcher's in test/sketching.mjs, the dialogs' and lists' in test/browser-studio.mjs, picking, files and warnings in test/browser-model.mjs, a file's optional fields in test/browser-fields.mjs, the feature panels in test/browser-panels.mjs, what is kept and said of it in test/browser-saving.mjs, the view, its cube and section, the menus and a drawing's holds in test/browser-views.mjs) in Playwright
+node test/run.mjs         # the build, the Node tests and the browser suite (test/browser.mjs, the sketcher's in test/sketching.mjs, the dialogs' and lists' in test/browser-studio.mjs, picking, files and warnings in test/browser-model.mjs, a file's optional fields in test/browser-fields.mjs, the feature panels in test/browser-panels.mjs, holes and parts in test/browser-holes.mjs, what is kept and said of it in test/browser-saving.mjs, the view, its cube and section, the menus and a drawing's holds in test/browser-views.mjs) in Playwright
 node test/run.mjs --shots <folder>  # and keep pictures of the steps
 ```
 

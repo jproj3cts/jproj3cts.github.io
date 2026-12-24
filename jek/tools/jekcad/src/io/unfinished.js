@@ -33,7 +33,7 @@ export function openWork() {
   const K = app.sketch, E = app.editing;
   if (K) return K.F && (SK.undo.length || (K.isNew && K.f.ents.length)) ? { kind: 'sketch', f: K.f, at: K.at, isNew: !!K.isNew, orig: K.orig } : null;
   if (!E || E.sketchPlane) return null;
-  return E.isNew || JSON.stringify(E.f) !== JSON.stringify(app.doc.features[E.at]) ? { kind: 'panel', f: E.f, at: E.at, isNew: !!E.isNew, auto: !!E.auto } : null;
+  return E.isNew || E.made || JSON.stringify(E.f) !== JSON.stringify(app.doc.features[E.at]) ? Object.assign({ kind: 'panel', f: E.f, at: E.at, isNew: !!E.isNew, auto: !!E.auto }, E.asks ? { asks: E.asks } : {}, E.ownWay ? { ownWay: true } : {}, E.made ? { made: E.made, madeAt: E.madeAt } : {}) : null;
 }
 /* a sketch's own undo and redo, kept with it: the latest steps, as many as there is room for */
 function sketchSteps(w) {
@@ -90,7 +90,7 @@ export async function reopenWork(left, steps) {
     if (!steps && K && Array.isArray(K.undo) && K.undo.length && Array.isArray(K.redo)) steps = { undo: K.undo.slice(), redo: K.redo.slice() };
     if (!steps) { let o = null; try { o = JSON.parse(left.orig); } catch (err) { /* from the sketch as it is */ } o = o || f; steps = { undo: [JSON.stringify({ ents: o.ents, cons: o.cons, dims: o.dims })], redo: [] }; }
     if (!await startSketch(f, left.at, left.isNew, Object.assign({ orig: left.orig || JSON.stringify(f) }, steps))) return false;
-  } else await reopenFeature(f, left.at, left.isNew, left.auto);
+  } else await reopenFeature(f, left.at, left.isNew, left);
   mine = true; keepOpen();
   return true;
 }

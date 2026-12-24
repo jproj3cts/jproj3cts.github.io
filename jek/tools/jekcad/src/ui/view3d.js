@@ -251,6 +251,7 @@ export function setSection(s) {
 /* the feature that made a face, from the face's name (a pattern's or a mirror's copy of it: the pattern or the mirror) */
 export const featureOfFace = nm => String(nm || '').split('~').pop().split('.')[0].replace(/'+$/, '');
 const faceRange = (p, i) => [p.faceGroups[2 * i], p.faceGroups[2 * i + 1]];
+const HELD_COL = new Map();                           // the parts chosen whole: the colour each had when it was chosen, or null once that has changed
 export function highlight() {
   if (!V.ready) return;
   const C = COL();
@@ -258,7 +259,10 @@ export function highlight() {
     const u = o.userData, p = u.p, col = u.mesh.geometry.getAttribute('color'), arr = col.array, base = u.base, idx = p.idx;
     const whole = app.sel.some(s => s.part === id && s.kind === 'part'), hovWhole = app.hover && app.hover.part === id && app.hover.kind === 'part';
     const paint = (c, from, n) => { for (let k = from; k < from + n; k++) { const v = idx[k] * 3; arr[v] = c.r; arr[v + 1] = c.g; arr[v + 2] = c.b; } };
-    const b = whole ? new T.Color(C.sel) : hovWhole ? base.clone().lerp(new T.Color(C.hov), 0.5) : base;
+    // (a part chosen whole is the selection's colour; given another colour while it is chosen, it shows that one, and its
+    // edges still say it is chosen)
+    if (!whole) HELD_COL.delete(id); else if (!HELD_COL.has(id)) HELD_COL.set(id, base.getHex()); else if (HELD_COL.get(id) !== base.getHex()) HELD_COL.set(id, null);
+    const b = whole ? (HELD_COL.get(id) === null ? base : new T.Color(C.sel)) : hovWhole ? base.clone().lerp(new T.Color(C.hov), 0.5) : base;
     for (let v = 0; v < arr.length; v += 3) { arr[v] = b.r; arr[v + 1] = b.g; arr[v + 2] = b.b; }
     const sc = new T.Color(C.sel), hc = base.clone().lerp(new T.Color(C.hov), 0.55);
     // the feature picked in the list: the faces it made (their names begin with its id), tinted
@@ -281,6 +285,11 @@ export function highlight() {
   if (app.hover) add(app.hover, hseg, hv);
   const lines = (a, c, w) => { if (!a.length) return; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(a), 3)); const l = new T.LineSegments(g, new T.LineBasicMaterial({ color: c, linewidth: w, depthTest: false, transparent: true, clippingPlanes: clip })); l.renderOrder = 5; V.hl.add(l); };
   const dots = (a, c) => { if (!a.length) return; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(a), 3)); const m = new T.Points(g, new T.PointsMaterial({ color: c, size: 9, sizeAttenuation: false, depthTest: false, transparent: true, clippingPlanes: clip })); m.renderOrder = 6; V.hl.add(m); };
+  for (const [id, o] of V.parts) if (HELD_COL.get(id) === null) {
+    const g = new T.BufferGeometry(); g.setAttribute('position', o.userData.edges.geometry.getAttribute('position'));
+    const l = new T.LineSegments(g, new T.LineBasicMaterial({ color: C.sel, clippingPlanes: clip })); l.renderOrder = 4; V.hl.add(l);
+  }
+  for (const id of HELD_COL.keys()) if (!V.parts.has(id)) HELD_COL.delete(id);
   lines(hseg, C.hov, 2); lines(segs, C.sel, 3); dots(hv, C.hov); dots(vts, C.sel);
   V.dirty = true;
 }

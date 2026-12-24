@@ -87,13 +87,13 @@ export async function checkStudio(b, base, ok, shot) {
   r = await J(() => [...document.querySelectorAll('#featureDialog option')].map(o => o.textContent).find(t => /^M6 × 1 /.test(t)));
   ok('The thread list gives the pitch and the drill (CB-60)', /M6 × 1 · drill Ø5\b/.test(r || ''), String(r));
   await q.click('#fs-sketch'); await click([30, 20, 10]); await wait(200);
-  const said = await text('#toast');
+  const said = await text('#holeHelp');
   await shot(q, 'rest-hole');
   const free = await J(() => { const t = document.getElementById('toast'), was = t.className; if (!t.textContent) t.textContent = 'The whole of this face is chosen, with its holes. '.repeat(2); t.classList.add('show'); const x = t.getBoundingClientRect().left - document.getElementById('featureDialog').getBoundingClientRect().right; t.className = was; return x; });
   ok('What the page says is clear of an open dialog (CB-4)', free > 0, free + ' px');
-  if (await q.$('#toast button')) { await q.click('#toast button'); await settle(); }
+  await q.click('#holeSizes'); await settle();
   r = await J(() => ({ on: window.JEKcad.sketchOn(), t: window.JEKcad.sk.tool, kind: window.JEKcad.app.sketch && window.JEKcad.app.sketch.f.plane.kind }));
-  ok('Hole with a face clicked says it needs a point, and starts the sketch for it (CB-15)', /point/.test(said) && r.on && r.t === 'point' && r.kind === 'face', JSON.stringify([said, r]));
+  ok('Hole with a face clicked has a point there, and opens the sketch it is in for its sizes (CB-15, CB-145)', /point/.test(said) && r.on && r.t === 'dim' && r.kind === 'face', JSON.stringify([said, r]));
   await J(() => window.JEKcad.cancelSketch()); await settle();
   { const d = block(60, 40, 10); d.features.push(pointsSketch(d, [[10, 10]])); await load(d); }
   await J(() => { window.JEKcad.app.sel = []; window.JEKcad.openFeature('hole'); }); await settle();

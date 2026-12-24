@@ -46,13 +46,13 @@ export async function checkPanels(b, base, ok, shot) {
   ok('… and the second click alone, its first in another tab, opens nothing (CB-127)', !(await state()).open, await said());
   await cancel();
   await load(topped(60, 40, 10).d); await view('top'); await start('hole'); await click([30, 20, 10]);
-  { const o = await q.locator('.rt-toastact').boundingBox(); await q.mouse.dblclick(o.x + o.width / 2, o.y + o.height / 2, { delay: 40 }); }
+  { const o = await q.locator('#holeSizes').boundingBox(); await q.mouse.dblclick(o.x + o.width / 2, o.y + o.height / 2, { delay: 40 }); }
   await settle(); await q.waitForFunction(() => window.JEKcad.app.sketch && window.JEKcad.app.sketch.F, null, { timeout: 10000 }).catch(() => {}); await wait(600);
   const pts = () => J(() => window.JEKcad.app.sketch.f.ents.filter(e => e.t === 'point').length), sketchXY = async uv => over(await J(u => window.JEKcad.toScreen(u), uv));
-  r = [await pts()]; p = await sketchXY([5, 5]);
+  r = [await pts()]; p = await sketchXY([50, 5]); await q.keyboard.press('p');
   await q.mouse.move(p[0], p[1]); await wait(60); await q.mouse.dblclick(p[0], p[1], { delay: 40 }); await wait(200); r.push(await pts());
   await wait(600); await q.mouse.click(p[0], p[1]); await wait(200); r.push(await pts(), await said(), await J(() => window.JEKcad.sk.undo.length));
-  ok('A double-click on “Sketch on this face” draws nothing, and Point on a point adds nothing (CB-137)', r[0] === 0 && r[1] === 1 && r[2] === 1 && /a point here already/.test(r[3]) && r[4] === 1, JSON.stringify(r));
+  ok('A double-click on “Set its exact place…” draws nothing, and Point on a point adds nothing (CB-137)', r[0] === 1 && r[1] === 2 && r[2] === 2 && /a point here already/.test(r[3]) && r[4] === 1, JSON.stringify(r));
   await J(() => window.JEKcad.cancelSketch()); await settle();
 
   /* ---------- what OK takes (CB-139, CB-140) ---------- */
@@ -105,7 +105,7 @@ export async function checkPanels(b, base, ok, shot) {
 
   /* ---------- Hole's sketch (CB-144, CB-145), and the regions left out (CB-163) ---------- */
   await load(block(60, 40, 10)); await start('hole'); r = await status();
-  ok('Hole with no sketch says how to get one (CB-145)', /no sketch chosen: click a face to put a sketch with points on it/.test(r), r);
+  ok('Hole with no sketch says to click the face where it goes (CB-145)', r === 'Click the face where the hole goes', r);
   await cancel();
   { const { d, top } = topped(60, 40, 10); d.features.push(pointsSketch(d, [[10, 10]], top), pointsSketch(d, [[50, 30]], top)); await load(d); }
   const two = await J(() => window.JEKcad.doc().features.slice(3, 5).map(x => x.id));

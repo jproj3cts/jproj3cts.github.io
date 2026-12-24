@@ -27,6 +27,7 @@
   "ui/view3d.js",
   "ui/sketcher.js",
   "ui/dialog.js",
+  "ui/holes.js",
   "ui/panel.js",
   "ui/assembly.js",
   "ui/drawing.js",

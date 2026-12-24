@@ -87,7 +87,7 @@ export async function checkViews(b, base, ok, shot) {
   await q.click('#secAtBox', { clickCount: 3 }); await q.keyboard.type('deep'); await q.keyboard.press('Enter'); r.push(await cut());
   await q.click('#secAtBox', { clickCount: 3 }); await q.keyboard.type('-900'); await q.keyboard.press('Tab'); r.push(await cut()); const lo = await J(() => +document.getElementById('secAt').min);
   await J(() => { const s = document.getElementById('secAt'); s.value = '-10'; s.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(200); r.push(await cut());
-  ok('The section’s offset is typed in a box, kept to the slider’s span, and follows the slider; it starts at 0 as it did (CB-150)', r.join(' ') === '0,0 -7.25,-7.25,7.25 -7.25,-7.25,7.25 ' + [lo, lo, -lo].join() + ' -10,-10,10', JSON.stringify(r));
+  ok('The section’s offset is typed in a box, kept to the slider’s span, and follows the slider; it starts in the middle of the parts (CB-150)', r.join(' ') === '-5,-5 -7.25,-7.25,7.25 -7.25,-7.25,7.25 ' + [lo, lo, -lo].join() + ' -10,-10,10', JSON.stringify(r));
   await view('front'); await wait(200);
   { const n = (await J(() => window.JEKcad.app.result.parts.length)), c = [(await seen([15, 10, 10], 1))[0], (await seen([45, 10, 10], 1))[0]]; await shot(q, 'views-section');
     ok('The cut faces of two parts that touch are not the one shade (CB-150)', n === 2 && c.every(x => x[0] > x[2] + 60) && Math.max(...c[0].map((v, i) => Math.abs(v - c[1][i]))) > 25, JSON.stringify([n, c])); }

@@ -121,7 +121,13 @@ function sectionToggle() {
   ctl.hidden = !on2;
   document.getElementById('btnSection').setAttribute('aria-checked', String(on2));
   if (!on2) { setSection(null); return; }
-  sectionApply();
+  secMiddle(); sectionApply();
+}
+// (opened, or its plane changed: through the middle of the parts shown, along the way the plane faces)
+function secMiddle() {
+  const n = STD_PLANES[document.getElementById('secPlane').value].n, at = [...V.parts.values()].flatMap(o => o.userData.p.bbox.map(b => b[0] * n[0] + b[1] * n[1] + b[2] * n[2])), r = document.getElementById('secAt');
+  secRange();
+  if (at.length) { r.step = 'any'; r.value = String(+((Math.min(...at) + Math.max(...at)) / 2).toFixed(3)); }
 }
 // the section's slider spans the parts, along the way its plane faces (Front faces -y)
 function secRange() {
@@ -143,6 +149,7 @@ document.getElementById('secAtBox').addEventListener('change', e => {
 });
 document.getElementById('secAtBox').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); });
 document.getElementById('secAt').addEventListener('pointerdown', e => { e.target.step = '0.1'; });
+document.getElementById('secPlane').addEventListener('input', secMiddle);
 for (const id of ['secPlane', 'secAt', 'secFlip']) document.getElementById(id).addEventListener('input', sectionApply);
 on('model', secRange);
 // the hint line: what the mouse does

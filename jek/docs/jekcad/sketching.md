@@ -152,4 +152,4 @@ Press **Enter**, or click **✓ Finish**, to finish. **Cancel** leaves the sketc
 
 ## Regions
 
-The plane is cut by every shape that is not construction. Each closed area this leaves is a region. A circle inside a rectangle makes two regions: the ring, and the disc inside it. Click regions to choose what a feature uses. By default an extrude takes the regions that are not holes in another, so for the ring and disc it takes only the ring.
+The plane is cut by every shape that is not construction. Each closed area this leaves is a region. A circle inside a rectangle makes two regions: the ring, and the disc inside it. Click regions to choose what a feature uses. By default an extrude takes the regions that are not holes in another, so for the ring and disc it takes only the ring. With three or more outlines one inside another it [asks which you want](/jek/docs/jekcad/features/).

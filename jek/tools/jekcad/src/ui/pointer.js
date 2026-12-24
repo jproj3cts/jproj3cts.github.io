@@ -4,6 +4,7 @@ import { DR, deleteDim, drwDown, drwKey, drwMove, drwUp, drwWheel } from './draw
 import { AS, asmDragEnd, asmDragMove, asmDragStart, deleteInstance, deleteMate, instMenuAt, matePick, triadAt } from './assembly.js';
 import { canDeleteSel, deleteSel, labelAt, modelDimAt, modelDimEdit, modelDimHover, overlayPick, setBoxSel, sketchDbl, sketchDown, sketchKey, sketchMove, sketchRight, sketchUp } from './sketcher.js';
 import { axisAt, closeDialog, editFeature, fieldPick, fieldWants, okDialog, openFeature } from './dialog.js';
+import { holePick } from './holes.js';
 import { kernelAsk } from '../page/kernel.js';
 import { deleteFeature, deletePart } from './panel.js';
 
@@ -24,7 +25,8 @@ export function pickHere(sx, sy) {
   if (want === 'regions' && app.editing && app.editing.f.type === 'extrude') { const face = pickAt(sx, sy, 'face'); return overlayPick(sx, sy, 'regions', { face }) || face; }
   if (want === 'regions' || want === 'sections') return overlayPick(sx, sy, 'regions');
   if (want === 'sketchLine') return overlayPick(sx, sy, 'sketchLine') || axisAt(sx, sy);
-  if (want === 'sketch') return overlayPick(sx, sy, 'sketch') || overlayPick(sx, sy, 'regions') || (app.editing.f.type === 'hole' ? pickAt(sx, sy, 'face') : null);
+  if (want === 'sketch' && app.editing.f.type === 'hole') return holePick(sx, sy);
+  if (want === 'sketch') return overlayPick(sx, sy, 'sketch') || overlayPick(sx, sy, 'regions');
   if (want === 'features') return null;
   // (a plane by its name; then a face, or the one just beside the pointer; then a plane, anywhere in it)
   if (want === 'plane') return labelAt(sx, sy) || pickAt(sx, sy, 'face') || faceNear(sx, sy) || overlayPick(sx, sy, 'plane');
@@ -50,7 +52,8 @@ export function selectPick(p, add) {
   const i = app.sel.findIndex(s => sameSel(s, p));
   // a click adds what it picks to the selection, or takes it out if it is in it; a click on nothing empties it
   void add;
-  if (i >= 0) app.sel.splice(i, 1); else app.sel.push(p);
+  // (a face, an edge or a corner of a part chosen whole takes the part's place: measured with it, it is 0 from it)
+  if (i >= 0) app.sel.splice(i, 1); else { if (p.part && p.kind !== 'part') app.sel = app.sel.filter(s => s.kind !== 'part' || s.part !== p.part); app.sel.push(p); }
   emit('sel');
 }
 /* what Delete does now, or null when nothing it takes away is chosen (the key and Edit › Delete alike): in a sketch

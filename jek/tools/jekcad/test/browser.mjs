@@ -3,6 +3,7 @@ import { mockStudio } from './studio.mjs';
 import { checkSketching } from './sketching.mjs';
 import { checkFields } from './browser-fields.mjs';
 import { checkModel } from './browser-model.mjs';
+import { checkHoles } from './browser-holes.mjs';
 import { checkPanels } from './browser-panels.mjs';
 import { checkAsmRows, checkStudio } from './browser-studio.mjs';
 import { checkDrawing } from './browser-drawing.mjs';
@@ -1166,6 +1167,7 @@ export async function check(pw, base, shots) {
     await checkModel(b, base, ok, shot);
     await checkFields(b, base, ok, shot);
     await checkPanels(b, base, ok, shot);
+    await checkHoles(b, base, ok, shot);
     await checkAsmRows(b, base, ok, shot);
     await checkDrawing(b, base, ok, shot);
     await checkSaving(b, base, ok, shot);

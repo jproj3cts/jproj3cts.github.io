@@ -851,7 +851,7 @@ export function makeKernel(oc) {
       if ((f.kind === 'tapped' || f.kind === 'clear') && !thr) throw new Error('choose a thread size');
       const d = f.kind === 'tapped' ? thr.tap : f.kind === 'clear' ? (f.fit === 'close' ? thr.close : thr.normal) : fieldValue(f, 'dia', V, 'len'), r = d / 2;
       if (!(r > 1e-9)) throw new Error('the diameter must be more than 0');
-      const w = v3.mul(sk.frame.n, -1), u = sk.frame.x, L = bigLength(S, sk.frame);
+      const w = v3.mul(sk.frame.n, f.flip ? 1 : -1), u = sk.frame.x, L = bigLength(S, sk.frame);      // (down from the sketch's plane, or up)
       const D = f.end === 'through' ? L : fieldValue(f, 'depth', V, 'len'), z0 = -Math.max(0.5, d * 0.2);
       if (!(D > 1e-9)) throw new Error('the depth must be more than 0');
       // the profile, (radius, depth into the material), from the axis round
@@ -894,8 +894,8 @@ export function makeKernel(oc) {
         // (the walls are known by the hole's name and their radius: so a pattern's or a mirror's copies are threaded too)
         S.threads[f.id] = { size: f.size, internal: true, prefix: f.id + '.', r, length: td };
       }
-      const warn = r2.lost.length ? '' : holesWarn(S, f, pts.map(pe => toWorld(sk.frame, pe.c)), w, prof, z0, k => S0.every(p => Math.abs(volOf(cutBody(p, tools[k], f.id, 'common'))) < 1e-6 * Math.abs(volOf(tools[k]))));
-      return Object.assign({ holes: pts.length }, warn ? { warn } : {}, leftNone(S0, S.parts, r2.lost));
+      const warn = r2.lost.length ? null : holesWarn(S, f, pts.map(pe => toWorld(sk.frame, pe.c)), w, prof, z0, k => S0.every(p => Math.abs(volOf(cutBody(p, tools[k], f.id, 'common'))) < 1e-6 * Math.abs(volOf(tools[k]))));
+      return Object.assign({ holes: pts.length }, warn ? { warn: warn.words } : {}, warn && warn.away ? { away: true } : {}, leftNone(S0, S.parts, r2.lost));
     },
     /* a cosmetic thread on round faces of the model: inside a hole drilled at the size's tap drill, or outside on a
        shaft at its major diameter */
@@ -1042,7 +1042,7 @@ export function makeKernel(oc) {
      round. The drill starts a little above the sketch's plane: where the round face it starts with is left whole in the
      part, there is material over the hole; and where all that is left of the wall is that little, or nothing, the hole
      goes away from the part or beside it, or an earlier Hole has drilled there. Points in one spot are one hole, and said
-     to be. all: the points' places; w: the way they go; bare(k): does the hole of point k take nothing away */
+     to be. { words, away: is no part there for any of them }, or null. all: the points' places; w: the way they go; bare(k): does the hole of point k take nothing away */
   function holesWarn(S, f, all, w, prof, z0, bare) {
     const parts = S.parts, at = all.filter((c, i) => !all.slice(0, i).some(q => near(q, c) < 1e-3)), twins = all.length - at.length;
     const n = at.length, cap = new Float64Array(n), wall = new Float64Array(n), seen = new Uint8Array(n), reach = Math.max(...prof.map(q => q[0])) + 1e-6;
@@ -1066,12 +1066,12 @@ export function makeKernel(oc) {
       else if (f.end === 'through' && cap[k] > shut) stop++;
     }
     const of = m => (n === 1 ? 'The hole' : m === n ? 'All ' + n + ' holes' : m + ' of the ' + n + ' holes'), one = m => n === 1 || (m === 1 && m !== n);
-    const out = [];
+    const out = [], goes = 'a hole goes down from its sketch’s plane', up = 'with Opposite direction on, a hole goes up from its sketch’s plane';
     if (twins) out.push(twins + ' of the ' + all.length + ' points ' + (twins === 1 ? 'is' : 'are') + ' in the same spot as another, and ' + (twins === 1 ? 'makes no hole of its own: delete it' : 'make no holes of their own: delete them') + ' from the sketch');
     if (again) out.push(of(again) + (one(again) ? ' is' : ' are') + ' already drilled by ' + [...by].join(' and ') + '. Choose another sketch, or put points in other places');
-    if (none) out.push(of(none) + (one(none) ? ' removes' : ' remove') + ' next to nothing: a hole goes down from its sketch’s plane, and the part is not there. Put the sketch on the face to drill');
-    if (stop) out.push(of(stop) + (one(stop) ? ' does' : ' do') + ' not go all the way through: a hole goes down from its sketch’s plane, and there is more of the part above it. Put the sketch on the outside face');
-    return out.join('. ');
+    if (none) out.push(of(none) + (one(none) ? ' removes' : ' remove') + ' next to nothing: ' + (f.flip ? up : goes) + ', and the part is not there. Put the sketch on the face to drill');
+    if (stop) out.push(of(stop) + (one(stop) ? ' does' : ' do') + ' not go all the way through: ' + (f.flip ? up : goes) + ', and there is more of the part ' + (f.flip ? 'below' : 'above') + ' it. Put the sketch on the outside face');
+    return out.length ? { words: out.join('. '), away: none === n } : null;
   }
   /* the earlier Hole that has drilled at a place, along the same line, if one has */
   function drilledBy(S, f, c, w) {
@@ -1288,7 +1288,9 @@ export function makeKernel(oc) {
     } finally { flush(); }
   }
   /* the document regenerated up to the rollback bar (or opts.upto): every feature's outcome, the parts, the planes;
-     opts.preview = { at, feature } also regenerates that feature (being edited) on the state before place at */
+     opts.preview = { at, feature } also regenerates that feature (being edited) on the state before place at. With it: made,
+     a sketch in hand for it, made first; seek, which way a hole goes is to be found (down from its sketch's plane, unless
+     the part is only on the other side): the way found is the preview's flip */
   function regen(doc0, opts) {
     opts = opts || {};
     const doc = normDoc(JSON.parse(JSON.stringify(doc0))), { vars, errors } = prepareDoc(doc);
@@ -1327,8 +1329,20 @@ export function makeKernel(oc) {
       const pf = JSON.parse(JSON.stringify(opts.preview.feature));
       if (pf.type === 'sketch') { const pd = { features: [pf] }; prepareDoc(Object.assign({ variables: doc.variables }, pd)); }
       if (opts.step) opts.step({ id: pf.id, preview: true });
-      const r = runFeature(S, pf, vars);
+      const pm = opts.preview.made ? JSON.parse(JSON.stringify(opts.preview.made)) : null;
+      if (pm) prepareDoc(Object.assign({ variables: doc.variables }, { features: [pm] }));
+      const m = pm && runFeature(S, pm, vars), seek = pf.type === 'hole' && !!opts.preview.seek, run = () => (m && !m.rep.ok ? { S, rep: Object.assign({}, m.rep, { id: pf.id }) } : runFeature(m ? m.S : S, pf, vars));
+      if (seek) delete pf.flip;
+      let r = run();
+      if (seek && r.rep.ok && r.rep.info.away) {
+        pf.flip = true;
+        const up = run();
+        if (up.rep.ok && !up.rep.info.away) r = up;
+        else { delete pf.flip; r.rep.info.warn = 'The part is on neither side of ' + (r.rep.info.holes === 1 ? 'the hole’s point' : 'these points') + ', so nothing is drilled there. Click the face to drill'; }
+      }
       preview = { rep: madeLater(doc.features.slice(opts.preview.at === undefined ? upto : opts.preview.at), r.rep, pf), frame: r.S.frames[pf.id] || null };
+      if (seek) preview.flip = !!pf.flip;
+      if (m && m.rep.ok) preview.madeFrame = m.rep.info.frame;
       // (what an Add joins: the parts it is not a part beside)
       if (r.rep.ok && pf.op === 'add' && !(r.rep.info && r.rep.info.made && r.rep.info.made.length)) preview.into = S.parts.filter(p => !r.S.parts.includes(p)).map(p => partLook(doc, p.id, S.parts.indexOf(p)).name);
       if (r.rep.ok) {
@@ -2080,5 +2094,5 @@ export function makeKernel(oc) {
     } finally { flush(); }
     return out;
   }
-  return { regen, stepKeys, has, snapshot, restore, lastRan: () => (lastTop ? lastTop.ran : 0), refs, sideOf, measure, exportStep, exportStl, project: projectEdges, section: sectionEdges, pierce: piercePoints, asmExport, asmMeasure, asmClash, drawingViews, drawLocate, state: () => last.S };
+  return { regen, frameOf: ref => { try { return planeFrame(last.S, ref); } finally { flush(); } }, stepKeys, has, snapshot, restore, lastRan: () => (lastTop ? lastTop.ran : 0), refs, sideOf, measure, exportStep, exportStl, project: projectEdges, section: sectionEdges, pierce: piercePoints, asmExport, asmMeasure, asmClash, drawingViews, drawLocate, state: () => last.S };
 }

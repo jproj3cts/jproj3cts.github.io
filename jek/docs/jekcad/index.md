@@ -8,7 +8,7 @@ description: "JEKcad, a parametric Part Studio in the browser: the window, a fir
 
 <p class="dx-lead">JEKcad models parts the way most parametric CAD programs do. You sketch on a plane, constrain and dimension the sketch, and turn it into a solid with a feature. Every feature stays in a list you can edit, and the part is made again from the list each time something changes.</p>
 
-JEKcad is in development. Its geometry comes from [Open CASCADE Technology](https://dev.opencascade.org/), which runs in your browser in a worker of its own. The page stays responsive while the model is rebuilt.
+JEKcad is in development. Its geometry comes from [Open CASCADE Technology](https://dev.opencascade.org/), which runs in your browser in a worker of its own. The page stays responsive while the model is rebuilt. If that worker stops it is started again; if it stops a second time the page does the work itself and says so, and it then stands still while a model is made.
 
 ## The window
 
@@ -31,10 +31,10 @@ Now double-click the sketch in the feature list, double-click its `40` and type 
 ## The feature list
 
 - **Double-click** a feature to edit it. Its dialog opens and the model is shown as it was before the feature, with the feature's result drawn over it.
-- **Right-click** a feature, or use its **⋯**, to rename, suppress, roll to, move up or down, hide (a sketch or plane), or delete it.
+- **Right-click** a feature, or use its **⋯**, to rename, suppress, roll to, move up or down, hide (a sketch or plane), or delete it. **Edit its sketch** opens the sketch a feature was made from.
 - **Click** a sketch, or a feature made from one, and the sketch's dimensions show on the model. Double-click a dimension there, type a new value and press Enter: the part follows, and the sketch stays closed. **View › Sketch dimensions on the model** shows them for every visible sketch.
 - **Click** any feature and the faces it made are tinted orange in the view. Click it again, click on nothing or press Esc to clear it.
-- **The eye** on a row shows or hides what the row is: the origin, a plane or a sketch. On a feature that made parts it shows or hides those parts. On a feature that changes a part, such as a fillet or a cut, it suppresses the feature, so you see the part without it.
+- **The eye** on a row shows or hides what the row is: the origin, a plane or a sketch. On a part's row it shows or hides the part. On a feature that made parts it shows or hides those parts. On a feature that changes a part, such as a fillet or a cut, it suppresses the feature, so you see the part without it.
 - **Drag** a feature to reorder it. A feature cannot move above anything it uses, such as its sketch or the part it changes.
 - **Drag the rollback bar** to see the part as it was at that point. New features go in at the bar.
 - A feature that fails is shown **in red** with its reason, for example a fillet radius too big for its edges. The features after it are still rebuilt where they can be.
@@ -47,7 +47,7 @@ Now double-click the sketch in the feature list, double-click its `40` and type 
 | Double-click a sketch | Edit it |
 | Middle-drag, or Shift and right-drag | Pan |
 | Wheel | Zoom about the pointer |
-| F, or double-click on nothing | Zoom to fit |
+| F, or double-click on nothing | Zoom to fit: the parts, the sketches and planes shown, and a feature's preview |
 | N | Look straight at the flat face, plane or sketch chosen |
 | 1 to 7 | Front, back, left, right, top, bottom, isometric |
 | Click a face of the view cube | Look at that side. A strip along one of its sides looks along that edge, and a corner looks from the corner |
@@ -58,7 +58,7 @@ Now double-click the sketch in the feature list, double-click its `40` and type 
 
 **Fly** moves a camera through the model: W A S D or the arrow keys move, the mouse looks round, Space and Ctrl go up and down, Shift is four times as fast and the wheel sets the speed. Esc lands, and the view carries on from where you stopped.
 
-**View** also has the display modes (shaded with edges, shaded, hidden edges drawn dashed, and edges only), the **section view**, which cuts the parts with the Top, Front or Right plane at a distance you set, and the theme.
+**View** also has the display modes (shaded with edges, shaded, hidden edges drawn dashed, and edges only), the **section view**, which cuts the parts with the Top, Front or Right plane at a distance you set (the × on its bar closes it), and the theme.
 
 ## Choosing things
 
@@ -78,4 +78,4 @@ Select faces, edges, corners or parts and the readout at the bottom right measur
 | One straight edge, one flat face, one part | Length, area, volume |
 | Three or more edges, or faces | Total length, or total area |
 
-The list adds the least distance with its parts along X, Y and Z, the angle between two things that are not parallel, the totals, and each item's own numbers. A part's own numbers are its volume, surface area, mass and centre of mass. The mass comes from the material chosen in the parts list.
+The list adds the least distance with its parts along X, Y and Z, the angle between two things that are not parallel, the totals, and each item's own numbers. A part's own numbers are its volume, surface area, mass, centre of mass and its size over all along x, y and z. The mass comes from the material chosen in the parts list.

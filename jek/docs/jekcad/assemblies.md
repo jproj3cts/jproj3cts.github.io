@@ -22,6 +22,8 @@ Open an Assembly tab and click **Insert**. The dialog lists the parts of every P
 
 The first part put in is fixed where its Part Studio has it. The others are set down beside what is there.
 
+Where parts come from more than one Part Studio, the list, the mates and the bill of materials give the Part Studio's name after the part's, unless the part has a name of its own in the assembly.
+
 | To | Do this |
 |---|---|
 | Move a part | Drag it in the view. It moves across the screen. |
@@ -71,7 +73,7 @@ A flat face gives a point at its middle and its normal. A round face, such as th
 
 Two flat faces meet face to face. Two round faces line up with their axes the same way. **Flip** turns the part the other way round.
 
-Mates are solved again whenever a part moves, so a dragged part goes only where its mates let it. A mate that cannot hold with the others is refused and nothing changes.
+Mates are solved again whenever a part moves, so a dragged part goes only where its mates let it. A part on a slider keeps level with the pointer along its axis. A mate that cannot hold with the others is refused and nothing changes.
 
 Each mate has a row in the list. Point at the row for its buttons: flip, suppress and delete. To delete a mate, click its row and press Delete, right-click the row and choose **Delete**, or double-click it and click **Delete** in its panel. Undo brings it back. A mate remembers its faces: when the part changes in its Part Studio, the mate follows the face.
 
@@ -79,7 +81,7 @@ Each mate has a row in the list. Point at the row for its buttons: flip, suppres
 
 A Fastened, Revolute or Planar mate takes an **Offset**: a gap between the two connectors, along the second one's axis. A negative offset sinks the part in.
 
-A Slider or Cylindrical mate takes a least and a most distance along the axis. A Revolute mate takes a least and a most turn in degrees. Leave a limit empty for none. A part dragged past a limit stops at it.
+A Slider or Cylindrical mate takes a least and a most distance along the axis. A Revolute mate takes a least and a most turn in degrees. Leave a limit empty for none. A part dragged past a limit stops at it. The mate's row in the list says where it stands and what its limits are.
 
 Double-click a mate's row to open it again and change its kind, its faces, its offset or its limits.
 

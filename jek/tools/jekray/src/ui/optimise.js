@@ -18,7 +18,7 @@ import {
   sampleShown, setAnimFrame, setAnimLast, setClockT, setPlayStep, setStepSince, stepSince, stepValue, sweepHoldTick,
   sweepJob, sweepLimit, sweepMoved, tracedStep, tracesStop
 } from './sweeps.js';
-import { detectorReading, facePending, fibreCoupling, notRead } from '../engines/fibre-face.js';
+import { detectorReading, facePending, fibreCoupling, notRead, twoPaths } from '../engines/fibre-face.js';
 import { scatterStudied } from '../engines/scatter.js';
 import { loopReading } from '../engines/elec.js';
 import { loopOf, loopStand } from '../engines/loop.js';
@@ -229,7 +229,8 @@ export function partHeadline(el) {
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
     const says = t('rms', r) + ' RMS' + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) : '');
     // (in the diffracted field these are the beams' figures, not the field's, which the Diffraction tab has: said first)
-    if (lightMode() !== 'field') return 'Spot ' + says;
+    // (rays' powers add as powers, where by two paths of one laser they would interfere)
+    if (lightMode() !== 'field') return 'Spot ' + says + (lightMode() === 'rays' && twoPaths(el) ? '. Its paths add as powers in Rays, without interference: choose Gaussian beams or Diffracted field for that' : '');
     const from = screenReadFrom(screenStats(el)).join(' and ');
     return from[0].toUpperCase() + from.slice(1) + ', not the field: spot ' + says + '. The field\u2019s figures: Diffraction tab'; }
   const whole = mostMisses(el);

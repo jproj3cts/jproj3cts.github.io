@@ -99,3 +99,21 @@ test('the light ends at more places than are named: how many others', async () =
   assert.equal(await says(5), 'The light ends at W0, W1, W2 and 2 others');
   assert.equal(await says(4, 0.05), 'The light ends at W0, W1 and W2');     // (a part that takes under a hundredth of it is not counted)
 });
+/* Rays are lines with powers: at a double slit narrower than the gaps between them none may go through, and at a
+   Michelson's port they add as powers (SP-216) */
+test('in Rays a screen says that no ray met a stop\u2019s openings, and that two paths of one laser add without interference', async () => {
+  const { partHeadline } = await import('../../src/ui/optimise.js'), light = m => ({ rays: m === 'rays', envelope: m === 'gauss', field: false });
+  const says = async (mode, els) => { const B = await openBench({ format: 'jekray', version: 1, light: light(mode), elements: els }); B.trace(); return partHeadline(ST.project.elements.find(e => e.id === 'c')); };
+  const src = rays => ({ type: 'source', id: 's', name: 'HeNe', x: -50, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, width: 4, rays }), screen = { type: 'screen', id: 'c', name: 'Cam', x: 60, y: 0, angle: 180, length: 25 };
+  const slits = { type: 'stop', id: 'd', name: 'Slits', x: 0, y: 0, shape: 'double', aperture: 0.04, sep: 0.25, outer: 25 };
+  assert.match(await says('rays', [src(11), slits, screen]), /^No ray meets an opening of Slits: choose Gaussian beams/);
+  assert.match(await says('rays', [src(201), slits, screen]), /^Spot .* of the light$/);
+  assert.match(await says('gauss', [src(11), slits, screen]), /^Spot /);
+  assert.equal(await says('rays', [src(11), { ...slits, shape: 'disc', aperture: 10 }, screen]), 'The light ends at Slits');
+  const mm = [src(5), { type: 'cube', id: 'b', name: 'BS', x: 0, y: 0, angle: 0, size: 20, split: 50 }, { type: 'mirror', id: 'm', name: 'A', x: 50, y: 0, angle: 180, length: 20 },
+    { type: 'mirror', id: 'n', name: 'B', x: 0, y: 50, angle: 270, length: 20 }, { ...screen, x: 0, y: -50, angle: 90 }];
+  assert.match(await says('rays', mm), /^Spot .*\. Its paths add as powers in Rays, without interference/);
+  assert.doesNotMatch(await says('gauss', mm), /interference/);
+  // (one path, through an uncoated lens: nothing to say)
+  assert.match(await says('rays', [src(11), { type: 'lens', id: 'l', name: 'L', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] }, screen]), /^Spot .* of the light$/);
+});

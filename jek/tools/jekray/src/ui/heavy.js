@@ -311,7 +311,10 @@ export function drawPop(stale) {
   // view moves (a pan, a zoom) the layer is moved and scaled to match, and drawn afresh once
   // the view has settled, as the rays' layer is: a drag stays smooth however many slices there are.
   const frameKey = [W, H, DPR, project.tab, lightLayer, lightOf().scale].join('|'), key2 = [V().cx, V().cy, V().scale, frameKey].join('|');
-  const L = popLayer, same = L.R === R && L.T === beams && L.frame === frameKey;
+  const L = popLayer;
+  // (a new trace of the very light the layer shows, a drag's next, cuts its segments where they were: nothing to draw again)
+  if (L.R === R && L.T !== beams && L.ends !== null && L.light === popState.key && L.ends === popEnds(beams)) L.T = beams;
+  const same = L.R === R && L.T === beams && L.frame === frameKey;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = glowOp();
@@ -354,7 +357,7 @@ export function drawPop(stale) {
     const c = cv.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cw, ch);
     drawPopOn(c, R, beams);
-    L.R = R; L.T = beams; L.frame = frameKey; L.key = key2; L.view = { cx: V().cx, cy: V().cy, scale: V().scale }; L.settled = false;
+    L.R = R; L.T = beams; L.light = popState.key; L.ends = popEnds(beams); L.frame = frameKey; L.key = key2; L.view = { cx: V().cx, cy: V().cy, scale: V().scale }; L.settled = false;
   }
   ctx.drawImage(L.cv, 0, 0);
   ctx.restore();
@@ -362,7 +365,14 @@ export function drawPop(stale) {
   popShown.key = popState.key;
   return shown;
 }
-const popLayer = { cv: null, R: null, T: null, frame: '', key: '', view: null, settled: true, timer: null };
+/* Where these beams end, on parts the field's key says nothing of (a screen, its tilt: segPlanes); null where one is an
+   imported body, cut along its surface */
+function popEnds(beams) {
+  const E = new Set(); for (const b of beams) if (b.endEl) E.add(b.endEl);
+  const els = [...E].map(getEl).filter(Boolean);
+  return els.some(e => e.type === 'stl') ? null : JSON.stringify(els.map(e => [e.id, e.x, e.y, e.z, e.angle, e.tip, e.roll]));
+}
+const popLayer = { cv: null, R: null, T: null, light: null, ends: null, frame: '', key: '', view: null, settled: true, timer: null };
 /* The bright core of each drawn slice, its span at half its brightest and up: how far off the axis its middle is and how
    wide it is, mm, and its brightest row. Worked out once for a drawing's slices */
 function sliceCores(D) {

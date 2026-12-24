@@ -109,14 +109,14 @@ export function fwRequest(kind, slot, args, proj) {
     // (the worker given up on since this was decided on: done on the page instead, not left waiting for a worker that will
     // never come, the activity bar saying it is at work for ever)
     if (!laneWorker(L)) { reject(new Error('no field worker')); return; }
-    const job = { kind, slot, args: args || {}, generation: loadGen, proj: proj || fwProject(), trace: lastTrace, resolve, reject };
+    const job = { kind, slot, args: args || {}, generation: loadGen, proj: proj || fwProject(), trace: lastTrace, resolve, reject, passed: midDrag() };
     const k = L.queue.findIndex(j => j.slot === slot);
     if (k >= 0) { L.queue[k].resolve(null); L.queue.splice(k, 1); }
     L.queue.push(job);
     // mid-drag each step replaces the last: the worker gets the one where the drag ends. The bench's own field runs on
     // through the drag, one place after another, each finished before the next is asked for (ui/heavy.js schedulePop)
     if (midDrag()) { lanePump(L); return; }
-    if (L.busy && L.busy.slot === slot && performance.now() - L.busy.t0 > 250) fwRestart(L);
+    if (L.busy && L.busy.slot === slot && (L.busy.passed || performance.now() - L.busy.t0 > 250)) fwStop(L);
     lanePump(L);
   });
 }
@@ -173,6 +173,18 @@ export function fwMismatch(same) {
   FW.mismatch = same ? 0 : (FW.mismatch || 0) + 1;
   if (FW.mismatch > 4) { console.warn('JEKray field worker: its trace keeps differing from the page\u2019s; working on the page instead'); fwFail('trace mismatch'); }
 }
+/* The running job is out of date. The bench's field is worked out a slice at a time and hears that it is (worker/main.js):
+   the worker stays, warm and with the steps it keeps, and answers in a moment; one that has not by then, and any other
+   job, is stopped by starting a fresh worker for what is waiting. passed: asked for in a drag, of a place since passed */
+const STOP_MS = 400;
+function fwStop(L) {
+  const job = L.busy;
+  if (job.kind !== 'bench') { fwRestart(L); return; }
+  if (job.stopped) return;
+  job.stopped = true;
+  L.w.postMessage({ cancel: job.id });
+  setTimeout(() => { if (L.busy === job) { fwRestart(L); lanePump(L); } }, STOP_MS);
+}
 /* the running job is out of date: drop it and start a fresh worker for what is waiting */
 function fwRestart(L) {
   const job = L.busy;
@@ -221,8 +233,10 @@ function fwCavities(list, trace) {
    than TRACE_ASYNC_MS is traced there while something is dragged or a sweep plays: the page
    sends the bench as it now stands, takes up the whole trace that comes back (traceBehind: the light drawn and read as
    it was a moment ago, a trace old), and asks again with whatever has changed meanwhile (never more than one trace in
-   flight). Once the dragging stops the page traces in full itself, so every panel and field is exact again; while a
-   sweep plays it does so every so often, so readouts keep following. */
+   flight). Once a drag's light has gone to the worker it stays there, however quick a trace of it turns out (the worker
+   and the page are not equally fast), and the last of it, let go of, is the worker's too wherever its answer can be taken
+   as the page's own: traced here it held the page as the hand let go. While a sweep plays the page traces every so often
+   where the worker's cannot be read, so readouts keep following. */
 const TRACE_ASYNC_MS = 30;
 // (a part dragged while sweeps play: every frame's light is a new one, and with the drawing beside it must fit a thirtieth
 // of a second. At 30 a bench whose light takes about that went to and fro between the page and the worker)
@@ -234,14 +248,14 @@ const asyncMs = () => (playing.size && midDrag() ? TRACE_BOTH_MS : TRACE_ASYNC_M
 const litMs = () => (traceOther() ? lastTraceMs : lightMs());
 const TRACE_FULL_MS = 150;          // a bench slower than this is traced in full in the worker too, once let go of
 const TRACE_NEW_PARTS = 4;           // so many parts more than the last trace had, and how long that took says nothing of this one: in the worker too
-export const TW = { w: null, failed: false, busy: false, want: null, n: 0, lastSync: 0, timer: null, full: null, refused: null, sentScat: new Map(), of: 0, sound: true, parts: Infinity };
+export const TW = { w: null, failed: false, busy: false, want: null, n: 0, lastSync: 0, timer: null, full: null, refused: null, sentScat: new Map(), of: 0, sound: true, parts: Infinity, away: false };
 // (of: when the bench stood as the trace shown has it; sound: whether that trace may be read, not only drawn; parts: how many
-// were on the bench at its last trace)
+// were on the bench at its last trace; away: the drag's light is the worker's, and stays so until the bench is caught up with)
 // While dragging we may show the preceding trace, but only within the same project.
 function syncTraceProject() {
   if (TW.generation === loadGen) return;
   TW.generation = loadGen;
-  TW.want = TW.full = TW.refused = null; TW.parts = Infinity;
+  TW.want = TW.full = TW.refused = null; TW.away = false; TW.parts = Infinity;
   // (the light of the file before is none of this one's: nothing is shown until its own is traced)
   if (!String(lastTraceKey).startsWith(loadGen + '|')) { setLastTrace({ rays: [], screens: {} }); setLastTraceKey(null); }
   TW.sentScat.clear();
@@ -256,6 +270,7 @@ function traceWorker() {
   } catch (err) { TW.failed = true; return null; }
   return TW.w;
 }
+<<<<<<< HEAD
 /* the trace worker's answer */
 export function traceReply(d) {
   const job = TW.busy;
@@ -270,10 +285,21 @@ export function traceReply(d) {
   requestRender();
   twPump();
 }
+||||||| 6da5a2cf
+=======
+/* A bench whose light a drag will want of the worker has it started, and its script made into a Blob, while the page has
+   nothing to do: begun in the drag they took its first moved frame, and its light came a start-up later */
+let warming = false;
+function warmTracer() {
+  if (warming || TW.w || TW.failed || TEST_MODE || !WORKERS_OK || !(lightMs() > TRACE_ASYNC_MS) || typeof window.requestIdleCallback !== 'function') return;
+  warming = true;
+  window.requestIdleCallback(() => { warming = false; if (!midDrag()) traceWorker(); }, { timeout: 2000 });
+}
+>>>>>>> fix10-drag
 function twPump() {
   if (TW.busy || !TW.want || !traceWorker()) return;
   // (the bench as it is sent, for its trace to be taken up as it stood: traceBehind)
-  TW.busy = { id: ++TW.n, generation: loadGen, was: TW.want.was, t0: TW.want.t0, proj: TW.want.proj, held: TW.want.held };
+  TW.busy = { id: ++TW.n, generation: loadGen, was: TW.want.was, t0: TW.want.t0, proj: TW.want.proj, held: TW.want.held, key: TW.want.key };
   // (held: traced with its particles' scattered light held, as the page has it while a sweep's is being solved)
   const args = { key: TW.want.key, figs: figIds(), held: TW.want.held };
   if (TW.want.any || !TW.want.full) {
@@ -346,7 +372,7 @@ export function traceWaits() {
   if (!(litMs() > asyncMs()) || !(midDrag() || traceAdoptable() && (TRACES.run ? !TRACES.run.cold : TRACES.edited || lightMs() > TRACE_HELD_MS && renderedPeriod() > 0))) return false;
   return !traceAtHand() && !!traceWorker();
 }
-const slowTrace = () => lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS;
+const slowTrace = () => TW.away || lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS;
 const fullOffloadAny = () => slowTrace() && traceAdoptable();
 const fullOffload = () => slowTrace() && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
 /* Brings the trace up to date, or has it brought up to date in the background; true while
@@ -357,6 +383,7 @@ export function traceLater() {
   // holder's reach and its holder to it, as traceScene does, and its answer must be for the bench the page holds)
   applyHolders();
   const key = traceKeyNow();
+<<<<<<< HEAD
   // (a full trace still asked for is wanted no more: left standing where the page had traced the last place itself, its bar went
   // on with nothing at work)
   const caughtUp = () => {
@@ -364,10 +391,18 @@ export function traceLater() {
     TW.full = null; if (TW.want && TW.want.full) TW.want = null;
     return false;
   };
+||||||| 6da5a2cf
+  const caughtUp = () => { TW.of = performance.now(); TW.sound = true; TW.proj = null; TW.parts = project.elements.length; return false; };
+=======
+  const caughtUp = () => { warmTracer(); if (!midDrag()) TW.away = false; TW.of = performance.now(); TW.sound = true; TW.proj = null; TW.parts = project.elements.length; return false; };
+>>>>>>> fix10-drag
   // (with the particles' pictures ticked now, as traceScene has it)
   if (key === lastTraceKey && lastTrace.beams && traceHasPics(lastTrace)) { scatPics(lastTrace); return caughtUp(); }
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();
-  const bg = (dragging || anim) && litMs() > asyncMs() && traceWorker();
+  const bg = (dragging && TW.away || (dragging || anim) && litMs() > asyncMs()) && traceWorker();
+  if (bg && dragging) TW.away = true;
+  // (let go of, with the worker on this very bench already: the trace on its way is taken as the bench's own)
+  if (!dragging && !anim && TW.away && TW.busy && TW.busy.key === key) return true;
   // a slow bench let go of: the full trace too is done in the worker, and the page carries on
   if (!dragging && !anim && TW.refused !== key && fullOffload() && traceWorker()) {
     if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, was: benchPose(), t0: now }; twPump(); showActivityNow(); setTimeout(() => requestRender(), BEHIND_MS + 10); }

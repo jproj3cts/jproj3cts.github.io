@@ -31,11 +31,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
-<li><b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current.</li>
+<li><b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current. Letting go of a part on a large bench no longer holds the page.</li>
 <li><b>Play</b> starts at once on benches that are slow to trace, and a sweep no longer stands still through its first cycle. The Sweeps bar counts the steps and beam segments worked out, gives the time left and says when steps are skipped, without moving the bench.</li>
 <li><b>Opening, adding and copying</b>: the page opens in your theme with the bench drawn first, a part added is there at once, copying many parts no longer freezes the page, and Undo on a large bench is much quicker.</li>
-<li>The first <b>3D view</b> is got ready while the 2D bench goes on working. Turning from straight above no longer swings the view half round, a ring’s dot stays where you let go of it, and View › In 3D › Fly through the bench is new.</li>
-<li>In 3D the <b>diffracted field’s brightness</b> is right in a cavity and for unpolarised light. In the Fabry-Perot example it read about 30,000 times too high.</li>
+<li>The first <b>3D view</b> is got ready while the 2D bench goes on working. Turning from straight above no longer swings the view half round, a ring’s dot stays where you let go of it, the pointer over the empty table shows what a drag will do, and View › In 3D › Fly through the bench is new.</li>
+<li>In 3D the <b>diffracted field’s brightness</b> is right in a cavity and for unpolarised light. In the Fabry-Perot example it read about 30,000 times too high. The field of a thin beam shows as an unbroken line, bright against the dark table.</li>
 <li>Behind <b>slits</b>, fringes far from the middle are as bright as they should be at Normal accuracy, the seventh of Young’s double slit reading 0.047 of the middle one where it read 0.202. Profiles and maps are read between the samples, and the light goes on through a lens with its power and fringes closer to the exact integral.</li>
 <li>Light on a <b>particle</b> away from a tight focus, or wider than about 10 µm, is right; it could be thousands of times too bright. A trapped sphere’s scattered power and radiation pressure come from Mie theory.</li>
 <li>The <b>diffracted field of many lasers</b> on one bench is drawn for every one of them. Twenty-four lasers of 1 mW read 9.2 mW on a detector and now read 22.0 mW.</li>
@@ -43,12 +43,12 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A screen where <b>beams cancel</b> reads dark and says so, with the power there would be without interference. <b>Absorbed in glass</b> counts only the light that reaches the glass, and the f/number of a lamp that spreads is that of its own cone.</li>
 <li>A <b>servo-locked detector</b> settles on its set point, a servo says whether it holds, and choosing or changing a servo no longer holds the page.</li>
 <li>A <b>tolerance study</b> leaves out every trial in which parts would overlap, keeps lenses that only touch, and shows the trials it has made if you stop it early.</li>
-<li><b>Sweeps</b>: a paused sweep’s “Back to” is still there after a reload, a render that is stopped keeps its finished steps, Undo and Redo leave sweeps playing, and a part dragged from where a sweep left it lands on the grid.</li>
+<li><b>Sweeps</b>: a paused sweep’s “Back to” is still there after a reload, a render that is stopped keeps its finished steps, Undo and Redo leave sweeps playing, a part dragged from where a sweep left it lands on the grid, and a setting with no value yet can be swept and is kept with the file.</li>
 <li><b>Scan</b>, Optimise and Tolerance start on a reading the swept part’s light reaches. A scan’s plot names its part and reading, gives powers in mW, µW or nW, and says when the bench has changed since.</li>
 <li>The <b>Optics designer</b> stays in use while it optimises, with Stop beside its tabs, and Optimise says why it ended.</li>
 <li><b>Picking parts</b>: a click and a right click mean the part drawn on top, a chosen part can be dragged even with another lying over it, and a locked part says so when it is dragged.</li>
 <li><b>Undo</b> says what it did when the bench does not show it, names sweeps, heights and locks, keeps the parts selected after a paste or a delete, and brings back the dot on Save.</li>
-<li><b>Right-click menus</b> close at once, menus follow Escape and the pointer, and windows and panels open at their top and fit a laptop’s window.</li>
+<li><b>Right-click menus</b> close at once, menus follow Escape and the pointer, and windows and panels open at their top and fit a laptop’s window. A panel’s name, pin and close button stay in sight as it scrolls, and Display has the switch for the names in 3D.</li>
 <li>A screen’s <b>Diffraction tab</b> says why it is empty where the plot would be, plots have one scale across and up for a spot, and a profile’s axis stays still while a sweep plays.</li>
 <li>The <b>Scripts</b> window stays one size, keeps the last run’s output and says on the bench when a script’s changes were not applied. A new example, “Move a part”, uses J.set.</li>
 </ul>

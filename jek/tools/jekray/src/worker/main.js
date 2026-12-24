@@ -8,7 +8,7 @@ import { modAbsorb } from '../engines/mods.js';
 import { popLeg } from '../engines/field.js';
 import { cavNone, cavSolved, findCavities } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
-import { runLeftOut, runSaid, fieldSlim, legAlong, popCoarseHit, popGridMax, popKeyOf, popPerFor, popRun, popRunCard, popSources, popSourcesJoined, runShare, runTold, setPopCoarse } from '../engines/beam-tree.js';
+import { runLeftOut, runSaid, fieldSlim, legAlong, popCoarseHit, popGridMax, popKeyOf, popPerFor, popRun, popRunCard, popRunStop, popSources, popSourcesJoined, runShare, runTold, setPopCoarse } from '../engines/beam-tree.js';
 import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
@@ -97,9 +97,11 @@ export function workerMain() {
       if (kind === 'bench') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs), tRun = performance.now();
         nRun = 0;
-        let R;
-        if (args && args.card) R = (await cardFor(args, srcs, false)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
-        else R = popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
+        // (a slice at a time, a cancel heard between them: a place a drag has passed is let go of as the hand lets go, and
+        // this worker, with the steps it keeps, goes straight on to the place where it did)
+        const R = await popRunStop(lastTrace.beams, srcs, { card: !!(args && args.card) && await cardFor(args, srcs, false), draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) },
+          async () => { await tick(); return cancelled.delete(id); });
+        if (!R) { self.postMessage({ id, ok: true, out: null, cav: fwPackCavities(before) }); return; }
         const took = performance.now() - tRun;           // (the run alone, not the wait, the trace or a fibre tip's: what the page learns its speed from)
         // (a run on the card, or of many sources a lot at a time, has no fields to give a close-up or the 3D view: those ask for a run of their own)
         if (!R.slim) bench = { key, R };
@@ -266,7 +268,7 @@ export function workerMain() {
   /* A particle's scattering (the Scattering tab's own worker, and a sweep's steps solved ahead): its progress as it goes,
      then the answer; or its trap, asked for apart. args.sets: a sweep's values for the step, set as the page sets them.
      The bench is loaded again only when it is not the one already loaded as it was sent. */
-  const tick = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
+  const tick = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
   async function particleJob(m) {
     const { id, kind, proj, args } = m;
     try {

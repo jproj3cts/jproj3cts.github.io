@@ -181,19 +181,25 @@ export function lightWay(el) {
 /* the lens to scale, in its own frame: each glass tinted, each face's outline (a coated face in
    its coating's colour, a mirror in silver), its radius beside it, its thickness and diameter dimensioned, and a warning
    where faces cross. A face clicked: its radius */
+const LENS_PLACE = new Set(['x', 'y', 'z', 'angle', 'name', 'bench', 'held']);      // where a lens stands is nothing of its drawing
 function lensDiagram(el, rIn) {
   const cv = h('canvas', { class: 'rt-lensdiag', role: 'img', 'aria-label': 'The lens drawn to scale' });
   const warn = h('p', { class: 'rt-lenswarn', hidden: '' });
   const box = h('div', { class: 'rt-lensbox' }, cv, warn);
-  let faces = [];
+  let faces = [], drawn = null;
   const draw = () => {
+    // (drawn again only where what it shows has changed: a lens dragged about the bench is the same lens)
+    const W = Math.max(200, box.clientWidth || 280), dpr = window.devicePixelRatio || 1, way = lightWay(el), ink = getCss('--jek-ink') || '#222', soft = getCss('--jek-ink-soft') || '#777';
+    const key = [W, dpr, way, ink, soft, JSON.stringify(el, (k, v) => (LENS_PLACE.has(k) ? undefined : v))].join('|');
+    if (key === drawn) return;
+    drawn = key;
     let ss;
     try { ss = elementSurfaces(el).filter(q => q.kind === 'refract' || q.kind === 'mirror' || q.stack !== undefined); } catch (err) { return; }
     // a face that draws no outline (nothing of it left between its hole and its rim) is left out
     const P = [];
     ss = ss.filter(q => { const pts = surfPoints(q, 64, false, null); if (!pts || pts.length < 2) return false; P.push(pts); return true; });
     if (!ss.length) return;
-    const W = Math.max(200, box.clientWidth || 280), Hh = 132, dpr = window.devicePixelRatio || 1;
+    const Hh = 132;
     cv.width = W * dpr; cv.height = Hh * dpr; cv.style.width = W + 'px'; cv.style.height = Hh + 'px';
     const g = cv.getContext('2d');
     if (!g) return;
@@ -202,10 +208,9 @@ function lensDiagram(el, rIn) {
     let x0 = Infinity, x1 = -Infinity;
     for (const pts of P) for (const [x] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
     // (the light's way through it: in from the side it comes from on the bench, and no arrow where none reaches the lens)
-    const way = lightWay(el), padL = 34, padR = way < 0 ? 46 : 34, padT = 12, padB = 26, sc = Math.min((W - padL - padR) / Math.max(1e-6, x1 - x0), (Hh - padT - padB) / (2 * a));
+    const padL = 34, padR = way < 0 ? 46 : 34, padT = 12, padB = 26, sc = Math.min((W - padL - padR) / Math.max(1e-6, x1 - x0), (Hh - padT - padB) / (2 * a));
     const cx = padL + ((W - padL - padR) - (x1 - x0) * sc) / 2 - x0 * sc, cy = padT + (Hh - padT - padB) / 2;
     const X = x => cx + x * sc, Y = y => cy - y * sc;
-    const ink = getCss('--jek-ink') || '#222', soft = getCss('--jek-ink-soft') || '#777';
     // the light's way, along the axis
     g.strokeStyle = soft; g.setLineDash([3, 3]); g.lineWidth = 1; g.beginPath(); g.moveTo(6, cy); g.lineTo(W - 6, cy); g.stroke(); g.setLineDash([]);
     const p0 = way > 0 ? 14 : W - 30;                       // (clear of the diameter's figure at the right)

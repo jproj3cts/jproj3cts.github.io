@@ -43,3 +43,21 @@ test('the field worker tells the page how far a heavy field is before it answers
   assert.ok(performance.now() - t0 > 250, 'long enough to have been told of');
   assert.equal(got.length, 1); assert.equal(got[0].ok, true, got[0].err);
 });
+test('a field run given up on the way ends within a slice, and the next begins with the steps it had worked out', async () => {
+  const src = { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, power: 100, gauss: true, w0: 0.4, popModel: '2d', popN: 512, popSet: true };
+  const lens = i => ({ type: 'lens', id: 'L' + i, name: 'Lens ' + i, x: -50 + 10 * i, y: 0, angle: 0, f: 200, length: 20 });
+  await openBench({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [src, ...[0, 1, 2, 3, 4, 5].map(lens)] });
+  const proj = JSON.stringify(EL.serialize()), got = []; let end;
+  const { workerMain } = await import('../../src/worker/main.js');
+  self.postMessage = m => { got.push(m); if (!m.prog) end(m); };
+  workerMain();
+  const answer = () => new Promise(r => { end = r; });
+  // (the bench a job is for loads and is traced first; the cancel is there before the run is a slice old)
+  const first = answer(); self.onmessage({ data: { id: 11, kind: 'bench', proj, args: {} } }); self.onmessage({ data: { cancel: 11 } });
+  const a = await first, C = BT.popStepCache;
+  assert.equal(a.ok, true, a.err); assert.equal(a.id, 11); assert.equal(a.out, null, 'given up, no field sent');
+  const kept = C.map.size; assert.ok(kept > 0, 'its steps so far are kept');
+  C.hits = 0;
+  const next = answer(); self.onmessage({ data: { id: 12, kind: 'bench', args: {} } }); const b = await next;
+  assert.equal(b.ok, true, b.err); assert.ok(b.out.R.segs.length >= 7, 'the next run is whole'); assert.ok(C.hits > 0, 'and takes them up');
+});

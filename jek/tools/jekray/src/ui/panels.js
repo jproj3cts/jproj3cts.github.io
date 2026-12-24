@@ -286,17 +286,21 @@ export function readoutTabs(el, stabs) {
     Object.assign(S, { tabSeen: S.screenTab, tabLight: m, tabHad: has, tabTrace: lastTrace });
     return false;
   };
-  if (gone()) { S.screenTab = 'params'; gone(); }
+  // (tabLeft: the tab given way so, opened again once it has something to show, unless another is chosen by hand meanwhile)
+  const back = () => S.tabLeft && !tabWhy(el)[S.tabLeft];
+  if (gone()) { S.tabLeft = S.screenTab; S.screenTab = 'params'; gone(); }
+  else if (S.screenTab !== 'params') S.tabLeft = null;
+  else if (back()) { S.screenTab = S.tabLeft; S.tabLeft = null; gone(); }
   const btns = {};
   for (const [key, label] of stabs) {
     btns[key] = h('button', { class: 'rt-tab' + (vs(el).screenTab === key ? ' on' : ''), type: 'button',
-      onclick: () => { vs(el).screenTab = key; renderPanel(); } }, label);
+      onclick: () => { vs(el).screenTab = key; vs(el).tabLeft = null; renderPanel(); } }, label);
     tabs.append(btns[key]);
   }
   bindSync(tabs, () => {
     const why = tabWhy(el);
     for (const [k, w] of Object.entries(why)) if (btns[k]) { btns[k].classList.toggle('empty', !!w); btns[k].title = w; }
-    if (gone()) setTimeout(renderPanel);
+    if (gone() || back()) setTimeout(renderPanel);
   });
   panel.append(tabs);
   const tab = vs(el).screenTab;

@@ -22775,6 +22775,23 @@ const TESTS = [
     }),
   },
   {
+    name: 'A Diffraction tab left for Rays is open again when the field is back; one left by hand stays left',
+    why: 'the panel stayed on the Screen tab (SP-284). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), on = () => D.querySelector('#panel .rt-tabs .rt-tab.on').textContent, out = [];
+      const light = async id => { D.getElementById(id).click(); await wait(300); }, tab = async t => { [...D.querySelectorAll('#panel .rt-tabs .rt-tab')].find(b => b.textContent === t).click(); await wait(100); };
+      J.load({ format: 'jekray', version: 1, light: LM.field, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, popN: 128 }, { type: 'screen', id: 'C', name: 'Sc', x: 40, y: 0, angle: 180 }] });
+      J.select('Sc'); await wait(100); const first = on(); await tab('Diffraction');
+      await light('btnLightRays'); out.push(on() === first);
+      await light('btnLightField'); out.push(on() === 'Diffraction');
+      await light('btnLightRays'); await tab('Rays'); await light('btnLightField'); out.push(on() !== 'Diffraction');
+      await tab('Diffraction'); await light('btnLightRays'); await tab(first); await light('btnLightField'); out.push(on() === first);
+      if (!out.every(Boolean)) console.log('tab back', JSON.stringify([out, on()]));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A straight order reads 0.00°, a ray’s s and p halves are one ray under the Rays plot, a pattern’s rays are counted beside Rays, and a waist’s size and place have a row each',
     why: 'SP-238: a grating’s order 0 read “-0.00°”; the Readout had 91 rays and the plot’s line 182; a source of 3 rays sent 7 with nothing beside the 3; the waist’s row held its size and how far off it was. 1 when all hold',
     want: 1, tol: 0, unit: '',

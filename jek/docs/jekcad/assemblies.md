@@ -12,7 +12,7 @@ description: "A JEKcad document's tabs: several Part Studios and Assemblies in o
 
 Click **+** at the end of the tabs to add a Part Studio or an Assembly. Click a tab to open it and double-click it to rename it in place. Drag a tab along the strip to reorder it. The **×** on the open tab deletes it, and a right-click duplicates or deletes.
 
-A document keeps at least one Part Studio. Deleting a Part Studio takes its parts out of every assembly that used them. Undo brings a deleted tab back.
+A document keeps at least one Part Studio. Deleting a Part Studio takes its parts out of every assembly that used them. Undo brings a deleted tab back. Undo steps back through the whole document: when the step was on another tab, a message says what it changed and where.
 
 A document with one Part Studio and nothing else is saved as it always was. With more tabs the `.jekcad` file holds them all, and so do a cloud part studio and a share link.
 
@@ -22,7 +22,7 @@ Open an Assembly tab and click **Insert**. The dialog lists the parts of every P
 
 The first part put in is fixed where its Part Studio has it. The others are set down beside what is there.
 
-Where parts come from more than one Part Studio, the list, the mates and the bill of materials give the Part Studio's name after the part's, unless the part has a name of its own in the assembly.
+Where parts of two Part Studios are called the same, the list, the mates and the bill of materials give the Part Studio's name after the part's, unless the part has a name of its own in the assembly.
 
 | To | Do this |
 |---|---|
@@ -34,6 +34,9 @@ Where parts come from more than one Part Studio, the list, the mates and the bil
 | Hide a part | Click the eye on its row. |
 | Rename a part in the assembly | Double-click its row. |
 | Take a part out | Click the bin on its row, or select it and press Delete. |
+| Any of these from a menu | Right-click the part in the view, on its row or on its row in the bill of materials. |
+
+The pin is lit on a part that is fixed. The place in the panel is that of the origin of the part's own Part Studio, which need not be the middle of the part.
 
 A part in an assembly is the part in its Part Studio. Change the Part Studio and every assembly that uses the part shows the change.
 
@@ -47,7 +50,7 @@ An Assembly that holds another, at any depth, cannot go into it; Insert shows it
 
 ## Bill of materials
 
-The panel lists the assembly's parts under **Bill of materials**: each part once, with how many there are, counted through the sub-assemblies, its material and its mass. The mass comes from the material set for the part in its Part Studio. **Export CSV** writes the list for a spreadsheet; it needs a free account, as every export does.
+The panel lists the assembly's parts under **Bill of materials**: each part once, with how many there are, counted through the sub-assemblies, its material and the total mass of them all. Point at a row for the mass of one. The mass comes from the material set for the part in its Part Studio. **Export CSV** writes the list for a spreadsheet; it needs a free account, as every export does.
 
 A drawing of the assembly can show the list above its title block, with balloons on the parts (see Drawings).
 
@@ -61,6 +64,8 @@ A part kept in My parts before is now a document of its own in your **My parts**
 
 A mate joins a face, an edge or a corner of one part to one of another. Click a mate in the bar, click on the part that should move, then on the part it goes to, and click **✓ Mate**.
 
+With both chosen, the view shows the parts where the mate would put them. Change its kind, flip it or type an offset and the view follows. **✓ Mate** keeps it, and **Cancel** or Esc puts everything back. For a Slider, a Cylindrical or a Revolute the view shows the axis, with arrows where the part slides; distances grow towards the arrow marked +.
+
 A flat face gives a point at its middle and its normal. A round face, such as the wall of a hole or the side of a pin, gives its axis. A straight edge gives its middle and its direction, a round edge its centre and its axis, and a corner gives the corner.
 
 | Mate | What it leaves free |
@@ -71,7 +76,7 @@ A flat face gives a point at its middle and its normal. A round face, such as th
 | Cylindrical | Turning about the axis and sliding along it |
 | Planar | Sliding on the face and turning on it |
 
-Two flat faces meet face to face. Two round faces line up with their axes the same way. **Flip** turns the part the other way round.
+Two flat faces meet face to face. Two round faces line up with their axes the same way. **Flip** turns the part the other way round, and its button on the mate's row is lit while it is on.
 
 Mates are solved again whenever a part moves, so a dragged part goes only where its mates let it. A part on a slider keeps level with the pointer along its axis. A mate that cannot hold with the others is refused and nothing changes.
 

@@ -3,7 +3,7 @@ import { appHooks } from '../../../shared/core/app-hooks.js';
 import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { drwDxf, drwPdf } from '../ui/drawing.js';
 import { asmItems, bomOf } from '../ui/assembly.js';
-import { bomCsv } from '../core/drawing.js';
+import { bomCsv, drawingFile } from '../core/drawing.js';
 import { editGate, app, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, toast } from '../ui/app.js';
 import { track } from '../../../shared/io/usage.js';
 import { CAD_FORMAT, CAD_STORE_KEY, appliedCount, newDoc, newFeature, partLook } from '../core/doc.js';
@@ -137,9 +137,10 @@ export async function exportPdf() {
   if (!accountGate('export a PDF')) return false;
   const out = await drwPdf();
   if (!out) { toast('Open a Drawing tab first: the + at the foot of the view adds one', true); return false; }
-  downloadFile(safeName(out.name) + '.pdf', out.bytes, 'application/pdf');
+  const name = safeName(drawingFile(app.drw, app.file.name)) + '.pdf';
+  downloadFile(name, out.bytes, 'application/pdf');
   track('export', 'cad-pdf');
-  toast('Exported ' + safeName(out.name) + '.pdf');
+  toast('Exported ' + name);
   return true;
 }
 /* a drawing's sheets as a DXF, for other CAD programs (side by side) */
@@ -147,9 +148,10 @@ export async function exportDxf() {
   if (!accountGate('export a DXF')) return false;
   const out = await drwDxf();
   if (!out) { toast('Open a Drawing tab first: the + at the foot of the view adds one', true); return false; }
-  downloadFile(safeName(out.name) + '.dxf', out.bytes, 'application/dxf');
+  const name = safeName(drawingFile(app.drw, app.file.name)) + '.dxf';
+  downloadFile(name, out.bytes, 'application/dxf');
   track('export', 'cad-dxf');
-  toast('Exported ' + safeName(out.name) + '.dxf');
+  toast('Exported ' + name);
   return true;
 }
 /* an assembly's bill of materials as CSV, for a spreadsheet */

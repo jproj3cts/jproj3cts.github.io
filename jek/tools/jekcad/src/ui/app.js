@@ -2,7 +2,7 @@ import { appHooks } from '../../../shared/core/app-hooks.js';
 import { h } from '../../../shared/ui/dom.js';
 import { placeSplit, placeStep } from '../../../shared/core/bench-place.js';
 import { acctWhy, keepHere } from '../../../shared/ui/pro.js';
-import { appliedCount, fileData, normFile } from '../core/doc.js';
+import { appliedCount, fileData, normFile, stepSays } from '../core/doc.js';
 import { carryRegions } from '../core/sketch-tools.js';
 import { KW, kernelAsk, kernelHas, kernelStop } from '../page/kernel.js';
 
@@ -64,18 +64,19 @@ export function checkpoint() {
 }
 /* a step whose undoing is not a document put back but something done again (a cancelled sketch opened as it was left) */
 export function stepBack(fn) { app.history.push(fn); if (app.history.length > HISTORY_MAX) app.history.shift(); app.future.length = 0; emit('history'); }
-function stepTo(from, onto) {
+function stepTo(from, onto, verb) {
   if (!from.length) return false;
   if (typeof from[from.length - 1] === 'function') { const again = from.pop(); emit('history'); again(); return true; }
-  const text = fileText(), name = app.file.name, s = placeSplit(from.pop());
-  onto.push(placeStep(JSON.stringify(app.file)));
+  const text = fileText(), name = app.file.name, s = placeSplit(from.pop()), was = JSON.stringify(app.file), says = stepSays(verb, JSON.parse(was), JSON.parse(s.json), app.file.active);
+  onto.push(placeStep(was));
   setFile(JSON.parse(s.json), true);
   if (appHooks.cadBack) appHooks.cadBack(s.at, text, name);          // (what came back may be another document, with its own cloud link)
   afterHistory();
+  if (says) toast(says);                 // (nothing on the tab that is open shows it)
   return true;
 }
-export function undo() { return stepTo(app.history, app.future); }
-export function redo() { return stepTo(app.future, app.history); }
+export function undo() { return stepTo(app.history, app.future, 'Undid'); }
+export function redo() { return stepTo(app.future, app.history, 'Redid'); }
 function afterHistory() { app.sel = []; emit('tab'); if (app.picked && !app.doc.features.some(f => f.id === app.picked)) app.picked = null; emit('history'); emit('sel'); changed(); }
 /* the document changed: kept (autosave), told about, and regenerated soon */
 export function changed(opts) {

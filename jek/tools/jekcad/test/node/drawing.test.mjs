@@ -4,8 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { kernel, rectSketch, pointsSketch, newDoc, newFeature } from './helpers.mjs';
-import { normFile, fileData } from '../../src/core/doc.js';
-import { VIEW_DIRS, newDrawing, normDrawing, layoutOf, viewBox, viewPoint, dimGeom, drawSheet, pdfOfSheet, scaleText, kernelViews, frameOf, hatchLines, dxfOfSheet, withDetails } from '../../src/core/drawing.js';
+import { normFile, fileData, stepSays } from '../../src/core/doc.js';
+import { VIEW_DIRS, newDrawing, normDrawing, layoutOf, viewBox, viewPoint, dimGeom, drawSheet, pdfOfSheet, scaleText, kernelViews, frameOf, hatchLines, dxfOfSheet, withDetails, drawnPoints, drawnSteps, drawingFile } from '../../src/core/drawing.js';
 
 /* a drawing as a plain object of one sheet (the form before sheets, which the core functions also take) */
 const flat = D => Object.assign({ id: D.id, kind: D.kind, name: D.name, of: D.of, part: D.part, title: D.title }, JSON.parse(JSON.stringify(D.sheets[D.at])));
@@ -219,4 +219,50 @@ test('a moved, scaled view places lines, hatching, centre marks and thread sides
   assert.ok(hasLine(69, 57, 77, 57, 0.18));
   assert.ok(hasLine(69, 61, 77, 61, 0.18));
   assert.deepEqual(data, before);
+});
+
+test('curves are drawn to a hundredth of a millimetre on the sheet, and a view keeps the place it was given by the coarser steps (CB-76)', async () => {
+  const K = await kernel(), st = plate(), part = K.regen(st).parts[0], D = flat(newDrawing('tA', 1)), items = [{ doc: st, part: part.id, id: part.id, p: [0, 0, 0], q: [0, 0, 0, 1] }];
+  const got = K.drawingViews(items, viewsOf(D)), top = got[D.views.findIndex(v => v.dir === 'top')];
+  const rim = top.vis.filter(r => r.length > 8);
+  assert.equal(rim.length, 1);
+  const n = rim[0].length / 2 - 1;
+  assert.ok(n >= 96, n + ' steps round the rim');
+  // no step's middle further from the circle than 0.01 mm at the scale that has 40 mm fill an A2 sheet
+  for (let i = 0; i < n; i++) { const r = rim[0]; near(Math.hypot((r[2 * i] + r[2 * i + 2]) / 2 - 30, (r[2 * i + 1] + r[2 * i + 3]) / 2 - 10), 4, 1e-3 * 1.2); }
+  // the view's place is by box; its overall dimensions by the lines themselves
+  const data = dataOf(D, got), L0 = layoutOf(D, data), f = L0.views.find(v => v.dir === 'front'), wide = JSON.parse(JSON.stringify(data));
+  wide.views[f.id].vis[0][0] -= 0.004;
+  const f2 = layoutOf(D, wide).views.find(v => v.dir === 'front');
+  assert.deepEqual([f2.at, f2.c, f2.s], [f.at, f.c, f.s]);
+  assert.notDeepEqual(f2.ext, f.ext);
+});
+
+test('the points a view shows: ends and corners, and where a line meets an arc; not a seam, nor a line that carries on', () => {
+  const arc = (c, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]; }).flat();
+  const has = (pts, p) => pts.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-6);
+  const pts = drawnPoints([[0, 0, 10, 0], [10, 0, 20, 0], arc([20, 5], 5, -90, 0, 24), [25, 5, 25, 20], [25, 20, 0, 0], arc([50, 50], 4, 0, 360, 96), arc([80, 50], 4, 0, 90, 24), arc([80, 50], 4, 90, 360, 72)]);
+  assert.ok(has(pts, [0, 0]) && has(pts, [25, 20]), 'corners');
+  assert.ok(has(pts, [20, 0]) && has(pts, [25, 5]), 'the ends of a round');
+  assert.ok(!has(pts, [10, 0]), 'a line that carries on');
+  assert.ok(!has(pts, [54, 50]) && !has(pts, [84, 50]) && !has(pts, [80, 54]), 'a circle’s seam');
+  // of an edge, only what is drawn
+  const quarter = drawnSteps(Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI; return [80 + 4 * Math.cos(a), 50 + 4 * Math.sin(a)]; }), [arc([80, 50], 4, 0, 90, 24)], 0.05);
+  assert.equal(quarter.length, 4);
+});
+
+test('a drawing’s files are called by its title, or by the document’s name and the drawing’s (CB-81)', () => {
+  const D = newDrawing('tA', 2);
+  assert.equal(drawingFile(D, 'Lens mount'), 'Lens mount - ' + D.name);
+  D.title.title = '  Cage plate '; assert.equal(drawingFile(D, 'Lens mount'), 'Cage plate');
+});
+
+test('an undo says what it changed when that is on another tab, and nothing when it is on the one that is open (CB-106)', () => {
+  const F = normFile({ format: 'jekcad', tabs: [Object.assign(plate(), { name: 'Plate' }), newDrawing('tA', 1)] }), was = JSON.parse(JSON.stringify(F)), D = was.tabs[1];
+  D.sheets[0].dims.push({ id: 'x', t: 'ext' });
+  assert.equal(stepSays('Undid', was, F, 'tA'), 'Undid: a change to the dimensions of “' + D.name + '”. It is on another tab.');
+  assert.equal(stepSays('Undid', was, F, D.id), '');
+  const one = JSON.parse(JSON.stringify(F)); one.tabs.pop();
+  assert.equal(stepSays('Undid', one, F, 'tA'), 'Undid: “' + D.name + '” is in the document again. It is on another tab.');
+  assert.equal(stepSays('Redid', F, F, 'tA'), '');
 });

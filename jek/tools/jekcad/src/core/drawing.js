@@ -28,6 +28,10 @@ export function viewPoint(dir, p) { const V = VIEW_DIRS[dir] || VIEW_DIRS.front,
 export const framePoint = (F, p) => [ddot(p, F.x), ddot(p, F.up)];
 export const scaleText = s => (s >= 1 ? +s.toFixed(3) + ':1' : '1:' + +(1 / s).toFixed(3));
 export const drwText = v => String(+(+v).toFixed(2));
+/* how many straight steps draw an arc of radius r on the sheet to a hundredth of a millimetre */
+const arcSteps = (r, sweep, least) => Math.max(least, r > 0.01 ? Math.ceil(Math.abs(sweep) / (2 * Math.acos(1 - 0.01 / r))) : 0);
+/* what a drawing's files are called: its title, or else the document's name and the drawing's */
+export const drawingFile = (D, docName) => ((D.title && D.title.title) || '').trim() || [docName, D.name].map(x => String(x || '').trim()).filter(Boolean).join(' - ');
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
 
 /* ---------- a view's frame: which way it looks, and for a section where it cuts ----------
@@ -176,6 +180,45 @@ export function withDetails(D, data) {
   return Object.assign({}, data, { views });
 }
 
+/* ---------- what of a view is drawn, for what a click may hold to ----------
+   The points a view shows: where a line ends, unless it only carries on there as another line, the same way and with
+   the same bend (a round edge's seam, a fillet's end seen along the face). runs: x, y, x, y… in the view's mm. */
+export function drawnPoints(runs) {
+  const h = 2e-3, cells = new Map(), out = [];
+  const end = (r, back) => {
+    const n = r.length / 2, p = i => { const k = back ? n - 1 - i : i; return [r[2 * k], r[2 * k + 1]]; }, a = p(0);
+    // the way it leaves its end, and how it bends from there (to the left more than nothing), by its first two steps
+    const st = []; let q = a;
+    for (let i = 1; i < n && st.length < 2; i++) { const b = p(i), dx = b[0] - q[0], dy = b[1] - q[1], len = Math.hypot(dx, dy); if (len > 1e-6) { st.push([Math.atan2(dy, dx), len]); q = b; } }
+    if (!st.length) return;
+    let t = st.length > 1 ? st[1][0] - st[0][0] : 0;
+    while (t > Math.PI) t -= 2 * Math.PI; while (t < -Math.PI) t += 2 * Math.PI;
+    if (Math.abs(t) > 1) t = 0;
+    const E = { a: st[0][0] - (t ? t * st[0][1] / (st[0][1] + st[1][1]) : 0), k: t ? 2 * t / (st[0][1] + st[1][1]) : 0 };
+    const cx = Math.floor(a[0] / h), cy = Math.floor(a[1] / h);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const P of cells.get((cx + i) + ',' + (cy + j)) || []) if (Math.hypot(P.p[0] - a[0], P.p[1] - a[1]) < 1e-3) { P.ends.push(E); return; }
+    const P = { p: a, ends: [E] }, key = cx + ',' + cy;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(P); out.push(P);
+  };
+  for (const r of runs) if (r.length >= 4) { end(r, false); end(r, true); }
+  const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const same = (A, B) => turn(A.a, B.a) < 0.02 && Math.abs(A.k - B.k) <= 0.1 * Math.max(Math.abs(A.k), Math.abs(B.k)) + 1e-7;
+  const on = (A, B) => same(A, { a: B.a + Math.PI, k: -B.k });
+  return out.filter(P => { const kinds = []; for (const E of P.ends) if (!kinds.some(K => same(K, E))) kinds.push(E); return !(kinds.length === 2 && on(kinds[0], kinds[1])); }).map(P => P.p);
+}
+/* the steps of an edge ([x, y] points along it) that lie on a line drawn: [x1, y1, x2, y2] each */
+export function drawnSteps(pts, runs, tol) {
+  const lo = [Math.min(...pts.map(p => p[0])) - tol, Math.min(...pts.map(p => p[1])) - tol], hi = [Math.max(...pts.map(p => p[0])) + tol, Math.max(...pts.map(p => p[1])) + tol];
+  const by = runs.filter(r => { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (let i = 0; i + 1 < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); } return x0 <= hi[0] && x1 >= lo[0] && y0 <= hi[1] && y1 >= lo[1]; });
+  const onOne = p => by.some(r => { for (let i = 0; i + 3 < r.length; i += 2) if (stepOff(p, r[i], r[i + 1], r[i + 2], r[i + 3]) < tol) return true; return false; });
+  const lit = pts.map(onOne), out = [];
+  for (let i = 0; i + 1 < pts.length; i++) if (lit[i] && lit[i + 1]) out.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]);
+  return out;
+}
+/* how far a point is from a straight step */
+export function stepOff(p, x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy, t = L2 > 0 ? Math.max(0, Math.min(1, ((p[0] - x1) * dx + (p[1] - y1) * dy) / L2)) : 0; return Math.hypot(x1 + dx * t - p[0], y1 + dy * t - p[1]); }
+
 /* ---------- where everything sits on the sheet ----------
    data: { views: { [id]: { vis, hid, cut, circles, threads } } } as the kernel gives them (runs of x, y in the view's
    millimetres). { W, H, s, m (the margin), views: [{ id, dir, box, c, at, s (its scale), F }], data, toSheet(view, [X, Y]) } */
@@ -193,9 +236,11 @@ export function layoutOf(D, data0) {
   const [W, H] = SHEETS[D.sheet] || SHEETS.A4, m = 10, gap = 18;
   const vs = D.views.map(v => {
     const F = frameOf(D, v) || { n: [0, 0, 1], x: [1, 0, 0], up: [0, 1, 0], k: 1 };
-    let box = viewBox(data && data.views && data.views[v.id]);
-    if (v.dir === 'detail') box = [v.c[0] - v.r, v.c[1] - v.r, v.c[0] + v.r, v.c[1] + v.r];
-    return Object.assign({ id: v.id, dir: v.dir, box, at: v.at || null, c: box ? [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] : [0, 0], w: box ? box[2] - box[0] : 0, h: box ? box[3] - box[1] : 0, F, k: F.k || 1 }, v.label ? { label: v.label } : {}, v.of ? { of: v.of } : {});
+    // (box: what the view is placed by, as the kernel gives it; ext: its lines' true size, for the overall dimensions)
+    const dv = data && data.views && data.views[v.id];
+    let ext = viewBox(dv), box = ext && dv.box ? dv.box : ext;
+    if (v.dir === 'detail') ext = box = [v.c[0] - v.r, v.c[1] - v.r, v.c[0] + v.r, v.c[1] + v.r];
+    return Object.assign({ id: v.id, dir: v.dir, box, ext, at: v.at || null, c: box ? [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] : [0, 0], w: box ? box[2] - box[0] : 0, h: box ? box[3] - box[1] : 0, F, k: F.k || 1 }, v.label ? { label: v.label } : {}, v.of ? { of: v.of } : {});
   });
   const by = d => vs.find(v => v.dir === d), Fv = by('front') || vs.find(v => VIEW_DIRS[v.dir]) || vs[0], T = by('top'), Rv = by('right'), I = by('iso');
   // the scale: the largest of the usual ones at which the front, top and right views sit together above the title block
@@ -247,7 +292,7 @@ export function dimGeom(L, d, got) {
   let P, Q, dir = d.dir;
   if (d.t === 'ext') {
     // the view's whole size across, under it; or up, to its left
-    if (d.axis === 'x') { P = S([v.box[0], v.box[1]]); Q = S([v.box[2], v.box[1]]); dir = 'h'; } else { P = S([v.box[0], v.box[1]]); Q = S([v.box[0], v.box[3]]); dir = 'v'; }
+    const b = v.ext; if (d.axis === 'x') { P = S([b[0], b[1]]); Q = S([b[2], b[1]]); dir = 'h'; } else { P = S([b[0], b[1]]); Q = S([b[0], b[3]]); dir = 'v'; }
   } else if (d.t === 'dia' || d.t === 'rad') {
     const g = got && got.a;
     if (!g || !g.c || !(g.r > 0)) return null;
@@ -267,13 +312,13 @@ export function dimGeom(L, d, got) {
     const ua = far(A1, A2), ub = far(B1, B2), aa = Math.atan2(ua[1] - X[1], ua[0] - X[0]);
     let ab = Math.atan2(ub[1] - X[1], ub[0] - X[0]), sweep = ab - aa;
     while (sweep > Math.PI) sweep -= 2 * Math.PI; while (sweep < -Math.PI) sweep += 2 * Math.PI;
-    const value = Math.abs(sweep) * 180 / Math.PI, R = Math.max(4, d.off || 15), N = 24, pts = [];
-    for (let i = 0; i <= N; i++) { const q = aa + sweep * i / N; pts.push([X[0] + R * Math.cos(q), X[1] + R * Math.sin(q)]); }
+    const value = Math.abs(sweep) * 180 / Math.PI, R = Math.max(4, d.off || 15), N = arcSteps(R, sweep, 24), on = q => [X[0] + R * Math.cos(q), X[1] + R * Math.sin(q)], pts = [];
+    for (let i = 0; i <= N; i++) pts.push(on(aa + sweep * i / N));
     const lines = []; for (let i = 0; i < N; i++) lines.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]);
     // extension lines from the corners on each line out to the arc, where the arc is past them
     for (const [p, ang] of [[ua, aa], [ub, ab]]) { const dist = Math.hypot(p[0] - X[0], p[1] - X[1]); if (R > dist + 0.5) lines.push([p[0] + Math.cos(ang) * G, p[1] + Math.sin(ang) * G, X[0] + Math.cos(ang) * (R + G), X[1] + Math.sin(ang) * (R + G)]); }
-    const mid = aa + sweep / 2, text = drwText(value) + '°', at = [X[0] + (R + 3.5) * Math.cos(mid), X[1] + (R + 3.5) * Math.sin(mid)];
-    return { lines, arrows: [[pts[0], pts[2]], [pts[N], pts[N - 2]]], text, at, value, hit: [at[0] - text.length - 1, at[1] - 2.5, at[0] + text.length + 1, at[1] + 2.5], X, R };
+    const ab0 = aa + sweep, mid = aa + sweep / 2, text = drwText(value) + '°', at = [X[0] + (R + 3.5) * Math.cos(mid), X[1] + (R + 3.5) * Math.sin(mid)];
+    return { lines, arrows: [[pts[0], on(aa + sweep / 12)], [pts[N], on(ab0 - sweep / 12)]], text, at, value, hit: [at[0] - text.length - 1, at[1] - 2.5, at[0] + text.length + 1, at[1] + 2.5], X, R };
   } else {
     const a = got && got.a, b = got && got.b;
     if (!a || !b || !a.pt || !b.pt) return null;
@@ -399,7 +444,7 @@ export function drawSheet(pen, D, data, opts) {
     // centre marks on round edges seen end on, and threads (ISO 6410: a thin three-quarter circle; thin lines along)
     if (D.marks && v.dir !== 'iso') for (const k of dv.circles || []) { const C = L.toSheet(v, k.c), e = k.r * v.s + 2.2; pen.line(C[0] - e, C[1], C[0] + e, C[1], 0.13, CHAIN); pen.line(C[0], C[1] - e, C[0], C[1] + e, 0.13, CHAIN); }
     for (const t of dv.threads || []) {
-      if (t.kind === 'end') { const C = L.toSheet(v, t.c), r = t.r * v.s, pts = []; for (let i = 0; i <= 27; i++) { const a = Math.PI / 2 + i / 27 * 1.5 * Math.PI; pts.push(C[0] + r * Math.cos(a), C[1] - r * Math.sin(a)); } pen.poly(pts, 0.18); }
+      if (t.kind === 'end') { const C = L.toSheet(v, t.c), r = t.r * v.s, N = arcSteps(r, 1.5 * Math.PI, 27), pts = []; for (let i = 0; i <= N; i++) { const a = Math.PI / 2 + i / N * 1.5 * Math.PI; pts.push(C[0] + r * Math.cos(a), C[1] - r * Math.sin(a)); } pen.poly(pts, 0.18); }
       else {
         const ax = t.b[0] - t.a[0], ay = t.b[1] - t.a[1], L2 = Math.hypot(ax, ay) || 1, nx = -ay / L2 * t.half, ny = ax / L2 * t.half;
         for (const sg of [1, -1]) {
@@ -409,7 +454,7 @@ export function drawSheet(pen, D, data, opts) {
       }
     }
     // a detail's own circle
-    if (v.dir === 'detail') { const pts = []; for (let i = 0; i <= 48; i++) { const a = i / 48 * 2 * Math.PI; pts.push(v.at[0] + v.w / 2 * v.s * Math.cos(a), v.at[1] + v.h / 2 * v.s * Math.sin(a)); } pen.poly(pts, 0.25); }
+    if (v.dir === 'detail') { const N = arcSteps(v.w / 2 * v.s, 2 * Math.PI, 48), pts = []; for (let i = 0; i <= N; i++) { const a = i / N * 2 * Math.PI; pts.push(v.at[0] + v.w / 2 * v.s * Math.cos(a), v.at[1] + v.h / 2 * v.s * Math.sin(a)); } pen.poly(pts, 0.25); }
     // where sections cut this view, and where details are taken from it
     for (const c of L.views) {
       if (c.of !== v.id) continue;
@@ -427,8 +472,8 @@ export function drawSheet(pen, D, data, opts) {
           pen.text(E[0] + u[0] * 3 - (Dc.axis === 'v' ? 0 : 3), E[1] + u[1] * 3 + (Dc.axis === 'v' ? (E === A ? 4.5 : -2) : 1), c.label, 3.5, 'c', true);
         }
       } else if (c.dir === 'detail') {
-        const C = L.toSheet(v, Dc.c), r = Dc.r * v.s, pts = [];
-        for (let i = 0; i <= 48; i++) { const a = i / 48 * 2 * Math.PI; pts.push(C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)); }
+        const C = L.toSheet(v, Dc.c), r = Dc.r * v.s, N = arcSteps(r, 2 * Math.PI, 48), pts = [];
+        for (let i = 0; i <= N; i++) { const a = i / N * 2 * Math.PI; pts.push(C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)); }
         pen.poly(pts, 0.25, [3, 1.2]);
         pen.text(C[0] + r * 0.75 + 1.5, C[1] - r * 0.75 - 1, c.label, 3.5, 'l', true);
       }

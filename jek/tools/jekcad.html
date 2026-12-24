@@ -992,6 +992,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-app .rt-toolbar .cad-fbar { margin: 0 -0.75rem -0.2rem; padding-left: 0.75rem; padding-right: 0.75rem; border-left: 0; border-right: 0; border-bottom: 0; border-radius: 0; }
   .cad-fbtn { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.5rem; font-size: 0.8rem; }
   .cad-fbtn svg.ic, .cad-tool svg.ic, .cad-toolmenu svg.ic, .ic2 svg.ic, .cad-fkind svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+  .cad-fbtn.on, .cad-fbtn.on:hover { background: var(--jek-orange); color: #fff; }
   .cad-fbtn[data-feature="sketch"] { font-weight: 700; color: var(--jek-orange); }
   .cad-grow { flex: 1; }
   .cad-filter { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--jek-ink-soft); }
@@ -1014,14 +1015,16 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-tabs button .ic2 svg.ic { width: 13px; height: 13px; }
   .cad-tabs button[data-kind="assembly"] .ic2 { color: var(--jek-orange); }
   /* a drawing open: the stage is its sheet of paper */
-  .cad-stage.drw #view, .cad-stage.drw #viewCube, .cad-stage.drw #measure, .cad-stage.drw #hint { visibility: hidden; }
+  .cad-stage.drw #view, .cad-stage.drw #viewCube, .cad-stage.drw #measure { visibility: hidden; }
+  /* (the hint line lies on the paper once the sheet is zoomed: on a ground of its own) */
+  .cad-stage.drw #hint { bottom: 2rem; padding: 0.15rem 0.5rem; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); border-radius: 2px; }
   .cad-stage.drw { background: var(--rt-bg, #1c1f24); }
   #drwSide .cad-frow { display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0.3rem; } #drwSide .cad-frow label { flex: none; width: 5.2rem; font-size: 0.78rem; } #drwSide .cad-frow input, #drwSide .cad-frow select { flex: 1; min-width: 0; }
   #drwSide .cad-check { display: block; margin: 0.15rem 0.4rem; font-size: 0.78rem; } .cad-drwviews { display: grid; grid-template-columns: 1fr 1fr; }
   .cad-tabmenu { position: fixed; z-index: 60; min-width: 180px; top: auto; right: auto; display: flex; flex-direction: column; }
   .cad-irow { cursor: pointer; }
   .cad-irow.picked { background: var(--jek-well); box-shadow: inset 2px 0 0 var(--jek-orange); }
-  .cad-irow[data-mateid] .nm { white-space: normal; }
+  .cad-irow[data-mateid] .nm, #clashList .nm { white-space: normal; }
   .cad-irow.hid .nm { opacity: 0.5; }
   .cad-empty { margin: 0.2rem 0.4rem 0.6rem; font-size: 0.78rem; color: var(--jek-ink-soft); }
   .cad-pose { padding: 0 0.3rem; } .cad-pose .cad-frow { display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0; } .cad-pose label { flex: 1; font-size: 0.78rem; } .cad-pose input { width: 6.5em; }
@@ -1059,11 +1062,12 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-more:hover { color: var(--jek-ink); }
   .cad-eye { border: 0; background: none; color: var(--jek-ink-soft); cursor: pointer; padding: 0 0.15rem; line-height: 1; display: inline-flex; align-items: center; opacity: 0; }
   .cad-eye svg.ic { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-  .cad-flist li:hover .cad-eye, .cad-flist li:focus-within .cad-eye, .cad-plist li:hover .cad-eye, .cad-plist li:focus-within .cad-eye, .cad-plist li.picked .cad-eye, .cad-eye.off, .cad-eye:focus-visible { opacity: 1; }
+  .cad-flist li:hover .cad-eye, .cad-flist li:focus-within .cad-eye, .cad-plist li:hover .cad-eye, .cad-plist li:focus-within .cad-eye, .cad-plist li.picked .cad-eye, .cad-eye.off, .cad-eye.lit, .cad-eye:focus-visible { opacity: 1; }
+  #noteText { width: 100%; box-sizing: border-box; font: inherit; }
   .cad-stands { display: block; white-space: normal; font-size: 0.7rem; color: var(--jek-ink-soft); }
   .cad-table td.use { font-size: 0.74rem; color: var(--jek-ink-soft); max-width: 14rem; }
   .cad-eye:hover { color: var(--jek-ink); }
-  .cad-eye.off { color: var(--jek-orange); }
+  .cad-eye.off, .cad-eye.lit { color: var(--jek-orange); }
   .cad-flist li.hid .nm { opacity: 0.5; }
   .cad-frow-f.picked, .cad-frow-p.picked { background: rgba(224, 137, 46, 0.18); }
   .cad-frow-f.source { box-shadow: inset 3px 0 0 var(--jek-orange); background: rgba(224, 137, 46, 0.12); }
@@ -1356,6 +1360,13 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
     <p class="rt-subsmall">Click a part to put it in the assembly. The first is fixed where its Part Studio has it; drag the others, or mate them.</p>
     <div id="asmInsertList" class="cad-inslist"></div>
     <div class="rt-actions"><button type="button" class="rt-btn primary" id="asmInsertClose">Close</button></div>
+  </dialog>
+
+  <dialog class="rt-dialog" id="noteDialog" aria-labelledby="noteTitle">
+    <h2 id="noteTitle">Note on the sheet</h2>
+    <textarea id="noteText" rows="4" maxlength="400" aria-labelledby="noteTitle"></textarea>
+    <p class="rt-subsmall">Return starts a new line, up to 12 lines. Ctrl+Return puts it on the sheet.</p>
+    <div class="rt-actions"><button type="button" class="rt-btn" id="noteCancel">Cancel</button><button type="button" class="rt-btn primary" id="noteOk">Put it on the sheet</button></div>
   </dialog>
 
   <dialog class="rt-dialog rt-wide" id="varsDialog" aria-labelledby="varsTitle">
@@ -3564,6 +3575,10 @@ function viewPoint(dir, p) { const V = VIEW_DIRS[dir] || VIEW_DIRS.front, y = dc
 const framePoint = (F, p) => [ddot(p, F.x), ddot(p, F.up)];
 const scaleText = s => (s >= 1 ? +s.toFixed(3) + ':1' : '1:' + +(1 / s).toFixed(3));
 const drwText = v => String(+(+v).toFixed(2));
+/* how many straight steps draw an arc of radius r on the sheet to a hundredth of a millimetre */
+const arcSteps = (r, sweep, least) => Math.max(least, r > 0.01 ? Math.ceil(Math.abs(sweep) / (2 * Math.acos(1 - 0.01 / r))) : 0);
+/* what a drawing's files are called: its title, or else the document's name and the drawing's */
+const drawingFile = (D, docName) => ((D.title && D.title.title) || '').trim() || [docName, D.name].map(x => String(x || '').trim()).filter(Boolean).join(' - ');
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
 
 /* ---------- a view's frame: which way it looks, and for a section where it cuts ----------
@@ -3712,6 +3727,45 @@ function withDetails(D, data) {
   return Object.assign({}, data, { views });
 }
 
+/* ---------- what of a view is drawn, for what a click may hold to ----------
+   The points a view shows: where a line ends, unless it only carries on there as another line, the same way and with
+   the same bend (a round edge's seam, a fillet's end seen along the face). runs: x, y, x, y… in the view's mm. */
+function drawnPoints(runs) {
+  const h = 2e-3, cells = new Map(), out = [];
+  const end = (r, back) => {
+    const n = r.length / 2, p = i => { const k = back ? n - 1 - i : i; return [r[2 * k], r[2 * k + 1]]; }, a = p(0);
+    // the way it leaves its end, and how it bends from there (to the left more than nothing), by its first two steps
+    const st = []; let q = a;
+    for (let i = 1; i < n && st.length < 2; i++) { const b = p(i), dx = b[0] - q[0], dy = b[1] - q[1], len = Math.hypot(dx, dy); if (len > 1e-6) { st.push([Math.atan2(dy, dx), len]); q = b; } }
+    if (!st.length) return;
+    let t = st.length > 1 ? st[1][0] - st[0][0] : 0;
+    while (t > Math.PI) t -= 2 * Math.PI; while (t < -Math.PI) t += 2 * Math.PI;
+    if (Math.abs(t) > 1) t = 0;
+    const E = { a: st[0][0] - (t ? t * st[0][1] / (st[0][1] + st[1][1]) : 0), k: t ? 2 * t / (st[0][1] + st[1][1]) : 0 };
+    const cx = Math.floor(a[0] / h), cy = Math.floor(a[1] / h);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const P of cells.get((cx + i) + ',' + (cy + j)) || []) if (Math.hypot(P.p[0] - a[0], P.p[1] - a[1]) < 1e-3) { P.ends.push(E); return; }
+    const P = { p: a, ends: [E] }, key = cx + ',' + cy;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(P); out.push(P);
+  };
+  for (const r of runs) if (r.length >= 4) { end(r, false); end(r, true); }
+  const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const same = (A, B) => turn(A.a, B.a) < 0.02 && Math.abs(A.k - B.k) <= 0.1 * Math.max(Math.abs(A.k), Math.abs(B.k)) + 1e-7;
+  const on = (A, B) => same(A, { a: B.a + Math.PI, k: -B.k });
+  return out.filter(P => { const kinds = []; for (const E of P.ends) if (!kinds.some(K => same(K, E))) kinds.push(E); return !(kinds.length === 2 && on(kinds[0], kinds[1])); }).map(P => P.p);
+}
+/* the steps of an edge ([x, y] points along it) that lie on a line drawn: [x1, y1, x2, y2] each */
+function drawnSteps(pts, runs, tol) {
+  const lo = [Math.min(...pts.map(p => p[0])) - tol, Math.min(...pts.map(p => p[1])) - tol], hi = [Math.max(...pts.map(p => p[0])) + tol, Math.max(...pts.map(p => p[1])) + tol];
+  const by = runs.filter(r => { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (let i = 0; i + 1 < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); } return x0 <= hi[0] && x1 >= lo[0] && y0 <= hi[1] && y1 >= lo[1]; });
+  const onOne = p => by.some(r => { for (let i = 0; i + 3 < r.length; i += 2) if (stepOff(p, r[i], r[i + 1], r[i + 2], r[i + 3]) < tol) return true; return false; });
+  const lit = pts.map(onOne), out = [];
+  for (let i = 0; i + 1 < pts.length; i++) if (lit[i] && lit[i + 1]) out.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]);
+  return out;
+}
+/* how far a point is from a straight step */
+function stepOff(p, x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy, t = L2 > 0 ? Math.max(0, Math.min(1, ((p[0] - x1) * dx + (p[1] - y1) * dy) / L2)) : 0; return Math.hypot(x1 + dx * t - p[0], y1 + dy * t - p[1]); }
+
 /* ---------- where everything sits on the sheet ----------
    data: { views: { [id]: { vis, hid, cut, circles, threads } } } as the kernel gives them (runs of x, y in the view's
    millimetres). { W, H, s, m (the margin), views: [{ id, dir, box, c, at, s (its scale), F }], data, toSheet(view, [X, Y]) } */
@@ -3729,9 +3783,11 @@ function layoutOf(D, data0) {
   const [W, H] = SHEETS[D.sheet] || SHEETS.A4, m = 10, gap = 18;
   const vs = D.views.map(v => {
     const F = frameOf(D, v) || { n: [0, 0, 1], x: [1, 0, 0], up: [0, 1, 0], k: 1 };
-    let box = viewBox(data && data.views && data.views[v.id]);
-    if (v.dir === 'detail') box = [v.c[0] - v.r, v.c[1] - v.r, v.c[0] + v.r, v.c[1] + v.r];
-    return Object.assign({ id: v.id, dir: v.dir, box, at: v.at || null, c: box ? [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] : [0, 0], w: box ? box[2] - box[0] : 0, h: box ? box[3] - box[1] : 0, F, k: F.k || 1 }, v.label ? { label: v.label } : {}, v.of ? { of: v.of } : {});
+    // (box: what the view is placed by, as the kernel gives it; ext: its lines' true size, for the overall dimensions)
+    const dv = data && data.views && data.views[v.id];
+    let ext = viewBox(dv), box = ext && dv.box ? dv.box : ext;
+    if (v.dir === 'detail') ext = box = [v.c[0] - v.r, v.c[1] - v.r, v.c[0] + v.r, v.c[1] + v.r];
+    return Object.assign({ id: v.id, dir: v.dir, box, ext, at: v.at || null, c: box ? [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] : [0, 0], w: box ? box[2] - box[0] : 0, h: box ? box[3] - box[1] : 0, F, k: F.k || 1 }, v.label ? { label: v.label } : {}, v.of ? { of: v.of } : {});
   });
   const by = d => vs.find(v => v.dir === d), Fv = by('front') || vs.find(v => VIEW_DIRS[v.dir]) || vs[0], T = by('top'), Rv = by('right'), I = by('iso');
   // the scale: the largest of the usual ones at which the front, top and right views sit together above the title block
@@ -3783,7 +3839,7 @@ function dimGeom(L, d, got) {
   let P, Q, dir = d.dir;
   if (d.t === 'ext') {
     // the view's whole size across, under it; or up, to its left
-    if (d.axis === 'x') { P = S([v.box[0], v.box[1]]); Q = S([v.box[2], v.box[1]]); dir = 'h'; } else { P = S([v.box[0], v.box[1]]); Q = S([v.box[0], v.box[3]]); dir = 'v'; }
+    const b = v.ext; if (d.axis === 'x') { P = S([b[0], b[1]]); Q = S([b[2], b[1]]); dir = 'h'; } else { P = S([b[0], b[1]]); Q = S([b[0], b[3]]); dir = 'v'; }
   } else if (d.t === 'dia' || d.t === 'rad') {
     const g = got && got.a;
     if (!g || !g.c || !(g.r > 0)) return null;
@@ -3803,13 +3859,13 @@ function dimGeom(L, d, got) {
     const ua = far(A1, A2), ub = far(B1, B2), aa = Math.atan2(ua[1] - X[1], ua[0] - X[0]);
     let ab = Math.atan2(ub[1] - X[1], ub[0] - X[0]), sweep = ab - aa;
     while (sweep > Math.PI) sweep -= 2 * Math.PI; while (sweep < -Math.PI) sweep += 2 * Math.PI;
-    const value = Math.abs(sweep) * 180 / Math.PI, R = Math.max(4, d.off || 15), N = 24, pts = [];
-    for (let i = 0; i <= N; i++) { const q = aa + sweep * i / N; pts.push([X[0] + R * Math.cos(q), X[1] + R * Math.sin(q)]); }
+    const value = Math.abs(sweep) * 180 / Math.PI, R = Math.max(4, d.off || 15), N = arcSteps(R, sweep, 24), on = q => [X[0] + R * Math.cos(q), X[1] + R * Math.sin(q)], pts = [];
+    for (let i = 0; i <= N; i++) pts.push(on(aa + sweep * i / N));
     const lines = []; for (let i = 0; i < N; i++) lines.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]);
     // extension lines from the corners on each line out to the arc, where the arc is past them
     for (const [p, ang] of [[ua, aa], [ub, ab]]) { const dist = Math.hypot(p[0] - X[0], p[1] - X[1]); if (R > dist + 0.5) lines.push([p[0] + Math.cos(ang) * G, p[1] + Math.sin(ang) * G, X[0] + Math.cos(ang) * (R + G), X[1] + Math.sin(ang) * (R + G)]); }
-    const mid = aa + sweep / 2, text = drwText(value) + '°', at = [X[0] + (R + 3.5) * Math.cos(mid), X[1] + (R + 3.5) * Math.sin(mid)];
-    return { lines, arrows: [[pts[0], pts[2]], [pts[N], pts[N - 2]]], text, at, value, hit: [at[0] - text.length - 1, at[1] - 2.5, at[0] + text.length + 1, at[1] + 2.5], X, R };
+    const ab0 = aa + sweep, mid = aa + sweep / 2, text = drwText(value) + '°', at = [X[0] + (R + 3.5) * Math.cos(mid), X[1] + (R + 3.5) * Math.sin(mid)];
+    return { lines, arrows: [[pts[0], on(aa + sweep / 12)], [pts[N], on(ab0 - sweep / 12)]], text, at, value, hit: [at[0] - text.length - 1, at[1] - 2.5, at[0] + text.length + 1, at[1] + 2.5], X, R };
   } else {
     const a = got && got.a, b = got && got.b;
     if (!a || !b || !a.pt || !b.pt) return null;
@@ -3935,7 +3991,7 @@ function drawSheet(pen, D, data, opts) {
     // centre marks on round edges seen end on, and threads (ISO 6410: a thin three-quarter circle; thin lines along)
     if (D.marks && v.dir !== 'iso') for (const k of dv.circles || []) { const C = L.toSheet(v, k.c), e = k.r * v.s + 2.2; pen.line(C[0] - e, C[1], C[0] + e, C[1], 0.13, CHAIN); pen.line(C[0], C[1] - e, C[0], C[1] + e, 0.13, CHAIN); }
     for (const t of dv.threads || []) {
-      if (t.kind === 'end') { const C = L.toSheet(v, t.c), r = t.r * v.s, pts = []; for (let i = 0; i <= 27; i++) { const a = Math.PI / 2 + i / 27 * 1.5 * Math.PI; pts.push(C[0] + r * Math.cos(a), C[1] - r * Math.sin(a)); } pen.poly(pts, 0.18); }
+      if (t.kind === 'end') { const C = L.toSheet(v, t.c), r = t.r * v.s, N = arcSteps(r, 1.5 * Math.PI, 27), pts = []; for (let i = 0; i <= N; i++) { const a = Math.PI / 2 + i / N * 1.5 * Math.PI; pts.push(C[0] + r * Math.cos(a), C[1] - r * Math.sin(a)); } pen.poly(pts, 0.18); }
       else {
         const ax = t.b[0] - t.a[0], ay = t.b[1] - t.a[1], L2 = Math.hypot(ax, ay) || 1, nx = -ay / L2 * t.half, ny = ax / L2 * t.half;
         for (const sg of [1, -1]) {
@@ -3945,7 +4001,7 @@ function drawSheet(pen, D, data, opts) {
       }
     }
     // a detail's own circle
-    if (v.dir === 'detail') { const pts = []; for (let i = 0; i <= 48; i++) { const a = i / 48 * 2 * Math.PI; pts.push(v.at[0] + v.w / 2 * v.s * Math.cos(a), v.at[1] + v.h / 2 * v.s * Math.sin(a)); } pen.poly(pts, 0.25); }
+    if (v.dir === 'detail') { const N = arcSteps(v.w / 2 * v.s, 2 * Math.PI, 48), pts = []; for (let i = 0; i <= N; i++) { const a = i / N * 2 * Math.PI; pts.push(v.at[0] + v.w / 2 * v.s * Math.cos(a), v.at[1] + v.h / 2 * v.s * Math.sin(a)); } pen.poly(pts, 0.25); }
     // where sections cut this view, and where details are taken from it
     for (const c of L.views) {
       if (c.of !== v.id) continue;
@@ -3963,8 +4019,8 @@ function drawSheet(pen, D, data, opts) {
           pen.text(E[0] + u[0] * 3 - (Dc.axis === 'v' ? 0 : 3), E[1] + u[1] * 3 + (Dc.axis === 'v' ? (E === A ? 4.5 : -2) : 1), c.label, 3.5, 'c', true);
         }
       } else if (c.dir === 'detail') {
-        const C = L.toSheet(v, Dc.c), r = Dc.r * v.s, pts = [];
-        for (let i = 0; i <= 48; i++) { const a = i / 48 * 2 * Math.PI; pts.push(C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)); }
+        const C = L.toSheet(v, Dc.c), r = Dc.r * v.s, N = arcSteps(r, 2 * Math.PI, 48), pts = [];
+        for (let i = 0; i <= N; i++) { const a = i / N * 2 * Math.PI; pts.push(C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)); }
         pen.poly(pts, 0.25, [3, 1.2]);
         pen.text(C[0] + r * 0.75 + 1.5, C[1] - r * 0.75 - 1, c.label, 3.5, 'l', true);
       }
@@ -4373,6 +4429,24 @@ function normFile(d) {
 function fileData(file) {
   if (file.tabs.length === 1 && file.tabs[0].kind === 'studio') { const { id, kind, ...s } = file.tabs[0]; void id; void kind; return Object.assign({}, s, { name: file.name, version: CAD_VERSION }); }
   return file;
+}
+/* what a step back (or on again) changed, when it is on a tab other than the one open (id): '' if the open one shows it.
+   verb: 'Undid' or 'Redid'; was, now: the document before and after */
+const STEP_WORDS = { features: 'features', variables: 'variables', parts: 'parts', mates: 'mates', instances: 'parts', sheets: 'sheets', views: 'views', dims: 'dimensions', notes: 'notes', balloons: 'balloons', bom: 'bill of materials', sheet: 'paper', scale: 'scale', hidden: 'hidden lines', marks: 'centre marks', title: 'title block', name: 'name' };
+function stepSays(verb, was, now, id) {
+  const text = t => JSON.stringify(t, (k, v) => (k === 'at' && Number.isInteger(v) ? undefined : v)), inOf = (F, t) => F.tabs.find(x => x.id === t.id);   // (at: the sheet a drawing is open on)
+  const a = was.tabs.find(t => t.id === id), b = now.tabs.find(t => t.id === id);
+  if (!a || !b || text(a) !== text(b)) return '';
+  const q = ts => ts.map(t => '“' + t.name + '”').join(', '), back = now.tabs.filter(t => !inOf(was, t)), gone = was.tabs.filter(t => !inOf(now, t));
+  const diff = now.tabs.filter(t => inOf(was, t) && text(inOf(was, t)) !== text(t)), out = [];
+  if (back.length) out.push(q(back) + (back.length > 1 ? ' are' : ' is') + ' in the document again');
+  if (gone.length) out.push(q(gone) + (gone.length > 1 ? ' are' : ' is') + ' gone from the document again');
+  for (const t of diff.slice(0, 2)) {
+    const o = inOf(was, t), words = new Set(), keys = (x, y) => { for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) if (STEP_WORDS[k] && text(x[k]) !== text(y[k])) { if (k === 'sheets' && x[k].length === y[k].length) x[k].forEach((s, i) => keys(s, y[k][i])); else words.add(STEP_WORDS[k]); } };
+    keys(o, t);
+    out.push('a change to ' + (words.size ? 'the ' + [...words].slice(0, 2).join(' and ') + ' of ' : '') + '“' + t.name + '”');
+  }
+  return out.length ? verb + ': ' + out.join('; ') + '. It is on another tab.' : '';
 }
 /* a new feature of a kind, with its defaults, named in sequence */
 function newFeature(doc, type, over) {
@@ -5893,6 +5967,24 @@ function makeKernel(oc) {
     } finally { flush(); }
     return out;
   }
+  /* a curve as points along it: a line its two ends; anything else n0 steps, each cut into k where the curve would be
+     further than tol from a step, or turn more than a 96th of a circle in one. { pts, k } */
+  function curveSteps(c, n0, tol) {
+    const t0 = c.FirstParameter(), t1 = c.LastParameter(), at = (i, n) => xyz(T(c.Value(t0 + (t1 - t0) * i / n)));
+    if (c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Line) return { pts: [at(0, 1), at(1, 1)], k: 1 };
+    const P = [];
+    for (let i = 0; i <= n0; i++) P.push(at(i, n0));
+    let sag = 0, turn = 0;
+    for (let i = 0; i < n0; i++) {
+      const u = v3.sub(P[i + 1], P[i]), len = Math.hypot(...u);
+      if (!(len > 1e-9)) continue;
+      const d = Math.hypot(...v3.cross(u, v3.sub(at(2 * i + 1, 2 * n0), P[i]))) / len;
+      sag = Math.max(sag, d); turn = Math.max(turn, 8 * d / len);
+    }
+    const k = Math.max(1, Math.min(40, Math.ceil(Math.max(Math.sqrt(sag / tol), Math.min(4, turn * 96 / (2 * Math.PI))) - 0.05)));
+    if (k === 1) return { pts: P, k };
+    return { pts: Array.from({ length: n0 * k + 1 }, (_, i) => (i % k ? at(i, n0 * k) : P[i / k])), k };
+  }
   /* ---------- a drawing: parts seen square on from a direction, as lines on paper ----------
      items as an assembly's (a Part Studio's parts are items at the origin). views: [{ id, n, x }]: n towards the
      eye, x across the paper (up the paper is n × x). Each view comes back as the lines that show and the lines
@@ -5901,6 +5993,8 @@ function makeKernel(oc) {
     const out = [];
     try {
       const bodies = asmBodies(items), shapes = bodies.map(x => moved(x.b.shape, x.t));
+      // how far a curve may be from the lines it is drawn as: 0.01 mm on the paper with the parts right across an A2 sheet
+      const fine = 2.5e-5 * Math.max(1e-3, ...shapes.map(sh => { const bb = bbox(sh); return bb ? near(bb[0], bb[1]) : 0; }));
       // each part's threads, where the drawing has it
       const turnQ = (q, v) => { const [x, y, z, w] = q, ux = [x, y, z], t = v3.mul(v3.cross(ux, v), 2), c = v3.cross(ux, t); return [v[0] + w * t[0] + c[0], v[1] + w * t[1] + c[1], v[2] + w * t[2] + c[2]]; };
       const threads = bodies.flatMap(x => { let ts = []; try { ts = threadsOf(x.S, x.b); } catch (err) { ts = []; } const q = x.it.q || [0, 0, 0, 1], p = x.it.p || [0, 0, 0]; return ts.map(t => Object.assign({}, t, { from: v3.add(turnQ(q, t.from), p), dir: turnQ(q, t.dir) })); });
@@ -5924,7 +6018,7 @@ function makeKernel(oc) {
             if (!vs.length || !vs.every(p => Math.abs(v3.dot(p, v.cut.n) - h0) < 1e-6)) continue;
             // each of its loops as a ring of points: its edges stepped along and joined end to end
             for (const wr of subShapes(fc, TA.TopAbs_WIRE)) {
-              const segs = subShapes(wr, TA.TopAbs_EDGE).map(e => { const c = T(new oc.BRepAdaptor_Curve(e)), t0 = c.FirstParameter(), t1 = c.LastParameter(), n = c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Line ? 1 : 24, pts = []; for (let k = 0; k <= n; k++) pts.push(P2(xyz(T(c.Value(t0 + (t1 - t0) * k / n))))); return pts; });
+              const segs = subShapes(wr, TA.TopAbs_EDGE).map(e => { return curveSteps(T(new oc.BRepAdaptor_Curve(e)), 24, fine).pts.map(P2); });
               if (!segs.length) continue;
               const ring = segs.shift().slice(), same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-5;
               for (let guard = 0; segs.length && guard < 10000; guard++) {
@@ -5942,6 +6036,9 @@ function makeKernel(oc) {
           hlr.Projector(T(new oc.HLRAlgo_Projector(T(new oc.gp_Ax2(pnt([0, 0, 0]), gdir(v.n), gdir(v.x))))));
           hlr.Update(); hlr.Hide();
           const hs = T(new oc.HLRBRep_HLRToShape(hlr));
+          // (box: the view's size as it is placed by on the sheet: by each curve in 32 steps, however finely it is drawn,
+          // so a drawing keeps its views where they were)
+          const bx = [Infinity, Infinity, -Infinity, -Infinity];
           const take = (comp, into) => {
             if (!comp || comp.IsNull()) return;
             try { oc.BRepLib.BuildCurves3d(comp); } catch (err) { /* as they are */ }
@@ -5949,14 +6046,15 @@ function makeKernel(oc) {
               try {
                 const c = T(new oc.BRepAdaptor_Curve(e)), t0 = c.FirstParameter(), t1 = c.LastParameter();
                 if (!(Math.abs(t1 - t0) > 1e-12) || !Number.isFinite(t0) || !Number.isFinite(t1)) continue;
-                const n = c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Line ? 1 : 32, run = [];
-                for (let i = 0; i <= n; i++) { const p = T(c.Value(t0 + (t1 - t0) * i / n)); run.push(+p.X().toFixed(6), +p.Y().toFixed(6)); }
+                const { pts, k } = curveSteps(c, 32, fine), run = [];
+                pts.forEach((p, i) => { const x = +p[0].toFixed(6), y = +p[1].toFixed(6); run.push(x, y); if (i % k === 0) { bx[0] = Math.min(bx[0], x); bx[1] = Math.min(bx[1], y); bx[2] = Math.max(bx[2], x); bx[3] = Math.max(bx[3], y); } });
                 into.push(run);
               } catch (err) { /* that edge left out */ }
             }
           };
           take(hs.VCompound(), res.vis); take(hs.OutLineVCompound(), res.vis);
           take(hs.HCompound(), res.hid); take(hs.OutLineHCompound(), res.hid);
+          if (bx[0] !== Infinity) res.box = bx;
           // round edges seen end on (each centre once, at its size): where the centre marks go
           for (const sh of shown) for (const e of subShapes(sh, TA.TopAbs_EDGE)) {
             try {
@@ -7315,18 +7413,19 @@ function checkpoint() {
 }
 /* a step whose undoing is not a document put back but something done again (a cancelled sketch opened as it was left) */
 function stepBack(fn) { app.history.push(fn); if (app.history.length > HISTORY_MAX) app.history.shift(); app.future.length = 0; emit('history'); }
-function stepTo(from, onto) {
+function stepTo(from, onto, verb) {
   if (!from.length) return false;
   if (typeof from[from.length - 1] === 'function') { const again = from.pop(); emit('history'); again(); return true; }
-  const text = fileText(), name = app.file.name, s = placeSplit(from.pop());
-  onto.push(placeStep(JSON.stringify(app.file)));
+  const text = fileText(), name = app.file.name, s = placeSplit(from.pop()), was = JSON.stringify(app.file), says = stepSays(verb, JSON.parse(was), JSON.parse(s.json), app.file.active);
+  onto.push(placeStep(was));
   setFile(JSON.parse(s.json), true);
   if (appHooks.cadBack) appHooks.cadBack(s.at, text, name);          // (what came back may be another document, with its own cloud link)
   afterHistory();
+  if (says) toast(says);                 // (nothing on the tab that is open shows it)
   return true;
 }
-function undo() { return stepTo(app.history, app.future); }
-function redo() { return stepTo(app.future, app.history); }
+function undo() { return stepTo(app.history, app.future, 'Undid'); }
+function redo() { return stepTo(app.future, app.history, 'Redid'); }
 function afterHistory() { app.sel = []; emit('tab'); if (app.picked && !app.doc.features.some(f => f.id === app.picked)) app.picked = null; emit('history'); emit('sel'); changed(); }
 /* the document changed: kept (autosave), told about, and regenerated soon */
 function changed(opts) {
@@ -10536,21 +10635,24 @@ function leafName(L) {
   const I = topOf(L.id);
   return (I ? instName(I) : '?') + ' › ' + own;
 }
-/* the Part Studio a part shown comes from, after its name, where the assembly has parts of more than one (each names its
-   first part Part 1); not where the part was given a name of its own here (I: its instance at the top) */
+/* the Part Studio a part shown comes from, after its name, where a part of another one here is called the same (each
+   names its first part Part 1); not where the part was given a name of its own here (I: its instance at the top) */
+const shownPart = L => partInfo(tabOf(L.studio), L.part).look.name;
 function studioOf(L, I) {
-  if (!L || !L.studio || L.name || (I && I.name) || new Set(leavesOf(app.asm).map(x => x.studio)).size < 2) return '';
-  const t = tabOf(L.studio);
-  return t ? ' (' + t.name + ')' : '';
+  const t = L && L.studio && tabOf(L.studio);
+  if (!t || L.name || (I && I.name)) return '';
+  const nm = shownPart(L);
+  return leavesOf(app.asm).some(x => x.studio !== L.studio && !x.name && tabOf(x.studio) && shownPart(x) === nm) ? ' (' + t.name + ')' : '';
 }
 /* a studio's part as last made: its look (name, colour, material, density) and its mesh (its volume) */
 function partInfo(t, part) { const s = t && STUDIO.get(t.id), i = s ? s.parts.findIndex(p => p.id === part) : -1; return { look: partLook(t, part, Math.max(0, i)), mesh: i >= 0 ? s.parts[i] : null }; }
 /* the bill of materials of an assembly's parts (or a drawing's): by Part Studio and part, as they first come */
 function bomOf(items) {
-  const many = new Set(items.map(it => it.doc.id)).size > 1;
+  // (the Part Studio's name goes after a part's where parts of two of them are called the same)
+  const from = new Map(); for (const it of items) { const nm = partInfo(it.doc, it.part).look.name; if (!from.has(nm)) from.set(nm, new Set()); from.get(nm).add(it.doc.id); }
   return bomRows(items.map(it => ({ doc: it.doc.id, part: it.part, it })), x => {
     const { look: L, mesh: M } = partInfo(x.it.doc, x.part);
-    return { name: L.name + (many ? ' (' + x.it.doc.name + ')' : ''), material: L.material, mass: M && L.density ? M.volume / 1000 * L.density : null };
+    return { name: L.name + (from.get(L.name).size > 1 ? ' (' + x.it.doc.name + ')' : ''), material: L.material, mass: M && L.density ? M.volume / 1000 * L.density : null };
   });
 }
 /* a studio's part's mesh, as last made (a drawing's corners and round edges are found on it) */
@@ -10594,15 +10696,18 @@ async function asmRegen() {
     if (bd > 1e-9 || Math.hypot(k.z[0] - c.z[0], k.z[1] - c.z[1], k.z[2] - c.z[2]) > 1e-9) { Object.assign(c, { o: k.o, z: k.z, x: k.x }); moved = true; }
   }
   if (moved) solveMates(A);
+  mateLook();
   showAsm();
   app.busy = false; app.error = null; app.regenCount++;
   emit('busy');
   regenTold(app.result);
   return app.result;
 }
-/* the instances as the view's parts (only the ones that moved are made again) */
+/* the instances as the view's parts (only the ones that moved are made again); with a mate being made, where it would
+   put them (AS.mate.look: the document's stay where they are until it is made) */
+const asmShown = () => (AS.mate && AS.mate.look && app.asm ? { instances: AS.mate.look } : app.asm);
 function showAsm() {
-  const A = app.asm, parts = [], live = new Set();
+  const A = asmShown(), parts = [], live = new Set();
   for (const L of leavesOf(A)) {
     const t = tabOf(L.studio), s = STUDIO.get(L.studio), i = s ? s.parts.findIndex(p => p.id === L.part) : -1;
     if (i < 0) continue;
@@ -10839,7 +10944,7 @@ function mateOpen(t) {
   app.sel = []; emit('sel');
   matePanel();
 }
-function mateClose() { AS.mate = null; const p = document.getElementById('matePanel'); if (p) p.remove(); }
+function mateClose() { const looked = AS.mate && AS.mate.look; AS.mate = null; if (looked && app.asm) showAsm(); else emit('view'); const p = document.getElementById('matePanel'); if (p) p.remove(); }
 /* a face clicked while a mate is being made: the connector on it, into the field that is waiting */
 function matePick(p) {
   const M0 = AS.mate, A = app.asm;
@@ -10853,19 +10958,28 @@ function matePick(p) {
   M0[M0.field] = Object.assign({ inst: I.id, pick: p }, c);
   M0.field = M0.field === 'a' && !M0.b ? 'b' : M0.field === 'b' && !M0.a ? 'a' : M0.field;
   app.sel = [M0.a, M0.b].filter(Boolean).map(x => x.pick).filter(Boolean); emit('sel');
-  matePanel();
+  mateSeen();
   return true;
 }
 function mateApply() {
   const M0 = AS.mate, A = app.asm;
   if (!M0 || !A || !M0.a || !M0.b) { toast('Click a face, an edge or a corner on each of two parts first'); return false; }
+  const r = mateTry();
+  if (r.error) { toast(r.error, true); return false; }
+  checkpoint();
+  A.mates = r.mates; A.instances = r.instances;
+  mateClose(); app.sel = []; emit('sel');
+  changed();
+  return true;
+}
+/* the mate in the panel tried on a copy of the assembly: { mates, instances } as they would be, or { error } */
+function mateTry() {
+  const M0 = AS.mate, A = JSON.parse(JSON.stringify(app.asm));
   // the offset, and the limits (a length, or for a revolute an angle); an empty limit is no limit
   const val = {}, ang = M0.t === 'revolute';
-  try { for (const k of ['off', 'lo', 'hi']) if (String(M0[k] || '').trim()) val[k] = evalExpr(M0[k], {}, k === 'off' ? 'len' : ang ? 'ang' : 'len'); } catch (err) { toast('That value: ' + err.message, true); return false; }
-  if (val.lo !== undefined && val.hi !== undefined && val.lo > val.hi) { toast('The lower limit is above the upper one', true); return false; }
-  checkpoint();
+  try { for (const k of ['off', 'lo', 'hi']) if (String(M0[k] || '').trim()) val[k] = evalExpr(M0[k], {}, k === 'off' ? 'len' : ang ? 'ang' : 'len'); } catch (err) { return { error: 'That value: ' + err.message }; }
+  if (val.lo !== undefined && val.hi !== undefined && val.lo > val.hi) return { error: 'The lower limit is above the upper one' };
   const strip = c => { const { pick, ...rest } = c; void pick; return rest; };
-  const before = JSON.stringify(A.instances), was = JSON.stringify(A.mates);
   const old = M0.edit ? A.mates.find(x => x.id === M0.edit) : null;
   const m = { id: old ? old.id : sketchId('m'), t: M0.t, name: old && old.t === M0.t ? old.name : MATE_NAMES[M0.t] + ' ' + (A.mates.filter(x => x.t === M0.t).length + 1), a: strip(M0.a), b: strip(M0.b) };
   if (M0.flip) m.flip = true;
@@ -10876,10 +10990,29 @@ function mateApply() {
   // (the first face's part goes to the second's, unless it is the one that is fixed)
   const Ib = A.instances.find(I => I.id === m.b.inst);
   const r = solveMates(A, Ib.fixed ? [] : [{ inst: m.b.inst, p: Ib.p, w: 0.2 }]);
-  if (!r.ok) { A.mates = JSON.parse(was); A.instances = JSON.parse(before); app.history.pop(); toast('That mate cannot hold with the others: nothing was changed', true); showAsm(); return false; }
-  mateClose(); app.sel = []; emit('sel');
-  changed();
-  return true;
+  return r.ok ? { mates: A.mates, instances: A.instances } : { error: 'That mate cannot hold with the others: nothing was changed' };
+}
+/* where the mate in the panel would put the parts, worked out for the view to show before Mate is pressed (with both
+   its ends chosen); what is wrong with it otherwise */
+function mateLook() {
+  const M0 = AS.mate; if (!M0) return;
+  M0.look = null; M0.wrong = '';
+  if (!M0.a || !M0.b) return;
+  const r = mateTry();
+  if (r.error) M0.wrong = r.error; else M0.look = r.instances;
+}
+/* the panel and the view after something in the mate has changed (typing: only its words, not the box typed in) */
+function mateSeen(typing) {
+  mateLook();
+  if (typing) mateSays(); else matePanel();
+  showAsm();
+}
+const MATE_FREE = { fastened: 'Leaves nothing free.', revolute: 'Leaves the part turning about the axis.', slider: 'Leaves the part sliding along the axis, both ways.', cylindrical: 'Leaves the part turning about the axis and sliding along it, both ways.', planar: 'Leaves the part sliding on the face and turning on it.' };
+function mateSays() {
+  const M0 = AS.mate, el = document.getElementById('mateSays'); if (!el) return;
+  const both = M0.a && M0.b, slides = M0.t === 'slider' || M0.t === 'cylindrical';
+  el.classList.toggle('bad', !!M0.wrong);
+  el.textContent = M0.wrong || MATE_FREE[M0.t] + (slides && (M0.a || M0.b) ? ' The arrows in the view show which way; distances are from the second one chosen, + towards the arrow marked +.' : '') + (both ? ' Shown as it will be: ' + (M0.edit ? 'Change' : 'Mate') + ' keeps it.' : '');
 }
 /* a mate opened again from its row: its kind, its two connectors, its offset and limits, to change */
 function mateEdit(id) {
@@ -10888,27 +11021,27 @@ function mateEdit(id) {
   const s2 = v => (v === undefined ? '' : String(+(+v).toFixed(6)));
   AS.mate = { edit: id, t: m.t, a: Object.assign({}, m.a), b: Object.assign({}, m.b), flip: !!m.flip, field: null, off: s2(m.off) || '0', lo: s2(m.lo), hi: s2(m.hi) };
   app.sel = []; emit('sel');
-  matePanel();
+  mateSeen();
 }
 function matePanel() {
   const M0 = AS.mate, old = document.getElementById('matePanel');
   if (!M0) { if (old) old.remove(); return; }
   const nameOf = c => (c ? instName(app.asm.instances.find(I => I.id === c.inst)) + (c.on === 'vertex' ? ': a corner' : c.on === 'edge' ? (c.round ? ': a round edge’s centre' : ': an edge’s middle') : c.round ? ': a round face’s axis' : ': a flat face’s middle') : null);
-  const num = (key, label) => h('div', { class: 'cad-frow' }, h('label', { for: 'mate-' + key }, label), h('input', { type: 'text', id: 'mate-' + key, value: M0[key], spellcheck: 'false', oninput: e => { M0[key] = e.target.value; }, onkeydown: e => { e.stopPropagation(); if (e.key === 'Enter') mateApply(); } }));
+  const num = (key, label) => h('div', { class: 'cad-frow' }, h('label', { for: 'mate-' + key }, label), h('input', { type: 'text', id: 'mate-' + key, value: M0[key], spellcheck: 'false', oninput: e => { M0[key] = e.target.value; mateSeen(true); }, onkeydown: e => { e.stopPropagation(); if (e.key === 'Enter') mateApply(); } }));
   const extra = M0.t === 'fastened' || M0.t === 'revolute' || M0.t === 'planar' ? [num('off', 'Offset (a gap between them)')] : [];
   if (M0.t === 'slider' || M0.t === 'cylindrical') extra.push(num('lo', 'Least along the axis (empty: no limit)'), num('hi', 'Most along the axis'));
   if (M0.t === 'revolute') extra.push(num('lo', 'Least turn, degrees (empty: no limit)'), num('hi', 'Most turn, degrees'));
   const box = (key, label) => h('div', { class: 'cad-frow sel' }, h('label', null, label), h('div', { class: 'cad-selwrap' },
     h('div', { class: 'cad-selbox' + (M0.field === key ? ' on' : '') + (M0[key] ? '' : ' empty'), role: 'button', tabindex: '0', 'data-mate': key, onclick: () => { M0.field = key; matePanel(); } }, nameOf(M0[key]) || (M0.field === key ? 'Click a face, an edge or a corner in the view' : 'Nothing chosen')),
-    M0[key] ? h('button', { type: 'button', class: 'cad-selclear', title: 'Clear', 'aria-label': 'Clear ' + label, onclick: () => { M0[key] = null; M0.field = key; app.sel = [M0.a, M0.b].filter(Boolean).map(x => x.pick).filter(Boolean); emit('sel'); matePanel(); } }, '×') : null));
-  const kinds = h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': 'Kind of mate' }, ...MATE_KINDS.map(k => h('button', { type: 'button', role: 'radio', 'aria-checked': String(M0.t === k), class: M0.t === k ? 'on' : '', 'data-matekind': k, onclick: () => { M0.t = k; matePanel(); } }, MATE_NAMES[k])));
-  const FREE = { fastened: 'Leaves nothing free.', revolute: 'Leaves the part turning about the axis.', slider: 'Leaves the part sliding along the axis.', cylindrical: 'Leaves the part turning about the axis and sliding along it.', planar: 'Leaves the part sliding on the face and turning on it.' };
+    M0[key] ? h('button', { type: 'button', class: 'cad-selclear', title: 'Clear', 'aria-label': 'Clear ' + label, onclick: () => { M0[key] = null; M0.field = key; app.sel = [M0.a, M0.b].filter(Boolean).map(x => x.pick).filter(Boolean); emit('sel'); mateSeen(); } }, '×') : null));
+  const kinds = h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': 'Kind of mate' }, ...MATE_KINDS.map(k => h('button', { type: 'button', role: 'radio', 'aria-checked': String(M0.t === k), class: M0.t === k ? 'on' : '', 'data-matekind': k, onclick: () => { M0.t = k; mateSeen(); } }, MATE_NAMES[k])));
   const panel = h('div', { class: 'cad-dialog', id: 'matePanel', role: 'group', 'aria-label': 'Mate' },
     h('div', { class: 'cad-fhead' }, h('span', { class: 'cad-fkind', 'data-icon': 'mate' }, 'Mate')),
-    h('div', { class: 'cad-fbody' }, kinds, h('p', { class: 'cad-fstatus' }, FREE[M0.t]), box('a', 'This part’s face, edge or corner'), box('b', 'goes to this one'), ...extra,
-      h('label', { class: 'cad-check' }, h('input', Object.assign({ type: 'checkbox', id: 'mateFlip', onchange: e => { M0.flip = e.target.checked; } }, M0.flip ? { checked: '' } : {})), ' Flip (the other way round)')),
+    h('div', { class: 'cad-fbody' }, kinds, h('p', { class: 'cad-fstatus', id: 'mateSays', role: 'status' }), box('a', 'This part’s face, edge or corner'), box('b', 'goes to this one'), ...extra,
+      h('label', { class: 'cad-check' }, h('input', Object.assign({ type: 'checkbox', id: 'mateFlip', onchange: e => { M0.flip = e.target.checked; mateSeen(); } }, M0.flip ? { checked: '' } : {})), ' Flip (the other way round)')),
     h('div', { class: 'cad-factions' }, M0.edit ? h('button', { type: 'button', class: 'rt-btn quiet', id: 'mateDelete', title: 'Delete this mate', onclick: () => deleteMate(M0.edit) }, 'Delete') : null, h('button', { type: 'button', class: 'rt-btn', id: 'mateCancel', onclick: () => { mateClose(); app.sel = []; emit('sel'); } }, 'Cancel'), h('button', Object.assign({ type: 'button', class: 'rt-btn primary', id: 'mateOk', onclick: mateApply }, M0.a && M0.b ? {} : { disabled: '' }), M0.edit ? '✓ Change' : '✓ Mate')));
   if (old) old.replaceWith(panel); else document.getElementById('stage').append(panel);
+  mateSays();
   emit('icons', panel);
 }
 function deleteMate(id) {
@@ -10929,6 +11062,23 @@ function toggleMate(id, key) {
   if (!solveMates(A).ok) { if (m[key]) delete m[key]; else m[key] = true; A.instances = JSON.parse(before); app.history.pop(); toast('That cannot hold with the other mates: nothing was changed', true); showAsm(); return; }
   changed();
 }
+/* ---------- a part's menu: from its row, its row in the bill of materials, or the part itself in the view ---------- */
+const chooseLeaves = Ls => { app.sel = Ls.map(L => ({ part: L.id, kind: 'part' })); emit('sel'); };
+function renameInst(I) { if (!editGate()) return; const v = prompt('Name of this part in the assembly', instName(I)); if (v !== null && v.trim()) { checkpoint(); I.name = v.trim().slice(0, 80); changed(); } }
+const instSet = (Is, key, on2) => { if (!editGate()) return; checkpoint(); for (const I of Is) if (on2) I[key] = true; else delete I[key]; changed(); };
+function instMenu(I, xy) {
+  chooseLeaves(leavesOf(app.asm).filter(L => L.top === I.id));
+  openTabMenu(null, [['Rename…', () => renameInst(I)], [I.fixed ? 'Let it move' : 'Fix it where it is', () => instSet([I], 'fixed', !I.fixed)], [I.hidden ? 'Show' : 'Hide', () => instSet([I], 'hidden', !I.hidden)], ['Delete', () => deleteInstance(I.id)]], xy);
+}
+/* (a part of a sub-assembly: the sub-assembly's, which moves as one) */
+function instMenuAt(p, xy) { const I = p && topOf(p.part); if (I) instMenu(I, xy); }
+/* a row of the bill stands for every copy of its part, those inside sub-assemblies too */
+function bomMenu(key, xy) {
+  const Ls = leavesOf(app.asm).filter(L => L.studio + '|' + L.part === key), Is = Ls.filter(L => !L.sub).map(L => topOf(L.id)), all = Is.length === Ls.length;
+  if (all && Is.length === 1) { instMenu(Is[0], xy); return; }
+  const shut = Is.every(I => I.hidden);
+  openTabMenu(null, [['Select all ' + Ls.length, () => chooseLeaves(Ls)], ...(all ? [[(shut ? 'Show all ' : 'Hide all ') + Ls.length, () => instSet(Is, 'hidden', !shut)]] : [])], xy);
+}
 /* ---------- the assembly's side panel: its instances and its mates ---------- */
 function selInst() { const A = app.asm, ids = new Set(app.sel.map(s => s.part).filter(Boolean).map(id => String(id).split('/')[0])); return A ? A.instances.filter(I => ids.has(I.id)) : []; }
 /* the box round an instance where it is now (a sub-assembly's round all its parts) */
@@ -10945,13 +11095,15 @@ function renderAsm() {
   const A = app.asm, box = document.getElementById('asmSide');
   if (!A || !box) return;
   const picked = new Set(selInst().map(I => I.id));
-  const ib = (icon, title, fn, on2) => { const b = h('button', { type: 'button', class: 'cad-eye' + (on2 ? ' off' : ''), title, 'aria-label': title, 'data-icon': icon, onclick: e => { e.stopPropagation(); fn(); } }); return b; };
-  const inst = A.instances.map(I => h('li', { class: 'cad-irow' + (picked.has(I.id) ? ' picked' : '') + (I.hidden ? ' hid' : ''), 'data-inst': I.id, title: 'Click to select; double-click to rename',
-    onclick: e => { if (e.target.closest('button')) return; app.sel = leavesOf(A).filter(L => L.top === I.id).map(L => ({ part: L.id, kind: 'part' })); emit('sel'); },
-    ondblclick: () => { if (!editGate()) return; const v = prompt('Name of this part in the assembly', instName(I)); if (v !== null && v.trim()) { checkpoint(); I.name = v.trim().slice(0, 80); changed(); } } },
+  // (off: a part or a mate that is hidden or suppressed; lit: a flip or a pin that is on)
+  const ib = (icon, title, fn, on2) => { const b = h('button', { type: 'button', class: 'cad-eye' + (on2 ? icon === 'flip' || icon === 'pin' ? ' lit' : ' off' : ''), 'aria-pressed': icon === 'flip' ? String(!!on2) : null, title, 'aria-label': title, 'data-icon': icon, onclick: e => { e.stopPropagation(); fn(); } }); return b; };
+  const inst = A.instances.map(I => h('li', { class: 'cad-irow' + (picked.has(I.id) ? ' picked' : '') + (I.hidden ? ' hid' : ''), 'data-inst': I.id, title: 'Click to select; double-click to rename; right-click for more',
+    onclick: e => { if (e.target.closest('button')) return; chooseLeaves(leavesOf(A).filter(L => L.top === I.id)); },
+    oncontextmenu: e => { e.preventDefault(); instMenu(I, [e.clientX, e.clientY]); },
+    ondblclick: () => renameInst(I) },
     h('span', { class: 'ic2', 'data-icon': I.asm ? 'assembly' : 'cube' }), h('span', { class: 'nm' }, instName(I) + studioOf(I, I) + (I.asm ? ' (' + leavesOf({ instances: [I] }).length + ' parts)' : '') + (I.fixed ? ' (fixed)' : '')),
-    ib('pin', I.fixed ? 'Let this part move' : 'Fix this part where it is', () => { if (!editGate()) return; checkpoint(); if (I.fixed) delete I.fixed; else I.fixed = true; changed(); }, !I.fixed),
-    ib(I.hidden ? 'eyeoff' : 'eye', I.hidden ? 'Show' : 'Hide', () => { if (!editGate()) return; checkpoint(); if (I.hidden) delete I.hidden; else I.hidden = true; changed(); }, I.hidden),
+    ib('pin', I.fixed ? 'Let this part move' : 'Fix this part where it is', () => instSet([I], 'fixed', !I.fixed), I.fixed),
+    ib(I.hidden ? 'eyeoff' : 'eye', I.hidden ? 'Show' : 'Hide', () => instSet([I], 'hidden', !I.hidden), I.hidden),
     ib('trash', 'Take this part out of the assembly', () => deleteInstance(I.id))));
   const mateMenu = (m, xy) => openTabMenu(null, [['Edit…', () => mateEdit(m.id)], ['Flip', () => toggleMate(m.id, 'flip')], [m.suppressed ? 'Unsuppress' : 'Suppress', () => toggleMate(m.id, 'suppressed')], ['Delete', () => deleteMate(m.id)]], xy);
   const stands = m => { const IA = A.instances.find(x => x.id === m.a.inst), IB = A.instances.find(x => x.id === m.b.inst), t = IA && IB && !m.suppressed ? mateStands(m, IA, IB) : ''; return t ? [h('span', { class: 'cad-stands' }, t)] : []; };
@@ -10961,7 +11113,7 @@ function renderAsm() {
     oncontextmenu: e => { e.preventDefault(); AS.mateSel = m.id; renderAsm(); mateMenu(m, [e.clientX, e.clientY]); },
     ondblclick: e => { if (!e.target.closest('button')) mateEdit(m.id); } },
     h('span', { class: 'ic2', 'data-icon': 'mate' }), h('span', { class: 'nm' }, m.name + ' · ' + an + ' → ' + bn, ...stands(m)),
-    ib('flip', 'Flip: the other way round', () => toggleMate(m.id, 'flip'), !m.flip),
+    ib('flip', m.flip ? 'Flipped: turn it back' : 'Flip: the other way round', () => toggleMate(m.id, 'flip'), m.flip),
     ib(m.suppressed ? 'eyeoff' : 'eye', m.suppressed ? 'Unsuppress' : 'Suppress', () => toggleMate(m.id, 'suppressed'), m.suppressed),
     ib('trash', 'Delete this mate', () => deleteMate(m.id))); });
   // the selected part's place and turn
@@ -10976,7 +11128,7 @@ function renderAsm() {
       if (!poseInstance(one.id, p, q) && app.asm.mates.length) toast('The mates hold this part: it went as far as they let it');
     };
     const num = (k, label) => h('div', { class: 'cad-frow' }, h('label', { for: 'asm-' + k }, label), h('input', { type: 'text', id: 'asm-' + k, value: fmtNum(vals[k], 4), spellcheck: 'false', onkeydown: ev => { ev.stopPropagation(); if (ev.key === 'Enter') set(); }, onchange: set }));
-    rows.push(h('h2', { class: 'cad-shead' }, 'Place of ' + instName(one) + studioOf(one, one)), h('div', { class: 'cad-pose' + (one.fixed ? ' fixed' : '') }, num('x', 'X'), num('y', 'Y'), num('z', 'Z'), num('rx', 'Turn about X'), num('ry', 'Turn about Y'), num('rz', 'Turn about Z')));
+    rows.push(h('h2', { class: 'cad-shead' }, 'Place of ' + instName(one) + studioOf(one, one)), h('p', { class: 'cad-empty' }, 'Where the origin of its own ' + (one.asm ? 'Assembly' : 'Part Studio') + ' stands in this assembly, in millimetres, and its turns about that point, in degrees.'), h('div', { class: 'cad-pose' + (one.fixed ? ' fixed' : '') }, num('x', 'X'), num('y', 'Y'), num('z', 'Z'), num('rx', 'Turn about X'), num('ry', 'Turn about Y'), num('rz', 'Turn about Z')));
   }
   box.replaceChildren(h('h2', { class: 'cad-shead' }, 'Parts in this assembly (' + A.instances.length + ')'),
     A.instances.length ? h('ul', { class: 'cad-plist', id: 'instList' }, ...inst) : h('p', { class: 'cad-empty' }, 'Nothing yet. Click Insert and pick parts from the Part Studios.'),
@@ -10984,7 +11136,7 @@ function renderAsm() {
     h('h2', { class: 'cad-shead' }, 'Mates (' + A.mates.length + ')'),
     A.mates.length ? h('ul', { class: 'cad-plist', id: 'mateList' }, ...mates) : h('p', { class: 'cad-empty' }, 'A mate joins a face of one part to a face of another: Fastened leaves nothing free, Revolute a turn, Slider a slide.'),
     ...rows,
-    ...(AS.clash ? [h('h2', { class: 'cad-shead' }, 'Parts that run into each other (' + AS.clash.length + ')'), AS.clash.length ? h('ul', { class: 'cad-plist', id: 'clashList' }, ...AS.clash.map(c => { const a = leafById(c.a), b = leafById(c.b); return h('li', { class: 'cad-irow', onclick: () => { app.sel = [{ part: c.a, kind: 'part' }, { part: c.b, kind: 'part' }]; emit('sel'); } }, h('span', { class: 'nm' }, (a ? leafName(a) + studioOf(a, topOf(a.id)) : '?') + ' and ' + (b ? leafName(b) + studioOf(b, topOf(b.id)) : '?') + ': ' + fmtNum(c.volume, 3) + ' mm³ shared')); })) : h('p', { class: 'cad-empty' }, 'None: no two parts share any volume.')] : []));
+    ...(AS.clash ? [h('h2', { class: 'cad-shead' }, 'Parts that run into each other (' + AS.clash.length + ')'), AS.clash.length ? h('ul', { class: 'cad-plist', id: 'clashList' }, ...AS.clash.map(c => { const a = leafById(c.a), b = leafById(c.b), says = (a ? leafName(a) + studioOf(a, topOf(a.id)) : '?') + ' and ' + (b ? leafName(b) + studioOf(b, topOf(b.id)) : '?') + ': ' + fmtNum(c.volume, 3) + ' mm³ shared'; return h('li', { class: 'cad-irow', title: says, onclick: () => { app.sel = [{ part: c.a, kind: 'part' }, { part: c.b, kind: 'part' }]; emit('sel'); } }, h('span', { class: 'nm' }, says)); })) : h('p', { class: 'cad-empty' }, 'None: no two parts share any volume.')] : []));
   emit('icons', box);
 }
 /* the bill of materials in the side panel: every part through the sub-assemblies, by Part Studio and part, with
@@ -10995,8 +11147,8 @@ function bomSection() {
   const total = rows.reduce((t, r) => t + (Number.isFinite(r.mass) ? r.mass * r.qty : 0), 0), some = rows.some(r => Number.isFinite(r.mass));
   const fmtG = g => (g >= 1000 ? fmtNum(g / 1000, 3) + ' kg' : fmtNum(g, 3) + ' g');
   return [h('h2', { class: 'cad-shead' }, 'Bill of materials (' + rows.reduce((t, r) => t + r.qty, 0) + ' parts)'),
-    h('table', { class: 'cad-bom', id: 'bomTable' }, h('thead', null, h('tr', null, ...['Item', 'Name', 'Qty', 'Material', 'Mass'].map(t => h('th', null, t)))),
-      h('tbody', null, ...rows.map(r => h('tr', { 'data-item': String(r.item) }, h('td', null, String(r.item)), h('td', null, r.name), h('td', null, String(r.qty)), h('td', null, r.material || '—'), h('td', null, Number.isFinite(r.mass) ? fmtG(r.mass * r.qty) : '—'))))),
+    h('table', { class: 'cad-bom', id: 'bomTable' }, h('thead', null, h('tr', null, ...['Item', 'Name', 'Qty', 'Material', 'Total mass'].map(t => h('th', null, t)))),
+      h('tbody', null, ...rows.map(r => h('tr', { 'data-item': String(r.item), title: Number.isFinite(r.mass) && r.qty > 1 ? fmtG(r.mass) + ' each. Right-click for more' : 'Right-click for more', oncontextmenu: e => { e.preventDefault(); bomMenu(r.key, [e.clientX, e.clientY]); } }, h('td', null, String(r.item)), h('td', null, r.name), h('td', null, String(r.qty)), h('td', null, r.material || '—'), h('td', null, Number.isFinite(r.mass) ? fmtG(r.mass * r.qty) : '—'))))),
     h('p', { class: 'rt-subsmall' }, (some ? 'All told ' + fmtG(total) + '. ' : 'Set a part’s material in its Part Studio for its mass. ') + 'A drawing of ' + A.name + ' can show this list, and balloons with its item numbers.'),
     h('div', { class: 'rt-actions' }, h('button', { type: 'button', class: 'rt-btn', id: 'bomExport', 'data-need': 'account', 'data-what': 'export a bill of materials', onclick: () => { if (appHooks.cadExportBom) appHooks.cadExportBom(); } }, 'Export CSV'))];
 }
@@ -11038,6 +11190,26 @@ function drawTriad(c) {
     else { c.beginPath(); c.arc(t[0], t[1], 5, 0, 2 * Math.PI); c.fill(); }
   });
   c.beginPath(); c.arc(T0.o2[0], T0.o2[1], 3, 0, 2 * Math.PI); c.fillStyle = '#fff'; c.fill();
+  c.restore();
+}
+/* the line a mate being made slides or turns along (a slider, a cylindrical, a revolute), through the second face
+   chosen or, until there is one, the first: on the screen, its middle and its two ends, + the way its distances grow */
+function mateAxis() {
+  const M0 = AS.mate, A = asmShown(), c = M0 && (M0.b || M0.a), I = c && A && A.instances.find(x => x.id === c.inst);
+  if (!I || !['slider', 'cylindrical', 'revolute'].includes(M0.t)) return null;
+  const o = placed(I, c.o), z = turned3(I, c.z), L = 90 * 2 * V.hh / V.h, end = s => project(o.map((v, i) => v + z[i] * L * s));
+  return { o: project(o), plus: end(1), minus: end(-1), slides: M0.t !== 'revolute' };
+}
+function drawMateAxis(c) {
+  const X = mateAxis(); if (!X) return;
+  c.save(); c.lineCap = 'round'; c.strokeStyle = c.fillStyle = '#e0892e'; c.lineWidth = 2.5; c.setLineDash(X.slides ? [] : [9, 4, 2, 4]);
+  c.beginPath(); c.moveTo(X.minus[0], X.minus[1]); c.lineTo(X.plus[0], X.plus[1]); c.stroke(); c.setLineDash([]);
+  if (X.slides) for (const t of [X.plus, X.minus]) {
+    const dx = t[0] - X.o[0], dy = t[1] - X.o[1], n = Math.hypot(dx, dy);
+    if (n < 6) { c.beginPath(); c.arc(t[0], t[1], 6, 0, 2 * Math.PI); c.stroke(); continue; }        // (straight at the eye)
+    const ux = dx / n, uy = dy / n; c.beginPath(); c.moveTo(t[0] + ux * 11, t[1] + uy * 11); c.lineTo(t[0] - uy * 6, t[1] + ux * 6); c.lineTo(t[0] + uy * 6, t[1] - ux * 6); c.closePath(); c.fill();
+    if (t === X.plus) { c.font = '700 15px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('+', t[0] + ux * 21, t[1] + uy * 21); }
+  }
   c.restore();
 }
 /* which of the handle's arrows or arcs is under the pointer */
@@ -11093,7 +11265,9 @@ function asmDragEnd() { const d = AS.drag; AS.drag = null; if (d && d.moved) { c
 const triadPoints = () => { const T0 = triad(); return T0 ? { o: T0.o2, tips: T0.tips, arcs: T0.arcs.map(a => a[5]) } : null; };
 function wireAssembly() {
   appHooks.cadAsmRegen = asmRegen;
-  appHooks.cadOverlay = c => { if (app.asm) drawTriad(c); else editOverlay(c); };
+  appHooks.cadOverlay = c => { if (app.asm) { drawTriad(c); drawMateAxis(c); } else editOverlay(c); };
+  // (Undo while a mate is being made may take one of its parts away: the mate goes with it)
+  on('tab', () => { const M0 = AS.mate; if (M0 && (!app.asm || [M0.a, M0.b].some(c => c && !app.asm.instances.some(I => I.id === c.inst)))) mateClose(); });
   on('tab', renderTabs); on('doc', renderTabs); on('history', renderTabs); on('sketch', renderTabs);
   on('sel', () => { if (app.asm) renderAsm(); });
   document.addEventListener('pointerdown', e => { if (tabMenu && !tabMenu.contains(e.target) && !e.target.closest('#tabAdd')) closeTabMenu(); }, true);
@@ -11115,10 +11289,11 @@ function wireAssembly() {
    Tools: Dimension (two corners and a place; a circle for its diameter, an arc for its radius, a tapped hole for
    its thread), Angle (two straight lines and a place), Section (a line across a view), Detail (a circle on a view),
    Note (text, with a leader to a corner or a round edge if the first click is on one), Balloon (a part's item in
-   the bill of materials, on a leader to it). A drawing has sheets (core/drawing.js: the one open is read and
+   the bill of materials, on a leader to it). A click holds only to what is drawn (drwShown), and says so when what is
+   under it cannot be held to. A drawing has sheets (core/drawing.js: the one open is read and
    written through the drawing); a dimension can carry a tolerance. The PDF has a page for each sheet.
    ========================================================================== */
-const DR = { tool: 'select', data: null, key: '', located: {}, snaps: [], threads: [], pick: null, pick2: null, lines: [], hover: null, sel: null, cam: null, drag: null, mouse: null, drawn: null, detailC: null, bom: [], balloonNo: {}, noteTip: null };
+const DR = { tool: 'select', data: null, key: '', located: {}, snaps: [], shown: new Map(), threads: [], pick: null, pick2: null, lines: [], hover: null, sel: null, cam: null, camOf: '', later: false, down: false, drag: null, mouse: null, drawn: null, detailC: null, bom: [], balloonNo: {}, noteTip: null };
 const drwTab = id => app.file.tabs.find(t => t.id === id);
 /* what the drawing is of, as the kernel is asked: each part with its place */
 async function drwItems(D) {
@@ -11167,7 +11342,7 @@ async function drwRegen() {
     }
     DR.items = items;
     // the corners and round edges of every part, and its threads, where the drawing has them
-    DR.snaps = []; DR.threads = [];
+    DR.snaps = []; DR.threads = []; DR.shown.clear();
     for (const it of items) {
       const M = studioMesh(it.doc.id, it.part);
       if (!M) continue;
@@ -11178,7 +11353,8 @@ async function drwRegen() {
         if (!c || !c.round) continue;
         const k0 = M.edgeGroups[2 * j] * 6, k1 = (M.edgeGroups[2 * j] + M.edgeGroups[2 * j + 1] - 1) * 6 + 3, r = Math.hypot(M.seg[k0] - c.o[0], M.seg[k0 + 1] - c.o[1], M.seg[k0 + 2] - c.o[2]);
         const full = Math.hypot(M.seg[k0] - M.seg[k1], M.seg[k0 + 1] - M.seg[k1 + 1], M.seg[k0 + 2] - M.seg[k1 + 2]) < 1e-6;
-        DR.snaps.push({ kind: 'edge', item: it, index: j, w: placed(it, c.o), n: turned3(it, c.z), r, full });
+        const pts = []; for (let k = k0; k <= k1; k += 6) pts.push(placed(it, [M.seg[k], M.seg[k + 1], M.seg[k + 2]])); pts.push(placed(it, [M.seg[k1], M.seg[k1 + 1], M.seg[k1 + 2]]));
+        DR.snaps.push({ kind: 'edge', item: it, index: j, w: placed(it, c.o), n: turned3(it, c.z), r, full, pts });
       }
       for (const t of M.threads || []) DR.threads.push(Object.assign({}, t, { from: placed(it, t.from), dir: turned3(it, t.dir) }));
     }
@@ -11216,10 +11392,12 @@ async function sheetMarks(D, items) {
   return { located, bom, balloonNo };
 }
 /* ---------- the sheet on the screen ---------- */
+/* the sheet the page is on, and its size: what the zoom belongs to */
+const drwPaper = () => { const D = app.drw; return D ? D.id + '|' + D.sheets[D.at].id + '|' + D.sheet : ''; };
 function fitSheet() {
   const D = app.drw; if (!D) return;
   const [W, H] = SHEETS[D.sheet], z = Math.min((V.w - 40) / W, (V.h - 70) / H);
-  DR.cam = { z: Math.max(0.2, z), x: (V.w - W * z) / 2, y: (V.h - 30 - H * z) / 2 + 4 };
+  DR.cam = { z: Math.max(0.2, z), x: (V.w - W * z) / 2, y: (V.h - 30 - H * z) / 2 + 4 }; DR.camOf = drwPaper();
 }
 const drwScr = p => [DR.cam.x + p[0] * DR.cam.z, DR.cam.y + p[1] * DR.cam.z];
 const drwMm = (sx, sy) => [(sx - DR.cam.x) / DR.cam.z, (sy - DR.cam.y) / DR.cam.z];
@@ -11246,7 +11424,7 @@ function drawDrw(c) {
   DR.drawn = drawSheet(pen, D, DR.data, drwOpts(D));
   c.setLineDash([]);
   const L = DR.drawn.layout;
-  const mark = (s, col) => { const v = L.views.find(x => x.id === s.view); if (!v) return; const p = drwScr(L.toSheet(v, framePoint(v.F, s.w))); c.beginPath(); if (s.kind === 'edge') c.arc(p[0], p[1], Math.max(3, s.r * v.s * z), 0, 2 * Math.PI); else c.rect(p[0] - 4, p[1] - 4, 8, 8); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); };
+  const mark = (s, col) => { const v = L.views.find(x => x.id === s.view); if (!v) return; const p = drwScr(L.toSheet(v, framePoint(v.F, s.w))); c.beginPath(); if (s.kind === 'edge') for (const g of s.steps) { const a = drwScr(L.toSheet(v, [g[0], g[1]])), b = drwScr(L.toSheet(v, [g[2], g[3]])); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } else c.rect(p[0] - 4, p[1] - 4, 8, 8); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); };
   const seg = (l, col) => { c.beginPath(); c.moveTo(X(l[0]), Y(l[1])); c.lineTo(X(l[2]), Y(l[3])); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); };
   if (DR.tool === 'balloon' || DR.tool === 'note') { if (DR.hover) mark(DR.hover, blue); if (DR.noteTip) mark(DR.noteTip, hot); }
   if (DR.tool === 'dim') { if (DR.hover) mark(DR.hover, blue); if (DR.pick) mark(DR.pick, hot); if (DR.pick2) mark(DR.pick2, hot); }
@@ -11264,27 +11442,67 @@ function drawDrw(c) {
     c.setLineDash([]);
   }
   c.restore();
+  drwHintShown();
 }
-/* the corner or round edge of a view nearest a screen point (in a section, only what is left after the cut; in a
-   detail, only what is inside its circle) */
-function drwSnap(sx, sy) {
-  const L = DR.drawn && DR.drawn.layout; if (!L) return null;
-  let best = null, bd = 10;
-  for (const v of L.views) {
-    if (!v.box || v.dir === 'iso') continue;
-    const n = v.F.n, Dv = app.drw.views.find(x => x.id === v.id);
-    for (const s of DR.snaps) {
-      if (v.F.cut && (s.w[0] - v.F.cut.o[0]) * v.F.cut.n[0] + (s.w[1] - v.F.cut.o[1]) * v.F.cut.n[1] + (s.w[2] - v.F.cut.o[2]) * v.F.cut.n[2] > 1e-6) continue;
-      const q2 = framePoint(v.F, s.w);
-      if (Dv && Dv.dir === 'detail' && Math.hypot(q2[0] - Dv.c[0], q2[1] - Dv.c[1]) > Dv.r) continue;
-      const p = drwScr(L.toSheet(v, q2));
-      if (s.kind === 'vertex') { const d = Math.hypot(p[0] - sx, p[1] - sy); if (d < bd) { bd = d; best = Object.assign({ view: v.id }, s); } }
-      // a round edge seen end on: by its rim
-      else if (Math.abs(Math.abs(s.n[0] * n[0] + s.n[1] * n[1] + s.n[2] * n[2]) - 1) < 1e-6) { const d = Math.abs(Math.hypot(p[0] - sx, p[1] - sy) - s.r * v.s * DR.cam.z); if (d < Math.min(bd, 7)) { bd = d; best = Object.assign({ view: v.id }, s); } }
-    }
+/* what the tool chosen asks for next, in the hint line */
+function drwHint() {
+  const two = DR.pick && DR.pick2;
+  return { dim: two ? 'Dimension: click where it goes. Above or below measures across, beside measures up; hold Shift to measure along' : DR.pick ? 'Dimension: click the second corner, in the same view · Esc: start again' : 'Dimension: click two corners of a view, then where it goes; or a circle for its diameter, an arc for its radius',
+    ang: DR.lines.length === 2 ? 'Angle: click where it goes' : DR.lines.length ? 'Angle: click the second straight line, in the same view · Esc: start again' : 'Angle: click two straight lines of a view, then where it goes',
+    note: DR.noteTip ? 'Note: click where its text goes' : 'Note: click where the text goes; for a leader, click a corner or a round edge first',
+    balloon: 'Balloon: click a corner or a round edge of a part, in any view',
+    section: 'Section: click in a view where it cuts, up the view · Hold Shift to cut across the view',
+    detail: DR.detailC ? 'Detail: click how far round it goes' : 'Detail: click the middle of what to enlarge' }[DR.tool] || 'Drag a view, a dimension or a note to move it · Right-drag or middle-drag: pan · Wheel: zoom · F: fit the sheet';
+}
+function drwHintShown() { const el = document.getElementById('hint'), t = drwHint(); if (el && app.drw && el.textContent !== t) el.textContent = t; }
+/* what of the model a view shows, for a click to hold to: the corners that are drawn as points (not a round edge's seam,
+   nor a place where a line only carries on), each round edge's steps that are drawn, and the points drawn that no
+   corner of the model is at (where a cut or an outline ends). In a section, only what is left after the cut; in a
+   detail, only what is inside its circle. Kept until the model or the view changes. */
+function drwShown(v) {
+  const D = app.drw, Dv = D.views.find(x => x.id === v.id), key = JSON.stringify([v.id, D.hidden, v.F, Dv && Dv.c, Dv && Dv.r]);
+  if (DR.shown.has(key)) return DR.shown.get(key);
+  const dv = DR.drawn.layout.data.views[v.id], out = { points: [], edges: [], centres: [], loose: [] };
+  if (!dv) return out;
+  const runs = D.hidden ? dv.vis.concat(dv.hid) : dv.vis, drawn = drawnPoints(runs), held = new Set(), n = v.F.n, cut = v.F.cut;
+  const cell = q => Math.round(q[0] / 0.01) + ',' + Math.round(q[1] / 0.01), at = new Map();
+  drawn.forEach((p, i) => { for (const a of [-0.003, 0.003]) for (const b of [-0.003, 0.003]) { const k = cell([p[0] + a, p[1] + b]); if (!at.has(k)) at.set(k, new Set()); at.get(k).add(i); } });
+  for (const s of DR.snaps) {
+    if (cut && (s.w[0] - cut.o[0]) * cut.n[0] + (s.w[1] - cut.o[1]) * cut.n[1] + (s.w[2] - cut.o[2]) * cut.n[2] > 1e-6) continue;
+    const q = framePoint(v.F, s.w);
+    if (Dv && Dv.dir === 'detail' && Math.hypot(q[0] - Dv.c[0], q[1] - Dv.c[1]) > Dv.r) continue;
+    if (s.kind === 'vertex') { const i = [...at.get(cell(q)) || []].find(k => Math.hypot(drawn[k][0] - q[0], drawn[k][1] - q[1]) < 2e-3); if (i !== undefined) { held.add(i); out.points.push({ s, q }); } continue; }
+    const steps = drawnSteps(s.pts.map(p => framePoint(v.F, p)), runs, 1e-3 * s.r + 1e-4), facing = Math.abs(Math.abs(s.n[0] * n[0] + s.n[1] * n[1] + s.n[2] * n[2]) - 1) < 1e-6;
+    if (!steps.length) continue;
+    out.edges.push({ s, steps, facing });
+    if (facing && s.full) out.centres.push(q);
   }
+  out.loose = drawn.filter((p, i) => !held.has(i));
+  DR.shown.set(key, out);
+  return out;
+}
+/* what a click at a screen point would hold to: a corner of a view, or a round edge by what is drawn of it (for a
+   dimension one seen end on, for a note or a balloon any, in the isometric view too). A corner goes before the round
+   edge that ends at it. no: nearest is something that cannot be held to, and what it is ('centre', 'cut', 'end') */
+function drwSnap(sx, sy) {
+  const L = DR.drawn && DR.drawn.layout; if (!L || !L.data) return null;
+  const lead = DR.tool === 'note' || DR.tool === 'balloon';
+  let corner = null, edge = null, no = null, cd = 10, ed = 7, nd = 10;
+  for (const v of L.views) {
+    if (!v.box || (v.dir === 'iso' && !lead)) continue;
+    if (Math.abs(sx - drwScr(v.at)[0]) > v.w * v.s * DR.cam.z / 2 + 20 || Math.abs(sy - drwScr(v.at)[1]) > v.h * v.s * DR.cam.z / 2 + 20) continue;
+    const S = drwShown(v), off = q => { const p = drwScr(L.toSheet(v, q)); return Math.hypot(p[0] - sx, p[1] - sy); }, m = sheetToView(v, drwMm(sx, sy)), k = v.s * DR.cam.z;
+    for (const x of S.points) { const d = off(x.q); if (d < cd) { cd = d; corner = Object.assign({}, x.s, { view: v.id }); } }
+    for (const x of S.edges) { if (!lead && !x.facing) continue; for (const g of x.steps) { const d = stepOff(m, ...g) * k; if (d < ed) { ed = d; edge = Object.assign({}, x.s, { view: v.id, steps: x.steps }); } } }
+    if (lead) continue;
+    for (const q of S.centres) { const d = off(q); if (d < nd) { nd = d; no = 'centre'; } }
+    for (const q of S.loose) { const d = off(q); if (d < nd) { nd = d; no = v.F.cut ? 'cut' : 'end'; } }
+  }
+  const best = corner && (!edge || DR.pick || cd < ed + 4) ? corner : edge;
+  if (no && (!best || (best === corner ? nd < cd : no === 'centre' && nd < ed))) return { no };
   return best;
 }
+const DRW_NO = { centre: 'A dimension cannot be held to a hole’s centre yet. Click its rim for its diameter, or a corner of the part.', cut: 'That corner is made by the cut, and a dimension cannot be held to it. Click a corner of the part itself, or dimension it in another view.', end: 'That is only where a line ends on the paper, not a corner of the part: a dimension cannot be held to it.' };
 /* the straight line of a view nearest a screen point, with the corners at its ends (for an angle) */
 function drwLineAt(sx, sy) {
   const L = DR.drawn && DR.drawn.layout; if (!L) return null;
@@ -11373,7 +11591,7 @@ function drwMove(e, sx, sy) {
     }
     emit('view'); return;
   }
-  if (DR.tool === 'dim' || DR.tool === 'balloon' || (DR.tool === 'note' && !DR.noteTip)) { DR.hover = DR.tool === 'dim' && DR.pick && DR.pick2 ? null : drwSnap(sx, sy); emit('view'); }
+  if (DR.tool === 'dim' || DR.tool === 'balloon' || (DR.tool === 'note' && !DR.noteTip)) { const s = DR.tool === 'dim' && DR.pick && DR.pick2 ? null : drwSnap(sx, sy); DR.hover = s && !s.no && !(DR.tool === 'dim' && DR.pick && s.kind === 'edge') ? s : null; emit('view'); }
   else if (DR.tool === 'ang') { DR.hover = DR.lines.length < 2 ? drwLineAt(sx, sy) : null; emit('view'); }
   else if (DR.tool === 'section' || DR.tool === 'detail') emit('view');
 }
@@ -11393,12 +11611,11 @@ async function drwUp(e, sx, sy) {
       if (sn) { DR.noteTip = sn; toast('Now click where the note’s text goes'); emit('view'); return; }
     }
     if (!editGate()) { DR.noteTip = null; return; }
-    const text = prompt('The note (\\n starts a new line)', '');
-    const tip = DR.noteTip; DR.noteTip = null;
-    if (text === null || !text.trim()) { emit('view'); return; }
+    const text = await askNote(''), tip = DR.noteTip; DR.noteTip = null;
+    if (text === null || !text.trim() || app.drw !== D) { emit('view'); return; }
     const refs = tip ? await drwRefs([tip]) : [null];
     checkpoint();
-    D.notes.push(Object.assign({ id: sketchId('n'), text: text.replace(/\\n/g, '\n').slice(0, 400), at: q.map(v => +v.toFixed(3)) }, tip && refs[0] ? { view: tip.view, a: refs[0] } : {}));
+    D.notes.push(Object.assign({ id: sketchId('n'), text: text.slice(0, 400), at: q.map(v => +v.toFixed(3)) }, tip && refs[0] ? { view: tip.view, a: refs[0] } : {}));
     changed(); return;
   }
   if (DR.tool === 'balloon') {
@@ -11460,7 +11677,8 @@ async function drwUp(e, sx, sy) {
     DR.pick = DR.pick2 = null; changed(); return;
   }
   const s = drwSnap(sx, sy);
-  if (!s) { if (!DR.pick) toast('Click a corner of a view, then another, then where the dimension goes; or click a circle for its diameter, an arc for its radius'); return; }
+  if (s && s.no) { toast(DRW_NO[s.no]); return; }
+  if (!s) { toast(DR.pick ? 'Click a second corner in the same view, or Esc to start again' : 'Click a corner of a view, then another, then where the dimension goes; or click a circle for its diameter, an arc for its radius'); return; }
   if (s.kind === 'edge' && !DR.pick) {
     if (!editGate()) return;
     const refs = await drwRefs([s]);
@@ -11470,7 +11688,7 @@ async function drwUp(e, sx, sy) {
     D.dims.push({ id: sketchId('q'), view: s.view, t: s.full ? 'dia' : 'rad', ang: Math.atan2(-(q[1] - C[1]), q[0] - C[0]) * 180 / Math.PI, off: 8, a: refs[0] });
     changed(); return;
   }
-  if (s.kind !== 'vertex') return;
+  if (s.kind !== 'vertex') { toast('A length goes from corner to corner: click a second corner, or Esc to start again'); return; }
   if (!DR.pick) DR.pick = s;
   else if (s.view !== DR.pick.view) toast('Both corners are in one view');
   else if (Math.hypot(s.w[0] - DR.pick.w[0], s.w[1] - DR.pick.w[1], s.w[2] - DR.pick.w[2]) > 1e-9) DR.pick2 = s;
@@ -11485,31 +11703,55 @@ function drwKey(k) {
   if (k === 'f') { fitSheet(); emit('view'); return true; }
   return false;
 }
-function setDrwTool(t) { DR.tool = t; DR.pick = DR.pick2 = DR.hover = DR.detailC = DR.noteTip = null; DR.lines = []; for (const b of document.querySelectorAll('#drwBar [data-drw]')) b.classList.toggle('on', b.dataset.drw === t); emit('view'); }
+const DRW_ACTS = ['overall', 'fit', 'pdf', 'dxf'];             // (the bar's buttons that do something at once)
+function setDrwTool(t) { DR.tool = t; DR.pick = DR.pick2 = DR.hover = DR.detailC = DR.noteTip = null; DR.lines = []; for (const b of document.querySelectorAll('#drwBar [data-drw]')) { b.classList.toggle('on', b.dataset.drw === t); if (!DRW_ACTS.includes(b.dataset.drw)) b.setAttribute('aria-pressed', String(b.dataset.drw === t)); } if (t === 'section') toast('Click in a view where the section cuts it: up the view, or across it with Shift held'); emit('view'); }
 /* a dimension, a note or a balloon taken off the sheet */
 function deleteDim(id) { const D = app.drw; if (!D || !editGate()) return; checkpoint(); D.dims = D.dims.filter(d => d.id !== id); D.notes = D.notes.filter(d => d.id !== id); D.balloons = D.balloons.filter(d => d.id !== id); if (DR.sel === id) DR.sel = null; changed(); }
+/* a note's words, typed in the page's own window (Return starts a new line): the text, or null if it was left */
+let noteSaid = null;
+function askNote(text) {
+  const d = document.getElementById('noteDialog'), t = document.getElementById('noteText');
+  t.value = text; d.returnValue = '';
+  document.getElementById('noteOk').textContent = text ? 'Change' : 'Put it on the sheet';
+  d.showModal(); t.focus(); t.setSelectionRange(text.length, text.length);
+  return new Promise(res => { noteSaid = res; });
+}
+function wireNote() {
+  const d = document.getElementById('noteDialog');
+  document.getElementById('noteOk').addEventListener('click', () => d.close('ok'));
+  document.getElementById('noteCancel').addEventListener('click', () => d.close(''));
+  document.getElementById('noteText').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); d.close('ok'); } });
+  d.addEventListener('close', () => { const said = noteSaid; noteSaid = null; if (said) said(d.returnValue === 'ok' ? document.getElementById('noteText').value.trimEnd() : null); });
+}
 /* a note's text changed (asked for); empty takes it away */
-function editNote(id, text) {
+async function editNote(id, text) {
   const D = app.drw, n = D && D.notes.find(x => x.id === id);
   if (!n || !editGate()) return false;
-  const t = text !== undefined ? text : prompt('The note (\\n starts a new line)', n.text.replace(/\n/g, '\\n'));
-  if (t === null) return false;
+  const t = text !== undefined ? text : await askNote(n.text);
+  if (t === null || t === n.text || app.drw !== D) return false;
   checkpoint();
-  if (!String(t).trim()) D.notes = D.notes.filter(x => x.id !== id); else n.text = String(t).replace(/\\n/g, '\n').slice(0, 400);
+  if (!String(t).trim()) D.notes = D.notes.filter(x => x.id !== id); else n.text = String(t).slice(0, 400);
   changed();
   return true;
 }
 /* a dimension's tolerance and the text before and after it */
 function setTol(id, tol, pre, suf) {
   const D = app.drw, d = D && D.dims.find(x => x.id === id);
-  if (!d || !editGate()) return false;
+  if (!d) return false;
+  const was = JSON.stringify(d), now = tolSet(JSON.parse(was), tol, pre, suf);
+  if (JSON.stringify(now) === was) return true;            // (nothing in it changed: no step for Undo)
+  if (!editGate()) return false;
   checkpoint();
+  tolSet(d, tol, pre, suf);
+  changed();
+  return true;
+}
+function tolSet(d, tol, pre, suf) {
   if (tol && tol.k) d.tol = tol.k === 'fit' ? { k: 'fit', fit: String(tol.fit || '').trim().slice(0, 12) } : { k: tol.k, p: Math.abs(+tol.p || 0), m: Math.abs(+(tol.k === 'sym' ? tol.p : tol.m) || 0) }; else delete d.tol;
   if (d.tol && d.tol.k === 'fit' && !d.tol.fit) delete d.tol;
   if (pre !== undefined) { if (String(pre).trim()) d.pre = String(pre).trim().slice(0, 24); else delete d.pre; }
   if (suf !== undefined) { if (String(suf).trim()) d.suf = String(suf).trim().slice(0, 24); else delete d.suf; }
-  changed();
-  return true;
+  return d;
 }
 /* a view taken off the sheet: with its sections and details, and the dimensions on any of them */
 function removeView(id) {
@@ -11528,10 +11770,16 @@ function addOverall() {
   changed();
 }
 /* ---------- the drawing's side panel ---------- */
+const drwTyping = box => { const a = document.activeElement; return !!a && a.tagName === 'INPUT' && a.type === 'text' && box.contains(a); };
+const drwPanelLater = () => setTimeout(() => { if (DR.later) renderDrw(); }, 0);
 const DIM_KIND = { lin: '', ext: ', overall', dia: '', rad: '', ang: '' };
 function renderDrw() {
   const D = app.drw, box = document.getElementById('drwSide');
   if (!D || !box) return;
+  // (a box being typed in, or the button being pressed, is not taken from under the person: made again once they are done)
+  if (DR.panelOf === D && (DR.down || drwTyping(box))) { DR.later = true; return; }
+  const had = box.contains(document.activeElement) ? document.activeElement : null, side = box.closest('.cad-side'), top = side ? side.scrollTop : 0;
+  DR.later = false; DR.panelOf = D;
   const set = (fn, quiet) => { if (!editGate()) { renderDrw(); return; } checkpoint(); fn(); if (!quiet) { DR.key = ''; } changed(); };
   const sel = (id, label, options, value, onPick) => h('div', { class: 'cad-frow' }, h('label', { for: id }, label), h('select', { id, onchange: e => onPick(e.target.value) }, ...options.map(([v, t]) => h('option', Object.assign({ value: v }, String(v) === String(value) ? { selected: '' } : {}), t))));
   const txt = (key, label) => h('div', { class: 'cad-frow' }, h('label', { for: 'drw-' + key }, label), h('input', { type: 'text', id: 'drw-' + key, value: (D.title && D.title[key]) || '', spellcheck: 'false', maxlength: '120', onkeydown: e => e.stopPropagation(), onchange: e => set(() => { D.title = Object.assign({}, D.title); if (e.target.value.trim()) D.title[key] = e.target.value.trim(); else delete D.title[key]; }, true) }));
@@ -11549,9 +11797,22 @@ function renderDrw() {
   // the dimension chosen: its tolerance, and text before and after it
   const dsel = D.dims.find(d => d.id === DR.sel), T = dsel && dsel.tol;
   const tolBox = dsel ? (() => {
-    const kind = h('select', { id: 'drw-tolk', 'aria-label': 'Kind of tolerance' }, ...[['', 'None'], ['sym', '± one value'], ['dev', '+ and − values'], ['lim', 'Limits'], ['fit', 'Fit (as H7)']].map(([v, t]) => h('option', Object.assign({ value: v }, (T ? T.k : '') === v ? { selected: '' } : {}), t)));
-    const inp = (id, label, val) => h('div', { class: 'cad-frow' }, h('label', { for: id }, label), h('input', { type: 'text', id, value: val === undefined || val === null ? '' : String(val), spellcheck: 'false', maxlength: '24', onkeydown: e => e.stopPropagation() }));
-    const apply = () => { const g = id => document.getElementById(id).value; const k = g('drw-tolk'); setTol(dsel.id, k ? { k, p: g('drw-tolp'), m: g('drw-tolm'), fit: g('drw-tolf') } : null, g('drw-pre'), g('drw-suf')); };
+    const kind = h('select', { id: 'drw-tolk', 'aria-label': 'Kind of tolerance', onchange: e => kindPicked(e.target.value) }, ...[['', 'None'], ['sym', '± one value'], ['dev', '+ and − values'], ['lim', 'Limits'], ['fit', 'Fit (as H7)']].map(([v, t]) => h('option', Object.assign({ value: v }, (T ? T.k : '') === v ? { selected: '' } : {}), t)));
+    const inp = (id, label, val) => h('div', { class: 'cad-frow' }, h('label', { for: id }, label), h('input', { type: 'text', id, value: val === undefined || val === null ? '' : String(val), spellcheck: 'false', maxlength: '24', onkeydown: e => { e.stopPropagation(); if (e.key === 'Enter') apply(); }, onchange: () => apply() }));
+    // (taken up on Return or on leaving a box, as well as by Apply; a value typed with None chosen says which kind it is)
+    const g = id => document.getElementById(id).value.trim();
+    const apply = () => {
+      const p = g('drw-tolp'), m = g('drw-tolm'), fit = g('drw-tolf');
+      if ([p, m].some(x => x && !Number.isFinite(+x))) { toast('A tolerance is a number of millimetres (or of degrees, on an angle), as 0.1', true); return; }
+      let k = g('drw-tolk');
+      if (!k && (+p || +m || fit)) { k = +m ? 'dev' : +p ? 'sym' : 'fit'; document.getElementById('drw-tolk').value = k; }
+      setTol(dsel.id, k ? { k, p, m, fit } : null, g('drw-pre'), g('drw-suf'));
+    };
+    const kindPicked = k => {
+      if (!k) { for (const id of ['drw-tolp', 'drw-tolm', 'drw-tolf']) document.getElementById(id).value = ''; apply(); return; }
+      const want = k === 'fit' ? 'drw-tolf' : 'drw-tolp';
+      if (g(want) || (k !== 'sym' && k !== 'fit' && g('drw-tolm'))) apply(); else document.getElementById(want).focus();
+    };
     return [h('h2', { class: 'cad-shead' }, 'The dimension chosen'), h('div', { class: 'cad-frow' }, h('label', { for: 'drw-tolk' }, 'Tolerance'), kind),
       inp('drw-tolp', 'Plus (or ±)', T && T.k !== 'fit' ? T.p : ''), inp('drw-tolm', 'Minus', T && T.k !== 'fit' ? T.m : ''), inp('drw-tolf', 'Fit', T && T.k === 'fit' ? T.fit : ''),
       inp('drw-pre', 'Before it', dsel.pre || ''), inp('drw-suf', 'After it', dsel.suf || ''),
@@ -11583,6 +11844,8 @@ function renderDrw() {
     h('h2', { class: 'cad-shead' }, 'Notes (' + D.notes.length + ')'), noteRows,
     D.balloons.length ? h('p', { class: 'rt-subsmall' }, D.balloons.length + (D.balloons.length === 1 ? ' balloon' : ' balloons') + ' on this sheet: drag one to move it, select it and press Delete to take it off.') : null];
   box.replaceChildren(...rows.filter(Boolean));
+  if (had) { const same = had.id ? document.getElementById(had.id) : had.dataset.view ? box.querySelector('[data-view="' + had.dataset.view + '"]') : null; if (same) same.focus({ preventScroll: true }); }
+  if (side) side.scrollTop = top;
   emit('icons', box);
 }
 /* the sheet as a PDF's or a DXF's bytes and its name (io/files.js makes the file, behind its gate) */
@@ -11633,8 +11896,23 @@ function deleteSheet() {
 function wireDrawing() {
   appHooks.cadDrwRegen = drwRegen;
   appHooks.cadSheet = c => drawDrw(c);
-  on('tab', () => { DR.cam = null; DR.sel = null; DR.pick = DR.pick2 = DR.detailC = null; DR.lines = []; DR.tool = 'select'; if (app.drw) { DR.key = ''; setDrwTool('select'); } });
+  on('tab', () => {
+    // (Undo and Redo on the sheet that is open: its zoom, its tool and what is chosen stay; what was half made goes)
+    const stay = !!app.drw && !!DR.cam && DR.camOf === drwPaper(), tool = stay ? DR.tool : 'select';
+    if (!stay) { DR.cam = null; DR.sel = null; }
+    else if (![...app.drw.dims, ...app.drw.notes, ...app.drw.balloons].some(x => x.id === DR.sel)) DR.sel = null;
+    DR.pick = DR.pick2 = DR.detailC = DR.noteTip = DR.hover = null; DR.lines = []; DR.tool = tool;
+    if (!app.drw) return;
+    DR.key = '';
+    if (!stay) setDrwTool('select');
+  });
   on('model', () => { if (app.drw) { const src = drwTab(app.drw.of); if (src && src.kind === 'studio') studioParts(src).then(ps => { if (!ps) return; const list = ps.map((p, i) => [p.id, partLook(src, p.id, i).name]); if (!DR.partsOf || DR.partsOf.id !== src.id || JSON.stringify(DR.partsOf.list) !== JSON.stringify(list)) { DR.partsOf = { id: src.id, list }; renderDrw(); } }); } });
+  wireNote();
+  // (the panel left as it is while something in it is typed in or pressed, and made again after: renderDrw)
+  const box = document.getElementById('drwSide');
+  box.addEventListener('focusout', drwPanelLater);
+  box.addEventListener('pointerdown', () => { DR.down = true; });
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { if (DR.down) { DR.down = false; drwPanelLater(); } });
   const bar = document.getElementById('drwBar');
   if (bar) bar.addEventListener('click', e => { const b = e.target.closest('[data-drw]'); if (!b) return; const k = b.dataset.drw; if (k === 'overall') addOverall(); else if (k === 'fit') { fitSheet(); emit('view'); } else if (k === 'pdf') { if (appHooks.cadExportPdf) appHooks.cadExportPdf(); } else if (k === 'dxf') { if (appHooks.cadExportDxf) appHooks.cadExportDxf(); } else setDrwTool(k); });
 }
@@ -11642,7 +11920,8 @@ function wireDrawing() {
    The pointer and the keys on the view. Right-drag orbits (in a sketch too: N looks straight at it again), middle-drag (or Shift with the right button) pans, the
    wheel zooms about the pointer. A left click picks: into the feature dialog's active field when one is open,
    else into the selection: each click adds what it picks or, if it is chosen already, takes it out, and a click on nothing empties it; a left drag from nothing selects by a box. In a sketch the
-   left button belongs to the sketcher, and a right-click (no drag) ends what is being drawn. What a click would
+   left button belongs to the sketcher, and a right-click (no drag) ends what is being drawn; on a part of an assembly it
+   opens the part's menu. What a click would
    pick is lit as the pointer moves over it. A double-click on a plane starts a sketch on it; on a sketch's dimension shown on the model types it
    again; on a face, it opens the feature that made the face.
    ========================================================================== */
@@ -11737,7 +12016,7 @@ function wirePointer() {
     if (!d) return;
     if (d.mode === 'sketch') { sketchUp(e, sx, sy); return; }
     // the right button let go where it went down: in a sketch, what is being drawn ends
-    if (d.mode !== 'pick' && d.mode !== 'asm') { if (d.button === 2 && d.travel < 4 && app.sketch) sketchRight(); return; }
+    if (d.mode !== 'pick' && d.mode !== 'asm') { if (d.button === 2 && d.travel < 4) { if (app.sketch) sketchRight(); else if (app.asm && !AS.mate) instMenuAt(pickAt(sx, sy, 'face'), [e.clientX, e.clientY]); } return; }
     if (d.moved) {
       setBoxSel(null);
       const got = pickBox(d.x, d.y, sx, sy, app.filter === 'any' ? 'edge' : app.filter);
@@ -12060,9 +12339,10 @@ async function exportPdf() {
   if (!accountGate('export a PDF')) return false;
   const out = await drwPdf();
   if (!out) { toast('Open a Drawing tab first: the + at the foot of the view adds one', true); return false; }
-  downloadFile(safeName(out.name) + '.pdf', out.bytes, 'application/pdf');
+  const name = safeName(drawingFile(app.drw, app.file.name)) + '.pdf';
+  downloadFile(name, out.bytes, 'application/pdf');
   track('export', 'cad-pdf');
-  toast('Exported ' + safeName(out.name) + '.pdf');
+  toast('Exported ' + name);
   return true;
 }
 /* a drawing's sheets as a DXF, for other CAD programs (side by side) */
@@ -12070,9 +12350,10 @@ async function exportDxf() {
   if (!accountGate('export a DXF')) return false;
   const out = await drwDxf();
   if (!out) { toast('Open a Drawing tab first: the + at the foot of the view adds one', true); return false; }
-  downloadFile(safeName(out.name) + '.dxf', out.bytes, 'application/dxf');
+  const name = safeName(drawingFile(app.drw, app.file.name)) + '.dxf';
+  downloadFile(name, out.bytes, 'application/dxf');
   track('export', 'cad-dxf');
-  toast('Exported ' + safeName(out.name) + '.dxf');
+  toast('Exported ' + name);
   return true;
 }
 /* an assembly's bill of materials as CSV, for a spreadsheet */
@@ -13607,9 +13888,9 @@ on('model', secRange);
 // the hint line: what the mouse does
 const hint = document.getElementById('hint');
 const ASM_HINT = 'Drag a part to move it · Ctrl-drag: turn it · Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Insert puts parts in; a mate joins two faces';
-on('tab', () => { if (!app.sketch) hint.textContent = app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'; });
+on('tab', () => { if (!app.sketch) hint.textContent = app.drw ? drwHint() : app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'; });
 // (in a sketch the hint is the sketcher's: sketchHint in ui/sketcher.js)
-on('sketch', () => { if (!app.sketch) hint.textContent = (app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'); sketchBar(); renderPanel(); });
+on('sketch', () => { if (!app.sketch) hint.textContent = (app.drw ? drwHint() : app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'); sketchBar(); renderPanel(); });
 emit('sketch');
 bootModes(); themeMenu();
 cadIcons(document);
@@ -13641,7 +13922,7 @@ window.JEKcad = {
   pickAt, pickHere, overlayPick, selectPick, project, toScreen, fit, viewFrom, setMode, png: viewPng, sketchOn: () => !!app.sketch,
   share: cadShare, shareHash: cadShareHash, readShare: cadReadShare, openShare: cadOpenShare,
   dr: DR, addOverall, deleteDim, drwPdf, drwDxf, fitSheet, removeView, setDrwTool, exportPdf, exportDxf, addSheet, setSheet, deleteSheet, setTol, editNote, exportBom,
-  as: AS, addTab, switchTab, renameTab, deleteTab, addInstance, addSubAssembly, poseInstance, mateOpen, matePick, mateApply, mateEdit, checkClash, triadPoints,
+  as: AS, addTab, switchTab, renameTab, deleteTab, addInstance, addSubAssembly, poseInstance, mateOpen, matePick, mateApply, mateAxis, mateEdit, checkClash, triadPoints,
   flyStart, flyStop, flyTurn, cubePart, turnStep, deletePart, modelGeom, modelDimEdit, sketchRight, toggleFeatureShown, setDimsShown,
 };
 })();

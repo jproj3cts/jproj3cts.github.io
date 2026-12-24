@@ -207,6 +207,13 @@
     <div class="rt-actions"><button type="button" class="rt-btn primary" id="asmInsertClose">Close</button></div>
   </dialog>
 
+  <dialog class="rt-dialog" id="noteDialog" aria-labelledby="noteTitle">
+    <h2 id="noteTitle">Note on the sheet</h2>
+    <textarea id="noteText" rows="4" maxlength="400" aria-labelledby="noteTitle"></textarea>
+    <p class="rt-subsmall">Return starts a new line, up to 12 lines. Ctrl+Return puts it on the sheet.</p>
+    <div class="rt-actions"><button type="button" class="rt-btn" id="noteCancel">Cancel</button><button type="button" class="rt-btn primary" id="noteOk">Put it on the sheet</button></div>
+  </dialog>
+
   <dialog class="rt-dialog rt-wide" id="varsDialog" aria-labelledby="varsTitle">
     <h2 id="varsTitle">Variables</h2>
     <p>Each variable is a name and an expression, which may use the ones above it. Use one in any field, or in a sketch’s dimension, as <code>#name</code>: change it here, and every feature that uses it follows.</p>

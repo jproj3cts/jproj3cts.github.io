@@ -2,6 +2,7 @@ import { checkRetry, mockAccount } from '../../shared/test/cloud.mjs';
 import { mockStudio } from './studio.mjs';
 import { checkSketching } from './sketching.mjs';
 import { checkAsmRows, checkStudio } from './browser-studio.mjs';
+import { checkDrawing } from './browser-drawing.mjs';
 /* JEKcad in a browser (Playwright): the Part Studio driven as a person would, with the mouse and the keys. A sketch
    drawn on the Top plane, constrained and dimensioned until it is fully defined; extruded; an edge filleted; the
    sketch edited and the model following; the rollback bar; saving and opening the .jekcad; STEP and STL out; the
@@ -1141,8 +1142,7 @@ export async function check(pw, base, shots) {
       await q.click('[data-drw="balloon"]');
       let p0 = await snapAt(); await q.mouse.move(p0[0], p0[1]); await q.mouse.click(p0[0], p0[1]); await settle();
       await q.click('[data-drw="note"]');
-      q.once('dialog', dl => dl.accept('Anodise black\\nAll edges 0.5 x 45°'));
-      p0 = await snapAt(); await q.mouse.move(p0[0], p0[1]); await q.mouse.click(p0[0], p0[1]); await q.waitForTimeout(200); await q.mouse.click(p0[0] - 120, p0[1] - 60); await settle();
+      p0 = await snapAt(); await q.mouse.move(p0[0], p0[1]); await q.mouse.click(p0[0], p0[1]); await q.waitForTimeout(200); await q.mouse.click(p0[0] - 120, p0[1] - 60); await q.fill('#noteText', 'Anodise black\nAll edges 0.5 x 45°'); await q.click('#noteOk'); await settle();
       const marks = await q.evaluate(() => { const J = window.JEKcad, D = J.app.drw; return { bom: D.bom, no: Object.values(J.dr.balloonNo), notes: D.notes.map(n => [n.text.split('\n').length, !!n.a]), leader: J.dr.drawn.notes.map(n => !!n.tip), tol: J.dr.drawn.dims[0].g.label, table: J.dr.bom.length }; });
       await q.evaluate(() => window.JEKcad.addSheet()); await settle();
       await q.waitForFunction(() => window.JEKcad.dr.data && window.JEKcad.dr.drawn, null, { timeout: 30000 }).catch(() => {});
@@ -1159,6 +1159,7 @@ export async function check(pw, base, shots) {
     }
     await checkStudio(b, base, ok, shot);
     await checkAsmRows(b, base, ok, shot);
+    await checkDrawing(b, base, ok, shot);
   } catch (err) { ok('The suite ran to its end', false, err.message.split('\n').slice(0, 3).join(' ')); } finally { await b.close(); }
   return out;
 }

@@ -149,6 +149,24 @@ export function fileData(file) {
   if (file.tabs.length === 1 && file.tabs[0].kind === 'studio') { const { id, kind, ...s } = file.tabs[0]; void id; void kind; return Object.assign({}, s, { name: file.name, version: CAD_VERSION }); }
   return file;
 }
+/* what a step back (or on again) changed, when it is on a tab other than the one open (id): '' if the open one shows it.
+   verb: 'Undid' or 'Redid'; was, now: the document before and after */
+const STEP_WORDS = { features: 'features', variables: 'variables', parts: 'parts', mates: 'mates', instances: 'parts', sheets: 'sheets', views: 'views', dims: 'dimensions', notes: 'notes', balloons: 'balloons', bom: 'bill of materials', sheet: 'paper', scale: 'scale', hidden: 'hidden lines', marks: 'centre marks', title: 'title block', name: 'name' };
+export function stepSays(verb, was, now, id) {
+  const text = t => JSON.stringify(t, (k, v) => (k === 'at' && Number.isInteger(v) ? undefined : v)), inOf = (F, t) => F.tabs.find(x => x.id === t.id);   // (at: the sheet a drawing is open on)
+  const a = was.tabs.find(t => t.id === id), b = now.tabs.find(t => t.id === id);
+  if (!a || !b || text(a) !== text(b)) return '';
+  const q = ts => ts.map(t => '“' + t.name + '”').join(', '), back = now.tabs.filter(t => !inOf(was, t)), gone = was.tabs.filter(t => !inOf(now, t));
+  const diff = now.tabs.filter(t => inOf(was, t) && text(inOf(was, t)) !== text(t)), out = [];
+  if (back.length) out.push(q(back) + (back.length > 1 ? ' are' : ' is') + ' in the document again');
+  if (gone.length) out.push(q(gone) + (gone.length > 1 ? ' are' : ' is') + ' gone from the document again');
+  for (const t of diff.slice(0, 2)) {
+    const o = inOf(was, t), words = new Set(), keys = (x, y) => { for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) if (STEP_WORDS[k] && text(x[k]) !== text(y[k])) { if (k === 'sheets' && x[k].length === y[k].length) x[k].forEach((s, i) => keys(s, y[k][i])); else words.add(STEP_WORDS[k]); } };
+    keys(o, t);
+    out.push('a change to ' + (words.size ? 'the ' + [...words].slice(0, 2).join(' and ') + ' of ' : '') + '“' + t.name + '”');
+  }
+  return out.length ? verb + ': ' + out.join('; ') + '. It is on another tab.' : '';
+}
 /* a new feature of a kind, with its defaults, named in sequence */
 export function newFeature(doc, type, over) {
   const n = doc.features.filter(f => f.type === type).length + 1;

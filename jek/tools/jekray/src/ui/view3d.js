@@ -4188,13 +4188,14 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     const rot = (axis, a) => { const q = new T.Quaternion().setFromAxisAngle(axis, a); for (const v of [cam.position, R.target]) v.sub(pivot).applyQuaternion(q).add(pivot); };
     rot(new T.Vector3(0, 0, 1), -dx * k);
     if (R.heading !== undefined) R.heading -= dx * k;              // (kept turning straight above or below, where the view alone cannot show it)
-    // up and down: about the picture's own across, as far as straight above or below and no further
+    // up and down: about the picture's own across, as far as straight above or below and no further. The bench goes with the
+    // hand: dragged down, its near edge comes down and it is seen from higher up
     const dir = cam.position.clone().sub(R.target).normalize(), h = R.heading === undefined ? Math.atan2(dir.y, dir.x) : R.heading;
     const right = new T.Vector3(-Math.sin(h), Math.cos(h), 0);
     // (its tilt with its sign along the heading: a hair past straight above it is a little below nought. Without the sign
     // it was taken for a tilt the other way, and the view swung half round)
     let pol = Math.atan2(dir.x * Math.cos(h) + dir.y * Math.sin(h), dir.z); if (pol < -1) pol += 2 * Math.PI;
-    const want = clamp(pol + dy * k, 0, Math.PI);
+    const want = clamp(pol - dy * k, 0, Math.PI);
     if (Math.abs(want - pol) > 0) rot(right, want - pol);
     aim();
   }

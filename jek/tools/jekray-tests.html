@@ -10371,7 +10371,7 @@ const TESTS = [
   },
   {
     name: 'A right-drag in 3D turns the view about its middle, wherever it is pressed: the part zoomed to stays in the picture',
-    why: 'the view turned about the point pressed, so a press at the edge swung the bench out of the picture (SP-124). A bench of a mirror and eight screens. Centred on the mirror and pressed on a screen at the edge: the mirror stays within 1 px as the view turns 90\u00b0 and tips. Zoomed in with the wheel on a screen at the far corner, slid till that is in the middle, and turned as far from a press at the edge: it stays within 25 px of the middle, and a face of the cube then keeps it there. Dragged down, the camera still goes down (1 each)',
+    why: 'the view turned about the point pressed, so a press at the edge swung the bench out of the picture (SP-124). A bench of a mirror and eight screens. Centred on the mirror and pressed on a screen at the edge: the mirror stays within 1 px as the view turns 90\u00b0 and tips. Zoomed in with the wheel on a screen at the far corner, slid till that is in the middle, and turned as far from a press at the edge: it stays within 25 px of the middle, and a face of the cube then keeps it there. Dragged down, the bench comes down with the hand: the camera goes up (1 each)',
     want: 4, tol: 0, unit: ' of 4',
     run: async J => {
       const V = J.view3d, wait = ms => new Promise(r => setTimeout(r, ms)), els = [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180, length: 25 }];
@@ -10381,7 +10381,7 @@ const TESTS = [
         J.load(bench('turn', els)); await V.set(true); J.select(null);
         const b = rigDoc().querySelector('canvas.rt-v3d').getBoundingClientRect(), off = (n, x, y) => { const q = V.screenOf(n); return Math.hypot(q.x - x, q.y - y); };
         V.look([-250, -500, 420], [0, 0, 75]); const a = V.screenOf('M'), e = V.screenOf('P3'), z0 = V.camera().p[2];
-        turn(e.x, e.y, 196, 30); const c1 = V.camera(), one = off('M', a.x, a.y) < 1, down = c1.p[2] < z0 - 5;
+        turn(e.x, e.y, 196, 30); const c1 = V.camera(), one = off('M', a.x, a.y) < 1, down = c1.p[2] > z0 + 5;
         // zoomed in on a far corner's part, and slid till it is in the middle
         V.look([-250, -500, 420], [0, 0, 75]); let q = V.screenOf('P1'); for (let i = 0; i < 6; i++) V.wheel(q.x, q.y, -250); await wait(50);
         for (let i = 0; i < 4; i++) { q = V.screenOf('P1'); V.pointer('pointerdown', q.x, q.y, { button: 1, buttons: 4 }); V.pointer('pointermove', b.width / 2, b.height / 2, { button: 1, buttons: 4 }); V.pointer('pointerup', b.width / 2, b.height / 2, { button: 1, buttons: 0 }); }
@@ -18072,7 +18072,7 @@ const TESTS = [
   },
   {
     name: 'In 3D a turn begun straight above or below follows the hand, never swinging half round',
-    why: 'the view looking straight down (the cube\u2019s TOP) or straight up, right-dragged up (or down) and a little across, a pixel at a time, from 60 places: the heading turns by 0.008 rad for each pixel across and by nothing else; the tilt was read without its sign, so one in some of the drags swung the view round by 180\u00b0 (SP-160) (the greatest error, radians)',
+    why: 'the view looking straight down (the cube\u2019s TOP) or straight up, right-dragged down (or up) and a little across, a pixel at a time, from 60 places: the heading turns by 0.008 rad for each pixel across and by nothing else; the tilt was read without its sign, so one in some of the drags swung the view round by 180\u00b0 (SP-160) (the greatest error, radians)',
     want: 0, tol: 1e-3, unit: ' rad',
     run: async J => {
       const V = J.view3d, P = V.pointer, o = { button: 2, buttons: 2 }; let seed = 9, worst = 0; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -18085,9 +18085,9 @@ const TESTS = [
           const t = [rnd() * 60 - 30, rnd() * 60 - 30, 40 + rnd() * 30], r = 100 + rnd() * 300, x = 250 + 400 * rnd(), y = 300 + 200 * rnd();
           V.look([t[0], t[1] - 1e-4 * r, t[2] + up * r], t);
           const h0 = head();
-          P('pointerdown', x, y, o); for (let i = 1; i <= 14; i++) P('pointermove', x + i, y - up * i, o);
+          P('pointerdown', x, y, o); for (let i = 1; i <= 14; i++) P('pointermove', x + i, y + up * i, o);
           let d = head() - h0 + 14 * 0.008; d -= 2 * Math.PI * Math.round(d / 2 / Math.PI); worst = Math.max(worst, Math.abs(d));
-          P('pointerup', x + 14, y - up * 14, { button: 2, buttons: 0 });
+          P('pointerup', x + 14, y + up * 14, { button: 2, buttons: 0 });
         }
         return worst;
       } finally { await V.set(false); }

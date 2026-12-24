@@ -286,11 +286,14 @@ export const INST = (() => {
     // two channels in one unit, both on auto, on comparable scales (two lock-in outputs, say): one scale for both, so each sits
     // at its own height rather than both filling the screen; a channel whose swing would shrink to a sliver keeps its own
     const autoCh = i => !(st.ch && st.ch[i] && st.ch[i].vdiv > 0);
-    let shared = false;
+    let shared = false, own = false;
     if (tr[0] && tr[1] && tr[0].unit === tr[1].unit && autoCh(0) && autoCh(1)) {
       const lo = Math.min(rg[0][0], rg[1][0]), hi = Math.max(rg[0][1], rg[1][1]);
       // each either flat at this scale (its swing under a percent of its level) or still filling a third of the screen
-      if (rg.every(r => r.swing <= 0.01 * Math.abs(r.mid) || r.swing >= (hi - lo) / 3)) { const m = 0.08 * (hi - lo); rg[0] = rg[1] = [lo - m, hi + m]; shared = true; }
+      // (st.share: which it was as a sweep began to play, kept while it plays, so that the axes do not come and go)
+      own = true;
+      if (st.share != null ? st.share : rg.every(r => r.swing <= 0.01 * Math.abs(r.mid) || r.swing >= (hi - lo) / 3)) { const m = 0.08 * (hi - lo); rg[0] = rg[1] = [lo - m, hi + m]; shared = true; own = false; }
+      cv._share = shared;
     }
     tr.forEach((T, i) => { if (T) T.range = rg[i]; });
     // a small swing on a large level, auto-scaled, is read as an offset and the swing about it
@@ -310,7 +313,7 @@ export const INST = (() => {
         const v = i * step;
         side.push([o + v, i === 0 ? fmtSig(o, u) : (o && v > 0 ? '+' : v < 0 ? '\u2212' : '') + fmtSig(Math.abs(v), u)]);
       }
-      sideTitle = 'ch' + (other + 1) + ' ' + (set ? fmtSig(st.ch[other].vdiv, u) + '/div' : u);
+      sideTitle = 'ch' + (other + 1) + (own ? ' on its own scale, ' : ' ') + (set ? fmtSig(st.ch[other].vdiv, u) + '/div' : u);
       c.font = axisFont(); right = Math.ceil(Math.max(...side.map(q => c.measureText(q[1]).width), 0)) + 9;
     }
     const A = plotArea(c, w, hgt, [lo, hi], sy, { right });

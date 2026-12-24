@@ -44,7 +44,7 @@ const choice = (...v) => v;
 /* an oscilloscope's measurements: a quantity of one channel (its key ends in the channel's number), or between the two */
 export const SCOPE_MEAS = [['freq', 'Frequency'], ['per', 'Period'], ['vpp', 'Peak to peak'], ['max', 'Maximum'], ['min', 'Minimum'], ['mean', 'Mean'],
   ['rms', 'RMS'], ['rise', 'Rise time'], ['fall', 'Fall time'], ['duty', 'Duty cycle']];
-const SCOPE_MEAS_CHOICES = [['off', 'Off'], ...SCOPE_MEAS.flatMap(([k, t]) => [1, 2].map(i => [k + i, t + ', Ch' + i])), ['phase', 'Phase, Ch1 to Ch2'], ['delay', 'Delay, Ch1 to Ch2']];
+const SCOPE_MEAS_CHOICES = [['off', 'Off'], ...SCOPE_MEAS.flatMap(([k, t]) => [1, 2].map(i => [k + i, t + ', Ch' + i])), ['phase', 'Phase, Ch2 behind Ch1'], ['delay', 'Delay, Ch2 behind Ch1']];
 const ONOFF = choice(['on', 'On'], ['off', 'Off']), COUPLING = choice(['dc', 'DC'], ['ac', 'AC'], ['gnd', 'GND']);
 // each part: its label and tag, its inputs and outputs (names), its settings [key, label, default, choices]
 export const ELEC_KINDS = {

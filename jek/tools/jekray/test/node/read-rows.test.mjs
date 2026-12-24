@@ -157,3 +157,16 @@ test('a note on a coarse grid does not ask for more points than there are (SP-30
   assert.match(steepHint(false, [s(1024)], 'raise'), /already \(1024\): narrow the beam there$/);
   assert.equal(finerHint([s(1024), s(512)], 'raise'), 'raise');
 });
+
+test('a detector at its limit has no signal to noise, and says so; a bare photodiode, with no limit, has one (SP-67)', async () => {
+  const D = { type: 'detector', id: 'D', name: 'D', x: 60, y: 0, angle: 180, length: 10, gain: 1000, vmax: 10 }, S = { ...SRC, gauss: true, w0: 1, width: 2 };
+  const row = async (d, s) => { await open({ elements: [{ ...S, ...s }, { ...D, ...d }] }, 'gauss'); return [readout('D').get('Signal to noise'), E.FF.detectorReading(by('D')).snr]; };
+  const [below, db] = await row({});
+  assert.match(below, /^[\d.]+ dB$/); assert.ok(db > 60);
+  assert.deepEqual(await row({ gain: 1e6 }), ['none: at its limit', null]);
+  assert.match((await row({ gain: 1e6, diode: true }))[0], /^[\d.]+ dB$/);
+  // a fibre photodetector: the same words
+  const net = gain => ({ elements: [{ type: 'fcomp', kind: 'laser', id: 'F', name: 'F', x: -40, y: 0, power: 1 }, { type: 'fcomp', kind: 'pd', id: 'P', name: 'P', x: 40, y: 0, gain, vmax: 10 }], fibres: [{ a: ['F', 0], b: ['P', 0] }] });
+  await open(net(1000), 'gauss'); assert.match(readout('P').get('Signal to noise'), /dB$/);
+  await open(net(1e6), 'gauss'); assert.equal(readout('P').get('Signal to noise'), 'none: at its limit');
+});

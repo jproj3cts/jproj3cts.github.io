@@ -64,7 +64,7 @@ $$
 \overline{i_n^2} = 2q\left(I + I_\text{dark}\right)B_n + \frac{4kTB_n}{G} + i_a^2 B_n, \qquad T = 295\ \text{K},
 $$
 
-and the signal-to-noise ratio is $$20\log_{10}(I / i_n)$$.
+and the signal-to-noise ratio is $$20\log_{10}(I / i_n)$$. With the output at its limit there is none (*none: at its limit*): what comes out is the limit, whatever the light does.
 
 ### Demodulation
 

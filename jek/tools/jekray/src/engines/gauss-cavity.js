@@ -30,7 +30,7 @@ const passAt = (beams, L, k) => { const i = L.path[L.s + k * L.p]; return k < L.
 function passFields(beams, L, mode) {
   const b0 = beams[passAt(beams, L, 0)], F = beamFrame(b0), el = { id: '~pass', type: 'detector', x: F.P0[0], y: F.P0[1], z: F.P0[2], angle: Math.atan2(-F.d[1], -F.d[0]) / deg, length: 1, ...(F.level ? {} : { tip: -Math.asin(F.d[2]) / deg }) };
   const all = [], pw = A => A.J.reduce((a, v) => a + v * v, 0);
-  for (let k = 0, i; k < MAX_PASSES && (i = passAt(beams, L, k)) !== undefined; k++) { const A = beamOnFace(i, el); if (!A || !A[mode] || !(Math.abs(A[mode].ldx) > 0.1)) break; if (/#split/.test(A[mode].coh)) break; all.push(A[mode]); }
+  for (let k = 0, i; k < MAX_PASSES && (i = passAt(beams, L, k)) !== undefined; k++) { const A = beamOnFace(i, el); if (!A || !A[mode] || !(Math.abs(A[mode].ldx) > 0.1)) break; if (A[mode].clip) break; all.push(A[mode]); }
   if (!all.length) return null;
   // each pass's steepest phase across the plane, radians a mm: its slope, and its curvature at the edge of what it lights
   const wins = all.map(A => arrivalWindow([A], Infinity)), curv = q => Math.abs(q[0]) / (q[0] * q[0] + q[1] * q[1]);
@@ -154,18 +154,25 @@ function solveLoop(beams, L, mode, locked, base, src) {
   return { y, rest: yr && yr.map(c => cavC.mul(c, [Math.sqrt(rest / P), 0])), z, delta, dLock, Lg, short };
 }
 /* Every loop's weights for a trace's beams: what beam i counts for in its source's mode k, held(i, k): null where it is in no
-   solved loop, else [{ w: complex, inc, back }], back the group path of the round trips it has made, for its coherence; way(i), the
-   events since beam i left a solved loop, the same for every pass that left it there ('' for one that met none); and the
+   solved loop, else [{ w: complex, inc, back }], back the group path of the round trips it has made, for its coherence; cutPass(i),
+   a name for the pass beam i is of or left on, in a loop that is no steady state ('' in none); and the
    loops whose light the passes traced do not settle (short), by the first beam of each */
 const kept = new WeakMap();
 export function gaussCavities(beams) {
   if (lightMode() !== 'gauss') return null;
   let K = kept.get(beams);
   if (K && K.n === beams.length) return K.v;
-  const loops = cavLoops(beams).filter(L => { const b = beams[L.path[0]]; return b && !b.fan && getEl(b.src); }), by = new Map(), short = new Set(), left = new Set(), lockOf = new Map();
+  const loops = cavLoops(beams).filter(L => { const b = beams[L.path[0]]; return b && !b.fan && getEl(b.src); }), by = new Map(), short = new Set(), cut = new Map(), lockOf = new Map();
   K = { n: beams.length, v: null }; kept.set(beams, K);
   // (light shifted in frequency goes by its own laser's lock, so the lasers' own first)
   loops.sort((a, b) => Math.abs(beams[a.path[a.s]].fo || 0) - Math.abs(beams[b.path[b.s]].fo || 0));
+  // each pass and all it sent on, up to the next pass
+  const eachPass = (L, f) => {
+    for (let k = 0; passAt(beams, L, k) !== undefined; k++) {
+      const next = passAt(beams, L, k + 1), stack = [passAt(beams, L, k)];
+      while (stack.length) { const i = stack.pop(); if (i === next) continue; f(i, k); for (const c of (L.kids.get(i) || [])) stack.push(c); }
+    }
+  };
   for (const L of loops) {
     const b0 = beams[L.path[L.s]], src = getEl(b0.src), lk = L.canon + '|' + L.path[0], lock = ((project.cavityLock || {})[L.canon] || 'lock') === 'lock';
     const sols = srcModes(src).map((md, mode) => {
@@ -173,18 +180,9 @@ export function gaussCavities(beams) {
       if (S && lock && !lockOf.has(lk)) lockOf.set(lk, S.dLock);
       return S;
     });
-    if (sols.some(S => !S)) { short.add(L.path[L.s]); continue; }
+    if (sols.some(S => !S)) { short.add(L.path[L.s]); eachPass(L, (i, k) => cut.set(i, (cut.get(i) || '') + '#pass ' + L.path[L.s] + ':' + k)); continue; }
     if (sols.some(S => S.short > SETTLED)) short.add(L.path[L.s]);
-    // (where light leaves the loop: beside each beam that stays in it, and beside the one that first came round to its start)
-    if (sols.every(S => S.y)) {
-      const round = new Set(Array.from({ length: L.p }, (_, j) => cavEventKey(beams[L.path[L.s + j]].ev)));
-      for (const q of L.kids.values()) if (q.some(c => round.has(cavEventKey(beams[c].ev)))) for (const c of q) if (!round.has(cavEventKey(beams[c].ev))) left.add(c);
-    }
-    // each pass and all it sent on, up to the next pass
-    for (let k = 0; passAt(beams, L, k) !== undefined; k++) {
-      const next = passAt(beams, L, k + 1), stack = [passAt(beams, L, k)];
-      while (stack.length) { const i = stack.pop(); if (i === next) continue; if (!by.has(i)) by.set(i, []); by.get(i).push({ sols, k }); for (const c of (L.kids.get(i) || [])) stack.push(c); }
-    }
+    eachPass(L, (i, k) => { if (!by.has(i)) by.set(i, []); by.get(i).push({ sols, k }); });
   }
   if (!by.size && !short.size) return null;
   const held = (i, mode) => {
@@ -200,8 +198,7 @@ export function gaussCavities(beams) {
     });
     return out;
   };
-  const way = i => { let w = ''; for (let j = i; j >= 0; j = beams[j].parent) { w += '>' + cavEventKey(beams[j].ev); if (left.has(j)) return w; } return ''; };
-  return (K.v = { held, short, way });
+  return (K.v = { held, short, cutPass: i => cut.get(i) || '' });
 }
 /* light on its way to a part by a cavity whose steady state could not be told from the passes traced: what it reads are those
    passes, without the light still going round when they stop */

@@ -7172,6 +7172,41 @@ const TESTS = [
     },
   },
   {
+    name: 'A bench of forty parts copied whole lands clear of itself: no part on another, no cavity made',
+    why: 'all of the forty-part bench copied and pasted on its own tab. Laid 5 mm off, each copy stood on its original, and the light went round between them: 5 cavities, and 4673 beams for the bench’s 140 (SP-180). The copy now goes to the nearest free place: no copy’s outline crosses an original’s, there is no cavity, and the beams are twice what they were',
+    want: 0, tol: 0, unit: ' cavities and overlaps',
+    run: async J => {
+      const file = await (await fetch('/jek/tools/jekray/test/usersim/files/forty.jekray')).json();
+      J.load(file); J.trace();
+      const was = J.project().elements.slice(), beams = J.beams().length;
+      J.paste(J.copy(was.map(e => e.name))); J.trace();
+      const made = J.project().elements.filter(e => !was.includes(e)), cav = J.cavities().length, over = J.overlaps(made.map(e => e.name), was.map(e => e.name)), now = J.beams().length;
+      if (made.length !== was.length || now !== 2 * beams) { console.log('copied whole', JSON.stringify([made.length, was.length, now, beams, cav, over])); return NaN; }
+      return cav + over;
+    },
+  },
+  {
+    name: 'A copy goes to the nearest place free of parts, its fibres with it, and only when 5 mm off is on a part',
+    why: 'a mirror in a beam duplicated: its copy clear of every part, within 60 mm; a 2 mm screen, 5 mm off clear already: 5 mm off as ever; two fibre parts with a bent fibre between them: the copy’s fibre bent at the same place beside its parts; and pasted at a point given (Paste here), exactly there though on a part (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const at = n => { const e = J.byName(n); return [e.x, e.y]; }, made = () => J.sel(), out = {};
+      const els = [src({ name: 'Laser', x: -100, rays: 3 }), { type: 'mirror', name: 'Mirror', x: 0, y: 0, angle: 45, length: 25 }, screen({ name: 'Small', x: 0, y: 80, length: 2 })];
+      J.load(bench('copy', els)); J.trace();
+      J.paste(J.copy(['Mirror'])); const m = made()[0], [mx, my] = at(m);
+      out.mirror = J.overlaps([m], ['Laser', 'Mirror', 'Small']) === 0 && Math.hypot(mx, my) < 60;
+      J.load(bench('copy', els)); J.trace(); J.paste(J.copy(['Small'])); out.small = at(made()[0]).join() === '5,75';
+      J.load(bench('copy', els)); J.trace(); J.paste(J.copy(['Mirror']), [2, 3]); out.here = at(made()[0]).join() === '2,3';
+      J.load(fnet([fc('laser', 'L', { power: 1, x: 0, y: 0 }), fc('pd', 'P', { x: 120, y: 0 })], [['L', 0, 'P', 0]]));
+      const F = J.project().fibres[0]; F.path = [{ x: 60, y: 40, h1: [-10, 0], h2: [10, 0] }]; J.trace();
+      const a0 = at('L'); J.paste(J.copy(['L', 'P']));
+      const b0 = at(made()[0]), G = J.project().fibres[1], d = [b0[0] - a0[0], b0[1] - a0[1]];
+      out.fibre = J.overlaps(made(), ['L', 'P']) === 0 && Math.abs(G.path[0].x - 60 - d[0]) < 1e-3 && Math.abs(G.path[0].y - 40 - d[1]) < 1e-3;
+      const ok = Object.values(out).every(Boolean); if (!ok) console.log('a copy', JSON.stringify([out, mx, my, d, G.path]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A split source pasted with its laser follows the copy',
     why: 'the pasted source points at the pasted laser, not the original',
     want: 1, tol: 0, unit: '',

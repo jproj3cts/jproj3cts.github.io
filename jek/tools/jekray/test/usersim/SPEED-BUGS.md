@@ -474,3 +474,9 @@ SP-219, 220, 223 and 229 are to be measured on a quiet machine.
 
 # fix4-sweeps merged, 24 Dec 2026
 Fixed: SP-195 0d53ba69 (first move after Play on forty parts 1.3 to 1.6 -> 0.16 to 0.35 s; the bar counts the steps traced, then stands at step 1 while the first field is worked out), SP-193 65a01f23, SP-194 f32ec697, SP-214 dac328c2.
+
+# fix5-read and fix5-page merged, 24 Dec 2026
+Readings: SP-221 2da5ebf9, SP-222 3eb45c4a, SP-224 21910c50, SP-225 feb12c12, SP-226 6dfd2f86, SP-227 ca351f85, SP-241 6b744288, SP-228 038871a9.
+Mean optical path in Rays, mm, old -> new: fabry-perot Reflected 70 -> 77.60836, fox-li Leak 70 -> 70.0000079, grating-spectrometer 164.48682 -> 167.67538, pdh-lock Transmitted 436.434 -> 4303.906, rf-10ghz-pla-lens 781.07888 -> 781.11370, rf-24ghz-abs-lens 498.278773 -> 498.279422, rf-24ghz-grin-lens 488.826107 -> 488.825993, rf-24ghz-lens-antenna 743.642825 -> 743.642839. A Michelson with its mirror at 45: 208.08 -> 213.08.
+pdh-lock's mean laser offset -752.0 -> -784.0 Hz (-788.8 with the map split 100 times finer).
+Page: SP-235 6c043ff9, SP-234 6f97bd9a, SP-231 10f36a0c, SP-232 94b4bbdd, SP-233 f5e4dddb, SP-236 94b57902, SP-237 c311d086, SP-239 6ade2e5d, SP-238 f105e2f1, SP-240 2a46f0e3. SP-242 (found by the fixer): a plot whose readings differ only by rounding hung the page for good, 69654c26.

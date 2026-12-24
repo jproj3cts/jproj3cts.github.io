@@ -29,7 +29,7 @@ import { goal } from '../../../shared/io/usage.js';
 import { savesToCloud } from '../io/cloud.js';
 import { downloaded } from '../../../shared/io/cloud-save.js';
 import { hooks } from '../core/hooks.js';
-import { autosaveNow, scheduleSave } from '../io/autosave.js';
+import { autosaveNow, saveTimer, scheduleSave } from '../io/autosave.js';
 import { benchToSave, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
 import { deg, num } from '../core/maths.js';
@@ -764,12 +764,15 @@ export function downloadFile(filename, blob) {
 export function safeFileName(name) {
   return (name || 'bench').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80).trim() || 'bench';
 }
-/* Save's dot: an edit since the bench was opened or saved (a cloud bench is saved as it goes) */
+/* Save's dot: an edit since the bench was opened or saved (a cloud bench is saved as it goes). Kept with the autosave, so
+   that it is there after a reload: written with the edit, and again as it goes */
 export let unsaved = false;
 export function markUnsaved(on) {
+  const was = unsaved;
   unsaved = !!on;
   const d = document.getElementById('saveDot');
   if (d) d.hidden = !on;
+  if (was && !on && !saveTimer && !benchIsOpening()) autosaveNow();
 }
 export function saveFile() {
   if (!accountGate('save the bench as a file')) return;

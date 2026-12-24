@@ -1,5 +1,5 @@
 import { swBusyNow, sweepsListChanged, sweepsSync } from './sweeps-window.js';
-import { fmtFs, fmtFs2, fmtLen } from '../core/format.js';
+import { fmtFixed, fmtFs, fmtFs2, fmtLen } from '../core/format.js';
 import { hooks } from '../core/hooks.js';
 import { facesCross } from '../core/mask.js';
 import { elementSurfaces } from '../core/stl.js';
@@ -65,8 +65,8 @@ export const METRICS = [
   { key: 'full', fam: 'rays', on: 'screen', label: 'Full width', name: el => widthName(screenStats(el)), fmt: fmtLen, goals: ['min', 'match'], get: st => st.full },
   { key: 'centroid', fam: 'rays', on: 'screen', label: 'Centroid position', fmt: fmtLen, goals: ['match', 'min'], get: st => st.centroid, absolute: true },
   // which way the light arrives: its mean direction on the bench (as a part's angle), and off the screen's normal
-  { key: 'dir', fam: 'rays', on: 'screen', label: 'Beam direction on the bench (°)', fmt: v => (+v).toFixed(3) + '\u00b0', goals: ['match', 'min', 'max'], get: st => st.dirDeg },
-  { key: 'tilt', fam: 'rays', on: 'screen', label: 'Arrival angle off the normal (°)', fmt: v => (+v).toFixed(3) + '\u00b0', goals: ['match', 'min', 'max'], get: st => st.tiltDeg, absolute: true },
+  { key: 'dir', fam: 'rays', on: 'screen', label: 'Beam direction on the bench (°)', fmt: v => fmtFixed(v, 3) + '\u00b0', goals: ['match', 'min', 'max'], get: st => st.dirDeg },
+  { key: 'tilt', fam: 'rays', on: 'screen', label: 'Arrival angle off the normal (°)', fmt: v => fmtFixed(v, 3) + '\u00b0', goals: ['match', 'min', 'max'], get: st => st.tiltDeg, absolute: true },
   { key: 'power', fam: 'rays', on: 'screen', label: 'Power received (% of its sources)', fmt: pctTxt, goals: ['max', 'match', 'min'], get: st => st.powerPct },
   { key: 'mw', fam: 'rays', on: 'screen', label: 'Power received (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'], get: st => st.mw },
   { key: 'wfRMS', fam: 'rays', on: 'screen', label: 'Wavefront RMS', fmt: wavesTxt, goals: ['min', 'match'], get: st => st.wfRMS === null ? null : st.wfRMS / (st.nm * 1e-6) },
@@ -421,7 +421,7 @@ export function* optimiseGen(vars, terms, opts) {
   const run = studyRun(!!opts.wait, vars.map(([el]) => el), live);
   // (the bench may have been changed already, between Run and the first slice: an Undo makes its parts anew)
   let evals = 0, moved = !live(), stopped = moved, best = null, budget = opts.budget || (n === 1 ? 90 : Math.min(600, 80 + 70 * n));
-  const now = () => ({ i: evals, n: Math.max(evals, budget), evals, budget, best: best ? best.m : Infinity });
+  const now = () => ({ i: evals, n: Math.max(evals, budget), evals, budget, best: best ? best.m : Infinity, read: best && terms.length === 1 ? best.raw[0] : null });
   const raws = function* (x) {
     const r = yield* run.read(() => { if (x !== start) put(x); }, () => terms.map(t => metricRaw(t.target, t.key)), now);
     if (r.moved) stopped = moved = true;           // (the bench changed meanwhile: it ends there)
@@ -449,7 +449,7 @@ export function* optimiseGen(vars, terms, opts) {
     }
     return m;
   };
-  const history = [], scan = [];
+  const history = [], scan = [], reads = terms.length === 1 ? [] : null;      // (reads: one goal's own reading at the best, not the merit it is turned into)
   let settled = false;
   // asked to stop: every further evaluation is skipped, and the searches run out at once
   let raw1 = null;                                 // (the last evaluation's readings)
@@ -462,12 +462,12 @@ export function* optimiseGen(vars, terms, opts) {
     raw1 = rs;
     const m = meritOf(rs);
     if (m < best.m) best = { m, x: x.slice(), raw: rs };
-    history.push(best.m);
+    history.push(best.m); if (reads) reads.push(best.raw[0]);
     return m;
   };
   const startMerit = meritOf(raw0);
   best = { m: startMerit, x: start.slice(), raw: raw0 };
-  history.push(startMerit);
+  history.push(startMerit); if (reads) reads.push(raw0[0]);
   if (n === 1) {
     const N = 40;
     let bi = 0, bv = Infinity;
@@ -522,7 +522,7 @@ export function* optimiseGen(vars, terms, opts) {
   const ends = uB.map(u => (Math.abs(u) < 1e-4 ? -1 : Math.abs(u - 1) < 1e-4 ? 1 : 0)), outside = uS.map(u => u < -1e-9 || u > 1 + 1e-9);
   // (the bench changed by hand meanwhile: left as it is now)
   if (improved && !moved) { run.back(); if (opts.beforeApply) opts.beforeApply(); put(best.x); traceScene(); } else if (!moved) run.end();
-  return { vars, terms, start, best: best.x, startMerit, bestMerit: best.m, improved, evals: stopped ? history.length - 1 : evals, history, scan, raw0, rawBest: improved ? best.raw : raw0, scale, stopped, moved, settled: settled && !stopped && isFinite(best.m), ends, outside };
+  return { vars, terms, start, best: best.x, startMerit, bestMerit: best.m, improved, evals: stopped ? history.length - 1 : evals, history, reads, scan, raw0, rawBest: improved ? best.raw : raw0, scale, stopped, moved, settled: settled && !stopped && isFinite(best.m), ends, outside };
 }
 /* the whole search at once (the tests, and a script) */
 export function optimiseMany(vars, terms, opts) {
@@ -543,19 +543,22 @@ export function optimiseSaid(r, names) {
   return out.join(' ');
 }
 /* how the best merit fell, trace by trace */
-export function drawConvergence(cv, hist) {
-  const { w, hgt, dpr } = plotSize(cv, () => drawConvergence(cv, hist));
+/* the best found, trace by trace: the merit, or with one goal (of: { key, measure, on }) its own reading */
+export function drawConvergence(cv, hist, of) {
+  const { w, hgt, dpr } = plotSize(cv, () => drawConvergence(cv, hist, of));
   cv._pick = null;                                                             // (a scan's, drawn here before)
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
-  const ys = hist.filter(isFinite);
-  plotCsv(cv, 'optimiser merit', ['trace', 'best_merit'], () => hist.map((m, i) => [i, m]));
+  const has = v => v !== null && isFinite(v), ys = hist.filter(has);
+  plotCsv(cv, of ? 'optimiser' : 'optimiser merit', ['trace', of ? 'best_' + of.key : 'best_merit'], () => hist.map((m, i) => [i, m]));
   if (ys.length < 2) return;
   let y0 = Math.min(...ys), y1 = Math.max(...ys); if (y1 - y0 < 1e-12) { y0 -= 1; y1 += 1; }
-  const A = plotArea(c, w, hgt, [y0, y1], { kind: 'plain', title: 'best merit so far' }, { top: 20 });
+  const sy = of ? metricAxis(of.key, metricBare(of.key, of.measure) + ' on ' + of.on + ', best so far', Math.max(...ys.map(Math.abs))) : { kind: 'plain', title: 'best merit so far' };
+  const A = plotArea(c, w, hgt, [y0, y1], sy, { top: 20 });
   c.strokeStyle = getCss('--jek-cyan'); c.lineWidth = 1.5; c.beginPath();
-  hist.forEach((m, i) => { if (!isFinite(m)) return; const X = A.l + i / (hist.length - 1) * A.w, Y = A.t + A.h - (m - y0) / (y1 - y0) * A.h; i ? c.lineTo(X, Y) : c.moveTo(X, Y); });
+  let pen = false;
+  hist.forEach((m, i) => { if (!has(m)) return; const X = A.l + i / (hist.length - 1) * A.w, Y = A.t + A.h - (m - y0) / (y1 - y0) * A.h; c[pen ? 'lineTo' : 'moveTo'](X, Y); pen = true; });
   c.stroke();
-  drawAxes(c, A, [0, hist.length - 1], [y0, y1], { kind: 'plain', title: 'trace' }, { kind: 'plain', title: 'best merit so far' });
+  drawAxes(c, A, [0, hist.length - 1], [y0, y1], { kind: 'plain', title: 'trace' }, sy);
 }
 
 /* The axis a metric's values go on: lengths get the length units, the rest their own format */
@@ -618,8 +621,9 @@ export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
   const v0 = opts.range ? Math.min(...opts.range) : Math.min(...vs), v1 = opts.range ? Math.max(...opts.range) : Math.max(...vs);
   let y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (y1 - y0 < 1e-12) { y0 -= 1; y1 += 1; }
-  const m = METRICS.find(q => q.key === key);
-  const sx = { kind: 'plain', title: xName }, sy = metricAxis(key, opts.measure || (m ? m.label : ''), Math.max(Math.abs(y0), Math.abs(y1)));
+  // (opts.on: the part it is measured on, named over the plot)
+  const m = METRICS.find(q => q.key === key), named = metricBare(key, opts.measure || (m ? m.label : ''));
+  const sx = { kind: 'plain', title: xName }, sy = metricAxis(key, named + (opts.on ? ' on ' + opts.on : ''), Math.max(Math.abs(y0), Math.abs(y1)));
   const A = plotArea(c, w, hgt, [y0, y1], sy, { top: 20 });
   const X = v => A.l + ((v - v0) / (v1 - v0 || 1)) * A.w;
   const Y = y => A.t + A.h - ((y - y0) / (y1 - y0)) * A.h;
@@ -644,7 +648,7 @@ export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
     const v = v0 + (px - A.l) / A.w * (v1 - v0), q = pts.reduce((a, b) => Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a);
     drawScan(cv, scan, key, best, opts, q);
     // (the figures first: a narrow line cuts the names at its end)
-    return metricText(key, q.raw, Math.max(Math.abs(y0), Math.abs(y1))) + ' at ' + (opts.xShort || opts.x || 'value tried') + ' ' + scanValue(q.v, scan) + (opts.unit ? (opts.unit === '\u00b0' ? '' : ' ') + opts.unit : '') + ' \u00b7 ' + metricBare(key, opts.measure || (m ? m.label : ''));
+    return metricText(key, q.raw, Math.max(Math.abs(y0), Math.abs(y1))) + ' at ' + (opts.xShort || opts.x || 'value tried') + ' ' + scanValue(q.v, scan) + (opts.unit ? (opts.unit === '\u00b0' ? '' : ' ') + opts.unit : '') + ' \u00b7 ' + named;
   };
 }
 
@@ -780,8 +784,9 @@ export function* sensitivityGen(vars, target, key, sliced) {
 let mcRnd = seededRng(1);
 
 /* The settings moved at random within their spreads, the bench traced for each of so many trials, for the page to run
-   in slices (runStudy): returns { samples (sorted), nominal, met }, or null with the bench changed meanwhile. met: the
-   trials that ran a part into another, counted apart, as no bench could be built so. */
+   in slices (runStudy): returns { samples (sorted), nominal, met, done }, or null with the bench changed meanwhile. met:
+   the trials that ran a part into another, counted apart, as no bench could be built so. Each yield carries the same so
+   far (samples as they came, i done), for a study that is stopped. */
 export function* monteCarloGen(vars, target, key, trials, dist) {
   pauseAll();
   const start = vars.map(([el, path]) => getPath(el, path)), samples = [];
@@ -789,8 +794,10 @@ export function* monteCarloGen(vars, target, key, trials, dist) {
   const run = studyRun(true, vars.map(([el]) => el), () => vars.every(([el]) => getEl(el.id) === el) && getEl(target.id) === target);
   let i = 0, met = 0, meet = '';
   const was = overlapping();
-  const now = () => ({ i, n: trials }), r0 = yield* run.read(() => {}, () => metricRaw(target, key), now);
+  let nominal = null;
+  const now = () => ({ i, n: trials, samples, nominal, met }), r0 = yield* run.read(() => {}, () => metricRaw(target, key), now);
   if (r0.moved) return null;
+  nominal = r0.v;
   while (i < trials) {
     const at = vars.map(([el, path], k) => {
       const [lo, hi] = tolSpread(el, path, start[k]);
@@ -804,7 +811,7 @@ export function* monteCarloGen(vars, target, key, trials, dist) {
     if (i < trials && !(yield* run.turn(now))) return null;
   }
   run.end();
-  return { samples: samples.sort((a, b) => a - b), nominal: r0.v, met };
+  return { samples: samples.sort((a, b) => a - b), nominal, met, done: i };
 }
 
 export function drawHistogram(cv, samples, key) {
@@ -814,7 +821,7 @@ export function drawHistogram(cv, samples, key) {
   c.clearRect(0, 0, w, hgt);
   if (!samples.length) return;
   let lo = samples[0], hi = samples[samples.length - 1];
-  if (!(hi > lo)) { const d = Math.abs(lo) * 1e-3 || 1e-9; lo -= d; hi += d; }
+  if (!(hi - lo > 1e-9 * Math.max(Math.abs(lo), Math.abs(hi)))) { const d = Math.abs(lo) * 1e-3 || 1e-9; lo -= d; hi += d; }
   const nb = 24, bins = new Array(nb).fill(0);
   for (const v of samples) bins[clamp(Math.floor((v - lo) / (hi - lo) * nb), 0, nb - 1)]++;
   plotCsv(cv, 'tolerance trials', ['from', 'to', 'trials'], () => bins.map((b, i) => [lo + (hi - lo) * i / nb, lo + (hi - lo) * (i + 1) / nb, b]));

@@ -3949,6 +3949,31 @@ const TESTS = [
     },
   },
   {
+    name: 'Optimise starts with every swept setting ticked, says each range with its unit and as Play has it now; Play says where a run left each',
+    why: 'two lenses swept along the bench: only the first was ticked; a range widened on Play stayed as it was under Vary; after a run Play’s Position said where the lens had been (SP-231); a spread left blank on Tolerance read “± 2 to 5”: now the range and its unit, ± only before a spread typed. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), tab = async t => { D.querySelector('[data-swtab="' + t + '"]').click(); await wait(40); };
+      const sw = (min, max) => ({ x: { min, max, freq: 0.25, phase: 0, wave: 'sine' } });
+      J.load(bench('optall', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ name: 'A', x: 12, sweeps: sw(10, 30) }), bk7Lens({ name: 'B', x: 40, sweeps: sw(35, 45) }), screen({ name: 'Screen', x: 90 })]));
+      D.getElementById('btnSweepsWin').click(); await tab('play');
+      const at = () => [...D.querySelectorAll('#swPlayList .rt-swat')].map(o => +o.textContent), was = at();
+      await tab('opt'); const vary = () => [...D.querySelectorAll('#optVars .r')].map(r => r.textContent), out = [];
+      out.push([...D.querySelectorAll('#optVars input')].every(i => i.checked), vary()[0] === '10 to 30 mm');
+      D.getElementById('optRun').click(); for (let i = 0; i < 400 && (i < 5 || D.getElementById('optRun').disabled); i++) await wait(50);
+      await tab('play'); const x = ['A', 'B'].map(n => J.byName(n).x), now = at();
+      out.push(Math.abs(x[0] - was[0]) > 0.5, now.every((v, i) => Math.abs(v - x[i]) < 0.6));
+      const to = D.querySelector('#swPlayList input[aria-label*=": to"]'); to.value = '32'; to.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(40);
+      await tab('opt'); out.push(vary()[0] === '10 to 32 mm');
+      await tab('tol'); const r = () => D.querySelector('#tolVars .r'), pm = r().querySelector('input');
+      out.push(!/±/.test(r().textContent) && / mm$/.test(r().textContent.replace('mm', ' mm')) && pm.placeholder === '10 to 32');
+      pm.value = '0.2'; pm.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(40); out.push(/±/.test(r().textContent));
+      D.getElementById('sweepsClose').click();
+      if (!out.every(Boolean)) console.log('optimise ticks', JSON.stringify({ out, was, now, x, vary: vary() }));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A sweep\u2019s row says where its setting stands, over its slider, and follows the slider and the play',
     why: 'the value was only in the part\u2019s own panel (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -4655,6 +4680,94 @@ const TESTS = [
       const ok = !!seen && /Scanning Lens/.test(seen.text) && / of 1001/.test(seen.text) && seen.dot && seen.disabled && back && said && gone;
       if (!ok) console.log('scan bar', JSON.stringify({ seen, back, said, gone }));
       return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Monte Carlo stopped shows the trials it got through, and a study stopped with nothing leaves the one before it on show',
+    why: 'a lens moved at random, a sensitivity table on show: it stays while 5000 trials run; stopped, they give their own figures, “Stopped after … of 5000” and their plot (it said only that it had stopped, and the table was gone: SP-232); a sensitivity run stopped at its first step leaves those. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => D.getElementById(id), idle = async () => { for (let i = 0; i < 400 && (i < 3 || $('tolRun').disabled); i++) await wait(25); }, out = [];
+      J.load(bench('mcstop', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ name: 'Lens', sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }), screen({ name: 'Screen', x: 60 })]));
+      $('btnTol').click(); await wait(60); const n0 = $('tolN').value; $('tolN').value = '5000';
+      $('tolSensRun').click(); await idle(); const table = () => !!D.querySelector('#tolSens table'), said = () => $('tolResult').textContent;
+      out.push(table());
+      $('tolRun').click(); await wait(60); out.push(table(), $('tolRun').disabled);
+      for (let i = 0; i < 200 && !/[1-9]\d* of 5000/.test($('swBusyText').textContent); i++) await wait(10);
+      $('swBusyStop').click(); await idle();
+      const m = /^Stopped after (\d+) of 5000\. (\d+) trials of .* Nominal /.exec(said());
+      out.push(!!m && +m[1] >= +m[2] && +m[2] > 1, !table(), $('tolHist').style.display === 'block', J.byName('Lens').x === 0);
+      const was = said(); $('tolSensRun').click(); $('swBusyStop').click(); await idle();
+      out.push(said() === 'Stopped: the bench is as it was. The study before it: ' + was, $('tolHist').style.display === 'block');
+      $('tolN').value = n0; $('sweepsClose').click();
+      if (!out.every(Boolean)) console.log('mc stopped', JSON.stringify({ out, was, now: said() }));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'A scan’s plot names the part it was measured on, and is faded once another part, metric or setting is chosen, until that is scanned or the first is chosen again',
+    why: 'a lens scanned on one screen, the other chosen: the first’s curve stood beside the second’s name, unmarked (SP-236). Now it is faded, says so and offers no “Set to”; the first chosen again it is as it was; another metric fades it too. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => D.getElementById(id), out = [];
+      const pick = async (s, v) => { $(s).value = v; $(s).dispatchEvent(new W.Event('change', { bubbles: true })); await wait(30); };
+      J.load(bench('scanother', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ name: 'Lens', sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }), screen({ id: 'S1', name: 'Near', x: 40 }), screen({ id: 'S2', name: 'Far', x: 60, y: 100 })]));
+      $('btnScan').click(); await wait(60); await pick('scanTarget', 'S1');
+      const T = W.CanvasRenderingContext2D.prototype, was = T.fillText; let drawn = []; T.fillText = function (t, ...a) { drawn.push(String(t)); return was.call(this, t, ...a); };
+      try {
+        $('scanRun').click(); for (let i = 0; i < 200 && (i < 3 || $('scanRun').disabled); i++) await wait(25);
+        const faded = () => $('scanPlot').style.opacity !== '', other = () => /^Of what was chosen before/.test($('scanResult').textContent), set = () => !$('scanSet').hidden;
+        out.push(drawn.some(t => / on Near/.test(t)), !faded(), set());
+        await pick('scanTarget', 'S2'); out.push(faded(), other(), !set());
+        await pick('scanTarget', 'S1'); out.push(!faded(), !other(), set());
+        const m = [...$('scanMetric').options].find(o => !o.disabled && !o.selected).value, m0 = $('scanMetric').value; await pick('scanMetric', m); out.push(faded(), other()); await pick('scanMetric', m0); out.push(!faded());
+      } finally { T.fillText = was; }
+      $('sweepsClose').click();
+      if (!out.every(Boolean)) console.log('scan other', JSON.stringify(out), drawn.filter(t => /on|spot/.test(t)).slice(-3).join('|'));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'Export data keeps its rows where they are while the plots are counted, and comes with a new scan’s results ticked, from the button beside the scan’s own PNG and CSV',
+    why: 'the row of plots was a line longer while they were counted, so the rows below it moved up under the pointer 9.8 px as the count came; and after a scan its results were there unticked, to be found (SP-237). A lens scanned, More formats… pressed: the window opens with Sweep results ticked, no row moves; opened again with nothing new, they are not. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => D.getElementById(id), out = [];
+      const until = async f => { for (let i = 0; i < 400 && !f(); i++) await wait(20); return f(); };
+      const tops = () => ['screens', 'beams', 'sweeps', 'bench'].map(k => Math.round($('dataKind-' + k).closest('label').getBoundingClientRect().top)).join();
+      J.load(bench('expscan', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ name: 'Lens', sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }), screen({ name: 'Screen', x: 60 })]));
+      const opened = async b => { b.click(); const early = tops(), counting = /counting/.test($('dataKinds').textContent); await until(() => !/counting/.test($('dataKinds').textContent)); const late = tops(), on = $('dataKind-sweeps').checked; $('dataClose').click(); return { counting, still: early === late, on, early, late }; };
+      try {
+        const none = await opened($('btnExportData')); out.push(none.counting, none.still, !none.on);
+        $('btnScan').click(); await wait(60); $('scanRun').click(); await wait(60); await until(() => !$('scanRun').disabled);
+        const more = $('scanMore'); out.push(!!more && more.getBoundingClientRect().width > 0);
+        const after = await opened(more || $('btnExportData')); out.push(after.still, after.on);
+        const again = await opened($('btnExportData')); out.push(again.still, !again.on);
+        if (!out.every(Boolean)) console.log('export scan', JSON.stringify([out, none, after, again]));
+      } finally { if ($('dataDialog').open) $('dataDialog').close(); $('sweepsClose').click(); }
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'With one goal the optimiser’s plot, its CSV and what it says as it goes are the goal’s own reading, not minus it',
+    why: 'the largest coupling into a fibre sought with two settings: the plot was of the merit, minus the coupling, going down as it got better (SP-239). It is now the best coupling so far in %, rising to the figure in the table; with two goals it is the merit still. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => D.getElementById(id), out = [];
+      const sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      J.load(bench('optfibre', [src({ name: 'S', x: -20, wavelength: 1550, gauss: true, w0: 0.0052 }), { type: 'fibre', id: 'f', name: 'Tip', x: -19.99, y: 0.003, angle: 180, core: 8.2, na: 0.14, sweeps: { y: sw(-0.005, 0.005), angle: sw(178, 182) } }]));
+      const T = W.CanvasRenderingContext2D.prototype, was = T.fillText; let drawn = []; T.fillText = function (t, ...a) { drawn.push(String(t)); return was.call(this, t, ...a); };
+      const run = async () => { drawn = []; $('optRun').click(); await wait(30); for (let i = 0; i < 400 && $('optRun').disabled; i++) await wait(25); await wait(60); const C = $('optScan')._csv; return { cols: C.cols, rows: typeof C.rows === 'function' ? C.rows() : C.rows }; };
+      try {
+        $('btnOptimise').click(); await wait(60);
+        const sel = [...D.querySelectorAll('#optTerms select')].find(s => [...s.options].some(o => o.value === 'couple')); sel.value = 'couple'; sel.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(30);
+        const A = await run(), v = A.rows.map(r => r[1]), end = v[v.length - 1];
+        out.push(A.cols[1] === 'best_couple', v[0] > 0 && end > v[0] && end <= 100, v.every((q, i) => !i || q >= v[i - 1]), drawn.some(t => /^Coupling efficiency on Tip, best so far/.test(t)), !drawn.some(t => /merit/.test(t)));
+        $('optAddTerm').click(); await wait(30);
+        const M = await run(); out.push(M.cols[1] === 'best_merit', drawn.some(t => /^best merit so far/.test(t)));
+        if (!out.every(Boolean)) console.log('opt plot', JSON.stringify([out, A.cols, v.slice(0, 2), end, M.cols]));
+      } finally { T.fillText = was; $('sweepsClose').click(); }
+      return out.every(Boolean) ? 1 : 0;
     },
   },
   {
@@ -12647,7 +12760,7 @@ const TESTS = [
     why: 'the diffraction at each screen was worked out inside the click, so the menu looked dead for as long as it took (1 when the window is open, saying so, with nothing begun)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      const d = rigDoc(), dlg = d.getElementById('dataDialog'), said = () => d.getElementById('dataKinds').textContent;
+      const d = rigDoc(), dlg = d.getElementById('dataDialog'), said = () => d.getElementById('dataKinds').textContent + ' ' + d.getElementById('dataNote').textContent;
       J.load(bench('dwait', [src({ name: 'HeNe', x: -60, gauss: true, w0: 1, popN: 128 }), screen({ name: 'Screen', x: 60 })]));
       d.getElementById('btnExportData').click();
       const open = dlg.open, begun = !!d.querySelector('.rt-dataprobe'), waits = /being worked out/.test(said());
@@ -22168,6 +22281,82 @@ const TESTS = [
         console.log('heavy wait', JSON.stringify(res));
         return !cost.heavy && /^This field will take about \d+ s: /.test(box) && /Screen/.test(box) && /^Computing .* \(about \d+ s in all\)$/.test(line) && gone && a === '' && order.indexOf('bench') > 0 && cost.last.took > 0 && cost.last.took <= ran + 100 ? 1 : 0;
       } finally { f.remove(); }
+    },
+  },
+  {
+    name: 'A field left before it is done is let go, and what was said of it with it',
+    why: 'the page as a reader has it (workers on): a field of many seconds, said over the bench (“This field will take about…”), and Gaussian beams chosen: half a second later the box and the bar are gone and the worker is on nothing; back to the field, the box; then a quick field’s grid put to 1024 points and back: the quick one is still on show and the box gone (it stayed for good: SP-235). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const L = (id, y, popN) => ({ type: 'source', id, name: id, x: -60, y, angle: 0, wavelength: 633, gauss: true, w0: 1, width: 4, rays: 11, popModel: '2d', popN, popSet: true });
+      const bench = n => ({ format: 'jekray', version: 1, light: LM.field, elements: [L('A', 0, n), L('B', 3, n), { type: 'stop', id: 'I', name: 'Iris', x: -20, y: 0, angle: 0, shape: 'round', aperture: 3 }, { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 0, angle: 180, length: 12 }] });
+      const box = () => { const b = D.querySelector('.rt-heavy'); return !!b && !b.hidden; }, bar = () => [...D.querySelectorAll('.rt-activity')].some(b => !b.hidden && /Computing.*field/.test(b.textContent)), light = k => D.querySelector('.three [data-light="' + k + '"]').click(), out = [];
+      J.load(bench(1024));
+      out.push(await until(() => box() && bar() && J.fieldJobs().length));
+      light('gauss'); await wait(500); out.push(!box(), !bar(), !J.fieldJobs().length);
+      light('field'); out.push(await until(box)); light('rays'); await wait(500); out.push(!box());
+      J.load(bench(128)); await J.settled(20000); out.push(!box());
+      const grid = n => { for (const q of ['A', 'B']) J.set(q, { popN: n }); };
+      grid(1024); out.push(await until(box)); grid(128); await wait(600); out.push(!box(), !J.fieldJobs().length);
+      return out.every(Boolean) ? 1 : (console.log('field left', JSON.stringify(out)), 0);
+    }),
+  },
+  {
+    name: 'A double click on a button that opens and shuts, or plays and pauses, is one click, and so is one on a part in 3D',
+    why: 'the page as a reader has it (the rig’s own events come one on the other): View, + Add and a sweep row’s Play and Pause each clicked twice, the second marked as a double click’s: the menu and the picker are open, the sweep plays, then is paused (each second click undid the first: SP-234). In 3D a part clicked twice at once keeps its arrows, and clicked once more later has its rings. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, W, wait }) => {
+      J.load({ format: 'jekray', version: 1, light: LM.rays, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -40, y: 0, angle: 0 }, { type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40, length: 20, sweeps: { y: { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'sine' } } }] });
+      const two = b => { for (const detail of [1, 2]) b().dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, detail })); }, out = [];
+      for (const id of ['btnView', 'btnAddPart']) { two(() => D.getElementById(id)); out.push(D.getElementById(id).getAttribute('aria-expanded') === 'true'); D.body.click(); }
+      D.getElementById('btnSweepsWin').click(); await wait(300);
+      const row = () => D.querySelector('#swPlayList .rt-play'), plays = () => row().getAttribute('aria-pressed') === 'true';
+      two(row); await wait(200); out.push(plays()); two(row); await wait(200); out.push(!plays());
+      await J.view3d.set(true); J.view3d.view('top'); await wait(300);
+      const click = detail => { const s = J.view3d.screenOf('Lens'); J.view3d.pointer('pointerdown', s.x, s.y); D.querySelector('canvas.rt-v3d').dispatchEvent(new W.MouseEvent('mousedown', { bubbles: true, detail })); J.view3d.pointer('pointerup', s.x, s.y, { buttons: 0 }); };
+      click(1); click(2); out.push(J.view3d.gizmo() === 'move'); click(1); out.push(J.view3d.gizmo() === 'rotate');
+      if (!out.every(Boolean)) console.log('double clicks', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    }),
+  },
+  {
+    name: 'The dot on Save is there after a reload while the bench has changes not saved, and gone once it is saved',
+    why: 'the page as a reader has it: a lens nudged by the keyboard and the page reloaded: the bench is as it was left and the dot still on (it was gone, though nothing was saved: SP-233); saved as a file, reloaded: no dot. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ W, wait, until }) => {
+      const J = () => W.JEKray, dot = () => !W.document.getElementById('saveDot').hidden, out = [];
+      const again = async () => { W.__old = true; W.location.reload(); await until(() => !W.__old && J() && J().load && J().settled); await wait(400); };
+      J().load({ format: 'jekray', version: 1, light: LM.rays, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40, length: 20 }] });
+      J().select('Lens'); benchKey('ArrowUp', { target: W.document.getElementById('bench') }); await wait(700);
+      const y = J().byName('Lens').y; out.push(y > 0, dot());
+      await again(); out.push(J().byName('Lens').y === y, dot());
+      W.HTMLAnchorElement.prototype.click = () => {}; W.document.getElementById('btnSaveFile').click(); await wait(100); out.push(!dot());
+      await again(); out.push(J().byName('Lens').y === y, !dot());
+      if (!out.every(Boolean)) console.log('dot kept', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    }),
+  },
+  {
+    name: 'A straight order reads 0.00°, a ray’s s and p halves are one ray under the Rays plot, a pattern’s rays are counted beside Rays, and a waist’s size and place have a row each',
+    why: 'SP-238: a grating’s order 0 read “-0.00°”; the Readout had 91 rays and the plot’s line 182; a source of 3 rays sent 7 with nothing beside the 3; the waist’s row held its size and how far off it was. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [], panel = () => D.getElementById('panel');
+      const row = t => { const d = [...panel().querySelectorAll('dt')].find(q => q.textContent === t); return d ? d.nextElementSibling.textContent : null; };
+      const seen = async n => { J.select(n); await wait(80); return panel().textContent; };
+      const load = light => J.load({ format: 'jekray', version: 1, light: { rays: light === 'rays', envelope: light === 'gauss', field: false }, elements: [
+        { type: 'source', id: 's', name: 'S', x: -40, y: 0, angle: 0, wavelength: 633, width: 4, divergence: 0, rays: 3, pattern: 'hex', gauss: true, w0: 1 },
+        { type: 'source', id: 's2', name: 'S2', x: -40, y: 80, angle: 0, wavelength: 633, width: 4, divergence: 0, rays: 1, gauss: true, w0: 1 },
+        { type: 'grating', id: 'g', name: 'G', x: 0, y: 80, angle: 1e-15, length: 20, lpmm: 300 }, { type: 'screen', id: 'c', name: 'Screen', x: 60, y: 0, angle: 180, length: 25, absorb: true }] });
+      load('gauss');
+      const g = await seen('G'); out.push(!/-0\.00°/.test(g), /Order 0[^°]*0\.00°/.test(g));
+      const src = await seen('S'), all = [...panel().querySelectorAll('.rt-pt-row')].find(r => !r.hidden && /^Rays in all/.test(r.textContent)); out.push(!!all && /7/.test(all.textContent));
+      await seen('Screen'); const w = row('Waist'), at = row('Waist at'); out.push(!!w && !/ahead|behind|here/.test(w), !!at && /ahead|behind|here/.test(at));
+      load('rays'); await seen('Screen'); const hit = row('Rays hitting');
+      const tab = [...panel().querySelectorAll('button')].find(b => b.textContent === 'Rays'); tab.click(); await wait(80);
+      const said = /, (\d+) rays?[.,]/.exec(panel().textContent); out.push(!!said && said[1] === hit);
+      if (!out.every(Boolean)) console.log('small words', JSON.stringify([out, w, at, hit, said && said[0], /Order 0.{0,30}/.exec(g)]));
+      return out.every(Boolean) ? 1 : 0;
     },
   },
   {

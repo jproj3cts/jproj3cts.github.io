@@ -108,7 +108,7 @@ const EXAMPLE_WORDS = {
   michelson: 'experiment interference path difference beamsplitter', 'mach-zehnder': 'experiment interference beamsplitter mzi',
   'fabry-perot': 'resonator etalon fsr mirrors', 'fox-li': 'resonator laser mode', 'pdh-lock': 'experiment pdh laser frequency stabilisation stabilization feedback eom modulator resonator',
   'laser-threshold': 'experiment resonator pump slope', 'youngs-double-slit': 'experiment interference wave', 'poissons-spot': 'experiment arago fresnel shadow',
-  'plano-convex': 'spherical aberration singlet', 'lens-aberrations': 'coma astigmatism', 'tight-focus': 'objective microscope numerical aperture',
+  'plano-convex': 'spherical aberration singlet focus focal length focusing', 'lens-aberrations': 'coma astigmatism focus focal', 'tight-focus': 'lens objective microscope numerical aperture',
   'maltese-cross': 'objective microscope polarization', 'off-axis-parabola': 'oap mirror', 'vortex-beams': 'oam spiral phase plate laguerre',
   'optical-differentiator': 'fourier optics spatial filter', 'optical-integrator': 'fourier optics spatial filter',
   'wollaston-polarimeter': 'experiment polarization waveplate balanced', 'optical-isolator': 'polarization polariser', 'grating-spectrometer': 'experiment diffraction wavelength',

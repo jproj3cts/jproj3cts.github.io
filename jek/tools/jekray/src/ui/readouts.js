@@ -1,5 +1,5 @@
 import { overlapRows } from './overlaps.js';
-import { fmtDbm, fmtFreq, fmtGHz, fmtHz, fmtLen, fmtMw, fmtWl } from '../core/format.js';
+import { fmtDbm, fmtFixed, fmtFreq, fmtGHz, fmtHz, fmtLen, fmtMw, fmtWl } from '../core/format.js';
 import { absorbAt, absorbFrom, absorbRange, glassKey, matLabel, outOfRange, refIndex } from '../core/glass.js';
 import { rangeWords } from '../../../shared/core/glass-cat.js';
 import { beamAt } from '../core/beams-hom.js';
@@ -280,8 +280,7 @@ function updateReadoutsIn(container, el) {
       lost = lostAberration(el);
       rows.push(B.wy ? ['Beam radius w (in, out of plane)', fmtLen(B.w) + ', ' + fmtLen(B.wy)] : ['Beam radius w', fmtLen(B.w)],
         ['Wavefront radius', fmtLen(B.R)],
-        ['Waist', fmtLen(B.w0) + (Math.abs(B.waistDist) < 1e-6 ? ' here' : (B.waistDist > 0 ? ' ' + fmtLen(B.waistDist) + ' ahead' : ' ' + fmtLen(-B.waistDist) + ' behind')),
-        ], ['Rayleigh range', fmtLen(B.zR)]);
+        ['Waist', fmtLen(B.w0)], ['Waist at', Math.abs(B.waistDist) < 1e-6 ? 'here' : fmtLen(Math.abs(B.waistDist)) + (B.waistDist > 0 ? ' ahead' : ' behind')], ['Rayleigh range', fmtLen(B.zR)]);
       if (lost) rows.splice(rows.findIndex(r => /^Beam radius w/.test(r[0])) + 1, 0, ['w with ' + lost.name + '\u2019s aberration', 'about ' + fmtLen(+(B.w * lost.ratio).toPrecision(2))]);
       if (st.wfRMS != null && isFinite(st.wfRMS)) {
         const waves = d => (+(d / (st.nm * 1e-6)).toPrecision(4)) + ' λ';
@@ -352,7 +351,7 @@ function updateReadoutsIn(container, el) {
     const C = el.type === 'detector' ? rfCoupling(el) : null, ghz = el.type === 'source' ? rf.ghz : C && C.beam ? C_NM_GHZ / (C.beam.lam * 1e6) : null;
     const B = ghz ? rfBeam(rf, ghz) : null, M = hornComps(rf.kind), P = hornPattern(rf.kind, rf.a, rf.L, hornLam(el));
     const beamRows = B ? [['Wavelength at ' + fmtGHz(C_NM_GHZ / ghz), fmtLen(B.lam)], ['Fitted Gaussian at the aperture, w', fmtLen(B.wa)],
-      ['Waist, w\u2080', fmtLen(B.w0) + ', ' + fmtLen(B.dz) + ' behind the aperture'], ['Rayleigh range', fmtLen(B.zR)],
+      ['Waist, w\u2080', fmtLen(B.w0)], ['Waist at', fmtLen(B.dz) + ' behind the aperture'], ['Rayleigh range', fmtLen(B.zR)],
       ['Divergence, 1/e\u00b2 half-angle', (B.theta / deg).toPrecision(3) + '\u00b0'],
       ['Gaussicity', (100 * M.gauss).toPrecision(3) + '%' + (M.comps.length > 1 ? '; ' + M.comps.length + ' modes carry ' + (100 * M.carried).toPrecision(3) + '%' + (M.cross > 1e-4 ? ', ' + (100 * M.cross).toPrecision(2) + '% is cross-polar' : '') : '')],
       ['Directivity', P.dir.toFixed(1) + ' dBi']] : [];
@@ -403,7 +402,7 @@ function updateReadoutsIn(container, el) {
     const all = (came.size ? [...came] : figureNms().map(nm => [nm, 0])).sort((a, b) => a[0] - b[0]), few = all.slice(0, 8);
     const rows = few.flatMap(([nm, ldy]) => {
       const at = all.length > 1 ? ' at ' + nm + ' nm' : '', lit = Math.asin(clamp(nm * 1e-6 * el.lpmm / 2, -1, 1)) / deg;
-      return [...gratingOrders(el, nm, ldy, 1).map(o => ['Order ' + (o.m > 0 ? '+' : '') + o.m + at, (Math.asin(o.ty) / deg).toFixed(2) + '°, ' + (100 * o.eff).toPrecision(3) + '%']),
+      return [...gratingOrders(el, nm, ldy, 1).map(o => ['Order ' + (o.m > 0 ? '+' : '') + o.m + at, fmtFixed(Math.asin(o.ty) / deg, 2) + '°, ' + (100 * o.eff).toPrecision(3) + '%']),
         ['Littrow angle, order 1' + at, lit.toFixed(2) + '°']];
     });
     parts = [rows, (all.length > 1 ? (few.length < all.length ? 'The first ' + few.length + ' of ' + all.length + ' wavelengths, for' : 'For') : 'At ' + all[0][0] + ' nm, for') + ' the light ' + (came.size ? 'arriving' : 'arriving square on') + '. Angles from the grating’s normal.'];

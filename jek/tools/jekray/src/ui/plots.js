@@ -43,7 +43,8 @@ function axisScale(kind, a, b) {
 function axisTicks(a, b, spec, target) {
   const [k, unit] = axisScale(spec.kind, a, b);
   const A = a * k, B = b * k, span = B - A, ticks = [];
-  if (!(span > 0) || !isFinite(span)) return { ticks, unit };
+  // (none over a range that is rounding alone: a step that small cannot be counted by)
+  if (!(span > 1e-12 * Math.max(Math.abs(A), Math.abs(B))) || !isFinite(span)) return { ticks, unit };
   // (two labels at least, whatever round numbers the range happens to miss: one alone gives no scale)
   const held = s => Math.floor(B / s + 1e-9) - Math.ceil(A / s - 1e-9) + 1;
   let step = niceStep(span / Math.max(1, target));
@@ -282,7 +283,7 @@ function plotSaveBtns(cv, more) {
   // one Free account badge for them all, the reason in each one's title (more: another save beside them, a part's Data)
   return acctMark(h('span', { class: 'rt-save' }, b('PNG', 'png', 'Save this plot as a picture'), b('CSV', 'csv', 'Save the numbers behind this plot'), more || null), 'save plots');
 }
-export function plotSaveRow(cv, hidden) { const r = h('div', { class: 'rt-zoom rt-saverow' }, plotSaveBtns(cv)); r.hidden = !!hidden; cv._saveRow = r; return r; }
+export function plotSaveRow(cv, hidden, more) { const r = h('div', { class: 'rt-zoom rt-saverow' }, plotSaveBtns(cv, more)); r.hidden = !!hidden; cv._saveRow = r; return r; }
 export function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       // (beside: a button that goes next to Reset)
   // curves that rise from zero stretch up and down from their baseline, wherever the cursor is
   const yAt = p => yFromBase && yFromBase() ? 0 : p;

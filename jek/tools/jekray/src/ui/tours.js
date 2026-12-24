@@ -538,8 +538,7 @@ export function wireTours() {
       for (const [el, path] of allSweeps()) {
         const cb = h('input', { type: 'checkbox', checked: !off.has(el.id + '|' + path), 'data-k': el.id + '|' + path });
         const sw = el.sweeps[path], name = sweptPart(el) + ': ' + settingName(el, path);
-        const pm = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-tolpm', 'aria-label': name + ': spread, ±', placeholder: (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)),
-          value: sw.tol > 0 ? String(sw.tol) : '', title: 'The spread: ± about the setting\u2019s value. Blank: its From\u2013To range' });
+        const pm = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-tolpm', 'aria-label': name + ': spread, ±', title: 'The spread: ± about the setting\u2019s value. Blank: its From\u2013To range' });
         pm.addEventListener('change', () => {
           const v = Number(pm.value.trim());
           if (pm.value.trim() && !(v > 0 && isFinite(v))) { pm.value = sw.tol > 0 ? String(sw.tol) : ''; boxNote(pm, 'Must be over 0'); return; }
@@ -547,9 +546,11 @@ export function wireTours() {
           if (pm.value.trim()) sw.tol = v; else delete sw.tol;
           changed(false);
         });
-        // (its range changed on Play, or put back by Undo: the same here)
-        pm._show = () => { if (document.activeElement === pm) return; pm.value = sw.tol > 0 ? String(sw.tol) : ''; pm.placeholder = (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)); };
-        varsBox.append(h('label', null, cb, name, h('span', { class: 'r' }, '\u00b1 ', pm)));
+        // (its range changed on Play, or put back by Undo: the same here; ± only before a spread that is about the value)
+        const word = h('span');
+        pm._show = () => { word.textContent = sw.tol > 0 ? 'spread \u00b1' : 'spread'; if (document.activeElement === pm) return; pm.value = sw.tol > 0 ? String(sw.tol) : ''; pm.placeholder = (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)); };
+        pm._show();
+        varsBox.append(h('label', null, cb, name, h('span', { class: 'r' }, word, ' ', pm, h('span', { class: 'u' }, swUnit(el, path)))));
       }
       fillTargets(targetSel);
       fillMetrics(targetSel, metricSel, famBox);
@@ -592,23 +593,26 @@ export function wireTours() {
       hist.style.display = 'block';
       drawHistogram(hist, samples, key);
       const t = metricTexts(key, [nominal, mean, sd, pick(0.5), pick(0.9), samples[n - 1]]);
-      result.textContent = n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + t[0] + '; mean ' + t[1] + ', sigma ' + t[2] + '; median ' + t[3] + ', 90% within ' + t[4] + ', worst ' + t[5] + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
+      result.textContent = (S.asked > S.done ? 'Stopped after ' + S.done + ' of ' + S.asked + '. ' : '') + n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + t[0] + '; mean ' + t[1] + ', sigma ' + t[2] + '; median ' + t[3] + ', 90% within ' + t[4] + ', worst ' + t[5] + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
     };
     document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
     const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun');
-    // either study run on the page (runStudy), and its answer kept and shown
-    const run = (gen, what, n, unit, keep) => {
+    // either study run on the page (runStudy), and its answer kept and shown; what was found before stays until then.
+    // part: what a study stopped has to show for itself, of its last slice (Monte Carlo's trials so far), if anything
+    const run = (gen, what, n, unit, keep, part = () => null) => {
       const of = studiesOf();
+      let had = null;
       senBtn.disabled = mcBtn.disabled = true;
-      shown = null; showTol();
       runStudy(gen, what, n, (r, stopped) => {
         senBtn.disabled = mcBtn.disabled = false;
         changed(false);
-        if (studiesOf() !== of) result.textContent = 'Stopped, as another bench was opened.';
-        else if (stopped) result.textContent = 'Stopped: the bench is as it was.';
-        else if (!r) result.textContent = 'Stopped, as the bench was changed: run it again.';
-        else keep(r);
-      }, { tab: 'tol', unit });
+        const got = r || stopped && had && part(had), other = studiesOf() !== of;
+        if (got && !other) { keep(got); return; }
+        if (other) shown = null;
+        showTol(true);
+        result.textContent = other ? 'Stopped, as another bench was opened.'
+          : (stopped ? 'Stopped: the bench is as it was.' : 'Stopped, as the bench was changed: run it again.') + (shown ? ' The study before it: ' + result.textContent : '');
+      }, { tab: 'tol', unit, slice: q => { had = q; } });
     };
     senBtn.addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
@@ -633,11 +637,11 @@ export function wireTours() {
       const dist = document.getElementById('tolDist').value;
       if (!vars.length || !target || !key) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
       const read = metricRead([[target, key]]);
-      run(monteCarloGen(vars, target, key, trials, dist), 'Tolerance study', trials, 'trials', ({ samples, nominal, met }) => {
-        if (!samples.length) { result.textContent = met ? 'No trial could be built: the parts met in ' + (met === trials ? 'every one.' : met + ' of ' + trials + ', and the rest gave no reading.') : 'No trial produced a reading there.'; return; }
-        keepStudy('tolerance', { target: target.name, metric: metricName(key, target) || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', key, read, samples: samples.slice(), met });
+      run(monteCarloGen(vars, target, key, trials, dist), 'Tolerance study', trials, 'trials', ({ samples, nominal, met, done }) => {
+        if (!samples.length) { shown = null; showTol(); result.textContent = met ? 'No trial could be built: the parts met in ' + (met === trials ? 'every one.' : met + ' of ' + trials + ', and the rest gave no reading.') : 'No trial produced a reading there.'; return; }
+        keepStudy('tolerance', { target: target.name, metric: metricName(key, target) || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', key, read, samples: samples.slice(), met, done, asked: trials });
         shown = STUDIES.tolerance; showTrials();
-      });
+      }, q => (q.samples && q.samples.length > 1 ? { samples: q.samples.slice().sort((a, b) => a - b), nominal: q.nominal, met: q.met, done: q.i } : null));
     });
   }
 
@@ -706,7 +710,7 @@ export function wireTours() {
     document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow()); relabel(); });
     SW_GATE.opt = () => designPro('optimise the bench');
     document.getElementById('btnOptimise').addEventListener('click', () => openSweeps('opt'));
-    SW_SYNC.opt = () => { for (const b of termsBox.querySelectorAll('select')) if (b._again) b._again(); };
+    SW_SYNC.opt = () => { for (const b of termsBox.querySelectorAll('select')) if (b._again) b._again(); for (const r of varsBox.querySelectorAll('.r')) r._show(); };
     // (filled again for a list changed, by Undo say, or the dock opened again: what was set up on this bench stays, and what
     // the last search found with it while the same settings are swept)
     let filledFor = null, ticks = new Map();
@@ -715,14 +719,16 @@ export function wireTours() {
       if (!same) ticks = new Map();
       for (const cb of same ? varsBox.querySelectorAll('input') : []) ticks.set(cb.dataset.k, cb.checked);
       filledFor = studiesOf();
-      const known = allSweeps().some(([el, path]) => ticks.has(el.id + '|' + path));
       varsBox.replaceChildren();
-      allSweeps().forEach(([el, path], i) => {
+      for (const [el, path] of allSweeps()) {
         const cb = h('input', { type: 'checkbox', 'data-k': el.id + '|' + path });
-        cb.checked = known ? !!ticks.get(el.id + '|' + path) : i === 0;
-        const sw = el.sweeps[path];
-        varsBox.append(h('label', null, cb, sweptPart(el) + ': ' + settingName(el, path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
-      });
+        cb.checked = ticks.get(el.id + '|' + path) !== false;                    // (a new one ticked, as on Tolerance)
+        const sw = el.sweeps[path], unit = swUnit(el, path), range = h('span', { class: 'r' });
+        // (its range as Play has it now)
+        range._show = () => { range.textContent = (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)) + (unit && unit !== '\u00b0' ? ' ' : '') + unit; };
+        range._show();
+        varsBox.append(h('label', null, cb, sweptPart(el) + ': ' + settingName(el, path), range));
+      }
       termsBox.replaceChildren();
       for (const q of was.length ? was : [null]) termsBox.append(termRow(q));
       relabel();
@@ -750,9 +756,10 @@ export function wireTours() {
         keepStudy('optimiser', { evals: r.evals, stopped: !!r.stopped, settled: r.settled, improved: !!r.improved, startMerit: r.startMerit, bestMerit: r.bestMerit,
           vars: vars.map(([el, path], i) => ({ part: el.name, path, start: r.start[i], best: r.improved ? r.best[i] : r.start[i] })),
           terms: terms.map((q, i) => ({ target: q.target.name, metric: metricName(q.key, q.target) || q.key, goal: q.goal === 'match' ? 'match ' + q.targetVal : q.goal, start: r.raw0[i], best: r.improved ? r.rawBest[i] : r.raw0[i] })),
-          history: r.history.slice(), scan: r.scan.map(q => ({ v: q.v, raw: q.raw })) });
+          history: r.history.slice(), reads: r.reads && r.reads.slice(), scan: r.scan.map(q => ({ v: q.v, raw: q.raw })) });
         scanCv.style.display = 'block';
         if (vars.length === 1 && terms.length === 1 && r.scan.length && !r.stopped) drawScan(scanCv, r.scan, terms[0].key, r.improved ? r.best[0] : r.start[0], { measure: metricName(terms[0].key, terms[0].target) });
+        else if (r.reads) drawConvergence(scanCv, r.reads, { key: terms[0].key, measure: metricName(terms[0].key, terms[0].target), on: terms[0].target.name });
         else drawConvergence(scanCv, r.history);
         result.textContent = optimiseSaid(r, vars.map(([el, path]) => el.name + ': ' + settingName(el, path))) + readSaid({ read });
         const rows = vars.map(([el, path], i) => [el.name + ': ' + settingName(el, path), f(r.start[i]) + (r.improved ? ' \u2192 ' + f(r.best[i]) : '')]);
@@ -763,7 +770,7 @@ export function wireTours() {
         table.hidden = false;
       };
       // (Stop ends the search with the best found so far)
-      const me = runStudy(gen, 'Optimising', 0, finish, { tab: 'opt', unit: 'traces', keeps: true, slice: q => { if (isFinite(q.best)) result.textContent = 'Best merit so far ' + f(q.best) + '.'; } });
+      const me = runStudy(gen, 'Optimising', 0, finish, { tab: 'opt', unit: 'traces', keeps: true, slice: q => { if (isFinite(q.best)) result.textContent = q.read !== null ? 'Best so far: ' + metricBare(terms[0].key, metricName(terms[0].key, terms[0].target)) + ' ' + metricText(terms[0].key, q.read) + '.' : 'Best merit so far ' + f(q.best) + '.'; } });
       result.textContent = '';
     });
   }
@@ -774,7 +781,8 @@ export function wireTours() {
     const varSel = document.getElementById('scanVar'), targetSel = document.getElementById('scanTarget'), metricSel = document.getElementById('scanMetric');
     const famBox = document.getElementById('scanFam'), cv = document.getElementById('scanPlot'), result = document.getElementById('scanResult');
     const runBtn = document.getElementById('scanRun'), setBox = document.getElementById('scanSet');
-    cv.after(plotSaveRow(cv, true));
+    cv.after(plotSaveRow(cv, true, h('button', { class: 'rt-zb', type: 'button', id: 'scanMore', title: 'Export data…: this scan as JSON, Excel, NumPy or MATLAB, with the rest of the bench’s numbers if wanted',
+      onclick: () => document.getElementById('btnExportData').click() }, 'More formats…')));
     // what it measures (the tab of measures and the one picked in it), kept in the browser as its Steps are: found again
     // wherever the part measured offers it
     const measure = () => {
@@ -828,7 +836,9 @@ export function wireTours() {
       if (keep && shown && shown === STUDIES.scan) showScan(); else clearScan();
     };
     // the scan on show and the state it was last drawn in: where its setting was, and whether the bench had changed since
-    let shown = null, shownAt = null, shownOld = false;
+    let shown = null, shownAt = null, shownOld = false, shownOther = false;
+    // (another setting, detector or metric chosen since: the plot is not of what stands beside it)
+    const other = S => varSel.value !== S.id + '|' + S.path || targetSel.value !== S.targetId || metricSel.value !== S.key;
     const nameVar = () => { const o = varSel.selectedOptions[0]; varSel.title = o && o.value ? o.textContent : ''; nameRange(); };
     // (its From and To, set on the Play tab)
     const nameRange = () => {
@@ -863,7 +873,7 @@ export function wireTours() {
           const el = getEl(S.id);
           if (!el || !el.sweeps || !el.sweeps[S.path]) { toast('That setting is no longer swept.', true); return; }
           pauseAll(); checkpoint(); setParam(el, S.path, q.v); changed(true);
-        } }, 'Set to ' + scanValue(q.v, S.points) + (best.length > 1 ? ' (' + word[g] + ')' : ''))));
+        } }, 'Set to ' + scanValue(q.v, S.points) + ' (' + (g === 'min' && abs ? 'nearest 0' : word[g]) + ')')));
       setBox.hidden = false;
     };
     // the last scan, its plot and what it says: as it ends, and again when the dock is next opened
@@ -872,12 +882,12 @@ export function wireTours() {
       // (where the setting is now: null with its part gone)
       const el = getEl(S.id), v = el && getPath(el, S.path), now = typeof v === 'number' ? v : null;
       const fresh = shown !== S, { points: pts, key, n, range } = S, good = pts.filter(q => q.raw !== null), cut = pts.length < n;
-      shown = S; shownAt = now; shownOld = behind(S);
+      shown = S; shownAt = now; shownOld = behind(S); shownOther = other(S);
       // (a scan stopped early has not seen the whole range, and one of another bench not this one: no best place to go to)
-      if (cut || S.moved || shownOld) { setBox.replaceChildren(); setBox.hidden = true; } else if (fresh || setBox.hidden) offerSets(S, good);
-      if (pts.length) { cv.style.display = 'block'; drawScan(cv, pts, key, now, { name: 'scan', x: S.setting, xShort: S.short, unit: S.unit, range, measure: S.metric }); } else plotGone(cv);
-      cv.style.opacity = shownOld ? '0.55' : '';
-      const old = shownOld && !S.moved ? 'Of the bench as it was before it was changed: scan again to read it as it is. ' : '';
+      if (cut || S.moved || shownOld || shownOther) { setBox.replaceChildren(); setBox.hidden = true; } else if (fresh || setBox.hidden) offerSets(S, good);
+      if (pts.length) { cv.style.display = 'block'; drawScan(cv, pts, key, now, { name: 'scan', x: S.setting, xShort: S.short, unit: S.unit, range, measure: S.metric, on: S.target }); } else plotGone(cv);
+      cv.style.opacity = shownOld || shownOther ? '0.55' : '';
+      const old = shownOld && !S.moved ? 'Of the bench as it was before it was changed: scan again to read it as it is. ' : shownOther ? 'Of what was chosen before: scan again for what is chosen now. ' : '';
       const did = (cut ? 'Stopped after ' + pts.length + ' of ' : '') + n + ' steps of ' + S.setting + (S.moved ? ', as the bench was changed' : cut ? ', which is back where it was' : '') + '. ';
       // the steps the part cannot be at, and why (from the first such step to the last)
       const no = [...new Set(pts.map(q => q.why).filter(Boolean))].map(why => { const on = pts.filter(q => q.why === why), a = on[0].v, b = on[on.length - 1].v;
@@ -903,8 +913,9 @@ export function wireTours() {
       nameRange();
       if (!shown || STUDIES.scan !== shown) return;
       const el = getEl(shown.id), v = el && getPath(el, shown.path);
-      if ((typeof v === 'number' ? v : null) !== shownAt || behind(shown) !== shownOld) showScan();
+      if ((typeof v === 'number' ? v : null) !== shownAt || behind(shown) !== shownOld || other(shown) !== shownOther) showScan();
     };
+    for (const s of lists) s.addEventListener('change', () => SW_SYNC.scan());        // (after their own: the lists as they end up)
     runBtn.addEventListener('click', () => {
       const [id, path] = (varSel.value || '|').split('|'), el = getEl(id), target = getEl(targetSel.value), key = metricSel.value;
       if (!el || !el.sweeps[path]) { clearScan(); result.textContent = 'Sweep a setting first: the \u223f beside it in its part\u2019s panel.'; return; }
@@ -924,7 +935,7 @@ export function wireTours() {
         keepStudy('scan', { id, part: el.name, path, setting: name, short: settingName(el, path), unit, of, range, target: target.name, targetId: target.id, key, read, metric: metricName(key, target) || key, start, n, moved, peaks: ends ? scanPeaks(ends, n, range, unit) : '', points: pts.map(q => ({ ...q })) });
         showScan();
         // (drawn after each slice with the points so far, over the whole range, so its shape shows early)
-      }, { tab: 'scan', slice: q => { had = q.pts; if (had.length === drawn) return; drawn = had.length; cv.style.display = 'block'; drawScan(cv, had.slice(), key, start, { name: 'scan', x: name, xShort: settingName(el, path), unit, range, measure: metricName(key, target) }); } });
+      }, { tab: 'scan', slice: q => { had = q.pts; if (had.length === drawn) return; drawn = had.length; cv.style.display = 'block'; drawScan(cv, had.slice(), key, start, { name: 'scan', x: name, xShort: settingName(el, path), unit, range, measure: metricName(key, target), on: target.name }); } });
     });
   }
 

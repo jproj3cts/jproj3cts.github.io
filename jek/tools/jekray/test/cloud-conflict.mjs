@@ -515,7 +515,7 @@ await scene('33 tolerance trials stay out of local and cloud saves', async ({ p,
 });
 await scene('34 optimisation candidates stay out of saves and undo', async ({ p, S, head, edit }) => {
   // Run one evaluation, then hold just the search continuation. The real save timers keep running.
-  const before = await p.evaluate(() => {
+  const before = await p.evaluate(async () => {
     const J = window.JEKray, get = id => document.getElementById(id);
     const sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
     J.set('C', { y: 1, sweeps: { x: sw(60, 100), y: sw(-2, 2) } });
@@ -532,12 +532,13 @@ await scene('34 optimisation candidates stay out of saves and undo', async ({ p,
         return timer(fn, ms, ...args);
       };
       get('optRun').click();
+      for (let i = 0; i < 250 && !next; i++) await new Promise(ok => timer(ok, 20));      // (its first slice comes once the press is painted)
       let t = performance.now();
       performance.now = () => (t += 100);
-      for (let i = 0; i < 20 && !/^Best merit so far/.test(get('optResult').textContent); i++) next();
+      for (let i = 0; i < 20 && !/^Best .*so far/.test(get('optResult').textContent); i++) next();
       window.resumeSearch = next;
     } finally { delete performance.now; window.setTimeout = timer; }
-    if (!/^Best merit so far/.test(get('optResult').textContent)) throw new Error('search did not yield');
+    if (!/^Best .*so far/.test(get('optResult').textContent)) throw new Error('search did not yield');
     return { steps, nominal };
   });
   const saveBoth = async name => {

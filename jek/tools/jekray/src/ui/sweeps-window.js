@@ -308,6 +308,8 @@ export function sweepRowsSay() { if (sweepJob && sweepsOpen()) for (const tr of 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireSweepsWindow() {
   const dock = swDock();
+  // (each row's place, moved by a study or an Undo while another tab was in view)
+  SW_SYNC.play = () => { for (const tr of document.querySelectorAll('#swPlayList tr[data-k]')) if (tr._sync) tr._sync(); };
   for (const b of dock.querySelectorAll('[data-swtab]')) b.addEventListener('click', () => {
     const t = b.dataset.swtab;
     if (SW_GATE[t] && !SW_GATE[t]()) return;

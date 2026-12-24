@@ -16,6 +16,9 @@ export const fmtSig = (v, p = 4) => v === null || v === undefined || !isFinite(v
 /* the same for a workspace's fields: blank where there is none, ∞ for an infinite one, and 0 under a floor */
 export const fmtWs = (v, p = 6, zero = 0) => v === null || v === undefined ? '' : !isFinite(v) ? '\u221e' : Math.abs(v) < zero ? '0' : String(+(+v).toPrecision(p));
 
+/* n places after the point, and a rounding's worth below 0 is 0: never -0.00 */
+export const fmtFixed = (v, n) => (+v).toFixed(n).replace(/^-(?=0\.?0*$)/, '');
+
 export function fmtNum(v) {
   if (v === null || v === undefined || !isFinite(v)) return '';
   return String(+(+v).toPrecision(8));

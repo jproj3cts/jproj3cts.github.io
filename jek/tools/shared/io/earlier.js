@@ -15,7 +15,7 @@ import { benchMark } from './cloud-save.js';
    ========================================================================== */
 export const EARLIER_MAX = 16;
 const EARLIER_EVERY = 5 * 60e3, EARLIER_PAUSE = 2 * 60e3, EARLIER_CHARS = 2.5e6;
-/* an autosave's own words, before the bench: { cloudOf, cloudLink, keptBy, keptAt } (an older one has cloudOf alone, or none) */
+/* an autosave's own words, before the bench: { cloudOf, cloudLink, keptBy, keptAt, unsaved } (an older one has cloudOf alone, or none) */
 export function keptHead(text) {
   if (typeof text !== 'string' || !text) return {};
   const m = /^\{"cloudOf":(?:null|"(?:[^"\\]|\\.)*"),"keptBy":"(\w*)","keptAt":(\d+)[,}]/.exec(text.slice(0, 400));
@@ -43,17 +43,18 @@ export function withEarlier(list, entry) {
   return thinned([...rest, twin && twin.t > entry.t ? twin : entry].sort((a, b) => b.t - a.t));
 }
 /* app: { store, snaps } the two keys; bench() what is kept, as data; link() its cloud link; may() whether anything is kept
-   here at all; parts(data) how many things are on it, and what they are called (word) */
+   here at all; parts(data) how many things are on it, and what they are called (word); unsaved(), for an app with a mark
+   of changes not saved, whether it is up: kept with the bench, for the page opened next to put it up again */
 export function benchKeeper(app) {
   const page = Math.random().toString(36).slice(2, 12);
   let seen = null, kept = 0, touched = 0, wrote = false, last = '';
   const get = k => { try { return localStorage.getItem(k); } catch (err) { return null; } };
   const read = () => { try { const v = JSON.parse(get(app.snaps)); return Array.isArray(v) ? v.filter(s => s && typeof s.json === 'string') : []; } catch (err) { return []; } };
-  const text = () => { const link = app.link(); return JSON.stringify(Object.assign({ cloudOf: link ? link.id : null, keptBy: page, keptAt: Date.now() }, link ? { cloudLink: link } : {}, app.bench())); };
+  const text = () => { const link = app.link(); return JSON.stringify(Object.assign({ cloudOf: link ? link.id : null, keptBy: page, keptAt: Date.now() }, link ? { cloudLink: link } : {}, app.unsaved && app.unsaved() ? { unsaved: true } : {}, app.bench())); };
   /* into the list; false when the browser has no room for it even alone */
   function add(json, why, t, by) {
     let data; try { data = JSON.parse(json); } catch (err) { return true; }
-    for (const k of ['cloudOf', 'cloudLink', 'keptBy', 'keptAt']) delete data[k];
+    for (const k of ['cloudOf', 'cloudLink', 'keptBy', 'keptAt', 'unsaved']) delete data[k];
     const n = app.parts(data);
     if (!n) return true;
     json = JSON.stringify(data);

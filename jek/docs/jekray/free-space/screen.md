@@ -65,7 +65,7 @@ The MTF ends at its **cut-off frequency**, which the tightest opening on the lig
 
 **Beam radius w** is twice the standard deviation of the irradiance along each direction, the 1/e² radius for a Gaussian. Behind a hard edge that has no limit, since the rings of an Airy pattern fall off too slowly, so the panel gives the **radius at 1/e² of the peak** instead: where the irradiance last falls to 13.5% of its highest.
 
-**Map scale** draws the map linear, or logarithmic over 30 or 60 dB below its brightest point; the bar under the map says which colour is what. It is the map's alone: **Field intensity** in Bench settings is for the field drawn between the parts.
+**Map scale** draws the map linear, or logarithmic over 30 or 60 dB below its brightest point; the bar under the map says which colour is what. It is the map's alone: **Field intensity** in Bench settings is for the field drawn between the parts. While a sweep plays the map is drawn against the brightest the sweep has shown. **Its top in a sweep** (there once something is swept) set to *Each step's own* draws each step against its own brightest point, so a dim step's shape is seen.
 
 A pixel of the map is its light's mean over the pixel's area wherever the light has detail finer than the pixel: a spot smaller than one, or fringes finer than three of them. Such fringes fade to an even brightness on the map, which says so, and no coarser ones appear in their place. The **Fringe visibility** and the **peak irradiance** are still the fringes' own. The map's PNG, its CSV, the data export and a camera's picture have the same pixels.
 

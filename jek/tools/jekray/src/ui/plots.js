@@ -8,7 +8,7 @@ import { PACKS } from '../state/packs.js';
 import { allSources, benchNms, fieldDec, getEl, lightMode } from '../state/elements.js';
 import { finerHint, steepHint } from './accuracy.js';
 import { getCss, inkA, niceStep } from './render.js';
-import { playing } from './sweeps.js';
+import { allSweeps, playing } from './sweeps.js';
 import { pctTxt, stopSweepsFor } from './optimise.js';
 import { bindSync, naming, panel, propTable, vs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -454,7 +454,7 @@ export function diffractionSection(el, more) {
     else if (D.arrivals > 1) notes.push(D.arrivals + ' beams arrive here. ' + (D.coherent
       ? 'Those from the same launch add as fields, with their phases, so the map shows their interference' + (D.launches > 1 ? '; separate launches (another source, wavelength or an unpolarised beam\u2019s other half) add as intensities' : '') + '. The peak irradiance counts them all; the profiles, Strehl ratio and MTF are for the strongest beam alone.'
       : 'They come from separate launches, so the map adds their intensities. The peak irradiance and the power arriving count them all; the profiles, widths, Strehl ratio and MTF are for the strongest.'));
-    if (D.fine) notes.push('Some fringes here are finer than three map pixels, so the map can alias them: the powers stay right, the picture may not.');
+    if (D.fine) notes.push('Some fringes here are finer than three map pixels. Each pixel is the mean over its own area, so they fade to an even brightness on the map; the fringe visibility and the peak irradiance are still the fringes\u2019 own.');
     if (D.tilt > 1) notes.push('The screen is tilted ' + (+D.tilt.toPrecision(3)) + '\u00b0 to the beam: the map is the beam\u2019s cross-section projected onto it, without the extra spread along the tilt.');
     if (el.type === 'mirror') notes.push('The field is the light arriving, on the plane where it meets the mirror: before it reflects, and without the mirror\u2019s curvature.');
     else if (D.curved) notes.push('The screen\u2019s curvature is not included in the field.');
@@ -629,9 +629,9 @@ function drawDiff(cv, D, el) {
       }
       c.restore();
     }
-    // (said on the map itself, not only in the notes at the foot of the panel: the fringes seen are not the light's)
+    // (said on the map itself, not only in the notes at the foot of the panel: the even light seen has fringes in it)
     if (D.fine) {
-      const say = ['Fringes too fine for this map:', 'the ones it shows are false'], px = 11, lh = 14;
+      const say = ['Fringes too fine for this map:', 'each pixel shows their mean'], px = 11, lh = 14;
       c.save(); c.font = '600 ' + px + 'px ' + getCss('--jek-sans'); c.textAlign = 'left'; c.textBaseline = 'middle';
       const tw = Math.min(side, Math.max(...say.map(t => c.measureText(t).width)) + 12);
       c.fillStyle = 'rgba(0,0,0,0.72)'; c.fillRect(A.l, A.t, tw, 2 * lh + 6);
@@ -663,7 +663,7 @@ function drawDiff(cv, D, el) {
     series.push({ x: D.cutX.x, y: D.cutX.I, name: 'in the plane' }, { x: D.cutY.x, y: D.cutY.I, dash: true, name: 'out of the plane' });
     xs1 = D.rho[D.rho.length - 1]; xs0 = -xs1; top = Math.max(...D.cutX.I, ...D.cutY.I);
   }
-  if (view !== 'mtf' && view !== 'ee') { top = holdScale(el, 'psf', top); if (playing.size) yName = 'of the sweep\u2019s peak'; }
+  if (view !== 'mtf' && view !== 'ee') { top = holdScale(el, 'psf', top); if (sweepTop(el)) yName = 'of the sweep\u2019s peak'; }
   // (and as far along: each step's curves end where its own grid does, and the axis jumped with it)
   { const r = holdScale(el, view === 'mtf' ? 'freq' : 'reach', xs1); if (xs0 < 0) xs0 = -r; xs1 = r; }
   if (Z.freeze && Z.freeze.top) top = Z.freeze.top;

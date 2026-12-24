@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>491 changes</small></summary>
+<summary>3D benches, STL models and data export <small>513 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,32 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li><b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current.</li>
+<li><b>Play</b> starts at once on benches that are slow to trace, and a sweep no longer stands still through its first cycle. The Sweeps bar counts the steps and beam segments worked out, gives the time left and says when steps are skipped, without moving the bench.</li>
+<li><b>Opening, adding and copying</b>: the page opens in your theme with the bench drawn first, a part added is there at once, copying many parts no longer freezes the page, and Undo on a large bench is much quicker.</li>
+<li>The first <b>3D view</b> is got ready while the 2D bench goes on working. Turning from straight above no longer swings the view half round, a ring’s dot stays where you let go of it, and View › In 3D › Fly through the bench is new.</li>
+<li>In 3D the <b>diffracted field’s brightness</b> is right in a cavity and for unpolarised light. In the Fabry-Perot example it read about 30,000 times too high.</li>
+<li>Behind <b>slits</b>, fringes far from the middle are as bright as they should be at Normal accuracy, the seventh of Young’s double slit reading 0.047 of the middle one where it read 0.202. Profiles and maps are read between the samples, and the light goes on through a lens with its power and fringes closer to the exact integral.</li>
+<li>Light on a <b>particle</b> away from a tight focus, or wider than about 10 µm, is right; it could be thousands of times too bright. A trapped sphere’s scattered power and radiation pressure come from Mie theory.</li>
+<li>The <b>diffracted field of many lasers</b> on one bench is drawn for every one of them. Twenty-four lasers of 1 mW read 9.2 mW on a detector and now read 22.0 mW.</li>
+<li>The <b>mean optical path</b> of a screen in Rays counts all its light, and Rays now gives the wavefront error, the free spectral range and every colour that arrives.</li>
+<li>A screen where <b>beams cancel</b> reads dark and says so, with the power there would be without interference. <b>Absorbed in glass</b> counts only the light that reaches the glass, and the f/number of a lamp that spreads is that of its own cone.</li>
+<li>A <b>servo-locked detector</b> settles on its set point, a servo says whether it holds, and choosing or changing a servo no longer holds the page.</li>
+<li>A <b>tolerance study</b> leaves out every trial in which parts would overlap, keeps lenses that only touch, and shows the trials it has made if you stop it early.</li>
+<li><b>Sweeps</b>: a paused sweep’s “Back to” is still there after a reload, a render that is stopped keeps its finished steps, Undo and Redo leave sweeps playing, and a part dragged from where a sweep left it lands on the grid.</li>
+<li><b>Scan</b>, Optimise and Tolerance start on a reading the swept part’s light reaches. A scan’s plot names its part and reading, gives powers in mW, µW or nW, and says when the bench has changed since.</li>
+<li>The <b>Optics designer</b> stays in use while it optimises, with Stop beside its tabs, and Optimise says why it ended.</li>
+<li><b>Picking parts</b>: a click and a right click mean the part drawn on top, a chosen part can be dragged even with another lying over it, and a locked part says so when it is dragged.</li>
+<li><b>Undo</b> says what it did when the bench does not show it, names sweeps, heights and locks, keeps the parts selected after a paste or a delete, and brings back the dot on Save.</li>
+<li><b>Right-click menus</b> close at once, menus follow Escape and the pointer, and windows and panels open at their top and fit a laptop’s window.</li>
+<li>A screen’s <b>Diffraction tab</b> says why it is empty where the plot would be, plots have one scale across and up for a spot, and a profile’s axis stays still while a sweep plays.</li>
+<li>The <b>Scripts</b> window stays one size, keeps the last run’s output and says on the bench when a script’s changes were not applied. A new example, “Move a part”, uses J.set.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>493</small></summary>
+<ul>
+<li>Beams stop at the face of an <b>opaque body</b>, and SVG, PDF and figure exports cut beams where the bench does. In 2D, beams of several colours along one path are drawn as their mix.</li>
+<li>The <b>tours</b> can be followed on a laptop and a phone, Enter moves through every box of a dialog, and closing a bench tab asks in JEKray’s own window and says that Undo brings it back.</li>
 <li>A Gaussian beam met by a <b>curved part out of the bench plane</b> (a mirror or lens tipped, or a beam that rises) has the right focus in the plane: a concave mirror tipped back has its two focuses the right way round, and a fibre launch falls off alike for a tip and a turn. Before, the whole angle was counted in the plane.</li>
 <li><b>Parts face to face</b> (a tank’s glass wall against its water, a doublet as two lenses) meet as one face between their glasses, as in a cemented lens. Before, blocks of glass touching let no rays through.</li>
 <li>Three or more <b>filters in one plane</b> each act once; before, they stopped all the light.</li>
@@ -51,10 +77,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li><b>Beams</b> dim more clearly with their power, an electronic filter gives its gain and phase from its input, and an unpolarised pulse is listed once.</li>
 <li><b>Save</b> and Ctrl+S put your bench in the cloud with JEKrayPro; the file is in File › Save as .jekray. Leaving the page asks only if your work could not be kept in this browser.</li>
 <li>A <b>newer cloud version</b> saved elsewhere waits until you pause and keeps your view and panel, Undo no longer goes back past it, and an old version opens as a copy that says so.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>471</small></summary>
-<ul>
 <li><b>Share</b> shows your links first, and makes one when you press Make a link; Earlier versions is directly in the File menu.</li>
 <li>A bench saved with a <b>panel open</b> no longer comes back shifted to the side.</li>
 <li>Choose <b>Rays, Gaussian beams or Diffracted field</b> from a switch on the bench, beside 2D and 3D.</li>

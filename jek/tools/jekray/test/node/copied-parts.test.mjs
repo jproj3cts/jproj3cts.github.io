@@ -29,10 +29,10 @@ test('copied parts: the light and the readings are what they were with every sha
   const shown = () => { TR.dropTraceStore(); TR.setLastTraceKey(null); TR.traceScene(); return JSON.stringify([TR.lastTrace.beams, TR.lastTrace.screens], (k, v) => (typeof v === 'function' ? undefined : v)); };
   const first = shown();
   assert.ok(first === shown(), 'traced again, from the shares kept');
-  // (read on the build before them)
+  // (read on a build without them: main at 8eb9612e, a face's loss averaged over the beam's own two widths, RB-76)
   assert.equal(TR.lastTrace.beams.length, 887);
-  near(TR.lastTrace.beams.reduce((a, b) => a + b.w, 0), 28.744551332855245);
-  near(ST.project.elements.filter(e => e.type === 'screen').map(e => screenStats(e)).find(Boolean).power, 0.3568934579147356);
+  near(TR.lastTrace.beams.reduce((a, b) => a + b.w, 0), 28.74455100629893);
+  near(ST.project.elements.filter(e => e.type === 'screen').map(e => screenStats(e)).find(Boolean).power, 0.3568934570850378);
 });
 test('the share of a beam on a cube’s faces is worked out once, and another width’s is its own', () => {
   const cube = ST.project.elements.find(e => e.type === 'cube'), S = elementSurfaces(cube).map(s => Object.assign(s, { f: s.lf ? TR.subFrame(frame(cube), s.lf) : frame(cube) })), B = facetBody(cube, S, 0), X = wayAxes(1, 0, 0), C = B.C, P = [C[0] - 50, C[1] + 9.7, C[2]];

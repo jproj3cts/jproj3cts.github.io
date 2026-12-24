@@ -1082,7 +1082,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: the example was dropped for the stories (the user's choice, not because of this).
 
 ## RB-76: Tipping the beam out of the bench plane splits the fibre arrival and the coupling drops to ~0 in one step
-- Status: the jump was fixed in f6f8a573, on main since 23 Dec 2026 (the served build of 20 Dec bent such a beam twice). The in-plane focus that moved with a tip is fixed in d9840b67 and 0529979f on `claude/reel-bugs-2`, not on main yet: any curved face met out of the bench plane had it wrong, a tipped curved mirror most. Fixed 24 Dec 2026. Was: reported (23 Dec 2026).
+- Status: the jump was fixed in f6f8a573, on main since 23 Dec 2026 (the served build of 20 Dec bent such a beam twice). The in-plane focus that moved with a tip is fixed in d9840b67 and 0529979f on main since 24 Dec 2026 (8eb9612e): any curved face met out of the bench plane had it wrong, a tipped curved mirror most. Fixed 24 Dec 2026. Was: reported (23 Dec 2026).
 - Area: fibre coupling (`engines/fibre-face.js`: `faceArrivals` / `groupsOf` / `arrival3` feeding `fibreCoupling`, behind
   the readout's "Coupling efficiency", `J.metric(name,'couple')` and the optimiser); the out-of-plane beam q.
 - Found: 23 Dec 2026, a fibre-launch bench for the JEK400 offer stories (served build of 20 Dec, jek-insta site/).

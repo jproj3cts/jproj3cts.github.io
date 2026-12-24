@@ -43,6 +43,8 @@
   .rt-v3dkey .rd { margin-top: 3px; color: var(--rt-over-ink); font-weight: 600; min-height: 1.35em; }
   .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 5;   /* (under the parts' list, .rt-flyout) */ max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
   .rt-v3dhint[hidden] { display: none; }
+  /* a bar short of room gives up its fit and measure icons (the shared sheet): in 3D, easily lost in, Fit stays */
+  .rt-app:has(.rt-stage.v3d) .rt-bar.rt-shorter .rt-quick [data-click="btnFit"] { display: inline-grid; }
   /* the 3D view being got ready: over its button, a bar moving in it */
   .rt-v3dopen { position: absolute; right: 0.6rem; bottom: 2.4rem; z-index: 7; font: 600 0.75rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-radius: 4px; padding: 6px 10px 8px; pointer-events: none; }
   .rt-v3dopen[hidden] { display: none; }

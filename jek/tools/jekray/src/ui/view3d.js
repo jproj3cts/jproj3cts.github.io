@@ -185,12 +185,16 @@ export const V3D = (() => {
     const draw = project.elements.some(e => e.bench === project.tab && e.type === 'draw') ? ' · Drawings show in 2D only' : '';
     const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     D.touch = touch;
-    const parts = 'Click a part: arrows to move it (orange x, green y, blue up) · Click it again: rings to turn it (blue: facing, green: tip, orange: roll; Alt: fine, Shift: 15°) · Again: neither · Drag a part: move it on the table · Shift-click: add a part · ';
-    if (touch) { D.hint.textContent = 'Tap a part: arrows to move it · Tap again: rings to turn it · Again: neither · One finger: turn the view · Two: pan and zoom' + draw; return; }
-    D.hint.textContent = parts + (ctrl === 'default'
-      ? 'Drag across empty space: select a boxful · Right-drag: turn the view · Middle-drag: pan · Scroll: zoom · Right-click: menu · F: fit'
-      : 'Alt-drag: select a boxful · Drag elsewhere: turn the view · Shift-drag: pan · Pinch: zoom · Right-click: menu · F: fit') + draw;
+    // (two short lines: the rest of the mouse is on the page of the docs the 3D view has)
+    const lines = touch ? ['One finger turns the view, two pan and zoom', 'Tap a part to move it, again to turn it']
+      : [(ctrl === 'default' ? 'Right-drag to turn the view, or click a face of the cube' : 'Drag to turn the view, or click a face of the cube') + ' \u00b7 ' + (ctrl === 'default' ? 'Scroll' : 'Pinch') + ' to zoom \u00b7 F to fit', 'Click a part to move it, again to turn it'];
+    D.hint.replaceChildren(h('div', null, lines[0]), h('div', null, lines[1] + draw));
   }
+  /* the help shown, and gone again once the view has been turned (hintGo), or 10 s after the first press if it is not (hintSoon);
+     a tool's own line stays till the view is turned */
+  function hintShow() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.remove('faded'); }
+  function hintGo() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.add('faded'); }
+  function hintSoon() { if (!D.hintT) D.hintT = setTimeout(() => { D.hintT = 0; if (!tool) hintGo(); }, 10000); }
   /* the switch's state, and the 3D view shown or hidden, for the tab now showing */
   function show() {
     if (!D) return;
@@ -232,7 +236,7 @@ export const V3D = (() => {
       const f = s.flat, v = curBench().view;
       if (!on) s.flat = null;
       if (!on && f && v && v.cx === f.put[0] && v.cy === f.put[1]) { v.cx = f.cx; v.cy = f.cy; }
-      if (on) { D.hint.classList.remove('faded'); R.key = null; show(); sync(); D.cv.focus({ preventScroll: true }); }
+      if (on) { hintShow(); R.key = null; show(); sync(); D.cv.focus({ preventScroll: true }); }
     } else {
       st.set(id, Object.assign(s, { want: true }));
       const O = opening = { tab: id };
@@ -249,7 +253,7 @@ export const V3D = (() => {
     catch (e) { if (going()) { opening = null; s.want = false; show(); toast('The 3D view could not start in this browser (it needs WebGL)', true); } return; }
     if (!going()) return;
     opening = null; s.on = true; s.want = false;
-    D.hint.classList.remove('faded');
+    hintShow();
     show(); sync(); keyShow(); draw();
     D.cv.focus({ preventScroll: true });
     requestRender(); sweepBenchEdited();
@@ -450,11 +454,12 @@ export const V3D = (() => {
     const { gl, scene, camera } = R;
     gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false);
     gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear();
-    // seen from under the table, the breadboard fades so what is on it still shows
+    // seen from under the table, the breadboard fades so what is on it still shows, its edge drawn so it is still seen to be there
     const below = camera.position.z < -0.5;
     if (below !== !!R.boardBelow) {
       R.boardBelow = below;
-      R.groups.board.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) { m.transparent = below; m.opacity = below ? 0.18 : 1; m.depthWrite = !below; m.needsUpdate = true; } });
+      R.boardEdge.visible = below;
+      R.groups.board.traverse(o => { if (!o.material || o === R.boardEdge) return; for (const m of [].concat(o.material)) { m.transparent = below; m.opacity = below ? 0.18 : 1; m.depthWrite = !below; m.needsUpdate = true; } });
     }
     particleSizes(camera);
     spreadNames(camera);
@@ -3656,7 +3661,9 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     }
     const m = new T.Mesh(boxG(x0, x1, y0, y1, -BOARD_T, 0), [side, side, side, side, top, side]);
     m.receiveShadow = true;
-    R.groups.board.add(m);
+    const edge = R.boardEdge = new T.LineSegments(new T.EdgesGeometry(m.geometry), new T.LineBasicMaterial({ color: paper ? 0x7a6a50 : 0x8fa3ad }));
+    edge.visible = false; edge.raycast = () => {};       // (shown from below only: draw)
+    R.groups.board.add(m, edge);
     R.boardBox = new T.Box3(new T.Vector3(x0, y0, -BOARD_T), new T.Vector3(x1, y1, 0));
   }
   /* the selected parts outlined, as a CAD program does */
@@ -4053,7 +4060,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       if (!R) return;
       cv.focus({ preventScroll: true });
       R.anim = null;
-      D.hint.classList.add('faded');
+      hintSoon();
       hideCtxMenu();
       try { cv.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic pointer */ }
       P.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -4258,7 +4265,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // let go of a control: it comes back up, and does what it does (unless the pointer slid off it)
       if (d.mode === 'ctl') { const el = getEl(d.C.id), act = el && d.moved < 8; if (!(act && d.C.kind === 'slide')) pressCtl(d.C, false); clickSound(true); if (act) instrAct(el, d.C, d.dir); return; }
       if (d.mode === 'orbit' && d.pivot) orbited = { pivot: d.pivot.clone(), t: performance.now() };
-      if (d.cube) { if (d.moved < 5) cubeClick(e); return; }
+      if (d.moved >= 5 && (d.mode === 'orbit' || d.mode === 'touch2')) hintGo();
+      if (d.cube) { if (d.moved < 5) { cubeClick(e); hintGo(); } return; }
       if (d.mode === 'box') { D.box.hidden = true; boxSelect(d.x0, d.y0, e.clientX, e.clientY, e.shiftKey || e.ctrlKey || e.metaKey); return; }
       if ((d.mode === 'grab' || d.mode === 'rot' || d.mode === 'lift' || d.mode === 'axis' || d.mode === 'fibre') && d.started) { changed(); return; }
       if (d.mode === 'fibre') { setSelFibreId(d.F.id); selectOne(null); renderPanel(); requestRender(); return; }
@@ -4489,7 +4497,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   }
 
   // (the last bench's field too: it is filed by its tab, whose id the next bench's may share)
-  function reset() { if (fly) flyStop(); st.clear(); opening = null; gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; R.vol = R.volLast = null; R.volBusy = false; } if (D) { D.hint.classList.remove('faded'); show(); } }
+  function reset() { if (fly) flyStop(); st.clear(); opening = null; gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; R.vol = R.volLast = null; R.volBusy = false; } if (D) { hintShow(); show(); } }
   return {
     init, sync, active, eligible, setOn, view, fit, carry3, reset, zoomSel, png, tablePoint, boardBox, fieldReady,
     // a recording's frame (io/video.js): the view's size on the page, and the view drawn now at k pixels to the page's
@@ -4521,7 +4529,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     tool: () => tool,
     // what a tool of the view's own works with: three.js, the renderer's scene and camera, the page's canvas and hint, picking,
     // and the camera moved (null until the view has opened)
-    kit: () => (T && R && D ? { T, R, D, pick, ndc, need, go, sync, BEAM_H, PITCH, keepCam, partObj: id => (R ? R.groups.parts.children.find(q => q.userData.id === id) || null : null), inCube: e => inCube(ndc(e)), hint: () => { hintText(); D.hint.classList.remove('faded'); } } : null),
+    kit: () => (T && R && D ? { T, R, D, pick, ndc, need, go, sync, BEAM_H, PITCH, keepCam, partObj: id => (R ? R.groups.parts.children.find(q => q.userData.id === id) || null : null), inCube: e => inCube(ndc(e)), hint: () => { hintText(); hintShow(); } } : null),
     // a bench opened in 3D (a link made there), from a camera if given
     open(cam) { st.set(project.tab, Object.assign(st.get(project.tab) || {}, cam ? { cam } : {})); if (R) R.camTab = null; return setOn(true); },
     free: el => shown3(el),

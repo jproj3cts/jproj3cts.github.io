@@ -17228,6 +17228,40 @@ const TESTS = [
       } finally { await V.set(false); }
     },
   },
+  {
+    name: 'In 3D the Fit button stays in the bar at laptop widths, and the help until the view is turned',
+    why: 'pages 1100 to 1360 px wide, where the bar gives up icons for the bench\u2019s name: in 3D Fit went with them (SP-162); it is there, and Measure goes. The help stays through a click on a part and goes once the view is turned; it went at the first press (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, P = V.pointer, D = rigDoc(), W = rigWin(), rig = document.getElementById('rig'), was = rig.style.width, wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      J.load({ format: 'jekray', version: 1, name: 'Michelson interferometer', light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }] });
+      try {
+        await V.set(true); const fit = D.querySelector('.rt-quick [data-click="btnFit"]'), ruler = D.querySelector('.rt-quick [data-click="btnMeasure"]'), bar = fit.closest('.rt-bar'); let short = 0;
+        for (const w of [1100, 1200, 1280, 1360]) { rig.style.width = w + 'px'; await wait(250); if (bar.classList.contains('rt-shorter')) { short++; out.push(ruler.offsetWidth === 0); } out.push(fit.offsetWidth > 0 && fit.getBoundingClientRect().right <= bar.querySelector('.rt-right').getBoundingClientRect().left); }
+        out.push(short > 0);
+        const hint = D.querySelector('.rt-v3dhint'), up = () => !hint.classList.contains('faded'), s = V.screenOf('M');
+        P('pointerdown', s.x, s.y); P('pointerup', s.x, s.y, { buttons: 0 }); await wait(60); out.push(up());
+        const o = { button: 2, buttons: 2 }; P('pointerdown', s.x, s.y, o); for (let i = 1; i <= 10; i++) P('pointermove', s.x + 4 * i, s.y, o); P('pointerup', s.x + 40, s.y, { button: 2, buttons: 0 }); await wait(60); out.push(!up());
+        if (!out.every(Boolean)) console.log('3D bar and help', JSON.stringify(out));
+        return out.every(Boolean) ? 1 : 0;
+      } finally { rig.style.width = was; await V.set(false); await wait(100); }
+    },
+  },
+  {
+    name: 'In 3D the table\u2019s edge shows from below',
+    why: 'the bench looked at from under the table: along the middle of the table\u2019s near edge the picture has a line that stands out from the background; the table there was faded to 18%, all but gone, and the parts hung in the dark (SP-162) (the greatest step in brightness across it, of 255)',
+    want: 255, tol: 215, unit: ' of 255',
+    run: async J => {
+      const V = J.view3d, D = rigDoc();
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }] });
+      try {
+        await V.set(true); V.look([0, -300, -250], [0, 0, 0]); const B = V.stats().board, q = V.pointOnScreen([20, B.min[1], B.min[2]]), src = D.querySelector('.rt-v3d'), k = src.width / src.clientWidth;
+        V.drawMs(1); const c = document.createElement('canvas'); c.width = 1; c.height = 30; const x = c.getContext('2d'); x.drawImage(src, Math.round(q.x * k), Math.round(q.y * k) - 15, 1, 30, 0, 0, 1, 30);
+        const d = x.getImageData(0, 0, 1, 30).data, L = []; for (let i = 0; i < 30; i++) L.push((d[4 * i] + d[4 * i + 1] + d[4 * i + 2]) / 3);
+        return Math.max(...L) - Math.min(...L);
+      } finally { await V.set(false); }
+    },
+  },
   { group: 'Physical optics propagation', light: 'field' },
   {
     name: 'A narrow slit\u2019s first minimum lands where \u03bbL/a says, at the default sampling',

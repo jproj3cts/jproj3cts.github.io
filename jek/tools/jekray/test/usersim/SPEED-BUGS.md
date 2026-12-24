@@ -379,3 +379,47 @@ Node 1678 passed; browser 1104 of 1106, no errors on the page. "A rendered sweep
 - **Gone:** SP-155. **Not a bug:** SP-161 (parts at their real beam height).
 - **To be fixed** (branch fix3-3d): SP-160 (`orbit` reads the tilt with acos, no sign at the pole: 1 upward drag in 8 from TOP swings round, by the arithmetic), SP-156 (`gzHot` set by hovering alone), SP-159 (the dot does not follow the hand at all in a turn), SP-151 (`openDemo` fits to the width before the panel opens: five examples open with parts behind it), SP-158 (its word on steps is hidden in 3D), SP-162 (Fit hidden at laptop widths, the help too long, the table all but gone from below), SP-185 (Fly not in View › In 3D nor found by search).
 - **For the owner:** SP-153 (a wide beam with a focus is drawn darker than the table, 8% of the scale; suggested: light only ever adds to the picture, no figure changes), SP-163 (a mirror's back and edge in the lens's pale blue; suggested: a ground grey), SP-151's second half (an example opened with the Sweeps panel open stays small after it is shut; suggested: fit again when it closes), SP-185 (flying by mouse alone, a new feature), SP-161 (a thin line from a bare part down to the table; optional).
+
+# Checked on d9a4bb4c, 24 Dec 2026: speed and sweeps
+- **Gone:** SP-142 (5eda8156). 
+- **To be fixed** (branch fix3-field): **SP-179, a wrong reading as well**: one cap of 60 segments (300 round) is shared by every laser on the bench (engines/beam-tree.js:376), the last ones taken first, so on 96 parts 9 of 12 lasers have no field; 24 lasers of 1 mW on one detector read 9.174 mW for 22.02, unsaid. Counted per source instead. SP-170 (ui/sweeps.js:843, 1096: steps kept under a key with the 3D board in it), SP-186 (`highlight` makes every outline again at each move: 170 → 14 ms tried), SP-165 (the old accuracy's jobs are not dropped), SP-150 with SP-166 (the estimate leaves out the fibre tips and the screens), SP-154 (the 3D reading is put back to its prompt at each step).
+- **For the owner:** SP-180 (Duplicate and Paste land 5 mm off; forty.jekray copied: 5 cavities nobody meant, 5.7 s a trace, 19 s to rest, against 0.7 s with the copy clear. Suggested: the nearest free place, as he chose for "Use on a bench"; built apart to be tried), SP-187 (3D's first opening 3.5 to 6.8 s, mostly the graphics driver; it could be got ready as the pointer nears the button, for a download by people who may not use it; suggested yes, on the pointer only).
+
+# fix3-page merged, 24 Dec 2026
+Fixed: SP-181 02f23976, SP-182 dedc1a4e, SP-183 0ff64291, SP-169 dca4d36c, SP-145 3181433b, SP-167 e4441974, SP-175 a5b73b9d (the row went missing as the test rays stopped on a detector's housing), SP-174's label 4e9a9cc8, SP-149 817dd82e, SP-164 ac517ecb (tops within 0.9%; a screen's step 243 → 267 ms).
+Seen, not touched: SP-189, the Profiles plot's legend says "Airy radius 0 mm" on a double-slit bench.
+"Custom accuracy opens at its top" failed now and then because its field was done before the bar's delay was up, so no bar was seen: it now asks for a field that takes seconds. What it holds the page to is the same.
+
+# fix3-3d merged, 24 Dec 2026
+Fixed: SP-160 c9814565, SP-156 3390f66b, SP-159 1cff684f, SP-151 8efdaa6d (six examples opened with parts out of sight, now none), SP-158 d5a6e178, SP-162 685e5e49, SP-185 8d839198; and 2279c18e, a field asked for as another example opens before its light is traced threw an error.
+
+# Visits on the fixed build (87335d59), 24 Dec 2026: D1S D2S D7S D15S D25D H21S A22N A23E
+All built, no page errors. To check (note numbers are each report's own):
+- SP-190 A sweep playing on one bench keeps another bench's diffracted field from ever finishing (H21S 10).
+- SP-191 A scan of the field at 1024 grid points held the page 1.1 to 2.1 s about 30 times (H21S steps 239 to 241).
+- SP-192 A heavy source on another bench slows dragging and settling on this one, unsaid (H21S 22).
+- SP-193 Undo while sweeps play stops them without a word, and Redo does not restart them (D25D 3).
+- SP-194 Pausing and changing the view are undo steps, some undo nothing seen, and the way back to the start is lost (D25D 5, 6).
+- SP-195 First Play on forty parts stands still 0.8 s; the field's bar stands at step 1 of 24, 0%, for 5 s (D25D 2, 4).
+- SP-196 Double slit: false fringes four times too bright at the usual accuracy, and Fine, which the page advises, does not cure them (H21S 14, 15).
+- SP-197 The grid points' words name a lens on another bench (H21S 16).
+- SP-198 While a field sweep renders, the profile's axis jumps between steps (H21S 17).
+- SP-199 A scan of the PSF width plots a mean of two directions, unsaid (H21S 18).
+- SP-200 3D with the field: beam all but black (H21S 5, 19); on the Michelson half the first stretch is missing (H21S 20).
+- SP-201 In 3D "Computing the field…" stays under Grid points after it is done (H21S 21).
+- SP-202 The drawn field breaks off for 1 mm at a tight focus (H21S 2).
+- SP-203 A waist set from 2 mm to 0 gives a beam 200 m wide (D2S 1; SP-51 is near).
+- SP-204 The scan plot's readout line is cut off before its value (D1S 2).
+- SP-205 Scan: empty setting list, no range in its form, another bench's part and screen kept (D1S 1, D7S 3, H21S 7).
+- SP-206 A scan's words give rounding noise as a power, 1.3666e-26 nW, and mix units (D7S 4).
+- SP-207 The tour's card covers the tile it says to click, cannot be moved, and step 5 is passed before it can be read (A22N 1 to 5).
+- SP-208 Panels switched off come back when a part is dragged; a right click slides the drawing (A23E 1, 2).
+- SP-209 A dropped part lands away from the pointer, the view zoomed out tenfold (D15S 1).
+- SP-210 Scope: phase sign unsaid and against the filter's; a second volt axis comes and goes unsaid (D15S 2, 4, 5, 6).
+- SP-211 Sweeps panel on a laptop with two panels open: boxes cut off (D15S 7); a To of 40.000633 cannot be read (H21S 6).
+- SP-212 The page opens light, then turns dark (D15S 8).
+- SP-213 Return moves on from some boxes, stays in others and leaves others (H21S 1).
+- SP-214 Coming back to a bench from 3D or another tab, its parts lie out of sight (H21S 9).
+- SP-215 Pause on a sweep's row put the part back to its start (D2S 5, D7S; US-44 says Pause leaves it).
+- SP-216 Rays end at a double slit, or halve at a Michelson's port, with no word that rays do not interfere or that none met a slit (H21S 8, 13); the double slit is hard to find under Add (H21S 11, 12); Strehl given for a collimated beam (H21S 4).
+- Known, for the owner: overview map over the picked part (SP-42), wheel over the picture (SP-43), save card unasked (SP-123).

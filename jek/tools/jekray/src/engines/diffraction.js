@@ -828,11 +828,12 @@ export function popDiffraction(el, R, opts) {
       acc += pw[b]; ee[b] = acc / (tot || 1);
     }
     // cuts through the peak, in the bench plane and out of it
-    // taken from the field between its samples (four points a sample, all the way out), not by joining the intensity
+    // taken from the field between its samples (sixteen points a sample, all the way out: at four, a fringe between two
+    // points read up to 4% low), not by joining the intensity
     // samples with straight lines, which misplaces a sharp peak's half height and cuts the tops off fringes a few samples wide
     cutX = { x: [], I: [] }; cutY = { x: [], I: [] };
     const cut = (C, axis, idx, i0, d, raw) => {
-      const a = Math.max(0, Math.ceil(i0 - rMax / d)), b = Math.min(N - 1, Math.floor(i0 + rMax / d)), sub = exact ? 4 : 1;
+      const a = Math.max(0, Math.ceil(i0 - rMax / d)), b = Math.min(N - 1, Math.floor(i0 + rMax / d)), sub = exact ? 16 : 1;
       const L = exact ? field2LineFine(G, axis, idx, sub, a, b) : null;
       for (let i = a; i <= b; i++) for (let q = 0; q < sub; q++) { const u = i + q / sub; if (u - i0 > rMax / d) break; C.x.push((u - i0) * d); C.I.push(q ? L[(i - a) * sub + q] : raw(i)); }
     };

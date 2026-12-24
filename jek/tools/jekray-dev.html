@@ -126,6 +126,7 @@
             <button type="button" role="menuitemcheckbox" id="btnView3d" aria-checked="false" data-icon="check" hidden title="This tab in three dimensions (its free-space parts)">3D view</button>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="view3dSub" hidden>In 3D
             <div class="rt-menu rt-imenu" role="menu">
+            <button type="button" role="menuitem" id="btnFly3d" data-icon="fly" title="Full screen: W A S D and the mouse, Esc to land. In 2D, the 3D view opens first">Fly through the bench</button>
             <button type="button" role="menuitemcheckbox" id="btnNames3d" aria-checked="false" data-icon="check" title="The parts' names over them in the 3D view">Names in 3D</button>
             <button type="button" role="menuitemcheckbox" id="btnTrue3d" aria-checked="false" data-icon="check" title="In the 3D view, the diffracted field in the light's own colours (a prism's white light fanning out red to blue), where it is otherwise drawn by its brightness alone. Kept with the bench">True colour field in 3D</button>
             </div>
@@ -363,7 +364,6 @@
             </section>
             <section data-swpane="scan" role="tabpanel" class="rt-dock-two" hidden>
               <div>
-                <p class="rt-hint">Steps one setting through its range and plots a reading against it.</p>
                 <div class="rt-rows">
                   <div class="rt-f"><label for="scanVar">Setting</label><select id="scanVar"></select></div>
                   <div class="rt-f"><label for="scanTarget">Measured on</label><select id="scanTarget"></select></div>
@@ -375,6 +375,7 @@
               </div>
               <div>
                 <canvas id="scanPlot" data-fill height="160" style="width:100%;display:none"></canvas>
+                <p class="rt-hint rt-scan-what">Steps one setting through its range and plots a reading against it.</p>
                 <p id="scanResult" class="rt-hint"></p>
               </div>
             </section>

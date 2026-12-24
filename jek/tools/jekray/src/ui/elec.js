@@ -197,7 +197,11 @@ function elecPanelFor(el) {
   for (const [k, label, , opts, show] of K.params) {
     if (show && !show(el)) continue;            // (a setting that means nothing as the others stand: a modulation's depth with none on)
     if (opts) box.append(selectField(label, opts.map(([v, t]) => [String(v), t]), () => String(el[k]), v => { const o = opts.find(([x]) => String(x) === v); el[k] = o ? o[0] : el[k]; if (el.kind === 'scope' && /^m[1-4]$/.test(k) && el[k] !== 'off') el.meas = 'on'; }));   // (a measurement chosen is one to show)
-    else box.append(param(label, el, k));
+    else if (el.kind === 'lockin' && k === 'sens') {
+      // its full scale in its input's unit, and what its outputs carry (at 0, as a new one has it, X and Y as they are)
+      box.append(param(label.replace('V or A', el.input && el.input[0] === 'i' ? 'A' : 'V'), el, k),
+        readRow({ name: 'Outputs carry', read: () => (el.sens > 0 ? 'X and Y, 10 V at full scale' : 'X and Y themselves'), title: 'With a sensitivity of 0 the x and y outputs carry X and Y as they are; with a full scale, 10 V where X or Y equals it.' }));
+    } else box.append(param(label, el, k));
   }
   // a figure or two that follow from a block's settings alone, among them
   const sg = v => String(+(+v).toPrecision(4)), pick = { amp: () => [{ name: 'Gain, in decibels', unit: 'dB', read: () => (el.gain > 0 ? sg(20 * Math.log10(el.gain)) : null) }],

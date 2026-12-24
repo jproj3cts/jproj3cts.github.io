@@ -604,3 +604,13 @@ No page errors. SP-1's beams gone in a drag, SP-299 and SP-295's Undo, the stale
 | SP-320 | Display's names choices do nothing in 3D and do not say so | E23S 4 9, E23E 6 | Fixed: in 3D the window has Names in 3D, and the 2D bench's are greyed under a line that says whose they are |
 | SP-321 | A drag begun as the card about saving came up marked the page's words red until a reload | B23E 4 6 | Fixed: the card's words are not marked by a drag |
 | SP-322 | In 3D the diffracted field of a whole bench is dark at Normal brightness, and thin beams look dashed | E23S 8, E23E 4 8 | For the final check on the laptop |
+
+# The laptop's last measurements and five repeat visits (24 Dec 2026, 17:16 to 18:01, on 6a9cb23a; no page errors)
+Speed against 0052b910 (before the campaign): sweeps on the heavy benches far faster (whole-experiment 26 -> 51 fps, levitated-trap 19 -> 55; slowed 3x 3 -> 35 and 3 -> 41). Worse, and being fixed: the first orbit in 3D (longest pause 22-60 -> 130-550 ms; fix10-orbit), drags on forty and whole-experiment slowed 3x (fix10-drag).
+| SP-323 | After a drag in 3D the "Computing the rays" bar can run on for 50 to 90 s with nothing left to do | E23E 7 9 11 (two drags of four) | fix10-visits |
+| SP-324 | A sweep's Position reads NaN (Angular size, 0 to 1, a source of none) | B23E 5 | fix10-visits |
+| SP-325 | In 3D the pointer is an open hand over the empty table, where a left drag draws a selection box | E23S 5, E23E 6 | fix10-visits |
+| SP-326 | Fade weak rays and beams off looks the same as on in 3D | E23S 2, E23E 4, and both of the 24 Dec 02:00 visits | fix10-visits |
+| SP-327 | A panel's title row, with its pin and close, scrolls away; a click where the cross was met a sweep button | B23E 4, C24S 3 | fix10-visits |
+| SP-328 | Undo past the opening of a file swaps the bench; nothing marks the file as it was opened, and Save keeps its dot | B23E 8, B23D 4 | For the owner: stop Undo there, the earlier bench in Open recent |
+SP-322 (the field of a whole bench nearly black in 3D) seen by both again: fix10-visits. SP-321's fix came after these visits (B23D 2 3). Also again: SP-70 names in 3D, SP-123 the saving card (all but one), SP-42 the panel over parts, SP-124, SP-185b.

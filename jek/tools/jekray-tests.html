@@ -21469,6 +21469,23 @@ const TESTS = [
     }, { width: 1357, height: 676 }),
   },
   {
+    name: 'An example opened over the Sweeps panel is fitted again as the panel closes, unless the view was moved',
+    why: 'the Michelson opened with the Sweeps panel open is fitted to what is left of the bench; the panel closed, it is as large as when opened with no panel (within 2%), and so it is when a part was picked meanwhile; zoomed by hand first, it keeps the scale it was given (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, W, D, wait, raf }) => {
+      const bad = [], frames = async () => { for (let i = 0; i < 4; i++) await raf(); }, scale = () => J.serialize().view.scale, dock = D.getElementById('sweepsDock');
+      const open = async () => { const was = J.project(); W.location.hash = '#demo=michelson'; for (let i = 0; i < 500 && J.project() === was; i++) await wait(20); await frames(); J.select(null); await frames(); };
+      const sweeps = async on => { if (dock.hidden === on) (on ? D.getElementById('btnSweepsWin') : D.getElementById('sweepsClose')).click(); await frames(); };
+      await sweeps(false); await open(); const full = scale(), like = a => Math.abs(a / full - 1) < 0.02;
+      await sweeps(true); await open(); const small = scale(); if (!(small < 0.9 * full)) bad.push('not smaller over the panel: ' + small + ' of ' + full);
+      await sweeps(false); if (!like(scale())) bad.push('closed: ' + scale() + ' of ' + full);
+      await sweeps(true); await open(); J.select('Moving mirror'); await frames(); J.select(null); await frames(); await sweeps(false); if (!like(scale())) bad.push('closed after a pick: ' + scale() + ' of ' + full);
+      await sweeps(true); await open(); const s = scale() * 1.5; J.setView({ scale: s }); await frames(); await sweeps(false); if (Math.abs(scale() / s - 1) > 1e-9) bad.push('zoomed by hand: ' + scale() + ', not ' + s);
+      if (bad.length) console.warn('fitted again: ' + bad.join('; '));
+      return bad.length ? 0 : 1;
+    }, { width: 1366, height: 670 }),
+  },
+  {
     name: 'A sweep that cannot be played at its Hz says the rate it manages in its row, and nothing when it keeps up',
     why: 'a frame that takes over a tenth of a second holds the sweep’s clock back: a 0.5 Hz sweep took 3.7 s a cycle and nothing said so (frames a quarter of a second apart, stood in for: 0.4 of the rate)',
     want: 1, tol: 0, unit: ' (1 = as described)',

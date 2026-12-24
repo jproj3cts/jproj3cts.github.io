@@ -10,14 +10,14 @@ import { allFibres, allParts, project, selectOne, setFuture, setHistory, setProj
 import { loadProject } from '../state/elements.js';
 import { tippable } from '../engines/trace.js';
 import { stepInvalidate } from '../engines/sweep-store.js';
-import { W, answerFirst, setSelFibreId } from '../ui/render.js';
+import { W, answerFirst, openedFit, setSelFibreId } from '../ui/render.js';
 import { benchToSave, playing, stopAll } from '../ui/sweeps.js';
 import { FC, FC_ORDER, fcNames, fcPortsOf, pkey, portsOf } from '../engines/fibre.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { V3D } from '../ui/view3d.js';
 import { updateSweepButtons } from '../ui/optimise.js';
-import { changed, fitView, markUnsaved, toast, unsaved, updateUndoButtons } from '../ui/actions.js';
+import { changed, markUnsaved, toast, unsaved, updateUndoButtons } from '../ui/actions.js';
 import { checkpointWith, renderBenchTabs, snapshot } from '../ui/tabs.js';
 import { forgetTabsLeft, panelsAsked } from '../ui/panel.js';
 import { applyUi } from './share.js';
@@ -239,7 +239,7 @@ export function openProjectData(data, label, step) {
   renderBenchTabs();
   changed(true);
   // a phone (the window narrow, not just the bench between two panels): a view kept from a desk does not fit
-  if (!raw.view || Math.min(W, typeof innerWidth === 'number' ? innerWidth : W) < 600 && (typeof innerWidth !== 'number' || innerWidth < 760)) fitView();
+  if (!raw.view || Math.min(W, typeof innerWidth === 'number' ? innerWidth : W) < 600 && (typeof innerWidth !== 'number' || innerWidth < 760)) openedFit();
   toast('Opened ' + label + (notes.length ? ', with ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') : '') + (dropped ? '. The bench you had, not saved, is kept in File \u203a Versions kept in this browser' : ''));
   if (notes.length && !TEST_MODE) showImportReport(notes);
   if (project.mods.length) setTimeout(modsOffer, notes.length ? 600 : 0);   // its mods: offered, never run unasked

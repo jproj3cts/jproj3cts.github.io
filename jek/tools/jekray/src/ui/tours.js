@@ -6,7 +6,7 @@ import { getEl, lightMode, selected } from '../state/elements.js';
 import { newBenchSettings } from '../state/slim.js';
 import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, traceScene, zOf } from '../engines/trace.js';
-import { H, W, requestRender, resize, selection, stage, sx, sy } from './render.js';
+import { H, W, openedFit, requestRender, resize, selection, stage, sx, sy } from './render.js';
 import { drag, snapVal } from './pointer.js';
 import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, stopAll, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
@@ -334,7 +334,7 @@ export async function openDemo(name) {
     openProjectData(data, data.name || name); track('example', name);
     noteRecent({ kind: 'example', id: name, label: data.name || name });
     // (an example set up on a detail opens on it; the bench measured first, as one that opens on a part has its panel beside it now)
-    if (!data.keepView) { resize(); fitView(); }
+    if (!data.keepView) { resize(); openedFit(); }
   } catch (err) {
     toast('Could not open that example (' + err.message + ').', true);
   }

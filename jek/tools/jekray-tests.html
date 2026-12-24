@@ -4419,6 +4419,34 @@ const TESTS = [
     },
   },
   {
+    name: 'A setting that is nothing until it is set (a source\u2019s Angular size, a flat face\u2019s radius) sweeps: the dock says where it stands, it plays, it goes back to nothing, and the sweep stays with the file',
+    why: 'a visit swept a source\u2019s Angular size from 0 to 1 and its Position read NaN; the sweep would not play and was gone when the bench was opened again',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), sw = (min, max) => ({ min, max, freq: 0.5, phase: 0, wave: 'sine' });
+      const row = n => [...d.querySelectorAll('#swPlayList tr[data-k]')].find(r => r.querySelector('.rt-swname')?.textContent.includes(n)), at = n => row(n)?.querySelector('.rt-swat')?.textContent;
+      const all = [['Fan', 'angularSize', [0, 1], '0', 0], ['M', 'R', [100, 1000], 'flat', null], ['M', 'transmit', [0, 40], 'not set', null], ['M', 'hole', [0, 2], '0', 0]], out = {};
+      for (const [name, path, [lo, hi], word, none] of all) {
+        J.load(bench('swnone', [src({ name: 'Fan', gauss: false, width: 10, rays: 5 }), { type: 'mirror', name: 'M', x: 60, y: 0, angle: 180, length: 25, reflect: 50 }]));
+        J.select(name); await wait(30);
+        const box = d.querySelector('.rt-panel input[data-path="' + path + '"]'), blank = box && box.value === '';
+        J.byName(name).sweeps[path] = sw(lo, hi);
+        const again = J.serialize(); J.load(again);
+        const kept = !!J.byName(name).sweeps[path];
+        d.getElementById('btnSweepsWin').click(); await wait(60);
+        const said = at(name);
+        d.getElementById('swPlayAll').click(); let v = null; for (let i = 0; i < 100 && !(v = J.getParam(name, path)); i++) await wait(10);
+        d.getElementById('swPauseAll').click(); await wait(20);
+        const link = d.querySelector('#swPlayList .rt-swsub .rt-link'), back = link && link.getClientRects().length ? link.textContent : ''; if (back) link.click(); await wait(20);
+        out[path] = blank && kept && said === word && v > 0 && back.startsWith('Back to ' + word) && J.getParam(name, path) === none ? 1 : { blank, kept, said, v, back, now: J.getParam(name, path) };
+        d.getElementById('sweepsClose').click();
+      }
+      const ok = Object.values(out).every(q => q === 1);
+      if (!ok) console.log('swept from nothing', JSON.stringify(out));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A sweep paused away from where it began says so on its row and goes back when pressed, after one play or two and wherever its slider or a drag then takes it; typed since, or playing, it does not',
     why: 'Pause leaves the setting where it stopped, and nothing on the screen said what it had been',
     want: 1, tol: 0, unit: ' (1 = as described)',

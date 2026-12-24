@@ -34,6 +34,8 @@ import { studiesOf } from '../engines/data-export.js';
    table) stays while the swept settings are the same ones, across tabs and the dock closed and opened again; another
    list of them (a sweep added or removed, another bench) clears it. Nothing of it goes in the file. */
 
+/* a setting with no number, said: a flat face's radius, or one left to the part (a lens's own clear radius) */
+const swNone = path => (/(^|\.)R$/.test(path) ? 'flat' : 'not set');
 export const SW_FILL = {};                 // tab → (keep) => void: fills the tab's lists afresh; its last result kept if keep
 let swStale = new Set();                   // the tabs whose last result is for another list of swept settings
 export const SW_GATE = {};                 // tab → () => bool: may it be shown (a plan's check, which asks)
@@ -255,7 +257,7 @@ function fillPlay() {
       const rec = h('button', { class: 'rt-btn rt-swicon rt-ico', type: 'button', title: 'Record this sweep as a video or GIF, a frame a step, each step as the play shows it', 'aria-label': 'Record ' + label + ' as a video', onclick: () => openVideo({ id: el.id, path }) }, swIcon('rec'));
       needMark(rec, 'account', 'export a video');
       const del = h('button', { class: 'rt-btn rt-swicon rt-ico', type: 'button', title: 'Remove this sweep. Its setting goes back to where the sweep began', 'aria-label': 'Remove the sweep of ' + label,
-        onclick: () => { checkpoint(); pause(el, path); const v = sweepBack(el, path); if (v !== null) setParam(el, path, v); delete el.sweeps[path]; changed(true); } }, swIcon('del'));
+        onclick: () => { checkpoint(); pause(el, path); const v = sweepBack(el, path); if (v !== undefined) setParam(el, path, v); delete el.sweeps[path]; changed(true); } }, swIcon('del'));
       const steps = num(el, path, 'steps', label + ': steps a cycle', { blank: null, get: s => s.steps || null,
         set: (s, v) => { if (v === null) delete s.steps; else if (v >= 2) s.steps = Math.round(Math.min(v, SWEEP_STEPS_MAX)); else return 'At least 2 steps'; },
         title: 'The positions it steps through a cycle. Blank: ' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, each a field to work out where the field is shown' });
@@ -272,20 +274,21 @@ function fillPlay() {
       const status = h('span'), pfill = h('i'), pbar = h('div', { class: 'rt-pbar', role: 'progressbar', 'aria-label': 'Rendering the field for ' + label }, pfill);
       // paused away from where it began: the way back
       const back = h('button', { class: 'rt-link', type: 'button', hidden: '', title: 'Pause leaves the setting where it stopped. This puts it back to its value when the sweep began to play',
-        onclick: () => { const v = sweepBack(el, path); if (v === null) return; checkpoint(); setParam(el, path, v); changed(false); } });
+        onclick: () => { const v = sweepBack(el, path); if (v === undefined) return; checkpoint(); setParam(el, path, v); changed(false); } });
       const sub = h('tr', { class: 'rt-swsub', 'data-k': key + '#' }, h('td'), h('td', { colspan: '9' }, status, ' ', pbar, back));
       sub.hidden = true;
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
       tr._sync = () => {
-        at.textContent = fmtStep(+getPath(el, path), (sw.max - sw.min) / fieldFramesOf(sw));
+        const now = getPath(el, path);
+        at.textContent = typeof now === 'number' ? fmtStep(now, (sw.max - sw.min) / fieldFramesOf(sw)) : swNone(path);
         if (document.activeElement !== slider) slider.value = String(Math.round(sweepFrac(el, path) * 1000));
         const r = rendering(), stop = sweepStoppedAt(el, path), slow = swSlow(el, path);
         status.textContent = r ? sweepJobSaid().text + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '')
           : slow ? slow[0]
             : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + (stoppedChanged(stop) ? '. The bench has changed since, so Play may start it again from the first step.' : '. Play takes it up again.') : '';
-        const v0 = r ? null : sweepBack(el, path);
-        back.hidden = v0 === null;
-        if (v0 !== null) back.textContent = 'Back to ' + fmtNum(v0) + (unit ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
+        const v0 = r ? undefined : sweepBack(el, path);
+        back.hidden = v0 === undefined;
+        if (v0 !== undefined) back.textContent = 'Back to ' + (typeof v0 === 'number' ? fmtNum(v0) : swNone(path)) + (unit && typeof v0 === 'number' ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
         sub.hidden = !status.textContent && back.hidden;
         const f = r ? sweepJobSaid().frac : 0;
         pbar.hidden = !r; pbar.classList.toggle('rt-busy', r); pfill.style.width = (100 * f).toFixed(1) + '%'; pbar.setAttribute('aria-valuenow', String(Math.round(100 * f)));

@@ -20556,6 +20556,25 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'The close-up’s caption is drawn below the parts rail, on one row and wrapped to more',
+    why: 'the page as a reader has it (workers on), 1600 and 700 px wide: the caption’s baseline at least its own height below the rail’s bottom edge (it was drawn 18 px down whatever the rail’s height, under it)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const seen = [];
+      for (const width of [1600, 700]) seen.push(await asReader(async ({ J, W, D, until }) => {
+        let y = null; const P = W.CanvasRenderingContext2D.prototype, was = P.fillText;
+        P.fillText = function (t, x, at) { if (/^Close-up/.test(t)) y = at; return was.apply(this, arguments); };
+        const b = { format: 'jekray', version: 1, keepView: true, light: LM.field, view: { cx: 0, cy: 0, scale: 60000 }, elements: [
+          src({ id: 'A', name: 'A', x: -50, wavelength: 1064, gauss: true, w0: 0.05, z0: 50, width: 0.3, rays: 1, pol: 's', power: 1 }), screen({ name: 'S', x: 20, length: 4 })] };
+        J.load(b); await J.settled(20000); await until(() => y !== null, 200);
+        return { width, y, rail: D.getElementById('rail').offsetHeight };
+      }, { width }));
+      const ok = seen.every(q => q.y !== null && q.y >= q.rail + 11) && seen[1].rail > seen[0].rail;
+      if (!ok) console.warn('caption', JSON.stringify(seen));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'The first 3D view is got ready while the 2D bench goes on working, and going back or to another tab leaves nothing behind',

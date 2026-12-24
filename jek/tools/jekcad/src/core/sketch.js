@@ -27,7 +27,7 @@ export const sketchId = p => p + Date.now().toString(36).slice(-3) + (sidN++).to
 /* a sketch's constraints and dimensions, checked against its shapes: one that names a shape not there is dropped */
 export function normCons(cons, ents) {
   const ids = new Set(ents.map(e => e.id).concat('origin')), of = id => ents.find(e => e.id === id);
-  return (Array.isArray(cons) ? cons : []).slice(0, 2000).filter(c => c && CON_KINDS.includes(c.t) && Array.isArray(c.r) && c.r.length >= 1 && c.r.length <= 3 && c.r.every(okRef) && c.r.every(r => ids.has(r.e)))
+  return (Array.isArray(cons) ? cons : []).slice(0, 2000).filter(c => c && CON_KINDS.includes(c.t) && Array.isArray(c.r) && c.r.length >= 1 && c.r.length <= (c.t === 'equal' ? 4 : 3) && c.r.every(okRef) && c.r.every(r => ids.has(r.e)))
     .map(c => Object.assign({ id: typeof c.id === 'string' && c.id.length < 30 ? c.id : sketchId('c'), t: c.t, r: c.r.map(cleanRef) }, c.t === 'fix' && Array.isArray(c.at) ? { at: c.at.slice(0, 6).map(v => sfin(v, 0)) } : {},
       c.t === 'tangent' && (c.s === 1 || c.s === -1) ? { s: c.s } : {}, c.t === 'tangent' && (c.at === 'p0' || c.at === 'p1') ? { at: c.at } : {}, c.end !== undefined && endFits(c, of) ? { end: c.end } : {}));
 }
@@ -225,6 +225,8 @@ function conResiduals(E, c, out) {
       return;
     }
     case 'equal': {
+      // (of four points: the first two as far apart as the other two)
+      if (c.r.length === 4) { const [a, b, p, q] = c.r.map(P); out.push(Math.hypot(b[0] - a[0], b[1] - a[1]) - Math.hypot(q[0] - p[0], q[1] - p[1])); return; }
       const e1 = en(c.r[0]), e2 = en(c.r[1]); if (!e1 || !e2) return;
       if (e1.t === 'line' && e2.t === 'line') out.push(Math.hypot(...lineDir(e1)) - Math.hypot(...lineDir(e2)));
       else out.push(radiusOf(e1) - radiusOf(e2));
@@ -301,7 +303,12 @@ function conResiduals(E, c, out) {
       if (c.end) out.push(runOnAngle(A, c.r[si].k === 'q0', o, c.end) * 50);
       return;
     }
-    case 'midpoint': { const p = P(c.r[0]), e = en(c.r[1]); if (!e) return; const m = hpt(E, { e: c.r[1].e, k: 'm' }); out.push(p[0] - m[0], p[1] - m[1]); return; }
+    case 'midpoint': {
+      const p = P(c.r[0]), e = en(c.r[1]);
+      // (of three points: the first half-way between the other two)
+      if (c.r.length === 3) { const a = P(c.r[1]), b = P(c.r[2]); out.push(p[0] - (a[0] + b[0]) / 2, p[1] - (a[1] + b[1]) / 2); return; }
+      if (!e) return; const m = hpt(E, { e: c.r[1].e, k: 'm' }); out.push(p[0] - m[0], p[1] - m[1]); return;
+    }
     case 'concentric': { const e1 = en(c.r[0]), e2 = en(c.r[1]); if (!e1 || !e2) return; const a = hpt(E, { e: e1.id, k: 'c' }), b = hpt(E, { e: e2.id, k: 'c' }); out.push(a[0] - b[0], a[1] - b[1]); return; }
     case 'fix': { const p = P(c.r[0]), at = c.at || p; out.push(p[0] - at[0], p[1] - at[1]); return; }
     case 'symmetric': {
@@ -327,6 +334,17 @@ function dimResidual(E, d, out) {
       return;
     }
   }
+}
+/* which way a dimension between two points p and q goes, by where its value is put (at; px, a pixel's worth of the
+   sketch): 'h' level, above or below them; 'v' upright, beside them; null straight from one to the other, between them
+   or off a corner of the box they span. Two that are level with each other, or one above the other, have only that one */
+export function dimDir(p, q, at, px) {
+  const lo = [Math.min(p[0], q[0]), Math.min(p[1], q[1])], hi = [Math.max(p[0], q[0]), Math.max(p[1], q[1])];
+  if (hi[0] - lo[0] < 4 * px) return 'v';
+  if (hi[1] - lo[1] < 4 * px) return 'h';
+  const within = (i, m) => at[i] >= lo[i] - m && at[i] <= hi[i] + m;
+  if (within(0, 14 * px) && within(1, 14 * px)) return null;
+  return within(0, 0) ? 'h' : within(1, 0) ? 'v' : null;
 }
 /* what a dimension measures now (to show, or to start a new one at) */
 export function dimMeasure(ents, d) {

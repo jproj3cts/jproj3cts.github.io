@@ -21,7 +21,7 @@ const ICON_OF = { sketch: 'sketch', plane: 'plane', extrude: 'extrude', revolve:
 let menuEl = null;
 function closeRowMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
 /* items: [words, what it does, can it (or not), why it cannot, the work an account is needed for (marked while it is)] */
-function rowMenu(x, y, items) {
+export function rowMenu(x, y, items) {
   closeRowMenu();
   menuEl = h('div', { class: 'rt-menu rt-imenu cad-rowmenu', role: 'menu' }, ...items.filter(Boolean).map(it => { if (it === 'sep') return h('div', { class: 'sep' }); const b = h('button', { type: 'button', role: 'menuitem', disabled: it[2] === false ? true : null, title: it[2] === false && it[3] ? it[3] : null, onclick: () => { closeRowMenu(); it[1](); } }, it[0]); return it[4] ? acctMark(b, it[4]) : b; }));
   document.body.append(menuEl);

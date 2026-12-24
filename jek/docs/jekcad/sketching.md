@@ -50,7 +50,7 @@ The point also locks to where two shapes cross (**✕**): two shapes of the sket
 
 A first point placed level with the origin, or straight above or below it, is held level or in line with it (**H** or **V** by the pointer). A polygon whose first corner is level with its centre is held that way up.
 
-A line drawn to a circle or an arc, nearly touching it, ends where it touches and is held tangent (**T**). A point placed level with another point, or straight above or below one, is held so; a dashed line runs to the point it is level with. Hold **Shift** while you draw and nothing is inferred.
+A line drawn to a circle or an arc, nearly touching it, ends where it touches and is held tangent (**T**). A point placed level with another point, or straight above or below one, is held so; a dashed line runs to the point it is level with. Only points near the pointer count (within 150 pixels on the screen), and the origin from anywhere. Hold **Shift** while you draw and nothing is inferred.
 
 While you draw, the size of the shape shows by the pointer: a line's length, a rectangle's width and height, a circle's diameter.
 
@@ -76,7 +76,11 @@ A point can be held on an ellipse or a spline with Coincident, as on a line or a
 
 Each constraint shows as a glyph beside what it holds. Click a glyph to select it and press Delete to remove it.
 
-With the Select tool (**S**), a click selects one thing in place of the last. **Shift+click** selects another as well, or drag a box round several. A point in the box counts as a point.
+With the Select tool (**S**), each click on a shape, a point, a dimension or a glyph adds it to what is chosen. A click on a chosen one lets it go, and a click on nothing lets all go. **Shift+click** does the same. After a constraint is put on, the next click starts a new choice.
+
+Drag a box to choose the shapes wholly inside it. The ends and centres inside it of other shapes are chosen as points. Delete takes away the shapes, dimensions and constraints chosen; a point that belongs to a shape stays with it.
+
+**Right-click** a shape, a point, a dimension or a glyph for its menu: delete it, make a shape construction, change a dimension's value, or separate a point from what it is joined to. With several chosen, the menu is for them all. A right-drag still turns the view, and a right-click with a drawing tool on puts the tool down.
 
 A constraint that cannot hold with the others is refused and taken back, and so is one that would shrink a line to nothing or throw the shapes far out of place. One that is there already is not added again. Joining a spline to an arc with Tangent or Curvature bends the spline and leaves the arc as it is, unless only the arc can give way.
 
@@ -101,15 +105,18 @@ A number typed straight after a shape is drawn, before the pointer moves, dimens
 
 For everything else press **D**, then click:
 
-- a line, then anywhere off it, for its length;
+- a line, for its length;
 - a circle for its diameter, or an arc for its radius;
-- two points, for the distance between them (horizontal or vertical when they line up on screen);
+- two points, for the distance between them;
 - a point and a line, for the distance from the line;
+- a circle or an arc and something else, for the distance from its centre;
 - two lines, for the angle between them (or the distance, if they are parallel). Where the lines meet, it is the angle inside the corner.
 
 The origin counts as a point. So do the corners of the model, and its straight and round edges count as lines and circles, so a hole can be dimensioned 10 mm from the edge of the part it is cut in.
 
-Type the value in the box that appears and press Enter. Before you type, a click elsewhere places the value there and the box waits. Esc takes back a dimension you have just made, and so does choosing another tool with nothing typed. Double-click a dimension to change it, whatever tool you have. A line's length stands where your second click was. Any other new dimension stands beside its shape, further out if another value is there already. With the select tool, drag a dimension's value to move it. Where you put it is saved with the sketch.
+The dimension now follows the pointer. Click an empty place to put it there, and a box opens with its value selected: type the size and press Enter. Between two points, the place decides what is measured: above or below them the level distance, beside them the upright one, and between them the straight one. The word by the value says which before you click. A click on another shape or point measures to that instead.
+
+A size typed straight after the clicks, before the value is placed, is taken too. Esc or a right-click before then lets go of what you clicked. Esc in the box takes back the dimension, and so does choosing another tool with nothing typed. Double-click a dimension to change it, whatever tool you have. With the select tool, drag a dimension's value to move it. Where you put it is saved with the sketch.
 
 A dimension that the others already fix is kept, and JEKcad tells you that it adds nothing. While it is there the others cannot be changed to anything else, so delete it to free them. If its value disagrees with the others it is refused, and the message gives the size they fix.
 
@@ -121,7 +128,9 @@ A value can be a number (millimetres, or degrees for an angle), a number with a 
 
 Shapes that can still move are **blue**. Once their constraints and dimensions fix every number of a shape, it is drawn **white** (black in the light theme). The line at the foot of the view says whether the whole sketch is fully defined. A fully defined sketch changes only when you change a dimension or a variable.
 
-Select a free point or shape and drag it: the sketch is solved as it moves, keeping every constraint and dimension.
+With the Select tool, drag a free point or shape: the sketch is solved as it moves, keeping every constraint and dimension. The drag moves what is under the pointer, whatever else is chosen.
+
+A point dropped on the origin or on another point is joined to it. A ring and **●** show this before you let go. Hold **Shift** to drop it without joining. It is not joined where the sizes and constraints would not allow it.
 
 ## Changing shapes
 
@@ -130,8 +139,8 @@ Select a free point or shape and drag it: the sketch is solved as it moves, keep
 | M | Trim | Click a piece of a shape between the places other shapes cross it, and the piece goes. A trimmed ellipse or spline is still that ellipse or spline, shown over the stretch that is left, so its points, constraints and dimensions stay. |
 | | Extend | Click a line near an end: the end carries on to the first shape in its way. |
 | | Split | Click a line or an arc where to cut it in two. The halves stay joined. |
-| | Sketch chamfer | Click a corner where two lines meet. The distance back from the corner is in the bar. |
-| | Sketch fillet | Click a corner where two lines meet. The radius is in the bar. Anything that held or measured the corner now holds a construction point left where it was. The lengths of the two lines are taken away, as the lines are now shorter, and a message says which. |
+| | Sketch chamfer | Click a corner where two lines meet. The distance back from the corner along each line is in the bar, and is the size the chamfer shows. The corner is kept as for a fillet. |
+| | Sketch fillet | Click a corner where two lines meet. The radius is in the bar. The lines keep their sizes, which are measured to the corner that was there. It is kept as a construction point, with faint dashed lines to it. Deleting the fillet leaves the two lines cut short, with their sizes; use Undo to have the corner back. |
 | O | Offset | Select shapes, set the distance in the bar (negative for the other side), then click Offset. Copies of lines that met are joined. An ellipse's or a spline's copy is a spline set that far off it, which follows the curve when it changes. Double-click it to change the distance. |
 | | Mirror | Click Mirror: a small panel opens. Click the shapes to mirror (or drag a box round them), click the Mirror line box and then the line, and press Mirror. Each copy's points are held symmetric to the original. A text or a picture is mirrored too, and reads backwards as a reflection does. |
 | | Linear pattern | Click the shapes into the panel, type the step across and up and how many in all, then Pattern. Copies keep the constraints and dimensions among the shapes copied. |

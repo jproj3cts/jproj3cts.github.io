@@ -2,8 +2,8 @@
 // the document model (core/doc.js): pure, no kernel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addCons, addsNothing, definedEnts, definedKnown, dragSketch, sketchGroups, solveDim, solveSketch, solveNear, dimMeasure, sketchId, normDims, curvePts, splineEnd } from '../../src/core/sketch.js';
-import { rectEnts, regionsOf, defaultRegionPts, trimEnt, filletCorner, offsetEnts, mirrorEnts, slotEnts, polygonEnts, arc3, tangentArc, entCross, carryPt, carryRegions, alignedRectEnts, centreArc, chamferCorner, extendEnt, splitEnt, linearPattern, circularPattern, transformEnts, dxfEnts, normEnts, distToEnt } from '../../src/core/sketch-tools.js';
+import { addCons, addsNothing, dimDir, definedEnts, definedKnown, dragSketch, sketchGroups, solveDim, solveSketch, solveNear, dimMeasure, sketchId, normCons, normDims, curvePts, splineEnd } from '../../src/core/sketch.js';
+import { rectEnts, regionsOf, defaultRegionPts, trimEnt, filletCorner, offsetEnts, mirrorEnts, slotEnts, polygonEnts, arc3, tangentArc, entCross, carryPt, carryRegions, alignedRectEnts, centreArc, chamferCorner, dropEnts, extendEnt, splitEnt, linearPattern, circularPattern, transformEnts, dxfEnts, normEnts, distToEnt } from '../../src/core/sketch-tools.js';
 import { evalExpr, evalVars, typedExpr } from '../../src/core/units.js';
 import { normDoc, newDoc, newFeature, prepareDoc, canMove, CAD_FORMAT } from '../../src/core/doc.js';
 
@@ -549,4 +549,103 @@ test('a line or an arc split: the Tangent goes with the half that touches (CB-16
     assert.ok(splitEnt(c, 'l', [20, 0]));
     assert.equal(c.cons.find(z => z.t === 'tangent').r[0].e === 'l', first);
   }
+});
+
+/* ---------- a cut corner keeps the sizes of its lines ---------- */
+const sizes = s => s.dims.map(d => d.t + ' ' + +Math.abs(dimMeasure(s.ents, d)).toFixed(6)).sort().join();
+const cutRect = () => { const s = dimRect(); assert.ok(solveSketch(s.ents, s.cons, s.dims).ok); return s; };
+const corners = s => s.ents.filter(e => e.cut);
+
+test('a sketch fillet keeps the sizes and the constraints of the lines it cuts, at every corner of a rectangle', () => {
+  const s = cutRect(), l0 = s.ents[0];
+  for (const q of [[0, 0], [40, 0], [40, 20], [0, 20]]) assert.ok(filletCorner(s, q, 3), 'cut at ' + q);
+  assert.ok(solveSketch(s.ents, s.cons, s.dims).ok);
+  // the 40 and the 20 are still there, now between the corners that were (the same dimensions, not new ones)
+  assert.equal(sizes(s), 'dist 20,dist 40,rad 3,rad 3,rad 3,rad 3');
+  assert.deepEqual(s.dims.slice(0, 2).map(d => [d.id, d.v]), [['d1', 40], ['d2', 20]]);
+  near(l0.b[0] - l0.a[0], 34);
+  // nothing left free, and one outline: the points left are no shape of it
+  assert.equal(definedEnts(s.ents, s.cons, s.dims).size, s.ents.length, 'fully defined');
+  assert.equal(regionsOf(s.ents).length, 1); near(regionsOf(s.ents)[0].area, 800 - 4 * (9 - Math.PI * 9 / 4), 0.05);
+  // a size changed afterwards: 60 across, the corner that was on the origin there still
+  const d = s.dims[0]; d.v = 60;
+  assert.ok(solveDim(s.ents, s.cons, s.dims, d, [l0.id]).ok);
+  const xs = s.ents.filter(e => e.t === 'line').flatMap(e => [e.a[0], e.b[0]]), ys = s.ents.filter(e => e.t === 'line').flatMap(e => [e.a[1], e.b[1]]);
+  near(Math.min(...xs), 0); near(Math.max(...xs), 60); near(Math.min(...ys), 0); near(Math.max(...ys), 20);
+  // saved and opened again as it was
+  const back = normEnts(JSON.parse(JSON.stringify(s.ents)));
+  assert.deepEqual(back, s.ents); assert.deepEqual(normCons(JSON.parse(JSON.stringify(s.cons)), back), s.cons);
+});
+
+test('a fillet where nothing measures or holds the corner leaves no point there', () => {
+  const s = cutRect();
+  filletCorner(s, [0, 20], 3);
+  assert.equal(corners(s).length, 0);
+  assert.equal(definedEnts(s.ents, s.cons, s.dims).size, s.ents.length);
+});
+
+test('a chamfer is sized by its setback as typed, the same along both lines, and keeps the lines\u2019 sizes', () => {
+  const s = cutRect(), ln = chamferCorner(s, [40, 0], 2, 1e-6, '#c');
+  assert.ok(ln);
+  assert.equal(sizes(s), 'dist 2,dist 20,dist 40');
+  assert.equal(s.dims[2].x, '#c');
+  assert.equal(definedEnts(s.ents, s.cons, s.dims).size, s.ents.length);
+  s.dims[2].v = 5;
+  assert.ok(solveSketch(s.ents, s.cons, s.dims).ok);
+  near(Math.hypot(ln.b[0] - ln.a[0], ln.b[1] - ln.a[1]), 5 * Math.SQRT2);
+  near(regionsOf(s.ents)[0].area, 800 - 12.5, 1e-6);
+});
+
+test('"Equal" and "Midpoint" of a line go on holding the whole of it when a corner is cut', () => {
+  const s = dimRect(), [l0, l1] = s.ents;
+  s.dims = s.dims.slice(0, 1);
+  s.cons.push({ id: 'eq', t: 'equal', r: [{ e: l0.id }, { e: l1.id }] });
+  s.ents.push({ id: 'm', t: 'point', c: [20, 0] }); s.cons.push({ id: 'mid', t: 'midpoint', r: [{ e: 'm', k: 'c' }, { e: l0.id }] });
+  assert.ok(solveSketch(s.ents, s.cons, s.dims).ok);
+  filletCorner(s, [40, 40], 4); filletCorner(s, [40, 0], 6);
+  assert.ok(s.cons.some(c => c.id === 'eq') && s.cons.some(c => c.id === 'mid'));
+  s.dims[0].v = 50;
+  assert.ok(solveSketch(s.ents, s.cons, s.dims).ok);
+  assert.equal(definedEnts(s.ents, s.cons, s.dims).size, s.ents.length);
+  near(s.ents[2].a[1], 50); near(s.ents.find(e => e.id === 'm').c[0], 25);
+});
+
+test('a fillet or a chamfer deleted: its setback goes, the sizes of the lines stay; a line deleted takes its corner', () => {
+  const s = cutRect(), ln = chamferCorner(s, [40, 0], 2);
+  dropEnts(s, new Set([ln.id]));
+  assert.equal(sizes(s), 'dist 20,dist 40'); assert.equal(corners(s).length, 1);
+  dropEnts(s, new Set([s.ents[0].id, s.ents[1].id]));
+  assert.equal(corners(s).length, 0); assert.equal(s.dims.length, 0);
+  // the sides of a triangle beside a cut corner are not setbacks
+  const L = (id, a, b) => ({ id, t: 'line', a, b }), J = (e, k, e2, k2) => ({ id: e + k, t: 'coincident', r: [{ e, k }, { e: e2, k: k2 }] });
+  const t = { ents: [L('p', [0, 0], [30, 0]), L('q', [30, 0], [0, 40]), L('r', [0, 40], [0, 0])], cons: [J('p', 'b', 'q', 'a'), J('q', 'b', 'r', 'a'), J('r', 'b', 'p', 'a')], dims: [{ id: 'dp', t: 'len', r: [{ e: 'p' }], v: 30 }] };
+  filletCorner(t, [0, 0], 2); dropEnts(t, new Set(['q']));
+  assert.equal(sizes(t), 'dist 30,rad 2');
+});
+
+test('lines with a cut corner copied or moved take its point, and their sizes, with them', () => {
+  const s = cutRect(); chamferCorner(s, [40, 0], 2); s.cons = s.cons.filter(c => c.id !== 'o');
+  const ids = s.ents.filter(e => e.t === 'line').map(e => e.id);
+  linearPattern(s, ids, [100, 0], 2);
+  assert.equal(corners(s).length, 2); assert.equal(sizes(s), 'dist 2,dist 2,dist 20,dist 20,dist 40,dist 40');
+  assert.ok(s.ents.some(e => e.id === corners(s)[1].cut && !ids.includes(e.id)), 'the copy names its own chamfer');
+  assert.ok(solveSketch(s.ents, s.cons, s.dims).ok);
+  transformEnts(s, ids, { dx: 0, dy: 50 });
+  assert.equal(s.dims.length, 6);
+});
+
+test('a sketch saved before with a chamfer sized by its slant and a fillet opens and solves as it was', () => {
+  const L = (id, a, b) => ({ id, t: 'line', a, b }), old = { ents: [L('l1', [0, 0], [38, 0]), L('l2', [40, 2], [40, 20]), L('l3', [38, 0], [40, 2]), { id: 'v', t: 'point', c: [0, 0], k: true }],
+    cons: [{ id: 'c1', t: 'coincident', r: [{ e: 'l3', k: 'a' }, { e: 'l1', k: 'b' }] }, { id: 'c2', t: 'coincident', r: [{ e: 'l3', k: 'b' }, { e: 'l2', k: 'a' }] }], dims: [{ id: 'd1', t: 'len', r: [{ e: 'l3' }], v: Math.hypot(2, 2), x: '2.828427' }] };
+  const f = normDoc({ format: CAD_FORMAT, features: [{ id: 's', type: 'sketch', plane: { std: 'top' }, ...JSON.parse(JSON.stringify(old)) }] }).features[0];
+  assert.deepEqual([f.ents, f.cons, f.dims], [old.ents, old.cons, old.dims]);
+  solveSketch(f.ents, f.cons, f.dims);
+  assert.deepEqual(f.ents, old.ents);
+});
+
+test('a dimension between two points is level, upright or straight by where its value is put (CB-146)', () => {
+  const p = [10, 5], q = [40, 25], px = 0.1;
+  for (const [at, want] of [[[25, 45], 'h'], [[12, -9], 'h'], [[65, 15], 'v'], [[-8, 6], 'v'], [[25, 15], null], [[25, 26], null], [[70, 60], null]]) { assert.equal(dimDir(p, q, at, px), want, at.join()); assert.equal(dimDir(q, p, at, px), want); }
+  // in line on the screen: only the one that is not nothing, wherever the pointer is
+  assert.equal(dimDir([0, 0], [30, 0.2], [60, 0], px), 'h'); assert.equal(dimDir([0, 0], [0.2, 30], [0, 60], px), 'v');
 });

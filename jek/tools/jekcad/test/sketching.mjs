@@ -138,12 +138,12 @@ export async function checkSketching(b, base, ok, settled, shot) {
     await p.keyboard.press('r'); await click([0, 0]); await move([25, 15]); await type('60', '40'); await p.keyboard.press('Escape');
     await p.evaluate(() => window.JEKcad.fit()); await inSketch(); await quiet();
     await pick('fillet', 'fillet'); await p.fill('[data-skopt="filletR"]', '5'); await p.keyboard.press('Tab'); await click([0, 0]);
-    let s = await sk(); const m1 = await said(), arcs = s.ents.filter(e => e.t === 'arc').map(e => [...e.c, e.r].map(v => +v.toFixed(4)).join());
+    let s = await sk(); const s1 = dimsOf(s), m1 = await said(), arcs = s.ents.filter(e => e.t === 'arc').map(e => [...e.c, e.r].map(v => +v.toFixed(4)).join());
     if (shot) await shot(p, 'jekcad-fillet-origin');
-    await p.keyboard.press('Control+z'); await quiet(); await click([60, 0]); const m0 = await said(); await p.keyboard.press('Control+z'); await quiet();
+    await p.keyboard.press('Control+z'); await quiet(); await click([60, 0]); const m0 = await said(), s0 = dimsOf(await sk()); await p.keyboard.press('Control+z'); await quiet();
     await pick('fillet', 'chamfer'); await p.fill('[data-skopt="chamferD"]', '10'); await p.keyboard.press('Tab'); await click([0, 0]);
     s = await sk(); const m2 = await said();
-    ok('A fillet and a chamfer at a corner on the origin are made, and each says which sizes it took away (CB-37, CB-36)', arcs.join('|') === '5,5,5' && s.ents.length === 5 && /size 60:/.test(m1) && /sizes 60 and 40:/.test(m0) && /size 60:/.test(m2) && /origin/.test(m2) && !/origin/.test(m1), JSON.stringify([arcs, m1, m0, m2, s.ents.length]));
+    ok('A fillet and a chamfer at a corner on the origin are made, and take no size away: the 60 and the 40 are there still, and nothing is left free (CB-37, CB-36)', arcs.join('|') === '5,5,5' && s1 === 'dist=60,len=40,rad=5' && s0 === 'dist=60,dist=40,rad=5' && dimsOf(s) === 'dist=60,len=40,dist=10' && s.ents.length === 6 && s.defined === 6 && !(m0 + m1 + m2), JSON.stringify([arcs, m1, m0, m2, s1, s0, dimsOf(s), s.ents.length, s.defined]));
   });
 
   await section('Constraints', async () => {
@@ -162,7 +162,7 @@ export async function checkSketching(b, base, ok, settled, shot) {
     await p.click('[data-con="horizontal"]'); const ask = await said();
     await click([15, 5]); await p.click('[data-con="horizontal"]'); await p.click('[data-con="vertical"]'); const no = await said();
     await p.click('[data-con="horizontal"]'); const twice = await said(); let s = await sk(); const L = s.ents[0], undo = await p.evaluate(() => window.JEKcad.sk.undo.length);
-    ok('Vertical on a line held horizontal is refused, the line kept as it was, and Horizontal again says it is so already; asked with nothing chosen, the bar says how to choose more than one (CB-40, CB-38)', s.cons.length === 1 && near(L.a[1], L.b[1]) && Math.abs(L.b[0] - L.a[0]) > 19 && /cannot be vertical/.test(no) && /already/.test(twice) && /Shift\+click/.test(ask) && undo === 1, JSON.stringify([s.cons, L, no, twice, ask, undo]));
+    ok('Vertical on a line held horizontal is refused, the line kept as it was, and Horizontal again says it is so already; asked with nothing chosen, the bar says how to choose more than one (CB-40, CB-38)', s.cons.length === 1 && near(L.a[1], L.b[1]) && Math.abs(L.b[0] - L.a[0]) > 19 && /cannot be vertical/.test(no) && /already/.test(twice) && /click each in turn/.test(ask) && undo === 1, JSON.stringify([s.cons, L, no, twice, ask, undo]));
     // curvature between an arc and a spline from its end: the arc stays as it is
     await fresh(); await p.evaluate(() => { window.JEKcad.view.hh = 20; window.JEKcad.viewFrom('top'); }); await inSketch();
     await p.keyboard.press('a'); await click([-12, 0]); await click([0, 5]); await click([-7, 6]);
@@ -179,7 +179,7 @@ export async function checkSketching(b, base, ok, settled, shot) {
     const X = [0, 30, 50, 80], line = i => ({ id: 'l' + i, t: 'line', a: [X[i], 0], b: [X[i + 1], 0] }), dim = (id, r, v) => ({ id, t: r.length > 1 ? 'dist' : 'len', r, v, x: String(v) });
     const d = newDoc(); d.features.push(newFeature(d, 'sketch', { plane: { std: 'top' }, ents: [0, 1, 2].map(line), cons: [{ id: 'o', t: 'coincident', r: [{ e: 'l0', k: 'a' }, { e: 'origin' }] }, ...[0, 1].map(i => ({ id: 'j' + i, t: 'coincident', r: [{ e: 'l' + i, k: 'b' }, { e: 'l' + (i + 1), k: 'a' }] })), ...[0, 1, 2].map(i => ({ id: 'h' + i, t: 'horizontal', r: [{ e: 'l' + i }] }))], dims: [dim('d0', [{ e: 'l0' }], 30), dim('d1', [{ e: 'l1' }], 20)] }));
     await load(d); await p.dblclick('.cad-frow-f[data-i="0"]'); await inSketch(); await p.evaluate(() => window.JEKcad.fit()); await inSketch();
-    const dimTo = async (a, c, v) => { await p.keyboard.press('d'); await quiet(); await click(a); await click(c); await p.waitForSelector('#dimInput', { timeout: 3000 }); await p.waitForTimeout(30); await p.fill('#dimInput', v); await p.keyboard.press('Enter'); return said(); };
+    const dimTo = async (a, c, v) => { await p.keyboard.press('d'); await quiet(); await click(a); await click(c); await click([40, -6]); await p.waitForSelector('#dimInput', { timeout: 3000 }); await p.waitForTimeout(30); await p.fill('#dimInput', v); await p.keyboard.press('Enter'); return said(); };
     const first = await dimTo([65, 0], [65, 0], '30'), again = await dimTo([0, 0], [80, 0], '80'), n = (await sk()).dims.length, clash = await dimTo([0, 0], [50, 0], '45'), n2 = (await sk()).dims.length;
     ok('A dimension that the others fix already says that it adds nothing; one that says otherwise is refused with the size they fix (CB-45)', first === '' && /adds nothing/.test(again) && n === 4 && /already fix this at 50 mm/.test(clash) && n2 === 4, JSON.stringify([first, again, n, clash, n2]));
   });
@@ -193,7 +193,7 @@ export async function checkSketching(b, base, ok, settled, shot) {
     const idle = await live(); await click([15, 20]); const lit = await live(); await menu('#btnDelete'); let s = await sk(); const n1 = s.ents.length;
     const q = await label('30'); await p.mouse.click(q[0], q[1]); await menu('#btnDelete'); s = await sk();
     ok('Edit › Delete takes away the line and the dimension chosen in a sketch, live only when something is chosen (CB-41)', idle === 'agree undo' && lit === 'agree undo delete' && n1 === 4 && dimsOf(s) === 'len=20', JSON.stringify([idle, lit, n1, dimsOf(s)]));
-    ok('The hint line says whether the sketch is fully defined and that blue can move, and with Select how to choose more (CB-46, CB-38)', !/defined/.test(hints[0]) && /^Fully defined/.test(hints[1]) && /^Not fully defined: blue can still move/.test(hints[2]) && /Shift\+click/.test(hints[3]), JSON.stringify(hints));
+    ok('The hint line says whether the sketch is fully defined and that blue can move, and with Select how to choose more (CB-46, CB-38)', !/defined/.test(hints[0]) && /^Fully defined/.test(hints[1]) && /^Not fully defined: blue can still move/.test(hints[2]) && /Click: choose, each click one more/.test(hints[3]), JSON.stringify(hints));
     // the pattern's panel: a point clicked is taken
     await pick('mirror', 'lpat'); await click([-12, 8]); const shapes = await p.evaluate(() => document.querySelector('[data-mirror="shapes"]').textContent);
     await p.fill('#sk-dx', '-5'); await p.fill('#sk-count', '4'); await p.click('#mirrorOk'); s = await sk();
@@ -227,7 +227,7 @@ export async function checkSketching(b, base, ok, settled, shot) {
 
   await section('A dimension from an edge of the model, undone and made again', async () => {
     await block([{ id: 'p', t: 'point', c: [44, 20] }]); await openLast();
-    const dimEdge = async v => { await p.keyboard.press('d'); await click([44, 20]); await click([60, 28]); await p.waitForSelector('#dimInput', { timeout: 3000 }); if (v) { await p.waitForTimeout(30); await p.fill('#dimInput', v); await p.keyboard.press('Enter'); } };
+    const dimEdge = async v => { await p.keyboard.press('d'); await click([44, 20]); await click([60, 28]); await click([52, 24]); await p.waitForSelector('#dimInput', { timeout: 3000 }); if (v) { await p.waitForTimeout(30); await p.fill('#dimInput', v); await p.keyboard.press('Enter'); } };
     const refs = () => p.evaluate(() => window.JEKcad.app.sketch.f.ents.filter(e => e.ref).map(e => !!e.src));
     await dimEdge(); const one = (await refs()).length; await p.keyboard.press('Escape'); const none = (await refs()).length, d0 = await depth();
     await dimEdge('15'); await p.waitForFunction(() => window.JEKcad.app.sketch.f.ents.some(e => e.ref && e.src)); await p.click('#btnUndo'); const after = await sk(), left = await depth();
@@ -236,7 +236,7 @@ export async function checkSketching(b, base, ok, settled, shot) {
     const at60 = await p.evaluate(() => window.JEKcad.app.result.features[3]), pt = await p.evaluate(() => window.JEKcad.app.doc.features[3].ents.find(e => e.id === 'p').c);
     ok('A dimension from an edge of the model: Undo takes the edge away with it, Esc leaves no edge behind, and one made again after Undo still follows the model (CB-135)', one === 1 && none === 0 && d0 === 0 && after.ents.length === 1 && left === 0 && named.join() === 'true' && near(pt[0], 60, 1e-4) && !(at60.info || {}).warn, JSON.stringify([one, none, d0, after.ents.length, left, named, pt]));
     // redone: the state kept before the kernel had answered gets the edge's names back
-    await openLast(); await p.keyboard.press('d'); await click([60, 20]); await click([0, 12]); await p.waitForSelector('#dimInput'); await p.waitForTimeout(30); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.click('#btnUndo');
+    await openLast(); await p.keyboard.press('d'); await click([60, 20]); await click([0, 12]); await click([30, 24]); await p.waitForSelector('#dimInput'); await p.waitForTimeout(30); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.click('#btnUndo');
     await p.evaluate(() => { const q = window.JEKcad.sk.redoStack; q.forEach((x, i) => { const f = JSON.parse(x); for (const e of f.ents) delete e.src; q[i] = JSON.stringify(f); }); }); await p.click('#btnRedo'); await p.waitForTimeout(50); const redo = await refs();
     ok('An edge of the model brought back by Redo knows which edge it is (CB-135)', redo.length > 1 && redo.every(Boolean), JSON.stringify(redo)); await p.click('#sketchCancel'); await settled(p);
   });
@@ -244,16 +244,16 @@ export async function checkSketching(b, base, ok, settled, shot) {
   await section('A new dimension’s box and a click elsewhere', async () => {
     await fresh(); await p.keyboard.press('t'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
     await p.keyboard.press('p'); await click([20, 12]); await click([-15, 9]);
-    const two = async () => { await p.keyboard.press('d'); await click([20, 12]); await click([-15, 9]); await p.waitForSelector('#dimInput'); };
+    const two = async () => { await p.keyboard.press('d'); await click([20, 12]); await click([-15, 9]); await click([2, 11]); await p.waitForSelector('#dimInput'); };
     await two(); const x0 = await p.evaluate(() => parseFloat(document.getElementById('dimInput').style.top)); await click([5, 30]); await p.waitForTimeout(60);
     const put = await p.evaluate(() => { const i = document.getElementById('dimInput'); return i && { top: parseFloat(i.style.top), focus: document.activeElement === i, sel: i.selectionEnd - i.selectionStart === i.value.length }; });
     await type('30'); let s = await sk(); const typed = dimsOf(s);
     ok('With a new dimension’s box open and nothing typed, a click elsewhere places its value there and the box still asks; the size typed then is the one taken (CB-146)', put && put.top !== x0 && put.focus && put.sel && typed === 'dist=30', JSON.stringify([x0, put, typed]));
     // left for another tool untouched: not kept. A value typed is taken by a click, as before
-    const other = (await sk()).ents[1].c; await p.keyboard.press('p'); await click([20, -9]); await p.keyboard.press('d'); await quiet(); await click([20, -9]); await click(other); await p.waitForSelector('#dimInput'); const n0 = await depth();
+    const other = (await sk()).ents[1].c; await p.keyboard.press('p'); await click([20, -9]); await p.keyboard.press('d'); await quiet(); await click([20, -9]); await click(other); await click([30, 0]); await p.waitForSelector('#dimInput'); const n0 = await depth();
     await p.evaluate(() => window.JEKcad.setTool('select'));
     const gone = dimsOf(await sk()), told = await said(), n1 = await depth();
-    await p.keyboard.press('d'); await click([20, -9]); await click(other); await p.waitForSelector('#dimInput'); await p.waitForTimeout(30); await p.keyboard.type('41'); await click([0, 30]); const byClick = dimsOf(await sk());
+    await p.keyboard.press('d'); await click([20, -9]); await click(other); await click([30, 0]); await p.waitForSelector('#dimInput'); await p.waitForTimeout(30); await p.keyboard.type('41'); await click([0, 30]); const byClick = dimsOf(await sk());
     ok('A new dimension left for another tool with nothing typed is not kept, and says so; one typed is taken by a click elsewhere (CB-146)', gone === 'dist=30' && /No size was typed/.test(told) && n1 === n0 - 1 && byClick === 'dist=30,dist=41', JSON.stringify([gone, told, n0, n1, byClick]));
     await p.click('#sketchCancel'); await settled(p);
   });

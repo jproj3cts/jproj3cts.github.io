@@ -4,6 +4,7 @@ import { checkSketching } from './sketching.mjs';
 import { checkFields } from './browser-fields.mjs';
 import { checkModel } from './browser-model.mjs';
 import { checkPanels } from './browser-panels.mjs';
+import { checkPicks } from './browser-picks.mjs';
 import { checkAsmRows, checkStudio } from './browser-studio.mjs';
 import { checkDrawing } from './browser-drawing.mjs';
 import { checkSaving } from './browser-saving.mjs';
@@ -275,7 +276,7 @@ export async function check(pw, base, shots) {
     await p.mouse.click(rq[0], rq[1], { button: 'right' });
     // the dimension tool reaches the model: the line's far end 5 from the part's front edge (y −20)
     await p.keyboard.press('d');
-    await clickUV([-30, 8]); await clickUV([5, -20]);
+    await clickUV([-30, 8]); await clickUV([5, -20]); await clickUV([-20, -6]);
     const dimIn = await p.waitForSelector('#dimInput', { timeout: 3000 }).catch(() => null);
     if (dimIn) { await p.fill('#dimInput', '25'); await p.keyboard.press('Enter'); }
     sk = await p.evaluate(() => { const f = window.JEKcad.app.sketch.f; return { tool: window.JEKcad.sk.tool, dims: f.dims.map(d => d.t + '=' + d.x), y: +f.ents.filter(e => !e.ref)[0].b[1].toFixed(4) }; });
@@ -447,7 +448,7 @@ export async function check(pw, base, shots) {
     await p.keyboard.press('l'); await clickUV([-10, -20]); await p.keyboard.down('Shift'); await clickUV([5, -12]); await p.keyboard.up('Shift'); await rcl();
     const pos = () => p.evaluate(() => { const f = window.JEKcad.app.sketch.f, ls = f.ents.filter(e => e.t === 'line' && !e.k && !e.ref); return { first: [...ls[ls.length - 2].a, ...ls[ls.length - 2].b], second: [...ls[ls.length - 1].a, ...ls[ls.length - 1].b] }; });
     const q0 = await pos();
-    await p.keyboard.press('d'); await clickUV([-17.5, -12.5]); await clickUV([-2.5, -16]);
+    await p.keyboard.press('d'); await clickUV([-17.5, -12.5]); await clickUV([-2.5, -16]); await clickUV([-10, -8]);
     const angShown = await p.evaluate(() => { const i = document.getElementById('dimInput'); return i ? parseFloat(i.value) : null; });
     if (await p.$('#dimInput')) { await p.fill('#dimInput', '60'); await p.keyboard.press('Enter'); }
     const q1 = await pos();
@@ -1166,6 +1167,7 @@ export async function check(pw, base, shots) {
     await checkModel(b, base, ok, shot);
     await checkFields(b, base, ok, shot);
     await checkPanels(b, base, ok, shot);
+    await checkPicks(b, base, ok, shot);
     await checkAsmRows(b, base, ok, shot);
     await checkDrawing(b, base, ok, shot);
     await checkSaving(b, base, ok, shot);

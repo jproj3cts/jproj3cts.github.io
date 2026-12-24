@@ -85,9 +85,9 @@ export async function checkModel(b, base, ok, shot) {
   ok('Every sketch tool’s hint says what to click (CB-98)', Object.values(r).every(t => /(^|· )Click (?!to draw)/.test(t)) && /circle.*length.*between/.test(r.dim), JSON.stringify(Object.entries(r).filter(x => !/(^|· )Click (?!to draw)/.test(x[1]))));
   const dims = () => J(() => window.JEKcad.app.sketch.f.dims.map(d => d.t));
   await q.keyboard.press('Escape'); await q.keyboard.press('d'); await wait(100); await shot(q, 'model-hint');
-  await click([65, 10, 0]); await wait(200); await q.keyboard.press('Enter'); await wait(200); const d1 = await dims();
+  await click([65, 10, 0]); await wait(150); await click([70, 20, 0]); await wait(200); await q.keyboard.press('Enter'); await wait(200); const d1 = await dims();
   await click([20, 0, 0]); await wait(150); await click([20, 8, 0]); await wait(200); await q.keyboard.press('Enter'); await wait(250); const d2 = await dims(), t2 = await said();
-  ok('The dimension tool does what its hint says: a circle its size, a line and an empty place its length (CB-98)', d1.length === 1 && d2.length === 2, JSON.stringify([d1, d2]));
+  ok('The dimension tool does what its hint says: a circle or a line, then where the value goes (CB-98)', d1.length === 1 && d2.length === 2, JSON.stringify([d1, d2]));
   await q.keyboard.press('Control+z'); await wait(250);
   r = [await dims(), await said()];
   ok('What is said of a dimension that adds nothing goes when the dimension is undone (CB-95)', /^This dimension adds nothing/.test(t2) && r[0].length === 1 && !/adds nothing/.test(r[1]), JSON.stringify([t2, r]));

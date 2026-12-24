@@ -96,10 +96,10 @@ export async function checkFields(b, base, ok, shot) {
   await click([20, 0, 0]); await click([27, -12, 0]); await q.keyboard.press('Enter'); await wait(250);
   let D = (await dims())[0], put = await over(await where(D.id)), want = await at([27, -12, 0]);
   ok('A line’s length stands where the second click placed it (CB-47)', near(put[0], want[0], 1.5) && near(put[1], want[1], 1.5) && !!D.off, JSON.stringify([put, want, D]));
-  // two circles all but on top of each other, their sizes with no placing click
-  await click([76, 10, 0]); await q.keyboard.press('Enter'); await wait(250);
+  // two circles all but on top of each other, their sizes given no place: the circle itself clicked again
+  await click([76, 10, 0]); await click([76, 10, 0]); await q.keyboard.press('Enter'); await wait(250);
   D = (await dims())[1]; const plain = !D.off;
-  await click([70, 17, 0]); await q.keyboard.press('Enter'); await wait(250);
+  await click([70, 17, 0]); await click([70, 17, 0]); await q.keyboard.press('Enter'); await wait(250);
   await click([12, 4, 0]); await click([27, 14, 0]); await q.keyboard.press('Enter'); await wait(250);
   await J(() => window.JEKcad.setTool('select')); await wait(150);
   await shot(q, 'fields-dims');

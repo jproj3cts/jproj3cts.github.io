@@ -75,9 +75,9 @@
             <button type="button" role="menuitem" id="btnSaveFile" data-icon="save" data-need="account" data-what="save the bench as a file">Save as .jekray<span class="k">Ctrl+S</span></button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" hidden>Save to cloud</button>
             <button type="button" role="menuitem" id="btnCloudFork" data-icon="fork" hidden title="Carry on in a new cloud bench, leaving this one as it is">Fork this bench…</button>
-            <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="history" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">History of this bench…</button>
+            <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="cloudhist" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">Cloud history…</button>
             <button type="button" role="menuitem" data-icon="link" data-click="btnShare" data-need="pro" data-what="share a link">Share a link…</button>
-            <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Versions this browser kept as you worked, and before you opened something else">Earlier versions…</button>
+            <button type="button" role="menuitem" id="btnSnaps" data-icon="pagehist" title="Versions this browser kept as you worked, and before you opened something else">Versions kept in this browser…</button>
             <button type="button" role="menuitem" id="btnNotes" data-icon="quote" title="What this bench is, where it comes from, what was assumed">Bench notes…</button>
             <div class="sep"></div>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="import" id="importSub">Import
@@ -135,7 +135,7 @@
             </div>
             </div>
             <div class="sep"></div>
-            <button type="button" role="menuitemcheckbox" id="btnShowPanel" aria-checked="false" data-icon="check" title="The Bench panel, the selected part's and the pinned ones: put away together, and brought back, or the one its × closed">Panels</button>
+            <button type="button" role="menuitemcheckbox" id="btnShowPanel" aria-checked="false" data-icon="check" title="The Bench panel, the selected part's and the pinned ones. Unticked, they stay away whatever you pick, until you tick this again or press Show panels at the bench's edge">Panels</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnDisplay" data-icon="beam" title="How the bench is drawn: the names, the theme, the grid holes, the parts rail and the fading of weak light">Display…</button>
           </div>
@@ -184,7 +184,7 @@
           <div class="rt-menu rt-imenu" id="sweepsMenu" role="menu" hidden>
             <button type="button" role="menuitem" id="btnPlayAll" data-icon="play" disabled>Play all</button>
             <button type="button" role="menuitem" id="btnPauseAll" data-icon="pause" disabled><span class="lbl">Pause all</span></button>
-            <button type="button" role="menuitem" id="btnSync" data-icon="sync" disabled title="Set the phase of every sweep to 0&#176; and start the shared clock again">Zero phases</button>
+            <button type="button" role="menuitem" id="btnSync" data-icon="zero" disabled title="Set the phase of every sweep to 0&#176; and start the shared clock again">Zero phases</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSweepsWin" data-icon="wave" title="Every swept setting in one list: its range, waveform and rate, its spread, and Play all">All sweeps…</button>
             <button type="button" role="menuitem" id="btnScan" data-icon="chart" title="One swept setting stepped through its range, a reading plotted against it">Scan…</button>
@@ -322,6 +322,7 @@
         <p class="rt-opening rt-opening-t" id="stageLoading" role="status">Loading the bench…</p>
         <div class="rt-benchtabs" id="benchTabs" role="tablist" aria-label="Benches"></div>
         <canvas class="rt-minimap" id="minimap" hidden aria-label="Minimap: click or drag to move the view"></canvas>
+        <button type="button" class="rt-mapback" id="btnMap" hidden title="The overview map, out of the way of the part under it: press to show it">Map</button>
         <div class="rt-measurebar" id="measureBar" hidden>
           <button type="button" data-mtool="ruler" class="on">Ruler</button><button type="button" data-mtool="angle">Angle</button><button type="button" data-mtool="clear" title="Remove every measurement on this tab (Delete removes the last one; Ctrl+Z brings them back)">Clear</button><button type="button" data-mtool="done">Done</button>
           <span id="measureHint" role="status">Drag from one point to another</span>
@@ -331,6 +332,7 @@
         <div class="rt-menu rt-ctx" id="ctxMenu" role="menu" hidden></div>
         <div class="rt-coords" id="coords"></div>
         <button type="button" class="rt-sidetab" id="btnSideTab" aria-pressed="false" aria-label="Bench panel" title="The bench: its parts list and readout"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg></button>
+        <button type="button" class="rt-panelsback" id="btnPanelsBack" hidden title="Bring back the panels that View › Panels put away"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg>Show panels</button>
         <div class="rt-drop">Drop a .zmx, .stl, .jekray or .jekpack file</div>
         <div class="rt-toast" id="toast" role="status"></div>
       </div>
@@ -353,7 +355,7 @@
             <div class="rt-swhead-acts" id="swPlayActs" role="group" aria-label="Every sweep">
               <button class="rt-dock-btn rt-ico" type="button" id="swPlayAll" title="Play every sweep" aria-label="Play every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4.5 3v10l8.5-5z"/></svg></button>
               <button class="rt-dock-btn rt-ico" type="button" id="swPauseAll" title="Pause every sweep" aria-label="Pause every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
-              <button class="rt-dock-btn rt-ico" type="button" id="swSync" title="Zero phases: set the phase of every sweep to 0&#176; and start the shared clock again" aria-label="Zero phases"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 6.5A5 5 0 0 0 3.6 5M3 9.5A5 5 0 0 0 12.4 11"/><path d="M3.2 2.5v2.8H6M12.8 13.5v-2.8H10"/></svg></button>
+              <button class="rt-dock-btn rt-ico" type="button" id="swSync" title="Zero phases: set the phase of every sweep to 0&#176; and start the shared clock again" aria-label="Zero phases"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.8 1.5V14.5 M5.8 4.5A4.3 3.6 0 1 1 5.79 4.5 M13 9.5A1.6 2.4 0 1 1 12.99 9.5"/></svg></button>
             </div>
             <button class="rt-dock-btn" type="button" id="sweepsFold" aria-expanded="true" title="Fold the sweeps down to their tabs">&#x2304;</button>
             <button class="rt-dock-btn" type="button" id="sweepsClose" title="Close the sweeps" aria-label="Close the sweeps">&#xd7;</button>
@@ -479,7 +481,7 @@
       <button class="rt-btn" id="galleryClose" aria-label="Close">Close</button>
     </div>
     <div class="rt-gbody" id="galleryGrid"></div>
-    <p class="rt-gfoot">Each example opens in place of your bench; Undo brings your bench back. Want one built for you? Give an AI assistant <a href="jekray-ai-guide.md" download>the JEKray guide</a> and paste its answer with Ctrl+V.</p>
+    <p class="rt-gfoot">Each example opens in place of your bench, which is kept in File › Versions kept in this browser. Want one built for you? Give an AI assistant <a href="jekray-ai-guide.md" download>the JEKray guide</a> and paste its answer with Ctrl+V.</p>
   </dialog>
 
   <dialog class="rt-dialog rt-wide" id="shareDialog" aria-labelledby="shareTitle">
@@ -559,8 +561,8 @@
   </dialog>
 
   <dialog class="rt-dialog rt-wide" id="snapsDialog" aria-labelledby="snapsTitle">
-    <h2 id="snapsTitle">Earlier versions</h2>
-    <p>This browser keeps copies of your bench: every few minutes as you work, when the page is closed, and before another bench takes its place. Opening one replaces what is on the bench. Undo brings it back.</p>
+    <h2 id="snapsTitle">Versions kept in this browser</h2>
+    <p>This browser keeps copies of your bench: every few minutes as you work, when the page is closed, and before another bench takes its place. Opening one replaces what is on the bench, which is kept here too.</p>
     <div class="rt-snaps" id="snapsList"></div>
     <div class="rt-actions"><button class="rt-btn primary" id="snapsClose">Close</button></div>
   </dialog>
@@ -654,7 +656,7 @@
   </dialog>
   <dialog class="rt-dialog" id="newDialog">
     <h2>Start a new bench?</h2>
-    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Earlier versions. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
+    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Versions kept in this browser. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
     <div class="rt-actions">
       <button class="rt-btn" id="newCancel">Keep working</button>
       <button class="rt-btn primary" id="newConfirm">Clear the bench</button>

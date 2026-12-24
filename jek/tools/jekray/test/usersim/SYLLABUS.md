@@ -188,7 +188,7 @@ Each option and the task that must reach it. An option no visit reached is repor
 
 | Menu | Options | Task |
 |---|---|---|
-| File | New bench · Open… · Open an example… · My benches on JEKsuite… · Save as .jekray · Save to cloud · Fork this bench… · Share a link · Bench notes… · Earlier versions… | F1 F2, H1 to H4 |
+| File | New bench · Open… · Open an example… · My benches on JEKsuite… · Save as .jekray · Save to cloud · Fork this bench… · Share a link · Bench notes… · Versions kept in this browser… | F1 F2, H1 to H4 |
 | File › Import | An element (.zmx)… · An object (.stl, .step)… · An object from my files… | F1, B8 |
 | File › Export | Picture of the bench… (whole bench and current view, PNG, SVG, PDF) · Figure… · Video or GIF… · Data… · Element (.zmx) | F1 F2, G1 to G10 |
 | Edit | Undo · Redo · Cut · Copy · Paste · Duplicate · Delete · Select all · Rotate 90° anticlockwise · Group · Ungroup · Add a part… | F3, B3 B4 J3 |

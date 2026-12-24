@@ -28,7 +28,7 @@ export function noteRecent(item) {
   }
 }
 export function openRecent(r) {
-  if (r.kind === 'example') return openDemo(r.id, true);
+  if (r.kind === 'example') return openDemo(r.id);
   if (r.kind === 'cloud') return openCloudBench(r.id).catch(err => toast('Could not open ' + r.label + ': ' + err.message, true));
   opening(r.label, () => {
     try { openProjectData(JSON.parse(r.json), r.label); noteRecent(r); }

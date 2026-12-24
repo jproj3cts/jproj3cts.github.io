@@ -5,7 +5,7 @@ import { placeNow } from '../../../shared/core/bench-place.js';
 import { saver } from '../io/cloud.js';
 import {
   allFibres, allParts, dropParts, extraSel, future, history, partitionParts, project, selectOne, selectedId,
-  setFuture
+  setFuture, setHistory
 } from '../state/project.js';
 import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
@@ -180,7 +180,7 @@ const isWhole = step => step.startsWith('{"whole":');
 /* (a setting a sweep is moving is kept as it was before the sweep began to play, s: where the sweeps away from their start began; now: as it stands at this step, for what is
    worked out from the bench on show) */
 export const snapshot = (whole, now) => {
-  if (!history.length && !future.length) MESH_POOL.clear();          // (nothing to go back to: only this bench's own are wanted)
+  if (!history.length && !future.length && !aside) MESH_POOL.clear();          // (nothing to go back to: only this bench's own are wanted)
   return JSON.stringify({ ...(whole === true ? { whole: wholeOf() } : {}), g: studiesOf(), boxes: project.boxes || [], e: now ? allParts() : restParts(allParts(), true), s: now ? [] : sweepsBegan(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}), l: Object.fromEntries(LIGHT_KEPT.map(k => [k, project[k]])) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow; l: the light, as Settings has it)
 };
 
@@ -216,7 +216,7 @@ function restore(str) {
    its parts, fibres, measures, assemblies and tabs, with this page's views of its tabs and the selection kept
    where they still apply; or, when the script loaded a bench of its own (whole), that bench as loaded */
 export function adoptBench(data, whole) {
-  checkpoint(false, whole);
+  checkpoint(whole);
   if (whole) { keepSnapshot('Before a script\u2019s bench'); const text = JSON.stringify(benchToSave()), name = project.name; loadProject(data); selectOne(null); saver.leave(text, name); }
   else restore(JSON.stringify({ e: data.elements, b: data.benches, f: data.fibres, m: data.measures, a: data.assemblies || [], j: normMates(data.mates, data.elements || []) }));
   if (selectedId && !getEl(selectedId)) selectOne(null);
@@ -283,15 +283,14 @@ function stepWords(beforeStr, afterStr) {
 export const undoWords = () => history.length ? stepWords(history[history.length - 1], snapshot()) : '';
 export const redoWords = () => future.length ? stepWords(snapshot(), future[future.length - 1]) : '';
 
-/* opening: the step before another bench is opened over this one, which is no edit of it; whole: another bench takes this
-   one's place, so its name, settings and views are kept too (WHOLE) */
-export function checkpoint(opening, whole = opening) {
-  history.push(snapshot(!!whole)); keepPicked(history[history.length - 1]);
+/* whole: another bench takes this one's place (File > New, a script's own), so its name, settings and views are kept too (WHOLE) */
+export function checkpoint(whole) {
+  history.push(snapshot(whole === true)); keepPicked(history[history.length - 1]);
   if (history.length > 150) history.shift();
   setFuture([]);
   updateUndoButtons();
   markUnsaved(true);
-  if (!opening) { benchEdited(); hooks.exerciseStep(); }
+  benchEdited(); hooks.exerciseStep();
 }
 
 /* a change already made, from the bench as it was before it (a snapshot), kept as one step that Undo takes back */
@@ -365,6 +364,18 @@ function goBack(step) {
   if (whole) saver.backTo(whole.at);
   // (another bench's: its dot as it was. The bench's own: it is not what was saved any more)
   markUnsaved(!whole || (cloud ? cloud.dirty : whole.unsaved));
+}
+/* The bench put aside while a shared one is looked at (io/share.js Back to my work): it comes back whole, with what Undo had.
+   Undo itself stops at the shared bench */
+let aside = null;
+export const benchAside = () => (aside = { step: snapshot(true), history, future });
+export function asideDrop() { aside = null; }
+export function asideBack(A) {
+  keepSnapshot('Before going back to your work');
+  goBack(A.step); aside = null;
+  selectOne(null); setHistory(A.history); setFuture(A.future); updateUndoButtons();
+  const dot = unsaved;
+  changed(true); markUnsaved(dot);
 }
 export function undo() {
   if (!history.length) return;

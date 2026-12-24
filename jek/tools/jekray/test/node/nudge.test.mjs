@@ -43,13 +43,20 @@ test('one cap for all of them: once a week', () => {
 
 const here = fileURLToPath(new URL('.', import.meta.url)), src = join(here, '../../src');
 const files = d => readdirSync(d).flatMap(f => statSync(join(d, f)).isDirectory() ? files(join(d, f)) : f.endsWith('.js') ? [join(d, f)] : []);
-test('the note on a bench worked on opens only in a quiet moment', async () => {
-  const { QUIET_MS, quietNow, workDue } = await import('../../src/core/nudge.js');
-  const calm = { held: false, still: QUIET_MS, measuring: false, running: false, open: false, typing: false, under: false };
+test('the note on a bench left for another: only as the other opens, never while someone builds', async () => {
+  const { LEFT_MS, leftDue, quietNow } = await import('../../src/core/nudge.js');
+  const calm = { held: false, open: false, typing: false, under: false };
   assert.equal(quietNow(calm), true);
-  for (const k of ['held', 'measuring', 'running', 'open', 'typing', 'under']) assert.equal(quietNow({ ...calm, [k]: true }), false, k);
-  assert.equal(quietNow({ ...calm, still: QUIET_MS - 1 }), false, 'the pointer or a key a moment ago');
-  assert.equal(quietNow({ ...calm, still: undefined }), false);
-  // not dropped: looked at again
-  assert.equal(workDue({ on: true, signedOut: true, asked: false, parts: 2, edits: 3, since: 0, busy: true }), 'later');
+  for (const k of Object.keys(calm)) assert.equal(quietNow({ ...calm, [k]: true }), false, k);
+  const left = o => leftDue({ on: true, signedOut: true, asked: false, parts: 2, unsaved: true, kept: true, changed: false, since: 500, busy: false, ...o });
+  assert.equal(left({}), 'now');
+  assert.equal(left({ busy: true }), 'later', 'looked at again');
+  for (const [o, why] of [[{ signedOut: false }, 'signed in, or not known'], [{ asked: true }, 'asked this session'], [{ parts: 0 }, 'nothing was on it'], [{ unsaved: false }, 'nothing to lose'],
+    [{ kept: false }, 'not kept, as it says'], [{ changed: true }, 'building has begun'], [{ since: LEFT_MS + 1 }, 'the opening is long over'], [{ on: false }, 'no accounts here']]) assert.equal(left(o), '', why);
+});
+test('an edit never brings a note up: the bench left does, from opening another', () => {
+  const nudges = readFileSync(join(src, 'io/nudges.js'), 'utf8'), edited = /export function benchEdited\(\) \{[\s\S]*?\n\}/.exec(nudges)[0];
+  assert.doesNotMatch(edited, /setTimeout|workNudge|nudgeCard/);
+  const asks = files(src).filter(f => !/(main|worker-main)\.js$/.test(f) && /\bworkLeft\(/.test(readFileSync(f, 'utf8'))).map(f => f.slice(src.length + 1)).sort();
+  assert.deepEqual(asks, ['io/nudges.js', 'io/open.js']);
 });

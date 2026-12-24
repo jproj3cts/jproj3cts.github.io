@@ -80,7 +80,7 @@ export async function saveOver({ api, id, put, body, seen, only, label, tries = 
    the bench is kept, until it is saved to the cloud as one of its own */
 export const versionName = (name, version) => (name || 'Untitled').slice(0, 100) + ' (version ' + version + ')';
 export const hereSays = name => { const m = /\(version (\d+)\)$/.exec(name || ''); return m ? 'A copy of version ' + m[1] + ', in this browser: not in the cloud' : 'Autosaved in this browser'; };
-export const openedOld = (name, version, what) => 'Version ' + version + ' of \u201c' + name + '\u201d opened as a copy, which is not in the cloud. Save to cloud makes it a ' + what + ' of its own; Undo goes back';
+export const openedOld = (name, version, what, undo = true) => 'Version ' + version + ' of \u201c' + name + '\u201d opened as a copy, which is not in the cloud. Save to cloud makes it a ' + what + ' of its own' + (undo ? '; Undo goes back' : '');
 /* ---------- the bar's Save ----------
    Save and Ctrl+S put the work in the cloud for someone who can keep it there (JEKrayPro, or a team with a plan), and in a
    file for anyone else; the File menu has both, and the key beside the one it does. settled: the account being looked up,
@@ -208,7 +208,7 @@ export function cloudSaver(app) {
       }
       Object.assign(link, { version: out.version, name: out.name || link.name, base: mark, sent: [], dirty: false });
       tell({ id: link.id, version: out.version, name: out.name });
-    } catch (err) { app.toast('The last changes to \u201c' + link.name + '\u201d did not reach the cloud. They are in Earlier versions, in this browser.', true); }
+    } catch (err) { app.toast('The last changes to \u201c' + link.name + '\u201d did not reach the cloud. They are in ' + (app.keptIn || 'Earlier versions, in this browser') + '.', true); }
   }
   /* opts: checkpoint (kept in the history: Save to cloud), over (saved over a newer one, which is kept first), keepalive
      (the page may be closing), quiet */

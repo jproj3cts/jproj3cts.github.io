@@ -70,6 +70,7 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 
 ## Known problems
 
+- A script that puts another bench in place of the one on the page leaves the old bench's name in the box at the top (`adoptBench`, `ui/tabs.js`), until an Undo and Redo.
 - An older check, “A scan's plot says when the bench has been changed since…”, fails after certain other groups in one browser run, and did before the campaign's last fixes; it passes alone.
 - A bench with cubes traces more slowly in Gaussian beams since the light is shared between faces (US-305): split-laser about 14 to 46 ms a trace, whole-experiment 14 to 56 ms. A mask behind another cut takes 25 to 40 ms (`litShare`'s lattice, `engines/beam-cut.js`).
 - An unpolarised pulse's s and p halves are added as fields (`engines/pulse.js`, from reading, not tested): a crystal and then a polariser may show interference that is not there.

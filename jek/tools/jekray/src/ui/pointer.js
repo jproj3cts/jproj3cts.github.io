@@ -24,7 +24,7 @@ import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { hitSurface } from './parts/hits.js';
 import { PART_UI } from './parts/registry.js';
-import { renderPanel, syncPanel } from './panel.js';
+import { panelHeld, renderPanel, syncPanel } from './panel.js';
 import {
   fitView, changed, duplicateSel, hideCtxMenu, measureDown, measureDraft, measureMode, measureMove, measureUp,
   moveEls, panView, removeEl, removeEls, rotateEls, setMeasure, setMeasureDraft, toast, typingIn, wheelZoom, zoomToSelection
@@ -293,6 +293,7 @@ export function wirePointer() {
   if (sq) { setSquareMode(squareOn()); sq.addEventListener('click', () => { const on = setSquareMode(!squareOn()); toast(on ? 'New fibres, wires and waveguides are laid square: click for each corner' : 'New fibres, wires and waveguides are drawn curved'); }); }
   canvas.addEventListener('pointerdown', e => {
     canvas.focus({ preventScroll: true });
+    panelHeld(true);
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* a pointer the browser no longer tracks (a synthetic one) */ }
     const rect = canvas.getBoundingClientRect();
     const px = e.clientX - rect.left, py = e.clientY - rect.top;
@@ -539,6 +540,8 @@ export function wirePointer() {
   });
 
   canvas.addEventListener('pointercancel', endPointer);
+  // (after the bench's own, in 2D and 3D: the view moves clear of the panel once the drag is over)
+  for (const t of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(t, () => panelHeld(false));
 
   canvas.addEventListener('pointerleave', () => { document.getElementById('coords').textContent = ''; setHoverPort(null); beamHover(null); });
   for (const t of ['pointerdown', 'wheel']) canvas.addEventListener(t, () => beamHover(null), { passive: true });

@@ -1,12 +1,12 @@
 import { BEAM_Z, DESIGNER, cloud } from '../core/constants.js';
 import { designInFilm } from '../io/film-coats.js';
 import { designParts, newOpticDesign, newRfdDesign, opticShow } from '../io/designs.js';
-import { V, allParts, normMat, project, selectOne, setFuture, setHistory, typeLabel } from '../state/project.js';
+import { V, allParts, normMat, project, selectOne, typeLabel } from '../state/project.js';
 import { getEl, lightMode, selected } from '../state/elements.js';
 import { newBenchSettings } from '../state/slim.js';
 import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, traceScene, zOf } from '../engines/trace.js';
-import { H, W, requestRender, resize, selection, stage, sx, sy } from './render.js';
+import { H, W, openedFit, requestRender, resize, selection, stage, sx, sy } from './render.js';
 import { drag, snapVal } from './pointer.js';
 import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, stopAll, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
@@ -18,14 +18,14 @@ import {
 import { fmtNum } from '../core/format.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
-import { benchBox, boxNote, limitText, mainPanel, naming, panelsToggle, phoneSheet, readEntry, refusalText, showAboutPart, sideTab } from './panel.js';
+import { benchBox, boxNote, limitText, mainPanel, naming, panelsAsked, panelsToggle, phoneSheet, readEntry, refusalText, renderPanel, showAboutPart, sideTab } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { designPro } from '../../../shared/ui/pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
 import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots.js';
 import { screenStats } from '../engines/screen-stats.js';
 import { STUDIES, keepStudy, studiesNew, studiesOf } from '../engines/data-export.js';
-import { changed, fitView, suppressEls, toast, updateUndoButtons } from './actions.js';
+import { changed, fitView, suppressEls, toast } from './actions.js';
 import { addBench, checkpoint, redo, renderBenchTabs, undo } from './tabs.js';
 import { exportLayout } from '../io/layout.js';
 import { openJekray, opening, openProjectData } from '../io/open.js';
@@ -86,7 +86,7 @@ function tourMirrors(e) {
 const tourSwept = () => tourEls('mirror').flatMap(e => ['x', 'y'].filter(p => e.sweeps && e.sweeps[p]).map(p => [e, p]));
 export const TOURS = {
   focus: { title: 'Focus a laser beam', tab: 'Tour: focus', steps: [
-    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends a collimated beam to the right. (<b>Add</b>, at the bar\u2019s left, lists every part.)', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
+    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Laser source</b>. It sends a collimated beam to the right. (<b>Add</b>, at the bar\u2019s left, lists every part.)', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
     { text: 'Add a lens: click the highlighted button in the parts bar, then <b>Lens</b>.', target: 'lens', done: () => tourEls('lens').length, after: () => tourPlace('lens', -20, -35) },
     { text: 'Drag the lens up into the beam. The rays bend towards a focus about 50 mm past it.', done: () => tourEls('lens').some(tourLit) },
     { text: 'Add a <b>Screen</b>, from the highlighted button, and drag it past the lens into the rays.', target: 'screen', done: () => tourEls('screen').some(tourLit) },
@@ -97,7 +97,7 @@ export const TOURS = {
       done: () => tourEls('screen').some(e => { const d = tourOffFocus(e); return d !== null && d <= 0.51 * Math.max(1, project.snap || 0); }) },
     { text: 'That’s the focus. Click the lens to change its curvatures or glass and watch the focus move, or turn it round with a right-click. Try the Michelson tour next, or open an example.', final: true }] },
   michelson: { title: 'Build a Michelson interferometer', tab: 'Tour: Michelson', steps: [
-    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
+    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Laser source</b>.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
     { text: 'Add a <b>Beam splitter</b>, from the highlighted button, and drag it into the beam. Half the light goes on, half is turned through 90°.', target: 'cube', done: () => tourEls('cube').some(tourLit), before: () => tourPlace('cube', -20, -35) },
     { text: 'Add a <b>Mirror</b>, from the highlighted button, and drag it into the straight-through beam. Then turn it to face the splitter: click it and set its <b>Angle</b> to 180 in the panel (the way it faces), or drag its round handle.', target: 'mirror', done: () => tourEls('mirror').some(tourRetro) },
     { text: 'Add a second <b>Mirror</b> in the beam the splitter turned (up the screen, as the splitter is added), and turn it to face the splitter too (Angle 90 or −90, whichever points back at it).', target: 'mirror', ahead: 40, 
@@ -111,7 +111,7 @@ export const TOURS = {
       done: () => { const on = tourSwept().some(([e, p]) => isPlaying(e, p)); if (on) tour.played = true; return !on && !!tour.played; } },
     { text: 'That\u2019s a Michelson interferometer. Try it with another wavelength (click the source), or sweep the other mirror along its own beam.', final: true }] },
   periscope: { title: 'Build a periscope in 3D', tab: 'Tour: periscope', steps: [
-    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
+    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Laser source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
     { text: 'Click <b>3D</b> at the bench\u2019s bottom right to see the bench in three dimensions (a bench opens in 2D, the view from above; 3D, beside it, stays for the visit once chosen). Right-drag to turn the view, scroll to zoom.', bare: true, done: () => V3D.active() },
     { text: 'Add a <b>Mirror</b>, from the highlighted button. It lands in the beam, facing the source.', target: 'mirror', done: () => tourEls('mirror').some(tourLit), before: () => tourSet('mirror', 90, 0, { angle: 180 }) },
     { text: 'Click the mirror, then click it again: its arrows give way to three rings. Drag the <b>green</b> ring up to tip the mirror 45\u00b0 (hold Shift for 15\u00b0 steps), or type 45 in its <b>Tip</b>. The beam now goes straight up.', done: () => tourEls('mirror').some(e => Math.abs((e.tip || 0) - 45) < 0.5) },
@@ -190,6 +190,7 @@ function tourTarget(kind) {
 function tourShow() {
   if (!tour) return;
   const { T, i } = tour, st = T.steps[i];
+  if (panelsAsked()) renderPanel();                      // (a step may ask for a setting in one)
   let c = document.getElementById('coach');
   if (!c) { c = h('div', { class: 'rt-welcome rt-coach', id: 'coach', role: 'status', 'aria-live': 'polite' }); document.getElementById('stage').append(c); }
   // bare: what it asks for is at the bench's foot, under a phone's sheet: the sheet put away (and at the end, to show the bench made)
@@ -319,7 +320,7 @@ export function openZmx() {
 }
 /* Open one of the example benches in demos/, by its file name. The product page links
    here with #demo=<name>, so the examples live there rather than on the tool. */
-export async function openDemo(name, undoable) {
+export async function openDemo(name) {
   try {
     if (!/^[a-z0-9-]+$/.test(name)) throw new Error('there is no example by that name');
     const built = window.JEK_DEMOS && window.JEK_DEMOS[name];
@@ -332,9 +333,8 @@ export async function openDemo(name, undoable) {
     await new Promise(r => opening(data.name || name, r));
     openProjectData(data, data.name || name); track('example', name);
     noteRecent({ kind: 'example', id: name, label: data.name || name });
-    if (!undoable) { setHistory([]); setFuture([]); updateUndoButtons(); }
     // (an example set up on a detail opens on it; the bench measured first, as one that opens on a part has its panel beside it now)
-    if (!data.keepView) { resize(); fitView(); }
+    if (!data.keepView) { resize(); openedFit(); }
   } catch (err) {
     toast('Could not open that example (' + err.message + ').', true);
   }
@@ -388,7 +388,8 @@ const readSaid = S => S.read ? ' R' + S.read.slice(1) : '';
 export function newProject() {
   const text = cloud ? JSON.stringify(benchToSave()) : '', name = project.name;     // (the bench that leaves, for its own cloud copy)
   // (the step kept before the sweeps stop: a setting a sweep is moving is kept as it was before it, as opening a bench has it)
-  checkpoint(false, true);
+  checkpoint(true);
+  panelsAsked();
   stopAll();
   studiesNew();
   project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
@@ -433,6 +434,8 @@ export function wireTours() {
   document.getElementById('btnExportZmx').addEventListener('click', exportZmx);
 
   document.getElementById('btnShowPanel').addEventListener('click', panelsToggle);
+  // (gone once pressed: the keyboard goes on from the bench)
+  document.getElementById('btnPanelsBack').addEventListener('click', () => { panelsToggle(); (V3D.active() ? document.querySelector('.rt-v3d') : document.getElementById('bench')).focus({ preventScroll: true }); });
   document.getElementById('btnRayLook').addEventListener('click', showRayLook);
   wireBenchSettings();
   expMenuShown();
@@ -499,7 +502,7 @@ export function wireTours() {
     });
   }
 
-  document.querySelectorAll('[data-demo]:not([role=menuitem])').forEach(btn => btn.addEventListener('click', () => openDemo(btn.dataset.demo, true)));
+  document.querySelectorAll('[data-demo]:not([role=menuitem])').forEach(btn => btn.addEventListener('click', () => openDemo(btn.dataset.demo)));
 
   document.getElementById('btnUndo').addEventListener('click', undo);
 

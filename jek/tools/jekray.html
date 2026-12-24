@@ -960,7 +960,7 @@
   .rt-panel input, .rt-panel select { min-height: 2.25rem; font-size: 16px; }
 }
 
-/* the note on a bench worked on, small in the bench's corner: beside two open panels, the parts in the middle stay in sight */
+/* the note on a bench worked on and then left for another, small in the bench's corner: beside two open panels, the parts in the middle stay in sight */
 @media (min-width: 761px) { .rt-app .rt-welcome#workNudge { width: 17.5rem; padding: 0.6rem 0.75rem; font-size: 0.8rem; } #workNudge .rt-actions { justify-content: flex-start; } #workNudge .rt-btn { padding: 0.25rem 0.5rem; font-size: 0.8rem; } }
 dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; margin: 0.6rem 0; }
 
@@ -1020,7 +1020,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 
   /* the Bench panel's ×: the tab does its work on a wide screen (a phone's sheet keeps it) */
   .rt-pin.rt-benchclose { display: none; }
-  body.rt-embed .rt-sidetab { display: none; }
+  body.rt-embed .rt-sidetab, body.rt-embed .rt-panelsback { display: none; }
 
   .rt-v3dswitch .rt-exp { margin-left: 0.3rem; padding: 0 0.25rem; font-size: 0.55rem; }
   /* the light, beside it: the three, or on a narrow bench the one in use, which opens them (ui/light-switch.js) */
@@ -1141,8 +1141,23 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-opt-term { border: 1px solid var(--jek-line); border-radius: 2px; padding: 0.6rem 0.7rem; margin-top: 0.5rem; }
   .rt-opt-del { text-align: right; margin-top: 0.4rem; }
 
+  /* Show panels, at the bench's right edge while View › Panels has them put away: the side tab's look, half way up or, on a
+     short bench, just above the minimap */
+  .rt-panelsback { position: absolute; right: 0; top: max(var(--rt-top, 0px) + 0.4rem, min(50% - 1rem, 100% - 2.9rem - 120px - 2.6rem)); z-index: 7; display: flex; align-items: center; gap: 0.4rem; height: 2rem; margin: 0; padding: 0 0.6rem 0 0.5rem;
+    font: 600 0.75rem var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-right: 0; border-radius: 6px 0 0 6px; box-shadow: -2px 0 6px rgba(0,0,0,0.12); cursor: pointer; }
+  .rt-stage.v3d .rt-panelsback { top: max(var(--rt-top, 0px) + 7.8rem, 50% - 1rem); }      /* below the 3D view's cube; there is no minimap there */
+  .rt-panelsback[hidden] { display: none; }
+  .rt-panelsback:hover, .rt-panelsback:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  .rt-panelsback .chev { width: 8px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .rt-stage canvas.rt-minimap { position: absolute; right: 0.6rem; bottom: 2.9rem; width: 180px; height: 120px; border: 1px solid var(--rt-over-line);
-    border-radius: 2px; background: var(--rt-over); cursor: pointer; touch-action: none; display: block; z-index: 3; }
+    border-radius: 2px; background: var(--rt-over); cursor: pointer; touch-action: none; display: block; z-index: 3; transition: opacity 0.2s ease, visibility 0s; }
+  /* out of the way of what is under it (ui/actions.js mapGivesWay), and the button that brings it out meanwhile */
+  .rt-stage canvas.rt-minimap.rt-away { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.2s ease, visibility 0s 0.2s; }
+  .rt-mapback { position: absolute; right: 0.6rem; bottom: 2.9rem; z-index: 3; height: 1.6rem; margin: 0; padding: 0 0.55rem; font: 600 0.72rem var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-radius: 2px; cursor: pointer; }
+  .rt-mapback[hidden], .rt-stage.v3d .rt-mapback { display: none; }
+  .rt-mapback:hover, .rt-mapback:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  body.rt-embed .rt-mapback { bottom: 6.1rem; }
+  @media (prefers-reduced-motion: reduce) { .rt-stage canvas.rt-minimap, .rt-stage canvas.rt-minimap.rt-away { transition: none; } }
   /* (over the tabs and the light and view switches along the foot, the scale and the pointer's x and y) */
   .rt-stage:has(.rt-lightswitch.up) .rt-measurebar { bottom: 5.7rem; }
   .rt-measurebar { position: absolute; left: 50%; bottom: 3.5rem; transform: translateX(-50%); display: flex; z-index: 4;
@@ -1366,7 +1381,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-zb[data-short]::before { content: attr(data-short); font-size: 0.75rem; }
   .rt-views > .rt-link.rt-view { padding: 0.35rem 0.32rem; white-space: nowrap; font-size: 0.8125rem; font-weight: 600; color: var(--jek-ink-soft); text-decoration: none !important; border-bottom: 2px solid transparent; }
   .rt-views > .rt-link.rt-view.on { color: var(--jek-ink); border-bottom-color: var(--jek-cyan); }
-  .rt-tab.empty { opacity: 0.45; }
+  /* nothing to show in it here: a quieter grey, still read easily (4.5:1 or more), as it can be opened and says why */
+  .rt-tab.empty { color: #757069; }
+  :root[data-rt-theme="dark"] .rt-tab.empty { color: #8d8880; }
   .rt-muted { opacity: 0.45; }
   .rt-tab:focus-visible { outline: none; box-shadow: var(--jek-focus); }
   .rt-lab { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.5rem; }
@@ -1887,7 +1904,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   body.rt-embed .rt-rail, body.rt-embed .rt-flyout, body.rt-embed .rt-picker { display: none !important; }
 
 /* a phone: the minimap would cover a third of the bench */
-@media (max-width: 640px) { .rt-minimap { display: none !important; } }
+@media (max-width: 640px) { .rt-minimap, .rt-mapback { display: none !important; } }
 
 /* the glass search: its list of matches stands tall */
 #glassDialog { width: min(36rem, 92vw); }
@@ -2184,7 +2201,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 
   .rt-sheetbtn { display: inline-grid !important; font-size: 1rem; }
 
-  .rt-minimap { display: none !important; }
+  .rt-minimap, .rt-mapback { display: none !important; }
   .rt-picker { max-height: calc(100vh - 4rem); max-height: calc(100dvh - 4rem); overflow-y: auto; }
   .rt-app .rt-welcome { left: 0.5rem; right: 0.5rem; bottom: 2.2rem; max-width: none; max-height: calc(100% - 1.2rem); overflow-y: auto; }
   /* a sign-up note stands clear of the bench's settings handle at the bottom */
@@ -2215,7 +2232,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 .rt-landacct p { font-size: 0.85rem; }
 /* Recording mode (ui/boot.js kioskSet): the bench alone */
 .rt-kiosk .rt-activity, .rt-kiosk .rt-v3dopen, .rt-kiosk #emptyHint, .rt-kiosk #welcome, .rt-kiosk .rt-nudge, .rt-kiosk .rt-coach, .rt-kiosk .rt-toast,
-.rt-kiosk .rt-panel, .rt-kiosk #minimap, .rt-kiosk .rt-coords, .rt-kiosk .rt-sidetab, .rt-kiosk .rt-drawhint, .rt-kiosk .rt-picker { display: none !important; }
+.rt-kiosk .rt-panel, .rt-kiosk #minimap, .rt-kiosk .rt-mapback, .rt-kiosk .rt-coords, .rt-kiosk .rt-sidetab, .rt-kiosk .rt-panelsback, .rt-kiosk .rt-drawhint, .rt-kiosk .rt-picker { display: none !important; }
 .rt-kiosk .rt-grid { grid-template-columns: 1fr !important; }
 .rt-kiosk-all .rt-rail, .rt-kiosk-all .rt-flyout, .rt-kiosk-all .rt-benchtabs, .rt-kiosk-all .rt-v3dswitch { display: none !important; }
 /* an exercise's bar (ui/challenge.js): at the bench's top, the goal, the reading against it, hints, and once solved what next */
@@ -2548,9 +2565,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <button type="button" role="menuitem" id="btnSaveFile" data-icon="save" data-need="account" data-what="save the bench as a file">Save as .jekray<span class="k">Ctrl+S</span></button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" hidden>Save to cloud</button>
             <button type="button" role="menuitem" id="btnCloudFork" data-icon="fork" hidden title="Carry on in a new cloud bench, leaving this one as it is">Fork this bench…</button>
-            <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="history" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">History of this bench…</button>
+            <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="cloudhist" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">Cloud history…</button>
             <button type="button" role="menuitem" data-icon="link" data-click="btnShare" data-need="pro" data-what="share a link">Share a link…</button>
-            <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Versions this browser kept as you worked, and before you opened something else">Earlier versions…</button>
+            <button type="button" role="menuitem" id="btnSnaps" data-icon="pagehist" title="Versions this browser kept as you worked, and before you opened something else">Versions kept in this browser…</button>
             <button type="button" role="menuitem" id="btnNotes" data-icon="quote" title="What this bench is, where it comes from, what was assumed">Bench notes…</button>
             <div class="sep"></div>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="import" id="importSub">Import
@@ -2608,7 +2625,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             </div>
             </div>
             <div class="sep"></div>
-            <button type="button" role="menuitemcheckbox" id="btnShowPanel" aria-checked="false" data-icon="check" title="The Bench panel, the selected part's and the pinned ones: put away together, and brought back, or the one its × closed">Panels</button>
+            <button type="button" role="menuitemcheckbox" id="btnShowPanel" aria-checked="false" data-icon="check" title="The Bench panel, the selected part's and the pinned ones. Unticked, they stay away whatever you pick, until you tick this again or press Show panels at the bench's edge">Panels</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnDisplay" data-icon="beam" title="How the bench is drawn: the names, the theme, the grid holes, the parts rail and the fading of weak light">Display…</button>
           </div>
@@ -2657,7 +2674,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
           <div class="rt-menu rt-imenu" id="sweepsMenu" role="menu" hidden>
             <button type="button" role="menuitem" id="btnPlayAll" data-icon="play" disabled>Play all</button>
             <button type="button" role="menuitem" id="btnPauseAll" data-icon="pause" disabled><span class="lbl">Pause all</span></button>
-            <button type="button" role="menuitem" id="btnSync" data-icon="sync" disabled title="Set the phase of every sweep to 0&#176; and start the shared clock again">Zero phases</button>
+            <button type="button" role="menuitem" id="btnSync" data-icon="zero" disabled title="Set the phase of every sweep to 0&#176; and start the shared clock again">Zero phases</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSweepsWin" data-icon="wave" title="Every swept setting in one list: its range, waveform and rate, its spread, and Play all">All sweeps…</button>
             <button type="button" role="menuitem" id="btnScan" data-icon="chart" title="One swept setting stepped through its range, a reading plotted against it">Scan…</button>
@@ -2795,6 +2812,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
         <p class="rt-opening rt-opening-t" id="stageLoading" role="status">Loading the bench…</p>
         <div class="rt-benchtabs" id="benchTabs" role="tablist" aria-label="Benches"></div>
         <canvas class="rt-minimap" id="minimap" hidden aria-label="Minimap: click or drag to move the view"></canvas>
+        <button type="button" class="rt-mapback" id="btnMap" hidden title="The overview map, out of the way of the part under it: press to show it">Map</button>
         <div class="rt-measurebar" id="measureBar" hidden>
           <button type="button" data-mtool="ruler" class="on">Ruler</button><button type="button" data-mtool="angle">Angle</button><button type="button" data-mtool="clear" title="Remove every measurement on this tab (Delete removes the last one; Ctrl+Z brings them back)">Clear</button><button type="button" data-mtool="done">Done</button>
           <span id="measureHint" role="status">Drag from one point to another</span>
@@ -2804,6 +2822,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
         <div class="rt-menu rt-ctx" id="ctxMenu" role="menu" hidden></div>
         <div class="rt-coords" id="coords"></div>
         <button type="button" class="rt-sidetab" id="btnSideTab" aria-pressed="false" aria-label="Bench panel" title="The bench: its parts list and readout"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg></button>
+        <button type="button" class="rt-panelsback" id="btnPanelsBack" hidden title="Bring back the panels that View › Panels put away"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg>Show panels</button>
         <div class="rt-drop">Drop a .zmx, .stl, .jekray or .jekpack file</div>
         <div class="rt-toast" id="toast" role="status"></div>
       </div>
@@ -2826,7 +2845,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <div class="rt-swhead-acts" id="swPlayActs" role="group" aria-label="Every sweep">
               <button class="rt-dock-btn rt-ico" type="button" id="swPlayAll" title="Play every sweep" aria-label="Play every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4.5 3v10l8.5-5z"/></svg></button>
               <button class="rt-dock-btn rt-ico" type="button" id="swPauseAll" title="Pause every sweep" aria-label="Pause every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
-              <button class="rt-dock-btn rt-ico" type="button" id="swSync" title="Zero phases: set the phase of every sweep to 0&#176; and start the shared clock again" aria-label="Zero phases"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 6.5A5 5 0 0 0 3.6 5M3 9.5A5 5 0 0 0 12.4 11"/><path d="M3.2 2.5v2.8H6M12.8 13.5v-2.8H10"/></svg></button>
+              <button class="rt-dock-btn rt-ico" type="button" id="swSync" title="Zero phases: set the phase of every sweep to 0&#176; and start the shared clock again" aria-label="Zero phases"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.8 1.5V14.5 M5.8 4.5A4.3 3.6 0 1 1 5.79 4.5 M13 9.5A1.6 2.4 0 1 1 12.99 9.5"/></svg></button>
             </div>
             <button class="rt-dock-btn" type="button" id="sweepsFold" aria-expanded="true" title="Fold the sweeps down to their tabs">&#x2304;</button>
             <button class="rt-dock-btn" type="button" id="sweepsClose" title="Close the sweeps" aria-label="Close the sweeps">&#xd7;</button>
@@ -2952,7 +2971,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
       <button class="rt-btn" id="galleryClose" aria-label="Close">Close</button>
     </div>
     <div class="rt-gbody" id="galleryGrid"></div>
-    <p class="rt-gfoot">Each example opens in place of your bench; Undo brings your bench back. Want one built for you? Give an AI assistant <a href="jekray-ai-guide.md" download>the JEKray guide</a> and paste its answer with Ctrl+V.</p>
+    <p class="rt-gfoot">Each example opens in place of your bench, which is kept in File › Versions kept in this browser. Want one built for you? Give an AI assistant <a href="jekray-ai-guide.md" download>the JEKray guide</a> and paste its answer with Ctrl+V.</p>
   </dialog>
 
   <dialog class="rt-dialog rt-wide" id="shareDialog" aria-labelledby="shareTitle">
@@ -3032,8 +3051,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   </dialog>
 
   <dialog class="rt-dialog rt-wide" id="snapsDialog" aria-labelledby="snapsTitle">
-    <h2 id="snapsTitle">Earlier versions</h2>
-    <p>This browser keeps copies of your bench: every few minutes as you work, when the page is closed, and before another bench takes its place. Opening one replaces what is on the bench. Undo brings it back.</p>
+    <h2 id="snapsTitle">Versions kept in this browser</h2>
+    <p>This browser keeps copies of your bench: every few minutes as you work, when the page is closed, and before another bench takes its place. Opening one replaces what is on the bench, which is kept here too.</p>
     <div class="rt-snaps" id="snapsList"></div>
     <div class="rt-actions"><button class="rt-btn primary" id="snapsClose">Close</button></div>
   </dialog>
@@ -3127,7 +3146,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   </dialog>
   <dialog class="rt-dialog" id="newDialog">
     <h2>Start a new bench?</h2>
-    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Earlier versions. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
+    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Versions kept in this browser. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
     <div class="rt-actions">
       <button class="rt-btn" id="newCancel">Keep working</button>
       <button class="rt-btn primary" id="newConfirm">Clear the bench</button>
@@ -14152,23 +14171,19 @@ function returnDue(s) {
 /* A free account offered in a note: only once the person is known to be signed out (not while the account is still being
    looked up, nor when it could not be). s: { on, known, signedIn } */
 const offerDue = s => !!(s.on && s.known && !s.signedIn);
-/* The note on a bench worked on (io/account.js workNudge): the person is known to be signed out, has not been asked
-   this session, the bench has parts, and it has had WORK_EDITS edits or WORK_MS since the first; held back (not
-   dropped) while something is being dragged or something else is up.
-   s: { on, signedOut, asked, parts, edits, since, busy }; 'now', 'later' (looked at again) or '' (not this time) */
-/* A quiet moment, the only time that note may open: nothing held down (a drag, a part off the palette), nothing pressed,
-   typed or moved for QUIET_MS, no measuring, no sweep or study running, no dialog, menu or list open, no box being typed
-   in, and no part in use under where the note would stand.
-   s: { held, still (ms since the last of them), measuring, running, open, typing, under } */
-const QUIET_MS = 2500;
-const quietNow = s => !(s.held || !(s.still >= QUIET_MS) || s.measuring || s.running || s.open || s.typing || s.under);
-const WORK_EDITS = 10, WORK_MS = 5 * 60e3;
-function workDue(s) {
-  if (!s.on || !s.signedOut || s.asked || !(s.edits > 0)) return '';
-  if (s.edits < WORK_EDITS && s.since < WORK_MS) return 'later';
-  if (!(s.parts > 0)) return '';
+/* The note after another bench was opened over one with changes not saved (io/nudges.js workLeft): never while someone
+   builds, so it goes with the opening or not at all. The person is known to be signed out, has not been asked this
+   session, the bench that was there had parts and changes not saved, and this browser keeps it (kept), as the note says.
+   Held back while something else is up (busy), and given up once the new bench is changed or LEFT_MS have gone by.
+   s: { on, signedOut, asked, parts, unsaved, kept, changed, since, busy }; 'now', 'later' (looked at again) or '' (not this time) */
+const LEFT_MS = 8e3;
+function leftDue(s) {
+  if (!s.on || !s.signedOut || s.asked || !(s.parts > 0) || !s.unsaved || !s.kept || s.changed || s.since > LEFT_MS) return '';
   return s.busy ? 'later' : 'now';
 }
+/* A moment that note may open in: nothing held down (a drag, a part off the palette), no dialog, menu or list open, no
+   box being typed in, and no part in use under where the note would stand. s: { held, open, typing, under } */
+const quietNow = s => !(s.held || s.open || s.typing || s.under);
 /* ==========================================================================
    Drawings: the shapes of the Draw palette as elements, normalised. How they are drawn and
    edited is ui/drawings.js; this is what a drawing is.
@@ -14283,7 +14298,7 @@ const STL = {
 /* Source: A light source: a fan of rays and a Gaussian beam (or even illumination across the fan) whose diffracted field can be shown. */
 const SOURCE = {
   type: 'source', label: 'Source',
-  picker: [{ key: 'source', short: 'Source' }, { key: 'lamp', short: 'Lamp', long: 'Lamp (shines every way, or round the bench plane only)' }],
+  picker: [{ key: 'source', short: 'Laser source' }, { key: 'lamp', short: 'Lamp', long: 'Lamp (shines every way, or round the bench plane only)' }],
   keys: ['source', 'lamp', 'lamp2d'],
   // a new source's rays in hexapolar rings across its beam (a file saved without a pattern is still a line);
   // a lamp: shining every way, as a bulb or a lighthouse's (its own part on the page; traced as a source); a circular lamp
@@ -24445,6 +24460,7 @@ function besidePanel(el) {
   if (!document.getElementById('sweepsDock').hidden) { aboveDock([el]); if (dockView) dockView.now = viewAt(v); }
   // (put back as the panel closes, as for several)
   if (v.cx !== was.cx || v.cy !== was.cy) besideView = { v, was, now: viewAt(v) };
+  if (openFit && openFit.v === v && sameView(openFit.now, was)) openFit.now = viewAt(v);
 }
 /* the Sweeps dock about to open under the bench, or to grow (ui/sweeps-window.js): once the bench has given up the room,
    those of these parts that were in sight and are now under the dock are brought back by the least that shows them,
@@ -24452,7 +24468,7 @@ function besidePanel(el) {
    'closing': the dock giving the room back, the bench moved or made smaller for it is as it was, if it was left so */
 let aboveIds = null, dockView = null;                            // { v, was, now }: the view before it was made smaller, and since
 function showAboveDock(ids) { aboveIds = ids; }
-const viewAt = v => ({ cx: v.cx, cy: v.cy, scale: v.scale });
+const viewAt = v => ({ cx: v.cx, cy: v.cy, scale: v.scale }), sameView = (a, b) => a.cx === b.cx && a.cy === b.cy && a.scale === b.scale;
 function aboveDock(els, dock) {
   if (!els.length || playing.size || sweepJob) return;
   const v = V(), rail = document.getElementById('rail'), top = (rail && !rail.hidden ? rail.offsetHeight : 0) + 8, foot = H - 44;      // under the rail, over the tabs
@@ -24481,6 +24497,10 @@ function aboveDock(els, dock) {
 /* a part being dragged in from its list (ui/rail.js), drawn where it would land; not on the bench till it is let go */
 let ghosts = [];
 function showGhosts(els) { if (!els.length && !ghosts.length) return; ghosts = els; V3D.carry3(els); requestRender(); }
+/* a bench fitted as it was opened, above the Sweeps dock: fitted again to all of the bench once the dock shuts (or folds), as
+   long as nobody has moved the view (now: as it was fitted, and as a panel's coming or going has moved it since) */
+let openFit = null;
+function openedFit() { fitView(); openFit = document.getElementById('sweepsDock').hidden ? null : { v: V(), now: viewAt(V()) }; }
 let benchMid = 0, benchMidY = 0, benchMidView = null;   // where the bench's middle was on the page, and the view it showed, for resize
 function resize() {
   const r = stage.getBoundingClientRect();
@@ -24494,6 +24514,7 @@ function resize() {
   const smaller = dockView && dockView.v === v && ['cx', 'cy', 'scale'].every(k => dockView.now[k] === v[k]) ? dockView : dockView = null;
   const under = Array.isArray(aboveIds) && !V3D.active() && r.height < H && v === benchMidView ? aboveIds.map(getEl).filter(e => e && onTab(e) && sx(e.x) >= 0 && sx(e.x) <= W && sy(e.y) >= 0 && sy(e.y) <= H) : [];
   const closing = aboveIds === 'closing';
+  if (openFit && !(openFit.v === v && sameView(openFit.now, v))) openFit = null;
   aboveIds = null;
   const beside = besideId && !V3D.active() ? besideId.map(getEl).filter(e => e && onTab(e)) : [], several = beside.length > 1 && r.width < W && v === benchMidView && beside.length === selection().length ? beside.filter(e => sx(e.x) >= 0 && sx(e.x) <= W) : [];
   const wider = besideView && besideView.v === v && r.width > W && ['cx', 'cy', 'scale'].every(k => besideView.now[k] === v[k]) ? besideView : null;
@@ -24516,6 +24537,7 @@ function resize() {
   else if (several.length) besideSeveral(several);
   aboveDock(under, true);
   if (dockView) dockView.now = viewAt(v);
+  if (openFit) { if (closing) fitView(); if (document.getElementById('sweepsDock').hidden) openFit = null; else openFit.now = viewAt(v); }
   // a window narrowed until none of the bench's parts is left in it (a wide window made a phone's width): the bench is
   // fitted to what there is now, and on a phone the part chosen is brought out from under its sheet
   if (was > 0 && W > 0 && W < was && v) {
@@ -28258,6 +28280,7 @@ function wirePointer() {
   if (sq) { setSquareMode(squareOn()); sq.addEventListener('click', () => { const on = setSquareMode(!squareOn()); toast(on ? 'New fibres, wires and waveguides are laid square: click for each corner' : 'New fibres, wires and waveguides are drawn curved'); }); }
   canvas.addEventListener('pointerdown', e => {
     canvas.focus({ preventScroll: true });
+    panelHeld(true);
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* a pointer the browser no longer tracks (a synthetic one) */ }
     const rect = canvas.getBoundingClientRect();
     const px = e.clientX - rect.left, py = e.clientY - rect.top;
@@ -28504,6 +28527,8 @@ function wirePointer() {
   });
 
   canvas.addEventListener('pointercancel', endPointer);
+  // (after the bench's own, in 2D and 3D: the view moves clear of the panel once the drag is over)
+  for (const t of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(t, () => panelHeld(false));
 
   canvas.addEventListener('pointerleave', () => { document.getElementById('coords').textContent = ''; setHoverPort(null); beamHover(null); });
   for (const t of ['pointerdown', 'wheel']) canvas.addEventListener(t, () => beamHover(null), { passive: true });
@@ -41488,6 +41513,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     cv.addEventListener('pointerdown', e => {
       if (!R) return;
       cv.focus({ preventScroll: true });
+      panelHeld(true);
       R.anim = null;
       hintSoon();
       hideCtxMenu();
@@ -47802,7 +47828,7 @@ async function saveOver({ api, id, put, body, seen, only, label, tries = 5 }) {
    the bench is kept, until it is saved to the cloud as one of its own */
 const versionName = (name, version) => (name || 'Untitled').slice(0, 100) + ' (version ' + version + ')';
 const hereSays = name => { const m = /\(version (\d+)\)$/.exec(name || ''); return m ? 'A copy of version ' + m[1] + ', in this browser: not in the cloud' : 'Autosaved in this browser'; };
-const openedOld = (name, version, what) => 'Version ' + version + ' of \u201c' + name + '\u201d opened as a copy, which is not in the cloud. Save to cloud makes it a ' + what + ' of its own; Undo goes back';
+const openedOld = (name, version, what, undo = true) => 'Version ' + version + ' of \u201c' + name + '\u201d opened as a copy, which is not in the cloud. Save to cloud makes it a ' + what + ' of its own' + (undo ? '; Undo goes back' : '');
 /* ---------- the bar's Save ----------
    Save and Ctrl+S put the work in the cloud for someone who can keep it there (JEKrayPro, or a team with a plan), and in a
    file for anyone else; the File menu has both, and the key beside the one it does. settled: the account being looked up,
@@ -47930,7 +47956,7 @@ function cloudSaver(app) {
       }
       Object.assign(link, { version: out.version, name: out.name || link.name, base: mark, sent: [], dirty: false });
       tell({ id: link.id, version: out.version, name: out.name });
-    } catch (err) { app.toast('The last changes to \u201c' + link.name + '\u201d did not reach the cloud. They are in Earlier versions, in this browser.', true); }
+    } catch (err) { app.toast('The last changes to \u201c' + link.name + '\u201d did not reach the cloud. They are in ' + (app.keptIn || 'Earlier versions, in this browser') + '.', true); }
   }
   /* opts: checkpoint (kept in the history: Save to cloud), over (saved over a newer one, which is kept first), keepalive
      (the page may be closing), quiet */
@@ -49096,11 +49122,16 @@ function sheetReveal(el) {
 const sheetShows = el => sheetReveal(el);
 function setPanelClosed(v) { if (!v) hidBy = null; return (panelClosed = v); }
 /* View › Panels, ticked while a panel is out: it puts them all away (the Bench panel, the selection's, the pinned ones),
-   the selection kept, and brings back what it put away, or what a × closed last. A part newly picked brings the panels out
-   again, as after a × */
-let hidBy = null, xClosed = null;         // hidBy: { pick, bench }, while View has them put away; xClosed: what a × closed, a selection's ids or null
+   the selection kept, and brings back what it put away, or what a × closed last. They stay away, whatever is picked, till
+   they are asked for: here, by Show panels on the bench, the tab on its left edge, a menu item for what is in one, a tour,
+   or another bench opened (panelsAsked). On a phone a part newly picked brings its sheet, as after a × */
+let hidBy = null, xClosed = null;         // hidBy: { pick (a phone's), bench }, while View has them put away; xClosed: what a × closed, a selection's ids or null
 const pickKey = () => selection().map(e => e.id).join() + '|' + (selFibreId || '') + '|' + (selectedId || '');
 const panelsOut = () => [mainPanel, benchBox, ...pinBoxes.values()].some(b => b.isConnected && b.style.display !== 'none');
+/* they are to be on show again, if View put them away (true: they were; whoever asks draws them) */
+function panelsAsked() { if (!hidBy) return false; panelClosed = !hidBy.bench; hidBy = null; return true; }
+const panelsAway = () => hidBy;
+function panelsPut(away) { hidBy = away; if (away) panelClosed = true; }
 function panelsToggle() {
   if (panelsOut()) { hidBy = { pick: pickKey(), bench: !panelClosed }; panelClosed = true; }
   else if (hidBy) { panelClosed = !hidBy.bench && !!(selected() || selFibre() || pins.length); if (phoneSheet()) panelClosed = false; hidBy = null; }
@@ -49112,8 +49143,11 @@ function panelsToggle() {
 }
 /* a right click's menu is open: a part it picked has its panel come out once the menu is gone, so that nothing on the
    bench moves under it */
-let menuHolds = false;
+let menuHolds = false, dragHolds = false;
 function panelWaits(on) { const was = menuHolds; menuHolds = on; if (was && !on) { renderPanel(); requestRender(); } }
+/* with a panel pinned, a part pressed on has its own panel come out when the button is let go: it is a second one, and a
+   part being dragged would go under it. (on: the press; the click that follows opens it, as a drag's end does) */
+function panelHeld(on) { const was = dragHolds; dragHolds = on && pins.length > 0 && mainPanel.style.display === 'none'; if (was && !on) { renderPanel(); requestRender(); } }
 function renderPanel() {
   pins = pins.filter(pinOk);
   for (const [id, box] of pinBoxes) if (!pins.includes(id)) { box.remove(); pinBoxes.delete(id); }
@@ -49128,10 +49162,10 @@ function renderPanel() {
   // bench's left edge alone; a selection's panel opens on the right, and closes when it is put down. On a phone one
   // sheet from below shows either: the selection's, or (nothing selected, the tab pulled) the bench's
   if (phone && picked) panelClosed = true;
-  if (hidBy && picked && pickKey() !== hidBy.pick) hidBy = null;
+  if (hidBy && phone && picked && pickKey() !== hidBy.pick) hidBy = null;
   const benchPinned = pins.includes(BENCH_PIN);
-  const benchShows = !hidBy && !phone && !panelClosed && !benchPinned && !(picked && oneColumn() && !menuHolds);
-  const waits = menuHolds && picked && !phone && mainPanel.style.display === 'none';
+  const benchShows = !hidBy && !phone && !panelClosed && !benchPinned && !(picked && oneColumn() && !menuHolds && !dragHolds);
+  const waits = (menuHolds || dragHolds) && picked && !phone && mainPanel.style.display === 'none';
   const mainShows = !hidBy && !waits && (picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned);
   const opens = mainShows && mainPanel.style.display === 'none';
   benchBox.style.display = benchShows ? '' : 'none';
@@ -49173,6 +49207,8 @@ function renderPanel() {
   }
   const item = document.getElementById('btnShowPanel');
   if (item) item.setAttribute('aria-checked', panelsOut() ? 'true' : 'false');
+  const back = document.getElementById('btnPanelsBack');
+  if (back) back.hidden = !hidBy || phone;                  // (a phone has the handle at the bench's foot)
 }
 /* the tab on the bench's left edge: the Bench panel brought out or put away, the selection left as it is (on a phone,
    where one sheet shows either, the selection put down to show the bench's) */
@@ -49257,6 +49293,7 @@ function makeSection(h3, body, key, dflt) {
 }
 /* a section of the selection's panel by its heading, opened and scrolled to (a menu item for what is in it) */
 function showSection(name) {
+  if (panelsAsked()) renderPanel();
   const h3 = [...mainPanel.querySelectorAll('.rt-sech')].find(q => q.textContent.trim() === name);
   if (!h3) return false;
   if (h3.parentElement.classList.contains('shut')) h3.click();
@@ -56131,8 +56168,9 @@ const gaussSrcs = () => allSources().filter(s => s.gauss);
 
 /* ---------- Zooming a panel plot ----------
    Each plot of each element keeps its own window: a zoom factor and a centre for each
-   axis, the centre as a fraction of the plot's full range. The wheel zooms about the
-   cursor (Shift: across only, Alt: up and down only), dragging pans, a double click
+   axis, the centre as a fraction of the plot's full range. Ctrl and the wheel (or a trackpad's
+   pinch, the same event) zoom about the cursor (Shift: across only, Alt: up and down only); the
+   wheel alone scrolls the panel, which a plot can fill. Dragging pans, a double click
    resets, and the buttons under the plot zoom one axis about the middle of the view. */
 /* ---------- Axes: ticks and labels, shared by every plot ----------
    An axis is described by { kind, title, fmt }: kind 'len' (mm, shown in m, mm, µm or nm to
@@ -56363,7 +56401,7 @@ function frameLight(Z, L, M) {
   const k = across(), small = Z.few && k > 1;
   Object.assign(Z, small ? { kx: k, ky: k, cx: ((r[0] + r[1]) / 2 + L) / (2 * L), cy: ((r[2] + r[3]) / 2 + L) / (2 * L), light: k } : { kx: 1, ky: 1, cx: 0.5, cy: 0.5, light: 0 });
 }
-/* Wheel, drag and double click on a plot canvas, plus the buttons under it. getZ gives the
+/* Ctrl and the wheel, drag and double click on a plot canvas, plus the buttons under it. getZ gives the
    zoom state of whatever the canvas is showing now; the drawing code leaves the plot's
    area in cv._area as { l, t, w, h } in CSS pixels. */
 /* Every plot saves as a picture, and as the numbers behind it: each draw leaves them on the
@@ -56400,13 +56438,16 @@ function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       // (bes
   // (an axis that starts at 0, a radius or a frequency, keeps its 0 where the view shows it: the light is there)
   const xAt = Z => { const F = Z.freeze && Z.freeze.x || cv._full && cv._full.x; return F && F[0] === 0 && Z.cx - 0.5 / Z.kx < 1e-9 ? 0 : 0.5; };
   const area = () => cv._area || { l: 0, t: 0, w: cv.clientWidth || 1, h: cv.clientHeight || 1 };
-  cv.style.cursor = 'crosshair';
+  const tip = 'Ctrl+scroll, or pinch, to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan, double-click to reset. Scroll alone moves the panel';
+  cv.style.cursor = 'crosshair'; cv.title = tip;
   cv.addEventListener('wheel', e => {
+    if (!(e.ctrlKey || e.metaKey)) return;
     const Z = getZ(); if (!Z) return;
     e.preventDefault();
     const A = area(), r = cv.getBoundingClientRect();
     const px = clamp((e.clientX - r.left - A.l) / A.w, 0, 1), py = clamp(1 - (e.clientY - r.top - A.t) / A.h, 0, 1);
-    const f = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025));
+    // (a pinch comes in steps of a few pixels, a wheel's of a hundred; Shift can turn either on its side)
+    const by = e.deltaY || e.deltaX, f = Math.exp(-by * (e.deltaMode === 1 ? 0.05 : Math.abs(by) < 40 ? 0.01 : 0.0025));
     if (!e.altKey) zoomAxis(Z, 'x', f, px);
     if (!e.shiftKey) zoomAxis(Z, 'y', f, yAt(py));
     redraw();
@@ -56430,7 +56471,7 @@ function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       // (bes
   const reset = Z => { Object.assign(Z, { kx: 1, ky: 1, cx: 0.5, cy: 0.5 }); delete Z.own; delete Z.at; };
   cv.addEventListener('dblclick', () => { const Z = getZ(); if (!Z) return; reset(Z); redraw(); });
   const btn = (text, title, fn) => h('button', { class: 'rt-zb', type: 'button', title, onclick: () => { const Z = getZ(); if (Z) { fn(Z); redraw(); } } }, text);
-  return h('div', { class: 'rt-zoom', title: 'Scroll on the plot to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan, double-click to reset' },
+  return h('div', { class: 'rt-zoom', title: tip },
     h('span', null, 'Across'),
     btn('\u2212', 'Zoom out across', Z => zoomAxis(Z, 'x', 1 / 1.5, xAt(Z))),
     btn('+', 'Zoom in across', Z => zoomAxis(Z, 'x', 1.5, xAt(Z))),
@@ -58204,7 +58245,7 @@ function showUsingBench() {
     h('li', null, 'The tabs at the bottom left of the bench are benches of their own: + adds one, double-click a tab to rename it. A link plane and its partner on another tab carry light between them.'),
     h('li', null, 'Drag across empty bench to select a boxful; Shift- or Ctrl-click to add to the selection. Right-click for copy, paste, rotate, lock and more.'),
     h('li', null, 'Drag with the middle button, or hold Space and drag, to pan (one finger on a touch screen). Scroll or pinch to zoom; below 50 \u00b5m across, a beam shown as its diffracted field is drawn pixel by pixel, standing waves and all.'),
-    h('li', null, 'On a screen\u2019s plots, scroll to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan and double-click to see the whole plot again; the buttons under each plot zoom one axis at a time. Curves that rise from zero stretch up from their baseline.'),
+    h('li', null, 'On the plots in a panel, Ctrl+scroll or pinch to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan and double-click to see the whole plot again; the buttons under each plot zoom one axis at a time. Curves that rise from zero stretch up from their baseline.'),
     h('li', null, 'The tab on the bench\u2019s left edge brings out the Bench panel (the parts list and the count of rays; snapping and the light\u2019s ticks are in Settings \u203a Bench settings\u2026); a part\u2019s panel opens on the right. The pin in a panel\u2019s title keeps it open: what you select next opens beside it, so a screen\u2019s plots stay in view while you change other things. Click a pinned panel\u2019s title to select its element.'),
     h('li', null, h('kbd', null, '\u2190\u2191\u2192\u2193'), ' nudge, ', h('kbd', null, 'Del'), ' delete, ', h('kbd', null, 'Ctrl'), ' ', h('kbd', null, 'D'), ' duplicate, ', h('kbd', null, 'Ctrl'), ' ', h('kbd', null, 'Z'), ' undo.')),
     h('p', { style: 'margin-top:0.75rem' }, 'Your work is kept in this browser automatically. To move a bench to another browser or share it, use Save .jekray and open the file there.')]);
@@ -58263,10 +58304,10 @@ function fitSwitch() {
 function makeSwitch() {
   const stage = document.getElementById('stage'), tabs = document.getElementById('benchTabs');
   if (EMBED || !stage || !tabs) return false;
-  const title = id => document.getElementById(id).title;
+  const ALL = 'It is for all of the bench\u2019s tabs', title = id => document.getElementById(id).title + '. ' + ALL;
   const wide = LIGHT_ITEMS.map(([id, k]) => [k, h('button', { type: 'button', 'data-light': k, 'aria-pressed': 'false', title: title(id), onclick: () => pickLight(k) }, NAMES[k])]);
   const items = LIGHT_ITEMS.map(([id, k]) => [k, h('button', { type: 'button', role: 'menuitemradio', 'data-light': k, 'aria-checked': 'false', title: title(id), onclick: () => pickLight(k) }, NAMES[k])]);
-  const word = h('span', null, ''), one = h('button', { type: 'button', class: 'on one', 'aria-haspopup': 'true', 'aria-expanded': 'false', title: 'The light: click for the other two', onclick: () => openList(S.list.hidden) }, word);
+  const word = h('span', null, ''), one = h('button', { type: 'button', class: 'on one', 'aria-haspopup': 'true', 'aria-expanded': 'false', title: 'The light: click for the other two. ' + ALL, onclick: () => openList(S.list.hidden) }, word);
   const three = h('div', { class: 'three' }, ...wide.map(w => w[1])), list = h('div', { class: 'list', role: 'menu', hidden: true }, ...items.map(w => w[1]));
   const wrap = h('div', { class: 'rt-v3dswitch rt-lightswitch', role: 'group', 'aria-label': 'Light: rays, Gaussian beams or the diffracted field' }, three, one, list);
   const view = stage.querySelector('.rt-v3dswitch');
@@ -78881,6 +78922,37 @@ function zoomToSelection() { if (V3D.active()) { V3D.zoomSel(); return; } const 
 /* The minimap: everything on this tab small, with the view as a rectangle; shown only when
    some of it is off screen. Click or drag on it to move the view there. */
 let miniMap = null;
+/* The map gives way to what is under it: a part, or a drag on the bench that comes to its corner. It fades out once that
+   has been so for a moment, and in again some while after it is over, so nothing passing makes it flicker; while a sweep
+   plays it is left as it is. A Map button stands in its corner meanwhile and brings it out over the part, until the bench
+   is pressed on again. Not while it is itself in use (the pointer on it) */
+const MAP_GOES = 150, MAP_BACK = 600;                    // ms
+const mapWay = { away: false, timer: 0, want: false, asked: false, over: false, on: false, pt: null, key: '', at: null };
+function mapShown() {
+  const mc = document.getElementById('minimap'), b = document.getElementById('btnMap');
+  mc.classList.toggle('rt-away', mapWay.away);
+  b.hidden = !mapWay.away || mc.hidden;
+}
+/* its place on the bench, read again only when the bench has changed its size */
+function mapPlace(mc) {
+  const key = W + 'x' + H;
+  if (mapWay.key !== key) { mapWay.key = key; mapWay.at = [mc.offsetLeft, mc.offsetTop, mc.offsetLeft + mc.offsetWidth, mc.offsetTop + mc.offsetHeight]; }
+  return mapWay.at;
+}
+function mapGivesWay() {
+  const mc = document.getElementById('minimap'), M = mapWay;
+  if (mc.hidden) { clearTimeout(M.timer); Object.assign(M, { away: false, timer: 0, asked: false, over: false, key: '' }); mapShown(); return; }
+  const [l, t, r, b] = mapPlace(mc), P = M.pt;
+  if (r <= l || playing.size) return;                      // (not drawn: 3D, a phone)
+  const under = !!P && P[0] > l && P[0] < r && P[1] > t && P[1] < b
+    || project.elements.some(e => { if (!onTab(e) || e.type === 'draw' && e.id !== selectedId) return false; const B = worldBox(e); return sx(B.x1) > l && sx(B.x0) < r && sy(B.y0) > t && sy(B.y1) < b; });
+  if (!under) M.asked = false;
+  const want = under && !M.asked && !M.on && !M.over;
+  if (want === M.away) { clearTimeout(M.timer); M.timer = 0; return; }
+  if (M.timer && M.want === want) return;
+  clearTimeout(M.timer); M.want = want;
+  M.timer = setTimeout(() => { M.timer = 0; M.away = want; mapShown(); }, want ? MAP_GOES : MAP_BACK);
+}
 function drawMinimap() {
   const mc = document.getElementById('minimap');
   if (!mc) return;
@@ -78890,8 +78962,9 @@ function drawMinimap() {
   for (const e of els) { const r = halfSize(e); x0 = Math.min(x0, e.x - r); x1 = Math.max(x1, e.x + r); y0 = Math.min(y0, e.y - r); y1 = Math.max(y1, e.y + r); }
   // (kept while a sweep plays: a part swept over the view's edge would have it come and go, and what stands above it jump)
   const kept = !mc.hidden && playing.size > 0;
-  if (!els.length || (x0 >= vx0 && x1 <= vx1 && y0 >= vy0 && y1 <= vy1) && !kept) { mc.hidden = true; miniMap = null; return; }
+  if (!els.length || (x0 >= vx0 && x1 <= vx1 && y0 >= vy0 && y1 <= vy1) && !kept) { mc.hidden = true; miniMap = null; mapGivesWay(); return; }
   mc.hidden = false;
+  mapGivesWay();
   x0 = Math.min(x0, vx0); x1 = Math.max(x1, vx1); y0 = Math.min(y0, vy0); y1 = Math.max(y1, vy1);
   const mw = 180, mh = 120, d = window.devicePixelRatio || 1;
   if (mc.width !== mw * d) { mc.width = mw * d; mc.height = mh * d; }
@@ -79311,7 +79384,6 @@ function wireActions() {
 
   {
     const mc = document.getElementById('minimap');
-    let on = false;
     const go = e => {
       if (!miniMap) return;
       const r = mc.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
@@ -79319,12 +79391,22 @@ function wireActions() {
       V().cy = miniMap.y0 + (miniMap.mh - my - miniMap.oy) / miniMap.k;
       requestRender();
     };
-    mc.addEventListener('pointerdown', e => { on = true; mc.setPointerCapture(e.pointerId); go(e); });
-    mc.addEventListener('pointermove', e => { if (on) go(e); });
-    const end = () => { if (on) { on = false; scheduleSave(); } };
+    mc.addEventListener('pointerdown', e => { mapWay.on = true; mc.setPointerCapture(e.pointerId); go(e); });
+    mc.addEventListener('pointermove', e => { if (mapWay.on) go(e); });
+    const end = () => { if (mapWay.on) { mapWay.on = false; scheduleSave(); mapGivesWay(); } };
     mc.addEventListener('pointerup', end); mc.addEventListener('pointercancel', end);
     // the wheel over it zooms the bench, about the middle of the view: it comes up under the pointer as the bench is zoomed
     mc.addEventListener('wheel', e => { e.preventDefault(); wheelZoom(e.deltaY, W / 2, H / 2); }, { passive: false });
+    // the pointer resting on it, and a drag on the bench come under it (a part off the palette is the browser's own drag)
+    mc.addEventListener('pointerenter', e => { mapWay.over = !e.buttons; mapGivesWay(); });
+    mc.addEventListener('pointerleave', () => { mapWay.over = false; mapGivesWay(); });
+    const at = e => { const r = stage.getBoundingClientRect(); mapWay.pt = [e.clientX - r.left, e.clientY - r.top]; mapGivesWay(); };
+    const off = () => { if (mapWay.pt) { mapWay.pt = null; mapGivesWay(); } };
+    canvas.addEventListener('pointerdown', () => { mapWay.asked = false; });
+    canvas.addEventListener('pointermove', e => { if (e.buttons) at(e); else off(); });
+    stage.addEventListener('dragover', at);
+    for (const t of ['pointerup', 'pointercancel', 'dragend', 'drop', 'blur']) window.addEventListener(t, off, true);
+    document.getElementById('btnMap').addEventListener('click', () => { clearTimeout(mapWay.timer); Object.assign(mapWay, { timer: 0, asked: true, away: false }); mapShown(); });
   }
 
   document.getElementById('measureBar').addEventListener('click', e => {
@@ -79499,7 +79581,7 @@ const isWhole = step => step.startsWith('{"whole":');
 /* (a setting a sweep is moving is kept as it was before the sweep began to play, s: where the sweeps away from their start began; now: as it stands at this step, for what is
    worked out from the bench on show) */
 const snapshot = (whole, now) => {
-  if (!history.length && !future.length) MESH_POOL.clear();          // (nothing to go back to: only this bench's own are wanted)
+  if (!history.length && !future.length && !aside) MESH_POOL.clear();          // (nothing to go back to: only this bench's own are wanted)
   return JSON.stringify({ ...(whole === true ? { whole: wholeOf() } : {}), g: studiesOf(), boxes: project.boxes || [], e: now ? allParts() : restParts(allParts(), true), s: now ? [] : sweepsBegan(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}), l: Object.fromEntries(LIGHT_KEPT.map(k => [k, project[k]])) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow; l: the light, as Settings has it)
 };
 
@@ -79535,7 +79617,7 @@ function restore(str) {
    its parts, fibres, measures, assemblies and tabs, with this page's views of its tabs and the selection kept
    where they still apply; or, when the script loaded a bench of its own (whole), that bench as loaded */
 function adoptBench(data, whole) {
-  checkpoint(false, whole);
+  checkpoint(whole);
   if (whole) { keepSnapshot('Before a script\u2019s bench'); const text = JSON.stringify(benchToSave()), name = project.name; loadProject(data); selectOne(null); saver.leave(text, name); }
   else restore(JSON.stringify({ e: data.elements, b: data.benches, f: data.fibres, m: data.measures, a: data.assemblies || [], j: normMates(data.mates, data.elements || []) }));
   if (selectedId && !getEl(selectedId)) selectOne(null);
@@ -79602,15 +79684,14 @@ function stepWords(beforeStr, afterStr) {
 const undoWords = () => history.length ? stepWords(history[history.length - 1], snapshot()) : '';
 const redoWords = () => future.length ? stepWords(snapshot(), future[future.length - 1]) : '';
 
-/* opening: the step before another bench is opened over this one, which is no edit of it; whole: another bench takes this
-   one's place, so its name, settings and views are kept too (WHOLE) */
-function checkpoint(opening, whole = opening) {
-  history.push(snapshot(!!whole)); keepPicked(history[history.length - 1]);
+/* whole: another bench takes this one's place (File > New, a script's own), so its name, settings and views are kept too (WHOLE) */
+function checkpoint(whole) {
+  history.push(snapshot(whole === true)); keepPicked(history[history.length - 1]);
   if (history.length > 150) history.shift();
   setFuture([]);
   updateUndoButtons();
   markUnsaved(true);
-  if (!opening) { benchEdited(); hooks.exerciseStep(); }
+  benchEdited(); hooks.exerciseStep();
 }
 
 /* a change already made, from the bench as it was before it (a snapshot), kept as one step that Undo takes back */
@@ -79684,6 +79765,18 @@ function goBack(step) {
   if (whole) saver.backTo(whole.at);
   // (another bench's: its dot as it was. The bench's own: it is not what was saved any more)
   markUnsaved(!whole || (cloud ? cloud.dirty : whole.unsaved));
+}
+/* The bench put aside while a shared one is looked at (io/share.js Back to my work): it comes back whole, with what Undo had.
+   Undo itself stops at the shared bench */
+let aside = null;
+const benchAside = () => (aside = { step: snapshot(true), history, future });
+function asideDrop() { aside = null; }
+function asideBack(A) {
+  keepSnapshot('Before going back to your work');
+  goBack(A.step); aside = null;
+  selectOne(null); setHistory(A.history); setFuture(A.future); updateUndoButtons();
+  const dot = unsaved;
+  changed(true); markUnsaved(dot);
 }
 function undo() {
   if (!history.length) return;
@@ -81487,13 +81580,14 @@ async function openShortLink(id) {
   if (other) { location.replace('/jek/tools/' + other + '.html#s=' + encodeURIComponent(id)); return; }
   return openShareHash(r.data);
 }
-/* a link opened: its bench replaces this one (Ctrl+Z brings this one back) */
+/* a link opened: its bench replaces this one, which the bar over it brings back */
 async function openShareHash(h) {
   try {
     const data = await readShareHash(h);
     const had = project && project.elements.length && !EMBED;
-    openProjectData(data, 'the shared bench');
-    if (had) sharedBar();
+    const mine = had ? benchAside() : null;
+    try { openProjectData(data, 'the shared bench'); } catch (err) { asideDrop(); throw err; }
+    if (mine) sharedBar(mine);
   } catch (err) { toast('Could not open that link: ' + err.message + '.', true); }
 }
 /* ?embed: the bench alone, filling the frame, with a way to open it in the full tool and to
@@ -81514,15 +81608,15 @@ function playButton(cls = '') {
   return b;
 }
 /* A shared bench opened over the user's own: keep it (and change it as they like), save a copy, or go
-   straight back to their work. Their work is kept under Open \u25be Earlier versions either way. */
-function sharedBar() {
+   straight back to their work. Their work is among the versions kept in this browser either way. */
+function sharedBar(mine) {
   const old = document.getElementById('sharedBar');
   if (old) old.remove();
-  const mark = history.length, bar = h('div', { class: 'rt-sharedbar', id: 'sharedBar', role: 'status' },
+  const shut = () => { bar.remove(); asideDrop(); }, bar = h('div', { class: 'rt-sharedbar', id: 'sharedBar', role: 'status' },
     h('span', null, h('b', null, 'A shared bench.'), ' Change it as you like; your own work is kept.'), playButton('rt-btn'),
-    h('button', { class: 'rt-btn', type: 'button', onclick: () => { bar.remove(); if (history.length >= mark) { while (history.length > mark) undo(); undo(); toast('Back to your work'); } } }, 'Back to my work'),
-    h('button', { class: 'rt-btn', type: 'button', onclick: () => { bar.remove(); saveSharedCopy(); } }, 'Save a copy'),
-    h('button', { class: 'rt-btn primary', type: 'button', onclick: () => bar.remove() }, 'Keep this bench'));
+    h('button', { class: 'rt-btn', type: 'button', onclick: () => { bar.remove(); asideBack(mine); toast('Back to your work'); } }, 'Back to my work'),
+    h('button', { class: 'rt-btn', type: 'button', onclick: () => { shut(); saveSharedCopy(); } }, 'Save a copy'),
+    h('button', { class: 'rt-btn primary', type: 'button', onclick: shut }, 'Keep this bench'));
   document.getElementById('stage').append(bar);
 }
 /* Save a copy: with a plan, a new cloud bench of theirs (their own workspace first, else a team they can save in);
@@ -81860,8 +81954,9 @@ function parseProjectText(text) {
     throw new Error('The JSON is not valid: ' + err.message);
   }
 }
-/* open a project from its data: undoable, then the report if anything was changed */
-function openProjectData(data, label) {
+/* open a project from its data, then the report if anything was changed. Undo stops at it: the bench that was here is among
+   the versions kept in this browser. step: a merge of this bench, which one Undo takes back */
+function openProjectData(data, label, step) {
   // a design (.optic, .rfd) opened on a bench is put on it, linked (or sent to its own app's bench); a designer opens
   // its own kind alone; JEKray's bench is not JEKrf's, but JEKrf carries on with a JEKray bench (saved as a .jekrf)
   if (data && typeof data === 'object' && !Array.isArray(data)) {
@@ -81874,16 +81969,17 @@ function openProjectData(data, label) {
   const notes = [];
   data = JSON.parse(JSON.stringify(data));
   prepImport(data, notes);
-  const raw = JSON.parse(JSON.stringify(data)), prev = project, hist = history.length;
+  const raw = JSON.parse(JSON.stringify(data)), prev = project;
   const dropped = unsaved && prev && prev.elements.length > 0;     // a bench with changes not saved, replaced: said so, and how to get it back
   // (both before the sweeps stop: a setting a sweep is moving is kept as it was before it)
   keepSnapshot('Before opening ' + label);
-  if (prev && prev.elements.length) checkpoint(true);
+  const back = step && prev && prev.elements.length ? snapshot(true) : null;
   stopAll();
   // (something else on the bench: no longer the cloud's, once it has loaded)
   const text = cloud && !cloudOpening ? JSON.stringify(benchToSave()) : '';
-  try { loadProject(data); } catch (err) { setProject(prev); history.length = hist; updateUndoButtons(); throw err; }
-  forgetTabsLeft();
+  try { loadProject(data); } catch (err) { setProject(prev); throw err; }
+  if (back) checkpointWith(back); else { setHistory([]); setFuture([]); }
+  forgetTabsLeft(); panelsAsked();
   if (cloudOpening) placeNew(cloud); else saver.leave(text, prev && prev.name);
   checkImport(raw, project, notes);
   lastImport = notes;
@@ -81893,13 +81989,14 @@ function openProjectData(data, label) {
   renderBenchTabs();
   changed(true);
   // a phone (the window narrow, not just the bench between two panels): a view kept from a desk does not fit
-  if (!raw.view || Math.min(W, typeof innerWidth === 'number' ? innerWidth : W) < 600 && (typeof innerWidth !== 'number' || innerWidth < 760)) fitView();
-  toast('Opened ' + label + (notes.length ? ', with ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') : '') + (dropped ? '. The bench you had, not saved, is kept in File \u203a Earlier versions' : ''));
+  if (!raw.view || Math.min(W, typeof innerWidth === 'number' ? innerWidth : W) < 600 && (typeof innerWidth !== 'number' || innerWidth < 760)) openedFit();
+  toast('Opened ' + label + (notes.length ? ', with ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') : '') + (dropped ? '. The bench you had, not saved, is kept in File \u203a Versions kept in this browser' : ''));
   if (notes.length && !TEST_MODE) showImportReport(notes);
   if (project.mods.length) setTimeout(modsOffer, notes.length ? 600 : 0);   // its mods: offered, never run unasked
   // a link (or an example) may say which panels to show and how
   if (raw.ui) applyUi(raw.ui);
   markUnsaved(false);
+  if (dropped) workLeft(prev.elements.length);
   if (DESIGNER) opticShow(); else setTimeout(opticOffers, 0);
   return notes;
 }
@@ -83564,9 +83661,9 @@ function fillPicker(q) {
     if (t) {
       // every palette's parts whose name has each word typed
       const words = t.split(/\s+/), named = p => words.every(w => (p.short + ' ' + p.long + ' ' + PALETTE_NAMES[p.pal]).toLowerCase().includes(w));
-      // by name first (what it is called at the bench, on the palette on show, before that: “laser”), then by what a part is
+      // by name first (on the palette on show, one called just that, or that at the bench, before the rest: “laser”), then by what a part is
       // for (“focus”, “split”, “measure power”)
-      const all = palettesOn().flatMap(pal => partsOf(pal)), first = all.filter(p => p.pal === palette && partCalled(p.key, t)), rest = all.filter(p => !first.includes(p));
+      const all = palettesOn().flatMap(pal => partsOf(pal)), first = all.filter(p => p.pal === palette && (partCalled(p.key, t) || p.short.toLowerCase() === t)), rest = all.filter(p => !first.includes(p));
       const hits = [...first, ...rest.filter(named), ...rest.filter(p => !named(p) && words.every(w => partWords(p, PALETTE_NAMES[p.pal]).includes(w)))];
       const ph = packHits(words);
       if (ph.length) body.append(h('h4', null, 'From packs'), h('div', { class: 'rt-pgrid' }, ...ph.map(({ pk, i }) => packTile(pk, i, e => { if (!e.shiftKey) pickerShown(false); }))), ...(hits.length ? [h('h4', null, 'Parts')] : []));
@@ -84275,7 +84372,7 @@ const MENU_ICONS = {
   eye: 'M1.5 8Q8 1.5 14.5 8Q8 14.5 1.5 8Z M8 6A2 2 0 1 1 8 10A2 2 0 1 1 8 6', wave: 'M1.5 8Q4 2 6.5 8T11.5 8T14.5 5', chart: 'M2 2V14H14 M4 11L7 7L10 9L14 4',
   cart: 'M1.5 2.5H3.5L5 10.5H12.5L14 5H4 M6 13.5A0.8 0.8 0 1 0 6 13.4 M11.5 13.5A0.8 0.8 0 1 0 11.5 13.4',
   new: 'M4 1.5h5.5L12.5 4.5V14.5H4Z M9.5 1.5V4.5H12.5', open: 'M1.5 4.5V13.5H13L14.5 7.5H4L2.5 13 M1.5 4.5V2.5H6L7.5 4H12.5V7.5',
-  paste: 'M5 2.5H3.5V14.5H12.5V2.5H11 M5.5 1.5H10.5V3.5H5.5Z', history: 'M8 2.5A5.5 5.5 0 1 1 2.6 7 M2.5 3V7H6.5 M8 5V8.5L10.5 10',
+  paste: 'M5 2.5H3.5V14.5H12.5V2.5H11 M5.5 1.5H10.5V3.5H5.5Z', history: 'M8 2.5A5.5 5.5 0 1 1 2.6 7 M2.5 3V7H6.5 M8 5V8.5L10.5 10', pagehist: 'M6 12.5H1.5V2.5H14.5V6 M1.5 5.5H14.5 M11 7.5A3.5 3.5 0 1 1 10.99 7.5 M11 9V11.2L12.6 12.2', cloudhist: 'M6 12.5H4.5A3 3 0 0 1 4.3 6.5A4 4 0 0 1 11.8 5.5 M11 7.5A3.5 3.5 0 1 1 10.99 7.5 M11 9V11.2L12.6 12.2',
   save: 'M2.5 2.5H11.5L13.5 4.5V13.5H2.5Z M5 2.5V6H10.5V2.5 M5 13.5V9.5H11V13.5', import: 'M8 1.5V10 M4.5 6.5L8 10L11.5 6.5 M2.5 10.5V14H13.5V10.5',
   export: 'M8 10.5V2 M4.5 5.5L8 2L11.5 5.5 M2.5 10.5V14H13.5V10.5', image: 'M2 3H14V13H2Z M2 11L6 7L9 10L11 8L14 11 M10.5 5.6A0.9 0.9 0 1 0 10.49 5.6',
   vector: 'M3 13C5 4 11 12 13 3 M2 12H4V14H2Z M12 2H14V4H12Z', pdf: 'M4 1.5H9.5L12.5 4.5V14.5H4Z M6 9H10 M6 11.5H10 M6 6.5H8',
@@ -84283,7 +84380,7 @@ const MENU_ICONS = {
   fit: 'M2 5.5V2H5.5 M10.5 2H14V5.5 M14 10.5V14H10.5 M5.5 14H2V10.5', zoom: 'M7 2.5A4.5 4.5 0 1 1 6.99 2.5 M10.3 10.3L14 14 M5 7H9 M7 5V9',
   ruler: 'M1.5 10.5L10.5 1.5L14.5 5.5L5.5 14.5Z M4.5 7.5L6 9 M6.5 5.5L8.5 7.5 M8.5 3.5L10 5', parts: 'M8 2V14 M2 8H14',
   check: 'M3 8.5L6.5 12L13 4.5', play: 'M4.5 2.5L13 8L4.5 13.5Z', pause: 'M4.5 2.5V13.5 M11.5 2.5V13.5',
-  sync: 'M13 6A5.2 5.2 0 0 0 3.4 4.6 M3 2V5H6 M3 10A5.2 5.2 0 0 0 12.6 11.4 M13 14V11H10', target: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M8 4.5A3.5 3.5 0 1 1 7.99 4.5 M8 7.5A0.5 0.5 0 1 1 7.99 7.5',
+  zero: 'M5.8 1.5V14.5 M5.8 4.5A4.3 3.6 0 1 1 5.79 4.5 M13 9.5A1.6 2.4 0 1 1 12.99 9.5', sync: 'M13 6A5.2 5.2 0 0 0 3.4 4.6 M3 2V5H6 M3 10A5.2 5.2 0 0 0 12.6 11.4 M13 14V11H10', target: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M8 4.5A3.5 3.5 0 1 1 7.99 4.5 M8 7.5A0.5 0.5 0 1 1 7.99 7.5',
   dice: 'M2.5 2.5H13.5V13.5H2.5Z M5.5 5.5H5.6 M10.5 5.5H10.6 M8 8H8.1 M5.5 10.5H5.6 M10.5 10.5H10.6', keyboard: 'M1.5 4H14.5V12H1.5Z M4 6.5H4.1 M6.5 6.5H6.6 M9 6.5H9.1 M11.5 6.5H11.6 M4.5 9.5H11.5',
   flag: 'M3 14.5V2 M3 2.5H12L10 5.5L12 8.5H3', cube: 'M8 1.5L14 4.5V11.5L8 14.5L2 11.5V4.5Z M2 4.5L8 7.5L14 4.5 M8 7.5V14.5', beam: 'M1.5 8H6 M6 8L14 4 M6 8L14 12 M5.5 5V11', split: 'M1.5 8H14.5 M8 1.5V14.5 M5 5L11 11',
   star: 'M8 1.5L9.9 5.6L14.3 6L11 9L12 13.5L8 11.2L4 13.5L5 9L1.7 6L6.1 5.6Z', quote: 'M3 4H7V8H5L3.5 12 M9 4H13V8H11L9.5 12',
@@ -85913,7 +86010,7 @@ function cloudKeep() {
 }
 function setBenchName(name) { project.name = name; document.getElementById('projName').value = name; }
 const saver = cloudSaver({
-  thing: 'bench', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
+  thing: 'bench', keptIn: 'File \u203a Versions kept in this browser', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
   content: () => JSON.stringify(benchToSave()), name: () => project.name, setName: setBenchName, keep: () => cloudKeep(),
   say: text => cloudSay(text), toast: (text, bad, action) => toast(text, bad, action),
   open: (id, still) => cloudOpen(id, undefined, still),
@@ -86025,7 +86122,7 @@ function newCloudBench(ws, folder, saveThis, then) {
   const sayWhere = () => {
     const w = places.find(x => x.id === where.value), inFolder = where.value === ws && folder;
     note.textContent = (w.kind === 'personal' ? 'Yours alone, in My benches' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + (inFolder ? ', in the folder you are looking at.' : '.') +
-      (!saveThis && project.elements.length ? ' What is on the bench now is kept in Earlier versions (File menu).' : '');
+      (!saveThis && project.elements.length ? ' What is on the bench now is kept in File \u203a Versions kept in this browser.' : '');
   };
   where.addEventListener('change', sayWhere); sayWhere();
   const go = h('button', { class: 'rt-btn primary', type: 'button', id: 'cloudNewMake' }, saveThis ? 'Save' : 'Make it');
@@ -86140,20 +86237,20 @@ async function cloudOpen(id, version, still) {
   try { openProjectData(data, '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud'); }
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
-  if (version) { cloudLink(null); toast(openedOld(meta.name || 'bench', version, 'bench'), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id).catch(err => toast(err.message, true)) }); }
+  if (version) { cloudLink(null); toast(openedOld(meta.name || 'bench', version, 'bench', false), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id).catch(err => toast(err.message, true)) }); }
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); noteRecent({ kind: 'cloud', id: meta.id, label: meta.name || 'Cloud bench' }); }
   return true;
 }
 /* The newer version of the bench that is here, taken up under someone's eyes: the tab on show, each tab's view, the 3D view,
    what is selected, the panels and where they are scrolled, as they are now, put back on it */
 function stayAsSeen() {
-  const ui = uiState(), several = [...extraSel], tab = project.tab, views = project.benches.map(b => [b.id, Object.assign({}, b.view)]);
+  const ui = uiState(), away = panelsAway(), several = [...extraSel], tab = project.tab, views = project.benches.map(b => [b.id, Object.assign({}, b.view)]);
   return () => { setCloudOpening(true); try { put(); } finally { setCloudOpening(false); } };        // (looking is no edit)
   function put() {
     if (project.tab !== tab && project.benches.some(b => b.id === tab)) switchTab(tab);
     for (const [id, v] of views) { const b = project.benches.find(x => x.id === id); if (b) Object.assign(b.view, v); }
     Object.assign(V(), (views.find(([id]) => id === project.tab) || [0, V()])[1]);
-    applyUi(ui);
+    panelsPut(away); applyUi(ui);
     const list = [ui.sel, ...several].map(getEl).filter(Boolean);
     if (several.length && list.length) setSelection(list);
     resize();                                     // (its view is the one on the screen from here on: a panel closed keeps it in its place)
@@ -86288,7 +86385,7 @@ async function mergeDialog(o) {
         body: JSON.stringify({ content: T.content, name: T.name, checkpoint: true, label: o.keptLabel }) });
       const merged = resolve(m); merged.name = T.name;
       setCloudOpening(true);
-      try { openProjectData(merged, o.openWord(T)); } finally { setCloudOpening(false); }
+      try { openProjectData(merged, o.openWord(T), true); } finally { setCloudOpening(false); }
       cloudLink({ id: target.id, ws: T.workspace_id, version: kept.version, name: T.name, dirty: true, label: o.mergedLabel(T, S) });
       cloudChanged();
       dlg.close();
@@ -87035,7 +87132,6 @@ function opticPageSetup() {
   say('#btnOpen', 'Open a ' + K.ext + ' file…');
   say('#btnSaveFile', 'Save as ' + K.ext);
   say('#btnCloudList', 'My designs on JEKsuite…', 'Every design and bench in the cloud, on JEKsuite (in its own tab)');
-  say('#btnCloudHist', 'History of this design…');
   say('#btnCloudFork', 'Fork this design…', 'Carry on in a new cloud design, leaving this one as it is');
   const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';
   const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current design will be cleared. Save it as a ' + K.ext + ' file first if you want to keep it. You can still undo this.';
@@ -87183,31 +87279,29 @@ function offerShown() {
     h('p', null, h('b', null, 'Free account, one click:'), ' save files, export images, part packs and the experimental features. Your bench stays as it is.'),
     h('div', { class: 'rt-actions' }, ...signInRow(where, () => {})));
 }
-/* ---------- A bench worked on, signed out ----------
-   Once a signed-out visitor has made a bench their own (ten edits, or five minutes since the first), one note offers
-   a free account for what it gives (exports, part packs, the experimental features), once a session and only
-   in a quiet moment (core/nudge.js quietNow), and the bench is kept across the sign-in. Back signed in, it goes to the cloud when their plan saves
-   there (Save to cloud's dialog, named already); on the free plan it stays here, and they are told what is theirs. Counted as 'prompt' work.<answer>, and against where the visit came from: the first edit
-   ('goal' edit), the note shown (ask) and a way in chosen (ask-yes). */
+/* ---------- A bench worked on, then another opened over it, signed out ----------
+   Nothing is asked of someone while they build. Save, an export and the rest ask when they are pressed (exportSignIn).
+   Opening a file, an example or a link over a bench with changes not saved shows one note, once a session: that bench is
+   kept in this browser, and a free account saves it as a file (core/nudge.js leftDue). Leaving the page shows nothing: a
+   page has no card of its own to show then. Counted as 'prompt' work.<answer>, and against where the visit came from:
+   the first edit ('goal' edit), the note shown (ask) and a way in chosen (ask-yes). */
 const WORK_KEY = 'jek-work-ask';             // in this tab's store: 'shown' once asked, 'signin' while signing in from it
-const WORK_AGAIN = 1500;                      // and looked at again so long after, while it is not a quiet moment
-const WORK_QUIET = 2000;                     // still this long after an edit before it is looked at
-const work = { n: 0, t0: 0, timer: 0 };
+const WORK_AGAIN = 500;                       // looked at again so long after, while something else is up
+const work = { n: 0, timer: 0, left: null };  // left: the bench left { parts, unsaved, kept, t0, changed }
 const workState = () => { try { return sessionStorage.getItem(WORK_KEY) || ''; } catch (err) { return 'shown'; } };
 const setWork = v => { try { if (v) sessionStorage.setItem(WORK_KEY, v); else sessionStorage.removeItem(WORK_KEY); } catch (err) { /* asked again next visit: fine */ } };
-// on a phone, the settings sheet over the bench's lower half, where the note would go: it waits for the sheet to close
+// on a phone, the settings sheet over the bench's lower half, where the note would go
 const sheetUp = () => phoneSheet() && document.getElementById('panel').style.display !== 'none';
-/* What the hand is at, for a quiet moment (core/nudge.js quietNow): what is held down, and when it last stirred */
-const hand = { down: new Set(), at: 0 };
+/* What is held down */
+const hand = new Set();
 function watchHand() {
-  const stir = () => { hand.at = Date.now(); }, on = (types, f) => { for (const t of types) window.addEventListener(t, e => { f(e); stir(); }, { capture: true, passive: true }); };
-  on(['pointerdown'], e => hand.down.add(e.pointerId));
-  on(['pointerup', 'pointercancel'], e => hand.down.delete(e.pointerId));
+  const on = (types, f) => { for (const t of types) window.addEventListener(t, f, { capture: true, passive: true }); };
+  on(['pointerdown'], e => hand.add(e.pointerId));
+  on(['pointerup', 'pointercancel'], e => hand.delete(e.pointerId));
   // (a part dragged off the palette is the browser's own drag, which ends the pointer's)
-  on(['dragstart'], () => hand.down.add('drag'));
-  on(['dragend', 'drop'], () => hand.down.delete('drag'));
-  on(['pointermove', 'keydown', 'wheel', 'dragover'], () => {});
-  window.addEventListener('blur', () => hand.down.clear());
+  on(['dragstart'], () => hand.add('drag'));
+  on(['dragend', 'drop'], () => hand.delete('drag'));
+  window.addEventListener('blur', () => hand.clear());
 }
 const shownAny = sel => [...document.querySelectorAll(sel)].some(e => e.getClientRects().length > 0);
 function listOpen() {
@@ -87226,51 +87320,54 @@ function underNote(R) {
     return x + r > R.left && x - r < R.right && y + r > R.top && y - r < R.bottom;
   });
 }
-const quiet = R => quietNow({ held: !!drag || hand.down.size > 0, still: Date.now() - hand.at, measuring: measureMode, running: hooks.playing() || !!hooks.sweepJob() || shownAny('.rt-activity'), open: listOpen(), typing: typing(), under: !!R && underNote(R) });
-/* an edit of the bench (tabs.js checkpoint): counted, and the note looked at once the bench has been still a moment */
+const quiet = R => quietNow({ held: !!drag || hand.size > 0, open: listOpen(), typing: typing(), under: !!R && underNote(R) });
+/* an edit of the bench (tabs.js checkpoint): counted. Building has begun, so a note still waiting is let go of */
 function benchEdited() {
-  if (!work.n++) { work.t0 = Date.now(); goal('edit'); }
-  if (!accountsOn() || account || workState()) return;
+  if (!work.n++) goal('edit');
+  if (work.left) work.left.changed = true;
+}
+/* another bench has taken the place of one with changes not saved (io/open.js): parts, how many it had */
+function workLeft(parts) {
+  work.left = { parts, unsaved: true, kept: keepHere(), t0: Date.now(), changed: false };
   clearTimeout(work.timer);
-  work.timer = setTimeout(workNudge, WORK_QUIET);
+  work.timer = setTimeout(workNudge, WORK_AGAIN);
 }
 function workNudge() {
   work.timer = 0;
-  const since = Date.now() - work.t0, notes = ['welcome'].map(id => document.getElementById(id)).filter(Boolean);
-  // only in a quiet moment, nor over a tour or another prompt: looked at again shortly (the welcome note gives way)
-  const due = workDue({ on: accountsOn(), signedOut: account === null && accountKnown, asked: !!workState(), parts: project ? project.elements.length : 0, edits: work.n, since,
+  const L = work.left, notes = ['welcome'].map(id => document.getElementById(id)).filter(Boolean);
+  // not over a dialog, a tour or another prompt: looked at again shortly (the welcome note gives way)
+  const due = leftDue({ ...L, on: accountsOn(), signedOut: account === null && accountKnown, asked: !!workState(), since: Date.now() - L.t0,
     busy: !quiet() || ['saveNudge', 'returnNudge', 'coach'].some(id => document.getElementById(id)) || sheetUp() });
-  if (due === 'later') { work.timer = setTimeout(workNudge, work.n < WORK_EDITS && since < WORK_MS ? WORK_MS - since : WORK_AGAIN); return; }
+  if (due === 'later') { work.timer = setTimeout(workNudge, WORK_AGAIN); return; }
+  work.left = due ? L : null;
   if (due !== 'now') return;
   const card = h('div', { class: 'rt-welcome rt-nudge', id: 'workNudge', role: 'status' });
   const close = () => card.remove(), no = () => { track('prompt', 'work.no'); close(); };
-  // a way in: the bench comes back as it is, and is saved for them when it can be
   const yes = (p, fn) => () => { track('prompt', 'work.' + p); goal('ask-yes'); setWork('signin'); close(); fn(); };
   card.append(h('button', { class: 'rt-wx', type: 'button', title: 'Close', 'aria-label': 'Close this note', onclick: no }, '\u00d7'),
-    h('h3', null, 'Save this bench as a file? Free account, one click'),
-    freeLead('One click with Google, Microsoft or your email.', 'Your bench stays as it is while you sign in.'),
+    h('h3', null, 'Save the bench you had as a file?'),
+    h('p', null, 'It is kept in this browser: File \u203a Versions kept in this browser.'),
+    h('p', null, 'With a free account you can open it from there and save it as a file. What is on the bench now stays as it is while you sign in.'),
     uniNote(),
     h('div', { class: 'rt-actions' },
       h('button', { class: 'rt-btn primary', type: 'button', onclick: yes('google', () => signIn('google')) }, 'Continue with Google'),
       h('button', { class: 'rt-btn', type: 'button', onclick: yes('microsoft', () => signIn('microsoft')) }, 'Microsoft'),
       h('button', { class: 'rt-btn', type: 'button', onclick: yes('email', () => showEmailSignIn(false)) }, 'Email'),
       h('button', { class: 'rt-btn', type: 'button', onclick: no }, 'Not now')));
-  // (put there out of sight first: not over a part that is selected, which waits as a busy moment does)
+  // (put there out of sight first: not over a part that is selected, which waits as something else up does)
   card.style.visibility = 'hidden';
   document.getElementById('stage').append(card);
   if (!quiet(card.getBoundingClientRect())) { card.remove(); work.timer = setTimeout(workNudge, WORK_AGAIN); return; }
   card.style.visibility = '';
   for (const n of notes) n.remove();
-  setWork('shown'); nudgeTaken(); goal('ask'); track('prompt', 'work.shown');
+  work.left = null; setWork('shown'); nudgeTaken(); goal('ask'); track('prompt', 'work.shown');
 }
-/* back from a sign-in begun at that note: the bench into the cloud where the plan allows, else said where it is */
+/* back from a sign-in begun at that note: where the bench they had is, to be saved */
 function workSignedIn() {
   if (workState() !== 'signin' || !accountKnown) return;
   setWork('shown');
   if (!account) return;                               // cancelled, or it failed: nothing more
-  if (cloud) return;                                  // already a cloud bench, saving as it goes
-  if (!proWhy()) { const ws = personalWs(); if (ws) newCloudBench(ws.id, null, true); return; }
-  setTimeout(() => toast('Signed in: saving the file, exports, part packs and the experimental features are yours. Your bench is here as you left it.'), 900);
+  setTimeout(() => toast('Signed in. The bench you had is in File \u203a Versions kept in this browser: open it there and press Save.'), 900);
 }
 /* Save a copy, from a shared bench's bar, without a plan to save it to the cloud: signed out, an account and the
    file; signed in on the free plan, the file, and where cloud saving comes from */
@@ -87661,7 +87758,7 @@ function wireNews() {
     dlg.addEventListener('click', e => {
       if (e.target === dlg) { dlg.close(); return; }                      // a click on the backdrop
       const b = e.target.closest('[data-demo]');
-      if (b) { dlg.close(); openDemo(b.dataset.demo, true); }
+      if (b) { dlg.close(); openDemo(b.dataset.demo); }
     });
   }
 
@@ -89045,7 +89142,7 @@ function tourMirrors(e) {
 const tourSwept = () => tourEls('mirror').flatMap(e => ['x', 'y'].filter(p => e.sweeps && e.sweeps[p]).map(p => [e, p]));
 const TOURS = {
   focus: { title: 'Focus a laser beam', tab: 'Tour: focus', steps: [
-    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends a collimated beam to the right. (<b>Add</b>, at the bar\u2019s left, lists every part.)', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
+    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Laser source</b>. It sends a collimated beam to the right. (<b>Add</b>, at the bar\u2019s left, lists every part.)', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
     { text: 'Add a lens: click the highlighted button in the parts bar, then <b>Lens</b>.', target: 'lens', done: () => tourEls('lens').length, after: () => tourPlace('lens', -20, -35) },
     { text: 'Drag the lens up into the beam. The rays bend towards a focus about 50 mm past it.', done: () => tourEls('lens').some(tourLit) },
     { text: 'Add a <b>Screen</b>, from the highlighted button, and drag it past the lens into the rays.', target: 'screen', done: () => tourEls('screen').some(tourLit) },
@@ -89056,7 +89153,7 @@ const TOURS = {
       done: () => tourEls('screen').some(e => { const d = tourOffFocus(e); return d !== null && d <= 0.51 * Math.max(1, project.snap || 0); }) },
     { text: 'That’s the focus. Click the lens to change its curvatures or glass and watch the focus move, or turn it round with a right-click. Try the Michelson tour next, or open an example.', final: true }] },
   michelson: { title: 'Build a Michelson interferometer', tab: 'Tour: Michelson', steps: [
-    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
+    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Laser source</b>.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
     { text: 'Add a <b>Beam splitter</b>, from the highlighted button, and drag it into the beam. Half the light goes on, half is turned through 90°.', target: 'cube', done: () => tourEls('cube').some(tourLit), before: () => tourPlace('cube', -20, -35) },
     { text: 'Add a <b>Mirror</b>, from the highlighted button, and drag it into the straight-through beam. Then turn it to face the splitter: click it and set its <b>Angle</b> to 180 in the panel (the way it faces), or drag its round handle.', target: 'mirror', done: () => tourEls('mirror').some(tourRetro) },
     { text: 'Add a second <b>Mirror</b> in the beam the splitter turned (up the screen, as the splitter is added), and turn it to face the splitter too (Angle 90 or −90, whichever points back at it).', target: 'mirror', ahead: 40, 
@@ -89070,7 +89167,7 @@ const TOURS = {
       done: () => { const on = tourSwept().some(([e, p]) => isPlaying(e, p)); if (on) tour.played = true; return !on && !!tour.played; } },
     { text: 'That\u2019s a Michelson interferometer. Try it with another wavelength (click the source), or sweep the other mirror along its own beam.', final: true }] },
   periscope: { title: 'Build a periscope in 3D', tab: 'Tour: periscope', steps: [
-    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
+    { text: 'Add a light source: click the highlighted button in the parts bar, at the top of the bench, then <b>Laser source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
     { text: 'Click <b>3D</b> at the bench\u2019s bottom right to see the bench in three dimensions (a bench opens in 2D, the view from above; 3D, beside it, stays for the visit once chosen). Right-drag to turn the view, scroll to zoom.', bare: true, done: () => V3D.active() },
     { text: 'Add a <b>Mirror</b>, from the highlighted button. It lands in the beam, facing the source.', target: 'mirror', done: () => tourEls('mirror').some(tourLit), before: () => tourSet('mirror', 90, 0, { angle: 180 }) },
     { text: 'Click the mirror, then click it again: its arrows give way to three rings. Drag the <b>green</b> ring up to tip the mirror 45\u00b0 (hold Shift for 15\u00b0 steps), or type 45 in its <b>Tip</b>. The beam now goes straight up.', done: () => tourEls('mirror').some(e => Math.abs((e.tip || 0) - 45) < 0.5) },
@@ -89149,6 +89246,7 @@ function tourTarget(kind) {
 function tourShow() {
   if (!tour) return;
   const { T, i } = tour, st = T.steps[i];
+  if (panelsAsked()) renderPanel();                      // (a step may ask for a setting in one)
   let c = document.getElementById('coach');
   if (!c) { c = h('div', { class: 'rt-welcome rt-coach', id: 'coach', role: 'status', 'aria-live': 'polite' }); document.getElementById('stage').append(c); }
   // bare: what it asks for is at the bench's foot, under a phone's sheet: the sheet put away (and at the end, to show the bench made)
@@ -89278,7 +89376,7 @@ function openZmx() {
 }
 /* Open one of the example benches in demos/, by its file name. The product page links
    here with #demo=<name>, so the examples live there rather than on the tool. */
-async function openDemo(name, undoable) {
+async function openDemo(name) {
   try {
     if (!/^[a-z0-9-]+$/.test(name)) throw new Error('there is no example by that name');
     const built = window.JEK_DEMOS && window.JEK_DEMOS[name];
@@ -89291,9 +89389,8 @@ async function openDemo(name, undoable) {
     await new Promise(r => opening(data.name || name, r));
     openProjectData(data, data.name || name); track('example', name);
     noteRecent({ kind: 'example', id: name, label: data.name || name });
-    if (!undoable) { setHistory([]); setFuture([]); updateUndoButtons(); }
     // (an example set up on a detail opens on it; the bench measured first, as one that opens on a part has its panel beside it now)
-    if (!data.keepView) { resize(); fitView(); }
+    if (!data.keepView) { resize(); openedFit(); }
   } catch (err) {
     toast('Could not open that example (' + err.message + ').', true);
   }
@@ -89347,7 +89444,8 @@ const readSaid = S => S.read ? ' R' + S.read.slice(1) : '';
 function newProject() {
   const text = cloud ? JSON.stringify(benchToSave()) : '', name = project.name;     // (the bench that leaves, for its own cloud copy)
   // (the step kept before the sweeps stop: a setting a sweep is moving is kept as it was before it, as opening a bench has it)
-  checkpoint(false, true);
+  checkpoint(true);
+  panelsAsked();
   stopAll();
   studiesNew();
   project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
@@ -89392,6 +89490,8 @@ function wireTours() {
   document.getElementById('btnExportZmx').addEventListener('click', exportZmx);
 
   document.getElementById('btnShowPanel').addEventListener('click', panelsToggle);
+  // (gone once pressed: the keyboard goes on from the bench)
+  document.getElementById('btnPanelsBack').addEventListener('click', () => { panelsToggle(); (V3D.active() ? document.querySelector('.rt-v3d') : document.getElementById('bench')).focus({ preventScroll: true }); });
   document.getElementById('btnRayLook').addEventListener('click', showRayLook);
   wireBenchSettings();
   expMenuShown();
@@ -89458,7 +89558,7 @@ function wireTours() {
     });
   }
 
-  document.querySelectorAll('[data-demo]:not([role=menuitem])').forEach(btn => btn.addEventListener('click', () => openDemo(btn.dataset.demo, true)));
+  document.querySelectorAll('[data-demo]:not([role=menuitem])').forEach(btn => btn.addEventListener('click', () => openDemo(btn.dataset.demo)));
 
   document.getElementById('btnUndo').addEventListener('click', undo);
 
@@ -89982,14 +90082,13 @@ let held = null;
 const benchIsOpening = () => !!held;
 /* the link of the bench put aside, or the one given */
 const heldLink = link => (held ? held.cloud : link);
-/* arriving: the page comes up on it, so there is nothing yet to undo */
-function benchOpening(label, arriving) {
+function benchOpening(label) {
   if (held || !project) return;
   if (saveTimer) autosaveNow();
   if (project.elements.length) keepSnapshot('Before opening ' + (label || 'a bench'));
-  held = { project, cloud, name: nameInput.value, place: placeNow(), future: future.slice(), text: cloud && cloud.dirty ? JSON.stringify(benchToSave()) : null };
-  held.step = !arriving && project.elements.length > 0;
-  if (held.step) checkpoint(true);
+  held = { project, cloud, name: nameInput.value, place: placeNow(), history, future, text: cloud && cloud.dirty ? JSON.stringify(benchToSave()) : null };
+  // (Undo has nothing to go back to meanwhile, nor past the bench that comes)
+  setHistory([]); setFuture([]); updateUndoButtons();
   placeNew(cloud);
   setCloud(null);                                          // (in memory only: the link kept for a reload stays as it was)
   loadProject({ format: PAGE_FORMAT, version: 1, name: label || 'Opening\u2026', elements: [] });
@@ -90006,7 +90105,7 @@ function benchOpened() {
   // nothing came in its place (the open failed, or went to another app): the bench that was here, as it was
   if (project === was.blank) {
     setProject(was.project); setCloud(was.cloud); placeBack(was.place, null);
-    if (was.step) { history.pop(); setFuture(was.future); updateUndoButtons(); }
+    setHistory(was.history); setFuture(was.future); updateUndoButtons();
     nameInput.value = was.name;
     renderBenchTabs(); renderPanel(); traceScene(); requestRender();
   }
@@ -90216,7 +90315,7 @@ function exerciseTick() {
   if (!EX) return;
   exLocks();
   if (EX.seen === lastTrace) return;
-  // another bench opened (or Undo past the start): the exercise is over
+  // another bench opened: the exercise is over
   if (![...EX.snap.keys()].some(id => project.elements.some(e => e.id === id))) { exerciseLeave(true); return; }
   if (exEnforce()) return;
   EX.seen = lastTrace;
@@ -90418,7 +90517,7 @@ const CMD_USES = {
   btnMeasure: 'distance length ruler angle how far', btnDisplay: 'hide show names labels text theme', btnNamesUp: 'labels text', btnNamesDown: 'labels text', btnNamesFixed: 'labels text',
   btnNames3d: 'hide show labels', btnFly3d: 'walk first person camera 3d', btnLightRays: 'light model ray tracing', btnLightEnv: 'light model beam envelope', btnLightField: 'light model waves wave optics diffraction interference fringes',
   btnPlayAll: 'animate animation move run', btnSweepsWin: 'animate animation move vary', btnScan: 'graph plot against', btnOptimise: 'best improve', btnTol: 'errors monte carlo', btnExportVideo: 'animate animation movie film',
-  btnFit: 'show all everything zoom', btnZoomSel: 'find centre', btnView3d: 'perspective', btnShowPanel: 'side panel properties list of parts readout hide show close', btnNotes: 'text description', btnSnaps: 'recover restore backup',
+  btnFit: 'show all everything zoom', btnZoomSel: 'find centre', btnView3d: 'perspective', btnShowPanel: 'side panel properties list of parts readout hide show close', btnNotes: 'text description', btnSnaps: 'earlier versions history recover restore backup', btnCloudHist: 'history of this bench earlier versions compare restore',
   btnLightFade: 'faint brightness', btnHelp: 'keys hotkeys', btnExportPicture: 'image screenshot', dup: 'copy again another', del: 'remove', rot: 'turn spin', undo: 'back', viewAddPart: 'insert new', group: 'join together', ungroup: 'separate',
 };
 /* why an item greyed is, and what would let it be used */
@@ -90577,7 +90676,7 @@ function noteRecent(item) {
   }
 }
 function openRecent(r) {
-  if (r.kind === 'example') return openDemo(r.id, true);
+  if (r.kind === 'example') return openDemo(r.id);
   if (r.kind === 'cloud') return openCloudBench(r.id).catch(err => toast('Could not open ' + r.label + ': ' + err.message, true));
   opening(r.label, () => {
     try { openProjectData(JSON.parse(r.json), r.label); noteRecent(r); }
@@ -92596,7 +92695,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // one frame at a size of its own: { width, height, view: { cx, cy, scale }, labels }: a PNG data URL (a Promise)
     renderPNG(o) { return renderFrame(o); },
     // (another bench in place of a cloud bench's: no longer that bench's, as File › Open, so it is never saved over it)
-    load(data) { if (cloud && !cloudOpening) cloudLink(null); loadProject(data); forgetTabsLeft(); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
+    load(data) { if (cloud && !cloudOpening) cloudLink(null); loadProject(data); forgetTabsLeft(); panelsAsked(); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
     // sweeps: play one (resolving once any rendering of its field is done), pause them all, and
     // how many of the rendered steps, at the rates the sweeps have now, find their field ready
     sweepPlay(name, path) { play(this.byName(name), path); return new Promise(r => { const w = () => sweepJob ? setTimeout(w, 20) : r(playing.size); w(); }); },
@@ -92924,7 +93023,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     undo() { undo(); traceScene(); }, redo() { redo(); traceScene(); },
     // (tests) the undo steps kept: how many, and the text they hold in all
     checkpoint() { checkpoint(); },
-    adopt(d) { adoptBench(d); },         // (a bench taken up as one Undo step, as a script's is)
+    adopt(d, whole) { adoptBench(d, whole); },         // (a bench taken up as one Undo step, as a script's is)
     historyInfo() { return { steps: history.length, chars: history.reduce((n, x) => n + x.length, 0) }; },
     // (tests) the bench's Light settings as they stand
     light() { return Object.assign({}, lightOf()); },
@@ -93239,7 +93338,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     if (!sh && !ss && !dm) return;
     if (!EMBED) window.history.replaceState(null, '', location.pathname + PAGE_QUERY);
     hideWelcome();
-    if (sh) openShareHash(sh[1]); else if (ss) openShortLink(ss[1]); else openDemo(dm[1], true);
+    if (sh) openShareHash(sh[1]); else if (ss) openShortLink(ss[1]); else openDemo(dm[1]);
   });
 })();
 

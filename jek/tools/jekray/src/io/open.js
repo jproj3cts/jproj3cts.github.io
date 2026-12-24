@@ -6,20 +6,20 @@ import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { GLASS, glassKey } from '../core/glass.js';
 import { RF_MAT } from '../core/rf.js';
 import { TYPE_LABEL } from '../parts/registry.js';
-import { allFibres, allParts, history, project, selectOne, setProject, typeLabel } from '../state/project.js';
+import { allFibres, allParts, project, selectOne, setFuture, setHistory, setProject, typeLabel } from '../state/project.js';
 import { loadProject } from '../state/elements.js';
 import { tippable } from '../engines/trace.js';
 import { stepInvalidate } from '../engines/sweep-store.js';
-import { W, answerFirst, setSelFibreId } from '../ui/render.js';
+import { W, answerFirst, openedFit, setSelFibreId } from '../ui/render.js';
 import { benchToSave, playing, stopAll } from '../ui/sweeps.js';
 import { FC, FC_ORDER, fcNames, fcPortsOf, pkey, portsOf } from '../engines/fibre.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { V3D } from '../ui/view3d.js';
 import { updateSweepButtons } from '../ui/optimise.js';
-import { changed, fitView, markUnsaved, toast, unsaved, updateUndoButtons } from '../ui/actions.js';
-import { checkpoint, renderBenchTabs } from '../ui/tabs.js';
-import { forgetTabsLeft } from '../ui/panel.js';
+import { changed, markUnsaved, toast, unsaved, updateUndoButtons } from '../ui/actions.js';
+import { checkpointWith, renderBenchTabs, snapshot } from '../ui/tabs.js';
+import { forgetTabsLeft, panelsAsked } from '../ui/panel.js';
 import { applyUi } from './share.js';
 import { saver } from './cloud.js';
 import { placeNew } from '../../../shared/core/bench-place.js';
@@ -27,6 +27,7 @@ import { keepSnapshot } from './autosave.js';
 import { opticOffers, opticShow, placeDesignFile } from './designs.js';
 import { modsOffer } from './mods.js';
 import { noteRecent } from './recent.js';
+import { workLeft } from './nudges.js';
 
 /* ---------- Opening a project someone (or something) else wrote ----------
    A file from outside the tool, an AI assistant's above all, is read as leniently as it
@@ -203,8 +204,9 @@ export function parseProjectText(text) {
     throw new Error('The JSON is not valid: ' + err.message);
   }
 }
-/* open a project from its data: undoable, then the report if anything was changed */
-export function openProjectData(data, label) {
+/* open a project from its data, then the report if anything was changed. Undo stops at it: the bench that was here is among
+   the versions kept in this browser. step: a merge of this bench, which one Undo takes back */
+export function openProjectData(data, label, step) {
   // a design (.optic, .rfd) opened on a bench is put on it, linked (or sent to its own app's bench); a designer opens
   // its own kind alone; JEKray's bench is not JEKrf's, but JEKrf carries on with a JEKray bench (saved as a .jekrf)
   if (data && typeof data === 'object' && !Array.isArray(data)) {
@@ -217,16 +219,17 @@ export function openProjectData(data, label) {
   const notes = [];
   data = JSON.parse(JSON.stringify(data));
   prepImport(data, notes);
-  const raw = JSON.parse(JSON.stringify(data)), prev = project, hist = history.length;
+  const raw = JSON.parse(JSON.stringify(data)), prev = project;
   const dropped = unsaved && prev && prev.elements.length > 0;     // a bench with changes not saved, replaced: said so, and how to get it back
   // (both before the sweeps stop: a setting a sweep is moving is kept as it was before it)
   keepSnapshot('Before opening ' + label);
-  if (prev && prev.elements.length) checkpoint(true);
+  const back = step && prev && prev.elements.length ? snapshot(true) : null;
   stopAll();
   // (something else on the bench: no longer the cloud's, once it has loaded)
   const text = cloud && !cloudOpening ? JSON.stringify(benchToSave()) : '';
-  try { loadProject(data); } catch (err) { setProject(prev); history.length = hist; updateUndoButtons(); throw err; }
-  forgetTabsLeft();
+  try { loadProject(data); } catch (err) { setProject(prev); throw err; }
+  if (back) checkpointWith(back); else { setHistory([]); setFuture([]); }
+  forgetTabsLeft(); panelsAsked();
   if (cloudOpening) placeNew(cloud); else saver.leave(text, prev && prev.name);
   checkImport(raw, project, notes);
   lastImport = notes;
@@ -236,13 +239,14 @@ export function openProjectData(data, label) {
   renderBenchTabs();
   changed(true);
   // a phone (the window narrow, not just the bench between two panels): a view kept from a desk does not fit
-  if (!raw.view || Math.min(W, typeof innerWidth === 'number' ? innerWidth : W) < 600 && (typeof innerWidth !== 'number' || innerWidth < 760)) fitView();
-  toast('Opened ' + label + (notes.length ? ', with ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') : '') + (dropped ? '. The bench you had, not saved, is kept in File \u203a Earlier versions' : ''));
+  if (!raw.view || Math.min(W, typeof innerWidth === 'number' ? innerWidth : W) < 600 && (typeof innerWidth !== 'number' || innerWidth < 760)) openedFit();
+  toast('Opened ' + label + (notes.length ? ', with ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') : '') + (dropped ? '. The bench you had, not saved, is kept in File \u203a Versions kept in this browser' : ''));
   if (notes.length && !TEST_MODE) showImportReport(notes);
   if (project.mods.length) setTimeout(modsOffer, notes.length ? 600 : 0);   // its mods: offered, never run unasked
   // a link (or an example) may say which panels to show and how
   if (raw.ui) applyUi(raw.ui);
   markUnsaved(false);
+  if (dropped) workLeft(prev.elements.length);
   if (DESIGNER) opticShow(); else setTimeout(opticOffers, 0);
   return notes;
 }

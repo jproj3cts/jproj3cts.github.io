@@ -88,6 +88,7 @@ function besidePanel(el) {
   if (!document.getElementById('sweepsDock').hidden) { aboveDock([el]); if (dockView) dockView.now = viewAt(v); }
   // (put back as the panel closes, as for several)
   if (v.cx !== was.cx || v.cy !== was.cy) besideView = { v, was, now: viewAt(v) };
+  if (openFit && openFit.v === v && sameView(openFit.now, was)) openFit.now = viewAt(v);
 }
 /* the Sweeps dock about to open under the bench, or to grow (ui/sweeps-window.js): once the bench has given up the room,
    those of these parts that were in sight and are now under the dock are brought back by the least that shows them,
@@ -95,7 +96,7 @@ function besidePanel(el) {
    'closing': the dock giving the room back, the bench moved or made smaller for it is as it was, if it was left so */
 let aboveIds = null, dockView = null;                            // { v, was, now }: the view before it was made smaller, and since
 export function showAboveDock(ids) { aboveIds = ids; }
-const viewAt = v => ({ cx: v.cx, cy: v.cy, scale: v.scale });
+const viewAt = v => ({ cx: v.cx, cy: v.cy, scale: v.scale }), sameView = (a, b) => a.cx === b.cx && a.cy === b.cy && a.scale === b.scale;
 function aboveDock(els, dock) {
   if (!els.length || playing.size || sweepJob) return;
   const v = V(), rail = document.getElementById('rail'), top = (rail && !rail.hidden ? rail.offsetHeight : 0) + 8, foot = H - 44;      // under the rail, over the tabs
@@ -124,6 +125,10 @@ function aboveDock(els, dock) {
 /* a part being dragged in from its list (ui/rail.js), drawn where it would land; not on the bench till it is let go */
 let ghosts = [];
 export function showGhosts(els) { if (!els.length && !ghosts.length) return; ghosts = els; V3D.carry3(els); requestRender(); }
+/* a bench fitted as it was opened, above the Sweeps dock: fitted again to all of the bench once the dock shuts (or folds), as
+   long as nobody has moved the view (now: as it was fitted, and as a panel's coming or going has moved it since) */
+let openFit = null;
+export function openedFit() { fitView(); openFit = document.getElementById('sweepsDock').hidden ? null : { v: V(), now: viewAt(V()) }; }
 let benchMid = 0, benchMidY = 0, benchMidView = null;   // where the bench's middle was on the page, and the view it showed, for resize
 export function resize() {
   const r = stage.getBoundingClientRect();
@@ -137,6 +142,7 @@ export function resize() {
   const smaller = dockView && dockView.v === v && ['cx', 'cy', 'scale'].every(k => dockView.now[k] === v[k]) ? dockView : dockView = null;
   const under = Array.isArray(aboveIds) && !V3D.active() && r.height < H && v === benchMidView ? aboveIds.map(getEl).filter(e => e && onTab(e) && sx(e.x) >= 0 && sx(e.x) <= W && sy(e.y) >= 0 && sy(e.y) <= H) : [];
   const closing = aboveIds === 'closing';
+  if (openFit && !(openFit.v === v && sameView(openFit.now, v))) openFit = null;
   aboveIds = null;
   const beside = besideId && !V3D.active() ? besideId.map(getEl).filter(e => e && onTab(e)) : [], several = beside.length > 1 && r.width < W && v === benchMidView && beside.length === selection().length ? beside.filter(e => sx(e.x) >= 0 && sx(e.x) <= W) : [];
   const wider = besideView && besideView.v === v && r.width > W && ['cx', 'cy', 'scale'].every(k => besideView.now[k] === v[k]) ? besideView : null;
@@ -159,6 +165,7 @@ export function resize() {
   else if (several.length) besideSeveral(several);
   aboveDock(under, true);
   if (dockView) dockView.now = viewAt(v);
+  if (openFit) { if (closing) fitView(); if (document.getElementById('sweepsDock').hidden) openFit = null; else openFit.now = viewAt(v); }
   // a window narrowed until none of the bench's parts is left in it (a wide window made a phone's width): the bench is
   // fitted to what there is now, and on a phone the part chosen is brought out from under its sheet
   if (was > 0 && W > 0 && W < was && v) {

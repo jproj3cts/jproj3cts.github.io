@@ -4,7 +4,7 @@
 
   /* the Bench panel's ×: the tab does its work on a wide screen (a phone's sheet keeps it) */
   .rt-pin.rt-benchclose { display: none; }
-  body.rt-embed .rt-sidetab { display: none; }
+  body.rt-embed .rt-sidetab, body.rt-embed .rt-panelsback { display: none; }
 
   .rt-v3dswitch .rt-exp { margin-left: 0.3rem; padding: 0 0.25rem; font-size: 0.55rem; }
   /* the light, beside it: the three, or on a narrow bench the one in use, which opens them (ui/light-switch.js) */
@@ -125,8 +125,23 @@
   .rt-opt-term { border: 1px solid var(--jek-line); border-radius: 2px; padding: 0.6rem 0.7rem; margin-top: 0.5rem; }
   .rt-opt-del { text-align: right; margin-top: 0.4rem; }
 
+  /* Show panels, at the bench's right edge while View › Panels has them put away: the side tab's look, half way up or, on a
+     short bench, just above the minimap */
+  .rt-panelsback { position: absolute; right: 0; top: max(var(--rt-top, 0px) + 0.4rem, min(50% - 1rem, 100% - 2.9rem - 120px - 2.6rem)); z-index: 7; display: flex; align-items: center; gap: 0.4rem; height: 2rem; margin: 0; padding: 0 0.6rem 0 0.5rem;
+    font: 600 0.75rem var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-right: 0; border-radius: 6px 0 0 6px; box-shadow: -2px 0 6px rgba(0,0,0,0.12); cursor: pointer; }
+  .rt-stage.v3d .rt-panelsback { top: max(var(--rt-top, 0px) + 7.8rem, 50% - 1rem); }      /* below the 3D view's cube; there is no minimap there */
+  .rt-panelsback[hidden] { display: none; }
+  .rt-panelsback:hover, .rt-panelsback:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  .rt-panelsback .chev { width: 8px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .rt-stage canvas.rt-minimap { position: absolute; right: 0.6rem; bottom: 2.9rem; width: 180px; height: 120px; border: 1px solid var(--rt-over-line);
-    border-radius: 2px; background: var(--rt-over); cursor: pointer; touch-action: none; display: block; z-index: 3; }
+    border-radius: 2px; background: var(--rt-over); cursor: pointer; touch-action: none; display: block; z-index: 3; transition: opacity 0.2s ease, visibility 0s; }
+  /* out of the way of what is under it (ui/actions.js mapGivesWay), and the button that brings it out meanwhile */
+  .rt-stage canvas.rt-minimap.rt-away { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.2s ease, visibility 0s 0.2s; }
+  .rt-mapback { position: absolute; right: 0.6rem; bottom: 2.9rem; z-index: 3; height: 1.6rem; margin: 0; padding: 0 0.55rem; font: 600 0.72rem var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-radius: 2px; cursor: pointer; }
+  .rt-mapback[hidden], .rt-stage.v3d .rt-mapback { display: none; }
+  .rt-mapback:hover, .rt-mapback:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  body.rt-embed .rt-mapback { bottom: 6.1rem; }
+  @media (prefers-reduced-motion: reduce) { .rt-stage canvas.rt-minimap, .rt-stage canvas.rt-minimap.rt-away { transition: none; } }
   /* (over the tabs and the light and view switches along the foot, the scale and the pointer's x and y) */
   .rt-stage:has(.rt-lightswitch.up) .rt-measurebar { bottom: 5.7rem; }
   .rt-measurebar { position: absolute; left: 50%; bottom: 3.5rem; transform: translateX(-50%); display: flex; z-index: 4;
@@ -350,7 +365,9 @@
   .rt-zb[data-short]::before { content: attr(data-short); font-size: 0.75rem; }
   .rt-views > .rt-link.rt-view { padding: 0.35rem 0.32rem; white-space: nowrap; font-size: 0.8125rem; font-weight: 600; color: var(--jek-ink-soft); text-decoration: none !important; border-bottom: 2px solid transparent; }
   .rt-views > .rt-link.rt-view.on { color: var(--jek-ink); border-bottom-color: var(--jek-cyan); }
-  .rt-tab.empty { opacity: 0.45; }
+  /* nothing to show in it here: a quieter grey, still read easily (4.5:1 or more), as it can be opened and says why */
+  .rt-tab.empty { color: #757069; }
+  :root[data-rt-theme="dark"] .rt-tab.empty { color: #8d8880; }
   .rt-muted { opacity: 0.45; }
   .rt-tab:focus-visible { outline: none; box-shadow: var(--jek-focus); }
   .rt-lab { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.5rem; }
@@ -871,7 +888,7 @@
   body.rt-embed .rt-rail, body.rt-embed .rt-flyout, body.rt-embed .rt-picker { display: none !important; }
 
 /* a phone: the minimap would cover a third of the bench */
-@media (max-width: 640px) { .rt-minimap { display: none !important; } }
+@media (max-width: 640px) { .rt-minimap, .rt-mapback { display: none !important; } }
 
 /* the glass search: its list of matches stands tall */
 #glassDialog { width: min(36rem, 92vw); }
@@ -1168,7 +1185,7 @@
 
   .rt-sheetbtn { display: inline-grid !important; font-size: 1rem; }
 
-  .rt-minimap { display: none !important; }
+  .rt-minimap, .rt-mapback { display: none !important; }
   .rt-picker { max-height: calc(100vh - 4rem); max-height: calc(100dvh - 4rem); overflow-y: auto; }
   .rt-app .rt-welcome { left: 0.5rem; right: 0.5rem; bottom: 2.2rem; max-width: none; max-height: calc(100% - 1.2rem); overflow-y: auto; }
   /* a sign-up note stands clear of the bench's settings handle at the bottom */
@@ -1199,7 +1216,7 @@
 .rt-landacct p { font-size: 0.85rem; }
 /* Recording mode (ui/boot.js kioskSet): the bench alone */
 .rt-kiosk .rt-activity, .rt-kiosk .rt-v3dopen, .rt-kiosk #emptyHint, .rt-kiosk #welcome, .rt-kiosk .rt-nudge, .rt-kiosk .rt-coach, .rt-kiosk .rt-toast,
-.rt-kiosk .rt-panel, .rt-kiosk #minimap, .rt-kiosk .rt-coords, .rt-kiosk .rt-sidetab, .rt-kiosk .rt-drawhint, .rt-kiosk .rt-picker { display: none !important; }
+.rt-kiosk .rt-panel, .rt-kiosk #minimap, .rt-kiosk .rt-mapback, .rt-kiosk .rt-coords, .rt-kiosk .rt-sidetab, .rt-kiosk .rt-panelsback, .rt-kiosk .rt-drawhint, .rt-kiosk .rt-picker { display: none !important; }
 .rt-kiosk .rt-grid { grid-template-columns: 1fr !important; }
 .rt-kiosk-all .rt-rail, .rt-kiosk-all .rt-flyout, .rt-kiosk-all .rt-benchtabs, .rt-kiosk-all .rt-v3dswitch { display: none !important; }
 /* an exercise's bar (ui/challenge.js): at the bench's top, the goal, the reading against it, hints, and once solved what next */

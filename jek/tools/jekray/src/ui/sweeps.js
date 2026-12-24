@@ -2,7 +2,7 @@ import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, project, selectedId } from '../state/project.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
-import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
+import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceAdoptable, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
 import { lightMs } from '../engines/screen-stats.js';
 import {
   STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepKeep, stepKeyOf, stepMaps, stepDelete,
@@ -29,7 +29,7 @@ import { popScreenState } from '../engines/pd-cavity.js';
 import { changed, toast } from './actions.js';
 import { checkpoint, checkpointWith, snapshot } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
-import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwProject, fwRequest, fwUnpackRun, newAppWorker } from '../page/workers.js';
+import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwProject, fwRequest, fwUnpackRun, midDrag, newAppWorker } from '../page/workers.js';
 import { track } from '../../../shared/io/usage.js';
 import { clamp } from '../../../shared/core/limits.js';
 import {
@@ -188,15 +188,16 @@ export function traceAhead(t, step) {
    Workers only just started take a second or so to load before the first answers. Until it does the page traces the steps
    as they come (cold; tracedHere), each kept as the workers' are, so the sweep moves from the press of Play; not where a
    trace is itself a wait: one here took longer than max (ms), or the bench's last, often its first and so its slowest,
-   four times that. min: how slow a trace is shared at all (both changed by the tests alone). */
+   four times that. behind: the bench edited as the sweep plays: every step is shown meanwhile, its light a trace behind
+   (page/workers.js traceWaits), and with its own once that is in. min: how slow a trace is shared at all (both changed by the tests alone). */
 export const TRACES = { run: null, min: TRACE_SHARE_MS, max: 250, here: 0 };
 export const tracesStop = () => { TRACES.run = null; };
-function tracesAhead(list, n, valueAt, live) {
+function tracesAhead(list, n, valueAt, live, behind) {
   tracesStop();
   const pool = lightMs() > TRACES.min && traceStoreCan() && !closeupOnShow() && swPool();
   TRACES.here = 0;
   if (!pool) return Promise.resolve(false);
-  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), cold: !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
+  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), behind: !!behind, cold: !behind && !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
   // (those kept from an earlier play, read at the screens, are in already)
   const saved = list.map(([el, path]) => getPath(el, path)), figs = figIds();
   for (let i = 0; i < n; i++) { list.forEach(([el, path]) => setParam(el, path, valueAt(el, path, i))); if (figs.length ? traceReadAtHand() : traceAtHand()) run.in.add(i); }
@@ -222,7 +223,7 @@ function tracesAhead(list, n, valueAt, live) {
    when none is yet (the bench stays as it is). i as it is when nothing is traced ahead for the bench as it stands */
 export function tracedStep(i, n) {
   const R = TRACES.run;
-  if (!R || R.n !== n || R.held !== scatLayerHeld()) return i;
+  if (!R || R.behind || R.n !== n || R.held !== scatLayerHeld()) return i;
   if (R.cold) { R.at = i; return i; }
   for (let k = 0; k < n; k++) { const j = (((i - k) % n) + n) % n; if (R.in.has(j)) return j; }
   return null;
@@ -235,6 +236,8 @@ export function tracedHere() {
   if (lastTraceMs > TRACES.max) R.cold = false;
   return true;
 }
+/* the step just set is one the worker traces (page/workers.js traceWaits): steps said to be in are not this bench's */
+export function tracesLeft() { if (TRACES.run && !TRACES.run.behind) tracesStop(); }
 /* the steps of a cycle, coarse to fine: every 8th, then every 4th, 2nd, and the rest */
 function sweepCoarseToFine(n) {
   const order = [], seen = new Set();
@@ -510,9 +513,20 @@ export function sweepBenchEdited() {
       return;
     }
     if (on && playing.size && !sweepJob && !fieldRendered) { clearTimeout(sweepEditTimer); sweepEditTimer = setTimeout(() => { if (playing.size && !sweepJob && !fieldRendered && fieldWanted()) sweepStepsChanged('field'); }, 350); return; } }
-  if (!sweepJob && !(fieldRendered && fieldRendered.ref)) return;
+  if (!sweepJob && !(fieldRendered && fieldRendered.ref)) {
+    // (no field: the steps of a bench slow to trace are other steps now, traced ahead again once the hand is off it)
+    if (playing.size && !fieldWantedWas && lightMs() > TRACES.min) { clearTimeout(sweepEditTimer); sweepEditTimer = setTimeout(plainEdited, 350); }
+    return;
+  }
   clearTimeout(sweepEditTimer);
   sweepEditTimer = setTimeout(sweepEditCheck, 350);
+}
+function plainEdited() {
+  if (!playing.size || sweepJob || fieldRendered || midDrag() || fieldWanted() || traceAtHand()) return;
+  const list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
+  stepInvalidate('bench');
+  const n = plainRun(list);
+  if (n) tracesAhead(list, n, (e, p, i) => stepValue(e.sweeps[p], i, n, 1 / e.sweeps[p].freq), () => list.every(([e, p]) => getEl(e.id) && e.sweeps && e.sweeps[p] && playing.has(sweepKey(e, p))), true);
 }
 function sweepEditCheck() {
   const job = sweepJob, ref = job ? job.ref : fieldRendered && fieldRendered.ref;
@@ -727,6 +741,8 @@ export function renderedPeriod() {
 /* the step on show is drawn in full: the bench's field and every open screen's are there */
 export function sampleShown() {
   if (fieldHeld()) return true;                  // (the field still rendering: the step is shown without it)
+  if (midDrag()) return true;                    // (a part in the hand: the frames are of the bench before it, and none is waited for)
+  if (lightMs() > TRACES.min && traceAdoptable() && lastTraceKey !== traceKeyNow()) return false;      // (its light still on the way)
   const srcs = popSources();
   // in 3D the bench's field is the 3D view's (the 2D one is not drawn there, so would never be in step: each step
   // would wait out its 4 s)

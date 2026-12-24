@@ -924,8 +924,8 @@ export const traceAtHand = () => { const k = traceKeyBase(); return !!(traceOffe
 export const traceReadAtHand = () => { const got = traceStore.get(traceKeyBase()); return !!(got && got.T.figs); };
 export const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 export const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatCache.get(e.id); return c && c.key && c.S && !c.S.error ? [e.id, c.key, c.S] : null; }).filter(Boolean);
-export function adoptTraceFrom(rest, T, ms, list) {
-  if (!T || typeof rest !== 'string' || T.made && T.made.some || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + rest !== traceKeyBase() || !traceHasPics(T)) return false;
+export function adoptTraceFrom(rest, T, ms, list, held) {
+  if (!T || typeof rest !== 'string' || T.made && T.made.some || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + (held ? 'H|' : '') + rest !== traceKeyBase() || !traceHasPics(T)) return false;
   for (const [id, R] of Object.entries((T.scat && T.scat.parts) || {})) {
     const have = R && R.key ? scatFind(id, R.key, true) : null;
     if (R && R.state === 'ok' ? !have : !!have) return false;
@@ -946,12 +946,12 @@ export function adoptTraceFrom(rest, T, ms, list) {
    page would have made there (adoptTraceFrom); one that cannot be told so (a laser's gain settling, a mod's part) is drawn
    under no bench's name, and its readings are not to be trusted */
 export const benchPose = () => project.elements.map(e => [e, Object.assign({}, e)]);
-export function traceBehind(rest, T, ms, list, was, read) {
+export function traceBehind(rest, T, ms, list, was, read, held) {
   if (!T) return false;
   const now = new Map(benchPose()), put = q => { for (const [e, s] of q) { for (const k of Object.keys(e)) if (!(k in s)) delete e[k]; for (const k of Object.keys(s)) if (e[k] !== s[k]) e[k] = s[k]; } };
   put(was);
   try {
-    let sound = adoptTraceFrom(rest, T, ms, list);
+    let sound = adoptTraceFrom(rest, T, ms, list, held);
     if (!sound) {
       statsCache.clear(); diffCache.clear(); binCache.clear();
       lastTrace = surfsBack(T); lastTraceKey = null; setVSRC(sourcesFrom(list)); scatPics(lastTrace);

@@ -68,6 +68,9 @@ export function workerMain() {
   const job = async e => {
     const { id, kind, proj, args } = e.data;
     lastProj = null;
+    // (a trace for a page whose particles' scattered light is held: held here too; kind 'steptrace' holds its own)
+    const heldWas = hooks.scatHeld;
+    if (kind === 'trace' && args && args.held) hooks.scatHeld = () => true;
     try {
       // the page's particles solved in a cavity: what the field runs take the cavity's light by (engines/scatter-cavity.js)
       if (proj) wLoad = JSON.parse(proj).cavLoad || null;
@@ -237,7 +240,7 @@ export function workerMain() {
     } catch (err) {
       setPopCoarse(0);
       self.postMessage({ id, ok: false, err: String((err && err.stack) || err) });
-    }
+    } finally { hooks.scatHeld = heldWas; }
   };
   /* A particle's scattering (the Scattering tab's own worker, and a sweep's steps solved ahead): its progress as it goes,
      then the answer; or its trap, asked for apart. args.sets: a sweep's values for the step, set as the page sets them.

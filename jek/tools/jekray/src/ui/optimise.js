@@ -6,6 +6,7 @@ import { elementSurfaces } from '../core/stl.js';
 import { studyNow, studyStep } from '../core/study.js';
 import { project } from '../state/project.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
+import { traceWaits } from '../page/workers.js';
 import { holdTrace, paraxial, setLastTraceKey, traceCount, traceKeyRestNow, traceScene } from '../engines/trace.js';
 import { partNm } from '../engines/part-light.js';
 import { setFibreNetMemo } from '../engines/fibre.js';
@@ -16,7 +17,7 @@ import { getPath, holdSettings, setParam } from '../state/params.js';
 import {
   allSweeps, animLast, clockT, fieldFramesOf, fieldRendered, pauseAll, playStep, playing, renderedPeriod,
   sampleShown, setAnimFrame, setAnimLast, setClockT, setPlayStep, setStepSince, stepSince, stepValue, sweepHoldTick,
-  sweepJob, sweepLimit, sweepMoved, sweepRested, tracedHere, tracedStep, tracesStop
+  sweepJob, sweepLimit, sweepMoved, sweepRested, tracedHere, tracedStep, tracesLeft, tracesStop
 } from './sweeps.js';
 import { detectorReading, facePending, fibreCoupling, notRead, twoPaths } from '../engines/fibre-face.js';
 import { scatterStudied } from '../engines/scatter.js';
@@ -915,7 +916,12 @@ export function tick(t) {
   // that frame and its drawing stands for both)
   setAnimFrame(requestAnimationFrame(tick));
   // (a step said to be in and traced here all the same is not this bench's: no more is made of the steps ahead)
-  if (moved) { const c = traceCount; traceScene(); if (traceCount !== c && !tracedHere()) tracesStop(); syncPanel(); renderNow(); }
+  // (nor is a slow bench's traced here, where the worker can: its parts are drawn where the step has them, its light a trace later)
+  if (moved) {
+    if (traceWaits()) tracesLeft();
+    else { const c = traceCount; traceScene(); if (traceCount !== c && !tracedHere()) tracesStop(); }
+    syncPanel(); renderNow();
+  }
   sweepsSync();
 }
 export function updateSweepButtons() {

@@ -902,7 +902,7 @@ function segPower(sg) {
     try { p = (F.g ? F.gpre.S : sg.eng === '2d' ? popStats2(F) : popStats(F)).power * segW(sg); } catch (err) { /* no samples left to add up */ }
     segPowers.set(sg, p = p >= 0 ? p : popWJ(sg.b));
   }
-  return p * (sg.boost || 1);
+  return p;
 }
 export function popGroupCut(item, t) {
   const cuts = new Map(), C = groupCut(item, t, cuts), max = I => I.reduce((a, v) => (v > a ? v : a), 0);

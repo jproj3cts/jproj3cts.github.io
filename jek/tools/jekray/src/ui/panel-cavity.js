@@ -21,7 +21,7 @@ import { popRunGen } from '../engines/beam-tree.js';
 import { changed, partsListMenu } from './actions.js';
 import { checkpoint, selectEl } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
-import { cavByTrace, fieldWorker, fwRequest } from '../page/workers.js';
+import { cavByTrace, fieldWorker, fwDrop, fwRequest } from '../page/workers.js';
 import { deg } from '../core/maths.js';
 
 /* A card with nothing solved yet starts a field run of the bench in the background, in
@@ -29,6 +29,9 @@ import { deg } from '../core/maths.js';
 export let cavJob = null;
 export function cavityLater() {
   if (TEST_MODE || (cavJob && cavJob.trace === lastTrace)) return;
+  // the bench has no cavity any more (another opened, the mirrors moved apart): the one being solved is stopped, not let hold
+  // the worker and the bar. (While a sweep plays it goes on: the next step may have the cavity again)
+  if (!findCavities().length) { if (cavJob && !hooks.playing()) { const on = !cavJob.done && cavJob.worker; cavJob = null; if (on) fwDrop('cavity'); } return; }
   // a trace whose cavities were solved before (a sweep's step played again): taken as they were, nothing asked
   // (a cavity the worker found nothing to solve in, no light in it, is kept as such: asked again at every step, it held the
   // worker at work for nothing all the time a sweep played)
@@ -186,9 +189,11 @@ function cavityCard(c) {
         modesBox.append(h('div', { class: 'rt-mode' }, th, h('div', null,
           h('div', null, md.loss >= 0 ? 'Loses ' + (100 * md.loss).toPrecision(4) + '% a round trip' : 'Gains ' + (-100 * md.loss).toPrecision(4) + '% a round trip, so it lases'),
           h('div', null, md === ms[0] ? 'The strongest line' : (md.offset > 0 ? '+' : '\u2212') + fmtHz(Math.abs(md.offset)) + ' from it'),
-          h('div', { class: 'note' }, 'Takes ' + (100 * md.share).toPrecision(3) + '% of the light let in'))));
+          h('div', { class: 'note' }, 'Overlaps ' + (100 * md.share).toPrecision(3) + '% of the light let in'))));
         drawModeThumb(th, md.field);
       }
+      // (lossy modes are not square to one another: each share is its own overlap, not a part of one whole)
+      if (ms.reduce((a, md) => a + md.share, 0) > 1.0005) modesBox.append(h('p', { class: 'note' }, 'With losses at the edges the modes overlap one another, so these can add to more than 100%.'));
     }
     note.textContent = 'Found from the light\u2019s own path: the run of surfaces that repeats. Its mode is the Gaussian its round trip reproduces, in the bench plane and out of it; the field inside is the sum of every round trip, solved at once, so the screens outside see what a real cavity sends them (the reflected light cancelling on resonance, the transmitted light built up). The plot is the circulating power against the laser\u2019s frequency over one free spectral range: the tall peaks are its fundamental mode, the small ones the higher modes a mismatched or misaligned input also excites. Scroll on it to zoom in on a line. The modes are the cavity\u2019s own, found from its round trip as Fox and Li found them: each with its loss per round trip (mirrors, and whatever its edges cut away) and its frequency from the strongest line, for those the input excites.';
   };

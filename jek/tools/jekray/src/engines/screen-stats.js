@@ -200,10 +200,10 @@ function screenStatsRaw(el) {
   if (beam && isHigherMode(chiefSrc)) { const [mx, my] = modeM2(chiefSrc); if (mx !== my) beam.wy = beam.w * Math.sqrt(my / mx); }
   if (lightMode() !== 'rays') return gaussStats(el, beam);
   if (!hits.length) return beam ? { count: 0, power: 0, beam, empty: true } : null;
-  let W0 = 0, m = 0, lo = Infinity, hi = -Infinity;
+  let W0 = 0, m = 0, mv = 0, lo = Infinity, hi = -Infinity;
   let S0 = 0, S1 = 0, S2 = 0, S3 = 0;
   for (const t of hits) {
-    W0 += t.w; m += t.y * t.w;
+    W0 += t.w; m += t.y * t.w; mv += (t.z || 0) * t.w;
     if (t.y < lo) lo = t.y;
     if (t.y > hi) hi = t.y;
     const Is = t.sr * t.sr + t.si * t.si, Ip = t.pr * t.pr + t.pi * t.pi;
@@ -278,7 +278,7 @@ function screenStatsRaw(el) {
     perNm,
     // of the light the sources that reach this screen send out, not every source on the bench
     powerPct: pctOfSources(W0, new Set(hits.map(t => t.sid))), srcs: [...new Set(hits.map(t => t.sid))],
-    centroid: m,
+    centroid: m, centroidV: mv / W0,        // (centroidV: up the screen, mm from its centre)
     rms: Math.sqrt(v2 / W0),
     full: hi - lo,
     nm, oplMean,
@@ -296,7 +296,7 @@ function screenStatsRaw(el) {
    the plot of each ray's power */
 export function lampRays(el) {
   const sc = lastTrace.raySc || {};
-  return ((lastTrace.screens && lastTrace.screens[el.id]) || []).filter(t => !t.chief).map(t => ({ y: t.y, w: t.w * (sc[t.sid] || sc[t.id.split(':')[0]] || 0), sr: t.sr, si: t.si, pr: t.pr, pi: t.pi, nm: t.nm, sid: t.sid || t.id.split(':')[0], dly: t.dly, opl: t.opl }));
+  return ((lastTrace.screens && lastTrace.screens[el.id]) || []).filter(t => !t.chief).map(t => ({ y: t.y, z: t.z, w: t.w * (sc[t.sid] || sc[t.id.split(':')[0]] || 0), sr: t.sr, si: t.si, pr: t.pr, pi: t.pi, nm: t.nm, sid: t.sid || t.id.split(':')[0], dly: t.dly, opl: t.opl }));
 }
 /* those rays binned as the Rays model bins them, each source's apart (separate launches add as powers), in mW */
 const lampBins = el => (lo, width, n) => {
@@ -357,7 +357,7 @@ function gaussStats(el, beam) {
     // (of what the sources whose beams reach it send out, mW against mW)
     powerPct: (() => { const by = new Map(A.map(a => [a.src.id, sentMw(a)])); for (const t of LR) if (!by.has(t.sid)) by.set(t.sid, raysMw(t.sid)); const E = [...by.values()].reduce((x, y) => x + y, 0); return E > 0 ? 100 * g.power / E : 0; })(),
     srcs: [...new Set([...A.map(a => a.src.id), ...LR.map(t => t.sid)])],
-    centroid: g.centroid,
+    centroid: g.centroid, centroidV: g.centroidV,
     rms: g.rms,
     full: g.dark ? null : A.length ? 4 * g.rms : g.hi - g.lo,      // (see widthName)
     nm: nmMain, oplMean: pw > 0 ? pm / pw : null,

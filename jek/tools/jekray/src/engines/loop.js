@@ -289,11 +289,11 @@ function makeMap(Sys, others) {
   };
   const M = {
     x0: null, h: null, refused: '', get evals() { return evals; }, get over() { return over; },
-    exact(xv) { evals++; return refuse(exact(xv)); },
+    exact(xv) { evals++; return refuse(exact(xv)); }, at0: 0, of: 0, say() { hooks.jobSaid({ traces: evals, t: M.at0, of: M.of }); },
     at(idx, l = 0) {
       const k = idx.map(i => i * 2 ** (DEEP - l)).join(',');
       let v = cache.get(k);
-      if (!v) { if (evals >= LOOP_EVALS) { over = true; return null; } evals++; v = exact(idx.map((i, a) => M.x0[a] + i * M.h[a] / 2 ** l)); cache.set(k, v); }
+      if (!v) { if (evals >= LOOP_EVALS) { over = true; return null; } evals++; v = exact(idx.map((i, a) => M.x0[a] + i * M.h[a] / 2 ** l)); cache.set(k, v); M.say(); }
       return refuse(v);
     },
     // is a cell's middle off the mean of its corners?
@@ -889,8 +889,10 @@ function timeRun(Sys, R0, M, o) {
   const half = Math.floor(N / 2), uHalf = Sv.map(() => []);
   let x = o.x0.slice(), n = 0, tEnd = 0;
   const xd = A.map(() => 0), xKey = A.map(a => srcKey(Sys, a.el, a.idx));
+  M.of = N * dt;
   for (n = 0; n < N; n++) {
     const t = n * dt;
+    M.at0 = t; if (n % 1024 === 0) M.say();           // (for the bar: how many traces, and how far through its time)
     // the light, from where the drives stand (each photodiode seeing them through its cavity's storage)
     let bad = false;
     for (let j = 0; j < dets.length; j++) {

@@ -38,7 +38,7 @@ import { C_SI } from '../core/cells.js';
 import { hooks } from '../core/hooks.js';
 import { BOX_FLOOR_T } from '../core/boxes.js';
 import { BOX_INK } from './boxes.js';
-import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
+import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceOther, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
   H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour,
@@ -2960,7 +2960,7 @@ export const V3D = (() => {
        line and alike to a few per cent. Drawn each on the last they were tens of see-through tubes to fill for one
        that looks the same; the strongest of each family is drawn, as bright as the family's power together. */
     const fam = new Map(), lead = new Map();
-    const envOk = seg => lightMode() === 'gauss' && !seg.fan && !otherHalf(seg) && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
+    const envOk = seg => (lightMode() === 'gauss' || lightMode() === 'rays' && traceOther()) && !seg.fan && !otherHalf(seg) && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
     B.forEach((seg, i) => {
       if (!envOk(seg)) return;
       const src = getEl(seg.src);

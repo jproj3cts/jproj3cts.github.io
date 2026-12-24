@@ -1524,9 +1524,9 @@ function askLevels() {
 }
 /* the field worker's side: each state's detectors read from the field, with the bench set as the page had it */
 export function detLevels(states) {
-  return states.map(({ sets, ids }) => withOptics(() => {
+  return states.map(({ sets, ids }, i) => (hooks.jobSaid({ level: i + 1, of: states.length }), withOptics(() => {
     for (const [id, ch, del] of sets) { const e = getEl(id); if (!e) continue; Object.assign(e, ch); for (const k of del) delete e[k]; }
-  }, () => ids.map(id => { const el = getEl(id), J = el && popScreenPrep(el); return J ? levelOf(el, detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }))) : 0; })));
+  }, () => ids.map(id => { const el = getEl(id), J = el && popScreenPrep(el); return J ? levelOf(el, detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }))) : 0; }))));
 }
 /* how far off its cavities the light last read at a level was (cavitiesOff), kept with the level */
 const levelCavs = () => FL.at;
@@ -1716,7 +1716,8 @@ export function opticalJob({ drives, dets }) {
 /* each photodiode's light through time, mW, given the drives: Map(id -> signal), and notes */
 function opticalRun(drives, dets) {
   // (the bench traced at a level and read; given up, on the page, once it has had its time)
-  const level = (apply, read) => { if (DRV.until && performance.now() > DRV.until) throw DRV_LATE; return withOptics(apply, read); };
+  let levels = 0;
+  const level = (apply, read) => { hooks.jobSaid({ level: ++levels }); if (DRV.until && performance.now() > DRV.until) throw DRV_LATE; return withOptics(apply, read); };
   FL.want.clear(); readLate.clear();
   const analog = drives.filter(d => d.S), chops = drives.filter(d => !d.S);
   const atMean = skip => { for (const d of analog) if (d !== skip) applyDrive(d.el, d.S.dc, d.port); };

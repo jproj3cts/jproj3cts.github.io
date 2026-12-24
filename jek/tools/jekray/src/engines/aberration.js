@@ -28,7 +28,8 @@ const spreadOf = (R, of) => { let s = 0, m = 0, q = 0; R.forEach((p, i) => { con
 const LONG = 60;                                     // parts met past which a beam is not followed (light held in a cavity)
 
 /* how many times as wide in the bench plane beam i of the trace is at its end with its parts' aberration in, and the part
-   that adds most of it: { ratio, el }, or null where it cannot be told */
+   that adds most of it, and where along its last stretch it is narrowest so, at mm on from its end, w wide there:
+   { ratio, el, focus: { at, w } or null }, or null where it cannot be told */
 export function beamAberration(i) {
   const B = lastTrace.beams || [], chain = [];
   for (let j = i; j >= 0 && chain.length <= LONG; j = B[j].parent) chain.unshift(j);
@@ -76,7 +77,14 @@ export function beamAberration(i) {
     for (const [q, k] of [[qx, 0], [qy, 2]]) { const g = Math.atan((q[0] + L) / q[1]) - Math.atan(q[0] / q[1]); turn(rays, k, g); turn(free, k, g); }
     qx = run(qx, L); qy = run(qy, L);
   }
-  return { ratio: spreadOf(rays, p => p[0]) / spreadOf(free, p => p[0]), el };
+  // Where the rays drawn draw closest together, on along the beam from its end (back along it, negative): each goes in a
+  // straight line, from w p0 across at the slope of the beam's own sphere there and p1 of its divergence
+  const last = B[chain[chain.length - 1]], rho2 = qx[0] * qx[0] + qx[1] * qx[1], w = Math.sqrt(lam0 * m2 * rho2 / (Math.PI * qx[1])), unit = 1 / (2 * spreadOf(free, p => p[0]));
+  const x = p => w * p[0], u = p => w * qx[0] / rho2 * p[0] + lam0 * m2 / (Math.PI * w) * p[1], sx = spreadOf(rays, x), su = spreadOf(rays, u), sum = spreadOf(rays, p => x(p) + u(p));
+  const on = -(sum * sum - sx * sx - su * su) / (2 * su * su);
+  // (only on the stretch it is on: before that stand the parts it came through)
+  const at = on * last.n >= -(last.len3 || last.len) ? on * last.n : null;
+  return { ratio: spreadOf(rays, p => p[0]) / spreadOf(free, p => p[0]), el, focus: at === null ? null : { at, w: 2 * unit * spreadOf(rays, p => x(p) + on * u(p)) } };
 }
 
 /* the same for the beam a screen's own figures are of, the first to arrive: kept for the trace */
@@ -86,3 +94,6 @@ export function aberrationAt(el) {
   if (!abKept.has(el.id)) { const i = (lastTrace.beams || []).findIndex(b => b.endEl === el.id && !b.fan); abKept.set(el.id, i < 0 ? null : beamAberration(i)); }
   return abKept.get(el.id);
 }
+/* the part whose aberration a Gaussian beam's figures at a screen leave out, how many times as wide the beam is with it, and
+   where it is narrowest, where that changes them by a tenth or more */
+export function lostAberration(el) { const a = aberrationAt(el), p = a && getEl(a.el); return p && Math.abs(a.ratio - 1) > 0.1 ? { name: p.name, ratio: a.ratio, focus: a.focus } : null; }

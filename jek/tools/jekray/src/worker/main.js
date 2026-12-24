@@ -12,7 +12,7 @@ import { runLeftOut, runSaid, fieldSlim, legAlong, popCoarseHit, popGridMax, pop
 import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
-import { popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
+import { litFaces, popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
 import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep, trapKeep, trapKept, trapKeyOf } from '../engines/scatter.js';
 import { detectorField, faceFieldJob } from '../engines/pd-cavity.js';
 import { detLevels, opticalJob } from '../engines/elec.js';
@@ -76,6 +76,8 @@ export function workerMain() {
     const runs = kind === 'bench' ? 1 : kind === 'step' ? 1 + ((args && args.ids) || []).length : 0;
     if (TOLD.has(kind)) runTold.said = at => { const t = performance.now(); if (t - toldAt < 200) return; toldAt = t; self.postMessage({ id, prog: Object.assign({ share: runs && nRun >= 0 ? Math.min(1, (nRun + runShare(at)) / runs) : null }, at) }); };
     runTold.done = () => { if (nRun >= 0) nRun++; };
+    // (a loop's traces and how far through its time it is; the levels of its drives)
+    hooks.jobSaid = at => { const t = performance.now(); if (t - toldAt < 200) return; toldAt = t; self.postMessage({ id, prog: { job: at } }); };
     // (a trace for a page whose particles' scattered light is held: held here too; kind 'steptrace' holds its own)
     const heldWas = hooks.scatHeld;
     if (kind === 'trace' && args && args.held) hooks.scatHeld = () => true;
@@ -198,7 +200,7 @@ export function workerMain() {
         // the tab, and the 3D view's board as the light meets it (ui/sweeps.js sweepRef)
         for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }
         traceScene();
-        out = { light: popKeyOf(lastTrace.beams, popSourcesJoined()), box: args.box ? args.box.tab + '|' + volLightBox(args.box.bb, lastTrace.beams, popSources()).map(Math.round).join() : '' };
+        out = { light: popKeyOf(lastTrace.beams, popSourcesJoined()), box: args.box ? args.box.tab + '|' + volLightBox(args.box.bb, lastTrace.beams, popSources()).map(Math.round).join() : '', faces: litFaces(args.ids || []) };
       } else if (kind === 'antenna') {
         // an RF lens as an antenna: its far field, its tolerance or its scan, the bench traced again as they need
         const el = getEl(args.id);
@@ -259,7 +261,7 @@ export function workerMain() {
     } catch (err) {
       setPopCoarse(0);
       self.postMessage({ id, ok: false, err: String((err && err.stack) || err) });
-    } finally { hooks.scatHeld = heldWas; runTold.said = runTold.done = () => {}; }
+    } finally { hooks.scatHeld = heldWas; runTold.said = runTold.done = hooks.jobSaid = () => {}; }
   };
   /* A particle's scattering (the Scattering tab's own worker, and a sweep's steps solved ahead): its progress as it goes,
      then the answer; or its trap, asked for apart. args.sets: a sweep's values for the step, set as the page sets them.

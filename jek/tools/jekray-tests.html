@@ -20167,7 +20167,7 @@ const TESTS = [
       };
       const a = await read(1, {}), b = await read(-2, { y: 3, angle: 135, length: 40 }), c = await read(1, { tip: 10 });
       // (at 135\u00b0 the face runs along (\u22121, \u22121): the beam at y = \u22122 meets it at x = 20)
-      const ok = a[0] === '-1 mm' && a[1] === 'X 25, Y 1 mm' && b[1] === 'X 20, Y -2 mm' && c[1] === null;
+      const ok = a[0] === '-1 mm' && a[1] === 'X 25, Y 1, Z 75 mm' && b[1] === 'X 20, Y -2, Z 75 mm' && c[1] === null;
       if (!ok) console.log('centroid on the bench', JSON.stringify([a, b, c]));
       return ok ? 1 : 0;
     },
@@ -21908,15 +21908,52 @@ const TESTS = [
   },
   {
     name: 'The Cavity tab names the line with nearly all of the light the strongest',
-    why: 'the Pound–Drever–Hall example: two modes that lose 1.0996 and 1.1042% a round trip, with 0.1 and 99.6% of the light let in. The first listed, and it alone, is the strongest line, with over 99% of it (the one of least loss was, with 0.1%); the other’s offset is from it',
+    why: 'the Pound–Drever–Hall example: two modes that lose 1.0996 and 1.1042% a round trip, overlapping 0.1 and 99.6% of the light let in. The first listed, and it alone, is the strongest line, with over 99% of it (the one of least loss was, with 0.1%); the other’s offset is from it',
     want: 1, tol: 0, unit: '',
     run: () => asReader(async ({ J, D, until }) => {
       J.load(JSON.parse(getDemo('pdh-lock'))); await J.settled(20000);
       const tab = () => [...D.querySelectorAll('.rt-tabs .rt-tab')].find(b => b.textContent.startsWith('Cavit'));
       await until(tab); tab().click(); await until(() => D.querySelector('.rt-mode'));
-      const said = [...D.querySelectorAll('.rt-mode')].map(e => e.textContent), share = t => +(/Takes ([\d.e+-]+)% of the light/.exec(t) || [])[1];
+      const said = [...D.querySelectorAll('.rt-mode')].map(e => e.textContent), share = t => +(/Overlaps ([\d.e+-]+)% of the light/.exec(t) || [])[1];
       const ok = said.length > 1 && /The strongest line/.test(said[0]) && share(said[0]) > 99 && said.slice(1).every(t => /[+−][\d.]+ .?Hz from it/.test(t) && share(t) < 1);
       if (!ok) console.warn('strongest', JSON.stringify(said));
+      return ok ? 1 : 0;
+    }),
+  },
+  { group: 'What is worked out, and what is not' },
+  {
+    name: 'A cavity being solved is dropped with the cavity: another bench opened is not left waiting for it',
+    why: 'the Fabry–Perot example opened and, once its steady state is under way, a plain beam on a screen opened over it, the page as a reader has it: half a second on, the bar says nothing of a cavity and no worker is on one (it went on for seconds: SP-277, SP-304)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const bar = () => [...D.querySelectorAll('.rt-activity')].filter(b => !b.hidden).map(b => b.textContent).join(' ');
+      const fp = JSON.parse(getDemo('fabry-perot')); fp.elements.find(e => e.type === 'source').popN = 1024; fp.elements.find(e => e.type === 'source').popSet = true;
+      J.load(fp); const began = await until(() => /steady state/.test(bar()), 400);
+      J.load({ format: 'jekray', version: 1, light: LM.gauss, elements: [src({ id: 'A', name: 'A', x: -50, gauss: true, w0: 1, width: 2, power: 1 }), screen({ name: 'S', x: 20, length: 4 })] });
+      await wait(500); const said = bar();
+      const ok = began && !/steady state/.test(said);
+      if (!ok) console.warn('cavity dropped', JSON.stringify({ began, said }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
+    name: 'A screen slid along its own face while a sweep’s field renders: the render starts again for it, at once',
+    why: 'a wide laser on a 1024-point grid through a double slit and a lens swept over 24 steps, onto a screen, the page as a reader has it. The workers at the full render, the screen is dragged some way in its own plane: within 4 s it is back at the first step. The look at the edit waited behind a field ten seconds and more long, and then found the bench’s light the same, so the steps’ pictures stayed those of where the screen had stood (SP-307)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, W, wait, until }) => {
+      J.load({ format: 'jekray', version: 1, light: LM.field, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, power: 5, gauss: true, w0: 1, popModel: '2d', popN: 1024, popSet: true },
+        { type: 'stop', id: 'SL', name: 'Slits', x: -40, y: 0, angle: 0, shape: 'double', slit: true, slitW: 0.1, sep: 0.5, aperture: 3 },
+        { type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 50, length: 20, sweeps: { x: { min: -10, max: -2, freq: 0.5, phase: 0, wave: 'sine', steps: 24 } } },
+        { type: 'screen', id: 'D', name: 'Screen', x: 45, y: 0, angle: 180, length: 10 }] });
+      await J.settled(60000); J.select('Screen'); J.sweepPlay('Lens', 'x');
+      const began = await until(() => J.sweepPreview().job === 'playing', 600); await wait(600);
+      const was = J.sweepPreview().began; const cv = D.getElementById('bench'), q = cv.getBoundingClientRect(), at = J.elScreen('Screen');
+      const P = (type, dy, buttons) => cv.dispatchEvent(new W.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: 'mouse', clientX: q.x + at[0], clientY: q.y + at[1] + dy, button: 0, buttons }));
+      P('pointermove', 0, 0); P('pointerdown', 0, 1); for (const dy of [6, 12, 18]) { P('pointermove', dy, 1); await wait(30); } P('pointerup', 18, 0); const t = Date.now(), to = J.byName('Screen').y;
+      const again = await until(() => J.sweepPreview().began !== was, 80), took = Date.now() - t; J.sweepPause();
+      const ok = began && to !== 0 && again && took < 4000;
+      if (!ok) console.log('screen moved', JSON.stringify({ began, to, again, took }));
       return ok ? 1 : 0;
     }),
   },
@@ -21956,8 +21993,8 @@ const TESTS = [
       P.putImageData = function (im, ...a) { if (im.width > 1 && im.width === im.height) maps++; return put.call(this, im, ...a); };
       P.clearRect = function (...a) { if (this.canvas.closest('.rt-panel')) drawn++; return size.apply(this, a); };
       try {
-        const was = pix(); for (let i = 1; i <= 8; i++) { J.set('Off', 'y', 90 + i); await wait(80); } await J.settled(60000); await wait(300);
-        const n = maps, m = drawn, same = pix() === was; maps = 0; J.byName('Output port').mapScale = 'log'; J.set('Off', 'y', 99); await J.settled(60000); await wait(400);
+        const was = pix(); for (let i = 1; i <= 8; i++) { J.set('Off', { y: 90 + i }); await wait(80); } await J.settled(60000); await wait(300);
+        const n = maps, m = drawn, same = pix() === was; maps = 0; J.byName('Output port').mapScale = 'log'; J.set('Off', { y: 99 }); await J.settled(60000); await wait(400);
         const ok = same && m >= 4 && n === 0 && maps >= 1 && maps <= 2 && pix() !== was;
         if (!ok) console.log('Diffraction map: drawn ' + m + ' times, coloured ' + n + ', the same ' + same + '; on a new scale coloured ' + maps);
         return ok ? 1 : 0;

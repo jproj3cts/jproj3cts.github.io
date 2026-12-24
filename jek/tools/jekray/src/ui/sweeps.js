@@ -1,6 +1,6 @@
 import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
-import { V, project, selectedId } from '../state/project.js';
+import { V, future, project, selectedId } from '../state/project.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
 import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceAdoptable, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
 import { lightMs } from '../engines/screen-stats.js';
@@ -24,12 +24,13 @@ import { cavJob } from './panel-cavity.js';
 import { popKeyOf, popPerFor, popRun, popRunGen, popSources, popSourcesJoined, popState, runShare, runSlim } from '../engines/beam-tree.js';
 import { CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
 import { closeupFrame, closeupKey, closeupOnShow, closeupView } from './closeup.js';
-import { diffFns, popDiffraction, popScreenPrep } from '../engines/diffraction.js';
+import { litFaces, diffFns, popDiffraction, popScreenPrep } from '../engines/diffraction.js';
 import { popScreenState } from '../engines/pd-cavity.js';
 import { changed, toast } from './actions.js';
 import { checkpoint, checkpointWith, snapshot } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
-import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwProg, fwProject, fwRequest, fwUnpackRun, midDrag, newAppWorker } from '../page/workers.js';
+import { ELEC } from '../engines/elec.js';
+import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwJobSaid, fwProg, fwProject, fwRequest, fwUnpackRun, midDrag, newAppWorker } from '../page/workers.js';
 import { track } from '../../../shared/io/usage.js';
 import { clamp } from '../../../shared/core/limits.js';
 import {
@@ -339,9 +340,10 @@ export function sweepsCarry(was, kept) {
   for (const [id, path, v] of kept || []) { const el = getEl(id); if (el) began.set(el, Object.assign({}, began.get(el), { [path]: { v, at: getPath(el, path), on: true } })); }
 }
 /* Sweeps stopped by hand (Pause, Pause all): one Undo step, back to where each stood as it began to play, and none where
-   nothing has moved. Play itself is no step: it changes nothing of what the bench is set to */
+   nothing has moved. Play itself is no step: it changes nothing of what the bench is set to. Nor is a stop while there is
+   something to redo: a step of its own there would take Redo away for a pause */
 function stopStep(stop) {
-  if (!playing.size) { stop(); return; }
+  if (!playing.size || future.length) { stop(); return; }
   const before = snapshot(), list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([el, path]) => beganOf(el, path) && beganOf(el, path).from !== undefined).map(([el, path]) => [el, path, beganOf(el, path).from]);
   stop();
   if (list.some(([el, path, from]) => !isPlaying(el, path) && getPath(el, path) !== from)) checkpointWith(before);
@@ -472,7 +474,7 @@ function playAllNow() {
 /* A sweep's Steps changed while its field is being rendered or played: the frames rendered are for the old steps,
    and playing on without them works the field out live at every step (it never catches up). So the render starts
    again at the new steps, and what was playing (or about to) plays on once it is done. */
-export function sweepStepsChanged(why) {
+export function sweepStepsChanged(why, say) {
   fieldRendered = null;
   // ('field': the field asked for of a sweep already playing: its steps and the light are what they were)
   if (why !== 'field') stepInvalidate(why || 'run');
@@ -486,7 +488,7 @@ export function sweepStepsChanged(why) {
   if (job) { job.quiet = true; job.cancel(); }
   playing.clear();
   renderSweepFrames(list, () => { for (const [el, path] of list) if (el.sweeps && el.sweeps[path]) playing.set(sweepKey(el, path), { id: el.id, path }); startLoop(); syncPanel(); updateSweepButtons(); });
-  if (job && sweepJob) sweepJob.again = why === 'bench' ? 'the bench has changed' : why === 'field' ? 'what it shows has changed' : 'its steps have changed';     // (said beside its count)
+  if (job && sweepJob) sweepJob.again = say || (why === 'bench' ? 'the bench has changed' : why === 'field' ? 'what it shows has changed' : 'its steps have changed');     // (said beside its count)
 }
 /* A sweep's own settings changed in its panel (what: steps, min, max, phase, wave, freq), once the edit is finished. If it
    is playing or rendering, its steps are other steps now: everything worked out ahead for them starts again (as for
@@ -555,13 +557,17 @@ function sweepEditCheck() {
   // (looked at again, or the render begun again, while a worker was at it: not this one's to say)
   withRef(list, ref.n, ref.period, () => turn === sweepEditTurn && (sweepJob ? sweepJob.ref : fieldRendered && fieldRendered.ref) === ref, now => sweepEdit2(ref, now));
 }
+/* a screen slid along its own face, or turned where the light lands: the same light, so the bench's field is the steps' own
+   still, but its picture on the screen is of another place */
+const facesMoved = (a, b) => Object.keys(a).some(id => id in b && b[id] !== a[id]);
 function sweepEdit2(ref, now) {
-  if (now.key === ref.key) { TRACES.edited = false; return; }
+  const moved = facesMoved(ref.faces, now.faces);
+  if (now.key === ref.key && !moved) { TRACES.edited = false; return; }
   // (the light as it was and only the 3D view's board another, the view opened or shut as the sweep plays: what is
   // kept stays its steps', and the render takes up what each step still lacks, its volume in 3D, nothing in 2D)
   // (the steps as they were, the light another: what is kept is no step's of the run to come)
   refSeen = now;
-  try { sweepStepsChanged(ref.light !== undefined && now.light === ref.light ? 'field' : 'bench'); } finally { refSeen = null; }
+  try { sweepStepsChanged(ref.light !== undefined && now.light === ref.light ? 'field' : 'bench', moved && 'the bench has changed'); } finally { refSeen = null; }
 }
 /* the field's key at a sweep's first step, the bench put back after: what its rendered frames depend on (in 3D, with the
    board as the light meets it, which the volumes are cut to) */
@@ -572,27 +578,27 @@ const SWEEP_CHECK_MS = 250, SWEEP_SLOW_MS = 200;
 // (back: the trace held from before the look, taken up again as it was, its figures with it, where it is this bench's)
 function traceBack(back) { if (back) back(); if (lastTraceKey !== null && lastTraceKey === traceKeyNow()) return; if (TEST_MODE || !(lastTraceMs > SWEEP_SLOW_MS)) traceScene(); else requestRender(); }
 function sweepRef(list, n, period) {
-  if (!popSourcesJoined().length) return { key: '', n, period, tab: project.tab };
+  if (!popSourcesJoined().length) return { key: '', n, period, tab: project.tab, faces: {} };
   const saved = list.map(([el, path]) => getPath(el, path)), back = holdTrace();
   list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], 0, n, period)));
   traceScene();
   // (every source whose light could reach this tab at one of the steps, not only those that do at the first)
-  const light = popKeyOf(lastTrace.beams, popSourcesJoined()), key = light + '|' + sweepVol.boxKey();
+  const light = popKeyOf(lastTrace.beams, popSourcesJoined()), key = light + '|' + sweepVol.boxKey(), faces = litFaces(fieldReadouts().map(e => e.id));
   list.forEach(([el, path], k) => setParam(el, path, saved[k]));
   traceBack(back);
-  return { key, light, n, period, shape: sweepShapes(list), tab: project.tab };
+  return { key, light, n, period, shape: sweepShapes(list), tab: project.tab, faces };
 }
-/* The same handed to go: at once where a trace is quick, and on a bench slow to trace once a render worker has traced the
+/* The same handed to go: at once where a trace is quick, and on a bench slow to trace once a worker has traced the
    step, the page left alone, if it is still wanted then (two traces of a trap were most of the 2 s its Play all stood still, SP-219) */
 const REF_HERE_MS = 75;       // (two such traces here: under the 0.2 s a click is to be answered in)
 let refSeen = null;             // (the look an edit was found by, for the render begun at once for it)
 function withRef(list, n, period, wanted, go) {
   if (refSeen && refSeen.n === n && refSeen.period === period && refSeen.tab === project.tab && refSeen.shape === sweepShapes(list)) { go(refSeen); return; }
-  const pool = lightMs() > REF_HERE_MS && !MODS.packs.size && popSourcesJoined().length ? swPool() : null;
-  if (!pool) { go(sweepRef(list, n, period)); return; }
+  const W = lightMs() > REF_HERE_MS && !MODS.packs.size && popSourcesJoined().length ? swLook() : null;
+  if (!W) { go(sweepRef(list, n, period)); return; }
   const shape = sweepShapes(list), tab = project.tab;
-  swAsk(pool[0], fwProject(), { sets: list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], 0, n, period)]), box: sweepVol.box() }, 'stepref')
-    .then(o => wanted() && go({ key: o.light + '|' + o.box, light: o.light, n, period, shape, tab }), err => {
+  swAsk(W, fwProject(), { sets: list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], 0, n, period)]), box: sweepVol.box(), ids: fieldReadouts().map(e => e.id) }, 'stepref')
+    .then(o => wanted() && go({ key: o.light + '|' + o.box, light: o.light, n, period, shape, tab, faces: o.faces }), err => {
       // (the workers stopped on purpose, for another render: asked again, if it is not this one's place that was taken)
       if (!wanted()) return;
       if (err && err.stopped) withRef(list, n, period, wanted, go); else { SW.failed = true; go(sweepRef(list, n, period)); }
@@ -1019,7 +1025,7 @@ function renderSweepFrames(list, onDone) {
   const gone = () => list.some(([el, path]) => !getEl(el.id) || !el.sweeps || !el.sweeps[path]);
   // (the worker given up on, or the bench closed up on by the time the first step's light is known: as it then is)
   const go = pool => {
-    if (stepsIn.ref === job.ref.light && stepsIn.n === n && stepsIn.M.size) job.i = stepsIn.M.size - 1;     // (steps kept from before a pause: said from the start)
+    if (stepsFor(job.ref, n) && stepsIn.M.size) job.i = stepsIn.M.size - 1;     // (steps kept from before a pause: said from the start)
     if (pool && job.layered) fieldRendered = Object.assign({}, fieldRendered, { ref: job.ref });
     if (pool) renderOnPool(pool, list, n, cyc, job, onDone); else renderHere();
   };
@@ -1177,20 +1183,31 @@ function renderSweepFrames(list, onDone) {
    the fourths, the halves and the rest; once the first pass is in, it plays, each step it has
    not got yet shown as the nearest one before it that it has, so the motion is there at once
    and fills in. As many workers as the computer has cores to spare, up to six. */
-export const SW = { pool: [], failed: false, idle: null };
+export const SW = { pool: [], look: null, failed: false, idle: null };
 const swSize = () => Math.max(1, Math.min(6, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) - 1));
+function swNew() {
+  const W = { w: newAppWorker(), sent: null, jobs: new Map(), seq: 0 };
+  W.w.onmessage = e => { W.up = true; const j = W.jobs.get(e.data.id); if (!j) return; if (e.data.prog) { j.prog = e.data.prog; return; } W.jobs.delete(e.data.id); if (e.data.ok) j.resolve(e.data.out); else j.reject(new Error(e.data.err)); };
+  W.w.onerror = e => { e.preventDefault(); for (const j of W.jobs.values()) j.reject(new Error(e.message || 'a render worker stopped')); W.jobs.clear(); };
+  return W;
+}
 export function swPool() {
   if (SW.failed || TEST_MODE || IN_WORKER || !WORKERS_OK || typeof OffscreenCanvas === 'undefined') return null;
   clearTimeout(SW.idle);
   try {
-    while (SW.pool.length < swSize()) {
-      const W = { w: newAppWorker(), sent: null, jobs: new Map(), seq: 0 };
-      W.w.onmessage = e => { W.up = true; const j = W.jobs.get(e.data.id); if (!j) return; if (e.data.prog) { j.prog = e.data.prog; return; } W.jobs.delete(e.data.id); if (e.data.ok) j.resolve(e.data.out); else j.reject(new Error(e.data.err)); };
-      W.w.onerror = e => { e.preventDefault(); for (const j of W.jobs.values()) j.reject(new Error(e.message || 'a render worker stopped')); W.jobs.clear(); };
-      SW.pool.push(W);
-    }
+    while (SW.pool.length < swSize()) SW.pool.push(swNew());
   } catch (err) { SW.failed = true; swDrop(); return null; }
   return SW.pool;
+}
+/* The worker a look at a sweep's first step is asked of (withRef): one that is at no step, or, all of them rendering, one
+   of its own. Asked behind a step, an edit was not heard of until that step's field was done, ten seconds and more on a
+   fine grid, the old render counting on meanwhile (SP-307). A step under way is in jobs until it is answered */
+function swLook() {
+  const pool = swPool();
+  if (!pool) return null;
+  const free = pool.find(W => !W.jobs.size);
+  if (free) return free;
+  try { return SW.look || (SW.look = swNew()); } catch (err) { return null; }
 }
 export function swAsk(W, proj, args, kind) {
   return new Promise((resolve, reject) => {
@@ -1209,7 +1226,7 @@ export function swAsk(W, proj, args, kind) {
 // (what each was still asked for is handed back as failed: a promise left waiting on a stopped worker would hold up
 // whatever waits on it, the 3D view's field among them, until the page was reloaded)
 // (a stop asked for is marked stopped: what waited on it is let go, and not taken for the workers failing)
-export function swDrop() { clearTimeout(SW.idle); for (const W of SW.pool) { W.w.terminate(); for (const j of W.jobs.values()) j.reject(Object.assign(new Error('the render workers were stopped'), { stopped: true })); W.jobs.clear(); } SW.pool = []; }
+export function swDrop() { clearTimeout(SW.idle); for (const W of SW.look ? [...SW.pool, SW.look] : SW.pool) { W.w.terminate(); for (const j of W.jobs.values()) j.reject(Object.assign(new Error('the render workers were stopped'), { stopped: true })); W.jobs.clear(); } SW.pool = []; SW.look = null; }
 // kept a minute after a render, for the next; then let go (each holds a copy of the tool)
 export const swRelease = () => { clearTimeout(SW.idle); SW.idle = setTimeout(swDrop, 60000); };
 /* A bench with mods: their code runs only on the page, so a step's results (for its swept values)
@@ -1244,7 +1261,8 @@ function modsPrep(list) {
    swept values it was worked out at. A render paused or stopped and played again sends each of these steps with the keys
    the page still holds (stepHave): the worker traces the step, finds its light is the same and works out nothing again.
    ref: the light the steps are for, in 2D and 3D alike (sweepRef; stepHave asks for a step's volume where it is wanted); n, stride: the steps rendered of the cycle. */
-let stepsIn = { ref: null, n: 0, stride: 1, M: new Map() };
+let stepsIn = { ref: null, faces: {}, n: 0, stride: 1, M: new Map() };
+const stepsFor = (ref, n) => stepsIn.ref === ref.light && stepsIn.n === n && !facesMoved(stepsIn.faces, ref.faces);
 const inFull = (map, k) => { const f = map.get(k); return f && !f.preview ? f : null; };
 function stepHave(sets, ids, traps, close) {
   const q = stepsIn.M.get(stepKeyOf(sets));
@@ -1267,7 +1285,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   const done = job.done;
   let next = 0, started = !!job.layered;       // (layered: playing already)
   // the steps finished before a pause, for this same light: they come first, and the count goes on from them
-  if (stepsIn.ref !== job.ref.light || stepsIn.n !== n) stepsIn = { ref: job.ref.light, n, stride: 1, M: new Map() };
+  if (!stepsFor(job.ref, n)) stepsIn = { ref: job.ref.light, faces: job.ref.faces, n, stride: 1, M: new Map() };
   // zoomed in to the close-up: its picture for each step too, for the view as it is when the step is sent
   const closeNow = () => closeupOnShow() ? { view: closeupView(), step: CLOSEUP_STEP, log: fieldDec(lightOf().scale), scale: lightOf().scale } : null;
   const setsAt = i => list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]);
@@ -1456,11 +1474,20 @@ export function activityNow() {
   if (TW.full) jobs.push('the rays');
   if (!jobs.length && fwBusy().length) jobs.push({ strehl: 'the Strehl ratio', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' }[fwBusy()[0]] || 'the field');
   if (!jobs.length) return null;
+  const J = jobs.length === 1 && loopSaid(fwJobSaid(), fwBusy()[0]);
+  if (J) return { text: 'Computing ' + jobs[0] + ': ' + J.text, frac: J.frac };
   const text = jobs.join(', ');
   // (how far the field at work is, its own beam segments counted: the bench's, or the first screen's)
   const at = fwProg('bench') || (popState.job && popState.job.at && popState.job.at.of ? popState.job.at : null) || (J0[0] && fwProg('screen:' + J0[0].el.id));
   const share = at && jobs.length === 1 ? at.share !== undefined ? at.share : runShare(at) : null;
   return { text: 'Computing ' + text + (at ? ': ' + segsSaid(at) : ''), frac: share };
+}
+/* a servo's loop, or the levels of its drives, in words and as a share (null where there is no telling how many are to
+   come: a loop traces the bench wherever its drives go, and may run its time a second time) */
+export function loopSaid(at, kind) {
+  if (!at) return null;
+  if (at.traces !== undefined) return { text: 'the bench traced ' + at.traces + ' time' + (at.traces === 1 ? '' : 's') + (at.of > 0 ? ', ' + ELEC.fmtSig(at.t, 's') + ' of ' + ELEC.fmtSig(at.of, 's') : ''), frac: null };
+  return { text: 'level ' + at.level + (at.of ? ' of ' + at.of : kind === 'loop' ? ' of its drives' : ''), frac: at.of ? (at.level - 1) / at.of : null };
 }
 /* a field run's count, in words */
 const segsSaid = at => (at.draw ? 'drawing beam segment ' + Math.min(at.draw, at.drawn + 1) + ' of ' + at.draw : 'beam segment ' + at.done + ' of ' + at.of);

@@ -171,3 +171,15 @@ test('the light at each level of a drive is worked out off the page, once a benc
     at(25.00007); V(); at(25); V(); assert.deepEqual(dropped, ['optical', 'loop']);
   } finally { DRV.HERE = was.HERE; delete was.HERE; DRV.slow = DRV.asked = ''; Object.assign(hooks, was); }
 });
+
+test('a loop being solved says how many traces it has made and how far through its time it is, for the bar (SP-276)', async () => {
+  const { hooks } = await import('../../src/core/hooks.js'), { loopSaid } = await import('../../src/ui/sweeps.js');
+  loadProject(michelson({ servo: { tsim: 0.05 } })); TRACE.setLastTraceKey(null);
+  const told = [], was = hooks.jobSaid; hooks.jobSaid = at => { if (at.traces !== undefined) told.push(at); };
+  let R; try { R = loopRun(); } finally { hooks.jobSaid = was; }
+  assert.ok(told.length > 10 && told.every((q, i) => !i || q.traces >= told[i - 1].traces), 'the count goes up');
+  assert.ok(told.at(-1).traces <= R.evals && told.at(-1).traces > 1);
+  assert.ok(Math.max(...told.map(q => q.t)) > 0.9 * 0.05 && Math.abs(told.at(-1).of - 0.05) < 1e-4);
+  assert.deepEqual(loopSaid({ traces: 37, t: 0.021, of: 0.05 }), { text: 'the bench traced 37 times, 21 ms of 50 ms', frac: null });
+  assert.deepEqual(loopSaid({ level: 3, of: 8 }), { text: 'level 3 of 8', frac: 0.25 });
+});

@@ -122,6 +122,9 @@ export function popFan2(N, q, n, lam0, power, shape) {
    amplitude at the last surface would reach on the screen, (Int |E| dA / lam d)^2, so
    defocus against the screen counts, as it always has. */
 const MAP_N = 128;
+const readFaceAt = el => [el.x, el.y, el.z, el.angle, el.tip, el.roll, el.R, el.vectorFocus];
+/* where the faces of these parts that the light ends on stand, by id: what their pictures depend on beside the light (popScreenPrep's key) */
+export const litFaces = ids => Object.fromEntries(ids.map(getEl).filter(el => el && (lastTrace.beams || []).some(b => b.endEl === el.id)).map(el => [el.id, readFaceAt(el).join()]));
 export function popScreenPrep(el) {
   // (the diffracted field is the Field model's: in the others nothing is read from it)
   if (lightMode() !== 'field') return null;
@@ -147,7 +150,7 @@ export function popScreenPrep(el) {
   // (where its face is and how it is turned, not only where the light ends: a screen slid along its own face, or turned about
   // where the light lands, reads the same beams elsewhere on it; and each laser's power, which the figures and a sensor's
   // watts are in)
-  const key = el.id + '|' + [el.x, el.y, el.z, el.angle, el.tip, el.roll, el.R, el.vectorFocus] + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, r.power]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
+  const key = el.id + '|' + readFaceAt(el) + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, r.power]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
   return { keep, srcs, key };
 }
 

@@ -647,6 +647,11 @@ function intersectSeg(sg, px, py, dx, dy, tmin) {
 export let exporting = false;
 export function setExporting(v) { return (exporting = v); }
 export let lastTrace = { rays: [], screens: {} };
+/* the trace on show is of the bench in another light model, the one for this still being worked out: nothing is read from
+   it, and the beams it has stay drawn until the rays are in; and whether a part's figures (the bench's, for none) wait for it */
+export const traceOther = () => !!lastTrace.light && lastTrace.light !== lightMode();
+const READS_LIGHT = new Set(['screen', 'detector', 'ccd', 'fibre', 'stop']);
+export const waitsLight = el => (!el || READS_LIGHT.has(el.type)) && traceOther();
 export function setLastTrace(v) { return (lastTrace = v); }
 
 export function subFrame(f, lf) {
@@ -1868,6 +1873,14 @@ function traceSceneAsPosed() {
           id: src.id + ':probe' + hgt, fam: 'probe', k: 0, path: '',
           probe: true, chief: true, probeH: hgt, qr: 0, qi: 1e9, bn: src.bench });
       }
+      // and, of light that sets out as a fan, two thin rays of the fan itself (k 1; its height the share t of the fan it is
+      // at, the edges at 1/2): how wide a cone it comes to its focus in
+      if (src.divergence && !beamOn(src)) for (const t of [5e-3, -5e-3]) {
+        const at = a0 + t * src.divergence * deg, y0 = t * (src.width || 0);
+        stack.push({ px: src.x - sa0 * y0, py: src.y + ca0 * y0, dx: Math.cos(at), dy: Math.sin(at), sr: 1, si: 0, pr: 0, pi: 0,
+          bounce: 0, last: null, opl: 0, nCur: 1, aCur: 0, id: src.id + ':probef' + t, fam: 'probe', k: 1, path: '',
+          probe: true, chief: true, probeH: t, qr: 0, qi: 1e9, bn: src.bench });
+      }
     }
     // One extra ray down the axis per polarisation state carries the beam parameter q; it is
     // not drawn. Its branches form the beam tree whose fields add coherently within a state.
@@ -2173,7 +2186,7 @@ function traceSceneAsPosed() {
         if (opened) for (const [t, s] of opened.sort((a, b) => a[0] - b[0])) if (t < best) probeLast = metBy(probeLast, s, px + dx * t, py + dy * t, zh + (uz || 0) * t, dx, dy, uz, anyZ, probeH);
         if (!hit) {
           ended(null, w);
-          if (probe) probes.push({ src: src.id, h: probeH, x: px, y: py, dx, dy, last: probeLast, par });
+          if (probe) probes.push({ src: src.id, k: rayK, h: probeH, x: px, y: py, dx, dy, last: probeLast, par });
           if (isQ) beams.push(Object.assign({ x0: px, y0: py, qr, qi, n: nCur, nm, colour, src: src.id, lmw, parent: bid, ev: evt, w: w * qShare, fan: !!fan, endEl: null,
             J: [sr, si, pr, pi], coh: fam, pol: pol || 0, par, opl, gpl, ng: gCur, bench: bn, fo, z0: zh, ...(hole > 0 ? { hole } : {}) }, segDir(FAR / 20)));
           if (anyZ) pts.zNext = zh + uz * FAR;
@@ -2200,9 +2213,9 @@ function traceSceneAsPosed() {
         if (best > 1e-4) here.length = 0;
         // a probe at a photodetector's face, then at the housing behind it: the light's way ends there, and the probe came all of it
         if (probe && hit.kind === 'screen') probeOn = hit.el.id;
-        else if (probe && !hitSeg && hit.el.housing && hit.el.housing === probeOn) { probes.push({ src: src.id, h: probeH, x: px, y: py, dx, dy, last: probeLast, par }); break; }
+        else if (probe && !hitSeg && hit.el.housing && hit.el.housing === probeOn) { probes.push({ src: src.id, k: rayK, h: probeH, x: px, y: py, dx, dy, last: probeLast, par }); break; }
         if (probe && hit.kind !== 'screen') probeLast = { arms: probeLast && probeLast.arms, way: metBy(probeLast, hitSeg ? null : hit, px, py, zh, dx, dy, uz, anyZ, probeH, hit.el).way, px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent), skew: (probeLast && probeLast.skew) || (hitSeg ? null : skewPower(hit.el, dx, dy)) };   // the last optic it met, whether any so far bends light, and the first whose power is not the same in the bench plane and out of it
-        if (probe && probeLast) probeAt.set(src.id + probeH, { el: hitSeg ? hit.el : hit.el.housing || hit.el.id, bent: probeLast.bent });
+        if (probe && probeLast && !rayK) probeAt.set(src.id + probeH, { el: hitSeg ? hit.el : hit.el.housing || hit.el.id, bent: probeLast.bent });
         const L3 = best;                       // t is the length along the ray, in 3D
         opl += nCur * L3; gpl += gCur * L3;
         if (aCur > 0) {                       // Beer-Lambert over the path just travelled
@@ -3091,7 +3104,7 @@ function traceSceneAsPosed() {
         last = s;
       }
       if (bounce >= maxB) { limited++; if (!probe && isLight(chief, pls || fan)) tallyOf(bn).limited++; }
-      if (probe && bounce >= maxB) probes.push({ src: src.id, h: probeH, x: px, y: py, dx, dy, last: probeLast, par });
+      if (probe && bounce >= maxB) probes.push({ src: src.id, k, h: probeH, x: px, y: py, dx, dy, last: probeLast, par });
       // (of a particle's scattered light: not its probes, nor the rays that only carry a figure, nor a ray stopped short of its part; sc 1 a ray of the
       // cone's cut by the bench plane, drawn in 2D too, sc 2 the rest of the cone, in 3D)
       // (one that ends on what takes its light, a mask's dark part or a crossed polariser, came there with the power its line set out with)
@@ -3103,7 +3116,7 @@ function traceSceneAsPosed() {
   };
   runSources(project.elements);
   // The fibre network, from what reached its tips, and the light it sends back out of them
-  lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed, tally, systems: {}, pulses };
+  lastTrace = { light: lightMode(), raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed, tally, systems: {}, pulses };
   let net = fibreNetCached();
   // on a second pass, what the tips sent out last pass, which already includes the light
   // that came back into them
@@ -3112,11 +3125,11 @@ function traceSceneAsPosed() {
   if (vs.length) runSources(vs);
   // a probe stopped on its way leaves the tab without its first-order figures: the part that stopped it, for the Bench panel
   for (const [b, e] of probeSrcs) for (const hgt of [0, 1, -1]) {
-    if (probes.some(p => p.src === e.id && Math.sign(p.h) === hgt)) continue;
+    if (probes.some(p => p.src === e.id && !p.k && Math.sign(p.h) === hgt)) continue;
     const at = [...probeAt].find(([k, p]) => p.bent && k.startsWith(e.id) && Math.sign(+k.slice(e.id.length)) === hgt);
     if (at) { tallyOf(b).axisStop = at[1].el; break; }
   }
-  lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed,
+  lastTrace = { light: lightMode(), raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed,
     tally, systems: Object.fromEntries([...probeSrcs].map(([b, e]) => [b, firstOrder(probes.filter(p => p.src === e.id), e)])), net, pulses };
   // Light the tips sent out may come back into a fibre (off a mirror into the same tip, or
   // across to another): the network again with it, so it reaches the photodiodes. If that
@@ -3164,14 +3177,14 @@ function traceSceneAsPosed() {
     const shg = nlcSources(nlcDone);
     for (const v of shg) VSRC.set(v.id, v);
     runSources(shg);
-    lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed, tally, systems: lastTrace.systems, net: lastTrace.net, pulses, cells: cellHits, nlc: nlcDone };
+    lastTrace = { light: lightMode(), raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed, tally, systems: lastTrace.systems, net: lastTrace.net, pulses, cells: cellHits, nlc: nlcDone };
   }
   if (hasGain) {
     const las = laserSources();
     if (las.length) {
       for (const v of las) VSRC.set(v.id, v);
       runSources(las);
-      lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed, tally, systems: lastTrace.systems, net, pulses, cells: cellHits, nlc: lastTrace.nlc };
+      lastTrace = { light: lightMode(), raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed, tally, systems: lastTrace.systems, net, pulses, cells: cellHits, nlc: lastTrace.nlc };
       setCavCache(null);
     }
   }
@@ -3207,6 +3220,8 @@ export function afterTrace() {
     if (sig !== cavPanelSig) { cavPanelSig = sig; setTimeout(() => hooks.renderPanelsRound(), 0); }
     // a bench with cavities keeps their steady states current
     if (sig) setTimeout(() => { if (findCavities().some(c => { const S = cavSolved.get(c.id); return !S || S.trace !== lastTrace; })) hooks.cavityLater(); }, 0);
+    // and one with none any more has no use for one still being worked out
+    else hooks.cavityLater();
   }
 }
 let cavPanelSig = '';
@@ -3252,7 +3267,19 @@ function openWidth(axis, up, D) {
   });
   return Math.max(0, hi - lo);
 }
-function firstOrder(probes, src) {
+/* the cone a source's own fan of light comes to its focus in, from the two thin rays of it: the tangent of its half angle,
+   as far as the openings on its way let the fan through. null where it comes to none past the last part (it leaves
+   spreading, or parallel to within a two-thousandth) */
+function fanCone(axis, fan, ang, alike) {
+  const up = fan.find(p => p.h > 0), dn = fan.find(p => p.h < 0);
+  if (!up || !dn || !alike(up) || !alike(dn)) return null;
+  const across = p => (p.last.px - axis.last.px) * -axis.dy + (p.last.py - axis.last.py) * axis.dx;
+  const slope = (ang(up) - ang(dn)) / (up.h - dn.h), high = (across(up) - across(dn)) / (up.h - dn.h);       // per unit of the fan
+  const t = Math.abs(slope) * openWidth(axis, up, 1) / 2;
+  return slope * high < 0 && t > 5e-4 ? t : null;
+}
+function firstOrder(all, src) {
+  const probes = all.filter(p => !p.k);
   if (!src || probes.length < 3) return null;
   const axis = probes.find(p => p.h === 0);
   const up = probes.find(p => p.h > 0), dn = probes.find(p => p.h < 0);
@@ -3263,8 +3290,9 @@ function firstOrder(probes, src) {
   const u = (ang(up) - ang(dn)) / 2;                 // slope per unit height, averaged
   const h = up.h;
   if (Math.abs(u) < 1e-9) return { efl: Infinity, bfd: Infinity, collimated: true, arms: axis.last.arms || [] };
+  const alike = p => p.last && p.last.way.length === axis.last.way.length && p.last.way.every((m, k) => m.of === axis.last.way[k].of);
   // (on either side of a prism's edge the three leave by different faces: they are bent apart, and no focal length says how)
-  if (![up, dn].every(p => p.last && p.last.way.length === axis.last.way.length && p.last.way.every((m, k) => m.of === axis.last.way[k].of))) return null;
+  if (![up, dn].every(alike)) return null;
   // measure from the last optic each ray met, not from wherever it happened to stop
   const org = p => (p.last ? [p.last.px, p.last.py] : [p.x, p.y]);
   const [ax0, ay0] = org(axis);
@@ -3284,11 +3312,12 @@ function firstOrder(probes, src) {
   // it crosses ahead or has crossed on the way (a relay's inner focus turns the light over, and the figure with it). Each
   // mirror swaps the axis's left for its right, and the slope's sign with it
   const efl = (axis.par ? 1 : -1) * h / Math.tan(u);
-  const D = openWidth(axis, up, src.width || 0);
+  const D = openWidth(axis, up, src.width || 0), own = src.divergence && !beamOn(src) ? fanCone(axis, all.filter(p => p.k), ang, alike) : undefined;
   return {
     efl, bfd, focus, skew: axis.last.skew || null, last: axis.last.el,       // (the part whose face the back focal distance is from)
-    fnum: D > 0 ? Math.abs(efl) / D : null,
-    na: D > 0 ? Math.abs(Math.sin(Math.atan(D / 2 / Math.abs(efl)))) : null,
+    fan: own !== undefined,
+    fnum: own !== undefined ? own && 1 / (2 * own) : D > 0 ? Math.abs(efl) / D : null,
+    na: own !== undefined ? own && Math.sin(Math.atan(own)) : D > 0 ? Math.abs(Math.sin(Math.atan(D / 2 / Math.abs(efl)))) : null,
     beam: D, arms: axis.last.arms || [],               // (which way it went at each splitter: { el, refl })
     collimated: false,
   };

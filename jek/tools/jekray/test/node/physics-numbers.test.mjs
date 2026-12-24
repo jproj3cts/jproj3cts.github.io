@@ -214,7 +214,7 @@ test('a detector or a camera that reads nothing in Rays gives no figure, and say
     load(bench(end), RAYS);
     assert.match(notRead(byId('D')), /path/, 'not read: ' + end.type);
     for (const k of keys) assert.equal(metricRaw(byId('D'), k), null, end.type + ' ' + k);
-    assert.equal(partHeadline(byId('D')), 'Not read in Rays');
+    assert.equal(partHeadline(byId('D')), 'Not read in Rays: light of S reaches it by 2 paths, and rays carry no phase');
     load(bench(end), GAUSS);
     assert.ok(metricRaw(byId('D'), keys[0]) > 0, 'read with Gaussian beams');
     assert.match(partHeadline(byId('D')), /mW on i?t/);

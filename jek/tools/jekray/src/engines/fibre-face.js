@@ -1443,7 +1443,7 @@ export function gaussScreen(el, nb, rays, bins) {
   if (!(hi > lo)) { lo -= 0.005; hi += 0.005; }
   const width = (hi - lo) / n, dv = vhi > vlo ? (vhi - vlo) / NV : 0;
   const coh = new Float64Array(n), inc = new Float64Array(n), cross = new Float64Array(n);
-  let W0 = 0, I0 = 0, m1 = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;       // (I0: W0 were nothing to interfere)
+  let W0 = 0, I0 = 0, m1 = 0, mv = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;       // (I0: W0 were nothing to interfere)
   const perNm = new Map(), nmAdd = (nm, w, u, c, i = w) => { const P = perNm.get(nm) || { w: 0, i: 0, m: 0, q: 0, count: 0 }; P.w += w; P.i += i; I0 += i; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
   if (dv > 0) for (const L of G) {
     const nm = L[0].nm || L[0].b.nm;
@@ -1465,7 +1465,7 @@ export function gaussScreen(el, nb, rays, bins) {
         if (Es) for (let x = 0; x < Es.length; x++) for (let y = x + 1; y < Es.length; y++) { const E = Es[x], F = Es[y]; xr += E[0] * F[0] + E[1] * F[1] + E[2] * F[2] + E[3] * F[3]; xi += E[1] * F[0] - E[0] * F[1] + E[3] * F[2] - E[2] * F[3]; }
         const Is = sr * sr + si * si, Ip = pr * pr + pi * pi, w = (Is + Ip) * k;
         coh[b] += w; inc[b] += ii * k; cross[b] += 2 * Math.hypot(xr, xi) * k;
-        W0 += w; m1 += w * u; m2 += w * u * u; nmAdd(nm, w, u, 0, ii * k);
+        W0 += w; m1 += w * u; mv += w * v; m2 += w * u * u; nmAdd(nm, w, u, 0, ii * k);
         S0 += w; S1 += (Ip - Is) * k; S2 += 2 * (pr * sr + pi * si) * k; S3 -= 2 * (pi * sr - pr * si) * k;   // (the field's e^{-ikz} against the rays' convention: Im(Ep conj(Es)) the other way round)
       }
     }
@@ -1476,7 +1476,7 @@ export function gaussScreen(el, nb, rays, bins) {
   for (const t of R) {
     const b = Math.min(n - 1, Math.max(0, Math.floor((t.y - lo) / width))), Is = t.sr * t.sr + t.si * t.si, Ip = t.pr * t.pr + t.pi * t.pi, f = Is + Ip > 0 ? t.w / (Is + Ip) : 0;
     if (!RB) { coh[b] += t.w; inc[b] += t.w; }
-    W0 += t.w; m1 += t.w * t.y; m2 += t.w * t.y * t.y; nmAdd(t.nm, t.w, t.y, 1);
+    W0 += t.w; m1 += t.w * t.y; mv += t.w * (t.z || 0); m2 += t.w * t.y * t.y; nmAdd(t.nm, t.w, t.y, 1);
     S0 += t.w; S1 += (Ip - Is) * f; S2 += 2 * (t.pr * t.sr + t.pi * t.si) * f; S3 += 2 * (t.pi * t.sr - t.pr * t.si) * f;
   }
   // beams that cancel over the whole face: no light, and so no spot nor any place for it, not those of the sum's rounding
@@ -1487,7 +1487,7 @@ export function gaussScreen(el, nb, rays, bins) {
   for (let b = 0; b < n; b++) { sumC += coh[b]; sumI += inc[b]; cMax = Math.max(cMax, coh[b]); iMax = Math.max(iMax, inc[b]); }
   let vis = null;
   if (cMax > 0.05 * iMax) { let v = 0; for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) v = Math.max(v, Math.min(1, cross[b] / inc[b])); if (v > 1e-6) vis = v; }
-  return { arr, ...(dark ? { dark } : {}), power: W0, incPower: I0, centroid, rms, stokes: { S0, S1, S2, S3 }, lo, hi, width, n, coh, inc, max: cMax, incMax: iMax,
+  return { arr, ...(dark ? { dark } : {}), power: W0, incPower: I0, centroid, centroidV: !dark && W0 > 0 ? mv / W0 : 0, rms, stokes: { S0, S1, S2, S3 }, lo, hi, width, n, coh, inc, max: cMax, incMax: iMax,
     visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
     perNm: [...perNm.entries()].map(([nm, P]) => cancels(P.w, P.i) ? { nm, centroid: null, rms: null, count: P.count, dark: true } : ({ nm, centroid: P.w > 0 ? P.m / P.w : 0, rms: P.w > 0 ? Math.sqrt(Math.max(0, P.q / P.w - (P.m / P.w) ** 2)) : 0, count: P.count })).sort((x, y) => x.nm - y.nm) };
 }

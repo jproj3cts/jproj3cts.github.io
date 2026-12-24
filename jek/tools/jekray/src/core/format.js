@@ -21,7 +21,9 @@ export const fmtFixed = (v, n) => (+v).toFixed(n).replace(/^-(?=0\.?0*$)/, '');
 
 export function fmtNum(v) {
   if (v === null || v === undefined || !isFinite(v)) return '';
-  return String(+(+v).toPrecision(8));
+  // (a number typed with more figures than eight is shown as typed; one worked out, which runs on to the last bit, to eight)
+  const s = +(+v).toPrecision(12);
+  return String(Math.abs(s - v) <= 1e-15 * Math.abs(v) ? s : +(+v).toPrecision(8));
 }
 /* a value that moves in steps, to 5 figures or as many more as tell one step from the next */
 export function fmtStep(v, step) {
@@ -36,6 +38,11 @@ export function fmtFreq(hz) {
   return (+(hz / 1e3).toPrecision(4)) + ' kHz';
 }
 
+/* lengths said beside one another: each in the unit fmtLen gives the largest of them (top) */
+export function fmtLenAs(top) {
+  const [k, u] = [[1e-3, 'm'], [1, 'mm'], [1e3, 'µm'], [1e6, 'nm']].find(q => fmtLen(top).endsWith(' ' + q[1])) || [1, 'mm'];
+  return mm => (Math.abs(mm) < 1e-9 ? 0 : +(mm * k).toPrecision(4)) + ' ' + u;
+}
 export function fmtLen(mm) {
   if (!isFinite(mm)) return '∞';
   const a = Math.abs(mm);
@@ -56,7 +63,10 @@ export const fmtW = v => v >= 1e6 ? +(v / 1e6).toPrecision(4) + ' MW' : v >= 1e3
 
 export const fmtJ = v => v >= 1e-6 ? +(v * 1e6).toPrecision(4) + ' µJ' : v >= 1e-9 ? +(v * 1e9).toPrecision(4) + ' nJ' : +(v * 1e12).toPrecision(4) + ' pJ';
 
-export const fmtMw = v => v === 0 ? '0 mW' : Math.abs(v) >= 0.01 ? (+v.toPrecision(4)) + ' mW' : (+(v * 1000).toPrecision(4)) + ' \u00b5W';
+export const fmtMw = v => {
+  const a = Math.abs(v), [k, u] = a === 0 || !(a < 0.01) ? [1, 'mW'] : a >= 1e-5 ? [1e3, '\u00b5W'] : a >= 1e-8 ? [1e6, 'nW'] : [1e9, 'pW'];
+  return (+(v * k).toPrecision(4)) + ' ' + u;
+};
 
 /* ---------- Cavities in the panels ----------
    Every cavity found shows as a card: in the bench overview, and in the panel of each

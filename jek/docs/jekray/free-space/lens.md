@@ -72,7 +72,7 @@ $$
 
 These are read-outs only. The trace itself is exact.
 
-The Bench panel's **System focal length** is that of the whole system the tab's first source sees, from thin rays sent in the bench plane. Past a beam splitter it is one arm's, the stronger (the reflected one when the two are equal), and the row says which: **by the arm Beam splitter 1 reflects**. A lens or curved mirror met at an angle, or a cylinder, focuses the light in the bench plane and out of it at different lengths (astigmatism); the figure is then marked as the bench plane's.
+The Bench panel's **System focal length** is that of the whole system the tab's first source sees, from thin rays sent in the bench plane. Past a beam splitter it is one arm's, the stronger (the reflected one when the two are equal), and the row says which: **by the arm Beam splitter 1 reflects**. A lens or curved mirror met at an angle, or a cylinder, focuses the light in the bench plane and out of it at different lengths (astigmatism); the figure is then marked as the bench plane's. **Working f/number** and **Working NA** are the beam's width against that focal length, or, for a source that spreads (a lamp), the cone its own light comes to its focus in; a lamp's light that comes to no focus has neither.
 
 ### Beams and the field
 

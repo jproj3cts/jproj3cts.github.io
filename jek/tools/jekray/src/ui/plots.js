@@ -242,15 +242,18 @@ function zoomAxis(Z, axis, f, p) {
 /* A map of a face opens framed on the light, when that is a small part of the face (under a quarter of it across): on the
    rectangle the field was worked out over. It keeps to the light until the view is changed by hand (Z.own); Reset goes
    back to it, Whole face shows all of the face. While sweeps play the frame only grows, to hold the light wherever they
-   take it, so a spot that moves is seen to move. */
+   take it, so a spot that moves is seen to move; where the light is that small at any step, it is framed on the widest
+   step's rectangle, however wide, not put back to the whole face, on which the small ones are a dot (SP-285). */
 const wholeFace = Z => { Object.assign(Z, { kx: 1, ky: 1, cx: 0.5, cy: 0.5, own: true }); };
-function frameLight(Z, L, M) {
+export function frameLight(Z, L, M) {
   if (Z.own || Z.freeze) return;
   let r = [M.u0, M.u1, M.v0, M.v1];
   if (!r.every(isFinite)) return;
+  const across = () => 2 * L / Math.max(r[1] - r[0], r[3] - r[2]);
+  Z.few = across() > 4 || playing.size > 0 && !!Z.at && !!Z.few;
   if (playing.size && Z.at) r = [Math.min(r[0], Z.at[0]), Math.max(r[1], Z.at[1]), Math.min(r[2], Z.at[2]), Math.max(r[3], Z.at[3])];
   Z.at = r;
-  const k = 2 * L / Math.max(r[1] - r[0], r[3] - r[2]), small = k > 4;
+  const k = across(), small = Z.few && k > 1;
   Object.assign(Z, small ? { kx: k, ky: k, cx: ((r[0] + r[1]) / 2 + L) / (2 * L), cy: ((r[2] + r[3]) / 2 + L) / (2 * L), light: k } : { kx: 1, ky: 1, cx: 0.5, cy: 0.5, light: 0 });
 }
 /* Wheel, drag and double click on a plot canvas, plus the buttons under it. getZ gives the

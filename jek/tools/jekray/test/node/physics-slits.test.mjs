@@ -41,3 +41,14 @@ test('the word that the light fills its grid, and that more points help, comes a
   assert.deepEqual((await past({ shape: 'double', aperture: 0.05, sep: 0.25 }, 500, 'normal')).D.full, ['D']);
   assert.deepEqual((await past({ shape: 'double', aperture: 0.05, sep: 0.25 }, 500, 'fine')).D.full, []);
 });
+/* The one measure of the pattern's width was the geometric mean of its two widths, said as the width (SP-199) */
+test('the width at half maximum is measured each way: behind one slit 0.886 \u03bbz/a in the plane, the laser\u2019s own out of it, and the mean of the two says so', async () => {
+  const O = await import('../../src/ui/optimise.js'), a = 0.1, z = 1000;
+  await past({ shape: 'slit', aperture: a }, z, 'normal');
+  const el = E.EL.getEl('C'), read = k => O.metricRaw(el, k), named = k => O.METRICS.find(m => m.key === k).label;
+  const x = 0.8859 * LAM * z / a, y = W0 * Math.sqrt(1 + (LAM * (z + 1) / (Math.PI * W0 ** 2)) ** 2) * Math.sqrt(2 * Math.log(2));
+  assert.ok(Math.abs(read('fwhmx') / x - 1) < 0.01, `in the plane ${read('fwhmx')} for ${x}`);
+  assert.ok(Math.abs(read('fwhmy') / y - 1) < 0.01, `out of it ${read('fwhmy')} for ${y}`);
+  assert.ok(Math.abs(read('fwhm') / Math.sqrt(read('fwhmx') * read('fwhmy')) - 1) < 1e-9);
+  assert.match(named('fwhmx'), /in the bench plane/); assert.match(named('fwhmy'), /out of the plane/); assert.match(named('fwhm'), /mean of the two/);
+});

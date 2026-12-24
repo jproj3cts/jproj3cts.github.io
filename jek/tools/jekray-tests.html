@@ -19776,6 +19776,35 @@ const TESTS = [
     },
   },
   {
+    name: 'The turning handle is taken before a part\u2019s name it lies over; a name asked for by Move its name still is',
+    why: 'a mirror picked, and another part\u2019s name drawn where its handle is: the press took the name, and that part with it. The mirror turns, the name stays; after Move its name the same press moves the name and nothing turns (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), frames = async (n = 4) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const P = W.CanvasRenderingContext2D.prototype, was = P.fillText, at = (x, y) => { const r = cv.getBoundingClientRect(); return { bubbles: true, cancelable: true, view: W, clientX: r.left + x, clientY: r.top + y }; };
+      const ev = (t, x, y, b) => cv.dispatchEvent(new W.PointerEvent(t, { ...at(x, y), pointerId: 1, pointerType: 'mouse', isPrimary: true, button: t === 'pointermove' ? -1 : 0, buttons: b }));
+      const go = async asked => {
+        let B = null;
+        J.load(bench('grip', [{ type: 'mirror', id: 'T', name: 'Turner', x: 0, y: 0, angle: 0, length: 25 }, { type: 'mirror', id: 'N', name: 'Neighbour', x: 0, y: -30, angle: 0, length: 10 }]));
+        await frames(); J.setView({ cx: 0, cy: 0, scale: 5 }); J.select('Turner'); await frames();
+        // the handle: found by the cursor, out along the way the mirror faces; then the name brought under it
+        const c = J.elScreen('Turner'); let x = 0; for (let r = 20; r < 200 && !x; r += 2) { ev('pointermove', c[0] + r, c[1], 0); if (cv.classList.contains('rotate')) x = c[0] + r + 8; }
+        if (!x) return 'no handle';
+        const place = async () => { B = null; try { P.fillText = function (t, u, v) { if (t === 'Neighbour') { const m = this.getTransform(), d = W.devicePixelRatio || 1; B = [m.e / d + u, m.f / d + v - 4]; } return was.apply(this, arguments); }; J.redraw(); await frames(); } finally { P.fillText = was; } };
+        J.set('Neighbour', { label: { dx: 0, dy: 0, s: 1 } }); await place(); if (!B) return 'no name';
+        J.set('Neighbour', { label: { dx: (x - B[0]) / 5, dy: -(c[1] - B[1]) / 5, s: 1 } }); await place();
+        if (Math.hypot(B[0] - x, B[1] - c[1]) > 4) return 'the name is not under it';
+        if (asked) { cv.dispatchEvent(new W.MouseEvent('contextmenu', { ...at(...J.elScreen('Neighbour')), button: 2 })); await frames(2); const b = [...D.querySelectorAll('#ctxMenu button')].find(q => q.textContent.startsWith('Move its name')); if (!b) return 'no menu'; b.click(); await frames(2); J.select('Turner'); await frames(2); }
+        const l0 = JSON.stringify(J.byName('Neighbour').label), y = c[1];
+        ev('pointerdown', x, y, 1); ev('pointermove', x, y - 20, 1); ev('pointermove', x, y - 50, 1); ev('pointerup', x, y - 50, 0); await frames(2);
+        return (Math.abs(J.byName('Turner').angle) > 5 ? 'turned' : 'still') + (JSON.stringify(J.byName('Neighbour').label) !== l0 ? ', name moved' : ', name kept');
+      };
+      const got = await go(false) + '; ' + await go(true);
+      if (got !== 'turned, name kept; still, name moved') throw new Error(got);
+      return 1;
+    },
+  },
+  {
     name: 'A part\u2019s right-click menu opens its colours and moves its name',
     why: 'neither was there, and a name dragged on the bench moved the part',
     want: 1, tol: 0, unit: ' (1 = as described)',

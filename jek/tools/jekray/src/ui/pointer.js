@@ -65,6 +65,17 @@ export function hitTest(px, py, of = null) {
   return null;
 }
 
+/* the turning handle under the pointer, of the part (or the box) that has one: { el, base: its base's own, on the wider
+   ring, or null }, { box }, or null */
+export function turnHandleAt(px, py) {
+  if (partsLocked()) return null;
+  const box = hooks.boxTurnAt(px, py); if (box) return { box };
+  const el = handleEl(); if (!el || !onTab(el) || el.type === 'draw' || el.locked) return null;
+  const base = baseHandlePos(el), [hx, hy] = handlePos(el);
+  if (base && Math.hypot(px - base.x, py - base.y) < 11) return { el, base };
+  return Math.hypot(px - hx, py - hy) < 11 ? { el, base: null } : null;
+}
+
 export function inPolygon(V, x, y, tol) {
   let inside = false;
   for (let i = 0, j = V.length - 1; i < V.length; j = i++) {
@@ -297,24 +308,20 @@ export function wirePointer() {
     if (panNow) { e.preventDefault(); drag = { mode: 'pan', px0: px, py0: py, cx0: V().cx, cy0: V().cy, moved: true }; canvas.classList.add('dragging'); return; }
     if (measureMode) { measureDown(px, py, e); return; }
     if (!EMBED && e.button === 0 && drawDown(px, py, e)) return;
-    const boxTurn = !partsLocked() && e.button === 0 && hooks.boxTurnAt(px,py);
-    if (boxTurn) { drag = {mode:'rotate',boxTurn:boxTurn.begin(),px0:px,py0:py,started:false}; canvas.classList.add('rotate'); return; }
-    const sel = handleEl();
-    if (sel && onTab(sel) && sel.type !== 'draw' && !partsLocked()) {
+    const turn = turnHandleAt(px, py);
+    if (turn && turn.box) { if (e.button === 0) { drag = {mode:'rotate',boxTurn:turn.box.begin(),px0:px,py0:py,started:false}; canvas.classList.add('rotate'); return; } }
+    else if (turn) {
+      const sel = turn.el, B = turn.base;
       // its base's own handle, on the wider ring: the base turned about the post, the optic still
-      const B = sel.locked ? null : baseHandlePos(sel);
-      if (B && Math.hypot(px - B.x, py - B.y) < 11) {
+      if (B) {
         drag = { mode: 'rotate', el: sel, started: false, pivot: holderPost(sel), base: true, post0: sel.held.base, a0: Math.atan2(-(py - B.cy), px - B.cx) / deg, face0: sel.held.base };
         return;
       }
-      const [hx, hy] = handlePos(sel);
-      if (Math.hypot(px - hx, py - hy) < 11 && !sel.locked) {
-        // (in a stock holder the handle turns its post in the post holder: round the post's axis, from where it was taken hold of)
-        // (and a holder's base, picked on its own, turns about the post it stands under)
-        const unit = sel.type === 'stl' && sel.stock && sel.stock.unit ? holderOf(sel) : null, pv = unit ? holderPost(unit.optic) : sel.held ? holderPost(sel) : null;
-        drag = { mode: 'rotate', el: sel, started: false, pivot: pv, unit: !!unit, post0: pv && !unit ? sel.held.post : 0, a0: pv ? Math.atan2(-(py - sy(pv.y)), px - sx(pv.x)) / deg : 0, face0: sel.angle || 0 };
-        return;
-      }
+      // (in a stock holder the handle turns its post in the post holder: round the post's axis, from where it was taken hold of)
+      // (and a holder's base, picked on its own, turns about the post it stands under)
+      const unit = sel.type === 'stl' && sel.stock && sel.stock.unit ? holderOf(sel) : null, pv = unit ? holderPost(unit.optic) : sel.held ? holderPost(sel) : null;
+      drag = { mode: 'rotate', el: sel, started: false, pivot: pv, unit: !!unit, post0: pv && !unit ? sel.held.post : 0, a0: pv ? Math.atan2(-(py - sy(pv.y)), px - sx(pv.x)) / deg : 0, face0: sel.angle || 0 };
+      return;
     }
     // the selected fibre's nodes and handles
     const SF = partsLocked() ? null : selFibre();
@@ -392,9 +399,7 @@ export function wirePointer() {
     if (!drag) {
       setHoverPort(e.pointerType === 'touch' ? null : portAt(px, py, true));
       const sel = selected();
-      let cls = !partsLocked() && hooks.boxTurnAt(px,py) ? 'rotate' : '';
-      const hs = handleEl();
-      if (hs && !hs.locked && hs.type !== 'draw' && !partsLocked()) { const [hx, hy] = handlePos(hs), B = baseHandlePos(hs); if (Math.hypot(px - hx, py - hy) < 11 || (B && Math.hypot(px - B.x, py - B.y) < 11)) cls = 'rotate'; }
+      let cls = turnHandleAt(px, py) ? 'rotate' : '';
       const sd = scaleDrawing();
       if (!cls && (hitTest(px, py) || labelAt(px, py) || (sd && scaleGrips(sd).some(q => Math.hypot(px - q.at[0], py - q.at[1]) <= 7)) || (!partsLocked() && (portAt(px, py) || (selFibre() && (fibreGrip(selFibre(), px, py) || fibreAtPx(px, py) === selFibre())))))) cls = 'over';
       canvas.classList.toggle('rotate', cls === 'rotate');

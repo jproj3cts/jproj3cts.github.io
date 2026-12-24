@@ -14,6 +14,7 @@ test('a search finds an example by what it is, its other names, and words in any
   assert.deepEqual(find('SHG'), ['frequency-doubling']);
   assert.deepEqual(find('rubidium dipole'), ['dipole-trap']);
   assert.deepEqual(find('lock pound'), ['pdh-lock']);
+  for (const q of ['lens focus', 'focal lens', 'focusing lens']) assert.ok(find(q).includes('plano-convex'), q + ': ' + find(q));
 });
 test('titles, lines and groups as before; nothing for nonsense; everything for nothing', () => {
   assert.deepEqual(find('fringes'), ['michelson', 'youngs-double-slit']);

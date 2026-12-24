@@ -131,6 +131,42 @@ export async function checkPanels(b, base, ok, shot) {
   await rename(1, 'Plate'); r.push((await state()).steps); await rename(1, 'Plate'); r.push((await state()).steps);
   r2 = await J(() => window.JEKcad.doc().features[1].name); await J(() => window.JEKcad.undo()); await settle(); r3 = await J(() => [window.JEKcad.doc().features[1].name, window.JEKcad.doc().features[1].depth]);
   ok('OK with nothing changed leaves no step for Undo, a change one, and a rename one (CB-138)', r[1] === r[0] && r[2] === r[0] + 1 && r[3] === r[0] + 2 && r[4] === r[3] && r2 === 'Plate' && r3[0] === 'Extrude 1' && r3[1] === '12', JSON.stringify([r, r2, r3]));
+
+  // a double-click on a feature while a pattern's panel asks for features: chosen, once, and the panel stays
+  { const d = block(60, 40, 10), top = newFeature(d, 'plane', { offset: '10' }); top.hide = true; d.features.push(top); const c = circleSketch(d, [15, 15], 4, { feature: top.id }); d.features.push(c, newFeature(d, 'extrude', { sketch: c.id, regions: [[15, 15]], depth: '5', op: 'add' })); await load(d); }
+  await start('lpattern'); await q.dblclick('.cad-frow-f[data-i="4"] .nm'); await settle();
+  r = await J(() => { const E = window.JEKcad.app.editing; return E ? [E.f.type, E.isNew, (E.f.items || []).length] : null; }); await cancel();
+  ok('A double-click on a feature chooses it for the pattern being made, whose panel stays (CB-177)', JSON.stringify(r) === '["lpattern",true,1]', JSON.stringify(r));
+
+  // Undo and Redo on the bar with a panel open: as the keys, nothing
+  await load(block(60, 40, 10)); await J(() => { const K = window.JEKcad; K.checkpoint(); K.app.doc.features[1].depth = '12'; K.changed(); }); await settle();
+  const live = () => J(() => [document.getElementById('btnUndo').disabled, document.getElementById('btnUndo').title, window.JEKcad.app.doc.features[1].depth]);
+  r = [await live()]; await start('shell'); r.push(await live()); await q.click('#btnUndo', { force: true }); await settle(); r.push(await live()); await cancel(); r.push(await live()); await q.click('#btnUndo'); await settle(); r.push(await live());
+  ok('Undo on the bar waits for OK or Cancel while a panel is open, and says so (CB-179)', r.slice(0, 4).map(x => x[0]).join() === 'false,true,true,false' && /OK or Cancel/.test(r[1][1]) && !/OK or Cancel/.test(r[3][1]) && r.map(x => x[2]).join() === '12,12,12,12,10', JSON.stringify(r));
+
+  // what stopped OK, no longer said once it is put right
+  await load(block(60, 40, 10)); await row(1); r = await J(() => !!window.JEKcad.app.editing); if (!r) await q.dblclick('.cad-frow-f[data-i="1"] .nm'); await cancel();
+  await start('fillet'); await okay(); r = [await said()]; await view('iso'); await click([60, 0, 5]); r.push(await status(), await said()); await cancel();
+  ok('“Cannot be made yet” goes once the panel says Ready (CB-180)', /cannot be made yet/.test(r[0]) && /^Ready/.test(r[1]) && !/cannot be made/.test(r[2]), JSON.stringify(r));
+
+  // a refused name, left by clicking into the next box
+  await J(() => document.getElementById('btnVariables').click()); await q.click('#varAdd'); await wait(100); await q.keyboard.type('-5');
+  { const e = await q.locator('#varsBody [data-var="expr"]').boundingBox(), x = e.x + 30, y = e.y + e.height / 2; await q.mouse.click(x, y, { clickCount: 3, delay: 20 }); await q.keyboard.type('7 mm'); await wait(600); }
+  r = await J(() => { const b2 = document.querySelector('#varsBody .cad-varbad'); return [document.querySelector('#varsBody [data-var="expr"]').value, document.activeElement.dataset.var || '', b2 ? b2.textContent : '']; });
+  await J(() => document.getElementById('varsDialog').close());
+  ok('After a name that is refused the next box takes the click and what is typed, and the reason is still said (CB-182)', r[0] === '7 mm' && r[1] === 'expr' && /“-5” cannot be a name/.test(r[2]), JSON.stringify(r));
+
+  // the sketch bar's distance, checked as it is typed; and the second click of a double-click on Cancel
+  await load(block(60, 40, 10)); await J(() => window.JEKcad.editFeature(0)); await q.waitForFunction(() => window.JEKcad.app.sketch && window.JEKcad.app.sketch.F && !window.JEKcad.view.anim, null, { timeout: 15000 }); await settle();
+  const off = '[data-skopt="offsetD"]', mark = () => J(k => document.querySelector(k).classList.contains('bad'), off);
+  await q.fill(off, '1/0'); await q.press(off, 'Enter'); await wait(100); r = [await mark(), await said()]; await q.fill(off, '3'); await q.press(off, 'Enter'); await wait(100); r.push(await mark());
+  ok('A distance in the sketch’s bar that cannot be read is marked and said at once (CB-183)', r[0] && /^Offset: not a finite number/.test(r[1]) && !r[2], JSON.stringify(r));
+  // (the bar's button that comes under the pointer: put there, so that the window's width does not decide it)
+  { const c = await q.locator('#sketchCancel').boundingBox(), x = c.x + c.width / 2, y = c.y + c.height / 2; await J(([x2, y2]) => { const v = document.getElementById('btnVariables'); v.style.cssText = 'position:fixed;z-index:99;left:' + (x2 - 20) + 'px;top:' + (y2 - 12) + 'px;width:40px;height:24px'; }, [x, y]);
+    await q.mouse.dblclick(x, y); await wait(300); r = await J(() => [!!window.JEKcad.app.sketch, document.getElementById('varsDialog').open]); const again = await b2open(x, y);
+    async function b2open(x2, y2) { await wait(600); await q.mouse.click(x2, y2); await wait(200); return J(() => document.getElementById('varsDialog').open); }
+    r.push(again); await J(() => { document.getElementById('varsDialog').close(); document.getElementById('btnVariables').style.cssText = ''; });
+    ok('A double-click on a sketch’s Cancel presses nothing on the bar that follows it; one more click does (CB-178)', !r[0] && !r[1] && r[2], JSON.stringify(r)); }
   ok('The panels threw nothing on the page', !qe.length, qe.join(' | '));
   await q.close();
 }

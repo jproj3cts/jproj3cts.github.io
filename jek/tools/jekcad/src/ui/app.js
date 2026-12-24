@@ -219,6 +219,13 @@ export function wireMenus() {
   }
   document.addEventListener('click', e => { if (!e.target.closest('.rt-menu .rt-sub, .cad-pop')) closeMenus(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
+  // the second click of a double-click on something that then went (a sketch's Cancel or Finish), where the feature bar has
+  // come under the pointer: it was not for the button that is there now
+  let first = null;
+  document.addEventListener('click', e => {
+    const bar = e.target.closest && e.target.closest('#featureBar');
+    if (e.detail < 2) first = bar; else if (bar && !first) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
   // a menu item that stands for a button elsewhere
   for (const it of document.querySelectorAll('[data-click]')) it.addEventListener('click', () => { const t = document.getElementById(it.dataset.click); if (t) t.click(); });
 }

@@ -95,13 +95,15 @@ try { if (!TEST_MODE && localStorage.getItem(SIDE_KEY) === 'off') sideShown(fals
 click('btnHelpKeys', () => { const d = document.getElementById('helpDialog'); d.showModal(); d.scrollTop = 0; for (const e of d.querySelectorAll('*')) if (e.scrollTop) e.scrollTop = 0; });
 click('helpClose', () => document.getElementById('helpDialog').close());
 /* Undo and Redo, the arrows and the Edit menu's rows alike, live when there is something to undo or redo: in a sketch
-   the sketch's own steps, else the document's. Delete is live when something it takes away is selected. */
+   the sketch's own steps, else the document's; not while a feature's panel is open, as with the keys (the steps would go
+   behind it, and its OK would lose them). Delete is live when something it takes away is selected. */
 function editShown() {
-  const none = { btnUndo: !(app.sketch ? SK.undo : app.history).length, btnRedo: !(app.sketch ? SK.redoStack : app.future).length };
+  const panel = !app.sketch && !!app.editing, none = { btnUndo: panel || !(app.sketch ? SK.undo : app.history).length, btnRedo: panel || !(app.sketch ? SK.redoStack : app.future).length };
   for (const [id, off] of Object.entries(none)) for (const b of document.querySelectorAll('#' + id + ', [data-click="' + id + '"]')) b.disabled = off;
+  for (const [id, words, key] of [['btnUndo', 'Undo', 'Ctrl+Z'], ['btnRedo', 'Redo', 'Ctrl+Y']]) document.getElementById(id).title = words + ' (' + key + ')' + (panel ? ': press OK or Cancel in the panel first' : id === 'btnUndo' && none[id] && !app.sketch ? ': nothing done since the page or the document was opened. File › Earlier versions has older copies' : '');
   document.getElementById('btnDelete').disabled = !deletable();
 }
-for (const ev of ['history', 'sketch', 'doc', 'tab']) on(ev, editShown);
+for (const ev of ['history', 'sketch', 'doc', 'tab', 'editing']) on(ev, editShown);
 click('btnEdit', editShown);
 wireBusy();
 /* the dot at Save (what it means is in the button's own tip too), and the mark of a copy opened from a link */

@@ -1,5 +1,5 @@
 import { measureReadout } from '../core/measure.js';
-import { asmItems } from './assembly.js';
+import { asmItems, asmShown } from './assembly.js';
 import { MATERIALS, appliedCount, canMove, featureLabel, newFeature, partLook } from '../core/doc.js';
 import { h } from '../../../shared/ui/dom.js';
 import { acctMark } from '../../../shared/ui/pro.js';
@@ -153,8 +153,10 @@ export function renderPanel() {
     eyeBtn(off, !solid ? f.name : parts.length ? (parts.length === 1 ? 'the part ' : 'the parts ') + f.name + ' made' : f.name + ' (suppress it: the model without it)', () => toggleFeatureShown(i)),
     h('button', { type: 'button', class: 'cad-more', 'aria-label': 'More for ' + f.name, title: 'More', onclick: e => { e.stopPropagation(); const r = e.target.getBoundingClientRect(); featureMenu(i, r.left, r.bottom + 2); } }, '⋯'),
     err ? h('span', { class: 'cad-ferr' }, st.error) : null);
-    li.addEventListener('dblclick', () => editFeature(i));
-    li.addEventListener('click', e => { if (wantsFeatures) { fieldPick({ kind: 'feature', feature: f.id }); return; } if (f.type === 'sketch' && SKETCH_BOXES.includes(fieldWants()) && !e.target.closest('button, input')) { fieldPick({ kind: 'sketch', sketch: f.id }); return; } if (f.type === 'plane' && fieldWants() === 'plane' && !e.target.closest('button, input')) { if (i < app.editing.at) fieldPick({ kind: 'plane', feature: f.id, name: f.name }); return; } if (e.target.closest('button, input') || app.sketch || app.editing) return; app.picked = app.picked === f.id ? null : f.id; emit('picked'); });
+    // (while the open panel is asking for features a click is an answer to it, and the second of a double-click nothing more:
+    // it neither takes the feature out again nor opens it in place of the panel)
+    li.addEventListener('dblclick', () => { if (fieldWants() !== 'features') editFeature(i); });
+    li.addEventListener('click', e => { if (wantsFeatures) { if (e.detail < 2) fieldPick({ kind: 'feature', feature: f.id }); return; } if (f.type === 'sketch' && SKETCH_BOXES.includes(fieldWants()) && !e.target.closest('button, input')) { fieldPick({ kind: 'sketch', sketch: f.id }); return; } if (f.type === 'plane' && fieldWants() === 'plane' && !e.target.closest('button, input')) { if (i < app.editing.at) fieldPick({ kind: 'plane', feature: f.id, name: f.name }); return; } if (e.target.closest('button, input') || app.sketch || app.editing) return; app.picked = app.picked === f.id ? null : f.id; emit('picked'); });
     li.addEventListener('keydown', e => { if (e.key === 'Enter') editFeature(i); if (e.key === 'Delete') deleteFeature(i); });
     li.addEventListener('contextmenu', e => { e.preventDefault(); featureMenu(i, e.clientX, e.clientY); });
     li.addEventListener('dragstart', e => { e.dataTransfer.setData('text/x-jekcad-feature', String(i)); e.dataTransfer.effectAllowed = 'move'; });
@@ -252,8 +254,8 @@ async function measureShown() {
   const seq = ++measureSeq;
   if (!picks.length || app.sketch) { box.hidden = true; return; }
   let m;
-  // (in an assembly each pick is measured where its part is placed)
-  try { m = app.asm ? await kernelAsk('asmMeasure', { picks: picks.map(s => Object.assign({}, asmItems([s.part])[0], { kind: s.kind, index: s.index })) }) : await kernelAsk('measure', { picks, doc: app.doc }); } catch (err) { box.hidden = true; return; }
+  // (in an assembly each pick is measured where its part is shown: with a mate being made, where that would put it)
+  try { m = app.asm ? await kernelAsk('asmMeasure', { picks: picks.map(s => Object.assign({}, asmItems([s.part], false, asmShown())[0], { kind: s.kind, index: s.index })) }) : await kernelAsk('measure', { picks, doc: app.doc }); } catch (err) { box.hidden = true; return; }
   if (seq !== measureSeq) return;
   // the readout: a tab at the foot of the view with the one value most likely wanted (between two parallel faces,
   // how far apart), opened to every value; a value clicked is copied

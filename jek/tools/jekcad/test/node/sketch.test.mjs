@@ -517,6 +517,12 @@ test('a sketch is worked out by its groups of joined shapes: a drag solves the o
 
 test('a comma typed for a point is refused with what to write; what a file says still reads as it did (CB-142)', () => {
   assert.throws(() => typedExpr('12,5', {}, 'len'), /use a point: 12\.5$/);
+  // the feature panels and the Variables table say the same; what they read, they read as before (CB-181)
+  assert.throws(() => evalExpr('12,5', {}, 'len'), /^Error: use a point: 12\.5$/);
+  assert.equal(evalVars([{ name: 'w', expr: '2 * 12,5', kind: 'len' }]).errors.w, 'use a point: 12.5');
+  assert.equal(evalExpr('12,500', {}, 'len'), 12500);
+  assert.equal(evalExpr('max(1,2)', {}, 'len'), 2);
+  assert.throws(() => evalExpr('1,000 / 0', {}, 'len'), /not a finite number/);
   assert.throws(() => typedExpr('12,500', {}, 'len'), /use a point: 12\.500 \(or 12500, without a comma\)/);
   assert.throws(() => typedExpr('2 * (3,25 + 1)', {}, 'len'), /use a point: 3\.25$/);
   assert.throws(() => typedExpr('1,234,567', {}, 'len'), /write 1234567, without a comma/);

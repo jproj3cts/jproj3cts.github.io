@@ -1831,7 +1831,9 @@ export function sketchBar() {
   // (the panel of a picture, a text or a curve goes with its sketch)
   if (!app.sketch) { const p = document.getElementById('skEdit'); if (p) p.remove(); document.getElementById('over').title = ''; return; }
   const btn = (id, title, icon, on) => h('button', { type: 'button', class: 'rt-btn rt-icon quiet cad-tool' + (on ? ' on' : ''), 'data-sktool': id, 'data-icon': icon, title, 'aria-label': title, 'aria-pressed': String(!!on), onclick: () => setTool(id) });
-  const num = (label, key, title) => h('label', { class: 'cad-skin', title }, label, h('input', { type: 'text', value: String(SK[key]), size: '4', 'data-skopt': key, onchange: e => { SK[key] = key === 'polySides' ? Math.max(3, Math.min(64, parseInt(e.target.value, 10) || 6)) : e.target.value; } }));
+  // (a distance that cannot be read is marked, and said as it is typed rather than when a tool comes to use it)
+  const lenOk = (box, key, say) => { let why = ''; if (key !== 'polySides') try { typedLen(SK[key]); } catch (err) { why = err.message; } box.classList.toggle('bad', !!why); if (why) box.setAttribute('aria-invalid', 'true'); else box.removeAttribute('aria-invalid'); if (why && say) sayBad({ offsetD: 'Offset', filletR: 'Fillet radius', chamferD: 'Chamfer distance' }[key] + ': ' + why); return box; };
+  const num = (label, key, title) => h('label', { class: 'cad-skin', title }, label, lenOk(h('input', { type: 'text', value: String(SK[key]), size: '4', 'data-skopt': key, onchange: e => { SK[key] = key === 'polySides' ? Math.max(3, Math.min(64, parseInt(e.target.value, 10) || 6)) : e.target.value; lenOk(e.target, key, true); } }), key));
   bar.replaceChildren(...[h('span', { class: 'cad-skname' }, app.sketch.f.name),
     ...SK_TOOLS.map(t => {
       if (t === 'sep') return h('span', { class: 'rt-qsep' });

@@ -67,6 +67,10 @@ export async function checkSaving(b, base, ok, shot) {
     await P.draw(); const drawn = await P.open();
     await P.reload(); r = [drawn, await P.open(), await P.said()]; await shot(q, 'saving-sketch-back');
     ok('The very first sketch, not finished, is open again after a reload, and said to be (CB-120)', r[0] === 'Sketch 1,true,4,4' && r[1] === r[0] && /^Your work from today \d\d:\d\d is back, with “Sketch 1” open as you left it$/.test(r[2]), JSON.stringify(r));
+    // (its own steps too, each on its own)
+    { const n = () => J(() => window.JEKcad.app.sketch.f.ents.length); await P.rect([40, 5], [55, 20]); const two = await n(); await P.reload(); const back = await n(); await P.go('btnUndo'); await P.wait(200); const one = await n(); await P.go('btnRedo'); await P.wait(200);
+      const redone = await n(); for (let i = 0; i < 9 && await n() > 4; i++) await P.go('btnUndo');
+      ok('Undo after a reload takes back one step of the sketch, and Redo returns it (CB-185)', two === 8 && back === 8 && one === 4 && redone === 8 && await n() === 4, JSON.stringify([two, back, one, redone])); }
     await q.click('#sketchOk'); await P.settle(); await P.wait(900); const after = await P.kept(); await P.reload(); r = [after, await P.open(), await J(() => window.JEKcad.app.doc.features.length)];
     ok('Finished, it is in the document and no longer kept beside it (CB-120)', r[0] === null && r[1] === '' && r[2] === 1, JSON.stringify(r));
     await q.dblclick('.cad-frow-f[data-i="0"]'); await P.sketching(); await P.rect([40, 5], [50, 12]);

@@ -1150,7 +1150,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-frow { display: grid; grid-template-columns: 1fr; gap: 0.15rem; }
   .cad-frow > label { font-size: 0.74rem; color: var(--jek-ink-soft); }
   .cad-frow input[type="text"], .cad-frow select { font-size: 0.82rem; width: 100%; box-sizing: border-box; }
-  .cad-frow input.bad { border-color: var(--jek-red); }
+  .cad-frow input.bad, .cad-skin input.bad { border-color: var(--jek-red); }
   .cad-frow.check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; }
   .cad-fval { font: 0.72rem var(--jek-mono); color: var(--jek-ink-soft); min-height: 0.9rem; }
   .cad-fval.bad { color: var(--jek-red); font-family: inherit; }
@@ -1619,6 +1619,10 @@ function exprTokens(s) {
 }
 /* an expression's value: kind 'len' (mm), 'ang' (degrees) or 'num'; vars maps a variable's name (no #) to its value */
 function evalExpr(text, vars, kind) {
+  // (what is wrong with it may be a decimal comma: then what to write instead is said)
+  try { return exprValue(text, vars, kind); } catch (err) { throw new Error((/out of place/.test(err.message) && commaWords(text)) || err.message); }
+}
+function exprValue(text, vars, kind) {
   if (typeof text === 'number') { if (!Number.isFinite(text)) throw new Error('not a number'); return text; }
   const src = String(text == null ? '' : text).trim();
   if (!src) throw new Error('empty');
@@ -1667,6 +1671,12 @@ function evalExpr(text, vars, kind) {
 /* a value as someone types it now: evalExpr, but a comma in a number is refused with what to write instead. (12,500 in a
    file reads as 12500, as it did when it was saved; someone who writes a decimal comma means 12.5 by it) */
 function typedExpr(text, vars, kind) {
+  const why = commaWords(text);
+  if (why) throw new Error(why);
+  return evalExpr(text, vars, kind);
+}
+/* what to write in place of a number with a comma in it, or '' */
+function commaWords(text) {
   const s = String(text == null ? '' : text), calls = [];
   let name = false;
   for (let i = 0; i < s.length; i++) {
@@ -1675,12 +1685,12 @@ function typedExpr(text, vars, kind) {
     // (between a function's brackets a comma parts its values)
     else if (c === ',' && !calls[calls.length - 1] && /\d/.test(s[i - 1] || '') && /\d/.test(s[i + 1] || '')) {
       const from = /[\d.,]*$/.exec(s.slice(0, i))[0], num = from + /^[\d.,]*/.exec(s.slice(i))[0], bare = num.replace(/,/g, '');
-      if (num.split(',').length > 2 || num.includes('.')) throw new Error('write ' + bare + ', without a comma');
-      throw new Error('use a point: ' + num.replace(',', '.') + (/,\d{3}$/.test(num) ? ' (or ' + bare + ', without a comma)' : ''));
+      if (num.split(',').length > 2 || num.includes('.')) return 'write ' + bare + ', without a comma';
+      return 'use a point: ' + num.replace(',', '.') + (/,\d{3}$/.test(num) ? ' (or ' + bare + ', without a comma)' : '');
     }
     if (!/\s/.test(c)) name = /[A-Za-z0-9_]/.test(c) && (name || /[A-Za-z_]/.test(c));
   }
-  return evalExpr(text, vars, kind);
+  return '';
 }
 /* the Variables table, in order (a variable may use those above it): { values: {name: value}, errors: {name: why} } */
 const VAR_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,31}$/;
@@ -8090,6 +8100,13 @@ function wireMenus() {
   }
   document.addEventListener('click', e => { if (!e.target.closest('.rt-menu .rt-sub, .cad-pop')) closeMenus(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
+  // the second click of a double-click on something that then went (a sketch's Cancel or Finish), where the feature bar has
+  // come under the pointer: it was not for the button that is there now
+  let first = null;
+  document.addEventListener('click', e => {
+    const bar = e.target.closest && e.target.closest('#featureBar');
+    if (e.detail < 2) first = bar; else if (bar && !first) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
   // a menu item that stands for a button elsewhere
   for (const it of document.querySelectorAll('[data-click]')) it.addEventListener('click', () => { const t = document.getElementById(it.dataset.click); if (t) t.click(); });
 }
@@ -10609,7 +10626,9 @@ function sketchBar() {
   // (the panel of a picture, a text or a curve goes with its sketch)
   if (!app.sketch) { const p = document.getElementById('skEdit'); if (p) p.remove(); document.getElementById('over').title = ''; return; }
   const btn = (id, title, icon, on) => h('button', { type: 'button', class: 'rt-btn rt-icon quiet cad-tool' + (on ? ' on' : ''), 'data-sktool': id, 'data-icon': icon, title, 'aria-label': title, 'aria-pressed': String(!!on), onclick: () => setTool(id) });
-  const num = (label, key, title) => h('label', { class: 'cad-skin', title }, label, h('input', { type: 'text', value: String(SK[key]), size: '4', 'data-skopt': key, onchange: e => { SK[key] = key === 'polySides' ? Math.max(3, Math.min(64, parseInt(e.target.value, 10) || 6)) : e.target.value; } }));
+  // (a distance that cannot be read is marked, and said as it is typed rather than when a tool comes to use it)
+  const lenOk = (box, key, say) => { let why = ''; if (key !== 'polySides') try { typedLen(SK[key]); } catch (err) { why = err.message; } box.classList.toggle('bad', !!why); if (why) box.setAttribute('aria-invalid', 'true'); else box.removeAttribute('aria-invalid'); if (why && say) sayBad({ offsetD: 'Offset', filletR: 'Fillet radius', chamferD: 'Chamfer distance' }[key] + ': ' + why); return box; };
+  const num = (label, key, title) => h('label', { class: 'cad-skin', title }, label, lenOk(h('input', { type: 'text', value: String(SK[key]), size: '4', 'data-skopt': key, onchange: e => { SK[key] = key === 'polySides' ? Math.max(3, Math.min(64, parseInt(e.target.value, 10) || 6)) : e.target.value; lenOk(e.target, key, true); } }), key));
   bar.replaceChildren(...[h('span', { class: 'cad-skname' }, app.sketch.f.name),
     ...SK_TOOLS.map(t => {
       if (t === 'sep') return h('span', { class: 'rt-qsep' });
@@ -11153,12 +11172,14 @@ function okDialog() {
   if (!E || E.sketchPlane) return;
   const f = E.f, rep = app.result && app.result.preview && app.result.preview.rep, steep = badDraft(E);
   E.okFor = null;
-  if (steep) { toast('OK needs another value: ' + steep + '. Change it, or press Cancel.', true); return; }
+  // (what stopped it, said until it is put right: wireDialog)
+  const no = words => { E.said = words; toast(words, true); };
+  if (steep) { no('OK needs another value: ' + steep + '. Change it, or press Cancel.'); return; }
   // (a new one that cannot be made is not put in the list: the panel stays, saying why. A saved one can be left so. What
   // was typed just before OK is made first, to know: OK goes on by itself when it is)
   if (E.isNew && regenPending()) { E.okFor = JSON.stringify(f); const st = document.getElementById('featureStatus'); if (st) { st.textContent = 'Working…'; st.className = 'cad-fstatus'; } return; }
   if (E.isNew && rep && rep.id === f.id && !rep.ok) {
-    toast(/^it makes nothing/.test(rep.error) ? featureLabel(f.type) + ' makes nothing as it is. Change what it takes or how far it goes, or press Cancel.' : featureLabel(f.type) + ' cannot be made yet: ' + repWords(rep)[0] + '. Change it, or press Cancel.', true);
+    no(/^it makes nothing/.test(rep.error) ? featureLabel(f.type) + ' makes nothing as it is. Change what it takes or how far it goes, or press Cancel.' : featureLabel(f.type) + ' cannot be made yet: ' + repWords(rep)[0] + '. Change it, or press Cancel.');
     return;
   }
   if (f.type === 'lpattern') oneRow(f);
@@ -11179,6 +11200,7 @@ function closeDialog(regen) {
   if (regen !== false || true) regenNow();
 }
 /* ---------- the Variables table ---------- */
+let pressed = false;                                 // a mouse button is down
 function showVariables() {
   if (!editGate()) return;
   const dlg = document.getElementById('varsDialog'), body = document.getElementById('varsBody');
@@ -11193,7 +11215,9 @@ function showVariables() {
     });
   };
   // (said in the dialog, under the row: a note on the page would be behind it)
-  const refused = (row, why) => { const was = body.querySelector('.cad-varbad'); if (was) was.remove(); if (why) row.after(h('tr', { class: 'cad-varbad', role: 'alert' }, h('td', { colspan: '6' }, why))); };
+  // (with the mouse pressed, as when the next box is clicked, only once the clicks are over: the window grows by a line, and
+  // the box would move from under them)
+  const refused = (row, why) => { if (pressed) { setTimeout(() => refused(row, why), 450); return; } const was = body.querySelector('.cad-varbad'); if (was) was.remove(); if (why) row.after(h('tr', { class: 'cad-varbad', role: 'alert' }, h('td', { colspan: '6' }, why))); };
   const draw = () => {
     const rows = app.doc.variables.map((v, i) => {
       const set = (k, x) => { checkpoint(); v[k] = x; changed(); worked(); };
@@ -11221,6 +11245,9 @@ function setPartLook(id, k, v) {
   changed();
 }
 function wireDialog() {
+  window.addEventListener('pointerdown', () => { pressed = true; }, true);
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { pressed = false; }, true);
+  on('model', () => { const E = app.editing, rep = app.result && app.result.preview && app.result.preview.rep; if (E && E.said && rep && rep.ok && !badDraft(E)) { toastOff(E.said); E.said = ''; } });
   on('model', () => { const st = app.editing && document.getElementById('featureStatus'), rep = app.result.preview && app.result.preview.rep; if (st && rep) { const [says, how] = repWords(rep); st.textContent = says; st.className = 'cad-fstatus' + how; } });
   // an OK that waited for the model: gone on with, unless something was changed since, or the model was not made
   on('model', () => { const E = app.editing; if (!E || !E.okFor || regenPending()) return; if (E.okFor === JSON.stringify(E.f)) okDialog(); else E.okFor = null; });
@@ -11377,8 +11404,10 @@ function renderPanel() {
     eyeBtn(off, !solid ? f.name : parts.length ? (parts.length === 1 ? 'the part ' : 'the parts ') + f.name + ' made' : f.name + ' (suppress it: the model without it)', () => toggleFeatureShown(i)),
     h('button', { type: 'button', class: 'cad-more', 'aria-label': 'More for ' + f.name, title: 'More', onclick: e => { e.stopPropagation(); const r = e.target.getBoundingClientRect(); featureMenu(i, r.left, r.bottom + 2); } }, '⋯'),
     err ? h('span', { class: 'cad-ferr' }, st.error) : null);
-    li.addEventListener('dblclick', () => editFeature(i));
-    li.addEventListener('click', e => { if (wantsFeatures) { fieldPick({ kind: 'feature', feature: f.id }); return; } if (f.type === 'sketch' && SKETCH_BOXES.includes(fieldWants()) && !e.target.closest('button, input')) { fieldPick({ kind: 'sketch', sketch: f.id }); return; } if (f.type === 'plane' && fieldWants() === 'plane' && !e.target.closest('button, input')) { if (i < app.editing.at) fieldPick({ kind: 'plane', feature: f.id, name: f.name }); return; } if (e.target.closest('button, input') || app.sketch || app.editing) return; app.picked = app.picked === f.id ? null : f.id; emit('picked'); });
+    // (while the open panel is asking for features a click is an answer to it, and the second of a double-click nothing more:
+    // it neither takes the feature out again nor opens it in place of the panel)
+    li.addEventListener('dblclick', () => { if (fieldWants() !== 'features') editFeature(i); });
+    li.addEventListener('click', e => { if (wantsFeatures) { if (e.detail < 2) fieldPick({ kind: 'feature', feature: f.id }); return; } if (f.type === 'sketch' && SKETCH_BOXES.includes(fieldWants()) && !e.target.closest('button, input')) { fieldPick({ kind: 'sketch', sketch: f.id }); return; } if (f.type === 'plane' && fieldWants() === 'plane' && !e.target.closest('button, input')) { if (i < app.editing.at) fieldPick({ kind: 'plane', feature: f.id, name: f.name }); return; } if (e.target.closest('button, input') || app.sketch || app.editing) return; app.picked = app.picked === f.id ? null : f.id; emit('picked'); });
     li.addEventListener('keydown', e => { if (e.key === 'Enter') editFeature(i); if (e.key === 'Delete') deleteFeature(i); });
     li.addEventListener('contextmenu', e => { e.preventDefault(); featureMenu(i, e.clientX, e.clientY); });
     li.addEventListener('dragstart', e => { e.dataTransfer.setData('text/x-jekcad-feature', String(i)); e.dataTransfer.effectAllowed = 'move'; });
@@ -11476,8 +11505,8 @@ async function measureShown() {
   const seq = ++measureSeq;
   if (!picks.length || app.sketch) { box.hidden = true; return; }
   let m;
-  // (in an assembly each pick is measured where its part is placed)
-  try { m = app.asm ? await kernelAsk('asmMeasure', { picks: picks.map(s => Object.assign({}, asmItems([s.part])[0], { kind: s.kind, index: s.index })) }) : await kernelAsk('measure', { picks, doc: app.doc }); } catch (err) { box.hidden = true; return; }
+  // (in an assembly each pick is measured where its part is shown: with a mate being made, where that would put it)
+  try { m = app.asm ? await kernelAsk('asmMeasure', { picks: picks.map(s => Object.assign({}, asmItems([s.part], false, asmShown())[0], { kind: s.kind, index: s.index })) }) : await kernelAsk('measure', { picks, doc: app.doc }); } catch (err) { box.hidden = true; return; }
   if (seq !== measureSeq) return;
   // the readout: a tab at the foot of the view with the one value most likely wanted (between two parallel faces,
   // how far apart), opened to every value; a value clicked is copied
@@ -11530,8 +11559,7 @@ async function studioParts(t) {
   return out.parts;
 }
 /* the instances as the kernel is asked about them: each its studio, its part, its place and turn (ids: only those) */
-function asmItems(ids, all) {
-  const A = app.asm;
+function asmItems(ids, all, A = app.asm) {
   // (through the sub-assemblies: each part shown, by its path; an id asked for is a part's path or an instance at the
   // top; all: the hidden ones too, as a bill of materials counts them)
   return A ? leavesOf(A).filter(L => (ids ? ids.includes(L.id) || ids.includes(L.top) : all || !L.hidden)).map(L => ({ doc: tabOf(L.studio), part: L.part, id: L.id, p: L.p, q: L.q, name: leafName(L) })) : [];
@@ -13226,7 +13254,7 @@ function wireNews() {
    A browser with no room, or no store, changes nothing else: the page says once that the sketch is not kept, and asks
    before it is left.
    ========================================================================== */
-const OPEN_KEY = 'jek-cad-open-v1', STATE_KEY = 'jek-cad-state-v1', OPEN_EVERY = 800, OPEN_MAX = 1.5e6;
+const OPEN_KEY = 'jek-cad-open-v1', STATE_KEY = 'jek-cad-state-v1', OPEN_EVERY = 800, OPEN_MAX = 1.5e6, STEPS_MAX = 3e5;
 const mayKeep = () => !TEST_MODE && !EMBED && keepHere();
 const readKey = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (err) { return null; } };
 const autosaveBy = () => { try { return keptHead(localStorage.getItem(CAD_STORE_KEY)).keptBy; } catch (err) { return undefined; } };
@@ -13239,6 +13267,13 @@ function openWork() {
   if (K) return K.F && (SK.undo.length || (K.isNew && K.f.ents.length)) ? { kind: 'sketch', f: K.f, at: K.at, isNew: !!K.isNew, orig: K.orig } : null;
   if (!E || E.sketchPlane) return null;
   return E.isNew || JSON.stringify(E.f) !== JSON.stringify(app.doc.features[E.at]) ? { kind: 'panel', f: E.f, at: E.at, isNew: !!E.isNew, auto: !!E.auto } : null;
+}
+/* a sketch's own undo and redo, kept with it: the latest steps, as many as there is room for */
+function sketchSteps(w) {
+  if (w.kind !== 'sketch') return null;
+  let room = STEPS_MAX;
+  const last = list => { let n = list.length; while (n && (room -= list[n - 1].length) >= 0) n--; return list.slice(n); };
+  return { undo: last(SK.undo), redo: last(SK.redoStack) };
 }
 let openTimer = null, mine = false, lastOpen = '', unkept = false;       // mine: what is under the key is of this page's open sketch or panel
 let docMark = null;                                                        // (worked out once for each change to the document: it may hold a large import)
@@ -13254,7 +13289,7 @@ function keepOpen() {
   if (autosaveBy() !== ownMark()) keepWorkNow();
   try {
     if (text.length > OPEN_MAX) throw new Error('too large');
-    localStorage.setItem(OPEN_KEY, JSON.stringify(Object.assign({ by: ownMark(), mark: markNow(), t: Date.now() }, w)));
+    localStorage.setItem(OPEN_KEY, JSON.stringify(Object.assign({ by: ownMark(), mark: markNow(), t: Date.now(), steps: sketchSteps(w) }, w)));
     mine = true; lastOpen = text; unkept = false;
   } catch (err) {
     if (!unkept) toast('This browser has no room to keep “' + w.f.name + '” until it is finished: finish it, and save the document, before you leave the page', true);
@@ -13278,12 +13313,14 @@ function leftOf(d) {
   return left && left.f && left.mark === benchMark(JSON.stringify(fileData(normFile(d)))) ? left : null;
 }
 /* it opened again in the document it is of, which is on the page now. steps: a sketch's own undo and redo, when they are
-   still here (else one step, back to the sketch as it was opened). False when it no longer fits the document */
+   still here (else those kept with it, or one step, back to the sketch as it was opened). False when it no longer fits the document */
 async function reopenWork(left, steps) {
   const f = normFeature(left.f, left.at), F = app.doc.features, there = F[left.at];
   if (!f || app.sketch || app.editing || app.asm || app.drw || (left.isNew ? !(left.at <= F.length) || F.some(x => x.id === f.id) : !there || there.id !== f.id)) return false;
   mine = false; lastOpen = '';
   if (left.kind === 'sketch') {
+    const K = left.steps;
+    if (!steps && K && Array.isArray(K.undo) && K.undo.length && Array.isArray(K.redo)) steps = { undo: K.undo.slice(), redo: K.redo.slice() };
     if (!steps) { let o = null; try { o = JSON.parse(left.orig); } catch (err) { /* from the sketch as it is */ } o = o || f; steps = { undo: [JSON.stringify({ ents: o.ents, cons: o.cons, dims: o.dims })], redo: [] }; }
     if (!await startSketch(f, left.at, left.isNew, Object.assign({ orig: left.orig || JSON.stringify(f) }, steps))) return false;
   } else await reopenFeature(f, left.at, left.isNew, left.auto);
@@ -15037,13 +15074,15 @@ try { if (!TEST_MODE && localStorage.getItem(SIDE_KEY) === 'off') sideShown(fals
 click('btnHelpKeys', () => { const d = document.getElementById('helpDialog'); d.showModal(); d.scrollTop = 0; for (const e of d.querySelectorAll('*')) if (e.scrollTop) e.scrollTop = 0; });
 click('helpClose', () => document.getElementById('helpDialog').close());
 /* Undo and Redo, the arrows and the Edit menu's rows alike, live when there is something to undo or redo: in a sketch
-   the sketch's own steps, else the document's. Delete is live when something it takes away is selected. */
+   the sketch's own steps, else the document's; not while a feature's panel is open, as with the keys (the steps would go
+   behind it, and its OK would lose them). Delete is live when something it takes away is selected. */
 function editShown() {
-  const none = { btnUndo: !(app.sketch ? SK.undo : app.history).length, btnRedo: !(app.sketch ? SK.redoStack : app.future).length };
+  const panel = !app.sketch && !!app.editing, none = { btnUndo: panel || !(app.sketch ? SK.undo : app.history).length, btnRedo: panel || !(app.sketch ? SK.redoStack : app.future).length };
   for (const [id, off] of Object.entries(none)) for (const b of document.querySelectorAll('#' + id + ', [data-click="' + id + '"]')) b.disabled = off;
+  for (const [id, words, key] of [['btnUndo', 'Undo', 'Ctrl+Z'], ['btnRedo', 'Redo', 'Ctrl+Y']]) document.getElementById(id).title = words + ' (' + key + ')' + (panel ? ': press OK or Cancel in the panel first' : id === 'btnUndo' && none[id] && !app.sketch ? ': nothing done since the page or the document was opened. File › Earlier versions has older copies' : '');
   document.getElementById('btnDelete').disabled = !deletable();
 }
-for (const ev of ['history', 'sketch', 'doc', 'tab']) on(ev, editShown);
+for (const ev of ['history', 'sketch', 'doc', 'tab', 'editing']) on(ev, editShown);
 click('btnEdit', editShown);
 wireBusy();
 /* the dot at Save (what it means is in the button's own tip too), and the mark of a copy opened from a link */

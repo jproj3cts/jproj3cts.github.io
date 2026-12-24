@@ -257,6 +257,10 @@ export async function checkDrawing(b, base, ok, shot) {
   await click(await at(await mid(2))); await click(await at([8, 30, 10]));
   const look = await pz(2), axis = await J(() => (window.JEKcad.mateAxis ? window.JEKcad.mateAxis() : null)), says = await J(() => document.querySelector('#matePanel .cad-fstatus').textContent);
   await shot(q, 'assembly-slider');
+  // the figures of the two faces are of the parts as they are shown
+  await q.waitForFunction(() => window.JEKcad.app.sel.length === 2 && !document.getElementById('measure').hidden, null, { timeout: 5000 }).catch(() => {}); await wait(300);
+  r = await J(() => document.getElementById('measure').textContent);
+  ok('With a mate looked at, what is measured is what is shown: the two faces in one plane (CB-186)', /distance\D*0(\.0+)? mm/i.test(r), r.slice(0, 300));
   await q.click('#mateFlip'); await wait(200); const flipped = await pz(2);
   await q.click('#mateFlip'); await wait(200);
   const still = await kept() === doc0 && await J(() => window.JEKcad.app.history.length) === hist;

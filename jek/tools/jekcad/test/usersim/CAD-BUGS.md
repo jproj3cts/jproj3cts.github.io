@@ -642,3 +642,11 @@ Seen again: CB-123 (versions alike), 142 (1e9 for a side taken).
 
 CI, 24 Dec 2026: JEKcad's browser suite had stopped half way there since the afternoon (a test's picture was not among the files CI copies), and the signed-out
 box could print "null" (from CB-129's fix). Both put right.
+
+**Tried by a different agent, at 7c9d88b:** CB-177 to 183 and 185 to 187 reproduced; CB-184 partly (a copy kept with a sketch open does reopen with it and says so; not after
+Undo, Finish and then the "Before opening" row). CB-178 at 1366 and 1400 px wide; CB-179 from the bar's button alone, and OK then lost the undone steps; CB-182 the first time only.
+
+**Fixed (each with a test that fails without it):** CB-177 (the second click of a double-click neither opens the feature nor takes it out again), CB-178, CB-179 (Undo and Redo grey
+while a panel is open, their tip says why), CB-180, CB-181 (the same words everywhere; what was read before is read the same), CB-182, CB-183 (the fillet's and the chamfer's boxes
+in the bar too), CB-185 (a sketch's steps are kept with it, up to 300 kB; Undo's tip says where older copies are after a reload), CB-186.
+**Left:** CB-184 (what was finished is in the document and Undo brings it back). **The owner's:** CB-187 (left out on purpose now; I would show them).

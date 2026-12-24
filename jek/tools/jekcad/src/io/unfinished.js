@@ -21,7 +21,7 @@ import { begunFrom, cadParts, keepWorkNow, keeper, savedLink } from './files.js'
    A browser with no room, or no store, changes nothing else: the page says once that the sketch is not kept, and asks
    before it is left.
    ========================================================================== */
-const OPEN_KEY = 'jek-cad-open-v1', STATE_KEY = 'jek-cad-state-v1', OPEN_EVERY = 800, OPEN_MAX = 1.5e6;
+const OPEN_KEY = 'jek-cad-open-v1', STATE_KEY = 'jek-cad-state-v1', OPEN_EVERY = 800, OPEN_MAX = 1.5e6, STEPS_MAX = 3e5;
 const mayKeep = () => !TEST_MODE && !EMBED && keepHere();
 const readKey = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (err) { return null; } };
 const autosaveBy = () => { try { return keptHead(localStorage.getItem(CAD_STORE_KEY)).keptBy; } catch (err) { return undefined; } };
@@ -34,6 +34,13 @@ export function openWork() {
   if (K) return K.F && (SK.undo.length || (K.isNew && K.f.ents.length)) ? { kind: 'sketch', f: K.f, at: K.at, isNew: !!K.isNew, orig: K.orig } : null;
   if (!E || E.sketchPlane) return null;
   return E.isNew || JSON.stringify(E.f) !== JSON.stringify(app.doc.features[E.at]) ? { kind: 'panel', f: E.f, at: E.at, isNew: !!E.isNew, auto: !!E.auto } : null;
+}
+/* a sketch's own undo and redo, kept with it: the latest steps, as many as there is room for */
+function sketchSteps(w) {
+  if (w.kind !== 'sketch') return null;
+  let room = STEPS_MAX;
+  const last = list => { let n = list.length; while (n && (room -= list[n - 1].length) >= 0) n--; return list.slice(n); };
+  return { undo: last(SK.undo), redo: last(SK.redoStack) };
 }
 let openTimer = null, mine = false, lastOpen = '', unkept = false;       // mine: what is under the key is of this page's open sketch or panel
 let docMark = null;                                                        // (worked out once for each change to the document: it may hold a large import)
@@ -49,7 +56,7 @@ function keepOpen() {
   if (autosaveBy() !== ownMark()) keepWorkNow();
   try {
     if (text.length > OPEN_MAX) throw new Error('too large');
-    localStorage.setItem(OPEN_KEY, JSON.stringify(Object.assign({ by: ownMark(), mark: markNow(), t: Date.now() }, w)));
+    localStorage.setItem(OPEN_KEY, JSON.stringify(Object.assign({ by: ownMark(), mark: markNow(), t: Date.now(), steps: sketchSteps(w) }, w)));
     mine = true; lastOpen = text; unkept = false;
   } catch (err) {
     if (!unkept) toast('This browser has no room to keep “' + w.f.name + '” until it is finished: finish it, and save the document, before you leave the page', true);
@@ -73,12 +80,14 @@ export function leftOf(d) {
   return left && left.f && left.mark === benchMark(JSON.stringify(fileData(normFile(d)))) ? left : null;
 }
 /* it opened again in the document it is of, which is on the page now. steps: a sketch's own undo and redo, when they are
-   still here (else one step, back to the sketch as it was opened). False when it no longer fits the document */
+   still here (else those kept with it, or one step, back to the sketch as it was opened). False when it no longer fits the document */
 export async function reopenWork(left, steps) {
   const f = normFeature(left.f, left.at), F = app.doc.features, there = F[left.at];
   if (!f || app.sketch || app.editing || app.asm || app.drw || (left.isNew ? !(left.at <= F.length) || F.some(x => x.id === f.id) : !there || there.id !== f.id)) return false;
   mine = false; lastOpen = '';
   if (left.kind === 'sketch') {
+    const K = left.steps;
+    if (!steps && K && Array.isArray(K.undo) && K.undo.length && Array.isArray(K.redo)) steps = { undo: K.undo.slice(), redo: K.redo.slice() };
     if (!steps) { let o = null; try { o = JSON.parse(left.orig); } catch (err) { /* from the sketch as it is */ } o = o || f; steps = { undo: [JSON.stringify({ ents: o.ents, cons: o.cons, dims: o.dims })], redo: [] }; }
     if (!await startSketch(f, left.at, left.isNew, Object.assign({ orig: left.orig || JSON.stringify(f) }, steps))) return false;
   } else await reopenFeature(f, left.at, left.isNew, left.auto);

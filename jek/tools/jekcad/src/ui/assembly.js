@@ -34,8 +34,7 @@ export async function studioParts(t) {
   return out.parts;
 }
 /* the instances as the kernel is asked about them: each its studio, its part, its place and turn (ids: only those) */
-export function asmItems(ids, all) {
-  const A = app.asm;
+export function asmItems(ids, all, A = app.asm) {
   // (through the sub-assemblies: each part shown, by its path; an id asked for is a part's path or an instance at the
   // top; all: the hidden ones too, as a bill of materials counts them)
   return A ? leavesOf(A).filter(L => (ids ? ids.includes(L.id) || ids.includes(L.top) : all || !L.hidden)).map(L => ({ doc: tabOf(L.studio), part: L.part, id: L.id, p: L.p, q: L.q, name: leafName(L) })) : [];
@@ -133,7 +132,7 @@ export async function asmRegen() {
 }
 /* the instances as the view's parts (only the ones that moved are made again); with a mate being made, where it would
    put them (AS.mate.look: the document's stay where they are until it is made) */
-const asmShown = () => (AS.mate && AS.mate.look && app.asm ? { instances: AS.mate.look } : app.asm);
+export const asmShown = () => (AS.mate && AS.mate.look && app.asm ? { instances: AS.mate.look } : app.asm);
 function showAsm() {
   const A = asmShown(), parts = [], live = new Set();
   for (const L of leavesOf(A)) {

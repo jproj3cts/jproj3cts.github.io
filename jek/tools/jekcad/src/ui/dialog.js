@@ -6,7 +6,7 @@ import { evalExpr, evalVars, exprIsFormula, fmtNum } from '../core/units.js';
 import { h } from '../../../shared/ui/dom.js';
 import { chooseFile, newerCloudFile, readCloudFile } from '../../../shared/io/my-files.js';
 import { importData, notModel } from '../io/files.js';
-import { app, changed, checkpoint, editGate, emit, on, regenNow, regenPending, regenSoon, toast } from './app.js';
+import { app, changed, checkpoint, editGate, emit, on, regenNow, regenPending, regenSoon, toast, toastOff } from './app.js';
 import { planeCorners, planeWords, regionsCached, regionsShown, setTool, shownPlanes, splitDefaultPts, splitPts, startSketch } from './sketcher.js';
 import { V, project, pxToMm } from './view3d.js';
 import { toWorld } from '../engines/kernel.js';
@@ -526,12 +526,14 @@ export function okDialog() {
   if (!E || E.sketchPlane) return;
   const f = E.f, rep = app.result && app.result.preview && app.result.preview.rep, steep = badDraft(E);
   E.okFor = null;
-  if (steep) { toast('OK needs another value: ' + steep + '. Change it, or press Cancel.', true); return; }
+  // (what stopped it, said until it is put right: wireDialog)
+  const no = words => { E.said = words; toast(words, true); };
+  if (steep) { no('OK needs another value: ' + steep + '. Change it, or press Cancel.'); return; }
   // (a new one that cannot be made is not put in the list: the panel stays, saying why. A saved one can be left so. What
   // was typed just before OK is made first, to know: OK goes on by itself when it is)
   if (E.isNew && regenPending()) { E.okFor = JSON.stringify(f); const st = document.getElementById('featureStatus'); if (st) { st.textContent = 'Working…'; st.className = 'cad-fstatus'; } return; }
   if (E.isNew && rep && rep.id === f.id && !rep.ok) {
-    toast(/^it makes nothing/.test(rep.error) ? featureLabel(f.type) + ' makes nothing as it is. Change what it takes or how far it goes, or press Cancel.' : featureLabel(f.type) + ' cannot be made yet: ' + repWords(rep)[0] + '. Change it, or press Cancel.', true);
+    no(/^it makes nothing/.test(rep.error) ? featureLabel(f.type) + ' makes nothing as it is. Change what it takes or how far it goes, or press Cancel.' : featureLabel(f.type) + ' cannot be made yet: ' + repWords(rep)[0] + '. Change it, or press Cancel.');
     return;
   }
   if (f.type === 'lpattern') oneRow(f);
@@ -552,6 +554,7 @@ export function closeDialog(regen) {
   if (regen !== false || true) regenNow();
 }
 /* ---------- the Variables table ---------- */
+let pressed = false;                                 // a mouse button is down
 export function showVariables() {
   if (!editGate()) return;
   const dlg = document.getElementById('varsDialog'), body = document.getElementById('varsBody');
@@ -566,7 +569,9 @@ export function showVariables() {
     });
   };
   // (said in the dialog, under the row: a note on the page would be behind it)
-  const refused = (row, why) => { const was = body.querySelector('.cad-varbad'); if (was) was.remove(); if (why) row.after(h('tr', { class: 'cad-varbad', role: 'alert' }, h('td', { colspan: '6' }, why))); };
+  // (with the mouse pressed, as when the next box is clicked, only once the clicks are over: the window grows by a line, and
+  // the box would move from under them)
+  const refused = (row, why) => { if (pressed) { setTimeout(() => refused(row, why), 450); return; } const was = body.querySelector('.cad-varbad'); if (was) was.remove(); if (why) row.after(h('tr', { class: 'cad-varbad', role: 'alert' }, h('td', { colspan: '6' }, why))); };
   const draw = () => {
     const rows = app.doc.variables.map((v, i) => {
       const set = (k, x) => { checkpoint(); v[k] = x; changed(); worked(); };
@@ -594,6 +599,9 @@ export function setPartLook(id, k, v) {
   changed();
 }
 export function wireDialog() {
+  window.addEventListener('pointerdown', () => { pressed = true; }, true);
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { pressed = false; }, true);
+  on('model', () => { const E = app.editing, rep = app.result && app.result.preview && app.result.preview.rep; if (E && E.said && rep && rep.ok && !badDraft(E)) { toastOff(E.said); E.said = ''; } });
   on('model', () => { const st = app.editing && document.getElementById('featureStatus'), rep = app.result.preview && app.result.preview.rep; if (st && rep) { const [says, how] = repWords(rep); st.textContent = says; st.className = 'cad-fstatus' + how; } });
   // an OK that waited for the model: gone on with, unless something was changed since, or the model was not made
   on('model', () => { const E = app.editing; if (!E || !E.okFor || regenPending()) return; if (E.okFor === JSON.stringify(E.f)) okDialog(); else E.okFor = null; });

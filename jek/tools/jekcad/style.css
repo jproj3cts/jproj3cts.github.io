@@ -169,7 +169,7 @@
   .cad-frow { display: grid; grid-template-columns: 1fr; gap: 0.15rem; }
   .cad-frow > label { font-size: 0.74rem; color: var(--jek-ink-soft); }
   .cad-frow input[type="text"], .cad-frow select { font-size: 0.82rem; width: 100%; box-sizing: border-box; }
-  .cad-frow input.bad { border-color: var(--jek-red); }
+  .cad-frow input.bad, .cad-skin input.bad { border-color: var(--jek-red); }
   .cad-frow.check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; }
   .cad-fval { font: 0.72rem var(--jek-mono); color: var(--jek-ink-soft); min-height: 0.9rem; }
   .cad-fval.bad { color: var(--jek-red); font-family: inherit; }

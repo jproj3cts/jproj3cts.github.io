@@ -162,7 +162,7 @@ export async function checkSaving(b, base, ok, shot) {
     r = await J(() => ['btnImportStep', 'btnCloudList', 'btnExportStep'].map(id => document.getElementById(id).classList.contains('rt-acctneed')));
     await q.click('.cad-part .cad-more'); r.push(...await J(() => [...document.querySelectorAll('.cad-rowmenu button')].map(x => [x.textContent.slice(0, 11), x.classList.contains('rt-acctneed')].join())));
     await q.keyboard.press('Escape');
-    ok('Import, My part studios and the part menu’s exports are marked as needing an account; nothing else in it is (CB-129)', r.join('|') === 'true|true|true|Rename,false|Volume and ,false|Export as S,true|Export as S,true|Delete part,false', r.join('|'));
+    ok('Import, My part studios and the part menu’s exports are marked as needing an account; nothing else in it is (CB-129)', r.join('|') === 'true|true|true|Rename,false|Colour…,false|Volume and ,false|Export as S,true|Export as S,true|Delete part,false', r.join('|'));
     await P.go('btnShare'); await P.wait(200); r = [await P.text('#cadSignInTitle')]; await J(() => document.getElementById('cadSignIn').close());
     await P.go('btnCloudSave'); await P.wait(200); r.push(await P.text('#cadSignIn')); await shot(q, 'saving-pro');
     await q.click('#cadSeePlans'); await P.wait(300); r.push(await J(() => [...document.querySelectorAll('dialog[open]')].map(d => d.id).join()));

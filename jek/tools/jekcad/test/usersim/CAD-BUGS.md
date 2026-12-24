@@ -615,3 +615,7 @@ Fixed on 24 Dec 2026, panels and saving, with tests: CB-120, 121, 122, 123, 124,
 and size), 145 (its words), 147, 148, 163 (said when something chosen lies inside what was left out), 170 (the picture).
 For the owner: shared/: Delete under the pointer after Make a link; no word that Undo is cleared by a newer version; compare and merge for JEKcad, JEKion
 and Boxes (they also miss a JEKray bench's boxes and a coating's tol); CB-133; Hole remembering its type and size.
+
+Fixed on 24 Dec 2026, views, measuring and drawings, with tests: CB-116, 117 (new diameters; an old one is put on again), 118, 130, 131, 132, 149, 150 (not
+where it starts), 151, 152, 153, 154, 155, 156, 157 (Cancel), 158, 165, 166 e, 173, 174. Full run of everything together: Node 129, browser 328.
+For the owner: section starting at the part's middle (150); Finish putting the view back as Cancel does (157); CB-66, 166 a to d, 167, 172.

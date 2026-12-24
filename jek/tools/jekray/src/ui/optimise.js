@@ -817,7 +817,7 @@ export function drawHistogram(cv, samples, key) {
   c.clearRect(0, 0, w, hgt);
   if (!samples.length) return;
   let lo = samples[0], hi = samples[samples.length - 1];
-  if (!(hi > lo)) { const d = Math.abs(lo) * 1e-3 || 1e-9; lo -= d; hi += d; }
+  if (!(hi - lo > 1e-9 * Math.max(Math.abs(lo), Math.abs(hi)))) { const d = Math.abs(lo) * 1e-3 || 1e-9; lo -= d; hi += d; }
   const nb = 24, bins = new Array(nb).fill(0);
   for (const v of samples) bins[clamp(Math.floor((v - lo) / (hi - lo) * nb), 0, nb - 1)]++;
   plotCsv(cv, 'tolerance trials', ['from', 'to', 'trials'], () => bins.map((b, i) => [lo + (hi - lo) * i / nb, lo + (hi - lo) * (i + 1) / nb, b]));

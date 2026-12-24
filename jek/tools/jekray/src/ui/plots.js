@@ -43,7 +43,8 @@ function axisScale(kind, a, b) {
 function axisTicks(a, b, spec, target) {
   const [k, unit] = axisScale(spec.kind, a, b);
   const A = a * k, B = b * k, span = B - A, ticks = [];
-  if (!(span > 0) || !isFinite(span)) return { ticks, unit };
+  // (none over a range that is rounding alone: a step that small cannot be counted by)
+  if (!(span > 1e-12 * Math.max(Math.abs(A), Math.abs(B))) || !isFinite(span)) return { ticks, unit };
   // (two labels at least, whatever round numbers the range happens to miss: one alone gives no scale)
   const held = s => Math.floor(B / s + 1e-9) - Math.ceil(A / s - 1e-9) + 1;
   let step = niceStep(span / Math.max(1, target));

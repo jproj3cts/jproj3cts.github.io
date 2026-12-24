@@ -353,7 +353,7 @@ export function scatRamp(v, paper) {
 }
 /* While sweeps play, a screen's irradiance keeps the brightest scale it has shown, so light
    that dims across the whole spot (a Michelson's port going dark) dims on the plot rather
-   than being scaled back up to fill it; once they stop, each plot scales to itself again */
+   than being scaled back up to fill it, and its curves the widest axis; once they stop, each plot scales to itself again */
 function holdScale(el, which, v) {
   const st = vs(el);
   if (!playing.size) { st.hold = null; return v; }
@@ -622,6 +622,8 @@ function drawDiff(cv, D, el) {
     xs1 = D.rho[D.rho.length - 1]; xs0 = -xs1; top = Math.max(...D.cutX.I, ...D.cutY.I);
   }
   if (view !== 'mtf' && view !== 'ee') { top = holdScale(el, 'psf', top); if (playing.size) yName = 'of the sweep\u2019s peak'; }
+  // (and as far along: each step's curves end where its own grid does, and the axis jumped with it)
+  { const r = holdScale(el, view === 'mtf' ? 'freq' : 'reach', xs1); if (xs0 < 0) xs0 = -r; xs1 = r; }
   if (Z.freeze && Z.freeze.top) top = Z.freeze.top;
   plotCsv(cv, el.name + ' ' + ({ mtf: 'MTF', ee: 'enclosed energy' }[view] || 'profile'),
     ['series', view === 'mtf' ? 'lp_per_mm' : 'position_mm', view === 'mtf' ? 'MTF' : view === 'ee' ? 'share_of_the_light' : 'irradiance'],

@@ -3843,6 +3843,27 @@ const TESTS = [
 
   { group: 'The Sweeps dock' },
   {
+    name: 'While a sweep plays, a screen\u2019s profile keeps one axis: the widest any step has had',
+    why: 'a 2D field through a lens swept along the beam, its spot on the screen from wide to narrow, each step\u2019s field on a grid of its own size: the axis was each step\u2019s grid, so the spot seemed to hold still and the numbers jump (SP-198). Over two cycles the axis may only grow, and in the second it stands still; paused, it is the step\u2019s own again',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), n = 8;
+      J.load(bench('axis', [src({ name: 'HeNe', x: -60, gauss: true, w0: 1, popN: 128, popModel: '2d' }), bk7Lens({ name: 'Lens', sweeps: { x: { min: -40, max: 0, freq: 1, phase: 0, wave: 'ramp', steps: n } } }), screen({ name: 'Screen', x: 60 })], { light: { rays: false, envelope: false, field: true } }));
+      try {
+        J.select('Screen', 'plots'); await wait(60);
+        [...D.querySelectorAll('#panel .rt-views button')].find(b => /rofile/.test(b.textContent)).click();
+        J.sweepPlay('Lens', 'x'); for (let i = 0; i < 1200 && J.layers().rendering; i++) await wait(25);
+        const at = () => { const c = D.querySelector('#panel canvas.rt-diffcv'); return c && c._full ? c._full.x[1] : null; }, seen = [];
+        for (const t0 = performance.now(); performance.now() - t0 < 3200;) { const v = at(); if (v !== null && v !== seen[seen.length - 1]) seen.push(v); await wait(15); }
+        const playing = seen.slice();
+        const widest = at(); J.sweepPause(); J.select(null); J.select('Screen', 'plots'); await wait(100); const still = at();
+        const ok = playing.length > 0 && playing.every((v, i) => !i || v > playing[i - 1]) && still <= widest;
+        if (!ok) console.log('profile axis', JSON.stringify({ playing, still }));
+        return ok ? 1 : 0;
+      } finally { J.sweepPause(); J.select(null); }
+    },
+  },
+  {
     name: 'A sweep paused while its field renders says where the render had got to and that playing takes it up again; its screen\u2019s profile is marked as of the sweep\u2019s peak while it plays',
     why: 'both progress lines went without a word and the count began again at 1; the profile keeps the sweep\u2019s brightest scale and its axis said of the peak (1 when all hold)',
     want: 1, tol: 0, unit: '',

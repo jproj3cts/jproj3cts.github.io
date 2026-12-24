@@ -47,7 +47,7 @@ import {
 import { aberCache, aberSource, aberrations, diffractionLater } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
 import { lampRays, screenStats, trapReport } from '../engines/screen-stats.js';
-import { beamsSaid, particleTrapLater, scatterSection } from './scatter.js';
+import { beamsSaid, particleTrapLater, scatterSection, trapProgress } from './scatter.js';
 import { scatterPrep } from '../engines/scatter.js';
 import { alignEls, changed, duplicateSel, lockedSays, moveToTab, removeEls, rotateEls, setLocked, zoomToSelection } from './actions.js';
 import { addBench, checkpoint, selectEl } from './tabs.js';
@@ -167,7 +167,9 @@ function trapSection(el) {
     return;
   }
   const box = h('div', { class: 'rt-readout' });
+  const run = isPart ? trapProgress() : null;
   panel.append(box);
+  if (run) panel.append(run.box);
   let sig = '';
   const fq = f => f === null || f === undefined ? 'none (not trapped this way)' : f >= 1e3 ? (+(f / 1e3).toPrecision(4)) + ' kHz' : (+f.toPrecision(4)) + ' Hz';
   const tK = K => Math.abs(K) >= 1 ? (+K.toPrecision(4)) + ' K' : Math.abs(K) >= 1e-3 ? (+(K * 1e3).toPrecision(4)) + ' mK' : Math.abs(K) >= 1e-6 ? (+(K * 1e6).toPrecision(4)) + ' µK' : (+(K * 1e9).toPrecision(4)) + ' nK';
@@ -175,6 +177,7 @@ function trapSection(el) {
   bindSync(box, () => {
     const PT = isPart ? particleTrapLater(el) : null, { D, busy } = isPart ? { D: null, busy: PT.busy } : diffractionLater(el), rows = [];
     const T = isPart ? PT.T : D && D.trap ? trapReport(el, D.trap) : null;
+    if (run) run.show(!T && !PT.none && busy);
     if (!T) rows.push(['', isPart ? (PT.none ? 'No Gaussian beam passes the particle.' : PT.says || 'Working out the trap…') : D && D.trapLeft && !D.trapAsked ? 'The trap is worked out when the sweep is paused: this tab was not open when the sweep began.' : busy || (D && !D.trap) ? 'Working out the trap…' : 'No Gaussian beam reaches this screen.']);
     else if (T.error) rows.push(['', 'No trap: ' + (T.error === 'no focused beam' ? 'no beam through here has a field to take.' : T.error)]);
     else {

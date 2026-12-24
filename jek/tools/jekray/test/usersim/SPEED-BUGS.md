@@ -358,3 +358,11 @@ Single runs on the shared server, before and after:
 | Polarisation spectroscopy's field | 27.4 s | 14.8 s |
 
 Left: dragging runs at 42 to 49 fps where it was 47 to 57 (the light follows now), and Young's slits' field at 34 where it was 58, right 1.8 s after letting go where it was 0.8 (target 0.5); the levitated trap's first cycle still stands still for seconds at a time; a sweep's first step is traced on the page; SP-180 (copies overlap the originals, and the cavities they make are worked out).
+
+# fix2-view merged, 24 Dec 2026
+Fixed: SP-100, SP-141 81d65c38; SP-104, 111, 114, 120, 123 (where the card lies), 129, 133 (preview box), 134, 135, 143, 148, 157 in 9048fe5c, their checks 26c8ec02; SP-184 845287a6.
+Longest stills with a servo (rough): choosing it 5.3 → 0.9 s, changing a value 4.3 → 1.5 s, Undo 3.4 → 0.7 s.
+- For the owner: a servo loop's noise is seeded by how many benches have been opened (engines/loop.js:533), so the same bench at its rail reads 271, 301 or 302 kHz after a reload. Suggested: seeded from the bench alone.
+- Left: the servo example's stills are now its screen's picture being drawn.
+- To look at: "Custom accuracy opens at its top" failed once in its group and passed since, on the old page as well.
+- Found by the first full run of the suite: the stray-reflection fix (042c0908) waited for the graphics card once more a run than before (20 reads for 19, now 19); a page drawn before its first trace threw an error (popKeyOf). The runner now fails on any error on the page.

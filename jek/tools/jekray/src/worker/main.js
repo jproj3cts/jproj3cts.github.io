@@ -15,7 +15,7 @@ import { volData, volLightBox } from '../engines/volume.js';
 import { popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
 import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep, trapKeep, trapKept, trapKeyOf } from '../engines/scatter.js';
 import { detectorField, faceFieldJob } from '../engines/pd-cavity.js';
-import { detLevels } from '../engines/elec.js';
+import { detLevels, opticalJob } from '../engines/elec.js';
 import { cavLoadKey, setCavExperimental } from '../engines/scatter-cavity.js';
 import { antennaJob } from '../engines/antenna-field.js';
 import { optRun } from '../engines/lens-opt.js';
@@ -115,6 +115,9 @@ export function workerMain() {
       } else if (kind === 'detlevels') {
         // field-sampled detectors at each level of the drives the page traced them at (engines/elec.js askLevels)
         out = { mw: detLevels(args.states) };
+      } else if (kind === 'optical') {
+        // what the photodiodes read with the drives on, the bench traced at every level of each (engines/elec.js)
+        out = opticalJob(args);
       } else if (kind === 'cavity') {
         popRun(lastTrace.beams, allSources(), {});
         // (done: the cavities it solved come with it, as cav; none may be, and why not for those)

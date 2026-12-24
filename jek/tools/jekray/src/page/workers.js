@@ -3,7 +3,7 @@ import { project } from '../state/project.js';
 import { VSRC, applyHolders, getEl, serialize } from '../state/elements.js';
 import {
   TW_FREE, adoptTraceFrom, afterTrace, benchPose, lastTrace, lastTraceKey, setLastTrace, setLastTraceKey,
-  setLastTraceMs, setTraceCount, scatPics, surfsBack, traceAdoptable, traceAtHand, traceAnswers, traceBehind, traceCount,
+  setLastTraceMs, setTraceCount, scatPics, surfsBack, traceAdoptable, traceAtHand, traceAnswers, traceBehind, traceCount, traceHasPics,
   traceKeyNow, traceScene, loadGen
 } from '../engines/trace.js';
 import { requestRender } from '../ui/render.js';
@@ -111,6 +111,12 @@ export function fwRequest(kind, slot, args, proj) {
     if (L.busy && L.busy.slot === slot && performance.now() - L.busy.t0 > 250) fwRestart(L);
     lanePump(L);
   });
+}
+/* a job no longer wanted (its answer is at hand): out of the queue, or stopped if it is the one running */
+export function fwDrop(slot) {
+  const L = fwLane(slot), k = L.queue.findIndex(j => j.slot === slot);
+  if (k >= 0) L.queue.splice(k, 1)[0].resolve(null);
+  if (L.busy && L.busy.slot === slot) { fwRestart(L); lanePump(L); }
 }
 export const midDrag = () => !!(typeof drag !== 'undefined' && drag && drag.started && /^(move|rotate|grip|bend)$/.test(drag.mode));
 function lanePump(L) {
@@ -307,7 +313,8 @@ export function traceLater() {
   applyHolders();
   const key = traceKeyNow();
   const caughtUp = () => { TW.of = performance.now(); TW.sound = true; TW.proj = null; TW.parts = project.elements.length; return false; };
-  if (key === lastTraceKey && lastTrace.beams) return caughtUp();
+  // (with the particles' pictures ticked now, as traceScene has it)
+  if (key === lastTraceKey && lastTrace.beams && traceHasPics(lastTrace)) { scatPics(lastTrace); return caughtUp(); }
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();
   const bg = (dragging || anim) && lightMs() > TRACE_ASYNC_MS && traceWorker();
   // a slow bench let go of: the full trace too is done in the worker, and the page carries on

@@ -141,7 +141,7 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
       try { writeFileSync(timesFile, JSON.stringify(Object.assign(last, Object.fromEntries(Object.entries(times).map(([g, ms]) => [g, Math.round(ms)]))))); } catch { /* not kept: the next run shares them out evenly */ }
     }
     console.log('browser: ' + (fail ? `${fail} of ${pass + fail} checks failed` : `all ${pass} checks passed`));
-    if (fail || !pass) failed = true;
+    if (fail || !pass || errs.length) failed = true;                    // (an error on the page is a fault though no check met it)
     bad.slice(0, 30).forEach(x => console.log('  FAIL ' + x));
     errs.slice(0, 10).forEach(e => console.log('  page error: ' + e.slice(0, 200)));
     // the groups' times, for keeping the areas honest

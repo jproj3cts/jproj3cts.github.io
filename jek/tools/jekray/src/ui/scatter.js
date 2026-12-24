@@ -22,7 +22,7 @@ import { bindSync, helpLine, panel, param, pins, selectField, syncPanel, vs } fr
 import { h } from '../../../shared/ui/dom.js';
 import { axisFont, drawAxes, magma, plotArea, plotCsv, plotSaveRow, scatRamp } from './plots.js';
 import { WORKERS_OK, figIds, fwProject, midDrag, newAppWorker } from '../page/workers.js';
-import { TRACE_SHARE_MS, traceAhead } from './sweeps.js';
+import { TRACE_SHARE_MS, leftText, traceAhead } from './sweeps.js';
 import { stepKeyOf, stepStore } from '../engines/sweep-store.js';
 import { changed } from './actions.js';
 import { checkpoint } from './tabs.js';
@@ -135,7 +135,7 @@ export function drawScatField() {
 /* The worker: this app again, asked for kind 'scatter' (worker/main.js), which sends its
    progress as it goes and the answer at the end. One run at a time; a run whose bench has
    moved on is let finish if it is nearly instant and stopped otherwise; Stop ends the worker. */
-const SCW = { w: null, failed: false, job: null, queue: [], stopped: new Map(), seq: 0, timer: null, ahead: null, done: 0, letFinish: () => false };
+const SCW = { w: null, failed: false, job: null, queue: [], stopped: new Map(), seq: 0, timer: null, ahead: null, done: 0, letFinish: () => false, inSweep: () => false };
 export const scatWork = SCW;
 function scatWorker() {
   if (SCW.w) return SCW.w;
@@ -277,7 +277,7 @@ export async function particlesAhead(list, n, valueAt, live, wanted) {
    scattering is, as particlesAhead does it: its figures come when all are in, where a trap asked for at each step came
    and went with it. Left (another tab, a pause) part way, it goes on from there when it is read again. */
 async function trapsAhead(el, W, run) {
-  const on = () => SCW.sweep === W && W.live() && SCW.letFinish() && vs(el).screenTab === 'trap' && (el.id === selectedId || pins.includes(el.id)) && getEl(el.id) === el;
+  const on = () => SCW.sweep === W && W.live() && SCW.inSweep() && vs(el).screenTab === 'trap' && (el.id === selectedId || pins.includes(el.id)) && getEl(el.id) === el;
   run.going = true;
   const proj = fwProject();
   try {
@@ -291,7 +291,8 @@ async function trapsAhead(el, W, run) {
   run.going = run.solving = false;
   syncPanel();
 }
-/* a particle's trap while sweeps play, as particleTrapLater gives it; null to ask for it as for a bench at rest */
+/* a particle's trap while sweeps play, or their steps are worked out before they play, as
+   particleTrapLater gives it */
 const TRAP_SWEEP = 'Being worked out for every step of the sweep: shown once all of them are';
 function trapInSweep(el) {
   const J = scatterPrep(el), W = SCW.sweep;
@@ -303,12 +304,14 @@ function trapInSweep(el) {
   if (own) return { T: own.error ? { error: own.error } : trapReport(el, own), busy: false };
   if (trapRun(el, W).i < W.n) return { T: null, busy: true, says: TRAP_SWEEP };
   const T = trapKept.get(trapKeyOf(J.key));
-  return T ? { T: T.error ? { error: T.error } : trapReport(el, T), busy: false } : null;
+  // (a step the sweep does not keep has none: asked for as it goes by, it would be dropped at the next)
+  return T ? { T: T.error ? { error: T.error } : trapReport(el, T), busy: false } : { T: null, busy: false, says: 'This step\u2019s trap is worked out when the sweep is paused.' };
 }
 function trapRun(el, W) {
   let r = W.traps.get(el.id);
   if (!r) W.traps.set(el.id, r = { i: 0, going: false, solving: false });
-  if (!r.going && r.i < W.n && el.scatAt !== 'trap') trapsAhead(el, W, r);
+  // (a particle put where the trap holds it has its trap in its scattering's answers, unless its light is not sent: none are solved)
+  if (!r.going && r.i < W.n && (el.scatAt !== 'trap' || el.scatLight === false)) trapsAhead(el, W, r);
   return r;
 }
 /* the same on the page, for one step as the bench now stands (the render on the page sets each step's values) */
@@ -343,6 +346,33 @@ export function scatActivity() {
     return { text: 'Scattering by ' + who + (J.prog ? ': ' + stage(J.prog) : '') + (J.cancelling ? ' (stopping: the bench has moved on)' : ''), frac: frac(J.prog) };
   }
   return null;
+}
+/* the same with the time left, once a step has told how long they take */
+export function scatSaid() {
+  const s = scatActivity(), A = s && scatAheadEta(), left = A && A.done >= 1 ? leftText(A.dt / A.done * (A.of - A.done)) : '';
+  return s && left ? Object.assign({}, s, { text: s.text + ' (' + left + ')' }) : s;
+}
+/* The same for a particle's Trap tab, which waits for its scattering too (ui/panels.js): a line and a bar, up while the
+   trap is worked out and none is on show. Past its first few seconds, how long it has been at it: a trap's solve has no
+   steps to count */
+export function trapProgress() {
+  const line = h('span'), fill = h('i'), bar = h('div', { class: 'rt-pbar rt-busy', role: 'progressbar', 'aria-label': 'Trap progress', style: 'flex:1;min-width:4rem' }, fill);
+  const box = h('div', { class: 'rt-traprun', style: 'display:flex;align-items:center;flex-wrap:wrap;gap:0.6rem;margin-top:0.6rem;font-size:0.8125rem;color:var(--jek-ink-soft)' }, line, bar);
+  let since = null, tick = null;
+  const show = busy => {
+    clearTimeout(tick);
+    box.style.display = busy ? 'flex' : 'none';
+    if (!busy) { since = null; return; }
+    since ??= performance.now();
+    const A = scatSaid(), frac = A ? A.frac : null, s = Math.floor((performance.now() - since) / 1000);
+    const text = (A ? A.text : 'Finding the trap') + (frac === null && s >= 3 ? ', ' + s + ' s so far' : '');
+    if (line.textContent !== text) line.textContent = text;
+    bar.classList.toggle('rt-indet', frac === null);
+    fill.style.width = frac === null ? '' : (100 * Math.max(0, Math.min(1, frac))).toFixed(1) + '%';
+    tick = setTimeout(() => { if (box.isConnected) show(true); }, 500);
+  };
+  show(false);
+  return { box, show };
 }
 /* the steps solved ahead on the worker, for a sweep's estimate (ui/sweeps.js): seconds so far, steps done and in all; null when none are */
 /* whether a sweep's steps are being solved ahead on the worker (not the page's own, the tests'): its scattered light is
@@ -522,7 +552,7 @@ function caughtRows(el) {
 }
 /* A Particle part's trap, from its scattering run (which solves the trap where it is): { T, busy } as the Trap tab takes them */
 export function particleTrapLater(el) {
-  if (!TEST_MODE && !SCW.failed && WORKERS_OK && SCW.letFinish()) { const Q = trapInSweep(el); if (Q) return Q; }
+  if (!TEST_MODE && !SCW.failed && WORKERS_OK && SCW.inSweep()) return trapInSweep(el);
   const A = scatterLater(el), S = A.S;
   if (S && S.error) return { T: { error: S.error === 'no beam' ? 'no focused beam' : S.error }, busy: !!A.busy, none: !!A.none };
   const P = trapLater(el);

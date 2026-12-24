@@ -3527,7 +3527,7 @@ export const V3D = (() => {
     else if (beam) {
       const Sh = volShared(), pk = Sh ? Sh.line : volDispLine(R.vol), dec = fieldDec(lightOf().scale);
       const ticks = dec ? [[0, pk * 10 ** -dec], [0.5, pk * 10 ** (-dec / 2)], [1, pk]] : [[0, 0], [0.5, pk / 2], [1, pk]];
-      parts.push(h('b', { title: 'The irradiance added up along each line of sight, as light scattered evenly out of the beam would look: side-on through a beam\u2019s middle, its power per mm across it. More (looking along a beam, or into a focus) shows in the top colour' }, 'Light along the line of sight' + (dec ? ', log (' + dec * 10 + ' dB)' : '') + (trueCol() ? ', in the light\u2019s own colours' : '')), bar(trueCol() ? v => { const g = Math.round(255 * (0.25 + 0.75 * v) * Math.min(1, v / 0.06)); return [g, g, g]; } : magma), tks(ticks));
+      parts.push(h('b', { title: 'The irradiance added up along each line of sight, as light scattered evenly out of the beam would look: side-on through a beam\u2019s middle, its power per mm across it. More (looking along a beam, or into a focus) shows in the top colour' }, (R.volBusy ? 'A moment ago, being worked out again: light' : 'Light') + ' along the line of sight' + (dec ? ', log (' + dec * 10 + ' dB)' : '') + (trueCol() ? ', in the light\u2019s own colours' : '')), bar(trueCol() ? v => { const g = Math.round(255 * (0.25 + 0.75 * v) * Math.min(1, v / 0.06)); return [g, g, g]; } : magma), tks(ticks));
     }
     // a particle's scattered field (scatVolMeshes): its own colours and scale, the light along a line of sight in W/mm as its
     // pass adds it up; its top the strongest direction's, seen passing rTop from the particle (the field's `line`)
@@ -3790,15 +3790,18 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   // what to fit: the parts, or failing them what is drawn, or the board; never smaller than 200 mm
   // across, so a tab holding only a link plane (light arriving from another tab) is seen with
   // room for the light it gives out, not from a few millimetres away
+  // (an empty tab: looked at at the light's height, so that the first part put on it, on that plane under the middle of
+  // the view, lands at the middle of the table)
   function contentBox() {
     const b = (R.partsBox && !R.partsBox.isEmpty() ? R.partsBox : R.content && !R.content.isEmpty() ? R.content : R.boardBox || new T.Box3(new T.Vector3(-150, -100, 0), new T.Vector3(150, 100, 100))).clone();
+    if (!(R.partsBox && !R.partsBox.isEmpty()) && !(R.content && !R.content.isEmpty())) b.min.z = b.max.z = BEAM_H;
     const sz = b.getSize(new T.Vector3()), MIN = 200;
     return b.expandByVector(new T.Vector3(Math.max(0, MIN - sz.x) / 2, Math.max(0, MIN - sz.y) / 2, Math.max(0, MIN / 4 - sz.z) / 2));
   }
   function fit(dirName, animate) {
     if (!R) return;
     const b = contentBox(), c = b.getCenter(new T.Vector3());
-    const dir = dirName ? new T.Vector3(...VIEWS[dirName]).normalize() : R.camera.position.clone().sub(R.target).normalize();
+    const dir = dirName ? (dirName.isVector3 ? dirName.clone() : new T.Vector3(...VIEWS[dirName])).normalize() : R.camera.position.clone().sub(R.target).normalize();
     const fov = R.camera.fov * deg / 2, fovH = Math.atan(Math.tan(fov) * R.camera.aspect);
     // as close as keeps the box's eight corners in view from this direction (a long bench fills the width)
     const up = Math.abs(dir.z) > 0.95 ? new T.Vector3(0, 1, 0) : new T.Vector3(0, 0, 1);
@@ -3956,8 +3959,13 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (!s || s.every(v => v === 0)) return;
     const dir = new T.Vector3(...s).normalize();
     if (Math.abs(dir.z) > 0.999) dir.y = -1e-4;
-    const dist = R.camera.position.distanceTo(R.target);
-    go(R.target.clone().add(dir.multiplyScalar(dist)), R.target.clone(), true);
+    // about where the view looks, as far off as it is; with no part in sight from there (the view moved off the bench), the
+    // whole bench from that side
+    const at = R.target.clone().addScaledVector(dir, R.camera.position.distanceTo(R.target)), cam = R.camera.clone();
+    cam.position.copy(at); cam.up.set(0, Math.abs(dir.z) > 0.95 ? 1 : 0, Math.abs(dir.z) > 0.95 ? 0 : 1); cam.clearViewOffset(); cam.lookAt(R.target); cam.updateMatrixWorld();
+    const seen = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), parts = R.groups.parts.children;
+    if (parts.length && !parts.some(p => seen.intersectsBox(new T.Box3().setFromObject(p)))) { fit(dir, true); return; }
+    go(at, R.target.clone(), true);
   }
   function orbit(dx, dy, pivot) {
     camMoved();
@@ -4109,7 +4117,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         if (!drag.started) {
           if (drag.moved < 4 || !drag.p0) return;
           const el = drag.el;
-          if (!(el.id === selectedId || extraSel.has(el.id))) { setSelection(groupOf(el)); renderPanel(); }
+          if (!(el.id === selectedId || extraSel.has(el.id))) { setSelection(groupOf(el)); renderPanel(); resize(); need(); }
           drag.group = mateSpread(selection()).filter(x => !x.locked && x.bench === project.tab);
           if (el.locked || !drag.group.includes(el)) { toast(el.name + ' is locked in place'); drag = null; return; }
           checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide);
@@ -4128,7 +4136,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         if (!drag.started) {
           if (drag.moved < 4 || !drag.p0) return;
           const F = drag.F;
-          if (selFibre() !== F) { setSelFibreId(F.id); selectOne(null); renderPanel(); }
+          if (selFibre() !== F) { setSelFibreId(F.id); selectOne(null); renderPanel(); resize(); need(); }
           checkpoint(); drag.started = true; cv.style.cursor = 'grabbing';
           // a node of its own near where it was taken hold of moves; else one is put in there, the shape kept
           const near = (F.path || []).findIndex(q => Math.hypot(q.x - drag.p0[0], q.y - drag.p0[1]) < 6);
@@ -4451,7 +4459,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     fly.raf = requestAnimationFrame(flyStep);
   }
 
-  function reset() { if (fly) flyStop(); st.clear(); opening = null; gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; } if (D) { D.hint.classList.remove('faded'); show(); } }
+  // (the last bench's field too: it is filed by its tab, whose id the next bench's may share)
+  function reset() { if (fly) flyStop(); st.clear(); opening = null; gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; R.vol = R.volLast = null; R.volBusy = false; } if (D) { D.hint.classList.remove('faded'); show(); } }
   return {
     init, sync, active, eligible, setOn, view, fit, carry3, reset, zoomSel, png, tablePoint, boardBox, fieldReady,
     // a recording's frame (io/video.js): the view's size on the page, and the view drawn now at k pixels to the page's

@@ -112,14 +112,17 @@ function flClip(start, n, pts) {
     }
     return true;
   };
+  // a corner on the straight between its neighbours is left for a triangle to take, or a crack would show beside it;
+  // it goes only where the outline turns back on itself there, or where nothing else is left to clip
+  const spike = nd => { const a = P(nd.p), b = P(nd), c = P(nd.n); return (a[0] - b[0]) * (c[0] - b[0]) + (a[1] - b[1]) * (c[1] - b[1]) >= 0; };
   let nd = start, idle = 0;
   while (n > 3) {
     const t = flArea2(P(nd.p), P(nd), P(nd.n));
-    if (t === 0 || (t > 0 && clear(nd))) {
+    if ((t === 0 && (idle > n || spike(nd))) || (t > 0 && clear(nd))) {
       if (t > 0) out.push(nd.p.i, nd.i, nd.n.i);
       nd.gone = true; nd.p.n = nd.n; nd.n.p = nd.p; n--; idle = 0;
       nd = nd.n.n;
-    } else { nd = nd.n; if (++idle > n) return null; }
+    } else { nd = nd.n; if (++idle > 2 * n + 1) return null; }
   }
   const t = flArea2(P(nd.p), P(nd), P(nd.n));
   if (t < 0) return null;

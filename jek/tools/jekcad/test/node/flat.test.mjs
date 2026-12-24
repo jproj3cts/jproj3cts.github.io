@@ -16,6 +16,8 @@ function check(rings, what) {
   const A = rings.map(r => Math.abs(ringArea(r))), want = 2 * Math.max(...A) - A.reduce((s, a) => s + a, 0);
   assert.ok(Math.abs(area - want) < 1e-9 * Math.max(1, want), what + ': its area ' + area + ' of ' + want);
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), lo = [Math.min(...xs), Math.min(...ys)], hi = [Math.max(...xs), Math.max(...ys)];
+  // (a corner part way along another triangle's side leaves a crack that lets pixels through)
+  if (/plate/.test(what)) for (const t of tris) for (const p of pts) for (let i = 0; i < 3; i++) { const a = t[i], b = t[(i + 1) % 3], d = (p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1]), L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2; if (cross(a, b, p) === 0 && d > 1e-9 && d < L2 - 1e-9) assert.fail(what + ': ' + p + ' stands on the side ' + a + ' to ' + b); }
   for (let k = 0; k < 1500; k++) {
     const p = [lo[0] + rnd() * (hi[0] - lo[0]), lo[1] + rnd() * (hi[1] - lo[1])];
     const inside = rings.reduce((s, r) => s !== inRing(r, p), false), n = tris.filter(t => cross(t[0], t[1], p) > 0 && cross(t[1], t[2], p) > 0 && cross(t[2], t[0], p) > 0).length;

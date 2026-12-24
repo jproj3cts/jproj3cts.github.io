@@ -3315,6 +3315,20 @@ function edgeConnector(M, edge) {
   const m = Math.floor(P.length / 2);
   return frame(P[m], sub(P[Math.min(P.length - 1, m + 1)], P[Math.max(0, m - 1)]), false);
 }
+/* does a connector (o, z) still stand on an edge that is neither straight nor round: on one of its steps as drawn
+   (3 % of a step's length allows for the curve between its ends), and along it. put moves a point of the part to
+   where o and z are given. How finely the edge is drawn sets where the middle of it is taken to be, so a mate made
+   on it earlier keeps the place it has while that place is on the edge */
+function onEdge(M, edge, o, z, put) {
+  const from = M.edgeGroups[2 * edge], cnt = M.edgeGroups[2 * edge + 1], at = k => { const q = [M.seg[3 * k], M.seg[3 * k + 1], M.seg[3 * k + 2]]; return put ? put(q) : q; };
+  for (let k = from; k < from + cnt; k++) {
+    const a = at(2 * k), b = at(2 * k + 1), d = [0, 1, 2].map(i => b[i] - a[i]), l = Math.hypot(...d);
+    if (!(l > 0)) continue;
+    const t = Math.max(0, Math.min(1, [0, 1, 2].reduce((s, i) => s + (o[i] - a[i]) * d[i], 0) / (l * l)));
+    if (Math.hypot(...[0, 1, 2].map(i => a[i] + t * d[i] - o[i])) < 0.03 * l && Math.abs(asmDot(d, z)) / l > 0.97) return true;
+  }
+  return false;
+}
 function vertexConnector(M, v) {
   if (!(3 * v + 2 < M.verts.length)) return null;
   return { o: [M.verts[3 * v], M.verts[3 * v + 1], M.verts[3 * v + 2]], z: [0, 0, 1], x: [1, 0, 0], on: 'vertex' };
@@ -3966,6 +3980,137 @@ function dxfFile(E, f, Wall, H) {
   return new TextEncoder().encode(text);
 }
 /* ==========================================================================
+   A flat face filled with triangles from its outline: the outside loop and its holes, as points of the face's plane.
+   The kernel's own mesher takes most of a rebuild's drawing time over a plate with many holes, and all of it goes on
+   the two flat faces, where any triangles that fill the outline look the same. Each hole is joined to the outside by
+   a cut to a corner it can see, and the one outline left is clipped corner by corner (ear clipping), the corners
+   that could lie in a triangle found from a grid. Null where the outline is not a plain one (loops that touch or
+   cross): the kernel meshes that face itself.
+   ========================================================================== */
+const flArea2 = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+const flSame = (a, b) => a[0] === b[0] && a[1] === b[1];
+/* in the triangle a b c (anticlockwise), its sides included */
+const flIn = (a, b, c, p) => flArea2(a, b, p) >= 0 && flArea2(b, c, p) >= 0 && flArea2(c, a, p) >= 0;
+function ringArea(r) { let s = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) s += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return s / 2; }
+/* polylines (their ends within tol of each other) end to end as closed loops, each without its last point again;
+   null if any is left over or more than two meet at a place */
+function loopsOf(lines, tol) {
+  const near = (p, q) => Math.abs(p[0] - q[0]) <= tol && Math.abs(p[1] - q[1]) <= tol && Math.abs((p[2] || 0) - (q[2] || 0)) <= tol;
+  const left = lines.filter(l => l.length > 1), out = [];
+  while (left.length) {
+    const loop = left.pop().slice(), start = loop[0];
+    for (;;) {
+      const end = loop[loop.length - 1], next = left.filter(l => near(l[0], end) || near(l[l.length - 1], end));
+      if (near(start, end) && loop.length > 2) { if (next.length) return null; loop.pop(); break; }
+      if (next.length !== 1) return null;
+      const l = next[0]; left.splice(left.indexOf(l), 1);
+      const on = near(l[0], end) ? l : l.slice().reverse();
+      for (let i = 1; i < on.length; i++) loop.push(on[i]);
+    }
+    if (loop.length < 3) return null;
+    out.push(loop);
+  }
+  return out;
+}
+/* rings: loops of [x, y] in any order and either way round. The triangles, anticlockwise, as places in the rings'
+   points one after another */
+function fillFlat(rings) {
+  if (!rings.length) return null;
+  const pts = [], loops = [];
+  for (const r of rings) { const at = pts.length; for (const p of r) pts.push(p); loops.push({ ids: r.map((p, i) => at + i), area: ringArea(r) }); }
+  loops.sort((a, b) => Math.abs(b.area) - Math.abs(a.area));
+  if (!(Math.abs(loops[0].area) > 0)) return null;
+  loops.forEach((l, k) => { if ((l.area > 0) !== (k === 0)) l.ids.reverse(); });
+  // the outline as a ring of nodes: i the point, p and n the nodes before and after
+  const link = ids => { let first = null, last = null; for (const i of ids) { const nd = { i, p: last, n: null }; if (last) last.n = nd; else first = nd; last = nd; } last.n = first; first.p = last; return first; };
+  const P = nd => pts[nd.i];
+  const outer = link(loops[0].ids);
+  const holes = loops.slice(1).map(l => { let nd = link(l.ids), best = nd, q = nd; do { if (P(q)[0] < P(best)[0] || (P(q)[0] === P(best)[0] && P(q)[1] < P(best)[1])) best = q; q = q.n; } while (q !== nd); return best; });
+  holes.sort((a, b) => P(a)[0] - P(b)[0]);
+  let n = loops[0].ids.length;
+  for (const hole of holes) {
+    const bridge = flBridge(outer, P(hole), P);
+    if (!bridge) return null;
+    // bridge → hole … round it … hole again → bridge again → on
+    const h2 = { i: hole.i, p: hole.p, n: null }, b2 = { i: bridge.i, p: h2, n: bridge.n };
+    hole.p.n = h2; h2.n = b2; bridge.n.p = b2; bridge.n = hole; hole.p = bridge;
+  }
+  n = pts.length + 2 * holes.length;
+  return flClip(outer, n, pts);
+}
+/* the corner of the outline a hole's leftmost point h is joined to: the side met going left from h, its nearer end,
+   or a corner nearer still that would stand in the way */
+function flBridge(outer, h, P) {
+  let q = outer, best = null, qx = -Infinity;
+  do {
+    const a = P(q), b = P(q.n);
+    if (h[1] <= a[1] && h[1] >= b[1] && a[1] !== b[1]) {
+      const x = a[0] + (h[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]);
+      if (x <= h[0] && x > qx) { qx = x; best = a[0] < b[0] ? q : q.n; if (x === h[0]) return null; }
+    }
+    q = q.n;
+  } while (q !== outer);
+  if (!best) return null;
+  const m = P(best), up = h[1] >= m[1], tri = up ? [[qx, h[1]], m, h] : [h, m, [qx, h[1]]], stop = best;
+  let slope = Infinity;
+  q = best;
+  do {
+    const p = P(q);
+    if (h[0] > p[0] && p[0] >= m[0] && flIn(tri[0], tri[1], tri[2], p)) {
+      const t = Math.abs(h[1] - p[1]) / (h[0] - p[0]);
+      if (flSees(q, h, P) && (t < slope || (t === slope && p[0] > P(best)[0]))) { best = q; slope = t; }
+    }
+    q = q.n;
+  } while (q !== stop);
+  return best;
+}
+/* does a line from node q to the point h start inside the outline */
+function flSees(q, h, P) {
+  const a = P(q.p), b = P(q), c = P(q.n);
+  return flArea2(a, b, c) > 0 ? flArea2(b, c, h) >= 0 && flArea2(a, b, h) >= 0 : flArea2(b, c, h) > 0 || flArea2(a, b, h) > 0;
+}
+function flClip(start, n, pts) {
+  const P = nd => pts[nd.i], out = [];
+  // the corners that turn inwards, by the squares of a grid: only they can stand in a triangle to be clipped
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  const G = Math.max(1, Math.min(200, Math.round(Math.sqrt(n / 2)))), sx = G / ((x1 - x0) || 1), sy = G / ((y1 - y0) || 1);
+  const gx = x => Math.min(G - 1, Math.floor((x - x0) * sx)), gy = y => Math.min(G - 1, Math.floor((y - y0) * sy));
+  const grid = Array.from({ length: G * G }, () => []);
+  const inward = nd => flArea2(P(nd.p), P(nd), P(nd.n)) <= 0;
+  { let q = start; do { if (inward(q)) { const p = P(q); grid[gy(p[1]) * G + gx(p[0])].push(q); } q = q.n; } while (q !== start); }
+  const clear = nd => {
+    const a = P(nd.p), b = P(nd), c = P(nd.n);
+    const i0 = gx(Math.min(a[0], b[0], c[0])), i1 = gx(Math.max(a[0], b[0], c[0])), j0 = gy(Math.min(a[1], b[1], c[1])), j1 = gy(Math.max(a[1], b[1], c[1]));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const L = grid[j * G + i];
+      for (let k = L.length - 1; k >= 0; k--) {
+        const q = L[k];
+        if (q.gone || !inward(q)) { L[k] = L[L.length - 1]; L.pop(); continue; }
+        const p = P(q);
+        if (q !== nd.p && q !== nd.n && !flSame(p, a) && !flSame(p, b) && !flSame(p, c) && flIn(a, b, c, p)) return false;
+      }
+    }
+    return true;
+  };
+  // a corner on the straight between its neighbours is left for a triangle to take, or a crack would show beside it;
+  // it goes only where the outline turns back on itself there, or where nothing else is left to clip
+  const spike = nd => { const a = P(nd.p), b = P(nd), c = P(nd.n); return (a[0] - b[0]) * (c[0] - b[0]) + (a[1] - b[1]) * (c[1] - b[1]) >= 0; };
+  let nd = start, idle = 0;
+  while (n > 3) {
+    const t = flArea2(P(nd.p), P(nd), P(nd.n));
+    if ((t === 0 && (idle > n || spike(nd))) || (t > 0 && clear(nd))) {
+      if (t > 0) out.push(nd.p.i, nd.i, nd.n.i);
+      nd.gone = true; nd.p.n = nd.n; nd.n.p = nd.p; n--; idle = 0;
+      nd = nd.n.n;
+    } else { nd = nd.n; if (++idle > 2 * n + 1) return null; }
+  }
+  const t = flArea2(P(nd.p), P(nd), P(nd.n));
+  if (t < 0) return null;
+  if (t > 0) out.push(nd.p.i, nd.i, nd.n.i);
+  return out;
+}
+/* ==========================================================================
    A Part Studio as a file (.jekcad, JSON): its Variables table, its feature list in order, the rollback bar, and its
    parts' names, colours and materials. There are no format migrations: every field has its default here (normDoc),
    so a file from an older JEKcad opens. The features hold what the person chose, never the geometry made from it:
@@ -4405,10 +4550,13 @@ function makeKernel(oc) {
     throw new Error('the edge is neither straight nor round');
   }
   /* ---------- planes ---------- */
+  /* is a feature no longer in the document being made (listed: the ids of its features) */
+  let listed = null;
+  const gone = id => !!listed && !listed.has(id);
   function planeFrame(S, ref) {
     if (!ref) throw new Error('no plane chosen');
     if (ref.std) return STD_PLANES[ref.std];
-    if (ref.feature) { const F = S.frames[ref.feature]; if (!F) throw new Error('its plane is not there (it failed, or is after the rollback bar)'); return F; }
+    if (ref.feature) { const F = S.frames[ref.feature]; if (!F) throw new Error(gone(ref.feature) ? 'its plane was deleted: choose another' : 'its plane is not there (it failed, or is after the rollback bar)'); return F; }
     const { b, i } = findFace(S, ref);
     return faceFrame(b.faces[i]);
   }
@@ -4582,7 +4730,7 @@ function makeKernel(oc) {
   }
   function sketchOf(S, id) {
     const sk = S.sketches[id];
-    if (!sk) throw new Error(id ? 'its sketch is not there (it failed, or is after the rollback bar)' : 'no sketch chosen');
+    if (!sk) throw new Error(!id ? 'no sketch chosen' : gone(id) ? 'its sketch was deleted: choose another' : 'its sketch is not there (it failed, or is after the rollback bar)');
     return sk;
   }
   function pickRegions(sk0, pts, split) {
@@ -4679,6 +4827,8 @@ function makeKernel(oc) {
     const shape = op.Shape(), c = carried(op, ins, shape, fid);
     return mkBody(target.id, shape, c.faces, c.names);
   }
+  /* what a feature adds or takes away, checked: with no solid in it there is nothing to add, cut or keep */
+  function hasSolid(tool, why) { if (!solidsOf(tool.shape).length) throw new Error(why); return tool; }
   const touches = (a, b) => distance(a.shape, b.shape).d < 1e-6;
   /* a tool body applied to the parts: new parts, added to them, cut from them, or kept where it meets them */
   function applyTool(S, fid, tool, op, targets) {
@@ -4737,7 +4887,7 @@ function makeKernel(oc) {
     for (const e of f.ents) {
       if (!e.ref || !e.src || e.src.kind !== 'silh') continue;
       const key = e.src.names.join('|') + '@' + e.src.pt.join(',');
-      if (!sils.has(key)) { let got = []; try { const hit = findFace(S, { kind: 'face', part: e.src.part, names: e.src.names, pt: e.src.pt }); if (hit) got = silhouetteOf(meshBody(hit.b, hit.b.id), hit.i, F); } catch (err) { got = []; } sils.set(key, got.map(g => ({ g, used: false }))); }
+      if (!sils.has(key)) { let got = []; try { const hit = findFace(S, { kind: 'face', part: e.src.part, names: e.src.names, pt: e.src.pt }); if (hit) got = silhouetteOf(coarseMesh(hit.b), hit.i, F); } catch (err) { got = []; } sils.set(key, got.map(g => ({ g, used: false }))); }
       let best = null, bd = Infinity; const m0 = mid(e);
       for (const c of sils.get(key)) { if (c.used || c.g.t !== e.t || (e.t === 'spline' && (c.g.pts.length !== e.pts.length || !!c.g.closed !== !!e.closed))) continue; const m1 = mid(c.g), d = Math.hypot(m1[0] - m0[0], m1[1] - m0[1]); if (d < bd) { bd = d; best = c; } }
       if (!best) continue;
@@ -4866,6 +5016,7 @@ function makeKernel(oc) {
       const faces = onFaces ? bases : f.split ? pickRegions(sk, f.regions, true) : pickRegions(sk, f.op === 'remove' ? withEmptyHoles(S, sk, f.regions, f.targets, piecesOf) : f.regions);
       let tool = fuseAll(piecesOf(faces), f.id, f.id);
       const draft = fieldValue(f, 'draft', V, 'ang');
+      hasSolid(tool, f.end === 'upto' || (f.second && f.end2 === 'upto') ? 'it makes nothing: the sketch is already at the face to extrude up to, or past it. Choose another face, or the opposite direction' : 'it makes nothing');
       if (Math.abs(draft) > 1e-9) tool = drafted(tool, sk.frame, n0, draft, f.id);
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
       const r = applyTool(S, f.id, tool, f.op, f.targets);
@@ -4894,11 +5045,13 @@ function makeKernel(oc) {
         for (const e of subShapes(base, TA.TopAbs_EDGE)) { const nm = f.id + '.' + (entOfEdge(sk, e, [0, 0, 0]) || 'side'); try { for (const g of listOf(mk.Generated(e))) names.set(hash(g), [g, nm]); } catch (err) { /* an edge on the axis generates nothing */ } }
         return fresh(f.id, shape, fc => { if (first && fc.IsSame(first)) return f.id + '.start'; if (last && fc.IsSame(last)) return f.id + '.end'; const s = names.get(hash(fc)); return s && s[0].IsSame(fc) ? s[1] : null; });
       });
-      const tool = fuseAll(pieces, f.id, f.id);
+      const tool = hasSolid(fuseAll(pieces, f.id, f.id), 'it makes nothing');
+      // (a shape turned about a line through its middle goes over itself, one half taken from the other)
+      const flat = Math.abs(props(tool.shape, 'v').m) < 1e-6 * props(tool.shape, 'a').m ** 1.5;
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
       const r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return { made: r.made };
+      return Object.assign({ made: r.made }, flat ? { warn: 'It makes no volume: the line it turns about runs through the middle of the shape. Choose a line at its edge or beside it' } : {});
     },
     sweep(S, f) {
       const sk = sketchOf(S, f.sketch), faces = pickRegions(sk, f.regions, f.split), path = sketchOf(S, f.path);
@@ -4911,7 +5064,7 @@ function makeKernel(oc) {
         mk.MakeSolid();
         return fresh(f.id, mk.Shape(), (fc, i) => f.id + '.m' + i);
       });
-      const tool = fuseAll(pieces, f.id, f.id);
+      const tool = hasSolid(fuseAll(pieces, f.id, f.id), 'it makes nothing');
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
       const r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
@@ -4924,7 +5077,7 @@ function makeKernel(oc) {
       mk.CheckCompatibility(false);
       mk.Build(prog());
       if (!mk.IsDone()) throw new Error('the profiles could not be lofted');
-      const tool = fresh(f.id, mk.Shape(), (fc, i) => f.id + '.m' + i);
+      const tool = hasSolid(fresh(f.id, mk.Shape(), (fc, i) => f.id + '.m' + i), 'it makes nothing');
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
       const r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
@@ -4988,7 +5141,7 @@ function makeKernel(oc) {
       });
       const tool = fuseAll(tools, f.id, f.id);
       S.tools[f.id] = { tool, op: 'remove', targets: f.targets };
-      const r2 = applyTool(S, f.id, tool, 'remove', f.targets);
+      const before = S.parts.length, r2 = applyTool(S, f.id, tool, 'remove', f.targets);
       S.parts = r2.parts;
       if (f.kind === 'tapped') {
         const td = f.end === 'through' ? null : fieldValue(f, 'threadDepth', V, 'len');
@@ -4997,7 +5150,8 @@ function makeKernel(oc) {
         // (the walls are known by the hole's name and their radius: so a pattern's or a mirror's copies are threaded too)
         S.threads[f.id] = { size: f.size, internal: true, prefix: f.id + '.', r, length: td };
       }
-      return { holes: pts.length };
+      const warn = r2.parts.length < before ? '' : holesWarn(r2.parts, f, pts.map(pe => toWorld(sk.frame, pe.c)), w, prof, z0);
+      return Object.assign({ holes: pts.length }, warn ? { warn } : {});
     },
     /* a cosmetic thread on round faces of the model: inside a hole drilled at the size's tap drill, or outside on a
        shaft at its major diameter */
@@ -5125,6 +5279,33 @@ function makeKernel(oc) {
     if (!made.length) throw new Error(open ? 'the mesh is not closed, so it has no inside to make a solid of' : 'the mesh has no solids in it');
     return { made, solids: made.length, triangles: tris, open };
   }
+  /* what to say of holes that did not come out as holes, read from the faces they left, each the hole's whose axis it is
+     round. The drill starts a little above the sketch's plane: where the round face it starts with is left whole in the
+     part, there is material over the hole; and where all that is left of the wall is that little, or nothing, the hole
+     goes away from the part or beside it. at: the holes' places; w: the way they go */
+  function holesWarn(parts, f, at, w, prof, z0) {
+    const n = at.length, cap = new Float64Array(n), wall = new Float64Array(n), seen = new Uint8Array(n), reach = Math.max(...prof.map(q => q[0])) + 1e-6;
+    for (const b of parts) b.names.forEach((ns, i) => {
+      if (!ns.some(nm => nm.startsWith(f.id + '.'))) return;
+      const p = props(b.faces[i], 'a');
+      let k = -1, bd = reach, hgt = 0;
+      at.forEach((c, j) => { const d = v3.sub(p.c, c), t = v3.dot(d, w), r = v3.len(v3.sub(d, v3.mul(w, t))); if (r < bd) { bd = r; k = j; hgt = t; } });
+      if (k < 0) return;
+      seen[k] = 1;
+      if (Math.abs(hgt - z0) < 1e-6 && surfType(b.faces[i]) === 'plane') cap[k] += p.m; else wall[k] += p.m;
+    });
+    const R0 = prof[1][0], [R1, z1] = prof[2], t = (0 - z0) / (z1 - z0), Rp = R0 + (R1 - R0) * t, over = Math.PI * (R0 + Rp) * Math.hypot(R0 - Rp, z0), shut = Math.PI * R0 * R0 * 0.98;
+    let none = 0, stop = 0;
+    for (let k = 0; k < n; k++) {
+      if (!seen[k] || (cap[k] > shut && wall[k] < over * 1.02)) none++;
+      else if (f.end === 'through' && cap[k] > shut) stop++;
+    }
+    const of = m => (n === 1 ? 'The hole' : m === n ? 'All ' + n + ' holes' : m + ' of the ' + n + ' holes'), one = m => n === 1 || (m === 1 && m !== n);
+    const out = [];
+    if (none) out.push(of(none) + (one(none) ? ' removes' : ' remove') + ' next to nothing: a hole goes down from its sketch’s plane, and the part is not there. Put the sketch on the face to drill');
+    if (stop) out.push(of(stop) + (one(stop) ? ' does' : ' do') + ' not go all the way through: a hole goes down from its sketch’s plane, and there is more of the part above it. Put the sketch on the outside face');
+    return out.join('. ');
+  }
   function uptoTrim(S, b, ref, n, fid) {
     if (!ref) throw new Error('choose the face to extrude up to');
     const { b: tb, i } = findFace(S, ref), face = tb.faces[i];
@@ -5197,15 +5378,15 @@ function makeKernel(oc) {
     return Object.assign({ edges: used }, skipped ? { skipped } : {});
   }
   /* why a fillet or chamfer could not be made, with the largest size that does fit the edges chosen: halved until
-     one fits (seven times at most), then narrowed between that and twice it, and given rounded down. A size that
+     one fits (seven times at most), then narrowed between that and twice it, and given to three figures, rounded down. A size that
      fits nowhere is said too: the edges themselves are the trouble (a corner of no width, a face that is not one). */
   function edgeOpFit(kind, size, fits) {
-    const what = kind === 'fillet' ? 'radius' : 'distance', nice = v => +v.toPrecision(2) > v ? +(Math.floor(v * 10 ** (1 - Math.floor(Math.log10(v)))) / 10 ** (1 - Math.floor(Math.log10(v)))).toPrecision(2) : +v.toPrecision(2);
+    const what = kind === 'fillet' ? 'radius' : 'distance', nice = v => { const p = 10 ** (2 - Math.floor(Math.log10(v))); return +(Math.floor(v * p) / p).toPrecision(3); };
     let lo = 0;
     for (let s2 = size / 2, k = 0; k < 7; k++, s2 /= 2) if (fits(s2)) { lo = s2; break; }
     if (!lo) return 'the ' + kind + ' could not be made: these edges cannot be ' + (kind === 'fillet' ? 'rounded' : 'bevelled') + ' at ' + fmtMM(size) + ' or any size down to ' + fmtMM(size / 128) + '. Choose other edges, or fewer';
     let hi = Math.min(size, lo * 2);
-    for (let k = 0; k < 5; k++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+    for (let k = 0; k < 9; k++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
     return 'the ' + kind + ' could not be made: a ' + what + ' of ' + fmtMM(size) + ' is too big for these edges. Up to about ' + fmtMM(nice(lo)) + ' fits all of them';
   }
   const fmtMM = v => +v.toPrecision(3) + ' mm';
@@ -5337,6 +5518,7 @@ function makeKernel(oc) {
     opts = opts || {};
     const doc = normDoc(JSON.parse(JSON.stringify(doc0))), { vars, errors } = prepareDoc(doc);
     const upto = Math.min(doc.features.length, opts.upto != null ? opts.upto : appliedCount(doc));
+    listed = new Set(doc.features.map(f => f.id));
     const cid = typeof doc0.id === 'string' ? doc0.id : '', cache = caches.get(cid) || new Map();
     const fresh2 = new Map(), reports = [], keys = keysOf(doc, vars, upto);
     let S = EMPTY(), top = null, ran = 0;
@@ -5348,6 +5530,7 @@ function makeKernel(oc) {
         // a step further on read back from a visit before (restore): taken up there, with the outcomes before it
         let j = upto - 1; while (j > i && !(cache.get(keys[j]) && cache.get(keys[j]).reps)) j--;
         if (j > i) { hit = cache.get(keys[j]); fresh2.set(keys[j], hit); S = hit.S; reports.length = 0; reports.push(...hit.reps); top = { key: keys[j], i: j }; i = j; continue; }
+        if (opts.step) opts.step({ i, id: f.id });
         const t0 = Date.now(); hit = runFeature(S, f, vars); ran += Date.now() - t0;
       }
       fresh2.set(key, hit);
@@ -5379,46 +5562,125 @@ function makeKernel(oc) {
     }
     const frames = {};
     for (const [k, F] of Object.entries(S.frames)) frames[k] = F;
+    if (ran && opts.step) opts.step({ draw: true });
     return { features: reports, parts: S.parts.map((b, i) => Object.assign(meshBody(b, b.id), { look: partLook(doc, b.id, i), threads: threadsOf(S, b) })), frames, preview, vars, errors };
   }
   /* ---------- meshes for the page: triangles grouped by face, edges by edge, the vertices ---------- */
   const meshes = new WeakMap();
+  /* how finely round edges and faces are drawn, as the turn (radians) a step may make: a hundred steps to a circle. A
+     face that bends both ways (a ball, a round along a round edge) costs the square of that, so a part with many of
+     them is drawn in sixty */
+  const fineness = kinds => (kinds.filter(k => k === 'sphere' || k === 'torus' || k === 'surface').length > 40 ? 0.2 : 0.12);
+  const meshTol = b => { const bb = bbox(b.shape) || [[0, 0, 0], [1, 1, 1]]; return Math.max(0.005, (near(bb[0], bb[1]) || 1) * 0.0015); };
+  /* the kernel's mesh of a shape: its corners, normals and triangles, and [first place, places, face's hash] a face */
+  function meshRaw(shape, tol, ang) {
+    const raw = oc.ReplicadMeshExtractor.extract(shape, tol, ang, false), buf = oc.wasmMemory.buffer;
+    const m = { pos: new Float32Array(buf, raw.getVerticesPtr(), raw.getVerticesSize()).slice(), nrm: new Float32Array(buf, raw.getNormalsPtr(), raw.getNormalsSize()).slice(),
+      idx: new Uint32Array(buf, raw.getTrianglesPtr(), raw.getTrianglesSize()).slice(), fg: new Int32Array(buf, raw.getFaceGroupsPtr(), raw.getFaceGroupsSize()).slice() };
+    raw.delete();
+    return m;
+  }
+  const byHash = list => { const m = new Map(); list.forEach((s, i) => { const k = hash(s); if (!m.has(k)) m.set(k, i); }); return m; };
+  /* the mesh a sketch's silhouettes are found on, on a copy of the body and as coarse as it has always been: what is
+     drawn from a silhouette is in people's files, so a finer picture of the part must not move it */
+  function coarseMesh(b) {
+    const o = ownBody(b), m = meshRaw(o.shape, meshTol(b), 0.25), fh = byHash(o.faces), faceGroups = new Int32Array(o.faces.length * 2);
+    for (let g = 0; g < m.fg.length; g += 3) { const i = fh.get(m.fg[g + 2]); if (i !== undefined) { faceGroups[2 * i] = m.fg[g]; faceGroups[2 * i + 1] = m.fg[g + 1]; } }
+    return { pos: m.pos, nrm: m.nrm, idx: m.idx, faceGroups };
+  }
+  /* a body's faces as triangles: the round ones the kernel's, the flat ones filled from their edges as drawn
+     (core/flat.js), so both meet along the same points. polys: each edge's points. A flat face with an outline that
+     is not a plain one is left to the kernel. */
+  function meshFaces(b, tol, ang, polys, kinds, round) {
+    const parts = round ? [round] : [], left = [], fh = byHash(b.faces), faceEdges = b.faces.map(() => []), faceGroups = new Int32Array(b.faces.length * 2);
+    b.edgeFaces.forEach((fs, j) => { for (const i of fs) if (kinds[i] === 'plane') faceEdges[i].push(j); });
+    b.faces.forEach((f, i) => {
+      if (kinds[i] !== 'plane') return;
+      let idx = null, loops = null, n = null;
+      if (faceEdges[i].every(j => polys[j])) {
+        try {
+          const F = faceFrame(f); n = v3.unit(faceNormalMid(f)); loops = loopsOf(faceEdges[i].map(j => polys[j]), Math.max(1e-4, tol * 1e-3)); idx = loops && fillFlat(loops.map(l => l.map(q => toPlane(F, q))));
+          // (a face's plane may be written left-handed: its normal is then the other way from the plane's own)
+          if (idx && v3.dot(n, F.n) < 0) idx.reverse();
+        } catch (err) { idx = null; }
+      }
+      if (!idx) { left.push(f); return; }
+      const pts = loops.flat(), nrm = new Float32Array(pts.length * 3);
+      for (let k = 0; k < pts.length; k++) nrm.set(n, 3 * k);
+      parts.push({ pos: Float32Array.from(pts.flat()), nrm, idx: Uint32Array.from(idx), fg: [0, idx.length, hash(f)] });
+    });
+    if (left.length) { const c = compound(left); parts.push(meshRaw(c, tol, ang)); c.delete(); }
+    const sum = k => parts.reduce((n, m) => n + m[k].length, 0), pos = new Float32Array(sum('pos')), nrm = new Float32Array(sum('nrm')), idx = new Uint32Array(sum('idx'));
+    let p = 0, t = 0;
+    for (const m of parts) {
+      pos.set(m.pos, p); nrm.set(m.nrm, p);
+      for (let k = 0; k < m.idx.length; k++) idx[t + k] = m.idx[k] + p / 3;
+      for (let g = 0; g < m.fg.length; g += 3) { const i = fh.get(m.fg[g + 2]); if (i !== undefined) { faceGroups[2 * i] = m.fg[g] + t; faceGroups[2 * i + 1] = m.fg[g + 1]; } }
+      p += m.pos.length; t += m.idx.length;
+    }
+    return { pos, nrm, idx, faceGroups };
+  }
+  /* the edges between two pieces of one smooth surface (an ellipse, a spline or a letter pushed out is made of
+     several, end to end): 1 for each where the faces' normals agree all along it, so the page draws no line there */
+  function smoothEdges(b, m, polys, kinds) {
+    const soft = new Uint8Array(b.edges.length), maps = new Map(), key = (x, y, z) => Math.fround(x).toFixed(3) + ',' + Math.fround(y).toFixed(3) + ',' + Math.fround(z).toFixed(3);
+    const normals = i => {
+      if (!maps.has(i)) { const at = new Map(), s = m.faceGroups[2 * i], e = s + m.faceGroups[2 * i + 1]; for (let k = s; k < e; k++) { const v = 3 * m.idx[k]; at.set(key(m.pos[v], m.pos[v + 1], m.pos[v + 2]), v); } maps.set(i, at); }
+      return maps.get(i);
+    };
+    b.edgeFaces.forEach((fs, j) => {
+      if (fs.length !== 2 || kinds[fs[0]] !== 'surface' || kinds[fs[1]] !== 'surface' || !polys[j]) return;
+      const A = normals(fs[0]), B = normals(fs[1]);
+      let met = 0;
+      for (const q of polys[j]) { const u = A.get(key(...q)), v = B.get(key(...q)); if (u === undefined || v === undefined) continue; if (m.nrm[u] * m.nrm[v] + m.nrm[u + 1] * m.nrm[v + 1] + m.nrm[u + 2] * m.nrm[v + 2] < 0.9995) return; met++; }
+      if (met > 1) soft[j] = 1;
+    });
+    return soft;
+  }
   function meshBody(b, id) {
     const had = meshes.get(b);
     if (had) return Object.assign({}, had, { id });
-    const bb = bbox(b.shape) || [[0, 0, 0], [1, 1, 1]], size = near(bb[0], bb[1]) || 1, tol = Math.max(0.005, size * 0.0015);
-    const raw = oc.ReplicadMeshExtractor.extract(b.shape, tol, 0.25, false);
-    let buf = oc.wasmMemory.buffer;
-    const pos = new Float32Array(buf, raw.getVerticesPtr(), raw.getVerticesSize()).slice(), nrm = new Float32Array(buf, raw.getNormalsPtr(), raw.getNormalsSize()).slice();
-    const idx = new Uint32Array(buf, raw.getTrianglesPtr(), raw.getTrianglesSize()).slice(), fg = new Int32Array(buf, raw.getFaceGroupsPtr(), raw.getFaceGroupsSize()).slice();
-    raw.delete();
-    const fh = new Map(); b.faces.forEach((f, i) => { const k = hash(f); if (!fh.has(k)) fh.set(k, i); });
-    const faceGroups = new Int32Array(b.faces.length * 2);
-    for (let g = 0; g < fg.length; g += 3) { const i = fh.get(fg[g + 2]); if (i !== undefined) { faceGroups[2 * i] = fg[g]; faceGroups[2 * i + 1] = fg[g + 1]; } }
+    const bb = bbox(b.shape) || [[0, 0, 0], [1, 1, 1]], tol = meshTol(b);
+    const faceKinds = b.faces.map(f => surfType(f)), ang = fineness(faceKinds), bent = b.faces.filter((f, i) => faceKinds[i] !== 'plane');
+    // (the round faces first: the edges are then drawn through the same points)
+    let round = null;
+    if (bent.length) { const c = compound(bent); round = meshRaw(c, tol, ang); c.delete(); }
     edgesOf(b);
-    const er = oc.ReplicadEdgeMeshExtractor.extract(b.shape, tol, 0.25);
-    buf = oc.wasmMemory.buffer;
-    const lines = new Float32Array(buf, er.getLinesPtr(), er.getLinesSize()).slice(), eg = new Int32Array(buf, er.getEdgeGroupsPtr(), er.getEdgeGroupsSize()).slice();
-    er.delete();
-    const eh = new Map(); b.edges.forEach((e, j) => { const k = hash(e); if (!eh.has(k)) eh.set(k, j); });
-    // each edge's polyline as segments, grouped
-    let nseg = 0; for (let g = 0; g < eg.length; g += 3) nseg += Math.max(0, eg[g + 1] - 1);
-    const seg = new Float32Array(nseg * 6), edgeGroups = new Int32Array(b.edges.length * 2);
-    // a seam (where a round face of a solid closes on itself: one face on both sides) is no edge to see or pick
-    const solid = solidsOf(b.shape).length > 0;
+    // each edge's points: by its round face where it has one, else (an edge of flat faces alone) by itself. The kernel
+    // gives them as the two ends of each step, one step after another
+    const eh = byHash(b.edges), polys = [], bare = [];
+    const take = shape => {
+      const er = oc.ReplicadEdgeMeshExtractor.extract(shape, tol, ang), buf = oc.wasmMemory.buffer;
+      const L = new Float32Array(buf, er.getLinesPtr(), er.getLinesSize()).slice(), eg = new Int32Array(buf, er.getEdgeGroupsPtr(), er.getEdgeGroupsSize()).slice();
+      er.delete();
+      for (let g = 0; g < eg.length; g += 3) {
+        const j = eh.get(eg[g + 2]), q = [];
+        if (j === undefined || polys[j]) continue;
+        for (let k = eg[g]; k < eg[g] + eg[g + 1]; k++) { const p = [L[3 * k], L[3 * k + 1], L[3 * k + 2]], o = q[q.length - 1]; if (!o || o[0] !== p[0] || o[1] !== p[1] || o[2] !== p[2]) q.push(p); }
+        if (q.length > 1) polys[j] = q;
+      }
+    };
+    if (bent.length) { const c = compound(bent); take(c); c.delete(); }
+    b.edges.forEach((e, j) => { if (!polys[j]) bare.push(e); });
+    if (bare.length) { const c = compound(bare); take(c); c.delete(); }
+    // the edges as segments, edge by edge. A seam (where a round face of a solid closes on itself: one face on both
+    // sides) is no edge to see or pick
+    let nseg = 0; for (const q of polys) if (q) nseg += q.length - 1;
+    const seg = new Float32Array(nseg * 6), edgeGroups = new Int32Array(b.edges.length * 2), solid = solidsOf(b.shape).length > 0;
     let at = 0;
-    for (let g = 0; g < eg.length; g += 3) {
-      const s = eg[g], c = eg[g + 1], j = eh.get(eg[g + 2]), start = at;
-      if (solid && j !== undefined && b.edgeFaces[j].length < 2) continue;
-      for (let k = 0; k + 1 < c; k++) { for (let q = 0; q < 6; q++) seg[at * 6 + q] = lines[(s + k) * 3 + q]; at++; }
-      if (j !== undefined) { edgeGroups[2 * j] = start; edgeGroups[2 * j + 1] = at - start; }
-    }
+    b.edges.forEach((e, j) => {
+      const q = polys[j], start = at;
+      if (!q || (solid && b.edgeFaces[j].length < 2)) return;
+      for (let k = 0; k + 1 < q.length; k++) { seg.set(q[k], at * 6); seg.set(q[k + 1], at * 6 + 3); at++; }
+      edgeGroups[2 * j] = start; edgeGroups[2 * j + 1] = at - start;
+    });
+    const { pos, nrm, idx, faceGroups } = meshFaces(b, tol, ang, polys, faceKinds, round), edgeSoft = smoothEdges(b, { pos, nrm, idx, faceGroups }, polys, faceKinds);
     const vs = vertsOf(b), verts = new Float32Array(vs.length * 3);
     vs.forEach((v, i) => { const p = xyz(T(oc.BRep_Tool.Pnt(v))); verts.set(p, i * 3); });
     const vp = props(b.shape, 'v'), ap = props(b.shape, 'a');
-    const faceKinds = b.faces.map(f => surfType(f)), edgeKinds = b.edges.map(e => curveType(e));
+    const edgeKinds = b.edges.map(e => curveType(e));
     flush();
-    const m = { id, pos, nrm, idx, faceGroups, seg: seg.subarray(0, at * 6), edgeGroups, verts, faceKinds, edgeKinds, faceNames: b.names.map(n => n[0]), edgeFaces: b.edgeFaces.map(L => L.slice(0, 2)), volume: vp.m, area: ap.m, centroid: vp.c, bbox: bb };
+    const m = { id, pos, nrm, idx, faceGroups, seg: seg.subarray(0, at * 6), edgeGroups, edgeSoft, verts, faceKinds, edgeKinds, faceNames: b.names.map(n => n[0]), edgeFaces: b.edgeFaces.map(L => L.slice(0, 2)), volume: vp.m, area: ap.m, centroid: vp.c, bbox: bb };
     meshes.set(b, m);
     return m;
   }
@@ -9778,6 +10040,7 @@ async function asmRegen() {
     if (M && c.on === 'edge' && M.edgeGroups) {
       // (an edge has no name to be found by: the edge of the same kind nearest where the connector was)
       let be = null, bd2 = Infinity;
+      if (!c.round && M.edgeKinds && M.edgeKinds.some((kd, j) => kd === 'curve' && onEdge(M, j, c.o, c.z, F.rel ? q => placed(F.rel, q) : null))) continue;
       for (let j = 0; j < M.edgeGroups.length / 2; j++) { const k0 = edgeConnector(M, j), k = k0 && relConn(k0, F.rel); if (!k || !!k.round !== !!c.round) continue; const d = Math.hypot(k.o[0] - c.o[0], k.o[1] - c.o[1], k.o[2] - c.o[2]) + 5 * (1 - Math.abs(k.z[0] * c.z[0] + k.z[1] * c.z[1] + k.z[2] * c.z[2])); if (d < bd2) { bd2 = d; be = k; } }
       if (be && bd2 > 1e-9) { const sg = be.z[0] * c.z[0] + be.z[1] * c.z[1] + be.z[2] * c.z[2] < 0 ? -1 : 1; Object.assign(c, { o: be.o, z: be.z.map(v => v * sg), x: be.x }); moved = true; }
       continue;

@@ -324,3 +324,23 @@ Seen again, before fix2-speed is in: the light gone or stale in a drag (SP-1, SP
 - **fix2-view**: SP-100 and SP-141 committed (81d65c38); the rest of its list is under way and not committed.
 - **hold2-physics** (for the owner's yes, never merged before it): SP-115, SP-118, SP-116 committed; SP-130 and SP-117 under way and not committed; SP-131 with SP-107, and SP-101, to do.
 - **To check**: SP-140 to SP-187 not fixed above. **Visits left**: the laptop's five (E23S E23E B23E B23D C24S, on the final build), and the server's.
+
+# Physics corrections held for the owner: done, 24 Dec 2026 (branch hold2-final, from 9ffb05bd; not merged)
+One commit each, so each can be taken or left. SP-118's second needs its first; SP-117 needs both of SP-118.
+| Fault | Commit | Example | Was | Now | Worked out apart |
+|---|---|---|---|---|---|
+| SP-115 light through a block behind a lens | b6eb95fa | detector behind a block | 0.894 mW | 0 | 0 |
+| SP-118 build-up counted twice in 3D | 75cd2574 | PDH cavity, peak | 2.17 MW/cm² | 65.9 W/cm² | about 65 |
+| SP-118 losses counted twice in 3D | 3a34fe5d | after a 30% splitter | 0.4905 mW | 0.698 mW | 0.6983 mW |
+| SP-116 focal length lost to a block behind a screen | b84bac57 | frequency-doubling | none | 102.892 mm | 102.89 mm |
+| SP-130 clipped beams add as fields | 746213a9 | levitated trap, back and dark ports | 410.5, 410.5 mW | 821.0, 2e-9 mW | all, 0 |
+| SP-131, SP-107 light that passes a lens | aac6312f | levitated trap, into A and B | 262.7, 334.7 mW | 336.5, 334.7 mW | about 336 |
+| the same | | 150 GHz link's receiver | 0.604 mW | 0.712 mW | about 0.70 |
+| SP-117 a tight focus in 3D | 8b91c474 | power in a focus cut | up to 39 500 times | within 6% | the beam's |
+| SP-101 the Cavity card from the solved mode | 40261a29 | Fox-Li finesse, linewidth | 62 830, 6.04 kHz | 16.65, 22.8 MHz | 16.28, 23.3 MHz |
+
+- Many 3D readings in the examples move with SP-118 and SP-117, and horn receivers read 12 to 25% more with SP-131 (only the link's checked apart). SP-117's list was taken before SP-131 went in: to be measured again.
+- SP-131 costs time: a diffracted trace takes 409 → 440 ms (levitated trap), about 965 → 1085 (mm-wave link), about 810 → 980 (split-laser). For the owner to weigh.
+- Left in SP-115: a near face dismissed can still hide another part's face carried past its rim further on.
+- SP-101 will meet the labels' change to panel-cavity.js when merged.
+- To look at: the browser check "The branches of a run go on side by side on the card" read 20 for 19, on the page without these changes as well.

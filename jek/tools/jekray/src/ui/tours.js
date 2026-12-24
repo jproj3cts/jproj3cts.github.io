@@ -1,7 +1,7 @@
 import { BEAM_Z, DESIGNER, cloud } from '../core/constants.js';
 import { designInFilm } from '../io/film-coats.js';
 import { designParts, newOpticDesign, newRfdDesign, opticShow } from '../io/designs.js';
-import { V, allParts, normMat, project, selectOne, setFuture, setHistory, typeLabel } from '../state/project.js';
+import { V, allParts, normMat, project, selectOne, typeLabel } from '../state/project.js';
 import { getEl, lightMode, selected } from '../state/elements.js';
 import { newBenchSettings } from '../state/slim.js';
 import { curBench, ensureBenches, onTab } from '../state/tabs.js';
@@ -25,7 +25,7 @@ import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './pan
 import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots.js';
 import { screenStats } from '../engines/screen-stats.js';
 import { STUDIES, keepStudy, studiesNew, studiesOf } from '../engines/data-export.js';
-import { changed, fitView, suppressEls, toast, updateUndoButtons } from './actions.js';
+import { changed, fitView, suppressEls, toast } from './actions.js';
 import { addBench, checkpoint, redo, renderBenchTabs, undo } from './tabs.js';
 import { exportLayout } from '../io/layout.js';
 import { openJekray, opening, openProjectData } from '../io/open.js';
@@ -319,7 +319,7 @@ export function openZmx() {
 }
 /* Open one of the example benches in demos/, by its file name. The product page links
    here with #demo=<name>, so the examples live there rather than on the tool. */
-export async function openDemo(name, undoable) {
+export async function openDemo(name) {
   try {
     if (!/^[a-z0-9-]+$/.test(name)) throw new Error('there is no example by that name');
     const built = window.JEK_DEMOS && window.JEK_DEMOS[name];
@@ -332,7 +332,6 @@ export async function openDemo(name, undoable) {
     await new Promise(r => opening(data.name || name, r));
     openProjectData(data, data.name || name); track('example', name);
     noteRecent({ kind: 'example', id: name, label: data.name || name });
-    if (!undoable) { setHistory([]); setFuture([]); updateUndoButtons(); }
     // (an example set up on a detail opens on it; the bench measured first, as one that opens on a part has its panel beside it now)
     if (!data.keepView) { resize(); fitView(); }
   } catch (err) {
@@ -388,7 +387,7 @@ const readSaid = S => S.read ? ' R' + S.read.slice(1) : '';
 export function newProject() {
   const text = cloud ? JSON.stringify(benchToSave()) : '', name = project.name;     // (the bench that leaves, for its own cloud copy)
   // (the step kept before the sweeps stop: a setting a sweep is moving is kept as it was before it, as opening a bench has it)
-  checkpoint(false, true);
+  checkpoint(true);
   stopAll();
   studiesNew();
   project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
@@ -499,7 +498,7 @@ export function wireTours() {
     });
   }
 
-  document.querySelectorAll('[data-demo]:not([role=menuitem])').forEach(btn => btn.addEventListener('click', () => openDemo(btn.dataset.demo, true)));
+  document.querySelectorAll('[data-demo]:not([role=menuitem])').forEach(btn => btn.addEventListener('click', () => openDemo(btn.dataset.demo)));
 
   document.getElementById('btnUndo').addEventListener('click', undo);
 

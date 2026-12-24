@@ -593,7 +593,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     undo() { undo(); traceScene(); }, redo() { redo(); traceScene(); },
     // (tests) the undo steps kept: how many, and the text they hold in all
     checkpoint() { checkpoint(); },
-    adopt(d) { adoptBench(d); },         // (a bench taken up as one Undo step, as a script's is)
+    adopt(d, whole) { adoptBench(d, whole); },         // (a bench taken up as one Undo step, as a script's is)
     historyInfo() { return { steps: history.length, chars: history.reduce((n, x) => n + x.length, 0) }; },
     // (tests) the bench's Light settings as they stand
     light() { return Object.assign({}, lightOf()); },
@@ -908,7 +908,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     if (!sh && !ss && !dm) return;
     if (!EMBED) window.history.replaceState(null, '', location.pathname + PAGE_QUERY);
     hideWelcome();
-    if (sh) openShareHash(sh[1]); else if (ss) openShortLink(ss[1]); else openDemo(dm[1], true);
+    if (sh) openShareHash(sh[1]); else if (ss) openShortLink(ss[1]); else openDemo(dm[1]);
   });
 })();
 

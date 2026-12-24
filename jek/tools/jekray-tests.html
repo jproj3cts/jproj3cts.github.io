@@ -6636,21 +6636,26 @@ const TESTS = [
     },
   },
   {
-    name: 'Undo of a bench opened over this one brings back Save’s dot, and Undo after a save lights it',
-    why: 'a bench changed and never saved, an example opened over it, then Undo: the bench came back without the dot, as if it had been saved. Redo: the example, just opened, has none. A bench saved as a file, then Undo: it is not what was saved (1 when all hold)',
+    name: 'Undo stops where a file was opened, which shows no unsaved dot; a script’s bench is still one step',
+    why: 'a bench changed and never saved, a file opened over it: the file has no dot, and Undo and Redo do nothing. A change to it lights the dot, Undo takes the change back and goes no further, though asked twice more, and Redo goes as far as the change. A bench saved as a file, then Undo: it is not what was saved. New bench, and a bench a script loaded, are each one step that Undo takes back; a file that cannot be read leaves the steps there were (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      const D = rigDoc(), dot = () => (D.getElementById('saveDot').hidden ? 0 : 1), bench = (id, x) => ({ format: 'jekray', version: 1, elements: [{ type: 'lens', id, name: id, x, y: 0, angle: 0 }] }), out = [];
-      J.openFileData(bench('Mine', 0)); out.push(dot());
-      const turn = () => { J.select('Mine'); D.getElementById('btnEdit').click(); D.querySelector('#editMenu [data-edit="rot"]').click(); };
-      turn(); out.push(dot());
-      J.openFileData(bench('Theirs', 5)); out.push(dot());
-      J.undo(); out.push(J.byName('Mine') ? dot() : 'no bench'); J.redo(); out.push(J.byName('Theirs') ? dot() : 'no bench');
-      J.undo(); const C = rigWin().HTMLAnchorElement.prototype, was = C.click; C.click = () => {};
+      const D = rigDoc(), dot = () => (D.getElementById('saveDot').hidden ? 0 : 1), bench = (id, x) => ({ format: 'jekray', version: 1, elements: [{ type: 'lens', id, name: id, x, y: 0, angle: 0 }] }), bad = [];
+      const now = () => J.project().elements.map(e => e.name + ' ' + e.angle).join(), is = (what, bench, d, un, re) => { const got = [now(), dot(), D.getElementById('btnUndo').disabled ? 0 : 1, D.getElementById('btnRedo').disabled ? 0 : 1].join(' | '); if (got !== [bench, d, un, re].join(' | ')) bad.push(what + ': ' + got); };
+      const turn = n => { J.select(n); D.getElementById('btnEdit').click(); D.querySelector('#editMenu [data-edit="rot"]').click(); };
+      J.openFileData(bench('Mine', 0)); is('opened', 'Mine 0', 0, 0, 0);
+      turn('Mine'); const turned = now(); is('turned', turned, 1, 1, 0);
+      try { J.openFileData({ elements: 3 }); bad.push('it opened'); } catch (err) { is('unreadable', turned, 1, 1, 0); }
+      J.undo(); is('undone', 'Mine 0', 1, 0, 1);
+      J.openFileData(bench('Theirs', 5)); is('another', 'Theirs 0', 0, 0, 0);
+      J.undo(); J.redo(); is('neither way', 'Theirs 0', 0, 0, 0);
+      turn('Theirs'); const t = now(); J.undo(); J.undo(); J.undo(); is('back to the file', 'Theirs 0', 1, 0, 1); J.redo(); J.redo(); is('and on', t, 1, 1, 0);
+      const C = rigWin().HTMLAnchorElement.prototype, was = C.click; C.click = () => {};
       try { D.getElementById('btnSaveFile').click(); } finally { C.click = was; }
-      out.push(dot()); J.undo(); out.push(dot());
-      if (out.join() !== '0,1,0,1,0,0,1') console.log('dot', out.join());
-      return out.join() === '0,1,0,1,0,0,1' ? 1 : 0;
+      is('saved', t, 0, 1, 0); J.undo(); is('undone after the save', 'Theirs 0', 1, 0, 1);
+      J.adopt(bench('Script', 1), true); is('a script’s', 'Script 0', 1, 1, 0); J.undo(); is('its Undo', 'Theirs 0', 1, 0, 1);
+      if (bad.length) console.warn('undo at an opening', bad.join('; '));
+      return bad.length ? 0 : 1;
     },
   },
   {
@@ -8184,6 +8189,23 @@ const TESTS = [
       if (p) p.click(); const on = !!p && /Pause/.test(p.textContent); if (p) p.click(); const off = !!p && /Play/.test(p.textContent);
       const bar = D.getElementById('sharedBar'); if (bar) bar.remove();
       return (here && on && off ? 1 : 0) + (none ? 1 : 0);
+    },
+  },
+  {
+    name: 'Back to my work, over a shared bench, brings back the bench that was there, its unsaved dot and its Undo',
+    why: 'a bench turned and not saved, a link opened over it: Undo has nothing to go back to; the shared bench changed, then Back to my work: the bench as it was left, the dot lit, and Undo turns it back (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), one = name => bench('B', [{ type: 'lens', id: name, name, x: 0, y: 0, angle: 0 }]), un = () => !D.getElementById('btnUndo').disabled;
+      const turn = n => { J.select(n); D.getElementById('btnEdit').click(); D.querySelector('#editMenu [data-edit="rot"]').click(); }, bad = [];
+      J.load(one('Theirs')); const link = await J.shareHash();
+      J.openFileData(one('Mine')); turn('Mine'); const a = J.byName('Mine').angle;
+      await J.openShareHash(link); if (!J.byName('Theirs') || un()) bad.push('shared');
+      turn('Theirs'); [...D.querySelectorAll('#sharedBar button')].find(b => b.textContent === 'Back to my work').click();
+      if (!J.byName('Mine') || J.byName('Mine').angle !== a || !un() || D.getElementById('saveDot').hidden || D.getElementById('sharedBar')) bad.push('back');
+      J.undo(); if (J.byName('Mine').angle !== 0 || un()) bad.push('undone');
+      if (bad.length) console.warn('back to my work', bad.join());
+      return bad.length ? 0 : 1;
     },
   },
   {

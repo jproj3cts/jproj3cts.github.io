@@ -315,7 +315,7 @@ export function wireNews() {
     dlg.addEventListener('click', e => {
       if (e.target === dlg) { dlg.close(); return; }                      // a click on the backdrop
       const b = e.target.closest('[data-demo]');
-      if (b) { dlg.close(); openDemo(b.dataset.demo, true); }
+      if (b) { dlg.close(); openDemo(b.dataset.demo); }
     });
   }
 

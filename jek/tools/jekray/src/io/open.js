@@ -6,7 +6,7 @@ import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { GLASS, glassKey } from '../core/glass.js';
 import { RF_MAT } from '../core/rf.js';
 import { TYPE_LABEL } from '../parts/registry.js';
-import { allFibres, allParts, history, project, selectOne, setProject, typeLabel } from '../state/project.js';
+import { allFibres, allParts, project, selectOne, setFuture, setHistory, setProject, typeLabel } from '../state/project.js';
 import { loadProject } from '../state/elements.js';
 import { tippable } from '../engines/trace.js';
 import { stepInvalidate } from '../engines/sweep-store.js';
@@ -18,7 +18,7 @@ import { ELEC } from '../engines/elec.js';
 import { V3D } from '../ui/view3d.js';
 import { updateSweepButtons } from '../ui/optimise.js';
 import { changed, fitView, markUnsaved, toast, unsaved, updateUndoButtons } from '../ui/actions.js';
-import { checkpoint, renderBenchTabs } from '../ui/tabs.js';
+import { checkpointWith, renderBenchTabs, snapshot } from '../ui/tabs.js';
 import { forgetTabsLeft } from '../ui/panel.js';
 import { applyUi } from './share.js';
 import { saver } from './cloud.js';
@@ -204,8 +204,9 @@ export function parseProjectText(text) {
     throw new Error('The JSON is not valid: ' + err.message);
   }
 }
-/* open a project from its data: undoable, then the report if anything was changed */
-export function openProjectData(data, label) {
+/* open a project from its data, then the report if anything was changed. Undo stops at it: the bench that was here is among
+   the versions kept in this browser. step: a merge of this bench, which one Undo takes back */
+export function openProjectData(data, label, step) {
   // a design (.optic, .rfd) opened on a bench is put on it, linked (or sent to its own app's bench); a designer opens
   // its own kind alone; JEKray's bench is not JEKrf's, but JEKrf carries on with a JEKray bench (saved as a .jekrf)
   if (data && typeof data === 'object' && !Array.isArray(data)) {
@@ -218,15 +219,16 @@ export function openProjectData(data, label) {
   const notes = [];
   data = JSON.parse(JSON.stringify(data));
   prepImport(data, notes);
-  const raw = JSON.parse(JSON.stringify(data)), prev = project, hist = history.length;
+  const raw = JSON.parse(JSON.stringify(data)), prev = project;
   const dropped = unsaved && prev && prev.elements.length > 0;     // a bench with changes not saved, replaced: said so, and how to get it back
   // (both before the sweeps stop: a setting a sweep is moving is kept as it was before it)
   keepSnapshot('Before opening ' + label);
-  if (prev && prev.elements.length) checkpoint(true);
+  const back = step && prev && prev.elements.length ? snapshot(true) : null;
   stopAll();
   // (something else on the bench: no longer the cloud's, once it has loaded)
   const text = cloud && !cloudOpening ? JSON.stringify(benchToSave()) : '';
-  try { loadProject(data); } catch (err) { setProject(prev); history.length = hist; updateUndoButtons(); throw err; }
+  try { loadProject(data); } catch (err) { setProject(prev); throw err; }
+  if (back) checkpointWith(back); else { setHistory([]); setFuture([]); }
   forgetTabsLeft();
   if (cloudOpening) placeNew(cloud); else saver.leave(text, prev && prev.name);
   checkImport(raw, project, notes);

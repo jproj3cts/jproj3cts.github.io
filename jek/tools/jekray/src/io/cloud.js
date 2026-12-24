@@ -277,7 +277,7 @@ async function cloudOpen(id, version, still) {
   try { openProjectData(data, '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud'); }
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
-  if (version) { cloudLink(null); toast(openedOld(meta.name || 'bench', version, 'bench'), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id).catch(err => toast(err.message, true)) }); }
+  if (version) { cloudLink(null); toast(openedOld(meta.name || 'bench', version, 'bench', false), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id).catch(err => toast(err.message, true)) }); }
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); noteRecent({ kind: 'cloud', id: meta.id, label: meta.name || 'Cloud bench' }); }
   return true;
 }
@@ -425,7 +425,7 @@ async function mergeDialog(o) {
         body: JSON.stringify({ content: T.content, name: T.name, checkpoint: true, label: o.keptLabel }) });
       const merged = resolve(m); merged.name = T.name;
       setCloudOpening(true);
-      try { openProjectData(merged, o.openWord(T)); } finally { setCloudOpening(false); }
+      try { openProjectData(merged, o.openWord(T), true); } finally { setCloudOpening(false); }
       cloudLink({ id: target.id, ws: T.workspace_id, version: kept.version, name: T.name, dirty: true, label: o.mergedLabel(T, S) });
       cloudChanged();
       dlg.close();

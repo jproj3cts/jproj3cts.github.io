@@ -69,7 +69,7 @@ the content's `format`).
 node build.mjs            # writes ../jekcad.html, ../jekcad-dev.html, src/main.js, src/worker-main.js
 node build.mjs --check    # says whether the page is current
 node --test test/node/*.test.mjs    # the solver, the model, and the kernel on the vendored OpenCascade in Node
-node test/run.mjs         # the build, the Node tests and the browser suite (test/browser.mjs, a new drawing's layout and a new mate's way round in test/browser-tidy.mjs, the sketcher's in test/sketching.mjs, the dialogs' and lists' in test/browser-studio.mjs, picking, files and warnings in test/browser-model.mjs, a file's optional fields in test/browser-fields.mjs, the feature panels in test/browser-panels.mjs, holes and parts in test/browser-holes.mjs, clicks, drags and the right button in a sketch in test/browser-picks.mjs, the bars, the panels' places, the hint line, what is marked signed out, the document's name and the view after Finish in test/browser-layout.mjs, what is kept and said of it in test/browser-saving.mjs, the view, its cube and section, the menus and a drawing's holds in test/browser-views.mjs) in Playwright
+node test/run.mjs         # the build, the Node tests and the browser suite (test/browser.mjs, a new drawing's layout and a new mate's way round in test/browser-tidy.mjs, the sketcher's in test/sketching.mjs, the dialogs' and lists' in test/browser-studio.mjs, picking, files and warnings in test/browser-model.mjs, a file's optional fields in test/browser-fields.mjs, the feature panels in test/browser-panels.mjs, holes and parts in test/browser-holes.mjs, clicks, drags and the right button in a sketch in test/browser-picks.mjs, the bars, the panels' places, the hint line, what is marked signed out, the document's name and the view after Finish in test/browser-layout.mjs, what is kept and said of it in test/browser-saving.mjs, the view, its cube and section, the menus and a drawing's holds in test/browser-views.mjs, what is said of a step and of work not kept, a double-click's second press, the list of materials and parts that run into each other in test/browser-steps.mjs) in Playwright
 node test/run.mjs --shots <folder>  # and keep pictures of the steps
 ```
 
@@ -128,7 +128,8 @@ dimension tool, dragging of views and dimensions, and the side panel. The PDF is
 A drawing has `sheets` (each its paper, scale, views, dimensions, `notes`, `balloons` and `bom`) and `at`, the one
 open. A sheet made since 24 Dec 2026 is `tidy`: laid out by `tidyLayout` (room for sizes and names, clear of the title block
 and the list, views kept in line unless `free`); one without the mark is laid out as it always was, which
-`test/node/tidy.test.mjs` holds it to. The open sheet's fields are read and written through the drawing itself (`sheetAccess`: accessors that are not
+`test/node/tidy.test.mjs` holds it to. A tidy sheet also leaves out the hidden lines that lie on others (`hiddenAlone`) and
+draws one centre mark a centre (`marksOf`); `test/node/steps.test.mjs` holds an older one's PDF and DXF to what they were. The open sheet's fields are read and written through the drawing itself (`sheetAccess`: accessors that are not
 kept, so a file holds only `sheets`), so the code that works on one sheet works on the drawing; `sheetOf(D, k)` is the
 drawing with another sheet open, for writing it. A dimension can carry `tol` (`sym`, `dev`, `lim`, `fit`) and text
 before and after it (`tolText`). The PDF has a page per sheet (`pdfOfSheets`), the DXF the sheets side by side

@@ -1095,8 +1095,16 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-part.hid .nm { opacity: 0.5; }
   .cad-part input[type="color"] { width: 18px; height: 18px; padding: 0; border: 1px solid var(--jek-line); border-radius: 3px; background: none; cursor: pointer; }
   .cad-partmat { flex-basis: 100%; padding-left: 1.5rem; }
-  /* (the list of materials opens upwards from the foot of the panel, so its arrow points up) */
-  .cad-partmat select { font-size: 0.72rem; max-width: 100%; appearance: none; -webkit-appearance: none; padding-right: 1.3rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 7.5L6 4L9.5 7.5' fill='none' stroke='%238a8f98' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.35rem center; background-size: 0.7rem; }
+  .cad-matbtn { display: inline-flex; align-items: center; max-width: 100%; padding: 0.12rem 1.3rem 0.12rem 0.4rem; border: 1px solid var(--jek-line); border-radius: 3px; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8L9.5 4.5' fill='none' stroke='%238a8f98' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 0.35rem center / 0.7rem; color: var(--jek-ink); font: 0.72rem/1.4 var(--jek-sans); cursor: pointer; }
+  .cad-matbtn .mt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cad-matbtn:hover { border-color: var(--jek-ink-soft); }
+  .cad-part input[type="color"].need { opacity: 0.55; }
+  .cad-matlist { flex-direction: row; gap: 0; max-height: calc(100vh - 16px); overflow: auto; } .cad-matlist > div { min-width: 12.5rem; } .cad-matlist > div + div { border-left: 1px solid var(--jek-line); }
+  .cad-matlist button { display: flex; align-items: center; width: 100%; box-sizing: border-box; padding: 0.2rem 0.7rem; border: 0; border-radius: 0; background: none; color: var(--jek-ink); font: 0.8rem/1.4 var(--jek-sans); text-align: left; white-space: nowrap; cursor: pointer; }
+  .rt-menu.cad-matlist button:hover, .rt-menu.cad-matlist button:focus-visible { background: var(--jek-cyan); color: #fff; outline: none; } .rt-menu.cad-matlist button:hover .k, .rt-menu.cad-matlist button:focus-visible .k { color: rgba(255,255,255,0.85); }
+  .cad-matlist button[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--jek-orange); font-weight: 600; }
+  .cad-mathead { display: flex; padding: 0.35rem 0.7rem 0.15rem; font-size: 0.7rem; color: var(--jek-ink-soft); } .cad-mathead .k { margin-left: auto; }
+  .cad-did { overflow: hidden; text-overflow: ellipsis; } #editMenu { max-width: min(26rem, 96vw); }
+  .cad-holeask p { min-height: 2.6em; }
   .cad-rowmenu { position: fixed; z-index: 90; min-width: 11rem; }
   /* the view */
   .cad-app .cad-stage { flex: 1; min-width: 0; height: auto; min-height: 0; border: 0; }
@@ -1244,7 +1252,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
         <div class="rt-more">
           <button class="rt-btn rt-mbar" id="btnFile" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="fileMenu">File</button>
           <div class="rt-menu rt-imenu" id="fileMenu" role="menu" hidden>
-            <button type="button" role="menuitem" id="btnNew" data-icon="new">New Part Studio</button>
+            <button type="button" role="menuitem" id="btnNew" data-icon="new" title="Another document in place of this one. A Part Studio in this document: the + beside the tabs">New document</button>
             <button type="button" role="menuitem" id="btnOpen" data-icon="open">Open a .jekcad file…</button>
             <button type="button" role="menuitem" id="btnExample" data-icon="cube" title="A part made already, to look at, turn, measure and section. No account is needed">Open an example</button>
             <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Copies this browser kept as you worked, in the cloud or not: open one to go back to it">Earlier versions in this browser…</button>
@@ -1268,8 +1276,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
         <div class="rt-more">
           <button class="rt-btn rt-mbar" id="btnEdit" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="editMenu">Edit</button>
           <div class="rt-menu rt-imenu" id="editMenu" role="menu" hidden>
-            <button type="button" role="menuitem" data-click="btnUndo" data-icon="undo" disabled>Undo<span class="k">Ctrl+Z</span></button>
-            <button type="button" role="menuitem" data-click="btnRedo" data-icon="redo" disabled>Redo<span class="k">Ctrl+Shift+Z</span></button>
+            <button type="button" role="menuitem" data-click="btnUndo" data-icon="undo" disabled><span class="cad-did">Undo</span><span class="k">Ctrl+Z</span></button>
+            <button type="button" role="menuitem" data-click="btnRedo" data-icon="redo" disabled><span class="cad-did">Redo</span><span class="k">Ctrl+Shift+Z</span></button>
             <button type="button" role="menuitem" id="btnDelete" data-icon="trash" title="What is selected in the sketch, or the feature or parts chosen" disabled>Delete<span class="k">Del</span></button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnVariables" data-icon="variables" data-need="account" data-what="change variables">Variables…</button>
@@ -1370,7 +1378,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
         <button type="button" class="rt-btn quiet cad-fbtn" data-asm="cylindrical" data-need="account" data-what="change an assembly" data-icon="hole" title="Cylindrical mate: the part turns about the axis and slides along it">Cylindrical</button>
         <button type="button" class="rt-btn quiet cad-fbtn" data-asm="planar" data-need="account" data-what="change an assembly" data-icon="plane" title="Planar mate: the part slides on the face and turns on it">Planar</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="clash" data-icon="measure" title="Check which parts run into each other as they are placed">Interference</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="clash" data-icon="clash" title="Check which parts run into each other as they are placed">Interference</button>
       </div>
       <div class="rt-row cad-fbar" id="drwBar" role="group" aria-label="Drawing" hidden>
         <button type="button" class="rt-btn quiet cad-fbtn on" data-drw="select" data-icon="select" title="Select: drag a view or a dimension to move it (Esc)">Select</button>
@@ -4232,6 +4240,68 @@ function drawnSteps(pts, runs, tol) {
 /* how far a point is from a straight step */
 function stepOff(p, x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy, t = L2 > 0 ? Math.max(0, Math.min(1, ((p[0] - x1) * dx + (p[1] - y1) * dy) / L2)) : 0; return Math.hypot(x1 + dx * t - p[0], y1 + dy * t - p[1]); }
 
+/* ---------- a tidy sheet's hidden lines and centre marks (one from before is drawn as it was) ----------
+   hiddenAlone: the hidden lines less what of them lies on a line that is seen, where the dashes would only show through
+   it as a rough edge, and less what lies on another hidden line (a round edge seen from its side goes over itself: dashes
+   over dashes make a whole line); a line partly under one is cut where it comes out. On runs of x, y; found by a grid of the lines. Kept for as long as the view's lines are, as a sheet is drawn again each time it is moved. */
+const ALONE = new WeakMap();
+function hiddenAlone(vis, hid) {
+  if (!hid || !hid.length || !vis || !vis.length) return hid || [];
+  let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+  for (const r of vis) for (let i = 0; i + 1 < r.length; i += 2) { lo = [Math.min(lo[0], r[i]), Math.min(lo[1], r[i + 1])]; hi = [Math.max(hi[0], r[i]), Math.max(hi[1], r[i + 1])]; }
+  const size = Math.max(1e-6, hi[0] - lo[0], hi[1] - lo[1]), tol = 3e-4 * size, cell = size / 80, cells = new Map(), segs = [], key = (i, j) => i * 4096 + j;
+  // (every place along a step, half a square apart)
+  const along = (a, b, fn) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / cell * 2) || 1; for (let k = 0; k <= n; k++) fn(Math.floor((a[0] + (b[0] - a[0]) * k / n - lo[0]) / cell) + 2, Math.floor((a[1] + (b[1] - a[1]) * k / n - lo[1]) / cell) + 2); };
+  const add = (a, b) => { const s = segs.push([a, b]) - 1; along(a, b, (x, y) => { const k = key(x, y), l = cells.get(k); if (!l) cells.set(k, [s]); else if (l[l.length - 1] !== s) l.push(s); }); };
+  for (const r of vis) for (let i = 0; i + 3 < r.length; i += 2) add([r[i], r[i + 1]], [r[i + 2], r[i + 3]]);
+  const out = [];
+  for (const r of hid) {
+    let cur = null;
+    for (let i = 0; i + 3 < r.length; i += 2) {
+      const a = [r[i], r[i + 1]], b = [r[i + 2], r[i + 3]], d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(d[0], d[1]);
+      if (!(L > 1e-9)) continue;
+      const by = new Set(), on = [], u = [d[0] / L, d[1] / L], at = q => [(q[0] - a[0]) * u[0] + (q[1] - a[1]) * u[1], (q[1] - a[1]) * u[0] - (q[0] - a[0]) * u[1]];
+      along(a, b, (x, y) => { for (let m = -1; m <= 1; m++) for (let n = -1; n <= 1; n++) for (const s of cells.get(key(x + m, y + n)) || []) by.add(s); });
+      for (const s of by) {
+        // (the stretch of this step beside that one, if both its ends there are on it)
+        let p = at(segs[s][0]), q = at(segs[s][1]); if (p[0] > q[0]) [p, q] = [q, p];
+        const t0 = Math.max(0, p[0]), t1 = Math.min(L, q[0]), off = t => p[1] + (q[1] - p[1]) * (t - p[0]) / (q[0] - p[0] || 1);
+        if (t1 - t0 > Math.min(tol, 0.999 * L) && Math.abs(off(t0)) < tol && Math.abs(off(t1)) < tol) on.push([t0, t1]);
+      }
+      on.sort((x, y) => x[0] - y[0]);
+      const free = []; let t = 0;
+      for (const [t0, t1] of on) { if (t0 > t + tol) free.push([t, t0]); t = Math.max(t, t1); }
+      if (L > t + (on.length ? tol : 0)) free.push([t, L]);
+      for (const [t0, t1] of free) {
+        const p = [a[0] + u[0] * t0, a[1] + u[1] * t0], q = [a[0] + u[0] * t1, a[1] + u[1] * t1];
+        if (cur && t0 === 0 && cur.whole) cur.push(q[0], q[1]); else { if (cur) out.push(cur); cur = [p[0], p[1], q[0], q[1]]; }
+        cur.whole = t1 === L; add(p, q);
+      }
+      if (cur && !(free.length && free[free.length - 1][1] === L)) cur.whole = false;
+    }
+    if (cur) out.push(cur);
+  }
+  return out.map(r => r.slice()).filter(r => { let n = 0; for (let i = 0; i + 3 < r.length; i += 2) n += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return n > 3 * tol; });
+}
+/* the hidden lines a tidy sheet draws in a view (a detail's: those of the view it is of, inside its circle) */
+function hiddenOf(D, data, id) {
+  const v = D.views.find(x => x.id === id), dv = data.views[id];
+  if (v && v.dir === 'detail' && data.views[v.of]) return hiddenOf(D, data, v.of).flatMap(r => clipRun(r, v.c, v.r));
+  if (!ALONE.has(dv)) ALONE.set(dv, hiddenAlone((dv.vis || []).concat(dv.cut || []), dv.hid));
+  return ALONE.get(dv);
+}
+/* the round edges whose centre marks a tidy sheet draws: of several about one centre (a counterbore, a pin in its hole) the
+   largest, whose mark is all of theirs */
+function marksOf(circles) {
+  const at = new Map(), cell = v => Math.round(v / 0.02), out = [];
+  for (const k of circles.slice().sort((a, b) => b.r - a.r)) {
+    const x = cell(k.c[0]), y = cell(k.c[1]);
+    if ([-1, 0, 1].some(i => [-1, 0, 1].some(j => (at.get((x + i) + ',' + (y + j)) || []).some(o => Math.hypot(o.c[0] - k.c[0], o.c[1] - k.c[1]) < 0.01)))) continue;
+    const l = x + ',' + y; if (!at.has(l)) at.set(l, []); at.get(l).push(k); out.push(k);
+  }
+  return out;
+}
+
 /* ---------- where everything sits on the sheet ----------
    data: { views: { [id]: { vis, hid, cut, circles, threads } } } as the kernel gives them (runs of x, y in the view's
    millimetres). { W, H, s, m (the margin), views: [{ id, dir, box, c, at, s (its scale), F }], data, toSheet(view, [X, Y]) } */
@@ -4601,10 +4671,10 @@ function drawSheet(pen, D, data, opts) {
       for (const l of hatchLines(rings, 2.5)) pen.line(l[0], l[1], l[2], l[3], 0.13);
     }
     const run = (r, w, dash) => pen.poly(sheetRun(r), w, dash);
-    if (D.hidden) for (const r of dv.hid) run(r, 0.18, HIDDEN);
+    if (D.hidden) for (const r of L.tidy ? hiddenOf(D, dat, v.id) : dv.hid) run(r, 0.18, HIDDEN);
     for (const r of dv.vis) run(r, v.dir === 'iso' ? 0.3 : 0.4);
     // centre marks on round edges seen end on, and threads (ISO 6410: a thin three-quarter circle; thin lines along)
-    if (D.marks && v.dir !== 'iso') for (const k of dv.circles || []) { const C = L.toSheet(v, k.c), e = k.r * v.s + 2.2; pen.line(C[0] - e, C[1], C[0] + e, C[1], 0.13, CHAIN); pen.line(C[0], C[1] - e, C[0], C[1] + e, 0.13, CHAIN); }
+    if (D.marks && v.dir !== 'iso') for (const k of (L.tidy ? marksOf(dv.circles || []) : dv.circles) || []) { const C = L.toSheet(v, k.c), e = k.r * v.s + 2.2; pen.line(C[0] - e, C[1], C[0] + e, C[1], 0.13, CHAIN); pen.line(C[0], C[1] - e, C[0], C[1] + e, 0.13, CHAIN); }
     for (const t of dv.threads || []) {
       if (t.kind === 'end') { const C = L.toSheet(v, t.c), r = t.r * v.s, N = arcSteps(r, 1.5 * Math.PI, 27), pts = []; for (let i = 0; i <= N; i++) { const a = Math.PI / 2 + i / N * 1.5 * Math.PI; pts.push(C[0] + r * Math.cos(a), C[1] - r * Math.sin(a)); } pen.poly(pts, 0.18); }
       else {
@@ -4917,12 +4987,13 @@ const STD_PLANES = {
   front: { name: 'Front', o: [0, 0, 0], x: [1, 0, 0], y: [0, 0, 1], n: [0, -1, 0] },
   right: { name: 'Right', o: [0, 0, 0], x: [0, 1, 0], y: [0, 0, 1], n: [1, 0, 0] },
 };
-/* materials and their densities, g/cm³ */
+/* materials and their densities, g/cm³ (in the list a part's is chosen from: the metals, the plastics, then the glasses) */
 const MATERIALS = [
   ['Aluminium 6061', 2.70], ['Aluminium 7075', 2.81], ['Steel, mild', 7.85], ['Stainless steel 304', 8.00], ['Stainless steel 316', 8.00],
   ['Brass', 8.50], ['Copper', 8.96], ['Titanium Ti-6Al-4V', 4.43], ['Invar 36', 8.05], ['ABS', 1.04], ['PLA', 1.24], ['Nylon (PA12)', 1.01],
   ['PEEK', 1.32], ['Acetal (POM)', 1.41], ['Acrylic (PMMA)', 1.18], ['N-BK7 glass', 2.51], ['Fused silica', 2.20], ['Macor', 2.52],
 ];
+const MATERIAL_GROUPS = [['Metals', 0, 9], ['Plastics', 9, 15], ['Glass and ceramic', 15, 18]];
 const PART_COLOURS = ['#9aa7b4', '#e0892e', '#5b8fd1', '#6aa56a', '#c75a5a', '#b48ad0', '#d6b44a', '#4fb3b0'];
 /* those of a Part Studio begun since 24 Dec 2026 (palette: 2 in it): none is near the orange of what is selected. One
    without the mark keeps the colours it always had */
@@ -5077,11 +5148,15 @@ function fileData(file) {
   return file;
 }
 /* what a step back (or on again) changed, when it is on a tab other than the one open (id): '' if the open one shows it.
-   verb: 'Undid' or 'Redid'; was, now: the document before and after */
+   verb: 'Undid' or 'Redid'; was, now: the document before and after, both put through normFile first, as a change made on
+   the page may have its fields in another order than the same thing opened */
 const STEP_WORDS = { features: 'features', variables: 'variables', parts: 'parts', mates: 'mates', instances: 'parts', sheets: 'sheets', views: 'views', dims: 'dimensions', notes: 'notes', balloons: 'balloons', bom: 'bill of materials', sheet: 'paper', scale: 'scale', hidden: 'hidden lines', marks: 'centre marks', title: 'title block', name: 'name' };
 function stepSays(verb, was, now, id) {
+  was = normFile(was); now = normFile(now);
   const text = t => JSON.stringify(t, (k, v) => (k === 'at' && Number.isInteger(v) ? undefined : v)), inOf = (F, t) => F.tabs.find(x => x.id === t.id);   // (at: the sheet a drawing is open on)
   const a = was.tabs.find(t => t.id === id), b = now.tabs.find(t => t.id === id);
+  // (tabs come as well as gone: another document, which the page shows for itself)
+  if (a && !b) return now.tabs.some(t => !inOf(was, t)) ? '' : verb + ': “' + a.name + '” is gone from the document again.';
   if (!a || !b || text(a) !== text(b)) return '';
   const q = ts => ts.map(t => '“' + t.name + '”').join(', '), back = now.tabs.filter(t => !inOf(was, t)), gone = was.tabs.filter(t => !inOf(now, t));
   const diff = now.tabs.filter(t => inOf(was, t) && text(inOf(was, t)) !== text(t)), out = [];
@@ -5092,7 +5167,69 @@ function stepSays(verb, was, now, id) {
     keys(o, t);
     out.push('a change to ' + (words.size ? 'the ' + [...words].slice(0, 2).join(' and ') + ' of ' : '') + '“' + t.name + '”');
   }
-  return out.length ? verb + ': ' + out.join('; ') + '. It is on another tab.' : '';
+  return out.length ? verb + ': ' + out.join('; ') + '.' + (back.length || diff.length ? ' It is on another tab.' : '') : '';
+}
+/* what one step did, in the words of a menu ("delete Hole 1", "change Sketch 1"), from the document before and after it;
+   '' where they are alike. called(id): a part's name, where it was given none. On a tab other than the one open (id), the
+   tab is named too */
+function stepDid(was, now, id, called) {
+  was = normFile(was); now = normFile(now);
+  const text = x => JSON.stringify(x), one = (x, y) => text(x) !== text(y), q = t => '“' + t.name + '”', by = (list, k) => list.find(x => x.id === k);
+  const added = now.tabs.filter(t => !by(was.tabs, t.id)), gone = was.tabs.filter(t => !by(now.tabs, t.id));
+  if (added.length && gone.length) return 'open another document';
+  if (added.length) return 'add ' + added.map(q).join(', ');
+  if (gone.length) return 'delete ' + gone.map(q).join(', ');
+  const t = now.tabs.find(x => one(x, by(was.tabs, x.id)));
+  if (!t) return was.name !== now.name ? 'rename the document' : now.tabs.some((x, i) => x.id !== was.tabs[i].id) ? 'move a tab' : '';
+  const o = by(was.tabs, t.id), did = o.name !== t.name ? 'rename “' + o.name + '” to ' + q(t) : (t.kind === 'studio' ? studioDid : t.kind === 'assembly' ? asmDid : drawingDid)(o, t, one, called || (() => ''));
+  return did + (t.id === id || o.name !== t.name ? '' : ', on ' + q(t));
+}
+/* things in a list (each { id }): added, taken away, moved or changed. name: what one is called; many: what several are;
+   how: what a change to one was, where it can be told */
+function listDid(a, b, one, name, many, how) {
+  const more = b.filter(x => !a.some(y => y.id === x.id)), less = a.filter(x => !b.some(y => y.id === x.id)), say = l => (l.length > 1 ? l.length + ' ' + many : name(l[0]));
+  if (more.length) return 'add ' + say(more);
+  if (less.length) return 'delete ' + say(less);
+  const diff = b.filter(x => one(x, a.find(y => y.id === x.id)));
+  if (!diff.length) { const k = b.findIndex((x, i) => x.id !== a[i].id); if (k < 0) return ''; return 'move ' + name(a[k + 1] && a[k + 1].id === b[k].id ? a[k] : b[k]); }
+  const y = a.find(x => x.id === diff[0].id), only = k => diff.length === 1 && !one(Object.assign({}, y, { [k]: 0 }), Object.assign({}, diff[0], { [k]: 0 }));
+  if (only('name') && y.name && diff[0].name) return 'rename ' + y.name + ' to ' + diff[0].name;
+  return (diff.length === 1 && how && how(y, diff[0])) || 'change ' + say(diff);
+}
+const switched = (k, off, on) => (y, x) => { const was = Object.assign({}, y), now = Object.assign({}, x); delete was[k]; delete now[k]; return !!y[k] !== !!x[k] && JSON.stringify(was) === JSON.stringify(now) ? (x[k] ? off : on) : ''; };
+function studioDid(o, t, one, called) {
+  const how = (y, x) => { const sup = switched('suppressed', 'suppress ', 'unsuppress ')(y, x) || switched('hide', 'hide ', 'show ')(y, x); return sup && sup + x.name; };
+  const f = listDid(o.features, t.features, one, x => x.name, 'features', how);
+  if (f) return f;
+  if (one(o.variables, t.variables)) { const n = l => l.map(v => ({ id: v.name, v })); return listDid(n(o.variables), n(t.variables), one, x => '#' + x.id, 'variables') || 'change the variables'; }
+  const ids = [...new Set([...Object.keys(o.parts), ...Object.keys(t.parts)])].filter(k => one(o.parts[k] || {}, t.parts[k] || {}));
+  if (ids.length) {
+    const a = o.parts[ids[0]] || {}, b = t.parts[ids[0]] || {}, nm = b.name || a.name || called(ids[0]) || 'a part', what = ids.length > 1 ? ids.length + ' parts' : nm, is = k => a[k] !== b[k];
+    if (is('name')) return ids.length > 1 ? 'rename ' + what : 'rename ' + (a.name || called(ids[0]) || 'a part') + (b.name ? ' to ' + b.name : '');
+    return is('hidden') ? (b.hidden ? 'hide ' : 'show ') + what : is('colour') ? 'the colour of ' + what : is('material') || is('density') ? 'the material of ' + what : 'change ' + what;
+  }
+  return one(o.rollback, t.rollback) ? 'move the rollback bar' : one(o.hide, t.hide) ? 'show or hide the planes' : 'change “' + t.name + '”';
+}
+function asmDid(o, t, one) {
+  const inst = I => I.name || (I.asm ? 'a sub-assembly' : 'a part');
+  const mates = listDid(o.mates, t.mates, one, m => m.name, 'mates', (y, x) => { const s = switched('suppressed', 'suppress ', 'unsuppress ')(y, x) || switched('flip', 'flip ', 'flip ')(y, x); return s && s + x.name; });
+  // (a part taken away takes its mates with it, and a mate moves the parts it joins)
+  const parts = listDid(o.instances, t.instances, one, inst, 'parts', (y, x) => { const s = switched('hidden', 'hide ', 'show ')(y, x) || switched('fixed', 'fix ', 'let go of ')(y, x) || (one([y.p, y.q], [x.p, x.q]) ? 'move ' : ''); return s && s + inst(x); });
+  return o.instances.length !== t.instances.length ? parts : mates || parts || 'change “' + t.name + '”';
+}
+function drawingDid(o, t, one) {
+  if (o.sheets.length !== t.sheets.length) return listDid(o.sheets, t.sheets, one, x => x.name, 'sheets');
+  const b = t.sheets.find((s, i) => one(s, o.sheets[i])), a = b && (o.sheets.find(s => s.id === b.id) || o.sheets[t.sheets.indexOf(b)]);
+  if (b) {
+    if (a.name !== b.name) return 'rename ' + a.name + ' to ' + b.name;
+    const of = (k, word) => listDid(a[k], b[k], one, () => 'a ' + word, word + 's');
+    const named = v => (v.label ? (v.dir === 'detail' ? 'Detail ' : 'Section ') + v.label : 'the ' + v.dir.replace('iso', 'isometric') + ' view');
+    // (a view taken away takes what was on it)
+    const views = listDid(a.views, b.views, one, named, 'views', (y, x) => (one([y.at, y.free], [x.at, x.free]) ? 'move ' + named(x) : ''));
+    return views || of('dims', 'dimension') || of('notes', 'note') || of('balloons', 'balloon') || 'change the ' + (Object.keys(b).filter(k => STEP_WORDS[k] && one(a[k], b[k])).map(k => STEP_WORDS[k])[0] || 'sheet');
+  }
+  const k = Object.keys(t).find(x => x !== 'at' && one(o[x], t[x]) && STEP_WORDS[x]);
+  return k ? 'change the ' + STEP_WORDS[k] : one(o.at, t.at) ? 'open another sheet' : 'change “' + t.name + '”';
 }
 /* a new feature of a kind, with its defaults, named in sequence */
 function newFeature(doc, type, over) {
@@ -7057,19 +7194,32 @@ function makeKernel(oc) {
     } finally { last = keepLast; flush(); }
     return out;
   }
-  /* which parts run into each other: each pair that shares some volume, and how much */
-  function asmClash(items) {
+  /* a shape of the moment as a mesh and its edges, made on a copy (the faces it shares with the parts keep their own) */
+  function sharedMesh(sh) {
+    const ang = subShapes(sh, TA.TopAbs_FACE).length > 150 ? 0.6 : 0.2;
+    const s = T(new oc.BRepBuilderAPI_Transform(sh, T(new oc.gp_Trsf()), true, false)).Shape(), tol = meshTol({ shape: s }), m = meshRaw(s, tol, ang), er = oc.ReplicadEdgeMeshExtractor.extract(s, tol, ang);
+    const seg = new Float32Array(oc.wasmMemory.buffer, er.getLinesPtr(), er.getLinesSize()).slice();
+    er.delete();
+    return { pos: m.pos, nrm: m.nrm, idx: m.idx, seg };
+  }
+  /* which parts run into each other: each pair that shares some volume, and how much. Two items of one group (a
+     sub-assembly's parts) are not asked about; shapes: what each pair shares too, as a mesh to draw, for as many as
+     two seconds of meshing gives (the volumes are the answer; they are not to wait minutes for a picture) */
+  function asmClash(items, shapes) {
     const out = [];
+    let left = 2000;
     try {
-      const bs = asmBodies(items).map(x => { const s = moved(x.b.shape, x.t); return { id: x.it.id, s, bb: bbox(s) }; });
+      const bs = asmBodies(items).map(x => { const s = moved(x.b.shape, x.t); return { id: x.it.id, group: x.it.group, s, bb: bbox(s) }; });
       for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
         const a = bs[i], b = bs[j];
-        if (!a.bb || !b.bb || [0, 1, 2].some(k => a.bb[0][k] > b.bb[1][k] - 1e-7 || b.bb[0][k] > a.bb[1][k] - 1e-7)) continue;
+        if ((a.group && a.group === b.group) || !a.bb || !b.bb || [0, 1, 2].some(k => a.bb[0][k] > b.bb[1][k] - 1e-7 || b.bb[0][k] > a.bb[1][k] - 1e-7)) continue;
         const op = T(new oc.BRepAlgoAPI_Common());
         op.SetArguments(listFrom([a.s])); op.SetTools(listFrom([b.s])); op.Build(prog());
         if (!op.IsDone()) continue;
         const sh = op.Shape(), v = solidsOf(sh).length ? props(sh, 'v').m : 0;
-        if (v > 1e-6) out.push({ a: a.id, b: b.id, volume: v });
+        if (!(v > 1e-6)) continue;
+        const c = { a: a.id, b: b.id, volume: v }, t0 = Date.now(); out.push(c);
+        if (shapes && left > 0) { c.mesh = sharedMesh(sh); left -= Date.now() - t0; }
       }
     } finally { flush(); }
     return out;
@@ -7308,7 +7458,7 @@ function cadRun(K, kind, a, step) {
   if (kind === 'pierce') return K.pierce(a.picks, a.frame);
   if (kind === 'asmStep' || kind === 'asmStl') return K.asmExport(kind === 'asmStl' ? 'stl' : 'step', a.items, a.fine);
   if (kind === 'asmMeasure') return K.asmMeasure(a.picks);
-  if (kind === 'asmClash') return K.asmClash(a.items);
+  if (kind === 'asmClash') return K.asmClash(a.items, a.shapes);
   if (kind === 'drawing') return K.drawingViews(a.items, a.views);
   if (kind === 'drawLocate') return K.drawLocate(a.reqs);
   if (kind === 'ping') return true;
@@ -8424,8 +8574,9 @@ function checkpoint() {
   app.future.length = 0;
   emit('history');
 }
-/* a step whose undoing is not a document put back but something done again (a cancelled sketch opened as it was left) */
-function stepBack(fn) { app.history.push(fn); if (app.history.length > HISTORY_MAX) app.history.shift(); app.future.length = 0; emit('history'); }
+/* a step whose undoing is not a document put back but something done again (a cancelled sketch opened as it was left).
+   says: what it takes back, for stepNow */
+function stepBack(fn, says) { fn.says = says; app.history.push(fn); if (app.history.length > HISTORY_MAX) app.history.shift(); app.future.length = 0; emit('history'); }
 function stepTo(from, onto, verb) {
   if (!from.length) return false;
   if (typeof from[from.length - 1] === 'function') { const again = from.pop(); emit('history'); again(); return true; }
@@ -8434,12 +8585,26 @@ function stepTo(from, onto, verb) {
   const text = fileText(), name = app.file.name, s = placeSplit(from.pop()), was = JSON.stringify(app.file), says = stepSays(verb, JSON.parse(was), JSON.parse(s.json), app.file.active);
   onto.push(placeStep(was)); const tab = app.file.active;
   setFile(JSON.parse(s.json), true);
+  emit('back');
   // (a step from before the document had a name does not take the name away)
   if (s.at === placeNow() && untitled(app.file.name)) app.file.name = name;
   if (appHooks.cadBack) appHooks.cadBack(s.at, text, name);          // (what came back may be another document, with its own cloud link)
   afterHistory(tab === app.file.active);
   if (says) toast(says);                 // (nothing on the tab that is open shows it)
   return true;
+}
+/* what Undo and Redo would take back or do again, in a few words ('' where there is none, or it cannot be told). The two
+   documents are read and compared, so it is asked only as it is about to be shown, and kept until either changes */
+const DID = { undo: ['', '', ''], redo: ['', '', ''] };
+function stepNow(which) {
+  const list = which === 'undo' ? app.history : app.future, top = list[list.length - 1];
+  if (!top || typeof top === 'function') return (top && top.says) || '';
+  const now = JSON.stringify(app.file), K = DID[which];
+  if (K[0] === top && K[1] === now) return K[2];
+  const other = JSON.parse(placeSplit(top).json), here = JSON.parse(now), parts = (app.result && app.result.parts) || [];
+  const called = id => { const i = app.asm || app.drw ? -1 : parts.findIndex(p => p.id === id); return i >= 0 ? partLook({ parts: {} }, id, i).name : ''; };
+  DID[which] = [top, now, which === 'undo' ? stepDid(other, here, app.file.active, called) : stepDid(here, other, app.file.active, called)];
+  return DID[which][2];
 }
 function undo() { return stepTo(app.history, app.future, 'Undid'); }
 function redo() { return stepTo(app.future, app.history, 'Redid'); }
@@ -8604,12 +8769,14 @@ function wireMenus() {
   }
   document.addEventListener('click', e => { if (!e.target.closest('.rt-menu .rt-sub, .cad-pop')) closeMenus(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
-  // the second click of a double-click on something that then went (a sketch's Cancel or Finish), where the feature bar has
-  // come under the pointer: it was not for the button that is there now
+  // the second press of a double-click on something that then went or was covered (a sketch's Finish, Save), where a bar or
+  // a dialog has come under the pointer: it was not for what is there now. (From the press on: a list opens, and a dialog
+  // takes the keyboard from its box, before there is a click)
   let first = null;
-  document.addEventListener('click', e => {
-    const bar = e.target.closest && e.target.closest('#featureBar');
-    if (e.detail < 2) first = bar; else if (bar && !first) { e.preventDefault(); e.stopPropagation(); }
+  const placeOf = t => (t.closest && t.closest('dialog[open], #featureBar, #asmBar, #drwBar')) || null;
+  for (const ev of ['mousedown', 'click', 'dblclick']) document.addEventListener(ev, e => {
+    const at = placeOf(e.target);
+    if (e.detail < 2) { if (ev === 'mousedown') first = at; } else if (at && at !== first) { e.preventDefault(); e.stopPropagation(); }
   }, true);
   // a menu item that stands for a button elsewhere
   for (const it of document.querySelectorAll('[data-click]')) it.addEventListener('click', () => { const t = document.getElementById(it.dataset.click); if (t) t.click(); });
@@ -8628,7 +8795,7 @@ const CAD_ICONS = {
   sketch: 'M2 14L3 10.5L11 2.5L13.5 5L5.5 13Z M9.5 4L12 6.5', extrude: 'M3 11H11V14H3Z M3 11L6 8H14L11 11 M14 8V11L11 14 M8.5 6.5V1.5 M6.5 3.5L8.5 1.5L10.5 3.5', revolve: 'M8 1.5V14.5 M4 4Q1 8 4 12 M12 4Q15 8 12 12 M10.5 11.5L12 12L12.5 10.5',
   sweep: 'M2 13Q6 13 8 8T14 3 M2 11V15 M4 11V15', loft: 'M3 13H9 M6 3H13 M3 13L6 3 M9 13L13 3', fillet: 'M2 14V7Q2 2 7 2H14', chamfer: 'M2 14V7L7 2H14', shell: 'M2 4H14V14H2Z M4 4V12H12V4',
   hole: 'M8 3A5 2 0 1 0 8.01 3 M3 3V12A5 2 0 0 0 13 12V3', lpattern: 'M2 6H5V9H2Z M6.5 6H9.5V9H6.5Z M11 6H14V9H11Z', cpattern: 'M8 1.5A1.5 1.5 0 1 0 8.01 1.5 M13 6A1.5 1.5 0 1 0 13.01 6 M11 12A1.5 1.5 0 1 0 11.01 12 M5 12A1.5 1.5 0 1 0 5.01 12 M3 6A1.5 1.5 0 1 0 3.01 6',
-  mirror: 'M8 1.5V14.5 M6 4L2 12H6Z M10 4L14 12H10Z', boolean: 'M6 3A4 4 0 1 0 6.01 3 M10 5A4 4 0 1 0 10.01 5', plane: 'M1.5 11L5 4H14.5L11 11Z', variables: 'M3 2Q1.5 8 3 14 M13 2Q14.5 8 13 14 M5.5 5L10.5 11 M10.5 5L5.5 11',
+  mirror: 'M8 1.5V14.5 M6 4L2 12H6Z M10 4L14 12H10Z', clash: 'M2 2H10V10H2Z M6 6H14V14H6Z M6 9L9 6 M7 10L10 7', boolean: 'M6 3A4 4 0 1 0 6.01 3 M10 5A4 4 0 1 0 10.01 5', plane: 'M1.5 11L5 4H14.5L11 11Z', variables: 'M3 2Q1.5 8 3 14 M13 2Q14.5 8 13 14 M5.5 5L10.5 11 M10.5 5L5.5 11',
   measure: 'M1.5 10.5L10.5 1.5L14.5 5.5L5.5 14.5Z M4 8L5.5 9.5 M6.5 5.5L8 7 M9 3L10.5 4.5', section: 'M2 2H14V14H2Z M2 8H14', eye: 'M1.5 8Q8 1.5 14.5 8Q8 14.5 1.5 8Z M8 6A2 2 0 1 1 8 10A2 2 0 1 1 8 6',
   theme: 'M8 1.5A6.5 6.5 0 1 0 8 14.5Z', book: 'M2 3H6.5Q8 3 8 4.5V14Q8 12.5 6.5 12.5H2Z M14 3H9.5Q8 3 8 4.5V14Q8 12.5 9.5 12.5H14Z', info: 'M8 1.5A6.5 6.5 0 1 0 8 14.5A6.5 6.5 0 1 0 8 1.5 M8 7V11.5 M8 4.5V5',
   home: 'M2 8L8 2.5L14 8 M4 7V13.5H12V7', cloud: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z', upload: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z M8 11V7 M6.5 8.5L8 7L9.5 8.5',
@@ -8754,10 +8921,13 @@ async function initView() {
   V.group = new T.Group(); V.scene.add(V.group);
   V.hl = new T.Group(); V.scene.add(V.hl);
   V.ready = true;
+  wireSight();
   V.q = qView(...VIEWS.iso);
   resize();
   new ResizeObserver(resize).observe(cv.parentElement);
   on('model', out => { setParts(out); });
+  // (undone: a colour that came back was not chosen, and what is selected is the selection's colour again)
+  on('back', () => { colourBack = true; });
   on('sel', () => { highlight(); });
   on('picked', () => { highlight(); });
   on('theme', () => { V.dirty = true; for (const o of V.parts.values()) modeShown(o); highlight(); });
@@ -8884,6 +9054,7 @@ function setParts(out) {
   // the middle the view turns about, kept while a dialog or a sketch shows the model from before its first part
   if (V.parts.size) V.pivotBox = partsBox(); else if (!app.editing && !app.sketch && !app.part) V.pivotBox = null;
   previewShown(out.preview);
+  if (colourBack) { HELD_COL.clear(); colourBack = false; }
   highlight();
   if (!V.fitted && out.parts.length) { V.fitted = true; fit(true); }
   V.dirty = true;
@@ -8923,6 +9094,23 @@ function setSection(s) {
 const featureOfFace = nm => String(nm || '').split('~').pop().split('.')[0].replace(/'+$/, '');
 const faceRange = (p, i) => [p.faceGroups[2 * i], p.faceGroups[2 * i + 1]];
 const HELD_COL = new Map();                           // the parts chosen whole: the colour each had when it was chosen, or null once that has changed
+let colourBack = false;
+/* a part shown in a colour while it is being chosen (the document has it once it is) */
+function tintPart(id, hex) { const o = V.parts.get(id); if (o && o.userData.base.getHex() !== hexOf(hex)) { o.userData.base.set(hexOf(hex)); highlight(); } }
+/* what parts that run into each other share, in red through them (meshes: engines/kernel.js sharedMesh; none: taken away) */
+function clashShown(meshes) {
+  if (V.clash) { V.scene.remove(V.clash); V.clash.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); V.clash = null; }
+  V.dirty = true;
+  if (!V.ready || !meshes.length) return;
+  V.clash = new T.Group();
+  for (const m of meshes) {
+    const g = new T.BufferGeometry(), eg = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(m.nrm, 3)); g.setIndex(new T.BufferAttribute(m.idx, 1)); eg.setAttribute('position', new T.BufferAttribute(m.seg, 3));
+    const f = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xd02020, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false })), e = new T.LineSegments(eg, new T.LineBasicMaterial({ color: 0x7a0c0c, depthTest: false, transparent: true }));
+    f.renderOrder = 7; e.renderOrder = 8; V.clash.add(f, e);
+  }
+  V.scene.add(V.clash);
+}
 function highlight() {
   if (!V.ready) return;
   const C = COL();
@@ -9082,6 +9270,23 @@ const viewNow = () => { const a = V.anim; return { q: (a ? a.q1 : V.q).slice(), 
 function animateTo(q1, t1, h1, ms) {
   V.anim = { q0: V.q.slice(), q1, t0v: V.target.slice(), t1v: t1 || V.target.slice(), h0: V.hh, h1: h1 || V.hh, t0: performance.now(), ms: TEST_MODE ? 1 : ms || 260 };
   V.dirty = true;
+}
+/* are all of some parts in a view ({ q, target, hh }) */
+function inSight(parts, v) {
+  const x = qrot(v.q, [1, 0, 0]), y = qrot(v.q, [0, 1, 0]), off = (p, a) => Math.abs((p[0] - v.target[0]) * a[0] + (p[1] - v.target[1]) * a[1] + (p[2] - v.target[2]) * a[2]);
+  return parts.every(p => (p.look && p.look.hidden) || [0, 1, 2, 3, 4, 5, 6, 7].every(k => { const c = [p.bbox[k & 1][0], p.bbox[k >> 1 & 1][1], p.bbox[k >> 2][2]]; return off(c, y) <= v.hh && off(c, x) <= v.hh * V.w / Math.max(1, V.h); }));
+}
+/* a sketch opened again and finished: the parts are fitted in the view if they have grown out of it, all of them as they
+   were being in sight. A view close in on something, or turned so by hand, is left */
+function wireSight() {
+  let seen = null;
+  on('sketch', () => {
+    const s = app.sketch, was = seen;
+    seen = s && s.view && !s.isNew && app.whole && app.whole.doc === app.doc && app.whole.out.parts.length ? app.whole.out.parts : null;
+    if (s || !was) return;
+    const doc = app.doc;
+    regenDone().then(out => { if (out && app.doc === doc && !app.sketch && !app.asm && !app.drw && !V.fly && inSight(was, viewNow()) && !inSight(out.parts, viewNow())) fit(); });
+  });
 }
 /* the box round some boxes (null: none), and round the parts */
 function boxOf(boxes) {
@@ -9553,7 +9758,7 @@ function cancelSketch() {
       if (app.editing && appHooks.cadCloseDialog) appHooks.cadCloseDialog();
       if (app.file.active !== tab && app.file.tabs.some(t => t.id === tab)) { app.file.active = tab; bindTab(); emit('tab'); }
       startSketch(JSON.parse(text), s.at, s.isNew, left);
-    });
+    }, 'cancel ' + s.f.name);
     toast(s.isNew ? s.f.name + ' is cancelled. Undo (Ctrl+Z) brings it back' : s.f.name + ' is as it was before you opened it. Undo (Ctrl+Z) brings back what you changed');
   }
   app.sketch = null;
@@ -11564,7 +11769,7 @@ function openFeature(type, opts) {
   if (app.asm || app.drw) { toast('Features are made in a Part Studio: open one from the tabs below'); return; }
   if (!editGate()) return;
   if (app.sketch) { toast('Finish the sketch first'); return; }
-  if (app.editing) closeDialog(false);
+  leaveDialog();
   const at = appliedCount(app.doc), f = newFeature(app.doc, type);
   const planeSel = app.sel.find(s => s.kind === 'plane' || s.kind === 'face');     // before prefill empties the selection
   // (faces chosen before Extrude is pressed, with no sketch region among them: those faces are what it pushes)
@@ -11582,6 +11787,7 @@ function openFeature(type, opts) {
   const auto = !!f.autoRegions; delete f.autoRegions;
   if (type === 'hole') holeAsLast(f, at);
   app.editing = { f, at, isNew: true, field: null, auto, autoSk: type === 'hole' && !!f.sketch };
+  app.editing.began = asLeft(app.editing);
   showDialog();
   if (faceSel.length) Promise.all(faceSel.map(refFor)).then(rs => {
     rs = rs.filter(r => r && (!r.type || r.type === 'plane'));
@@ -11602,7 +11808,7 @@ function editFeature(i) {
   if (!f) return;
   if (!editGate()) return;
   if (app.sketch) { toast('Finish the sketch first'); return; }
-  if (app.editing) closeDialog(false);
+  leaveDialog();
   if (f.type === 'sketch') { startSketch(f, i, false); return; }
   app.editing = { f: JSON.parse(JSON.stringify(f)), at: i, isNew: false, field: null };
   // an extrude to a depth, ticked Opposite direction (from before a depth could be below 0): the same as a negative depth
@@ -11633,6 +11839,31 @@ function reopenFeature(f, at, isNew, left) {
   if (f.type === 'hole') activate('sketch');
   if ((FEATURE_FORMS[f.type] || []).some(fd => fd[0] === 'regions')) activate('regions');
   return regenNow();
+}
+/* the settings of a panel as they stand, to tell whether anything was chosen in it (not the way a Hole goes, which the
+   kernel finds) */
+const asLeft = E => { const f = Object.assign({}, E.f); if (f.type === 'hole' && !E.ownWay) delete f.flip; return JSON.stringify([f, E.made || null]); };
+/* the panel closed because something else was opened (another feature, a tab): what was chosen in it is not kept, which is
+   said, with a way back to it. Nothing is said of one that was only opened, unless it was about to make something */
+function leaveDialog() {
+  const E = app.editing, tab = app.file.active;
+  if (!E) return;
+  const rep = app.result && app.result.preview && app.result.preview.rep, makes = rep && rep.id === E.f.id && rep.ok && E.f.type !== 'plane';
+  const lost = !E.sketchPlane && app.file.tabs.includes(app.doc) && (E.isNew ? makes || asLeft(E) !== E.began : !!E.made || asLeft(E) !== JSON.stringify([Object.assign(JSON.parse(E.was), E.f.type === 'hole' && !E.ownWay ? { flip: undefined } : {}), null]));
+  closeDialog();
+  if (lost) toast((E.isNew ? E.f.name + ' was not kept: it needed OK.' : 'The change to ' + E.f.name + ' was not kept: it needed OK.'), false, { label: 'Bring it back', fn: () => dialogBack(E, tab) });
+}
+function dialogBack(E, tab) {
+  if (app.sketch) { toast('Finish the sketch first, then open ' + E.f.name + ' again'); return; }
+  const t = app.file.tabs.find(x => x.id === tab), at = t && t.features ? t.features.findIndex(x => x.id === E.f.id) : -1;
+  if (!t || !t.features || (at < 0) !== !!E.isNew) { toast(E.f.name + ' cannot be opened again: the document has changed since'); return; }
+  if (tab !== app.file.active) switchTab(tab); else leaveDialog();
+  // (in the list where a new one goes now, under a name no other has taken since)
+  E.at = E.isNew ? appliedCount(app.doc) : at; E.okFor = null; E.then = null; E.said = '';
+  if (E.isNew && app.doc.features.some(x => x.name === E.f.name)) E.f.name = newFeature(app.doc, E.f.type).name;
+  if (E.made && E.madeAt >= 0) E.madeAt = app.doc.features.findIndex(x => x.id === E.made.id);
+  app.editing = E; showDialog(); if (E.field) activate(E.field.key);
+  regenNow();
 }
 const hasValue = v => (Array.isArray(v) ? v.length > 0 : !!v);
 /* is this box empty, in a feature that cannot be made without it (an edge for a direction, and the parts to change, can be left) */
@@ -11792,9 +12023,11 @@ async function refFor(s) {
 }
 /* ---------- picks into the active field ---------- */
 function fieldWants() { const E = app.editing; return E && E.field ? E.field.kind : null; }
-async function fieldPick(p) {
+/* (again: the second press of a double-click in the view, which would take out again what the first put in) */
+async function fieldPick(p, again) {
   const E = app.editing;
   if (!E || !E.field || !p) return false;
+  if (again && E.f.type !== 'hole') return true;
   const f = E.f, k = E.field.key, kind = E.field.kind;
   if (f.type === 'hole' && (p.kind === 'holeAt' || p.kind === 'face') && kind === 'sketch') { await holeClick(p); return true; }
   if (p.kind === 'sketch') { if (!sketchRow(E, p.sketch)) return true; } else if (kind === 'regions') {
@@ -12308,9 +12541,10 @@ function holeRows(E) {
   const n = holePoints(E).length, btn = (id, words, fn) => h('button', { type: 'button', class: 'rt-btn', id, onclick: fn }, words);
   if (E.other) return h('div', { class: 'cad-ask', id: 'holeOther' }, h('p', null, 'That is another face. One Hole drills from one face.'),
     btn('holeMove', 'Start again on that face', () => holeMoved(E)), btn('holeAlso', 'OK, then a new Hole there', () => holeAlso(E)), btn('holeKeep', 'Never mind', () => { E.other = null; holeAgain(); }));
-  if (!n) return h('p', { class: 'cad-fhelp', id: 'holeHelp' }, 'Or choose a sketch that has points: each point is a hole.');
-  return h('div', { class: 'cad-ask', id: 'holeHelp' }, h('p', null, 'Click the face again for another hole. Click a hole’s point to take it off.'),
-    btn('holeSizes', n === 1 ? 'Set its exact place…' : 'Set their exact places…', () => { E.then = () => holeSizes(E.f.sketch); okDialog(); }));
+  // (as tall with no hole yet as with one, so that the settings under it do not move as the first is placed)
+  const place = btn('holeSizes', n > 1 ? 'Set their exact places…' : 'Set its exact place…', () => { E.then = () => holeSizes(E.f.sketch); okDialog(); });
+  if (!n) { place.disabled = true; place.title = 'Once a hole is placed'; }
+  return h('div', { class: 'cad-ask cad-holeask', id: 'holeHelp' }, h('p', null, n ? 'Click the face again for another hole. Click a hole’s point to take it off.' : 'Or choose a sketch that has points: each point is a hole.'), place);
 }
 async function holeMoved(E) { const p = E.other, f = await holeFace(E, p); if (f) holeBegin(E, f.r, f.F, p); }
 async function holeAlso(E) {
@@ -12470,6 +12704,8 @@ function markSources() {
   for (const r of document.querySelectorAll('#featureList .cad-frow-f[data-id]')) { const on = ids.has(r.dataset.id); r.classList.toggle('source', on); if (on && !first) first = r; }
   if (first) first.scrollIntoView({ block: 'nearest' });
 }
+/* what kind of hole a Hole is, after its name (a plain one says nothing): the words, and its tip */
+const HOLE_NOTE = { tapped: f => [f.size + ' tapped', 'Tapped ' + f.size], clear: f => [f.size + ' clearance', 'Clearance for an ' + f.size + ' screw'], cbore: f => ['counterbore', 'Counterbored: ' + f.cbDia + ' across, ' + f.cbDepth + ' deep'], csink: f => ['countersink', 'Countersunk: ' + f.csDia + ' across'] };
 /* ---------- the feature list ---------- */
 function renderPanel() {
   const list = document.getElementById('featureList');
@@ -12488,7 +12724,7 @@ function renderPanel() {
     const solid = f.type !== 'sketch' && f.type !== 'plane', off = isHidden(f), parts = solid ? madeParts(f) : [];
     const li = h('li', { class: 'cad-frow-f' + (err ? ' err' : '') + (rolled ? ' rolled' : '') + (f.suppressed ? ' supp' : '') + (editing ? ' editing' : '') + (chosen ? ' chosen' : '') + (off && !f.suppressed ? ' hid' : '') + (app.picked === f.id ? ' picked' : ''), 'data-i': String(i), 'data-id': f.id, draggable: 'true', tabindex: '0',
       title: err ? featureLabel(f.type) + ' failed: ' + st.error : featureLabel(f.type) + (f.suppressed ? ' (suppressed)' : rolled ? ' (after the rollback bar)' : skip ? ': ' + skip + (skip === 1 ? ' edge does' : ' edges do') + ' not fit this size and ' + (skip === 1 ? 'is' : 'are') + ' left square' : warn ? ': ' + warn : '') },
-    h('span', { class: 'ic2', 'data-icon': ICON_OF[f.type] || 'cube' }), h('span', { class: 'nm' }, f.name), f.type === 'hole' && (f.kind === 'tapped' || f.kind === 'clear') ? h('span', { class: 'cad-fthread', title: f.kind === 'tapped' ? 'Tapped ' + f.size : 'Clearance for an ' + f.size + ' screw' }, f.size + (f.kind === 'tapped' ? ' tapped' : ' clearance')) : null, skip ? h('span', { class: 'cad-fwarn', 'aria-label': skip + ' edges left square' }, '⚠ ' + skip) : warn ? h('span', { class: 'cad-fwarn', role: 'img', 'aria-label': warn }, '⚠') : null,
+    h('span', { class: 'ic2', 'data-icon': ICON_OF[f.type] || 'cube' }), h('span', { class: 'nm' }, f.name), f.type === 'hole' && HOLE_NOTE[f.kind] ? h('span', { class: 'cad-fthread', title: HOLE_NOTE[f.kind](f)[1] }, HOLE_NOTE[f.kind](f)[0]) : null, skip ? h('span', { class: 'cad-fwarn', 'aria-label': skip + ' edges left square' }, '⚠ ' + skip) : warn ? h('span', { class: 'cad-fwarn', role: 'img', 'aria-label': warn }, '⚠') : null,
     eyeBtn(off, !solid ? f.name : parts.length ? (parts.length === 1 ? 'the part ' : 'the parts ') + f.name + ' made' : f.name + ' (suppress it: the model without it)', () => toggleFeatureShown(i)),
     h('button', { type: 'button', class: 'cad-more', 'aria-label': 'More for ' + f.name, title: 'More', onclick: e => { e.stopPropagation(); const r = e.target.getBoundingClientRect(); featureMenu(i, r.left, r.bottom + 2); } }, '⋯'),
     err ? h('span', { class: 'cad-ferr' }, st.error) : null);
@@ -12567,10 +12803,14 @@ function renderParts() {
   if (!box) return;
   const parts = app.result ? app.result.parts : [];
   document.getElementById('partsCount').textContent = '(' + parts.length + ')' + beforeWords();
+  // (the keyboard on a part's material stays there as the rows are made again)
+  const on2 = document.activeElement && document.activeElement.closest('.cad-matbtn') && document.activeElement.closest('.cad-part'), held = on2 && box.contains(on2) ? on2.dataset.part : null;
   box.replaceChildren(...parts.map((p, i) => {
     const look = partLook(app.doc, p.id, i), sel = app.sel.some(s => s.kind === 'part' && s.part === p.id);
-    const colour = h('input', { type: 'color', value: look.colour, 'aria-label': 'Colour of ' + look.name, title: 'Appearance', onchange: e => setPartLook(p.id, 'colour', e.target.value) });
-    const mat = h('select', { 'aria-label': 'Material of ' + look.name, title: 'Material (its density gives the mass)', onchange: e => setPartLook(p.id, 'material', e.target.value) }, h('option', { value: '' }, 'No material'), ...MATERIALS.map(([m, d]) => h('option', { value: m, selected: look.material === m ? true : null }, m + ' (' + d + ' g/cm³)')));
+    const why = acctWhy('change a Part Studio'), tip = says => says + (why ? '. ' + why : '');
+    const colour = h('input', { type: 'color', value: look.colour, 'aria-label': 'Colour of ' + look.name, title: tip('Colour'), onclick: e => { if (!editGate()) e.preventDefault(); }, oninput: e => colourTried(p.id, e.target, look.colour), onchange: e => { colourOver(); setPartLook(p.id, 'colour', e.target.value); } });
+    const mat = h('button', { type: 'button', class: 'cad-matbtn', 'aria-haspopup': 'listbox', 'aria-label': 'Material of ' + look.name + ': ' + (look.material || 'none'), title: tip('Material (its density gives the mass)'), onclick: () => { if (editGate()) materialList(p.id, look.material); } }, h('span', { class: 'mt' }, look.material || 'No material'));
+    mat.classList.toggle('rt-acctneed', !!why); colour.classList.toggle('need', !!why);
     const name = h('span', { class: 'nm', title: 'Double-click to rename' }, look.name);
     name.addEventListener('dblclick', e => { e.stopPropagation(); renamePart(p.id); });
     const li = h('li', { class: 'cad-part' + (sel ? ' sel' : '') + (look.hidden ? ' hid' : ''), 'data-part': p.id },
@@ -12584,6 +12824,40 @@ function renderParts() {
     return li;
   }));
   emit('icons', box);
+  const back = held && [...box.children].find(r => r.dataset.part === held);
+  if (back) back.querySelector('.cad-matbtn').focus();
+}
+/* a colour being tried in the browser's picker: on the part at once, and in the document only when the picker is closed on
+   it. Closed without one, the swatch has the old colour again, and so has the part: looked at when the pointer is back */
+let colourLook = null;
+function colourOver() { if (colourLook) window.removeEventListener('pointermove', colourLook, true); colourLook = null; }
+function colourTried(id, inp, was) {
+  tintPart(id, inp.value); colourOver();
+  colourLook = () => { tintPart(id, inp.isConnected ? inp.value : partLook(app.doc, id, app.result.parts.findIndex(p => p.id === id)).colour); if (!inp.isConnected || inp.value === was) colourOver(); };
+  window.addEventListener('pointermove', colourLook, true);
+}
+/* the materials, in a list of the page's own: all of them at once in two columns, as a browser's list that is longer than
+   the room for it moves under the pointer. The arrows, Home, End and a first letter go about in it; Enter takes one, Escape
+   none, and the keyboard goes back to the button */
+function materialList(id, now) {
+  const btn = () => document.querySelector('.cad-part[data-part="' + id + '"] .cad-matbtn'), at = btn().getBoundingClientRect();
+  const over = () => { closeRowMenu(); const b = btn(); if (b) b.focus(); }, take = m => { over(); if (m !== now) { setPartLook(id, 'material', m); const b = btn(); if (b) b.focus(); } };
+  const row = (m, d) => h('button', { type: 'button', role: 'option', tabindex: '-1', 'aria-selected': String(m === now), 'data-material': m, onclick: () => take(m) }, h('span', { class: 'nm' }, m || 'No material'), d ? h('span', { class: 'k' }, d.toFixed(2)) : null);
+  const group = ([name, a, b]) => h('div', { role: 'group', 'aria-label': name }, h('span', { class: 'cad-mathead' }, name, h('span', { class: 'k' }, 'g/cm³')), ...MATERIALS.slice(a, b).map(([m, d]) => row(m, d)));
+  closeRowMenu();
+  menuEl = h('div', { class: 'rt-menu rt-imenu cad-rowmenu cad-matlist', role: 'listbox', 'aria-label': 'Material' }, h('div', null, row(''), group(MATERIAL_GROUPS[0])), h('div', null, ...MATERIAL_GROUPS.slice(1).map(group)));
+  document.body.append(menuEl);
+  menuEl.style.left = Math.max(8, Math.min(at.left, innerWidth - menuEl.offsetWidth - 8)) + 'px';
+  menuEl.style.top = Math.max(8, at.bottom + menuEl.offsetHeight + 10 < innerHeight ? at.bottom + 2 : Math.min(at.top - menuEl.offsetHeight - 2, innerHeight - menuEl.offsetHeight - 8)) + 'px';
+  const all = [...menuEl.querySelectorAll('[role="option"]')], first = menuEl.firstChild.querySelectorAll('[role="option"]').length;
+  menuEl.addEventListener('keydown', e => {
+    const i = all.indexOf(document.activeElement), n = all.length, side = i < first, go = { ArrowDown: (i + 1) % n, ArrowUp: (i + n - 1) % n, Home: 0, End: n - 1, ArrowRight: side ? Math.min(n - 1, first + i) : i, ArrowLeft: side ? i : Math.min(first - 1, i - first) }[e.key];
+    let to = go;
+    if (e.key === 'Escape' || e.key === 'Tab') over(); else if (e.key.length === 1 && /\S/.test(e.key)) { to = [...all.slice(i + 1), ...all.slice(0, i + 1)].map(b => all.indexOf(b)).find(k => all[k].textContent.toLowerCase().startsWith(e.key.toLowerCase())); } else if (go === undefined) return;
+    e.preventDefault(); e.stopPropagation();
+    if (to !== undefined) all[to].focus();
+  });
+  (all.find(b => b.dataset.material === now) || all[0]).focus();
 }
 /* while a feature's dialog is open the model is the one before it: said beside what is counted and measured */
 const beforeWords = () => (app.editing && !app.editing.sketchPlane && !app.asm ? ' before ' + app.editing.f.name : '');
@@ -12598,7 +12872,7 @@ async function measureShown() {
   if (!picks.length || app.sketch) { box.hidden = true; return; }
   let m;
   // (in an assembly each pick is measured where its part is shown: with a mate being made, where that would put it)
-  try { m = app.asm ? await kernelAsk('asmMeasure', { picks: picks.map(s => Object.assign({}, asmItems([s.part], false, asmShown())[0], { kind: s.kind, index: s.index })) }) : await kernelAsk('measure', { picks, doc: app.doc }); } catch (err) { box.hidden = true; return; }
+  try { m = app.asm ? await kernelAsk('asmMeasure', { picks: picks.map(s => Object.assign({}, asmItems([s.part], false, asmShown())[0], { kind: s.kind, index: s.index, name: shownName(s.part) })) }) : await kernelAsk('measure', { picks, doc: app.doc }); } catch (err) { box.hidden = true; return; }
   if (seq !== measureSeq) return;
   // the readout: a tab at the foot of the view with the one value most likely wanted (between two parallel faces,
   // how far apart), opened to every value; a value clicked is copied
@@ -12638,7 +12912,7 @@ function wirePanel() {
    ========================================================================== */
 const STUDIO = new Map();       // a studio's tab id → { key, parts } (its parts' meshes, as the kernel sent them)
 const BAKED = new Map();        // an instance's id → { key, part } (its mesh where the instance puts it)
-const AS = { mate: null, drag: null, insertBusy: false, clash: null, mateSel: null };   // mateSel: the mate whose row is chosen (Delete takes it away)
+const AS = { mate: null, looked: 0, drag: null, insertBusy: false, clash: null, mateSel: null };   // mateSel: the mate whose row is chosen (Delete takes it away)
 const tabOf = id => app.file.tabs.find(t => t.id === id);
 const studios = () => app.file.tabs.filter(t => t.kind === 'studio');
 /* a studio's parts, regenerated if it has changed since they were last made */
@@ -12689,6 +12963,9 @@ function studioOf(L, I) {
   const nm = shownPart(L);
   return leavesOf(app.asm).some(x => x.studio !== L.studio && !x.name && tabOf(x.studio) && shownPart(x) === nm) ? ' (' + t.name + ')' : '';
 }
+/* the part a mate's connector is on, and a part shown (by its path), named so that it is told from any other */
+const connName = c => { const L = c.leaf && leafById(c.leaf), I = app.asm.instances.find(x => x.id === c.inst); return L ? leafName(L) + studioOf(L, I) : I ? instName(I) + studioOf(I, I) : '?'; };
+const shownName = id => { const L = leafById(id); return L ? leafName(L) + studioOf(L, topOf(id)) : ''; };
 /* a studio's part as last made: its look (name, colour, material, density) and its mesh (its volume) */
 function partInfo(t, part) { const s = t && STUDIO.get(t.id), i = s ? s.parts.findIndex(p => p.id === part) : -1; return { look: partLook(t, part, Math.max(0, i)), mesh: i >= 0 ? s.parts[i] : null }; }
 /* the bill of materials of an assembly's parts (or a drawing's): by Part Studio and part, as they first come */
@@ -12777,7 +13054,8 @@ function switchTab(id) {
   bindTab();
   emit('tab'); emit('sel');
   if (appHooks.cadSaveLater) appHooks.cadSaveLater();
-  const r = regenNow(); if (r && r.then) r.then(() => fit());
+  // (nothing made on it yet: the first part there is fitted in the view, as the document's first is)
+  const r = regenNow(); if (r && r.then) r.then(() => { fit(); if (!app.drw && app.file.active === id && app.result && !app.result.parts.length) V.fitted = false; });
   return true;
 }
 function addTab(kind) {
@@ -13019,14 +13297,14 @@ function mateApply() {
   const r = mateTry();
   if (r.error) { toast(r.error, true); return false; }
   checkpoint();
-  A.mates = r.mates; A.instances = r.instances;
+  A.mates = r.mates; A.instances = r.instances; M0.done = true;
   mateClose(); app.sel = []; emit('sel');
   changed();
   return true;
 }
 /* the mate in the panel tried on a copy of the assembly: { mates, instances } as they would be, or { error } */
-function mateTry() {
-  const M0 = AS.mate, A = JSON.parse(JSON.stringify(app.asm));
+function mateTry(M0 = AS.mate) {
+  const A = JSON.parse(JSON.stringify(app.asm));
   // the offset, and the limits (a length, or for a revolute an angle); an empty limit is no limit
   const val = {}, ang = M0.t === 'revolute';
   try { for (const k of ['off', 'lo', 'hi']) if (String(M0[k] || '').trim()) val[k] = evalExpr(M0[k], {}, k === 'off' ? 'len' : ang ? 'ang' : 'len'); } catch (err) { return { error: 'That value: ' + err.message }; }
@@ -13058,6 +13336,10 @@ function mateWay() {
    its ends chosen); what is wrong with it otherwise */
 function mateLook() {
   const M0 = AS.mate; if (!M0) return;
+  mateLooked(M0);
+  mateHits();
+}
+function mateLooked(M0) {
   M0.look = null; M0.wrong = '';
   if (!M0.a || !M0.b) return;
   const r = mateTry();
@@ -13069,12 +13351,40 @@ function mateSeen(typing) {
   if (typing) mateSays(); else matePanel();
   showAsm();
 }
+/* whether the two parts, where the mate would put them, run into each other: asked of the kernel once they are drawn there
+   and nothing has changed for a moment, and said in the panel (a press fit means to: nothing is refused or turned round).
+   Whether the other way round would clear them is asked too, so Flip is named only where it helps. A mate made before the
+   answer came: said over the view */
+const MATE_HIT_MS = 150;
+let hitTimer = null;
+function mateHits() {
+  const M0 = AS.mate, seq = ++AS.looked;
+  clearTimeout(hitTimer);
+  if (!M0) return;
+  M0.hit = '';
+  if (!M0.look) return;
+  hitTimer = setTimeout(async () => {
+    const A = app.asm, other = Object.assign({}, M0, { flip: !M0.flip }), flipped = mateTry(other), hit = await mateMeet(M0, M0.look), stale = () => seq !== AS.looked || app.asm !== A;
+    if (!hit || stale()) return;
+    const clears = !flipped.error && await mateMeet(M0, flipped.instances) === false;
+    if (stale()) return;
+    M0.hit = 'They run into each other' + (clears ? ': try Flip.' : ', and Flip does not clear them.');
+    if (AS.mate === M0) mateSays(); else if (M0.done) toast('The two parts run into each other' + (clears ? ': Flip, on the mate’s row, turns one round' : ' where the mate holds them'), true);
+  }, MATE_HIT_MS);
+}
+/* do the two parts of a mate share any volume, with the assembly's parts at these places: true, false, or null (not known) */
+async function mateMeet(M0, instances) {
+  const ids = [M0.a.inst, M0.b.inst], items = asmItems(ids, false, { instances }).map(x => Object.assign(x, { group: x.id.split('/')[0] }));
+  if (!ids.every(id => items.some(x => x.group === id))) return null;
+  try { const out = await kernelAsk('asmClash', { items }, 'mateClash'); return out && out.some(c => c.volume > 1e-3); } catch (err) { return null; }
+}
 const MATE_FREE = { fastened: 'Leaves nothing free.', revolute: 'Leaves the part turning about the axis.', slider: 'Leaves the part sliding along the axis, both ways.', cylindrical: 'Leaves the part turning about the axis and sliding along it, both ways.', planar: 'Leaves the part sliding on the face and turning on it.' };
+const MATE_AXIS = ' The axis is square to a flat face you click, or along a round one.';
 function mateSays() {
   const M0 = AS.mate, el = document.getElementById('mateSays'); if (!el) return;
   const both = M0.a && M0.b, slides = M0.t === 'slider' || M0.t === 'cylindrical';
-  el.classList.toggle('bad', !!M0.wrong);
-  el.textContent = M0.wrong || MATE_FREE[M0.t] + (slides && (M0.a || M0.b) ? ' The arrows in the view show which way; distances are from the second one chosen, + towards the arrow marked +.' : '') + (both ? ' Shown as it will be: ' + (M0.edit ? 'Change' : 'Mate') + ' keeps it.' : '');
+  el.classList.toggle('bad', !!M0.wrong); el.classList.toggle('warn', !M0.wrong && !!M0.hit);
+  el.textContent = M0.wrong || (M0.hit ? M0.hit + ' ' : '') + MATE_FREE[M0.t] + (!M0.a && !M0.b && (slides || M0.t === 'revolute') ? MATE_AXIS : '') + (slides && (M0.a || M0.b) ? ' The arrows in the view show which way; distances are from the second one chosen, + towards the arrow marked +.' : '') + (both ? ' Shown as it will be: ' + (M0.edit ? 'Change' : 'Mate') + ' keeps it.' : '');
 }
 /* a mate opened again from its row: its kind, its two connectors, its offset and limits, to change */
 function mateEdit(id) {
@@ -13088,7 +13398,7 @@ function mateEdit(id) {
 function matePanel() {
   const M0 = AS.mate, old = document.getElementById('matePanel');
   if (!M0) { if (old) old.remove(); return; }
-  const nameOf = c => (c ? instName(app.asm.instances.find(I => I.id === c.inst)) + (c.on === 'vertex' ? ': a corner' : c.on === 'edge' ? (c.round ? ': a round edge’s centre' : ': an edge’s middle') : c.round ? ': a round face’s axis' : ': a flat face’s middle') : null);
+  const nameOf = c => (c ? connName(c) + (c.on === 'vertex' ? ': a corner' : c.on === 'edge' ? (c.round ? ': a round edge’s centre' : ': an edge’s middle') : c.round ? ': a round face’s axis' : ': a flat face’s middle') : null);
   const num = (key, label) => h('div', { class: 'cad-frow' }, h('label', { for: 'mate-' + key }, label), h('input', { type: 'text', id: 'mate-' + key, value: M0[key], spellcheck: 'false', oninput: e => { M0[key] = e.target.value; mateSeen(true); }, onkeydown: e => { e.stopPropagation(); if (e.key === 'Enter') mateApply(); } }));
   const extra = M0.t === 'fastened' || M0.t === 'revolute' || M0.t === 'planar' ? [num('off', 'Offset (a gap between them)')] : [];
   if (M0.t === 'slider' || M0.t === 'cylindrical') extra.push(num('lo', 'Least along the axis (empty: no limit)'), num('hi', 'Most along the axis'));
@@ -13169,7 +13479,6 @@ function renderAsm() {
     ib('trash', 'Take this part out of the assembly', () => deleteInstance(I.id))));
   const mateMenu = (m, xy) => openTabMenu(null, [['Edit…', () => mateEdit(m.id)], ['Flip', () => toggleMate(m.id, 'flip')], [m.suppressed ? 'Unsuppress' : 'Suppress', () => toggleMate(m.id, 'suppressed')], ['Delete', () => deleteMate(m.id)]], xy);
   const stands = m => { const IA = A.instances.find(x => x.id === m.a.inst), IB = A.instances.find(x => x.id === m.b.inst), t = IA && IB && !m.suppressed ? mateStands(m, IA, IB) : ''; return t ? [h('span', { class: 'cad-stands' }, t)] : []; };
-  const connName = c => { const L = c.leaf && leafById(c.leaf), I = A.instances.find(x => x.id === c.inst); return L ? leafName(L) + studioOf(L, I) : I ? instName(I) + studioOf(I, I) : '?'; };
   const mates = A.mates.map(m => { const an = connName(m.a), bn = connName(m.b); return h('li', { class: 'cad-irow' + (m.suppressed ? ' hid' : '') + (AS.mateSel === m.id ? ' picked' : ''), 'data-mateid': m.id, title: MATE_NAMES[m.t] + ': ' + an + ' to ' + bn + (m.off ? ', ' + fmtNum(m.off, 3) + ' mm apart' : '') + (m.lo !== undefined || m.hi !== undefined ? ', limited' : '') + '. Click to choose it (Delete takes it away), double-click to change it, right-click for more.',
     onclick: e => { if (e.target.closest('button')) return; AS.mateSel = AS.mateSel === m.id ? null : m.id; renderAsm(); },
     oncontextmenu: e => { e.preventDefault(); AS.mateSel = m.id; renderAsm(); mateMenu(m, [e.clientX, e.clientY]); },
@@ -13197,7 +13506,7 @@ function renderAsm() {
     ...rows, ...bomSection(),
     h('h2', { class: 'cad-shead' }, 'Mates (' + A.mates.length + ')'),
     A.mates.length ? h('ul', { class: 'cad-plist', id: 'mateList' }, ...mates) : h('p', { class: 'cad-empty' }, 'A mate joins a face of one part to a face of another: Fastened leaves nothing free, Revolute a turn, Slider a slide.'),
-    ...(AS.clash ? [h('h2', { class: 'cad-shead' }, 'Parts that run into each other (' + AS.clash.length + ')'), AS.clash.length ? h('ul', { class: 'cad-plist', id: 'clashList' }, ...AS.clash.map(c => { const a = leafById(c.a), b = leafById(c.b), says = (a ? leafName(a) + studioOf(a, topOf(a.id)) : '?') + ' and ' + (b ? leafName(b) + studioOf(b, topOf(b.id)) : '?') + ': ' + fmtNum(c.volume, 3) + ' mm³ shared'; return h('li', { class: 'cad-irow', title: says, onclick: () => { app.sel = [{ part: c.a, kind: 'part' }, { part: c.b, kind: 'part' }]; emit('sel'); } }, h('span', { class: 'nm' }, says)); })) : h('p', { class: 'cad-empty' }, 'None: no two parts share any volume.')] : []));
+    ...(AS.clash ? [h('h2', { class: 'cad-shead' }, 'Parts that run into each other (' + AS.clash.length + ')'), AS.clash.length ? h('ul', { class: 'cad-plist', id: 'clashList' }, ...AS.clash.map(c => { const says = (shownName(c.a) || '?') + ' and ' + (shownName(c.b) || '?') + ': ' + fmtNum(c.volume, 3) + ' mm³ shared'; return h('li', { class: 'cad-irow', title: says, onclick: () => { app.sel = [{ part: c.a, kind: 'part' }, { part: c.b, kind: 'part' }]; emit('sel'); } }, h('span', { class: 'nm' }, says)); })) : h('p', { class: 'cad-empty' }, 'None: no two parts share any volume.')] : []));
   emit('icons', box);
 }
 /* the bill of materials in the side panel: every part through the sub-assemblies, by Part Studio and part, with
@@ -13220,11 +13529,11 @@ async function checkClash() {
   if (items.length < 2) { toast('Two parts or more are needed to run into each other'); return []; }
   app.busy = true; emit('busy');
   let out;
-  try { out = await kernelAsk('asmClash', { items }); } catch (err) { app.busy = false; emit('busy'); toast('Could not check: ' + err.message, true); return null; }
+  try { out = await kernelAsk('asmClash', { items, shapes: true }); } catch (err) { app.busy = false; emit('busy'); toast('Could not check: ' + err.message, true); return null; }
   app.busy = false; emit('busy');
-  AS.clash = out;
+  AS.clash = out; clashShown(out.map(c => c.mesh).filter(Boolean));
   app.sel = [...new Set(out.flatMap(c => [c.a, c.b]))].map(id => ({ part: id, kind: 'part' })); emit('sel');
-  toast(out.length ? out.length + (out.length === 1 ? ' pair of parts runs' : ' pairs of parts run') + ' into each other: listed on the left, and selected' : 'No two parts run into each other');
+  toast(out.length ? out.length + (out.length === 1 ? ' pair of parts runs' : ' pairs of parts run') + ' into each other: listed on the left, and what ' + (out.every(c => c.mesh) ? 'they share' : 'some of them share') + ' is in red' : 'No two parts run into each other');
   renderAsm();
   return out;
 }
@@ -13342,7 +13651,7 @@ function wireAssembly() {
   const bar = document.getElementById('asmBar');
   if (bar) bar.addEventListener('click', e => { const b = e.target.closest('[data-asm]'); if (!b) return; if (b.dataset.asm === 'insert') openInsert(); else if (b.dataset.asm === 'clash') checkClash(); else mateOpen(b.dataset.asm); });
   // (a list of parts that ran into each other is of the assembly as it was: gone when anything changes)
-  on('doc', () => { AS.clash = null; });
+  for (const ev of ['doc', 'history', 'tab']) on(ev, () => { if (AS.clash) { AS.clash = null; clashShown([]); if (app.asm) renderAsm(); } });
   const dlg = document.getElementById('asmInsert');
   if (dlg) document.getElementById('asmInsertClose').addEventListener('click', () => dlg.close());
   renderTabs();
@@ -13501,6 +13810,7 @@ function lostSaid(D) {
   }
   if (gone.length) { toast((gone.length === 1 ? 'A dimension has' : gone.length + ' dimensions have') + ' lost what ' + (gone.length === 1 ? 'it' : 'they') + ' measured on the model: ' + gone.slice(0, 6).join(', ') + (gone.length > 6 ? '…' : '') + '. ' + (gone.length === 1 ? 'It is' : 'They are') + ' off the sheet, and grey in the list of dimensions', true); DR.later = true; drwPanelLater(); }
 }
+const DRW_TEXT_MIN = 3;                              // px
 function drawDrw(c) {
   const D = app.drw; if (!D) return;
   if (!DR.cam || (DR.fitted && DR.fitted !== [V.w, V.h].join())) fitSheet();
@@ -13514,7 +13824,8 @@ function drawDrw(c) {
     line(x1, y1, x2, y2, w, dash, on2) { c.beginPath(); c.setLineDash(dash ? dash.map(v => v * z) : []); c.lineWidth = Math.max(0.6, (w || 0.2) * z); c.strokeStyle = on2 ? hot : ink; c.moveTo(X(x1), Y(y1)); c.lineTo(X(x2), Y(y2)); c.stroke(); },
     poly(run, w, dash) { if (run.length < 4) return; c.beginPath(); c.setLineDash(dash ? dash.map(v => v * z) : []); c.lineWidth = Math.max(0.6, (w || 0.2) * z); c.strokeStyle = ink; c.moveTo(X(run[0]), Y(run[1])); for (let i = 2; i + 1 < run.length; i += 2) c.lineTo(X(run[i]), Y(run[i + 1])); c.stroke(); },
     fill(p, on2) { c.beginPath(); c.moveTo(X(p[0]), Y(p[1])); for (let i = 2; i + 1 < p.length; i += 2) c.lineTo(X(p[i]), Y(p[i + 1])); c.closePath(); c.fillStyle = on2 ? hot : ink; c.fill(); },
-    text(x, y, str, size, align, bold, on2) { c.font = (bold ? '700 ' : '') + Math.max(5, size * z) + 'px Helvetica, Arial, sans-serif'; c.textAlign = align === 'c' ? 'center' : align === 'r' ? 'right' : 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = on2 ? hot : ink; c.fillText(str, X(x), Y(y)); },
+    // (at its true size; too small to be read, it is left out, not drawn larger over what is beside it)
+    text(x, y, str, size, align, bold, on2) { if (size * z < DRW_TEXT_MIN) return; c.font = (bold ? '700 ' : '') + size * z + 'px Helvetica, Arial, sans-serif'; c.textAlign = align === 'c' ? 'center' : align === 'r' ? 'right' : 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = on2 ? hot : ink; c.fillText(str, X(x), Y(y)); },
   };
   DR.drawn = drawSheet(pen, D, DR.data, drwOpts(D));
   lostSaid(D);
@@ -13526,7 +13837,7 @@ function drawDrw(c) {
   if (DR.tool === 'dim') { if (DR.hover) mark(DR.hover, blue); if (DR.pick) mark(DR.pick, hot); if (DR.pick2) mark(DR.pick2, hot); }
   if (DR.tool === 'dim' && DR.pick && DR.pick2 && DR.mouse) {
     const d = drwPlacing(DR.mouse), g = d && dimGeom(L, d, { a: { pt: DR.pick.w }, b: { pt: DR.pick2.w } });
-    if (g) { c.strokeStyle = hot; c.fillStyle = hot; c.lineWidth = 1; for (const l of g.lines) { c.beginPath(); c.moveTo(X(l[0]), Y(l[1])); c.lineTo(X(l[2]), Y(l[3])); c.stroke(); } c.font = Math.max(5, 3 * z) + 'px Helvetica, Arial, sans-serif'; c.textAlign = 'center'; c.fillText(g.text, X(g.at[0]), Y(g.at[1] + 1.1)); }
+    if (g) { c.strokeStyle = hot; c.fillStyle = hot; c.lineWidth = 1; for (const l of g.lines) { c.beginPath(); c.moveTo(X(l[0]), Y(l[1])); c.lineTo(X(l[2]), Y(l[3])); c.stroke(); } if (3 * z >= DRW_TEXT_MIN) { c.font = 3 * z + 'px Helvetica, Arial, sans-serif'; c.textAlign = 'center'; c.fillText(g.text, X(g.at[0]), Y(g.at[1] + 1.1)); } }
   }
   if (DR.tool === 'ang') { if (DR.hover && DR.hover.line) seg(DR.hover.line, blue); for (const l of DR.lines) seg(l.line, hot); }
   // a section's line, or a detail's circle, as it would go
@@ -14161,7 +14472,7 @@ function wirePointer() {
   // a double-click whose first press was on a panel or a bar, which then closed: the second lands on the view, and is not
   // for it (nor is the double-click it makes). twice: both presses of a double-click were on the view (the first may have
   // been in another tab, on the card in JEKsuite that opened this document)
-  let press = null, stray = false, twice = false;
+  let press = null, stray = false, twice = false, picked = null;
   document.addEventListener('pointerdown', e => {
     const on = e.target === over || !!e.target.closest('#dimInput, #sizeInput'), was = press;     // (a size's box is of the view, not a panel)
     stray = e.target === over && !!was && !was.on && e.timeStamp - was.t < 500 && Math.hypot(e.clientX - was.x, e.clientY - was.y) < 6;
@@ -14221,7 +14532,11 @@ function wirePointer() {
     if (d.mode === 'asm') { if (asmDragEnd()) return; }
     let p = pickHere(sx, sy);
     if (app.asm && AS.mate) { matePick(p); return; }
-    if (fieldWants()) { if (p) await fieldPick(p); return; }
+    if (fieldWants()) {
+      const again = !!picked && picked.E === app.editing && picked.key === app.editing.field.key && e.timeStamp - picked.t < 500 && Math.hypot(sx - picked.x, sy - picked.y) < 6;
+      if (p) { picked = { E: app.editing, key: app.editing.field.key, t: e.timeStamp, x: sx, y: sy }; await fieldPick(p, again); }
+      return;
+    }
     // a plane lies behind most of the view: with other things chosen, a click that lands only on a plane is a click on
     // nothing, and empties the selection (a plane joins a selection from its row in the list)
     if (p && p.kind === 'plane' && app.sel.some(x => x.kind !== 'plane')) p = null;
@@ -14591,7 +14906,7 @@ function openDocData(d, label, opts) {
   keeper.keep('Before opening ' + (d.name || 'another document'));
   const back = openLeaves();
   toastOffStaying();
-  if (!(opts && opts.fresh)) { checkpoint(); if (back) stepBack(() => { undo(); back(); }); }
+  if (!(opts && opts.fresh)) { checkpoint(); if (back) stepBack(() => { undo(); back(); }, 'open another document'); }
   setFile(d, opts && opts.stay); app.sel = []; app.editing = null; app.sketch = null; app.picked = null;
   emit('tab'); emit('sel'); emit('sketch'); emit('editing');
   nameShown();
@@ -14622,9 +14937,9 @@ async function openExample() {
 }
 async function newDocument() {
   // (nothing in it yet, and nothing beside it: a new one would be the same, with an Undo step for nothing)
-  if (app.file.tabs.length === 1 && !app.sketch && !app.editing && !app.doc.features.length && !app.doc.variables.length && !cloud) { toast('This Part Studio is new already: nothing has been drawn in it'); return; }
-  if (!await mayLeave('Start a new Part Studio?', 'Start new')) return;
-  if (openDocData(newDoc())) toast('A new Part Studio. Undo brings the last one back');
+  if (app.file.tabs.length === 1 && !app.sketch && !app.editing && !app.doc.features.length && !app.doc.variables.length && !cloud) { toast('This document is new already: nothing has been drawn in it'); return; }
+  if (!await mayLeave('Start a new document?', 'Start new')) return;
+  if (openDocData(newDoc())) toast('A new document. Undo brings the last one back');
   track('new', 'cad');
 }
 /* ---------- the document's name ---------- */
@@ -14638,9 +14953,11 @@ function nameFirst() {
   return new Promise(res => {
     let out = false;
     const inp = h('input', { type: 'text', id: 'nameBox', value: nameOffer(), spellcheck: 'false', maxlength: '120' });
+    const goes = h('p', { class: 'rt-subsmall', id: 'nameGoes' }), sayGoes = () => { goes.textContent = 'It is downloaded to this computer as ' + safeName(inp.value.trim() || UNTITLED) + '.jekcad.'; };
+    inp.addEventListener('input', sayGoes); sayGoes();
     const dlg = h('dialog', { class: 'rt-dialog', id: 'nameDialog', 'aria-labelledby': 'nameTitle' }, h('h2', { id: 'nameTitle' }, 'Name this document'),
       h('form', { method: 'dialog', onsubmit: e => { e.preventDefault(); const v = inp.value.trim(); if (!v) { inp.focus(); return; } out = true; if (v === UNTITLED) nameless = placeNow(); named(v); dlg.close(); } },
-        h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'nameBox' }, 'Name'), inp)),
+        h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'nameBox' }, 'Name'), inp)), goes,
         h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), h('button', { class: 'rt-btn primary', type: 'submit', id: 'nameSave' }, 'Save'))));
     dlg.addEventListener('close', () => { dlg.remove(); res(out); });
     document.body.append(dlg); dlg.showModal(); inp.select();
@@ -16255,7 +16572,7 @@ const saved = restoreSaved();
 setFile(saved || {});
 const left = restoreState(saved), began = app.file;
 on('icons', el => cadIcons(el));
-appHooks.cadCloseDialog = () => closeDialog();
+appHooks.cadCloseDialog = leaveDialog;
 wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFloat(); wireFiles(); wireUnfinished(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage(USAGE_CLICKS);
 /* the bar's buttons and menus */
 const click = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
@@ -16297,14 +16614,21 @@ click('helpClose', () => document.getElementById('helpDialog').close());
 /* Undo and Redo, the arrows and the Edit menu's rows alike, live when there is something to undo or redo: in a sketch
    the sketch's own steps, else the document's; not while a feature's panel is open, as with the keys (the steps would go
    behind it, and its OK would lose them). Delete is live when something it takes away is selected. */
-function editShown() {
+function editShown(named) {
   const panel = !app.sketch && !!app.editing, none = { btnUndo: panel || !(app.sketch ? SK.undo : app.history).length, btnRedo: panel || !(app.sketch ? SK.redoStack : app.future).length };
   for (const [id, off] of Object.entries(none)) for (const b of document.querySelectorAll('#' + id + ', [data-click="' + id + '"]')) b.disabled = off;
-  for (const [id, words, key] of [['btnUndo', 'Undo', 'Ctrl+Z'], ['btnRedo', 'Redo', 'Ctrl+Y']]) document.getElementById(id).title = words + ' (' + key + ')' + (panel ? ': press OK or Cancel in the panel first' : id === 'btnUndo' && none[id] && !app.sketch ? ': nothing done since the page or the document was opened. File › Earlier versions has older copies' : '');
+  for (const [id, words, key] of [['btnUndo', 'Undo', 'Ctrl+Z'], ['btnRedo', 'Redo', 'Ctrl+Y']]) document.getElementById(id).title = words + (named && !panel && !none[id] ? stepWords(id) : '') + ' (' + key + ')' + (panel ? ': press OK or Cancel in the panel first' : id === 'btnUndo' && none[id] && !app.sketch ? ': nothing done since the page or the document was opened. File › Earlier versions has older copies' : '');
+  // (the menu is on the page only while it is open, and is made up as it opens)
+  if (named) for (const id of ['btnUndo', 'btnRedo']) { const row = document.querySelector('[data-click="' + id + '"] .cad-did'), says = none[id] ? '' : stepWords(id); row.textContent = id.slice(3) + says; row.parentElement.title = says && id.slice(3) + says; }
   document.getElementById('btnDelete').disabled = !deletable();
 }
-for (const ev of ['history', 'sketch', 'doc', 'tab', 'editing']) on(ev, editShown);
-click('btnEdit', editShown);
+/* ": delete Hole 1", what the step is, where it can be told; a sketch's own steps have no names */
+const stepWords = id => { const w = app.sketch ? '' : stepNow(id === 'btnUndo' ? 'undo' : 'redo'); return w && ': ' + w; };
+let nameTimer = null;
+const stepAt = () => ['btnUndo', 'btnRedo'].some(id => document.getElementById(id).matches(':hover, :focus-visible'));
+for (const ev of ['history', 'sketch', 'doc', 'tab', 'editing']) on(ev, () => { editShown(); clearTimeout(nameTimer); if (stepAt()) nameTimer = setTimeout(() => editShown(true), 60); });
+for (const id of ['btnUndo', 'btnRedo']) for (const ev of ['pointerenter', 'focus']) document.getElementById(id).addEventListener(ev, () => editShown(true));
+click('btnEdit', () => editShown(true));
 wireBusy();
 /* the dot at Save (what it means is in the button's own tip too), and the mark of a copy opened from a link */
 function savedShown() {
@@ -16369,10 +16693,15 @@ try { if (!TEST_MODE && localStorage.getItem(HINT_KEY) === 'off') hintOpen(false
 const hintStep = () => hintBar.classList.toggle('step', app.sketch ? partWay() : !!app.drw && DR.tool !== 'select');
 new MutationObserver(() => { hint.title = hint.textContent; hintStep(); }).observe(hint, { childList: true, characterData: true, subtree: true });
 for (const ev of ['view', 'step', 'sketch', 'tab']) on(ev, hintStep);
-const ASM_HINT = 'Drag a part to move it · Ctrl-drag: turn it · Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Insert puts parts in; a mate joins two faces';
-on('tab', () => { if (!app.sketch) hint.textContent = app.drw ? drwHint() : app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'; });
+const ASM_HINT = 'Drag a part: move it · Ctrl-drag: turn it · Click two faces: the distance between them · Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Insert puts parts in; a mate joins two faces';
+const STUDIO_HINT = 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit';
+// (with something chosen, first how to let go of it: each click adds to what is chosen)
+const viewHint = () => (app.drw ? drwHint() : (app.sel.length && !app.editing && !AS.mate ? 'Esc: let go of what is chosen · ' : '') + (app.asm ? ASM_HINT : STUDIO_HINT));
+const hintView = () => { const t = viewHint(); if (!app.sketch && !app.drw && hint.textContent !== t) hint.textContent = t; };
+on('tab', () => { if (!app.sketch) hint.textContent = viewHint(); });
+for (const ev of ['sel', 'editing']) on(ev, hintView);
 // (in a sketch the hint is the sketcher's: sketchHint in ui/sketcher.js)
-on('sketch', () => { if (!app.sketch) hint.textContent = (app.drw ? drwHint() : app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'); sketchBar(); renderPanel(); });
+on('sketch', () => { if (!app.sketch) hint.textContent = viewHint(); sketchBar(); renderPanel(); });
 emit('sketch');
 bootModes(); themeMenu();
 cadIcons(document);

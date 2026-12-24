@@ -241,6 +241,68 @@ export function drawnSteps(pts, runs, tol) {
 /* how far a point is from a straight step */
 export function stepOff(p, x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy, t = L2 > 0 ? Math.max(0, Math.min(1, ((p[0] - x1) * dx + (p[1] - y1) * dy) / L2)) : 0; return Math.hypot(x1 + dx * t - p[0], y1 + dy * t - p[1]); }
 
+/* ---------- a tidy sheet's hidden lines and centre marks (one from before is drawn as it was) ----------
+   hiddenAlone: the hidden lines less what of them lies on a line that is seen, where the dashes would only show through
+   it as a rough edge, and less what lies on another hidden line (a round edge seen from its side goes over itself: dashes
+   over dashes make a whole line); a line partly under one is cut where it comes out. On runs of x, y; found by a grid of the lines. Kept for as long as the view's lines are, as a sheet is drawn again each time it is moved. */
+const ALONE = new WeakMap();
+export function hiddenAlone(vis, hid) {
+  if (!hid || !hid.length || !vis || !vis.length) return hid || [];
+  let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+  for (const r of vis) for (let i = 0; i + 1 < r.length; i += 2) { lo = [Math.min(lo[0], r[i]), Math.min(lo[1], r[i + 1])]; hi = [Math.max(hi[0], r[i]), Math.max(hi[1], r[i + 1])]; }
+  const size = Math.max(1e-6, hi[0] - lo[0], hi[1] - lo[1]), tol = 3e-4 * size, cell = size / 80, cells = new Map(), segs = [], key = (i, j) => i * 4096 + j;
+  // (every place along a step, half a square apart)
+  const along = (a, b, fn) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / cell * 2) || 1; for (let k = 0; k <= n; k++) fn(Math.floor((a[0] + (b[0] - a[0]) * k / n - lo[0]) / cell) + 2, Math.floor((a[1] + (b[1] - a[1]) * k / n - lo[1]) / cell) + 2); };
+  const add = (a, b) => { const s = segs.push([a, b]) - 1; along(a, b, (x, y) => { const k = key(x, y), l = cells.get(k); if (!l) cells.set(k, [s]); else if (l[l.length - 1] !== s) l.push(s); }); };
+  for (const r of vis) for (let i = 0; i + 3 < r.length; i += 2) add([r[i], r[i + 1]], [r[i + 2], r[i + 3]]);
+  const out = [];
+  for (const r of hid) {
+    let cur = null;
+    for (let i = 0; i + 3 < r.length; i += 2) {
+      const a = [r[i], r[i + 1]], b = [r[i + 2], r[i + 3]], d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(d[0], d[1]);
+      if (!(L > 1e-9)) continue;
+      const by = new Set(), on = [], u = [d[0] / L, d[1] / L], at = q => [(q[0] - a[0]) * u[0] + (q[1] - a[1]) * u[1], (q[1] - a[1]) * u[0] - (q[0] - a[0]) * u[1]];
+      along(a, b, (x, y) => { for (let m = -1; m <= 1; m++) for (let n = -1; n <= 1; n++) for (const s of cells.get(key(x + m, y + n)) || []) by.add(s); });
+      for (const s of by) {
+        // (the stretch of this step beside that one, if both its ends there are on it)
+        let p = at(segs[s][0]), q = at(segs[s][1]); if (p[0] > q[0]) [p, q] = [q, p];
+        const t0 = Math.max(0, p[0]), t1 = Math.min(L, q[0]), off = t => p[1] + (q[1] - p[1]) * (t - p[0]) / (q[0] - p[0] || 1);
+        if (t1 - t0 > Math.min(tol, 0.999 * L) && Math.abs(off(t0)) < tol && Math.abs(off(t1)) < tol) on.push([t0, t1]);
+      }
+      on.sort((x, y) => x[0] - y[0]);
+      const free = []; let t = 0;
+      for (const [t0, t1] of on) { if (t0 > t + tol) free.push([t, t0]); t = Math.max(t, t1); }
+      if (L > t + (on.length ? tol : 0)) free.push([t, L]);
+      for (const [t0, t1] of free) {
+        const p = [a[0] + u[0] * t0, a[1] + u[1] * t0], q = [a[0] + u[0] * t1, a[1] + u[1] * t1];
+        if (cur && t0 === 0 && cur.whole) cur.push(q[0], q[1]); else { if (cur) out.push(cur); cur = [p[0], p[1], q[0], q[1]]; }
+        cur.whole = t1 === L; add(p, q);
+      }
+      if (cur && !(free.length && free[free.length - 1][1] === L)) cur.whole = false;
+    }
+    if (cur) out.push(cur);
+  }
+  return out.map(r => r.slice()).filter(r => { let n = 0; for (let i = 0; i + 3 < r.length; i += 2) n += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return n > 3 * tol; });
+}
+/* the hidden lines a tidy sheet draws in a view (a detail's: those of the view it is of, inside its circle) */
+function hiddenOf(D, data, id) {
+  const v = D.views.find(x => x.id === id), dv = data.views[id];
+  if (v && v.dir === 'detail' && data.views[v.of]) return hiddenOf(D, data, v.of).flatMap(r => clipRun(r, v.c, v.r));
+  if (!ALONE.has(dv)) ALONE.set(dv, hiddenAlone((dv.vis || []).concat(dv.cut || []), dv.hid));
+  return ALONE.get(dv);
+}
+/* the round edges whose centre marks a tidy sheet draws: of several about one centre (a counterbore, a pin in its hole) the
+   largest, whose mark is all of theirs */
+export function marksOf(circles) {
+  const at = new Map(), cell = v => Math.round(v / 0.02), out = [];
+  for (const k of circles.slice().sort((a, b) => b.r - a.r)) {
+    const x = cell(k.c[0]), y = cell(k.c[1]);
+    if ([-1, 0, 1].some(i => [-1, 0, 1].some(j => (at.get((x + i) + ',' + (y + j)) || []).some(o => Math.hypot(o.c[0] - k.c[0], o.c[1] - k.c[1]) < 0.01)))) continue;
+    const l = x + ',' + y; if (!at.has(l)) at.set(l, []); at.get(l).push(k); out.push(k);
+  }
+  return out;
+}
+
 /* ---------- where everything sits on the sheet ----------
    data: { views: { [id]: { vis, hid, cut, circles, threads } } } as the kernel gives them (runs of x, y in the view's
    millimetres). { W, H, s, m (the margin), views: [{ id, dir, box, c, at, s (its scale), F }], data, toSheet(view, [X, Y]) } */
@@ -610,10 +672,10 @@ export function drawSheet(pen, D, data, opts) {
       for (const l of hatchLines(rings, 2.5)) pen.line(l[0], l[1], l[2], l[3], 0.13);
     }
     const run = (r, w, dash) => pen.poly(sheetRun(r), w, dash);
-    if (D.hidden) for (const r of dv.hid) run(r, 0.18, HIDDEN);
+    if (D.hidden) for (const r of L.tidy ? hiddenOf(D, dat, v.id) : dv.hid) run(r, 0.18, HIDDEN);
     for (const r of dv.vis) run(r, v.dir === 'iso' ? 0.3 : 0.4);
     // centre marks on round edges seen end on, and threads (ISO 6410: a thin three-quarter circle; thin lines along)
-    if (D.marks && v.dir !== 'iso') for (const k of dv.circles || []) { const C = L.toSheet(v, k.c), e = k.r * v.s + 2.2; pen.line(C[0] - e, C[1], C[0] + e, C[1], 0.13, CHAIN); pen.line(C[0], C[1] - e, C[0], C[1] + e, 0.13, CHAIN); }
+    if (D.marks && v.dir !== 'iso') for (const k of (L.tidy ? marksOf(dv.circles || []) : dv.circles) || []) { const C = L.toSheet(v, k.c), e = k.r * v.s + 2.2; pen.line(C[0] - e, C[1], C[0] + e, C[1], 0.13, CHAIN); pen.line(C[0], C[1] - e, C[0], C[1] + e, 0.13, CHAIN); }
     for (const t of dv.threads || []) {
       if (t.kind === 'end') { const C = L.toSheet(v, t.c), r = t.r * v.s, N = arcSteps(r, 1.5 * Math.PI, 27), pts = []; for (let i = 0; i <= N; i++) { const a = Math.PI / 2 + i / N * 1.5 * Math.PI; pts.push(C[0] + r * Math.cos(a), C[1] - r * Math.sin(a)); } pen.poly(pts, 0.18); }
       else {

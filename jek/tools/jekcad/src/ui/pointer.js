@@ -79,7 +79,7 @@ export function wirePointer() {
   // a double-click whose first press was on a panel or a bar, which then closed: the second lands on the view, and is not
   // for it (nor is the double-click it makes). twice: both presses of a double-click were on the view (the first may have
   // been in another tab, on the card in JEKsuite that opened this document)
-  let press = null, stray = false, twice = false;
+  let press = null, stray = false, twice = false, picked = null;
   document.addEventListener('pointerdown', e => {
     const on = e.target === over || !!e.target.closest('#dimInput, #sizeInput'), was = press;     // (a size's box is of the view, not a panel)
     stray = e.target === over && !!was && !was.on && e.timeStamp - was.t < 500 && Math.hypot(e.clientX - was.x, e.clientY - was.y) < 6;
@@ -139,7 +139,11 @@ export function wirePointer() {
     if (d.mode === 'asm') { if (asmDragEnd()) return; }
     let p = pickHere(sx, sy);
     if (app.asm && AS.mate) { matePick(p); return; }
-    if (fieldWants()) { if (p) await fieldPick(p); return; }
+    if (fieldWants()) {
+      const again = !!picked && picked.E === app.editing && picked.key === app.editing.field.key && e.timeStamp - picked.t < 500 && Math.hypot(sx - picked.x, sy - picked.y) < 6;
+      if (p) { picked = { E: app.editing, key: app.editing.field.key, t: e.timeStamp, x: sx, y: sy }; await fieldPick(p, again); }
+      return;
+    }
     // a plane lies behind most of the view: with other things chosen, a click that lands only on a plane is a click on
     // nothing, and empties the selection (a plane joins a selection from its row in the list)
     if (p && p.kind === 'plane' && app.sel.some(x => x.kind !== 'plane')) p = null;

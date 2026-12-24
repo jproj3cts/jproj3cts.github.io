@@ -12,7 +12,7 @@ description: "A Drawing tab in JEKcad: views of a Part Studio or an Assembly on 
 
 Open the Part Studio or the Assembly to draw, click **+** at the end of the tabs and choose **New Drawing**. The drawing starts with a front, a top, a right and an isometric view on an A4 sheet, at the largest usual scale that fits with room for dimensions.
 
-The views are third angle: the top view sits above the front view and the right view beside it. Hidden lines are taken out. Tick **Show hidden lines, dashed** to draw them.
+The views are third angle: the top view sits above the front view and the right view beside it. Hidden lines are taken out. Tick **Show hidden lines, dashed** to draw them. In a new drawing a hidden line that lies under a line you can see is left out.
 
 The panel on the left sets what the drawing is of, which part of a Part Studio it shows, the sheet (A4, A3 or A2), the scale, and which views are on it. Back, left and bottom views can be added there.
 
@@ -69,7 +69,7 @@ A point that is only the end of an outline, such as the side of a cylinder, cann
 
 Dimensions cannot be put on the isometric view.
 
-With **Centre marks** ticked in the panel (as it is to start with), every hole and round edge seen end on gets a centre mark. Threads are drawn as ISO 6410 shows them: a thin three-quarter circle seen down the thread, and thin lines along it from the side, dashed while they are hidden.
+With **Centre marks** ticked in the panel (as it is to start with), every hole and round edge seen end on gets a centre mark. In a new drawing round edges about one centre share a mark, as wide as the largest needs. A drawing saved before this came in keeps the marks and hidden lines it had. Threads are drawn as ISO 6410 shows them: a thin three-quarter circle seen down the thread, and thin lines along it from the side, dashed while they are hidden.
 
 ## Tolerances
 

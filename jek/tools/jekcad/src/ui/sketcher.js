@@ -130,7 +130,7 @@ export function cancelSketch() {
       if (app.editing && appHooks.cadCloseDialog) appHooks.cadCloseDialog();
       if (app.file.active !== tab && app.file.tabs.some(t => t.id === tab)) { app.file.active = tab; bindTab(); emit('tab'); }
       startSketch(JSON.parse(text), s.at, s.isNew, left);
-    });
+    }, 'cancel ' + s.f.name);
     toast(s.isNew ? s.f.name + ' is cancelled. Undo (Ctrl+Z) brings it back' : s.f.name + ' is as it was before you opened it. Undo (Ctrl+Z) brings back what you changed');
   }
   app.sketch = null;

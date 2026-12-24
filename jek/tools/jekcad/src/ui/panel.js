@@ -1,11 +1,12 @@
 import { measureReadout } from '../core/measure.js';
-import { asmItems, asmShown } from './assembly.js';
-import { MATERIALS, appliedCount, canMove, featureLabel, newFeature, partLook } from '../core/doc.js';
+import { asmItems, asmShown, shownName } from './assembly.js';
+import { MATERIALS, MATERIAL_GROUPS, appliedCount, canMove, featureLabel, newFeature, partLook } from '../core/doc.js';
 import { h } from '../../../shared/ui/dom.js';
 import { acctMark, acctWhy } from '../../../shared/ui/pro.js';
 import { app, changed, checkpoint, editGate, emit, on, tipOff, tipOn, toast } from './app.js';
 import { SKETCH_BOXES, editFeature, fieldPick, fieldWants, openFeature, setPartLook } from './dialog.js';
 import { kernelAsk } from '../page/kernel.js';
+import { tintPart } from './view3d.js';
 
 /* ==========================================================================
    The left panel: the feature list (the origin and the three planes, then each feature in order, the rollback bar
@@ -132,6 +133,8 @@ function markSources() {
   for (const r of document.querySelectorAll('#featureList .cad-frow-f[data-id]')) { const on = ids.has(r.dataset.id); r.classList.toggle('source', on); if (on && !first) first = r; }
   if (first) first.scrollIntoView({ block: 'nearest' });
 }
+/* what kind of hole a Hole is, after its name (a plain one says nothing): the words, and its tip */
+const HOLE_NOTE = { tapped: f => [f.size + ' tapped', 'Tapped ' + f.size], clear: f => [f.size + ' clearance', 'Clearance for an ' + f.size + ' screw'], cbore: f => ['counterbore', 'Counterbored: ' + f.cbDia + ' across, ' + f.cbDepth + ' deep'], csink: f => ['countersink', 'Countersunk: ' + f.csDia + ' across'] };
 /* ---------- the feature list ---------- */
 export function renderPanel() {
   const list = document.getElementById('featureList');
@@ -150,7 +153,7 @@ export function renderPanel() {
     const solid = f.type !== 'sketch' && f.type !== 'plane', off = isHidden(f), parts = solid ? madeParts(f) : [];
     const li = h('li', { class: 'cad-frow-f' + (err ? ' err' : '') + (rolled ? ' rolled' : '') + (f.suppressed ? ' supp' : '') + (editing ? ' editing' : '') + (chosen ? ' chosen' : '') + (off && !f.suppressed ? ' hid' : '') + (app.picked === f.id ? ' picked' : ''), 'data-i': String(i), 'data-id': f.id, draggable: 'true', tabindex: '0',
       title: err ? featureLabel(f.type) + ' failed: ' + st.error : featureLabel(f.type) + (f.suppressed ? ' (suppressed)' : rolled ? ' (after the rollback bar)' : skip ? ': ' + skip + (skip === 1 ? ' edge does' : ' edges do') + ' not fit this size and ' + (skip === 1 ? 'is' : 'are') + ' left square' : warn ? ': ' + warn : '') },
-    h('span', { class: 'ic2', 'data-icon': ICON_OF[f.type] || 'cube' }), h('span', { class: 'nm' }, f.name), f.type === 'hole' && (f.kind === 'tapped' || f.kind === 'clear') ? h('span', { class: 'cad-fthread', title: f.kind === 'tapped' ? 'Tapped ' + f.size : 'Clearance for an ' + f.size + ' screw' }, f.size + (f.kind === 'tapped' ? ' tapped' : ' clearance')) : null, skip ? h('span', { class: 'cad-fwarn', 'aria-label': skip + ' edges left square' }, '⚠ ' + skip) : warn ? h('span', { class: 'cad-fwarn', role: 'img', 'aria-label': warn }, '⚠') : null,
+    h('span', { class: 'ic2', 'data-icon': ICON_OF[f.type] || 'cube' }), h('span', { class: 'nm' }, f.name), f.type === 'hole' && HOLE_NOTE[f.kind] ? h('span', { class: 'cad-fthread', title: HOLE_NOTE[f.kind](f)[1] }, HOLE_NOTE[f.kind](f)[0]) : null, skip ? h('span', { class: 'cad-fwarn', 'aria-label': skip + ' edges left square' }, '⚠ ' + skip) : warn ? h('span', { class: 'cad-fwarn', role: 'img', 'aria-label': warn }, '⚠') : null,
     eyeBtn(off, !solid ? f.name : parts.length ? (parts.length === 1 ? 'the part ' : 'the parts ') + f.name + ' made' : f.name + ' (suppress it: the model without it)', () => toggleFeatureShown(i)),
     h('button', { type: 'button', class: 'cad-more', 'aria-label': 'More for ' + f.name, title: 'More', onclick: e => { e.stopPropagation(); const r = e.target.getBoundingClientRect(); featureMenu(i, r.left, r.bottom + 2); } }, '⋯'),
     err ? h('span', { class: 'cad-ferr' }, st.error) : null);
@@ -229,10 +232,14 @@ function renderParts() {
   if (!box) return;
   const parts = app.result ? app.result.parts : [];
   document.getElementById('partsCount').textContent = '(' + parts.length + ')' + beforeWords();
+  // (the keyboard on a part's material stays there as the rows are made again)
+  const on2 = document.activeElement && document.activeElement.closest('.cad-matbtn') && document.activeElement.closest('.cad-part'), held = on2 && box.contains(on2) ? on2.dataset.part : null;
   box.replaceChildren(...parts.map((p, i) => {
     const look = partLook(app.doc, p.id, i), sel = app.sel.some(s => s.kind === 'part' && s.part === p.id);
-    const colour = h('input', { type: 'color', value: look.colour, 'aria-label': 'Colour of ' + look.name, title: 'Appearance', onchange: e => setPartLook(p.id, 'colour', e.target.value) });
-    const mat = h('select', { 'aria-label': 'Material of ' + look.name, title: 'Material (its density gives the mass)', onchange: e => setPartLook(p.id, 'material', e.target.value) }, h('option', { value: '' }, 'No material'), ...MATERIALS.map(([m, d]) => h('option', { value: m, selected: look.material === m ? true : null }, m + ' (' + d + ' g/cm³)')));
+    const why = acctWhy('change a Part Studio'), tip = says => says + (why ? '. ' + why : '');
+    const colour = h('input', { type: 'color', value: look.colour, 'aria-label': 'Colour of ' + look.name, title: tip('Colour'), onclick: e => { if (!editGate()) e.preventDefault(); }, oninput: e => colourTried(p.id, e.target, look.colour), onchange: e => { colourOver(); setPartLook(p.id, 'colour', e.target.value); } });
+    const mat = h('button', { type: 'button', class: 'cad-matbtn', 'aria-haspopup': 'listbox', 'aria-label': 'Material of ' + look.name + ': ' + (look.material || 'none'), title: tip('Material (its density gives the mass)'), onclick: () => { if (editGate()) materialList(p.id, look.material); } }, h('span', { class: 'mt' }, look.material || 'No material'));
+    mat.classList.toggle('rt-acctneed', !!why); colour.classList.toggle('need', !!why);
     const name = h('span', { class: 'nm', title: 'Double-click to rename' }, look.name);
     name.addEventListener('dblclick', e => { e.stopPropagation(); renamePart(p.id); });
     const li = h('li', { class: 'cad-part' + (sel ? ' sel' : '') + (look.hidden ? ' hid' : ''), 'data-part': p.id },
@@ -246,6 +253,40 @@ function renderParts() {
     return li;
   }));
   emit('icons', box);
+  const back = held && [...box.children].find(r => r.dataset.part === held);
+  if (back) back.querySelector('.cad-matbtn').focus();
+}
+/* a colour being tried in the browser's picker: on the part at once, and in the document only when the picker is closed on
+   it. Closed without one, the swatch has the old colour again, and so has the part: looked at when the pointer is back */
+let colourLook = null;
+function colourOver() { if (colourLook) window.removeEventListener('pointermove', colourLook, true); colourLook = null; }
+function colourTried(id, inp, was) {
+  tintPart(id, inp.value); colourOver();
+  colourLook = () => { tintPart(id, inp.isConnected ? inp.value : partLook(app.doc, id, app.result.parts.findIndex(p => p.id === id)).colour); if (!inp.isConnected || inp.value === was) colourOver(); };
+  window.addEventListener('pointermove', colourLook, true);
+}
+/* the materials, in a list of the page's own: all of them at once in two columns, as a browser's list that is longer than
+   the room for it moves under the pointer. The arrows, Home, End and a first letter go about in it; Enter takes one, Escape
+   none, and the keyboard goes back to the button */
+function materialList(id, now) {
+  const btn = () => document.querySelector('.cad-part[data-part="' + id + '"] .cad-matbtn'), at = btn().getBoundingClientRect();
+  const over = () => { closeRowMenu(); const b = btn(); if (b) b.focus(); }, take = m => { over(); if (m !== now) { setPartLook(id, 'material', m); const b = btn(); if (b) b.focus(); } };
+  const row = (m, d) => h('button', { type: 'button', role: 'option', tabindex: '-1', 'aria-selected': String(m === now), 'data-material': m, onclick: () => take(m) }, h('span', { class: 'nm' }, m || 'No material'), d ? h('span', { class: 'k' }, d.toFixed(2)) : null);
+  const group = ([name, a, b]) => h('div', { role: 'group', 'aria-label': name }, h('span', { class: 'cad-mathead' }, name, h('span', { class: 'k' }, 'g/cm³')), ...MATERIALS.slice(a, b).map(([m, d]) => row(m, d)));
+  closeRowMenu();
+  menuEl = h('div', { class: 'rt-menu rt-imenu cad-rowmenu cad-matlist', role: 'listbox', 'aria-label': 'Material' }, h('div', null, row(''), group(MATERIAL_GROUPS[0])), h('div', null, ...MATERIAL_GROUPS.slice(1).map(group)));
+  document.body.append(menuEl);
+  menuEl.style.left = Math.max(8, Math.min(at.left, innerWidth - menuEl.offsetWidth - 8)) + 'px';
+  menuEl.style.top = Math.max(8, at.bottom + menuEl.offsetHeight + 10 < innerHeight ? at.bottom + 2 : Math.min(at.top - menuEl.offsetHeight - 2, innerHeight - menuEl.offsetHeight - 8)) + 'px';
+  const all = [...menuEl.querySelectorAll('[role="option"]')], first = menuEl.firstChild.querySelectorAll('[role="option"]').length;
+  menuEl.addEventListener('keydown', e => {
+    const i = all.indexOf(document.activeElement), n = all.length, side = i < first, go = { ArrowDown: (i + 1) % n, ArrowUp: (i + n - 1) % n, Home: 0, End: n - 1, ArrowRight: side ? Math.min(n - 1, first + i) : i, ArrowLeft: side ? i : Math.min(first - 1, i - first) }[e.key];
+    let to = go;
+    if (e.key === 'Escape' || e.key === 'Tab') over(); else if (e.key.length === 1 && /\S/.test(e.key)) { to = [...all.slice(i + 1), ...all.slice(0, i + 1)].map(b => all.indexOf(b)).find(k => all[k].textContent.toLowerCase().startsWith(e.key.toLowerCase())); } else if (go === undefined) return;
+    e.preventDefault(); e.stopPropagation();
+    if (to !== undefined) all[to].focus();
+  });
+  (all.find(b => b.dataset.material === now) || all[0]).focus();
 }
 /* while a feature's dialog is open the model is the one before it: said beside what is counted and measured */
 const beforeWords = () => (app.editing && !app.editing.sketchPlane && !app.asm ? ' before ' + app.editing.f.name : '');
@@ -260,7 +301,7 @@ async function measureShown() {
   if (!picks.length || app.sketch) { box.hidden = true; return; }
   let m;
   // (in an assembly each pick is measured where its part is shown: with a mate being made, where that would put it)
-  try { m = app.asm ? await kernelAsk('asmMeasure', { picks: picks.map(s => Object.assign({}, asmItems([s.part], false, asmShown())[0], { kind: s.kind, index: s.index })) }) : await kernelAsk('measure', { picks, doc: app.doc }); } catch (err) { box.hidden = true; return; }
+  try { m = app.asm ? await kernelAsk('asmMeasure', { picks: picks.map(s => Object.assign({}, asmItems([s.part], false, asmShown())[0], { kind: s.kind, index: s.index, name: shownName(s.part) })) }) : await kernelAsk('measure', { picks, doc: app.doc }); } catch (err) { box.hidden = true; return; }
   if (seq !== measureSeq) return;
   // the readout: a tab at the foot of the view with the one value most likely wanted (between two parallel faces,
   // how far apart), opened to every value; a value clicked is copied

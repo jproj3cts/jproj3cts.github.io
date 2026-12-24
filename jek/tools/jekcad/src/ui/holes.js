@@ -144,9 +144,10 @@ export function holeRows(E) {
   const n = holePoints(E).length, btn = (id, words, fn) => h('button', { type: 'button', class: 'rt-btn', id, onclick: fn }, words);
   if (E.other) return h('div', { class: 'cad-ask', id: 'holeOther' }, h('p', null, 'That is another face. One Hole drills from one face.'),
     btn('holeMove', 'Start again on that face', () => holeMoved(E)), btn('holeAlso', 'OK, then a new Hole there', () => holeAlso(E)), btn('holeKeep', 'Never mind', () => { E.other = null; holeAgain(); }));
-  if (!n) return h('p', { class: 'cad-fhelp', id: 'holeHelp' }, 'Or choose a sketch that has points: each point is a hole.');
-  return h('div', { class: 'cad-ask', id: 'holeHelp' }, h('p', null, 'Click the face again for another hole. Click a hole’s point to take it off.'),
-    btn('holeSizes', n === 1 ? 'Set its exact place…' : 'Set their exact places…', () => { E.then = () => holeSizes(E.f.sketch); okDialog(); }));
+  // (as tall with no hole yet as with one, so that the settings under it do not move as the first is placed)
+  const place = btn('holeSizes', n > 1 ? 'Set their exact places…' : 'Set its exact place…', () => { E.then = () => holeSizes(E.f.sketch); okDialog(); });
+  if (!n) { place.disabled = true; place.title = 'Once a hole is placed'; }
+  return h('div', { class: 'cad-ask cad-holeask', id: 'holeHelp' }, h('p', null, n ? 'Click the face again for another hole. Click a hole’s point to take it off.' : 'Or choose a sketch that has points: each point is a hole.'), place);
 }
 async function holeMoved(E) { const p = E.other, f = await holeFace(E, p); if (f) holeBegin(E, f.r, f.F, p); }
 async function holeAlso(E) {

@@ -20,12 +20,13 @@ export const STD_PLANES = {
   front: { name: 'Front', o: [0, 0, 0], x: [1, 0, 0], y: [0, 0, 1], n: [0, -1, 0] },
   right: { name: 'Right', o: [0, 0, 0], x: [0, 1, 0], y: [0, 0, 1], n: [1, 0, 0] },
 };
-/* materials and their densities, g/cm³ */
+/* materials and their densities, g/cm³ (in the list a part's is chosen from: the metals, the plastics, then the glasses) */
 export const MATERIALS = [
   ['Aluminium 6061', 2.70], ['Aluminium 7075', 2.81], ['Steel, mild', 7.85], ['Stainless steel 304', 8.00], ['Stainless steel 316', 8.00],
   ['Brass', 8.50], ['Copper', 8.96], ['Titanium Ti-6Al-4V', 4.43], ['Invar 36', 8.05], ['ABS', 1.04], ['PLA', 1.24], ['Nylon (PA12)', 1.01],
   ['PEEK', 1.32], ['Acetal (POM)', 1.41], ['Acrylic (PMMA)', 1.18], ['N-BK7 glass', 2.51], ['Fused silica', 2.20], ['Macor', 2.52],
 ];
+export const MATERIAL_GROUPS = [['Metals', 0, 9], ['Plastics', 9, 15], ['Glass and ceramic', 15, 18]];
 export const PART_COLOURS = ['#9aa7b4', '#e0892e', '#5b8fd1', '#6aa56a', '#c75a5a', '#b48ad0', '#d6b44a', '#4fb3b0'];
 /* those of a Part Studio begun since 24 Dec 2026 (palette: 2 in it): none is near the orange of what is selected. One
    without the mark keeps the colours it always had */
@@ -180,11 +181,15 @@ export function fileData(file) {
   return file;
 }
 /* what a step back (or on again) changed, when it is on a tab other than the one open (id): '' if the open one shows it.
-   verb: 'Undid' or 'Redid'; was, now: the document before and after */
+   verb: 'Undid' or 'Redid'; was, now: the document before and after, both put through normFile first, as a change made on
+   the page may have its fields in another order than the same thing opened */
 const STEP_WORDS = { features: 'features', variables: 'variables', parts: 'parts', mates: 'mates', instances: 'parts', sheets: 'sheets', views: 'views', dims: 'dimensions', notes: 'notes', balloons: 'balloons', bom: 'bill of materials', sheet: 'paper', scale: 'scale', hidden: 'hidden lines', marks: 'centre marks', title: 'title block', name: 'name' };
 export function stepSays(verb, was, now, id) {
+  was = normFile(was); now = normFile(now);
   const text = t => JSON.stringify(t, (k, v) => (k === 'at' && Number.isInteger(v) ? undefined : v)), inOf = (F, t) => F.tabs.find(x => x.id === t.id);   // (at: the sheet a drawing is open on)
   const a = was.tabs.find(t => t.id === id), b = now.tabs.find(t => t.id === id);
+  // (tabs come as well as gone: another document, which the page shows for itself)
+  if (a && !b) return now.tabs.some(t => !inOf(was, t)) ? '' : verb + ': “' + a.name + '” is gone from the document again.';
   if (!a || !b || text(a) !== text(b)) return '';
   const q = ts => ts.map(t => '“' + t.name + '”').join(', '), back = now.tabs.filter(t => !inOf(was, t)), gone = was.tabs.filter(t => !inOf(now, t));
   const diff = now.tabs.filter(t => inOf(was, t) && text(inOf(was, t)) !== text(t)), out = [];
@@ -195,7 +200,69 @@ export function stepSays(verb, was, now, id) {
     keys(o, t);
     out.push('a change to ' + (words.size ? 'the ' + [...words].slice(0, 2).join(' and ') + ' of ' : '') + '“' + t.name + '”');
   }
-  return out.length ? verb + ': ' + out.join('; ') + '. It is on another tab.' : '';
+  return out.length ? verb + ': ' + out.join('; ') + '.' + (back.length || diff.length ? ' It is on another tab.' : '') : '';
+}
+/* what one step did, in the words of a menu ("delete Hole 1", "change Sketch 1"), from the document before and after it;
+   '' where they are alike. called(id): a part's name, where it was given none. On a tab other than the one open (id), the
+   tab is named too */
+export function stepDid(was, now, id, called) {
+  was = normFile(was); now = normFile(now);
+  const text = x => JSON.stringify(x), one = (x, y) => text(x) !== text(y), q = t => '“' + t.name + '”', by = (list, k) => list.find(x => x.id === k);
+  const added = now.tabs.filter(t => !by(was.tabs, t.id)), gone = was.tabs.filter(t => !by(now.tabs, t.id));
+  if (added.length && gone.length) return 'open another document';
+  if (added.length) return 'add ' + added.map(q).join(', ');
+  if (gone.length) return 'delete ' + gone.map(q).join(', ');
+  const t = now.tabs.find(x => one(x, by(was.tabs, x.id)));
+  if (!t) return was.name !== now.name ? 'rename the document' : now.tabs.some((x, i) => x.id !== was.tabs[i].id) ? 'move a tab' : '';
+  const o = by(was.tabs, t.id), did = o.name !== t.name ? 'rename “' + o.name + '” to ' + q(t) : (t.kind === 'studio' ? studioDid : t.kind === 'assembly' ? asmDid : drawingDid)(o, t, one, called || (() => ''));
+  return did + (t.id === id || o.name !== t.name ? '' : ', on ' + q(t));
+}
+/* things in a list (each { id }): added, taken away, moved or changed. name: what one is called; many: what several are;
+   how: what a change to one was, where it can be told */
+function listDid(a, b, one, name, many, how) {
+  const more = b.filter(x => !a.some(y => y.id === x.id)), less = a.filter(x => !b.some(y => y.id === x.id)), say = l => (l.length > 1 ? l.length + ' ' + many : name(l[0]));
+  if (more.length) return 'add ' + say(more);
+  if (less.length) return 'delete ' + say(less);
+  const diff = b.filter(x => one(x, a.find(y => y.id === x.id)));
+  if (!diff.length) { const k = b.findIndex((x, i) => x.id !== a[i].id); if (k < 0) return ''; return 'move ' + name(a[k + 1] && a[k + 1].id === b[k].id ? a[k] : b[k]); }
+  const y = a.find(x => x.id === diff[0].id), only = k => diff.length === 1 && !one(Object.assign({}, y, { [k]: 0 }), Object.assign({}, diff[0], { [k]: 0 }));
+  if (only('name') && y.name && diff[0].name) return 'rename ' + y.name + ' to ' + diff[0].name;
+  return (diff.length === 1 && how && how(y, diff[0])) || 'change ' + say(diff);
+}
+const switched = (k, off, on) => (y, x) => { const was = Object.assign({}, y), now = Object.assign({}, x); delete was[k]; delete now[k]; return !!y[k] !== !!x[k] && JSON.stringify(was) === JSON.stringify(now) ? (x[k] ? off : on) : ''; };
+function studioDid(o, t, one, called) {
+  const how = (y, x) => { const sup = switched('suppressed', 'suppress ', 'unsuppress ')(y, x) || switched('hide', 'hide ', 'show ')(y, x); return sup && sup + x.name; };
+  const f = listDid(o.features, t.features, one, x => x.name, 'features', how);
+  if (f) return f;
+  if (one(o.variables, t.variables)) { const n = l => l.map(v => ({ id: v.name, v })); return listDid(n(o.variables), n(t.variables), one, x => '#' + x.id, 'variables') || 'change the variables'; }
+  const ids = [...new Set([...Object.keys(o.parts), ...Object.keys(t.parts)])].filter(k => one(o.parts[k] || {}, t.parts[k] || {}));
+  if (ids.length) {
+    const a = o.parts[ids[0]] || {}, b = t.parts[ids[0]] || {}, nm = b.name || a.name || called(ids[0]) || 'a part', what = ids.length > 1 ? ids.length + ' parts' : nm, is = k => a[k] !== b[k];
+    if (is('name')) return ids.length > 1 ? 'rename ' + what : 'rename ' + (a.name || called(ids[0]) || 'a part') + (b.name ? ' to ' + b.name : '');
+    return is('hidden') ? (b.hidden ? 'hide ' : 'show ') + what : is('colour') ? 'the colour of ' + what : is('material') || is('density') ? 'the material of ' + what : 'change ' + what;
+  }
+  return one(o.rollback, t.rollback) ? 'move the rollback bar' : one(o.hide, t.hide) ? 'show or hide the planes' : 'change “' + t.name + '”';
+}
+function asmDid(o, t, one) {
+  const inst = I => I.name || (I.asm ? 'a sub-assembly' : 'a part');
+  const mates = listDid(o.mates, t.mates, one, m => m.name, 'mates', (y, x) => { const s = switched('suppressed', 'suppress ', 'unsuppress ')(y, x) || switched('flip', 'flip ', 'flip ')(y, x); return s && s + x.name; });
+  // (a part taken away takes its mates with it, and a mate moves the parts it joins)
+  const parts = listDid(o.instances, t.instances, one, inst, 'parts', (y, x) => { const s = switched('hidden', 'hide ', 'show ')(y, x) || switched('fixed', 'fix ', 'let go of ')(y, x) || (one([y.p, y.q], [x.p, x.q]) ? 'move ' : ''); return s && s + inst(x); });
+  return o.instances.length !== t.instances.length ? parts : mates || parts || 'change “' + t.name + '”';
+}
+function drawingDid(o, t, one) {
+  if (o.sheets.length !== t.sheets.length) return listDid(o.sheets, t.sheets, one, x => x.name, 'sheets');
+  const b = t.sheets.find((s, i) => one(s, o.sheets[i])), a = b && (o.sheets.find(s => s.id === b.id) || o.sheets[t.sheets.indexOf(b)]);
+  if (b) {
+    if (a.name !== b.name) return 'rename ' + a.name + ' to ' + b.name;
+    const of = (k, word) => listDid(a[k], b[k], one, () => 'a ' + word, word + 's');
+    const named = v => (v.label ? (v.dir === 'detail' ? 'Detail ' : 'Section ') + v.label : 'the ' + v.dir.replace('iso', 'isometric') + ' view');
+    // (a view taken away takes what was on it)
+    const views = listDid(a.views, b.views, one, named, 'views', (y, x) => (one([y.at, y.free], [x.at, x.free]) ? 'move ' + named(x) : ''));
+    return views || of('dims', 'dimension') || of('notes', 'note') || of('balloons', 'balloon') || 'change the ' + (Object.keys(b).filter(k => STEP_WORDS[k] && one(a[k], b[k])).map(k => STEP_WORDS[k])[0] || 'sheet');
+  }
+  const k = Object.keys(t).find(x => x !== 'at' && one(o[x], t[x]) && STEP_WORDS[x]);
+  return k ? 'change the ' + STEP_WORDS[k] : one(o.at, t.at) ? 'open another sheet' : 'change “' + t.name + '”';
 }
 /* a new feature of a kind, with its defaults, named in sequence */
 export function newFeature(doc, type, over) {

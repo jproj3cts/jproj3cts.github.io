@@ -79,9 +79,10 @@ for (const [name, stop, at, a] of [['two slits', { shape: 'double', aperture: 0.
     for (const accuracy of ['normal', 'fine']) for (const z of [500, 2000]) {
       const { leg, D } = await past(stop, z, accuracy), P = leg.cut(z), want = X => integral(X, at, a, z), R = 2 * LAM * z / a, m = D.map, px = (m.u1 - m.u0) / m.n;
       for (const [what, f] of [['profile', line(P.x, P.I)], ['cut', line(D.cutX.x, D.cutX.I)]]) { const e = worst(f, want, Math.min(R, D.cutX.x.at(-1))); assert.ok(e < 3e-3, `${accuracy}, ${z} mm, ${what}: ${e.toFixed(4)}`); }
-      // the map's row through the middle, at its pixels
+      // the map's row through the middle, each pixel the light's mean over its own area, as the integral's is taken (SP-31)
+      const mean = X => { let q = 0; for (let k = 0; k < 9; k++) q += want(X + ((k + 0.5) / 9 - 0.5) * px); return q / 9; };
       const mid = m.v.subarray(m.n / 2 * m.n, m.n / 2 * m.n + m.n); let s = 0, t = 0, top = 0, e = 0;
-      const w = Array.from(mid, (_, i) => want(m.u0 + (i + 0.5) * px));
+      const w = Array.from(mid, (_, i) => mean(m.u0 + (i + 0.5) * px));
       mid.forEach((v, i) => { s += v * w[i]; t += w[i] ** 2; top = Math.max(top, w[i]); });
       mid.forEach((v, i) => { e = Math.max(e, Math.abs(v / (s / t) - w[i]) / top); });
       assert.ok(e < 0.01, `${accuracy}, ${z} mm, map: ${e.toFixed(4)}`);

@@ -4,16 +4,19 @@ import { applyPulse, gsmModes, m2Of } from '../../core/pulses.js';
 import { fanFromGauss, isHigherMode, lgComps, modeM2 } from '../../core/beams-hom.js';
 import { wavelengthColour } from '../../core/colour.js';
 import { V, project } from '../../state/project.js';
-import { getEl, lampFootprint, lampRaysOf, lightOf, srcBody } from '../../state/elements.js';
-import { frame } from '../../core/mask.js';
-import { RAY_PATTERNS, rayPattern, sourceLines } from '../../engines/trace.js';
-import { ctx, drawHorn, getCss, pathLocal, selInk, sx, sy } from '../render.js';
+import { laserHoused, laserLabels, laserSet, laserUnder, letteringInk, paintLaserWarning } from '../../core/laser-housing.js';
+import { holderKind } from '../../core/holders.js';
+import { checkpoint } from '../tabs.js';
+import { getEl, holderOf, lampFootprint, lampRaysOf, lightOf, srcBody } from '../../state/elements.js';
+import { frame, toWorld } from '../../core/mask.js';
+import { RAY_PATTERNS, rayPattern, sourceLines, zOf } from '../../engines/trace.js';
+import { ctx, drawHorn, getCss, bodyText, partsBw, pathLocal, selInk, sx, sy, untinted } from '../render.js';
 import { applyFibre } from '../../engines/fibre-face.js';
 import { mfdRow } from './fibre.js';
 import { setParam } from '../../state/params.js';
 import { gaussFromFan } from '../../engines/cavity.js';
 import { fanEdgeAuto } from '../../core/fan-edge.js';
-import { beginEdit, bindSync, coherenceNote, coherenceRows, endEdit, panel, propTable, renderPanel, helpLine } from '../panel.js';
+import { beginEdit, bindSync, coherenceNote, coherenceRows, endEdit, panel, propTable, renderPanel, helpLine, setStockHolder } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { pulseLine, pulseToggle } from '../panels.js';
 import { popNote } from '../heavy.js';
@@ -116,6 +119,24 @@ function lampPanel(el) {
   panel.append(h('p', null, 'Its rays in all are spread evenly over the directions it shines in: every way (Up and down to 90°), or a band about the bench plane, in rings of latitude, each ring given rays by its share of the sphere and every other ring turned half a step, so they pack evenly. Its power is shared by them all; more wavelengths each fire the same rays.'));
 }
 
+/* the housing's colour, picked */
+function colourCell(el) {
+  const c = h('input', { type: 'color', 'aria-label': 'Housing colour' });
+  bindSync(c, () => { c.value = el.bodyColour; });
+  c.addEventListener('change', () => { checkpoint(); el.bodyColour = c.value; changed(false); });
+  return c;
+}
+/* the lettering on a housing's top as it is seen from above, along it and the right way up */
+function drawLettering(el, f) {
+  const { warn, text } = laserLabels(el), s = V().scale, a = ((el.angle || 0) % 360 + 360) % 360, turn = -(a + (a > 90 && a <= 270 ? 180 : 0)) * Math.PI / 180;
+  const at = (x, fn) => { const [X, Y] = toWorld(f, x, 0); ctx.save(); ctx.translate(sx(X), sy(Y)); ctx.rotate(turn); (partsBw() || el.lineColour ? g => g() : untinted)(fn); ctx.restore(); };
+  if (warn && warn.wid * s >= 4) at(warn.x, () => paintLaserWarning(ctx, warn.len * s, warn.wid * s));
+  if (text && text.size * s >= 4) at(text.x, () => {
+    ctx.font = '600 ' + (text.size * s).toFixed(1) + 'px ' + (getCss('--jek-sans') || 'sans-serif'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    bodyText(letteringInk(el.bodyColour), el.bodyText, 0, 0, text.len * s);
+  });
+}
+
 function drawSource(el, sel) {
   if (el.lamp) return drawLamp(el, sel);
   if (el.mmw && !el.mmw.part) return drawHorn(el, sel);
@@ -126,6 +147,7 @@ function drawSource(el, sel) {
   const ew = Math.min(hw, el.width / 2), ed = Math.min(L * 0.5, 3 * k);
   pathLocal(f, [[-ed, -ew], [0, -ew], [0, ew], [-ed, ew]], true);
   ctx.fillStyle = el.colour; ctx.fill();
+  if (laserHoused(el)) drawLettering(el, f);
 }
 
 /* the fan's soft edge: automatic (enough for the field grid) until a value is typed, 0 included */
@@ -203,6 +225,24 @@ function sourcePanel(el) {
     el.colourAuto ? null : { name: 'Colour', cell: col }]));
   panel.append(h('p', null, 'Each extra wavelength fires the same fan of rays, so chromatic focal shift and lateral colour show up directly. Set width to 0 for a point source, or divergence to 0 for a collimated beam.'));
 
+  // what it looks like: a laser module, a laser in its housing, a chip's die (a VCSEL, an LED), or nothing (inside a device drawn round it)
+  if (!el.mmw) {
+    panel.append(h('h3', null, 'Body'), propTable(el, [
+      { name: 'Body', choose: [['module', 'Laser module'], ['head', 'Laser head'], ['tunable', 'Tunable diode laser'], ['hene', 'HeNe tube'], ['chip', 'Chip'], ['none', 'None']], get: () => el.body || 'module',
+        set: v => { const H = holderOf(el); if (H && H.bodies.some(b => b.stock) && !holderKind({ ...el, body: v })) setStockHolder(el, '', false); laserSet(el, v); setTimeout(renderPanel); },
+        title: 'How it is drawn and held. A laser module: 20 mm long, in a V-clamp. A laser head, a tunable diode laser or a HeNe tube: a housing at its own size, standing on posts. A chip: a millimetre deep (a VCSEL\u2019s or an LED\u2019s die). None: for a source inside a device modelled round it. The light it gives is the same.' },
+      ...(laserHoused(el) ? [
+        { name: 'Length', path: 'bodyL', unit: 'mm' }, { name: el.body === 'hene' ? 'Diameter' : 'Width', path: 'bodyW', unit: 'mm' },
+        ...(el.body === 'hene' ? [] : [{ name: 'Height', path: 'bodyH', unit: 'mm' }, { name: 'Beam above its base', path: 'bodyB', unit: 'mm' }]),
+        { name: 'Housing colour', cell: colourCell(el) },
+        { name: 'Lettering', text: () => el.bodyText || '', set: v => { if (v) el.bodyText = v.slice(0, 40); else delete el.bodyText; }, placeholder: 'on its top' },
+        { name: 'Warning label', tick: () => !!el.bodyWarn, set: on => { el.bodyWarn = on; }, title: 'The yellow laser warning label on its top.' }] : [])]));
+    if (laserHoused(el)) {
+      const low = h('p', { class: 'note', style: 'margin-top:0.3rem' });
+      bindSync(low, () => { const d = laserUnder(el) - zOf(el); low.hidden = !(d > 1e-6); low.textContent = d > 1e-6 ? 'Its underside is ' + fmtLen(d) + ' below the breadboard: raise the beam, or lower where it leaves the housing.' : ''; });
+      panel.append(low, h('p', { class: 'note', style: 'margin-top:0.3rem' }, 'Light that meets the housing or its posts stops there, light sent back into the laser too.'));
+    }
+  }
   // the ray fan (always traced; the bench's Light turns the rays off for every source)
   panel.append(h('h3', null, 'Rays'));
   {
@@ -215,9 +255,6 @@ function sourcePanel(el) {
       el.angularSize > 0 ? { name: 'Rays across it', path: 'angularRays' } : null,
       // the pattern across the beam: the line of the 2D bench, or spread up and down too
       { name: 'Rays across the beam', choose: RAY_PATTERNS, get: () => el.pattern || 'line', set: v => { if (v === 'line') delete el.pattern; else el.pattern = v; } },
-      // what it looks like: a laser module, a chip's die (a VCSEL, an LED), or nothing (inside a device drawn round it)
-      el.mmw ? null : { name: 'Body', choose: [['module', 'Laser module'], ['chip', 'Chip'], ['none', 'None']], get: () => el.body || 'module', set: v => { if (v === 'module') delete el.body; else el.body = v; },
-        title: 'How it is drawn and held: a laser module 20 mm long in a V-clamp, a chip a millimetre deep (a VCSEL\u2019s or an LED\u2019s die), or nothing, for a source inside a device modelled round it. The light is the same.' },
       // a line of rays standing for a round beam's power (an f-stop halves it, as in 3D)
       el.pattern ? null : { name: 'Power as across a round beam', tick: () => !!el.round, set: on => { if (on) el.round = true; else delete el.round; },
         title: 'Each ray carries the ring of a round beam it stands for, so an iris at half the width passes a quarter of the light, and one f-stop halves it' }]));

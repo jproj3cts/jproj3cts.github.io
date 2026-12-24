@@ -96,6 +96,10 @@ function setOne(el, path, v) {
     case 'd': v = Math.max(0, v); break;
     case 'retard': break;
     case 'R': if (keys[keys.length - 1] === 'coat' || (o && o.mode)) v = clamp(v, 0, 100); break;
+    case 'bodyL': v = clamp(v, 30, 3000); break;
+    case 'bodyW': v = clamp(v, 5, 3000); break;
+    case 'bodyH': v = clamp(v, 5, 3000); el.bodyB = Math.min(el.bodyB, v); break;
+    case 'bodyB': v = clamp(v, 0, el.bodyH); break;
     case 'outer': v = Math.max(isHoused(el) ? el.length + 2 : 0.2, v); break;
     case 'lpmm': v = clamp(v, 1, 10000); break;
     case 'eff': case 'tmax': v = clamp(v, 0, 100); break;

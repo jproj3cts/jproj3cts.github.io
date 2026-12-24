@@ -10,6 +10,7 @@
   "core/study.js",
   "core/boxes.js",
   "core/det-housing.js",
+  "core/laser-housing.js",
   "core/rotator-housing.js",
   "core/maths.js",
   "../../shared/core/numeric.js",

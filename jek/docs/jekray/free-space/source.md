@@ -124,7 +124,19 @@ A source can be a launch from a single-mode fibre, given its core diameter and N
 
 ### Its body
 
-A source is drawn in 3D as a laser module, a tube 20 mm long held in a V-clamp. Its **Body** can instead be a **Chip**, a die a millimetre deep with no holder (a VCSEL, an LED, a laser diode), or **None**, only its glowing face, for a source standing inside a device modelled round it (a phone's dot projector, a torch, a scanner). The body is only how it looks: its light is the same.
+A source is drawn in 3D as a laser module, a tube 20 mm long held in a V-clamp. The **Body** section of its panel gives it a laser's housing instead:
+
+| Body | What it is | As it comes |
+|---|---|---|
+| Laser head | a finned aluminium box with a black front plate and its cable at the back | 120 × 60 × 50 mm, the beam 25 mm above its base |
+| Tunable diode laser | a coloured cover on a black base, with the grating's adjuster and connectors at the back | 240 × 90 × 90 mm, the beam 50 mm above its base |
+| HeNe tube | a cylinder in two clamping rings | 300 mm long, 45 mm across |
+
+Set its size, how high the beam leaves above its base, its colour, the lettering on its top and whether it carries the yellow laser warning label (a HeNe tube does when you pick it). A short cable runs from its back down to the breadboard. The shapes are general ones, of no maker's laser. A housing stands on its own posts at the bench's beam height and needs no stock holder. If the beam is lower than the housing's base allows, the panel says how far the housing goes into the breadboard.
+
+A housing is solid: it and its posts stop light that meets them, in the plane and at other heights. The light it gives is the same as with any other body.
+
+A source's body can also be a **Chip**, a die a millimetre deep with no holder (a VCSEL, an LED, a laser diode), or **None**, only its glowing face, for a source standing inside a device modelled round it (a phone's dot projector, a torch, a scanner). A module, a chip and None are only how it looks, and stop no light.
 
 ## Settings
 
@@ -134,6 +146,7 @@ A source is drawn in 3D as a laser module, a tube 20 mm long held in a V-clamp. 
 
 <div class="dx-warn" markdown="1">
 - The beam is a Gaussian beam, or a sum of Hermite–Gauss modes. Light with other profiles (a top hat, a multimode diode's stripe) can be shaped after the source with a [stop](/jek/docs/jekray/free-space/stop/) or a [mask](/jek/docs/jekray/free-space/mask/).
+- Light sent back to a laser's housing stops there. Its effect on the laser (feedback, a shifted or unstable frequency) is not worked out, whichever body it has.
 - Separate sources never interfere. Two sources that should, need one to be split from the other.
 - The ray fan's rays carry equal power: a fan is a uniform pupil, not a Gaussian one.
 - A laser source is its steady output: no relaxation oscillations, no mode-locking dynamics and no semiconductor-laser model (carriers, gain compression, linewidth enhancement). Its light is classical: no squeezed light.

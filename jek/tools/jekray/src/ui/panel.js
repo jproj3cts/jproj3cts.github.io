@@ -952,8 +952,8 @@ function suppressedPanel(el) {
    own to seat the optic in it or change it, and the way to take the optic out again. */
 /* A stock holder put under an optic, or taken away (core/holders.js): its pieces are bodies grouped with the optic,
    so it is a mounted optic as one with imported hardware is. One step for Undo. */
-function setStockHolder(o, style) {
-  checkpoint();
+export function setStockHolder(o, style, step = true) {      // (step false: part of a change that has opened its own Undo step)
+  if (step) checkpoint();
   const was = holderAll(o), old = was ? was.bodies.concat(was.dupes || []).filter(b => b.stock) : [];      // (its suppressed pieces too)
   if (old.length) dropParts(new Set(old.map(b => b.id)));
   if (style) {

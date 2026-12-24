@@ -10649,6 +10649,28 @@ const TESTS = [
     },
   },
   {
+    name: 'A laser’s housing: chosen in the source’s panel, its stock V-clamp goes and one Undo brings both back; it stops a beam that meets it, and stands in 3D',
+    why: 'a laser in its V-clamp, Body set to HeNe tube: the clamp’s bodies gone, size rows for a length and a diameter and no height; a second laser’s beam across the bench through where the tube stands no longer reaches its screen; one Undo and the module, its clamp and the light are back (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), tick = () => new Promise(r => setTimeout(r, 150));
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Laser', x: 0, y: 0, angle: 0, wavelength: 633 }, { type: 'source', id: 'P', name: 'Probe', x: -100, y: 120, angle: -90, wavelength: 532, rays: 1, width: 0.5 },
+        { type: 'screen', id: 'C', name: 'Scr', x: -100, y: -120, angle: 90 }] });
+      const row = re => [...D.querySelectorAll('#panel .rt-pt-row')].find(x => re.test(x.textContent)), stock = () => J.project().elements.filter(e => e.type === 'stl' && e.stock).length;
+      const lit = () => { J.retrace && J.retrace(); return (J.lastTrace().screens[J.byName('Scr').id] || []).length; };
+      const choose = async (re, v) => { const s = row(re).querySelector('select'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); await tick(); await tick(); };
+      J.select('Laser'); await tick(); const h = row(/^Stock holder/).querySelector('select'); await choose(/^Stock holder/, h.options[1].value);
+      const clamp = stock(), before = lit();
+      J.select('Laser'); await tick(); await choose(/^Body/, 'hene');
+      const on = J.byName('Laser').body === 'hene' && !stock() && !!row(/^Diameter/) && !row(/^Height/), after = lit();
+      J.undo(); await tick();
+      const back = J.byName('Laser').body !== 'hene' && stock() === clamp && lit() === before;
+      const ok = clamp > 0 && before > 0 && on && after === 0 && back;
+      if (!ok) console.log('laser housing', JSON.stringify({ clamp, before, on, after, back, stock: stock() }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'An imported body is drawn from above as a drawing of it: its outline and its sharp edges, less what is hidden, and it goes into the layout export as lines',
     why: 'a 20 mm cube upright: one filled outline of 400 mm², its top rim 80 mm round drawn once, no line across its flat top; tipped 30° and rolled 20° three faces show, so the folds between them appear; the SVG layout carries the outline as a path (1 when all hold)',
     want: 1, tol: 0, unit: '',

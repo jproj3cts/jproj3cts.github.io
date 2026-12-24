@@ -19,6 +19,7 @@ import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
 import { netAccent, netSize } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
 import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
+import { laserHoused, laserLabels, laserPieces, laserStand, laserTop, letteringInk, paintLaserWarning } from '../core/laser-housing.js';
 import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
 import { BASE_SLOT, holderPieces } from '../core/holders.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyFinish, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
@@ -455,7 +456,7 @@ export const V3D = (() => {
      part moved or turned keeps its model and is only put in its new place (a screen showing its
      pattern on its face is made again each time, its picture changing with the light) */
   const POSE = new Set(['x', 'y', 'z', 'angle', 'tip', 'roll', 'name', 'label', 'sweeps', 'hide3d', 'locked', 'group']);
-  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + (el.type === 'detector' && !el.mmw ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : '') + (netStyle(el) === 'case' ? '|' + netLook(el)[0] : ''); };   // (an instrument's front as it is now: its menu, what is typed, a screen held)   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
+  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + ((el.type === 'detector' && !el.mmw) || laserHoused(el) ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : '') + (netStyle(el) === 'case' ? '|' + netLook(el)[0] : ''); };   // (an instrument's front as it is now: its menu, what is typed, a screen held)   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
   const disposeAll = g => { for (const o of [...g.children]) { g.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.userData.texs) for (const t of x.userData.texs) { phosphorForget(t); t.dispose(); } const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : []; for (const m of ms) if (m.map) m.map.dispose(); }); } };
   const col = c => new T.Color(c);
   /* In the Light theme the parts are seen as in a bright lab: a black-anodised housing (a laser, a photodiode, a
@@ -518,18 +519,57 @@ export const V3D = (() => {
     // flat face turned from the sun as a black hole wherever it reflected a dark part of the room
     // (the sheen is thin and wide, as blasting leaves it: a smoother one lit a holder's chamfer like bare metal);
     // c: another dye than black
-    anodised: c => grain(new T.MeshPhysicalMaterial({ color: c ? col(c) : benchLight() ? 0x2a2e33 : 0x24282c, metalness: 0, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
+    anodised: c => grain(new T.MeshPhysicalMaterial({ color: c ? col(c) : benchLight() ? 0x2a2e33 : 0x24282c, metalness: 0, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5, side: T.DoubleSide, envMapIntensity: c ? 0.3 : benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
     // black-oxide steel (a cap screw's head): a dark finish over the metal, some of it still a mirror
     oxide: () => new T.MeshPhysicalMaterial({ color: 0x33383d, metalness: 0.35, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.25, side: T.DoubleSide, envMapIntensity: 1.3 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
     steel: axis => grain(new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.5 : 0.45, anisotropy: 0.3, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.5 : 0.9 }), 'ground', axis),   // (rougher and less of the room than it was: a small knob caught the sun and the room's lamps as a white blaze)
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
   };
+  /* an opaque body's triangles (P: their corners, n of them, as geo has them) in the finish its colour is (core/looks.js
+     bodyFinish): anodised in its colour, or steel ground along its axis k (-1: its longest side) */
+  function finished(geo, P, n, colour, k) {
+    const finish = bodyFinish(colour);
+    if (finish !== 'steel') return mesh(geo, mat.anodised(finish === 'black' ? null : colour));
+    // each triangle's u runs across the grinding and v along it (the highlight is drawn out by their directions, wherever the part's axis is)
+    if (k < 0) { geo.computeBoundingBox(); const d = geo.boundingBox.getSize(new T.Vector3()).toArray(); k = d.indexOf(Math.max(...d)); }
+    const uv = new Float32Array(6 * n), ax = new T.Vector3().setComponent(k, 1), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), N = new T.Vector3(), t = new T.Vector3();
+    for (let i = 0; i < n; i++) {
+      a.fromArray(P, 9 * i); b.fromArray(P, 9 * i + 3); c.fromArray(P, 9 * i + 6);
+      N.subVectors(b, a).cross(t.subVectors(c, a)); t.crossVectors(ax, N);
+      if (t.lengthSq() < 1e-6 * N.lengthSq() || !t.lengthSq()) t.set(0, 0, 0).setComponent((k + 1) % 3, 1);   // (an end face)
+      t.normalize();
+      const v = N.cross(t).normalize();
+      [a, b, c].forEach((q, j) => { uv[6 * i + 2 * j] = q.dot(t) * 0.01; uv[6 * i + 2 * j + 1] = q.dot(v) * 0.01; });
+    }
+    geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    return mesh(geo, mat.steel(k));
+  }
   const mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = !m.transparent; o.receiveShadow = true; return o; };
   // a solid of revolution about the part's axis (local x): points [x, r]
   const lathe = pts => { const g = new T.LatheGeometry(pts.map(([x, r]) => new T.Vector2(Math.max(0, r), x)), 64); g.rotateZ(-Math.PI / 2); return g; };
   // a disc of thickness t and radius r across the axis, centred at x
   const disc = (t, r, x = 0) => { const g = new T.CylinderGeometry(r, r, t, 64); g.rotateZ(-Math.PI / 2); g.translate(x, 0, 0); return g; };
+  /* a picture on a laser housing's top, x its middle along it, len by wid mm: flat on a box, round the curve of a HeNe's
+     tube; paint(g, w, h) draws it about the middle, in pixels */
+  function laserLabel(el, x, len, wid, paint) {
+    const hene = el.body === 'hene', k = Math.min(16, 2048 / len), cv = document.createElement('canvas'); cv.width = Math.max(8, Math.round(len * k)); cv.height = Math.max(8, Math.round(wid * k));
+    const g = cv.getContext('2d'); g.translate(cv.width / 2, cv.height / 2); paint(g, cv.width, cv.height, k);
+    const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+    const geo = new T.PlaneGeometry(len, wid, 1, hene ? 24 : 1), p = geo.attributes.position, r = 0.47 * el.bodyW + 0.05;
+    if (hene) for (let i = 0; i < p.count; i++) { const q = p.getY(i) / r; p.setY(i, r * Math.sin(q)); p.setZ(i, r * Math.cos(q)); }
+    geo.translate(x, 0, hene ? 0 : laserTop(el) + 0.05); geo.computeVertexNormals();
+    const o = new T.Mesh(geo, decal(new T.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
+    o.receiveShadow = true; o.userData.texs = [tex]; return o;
+  }
+  function laserLabelMeshes(el) {
+    const { warn, text } = laserLabels(el), out = [];
+    if (warn) out.push(laserLabel(el, warn.x, warn.len, warn.wid, paintLaserWarning));
+    if (text) out.push(laserLabel(el, text.x, text.len, 0.8 * el.bodyW, (g, w, h, k) => {
+      g.font = '600 ' + (text.size * k).toFixed(1) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = letteringInk(el.bodyColour); g.fillText(el.bodyText, 0, 0, w * 0.98);
+    }));
+    return out;
+  }
   // a picture laid on a face (a part's top plate, an instrument's front): drawn over that face at any distance, where a
   // small gap alone runs out of depth precision far off and the two fight
   const decal = m => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
@@ -2161,6 +2201,19 @@ export const V3D = (() => {
           return g;
         }
         const { L: len, hw, none, chip } = srcBody(el);
+        if (laserHoused(el)) {
+          // in its housing, on its posts: the solids the trace meets (core/laser-housing.js), and its lettering
+          const st = laserStand(el, zOf(el));
+          for (const p of laserPieces(el).concat(st || [])) {
+            const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(p.T, 3));
+            const N = creasedNormals(p.T); if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
+            add(finished(geo, p.T, p.T.length / 9, p.c, st && p === st[0] ? 2 : -1));
+          }
+          for (const o of laserLabelMeshes(el)) add(o);
+          const r = Math.max(0.6, Math.min(el.width / 2, el.bodyW / 2));
+          add(mesh(disc(0.3, r, 0.15), mat.glow(el.colour || '#ff3030')));
+          return g;
+        }
         // its emitting face glowing; behind it a laser module (a tube, as one is held in a V-clamp), a chip's die, or nothing
         if (!none) add(mesh(disc(len, hw, -len / 2), chip ? mat.oxide() : mat.anodised()));
         add(mesh(disc(chip || none ? 0.15 : 0.6, Math.max(chip || none ? 0.15 : 0.6, el.width / 2), chip || none ? 0.075 : 0.3), Object.assign(mat.glow(el.colour || '#ff3030'), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })));      // (nearer than the module's face just behind it, however far off or slanted it is seen: a wide one flickered)
@@ -2348,24 +2401,8 @@ export const V3D = (() => {
         if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
         // a clear one as glass, tinted by its colour
         if (el.material) { add(mesh(geo, mat.glass(el.colour && el.colour !== '#8a8f96' ? el.colour : 0xa9d8e6, 0.3))); return g; }
-        // an opaque one, imported or a stock holder's piece, in the finish its colour is (core/looks.js bodyFinish)
-        const colour = el.colour || '#8a8f96', finish = bodyFinish(colour);
-        if (finish === 'steel') {
-          // ground along its length: a stock piece's z, an imported one's longest side. Each triangle's u runs across the
-          // grinding and v along it (the highlight is drawn out by their directions, wherever the part's axis is)
-          const sz = geo.boundingBox || (geo.computeBoundingBox(), geo.boundingBox), d = sz.getSize(new T.Vector3()).toArray(), k = el.stock ? 2 : d.indexOf(Math.max(...d));
-          const uv = new Float32Array(6 * M.n), ax = new T.Vector3().setComponent(k, 1), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), n = new T.Vector3(), t = new T.Vector3();
-          for (let i = 0; i < M.n; i++) {
-            a.fromArray(P, 9 * i); b.fromArray(P, 9 * i + 3); c.fromArray(P, 9 * i + 6);
-            n.subVectors(b, a).cross(t.subVectors(c, a)); t.crossVectors(ax, n);
-            if (t.lengthSq() < 1e-6 * n.lengthSq() || !t.lengthSq()) t.set(0, 0, 0).setComponent((k + 1) % 3, 1);   // (an end face)
-            t.normalize();
-            const v = n.cross(t).normalize();
-            [a, b, c].forEach((q, j) => { uv[6 * i + 2 * j] = q.dot(t) * 0.01; uv[6 * i + 2 * j + 1] = q.dot(v) * 0.01; });
-          }
-          geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
-          add(mesh(geo, mat.steel(k)));
-        } else add(mesh(geo, mat.anodised(finish === 'black' ? null : colour)));
+        // an opaque one, imported or a stock holder's piece; ground along a stock piece's z, an imported one's longest side
+        add(finished(geo, P, M.n, el.colour || '#8a8f96', el.stock ? 2 : -1));
         // (a post holder's base: the screw through its slot)
         const S = el.stock;
         if (S && S.piece === 'base' && S.axis && S.at && typeof S.zabs === 'number') add(baseScrew(S.axis[0] - S.at[0], S.axis[1] + BASE_SLOT.off - S.at[1], BASE_SLOT.top - S.zabs));

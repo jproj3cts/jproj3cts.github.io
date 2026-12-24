@@ -2294,6 +2294,13 @@ export function untinted(fn) {
   tintOff++;
   try { return fn(); } finally { tintOff--; }
 }
+/* words printed on a part's own body, in their own colour on either bench (a light one darkens words for its paper) */
+export function bodyText(c, ...a) {
+  const t = tintReal || ctx;
+  if (linesOnly) return;
+  if (partsBw() || !lightLayer || !Object.hasOwn(t, 'fillText')) { ctx.fillStyle = c; ctx.fillText(...a); return; }
+  t.save(); t.fillStyle = c; Object.getPrototypeOf(t).fillText.apply(t, a); t.restore();
+}
 /* a fill that is ink (a solid mark with no outline: a transducer, an arrowhead), so in the part's line colour */
 export function inkFill(c) {
   tintInk = true;

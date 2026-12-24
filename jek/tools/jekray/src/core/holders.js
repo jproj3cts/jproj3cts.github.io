@@ -1,6 +1,7 @@
 import { elementSurfaces, meshEncode } from './stl.js';
 import { boxTris, discTris, mirrorSolid, partSolids } from './part-solids.js';
 import { DET_HOUSING, detHoused, diodeBarrel } from './det-housing.js';
+import { laserHoused } from './laser-housing.js';
 
 /* A stock holder: the hardware that stands an optic at its height, made to the optic's own size instead of read from
    a file, in the shapes of the common 1/2 inch post hardware. A lens sits in a fixed lens mount (a plate with a bore,
@@ -49,7 +50,7 @@ export function holderKind(el) {
   if (el.type === 'mirror') return el.steer ? 'post' : 'ring';
   if (HOLD_LENS.has(el.type) || HOLD_TURN.has(el.type) || el.type === 'fibre') return 'ring';
   if (HOLD_BLOCK.has(el.type)) return 'platform';
-  if (HOLD_VEE.has(el.type)) return el.type === 'source' && (el.lamp || el.body === 'chip' || el.body === 'none') ? null : 'vee';   // (a chip or a bare emitter: held by the device round it)
+  if (HOLD_VEE.has(el.type)) return el.type === 'source' && (el.lamp || el.body === 'chip' || el.body === 'none' || laserHoused(el)) ? null : 'vee';   // (a chip or a bare emitter: held by the device round it; a laser in a housing stands on its own posts)
   if (HOLD_POST.has(el.type)) return 'post';
   return el.type === 'screen' ? 'plate' : null;
 }

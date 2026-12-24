@@ -27,7 +27,7 @@ import {
   lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceCount, traceTaken, traceKeyNow, traceScene, setTraceStoreTest,
   traceStore, traceStoreHits
 } from '../engines/trace.js';
-import {
+import { worldBox,
   beamPowerShare, benchStyleShown, bez, byPowerOn, fibreSegs, powerFade, powerTop, rayDensity, rayLegs,
   rayPowerShare, rayTops, handlePos, baseHandlePos, hornShape, requestRender, resize, segPlanes, selection,
   setSelection, sx, sy, toScr, wireRender, lightLayer, drawCount, bodiesMade, otherHalf
@@ -663,6 +663,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // several at once: the clipboard, turning and lining up, as the menu and panel do them
     copy(names) { return clipOf(names.map(n => this.byName(n))); },
     paste(clip, at) { return pasteClip(clip, at); },
+    // (tests) how many pairs of parts, one of each list, stand on each other: their outlines' boxes on the bench crossing
+    overlaps(a, b) { const box = n => worldBox(this.byName(n)), B = b.map(box); return a.map(box).reduce((n, p) => n + B.filter(q => p.x0 < q.x1 && p.x1 > q.x0 && p.y0 < q.y1 && p.y1 > q.y0).length, 0); },
     rotateGroup(names, degs) { rotateEls(names.map(n => this.byName(n)), degs); },
     align(names, how) { alignEls(names.map(n => this.byName(n)), how); },
     // the optical path between two bench points on beams, as the ruler finds it

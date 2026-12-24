@@ -16,11 +16,16 @@ How to keep it:
 ## In progress
 
 - **Second QA campaign: JEKray's speed and use on an older laptop** (owner, 23 Dec 2026). Branch `qa-campaign-2`; reset point
-  `pre-qa-campaign-2` (never push to it, merge into it or delete it). The visits are being made; plan, targets and
+  `pre-qa-campaign-2` (never push to it, merge into it or delete it). The visits are done; plan, targets and
   tasks in `jek/tools/jekray/test/usersim/SYLLABUS-2.md`. Decided by the owner: JEKray only; the target is a student laptop about six years old (reference: a
   ThinkPad T14 Gen 1, i5-10310U, Intel UHD), in a 1366 × 768 window; full detail always, so no fix may thin rays, coarsen the
   field or simplify 3D to gain speed, and readings stay as they were; when the light cannot keep up with a drag the part
   follows the mouse and the light catches up. The coarse preview of a slow field sweep stays.
+  The owner's answers to the report's 46 decisions, 24 Dec 2026: yes to 1 to 7 (the held physics, `hold2-final`), 8 to 16, 18, 20 to
+  36, 38, 39 and 41 to 43, each as recommended there; later: 37 (degenerate cavities' old samples), 40 (scan curves kept over a
+  reload), 46 (the speed misses left); no: 45 (a line from a part down to the table in 3D); still being talked over: 17 (the 2D/3D
+  buttons staying put), 19 (panels switched off staying off), 44 (flying with the mouse). They are being built on this branch;
+  `main` still waits for the owner's word.
 
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch
   `claude/reel-bugs-2`: RB-76 done; then the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50

@@ -21589,6 +21589,27 @@ const TESTS = [
     }, { width: 1366, height: 676 }),
   },
   {
+    name: 'The Trap tab gives a sphere\u2019s damping once, whatever it is in, and the trap\u2019s stiffness each way',
+    why: 'in water it had a Damping row by the water\u2019s viscosity and a second one, \u201cnone from a gas here\u201d, and no stiffness anywhere. A 100 nm silica sphere at a tight focus in water, in air and in a vacuum: one Damping row, by the water, the air or none; the stiffness is the mass times (2\u03c0 f)\u00b2 with the mass and the frequencies of the rows beside it, to 2% (1 when all hold)',
+    want: 1, tol: 0, unit: '', light: 'field',
+    run: async J => {
+      const D = rigDoc(), got = [];
+      for (const [med, by] of [['water', /viscosity/], ['air', /by the air/], ['vacuum', /^none from a gas \(vacuum\)/]]) {
+        J.load({ format: 'jekray', version: 1, elements: [
+          { type: 'source', id: 'S', name: 'Laser', x: -25, y: 0, angle: 0, wavelength: 1064, power: 200, rays: 7, width: 8, gauss: true, w0: 1.5, popN: 128 },
+          { type: 'mask', id: 'L', name: 'Lens', x: -2, y: 0, angle: 0, length: 5.333, amp: '1', delay: '-(sqrt(r^2+4)-2)/lambda' },
+          { type: 'particle', id: 'P', name: 'Particle', x: 0, y: 0, angle: 90, trapMat: 'Fused silica', trapR: 100, trapMed: med, trapP: 10 }] });
+        J.select('Particle', 'trap'); let rows = [];
+        for (let i = 0; i < 100; i++) { await J.settled(3000); rows = [...D.querySelectorAll('#panel .rt-readout dt')].map(t => [t.textContent, t.nextElementSibling.textContent]); if (rows.some(r => r[0] === 'Frequencies')) break; await new Promise(r => setTimeout(r, 100)); }
+        const of = n => rows.filter(r => r[0] === n).map(r => r[1]), damp = of('Damping'), m = parseFloat(/mass ([\d.e-]+) g/.exec(of('Particle')[0] || '')?.[1]) / 1e3;
+        const f = [...(of('Frequencies')[0] || '').matchAll(/([\d.]+) (k?)Hz/g)].map(q => q[1] * (q[2] ? 1e3 : 1)), k = [...(of('Stiffness')[0] || '').matchAll(/([\d.e-]+) pN\/\u00b5m/g)].map(q => +q[1]);
+        got.push(damp.length === 1 && by.test(damp[0]) && f.length === 3 && k.length === 3 && k.every((v, i) => Math.abs(v * 1e-6 / (m * (2 * Math.PI * f[i]) ** 2) - 1) < 0.02) ? 'ok' : JSON.stringify([med, damp, m, f, k]));
+      }
+      if (got.join() !== 'ok,ok,ok') throw new Error(got.join('; '));
+      return 1;
+    },
+  },
+  {
     name: 'The Trap tab says how far its trap has got, with a bar, and in a sweep that every step’s is being worked out, before it plays too',
     why: 'the tab said “Working out the trap…” and no more, for as long as three minutes, while a sweep’s steps were worked out before it played. A particle at a tight focus with its size swept: from Play to the figures the tab’s words are the sweep’s own, and a line under them with a bar at work names a step of its 6; the figures in, the line goes',
     want: 1, tol: 0, unit: '',

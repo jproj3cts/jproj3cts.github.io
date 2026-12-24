@@ -123,3 +123,50 @@ test('the pieces of one smooth surface are marked, so no line is drawn between t
   const j = p.edgeKinds.findIndex((k, i) => k === 'curve' && !p.edgeSoft[i]), a = 6 * (p.edgeGroups[2 * j] + 1), o = [0, 1, 2].map(i => p.seg[a + i] * 0.7 + p.seg[a + 3 + i] * 0.3), z = [0, 1, 2].map(i => p.seg[a + 3 + i] - p.seg[a + i]), l = Math.hypot(...z);
   assert.ok(onEdge(p, j, o, z.map(v => v / l))); assert.ok(!onEdge(p, j, [o[0], o[1], o[2] + 0.2], z.map(v => v / l))); assert.ok(!onEdge(p, j, o, [0, 0, 1]));
 });
+test('points in one spot are named as such, not blamed on the plane (CB-137)', () => {
+  const b = block();
+  assert.equal(said(holeOn(b.d, [[10, 10], [10, 10], [30, 10], [30, 10]], b.top)), '2 of the 4 points are in the same spot as another, and make no holes of their own: delete them from the sketch');
+  const c = block(), away = said(holeOn(c.d, [[10, 10], [10, 10], [80, 10]], c.top));
+  assert.match(away, /^1 of the 3 points is in the same spot.*\. 1 of the 2 holes removes next to nothing/);
+});
+test('a hole where an earlier Hole has drilled says so (CB-144)', () => {
+  const b = block(); holeOn(b.d, [[10, 10], [30, 10]], b.top);
+  const s = b.d.features.find(f => f.type === 'sketch' && f.ents[0].t === 'point');
+  const f = newFeature(b.d, 'hole', { sketch: s.id }); b.d.features.push(f);
+  for (const dia of ['5', '4']) { f.dia = dia; assert.match(said(K.regen(b.d)), /^All 2 holes are already drilled by Hole 1\. /, dia); }
+  // the same place by another sketch, and one place that is new
+  const c = block(); holeOn(c.d, [[10, 10]], c.top);
+  assert.match(said(holeOn(c.d, [[10, 10], [30, 10]], c.top)), /^1 of the 2 holes is already drilled by Hole 1\. /);
+  // a wider one there takes something away
+  const e = block(); holeOn(e.d, [[10, 10]], e.top); assert.equal(said(holeOn(e.d, [[10, 10]], e.top, { dia: '8' })), '');
+});
+test('a feature that leaves nothing of a part says which part, and makes what it made (CB-139)', () => {
+  const nothing = (out, re) => { assert.ok(okAll(out), errorsOf(out).join()); assert.equal(out.parts.length, 0); assert.match(said(out), re || /^It leaves nothing of Part 1$/); };
+  const b = block(); nothing(holeOn(b.d, [[20, 10]], b.top, { dia: '60' }));
+  const c = block(), s = circleSketch(c.d, [20, 10], 40), cut = newFeature(c.d, 'extrude', { sketch: s.id, regions: [[20, 10]], op: 'remove', end: 'through', flip: true });
+  c.d.parts[K.regen(c.d).parts[0].id] = { name: 'Base' }; c.d.features.push(s, cut);
+  nothing(K.regen(c.d), /^It leaves nothing of Base$/);
+  // an intersect beside the part, and a Boolean
+  const e = block(), t = circleSketch(e.d, [100, 5], 3), f = newFeature(e.d, 'extrude', { sketch: t.id, regions: [[100, 5]], op: 'intersect' }); e.d.features.push(t, f); nothing(K.regen(e.d));
+  f.op = 'new'; const two = K.regen(e.d).parts.map(p => p.id); e.d.features.push(newFeature(e.d, 'boolean', { op: 'intersect', targets: [two[0]], tools: [two[1]] })); nothing(K.regen(e.d));
+  // and a pattern of a cut, whose copy takes the other part
+  const g = block(10, 10, 10), s2 = circleSketch(g.d, [30, 5], 4), n = newFeature(g.d, 'extrude', { sketch: s2.id, regions: [[30, 5]], op: 'new' }), s3 = circleSketch(g.d, [5, 5], 9), big = newFeature(g.d, 'extrude', { sketch: s3.id, regions: [[5, 5]], op: 'remove', end: 'through', flip: true });
+  g.d.features.push(s2, n, s3, big); const one = K.regen(g.d); assert.equal(one.parts.length, 1); assert.match(said(one), /^It leaves nothing of Part 1$/);
+  g.d.features.push(newFeature(g.d, 'lpattern', { items: [big.id], count: '2', spacing: '25' })); nothing(K.regen(g.d));
+});
+test('a saved extrude with a draft past 90° still builds as it did (CB-139)', () => {
+  const { d } = block(), ex = d.features.find(f => f.type === 'extrude'); ex.draft = '1000000000 deg'; const out = K.regen(d);
+  assert.ok(okAll(out), errorsOf(out).join()); assert.equal(out.parts.length, 1);
+});
+test('a feature whose sketch or plane is suppressed names it and says so (CB-147)', () => {
+  const { d, s } = block(); s.suppressed = true;
+  assert.match(errorsOf(K.regen(d)).join(), /its sketch “Sketch 1” is suppressed: unsuppress it, or choose another/);
+  const b = block(), pl = b.d.features.find(f => f.type === 'plane'); pl.suppressed = true; b.d.features.push(rectSketch(b.d, 5, 5, { feature: pl.id }));
+  assert.match(errorsOf(K.regen(b.d)).join(), /its plane “Plane 1” is suppressed/);
+});
+test('a fillet far too big for the part is told the largest that fits (CB-147)', () => {
+  const { d } = block(40, 30, 10), p = K.regen(d).parts[0], index = p.edgeKinds.findIndex((k, j) => { const c = edgeConnector(p, j); return c && Math.abs(c.z[2]) > 0.99; });
+  const f = newFeature(d, 'fillet', { edges: K.refs([{ part: p.id, kind: 'edge', index }]), radius: '1000000000' }); d.features.push(f);
+  const m = /too big for these edges\. Up to about ([\d.]+) mm fits/.exec(errorsOf(K.regen(d)).join());
+  assert.ok(m, errorsOf(K.regen(d)).join()); f.radius = m[1]; assert.ok(okAll(K.regen(d)), 'and it fits');
+});

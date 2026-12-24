@@ -3,7 +3,7 @@ import { asmItems } from './assembly.js';
 import { MATERIALS, appliedCount, canMove, featureLabel, newFeature, partLook } from '../core/doc.js';
 import { h } from '../../../shared/ui/dom.js';
 import { app, changed, checkpoint, editGate, emit, on, toast } from './app.js';
-import { editFeature, fieldPick, fieldWants, openFeature, setPartLook } from './dialog.js';
+import { SKETCH_BOXES, editFeature, fieldPick, fieldWants, openFeature, setPartLook } from './dialog.js';
 import { kernelAsk } from '../page/kernel.js';
 
 /* ==========================================================================
@@ -58,7 +58,9 @@ function renameFeature(i) {
   if (!row) return;
   const inp = h('input', { type: 'text', value: f.name, class: 'cad-rename', 'aria-label': 'New name' });
   row.replaceWith(inp); inp.focus(); inp.select();
-  const done = ok => { if (ok && inp.value.trim() && inp.value.trim() !== f.name) { checkpoint(); f.name = inp.value.trim(); changed(); } else renderPanel(); };
+  // (once: the list drawn again takes the box away, which is a blur of it too)
+  let over = false;
+  const done = ok => { if (over) return; over = true; const v = inp.value.trim(); if (ok && v && v !== f.name) { checkpoint(); f.name = v; changed(); } else renderPanel(); };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); });
   inp.addEventListener('blur', () => done(true));
 }
@@ -146,7 +148,7 @@ export function renderPanel() {
     h('button', { type: 'button', class: 'cad-more', 'aria-label': 'More for ' + f.name, title: 'More', onclick: e => { e.stopPropagation(); const r = e.target.getBoundingClientRect(); featureMenu(i, r.left, r.bottom + 2); } }, '⋯'),
     err ? h('span', { class: 'cad-ferr' }, st.error) : null);
     li.addEventListener('dblclick', () => editFeature(i));
-    li.addEventListener('click', e => { if (wantsFeatures) { fieldPick({ kind: 'feature', feature: f.id }); return; } if (f.type === 'plane' && fieldWants() === 'plane' && !e.target.closest('button, input')) { if (i < app.editing.at) fieldPick({ kind: 'plane', feature: f.id, name: f.name }); return; } if (e.target.closest('button, input') || app.sketch || app.editing) return; app.picked = app.picked === f.id ? null : f.id; emit('picked'); });
+    li.addEventListener('click', e => { if (wantsFeatures) { fieldPick({ kind: 'feature', feature: f.id }); return; } if (f.type === 'sketch' && SKETCH_BOXES.includes(fieldWants()) && !e.target.closest('button, input')) { fieldPick({ kind: 'sketch', sketch: f.id }); return; } if (f.type === 'plane' && fieldWants() === 'plane' && !e.target.closest('button, input')) { if (i < app.editing.at) fieldPick({ kind: 'plane', feature: f.id, name: f.name }); return; } if (e.target.closest('button, input') || app.sketch || app.editing) return; app.picked = app.picked === f.id ? null : f.id; emit('picked'); });
     li.addEventListener('keydown', e => { if (e.key === 'Enter') editFeature(i); if (e.key === 'Delete') deleteFeature(i); });
     li.addEventListener('contextmenu', e => { e.preventDefault(); featureMenu(i, e.clientX, e.clientY); });
     li.addEventListener('dragstart', e => { e.dataTransfer.setData('text/x-jekcad-feature', String(i)); e.dataTransfer.effectAllowed = 'move'; });

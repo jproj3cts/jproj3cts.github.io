@@ -44,6 +44,15 @@ if (!screen) throw new Error('Put a screen on the bench first.');
 const S = J.stats(screen.name);
 log('rms', S.rms, 'mm;', S.powerPct, '% of the light from the sources reaching it');
 return S;`, 'js'],
+  ['Move a part', `// Move the first lens 5 mm along x, and read the spot on the first screen before and after.
+// The lens stays where it is put: one step, which Undo takes back.
+const lens = J.elements().find(e => e.type === 'lens'), screen = J.elements().find(e => e.type === 'screen');
+if (!lens || !screen) throw new Error('This needs a lens and a screen.');
+const before = J.stats(screen.name).rms;
+J.set(lens.name, 'x', lens.x + 5);
+const after = J.stats(screen.name).rms;
+log(lens.name, 'moved to x =', J.get(lens.name, 'x'), 'mm; spot', before, 'mm, then', after, 'mm');
+return { before, after };`, 'js'],
   ['Sweep a part to a table', `// Move the first lens along x and read the spot at each place.
 // The result is a table; Save as keeps it (CSV, JSON, Excel, NumPy or MATLAB) for a plot.
 const lens = J.elements().find(e => e.type === 'lens'), screen = J.elements().find(e => e.type === 'screen');
@@ -67,6 +76,17 @@ if screen is None:
 S = J.stats(screen['name'])
 log('rms', S['rms'], 'mm;', S['powerPct'], '% of the light from the sources reaching it')
 result = S`, 'py'],
+  ['Move a part', `# Move the first lens 5 mm along x, and read the spot on the first screen before and after.
+# The lens stays where it is put: one step, which Undo takes back.
+lens = next((e for e in J.elements() if e['type'] == 'lens'), None)
+screen = next((e for e in J.elements() if e['type'] == 'screen'), None)
+if lens is None or screen is None:
+    raise RuntimeError('This needs a lens and a screen.')
+before = J.stats(screen['name'])['rms']
+J.set(lens['name'], 'x', lens['x'] + 5)
+after = J.stats(screen['name'])['rms']
+log(lens['name'], 'moved to x =', J.get(lens['name'], 'x'), 'mm; spot', before, 'mm, then', after, 'mm')
+result = {'before': before, 'after': after}`, 'py'],
   ['Sweep a part to a table', `# Move the first lens along x and read the spot at each place.
 # The result is a table; Save as keeps it (CSV, JSON, Excel, NumPy or MATLAB) for a plot.
 import numpy as np
@@ -269,7 +289,8 @@ function runInWorker(code, lang, say, onLog) {
       else if (m.t === 'done') {
         if (lang === 'py' && !/^Python could not be loaded/.test(m.R.error || '')) SCRIPT_W.py = true;
         const R = Object.assign(m.R, { where: 'worker', saves: m.saves || [], pageOnly: m.pageOnly || (m.R.error && /\b(window|document)\b/.test(code) ? 'page' : '') });
-        R.note = scriptTakeUp(m, run.start);
+        R.refused = !!m.bench && steadySnapshot() !== run.start;
+        R.note = scriptTakeUp(m, R.refused);
         end(R);
       }
     };
@@ -298,10 +319,10 @@ function steadySnapshot() {
   return JSON.stringify(S);
 }
 /* the end of a run in the worker, on the page: its bench taken up (one change, Undo puts it back) if it changed it
-   and this bench has not been changed meanwhile; then what it asked of the page (a tab shown, a part selected, sweeps paused) */
-function scriptTakeUp(m, start) {
+   and this bench has not been changed meanwhile (refused: it has); then what it asked of the page (a tab shown, a part selected, sweeps paused) */
+function scriptTakeUp(m, refused) {
   const P = window.JEKray;
-  if (m.bench && steadySnapshot() !== start) return 'The bench was changed while the script ran, so what the script changed was not applied: run it again to apply it.';
+  if (refused) return 'The bench was changed while the script ran, so what the script changed was not applied: run it again to apply it.';
   if (m.bench) adoptBench(JSON.parse(m.bench), m.whole);
   if (m.tab && !m.whole) P.showTab(m.tab);
   for (const [op, name, tab] of m.ops || []) { if (op === 'select') P.select(name, tab || undefined); else if (op === 'pause') P.sweepPause(); }
@@ -309,7 +330,7 @@ function scriptTakeUp(m, start) {
   return m.bench ? 'The script’s changes were applied to the bench as one step: Undo puts it back.' : '';
 }
 
-/* run a script's text: { result, logs, error, traceback, ms, where, stopped?, pageOnly?, note? }. It runs in the script
+/* run a script's text: { result, logs, error, traceback, ms, where, stopped?, pageOnly?, note?, refused? }. It runs in the script
    worker, on a copy of the bench (Stop ends it: stopScript), with what it changed taken up when it ends; or on the page
    (o.page, or where there can be no worker), as typing it into the console would, the bench checkpointed first so Undo
    puts it back. o.onLog(line) is told each log() line as it comes. Python is fetched and started first, the first time
@@ -369,6 +390,8 @@ export function wireScripts() {
   const add = (name, code, lang) => { lang = lang === 'py' ? 'py' : 'js'; scripts.push({ name, code, lang }); cur = scripts.length - 1; keepLang(lang); saveScripts(scripts); showList(); };
   // a run's output: its log() lines as they come, what Python's loading is doing, and while it runs the time it has taken
   let logBox = null, status = null, timer = 0;
+  // (its last line kept in view as it is written, unless it has been scrolled back to read)
+  const atEnd = () => out.scrollHeight - out.scrollTop - out.clientHeight < 8, toEnd = () => { out.scrollTop = out.scrollHeight; };
   const show = (R) => {
     out.replaceChildren();
     for (const l of R.logs) out.append(h('div', { class: 'rt-script-log' }, l));
@@ -405,7 +428,7 @@ export function wireScripts() {
     else chipShow(null);
   };
   // while the window is closed with a script running: that it is, with Open and Stop, among the bench's bars (ui/sweeps.js)
-  let chip = null, unread = false;
+  let chip = null;
   const chipShow = s => {
     const on = s !== null && !dlg.open;
     if (on && !chip) {
@@ -427,18 +450,18 @@ export function wireScripts() {
     let seen = false;
     const into = () => { if (!seen) { seen = true; out.scrollIntoView({ block: 'nearest' }); } };     // on a phone the output is below the fold
     const say = text => { status.textContent = text; into(); };
-    const onLog = line => { logBox.append(h('div', { class: 'rt-script-log' }, line)); into(); if (out.scrollHeight - out.scrollTop - out.clientHeight < 60) out.scrollTop = out.scrollHeight; };
+    const onLog = line => { const end = atEnd(); logBox.append(h('div', { class: 'rt-script-log' }, line)); into(); if (end) toEnd(); };
     const onPage = o.page || !scriptWorkerOk();
     if (onPage) runBtn.disabled = true; else busy(true);
     try {
       const R = await runScript(ed.value, langOf(), say, { page: o.page, onLog });
-      show(R);
-      // (ended with the window closed: said on the bench, what it wrote kept for when the window is opened)
-      if (!dlg.open && !R.stopped) { unread = true; toast('The script “' + (current() ? current().name : 'script') + '” ' + (R.error ? 'failed: ' + R.error : 'is done') + '. Tools › Scripts… has what it wrote', !!R.error); }
+      const end = atEnd(); show(R); if (end) toEnd();
+      // (ended with the window closed: said on the bench, with whether what it changed was applied. What it wrote is in the window until the next run)
+      if (!dlg.open && !R.stopped) toast('The script “' + (current() ? current().name : 'script') + '” ' + (R.error ? 'failed: ' + R.error : R.refused ? 'is done, but its changes were not applied, as the bench was changed while it ran: run it again to apply them' : 'is done') + '. Tools › Scripts… has what it wrote', !!R.error || !!R.refused);
       // what it asked save() for, made into files now it has ended (a stopped run saves nothing)
       if (!R.stopped && R.saves && R.saves.length) {
         const names = await saveScriptFiles(R.saves, current() ? current().name : 'script');
-        if (names.length) out.append(h('div', { class: 'rt-script-note', id: 'scriptSaved' }, 'Saved ' + names.join(', ') + '.'));
+        if (names.length) { const end = atEnd(); out.append(h('div', { class: 'rt-script-note', id: 'scriptSaved' }, 'Saved ' + names.join(', ') + '.')); if (end) toEnd(); }
       }
     } finally { runBtn.disabled = false; busy(false); }
   };
@@ -489,9 +512,9 @@ export function wireScripts() {
     gate.hidden = !why;
     if (why) gate.replaceChildren(h('b', null, 'Scripts need JEKrayPro. '), /^Sign in/.test(why) ? 'Sign in, top right, to run one. ' : 'Subscribe from the account menu, or join a team with a plan, to run one. ',
       h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => designPro('run scripts') }, /^Sign in/.test(why) ? 'Sign in' : 'See JEKrayPro'));
-    if (!scriptRunning()) { runBtn.disabled = !!why; if (!unread) out.replaceChildren(); unread = false; }
+    if (!scriptRunning()) { runBtn.disabled = !!why; }
     if (!why) scriptWarm(langOf());
-    dlg.showModal();
+    dlg.showModal(); toEnd();
     ed.focus();
   });
 }

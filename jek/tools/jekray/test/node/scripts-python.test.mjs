@@ -1,6 +1,6 @@
 /* Python in Tools › Scripts: Pyodide (the vendored copy) run in Node against a demo bench, through the same J the
    page gives a script (ui/scripts.js makeJ over the page's calls, made here from the engine). The four Python
-   examples give what the four JavaScript ones give; NumPy loads from our own folder; an error comes back as a
+   examples give what the five JavaScript ones give; NumPy loads from our own folder; an error comes back as a
    traceback of the script's own lines; and fifty runs leave nothing behind. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,15 +47,18 @@ test('Python starts from the vendored files, with nothing fetched from anywhere 
   assert.ok(said.includes('Starting Python…'));
 });
 
-for (const name of ['Read a screen', 'Sweep a part to a table', 'Check a figure', 'Every part']) {
+for (const name of ['Read a screen', 'Move a part', 'Sweep a part to a table', 'Check a figure', 'Every part']) {
   test('the Python example “' + name + '” gives what the JavaScript one does', async () => {
-    const js = await run(example(name, 'js'), 'js'), py = await run(example(name, 'py'), 'py');
+    // (Move a part leaves its lens where it put it: each starts with the lens where it was)
+    const lens = J.elements().find(e => e.type === 'lens'), home = () => J.set(lens.name, 'x', lens.x);
+    const js = await run(example(name, 'js'), 'js'); home(); const py = await run(example(name, 'py'), 'py'); home();
     assert.equal(js.error, null, 'the JavaScript example runs');
     assert.equal(py.error, null, 'the Python example runs: ' + py.traceback);
     same(py.result, asShown(js.result), name);
     assert.equal(py.logs.length, js.logs.length, 'as many lines logged');
     if (name === 'Sweep a part to a table') { assert.equal(py.result.length, 21); assert.ok(py.result.every(r => isFinite(r.rms) && isFinite(r.powerPct))); }
     if (name === 'Read a screen') { assert.ok(py.result.powerPct > 0); assert.equal(py.logs[0], js.logs[0]); }
+    if (name === 'Move a part') { assert.ok(py.result.before !== py.result.after); assert.equal(py.logs[0], js.logs[0]); }
     if (name === 'Check a figure') assert.equal(py.logs[0], js.logs[0]);
   });
 }

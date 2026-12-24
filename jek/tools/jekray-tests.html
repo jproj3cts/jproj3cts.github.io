@@ -20883,6 +20883,49 @@ const TESTS = [
     },
   },
   {
+    name: 'In the Scripts window Run and Stop stay where they are as lines come, and the last line is in view',
+    why: 'the window grew with the output: Stop moved 70 px up under the hand, and the newest lines were below the window’s foot. 60 lines written: the button at one height before, during and after, the output inside the window, its end in view; scrolled back to read, it is left there (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), kept = W.localStorage.getItem('jek-raytracer-scripts'), $ = id => D.getElementById(id);
+      const until = async f => { for (let i = 0; i < 200 && !f(); i++) await wait(25); return !!f(); }, y = () => Math.round($('scriptRun').getBoundingClientRect().top);
+      try {
+        W.localStorage.setItem('jek-raytracer-scripts', JSON.stringify([{ name: 'Lines', code: '', lang: 'js' }]));
+        J.load({ format: 'jekray', version: 1, elements: [] });
+        $('btnScripts').click(); $('scriptCode').value = "for (let i = 1; i <= 60; i++) { log('line', i); await new Promise(r => setTimeout(r, i === 40 ? 700 : 5)); }"; $('scriptCode').dispatchEvent(new W.Event('input'));
+        const O = $('scriptOut'), end = () => O.scrollHeight - O.scrollTop - O.clientHeight < 2, inside = () => O.getBoundingClientRect().bottom <= $('scriptDialog').getBoundingClientRect().bottom, ys = [y()], out = [];
+        $('scriptRun').click(); await until(() => /line 40/.test(O.textContent)); await wait(50); ys.push(y()); out.push(end(), inside());
+        O.scrollTop = 0; O.dispatchEvent(new W.Event('scroll')); await until(() => /line 45/.test(O.textContent)); out.push(O.scrollTop === 0);
+        O.scrollTop = O.scrollHeight; await until(() => $('scriptDone')); await wait(50); ys.push(y()); out.push(end(), inside());
+        const ok = out.every(Boolean) && ys.every(v => v === ys[0]);
+        if (!ok) console.log('script window', JSON.stringify([ys, out]));
+        return ok ? 1 : 0;
+      } finally { J.scriptStop(); $('scriptDialog').close(); if (kept === null) W.localStorage.removeItem('jek-raytracer-scripts'); else W.localStorage.setItem('jek-raytracer-scripts', kept); }
+    },
+  },
+  {
+    name: 'The Scripts window keeps what the last run wrote, and a script whose changes were not applied says so on the bench',
+    why: 'a run read, the window closed and opened again: its output was gone. The bench changed while a script ran with the window closed: the message said only that the script was done (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), kept = W.localStorage.getItem('jek-raytracer-scripts'), $ = id => D.getElementById(id);
+      const until = async f => { for (let i = 0; i < 200 && !f(); i++) await wait(25); return !!f(); }, put = code => { $('scriptCode').value = code; $('scriptCode').dispatchEvent(new W.Event('input')); $('scriptRun').click(); }, said = () => $('toast').textContent;
+      try {
+        W.localStorage.setItem('jek-raytracer-scripts', JSON.stringify([{ name: 'Mover', code: '', lang: 'js' }]));
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0 }] });
+        $('btnScripts').click(); put("log('still here'); return 1;"); await until(() => $('scriptDone')); $('scriptDialog').close(); $('btnScripts').click();
+        const wrote = /still here/.test($('scriptOut').textContent);
+        const code = "J.set('Lens', 'x', 9); await new Promise(r => setTimeout(r, 400));";
+        put(code); await until(() => J.scriptBusy()); $('scriptDialog').close(); J.setParam('Lens', 'y', 3); await until(() => !J.scriptBusy()); await wait(50);
+        const refused = said(), x = J.getParam('Lens', 'x');
+        $('btnScripts').click(); put(code); await until(() => J.scriptBusy()); $('scriptDialog').close(); await until(() => !J.scriptBusy()); await wait(50);
+        const ok = wrote && /“Mover” is done, but its changes were not applied/.test(refused) && x === 0 && /“Mover” is done\. /.test(said()) && J.getParam('Lens', 'x') === 9;
+        if (!ok) console.log('script kept', JSON.stringify([wrote, refused, x, said(), J.getParam('Lens', 'x')]));
+        return ok ? 1 : 0;
+      } finally { J.scriptStop(); $('scriptDialog').close(); if (kept === null) W.localStorage.removeItem('jek-raytracer-scripts'); else W.localStorage.setItem('jek-raytracer-scripts', kept); }
+    },
+  },
+  {
     name: 'New in the Scripts window starts in the language of the script on show, and an empty script’s hint is short lines',
     why: 'New beside a JavaScript script gave Python where Python was the last chosen; the hint was one line of 167 characters, cut at the right',
     want: 1, tol: 0, unit: ' (1 = as described)',

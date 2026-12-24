@@ -213,7 +213,8 @@ function screenStatsRaw(el) {
   let v2 = 0;
   for (const t of hits) v2 += t.w * (t.y - m) * (t.y - m);
 
-  // optical path: use the largest group of one wavelength, first crossing per ray
+  // optical path, in the largest group of one wavelength: its mean over every arrival, by power (both arms of an
+  // interferometer, as gaussStats has it); its spread, the wavefront's, over each ray's first arrival
   const byNm = new Map();
   for (const t of hits) { if (!byNm.has(t.nm)) byNm.set(t.nm, []); byNm.get(t.nm).push(t); }
   let set = [], nm = 0;
@@ -222,12 +223,12 @@ function screenStatsRaw(el) {
   for (const t of set) if (!firstOf.has(t.id) || t.opl < firstOf.get(t.id).opl) firstOf.set(t.id, t);
   const front = [...firstOf.values()];
   let pw = 0, pmean = 0;
-  const paths = front.map(t => {
-    const L = t.opl + t.n * (m - t.y) * t.dly;    // to a reference point at the centroid
-    pw += t.w; pmean += L * t.w;
-    return { L, w: t.w };
-  });
+  const pathOf = t => t.opl + t.n * (m - t.y) * t.dly;    // to a reference point at the centroid
+  const paths = front.map(t => { const L = pathOf(t); pw += t.w; pmean += L * t.w; return { L, w: t.w }; });
   pmean /= pw;
+  let aw = 0, oplMean = 0;
+  for (const t of set) { aw += t.w; oplMean += pathOf(t) * t.w; }
+  oplMean /= aw;
   let plo = Infinity, phi = -Infinity, pv2 = 0;
   for (const q of paths) { if (q.L < plo) plo = q.L; if (q.L > phi) phi = q.L; pv2 += q.w * (q.L - pmean) * (q.L - pmean); }
 
@@ -278,7 +279,7 @@ function screenStatsRaw(el) {
     centroid: m,
     rms: Math.sqrt(v2 / W0),
     full: hi - lo,
-    nm, oplMean: pmean,
+    nm, oplMean,
     wfPV: front.length > 1 ? phi - plo : null,
     wfRMS: front.length > 1 ? Math.sqrt(pv2 / pw) : null,
     roundTrip: trips.length ? trips[trips.length >> 1] : null,

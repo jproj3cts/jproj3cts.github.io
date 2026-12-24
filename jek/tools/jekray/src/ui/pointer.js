@@ -138,27 +138,31 @@ function alignDrag(el, nx, ny, skip, e, dX, dY) {
 export function dragHint(e, lift) {              // (lift: up or down in 3D, half a millimetre at a time with no snap, and 0.1 mm with Shift)
   const n = document.getElementById('drawHint'), st = lift ? e.shiftKey ? 0.1 : snapStep() || 0.5 : snapStep();
   if (!e || !st || (V3D.active() ? st * V3D.pxPerMm() < 1 : st * V().scale < 3)) { drawToolsShown(); return; }
-  n.textContent = e.shiftKey && !lift ? 'Moving freely' : 'Moves in ' + st + ' mm steps' + (!e.shiftKey && project.snap === 1 && st > 0.01 ? ', finer as you zoom in' : '') + (e.pointerType === 'touch' || (lift && st <= 0.1) ? '' : lift ? ' \u00b7 hold Shift for 0.1 mm' : ' \u00b7 hold Shift to move freely');
+  n.textContent = e.shiftKey && !lift ? 'Moving freely' : 'Moves in ' + st + ' mm steps' + (!e.shiftKey && project.snap === 1 ? ', finer as you zoom in' : '') + (e.pointerType === 'touch' || (lift && st <= 0.1) ? '' : lift ? ' \u00b7 hold Shift for 0.1 mm' : ' \u00b7 hold Shift to move freely');
   n.hidden = false;
 }
 /* the step parts are moved and put down by, mm (0: none). A bench's 1 mm (the usual) gets finer as the view does: 0.1 mm
-   where a millimetre is 30 px or more on the screen, 0.01 mm where it is 300; any other step chosen in Bench settings stays */
+   where a millimetre is 30 px or more on the screen, 0.01 mm where it is 300, and on by tens (a particle's close-up is
+   10 um across); any other step chosen in Bench settings stays */
+const pxMm = () => V3D.active() ? V3D.pxPerMm() : V().scale;
 export function snapStep() {
   if (project.snap !== 1) return project.snap;
-  const px = V3D.active() ? V3D.pxPerMm() : V().scale;
-  return px >= 300 ? 0.01 : px >= 30 ? 0.1 : 1;
+  let k = 0; for (let px = pxMm(); px >= 30 && k < 9; px /= 10) k++;
+  return +(10 ** -k).toFixed(9);
 }
-const tidyMm = v => +v.toFixed(9);
+export const tidyMm = v => +v.toFixed(9);
+// a place with no step: to 0.1 um, or a tenth of a pixel where that is less
+const freeMm = v => +v.toFixed(clamp(Math.ceil(Math.log10(pxMm())) + 1, 4, 9));
 export function snapVal(v, e) {
   const st = snapStep();
-  if (!st || (e && e.shiftKey)) return +v.toFixed(4);
+  if (!st || (e && e.shiftKey)) return freeMm(v);
   return tidyMm(Math.round(v / st) * st);
 }
 /* where a part dragged by d from v0 stands: the distance is in steps, not the place, so one off the grid never goes
    against the drag */
 export function snapMove(v0, d, e) {
   const st = snapStep();
-  return !st || (e && e.shiftKey) ? +(v0 + d).toFixed(4) : tidyMm(v0 + Math.round(d / st) * st);
+  return !st || (e && e.shiftKey) ? freeMm(v0 + d) : tidyMm(v0 + Math.round(d / st) * st);
 }
 
 function endPointer(e) {
@@ -573,7 +577,7 @@ export function wirePointer() {
       e.preventDefault();
       if (el.locked) return toast(el.name + ' is locked in place');
       checkpoint(); sweepsGiveWay([el], along);
-      el.x = +(el.x + dx).toFixed(4); el.y = +(el.y + dy).toFixed(4);
+      el.x = tidyMm(el.x + dx); el.y = tidyMm(el.y + dy);
       return changed();
     }
     if (LOCKED) return;

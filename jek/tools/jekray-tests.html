@@ -6984,9 +6984,31 @@ const TESTS = [
         P('pointerdown', 0, 1); P('pointermove', 20, 1); const said = n.hidden ? '' : n.textContent; P('pointerup', 20, 0);
         return said + (n.hidden ? '' : '!');
       };
-      const got = [await drag(1, 20), await drag(1, 40), await drag(1, 400), await drag(5, 40), await drag(1, 40, true), await drag(1, 2), await drag(0, 40)].join('|'), free = ' \u00b7 hold Shift to move freely', want = ['Moves in 1 mm steps, finer as you zoom in' + free, 'Moves in 0.1 mm steps, finer as you zoom in' + free, 'Moves in 0.01 mm steps' + free, 'Moves in 5 mm steps' + free, 'Moving freely', '', ''].join('|');
+      const got = [await drag(1, 20), await drag(1, 40), await drag(1, 400), await drag(5, 40), await drag(1, 40, true), await drag(1, 2), await drag(0, 40)].join('|'), free = ' \u00b7 hold Shift to move freely', want = ['Moves in 1 mm steps, finer as you zoom in' + free, 'Moves in 0.1 mm steps, finer as you zoom in' + free, 'Moves in 0.01 mm steps, finer as you zoom in' + free, 'Moves in 5 mm steps' + free, 'Moving freely', '', ''].join('|');
       if (got !== want) console.log('hint', got);
       return got === want ? 1 : 0;
+    },
+  },
+  {
+    name: 'A particle seen in a view 10 um across is dragged and nudged by steps as fine as the view, not 0.01 mm',
+    why: 'its step stopped at 0.01 mm, the whole width of the view, so it could not be moved there: 100 px at 100 px a um moves it 1 um, an arrow key 0.1 um, and with Shift the drag goes to the pixel (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), cv = D.getElementById('bench'), raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
+      J.load({ format: 'jekray', version: 1, snap: 1, elements: [{ type: 'particle', name: 'P', x: 0, y: 0, angle: 0 }] });
+      const at = () => +(J.byName('P').x * 1e3).toFixed(4);
+      const drag = async (px, shiftKey) => {
+        J.select(null); J.setView({ cx: 0, cy: 0, scale: 1e5 }); await raf(); await raf();
+        const r = cv.getBoundingClientRect(), x0 = at() * 100, P = (t, dx, b, s) => cv.dispatchEvent(new W.PointerEvent(t, { clientX: r.left + r.width / 2 + x0 + dx, clientY: r.top + r.height / 2, pointerId: 11, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse', shiftKey: !!s }));
+        P('pointerdown', 0, 1); P('pointermove', px / 2, 1, shiftKey); P('pointermove', px, 1, shiftKey); P('pointerup', px, 0, shiftKey);
+        return at();
+      };
+      const got = [await drag(100)];
+      cv.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); got.push(at());
+      got.push(await drag(37, true));
+      const ok = Math.abs(got[0] - 1) < 1e-6 && Math.abs(got[1] - 1.1) < 1e-6 && Math.abs(got[2] - 1.47) < 0.011;
+      if (!ok) console.log('close-up drag, um', JSON.stringify(got));
+      return ok ? 1 : 0;
     },
   },
   {
@@ -21084,6 +21106,38 @@ const TESTS = [
       if (!ok) console.log('cavity tab', JSON.stringify({ wrong, r0, r1, r2, gone, back }));
       return ok ? 1 : 0;
     }),
+  },
+  {
+    name: 'A box being typed in keeps the keyboard when the value makes a cavity, and the Cavity tab comes beside it',
+    why: 'the page as a reader has it, two mirrors facing each other, one 30 mm aside: 0 typed into its Y box completes the cavity (SP-226: every panel was drawn again, the box with it, and what was typed next was lost). The box is the one it was and has the keyboard, the Cavity tab is there and the mirror’s own panel names the cavity: 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const M = (id, x, y, angle) => ({ type: 'mirror', id, name: id, x, y, angle, length: 25, reflect: 99, R: null });
+      J.load({ format: 'jekray', version: 1, light: LM.gauss, elements: [src({ id: 'S', name: 'S', x: -60, y: 0, w0: 0.5, width: 1 }), M('A', 0, 0, 0), M('B', 80, -30, 180)] }); await J.settled(20000);
+      J.select('B'); await wait(300);
+      const tab = () => [...D.querySelectorAll('.rt-tabs .rt-tab')].find(b => b.textContent.startsWith('Cavit')), before = !tab();
+      const box = [...D.querySelectorAll('.rt-panel input')].find(i => i.labels && i.labels[0] && i.labels[0].textContent === 'Y (mm)');
+      box.focus(); box.value = '0'; box.dispatchEvent(new (D.defaultView.Event)('input', { bubbles: true }));
+      await until(tab, 100); await wait(400);
+      const r = { before, tab: !!tab(), kept: box.isConnected, active: D.activeElement === box, named: [...D.querySelectorAll('.rt-cavlink')].length, y: J.byName('B').y };
+      const ok = r.before && r.tab && r.kept && r.active && r.named === 1 && r.y === 0;
+      if (!ok) console.log('typed cavity', JSON.stringify(r));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
+    name: 'A mirror on a piezo keeps its piezo’s settings with its steering unticked, on a bench without electronics',
+    why: 'a mirror steered and on a piezo at 20 nm/V: “Steered by signals” unticked on its panel hid the piezo’s tick and settings, still in use (SP-227). They stay, and the mirror still has its piezo input; the piezo unticked too, the section goes: 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180, length: 25, steer: true, steerK: 1, piezo: true, piezoK: 20 }] }); J.select('M'); await wait(50);
+      const tick = t => [...D.querySelectorAll('.rt-panel .rt-check')].find(l => l.textContent.startsWith(t)), piezo = () => [...D.querySelectorAll('.rt-panel input')].some(i => i.labels && i.labels[0] && i.labels[0].textContent === 'Piezo (nm/V)');
+      const a = piezo(); tick('Steered').querySelector('input').click(); await wait(50);
+      const b = piezo() && !!tick('On a piezo') && !J.byName('M').steer && J.byName('M').piezo;
+      if (b) tick('On a piezo').querySelector('input').click(); await wait(50);
+      return a && b && !tick('On a piezo') && !J.byName('M').piezo ? 1 : 0;
+    },
   },
   {
     name: 'A sweep’s Position slider stands at the setting’s place in the range just typed',

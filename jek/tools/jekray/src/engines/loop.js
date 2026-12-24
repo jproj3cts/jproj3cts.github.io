@@ -215,6 +215,8 @@ const psdFn = psd => f => { if (!psd) return 0; const x = (Math.log10(Math.max(f
    volts x, traced on demand on a grid fine enough for the narrowest thing the light goes through (a cavity's line, an
    atom's natural width, a fringe), and read between its points as a straight line */
 const LOOP_EVALS = 400;
+// how near what a photodiode is read as where a loop settles is to the light traced there, of its output
+const LOOP_NEAR = 4e-6;
 function featureWidth(a) {
   const el = a.el, port = a.port, W0 = [];
   const cavs = findCavities().filter(c => c.seen.linewidth > 0);
@@ -234,7 +236,7 @@ function featureWidth(a) {
 }
 function makeMap(Sys, others) {
   const A = Sys.acts, cache = new Map();
-  let evals = 0, over = false;
+  let evals = 0, over = false, cell = null, settled = null;
   // (a photodiode the bench's light model does not read, or whose output is not worked out, refuses the loop: it is
   // never closed on a reading of nothing)
   const exact = xv => ELEC_IN.withOptics(() => {
@@ -259,6 +261,32 @@ function makeMap(Sys, others) {
   // a cell of the grid is split in two along each drive (to a 256th of the grid at most) where the light at its middle
   // is not the mean of its corners: the light's own kinks and curves (a laser going dark, a line's peak) are met
   const DEEP = 8, split = new Map(), tones = (d, f) => { const T = d.T.find(t => Math.abs(t.f - f) <= 1e-9 * f); return T || { re: 0, im: 0 }; };
+  // the cell volts x lie in, split as far as the light there is bent: each photodiode's corners, tone by tone
+  const cellAt = xv => {
+    const n = A.length;
+    for (let l = 0; ; l++) {
+      const h = M.h.map(v => v / 2 ** l), i0 = h.map((v, a) => Math.floor((xv[a] - M.x0[a]) / v)), C = [];
+      for (let c = 0; c < (1 << n); c++) { const v = M.at(i0.map((i, a) => i + ((c >> a) & 1)), l); if (!v) return null; C.push(v); }
+      if (l < DEEP) {
+        const ck = l + ':' + i0.join(',');
+        let sp = split.get(ck);
+        if (sp === undefined) { sp = M.bent(l, i0, C); if (!over) split.set(ck, sp); }
+        if (sp) continue;
+      }
+      const dets = Sys.dets.map((D, j) => {
+        const T = [];
+        C.forEach((v, c) => { for (const q of v[j].T) {
+          let t = T.find(p => Math.abs(p.f - q.f) <= 1e-9 * p.f);
+          if (!t) T.push(t = { f: q.f, re: C.map(() => 0), im: C.map(() => 0) });
+          t.re[c] += q.re; t.im[c] += q.im;
+        } });
+        return { dc: C.map(v => v[j].dc), T };
+      });
+      const Q = { h, i0, dets, w: new Array(C.length) };
+      if (!over) cell = Q;
+      return Q;
+    }
+  };
   const M = {
     x0: null, h: null, refused: '', get evals() { return evals; }, get over() { return over; },
     exact(xv) { evals++; return refuse(exact(xv)); },
@@ -283,27 +311,38 @@ function makeMap(Sys, others) {
       });
       return dev > 1e-2 * scale;
     },
-    // the photodiodes at volts x, between the grid's points
+    // the photodiodes at volts x, between the grid's points (the cell last read in is kept: a settling drive stays in it)
     read(xv) {
-      const n = A.length;
-      for (let l = 0; ; l++) {
-        const i0 = [], fr = [];
-        for (let a = 0; a < n; a++) { const u = (xv[a] - M.x0[a]) / (M.h[a] / 2 ** l), i = Math.floor(u); i0.push(i); fr.push(u - i); }
-        const C = [];
-        for (let c = 0; c < (1 << n); c++) { const v = M.at(i0.map((i, a) => i + ((c >> a) & 1)), l); if (!v) return null; C.push(v); }
-        if (l < DEEP) {
-          const ck = l + ':' + i0.join(',');
-          let sp = split.get(ck);
-          if (sp === undefined) { sp = M.bent(l, i0, C); if (!over) split.set(ck, sp); }
-          if (sp) continue;
-        }
-        const out = Sys.dets.map(() => ({ dc: 0, T: [] }));
-        C.forEach((v, c) => {
-          let w = 1; for (let a = 0; a < n; a++) w *= (c >> a) & 1 ? fr[a] : 1 - fr[a];
-          if (w !== 0) v.forEach((d, j) => { out[j].dc += w * d.dc; for (const t of d.T) addT(out[j].T, t.f, w * t.re, w * t.im); });
-        });
-        return out;
+      const n = A.length, fr = new Array(n);
+      let C = cell;
+      for (let a = 0; C && a < n; a++) { fr[a] = (xv[a] - M.x0[a]) / C.h[a] - C.i0[a]; if (!(fr[a] >= 0 && fr[a] < 1)) C = null; }
+      if (!C) { C = cellAt(xv); if (!C) return null; for (let a = 0; a < n; a++) fr[a] = (xv[a] - M.x0[a]) / C.h[a] - C.i0[a]; }
+      const w = C.w;
+      for (let c = 0; c < w.length; c++) { w[c] = 1; for (let a = 0; a < n; a++) w[c] *= (c >> a) & 1 ? fr[a] : 1 - fr[a]; }
+      const sum = v => { let q = 0; for (let c = 0; c < w.length; c++) q += w[c] * v[c]; return q; };
+      const out = C.dets.map(d => ({ dc: sum(d.dc), T: d.T.map(t => ({ f: t.f, re: sum(t.re), im: sum(t.im) })) }));
+      // (about where the loop settled: what the straight line is off the light traced there, whole at that place and gone
+      // smoothly half a cell away)
+      if (settled) {
+        let k = 1; for (let a = 0; a < n; a++) k *= Math.max(0, 1 - ((xv[a] - settled.x[a]) / settled.h[a]) ** 2) ** 2;
+        if (k > 0) settled.off.forEach((d, j) => { out[j].dc += k * d.dc; for (const t of d.T) addT(out[j].T, t.f, k * t.re, k * t.im); });
       }
+      return out;
+    },
+    // The drives settled at x, where the light traced is ex: read as that there from now on. False: it was, to LOOP_NEAR
+    settle(x, ex) {
+      const R = M.read(x);
+      if (!R || !ex || over) return false;
+      let far = false;
+      const off = R.map((d, j) => {
+        const T = d.T.map(t => ({ f: t.f, re: -t.re, im: -t.im }));
+        for (const t of ex[j].T) addT(T, t.f, t.re, t.im);
+        const q = { dc: ex[j].dc - d.dc, T }, scale = Math.max(Math.abs(ex[j].dc), ...ex[j].T.map(t => Math.hypot(t.re, t.im)));
+        far = far || Math.max(Math.abs(q.dc), ...T.map(t => Math.hypot(t.re, t.im))) > LOOP_NEAR * scale;
+        return q;
+      });
+      if (far) settled = { x: x.slice(), h: cell.h.map(h => h / 2), off };
+      return far;
     },
   };
   return M;
@@ -532,12 +571,21 @@ function loopRun0() {
   const dt = isFinite(dtSet) ? Math.max(dtMin, dtSet) : Math.max(dtMin, Math.min(dtMax, ...fine));
   const N = Math.max(10, Math.ceil(tsim / dt)), fFast = 1 / (10 * dt);
   // the run
-  const run = timeRun(Sys, R0, Map0, { x0, dt, N, fFast, tOn, cavPole, seed: seedOf(key) });
+  const how = { x0, dt, N, fFast, tOn, cavPole, seed: seedOf(key), noise: new Map() };
+  let run = timeRun(Sys, R0, Map0, how), end = null;
+  const ran = () => !Map0.refused && !run.refused;
+  if (ran()) end = Map0.exact(run.xEnd);
+  // (the straight lines between traces are a little off the light, and the loop settles that far off its set point: run
+  // again with the light as traced where it settled, so its error is nothing on the bench too)
+  if (ran() && !run.osc.some(Boolean) && !run.moving.some(Boolean) && Map0.settle(run.xEnd, end)) {
+    run = timeRun(Sys, R0, Map0, how);
+    if (ran()) end = Map0.exact(run.xEnd);
+  }
   if (Map0.refused || run.refused) return fail((Map0.refused || run.refused) + ': the loop is not solved', Map0.evals);
   if (Map0.over) notes.push('The drive went further than ' + LOOP_EVALS + ' traces of the bench reach: the loop is solved to ' + fmtT(run.tEnd) + ', where the traces ran out');
   // where it ends: the drives' and the outputs' mean over its last tenth
   const xEnd = run.xEnd, uEnd = run.uEnd;
-  const lin = linear(Sys, R0, Map0, xEnd, uEnd, cavPole, false, run.limits), end = Map0.exact(xEnd);
+  const lin = linear(Sys, R0, Map0, xEnd, uEnd, cavPole, false, run.limits, end);
   const out = { key, t: run.t, f: Array.from(ELEC_IN.FG), dt, N: run.n, evals: Map0.evals, ms: 0, servos: {}, acts: [], notes,
     // (what each photodiode in the loop reads there, for the readouts: engines/elec.js loopReading)
     dets: Object.fromEntries(Sys.dets.map((D, j) => [D.el.id, end && !D.ch ? { V: end[j].dc, mw: end[j].mw } : null]).filter(q => q[1])) };
@@ -599,10 +647,10 @@ function staticPorts(Sys, R0, u, dets) {
 /* ---------- the linear analysis ----------
    About drives x and outputs u: each servo's output and each source of noise stirred by a tone at f, carried round the
    loop (opened at the servos' outputs) to every servo's input and every drive, and the loops closed: (I + L)^-1 */
-function linear(Sys, R0, M, x, u, cavPole, quick, limits) {
+function linear(Sys, R0, M, x, u, cavPole, quick, limits, end) {
   const A = Sys.acts, I = ELEC_IN, nA = A.length;
   // (at the start, where the grid's points are, from the grid: its first points are the run's own)
-  const E0 = quick ? M.at(A.map(() => 0)) : M.exact(x);
+  const E0 = quick ? M.at(A.map(() => 0)) : end;
   if (!E0) return null;
   const sig = d => { const S = I.zero(); S.dc = d.dc; S.tones = d.T.map(t => ({ f: t.f, re: t.re, im: t.im })); if (d.psd) S.psd = d.psd; return S; };
   const P0 = staticPorts(Sys, R0, u, E0.map(sig));
@@ -798,7 +846,7 @@ function timeRun(Sys, R0, M, o) {
   const refuse = m => { if (!refused) refused = m; };
   const noise = new Map();                        // a port's (or input's) series of noise
   let seedN = o.seed;
-  const series = psd => noiseSeries(psdFn(psd), N, dt, seedN++);
+  const series = psd => { const k = seedN++; if (!o.noise.has(k)) o.noise.set(k, noiseSeries(psdFn(psd), N, dt, k)); return o.noise.get(k); };
   // the photodiodes: a cavity's storage on each drive, their amplifier's own bandwidth, their own noise
   const dets = Sys.dets.map(D => {
     const fcs = cavPole(D), lag = A.map(() => chain(fcs.map(fc => poleFac(1, fc)), dt)), amp = chain(D.el.bandwidth > 0 ? [poleFac(1, D.el.bandwidth)] : [], dt);
@@ -806,7 +854,7 @@ function timeRun(Sys, R0, M, o) {
   });
   const E0 = M.read(o.x0);
   if (!E0) return { t: [0], n: 0, tEnd: 0, xEnd: o.x0, uEnd: Sv.map(offOf), eEnd: Sv.map(() => 0), eRmsEnd: Sv.map(() => 0), e: Sv.map(() => []), u: Sv.map(() => []), x: A.map(() => []), osc: Sv.map(() => null), moving: Sv.map(() => null), limits: Sv.map(() => false) };
-  const X0 = M.exact(o.x0) || E0;
+  const X0 = M.at(A.map(() => 0)) || E0;         // (the light traced at the start itself, with its noise)
   dets.forEach((d, j) => { const ex = X0[j]; d.nz = ex.psd ? series(ex.psd) : null; d.lag.forEach((c, k) => c.hold(o.x0[k])); d.amp.hold(E0[j].dc); });
   // the drives' own response
   const act = A.map((a, k) => { const c = chain(actFactors(a.el, a.port), dt); c.hold(o.x0[k]); return c; });
@@ -840,7 +888,7 @@ function timeRun(Sys, R0, M, o) {
   const thirds = Sv.map(() => [0, 0, 0]);          // (each output summed over the run's last three tenths: is it still on its way?)
   const half = Math.floor(N / 2), uHalf = Sv.map(() => []);
   let x = o.x0.slice(), n = 0, tEnd = 0;
-  const xd = A.map(() => 0);
+  const xd = A.map(() => 0), xKey = A.map(a => srcKey(Sys, a.el, a.idx));
   for (n = 0; n < N; n++) {
     const t = n * dt;
     // the light, from where the drives stand (each photodiode seeing them through its cavity's storage)
@@ -882,7 +930,7 @@ function timeRun(Sys, R0, M, o) {
     }
     // the drives move
     for (let k = 0; k < nA; k++) {
-      const a = A[k], s = srcKey(Sys, a.el, a.idx), d = s && val.has(s) ? val.get(s).s : (s ? (R0.out.get(s) || { dc: 0 }).dc : 0);
+      const s = xKey[k], d = s && val.has(s) ? val.get(s).s : (s ? (R0.out.get(s) || { dc: 0 }).dc : 0);
       xd[k] = d;
       x[k] = act[k].F.length ? act[k].step(d) : d;
       if (n % every === 0) keepX[k].push(x[k]);

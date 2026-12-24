@@ -867,7 +867,17 @@ export function holdScroll(box, want) {
   };
   requestAnimationFrame(step);
 }
+/* the panels drawn again for something that came of the bench (a cavity made or undone), not of a press in them: all but
+   one being typed in, which would lose the keyboard and what is typed next (what it shows of the light follows by its own
+   syncs) */
+let typedBox = null;
+export function renderPanelsRound() {
+  const a = document.activeElement;
+  typedBox = a && (a.tagName === 'INPUT' && a.type !== 'checkbox' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA') ? [mainPanel, benchBox, ...pinBoxes.values()].find(b => b.contains(a)) || null : null;
+  try { renderPanel(); } finally { typedBox = null; }
+}
 function renderInto(box, el) {
+  if (box === typedBox) return;
   panelSteps(box);
   const saved = panel;
   panel = box;
@@ -1172,11 +1182,16 @@ function renderPanelBody(el) {
   if (el.type !== 'elec' && el.type !== 'draw') ELEC_UI.opticPanel(el);                                 // ELEC hook
   // its own line and fill colour on the bench and in exported pictures, folded until wanted (a drawing has its own)
   if (el.type !== 'draw') panel.append(h('h3', { 'data-shut': '' }, 'Colours'), coloursRows([el]));
-  for (const c of cavitiesOf(el)) {
-    panel.append(h('div', { class: 'rt-cavlink' },
-      h('span', null, 'Part of ' + c.name + ': ' + c.kind + ', FSR ' + fmtHz(c.fsr) + (c.finesse ? ', finesse ' + (+c.finesse.toPrecision(3)) : '')),
-      h('button', { class: 'rt-btn', type: 'button', onclick: () => { selectOne(null); setBenchTab('cavity'); renderPanel(); requestRender(); } }, 'Show')));
-  }
+  // the cavities it is in, as they come, go and change (the panel is not drawn again for them while it is typed in)
+  const inCavs = h('div', { style: 'display:contents' }); let cavsWere = '';
+  panel.append(inCavs);
+  bindSync(inCavs, () => {
+    const L = cavitiesOf(el).map(c => 'Part of ' + c.name + ': ' + c.kind + ', FSR ' + fmtHz(c.fsr) + (c.finesse ? ', finesse ' + (+c.finesse.toPrecision(3)) : ''));
+    if (L.join('\n') === cavsWere) return;
+    cavsWere = L.join('\n');
+    inCavs.replaceChildren(...L.map(t => h('div', { class: 'rt-cavlink' }, h('span', null, t),
+      h('button', { class: 'rt-btn', type: 'button', onclick: () => { selectOne(null); setBenchTab('cavity'); renderPanel(); requestRender(); } }, 'Show'))));
+  });
 
   { const H = held || (el.group && panel === mainPanel ? holderOf(el) : null); if (H ? H.optic === el : panel === mainPanel && !el.group) holderSection(el, H && H.optic === el ? H : null); }
   if (asTable) tabulate(panel, el);

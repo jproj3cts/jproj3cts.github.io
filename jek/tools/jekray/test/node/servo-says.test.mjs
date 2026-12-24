@@ -115,7 +115,7 @@ test('a scan with the servo\u2019s loop closed holds the setpoint, one with its 
   assert.match(O.metricRead([[pd, 'lvolt']]), /^read with the servo\u2019s loop solved at each setting/);
   assert.match(O.metricRead([[pd, 'dvolt']]), /^read with the servo\u2019s drives at rest: its loop is not closed/);
   // the panel's line is the loop's, and says so; with the lock off there is no loop closed and nothing is said of one
-  assert.match(O.partHeadline(pd), /1\.25\d+ V out, the servo\u2019s loop closed$/);
+  assert.match(O.partHeadline(pd), /1\.26 V out, the servo\u2019s loop closed$/);
   S.lock = 'off'; TRACE.setLastTraceKey(null); TRACE.traceScene();
   assert.match(O.partHeadline(pd), / V out$/);
   assert.equal(O.metricRead([[pd, 'dvolt']]), '');

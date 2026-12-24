@@ -55,7 +55,7 @@ import { ELEC_UI } from './elec.js';
 import { steerIsPlaying, wireSteer } from './steer.js';
 import { ELEC } from '../engines/elec.js';
 import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons, partHeadline } from './optimise.js';
-import { pinBoxes, pins, renderPanel, setPins, syncPanel, togglePin, wireNumbers, viewState, vs, wirePanelSweeps } from './panel.js';
+import { pinBoxes, pins, renderPanel, renderPanelsRound, setPins, syncPanel, togglePin, wireNumbers, viewState, vs, wirePanelSweeps } from './panel.js';
 import { portPower } from './panels.js';
 import { materialOptions, partAssumptions } from './plots.js';
 import { cavityLater } from './panel-cavity.js';
@@ -171,7 +171,7 @@ function kioskSet(on, opts) {
 // every module's page wiring, in the page's order (the modules declare; this is where the page is put together)
 /* the engines reach the page through these, and nowhere else */
 installHooks({
-  requestRender, renderPanel, syncPanel, showActivityNow, cavityLater, toast,
+  requestRender, renderPanel, renderPanelsRound, syncPanel, showActivityNow, cavityLater, toast,
   benchStyleShown: () => requestAnimationFrame(() => benchStyleShown()),
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
   playing: () => playing.size > 0, sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,

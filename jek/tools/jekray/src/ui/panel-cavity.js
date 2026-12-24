@@ -11,7 +11,7 @@ import { hooks } from '../core/hooks.js';
 import { getCss, inkA, requestRender, selection, setSelection } from './render.js';
 import { V3D } from './view3d.js';
 import { updateReadouts } from './readouts.js';
-import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, renderPanel, selectField, setFid, syncPanel } from './panel.js';
+import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, renderPanel, renderPanelsRound, selectField, setFid, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { axisFont, drawAxes, magma, plotArea, plotCsv, plotFrame, plotZoom, updateSyncButtons, zoomControls, zoomRange } from './plots.js';
 import { popRadii, popStats, qdht } from '../engines/field.js';
@@ -287,13 +287,13 @@ export function renderOverview() {
   if (cavs.length) cavLost = '';
   else benchTab = 'bench';
   // a cavity made or undone by a change to the bench, with the panel out: the tab and the cards follow it (not while
-  // something in the panel is being typed in or dragged)
+  // something in the panel is being typed in or dragged, nor is another panel drawn again while it is: renderPanelsRound)
   const ids = cavIds(cavs), at = panel; let asked = false;
   bindSync(title, () => {
     if (asked || cavIds(project.elements.length ? findCavities() : []) === ids) return;
     const a = document.activeElement; if (a && a.tagName === 'INPUT' && a.type !== 'checkbox' && at.contains(a)) return;
     asked = true; if (benchTab === 'cavity' && cavs.length) cavLost = cavs[0].id;
-    queueMicrotask(() => { if (title.isConnected) renderPanel(); });
+    queueMicrotask(() => { if (title.isConnected) renderPanelsRound(); });
   });
   if (cavs.length) {
     const tabs = h('div', { class: 'rt-tabs' });

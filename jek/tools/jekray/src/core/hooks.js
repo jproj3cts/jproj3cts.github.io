@@ -19,7 +19,7 @@ export const hooks = Object.assign(appHooks, {
   boxFrames: () => [], boxTurnDraw() {}, boxTurnAt: () => null, boxTurned() {}, boxFloor: () => 0, boxWalls() {},
   boxSave() {}, boxUpdate() {}, boxNewer: () => null, boxInsert() {}, boxOpened() {},
   // the page redraws, or rebuilds a panel, after something the engines worked out
-  requestRender() {}, renderPanel() {}, syncPanel() {}, showActivityNow() {}, cavityLater() {},
+  requestRender() {}, renderPanel() {}, renderPanelsRound() {}, syncPanel() {}, showActivityNow() {}, cavityLater() {},
   benchStyleShown() {}, view3dReset() {},
   // an exercise on the bench (ui/challenge.js): drawn, read after each render, a part's panel limited, a change counted
   exerciseDraw() {}, exerciseTick() {}, exercisePanel() {}, exerciseStep() {},

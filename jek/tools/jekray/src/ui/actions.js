@@ -14,7 +14,7 @@ import {
   selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalf
 } from './render.js';
 import { arrowAt, editText, flipEls, groupEls, groupOf, holdName, labelAt, noteAt, partsLocked, penEnded, restack, ungroupEls } from './drawings.js';
-import { RIGHT, drag, hitTest, setDrag, snapStep, snapVal } from './pointer.js';
+import { RIGHT, drag, hitTest, setDrag, snapStep, snapVal, tidyMm } from './pointer.js';
 import { portWorld, portsOf } from '../engines/fibre.js';
 import { V3D } from './view3d.js';
 import { stopSweepsFor, updateSweepButtons } from './optimise.js';
@@ -226,7 +226,7 @@ export function duplicate(el) {
 export function moveEls(list, dx, dy) {
   list = mateSpread(list);                                // (what is mated to them goes with them)
   const ids = new Set(list.filter(e => !e.locked).map(e => e.id));
-  for (const e of list) if (!e.locked) { e.x = +(e.x + dx).toFixed(4); e.y = +(e.y + dy).toFixed(4); }
+  for (const e of list) if (!e.locked) { e.x = tidyMm(e.x + dx); e.y = tidyMm(e.y + dy); }
   for (const F of project.fibres || []) if (ids.has(F.a[0]) && ids.has(F.b[0])) for (const n of F.path || []) { n.x += dx; n.y += dy; }
 }
 /* turned by deg about their middle: each element's own angle too, and the shapes of the
@@ -327,7 +327,7 @@ export function pasteClip(clip, at) {
     e.id = uid();
     if (e.group) { if (!groups.has(e.group)) groups.set(e.group, 'g' + uid().slice(1)); e.group = groups.get(e.group); }   // a group of its own
     if (project.elements.some(x => x.name === e.name) || made.some(x => x.name === e.name)) e.name = nextName(String(c.name).replace(/\s+\d+$/, ''));
-    e.x = +(e.x + dx).toFixed(4); e.y = +(e.y + dy).toFixed(4);
+    e.x = tidyMm(e.x + dx); e.y = tidyMm(e.y + dy);
     map.set(c.id, e.id); made.push(e);
     project.elements.push(e);             // at once, so the next one's name sees it
   }

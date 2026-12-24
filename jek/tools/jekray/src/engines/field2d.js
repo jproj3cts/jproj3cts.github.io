@@ -814,13 +814,16 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   // that slope and four times the rate, whichever asks for more.
   const mf2 = ev.mfit && traced ? ev.mfit : null;
   const maskG = (g, su, ku, c) => mf2 ? Math.max(g, 2 * Math.PI * su / c, (2 * Math.PI * su + 4 * ku) / (2 * c)) : g;
-  const gx = replay ? 0 : (maskG(slope(wix, true), mf2 && mf2.su, mf2 && mf2.ku, ev.cth) + (sl ? sl.gx : field2Slope(F, 'x'))) / aAx, gy = replay ? 0 : (maskG(slope(wiy, false), mf2 && mf2.sv, mf2 && mf2.kv, 1) + (sl ? sl.gy : field2Slope(F, 'y'))) / aAy;
+  const ownX = replay ? 0 : maskG(slope(wix, true), mf2 && mf2.su, mf2 && mf2.ku, ev.cth) / aAx, ownY = replay ? 0 : maskG(slope(wiy, false), mf2 && mf2.sv, mf2 && mf2.kv, 1) / aAy;
+  const gx = replay ? 0 : ownX + (sl ? sl.gx : field2Slope(F, 'x')) / aAx, gy = replay ? 0 : ownY + (sl ? sl.gy : field2Slope(F, 'y')) / aAy;
   let steep = 0;
-  const span = (w, g, hold) => {
+  // (said of the surface whose own slope is too steep for the grid, not of what the light brings: a clipped edge's
+  // fringes, met down to a hundred-millionth of the brightest light, are as steep as any grid, and hold none to speak of)
+  const span = (w, g, own, hold) => {
     let L = G * w;
     if (g > 0) L = Math.min(L, N * Math.PI / (2 * g));
     if (hold > L) L = hold;
-    if (L < 5 * w) { steep = 1; L = 5 * w; }
+    if (L < 5 * w) { if (own > 0 && N * Math.PI / (2 * own) < 5 * w) steep = 1; L = 5 * w; }
     return L;
   };
   // A surface the light only passes (a gain sheet, a filter, the cut where a beam goes on past a part's rim), and a flat face,
@@ -829,8 +832,8 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   // the light off its sides
   const SinH = !replay && (ev.mode === 'P' || ev.surf && ev.surf.onFace) ? statsIn() : null;
   const holdOf = (c, w, A, d) => SinH && SinH.power > 0 ? Math.min(N * d, 2.4 * (Math.abs(c) + 1.5 * w) * A) : 0;
-  const ax = { d: span(wxo, gx, holdOf(SinH && SinH.cx, SinH && SinH.wx, aAx, F.ax.d)) / N, z: qxo[0], zR: qxo[1] };
-  const ay = { d: span(wyo2, gy, holdOf(SinH && SinH.cy, SinH && SinH.wy, aAy, F.ay.d)) / N, z: qyo[0], zR: qyo[1] };
+  const ax = { d: span(wxo, gx, ownX, holdOf(SinH && SinH.cx, SinH && SinH.wx, aAx, F.ax.d)) / N, z: qxo[0], zR: qxo[1] };
+  const ay = { d: span(wyo2, gy, ownY, holdOf(SinH && SinH.cy, SinH && SinH.wy, aAy, F.ay.d)) / N, z: qyo[0], zR: qyo[1] };
   // An edge that cuts the beam sends out fringes: the first is sqrt(lam t) wide at the next
   // surface, t on, and the later ones finer. The guard band that keeps a clean beam well
   // sampled near and far leaves too few samples inside the beam for them, so here the

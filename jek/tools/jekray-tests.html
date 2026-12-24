@@ -10924,9 +10924,10 @@ const TESTS = [
       const C = J.phosphor('Phosphor');
       if (!A || !B || !C) { console.log('phosphor', JSON.stringify({ A, B, C })); return 0; }
       const between = (B.centre - A.centre) * (C.centre - B.centre) > 0, el = J.byName('Phosphor');
-      if (!(between && C.lit < 0.7 * B.lit)) console.log('phosphor', JSON.stringify({ A, B, C }));
-      return A.peak === 1 && B.lit > 1.6 * A.lit && between && C.lit < 0.7 * B.lit && Math.abs(Math.abs(C.centre - A.centre) - 2 * 30 * Math.tan(4 * Math.PI / 180)) < 0.6
-        && el.phosphor === true && el.decay === 0.3 ? 1 : 0;
+      const ok = A.peak === 1 && B.lit > 1.6 * A.lit && between && C.lit < 0.7 * B.lit && Math.abs(Math.abs(C.centre - A.centre) - 2 * 30 * Math.tan(4 * Math.PI / 180)) < 0.6
+        && el.phosphor === true && el.decay === 0.3;
+      if (!ok) console.log('phosphor', JSON.stringify({ A, B, C }));
+      return ok ? 1 : 0;
     },
   },
   {

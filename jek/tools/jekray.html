@@ -29510,6 +29510,7 @@ function renderSweepFrames(list, onDone) {
   // (not with modules, whose results are asked for on the page at each step, nor in the close-up, whose picture is the
   // light itself: rendered first there)
   job.layered = !!pool && !MODS.packs.size && !closeupOnShow();
+  job.starting = true;       // (so said by whatever is drawn before its steps are counted)
   if (job.layered) {
     // (stopped before the render has begun: the play it was for goes on without the field, as when the render is stopped)
     job.cancel = () => { if (sweepJob !== job) return; sweepJob = null; if (!job.quiet) { jobStopped(job); barsDown(); } holdEnd(); if (fieldRendered && fieldRendered.pending) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
@@ -29517,9 +29518,9 @@ function renderSweepFrames(list, onDone) {
     list.forEach(([el, path], k) => setParam(el, path, saved[k]));
     onDone();
   }
-  job.starting = true;
   withRef(list, n, period, () => sweepJob === job, ref => { job.ref = ref; job.starting = false; go(SW.failed ? null : pool); });
   updateSweepButtons(); syncPanel();
+  if (sweepJob === job) { sweepJobSaid(true); sweepRowsSay(); }       // (its count known by now on a quick bench: said in the click's own frame)
   function renderHere() {
   if (job.layered) { job.layered = false; fieldRendered = null; playing.clear(); job.cancel = () => finish(false); }
   if (fieldWorker()) {

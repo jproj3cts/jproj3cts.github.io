@@ -498,3 +498,8 @@ Node 1709 of 1709; browser 1154 of 1156, no page errors; "The first 3D view is g
 - SP-220 fixed in 1d834f65: density or temperature typed in the Trap tab: figures in 0.10-0.15 s, never blank (2.5-2.9 s blank). In air both change the index, so the light is solved again.
 - SP-223 fixed in 25396d7a: the Diffraction map is coloured once for its field; longest gap of a dragged mirror at 3x 0.45-0.57 -> 0.21-0.46 s. Left: the 5 mm waist's light settles 1.2-1.7 s after letting go, all of it the field's own run on the worker.
 - SP-150's rest fixed in 8d7fc1db: the field's bar counts beam segments. At 3x on forty parts the count starts about 6 s in; "Tracing the first step" shows within 1 s before it.
+
+# Full suite on c20be28f, 24 Dec 2026
+Node 1728 of 1728; browser 1158 of 1161. JEKion, JEKfilm, JEKcad and JEKsuite pass.
+- SP-245 A stopped render played again said "step 1 of 24" for a tenth of a second before "step 9" (SP-219's change: the row was drawn before the kept steps were counted; none was lost). Fixed: the count is said in the click's own frame. The two sweep checks that found it pass.
+- "A phosphor screen glows…" failed once in the suite and passed 13 of 13 alone, at 1x and 6x slower: it has to catch a moment 0.3 s long. It now logs its readings whenever it fails. Watch it.

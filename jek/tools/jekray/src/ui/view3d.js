@@ -3801,7 +3801,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   function fit(dirName, animate) {
     if (!R) return;
     const b = contentBox(), c = b.getCenter(new T.Vector3());
-    const dir = dirName ? new T.Vector3(...VIEWS[dirName]).normalize() : R.camera.position.clone().sub(R.target).normalize();
+    const dir = dirName ? (dirName.isVector3 ? dirName.clone() : new T.Vector3(...VIEWS[dirName])).normalize() : R.camera.position.clone().sub(R.target).normalize();
     const fov = R.camera.fov * deg / 2, fovH = Math.atan(Math.tan(fov) * R.camera.aspect);
     // as close as keeps the box's eight corners in view from this direction (a long bench fills the width)
     const up = Math.abs(dir.z) > 0.95 ? new T.Vector3(0, 1, 0) : new T.Vector3(0, 0, 1);
@@ -3959,8 +3959,13 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (!s || s.every(v => v === 0)) return;
     const dir = new T.Vector3(...s).normalize();
     if (Math.abs(dir.z) > 0.999) dir.y = -1e-4;
-    const dist = R.camera.position.distanceTo(R.target);
-    go(R.target.clone().add(dir.multiplyScalar(dist)), R.target.clone(), true);
+    // about where the view looks, as far off as it is; with no part in sight from there (the view moved off the bench), the
+    // whole bench from that side
+    const at = R.target.clone().addScaledVector(dir, R.camera.position.distanceTo(R.target)), cam = R.camera.clone();
+    cam.position.copy(at); cam.up.set(0, Math.abs(dir.z) > 0.95 ? 1 : 0, Math.abs(dir.z) > 0.95 ? 0 : 1); cam.clearViewOffset(); cam.lookAt(R.target); cam.updateMatrixWorld();
+    const seen = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), parts = R.groups.parts.children;
+    if (parts.length && !parts.some(p => seen.intersectsBox(new T.Box3().setFromObject(p)))) { fit(dir, true); return; }
+    go(at, R.target.clone(), true);
   }
   function orbit(dx, dy, pivot) {
     camMoved();

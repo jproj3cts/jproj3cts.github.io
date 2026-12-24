@@ -21202,6 +21202,32 @@ const TESTS = [
     }, { width: 1366, height: 676 }),
   },
   {
+    name: 'A face of the view cube pressed with the view off the bench brings the bench into sight, and with it in sight only turns about it',
+    why: 'the cube turned the view about where it looked: with the view moved off the bench, or close in beside it, that was an empty black window from every side. Looking at a point 3 m away, the FRONT face pressed: the mirror is in the picture; pressed again with the view close in on the mirror, the camera stays as near and looks at the same point (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M1', x: 0, y: 0, angle: 180, length: 25.4 }, { type: 'mirror', id: 'N', name: 'M2', x: 90, y: 30, angle: 180, length: 25.4 }] });
+      const wait = ms => new Promise(r => setTimeout(r, ms)), W = rigWin(), cv = rigDoc().querySelector('canvas.rt-v3d'), len = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+      try {
+        await J.view3d.set(true);
+        const press = async () => {
+          const c = J.view3d.cubeRect(), b = cv.getBoundingClientRect(); let p = null;
+          for (let y = 0.2; y < 0.9 && !p; y += 0.02) for (let x = 0.2; x < 0.9 && !p; x += 0.02) { const q = J.view3d.cubeAt(c.x + x * c.w, c.y + y * c.h); if (q && q.s.join() === '0,-1,0') p = [b.left + c.x + x * c.w, b.top + c.y + y * c.h]; }
+          if (!p) return false;
+          const ev = t => cv.dispatchEvent(new W.PointerEvent(t, { clientX: p[0], clientY: p[1], button: 0, pointerId: 7, pointerType: 'mouse', bubbles: true }));
+          ev('pointerdown'); ev('pointerup'); await wait(700); return true;
+        };
+        J.view3d.look([3000, -260, 260], [3000, 0, 75]); await wait(100);
+        const went = await press(), q = J.view3d.screenOf('M1'), b = cv.getBoundingClientRect(), inside = q.x > 0 && q.y > 0 && q.x < b.width && q.y < b.height, c0 = J.view3d.camera(), front = Math.abs(c0.p[0] - c0.t[0]) < 1 && c0.p[1] < c0.t[1];
+        J.view3d.look([20, -120, 150], [0, 0, 75]); await wait(100);
+        const again = await press(), c = J.view3d.camera(), stays = Math.abs(len(c.p, c.t) - len([20, -120, 150], [0, 0, 75])) < 0.5 && len(c.t, [0, 0, 75]) < 0.5;
+        const ok = went && inside && front && again && stays;
+        if (!ok) console.log('cube off the bench', JSON.stringify({ went, q, inside, front, again, stays, c0, c }));
+        return ok ? 1 : 0;
+      } finally { await J.view3d.set(false); }
+    },
+  },
+  {
     name: 'The first part added to an empty bench in 3D lands at the middle of the table',
     why: 'the view of an empty table looked at the board, and a part is put at the light’s height under the middle of the view: 95.7 mm right and 95.7 down of the middle',
     want: 0, tol: 1, unit: ' mm',

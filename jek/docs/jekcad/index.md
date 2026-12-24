@@ -21,7 +21,7 @@ JEKcad is in development. Its geometry comes from [Open CASCADE Technology](http
 
 1. Click **Sketch**, then the **Top** plane, in the view or in the feature list. The view turns to look straight down on it.
 2. Press **R** for the rectangle tool. Click on the origin, then click again up and to the right. The first corner snaps to the origin, and JEKcad adds the constraints a rectangle needs.
-3. Press **D** for the dimension tool. Click the bottom line twice, type `40` and press Enter. Do the same on the right-hand side with `20`. The rectangle turns from blue to ink, which means it is fully defined.
+3. Press **D** for the dimension tool. Click the bottom line twice, type `40` and press Enter. Do the same on the right-hand side with `20`. The rectangle turns from blue to white (black in the light theme), which means it is fully defined.
 4. Click **✓ Finish**. The sketch joins the feature list.
 5. Click **Extrude**. Its region is already chosen. Type `10 mm` for the depth and click **✓ OK**. You have a 40 × 20 × 10 mm block of 8000 mm³.
 6. Click **Fillet**, click one of the block's vertical edges, set the radius to `2` and click **✓ OK**.

@@ -4079,8 +4079,8 @@ const TESTS = [
       const cv = d.getElementById('scanPlot'), read = cv.parentElement.querySelector('.rt-lread'), A = cv._area;
       const at = f => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new W.PointerEvent('pointermove', { clientX: r.left + A.l + f * A.w, clientY: r.top + A.t + A.h / 2, bubbles: true })); return read.textContent; };
       const a = at(0.27), b = at(0.73), end = at(1.2);
-      const pts = J.scan('Lens', 'x', 'Screen', 'rms', 5), um = t => parseFloat((/RMS spot ([\d.]+) \u00b5m/.exec(t) || [])[1]);
-      const reads = [[a, '1.1', 1], [b, '1.3', 3], [end, '1.4', 4]].every(([t, v, i]) => t.startsWith('x ' + v + ' ') && Math.abs(um(t) / (1000 * pts[i].raw) - 1) < 1e-3) && a !== b;
+      const pts = J.scan('Lens', 'x', 'Screen', 'rms', 5), um = t => parseFloat((/^([\d.]+) \u00b5m at x /.exec(t) || [])[1]);
+      const reads = [[a, '1.1', 1], [b, '1.3', 3], [end, '1.4', 4]].every(([t, v, i]) => t.includes(' at x ' + v + ' ') && t.endsWith('RMS spot') && Math.abs(um(t) / (1000 * pts[i].raw) - 1) < 1e-3) && a !== b;
       cv.dispatchEvent(new W.PointerEvent('pointerleave', {}));
       const gone = !read.textContent.trim();
       d.getElementById('sweepsClose').click();
@@ -19717,7 +19717,7 @@ const TESTS = [
       $('btnScan').click(); await wait(100);
       $('scanMetric').value = 'power'; $('scanRun').click();
       for (let i = 0; i < 400 && !/steps of/.test(said()); i++) await wait(20);
-      const fresh = /^\d+ steps/.test(said()) && !old(), csv = $('scanPlot')._csv.cols[0] === 'P3_Transmission_axis_from_p_deg' && $('scanPlot')._pick($('scanPlot')._area.l + 5).startsWith('Transmission axis from p 0\u00b0 ');
+      const fresh = /^\d+ steps/.test(said()) && !old(), csv = $('scanPlot')._csv.cols[0] === 'P3_Transmission_axis_from_p_deg' && $('scanPlot')._pick($('scanPlot')._area.l + 5).includes(' at Transmission axis from p 0\u00b0 ');
       J.setParam('P3', 'axis', 30); await wait(200); const moved = !old();
       J.select('P2'); await wait(60); [...d.querySelectorAll('#panel button')].find(b => b.textContent === 'Delete').click(); await wait(250); const gone = old();
       $('btnUndo').click(); await wait(300); const undone = !old();

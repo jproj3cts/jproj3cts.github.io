@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { hooks } from '../../src/core/hooks.js';
 import { keepHere } from '../../../shared/ui/pro.js';
+import { benchMark } from '../../../shared/io/cloud-save.js';
 import { EARLIER_MAX, benchKeeper, keptHead, linkKept, thinned } from '../../../shared/io/earlier.js';
 
 const TOOLS = new URL('../../../', import.meta.url);
@@ -101,4 +102,16 @@ test('the sign beside Save is made only for someone signed out for sure, in an a
   assert.match(sign, /a\.on && a\.known && !a\.signedIn && save && save\.dataset\.need/);
   assert.match(sign, /appHooks\.exportSignIn\('keep your work'\)/);
   assert.match(src('jekray/page.html'), /id="btnSave"[^>]*data-need="(account|pro)"/);
+});
+
+test('whether the bench has changes not saved is kept with it, for the page opened next, and is no part of the bench', () => {
+  globalThis.localStorage = store();
+  let un = true;
+  const P = page(), kept = () => JSON.parse(localStorage.getItem('S'));
+  P.k = benchKeeper({ store: 'S', snaps: 'N', bench: () => P.data, link: () => null, may: () => true, parts: d => d.elements.length, unsaved: () => un });
+  P.k.write(); assert.equal(kept().unsaved, true);
+  const mark = benchMark(localStorage.getItem('S'));
+  un = false; P.k.write(); assert.ok(!('unsaved' in kept())); assert.equal(benchMark(localStorage.getItem('S')), mark);
+  un = true; P.k.write(); P.k.closing(false);
+  assert.ok(!P.k.read()[0].json.includes('unsaved'), 'not in Earlier versions');
 });

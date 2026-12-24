@@ -22090,6 +22090,23 @@ const TESTS = [
     }),
   },
   {
+    name: 'The dot on Save is there after a reload while the bench has changes not saved, and gone once it is saved',
+    why: 'the page as a reader has it: a lens nudged by the keyboard and the page reloaded: the bench is as it was left and the dot still on (it was gone, though nothing was saved: SP-233); saved as a file, reloaded: no dot. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ W, wait, until }) => {
+      const J = () => W.JEKray, dot = () => !W.document.getElementById('saveDot').hidden, out = [];
+      const again = async () => { W.__old = true; W.location.reload(); await until(() => !W.__old && J() && J().load && J().settled); await wait(400); };
+      J().load({ format: 'jekray', version: 1, light: LM.rays, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40, length: 20 }] });
+      J().select('Lens'); benchKey('ArrowUp', { target: W.document.getElementById('bench') }); await wait(700);
+      const y = J().byName('Lens').y; out.push(y > 0, dot());
+      await again(); out.push(J().byName('Lens').y === y, dot());
+      W.HTMLAnchorElement.prototype.click = () => {}; W.document.getElementById('btnSaveFile').click(); await wait(100); out.push(!dot());
+      await again(); out.push(J().byName('Lens').y === y, !dot());
+      if (!out.every(Boolean)) console.log('dot kept', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    }),
+  },
+  {
     name: 'The accuracy turned down drops the fields under way for the old one',
     why: 'the page as a reader has it (workers on), in a frame of its own: two lasers’ 2D fields at Fine through a lens onto a screen whose Diffraction tab is open, turned to Draft while the field worker is on them. 300 ms later neither it nor its queue holds a job of the Fine bench (the screen’s was let finish first, many seconds: SP-165), and the screen’s own figures at Draft come in',
     want: 0, tol: 0, unit: ' old jobs',

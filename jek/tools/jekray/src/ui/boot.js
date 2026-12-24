@@ -79,7 +79,7 @@ import { aberCache, aberrations, liveScreens, popScreenCache, trapOf } from '../
 import { pulseReport } from '../engines/pulse.js';
 import { lightMs, trapReport } from '../engines/screen-stats.js';
 import {
-  addElement, alignEls, changed, clipOf, fitView, measureLabels, measureOpl, measureSnap, pasteClip, rotateEls,
+  addElement, alignEls, changed, clipOf, fitView, markUnsaved, measureLabels, measureOpl, measureSnap, pasteClip, rotateEls,
   setStatus, toast, updateUndoButtons, wireActions
 } from './actions.js';
 import { addBench, renderBenchTabs, switchTab, undo, redo, checkpoint } from './tabs.js';
@@ -200,7 +200,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   const exArr = TEST_MODE || EMBED ? null : exerciseArrival(location.search);
   try {
     const raw = TEST_MODE || EMBED ? null : keeper.begin();
-    if (raw) { loadProject(JSON.parse(raw)); restored = true; }
+    if (raw) { const kept = JSON.parse(raw); loadProject(kept); restored = true; if (kept.unsaved && !(cloud && !cloud.dirty)) markUnsaved(true); }
   } catch (err) { setProject(null); }
   const shared = !TEST_MODE && location.hash.match(/^#p=([zjq][A-Za-z0-9_-]+)/), short = !TEST_MODE && location.hash.match(/^#s=([A-Za-z2-7]{10})$/);
   // a share link or a cloud bench being opened: an empty bench and a loading bar while it is fetched, never the bench

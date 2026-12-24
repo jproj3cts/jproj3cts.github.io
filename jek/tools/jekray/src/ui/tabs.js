@@ -10,7 +10,7 @@ import {
 import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
-import { requestRender } from './render.js';
+import { requestRender, setSelection } from './render.js';
 import { benchToSave, restParts, stopAll, sweepBenchEdited, sweepsBegan, sweepsCarry, sweepsThrough } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
@@ -274,7 +274,7 @@ export const redoWords = () => future.length ? stepWords(snapshot(), future[futu
 /* opening: the step before another bench is opened over this one, which is no edit of it; whole: another bench takes this
    one's place, so its name, settings and views are kept too (WHOLE) */
 export function checkpoint(opening, whole = opening) {
-  history.push(snapshot(!!whole));
+  history.push(snapshot(!!whole)); keepPicked(history[history.length - 1]);
   if (history.length > 150) history.shift();
   setFuture([]);
   updateUndoButtons();
@@ -284,7 +284,7 @@ export function checkpoint(opening, whole = opening) {
 
 /* a change already made, from the bench as it was before it (a snapshot), kept as one step that Undo takes back */
 export function checkpointWith(before) {
-  history.push(before);
+  history.push(before); keepPicked(before);
   if (history.length > 150) history.shift();
   setFuture([]);
   updateUndoButtons();
@@ -318,10 +318,23 @@ function tabOfStep(beforeStr) {
   if (!at.size || at.has(project.tab)) return '';
   return (project.benches.find(b => at.has(b.id)) || { id: '' }).id;
 }
+/* what was selected as each step was kept (no part of the step, which is compared with the bench): a step that adds parts or
+   takes them away selects it again. Undo of a paste is back on the originals, Redo on the copies, a part deleted comes back
+   selected */
+const picked = new Map();                // a step -> the ids
+function keepPicked(step) {
+  picked.delete(step); picked.set(step, [selectedId, ...extraSel].filter(Boolean));
+  if (picked.size > history.length + future.length + 10) { const kept = new Set([...history, ...future]); for (const k of picked.keys()) if (!kept.has(k) && k !== step) picked.delete(k); }
+}
+function pickAgain(before, step) {
+  const ids = s => JSON.parse(s).e.map(e => e.id).sort().join(), list = (picked.get(step) || []).map(getEl).filter(e => e && onTab(e));
+  if (!isWhole(before) && list.length && ids(before) !== ids(step)) setSelection(list);
+}
 /* after a step: the view goes to the tab the change is on, and says so, and the panel of a part not on show closes */
-function showStep(before, word) {
+function showStep(before, step, word) {
   const to = isWhole(before) ? '' : tabOfStep(before);
   if (to) { switchTab(to); toast(word + ' on ' + benchName(to)); }
+  pickAgain(before, step);
   for (const id of [...extraSel]) { const e = getEl(id); if (!e || !onTab(e)) extraSel.delete(id); }
   const sel = selectedId && getEl(selectedId);
   if (selectedId && (!sel || !onTab(sel))) selectOne(null);
@@ -342,9 +355,9 @@ export function undo() {
   if (!history.length) return;
   const step = history.pop();
   const before = snapshot(isWhole(step));        // (what the sweeps move, as it was before them)
-  future.push(before);
+  future.push(before); keepPicked(before);
   goBack(step);
-  showStep(before, 'Undone');
+  showStep(before, step, 'Undone');
   changed(true);
 }
 
@@ -352,8 +365,8 @@ export function redo() {
   if (!future.length) return;
   const step = future.pop();
   const before = snapshot(isWhole(step));
-  history.push(before);
+  history.push(before); keepPicked(before);
   goBack(step);
-  showStep(before, 'Redone');
+  showStep(before, step, 'Redone');
   changed(true);
 }

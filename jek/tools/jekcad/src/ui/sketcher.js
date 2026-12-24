@@ -1,7 +1,7 @@
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { STD_PLANES, appliedCount, partLook } from '../core/doc.js';
-import { addCons, addsNothing, curveIsClosed, definedEnts, definedKnown, dimDir, dimMeasure, dragSketch, endNear, inside, entKeys, hpt, lineDir, sketchId, solveDim, solveSketch, tiedTo } from '../core/sketch.js';
-import { alignedRectEnts, arc3, arcSweep, carryRegions, defaultRegionPts, centreArc, chamferCorner, circularPattern, distToEnt, dropEnts, entCross, dxfEnts, entOutline, extendEnt, filletCorner, imageCorners, linearPattern, mirrorEnts, offsetEnts, polygonEnts, rectEnts, regionAt, regionsOf, slotEnts, silhouetteOf, splitEnt, tangentArc, textFonts, textRings, transformEnts, trimEnt, withCorners } from '../core/sketch-tools.js';
+import { addCons, addsNothing, clashWith, curveIsClosed, definedEnts, definedKnown, dimDir, dimMeasure, dragSketch, endNear, inside, entKeys, hpt, lineDir, sketchId, solveDim, solveSketch, tiedTo } from '../core/sketch.js';
+import { alignedRectEnts, arc3, arcSweep, carryRegions, defaultRegionPts, centreArc, chamferCorner, circularPattern, distToEnt, dropEnts, entCross, dxfEnts, entOutline, extendEnt, filletCorner, imageCorners, linearPattern, mirrorEnts, offsetEnts, polygonEnts, rectEnts, regionAt, regionsOf, sideSilhouette, slotEnts, splitEnt, tangentArc, textFonts, textRings, transformEnts, trimEnt, withCorners } from '../core/sketch-tools.js';
 import { evalExpr, fmtNum, typedExpr } from '../core/units.js';
 import { toWorld } from '../engines/kernel.js';
 import { CAD_ICONS, app, bindTab, closeMenus, changed, checkpoint, editGate, emit, isDark, on, regenDone, regenNow, stepBack, toast, toastOff } from './app.js';
@@ -150,6 +150,7 @@ function takeVars(f) {
 /* the sketch solved again, and which shapes are fully defined */
 export function resolve() {
   const f = S().f;
+  SK.lit = null;
   srcsBack(f);
   takeVars(f);
   solveSketch(f.ents, f.cons, f.dims, null, { iters: 80 });
@@ -171,7 +172,7 @@ function sketchHint() {
   const state = !n ? '' : !definedKnown(ents(), S().f.cons, S().f.dims) ? 'Too many shapes to work out whether the sketch is fully defined · ' : free ? 'Not fully defined: blue can still move · ' : 'Fully defined: nothing in it can move · ';
   const says = SK.tool === 'line' && SK.lineK ? TOOL_SAYS.cline : TOOL_SAYS[SK.tool];
   const many = SK.sel.length;
-  el.textContent = SK.tool === 'select' ? (many ? many + ' chosen: click more to add them, one again to let it go, or nothing to let all go · Right-click: menu · Delete: remove' : state + 'Click: choose, each click one more · Drag: move what is blue · Right-click: menu · D: dimension · Double-click a dimension to change it')
+  el.textContent = SK.tool === 'select' ? (many && SK.selDone ? 'Done. The next click chooses afresh · Shift+click: add to what is chosen · Right-click: menu · Delete: remove' : many ? many + ' chosen: click more to add them, one again to let it go, or nothing to let all go · Right-click: menu · Delete: remove' : state + 'Click: choose, each click one more · Drag: move what is blue · Right-click: menu · D: dimension · Double-click a dimension to change it')
     : SK.tool === 'dim' && (SK.dimPick || SK.dimInput) ? dimStepSays()
     : state + (says ? says + ' · ' : '') + (TOOL_STEPS[SK.tool] ? (TYPED[SK.tool] ? 'Type a size as you go (Enter) · ' : '') + 'Shift: nothing inferred · Right-click or Esc: stop · D: dimension'
       : 'Right-click or Esc: back to Select · Double-click a dimension to change it');
@@ -410,6 +411,21 @@ function snap(sx, sy, from, skipIds) {
   }
   return out;
 }
+/* the point the pointer gives the tool in hand. The end of an arc about its centre is on the arc's circle, wherever the
+   pointer is: level with a point, or straight above one, it is where the circle passes there (so that nothing else has to
+   give way), and where the circle does not, or only well round from the pointer, it is not held so */
+function toolSnap(sx, sy) {
+  const d = SK.draft, sn = snap(sx, sy, d && d.pts.length && FROM_TOOLS[SK.tool] ? d.pts[d.pts.length - 1] : null);
+  if (!sn || !sn.al || SK.tool !== 'carc' || !d || d.pts.length !== 2) return sn;
+  const [c, q] = d.pts, r = Math.hypot(q[0] - c[0], q[1] - c[1]), uv = uvAt(sx, sy), way = Math.atan2(uv[1] - c[1], uv[0] - c[0]);
+  let best = null, bd = Math.PI / 6;
+  for (const a of sn.al) {
+    const i = a.t === 'horizontal' ? 1 : 0, u = a.p[i] - c[i], w = Math.sqrt(r * r - u * u);
+    if (!(w > 0)) continue;
+    for (const s of [w, -w]) { const p = i ? [c[0] + s, a.p[1]] : [a.p[0], c[1] + s], t = Math.abs(((Math.atan2(p[1] - c[1], p[0] - c[0]) - way) * 180 / Math.PI + 540) % 360 - 180) * Math.PI / 180; if (t < bd) { bd = t; best = { p, a }; } }
+  }
+  return best ? Object.assign(sn, { p: best.p, al: [best.a], glyph: best.a.t }) : { p: uv, ref: null };
+}
 const mkCon = (t, ...r) => ({ id: sketchId('c'), t, r });
 /* the constraints a snapped point brings to a shape's point (e, k) */
 function snapCons(sn, e, k) {
@@ -456,7 +472,7 @@ export function setTool(t) {
   if (t === 'cline') t = 'line';
   // (what was chosen is for Select and the panels: left there, the next click in Select would add to it)
   if (t !== 'select' && !PANEL_TOOLS[t]) SK.sel = [];
-  SK.tool = t; SK.draft = null;
+  SK.tool = t; SK.draft = null; SK.lit = null;
   for (const g of SK_GROUPS) if (g.includes(SK.lineK ? 'cline' : t)) SK.variant[g[0]] = SK.lineK ? 'cline' : t;
   sketchBar(); drawOverlay();
 }
@@ -479,20 +495,21 @@ function endDir(e, k) {
 }
 function toolClick(sx, sy, forced) {
   const t = SK.tool, d = SK.draft, from = d && d.pts.length ? d.pts[d.pts.length - 1] : null;
-  const sn = forced || snap(sx, sy, FROM_TOOLS[t] ? from : null);
+  const sn = forced || toolSnap(sx, sy);
   if (!sn) return;
+  // (the last point clicked again, as a double-click does, is no new one; nor has a rectangle a side of no length)
+  if (from && !forced && Math.hypot(sn.p[0] - from[0], sn.p[1] - from[1]) < pxToMm(2)) return;
+  if ((t === 'rect' || t === 'crect') && from && !forced && Math.min(Math.abs(sn.p[0] - from[0]), Math.abs(sn.p[1] - from[1])) < pxToMm(2)) { toast('A rectangle needs a width and a height: click further ' + (Math.abs(sn.p[0] - from[0]) < pxToMm(2) ? 'across' : 'up or down')); return; }
   if ((t === 'spline' || t === 'bezier') && d && d.pts.length) {
     // a point on the last one again adds nothing; on the first, with three or more, the spline closes
-    const lastP = d.pts[d.pts.length - 1], firstP = d.pts[0];
-    if (Math.hypot(sn.p[0] - lastP[0], sn.p[1] - lastP[1]) < pxToMm(2)) return;
+    const firstP = d.pts[0];
     if (t === 'spline' && d.pts.length >= 3 && Math.hypot(sn.p[0] - firstP[0], sn.p[1] - firstP[1]) < pxToMm(6)) { splineCommit(true); return; }
   }
   const pts = d ? d.pts.concat([sn.p]) : [sn.p], snaps = d ? d.snaps.concat([sn]) : [sn];
   // (sizes typed for it so far: made its dimensions once it is drawn)
   const sizes = (d && d.sizes || []).concat(forced && forced.sizes || []);
-  if (pts.length < TOOL_STEPS[t]) { SK.draft = { pts, snaps, sizes }; SK.last = []; drawOverlay(); return; }
+  if (pts.length < TOOL_STEPS[t]) { SK.draft = { pts, snaps, sizes, click: d ? d.click : SK.clicks }; SK.last = []; drawOverlay(); return; }
   const [p0, p1, p2] = pts;
-  if (t === 'line' && Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < pxToMm(2)) return;
   if (t === 'point' && ents().some(e => e.t === 'point' && !e.k && Math.hypot(e.c[0] - p0[0], e.c[1] - p0[1]) < 1e-6)) { toast('There is a point here already'); return; }
   keep();
   SK.last = [];
@@ -504,10 +521,10 @@ function toolClick(sx, sy, forced) {
     if (snaps[1].tan) cs.push(mkCon('tangent', { e: e.id }, { e: snaps[1].on || refEnt(snaps[1].mon) }));
     // (nothing is inferred that was not shown by the pointer as it was drawn)
     addEnts([e], cs); SK.last = [e.id];
-    // chained: the next line starts here, unless this one closed the chain on a point already there
+    // chained: the next line starts here, unless this one closed the chain on a point already there, or is a centre line
     // (only there: a line that lands on some other point carries on, as a profile often runs through points already drawn)
     const first = d && d.first ? d.first : p0, closed = Math.hypot(p1[0] - first[0], p1[1] - first[1]) < 1e-9;
-    SK.draft = closed ? null : { pts: [p1], snaps: [{ p: p1 }], chainFrom: { e: e.id, k: 'b' }, prev: e.id, first };
+    SK.draft = closed || SK.lineK ? null : { pts: [p1], snaps: [{ p: p1 }], chainFrom: { e: e.id, k: 'b' }, prev: e.id, first };
     typedDims(t, sizes, n0); resolve(); clearNew(); return;
   }
   else if (t === 'mline') {
@@ -646,12 +663,12 @@ async function usePierce(pick) {
 /* Silhouette: a curved face's outline as the sketch's plane sees it */
 async function useSilhouette(pick) {
   const o = V.parts.get(pick.part), M = o && o.userData.p;
-  const out = M ? silhouetteOf(M, pick.index, S().F) : [];
-  if (!out.length) { toast('That face has no silhouette from here: a flat face’s edges are brought in with Use', true); return; }
+  const got = M ? sideSilhouette(M, pick.index, S().F) : [], out = got.map(x => x.e);
+  if (!out.length) { toast(M && M.faceKinds[pick.index] === 'plane' ? 'That face is flat, so it has no silhouette: its edges are brought in with Use' : 'That face has no silhouette seen square on to this sketch: its edges are brought in with Use', true); return; }
   // (each shape remembers its face, so the kernel finds the silhouette again when the model changes)
-  try { const [r] = await kernelAsk('refs', { picks: [pick] }); if (r && r.names) for (const e of out) e.src = { kind: 'silh', part: r.part, names: r.names, pt: r.pt }; } catch (err) { /* brought in fixed, without a face to follow */ }
+  try { const rs = await kernelAsk('refs', { picks: got.map(x => ({ part: pick.part, kind: 'face', index: x.face })) }); rs.forEach((r, i) => { if (r && r.names) out[i].src = { kind: 'silh', part: r.part, names: r.names, pt: r.pt }; }); } catch (err) { /* brought in fixed, without a face to follow */ }
   bringIn(out);
-  toast('Brought in the face’s silhouette as ' + out.length + ' shape' + (out.length === 1 ? '' : 's') + ': ' + (out[0].src ? 'they follow the face when the model changes' : 'fixed where they are'));
+  toast('Brought in the face’s silhouette as ' + out.length + ' shape' + (out.length === 1 ? ': it' : 's: they') + (out[0].src ? ' follow' + (out.length === 1 ? 's' : '') + ' the face when the model changes' : out.length === 1 ? ' is fixed where it is' : ' are fixed where they are'));
 }
 function toggleConstruction() {
   const ids = SK.sel.filter(x => x.t === 'ent').map(x => x.id);
@@ -712,7 +729,7 @@ export function sketchDown(e, sx, sy) {
     if (typed) dimInputCommit(); else dimInputClose();
     if (SK.dimInput) return true;                          // (the value was refused: it is still asked for)
   }
-  typeClose();
+  typeClose(); SK.lit = null;
   const t = SK.tool;
   // on a dimension's value: what the sketch was, in case this is the first click of a double-click that edits it
   const lab = dimLabelAt(sx, sy), now = performance.now();
@@ -724,7 +741,7 @@ export function sketchDown(e, sx, sy) {
     if (t === 'silh') { const p = pickAt(sx, sy, 'face'); if (p && p.kind === 'face') useSilhouette(p); else toast('Click a curved face of the model'); return true; }
     if (t === 'use') { const p = pickAt(sx, sy, 'edge'); if (p) useEdges([p]); return true; }
     if (t === 'usex') { const p = pickAt(sx, sy, 'face'); if (p) useSection({ part: p.part, kind: 'part' }); else toast('Click a part that the sketch’s plane cuts through'); return true; }
-    if (t === 'extend' || t === 'split') { const eid = it && (it.t === 'ent' ? it.id : it.t === 'pt' && it.e !== 'origin' ? it.e : null); if (eid) { keep(); if ((t === 'extend' ? extendEnt : splitEnt)(S().f, eid, uvAt(sx, sy))) resolve(); else { unkeep(); toast(t === 'extend' ? 'Click a line near the end to carry on: it goes to the first shape in its way' : 'Click a line or an arc where to cut it in two', true); } } return true; }
+    if (t === 'extend' || t === 'split') { const eid = it && (it.t === 'ent' ? it.id : it.t === 'pt' && it.e !== 'origin' ? it.e : null); if (eid) { keep(); const was = heldNow(); if ((t === 'extend' ? extendEnt : splitEnt)(S().f, eid, uvAt(sx, sy))) { resolve(); saidGone(was, eid, t === 'extend' ? 'Extended' : 'Split'); } else { unkeep(); toast(t === 'extend' ? 'Click a line near the end to carry on: it goes to the first shape in its way' : 'Click a line or an arc where to cut it in two', true); } } return true; }
     // (a corner on the origin is a corner: the lines' ends are looked for, not the origin)
     if (t === 'chamfer') {
       const sn = snap(sx, sy, null, ['origin']);
@@ -735,7 +752,7 @@ export function sketchDown(e, sx, sy) {
       return true;
     }
     if (t === 'trim' && it && it.t === 'ent' && /^(ellipse|spline)$/.test(entById(it.id).t)) { toast('An ellipse or a spline is not trimmed: split what crosses it, or draw to where it is cut', true); return true; }
-    if (t === 'trim') { if (it && it.t === 'ent') { keep(); if (trimEnt(S().f, it.id, uvAt(sx, sy))) resolve(); else unkeep(); } return true; }
+    if (t === 'trim') { if (it && it.t === 'ent') { keep(); const was = heldNow(); if (trimEnt(S().f, it.id, uvAt(sx, sy))) { resolve(); saidGone(was, it.id, 'Trimmed'); } else unkeep(); } return true; }
     if (t === 'fillet') {
       const sn = snap(sx, sy, null, ['origin']);
       let r; try { r = typedLen(SK.filletR); } catch (err) { sayBad('Fillet radius: ' + err.message); return true; }
@@ -764,7 +781,7 @@ export function sketchDown(e, sx, sy) {
     drawOverlay(); sketchHint(); emit('sketchsel');
     return true;
   }
-  SK.free = !!e.shiftKey;
+  SK.free = !!e.shiftKey; SK.clicks = (SK.clicks || 0) + 1;
   toolClick(sx, sy);
   return true;
 }
@@ -792,9 +809,20 @@ export function sketchMove(e, sx, sy) {
   else if (SK.tool === 'usex') { app.hover = pickAt(sx, sy, 'part'); emit('hover'); }
   else if (SK.tool === 'use' || SK.tool === 'pierce') { app.hover = pickAt(sx, sy, 'edge'); emit('hover'); }
   else if (SK.tool === 'silh') { app.hover = pickAt(sx, sy, 'face'); emit('hover'); }
-  else { const d = SK.draft, from = d && d.pts.length ? d.pts[d.pts.length - 1] : null; SK.snap = snap(sx, sy, FROM_TOOLS[SK.tool] ? from : null); }
+  else SK.snap = toolSnap(sx, sy);
   drawOverlay();
 }
+/* what holds and measures the sketch; and, once a shape has been cut or carried on (did), what of that went with it, said */
+const heldNow = () => S().f.cons.concat(S().f.dims);
+function saidGone(was, id, did) {
+  if (!entById(id)) return;
+  // (an end joined to something at a place that is cut away is seen to be gone)
+  const now = new Set(heldNow().map(x => x.id)), gone = was.filter(x => !now.has(x.id) && x.t !== 'coincident' && x.t !== 'oncurve'), dims = gone.filter(x => x.v !== undefined).length;
+  const cons = [...new Set(gone.filter(x => x.v === undefined).map(x => conShort(x.t).toLowerCase()))], n = cons.length + dims, s = k => (k === 1 ? '' : 's');
+  if (n) toast(did + '. Its ' + [cons.length ? listed(cons) + ' constraint' + s(cons.length) : '', dims ? 'dimension' + s(dims) : ''].filter(Boolean).join(' and ') + (n === 1 ? ' no longer fits and is gone' : ' no longer fit and are gone'));
+}
+/* words in a list, each once: a, b and c */
+function listed(xs) { const L = [...new Set(xs)]; return L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1]; }
 /* what a constraint's mark means, as the view's tip while the pointer is on it */
 function conTip() {
   const it = SK.hover, c = it && it.t === 'con' && S().f.cons.find(x => x.id === it.id), e = c && entById(c.r[0].e), el = document.getElementById('over');
@@ -817,7 +845,9 @@ export function sketchDbl(sx, sy) {
     return true;
   }
   if (SK.tool === 'spline' || SK.tool === 'bezier') { splineCommit(false); return true; }
-  if (TOOL_STEPS[SK.tool]) { if (SK.draft) { cancelDraft(); drawOverlay(); } return true; }
+  // (a double-click ends a chain of lines, and leaves nothing begun by its second click when its first finished a shape;
+  // any other shape it began or carried on is still being drawn)
+  if (TOOL_STEPS[SK.tool]) { if (SK.draft && (SK.draft.chainFrom || SK.draft.click === SK.clicks)) { cancelDraft(); drawOverlay(); } return true; }
   if (SK.tool !== 'select') return false;
   const it = sketchPick(sx, sy);
   if (it && (it.t === 'ent' || it.t === 'pt') && entEdit(it.t === 'ent' ? it.id : it.e)) return true;
@@ -961,7 +991,7 @@ function chooseItem(it, more) {
    joined to already, nor one of the shapes it is an end of (they would shrink to nothing) */
 function dropPoint(it, sx, sy) {
   const f = S().f, E = new Map(f.ents.map(e => [e.id, e])), key = r => r.e + '.' + (r.k || 'c'), joined = new Set([key(it)]), own = new Set([it.e]);
-  for (let more = true; more;) { more = false; for (const c of f.cons) if (c.t === 'coincident') { const [a, b] = c.r.map(key); if (joined.has(a) !== joined.has(b)) { joined.add(a); joined.add(b); more = true; for (const r of c.r) own.add(r.e); } } }
+  for (let more = true; more;) { more = false; for (const c of f.cons) if (c.t === 'coincident' || c.t === 'concentric') { const [a, b] = c.r.map(key); if (joined.has(a) !== joined.has(b)) { joined.add(a); joined.add(b); more = true; for (const r of c.r) own.add(r.e); } } }
   // (a corner that was cut off is on the lines still: their ends do not go back onto it while what cut it is there)
   const cut = e => e && e.cut && E.has(e.cut) && f.cons.some(c => c.t === 'oncurve' && c.r[0].e === e.id && own.has(c.r[1].e));
   const near = snapPoints().filter(c => !c.mid && !(c.r.e !== 'origin' && own.has(c.r.e)) && !joined.has(key(c.r)) && !cut(E.get(c.r.e)));
@@ -1017,7 +1047,7 @@ export function sketchKey(e) {
   if (ctrl && k === 'z') { if (e.shiftKey) sketchRedo(); else sketchUndo(); return true; }
   if (ctrl && k === 'y') { sketchRedo(); return true; }
   if (ctrl) return false;
-  if (e.key === 'Escape') { if (SK.dimInput) dimInputClose(true); else if (SK.dimPick) { dimDrop(); sketchHint(); drawOverlay(); } else if (SK.draft) { SK.draft = null; drawOverlay(); } else if (SK.tool !== 'select') setTool('select'); else { SK.sel = []; sketchHint(); drawOverlay(); } return true; }
+  if (e.key === 'Escape') { if (SK.dimInput) dimInputClose(true); else if (SK.dimPick) { dimDrop(); sketchHint(); drawOverlay(); } else if (SK.draft) { SK.draft = null; drawOverlay(); } else if (SK.tool !== 'select') setTool('select'); else { SK.sel = []; SK.lit = null; sketchHint(); drawOverlay(); } return true; }
   if (e.key === 'Delete' || e.key === 'Backspace') { deleteSel(); return true; }
   if (e.key === 'Enter' && !SK.dimInput && PANEL_TOOLS[SK.tool]) { mirrorApply(); return true; }
   if (e.key === 'Enter' && !SK.dimInput && SK.draft && (SK.tool === 'spline' || SK.tool === 'bezier')) { splineCommit(false); return true; }
@@ -1139,22 +1169,35 @@ export function addConstraint(t) {
     for (const r of all) made.push(Object.assign(mkCon('fix', r), { at: hpt(Em, r).slice() }));
   }
   const HELP = { normal: 'a line and a circle or arc (the line then points at its centre)', coincident: 'two points, or a point and a curve', horizontal: 'lines, or two points', vertical: 'lines, or two points', parallel: 'two lines or more', perpendicular: 'two lines', equal: 'two lines, or two circles or arcs', tangent: 'a line or curve and a circle or arc, an ellipse and a line or circle, or a spline and the shape it meets', curvature: 'a spline and the line, arc or spline its end meets', concentric: 'two circles or arcs', midpoint: 'a point and a line', symmetric: 'two points and the line between them', fix: 'points or shapes' };
-  if (!made.length) { toast('Select ' + HELP[t] + ' first: click each in turn'); return; }
+  // (a drawing tool in hand would take the clicks that choose)
+  if (!made.length) { if (SK.tool !== 'select') setTool('select'); toast('Select ' + HELP[t] + ' first: click each in turn'); return; }
   const f = S().f;
   keep();
   const r = addCons(f, made);
   if (!r.ok) {
     unkeep();
     // (horizontal and vertical at once: only a line of no length is both)
+    const stops = r.why === 'clash' || r.why === 'collapse' ? clashWith(f, made, 180) : [];
+    // (none by itself: what holds these shapes is shown, for a start)
+    const mine = new Set(made.flatMap(c => c.r.map(x => x.e))), holds = stops.length || r.why !== 'clash' ? [] : f.cons.filter(c => c.t !== 'coincident' && c.r.some(x => !x.k && mine.has(x.e)));
+    SK.lit = new Set(stops.concat(holds).map(x => x.id)); drawOverlay();
     const other = { horizontal: 'vertical', vertical: 'horizontal' }[t], both = other && lines.some(l => f.cons.some(c => c.t === other && c.r.length === 1 && c.r[0].e === l.id));
     toast(r.why === 'already' ? CON_SAID[t] + ' already: nothing was added'
       : both ? 'A line held ' + other + ' cannot be ' + t + ' as well: delete its ' + other + ' mark first'
-        : r.why === 'collapse' ? 'That would shrink a shape to nothing with the others: not added'
-          : r.why === 'jump' ? 'That would throw the shapes far out of place: not added. Move them nearer to how you want them first' : 'That constraint cannot hold with the others (over-constrained): not added', true);
+        : stops.length ? 'That cannot hold with ' + stopWords(stops) + ': not added. ' + (stops.length === 1 ? 'Delete it first: it is marked red' : 'Delete one of them first: they are marked red')
+          : r.why === 'collapse' ? 'That would shrink a shape to nothing with the others: not added'
+            : r.why === 'jump' ? 'That would throw the shapes far out of place: not added. Move them nearer to how you want them first' : 'That constraint cannot hold with the others (over-constrained): not added' + (holds.length ? '. What holds these shapes is marked red' : ''), true);
     return;
   }
   SK.selDone = true;
   resolve();
+  if (r.loop) toast('Added, but the spline crosses itself now. Undo (Ctrl+Z) puts it back: move its points nearer to how you want it, then add it again', true);
+  else if (r.bent) toast('Added. The spline’s points moved up to ' + fmtNum(r.bent, r.bent < 10 ? 1 : 0) + ' mm to bend so. Undo (Ctrl+Z) puts them back');
+}
+/* the constraints and dimensions in the way of another, in words: up to three of them */
+function stopWords(xs) {
+  const says = [...new Set(xs.map(x => (x.v !== undefined ? 'the ' + dimText(x) + ' dimension' : x.t === 'oncurve' ? 'a point held on a shape' : conShort(x.t))))];
+  return says.length > 3 ? says.slice(0, 3).join(', ') + ' and others' : listed(says);
 }
 const CON_SAID = { coincident: 'Those are joined', horizontal: 'That is horizontal', vertical: 'That is vertical', parallel: 'Those are parallel', perpendicular: 'Those are perpendicular', equal: 'Those are equal', tangent: 'Those are tangent', curvature: 'Those bend alike', concentric: 'Those are concentric', normal: 'Those are normal', midpoint: 'That is at the middle', symmetric: 'Those are symmetric', fix: 'That is fixed' };
 /* ---------- dimensions: what is measured is picked (dimPick, and dimTwo for what lies between two things), the value
@@ -1768,6 +1811,9 @@ function drawSketch(c, C) {
   if (SK.hover && SK.hover.t === 'mpt') { const q = P(SK.hover.c); c.strokeStyle = C.hov; c.lineWidth = 2; c.beginPath(); c.arc(q[0], q[1], 5, 0, 7); c.stroke(); }
   if (SK.hover && SK.hover.t === 'ment') { c.strokeStyle = C.hov; c.lineWidth = 2.6; strokeEnt(c, SK.hover.g, P); }
   SK.labels = [];
+  // where the dimensions' values go (drawn after the glyphs, which keep off them)
+  c.font = '11px system-ui, sans-serif';
+  const dimAt = new Map(f.dims.map(d => [d, dimPlace(d, E, P)])), boxes = [...dimAt].filter(x => x[1]).map(([d, at]) => { const w = dimWidth(c, d) / 2; return [at.p[0] - w - 7, at.p[1] - 15, at.p[0] + w + 7, at.p[1] + 15]; });
   // constraint glyphs, stacked by where they are
   const slots = new Map(), held = new Set();
   const anchor = x => { const e = E.get(x.e); if (!e) return [0, 0]; if (x.k) return P(hpt(E, x)); if (e.t === 'line') return P([(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2]); if (e.t === 'arc') { const a = (e.a0 + arcSweep(e) / 2) * Math.PI / 180; return P([e.c[0] + e.r * Math.cos(a), e.c[1] + e.r * Math.sin(a)]); } if (e.t === 'circle') return P([e.c[0] + e.r * 0.7071, e.c[1] + e.r * 0.7071]); return P(e.c || (e.pts && e.pts[0]) || [0, 0]); };
@@ -1783,19 +1829,23 @@ function drawSketch(c, C) {
     const pairs = k.r.length === 4 ? [[k.r[0], k.r[1]], [k.r[2], k.r[3]]] : null;
     for (const r of pairs || k.t === 'symmetric' ? pairs || [k.r[2]] : k.r.slice(0, k.t === 'midpoint' || k.t === 'oncurve' ? 1 : 2)) {
       if (r.e === 'origin') continue;
-      const q = pairs ? [0, 1].map(i => (anchor(r[0])[i] + anchor(r[1])[i]) / 2) : anchor(r), key = Math.round(q[0] / 16) + ',' + Math.round(q[1] / 16), n = slots.get(key) || 0; slots.set(key, n + 1);
-      const x = q[0] + 11 + n * 16, y = q[1] + 10, it = { t: 'con', id: k.id }, sel = isSel(it);
-      c.fillStyle = sel ? C.sel : isHov(it) ? C.hov : C.glyphBg; c.fillRect(x - 7, y - 7, 14, 14);
-      if (tied) { c.fillStyle = C.glyph; c.fillText('▣', x, y + 0.5); } else conMark(c, g, x, y, C.glyph);
+      const q = pairs ? [0, 1].map(i => (anchor(r[0])[i] + anchor(r[1])[i]) / 2) : anchor(r), key = Math.round(q[0] / 16) + ',' + Math.round(q[1] / 16), used = slots.get(key) || [], y = q[1] + 10, shut = o => used.includes(o) || boxes.some(b => q[0] + o > b[0] && q[0] + o < b[2] && y > b[1] && y < b[3]);
+      // (to the right in turn; where a value stands in the way, to the left of what it marks, or further on)
+      let o = 11; while (used.includes(o)) o += 16;
+      for (let i = 0; i < 12 && shut(o); i++) { if (!shut(-o)) o = -o; else o += 16; }
+      used.push(o); slots.set(key, used);
+      const x = q[0] + o, it = { t: 'con', id: k.id }, sel = isSel(it), lit = SK.lit && SK.lit.has(k.id);
+      c.fillStyle = sel ? C.sel : lit ? '#d04040' : isHov(it) ? C.hov : C.glyphBg; c.fillRect(x - 7, y - 7, 14, 14);
+      if (tied) { c.fillStyle = C.glyph; c.fillText('▣', x, y + 0.5); } else conMark(c, g, x, y, lit && !sel ? '#fff' : C.glyph);
       SK.labels.push({ x0: x - 7, x1: x + 7, y0: y - 7, y1: y + 7, item: it, mark: g });
     }
   }
   // dimensions: a leader and the value
   SK.dimPos = new Map();
   for (const d of f.dims) {
-    const it = { t: 'dim', id: d.id }, sel = isSel(it), hov = isHov(it), at = dimPlace(d, E, P);
+    const it = { t: 'dim', id: d.id }, sel = isSel(it), hov = isHov(it), at = dimAt.get(d);
     if (!at) continue;
-    SK.labels.push(Object.assign(drawDim(c, C, d, at, sel, hov), { item: it }));
+    SK.labels.push(Object.assign(drawDim(c, C, SK.lit && SK.lit.has(d.id) ? Object.assign({}, d, { err: true }) : d, at, sel, hov), { item: it }));
     SK.dimPos.set(d.id, at.p);
   }
   // the shape being drawn, and what the pointer infers
@@ -1885,10 +1935,10 @@ function dimPlace(d, E, P) {
   if (!base) { if (at && at.far) at.lines[1] = [at.far, at.lines[1][1]]; return at; }
   // dragged: the value where it was put; a length's line goes out to it, a radius's leader points at it
   const Ls = P([base[0] + d.off[0], base[1] + d.off[1]]);
-  if (at.lines.length === 3) {
-    const [A, B] = [at.lines[0][0], at.lines[1][0]], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, n = [-dy / L, dx / L], hgt = (Ls[0] - A[0]) * n[0] + (Ls[1] - A[1]) * n[1];
-    const A2 = [A[0] + n[0] * hgt, A[1] + n[1] * hgt], B2 = [B[0] + n[0] * hgt, B[1] + n[1] * hgt];
-    return { p: [Ls[0], Ls[1]], lines: [[A, A2], [at.far || B, B2], [A2, B2], [[(A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2], [Ls[0], Ls[1]]]], arrows: [[A2, B2], [B2, A2]] };
+  if (at.ends) {
+    // (square out from what is measured in the sketch, whichever way it is seen)
+    const [a, b, n] = at.ends, hgt = (base[0] + d.off[0] - a[0]) * n[0] + (base[1] + d.off[1] - a[1]) * n[1], out = q => P([q[0] + n[0] * hgt, q[1] + n[1] * hgt]), A2 = out(a), B2 = out(b);
+    return { p: [Ls[0], Ls[1]], lines: [[P(a), A2], [at.far || P(b), B2], [A2, B2], [[(A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2], [Ls[0], Ls[1]]]], arrows: [[A2, B2], [B2, A2]] };
   }
   if (d.t === 'ang') return angDim(d, E, P, [base[0] + d.off[0], base[1] + d.off[1]]) || at;
   if (d.t === 'rad' || d.t === 'dia') { const L = Math.hypot(d.off[0], d.off[1]); return roundDim(d, E.get(d.r[0].e), L > 1e-9 ? [d.off[0] / L, d.off[1] / L] : [1, 0], Ls, P); }
@@ -1928,8 +1978,12 @@ function dimPlace0(d, E, P) {
   // the side of a line a dimension goes: away from the middle of the sketch, so it sits outside the shape
   let mid = E.mid;
   if (!mid) { let n = 0; const m = [0, 0]; for (const e of E.values()) for (const q of e.t === 'line' ? [e.a, e.b] : e.t === 'spline' ? e.pts : [e.c]) { m[0] += q[0]; m[1] += q[1]; n++; } mid = E.mid = n ? [m[0] / n, m[1] / n] : [0, 0]; }
-  const out = (a, b, n) => { const c = P(mid), s = (((a[0] + b[0]) / 2 - c[0]) * n[0] + ((a[1] + b[1]) / 2 - c[1]) * n[1]) < -1e-6 ? -1 : 1; return [n[0] * s, n[1] * s]; };
-  if (d.t === 'len' && e0) { const a = P(e0.a), b = P(e0.b), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, n = out(a, b, [-dy / L * 24, dx / L * 24]); const A = [a[0] + n[0], a[1] + n[1]], B = [b[0] + n[0], b[1] + n[1]]; return { p: [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], lines: [[a, A], [b, B], [A, B]] }; }
+  // (24 pixels' worth out from a and b, square to them in the sketch. ends: those two and the way out, for a value dragged)
+  const across = (a, b) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, s = (((a[0] + b[0]) / 2 - mid[0]) * dy - ((a[1] + b[1]) / 2 - mid[1]) * dx) / L < -1e-6 ? -1 : 1, n = L > 1e-12 && (dx || dy) ? [dy / L * s, -dx / L * s] : [0, 0], w = pxToMm(24), A = P([a[0] + n[0] * w, a[1] + n[1] * w]), B = P([b[0] + n[0] * w, b[1] + n[1] * w]);
+    return { p: [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], lines: [[P(a), A], [P(b), B], [A, B]], ends: [a, b, n] };
+  };
+  if (d.t === 'len' && e0) return across(e0.a, e0.b);
   // a diameter: a line right across the circle through its centre, an arrow at each side, the value beyond one; a
   // radius: from the centre to the curve, one arrow (circles about one centre each at their own angle, clear of each other)
   if ((d.t === 'rad' || d.t === 'dia') && e0 && e0.c) { let turn = 0; if (e0.t === 'circle') for (const o of E.values()) { if (o === e0) break; if (o.t === 'circle' && Math.hypot(o.c[0] - e0.c[0], o.c[1] - e0.c[1]) < 1e-6) turn++; } const ang = e0.t === 'arc' ? (e0.a0 + arcSweep(e0) / 2) * Math.PI / 180 : Math.PI / 4 - turn * Math.PI / 6; return roundDim(d, e0, [Math.cos(ang), Math.sin(ang)], null, P); }
@@ -1940,9 +1994,7 @@ function dimPlace0(d, E, P) {
     else b = hpt(E, d.r[1]);
     const far = P(b);
     if (d.dir === 'h') b = [b[0], a[1]]; else if (d.dir === 'v') b = [a[0], b[1]];
-    const A = P(a), B = P(b), dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, n = out(A, B, [-dy / L * 24, dx / L * 24]);
-    const A2 = [A[0] + n[0], A[1] + n[1]], B2 = [B[0] + n[0], B[1] + n[1]];
-    return { p: [(A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2], lines: [[A, A2], [B, B2], [A2, B2]], far: d.dir ? far : null };
+    return Object.assign(across(a, b), { far: d.dir ? far : null });
   }
   if (d.t === 'ang') return angDim(d, E, P, null);
   return null;
@@ -1998,7 +2050,7 @@ export function mirrorPanel() {
   emit('icons', panel);
 }
 /* ---------- the sketch's bar of tools ---------- */
-const SK_TOOLS = [['select', 'Select (S)', 'select'], ['line', 'Line (L)', 'line'], ['cline', 'Centre line: a construction line', 'construct'], ['mline', 'Midpoint line: its middle, then an end', 'mline'],
+const SK_TOOLS = [['select', 'Select (S)', 'select'], ['line', 'Line (L)', 'line'], ['cline', 'Centre line: a construction line', 'cline'], ['mline', 'Midpoint line: its middle, then an end', 'mline'],
   ['rect', 'Corner rectangle (R)', 'rect'], ['crect', 'Centre rectangle', 'crect'], ['arect', 'Aligned rectangle: one side, then how far across', 'arect'],
   ['circle', 'Centre circle (C)', 'circle'], ['circle3', '3-point circle', 'circle3'], ['ellipse', 'Ellipse: its centre, the end of one half-width, the other', 'ellipse'],
   ['arc3', '3-point arc (A)', 'arc3'], ['tarc', 'Tangent arc (T)', 'tarc'], ['carc', 'Centre-point arc: its centre, its start, its end', 'carc'],
@@ -2013,6 +2065,7 @@ const SK_GROUPS = [['line', 'cline', 'mline'], ['rect', 'crect', 'arect', 'slot'
 const GROUP_NAMES = { line: 'lines', rect: 'rectangles and slots', circle: 'circles and ellipses', arc3: 'arcs', polygon: 'polygons', spline: 'splines', use: 'ways to bring shapes in', trim: 'ways to cut and extend', fillet: 'corners', mirror: 'copies and moves' };
 /* the constraints: kind, name, more of it (each is drawn with the picture of its kind, CAD_ICONS, here and on the sketch) */
 const SK_CONS = [['coincident', 'Coincident'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical'], ['parallel', 'Parallel'], ['perpendicular', 'Perpendicular'], ['tangent', 'Tangent'], ['equal', 'Equal'], ['midpoint', 'Midpoint'], ['concentric', 'Concentric'], ['symmetric', 'Symmetric'], ['normal', 'Normal', ': a line square to a circle or arc'], ['curvature', 'Curvature', ': a spline’s end bending as the shape it meets does'], ['fix', 'Fix']];
+const conShort = t => (SK_CONS.find(x => x[0] === t) || [t, t])[1];
 const conName = t => { const c = SK_CONS.find(x => x[0] === t); return c ? c[1] + (c[2] || '') : ''; };
 export function sketchBar() {
   const bar = document.getElementById('sketchBar');

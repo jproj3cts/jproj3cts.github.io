@@ -21,7 +21,7 @@ The line of text at the foot of the view says what to click for the tool that is
 | Key | Tool | How |
 |---|---|---|
 | L | Line | Click each point. Lines chain end to end. Right-click, Esc or a double-click ends the chain, and clicking the chain's first point closes it. |
-| | Centre line | A line drawn as construction: an axis to revolve about or to mirror in. |
+| | Centre line | A line drawn as construction: an axis to revolve about or to mirror in. Two clicks each; the tool stays in hand for the next. |
 | | Midpoint line | Its middle, then one end. The middle is held where you clicked. |
 | R | Corner rectangle | Two opposite corners. |
 | | Aligned rectangle | One side (two clicks), then how far across. For a rectangle on a slope. |
@@ -31,7 +31,7 @@ The line of text at the foot of the view says what to click for the tool that is
 | | Ellipse | Its centre, the end of one half-width (which turns it), then a point for the other. Size it with dimensions from its centre to its two end points. |
 | A | 3-point arc | Its two ends, then a point on it. |
 | T | Tangent arc | Start at the end of a line or arc, then click where it ends. |
-| | Centre-point arc | Its centre, where it starts, where it ends. It goes the short way round. |
+| | Centre-point arc | Its centre, where it starts, where it ends. It goes the short way round. An end held level with a point is where the arc's circle is level with it. |
 | | Slot | The two centres, then its width. |
 | G | Polygon | The centre, then a corner. The number of sides is at the right of the bar's second row, where each tool's own size is. |
 | | Polygon by a side | The centre, then the middle of a side. |
@@ -76,13 +76,13 @@ A point can be held on an ellipse or a spline with Coincident, as on a line or a
 
 Each constraint shows as a glyph, the picture on its button, beside what it holds. Click a glyph to select it and press Delete to remove it.
 
-With the Select tool (**S**), each click on a shape, a point, a dimension or a glyph adds it to what is chosen. A click on a chosen one lets it go, and a click on nothing lets all go. **Shift+click** does the same. After a constraint is put on, the next click starts a new choice.
+With the Select tool (**S**), each click on a shape, a point, a dimension or a glyph adds it to what is chosen. A click on a chosen one lets it go, and a click on nothing lets all go. **Shift+click** does the same. After a constraint is put on, the next click starts a new choice, and the hint line says so.
 
 Drag a box to choose the shapes wholly inside it. The ends and centres inside it of other shapes are chosen as points. Delete takes away the shapes, dimensions and constraints chosen; a point that belongs to a shape stays with it.
 
 **Right-click** a shape, a point, a dimension or a glyph for its menu: delete it, make a shape construction, change a dimension's value, or separate a point from what it is joined to. With several chosen, the menu is for them all. A right-drag still turns the view, and a right-click with a drawing tool on puts the tool down.
 
-A constraint that cannot hold with the others is refused and taken back, and so is one that would shrink a line to nothing or throw the shapes far out of place. One that is there already is not added again. Joining a spline to an arc with Tangent or Curvature bends the spline and leaves the arc as it is, unless only the arc can give way.
+A constraint that cannot hold with the others is refused and taken back. The message names the constraints and dimensions in its way, and their marks turn red until the next click: delete one of them to make room. Where no single one is in the way, the marks of what holds those shapes turn red. A constraint that would shrink a line to nothing or throw the shapes far out of place is refused too. One that is there already is not added again. Joining a spline to an arc with Tangent or Curvature bends the spline and leaves the arc as it is, unless only the arc can give way. If the spline's points have to go a long way, the page says how far, and Undo puts them back. It also says so if the spline could only bend by crossing itself. Tangent keeps the size of a circle or an arc, even one with no dimension, unless only its size can give way.
 
 ## Dimensions
 
@@ -136,7 +136,7 @@ A point dropped on the origin or on another point is joined to it. A ring and **
 
 | Key | Tool | How |
 |---|---|---|
-| M | Trim | Click a piece of a shape between the places other shapes cross it, and the piece goes. A trimmed ellipse or spline is still that ellipse or spline, shown over the stretch that is left, so its points, constraints and dimensions stay. |
+| M | Trim | Click a piece of a shape between the places other shapes cross it, and the piece goes. A trimmed ellipse or spline is still that ellipse or spline, shown over the stretch that is left, so its points, constraints and dimensions stay. A trimmed line has another length, so a Midpoint or an Equal on it goes, and the page says so. Nothing else moves. |
 | | Extend | Click a line near an end: the end carries on to the first shape in its way. |
 | | Split | Click a line or an arc where to cut it in two. The halves stay joined. |
 | | Sketch chamfer | Click a corner where two lines meet. The distance back from the corner along each line is in the bar, and is the size the chamfer shows. The corner is kept as for a fillet. |
@@ -147,7 +147,7 @@ A point dropped on the origin or on another point is joined to it. A ring and **
 | | Circular pattern | The same, about a point (x, y) and over an angle. |
 | | Transform | Click the shapes into the panel, then move them across and up, turn them and scale them (about their middle). What would hold them where they were is let go. |
 | | Intersection | Click a part: where it cuts the sketch's plane comes in as fixed shapes. |
-| | Silhouette | Click a curved face of the model: its outline, seen square on to the sketch, comes in as lines, circles and splines held where they are. They follow the face when the model changes. |
+| | Silhouette | Click a curved face of the model: its outline (that of the whole smooth side, for an ellipse or a spline pushed out), seen square on to the sketch, comes in as lines, circles and splines held where they are. They follow the face when the model changes. |
 | | Pierce | Click an edge of the model that goes through the sketch's plane: a point comes in where it does, and follows the edge when the model changes. A smooth rim made of several edges counts as one, and the place nearest the click is taken. |
 | | Insert DXF | A DXF file's lines, circles, arcs, ellipses, splines, polylines and text come in where the file puts them, selected, ready to drag or Transform. Blocks are put in where the drawing places them, and a hatch comes in as its outlines. A drawing in inches, feet, centimetres or metres is turned into millimetres. Dimensions and pictures in the file are not read. |
 | | Insert a picture | A PNG, JPEG, WebP or GIF under 2 MB is drawn on the sketch's plane to trace over. Set its width and angle in its panel (double-click it to open the panel again; the panel closes with the sketch) and drag it by its corner point. It comes in 100 mm wide, and the view moves back if that does not fit. It makes no regions and is saved in the file. |
@@ -161,4 +161,4 @@ Press **Enter**, or click **✓ Finish**, to finish. Finish and Cancel stay at t
 
 ## Regions
 
-The plane is cut by every shape that is not construction. Each closed area this leaves is a region. A circle inside a rectangle makes two regions: the ring, and the disc inside it. Click regions to choose what a feature uses. By default an extrude takes the regions that are not holes in another, so for the ring and disc it takes only the ring. With three or more outlines one inside another it [asks which you want](/jek/docs/jekcad/features/).
+The plane is cut by every shape that is not construction. Each closed area this leaves is a region. A circle inside a rectangle makes two regions: the ring, and the disc inside it. Click regions to choose what a feature uses. By default an extrude takes the regions that are not holes in another, so for the ring and disc it takes only the ring. Where shapes cross, no region lies inside another, so all the pieces are taken: the panel says so, and a click on a piece leaves it out. With three or more outlines one inside another it [asks which you want](/jek/docs/jekcad/features/).

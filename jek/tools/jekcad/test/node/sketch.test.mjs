@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addCons, addsNothing, dimDir, definedEnts, definedKnown, dragSketch, sketchGroups, solveDim, solveSketch, solveNear, dimMeasure, sketchId, normCons, normDims, curvePts, splineEnd } from '../../src/core/sketch.js';
+import * as SK from '../../src/core/sketch.js';
 import { rectEnts, regionsOf, defaultRegionPts, trimEnt, filletCorner, offsetEnts, mirrorEnts, slotEnts, polygonEnts, arc3, tangentArc, entCross, carryPt, carryRegions, alignedRectEnts, centreArc, chamferCorner, dropEnts, extendEnt, splitEnt, linearPattern, circularPattern, transformEnts, dxfEnts, normEnts, distToEnt } from '../../src/core/sketch-tools.js';
 import { evalExpr, evalVars, typedExpr } from '../../src/core/units.js';
 import { normDoc, newDoc, newFeature, prepareDoc, canMove, CAD_FORMAT } from '../../src/core/doc.js';
@@ -648,4 +649,52 @@ test('a dimension between two points is level, upright or straight by where its 
   for (const [at, want] of [[[25, 45], 'h'], [[12, -9], 'h'], [[65, 15], 'v'], [[-8, 6], 'v'], [[25, 15], null], [[25, 26], null], [[70, 60], null]]) { assert.equal(dimDir(p, q, at, px), want, at.join()); assert.equal(dimDir(q, p, at, px), want); }
   // in line on the screen: only the one that is not nothing, wherever the pointer is
   assert.equal(dimDir([0, 0], [30, 0.2], [60, 0], px), 'h'); assert.equal(dimDir([0, 0], [0.2, 30], [0, 60], px), 'v');
+});
+
+/* ---------- a change to a sketch leaves alone what it does not touch ---------- */
+const line = (id, a, b) => ({ id, t: 'line', a, b }), ring = (id, c, r) => ({ id, t: 'circle', c, r }), held = (id, t, ...r) => ({ id, t, r });
+const settledAs = sk => { const was = JSON.parse(JSON.stringify(sk.ents)); solveSketch(sk.ents, sk.cons, sk.dims); return Math.max(...sk.ents.flatMap((e, i) => ['a', 'b', 'c'].filter(k => e[k]).map(k => Math.hypot(e[k][0] - was[i][k][0], e[k][1] - was[i][k][1])))); };
+test('trim, extend and split: a line’s midpoint and equal go, as its length has changed, so nothing moves when the sketch is solved (CB-220)', () => {
+  const made = () => ({ ents: [line('l', [-40, 0], [0, 0]), line('m', [-40, 20], [0, 20]), line('x', [-10, -8], [-10, 8]), line('y', [12, -8], [12, 8]), ring('c', [-20, 0], 3)], cons: [held('q', 'equal', { e: 'l' }, { e: 'm' }), held('p', 'midpoint', { e: 'c', k: 'c' }, { e: 'l' }), held('h', 'horizontal', { e: 'l' })], dims: [] });
+  for (const [what, act] of [['trim', sk => trimEnt(sk, 'l', [-5, 0])], ['extend', sk => extendEnt(sk, 'l', [-1, 0])], ['split', sk => splitEnt(sk, 'l', [-15, 0])]]) {
+    const sk = made(); assert.ok(act(sk), what);
+    assert.ok(settledAs(sk) < 1e-6, what + ': nothing moves');
+    assert.ok(sk.cons.some(c => c.id === 'h') && !sk.cons.some(c => c.id === 'q' || c.id === 'p'), what + ': what still fits stays');
+  }
+});
+test('trim: an arc held tangent at the end that is cut away touches still, and nothing moves (CB-220)', () => {
+  const sk = { ents: [line('l', [-30, 0], [0, 0]), { id: 'a', t: 'arc', c: [0, 10], r: 10, a0: -90, a1: 60 }, line('x', [5, 5], [15, 5])], cons: [Object.assign(held('t', 'tangent', { e: 'l' }, { e: 'a' }), { at: 'p0' })], dims: [] };
+  assert.ok(trimEnt(sk, 'a', [10 * Math.sin(0.4), 10 - 10 * Math.cos(0.4)]));
+  assert.ok(sk.ents.find(e => e.id === 'a').a0 > -89, 'its start is cut away');
+  assert.ok(settledAs(sk) < 1e-6, 'nothing moves'); assert.ok(sk.cons.some(c => c.t === 'tangent'), 'still tangent');
+});
+test('tangent added by hand: a circle nothing sizes keeps its size, and gives way only where it must (CB-207)', () => {
+  const sk = { ents: [line('l', [-40, -20], [40, -20]), ring('c', [0, 20], 10)], cons: [], dims: [] };
+  assert.ok(addCons(sk, [held('t', 'tangent', { e: 'l' }, { e: 'c' })]).ok); near(sk.ents[1].r, 10); assert.equal(sk.dims.length, 0);
+  const at = (id, e, k, p) => Object.assign(held(id, 'fix', { e, k }), { at: p }), tied = { ents: [line('l', [-40, -20], [40, -20]), ring('c', [0, 0], 10)], cons: [at('1', 'l', 'a', [-40, -20]), at('2', 'l', 'b', [40, -20]), at('3', 'c', 'c', [0, 0])], dims: [] };
+  assert.ok(addCons(tied, [held('t', 'tangent', { e: 'l' }, { e: 'c' })]).ok); near(tied.ents[1].r, 20, 1e-5);
+});
+test('curvature that would make a spline cross itself is met another way where there is one, and it is said where there is not and how far its points went (CB-207)', () => {
+  const crosses = P => P.some((p, i) => P.some((q, j) => { if (j < i + 2 || !P[i + 1] || !P[j + 1]) return false; const s = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])); return s(p, P[i + 1], q) * s(p, P[i + 1], P[j + 1]) < 0 && s(q, P[j + 1], p) * s(q, P[j + 1], P[i + 1]) < 0; }));
+  for (const far of [[8, 18], [2, 25], [14, 10], [-2, 14]]) {
+    const pts = [[-10, 0], far, [26, -6], [42, 12]], sk = { ents: [{ id: 'a', t: 'arc', c: [-25, 0], r: 15, a0: 0, a1: 180 }, { id: 's', t: 'spline', pts: pts.map(p => p.slice()) }], cons: [held('j', 'coincident', { e: 's', k: 'q0' }, { e: 'a', k: 'p0' })], dims: [] };
+    assert.ok(!crosses(curvePts(sk.ents[1], 3)));
+    const r = addCons(sk, [Object.assign(held('t', 'tangent', { e: 's', k: 'q0' }, { e: 'a' }), { end: 'p0' }), held('k', 'curvature', { e: 's', k: 'q0' }, { e: 'a' })]), P = sk.ents[1].pts, moved = Math.max(...P.map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])));
+    assert.equal(crosses(curvePts(sk.ents[1], 3)), !!r.loop, 'a loop is said, from ' + far); if (far[1] === 18) assert.ok(r.ok && !r.loop, 'the one reported');
+    if (r.ok) near(r.bent || 0, moved, 1e-9, 'said'); else assert.ok(moved === 0 && /jump/.test(r.why), r.why);
+  }
+});
+test('a constraint that clashes: which of the others are in its way; two loose lines square to each other can be made parallel (CB-208)', () => {
+  const sk = { ents: [line('l', [-40, 0], [0, 0]), line('m', [-40, 10], [0, 10]), line('n', [20, -20], [20, 20]), line('o', [30, 0], [50, 0])], cons: [held('h', 'horizontal', { e: 'l' }), held('p', 'parallel', { e: 'l' }, { e: 'm' }), held('v', 'vertical', { e: 'n' }), held('z', 'horizontal', { e: 'o' })], dims: [] }, x = [held('x', 'parallel', { e: 'm' }, { e: 'n' })];
+  assert.equal(addCons(sk, x).why, 'clash');
+  assert.deepEqual(SK.clashWith(sk, x, 5000).map(c => c.id).sort(), ['h', 'p', 'v']);
+  const free = { ents: [line('l', [-40, 0], [0, 0]), line('n', [20, -20], [20, 20])], cons: [], dims: [] };
+  assert.ok(addCons(free, [held('x', 'parallel', { e: 'l' }, { e: 'n' })]).ok); near(free.ents[1].a[1], free.ents[1].b[1]);
+  near(Math.hypot(free.ents[1].b[0] - free.ents[1].a[0], free.ents[1].b[1] - free.ents[1].a[1]), 40);
+});
+test('a constraint is worked out among the shapes it is tied to alone: one refused in a sketch of 240 lines does not hold the page up', () => {
+  const sk = { ents: [], cons: [], dims: [] };
+  for (let i = 0; i < 60; i++) { const r = rectEnts([i * 12, 0], [i * 12 + 10, 8]); sk.ents.push(...r.ents); sk.cons.push(...r.cons); }
+  const t = Date.now(), r = addCons(sk, [held('x', 'parallel', { e: sk.ents[0].id }, { e: sk.ents[1].id })]);
+  assert.ok(!r.ok); assert.ok(Date.now() - t < 500, (Date.now() - t) + ' ms');
 });

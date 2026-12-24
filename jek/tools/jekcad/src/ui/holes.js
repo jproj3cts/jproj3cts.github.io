@@ -46,7 +46,7 @@ function likelySpots(M, i) {
     const o = C.o.map((x, n) => x + d[n] * (lo[0] + hi[0]) / 2 + w[n] * (lo[1] + hi[1]) / 2);
     // (a round face's is its edge's centre, but for the straight steps the edge is drawn in)
     const size = Math.hypot(hi[0] - lo[0], hi[1] - lo[1]);
-    if (!out.some(x => Math.hypot(...x.o.map((v, k) => v - o[k])) < 0.005 * size)) out.push({ o, words: 'the middle of the face' });
+    if (!out.some(x => Math.hypot(...x.o.map((v, k) => v - o[k])) < 0.005 * size)) out.push({ o, words: 'the middle of the face as it is now' });
   }
   by.set(i, out);
   return out;
@@ -146,6 +146,7 @@ export function holeRows(E) {
     btn('holeMove', 'Start again on that face', () => holeMoved(E)), btn('holeAlso', 'OK, then a new Hole there', () => holeAlso(E)), btn('holeKeep', 'Never mind', () => { E.other = null; holeAgain(); }));
   if (!n) return h('p', { class: 'cad-fhelp', id: 'holeHelp' }, 'Or choose a sketch that has points: each point is a hole.');
   return h('div', { class: 'cad-ask', id: 'holeHelp' }, h('p', null, 'Click the face again for another hole. Click a hole’s point to take it off.'),
+    h('p', null, 'If the part changes size, a hole stays where it is. Its exact place, set from the edges, holds it to them.'),
     btn('holeSizes', n === 1 ? 'Set its exact place…' : 'Set their exact places…', () => { E.then = () => holeSizes(E.f.sketch); okDialog(); }));
 }
 async function holeMoved(E) { const p = E.other, f = await holeFace(E, p); if (f) holeBegin(E, f.r, f.F, p); }
@@ -160,7 +161,7 @@ async function holeSizes(id) {
   const i = app.doc.features.findIndex(x => x.id === id);
   if (i < 0 || !await startSketch(app.doc.features[i], i, false)) return;
   setTool('dim');
-  toast('Click the point, then an edge of the part, and type the distance. Do the same for the other way. Then Finish.');
+  toast('Click the point, then an edge of the part, then where the size goes, and type it. Do the same for the other way. Then Finish.');
 }
 /* ---------- over the view: the points placed, and where a click would put the next ---------- */
 export function holeOverlay(c) {

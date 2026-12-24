@@ -45,7 +45,7 @@ Where the radius does not fit every edge chosen, the edges it fits are rounded a
 
 **Shell** hollows a part. Choose the faces to remove and the wall thickness, inward unless you choose Thicken outward.
 
-**Hole** drills a hole where you click a flat face: Simple, Tapped, Clearance, Counterbore or Countersink, blind or through all. A blind hole can end in a 118° drill tip. Near the middle of the face, or the centre of one of its round edges, the hole goes exactly there. Click the face again for another hole, and click a hole's point to take it off. If a face is chosen before you click **Hole**, the hole starts where you clicked it.
+**Hole** drills a hole where you click a flat face: Simple, Tapped, Clearance, Counterbore or Countersink, blind or through all. A blind hole can end in a 118° drill tip. Near the middle of the face, or the centre of one of its round edges, the hole goes exactly there. If the part changes size later, the hole stays where it is: **Set its exact place…** gives it sizes from the edges, which hold it to them. Click the face again for another hole, and click a hole's point to take it off. If a face is chosen before you click **Hole**, the hole starts where you clicked it.
 
 The holes are the points of a sketch on that face, which goes into the feature list before the Hole. **Set its exact place…** opens that sketch with Dimension ready: click the point, then an edge of the part, and type the distance. One Hole drills from one face; if you click another, the dialog offers to start again there or to finish this Hole and begin a new one. You can also draw the points yourself: Hole starts with the last sketch that has points and has not been used, or takes the one you click. Edit the Hole later to add points or take them off.
 

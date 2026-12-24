@@ -9,6 +9,7 @@ import { checkPanels } from './browser-panels.mjs';
 import { checkPicks } from './browser-picks.mjs';
 import { checkAsmRows, checkStudio } from './browser-studio.mjs';
 import { checkDrawing } from './browser-drawing.mjs';
+import { checkSketch2 } from './browser-sketch2.mjs';
 import { checkTidy } from './browser-tidy.mjs';
 import { checkSaving } from './browser-saving.mjs';
 import { checkSheet, checkViews } from './browser-views.mjs';
@@ -1171,6 +1172,7 @@ export async function check(pw, base, shots) {
     await checkFields(b, base, ok, shot);
     await checkPanels(b, base, ok, shot);
     await checkPicks(b, base, ok, shot);
+    await checkSketch2(b, base, ok, shot);
     // the bars, the panels, the hint line, what is marked signed out, the document's name, the view after Finish
     await checkLayout(b, base, ok, shot);
     await checkHoles(b, base, ok, shot);

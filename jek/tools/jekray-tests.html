@@ -22992,6 +22992,27 @@ const TESTS = [
     },
   },
   {
+    name: 'In 3D, Display has the switch for the names there, and greys the 2D bench’s; the card about saving is not marked by a drag',
+    why: 'the last visits on a laptop: Smaller names pressed four times in 3D and Names on the bench unticked, with nothing changed and nothing said; a drag begun as the card came up turned the page’s words red. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      const box = async () => { D.getElementById('btnDisplay').click(); for (let i = 0; i < 40 && !D.getElementById('infoDialog').open; i++) await wait(50); await wait(50); }, set = () => D.getElementById('rtDisplayNames2d');
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'mirror', id: 'm3', name: 'M', x: 0, y: 0, angle: 0 }] });
+      await box(); out.push(!set().disabled, !/Names in 3D/.test(D.getElementById('infoDialog').textContent)); D.getElementById('infoDialog').close();
+      await J.view3d.set(true); await wait(300);
+      try {
+        await box(); out.push(set().disabled);
+        const row = () => [...D.querySelectorAll('#infoDialog label')].find(l => /Names in 3D/.test(l.textContent)).querySelector('input'), was = row().checked;
+        row().click(); await wait(100); out.push(row().checked !== was, D.getElementById('btnNames3d').getAttribute('aria-checked') === String(!was)); row().click(); await wait(100);
+        D.getElementById('infoDialog').close();
+      } finally { J.view3d.set(false); await wait(200); }
+      const c = D.createElement('div'); c.className = 'rt-welcome rt-nudge'; D.getElementById('stage').append(c); out.push(W.getComputedStyle(c).userSelect === 'none'); c.remove();
+      if (!out.every(Boolean)) console.log('display', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A straight order reads 0.00°, a ray’s s and p halves are one ray under the Rays plot, a pattern’s rays are counted beside Rays, and a waist’s size and place have a row each',
     why: 'SP-238: a grating’s order 0 read “-0.00°”; the Readout had 91 rays and the plot’s line 182; a source of 3 rays sent 7 with nothing beside the 3; the waist’s row held its size and how far off it was. 1 when all hold',
     want: 1, tol: 0, unit: '',

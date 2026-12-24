@@ -1647,6 +1647,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-welcome { position: absolute; left: 0.8rem; bottom: 2.4rem; z-index: 7; max-width: min(24rem, calc(100% - 1.6rem)); max-height: calc(100% - var(--rt-top, 0px) - 4.6rem); overflow-y: auto; padding: 0.8rem 0.95rem;
     background: var(--jek-panel); color: var(--jek-ink); border-radius: 2px; box-shadow: 0 6px 24px rgba(0,0,0,0.35); font-size: 0.85rem; line-height: 1.45; }
   .rt-welcome h3 { margin: 0 0 0.35rem; padding-right: 1.8rem; font-size: 0.95rem; }
+  .rt-nudge { user-select: none; -webkit-user-select: none; }   /* a card that comes up by itself: a drag begun as it does marks none of the page's words */
+  .rt-plainset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .rt-plainset:disabled { opacity: 0.55; }
   /* the welcome note's and the tour's close, in the corner */
   .rt-wx { position: absolute; top: 0.3rem; right: 0.3rem; width: 1.9rem; height: 1.9rem; padding: 0; border: 0; border-radius: 2px;
     background: none; color: var(--jek-ink-soft); font: inherit; font-size: 1.35rem; line-height: 1; cursor: pointer; }
@@ -89914,16 +89917,19 @@ function showDisplay() {
   const theme = h('select', { id: 'rtDisplayTheme' }, ...themes.map(b => h('option', { value: b.dataset.theme }, b.textContent.replace('\u2713', '').trim())));
   const on = themes.find(b => b.getAttribute('aria-checked') === 'true'); if (on) theme.value = on.dataset.theme;
   theme.addEventListener('change', () => { const b = document.querySelector('#themeMenu [data-theme="' + theme.value + '"]'); if (b) b.click(); setTimeout(again); });
-  const look = poolItem('btnRayLook');
+  const look = poolItem('btnRayLook'), in3d = V3D.active();
   infoDialog('Display', [
     h('p', { class: 'note', style: 'margin-top:0' }, 'How the bench is drawn. None of it changes what the parts read.'),
     h('h3', null, 'The light'),
     tickRow('btnLightFade', 'Fade weak rays and beams', again),
     ...(look && !look.hidden ? [h('div', { style: 'margin-top:0.5rem' }, btn('btnRayLook', 'How the rays look\u2026'))] : []),
     h('h3', null, 'Names'),
-    tickRow('btnNames', 'Names on the bench', again),
-    h('div', { style: 'display:flex;gap:0.5rem;margin-top:0.3rem' }, btn('btnNamesUp', 'Larger names'), btn('btnNamesDown', 'Smaller names')),
-    tickRow('btnNamesFixed', 'A fixed size on screen', again),
+    // (in 3D its own switch, and the 2D bench's three greyed: they change nothing there)
+    ...(in3d ? [tickRow('btnNames3d', 'Names in 3D', again), h('p', { class: 'note', style: 'margin:0.5rem 0 0' }, 'These are for the bench in 2D:')] : []),
+    h('fieldset', { class: 'rt-plainset', id: 'rtDisplayNames2d', disabled: in3d ? '' : null },
+      tickRow('btnNames', 'Names on the bench', again),
+      h('div', { style: 'display:flex;gap:0.5rem;margin-top:0.3rem' }, btn('btnNamesUp', 'Larger names'), btn('btnNamesDown', 'Smaller names')),
+      tickRow('btnNamesFixed', 'A fixed size on screen', again)),
     h('h3', null, 'The bench'),
     tickRow('btnHoles', 'Grid holes on the bench', again),
     tickRow('btnRailToggle', 'Parts rail on the bench', again),

@@ -644,6 +644,50 @@ export function clipSegPlanes(P, W, c = ctx, sq = false) {
     c.clip('evenodd');
   }
 }
+/* Beams of several colours along one path (a source's lines before a prism, two lasers on one dichroic) are the light of
+   them together: their mix, each by its power, as bright as their powers' sum, as in 3D. Laid on one another as they came,
+   the last drawn hid the rest: eight colours made a yellow-green beam. items: { at: its two ends and its width at each on
+   the screen, px, colour, share }; gives each its group { all: the items, widest first, total }, or none where a beam is
+   alone or its path has one colour. Together: both ends within a pixel and a bit, either way along, and widths within a
+   factor of two (a colour spreads as its wavelength) */
+export function beamMates(items) {
+  const of = new Map();
+  if (new Set(items.map(q => q.colour)).size < 2) return of;
+  const cell = (x, y) => Math.round(x / 2) + ',' + Math.round(y / 2), cells = new Map(), tol = 1.3;
+  const near = (a, b, i, j) => Math.abs(a[i] - b[j]) <= tol && Math.abs(a[i + 1] - b[j + 1]) <= tol, like = (u, v) => Math.max(u, v) <= 2 * Math.min(u, v) + tol;
+  const groups = [];
+  for (const q of items) {
+    const a = q.at; let G = null;
+    for (let i = -1; i < 2 && !G; i++) for (let j = -1; j < 2 && !G; j++) for (const g of cells.get(cell(a[0] + 2 * i, a[1] + 2 * j)) || []) {
+      const b = g.all[0].at;
+      if (g.all[0].hole !== q.hole) continue;
+      if (near(a, b, 0, 0) && near(a, b, 2, 2) && like(a[4], b[4]) && like(a[5], b[5]) || near(a, b, 0, 2) && near(a, b, 2, 0) && like(a[4], b[5]) && like(a[5], b[4])) { G = g; break; }
+    }
+    if (G) {
+      if (!near(a, G.all[0].at, 0, 0) || !near(a, G.all[0].at, 2, 2)) q.at = [a[2], a[3], a[0], a[1], a[5], a[4]];      // (its ends and widths the way the first of them has them)
+      G.all.push(q); continue;
+    }
+    groups.push(G = { all: [q] });
+    for (const c of new Set([cell(a[0], a[1]), cell(a[2], a[3])])) { let L = cells.get(c); if (!L) cells.set(c, L = []); L.push(G); }
+  }
+  for (const G of groups) if (new Set(G.all.map(q => q.colour)).size > 1) {
+    G.all.sort((a, b) => b.at[4] + b.at[5] - a.at[4] - a.at[5]);
+    G.total = G.all.reduce((t, q) => t + q.share, 0);
+    for (const q of G.all) of.set(q, G);
+  }
+  return of;
+}
+/* The colour of beams together: the mean of theirs by their powers, its brightest channel as bright as theirs are by the
+   same mean. A colour says the hue alone, at its full; how much light there is, the strength it is drawn at says */
+export function mixColour(all) {
+  const m = [0, 0, 0]; let t = 0, top = 0;
+  for (const q of all) { const c = cssColour(q.colour), rgb = [c.r, c.g, c.b]; t += q.share; top += q.share * Math.max(...rgb); rgb.forEach((v, i) => { m[i] += q.share * v; }); }
+  const k = top / Math.max(...m, 1e-12) / (t || 1);
+  return 'rgb(' + m.map(v => Math.round(v * k)).join(',') + ')';
+}
+/* The strength to draw one of a list at, in its order, for the whole to come out at strength A: what is laid over it takes
+   its part of it away again. Where only some of them reach, at the rim, there is their part of it alone */
+export const mixAlpha = (all, q, A) => { const t = all.reduce((v, o) => v + o.share, 0); let over = 0; for (let k = all.length - 1; all[k] !== q; k--) over += all[k].share; return t > 0 ? A * q.share / t / (1 - A * over / t) : 0; };
 function drawBeams(fieldShown) {
   const B = lastTrace.beams;
   // (with Gaussian beams, each beam's envelope; in the diffracted field, a beam's only until its field is drawn in its place)
@@ -658,6 +702,7 @@ function drawBeams(fieldShown) {
      bench's longest side): run to the figure's edge, a spreading beam was a wedge across half the page */
   let stray = 0;
   if (figure && figure.tidy) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const e of project.elements) if (onTab(e) && e.type !== 'draw') { const b = worldBox(e); x0 = Math.min(x0, b.x0); x1 = Math.max(x1, b.x1); y0 = Math.min(y0, b.y0); y1 = Math.max(y1, b.y1); } if (isFinite(x0)) stray = Math.max(5, 0.125 * Math.max(x1 - x0, y1 - y0)); }
+  const items = [];
   for (const seg0 of B) {
     if (figure && figure.noLight) break;
     const seg = stray && !seg0.endEl && seg0.len > stray ? Object.assign({}, seg0, { len: stray }) : seg0;
@@ -665,12 +710,13 @@ function drawBeams(fieldShown) {
     if (closeupOn && fieldShown && fieldShown.has(seg.src)) continue;   // meaningless at this scale
     if (mode === 'field' && fieldShown && fieldShown.has(seg.src)) continue;
     const outline = false;
-    let drawnAs = null;
+    let drawnAs = null, at = null;
     if (!m2.has(seg.src)) m2.set(seg.src, m2Env(getEl(seg.src)));
     const M2 = m2.get(seg.src);
     const bA = beamAt(seg.qr, seg.qi, seg.n, seg.nm, M2), bB = beamAt(seg.qr + seg.len, seg.qi, seg.n, seg.nm, M2);
     if (bA && bB) {
-      const k = [sx(seg.x0), sy(seg.y0), sx(seg.x0 + seg.dx * seg.len), sy(seg.y0 + seg.dy * seg.len), bA.w * V().scale, bB.w * V().scale].map(Math.round).join(',') + seg.colour + outline;
+      at = [sx(seg.x0), sy(seg.y0), sx(seg.x0 + seg.dx * seg.len), sy(seg.y0 + seg.dy * seg.len), bA.w * V().scale, bB.w * V().scale];
+      const k = at.map(Math.round).join(',') + seg.colour + outline;
       if (done.has(k)) continue;
       drawnAs = k;
     }
@@ -705,34 +751,50 @@ function drawBeams(fieldShown) {
     const share = byPow ? beamPowerShare(seg, lastTrace, byPow) : (seg.w === undefined ? 1 : seg.w) / (tops.get(seg.src) || 1);
     if (byPow && !(powerFade(share) > 0.0025)) continue;
     if (drawnAs) done.add(drawnAs);         // (only once it is drawn: an unpolarised source's blocked half is not to stand for its lit half)
-    ctx.save(); clipSegPlanes(PL, seg.len + wMax * 6);
-    ctx.beginPath();
-    if (upIn.length === up.length) {
-      // two bands, either side of the hole
-      for (const [A, B2] of [[up, upIn], [dn, dnIn]]) {
-        A.forEach(([X, Y], i) => i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y));
-        for (let i = B2.length - 1; i >= 0; i--) ctx.lineTo(B2[i][0], B2[i][1]);
-        ctx.closePath();
-      }
-    } else {
-      up.forEach(([X, Y], i) => i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y));
-      for (let i = dn.length - 1; i >= 0; i--) ctx.lineTo(dn[i][0], dn[i][1]);
+    items.push({ at: at || [NaN, NaN, NaN, NaN, 0, 0], colour: seg.colour, share, hole: seg.hole || 0, seg, PL, wMax, up, dn, upIn, dnIn, outline });
+  }
+  const mates = beamMates(items);
+  for (const q of items) if (!mates.has(q)) drawBeam(q, !byPow);
+  for (const G of new Set(mates.values())) {
+    // (an edge of its own where the colours have spread apart, one of them all where they run together)
+    let edge = null;
+    for (const q of G.all) { if (!edge || Math.abs(q.at[4] - edge[0].at[4]) > 1.3 || Math.abs(q.at[5] - edge[0].at[5]) > 1.3) edge = []; edge.push(q); q.edge = edge; }
+    const part = (all, q, a) => mixAlpha(all, q, a(Math.min(1, all.reduce((t, o) => t + o.share, 0))));
+    const colour = mixColour(G.all);
+    for (const q of G.all) drawBeam(q, !byPow, a => part(G.all, q, a), a => part(q.edge, q, a), colour, mixColour(q.edge));
+  }
+  ctx.restore();
+}
+/* one beam's envelope, its edges and what is between them; fill, line: its part of a mix's strength (beamMates), given how
+   that follows from the mix's share; colour, edge: the mix's own */
+function drawBeam({ seg, share, PL, wMax, up, dn, upIn, dnIn, outline }, all, fill, line, colour = seg.colour, edge = colour) {
+  const own = a => a(share);
+  ctx.save(); clipSegPlanes(PL, seg.len + wMax * 6);
+  ctx.beginPath();
+  if (upIn.length === up.length) {
+    // two bands, either side of the hole
+    for (const [A, B2] of [[up, upIn], [dn, dnIn]]) {
+      A.forEach(([X, Y], i) => i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y));
+      for (let i = B2.length - 1; i >= 0; i--) ctx.lineTo(B2[i][0], B2[i][1]);
       ctx.closePath();
     }
-    ctx.fillStyle = lightInk(seg.colour);
-    ctx.globalAlpha = outline ? 0 : glowA(0.22 * beamFill(share, !byPow));
-    ctx.fill();
-    // stroke the two edges only: closing the path would draw a bar at every surface
-    ctx.globalAlpha = glowA((outline ? 0.35 * Math.min(1, seg.w || 1) : 0.6) * beamEdge(share, !byPow));
-    ctx.setLineDash(outline ? [3, 4] : []);
-    ctx.strokeStyle = lightInk(seg.colour);
-    ctx.lineWidth = 1;
-    for (const side of [up, dn]) {
-      ctx.beginPath();
-      side.forEach(([X, Y], i) => i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y));
-      ctx.stroke();
-    }
-    ctx.restore();
+  } else {
+    up.forEach(([X, Y], i) => i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y));
+    for (let i = dn.length - 1; i >= 0; i--) ctx.lineTo(dn[i][0], dn[i][1]);
+    ctx.closePath();
+  }
+  ctx.fillStyle = lightInk(colour);
+  ctx.globalAlpha = outline ? 0 : (fill || own)(p => glowA(0.22 * beamFill(p, all)));
+  ctx.fill();
+  // stroke the two edges only: closing the path would draw a bar at every surface
+  ctx.globalAlpha = (line || own)(p => glowA((outline ? 0.35 * Math.min(1, seg.w || 1) : 0.6) * beamEdge(p, all)));
+  ctx.setLineDash(outline ? [3, 4] : []);
+  ctx.strokeStyle = lightInk(edge);
+  ctx.lineWidth = 1;
+  for (const side of [up, dn]) {
+    ctx.beginPath();
+    side.forEach(([X, Y], i) => i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y));
+    ctx.stroke();
   }
   ctx.restore();
 }

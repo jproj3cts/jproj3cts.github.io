@@ -10,7 +10,7 @@ description: "Saving and opening .jekcad files, autosave, part studios in the cl
 
 ## .jekcad files
 
-**File › Save as .jekcad** downloads the part studio as a .jekcad file: its variables, its features in order, the rollback bar, and its parts' names, colours and materials. **File › Open** opens one, as does dropping it on the view. Saving and opening the file need no account. **Save** on the bar, and Ctrl+S, download it too, unless you have JEKrayPro: then they save to the cloud (below).
+**File › Save as .jekcad** downloads the part studio as a .jekcad file: its variables, its features in order, the rollback bar, and its parts' names, colours and materials. **File › Open** opens one, as does dropping it on the view. Saving and opening the file need no account. The first time you save a document that is still called Untitled, JEKcad asks for a name and offers one. **Save** on the bar, and Ctrl+S, download it too, unless you have JEKrayPro: then they save to the cloud (below).
 
 The part studio is kept in this browser as you work and comes back on the next visit. A sketch you had not finished, or a feature's panel you had not closed with OK, comes back open as you left it. **File › New** asks before it takes changes you have not saved off the page, an open sketch among them, and can save them first. Undo brings the last part studio back, with the sketch open. Deleting a tab or a drawing's sheet asks the same way. The dot at **Save** means there are changes since the last save. **File › Earlier versions in this browser…** lists the copies kept along the way: every few minutes, when the page was closed, and before another document took this one's place.
 
@@ -50,13 +50,15 @@ Signed in, **Import STEP or STL** opens your cloud folders, so a STEP file kept 
 | **Export all parts as STL** | Every part, as binary STL triangles |
 | A part's **⋯ › Export as STEP / STL** | That part alone |
 
+An exported file is named after the document. The tab's name follows where the document has several Part Studios, and for an assembly; the part's name follows when you export one part. A drawing takes its title if it has one.
+
 Exports need a free account. Sign in from the top right; your work stays in the page while you do.
 
 ## What each thing needs
 
 | What you do | What it needs |
 |---|---|
-| Open a .jekcad file or a shared link, look at it, measure it and save it as a .jekcad file | Nothing |
+| Open a .jekcad file, the example or a shared link, look at it, measure it and save it as a .jekcad file | Nothing |
 | Change a part studio (sketch, add or edit features, import STEP or STL) | A free account |
 | Export STEP or STL | A free account |
 | Keep part studios in the cloud, with their history | JEKrayPro, or a team with a plan |

@@ -4,16 +4,16 @@ import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { drwDxf, drwPdf } from '../ui/drawing.js';
 import { asmItems, bomOf } from '../ui/assembly.js';
 import { bomCsv, drawingFile } from '../core/drawing.js';
-import { editGate, app, askFirst, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, stepBack, toast, toastOffStaying, undo } from '../ui/app.js';
+import { editGate, app, askFirst, nameShown, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, stepBack, toast, toastOffStaying, undo } from '../ui/app.js';
 import { track } from '../../../shared/io/usage.js';
-import { CAD_FORMAT, CAD_STORE_KEY, appliedCount, newDoc, newFeature, partLook } from '../core/doc.js';
+import { CAD_FORMAT, CAD_STORE_KEY, UNTITLED, appliedCount, exportName, nameIdea, newDoc, newFeature, partLook, untitled } from '../core/doc.js';
 import { stepName } from '../core/stepnames.js';
 import { h } from '../../../shared/ui/dom.js';
 import { chooseFile } from '../../../shared/io/my-files.js';
 import { kernelAsk } from '../page/kernel.js';
 import { fit } from '../ui/view3d.js';
 import { benchKeeper, earlierDialog, keptHead, linkKept, wireKeeper } from '../../../shared/io/earlier.js';
-import { placeNew } from '../../../shared/core/bench-place.js';
+import { placeNew, placeNow } from '../../../shared/core/bench-place.js';
 import { copyHere, keepState, leftOf, openLeaves, openWork, reopenWork } from './unfinished.js';
 import { cloud, cloudOpening, saveBench, saver, savesToCloud } from './cloud.js';
 import { downloaded, hereSays } from '../../../shared/io/cloud-save.js';
@@ -69,7 +69,7 @@ export function openDocData(d, label, opts) {
   if (!(opts && opts.fresh)) { checkpoint(); if (back) stepBack(() => { undo(); back(); }); }
   setFile(d, opts && opts.stay); app.sel = []; app.editing = null; app.sketch = null; app.picked = null;
   emit('tab'); emit('sel'); emit('sketch'); emit('editing');
-  const nm = document.getElementById('docName'); if (nm) nm.value = app.file.name;
+  nameShown();
   if (cloudOpening) placeNew(cloud); else saver.leave(text, name);
   copyHere(!!(opts && opts.copy));
   changed();
@@ -79,16 +79,50 @@ export function openDocData(d, label, opts) {
   if (label) toast('Opened ' + label);
   return true;
 }
+/* asked before another document takes this one's place, only when something would go that is not saved: an open sketch or
+   panel counts. True to go on */
+async function mayLeave(title, go) {
+  const open = openWork();
+  return !(app.unsaved || open) || askFirst(title, 'This one goes from the page. Undo brings it back, until you close or reload the page.' + (open ? ' “' + open.f.name + '” is not finished: Save leaves it out, and Undo opens it again as it is.' : ''), go);
+}
+/* a part made already, to look at, turn, measure and section: no account is needed for any of that */
+export async function openExample() {
+  if (!await mayLeave('Open the example?', 'Open it')) return false;
+  let d;
+  try { const r = await fetch('demos/lens-mount-plate.jekcad'); if (!r.ok) throw new Error('the site gave ' + r.status); d = await r.json(); }
+  catch (err) { toast('Could not open the example: ' + err.message, true); return false; }
+  if (!openDocData(d)) return false;
+  toast('This is an example, a plate that holds a lens. Turn it with the right mouse button held down, and click a face or an edge to measure it');
+  return true;
+}
 export async function newDocument() {
   // (nothing in it yet, and nothing beside it: a new one would be the same, with an Undo step for nothing)
   if (app.file.tabs.length === 1 && !app.sketch && !app.editing && !app.doc.features.length && !app.doc.variables.length && !cloud) { toast('This Part Studio is new already: nothing has been drawn in it'); return; }
-  // (asked only when something would go that is not saved: an open sketch or panel counts)
-  const open = openWork();
-  if ((app.unsaved || open) && !await askFirst('Start a new Part Studio?', 'This one goes from the page. Undo brings it back, until you close or reload the page.' + (open ? ' “' + open.f.name + '” is not finished: Save leaves it out, and Undo opens it again as it is.' : ''), 'Start new')) return;
+  if (!await mayLeave('Start a new Part Studio?', 'Start new')) return;
   if (openDocData(newDoc())) toast('A new Part Studio. Undo brings the last one back');
   track('new', 'cad');
 }
-export function saveFile() {
+/* ---------- the document's name ---------- */
+/* a document without a name is asked for one as it is first saved, once: true when it can be saved */
+let nameless = 0;                                   // (the document whose name was left Untitled when asked)
+const named = v => { app.file.name = v; nameShown(); emit('doc'); scheduleSave(); };
+export const nameOffer = () => (untitled(app.file.name) ? nameIdea(app.file, new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })) : app.file.name);
+function nameFirst() {
+  if (!untitled(app.file.name) || nameless === placeNow()) return true;
+  if (document.getElementById('nameDialog')) return false;           // (asked already: Ctrl+S pressed again)
+  return new Promise(res => {
+    let out = false;
+    const inp = h('input', { type: 'text', id: 'nameBox', value: nameOffer(), spellcheck: 'false', maxlength: '120' });
+    const dlg = h('dialog', { class: 'rt-dialog', id: 'nameDialog', 'aria-labelledby': 'nameTitle' }, h('h2', { id: 'nameTitle' }, 'Name this document'),
+      h('form', { method: 'dialog', onsubmit: e => { e.preventDefault(); const v = inp.value.trim(); if (!v) { inp.focus(); return; } out = true; if (v === UNTITLED) nameless = placeNow(); named(v); dlg.close(); } },
+        h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'nameBox' }, 'Name'), inp)),
+        h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), h('button', { class: 'rt-btn primary', type: 'submit', id: 'nameSave' }, 'Save'))));
+    dlg.addEventListener('close', () => { dlg.remove(); res(out); });
+    document.body.append(dlg); dlg.showModal(); inp.select();
+  });
+}
+export async function saveFile() {
+  if (!await nameFirst()) return;
   const name = safeName(app.file.name) + '.jekcad';
   downloadFile(name, fileText(true), 'application/json'); toast(downloaded(name));
   if (!savesToCloud()) { app.unsaved = false; emit('saved'); }
@@ -175,9 +209,9 @@ export async function exportParts(fmt, ids) {
   const parts = app.asm ? items : app.result ? app.result.parts : [];
   if (!parts.length) { toast('There are no parts to export yet', true); return false; }
   const one = !app.asm && ids && ids.length === 1 ? parts.findIndex(p => p.id === ids[0]) : -1;
-  const base = safeName(app.asm ? app.asm.name || app.file.name : one >= 0 ? partLook(app.doc, ids[0], one).name : app.file.name);
+  const base = safeName(exportName(app.file, app.asm || app.doc, one >= 0 ? partLook(app.doc, ids[0], one).name : ''));
   try {
-    const bytes = app.asm ? await kernelAsk(fmt === 'stl' ? 'asmStl' : 'asmStep', { items }) : await kernelAsk(fmt === 'stl' ? 'stl' : 'step', { parts: ids || [] });
+    const bytes = app.asm ? await kernelAsk(fmt === 'stl' ? 'asmStl' : 'asmStep', { items }) : await kernelAsk(fmt === 'stl' ? 'stl' : 'step', { parts: ids || [], name: base });
     downloadFile(base + (fmt === 'stl' ? '.stl' : '.step'), bytes, fmt === 'stl' ? 'model/stl' : 'model/step');
     track('export', 'cad-' + fmt);
     toast('Exported ' + base + (fmt === 'stl' ? '.stl' : '.step') + ', in mm');
@@ -189,7 +223,7 @@ export async function exportPdf() {
   if (!accountGate('export a PDF')) return false;
   const out = await drwPdf();
   if (!out) { toast('Open a Drawing tab first: the + at the foot of the view adds one', true); return false; }
-  const name = safeName(drawingFile(app.drw, app.file.name)) + '.pdf';
+  const name = safeName(drawingFile(app.drw, untitled(app.file.name) ? '' : app.file.name)) + '.pdf';
   downloadFile(name, out.bytes, 'application/pdf');
   track('export', 'cad-pdf');
   toast('Exported ' + name);
@@ -200,7 +234,7 @@ export async function exportDxf() {
   if (!accountGate('export a DXF')) return false;
   const out = await drwDxf();
   if (!out) { toast('Open a Drawing tab first: the + at the foot of the view adds one', true); return false; }
-  const name = safeName(drawingFile(app.drw, app.file.name)) + '.dxf';
+  const name = safeName(drawingFile(app.drw, untitled(app.file.name) ? '' : app.file.name)) + '.dxf';
   downloadFile(name, out.bytes, 'application/dxf');
   track('export', 'cad-dxf');
   toast('Exported ' + name);
@@ -211,9 +245,10 @@ export function exportBom() {
   if (!accountGate('export a bill of materials')) return false;
   const rows = app.asm ? bomOf(asmItems(null, true)) : null;
   if (!rows || !rows.length) { toast('Open an Assembly with parts in it first', true); return false; }
-  downloadFile(safeName(app.asm.name) + ' BOM.csv', bomCsv(rows), 'text/csv');
+  const name = safeName(exportName(app.file, app.asm)) + ' BOM.csv';
+  downloadFile(name, bomCsv(rows), 'text/csv');
   track('export', 'cad-bom');
-  toast('Exported ' + safeName(app.asm.name) + ' BOM.csv');
+  toast('Exported ' + name);
   return true;
 }
 export function wireFiles() {
@@ -229,7 +264,11 @@ export function wireFiles() {
   stage.addEventListener('dragleave', () => stage.classList.remove('dropping'));
   stage.addEventListener('drop', e => { e.preventDefault(); stage.classList.remove('dropping'); const f = e.dataTransfer.files[0]; if (f) openAnyFile(f); });
   const nm = document.getElementById('docName');
-  nm.value = app.file.name;
+  on('example', openExample); document.getElementById('btnExample').addEventListener('click', openExample);
+  nameShown();
+  nm.addEventListener('focus', () => { if (untitled(nm.value)) nm.select(); });
   nm.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') nm.value = app.file.name; nm.blur(); } });
-  nm.addEventListener('change', () => { const v = nm.value.trim(); if (v && v !== app.file.name) { checkpoint(); app.file.name = v; changed(); } });
+  // (a first name is no step to undo: undoing past it leaves the name, ui/app.js)
+  nm.addEventListener('change', () => { const v = nm.value.trim(); if (v && v !== app.file.name) { if (!untitled(app.file.name)) checkpoint(); app.file.name = v; changed(); } });
+  nm.addEventListener('blur', nameShown);
 }

@@ -293,14 +293,14 @@ export async function checkSketching(b, base, ok, settled, shot) {
     await pick('circle', 'circle3'); await click([-10, 0]); await click([10, 0]); await move([0, 9]); await p.waitForTimeout(100); const marked = await p.evaluate(() => window.JEKcad.sk.marked);
     if (shot) await shot(p, 'jekcad-circle3'); await p.keyboard.press('Escape');
     ok('Every point clicked so far for a 3-point circle is marked (CB-159)', marked === 2, String(marked)); await p.click('#sketchCancel'); await settled(p);
-    // a corner of the model a line ends on: its own mark, with a tip; Fix on a line of the sketch keeps the anchor
+    // a corner of the model a line ends on: its own mark, with a tip; Fix on a line of the sketch has its button's picture
     await block([{ id: 'c', t: 'point', c: [0, 40], ref: true, k: true, src: { kind: 'vertex', part: 'x', faces: ['a'], pt: [0, 40, 6] } }, { id: 'l', t: 'line', a: [10, 10], b: [30, 25] }]);
     await p.evaluate(() => { const f = window.JEKcad.app.doc.features[3]; f.cons = [{ id: 'f1', t: 'fix', r: [{ e: 'c', k: 'c' }], at: [0, 40] }, { id: 'f2', t: 'fix', r: [{ e: 'l', k: 'a' }], at: [10, 10] }]; });
     await p.evaluate(() => { const P = CanvasRenderingContext2D.prototype, was = P.fillText; window.glyphs = []; P.fillText = function (t, ...a) { window.glyphs.push(t); return was.call(this, t, ...a); }; });
     await openLast(); await move([15, 30]); await p.evaluate(() => { window.glyphs.length = 0; }); await move([16, 30]); await p.waitForTimeout(150);
-    const glyphs = await p.evaluate(() => [...new Set(window.glyphs)].join(' ')), tip = async id => { const q = await p.evaluate(k => { const l = window.JEKcad.sk.labels.find(z => z.item.t === 'con' && z.item.id === k); return l && [(l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2]; }, id), o = await p.locator('#over').boundingBox(); if (!q) return 'no mark'; await p.mouse.move(o.x + q[0], o.y + q[1], { steps: 2 }); await p.waitForTimeout(120); return p.evaluate(() => document.getElementById('over').title); };
+    const glyphs = await p.evaluate(() => [...new Set(window.glyphs)].join(' ')), marks = await p.evaluate(() => window.JEKcad.sk.labels.filter(z => z.item.t === 'con').map(z => z.mark).sort().join()), tip = async id => { const q = await p.evaluate(k => { const l = window.JEKcad.sk.labels.find(z => z.item.t === 'con' && z.item.id === k); return l && [(l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2]; }, id), o = await p.locator('#over').boundingBox(); if (!q) return 'no mark'; await p.mouse.move(o.x + q[0], o.y + q[1], { steps: 2 }); await p.waitForTimeout(120); return p.evaluate(() => document.getElementById('over').title); };
     const t1 = await tip('f1'), t2 = await tip('f2'); await move([20, 35]); await p.waitForTimeout(120); const t3 = await p.evaluate(() => document.getElementById('over').title);
-    ok('A corner brought in from the model has a mark of its own, which says what it is under the pointer; Fix keeps the anchor (CB-164)', /▣/.test(glyphs) && /⚓/.test(glyphs) && /Held to the model/.test(t1) && /Fix/.test(t2) && t3 === '', JSON.stringify([glyphs, t1, t2, t3]));
+    ok('A corner brought in from the model has a mark of its own, which says what it is under the pointer; Fix keeps its button’s picture (CB-164)', /▣/.test(glyphs) && marks === 'fix,tied' && /Held to the model/.test(t1) && /Fix/.test(t2) && t3 === '', JSON.stringify([glyphs, marks, t1, t2, t3]));
     if (shot) await shot(p, 'jekcad-held'); await p.click('#sketchCancel'); await settled(p);
   });
 

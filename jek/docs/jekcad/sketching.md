@@ -33,7 +33,7 @@ The line of text at the foot of the view says what to click for the tool that is
 | T | Tangent arc | Start at the end of a line or arc, then click where it ends. |
 | | Centre-point arc | Its centre, where it starts, where it ends. It goes the short way round. |
 | | Slot | The two centres, then its width. |
-| G | Polygon | The centre, then a corner. The number of sides is in the bar. |
+| G | Polygon | The centre, then a corner. The number of sides is at the right of the bar's second row, where each tool's own size is. |
 | | Polygon by a side | The centre, then the middle of a side. |
 | | Spline | Click the points it goes through. Right-click, Enter or a double-click ends it; clicking its first point closes it. |
 | | Bézier curve | Click its start, the points that steer it, and its end; right-click or Enter ends it. |
@@ -42,7 +42,7 @@ The line of text at the foot of the view says what to click for the tool that is
 | P | Point | A click. Points mark holes. |
 | Q | Construction | Turns the selected shapes into construction shapes, or back. With nothing selected, the next shapes drawn are construction. Construction shapes are dashed and make no regions. |
 
-As you draw, JEKcad infers constraints and shows each one as a glyph by the pointer. **●** means coincident with a point, **M** the middle of a line, **⌒** on a curve, **H** horizontal and **V** vertical. A tangent arc is held tangent where it starts.
+As you draw, JEKcad infers constraints and shows each one as a small mark by the pointer: **●** for coincident with a point, and for the others the picture on the constraint's button (the middle of a line, on a curve, horizontal, vertical). A tangent arc is held tangent where it starts.
 
 The same inference reaches the model. Move the pointer within a few pixels of a corner or an edge of a part and the point snaps to it. It also snaps to the middle of a straight edge (**M**) and the centre of a round one (**◎**). Click, and the point is held there: the edge comes into the sketch as a fixed construction line, circle or arc, and the point is constrained to it. A corner comes in as a fixed point. When the model changes and that edge or corner moves, the sketch moves with it.
 
@@ -56,7 +56,7 @@ While you draw, the size of the shape shows by the pointer: a line's length, a r
 
 ## Constraints
 
-Select shapes or points, then click a constraint in the sketch bar:
+Select shapes or points, then click a constraint in the second row of the sketch bar. Each is a picture of what it does. Its name is beside it in a wide window, and in its tip in any window:
 
 | Constraint | Select |
 |---|---|
@@ -74,7 +74,7 @@ Select shapes or points, then click a constraint in the sketch bar:
 
 A point can be held on an ellipse or a spline with Coincident, as on a line or a circle. Click a point and the curve, then Coincident.
 
-Each constraint shows as a glyph beside what it holds. Click a glyph to select it and press Delete to remove it.
+Each constraint shows as a glyph, the picture on its button, beside what it holds. Click a glyph to select it and press Delete to remove it.
 
 With the Select tool (**S**), each click on a shape, a point, a dimension or a glyph adds it to what is chosen. A click on a chosen one lets it go, and a click on nothing lets all go. **Shift+click** does the same. After a constraint is put on, the next click starts a new choice.
 
@@ -157,7 +157,7 @@ Ctrl+C and Ctrl+V copy and paste shapes, with the constraints between them. Ctrl
 
 A sketch opened again starts with the Select tool, with its sizes worked out from the variables as they are now.
 
-Press **Enter**, or click **✓ Finish**, to finish. **Cancel** leaves the sketch as it was before you opened it. If you had changed it, Undo (Ctrl+Z) straight afterwards opens it again as you left it.
+Press **Enter**, or click **✓ Finish**, to finish. Finish and Cancel stay at the right of the bar whatever tool is in hand. Both put the view back as it stood before the sketch was opened, except that Finish leaves a view you turned yourself while sketching. The first sketch of a document drawn from a view flat on its plane ends in a view from a corner. **Cancel** leaves the sketch as it was before you opened it. If you had changed it, Undo (Ctrl+Z) straight afterwards opens it again as you left it.
 
 ## Regions
 

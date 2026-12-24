@@ -121,9 +121,27 @@ export function normDoc(d) {
   const rb = Number.isInteger(d.rollback) && d.rollback >= 0 && d.rollback < feats.length ? d.rollback : null;
   // (an empty one has no parts whose colours could change)
   const palette = d.palette === 2 || !feats.length ? { palette: 2 } : {};
-  return Object.assign({ format: CAD_FORMAT, version: CAD_VERSION, name: isStr(d.name, 120) && d.name.trim() ? d.name : 'Part Studio 1', units: 'mm', variables: vars, features: feats, rollback: rb, parts, hide }, palette);
+  return Object.assign({ format: CAD_FORMAT, version: CAD_VERSION, name: docNameOf(d), units: 'mm', variables: vars, features: feats, rollback: rb, parts, hide }, palette);
 }
 export const newDoc = () => normDoc({});
+/* ---------- the document's name: its own, and not a tab's ----------
+   A new one is Untitled until it is named. A file that says nothing of its name is called what it always was */
+export const UNTITLED = 'Untitled';
+const docNameOf = d => (isStr(d.name, 120) && d.name.trim() ? d.name : d.format || d.tabs || d.features ? 'Part Studio 1' : UNTITLED);
+export const untitled = name => !name || name === UNTITLED;
+/* a name to offer for a document without one, from what is in it: a drawing's title, the file imported, the name given to
+   a part or to a tab, or the day */
+export function nameIdea(file, date) {
+  const named = [...file.tabs.map(t => t.title && t.title.title), ...file.tabs.flatMap(t => (t.features || []).filter(f => f.type === 'import' && f.file).map(f => f.file.replace(/\.\w+$/, ''))),
+    ...file.tabs.flatMap(t => Object.values(t.kind === 'studio' ? t.parts : {}).map(p => p.name)), ...file.tabs.map(t => (/^(Part Studio|Assembly|Drawing) \d+$/.test(t.name) ? '' : t.name))];
+  return (named.map(x => String(x || '').trim()).find(Boolean) || 'Part, ' + date).slice(0, 120);
+}
+/* the name of a file exported: the document's, then the tab's where there are others of its kind (and always an
+   assembly's), then the part's if it is of one part. A document not named yet lends no name */
+export function exportName(file, tab, part) {
+  const doc = untitled(file.name) ? '' : file.name.trim(), many = !part && (tab.kind !== 'studio' || !doc || file.tabs.filter(t => t.kind === 'studio').length > 1);
+  return [doc, many ? tab.name : '', part].map(x => String(x || '').trim()).filter((x, i, a) => x && a.indexOf(x) === i).join(' - ') || tab.name;
+}
 /* ---------- the whole document: tabs, each a Part Studio or an Assembly ----------
    A .jekcad file with one Part Studio and nothing else is written as that Part Studio (as every file was before
    there were tabs, so those open as they did); with more, as { version: 2, name, tabs, active }. */
@@ -154,8 +172,7 @@ export function normFile(d) {
   for (const t of tabs) if (t.kind === 'assembly') { t.instances = t.instances.filter(I => !I.asm || !holds(asms.get(I.asm), t.id, 0)); const live = new Set(t.instances.map(I => I.id)); t.mates = t.mates.filter(m => live.has(m.a.inst) && live.has(m.b.inst)); }
   // a drawing is of a Part Studio or an Assembly that is there (else of the first Part Studio)
   for (const t of tabs) if (t.kind === 'drawing' && !tabs.some(x => x.id === t.of && x.kind !== 'drawing')) { t.of = tabs.find(x => x.kind === 'studio').id; t.part = null; t.dims = t.dims.filter(m => m.t === 'ext'); }
-  const name = isStr(d.name, 120) && d.name.trim() ? d.name : 'Part Studio 1';
-  return { format: CAD_FORMAT, version: FILE_VERSION, name, tabs, active: tabs.some(t => t.id === d.active) ? d.active : tabs[0].id };
+  return { format: CAD_FORMAT, version: FILE_VERSION, name: docNameOf(d), tabs, active: tabs.some(t => t.id === d.active) ? d.active : tabs[0].id };
 }
 /* the document as it is written: one Part Studio alone as that Part Studio, anything more as it is */
 export function fileData(file) {

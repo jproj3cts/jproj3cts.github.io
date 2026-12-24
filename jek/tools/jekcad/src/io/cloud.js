@@ -3,10 +3,10 @@ import { appHooks } from '../../../shared/core/app-hooks.js';
 import { designPro, designWhy, needsShown } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { h } from '../../../shared/ui/dom.js';
-import { app, closeMenus, emit, fileText, setStatus, toast, toastOffStaying } from '../ui/app.js';
+import { app, closeMenus, emit, fileText, nameShown, setStatus, toast, toastOffStaying } from '../ui/app.js';
 import { copyHere } from './unfinished.js';
 import { plainView } from '../ui/view3d.js';
-import { keepWorkNow, openDocData, saveFile, savedLink, scheduleSave } from './files.js';
+import { keepWorkNow, nameOffer, openDocData, saveFile, savedLink, scheduleSave } from './files.js';
 import { API_BASE, account, accountKnown, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { cadSignIn } from './cad-account.js';
 import { placeNow } from '../../../shared/core/bench-place.js';
@@ -43,7 +43,7 @@ export function cloudRestore() {
   const l = savedLink();
   if (l && l.id) { delete l.newer; setCloud(l); }
 }
-function setName(name) { app.file.name = name; document.getElementById('docName').value = name; }
+function setName(name) { app.file.name = name; nameShown(); }
 const cloudContent = () => fileText();
 export const saver = cloudSaver({
   thing: 'Part Studio', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
@@ -109,7 +109,7 @@ export function newCloudBench(ws) {
   if (!places.length) return;
   let dlg = document.getElementById('cloudNewDialog');
   if (dlg) dlg.remove();
-  const name = h('input', { type: 'text', id: 'cloudNewName', value: app.file.name || 'Part Studio 1', spellcheck: 'false', maxlength: '120' });
+  const name = h('input', { type: 'text', id: 'cloudNewName', value: nameOffer(), spellcheck: 'false', maxlength: '120' });
   const where = h('select', { id: 'cloudNewWhere' }, ...places.map(w => h('option', { value: w.id }, placeName(w))));
   where.value = places.some(w => w.id === ws) ? ws : places[0].id;
   const note = h('p', { class: 'rt-subsmall' });
@@ -123,7 +123,7 @@ export function newCloudBench(ws) {
     h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), go));
   document.body.append(dlg);
   go.addEventListener('click', async () => {
-    const wsId = where.value, nm = name.value.trim() || 'Part Studio 1';
+    const wsId = where.value, nm = name.value.trim() || nameOffer();
     go.disabled = true;
     try {
       setName(nm); scheduleSave();
@@ -284,7 +284,7 @@ export function cloudGates() {
   hist.disabled = !cloud; hist.title = cloud ? 'The versions the cloud keeps, on JEKsuite: open or restore one, on any computer (it opens in its own tab)' : 'This Part Studio is not in the cloud yet: Save to cloud first';
 }
 export function wireCloud() {
-  appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) { toastOffStaying(); saver.sendLeft(cloud, text, name); } saver.backTo(at); document.getElementById('docName').value = app.file.name; };
+  appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) { toastOffStaying(); saver.sendLeft(cloud, text, name); } saver.backTo(at); nameShown(); };
   appHooks.cadCloudChanged = cloudChanged; appHooks.cadCloudLinked = () => !!cloud;
   appHooks.cadAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }

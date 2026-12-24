@@ -2,6 +2,7 @@ import { checkRetry, mockAccount } from '../../shared/test/cloud.mjs';
 import { mockStudio } from './studio.mjs';
 import { checkSketching } from './sketching.mjs';
 import { checkFields } from './browser-fields.mjs';
+import { checkLayout } from './browser-layout.mjs';
 import { checkModel } from './browser-model.mjs';
 import { checkHoles } from './browser-holes.mjs';
 import { checkPanels } from './browser-panels.mjs';
@@ -160,7 +161,7 @@ export async function check(pw, base, shots) {
     await shot(p, 'jekcad-error');
     await p.evaluate(() => { window.JEKcad.app.doc.features[2].radius = '2'; window.JEKcad.changed(); }); await regen();
     // save the .jekcad and open it again
-    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btnSave')]);
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btnSave').then(() => p.click('#nameSave'))]);      // (a first save asks for a name, and offers one)
     const saved = JSON.parse(readFileSync(await dl.path(), 'utf8'));
     ok('Save: a .jekcad file of the feature list', dl.suggestedFilename().endsWith('.jekcad') && saved.format === 'jekcad' && saved.features.length === 3 && saved.variables[0].name === 'h', dl.suggestedFilename() + ' ' + JSON.stringify(saved).slice(0, 200));
     await p.evaluate(() => window.JEKcad.load({ format: 'jekcad', features: [] })); await regen();
@@ -238,11 +239,11 @@ export async function check(pw, base, shots) {
     await p.evaluate(() => { document.querySelector('[data-theme="dark"]').click(); });
     // ---- a new Part Studio, for what 0.2 added ----
     await p.evaluate(() => window.JEKcad.load({ format: 'jekcad', features: [] })); await regen();
-    const lay = await p.evaluate(() => { const st = document.getElementById('stage').getBoundingClientRect(), sd = document.getElementById('side').getBoundingClientRect(); return { bottom: Math.round(innerHeight - st.bottom), tabs: Math.round(document.getElementById('tabBar').getBoundingClientRect().height), right: Math.round(innerWidth - st.right), gap: Math.round(st.left - sd.right) }; });
+    const lay = await p.evaluate(() => { const st = document.getElementById('stage').getBoundingClientRect(), sd = document.getElementById('side').getBoundingClientRect(); return { bottom: Math.round(innerHeight - st.bottom), hint: Math.round(document.getElementById('hintBar').getBoundingClientRect().height), tabs: Math.round(document.getElementById('tabBar').getBoundingClientRect().height), right: Math.round(innerWidth - st.right), gap: Math.round(st.left - sd.right) }; });
     await p.click('#sideTab');
     const wide = await p.evaluate(() => ({ left: Math.round(document.getElementById('stage').getBoundingClientRect().left), off: document.getElementById('cadMain').classList.contains('side-off'), exp: document.getElementById('sideTab').getAttribute('aria-expanded') }));
     await p.click('#sideTab');
-    ok('The view fills the window to its edges, the tabs at its foot; the tab on the feature list closes it (the view takes its room) and opens it again', lay.bottom === 0 && lay.tabs > 20 && lay.tabs < 40 && lay.right === 0 && lay.gap === 0 && wide.left === 0 && wide.off && wide.exp === 'false' && await p.evaluate(() => !document.getElementById('cadMain').classList.contains('side-off')), JSON.stringify([lay, wide]));
+    ok('The view fills the window to its edges, down to the hint line, the tabs at its foot; the tab on the feature list closes it (the view takes its room) and opens it again', lay.bottom === lay.hint && lay.hint > 15 && lay.hint < 30 && lay.tabs > 20 && lay.tabs < 40 && lay.right === 0 && lay.gap === 0 && wide.left === 0 && wide.off && wide.exp === 'false' && await p.evaluate(() => !document.getElementById('cadMain').classList.contains('side-off')), JSON.stringify([lay, wide]));
     // a centre rectangle, sized by typing straight after it is drawn
     await p.click('[data-feature="sketch"]'); await p.click('.cad-frow-p[data-plane="top"]');
     await p.waitForFunction(() => window.JEKcad.sketchOn() && window.JEKcad.app.sketch.F, null, { timeout: 15000 }).catch(() => {});
@@ -514,7 +515,7 @@ export async function check(pw, base, shots) {
     await p.click('#sketchOk'); await regen();
     await p.click('[data-feature="extrude"]'); await p.waitForSelector('#fd-depth'); await p.fill('#fd-depth', '2'); await p.waitForTimeout(400); await p.click('#featureOk'); await regen();
     const made = await p.evaluate(() => window.JEKcad.app.result.parts.map(x => +x.volume.toFixed(1)).sort((x, y) => x - y));
-    ok('More sketch tools, from the arrows by their groups: an ellipse, a spline closed on its first point, a circle patterned four in a row by its panel; all extruded', /line,rect,circle,arc3,polygon,spline,point,use,trim,fillet,mirror/.test(groups) && sk.kinds === 'ellipse,spline!,circle,circle,circle,circle' && sk.xs === '-30,-18,-6,6' && sk.el && sk.dias === 4 && made.length === 6 && made.slice(0, 4).every(x => near(x, Math.PI * 9 * 2, 0.2)) && made.some(x => near(x, Math.PI * 12 * 5.97 * 2, 2)), JSON.stringify([groups, sk, made]));
+    ok('More sketch tools, from the arrows by their groups: an ellipse, a spline closed on its first point, a circle patterned four in a row by its panel; all extruded', /line,rect,circle,arc3,polygon,spline,use,trim,fillet,mirror/.test(groups) && sk.kinds === 'ellipse,spline!,circle,circle,circle,circle' && sk.xs === '-30,-18,-6,6' && sk.el && sk.dias === 4 && made.length === 6 && made.slice(0, 4).every(x => near(x, Math.PI * 9 * 2, 0.2)) && made.some(x => near(x, Math.PI * 12 * 5.97 * 2, 2)), JSON.stringify([groups, sk, made]));
     // a feature's dialog does not bring hidden sketches back into the view: only the one it uses shows
     await p.evaluate(() => window.JEKcad.load({ format: 'jekcad', features: [] })); await regen();
     for (const d of ['10', '20']) { await p.dblclick('.cad-frow-p[data-plane="top"] .nm'); await p.waitForFunction(() => window.JEKcad.sketchOn() && window.JEKcad.app.sketch.F, null, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(150); await p.keyboard.press('c'); await clickUV([0, 0]); await moveUV([3, 1]); await p.keyboard.type(d); await p.keyboard.press('Enter'); await p.click('#sketchOk'); await regen(); await p.click('[data-feature="extrude"]'); await p.waitForSelector('#fd-depth'); await p.waitForTimeout(300); await p.click('#featureOk'); await regen(); }
@@ -613,7 +614,7 @@ export async function check(pw, base, shots) {
       await q.click('[data-feature="sketch"]'); await q.click('.cad-frow-p[data-plane="top"]');
       await q.waitForFunction(() => window.JEKcad.sketchOn() && window.JEKcad.app.sketch.F, null, { timeout: 15000 }).catch(() => {});
       await q.waitForTimeout(200);
-      await grp('point', 'text'); await cl([-30, 10]);
+      await q.click('[data-sktool="text"]'); await cl([-30, 10]);
       await q.waitForSelector('#skEdit', { timeout: 4000 }).catch(() => {});
       await q.fill('#ske-s', 'JEK 8'); await q.fill('#ske-h', '8'); await q.click('#skEditOk'); await q.waitForTimeout(200);
       const txt = await q.evaluate(() => window.JEKcad.app.sketch.f.ents.filter(e => e.t === 'text').map(e => e.s + '/' + e.h).join());
@@ -684,7 +685,7 @@ export async function check(pw, base, shots) {
       E = await entsOf(); const bz = E.find(e => e.cv), ln = E.find(e => e.t === 'line');
       const flat = bz && ln && bz.pts.slice(1).every(pt => Math.abs(pt[1] - ln.a[1]) < 1e-5);
       // a text in the serif font, mirrored in a construction line
-      await grp('point', 'text'); await cl([10, 20]);
+      await q.click('[data-sktool="text"]'); await cl([10, 20]);
       await q.waitForSelector('#ske-font', { timeout: 4000 }).catch(() => {});
       await q.fill('#ske-s', 'R4'); await q.selectOption('#ske-font', 'serif'); await q.fill('#ske-h', '6'); await q.click('#skEditOk'); await q.waitForTimeout(200);
       await grp('line', 'cline'); await cl([40, 10]); await cl([40, 40]); await rc();
@@ -1169,6 +1170,8 @@ export async function check(pw, base, shots) {
     await checkFields(b, base, ok, shot);
     await checkPanels(b, base, ok, shot);
     await checkPicks(b, base, ok, shot);
+    // the bars, the panels, the hint line, what is marked signed out, the document's name, the view after Finish
+    await checkLayout(b, base, ok, shot);
     await checkHoles(b, base, ok, shot);
     await checkAsmRows(b, base, ok, shot);
     await checkDrawing(b, base, ok, shot);

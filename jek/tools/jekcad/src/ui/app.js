@@ -1,8 +1,8 @@
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { h } from '../../../shared/ui/dom.js';
-import { placeSplit, placeStep } from '../../../shared/core/bench-place.js';
+import { placeNow, placeSplit, placeStep } from '../../../shared/core/bench-place.js';
 import { acctWhy, keepHere } from '../../../shared/ui/pro.js';
-import { appliedCount, fileData, normFile, stepSays } from '../core/doc.js';
+import { appliedCount, fileData, normFile, stepSays, untitled } from '../core/doc.js';
 import { carryRegions } from '../core/sketch-tools.js';
 import { KW, kernelAsk, kernelHas, kernelStop } from '../page/kernel.js';
 
@@ -49,6 +49,13 @@ export function bindTab() {
   if (t.kind === 'studio') app.doc = t;
   else if (!app.doc || !F.tabs.includes(app.doc)) app.doc = F.tabs.find(x => x.kind === 'studio');
 }
+/* the document's name where it is shown: the box at the top, whichever tab is open, and the browser's own tab */
+export function nameShown() {
+  const nm = document.getElementById('docName'), v = app.file.name;
+  if (nm && document.activeElement !== nm) nm.value = v;
+  if (nm) nm.classList.toggle('untitled', untitled(v));
+  document.title = v + ' | JEKcad';
+}
 /* the document as text, as a file, the cloud and a link keep it */
 export const fileText = pretty => JSON.stringify(fileData(app.file), null, pretty ? 1 : 0);
 const BUS = {};
@@ -72,6 +79,8 @@ function stepTo(from, onto, verb) {
   const text = fileText(), name = app.file.name, s = placeSplit(from.pop()), was = JSON.stringify(app.file), says = stepSays(verb, JSON.parse(was), JSON.parse(s.json), app.file.active);
   onto.push(placeStep(was)); const tab = app.file.active;
   setFile(JSON.parse(s.json), true);
+  // (a step from before the document had a name does not take the name away)
+  if (s.at === placeNow() && untitled(app.file.name)) app.file.name = name;
   if (appHooks.cadBack) appHooks.cadBack(s.at, text, name);          // (what came back may be another document, with its own cloud link)
   afterHistory(tab === app.file.active);
   if (says) toast(says);                 // (nothing on the tab that is open shows it)
@@ -188,6 +197,23 @@ export function toastOff(msg) { const t = document.getElementById('toast'); if (
 /* and one that stays until it is answered, when what it was said of has gone */
 export function toastOffStaying() { const t = document.getElementById('toast'); if (t && t.classList.contains('act')) toastOff(t.textContent); }
 export function setStatus(text) { const s = document.getElementById('status'); if (s) s.textContent = text || ''; }
+/* what a word means, said beside it while it is pointed at or has the keyboard (a browser's own tip never shows for the
+   keyboard) */
+let tipEl = null, tipTimer = null;
+export function tipOff() { clearTimeout(tipTimer); if (tipEl) { tipEl.remove(); tipEl = null; } }
+export function tipOn(el, says) {
+  el.setAttribute('aria-description', says);
+  const show = () => {
+    tipOff(); if (!el.isConnected) return;
+    tipEl = h('div', { class: 'cad-tip', role: 'tooltip' }, says); (el.closest('dialog') || document.body).append(tipEl);
+    const r = el.getBoundingClientRect(), beside = r.right + 6 + tipEl.offsetWidth < innerWidth;
+    tipEl.style.left = (beside ? r.right + 6 : Math.max(6, r.left - 6 - tipEl.offsetWidth)) + 'px'; tipEl.style.top = Math.max(6, Math.min(r.top, innerHeight - tipEl.offsetHeight - 6)) + 'px';
+  };
+  el.addEventListener('pointerenter', () => { clearTimeout(tipTimer); tipTimer = setTimeout(show, 350); });
+  el.addEventListener('focus', () => { if (el.matches(':focus-visible')) show(); });
+  for (const ev of ['pointerleave', 'blur', 'pointerdown']) el.addEventListener(ev, tipOff);
+  return el;
+}
 /* a question before something goes, in a dialog of the page: what is asked, what is said of it, and the words for going on.
    Its Save keeps the document first, and goes on only once it is kept. Resolves true to go on */
 export function askFirst(title, says, go) {
@@ -256,6 +282,11 @@ export const CAD_ICONS = {
   star: 'M8 1.5L9.9 6.1L14.5 6.5L11 9.6L12.1 14.5L8 12L3.9 14.5L5 9.6L1.5 6.5L6.1 6.1Z', card: 'M1.5 3.5H14.5V12.5H1.5Z M1.5 6.5H14.5 M4 10H7', sync: 'M13 6A5.2 5.2 0 0 0 3.4 4.6 M3 2V5H6 M3 10A5.2 5.2 0 0 0 12.6 11.4 M13 14V11H10',
   signin: 'M6 2.5H13.5V13.5H6 M2 8H9.5 M7 5.5L9.5 8L7 10.5', signout: 'M10 2.5H2.5V13.5H10 M14 8H6.5 M11.5 5.5L14 8L11.5 10.5', keyboard: 'M1.5 4H14.5V12H1.5Z M4 6.5H5 M7 6.5H8 M10 6.5H11 M4 9.5H12',
   pdf: 'M4 1.5h5.5L12.5 4.5V14.5H4Z', beam: 'M1.5 8H14.5 M10.5 4.5L14.5 8L10.5 11.5', ion: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M5 8H11 M8 5V11', link: 'M6.5 9.5L9.5 6.5 M7 11L5.5 12.5A2.1 2.1 0 0 1 2.5 9.5L4.5 7.5A2.1 2.1 0 0 1 7.5 7.5 M9 5L10.5 3.5A2.1 2.1 0 0 1 13.5 6.5L11.5 8.5A2.1 2.1 0 0 1 8.5 8.5',
+  // (the sketch's constraints: what each does, drawn; ui/sketcher.js draws them on the sketch as well)
+  coincident: 'M2 14L6.4 9.6 M9.6 6.4L14 2 M8 5.8A2.2 2.2 0 1 0 8.01 5.8', horizontal: 'M4.6 8H11.4 M3 6.4A1.6 1.6 0 1 0 3.01 6.4 M13 6.4A1.6 1.6 0 1 0 13.01 6.4', vertical: 'M8 4.6V11.4 M8 1.4A1.6 1.6 0 1 0 8.01 1.4 M8 11.4A1.6 1.6 0 1 0 8.01 11.4',
+  parallel: 'M2.5 13.5L8.5 2.5 M7.5 13.5L13.5 2.5', perpendicular: 'M8 2V13.5 M2 13.5H14 M8 9.5H12V13.5', tangent: 'M1.5 14H14.5 M8 4A5 5 0 1 0 8.01 4', equal: 'M3 5.8H13 M3 10.2H13', midpoint: 'M1.5 8H5.8 M10.2 8H14.5 M1.5 5V11 M14.5 5V11 M8 5.8A2.2 2.2 0 1 0 8.01 5.8',
+  concentric: 'M8 1.8A6.2 6.2 0 1 0 8.01 1.8 M8 5.4A2.6 2.6 0 1 0 8.01 5.4', symmetric: 'M8 1.5V4 M8 6.7V9.3 M8 12V14.5 M5.2 4.5L1.7 8L5.2 11.5 M10.8 4.5L14.3 8L10.8 11.5', normal: 'M1.5 13.5C4 8 12 8 14.5 13.5 M8 9.4V1.5 M8 6.4H11V10', curvature: 'M1.5 13C2.5 6 5 5.5 8 5.5S13 5 14.5 2 M8 3.3A2.2 2.2 0 1 0 8.01 3.3',
+  fix: 'M3.5 7.5H12.5V14H3.5Z M5.3 7.5V4.8A2.7 2.7 0 0 1 10.7 4.8V7.5', oncurve: 'M1.5 12.5C3.5 5 12.5 5 14.5 12.5 M8 4.7A2.2 2.2 0 1 0 8.01 4.7',
   arect: 'M3 9L9 3L13 7L7 13Z', ellipse: 'M8 3.5A6.5 4.5 0 1 0 8.01 3.5', carc: 'M3 12A7 7 0 0 1 10 5 M10 12h.1 M10 12L3 12 M10 12L10 5', cpolygon: 'M8 1.5L14 5V11L8 14.5L2 11V5Z M8 4A4 4 0 1 0 8.01 4',
   spline: 'M2 12C5 2 8 14 11 6S13 3 14 3', conic: 'M2 13Q8 -4 14 13 M2 13L8 3L14 13', silh: 'M3 3V13 M13 3V13 M3 3C5 1.5 11 1.5 13 3 M3 13C5 14.5 11 14.5 13 13', pierce: 'M2 9L8 6L14 9L8 12Z M8 2V7.5 M8 11V14 M8 9.2A0.4 0.4 0 1 0 8.1 9.2', text: 'M3 4V3H13V4 M8 3V13 M6 13H10', image: 'M2 3H14V13H2Z M2 11L6 7L9 10L11 8L14 11 M10.5 6A0.8 0.8 0 1 0 10.6 6', bezier: 'M2 13C4 2 12 2 14 13 M2 13L4 4 M14 13L12 4', usex: 'M2 5L8 2L14 5L8 8Z M2 5V11L8 14V8 M5 12.5L12 4', extend: 'M2 8H9 M9.5 8H11 M13 3V13', split: 'M2 8H6.5 M9.5 8H14 M8 4V12',
   transform: 'M8 1.5V14.5 M1.5 8H14.5 M6 3.5L8 1.5L10 3.5 M6 12.5L8 14.5L10 12.5 M3.5 6L1.5 8L3.5 10 M12.5 6L14.5 8L12.5 10',

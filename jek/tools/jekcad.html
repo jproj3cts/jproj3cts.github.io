@@ -991,15 +991,21 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   /* (right across the window: out over the toolbar's padding, with no ends of its own) */
   .cad-app .rt-toolbar .cad-fbar { margin: 0 -0.75rem -0.2rem; padding-left: 0.75rem; padding-right: 0.75rem; border-left: 0; border-right: 0; border-bottom: 0; border-radius: 0; }
   .cad-fbtn { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.5rem; font-size: 0.8rem; }
-  .cad-fbtn svg.ic, .cad-tool svg.ic, .cad-toolmenu svg.ic, .ic2 svg.ic, .cad-fkind svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+  .cad-fbtn svg.ic, .cad-con svg.ic, .cad-tool svg.ic, .cad-toolmenu svg.ic, .ic2 svg.ic, .cad-fkind svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
   .cad-fbtn.on, .cad-fbtn.on:hover { background: var(--jek-orange); color: #fff; }
   .cad-fbtn[data-feature="sketch"] { font-weight: 700; color: var(--jek-orange); }
   .cad-grow { flex: 1; }
   .cad-filter { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--jek-ink-soft); }
   .cad-filter select { font-size: 0.8rem; }
-  .cad-skbar { border-image: none; border-top-color: var(--jek-orange); }
-  .cad-skname { font-weight: 700; font-size: 0.82rem; margin: 0 0.5rem 0 0.2rem; color: var(--jek-orange); }
+  /* two rows at every width, and nothing in them that comes and goes: the bar is as high with one tool as with another */
+  .cad-app .rt-toolbar .cad-skbar { border-image: none; border-top-color: var(--jek-orange); flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0.1rem; }
+  .cad-skrow { display: flex; align-items: center; gap: 0.15rem; min-width: 0; height: 30px; }
+  .cad-skrow .rt-btn { flex: none; } #sketchCancel, #sketchOk { padding: 0.25rem 0.7rem; font-size: 0.82rem; }
+  .cad-cons { display: flex; align-items: center; gap: 0.1rem; }
+  .cad-skopt { flex: none; width: 9.5rem; display: flex; justify-content: flex-end; }
+  .cad-skname { font-weight: 700; font-size: 0.82rem; margin: 0 0.5rem 0 0.2rem; color: var(--jek-orange); max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cad-tool { width: 27px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .cad-tool[data-sktool="dim"] { width: auto; padding: 0 0.45rem; gap: 0.3rem; font-size: 0.78rem; }
   .cad-tool.on, .cad-con:active { background: var(--jek-orange); color: #fff; }
   .cad-toolgroup { display: inline-flex; align-items: center; }
   .cad-caret { width: 11px; height: 28px; padding: 0; margin-left: -3px; font-size: 0.6rem; line-height: 1; color: var(--jek-ink-soft); }
@@ -1010,7 +1016,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   /* a menu of the bar taller than a small window scrolls in itself, and not the page */
   .rt-bar .rt-menu { max-height: calc(100vh - 4rem); max-height: calc(100dvh - 4rem); overflow-y: auto; }
   .cad-fthread { flex: none; font-size: 0.7rem; color: var(--jek-ink-soft); margin-left: 0.3rem; white-space: nowrap; }
-  .cad-con { min-width: 22px; height: 26px; padding: 0 0.2rem; font-size: 0.82rem; font-weight: 700; }
+  .cad-con { min-width: 30px; height: 28px; padding: 0 0.3rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; font-size: 0.76rem; font-weight: 600; }
+  /* (their names where there is room, else in their tips) */
+  @media (max-width: 1335px) { .cad-con .w { display: none; } }
   .cad-skin { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.78rem; color: var(--jek-ink-soft); margin: 0 0.25rem; }
   .cad-skin input { width: 3.6rem; font-size: 0.78rem; }
   /* the page: the feature list beside the view */
@@ -1021,7 +1029,6 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-tabs button[data-kind="assembly"] .ic2 { color: var(--jek-orange); }
   /* a drawing open: the stage is its sheet of paper */
   .cad-stage.drw #view, .cad-stage.drw #viewCube, .cad-stage.drw #measure { visibility: hidden; }
-  .cad-stage.drw #hint { bottom: 2rem; }
   .cad-stage.drw { background: var(--rt-bg, #1c1f24); }
   #drwSide .cad-frow { display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0.3rem; } #drwSide .cad-frow label { flex: none; width: 5.2rem; font-size: 0.78rem; } #drwSide .cad-frow input, #drwSide .cad-frow select { flex: 1; min-width: 0; }
   #drwSide .cad-check { display: block; margin: 0.15rem 0.4rem; font-size: 0.78rem; } .cad-drwviews { display: grid; grid-template-columns: 1fr 1fr; }
@@ -1098,9 +1105,17 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-stage > canvas { position: absolute; left: 0; top: 0; }
   .cad-stage #over { cursor: default; outline: none; }
   .cad-stage.dropping::after { content: 'Drop a .jekcad or a STEP file'; position: absolute; inset: 1rem; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--jek-orange); border-radius: 6px; color: var(--jek-orange); font-weight: 700; pointer-events: none; }
-  /* (the hint lies over the model, or on a drawing's paper: on a ground of its own) */
-  .cad-hint:empty { display: none; }
-  .cad-hint { position: absolute; left: 1.4rem; bottom: 2rem; font-size: 0.72rem; padding: 0.15rem 0.5rem; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); border-radius: 2px; pointer-events: none; max-width: calc(100% - 22rem); }
+  /* the hint: a line of the window's own under the view, so that it lies over nothing drawn. Closed, only the next step of a
+     tool part-way shows, over the foot of the view */
+  .cad-app .rt-wrap { position: relative; }
+  .cad-hintbar { flex: none; display: flex; align-items: stretch; height: 24px; background: var(--rt-surface); border-top: 1px solid var(--jek-line); }
+  .cad-hintbar.off { display: none; }
+  .cad-hintbar.off.step { display: flex; position: absolute; left: 50%; bottom: 2.2rem; transform: translateX(-50%); z-index: 8; max-width: min(46rem, calc(100% - 2rem)); height: auto; border: 0; background: none; pointer-events: none; }
+  .cad-hintbar.off .cad-hintx { display: none; }
+  .cad-hintbar.off .cad-hint { border: 1px solid var(--rt-over-line); background: var(--rt-over); color: var(--rt-over-ink); border-radius: 2px; padding: 0.15rem 0.5rem; }
+  .cad-hintx { flex: none; width: 30px; border: 0; background: none; color: var(--jek-ink-soft); font-size: 1rem; line-height: 1; cursor: pointer; }
+  .cad-hintx:hover { background: var(--jek-well); color: var(--jek-ink); }
+  .cad-hint { flex: 1; min-width: 0; font-size: 0.72rem; line-height: 1.5; padding: 0.12rem 0.75rem; color: var(--jek-ink-soft); background: var(--rt-surface); border: 1px solid transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cad-busy { position: absolute; left: 50%; top: 0.6rem; transform: translateX(-50%); font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 2px; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); pointer-events: none; }
   .cad-busy { display: flex; align-items: center; gap: 0.6rem; z-index: 9; }
   .cad-busy[hidden] { display: none; }
@@ -1109,6 +1124,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   @media (min-width: 801px) {
     /* (and clear of the view cube and its arrows, 132px of the right) */
     .cad-stage:not(.drw):has(> .cad-dialog:not([hidden])) > .rt-toast { left: calc((100% + 1.4rem + 302px - 132px) / 2); max-width: calc(100% - 1.4rem - 302px - 132px - 1.6rem); }
+    .cad-app .cad-stage.panel-put:not(.drw) > .rt-toast { left: var(--says-x); max-width: var(--says-w); }
+    .cad-app .cad-stage.panel-put > .cad-busy { left: var(--says-x) !important; }
     .cad-stage:has(> .cad-dialog:not([hidden])) > .cad-busy { left: calc((100% + 1.4rem + 302px) / 2); }
   }
   .cad-stage:has(> .rt-toast.show) .cad-busy { top: 4.4rem; }
@@ -1129,7 +1146,6 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-section { position: absolute; left: 50%; bottom: 2rem; transform: translateX(-50%); display: flex; gap: 0.5rem; align-items: center; font-size: 0.78rem; padding: 0.3rem 0.6rem; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); border-radius: 2px; }
   .cad-section input[type="text"] { width: 4rem; font: 0.78rem var(--jek-mono); text-align: right; }
   .cad-section[hidden] { display: none; }
-  .cad-section:not([hidden]) ~ .cad-hint { bottom: 4.6rem; }
   .cad-section .cad-more { color: inherit; }
   .cad-diminput { position: absolute; z-index: 20; width: 100px; font: 12px var(--jek-mono); padding: 0.15rem 0.3rem; border: 2px solid var(--jek-orange); border-radius: 2px; background: var(--rt-surface); color: var(--jek-ink); }
   /* (what the size asked for is, under its box) */
@@ -1148,6 +1164,24 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   /* the feature dialog */
   .cad-dialog { position: absolute; left: 1.4rem; top: 0.6rem; z-index: 10; width: 300px; max-height: calc(100% - 3rem); overflow: auto; background: var(--rt-surface); color: var(--jek-ink); border: 1px solid var(--jek-line); border-top: 3px solid var(--jek-orange); border-radius: var(--jek-radius); box-shadow: var(--jek-shadow); font-size: 0.8rem; }
   .cad-dialog[hidden] { display: none; }
+  /* (its head, what it says of the step and its buttons stay; only what is between them scrolls) */
+  .cad-dialog { display: flex; flex-direction: column; overflow: hidden; }
+  .cad-dialog > .cad-fbody { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding-bottom: 0.15rem; } .cad-dialog > .cad-fbody > * { flex: none; }
+  .cad-dialog > .cad-fhead, .cad-dialog > .cad-factions, .cad-dialog > .cad-fstatus { flex: none; } .cad-dialog > .cad-fstatus { max-height: 5.5rem; overflow-y: auto; }
+  .cad-dialog > .cad-fhead { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .cad-dialog > .cad-fhead::before { content: ''; flex: none; width: 6px; height: 14px; opacity: 0.45; background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 3px 4.6px; }
+  .cad-dragging, .cad-dragging .cad-fhead { cursor: grabbing !important; }
+  .cad-means { font-size: 0.72rem; line-height: 1.3; color: var(--jek-ink-soft); }
+  .cad-tip { position: fixed; z-index: 95; max-width: 15rem; padding: 0.35rem 0.55rem; font-size: 0.76rem; line-height: 1.35; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); border-radius: 3px; pointer-events: none; box-shadow: var(--jek-shadow); }
+  /* signed out: what needs an account, said once, and a small mark at Sketch */
+  .cad-acctline { display: flex; align-items: center; gap: 0.7rem; margin: 0.2rem -0.75rem -0.2rem; padding: 0.15rem 0.75rem; font-size: 0.78rem; background: var(--jek-well); border-top: 1px solid var(--jek-line); }
+  .cad-acctline .rt-btn { padding: 0.1rem 0.6rem; font-size: 0.76rem; }
+  .cad-emptydo { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; flex-basis: 100%; } .cad-emptydo .rt-btn { font-size: 0.78rem; padding: 0.25rem 0.6rem; }
+  .cad-app .rt-toolbar .cad-fbar .cad-fbtn.rt-acctneed::after { content: none; }
+  .cad-app .rt-toolbar .cad-fbar .cad-fbtn[data-feature="sketch"].rt-acctneed::after { content: ''; width: 13px; height: 13px; margin-left: 0; padding: 0; border-radius: 50%; background: var(--jek-cyan-dark, #007893) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='8' cy='6' r='2.6'/%3E%3Cpath d='M3.4 13a4.6 4.4 0 0 1 9.2 0z'/%3E%3C/g%3E%3C/svg%3E") center / contain; }
+  /* the bar's one row: closer together, and Variables by its picture, before the Select list would fall to a second */
+  @media (max-width: 1500px) { #featureBar .cad-fbtn { padding: 0.25rem 0.34rem; gap: 0.2rem; font-size: 0.77rem; } #featureBar { gap: 0; } #featureBar .rt-qsep { margin: 0 0.15rem; } }
+  @media (max-width: 1340px) { #featureBar .cad-fbtn { padding: 0.25rem 0.24rem; } #featureBar .cad-fbtn[data-click="btnVariables"] .w { display: none; } }
   .cad-fhead { display: flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.6rem 0.3rem; }
   .cad-fkind { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; }
   .cad-fname { flex: 1; min-width: 0; font-size: 0.8rem; }
@@ -1180,7 +1214,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-table th, .cad-table td { text-align: left; padding: 0.2rem 0.3rem; border-bottom: 1px solid var(--jek-line); }
   .cad-table td.n { font-family: var(--jek-mono); }
   .cad-table td.bad { color: var(--jek-red); }
-  @media (max-width: 800px) { .cad-main { flex-direction: column; } .cad-side { width: auto; max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--jek-line); } .cad-sidetab { display: none; } .cad-hint { display: none; }
+  @media (max-width: 800px) { .cad-main { flex-direction: column; } .cad-side { width: auto; max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--jek-line); } .cad-sidetab { display: none; } .cad-app .cad-hintbar { display: none; }
     /* (under the view cube) */
     .cad-stage:not(.drw) > .rt-toast { top: 9rem; } }
   /* a narrow bar: JEKcad keeps its menus on the bar (JEKray's phone bar folds them into ⋯ and stays one row), so its bar
@@ -1207,6 +1241,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
           <div class="rt-menu rt-imenu" id="fileMenu" role="menu" hidden>
             <button type="button" role="menuitem" id="btnNew" data-icon="new">New Part Studio</button>
             <button type="button" role="menuitem" id="btnOpen" data-icon="open">Open a .jekcad file…</button>
+            <button type="button" role="menuitem" id="btnExample" data-icon="cube" title="A part made already, to look at, turn, measure and section. No account is needed">Open an example</button>
             <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Copies this browser kept as you worked, in the cloud or not: open one to go back to it">Earlier versions in this browser…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSaveFile" data-icon="save">Save as .jekcad<span class="k">Ctrl+S</span></button>
@@ -1232,7 +1267,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <button type="button" role="menuitem" data-click="btnRedo" data-icon="redo" disabled>Redo<span class="k">Ctrl+Shift+Z</span></button>
             <button type="button" role="menuitem" id="btnDelete" data-icon="trash" title="What is selected in the sketch, or the feature or parts chosen" disabled>Delete<span class="k">Del</span></button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnVariables" data-icon="variables">Variables…</button>
+            <button type="button" role="menuitem" id="btnVariables" data-icon="variables" data-need="account" data-what="change variables">Variables…</button>
           </div>
         </div>
         <div class="rt-more">
@@ -1242,6 +1277,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <button type="button" role="menuitem" id="btnNormal" data-icon="plane">Normal to the selection<span class="k">N</span></button>
             <button type="button" role="menuitem" data-click="btnFly" data-icon="fly">Fly through the model</button>
             <button type="button" role="menuitem" data-click="sideTab" data-icon="panel">Show or hide the feature list</button>
+            <button type="button" role="menuitemcheckbox" id="btnHint" aria-checked="true" data-icon="check" title="The line under the view that says what the mouse does">Hint line</button>
             <button type="button" role="menuitem" data-view="iso" data-icon="cube">Isometric<span class="k">7</span></button>
             <button type="button" role="menuitem" data-view="top" data-icon="cube">Top<span class="k">5</span></button>
             <button type="button" role="menuitem" data-view="front" data-icon="cube">Front<span class="k">1</span></button>
@@ -1285,7 +1321,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
           <button class="rt-btn rt-icon quiet rt-tbi" id="btnFly" type="button" data-icon="fly" title="Fly through the model, full screen: W A S D and the mouse, Esc to land" aria-label="Fly"></button>
         </div>
         <div class="rt-more rt-file">
-          <input class="rt-name" id="docName" type="text" aria-label="Part Studio name" spellcheck="false">
+          <input class="rt-name" id="docName" type="text" aria-label="The document’s name" title="The document’s name: click to change it" maxlength="120" spellcheck="false">
           <span class="cad-copy" id="docCopy" title="Opened from a link: this is a copy of your own. What you change here does not reach whoever made the link, and what they change later does not show here" hidden>copy</span>
         </div>
         <div class="rt-group rt-right">
@@ -1297,56 +1333,57 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
         </div>
       </div>
       <div class="rt-row cad-fbar" id="featureBar" role="group" aria-label="Features">
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="sketch" data-icon="sketch" title="Sketch on a plane or a flat face">Sketch</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="sketch" data-need="account" data-what="change a Part Studio" data-icon="sketch" title="Sketch on a plane or a flat face">Sketch</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="extrude" data-icon="extrude" title="Give a closed sketch shape a depth">Extrude</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="revolve" data-icon="revolve" title="Turn a closed sketch shape about a line">Revolve</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="sweep" data-icon="sweep" title="Sweep a profile along a path">Sweep</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="loft" data-icon="loft" title="Loft through profiles">Loft</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="extrude" data-need="account" data-what="change a Part Studio" data-icon="extrude" title="Give a closed sketch shape a depth">Extrude</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="revolve" data-need="account" data-what="change a Part Studio" data-icon="revolve" title="Turn a closed sketch shape about a line">Revolve</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="sweep" data-need="account" data-what="change a Part Studio" data-icon="sweep" title="Sweep a profile along a path">Sweep</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="loft" data-need="account" data-what="change a Part Studio" data-icon="loft" title="Loft through profiles">Loft</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="fillet" data-icon="fillet" title="Round edges">Fillet</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="chamfer" data-icon="chamfer" title="Bevel edges">Chamfer</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="shell" data-icon="shell" title="Hollow a part, faces removed">Shell</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="hole" data-icon="hole" title="Holes at a sketch’s points: simple, tapped, clearance, counterbored, countersunk">Hole</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="thread" data-icon="thread" title="A thread on a round face: a hole at a tap drill size, or a shaft">Thread</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="fillet" data-need="account" data-what="change a Part Studio" data-icon="fillet" title="Round edges">Fillet</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="chamfer" data-need="account" data-what="change a Part Studio" data-icon="chamfer" title="Bevel edges">Chamfer</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="shell" data-need="account" data-what="change a Part Studio" data-icon="shell" title="Hollow a part, faces removed">Shell</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="hole" data-need="account" data-what="change a Part Studio" data-icon="hole" title="Holes at a sketch’s points: simple, tapped, clearance, counterbored, countersunk">Hole</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="thread" data-need="account" data-what="change a Part Studio" data-icon="thread" title="A thread on a round face: a hole at a tap drill size, or a shaft">Thread</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="lpattern" data-icon="lpattern" title="Linear pattern">Linear</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="cpattern" data-icon="cpattern" title="Circular pattern">Circular</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="mirror" data-icon="mirror" title="Mirror features or parts">Mirror</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="boolean" data-icon="boolean" title="Union, subtract or intersect parts">Boolean</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="plane" data-icon="plane" title="A plane offset from another or from a face">Plane</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="lpattern" data-need="account" data-what="change a Part Studio" data-icon="lpattern" title="Linear pattern">Linear</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="cpattern" data-need="account" data-what="change a Part Studio" data-icon="cpattern" title="Circular pattern">Circular</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="mirror" data-need="account" data-what="change a Part Studio" data-icon="mirror" title="Mirror features or parts">Mirror</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="boolean" data-need="account" data-what="change a Part Studio" data-icon="boolean" title="Union, subtract or intersect parts">Boolean</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="plane" data-need="account" data-what="change a Part Studio" data-icon="plane" title="A plane offset from another or from a face">Plane</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-click="btnVariables" data-icon="variables" title="The Variables table">Variables</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-click="btnVariables" data-icon="variables" data-need="account" data-what="change variables" title="The Variables table"><span class="w">Variables</span></button>
         <span class="cad-grow"></span>
         <label class="cad-filter" title="What a click in the view picks">Select <select id="selFilter" aria-label="Selection filter"><option value="any">Anything</option><option value="face">Faces</option><option value="edge">Edges</option><option value="vertex">Vertices</option><option value="part">Parts</option><option value="region">Sketch regions</option><option value="plane">Planes</option></select></label>
       </div>
       <div class="rt-row cad-fbar" id="asmBar" role="group" aria-label="Assembly" hidden>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="insert" data-icon="import" title="Insert parts from the Part Studios">Insert</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="insert" data-need="account" data-what="change an assembly" data-icon="import" title="Insert parts from the Part Studios">Insert</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="fastened" data-icon="mate" title="Fastened mate: a face of one part onto a face of another, nothing left free">Fastened</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="revolute" data-icon="revolve" title="Revolute mate: the part turns about the axis">Revolute</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="slider" data-icon="slider" title="Slider mate: the part slides along the axis">Slider</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="cylindrical" data-icon="hole" title="Cylindrical mate: the part turns about the axis and slides along it">Cylindrical</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="planar" data-icon="plane" title="Planar mate: the part slides on the face and turns on it">Planar</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="fastened" data-need="account" data-what="change an assembly" data-icon="mate" title="Fastened mate: a face of one part onto a face of another, nothing left free">Fastened</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="revolute" data-need="account" data-what="change an assembly" data-icon="revolve" title="Revolute mate: the part turns about the axis">Revolute</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="slider" data-need="account" data-what="change an assembly" data-icon="slider" title="Slider mate: the part slides along the axis">Slider</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="cylindrical" data-need="account" data-what="change an assembly" data-icon="hole" title="Cylindrical mate: the part turns about the axis and slides along it">Cylindrical</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="planar" data-need="account" data-what="change an assembly" data-icon="plane" title="Planar mate: the part slides on the face and turns on it">Planar</button>
         <span class="rt-qsep" aria-hidden="true"></span>
         <button type="button" class="rt-btn quiet cad-fbtn" data-asm="clash" data-icon="measure" title="Check which parts run into each other as they are placed">Interference</button>
       </div>
       <div class="rt-row cad-fbar" id="drwBar" role="group" aria-label="Drawing" hidden>
         <button type="button" class="rt-btn quiet cad-fbtn on" data-drw="select" data-icon="select" title="Select: drag a view or a dimension to move it (Esc)">Select</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="dim" data-icon="dim" title="Dimension (D): click two corners of a view, then where it goes; or click a circle for its diameter, an arc for its radius">Dimension</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="ang" data-icon="angle" title="Angle: click two straight lines of a view, then where it goes">Angle</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="overall" data-icon="measure" title="Add each view’s overall width and height">Overall sizes</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="note" data-icon="text" title="Note: click where the text goes; click a corner or a round edge first for a leader to it">Note</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="balloon" data-icon="balloon" title="Balloon: click a corner or a round edge of a part for its item in the bill of materials">Balloon</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="dim" data-need="account" data-what="change a drawing" data-icon="dim" title="Dimension (D): click two corners of a view, then where it goes; or click a circle for its diameter, an arc for its radius">Dimension</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="ang" data-need="account" data-what="change a drawing" data-icon="angle" title="Angle: click two straight lines of a view, then where it goes">Angle</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="overall" data-need="account" data-what="change a drawing" data-icon="measure" title="Add each view’s overall width and height">Overall sizes</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="note" data-need="account" data-what="change a drawing" data-icon="text" title="Note: click where the text goes; click a corner or a round edge first for a leader to it">Note</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="balloon" data-need="account" data-what="change a drawing" data-icon="balloon" title="Balloon: click a corner or a round edge of a part for its item in the bill of materials">Balloon</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="section" data-icon="section" title="Section: click in a view where it cuts, up the view (Shift: across it)">Section</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="detail" data-icon="detail" title="Detail: click the middle of what to enlarge, then how far round it">Detail</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="section" data-need="account" data-what="change a drawing" data-icon="section" title="Section: click in a view where it cuts, up the view (Shift: across it)">Section</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="detail" data-need="account" data-what="change a drawing" data-icon="detail" title="Detail: click the middle of what to enlarge, then how far round it">Detail</button>
         <span class="rt-qsep" aria-hidden="true"></span>
         <button type="button" class="rt-btn quiet cad-fbtn" data-drw="fit" data-icon="fit" title="Fit the sheet in the window (F)">Fit sheet</button>
         <button type="button" class="rt-btn quiet cad-fbtn" data-drw="pdf" data-icon="export" data-need="account" data-what="export a PDF" title="Export the sheets as a PDF, a page each, at their true size">Export PDF</button>
         <button type="button" class="rt-btn quiet cad-fbtn" data-drw="dxf" data-icon="export" data-need="account" data-what="export a DXF" title="Export the sheets as a DXF (AutoCAD R12, millimetres, side by side) for other CAD programs">Export DXF</button>
       </div>
       <div class="rt-row cad-fbar cad-skbar" id="sketchBar" role="group" aria-label="Sketch tools" hidden></div>
+      <div class="cad-acctline" id="acctLine" hidden><span>Making and changing parts needs a <b>free account</b>. Looking, measuring and sectioning do not.</span><button type="button" class="rt-btn" id="acctLineGo">Sign in</button></div>
     </div>
 
     <div class="cad-main" id="cadMain">
@@ -1371,11 +1408,11 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
         <div class="cad-busy" id="busy" role="status" hidden><span id="busyText">Regenerating…</span><button type="button" class="rt-btn" id="busyStop" title="Stop making this: the parts stay as they were" hidden>Stop</button></div>
         <p class="cad-note" id="viewNote" hidden></p>
         <div class="rt-benchtabs cad-tabs" id="tabBar" role="tablist" aria-label="Tabs: Part Studios and Assemblies"></div>
-        <div class="cad-hint" id="hint"></div>
         <div class="rt-flyhint" id="flyHint" role="status" hidden></div>
         <div class="rt-toast" id="toast" role="status"></div>
       </div>
     </div>
+    <div class="cad-hintbar" id="hintBar"><div class="cad-hint" id="hint"></div><button type="button" class="cad-hintx" id="hintClose" title="Close the hint line (View › Hint line brings it back)" aria-label="Close the hint line">×</button></div>
   </div>
 
   <dialog class="rt-dialog" id="asmInsert" aria-labelledby="asmInsertTitle">
@@ -4805,9 +4842,27 @@ function normDoc(d) {
   const rb = Number.isInteger(d.rollback) && d.rollback >= 0 && d.rollback < feats.length ? d.rollback : null;
   // (an empty one has no parts whose colours could change)
   const palette = d.palette === 2 || !feats.length ? { palette: 2 } : {};
-  return Object.assign({ format: CAD_FORMAT, version: CAD_VERSION, name: isStr(d.name, 120) && d.name.trim() ? d.name : 'Part Studio 1', units: 'mm', variables: vars, features: feats, rollback: rb, parts, hide }, palette);
+  return Object.assign({ format: CAD_FORMAT, version: CAD_VERSION, name: docNameOf(d), units: 'mm', variables: vars, features: feats, rollback: rb, parts, hide }, palette);
 }
 const newDoc = () => normDoc({});
+/* ---------- the document's name: its own, and not a tab's ----------
+   A new one is Untitled until it is named. A file that says nothing of its name is called what it always was */
+const UNTITLED = 'Untitled';
+const docNameOf = d => (isStr(d.name, 120) && d.name.trim() ? d.name : d.format || d.tabs || d.features ? 'Part Studio 1' : UNTITLED);
+const untitled = name => !name || name === UNTITLED;
+/* a name to offer for a document without one, from what is in it: a drawing's title, the file imported, the name given to
+   a part or to a tab, or the day */
+function nameIdea(file, date) {
+  const named = [...file.tabs.map(t => t.title && t.title.title), ...file.tabs.flatMap(t => (t.features || []).filter(f => f.type === 'import' && f.file).map(f => f.file.replace(/\.\w+$/, ''))),
+    ...file.tabs.flatMap(t => Object.values(t.kind === 'studio' ? t.parts : {}).map(p => p.name)), ...file.tabs.map(t => (/^(Part Studio|Assembly|Drawing) \d+$/.test(t.name) ? '' : t.name))];
+  return (named.map(x => String(x || '').trim()).find(Boolean) || 'Part, ' + date).slice(0, 120);
+}
+/* the name of a file exported: the document's, then the tab's where there are others of its kind (and always an
+   assembly's), then the part's if it is of one part. A document not named yet lends no name */
+function exportName(file, tab, part) {
+  const doc = untitled(file.name) ? '' : file.name.trim(), many = !part && (tab.kind !== 'studio' || !doc || file.tabs.filter(t => t.kind === 'studio').length > 1);
+  return [doc, many ? tab.name : '', part].map(x => String(x || '').trim()).filter((x, i, a) => x && a.indexOf(x) === i).join(' - ') || tab.name;
+}
 /* ---------- the whole document: tabs, each a Part Studio or an Assembly ----------
    A .jekcad file with one Part Studio and nothing else is written as that Part Studio (as every file was before
    there were tabs, so those open as they did); with more, as { version: 2, name, tabs, active }. */
@@ -4838,8 +4893,7 @@ function normFile(d) {
   for (const t of tabs) if (t.kind === 'assembly') { t.instances = t.instances.filter(I => !I.asm || !holds(asms.get(I.asm), t.id, 0)); const live = new Set(t.instances.map(I => I.id)); t.mates = t.mates.filter(m => live.has(m.a.inst) && live.has(m.b.inst)); }
   // a drawing is of a Part Studio or an Assembly that is there (else of the first Part Studio)
   for (const t of tabs) if (t.kind === 'drawing' && !tabs.some(x => x.id === t.of && x.kind !== 'drawing')) { t.of = tabs.find(x => x.kind === 'studio').id; t.part = null; t.dims = t.dims.filter(m => m.t === 'ext'); }
-  const name = isStr(d.name, 120) && d.name.trim() ? d.name : 'Part Studio 1';
-  return { format: CAD_FORMAT, version: FILE_VERSION, name, tabs, active: tabs.some(t => t.id === d.active) ? d.active : tabs[0].id };
+  return { format: CAD_FORMAT, version: FILE_VERSION, name: docNameOf(d), tabs, active: tabs.some(t => t.id === d.active) ? d.active : tabs[0].id };
 }
 /* the document as it is written: one Part Studio alone as that Part Studio, anything more as it is */
 function fileData(file) {
@@ -6880,7 +6934,7 @@ function makeKernel(oc) {
     if (!bs.length) throw new Error('there are no parts to export');
     return bs.length === 1 ? bs[0].shape : compound(bs.map(b => b.shape));
   }
-  function exportStep(ids) { try { const S = last.S, bs = ids && ids.length ? S.parts.filter(p => ids.includes(p.id)) : S.parts; return writeStep(exportShapes(ids), bs.map(b => partLook(last.doc, b.id, S.parts.indexOf(b)).name), last.doc.name); } finally { flush(); } }
+  function exportStep(ids, whole) { try { const S = last.S, bs = ids && ids.length ? S.parts.filter(p => ids.includes(p.id)) : S.parts; return writeStep(exportShapes(ids), bs.map(b => partLook(last.doc, b.id, S.parts.indexOf(b)).name), whole || last.doc.name); } finally { flush(); } }
   /* names: the parts' own, in the shape's order; whole: what they make together (one part: its name) */
   function writeStep(shape, names, whole) {
     {
@@ -7071,7 +7125,7 @@ function cadRun(K, kind, a, step) {
   if (kind === 'frame') return K.frameOf(a.ref);
   if (kind === 'side') return K.sideOf(a.from, a.ref);
   if (kind === 'measure') return K.measure(a.picks, a.doc);
-  if (kind === 'step') return K.exportStep(a.parts);
+  if (kind === 'step') return K.exportStep(a.parts, a.name);
   if (kind === 'stl') return K.exportStl(a.parts, a.fine);
   if (kind === 'project') return K.project(a.picks, a.frame);
   if (kind === 'section') return K.section(a.picks, a.frame);
@@ -8174,6 +8228,13 @@ function bindTab() {
   if (t.kind === 'studio') app.doc = t;
   else if (!app.doc || !F.tabs.includes(app.doc)) app.doc = F.tabs.find(x => x.kind === 'studio');
 }
+/* the document's name where it is shown: the box at the top, whichever tab is open, and the browser's own tab */
+function nameShown() {
+  const nm = document.getElementById('docName'), v = app.file.name;
+  if (nm && document.activeElement !== nm) nm.value = v;
+  if (nm) nm.classList.toggle('untitled', untitled(v));
+  document.title = v + ' | JEKcad';
+}
 /* the document as text, as a file, the cloud and a link keep it */
 const fileText = pretty => JSON.stringify(fileData(app.file), null, pretty ? 1 : 0);
 const BUS = {};
@@ -8197,6 +8258,8 @@ function stepTo(from, onto, verb) {
   const text = fileText(), name = app.file.name, s = placeSplit(from.pop()), was = JSON.stringify(app.file), says = stepSays(verb, JSON.parse(was), JSON.parse(s.json), app.file.active);
   onto.push(placeStep(was)); const tab = app.file.active;
   setFile(JSON.parse(s.json), true);
+  // (a step from before the document had a name does not take the name away)
+  if (s.at === placeNow() && untitled(app.file.name)) app.file.name = name;
   if (appHooks.cadBack) appHooks.cadBack(s.at, text, name);          // (what came back may be another document, with its own cloud link)
   afterHistory(tab === app.file.active);
   if (says) toast(says);                 // (nothing on the tab that is open shows it)
@@ -8313,6 +8376,23 @@ function toastOff(msg) { const t = document.getElementById('toast'); if (t && t.
 /* and one that stays until it is answered, when what it was said of has gone */
 function toastOffStaying() { const t = document.getElementById('toast'); if (t && t.classList.contains('act')) toastOff(t.textContent); }
 function setStatus(text) { const s = document.getElementById('status'); if (s) s.textContent = text || ''; }
+/* what a word means, said beside it while it is pointed at or has the keyboard (a browser's own tip never shows for the
+   keyboard) */
+let tipEl = null, tipTimer = null;
+function tipOff() { clearTimeout(tipTimer); if (tipEl) { tipEl.remove(); tipEl = null; } }
+function tipOn(el, says) {
+  el.setAttribute('aria-description', says);
+  const show = () => {
+    tipOff(); if (!el.isConnected) return;
+    tipEl = h('div', { class: 'cad-tip', role: 'tooltip' }, says); (el.closest('dialog') || document.body).append(tipEl);
+    const r = el.getBoundingClientRect(), beside = r.right + 6 + tipEl.offsetWidth < innerWidth;
+    tipEl.style.left = (beside ? r.right + 6 : Math.max(6, r.left - 6 - tipEl.offsetWidth)) + 'px'; tipEl.style.top = Math.max(6, Math.min(r.top, innerHeight - tipEl.offsetHeight - 6)) + 'px';
+  };
+  el.addEventListener('pointerenter', () => { clearTimeout(tipTimer); tipTimer = setTimeout(show, 350); });
+  el.addEventListener('focus', () => { if (el.matches(':focus-visible')) show(); });
+  for (const ev of ['pointerleave', 'blur', 'pointerdown']) el.addEventListener(ev, tipOff);
+  return el;
+}
 /* a question before something goes, in a dialog of the page: what is asked, what is said of it, and the words for going on.
    Its Save keeps the document first, and goes on only once it is kept. Resolves true to go on */
 function askFirst(title, says, go) {
@@ -8381,6 +8461,11 @@ const CAD_ICONS = {
   star: 'M8 1.5L9.9 6.1L14.5 6.5L11 9.6L12.1 14.5L8 12L3.9 14.5L5 9.6L1.5 6.5L6.1 6.1Z', card: 'M1.5 3.5H14.5V12.5H1.5Z M1.5 6.5H14.5 M4 10H7', sync: 'M13 6A5.2 5.2 0 0 0 3.4 4.6 M3 2V5H6 M3 10A5.2 5.2 0 0 0 12.6 11.4 M13 14V11H10',
   signin: 'M6 2.5H13.5V13.5H6 M2 8H9.5 M7 5.5L9.5 8L7 10.5', signout: 'M10 2.5H2.5V13.5H10 M14 8H6.5 M11.5 5.5L14 8L11.5 10.5', keyboard: 'M1.5 4H14.5V12H1.5Z M4 6.5H5 M7 6.5H8 M10 6.5H11 M4 9.5H12',
   pdf: 'M4 1.5h5.5L12.5 4.5V14.5H4Z', beam: 'M1.5 8H14.5 M10.5 4.5L14.5 8L10.5 11.5', ion: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M5 8H11 M8 5V11', link: 'M6.5 9.5L9.5 6.5 M7 11L5.5 12.5A2.1 2.1 0 0 1 2.5 9.5L4.5 7.5A2.1 2.1 0 0 1 7.5 7.5 M9 5L10.5 3.5A2.1 2.1 0 0 1 13.5 6.5L11.5 8.5A2.1 2.1 0 0 1 8.5 8.5',
+  // (the sketch's constraints: what each does, drawn; ui/sketcher.js draws them on the sketch as well)
+  coincident: 'M2 14L6.4 9.6 M9.6 6.4L14 2 M8 5.8A2.2 2.2 0 1 0 8.01 5.8', horizontal: 'M4.6 8H11.4 M3 6.4A1.6 1.6 0 1 0 3.01 6.4 M13 6.4A1.6 1.6 0 1 0 13.01 6.4', vertical: 'M8 4.6V11.4 M8 1.4A1.6 1.6 0 1 0 8.01 1.4 M8 11.4A1.6 1.6 0 1 0 8.01 11.4',
+  parallel: 'M2.5 13.5L8.5 2.5 M7.5 13.5L13.5 2.5', perpendicular: 'M8 2V13.5 M2 13.5H14 M8 9.5H12V13.5', tangent: 'M1.5 14H14.5 M8 4A5 5 0 1 0 8.01 4', equal: 'M3 5.8H13 M3 10.2H13', midpoint: 'M1.5 8H5.8 M10.2 8H14.5 M1.5 5V11 M14.5 5V11 M8 5.8A2.2 2.2 0 1 0 8.01 5.8',
+  concentric: 'M8 1.8A6.2 6.2 0 1 0 8.01 1.8 M8 5.4A2.6 2.6 0 1 0 8.01 5.4', symmetric: 'M8 1.5V4 M8 6.7V9.3 M8 12V14.5 M5.2 4.5L1.7 8L5.2 11.5 M10.8 4.5L14.3 8L10.8 11.5', normal: 'M1.5 13.5C4 8 12 8 14.5 13.5 M8 9.4V1.5 M8 6.4H11V10', curvature: 'M1.5 13C2.5 6 5 5.5 8 5.5S13 5 14.5 2 M8 3.3A2.2 2.2 0 1 0 8.01 3.3',
+  fix: 'M3.5 7.5H12.5V14H3.5Z M5.3 7.5V4.8A2.7 2.7 0 0 1 10.7 4.8V7.5', oncurve: 'M1.5 12.5C3.5 5 12.5 5 14.5 12.5 M8 4.7A2.2 2.2 0 1 0 8.01 4.7',
   arect: 'M3 9L9 3L13 7L7 13Z', ellipse: 'M8 3.5A6.5 4.5 0 1 0 8.01 3.5', carc: 'M3 12A7 7 0 0 1 10 5 M10 12h.1 M10 12L3 12 M10 12L10 5', cpolygon: 'M8 1.5L14 5V11L8 14.5L2 11V5Z M8 4A4 4 0 1 0 8.01 4',
   spline: 'M2 12C5 2 8 14 11 6S13 3 14 3', conic: 'M2 13Q8 -4 14 13 M2 13L8 3L14 13', silh: 'M3 3V13 M13 3V13 M3 3C5 1.5 11 1.5 13 3 M3 13C5 14.5 11 14.5 13 13', pierce: 'M2 9L8 6L14 9L8 12Z M8 2V7.5 M8 11V14 M8 9.2A0.4 0.4 0 1 0 8.1 9.2', text: 'M3 4V3H13V4 M8 3V13 M6 13H10', image: 'M2 3H14V13H2Z M2 11L6 7L9 10L11 8L14 11 M10.5 6A0.8 0.8 0 1 0 10.6 6', bezier: 'M2 13C4 2 12 2 14 13 M2 13L4 4 M14 13L12 4', usex: 'M2 5L8 2L14 5L8 8Z M2 5V11L8 14V8 M5 12.5L12 4', extend: 'M2 8H9 M9.5 8H11 M13 3V13', split: 'M2 8H6.5 M9.5 8H14 M8 4V12',
   transform: 'M8 1.5V14.5 M1.5 8H14.5 M6 3.5L8 1.5L10 3.5 M6 12.5L8 14.5L10 12.5 M3.5 6L1.5 8L3.5 10 M12.5 6L14.5 8L12.5 10',
@@ -8421,7 +8506,7 @@ const isDark = () => document.documentElement.dataset.rtTheme === 'dark';
    ========================================================================== */
 let T = null, loading = null;
 const V = { ready: false, renderer: null, scene: null, cam: null, parts: new Map(), target: [0, 0, 0], q: [0, 0, 0, 1], hh: 60, mode: 'shadedEdges',
-  section: null, preview: null, anim: null, w: 1, h: 1, dirty: true, overlays: [], fly: null };
+  section: null, preview: null, anim: null, w: 1, h: 1, dirty: true, overlays: [], fly: null, inset: { l: 0, r: 0 } };
 const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 const qaxis = (ax, ang) => { const s = Math.sin(ang / 2), l = Math.hypot(...ax) || 1; return [ax[0] / l * s, ax[1] / l * s, ax[2] / l * s, Math.cos(ang / 2)]; };
 const qrot = (q, v) => { const [x, y, z, w] = q, ix = w * v[0] + y * v[2] - z * v[1], iy = w * v[1] + z * v[0] - x * v[2], iz = w * v[2] + x * v[1] - y * v[0], iw = -x * v[0] - y * v[1] - z * v[2]; return [ix * w + iw * -x + iy * -z - iz * -y, iy * w + iw * -y + iz * -x - ix * -z, iz * w + iw * -z + ix * -y - iy * -x]; };
@@ -8842,11 +8927,19 @@ function sceneBounds(q) {
   return { c, w, h: hgt };
 }
 function fit(now, q) {
-  const b = sceneBounds(q || V.q), hh = Math.max(1, Math.max(b.h, b.w * V.h / Math.max(1, V.w)) * 1.25);
+  // (in what an open panel leaves of the view: V.inset, ui/float.js)
+  const b = sceneBounds(q || V.q), room = Math.max(1, V.w - V.inset.l - V.inset.r), hh = Math.max(1, Math.max(b.h, b.w * V.h / room) * 1.25), side = (V.inset.r - V.inset.l) / 2 * 2 * hh / Math.max(1, V.h), across = qrot(q || V.q, [1, 0, 0]);
+  b.c = b.c.map((v, i) => v + across[i] * side);
   if (now) { if (q) V.q = q; V.target = b.c; V.hh = hh; V.dirty = true; return; }
   animateTo(q || V.q, b.c, hh);
 }
 function viewFrom(name) { const v = VIEWS[name]; if (!v) return; fit(false, qView(v[0], v[1])); }
+/* the view from a corner that a plane facing n shows its face to: the isometric one, or the like of it from the other side */
+function cornerView(n) {
+  const d = VIEWS.iso[0].slice(), k = [0, 1, 2].reduce((a, b) => (Math.abs(n[b]) > Math.abs(n[a]) + 1e-9 ? b : a), 0);
+  if (d[k] * n[k] < 0) d[k] = -d[k];
+  return qView(d, VIEWS.iso[1]);
+}
 /* look straight at a plane frame (a sketch's, a face's): its x across, its y up */
 function normalTo(F, keepZoom) { const q = qBasis(F.x, F.y, F.n); if (keepZoom) animateTo(q); else fit(false, q); }
 /* orbit: the model turned as the pointer drags it, about the screen's own axes through the middle of the parts
@@ -9085,6 +9178,86 @@ function plainView(fn) {
 function viewPng() { if (!V.ready) return null; draw(); return document.getElementById('view').toDataURL('image/png'); }
 
 /* ==========================================================================
+   The panels over the view: a feature's, a mate's and the sketch tools' own (.cad-dialog, whoever makes them)
+   A panel is dragged by its head, anywhere in the view, and stays where it was put, as does the next one in this visit;
+   a window made smaller pushes it back into sight, and one made larger lets it go back. What the panel says of its size
+   is the stage's to limit (style.css: only its middle scrolls). As a panel opens, the model is moved out from under it,
+   by as little as clears it, where there is room beside the panel; a model looked at from close to is left as it is.
+   ========================================================================== */
+const GAP = 4, FOOT = 32;                            // px kept round a panel; under it, the tabs
+let put = null;                                     // where a panel was put: { x, y } in the stage (null: at the left)
+const panels = () => [...document.querySelectorAll('#stage > .cad-dialog')].filter(p => !p.hidden);
+function placeAll() {
+  const st = document.getElementById('stage'), W = st.clientWidth, H = st.clientHeight, now = panels();
+  for (const p of now) {
+    p.style.maxHeight = Math.max(120, H - GAP - FOOT) + 'px';
+    if (!put) { p.style.left = p.style.top = ''; continue; }
+    p.style.left = Math.max(GAP, Math.min(put.x, W - p.offsetWidth - GAP)) + 'px';
+    p.style.top = Math.max(GAP, Math.min(put.y, H - p.offsetHeight - FOOT)) + 'px';
+  }
+  // what the panel leaves of the view, at its wider side: zoom to fit and what the page says keep to it
+  const p = now[0], room = p && W - p.offsetWidth > 260 ? roomBeside(p, W) : null;
+  V.inset = room ? { l: room[0], r: W - room[1] } : { l: 0, r: 0 };
+  st.classList.toggle('panel-put', !!p && !!put);
+  if (room && put) { const r = [room[0], Math.min(room[1], W - 140)]; st.style.setProperty('--says-x', (r[0] + r[1]) / 2 + 'px'); st.style.setProperty('--says-w', Math.max(160, r[1] - r[0] - 20) + 'px'); }
+}
+function roomBeside(p, W) { const l = p.offsetLeft, r = l + p.offsetWidth; return l > W - r ? [0, l] : [r, W]; }
+/* what is worked on, in the world: the parts, else the sketches shown, else the planes; in a sketch, its own shapes */
+function thingsAt() {
+  const ofSketch = (f, F) => f.ents.slice(0, 400).flatMap(e => entOutline(e, 16).map(uv => toWorld(F, uv)));
+  if (app.sketch) return app.sketch.F ? ofSketch(app.sketch.f, app.sketch.F) : [];
+  const out = [...V.parts.values()].flatMap(o => { const b = o.userData.p.bbox; return [0, 1, 2, 3, 4, 5, 6, 7].map(k => [b[k & 1][0], b[k >> 1 & 1][1], b[k >> 2][2]]); });
+  if (out.length || app.asm || app.drw) return out;
+  const fr = (app.result && app.result.frames) || {}, sk = app.doc.features.filter(f => f.type === 'sketch' && !f.hide && fr[f.id]).flatMap(f => ofSketch(f, fr[f.id]));
+  return sk.length ? sk : V.overlays;
+}
+function clearOf(p) {
+  const v = viewNow(), pts = thingsAt();
+  if (!pts.length || app.drw) return;
+  const x = qrot(v.q, [1, 0, 0]), y = qrot(v.q, [0, 1, 0]), px = V.h / (2 * v.hh), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const us = pts.map(q => (dot(q, x) - dot(v.target, x)) * px + V.w / 2), vs = pts.map(q => (dot(v.target, y) - dot(q, y)) * px + V.h / 2);
+  const x0 = Math.min(...us), x1 = Math.max(...us), y0 = Math.min(...vs), y1 = Math.max(...vs), l = p.offsetLeft, r = l + p.offsetWidth;
+  if (x0 > r || x1 < l || y0 > p.offsetTop + p.offsetHeight || y1 < p.offsetTop) return;
+  const [a, b] = roomBeside(p, V.w), lo = a + 14, hi = b - 14, w = x1 - x0, room = hi - lo;
+  if (room < 160) return;
+  // (wider than the room: made smaller if all of it was in sight, and left if it was not)
+  const f = w <= room ? 1 : x0 >= -20 && x1 <= V.w + 20 ? w / room : 0;
+  if (!f) return;
+  // where its middle goes: as near to where it was as clears the panel
+  const m = (x0 + x1) / 2, to = Math.max(lo + w / f / 2, Math.min(hi - w / f / 2, m)), my = (y0 + y1) / 2, hh = v.hh * f, off = [(m - V.w / 2) / px - (to - V.w / 2) * f / px, f === 1 ? 0 : (my - V.h / 2) / px * (1 - f)];
+  animateTo(v.q, v.target.map((t, i) => t + x[i] * off[0] - y[i] * off[1]), hh);
+}
+function dragStart(e) {
+  const head = e.button === 0 && e.target.closest('.cad-dialog > .cad-fhead');
+  if (!head || e.target.closest('input, button, select, a')) return;
+  const p = head.parentElement, from = { x: p.offsetLeft - e.clientX, y: p.offsetTop - e.clientY };
+  e.preventDefault();
+  // (on the window: the panel may be made again under the pointer)
+  const move = ev => { const st = document.getElementById('stage'); put = { x: Math.min(ev.clientX + from.x, st.clientWidth), y: Math.min(ev.clientY + from.y, st.clientHeight) }; placeAll(); };
+  const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); document.body.classList.remove('cad-dragging'); redraw(); };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  document.body.classList.add('cad-dragging');
+}
+function wireFloat() {
+  const st = document.getElementById('stage'), seen = new Set(), size = new ResizeObserver(placeAll);
+  let open = new Set();
+  st.addEventListener('pointerdown', dragStart);
+  size.observe(st);
+  const look = () => {
+    const now = panels();
+    for (const p of st.querySelectorAll(':scope > .cad-dialog')) if (!seen.has(p)) { seen.add(p); size.observe(p); }
+    for (const p of seen) if (!p.isConnected) { seen.delete(p); size.unobserve(p); }
+    placeAll();
+    // (a panel made again as something in it changes is not one opened; a text's or a picture's size is not picked from the view)
+    const ids = new Set(now.map(p => p.id));
+    for (const p of now) if (!open.has(p.id) && p.id !== 'skEdit') clearOf(p);
+    open = ids;
+  };
+  new MutationObserver(look).observe(st, { childList: true });
+  for (const p of st.querySelectorAll(':scope > .cad-dialog')) new MutationObserver(look).observe(p, { attributes: true, attributeFilter: ['hidden'] });
+  on('editing', placeAll);
+}
+/* ==========================================================================
    The sketcher, and the overlay it shares with the model view: the standard and datum planes, every visible
    sketch (its regions lit when they can be chosen), and the sketch being edited, all drawn on a 2D canvas over the
    3D view through the view's camera.
@@ -9168,6 +9341,7 @@ function finishSketch() {
   // (nothing drawn or changed by hand: no step to undo. A variable changed since is taken up without one, as the solids take it)
   const was = s.isNew ? null : app.doc.features[s.at], same = !!was && !holes && sameNumbers(was, s.f), step = !was || !!holes || (SK.undo.length > 0 && !same);
   toast(s.f.name + ' finished' + (same ? ': nothing in it was changed' : '') + (lost ? '. ' + lost : '') + (!holes ? '' : '. ' + (holes === 1 ? 'A hole of the face is' : holes + ' holes of the face are') + ' inside what you drew: brought into the sketch, so an extrude leaves ' + (holes === 1 ? 'it' : 'them') + ' open (delete ' + (holes === 1 ? 'it' : 'them') + ' from the sketch to fill ' + (holes === 1 ? 'it' : 'them') + ')'));
+  viewBack(s);
   if (same) { app.sketch = null; emit('sketch'); sketchBar(); regenNow(); return; }
   if (step) checkpoint();
   if (s.isNew) app.doc.features.splice(s.at, 0, s.f);
@@ -9177,6 +9351,17 @@ function finishSketch() {
   app.sketch = null;
   emit('sketch'); sketchBar();
   changed();
+}
+/* Finish puts the view back as it stood before the sketch was opened, so that what is made of it next shows its depth. A
+   view turned away from the sketch by hand is left. The first sketch of a document, drawn from a view that was flat on
+   its plane, ends in a view from a corner; a new sketch too big for the view it goes back to is fitted in it */
+function viewBack(s) {
+  const was = s.view, n = s.F.n, square = q => { const z = qrot(q, [0, 0, 1]); return Math.abs(z[0] * n[0] + z[1] * n[1] + z[2] * n[2]) > 1 - 1e-6; };
+  if (!was || !square(viewNow().q)) return;
+  if (s.isNew && square(was.q) && !(app.result && app.result.parts.length)) { fit(false, cornerView(n)); return; }
+  const x = qrot(was.q, [1, 0, 0]), y = qrot(was.q, [0, 1, 0]), off = (p, a) => Math.abs((p[0] - was.target[0]) * a[0] + (p[1] - was.target[1]) * a[1] + (p[2] - was.target[2]) * a[2]);
+  if (s.isNew && s.f.ents.some(e => entOutline(e, 24).some(uv => { const p = toWorld(s.F, uv); return off(p, y) > was.hh || off(p, x) > was.hh * V.w / Math.max(1, V.h); }))) fit(false, was.q);
+  else animateTo(was.q, was.target, was.hh);
 }
 function cancelSketch() {
   const s = S();
@@ -9222,6 +9407,8 @@ function resolve() {
   if (d && d.chainFrom && entById(d.chainFrom.e)) { const q = hpt(new Map(f.ents.map(e => [e.id, e])), d.chainFrom).slice(); d.pts = [q]; d.snaps = [{ p: q }]; }
   redraw(); drawOverlay(); sketchHint();
 }
+/* a tool is part-way: its next step shows even to someone who has closed the hint line (ui/boot.js) */
+const partWay = () => !!(SK.draft || SK.dimPick || SK.dimInput);
 /* the hint line in a sketch: what the mouse does with the tool in hand, and whether anything can still move */
 function sketchHint() {
   const el = document.getElementById('hint');
@@ -9407,7 +9594,7 @@ function snap(sx, sy, from, skipIds) {
   for (const c of snapPoints()) { if (skip.has(c.r.e)) continue; const s = toScreen(c.p), d = Math.hypot(s[0] - sx, s[1] - sy); if (d < bd) { bd = d; best = c; } }
   // (a line that ends on a point dead level with, or straight above, where it began is horizontal or vertical too)
   const hvOf = q => (from && Math.abs(q[1] - from[1]) < 1e-6 && Math.abs(q[0] - from[0]) > 1e-6 ? 'horizontal' : from && Math.abs(q[0] - from[0]) < 1e-6 && Math.abs(q[1] - from[1]) > 1e-6 ? 'vertical' : null);
-  if (best) return { p: best.p.slice(), ref: best.r, glyph: best.mid ? 'M' : '●', kind: best.mid ? 'midpoint' : 'coincident', hv: hvOf(best.p) };
+  if (best) return { p: best.p.slice(), ref: best.r, glyph: best.mid ? 'midpoint' : '●', kind: best.mid ? 'midpoint' : 'coincident', hv: hvOf(best.p) };
   // a corner of the model
   const M = modelGeom();
   let mp = null;
@@ -9419,7 +9606,7 @@ function snap(sx, sy, from, skipIds) {
   // the middle of a straight edge of the model, or the centre of a round one
   let mm = null;
   for (const g of M.edges) { const q = g.t === 'line' ? [(g.a[0] + g.b[0]) / 2, (g.a[1] + g.b[1]) / 2] : g.t === 'circle' || g.t === 'arc' ? g.c : null; if (!q) continue; const s = toScreen(q), d = Math.hypot(s[0] - sx, s[1] - sy); if (d < bd) { bd = d; mm = { g, q }; } }
-  if (mm) return Object.assign({ p: mm.q.slice(), ref: null, hv: hvOf(mm.q) }, mm.g.t === 'line' ? { mmid: mm.g, glyph: 'M', kind: 'midpoint' } : { mcen: mm.g, glyph: '◎', kind: 'coincident' });
+  if (mm) return Object.assign({ p: mm.q.slice(), ref: null, hv: hvOf(mm.q) }, mm.g.t === 'line' ? { mmid: mm.g, glyph: 'midpoint', kind: 'midpoint' } : { mcen: mm.g, glyph: 'concentric', kind: 'coincident' });
   let onEnt = null, od = ON_PX;
   for (const e of ents()) { if (skip.has(e.id) || e.t === 'point' || e.t === 'text' || e.t === 'image') continue; const d = distToEnt(e, uv) / pxToMm(1); if (d < od) { od = d; onEnt = e; } }
   const out = { p: uv, ref: null };
@@ -9429,12 +9616,12 @@ function snap(sx, sy, from, skipIds) {
     if (E1.t === 'line') { const d = lineDir(E1), L2 = d[0] * d[0] + d[1] * d[1] || 1, t = ((uv[0] - E1.a[0]) * d[0] + (uv[1] - E1.a[1]) * d[1]) / L2; out.p = [E1.a[0] + d[0] * t, E1.a[1] + d[1] * t]; }
     else if (E1.t === 'ellipse' || E1.t === 'spline') { let bd2 = Infinity; for (const q of entOutline(E1, 1)) { const d = Math.hypot(q[0] - uv[0], q[1] - uv[1]); if (d < bd2) { bd2 = d; out.p = q.slice(); } } }
     else { const a = Math.atan2(uv[1] - E1.c[1], uv[0] - E1.c[0]); out.p = [E1.c[0] + E1.r * Math.cos(a), E1.c[1] + E1.r * Math.sin(a)]; }
-    out.on = E1.id; out.glyph = '⌒'; out.kind = 'oncurve';
+    out.on = E1.id; out.glyph = 'oncurve'; out.kind = 'oncurve';
   } else {
     // an edge of the model
     let me = null, md = ON_PX * pxToMm(1);
     for (const g of M.edges) { const r = nearOnEdge(g, uv); if (r.d < md) { md = r.d; me = { g, p: r.p }; } }
-    if (me) { out.p = me.p; out.mon = me.g; out.glyph = '⌒'; out.kind = 'oncurve'; }
+    if (me) { out.p = me.p; out.mon = me.g; out.glyph = 'oncurve'; out.kind = 'oncurve'; }
   }
   // a line that comes to a circle or an arc nearly touching it: ended where it touches, and held tangent
   const round = out.on ? entById(out.on) : out.mon;
@@ -9444,13 +9631,13 @@ function snap(sx, sy, from, skipIds) {
       const base = Math.atan2(dy, dx), al = Math.acos(round.r / dd);
       let tp = null, td = 10 * pxToMm(1);
       for (const sg of [1, -1]) { const q = [round.c[0] + round.r * Math.cos(base + sg * al), round.c[1] + round.r * Math.sin(base + sg * al)], d = Math.hypot(q[0] - uv[0], q[1] - uv[1]); if (d < td && (round.t === 'circle' || distToEnt(round, q) < 1e-6)) { td = d; tp = q; } }
-      if (tp) { out.p = tp; out.tan = true; out.glyph = 'T'; return out; }
+      if (tp) { out.p = tp; out.tan = true; out.glyph = 'tangent'; return out; }
     }
   }
   if (from) {
     const fs = toScreen(from), ps = toScreen(out.p);
-    if (Math.abs(ps[1] - fs[1]) < 6 && Math.abs(ps[0] - fs[0]) > 4) { out.p = [out.p[0], from[1]]; out.hv = 'horizontal'; out.glyph = 'H'; }
-    else if (Math.abs(ps[0] - fs[0]) < 6 && Math.abs(ps[1] - fs[1]) > 4) { out.p = [from[0], out.p[1]]; out.hv = 'vertical'; out.glyph = 'V'; }
+    if (Math.abs(ps[1] - fs[1]) < 6 && Math.abs(ps[0] - fs[0]) > 4) { out.p = [out.p[0], from[1]]; out.hv = 'horizontal'; out.glyph = 'horizontal'; }
+    else if (Math.abs(ps[0] - fs[0]) < 6 && Math.abs(ps[1] - fs[1]) > 4) { out.p = [from[0], out.p[1]]; out.hv = 'vertical'; out.glyph = 'vertical'; }
   }
   // level with, or straight above or below, a point already there (the origin among them): held so, one each way
   if (!out.on && !out.mon) {
@@ -9465,7 +9652,7 @@ function snap(sx, sy, from, skipIds) {
       }
       if (pick) { al.push({ t, ref: pick.r, p: pick.p.slice() }); out.p = i ? [out.p[0], pick.p[1]] : [pick.p[0], out.p[1]]; }
     }
-    if (al.length) { out.al = al; if (!out.glyph) out.glyph = al[0].t === 'horizontal' ? 'H' : 'V'; }
+    if (al.length) { out.al = al; if (!out.glyph) out.glyph = al[0].t === 'horizontal' ? 'horizontal' : 'vertical'; }
   }
   return out;
 }
@@ -9857,7 +10044,7 @@ function sketchMove(e, sx, sy) {
 /* what a constraint's mark means, as the view's tip while the pointer is on it */
 function conTip() {
   const it = SK.hover, c = it && it.t === 'con' && S().f.cons.find(x => x.id === it.id), e = c && entById(c.r[0].e), el = document.getElementById('over');
-  const says = !c ? '' : c.t === 'fix' && e && e.ref ? (e.src ? 'Held to the model: this ' + (e.t === 'point' ? 'corner' : 'edge') + ' came from it, and follows it' : 'Brought in from the model, and held where it is') : (SK_CONS.find(x => x[0] === c.t) || [])[1] || '';
+  const says = !c ? '' : c.t === 'fix' && e && e.ref ? (e.src ? 'Held to the model: this ' + (e.t === 'point' ? 'corner' : 'edge') + ' came from it, and follows it' : 'Brought in from the model, and held where it is') : conName(c.t);
   if (el.title !== says) el.title = says;
 }
 /* a double-click: a dimension's value to type again; a line, circle or arc dimensioned; a chain of lines ended */
@@ -10207,7 +10394,7 @@ function addConstraint(t) {
     // (horizontal and vertical at once: only a line of no length is both)
     const other = { horizontal: 'vertical', vertical: 'horizontal' }[t], both = other && lines.some(l => f.cons.some(c => c.t === other && c.r.length === 1 && c.r[0].e === l.id));
     toast(r.why === 'already' ? CON_SAID[t] + ' already: nothing was added'
-      : both ? 'A line held ' + other + ' cannot be ' + t + ' as well: delete its ' + GLYPH[other] + ' first'
+      : both ? 'A line held ' + other + ' cannot be ' + t + ' as well: delete its ' + other + ' mark first'
         : r.why === 'collapse' ? 'That would shrink a shape to nothing with the others: not added'
           : r.why === 'jump' ? 'That would throw the shapes far out of place: not added. Move them nearer to how you want them first' : 'That constraint cannot hold with the others (over-constrained): not added', true);
     return;
@@ -10517,6 +10704,7 @@ function drawOverlay() {
   c.lineCap = 'round'; c.lineJoin = 'round';
   // (a drawing open: the overlay is its sheet of paper)
   if (app.drw && appHooks.cadSheet) { appHooks.cadSheet(c); V.overlays = []; return; }
+  if (app.sketch) emit('step');
   const ed = app.editing, field = ed && ed.field, selKey = x => JSON.stringify(x);
   const selected = new Set(app.sel.filter(s => s.kind === 'plane' || s.kind === 'region').map(selKey));
   // planes
@@ -10774,7 +10962,12 @@ function strokeEnt(c, e, P) {
   if (e.t === 'circle' || ((e.t === 'ellipse' || e.t === 'spline') && curveIsClosed(e))) c.closePath();
   c.stroke();
 }
-const GLYPH = { horizontal: 'H', vertical: 'V', parallel: '∥', perpendicular: '⊥', equal: '=', tangent: 'T', midpoint: 'M', concentric: '◎', symmetric: '⇋', fix: '⚓', oncurve: '⌒', normal: 'N', curvature: 'κ' };
+/* a constraint's mark: the picture on its button, small, in the middle of a square (each made a path once) */
+const conPaths = new Map();
+function conMark(c, t, x, y, ink) {
+  let d = conPaths.get(t); if (!d) conPaths.set(t, d = new window.Path2D(CAD_ICONS[t] || ''));
+  c.save(); c.translate(x - 5.5, y - 5.5); c.scale(11 / 16, 11 / 16); c.setLineDash([]); c.lineWidth = 1.9; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = ink; c.stroke(d); c.restore();
+}
 /* the regions shaded in the sketch being drawn: found again only when a shape that bounds them has changed; and while
    shapes are dragged only where there are few to find them of, as they are found again at every move */
 function shading(es) {
@@ -10827,7 +11020,7 @@ function drawSketch(c, C) {
   c.font = 'bold 10px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const k of f.cons) {
     if (k.t === 'coincident') { const q = anchor(k.r[0]); c.strokeStyle = C.con; c.lineWidth = 1; c.beginPath(); c.arc(q[0], q[1], 4.5, 0, 7); c.stroke(); continue; }
-    const tied = k.t === 'fix' && (E.get(k.r[0].e) || {}).ref, g = tied ? '▣' : GLYPH[k.t]; if (!g) continue;
+    const tied = k.t === 'fix' && (E.get(k.r[0].e) || {}).ref, g = tied ? 'tied' : k.t; if (!tied && !CAD_ICONS[g]) continue;
     // (the point left at a cut corner is on its two lines by what it is)
     if (k.t === 'oncurve' && (E.get(k.r[0].e) || {}).cut) continue;
     // (a shape brought in from the model is not a thing fixed by hand: a mark of its own, once for all its points)
@@ -10836,11 +11029,11 @@ function drawSketch(c, C) {
     const pairs = k.r.length === 4 ? [[k.r[0], k.r[1]], [k.r[2], k.r[3]]] : null;
     for (const r of pairs || k.t === 'symmetric' ? pairs || [k.r[2]] : k.r.slice(0, k.t === 'midpoint' || k.t === 'oncurve' ? 1 : 2)) {
       if (r.e === 'origin') continue;
-      const q = pairs ? [0, 1].map(i => (anchor(r[0])[i] + anchor(r[1])[i]) / 2) : anchor(r), key = Math.round(q[0] / 14) + ',' + Math.round(q[1] / 14), n = slots.get(key) || 0; slots.set(key, n + 1);
-      const x = q[0] + 10 + n * 14, y = q[1] + 10, it = { t: 'con', id: k.id }, sel = isSel(it);
-      c.fillStyle = sel ? C.sel : isHov(it) ? C.hov : C.glyphBg; c.fillRect(x - 6, y - 6, 12, 12);
-      c.fillStyle = C.glyph; c.fillText(g, x, y + 0.5);
-      SK.labels.push({ x0: x - 6, x1: x + 6, y0: y - 6, y1: y + 6, item: it });
+      const q = pairs ? [0, 1].map(i => (anchor(r[0])[i] + anchor(r[1])[i]) / 2) : anchor(r), key = Math.round(q[0] / 16) + ',' + Math.round(q[1] / 16), n = slots.get(key) || 0; slots.set(key, n + 1);
+      const x = q[0] + 11 + n * 16, y = q[1] + 10, it = { t: 'con', id: k.id }, sel = isSel(it);
+      c.fillStyle = sel ? C.sel : isHov(it) ? C.hov : C.glyphBg; c.fillRect(x - 7, y - 7, 14, 14);
+      if (tied) { c.fillStyle = C.glyph; c.fillText('▣', x, y + 0.5); } else conMark(c, g, x, y, C.glyph);
+      SK.labels.push({ x0: x - 7, x1: x + 7, y0: y - 7, y1: y + 7, item: it, mark: g });
     }
   }
   // dimensions: a leader and the value
@@ -10879,7 +11072,7 @@ function drawSketch(c, C) {
     c.strokeStyle = C.sel; c.lineWidth = 1; c.setLineDash([3, 4]);
     for (const a of sn.al || []) { const z = P(a.p); c.beginPath(); c.moveTo(z[0], z[1]); c.lineTo(q[0], q[1]); c.stroke(); }
     c.setLineDash([]);
-    if (sn.glyph) { c.fillStyle = C.glyphBg; c.fillRect(q[0] + 8, q[1] - 22, 14, 14); c.fillStyle = C.glyph; c.font = 'bold 10px system-ui, sans-serif'; c.fillText(sn.glyph, q[0] + 15, q[1] - 14.5); }
+    if (sn.glyph) { c.fillStyle = C.glyphBg; c.fillRect(q[0] + 8, q[1] - 22, 14, 14); c.fillStyle = C.glyph; if (CAD_ICONS[sn.glyph]) conMark(c, sn.glyph, q[0] + 15, q[1] - 15, C.glyph); else { c.font = 'bold 10px system-ui, sans-serif'; c.fillText(sn.glyph, q[0] + 15, q[1] - 14.5); } }
   }
   SK.dimNew = null;
   if (SK.dimPick) drawDimNew(c, C);
@@ -11062,9 +11255,11 @@ const SK_TOOLS = [['select', 'Select (S)', 'select'], ['line', 'Line (L)', 'line
   ['fillet', 'Sketch fillet', 'fillet'], ['chamfer', 'Sketch chamfer', 'chamfer'], ['offset', 'Offset (O)', 'offset'],
   ['mirror', 'Mirror', 'mirror'], ['lpat', 'Linear pattern', 'lpattern'], ['cpat', 'Circular pattern', 'cpattern'], ['transform', 'Transform: move, turn and scale', 'transform'], 'sep', ['dim', 'Dimension (D)', 'dim']];
 /* the tools that share a button: it shows the one last used, and the arrow beside it lists them all */
-const SK_GROUPS = [['line', 'cline', 'mline'], ['rect', 'crect', 'arect', 'slot'], ['point', 'text'], ['circle', 'circle3', 'ellipse'], ['arc3', 'tarc', 'carc'], ['polygon', 'cpolygon'], ['spline', 'bezier', 'conic'], ['use', 'usex', 'silh', 'pierce', 'dxf', 'image'], ['trim', 'extend', 'split'], ['fillet', 'chamfer'], ['mirror', 'lpat', 'cpat', 'transform']];
-const GROUP_NAMES = { line: 'lines', rect: 'rectangles and slots', point: 'points and text', circle: 'circles and ellipses', arc3: 'arcs', polygon: 'polygons', spline: 'splines', use: 'ways to bring shapes in', trim: 'ways to cut and extend', fillet: 'corners', mirror: 'copies and moves' };
-const SK_CONS = [['coincident', 'Coincident', '●'], ['horizontal', 'Horizontal', 'H'], ['vertical', 'Vertical', 'V'], ['parallel', 'Parallel', '∥'], ['perpendicular', 'Perpendicular', '⊥'], ['tangent', 'Tangent', 'T'], ['equal', 'Equal', '='], ['midpoint', 'Midpoint', 'M'], ['concentric', 'Concentric', '◎'], ['symmetric', 'Symmetric', '⇋'], ['normal', 'Normal: a line square to a circle or arc', 'N'], ['curvature', 'Curvature: a spline’s end bending as the shape it meets does', 'κ'], ['fix', 'Fix', '⚓']];
+const SK_GROUPS = [['line', 'cline', 'mline'], ['rect', 'crect', 'arect', 'slot'], ['circle', 'circle3', 'ellipse'], ['arc3', 'tarc', 'carc'], ['polygon', 'cpolygon'], ['spline', 'bezier', 'conic'], ['use', 'usex', 'silh', 'pierce', 'dxf', 'image'], ['trim', 'extend', 'split'], ['fillet', 'chamfer'], ['mirror', 'lpat', 'cpat', 'transform']];
+const GROUP_NAMES = { line: 'lines', rect: 'rectangles and slots', circle: 'circles and ellipses', arc3: 'arcs', polygon: 'polygons', spline: 'splines', use: 'ways to bring shapes in', trim: 'ways to cut and extend', fillet: 'corners', mirror: 'copies and moves' };
+/* the constraints: kind, name, more of it (each is drawn with the picture of its kind, CAD_ICONS, here and on the sketch) */
+const SK_CONS = [['coincident', 'Coincident'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical'], ['parallel', 'Parallel'], ['perpendicular', 'Perpendicular'], ['tangent', 'Tangent'], ['equal', 'Equal'], ['midpoint', 'Midpoint'], ['concentric', 'Concentric'], ['symmetric', 'Symmetric'], ['normal', 'Normal', ': a line square to a circle or arc'], ['curvature', 'Curvature', ': a spline’s end bending as the shape it meets does'], ['fix', 'Fix']];
+const conName = t => { const c = SK_CONS.find(x => x[0] === t); return c ? c[1] + (c[2] || '') : ''; };
 function sketchBar() {
   const bar = document.getElementById('sketchBar');
   if (!bar) return;
@@ -11074,11 +11269,14 @@ function sketchBar() {
   mirrorPanel();
   // (the panel of a picture, a text or a curve goes with its sketch)
   if (!app.sketch) { const p = document.getElementById('skEdit'); if (p) p.remove(); document.getElementById('over').title = ''; return; }
-  const btn = (id, title, icon, on) => h('button', { type: 'button', class: 'rt-btn rt-icon quiet cad-tool' + (on ? ' on' : ''), 'data-sktool': id, 'data-icon': icon, title, 'aria-label': title, 'aria-pressed': String(!!on), onclick: () => setTool(id) });
+  const btn = (id, title, icon, on) => h('button', { type: 'button', class: 'rt-btn rt-icon quiet cad-tool' + (on ? ' on' : ''), 'data-sktool': id, 'data-icon': icon, title, 'aria-label': title, 'aria-pressed': String(!!on), onclick: () => setTool(id) }, id === 'dim' ? h('span', { class: 'w' }, 'Dimension') : null);
   // (a distance that cannot be read is marked, and said as it is typed rather than when a tool comes to use it)
   const lenOk = (box, key, say) => { let why = ''; if (key !== 'polySides') try { typedLen(SK[key]); } catch (err) { why = err.message; } box.classList.toggle('bad', !!why); if (why) box.setAttribute('aria-invalid', 'true'); else box.removeAttribute('aria-invalid'); if (why && say) sayBad({ offsetD: 'Offset', filletR: 'Fillet radius', chamferD: 'Chamfer distance' }[key] + ': ' + why); return box; };
   const num = (label, key, title) => h('label', { class: 'cad-skin', title }, label, lenOk(h('input', { type: 'text', value: String(SK[key]), size: '4', 'data-skopt': key, onchange: e => { SK[key] = key === 'polySides' ? Math.max(3, Math.min(64, parseInt(e.target.value, 10) || 6)) : e.target.value; lenOk(e.target, key, true); } }), key));
-  bar.replaceChildren(...[h('span', { class: 'cad-skname' }, app.sketch.f.name),
+  // two rows, whatever tool is in hand: the tools with Cancel and Finish at the end of them, then the constraints with the
+  // tool's own size at theirs, so that nothing moves as tools are changed
+  const opt = SK.tool === 'polygon' || SK.tool === 'cpolygon' ? num('Sides', 'polySides', 'The polygon’s sides') : SK.tool === 'chamfer' ? num('Distance', 'chamferD', 'How far back from the corner the chamfer starts') : SK.tool === 'fillet' ? num('Radius', 'filletR', 'The fillet’s radius') : SK.tool === 'select' || SK.tool === 'offset' ? num('Offset', 'offsetD', 'The distance Offset copies shapes by (negative: the other side)') : null;
+  bar.replaceChildren(h('div', { class: 'cad-skrow' }, ...[h('span', { class: 'cad-skname', title: app.sketch.f.name }, app.sketch.f.name),
     ...SK_TOOLS.map(t => {
       if (t === 'sep') return h('span', { class: 'rt-qsep' });
       const g = SK_GROUPS.find(x => x.includes(t[0])), now = SK.lineK ? 'cline' : SK.tool;
@@ -11091,13 +11289,12 @@ function sketchBar() {
         onclick: e => { e.stopPropagation(); const open = menu.hidden; closeMenus(); menu.hidden = !open; caret.setAttribute('aria-expanded', String(open)); } }, '▾');
       return h('span', { class: 'rt-more cad-toolgroup' }, btn(cur[0], cur[1], cur[2], g.includes(now)), caret, menu);
     }),
-    h('span', { class: 'rt-qsep' }),
-    ...SK_CONS.map(([t, title, g]) => h('button', { type: 'button', class: 'rt-btn quiet cad-con', 'data-con': t, title: title + ' (on what is selected)', 'aria-label': title, onclick: () => addConstraint(t) }, g)),
-    h('span', { class: 'rt-qsep' }),
-    SK.tool === 'polygon' || SK.tool === 'cpolygon' ? num('Sides ', 'polySides', 'The polygon’s sides') : null, SK.tool === 'chamfer' ? num('Distance ', 'chamferD', 'How far back from the corner the chamfer starts') : null, SK.tool === 'fillet' ? num('R ', 'filletR', 'The fillet’s radius') : null, SK.tool === 'select' || SK.tool === 'offset' ? num('Offset ', 'offsetD', 'The distance Offset copies shapes by (negative: the other side)') : null,
     h('span', { class: 'cad-grow' }),
     h('button', { type: 'button', class: 'rt-btn', id: 'sketchCancel', onclick: cancelSketch }, 'Cancel'),
-    h('button', { type: 'button', class: 'rt-btn primary', id: 'sketchOk', onclick: finishSketch, title: 'Finish the sketch (Enter)' }, '✓ Finish')].filter(Boolean));
+    h('button', { type: 'button', class: 'rt-btn primary', id: 'sketchOk', onclick: finishSketch, title: 'Finish the sketch (Enter)' }, '✓ Finish')].filter(Boolean)),
+  h('div', { class: 'cad-skrow' }, h('span', { class: 'cad-cons', role: 'group', 'aria-label': 'Constraints' },
+    ...SK_CONS.map(([t, name]) => h('button', { type: 'button', class: 'rt-btn quiet cad-con', 'data-con': t, 'data-icon': t, title: conName(t) + ' (on what is selected)', 'aria-label': conName(t), onclick: () => addConstraint(t) }, h('span', { class: 'w' }, name)))),
+    h('span', { class: 'cad-grow' }), h('span', { class: 'cad-skopt' }, opt)));
   for (const n of bar.querySelectorAll('[data-icon]')) if (!n.querySelector('svg')) { /* icons drawn by the caller */ }
   emit('icons', bar);
 }
@@ -11115,6 +11312,9 @@ function wireSketcher() {
    was. Every number field takes units and expressions, and the Variables table's #names.
    ========================================================================== */
 const OPS = [['new', 'New'], ['add', 'Add'], ['remove', 'Remove'], ['intersect', 'Intersect']];
+/* what each end does, said under its list as it is chosen */
+const END_SAYS = { blind: 'Stops at the depth you type.', symmetric: 'Goes half the depth to each side of the sketch.', upto: 'Stops at the face you choose.', through: 'Goes right through everything in its way.' };
+const DRAFT_SAYS = 'Leans the sides by this angle, so the shape narrows as it goes: 0 keeps them straight. Moulded parts have a degree or two, to come out of the mould.';
 const ENDS = [['blind', 'Blind'], ['symmetric', 'Symmetric'], ['upto', 'Up to face'], ['through', 'Through all']];
 /* a thread size as the lists name it: its pitch, and the hole drilled for it (tapped, or for the screw to pass) */
 function threadWords(t, f) {
@@ -11531,7 +11731,9 @@ function exprField(f, key, label, unit) {
   const note = h('span', { class: 'cad-fval' + (bad ? ' bad' : '') }, bad || (exprIsFormula(f[key]) ? '= ' + fmtNum(val) + (unit === 'len' ? ' mm' : unit === 'ang' ? '°' : '') : ''));
   inp.addEventListener('input', () => { f[key] = inp.value; let b = ''; try { const v = evalExpr(inp.value, vars, unit); note.textContent = exprIsFormula(inp.value) ? '= ' + fmtNum(v) + (unit === 'len' ? ' mm' : unit === 'ang' ? '°' : '') : ''; b = badAt(v); if (b) note.textContent = b; } catch (err) { b = err.message; note.textContent = b; } inp.classList.toggle('bad', !!b); note.classList.toggle('bad', !!b); regenSoon(250); });
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); okDialog(); } });
-  return h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), inp, note);
+  const row = h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), inp, note);
+  if (key === 'draft') { tipOn(row.firstChild, DRAFT_SAYS); tipOn(inp, DRAFT_SAYS); }
+  return row;
 }
 function selField(E, fd) {
   const [key, label] = fd, f = E.f, kind = pickOf(fd, f), v = f[key], words = SEL_WORDS[kind] || ['item', 'items'];
@@ -11666,20 +11868,23 @@ function showDialog() {
     if (kind === 'expr') rows.push(exprField(f, key, label, more.unit));
     else if (kind === 'sel') { rows.push(selField(E, fd)); if (f.type === 'hole' && key === 'sketch') rows.push(holeRows(E)); if (key === 'regions' && E.nest) rows.push(nestRows(E)); }
     else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; if (key === 'flip') E.ownWay = true; if (key === 'two') secondDir(E); showDialog(); regenSoon(0); } }), label));
-    else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s)); }
+    else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); const means = /^end2?$/.test(key) && END_SAYS[f[key]]; if (means) s.setAttribute('aria-describedby', 'fw-' + key); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s, means ? h('span', { class: 'cad-means', id: 'fw-' + key }, means) : null)); }
     else if (kind === 'seg') rows.push(h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': featureLabel(f.type) + ' kind' }, ...more.options.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'data-key': key, 'data-val': v, 'aria-checked': String(f[key] === v), class: f[key] === v ? 'on' : null, onclick: () => { f[key] = v; if (key === 'of') f.items = []; if (key === 'op' && E.auto) { const sk = app.doc.features.find(x => x.id === f.sketch); if (sk) f.regions = f.split ? splitDefaultPts(sk, f.type === 'extrude' && v === 'remove') : defaultRegionPts(sk.ents, v === 'remove'); } if (E.field) activate(E.field.key); else showDialog(); regenSoon(0); if (key === 'op') wayAgain(E); } }, t))));
     else if (kind === 'file') rows.push(fileRow(f, label));
   }
   const rep = app.result && app.result.preview && app.result.preview.rep;
   const [says, how] = repWords(rep), status = E.sketchPlane ? null : h('p', { class: 'cad-fstatus' + how, id: 'featureStatus', role: 'status' }, says);
+  const at = box.querySelector('.cad-fbody'), down = at && !box.hidden ? at.scrollTop : 0;
+  tipOff();
   const name = h('input', { type: 'text', class: 'cad-fname', value: f.name, 'aria-label': 'The feature’s name', spellcheck: 'false', onchange: e => { f.name = e.target.value.trim() || f.name; } });
   box.replaceChildren(...[h('div', { class: 'cad-fhead' }, h('span', { class: 'cad-fkind', 'data-icon': f.type }, E.sketchPlane ? 'Sketch' : featureLabel(f.type)), E.sketchPlane ? null : name),
     h('div', { class: 'cad-fbody' }, ...rows), status,
     h('div', { class: 'cad-factions' }, h('button', { type: 'button', class: 'rt-btn', id: 'featureCancel', onclick: () => closeDialog(false) }, 'Cancel'), E.sketchPlane ? null : h('button', { type: 'button', class: 'rt-btn primary', id: 'featureOk', onclick: okDialog }, '✓ OK'))].filter(Boolean));
   box.hidden = false;
+  if (down) box.querySelector('.cad-fbody').scrollTop = down;      // (made again as a setting changes: as far down as it was)
   emit('icons', box); emit('editing');
 }
-function hideDialog() { const box = document.getElementById('featureDialog'); if (box) { box.hidden = true; box.replaceChildren(); } }
+function hideDialog() { tipOff(); const box = document.getElementById('featureDialog'); if (box) { box.hidden = true; box.replaceChildren(); } }
 function okDialog() {
   const E = app.editing;
   if (!E || E.sketchPlane) return;
@@ -11975,11 +12180,12 @@ function holeSay(c, q, words) {
    ========================================================================== */
 const ICON_OF = { sketch: 'sketch', plane: 'plane', extrude: 'extrude', revolve: 'revolve', sweep: 'sweep', loft: 'loft', fillet: 'fillet', chamfer: 'chamfer', shell: 'shell', hole: 'hole', thread: 'thread', lpattern: 'lpattern', cpattern: 'cpattern', mirror: 'mirror', boolean: 'boolean', import: 'import', delete: 'trash' };
 let menuEl = null;
-function closeRowMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
-/* items: [words, what it does, can it (or not), why it cannot, the work an account is needed for (marked while it is)] */
+function closeRowMenu() { tipOff(); if (menuEl) { menuEl.remove(); menuEl = null; } }
+/* items: [words, what it does, can it (or not), why it cannot, the work an account is needed for (marked while it is),
+   what the word means (ui/app.js tipOn)] */
 function rowMenu(x, y, items) {
   closeRowMenu();
-  menuEl = h('div', { class: 'rt-menu rt-imenu cad-rowmenu', role: 'menu' }, ...items.filter(Boolean).map(it => { if (it === 'sep') return h('div', { class: 'sep' }); const b = h('button', { type: 'button', role: 'menuitem', disabled: it[2] === false ? true : null, title: it[2] === false && it[3] ? it[3] : null, onclick: () => { closeRowMenu(); it[1](); } }, it[0]); return it[4] ? acctMark(b, it[4]) : b; }));
+  menuEl = h('div', { class: 'rt-menu rt-imenu cad-rowmenu', role: 'menu' }, ...items.filter(Boolean).map(it => { if (it === 'sep') return h('div', { class: 'sep' }); const b = h('button', { type: 'button', role: 'menuitem', disabled: it[2] === false ? true : null, title: it[2] === false && it[3] ? it[3] : null, onclick: () => { closeRowMenu(); it[1](); } }, it[0]); if (it[5] && it[2] !== false) tipOn(b, it[5]); return it[4] ? acctMark(b, it[4]) : b; }));
   document.body.append(menuEl);
   menuEl.style.left = Math.min(x, innerWidth - menuEl.offsetWidth - 8) + 'px'; menuEl.style.top = Math.min(y, innerHeight - menuEl.offsetHeight - 8) + 'px';
   const b = menuEl.querySelector('button'); if (b) b.focus();
@@ -12028,9 +12234,9 @@ function featureMenu(i, x, y) {
   const sk = f.type === 'sketch' ? null : [f.sketch, ...(f.sections || []).map(s => s.sketch)].map(id => app.doc.features.findIndex(s => s.id === id && s.type === 'sketch')).find(k => k >= 0);
   rowMenu(x, y, [['Edit…', () => editFeature(i)], sk !== null && sk !== undefined ? ['Edit its sketch', () => editFeature(sk)] : null,
     f.type === 'plane' ? ['Sketch on it', () => { app.sel = []; emit('sel'); openFeature('sketch', { plane: { feature: f.id } }); }, on2, f.suppressed ? 'It is suppressed' : 'The list is rolled back to before it'] : null, ['Rename', () => renameFeature(i)],
-    [f.suppressed ? 'Unsuppress' : 'Suppress', () => { if (!editGate()) return; checkpoint(); if (f.suppressed) delete f.suppressed; else f.suppressed = true; changed(); }],
+    [f.suppressed ? 'Unsuppress' : 'Suppress', () => { if (!editGate()) return; checkpoint(); if (f.suppressed) delete f.suppressed; else f.suppressed = true; changed(); }, true, '', null, f.suppressed ? 'Takes this step up again: the model is made with it.' : 'Leaves this step out of the model for now. It stays in the list, and Unsuppress takes it up again.'],
     f.type === 'sketch' || f.type === 'plane' ? [f.hide ? 'Show' : 'Hide', () => { checkpoint(); if (f.hide) delete f.hide; else f.hide = true; changed(); }] : null,
-    'sep', ['Roll to here', () => setRollback(i + 1), i + 1 !== n, 'The model is made up to here already'],
+    'sep', ['Roll to here', () => setRollback(i + 1), i + 1 !== n, 'The model is made up to here already', null, 'Shows the model as it was after this step. The steps below it wait, and come back when the orange bar is dragged down again.'],
     ['Move up', () => moveFeature(i, i - 1), canMove(app.doc, i, i - 1), i ? 'It uses ' + wants(all[i - 1]) + ', above it' : 'It is the first already'],
     ['Move down', () => moveFeature(i, i + 1), canMove(app.doc, i, i + 1), i + 1 < all.length ? wants(all[i + 1]) + ', below it, uses it' : 'It is the last already'],
     'sep', ['Delete', () => deleteFeature(i)]]);
@@ -12122,7 +12328,11 @@ function renderPanel() {
     rows.push(li);
   });
   if (n >= doc.features.length) rows.push(bar());
-  if (!doc.features.length) rows.push(h('li', { class: 'cad-empty' }, 'No features yet. Start with Sketch: click a plane, draw, dimension, finish; then Extrude.'));
+  if (!doc.features.length) {
+    const out = !!acctWhy('make a part');
+    rows.push(h('li', { class: 'cad-empty' }, out ? 'Nothing here yet. Making a part needs a free account: sign in, then start with Sketch. Looking at an example needs no account.' : 'No features yet. Start with Sketch: click a plane, draw, dimension, finish; then Extrude.',
+      app.editing || app.sketch ? null : h('span', { class: 'cad-emptydo' }, out ? h('button', { type: 'button', class: 'rt-btn', onclick: () => editGate() }, 'Sign in') : null, h('button', { type: 'button', class: 'rt-btn', id: 'emptyExample', onclick: () => emit('example') }, 'Open an example'))));
+  }
   list.replaceChildren(...rows);
   markSources();
   wireRollbar(list);
@@ -14142,7 +14352,7 @@ function openDocData(d, label, opts) {
   if (!(opts && opts.fresh)) { checkpoint(); if (back) stepBack(() => { undo(); back(); }); }
   setFile(d, opts && opts.stay); app.sel = []; app.editing = null; app.sketch = null; app.picked = null;
   emit('tab'); emit('sel'); emit('sketch'); emit('editing');
-  const nm = document.getElementById('docName'); if (nm) nm.value = app.file.name;
+  nameShown();
   if (cloudOpening) placeNew(cloud); else saver.leave(text, name);
   copyHere(!!(opts && opts.copy));
   changed();
@@ -14152,16 +14362,50 @@ function openDocData(d, label, opts) {
   if (label) toast('Opened ' + label);
   return true;
 }
+/* asked before another document takes this one's place, only when something would go that is not saved: an open sketch or
+   panel counts. True to go on */
+async function mayLeave(title, go) {
+  const open = openWork();
+  return !(app.unsaved || open) || askFirst(title, 'This one goes from the page. Undo brings it back, until you close or reload the page.' + (open ? ' “' + open.f.name + '” is not finished: Save leaves it out, and Undo opens it again as it is.' : ''), go);
+}
+/* a part made already, to look at, turn, measure and section: no account is needed for any of that */
+async function openExample() {
+  if (!await mayLeave('Open the example?', 'Open it')) return false;
+  let d;
+  try { const r = await fetch('demos/lens-mount-plate.jekcad'); if (!r.ok) throw new Error('the site gave ' + r.status); d = await r.json(); }
+  catch (err) { toast('Could not open the example: ' + err.message, true); return false; }
+  if (!openDocData(d)) return false;
+  toast('This is an example, a plate that holds a lens. Turn it with the right mouse button held down, and click a face or an edge to measure it');
+  return true;
+}
 async function newDocument() {
   // (nothing in it yet, and nothing beside it: a new one would be the same, with an Undo step for nothing)
   if (app.file.tabs.length === 1 && !app.sketch && !app.editing && !app.doc.features.length && !app.doc.variables.length && !cloud) { toast('This Part Studio is new already: nothing has been drawn in it'); return; }
-  // (asked only when something would go that is not saved: an open sketch or panel counts)
-  const open = openWork();
-  if ((app.unsaved || open) && !await askFirst('Start a new Part Studio?', 'This one goes from the page. Undo brings it back, until you close or reload the page.' + (open ? ' “' + open.f.name + '” is not finished: Save leaves it out, and Undo opens it again as it is.' : ''), 'Start new')) return;
+  if (!await mayLeave('Start a new Part Studio?', 'Start new')) return;
   if (openDocData(newDoc())) toast('A new Part Studio. Undo brings the last one back');
   track('new', 'cad');
 }
-function saveFile() {
+/* ---------- the document's name ---------- */
+/* a document without a name is asked for one as it is first saved, once: true when it can be saved */
+let nameless = 0;                                   // (the document whose name was left Untitled when asked)
+const named = v => { app.file.name = v; nameShown(); emit('doc'); scheduleSave(); };
+const nameOffer = () => (untitled(app.file.name) ? nameIdea(app.file, new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })) : app.file.name);
+function nameFirst() {
+  if (!untitled(app.file.name) || nameless === placeNow()) return true;
+  if (document.getElementById('nameDialog')) return false;           // (asked already: Ctrl+S pressed again)
+  return new Promise(res => {
+    let out = false;
+    const inp = h('input', { type: 'text', id: 'nameBox', value: nameOffer(), spellcheck: 'false', maxlength: '120' });
+    const dlg = h('dialog', { class: 'rt-dialog', id: 'nameDialog', 'aria-labelledby': 'nameTitle' }, h('h2', { id: 'nameTitle' }, 'Name this document'),
+      h('form', { method: 'dialog', onsubmit: e => { e.preventDefault(); const v = inp.value.trim(); if (!v) { inp.focus(); return; } out = true; if (v === UNTITLED) nameless = placeNow(); named(v); dlg.close(); } },
+        h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'nameBox' }, 'Name'), inp)),
+        h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), h('button', { class: 'rt-btn primary', type: 'submit', id: 'nameSave' }, 'Save'))));
+    dlg.addEventListener('close', () => { dlg.remove(); res(out); });
+    document.body.append(dlg); dlg.showModal(); inp.select();
+  });
+}
+async function saveFile() {
+  if (!await nameFirst()) return;
   const name = safeName(app.file.name) + '.jekcad';
   downloadFile(name, fileText(true), 'application/json'); toast(downloaded(name));
   if (!savesToCloud()) { app.unsaved = false; emit('saved'); }
@@ -14248,9 +14492,9 @@ async function exportParts(fmt, ids) {
   const parts = app.asm ? items : app.result ? app.result.parts : [];
   if (!parts.length) { toast('There are no parts to export yet', true); return false; }
   const one = !app.asm && ids && ids.length === 1 ? parts.findIndex(p => p.id === ids[0]) : -1;
-  const base = safeName(app.asm ? app.asm.name || app.file.name : one >= 0 ? partLook(app.doc, ids[0], one).name : app.file.name);
+  const base = safeName(exportName(app.file, app.asm || app.doc, one >= 0 ? partLook(app.doc, ids[0], one).name : ''));
   try {
-    const bytes = app.asm ? await kernelAsk(fmt === 'stl' ? 'asmStl' : 'asmStep', { items }) : await kernelAsk(fmt === 'stl' ? 'stl' : 'step', { parts: ids || [] });
+    const bytes = app.asm ? await kernelAsk(fmt === 'stl' ? 'asmStl' : 'asmStep', { items }) : await kernelAsk(fmt === 'stl' ? 'stl' : 'step', { parts: ids || [], name: base });
     downloadFile(base + (fmt === 'stl' ? '.stl' : '.step'), bytes, fmt === 'stl' ? 'model/stl' : 'model/step');
     track('export', 'cad-' + fmt);
     toast('Exported ' + base + (fmt === 'stl' ? '.stl' : '.step') + ', in mm');
@@ -14262,7 +14506,7 @@ async function exportPdf() {
   if (!accountGate('export a PDF')) return false;
   const out = await drwPdf();
   if (!out) { toast('Open a Drawing tab first: the + at the foot of the view adds one', true); return false; }
-  const name = safeName(drawingFile(app.drw, app.file.name)) + '.pdf';
+  const name = safeName(drawingFile(app.drw, untitled(app.file.name) ? '' : app.file.name)) + '.pdf';
   downloadFile(name, out.bytes, 'application/pdf');
   track('export', 'cad-pdf');
   toast('Exported ' + name);
@@ -14273,7 +14517,7 @@ async function exportDxf() {
   if (!accountGate('export a DXF')) return false;
   const out = await drwDxf();
   if (!out) { toast('Open a Drawing tab first: the + at the foot of the view adds one', true); return false; }
-  const name = safeName(drawingFile(app.drw, app.file.name)) + '.dxf';
+  const name = safeName(drawingFile(app.drw, untitled(app.file.name) ? '' : app.file.name)) + '.dxf';
   downloadFile(name, out.bytes, 'application/dxf');
   track('export', 'cad-dxf');
   toast('Exported ' + name);
@@ -14284,9 +14528,10 @@ function exportBom() {
   if (!accountGate('export a bill of materials')) return false;
   const rows = app.asm ? bomOf(asmItems(null, true)) : null;
   if (!rows || !rows.length) { toast('Open an Assembly with parts in it first', true); return false; }
-  downloadFile(safeName(app.asm.name) + ' BOM.csv', bomCsv(rows), 'text/csv');
+  const name = safeName(exportName(app.file, app.asm)) + ' BOM.csv';
+  downloadFile(name, bomCsv(rows), 'text/csv');
   track('export', 'cad-bom');
-  toast('Exported ' + safeName(app.asm.name) + ' BOM.csv');
+  toast('Exported ' + name);
   return true;
 }
 function wireFiles() {
@@ -14302,9 +14547,13 @@ function wireFiles() {
   stage.addEventListener('dragleave', () => stage.classList.remove('dropping'));
   stage.addEventListener('drop', e => { e.preventDefault(); stage.classList.remove('dropping'); const f = e.dataTransfer.files[0]; if (f) openAnyFile(f); });
   const nm = document.getElementById('docName');
-  nm.value = app.file.name;
+  on('example', openExample); document.getElementById('btnExample').addEventListener('click', openExample);
+  nameShown();
+  nm.addEventListener('focus', () => { if (untitled(nm.value)) nm.select(); });
   nm.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') nm.value = app.file.name; nm.blur(); } });
-  nm.addEventListener('change', () => { const v = nm.value.trim(); if (v && v !== app.file.name) { checkpoint(); app.file.name = v; changed(); } });
+  // (a first name is no step to undo: undoing past it leaves the name, ui/app.js)
+  nm.addEventListener('change', () => { const v = nm.value.trim(); if (v && v !== app.file.name) { if (!untitled(app.file.name)) checkpoint(); app.file.name = v; changed(); } });
+  nm.addEventListener('blur', nameShown);
 }
 /* ==========================================================================
    Sharing a Part Studio as a link, as JEKion shares a bench: the document deflated and written after #p= ('c', or
@@ -15455,7 +15704,7 @@ function wireCadAccount() {
     openAccountMenu: () => { const btn = document.getElementById('btnAcct'), m = document.getElementById('acctMenu'); if (btn && m && m.hidden) btn.click(); },
     accountChanged: () => {
       const mi = document.getElementById('moreAcct'); if (mi) mi.querySelector('.lbl').textContent = account ? 'Your account…' : 'Sign in…';
-      needsShown(); if (appHooks.cadAccountChanged) appHooks.cadAccountChanged();
+      needsShown(); if (appHooks.cadAccountChanged) appHooks.cadAccountChanged(); emit('account');
     },
   });
   wireAccount();
@@ -15496,7 +15745,7 @@ function cloudRestore() {
   const l = savedLink();
   if (l && l.id) { delete l.newer; setCloud(l); }
 }
-function setName(name) { app.file.name = name; document.getElementById('docName').value = name; }
+function setName(name) { app.file.name = name; nameShown(); }
 const cloudContent = () => fileText();
 const saver = cloudSaver({
   thing: 'Part Studio', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
@@ -15562,7 +15811,7 @@ function newCloudBench(ws) {
   if (!places.length) return;
   let dlg = document.getElementById('cloudNewDialog');
   if (dlg) dlg.remove();
-  const name = h('input', { type: 'text', id: 'cloudNewName', value: app.file.name || 'Part Studio 1', spellcheck: 'false', maxlength: '120' });
+  const name = h('input', { type: 'text', id: 'cloudNewName', value: nameOffer(), spellcheck: 'false', maxlength: '120' });
   const where = h('select', { id: 'cloudNewWhere' }, ...places.map(w => h('option', { value: w.id }, placeName(w))));
   where.value = places.some(w => w.id === ws) ? ws : places[0].id;
   const note = h('p', { class: 'rt-subsmall' });
@@ -15576,7 +15825,7 @@ function newCloudBench(ws) {
     h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), go));
   document.body.append(dlg);
   go.addEventListener('click', async () => {
-    const wsId = where.value, nm = name.value.trim() || 'Part Studio 1';
+    const wsId = where.value, nm = name.value.trim() || nameOffer();
     go.disabled = true;
     try {
       setName(nm); scheduleSave();
@@ -15737,7 +15986,7 @@ function cloudGates() {
   hist.disabled = !cloud; hist.title = cloud ? 'The versions the cloud keeps, on JEKsuite: open or restore one, on any computer (it opens in its own tab)' : 'This Part Studio is not in the cloud yet: Save to cloud first';
 }
 function wireCloud() {
-  appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) { toastOffStaying(); saver.sendLeft(cloud, text, name); } saver.backTo(at); document.getElementById('docName').value = app.file.name; };
+  appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) { toastOffStaying(); saver.sendLeft(cloud, text, name); } saver.backTo(at); nameShown(); };
   appHooks.cadCloudChanged = cloudChanged; appHooks.cadCloudLinked = () => !!cloud;
   appHooks.cadAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }
@@ -15765,7 +16014,7 @@ setFile(saved || {});
 const left = restoreState(saved), began = app.file;
 on('icons', el => cadIcons(el));
 appHooks.cadCloseDialog = () => closeDialog();
-wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFiles(); wireUnfinished(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage(USAGE_CLICKS);
+wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFloat(); wireFiles(); wireUnfinished(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage(USAGE_CLICKS);
 /* the bar's buttons and menus */
 const click = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
 for (const b of document.querySelectorAll('[data-feature]')) b.addEventListener('click', () => { closeMenus(); openFeature(b.dataset.feature); });
@@ -15823,7 +16072,7 @@ function savedShown() {
   document.getElementById('docCopy').hidden = !isCopy();
 }
 on('saved', savedShown);
-on('doc', () => { savedShown(); const nm = document.getElementById('docName'); if (nm && document.activeElement !== nm) nm.value = app.file.name; });
+on('doc', () => { savedShown(); nameShown(); });
 /* the section view: a plane and where along it */
 function sectionToggle() {
   const ctl = document.getElementById('sectionCtl'), on2 = ctl.hidden;
@@ -15861,8 +16110,23 @@ document.getElementById('secAt').addEventListener('pointerdown', e => { e.target
 document.getElementById('secPlane').addEventListener('input', secMiddle);
 for (const id of ['secPlane', 'secAt', 'secFlip']) document.getElementById(id).addEventListener('input', sectionApply);
 on('model', secRange);
-// the hint line: what the mouse does
-const hint = document.getElementById('hint');
+/* signed out for sure: said under the bars, and on the empty page, before anything is clicked */
+on('account', () => { document.getElementById('acctLine').hidden = !acctWhy('make a part'); renderPanel(); });
+click('acctLineGo', () => editGate());
+/* the hint line, under the view: what the mouse does. Closed with its ×, this browser remembers it, and the View menu has it
+   back; what a tool wants next, once it is part-way, is still said, over the foot of the view */
+const hint = document.getElementById('hint'), hintBar = document.getElementById('hintBar'), HINT_KEY = 'jekcad-hint';
+function hintOpen(open) {
+  hintBar.classList.toggle('off', !open);
+  document.getElementById('btnHint').setAttribute('aria-checked', String(open));
+  try { if (open) localStorage.removeItem(HINT_KEY); else localStorage.setItem(HINT_KEY, 'off'); } catch (err) { /* this visit */ }
+}
+click('hintClose', () => { hintOpen(false); toast('The hint line is closed. View › Hint line brings it back'); });
+click('btnHint', () => hintOpen(hintBar.classList.contains('off')));
+try { if (!TEST_MODE && localStorage.getItem(HINT_KEY) === 'off') hintOpen(false); } catch (err) { /* open */ }
+const hintStep = () => hintBar.classList.toggle('step', app.sketch ? partWay() : !!app.drw && DR.tool !== 'select');
+new MutationObserver(() => { hint.title = hint.textContent; hintStep(); }).observe(hint, { childList: true, characterData: true, subtree: true });
+for (const ev of ['view', 'step', 'sketch', 'tab']) on(ev, hintStep);
 const ASM_HINT = 'Drag a part to move it · Ctrl-drag: turn it · Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Insert puts parts in; a mate joins two faces';
 on('tab', () => { if (!app.sketch) hint.textContent = app.drw ? drwHint() : app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'; });
 // (in a sketch the hint is the sketcher's: sketchHint in ui/sketcher.js)
@@ -15884,7 +16148,11 @@ initView().then(async () => {
 });
 usageStart(saved ? 'cad-restored' : 'cad-fresh');
 // (a welcome to someone who came for nothing in particular, and not over anything the page has said since)
-if (!saved && !left && !TEST_MODE && !EMBED && !location.hash) setTimeout(() => { if (!document.getElementById('toast').textContent) toast('Welcome to JEKcad. Click Sketch, pick the Top plane, draw a rectangle and dimension it (D), then Finish and Extrude.'); }, 700);
+// (what it says to do first waits a little for whether anyone is signed in)
+if (!saved && !left && !TEST_MODE && !EMBED && !location.hash) Promise.all([new Promise(r => setTimeout(r, 700)), Promise.race([accountLoaded, new Promise(r => setTimeout(r, 2500))])]).then(() => {
+  if (app.file !== began || app.editing || app.sketch || document.getElementById('toast').textContent) return;
+  toast(acctWhy('make a part') ? 'Welcome to JEKcad. Open the example to look round (File › Open an example), or sign in to make a part: the account is free.' : 'Welcome to JEKcad. Click Sketch, pick the Top plane, draw a rectangle and dimension it (D), then Finish and Extrude.');
+});
 // #cloud=<id> (or @<version> for a copy) opens a cloud Part Studio; #benches opens JEKsuite; #new starts a new one
 const cloudAt = !TEST_MODE && !EMBED && location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/);
 const cloudHash = async cl => { window.history.replaceState(null, '', location.pathname); await accountLoaded; openCloudBench(cl[1], cl[2] ? Number(cl[2]) : undefined); };

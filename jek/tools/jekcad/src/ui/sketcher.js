@@ -4,9 +4,9 @@ import { addCons, addsNothing, curveIsClosed, definedEnts, definedKnown, dimDir,
 import { alignedRectEnts, arc3, arcSweep, carryRegions, defaultRegionPts, centreArc, chamferCorner, circularPattern, distToEnt, dropEnts, entCross, dxfEnts, entOutline, extendEnt, filletCorner, imageCorners, linearPattern, mirrorEnts, offsetEnts, polygonEnts, rectEnts, regionAt, regionsOf, slotEnts, silhouetteOf, splitEnt, tangentArc, textFonts, textRings, transformEnts, trimEnt, withCorners } from '../core/sketch-tools.js';
 import { evalExpr, fmtNum, typedExpr } from '../core/units.js';
 import { toWorld } from '../engines/kernel.js';
-import { app, bindTab, closeMenus, changed, checkpoint, editGate, emit, isDark, on, regenDone, regenNow, stepBack, toast, toastOff } from './app.js';
+import { CAD_ICONS, app, bindTab, closeMenus, changed, checkpoint, editGate, emit, isDark, on, regenDone, regenNow, stepBack, toast, toastOff } from './app.js';
 import { rowMenu } from './panel.js';
-import { V, animateTo, behindFace, editedEdges, fit, normalTo, pickAt, project, pxToMm, rayAt, rayPlane, redraw, viewNow } from './view3d.js';
+import { V, animateTo, behindFace, cornerView, editedEdges, fit, normalTo, pickAt, project, pxToMm, qrot, rayAt, rayPlane, redraw, viewNow } from './view3d.js';
 import { kernelAsk } from '../page/kernel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { chooseFile } from '../../../shared/io/my-files.js';
@@ -95,6 +95,7 @@ export function finishSketch() {
   // (nothing drawn or changed by hand: no step to undo. A variable changed since is taken up without one, as the solids take it)
   const was = s.isNew ? null : app.doc.features[s.at], same = !!was && !holes && sameNumbers(was, s.f), step = !was || !!holes || (SK.undo.length > 0 && !same);
   toast(s.f.name + ' finished' + (same ? ': nothing in it was changed' : '') + (lost ? '. ' + lost : '') + (!holes ? '' : '. ' + (holes === 1 ? 'A hole of the face is' : holes + ' holes of the face are') + ' inside what you drew: brought into the sketch, so an extrude leaves ' + (holes === 1 ? 'it' : 'them') + ' open (delete ' + (holes === 1 ? 'it' : 'them') + ' from the sketch to fill ' + (holes === 1 ? 'it' : 'them') + ')'));
+  viewBack(s);
   if (same) { app.sketch = null; emit('sketch'); sketchBar(); regenNow(); return; }
   if (step) checkpoint();
   if (s.isNew) app.doc.features.splice(s.at, 0, s.f);
@@ -104,6 +105,17 @@ export function finishSketch() {
   app.sketch = null;
   emit('sketch'); sketchBar();
   changed();
+}
+/* Finish puts the view back as it stood before the sketch was opened, so that what is made of it next shows its depth. A
+   view turned away from the sketch by hand is left. The first sketch of a document, drawn from a view that was flat on
+   its plane, ends in a view from a corner; a new sketch too big for the view it goes back to is fitted in it */
+function viewBack(s) {
+  const was = s.view, n = s.F.n, square = q => { const z = qrot(q, [0, 0, 1]); return Math.abs(z[0] * n[0] + z[1] * n[1] + z[2] * n[2]) > 1 - 1e-6; };
+  if (!was || !square(viewNow().q)) return;
+  if (s.isNew && square(was.q) && !(app.result && app.result.parts.length)) { fit(false, cornerView(n)); return; }
+  const x = qrot(was.q, [1, 0, 0]), y = qrot(was.q, [0, 1, 0]), off = (p, a) => Math.abs((p[0] - was.target[0]) * a[0] + (p[1] - was.target[1]) * a[1] + (p[2] - was.target[2]) * a[2]);
+  if (s.isNew && s.f.ents.some(e => entOutline(e, 24).some(uv => { const p = toWorld(s.F, uv); return off(p, y) > was.hh || off(p, x) > was.hh * V.w / Math.max(1, V.h); }))) fit(false, was.q);
+  else animateTo(was.q, was.target, was.hh);
 }
 export function cancelSketch() {
   const s = S();
@@ -149,6 +161,8 @@ export function resolve() {
   if (d && d.chainFrom && entById(d.chainFrom.e)) { const q = hpt(new Map(f.ents.map(e => [e.id, e])), d.chainFrom).slice(); d.pts = [q]; d.snaps = [{ p: q }]; }
   redraw(); drawOverlay(); sketchHint();
 }
+/* a tool is part-way: its next step shows even to someone who has closed the hint line (ui/boot.js) */
+export const partWay = () => !!(SK.draft || SK.dimPick || SK.dimInput);
 /* the hint line in a sketch: what the mouse does with the tool in hand, and whether anything can still move */
 function sketchHint() {
   const el = document.getElementById('hint');
@@ -334,7 +348,7 @@ function snap(sx, sy, from, skipIds) {
   for (const c of snapPoints()) { if (skip.has(c.r.e)) continue; const s = toScreen(c.p), d = Math.hypot(s[0] - sx, s[1] - sy); if (d < bd) { bd = d; best = c; } }
   // (a line that ends on a point dead level with, or straight above, where it began is horizontal or vertical too)
   const hvOf = q => (from && Math.abs(q[1] - from[1]) < 1e-6 && Math.abs(q[0] - from[0]) > 1e-6 ? 'horizontal' : from && Math.abs(q[0] - from[0]) < 1e-6 && Math.abs(q[1] - from[1]) > 1e-6 ? 'vertical' : null);
-  if (best) return { p: best.p.slice(), ref: best.r, glyph: best.mid ? 'M' : '●', kind: best.mid ? 'midpoint' : 'coincident', hv: hvOf(best.p) };
+  if (best) return { p: best.p.slice(), ref: best.r, glyph: best.mid ? 'midpoint' : '●', kind: best.mid ? 'midpoint' : 'coincident', hv: hvOf(best.p) };
   // a corner of the model
   const M = modelGeom();
   let mp = null;
@@ -346,7 +360,7 @@ function snap(sx, sy, from, skipIds) {
   // the middle of a straight edge of the model, or the centre of a round one
   let mm = null;
   for (const g of M.edges) { const q = g.t === 'line' ? [(g.a[0] + g.b[0]) / 2, (g.a[1] + g.b[1]) / 2] : g.t === 'circle' || g.t === 'arc' ? g.c : null; if (!q) continue; const s = toScreen(q), d = Math.hypot(s[0] - sx, s[1] - sy); if (d < bd) { bd = d; mm = { g, q }; } }
-  if (mm) return Object.assign({ p: mm.q.slice(), ref: null, hv: hvOf(mm.q) }, mm.g.t === 'line' ? { mmid: mm.g, glyph: 'M', kind: 'midpoint' } : { mcen: mm.g, glyph: '◎', kind: 'coincident' });
+  if (mm) return Object.assign({ p: mm.q.slice(), ref: null, hv: hvOf(mm.q) }, mm.g.t === 'line' ? { mmid: mm.g, glyph: 'midpoint', kind: 'midpoint' } : { mcen: mm.g, glyph: 'concentric', kind: 'coincident' });
   let onEnt = null, od = ON_PX;
   for (const e of ents()) { if (skip.has(e.id) || e.t === 'point' || e.t === 'text' || e.t === 'image') continue; const d = distToEnt(e, uv) / pxToMm(1); if (d < od) { od = d; onEnt = e; } }
   const out = { p: uv, ref: null };
@@ -356,12 +370,12 @@ function snap(sx, sy, from, skipIds) {
     if (E1.t === 'line') { const d = lineDir(E1), L2 = d[0] * d[0] + d[1] * d[1] || 1, t = ((uv[0] - E1.a[0]) * d[0] + (uv[1] - E1.a[1]) * d[1]) / L2; out.p = [E1.a[0] + d[0] * t, E1.a[1] + d[1] * t]; }
     else if (E1.t === 'ellipse' || E1.t === 'spline') { let bd2 = Infinity; for (const q of entOutline(E1, 1)) { const d = Math.hypot(q[0] - uv[0], q[1] - uv[1]); if (d < bd2) { bd2 = d; out.p = q.slice(); } } }
     else { const a = Math.atan2(uv[1] - E1.c[1], uv[0] - E1.c[0]); out.p = [E1.c[0] + E1.r * Math.cos(a), E1.c[1] + E1.r * Math.sin(a)]; }
-    out.on = E1.id; out.glyph = '⌒'; out.kind = 'oncurve';
+    out.on = E1.id; out.glyph = 'oncurve'; out.kind = 'oncurve';
   } else {
     // an edge of the model
     let me = null, md = ON_PX * pxToMm(1);
     for (const g of M.edges) { const r = nearOnEdge(g, uv); if (r.d < md) { md = r.d; me = { g, p: r.p }; } }
-    if (me) { out.p = me.p; out.mon = me.g; out.glyph = '⌒'; out.kind = 'oncurve'; }
+    if (me) { out.p = me.p; out.mon = me.g; out.glyph = 'oncurve'; out.kind = 'oncurve'; }
   }
   // a line that comes to a circle or an arc nearly touching it: ended where it touches, and held tangent
   const round = out.on ? entById(out.on) : out.mon;
@@ -371,13 +385,13 @@ function snap(sx, sy, from, skipIds) {
       const base = Math.atan2(dy, dx), al = Math.acos(round.r / dd);
       let tp = null, td = 10 * pxToMm(1);
       for (const sg of [1, -1]) { const q = [round.c[0] + round.r * Math.cos(base + sg * al), round.c[1] + round.r * Math.sin(base + sg * al)], d = Math.hypot(q[0] - uv[0], q[1] - uv[1]); if (d < td && (round.t === 'circle' || distToEnt(round, q) < 1e-6)) { td = d; tp = q; } }
-      if (tp) { out.p = tp; out.tan = true; out.glyph = 'T'; return out; }
+      if (tp) { out.p = tp; out.tan = true; out.glyph = 'tangent'; return out; }
     }
   }
   if (from) {
     const fs = toScreen(from), ps = toScreen(out.p);
-    if (Math.abs(ps[1] - fs[1]) < 6 && Math.abs(ps[0] - fs[0]) > 4) { out.p = [out.p[0], from[1]]; out.hv = 'horizontal'; out.glyph = 'H'; }
-    else if (Math.abs(ps[0] - fs[0]) < 6 && Math.abs(ps[1] - fs[1]) > 4) { out.p = [from[0], out.p[1]]; out.hv = 'vertical'; out.glyph = 'V'; }
+    if (Math.abs(ps[1] - fs[1]) < 6 && Math.abs(ps[0] - fs[0]) > 4) { out.p = [out.p[0], from[1]]; out.hv = 'horizontal'; out.glyph = 'horizontal'; }
+    else if (Math.abs(ps[0] - fs[0]) < 6 && Math.abs(ps[1] - fs[1]) > 4) { out.p = [from[0], out.p[1]]; out.hv = 'vertical'; out.glyph = 'vertical'; }
   }
   // level with, or straight above or below, a point already there (the origin among them): held so, one each way
   if (!out.on && !out.mon) {
@@ -392,7 +406,7 @@ function snap(sx, sy, from, skipIds) {
       }
       if (pick) { al.push({ t, ref: pick.r, p: pick.p.slice() }); out.p = i ? [out.p[0], pick.p[1]] : [pick.p[0], out.p[1]]; }
     }
-    if (al.length) { out.al = al; if (!out.glyph) out.glyph = al[0].t === 'horizontal' ? 'H' : 'V'; }
+    if (al.length) { out.al = al; if (!out.glyph) out.glyph = al[0].t === 'horizontal' ? 'horizontal' : 'vertical'; }
   }
   return out;
 }
@@ -784,7 +798,7 @@ export function sketchMove(e, sx, sy) {
 /* what a constraint's mark means, as the view's tip while the pointer is on it */
 function conTip() {
   const it = SK.hover, c = it && it.t === 'con' && S().f.cons.find(x => x.id === it.id), e = c && entById(c.r[0].e), el = document.getElementById('over');
-  const says = !c ? '' : c.t === 'fix' && e && e.ref ? (e.src ? 'Held to the model: this ' + (e.t === 'point' ? 'corner' : 'edge') + ' came from it, and follows it' : 'Brought in from the model, and held where it is') : (SK_CONS.find(x => x[0] === c.t) || [])[1] || '';
+  const says = !c ? '' : c.t === 'fix' && e && e.ref ? (e.src ? 'Held to the model: this ' + (e.t === 'point' ? 'corner' : 'edge') + ' came from it, and follows it' : 'Brought in from the model, and held where it is') : conName(c.t);
   if (el.title !== says) el.title = says;
 }
 /* a double-click: a dimension's value to type again; a line, circle or arc dimensioned; a chain of lines ended */
@@ -1134,7 +1148,7 @@ export function addConstraint(t) {
     // (horizontal and vertical at once: only a line of no length is both)
     const other = { horizontal: 'vertical', vertical: 'horizontal' }[t], both = other && lines.some(l => f.cons.some(c => c.t === other && c.r.length === 1 && c.r[0].e === l.id));
     toast(r.why === 'already' ? CON_SAID[t] + ' already: nothing was added'
-      : both ? 'A line held ' + other + ' cannot be ' + t + ' as well: delete its ' + GLYPH[other] + ' first'
+      : both ? 'A line held ' + other + ' cannot be ' + t + ' as well: delete its ' + other + ' mark first'
         : r.why === 'collapse' ? 'That would shrink a shape to nothing with the others: not added'
           : r.why === 'jump' ? 'That would throw the shapes far out of place: not added. Move them nearer to how you want them first' : 'That constraint cannot hold with the others (over-constrained): not added', true);
     return;
@@ -1444,6 +1458,7 @@ export function drawOverlay() {
   c.lineCap = 'round'; c.lineJoin = 'round';
   // (a drawing open: the overlay is its sheet of paper)
   if (app.drw && appHooks.cadSheet) { appHooks.cadSheet(c); V.overlays = []; return; }
+  if (app.sketch) emit('step');
   const ed = app.editing, field = ed && ed.field, selKey = x => JSON.stringify(x);
   const selected = new Set(app.sel.filter(s => s.kind === 'plane' || s.kind === 'region').map(selKey));
   // planes
@@ -1701,7 +1716,12 @@ function strokeEnt(c, e, P) {
   if (e.t === 'circle' || ((e.t === 'ellipse' || e.t === 'spline') && curveIsClosed(e))) c.closePath();
   c.stroke();
 }
-const GLYPH = { horizontal: 'H', vertical: 'V', parallel: '∥', perpendicular: '⊥', equal: '=', tangent: 'T', midpoint: 'M', concentric: '◎', symmetric: '⇋', fix: '⚓', oncurve: '⌒', normal: 'N', curvature: 'κ' };
+/* a constraint's mark: the picture on its button, small, in the middle of a square (each made a path once) */
+const conPaths = new Map();
+function conMark(c, t, x, y, ink) {
+  let d = conPaths.get(t); if (!d) conPaths.set(t, d = new window.Path2D(CAD_ICONS[t] || ''));
+  c.save(); c.translate(x - 5.5, y - 5.5); c.scale(11 / 16, 11 / 16); c.setLineDash([]); c.lineWidth = 1.9; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = ink; c.stroke(d); c.restore();
+}
 /* the regions shaded in the sketch being drawn: found again only when a shape that bounds them has changed; and while
    shapes are dragged only where there are few to find them of, as they are found again at every move */
 function shading(es) {
@@ -1754,7 +1774,7 @@ function drawSketch(c, C) {
   c.font = 'bold 10px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const k of f.cons) {
     if (k.t === 'coincident') { const q = anchor(k.r[0]); c.strokeStyle = C.con; c.lineWidth = 1; c.beginPath(); c.arc(q[0], q[1], 4.5, 0, 7); c.stroke(); continue; }
-    const tied = k.t === 'fix' && (E.get(k.r[0].e) || {}).ref, g = tied ? '▣' : GLYPH[k.t]; if (!g) continue;
+    const tied = k.t === 'fix' && (E.get(k.r[0].e) || {}).ref, g = tied ? 'tied' : k.t; if (!tied && !CAD_ICONS[g]) continue;
     // (the point left at a cut corner is on its two lines by what it is)
     if (k.t === 'oncurve' && (E.get(k.r[0].e) || {}).cut) continue;
     // (a shape brought in from the model is not a thing fixed by hand: a mark of its own, once for all its points)
@@ -1763,11 +1783,11 @@ function drawSketch(c, C) {
     const pairs = k.r.length === 4 ? [[k.r[0], k.r[1]], [k.r[2], k.r[3]]] : null;
     for (const r of pairs || k.t === 'symmetric' ? pairs || [k.r[2]] : k.r.slice(0, k.t === 'midpoint' || k.t === 'oncurve' ? 1 : 2)) {
       if (r.e === 'origin') continue;
-      const q = pairs ? [0, 1].map(i => (anchor(r[0])[i] + anchor(r[1])[i]) / 2) : anchor(r), key = Math.round(q[0] / 14) + ',' + Math.round(q[1] / 14), n = slots.get(key) || 0; slots.set(key, n + 1);
-      const x = q[0] + 10 + n * 14, y = q[1] + 10, it = { t: 'con', id: k.id }, sel = isSel(it);
-      c.fillStyle = sel ? C.sel : isHov(it) ? C.hov : C.glyphBg; c.fillRect(x - 6, y - 6, 12, 12);
-      c.fillStyle = C.glyph; c.fillText(g, x, y + 0.5);
-      SK.labels.push({ x0: x - 6, x1: x + 6, y0: y - 6, y1: y + 6, item: it });
+      const q = pairs ? [0, 1].map(i => (anchor(r[0])[i] + anchor(r[1])[i]) / 2) : anchor(r), key = Math.round(q[0] / 16) + ',' + Math.round(q[1] / 16), n = slots.get(key) || 0; slots.set(key, n + 1);
+      const x = q[0] + 11 + n * 16, y = q[1] + 10, it = { t: 'con', id: k.id }, sel = isSel(it);
+      c.fillStyle = sel ? C.sel : isHov(it) ? C.hov : C.glyphBg; c.fillRect(x - 7, y - 7, 14, 14);
+      if (tied) { c.fillStyle = C.glyph; c.fillText('▣', x, y + 0.5); } else conMark(c, g, x, y, C.glyph);
+      SK.labels.push({ x0: x - 7, x1: x + 7, y0: y - 7, y1: y + 7, item: it, mark: g });
     }
   }
   // dimensions: a leader and the value
@@ -1806,7 +1826,7 @@ function drawSketch(c, C) {
     c.strokeStyle = C.sel; c.lineWidth = 1; c.setLineDash([3, 4]);
     for (const a of sn.al || []) { const z = P(a.p); c.beginPath(); c.moveTo(z[0], z[1]); c.lineTo(q[0], q[1]); c.stroke(); }
     c.setLineDash([]);
-    if (sn.glyph) { c.fillStyle = C.glyphBg; c.fillRect(q[0] + 8, q[1] - 22, 14, 14); c.fillStyle = C.glyph; c.font = 'bold 10px system-ui, sans-serif'; c.fillText(sn.glyph, q[0] + 15, q[1] - 14.5); }
+    if (sn.glyph) { c.fillStyle = C.glyphBg; c.fillRect(q[0] + 8, q[1] - 22, 14, 14); c.fillStyle = C.glyph; if (CAD_ICONS[sn.glyph]) conMark(c, sn.glyph, q[0] + 15, q[1] - 15, C.glyph); else { c.font = 'bold 10px system-ui, sans-serif'; c.fillText(sn.glyph, q[0] + 15, q[1] - 14.5); } }
   }
   SK.dimNew = null;
   if (SK.dimPick) drawDimNew(c, C);
@@ -1989,9 +2009,11 @@ const SK_TOOLS = [['select', 'Select (S)', 'select'], ['line', 'Line (L)', 'line
   ['fillet', 'Sketch fillet', 'fillet'], ['chamfer', 'Sketch chamfer', 'chamfer'], ['offset', 'Offset (O)', 'offset'],
   ['mirror', 'Mirror', 'mirror'], ['lpat', 'Linear pattern', 'lpattern'], ['cpat', 'Circular pattern', 'cpattern'], ['transform', 'Transform: move, turn and scale', 'transform'], 'sep', ['dim', 'Dimension (D)', 'dim']];
 /* the tools that share a button: it shows the one last used, and the arrow beside it lists them all */
-const SK_GROUPS = [['line', 'cline', 'mline'], ['rect', 'crect', 'arect', 'slot'], ['point', 'text'], ['circle', 'circle3', 'ellipse'], ['arc3', 'tarc', 'carc'], ['polygon', 'cpolygon'], ['spline', 'bezier', 'conic'], ['use', 'usex', 'silh', 'pierce', 'dxf', 'image'], ['trim', 'extend', 'split'], ['fillet', 'chamfer'], ['mirror', 'lpat', 'cpat', 'transform']];
-const GROUP_NAMES = { line: 'lines', rect: 'rectangles and slots', point: 'points and text', circle: 'circles and ellipses', arc3: 'arcs', polygon: 'polygons', spline: 'splines', use: 'ways to bring shapes in', trim: 'ways to cut and extend', fillet: 'corners', mirror: 'copies and moves' };
-const SK_CONS = [['coincident', 'Coincident', '●'], ['horizontal', 'Horizontal', 'H'], ['vertical', 'Vertical', 'V'], ['parallel', 'Parallel', '∥'], ['perpendicular', 'Perpendicular', '⊥'], ['tangent', 'Tangent', 'T'], ['equal', 'Equal', '='], ['midpoint', 'Midpoint', 'M'], ['concentric', 'Concentric', '◎'], ['symmetric', 'Symmetric', '⇋'], ['normal', 'Normal: a line square to a circle or arc', 'N'], ['curvature', 'Curvature: a spline’s end bending as the shape it meets does', 'κ'], ['fix', 'Fix', '⚓']];
+const SK_GROUPS = [['line', 'cline', 'mline'], ['rect', 'crect', 'arect', 'slot'], ['circle', 'circle3', 'ellipse'], ['arc3', 'tarc', 'carc'], ['polygon', 'cpolygon'], ['spline', 'bezier', 'conic'], ['use', 'usex', 'silh', 'pierce', 'dxf', 'image'], ['trim', 'extend', 'split'], ['fillet', 'chamfer'], ['mirror', 'lpat', 'cpat', 'transform']];
+const GROUP_NAMES = { line: 'lines', rect: 'rectangles and slots', circle: 'circles and ellipses', arc3: 'arcs', polygon: 'polygons', spline: 'splines', use: 'ways to bring shapes in', trim: 'ways to cut and extend', fillet: 'corners', mirror: 'copies and moves' };
+/* the constraints: kind, name, more of it (each is drawn with the picture of its kind, CAD_ICONS, here and on the sketch) */
+const SK_CONS = [['coincident', 'Coincident'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical'], ['parallel', 'Parallel'], ['perpendicular', 'Perpendicular'], ['tangent', 'Tangent'], ['equal', 'Equal'], ['midpoint', 'Midpoint'], ['concentric', 'Concentric'], ['symmetric', 'Symmetric'], ['normal', 'Normal', ': a line square to a circle or arc'], ['curvature', 'Curvature', ': a spline’s end bending as the shape it meets does'], ['fix', 'Fix']];
+const conName = t => { const c = SK_CONS.find(x => x[0] === t); return c ? c[1] + (c[2] || '') : ''; };
 export function sketchBar() {
   const bar = document.getElementById('sketchBar');
   if (!bar) return;
@@ -2001,11 +2023,14 @@ export function sketchBar() {
   mirrorPanel();
   // (the panel of a picture, a text or a curve goes with its sketch)
   if (!app.sketch) { const p = document.getElementById('skEdit'); if (p) p.remove(); document.getElementById('over').title = ''; return; }
-  const btn = (id, title, icon, on) => h('button', { type: 'button', class: 'rt-btn rt-icon quiet cad-tool' + (on ? ' on' : ''), 'data-sktool': id, 'data-icon': icon, title, 'aria-label': title, 'aria-pressed': String(!!on), onclick: () => setTool(id) });
+  const btn = (id, title, icon, on) => h('button', { type: 'button', class: 'rt-btn rt-icon quiet cad-tool' + (on ? ' on' : ''), 'data-sktool': id, 'data-icon': icon, title, 'aria-label': title, 'aria-pressed': String(!!on), onclick: () => setTool(id) }, id === 'dim' ? h('span', { class: 'w' }, 'Dimension') : null);
   // (a distance that cannot be read is marked, and said as it is typed rather than when a tool comes to use it)
   const lenOk = (box, key, say) => { let why = ''; if (key !== 'polySides') try { typedLen(SK[key]); } catch (err) { why = err.message; } box.classList.toggle('bad', !!why); if (why) box.setAttribute('aria-invalid', 'true'); else box.removeAttribute('aria-invalid'); if (why && say) sayBad({ offsetD: 'Offset', filletR: 'Fillet radius', chamferD: 'Chamfer distance' }[key] + ': ' + why); return box; };
   const num = (label, key, title) => h('label', { class: 'cad-skin', title }, label, lenOk(h('input', { type: 'text', value: String(SK[key]), size: '4', 'data-skopt': key, onchange: e => { SK[key] = key === 'polySides' ? Math.max(3, Math.min(64, parseInt(e.target.value, 10) || 6)) : e.target.value; lenOk(e.target, key, true); } }), key));
-  bar.replaceChildren(...[h('span', { class: 'cad-skname' }, app.sketch.f.name),
+  // two rows, whatever tool is in hand: the tools with Cancel and Finish at the end of them, then the constraints with the
+  // tool's own size at theirs, so that nothing moves as tools are changed
+  const opt = SK.tool === 'polygon' || SK.tool === 'cpolygon' ? num('Sides', 'polySides', 'The polygon’s sides') : SK.tool === 'chamfer' ? num('Distance', 'chamferD', 'How far back from the corner the chamfer starts') : SK.tool === 'fillet' ? num('Radius', 'filletR', 'The fillet’s radius') : SK.tool === 'select' || SK.tool === 'offset' ? num('Offset', 'offsetD', 'The distance Offset copies shapes by (negative: the other side)') : null;
+  bar.replaceChildren(h('div', { class: 'cad-skrow' }, ...[h('span', { class: 'cad-skname', title: app.sketch.f.name }, app.sketch.f.name),
     ...SK_TOOLS.map(t => {
       if (t === 'sep') return h('span', { class: 'rt-qsep' });
       const g = SK_GROUPS.find(x => x.includes(t[0])), now = SK.lineK ? 'cline' : SK.tool;
@@ -2018,13 +2043,12 @@ export function sketchBar() {
         onclick: e => { e.stopPropagation(); const open = menu.hidden; closeMenus(); menu.hidden = !open; caret.setAttribute('aria-expanded', String(open)); } }, '▾');
       return h('span', { class: 'rt-more cad-toolgroup' }, btn(cur[0], cur[1], cur[2], g.includes(now)), caret, menu);
     }),
-    h('span', { class: 'rt-qsep' }),
-    ...SK_CONS.map(([t, title, g]) => h('button', { type: 'button', class: 'rt-btn quiet cad-con', 'data-con': t, title: title + ' (on what is selected)', 'aria-label': title, onclick: () => addConstraint(t) }, g)),
-    h('span', { class: 'rt-qsep' }),
-    SK.tool === 'polygon' || SK.tool === 'cpolygon' ? num('Sides ', 'polySides', 'The polygon’s sides') : null, SK.tool === 'chamfer' ? num('Distance ', 'chamferD', 'How far back from the corner the chamfer starts') : null, SK.tool === 'fillet' ? num('R ', 'filletR', 'The fillet’s radius') : null, SK.tool === 'select' || SK.tool === 'offset' ? num('Offset ', 'offsetD', 'The distance Offset copies shapes by (negative: the other side)') : null,
     h('span', { class: 'cad-grow' }),
     h('button', { type: 'button', class: 'rt-btn', id: 'sketchCancel', onclick: cancelSketch }, 'Cancel'),
-    h('button', { type: 'button', class: 'rt-btn primary', id: 'sketchOk', onclick: finishSketch, title: 'Finish the sketch (Enter)' }, '✓ Finish')].filter(Boolean));
+    h('button', { type: 'button', class: 'rt-btn primary', id: 'sketchOk', onclick: finishSketch, title: 'Finish the sketch (Enter)' }, '✓ Finish')].filter(Boolean)),
+  h('div', { class: 'cad-skrow' }, h('span', { class: 'cad-cons', role: 'group', 'aria-label': 'Constraints' },
+    ...SK_CONS.map(([t, name]) => h('button', { type: 'button', class: 'rt-btn quiet cad-con', 'data-con': t, 'data-icon': t, title: conName(t) + ' (on what is selected)', 'aria-label': conName(t), onclick: () => addConstraint(t) }, h('span', { class: 'w' }, name)))),
+    h('span', { class: 'cad-grow' }), h('span', { class: 'cad-skopt' }, opt)));
   for (const n of bar.querySelectorAll('[data-icon]')) if (!n.querySelector('svg')) { /* icons drawn by the caller */ }
   emit('icons', bar);
 }

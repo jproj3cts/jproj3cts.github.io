@@ -162,10 +162,10 @@ export async function checkPanels(b, base, ok, shot) {
   await q.fill(off, '1/0'); await q.press(off, 'Enter'); await wait(100); r = [await mark(), await said()]; await q.fill(off, '3'); await q.press(off, 'Enter'); await wait(100); r.push(await mark());
   ok('A distance in the sketch’s bar that cannot be read is marked and said at once (CB-183)', r[0] && /^Offset: not a finite number/.test(r[1]) && !r[2], JSON.stringify(r));
   // (the bar's button that comes under the pointer: put there, so that the window's width does not decide it)
-  { const c = await q.locator('#sketchCancel').boundingBox(), x = c.x + c.width / 2, y = c.y + c.height / 2; await J(([x2, y2]) => { const v = document.getElementById('btnVariables'); v.style.cssText = 'position:fixed;z-index:99;left:' + (x2 - 20) + 'px;top:' + (y2 - 12) + 'px;width:40px;height:24px'; }, [x, y]);
+  { const c = await q.locator('#sketchCancel').boundingBox(), x = c.x + c.width / 2, y = c.y + c.height / 2; await J(([x2, y2]) => { const v = document.querySelector('#featureBar [data-click="btnVariables"]'); v.style.cssText = 'position:fixed;z-index:99;left:' + (x2 - 20) + 'px;top:' + (y2 - 12) + 'px;width:40px;height:24px'; }, [x, y]);
     await q.mouse.dblclick(x, y); await wait(300); r = await J(() => [!!window.JEKcad.app.sketch, document.getElementById('varsDialog').open]); const again = await b2open(x, y);
     async function b2open(x2, y2) { await wait(600); await q.mouse.click(x2, y2); await wait(200); return J(() => document.getElementById('varsDialog').open); }
-    r.push(again); await J(() => { document.getElementById('varsDialog').close(); document.getElementById('btnVariables').style.cssText = ''; });
+    r.push(again); await J(() => { document.getElementById('varsDialog').close(); document.querySelector('#featureBar [data-click="btnVariables"]').style.cssText = ''; });
     ok('A double-click on a sketch’s Cancel presses nothing on the bar that follows it; one more click does (CB-178)', !r[0] && !r[1] && r[2], JSON.stringify(r)); }
 
   // an Add says what it joins, before OK

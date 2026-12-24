@@ -26,6 +26,7 @@ import './../../shared/io/cloud-save.js';
 import './../../shared/io/earlier.js';
 import './ui/app.js';
 import './ui/view3d.js';
+import './ui/float.js';
 import './ui/sketcher.js';
 import './ui/dialog.js';
 import './ui/holes.js';

@@ -22847,6 +22847,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A round beam’s spot diagram is round: a millimetre up is as long as a millimetre across',
+    why: 'each axis had a scale of its own, so the circle was drawn as an ellipse as wide as the panel (SP-301). The dots drawn, as many pixels up as across within 3%. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      J.load({ format: 'jekray', version: 1, light: LM.rays, elements: [{ type: 'source', id: 's', name: 'S', x: -40, y: 0, angle: 0, wavelength: 633, width: 4, divergence: 0, rays: 9, pattern: 'hex', gauss: false }, { type: 'screen', id: 'c', name: 'Sc', x: 60, y: 0, angle: 180, length: 25, absorb: true }] });
+      J.select('Sc', 'rays'); await wait(150);
+      const list = [...D.querySelectorAll('#panel select')].find(s => [...s.options].some(o => o.value === 'spot')); if (list.value !== 'spot') { list.value = 'spot'; list.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(150); }
+      const P = W.CanvasRenderingContext2D.prototype, was = P.arc;
+      const read = async act => { const at = []; P.arc = function (x, y, r) { if (this.canvas.isConnected && this.canvas._full && Math.abs(r - 1.8) < 1e-9 && this.canvas.height > 60) at.push([x, y]); return was.apply(this, arguments); }; try { act(); await wait(200); } finally { P.arc = was; }
+        const span = k => Math.max(...at.map(q => q[k])) - Math.min(...at.map(q => q[k])); return [at.length, span(0), span(1)]; };
+      const again = () => { J.select(null); J.select('Sc', 'rays'); }, a = await read(again); out.push(a[0] > 20, Math.abs(a[2] / a[1] - 1) < 0.03, a[2] > 60);
+      const cv = [...D.querySelectorAll('#panel canvas')].find(c => c._full && c._area), F = cv._full; out.push(Math.abs((F.x[1] - F.x[0]) / cv._area.w / ((F.y[1] - F.y[0]) / cv._area.h) - 1) < 0.03);
+      if (!out.every(Boolean)) console.log('spot', JSON.stringify([out, a]));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A straight order reads 0.00°, a ray’s s and p halves are one ray under the Rays plot, a pattern’s rays are counted beside Rays, and a waist’s size and place have a row each',
     why: 'SP-238: a grating’s order 0 read “-0.00°”; the Readout had 91 rays and the plot’s line 182; a source of 3 rays sent 7 with nothing beside the 3; the waist’s row held its size and how far off it was. 1 when all hold',
     want: 1, tol: 0, unit: '',

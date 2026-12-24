@@ -571,6 +571,12 @@ function drawRayPlot(cv, note, el) {
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (x1 - x0 < 1e-12) { x0 -= 1; x1 += 1; }
   if (y1 - y0 < 1e-12) { y0 -= Math.abs(y0 || 1) * 0.1 + 1e-9; y1 += Math.abs(y1 || 1) * 0.1 + 1e-9; }
+  // (a spot's shape is its own: the full view as many millimetres to a pixel up as across, about the middle of the spot;
+  // twice, as the labels up the side are measured over the range they are for)
+  if (vs(el).rayView === 'spot') for (let k = 0; k < 2; k++) {
+    const B = plotArea(c, w, hgt, [y0, y1], sy), s = Math.max((x1 - x0) / B.w, (y1 - y0) / B.h) / 2, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    x0 = mx - s * B.w; x1 = mx + s * B.w; y0 = my - s * B.h; y1 = my + s * B.h;
+  }
   const [xa, xb] = zoomRange(Z, 'x', x0, x1), [ya, yb] = zoomRange(Z, 'y', y0, y1);
   const A = plotArea(c, w, hgt, [ya, yb], sy);
   cv._area = A; cv._full = { x: [x0, x1], y: [y0, y1] };

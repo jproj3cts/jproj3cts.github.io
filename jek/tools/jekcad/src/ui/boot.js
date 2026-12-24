@@ -22,11 +22,11 @@ import {
 } from './view3d.js';
 import {
   SK, addConstraint, cancelSketch, dimsShown, drawOverlay, finishSketch, modelDimEdit, modelGeom, overlayPick,
-  setDimsShown, setTool, sketchBar, sketchRight, sketchUndo, startSketch, toScreen, wireSketcher
+  setDimsShown, setTool, sketchBar, sketchRedo, sketchRight, sketchUndo, startSketch, toScreen, wireSketcher
 } from './sketcher.js';
 import { closeDialog, editFeature, fieldPick, okDialog, openFeature, showVariables, wireDialog } from './dialog.js';
 import { deleteFeature, deletePart, moveFeature, renderPanel, setRollback, toggleFeatureShown, wirePanel } from './panel.js';
-import { normalToSel, pickHere, selectPick, wirePointer } from './pointer.js';
+import { deletable, normalToSel, pickHere, selectPick, wirePointer } from './pointer.js';
 import {
   exportBom, exportDxf, exportParts, exportPdf, importStep, newDocument, openDocData, openFile, restoreSaved,
   saveFile, wireFiles
@@ -55,7 +55,8 @@ wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDraw
 /* the bar's buttons and menus */
 const click = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
 for (const b of document.querySelectorAll('[data-feature]')) b.addEventListener('click', () => { closeMenus(); openFeature(b.dataset.feature); });
-click('btnUndo', () => { if (app.sketch) emit('sketchUndo'); else undo(); }); click('btnRedo', () => { if (!app.sketch) redo(); });
+click('btnUndo', () => { if (app.sketch) sketchUndo(); else undo(); }); click('btnRedo', () => { if (app.sketch) sketchRedo(); else redo(); });
+click('btnDelete', () => { const del = deletable(); if (del) del(); });
 click('btnNew', newDocument); click('btnOpen', openFile); click('btnSave', saveBench); click('btnSaveFile', saveFile); click('btnImportStep', () => importStep());
 click('btnExportStep', () => exportParts('step')); click('btnExportStl', () => exportParts('stl'));
 click('btnVariables', showVariables); click('btnFit', () => fit()); click('btnNormal', normalToSel);
@@ -88,8 +89,15 @@ click('sideTab', () => sideShown(document.getElementById('cadMain').classList.co
 try { if (!TEST_MODE && localStorage.getItem(SIDE_KEY) === 'off') sideShown(false); } catch (err) { /* open */ }
 click('btnHelpKeys', () => document.getElementById('helpDialog').showModal());
 click('helpClose', () => document.getElementById('helpDialog').close());
-on('history', () => { document.getElementById('btnUndo').disabled = !app.history.length && !app.sketch; document.getElementById('btnRedo').disabled = !app.future.length; });
-on('sketchUndo', () => { sketchUndo(); });
+/* Undo and Redo, the arrows and the Edit menu's rows alike, live when there is something to undo or redo: in a sketch
+   the sketch's own steps, else the document's. Delete is live when something it takes away is selected. */
+function editShown() {
+  const none = { btnUndo: !(app.sketch ? SK.undo : app.history).length, btnRedo: !(app.sketch ? SK.redoStack : app.future).length };
+  for (const [id, off] of Object.entries(none)) for (const b of document.querySelectorAll('#' + id + ', [data-click="' + id + '"]')) b.disabled = off;
+  document.getElementById('btnDelete').disabled = !deletable();
+}
+for (const ev of ['history', 'sketch', 'doc', 'tab']) on(ev, editShown);
+click('btnEdit', editShown);
 on('busy', () => { const b = document.getElementById('busy'); if (b) b.hidden = !app.busy; });
 on('saved', () => { const d = document.getElementById('saveDot'); if (d) d.hidden = !app.unsaved; });
 on('doc', () => { const d = document.getElementById('saveDot'); if (d) d.hidden = !app.unsaved; const nm = document.getElementById('docName'); if (nm && document.activeElement !== nm) nm.value = app.file.name; });
@@ -116,7 +124,8 @@ on('model', out => { // the section's slider spans the parts
 const hint = document.getElementById('hint');
 const ASM_HINT = 'Drag a part to move it · Ctrl-drag: turn it · Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Insert puts parts in; a mate joins two faces';
 on('tab', () => { if (!app.sketch) hint.textContent = app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'; });
-on('sketch', () => { hint.textContent = app.sketch ? 'Click to draw, and type a size as you go (Enter) · Shift: nothing inferred · Right-click or Esc ends a chain · D: dimension · Double-click a dimension to change it' : (app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'); sketchBar(); renderPanel(); });
+// (in a sketch the hint is the sketcher's: sketchHint in ui/sketcher.js)
+on('sketch', () => { if (!app.sketch) hint.textContent = (app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'); sketchBar(); renderPanel(); });
 emit('sketch');
 bootModes(); themeMenu();
 cadIcons(document);

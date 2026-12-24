@@ -59,8 +59,11 @@ export function checkpoint() {
   app.future.length = 0;
   emit('history');
 }
+/* a step whose undoing is not a document put back but something done again (a cancelled sketch opened as it was left) */
+export function stepBack(fn) { app.history.push(fn); if (app.history.length > HISTORY_MAX) app.history.shift(); app.future.length = 0; emit('history'); }
 function stepTo(from, onto) {
   if (!from.length) return false;
+  if (typeof from[from.length - 1] === 'function') { const again = from.pop(); emit('history'); again(); return true; }
   const text = fileText(), name = app.file.name, s = placeSplit(from.pop());
   onto.push(placeStep(JSON.stringify(app.file)));
   setFile(JSON.parse(s.json), true);
@@ -127,7 +130,9 @@ export function toast(msg, bad, action) {
   t.textContent = msg;
   if (action) t.append(' ', h('button', { type: 'button', class: 'rt-link rt-toastact', onclick: () => { t.classList.remove('show', 'act'); action.fn(); } }, action.label));
   t.classList.toggle('act', !!action); t.classList.toggle('bad', !!bad); t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : bad ? 6000 : 3000);
+  clearTimeout(toastTimer);
+  // (long enough to read: a long line stays longer)
+  toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : Math.max(bad ? 6000 : 3000, Math.min(10000, msg.length * 60)));
 }
 export function setStatus(text) { const s = document.getElementById('status'); if (s) s.textContent = text || ''; }
 /* ---------- a file to save ---------- */

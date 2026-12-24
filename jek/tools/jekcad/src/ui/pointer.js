@@ -1,11 +1,11 @@
 import { app, emit, redo, toast, undo } from './app.js';
 import { V, fit, normalTo, orbit, pan, pickAt, pickBox, viewFrom, zoomAt } from './view3d.js';
-import { drwDown, drwKey, drwMove, drwUp, drwWheel } from './drawing.js';
+import { DR, deleteDim, drwDown, drwKey, drwMove, drwUp, drwWheel } from './drawing.js';
 import { AS, asmDragEnd, asmDragMove, asmDragStart, deleteInstance, deleteMate, matePick, triadAt } from './assembly.js';
-import { modelDimAt, modelDimEdit, modelDimHover, overlayPick, setBoxSel, sketchDbl, sketchDown, sketchKey, sketchMove, sketchRight, sketchUp } from './sketcher.js';
+import { canDeleteSel, deleteSel, modelDimAt, modelDimEdit, modelDimHover, overlayPick, setBoxSel, sketchDbl, sketchDown, sketchKey, sketchMove, sketchRight, sketchUp } from './sketcher.js';
 import { closeDialog, editFeature, fieldPick, fieldWants, okDialog, openFeature } from './dialog.js';
 import { kernelAsk } from '../page/kernel.js';
-import { deletePart } from './panel.js';
+import { deleteFeature, deletePart } from './panel.js';
 
 /* ==========================================================================
    The pointer and the keys on the view. Right-drag orbits (in a sketch too: N looks straight at it again), middle-drag (or Shift with the right button) pans, the
@@ -46,6 +46,23 @@ export function selectPick(p, add) {
   void add;
   if (i >= 0) app.sel.splice(i, 1); else app.sel.push(p);
   emit('sel');
+}
+/* what Delete does now, or null when nothing it takes away is chosen (the key and Edit › Delete alike): in a sketch
+   what is selected in it; in an assembly the mate whose row is chosen, else the parts selected; in a drawing the
+   dimension or note; in a Part Studio the whole parts selected (the Parts filter, or their rows), else the feature
+   picked in the list */
+export function deletable() {
+  if (app.sketch) return canDeleteSel() ? deleteSel : null;
+  if (app.drw) return DR.sel ? () => deleteDim(DR.sel) : null;
+  if (app.asm) {
+    if (AS.mateSel && !AS.mate) return () => deleteMate(AS.mateSel);
+    const ids = new Set(app.sel.map(s => s.part).filter(Boolean).map(id => String(id).split('/')[0]));
+    return ids.size ? () => { for (const id of ids) deleteInstance(id); } : null;
+  }
+  if (app.editing) return null;
+  if (app.sel.length) return app.sel.every(s => s.kind === 'part') ? () => { for (const s of app.sel.slice()) deletePart(s.part); } : null;
+  const i = app.picked ? app.doc.features.findIndex(f => f.id === app.picked) : -1;
+  return i < 0 ? null : () => { deleteFeature(i); if (!app.doc.features.some(f => f.id === app.picked)) { app.picked = null; emit('picked'); } };
 }
 export function wirePointer() {
   const stage = document.getElementById('stage'), over = document.getElementById('over');
@@ -148,11 +165,7 @@ export function wirePointer() {
     if (app.drw) { if (drwKey(k)) e.preventDefault(); return; }
     if (k === 'escape') { if (app.editing) closeDialog(); else if (app.sel.length || app.picked) { app.sel = []; app.picked = null; emit('sel'); emit('picked'); } return; }
     if (k === 'enter' && app.editing && !app.editing.sketchPlane) { okDialog(); return; }
-    // Delete, with whole parts selected (the Parts filter, or their rows): they are deleted
-    // (in an assembly, a mate's row chosen: that mate; else the parts selected)
-    if ((k === 'delete' || k === 'backspace') && app.asm && AS.mateSel && !AS.mate) { deleteMate(AS.mateSel); return; }
-    if ((k === 'delete' || k === 'backspace') && app.asm) { for (const id of new Set(app.sel.map(s => s.part).filter(Boolean).map(id => String(id).split('/')[0]))) deleteInstance(id); return; }
-    if ((k === 'delete' || k === 'backspace') && !app.editing && app.sel.length && app.sel.every(s => s.kind === 'part')) { for (const s of app.sel.slice()) deletePart(s.part); return; }
+    if (k === 'delete' || k === 'backspace') { const del = deletable(); if (del) del(); return; }
     if (k === 'f') { fit(); return; }
     if (k === 'n') { normalToSel(); return; }
     const views = { 1: 'front', 2: 'back', 3: 'left', 4: 'right', 5: 'top', 6: 'bottom', 7: 'iso' };

@@ -1,6 +1,6 @@
 # jeksys.net — working notes
 
-The repo is the jeksys.net site (GitHub Pages) plus JEKray, a browser optics/photonics/RF simulator, JEKion, a
+The repo is the jeksys.net site (Cloudflare Pages, built from `main`; README) plus JEKray, a browser optics/photonics/RF simulator, JEKion, a
 charged-particle optics simulator built the same way beside it, JEKfilm, a thin-film coating designer, JEKcad, a parametric CAD Part Studio, and their API. The root README has the site
 conventions; `jek/tools/jekray/README.md` has the tool's module rules, `jek/tools/jekion/README.md` JEKion's.
 

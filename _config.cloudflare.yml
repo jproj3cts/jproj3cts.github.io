@@ -1,6 +1,5 @@
-# GitHub Pages' own build settings (the github-pages gem's), for the build on
+# The build settings GitHub Pages used (the github-pages gem's), kept for the build on
 # Cloudflare Pages: bundle exec jekyll build --config _config.yml,_config.cloudflare.yml
-# GitHub Pages reads only _config.yml.
 future: true
 lsi: false
 safe: false
@@ -15,4 +14,4 @@ kramdown:
   syntax_highlighter: rouge
   syntax_highlighter_opts:
     default_lang: plaintext
-url: "https://jeksys.net"   # GitHub Pages sets it from the repository; redirect pages use it
+url: "https://jeksys.net"   # redirect pages use it

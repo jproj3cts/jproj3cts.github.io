@@ -602,7 +602,7 @@ export function popSlices(items, perIn) {
     const cols = [], Ys = [], gains = [], cuts = [], inners = [];
     sliceAhead(item, ts);
     for (const t of ts) {
-      const { x, I, sym, w, half, gain, inner, dys, top } = grouped ? popGroupCut(item, t) : sg.leg.cut(t);
+      const { x, I, sym, w, half, gain, inner, dys, top, between } = grouped ? popGroupCut(item, t) : sg.leg.cut(t);
       inners.push(inner || 0);
       gains.push(grouped ? gain : 1);
       const n = x.length;
@@ -638,7 +638,7 @@ export function popSlices(items, perIn) {
         }
       }
       Ys.push(Math.min(half, 1.3 * Math.max(X99, w)));
-      cuts.push({ x, I, sym, n, Imax: grouped ? top : Imax });       // (a group's: of the light that carries it, see popGroupCut)
+      cuts.push({ x, I, sym, n, between, Imax: grouped ? top : Imax });       // (a group's: of the light that carries it, see popGroupCut)
     }
     // The drawn width, steadied along the beam: each slice as wide as the widest of its near
     // neighbours. Light that fills its own grid (what went round a lens) is drawn to the grid's
@@ -646,7 +646,7 @@ export function popSlices(items, perIn) {
     const Yraw = Ys.slice(), Yis = [];
     for (let c = 0; c < Ys.length; c++) for (let d = -2; d <= 2; d++) { const k = c + d; if (k >= 0 && k < Yraw.length) Ys[c] = Math.max(Ys[c], Yraw[k]); }
     for (let c = 0; c < cuts.length; c++) {
-      const { x, I, sym, n, Imax } = cuts[c], Y = Ys[c];
+      const { x, I, sym, n, between, Imax } = cuts[c], Y = Ys[c];
       // the middle half of the rows covers -Yi to Yi and a quarter each side the rest: even rows (Yi half of Y) unless
       // the cut found a member much narrower than the slice (popGroupCut's Yin), which then has half the rows
       const Yi = inners[c] > 0 && inners[c] < 0.5 * Y ? inners[c] : 0.5 * Y, even = Yi === 0.5 * Y;
@@ -667,7 +667,14 @@ export function popSlices(items, perIn) {
           let i0 = lo, i1 = hi;
           while (i0 > 0 && x[i0 - 1] >= y - hw) i0--;
           while (i1 < n - 1 && x[i1 + 1] <= y + hw) i1++;
-          if (i1 - i0 >= 3) { let a = 0; for (let i = i0; i <= i1; i++) a += I[i]; v = a / (i1 - i0 + 1); }
+          if (between && i1 - i0 >= 3) {
+            // (a slit's pattern, read between its samples: rows an even share of them wide, whose edges fall on samples
+            // time and again. Each counts by how much of it is in the row, not in or out by the last bit)
+            const dx = x[1] - x[0];
+            let a = 0, b = 0;
+            for (let i = Math.max(0, i0 - 1); i <= Math.min(n - 1, i1 + 1); i++) { const s = clamp((Math.min(x[i] + dx / 2, y + hw) - Math.max(x[i] - dx / 2, y - hw)) / dx, 0, 1); a += s * I[i]; b += s; }
+            v = a / b;
+          } else if (i1 - i0 >= 3) { let a = 0; for (let i = i0; i <= i1; i++) a += I[i]; v = a / (i1 - i0 + 1); }
           else v = I[lo] + (I[hi] - I[lo]) * (y - x[lo]) / (x[hi] - x[lo]);
         }
         v = Imax > 0 ? Math.min(1, v / Imax) : 0;

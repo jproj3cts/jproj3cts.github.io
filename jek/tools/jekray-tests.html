@@ -4064,7 +4064,7 @@ const TESTS = [
       const at = f => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new W.PointerEvent('pointermove', { clientX: r.left + A.l + f * A.w, clientY: r.top + A.t + A.h / 2, bubbles: true })); return read.textContent; };
       const a = at(0.27), b = at(0.73), end = at(1.2);
       const pts = J.scan('Lens', 'x', 'Screen', 'rms', 5), um = t => parseFloat((/RMS spot ([\d.]+) \u00b5m/.exec(t) || [])[1]);
-      const reads = [[a, '1.1', 1], [b, '1.3', 3], [end, '1.4', 4]].every(([t, v, i]) => t.startsWith('Lens: x ' + v + ' ') && Math.abs(um(t) / (1000 * pts[i].raw) - 1) < 1e-3) && a !== b;
+      const reads = [[a, '1.1', 1], [b, '1.3', 3], [end, '1.4', 4]].every(([t, v, i]) => t.startsWith('x ' + v + ' ') && Math.abs(um(t) / (1000 * pts[i].raw) - 1) < 1e-3) && a !== b;
       cv.dispatchEvent(new W.PointerEvent('pointerleave', {}));
       const gone = !read.textContent.trim();
       d.getElementById('sweepsClose').click();
@@ -4774,6 +4774,37 @@ const TESTS = [
     },
   },
   {
+    name: 'The Scan tab at a laptop\u2019s size: every row clear of its buttons, no choice cut short, its buttons inside their column, a power in the unit that suits it',
+    why: 'a window of 1357 by 676 with both side panels open: the Steps row and half the Metric row were under the buttons, \u201cPower of 1064 nm laser, 100 mW\u201d ended at \u201c1064 n\u201d, the button \u201cSet 1064 nm laser, 100 mW: Power to 100\u201d ran off its column, 80229 nW was read out so, and the plot was 112 px high (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, W, wait, until }) => {
+      const $ = i => D.getElementById(i), R = e => e.getBoundingClientRect(), bad = [], KEY = 'jek-sweeps-dock', was = W.localStorage.getItem(KEY);
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [
+        { type: 'source', id: 'S', name: '1064 nm laser, 100 mW', x: 0, y: 0, angle: 0, wavelength: 1064, power: 0.05, width: 2, gauss: true, w0: 1, sweeps: { power: { min: 0.02, max: 0.08, freq: 0.5, phase: 0, wave: 'triangle' } } },
+        { type: 'screen', id: 'T', name: 'Screen past the sample', x: 100, y: 0, angle: 180, length: 25 }] });
+      J.select('Screen past the sample'); await wait(300); $('btnScan').click(); await wait(300);
+      const set = (i, v) => { $(i).value = v; $(i).dispatchEvent(new W.Event('change', { bubbles: true })); };
+      const fits = when => {
+        const pane = D.querySelector('[data-swpane="scan"]'), col = R(pane.firstElementChild), acts = R(pane.querySelector('.rt-actions')), pen = D.createElement('canvas').getContext('2d');
+        for (const r of pane.querySelectorAll('.rt-rows > .rt-f')) if (R(r).bottom > acts.top + 0.5) bad.push(when + ': ' + r.textContent.slice(0, 12) + ' under the buttons');
+        for (const b of pane.querySelectorAll('.rt-actions button')) if (R(b).right > col.right + 0.5 || b.scrollWidth > b.clientWidth + 1) bad.push(when + ': ' + b.textContent + ' off its column');
+        for (const q of pane.querySelectorAll('select')) { const cs = W.getComputedStyle(q); pen.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; const lines = q.clientHeight > 34 ? 2 : 1, room = q.clientWidth - 24;
+          if (pen.measureText(q.selectedOptions[0].textContent).width > lines * room) bad.push(when + ': ' + q.selectedOptions[0].textContent + ' cut'); }
+      };
+      set('scanFam', 'rays'); set('scanMetric', 'mw'); set('scanN', '9'); $('scanRun').click();
+      await until(() => $('scanSet').querySelector('button')); await wait(300);
+      const said = $('scanResult').textContent, plot = R($('scanPlot')).height;
+      fits('a power');
+      if (!/Power received on .* from 20 \u00b5W \(at 0\.02\) to 80 \u00b5W \(at 0\.08\)/.test(said)) bad.push(said);
+      if (!(plot >= 125)) bad.push('the plot ' + plot + ' px high');
+      // (a measure with two best places, so two buttons)
+      set('scanMetric', 'dir'); $('scanRun').click(); await until(() => $('scanSet').querySelectorAll('button').length === 2); await wait(300); fits('two buttons');
+      if (was === null) W.localStorage.removeItem(KEY); else W.localStorage.setItem(KEY, was);      // (the metric chosen here is not the next test's)
+      if (bad.length) throw new Error(bad.join('; '));
+      return 1;
+    }, { width: 1357, height: 676 }),
+  },
+  {
     name: 'After a scan, a button sets the setting where the reading was best (smallest for a spot, both ends for a reading matched first), as one Undo step',
     why: 'the scan found the best place but left the setting where it was, to be typed in by hand. For the RMS spot (made small) one button, at the scan\u2019s smallest; for the mean optical path (matched to a target first, made small or large) one for each end. Undo puts it back',
     want: 1, tol: 0, unit: ' (1 = as described)',
@@ -4797,7 +4828,7 @@ const TESTS = [
       const hiddenBefore = box.hidden;
       const one = await scan('rays', 'rms');
       const label = one.length === 1 ? one[0].textContent : '';
-      const named = /^Set Lens: x to /.test(label) && Math.abs(parseFloat(label.replace(/^Set Lens: x to /, '')) - best.v) < 1e-6;
+      const named = /^Set to /.test(label) && Math.abs(parseFloat(label.replace(/^Set to /, '')) - best.v) < 1e-6;
       if (one[0]) one[0].click();
       await wait(30);
       const moved = Math.abs(J.getParam('Lens', 'x') - best.v) < 1e-9 && best.v !== 0;

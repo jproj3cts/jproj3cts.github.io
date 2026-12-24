@@ -3094,7 +3094,7 @@ export function afterTrace() {
   // when the set of cavities changes, the panels that show them are rebuilt
   if (!TEST_MODE && !IN_WORKER && typeof findCavities === 'function') {
     const sig = findCavities().map(c => c.id).join('/');
-    if (sig !== cavPanelSig) { cavPanelSig = sig; setTimeout(() => hooks.renderPanel(), 0); }
+    if (sig !== cavPanelSig) { cavPanelSig = sig; setTimeout(() => hooks.renderPanelsRound(), 0); }
     // a bench with cavities keeps their steady states current
     if (sig) setTimeout(() => { if (findCavities().some(c => { const S = cavSolved.get(c.id); return !S || S.trace !== lastTrace; })) hooks.cavityLater(); }, 0);
   }

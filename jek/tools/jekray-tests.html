@@ -21000,6 +21000,24 @@ const TESTS = [
     }),
   },
   {
+    name: 'A box being typed in keeps the keyboard when the value makes a cavity, and the Cavity tab comes beside it',
+    why: 'the page as a reader has it, two mirrors facing each other, one 30 mm aside: 0 typed into its Y box completes the cavity (SP-226: every panel was drawn again, the box with it, and what was typed next was lost). The box is the one it was and has the keyboard, the Cavity tab is there and the mirror’s own panel names the cavity: 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const M = (id, x, y, angle) => ({ type: 'mirror', id, name: id, x, y, angle, length: 25, reflect: 99, R: null });
+      J.load({ format: 'jekray', version: 1, light: LM.gauss, elements: [src({ id: 'S', name: 'S', x: -60, y: 0, w0: 0.5, width: 1 }), M('A', 0, 0, 0), M('B', 80, -30, 180)] }); await J.settled(20000);
+      J.select('B'); await wait(300);
+      const tab = () => [...D.querySelectorAll('.rt-tabs .rt-tab')].find(b => b.textContent.startsWith('Cavit')), before = !tab();
+      const box = [...D.querySelectorAll('.rt-panel input')].find(i => i.labels && i.labels[0] && i.labels[0].textContent === 'Y (mm)');
+      box.focus(); box.value = '0'; box.dispatchEvent(new (D.defaultView.Event)('input', { bubbles: true }));
+      await until(tab, 100); await wait(400);
+      const r = { before, tab: !!tab(), kept: box.isConnected, active: D.activeElement === box, named: [...D.querySelectorAll('.rt-cavlink')].length, y: J.byName('B').y };
+      const ok = r.before && r.tab && r.kept && r.active && r.named === 1 && r.y === 0;
+      if (!ok) console.log('typed cavity', JSON.stringify(r));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
     name: 'A sweep’s Position slider stands at the setting’s place in the range just typed',
     why: 'a 633 nm source, its wavelength swept 600 to 700 nm, From then set to 500 and To to 650 in the Sweeps panel: the slider at (633 - 500) / 150 of its length, 887 of 1000 (it stood where 633 was in the range before)',
     want: 887, tol: 1, unit: '',

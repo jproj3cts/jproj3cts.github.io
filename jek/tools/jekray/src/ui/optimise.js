@@ -1,5 +1,5 @@
 import { swBusyNow, sweepsListChanged, sweepsSync } from './sweeps-window.js';
-import { fmtFs, fmtFs2, fmtLen } from '../core/format.js';
+import { fmtFixed, fmtFs, fmtFs2, fmtLen } from '../core/format.js';
 import { hooks } from '../core/hooks.js';
 import { facesCross } from '../core/mask.js';
 import { elementSurfaces } from '../core/stl.js';
@@ -65,8 +65,8 @@ export const METRICS = [
   { key: 'full', fam: 'rays', on: 'screen', label: 'Full width', name: el => widthName(screenStats(el)), fmt: fmtLen, goals: ['min', 'match'], get: st => st.full },
   { key: 'centroid', fam: 'rays', on: 'screen', label: 'Centroid position', fmt: fmtLen, goals: ['match', 'min'], get: st => st.centroid, absolute: true },
   // which way the light arrives: its mean direction on the bench (as a part's angle), and off the screen's normal
-  { key: 'dir', fam: 'rays', on: 'screen', label: 'Beam direction on the bench (°)', fmt: v => (+v).toFixed(3) + '\u00b0', goals: ['match', 'min', 'max'], get: st => st.dirDeg },
-  { key: 'tilt', fam: 'rays', on: 'screen', label: 'Arrival angle off the normal (°)', fmt: v => (+v).toFixed(3) + '\u00b0', goals: ['match', 'min', 'max'], get: st => st.tiltDeg, absolute: true },
+  { key: 'dir', fam: 'rays', on: 'screen', label: 'Beam direction on the bench (°)', fmt: v => fmtFixed(v, 3) + '\u00b0', goals: ['match', 'min', 'max'], get: st => st.dirDeg },
+  { key: 'tilt', fam: 'rays', on: 'screen', label: 'Arrival angle off the normal (°)', fmt: v => fmtFixed(v, 3) + '\u00b0', goals: ['match', 'min', 'max'], get: st => st.tiltDeg, absolute: true },
   { key: 'power', fam: 'rays', on: 'screen', label: 'Power received (% of its sources)', fmt: pctTxt, goals: ['max', 'match', 'min'], get: st => st.powerPct },
   { key: 'mw', fam: 'rays', on: 'screen', label: 'Power received (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'], get: st => st.mw },
   { key: 'wfRMS', fam: 'rays', on: 'screen', label: 'Wavefront RMS', fmt: wavesTxt, goals: ['min', 'match'], get: st => st.wfRMS === null ? null : st.wfRMS / (st.nm * 1e-6) },

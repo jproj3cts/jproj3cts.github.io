@@ -211,6 +211,8 @@ function sourcePanel(el) {
       { name: 'Divergence', path: 'divergence', unit: '°', dflt: 0, title: 'Its full angle of spread: 0 collimated, negative converging' },
       { name: 'Point source', read: () => (el.width > 0 || el.divergence ? null : 'needs a divergence'), title: 'With no width, the divergence alone sets the beam' },
       raysRow(el, 'Rays'),
+      // (those spread up and down too, or from more than one point of what it looks like: more than the row above says)
+      { name: 'Rays in all', read: () => { const n = rayPattern(el, el.rays).length * (el.angularSize > 0 ? el.angularRays || 5 : 1); return n === el.rays ? null : n; }, title: 'What its pattern makes of that many rays across the beam, at each wavelength' },
       // how wide the source looks (the sun, half a degree): rays across that angle from each point of the beam
       { name: 'Angular size', path: 'angularSize', unit: '°', dflt: 0, opts: { placeholder: 'a point', blank: 0 } },
       el.angularSize > 0 ? { name: 'Rays across it', path: 'angularRays' } : null,

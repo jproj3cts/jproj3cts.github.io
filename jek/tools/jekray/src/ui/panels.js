@@ -46,7 +46,7 @@ import {
 } from './plots.js';
 import { aberCache, aberSource, aberrations, diffractionLater } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
-import { lampRays, screenStats, trapReport } from '../engines/screen-stats.js';
+import { lampRays, rayCount, screenStats, trapReport } from '../engines/screen-stats.js';
 import { beamsSaid, particleTrapLater, scatterSection, trapProgress } from './scatter.js';
 import { scatterPrep } from '../engines/scatter.js';
 import { alignEls, changed, duplicateSel, lockedSays, moveToTab, removeEls, rotateEls, setLocked, zoomToSelection } from './actions.js';
@@ -585,7 +585,8 @@ function drawRayPlot(cv, note, el) {
   updateSyncButtons();
   // (the words give a length in the unit its axis is in; the CSV keeps to mm)
   const inUnit = (t, s, a, b) => (s.kind === 'len' ? t.replace(/\(mm\)$/, '(' + axisUnit('len', a, b) + ')') : t);
-  note.textContent = inUnit(yl, sy, ya, yb) + ' against ' + inUnit(xl, sx, xa, xb) + ', ' + pts.length + ' rays' +
+  const nRays = rayCount(pts.map(q => q[2]));                  // (an unpolarised ray's s and p halves are one ray, as the Readout counts it)
+  note.textContent = inUnit(yl, sy, ya, yb) + ' against ' + inUnit(xl, sx, xa, xb) + ', ' + nRays + (nRays === 1 ? ' ray' : ' rays') +
     (st.mixed && vs(el).rayView === 'wave' ? ', ' + (+st.nm.toPrecision(6)) + ' nm only' : '') + '.' +
     (vs(el).rayView === 'spot' ? (all.some(t => t.z) ? ' Every ray is traced exactly in 3D, up and down as across, so the spot shows the aberrations as they are.'
       : ' Every ray lands at the beam height: give a source a pattern across the beam (a cross, a grid or hexapolar rings, with the 3D view on) to spread them up and down.') : '');

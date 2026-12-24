@@ -873,7 +873,7 @@ export function wireTours() {
           const el = getEl(S.id);
           if (!el || !el.sweeps || !el.sweeps[S.path]) { toast('That setting is no longer swept.', true); return; }
           pauseAll(); checkpoint(); setParam(el, S.path, q.v); changed(true);
-        } }, 'Set to ' + scanValue(q.v, S.points) + (best.length > 1 ? ' (' + word[g] + ')' : ''))));
+        } }, 'Set to ' + scanValue(q.v, S.points) + ' (' + (g === 'min' && abs ? 'nearest 0' : word[g]) + ')')));
       setBox.hidden = false;
     };
     // the last scan, its plot and what it says: as it ends, and again when the dock is next opened

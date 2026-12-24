@@ -170,7 +170,7 @@ export function screenStats(el) {
 }
 
 /* how many rays arrived: an unpolarised source's s and p halves, on the same line at the same path, are one ray */
-function rayCount(hits) {
+export function rayCount(hits) {
   const by = new Map();
   for (const t of hits) {
     const k = t.id + '|' + t.path + '|' + t.y.toPrecision(12) + '|' + t.opl.toPrecision(12);

@@ -22173,6 +22173,29 @@ const TESTS = [
     }),
   },
   {
+    name: 'A straight order reads 0.00°, a ray’s s and p halves are one ray under the Rays plot, a pattern’s rays are counted beside Rays, and a waist’s size and place have a row each',
+    why: 'SP-238: a grating’s order 0 read “-0.00°”; the Readout had 91 rays and the plot’s line 182; a source of 3 rays sent 7 with nothing beside the 3; the waist’s row held its size and how far off it was. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [], panel = () => D.getElementById('panel');
+      const row = t => { const d = [...panel().querySelectorAll('dt')].find(q => q.textContent === t); return d ? d.nextElementSibling.textContent : null; };
+      const seen = async n => { J.select(n); await wait(80); return panel().textContent; };
+      const load = light => J.load({ format: 'jekray', version: 1, light: { rays: light === 'rays', envelope: light === 'gauss', field: false }, elements: [
+        { type: 'source', id: 's', name: 'S', x: -40, y: 0, angle: 0, wavelength: 633, width: 4, divergence: 0, rays: 3, pattern: 'hex', gauss: true, w0: 1 },
+        { type: 'source', id: 's2', name: 'S2', x: -40, y: 80, angle: 0, wavelength: 633, width: 4, divergence: 0, rays: 1, gauss: true, w0: 1 },
+        { type: 'grating', id: 'g', name: 'G', x: 0, y: 80, angle: 1e-15, length: 20, lpmm: 300 }, { type: 'screen', id: 'c', name: 'Screen', x: 60, y: 0, angle: 180, length: 25, absorb: true }] });
+      load('gauss');
+      const g = await seen('G'); out.push(!/-0\.00°/.test(g), /Order 0[^°]*0\.00°/.test(g));
+      const src = await seen('S'), all = [...panel().querySelectorAll('.rt-pt-row')].find(r => !r.hidden && /^Rays in all/.test(r.textContent)); out.push(!!all && /7/.test(all.textContent));
+      await seen('Screen'); const w = row('Waist'), at = row('Waist at'); out.push(!!w && !/ahead|behind|here/.test(w), !!at && /ahead|behind|here/.test(at));
+      load('rays'); await seen('Screen'); const hit = row('Rays hitting');
+      const tab = [...panel().querySelectorAll('button')].find(b => b.textContent === 'Rays'); tab.click(); await wait(80);
+      const said = /, (\d+) rays?[.,]/.exec(panel().textContent); out.push(!!said && said[1] === hit);
+      if (!out.every(Boolean)) console.log('small words', JSON.stringify([out, w, at, hit, said && said[0], /Order 0.{0,30}/.exec(g)]));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'The accuracy turned down drops the fields under way for the old one',
     why: 'the page as a reader has it (workers on), in a frame of its own: two lasers’ 2D fields at Fine through a lens onto a screen whose Diffraction tab is open, turned to Draft while the field worker is on them. 300 ms later neither it nor its queue holds a job of the Fine bench (the screen’s was let finish first, many seconds: SP-165), and the screen’s own figures at Draft come in',
     want: 0, tol: 0, unit: ' old jobs',

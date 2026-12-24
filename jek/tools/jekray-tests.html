@@ -19488,6 +19488,25 @@ const TESTS = [
     },
   },
   {
+    name: 'On a window 761 to 960 px wide the bench and its panels are as tall as the window, and a part\u2019s panel is all in it',
+    why: 'the bench was as tall as the words of the panel beside it: 178 px on an empty bench, 1585 px with a part picked, its middle far under the window\u2019s foot; under 900 px the part\u2019s values were off the right edge (1 = the bench reaches the foot, the page does not scroll and the panel is whole)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const rig = document.getElementById('rig'), was = rig.style.cssText, D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      try {
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', name: 'S', x: 0, y: 0 }] });
+        for (const [w, hh] of [[960, 800], [820, 1180], [768, 1024], [800, 600]]) for (const pick of [null, 'S']) {
+          rig.style.width = w + 'px'; rig.style.height = hh + 'px'; J.select(pick); await wait(120);
+          const r = D.querySelector('.rt-stagecol').getBoundingClientRect();
+          const p = D.getElementById('panel').getBoundingClientRect(), scrolls = rigWin().getComputedStyle(D.documentElement).overflowY !== 'hidden';
+          if (Math.abs(r.bottom - hh) > 1 || scrolls || (pick && !(p.width > 300 && p.right <= w + 1))) bad.push([w, hh, pick, Math.round(r.height), scrolls, Math.round(p.right)].join(' '));
+        }
+      } finally { rig.style.cssText = was; J.select(null); await wait(80); }
+      if (bad.length) console.log('narrow window', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A screen\u2019s Readout gives its centroid\u2019s place on the bench beside its distance along the screen',
     why: 'light 1 mm above the axis on a screen as it is added (facing back along x) read a centroid of \u22121 mm, the screen\u2019s own axis running the other way: an inverted image could be taken for an upright one (1 when both are given)',
     want: 1, tol: 0, unit: '',

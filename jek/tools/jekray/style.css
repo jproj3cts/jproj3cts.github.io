@@ -1295,6 +1295,13 @@
   .rt-stagecol { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .rt-stagecol > .rt-stage { flex: 1 1 auto; min-height: 0; }
   .rt-app .rt-stagecol > .rt-stage { flex: 1 1 0; }
+  /* a narrow window with its panels still beside the bench: the page the window's height, each panel scrolling in it, as
+     on a wide one (shared/base.css sets the columns out down the page there, the bench as tall as the panel's words) */
+  @media (min-width: 761px) and (max-width: 960px) {
+    html.rt-noscroll, html.rt-noscroll body { overflow: hidden; height: 100%; }
+    .rt-app .rt-wrap { height: 100vh; height: 100dvh; min-height: 0; }
+    .rt-app .rt-grid { grid-template-rows: minmax(0, 1fr); }
+  }
   .rt-dock { position: relative; flex: 0 0 var(--dock-h, 300px); display: flex; flex-direction: column; min-height: 0;
     background: var(--jek-panel); border-top: 1px solid var(--jek-line-2); box-shadow: 0 -2px 8px rgba(0,0,0,0.08); }
   .rt-dock[hidden] { display: none; }

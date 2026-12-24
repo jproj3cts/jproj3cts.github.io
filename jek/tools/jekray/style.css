@@ -1398,6 +1398,7 @@
   .rt-dock .rt-tol-vars > label { display: flex; align-items: center; gap: 0.4rem; min-height: 1.7rem; margin: 0; border-bottom: 1px solid var(--jek-line); font-size: 0.875rem; font-weight: 400; color: var(--jek-ink-soft); }
   .rt-dock .rt-tol-vars > label .r { margin-left: auto; white-space: nowrap; }
   .rt-dock .rt-tol-vars .rt-tolpm { height: 1.5rem; padding: 0 0.3rem; text-align: right; background: transparent; border: 1px solid transparent; border-radius: 2px; font: 600 0.875rem var(--jek-mono); color: var(--jek-ink); }
+  .rt-dock .rt-tol-vars .r .u { display: inline-block; min-width: 1.6rem; margin-left: 0.25rem; }
   .rt-dock .rt-tol-vars .rt-tolpm:hover { border-color: var(--jek-line-2); }
   .rt-dock .rt-tol-vars .rt-tolpm:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; text-align: left; }
   .rt-dock .rt-tol-vars .rt-tolpm::placeholder { color: var(--jek-ink-soft); font-weight: 400; }

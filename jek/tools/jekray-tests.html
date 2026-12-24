@@ -3949,6 +3949,31 @@ const TESTS = [
     },
   },
   {
+    name: 'Optimise starts with every swept setting ticked, says each range with its unit and as Play has it now; Play says where a run left each',
+    why: 'two lenses swept along the bench: only the first was ticked; a range widened on Play stayed as it was under Vary; after a run Play’s Position said where the lens had been (SP-231); a spread left blank on Tolerance read “± 2 to 5”: now the range and its unit, ± only before a spread typed. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), tab = async t => { D.querySelector('[data-swtab="' + t + '"]').click(); await wait(40); };
+      const sw = (min, max) => ({ x: { min, max, freq: 0.25, phase: 0, wave: 'sine' } });
+      J.load(bench('optall', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ name: 'A', x: 12, sweeps: sw(10, 30) }), bk7Lens({ name: 'B', x: 40, sweeps: sw(35, 45) }), screen({ name: 'Screen', x: 90 })]));
+      D.getElementById('btnSweepsWin').click(); await tab('play');
+      const at = () => [...D.querySelectorAll('#swPlayList .rt-swat')].map(o => +o.textContent), was = at();
+      await tab('opt'); const vary = () => [...D.querySelectorAll('#optVars .r')].map(r => r.textContent), out = [];
+      out.push([...D.querySelectorAll('#optVars input')].every(i => i.checked), vary()[0] === '10 to 30 mm');
+      D.getElementById('optRun').click(); for (let i = 0; i < 400 && (i < 5 || D.getElementById('optRun').disabled); i++) await wait(50);
+      await tab('play'); const x = ['A', 'B'].map(n => J.byName(n).x), now = at();
+      out.push(Math.abs(x[0] - was[0]) > 0.5, now.every((v, i) => Math.abs(v - x[i]) < 0.6));
+      const to = D.querySelector('#swPlayList input[aria-label*=": to"]'); to.value = '32'; to.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(40);
+      await tab('opt'); out.push(vary()[0] === '10 to 32 mm');
+      await tab('tol'); const r = () => D.querySelector('#tolVars .r'), pm = r().querySelector('input');
+      out.push(!/±/.test(r().textContent) && / mm$/.test(r().textContent.replace('mm', ' mm')) && pm.placeholder === '10 to 32');
+      pm.value = '0.2'; pm.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(40); out.push(/±/.test(r().textContent));
+      D.getElementById('sweepsClose').click();
+      if (!out.every(Boolean)) console.log('optimise ticks', JSON.stringify({ out, was, now, x, vary: vary() }));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A sweep\u2019s row says where its setting stands, over its slider, and follows the slider and the play',
     why: 'the value was only in the part\u2019s own panel (1 when all hold)',
     want: 1, tol: 0, unit: '',

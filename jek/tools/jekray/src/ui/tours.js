@@ -538,8 +538,7 @@ export function wireTours() {
       for (const [el, path] of allSweeps()) {
         const cb = h('input', { type: 'checkbox', checked: !off.has(el.id + '|' + path), 'data-k': el.id + '|' + path });
         const sw = el.sweeps[path], name = sweptPart(el) + ': ' + settingName(el, path);
-        const pm = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-tolpm', 'aria-label': name + ': spread, ±', placeholder: (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)),
-          value: sw.tol > 0 ? String(sw.tol) : '', title: 'The spread: ± about the setting\u2019s value. Blank: its From\u2013To range' });
+        const pm = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-tolpm', 'aria-label': name + ': spread, ±', title: 'The spread: ± about the setting\u2019s value. Blank: its From\u2013To range' });
         pm.addEventListener('change', () => {
           const v = Number(pm.value.trim());
           if (pm.value.trim() && !(v > 0 && isFinite(v))) { pm.value = sw.tol > 0 ? String(sw.tol) : ''; boxNote(pm, 'Must be over 0'); return; }
@@ -547,9 +546,11 @@ export function wireTours() {
           if (pm.value.trim()) sw.tol = v; else delete sw.tol;
           changed(false);
         });
-        // (its range changed on Play, or put back by Undo: the same here)
-        pm._show = () => { if (document.activeElement === pm) return; pm.value = sw.tol > 0 ? String(sw.tol) : ''; pm.placeholder = (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)); };
-        varsBox.append(h('label', null, cb, name, h('span', { class: 'r' }, '\u00b1 ', pm)));
+        // (its range changed on Play, or put back by Undo: the same here; ± only before a spread that is about the value)
+        const word = h('span');
+        pm._show = () => { word.textContent = sw.tol > 0 ? 'spread \u00b1' : 'spread'; if (document.activeElement === pm) return; pm.value = sw.tol > 0 ? String(sw.tol) : ''; pm.placeholder = (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)); };
+        pm._show();
+        varsBox.append(h('label', null, cb, name, h('span', { class: 'r' }, word, ' ', pm, h('span', { class: 'u' }, swUnit(el, path)))));
       }
       fillTargets(targetSel);
       fillMetrics(targetSel, metricSel, famBox);
@@ -706,7 +707,7 @@ export function wireTours() {
     document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow()); relabel(); });
     SW_GATE.opt = () => designPro('optimise the bench');
     document.getElementById('btnOptimise').addEventListener('click', () => openSweeps('opt'));
-    SW_SYNC.opt = () => { for (const b of termsBox.querySelectorAll('select')) if (b._again) b._again(); };
+    SW_SYNC.opt = () => { for (const b of termsBox.querySelectorAll('select')) if (b._again) b._again(); for (const r of varsBox.querySelectorAll('.r')) r._show(); };
     // (filled again for a list changed, by Undo say, or the dock opened again: what was set up on this bench stays, and what
     // the last search found with it while the same settings are swept)
     let filledFor = null, ticks = new Map();
@@ -715,14 +716,16 @@ export function wireTours() {
       if (!same) ticks = new Map();
       for (const cb of same ? varsBox.querySelectorAll('input') : []) ticks.set(cb.dataset.k, cb.checked);
       filledFor = studiesOf();
-      const known = allSweeps().some(([el, path]) => ticks.has(el.id + '|' + path));
       varsBox.replaceChildren();
-      allSweeps().forEach(([el, path], i) => {
+      for (const [el, path] of allSweeps()) {
         const cb = h('input', { type: 'checkbox', 'data-k': el.id + '|' + path });
-        cb.checked = known ? !!ticks.get(el.id + '|' + path) : i === 0;
-        const sw = el.sweeps[path];
-        varsBox.append(h('label', null, cb, sweptPart(el) + ': ' + settingName(el, path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
-      });
+        cb.checked = ticks.get(el.id + '|' + path) !== false;                    // (a new one ticked, as on Tolerance)
+        const sw = el.sweeps[path], unit = swUnit(el, path), range = h('span', { class: 'r' });
+        // (its range as Play has it now)
+        range._show = () => { range.textContent = (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)) + (unit && unit !== '\u00b0' ? ' ' : '') + unit; };
+        range._show();
+        varsBox.append(h('label', null, cb, sweptPart(el) + ': ' + settingName(el, path), range));
+      }
       termsBox.replaceChildren();
       for (const q of was.length ? was : [null]) termsBox.append(termRow(q));
       relabel();

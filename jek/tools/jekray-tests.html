@@ -22914,7 +22914,7 @@ const TESTS = [
   },
   {
     name: 'A stopped render says when the bench has changed since, so that Play may not take it up where it was',
-    why: '“Play takes it up again” stood after the lens was moved, and Play then began again (SP-308). Put back where it was, it is taken up again. 1 when all hold',
+    why: '“Play takes it up again” stood after the lens was moved, and Play then began again (SP-308). Put back where it was, it is taken up again, whatever the sweep’s rate and the locks. 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
@@ -22924,8 +22924,9 @@ const TESTS = [
       btn().click(); for (let i = 0; i < 400 && !(J.layers().rendering && / [2-9] of 24/.test(said())); i++) await wait(10);
       btn().click(); await wait(100); const seen = [said()];
       for (const y of [1, 0]) { J.select('Lens'); benchKey(y ? 'ArrowUp' : 'ArrowDown'); await wait(200); seen.push(said()); }
+      J.byName('Lens').sweeps.x.freq = 0.4; J.byName('Screen').locked = true; for (const k of ['ArrowUp', 'ArrowDown']) benchKey(k); await wait(200); seen.push(said());
       D.getElementById('sweepsClose').click();
-      out.push(/Play takes it up again/.test(seen[0]), /stopped at step \d+ of 24\. The bench has changed since, so Play may start it again from the first step/.test(seen[1]) && !/takes it up/.test(seen[1]), seen[2] === seen[0]);
+      out.push(/Play takes it up again/.test(seen[0]), /stopped at step \d+ of 24\. The bench has changed since, so Play may start it again from the first step/.test(seen[1]) && !/takes it up/.test(seen[1]), seen[2] === seen[0], seen[3] === seen[0]);
       if (!out.every(Boolean)) console.log('stopped, edited', JSON.stringify([out, seen]));
       return out.every(Boolean) ? 1 : 0;
     },

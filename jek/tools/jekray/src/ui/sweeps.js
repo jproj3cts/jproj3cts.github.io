@@ -609,11 +609,15 @@ export const jobHas = (job, el, path) => !!job && job.list.some(([e, p]) => e.id
    starts it again) until they are played again or their steps changed */
 const renderStopped = new Map();                         // sweep's key -> [step, of, its part, the sweeps, the bench then]
 function jobStopped(job) { if (!job) return; const at = benchApart(job.list); for (const [e, p] of job.list) renderStopped.set(sweepKey(e, p), [(job.kept && job.kept()) || job.i + 1, job.n, e, job.list, at]); }
-/* the bench as its light has it (a trace's key, without the count of the particles' answers), but for what these sweeps move */
+/* the bench as its light has it (a trace's key, without the count of the particles' answers), but for what these sweeps move; their ranges beside it,
+   not their rates, and no lock: neither is in the light */
 function benchApart(list) {
   const here = list.filter(([e, p]) => getEl(e.id) === e && e.sweeps && e.sweeps[p]), was = here.map(([e, p]) => getPath(e, p));
+  const shapes = sweepShapes(here), off = [];
   here.forEach(([e, p]) => setParam(e, p, e.sweeps[p].min));
-  try { return traceKeyNow().replace(/^([^|]*\|[^|]*\|)[^|]*/, '$1'); } finally { here.forEach(([e, p], k) => setParam(e, p, was[k])); }
+  for (const e of project.elements) for (const k of ['sweeps', 'locked']) if (e[k] !== undefined) { off.push([e, k, e[k]]); e[k] = undefined; }
+  try { return traceKeyNow().replace(/^([^|]*\|[^|]*\|)[^|]*/, '$1') + shapes; }
+  finally { for (const [e, k, v] of off) e[k] = v; here.forEach(([e, p], k) => setParam(e, p, was[k])); }
 }
 /* whether the bench has been changed since a render was stopped (s: sweepStoppedAt's): its steps are taken up again only where
    their light is as it was. Asked at every look at the Sweeps panel, so worked out again only once the bench's key is another */

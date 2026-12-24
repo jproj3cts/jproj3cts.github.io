@@ -376,3 +376,9 @@ CB-115: the sketch's Picture panel stays when the sketch is cancelled and can co
 note in a drawing's panel misses, the row having moved. Both found by fixers, open.
 For the owner: Return in the Save / Start new / Cancel dialog goes on, as the browser's box did; the "Total mass" heading is on the
 screen, the CSV's still "Mass".
+
+CB-70 and CB-73 are done in full with the new optional fields, but for cut corners the program cannot tell apart for certain (on a bevel round
+a hole, sweeps, lofts and drafts, a 118° countersink), which are refused as before.
+**CB-117** (found by a fixer, open): a drawing's Ø or R on a Hole feature is held to the hole by its place in the list, so moving one hole past
+another, or deleting one, moves it to a different hole, unsaid. New ones could be held by the hole's sketch point, as centres are now;
+saved ones cannot be told apart. CB-118: a countersink's sloping line cannot be chosen for an angle.

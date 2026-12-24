@@ -62,3 +62,15 @@ for (const f of demos) for (const held of /"type":\s*"particle"/.test(fs.readFil
   });
 }
 test('most benches’ steps are taken from the workers', () => assert.ok(TAKEN.length >= 0.7 * demos.length, TAKEN.length + ' of ' + demos.length));
+test('a step traced on the page and not read takes the figures the worker sends for it', async () => {
+  await openBench(JSON.parse(fs.readFileSync(new URL('fabry-perot.jekray', DIR), 'utf8')));
+  const M = ST.project.elements.find(e => e.type === 'mirror'), scr = ST.project.elements.find(e => e.type === 'screen'), x = M.x + 0.3, proj = JSON.stringify(EL.serialize()), was = hooks.playing;
+  const m = await ask({ id: 2, kind: 'steptrace', proj, args: { sets: [[M.id, 'x', x]], figs: [scr.id], held: false } });
+  try {
+    await openBench(JSON.parse(proj)); hooks.playing = () => true; TR.dropTraceStore();
+    setParam(EL.getEl(M.id), 'x', x); TR.traceScene();
+    assert.equal(TR.traceReadAtHand(), false);
+    assert.ok(TR.keepTraceFrom(m.out.rest, m.out.T, m.out.ms, m.out.V, undefined, false));
+    assert.equal(TR.traceReadAtHand(), true);
+  } finally { hooks.playing = was; TR.dropTraceStore(); }
+});

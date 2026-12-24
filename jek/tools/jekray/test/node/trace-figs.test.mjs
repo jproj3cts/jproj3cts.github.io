@@ -84,3 +84,19 @@ for (const f of process.env.ONE ? [process.env.ONE] : demos) for (const light of
   } finally { hooks.playing = was; TR.dropTraceStore(); }
 });
 test('most benches with screens have their figures kept, and sent', () => { assert.ok(KEPT >= 0.75 * ALL && SENT >= 0.75 * ALL, KEPT + ', ' + SENT + ' of ' + ALL); });
+/* A trace held while the bench is looked at elsewhere (holdTrace: a sweep's first step, before it plays) comes back with
+   its screens' figures: they are not worked out again for a bench that is as it was; nor put back for one that is not */
+test('a trace held comes back with its figures', async () => {
+  const S = await import('../../src/engines/screen-stats.js'), T = await import('../../src/engines/trace.js'), P = await import('../../src/state/project.js');
+  await openBench(JSON.parse(fs.readFileSync(new URL('../../../demos/fabry-perot.jekray', import.meta.url), 'utf8')));
+  T.traceScene();
+  const scr = P.project.elements.find(e => e.type === 'screen'), M = P.project.elements.find(e => e.type === 'mirror'), was = S.screenStats(scr), x = M.x;
+  let back = T.holdTrace();
+  M.x = x + 0.3; T.traceScene(); assert.ok(S.screenStats(scr) !== was);
+  M.x = x; back();
+  assert.ok(S.screenStats(scr) === was, 'the same figures, not worked out again');
+  back = T.holdTrace();
+  M.x = x + 0.3; back();
+  assert.ok(S.screenStats(scr) !== was, 'the bench moved: read afresh');
+  M.x = x;
+});

@@ -822,12 +822,15 @@ export function traceScene() {
 }
 /* The last trace held, with what the next one starts from (a laser's gain, a crystal's conversion, the beams that burn
    a vapour cell's holes): called, it is all put back, so a study may leave the bench as the page has it between its
-   steps and take up again from its own last one (ui/optimise.js scanGen) */
+   steps and take up again from its own last one (ui/optimise.js scanGen). What was read of it for the bench it is of, a
+   screen's figures, comes back with it where the bench is that one again (traceIsBench) */
 export function holdTrace() {
   const T = lastTrace, K = lastTraceKey, ms = lastTraceMs, V = VSRC, G = gainSat, N = nlcConv, C = cellPumps, P = cellPlanMemo;
+  const read = traceIsBench() ? [statsCache, diffCache, binCache].map(M => [M, [...M]]) : [];
   return () => {
     lastTrace = T; lastTraceKey = K; lastTraceMs = ms; setVSRC(V); setGainSat(G); setNlcConv(N); cellPumps = C; setCellPlanMemo(P);
     statsCache.clear(); diffCache.clear(); binCache.clear();
+    if (read.length && traceIsBench()) for (const [M, kept] of read) for (const [k, v] of kept) M.set(k, v);
   };
 }
 /* While a sweep plays, the traces of its steps are kept, so the second cycle and after (and a sweep played over steps
@@ -885,7 +888,9 @@ export function keepTraceFrom(rest, T, ms, list, step, held) {
   if (!traceStoreCan() || !(hooks.playing() || stepStore.run) || !T || typeof rest !== 'string') return false;
   // (held: traced with its particles' light held, as the page has it while their scattering is solved: heldMark)
   const key = loadGen + '|' + MODS.rev + '|' + (held ? 'H|' : '') + rest;
-  if (traceStore.has(key)) return true;
+  // (one kept already, not read yet: read there, the very trace, it takes the figures)
+  const got = traceStore.get(key);
+  if (got) { if (!got.T.figs && T.figs) { got.T.figs = T.figs; got.T.figMs = T.figMs; } return true; }
   keepTrace(key, T, ms, sourcesFrom(list), step);
   return traceStore.has(key);
 }
@@ -915,6 +920,8 @@ export function offerTrace(rest, T, ms, list) {
    (or, still to come, the page has none either: the page then asks for it as after its own trace). */
 /* a trace to hand for the bench as it is (one offered, or kept by a sweep), which traceScene takes without tracing */
 export const traceAtHand = () => { const k = traceKeyBase(); return !!(traceOffer && traceOffer.key === k) || !!traceStore.get(k); };
+/* the same, a step's kept trace with its screens' figures too */
+export const traceReadAtHand = () => { const got = traceStore.get(traceKeyBase()); return !!(got && got.T.figs); };
 export const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 export const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatCache.get(e.id); return c && c.key && c.S && !c.S.error ? [e.id, c.key, c.S] : null; }).filter(Boolean);
 export function adoptTraceFrom(rest, T, ms, list) {

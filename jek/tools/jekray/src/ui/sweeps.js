@@ -2,7 +2,7 @@ import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, project, selectedId } from '../state/project.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
-import { keepTraceFrom, lastTrace, lastTraceMs, setLastTraceKey, traceAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
+import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
 import { lightMs } from '../engines/screen-stats.js';
 import {
   STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepKeep, stepKeyOf, stepMaps, stepDelete,
@@ -190,9 +190,9 @@ function tracesAhead(list, n, valueAt, live) {
   const pool = lightMs() > TRACE_SHARE_MS && traceStoreCan() && !closeupOnShow() && swPool();
   if (!pool) return Promise.resolve(false);
   const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld() }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
-  // (those kept from an earlier play are in already)
-  const saved = list.map(([el, path]) => getPath(el, path));
-  for (let i = 0; i < n; i++) { list.forEach(([el, path]) => setParam(el, path, valueAt(el, path, i))); if (traceAtHand()) run.in.add(i); }
+  // (those kept from an earlier play, read at the screens, are in already)
+  const saved = list.map(([el, path]) => getPath(el, path)), figs = figIds();
+  for (let i = 0; i < n; i++) { list.forEach(([el, path]) => setParam(el, path, valueAt(el, path, i))); if (figs.length ? traceReadAtHand() : traceAtHand()) run.in.add(i); }
   list.forEach(([el, path], k) => setParam(el, path, saved[k]));
   for (let q = order.length - 1; q >= 0; q--) if (run.in.has(order[q])) order.splice(q, 1);
   let next = 0;
@@ -463,16 +463,17 @@ function sweepEditCheck() {
    the next frame brings it up to date as it does any change (in the background while a sweep plays: page/workers.js
    traceLater), not the page held for it */
 const SWEEP_CHECK_MS = 250, SWEEP_SLOW_MS = 200;
-function traceBack() { if (TEST_MODE || !(lastTraceMs > SWEEP_SLOW_MS)) traceScene(); else requestRender(); }
+// (back: the trace held from before the look, taken up again as it was, its figures with it, where it is this bench's)
+function traceBack(back) { if (back) back(); if (lastTraceKey !== null && lastTraceKey === traceKeyNow()) return; if (TEST_MODE || !(lastTraceMs > SWEEP_SLOW_MS)) traceScene(); else requestRender(); }
 function sweepRef(list, n, period) {
   const srcs = popSources();
   if (!srcs.length) return { key: '', n, period, tab: project.tab };
-  const saved = list.map(([el, path]) => getPath(el, path));
+  const saved = list.map(([el, path]) => getPath(el, path)), back = holdTrace();
   list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], 0, n, period)));
   traceScene();
   const light = popKeyOf(lastTrace.beams, srcs), key = light + '|' + sweepVol.boxKey();
   list.forEach(([el, path], k) => setParam(el, path, saved[k]));
-  traceBack();
+  traceBack(back);
   return { key, light, n, period, shape: sweepShapes(list), tab: project.tab };
 }
 /* what a sweep's steps are, other than its rate (which the steps hold at): From, To, its phase and shape; the frames
@@ -814,7 +815,7 @@ function renderSweepFrames(list, onDone) {
     // as all of them took, 48 s for 30 steps of a bench at 1.6 s a trace, at every Play and every change of Steps. So it is
     // given a quarter of a second: not through them by then, it is not known, and the render sees to it on the workers,
     // where a step whose field is kept already costs its trace alone.)
-    let all = true;
+    let all = true; const back = holdTrace();
     const tEnd = performance.now() + SWEEP_CHECK_MS;
     for (let i = 0; i < n && all; i++) {
       if (!TEST_MODE && performance.now() > tEnd) { all = false; break; }
@@ -831,7 +832,7 @@ function renderSweepFrames(list, onDone) {
       for (const scr of fieldReadouts()) { const J = all && popScreenPrep(scr); if (J && (!fieldFrames.screens.has(J.key) || (traps.includes(scr.id) && fieldFrames.screens.get(J.key).trapLeft))) all = false; else if (J) stepClaim('screens', J.key); }
     }
     list.forEach(([el, path], k) => setParam(el, path, saved[k]));
-    traceBack();
+    traceBack(back);
     if (all) { fieldRendered = { keys: new Set(list.map(([el, path]) => sweepKey(el, path))), period, n, ref: sweepRef(list, n, period) }; changed(false); onDone(); return; }
   }
   // the cycle as it is now: a rate changed meanwhile moves the steps with it, each the same point of its cycle

@@ -519,8 +519,8 @@ function elecOpticPanel(el) {
     rows.append(param('Power modulation (%/V)', el, 'modk'), param('Frequency tuning (GHz/V)', el, 'fmk'), ...actRows(el, ['modBw', 'fmBw', 'fmF0', 'fmQ']));
     what = 'Its mod input sets the power: P = P₀ (1 + m v), never below zero. Its fm input tunes its frequency: Δν = k v (its wavelength shortens as the frequency rises), so a cell’s line, a cavity or an etalon turns it into a change in power.';
   } else if (steerable) {
-    // a mirror steered by a signal: offered on a bench with electronics (or a mirror that is one already)
-    if (!el.steer && !project.elements.some(e => e.type === 'elec')) return;
+    // a mirror steered by a signal: offered on a bench with electronics (or a mirror that is one already, or stands on a piezo)
+    if (!el.steer && !el.piezo && !project.elements.some(e => e.type === 'elec')) return;
     const tick = h('input', { type: 'checkbox' });
     tick.checked = !!el.steer;
     tick.addEventListener('change', () => {

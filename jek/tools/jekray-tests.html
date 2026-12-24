@@ -21018,6 +21018,20 @@ const TESTS = [
     }),
   },
   {
+    name: 'A mirror on a piezo keeps its piezo’s settings with its steering unticked, on a bench without electronics',
+    why: 'a mirror steered and on a piezo at 20 nm/V: “Steered by signals” unticked on its panel hid the piezo’s tick and settings, still in use (SP-227). They stay, and the mirror still has its piezo input; the piezo unticked too, the section goes: 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180, length: 25, steer: true, steerK: 1, piezo: true, piezoK: 20 }] }); J.select('M'); await wait(50);
+      const tick = t => [...D.querySelectorAll('.rt-panel .rt-check')].find(l => l.textContent.startsWith(t)), piezo = () => [...D.querySelectorAll('.rt-panel input')].some(i => i.labels && i.labels[0] && i.labels[0].textContent === 'Piezo (nm/V)');
+      const a = piezo(); tick('Steered').querySelector('input').click(); await wait(50);
+      const b = piezo() && !!tick('On a piezo') && !J.byName('M').steer && J.byName('M').piezo;
+      if (b) tick('On a piezo').querySelector('input').click(); await wait(50);
+      return a && b && !tick('On a piezo') && !J.byName('M').piezo ? 1 : 0;
+    },
+  },
+  {
     name: 'A sweep’s Position slider stands at the setting’s place in the range just typed',
     why: 'a 633 nm source, its wavelength swept 600 to 700 nm, From then set to 500 and To to 650 in the Sweeps panel: the slider at (633 - 500) / 150 of its length, 887 of 1000 (it stood where 633 was in the range before)',
     want: 887, tol: 1, unit: '',

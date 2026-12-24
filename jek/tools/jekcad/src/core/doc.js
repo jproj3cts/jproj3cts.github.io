@@ -197,6 +197,13 @@ export function featureUses(f) {
   for (const t of (f.targets || []).concat(f.tools || [])) out.add('part:' + t);
   return out;
 }
+/* what a variable is used by: the variables, and the features (a sketch by its dimensions), whose expressions name it */
+export function varUses(doc, name) {
+  const re = new RegExp('#' + name + '(?![A-Za-z0-9_])'), has = x => typeof x === 'string' && re.test(x), out = [];
+  for (const v of doc.variables) if (v.name !== name && has(v.expr)) out.push('#' + v.name);
+  for (const f of doc.features) if (f.type === 'sketch' ? f.dims.some(d => has(d.x)) : Object.entries(f).some(([k, x]) => k !== 'name' && k !== 'data' && has(x))) out.push(f.name);
+  return out;
+}
 /* the parts a feature makes: their ids start with its own */
 export const partOwner = (doc, partId) => doc.features.find(f => partId === f.id || partId.startsWith(f.id + '.'));
 /* can feature i move to place j? Not above anything it uses, nor below anything that uses it */

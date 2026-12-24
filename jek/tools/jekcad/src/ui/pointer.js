@@ -3,7 +3,7 @@ import { V, fit, normalTo, orbit, pan, pickAt, pickBox, viewFrom, zoomAt } from 
 import { drwDown, drwKey, drwMove, drwUp, drwWheel } from './drawing.js';
 import { AS, asmDragEnd, asmDragMove, asmDragStart, deleteInstance, deleteMate, matePick, triadAt } from './assembly.js';
 import { modelDimAt, modelDimEdit, modelDimHover, overlayPick, setBoxSel, sketchDbl, sketchDown, sketchKey, sketchMove, sketchRight, sketchUp } from './sketcher.js';
-import { closeDialog, editFeature, fieldPick, fieldWants, okDialog, openFeature } from './dialog.js';
+import { axisAt, closeDialog, editFeature, fieldPick, fieldWants, okDialog, openFeature } from './dialog.js';
 import { kernelAsk } from '../page/kernel.js';
 import { deletePart } from './panel.js';
 
@@ -22,8 +22,8 @@ export function pickHere(sx, sy) {
   // (an extrude takes a sketch's region or, where there is none under the pointer, a face of the model)
   if (want === 'regions' && app.editing && app.editing.f.type === 'extrude') return overlayPick(sx, sy, 'regions') || pickAt(sx, sy, 'face');
   if (want === 'regions' || want === 'sections') return overlayPick(sx, sy, 'regions');
-  if (want === 'sketchLine') return overlayPick(sx, sy, 'sketchLine');
-  if (want === 'sketch') return overlayPick(sx, sy, 'sketch') || overlayPick(sx, sy, 'regions');
+  if (want === 'sketchLine') return overlayPick(sx, sy, 'sketchLine') || axisAt(sx, sy);
+  if (want === 'sketch') return overlayPick(sx, sy, 'sketch') || overlayPick(sx, sy, 'regions') || (app.editing.f.type === 'hole' ? pickAt(sx, sy, 'face') : null);
   if (want === 'features') return null;
   if (want === 'plane') return pickAt(sx, sy, 'face') || overlayPick(sx, sy, 'plane');
   if (want === 'edges') return pickAt(sx, sy, 'edge') || pickAt(sx, sy, 'face');

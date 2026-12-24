@@ -1362,6 +1362,13 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
     <div class="rt-actions"><button type="button" class="rt-btn primary" id="asmInsertClose">Close</button></div>
   </dialog>
 
+  <dialog class="rt-dialog" id="noteDialog" aria-labelledby="noteTitle">
+    <h2 id="noteTitle">Note on the sheet</h2>
+    <textarea id="noteText" rows="4" maxlength="400" aria-labelledby="noteTitle"></textarea>
+    <p class="rt-subsmall">Return starts a new line, up to 12 lines. Ctrl+Return puts it on the sheet.</p>
+    <div class="rt-actions"><button type="button" class="rt-btn" id="noteCancel">Cancel</button><button type="button" class="rt-btn primary" id="noteOk">Put it on the sheet</button></div>
+  </dialog>
+
   <dialog class="rt-dialog rt-wide" id="varsDialog" aria-labelledby="varsTitle">
     <h2 id="varsTitle">Variables</h2>
     <p>Each variable is a name and an expression, which may use the ones above it. Use one in any field, or in a sketch’s dimension, as <code>#name</code>: change it here, and every feature that uses it follows.</p>
@@ -11282,10 +11289,11 @@ function wireAssembly() {
    Tools: Dimension (two corners and a place; a circle for its diameter, an arc for its radius, a tapped hole for
    its thread), Angle (two straight lines and a place), Section (a line across a view), Detail (a circle on a view),
    Note (text, with a leader to a corner or a round edge if the first click is on one), Balloon (a part's item in
-   the bill of materials, on a leader to it). A drawing has sheets (core/drawing.js: the one open is read and
+   the bill of materials, on a leader to it). A click holds only to what is drawn (drwShown), and says so when what is
+   under it cannot be held to. A drawing has sheets (core/drawing.js: the one open is read and
    written through the drawing); a dimension can carry a tolerance. The PDF has a page for each sheet.
    ========================================================================== */
-const DR = { tool: 'select', data: null, key: '', located: {}, snaps: [], threads: [], pick: null, pick2: null, lines: [], hover: null, sel: null, cam: null, drag: null, mouse: null, drawn: null, detailC: null, bom: [], balloonNo: {}, noteTip: null };
+const DR = { tool: 'select', data: null, key: '', located: {}, snaps: [], shown: new Map(), threads: [], pick: null, pick2: null, lines: [], hover: null, sel: null, cam: null, camOf: '', later: false, down: false, drag: null, mouse: null, drawn: null, detailC: null, bom: [], balloonNo: {}, noteTip: null };
 const drwTab = id => app.file.tabs.find(t => t.id === id);
 /* what the drawing is of, as the kernel is asked: each part with its place */
 async function drwItems(D) {
@@ -11334,7 +11342,7 @@ async function drwRegen() {
     }
     DR.items = items;
     // the corners and round edges of every part, and its threads, where the drawing has them
-    DR.snaps = []; DR.threads = [];
+    DR.snaps = []; DR.threads = []; DR.shown.clear();
     for (const it of items) {
       const M = studioMesh(it.doc.id, it.part);
       if (!M) continue;
@@ -11345,7 +11353,8 @@ async function drwRegen() {
         if (!c || !c.round) continue;
         const k0 = M.edgeGroups[2 * j] * 6, k1 = (M.edgeGroups[2 * j] + M.edgeGroups[2 * j + 1] - 1) * 6 + 3, r = Math.hypot(M.seg[k0] - c.o[0], M.seg[k0 + 1] - c.o[1], M.seg[k0 + 2] - c.o[2]);
         const full = Math.hypot(M.seg[k0] - M.seg[k1], M.seg[k0 + 1] - M.seg[k1 + 1], M.seg[k0 + 2] - M.seg[k1 + 2]) < 1e-6;
-        DR.snaps.push({ kind: 'edge', item: it, index: j, w: placed(it, c.o), n: turned3(it, c.z), r, full });
+        const pts = []; for (let k = k0; k <= k1; k += 6) pts.push(placed(it, [M.seg[k], M.seg[k + 1], M.seg[k + 2]])); pts.push(placed(it, [M.seg[k1], M.seg[k1 + 1], M.seg[k1 + 2]]));
+        DR.snaps.push({ kind: 'edge', item: it, index: j, w: placed(it, c.o), n: turned3(it, c.z), r, full, pts });
       }
       for (const t of M.threads || []) DR.threads.push(Object.assign({}, t, { from: placed(it, t.from), dir: turned3(it, t.dir) }));
     }
@@ -11383,10 +11392,12 @@ async function sheetMarks(D, items) {
   return { located, bom, balloonNo };
 }
 /* ---------- the sheet on the screen ---------- */
+/* the sheet the page is on, and its size: what the zoom belongs to */
+const drwPaper = () => { const D = app.drw; return D ? D.id + '|' + D.sheets[D.at].id + '|' + D.sheet : ''; };
 function fitSheet() {
   const D = app.drw; if (!D) return;
   const [W, H] = SHEETS[D.sheet], z = Math.min((V.w - 40) / W, (V.h - 70) / H);
-  DR.cam = { z: Math.max(0.2, z), x: (V.w - W * z) / 2, y: (V.h - 30 - H * z) / 2 + 4 };
+  DR.cam = { z: Math.max(0.2, z), x: (V.w - W * z) / 2, y: (V.h - 30 - H * z) / 2 + 4 }; DR.camOf = drwPaper();
 }
 const drwScr = p => [DR.cam.x + p[0] * DR.cam.z, DR.cam.y + p[1] * DR.cam.z];
 const drwMm = (sx, sy) => [(sx - DR.cam.x) / DR.cam.z, (sy - DR.cam.y) / DR.cam.z];
@@ -11413,7 +11424,7 @@ function drawDrw(c) {
   DR.drawn = drawSheet(pen, D, DR.data, drwOpts(D));
   c.setLineDash([]);
   const L = DR.drawn.layout;
-  const mark = (s, col) => { const v = L.views.find(x => x.id === s.view); if (!v) return; const p = drwScr(L.toSheet(v, framePoint(v.F, s.w))); c.beginPath(); if (s.kind === 'edge') c.arc(p[0], p[1], Math.max(3, s.r * v.s * z), 0, 2 * Math.PI); else c.rect(p[0] - 4, p[1] - 4, 8, 8); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); };
+  const mark = (s, col) => { const v = L.views.find(x => x.id === s.view); if (!v) return; const p = drwScr(L.toSheet(v, framePoint(v.F, s.w))); c.beginPath(); if (s.kind === 'edge') for (const g of s.steps) { const a = drwScr(L.toSheet(v, [g[0], g[1]])), b = drwScr(L.toSheet(v, [g[2], g[3]])); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } else c.rect(p[0] - 4, p[1] - 4, 8, 8); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); };
   const seg = (l, col) => { c.beginPath(); c.moveTo(X(l[0]), Y(l[1])); c.lineTo(X(l[2]), Y(l[3])); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); };
   if (DR.tool === 'balloon' || DR.tool === 'note') { if (DR.hover) mark(DR.hover, blue); if (DR.noteTip) mark(DR.noteTip, hot); }
   if (DR.tool === 'dim') { if (DR.hover) mark(DR.hover, blue); if (DR.pick) mark(DR.pick, hot); if (DR.pick2) mark(DR.pick2, hot); }
@@ -11431,27 +11442,67 @@ function drawDrw(c) {
     c.setLineDash([]);
   }
   c.restore();
+  drwHintShown();
 }
-/* the corner or round edge of a view nearest a screen point (in a section, only what is left after the cut; in a
-   detail, only what is inside its circle) */
-function drwSnap(sx, sy) {
-  const L = DR.drawn && DR.drawn.layout; if (!L) return null;
-  let best = null, bd = 10;
-  for (const v of L.views) {
-    if (!v.box || v.dir === 'iso') continue;
-    const n = v.F.n, Dv = app.drw.views.find(x => x.id === v.id);
-    for (const s of DR.snaps) {
-      if (v.F.cut && (s.w[0] - v.F.cut.o[0]) * v.F.cut.n[0] + (s.w[1] - v.F.cut.o[1]) * v.F.cut.n[1] + (s.w[2] - v.F.cut.o[2]) * v.F.cut.n[2] > 1e-6) continue;
-      const q2 = framePoint(v.F, s.w);
-      if (Dv && Dv.dir === 'detail' && Math.hypot(q2[0] - Dv.c[0], q2[1] - Dv.c[1]) > Dv.r) continue;
-      const p = drwScr(L.toSheet(v, q2));
-      if (s.kind === 'vertex') { const d = Math.hypot(p[0] - sx, p[1] - sy); if (d < bd) { bd = d; best = Object.assign({ view: v.id }, s); } }
-      // a round edge seen end on: by its rim
-      else if (Math.abs(Math.abs(s.n[0] * n[0] + s.n[1] * n[1] + s.n[2] * n[2]) - 1) < 1e-6) { const d = Math.abs(Math.hypot(p[0] - sx, p[1] - sy) - s.r * v.s * DR.cam.z); if (d < Math.min(bd, 7)) { bd = d; best = Object.assign({ view: v.id }, s); } }
-    }
+/* what the tool chosen asks for next, in the hint line */
+function drwHint() {
+  const two = DR.pick && DR.pick2;
+  return { dim: two ? 'Dimension: click where it goes. Above or below measures across, beside measures up; hold Shift to measure along' : DR.pick ? 'Dimension: click the second corner, in the same view · Esc: start again' : 'Dimension: click two corners of a view, then where it goes; or a circle for its diameter, an arc for its radius',
+    ang: DR.lines.length === 2 ? 'Angle: click where it goes' : DR.lines.length ? 'Angle: click the second straight line, in the same view · Esc: start again' : 'Angle: click two straight lines of a view, then where it goes',
+    note: DR.noteTip ? 'Note: click where its text goes' : 'Note: click where the text goes; for a leader, click a corner or a round edge first',
+    balloon: 'Balloon: click a corner or a round edge of a part, in any view',
+    section: 'Section: click in a view where it cuts, up the view · Hold Shift to cut across the view',
+    detail: DR.detailC ? 'Detail: click how far round it goes' : 'Detail: click the middle of what to enlarge' }[DR.tool] || 'Drag a view, a dimension or a note to move it · Right-drag or middle-drag: pan · Wheel: zoom · F: fit the sheet';
+}
+function drwHintShown() { const el = document.getElementById('hint'), t = drwHint(); if (el && app.drw && el.textContent !== t) el.textContent = t; }
+/* what of the model a view shows, for a click to hold to: the corners that are drawn as points (not a round edge's seam,
+   nor a place where a line only carries on), each round edge's steps that are drawn, and the points drawn that no
+   corner of the model is at (where a cut or an outline ends). In a section, only what is left after the cut; in a
+   detail, only what is inside its circle. Kept until the model or the view changes. */
+function drwShown(v) {
+  const D = app.drw, Dv = D.views.find(x => x.id === v.id), key = JSON.stringify([v.id, D.hidden, v.F, Dv && Dv.c, Dv && Dv.r]);
+  if (DR.shown.has(key)) return DR.shown.get(key);
+  const dv = DR.drawn.layout.data.views[v.id], out = { points: [], edges: [], centres: [], loose: [] };
+  if (!dv) return out;
+  const runs = D.hidden ? dv.vis.concat(dv.hid) : dv.vis, drawn = drawnPoints(runs), held = new Set(), n = v.F.n, cut = v.F.cut;
+  const cell = q => Math.round(q[0] / 0.01) + ',' + Math.round(q[1] / 0.01), at = new Map();
+  drawn.forEach((p, i) => { for (const a of [-0.003, 0.003]) for (const b of [-0.003, 0.003]) { const k = cell([p[0] + a, p[1] + b]); if (!at.has(k)) at.set(k, new Set()); at.get(k).add(i); } });
+  for (const s of DR.snaps) {
+    if (cut && (s.w[0] - cut.o[0]) * cut.n[0] + (s.w[1] - cut.o[1]) * cut.n[1] + (s.w[2] - cut.o[2]) * cut.n[2] > 1e-6) continue;
+    const q = framePoint(v.F, s.w);
+    if (Dv && Dv.dir === 'detail' && Math.hypot(q[0] - Dv.c[0], q[1] - Dv.c[1]) > Dv.r) continue;
+    if (s.kind === 'vertex') { const i = [...at.get(cell(q)) || []].find(k => Math.hypot(drawn[k][0] - q[0], drawn[k][1] - q[1]) < 2e-3); if (i !== undefined) { held.add(i); out.points.push({ s, q }); } continue; }
+    const steps = drawnSteps(s.pts.map(p => framePoint(v.F, p)), runs, 1e-3 * s.r + 1e-4), facing = Math.abs(Math.abs(s.n[0] * n[0] + s.n[1] * n[1] + s.n[2] * n[2]) - 1) < 1e-6;
+    if (!steps.length) continue;
+    out.edges.push({ s, steps, facing });
+    if (facing && s.full) out.centres.push(q);
   }
+  out.loose = drawn.filter((p, i) => !held.has(i));
+  DR.shown.set(key, out);
+  return out;
+}
+/* what a click at a screen point would hold to: a corner of a view, or a round edge by what is drawn of it (for a
+   dimension one seen end on, for a note or a balloon any, in the isometric view too). A corner goes before the round
+   edge that ends at it. no: nearest is something that cannot be held to, and what it is ('centre', 'cut', 'end') */
+function drwSnap(sx, sy) {
+  const L = DR.drawn && DR.drawn.layout; if (!L || !L.data) return null;
+  const lead = DR.tool === 'note' || DR.tool === 'balloon';
+  let corner = null, edge = null, no = null, cd = 10, ed = 7, nd = 10;
+  for (const v of L.views) {
+    if (!v.box || (v.dir === 'iso' && !lead)) continue;
+    if (Math.abs(sx - drwScr(v.at)[0]) > v.w * v.s * DR.cam.z / 2 + 20 || Math.abs(sy - drwScr(v.at)[1]) > v.h * v.s * DR.cam.z / 2 + 20) continue;
+    const S = drwShown(v), off = q => { const p = drwScr(L.toSheet(v, q)); return Math.hypot(p[0] - sx, p[1] - sy); }, m = sheetToView(v, drwMm(sx, sy)), k = v.s * DR.cam.z;
+    for (const x of S.points) { const d = off(x.q); if (d < cd) { cd = d; corner = Object.assign({}, x.s, { view: v.id }); } }
+    for (const x of S.edges) { if (!lead && !x.facing) continue; for (const g of x.steps) { const d = stepOff(m, ...g) * k; if (d < ed) { ed = d; edge = Object.assign({}, x.s, { view: v.id, steps: x.steps }); } } }
+    if (lead) continue;
+    for (const q of S.centres) { const d = off(q); if (d < nd) { nd = d; no = 'centre'; } }
+    for (const q of S.loose) { const d = off(q); if (d < nd) { nd = d; no = v.F.cut ? 'cut' : 'end'; } }
+  }
+  const best = corner && (!edge || DR.pick || cd < ed + 4) ? corner : edge;
+  if (no && (!best || (best === corner ? nd < cd : no === 'centre' && nd < ed))) return { no };
   return best;
 }
+const DRW_NO = { centre: 'A dimension cannot be held to a hole’s centre yet. Click its rim for its diameter, or a corner of the part.', cut: 'That corner is made by the cut, and a dimension cannot be held to it. Click a corner of the part itself, or dimension it in another view.', end: 'That is only where a line ends on the paper, not a corner of the part: a dimension cannot be held to it.' };
 /* the straight line of a view nearest a screen point, with the corners at its ends (for an angle) */
 function drwLineAt(sx, sy) {
   const L = DR.drawn && DR.drawn.layout; if (!L) return null;
@@ -11540,7 +11591,7 @@ function drwMove(e, sx, sy) {
     }
     emit('view'); return;
   }
-  if (DR.tool === 'dim' || DR.tool === 'balloon' || (DR.tool === 'note' && !DR.noteTip)) { DR.hover = DR.tool === 'dim' && DR.pick && DR.pick2 ? null : drwSnap(sx, sy); emit('view'); }
+  if (DR.tool === 'dim' || DR.tool === 'balloon' || (DR.tool === 'note' && !DR.noteTip)) { const s = DR.tool === 'dim' && DR.pick && DR.pick2 ? null : drwSnap(sx, sy); DR.hover = s && !s.no && !(DR.tool === 'dim' && DR.pick && s.kind === 'edge') ? s : null; emit('view'); }
   else if (DR.tool === 'ang') { DR.hover = DR.lines.length < 2 ? drwLineAt(sx, sy) : null; emit('view'); }
   else if (DR.tool === 'section' || DR.tool === 'detail') emit('view');
 }
@@ -11560,12 +11611,11 @@ async function drwUp(e, sx, sy) {
       if (sn) { DR.noteTip = sn; toast('Now click where the note’s text goes'); emit('view'); return; }
     }
     if (!editGate()) { DR.noteTip = null; return; }
-    const text = prompt('The note (\\n starts a new line)', '');
-    const tip = DR.noteTip; DR.noteTip = null;
-    if (text === null || !text.trim()) { emit('view'); return; }
+    const text = await askNote(''), tip = DR.noteTip; DR.noteTip = null;
+    if (text === null || !text.trim() || app.drw !== D) { emit('view'); return; }
     const refs = tip ? await drwRefs([tip]) : [null];
     checkpoint();
-    D.notes.push(Object.assign({ id: sketchId('n'), text: text.replace(/\\n/g, '\n').slice(0, 400), at: q.map(v => +v.toFixed(3)) }, tip && refs[0] ? { view: tip.view, a: refs[0] } : {}));
+    D.notes.push(Object.assign({ id: sketchId('n'), text: text.slice(0, 400), at: q.map(v => +v.toFixed(3)) }, tip && refs[0] ? { view: tip.view, a: refs[0] } : {}));
     changed(); return;
   }
   if (DR.tool === 'balloon') {
@@ -11627,7 +11677,8 @@ async function drwUp(e, sx, sy) {
     DR.pick = DR.pick2 = null; changed(); return;
   }
   const s = drwSnap(sx, sy);
-  if (!s) { if (!DR.pick) toast('Click a corner of a view, then another, then where the dimension goes; or click a circle for its diameter, an arc for its radius'); return; }
+  if (s && s.no) { toast(DRW_NO[s.no]); return; }
+  if (!s) { toast(DR.pick ? 'Click a second corner in the same view, or Esc to start again' : 'Click a corner of a view, then another, then where the dimension goes; or click a circle for its diameter, an arc for its radius'); return; }
   if (s.kind === 'edge' && !DR.pick) {
     if (!editGate()) return;
     const refs = await drwRefs([s]);
@@ -11637,7 +11688,7 @@ async function drwUp(e, sx, sy) {
     D.dims.push({ id: sketchId('q'), view: s.view, t: s.full ? 'dia' : 'rad', ang: Math.atan2(-(q[1] - C[1]), q[0] - C[0]) * 180 / Math.PI, off: 8, a: refs[0] });
     changed(); return;
   }
-  if (s.kind !== 'vertex') return;
+  if (s.kind !== 'vertex') { toast('A length goes from corner to corner: click a second corner, or Esc to start again'); return; }
   if (!DR.pick) DR.pick = s;
   else if (s.view !== DR.pick.view) toast('Both corners are in one view');
   else if (Math.hypot(s.w[0] - DR.pick.w[0], s.w[1] - DR.pick.w[1], s.w[2] - DR.pick.w[2]) > 1e-9) DR.pick2 = s;
@@ -11652,31 +11703,55 @@ function drwKey(k) {
   if (k === 'f') { fitSheet(); emit('view'); return true; }
   return false;
 }
-function setDrwTool(t) { DR.tool = t; DR.pick = DR.pick2 = DR.hover = DR.detailC = DR.noteTip = null; DR.lines = []; for (const b of document.querySelectorAll('#drwBar [data-drw]')) b.classList.toggle('on', b.dataset.drw === t); emit('view'); }
+const DRW_ACTS = ['overall', 'fit', 'pdf', 'dxf'];             // (the bar's buttons that do something at once)
+function setDrwTool(t) { DR.tool = t; DR.pick = DR.pick2 = DR.hover = DR.detailC = DR.noteTip = null; DR.lines = []; for (const b of document.querySelectorAll('#drwBar [data-drw]')) { b.classList.toggle('on', b.dataset.drw === t); if (!DRW_ACTS.includes(b.dataset.drw)) b.setAttribute('aria-pressed', String(b.dataset.drw === t)); } if (t === 'section') toast('Click in a view where the section cuts it: up the view, or across it with Shift held'); emit('view'); }
 /* a dimension, a note or a balloon taken off the sheet */
 function deleteDim(id) { const D = app.drw; if (!D || !editGate()) return; checkpoint(); D.dims = D.dims.filter(d => d.id !== id); D.notes = D.notes.filter(d => d.id !== id); D.balloons = D.balloons.filter(d => d.id !== id); if (DR.sel === id) DR.sel = null; changed(); }
+/* a note's words, typed in the page's own window (Return starts a new line): the text, or null if it was left */
+let noteSaid = null;
+function askNote(text) {
+  const d = document.getElementById('noteDialog'), t = document.getElementById('noteText');
+  t.value = text; d.returnValue = '';
+  document.getElementById('noteOk').textContent = text ? 'Change' : 'Put it on the sheet';
+  d.showModal(); t.focus(); t.setSelectionRange(text.length, text.length);
+  return new Promise(res => { noteSaid = res; });
+}
+function wireNote() {
+  const d = document.getElementById('noteDialog');
+  document.getElementById('noteOk').addEventListener('click', () => d.close('ok'));
+  document.getElementById('noteCancel').addEventListener('click', () => d.close(''));
+  document.getElementById('noteText').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); d.close('ok'); } });
+  d.addEventListener('close', () => { const said = noteSaid; noteSaid = null; if (said) said(d.returnValue === 'ok' ? document.getElementById('noteText').value.trimEnd() : null); });
+}
 /* a note's text changed (asked for); empty takes it away */
-function editNote(id, text) {
+async function editNote(id, text) {
   const D = app.drw, n = D && D.notes.find(x => x.id === id);
   if (!n || !editGate()) return false;
-  const t = text !== undefined ? text : prompt('The note (\\n starts a new line)', n.text.replace(/\n/g, '\\n'));
-  if (t === null) return false;
+  const t = text !== undefined ? text : await askNote(n.text);
+  if (t === null || t === n.text || app.drw !== D) return false;
   checkpoint();
-  if (!String(t).trim()) D.notes = D.notes.filter(x => x.id !== id); else n.text = String(t).replace(/\\n/g, '\n').slice(0, 400);
+  if (!String(t).trim()) D.notes = D.notes.filter(x => x.id !== id); else n.text = String(t).slice(0, 400);
   changed();
   return true;
 }
 /* a dimension's tolerance and the text before and after it */
 function setTol(id, tol, pre, suf) {
   const D = app.drw, d = D && D.dims.find(x => x.id === id);
-  if (!d || !editGate()) return false;
+  if (!d) return false;
+  const was = JSON.stringify(d), now = tolSet(JSON.parse(was), tol, pre, suf);
+  if (JSON.stringify(now) === was) return true;            // (nothing in it changed: no step for Undo)
+  if (!editGate()) return false;
   checkpoint();
+  tolSet(d, tol, pre, suf);
+  changed();
+  return true;
+}
+function tolSet(d, tol, pre, suf) {
   if (tol && tol.k) d.tol = tol.k === 'fit' ? { k: 'fit', fit: String(tol.fit || '').trim().slice(0, 12) } : { k: tol.k, p: Math.abs(+tol.p || 0), m: Math.abs(+(tol.k === 'sym' ? tol.p : tol.m) || 0) }; else delete d.tol;
   if (d.tol && d.tol.k === 'fit' && !d.tol.fit) delete d.tol;
   if (pre !== undefined) { if (String(pre).trim()) d.pre = String(pre).trim().slice(0, 24); else delete d.pre; }
   if (suf !== undefined) { if (String(suf).trim()) d.suf = String(suf).trim().slice(0, 24); else delete d.suf; }
-  changed();
-  return true;
+  return d;
 }
 /* a view taken off the sheet: with its sections and details, and the dimensions on any of them */
 function removeView(id) {
@@ -11695,10 +11770,16 @@ function addOverall() {
   changed();
 }
 /* ---------- the drawing's side panel ---------- */
+const drwTyping = box => { const a = document.activeElement; return !!a && a.tagName === 'INPUT' && a.type === 'text' && box.contains(a); };
+const drwPanelLater = () => setTimeout(() => { if (DR.later) renderDrw(); }, 0);
 const DIM_KIND = { lin: '', ext: ', overall', dia: '', rad: '', ang: '' };
 function renderDrw() {
   const D = app.drw, box = document.getElementById('drwSide');
   if (!D || !box) return;
+  // (a box being typed in, or the button being pressed, is not taken from under the person: made again once they are done)
+  if (DR.panelOf === D && (DR.down || drwTyping(box))) { DR.later = true; return; }
+  const had = box.contains(document.activeElement) ? document.activeElement : null, side = box.closest('.cad-side'), top = side ? side.scrollTop : 0;
+  DR.later = false; DR.panelOf = D;
   const set = (fn, quiet) => { if (!editGate()) { renderDrw(); return; } checkpoint(); fn(); if (!quiet) { DR.key = ''; } changed(); };
   const sel = (id, label, options, value, onPick) => h('div', { class: 'cad-frow' }, h('label', { for: id }, label), h('select', { id, onchange: e => onPick(e.target.value) }, ...options.map(([v, t]) => h('option', Object.assign({ value: v }, String(v) === String(value) ? { selected: '' } : {}), t))));
   const txt = (key, label) => h('div', { class: 'cad-frow' }, h('label', { for: 'drw-' + key }, label), h('input', { type: 'text', id: 'drw-' + key, value: (D.title && D.title[key]) || '', spellcheck: 'false', maxlength: '120', onkeydown: e => e.stopPropagation(), onchange: e => set(() => { D.title = Object.assign({}, D.title); if (e.target.value.trim()) D.title[key] = e.target.value.trim(); else delete D.title[key]; }, true) }));
@@ -11716,9 +11797,22 @@ function renderDrw() {
   // the dimension chosen: its tolerance, and text before and after it
   const dsel = D.dims.find(d => d.id === DR.sel), T = dsel && dsel.tol;
   const tolBox = dsel ? (() => {
-    const kind = h('select', { id: 'drw-tolk', 'aria-label': 'Kind of tolerance' }, ...[['', 'None'], ['sym', '± one value'], ['dev', '+ and − values'], ['lim', 'Limits'], ['fit', 'Fit (as H7)']].map(([v, t]) => h('option', Object.assign({ value: v }, (T ? T.k : '') === v ? { selected: '' } : {}), t)));
-    const inp = (id, label, val) => h('div', { class: 'cad-frow' }, h('label', { for: id }, label), h('input', { type: 'text', id, value: val === undefined || val === null ? '' : String(val), spellcheck: 'false', maxlength: '24', onkeydown: e => e.stopPropagation() }));
-    const apply = () => { const g = id => document.getElementById(id).value; const k = g('drw-tolk'); setTol(dsel.id, k ? { k, p: g('drw-tolp'), m: g('drw-tolm'), fit: g('drw-tolf') } : null, g('drw-pre'), g('drw-suf')); };
+    const kind = h('select', { id: 'drw-tolk', 'aria-label': 'Kind of tolerance', onchange: e => kindPicked(e.target.value) }, ...[['', 'None'], ['sym', '± one value'], ['dev', '+ and − values'], ['lim', 'Limits'], ['fit', 'Fit (as H7)']].map(([v, t]) => h('option', Object.assign({ value: v }, (T ? T.k : '') === v ? { selected: '' } : {}), t)));
+    const inp = (id, label, val) => h('div', { class: 'cad-frow' }, h('label', { for: id }, label), h('input', { type: 'text', id, value: val === undefined || val === null ? '' : String(val), spellcheck: 'false', maxlength: '24', onkeydown: e => { e.stopPropagation(); if (e.key === 'Enter') apply(); }, onchange: () => apply() }));
+    // (taken up on Return or on leaving a box, as well as by Apply; a value typed with None chosen says which kind it is)
+    const g = id => document.getElementById(id).value.trim();
+    const apply = () => {
+      const p = g('drw-tolp'), m = g('drw-tolm'), fit = g('drw-tolf');
+      if ([p, m].some(x => x && !Number.isFinite(+x))) { toast('A tolerance is a number of millimetres (or of degrees, on an angle), as 0.1', true); return; }
+      let k = g('drw-tolk');
+      if (!k && (+p || +m || fit)) { k = +m ? 'dev' : +p ? 'sym' : 'fit'; document.getElementById('drw-tolk').value = k; }
+      setTol(dsel.id, k ? { k, p, m, fit } : null, g('drw-pre'), g('drw-suf'));
+    };
+    const kindPicked = k => {
+      if (!k) { for (const id of ['drw-tolp', 'drw-tolm', 'drw-tolf']) document.getElementById(id).value = ''; apply(); return; }
+      const want = k === 'fit' ? 'drw-tolf' : 'drw-tolp';
+      if (g(want) || (k !== 'sym' && k !== 'fit' && g('drw-tolm'))) apply(); else document.getElementById(want).focus();
+    };
     return [h('h2', { class: 'cad-shead' }, 'The dimension chosen'), h('div', { class: 'cad-frow' }, h('label', { for: 'drw-tolk' }, 'Tolerance'), kind),
       inp('drw-tolp', 'Plus (or ±)', T && T.k !== 'fit' ? T.p : ''), inp('drw-tolm', 'Minus', T && T.k !== 'fit' ? T.m : ''), inp('drw-tolf', 'Fit', T && T.k === 'fit' ? T.fit : ''),
       inp('drw-pre', 'Before it', dsel.pre || ''), inp('drw-suf', 'After it', dsel.suf || ''),
@@ -11750,6 +11844,8 @@ function renderDrw() {
     h('h2', { class: 'cad-shead' }, 'Notes (' + D.notes.length + ')'), noteRows,
     D.balloons.length ? h('p', { class: 'rt-subsmall' }, D.balloons.length + (D.balloons.length === 1 ? ' balloon' : ' balloons') + ' on this sheet: drag one to move it, select it and press Delete to take it off.') : null];
   box.replaceChildren(...rows.filter(Boolean));
+  if (had) { const same = had.id ? document.getElementById(had.id) : had.dataset.view ? box.querySelector('[data-view="' + had.dataset.view + '"]') : null; if (same) same.focus({ preventScroll: true }); }
+  if (side) side.scrollTop = top;
   emit('icons', box);
 }
 /* the sheet as a PDF's or a DXF's bytes and its name (io/files.js makes the file, behind its gate) */
@@ -11800,8 +11896,23 @@ function deleteSheet() {
 function wireDrawing() {
   appHooks.cadDrwRegen = drwRegen;
   appHooks.cadSheet = c => drawDrw(c);
-  on('tab', () => { DR.cam = null; DR.sel = null; DR.pick = DR.pick2 = DR.detailC = null; DR.lines = []; DR.tool = 'select'; if (app.drw) { DR.key = ''; setDrwTool('select'); } });
+  on('tab', () => {
+    // (Undo and Redo on the sheet that is open: its zoom, its tool and what is chosen stay; what was half made goes)
+    const stay = !!app.drw && !!DR.cam && DR.camOf === drwPaper(), tool = stay ? DR.tool : 'select';
+    if (!stay) { DR.cam = null; DR.sel = null; }
+    else if (![...app.drw.dims, ...app.drw.notes, ...app.drw.balloons].some(x => x.id === DR.sel)) DR.sel = null;
+    DR.pick = DR.pick2 = DR.detailC = DR.noteTip = DR.hover = null; DR.lines = []; DR.tool = tool;
+    if (!app.drw) return;
+    DR.key = '';
+    if (!stay) setDrwTool('select');
+  });
   on('model', () => { if (app.drw) { const src = drwTab(app.drw.of); if (src && src.kind === 'studio') studioParts(src).then(ps => { if (!ps) return; const list = ps.map((p, i) => [p.id, partLook(src, p.id, i).name]); if (!DR.partsOf || DR.partsOf.id !== src.id || JSON.stringify(DR.partsOf.list) !== JSON.stringify(list)) { DR.partsOf = { id: src.id, list }; renderDrw(); } }); } });
+  wireNote();
+  // (the panel left as it is while something in it is typed in or pressed, and made again after: renderDrw)
+  const box = document.getElementById('drwSide');
+  box.addEventListener('focusout', drwPanelLater);
+  box.addEventListener('pointerdown', () => { DR.down = true; });
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { if (DR.down) { DR.down = false; drwPanelLater(); } });
   const bar = document.getElementById('drwBar');
   if (bar) bar.addEventListener('click', e => { const b = e.target.closest('[data-drw]'); if (!b) return; const k = b.dataset.drw; if (k === 'overall') addOverall(); else if (k === 'fit') { fitSheet(); emit('view'); } else if (k === 'pdf') { if (appHooks.cadExportPdf) appHooks.cadExportPdf(); } else if (k === 'dxf') { if (appHooks.cadExportDxf) appHooks.cadExportDxf(); } else setDrwTool(k); });
 }
@@ -12228,9 +12339,10 @@ async function exportPdf() {
   if (!accountGate('export a PDF')) return false;
   const out = await drwPdf();
   if (!out) { toast('Open a Drawing tab first: the + at the foot of the view adds one', true); return false; }
-  downloadFile(safeName(out.name) + '.pdf', out.bytes, 'application/pdf');
+  const name = safeName(drawingFile(app.drw, app.file.name)) + '.pdf';
+  downloadFile(name, out.bytes, 'application/pdf');
   track('export', 'cad-pdf');
-  toast('Exported ' + safeName(out.name) + '.pdf');
+  toast('Exported ' + name);
   return true;
 }
 /* a drawing's sheets as a DXF, for other CAD programs (side by side) */
@@ -12238,9 +12350,10 @@ async function exportDxf() {
   if (!accountGate('export a DXF')) return false;
   const out = await drwDxf();
   if (!out) { toast('Open a Drawing tab first: the + at the foot of the view adds one', true); return false; }
-  downloadFile(safeName(out.name) + '.dxf', out.bytes, 'application/dxf');
+  const name = safeName(drawingFile(app.drw, app.file.name)) + '.dxf';
+  downloadFile(name, out.bytes, 'application/dxf');
   track('export', 'cad-dxf');
-  toast('Exported ' + safeName(out.name) + '.dxf');
+  toast('Exported ' + name);
   return true;
 }
 /* an assembly's bill of materials as CSV, for a spreadsheet */
@@ -13775,9 +13888,9 @@ on('model', secRange);
 // the hint line: what the mouse does
 const hint = document.getElementById('hint');
 const ASM_HINT = 'Drag a part to move it · Ctrl-drag: turn it · Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Insert puts parts in; a mate joins two faces';
-on('tab', () => { if (!app.sketch) hint.textContent = app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'; });
+on('tab', () => { if (!app.sketch) hint.textContent = app.drw ? drwHint() : app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'; });
 // (in a sketch the hint is the sketcher's: sketchHint in ui/sketcher.js)
-on('sketch', () => { if (!app.sketch) hint.textContent = (app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'); sketchBar(); renderPanel(); });
+on('sketch', () => { if (!app.sketch) hint.textContent = (app.drw ? drwHint() : app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'); sketchBar(); renderPanel(); });
 emit('sketch');
 bootModes(); themeMenu();
 cadIcons(document);
@@ -13809,7 +13922,7 @@ window.JEKcad = {
   pickAt, pickHere, overlayPick, selectPick, project, toScreen, fit, viewFrom, setMode, png: viewPng, sketchOn: () => !!app.sketch,
   share: cadShare, shareHash: cadShareHash, readShare: cadReadShare, openShare: cadOpenShare,
   dr: DR, addOverall, deleteDim, drwPdf, drwDxf, fitSheet, removeView, setDrwTool, exportPdf, exportDxf, addSheet, setSheet, deleteSheet, setTol, editNote, exportBom,
-  as: AS, addTab, switchTab, renameTab, deleteTab, addInstance, addSubAssembly, poseInstance, mateOpen, matePick, mateApply, mateEdit, checkClash, triadPoints,
+  as: AS, addTab, switchTab, renameTab, deleteTab, addInstance, addSubAssembly, poseInstance, mateOpen, matePick, mateApply, mateAxis, mateEdit, checkClash, triadPoints,
   flyStart, flyStop, flyTurn, cubePart, turnStep, deletePart, modelGeom, modelDimEdit, sketchRight, toggleFeatureShown, setDimsShown,
 };
 })();

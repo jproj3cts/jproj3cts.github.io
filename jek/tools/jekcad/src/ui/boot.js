@@ -4,11 +4,11 @@ import { needsShown } from '../../../shared/ui/pro.js';
 import { usageDrawn, usageStart, wireUsage } from '../../../shared/io/usage.js';
 import { accountLoaded } from '../../../shared/io/account.js';
 import {
-  AS, addInstance, addSubAssembly, addTab, checkClash, deleteTab, mateApply, mateEdit, mateOpen, matePick,
+  AS, addInstance, addSubAssembly, addTab, checkClash, deleteTab, mateApply, mateAxis, mateEdit, mateOpen, matePick,
   poseInstance, renameTab, switchTab, triadPoints, wireAssembly
 } from './assembly.js';
 import {
-  DR, addOverall, addSheet, deleteDim, deleteSheet, drwDxf, drwPdf, editNote, fitSheet, removeView, setDrwTool,
+  DR, addOverall, addSheet, deleteDim, deleteSheet, drwDxf, drwHint, drwPdf, editNote, fitSheet, removeView, setDrwTool,
   setSheet, setTol, wireDrawing
 } from './drawing.js';
 import { STD_PLANES, normDoc } from '../core/doc.js';
@@ -125,9 +125,9 @@ on('model', secRange);
 // the hint line: what the mouse does
 const hint = document.getElementById('hint');
 const ASM_HINT = 'Drag a part to move it · Ctrl-drag: turn it · Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Insert puts parts in; a mate joins two faces';
-on('tab', () => { if (!app.sketch) hint.textContent = app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'; });
+on('tab', () => { if (!app.sketch) hint.textContent = app.drw ? drwHint() : app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'; });
 // (in a sketch the hint is the sketcher's: sketchHint in ui/sketcher.js)
-on('sketch', () => { if (!app.sketch) hint.textContent = (app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'); sketchBar(); renderPanel(); });
+on('sketch', () => { if (!app.sketch) hint.textContent = (app.drw ? drwHint() : app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'); sketchBar(); renderPanel(); });
 emit('sketch');
 bootModes(); themeMenu();
 cadIcons(document);
@@ -159,6 +159,6 @@ window.JEKcad = {
   pickAt, pickHere, overlayPick, selectPick, project, toScreen, fit, viewFrom, setMode, png: viewPng, sketchOn: () => !!app.sketch,
   share: cadShare, shareHash: cadShareHash, readShare: cadReadShare, openShare: cadOpenShare,
   dr: DR, addOverall, deleteDim, drwPdf, drwDxf, fitSheet, removeView, setDrwTool, exportPdf, exportDxf, addSheet, setSheet, deleteSheet, setTol, editNote, exportBom,
-  as: AS, addTab, switchTab, renameTab, deleteTab, addInstance, addSubAssembly, poseInstance, mateOpen, matePick, mateApply, mateEdit, checkClash, triadPoints,
+  as: AS, addTab, switchTab, renameTab, deleteTab, addInstance, addSubAssembly, poseInstance, mateOpen, matePick, mateApply, mateAxis, mateEdit, checkClash, triadPoints,
   flyStart, flyStop, flyTurn, cubePart, turnStep, deletePart, modelGeom, modelDimEdit, sketchRight, toggleFeatureShown, setDimsShown,
 };

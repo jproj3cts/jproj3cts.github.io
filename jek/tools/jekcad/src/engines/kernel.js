@@ -519,6 +519,16 @@ export function makeKernel(oc) {
      nothing keeps nothing of the parts, as it always has: it is warned of, by keptNone, and a saved part stays as it was) */
   function hasSolid(tool, why, op) { if (op !== 'intersect' && !solidsOf(tool.shape).length) throw new Error(why); return tool; }
   const keptNone = (tool, op) => (op === 'intersect' && !solidsOf(tool.shape).length ? { warn: 'It makes nothing, so an intersect keeps nothing of the parts' } : {});
+  /* and of a feature that adds nothing to the parts it is for, or takes nothing from them: warned of, the parts left as they
+     are. was, now: the parts before and after it; turn: what sends it the other way ('depth' or 'flip'), if anything does */
+  const volOf = b => (b.vol === undefined ? (b.vol = props(b.shape, 'v').m) : b.vol);
+  function didNothing(was, now, tool, f, made, turn) {
+    if (!(f.op === 'add' || f.op === 'remove') || made.length || was.length !== now.length) return {};
+    const all = L => L.reduce((s, b) => s + volOf(b), 0), v0 = all(was);
+    if (Math.abs(all(now) - v0) > Math.max(1e-6 * Math.abs(volOf(tool)), 1e-9 * v0)) return {};
+    return { warn: (f.op === 'add' ? 'It adds nothing: all of it is inside the part already' : 'It removes nothing: there is nothing of the part where it cuts')
+      + (turn ? '. It may be going the wrong way: try ' + (turn === 'depth' ? 'a depth below 0' : 'Opposite direction') : '. It may be in the wrong place, or going the wrong way') };
+  }
   const touches = (a, b) => distance(a.shape, b.shape).d < 1e-6;
   /* a tool body applied to the parts: new parts, added to them, cut from them, or kept where it meets them */
   function applyTool(S, fid, tool, op, targets) {
@@ -708,10 +718,11 @@ export function makeKernel(oc) {
       const draft = fieldValue(f, 'draft', V, 'ang');
       hasSolid(tool, f.end === 'upto' || (f.second && f.end2 === 'upto') ? 'it makes nothing: the sketch is already at the face to extrude up to, or past it. Choose another face, or the opposite direction' : 'it makes nothing', f.op);
       if (Math.abs(draft) > 1e-9) tool = drafted(tool, sk.frame, n0, draft, f.id);
-      S.tools[f.id] = { tool, op: f.op, targets: f.targets };
-      const r = applyTool(S, f.id, tool, f.op, f.targets);
+      // (way: where it starts and the way it goes, for the arrow the page draws; both: to each side of there)
+      S.tools[f.id] = { tool, op: f.op, targets: f.targets, way: { o: props(faces[0], 'a').c, n: frames.has(faces[0]) ? v3.mul(frames.get(faces[0]).n, way) : n0, both: f.end === 'symmetric' || !!f.second, on: f.end === 'through' } };
+      const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, keptNone(tool, f.op));
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made, f.end === 'symmetric' ? 0 : f.end === 'blind' ? 'depth' : 'flip'), keptNone(tool, f.op));
     },
     revolve(S, f, V) {
       const sk = sketchOf(S, f.sketch), faces = pickRegions(sk, f.regions, f.split);
@@ -739,9 +750,9 @@ export function makeKernel(oc) {
       // (a shape turned about a line through its middle goes over itself, one half taken from the other)
       const flat = Math.abs(props(tool.shape, 'v').m) < 1e-6 * props(tool.shape, 'a').m ** 1.5;
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
-      const r = applyTool(S, f.id, tool, f.op, f.targets);
+      const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, keptNone(tool, f.op), flat ? { warn: 'It makes no volume: the line it turns about runs through the middle of the shape. Choose a line at its edge or beside it' } : {});
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made, f.kind === 'one' ? 'flip' : 0), keptNone(tool, f.op), flat ? { warn: 'It makes no volume: the line it turns about runs through the middle of the shape. Choose a line at its edge or beside it' } : {});
     },
     sweep(S, f) {
       const sk = sketchOf(S, f.sketch), faces = pickRegions(sk, f.regions, f.split), path = sketchOf(S, f.path);
@@ -756,9 +767,9 @@ export function makeKernel(oc) {
       });
       const tool = hasSolid(fuseAll(pieces, f.id, f.id), 'it makes nothing', f.op);
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
-      const r = applyTool(S, f.id, tool, f.op, f.targets);
+      const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, keptNone(tool, f.op));
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made), keptNone(tool, f.op));
     },
     loft(S, f) {
       if ((f.sections || []).length < 2) throw new Error('choose two profiles or more');
@@ -769,9 +780,9 @@ export function makeKernel(oc) {
       if (!mk.IsDone()) throw new Error('the profiles could not be lofted');
       const tool = hasSolid(fresh(f.id, mk.Shape(), (fc, i) => f.id + '.m' + i), 'it makes nothing', f.op);
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
-      const r = applyTool(S, f.id, tool, f.op, f.targets);
+      const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, keptNone(tool, f.op));
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made), keptNone(tool, f.op));
     },
     fillet(S, f, V) { return edgeOp(S, f, fieldValue(f, 'radius', V, 'len'), 'fillet'); },
     chamfer(S, f, V) { return edgeOp(S, f, fieldValue(f, 'distance', V, 'len'), 'chamfer'); },
@@ -1246,7 +1257,7 @@ export function makeKernel(oc) {
       preview = { rep: r.rep, frame: r.S.frames[pf.id] || null };
       if (r.rep.ok) {
         const tool = r.S.tools[pf.id];
-        if (tool) preview.tool = meshBody(tool.tool, 'tool');
+        if (tool) { preview.tool = meshBody(tool.tool, 'tool'); preview.way = tool.way || null; }
         else if (pf.type !== 'sketch' && pf.type !== 'plane') preview.parts = r.S.parts.filter(p => !S.parts.includes(p)).map(p => meshBody(p, 'preview'));
       }
       flush();
@@ -1641,6 +1652,14 @@ export function makeKernel(oc) {
       return bytes;
     }
   }
+  /* which side of an extrude's start a face is on: how far its middle is along the start's own normal. from: the sketch's
+     id, or the face extruded (a ref) */
+  function sideOf(from, ref) {
+    try {
+      const S = last.S, hit = typeof from === 'string' ? null : findFace(S, from), F = hit ? faceFrame(hit.b.faces[hit.i]) : sketchOf(S, from).frame, to = findFace(S, ref);
+      return v3.dot(v3.sub(centreOf(to.b, to.i), F.o), F.n);
+    } finally { flush(); }
+  }
   function refs(picks) { try { return picks.map(p => refOf(last.S, p)); } finally { flush(); } }
   /* an edge flattened onto a plane, as sketch shapes: a line or a circle where it is, else steps */
   function edgeShapes(e, F) {
@@ -1711,5 +1730,5 @@ export function makeKernel(oc) {
     } finally { flush(); }
     return out;
   }
-  return { regen, stepKeys, has, snapshot, restore, lastRan: () => (lastTop ? lastTop.ran : 0), refs, measure, exportStep, exportStl, project: projectEdges, section: sectionEdges, pierce: piercePoints, asmExport, asmMeasure, asmClash, drawingViews, drawLocate, state: () => last.S };
+  return { regen, stepKeys, has, snapshot, restore, lastRan: () => (lastTop ? lastTop.ran : 0), refs, sideOf, measure, exportStep, exportStl, project: projectEdges, section: sectionEdges, pierce: piercePoints, asmExport, asmMeasure, asmClash, drawingViews, drawLocate, state: () => last.S };
 }

@@ -120,7 +120,9 @@
 
   .rt-stage canvas.rt-minimap { position: absolute; right: 0.6rem; bottom: 2.9rem; width: 180px; height: 120px; border: 1px solid var(--rt-over-line);
     border-radius: 2px; background: var(--rt-over); cursor: pointer; touch-action: none; display: block; z-index: 3; }
-  .rt-measurebar { position: absolute; left: 50%; bottom: 0.6rem; transform: translateX(-50%); display: flex; z-index: 4;
+  /* (over the tabs and the light and view switches along the foot, the scale and the pointer's x and y) */
+  .rt-stage:has(.rt-lightswitch.up) .rt-measurebar { bottom: 5.7rem; }
+  .rt-measurebar { position: absolute; left: 50%; bottom: 3.5rem; transform: translateX(-50%); display: flex; z-index: 4;
     filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35)); }
   .rt-measurebar button { font: 600 0.75rem var(--jek-sans); color: var(--jek-ink-soft); background: var(--rt-chip); border: 0; border-right: 1px solid rgba(0,0,0,0.12);
     padding: 0.35rem 0.8rem; cursor: pointer; }
@@ -503,7 +505,7 @@
   body.rt-embed .rt-stage { position: fixed; inset: 0; width: auto; height: auto !important; min-height: 0; margin: 0; border-radius: 0; }
   body.rt-locked canvas { cursor: grab !important; }
   body.rt-locked canvas.dragging { cursor: grabbing !important; }
-  .rt-embedbar { position: absolute; right: 0.6rem; bottom: 2.35rem; z-index: 6; display: flex; gap: 0.4rem; align-items: center; }
+  .rt-embedbar { position: absolute; right: 0.6rem; bottom: 3.5rem; z-index: 6; display: flex; gap: 0.4rem; align-items: center; }
   body.rt-embed .rt-stage canvas.rt-minimap { bottom: 5rem; }   /* above the bar, which is above the 2D and 3D tabs */
   .rt-embedbar a, .rt-embedbar button { padding: 0.3rem 0.6rem; font: inherit; font-size: 0.78rem; font-weight: 600; text-decoration: none; color: #fff; background: rgba(20, 25, 28, 0.78); border: 1px solid rgba(255,255,255,0.25); border-radius: 2px; cursor: pointer; }
   .rt-embedbar a:hover, .rt-embedbar button:hover { background: rgba(0, 146, 178, 0.9); }

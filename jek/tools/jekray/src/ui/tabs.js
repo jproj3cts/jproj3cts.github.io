@@ -10,7 +10,7 @@ import {
 import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
-import { requestRender } from './render.js';
+import { requestRender, setSelection } from './render.js';
 import { benchToSave, restParts, stopAll, sweepBenchEdited, sweepsBegan, sweepsCarry, sweepsThrough } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
@@ -233,19 +233,31 @@ function stepWords(beforeStr, afterStr) {
   try { A = JSON.parse(beforeStr); B = JSON.parse(afterStr); } catch (err) { return ''; }
   const a = new Map((A.e || []).map(e => [e.id, e])), b = new Map((B.e || []).map(e => [e.id, e]));
   const added = [...b.keys()].filter(id => !a.has(id)), gone = [...a.keys()].filter(id => !b.has(id));
-  let moved = [], turned = [], edited = [], sup = [], grp = [];
+  let moved = [], turned = [], edited = [], sup = [], grp = [], swept = [], raised = [], locks = [];
   for (const [id, e] of b) {
     const o = a.get(id);
     if (!o || JSON.stringify(o) === JSON.stringify(e)) continue;
     const keys = new Set([...Object.keys(o), ...Object.keys(e)].filter(k => JSON.stringify(o[k]) !== JSON.stringify(e[k])));
     if (keys.size === 1 && keys.has('suppressed')) sup.push(id);
     else if (keys.size === 1 && keys.has('group')) grp.push(id);
+    else if (keys.size === 1 && keys.has('sweeps')) swept.push(id);
+    else if (keys.size === 1 && keys.has('locked')) locks.push(id);
+    else if (keys.size === 1 && keys.has('z')) raised.push(id);
     else if ([...keys].every(k => POSE_KEYS.has(k))) moved.push(id);
     else if ([...keys].every(k => k === 'angle' || POSE_KEYS.has(k))) turned.push(id);
     else edited.push(id);
   }
   const who = (ids, from) => ids.length === 1 ? (from.get(ids[0]).name || 'a part') : ids.length + ' parts';
   if (A.whole || B.whole) return 'change to another bench';
+  // (one kind of change alone is named; mixed with others, a height is a move and the rest a change)
+  const only = list => list.length && !added.length && !gone.length && [moved, turned, edited, sup, grp, swept, raised, locks].every(l => l === list || !l.length);
+  if (only(locks)) return (b.get(locks[0]).locked ? 'lock ' : 'unlock ') + who(locks, b);
+  if (only(raised)) return 'change the height of ' + who(raised, b);
+  if (only(swept)) {
+    const n = (S, id) => Object.keys(S.get(id).sweeps || {}).length, by = swept.reduce((t, id) => t + n(b, id) - n(a, id), 0);
+    return (by > 0 ? 'add a sweep to ' : by < 0 ? 'remove a sweep from ' : 'change a sweep of ') + who(swept, b);
+  }
+  moved = moved.concat(raised); edited = edited.concat(swept, locks);
   // (Settings › accuracy moves the sources' own counts of rays with it: the step is the accuracy's)
   if (A.acc && B.acc && JSON.stringify(A.acc) !== JSON.stringify(B.acc) && !added.length && !gone.length && !moved.length && !turned.length)
     return JSON.stringify([A.acc[0], A.acc[3]]) === JSON.stringify([B.acc[0], B.acc[3]]) && !edited.length ? 'change the power floor' : 'change the accuracy';
@@ -274,7 +286,7 @@ export const redoWords = () => future.length ? stepWords(snapshot(), future[futu
 /* opening: the step before another bench is opened over this one, which is no edit of it; whole: another bench takes this
    one's place, so its name, settings and views are kept too (WHOLE) */
 export function checkpoint(opening, whole = opening) {
-  history.push(snapshot(!!whole));
+  history.push(snapshot(!!whole)); keepPicked(history[history.length - 1]);
   if (history.length > 150) history.shift();
   setFuture([]);
   updateUndoButtons();
@@ -284,7 +296,7 @@ export function checkpoint(opening, whole = opening) {
 
 /* a change already made, from the bench as it was before it (a snapshot), kept as one step that Undo takes back */
 export function checkpointWith(before) {
-  history.push(before);
+  history.push(before); keepPicked(before);
   if (history.length > 150) history.shift();
   setFuture([]);
   updateUndoButtons();
@@ -318,10 +330,26 @@ function tabOfStep(beforeStr) {
   if (!at.size || at.has(project.tab)) return '';
   return (project.benches.find(b => at.has(b.id)) || { id: '' }).id;
 }
+/* what was selected as each step was kept (no part of the step, which is compared with the bench): a step that adds parts or
+   takes them away selects it again. Undo of a paste is back on the originals, Redo on the copies, a part deleted comes back
+   selected */
+const picked = new Map();                // a step -> the ids
+function keepPicked(step) {
+  picked.delete(step); picked.set(step, [selectedId, ...extraSel].filter(Boolean));
+  if (picked.size > history.length + future.length + 10) { const kept = new Set([...history, ...future]); for (const k of picked.keys()) if (!kept.has(k) && k !== step) picked.delete(k); }
+}
+function pickAgain(before, step) {
+  const ids = s => JSON.parse(s).e.map(e => e.id).sort().join(), list = (picked.get(step) || []).map(getEl).filter(e => e && onTab(e));
+  if (!isWhole(before) && list.length && ids(before) !== ids(step)) setSelection(list);
+}
+/* the changes the bench's parts show nothing of, by their words: an Undo or a Redo of one says what it was */
+const UNSEEN = /^((add|remove|change) a sweep |lock |unlock |group |ungroup |change the (light|accuracy|power floor|bench\u2019s settings)$)/;
 /* after a step: the view goes to the tab the change is on, and says so, and the panel of a part not on show closes */
-function showStep(before, word) {
+function showStep(before, step, word, what) {
   const to = isWhole(before) ? '' : tabOfStep(before);
   if (to) { switchTab(to); toast(word + ' on ' + benchName(to)); }
+  else if (UNSEEN.test(what)) toast(word + ': ' + what);
+  pickAgain(before, step);
   for (const id of [...extraSel]) { const e = getEl(id); if (!e || !onTab(e)) extraSel.delete(id); }
   const sel = selectedId && getEl(selectedId);
   if (selectedId && (!sel || !onTab(sel))) selectOne(null);
@@ -340,20 +368,20 @@ function goBack(step) {
 }
 export function undo() {
   if (!history.length) return;
-  const step = history.pop();
+  const what = undoWords(), step = history.pop();
   const before = snapshot(isWhole(step));        // (what the sweeps move, as it was before them)
-  future.push(before);
+  future.push(before); keepPicked(before);
   goBack(step);
-  showStep(before, 'Undone');
+  showStep(before, step, 'Undone', what);
   changed(true);
 }
 
 export function redo() {
   if (!future.length) return;
-  const step = future.pop();
+  const what = redoWords(), step = future.pop();
   const before = snapshot(isWhole(step));
-  history.push(before);
+  history.push(before); keepPicked(before);
   goBack(step);
-  showStep(before, 'Redone');
+  showStep(before, step, 'Redone', what);
   changed(true);
 }

@@ -1136,7 +1136,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 
   .rt-stage canvas.rt-minimap { position: absolute; right: 0.6rem; bottom: 2.9rem; width: 180px; height: 120px; border: 1px solid var(--rt-over-line);
     border-radius: 2px; background: var(--rt-over); cursor: pointer; touch-action: none; display: block; z-index: 3; }
-  .rt-measurebar { position: absolute; left: 50%; bottom: 0.6rem; transform: translateX(-50%); display: flex; z-index: 4;
+  /* (over the tabs and the light and view switches along the foot, the scale and the pointer's x and y) */
+  .rt-stage:has(.rt-lightswitch.up) .rt-measurebar { bottom: 5.7rem; }
+  .rt-measurebar { position: absolute; left: 50%; bottom: 3.5rem; transform: translateX(-50%); display: flex; z-index: 4;
     filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35)); }
   .rt-measurebar button { font: 600 0.75rem var(--jek-sans); color: var(--jek-ink-soft); background: var(--rt-chip); border: 0; border-right: 1px solid rgba(0,0,0,0.12);
     padding: 0.35rem 0.8rem; cursor: pointer; }
@@ -1519,7 +1521,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   body.rt-embed .rt-stage { position: fixed; inset: 0; width: auto; height: auto !important; min-height: 0; margin: 0; border-radius: 0; }
   body.rt-locked canvas { cursor: grab !important; }
   body.rt-locked canvas.dragging { cursor: grabbing !important; }
-  .rt-embedbar { position: absolute; right: 0.6rem; bottom: 2.35rem; z-index: 6; display: flex; gap: 0.4rem; align-items: center; }
+  .rt-embedbar { position: absolute; right: 0.6rem; bottom: 3.5rem; z-index: 6; display: flex; gap: 0.4rem; align-items: center; }
   body.rt-embed .rt-stage canvas.rt-minimap { bottom: 5rem; }   /* above the bar, which is above the 2D and 3D tabs */
   .rt-embedbar a, .rt-embedbar button { padding: 0.3rem 0.6rem; font: inherit; font-size: 0.78rem; font-weight: 600; text-decoration: none; color: #fff; background: rgba(20, 25, 28, 0.78); border: 1px solid rgba(255,255,255,0.25); border-radius: 2px; cursor: pointer; }
   .rt-embedbar a:hover, .rt-embedbar button:hover { background: rgba(0, 146, 178, 0.9); }
@@ -2607,7 +2609,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <div class="rt-mhead" role="presentation">Light</div>
             <button type="button" role="menuitemradio" id="btnLightRays" aria-checked="false" data-icon="check" title="The light as rays: each carries its power, with no phase, so two paths of one laser to a detector are not added. Every reading is the rays’">Rays</button>
             <button type="button" role="menuitemradio" id="btnLightEnv" aria-checked="true" data-icon="check" title="The light as Gaussian beams, drawn by their 1/e² edge; every reading is the beams’, added as fields where they come from one laser. A lamp or an LED is rays, added as power">Gaussian beams</button>
-            <button type="button" role="menuitemradio" id="btnLightField" aria-checked="false" data-icon="check" title="The light as its diffracted field, worked out on a grid (slower); every reading is the field’s. A lamp or an LED is rays, added as power">Diffracted field (slower)</button>
+            <button type="button" role="menuitemradio" id="btnLightField" aria-checked="false" data-icon="check" title="The light as its diffracted field, worked out on a grid (slower). Every part reads the field; a screen’s Readout is still of the Gaussian beams, and its Diffraction tab has the field’s figures. A lamp or an LED is rays, added as power">Diffracted field (slower)</button>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" id="fieldOnSep" hidden title="Where the 2D diffracted field is worked out (an experimental feature gives the choice)">Field rendering
               <div class="rt-menu rt-imenu" role="menu">
                 <button type="button" role="menuitemradio" id="btnFieldOnCpu" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the processor (an experimental feature gives the choice)">The processor</button>
@@ -25544,10 +25546,10 @@ function drawLabels() {
     ctx.font = +fs.toFixed(3) + 'px ' + sans;
     // two names in the same place: the later one steps down until clear
     const nm = nameOf(el), w = ctx.measureText(nm).width;
-    // the lines under its name [colour, words]: a part not at the beam height, by how much (see zOf); one tipped or
+    // the lines under its name [colour, words]: a part not at the usual height, its height (see zOf; the light may stand as high, so not as above or below a beam); one tipped or
     // rolled out of the plane, by how much; where a link or a feed-through leads
     const under = [], d = el.z !== undefined ? el.z - BEAM_Z : 0;
-    if (Math.abs(d) > 1e-9) under.push(['#ffb347', (+Math.abs(d).toPrecision(4)) + ' mm ' + (d > 0 ? 'above' : 'below') + ' beam height']);
+    if (Math.abs(d) > 1e-9) under.push(['#ffb347', 'height ' + (+el.z.toPrecision(5)) + ' mm (usual ' + BEAM_Z + ')']);
     if (el.tip || el.roll) under.push(['#ffb347', [el.tip ? 'tipped ' + (el.tip > 0 ? 'up ' : 'down ') + (+Math.abs(el.tip).toPrecision(4)) + '\u00b0' : '', el.roll ? 'rolled ' + (+el.roll.toPrecision(4)) + '\u00b0' : ''].filter(Boolean).join(', ')]);
     if (el.type === 'link' || (el.type === 'fcomp' && el.kind === 'thru')) {
       const link = el.type === 'link', P = link ? linkPartner(el) : thruPartner(el);
@@ -28202,7 +28204,10 @@ function wirePointer() {
     }
     if (drag.mode === 'measure') { measureMove(px, py, e); return; }
     if (drag.mode === 'move') {
-      if (drag.el.locked || !drag.group.length) return;
+      if (drag.el.locked || !drag.group.length) {
+        if (drag.el.locked && !drag.said && Math.hypot(px - drag.px0, py - drag.py0) >= 3) { drag.said = true; toast(drag.el.name + ' is locked in place'); }
+        return;
+      }
       if (!drag.started) {
         if (Math.hypot(px - drag.px0, py - drag.py0) < 3) return;
         checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide); drag.swept = MOVES.slide.map(k => sweepLeft(drag.el, k));
@@ -29220,8 +29225,26 @@ const jobHas = (job, el, path) => !!job && job.list.some(([e, p]) => e.id === el
    when done starts the sweep playing again, over what was typed) */
 /* a render stopped before it was done: its sweeps say so in the Sweeps panel (which step it had got to, and that playing
    starts it again) until they are played again or their steps changed */
-const renderStopped = new Map();                         // sweep's key -> [step, of]
-function jobStopped(job) { if (job) for (const [e, p] of job.list) renderStopped.set(sweepKey(e, p), [(job.kept && job.kept()) || job.i + 1, job.n, e]); }
+const renderStopped = new Map();                         // sweep's key -> [step, of, its part, the sweeps, the bench then]
+function jobStopped(job) { if (!job) return; const at = benchApart(job.list); for (const [e, p] of job.list) renderStopped.set(sweepKey(e, p), [(job.kept && job.kept()) || job.i + 1, job.n, e, job.list, at]); }
+/* the bench as its light has it (a trace's key, without the count of the particles' answers), but for what these sweeps move; their ranges beside it,
+   not their rates, and no lock: neither is in the light */
+function benchApart(list) {
+  const here = list.filter(([e, p]) => getEl(e.id) === e && e.sweeps && e.sweeps[p]), was = here.map(([e, p]) => getPath(e, p));
+  const shapes = sweepShapes(here), off = [];
+  here.forEach(([e, p]) => setParam(e, p, e.sweeps[p].min));
+  for (const e of project.elements) for (const k of ['sweeps', 'locked']) if (e[k] !== undefined) { off.push([e, k, e[k]]); e[k] = undefined; }
+  try { return traceKeyNow().replace(/^([^|]*\|[^|]*\|)[^|]*/, '$1') + shapes; }
+  finally { for (const [e, k, v] of off) e[k] = v; here.forEach(([e, p], k) => setParam(e, p, was[k])); }
+}
+/* whether the bench has been changed since a render was stopped (s: sweepStoppedAt's): its steps are taken up again only where
+   their light is as it was. Asked at every look at the Sweeps panel, so worked out again only once the bench's key is another */
+let apartSeen = { key: null };
+function stoppedChanged(s) {
+  const key = traceKeyNow();
+  if (apartSeen.key !== key || apartSeen.list !== s[3]) apartSeen = { key, list: s[3], at: benchApart(s[3]) };
+  return apartSeen.at !== s[4];
+}
 const sweepStoppedAt = (el, path) => { const s = renderStopped.get(sweepKey(el, path)); return s && s[2] === el ? s : null; };      // (another bench opened can have a part of the same id)
 function cancelJobFor(el, path) {
   if (!jobHas(sweepJob, el, path)) return false;
@@ -49407,17 +49430,21 @@ function readoutTabs(el, stabs) {
     Object.assign(S, { tabSeen: S.screenTab, tabLight: m, tabHad: has, tabTrace: lastTrace });
     return false;
   };
-  if (gone()) { S.screenTab = 'params'; gone(); }
+  // (tabLeft: the tab given way so, opened again once it has something to show, unless another is chosen by hand meanwhile)
+  const back = () => S.tabLeft && !tabWhy(el)[S.tabLeft];
+  if (gone()) { S.tabLeft = S.screenTab; S.screenTab = 'params'; gone(); }
+  else if (S.screenTab !== 'params') S.tabLeft = null;
+  else if (back()) { S.screenTab = S.tabLeft; S.tabLeft = null; gone(); }
   const btns = {};
   for (const [key, label] of stabs) {
     btns[key] = h('button', { class: 'rt-tab' + (vs(el).screenTab === key ? ' on' : ''), type: 'button',
-      onclick: () => { vs(el).screenTab = key; renderPanel(); } }, label);
+      onclick: () => { vs(el).screenTab = key; vs(el).tabLeft = null; renderPanel(); } }, label);
     tabs.append(btns[key]);
   }
   bindSync(tabs, () => {
     const why = tabWhy(el);
     for (const [k, w] of Object.entries(why)) if (btns[k]) { btns[k].classList.toggle('empty', !!w); btns[k].title = w; }
-    if (gone()) setTimeout(renderPanel);
+    if (gone() || back()) setTimeout(renderPanel);
   });
   panel.append(tabs);
   const tab = vs(el).screenTab;
@@ -49688,6 +49715,12 @@ function drawRayPlot(cv, note, el) {
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (x1 - x0 < 1e-12) { x0 -= 1; x1 += 1; }
   if (y1 - y0 < 1e-12) { y0 -= Math.abs(y0 || 1) * 0.1 + 1e-9; y1 += Math.abs(y1 || 1) * 0.1 + 1e-9; }
+  // (a spot's shape is its own: the full view as many millimetres to a pixel up as across, about the middle of the spot;
+  // twice, as the labels up the side are measured over the range they are for)
+  if (vs(el).rayView === 'spot') for (let k = 0; k < 2; k++) {
+    const B = plotArea(c, w, hgt, [y0, y1], sy), s = Math.max((x1 - x0) / B.w, (y1 - y0) / B.h) / 2, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    x0 = mx - s * B.w; x1 = mx + s * B.w; y0 = my - s * B.h; y1 = my + s * B.h;
+  }
   const [xa, xb] = zoomRange(Z, 'x', x0, x1), [ya, yb] = zoomRange(Z, 'y', y0, y1);
   const A = plotArea(c, w, hgt, [ya, yb], sy);
   cv._area = A; cv._full = { x: [x0, x1], y: [y0, y1] };
@@ -50269,12 +50302,13 @@ function coloursRows(list, only) {
       onclick: () => { checkpoint(); for (const e of list) delete e[key]; changed(false); } }, 'Default');
     col.addEventListener('input', () => { beginEdit(col); for (const e of list) e[key] = col.value; changed(false); });
     col.addEventListener('change', endEdit);
-    bindSync(col, () => {
+    bindSync(col, () => { const v = cur(); if (document.activeElement !== col || v) col.value = v || blank; });
+    // (apart from the box's own colour: a box in focus is not synced, and this one is in focus as its colour is chosen)
+    bindSync(state, () => {
       const v = cur();
-      if (document.activeElement !== col || v) col.value = v || blank;
       col.classList.toggle('unset', !v);
-      state.textContent = v === null ? 'mixed' : v ? '' : 'default';
       col.title = title + (v ? ' Now ' + v + '.' : '');
+      state.textContent = v === null ? 'mixed' : v ? '' : 'default';
       def.disabled = v === '';
     });
     rows.append(h('div', { class: 'rt-f rt-partcol' }, h('label', { for: id }, label), h('span', { class: 'rt-colpick' }, col, state, def)));
@@ -78993,19 +79027,31 @@ function stepWords(beforeStr, afterStr) {
   try { A = JSON.parse(beforeStr); B = JSON.parse(afterStr); } catch (err) { return ''; }
   const a = new Map((A.e || []).map(e => [e.id, e])), b = new Map((B.e || []).map(e => [e.id, e]));
   const added = [...b.keys()].filter(id => !a.has(id)), gone = [...a.keys()].filter(id => !b.has(id));
-  let moved = [], turned = [], edited = [], sup = [], grp = [];
+  let moved = [], turned = [], edited = [], sup = [], grp = [], swept = [], raised = [], locks = [];
   for (const [id, e] of b) {
     const o = a.get(id);
     if (!o || JSON.stringify(o) === JSON.stringify(e)) continue;
     const keys = new Set([...Object.keys(o), ...Object.keys(e)].filter(k => JSON.stringify(o[k]) !== JSON.stringify(e[k])));
     if (keys.size === 1 && keys.has('suppressed')) sup.push(id);
     else if (keys.size === 1 && keys.has('group')) grp.push(id);
+    else if (keys.size === 1 && keys.has('sweeps')) swept.push(id);
+    else if (keys.size === 1 && keys.has('locked')) locks.push(id);
+    else if (keys.size === 1 && keys.has('z')) raised.push(id);
     else if ([...keys].every(k => POSE_KEYS.has(k))) moved.push(id);
     else if ([...keys].every(k => k === 'angle' || POSE_KEYS.has(k))) turned.push(id);
     else edited.push(id);
   }
   const who = (ids, from) => ids.length === 1 ? (from.get(ids[0]).name || 'a part') : ids.length + ' parts';
   if (A.whole || B.whole) return 'change to another bench';
+  // (one kind of change alone is named; mixed with others, a height is a move and the rest a change)
+  const only = list => list.length && !added.length && !gone.length && [moved, turned, edited, sup, grp, swept, raised, locks].every(l => l === list || !l.length);
+  if (only(locks)) return (b.get(locks[0]).locked ? 'lock ' : 'unlock ') + who(locks, b);
+  if (only(raised)) return 'change the height of ' + who(raised, b);
+  if (only(swept)) {
+    const n = (S, id) => Object.keys(S.get(id).sweeps || {}).length, by = swept.reduce((t, id) => t + n(b, id) - n(a, id), 0);
+    return (by > 0 ? 'add a sweep to ' : by < 0 ? 'remove a sweep from ' : 'change a sweep of ') + who(swept, b);
+  }
+  moved = moved.concat(raised); edited = edited.concat(swept, locks);
   // (Settings › accuracy moves the sources' own counts of rays with it: the step is the accuracy's)
   if (A.acc && B.acc && JSON.stringify(A.acc) !== JSON.stringify(B.acc) && !added.length && !gone.length && !moved.length && !turned.length)
     return JSON.stringify([A.acc[0], A.acc[3]]) === JSON.stringify([B.acc[0], B.acc[3]]) && !edited.length ? 'change the power floor' : 'change the accuracy';
@@ -79034,7 +79080,7 @@ const redoWords = () => future.length ? stepWords(snapshot(), future[future.leng
 /* opening: the step before another bench is opened over this one, which is no edit of it; whole: another bench takes this
    one's place, so its name, settings and views are kept too (WHOLE) */
 function checkpoint(opening, whole = opening) {
-  history.push(snapshot(!!whole));
+  history.push(snapshot(!!whole)); keepPicked(history[history.length - 1]);
   if (history.length > 150) history.shift();
   setFuture([]);
   updateUndoButtons();
@@ -79044,7 +79090,7 @@ function checkpoint(opening, whole = opening) {
 
 /* a change already made, from the bench as it was before it (a snapshot), kept as one step that Undo takes back */
 function checkpointWith(before) {
-  history.push(before);
+  history.push(before); keepPicked(before);
   if (history.length > 150) history.shift();
   setFuture([]);
   updateUndoButtons();
@@ -79078,10 +79124,26 @@ function tabOfStep(beforeStr) {
   if (!at.size || at.has(project.tab)) return '';
   return (project.benches.find(b => at.has(b.id)) || { id: '' }).id;
 }
+/* what was selected as each step was kept (no part of the step, which is compared with the bench): a step that adds parts or
+   takes them away selects it again. Undo of a paste is back on the originals, Redo on the copies, a part deleted comes back
+   selected */
+const picked = new Map();                // a step -> the ids
+function keepPicked(step) {
+  picked.delete(step); picked.set(step, [selectedId, ...extraSel].filter(Boolean));
+  if (picked.size > history.length + future.length + 10) { const kept = new Set([...history, ...future]); for (const k of picked.keys()) if (!kept.has(k) && k !== step) picked.delete(k); }
+}
+function pickAgain(before, step) {
+  const ids = s => JSON.parse(s).e.map(e => e.id).sort().join(), list = (picked.get(step) || []).map(getEl).filter(e => e && onTab(e));
+  if (!isWhole(before) && list.length && ids(before) !== ids(step)) setSelection(list);
+}
+/* the changes the bench's parts show nothing of, by their words: an Undo or a Redo of one says what it was */
+const UNSEEN = /^((add|remove|change) a sweep |lock |unlock |group |ungroup |change the (light|accuracy|power floor|bench\u2019s settings)$)/;
 /* after a step: the view goes to the tab the change is on, and says so, and the panel of a part not on show closes */
-function showStep(before, word) {
+function showStep(before, step, word, what) {
   const to = isWhole(before) ? '' : tabOfStep(before);
   if (to) { switchTab(to); toast(word + ' on ' + benchName(to)); }
+  else if (UNSEEN.test(what)) toast(word + ': ' + what);
+  pickAgain(before, step);
   for (const id of [...extraSel]) { const e = getEl(id); if (!e || !onTab(e)) extraSel.delete(id); }
   const sel = selectedId && getEl(selectedId);
   if (selectedId && (!sel || !onTab(sel))) selectOne(null);
@@ -79100,21 +79162,21 @@ function goBack(step) {
 }
 function undo() {
   if (!history.length) return;
-  const step = history.pop();
+  const what = undoWords(), step = history.pop();
   const before = snapshot(isWhole(step));        // (what the sweeps move, as it was before them)
-  future.push(before);
+  future.push(before); keepPicked(before);
   goBack(step);
-  showStep(before, 'Undone');
+  showStep(before, step, 'Undone', what);
   changed(true);
 }
 
 function redo() {
   if (!future.length) return;
-  const step = future.pop();
+  const what = redoWords(), step = future.pop();
   const before = snapshot(isWhole(step));
-  history.push(before);
+  history.push(before); keepPicked(before);
   goBack(step);
-  showStep(before, 'Redone');
+  showStep(before, step, 'Redone', what);
   changed(true);
 }
 /* ---------- The layout as a vector drawing ----------
@@ -88332,7 +88394,7 @@ function fillPlay() {
         const r = rendering(), stop = sweepStoppedAt(el, path), slow = swSlow(el, path);
         status.textContent = r ? sweepJobSaid().text + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '')
           : slow ? slow[0]
-            : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + '. Play takes it up again.' : '';
+            : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + (stoppedChanged(stop) ? '. The bench has changed since, so Play may start it again from the first step.' : '. Play takes it up again.') : '';
         const v0 = r ? null : sweepBack(el, path);
         back.hidden = v0 === null;
         if (v0 !== null) back.textContent = 'Back to ' + fmtNum(v0) + (unit ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
@@ -92282,6 +92344,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     undo() { undo(); traceScene(); }, redo() { redo(); traceScene(); },
     // (tests) the undo steps kept: how many, and the text they hold in all
     checkpoint() { checkpoint(); },
+    adopt(d) { adoptBench(d); },         // (a bench taken up as one Undo step, as a script's is)
     historyInfo() { return { steps: history.length, chars: history.reduce((n, x) => n + x.length, 0) }; },
     // (tests) the bench's Light settings as they stand
     light() { return Object.assign({}, lightOf()); },

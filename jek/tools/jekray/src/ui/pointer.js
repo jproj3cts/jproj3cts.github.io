@@ -478,7 +478,10 @@ export function wirePointer() {
     }
     if (drag.mode === 'measure') { measureMove(px, py, e); return; }
     if (drag.mode === 'move') {
-      if (drag.el.locked || !drag.group.length) return;
+      if (drag.el.locked || !drag.group.length) {
+        if (drag.el.locked && !drag.said && Math.hypot(px - drag.px0, py - drag.py0) >= 3) { drag.said = true; toast(drag.el.name + ' is locked in place'); }
+        return;
+      }
       if (!drag.started) {
         if (Math.hypot(px - drag.px0, py - drag.py0) < 3) return;
         checkpoint(); drag.started = true; sweepsGiveWay(drag.group, MOVES.slide); drag.swept = MOVES.slide.map(k => sweepLeft(drag.el, k));

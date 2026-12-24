@@ -6574,7 +6574,7 @@ const TESTS = [
   { group: 'Tabs and link planes', light: 'field' },
   {
     name: 'Undo and Redo go to the tab the change is on, and no panel stays open for a part of another tab',
-    why: 'a lens deleted on one tab, then the other shown: Undo brings it back and shows its tab, Redo takes it away there. A mirror moved to another tab, its panel open, then Undo: the bench goes back with it. A tab closed comes back, and is shown',
+    why: 'a lens deleted on one tab, then the other shown: Undo brings it back, selected, and shows its tab, Redo takes it away there. A mirror moved to another tab, its panel open, then Undo: the bench goes back with it. A tab closed comes back, and is shown',
     want: 1, tol: 0, unit: '',
     run: J => {
       const doc = rigDoc(), bad = [], tab = () => J.serialize().tab, tabs = () => [...doc.querySelectorAll('#benchTabs button[role="tab"]')], said = () => doc.getElementById('toast').textContent;
@@ -6582,7 +6582,7 @@ const TESTS = [
         { type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 50, bench: 'b1' }, { type: 'mirror', id: 'M', name: 'Mirror', x: 50, y: 0, angle: 45, bench: 'b2' }] }); J.showTab('Focusing'); };
       const del = () => [...doc.querySelectorAll('#panel button')].find(b => b.textContent === 'Delete').click();
       start(); J.select('Lens'); del(); J.showTab('Folding'); J.select('Mirror');
-      J.undo(); if (tab() !== 'b1' || !J.byName('Lens') || J.selectedName() || !/Undone on Focusing/.test(said())) bad.push('undo: ' + [tab(), J.selectedName(), said()]);
+      J.undo(); if (tab() !== 'b1' || !J.byName('Lens') || J.selectedName() !== 'Lens' || !/Undone on Focusing/.test(said())) bad.push('undo: ' + [tab(), J.selectedName(), said()]);
       J.showTab('Folding'); J.redo(); if (tab() !== 'b1' || J.byName('Lens')) bad.push('redo: ' + tab());
       start(); J.select('Lens'); const sel = [...doc.querySelectorAll('#panel select')].find(s => [...s.options].some(o => o.textContent === 'Folding'));
       sel.value = 'b2'; sel.dispatchEvent(new (doc.defaultView.Event)('change'));
@@ -20815,8 +20815,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A part above or below the beam height says by how much, in words, under its name',
-    why: 'it had an arrow and a length, which a tester had to guess at',
+    name: 'A part not at the usual height says its height under its name',
+    why: 'it had an arrow and a length, which a tester had to guess at; then “5 mm above beam height”, beside a source that stood as high (SP-297)',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async J => {
       const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
@@ -20825,7 +20825,7 @@ const TESTS = [
         P.fillText = function (t) { seen.add(String(t)); return was.apply(this, arguments); };
         J.load({ format: 'jekray', version: 1, elements: [5, 75, 95.5].map((z, i) => ({ type: 'mirror', id: 'M' + i, name: 'M' + i, x: 40 * i, y: 0, z, angle: 180 })) }); await frames(10);
       } finally { P.fillText = was; }
-      const got = [...seen].filter(t => /beam height/.test(t)).sort(), ok = got.join('|') === '20.5 mm above beam height|70 mm below beam height';
+      const got = [...seen].filter(t => /height/.test(t)).sort(), ok = got.join('|') === 'height 5 mm (usual 75)|height 95.5 mm (usual 75)';
       if (!ok) console.log('height words', [...seen].join('|'));
       return ok ? 1 : 0;
     },
@@ -22773,6 +22773,163 @@ const TESTS = [
       if (!out.every(Boolean)) console.log('dot kept', JSON.stringify(out));
       return out.every(Boolean) ? 1 : 0;
     }),
+  },
+  {
+    name: 'A Diffraction tab left for Rays is open again when the field is back; one left by hand stays left',
+    why: 'the panel stayed on the Screen tab (SP-284). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), on = () => D.querySelector('#panel .rt-tabs .rt-tab.on').textContent, out = [];
+      const light = async id => { D.getElementById(id).click(); await wait(300); }, tab = async t => { [...D.querySelectorAll('#panel .rt-tabs .rt-tab')].find(b => b.textContent === t).click(); await wait(100); };
+      J.load({ format: 'jekray', version: 1, light: LM.field, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, popN: 128 }, { type: 'screen', id: 'C', name: 'Sc', x: 40, y: 0, angle: 180 }] });
+      J.select('Sc'); await wait(100); const first = on(); await tab('Diffraction');
+      await light('btnLightRays'); out.push(on() === first);
+      await light('btnLightField'); out.push(on() === 'Diffraction');
+      await light('btnLightRays'); await tab('Rays'); await light('btnLightField'); out.push(on() !== 'Diffraction');
+      await tab('Diffraction'); await light('btnLightRays'); await tab(first); await light('btnLightField'); out.push(on() === first);
+      if (!out.every(Boolean)) console.log('tab back', JSON.stringify([out, on()]));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'A part’s colour chosen, its row says so at once, the colour box still in focus',
+    why: 'the word “default” stayed and Default stayed off until the box was left (SP-294). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40 }] });
+      J.select('Lens'); await wait(100);
+      const h3 = [...D.querySelectorAll('#panel h3')].find(x => /^Colours/.test(x.textContent)); let col = D.querySelector('#panel input[data-colour=fillColour]'); if (!col.getClientRects().length) h3.click();
+      col = D.querySelector('#panel input[data-colour=fillColour]'); const row = col.closest('.rt-partcol'), says = () => row.querySelector('.rt-colstate').textContent, off = () => row.querySelector('[data-default]').disabled;
+      out.push(says() === 'default', off()); W.focus(); col.focus(); out.push(D.activeElement === col);
+      col.value = '#dd0e0e'; col.dispatchEvent(new W.Event('input', { bubbles: true })); await wait(200);
+      out.push(D.activeElement === col, says() === '', !off());
+      row.querySelector('[data-default]').click(); await wait(200); out.push(says() === 'default', off(), !J.byName('Lens').fillColour);
+      if (!out.every(Boolean)) console.log('colour row', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'A locked part dragged on the bench says that it is locked, and does not move; a click on it says nothing',
+    why: 'the drag did nothing and said nothing (SP-298). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), toast = D.getElementById('toast'), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      const drag = async dx => {
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40, length: 20, locked: true }] }); J.setView({ cx: 0, cy: 0, scale: 8 }); toast.textContent = ''; await wait(80);
+        const r = cv.getBoundingClientRect(), P = (t, x, b) => cv.dispatchEvent(new W.PointerEvent(t, { clientX: r.left + r.width / 2 + x, clientY: r.top + r.height / 2 - 20, pointerId: 11, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse' }));
+        P('pointerdown', 0, 1); if (dx) { P('pointermove', dx / 2, 1); P('pointermove', dx, 1); } P('pointerup', dx, 0); await wait(60);
+        return [J.selectedName(), toast.textContent, J.byName('Lens').x];
+      };
+      const click = await drag(0), pull = await drag(60);
+      out.push(click[0] === 'Lens', !/locked/.test(click[1]), pull[1] === 'Lens is locked in place', pull[2] === 0);
+      if (!out.every(Boolean)) console.log('locked drag', JSON.stringify([out, click, pull]));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'Undo of a paste selects what was selected before it, and Redo the pasted parts; a part deleted comes back selected',
+    why: 'nothing was selected after any of them (SP-299). A part selected meanwhile stays so when a step adds or takes away none. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [], names = () => J.sel().join();
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40 }, { type: 'mirror', id: 'M', name: 'Mirror', x: 60, y: 0, angle: 180 }] });
+      J.select('Lens'); benchKey('a', { target: rigDoc().getElementById('bench') });
+      const dup = async () => { D.getElementById('btnEdit').click(); D.querySelector('#editMenu [data-edit="dup"]').click(); await wait(60); };
+      await dup(); const copy = J.sel()[0]; out.push(copy !== 'Lens' && J.sel().length === 1);
+      J.undo(); out.push(names() === 'Lens');
+      J.redo(); out.push(names() === copy);
+      J.undo(); J.select('Mirror'); [...D.querySelectorAll('#panel button')].find(b => b.textContent === 'Delete').click(); await wait(60);
+      J.undo(); out.push(names() === 'Mirror');
+      benchKey('ArrowUp'); await wait(60); J.select('Lens'); J.undo(); out.push(names() === 'Lens');
+      if (!out.every(Boolean)) console.log('undo selects', JSON.stringify([out, copy, names()]));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'A round beam’s spot diagram is round: a millimetre up is as long as a millimetre across',
+    why: 'each axis had a scale of its own, so the circle was drawn as an ellipse as wide as the panel (SP-301). The dots drawn, as many pixels up as across within 3%. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      J.load({ format: 'jekray', version: 1, light: LM.rays, elements: [{ type: 'source', id: 's', name: 'S', x: -40, y: 0, angle: 0, wavelength: 633, width: 4, divergence: 0, rays: 9, pattern: 'hex', gauss: false }, { type: 'screen', id: 'c', name: 'Sc', x: 60, y: 0, angle: 180, length: 25, absorb: true }] });
+      J.select('Sc', 'rays'); await wait(150);
+      const list = [...D.querySelectorAll('#panel select')].find(s => [...s.options].some(o => o.value === 'spot')); if (list.value !== 'spot') { list.value = 'spot'; list.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(150); }
+      const P = W.CanvasRenderingContext2D.prototype, was = P.arc;
+      const read = async act => { const at = []; P.arc = function (x, y, r) { if (this.canvas.isConnected && this.canvas._full && Math.abs(r - 1.8) < 1e-9 && this.canvas.height > 60) at.push([x, y]); return was.apply(this, arguments); }; try { act(); await wait(200); } finally { P.arc = was; }
+        const span = k => Math.max(...at.map(q => q[k])) - Math.min(...at.map(q => q[k])); return [at.length, span(0), span(1)]; };
+      const again = () => { J.select(null); J.select('Sc', 'rays'); }, a = await read(again); out.push(a[0] > 20, Math.abs(a[2] / a[1] - 1) < 0.03, a[2] > 60);
+      const cv = [...D.querySelectorAll('#panel canvas')].find(c => c._full && c._area), F = cv._full; out.push(Math.abs((F.x[1] - F.x[0]) / cv._area.w / ((F.y[1] - F.y[0]) / cv._area.h) - 1) < 0.03);
+      if (!out.every(Boolean)) console.log('spot', JSON.stringify([out, a]));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'The ruler’s strip stands clear of the light and view switches, however narrow the bench',
+    why: 'with a panel open it lay under them (SP-291): benches of 380 to 1300 px, the strip’s buttons and the switches’ apart in each. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const bad = [];
+      for (const width of [380, 700, 900, 1300]) await asReader(async ({ J, D, wait }) => {
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40 }] }); if (width > 600) J.select('Lens');
+        D.getElementById('btnMeasure').click(); await wait(300);
+        const bar = D.getElementById('measureBar').getBoundingClientRect(); if (!bar.width) bad.push(width + ' no strip');
+        for (const q of [...D.querySelectorAll('.rt-v3dswitch, #benchTabs')]) { const r = q.getBoundingClientRect(); if (r.width && r.height && r.left < bar.right && bar.left < r.right && r.top < bar.bottom && bar.top < r.bottom) bad.push(width + ' ' + q.className); }
+      }, { width });
+      if (bad.length) console.log('ruler strip', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'Undo names a sweep added, changed or taken away, a height set, and a part locked or unlocked',
+    why: 'they read “change Source 1”, “move 4 parts” and “change” (SP-295). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), bad = [], sweep = { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'sine' };
+      const words = () => { D.getElementById('btnUndo').dispatchEvent(new W.Event('pointerenter')); return D.getElementById('btnUndo').title.replace(/ \(.*/, ''); };
+      const bench = els => ({ format: 'jekray', version: 1, elements: els.map((o, i) => ({ type: 'lens', id: 'L' + i, name: 'Lens ' + (i + 1), x: 40 * i, y: 0, angle: 0, f: 40, ...o })) });
+      for (const [from, to, want] of [[[{}], [{ sweeps: { x: sweep } }], 'Undo add a sweep to Lens 1'], [[{ sweeps: { x: sweep } }], [{ sweeps: undefined }], 'Undo remove a sweep from Lens 1'],
+        [[{ sweeps: { x: sweep } }], [{ sweeps: { x: { ...sweep, max: 2 } } }], 'Undo change a sweep of Lens 1'], [[{}, {}], [{ z: 80 }, { z: 80 }], 'Undo change the height of 2 parts'],
+        [[{}], [{ locked: true }], 'Undo lock Lens 1'], [[{ locked: true }], [{ locked: undefined }], 'Undo unlock Lens 1'], [[{}], [{ x: 3 }], 'Undo move Lens 1'], [[{}], [{ f: 60 }], 'Undo change Lens 1']]) {
+        J.load(bench(from)); const d = JSON.parse(JSON.stringify(J.serialize())); to.forEach((o, i) => Object.assign(d.elements[i], o)); J.adopt(d); const got = words(); if (got !== want) bad.push(got + ' for ' + want);
+      }
+      if (bad.length) console.log('step words', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'Undo and Redo say what they did where the bench’s parts show nothing of it',
+    why: 'Undo took back the change of light, not the last move, without a word (SP-280). The light, a sweep and a lock are said; a part moved is seen, so not said. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], t = D.getElementById('toast');
+      const said = (f, want) => { t.textContent = ''; f(); if (t.textContent !== want) bad.push(t.textContent + ' for ' + want); };
+      J.load({ format: 'jekray', version: 1, light: LM.rays, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40 }] });
+      J.select('Lens'); benchKey('ArrowUp'); await wait(60); D.getElementById('btnLightEnv').click(); await wait(100);
+      said(() => J.undo(), 'Undone: change the light'); said(() => J.redo(), 'Redone: change the light'); J.undo(); said(() => J.undo(), '');
+      const d = JSON.parse(JSON.stringify(J.serialize())); d.elements[0].locked = true; J.adopt(d); said(() => J.undo(), 'Undone: lock Lens');
+      if (bad.length) console.log('undo says', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'A stopped render says when the bench has changed since, so that Play may not take it up where it was',
+    why: '“Play takes it up again” stood after the lens was moved, and Play then began again (SP-308). Put back where it was, it is taken up again, whatever the sweep’s rate and the locks. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      J.load(bench('stopped', [src({ name: 'HeNe', x: -60, gauss: true, w0: 1, popN: 128 }), bk7Lens({ name: 'Lens', sweeps: { x: { min: -4, max: 4, freq: 0.5, phase: 0, wave: 'triangle', steps: 24 } } }), screen({ name: 'Screen', x: 60 })], { light: LM.field }));
+      J.select(null); D.getElementById('btnSweepsWin').click(); await wait(60);
+      const line = () => (D.querySelector('#swPlayList .rt-swsub') || { textContent: '', hidden: true }), said = () => line().hidden ? '' : line().textContent, btn = () => D.querySelector('#swPlayList tr[data-k]:not(.rt-swsub) button');
+      btn().click(); for (let i = 0; i < 400 && !(J.layers().rendering && / [2-9] of 24/.test(said())); i++) await wait(10);
+      btn().click(); await wait(100); const seen = [said()];
+      for (const y of [1, 0]) { J.select('Lens'); benchKey(y ? 'ArrowUp' : 'ArrowDown'); await wait(200); seen.push(said()); }
+      J.byName('Lens').sweeps.x.freq = 0.4; J.byName('Screen').locked = true; for (const k of ['ArrowUp', 'ArrowDown']) benchKey(k); await wait(200); seen.push(said());
+      D.getElementById('sweepsClose').click();
+      out.push(/Play takes it up again/.test(seen[0]), /stopped at step \d+ of 24\. The bench has changed since, so Play may start it again from the first step/.test(seen[1]) && !/takes it up/.test(seen[1]), seen[2] === seen[0], seen[3] === seen[0]);
+      if (!out.every(Boolean)) console.log('stopped, edited', JSON.stringify([out, seen]));
+      return out.every(Boolean) ? 1 : 0;
+    },
   },
   {
     name: 'A straight order reads 0.00°, a ray’s s and p halves are one ray under the Rays plot, a pattern’s rays are counted beside Rays, and a waist’s size and place have a row each',

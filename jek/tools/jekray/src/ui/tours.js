@@ -780,7 +780,8 @@ export function wireTours() {
     const varSel = document.getElementById('scanVar'), targetSel = document.getElementById('scanTarget'), metricSel = document.getElementById('scanMetric');
     const famBox = document.getElementById('scanFam'), cv = document.getElementById('scanPlot'), result = document.getElementById('scanResult');
     const runBtn = document.getElementById('scanRun'), setBox = document.getElementById('scanSet');
-    cv.after(plotSaveRow(cv, true));
+    cv.after(plotSaveRow(cv, true, h('button', { class: 'rt-zb', type: 'button', id: 'scanMore', title: 'Export data…: this scan as JSON, Excel, NumPy or MATLAB, with the rest of the bench’s numbers if wanted',
+      onclick: () => document.getElementById('btnExportData').click() }, 'More formats…')));
     // what it measures (the tab of measures and the one picked in it), kept in the browser as its Steps are: found again
     // wherever the part measured offers it
     const measure = () => {

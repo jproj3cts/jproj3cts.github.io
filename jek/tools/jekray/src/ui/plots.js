@@ -283,7 +283,7 @@ function plotSaveBtns(cv, more) {
   // one Free account badge for them all, the reason in each one's title (more: another save beside them, a part's Data)
   return acctMark(h('span', { class: 'rt-save' }, b('PNG', 'png', 'Save this plot as a picture'), b('CSV', 'csv', 'Save the numbers behind this plot'), more || null), 'save plots');
 }
-export function plotSaveRow(cv, hidden) { const r = h('div', { class: 'rt-zoom rt-saverow' }, plotSaveBtns(cv)); r.hidden = !!hidden; cv._saveRow = r; return r; }
+export function plotSaveRow(cv, hidden, more) { const r = h('div', { class: 'rt-zoom rt-saverow' }, plotSaveBtns(cv, more)); r.hidden = !!hidden; cv._saveRow = r; return r; }
 export function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       // (beside: a button that goes next to Reset)
   // curves that rise from zero stretch up and down from their baseline, wherever the cursor is
   const yAt = p => yFromBase && yFromBase() ? 0 : p;

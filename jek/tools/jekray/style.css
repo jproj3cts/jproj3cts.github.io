@@ -1383,8 +1383,9 @@
   #sweepsDock [data-swpane="scan"] .rt-rows > .rt-f > :is(select:not(.rt-two), input) { height: 1.35rem; }
   #sweepsDock [data-swpane="scan"] .rt-rows > .rt-f > :is(label, .rt-fname) { padding: 0; }
   #sweepsDock .rt-rows > .rt-f > select.rt-two { height: 2.4rem; line-height: 1.15; white-space: normal; }
-  [data-swpane="scan"] .rt-lread { line-height: 1.75rem; height: 1.75rem; margin: 0; padding-right: 6.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  [data-swpane="scan"] .rt-lread { line-height: 1.75rem; height: 1.75rem; margin: 0; padding-right: 13rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   [data-swpane="scan"] .rt-lread + .rt-saverow { margin: -1.75rem 0 0; min-height: 1.75rem; align-self: flex-end; }
+  @media (max-width: 900px) { [data-swpane="scan"] .rt-lread { padding-right: 9.6rem; } #scanMore { font-size: 0; } #scanMore::before { content: 'More…'; font-size: 0.75rem; } }
   #scanPlot[style*="display: block"] ~ .rt-scan-what { display: none; }          /* (what the tab does, said where its plot will be) */
   [data-swpane="scan"] > div > .rt-actions { flex-wrap: wrap; gap: 0.3rem 0.4rem; }
   [data-swpane="scan"] > div > .rt-actions .rt-btn { padding: 0.15rem 0.7rem; max-width: 100%; box-sizing: border-box; }

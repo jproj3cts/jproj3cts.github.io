@@ -4642,6 +4642,27 @@ const TESTS = [
     },
   },
   {
+    name: 'Export data keeps its rows where they are while the plots are counted, and comes with a new scan’s results ticked, from the button beside the scan’s own PNG and CSV',
+    why: 'the row of plots was a line longer while they were counted, so the rows below it moved up under the pointer 9.8 px as the count came; and after a scan its results were there unticked, to be found (SP-237). A lens scanned, More formats… pressed: the window opens with Sweep results ticked, no row moves; opened again with nothing new, they are not. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => D.getElementById(id), out = [];
+      const until = async f => { for (let i = 0; i < 400 && !f(); i++) await wait(20); return f(); };
+      const tops = () => ['screens', 'beams', 'sweeps', 'bench'].map(k => Math.round($('dataKind-' + k).closest('label').getBoundingClientRect().top)).join();
+      J.load(bench('expscan', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ name: 'Lens', sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }), screen({ name: 'Screen', x: 60 })]));
+      const opened = async b => { b.click(); const early = tops(), counting = /counting/.test($('dataKinds').textContent); await until(() => !/counting/.test($('dataKinds').textContent)); const late = tops(), on = $('dataKind-sweeps').checked; $('dataClose').click(); return { counting, still: early === late, on, early, late }; };
+      try {
+        const none = await opened($('btnExportData')); out.push(none.counting, none.still, !none.on);
+        $('btnScan').click(); await wait(60); $('scanRun').click(); await wait(60); await until(() => !$('scanRun').disabled);
+        const more = $('scanMore'); out.push(!!more && more.getBoundingClientRect().width > 0);
+        const after = await opened(more || $('btnExportData')); out.push(after.still, after.on);
+        const again = await opened($('btnExportData')); out.push(again.still, !again.on);
+        if (!out.every(Boolean)) console.log('export scan', JSON.stringify([out, none, after, again]));
+      } finally { if ($('dataDialog').open) $('dataDialog').close(); $('sweepsClose').click(); }
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'While the optimiser, a sensitivity run or the trials work, the bench stands as it was set, and a change to it or another bench opened ends them and says so',
     why: 'the page draws, saves and keeps for Undo what the bench is between a study\u2019s slices: a step of the study caught there was drawn, and saved. A change made meanwhile was written over, or the study went on with half its steps of another bench (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -12609,7 +12630,7 @@ const TESTS = [
     why: 'the diffraction at each screen was worked out inside the click, so the menu looked dead for as long as it took (1 when the window is open, saying so, with nothing begun)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      const d = rigDoc(), dlg = d.getElementById('dataDialog'), said = () => d.getElementById('dataKinds').textContent;
+      const d = rigDoc(), dlg = d.getElementById('dataDialog'), said = () => d.getElementById('dataKinds').textContent + ' ' + d.getElementById('dataNote').textContent;
       J.load(bench('dwait', [src({ name: 'HeNe', x: -60, gauss: true, w0: 1, popN: 128 }), screen({ name: 'Screen', x: 60 })]));
       d.getElementById('btnExportData').click();
       const open = dlg.open, begun = !!d.querySelector('.rt-dataprobe'), waits = /being worked out/.test(said());

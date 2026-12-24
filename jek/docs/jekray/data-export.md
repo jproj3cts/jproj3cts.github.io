@@ -72,7 +72,7 @@ One table, a row for each Gaussian beam segment, from the face it starts at to t
 
 ### Sweep results
 
-Each parameter given a sweep (its part, path, range, wave, frequency in Hz, phase and its value now); each receiving horn's frequency sweep (frequency in GHz, S21 in dB, coupling); and what the bench's studies last found: **Sweeps › Scan**'s steps and readings, **Sweeps › Tolerance**'s sensitivity table and Monte Carlo trials, and **Sweeps › Optimise**'s values and goals at the start and at the best, with its merit trace by trace and its scan.
+Each parameter given a sweep (its part, path, range, wave, frequency in Hz, phase and its value now); each receiving horn's frequency sweep (frequency in GHz, S21 in dB, coupling); and what the bench's studies last found: **Sweeps › Scan**'s steps and readings, **Sweeps › Tolerance**'s sensitivity table and Monte Carlo trials, and **Sweeps › Optimise**'s values and goals at the start and at the best, with its merit trace by trace and its scan. After a scan or another study, **Export data** opens with **Sweep results** ticked; **More formats…**, beside the scan's own PNG and CSV, opens it too.
 
 ### The bench
 

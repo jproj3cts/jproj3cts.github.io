@@ -2,7 +2,7 @@ import { project } from '../state/project.js';
 import { curBench } from '../state/tabs.js';
 import { LIGHT_NAMES, getEl, lightMode, selected } from '../state/elements.js';
 import { DATA_FORMATS, dfWrite } from '../../../shared/core/datafiles.js';
-import { DATA_KINDS, dataCounts, gatherData, partsMeta, screensWhy, sweepsHeld } from '../engines/data-export.js';
+import { DATA_KINDS, STUDIES, dataCounts, gatherData, partsMeta, screensWhy, sweepsHeld } from '../engines/data-export.js';
 import { mainPanel, panelInto, pinBoxes, viewState, vs } from '../ui/panel.js';
 import { diffraction } from '../engines/pd-cavity.js';
 import { downloadFile, safeFileName, toast } from '../ui/actions.js';
@@ -155,17 +155,21 @@ export function wireDataExport() {
   }
   needMark(all, 'pro', PRO_ALL_WHAT);
   const counts = { plots: null };
+  // a scan or another study run since this was last open: its results come ticked
+  const seen = new WeakSet(); let fresh = false;
   const say = () => {
     const ks = kindsNow();
     const none = !project.elements.length;                              // an empty bench: nothing can be ticked
     go.disabled = !ks.length; all.disabled = none;
     note.textContent = none ? 'There is nothing on the bench to export.' : !ks.length ? 'Tick at least one kind of data.' : designWhy('export data') ? (/^Sign in/.test(designWhy('export data')) ? 'Exporting data needs JEKrayPro: sign in, top right.' : 'Exporting data needs JEKrayPro: subscribe from the account menu, or join a team with a plan.')
-      : NOTE;
+      : counts.plots === null ? COUNTING : NOTE;
     go.textContent = ks.length > 1 ? 'Export ' + ks.length + ' kinds' : 'Export';
   };
   // the note's room is its longest text's, so that a shorter one does not move the rows above it
   const NOTE = 'Each file says what it holds: the bench, the JEKray version, the date, every column’s unit and the settings of the parts the numbers come from.';
-  const noteRoom = () => { note.style.minHeight = ''; note.textContent = NOTE; note.style.minHeight = note.offsetHeight + 'px'; say(); };
+  // (said there while the plots are counted: in their own row it took a line more, and the rows below moved as it went)
+  const COUNTING = 'Counting the plots: the light at each part is being worked out for them. On a fine field that can take a while, and nothing here answers until it is done.';
+  const noteRoom = () => { note.style.minHeight = ''; note.style.minHeight = Math.max(...[NOTE, COUNTING].map(t => { note.textContent = t; return note.offsetHeight; })) + 'px'; say(); };
   const fill = () => {
     document.getElementById('dataTabs').hidden = project.benches.length < 2;
     const C = Object.assign(dataCounts(), counts);
@@ -174,20 +178,21 @@ export function wireDataExport() {
       const n = C[k], lab = document.createElement('label');
       lab.className = 'rt-check';
       lab.innerHTML = '<input type="checkbox" value="' + k + '"> <span class="rt-dk"><b></b><i></i></span>';
-      lab.querySelector('b').textContent = label + (n === null ? ' (counting…)' : ' (' + n + ')');
-      lab.querySelector('i').textContent = ': ' + (n === null ? 'the light at each part is being worked out for them. On a fine field that can take a while, and nothing here answers until it is done' : (k === 'sweeps' && sweepsHeld()) || (k === 'screens' && n === 0 && screensWhy()) || DATA_HINT[k]);
+      lab.querySelector('b').textContent = label + (n === null ? ' (…)' : ' (' + n + ')');
+      lab.querySelector('i').textContent = ': ' + (n === null ? 'counting the panels’ curves' : (k === 'sweeps' && sweepsHeld()) || (k === 'screens' && n === 0 && screensWhy()) || DATA_HINT[k]);
       const cb = lab.querySelector('input');
-      cb.checked = kept.kinds ? kept.kinds.includes(k) : k === 'readouts';
+      cb.checked = (kept.kinds ? kept.kinds.includes(k) : k === 'readouts') || (k === 'sweeps' && fresh);
       if (n === 0) { cb.checked = false; cb.disabled = true; lab.classList.add('off'); }
       cb.id = 'dataKind-' + k;
       list.append(lab);
     }
     say();
   };
-  list.addEventListener('change', () => { kept.kinds = kindsNow(); keep(); say(); });
+  list.addEventListener('change', () => { fresh = false; kept.kinds = kindsNow(); keep(); say(); });
   fmts.addEventListener('change', () => { kept.fmt = fmtNow(); keep(); say(); });
   btn.addEventListener('click', () => {
     counts.plots = null;
+    fresh = false; for (const s of Object.values(STUDIES)) if (s && !seen.has(s)) { seen.add(s); fresh = true; }
     const r = fmts.querySelector('input[value="' + (DATA_FORMATS[kept.fmt] ? kept.fmt : 'csv') + '"]');
     if (r) r.checked = true;
     fill();

@@ -390,11 +390,16 @@ export function diffractionSection(el, more) {
     const says = D ? curveWords(D, vs(el).diffView) : '';
     curveKey.textContent = says; curveKey.hidden = !says;
     cv.style.opacity = box.style.opacity = busy && !playing.size ? '0.5' : '';      // while sweeps play, each field shows as it arrives
+    // (nothing to draw: why, where the plot would be, and no plot or buttons for it. Its field on the way: the plot keeps its place)
+    const none = !D && !busy;
+    why.hidden = !none; frame.hidden = zoom.hidden = none;
     if (!D) {
       keyBox.style.display = 'none';
+      if (none) scaleRow.style.display = 'none';
       drawDiff(cv, null, el);
-      box.replaceChildren(h('p', { class: 'note' }, busy ? 'Computing the field\u2026' : lightMode() !== 'field' ? 'The diffracted field is worked out in the Diffracted field light model (Settings \u203a Diffracted field). In this model the readout reads the ' + (lightMode() === 'gauss' ? 'Gaussian beams.' : 'rays.') :
-        'No beam reaches the front of this screen. The field comes from Gaussian sources and from ray fans with a width or a divergence: a single ray has no aperture to diffract.'));
+      why.textContent = !none ? '' : lightMode() !== 'field' ? 'The diffracted field is worked out in the Diffracted field light model (Settings \u203a Diffracted field). In this model the readout reads the ' + (lightMode() === 'gauss' ? 'Gaussian beams.' : 'rays.') :
+        'No beam reaches the front of this screen. The field comes from Gaussian sources and from ray fans with a width or a divergence: a single ray has no aperture to diffract.';
+      box.replaceChildren(...(busy ? [h('p', { class: 'note' }, 'Computing the field\u2026')] : []));
       return;
     }
     drawDiff(cv, D, el);
@@ -458,8 +463,10 @@ export function diffractionSection(el, more) {
       ...notes.map(t => h('p', { class: 'note' }, t)));
   };
   const getZ = () => plotZoom(el, vs(el).diffView), redraw = () => drawDiff(cv, diffractionLater(el).D, el);
-  panel.append(tabs, scaleRow, plotFrame(cv, () => 'diff-' + vs(el).diffView, getZ, redraw), keyBox, curveKey,
-    zoomControls(cv, getZ, redraw, () => !['map', 'phase', 'pol'].includes(vs(el).diffView), more, face), box);
+  const why = h('p', { class: 'rt-plotnone', hidden: true }), frame = plotFrame(cv, () => 'diff-' + vs(el).diffView, getZ, redraw);
+  // (no zoom while nothing is drawn: the plot would come up later zoomed to where the wheel had been)
+  const zoom = zoomControls(cv, () => (cv._full ? getZ() : null), redraw, () => !['map', 'phase', 'pol'].includes(vs(el).diffView), more, face);
+  panel.append(tabs, scaleRow, why, frame, keyBox, curveKey, zoom, box);
   bindSync(cv, refresh);
 }
 

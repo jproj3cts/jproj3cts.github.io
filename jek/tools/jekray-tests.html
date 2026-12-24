@@ -20828,6 +20828,28 @@ const TESTS = [
     },
   },
   {
+    name: 'A Diffraction tab with no field says why where the plot would be, and the wheel zooms nothing there',
+    why: 'in Rays or Gaussian beams the tab was a tall blank plot with the reason under it, below the window’s foot, and the wheel over the blank zoomed the plot that came up later. The reason is shown at the plot’s place, no plot and no zoom buttons; a wheel over a plot still waiting is left to the panel; with the diffracted field on, the plot is there as it opens (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const load = (light, blocked) => J.load({ format: 'jekray', version: 1, light: { rays: light === 'rays', envelope: light === 'gauss', field: light === 'field' }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -40, y: blocked ? 60 : 0, angle: 0, wavelength: 633, width: 2, divergence: 0, gauss: true, w0: 1 }, { type: 'screen', id: 'C', name: 'Screen', x: 40, y: 0, angle: 180, length: 25 }] });
+      const show = async () => { J.select('Screen'); await frames(); const b = [...D.querySelectorAll('#panel button')].find(q => q.textContent === 'Diffraction'); if (b) b.click(); await frames(); };
+      const cv = () => D.querySelector('#panel .rt-diffcv'), seen = e => !!e && e.getClientRects().length > 0, why = () => [...D.querySelectorAll('#panel .rt-plotnone')].find(seen);
+      const wheel = () => { const e = new W.WheelEvent('wheel', { deltaY: -400, bubbles: true, cancelable: true, clientX: 5, clientY: 5 }); cv().dispatchEvent(e); return e.defaultPrevented; };
+      const out = [];
+      for (const [light, says] of [['rays', /reads the rays/], ['gauss', /reads the Gaussian beams/]]) {
+        load(light); await show();
+        out.push(!seen(cv()) && !!why() && says.test(why().textContent) && ![...D.querySelectorAll('#panel .rt-zoom')].some(seen) && !wheel());
+      }
+      load('field', true); await show(); out.push(!seen(cv()) && !!why() && /No beam reaches/.test(why().textContent));
+      load('field'); await show(); out.push(seen(cv()) && !why() && [...D.querySelectorAll('#panel .rt-zoom')].some(seen) && wheel());
+      if (!out.every(Boolean)) console.log('no field', JSON.stringify([out, why() && why().textContent]));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A spectrum analyser’s marker on the highest peak is drawn on its panel’s plot and read in its Readout',
     why: 'ticked, nothing on the panel changed: its marker was on its 3D screen only',
     want: 1, tol: 0, unit: ' (1 = as described)',

@@ -28,6 +28,7 @@ import './ui/app.js';
 import './ui/view3d.js';
 import './ui/sketcher.js';
 import './ui/dialog.js';
+import './ui/holes.js';
 import './ui/panel.js';
 import './ui/assembly.js';
 import './ui/drawing.js';

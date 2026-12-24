@@ -103,7 +103,7 @@ export function regenOpts() {
   // keep: the worker may keep what it makes in this browser, to open faster next time (ui/pro.js keepHere, as the autosave)
   const keep = keepHere();
   if (S) return { upto: S.at, preview: { at: S.at, feature: S.f }, keep };
-  if (E) return { upto: E.at, preview: { at: E.at, feature: E.f }, keep };
+  if (E) return { upto: E.at, preview: Object.assign({ at: E.at, feature: E.f }, E.made ? { made: E.made } : {}, E.f.type === 'hole' && E.isNew && !E.ownWay ? { seek: true } : {}), keep };
   return { keep };
 }
 let regenWaiters = [];
@@ -156,7 +156,7 @@ function busyShown() {
   clearTimeout(busyTimer);
   if (!app.busy) { busyFrom = 0; app.step = null; b.hidden = true; return; }
   if (!busyFrom) busyFrom = performance.now();
-  const s = app.step, all = app.file.tabs.filter(t => t.features).concat({ features: [app.editing, app.sketch].filter(Boolean).map(E => E.f) }), d = s && s.id && all.find(t => t.features.some(f => f.id === s.id)), f = d && d.features.find(x => x.id === s.id);
+  const s = app.step, all = app.file.tabs.filter(t => t.features).concat({ features: [app.editing, app.sketch, app.editing && app.editing.made && { f: app.editing.made }].filter(Boolean).map(E => E.f) }), d = s && s.id && all.find(t => t.features.some(f => f.id === s.id)), f = d && d.features.find(x => x.id === s.id);
   document.getElementById('busyText').textContent = s && s.draw ? 'Drawing the parts…' : f ? 'Making ' + f.name + (s.i !== undefined && d.features.length > 1 ? ' (' + (s.i + 1) + ' of ' + d.features.length + ')' : '') + '…' : 'Regenerating…';
   const left = STOP_AFTER - (performance.now() - busyFrom), can = !!KW.w && !!KW.busy;
   document.getElementById('busyStop').hidden = left > 0 || !can;

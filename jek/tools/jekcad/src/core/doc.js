@@ -27,6 +27,9 @@ export const MATERIALS = [
   ['PEEK', 1.32], ['Acetal (POM)', 1.41], ['Acrylic (PMMA)', 1.18], ['N-BK7 glass', 2.51], ['Fused silica', 2.20], ['Macor', 2.52],
 ];
 export const PART_COLOURS = ['#9aa7b4', '#e0892e', '#5b8fd1', '#6aa56a', '#c75a5a', '#b48ad0', '#d6b44a', '#4fb3b0'];
+/* those of a Part Studio begun since 24 Dec 2026 (palette: 2 in it): none is near the orange of what is selected. One
+   without the mark keeps the colours it always had */
+export const PART_COLOURS2 = ['#9aa7b4', '#5b8fd1', '#6aa56a', '#c75a5a', '#b48ad0', '#b5c96a', '#4fb3b0', '#a8587f'];
 /* the features, as the feature list names them, and each one's settings and their defaults */
 export const FEATURE_KINDS = {
   sketch: { label: 'Sketch', defaults: { plane: { std: 'top' }, ents: [], cons: [], dims: [] } },
@@ -92,6 +95,8 @@ export function normFeature(f, i) {
   }
   if (f.type === 'sketch') { o.cons = normCons(f.cons, o.ents); o.dims = normDims(f.dims, o.ents); }
   if (f.type === 'axis' && o.axis === undefined) o.axis = null;
+  // (a hole drilled up from its sketch's plane; one that goes down, as every hole did before, does not say)
+  if (f.type === 'hole' && f.flip === true) o.flip = true;
   // an imported file from the person's cloud folders: which file, and the version taken (jekray io/my-files.js)
   if (f.type === 'import' && f.src && isStr(f.src.id, 40) && /^[0-9a-f]{32}$/.test(f.src.id)) o.src = { id: f.src.id, v: Math.max(1, Math.floor(Number(f.src.v) || 1)), name: isStr(f.src.name, 200) ? f.src.name : '' };
   return o;
@@ -114,7 +119,9 @@ export function normDoc(d) {
   const hide = {};
   for (const k of ['origin', 'top', 'front', 'right']) if ((d.hide && typeof d.hide === 'object' && d.hide[k]) || (d.hidePlanes && k !== 'origin')) hide[k] = true;
   const rb = Number.isInteger(d.rollback) && d.rollback >= 0 && d.rollback < feats.length ? d.rollback : null;
-  return { format: CAD_FORMAT, version: CAD_VERSION, name: isStr(d.name, 120) && d.name.trim() ? d.name : 'Part Studio 1', units: 'mm', variables: vars, features: feats, rollback: rb, parts, hide };
+  // (an empty one has no parts whose colours could change)
+  const palette = d.palette === 2 || !feats.length ? { palette: 2 } : {};
+  return Object.assign({ format: CAD_FORMAT, version: CAD_VERSION, name: isStr(d.name, 120) && d.name.trim() ? d.name : 'Part Studio 1', units: 'mm', variables: vars, features: feats, rollback: rb, parts, hide }, palette);
 }
 export const newDoc = () => normDoc({});
 /* ---------- the whole document: tabs, each a Part Studio or an Assembly ----------
@@ -240,6 +247,6 @@ export function canMove(doc, i, j) {
 }
 /* a part's name, colour and density as the parts list shows them: its own, or the defaults by its place */
 export function partLook(doc, id, i) {
-  const p = doc.parts[id] || {}, mat = MATERIALS.find(m => m[0] === p.material);
-  return { name: p.name || 'Part ' + (i + 1), colour: p.colour || PART_COLOURS[i % PART_COLOURS.length], material: p.material || '', density: p.density || (mat ? mat[1] : 0), hidden: !!p.hidden };
+  const p = doc.parts[id] || {}, mat = MATERIALS.find(m => m[0] === p.material), cs = doc.palette === 2 ? PART_COLOURS2 : PART_COLOURS;
+  return { name: p.name || 'Part ' + (i + 1), colour: p.colour || cs[i % cs.length], material: p.material || '', density: p.density || (mat ? mat[1] : 0), hidden: !!p.hidden };
 }

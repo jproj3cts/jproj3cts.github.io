@@ -20,6 +20,7 @@ export function loadCad(base) {
 export function cadRun(K, kind, a, step) {
   if (kind === 'regen') return K.regen(a.doc, step ? Object.assign({}, a.opts, { step }) : a.opts);
   if (kind === 'refs') return K.refs(a.picks);
+  if (kind === 'frame') return K.frameOf(a.ref);
   if (kind === 'side') return K.sideOf(a.from, a.ref);
   if (kind === 'measure') return K.measure(a.picks, a.doc);
   if (kind === 'step') return K.exportStep(a.parts);

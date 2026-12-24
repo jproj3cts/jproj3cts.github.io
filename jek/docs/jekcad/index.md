@@ -32,7 +32,7 @@ Now double-click the sketch in the feature list, double-click its `40` and type 
 
 - **Double-click** a feature to edit it. Its dialog opens and the model is shown as it was before the feature, with the feature's result drawn over it.
 - **Right-click** a feature, or use its **⋯**, to rename, suppress, roll to, move up or down, hide (a sketch or plane), or delete it. **Edit its sketch** opens the sketch a feature was made from.
-- **Click** a sketch, or a feature made from one, and the sketch's dimensions show on the model. Double-click a dimension there, type a new value and press Enter: the part follows, and the sketch stays closed. **View › Sketch dimensions on the model** shows them for every visible sketch.
+- **Click** a sketch, or a feature made from one, and the sketch's dimensions show on the model, those to an edge of the part among them. Double-click a dimension there, type a new value and press Enter: the part follows, and the sketch stays closed. **View › Sketch dimensions on the model** shows them for every visible sketch.
 - **Click** any feature and the faces it made are tinted orange in the view. Click it again, click on nothing or press Esc to clear it.
 - **The eye** on a row shows or hides what the row is: the origin, a plane or a sketch. On a part's row it shows or hides the part. On a feature that made parts it shows or hides those parts. On a feature that changes a part, such as a fillet or a cut, it suppresses the feature, so you see the part without it.
 - **Drag** a feature to reorder it. A feature cannot move above anything it uses, such as its sketch or the part it changes.
@@ -59,11 +59,11 @@ Now double-click the sketch in the feature list, double-click its `40` and type 
 
 **Fly** moves a camera through the model: W A S D or the arrow keys move, the mouse looks round, Space and Ctrl go up and down, Shift is four times as fast and the wheel sets the speed. Esc lands, and the view carries on from where you stopped.
 
-**View** also has the display modes (shaded with edges, shaded, hidden edges drawn dashed, and edges only), the **section view**, which cuts the parts with the Top, Front or Right plane at a distance you set by its slider or type in its box (the × on its bar closes it; each part's cut face has a shade of its own), and the theme.
+**View** also has the display modes (shaded with edges, shaded, hidden edges drawn dashed, and edges only), the **section view**, which cuts the parts with the Top, Front or Right plane. It starts through the middle of the parts; its slider moves the cut, or type a distance in its box (the × on its bar closes it; each part's cut face has a shade of its own), and the theme.
 
 ## Choosing things
 
-A click picks a vertex, edge or face of a part, or a sketch region or plane. The item under the pointer is lit before you click. Each click adds what it picks to the selection, a click on something already chosen takes it out, and a click on nothing empties the selection. A drag from empty space selects by a box. The **Select** list limits picks to faces, edges, vertices, parts, sketch regions or planes.
+A click picks a vertex, edge or face of a part, or a sketch region or plane. The item under the pointer is lit before you click. Each click adds what it picks to the selection (a face, edge or vertex of a part that is selected whole takes the part's place), a click on something already chosen takes it out, and a click on nothing empties the selection. A drag from empty space selects by a box. The **Select** list limits picks to faces, edges, vertices, parts, sketch regions or planes.
 
 Whatever is selected when you start a feature goes into it. Select a sketch region and click Extrude, or select edges and click Fillet.
 

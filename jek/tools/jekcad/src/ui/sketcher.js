@@ -1456,7 +1456,9 @@ export function drawOverlay() {
     c.fillStyle = isSel ? C.sel : C.plane + '0.9)'; c.font = LABEL_FONT; c.fillText(P.name, ...labelSpot(cs));
   }
   // sketches not being edited: their shapes, and their regions lit when they can be chosen
-  for (const { f, F } of shownSketches()) {
+  // (one a Hole's panel has changed: as it is there)
+  for (const { f: f0, F } of shownSketches()) {
+    const f = app.editing && app.editing.made && app.editing.made.id === f0.id ? app.editing.made : f0;
     if (app.sketch && app.sketch.f.id === f.id) continue;
     const P = uv => project(toWorld(F, uv)), regionsOn = !field || field.kind === 'regions' || field.kind === 'sections';
     if (regionsOn) for (const r of regionsShown(f)) {
@@ -1533,7 +1535,8 @@ function modelDims(c, C) {
     // a picked sketch that is hidden shows its shapes too, so its dimensions have something to measure
     if (isPicked) { for (const e of f.ents) { c.strokeStyle = C.sel; c.lineWidth = 1.6; c.setLineDash(e.k ? [5, 4] : []); strokeEnt(c, e, P); } c.setLineDash([]); }
     for (const d of f.dims) {
-      if (d.r.some(r => { const e = E.get(r.e); return e && e.ref; })) continue;
+      // (one that only holds a shape brought in from the model is not a size of the sketch's)
+      if (!d.r.some(r => { const e = E.get(r.e); return e && !e.ref; })) continue;
       const at = dimPlace(d, E, P);
       if (!at) continue;
       const hov = SK.mhover && SK.mhover.dim === d.id;
@@ -1599,10 +1602,13 @@ export function modelDimEdit(L) {
 let boxSel = null;
 export function setBoxSel(b) { boxSel = b; drawOverlay(); }
 function fieldHasPlane(ed, key) { const f = ed.f, fk = ed.field && ed.field.key; const v = fk ? f[fk] : null; return v && !Array.isArray(v) && ((key.std && v.std === key.std) || (key.feature && v.feature === key.feature)); }
+const REGION_OF = new WeakMap();
 function fieldHasRegion(ed, sk, pt) {
   const f = ed.f, near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-5;
   const R = regionsShown(app.doc.features.find(x => x.id === sk) || { id: sk, ents: [] });
-  const regionOf = q => regionAt(R, q);
+  // (asked of every region at every drawing: each place is looked up once)
+  let M = REGION_OF.get(R); if (!M) REGION_OF.set(R, M = new Map());
+  const regionOf = q => { const k = q[0] + ',' + q[1]; if (!M.has(k)) M.set(k, regionAt(R, q)); return M.get(k); };
   const mine = regionOf(pt);
   if (f.sketch === sk && (f.regions || []).some(q => regionOf(q) === mine || near(q, pt))) return true;
   return (f.sections || []).some(s => s.sketch === sk && (s.regions || []).some(q => regionOf(q) === mine));

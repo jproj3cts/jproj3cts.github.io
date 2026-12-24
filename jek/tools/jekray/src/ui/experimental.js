@@ -6,8 +6,9 @@ import { V, project, selectOne } from '../state/project.js';
 import { makeElement, normElement, selected } from '../state/elements.js';
 import { STL_UNITS, meshCache, meshEncode, meshHullCache, parseSTL } from '../core/stl.js';
 import { DPR, H, W, asOnBench, benchBg, canvas, ctx, draw, halfSize, requestRender, setCtx, setDPR, setH, setW, wx, wy } from './render.js';
-import { snapVal } from './pointer.js';
+import { drag, snapVal } from './pointer.js';
 import { V3D } from './view3d.js';
+import { playing } from './sweeps.js';
 import { renderPanel, sheetShows } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { addElement, changed, toast, turnToLight, viewTakes } from './actions.js';
@@ -175,6 +176,8 @@ function iconsAhead() {
   aheadDue = true;
   window.requestIdleCallback(d => {
     aheadDue = false;
+    // (a hand on the bench, or a sweep playing, has the time between two frames to itself: a symbol takes as long as a frame)
+    if (drag || playing.size) { setTimeout(iconsAhead, 1000); return; }
     if (iconWaits.size) return;                                           // (those first: iconsSome comes back here)
     const p = project && palettesOn().flatMap(partsOf).find(q => !partIcons.has(q.key + '|' + benchBg()));
     if (!p) return;

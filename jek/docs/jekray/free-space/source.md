@@ -128,11 +128,11 @@ A source is drawn in 3D as a laser module, a tube 20 mm long held in a V-clamp. 
 
 | Body | What it is | As it comes |
 |---|---|---|
-| Laser head | a finned aluminium box with a black front plate and its cable at the back | 120 × 60 × 50 mm, the beam 25 mm above its base |
-| Tunable diode laser | a coloured cover on a black base, with the grating's adjuster and connectors at the back | 240 × 90 × 90 mm, the beam 50 mm above its base |
+| Laser head | a finned aluminium box with a black front plate | 120 × 60 × 50 mm, the beam 25 mm above its base |
+| Tunable diode laser | a coloured cover on a black base, four screws in its top | 240 × 90 × 90 mm, the beam 50 mm above its base |
 | HeNe tube | a cylinder in two clamping rings | 300 mm long, 45 mm across |
 
-Set its size, how high the beam leaves above its base, its colour, the lettering on its top and whether it carries the yellow laser warning label (a HeNe tube does when you pick it). A short cable runs from its back down to the breadboard. The shapes are general ones, of no maker's laser. A housing stands on its own posts at the bench's beam height and needs no stock holder. If the beam is lower than the housing's base allows, the panel says how far the housing goes into the breadboard.
+Set its size, how high the beam leaves above its base, its colour, the lettering on its top and whether it carries the yellow laser warning label (a HeNe tube does when you pick it). Under **External control** its back has two BNC jacks, for the power (mod) and the frequency (fm), and wires plug into them. The shapes are general ones, of no maker's laser. A housing stands on its own posts at the bench's beam height and needs no stock holder. If the beam is lower than the housing's base allows, the panel says how far the housing goes into the breadboard.
 
 A housing is solid: it and its posts stop light that meets them, in the plane and at other heights. The light it gives is the same as with any other body.
 

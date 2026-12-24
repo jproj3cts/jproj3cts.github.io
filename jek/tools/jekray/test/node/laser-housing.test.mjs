@@ -34,12 +34,12 @@ const closed = T => {
 const volume = T => { let v = 0; for (let i = 0; i < T.length; i += 9) v += (T[i] * (T[i + 4] * T[i + 8] - T[i + 5] * T[i + 7]) - T[i + 1] * (T[i + 3] * T[i + 8] - T[i + 5] * T[i + 6]) + T[i + 2] * (T[i + 3] * T[i + 7] - T[i + 4] * T[i + 6])) / 6; return v; };
 test('each piece is a closed solid facing outwards, behind where the light leaves, its posts down to the table', () => {
   for (const k of KINDS) for (const size of [{}, { bodyL: 30, bodyW: 8, bodyH: 8, bodyB: 4 }, { bodyL: 900, bodyW: 200, bodyH: 150, bodyB: 75 }]) {
-    const e = E.EL.normElement(src({ body: k, ...size })), st = H.laserStand(e, 200);
+    const e = E.EL.normElement(src({ body: k, ext: true, ...size })), st = H.laserStand(e, 200);
     for (const p of H.laserPieces(e).concat(st)) {
       assert.equal(closed(p.T), true, k); assert.ok(volume(p.T) > 0, k + ' faces outwards');
       for (let i = 0; i < p.T.length; i += 3) assert.ok(Number.isFinite(p.T[i]) && p.T[i] <= -0.29, k + ': nothing in front of its beam');
     }
-    for (const p of st) { const z = [...p.T].filter((_, i) => i % 3 === 2); assert.ok(Math.abs(Math.min(...z) + 200) < 1e-4 && Math.abs(Math.max(...z) + H.laserUnder(e)) < 1e-4); }
+    { const p = st, z = [...p.T].filter((_, i) => i % 3 === 2); assert.ok(Math.abs(Math.min(...z) + 200) < 1e-4 && Math.abs(Math.max(...z) + H.laserUnder(e)) < 1e-4); }
   }
   const e = E.EL.normElement(src({ body: 'head' })); assert.equal(H.laserStand(e, 25), null, 'on the table already');
 });
@@ -63,4 +63,13 @@ test('its housing and its posts stop light that crosses them; light over the top
   const post = -Math.max(15.9, 0.14 * 120), under = await across(undefined, 25, post);
   assert.notEqual(await across('head', 25, post), under, 'a post stands in the way');
   assert.equal(await across('head', 25, -60), await across(undefined, 25, -60), 'between the posts it goes by');
+});
+
+test('its back is bare until it is under external control: then a BNC jack at each modulation port', async () => {
+  const { portsOf } = await import('../../src/engines/fibre.js');
+  for (const body of KINDS) {
+    const off = E.EL.normElement(src({ body })), on = E.EL.normElement(src({ body, ext: true })), back = e => Math.min(...H.laserPieces(e).flatMap(p => [...p.T].filter((_, i) => i % 3 === 0)));
+    assert.ok(Math.abs(back(off) + off.bodyL) < 1e-3, body + ': nothing sticks out behind'); assert.equal(H.laserJacks(off).length, 0); assert.equal(portsOf(off).length, 0);
+    assert.deepEqual(portsOf(on).map(p => [p.name, p.x, p.y]), H.laserJacks(on).map(([x, y], i) => [['mod', 'fm'][i], x, y]));
+  }
 });

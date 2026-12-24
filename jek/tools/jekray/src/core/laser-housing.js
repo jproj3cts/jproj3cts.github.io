@@ -73,28 +73,12 @@ function lhRect(a0, a1, b0, b1, r = 0) {
   [[a1 - r, b0 + r, -90], [a1 - r, b1 - r, 0], [a0 + r, b1 - r, 90], [a0 + r, b0 + r, 180]].forEach(([a, b, d]) => { for (let k = 0; k <= 6; k++) { const t = (d + 15 * k) * Math.PI / 180; out.push([a + r * Math.cos(t), b + r * Math.sin(t)]); } });
   return out;
 }
-/* its cable: a hexagonal gland at the back, z above the beam, and the lead out of it, bent over to run straight down to
-   the housing's underside (laserStand takes it on to the table). lhLead: the lead's radius, and where its straight run is */
-const lhGland = el => {
-  const lo = -laserUnder(el), hi = laserTop(el), hene = el.body === 'hene', tun = el.body === 'tunable';
-  const z = hene ? 0 : tun ? lo + 0.6 * (hi - lo) : (lo + hi) / 2, r = Math.max(0.5, Math.min(6, el.bodyW / 6, (hi - lo) / 8));
-  return { z, r };
-};
-function lhLead(el) {
-  const { z, r } = lhGland(el), lo = -laserUnder(el), rc = 0.55 * r, B = Math.min(5 * rc, 0.9 * (z - lo)), x0 = -el.bodyL - 2.4 * r;
-  return { z, r, rc, B, x0, x: x0 - B, lo };
-}
-function lhCable(el) {
-  const { z, r, rc, B, x0, x, lo } = lhLead(el), n = 24, m = 12, rings = [];
-  const ring = (cx, cz, t) => Array.from({ length: n }, (_, i) => { const a = 2 * Math.PI * i / n, u = rc * Math.cos(a), v = rc * Math.sin(a); return [cx - v * Math.sin(t), u, cz + v * Math.cos(t)]; });
-  for (let i = 0; i <= m; i++) { const t = Math.PI / 2 * i / m; rings.push(ring(x0 - B * Math.sin(t), z - B * (1 - Math.cos(t)), t)); }
-  if (z - B > lo + 1e-3) rings.push(ring(x, lo, Math.PI / 2));
-  const T = [];
-  for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = rings[k][i], b = rings[k][j], c = rings[k + 1][j], d = rings[k + 1][i]; T.push(...a, ...c, ...b, ...a, ...d, ...c); }
-  const A = rings[0], Z = rings[rings.length - 1];
-  for (let i = 1; i < n - 1; i++) T.push(...A[0], ...A[i], ...A[i + 1], ...Z[0], ...Z[i + 1], ...Z[i]);
-  const nut = lhSolid(lhCircle(0, z, r, 6), -el.bodyL - 1.2 * r, -el.bodyL), cap = lhSolid(lhCircle(0, z, 0.78 * r, 32), x0, -el.bodyL - 1.2 * r);
-  return { nut, cap, lead: T };
+/* its modulation inputs' BNC jacks, on its back, each [x, y, z] of its foot: power (mod) and frequency (fm), there while
+   it is under external control (its ports in engines/elec.js: wires plug into them); none otherwise */
+export function laserJacks(el) {
+  if (!el.ext) return [];
+  const lo = -laserUnder(el), hi = laserTop(el), z = el.body === 'hene' ? 0 : lo + 0.55 * (hi - lo), d = clamp(el.bodyW / 4, 8, 20);
+  return [[-el.bodyL, d, z], [-el.bodyL, -d, z]];
 }
 const LH_BLACK = '#2b3338', LH_STEEL = '#b9c0c6', LH_FACE = -0.3;       // (its front face, just behind where the light leaves)
 /* where the HeNe's two ring mounts stand along it */
@@ -106,7 +90,8 @@ export function laserPieces(el) {
   // the aperture's ring, as wide as the beam asks and no wider than the face
   const ra = Math.max(1, Math.min((el.width || 0) / 2 + 3, w - 0.5, el.body === 'hene' ? w : Math.max(1, Math.min(hi, -lo) - 0.5)));
   const ring = x => add(LH_STEEL, lhSolid(lhCircle(0, 0, ra), x, LH_FACE));
-  const cab = lhCable(el); add(LH_STEEL, cab.nut); add(LH_BLACK, cab.cap); add(LH_BLACK, cab.lead);
+  // (a jack's nut, collar and barrel, a BNC's own sizes; the 3D view draws the jack itself in their place)
+  for (const [x, y, z] of laserJacks(el)) out.push({ jack: true, c: LH_STEEL, T: Float32Array.from([[7.2, 0, 2.2, 6], [5.9, 2.2, 3.4, 40], [4.8, 3.4, 12.6, 40]].flatMap(([r, u, v, n]) => lhSolid(lhCircle(y, z, r, n), x - v, x - u))) });
   if (el.body === 'hene') {
     const R = w + 5;
     add(c, lhSolid(lhCircle(0, 0, 0.94 * w, 96), -L + e, -e));
@@ -128,22 +113,20 @@ export function laserPieces(el) {
     ring(-1.5);
     return out;
   }
-  // a tunable diode laser: a base plate, the cover over it with its four screws, front and back plates, and its plugs behind
+  // a tunable diode laser: a base plate, the cover over it with its four screws, front and back plates
   const H = hi - lo, b = lo + Math.min(14, 0.16 * H), g = Math.min(2, w / 10), q = Math.min(8, w / 5, L / 10);
-  add(LH_BLACK, lhSolid(lhRect(-w, w, lo, b, 1), -L, -1.5), lhSolid(lhRect(-w + g / 2, w - g / 2, b, hi - g / 2, 4), -e, -1.5), lhSolid(lhRect(-w + g / 2, w - g / 2, b, hi - g / 2, 4), -L, -L + e),
-    lhSolid(lhRect(-0.62 * w, -0.08 * w, b + 0.2 * H, b + 0.34 * H, 1), -L - 7, -L), lhSolid(lhRect(0.08 * w, 0.62 * w, b + 0.2 * H, b + 0.34 * H, 1), -L - 7, -L));
+  add(LH_BLACK, lhSolid(lhRect(-w, w, lo, b, 1), -L, -1.5), lhSolid(lhRect(-w + g / 2, w - g / 2, b, hi - g / 2, 4), -e, -1.5), lhSolid(lhRect(-w + g / 2, w - g / 2, b, hi - g / 2, 4), -L, -L + e));
   add(c, lhSolid(lhRect(-w, w, b + 0.6, hi, 5), -L + e, -e));
   add(LH_STEEL, ...[-e - q, -L + e + q].flatMap(x => [-w + q, w - q].map(y => lhSolid(lhCircle(x, y, 2.4, 24), hi - 0.3, hi + 0.8, true))));
   ring(-1.5);
   return out;
 }
-/* the pedestal posts it stands on, and its cable beside them, as pieces, from the table to its underside, for a beam z above the table; null when it is on the
+/* the pedestal posts it stands on, from the table to its underside, for a beam z above the table; null when it is on the
    table already (or its beam too low for it), and for one tipped or rolled, held some other way */
 export function laserStand(el, z) {
   const h = z - laserUnder(el); if (!(h > 1) || el.tip || el.roll) return null;
   const L = el.bodyL, w = el.bodyW / 2, r = Math.min(12.5, el.bodyW / 3, L / 10), f = r + 3.4, T = [];
   const at = el.body === 'hene' ? lhRings(el).map(x => [x, 0]) : [-Math.max(f + 1, 0.14 * L), -L + Math.max(f + 1, 0.14 * L)].flatMap(x => (w > 2.2 * f ? [[x, -w + f], [x, w - f]] : [[x, 0]]));
   for (const [x, y] of at) { T.push(...lhSolid(lhCircle(x, y, r), -z, h - z, true)); if (h > 15) T.push(...lhSolid(lhCircle(x, y, f), -z, 5 - z, true)); }
-  const c = lhLead(el);
-  return [{ T: Float32Array.from(T), c: LH_STEEL }, { T: Float32Array.from(lhSolid(lhCircle(c.x, 0, c.rc, 24), -z, h - z, true)), c: LH_BLACK }];
+  return { T: Float32Array.from(T), c: LH_STEEL };
 }

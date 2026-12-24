@@ -17,6 +17,7 @@ import { QPD_CH, detectorReading, notRead, qpdOut, rfCoupling, scatOnDet } from 
 import { FC_H, FC_W, fcDepth, fcFit, netPower, pkey, portName, portsOf } from './fibre.js';
 import { NET_SIZE, netFit, netPlace } from '../core/net-size.js';
 import { detHoused, detJacks } from '../core/det-housing.js';
+import { laserHoused, laserJacks } from '../core/laser-housing.js';
 import { modBlockH, modHAt, modNAt, modStatus } from './mods.js';
 import { pdNetMw, pdSignal, qpdTones } from './detector.js';
 import { diffCache, popScreenPrep } from './diffraction.js';
@@ -1353,6 +1354,7 @@ export function elecExtra(el) {
         return !el.ext ? [] : [{ x: G.back, y: d, dx: -1, dy: 0, elec: 'in', name: 'mod' }, { x: G.back, y: -d, dx: -1, dy: 0, elec: 'in', name: 'fm' }];
       }
       if (!el.ext) return [];
+      if (laserHoused(el)) return laserJacks(el).map(([x, y], k) => ({ x, y, dx: -1, dy: 0, elec: 'in', name: ['mod', 'fm'][k] }));      // (its BNC jacks)
       const { L, hw } = srcBody(el), d = hw / 2;
       return [{ x: -L, y: d, dx: -1, dy: 0, elec: 'in', name: 'mod' }, { x: -L, y: -d, dx: -1, dy: 0, elec: 'in', name: 'fm' }];
     }

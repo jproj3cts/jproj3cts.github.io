@@ -12,7 +12,7 @@ import { arrival3, cellShare, deviceCache, faceCells, faceSets, qpdAdd, qpdOut }
 import { popStats, qdht } from './field.js';
 import { cavLoops, cavSolved, findCavities } from './cavity.js';
 import { field2I, popStats2 } from './field2d.js';
-import { popRun, popRunGen, segW } from './beam-tree.js';
+import { runLeftOut, popRun, popRunGen, segW } from './beam-tree.js';
 import { diffFns, popDiffraction, popScreenPrep, popStrehlFill, popStrehlSet, popTrapOf, popTrapSet, segFieldAt } from './diffraction.js';
 import { cavLoadKey } from './scatter-cavity.js';
 import { stepStore } from './sweep-store.js';
@@ -109,7 +109,7 @@ function fieldOnDisc(h2, a, cz) {
 export function detectorField(el, R) {
   const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), nX = Math.cos(a0), nY = Math.sin(a0);
   const arr = R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0);
-  const out = { mw: 0, tones: [], byNm: [] };
+  const out = { mw: 0, tones: [], byNm: [], cut: runLeftOut(R) };
   if (!arr.length) return out;
   const hits = arr.map(sg => {
     const G = sg.leg.at(sg.b.len), st = sg.eng === '2d' ? popStats2(G) : popStats(G);
@@ -255,13 +255,13 @@ export function detectorFieldResult(el) {
 const plainOf = o => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'function'));
 const LEG_B = ['dx', 'dy', 'par', 'J', 'nm', 'lmw', 'gpl', 'ng', 'n', 'len', 'fo', 'x0', 'y0', 'src'];
 export function faceFieldLegs(el, R) {
-  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), nX = Math.cos(a0), nY = Math.sin(a0);
+  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), nX = Math.cos(a0), nY = Math.sin(a0), cut = runLeftOut(R);
   return R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0).map(sg => {
     const G = sg.leg.at(sg.b.len), st = sg.eng === '2d' ? popStats2(G) : popStats(G);
     const [, ly] = toLocal(f, sg.b.x0 + sg.b.dx * sg.b.len, sg.b.y0 + sg.b.dy * sg.b.len);
     const b = {}; for (const k of LEG_B) if (sg.b[k] !== undefined) b[k] = sg.b[k];
     return Object.assign({ G: plainOf(G), sg: { i: sg.i, eng: sg.eng, b, coh: sg.coh, src: sg.src.id, repr: sg.repr }, ly, p: sYx * -sg.b.dy + sYy * sg.b.dx,
-      st: { w: st.w, wx: st.wx, wy: st.wy }, lag: lagOf(sg.src) }, arrival3(el, sg.b));
+      st: { w: st.w, wx: st.wx, wy: st.wy }, lag: lagOf(sg.src), ...(cut ? { cut } : {}) }, arrival3(el, sg.b));
   });
 }
 const faceKey = (el, J) => J.key + '|face' + JSON.stringify([el.x, el.y, el.angle, el.length]) + cavLoadKey();
@@ -279,6 +279,12 @@ export function faceFieldResult(el) {
    couples back into a fibre and sends out of another, through a circulator), so their traces differ until it comes;
    with faceFieldGen, what tells such a difference from a fault (fwMismatch) */
 export const faceAsked = () => [...faceFieldCache.values()].some(c => c.asked);
+/* What the field read at a part leaves out: its sources that reached the cap on their beam segments, [source id, share of its
+   light] (runLeftOut), from the answer on show; null where all of it is there */
+export function fieldLeftOut(el) {
+  const last = c => (c && c.last && !c.last.old ? c.last : null), F = last(detFieldCache.get(el.id)), legs = last(faceFieldCache.get(el.id)), S = popScreenCache.get(el.id);
+  return (F && F.cut) || (legs && legs[0] && legs[0].cut) || (S && S.D && S.D.cut) || null;
+}
 /* the worker's answer for a face, its key with it */
 export function faceFieldJob(el) {
   const J = popScreenPrep(el);

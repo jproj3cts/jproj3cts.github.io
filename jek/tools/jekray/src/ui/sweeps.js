@@ -958,7 +958,7 @@ function renderSweepFrames(list, onDone) {
         if (fieldFrames.bench.has(key)) stepClaim('bench', key, undefined, true);
         if (!fieldFrames.bench.has(key)) {
           timing(i); job.stage = 'the bench';
-          const R = yield* run(popRunGen(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }));
+          const R = yield* run(popRunGen(lastTrace.beams, srcs, { draw: true, light: true, per: popPerFor(lastTrace.beams, srcs) }));
           keepFrame(fieldFrames.bench, key, runSlim(R));
           requestRender();
         }

@@ -15,7 +15,7 @@ import {
 import { VF_NA, polMaps, vfApply, vfAt, vfPupil } from './vector-focus.js';
 import { vfFar } from './pupil-sum.js';
 import { cdft, cmulPhase, field2I, field2Line2, fieldComps, interp2, popStats2 } from './field2d.js';
-import { openCutoff, popJ, popKeyOf, popRun, segW } from './beam-tree.js';
+import { runLeftOut, openCutoff, popJ, popKeyOf, popRun, segW } from './beam-tree.js';
 import { beamFrame, legRaw } from './phase-screen.js';
 import { besselJ0, besselJ01, quadFactors, sinCosTo } from '../core/special.js';
 import { fieldWasm } from './field-wasm.js';
@@ -1025,7 +1025,7 @@ export function popDiffraction(el, R, opts) {
     laser: dom.sg.src ? { name: splitRoot(dom.sg.src).name, mW: PL } : null, lasers: new Set(hits.map(h2 => splitRoot(h2.sg.src).id)).size,
     stokes: stokes[0] > 0 ? stokes.map(v => v / stokes[0]) : null,
     dop: stokes[0] > 0 ? Math.hypot(stokes[1], stokes[2], stokes[3]) / stokes[0] : null,
-    curved: !!el.R, steep: [...R.notes.steep], coarse: [...R.notes.coarse], full: [...(R.notes.full || [])], clipped: [...R.notes.clipped], fan: !!sg.b.fan,
+    curved: !!el.R, steep: [...R.notes.steep], coarse: [...R.notes.coarse], full: [...(R.notes.full || [])], clipped: [...R.notes.clipped], cut: runLeftOut(R), fan: !!sg.b.fan,
     rho, psf, ee, freq, mtf, mtfY, cutX, cutY,
     mtf50: fall(mtf), mtf50Y: fall(mtfY),
     fwhm: fwhmX && fwhmY ? Math.sqrt(fwhmX * fwhmY) : null, fwhmX, fwhmY,

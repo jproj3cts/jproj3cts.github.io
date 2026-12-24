@@ -15,7 +15,7 @@ import { benchFrame, fieldFrames, fieldHeld, playing, showActivityNow, sweepJob 
 import { syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import {
-  POP_MAX_SEGS, POP_MAX_SEGS_2D, POP_ROWS, popKeyOf, popPerFor, popRoundEv, popRunGen, popSources,
+  POP_MAX_SEGS, POP_MAX_SEGS_2D, POP_ROWS, runLeftOut, popKeyOf, popPerFor, popRoundEv, popRunGen, popSources,
   popState
 } from '../engines/beam-tree.js';
 import { changed, toast } from './actions.js';
@@ -63,15 +63,12 @@ function fieldSpeedLearn(took, raw) {
   const r = clamp(took / raw, 0.2, 5);
   fieldSpeed.f = clamp(fieldSpeed.f * 0.6 + r * 0.4, 0.2, 5);
 }
-const heavy = { box: null, key: null, go: new Set(), hidden: new Set() };
+const heavy = { box: null, key: null, cut: null, go: new Set(), hidden: new Set() };
 const aboutTime = ms => ms < 90000 ? 'about ' + Math.max(10, Math.round(ms / 5000) * 5) + ' s' : 'about ' + Math.round(ms / 60000) + ' min';
 // shown while a heavy field is worked out; held: the page has no worker, so it waits to be asked
 function heavyShow(key, est, held) {
   if (TEST_MODE || heavy.hidden.has(key)) return;
-  if (!heavy.box) {
-    heavy.box = h('div', { class: 'rt-heavy', role: 'status', 'aria-live': 'polite' });
-    document.getElementById('stage').append(heavy.box);
-  }
+  heavyBox(); heavy.cut = null;
   heavy.key = key;
   const S = est.worst, el = S && S.el, N = el ? el.popN : 0;
   const what = est.segs + ' beam segment' + (est.segs === 1 ? '' : 's') + (el ? ' on a ' + (S.twoD ? N + ' \u00d7 ' + N : N + '-point round') + ' grid' : '') +
@@ -94,7 +91,36 @@ function heavyShow(key, est, held) {
     h('div', { class: 'rt-heavy-acts' }, ...acts));
   heavy.box.hidden = false;
 }
-function heavyHide() { if (heavy.box) heavy.box.hidden = true; heavy.key = null; }
+function heavyHide() { if (heavy.box) heavy.box.hidden = true; heavy.key = heavy.cut = null; }
+/* What the field on show leaves out where a source reached its cap (runLeftOut): "about 3% of Laser 1's light" for each, the
+   most first, two named */
+export const pctOut = v => (v < 0.0005 ? 'under 0.1%' : 'about ' + +(100 * v).toPrecision(2) + '%');
+export function leftOutWords(cut) {
+  const each = cut.slice().sort((a, b) => b[1] - a[1]).map(([id, v]) => pctOut(v) + ' of ' + ((getEl(id) || {}).name || 'a source') + '\u2019s light');
+  return each.length > 2 ? each[0] + ', and some of ' + (each.length - 1) + ' other sources\u2019' : each.join(' and ');
+}
+/* The same said over the bench, where a heavy field is said, while that field is on show (its key and what it leaves out:
+   the 3D view's own; none: the bench's field as drawn) */
+export function fieldCutShown(key = popState.key, cut = popState.result && popSources().length ? runLeftOut(popState.result) : null) {
+  if (TEST_MODE || (heavy.key && !heavy.cut)) return;            // (a field being worked out has the box)
+  const on = !!key && !!cut && !playing.size && !heavy.hidden.has('cut|' + key);
+  if (!on) { if (heavy.cut) { heavy.cut = null; heavyHide(); } return; }
+  if (heavy.cut === key) return;
+  const act = (label, fn) => h('button', { type: 'button', class: 'rt-btn', onclick: fn }, label), acts = [];
+  if (project.ghosts) acts.push(act('Stop following weak reflections', () => { checkpoint(); project.ghosts = false; changed(true); toast('Weak reflections are no longer followed'); }));
+  acts.push(act('Hide', () => { heavy.hidden.add('cut|' + key); fieldCutShown(null); }));
+  heavyBox().replaceChildren(
+    h('p', null, h('b', null, 'This field is not all the light'), ': ' + leftOutWords(cut) + ' is not followed to its end. Each source\u2019s field stops at ' + POP_MAX_SEGS_2D + ' beam segments (' + POP_MAX_SEGS + ' where it is round), the strongest kept.'),
+    h('div', { class: 'rt-heavy-acts' }, ...acts));
+  heavy.key = heavy.cut = key; heavy.box.hidden = false;
+}
+function heavyBox() {
+  if (!heavy.box) {
+    heavy.box = h('div', { class: 'rt-heavy', role: 'status', 'aria-live': 'polite' });
+    document.getElementById('stage').append(heavy.box);
+  }
+  return heavy.box;
+}
 
 /* The field last finished, still drawn while a part is dragged and until the one where it is let go is in: the light does
    not vanish under the hand, it follows. Only on the parts it was worked out for (none put on or taken off since, no other
@@ -182,7 +208,7 @@ export function schedulePop() {
       if (est.ms > HEAVY_MS && !heavy.go.has(key)) { heavyShow(key, est, true); popState.timer = null; return; }
       if (est.ms > HEAVY_MS) heavyShow(key, est, false); else heavyHide();
       // slices per segment from a rough count of the segments to come
-      popState.job = { key, t0: performance.now(), raw: est.raw, gen: popRunGen(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) };
+      popState.job = { key, t0: performance.now(), raw: est.raw, gen: popRunGen(lastTrace.beams, srcs, { draw: true, light: true, per: popPerFor(lastTrace.beams, srcs) }) };
       showActivityNow();
       popState.timer = setTimeout(step, 30);    // a frame for the bar to show before the first slice
       return;
@@ -370,7 +396,8 @@ export function popNote(el) {
   if (co.length) t += ' ' + co.join(', ') + (co.length > 1 ? ' have' : ' has') + ' detail finer than three grid samples, so its diffraction is only roughly right: ' + finerHint([el], 'use more points') + '.';
   const fu = [...(R.notes.full || [])].map(name);
   if (fu.length) t += ' After ' + fu.join(', ') + ' the light fills its grid, so the field from there on can be a few percent out: ' + finerHint([el], 'use more points') + '.';
-  if (R.truncated) t += ' Stopped after ' + (two ? POP_MAX_SEGS_2D : POP_MAX_SEGS) + ' segments; the weakest branches were left out.';
+  const out = R.notes.cut && R.notes.cut.get(el.id);
+  if (out !== undefined) t += ' Stopped after ' + (two ? POP_MAX_SEGS_2D : POP_MAX_SEGS) + ' segments; the weakest branches, ' + pctOut(Math.min(1, out)) + ' of its light, are not followed to their end.';
   return t;
 }
 

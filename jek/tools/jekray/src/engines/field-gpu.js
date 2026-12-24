@@ -135,15 +135,19 @@ function take(Z) {
   Z.out.push(g.s, g.p);
   return g;
 }
+/* What a run has taken so far goes back, its one-pass numbers are let go (also part way through one worked out in lots) */
+export function gpuFree() {
+  submit();
+  for (const Z of GPU.sizes.values()) { Z.pool.push(...Z.out); Z.out = []; }
+  for (const b of GPU.temp) b.destroy();
+  GPU.temp = [];
+}
 /* A run's start and end: what it took goes back, its one-pass numbers are let go */
 export function gpuBegin() { if (GPU) { for (const Z of GPU.sizes.values()) Z.slot = 0; GPU.enc = null; GPU.cutJobs = []; GPU.fillJobs = []; GPU.cutLines = 0; GPU.cutAt = 0; GPU.reads = 0; GPU.waited = 0; } }
 export function gpuEnd() {
   const G = GPU;
   if (!G) return;
-  submit();
-  for (const Z of G.sizes.values()) { Z.pool.push(...Z.out); Z.out = []; }
-  for (const b of G.temp) b.destroy();
-  G.temp = [];
+  gpuFree();
   if (G.uni.size > 4096) { for (const b of G.uni.values()) b.destroy(); G.uni.clear(); for (const Z of G.sizes.values()) Z.red = Z.levels.slice(0, -1).map((L, k) => ({ g: bind(G.pipes.reduce, [uniform(new Uint32Array([L.count, 0, 0, 0])), L.buf, Z.levels[k + 1].buf]), n: Math.ceil(Math.ceil(L.count / 64) / 64) })); }
 }
 /* how many times the last run waited for the card, and for how long in all (ms: the card's work queued before each read

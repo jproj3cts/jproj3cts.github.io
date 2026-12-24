@@ -37,7 +37,8 @@ import { PIC_UI } from './pic.js';
 import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
-import { blockedFrom, blockedPct, blockedRays, viaCavity } from '../engines/pd-cavity.js';
+import { blockedFrom, blockedPct, blockedRays, fieldLeftOut, viaCavity } from '../engines/pd-cavity.js';
+import { leftOutWords } from './heavy.js';
 import { screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
 import { lightEnds, missedSide, noSource, underFloor, unlit } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
@@ -465,6 +466,9 @@ function updateReadoutsIn(container, el) {
     parts = ELEC.chopperReadout(el);                                                           // ELEC hook
   } else return;
   if (el && el.type !== 'elec') parts = ELEC.moreReadout(el, parts);                // ELEC hook
+  // (its field stopped at a source's cap on beam segments: how much of the light is not in the figures)
+  const cut = el && lightMode() === 'field' && fieldLeftOut(el);
+  if (cut) parts = [[...parts[0], ['Left out', leftOutWords(cut) + ': it comes by more beam segments than its field follows']], ...parts.slice(1)];
   // what the bench's light model does not read here says so, first
   const no = el && notRead(el);
   if (no && !parts[0].some(r => r[1] === no)) parts = [[['Not read', no], ...parts[0]], ...parts.slice(1)];

@@ -2493,6 +2493,22 @@ const TESTS = [
     },
   },
   {
+    name: 'Many lasers’ fields on the card are the processor’s, none without one',
+    why: '24 lasers, each through a lens, on 64 points: 144 segments, where one cap of 60 was shared among them all and whole lasers went without a field (SP-179). Each source has its cap to itself on the card as on the processor, and the time is reckoned from as many segments as are made',
+    want: 0, tol: 2e-5, unit: '',
+    run: async J => {
+      const els = [];
+      for (let k = 0; k < 24; k++) els.push({ type: 'source', id: 's' + k, name: 'Laser ' + k, x: -150, y: -115 + 10 * k, angle: 0, wavelength: 633, gauss: true, w0: 0.5, power: 1, popModel: '2d', popN: 64, popSet: true },
+        { type: 'lens', id: 'l' + k, name: 'Lens ' + k, x: -100, y: -115 + 10 * k, angle: 0, diameter: 8, surfaces: [{ R: 103 }, { R: -103 }], gaps: [2], materials: [{ glass: 'N-BK7' }] });
+      els.push({ type: 'detector', id: 'big', name: 'Big', x: 60, y: 0, angle: 180, length: 260 });
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: els });
+      const cost = J.fieldCost().segs, r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser'); return 0; }
+      if (cost !== 144 || r.segs[0] !== 144 || r.segs[1] !== 144 || !(r.reads > 0) || !r.notes) throw new Error(JSON.stringify([cost, r.segs, r.reads, r.notes]));
+      return r.worst;
+    },
+  },
+  {
     name: 'A launched beam is made on the card from its axes as on the processor',
     why: 'a beam starts on the card as each axis’s factors (each mode’s amplitude and the phase along x and along y) and its polarisation, the grid’s samples made there: a plain Gaussian, an astigmatic Hermite-Gauss mode and a Laguerre-Gauss sum far from its waist against the processor’s samples, to 32-bit rounding; its power, set from the axes’ sums, the same',
     want: 0, tol: 1e-5, unit: '',

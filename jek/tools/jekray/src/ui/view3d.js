@@ -62,7 +62,8 @@ import { renderPanel, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { magma, scatRamp } from './plots.js';
 import { QFree, beamQ, cavEventABCD, ccInv, mfree, qThrough } from '../engines/cavity.js';
-import { popKeyOf, popRun, popSources, popState } from '../engines/beam-tree.js';
+import { runLeftOut, popKeyOf, popRun, popSources, popState } from '../engines/beam-tree.js';
+import { fieldCutShown } from './heavy.js';
 import { volData, volDisp, volDispLine, volLightBox, volMerge, volPartners, volRay, volShare, volStitch } from '../engines/volume.js';
 import { diffractionLater, popScreenCache } from '../engines/pd-cavity.js';
 import { phosphorCanvas, phosphorForget, phosphorRoll, phosphorTexture } from './phosphor.js';
@@ -4642,9 +4643,10 @@ function lightOnTab() {
 }
 function volLater(bb) {
   const srcs = popSources();
-  if (!srcs.length || !lightOnTab()) return { data: null, busy: false };
+  if (!srcs.length || !lightOnTab()) { fieldCutShown(null); return { data: null, busy: false }; }
   const pk = popKeyOf(lastTrace.beams, srcs), key = volKey(pk, project.tab, volLightBox(bb, lastTrace.beams, srcs));
-  if (VOL.cache.has(key)) return { data: VOL.cache.get(key), busy: false };
+  if (VOL.cache.has(key)) { const d = VOL.cache.get(key); fieldCutShown(pk, d.cut); return { data: d, busy: false }; }
+  let cut = null;
   const keep = d => volKeep(key, d);
   // a request in flight that has not answered in a minute is let go and asked again (a worker stopped under it would
   // otherwise leave the view working it out until the page was reloaded)
@@ -4659,9 +4661,10 @@ function volLater(bb) {
       // the bench's field run once (the page may have it already), then each worker carries on its share
       // (the render workers load the bench meanwhile)
       for (const W of pool) swAsk(W, proj, {}, 'warm').catch(() => {});
-      const run = popState.key === pk && popState.result && !popState.result.slim ? Promise.resolve(popState.result.segs)
-        : fwRequest('run', 'vol-run').then(o => o && o.key === pk ? fwUnpackRun(o.R, beams).segs : null);
-      run.then(segs => {
+      const run = popState.key === pk && popState.result && !popState.result.slim ? Promise.resolve(popState.result)
+        : fwRequest('run', 'vol-run').then(o => o && o.key === pk ? fwUnpackRun(o.R, beams) : null);
+      run.then(R => {
+        const segs = R && R.segs; cut = R && runLeftOut(R);
         // (the bench moved on while the run was awaited, another opened over it: its segments are no longer this bench's,
         // and the volume is asked for again from where the bench is now)
         if (!segs || lastTrace.beams !== beams || segs.some(sg => !sg.src)) return [null];
@@ -4677,7 +4680,7 @@ function volLater(bb) {
         if (VOL.job === key) VOL.job = null;
         swRelease();
         if (outs.some(o => !o || o.mismatch)) { VOL.rev++; requestRender(); return; }
-        keep(volMerge(volStitch(outs.flatMap(o => o.segs))));
+        keep(Object.assign(volMerge(volStitch(outs.flatMap(o => o.segs))), { cut }));
         requestRender();
       }).catch(err => { if (VOL.job === key) VOL.job = null; if (!(err && err.stopped)) { console.warn('JEKray 3D field workers:', err && err.message); SW.failed = true; swDrop(); } VOL.rev++; requestRender(); });   // (stopped on purpose: asked again, not given up on)
     }

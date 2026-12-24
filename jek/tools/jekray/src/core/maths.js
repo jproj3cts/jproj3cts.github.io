@@ -31,6 +31,11 @@ export function fwhmOf(xs, ys) {
   return xb - xa;
 }
 
+/* light that cancels where it meets: coh, its power with the fields added, is only the rounding of the fields' sum, against inc,
+   the power there would be were they added as powers. (A field's phase is its path in waves, known to about 1e-16 of the path:
+   1e-9 rad for a metre of light. 1e-12 of the power is 1e-6 rad, a tenth of a picometre of path) */
+export const cancels = (coh, inc) => inc > 0 && !(coh > 1e-12 * inc);
+
 /* ---------- A photodiode's signal: its DC and the beat notes in it ----------
    Light of one laser at two offsets f_a and f_b beats at f_b - f_a: the power carries
    2 Re(E_a . E_b* e^{i 2 pi (f_b - f_a) t}), E the fields summed over the diode (for a fibre

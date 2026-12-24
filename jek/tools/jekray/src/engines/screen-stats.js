@@ -5,6 +5,7 @@ import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { getEl, lightMode } from '../state/elements.js';
 import { gaussScreen } from './fibre-face.js';
+import { cancels } from '../core/maths.js';
 import { lastTrace, lastTraceMs, loadGen, traceIsBench, traceStoreOn } from './trace.js';
 import { pctOfSources, statsCache } from './pd-cavity.js';
 
@@ -89,6 +90,7 @@ function binnedFieldRaw(el) {
     for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) vMax = Math.max(vMax, Math.min(1, cross[b] / inc[b]));
     if (vMax > 1e-6) vis = vMax;
   }
+  if (cancels(sumC, sumI)) { coh.fill(0); sumC = cMax = 0; }          // (dark by interference: no curve of the sum's rounding)
   return { lo, hi, width, n, interp, coh, inc, max: cMax, incMax: iMax,
     visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
     total: all.reduce((a, t) => a + t.w, 0) };
@@ -318,7 +320,7 @@ const raysMw = id => ((lastTrace.emittedBy || {})[id] || 0) * ((lastTrace.raySc 
 const sentMw = a => a.src.virtual ? a.b.lmw : Math.max(0, a.src.power || 0);
 function gaussStats(el, beam) {
   const LR = lampRays(el), g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round(el.length / el.binWidth))) : 96, LR, lampBins(el));
-  if (!g || g.empty || !(g.power > 0)) return beam ? { count: 0, power: 0, beam, empty: true, model: 'gauss' } : null;
+  if (!g || g.empty || !(g.power > 0 || g.dark)) return beam ? { count: 0, power: 0, beam, empty: true, model: 'gauss' } : null;
   const A = g.arr;
   let dX = 0, dY = 0, tilt = 0, pw = 0, pm = 0;
   const wOf = a => a.J.reduce((s, v) => s + v * v, 0) * a.b.lmw;
@@ -341,7 +343,7 @@ function gaussStats(el, beam) {
   trips.sort((x, y) => x - y);
   const profile = { lo: g.lo, hi: g.hi, binC: g.coh, binI: g.inc, nb: g.n, max: g.max }, nLR = LR.length ? rayCount(((lastTrace.screens || {})[el.id] || []).filter(t => !t.chief)) : 0;
   return {
-    model: 'gauss',
+    model: 'gauss', ...(g.dark ? { dark: true, incMw: g.incPower } : {}),       // (dark: beams arrive, and cancel; incMw, what they would give added as powers)
     count: new Set(A.map(a => a.b)).size + nLR,
     beams: new Set(A.map(a => a.b)).size, rays: nLR,
     power: g.power, mw: g.power,
@@ -357,7 +359,7 @@ function gaussStats(el, beam) {
     srcs: [...new Set([...A.map(a => a.src.id), ...LR.map(t => t.sid)])],
     centroid: g.centroid,
     rms: g.rms,
-    full: A.length ? 4 * g.rms : g.hi - g.lo,      // (see widthName)
+    full: g.dark ? null : A.length ? 4 * g.rms : g.hi - g.lo,      // (see widthName)
     nm: nmMain, oplMean: pw > 0 ? pm / pw : null,
     wfPV: null, wfRMS: null,
     roundTrip: trips.length ? trips[trips.length >> 1] : null,

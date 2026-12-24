@@ -19,7 +19,7 @@ import { runLeftOut, openCutoff, popJ, popKeyOf, popRun, segW } from './beam-tre
 import { beamFrame, legRaw } from './phase-screen.js';
 import { besselJ0, besselJ01, quadFactors, sinCosTo } from '../core/special.js';
 import { fieldWasm } from './field-wasm.js';
-import { deg } from '../core/maths.js';
+import { cancels, deg } from '../core/maths.js';
 import { clamp } from '../../../shared/core/limits.js';
 
 /* ---------- Diffraction ----------
@@ -1042,6 +1042,8 @@ export function popDiffraction(el, R, opts) {
   // fringe contrast point by point, from the cross terms over the powers' sum: the beams' own profile is not a fringe
   let vMax = 0;
   for (let i = 0; i < MN * MN; i++) if (inc[i] >= 0.05 * iMax) vMax = Math.max(vMax, Math.min(1, 2 * cross[i] / inc[i]));
+  const dark = coherent && cancels(sC, sI);              // (beams that cancel all over it: no light, not the rounding of their sum)
+  if (dark) { map.fill(0); if (bands) for (const b of bands.values()) b.fill(0); stokes.fill(0); sC = 0; }
   const interference = coherent && sI > 0 ? sC / sI : null;
   const visibility = coherent && iMax > 0 ? vMax : null;
   // fringes finer than the map
@@ -1080,6 +1082,7 @@ export function popDiffraction(el, R, opts) {
     }
     peakAll = Math.max(best, I);
   }
+  if (dark) peakAll = 0;
   // one source's light arriving as its two polarisations, each a launch of its own and nothing else with it: its name
   const halves = new Set(hits.map(h2 => String(h2.sg.coh).replace(/:q\d+/, ':q'))), unpol = launches.size === 2 && halves.size === 1 && dom.sg.src ? dom.sg.src.name : null;
   // power arriving: each arrival's field power times its Jones power; where they
@@ -1088,7 +1091,7 @@ export function popDiffraction(el, R, opts) {
   const power = interference === null ? powerInc : powerInc * interference;
   const Dout = {
     symmetric: sg.eng !== '2d', engine: sg.eng, NA, nm: sg.b.nm, airy, cutoff: shown[0], cutoffY: shown[1], mtfOpen, wEdge: edged,
-    strehl: sibs.length ? null : strehlRatio(peak * calib, Iideal), ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peakAll, ...(unpol ? { unpol } : {}), power, powerInc, interference, visibility, fine,
+    strehl: sibs.length ? null : strehlRatio(peak * calib, Iideal), ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peakAll, ...(unpol ? { unpol } : {}), power, powerInc, interference, visibility, ...(dark ? { dark } : {}), fine,
     coherent, wx, wy, arrivals: hits.length, launches: launches.size, tilt,
     laser: dom.sg.src ? { name: splitRoot(dom.sg.src).name, mW: PL } : null, lasers: new Set(hits.map(h2 => splitRoot(h2.sg.src).id)).size,
     stokes: stokes[0] > 0 ? stokes.map(v => v / stokes[0]) : null,

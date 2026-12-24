@@ -63,6 +63,8 @@ function mwOn(el) {
   const st = screenStats(el);
   return st && !st.empty ? st.mw : 0;
 }
+/* a screen whose beams cancel over its whole face */
+const allCancel = el => { const st = el.type === 'screen' ? screenStats(el) : null; return !!(st && st.dark); };
 export function underFloor(el) {
   const T = lastTrace, t = T && T.tally && T.tally[el.bench], floor = project.minPower;
   if (!t || !t.dropped || hooks.playing() || lastTraceMs > 250 || floor <= 1e-6) return null;
@@ -71,7 +73,7 @@ export function underFloor(el) {
   let M = FLOOR_ASKED.get(T);
   if (!M) FLOOR_ASKED.set(T, M = new Map());
   if (M.has(el.id)) return M.get(el.id);
-  if (mwOn(el) > 0) { M.set(el.id, null); return null; }
+  if (mwOn(el) > 0 || allCancel(el)) { M.set(el.id, null); return null; }
   const back = holdTrace(), was = stepStore.bypass;
   let r = null;
   try {
@@ -103,6 +105,7 @@ export function darkLine(el) {
   const s = noSource();
   if (s) return 'No light: ' + s;
   if (el.type !== 'screen' && el.type !== 'detector' && el.type !== 'ccd') return el.type === 'fibre' ? lightEnds(el.bench, el) : '';
+  if (allCancel(el)) return 'Dark: the beams that reach it cancel' + (lightMode() === 'field' ? '. The field\u2019s figures: Diffraction tab' : '');
   const m = missedSide(el);
   if (m) return m === 'back' ? (el.type === 'screen' && el.absorb ? 'Light reaches its back, which stops it' : 'The light meets its back') + ': right-click it \u203a Turn round' : 'The light meets it edge-on: turn it to face the light';
   return underFloor(el) ? 'Its light is below the power floor' : noRayThrough(el.bench) || lightEnds(el.bench, el);

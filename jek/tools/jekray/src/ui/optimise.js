@@ -73,8 +73,8 @@ export const METRICS = [
   { key: 'wfRMS', fam: 'rays', on: 'screen', label: 'Wavefront RMS', fmt: wavesTxt, goals: ['min', 'match'], get: st => st.wfRMS === null ? null : st.wfRMS / (st.nm * 1e-6) },
   { key: 'wfPV', fam: 'rays', on: 'screen', label: 'Wavefront P\u2013V', fmt: wavesTxt, goals: ['min', 'match'], get: st => st.wfPV === null ? null : st.wfPV / (st.nm * 1e-6) },
   { key: 'colour', fam: 'rays', on: 'screen', label: 'Colour spread', fmt: fmtLen, goals: ['min', 'match'], get: st => {
-      if (st.perNm.length < 2) return null;
-      const c = st.perNm.map(q => q.centroid);
+      const c = st.perNm.filter(q => !q.dark).map(q => q.centroid);
+      if (c.length < 2) return null;
       return Math.max(...c) - Math.min(...c);
     } },
   { key: 'vis', fam: 'rays', on: 'screen', label: 'Fringe visibility', fmt: pctTxt, goals: ['max', 'min', 'match'], get: st => st.visibility === null ? null : 100 * st.visibility },

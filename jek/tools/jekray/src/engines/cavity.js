@@ -971,6 +971,26 @@ export function cavModes(res, fsr, count) {
   return out;
 }
 
+/* A cavity's finesse, line width, power kept a round trip and build-up by its solved mode: the one whose line stands
+   tallest in the scan (its share of the light let in, built up by its own round trips), which loses what the mirrors' edges
+   cut from it and what it spills past them as well as what the coatings take. S: its solve, without its gain (cavCold).
+   null until it is solved, and where the mode loses what the coatings do, to a fiftieth, as near as a solve tells them
+   apart: then the figures from the coatings (findCavities) are the cavity's */
+const MAINS = new WeakMap();
+export function cavByMode(c, S) {
+  const res = S && S.res;
+  if (!res || c.rho0 === null) return null;
+  if (!MAINS.has(res)) {
+    let top = null;
+    for (const m of cavModes(res, c.fsr, 12)) { const tall = m.share / Math.max(1e-300, (1 - m.abs) ** 2); if (m.abs < 1 && (!top || tall > top.tall)) top = { abs: m.abs, loss: m.loss, tall }; }
+    MAINS.set(res, top);
+  }
+  const m = MAINS.get(res);
+  if (!m || m.loss <= 1.02 * (1 - c.rho0 ** 2) + 1e-5) return null;
+  const finesse = Math.PI * Math.sqrt(m.abs) / (1 - m.abs);
+  return { finesse, linewidth: c.fsr / finesse, kept: m.abs ** 2, buildup: c.Tin !== null ? c.Tin / (1 - m.abs) ** 2 : null };
+}
+
 /* A cavity with gain in its loop, as a laser. The round trip's passive loss is what the
    pilot lost less what the gain gave it; the small-signal gain against that loss says whether
    it lases. If it does, each gain element saturates as a homogeneous medium does with every

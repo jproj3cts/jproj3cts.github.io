@@ -273,7 +273,7 @@ $$
 \left(1 - e^{i\delta}\,T\right) x = b
 $$
 
-at round-trip detuning $$\delta$$. That is solved in a Krylov space built from $$b$$, for every detuning a scan needs at once. The same space holds the cavity's own leading modes: its Ritz values are their round-trip losses and frequencies. For a cavity cut by its mirrors' edges, this is Fox and Li's iteration done all at once.
+at round-trip detuning $$\delta$$. That is solved in a Krylov space built from $$b$$, for every detuning a scan needs at once. The same space holds the cavity's own leading modes: its Ritz values are their round-trip losses and frequencies. For a cavity cut by its mirrors' edges, this is Fox and Li's iteration done all at once. Such a mode loses more a round trip than the coatings take, so once it is solved the Cavity card's finesse, linewidth, build-up and power kept a round trip are those of the mode with the strongest line, and a row under them gives the figures from the coatings alone.
 
 A laser with a line of its own drives the cavity with its line, and the circulating power is averaged over it.
 

@@ -263,7 +263,7 @@ export function faceFieldLegs(el, R) {
     const [, ly] = toLocal(f, sg.b.x0 + sg.b.dx * sg.b.len, sg.b.y0 + sg.b.dy * sg.b.len);
     const b = {}; for (const k of LEG_B) if (sg.b[k] !== undefined) b[k] = sg.b[k];
     return Object.assign({ G: plainOf(G), sg: { i: sg.i, eng: sg.eng, b, coh: sg.coh, src: sg.src.id, repr: sg.repr }, ly, p: sYx * -sg.b.dy + sYy * sg.b.dx,
-      st: { w: st.w, wx: st.wx, wy: st.wy }, lag: lagOf(sg.src), ...(cut ? { cut } : {}) }, arrival3(el, sg.b));
+      st: { power: st.power, w: st.w, wx: st.wx, wy: st.wy }, lag: lagOf(sg.src), ...(cut ? { cut } : {}) }, arrival3(el, sg.b));
   });
 }
 const faceKey = (el, J) => J.key + '|face' + JSON.stringify([el.x, el.y, el.angle, el.length]) + cavLoadKey();

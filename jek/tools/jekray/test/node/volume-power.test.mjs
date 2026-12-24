@@ -15,7 +15,11 @@ async function cuts(bench) {
   return { V, list: V.segs.map(s => {
     const M = s.M, j = s.ts.length >> 1, rm = s.rmax[j];
     let P = 0;
-    if (s.two) { const h = 2 * rm / (M - 1); for (let q = 0; q < M * M; q++) P += s.I[j * M * M + q] * h * h; }
+    if (s.two) {
+      // (a map's points packed towards the axis as the cut asks: volAxis)
+      const k = s.pack[j], X = Array.from({ length: M }, (_, i) => { const x = 2 * i / (M - 1) - 1; return rm * (k > 0 ? Math.sinh(k * x) / Math.sinh(k) : x); }), w = X.map((_, i) => 0.5 * (X[Math.min(M - 1, i + 1)] - X[Math.max(0, i - 1)]));
+      for (let q = 0; q < M * M; q++) P += s.I[j * M * M + q] * w[Math.floor(q / M)] * w[q % M];
+    }
     else for (let i = 0; i < M - 1; i++) { const a = (i / (M - 1)) ** 2 * rm, b = ((i + 1) / (M - 1)) ** 2 * rm; P += (s.I[j * M + i] + s.I[j * M + i + 1]) / 2 * Math.PI * (b * b - a * a); }
     const b = segs.find(q => q.i === s.i).b;
     return { x: b.x0, dx: Math.round(b.dx), end: b.endEl, mW: P * 1e3 };

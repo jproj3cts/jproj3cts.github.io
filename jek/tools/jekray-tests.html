@@ -22310,8 +22310,8 @@ const TESTS = [
     }),
   },
   {
-    name: 'The Cavity tab says its finesse is of the coatings alone where the mirrors’ edges take clearly more',
-    why: 'the Fox–Li example, whose mode loses 31% a round trip beside coatings that keep 99.99%, and the Fabry–Perot, whose mode loses what its coatings do: said of the first alone',
+    name: 'The Cavity tab gives the finesse of the mode itself where the mirrors’ edges take clearly more, and that of the coatings beside it',
+    why: 'the Fox–Li example, whose mode loses 31% a round trip beside coatings that keep 99.99%, and the Fabry–Perot, whose mode loses what its coatings do: a row for the coatings alone in the first only',
     want: 1, tol: 0, unit: '',
     run: () => asReader(async ({ J, D, until }) => {
       const said = [];
@@ -22319,9 +22319,10 @@ const TESTS = [
         J.load(JSON.parse(getDemo(d))); await J.settled(20000);
         const tab = () => [...D.querySelectorAll('.rt-tabs .rt-tab')].find(b => b.textContent.startsWith('Cavit'));
         await until(tab); tab().click(); await until(() => D.querySelector('.rt-mode'));
-        said.push([...D.querySelectorAll('.rt-cavity dt')].filter(e => /^(Finesse|Linewidth|Round-trip power kept|Build-up)/.test(e.textContent)).map(e => /from the coatings alone$/.test(e.textContent)));
+        said.push([...D.querySelectorAll('.rt-cavity dt')].filter(e => /^(Finesse|Linewidth|Round-trip power kept|Build-up|From the coatings alone)/.test(e.textContent)).map(e => e.textContent + ': ' + e.nextElementSibling.textContent));
       }
-      const ok = said[0].length === 4 && said[0].every(Boolean) && said[1].length === 4 && !said[1].some(Boolean);
+      const ok = said[0].length === 5 && /^Finesse: 16\.6\d$/.test(said[0][0]) && /^Linewidth \(FWHM\): 22\.8 MHz$/.test(said[0][1]) && /^From the coatings alone: finesse 62830, line 6\.04 kHz/.test(said[0][4])
+        && said[1].length === 4 && !said[1].some(t => /coatings/.test(t));
       if (!ok) console.warn('coatings alone', JSON.stringify(said));
       return ok ? 1 : 0;
     }),

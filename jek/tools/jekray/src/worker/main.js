@@ -26,7 +26,7 @@ import { loopRun } from '../engines/loop.js';
    meets it: volLightBox) */
 function volOut(R, key, vol, transfer) {
   const V = Object.assign(volData(R.segs, vol.tab, vol.bb, null), { cut: runLeftOut(R), said: runSaid(R) });
-  for (const v of V.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer);
+  for (const v of V.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer, v.pack.buffer);
   return { key, tab: vol.tab, bb: volLightBox(vol.bb, lastTrace.beams, popSources()), V };
 }
 /* A sweep's step as traced here, for the page to keep for when the step plays (engines/trace.js keepTraceFrom), so that it
@@ -247,7 +247,7 @@ export function workerMain() {
         else {
           const segs = args.segs.map(q => { const b = lastTrace.beams[q.i]; return Object.assign({}, q, { b, src: getEl(q.src), leg: legAlong(q.eng === '2d' ? popLeg2(q.F0) : popLeg(q.F0), b) }); });
           out = volData(segs, args.tab, args.bb, new Map(args.only));
-          for (const v of out.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer);
+          for (const v of out.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer, v.pack.buffer);
         }
       } else if (kind === 'vol3d') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
@@ -255,7 +255,7 @@ export function workerMain() {
         if (key === args.key) {
           // one share of a pooled job, or all of it
           out = Object.assign(volData(bench.R.segs, args.tab, args.bb, null), { cut: runLeftOut(bench.R), said: runSaid(bench.R) });
-          for (const v of out.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer);
+          for (const v of out.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer, v.pack.buffer);
         }
         else out = { mismatch: true };
       }

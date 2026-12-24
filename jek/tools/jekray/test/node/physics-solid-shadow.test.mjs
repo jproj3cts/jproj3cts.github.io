@@ -94,3 +94,22 @@ test('what glass absorbs is of the light that reaches it, not of what a solid or
   for (const e of [0.5, -0.9]) near(await took([slab(e, 1)]) / all, 0.5 * (1 + erf(Math.SQRT2 * e / w)), 0.006, 'a solid with its edge at ' + e);
   near(await took([stop]) / all, 1 - Math.exp(-2 * 0.25 / (w * w)), 0.006, 'an iris');
 });
+
+// (SP-115: the lens's front sphere, carried on past its rim, comes up through the beam between the mirrors. Next to none of
+// the light is on it, but the search for a solid stopped there, and the block behind it was passed by)
+test('a lens\u2019s sphere carried on past its rim hides no solid behind it', async () => {
+  const silver = { mode: 'stack', design: 550, layers: [{ n: 1.46, d: 188.4 }, { metal: 'Ag', d: 150 }] }, y2 = -78.614;
+  const els = lens => [laser, ...(lens ? [{ type: 'lens', id: 'L', name: 'L', x: 0.342, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] }] : []),
+    { type: 'mirror', id: 'M1', name: 'M1', x: 25, y: 0, angle: 225, length: 25.4, coat: silver }, { type: 'mirror', id: 'M2', name: 'M2', x: 25, y: y2, angle: 45, length: 25.4, coat: silver },
+    { ...det, x: 120, y: y2, length: 200 }];
+  const read = async (lens, m, more = []) => { const B = await bench([...els(lens), ...more], m); B.trace(); return B.detector('D').mw; };
+  for (const m of ['gauss', 'field']) for (const lens of [true, false]) {
+    assert.ok(await read(lens, m) > 0.85, 'with no block');
+    for (const y of [-60, -55.73, -50, -40, -30]) near(await read(lens, m, [{ type: 'stl', id: 'B', name: 'B', x: 25, y, angle: 0, mesh: block(30, 20, 10) }]), 0, 1e-4, m + (lens ? ', lens' : '') + ', block at y ' + y);
+  }
+  // and over part of the beam, its edge shares the light out (a block to x = 25.1 from above, one from below)
+  const part = await read(true, 'gauss', [{ type: 'stl', id: 'B', name: 'B', x: 25 + 15.1, y: -56, angle: 0, mesh: block(30, 20, 10) }]) / await read(true, 'gauss');
+  const over = await read(true, 'gauss', [{ type: 'stl', id: 'B', name: 'B', x: 25 - 14.9, y: -56, angle: 0, mesh: block(30, 20, 10) }]) / await read(true, 'gauss');
+  assert.ok(part > 0.4 && part < 0.85, 'an edge near the middle: ' + part);
+  near(part + over, 1, 0.01, 'the two blocks\u2019 edges on the same line pass the beam between them');
+});

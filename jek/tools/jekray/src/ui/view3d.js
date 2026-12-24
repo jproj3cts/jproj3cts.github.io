@@ -3540,6 +3540,7 @@ export const V3D = (() => {
     }
     if (R.vol || sv) parts.push(D.vread = h('div', { class: 'rd' }, 'Point at the light to read it'));
     D.vkey.replaceChildren(...parts);
+    if (D.vread && D.vat) { R.groups.light.updateMatrixWorld(true); readVol(D.vat); }                 // (the pointer still: the new light under it read, a sweep's step after step)
   }
   /* along the line of sight under the pointer, a particle's scattered field as its shader adds it up (the light along it,
      W/mm, from the field's grid with its stops, unhidden by parts, which the shader's depth test hides), and the brightest
@@ -4114,9 +4115,10 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       if (e.button === 1) e.preventDefault();
       drag = { mode, moved: 0, pivot, button: e.button, x0: e.clientX, y0: e.clientY };
     });
-    cv.addEventListener('pointerleave', () => { if (R) cubeHover(null); if (gzHot) { gzHot = null; gzPaint(); requestRender(); } });
+    cv.addEventListener('pointerleave', () => { D.vat = null; if (R) cubeHover(null); if (gzHot) { gzHot = null; gzPaint(); requestRender(); } });
     cv.addEventListener('pointermove', e => {
       if (!R) return;
+      D.vat = e.pointerType === 'touch' ? null : { clientX: e.clientX, clientY: e.clientY };     // where the pointer is, till it leaves the view
       if (!drag || !P.has(e.pointerId)) {
         // over a part, or the ring: say what a drag would do
         if (hoverQ || e.pointerType === 'touch') return;

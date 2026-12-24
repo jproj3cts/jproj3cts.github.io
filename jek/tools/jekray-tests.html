@@ -17032,6 +17032,29 @@ const TESTS = [
   },
   { group: 'The 3D view' },
   {
+    name: 'In 3D the light under a pointer held still is read again at each step of the bench, not asked for anew',
+    why: 'a Gaussian beam’s field through a lens in 3D, the pointer put on the beam past the lens and left there; the lens then moved eight times, as a sweep moves it. After each the key reads the light there as a fresh move of the pointer would (it went back to “Point at the light to read it”, so a sweep playing never showed a figure: SP-154), and with the pointer off the view it asks again',
+    want: 8, tol: 0, unit: ' steps read',
+    run: async J => {
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 2, width: 6, rays: 11, popN: 128 },
+        bk7Lens({ id: 'L', name: 'Lens', x: -20, gaps: [4] }), { type: 'screen', id: 'D', name: 'Screen', x: 80, y: 0, angle: 180, length: 20 }] });
+      try {
+        await J.view3d.set(true); J.view3d.view('iso');
+        const V = J.view3d, raf = () => new Promise(r => requestAnimationFrame(() => r())), key = () => rigDoc().querySelector('.rt-v3dkey .rd').textContent, said = [];
+        await raf(); await raf();
+        const a = V.screenOf('Lens'), b = V.screenOf('Screen'), x = a.x + 0.4 * (b.x - a.x), y = a.y + 0.4 * (b.y - a.y);
+        V.pointer('pointermove', x, y, { buttons: 0, button: -1 }); await raf(); await raf(); said.push(key());
+        let n = 0;
+        for (let i = 1; i <= 8; i++) { J.set('Lens', { x: -20 - 4 * i }); J.redraw(); V.sync(); await raf(); const t = key(); said.push(t); if (/brightest/.test(t) && V.readAt(x, y).text === t) n++; }
+        V.pointer('pointerleave', x, y, { buttons: 0, button: -1 }); J.set('Lens', { x: -20 }); J.redraw(); V.sync(); await raf();
+        const off = key();
+        if (n < 8 || !/^Point at the light/.test(off) || new Set(said).size < 6) { console.log('3D key', JSON.stringify([off, said])); return 0; }
+        return n;
+      } finally { await J.view3d.set(false); }
+    },
+  },
+  {
     name: 'Dragging several parts in 3D makes no outline anew: each part’s is kept with its model',
     why: 'eight lenses and mirrors chosen and moved a step at a time in 3D, as a drag moves them: the orange outlines, worked out from each model’s edges, are made once and carried along (they were made again for every mesh of every chosen part at each move: SP-186); a part changed in shape has its own made again, the rest kept',
     want: 0, tol: 0, unit: ' outlines made',

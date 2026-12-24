@@ -11,6 +11,7 @@
   .cad-app .rt-toolbar .cad-fbar { margin: 0 -0.75rem -0.2rem; padding-left: 0.75rem; padding-right: 0.75rem; border-left: 0; border-right: 0; border-bottom: 0; border-radius: 0; }
   .cad-fbtn { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.5rem; font-size: 0.8rem; }
   .cad-fbtn svg.ic, .cad-tool svg.ic, .cad-toolmenu svg.ic, .ic2 svg.ic, .cad-fkind svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+  .cad-fbtn.on, .cad-fbtn.on:hover { background: var(--jek-orange); color: #fff; }
   .cad-fbtn[data-feature="sketch"] { font-weight: 700; color: var(--jek-orange); }
   .cad-grow { flex: 1; }
   .cad-filter { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--jek-ink-soft); }
@@ -33,14 +34,16 @@
   .cad-tabs button .ic2 svg.ic { width: 13px; height: 13px; }
   .cad-tabs button[data-kind="assembly"] .ic2 { color: var(--jek-orange); }
   /* a drawing open: the stage is its sheet of paper */
-  .cad-stage.drw #view, .cad-stage.drw #viewCube, .cad-stage.drw #measure, .cad-stage.drw #hint { visibility: hidden; }
+  .cad-stage.drw #view, .cad-stage.drw #viewCube, .cad-stage.drw #measure { visibility: hidden; }
+  /* (the hint line lies on the paper once the sheet is zoomed: on a ground of its own) */
+  .cad-stage.drw #hint { bottom: 2rem; padding: 0.15rem 0.5rem; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); border-radius: 2px; }
   .cad-stage.drw { background: var(--rt-bg, #1c1f24); }
   #drwSide .cad-frow { display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0.3rem; } #drwSide .cad-frow label { flex: none; width: 5.2rem; font-size: 0.78rem; } #drwSide .cad-frow input, #drwSide .cad-frow select { flex: 1; min-width: 0; }
   #drwSide .cad-check { display: block; margin: 0.15rem 0.4rem; font-size: 0.78rem; } .cad-drwviews { display: grid; grid-template-columns: 1fr 1fr; }
   .cad-tabmenu { position: fixed; z-index: 60; min-width: 180px; top: auto; right: auto; display: flex; flex-direction: column; }
   .cad-irow { cursor: pointer; }
   .cad-irow.picked { background: var(--jek-well); box-shadow: inset 2px 0 0 var(--jek-orange); }
-  .cad-irow[data-mateid] .nm { white-space: normal; }
+  .cad-irow[data-mateid] .nm, #clashList .nm { white-space: normal; }
   .cad-irow.hid .nm { opacity: 0.5; }
   .cad-empty { margin: 0.2rem 0.4rem 0.6rem; font-size: 0.78rem; color: var(--jek-ink-soft); }
   .cad-pose { padding: 0 0.3rem; } .cad-pose .cad-frow { display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0; } .cad-pose label { flex: 1; font-size: 0.78rem; } .cad-pose input { width: 6.5em; }
@@ -78,11 +81,12 @@
   .cad-more:hover { color: var(--jek-ink); }
   .cad-eye { border: 0; background: none; color: var(--jek-ink-soft); cursor: pointer; padding: 0 0.15rem; line-height: 1; display: inline-flex; align-items: center; opacity: 0; }
   .cad-eye svg.ic { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-  .cad-flist li:hover .cad-eye, .cad-flist li:focus-within .cad-eye, .cad-plist li:hover .cad-eye, .cad-plist li:focus-within .cad-eye, .cad-plist li.picked .cad-eye, .cad-eye.off, .cad-eye:focus-visible { opacity: 1; }
+  .cad-flist li:hover .cad-eye, .cad-flist li:focus-within .cad-eye, .cad-plist li:hover .cad-eye, .cad-plist li:focus-within .cad-eye, .cad-plist li.picked .cad-eye, .cad-eye.off, .cad-eye.lit, .cad-eye:focus-visible { opacity: 1; }
+  #noteText { width: 100%; box-sizing: border-box; font: inherit; }
   .cad-stands { display: block; white-space: normal; font-size: 0.7rem; color: var(--jek-ink-soft); }
   .cad-table td.use { font-size: 0.74rem; color: var(--jek-ink-soft); max-width: 14rem; }
   .cad-eye:hover { color: var(--jek-ink); }
-  .cad-eye.off { color: var(--jek-orange); }
+  .cad-eye.off, .cad-eye.lit { color: var(--jek-orange); }
   .cad-flist li.hid .nm { opacity: 0.5; }
   .cad-frow-f.picked, .cad-frow-p.picked { background: rgba(224, 137, 46, 0.18); }
   .cad-frow-f.source { box-shadow: inset 3px 0 0 var(--jek-orange); background: rgba(224, 137, 46, 0.12); }

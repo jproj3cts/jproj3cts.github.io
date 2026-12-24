@@ -1,7 +1,7 @@
 import { app, emit, redo, toast, undo } from './app.js';
 import { V, fit, normalTo, orbit, pan, pickAt, pickBox, viewFrom, zoomAt } from './view3d.js';
 import { DR, deleteDim, drwDown, drwKey, drwMove, drwUp, drwWheel } from './drawing.js';
-import { AS, asmDragEnd, asmDragMove, asmDragStart, deleteInstance, deleteMate, matePick, triadAt } from './assembly.js';
+import { AS, asmDragEnd, asmDragMove, asmDragStart, deleteInstance, deleteMate, instMenuAt, matePick, triadAt } from './assembly.js';
 import { canDeleteSel, deleteSel, modelDimAt, modelDimEdit, modelDimHover, overlayPick, setBoxSel, sketchDbl, sketchDown, sketchKey, sketchMove, sketchRight, sketchUp } from './sketcher.js';
 import { axisAt, closeDialog, editFeature, fieldPick, fieldWants, okDialog, openFeature } from './dialog.js';
 import { kernelAsk } from '../page/kernel.js';
@@ -11,7 +11,8 @@ import { deleteFeature, deletePart } from './panel.js';
    The pointer and the keys on the view. Right-drag orbits (in a sketch too: N looks straight at it again), middle-drag (or Shift with the right button) pans, the
    wheel zooms about the pointer. A left click picks: into the feature dialog's active field when one is open,
    else into the selection: each click adds what it picks or, if it is chosen already, takes it out, and a click on nothing empties it; a left drag from nothing selects by a box. In a sketch the
-   left button belongs to the sketcher, and a right-click (no drag) ends what is being drawn. What a click would
+   left button belongs to the sketcher, and a right-click (no drag) ends what is being drawn; on a part of an assembly it
+   opens the part's menu. What a click would
    pick is lit as the pointer moves over it. A double-click on a plane starts a sketch on it; on a sketch's dimension shown on the model types it
    again; on a face, it opens the feature that made the face.
    ========================================================================== */
@@ -106,7 +107,7 @@ export function wirePointer() {
     if (!d) return;
     if (d.mode === 'sketch') { sketchUp(e, sx, sy); return; }
     // the right button let go where it went down: in a sketch, what is being drawn ends
-    if (d.mode !== 'pick' && d.mode !== 'asm') { if (d.button === 2 && d.travel < 4 && app.sketch) sketchRight(); return; }
+    if (d.mode !== 'pick' && d.mode !== 'asm') { if (d.button === 2 && d.travel < 4) { if (app.sketch) sketchRight(); else if (app.asm && !AS.mate) instMenuAt(pickAt(sx, sy, 'face'), [e.clientX, e.clientY]); } return; }
     if (d.moved) {
       setBoxSel(null);
       const got = pickBox(d.x, d.y, sx, sy, app.filter === 'any' ? 'edge' : app.filter);

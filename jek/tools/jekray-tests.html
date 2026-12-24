@@ -4597,6 +4597,28 @@ const TESTS = [
     },
   },
   {
+    name: 'Monte Carlo stopped shows the trials it got through, and a study stopped with nothing leaves the one before it on show',
+    why: 'a lens moved at random, a sensitivity table on show: it stays while 5000 trials run; stopped, they give their own figures, “Stopped after … of 5000” and their plot (it said only that it had stopped, and the table was gone: SP-232); a sensitivity run stopped at its first step leaves those. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => D.getElementById(id), idle = async () => { for (let i = 0; i < 400 && (i < 3 || $('tolRun').disabled); i++) await wait(25); }, out = [];
+      J.load(bench('mcstop', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ name: 'Lens', sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }), screen({ name: 'Screen', x: 60 })]));
+      $('btnTol').click(); await wait(60); const n0 = $('tolN').value; $('tolN').value = '5000';
+      $('tolSensRun').click(); await idle(); const table = () => !!D.querySelector('#tolSens table'), said = () => $('tolResult').textContent;
+      out.push(table());
+      $('tolRun').click(); await wait(60); out.push(table(), $('tolRun').disabled);
+      for (let i = 0; i < 200 && !/[1-9]\d* of 5000/.test($('swBusyText').textContent); i++) await wait(10);
+      $('swBusyStop').click(); await idle();
+      const m = /^Stopped after (\d+) of 5000\. (\d+) trials of .* Nominal /.exec(said());
+      out.push(!!m && +m[1] >= +m[2] && +m[2] > 1, !table(), $('tolHist').style.display === 'block', J.byName('Lens').x === 0);
+      const was = said(); $('tolSensRun').click(); $('swBusyStop').click(); await idle();
+      out.push(said() === 'Stopped: the bench is as it was. The study before it: ' + was, $('tolHist').style.display === 'block');
+      $('tolN').value = n0; $('sweepsClose').click();
+      if (!out.every(Boolean)) console.log('mc stopped', JSON.stringify({ out, was, now: said() }));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'While the optimiser, a sensitivity run or the trials work, the bench stands as it was set, and a change to it or another bench opened ends them and says so',
     why: 'the page draws, saves and keeps for Undo what the bench is between a study\u2019s slices: a step of the study caught there was drawn, and saved. A change made meanwhile was written over, or the study went on with half its steps of another bench (1 when all hold)',
     want: 1, tol: 0, unit: '',

@@ -593,23 +593,26 @@ export function wireTours() {
       hist.style.display = 'block';
       drawHistogram(hist, samples, key);
       const t = metricTexts(key, [nominal, mean, sd, pick(0.5), pick(0.9), samples[n - 1]]);
-      result.textContent = n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + t[0] + '; mean ' + t[1] + ', sigma ' + t[2] + '; median ' + t[3] + ', 90% within ' + t[4] + ', worst ' + t[5] + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
+      result.textContent = (S.asked > S.done ? 'Stopped after ' + S.done + ' of ' + S.asked + '. ' : '') + n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + t[0] + '; mean ' + t[1] + ', sigma ' + t[2] + '; median ' + t[3] + ', 90% within ' + t[4] + ', worst ' + t[5] + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
     };
     document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
     const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun');
-    // either study run on the page (runStudy), and its answer kept and shown
-    const run = (gen, what, n, unit, keep) => {
+    // either study run on the page (runStudy), and its answer kept and shown; what was found before stays until then.
+    // part: what a study stopped has to show for itself, of its last slice (Monte Carlo's trials so far), if anything
+    const run = (gen, what, n, unit, keep, part = () => null) => {
       const of = studiesOf();
+      let had = null;
       senBtn.disabled = mcBtn.disabled = true;
-      shown = null; showTol();
       runStudy(gen, what, n, (r, stopped) => {
         senBtn.disabled = mcBtn.disabled = false;
         changed(false);
-        if (studiesOf() !== of) result.textContent = 'Stopped, as another bench was opened.';
-        else if (stopped) result.textContent = 'Stopped: the bench is as it was.';
-        else if (!r) result.textContent = 'Stopped, as the bench was changed: run it again.';
-        else keep(r);
-      }, { tab: 'tol', unit });
+        const got = r || stopped && had && part(had), other = studiesOf() !== of;
+        if (got && !other) { keep(got); return; }
+        if (other) shown = null;
+        showTol(true);
+        result.textContent = other ? 'Stopped, as another bench was opened.'
+          : (stopped ? 'Stopped: the bench is as it was.' : 'Stopped, as the bench was changed: run it again.') + (shown ? ' The study before it: ' + result.textContent : '');
+      }, { tab: 'tol', unit, slice: q => { had = q; } });
     };
     senBtn.addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
@@ -634,11 +637,11 @@ export function wireTours() {
       const dist = document.getElementById('tolDist').value;
       if (!vars.length || !target || !key) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
       const read = metricRead([[target, key]]);
-      run(monteCarloGen(vars, target, key, trials, dist), 'Tolerance study', trials, 'trials', ({ samples, nominal, met }) => {
-        if (!samples.length) { result.textContent = met ? 'No trial could be built: the parts met in ' + (met === trials ? 'every one.' : met + ' of ' + trials + ', and the rest gave no reading.') : 'No trial produced a reading there.'; return; }
-        keepStudy('tolerance', { target: target.name, metric: metricName(key, target) || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', key, read, samples: samples.slice(), met });
+      run(monteCarloGen(vars, target, key, trials, dist), 'Tolerance study', trials, 'trials', ({ samples, nominal, met, done }) => {
+        if (!samples.length) { shown = null; showTol(); result.textContent = met ? 'No trial could be built: the parts met in ' + (met === trials ? 'every one.' : met + ' of ' + trials + ', and the rest gave no reading.') : 'No trial produced a reading there.'; return; }
+        keepStudy('tolerance', { target: target.name, metric: metricName(key, target) || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', key, read, samples: samples.slice(), met, done, asked: trials });
         shown = STUDIES.tolerance; showTrials();
-      });
+      }, q => (q.samples && q.samples.length > 1 ? { samples: q.samples.slice().sort((a, b) => a - b), nominal: q.nominal, met: q.met, done: q.i } : null));
     });
   }
 

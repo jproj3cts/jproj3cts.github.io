@@ -780,8 +780,9 @@ export function* sensitivityGen(vars, target, key, sliced) {
 let mcRnd = seededRng(1);
 
 /* The settings moved at random within their spreads, the bench traced for each of so many trials, for the page to run
-   in slices (runStudy): returns { samples (sorted), nominal, met }, or null with the bench changed meanwhile. met: the
-   trials that ran a part into another, counted apart, as no bench could be built so. */
+   in slices (runStudy): returns { samples (sorted), nominal, met, done }, or null with the bench changed meanwhile. met:
+   the trials that ran a part into another, counted apart, as no bench could be built so. Each yield carries the same so
+   far (samples as they came, i done), for a study that is stopped. */
 export function* monteCarloGen(vars, target, key, trials, dist) {
   pauseAll();
   const start = vars.map(([el, path]) => getPath(el, path)), samples = [];
@@ -789,8 +790,10 @@ export function* monteCarloGen(vars, target, key, trials, dist) {
   const run = studyRun(true, vars.map(([el]) => el), () => vars.every(([el]) => getEl(el.id) === el) && getEl(target.id) === target);
   let i = 0, met = 0, meet = '';
   const was = overlapping();
-  const now = () => ({ i, n: trials }), r0 = yield* run.read(() => {}, () => metricRaw(target, key), now);
+  let nominal = null;
+  const now = () => ({ i, n: trials, samples, nominal, met }), r0 = yield* run.read(() => {}, () => metricRaw(target, key), now);
   if (r0.moved) return null;
+  nominal = r0.v;
   while (i < trials) {
     const at = vars.map(([el, path], k) => {
       const [lo, hi] = tolSpread(el, path, start[k]);
@@ -804,7 +807,7 @@ export function* monteCarloGen(vars, target, key, trials, dist) {
     if (i < trials && !(yield* run.turn(now))) return null;
   }
   run.end();
-  return { samples: samples.sort((a, b) => a - b), nominal: r0.v, met };
+  return { samples: samples.sort((a, b) => a - b), nominal, met, done: i };
 }
 
 export function drawHistogram(cv, samples, key) {

@@ -68,3 +68,22 @@ test('a screen lists every colour that reaches it, each column in one unit (SP-2
   await open({ elements: [{ ...SRC, lines: nms }, { type: 'filter', id: 'F', name: 'F', x: 0, y: 0, angle: 0, length: 25 }, SCREEN] }, 'rays');
   assert.equal(readout('F').rows.filter(r => /through$/.test(r[1])).length, nms.length + 1);
 });
+
+test('a screen near a focus says the spot with the lens’s aberration in, and where the beam is narrowest with it (SP-306, SP-317)', async () => {
+  const { partHeadline } = await import('../../src/ui/optimise.js'), { lostAberration } = await import('../../src/engines/aberration.js'), { screenStats } = await import('../../src/engines/screen-stats.js');
+  const fast = { ...LENS, surfaces: [{ R: 51.5 }, { R: -51.5 }] }, at = async x => { await open({ elements: [{ ...SRC, width: 10, gauss: true, w0: 5, z0: 0 }, fast, { ...SCREEN, x }] }, 'gauss'); return { st: screenStats(by('D')), lost: lostAberration(by('D')) }; };
+  const A = await at(51.2), said = partHeadline(by('D')), note = readout('D').note;
+  assert.ok(A.lost.ratio > 3, 'the aberration is most of it');
+  const [, tiny, wide] = /spot ([\d.]+) µm RMS, about ([\d.]+) µm with L’s aberration/i.exec(said) || assert.fail(said);
+  near(+tiny * A.lost.ratio, +wide, 0.05, 'the spot with it');
+  const [, off, w] = /narrowest about ([\d.]+) (?:mm|µm) before this screen, w about ([\d.]+) µm/.exec(note) || assert.fail(note);
+  assert.ok(+off > 0 && +w > 0);
+  // the screen put there: the beam is narrower than either side of it, and as wide as was said
+  const x = 51.2 + A.lost.focus.at, wide3 = [];
+  for (const d of [-0.1, 0, 0.1]) { const B = await at(x + d); wide3.push(B.st.beam.w * B.lost.ratio); }
+  assert.ok(wide3[1] < wide3[0] && wide3[1] < wide3[2], wide3.join(', '));
+  near(A.lost.focus.w, wide3[1], 0.05, 'its width there, mm');
+  // a gentle lens says nothing of it
+  await open({ elements: [{ ...SRC, gauss: true, w0: 0.5, z0: 0 }, fast, { ...SCREEN, x: 51.2 }] }, 'gauss');
+  assert.doesNotMatch(partHeadline(by('D')), /aberration/); assert.doesNotMatch(readout('D').note, /narrowest/);
+});

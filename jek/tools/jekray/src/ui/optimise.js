@@ -35,6 +35,7 @@ import { drawAxes, plotArea, plotCsv } from './plots.js';
 import { blockedFrom, blockedPct, blockedRays, diffraction, strehlOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
 import { screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
+import { lostAberration } from '../engines/aberration.js';
 import { randn, seededRng } from '../../../shared/core/numeric.js';
 import { recHolds } from '../io/video.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
@@ -232,7 +233,9 @@ export function partHeadline(el) {
   if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' mW on it' + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (loop ? ', the servo\u2019s drives at rest' : ''); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + ' \u00b7 ' + t('cmw', w) + ' mW on its pixels'; }
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
-    const says = t('rms', r) + ' RMS' + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) : '');
+    // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
+    const lost = lightMode() !== 'rays' && screenStats(el).beam ? lostAberration(el) : null;
+    const says = t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) : '');
     // (in the diffracted field these are the beams' figures, not the field's, which the Diffraction tab has: said first)
     // (rays' powers add as powers, where by two paths of one laser they would interfere)
     if (lightMode() !== 'field') return 'Spot ' + says + (lightMode() === 'rays' && twoPaths(el) ? '. Its paths add as powers in Rays, without interference: choose Gaussian beams or Diffracted field for that' : '');

@@ -27,7 +27,7 @@ import { lastTrace, lastTraceKey, paraxial, traceKeyNow } from '../engines/trace
 import { partNms } from '../engines/part-light.js';
 import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
-import { aberrationAt } from '../engines/aberration.js';
+import { lostAberration } from '../engines/aberration.js';
 import { beamWasCut, detectorReading, faceArrivals, facePending, fibreCoupling, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
 import { fbgBand } from '../core/fbg.js';
@@ -233,9 +233,6 @@ function cellCrossings(list) {
   }
   return out;
 }
-/* the part whose aberration a Gaussian beam's figures at a screen leave out, and how many times as wide the beam is with it,
-   where that changes them by a tenth or more */
-function lostAberration(el) { const a = aberrationAt(el), p = a && getEl(a.el); return p && Math.abs(a.ratio - 1) > 0.1 ? { name: p.name, ratio: a.ratio } : null; }
 /* what each row of a readout is, whatever wavelength or frequency its name gives ("EFL at 645 nm"), which a sweep may be
    moving: its name without that number, and which of that name it is */
 export function rowKeys(rows) {
@@ -312,7 +309,8 @@ export function updateReadoutsIn(container, el) {
     parts = [rows, (!st || st.empty ? floorNote(el) : '') + (st && st.dark ? 'Beams reach this screen, but their fields are equal and opposite all over it and add to nothing: their light leaves by another way. ' : '') + 'Spot statistics are measured along the screen from its centre and weighted by power.' + (st && st.wfRMS != null ? ' Wavefront error is the spread in optical path to the centroid.' : '') +
       (st && st.beams ? ' An unpolarised source\u2019s light arrives as two beams, its s and p halves.' : '') +
       (st && st.mixed ? ' Path figures use the most common wavelength on this screen.' : '') +
-      (lost ? ' The Gaussian beam\u2019s radius and waist leave out ' + lost.name + '\u2019s aberration, which matters here: the diffracted field has it, and its best focus is elsewhere.' : '')];
+      (lost ? ' The Gaussian beam\u2019s radius and waist leave out ' + lost.name + '\u2019s aberration, which matters here; the diffracted field has it.' +
+        (lost.focus && Math.abs(lost.focus.at) > 1e-6 && Math.abs(lost.focus.at) < 1e5 ? ' With it the beam is narrowest about ' + fmtLen(+Math.abs(lost.focus.at).toPrecision(2)) + (lost.focus.at < 0 ? ' before' : ' past') + ' this screen, w about ' + fmtLen(+lost.focus.w.toPrecision(2)) + '.' : '') : '')];
   } else if (el.type === 'pic') {
     parts = PIC_UI.readout(el);                                                                   // PIC hook
   } else if (el.type === 'elec') {

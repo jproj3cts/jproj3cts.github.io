@@ -342,6 +342,21 @@ export function drawPop(stale) {
   return shown;
 }
 const popLayer = { cv: null, R: null, T: null, frame: '', key: '', view: null, settled: true, timer: null };
+/* The bright core of each drawn slice, its span at half its brightest and up: how far off the axis its middle is and how
+   wide it is, mm, and its brightest row. Worked out once for a drawing's slices */
+function sliceCores(D) {
+  const n = D.ts.length, at = new Float64Array(n), wide = new Float64Array(n), row = new Uint8Array(n);
+  for (let k = 0; k < n; k++) {
+    const o = k * POP_ROWS; let m = 0;
+    for (let r = 1; r < POP_ROWS; r++) if (D.lin[o + r] > D.lin[o + m]) m = r;
+    const h = 0.5 * D.lin[o + m]; let a = m, b = m;
+    if (h > 0) for (let r = 0; r < POP_ROWS; r++) if (D.lin[o + r] >= h) { if (r < a) a = r; b = r; }
+    const Y = D.Ys[k], Yi = D.Yi ? D.Yi[k] : 0.5 * Y;
+    const y = r => { const u = r / POP_ROWS * 2 - 1, v = Math.abs(u); return Math.sign(u) * (v <= 0.5 ? 2 * v * Yi : Yi + (2 * v - 1) * (Y - Yi)); };
+    at[k] = 0.5 * (y(a) + y(b + 1)); wide[k] = y(b + 1) - y(a); row[k] = m;
+  }
+  return { at, wide, row };
+}
 /* the field's slices onto a context, at the view as it is now */
 function drawPopOn(c, R, beams) {
   const s = V().scale;
@@ -362,7 +377,8 @@ function drawPopOn(c, R, beams) {
     clipSegPlanes(PL, (b.len3 || b.len) + 6 * Math.max(...D.Ys), c, true);
     const nx = -b.dy, ny = b.dx;
     c.setTransform(DPR * s * b.dx, -DPR * s * b.dy, DPR * s * nx, -DPR * s * ny, DPR * sx(b.x0), DPR * sy(b.y0));
-    c.globalAlpha = glowA(0.95 * D.alpha);
+    const A = glowA(0.95 * D.alpha), px = 1 / (DPR * s), cores = D.lin ? D.cores || (D.cores = sliceCores(D)) : null;
+    c.globalAlpha = A;
     // slices bunch up where the samples do (about a waist): one under two pixels wide is drawn
     // together with the next, as the edges of slices that thin, filtered, show as dark and bright lines
     const minW = 2 / (DPR * s);
@@ -386,6 +402,13 @@ function drawPopOn(c, R, beams) {
         c.drawImage(D.cv, 3 * k + 1, 0, 1, q, tA, -Y, tB - tA, Y - Yi);
         c.drawImage(D.cv, 3 * k + 1, q, 1, 2 * q, tA, -Yi, tB - tA, 2 * Yi);
         c.drawImage(D.cv, 3 * k + 1, 3 * q, 1, q, tA, Yi, tB - tA, Y - Yi);
+      }
+      // a core thinner than a pixel is averaged away with the faint light about it, and a tight focus was a gap in the
+      // beam: that pixel is drawn as bright as the core is, by as much of the pixel as the core leaves
+      if (cores && cores.wide[k] < px) {
+        c.globalAlpha = A * (1 - cores.wide[k] / px);
+        c.drawImage(D.cv, 3 * k + 1, cores.row[k], 1, 1, tA, cores.at[k] - 0.5 * px, tB - tA, px);
+        c.globalAlpha = A;
       }
     }
     c.restore();

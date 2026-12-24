@@ -3302,6 +3302,37 @@ const TESTS = [
     },
   },
   {
+    name: 'A tight focus is drawn through, not as a gap in the beam, where its core is thinner than a pixel',
+    why: 'a beam of radius 2 mm through a lens of 25 mm focal length, the bench at 6 pixels a millimetre: from 14 to 40 mm behind the lens the drawing along the axis is nowhere under three quarters as red as at the first. At the focus a bright core a tenth of a pixel wide, in a window of faint light, was averaged over two pixels to under a third (SP-202)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      // (a page of its own: the rig's does not work out the field to draw)
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:700px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?layers';
+      document.body.append(f);
+      try {
+        await new Promise(r => { f.onload = r; });
+        for (let i = 0; i < 100 && !f.contentWindow.JEKray; i++) await wait(50);
+        const J = f.contentWindow.JEKray;
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true, scale: 'lin' }, elements: [
+          { type: 'source', id: 'S', name: 'HeNe', x: -20, y: 0, angle: 0, wavelength: 633, rays: 11, width: 4, gauss: true, w0: 2, popN: 256, pol: 'p' },
+          { type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, diameter: 12.7, gaps: [3.6], materials: [{ glass: 'N-BK7' }], surfaces: [{ R: 25.127 }, { R: -25.127 }] },
+          { type: 'screen', id: 'C', name: 'Screen', x: 60, y: 0, angle: 180, length: 25.4 }] });
+        J.setView({ cx: 15, cy: 0, scale: 6 });
+        const cv = f.contentDocument.getElementById('bench'), k = cv.width / cv.getBoundingClientRect().width;
+        // the reddest within 3 pixels of the axis, every quarter of a millimetre
+        const along = () => { const p = J.elScreen('Lens'), out = []; for (let mm = 14; mm <= 40; mm += 0.25) { const d = cv.getContext('2d').getImageData(Math.round((p[0] + 6 * mm) * k), Math.round(p[1] * k) - 3, 1, 7).data; let m = 0; for (let i = 0; i < d.length; i += 4) m = Math.max(m, d[i]); out.push(m); } return out; };
+        let out = along();
+        for (let i = 0; i < 200 && !(out[0] > 200 && out[out.length - 1] > 200); i++) { await wait(50); out = along(); }
+        await wait(400); out = along();
+        const ok = out[0] > 200 && Math.min(...out) > 0.75 * out[0];
+        if (!ok) console.warn('focus drawn', out.join(' '));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'A source’s own words name the parts its beam meets, not those of another’s',
     why: 'the disc too small for the grid stands in the second beam: that source’s panel says so, and the first’s names nothing',
     want: 1, tol: 0, unit: '',

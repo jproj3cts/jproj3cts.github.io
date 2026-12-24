@@ -28627,14 +28627,19 @@ function traceAhead(t, step) {
    before any field, coarse to fine as the field is rendered. Until each is in the play shows the nearest step before it
    that is, the part and its light of that one step (ui/optimise.js tick), so the page traces none of them itself: it did,
    each step as it came, while the workers traced the same ones. in: the steps in. Over (run null) once all are, or where
-   they cannot be kept, or are for another bench than the page now has: the play then traces as it goes. */
-const TRACES = { run: null };
+   they cannot be kept, or are for another bench than the page now has: the play then traces as it goes.
+   Workers only just started take a second or so to load before the first answers. Until it does the page traces the steps
+   as they come (cold; tracedHere), each kept as the workers' are, so the sweep moves from the press of Play; not where a
+   trace is itself a wait: one here took longer than max (ms), or the bench's last, often its first and so its slowest,
+   four times that. min: how slow a trace is shared at all (both changed by the tests alone). */
+const TRACES = { run: null, min: TRACE_SHARE_MS, max: 250, here: 0 };
 const tracesStop = () => { TRACES.run = null; };
 function tracesAhead(list, n, valueAt, live) {
   tracesStop();
-  const pool = lightMs() > TRACE_SHARE_MS && traceStoreCan() && !closeupOnShow() && swPool();
+  const pool = lightMs() > TRACES.min && traceStoreCan() && !closeupOnShow() && swPool();
+  TRACES.here = 0;
   if (!pool) return Promise.resolve(false);
-  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld() }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
+  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), cold: !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
   // (those kept from an earlier play, read at the screens, are in already)
   const saved = list.map(([el, path]) => getPath(el, path)), figs = figIds();
   for (let i = 0; i < n; i++) { list.forEach(([el, path]) => setParam(el, path, valueAt(el, path, i))); if (figs.length ? traceReadAtHand() : traceAtHand()) run.in.add(i); }
@@ -28644,7 +28649,9 @@ function tracesAhead(list, n, valueAt, live) {
   const one = async W => {
     while (on() && next < order.length) {
       const i = order[next++], sets = list.map(([el, path]) => [el.id, path, valueAt(el, path, i)]);
+      if (run.in.has(i)) continue;
       const o = await swAsk(W, proj, { sets, figs: figIds(), held: run.held }, 'steptrace');
+      run.cold = false;
       if (!on()) return;
       if (!traceAhead(o, stepKeyOf(sets))) { tracesStop(); return; }
       run.in.add(i);
@@ -28659,8 +28666,17 @@ function tracesAhead(list, n, valueAt, live) {
 function tracedStep(i, n) {
   const R = TRACES.run;
   if (!R || R.n !== n || R.held !== scatLayerHeld()) return i;
+  if (R.cold) { R.at = i; return i; }
   for (let k = 0; k < n; k++) { const j = (((i - k) % n) + n) % n; if (R.in.has(j)) return j; }
   return null;
+}
+/* the step just set was traced on the page: true where that was its turn to (no worker having answered yet), and the step is in */
+function tracedHere() {
+  const R = TRACES.run;
+  if (!R || !R.cold || R.at === null) return false;
+  R.in.add(R.at); TRACES.here++;
+  if (lastTraceMs > TRACES.max) R.cold = false;
+  return true;
 }
 /* the steps of a cycle, coarse to fine: every 8th, then every 4th, 2nd, and the rest */
 function sweepCoarseToFine(n) {
@@ -28680,8 +28696,11 @@ function sweepRun(list, n, period) {
 /* where each setting was as its sweep began to play (v), and where the play last left it (at): paused there, its row in
    the dock offers the way back (ui/sweeps-window.js). Played on from there, the first is kept, and so it is when the
    row's slider or a move of the part itself (a drag, the arrow keys) takes the setting on from there; a value typed
-   meanwhile is where the next play begins from */
+   meanwhile is where the next play begins from. from: where it stood as this play began, for as long as it plays: what
+   Undo goes back to, where a sweep paused part way and played on began from neither (v) nor from rest */
 const began = new WeakMap();
+const beganOf = (el, path) => (el && began.get(el) || {})[path];
+const restedNow = (el, path) => { const r = beganOf(el, path); if (r) delete r.from; };
 /* settings about to be moved by the slider or by moving their part. One the sweep left where it is keeps where the sweep
    began; the slider pulled from anywhere else begins from there (own), as a play would, while a part moved from anywhere
    else is only being placed. (on: played since, so the way back is offered.) Settled once moved: changed() */
@@ -28703,19 +28722,20 @@ function sweepBack(el, path) {
 }
 /* While a sweep plays (or the bench stands at a step being rendered for one), its setting is the clock's. What is kept of
    the bench, saved or for Undo, has each as it was before its sweep began: these are those settings, "id|path" → value.
-   A paused sweep's setting is the bench's own again, where it stopped (sweepBack is the way back) */
-function restValues() {
+   A paused sweep's setting is the bench's own again, where it stopped (sweepBack is the way back).
+   step: for Undo, as it was before this play of it (from) */
+function restValues(step) {
   const out = new Map(), put = (el, path, now) => {
-    const r = began.get(el) && began.get(el)[path];
-    out.set(sweepKey(el, path), r && (now === undefined || r.at === now) ? r.v : now);
+    const r = beganOf(el, path), v = r && (step ? r.from !== undefined ? r.from : now === undefined ? r.v : now : r.v);
+    out.set(sweepKey(el, path), r && (now === undefined || r.at === now) ? v : now);
   };
   for (const p of playing.values()) { const el = getEl(p.id); if (el && began.get(el) && began.get(el)[p.path]) put(el, p.path); }
   if (sweepJob && sweepJob.saved) sweepJob.list.forEach(([el, path], k) => { if (!out.has(sweepKey(el, path))) put(el, path, sweepJob.saved[k]); });
   return out;
 }
 /* the parts given, any with a setting being swept as a copy with it as it was before (the part itself goes on moving) */
-function restParts(els) {
-  const rest = restValues();
+function restParts(els, step) {
+  const rest = restValues(step);
   if (!rest.size) return els;
   return els.map(el => {
     const mine = [...rest].filter(([k]) => k.startsWith(el.id + '|')).map(([k, v]) => [k.slice(el.id.length + 1), v]).filter(([path, v]) => getPath(el, path) !== v);
@@ -28736,9 +28756,57 @@ function benchToSave() {
   d.elements = restParts(d.elements); d.view = view; d.benches = d.benches.map(b => (b.id === project.tab ? Object.assign({}, b, { view }) : b));
   return d;
 }
-/* the parts put back by Undo's way or a script's (new objects, the same ids): where each sweep began goes with them */
-function sweepsCarry(was) {
+/* the settings that stand, in the bench as Undo keeps it, away from where their sweeps began: [part id, path, where it
+   began]. Kept with the step, so that a step back to a paused sweep has its way back too */
+function sweepsBegan() {
+  const out = [], rest = restValues(true);
+  for (const [el, path] of allSweeps()) {
+    const r = beganOf(el, path), k = sweepKey(el, path), v = rest.has(k) ? rest.get(k) : getPath(el, path);
+    if (r && r.on && (rest.has(k) || r.at === v) && v !== r.v) out.push([el.id, path, r.v]);
+  }
+  return out;
+}
+/* the parts put back by Undo's way or a script's (new objects, the same ids): where each sweep began goes with them, or is
+   what the step says it was (kept: sweepsBegan) */
+function sweepsCarry(was, kept) {
   for (const o of was) { const r = began.get(o), el = r && getEl(o.id); if (el && el !== o) began.set(el, r); }
+  for (const [id, path, v] of kept || []) { const el = getEl(id); if (el) began.set(el, Object.assign({}, began.get(el), { [path]: { v, at: getPath(el, path), on: true } })); }
+}
+/* Sweeps stopped by hand (Pause, Pause all): one Undo step, back to where each stood as it began to play, and none where
+   nothing has moved. Play itself is no step: it changes nothing of what the bench is set to */
+function stopStep(stop) {
+  if (!playing.size) { stop(); return; }
+  const before = snapshot(), list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([el, path]) => beganOf(el, path) && beganOf(el, path).from !== undefined).map(([el, path]) => [el, path, beganOf(el, path).from]);
+  stop();
+  if (list.some(([el, path, from]) => !isPlaying(el, path) && getPath(el, path) !== from)) checkpointWith(before);
+}
+/* The bench put back by Undo or Redo (back) as sweeps play: they play on from where they are, every one the bench still
+   has, on the parts put back. Each part's setting is as the step has it, and is where its sweep now goes back to; it
+   is then moved to where the play stands. A field being rendered beside them carries on for them, and is looked at as
+   after any edit (sweepBenchEdited): kept where the light is as it was, begun again where it is not. One rendered on
+   the page's own bench, or for a sweep the step took away, is begun again here. */
+function sweepsThrough(back) {
+  const job = sweepJob, left = [], at = new Map([...playing].map(([k, p]) => { const el = getEl(p.id); return [k, el && getPath(el, p.path)]; }));
+  const swept = (id, path) => { const el = getEl(id); return el && el.sweeps && el.sweeps[path] && getPath(el, path) !== undefined ? el : null; };
+  back();
+  if (job && sweepJob === job) {
+    job.list.forEach((q, k) => { const el = swept(q[0].id, q[1]); if (!el) return; q[0] = el; job.saved[k] = getPath(el, q[1]); left.push(q); });
+  }
+  for (const [k, p] of playing) {
+    const el = swept(p.id, p.path);
+    if (!el) { playing.delete(k); continue; }
+    const R = Object.assign({}, began.get(el)), rest = getPath(el, p.path), r = R[p.path];
+    if (typeof at.get(k) === typeof rest) setParam(el, p.path, at.get(k));
+    R[p.path] = { v: r && (r.at === rest || r.from === rest) ? r.v : rest, from: rest, at: getPath(el, p.path), on: true };
+    began.set(el, R);
+  }
+  if (job && sweepJob === job && (left.length < job.list.length || !job.layered)) {
+    job.list = left;
+    if (left.length) sweepStepsChanged('bench'); else { job.quiet = true; job.cancel(); barsDown(); }
+  }
+  if (!playing.size && !sweepJob) { scatterAheadStop(); holdEnd(); }
+  else if (!sweepJob && !fieldWanted()) { scatterAheadStop(); aheadPlain(); }
+  updateSweepButtons();
 }
 function startLoop() {
   for (const p of playing.values()) {
@@ -28746,6 +28814,7 @@ function startLoop() {
     const R = began.get(el) || {}, now = getPath(el, p.path);
     if (!R[p.path] || R[p.path].at !== now) R[p.path] = { v: now, at: now };
     R[p.path].on = true;
+    if (R[p.path].from === undefined) R[p.path].from = now;
     began.set(el, R);
   }
   playStep = null;
@@ -28809,7 +28878,6 @@ function playNow(el, path) {
   const sw = el.sweeps && el.sweeps[path];
   if (!sw) return;
   if (!playing.size) {
-    checkpoint();
     // first one to start: move the shared clock so this value carries on from where it is
     const u = waveInverse(sw.wave, sweepFrac(el, path));
     clockT = (u - sw.phase / 360) / sw.freq;
@@ -28822,18 +28890,16 @@ function playAll() {
   if (!list.length) return;
   renderStopped.clear();
   if (sweepJob) { sweepJob.quiet = true; sweepJob.cancel(); }     // rendered again, for all of them
-  const on = playing.size > 0;                    // (some playing already: Undo has its step from before they began)
   if (fieldWanted(list.map(q => q[0]))) {
     playing.clear();
-    renderSweepFrames(list, () => playAllNow(on));
+    renderSweepFrames(list, () => playAllNow());
     return;
   }
-  playAllNow(on);
+  playAllNow();
 }
-function playAllNow(on) {
+function playAllNow() {
   const list = allSweeps();
   if (!list.length) return;
-  if (!on) checkpoint();
   for (const [el, path] of list) playing.set(sweepKey(el, path), { id: el.id, path });
   startLoop();
 }
@@ -28943,10 +29009,12 @@ function cancelJobFor(el, path) {
   sweepJob.quiet = true; sweepJob.cancel();
   return true;
 }
+const pauseByHand = (el, path) => stopStep(() => pause(el, path));
+/* (as part of another change, which keeps its own Undo step first) */
 function pause(el, path) {
   jobStopped(jobHas(sweepJob, el, path) ? sweepJob : null);
   if (cancelJobFor(el, path)) barsDown();
-  playing.delete(sweepKey(el, path));
+  playing.delete(sweepKey(el, path)); restedNow(el, path);
   // (what is kept for the steps stays: the slider pulled along a paused sweep finds each step as it was worked out)
   if (!playing.size) { scatterAheadStop(); holdEnd(); }
   syncPanel(); updateSweepButtons(); scheduleSave(); requestRender();         // (drawn again: the rays finer once nothing plays)
@@ -28964,13 +29032,18 @@ function sweepsGiveWay(els, paths) {
 }
 /* what a move changes of a part, by kind */
 const MOVES = { slide: ['x', 'y'], turn: ['angle', 'held.post', 'held.base'], any: ['x', 'y', 'z', 'angle', 'tip', 'roll', 'held.post', 'held.base'] };
-function pauseAll() {
+function pauseAll() { stopStep(stopAll); }
+/* (another bench takes this one's place, its own step kept: they stop with no step of theirs) */
+function stopAll() {
   if (sweepJob) sweepJob.cancel();
   holdEnd();
   if (!playing.size) return;
+  for (const p of playing.values()) restedNow(getEl(p.id), p.path);
   playing.clear(); scatterAheadStop();
   syncPanel(); updateSweepButtons(); scheduleSave(); requestRender();
 }
+/* (ui/optimise.js stopSweepsFor: sweeps stopped with their part) */
+const sweepRested = p => restedNow(getEl(p.id), p.path);
 function syncPhases() {
   const list = allSweeps();
   if (!list.length) return;
@@ -29279,7 +29352,7 @@ function renderSweepFrames(list, onDone) {
       if (!TEST_MODE && performance.now() > tEnd) { all = false; break; }
       list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, period)));
       // (nor is one step traced here where a trace is slow and the step's is not kept: the workers trace them, tracesAhead)
-      if (lightMs() > TRACE_SHARE_MS && traceStoreCan() && !closeupOnShow() && !SW.failed && !traceAtHand()) { all = false; break; }
+      if (lightMs() > TRACES.min && traceStoreCan() && !closeupOnShow() && !SW.failed && !traceAtHand()) { all = false; break; }
       traceScene();
       const srcs = popSources();
       // (the bench's field, and in 3D its volume: a step with only one of them would be worked out live as it played)
@@ -29468,7 +29541,7 @@ function swPool() {
   try {
     while (SW.pool.length < swSize()) {
       const W = { w: newAppWorker(), sent: null, jobs: new Map(), seq: 0 };
-      W.w.onmessage = e => { const j = W.jobs.get(e.data.id); if (!j) return; W.jobs.delete(e.data.id); if (e.data.ok) j.resolve(e.data.out); else j.reject(new Error(e.data.err)); };
+      W.w.onmessage = e => { W.up = true; const j = W.jobs.get(e.data.id); if (!j) return; W.jobs.delete(e.data.id); if (e.data.ok) j.resolve(e.data.out); else j.reject(new Error(e.data.err)); };
       W.w.onerror = e => { e.preventDefault(); for (const j of W.jobs.values()) j.reject(new Error(e.message || 'a render worker stopped')); W.jobs.clear(); };
       SW.pool.push(W);
     }
@@ -29540,7 +29613,7 @@ let previewMs = 3000, previewOff = false;
 /* (the tests: the least full render a preview is made for, ms; off: false) */
 function setSweepPreview(ms) { previewOff = ms === false; previewMs = ms > 0 || ms === 0 ? ms : 3000; }
 function renderOnPool(pool, list, n, cyc, job, onDone) {
-  const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), traps = trapScreens(), prep = modsPrep(list), slow = lightMs() > TRACE_SHARE_MS && !MODS.packs.size;
+  const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), traps = trapScreens(), prep = modsPrep(list), slow = lightMs() > TRACES.min && !MODS.packs.size;
   let trace = slow;
   const gone = () => list.some(([el, path]) => !getEl(el.id) || !el.sweeps || !el.sweeps[path]);
   const keys = new Set(list.map(([el, path]) => sweepKey(el, path)));
@@ -29663,7 +29736,8 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   job.cancel = () => { if (!live()) return; sweepJob = null; if (!job.quiet) { jobStopped(job); barsDown(); } swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
   // (playing beside it on a bench slow to trace: the steps' traces first, which the play goes by, then their fields)
   const stepsTraced = slow && job.layered ? tracesAhead(list, n, (el, path, i) => stepValue(el.sweeps[path], i, n, cyc()), () => live() && !gone()) : Promise.resolve(false);
-  stepsTraced.then(all => { if (all) trace = false; job.t0 = performance.now(); job.clock.clear(); return Promise.all(pool.map(runOne)); }).then(() => {
+  job.tracing = !!TRACES.run && slow && job.layered;
+  stepsTraced.then(all => { job.tracing = false; if (all) trace = false; job.t0 = performance.now(); job.clock.clear(); return Promise.all(pool.map(runOne)); }).then(() => {
     if (!live()) { preDrop(); return null; }
     if (pass !== 'coarse') return null;
     // the preview is in: added to the playing sweep, and every step it holds rendered again in full, each put in its place
@@ -29745,6 +29819,8 @@ function sweepJobSaid(fresh) {
   const j = sweepJob;
   if (!j) return (jobSaid = null);
   if (jobSaid && jobSaid.job === j && !fresh && !TEST_MODE) return jobSaid;
+  // (its steps' traces first, which the fields are worked out on)
+  if (j.tracing && TRACES.run) { const { in: { size }, n } = TRACES.run; return (jobSaid = { job: j, text: 'Tracing the steps: ' + size + ' of ' + n, frac: size / n }); }
   const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
   return (jobSaid = { job: j, text: (j.preview === 'first' ? 'Pass 1 of 2, low-resolution preview' : j.preview === 'playing' ? 'Pass 2 of 2, full render' : 'Rendering the field') +
     ': step ' + Math.max(1, j.i + 1) + ' of ' + j.n + (eta ? ', ' + eta : '') + (HOLD.on ? '; then it plays' : ''),
@@ -36855,7 +36931,7 @@ const V3D = (() => {
     opening = null;
     if (!on || active()) {
       st.set(id, Object.assign(s, { on, want: false }));
-      // back to 2D with the 3D camera never moved: the bench where it was (a view set some other way meanwhile stays)
+      // back to 2D: the bench where it was, or panned with the 3D camera (keepCam; a view set some other way meanwhile stays)
       const f = s.flat, v = curBench().view;
       if (!on) s.flat = null;
       if (!on && f && v && v.cx === f.put[0] && v.cy === f.put[1]) { v.cx = f.cx; v.cy = f.cy; }
@@ -36997,7 +37073,7 @@ const V3D = (() => {
       axes.add(new T.Line(g, new T.LineBasicMaterial({ color: c })));
     }
     cube.add(axes);
-    R = { gl, scene, camera, sun, hemi, sunSoft, back, groups, cube, cubeCam, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
+    R = { gl, scene, camera, sun, hemi, sunSoft, back, groups, cube, cubeCam, box, target: new T.Vector3(), panned: [0, 0], key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
     return R;
   }
   /* the studio light round it all, its ceiling turned to be up (+z) as the bench's is; and its shaders asked for ahead of
@@ -37153,20 +37229,29 @@ const V3D = (() => {
     cam.updateMatrixWorld();
   }
   function setCam(p, t) { R.camera.position.fromArray(p); R.target.fromArray(t); aim(); }
-  function keepCam() {
-    const s = tabState(), cam = { p: R.camera.position.toArray(), t: R.target.toArray() }, same = s && (!s.cam || [0, 1, 2].every(i => Math.abs(s.cam.p[i] - cam.p[i]) + Math.abs(s.cam.t[i] - cam.t[i]) < 1e-6));
+  /* The camera kept with its tab, once a move of it is over. The tab's 2D view is centred where this one looks for as long
+     as 3D is on (put), so a part added from the menu lands in sight; flat is where it will be back in 2D (setOn): where it
+     was, moved with the camera's target where that was moved over the bench, by a pan as far (R.panned), or taken to a
+     place (to: a fit, a part zoomed to, a flight). Turning the camera or zooming moves it nowhere: the target swings round
+     what it is turned about, and the bench was left out of sight. */
+  function keepCam(to) {
+    const s = tabState(), cam = { p: R.camera.position.toArray(), t: R.target.toArray() }, v = curBench().view, was = s && s.cam;
+    const [px, py] = R.panned; R.panned = [0, 0];
     if (s) s.cam = cam;
-    // the tab's 2D view centred where this one looks: a part added from the menu lands in sight
-    // (the point under the target, where the picture's middle is: off the canvas's own by its shift, lensShift)
-    const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, R.h ? -2 * (R.shiftY || 0) / R.h : 0), v = curBench().view;
-    if (!c || !v) return;
+    if (!v) return;
     // (looking where there is no part, zoomed far out or away over the bench: the 2D view stays where it was, not an empty grid)
     const seen = (cx, cy) => { const hw = 0.5 * W / v.scale, hh = 0.5 * H / v.scale; return project.elements.some(e => e.bench === curBench().id && Math.abs(e.x - cx) < hw && Math.abs(e.y - cy) < hh); };
-    if (W && H && !seen(c[0], c[1]) && seen(v.cx, v.cy)) return;
-    // (while the camera is only where opening the view put it, the 2D view as it was is kept, to go back to: setOn)
-    if (s) s.flat = same ? s.flat || { cx: v.cx, cy: v.cy } : null;
+    const from = (a, x, y) => !(W && H) || seen(x, y) || !seen(a.cx, a.cy) ? { cx: +x.toFixed(2), cy: +y.toFixed(2) } : { cx: a.cx, cy: a.cy };
+    if (s) {
+      const f = s.flat, a = f && f.put[0] === v.cx && f.put[1] === v.cy ? f : v;     // (or as it was set some other way since)
+      const went = to && was && Math.hypot(was.t[0] - cam.t[0], was.t[1] - cam.t[1]) > 1e-6;
+      s.flat = Object.assign(went ? from(a, cam.t[0], cam.t[1]) : px || py ? from(a, a.cx + px, a.cy + py) : { cx: a.cx, cy: a.cy }, { put: [v.cx, v.cy] });
+    }
+    // (the point under the target, where the picture's middle is: off the canvas's own by its shift, lensShift)
+    const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, R.h ? -2 * (R.shiftY || 0) / R.h : 0);
+    if (!c || (W && H && !seen(c[0], c[1]) && seen(v.cx, v.cy))) return;
     v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2);
-    if (s && s.flat) s.flat.put = [v.cx, v.cy];
+    if (s) s.flat.put = [v.cx, v.cy];
   }
 
   /* ---------- the models ---------- */
@@ -40469,7 +40554,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   function go(p, t, animate) {
     // (a view chosen afresh is centred on the canvas again: the shift that kept the old one in place goes with the move)
     const s0 = R.shift || 0, sy0 = R.shiftY || 0;
-    if (!animate) { R.shift = 0; R.shiftY = 0; lensShift(); setCam(p.toArray(), t.toArray()); keepCam(); need(); return; }
+    if (!animate) { R.shift = 0; R.shiftY = 0; lensShift(); setCam(p.toArray(), t.toArray()); keepCam(true); need(); return; }
     const p0 = R.camera.position.clone(), t0 = R.target.clone(), d0 = p0.clone().sub(t0), d1 = p.clone().sub(t);
     const l0 = d0.length(), l1 = d1.length(), q = new T.Quaternion().setFromUnitVectors(d0.clone().normalize(), d1.clone().normalize()), I = new T.Quaternion();
     const t1 = performance.now(), dur = 320, id = {};
@@ -40479,7 +40564,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       const u = Math.min(1, (performance.now() - t1) / dur), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
       const tt = t0.clone().lerp(t, e), dd = d0.clone().normalize().applyQuaternion(I.clone().slerp(q, e)).multiplyScalar(l0 + (l1 - l0) * e);
       R.camera.position.copy(tt).add(dd); R.target.copy(tt); aim(); if (s0 || sy0) { R.shift = s0 * (1 - e); R.shiftY = sy0 * (1 - e); lensShift(); } if (u < 1) camMoved(); draw();
-      if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(); handles(); }
+      if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(true); handles(); }
     };
     step();
   }
@@ -40638,7 +40723,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     const cam = R.camera, d = depthAt ? cam.position.distanceTo(depthAt) : cam.position.distanceTo(R.target);
     const k = 2 * d * Math.tan(cam.fov * deg / 2) / R.h, right = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
     const m = right.multiplyScalar(-dx * k).add(up.multiplyScalar(dy * k));
-    cam.position.add(m); R.target.add(m); cam.updateMatrixWorld();
+    cam.position.add(m); R.target.add(m); cam.updateMatrixWorld(); R.panned[0] += m.x; R.panned[1] += m.y;
   }
   /* the point the view was last turned about, and when the turn ended: the wheel zooms towards it for ORBIT_ZOOM_MS after */
   let orbited = null;
@@ -41097,7 +41182,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     tryMe(false);
     if (document.pointerLockElement === D.cv) try { document.exitPointerLock(); } catch (e) { /* gone already */ }
     if (document.fullscreenElement === D.stage) { const q = document.exitFullscreen(); if (q && q.catch) q.catch(() => {}); }
-    aim(); keepCam(); requestRender();
+    aim(); keepCam(true); requestRender();
   }
   // full screen left (Esc, which the browser keeps for itself there): landed
   function flyFull() { if (!fly) return; if (document.fullscreenElement === D.stage) fly.fs = true; else if (fly.fs) flyStop(); requestRender(); }
@@ -41193,7 +41278,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           box: { min: b.min.toArray(), max: b.max.toArray() }, board: R.boardBox ? { min: R.boardBox.min.toArray(), max: R.boardBox.max.toArray() } : null };
       },
       camera: () => R ? { p: R.camera.position.toArray(), t: R.target.toArray(), up: new T.Vector3(0, 1, 0).applyQuaternion(R.camera.quaternion).toArray() } : null,
-      look(p, t) { if (!R) return; sync(); R.anim = null; setCam(p, t); keepCam(); need(); },
+      look(p, t) { if (!R) return; sync(); R.anim = null; setCam(p, t); keepCam(true); need(); },
       // (tests) where on the page an instrument's control is (its act, the ith of them): its middle, to press
       ctlPoint(name, act, i) {
         const el = project.elements.find(e => e.name === name); if (!R || !el) return null;
@@ -46769,7 +46854,7 @@ function drawHistogram(cv, samples, key) {
 
 function stopSweepsFor(el, prefix) {
   if (sweepJob && sweepJob.list.some(([e, p]) => e.id === el.id && (!prefix || p.startsWith(prefix)))) { sweepJob.quiet = true; sweepJob.cancel(); }   // (its render too)
-  for (const [k, p] of playing) if (p.id === el.id && (!prefix || p.path.startsWith(prefix))) playing.delete(k);
+  for (const [k, p] of playing) if (p.id === el.id && (!prefix || p.path.startsWith(prefix))) { sweepRested(p); playing.delete(k); }
   updateSweepButtons();
 }
 /* How fast the sweeps' clock has run against real time over the last second or two of play, 1 when it keeps up: steps
@@ -46845,7 +46930,7 @@ function tick(t) {
   // that frame and its drawing stands for both)
   setAnimFrame(requestAnimationFrame(tick));
   // (a step said to be in and traced here all the same is not this bench's: no more is made of the steps ahead)
-  if (moved) { const c = traceCount; traceScene(); if (traceCount !== c) tracesStop(); syncPanel(); renderNow(); }
+  if (moved) { const c = traceCount; traceScene(); if (traceCount !== c && !tracedHere()) tracesStop(); syncPanel(); renderNow(); }
   sweepsSync();
 }
 function updateSweepButtons() {
@@ -48047,7 +48132,7 @@ function sweepPlay(el, path, label, icon) {      // (icon: a small one, a triang
   const btn = h('button', { class: 'rt-play' + (icon ? ' rt-play-icon' : ''), type: 'button' });
   const rendering = () => !!sweepJob && sweepJob.list.some(([e, p]) => e === el && p === path);
   // while it plays (the field still filling in), Pause: it stops the sweep and the render; rendering before it plays, Cancel
-  btn.addEventListener('click', () => isPlaying(el, path) ? pause(el, path) : rendering() ? sweepJob.cancel() : play(el, path));
+  btn.addEventListener('click', () => isPlaying(el, path) ? pauseByHand(el, path) : rendering() ? sweepJob.cancel() : play(el, path));
   bindSync(btn, () => {
     const on = isPlaying(el, path);
     btn.textContent = icon ? (on ? '\u275a\u275a' : rendering() ? '\u00d7' : '\u25b6') : on ? 'Pause' : rendering() ? 'Cancel' : 'Play';
@@ -78091,11 +78176,11 @@ const WHOLE = ['name', 'uid', 'snap', 'maxBounces', 'ghosts', 'light', 'library'
 const LIGHT_KEPT = ['light', 'ghosts', 'maxBounces', 'snap'];
 const wholeOf = () => ({ at: placeNow(), set: Object.fromEntries(WHOLE.filter(k => project[k] !== undefined).map(k => [k, project[k]])), tab: project.tab, views: project.benches.map(b => [b.id, b.view]) });
 const isWhole = step => step.startsWith('{"whole":');
-/* (a setting a sweep is moving is kept as it was before the sweep began; now: as it stands at this step, for what is
+/* (a setting a sweep is moving is kept as it was before the sweep began to play, s: where the sweeps away from their start began; now: as it stands at this step, for what is
    worked out from the bench on show) */
 const snapshot = (whole, now) => {
   if (!history.length && !future.length) MESH_POOL.clear();          // (nothing to go back to: only this bench's own are wanted)
-  return JSON.stringify({ ...(whole === true ? { whole: wholeOf() } : {}), g: studiesOf(), boxes: project.boxes || [], e: now ? allParts() : restParts(allParts()), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}), l: Object.fromEntries(LIGHT_KEPT.map(k => [k, project[k]])) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow; l: the light, as Settings has it)
+  return JSON.stringify({ ...(whole === true ? { whole: wholeOf() } : {}), g: studiesOf(), boxes: project.boxes || [], e: now ? allParts() : restParts(allParts(), true), s: now ? [] : sweepsBegan(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}), l: Object.fromEntries(LIGHT_KEPT.map(k => [k, project[k]])) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow; l: the light, as Settings has it)
 };
 
 function restore(str) {
@@ -78107,7 +78192,7 @@ function restore(str) {
   project.elements = S.e;
   project.fibres = S.f || [];
   partitionParts(project);                 // the suppressed parts kept apart again (state/project.js)
-  sweepsCarry(was);
+  sweepsCarry(was, S.s);
   project.measures = S.m || [];
   project.assemblies = S.a || [];
   project.mates = S.j || [];
@@ -78245,15 +78330,15 @@ function showStep(before, word) {
 function goBack(step) {
   const whole = isWhole(step) ? JSON.parse(step).whole : null, was = whole && cloud, text = was && whole.at !== placeNow() ? JSON.stringify(benchToSave()) : '', name = project.name;
   if (text) keepSnapshot('Before Undo');
-  pauseAll();
-  restore(step);
+  // (another bench's: the sweeps stop. The bench's own: they play on)
+  if (whole) { stopAll(); restore(step); } else sweepsThrough(() => restore(step));
   if (text) saver.sendLeft(was, text, name);
   if (whole) saver.backTo(whole.at);
 }
 function undo() {
   if (!history.length) return;
   const step = history.pop();
-  const before = snapshot(isWhole(step));        // (before the sweeps stop: what they move, as it was before them)
+  const before = snapshot(isWhole(step));        // (what the sweeps move, as it was before them)
   future.push(before);
   goBack(step);
   showStep(before, 'Undone');
@@ -80426,7 +80511,7 @@ function openProjectData(data, label) {
   // (both before the sweeps stop: a setting a sweep is moving is kept as it was before it)
   keepSnapshot('Before opening ' + label);
   if (prev && prev.elements.length) checkpoint(true);
-  pauseAll();
+  stopAll();
   // (something else on the bench: no longer the cloud's, once it has loaded)
   const text = cloud && !cloudOpening ? JSON.stringify(benchToSave()) : '';
   try { loadProject(data); } catch (err) { setProject(prev); history.length = hist; updateUndoButtons(); throw err; }
@@ -87387,8 +87472,9 @@ function fillPlay() {
       const slider = h('input', { type: 'range', min: '0', max: '1000', step: '1', 'aria-label': label + ' within its range' });
       const at = h('output', { class: 'rt-swat', title: label + ': where it is set now' + u });
       slider.addEventListener('input', () => {
+        beginEdit(slider);                    // (its Undo step has the setting as it was before the sweep: kept first)
         if (isPlaying(el, path) || rendering()) pause(el, path);
-        beginEdit(slider); sweepsByHand([el], [path], true);
+        sweepsByHand([el], [path], true);
         setParam(el, path, sweepSnap(el, path, slider.value / 1000));
         changed(false);
       });
@@ -91005,7 +91091,9 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // (tests) a sweep's layers: the field held (rendering beside the play) or drawn on the bench in the last frame, and
     // a particle's scattered light held or launched in the trace on show; frames drawn so far
     layers() { const P = (lastTrace.scat && lastTrace.scat.parts) || {}, st = Object.values(P).map(R => R.state);
-      return { rendering: !!sweepJob, fieldHeld: fieldHeld(), fieldDrawn: popShown.key !== null, scatHeld: scatLayerHeld(), scat: st, drawn: drawCount, playing: playing.size, traced: TRACES.run && [TRACES.run.in.size, TRACES.run.n] }; },
+      return { rendering: !!sweepJob, fieldHeld: fieldHeld(), fieldDrawn: popShown.key !== null, scatHeld: scatLayerHeld(), scat: st, drawn: drawCount, playing: playing.size, traced: TRACES.run && [TRACES.run.in.size, TRACES.run.n], cold: !!TRACES.run && TRACES.run.cold, tracedHere: TRACES.here }; },
+    // (tests) how slow a trace is (ms) for a sweep's steps to be traced by the workers, and to be left to them from the first
+    tracesAhead(min, max) { TRACES.min = min; TRACES.max = max; },
     // (tests) a sweep's traces kept while it plays, as off the tests they are (TEST_MODE keeps none unless asked)
     traceStoreTest(on) { setTraceStoreTest(on); },
     // (tests) the sweeps' one store (engines/sweep-store.js): what it holds, and every kept step against working it out again

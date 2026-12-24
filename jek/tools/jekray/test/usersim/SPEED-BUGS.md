@@ -471,3 +471,6 @@ All confirmed, in part or whole. Wrong readings: SP-221 (overlapping lenses coun
 Not a bug: one centroid (SP-238: each wavelength has its own row). Decided before: two parts called Fibre tip (US-132).
 For the owner: names on a crowded, small view (SP-230: hide the ones with no room); Scan closing a servo's loop by default (US-277); scan curves kept over a reload (US-39).
 SP-219, 220, 223 and 229 are to be measured on a quiet machine.
+
+# fix4-sweeps merged, 24 Dec 2026
+Fixed: SP-195 0d53ba69 (first move after Play on forty parts 1.3 to 1.6 -> 0.16 to 0.35 s; the bar counts the steps traced, then stands at step 1 while the first field is worked out), SP-193 65a01f23, SP-194 f32ec697, SP-214 dac328c2.

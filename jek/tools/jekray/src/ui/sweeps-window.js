@@ -226,8 +226,9 @@ function fillPlay() {
       const slider = h('input', { type: 'range', min: '0', max: '1000', step: '1', 'aria-label': label + ' within its range' });
       const at = h('output', { class: 'rt-swat', title: label + ': where it is set now' + u });
       slider.addEventListener('input', () => {
+        beginEdit(slider);                    // (its Undo step has the setting as it was before the sweep: kept first)
         if (isPlaying(el, path) || rendering()) pause(el, path);
-        beginEdit(slider); sweepsByHand([el], [path], true);
+        sweepsByHand([el], [path], true);
         setParam(el, path, sweepSnap(el, path, slider.value / 1000));
         changed(false);
       });

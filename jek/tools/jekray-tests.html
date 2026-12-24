@@ -4420,13 +4420,99 @@ const TESTS = [
       // an edit, and a part deleted, as it plays; each taken back
       const button = t => [...d.querySelectorAll('#panel button')].find(b => b.textContent === t);
       J.select('Screen'); button('Duplicate').click(); J.undo(); await wait(40);
-      if (x() !== 20 || R() !== r0 || J.serialize().elements.length !== 3) bad.push('undo of an edit ' + x() + ' ' + R());
+      const kept = lensOf(J.savedNow().autosave);              // (the sweeps play on: what is kept is where they began)
+      if (J.layers().playing !== 2 || kept.x !== 20 || kept.surfaces[0].R !== r0 || J.serialize().elements.length !== 3) bad.push('undo of an edit ' + J.layers().playing + ' ' + kept.x + ' ' + kept.surfaces[0].R);
+      J.sweepPause();
       open(); await go(); J.select('Lens'); button('Delete').click(); J.undo(); await wait(40);
       if (x() !== 20 || R() !== r0) bad.push('undo of a deletion ' + x() + ' ' + R());
       // paused, it is where it stopped, as before
       open(); await go(); J.sweepPause(); const l = lensOf(J.savedNow().autosave);
       if (l.x === 20 || l.x !== x()) bad.push('paused ' + l.x);
+      // (the field rendered on the page's own bench, with no workers: Undo part way, and it renders again and plays)
+      J.load(bench('swsave2', [src({ name: 'Source', width: 4, rays: 5, gauss: true, w0: 1 }), bk7Lens({ sweeps: { x: Object.assign(sw(10, 30), { steps: 6 }) }, x: 20 }), screen({ name: 'Screen', x: 80 })], { light: LM.field }));
+      J.select('Screen'); button('Duplicate').click(); J.sweepPlay('Lens', 'x'); await wait(60);
+      const part = J.layers().rendering; J.undo(); const there = J.serialize().elements.length, on = J.layers().rendering, held = lensOf(J.savedNow().autosave).x;
+      for (let i = 0; i < 1200 && J.layers().rendering; i++) await wait(25);
+      await wait(100); const p0 = J.layers().playing, a = x(); for (let i = 0; i < 100 && x() === a; i++) await wait(20);
+      if (!part || there !== 3 || !on || held !== 20 || p0 !== 1 || x() === a) bad.push('undo as it renders on the page ' + [part, there, on, held, p0, x(), a]);
+      J.sweepPause();
       if (bad.length) console.log('sweep saved', bad);
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'Undo and Redo of a change made while sweeps play leave them playing from where they are, in rays, beams and the field, rendered or rendering; a sweep added or removed is undone too',
+    why: 'the sweeps stopped at Undo, with no word, and Redo did not start them again',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const x = () => J.byName('Lens').x, n = () => J.serialize().elements.length, L = () => J.layers(), sw = (min, max) => ({ min, max, freq: 0.5, phase: 0, wave: 'sine', steps: 8 }), bad = [];
+      const button = t => [...D.querySelectorAll('#panel button')].find(b => b.textContent === t || b.getAttribute('aria-label') === t);
+      const doc = (light, more) => bench('swundo', [src({ name: 'Source', width: 4, rays: 15, gauss: true, w0: 1 }), bk7Lens({ x: 20, y: 0.5, sweeps: Object.assign({ x: sw(10, 30) }, more) }), screen({ name: 'Screen', x: 80 }), { type: 'mirror', id: 'far', name: 'Far', x: 0, y: 300, angle: 45, length: 10 }], { light });
+      const goes = async () => { const v = x(); return until(() => x() !== v, 80); };
+      const drop = () => { J.select('Far'); button('Delete').click(); };
+      const step = async (what, playing = 1) => {
+        const v = x(), k = n(); J[what](); const w = x();
+        if (w !== v) bad.push(what + ' moved it from ' + v + ' to ' + w);
+        if (L().playing !== playing) bad.push(what + ': ' + L().playing + ' playing'); if (n() === k) bad.push(what + ' changed nothing');
+        if (J.savedNow().autosave.elements.find(e => e.name === 'Lens').x !== 20) bad.push(what + ': kept where it was');
+        if (!(await goes())) bad.push(what + ': stands still');
+      };
+      for (const [k, light] of [['rays', { rays: true, envelope: false, field: false }], ['beams', { rays: false, envelope: true, field: false }], ['field', { rays: false, envelope: false, field: true }], ['rendering', { rays: false, envelope: false, field: true }]]) {
+        const was = bad.length;
+        J.load(doc(light)); await J.settled(20000); J.sweepPlay('Lens', 'x'); await goes(); await goes();
+        if (k === 'field') await until(() => !L().rendering && !L().fieldHeld && L().fieldDrawn);
+        drop(); await step('undo'); await step('redo');
+        if (light.field && !(await until(() => L().playing === 1 && !L().rendering && !L().fieldHeld && L().fieldDrawn))) bad.push('no field after');
+        // (the light another: its field is rendered again, and the sweep plays on)
+        if (k === 'field') {
+          J.select('Source'); const w = [...D.querySelectorAll('#panel input')].find(i => i.dataset.path === 'wavelength'); w.focus(); w.value = '500'; w.dispatchEvent(new (w.ownerDocument.defaultView.Event)('input', { bubbles: true })); w.dispatchEvent(new (w.ownerDocument.defaultView.Event)('change', { bubbles: true })); w.blur(); await wait(600);
+          if (J.serialize().elements.find(e => e.type === 'source').wavelength !== 500) bad.push('the wavelength was not typed'); J.undo();
+          if (L().playing !== 1 || J.serialize().elements.find(e => e.type === 'source').wavelength === 500) bad.push('the light undone: ' + L().playing + ' playing'); await wait(800);
+          if (!(await until(() => L().playing === 1 && !L().rendering && !L().fieldHeld && L().fieldDrawn))) bad.push('no field for the light put back');
+        }
+        J.sweepPause(); if (bad.length > was) bad.splice(was, 0, k + ':');
+      }
+      // a sweep added while another plays, and played; and one removed
+      const swept = () => Object.keys(J.byName('Lens').sweeps || {}).sort().join();
+      J.load(doc({ rays: true, envelope: false, field: false })); await J.settled(20000); J.sweepPlay('Lens', 'x'); await goes();
+      J.select('Lens'); await wait(60); button('Sweep Y over a range').click(); await wait(60);
+      const had = swept(); J.sweepPlay('Lens', 'y'); await wait(300); const two = L().playing;
+      J.undo(); await wait(60); if (had !== 'x,y' || two !== 2 || swept() !== 'x' || L().playing !== 1 || J.byName('Lens').y !== 0.5 || !(await goes())) bad.push('sweep added, undone: ' + [had, two, swept(), L().playing, J.byName('Lens').y]);
+      J.redo(); await wait(60); if (swept() !== 'x,y' || L().playing !== 1 || !(await goes())) bad.push('and redone: ' + [swept(), L().playing]);
+      if (!D.querySelector('#swPlayList tr[data-k]')) D.getElementById('btnSweepsWin').click(); await wait(60);
+      D.querySelector('#swPlayList [aria-label^="Remove the sweep"]').click(); await wait(60); const gone = swept(), left = x();
+      J.undo(); await wait(60); if (gone !== 'y' || left !== 20 || swept() !== 'x,y' || x() !== 20 || L().playing) bad.push('sweep removed, undone: ' + [gone, left, swept(), x(), L().playing]);
+      if (bad.length) console.log('undo as sweeps play', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    }),
+  },
+  {
+    name: 'Play is no Undo step; Pause is one, where a setting has moved, and Undo of it goes back to where that play began, its way back to the start still offered',
+    why: 'the step was taken at Play: one from rest changed nothing, and going back to a paused sweep lost Back to where it began',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), x = () => J.getParam('Lens', 'x'), steps = () => J.historyInfo().steps, bad = [], parts = () => J.serialize().elements.length;
+      const back = () => { const b = D.querySelector('#swPlayList .rt-swsub .rt-link'); return b && b.getClientRects().length ? b.textContent : ''; }, to20 = () => /^Back to 20\b/.test(back());
+      const is = (what, ok) => { if (!ok) bad.push([what, x(), back(), steps()]); };
+      J.load(bench('swsteps', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.5, phase: 0, wave: 'sine' } }, x: 20 }), screen({ name: 'Screen', x: 80 })]));
+      const row = D.querySelector('#swPlayList tr[data-k]'); if (!row || !row.getClientRects().length) D.getElementById('btnSweepsWin').click(); await wait(60);
+      const go = async () => { const v = x(); J.sweepPlay('Lens', 'x'); for (let i = 0; i < 300 && Math.abs(x() - v) < 1; i++) await wait(10); };
+      const stop = async () => { J.sweepPause(); await wait(60); return x(); };
+      J.sweepPlay('Lens', 'x'); J.sweepPause(); await wait(60); is('paused before it moved', x() === 20 && !steps());
+      await go(); is('playing', !steps()); const one = await stop(); is('paused', one !== 20 && steps() === 1 && to20());
+      await go(); const two = await stop(); is('paused again', two !== one && to20());
+      J.undo(); await wait(60); is('undone once', x() === one && to20());
+      J.undo(); await wait(60); is('undone twice', x() === 20 && !back() && !steps());
+      J.redo(); await wait(60); is('redone', x() === one && to20()); J.redo(); await wait(60); is('redone twice', x() === two && to20()); J.undo(); await wait(60);
+      // an edit as it plays on from there: each its own step
+      await go(); J.select('Screen'); [...D.querySelectorAll('#panel button')].find(b => b.textContent === 'Duplicate').click(); await stop();
+      J.undo(); await wait(60); is('undone, the copy there', x() === one && parts() === 4 && to20()); J.undo(); await wait(60); is('and the copy', x() === one && parts() === 3 && to20());
+      if (back()) D.querySelector('#swPlayList .rt-swsub .rt-link').click(); await wait(60); is('back', x() === 20 && !back()); J.undo(); await wait(60); is('back undone', x() === one && to20());
+      // the row's slider pulled as it plays: one step, back to where that play began
+      await go(); const s = D.querySelector('#swPlayList input[type=range]'), ev = t => s.dispatchEvent(new (rigWin().Event)(t, { bubbles: true })); s.value = '0'; ev('input'); s.value = '1000'; ev('input'); ev('change'); await wait(60);
+      is('slider', x() === 30 && !J.layers().playing); J.undo(); await wait(60); is('slider undone', x() === one && to20());
+      D.getElementById('sweepsClose').click();
+      if (bad.length) console.log('sweep steps', JSON.stringify(bad));
       return bad.length ? 0 : 1;
     },
   },
@@ -21649,6 +21735,30 @@ const TESTS = [
     },
   },
   {
+    name: 'The first Play of a bench slow to trace moves from the press, before any worker has started; with the field, the bar counts the steps traced',
+    why: 'forty parts stood still over a second at the first Play, until a worker just started had loaded and answered; and while the steps were traced for the field, its bar stood at step 1 of 24, 0%. The bench here is a small one taken for a slow one',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => asReader(async ({ J, D, wait, raf }) => {
+      const make = field => bench('coldplay', [src({ name: 'HeNe', width: 10, rays: 15, gauss: true, w0: 1 }), bk7Lens({ x: 20, sweeps: { x: { min: 10, max: 30, freq: 1, phase: 0, wave: 'sine', steps: 24 } } }), screen({ name: 'Screen', x: 80 })], { light: { rays: false, envelope: !field, field } });
+      J.tracesAhead(0, 1e9); const x = () => J.byName('Lens').x, out = {};
+      J.load(make(false)); await J.settled(20000);
+      D.getElementById('btnPlayAll').click(); const cold = J.layers().cold, seen = new Set();
+      for (let i = 0; i < 2000 && J.layers().cold; i++) { await raf(); if (J.layers().cold) seen.add(x()); }
+      out.moved = cold ? [...seen].filter(v => v !== 20).length : 'not cold';
+      for (let i = 0; i < 400 && J.layers().traced; i++) await wait(25);
+      out.kept = J.stepInfo().layers.trace.run; J.sweepPause();
+      // the field: what the bar says while the steps are traced for it
+      J.load(make(true)); await J.settled(30000); const said = [];
+      D.getElementById('btnPlayAll').click();
+      for (let i = 0; i < 2000 && J.layers().rendering; i++) { const t = J.activity().bench, L = J.layers(); if (L.traced && L.rendering && t && t !== said[said.length - 1]) said.push(t); await raf(); }
+      J.sweepPause();
+      out.bar = said.length > 0 && said.every(t => /^Tracing the steps: \d+ of 24$/.test(t)); out.said = said;
+      const ok = out.moved >= 2 && out.kept >= 12 && out.bar;
+      if (!ok) console.log('first play', JSON.stringify(out));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
     name: 'A sweep of a bench slow to trace: its steps are traced by the workers, the nearest one in shown meanwhile, none traced on the page',
     why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own: a mirror of the Fabry-Perot cavity swept over 24 steps. In its first cycle the page traced every step the workers were tracing too, half a second and more each, and stood still for it',
     want: 1, tol: 0, unit: '',
@@ -21671,7 +21781,7 @@ const TESTS = [
         let most = 0;
         for (let i = 0; i < 1200 && (i < 30 || J.layers().traced); i++) { await wait(50); places.add(at()); if (J.layers().traced) most = Math.max(most, J.layers().traced[0]); }
         for (let i = 0; i < 60; i++) { await wait(50); places.add(at()); }
-        const t1 = J.traceInfo(), here = t1.count - t0.count; J.sweepPause();
+        const t1 = J.traceInfo(), here = t1.count - t0.count - J.layers().tracedHere; J.sweepPause();     // (but for those before a worker had started and answered)
         const ok = !slow || (most > 0 && here <= 2 && places.size >= 8);
         if (!ok) console.log('a sweep traced ahead: traced on the page ' + here + ', most steps in ' + most + ', places shown ' + places.size + ', a trace and its figures ' + Math.round(t0.light) + ' ms');
         return ok ? 1 : 0;
@@ -22115,6 +22225,30 @@ const TESTS = [
       } finally { await J.view3d.set(false); }
       const ok = out.once && out.twice && out.added && out.follows;
       if (!ok) console.log('3D and back', JSON.stringify(out));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The bench turned or zoomed in 3D leaves the 2D view where it was; panned there, the 2D view has moved as far as the camera did',
+    why: 'the 2D view was centred again where the turned camera looked, and the bench lay out of sight on the way back (or from another tab)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const V = J.view3d, P = V.pointer, at = () => { const v = J.serialize().view; return [v.cx, v.cy, v.scale]; }, raf = () => new Promise(r => requestAnimationFrame(() => r())), out = {};
+      const drag = async (dx, dy, held) => { P('pointerdown', 700, 400, Object.assign({ button: 2, buttons: 2 }, held)); for (let i = 1; i <= 6; i++) { P('pointermove', 700 + dx * i / 6, 400 + dy * i / 6, Object.assign({ button: 2, buttons: 2 }, held)); await raf(); } P('pointerup', 700 + dx, 400 + dy, Object.assign({ button: 2, buttons: 0 }, held)); await raf(); };
+      J.load({ format: 'jekray', version: 1, view: { cx: 21.37, cy: 3.21, scale: 4.3 }, elements: [bk7Lens({ id: 'L', name: 'Lens', x: 0, gaps: [4] }), { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 0, angle: 180, length: 25 }] });
+      const was = at(), same = () => at().join() === was.join();
+      try {
+        await V.set(true); const c0 = V.camera(); await drag(-260, -60); await drag(-150, 30); out.turned = Math.hypot(...V.camera().p.map((q, i) => q - c0.p[i])) > 50;
+        await V.set(false); out.turn = same();
+        await V.set(true); await drag(180, 40);
+        const cv = rigDoc().querySelector('.rt-v3d'), r = cv.getBoundingClientRect(), z0 = V.camera(), far = c => Math.hypot(...c.p.map((q, i) => q - c.t[i]));
+        cv.dispatchEvent(new (rigWin().WheelEvent)('wheel', { deltaY: 400, clientX: r.left + r.width * 0.8, clientY: r.top + r.height * 0.7, bubbles: true, cancelable: true })); await raf(); out.zoomed = far(V.camera()) > 1.2 * far(z0);
+        await V.set(false); out.again = same();
+        await V.set(true); const a = V.camera().t; await drag(60, 0, { ctrlKey: true }); const b = V.camera().t; await V.set(false);
+        const v = at(); out.pan = [b[0] - a[0], b[1] - a[1], v[0] - was[0], v[1] - was[1]];
+      } finally { await V.set(false); }
+      const [dx, dy, ex, ey] = out.pan, ok = out.turned && out.turn && out.zoomed && out.again && Math.hypot(dx, dy) > 3 && Math.hypot(dx - ex, dy - ey) < 0.05;
+      if (!ok) console.log('turned in 3D', JSON.stringify(out), at().join(), was.join());
       return ok ? 1 : 0;
     },
   },

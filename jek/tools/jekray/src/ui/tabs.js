@@ -11,7 +11,7 @@ import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { requestRender } from './render.js';
-import { benchToSave, pauseAll, restParts, sweepBenchEdited, sweepsCarry } from './sweeps.js';
+import { benchToSave, restParts, stopAll, sweepBenchEdited, sweepsBegan, sweepsCarry, sweepsThrough } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -165,11 +165,11 @@ const WHOLE = ['name', 'uid', 'snap', 'maxBounces', 'ghosts', 'light', 'library'
 const LIGHT_KEPT = ['light', 'ghosts', 'maxBounces', 'snap'];
 const wholeOf = () => ({ at: placeNow(), set: Object.fromEntries(WHOLE.filter(k => project[k] !== undefined).map(k => [k, project[k]])), tab: project.tab, views: project.benches.map(b => [b.id, b.view]) });
 const isWhole = step => step.startsWith('{"whole":');
-/* (a setting a sweep is moving is kept as it was before the sweep began; now: as it stands at this step, for what is
+/* (a setting a sweep is moving is kept as it was before the sweep began to play, s: where the sweeps away from their start began; now: as it stands at this step, for what is
    worked out from the bench on show) */
 export const snapshot = (whole, now) => {
   if (!history.length && !future.length) MESH_POOL.clear();          // (nothing to go back to: only this bench's own are wanted)
-  return JSON.stringify({ ...(whole === true ? { whole: wholeOf() } : {}), g: studiesOf(), boxes: project.boxes || [], e: now ? allParts() : restParts(allParts()), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}), l: Object.fromEntries(LIGHT_KEPT.map(k => [k, project[k]])) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow; l: the light, as Settings has it)
+  return JSON.stringify({ ...(whole === true ? { whole: wholeOf() } : {}), g: studiesOf(), boxes: project.boxes || [], e: now ? allParts() : restParts(allParts(), true), s: now ? [] : sweepsBegan(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}), l: Object.fromEntries(LIGHT_KEPT.map(k => [k, project[k]])) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow; l: the light, as Settings has it)
 };
 
 function restore(str) {
@@ -181,7 +181,7 @@ function restore(str) {
   project.elements = S.e;
   project.fibres = S.f || [];
   partitionParts(project);                 // the suppressed parts kept apart again (state/project.js)
-  sweepsCarry(was);
+  sweepsCarry(was, S.s);
   project.measures = S.m || [];
   project.assemblies = S.a || [];
   project.mates = S.j || [];
@@ -319,15 +319,15 @@ function showStep(before, word) {
 function goBack(step) {
   const whole = isWhole(step) ? JSON.parse(step).whole : null, was = whole && cloud, text = was && whole.at !== placeNow() ? JSON.stringify(benchToSave()) : '', name = project.name;
   if (text) keepSnapshot('Before Undo');
-  pauseAll();
-  restore(step);
+  // (another bench's: the sweeps stop. The bench's own: they play on)
+  if (whole) { stopAll(); restore(step); } else sweepsThrough(() => restore(step));
   if (text) saver.sendLeft(was, text, name);
   if (whole) saver.backTo(whole.at);
 }
 export function undo() {
   if (!history.length) return;
   const step = history.pop();
-  const before = snapshot(isWhole(step));        // (before the sweeps stop: what they move, as it was before them)
+  const before = snapshot(isWhole(step));        // (what the sweeps move, as it was before them)
   future.push(before);
   goBack(step);
   showStep(before, 'Undone');

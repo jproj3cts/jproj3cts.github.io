@@ -6,7 +6,7 @@ import { applyAccuracy } from './panel-cavity.js';
 import { m2Of } from '../core/pulses.js';
 import { isHigherMode, srcModes } from '../core/beams-hom.js';
 import { V, project } from '../state/project.js';
-import { fieldDec, getEl, lightOf } from '../state/elements.js';
+import { fieldDec, getEl, lightMode, lightOf } from '../state/elements.js';
 import { popSliceImage } from '../engines/volume.js';
 import { lastTrace, lastTraceKey, traceKeyNow } from '../engines/trace.js';
 import { MODS } from '../core/modulators.js';
@@ -20,7 +20,7 @@ import {
 } from '../engines/beam-tree.js';
 import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
-import { TW, fieldWorker, fw2Ok, fwMismatch, fwProject, fwRequest, fwUnpackRun, midDrag } from '../page/workers.js';
+import { TW, fieldWorker, fw2Ok, fwDrop, fwFieldsDrop, fwMismatch, fwProject, fwRequest, fwUnpackRun, midDrag } from '../page/workers.js';
 import { faceAsked, faceFieldGen, fieldAsked, popScreenState } from '../engines/pd-cavity.js';
 import { popScreenPrep } from '../engines/diffraction.js';
 import { fieldCardArg, fieldCardNote } from './field-card.js';
@@ -96,9 +96,26 @@ function heavySay(key, beams, srcs) {
 /* ... looked at as each frame and the activity bar are drawn: up until the bench's field and those asked for with it are in */
 export function heavyLook() {
   if (TEST_MODE) return;
+  fieldLeft();
   if (heavy.key && !heavy.cut && popState.key === heavy.key && !popState.job && !popScreenState.jobs.size) heavyHide();
   const J = popState.job;
   if (J && J.key && heavy.ofKey === J.key && [...popScreenState.jobs.keys(), ...fieldAsked()].some(id => !heavy.of.has(id)) && popKeyOf(lastTrace.beams, popSources()) === J.key) heavySay(J.key, lastTrace.beams, popSources());
+}
+/* A field under way that the bench no longer asks for is let go, with what was said of it: another light chosen, its
+   sources gone, or the bench put back to where the field on show is (it was said over the rays until the worker was done,
+   and the box stayed for good). A drag's own (no key) goes on from place to place. */
+function fieldLeft() {
+  const J = popState.job, said = heavy.key && !heavy.cut, off = lightMode() !== 'field';
+  if (!(J || said || off && popScreenState.jobs.size) || sweepJob || !lastTrace || !lastTrace.beams) return;
+  if (off) fwFieldsDrop();
+  else {
+    const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null;
+    if (key && (key !== popState.key || !(J && J.key && J.key !== key || said && heavy.key !== key))) return;
+    if (J) fwDrop('bench');
+  }
+  clearTimeout(popState.timer); popState.timer = popState.job = null;
+  if (said) heavyHide();
+  requestRender();
 }
 /* what the box says of the time, for a window over the bench (Custom accuracy): nothing where no field is heavy */
 export const heavySaid = () => (heavy.key && !heavy.cut ? heavy.about + ' in all' : '');
@@ -242,7 +259,7 @@ export function schedulePop() {
     // (a job the worker was asked for and gave up on has nothing to run here: started afresh on the page)
     if (!popState.job || !popState.job.gen || popState.job.key !== key) {
       if (key === popState.key) { popState.timer = null; popState.job = null; return; }
-      if (!srcs.length) { popState.result = null; popState.key = key; popState.timer = null; heavyHide(); requestRender(); return; }
+      if (!srcs.length) { popState.result = null; popState.key = key; popState.timer = popState.job = null; heavyHide(); requestRender(); return; }
       // on the page a heavy field would hold everything up: it waits to be asked for
       const est = fieldWork(lastTrace.beams, srcs);
       if (est.ms > HEAVY_MS && !heavy.go.has(key)) { heavyShow(key, est, true); popState.timer = null; return; }

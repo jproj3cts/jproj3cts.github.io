@@ -22007,6 +22007,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A field left before it is done is let go, and what was said of it with it',
+    why: 'the page as a reader has it (workers on): a field of many seconds, said over the bench (“This field will take about…”), and Gaussian beams chosen: half a second later the box and the bar are gone and the worker is on nothing; back to the field, the box; then a quick field’s grid put to 1024 points and back: the quick one is still on show and the box gone (it stayed for good: SP-235). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const L = (id, y, popN) => ({ type: 'source', id, name: id, x: -60, y, angle: 0, wavelength: 633, gauss: true, w0: 1, width: 4, rays: 11, popModel: '2d', popN, popSet: true });
+      const bench = n => ({ format: 'jekray', version: 1, light: LM.field, elements: [L('A', 0, n), L('B', 3, n), { type: 'stop', id: 'I', name: 'Iris', x: -20, y: 0, angle: 0, shape: 'round', aperture: 3 }, { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 0, angle: 180, length: 12 }] });
+      const box = () => { const b = D.querySelector('.rt-heavy'); return !!b && !b.hidden; }, bar = () => [...D.querySelectorAll('.rt-activity')].some(b => !b.hidden && /Computing.*field/.test(b.textContent)), light = k => D.querySelector('.three [data-light="' + k + '"]').click(), out = [];
+      J.load(bench(1024));
+      out.push(await until(() => box() && bar() && J.fieldJobs().length));
+      light('gauss'); await wait(500); out.push(!box(), !bar(), !J.fieldJobs().length);
+      light('field'); out.push(await until(box)); light('rays'); await wait(500); out.push(!box());
+      J.load(bench(128)); await J.settled(20000); out.push(!box());
+      const grid = n => { for (const q of ['A', 'B']) J.set(q, { popN: n }); };
+      grid(1024); out.push(await until(box)); grid(128); await wait(600); out.push(!box(), !J.fieldJobs().length);
+      return out.every(Boolean) ? 1 : (console.log('field left', JSON.stringify(out)), 0);
+    }),
+  },
+  {
     name: 'The accuracy turned down drops the fields under way for the old one',
     why: 'the page as a reader has it (workers on), in a frame of its own: two lasers’ 2D fields at Fine through a lens onto a screen whose Diffraction tab is open, turned to Draft while the field worker is on them. 300 ms later neither it nor its queue holds a job of the Fine bench (the screen’s was let finish first, many seconds: SP-165), and the screen’s own figures at Draft come in',
     want: 0, tol: 0, unit: ' old jobs',

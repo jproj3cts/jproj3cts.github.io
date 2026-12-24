@@ -215,3 +215,51 @@ reproduced). CB-28 covers a part on one line; planar mates and longer chains lag
 
 For the owner, besides the list above: the Delete key now deletes the feature picked in the list, as Edit › Delete does (Undo brings it back);
 a mate's point on a free-form face (an ellipse's side) can stand up to 0.12 mm from where it was, the mesh being finer.
+
+## Batch 2, 24 Dec 2026 (18 visits, parts D to F, and B3E B7D C8E C7S again), at 23b24b4
+No page errors; every figure that could be worked out by hand agreed. E3N finished in part. On the repeats the fixes to CB-1, 31, 32, 35, 40,
+41, 45, 46 and 18 held. Seen again, all kept for the owner: CB-3, CB-14, CB-17, CB-21's kin, CB-23 (the bar wraps: B3E F4S), CB-30 (six
+people), CB-38, CB-43, CB-47, CB-52.
+
+| | Reported | By |
+|---|---|---|
+| CB-70 | **Drawing: a hole's centre mark cannot be dimensioned to**; no word of it. A click near it takes the rim (19 for 15) or a corner's R6 | E1S E1E E3N E4D |
+| CB-71 | **Drawing: a fillet's arc is picked as a whole unseen circle**, which passes by other holes and wins over them | E1S E1E |
+| CB-72 | **Drawing's title block: leaving a changed box loses the box clicked next**, and the typing in it, unsaid; Tab too | E1S E1E E3N |
+| CB-73 | Drawing: corners of a section that can be seen are not taken, unsaid; points that are not drawn are | E1S E1E |
+| CB-74 | A Section across the view needs Shift held, said only after a click that missed; no button for it; one click cuts | E1S E1E E2E |
+| CB-75 | A drawing's tool shows neither that it is on nor what to click | E1E E2E E5S |
+| CB-76 | Big circles in a drawing are polygons of about 32 sides | E2E E6E |
+| CB-77 | Balloon: nothing in the isometric view is taken, unsaid | E5S |
+| CB-78 | A dimension's After it and Tolerance: Return does nothing, words not applied are lost; 0.1 with Tolerance at None is dropped, unsaid | E1E E2E |
+| CB-79 | A leader strikes through a diameter that has words after it | E1E |
+| CB-80 | Undo in a drawing puts the zoom back to fit | E1S E4D |
+| CB-81 | A drawing's files are named "Drawing 1", not by the title or the document; the title block's material is empty though the part has one | E1S E1E E2E E3N E6E |
+| CB-82 | A note is typed in the browser's own box, "\n starts a new line" | E2E E3N |
+| CB-83 | Bill of materials on the sheet is laid over a view | E5S |
+| CB-84 | Section A-A stands 2 mm out of line with its view | E2E |
+| CB-85 | Adding a sheet moves Rename's button to where the bin then is; a letter T for Rename | E6E |
+| CB-86 | **A sketch or a click on a face took a plane hidden behind it** (the Top plane behind a solid's face; Front at the word "Top") | D2N E5S |
+| CB-87 | Names in the bill of materials carry the studio's name though they differ already (from the fix of CB-27) | D3E D6E E5S |
+| CB-88 | Interference: the row is cut off before its volume, with no tip, and the panel cannot be made wider | D3E |
+| CB-89 | A mate shows nothing until Mate is pressed; Flip is a guess; Slider does not say which way or from where | D3E D4S D6E |
+| CB-90 | The browser's menu on rows of an assembly; nothing on a part in the view | D2N D3E D7N |
+| CB-91 | A mate's flip arrows are lit when it is not flipped, and gone when it is | D5D |
+| CB-92 | Bill of materials: "Mass" is the line's total, unsaid | D6E |
+| CB-93 | A part's place is typed at the foot of a scrolled panel, not saying of which point | D7N D6E |
+| CB-94 | Sketch: a drag that moves nothing makes an Undo step and throws Redo away | B7D |
+| CB-95 | Sketch: the warning of a dimension stays after the dimension is undone | B7D |
+| CB-96 | Curvature between an arc and a spline: the spline now doubles back in a cusp | B3E |
+| CB-97 | A box round line ends chooses none of them | B3E |
+| CB-98 | The dimension tool does not say what to click | E3N B7D C7S |
+| CB-99 | A face picked while its part is selected is added to it, and "Minimum distance 0 mm" leads | F1E D6E |
+| CB-100 | A refused import leaves a failed feature; "STEP file" over an STL; .txt told it is not a STEP file | F3D |
+| CB-101 | An imported part is "Part 1", not the file's name; an export's name cannot be given | F2N F5E |
+| CB-102 | Import opens "My benches" first (a shared dialog: jek/tools/shared) | F1E F2N F3D F5E |
+| CB-103 | A cut shows neither its depth nor its way before OK | F5E |
+| CB-104 | A picture put in a sketch is mostly off the screen | F4S |
+| CB-105 | Nothing in the File menu says a DXF goes in through a sketch | F4S |
+| CB-106 | Undo from a Part Studio takes back a drawing's step on another tab, unsaid | E4D |
+| CB-107 | New asks by the browser's own box, with no Save in it | F1E |
+| CB-108 | While a pattern is edited, the volume is of the part before it, unsaid | C7S |
+| CB-109 | "Up to face": the way could be worked out from the face (new features only) | C8E |

@@ -11,7 +11,7 @@ const [app, ...flags] = process.argv.slice(2);
 const inputs = {
   jekcad: {
     files: ['src/worker/entry.js'], sharedTests: [], args: [],
-    fixtures: ['jek/assets/vendor/replicad-opencascadejs', 'jek/assets/vendor/three'],
+    fixtures: ['jek/assets/vendor/replicad-opencascadejs', 'jek/assets/vendor/three', 'jek/tools/jekcad/test/usersim/files'],
   },
   jekion: {
     files: ['src/worker/entry.js'], sharedTests: [], args: [],

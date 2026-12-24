@@ -86,6 +86,8 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 - **JEKray's reel bug ledger** is `REEL-BUGS.md` on the branch `claude/reel-bug-ledger`: left alone until the owner
   says to work on it (CLAUDE.md).
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
+  - On `claude/qa-jekcad`, which does not change JEKray, its CI browser suite failed on one check, a different one each time (24 Dec 2026):
+    "3D turned on as the field arrives keeps the workers" (7c9d88b) and "F fits the 2D bench; …" (393058c).
   - 'A rendered sweep plays with a screen open' failed once on CI (437da450, 23 Dec 2026), passed five times here, twice on one
     core; it now logs at which stage a screen's field was worked out on the spot.
   - "Orbiting the 3D view while a rod's tilt sweep plays…" (Smoothness), two ways: a long task over its 200 ms limit

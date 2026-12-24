@@ -619,3 +619,26 @@ and Boxes (they also miss a JEKray bench's boxes and a coating's tol); CB-133; H
 Fixed on 24 Dec 2026, views, measuring and drawings, with tests: CB-116, 117 (new diameters; an old one is put on again), 118, 130, 131, 132, 149, 150 (not
 where it starts), 151, 152, 153, 154, 155, 156, 157 (Cancel), 158, 165, 166 e, 173, 174. Full run of everything together: Node 129, browser 328.
 For the owner: section starting at the part's middle (150); Finish putting the view back as Cancel does (157); CB-66, 166 a to d, 167, 172.
+
+## The last six repeats, 24 Dec 2026, at 7c9d88b: 80 of 80 visits
+No page errors; every figure agreed. Seen to hold in use: holes stay with the end of a part made longer (I1S); a double-click on OK, Finish or "Sketch on
+this face" does no harm (J6E); a sketch comes back after a reload (G2D); 154 shapes dragged without standing still (J4E); a comma, 0 and too big a fillet
+answered (J1D). Seen again, the owner's: CB-7 or its like (bill of materials over a view), 66, 144/145, 166 a and d, 169, hint over the drawing (132).
+Seen again: CB-123 (versions alike), 142 (1e9 for a side taken).
+
+| | Reported | By |
+|---|---|---|
+| CB-177 | **With a pattern's panel open, a double-click on a feature in the list drops the new pattern and opens that feature** | J6E |
+| CB-178 | **A double-click on the sketch's Cancel opens Variables**, whose button comes under the pointer | J6E |
+| CB-179 | Undo with a new feature's panel open takes finished steps away behind it, unsaid | J6E |
+| CB-180 | "Fillet cannot be made yet" stays in red after the edges are chosen and the panel says Ready; the same with a value put right in a panel | J6E J1D |
+| CB-181 | 12,5 in a feature panel or Variables: only "“,” is out of place"; the sketch says "use a point: 12.5" | J1D |
+| CB-182 | A refused variable name moves the window: the click into the next box does not take, and what is typed is lost | J1D |
+| CB-183 | 1/0 in the sketch bar's Offset box is said to be wrong only when the tool is used | J1D |
+| CB-184 | An earlier version kept while a sketch was open opens without it, unsaid | G2D |
+| CB-185 | Undo after a reload in a sketch takes all that was drawn in one step; "work is back" does not say Undo starts again | G2D |
+| CB-186 | The numbers panel keeps the distance from before a mate's preview moved the part | E5S |
+| CB-187 | A sketch's dimensions measured to the part's edges are not shown on the model once it is finished | I1S |
+
+CI, 24 Dec 2026: JEKcad's browser suite had stopped half way there since the afternoon (a test's picture was not among the files CI copies), and the signed-out
+box could print "null" (from CB-129's fix). Both put right.

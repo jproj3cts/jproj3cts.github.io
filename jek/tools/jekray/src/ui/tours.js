@@ -342,7 +342,8 @@ export async function openDemo(name, undoable) {
 
 /* Fill a "measured on" list (what was picked kept, if it is still there) and keep its metric and goal lists in step. With
    nothing picked yet, the first that reads light which has met a swept part (or is one), where there is one: each beam that
-   ends on it is followed back. In Scan, the part of the setting to be scanned */
+   ends on it is followed back. (A mirror is not one: it stands on the way to what reads, dark as that may be now.) In Scan,
+   the part of the setting to be scanned */
 function fillTargets(sel) {
   const was = sel.value, of = sel.id === 'scanTarget' && document.getElementById('scanVar').value.split('|')[0], swept = new Set(of ? [of] : allSweeps().map(([el]) => el.id));
   const beams = (lastTrace && lastTrace.beams) || [], met = b => { for (let p = b; p; p = beams[p.parent]) if (swept.has(p.endEl) || swept.has(p.src)) return true; return false; };
@@ -352,7 +353,7 @@ function fillTargets(sel) {
   if (!sel.options.length) sel.append(h('option', { value: '', disabled: '', selected: '' }, 'none: no screen or detector'));
   sel.title = sel.options[0].value ? '' : NOTHING_READS;
   if ([...sel.options].some(o => o.value === was)) { sel.value = was; return; }
-  const lit = swept.size && measurable().find(e => e.type !== 'lens' && beams.some(b => b.endEl === e.id && met(b)));
+  const lit = swept.size && measurable().find(e => e.type !== 'lens' && e.type !== 'mirror' && beams.some(b => b.endEl === e.id && met(b)));
   if (lit) sel.value = lit.id;
 }
 const NOTHING_READS = 'Nothing on the bench can be measured: add a screen, a detector, a camera or a fibre photodetector.';

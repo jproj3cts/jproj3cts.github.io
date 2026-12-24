@@ -2021,7 +2021,12 @@ export function makeKernel(oc) {
         const sc = T(new oc.BRepAlgoAPI_Section(p.kind === 'face' ? b.faces[p.index] : b.shape, pln, false));
         sc.Build(prog());
         if (!sc.IsDone()) continue;
-        for (const e of subShapes(sc.Shape(), TA.TopAbs_EDGE)) out.push(...edgeShapes(e, F));
+        for (const e of subShapes(sc.Shape(), TA.TopAbs_EDGE)) {
+          // (a flat cut of a curved wall may be straight without being called a line: one line then, not steps along it)
+          const sh = edgeShapes(e, F), a = sh[0].a, z = sh[sh.length - 1].b, L = sh.length > 1 ? Math.hypot(z[0] - a[0], z[1] - a[1]) : 0;
+          const off = q => Math.abs((q[0] - a[0]) * (z[1] - a[1]) - (q[1] - a[1]) * (z[0] - a[0])) / L;
+          out.push(...(L > 1e-6 && sh.every(g => off(g.b) < 1e-6) ? [{ t: 'line', a, b: z }] : sh));
+        }
       }
     } finally { flush(); }
     return out;
@@ -2044,15 +2049,33 @@ export function makeKernel(oc) {
     } finally { flush(); }
     return out;
   }
-  /* where edges of the model go through a sketch's plane: points, each with its edge's ref so it can follow */
+  /* the edges that run on smoothly from one of a part's edges, end to end along one face, it among them: a rim that is
+     seen as one line may be many edges */
+  function smoothRim(b, j0) {
+    const es = edgesOf(b), ends = new Map();
+    const endsOf = j => {
+      if (!ends.has(j)) { const c = T(new oc.BRepAdaptor_Curve(es[j])), p = T(new oc.gp_Pnt()), v = T(new oc.gp_Vec()); ends.set(j, [[c.FirstParameter(), 1], [c.LastParameter(), -1]].map(([t, s]) => { c.D1(t, p, v); const d = xyz(v), l = Math.hypot(...d) || 1; return { p: xyz(p), d: d.map(x => x * s / l) }; })); }
+      return ends.get(j);
+    };
+    // (the two ends in one place, and the way in along the one the way out along the other, within half a degree)
+    const runsOn = (e, f) => Math.hypot(...v3.sub(e.p, f.p)) < 1e-5 && v3.dot(e.d, f.d) < -0.99996;
+    const rim = [j0];
+    for (const j of rim) for (const i of b.edgeFaces[j]) b.edgeFaces.forEach((fs, k) => { if (fs.includes(i) && !rim.includes(k) && endsOf(j).some(e => endsOf(k).some(f => runsOn(e, f)))) rim.push(k); });
+    return rim;
+  }
+  /* where edges of the model go through a sketch's plane: points, each with its edge's ref so it can follow. An edge
+     that is a piece of a smooth rim stands for the rim: of all the places that goes through the plane, the one nearest
+     where it was clicked (the pick's point) */
   function piercePoints(picks, F) {
     const out = [];
     try {
       for (const p of picks) {
         const b = last.S.parts.find(x => x.id === p.part);
         if (!b || p.kind !== 'edge') continue;
-        const r = refOf(last.S, { part: b.id, kind: 'edge', index: p.index });
-        for (const c of pierceOf(edgesOf(b)[p.index], F)) out.push({ t: 'point', c, src: { kind: 'edge', part: r.part, faces: r.faces, pt: r.pt } });
+        const es = edgesOf(b), rim = smoothRim(b, p.index), from = toPlane(F, p.point || midOf(b, p.index)), far = h => Math.hypot(h.c[0] - from[0], h.c[1] - from[1]);
+        let hits = rim.flatMap(j => pierceOf(es[j], F).map(c => ({ j, c })));
+        if (rim.length > 1 && hits.length) hits = [hits.reduce((x, y) => (far(y) < far(x) ? y : x))];
+        for (const { j, c } of hits) { const r = refOf(last.S, { part: b.id, kind: 'edge', index: j }); out.push({ t: 'point', c, src: { kind: 'edge', part: r.part, faces: r.faces, pt: r.pt } }); }
       }
     } finally { flush(); }
     return out;

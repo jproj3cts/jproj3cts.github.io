@@ -685,3 +685,9 @@ noise as the solver's damping fades). CB-190: an error that stays, not slowness:
 STEP file; one thing in a file comes in under its own name), CB-196 (names the feature to move it below), CB-197 (parts chosen whole stay chosen), CB-198, CB-199, CB-202 ("Ready: joined to
 Rail"), CB-203 ("M6 tapped" beside the hole in the list; no mark in the view).
 **The owner's:** CB-200 (the second part's colour is the orange of a selection; changing it recolours saved parts nobody coloured), CB-201 (with CB-146).
+
+**Fixed, by another agent (each with tests that fail without it):** CB-188 (the mates' slopes worked out exactly, a part put where its mate has it by the least turn and move: a free slide or turn
+stays; assemblies whose mates hold open as they were), CB-190 (the point held follows the pointer, along chains too), CB-189 (clicks, hover, box and highlights keep to the half that is kept),
+CB-191, CB-192.
+**The owner's, from CB-188:** two edges mated run head on, which turns the part over, into the other one, until Flip: I would preset Flip to the way that turns the part least, for new mates only.
+**Not tried:** an edge behind the cut face of a section may still be picked through it.

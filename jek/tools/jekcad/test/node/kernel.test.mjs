@@ -733,3 +733,34 @@ test('a chamfer moved above the feature that makes its edge says which that is (
   d.features = d.features.filter(f => f !== post);
   assert.equal(K.regen(d).features.find(r => r.id === ch.id).error, 'a chosen edge is no longer there');
 });
+
+/* an extruded ellipse: its wall is of no plain kind, and its rims are many edges that are seen as one line each. frame:
+   the Front plane, y back from the middle */
+async function oval() {
+  const K = await kernel(), doc = newDoc(), sk = newFeature(doc, 'sketch', { plane: { std: 'top' }, ents: [{ id: 'el', t: 'ellipse', c: [0, 0], rx: 30, ry: 18, rot: 0 }], cons: [], dims: [] });
+  doc.features.push(sk, newFeature(doc, 'extrude', { sketch: sk.id, regions: [[0, 0]], depth: '20', op: 'new' }));
+  return { K, P: K.regen(doc).parts[0], frame: y => ({ o: [0, y, 0], x: [1, 0, 0], y: [0, 0, 1], n: [0, -1, 0] }) };
+}
+test('a plane through an extruded ellipse cuts it in four lines (CB-191)', async () => {
+  const { K, P, frame } = await oval();
+  for (const y of [0, 5, -17.9]) {
+    const L = K.section([{ part: P.id, kind: 'part' }], frame(y)), x = 30 * Math.sqrt(1 - y * y / 324);
+    assert.equal(L.map(e => e.t).join(), 'line,line,line,line', 'cut at y = ' + y);
+    for (const e of L) for (const q of [e.a, e.b]) { near(Math.abs(q[0]), x, 1e-3); assert.ok(Math.abs(q[1]) < 1e-6 || Math.abs(q[1] - 20) < 1e-6); }
+  }
+  // cut across, the wall's outline stays a curve, in steps
+  assert.ok(K.section([{ part: P.id, kind: 'part' }], { o: [0, 0, 7], x: [1, 0, 0], y: [0, 1, 0], n: [0, 0, 1] }).length > 16);
+});
+
+test('Pierce on an extruded ellipse’s rim, many edges seen as one line: where the rim goes through the plane, the place nearest the click (CB-192)', async () => {
+  const { K, P, frame } = await oval();
+  let rims = 0;
+  for (let j = 0; j < P.edgeGroups.length / 2; j++) {
+    const k = 6 * (P.edgeGroups[2 * j] + (P.edgeGroups[2 * j + 1] >> 1)), m = [P.seg[k], P.seg[k + 1], P.seg[k + 2]];
+    if (P.edgeSoft[j] || Math.abs(m[0]) < 1) continue;
+    const pts = K.pierce([{ part: P.id, kind: 'edge', index: j, point: m }], frame(0)); rims++;
+    assert.equal(pts.length, 1, 'the rim piece at ' + m); near(pts[0].c[0], 30 * Math.sign(m[0]), 1e-4); near(pts[0].c[1], m[2], 1e-6);
+    assert.ok(pts[0].src.faces.length === 2 && Math.abs(Math.abs(pts[0].src.pt[0]) - 30) < 3, 'it keeps the piece that goes through: ' + pts[0].src.pt);
+  }
+  assert.ok(rims >= 16, rims + ' pieces');
+});

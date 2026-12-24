@@ -78,7 +78,7 @@ A flat face gives a point at its middle and its normal. A round face, such as th
 
 Two flat faces meet face to face. Two round faces line up with their axes the same way. **Flip** turns the part the other way round, and its button on the mate's row is lit while it is on.
 
-Mates are solved again whenever a part moves, so a dragged part goes only where its mates let it. A part on a slider keeps level with the pointer along its axis. A mate that cannot hold with the others is refused and nothing changes.
+Mates are solved again whenever a part moves, so a dragged part goes only where its mates let it. The place you hold it by follows the pointer: a part on a revolute mate turns with it, and one on a slider keeps level with it along its axis. What a mate leaves free, a slide or a turn, stays as it was when the mate is made. A mate that cannot hold with the others is refused and nothing changes.
 
 Each mate has a row in the list. Point at the row for its buttons: flip, suppress and delete. To delete a mate, click its row and press Delete, right-click the row and choose **Delete**, or double-click it and click **Delete** in its panel. Undo brings it back. A mate remembers its faces: when the part changes in its Part Studio, the mate follows the face.
 

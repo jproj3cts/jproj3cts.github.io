@@ -1,6 +1,6 @@
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { h } from '../../../shared/ui/dom.js';
-import { MATE_KINDS, MATE_NAMES, asmHolds, asmLeaves, edgeConnector, faceConnector, leafInSub, mateStands, normAsm, onEdge, pickConnector, placed, qFromEuler, qToEuler, qabout, qnormal, qtimes, slideAxis, solveMates, turned3 } from '../core/assembly.js';
+import { MATE_KINDS, MATE_NAMES, asmHolds, asmLeaves, dragPoint, edgeConnector, faceConnector, leafInSub, mateStands, normAsm, onEdge, pickConnector, placed, qFromEuler, qToEuler, qabout, qnormal, qtimes, slideAxis, solveMates, turned3 } from '../core/assembly.js';
 import { normDoc, partLook } from '../core/doc.js';
 import { bomRows, newDrawing } from '../core/drawing.js';
 import { sketchId } from '../core/sketch.js';
@@ -331,8 +331,11 @@ export function deleteInstance(id) {
 export function poseInstance(id, p, q, quiet) {
   const A = app.asm, I = A && A.instances.find(x => x.id === id);
   if (!I) return false;
+  const was = A.instances.map(x => [x.p.slice(), x.q.slice()]), q0 = I.q, same = k => Math.abs(I.q.reduce((s, v, i) => s + v * k[i], 0)) > 1 - 1e-12;
   if (p) I.p = p.slice(); if (q) I.q = qnormal(q);
-  const r = solveMates(A, [{ inst: id, p: I.p, w: 0.05 }]);
+  // (turned: the turn is what is asked for, and its place only follows. A turn the mates do not let it make moves nothing)
+  const turned = !same(q0), r = solveMates(A, turned ? null : [{ inst: id, p: I.p, w: 0.05 }]);
+  if (turned && A.mates.some(m => !m.suppressed && (m.a.inst === id || m.b.inst === id)) && same(q0)) A.instances.forEach((x, i) => { [x.p, x.q] = was[i]; });
   showAsm();
   if (!quiet) changed();
   return r.ok;
@@ -418,8 +421,7 @@ function mateTry() {
   if (old) A.mates[A.mates.indexOf(old)] = m; else A.mates.push(m);
   A.mates = normAsm(A).mates;
   // (the first face's part goes to the second's, unless it is the one that is fixed)
-  const Ib = A.instances.find(I => I.id === m.b.inst);
-  const r = solveMates(A, Ib.fixed ? [] : [{ inst: m.b.inst, p: Ib.p, w: 0.2 }]);
+  const r = solveMates(A, null, m.id);
   return r.ok ? { mates: A.mates, instances: A.instances } : { error: 'That mate cannot hold with the others: nothing was changed' };
 }
 /* where the mate in the panel would put the parts, worked out for the view to show before Mate is pressed (with both
@@ -656,8 +658,10 @@ export function asmDragStart(p, sx, sy, turn) {
   if (hd) { AS.drag = { id: hd.T0.one.id, x: sx, y: sy, moved: false, fixed: false, handle: hd.type, k: hd.k, o: hd.T0.o.slice(), o2: hd.T0.o2.slice(), tip: hd.T0.tips[hd.k].slice(), L: hd.T0.L }; return true; }
   const A = app.asm, I = A && p && topOf(p.part);
   if (!I || AS.mate) return false;
-  // (a part free along one line only: how far along it the pointer has gone since here, on the screen)
-  AS.drag = { id: I.id, x: sx, y: sy, turn, moved: false, fixed: !!I.fixed, along: turn ? null : slideAxis(A, I.id), from: { x: sx, y: sy, p: I.p.slice() } };
+  // (where the pointer has gone since here, on the screen: what a part free along one line only is slid by, and the
+  // point held, at in the part's own coordinates, goes to)
+  const held = p.point || I.p, at = turned3({ q: [-I.q[0], -I.q[1], -I.q[2], I.q[3]] }, held.map((v, i) => v - I.p[i]));
+  AS.drag = { id: I.id, x: sx, y: sy, turn, moved: false, fixed: !!I.fixed, along: turn ? null : slideAxis(A, I.id), from: { x: sx, y: sy, p: I.p.slice(), held, at } };
   return true;
 }
 const asmAlong = (e, w) => e[0] * w[0] + e[1] * w[1] + e[2] * w[2];
@@ -688,7 +692,11 @@ export function asmDragMove(sx, sy) {
   } else if (d.along && Math.hypot(asmAlong(d.along, a.x), asmAlong(d.along, a.y)) > 0.05) {
     const u = asmAlong(d.along, a.x), v = -asmAlong(d.along, a.y), t = ((sx - d.from.x) * u + (sy - d.from.y) * v) / (u * u + v * v) * s;
     poseInstance(I.id, d.from.p.map((p, i) => p + d.along[i] * t), null, true);
-  } else poseInstance(I.id, [0, 1, 2].map(i => I.p[i] + a.x[i] * dx * s - a.y[i] * dy * s), null, true);
+  } else {
+    const u = (sx - d.from.x) * s, v = (d.from.y - sy) * s;
+    dragPoint(A, I.id, d.from.at, d.from.held.map((c, i) => c + a.x[i] * u + a.y[i] * v), [a.x, a.y, a.z]);
+    showAsm();
+  }
 }
 export function asmDragEnd() { const d = AS.drag; AS.drag = null; if (d && d.moved) { changed(); return true; } return !!(d && d.handle); }
 /* where the handle's arrows end and its arcs' handles are, on the screen (for the tests) */

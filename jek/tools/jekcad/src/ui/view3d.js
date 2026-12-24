@@ -245,7 +245,7 @@ export function setSection(s) {
   V.section = s;
   const clip = s ? clipPlanes() : [];
   for (const o of V.parts.values()) { const u = o.userData; for (const m of [u.mesh, ...u.count, u.edges, u.hid]) { m.material.clippingPlanes = clip; m.material.needsUpdate = true; } capPlaced(o); }
-  V.dirty = true;
+  highlight(); V.dirty = true;
 }
 /* the colours of faces and edges: the part's own, the selection and the hover over it */
 /* the feature that made a face, from the face's name (a pattern's or a mirror's copy of it: the pattern or the mirror) */
@@ -269,7 +269,8 @@ export function highlight() {
   }
   // edges and vertices chosen or hovered: drawn thick on top
   for (const c of [...V.hl.children]) { V.hl.remove(c); c.geometry.dispose(); }
-  const segs = [], hseg = [], vts = [], hv = [];
+  // (in a section, only on the half that is kept)
+  const segs = [], hseg = [], vts = [], hv = [], clip = V.section ? clipPlanes() : [];
   const add = (s, into, vinto) => {
     const o = V.parts.get(s.part); if (!o) return;
     const p = o.userData.p;
@@ -278,13 +279,14 @@ export function highlight() {
   };
   for (const s of app.sel) add(s, segs, vts);
   if (app.hover) add(app.hover, hseg, hv);
-  const lines = (a, c, w) => { if (!a.length) return; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(a), 3)); const l = new T.LineSegments(g, new T.LineBasicMaterial({ color: c, linewidth: w, depthTest: false, transparent: true })); l.renderOrder = 5; V.hl.add(l); };
-  const dots = (a, c) => { if (!a.length) return; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(a), 3)); const m = new T.Points(g, new T.PointsMaterial({ color: c, size: 9, sizeAttenuation: false, depthTest: false, transparent: true })); m.renderOrder = 6; V.hl.add(m); };
+  const lines = (a, c, w) => { if (!a.length) return; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(a), 3)); const l = new T.LineSegments(g, new T.LineBasicMaterial({ color: c, linewidth: w, depthTest: false, transparent: true, clippingPlanes: clip })); l.renderOrder = 5; V.hl.add(l); };
+  const dots = (a, c) => { if (!a.length) return; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(a), 3)); const m = new T.Points(g, new T.PointsMaterial({ color: c, size: 9, sizeAttenuation: false, depthTest: false, transparent: true, clippingPlanes: clip })); m.renderOrder = 6; V.hl.add(m); };
   lines(hseg, C.hov, 2); lines(segs, C.sel, 3); dots(hv, C.hov); dots(vts, C.sel);
   V.dirty = true;
 }
 /* the edges the feature being edited is of, as it is on the page (a face chosen for its edges: those round it), each
-   its segments: found by the names of the faces it lies between, the nearest where several do */
+   its segments: found by the names of the faces it lies between, the nearest where several do (in a section, what is
+   kept of them) */
 export function editedEdges() {
   const f = app.editing && app.editing.f;
   if (!f || !V.ready || V.fly) return [];
@@ -303,7 +305,7 @@ export function editedEdges() {
       break;
     }
   }
-  return out;
+  return V.section ? out.map(e => { const L = []; for (let k = 0; k < e.length; k += 6) { const c = sectionPart([...e.subarray(k, k + 3)], [...e.subarray(k + 3, k + 6)]); if (c) L.push(...c[0], ...c[1]); } return L; }) : out;
 }
 /* ---------- picking: what is under a screen point, as the filter allows ---------- */
 function rayToThree(r) { return new T.Ray(new T.Vector3(...r.o), new T.Vector3(...r.d)); }
@@ -313,15 +315,15 @@ export function pickAt(sx, sy, filter) {
   const r = rayAt(sx, sy), rc = new T.Raycaster();
   rc.ray = rayToThree(r);
   rc.params.Line.threshold = pxToMm(5);
-  if (V.section) { /* hits beyond the cut do not count */ }
+  // (nothing beyond a section's cut counts: a face hit there, a corner there, or the part of an edge there)
   const meshes = [...V.parts.values()].filter(o => o.userData.mesh.visible).map(o => o.userData.mesh);
-  const hits = rc.intersectObjects(meshes, false).filter(hh => !V.section || sectionKeeps(hh.point));
+  const hits = rc.intersectObjects(meshes, false).filter(hh => sectionKeeps([hh.point.x, hh.point.y, hh.point.z]));
   const face = hits[0] || null;
   let best = null;
   // vertices near the pointer, in front of the face hit
   if (filter === 'any' || filter === 'vertex') {
     let bd = 8;
-    for (const [id, o] of V.parts) { const v = o.userData.p.verts; for (let i = 0; i < v.length / 3; i++) { const s = project([v[3 * i], v[3 * i + 1], v[3 * i + 2]]), d = Math.hypot(s[0] - sx, s[1] - sy); if (d < bd && (!face || depthOk(s, face))) { bd = d; best = { part: id, kind: 'vertex', index: i }; } } }
+    for (const [id, o] of V.parts) { const v = o.userData.p.verts; for (let i = 0; i < v.length / 3; i++) { const c = [v[3 * i], v[3 * i + 1], v[3 * i + 2]], s = project(c), d = Math.hypot(s[0] - sx, s[1] - sy); if (d < bd && sectionKeeps(c, 1e-4) && (!face || depthOk(s, face))) { bd = d; best = { part: id, kind: 'vertex', index: i }; } } }
     if (best) return best;
   }
   if (filter === 'any' || filter === 'edge') {
@@ -333,10 +335,11 @@ export function pickAt(sx, sy, filter) {
         const a = p.edgeGroups[2 * j], n = p.edgeGroups[2 * j + 1];
         if (p.edgeSoft && p.edgeSoft[j]) continue;
         for (let k = a; k < a + n; k++) {
-          const A = project([s[6 * k], s[6 * k + 1], s[6 * k + 2]]), B = project([s[6 * k + 3], s[6 * k + 4], s[6 * k + 5]]);
+          const kept = sectionPart([s[6 * k], s[6 * k + 1], s[6 * k + 2]], [s[6 * k + 3], s[6 * k + 4], s[6 * k + 5]]); if (!kept) continue;
+          const A = project(kept[0]), B = project(kept[1]);
           const dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((sx - A[0]) * dx + (sy - A[1]) * dy) / L2));
           const d = Math.hypot(A[0] + dx * t - sx, A[1] + dy * t - sy), dep = A[2] + (B[2] - A[2]) * t;
-          if (d < bd && (!face || depthOk([0, 0, dep], face))) { bd = d; best = { part: id, kind: 'edge', index: j }; }
+          if (d < bd && (!face || depthOk([0, 0, dep], face))) { bd = d; best = { part: id, kind: 'edge', index: j, point: kept[0].map((v, i) => v + (kept[1][i] - v) * t) }; }
         }
       }
     }
@@ -360,21 +363,39 @@ export function faceNear(sx, sy) {
   for (const r of [3, 7]) for (let k = 0; k < 8; k++) { const p = pickAt(sx + r * Math.cos(k * Math.PI / 4), sy + r * Math.sin(k * Math.PI / 4), 'face'); if (p) return p; }
   return null;
 }
-function sectionKeeps(pt) { const s = V.section, n = s.n.map(v => v * (s.flip ? 1 : -1)); return (pt.x - s.o[0]) * n[0] + (pt.y - s.o[1]) * n[1] + (pt.z - s.o[2]) * n[2] >= -1e-6; }
-/* everything whose screen position falls in a box (faces by their middles, edges by all their points) */
+/* is a point on the half a section keeps (always, with no section); and the part of a line from a to b that is: its two
+   ends, or null */
+const sectionSide = pt => { const s = V.section, k = s.flip ? 1 : -1; return k * ((pt[0] - s.o[0]) * s.n[0] + (pt[1] - s.o[1]) * s.n[1] + (pt[2] - s.o[2]) * s.n[2]); };
+const sectionKeeps = (pt, tol = 1e-6) => !V.section || sectionSide(pt) >= -tol;
+function sectionPart(a, b) {
+  const ka = sectionKeeps(a, 1e-4), kb = sectionKeeps(b, 1e-4);
+  if (ka && kb) return [a, b];
+  if (!ka && !kb) return null;
+  const da = sectionSide(a), t = Math.max(0, Math.min(1, da / (da - sectionSide(b)))), c = a.map((v, i) => v + (b[i] - v) * t);
+  return ka ? [a, c] : [c, b];
+}
+/* everything whose screen position falls in a box, all of it (in a section, all that is kept of it, if anything is) */
 export function pickBox(x0, y0, x1, y1, filter) {
   const lo = [Math.min(x0, x1), Math.min(y0, y1)], hi = [Math.max(x0, x1), Math.max(y0, y1)], inBox = s => s[0] >= lo[0] && s[0] <= hi[0] && s[1] >= lo[1] && s[1] <= hi[1], out = [];
   filter = filter || app.filter;
   for (const [id, o] of V.parts) {
     const p = o.userData.p;
-    if (filter === 'part') { if (allIn(p.pos, inBox)) out.push({ part: id, kind: 'part' }); continue; }
+    if (filter === 'part') { if (allIn(V.section ? sidesOf(p.pos, p.idx, 0, p.idx.length) : p.pos, inBox)) out.push({ part: id, kind: 'part' }); continue; }
     if (filter === 'any' || filter === 'edge') for (let j = 0; j < p.edgeGroups.length / 2; j++) { const a = p.edgeGroups[2 * j], n = p.edgeGroups[2 * j + 1]; if (n && !(p.edgeSoft && p.edgeSoft[j]) && allIn(p.seg.subarray(a * 6, (a + n) * 6), inBox)) out.push({ part: id, kind: 'edge', index: j }); }
-    if (filter === 'face') for (let i = 0; i < p.faceGroups.length / 2; i++) { const a = p.faceGroups[2 * i], n = p.faceGroups[2 * i + 1], pts = []; for (let k = a; k < a + n; k++) pts.push(p.pos[3 * p.idx[k]], p.pos[3 * p.idx[k] + 1], p.pos[3 * p.idx[k] + 2]); if (n && allIn(new Float32Array(pts), inBox)) out.push({ part: id, kind: 'face', index: i }); }
-    if (filter === 'vertex') for (let i = 0; i < p.verts.length / 3; i++) if (inBox(project([p.verts[3 * i], p.verts[3 * i + 1], p.verts[3 * i + 2]]))) out.push({ part: id, kind: 'vertex', index: i });
+    if (filter === 'face') for (let i = 0; i < p.faceGroups.length / 2; i++) { const a = p.faceGroups[2 * i], n = p.faceGroups[2 * i + 1]; if (n && allIn(sidesOf(p.pos, p.idx, a, n), inBox)) out.push({ part: id, kind: 'face', index: i }); }
+    if (filter === 'vertex') for (let i = 0; i < p.verts.length / 3; i++) { const c = [p.verts[3 * i], p.verts[3 * i + 1], p.verts[3 * i + 2]]; if (sectionKeeps(c, 1e-4) && inBox(project(c))) out.push({ part: id, kind: 'vertex', index: i }); }
   }
   return out;
 }
-function allIn(a, inBox) { for (let k = 0; k < a.length; k += 3) if (!inBox(project([a[k], a[k + 1], a[k + 2]]))) return false; return a.length > 0; }
+/* the sides of some of a mesh's triangles, as lines (each its two ends) */
+function sidesOf(pos, idx, from, n) { const out = []; for (let k = from; k + 2 < from + n; k += 3) for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) for (const v of [idx[k + i], idx[k + j]]) out.push(pos[3 * v], pos[3 * v + 1], pos[3 * v + 2]); return out; }
+/* are points all in a box on the screen; in a section they are lines, each its two ends, as far as it keeps them */
+function allIn(a, inBox) {
+  if (!V.section) { for (let k = 0; k < a.length; k += 3) if (!inBox(project([a[k], a[k + 1], a[k + 2]]))) return false; return a.length > 0; }
+  let any = false;
+  for (let k = 0; k < a.length; k += 6) { const L = sectionPart([a[k], a[k + 1], a[k + 2]], [a[k + 3], a[k + 4], a[k + 5]]); if (!L) continue; if (!inBox(project(L[0])) || !inBox(project(L[1]))) return false; any = true; }
+  return any;
+}
 /* ---------- the camera ---------- */
 /* where the view stands, or is on its way to */
 export const viewNow = () => { const a = V.anim; return { q: (a ? a.q1 : V.q).slice(), target: (a ? a.t1v : V.target).slice(), hh: a ? a.h1 : V.hh }; };

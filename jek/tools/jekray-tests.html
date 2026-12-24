@@ -8209,7 +8209,7 @@ const TESTS = [
     name: 'A link opens on the same panels: selection, pins and their tabs',
     why: 'the levitated trap with its particle pinned on the Trap tab and a collimator selected: shared and opened again, the same element shown, the same one pinned, on the same tab',
     want: 1, tol: 0, unit: '',
-    run: J => { J.load(JSON.parse(getDemo('levitated-trap'))); J.select('Particle at the focus', 'trap'); J.pin('Particle at the focus'); J.select('Collimator B');
+    run: J => { J.load(JSON.parse(getDemo('levitated-trap'))); J.select('Nanorod (modelled as a sphere)', 'trap'); J.pin('Nanorod (modelled as a sphere)'); J.select('Collimator B');
       const r = J.shareUiRoundTrip(); return r.same && r.after.pins.length === 1 && r.after.views[r.after.pins[0]].screenTab === 'trap' ? 1 : 0; },
   },
   {

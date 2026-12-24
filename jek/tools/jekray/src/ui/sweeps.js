@@ -29,7 +29,8 @@ import { popScreenState } from '../engines/pd-cavity.js';
 import { changed, toast } from './actions.js';
 import { checkpoint, checkpointWith, snapshot } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
-import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwProg, fwProject, fwRequest, fwUnpackRun, midDrag, newAppWorker } from '../page/workers.js';
+import { ELEC } from '../engines/elec.js';
+import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwJobSaid, fwProg, fwProject, fwRequest, fwUnpackRun, midDrag, newAppWorker } from '../page/workers.js';
 import { track } from '../../../shared/io/usage.js';
 import { clamp } from '../../../shared/core/limits.js';
 import {
@@ -341,7 +342,7 @@ export function sweepsCarry(was, kept) {
 /* Sweeps stopped by hand (Pause, Pause all): one Undo step, back to where each stood as it began to play, and none where
    nothing has moved. Play itself is no step: it changes nothing of what the bench is set to */
 function stopStep(stop) {
-  if (!playing.size) { stop(); return; }
+  if (!playing.size ) { stop(); return; }
   const before = snapshot(), list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([el, path]) => beganOf(el, path) && beganOf(el, path).from !== undefined).map(([el, path]) => [el, path, beganOf(el, path).from]);
   stop();
   if (list.some(([el, path, from]) => !isPlaying(el, path) && getPath(el, path) !== from)) checkpointWith(before);
@@ -1454,11 +1455,20 @@ export function activityNow() {
   if (TW.full) jobs.push('the rays');
   if (!jobs.length && fwBusy().length) jobs.push({ strehl: 'the Strehl ratio', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' }[fwBusy()[0]] || 'the field');
   if (!jobs.length) return null;
+  const J = jobs.length === 1 && loopSaid(fwJobSaid(), fwBusy()[0]);
+  if (J) return { text: 'Computing ' + jobs[0] + ': ' + J.text, frac: J.frac };
   const text = jobs.join(', ');
   // (how far the field at work is, its own beam segments counted: the bench's, or the first screen's)
   const at = fwProg('bench') || (popState.job && popState.job.at && popState.job.at.of ? popState.job.at : null) || (J0[0] && fwProg('screen:' + J0[0].el.id));
   const share = at && jobs.length === 1 ? at.share !== undefined ? at.share : runShare(at) : null;
   return { text: 'Computing ' + text + (at ? ': ' + segsSaid(at) : ''), frac: share };
+}
+/* a servo's loop, or the levels of its drives, in words and as a share (null where there is no telling how many are to
+   come: a loop traces the bench wherever its drives go, and may run its time a second time) */
+export function loopSaid(at, kind) {
+  if (!at) return null;
+  if (at.traces !== undefined) return { text: 'the bench traced ' + at.traces + ' time' + (at.traces === 1 ? '' : 's') + (at.of > 0 ? ', ' + ELEC.fmtSig(at.t, 's') + ' of ' + ELEC.fmtSig(at.of, 's') : ''), frac: null };
+  return { text: 'level ' + at.level + (at.of ? ' of ' + at.of : kind === 'loop' ? ' of its drives' : ''), frac: at.of ? (at.level - 1) / at.of : null };
 }
 /* a field run's count, in words */
 const segsSaid = at => (at.draw ? 'drawing beam segment ' + Math.min(at.draw, at.drawn + 1) + ' of ' + at.draw : 'beam segment ' + at.done + ' of ' + at.of);

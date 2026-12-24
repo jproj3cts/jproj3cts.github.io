@@ -78,6 +78,8 @@ const fwLane = slot => (/^(study\|)?strehl:/.test(slot) && fw2Ok() ? FW2 : FW);
 export const fwBusy = () => [FW, FW2].filter(L => L.busy).map(L => L.busy.kind);
 /* how far the job running for a slot is (its prog, worker/main.js), null where it has said nothing yet */
 export const fwProg = slot => { const L = [FW, FW2].find(q => q.busy && q.busy.slot === slot); return (L && L.busy.prog) || null; };
+/* the same for the job on the first field worker, whatever it is (a servo's loop, its drives' levels: hooks.jobSaid) */
+export const fwJobSaid = () => (FW.busy && FW.busy.prog && FW.busy.prog.job) || null;
 export const fwWaiting = () => [...FW.queue, ...FW2.queue].map(j => j.kind);
 /* the field workers' jobs, running then waiting: [slot, the accuracy its bench was sent with] (the tests) */
 export const fwJobs = () => [FW, FW2].flatMap(L => [L.busy, ...L.queue]).filter(Boolean).map(j => [j.slot, JSON.parse(j.proj).accuracy || 'normal']);

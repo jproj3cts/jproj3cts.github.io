@@ -35,6 +35,8 @@ export const hooks = Object.assign(appHooks, {
   cavExperimental: () => true,
   // a particle's scattering for the bench as it is now, asked of its own worker for a study: a promise of it kept, or null
   scatterAsk: () => null,
+  // how far a servo's loop or a drive's levels are, said as they go (engines/loop.js, elec.js; worker/main.js, for the bar)
+  jobSaid() {},
   // the field worker, when the page has one
   fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwDrop() {}, fwMismatch() {},
   // the bench's accuracy set: the fields under way were for the old one

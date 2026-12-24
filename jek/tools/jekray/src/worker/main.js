@@ -76,6 +76,8 @@ export function workerMain() {
     const runs = kind === 'bench' ? 1 : kind === 'step' ? 1 + ((args && args.ids) || []).length : 0;
     if (TOLD.has(kind)) runTold.said = at => { const t = performance.now(); if (t - toldAt < 200) return; toldAt = t; self.postMessage({ id, prog: Object.assign({ share: runs && nRun >= 0 ? Math.min(1, (nRun + runShare(at)) / runs) : null }, at) }); };
     runTold.done = () => { if (nRun >= 0) nRun++; };
+    // (a loop's traces and how far through its time it is; the levels of its drives)
+    hooks.jobSaid = at => { const t = performance.now(); if (t - toldAt < 200) return; toldAt = t; self.postMessage({ id, prog: { job: at } }); };
     // (a trace for a page whose particles' scattered light is held: held here too; kind 'steptrace' holds its own)
     const heldWas = hooks.scatHeld;
     if (kind === 'trace' && args && args.held) hooks.scatHeld = () => true;
@@ -259,7 +261,7 @@ export function workerMain() {
     } catch (err) {
       setPopCoarse(0);
       self.postMessage({ id, ok: false, err: String((err && err.stack) || err) });
-    } finally { hooks.scatHeld = heldWas; runTold.said = runTold.done = () => {}; }
+    } finally { hooks.scatHeld = heldWas; runTold.said = runTold.done = hooks.jobSaid = () => {}; }
   };
   /* A particle's scattering (the Scattering tab's own worker, and a sweep's steps solved ahead): its progress as it goes,
      then the answer; or its trap, asked for apart. args.sets: a sweep's values for the step, set as the page sets them.

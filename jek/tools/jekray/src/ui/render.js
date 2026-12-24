@@ -146,6 +146,7 @@ export function resize() {
   if (W > 0 && H > 0 && r.width > 0 && r.height > 0 && v && v === benchMidView && v.scale > 0) {
     if (mid !== benchMid) v.cx += (mid - benchMid) / v.scale;
     if (midY !== benchMidY) v.cy -= (midY - benchMidY) / v.scale;
+    V3D.slid(v, (mid - benchMid) / v.scale, -(midY - benchMidY) / v.scale);
     if (wider) Object.assign(v, wider.was, { cx: wider.was.cx + (mid - benchMid) / wider.was.scale });
     if (smaller) { smaller.was.cx += (mid - benchMid) / smaller.was.scale; smaller.was.cy -= (midY - benchMidY) / smaller.was.scale; }
   }

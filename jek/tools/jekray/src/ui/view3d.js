@@ -67,7 +67,7 @@ import { fieldCutShown } from './heavy.js';
 import { volData, volDisp, volDispLine, volLightBox, volMerge, volPartners, volRay, volShare, volStitch } from '../engines/volume.js';
 import { diffractionLater, popScreenCache } from '../engines/pd-cavity.js';
 import { phosphorCanvas, phosphorForget, phosphorRoll, phosphorTexture } from './phosphor.js';
-import { benchMenu, changed, hideCtxMenu, toast, typingIn } from './actions.js';
+import { benchMenu, changed, fitView, hideCtxMenu, toast, typingIn } from './actions.js';
 import { accountGate } from '../../../shared/ui/pro.js';
 import { checkpoint, undo } from './tabs.js';
 import { qrLink } from '../io/share.js';
@@ -85,6 +85,7 @@ import { fieldWorker, fwProject, fwRequest, fwUnpackRun } from '../page/workers.
    not: it is a view. Fibre, electronic and chip parts (and drawings) are left out of it.
    three.js is fetched from the site the first time a 3D view opens.
    ========================================================================== */
+const resize2d = () => resize();                          // the 2D bench's own (V3D has a resize of its own)
 export const V3D = (() => {
   const BEAM_H = BEAM_Z;                                 // mm: the beam above the breadboard's top, unless a part says otherwise
   const BOARD_T = 12.7, PITCH = 25;
@@ -234,12 +235,11 @@ export const V3D = (() => {
     if (on && opening && opening.tab === id) return opening.done;
     opening = null;
     if (!on || active()) {
+      const back = s.on && !on;
+      if (back) resize2d();                               // (a panel shut a moment ago: the bench at its size now, its view moved with it, before it is gone back to)
       st.set(id, Object.assign(s, { on, want: false }));
-      // back to 2D: the bench where it was, or panned with the 3D camera (keepCam; a view set some other way meanwhile stays)
-      const f = s.flat, v = curBench().view;
-      if (!on) s.flat = null;
-      if (!on && f && v && v.cx === f.put[0] && v.cy === f.put[1]) { v.cx = f.cx; v.cy = f.cy; }
-      if (on) { hintShow(); R.key = null; show(); sync(); D.cv.focus({ preventScroll: true }); }
+      if (back) flatAgain(s); else if (!on) s.flat = null;
+      if (on) { s.chosen = selectedId; hintShow(); R.key = null; show(); sync(); D.cv.focus({ preventScroll: true }); }
     } else {
       st.set(id, Object.assign(s, { want: true }));
       const O = opening = { tab: id };
@@ -255,7 +255,7 @@ export const V3D = (() => {
     try { await load(); if (going()) await getReady(going, s); }
     catch (e) { if (going()) { opening = null; s.want = false; show(); toast('The 3D view could not start in this browser (it needs WebGL)', true); } return; }
     if (!going()) return;
-    opening = null; s.on = true; s.want = false;
+    opening = null; s.on = true; s.want = false; s.chosen = selectedId;
     hintShow();
     show(); sync(); keyShow(); draw();
     D.cv.focus({ preventScroll: true });
@@ -420,7 +420,7 @@ export const V3D = (() => {
       axes.add(new T.Line(g, new T.LineBasicMaterial({ color: c })));
     }
     cube.add(axes);
-    R = { gl, scene, camera, sun, hemi, sunSoft, back, groups, cube, cubeCam, box, target: new T.Vector3(), panned: [0, 0], key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
+    R = { gl, scene, camera, sun, hemi, sunSoft, back, groups, cube, cubeCam, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
     return R;
   }
   /* the studio light round it all, its ceiling turned to be up (+z) as the bench's is; and its shaders asked for ahead of
@@ -586,29 +586,47 @@ export const V3D = (() => {
     cam.updateMatrixWorld();
   }
   function setCam(p, t) { R.camera.position.fromArray(p); R.target.fromArray(t); aim(); }
+  // whether a point of the bench is in the 2D view at its scale, centred at (cx, cy)
+  const in2d = (e, cx, cy) => { const k = curBench().view.scale; return Math.abs(e.x - cx) < 0.5 * W / k && Math.abs(e.y - cy) < 0.5 * H / k; };
   /* The camera kept with its tab, once a move of it is over. The tab's 2D view is centred where this one looks for as long
-     as 3D is on (put), so a part added from the menu lands in sight; flat is where it will be back in 2D (setOn): where it
-     was, moved with the camera's target where that was moved over the bench, by a pan as far (R.panned), or taken to a
-     place (to: a fit, a part zoomed to, a flight). Turning the camera or zooming moves it nowhere: the target swings round
-     what it is turned about, and the bench was left out of sight. */
-  function keepCam(to) {
+     as 3D is on (put), so a part added from the menu lands in sight; flat is where it was, for going back to 2D (flatAgain),
+     and whether the camera has looked elsewhere since. */
+  function keepCam() {
     const s = tabState(), cam = { p: R.camera.position.toArray(), t: R.target.toArray() }, v = curBench().view, was = s && s.cam;
-    const [px, py] = R.panned; R.panned = [0, 0];
     if (s) s.cam = cam;
     if (!v) return;
     // (looking where there is no part, zoomed far out or away over the bench: the 2D view stays where it was, not an empty grid)
-    const seen = (cx, cy) => { const hw = 0.5 * W / v.scale, hh = 0.5 * H / v.scale; return project.elements.some(e => e.bench === curBench().id && Math.abs(e.x - cx) < hw && Math.abs(e.y - cy) < hh); };
-    const from = (a, x, y) => !(W && H) || seen(x, y) || !seen(a.cx, a.cy) ? { cx: +x.toFixed(2), cy: +y.toFixed(2) } : { cx: a.cx, cy: a.cy };
+    const seen = (cx, cy) => project.elements.some(e => e.bench === curBench().id && in2d(e, cx, cy));
     if (s) {
       const f = s.flat, a = f && f.put[0] === v.cx && f.put[1] === v.cy ? f : v;     // (or as it was set some other way since)
-      const went = to && was && Math.hypot(was.t[0] - cam.t[0], was.t[1] - cam.t[1]) > 1e-6;
-      s.flat = Object.assign(went ? from(a, cam.t[0], cam.t[1]) : px || py ? from(a, a.cx + px, a.cy + py) : { cx: a.cx, cy: a.cy }, { put: [v.cx, v.cy] });
+      s.flat = { cx: a.cx, cy: a.cy, put: [v.cx, v.cy], moved: !!(f && f.moved) || !!was && Math.hypot(was.t[0] - cam.t[0], was.t[1] - cam.t[1]) > 1e-6 };
     }
     // (the point under the target, where the picture's middle is: off the canvas's own by its shift, lensShift)
     const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, R.h ? -2 * (R.shiftY || 0) / R.h : 0);
     if (!c || (W && H && !seen(c[0], c[1]) && seen(v.cx, v.cy))) return;
     v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2);
     if (s) s.flat.put = [v.cx, v.cy];
+  }
+  /* Back to 2D: the view as it was left, to the pixel, however the camera has gone (one set some other way meanwhile stays).
+     Only where the camera has looked elsewhere, or another part been chosen, and what is wanted is out of it does it move:
+     to the chosen parts, or with none chosen and no part in it, to the whole bench */
+  function flatAgain(s) {
+    const v = curBench().view, f = s.flat || v && { cx: v.cx, cy: v.cy, put: [v.cx, v.cy] }; s.flat = null;
+    if (!v || v.cx !== f.put[0] || v.cy !== f.put[1]) return;
+    v.cx = f.cx; v.cy = f.cy;
+    if (!(W && H) || !(f.moved || s.chosen !== selectedId)) return;
+    const S = selection().filter(e => e.bench === project.tab), all = S.length ? S : project.elements.filter(e => e.bench === project.tab);
+    if (!all.length || all.some(e => in2d(e, v.cx, v.cy))) return;
+    if (!S.length) { fitView(); return; }
+    const mid = k => (Math.min(...S.map(e => e[k])) + Math.max(...S.map(e => e[k]))) / 2;
+    v.cx = +mid('x').toFixed(2); v.cy = +mid('y').toFixed(2);
+    if (!S.some(e => in2d(e, v.cx, v.cy))) { v.cx = S[0].x; v.cy = S[0].y; }      // (chosen far apart: the first of them)
+  }
+  /* the bench's own size changed (a panel beside it): its 2D view was moved to keep the picture in place, and the one it goes back to with it */
+  function slid(v, dx, dy) {
+    const s = tabState(), f = s && s.flat;
+    if (!f || v !== curBench().view || Math.abs(f.put[0] + dx - v.cx) > 1e-9 || Math.abs(f.put[1] + dy - v.cy) > 1e-9) return;
+    f.put = [v.cx, v.cy]; f.cx = +(f.cx + dx).toFixed(9); f.cy = +(f.cy + dy).toFixed(9);
   }
 
   /* ---------- the models ---------- */
@@ -3959,7 +3977,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   function go(p, t, animate) {
     // (a view chosen afresh is centred on the canvas again: the shift that kept the old one in place goes with the move)
     const s0 = R.shift || 0, sy0 = R.shiftY || 0, st0 = tabState(); if (st0) st0.loose = false;
-    if (!animate) { R.shift = 0; R.shiftY = 0; lensShift(); setCam(p.toArray(), t.toArray()); keepCam(true); need(); return; }
+    if (!animate) { R.shift = 0; R.shiftY = 0; lensShift(); setCam(p.toArray(), t.toArray()); keepCam(); need(); return; }
     const p0 = R.camera.position.clone(), t0 = R.target.clone(), d0 = p0.clone().sub(t0), d1 = p.clone().sub(t);
     const l0 = d0.length(), l1 = d1.length(), q = new T.Quaternion().setFromUnitVectors(d0.clone().normalize(), d1.clone().normalize()), I = new T.Quaternion();
     const t1 = performance.now(), dur = 320, id = {};
@@ -3969,7 +3987,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       const u = Math.min(1, (performance.now() - t1) / dur), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
       const tt = t0.clone().lerp(t, e), dd = d0.clone().normalize().applyQuaternion(I.clone().slerp(q, e)).multiplyScalar(l0 + (l1 - l0) * e);
       R.camera.position.copy(tt).add(dd); R.target.copy(tt); aim(); if (s0 || sy0) { R.shift = s0 * (1 - e); R.shiftY = sy0 * (1 - e); lensShift(); } if (u < 1) camMoved(); draw();
-      if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(true); handles(); }
+      if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(); handles(); }
     };
     step();
   }
@@ -4145,7 +4163,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     const cam = R.camera, d = depthAt ? cam.position.distanceTo(depthAt) : cam.position.distanceTo(R.target);
     const k = 2 * d * Math.tan(cam.fov * deg / 2) / R.h, right = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
     const m = right.multiplyScalar(-dx * k).add(up.multiplyScalar(dy * k));
-    cam.position.add(m); R.target.add(m); cam.updateMatrixWorld(); R.panned[0] += m.x; R.panned[1] += m.y;
+    cam.position.add(m); R.target.add(m); cam.updateMatrixWorld();
   }
   /* the point the view was last turned about (its middle), and when the turn ended: the wheel zooms towards it for ORBIT_ZOOM_MS after */
   let orbited = null;
@@ -4615,7 +4633,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     tryMe(false);
     if (document.pointerLockElement === D.cv) try { document.exitPointerLock(); } catch (e) { /* gone already */ }
     if (document.fullscreenElement === D.stage) { const q = document.exitFullscreen(); if (q && q.catch) q.catch(() => {}); }
-    aim(); keepCam(true); loosen(); requestRender();
+    aim(); keepCam(); loosen(); requestRender();
   }
   // full screen left (Esc, which the browser keeps for itself there): landed
   function flyFull() { if (!fly) return; if (document.fullscreenElement === D.stage) fly.fs = true; else if (fly.fs) flyStop(); requestRender(); }
@@ -4657,7 +4675,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   // (the last bench's field too: it is filed by its tab, whose id the next bench's may share)
   function reset() { if (fly) flyStop(); st.clear(); opening = null; gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; R.vol = R.volLast = null; R.volBusy = false; } if (D) { hintShow(); show(); } }
   return {
-    init, sync, active, eligible, setOn, view, fit, carry3, reset, zoomSel, png, tablePoint, boardBox, fieldReady,
+    init, sync, slid, active, eligible, setOn, view, fit, carry3, reset, zoomSel, png, tablePoint, boardBox, fieldReady,
     // a recording's frame (io/video.js): the view's size on the page, and the view drawn now at k pixels to the page's
     // one, without the view cube, copied into c (cw × ch) before anything else is drawn on the canvas
     size: () => (R && active() ? [R.w, R.h] : null),
@@ -4713,7 +4731,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // (tests) the names as last drawn: each one's box on the canvas, css px, how far it stands over its place, and whether it shows
       names() { if (!R) return []; sync(); spreadNames(R.camera); return R.groups.names.children.map(sp => { const v = sp.position.clone().project(R.camera), [w, h] = sp.userData.px, y = (1 - v.y) / 2 * R.h + sp.center.y * h; return { name: (getEl(sp.userData.id) || {}).name, shown: sp.visible, x0: (v.x + 1) / 2 * R.w - w / 2, x1: (v.x + 1) / 2 * R.w + w / 2, y0: y - h, y1: y, up: -sp.center.y * h }; }); },
       camera: () => R ? { p: R.camera.position.toArray(), t: R.target.toArray(), up: new T.Vector3(0, 1, 0).applyQuaternion(R.camera.quaternion).toArray() } : null,
-      look(p, t) { if (!R) return; sync(); R.anim = null; if (tabState()) tabState().loose = false; setCam(p, t); keepCam(true); need(); },
+      look(p, t) { if (!R) return; sync(); R.anim = null; if (tabState()) tabState().loose = false; setCam(p, t); keepCam(); need(); },
       // (tests) where on the page an instrument's control is (its act, the ith of them): its middle, to press
       ctlPoint(name, act, i) {
         const el = project.elements.find(e => e.name === name); if (!R || !el) return null;

@@ -20687,6 +20687,27 @@ const TESTS = [
     },
   },
   {
+    name: 'A right click means the part drawn on top, or the chosen one under the pointer',
+    why: 'two lenses, one partly over the other: the menu came up for the one underneath, though the one on top was chosen, and Delete took the wrong part. Nothing chosen: the one drawn last. The lower one chosen: that one, as a press of the left button has it (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const lens = (id, x) => ({ type: 'lens', id, name: id, x, y: 0, angle: 0, diameter: 25, surfaces: [{ R: 40 }, { R: -40 }], gaps: [8], materials: [{ glass: 'N-BK7' }] });
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 6 }, elements: [lens('Under', 0), lens('Over', 3)] });
+      const at = async who => {
+        J.select(who); await frames();
+        const p = J.elScreen('Over'), r = cv.getBoundingClientRect();
+        cv.dispatchEvent(new W.MouseEvent('contextmenu', { clientX: r.left + p[0] - 9, clientY: r.top + p[1], button: 2, bubbles: true, cancelable: true })); await frames();
+        const got = J.selectedName();
+        D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await frames();
+        return got;
+      };
+      const got = [await at('Over'), await at(null), await at('Under')].join();
+      if (got !== 'Over,Over,Under') console.log('right click on two', got);
+      return got === 'Over,Over,Under' ? 1 : 0;
+    },
+  },
+  {
     name: 'A part\u2019s right-click menu opens its colours and moves its name',
     why: 'neither was there, and a name dragged on the bench moved the part',
     want: 1, tol: 0, unit: ' (1 = as described)',

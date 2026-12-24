@@ -852,7 +852,8 @@ export function wireActions() {
   });
   function benchContext(e) {
     const rect = canvas.getBoundingClientRect(), px = e.clientX - rect.left, py = e.clientY - rect.top, at = [wx(px), wy(py)];
-    const hit = hitTest(px, py) || (labelAt(px, py) || {}).el || null, fh = hit || partsLocked() ? null : fibreAtPx(px, py);
+    // (a chosen part under the pointer is the one meant, though another lies over it, as for the left button)
+    const hit = hitTest(px, py, x => x.id === selectedId || extraSel.has(x.id)) || hitTest(px, py) || (labelAt(px, py) || {}).el || null, fh = hit || partsLocked() ? null : fibreAtPx(px, py);
     if (fh) {
       panelWaits(true); setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender();
       showCtxMenu(e.clientX, e.clientY, [

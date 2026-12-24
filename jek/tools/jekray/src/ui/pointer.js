@@ -18,7 +18,8 @@ import {
 } from './drawings.js';
 import { mateSpread } from '../core/mates.js';
 import { pkey } from '../engines/fibre.js';
-import { lastTrace } from '../engines/trace.js';
+import { lastTrace, zOf } from '../engines/trace.js';
+import { bodyTop } from '../core/topview.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { hitSurface } from './parts/hits.js';
@@ -51,9 +52,10 @@ export function hitTest(px, py, of = null) {
   const boxHit = hooks.boxHit(x, y); if (boxHit) return boxHit;
   // a drawing over the light is met first, one under it last; the parts in their own order (PART_UI)
   const rank = e => e.type === 'draw' ? (e.layer === 'over' ? -1 : 9) : PART_UI[e.type] ? PART_UI[e.type].rank : 9;
-  const at = new Map(project.elements.map((e, i) => [e, i]));
+  // (of one rank, the one drawn on top: the highest of imported bodies, else the last on the bench, as render.js draws them)
+  const at = new Map(project.elements.map((e, i) => [e, i])), tops = new Map(), top = e => { if (!tops.has(e)) tops.set(e, bodyTop(e, zOf(e))); return tops.get(e); };
   // in the Draw palette only drawings are picked on the bench (a part by its name, for moving that)
-  const els = project.elements.filter(e => onTab(e) && !e.hide3d && !hooks.boxHidden(e) && (!partsLocked() || e.type === 'draw') && (!of || of(e))).sort((a, b) => rank(a) - rank(b) || (a.type === 'draw' && b.type === 'draw' ? at.get(b) - at.get(a) : 0));
+  const els = project.elements.filter(e => onTab(e) && !e.hide3d && !hooks.boxHidden(e) && (!partsLocked() || e.type === 'draw') && (!of || of(e))).sort((a, b) => rank(a) - rank(b) || (a.type === 'stl' && b.type === 'stl' ? top(b) - top(a) : 0) || at.get(b) - at.get(a));
   for (const el of els) {
     const f = frame(el);
     const [lx, ly] = toLocal(f, x, y);

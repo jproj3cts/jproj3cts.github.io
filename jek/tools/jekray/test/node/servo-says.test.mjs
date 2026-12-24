@@ -75,7 +75,7 @@ test('while a sweep plays the servo\u2019s readout keeps its last solved figures
     assert.equal(loopOf(getEl('servo')), null, 'nothing to show before the first answer');
     await land(); at(25);
     const u0 = loopOf(getEl('servo')).u, says0 = row('Output at the end');
-    assert.ok(!loopOf(getEl('servo')).old && row('Loop') === 'Solved');
+    assert.ok(!loopOf(getEl('servo')).old && row('Loop') === 'Solved in time');
     hooks.playing = () => true;
     // three frames go by while the loop is solved for the first of them
     for (const y of [25.00002, 25.00004, 25.00006]) {
@@ -90,7 +90,7 @@ test('while a sweep plays the servo\u2019s readout keeps its last solved figures
     assert.ok(loopOf(getEl('servo')).u < u0 - 0.5, 'the first frame\u2019s answer is shown, not dropped: ' + loopOf(getEl('servo')).u + ' from ' + u0);
     // a step the sweep comes round to again is there as it is reached
     await land(); at(25.00002);
-    assert.ok(!loopOf(getEl('servo')).old && row('Loop') === 'Solved');
+    assert.ok(!loopOf(getEl('servo')).old && row('Loop') === 'Solved in time');
   });
 });
 

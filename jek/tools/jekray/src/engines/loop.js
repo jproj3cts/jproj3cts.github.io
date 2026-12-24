@@ -242,11 +242,13 @@ function makeMap(Sys, others) {
     A.forEach((a, k) => ELEC_IN.applyDrive(a.el, xv[k], a.port));
   }, () => {
     const out = [];
+    out.cavs = [];
     for (const D of Sys.dets) {
       const why = D.el.type === 'detector' ? detectorReading(D.el).refused : '';
       if (why) return { refused: D.el.name + ' reads nothing in the bench\u2019s light model (' + why + ')' };
       const P = ELEC_IN.zero('W'); P.dc = ELEC_IN.readDet(D);
       if (!Number.isFinite(P.dc)) return { refused: D.el.name + '\u2019s light is not worked out' };
+      out.cavs.push(viaCavity(D.el) ? ELEC_IN.levelCavs() : []);
       const S = ELEC_IN.detOutput(D.el, P, () => {}, D.ch);
       if (S.refused) return { refused: D.el.name + '\u2019s output is not worked out (' + S.refused + ')' };
       out.push({ dc: S.dc, mw: P.dc, T: S.tones.map(t => ({ f: t.f, re: t.re, im: t.im })), psd: S.psd });
@@ -545,7 +547,9 @@ function loopRun0() {
     // (held at its rail, its loop passes nothing on where it ends: whether its sign is wrong is read where it started)
     if ((q && q.wrongSign) || (atRail && lin0 && lin0.servos[i].wrongSign)) nts.push('Round the loop its gain is negative at low frequencies: it pushes the drive away from where its error is zero (change its Sign)');
     else if (run.moving[i]) nts.push('Not settled: its output is still moving at the end of the run (by ' + fmtV(run.moving[i].by) + ' over its last tenth), so its figures are of that moment and not of where it settles. Raise \u201cLoop solved for\u201d');
-    out.servos[S.id] = Object.assign({ u: uEnd[i], e: run.eEnd[i], eRms: run.eRmsEnd[i], series: { e: run.e[i], u: run.u[i] }, osc: run.osc[i], notes: nts.concat(notes) },
+    // (how far off the cavities its own photodiodes see the laser ends, for its panel)
+    const cavs = new Map(); if (end) for (const L of Sys.loops) if (L.servo === S) for (const d of L.dets) for (const c of end.cavs[Sys.dets.findIndex(q => q.el === d.el && q.ch === d.ch)]) cavs.set(c.id, c);
+    out.servos[S.id] = Object.assign({ cavs: [...cavs.values()], u: uEnd[i], e: run.eEnd[i], eRms: run.eRmsEnd[i], series: { e: run.e[i], u: run.u[i] }, osc: run.osc[i], notes: nts.concat(notes) },
       q ? { Lre: q.Lre, Lim: q.Lim, fu: q.fu, pm: q.pm, f180: q.f180, gm: q.gm, psdE: q.psdE, psdU: q.psdU } : {});
   });
   A.forEach((a, k) => { const U = actUnit(a.el, a.port); out.acts.push({ id: a.el.id, name: a.el.name, port: a.port, x: run.x[k], xEnd: xEnd[k], unit: U.unit, k: U.k, what: U.what, psd: lin ? lin.psdX[k] : null }); });

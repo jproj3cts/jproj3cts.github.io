@@ -88,7 +88,9 @@ A loop past its gain margin does not settle: its run in time swings, held by the
 
 ## The panel
 
-The readout gives the error and the output at the end (their means over the run's last tenth), where each drive stands from rest (a laser's frequency in Hz, a piezo's travel in nm), the margins, the noise left on the error and on each drive, and how long the solve took. As a sweep plays, the loop is solved for its steps one after another; until a step's answer comes the last figures stay, marked as a moment old. **Loop in time** draws the error and the output through the run; **Loop gain** draws $$|L|$$ and its phase against frequency. Both save as PNG or CSV.
+The readout says when the loop has been **solved in time**: the run is done, whether or not the loop took hold. Where it goes through a cavity, the **Lock** row says whether it did: **Locked** when the laser ends within a linewidth of the cavity's strongest resonance, otherwise how far off the cavity is.
+
+It gives the error and the output at the end (their means over the run's last tenth), where each drive stands from rest (a laser's frequency in Hz, a piezo's travel in nm), the margins, the noise left on the error and on each drive, and how long the solve took. As a sweep plays, the loop is solved for its steps one after another; until a step's answer comes the last figures stay, marked as a moment old. **Loop in time** draws the error and the output through the run; **Loop gain** draws $$|L|$$ and its phase against frequency. Both save as PNG or CSV.
 
 ## Loop closed, and the drives at rest
 

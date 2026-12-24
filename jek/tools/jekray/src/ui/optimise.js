@@ -196,6 +196,13 @@ export function metricWhy(el, m) {
 export const metricByKey = key => METRICS.find(m => m.key === key);
 /* a measure's name as this part gives it: a screen's width is one thing from rays and another from beams (widthName) */
 export const metricName = (key, el) => { const m = metricByKey(key); return !m ? '' : m.name && el ? m.name(el) : m.label; };
+/* whose light a screen's share is of (its powerPct): the sources that reach it, by name where there is one of several on
+   the bench and counted where there are more; "the light" where the bench has but one */
+function whoseLight(st) {
+  const ids = st.srcs || [], one = ids.length === 1 && getEl(ids[0]);
+  if (ids.length < 2 && project.elements.filter(e => e.type === 'source').length < 2) return 'the light';
+  return ids.length > 1 ? 'its ' + ids.length + ' sources\u2019 light' : one ? one.name + '\u2019s light' : 'its source\u2019s light';
+}
 /* the one line under a part's name in its panel: what it reads now, in a few words (ui/panel.js, through hooks:
    the same measures the optimiser takes, so the line and the readouts agree); '' for a part that reads nothing */
 export function partHeadline(el) {
@@ -216,7 +223,7 @@ export function partHeadline(el) {
   if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' mW on it' + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (loop ? ', the servo\u2019s drives at rest' : ''); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + ' \u00b7 ' + t('cmw', w) + ' mW on its pixels'; }
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
-    const says = t('rms', r) + ' RMS' + (p !== null ? ' \u00b7 ' + t('power', p) + ' of the light' : '');
+    const says = t('rms', r) + ' RMS' + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) : '');
     // (in the diffracted field these are the beams' figures, not the field's, which the Diffraction tab has: said first)
     if (lightMode() !== 'field') return 'Spot ' + says;
     const from = screenReadFrom(screenStats(el)).join(' and ');

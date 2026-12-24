@@ -389,3 +389,6 @@ Node 1678 passed; browser 1104 of 1106, no errors on the page. "A rendered sweep
 Fixed: SP-181 02f23976, SP-182 dedc1a4e, SP-183 0ff64291, SP-169 dca4d36c, SP-145 3181433b, SP-167 e4441974, SP-175 a5b73b9d (the row went missing as the test rays stopped on a detector's housing), SP-174's label 4e9a9cc8, SP-149 817dd82e, SP-164 ac517ecb (tops within 0.9%; a screen's step 243 → 267 ms).
 Seen, not touched: SP-189, the Profiles plot's legend says "Airy radius 0 mm" on a double-slit bench.
 "Custom accuracy opens at its top" failed now and then because its field was done before the bar's delay was up, so no bar was seen: it now asks for a field that takes seconds. What it holds the page to is the same.
+
+# fix3-3d merged, 24 Dec 2026
+Fixed: SP-160 c9814565, SP-156 3390f66b, SP-159 1cff684f, SP-151 8efdaa6d (six examples opened with parts out of sight, now none), SP-158 d5a6e178, SP-162 685e5e49, SP-185 8d839198; and 2279c18e, a field asked for as another example opens before its light is traced threw an error.

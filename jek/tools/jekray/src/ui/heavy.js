@@ -143,7 +143,8 @@ export function schedulePop() {
   if (fieldWorker()) {
     popState.timer = setTimeout(() => {
       popState.timer = null;
-      if (midDrag() && !playing.size) { requestRender(); return; }
+      // (a bench opened since this was asked for, its light not traced yet: asked again once it is)
+      if (midDrag() && !playing.size || !lastTrace.beams) { requestRender(); return; }
       // (let go where the field under way is being worked out: that one is waited for)
       if (popState.job && popState.job.proj && popState.job.proj === fwProject()) return;
       const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
@@ -171,6 +172,7 @@ export function schedulePop() {
     return;
   }
   popState.timer = setTimeout(function step() {
+    if (!lastTrace.beams) { popState.timer = null; popState.job = null; requestRender(); return; }
     const srcs = popSources();
     const key = popKeyOf(lastTrace.beams, srcs);
     // (a job the worker was asked for and gave up on has nothing to run here: started afresh on the page)

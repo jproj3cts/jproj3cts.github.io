@@ -17194,6 +17194,157 @@ const TESTS = [
       } finally { await J.view3d.set(false); J.experimental(false); }
     },
   },
+  {
+    name: 'In 3D a turn begun straight above or below follows the hand, never swinging half round',
+    why: 'the view looking straight down (the cube\u2019s TOP) or straight up, right-dragged up (or down) and a little across, a pixel at a time, from 60 places: the heading turns by 0.008 rad for each pixel across and by nothing else; the tilt was read without its sign, so one in some of the drags swung the view round by 180\u00b0 (SP-160) (the greatest error, radians)',
+    want: 0, tol: 1e-3, unit: ' rad',
+    run: async J => {
+      const V = J.view3d, P = V.pointer, o = { button: 2, buttons: 2 }; let seed = 9, worst = 0; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      // the way round the view looks from: the picture's up lies along it, towards the middle from above, away from it from below
+      const head = () => { const c = V.camera(), s = c.p[2] > c.t[2] ? -1 : 1; return Math.atan2(s * c.up[1], s * c.up[0]); };
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 633, rays: 1 }, { type: 'mirror', id: 'M', name: 'M', x: 40, y: 0, angle: 180 }] });
+      try {
+        await V.set(true);
+        for (let n = 0; n < 60; n++) for (const up of [1, -1]) {
+          const t = [rnd() * 60 - 30, rnd() * 60 - 30, 40 + rnd() * 30], r = 100 + rnd() * 300, x = 250 + 400 * rnd(), y = 300 + 200 * rnd();
+          V.look([t[0], t[1] - 1e-4 * r, t[2] + up * r], t);
+          const h0 = head();
+          P('pointerdown', x, y, o); for (let i = 1; i <= 14; i++) P('pointermove', x + i, y - up * i, o);
+          let d = head() - h0 + 14 * 0.008; d -= 2 * Math.PI * Math.round(d / 2 / Math.PI); worst = Math.max(worst, Math.abs(d));
+          P('pointerup', x + 14, y - up * 14, { button: 2, buttons: 0 });
+        }
+        return worst;
+      } finally { await V.set(false); }
+    },
+  },
+  {
+    name: 'In 3D the handle taken hold of is the one lit, and on letting go the one under the pointer',
+    why: 'the green arrow pointed at, then the orange one pressed before the page had seen the pointer over it, as a quick hand does: the orange is lit through the drag, and after it only the arrow under the pointer; the green one was lit again after the drag, till the mouse moved (SP-156) (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, P = V.pointer, W = rigWin(), frames = async (n = 4) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); }, off = { button: -1, buttons: 0 };
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 633, rays: 1 }, { type: 'mirror', id: 'M', name: 'M', x: 40, y: 0, angle: 180 }] });
+      try {
+        await V.set(true); V.view('iso'); J.select('M'); await frames();
+        const lit = () => ['x', 'y', 'lift'].map(k => V.handleLit(k)), g = V.handleScreen('y'), o = V.handleScreen('x'), out = [];
+        P('pointermove', g.x, g.y, off); await frames(); out.push(lit());
+        P('pointerdown', o.x, o.y); out.push(lit());
+        for (let i = 1; i <= 8; i++) P('pointermove', o.x + 5 * i, o.y + i); await frames(); out.push(lit());
+        P('pointerup', o.x + 40, o.y + 8, { buttons: 0 }); await frames(6); out.push(lit());
+        const under = V.handleAt(o.x + 40, o.y + 8), end = ['x', 'y', 'lift'].map(k => under === k ? 1 : ['x', 'y', 'lift'].includes(under) ? 0.2 : 0.6);
+        const ok = out[0].join() === '0.2,1,0.2' && out[1].join() === '1,0.2,0.2' && out[2][0] === 1 && out[3].join() === end.join();
+        if (!ok) console.log('handles lit', JSON.stringify({ out, under, end }));
+        return ok ? 1 : 0;
+      } finally { await V.set(false); }
+    },
+  },
+  {
+    name: 'In 3D a turning ring\u2019s dot stays with the hand while it is dragged',
+    why: 'the blue ring of one mirror, and of two grouped, taken by its dot in the isometric view and drawn 200\u00b0 round, past the ends of the arc that faces the eye, one part in Shift\u2019s 15\u00b0 steps too: at each move the dot lies on the line from the ring\u2019s middle through the pointer; the one part\u2019s dot stopped at the arc\u2019s end or waited for its step, and the group\u2019s stood still (SP-159). Let go, seen from above, the one part\u2019s dot is an eighth of a turn on from where the part now faces (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, P = V.pointer, W = rigWin(), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); }, bad = [], rad = Math.PI / 180;
+      const bench = g => J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 40, y: 0, angle: 180, ...g }, { type: 'mirror', id: 'N', name: 'N', x: -40, y: 0, angle: 0, ...g }] });
+      // how far the dot is from the line from the ring's middle through a place on the ring, px (it is on that side of it)
+      const turn = async (what, o, view) => {
+        await V.set(true); V.view(view); J.select('M'); await frames();
+        for (let i = 0; i < 2 && V.gizmo() !== 'rotate'; i++) { const s = V.screenOf('M'); P('pointerdown', s.x, s.y); P('pointerup', s.x, s.y, { buttons: 0 }); await frames(); }
+        const k = V.handleScreen('ring'), m = V.handleMid('ring'), c = V.pointOnScreen(m), at = t => V.pointOnScreen([m[0] + 25 * Math.cos(t), m[1] + 25 * Math.sin(t), m[2]]);
+        // where round the ring its dot is now
+        let t0 = 0, best = -2; for (let t = 0; t < 360; t += 0.5) { const q = at(t * rad), l = Math.hypot(q.x - c.x, q.y - c.y) * Math.hypot(k.x - c.x, k.y - c.y), d = ((q.x - c.x) * (k.x - c.x) + (q.y - c.y) * (k.y - c.y)) / l; if (d > best) { best = d; t0 = t; } }
+        P('pointerdown', k.x, k.y, o); let worst = 0, q;
+        for (let i = 1; i <= 50; i++) {
+          q = at((t0 + 4 * i) * rad); P('pointermove', q.x, q.y, o); if (i % 5) continue; await frames(2);
+          const h = V.handleScreen('ring'), l = Math.hypot(q.x - c.x, q.y - c.y); if (!h) { bad.push(what + ': no ring'); break; }
+          const along = ((h.x - c.x) * (q.x - c.x) + (h.y - c.y) * (q.y - c.y)) / l, off = Math.abs((h.x - c.x) * (q.y - c.y) - (h.y - c.y) * (q.x - c.x)) / l; worst = Math.max(worst, along > 0 ? off : 999);
+        }
+        P('pointerup', q.x, q.y, { buttons: 0, ...o }); await frames();
+        if (worst > 2) bad.push(what + ': the dot ' + worst.toFixed(1) + ' px off the hand\u2019s line');
+      };
+      try {
+        bench({}); await turn('one', {}, 'iso'); bench({}); await turn('one, Shift', { shiftKey: true }, 'iso');
+        bench({}); await turn('one from above', {}, 'top');
+        const a = (J.byName('M').angle + 45) * rad, m = V.handleMid('ring'), h = V.handleScreen('ring'), c = V.pointOnScreen(m), e = V.pointOnScreen([m[0] + 10 * Math.cos(a), m[1] + 10 * Math.sin(a), m[2]]);
+        const d = Math.abs(Math.atan2(h.y - c.y, h.x - c.x) - Math.atan2(e.y - c.y, e.x - c.x)); if (Math.min(d, 2 * Math.PI - d) > 0.03) bad.push('at rest ' + d.toFixed(2) + ' rad off');
+        bench({ group: 'g' }); await turn('two', {}, 'iso');
+        if (bad.length) console.log('ring dot', bad.join('; '));
+        return bad.length ? 0 : 1;
+      } finally { await V.set(false); }
+    },
+  },
+  {
+    name: 'In 3D a drag by an arrow says the step it moves by, from the first pixels',
+    why: 'a mirror seen from 280 mm off, its orange arrow pulled 2 px, less than a step, so it does not move: the bench says \u201cMoves in 1 mm steps\u201d and what Shift does, as in 2D, where the line was hidden in 3D (SP-158); by the blue arrow it gives Shift\u2019s 0.1 mm; let go, the line is gone (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, P = V.pointer, W = rigWin(), n = rigDoc().getElementById('drawHint'), out = [], frames = async (k = 3) => { for (let i = 0; i < k; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      let still = false; const says = () => W.getComputedStyle(n).display !== 'none' && n.offsetWidth > 0 ? n.textContent : '';
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }] });
+      try {
+        await V.set(true); V.look([110, -220, 210], [0, 0, 75]); J.select('M'); await frames(); out.push(says());
+        for (const k of ['x', 'lift']) {
+          const h = V.handleScreen(k); P('pointerdown', h.x, h.y); P('pointermove', h.x + (k === 'x' ? 2 : 0), h.y + (k === 'x' ? 0 : 2)); await frames(); out.push(says()); if (k === 'x') still = J.byName('M').x === 0;
+          P('pointermove', h.x + 1, h.y, { shiftKey: true }); out.push(says());
+          P('pointerup', h.x + 1, h.y, { buttons: 0 }); await frames(); out.push(says());
+        }
+        const ok = JSON.stringify(out) === JSON.stringify(['', 'Moves in 1 mm steps, finer as you zoom in \u00b7 hold Shift to move freely', 'Moving freely', '', 'Moves in 1 mm steps, finer as you zoom in \u00b7 hold Shift for 0.1 mm', out[5], '']) && still;
+        if (!ok) console.log('3D step', JSON.stringify([out, still]));
+        return ok ? 1 : 0;
+      } finally { await V.set(false); }
+    },
+  },
+  {
+    name: 'In 3D the Fit button stays in the bar at laptop widths, and the help until the view is turned',
+    why: 'pages 1100 to 1360 px wide, where the bar gives up icons for the bench\u2019s name: in 3D Fit went with them (SP-162); it is there, and Measure goes. The help stays through a click on a part and goes once the view is turned; it went at the first press (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, P = V.pointer, D = rigDoc(), W = rigWin(), rig = document.getElementById('rig'), was = rig.style.width, wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      J.load({ format: 'jekray', version: 1, name: 'Michelson interferometer', light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }] });
+      try {
+        await V.set(true); const fit = D.querySelector('.rt-quick [data-click="btnFit"]'), ruler = D.querySelector('.rt-quick [data-click="btnMeasure"]'), bar = fit.closest('.rt-bar'); let short = 0;
+        for (const w of [1100, 1200, 1280, 1360]) { rig.style.width = w + 'px'; await wait(250); if (bar.classList.contains('rt-shorter')) { short++; out.push(ruler.offsetWidth === 0); } out.push(fit.offsetWidth > 0 && fit.getBoundingClientRect().right <= bar.querySelector('.rt-right').getBoundingClientRect().left); }
+        out.push(short > 0);
+        const hint = D.querySelector('.rt-v3dhint'), up = () => !hint.classList.contains('faded'), s = V.screenOf('M');
+        P('pointerdown', s.x, s.y); P('pointerup', s.x, s.y, { buttons: 0 }); await wait(60); out.push(up());
+        const o = { button: 2, buttons: 2 }; P('pointerdown', s.x, s.y, o); for (let i = 1; i <= 10; i++) P('pointermove', s.x + 4 * i, s.y, o); P('pointerup', s.x + 40, s.y, { button: 2, buttons: 0 }); await wait(60); out.push(!up());
+        if (!out.every(Boolean)) console.log('3D bar and help', JSON.stringify(out));
+        return out.every(Boolean) ? 1 : 0;
+      } finally { rig.style.width = was; await V.set(false); await wait(100); }
+    },
+  },
+  {
+    name: 'In 3D the table\u2019s edge shows from below',
+    why: 'the bench looked at from under the table: along the middle of the table\u2019s near edge the picture has a line that stands out from the background; the table there was faded to 18%, all but gone, and the parts hung in the dark (SP-162) (the greatest step in brightness across it, of 255)',
+    want: 255, tol: 215, unit: ' of 255',
+    run: async J => {
+      const V = J.view3d, D = rigDoc();
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }] });
+      try {
+        await V.set(true); V.look([0, -300, -250], [0, 0, 0]); const B = V.stats().board, q = V.pointOnScreen([20, B.min[1], B.min[2]]), src = D.querySelector('.rt-v3d'), k = src.width / src.clientWidth;
+        V.drawMs(1); const c = document.createElement('canvas'); c.width = 1; c.height = 30; const x = c.getContext('2d'); x.drawImage(src, Math.round(q.x * k), Math.round(q.y * k) - 15, 1, 30, 0, 0, 1, 30);
+        const d = x.getImageData(0, 0, 1, 30).data, L = []; for (let i = 0; i < 30; i++) L.push((d[4 * i] + d[4 * i + 1] + d[4 * i + 2]) / 3);
+        return Math.max(...L) - Math.min(...L);
+      } finally { await V.set(false); }
+    },
+  },
+  {
+    name: 'Fly through the bench is in View \u203a In 3D, and Ctrl+K finds it, from 2D as well',
+    why: 'flying was only a small icon in the bar while in 3D (SP-185): \u201cfly\u201d typed in the command search in 2D finds it, under View \u203a In 3D, and the item opens the 3D view and flies (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }] });
+      try {
+        D.getElementById('btnCmd').click(); const box = D.querySelector('#cmdDialog input'); box.value = 'fly'; box.dispatchEvent(new W.Event('input'));
+        const top = D.querySelector('#cmdList li').textContent; D.getElementById('cmdDialog').close();
+        const it = D.getElementById('btnFly3d'); if (!it || !it.closest('#view3dSub') || V.on()) return 0;
+        it.click(); for (let i = 0; i < 200 && !V.flying(); i++) await wait(50);
+        const ok = /Fly through the bench/.test(top) && /In 3D/.test(top) && V.on() && V.flying();
+        if (!ok) console.log('fly', JSON.stringify([top, V.on(), V.flying()]));
+        return ok ? 1 : 0;
+      } finally { V.fly(false); await V.set(false); }
+    },
+  },
   { group: 'Physical optics propagation', light: 'field' },
   {
     name: 'A narrow slit\u2019s first minimum lands where \u03bbL/a says, at the default sampling',
@@ -19383,7 +19534,7 @@ const TESTS = [
       $('btnScan').click(); await wait(100);
       $('scanMetric').value = 'power'; $('scanRun').click();
       for (let i = 0; i < 400 && !/steps of/.test(said()); i++) await wait(20);
-      const fresh = /^\d+ steps/.test(said()) && !old(), csv = $('scanPlot')._csv.cols[0] === 'P3_Transmission_axis_from_p_deg' && $('scanPlot')._pick($('scanPlot')._area.l + 5).startsWith('P3: Transmission axis from p 0\u00b0 ');
+      const fresh = /^\d+ steps/.test(said()) && !old(), csv = $('scanPlot')._csv.cols[0] === 'P3_Transmission_axis_from_p_deg' && $('scanPlot')._pick($('scanPlot')._area.l + 5).startsWith('Transmission axis from p 0\u00b0 ');
       J.setParam('P3', 'axis', 30); await wait(200); const moved = !old();
       J.select('P2'); await wait(60); [...d.querySelectorAll('#panel button')].find(b => b.textContent === 'Delete').click(); await wait(250); const gone = old();
       $('btnUndo').click(); await wait(300); const undone = !old();
@@ -20134,6 +20285,28 @@ const TESTS = [
         return ok ? 1 : 0;
       } finally { J.closeLensDesign(); }
     },
+  },
+  {
+    name: 'Every example opens with all its parts in sight, its side panel open or not',
+    why: 'each example opened from its link on a page as a reader has it, 1357 px wide, with no part selected before: every part on its tab is within the bench once it is drawn. Those that open on a part have its panel beside the bench, and were fitted to the bench as wide as it had been, with parts behind the panel (SP-151); the one kept on a detail is left out (how many open with a part out of sight)',
+    want: 0, tol: 0, unit: ' examples',
+    run: () => asReader(async ({ J, W, D, wait, raf }) => {
+      const bad = [];
+      for (const k of J.examples()) {
+        D.querySelectorAll('dialog[open]').forEach(d => d.close());
+        J.select(null); await raf(); await raf();
+        const was = J.project(); W.location.hash = '#demo=' + k;
+        for (let i = 0; i < 500 && J.project() === was; i++) await wait(20);
+        for (let i = 0; i < 3; i++) await raf();
+        const P = J.project(), b = D.getElementById('bench').getBoundingClientRect();
+        if (P === was) { bad.push(k + ': not opened'); continue; }
+        if (k === 'levitated-trap') continue;
+        const out = P.elements.filter(e => e.bench === P.tab).filter(e => { const [x, y] = J.elScreen(e.name); return !(x >= 0 && x <= b.width && y >= 0 && y <= b.height); }).map(e => e.name);
+        if (out.length) bad.push(k + ' (the bench ' + Math.round(b.width) + ' px wide): ' + out.join(', '));
+      }
+      if (bad.length) console.log('examples out of sight\n' + bad.join('\n'));
+      return bad.length;
+    }, { width: 1357, height: 676 }),
   },
   {
     name: 'A sweep that cannot be played at its Hz says the rate it manages in its row, and nothing when it keeps up',

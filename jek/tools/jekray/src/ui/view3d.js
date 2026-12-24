@@ -48,7 +48,7 @@ import {
 } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
-import { snapMove, snapStep, snapVal } from './pointer.js';
+import { dragHint, snapMove, snapStep, snapVal } from './pointer.js';
 import {
   MOVES, SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepsGiveWay,
   sweepJob, sweepVol
@@ -155,6 +155,8 @@ export const V3D = (() => {
     const tc = byId('btnTrue3d');
     tc.addEventListener('click', () => { checkpoint(); const L = lightOf(); if (L.field3d === 'colour') delete L.field3d; else L.field3d = 'colour'; if (R) R.key = null; changed(false); });
     flyBtn.addEventListener('click', () => flyStart());
+    // (its item in View › In 3D, there in 2D too)
+    byId('btnFly3d').addEventListener('click', async () => { if (!active()) await setOn(true); flyStart(); });
     pngBtn.addEventListener('click', png);
     const bar = [byId('v3dSep'), flyBtn, mouse, byId('btn3dMate'), pngBtn];
     const hint = h('div', { class: 'rt-v3dhint', hidden: true, role: 'status' });
@@ -185,12 +187,16 @@ export const V3D = (() => {
     const draw = project.elements.some(e => e.bench === project.tab && e.type === 'draw') ? ' · Drawings show in 2D only' : '';
     const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     D.touch = touch;
-    const parts = 'Click a part: arrows to move it (orange x, green y, blue up) · Click it again: rings to turn it (blue: facing, green: tip, orange: roll; Alt: fine, Shift: 15°) · Again: neither · Drag a part: move it on the table · Shift-click: add a part · ';
-    if (touch) { D.hint.textContent = 'Tap a part: arrows to move it · Tap again: rings to turn it · Again: neither · One finger: turn the view · Two: pan and zoom' + draw; return; }
-    D.hint.textContent = parts + (ctrl === 'default'
-      ? 'Drag across empty space: select a boxful · Right-drag: turn the view · Middle-drag: pan · Scroll: zoom · Right-click: menu · F: fit'
-      : 'Alt-drag: select a boxful · Drag elsewhere: turn the view · Shift-drag: pan · Pinch: zoom · Right-click: menu · F: fit') + draw;
+    // (two short lines: the rest of the mouse is on the page of the docs the 3D view has)
+    const lines = touch ? ['One finger turns the view, two pan and zoom', 'Tap a part to move it, again to turn it']
+      : [(ctrl === 'default' ? 'Right-drag to turn the view, or click a face of the cube' : 'Drag to turn the view, or click a face of the cube') + ' \u00b7 ' + (ctrl === 'default' ? 'Scroll' : 'Pinch') + ' to zoom \u00b7 F to fit', 'Click a part to move it, again to turn it'];
+    D.hint.replaceChildren(h('div', null, lines[0]), h('div', null, lines[1] + draw));
   }
+  /* the help shown, and gone again once the view has been turned (hintGo), or 10 s after the first press if it is not (hintSoon);
+     a tool's own line stays till the view is turned */
+  function hintShow() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.remove('faded'); }
+  function hintGo() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.add('faded'); }
+  function hintSoon() { if (!D.hintT) D.hintT = setTimeout(() => { D.hintT = 0; if (!tool) hintGo(); }, 10000); }
   /* the switch's state, and the 3D view shown or hidden, for the tab now showing */
   function show() {
     if (!D) return;
@@ -232,7 +238,7 @@ export const V3D = (() => {
       const f = s.flat, v = curBench().view;
       if (!on) s.flat = null;
       if (!on && f && v && v.cx === f.put[0] && v.cy === f.put[1]) { v.cx = f.cx; v.cy = f.cy; }
-      if (on) { D.hint.classList.remove('faded'); R.key = null; show(); sync(); D.cv.focus({ preventScroll: true }); }
+      if (on) { hintShow(); R.key = null; show(); sync(); D.cv.focus({ preventScroll: true }); }
     } else {
       st.set(id, Object.assign(s, { want: true }));
       const O = opening = { tab: id };
@@ -249,7 +255,7 @@ export const V3D = (() => {
     catch (e) { if (going()) { opening = null; s.want = false; show(); toast('The 3D view could not start in this browser (it needs WebGL)', true); } return; }
     if (!going()) return;
     opening = null; s.on = true; s.want = false;
-    D.hint.classList.remove('faded');
+    hintShow();
     show(); sync(); keyShow(); draw();
     D.cv.focus({ preventScroll: true });
     requestRender(); sweepBenchEdited();
@@ -450,11 +456,12 @@ export const V3D = (() => {
     const { gl, scene, camera } = R;
     gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false);
     gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear();
-    // seen from under the table, the breadboard fades so what is on it still shows
+    // seen from under the table, the breadboard fades so what is on it still shows, its edge drawn so it is still seen to be there
     const below = camera.position.z < -0.5;
     if (below !== !!R.boardBelow) {
       R.boardBelow = below;
-      R.groups.board.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) { m.transparent = below; m.opacity = below ? 0.18 : 1; m.depthWrite = !below; m.needsUpdate = true; } });
+      R.boardEdge.visible = below;
+      R.groups.board.traverse(o => { if (!o.material || o === R.boardEdge) return; for (const m of [].concat(o.material)) { m.transparent = below; m.opacity = below ? 0.18 : 1; m.depthWrite = !below; m.needsUpdate = true; } });
     }
     particleSizes(camera);
     spreadNames(camera);
@@ -3656,7 +3663,9 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     }
     const m = new T.Mesh(boxG(x0, x1, y0, y1, -BOARD_T, 0), [side, side, side, side, top, side]);
     m.receiveShadow = true;
-    R.groups.board.add(m);
+    const edge = R.boardEdge = new T.LineSegments(new T.EdgesGeometry(m.geometry), new T.LineBasicMaterial({ color: paper ? 0x7a6a50 : 0x8fa3ad }));
+    edge.visible = false; edge.raycast = () => {};       // (shown from below only: draw)
+    R.groups.board.add(m, edge);
     R.boardBox = new T.Box3(new T.Vector3(x0, y0, -BOARD_T), new T.Vector3(x1, y1, 0));
   }
   /* the selected parts outlined, as a CAD program does */
@@ -3667,7 +3676,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     const S = selection();
     if (!S.length || gz.mode === 'none' || !R) return '';
     const e = S[0], cam = R.camera, w = cam.getWorldDirection(new T.Vector3()), d = new T.Vector3(e.x, e.y, zOf(e)).sub(cam.position), l = d.length() || 1;
-    const dg = dragNow(), act = dg && dg.started && /^(axis|lift|rot)$/.test(dg.mode) ? dg.key : '';
+    const dg = dragNow(), act = dg && dg.started && /^(axis|lift|rot)$/.test(dg.mode) ? dg.key + (dg.mode === 'rot' ? dg.hand.toFixed(3) : '') : '';
     return Math.round(Math.log(Math.max(1e-6, d.dot(w))) * 12) + ':' + act + (gz.mode === 'rotate' ? ':' + Math.round(Math.atan2(d.y, d.x) * 18 / Math.PI) + ':' + Math.round(Math.asin(Math.max(-1, Math.min(1, d.z / l))) * 18 / Math.PI) : '');
   }
   /* how strongly each handle is drawn: all of them faint until the pointer is near one, then that one full and the rest
@@ -3740,16 +3749,20 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         const rad0 = 64 * px, mid = c, eye = cam.position.clone().sub(c).normalize();
         const ring = (n, u, v, color, ang, off, key, c = mid, rad = rad0) => {
           if (act && act !== key) return null;
-          const face = Math.abs(eye.dot(n)) > 0.9, t0 = Math.atan2(eye.dot(v), eye.dot(u)), half = face ? Math.PI : 75 * deg, N = face ? 96 : 40;
+          const face = Math.abs(eye.dot(n)) > 0.9, half = face ? Math.PI : 75 * deg, N = face ? 96 : 40, held = act && dg.mode === 'rot' ? dg.hand : null;
+          let t0 = Math.atan2(eye.dot(v), eye.dot(u));
+          // (several turn about the middle they were taken hold of by: their box, and its middle, change as they turn)
+          if (held !== null && !P) c = dg.G.c;
           const at = t => c.clone().addScaledVector(u, rad * Math.cos(t)).addScaledVector(v, rad * Math.sin(t));
+          // the dot: an eighth of a turn from where the part is turned to (on for two rings, back for the third, so no
+          // two dots meet), kept on the arc that is drawn; it moves round as the part turns. While it is dragged it is
+          // where the hand is, and the arc goes round with it
+          let tk = held !== null ? held : ang + off;
+          if (!face) { let dl = tk - t0; dl -= 2 * Math.PI * Math.round(dl / (2 * Math.PI)); const on = Math.max(-half + 0.2, Math.min(half - 0.2, dl)); if (held !== null) t0 += dl - on; tk = t0 + on; }
           const pts = []; for (let i = 0; i < (face ? N : N + 1); i++) pts.push(at(t0 - half + 2 * half * i / N));
           const curve = new T.CatmullRomCurve3(pts, face), m = mat(color);
           put(new T.Mesh(new T.TubeGeometry(curve, 2 * N, 1.1 * px, 6, face), m));
           const grip = new T.Mesh(new T.TubeGeometry(curve, N, 8 * px, 6, face), unseen()); R.groups.sel.add(grip);
-          // the dot: an eighth of a turn from where the part is turned to (on for two rings, back for the third, so no
-          // two dots meet), kept on the arc that is drawn; it moves round as the part turns
-          let tk = ang + off;
-          if (!face) { let dl = tk - t0; dl -= 2 * Math.PI * Math.round(dl / (2 * Math.PI)); tk = t0 + Math.max(-half + 0.2, Math.min(half - 0.2, dl)); }
           const grab = at(tk);
           const knob = put(new T.Mesh(new T.SphereGeometry(4.5 * px, 16, 12), m)); knob.position.copy(grab);
           const kh = new T.Mesh(new T.SphereGeometry(9 * px, 10, 8), unseen()); kh.position.copy(grab); R.groups.sel.add(kh);
@@ -3976,7 +3989,10 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     // up and down: about the picture's own across, as far as straight above or below and no further
     const dir = cam.position.clone().sub(R.target).normalize(), h = R.heading === undefined ? Math.atan2(dir.y, dir.x) : R.heading;
     const right = new T.Vector3(-Math.sin(h), Math.cos(h), 0);
-    const pol = Math.acos(clamp(dir.z, -1, 1)), want = clamp(pol + dy * k, 0, Math.PI);
+    // (its tilt with its sign along the heading: a hair past straight above it is a little below nought. Without the sign
+    // it was taken for a tilt the other way, and the view swung half round)
+    let pol = Math.atan2(dir.x * Math.cos(h) + dir.y * Math.sin(h), dir.z); if (pol < -1) pol += 2 * Math.PI;
+    const want = clamp(pol + dy * k, 0, Math.PI);
     if (Math.abs(want - pol) > 0) rot(right, want - pol);
     aim();
   }
@@ -4046,7 +4062,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       if (!R) return;
       cv.focus({ preventScroll: true });
       R.anim = null;
-      D.hint.classList.add('faded');
+      hintSoon();
       hideCtxMenu();
       try { cv.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic pointer */ }
       P.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -4064,6 +4080,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // the left button (or one finger) on the ring turns the part; on a part, moves it
       if (e.button === 0 && !noParts()) {
         const hk = handleAt(e);
+        if (hk) { gzHot = hk; gzPaint(); need(); }                       // (lit now: the pointer may have come to it since the last hover)
         if (hk === 'lift' || hk === 'x' || hk === 'y') {
           // an arrow: along its picture on the screen, 10 mm of it
           const G = hk === 'lift' ? R.lift : hk === 'x' ? R.moveX : R.moveY, el = G.el && (getEl(G.el.id) || G.el), o = G.o;
@@ -4075,6 +4092,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         if (hk === 'ring' || hk === 'tip' || hk === 'roll' || hk === 'base') {
           const G = R[hk], el = G.el && (getEl(G.el.id) || G.el);
           drag = { mode: 'rot', key: hk, G, el, els: G.els, multi: G.multi, v0: !el ? 0 : hk === 'base' ? el.held.base : hk === 'ring' ? el.angle : hk === 'tip' ? el.tip || 0 : el.roll || 0, post0: el && hk === 'ring' && el.held && holderPost(el) ? el.held.post : null, last: ringAngle(G, e), acc: 0, x: e.clientX, y: e.clientY, moved: 0, started: false };
+          // (hand: where round the ring the hand is, its dot drawn there: from where it was taken hold of, or from the dot, the ring seen edge on)
+          const q = G.grab.clone().sub(G.c); drag.hand = drag.last === null ? Math.atan2(q.dot(G.v), q.dot(G.u)) : drag.last;
           return;
         }
         // an instrument's key, knob or switch: pressed in (a knob turned the way of the side clicked), with a click
@@ -4099,6 +4118,22 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       if (e.button === 1) e.preventDefault();
       drag = { mode, moved: 0, pivot, button: e.button, x0: e.clientX, y0: e.clientY };
     });
+    // what the pointer is over, with no button down: the cube's face shaded, the handle under it lit, the cursor to match
+    const hover = e => {
+      readVol(e);
+      const cr = cubeRegion(e); cubeHover(cr);
+      if (cr) { cv.style.cursor = 'pointer'; return; }
+      if (noParts()) { cv.style.cursor = ''; return; }
+      const k = handleAt(e);
+      if (k !== gzHot) { gzHot = k; gzPaint(); requestRender(); }
+      cv.style.cursor = k === 'lift' ? 'ns-resize' : k === 'x' || k === 'y' ? 'move' : k ? 'grab' : partAt(e) || fibreAt(e) ? 'pointer' : '';
+    };
+    // a handle let go: which is lit worked out again once they are drawn where they now are (a finger lights none)
+    const letGo = e => {
+      if (drag || !gzHot || !R) return;
+      if (e.type === 'pointercancel' || e.pointerType === 'touch') { gzHot = null; gzPaint(); need(); return; }
+      requestAnimationFrame(() => { if (!drag && R && active()) { sync(); hover(e); } });
+    };
     cv.addEventListener('pointerleave', () => { if (R) cubeHover(null); if (gzHot) { gzHot = null; gzPaint(); requestRender(); } });
     cv.addEventListener('pointermove', e => {
       if (!R) return;
@@ -4106,13 +4141,16 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         // over a part, or the ring: say what a drag would do
         if (hoverQ || e.pointerType === 'touch') return;
         hoverQ = true;
-        requestAnimationFrame(() => { hoverQ = false; if (drag || !R) return; readVol(e); const cr = cubeRegion(e); cubeHover(cr); if (cr) { cv.style.cursor = 'pointer'; return; } { if (noParts()) { cv.style.cursor = ''; return; } const k = handleAt(e); if (k !== gzHot) { gzHot = k; gzPaint(); requestRender(); } cv.style.cursor = k === 'lift' ? 'ns-resize' : k === 'x' || k === 'y' ? 'move' : k ? 'grab' : partAt(e) || fibreAt(e) ? 'pointer' : ''; } });
+        requestAnimationFrame(() => { hoverQ = false; if (!drag && R) hover(e); });
         return;
       }
       const last = P.get(e.pointerId), dx = e.clientX - last.x, dy = e.clientY - last.y;
       P.set(e.pointerId, { x: e.clientX, y: e.clientY });
       drag.moved += Math.abs(dx) + Math.abs(dy);
       if (drag.cube) return;
+      // the step it moves by and what frees it, said from the first pixel (a pull of less than a step moves nothing)
+      if (drag.mode === 'axis' || drag.mode === 'lift') dragHint(e, drag.mode === 'lift');
+      else if (drag.mode === 'grab' && drag.started) dragHint(e);
       if (drag.mode === 'grab') {
         if (!drag.started) {
           if (drag.moved < 4 || !drag.p0) return;
@@ -4172,7 +4210,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       if (drag.mode === 'rot') {
         if (!drag.started) { if (drag.moved < 3) return; if (!dragBody(drag)) { drag = null; return; } checkpoint(); drag.started = true; cv.style.cursor = 'grabbing'; sweepsGiveWay(drag.body, drag.el && drag.body.length === 1 ? (drag.key === 'tip' || drag.key === 'roll' ? [drag.key] : MOVES.turn) : MOVES.any); }
         // round the ring from where it was taken hold of; Alt for a tenth as fast, Shift in 15° steps
-        const G = drag.G, a = ringAngle(G, e);
+        const G = drag.G, a = ringAngle(G, e), acc0 = drag.acc;
         if (a !== null && drag.last !== null) { let d = a - drag.last; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); drag.acc += d; }
         else if (a === null) {
           // seen edge on: along the knob's picture on the screen, 0.2° a pixel
@@ -4180,7 +4218,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           const vx = (p1.x - p0.x) * R.w, vy = -(p1.y - p0.y) * R.h, l = Math.hypot(vx, vy) || 1;
           drag.acc += (dx * vx + dy * vy) / l * 0.2 * deg;
         }
-        drag.last = a;
+        drag.last = a; drag.hand += drag.acc - acc0;
         let v = drag.v0 + drag.acc / deg * (e.altKey ? 0.1 : 1);
         v = e.shiftKey ? Math.round(v / 15) * 15 : e.altKey ? Math.round(v * 1000) / 1000 : Math.round(v * 10) / 10;
         const el = drag.el;
@@ -4229,7 +4267,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // let go of a control: it comes back up, and does what it does (unless the pointer slid off it)
       if (d.mode === 'ctl') { const el = getEl(d.C.id), act = el && d.moved < 8; if (!(act && d.C.kind === 'slide')) pressCtl(d.C, false); clickSound(true); if (act) instrAct(el, d.C, d.dir); return; }
       if (d.mode === 'orbit' && d.pivot) orbited = { pivot: d.pivot.clone(), t: performance.now() };
-      if (d.cube) { if (d.moved < 5) cubeClick(e); return; }
+      if (d.moved >= 5 && (d.mode === 'orbit' || d.mode === 'touch2')) hintGo();
+      if (d.cube) { if (d.moved < 5) { cubeClick(e); hintGo(); } return; }
       if (d.mode === 'box') { D.box.hidden = true; boxSelect(d.x0, d.y0, e.clientX, e.clientY, e.shiftKey || e.ctrlKey || e.metaKey); return; }
       if ((d.mode === 'grab' || d.mode === 'rot' || d.mode === 'lift' || d.mode === 'axis' || d.mode === 'fibre') && d.started) { changed(); return; }
       if (d.mode === 'fibre') { setSelFibreId(d.F.id); selectOne(null); renderPanel(); requestRender(); return; }
@@ -4262,7 +4301,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       else { extraSel.clear(); selectOne(null); setSelFibreId(null); }   // (a fibre selected too: clicking off it lets it go)
       renderPanel(); requestRender();
     };
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    for (const type of ['pointerup', 'pointercancel']) cv.addEventListener(type, e => { up(e); letGo(e); dragHint(null); });
     cv.addEventListener('wheel', e => {
       if (!R) return;
       e.preventDefault(); R.anim = null;
@@ -4460,7 +4499,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   }
 
   // (the last bench's field too: it is filed by its tab, whose id the next bench's may share)
-  function reset() { if (fly) flyStop(); st.clear(); opening = null; gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; R.vol = R.volLast = null; R.volBusy = false; } if (D) { D.hint.classList.remove('faded'); show(); } }
+  function reset() { if (fly) flyStop(); st.clear(); opening = null; gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; R.vol = R.volLast = null; R.volBusy = false; } if (D) { hintShow(); show(); } }
   return {
     init, sync, active, eligible, setOn, view, fit, carry3, reset, zoomSel, png, tablePoint, boardBox, fieldReady,
     // a recording's frame (io/video.js): the view's size on the page, and the view drawn now at k pixels to the page's
@@ -4492,7 +4531,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     tool: () => tool,
     // what a tool of the view's own works with: three.js, the renderer's scene and camera, the page's canvas and hint, picking,
     // and the camera moved (null until the view has opened)
-    kit: () => (T && R && D ? { T, R, D, pick, ndc, need, go, sync, BEAM_H, PITCH, keepCam, partObj: id => (R ? R.groups.parts.children.find(q => q.userData.id === id) || null : null), inCube: e => inCube(ndc(e)), hint: () => { hintText(); D.hint.classList.remove('faded'); } } : null),
+    kit: () => (T && R && D ? { T, R, D, pick, ndc, need, go, sync, BEAM_H, PITCH, keepCam, partObj: id => (R ? R.groups.parts.children.find(q => q.userData.id === id) || null : null), inCube: e => inCube(ndc(e)), hint: () => { hintText(); hintShow(); } } : null),
     // a bench opened in 3D (a link made there), from a camera if given
     open(cam) { st.set(project.tab, Object.assign(st.get(project.tab) || {}, cam ? { cam } : {})); if (R) R.camTab = null; return setOn(true); },
     free: el => shown3(el),
@@ -4574,6 +4613,10 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         const G = { x: R.moveX, y: R.moveY, lift: R.lift, ring: R.ring, tip: R.tip, roll: R.roll, base: R.base }[k]; if (!G) return null;
         const v = (G.grab || G.end).clone().project(R.camera); return { x: (v.x + 1) / 2 * R.w, y: (1 - v.y) / 2 * R.h };
       },
+      // the middle an arrow or a ring is drawn about, mm
+      handleMid(k) { if (!R) return null; sync(); const G = { x: R.moveX, y: R.moveY, lift: R.lift, ring: R.ring, tip: R.tip, roll: R.roll, base: R.base }[k]; return G ? (G.c || G.o).toArray() : null; },
+      // how strongly a handle is drawn now (1 lit, 0.2 another being lit, 0.6 none)
+      handleLit(k) { const G = R && { x: R.moveX, y: R.moveY, lift: R.lift, ring: R.ring, tip: R.tip, roll: R.roll, base: R.base }[k]; return G && G.mat ? G.mat.opacity : null; },
       // how wide an arrow's head is on the canvas as it was last made, css px (9 by design), nothing brought up to date first
       headWide(k) { const G = R && { x: R.moveX, y: R.moveY, lift: R.lift }[k]; if (!G) return null; const cam = R.camera, d = G.o.clone().sub(cam.position).dot(cam.getWorldDirection(new T.Vector3())); return 2 * G.hit[0].geometry.parameters.radius * R.h / (2 * Math.tan(cam.fov * deg / 2) * d); },
       // the middle of the arrow over the selected part, css px

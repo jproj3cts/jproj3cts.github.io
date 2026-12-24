@@ -263,3 +263,100 @@ people), CB-38, CB-43, CB-47, CB-52.
 | CB-107 | New asks by the browser's own box, with no Save in it | F1E |
 | CB-108 | While a pattern is edited, the volume is of the part before it, unsaid | C7S |
 | CB-109 | "Up to face": the way could be worked out from the face (new features only) | C8E |
+
+## Verdicts on CB-70 to CB-109 (24 Dec 2026, by an agent that did not find them, on 23b24b4)
+
+JEKcad QA, batch 2 (CB-70 to CB-109): what I saw myself. Playwright, 1366x768, real mouse and keys, frozen copy /tmp/site.
+All 40 were looked at. Nothing in the repo was changed. Paths are under jek/tools/jekcad/src.
+Demo = lens-mount-plate. [MARK: ...] = the fix changes something the owner must agree to. Fixes are suggestions, none was tried.
+
+COUNT: 37 reproduced; 3 partly (CB-86, 96, 104: true, but not quite as claimed); 0 dismissed.
+Weaker basis: CB-101 (name field) and the "from where" of CB-89 (Slider) rest on reading the code; CB-90 is from contextmenu events, since the browser's own menu cannot be seen in Playwright.
+
+== BOLD ONES ==
+CB-70 REPRODUCED. Demo drawing, Dimension, click a hole's centre mark: R6 of the corner fillet is added; zoomed in: nothing. With a first corner picked, a click on the centre does nothing, unsaid. Plate 60x40, hole at 15,25: a click 2 px right of the centre takes the rim's seam point, 19 for 15.
+  Cause: ui/drawing.js drwSnap (~186-206) has no centre snap and takes seam vertices; drwUp returns silently if the snap is not a vertex.
+  Fix: a 'centre' snap usable as an end of a length; leave out seam vertices of full circles; say so when a click is refused. [MARK: file format, a length dimension whose end is a round edge's centre]
+CB-71 REPRODUCED. Click where the undrawn rest of an R6 fillet's circle would be: R6 added, winning over a hole centre 1.5 mm away.
+  Cause: drawing.js ~203 measures to the whole circle; mark() highlights the whole circle as well. Fix: measure to, and highlight, the drawn arc only.
+CB-72 REPRODUCED, worse than claimed. Type in Title, click Drawn by (or Tab): focus falls to the page and the typing is lost. The lost letters then act as shortcuts: "mild steel" switched on Dimension by its d. (By reading: Delete/Backspace would delete a chosen dimension.)
+  Cause: drawing.js renderDrw rebuilds the panel (replaceChildren) on every change. Fix: keep focus, caret and scroll across renderDrw, or do not rebuild for title-block changes.
+CB-86 PARTLY. A click truly on a face always took the face (shaded with edges, shaded, hidden, edges).
+  a) E5S replayed: the click was about 1.7 px OUTSIDE the disc's rim (64.3 px from its centre, rim at 62.6), and within 8 px of the hidden Top plane's border, so Top was taken. Rule: a plane is taken only when the pointer is off every face AND inside a plane's square or within 8 px of its border; borders hidden behind the solid count, and nothing says which was taken. Cause: ui/sketcher.js:1136-1147 via ui/pointer.js:28.
+     Fix: just off a face (6-8 px) take the face; ignore plane borders hidden by a solid; say which plane or face was taken.
+  b) D2N REPRODUCED: Sketch, click the word "Top": the sketch goes on Front (the label overlaps Front's sheet and nearest-the-eye wins, sketcher.js:1141-1146, label drawn at 1183). Fix: hit-test the labels first.
+
+== faceFrame (code claim): REPRODUCED, the most serious thing here ==
+40x20x10 block, chamfer each of the 12 edges in turn: 11 of 12 chamfer faces get a reversed normal. A mirrored extrude's end face is reversed too. Demo plate (no chamfers): 0 of 11.
+By hand: chamfer the edge at (40,y,10) by 6 mm, click the chamfer face, Sketch: the view looks at it from behind. Circle 4 mm, Extrude Add 3: volume stays 7640 (should be +37.7); Remove 3: stays 7640 (should be -37.7); status "Ready", no warning. The chamfer face itself, Extrude Add 3: 7640 (expected +509.1).
+  By reading, N (look straight at), the measured angle, holes and planes on such a face are affected too.
+  Cause: engines/kernel.js:226-233 takes Plane().Position().Direction() and ignores a left-handed placement; faceNormalMid (137) does it right.
+  Fix: take n from faceNormalMid. [MARK: saved parts' shape. Existing sketches, extrudes, holes and planes on such faces would flip, normal and x axis: use it for new references only, by a flag, or by the owner's decision]
+
+== DRAWINGS ==
+CB-73 REPRODUCED. Section through x=-30 of the demo: none of the cut's corners is taken; undrawn seam and fillet points are. Cause: drawing.js drwRegen ~80-98, snaps only from the uncut part's vertices. Fix: snap only to ends of drawn lines, and say a cut's corner cannot be held to; or give it a reference. [MARK: file format, if a reference]
+CB-74 REPRODUCED. Shift is said only in the tooltip and in the toast after a click that missed; one click cuts. Fix: say it on choosing the tool; an Across toggle. [MARK: layout, if a button]
+CB-75 REPRODUCED. Class 'on' is set but style.css:12-14 has no rule for .cad-fbtn.on; #hint is hidden in a drawing (style.css:36). Fix: that style, aria-pressed, a hint per tool.
+CB-76 REPRODUCED. Every curved edge is 32 segments, in the PDF and DXF too: 0.087 mm flat at R18, visible at 2:1. Cause: kernel.js:1512 (section rings 24, ~1487). Fix: number of segments by size (sagitta 0.01 mm or less). Saved drawings only get smoother.
+CB-77 REPRODUCED. drwSnap skips v.dir === 'iso'; the toast still says "in a view". Fix: take corners in the isometric for balloons and notes, or say it cannot.
+CB-78 REPRODUCED. THRU + Enter: nothing, and lost at the next change; 0.1 with Tolerance None + Apply: dropped, unsaid. Cause: drawing.js tolBox/setTol. Fix: Enter and leaving the box apply; a value typed under None makes it +/-.
+CB-79 REPRODUCED. "Ø25.4 THRU" placed left: the line runs through THRU. Cause: core/drawing.js dimGeom places by the bare number's width, drawSheet centres the longer text. Fix: shift by the extra width. [MARK: moves text in saved drawings]
+CB-80 REPRODUCED. Ctrl+Z or Redo puts the zoom back to fit, and drops the chosen tool. Cause: ui/app.js:79 emits 'tab', drawing.js:539 resets the camera. Fix: reset only if the active tab or sheet changed.
+CB-81 REPRODUCED. Titled "Lens mount plate", files are Drawing 1.pdf/.dxf; Material blank though the part is Aluminium 6061. Cause: io/files.js exportPdf/exportDxf; core/drawing.js drawSheet. Fix: name by title, else document + drawing; material from the one part. [MARK: material would change saved title blocks: new drawings only, or a placeholder]
+CB-82 REPRODUCED. Browser prompt() with "\n starts a new line" (drwUp note, editNote). Fix: our own small text area.
+CB-83 REPRODUCED. 40x20x10 block, A4, parts list on: it lies on the RIGHT view's label (the view itself just clears it). Cause: core/drawing.js layoutOf does not keep the list's height from the main views. [MARK: layout of saved drawings]
+CB-84 REPRODUCED. Section at sheet y 87, its Top view at 89. Cause: layoutOf's 3 mm grid with no lining-up. Fix: line it up with its parent when free. [MARK: layout of saved drawings]
+CB-85 REPRODUCED. After adding a sheet, Delete stands exactly where Rename was; Rename has Note's T. Fix: always show the bin (greyed with one sheet), a pencil for Rename. [MARK: app layout, small]
+CB-106 REPRODUCED. Overall sizes in a drawing, go to the Part Studio, Ctrl+Z: the drawing's 4 dimensions go, tab stays, no word. Cause: ui/app.js stepTo. Fix: say "Undid a step in Drawing 1", or go to that tab.
+
+== ASSEMBLIES (two studios, Block and Pin) ==
+CB-87 REPRODUCED. "Block (Part Studio 1)", "Pin (Part Studio 2)" in list, bill and mates. Cause: ui/assembly.js:77 'many' and studioOf (68) add it whenever there are 2 studios. Fix: only where two names are equal. [MARK: the same bomOf fills the bill on saved drawings and the CSV, so their wording changes]
+CB-88 REPRODUCED. Row needs 360 px, has 249, cut by an ellipsis before the volume, no title. Cause: style.css:66, assembly.js:514. Fix: let the row wrap (as mates do, style.css:43) or put the volume first; add a title.
+CB-89 REPRODUCED. Both faces chosen: the part does not move until Mate is pressed; Flip says only "the other way round". Slider's text is "Leaves the part sliding along the axis" (read in assembly.js:432, not tried). Fix: preview with both picks made; draw the axis with an arrow.
+CB-90 REPRODUCED. Right-click on a part's row or the bill: default not prevented, so the browser's menu; on a part in the view: prevented, nothing shown. Only mates have a menu. Fix: the row's menu (rename, fix, hide, delete) in both places.
+CB-91 REPRODUCED. Not flipped: orange, always shown; flipped: grey and invisible until hover. Cause: assembly.js:491 passes !m.flip as 'off', which style.css:81,85 draws orange. The pin (fix in place) is inverted the same way. Fix: pass m.flip, with an 'on' class for these.
+CB-92 REPRODUCED. 2 pins: 12.723 g under "Mass" (one is 6.362). Cause: assembly.js:525. Fix: head it "Total mass", or show each and total. [MARK: the CSV's heading, if changed too]
+CB-93 REPRODUCED. "Place of Pin" is the last section, under the bill and mates; it does not say the figures are of the part's own origin. Cause: assembly.js:506. Fix: say "of its studio's origin"; put it under the parts list. [MARK: app layout, if moved]
+
+== SKETCH ==
+CB-94 REPRODUCED. Fully defined rectangle, one step in Redo; drag its fixed corner: undo/redo 1/1 becomes 2/0, corner where it was; the next Ctrl+Z visibly does nothing. Cause: ui/sketcher.js:689 keep() at the first move, 831 never checks. Fix: on release, unkeep() if stateNow() is the same.
+CB-95 REPRODUCED. A second 40 on the opposite side, Ctrl+Z: dimension goes, the "adds nothing" toast stays. Cause: sketcher.js:1071 toast, sketchStep (144) does not clear it. Fix: hide the toast on undo.
+CB-96 PARTLY: it doubles back, but it is not from the curvature. Arc, then a spline from its end drawn up and away: K leaves the spline starting at (0.087, 0.996), the arc running out at (-0.088, -0.996), dot product -1: exactly reversed, a cusp. Tangent alone does the same. Spline first drawn the arc's way (dot +0.91): dot +1, smooth. So it takes whichever way is nearer as drawn; "now" (a regression) I did not check.
+  Cause: core/sketch.js, 'tangent' between a spline's end and an arc uses a dot product with the radius only, so both ways satisfy it. Curvature takes its sign from that way.
+  Fix: for a spline's end at an arc's own end, also ask that it leaves the way the arc runs out. [MARK: saved sketches' shape and file format: a flag on new constraints only. Not an automatic constraint]
+CB-97 REPRODUCED. A box round one end of each of two lines chooses nothing, dragged either way; round whole lines it takes both. Cause: sketcher.js:837 whole shapes only. Fix: take points inside the box whose shape is not wholly in it. [MARK: changes what a box selects; owner's call]
+CB-98 REPRODUCED. Hint with Dimension on: "Not fully defined: blue can still move · Right-click or Esc: back to Select · Double-click a dimension to change it". Cause: sketcher.js:137. Fix: "Click a line, a circle, or two things, then where the size goes".
+
+== 3D AND FILES ==
+CB-99 REPRODUCED. Click Part 1 in the list, then its top face: both chosen, "Minimum distance 0 mm" leads. Cause: ui/pointer.js:44-49 always adds; core/measure.js:72. Fix: a face, edge or corner picked on a part chosen whole replaces that part. [MARK: default mouse behaviour, narrowly]
+CB-100 REPRODUCED. broken.stl, open.stl, empty.step, notes.txt: each leaves a failed feature (4 in a row); open.stl's box is headed "STEP file"; notes.txt is told "not a STEP file". Cause: io/files.js importStep (from 100) puts the feature in before reading it; ui/dialog.js:59 label. Fix: on failure take the feature and its undo step back; label "File"; "JEKcad reads STEP and STL files".
+CB-101 REPRODUCED. cube.stl, block.step: features "Import cube", "Import block", parts "Part 1", "Part 2"; export is "Part 1.stl", no name asked. Fix: name a new import's one part by the file (renaming a part already names its export). [New imports only]
+CB-102 REPRODUCED (signed in, against a made-up local account). Opens "Import a STEP or STL file / My benches / Nothing of these kinds here..." with "From this computer..." at the foot. Signed out: the computer's own dialog at once. Cause: jek/tools/shared/io/my-files.js:143. [MARK: jek/tools/shared, all apps] Fix: make "From this computer" first and prominent.
+CB-103 REPRODUCED. Sketch on a block's top, Extrude, Remove, 4 mm, iso view: only the flat circle is tinted, nothing shows depth or way. Cause: ui/view3d.js previewShown (217-231): the red tool is drawn but depth-tested, so hidden inside the solid. Fix: draw a cut's edges with depthTest off, and an arrow.
+CB-104 PARTLY. New document: nearly all of the picture shows (23 px off the top, 6 px off the right). With a 10x10 block in the view first: it reaches x 5799, y -3063 in a 1094x691 view, so most is off. Cause: sketcher.js:1352, always 100 mm, no fit. Fix: fit the view to it once it is in.
+CB-105 REPRODUCED. File says "Import STEP or STL..."; its tooltip does not mention DXF; a DXF forced into it is told "not a STEP file". Fix: a tooltip line, and that message, "a DXF goes into a sketch: Sketch, Insert a DXF drawing".
+CB-107 REPRODUCED. Browser confirm(), OK/Cancel only (io/files.js:68). Also on deleting a sheet (drawing.js:530) and a tab (assembly.js:183). Fix: our own dialog with Save, Start new, Cancel.
+CB-108 REPRODUCED. 3 blocks of 500 patterned; edit the pattern: Parts (1), 500 mm³, no word. Cause: ui/app.js:94-99 regenOpts stops before the feature being edited. Fix: a line in the measure box, "Before Linear pattern 1".
+CB-109 REPRODUCED. Plane 25 mm above the base, circle on it, Extrude, Up to face, the block's top (z 10): "it makes nothing... or the opposite direction"; OK still makes a failed feature. (Now said; C8E's first visit had "Ready".) Cause: kernel.js:684, the way comes from flip alone. Fix: in the dialog, when the face is picked for a new feature, set flip by the side it is on. Set there, saved parts do not change.
+
+== FURTHER FAULTS SEEN ==
+A. A region of a shown sketch hidden BEHIND a solid beats the visible face: block with a shown circle sketch on Top, click the block's top over it: the sketch region is selected. Cause: pointer.js:37 (23 for Extrude). Fix: the region wins only if in front of, or on, the face.
+B. Drawing, Dimension on the end of a fillet: the fillet's edge wins over the corner at a tie, R6 instead of a corner. Cause: drwSnap's edge test. Fix: prefer the corner at a tie.
+C. Assembly: the pin icon is inverted as flip is (see CB-91).
+D. OK on an extrude that says "it makes nothing" is accepted and leaves a failed feature (see CB-109).
+
+NOT DONE: no fix tried; no check of whether CB-96 is new since an earlier build; Slider's direction not tried by hand; no window size but 1366x768, except the E5S replay.
+Scripts and screenshots: /tmp/claude-0/s/936684491393/scratchpad/repro2 (shots/).
+
+### Numbered from the verdicts
+
+CB-110: **on most chamfered faces (11 of the 12 edges of a block tried), and a mirrored extrude's end, a sketch looks from behind and an
+extrude goes the wrong way**, "Ready", changing nothing. CB-111: a shown sketch's region hidden behind a solid wins over the visible face.
+CB-112: a drawing's Dimension at the end of a fillet takes the R and not the corner. CB-113: an assembly's pin is lit the wrong way round, as
+CB-91. CB-114: OK is taken on an extrude that says it makes nothing.
+
+### Kept for the owner
+
+CB-110 (saved parts would turn; until then an extrude that changes nothing is warned of), CB-70 and CB-73 (a drawing's dimension held to a
+hole's centre or a cut's corner: an addition to the file format), CB-74's button, CB-79, 83, 84 (drawings already saved would move), CB-85, CB-93's place,
+CB-96 (a flag on new constraints), CB-97, CB-99, CB-102 (shared), and the material in CB-81.

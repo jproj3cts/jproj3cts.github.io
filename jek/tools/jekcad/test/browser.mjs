@@ -1,5 +1,6 @@
 import { checkRetry, mockAccount } from '../../shared/test/cloud.mjs';
 import { mockStudio } from './studio.mjs';
+import { checkAsmRows, checkStudio } from './browser-studio.mjs';
 /* JEKcad in a browser (Playwright): the Part Studio driven as a person would, with the mouse and the keys. A sketch
    drawn on the Top plane, constrained and dimensioned until it is fully defined; extruded; an edge filleted; the
    sketch edited and the model following; the rollback bar; saving and opening the .jekcad; STEP and STL out; the
@@ -308,12 +309,12 @@ export async function check(pw, base, shots) {
     const inView = await p.evaluate(() => { const J = window.JEKcad; return { n: J.sk.mlabels.length, in: J.sk.mlabels.every(b => b.x0 > 0 && b.x1 < J.view.w && b.y0 > 0 && b.y1 < J.view.h) }; });
     { const vBig = await vol(); ok('A dimension typed on the model that grows the part past the view’s edge: the view fits it again', inView.n === 2 && inView.in && near(vBig, 400 * 40 * 10, 1e-3), JSON.stringify(inView) + ' volume ' + vBig + ' ' + JSON.stringify(bigDbg)); }
     await p.keyboard.press('Control+z'); await regen();
-    // the eyes: a plane, the origin, and the parts a feature made
+    // the eyes: a plane, the origin, and the parts a feature made (whose own row has the same eye, shut too)
     await p.hover('.cad-frow-p[data-plane="top"]'); await p.click('.cad-frow-p[data-plane="top"] .cad-eye');
     await p.hover('.cad-frow-p[data-plane="origin"]'); await p.click('.cad-frow-p[data-plane="origin"] .cad-eye');
     await p.hover('.cad-frow-f[data-i="1"]'); await p.click('.cad-frow-f[data-i="1"] .cad-eye'); await regen();
     const eyes = await p.evaluate(() => { const J = window.JEKcad; return { hide: J.app.doc.hide, shown: J.view.parts.size, planes: ['top', 'front'].map(k => !!J.overlayPick(...J.project([k === 'top' ? 200 : 0, k === 'top' ? 0 : 0, k === 'top' ? 0 : 0]).slice(0, 2), 'plane')), off: document.querySelectorAll('.cad-eye.off').length }; });
-    ok('The eye on a row hides the Top plane, the origin, and the part Extrude 1 made (the sketch it used is hidden already)', eyes.hide.top && eyes.hide.origin && !eyes.hide.front && eyes.shown === 0 && eyes.off === 4, JSON.stringify(eyes));
+    ok('The eye on a row hides the Top plane, the origin, and the part Extrude 1 made (the sketch it used is hidden already)', eyes.hide.top && eyes.hide.origin && !eyes.hide.front && eyes.shown === 0 && eyes.off === 5, JSON.stringify(eyes));
     await p.hover('.cad-frow-f[data-i="1"]'); await p.click('.cad-frow-f[data-i="1"] .cad-eye'); await regen();
     // fly: a camera of its own, moved with W, turned, and landed with Esc
     await p.keyboard.press('Escape');
@@ -1153,6 +1154,8 @@ export async function check(pw, base, shots) {
         marks.bom && marks.no.join() === '2' && marks.notes.join() === '2,true' && marks.leader.join() === 'true' && marks.tol === '2× 40 ±0.1' && marks.table === 2 && second.join() === '2,1,4,0,0' && pdf.pages === 2 && pdf.of2 && pdf.note && pdf.item && pdf.tol
         && dt.sheets.length === 2 && !('views' in dt) && f.tabs.some(t => t.kind === 'assembly' && t.instances.some(I => I.asm)) && !qe.length, JSON.stringify([marks, second, pdf, qe]));
     }
+    await checkStudio(b, base, ok, shot);
+    await checkAsmRows(b, base, ok, shot);
   } catch (err) { ok('The suite ran to its end', false, err.message.split('\n').slice(0, 3).join(' ')); } finally { await b.close(); }
   return out;
 }

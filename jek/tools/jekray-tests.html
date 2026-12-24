@@ -21959,6 +21959,60 @@ const TESTS = [
   },
   { group: 'Smoothness' },
   {
+    name: 'A bench slow to trace, a part dragged: the page traces nothing itself from the first move to after the hand lets go',
+    why: 'the page as a reader has it (its workers on), with ten lines of a laser, two lenses and a mirror, and its clock run so that a trace takes about 90 ms, as on a slow laptop: a lens dragged over 40 moves and let go. Its light comes from the trace worker throughout, the last of it taken as the bench’s own: 0 traces made on the page, where letting go held it for a whole one (0.7 s on the whole-experiment example). Its panel’s drawing of the lens, the same lens all the way, is not drawn again, nor a palette’s symbol made in the drag',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => asReader(async ({ J, W, D, wait, until, raf }) => {
+      const lens = (n, x, y) => ({ type: 'lens', name: n, x, y, diameter: 20, surfaces: [{ R: 60 }, { R: -60 }], gaps: [3], materials: [{ glass: 'N-BK7' }] });
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: Array.from({ length: 10 }, (_, k) => { const y = 135 - 30 * k; return [
+        { type: 'source', name: 'Laser ' + k, x: -150, y, angle: 0, wavelength: 633, gauss: true, w0: 0.5, rays: 7 }, lens('First ' + k, -100, y), lens('Second ' + k, 0, y), { type: 'mirror', name: 'Mirror ' + k, x: 60, y, angle: 135, length: 15 }]; }).flat() });
+      await J.settled(30000); D.getElementById('btnFit').click(); await J.settled(30000);
+      // the page's clock run fast enough for a trace to take 90 ms by it (one quicker than 30 ms is the page's to make)
+      const P = W.performance, real = P.now.bind(P); let ms = Infinity;
+      for (let i = 0; i < 4; i++) { J.set('First 4', { x: -100 - 0.1 * i }); await J.settled(30000); ms = Math.min(ms, J.traceInfo().light); }
+      const k = 90 / ms, t0 = real(); P.now = () => t0 + k * (real() - t0);
+      const cp = W.HTMLCanvasElement.prototype, c2 = W.CanvasRenderingContext2D.prototype, url = cp.toDataURL, clear = c2.clearRect; let drawn = 0, symbols = 0;
+      try {
+        J.set('First 4', { x: -100 }); await wait(200); J.select('First 4'); await J.settled(60000); await wait(1500);
+        const light = J.traceInfo().light, cv = D.getElementById('bench'), b = cv.getBoundingClientRect(), [x, y] = J.elScreen('First 4').map((v, i) => v + (i ? b.top : b.left));
+        const ev = (type, dx, dy, buttons = 1) => cv.dispatchEvent(new W.PointerEvent(type, { pointerId: 9, pointerType: 'mouse', button: 0, buttons, bubbles: true, cancelable: true, clientX: x + dx, clientY: y + dy }));
+        ev('pointerdown', 0, 0); await wait(100);
+        cp.toDataURL = function (...a) { symbols++; return url.apply(this, a); }; c2.clearRect = function (...a) { if (this.canvas.classList.contains('rt-lensdiag')) drawn++; return clear.apply(this, a); };
+        const own = () => { const i = J.traceInfo(); return i.count - i.taken; }, was = own(), got = J.traceInfo().taken;
+        for (let i = 1; i <= 40; i++) { ev('pointermove', 30 * Math.sin(i / 8), 3 * Math.sin(i / 5)); await raf(); await wait(25); }
+        const inDrag = own() - was, moved = J.traceInfo().taken - got, sym = symbols, lensDrawn = drawn;
+        ev('pointermove', 34, 6); ev('pointerup', 34, 6, 0); await until(() => J.traceInfo().current); await J.settled(60000);
+        const after = own() - was - inDrag, info = J.traceInfo();
+        const ok = light > 30 && light < 150 && moved >= 3 && inDrag === 0 && after === 0 && info.current && lensDrawn === 0 && sym === 0;
+        if (!ok) console.log('a drag on a slow bench: a trace ' + light.toFixed(0) + ' ms; the page’s own in the drag ' + inDrag + ', after it ' + after + '; the worker’s taken ' + moved + '; current ' + info.current + '; the lens drawn ' + lensDrawn + ' times, symbols ' + sym);
+        return ok ? 1 : 0;
+      } finally { P.now = real; cp.toDataURL = url; c2.clearRect = clear; }
+    }),
+  },
+  {
+    name: 'A part off the beam dragged in the diffracted field: the field’s picture is not made again',
+    why: 'the page as a reader has it, a laser through a lens to a screen with the field on and a mirror clear of the light: the mirror dragged over 25 moves, each a trace of its own with the very same light. The field’s layer, thousands of slices, was drawn again for every one of them; it is not drawn again at all, and stays on the bench',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => asReader(async ({ J, W, D, wait, raf }) => {
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+        { type: 'source', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1 }, { type: 'lens', name: 'Lens', x: -20, y: 0, f: 50, length: 20 }, { type: 'screen', name: 'Screen', x: 40, y: 0, angle: 180, length: 20 }, { type: 'mirror', name: 'Off', x: 0, y: 40, angle: 45, length: 15 }] });
+      await J.settled(60000); D.getElementById('btnFit').click(); await J.settled(60000); J.select('Off'); await J.settled(60000); await wait(500);
+      const cv = D.getElementById('bench'), b = cv.getBoundingClientRect(), [x, y] = J.elScreen('Off').map((v, i) => v + (i ? b.top : b.left));
+      const ev = (type, d, buttons = 1) => cv.dispatchEvent(new W.PointerEvent(type, { pointerId: 9, pointerType: 'mouse', button: 0, buttons, bubbles: true, cancelable: true, clientX: x + d, clientY: y }));
+      const c2 = W.CanvasRenderingContext2D.prototype, clear = c2.clearRect; let layers = 0, gone = 0;
+      ev('pointerdown', 0); await wait(100);
+      c2.clearRect = function (...a) { if (!this.canvas.isConnected && this.canvas.width === cv.width && this.canvas.height === cv.height) layers++; return clear.apply(this, a); };
+      try {
+        const was = J.traceInfo().count;
+        for (let i = 1; i <= 25; i++) { ev('pointermove', 2 * i); await raf(); await wait(20); if (!J.layers().fieldDrawn) gone++; }
+        const traces = J.traceInfo().count - was, n = layers; ev('pointerup', 50, 0); await J.settled(60000);
+        const ok = traces >= 5 && n === 0 && gone === 0;
+        if (!ok) console.log('a part dragged off the beam: ' + traces + ' traces, the field’s layer drawn ' + n + ' times, frames without the field ' + gone);
+        return ok ? 1 : 0;
+      } finally { c2.clearRect = clear; }
+    }),
+  },
+  {
     name: 'The bench’s bar counts a heavy field’s beam segments as they are done, and a sweep’s first step’s',
     why: 'a wide laser’s 2D field on a 512-point grid through six lenses, the page as a reader has it. The bar says "beam segment 3 of 7" and its share goes up, where it had no count; the first lens swept over 24 steps, it counts the first step’s segments before that step is in, where it stood at "step 1 of 24, 0%" (SP-150)',
     want: 1, tol: 0, unit: ' (1 = as described)',

@@ -20,7 +20,7 @@ node replay.mjs /tmp/visits/C1S --to 41 --api /tmp/api            # its actions 
 
 `/2` holds the page's process, its kernel worker included, to half a core (a cgroup, so root is needed): Chrome's own
 slowing does not reach workers. `campaign.mjs` skips visits already made and hands out no more past 70% of the five-hour
-allowance or 60% of the week.
+allowance or 75% of the week.
 
 A visit's folder holds `report.md`, `screens/` (one an action) and `sealed/` (what the user never saw: the film, the
 actions, the page's own errors, its storage, the files it brought down). Visit folders are never committed.

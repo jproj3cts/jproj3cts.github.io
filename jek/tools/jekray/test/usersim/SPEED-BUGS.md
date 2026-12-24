@@ -534,3 +534,5 @@ Node 1728 of 1728; browser 1158 of 1161. JEKion, JEKfilm, JEKcad and JEKsuite pa
 - SP-272 (A22S 2) The tour says the panel shows the spot and its profile; the Readout is out of sight below and there is no profile in Gaussian beams.
 - SP-273 (A22S 5) A screen that gets 0% of the light still shows a full bell curve and a spot size.
 - Seen again: the overview map over parts (SP-42: H22E, E11D); an example closing the open tabs with a passing message (A22S 4); 3D's first opening 4.2 s with its note (F23S). F26S 1: no word left that a video was saved.
+
+Checked (24 Dec): SP-246 to SP-272 confirmed but for these. SP-249 is SP-153 and SP-255 is SP-180, both with the owner. SP-250 is mostly the missing graphics chip (93% of a frame; the page's own script 25 ms). SP-253 works as the owner chose (Name and Position on the first tab only); the grey of tabs with nothing to show could be lighter, his to say. SP-265 in part: "Back to" goes as decided (US-153), the missing word is a fault. SP-267's 5.3 s was the browser's question standing open. SP-273 confirmed. Causes and fixes: the commits that follow.

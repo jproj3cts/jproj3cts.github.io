@@ -6508,6 +6508,24 @@ const TESTS = [
     },
   },
   {
+    name: 'Undo of a bench opened over this one brings back Save’s dot, and Undo after a save lights it',
+    why: 'a bench changed and never saved, an example opened over it, then Undo: the bench came back without the dot, as if it had been saved. Redo: the example, just opened, has none. A bench saved as a file, then Undo: it is not what was saved (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), dot = () => (D.getElementById('saveDot').hidden ? 0 : 1), bench = (id, x) => ({ format: 'jekray', version: 1, elements: [{ type: 'lens', id, name: id, x, y: 0, angle: 0 }] }), out = [];
+      J.openFileData(bench('Mine', 0)); out.push(dot());
+      const turn = () => { J.select('Mine'); D.getElementById('btnEdit').click(); D.querySelector('#editMenu [data-edit="rot"]').click(); };
+      turn(); out.push(dot());
+      J.openFileData(bench('Theirs', 5)); out.push(dot());
+      J.undo(); out.push(J.byName('Mine') ? dot() : 'no bench'); J.redo(); out.push(J.byName('Theirs') ? dot() : 'no bench');
+      J.undo(); const C = rigWin().HTMLAnchorElement.prototype, was = C.click; C.click = () => {};
+      try { D.getElementById('btnSaveFile').click(); } finally { C.click = was; }
+      out.push(dot()); J.undo(); out.push(dot());
+      if (out.join() !== '0,1,0,1,0,0,1') console.log('dot', out.join());
+      return out.join() === '0,1,0,1,0,0,1' ? 1 : 0;
+    },
+  },
+  {
     name: 'A change of Light is one named step: Undo puts the light back, and the parts on the next press',
     why: 'a lens deleted, then Settings › Rays, then Fade: Undo restores the fading, then the light model, then the lens; Edit names each; the Settings menu ticks what the bench has',
     want: 1, tol: 0, unit: '',

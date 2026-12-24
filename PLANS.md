@@ -25,7 +25,8 @@ How to keep it:
   36, 38, 39 and 41 to 43, each as recommended there; later: 37 (degenerate cavities' old samples), 40 (scan curves kept over a
   reload), 46 (the speed misses left); no: 45 (a line from a part down to the table in 3D); no: 17 (the 2D/3D
   buttons keep moving with the panel); yes: 19 (panels switched off stay off, with a "Show panels" button at the bench's edge
-  while they are); later: 44 (flying with the mouse). They are being built on this branch;
+  while they are); later: 44 (flying with the mouse). They are being built on this branch,
+  but for 35 (SP-91, a Scan of the field worked out several steps at once), left for a later push (branch `dec-scan-later`);
   `main` still waits for the owner's word.
 
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch

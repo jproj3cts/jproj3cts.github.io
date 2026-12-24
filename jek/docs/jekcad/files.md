@@ -12,7 +12,7 @@ description: "Saving and opening .jekcad files, autosave, part studios in the cl
 
 **File › Save as .jekcad** downloads the part studio as a .jekcad file: its variables, its features in order, the rollback bar, and its parts' names, colours and materials. **File › Open** opens one, as does dropping it on the view. Saving and opening the file need no account. **Save** on the bar, and Ctrl+S, download it too, unless you have JEKrayPro: then they save to the cloud (below).
 
-The part studio is kept in this browser as you work and comes back on the next visit. **File › Earlier versions…** lists the copies kept along the way: every few minutes, when the page was closed, and before another document took this one's place.
+The part studio is kept in this browser as you work and comes back on the next visit. **File › New** asks before it takes a part studio with something in it off the page, and can save it first. Deleting a tab or a drawing's sheet asks the same way. **File › Earlier versions…** lists the copies kept along the way: every few minutes, when the page was closed, and before another document took this one's place.
 
 **File › Share a link…** makes a link to the part studio as it is now. Signed in, it opens on the links you have, and **Make a link** makes one. The link is short (`jeksys.net/c/` and ten letters) and the part studio is kept with your account. JEKsuite's My links lists your links, to delete. A free account keeps three short links at once. When a short link cannot be made, the part studio is written into the link itself, which makes a long link for a big part studio. Anyone with either link opens it to look, turn and measure. Making a link needs a free account, and so does changing what a link opens.
 
@@ -34,7 +34,9 @@ A part studio in the cloud can be at most 10 MB. An imported STEP file is kept i
 
 ## STEP and STL import
 
-**File › Import STEP**, or dropping a .step file on the view, adds an **Import** feature at the rollback bar. Each solid in the file becomes a part. You can fillet, cut and pattern it like any other part. Its faces are named by their order in the file.
+**File › Import STEP**, or dropping a .step file on the view, adds an **Import** feature at the rollback bar. Each solid in the file becomes a part. You can fillet, cut and pattern it like any other part. Its faces are named by their order in the file. A file with one part in it gives the part the file's name.
+
+A file that cannot be read leaves nothing in the list, and JEKcad says why. A DXF drawing or a picture goes into a sketch: see [Sketching](/jek/docs/jekcad/sketching/).
 
 **File › Import STEP or STL** takes an .stl file the same way. Its triangles are sewn together and each closed mesh becomes a solid part; triangles that lie flat in one plane are merged into one face, so a mount's flat faces come in as faces you can sketch on, while a curved surface stays its triangles. An STL file has no units: its numbers are taken as millimetres. A mesh of more than 20,000 triangles is refused (it would be too slow to work on); bring the part in as a STEP file, or a coarser mesh. A mesh that is not closed has no inside to make a solid of, so it is left out.
 

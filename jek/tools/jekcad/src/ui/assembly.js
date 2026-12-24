@@ -6,7 +6,7 @@ import { bomRows, newDrawing } from '../core/drawing.js';
 import { sketchId } from '../core/sketch.js';
 import { evalExpr, fmtNum } from '../core/units.js';
 import { kernelAsk } from '../page/kernel.js';
-import { app, bindTab, changed, checkpoint, editGate, emit, on, regenNow, regenTold, toast } from './app.js';
+import { app, askFirst, bindTab, changed, checkpoint, editGate, emit, on, regenNow, regenTold, toast } from './app.js';
 import { V, camAxes, fit, project } from './view3d.js';
 import { keepHere } from '../../../shared/ui/pro.js';
 import { editOverlay } from './dialog.js';
@@ -181,12 +181,12 @@ export function renameTab(id, name) {
   if (!t || !name || name === t.name || !editGate()) return false;
   checkpoint(); t.name = name; changed(); renderTabs(); return true;
 }
-export function deleteTab(id) {
+export async function deleteTab(id) {
   const t = tabOf(id);
   if (!t || !editGate()) return false;
   if (t.kind === 'studio' && studios().length === 1) { toast('A document keeps at least one Part Studio'); return false; }
   const used = (t.kind === 'studio' || t.kind === 'assembly' ? app.file.tabs.filter(a => a.kind === 'assembly' && a.instances.some(I => I.studio === id || I.asm === id)).map(a => a.name) : []).concat(app.file.tabs.filter(a => a.kind === 'drawing' && a.of === id).map(a => a.name + ' (its dimensions)'));
-  if (!confirm('Delete “' + t.name + '”?' + (used.length ? ' Its parts go from ' + used.join(', ') + ' too.' : '') + ' Undo brings it back.')) return false;
+  if (!await askFirst('Delete “' + t.name + '”?', (used.length ? 'Its parts go from ' + used.join(', ') + ' too. ' : '') + 'Undo brings it back.', 'Delete') || tabOf(id) !== t) return false;
   if (app.sketch) { toast('Finish the sketch first'); return false; }
   checkpoint();
   const i = app.file.tabs.indexOf(t);

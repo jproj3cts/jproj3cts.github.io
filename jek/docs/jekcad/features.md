@@ -6,9 +6,13 @@ permalink: /jek/docs/jekcad/features/
 description: "JEKcad's features: extrude, revolve, sweep, loft, fillet, chamfer, shell, hole, linear and circular patterns, mirror, boolean and offset plane, and the Variables table."
 ---
 
-<p class="dx-lead">Each feature has a dialog with its settings and the things it uses. Click a selection box to make it active, then click the regions, faces, edges or parts it takes in the view. The feature's result is drawn over the model while you edit it: green where it adds material, red where it cuts.</p>
+<p class="dx-lead">Each feature has a dialog with its settings and the things it uses. Click a selection box to make it active, then click the regions, faces, edges or parts it takes in the view. The feature's result is drawn over the model while you edit it: green where it adds material, red where it cuts. A cut's outline shows through the part, and an arrow shows which way an extruded cut goes and how deep.</p>
 
-Every number takes units, expressions and `#variables`, as in a sketch's dimensions. **✓ OK**, or Enter, puts the feature in the list at the rollback bar. **Cancel**, or Esc, leaves the list as it was.
+Every number takes units, expressions and `#variables`, as in a sketch's dimensions. **✓ OK**, or Enter, puts the feature in the list at the rollback bar. **Cancel**, or Esc, leaves the list as it was. A new feature that makes nothing is not taken by OK: change what it uses, or cancel it.
+
+While a dialog is open, the parts shown, counted and measured are those before the feature, and the list and the measurement say so ("before Extrude 2").
+
+An extrude, revolve, sweep or loft that adds nothing to the parts it applies to, or removes nothing from them, is made as asked and marked ⚠, in the dialog and in the list. It may be going the wrong way: try a depth below 0, or **Opposite direction**.
 
 ## Making solids
 
@@ -16,10 +20,10 @@ Every number takes units, expressions and `#variables`, as in a sketch's dimensi
 
 The model cuts a sketch's regions, for Extrude, Revolve, Sweep and Loft. A circle drawn half over the edge of a face is two regions: the part on the face and the part that hangs over it. Both start chosen, and a click takes either one out. A hole of the model inside a sketched shape is a region of its own in the same way. A part that passes through the sketch's plane cuts the regions along its outline there.
 
-Extrude also takes flat faces of the model with no sketch. Click a face while the dialog's regions field is active, or select faces first and then click **Extrude**. Each face is pushed along its own outward direction, and **Remove** cuts into the part from it. A curved face is refused.
+Extrude also takes flat faces of the model with no sketch. Where a sketch lies hidden behind a face, a click takes the face. Click a face while the dialog's regions field is active, or select faces first and then click **Extrude**. Each face is pushed along its own outward direction, and **Remove** cuts into the part from it. A curved face is refused.
 
 - **New** makes new parts. **Add** joins them to the parts they touch, **Remove** cuts them away, and **Intersect** keeps only what they share. For Add, Remove and Intersect you can name the parts to change; otherwise every part is.
-- **End:** Blind (a depth), Symmetric (the depth is the whole of it, half on each side), Up to face, or Through all. Remove goes against the sketch's normal unless you choose Opposite direction, so a cut sketched on a part's face goes into the part.
+- **End:** Blind (a depth), Symmetric (the depth is the whole of it, half on each side), Up to face, or Through all. Remove goes against the sketch's normal unless you choose Opposite direction, so a cut sketched on a part's face goes into the part. When you choose the face for Up to face in a new extrude, Opposite direction is set so that the extrude goes towards it, unless you have set it yourself.
 - **Second end position** extrudes the other way as well, with its own end.
 - **Draft angle** tapers the sides.
 

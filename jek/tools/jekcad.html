@@ -1196,7 +1196,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnShare" data-icon="link" data-need="account" data-what="share a link" title="Your share links, and a new one that opens this Part Studio as it is now">Share a link…</button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnImportStep" data-icon="import" title="Each solid of a STEP file, or each closed mesh of an STL file, becomes a part, from an Import feature in the list">Import STEP or STL…</button>
+            <button type="button" role="menuitem" id="btnImportStep" data-icon="import" title="Each solid of a STEP file, or each closed mesh of an STL file, becomes a part, from an Import feature in the list. A DXF drawing goes into a sketch: Sketch, then Insert a DXF drawing">Import STEP or STL…</button>
             <button type="button" role="menuitem" id="btnExportStep" data-icon="export" data-need="account" data-what="export STEP files">Export all parts as STEP</button>
             <button type="button" role="menuitem" id="btnExportStl" data-icon="export" data-need="account" data-what="export STL files">Export all parts as STL</button>
             <div class="sep"></div>
@@ -5033,6 +5033,16 @@ function makeKernel(oc) {
      nothing keeps nothing of the parts, as it always has: it is warned of, by keptNone, and a saved part stays as it was) */
   function hasSolid(tool, why, op) { if (op !== 'intersect' && !solidsOf(tool.shape).length) throw new Error(why); return tool; }
   const keptNone = (tool, op) => (op === 'intersect' && !solidsOf(tool.shape).length ? { warn: 'It makes nothing, so an intersect keeps nothing of the parts' } : {});
+  /* and of a feature that adds nothing to the parts it is for, or takes nothing from them: warned of, the parts left as they
+     are. was, now: the parts before and after it; turn: what sends it the other way ('depth' or 'flip'), if anything does */
+  const volOf = b => (b.vol === undefined ? (b.vol = props(b.shape, 'v').m) : b.vol);
+  function didNothing(was, now, tool, f, made, turn) {
+    if (!(f.op === 'add' || f.op === 'remove') || made.length || was.length !== now.length) return {};
+    const all = L => L.reduce((s, b) => s + volOf(b), 0), v0 = all(was);
+    if (Math.abs(all(now) - v0) > Math.max(1e-6 * Math.abs(volOf(tool)), 1e-9 * v0)) return {};
+    return { warn: (f.op === 'add' ? 'It adds nothing: all of it is inside the part already' : 'It removes nothing: there is nothing of the part where it cuts')
+      + (turn ? '. It may be going the wrong way: try ' + (turn === 'depth' ? 'a depth below 0' : 'Opposite direction') : '. It may be in the wrong place, or going the wrong way') };
+  }
   const touches = (a, b) => distance(a.shape, b.shape).d < 1e-6;
   /* a tool body applied to the parts: new parts, added to them, cut from them, or kept where it meets them */
   function applyTool(S, fid, tool, op, targets) {
@@ -5222,10 +5232,11 @@ function makeKernel(oc) {
       const draft = fieldValue(f, 'draft', V, 'ang');
       hasSolid(tool, f.end === 'upto' || (f.second && f.end2 === 'upto') ? 'it makes nothing: the sketch is already at the face to extrude up to, or past it. Choose another face, or the opposite direction' : 'it makes nothing', f.op);
       if (Math.abs(draft) > 1e-9) tool = drafted(tool, sk.frame, n0, draft, f.id);
-      S.tools[f.id] = { tool, op: f.op, targets: f.targets };
-      const r = applyTool(S, f.id, tool, f.op, f.targets);
+      // (way: where it starts and the way it goes, for the arrow the page draws; both: to each side of there)
+      S.tools[f.id] = { tool, op: f.op, targets: f.targets, way: { o: props(faces[0], 'a').c, n: frames.has(faces[0]) ? v3.mul(frames.get(faces[0]).n, way) : n0, both: f.end === 'symmetric' || !!f.second, on: f.end === 'through' } };
+      const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, keptNone(tool, f.op));
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made, f.end === 'symmetric' ? 0 : f.end === 'blind' ? 'depth' : 'flip'), keptNone(tool, f.op));
     },
     revolve(S, f, V) {
       const sk = sketchOf(S, f.sketch), faces = pickRegions(sk, f.regions, f.split);
@@ -5253,9 +5264,9 @@ function makeKernel(oc) {
       // (a shape turned about a line through its middle goes over itself, one half taken from the other)
       const flat = Math.abs(props(tool.shape, 'v').m) < 1e-6 * props(tool.shape, 'a').m ** 1.5;
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
-      const r = applyTool(S, f.id, tool, f.op, f.targets);
+      const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, keptNone(tool, f.op), flat ? { warn: 'It makes no volume: the line it turns about runs through the middle of the shape. Choose a line at its edge or beside it' } : {});
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made, f.kind === 'one' ? 'flip' : 0), keptNone(tool, f.op), flat ? { warn: 'It makes no volume: the line it turns about runs through the middle of the shape. Choose a line at its edge or beside it' } : {});
     },
     sweep(S, f) {
       const sk = sketchOf(S, f.sketch), faces = pickRegions(sk, f.regions, f.split), path = sketchOf(S, f.path);
@@ -5270,9 +5281,9 @@ function makeKernel(oc) {
       });
       const tool = hasSolid(fuseAll(pieces, f.id, f.id), 'it makes nothing', f.op);
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
-      const r = applyTool(S, f.id, tool, f.op, f.targets);
+      const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, keptNone(tool, f.op));
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made), keptNone(tool, f.op));
     },
     loft(S, f) {
       if ((f.sections || []).length < 2) throw new Error('choose two profiles or more');
@@ -5283,9 +5294,9 @@ function makeKernel(oc) {
       if (!mk.IsDone()) throw new Error('the profiles could not be lofted');
       const tool = hasSolid(fresh(f.id, mk.Shape(), (fc, i) => f.id + '.m' + i), 'it makes nothing', f.op);
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
-      const r = applyTool(S, f.id, tool, f.op, f.targets);
+      const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, keptNone(tool, f.op));
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made), keptNone(tool, f.op));
     },
     fillet(S, f, V) { return edgeOp(S, f, fieldValue(f, 'radius', V, 'len'), 'fillet'); },
     chamfer(S, f, V) { return edgeOp(S, f, fieldValue(f, 'distance', V, 'len'), 'chamfer'); },
@@ -5760,7 +5771,7 @@ function makeKernel(oc) {
       preview = { rep: r.rep, frame: r.S.frames[pf.id] || null };
       if (r.rep.ok) {
         const tool = r.S.tools[pf.id];
-        if (tool) preview.tool = meshBody(tool.tool, 'tool');
+        if (tool) { preview.tool = meshBody(tool.tool, 'tool'); preview.way = tool.way || null; }
         else if (pf.type !== 'sketch' && pf.type !== 'plane') preview.parts = r.S.parts.filter(p => !S.parts.includes(p)).map(p => meshBody(p, 'preview'));
       }
       flush();
@@ -6179,6 +6190,14 @@ function makeKernel(oc) {
       return bytes;
     }
   }
+  /* which side of an extrude's start a face is on: how far its middle is along the start's own normal. from: the sketch's
+     id, or the face extruded (a ref) */
+  function sideOf(from, ref) {
+    try {
+      const S = last.S, hit = typeof from === 'string' ? null : findFace(S, from), F = hit ? faceFrame(hit.b.faces[hit.i]) : sketchOf(S, from).frame, to = findFace(S, ref);
+      return v3.dot(v3.sub(centreOf(to.b, to.i), F.o), F.n);
+    } finally { flush(); }
+  }
   function refs(picks) { try { return picks.map(p => refOf(last.S, p)); } finally { flush(); } }
   /* an edge flattened onto a plane, as sketch shapes: a line or a circle where it is, else steps */
   function edgeShapes(e, F) {
@@ -6249,7 +6268,7 @@ function makeKernel(oc) {
     } finally { flush(); }
     return out;
   }
-  return { regen, stepKeys, has, snapshot, restore, lastRan: () => (lastTop ? lastTop.ran : 0), refs, measure, exportStep, exportStl, project: projectEdges, section: sectionEdges, pierce: piercePoints, asmExport, asmMeasure, asmClash, drawingViews, drawLocate, state: () => last.S };
+  return { regen, stepKeys, has, snapshot, restore, lastRan: () => (lastTop ? lastTop.ran : 0), refs, sideOf, measure, exportStep, exportStl, project: projectEdges, section: sectionEdges, pierce: piercePoints, asmExport, asmMeasure, asmClash, drawingViews, drawLocate, state: () => last.S };
 }
 /* ==========================================================================
    Stand-ins for the page in a worker, set up before the app's code runs: whatever it reaches for
@@ -6294,6 +6313,7 @@ function loadCad(base) {
 function cadRun(K, kind, a, step) {
   if (kind === 'regen') return K.regen(a.doc, step ? Object.assign({}, a.opts, { step }) : a.opts);
   if (kind === 'refs') return K.refs(a.picks);
+  if (kind === 'side') return K.sideOf(a.from, a.ref);
   if (kind === 'measure') return K.measure(a.picks, a.doc);
   if (kind === 'step') return K.exportStep(a.parts);
   if (kind === 'stl') return K.exportStl(a.parts, a.fine);
@@ -7525,7 +7545,23 @@ function toast(msg, bad, action) {
   // (long enough to read: a long line stays longer)
   toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : Math.max(bad ? 6000 : 3000, Math.min(10000, msg.length * 60)));
 }
+/* one thing said taken down, if it is still what is said */
+function toastOff(msg) { const t = document.getElementById('toast'); if (t && t.textContent === msg) { t.classList.remove('show', 'act'); t.textContent = ''; } }
 function setStatus(text) { const s = document.getElementById('status'); if (s) s.textContent = text || ''; }
+/* a question before something goes, in a dialog of the page: what is asked, what is said of it, and the words for going on.
+   Its Save keeps the document first, and goes on only once it is kept. Resolves true to go on */
+function askFirst(title, says, go) {
+  return new Promise(resolve => {
+    const old = document.getElementById('askDialog'); if (old) old.close();
+    let yes = false;
+    const keep = async () => { dlg.close('save'); resolve(!!(appHooks.cadKeepFirst && await appHooks.cadKeepFirst())); };
+    const btn = (id, words, fn, more) => h('button', { type: 'button', class: 'rt-btn' + (more || ''), id, onclick: fn }, words);
+    const dlg = h('dialog', { class: 'rt-dialog', id: 'askDialog', 'aria-labelledby': 'askTitle' }, h('h2', { id: 'askTitle' }, title), h('p', null, says),
+      h('div', { class: 'rt-actions' }, btn('askNo', 'Cancel', () => dlg.close()), btn('askSave', 'Save, then ' + go[0].toLowerCase() + go.slice(1), keep), btn('askGo', go, () => { yes = true; dlg.close(); }, ' primary')));
+    dlg.addEventListener('close', () => { dlg.remove(); if (dlg.returnValue !== 'save') resolve(yes); });
+    document.body.append(dlg); dlg.showModal(); document.getElementById('askGo').focus();
+  });
+}
 /* ---------- a file to save ---------- */
 function downloadFile(name, data, type) {
   const blob = data instanceof Blob ? data : new Blob([data], { type: type || 'application/octet-stream' });
@@ -7826,6 +7862,11 @@ function previewShown(pv) {
     if (pv.tool) grp.add(new T.Mesh(g, new T.MeshStandardMaterial({ color: col, transparent: true, opacity: 0.38, depthWrite: false, roughness: 0.7 })));
     const eg = new T.BufferGeometry(); eg.setAttribute('position', new T.BufferAttribute(p.seg, 3));
     grp.add(new T.LineSegments(eg, new T.LineBasicMaterial({ color: pv.tool ? col : 0xe0892e, depthTest: !pv.parts })));
+    // (a cut's tool is inside the part: its edges show through it, faint and broken)
+    if (pv.tool && op === 'remove') {
+      const thru = new T.LineSegments(eg, new T.LineDashedMaterial({ color: col, transparent: true, opacity: 0.75, depthFunc: T.GreaterDepth, depthWrite: false, dashSize: pxToMm(5), gapSize: pxToMm(4) }));
+      thru.computeLineDistances(); thru.renderOrder = 3; grp.add(thru);
+    }
   }
   V.preview = grp; V.scene.add(grp);
 }
@@ -7920,6 +7961,13 @@ function pickAt(sx, sy, filter) {
 }
 /* the screen depth (along the view, towards the camera) of the nearest face hit, and whether s is not behind it */
 function depthOk(s, hit) { const d = project([hit.point.x, hit.point.y, hit.point.z])[2]; return s[2] >= d - pxToMm(2); }
+/* is a point of the screen, with its depth (project), behind a face picked there */
+const behindFace = (s, face) => !!face && s[2] < project(face.point)[2] - Math.max(0.01, V.hh * 1e-4);
+/* the face just beside the pointer, when it is on none: the nearest within a few pixels */
+function faceNear(sx, sy) {
+  for (const r of [3, 7]) for (let k = 0; k < 8; k++) { const p = pickAt(sx + r * Math.cos(k * Math.PI / 4), sy + r * Math.sin(k * Math.PI / 4), 'face'); if (p) return p; }
+  return null;
+}
 function sectionKeeps(pt) { const s = V.section, n = s.n.map(v => v * (s.flip ? 1 : -1)); return (pt.x - s.o[0]) * n[0] + (pt.y - s.o[1]) * n[1] + (pt.z - s.o[2]) * n[2] >= -1e-6; }
 /* everything whose screen position falls in a box (faces by their middles, edges by all their points) */
 function pickBox(x0, y0, x1, y1, filter) {
@@ -8215,7 +8263,16 @@ async function startSketch(f, at, isNew, left) {
   resolve();
   emit('sketch');
   sketchBar();
+  // (which plane or face it took, where one lies over another)
+  if (isNew && !left) toast('Sketching on ' + planeWords(f.plane));
   return true;
+}
+/* a plane or a flat face of the model, as chosen for a feature, in words */
+function planeWords(ref) {
+  if (ref.std) return 'the ' + STD_PLANES[ref.std].name + ' plane';
+  if (ref.feature) { const f = app.doc.features.find(x => x.id === ref.feature); return f ? f.name : 'a plane that is not there'; }
+  const ps = app.result ? app.result.parts : [], i = ps.findIndex(p => p.id === ref.part);
+  return 'a face' + (i >= 0 ? ' of ' + partLook(app.doc, ref.part, i).name : '');
 }
 /* the holes of the face sketched on that lie inside what was drawn (round edges of the model in the sketch's
    plane, wholly inside a region and touching no shape): brought into the sketch as Use would bring them, so the
@@ -8283,6 +8340,8 @@ function resolve() {
   const f = S().f;
   takeVars(f);
   solveSketch(f.ents, f.cons, f.dims, null, { iters: 80 });
+  // (what was said of a dimension goes when it does: undone, or deleted)
+  if (SK.dimSaid && !f.dims.some(x => x.id === SK.dimSaid.id)) { toastOff(SK.dimSaid.text); SK.dimSaid = null; }
   SK.defined = definedEnts(f.ents, f.cons, f.dims);
   // a chain of lines carries on from where its last line ends now (a dimension typed may have moved it)
   const d = SK.draft;
@@ -8295,15 +8354,37 @@ function sketchHint() {
   if (!el || !S()) return;
   const n = ents().length, free = ents().filter(e => !SK.defined.has(e.id)).length;
   const state = !n ? '' : !definedKnown(ents()) ? 'Too many shapes to work out whether the sketch is fully defined · ' : free ? 'Not fully defined: blue can still move · ' : 'Fully defined: nothing in it can move · ';
-  el.textContent = state + (SK.tool === 'select' ? 'Click: select · Shift+click: select more · Drag: move what is blue · Delete: remove · D: dimension · Double-click a dimension to change it'
-    : TOOL_STEPS[SK.tool] ? 'Click to draw, and type a size as you go (Enter) · Shift: nothing inferred · Right-click or Esc ends a chain · D: dimension · Double-click a dimension to change it'
+  const says = SK.tool === 'line' && SK.lineK ? TOOL_SAYS.cline : TOOL_SAYS[SK.tool];
+  el.textContent = SK.tool === 'select' ? state + 'Click: select · Shift+click: select more · Drag: move what is blue · Delete: remove · D: dimension · Double-click a dimension to change it'
+    : state + (says ? says + ' · ' : '') + (TOOL_STEPS[SK.tool] ? (TYPED[SK.tool] ? 'Type a size as you go (Enter) · ' : '') + 'Shift: nothing inferred · Right-click or Esc: stop · D: dimension'
       : 'Right-click or Esc: back to Select · Double-click a dimension to change it');
 }
+/* what each tool wants clicked, for the hint */
+const TOOL_SAYS = {
+  dim: 'Click a circle or an arc for its size, a line and then an empty place for its length, or two things for what is between them; then type the value',
+  line: 'Click each corner in turn', cline: 'Click the two ends of the centre line', mline: 'Click its middle, then an end',
+  rect: 'Click a corner, then the opposite one', crect: 'Click its centre, then a corner', arect: 'Click the two ends of a side, then how far across', slot: 'Click the middles of its two round ends, then how wide',
+  circle: 'Click its centre, then a point on it', circle3: 'Click three points on it', ellipse: 'Click its centre, the end of one half-width, then the other',
+  arc3: 'Click its two ends, then a point on it', tarc: 'Click the end of a line or an arc, then where the arc ends', carc: 'Click its centre, its start, then its end',
+  polygon: 'Click its centre, then a corner', cpolygon: 'Click its centre, then the middle of a side', spline: 'Click the points it goes through; right-click or Enter ends it', bezier: 'Click its start, the points that steer it, then its end; right-click or Enter ends it',
+  conic: 'Click its two ends, then the point that steers it', point: 'Click where each point goes', text: 'Click where the text starts',
+  use: 'Click an edge of the model to bring it into the sketch', usex: 'Click a part that the sketch’s plane cuts through: its outline there comes in', silh: 'Click a curved face of the model: its outline comes in', pierce: 'Click an edge of the model that goes through the sketch’s plane: a point comes in there',
+  trim: 'Click the piece of a shape to take away', extend: 'Click a line near the end to carry on', split: 'Click a line or an arc where to cut it in two',
+  fillet: 'Click a corner where two lines meet (the radius is on the bar above)', chamfer: 'Click a corner where two lines meet (the distance is on the bar above)',
+  mirror: 'Click the shapes to mirror, then the panel’s Mirror line box, then the line', lpat: 'Click the shapes to copy, or drag a box round them, and type the steps in the panel', cpat: 'Click the shapes to copy, or drag a box round them, and type what they go round in the panel', transform: 'Click the shapes to move, or drag a box round them, and type how far in the panel',
+};
 /* ---------- the sketch's own undo and redo: the shapes, constraints and dimensions before each change ---------- */
 const stateNow = () => JSON.stringify({ ents: ents(), cons: S().f.cons, dims: S().f.dims });
 function keep() { SK.undo.push(stateNow()); if (SK.undo.length > 200) SK.undo.shift(); SK.redoWas = SK.redoStack.splice(0); emit('history'); }
 /* the last keep() taken back, when nothing came of the change (what could be redone still can be) */
 function unkeep() { SK.undo.pop(); SK.redoStack.push(...(SK.redoWas || []).splice(0)); emit('history'); }
+/* two states of a sketch the same but for the solver's last figures */
+function sameNumbers(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-5;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return a === b;
+  const k = Object.keys(a);
+  return k.length === Object.keys(b).length && k.every(x => sameNumbers(a[x], b[x]));
+}
 function sketchStep(from, onto) {
   // a dimension whose value is still being asked for is the last thing done: it goes
   if (SK.dimInput && SK.dimInput.isNew && from === SK.undo) { dimInputClose(true); return true; }
@@ -8991,7 +9072,15 @@ function dimShape(id, seed) {
   return true;
 }
 function sketchUp() {
-  if (SK.drag) { const d = SK.drag; SK.drag = null; if (d.moved) resolve(); return; }
+  if (SK.drag) {
+    const d = SK.drag; SK.drag = null;
+    if (!d.moved) return;
+    // (nothing gave way: no step to undo, and what could be redone still can be)
+    const was = SK.undo[SK.undo.length - 1], still = was && sameNumbers(JSON.parse(was), JSON.parse(stateNow()));
+    if (still) { Object.assign(S().f, JSON.parse(was)); unkeep(); }
+    resolve();
+    return;
+  }
   if (SK.box) {
     const b = SK.box; SK.box = null;
     if (Math.abs(b.x1 - b.x0) > 3 || Math.abs(b.y1 - b.y0) > 3) {
@@ -9231,7 +9320,7 @@ function dimInputCommit() {
     const fixed = D.isNew && addsNothing(f.ents, f.cons, f.dims, d) ? fmtNum(Math.abs(dimMeasure(f.ents, d)), 3) + unit : null;
     toast(fixed ? 'The others already fix this at ' + fixed + ': it cannot be ' + fmtNum(v, 3) + unit + ' as well (over-constrained). Taken back' : 'That dimension cannot hold with the others (over-constrained): taken back', true);
   }
-  else if (D.isNew && addsNothing(f.ents, f.cons, f.dims, d)) toast('This dimension adds nothing: the others already fix it at ' + fmtNum(v, 3) + unit + '. While it is here they cannot be changed to anything else: delete it to free them', true);
+  else if (D.isNew && addsNothing(f.ents, f.cons, f.dims, d)) { SK.dimSaid = { id: d.id, text: 'This dimension adds nothing: the others already fix it at ' + fmtNum(v, 3) + unit + '. While it is here they cannot be changed to anything else: delete it to free them' }; toast(SK.dimSaid.text, true); }
   inp.remove(); SK.dimInput = null;
   resolve();
 }
@@ -9295,15 +9384,26 @@ function shownPlanes() {
 const planeSize = () => { let s = 0; for (const o of V.parts.values()) { const b = o.userData.p.bbox; s = Math.max(s, ...b[1].map((v, i) => Math.abs(v - b[0][i]))); } return s ? Math.max(10, s * 0.3) : 30; };
 function planeCorners(P) { const s = P.std ? planeSize() : planeSize() * 0.8; return [[-s, -s], [s, -s], [s, s], [-s, s]].map(q => toWorld(P.F, q)); }
 const inPoly = (P, q) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-/* what of the overlay is under a screen point: a plane, or a sketch's region, shape or point */
-function overlayPick(sx, sy, want) {
+/* a plane's name, by its corner: where it is written, and which plane's is under a screen point */
+const LABEL_FONT = '11px system-ui, sans-serif', labelSpot = cs => [cs[3][0] + 4, cs[3][1] + 13];
+function labelAt(sx, sy) {
+  const cv = document.getElementById('over'), c = cv && !app.sketch && !app.drw && cv.getContext('2d');
+  if (!c) return null;
+  c.save(); c.font = LABEL_FONT;
+  const P = shownPlanes().reverse().find(x => { const [x0, y0] = labelSpot(planeCorners(x).map(project)); return sx >= x0 - 2 && sx <= x0 + c.measureText(x.name).width + 2 && sy >= y0 - 11 && sy <= y0 + 4; });
+  c.restore();
+  return P ? { kind: 'plane', ...P.key, name: P.name } : null;
+}
+/* what of the overlay is under a screen point: a plane, or a sketch's region, shape or point. face: the face of the model
+   there (pickAt), which hides a region behind it. all: a plane's border counts behind a part too */
+function overlayPick(sx, sy, want, { face, all } = {}) {
   if (want === 'plane' || want === 'any') {
     // anywhere in a plane counts; where planes overlap on screen, the one in front there (nearest the eye)
     let best = null, bz = -Infinity;
     const r = rayAt(sx, sy);
     for (const P of shownPlanes()) {
       const cs = planeCorners(P).map(project), inside = inPoly(cs, [sx, sy]);
-      if (!inside && edgeNear(cs, sx, sy) >= 8) continue;
+      if (!inside) { const e = edgeNear(cs, sx, sy); if (e.d >= 8 || (!all && behindFace(e.p, pickAt(e.p[0], e.p[1], 'face')))) continue; }
       const uv = rayPlane(r, P.F), z = uv ? project(toWorld(P.F, uv))[2] : -Infinity, zz = inside ? z : -1e30;   // (a plane seen edge on: by its line, behind any plane the pointer is in)
       if (zz > bz || !best) { bz = zz; best = P; }
     }
@@ -9318,11 +9418,12 @@ function overlayPick(sx, sy, want) {
       if (best) return { kind: 'sketchEnt', sketch: f.id, ent: best.id };
       continue;
     }
-    if (want === 'regions' || want === 'any' || want === 'region') { const R = regionsShown(f), r = regionAt(R, uv); if (r) return { kind: 'region', sketch: f.id, pt: r.pt.map(v => +v.toFixed(6)) }; }
+    if (want === 'regions' || want === 'any' || want === 'region') { const R = regionsShown(f), r = regionAt(R, uv); if (r && !behindFace(project(toWorld(F, uv)), face)) return { kind: 'region', sketch: f.id, pt: r.pt.map(v => +v.toFixed(6)) }; }
   }
   return null;
 }
-function edgeNear(cs, sx, sy) { let d = Infinity; for (let i = 0; i < cs.length; i++) { const a = cs[i], b = cs[(i + 1) % cs.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((sx - a[0]) * dx + (sy - a[1]) * dy) / L2)); d = Math.min(d, Math.hypot(a[0] + dx * t - sx, a[1] + dy * t - sy)); } return d; }
+/* the nearest point of a closed outline on the screen, with its depth, and how far it is */
+function edgeNear(cs, sx, sy) { let d = Infinity, p = null; for (let i = 0; i < cs.length; i++) { const a = cs[i], b = cs[(i + 1) % cs.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((sx - a[0]) * dx + (sy - a[1]) * dy) / L2)); const n = Math.hypot(a[0] + dx * t - sx, a[1] + dy * t - sy); if (n < d) { d = n; p = a.map((v, k) => v + (b[k] - v) * t); } } return { d, p }; }
 const COLS = () => (isDark() ? { ink: '#e9e6df', free: '#4f9ef0', con: '#9aa3ae', sel: '#f0a040', hov: '#f7c27a', plane: 'rgba(120,170,220,', glyph: '#1c1f24', glyphBg: '#cfd6de', dim: '#f2d27a', sk: '#7fb2e8', region: 'rgba(224,137,46,' }
   : { ink: '#1f232a', free: '#1f6fd0', con: '#7c8591', sel: '#d0701a', hov: '#e9a14a', plane: 'rgba(60,110,170,', glyph: '#fff', glyphBg: '#4a5360', dim: '#8a5a00', sk: '#3d6fa8', region: 'rgba(224,137,46,' });
 function drawOverlay() {
@@ -9343,7 +9444,7 @@ function drawOverlay() {
     c.beginPath(); cs.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath();
     c.fillStyle = C.plane + (isSel ? '0.28)' : isHov ? '0.2)' : '0.04)'); c.fill();
     c.strokeStyle = isSel ? C.sel : isHov ? C.hov : C.plane + '0.45)'; c.lineWidth = isSel || isHov ? 2 : 1; c.stroke();
-    c.fillStyle = isSel ? C.sel : C.plane + '0.9)'; c.font = '11px system-ui, sans-serif'; c.fillText(P.name, cs[3][0] + 4, cs[3][1] + 13);
+    c.fillStyle = isSel ? C.sel : C.plane + '0.9)'; c.font = LABEL_FONT; c.fillText(P.name, ...labelSpot(cs));
   }
   // sketches not being edited: their shapes, and their regions lit when they can be chosen
   for (const { f, F } of shownSketches()) {
@@ -9515,6 +9616,9 @@ function imageOpen() {
         const e = { id: sketchId('i'), t: 'image', c: [0, 0], w: 100, ar: img.naturalHeight / (img.naturalWidth || 1), rot: 0, data: String(rd.result), k: true };
         keep(); S().f.ents.push(e); resolve(); entEdit(e.id);
         toast('The picture is in the sketch, 100 mm wide: set its width, and drag it by its corner point');
+        // (all of it in view: where the view was close in on something small it is drawn back, about its middle)
+        const past = Math.max(...imageCorners(e).map(toScreen).map(q => Math.max(Math.abs(2 * q[0] / V.w - 1), Math.abs(2 * q[1] / V.h - 1))));
+        if (past > 1) animateTo(V.q, V.target, V.hh * past * 1.1);
       };
       img.onerror = () => toast('That file is not a picture this browser can read', true);
       img.src = String(rd.result);
@@ -9888,7 +9992,7 @@ const FEATURE_FORMS = {
   thread: [['faces', 'Round faces to thread (a hole at the tap drill, or a shaft)', 'sel', { pick: 'faces' }], ['size', 'Thread', 'select', { options: () => THREADS.map(t => [t.size, threadWords(t)]) }], ['full', 'The whole length of the face', 'check'], ['length', 'Length', 'expr', { unit: 'len', show: f => !f.full }]],
   delete: [['targets', 'Parts to delete', 'sel', { pick: 'parts' }]],
   boolean: [['op', '', 'seg', { options: [['union', 'Union'], ['subtract', 'Subtract'], ['intersect', 'Intersect']] }], ['targets', 'Parts', 'sel', { pick: 'parts' }], ['tools', 'Tools', 'sel', { pick: 'parts', show: f => f.op !== 'union' }], ['keep', 'Keep the tools', 'check', { show: f => f.op !== 'union' }]],
-  import: [['file', 'STEP file', 'file']],
+  import: [['file', 'File', 'file']],
 };
 /* a thread's size from the round face it is put on: the size whose tap drill (a hole) or major diameter (a shaft) it is */
 function threadSizeFor(f, picks) {
@@ -10075,8 +10179,36 @@ function editOverlay(c) {
     const e = f.axis && f.axis.e && sk && sk.ents.find(x => x.id === f.axis.e);
     if (e && e.t === 'line' && F) { const a = project(toWorld(F, e.a)), b = project(toWorld(F, e.b)); c.strokeStyle = C.line; c.lineWidth = 3.5; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); }
   }
+  if (f.type === 'extrude' && f.op === 'remove' && pv && pv.way && pv.tool && pv.rep.id === f.id) wayArrow(c, pv);
   c.restore();
 }
+/* the way a cut goes and how deep: an arrow from the sketch to the end of the cut (one through everything: a short way on) */
+function wayArrow(c, pv) {
+  const { o, n, both, on } = pv.way, p = pv.tool.pos, a = project(o), px = V.h / (2 * V.hh);
+  let lo = 0, hi = 0;
+  for (let k = 0; k < p.length; k += 3) { const d = (p[k] - o[0]) * n[0] + (p[k + 1] - o[1]) * n[1] + (p[k + 2] - o[2]) * n[2]; lo = Math.min(lo, d); hi = Math.max(hi, d); }
+  c.strokeStyle = c.fillStyle = '#d04040'; c.lineWidth = 2.5; c.lineCap = 'round'; c.setLineDash([]);
+  for (const d of both ? [hi, lo] : [hi]) {
+    const far = on ? Math.sign(d) * Math.min(Math.abs(d), 90 / px) : d, b = project(o.map((v, i) => v + n[i] * far)), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+    if (L < 6) continue;                                     // (looked at along the cut)
+    const ux = dx / L, uy = dy / L, w = Math.min(9, L * 0.6);
+    c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0] - ux * w * 0.8, b[1] - uy * w * 0.8); c.stroke();
+    c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(b[0] - ux * w - uy * w * 0.5, b[1] - uy * w + ux * w * 0.5); c.lineTo(b[0] - ux * w + uy * w * 0.5, b[1] - uy * w - ux * w * 0.5); c.closePath(); c.fill();
+  }
+}
+/* a new extrude up to a face goes towards it: Opposite direction set by the side of its start the face is on (a cut goes
+   against the normal unless it is ticked), until it is ticked or unticked by hand. True when it changed */
+async function faceWay(E) {
+  const f = E.f, from = f.sketch || (f.faces && f.faces[0]);
+  if (!E.isNew || E.ownWay || f.type !== 'extrude' || f.end !== 'upto' || !f.upto || !from) return false;
+  let d;
+  try { d = await kernelAsk('side', { from, ref: f.upto }); } catch (err) { return false; }
+  const flip = (d < 0) !== (f.op === 'remove');
+  if (app.editing !== E || E.ownWay || Math.abs(d) < 1e-6 || flip === !!f.flip) return false;
+  f.flip = flip;
+  return true;
+}
+const wayAgain = E => faceWay(E).then(x => { if (x) { showDialog(); regenSoon(0); } });
 /* a ref for a pick: planes and regions as they are, model items from the kernel */
 async function refFor(s) {
   if (s.kind === 'plane') return s.std ? { std: s.std } : { feature: s.feature };
@@ -10098,6 +10230,7 @@ async function fieldPick(p) {
       E.auto = false; f.sketch = null; f.regions = [];
       const i = f.faces.findIndex(x => Math.hypot(...x.pt.map((v, j) => v - r.pt[j])) < 1e-6);
       if (i >= 0) f.faces.splice(i, 1); else f.faces.push(r);
+      await faceWay(E);
       showDialog(); regenSoon(120);
       return true;
     }
@@ -10143,6 +10276,8 @@ async function fieldPick(p) {
       if (i >= 0) L.splice(i, 1); else { L.push(r); if (kind === 'edges' && r.kind === 'face') toast('The whole face is chosen: every edge round it. Click an edge for just that one (turn the part if it is behind).'); }
     }
   }
+  if (k === 'upto' || kind === 'regions') await faceWay(E);
+  if (app.editing !== E) return true;
   showDialog(); regenSoon(120);
   return true;
 }
@@ -10189,7 +10324,7 @@ function selField(E, fd) {
   if (kind === 'regions' && f.faces && f.faces.length) { n = f.faces.length; what = n + ' ' + (n === 1 ? 'face' : 'faces') + ' of the model'; }
   else if (kind === 'regions') { n = f.regions.length; what = n ? n + ' ' + (n === 1 ? 'region' : 'regions') + ' of ' + sketchName(f.sketch) : ''; }
   else if (kind === 'sketch') what = v ? sketchName(v) : '';
-  else if (kind === 'plane') what = v ? (v.std ? STD_PLANES[v.std].name + ' plane' : v.feature ? sketchName(v.feature) : 'a face') : '';
+  else if (kind === 'plane') what = v ? (v.std ? STD_PLANES[v.std].name + ' plane' : v.feature ? sketchName(v.feature) : planeWords(v)) : '';
   else if (kind === 'sketchLine') what = v ? axisWords(f) : '';
   else if (kind === 'sections') what = f.sections.map(s => sketchName(s.sketch)).join(', ');
   else if (kind === 'features') what = v.map(id => sketchName(id)).join(', ');
@@ -10209,7 +10344,7 @@ const partName = id => { const ps = app.result ? app.result.parts : [], i = ps.f
 /* an Import feature's file: chosen from this computer or the cloud folders; one from the folders says so, with the
    newer upload when there is one, to take in (never taken in unasked) */
 function fileRow(f, label) {
-  const take = async (fl, src) => { const d = await importData(fl); f.file = fl.name; f.data = d.data; f.format = d.format; f.name = 'Import ' + fl.name.replace(/\.(step|stp|stl)$/i, ''); if (src) f.src = src; else delete f.src; showDialog(); regenSoon(0); };
+  const take = async (fl, src) => { const no = await notModel(fl); if (no) { toast(no, true); return; } const d = await importData(fl); f.file = fl.name; f.data = d.data; f.format = d.format; f.name = 'Import ' + fl.name.replace(/\.(step|stp|stl)$/i, ''); if (src) f.src = src; else delete f.src; showDialog(); regenSoon(0); };
   const from = f.src ? h('p', { class: 'rt-subsmall' }, 'From “' + f.src.name + '” in your files, version ' + f.src.v + '.') : null;
   if (from) newerCloudFile(f.src).then(v => { if (!v || !from.isConnected) return; from.append(' ', h('button', { type: 'button', class: 'rt-link', onclick: async () => {
     try { const got = await readCloudFile(f.src.id); await take(new File([got.bytes], f.src.name), Object.assign({}, f.src, { v: got.version || v })); } catch (err) { toast('Could not read “' + f.src.name + '”: ' + err.message, true); }
@@ -10237,9 +10372,9 @@ function showDialog() {
     if (more && more.show && !more.show(f)) continue;
     if (kind === 'expr') rows.push(exprField(f, key, label, more.unit));
     else if (kind === 'sel') rows.push(selField(E, fd));
-    else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; showDialog(); regenSoon(0); } }), label));
+    else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; if (key === 'flip') E.ownWay = true; showDialog(); regenSoon(0); } }), label));
     else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s)); }
-    else if (kind === 'seg') rows.push(h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': featureLabel(f.type) + ' kind' }, ...more.options.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'data-key': key, 'data-val': v, 'aria-checked': String(f[key] === v), class: f[key] === v ? 'on' : null, onclick: () => { f[key] = v; if (key === 'of') f.items = []; if (key === 'op' && E.auto) { const sk = app.doc.features.find(x => x.id === f.sketch); if (sk) f.regions = f.split ? splitDefaultPts(sk, f.type === 'extrude' && v === 'remove') : defaultRegionPts(sk.ents, v === 'remove'); } if (E.field) activate(E.field.key); else showDialog(); regenSoon(0); } }, t))));
+    else if (kind === 'seg') rows.push(h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': featureLabel(f.type) + ' kind' }, ...more.options.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'data-key': key, 'data-val': v, 'aria-checked': String(f[key] === v), class: f[key] === v ? 'on' : null, onclick: () => { f[key] = v; if (key === 'of') f.items = []; if (key === 'op' && E.auto) { const sk = app.doc.features.find(x => x.id === f.sketch); if (sk) f.regions = f.split ? splitDefaultPts(sk, f.type === 'extrude' && v === 'remove') : defaultRegionPts(sk.ents, v === 'remove'); } if (E.field) activate(E.field.key); else showDialog(); regenSoon(0); if (key === 'op') wayAgain(E); } }, t))));
     else if (kind === 'file') rows.push(fileRow(f, label));
   }
   const rep = app.result && app.result.preview && app.result.preview.rep;
@@ -10255,6 +10390,9 @@ function hideDialog() { const box = document.getElementById('featureDialog'); if
 function okDialog() {
   const E = app.editing;
   if (!E || E.sketchPlane) return;
+  // (a new one that makes nothing is not put in the list: something else has to be chosen. A saved one can be left so)
+  const rep = app.result && app.result.preview && app.result.preview.rep;
+  if (E.isNew && rep && rep.id === E.f.id && !rep.ok && /^it makes nothing/.test(rep.error) && !regenPending()) { toast(featureLabel(E.f.type) + ' makes nothing as it is. Change what it takes or how far it goes, or press Cancel.', true); return; }
   checkpoint();
   const f = E.f;
   if (E.isNew) {
@@ -10524,7 +10662,7 @@ function renderParts() {
   const box = document.getElementById('partsList');
   if (!box) return;
   const parts = app.result ? app.result.parts : [];
-  document.getElementById('partsCount').textContent = '(' + parts.length + ')';
+  document.getElementById('partsCount').textContent = '(' + parts.length + ')' + beforeWords();
   box.replaceChildren(...parts.map((p, i) => {
     const look = partLook(app.doc, p.id, i), sel = app.sel.some(s => s.kind === 'part' && s.part === p.id);
     const colour = h('input', { type: 'color', value: look.colour, 'aria-label': 'Colour of ' + look.name, title: 'Appearance', onchange: e => setPartLook(p.id, 'colour', e.target.value) });
@@ -10543,6 +10681,8 @@ function renderParts() {
   }));
   emit('icons', box);
 }
+/* while a feature's dialog is open the model is the one before it: said beside what is counted and measured */
+const beforeWords = () => (app.editing && !app.editing.sketchPlane && !app.asm ? ' before ' + app.editing.f.name : '');
 /* ---------- measure: what the selection measures, in the view's corner ---------- */
 let measureSeq = 0;
 async function measureShown() {
@@ -10566,7 +10706,7 @@ async function measureShown() {
   const body = h('dl', { id: 'measureRows' }, ...R.rows.flatMap(r => (r.length === 1 ? [h('dt', { class: 'grp' }, r[0]), h('dd', { class: 'grp' })] : [h('dt', null, r[0]), h('dd', Object.assign({ onclick: e => copy(r[2], e.currentTarget) }, r[2] !== undefined && r[2] !== null ? { title: 'Click to copy', class: 'num' } : {}), r[1])])));
   body.hidden = !open;
   const tab = h('button', { type: 'button', class: 'cad-mtab', id: 'measureTab', 'aria-expanded': String(open), 'aria-controls': 'measureRows', title: open ? 'Hide the other measurements' : 'Show every measurement of the selection' },
-    h('span', { class: 'k' }, R.head[0]), h('span', { class: 'v' }, R.head[1]), h('span', { class: 'car', 'aria-hidden': 'true' }, open ? '▾' : '▴'));
+    h('span', { class: 'k' }, R.head[0] + beforeWords()), h('span', { class: 'v' }, R.head[1]), h('span', { class: 'car', 'aria-hidden': 'true' }, open ? '▾' : '▴'));
   tab.addEventListener('click', () => { try { if (measureOpen()) localStorage.setItem(MEASURE_KEY, 'shut'); else localStorage.removeItem(MEASURE_KEY); } catch (err) { /* this visit */ } measureWide = !open; measureShown(); });
   box.replaceChildren(body, tab);
   box.hidden = false;
@@ -10753,12 +10893,12 @@ function renameTab(id, name) {
   if (!t || !name || name === t.name || !editGate()) return false;
   checkpoint(); t.name = name; changed(); renderTabs(); return true;
 }
-function deleteTab(id) {
+async function deleteTab(id) {
   const t = tabOf(id);
   if (!t || !editGate()) return false;
   if (t.kind === 'studio' && studios().length === 1) { toast('A document keeps at least one Part Studio'); return false; }
   const used = (t.kind === 'studio' || t.kind === 'assembly' ? app.file.tabs.filter(a => a.kind === 'assembly' && a.instances.some(I => I.studio === id || I.asm === id)).map(a => a.name) : []).concat(app.file.tabs.filter(a => a.kind === 'drawing' && a.of === id).map(a => a.name + ' (its dimensions)'));
-  if (!confirm('Delete “' + t.name + '”?' + (used.length ? ' Its parts go from ' + used.join(', ') + ' too.' : '') + ' Undo brings it back.')) return false;
+  if (!await askFirst('Delete “' + t.name + '”?', (used.length ? 'Its parts go from ' + used.join(', ') + ' too. ' : '') + 'Undo brings it back.', 'Delete') || tabOf(id) !== t) return false;
   if (app.sketch) { toast('Finish the sketch first'); return false; }
   checkpoint();
   const i = app.file.tabs.indexOf(t);
@@ -11884,10 +12024,11 @@ function addSheet() {
   changed();
   return D.at;
 }
-function deleteSheet() {
+async function deleteSheet() {
   const D = app.drw; if (!D || !editGate()) return false;
   if (D.sheets.length < 2) { toast('A drawing keeps at least one sheet'); return false; }
-  if (!confirm('Delete “' + D.sheets[D.at].name + '” and everything on it? Undo brings it back.')) return false;
+  const sh = D.sheets[D.at];
+  if (!await askFirst('Delete “' + sh.name + '”?', 'Everything on it goes too. Undo brings it back.', 'Delete') || app.drw !== D || D.sheets[D.at] !== sh) return false;
   checkpoint();
   D.sheets.splice(D.at, 1); D.at = Math.max(0, D.at - 1); DR.key = ''; DR.cam = null; DR.sel = null; DR.data = null;
   changed();
@@ -11930,23 +12071,28 @@ const MODEL_KINDS = { edges: 'any', faces: 'face', face: 'face', edge: 'edge', p
 function pickHere(sx, sy) {
   const want = fieldWants();
   // (an extrude takes a sketch's region or, where there is none under the pointer, a face of the model)
-  if (want === 'regions' && app.editing && app.editing.f.type === 'extrude') return overlayPick(sx, sy, 'regions') || pickAt(sx, sy, 'face');
+  if (want === 'regions' && app.editing && app.editing.f.type === 'extrude') { const face = pickAt(sx, sy, 'face'); return overlayPick(sx, sy, 'regions', { face }) || face; }
   if (want === 'regions' || want === 'sections') return overlayPick(sx, sy, 'regions');
   if (want === 'sketchLine') return overlayPick(sx, sy, 'sketchLine') || axisAt(sx, sy);
   if (want === 'sketch') return overlayPick(sx, sy, 'sketch') || overlayPick(sx, sy, 'regions') || (app.editing.f.type === 'hole' ? pickAt(sx, sy, 'face') : null);
   if (want === 'features') return null;
-  if (want === 'plane') return pickAt(sx, sy, 'face') || overlayPick(sx, sy, 'plane');
+  // (a plane by its name; then a face, or the one just beside the pointer; then a plane, anywhere in it)
+  if (want === 'plane') return labelAt(sx, sy) || pickAt(sx, sy, 'face') || faceNear(sx, sy) || overlayPick(sx, sy, 'plane');
   if (want === 'edges') return pickAt(sx, sy, 'edge') || pickAt(sx, sy, 'face');
   if (want) return pickAt(sx, sy, MODEL_KINDS[want] || 'any');
   const f = app.filter;
-  if (f === 'plane') return overlayPick(sx, sy, 'plane');
+  if (f === 'plane') return labelAt(sx, sy) || overlayPick(sx, sy, 'plane', { all: true });
   if (f === 'region') return overlayPick(sx, sy, 'regions');
-  // anything: a model vertex or edge first, then a sketch's region, then a face, then a plane
+  // anything: a plane's name, a model vertex or edge, then a sketch's region (one behind the face there is hidden), then
+  // a face, then a plane (just off a face, the face). With other things chosen a plane is not looked for (pointerup)
+  const planes = f === 'any' && !app.sel.some(s => s.kind !== 'plane'), nm = planes && labelAt(sx, sy);
+  if (nm) return nm;
   const m = pickAt(sx, sy, f);
   if (m && m.kind !== 'face' && m.kind !== 'part') return m;
-  if (f === 'any') { const r = overlayPick(sx, sy, 'regions'); if (r) return r; }
+  if (f === 'any') { const r = overlayPick(sx, sy, 'regions', { face: m }); if (r) return r; }
   if (m) return m;
-  return f === 'any' ? overlayPick(sx, sy, 'any') : null;
+  const p = f === 'any' ? overlayPick(sx, sy, 'any') : null;
+  return (planes && p && p.kind === 'plane' && faceNear(sx, sy)) || p;
 }
 const sameSel = (a, b) => a && b && a.kind === b.kind && a.part === b.part && a.index === b.index && a.std === b.std && a.feature === b.feature && a.sketch === b.sketch && JSON.stringify(a.pt) === JSON.stringify(b.pt);
 function selectPick(p, add) {
@@ -12049,11 +12195,9 @@ function wirePointer() {
     // a sketch (a shape of it, or one of its regions): opened to edit
     const se = overlayPick(sx, sy, 'sketch') || (!pickAt(sx, sy, 'face') ? overlayPick(sx, sy, 'regions') : null);
     if (se && se.sketch) { const i = app.doc.features.findIndex(f => f.id === se.sketch); if (i >= 0) { app.sel = []; emit('sel'); editFeature(i); return; } }
-    // a plane (by its border, or anywhere in it once it is the one selected): a sketch started on it
-    const sel0 = app.sel.length === 1 && app.sel[0].kind === 'plane' ? app.sel[0] : null, pl = overlayPick(sx, sy, 'any'), inPl = sel0 && overlayPick(sx, sy, 'plane');
-    const plane = pl && pl.kind === 'plane' ? pl : inPl && inPl.kind === 'plane' && (inPl.std ? inPl.std === sel0.std : inPl.feature === sel0.feature) && !pickAt(sx, sy, 'face') ? inPl : null;
+    // a plane (by its name, or anywhere in it that no face of the model covers): a sketch started on it
+    const p = pickAt(sx, sy, 'face') || faceNear(sx, sy), pl = labelAt(sx, sy) || (p ? null : overlayPick(sx, sy, 'any')), plane = pl && pl.kind === 'plane' ? pl : null;
     if (plane) { app.sel = []; emit('sel'); openFeature('sketch', { plane: plane.std ? { std: plane.std } : { feature: plane.feature } }); return; }
-    const p = pickAt(sx, sy, 'face');
     if (!p) { fit(); return; }
     // the feature that made the face (its names begin with the feature's id), opened to edit
     try {
@@ -12264,10 +12408,10 @@ function openDocData(d, label, opts) {
   if (label) toast('Opened ' + label);
   return true;
 }
-function newDocument() {
+async function newDocument() {
   // (nothing in it yet, and nothing beside it: a new one would be the same, with an Undo step for nothing)
   if (app.file.tabs.length === 1 && !app.sketch && !app.editing && !app.doc.features.length && !app.doc.variables.length && !cloud) { toast('This Part Studio is new already: nothing has been drawn in it'); return; }
-  if (app.doc.features.length && !confirm('Start a new Part Studio? This one stays in Undo, and in its file if you saved it.')) return;
+  if (app.doc.features.length && !await askFirst('Start a new Part Studio?', 'This one goes from the page. Undo brings it back, until you close or reload the page.', 'Start new')) return;
   checkpoint();
   openDocData(newDoc(), null, { fresh: true });
   track('new', 'cad');
@@ -12278,16 +12422,33 @@ function saveFile() {
   if (!savesToCloud()) { app.unsaved = false; emit('saved'); }
   track('save', 'cad-file');
 }
+/* saved before something goes (ui/app.js askFirst): in the cloud, once its dialog there is done with, or as a file. Is it kept */
+async function keepFirst() {
+  await saveBench();
+  const dlg = document.getElementById('cloudNewDialog');
+  if (dlg && dlg.open) await new Promise(r => dlg.addEventListener('close', () => setTimeout(r), { once: true }));
+  if (app.unsaved) toast('It was not saved, so nothing has been changed', true);
+  return !app.unsaved;
+}
 function openFile() {
   const inp = h('input', { type: 'file', accept: '.jekcad,.json,.step,.stp,.stl' });
   inp.addEventListener('change', () => { if (inp.files[0]) openAnyFile(inp.files[0]); });
   inp.click();
 }
 async function openAnyFile(file) {
-  if (/\.(step|stp|stl)$/i.test(file.name)) return importStep(file);
+  if (/\.(step|stp|stl|dxf|png|jpe?g|webp)$/i.test(file.name)) return importStep(file);
   let d;
-  try { d = JSON.parse(await file.text()); } catch (err) { toast('That file is not a .jekcad (it is not JSON)', true); return false; }
+  try { d = JSON.parse(await file.text()); } catch (err) { toast(/\.(jekcad|json)$/i.test(file.name) ? 'That file is not a .jekcad (it is not JSON)' : await notModel(file), true); return false; }
   return openDocData(d, '“' + file.name + '”');
+}
+/* why a file cannot be imported as a model, by its name ('' for one that can be tried: a STEP file under another name too) */
+async function notModel(file) {
+  if (/\.(step|stp|stl)$/i.test(file.name)) return '';
+  if (/\.dxf$/i.test(file.name)) return 'A DXF drawing goes into a sketch: press Sketch, choose a plane, then Insert a DXF drawing';
+  if (/\.(png|jpe?g|webp)$/i.test(file.name)) return 'A picture goes into a sketch: press Sketch, choose a plane, then Insert a picture';
+  if (/\.jekcad$/i.test(file.name)) return '“' + file.name + '” is a JEKcad document: use File › Open';
+  if (/^\s*ISO-10303-21/.test(await file.slice(0, 200).text())) return '';
+  return 'JEKcad cannot read “' + file.name + '”: it imports STEP and STL files, and opens .jekcad files';
 }
 /* what an Import feature keeps of its file: a STEP file's text, or an STL file's bytes as base64 (it may be binary) */
 async function importData(file) {
@@ -12302,15 +12463,31 @@ async function importData(file) {
 async function importStep(file, src) {
   if (!editGate()) return false;
   if (!file) { chooseFile({ kinds: ['step', 'stl'], title: 'Import a STEP or STL file' }).then(got => { if (got) importStep(got.file, got.src); }); return false; }
+  const no = await notModel(file);
+  if (no) { toast(no, true); return false; }
   const { data, format } = await importData(file);
   if (data.length > 9.5e6) toast('That file is large: the Part Studio can be saved as a file, but the cloud keeps documents up to 10 MB', true);
+  const future = app.future.slice(), unsaved = app.unsaved;
   checkpoint();
-  const at = appliedCount(app.doc), f = newFeature(app.doc, 'import', Object.assign({ file: file.name, data, format, name: 'Import ' + file.name.replace(/\.(step|stp|stl)$/i, '') }, src ? { src } : {}));
-  app.doc.features.splice(at, 0, f);
-  if (app.doc.rollback !== null) app.doc.rollback++;
+  const step = app.history[app.history.length - 1], doc = app.doc, plain = file.name.replace(/\.(step|stp|stl)$/i, '');
+  const at = appliedCount(doc), f = newFeature(doc, 'import', Object.assign({ file: file.name, data, format, name: 'Import ' + plain }, src ? { src } : {}));
+  doc.features.splice(at, 0, f);
+  if (doc.rollback !== null) doc.rollback++;
+  // (one part: named by its file. Several keep their numbers)
+  if (plain.trim()) doc.parts[f.id] = { name: plain.trim().slice(0, 80) };
   changed();
   const out = await regenNow();
   const rep = out && out.features.find(r => r.id === f.id);
+  if (rep && rep.ok && rep.info.solids > 1 && doc.parts[f.id] && doc.parts[f.id].name === plain.trim().slice(0, 80)) { delete doc.parts[f.id].name; changed(); }
+  // a file that could not be read leaves nothing behind: no feature, and Undo and Redo as they were (nothing else done meanwhile)
+  if (rep && !rep.ok && app.doc === doc && !app.editing && !app.sketch && app.history[app.history.length - 1] === step) {
+    doc.features.splice(doc.features.indexOf(f), 1); delete doc.parts[f.id];
+    if (doc.rollback !== null) doc.rollback--;
+    app.history.pop(); app.future.push(...future); emit('history');
+    changed(); app.unsaved = unsaved; emit('saved');
+    toast('Could not import ' + file.name + ': ' + rep.error, true);
+    return false;
+  }
   if (rep && rep.ok) { toast('Imported ' + file.name + ': ' + rep.info.solids + ' solid' + (rep.info.solids === 1 ? '' : 's') + (format === 'stl' ? ' from ' + rep.info.triangles + ' triangles, taken as millimetres' + (rep.info.open ? ' (' + rep.info.open + ' open surface' + (rep.info.open === 1 ? '' : 's') + ' left out)' : '') : '')); fit(); }
   else if (rep) toast('Could not import ' + file.name + ': ' + rep.error, true);
   track('import', format === 'stl' ? 'cad-stl' : 'cad-step');
@@ -12367,7 +12544,7 @@ function exportBom() {
   return true;
 }
 function wireFiles() {
-  appHooks.cadExportBom = exportBom;
+  appHooks.cadExportBom = exportBom; appHooks.cadKeepFirst = keepFirst;
   appHooks.cadExportPdf = exportPdf;
   appHooks.cadExportDxf = exportDxf;
   appHooks.cadSaveLater = scheduleSave;

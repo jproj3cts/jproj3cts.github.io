@@ -364,3 +364,15 @@ CB-96 (a flag on new constraints), CB-97, CB-99, CB-102 (shared), and the materi
 **Decided by the owner, 24 Dec 2026:** fixes may add optional fields to the .jekcad format, files saved before opening exactly as they did.
 That frees CB-21 (a second direction), CB-47 (where a dimension stands), CB-70 and CB-73 (a drawing's dimension held to a centre or a cut's
 corner), CB-96 and CB-110 (new constraints and new sketches only, by a flag; saved parts do not turn).
+
+## Fixed from batch 2, 24 Dec 2026 (each with a test)
+In full: CB-71, 72, 75 to 78, 80, 82, 86 to 92, 94, 95, 98, 100, 103 to 106, 107 to 109, 111 to 114.
+In part: CB-70 and CB-73 (refused with a word; the rest in hand), CB-74 (said on choosing the tool; no button), CB-81 (file names; not the
+material), CB-93 (words), CB-101 (new imports; no name asked at export), CB-110 (a feature that changes nothing is warned of).
+CB-96 is older than the campaign: the same cusp at 465c943.
+In hand since the owner's word on optional fields: CB-21, 47, 70, 73, 96, 110.
+
+CB-115: the sketch's Picture panel stays when the sketch is cancelled and can cover a dialog. CB-116: a second click of a double-click on a
+note in a drawing's panel misses, the row having moved. Both found by fixers, open.
+For the owner: Return in the Save / Start new / Cancel dialog goes on, as the browser's box did; the "Total mass" heading is on the
+screen, the CSV's still "Mass".

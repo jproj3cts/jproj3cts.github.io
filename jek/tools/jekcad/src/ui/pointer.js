@@ -1,8 +1,8 @@
 import { app, emit, redo, toast, undo } from './app.js';
-import { V, fit, normalTo, orbit, pan, pickAt, pickBox, viewFrom, zoomAt } from './view3d.js';
+import { V, faceNear, fit, normalTo, orbit, pan, pickAt, pickBox, viewFrom, zoomAt } from './view3d.js';
 import { DR, deleteDim, drwDown, drwKey, drwMove, drwUp, drwWheel } from './drawing.js';
 import { AS, asmDragEnd, asmDragMove, asmDragStart, deleteInstance, deleteMate, instMenuAt, matePick, triadAt } from './assembly.js';
-import { canDeleteSel, deleteSel, modelDimAt, modelDimEdit, modelDimHover, overlayPick, setBoxSel, sketchDbl, sketchDown, sketchKey, sketchMove, sketchRight, sketchUp } from './sketcher.js';
+import { canDeleteSel, deleteSel, labelAt, modelDimAt, modelDimEdit, modelDimHover, overlayPick, setBoxSel, sketchDbl, sketchDown, sketchKey, sketchMove, sketchRight, sketchUp } from './sketcher.js';
 import { axisAt, closeDialog, editFeature, fieldPick, fieldWants, okDialog, openFeature } from './dialog.js';
 import { kernelAsk } from '../page/kernel.js';
 import { deleteFeature, deletePart } from './panel.js';
@@ -21,23 +21,28 @@ const MODEL_KINDS = { edges: 'any', faces: 'face', face: 'face', edge: 'edge', p
 export function pickHere(sx, sy) {
   const want = fieldWants();
   // (an extrude takes a sketch's region or, where there is none under the pointer, a face of the model)
-  if (want === 'regions' && app.editing && app.editing.f.type === 'extrude') return overlayPick(sx, sy, 'regions') || pickAt(sx, sy, 'face');
+  if (want === 'regions' && app.editing && app.editing.f.type === 'extrude') { const face = pickAt(sx, sy, 'face'); return overlayPick(sx, sy, 'regions', { face }) || face; }
   if (want === 'regions' || want === 'sections') return overlayPick(sx, sy, 'regions');
   if (want === 'sketchLine') return overlayPick(sx, sy, 'sketchLine') || axisAt(sx, sy);
   if (want === 'sketch') return overlayPick(sx, sy, 'sketch') || overlayPick(sx, sy, 'regions') || (app.editing.f.type === 'hole' ? pickAt(sx, sy, 'face') : null);
   if (want === 'features') return null;
-  if (want === 'plane') return pickAt(sx, sy, 'face') || overlayPick(sx, sy, 'plane');
+  // (a plane by its name; then a face, or the one just beside the pointer; then a plane, anywhere in it)
+  if (want === 'plane') return labelAt(sx, sy) || pickAt(sx, sy, 'face') || faceNear(sx, sy) || overlayPick(sx, sy, 'plane');
   if (want === 'edges') return pickAt(sx, sy, 'edge') || pickAt(sx, sy, 'face');
   if (want) return pickAt(sx, sy, MODEL_KINDS[want] || 'any');
   const f = app.filter;
-  if (f === 'plane') return overlayPick(sx, sy, 'plane');
+  if (f === 'plane') return labelAt(sx, sy) || overlayPick(sx, sy, 'plane', { all: true });
   if (f === 'region') return overlayPick(sx, sy, 'regions');
-  // anything: a model vertex or edge first, then a sketch's region, then a face, then a plane
+  // anything: a plane's name, a model vertex or edge, then a sketch's region (one behind the face there is hidden), then
+  // a face, then a plane (just off a face, the face). With other things chosen a plane is not looked for (pointerup)
+  const planes = f === 'any' && !app.sel.some(s => s.kind !== 'plane'), nm = planes && labelAt(sx, sy);
+  if (nm) return nm;
   const m = pickAt(sx, sy, f);
   if (m && m.kind !== 'face' && m.kind !== 'part') return m;
-  if (f === 'any') { const r = overlayPick(sx, sy, 'regions'); if (r) return r; }
+  if (f === 'any') { const r = overlayPick(sx, sy, 'regions', { face: m }); if (r) return r; }
   if (m) return m;
-  return f === 'any' ? overlayPick(sx, sy, 'any') : null;
+  const p = f === 'any' ? overlayPick(sx, sy, 'any') : null;
+  return (planes && p && p.kind === 'plane' && faceNear(sx, sy)) || p;
 }
 const sameSel = (a, b) => a && b && a.kind === b.kind && a.part === b.part && a.index === b.index && a.std === b.std && a.feature === b.feature && a.sketch === b.sketch && JSON.stringify(a.pt) === JSON.stringify(b.pt);
 export function selectPick(p, add) {
@@ -140,11 +145,9 @@ export function wirePointer() {
     // a sketch (a shape of it, or one of its regions): opened to edit
     const se = overlayPick(sx, sy, 'sketch') || (!pickAt(sx, sy, 'face') ? overlayPick(sx, sy, 'regions') : null);
     if (se && se.sketch) { const i = app.doc.features.findIndex(f => f.id === se.sketch); if (i >= 0) { app.sel = []; emit('sel'); editFeature(i); return; } }
-    // a plane (by its border, or anywhere in it once it is the one selected): a sketch started on it
-    const sel0 = app.sel.length === 1 && app.sel[0].kind === 'plane' ? app.sel[0] : null, pl = overlayPick(sx, sy, 'any'), inPl = sel0 && overlayPick(sx, sy, 'plane');
-    const plane = pl && pl.kind === 'plane' ? pl : inPl && inPl.kind === 'plane' && (inPl.std ? inPl.std === sel0.std : inPl.feature === sel0.feature) && !pickAt(sx, sy, 'face') ? inPl : null;
+    // a plane (by its name, or anywhere in it that no face of the model covers): a sketch started on it
+    const p = pickAt(sx, sy, 'face') || faceNear(sx, sy), pl = labelAt(sx, sy) || (p ? null : overlayPick(sx, sy, 'any')), plane = pl && pl.kind === 'plane' ? pl : null;
     if (plane) { app.sel = []; emit('sel'); openFeature('sketch', { plane: plane.std ? { std: plane.std } : { feature: plane.feature } }); return; }
-    const p = pickAt(sx, sy, 'face');
     if (!p) { fit(); return; }
     // the feature that made the face (its names begin with the feature's id), opened to edit
     try {

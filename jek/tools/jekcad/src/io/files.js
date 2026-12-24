@@ -4,7 +4,7 @@ import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { drwDxf, drwPdf } from '../ui/drawing.js';
 import { asmItems, bomOf } from '../ui/assembly.js';
 import { bomCsv, drawingFile } from '../core/drawing.js';
-import { editGate, app, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, toast } from '../ui/app.js';
+import { editGate, app, askFirst, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, toast } from '../ui/app.js';
 import { track } from '../../../shared/io/usage.js';
 import { CAD_FORMAT, CAD_STORE_KEY, appliedCount, newDoc, newFeature, partLook } from '../core/doc.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -13,7 +13,7 @@ import { kernelAsk } from '../page/kernel.js';
 import { fit } from '../ui/view3d.js';
 import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../shared/io/earlier.js';
 import { placeNew } from '../../../shared/core/bench-place.js';
-import { cloud, cloudOpening, saver, savesToCloud } from './cloud.js';
+import { cloud, cloudOpening, saveBench, saver, savesToCloud } from './cloud.js';
 import { downloaded, hereSays } from '../../../shared/io/cloud-save.js';
 
 /* ==========================================================================
@@ -62,10 +62,10 @@ export function openDocData(d, label, opts) {
   if (label) toast('Opened ' + label);
   return true;
 }
-export function newDocument() {
+export async function newDocument() {
   // (nothing in it yet, and nothing beside it: a new one would be the same, with an Undo step for nothing)
   if (app.file.tabs.length === 1 && !app.sketch && !app.editing && !app.doc.features.length && !app.doc.variables.length && !cloud) { toast('This Part Studio is new already: nothing has been drawn in it'); return; }
-  if (app.doc.features.length && !confirm('Start a new Part Studio? This one stays in Undo, and in its file if you saved it.')) return;
+  if (app.doc.features.length && !await askFirst('Start a new Part Studio?', 'This one goes from the page. Undo brings it back, until you close or reload the page.', 'Start new')) return;
   checkpoint();
   openDocData(newDoc(), null, { fresh: true });
   track('new', 'cad');
@@ -76,16 +76,33 @@ export function saveFile() {
   if (!savesToCloud()) { app.unsaved = false; emit('saved'); }
   track('save', 'cad-file');
 }
+/* saved before something goes (ui/app.js askFirst): in the cloud, once its dialog there is done with, or as a file. Is it kept */
+async function keepFirst() {
+  await saveBench();
+  const dlg = document.getElementById('cloudNewDialog');
+  if (dlg && dlg.open) await new Promise(r => dlg.addEventListener('close', () => setTimeout(r), { once: true }));
+  if (app.unsaved) toast('It was not saved, so nothing has been changed', true);
+  return !app.unsaved;
+}
 export function openFile() {
   const inp = h('input', { type: 'file', accept: '.jekcad,.json,.step,.stp,.stl' });
   inp.addEventListener('change', () => { if (inp.files[0]) openAnyFile(inp.files[0]); });
   inp.click();
 }
 export async function openAnyFile(file) {
-  if (/\.(step|stp|stl)$/i.test(file.name)) return importStep(file);
+  if (/\.(step|stp|stl|dxf|png|jpe?g|webp)$/i.test(file.name)) return importStep(file);
   let d;
-  try { d = JSON.parse(await file.text()); } catch (err) { toast('That file is not a .jekcad (it is not JSON)', true); return false; }
+  try { d = JSON.parse(await file.text()); } catch (err) { toast(/\.(jekcad|json)$/i.test(file.name) ? 'That file is not a .jekcad (it is not JSON)' : await notModel(file), true); return false; }
   return openDocData(d, '“' + file.name + '”');
+}
+/* why a file cannot be imported as a model, by its name ('' for one that can be tried: a STEP file under another name too) */
+export async function notModel(file) {
+  if (/\.(step|stp|stl)$/i.test(file.name)) return '';
+  if (/\.dxf$/i.test(file.name)) return 'A DXF drawing goes into a sketch: press Sketch, choose a plane, then Insert a DXF drawing';
+  if (/\.(png|jpe?g|webp)$/i.test(file.name)) return 'A picture goes into a sketch: press Sketch, choose a plane, then Insert a picture';
+  if (/\.jekcad$/i.test(file.name)) return '“' + file.name + '” is a JEKcad document: use File › Open';
+  if (/^\s*ISO-10303-21/.test(await file.slice(0, 200).text())) return '';
+  return 'JEKcad cannot read “' + file.name + '”: it imports STEP and STL files, and opens .jekcad files';
 }
 /* what an Import feature keeps of its file: a STEP file's text, or an STL file's bytes as base64 (it may be binary) */
 export async function importData(file) {
@@ -100,15 +117,31 @@ export async function importData(file) {
 export async function importStep(file, src) {
   if (!editGate()) return false;
   if (!file) { chooseFile({ kinds: ['step', 'stl'], title: 'Import a STEP or STL file' }).then(got => { if (got) importStep(got.file, got.src); }); return false; }
+  const no = await notModel(file);
+  if (no) { toast(no, true); return false; }
   const { data, format } = await importData(file);
   if (data.length > 9.5e6) toast('That file is large: the Part Studio can be saved as a file, but the cloud keeps documents up to 10 MB', true);
+  const future = app.future.slice(), unsaved = app.unsaved;
   checkpoint();
-  const at = appliedCount(app.doc), f = newFeature(app.doc, 'import', Object.assign({ file: file.name, data, format, name: 'Import ' + file.name.replace(/\.(step|stp|stl)$/i, '') }, src ? { src } : {}));
-  app.doc.features.splice(at, 0, f);
-  if (app.doc.rollback !== null) app.doc.rollback++;
+  const step = app.history[app.history.length - 1], doc = app.doc, plain = file.name.replace(/\.(step|stp|stl)$/i, '');
+  const at = appliedCount(doc), f = newFeature(doc, 'import', Object.assign({ file: file.name, data, format, name: 'Import ' + plain }, src ? { src } : {}));
+  doc.features.splice(at, 0, f);
+  if (doc.rollback !== null) doc.rollback++;
+  // (one part: named by its file. Several keep their numbers)
+  if (plain.trim()) doc.parts[f.id] = { name: plain.trim().slice(0, 80) };
   changed();
   const out = await regenNow();
   const rep = out && out.features.find(r => r.id === f.id);
+  if (rep && rep.ok && rep.info.solids > 1 && doc.parts[f.id] && doc.parts[f.id].name === plain.trim().slice(0, 80)) { delete doc.parts[f.id].name; changed(); }
+  // a file that could not be read leaves nothing behind: no feature, and Undo and Redo as they were (nothing else done meanwhile)
+  if (rep && !rep.ok && app.doc === doc && !app.editing && !app.sketch && app.history[app.history.length - 1] === step) {
+    doc.features.splice(doc.features.indexOf(f), 1); delete doc.parts[f.id];
+    if (doc.rollback !== null) doc.rollback--;
+    app.history.pop(); app.future.push(...future); emit('history');
+    changed(); app.unsaved = unsaved; emit('saved');
+    toast('Could not import ' + file.name + ': ' + rep.error, true);
+    return false;
+  }
   if (rep && rep.ok) { toast('Imported ' + file.name + ': ' + rep.info.solids + ' solid' + (rep.info.solids === 1 ? '' : 's') + (format === 'stl' ? ' from ' + rep.info.triangles + ' triangles, taken as millimetres' + (rep.info.open ? ' (' + rep.info.open + ' open surface' + (rep.info.open === 1 ? '' : 's') + ' left out)' : '') : '')); fit(); }
   else if (rep) toast('Could not import ' + file.name + ': ' + rep.error, true);
   track('import', format === 'stl' ? 'cad-stl' : 'cad-step');
@@ -165,7 +198,7 @@ export function exportBom() {
   return true;
 }
 export function wireFiles() {
-  appHooks.cadExportBom = exportBom;
+  appHooks.cadExportBom = exportBom; appHooks.cadKeepFirst = keepFirst;
   appHooks.cadExportPdf = exportPdf;
   appHooks.cadExportDxf = exportDxf;
   appHooks.cadSaveLater = scheduleSave;

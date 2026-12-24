@@ -1,6 +1,6 @@
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { STD_PLANES, appliedCount, partLook } from '../core/doc.js';
-import { addCons, addsNothing, curveIsClosed, definedEnts, definedKnown, dimMeasure, inside, entKeys, hpt, lineDir, sketchId, solveNear, solveSketch } from '../core/sketch.js';
+import { addCons, addsNothing, curveIsClosed, definedEnts, definedKnown, dimMeasure, dragSketch, endNear, inside, entKeys, hpt, lineDir, sketchId, solveNear, solveSketch } from '../core/sketch.js';
 import { alignedRectEnts, arc3, arcSweep, carryRegions, defaultRegionPts, centreArc, chamferCorner, circularPattern, distToEnt, entCross, dxfEnts, entOutline, extendEnt, filletCorner, imageCorners, linearPattern, mirrorEnts, offsetEnts, polygonEnts, rectEnts, regionAt, regionsOf, slotEnts, silhouetteOf, splitEnt, tangentArc, textFonts, textRings, transformEnts, trimEnt } from '../core/sketch-tools.js';
 import { evalExpr, fmtNum } from '../core/units.js';
 import { toWorld } from '../engines/kernel.js';
@@ -727,8 +727,7 @@ export function sketchMove(e, sx, sy) {
     let extra;
     if (d.it.t === 'pt') extra = [{ r: { e: d.it.e, k: d.it.k }, to: uv }];
     else { const en = entById(d.it.id), dv = [uv[0] - d.start[0], uv[1] - d.start[1]]; d.start = uv; extra = entKeys(en).map(k => { const p = hpt(new Map([[en.id, en]]), { e: en.id, k }); return { r: { e: en.id, k }, to: [p[0] + dv[0], p[1] + dv[1]] }; }); }
-    solveSketch(f.ents, f.cons, f.dims, extra, { iters: 30 });
-    solveSketch(f.ents, f.cons, f.dims, null, { iters: 30 });
+    dragSketch(f.ents, f.cons, f.dims, extra);
     drawOverlay();
     return;
   }
@@ -980,10 +979,12 @@ export function addConstraint(t) {
       }
       else if (ok && best) {
         const ra = { e: a.id, k: best[0] }, rb = best[1] ? { e: b.id, k: best[1] } : { e: b.id };
+        // (where the spline goes on from the line's or the arc's own end it leaves that way, never back over it)
+        const at = endNear(b, best[0] === 'q0' ? a.pts[0] : a.pts[a.pts.length - 1], pxToMm(8)), on = at ? { end: at } : {};
         const has = S().f.cons.some(c => c.t === 'tangent' && c.r.length === 2 && c.r.some(r => r.e === a.id && r.k === best[0]) && c.r.some(r => r.e === b.id));
         // (bending alike means leaving the same way too)
-        if (t === 'tangent' || !has) made.push(mkCon('tangent', ra, rb));
-        if (t === 'curvature') made.push(mkCon('curvature', ra, rb));
+        if (t === 'tangent' || !has) made.push(Object.assign(mkCon('tangent', ra, rb), on));
+        if (t === 'curvature') made.push(Object.assign(mkCon('curvature', ra, rb), has ? on : {}));
       }
     }
     else if (t === 'tangent' && two.length === 2 && two.some(e => e.t === 'ellipse')) {

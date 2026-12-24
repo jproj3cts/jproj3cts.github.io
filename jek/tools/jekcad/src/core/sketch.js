@@ -26,10 +26,17 @@ let sidN = 0;
 export const sketchId = p => p + Date.now().toString(36).slice(-3) + (sidN++).toString(36) + Math.floor(Math.random() * 1296).toString(36);
 /* a sketch's constraints and dimensions, checked against its shapes: one that names a shape not there is dropped */
 export function normCons(cons, ents) {
-  const ids = new Set(ents.map(e => e.id).concat('origin'));
+  const ids = new Set(ents.map(e => e.id).concat('origin')), of = id => ents.find(e => e.id === id);
   return (Array.isArray(cons) ? cons : []).slice(0, 2000).filter(c => c && CON_KINDS.includes(c.t) && Array.isArray(c.r) && c.r.length >= 1 && c.r.length <= 3 && c.r.every(okRef) && c.r.every(r => ids.has(r.e)))
     .map(c => Object.assign({ id: typeof c.id === 'string' && c.id.length < 30 ? c.id : sketchId('c'), t: c.t, r: c.r.map(cleanRef) }, c.t === 'fix' && Array.isArray(c.at) ? { at: c.at.slice(0, 6).map(v => sfin(v, 0)) } : {},
-      c.t === 'tangent' && (c.s === 1 || c.s === -1) ? { s: c.s } : {}, c.t === 'tangent' && (c.at === 'p0' || c.at === 'p1') ? { at: c.at } : {}));
+      c.t === 'tangent' && (c.s === 1 || c.s === -1) ? { s: c.s } : {}, c.t === 'tangent' && (c.at === 'p0' || c.at === 'p1') ? { at: c.at } : {}, c.end !== undefined && endFits(c, of) ? { end: c.end } : {}));
+}
+/* a Tangent's or a Curvature's end: the end (a or b, p0 or p1) of the line or arc that the spline's named end runs on from,
+   and is held to leave the way it goes there, never back over it. One from before has none, and takes either way */
+function endFits(c, of) {
+  if ((c.t !== 'tangent' && c.t !== 'curvature') || c.r.length !== 2) return false;
+  const es = c.r.map(r => of(r.e)), si = es[0] && es[0].t === 'spline' ? 0 : 1, sp = es[si], o = es[1 - si];
+  return !!sp && !!o && sp.t === 'spline' && /^q\d+$/.test(c.r[si].k || '') && (o.t === 'line' ? c.end === 'a' || c.end === 'b' : o.t === 'arc' && (c.end === 'p0' || c.end === 'p1'));
 }
 export function normDims(dims, ents) {
   const ids = new Set(ents.map(e => e.id).concat('origin'));
@@ -169,6 +176,29 @@ function sdCurve(p, e) {
   return sg * bd;
 }
 const isFreeCurve = e => !!e && (e.t === 'ellipse' || e.t === 'spline');
+/* the end of a line or an arc that is within tol of a point, by its key; null if neither is, or it is another shape */
+export function endNear(e, p, tol) {
+  const E = new Map([[e.id, e]]), ks = e.t === 'line' ? ['a', 'b'] : e.t === 'arc' ? ['p0', 'p1'] : [];
+  let best = null, bd = tol;
+  for (const k of ks) { const q = hpt(E, { e: e.id, k }), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d <= bd) { bd = d; best = k; } }
+  return best;
+}
+/* the angle between the way a spline leaves its end A (first: its first point) and the way the line or arc o runs out at
+   its end k: 0 when it runs straight on, half a turn when it doubles back */
+function runOnAngle(A, first, o, k) {
+  const s = first ? 1 : -1, t = [A.t[0] * s, A.t[1] * s], w = k === 'b' || k === 'p1' ? 1 : -1;
+  const d = o.t === 'line' ? lineDir(o) : [o.c[1] - A.p[1], A.p[0] - o.c[0]], g = [d[0] * w, d[1] * w];
+  return Math.atan2(g[0] * t[1] - g[1] * t[0], g[0] * t[0] + g[1] * t[1]);
+}
+/* a spline's point next to the end a constraint is on, swung about that end to where the line or arc runs on to, if it is
+   more than 30 degrees off: where a solver that takes small steps is started from */
+function turnEnd(E, c) {
+  const si = E.get(c.r[0].e).t === 'spline' ? 0 : 1, sp = E.get(c.r[si].e), o = E.get(c.r[1 - si].e), A = endOfRef(sp, c.r[si]); if (!A) return;
+  const first = c.r[si].k === 'q0', p = first ? sp.pts[0] : sp.pts[sp.pts.length - 1], q = first ? sp.pts[1] : sp.pts[sp.pts.length - 2];
+  const a = runOnAngle(A, first, o, c.end); if (Math.abs(a) < Math.PI / 6) return;
+  const x = q[0] - p[0], y = q[1] - p[1], cs = Math.cos(a), sn = Math.sin(a);
+  q[0] = p[0] + x * cs + y * sn; q[1] = p[1] + y * cs - x * sn;
+}
 /* the end of a spline a constraint means: the one its reference names (q0, or its last point) */
 const endOfRef = (e, r) => splineEnd(e, !(r.k && r.k !== 'q0'));
 const curveC = e => e.c;
@@ -221,6 +251,7 @@ function conResiduals(E, c, out) {
           return;
         }
         const A = endOfRef(sp, c.r[si]); if (!A) return;
+        if (c.end) { out.push(runOnAngle(A, c.r[si].k === 'q0', o, c.end) * 50); return; }
         if (o.t === 'line') { const d = lineDir(o), n = Math.hypot(...d) || 1e-12; out.push((A.t[0] * d[1] - A.t[1] * d[0]) / n * 50); }
         else if (o.t === 'arc' || o.t === 'circle') out.push((A.t[0] * (A.p[0] - o.c[0]) + A.t[1] * (A.p[1] - o.c[1])) / (Math.hypot(A.p[0] - o.c[0], A.p[1] - o.c[1]) || 1e-12) * 50);
         else if (o.t === 'spline') { const B = endOfRef(o, c.r[1 - si]); if (B) out.push((A.t[0] * B.t[1] - A.t[1] * B.t[0]) * 50); }
@@ -265,7 +296,10 @@ function conResiduals(E, c, out) {
       if (o.t === 'arc' || o.t === 'circle') ko = (A.t[0] * (o.c[1] - A.p[1]) - A.t[1] * (o.c[0] - A.p[0]) < 0 ? -1 : 1) / (o.r || 1e-12);
       else if (o.t === 'spline') { const B = endOfRef(o, c.r[1 - si]); if (!B) return; const same = c.r[si].k === 'q0' ? c.r[1 - si].k === 'q0' : c.r[1 - si].k !== 'q0'; ko = same ? -B.k : B.k; }
       else if (o.t !== 'line') return;
-      out.push((A.k - ko) * 400); return;
+      out.push((A.k - ko) * 400);
+      // (added where a Tangent from before is already, which may be doubled back: this one says which way)
+      if (c.end) out.push(runOnAngle(A, c.r[si].k === 'q0', o, c.end) * 50);
+      return;
     }
     case 'midpoint': { const p = P(c.r[0]), e = en(c.r[1]); if (!e) return; const m = hpt(E, { e: c.r[1].e, k: 'm' }); out.push(p[0] - m[0], p[1] - m[1]); return; }
     case 'concentric': { const e1 = en(c.r[0]), e2 = en(c.r[1]); if (!e1 || !e2) return; const a = hpt(E, { e: e1.id, k: 'c' }), b = hpt(E, { e: e2.id, k: 'c' }); out.push(a[0] - b[0], a[1] - b[1]); return; }
@@ -417,6 +451,20 @@ export function solveNear(ents, cons, dims, freeIds, opts) {
   solveSketch(ents, cons, dims, hold, opts);
   return solveSketch(ents, cons, dims, null, opts);
 }
+/* a drag's step: the shapes pulled to extra, then solved with nothing pulled. A spline held to run on from an end (a
+   constraint's end) could follow a pull to the other side only by its end shrinking to nothing: a step that would break
+   the sketch so is not taken, and it waits where it was for the pointer to come back */
+export function dragSketch(ents, cons, dims, extra) {
+  const was = cons.some(c => c.end) && solveSketch(JSON.parse(JSON.stringify(ents)), cons, dims, null, { iters: 1 }).err < 1e-6 ? JSON.stringify(ents) : null;
+  // (a pull that cannot be followed so is taken up by the rest first, and the curvatures, which bend sharply, after)
+  for (const first of was ? [cons, cons.filter(c => c.t !== 'curvature')] : [cons]) {
+    solveSketch(ents, first, dims, extra, { iters: 30 });
+    if (first !== cons) solveSketch(ents, first, dims, null, { iters: 30 });
+    if (solveSketch(ents, cons, dims, null, { iters: first === cons ? 30 : 60 }).err < 1e-6 || !was) return true;
+    const back = JSON.parse(was); ents.forEach((e, i) => Object.assign(e, back[i]));
+  }
+  return false;
+}
 /* is a sketch small enough for definedEnts to work out? */
 export const definedKnown = ents => ents.reduce((n, e) => n + paramsOf(e).length, 0) <= 240;
 export function definedEnts(ents, cons, dims) {
@@ -486,6 +534,11 @@ function solveHarm(was, now, round) {
   }
   return null;
 }
+/* how far a spline's end (that a constraint's end is of) is from its next point */
+function endSide(ents, c) {
+  const r = c.r.find(x => x.k), P = ents.find(e => e.id === r.e).pts, m = P.length, [p, q] = r.k === 'q0' ? [P[0], P[1]] : [P[m - 1], P[m - 2]];
+  return Math.hypot(q[0] - p[0], q[1] - p[1]);
+}
 /* constraints put on a sketch: the shapes solved as gently as they can be, and nothing changed at all if they are held
    already ('already'), cannot hold with the others ('clash'), or hold only with a shape shrunk to nothing ('collapse')
    or thrown far off ('jump'). { ok, why } */
@@ -506,7 +559,9 @@ export function addCons(sk, made) {
       solveSketch(es, cons, sk.dims, still, opts);
       return solveSketch(es, cons, sk.dims, null, opts);
     };
-    const kept = [0.3, 0.03, 0].map(hold);
+    // (and, where it is to run on from an end it sets off well away from, from its next point put round to that side)
+    const turned = fresh.filter(c => c.end), round = way => es => { const M = new Map(es.map(e => [e.id, e])); for (const c of turned) turnEnd(M, c); return way(es); };
+    const kept = [0.3, 0.03, 0].map(hold); if (turned.length) kept.push(...[0.3, 0.03, 0].map(w => round(hold(w))));
     // (only if it cannot be so: both free to move)
     if (kept.some(way => { const es = JSON.parse(JSON.stringify(was)); return way(es).ok && !solveHarm(was, es, true); })) ways.length = 0;
     ways.unshift(...kept);
@@ -518,7 +573,9 @@ export function addCons(sk, made) {
     const es = JSON.parse(JSON.stringify(was)), r = way(es), harm = r.ok ? solveHarm(was, es, curved) : null;
     if (harm && why !== 'collapse') why = harm;
     if (!r.ok || harm) continue;
-    const moved = !curved ? 0 : Math.max(...es.map((e, i) => { const at = (x, k) => hpt(new Map([[x.id, x]]), { e: x.id, k }), d = entKeys(e).map(k => { const p = at(e, k), q = at(was[i], k); return Math.hypot(p[0] - q[0], p[1] - q[1]); }); return e.t === 'spline' ? Math.max(...d) : 10 * Math.max(Math.abs((e.r || 0) - (was[i].r || 0)), ...d); }));
+    let moved = !curved ? 0 : Math.max(...es.map((e, i) => { const at = (x, k) => hpt(new Map([[x.id, x]]), { e: x.id, k }), d = entKeys(e).map(k => { const p = at(e, k), q = at(was[i], k); return Math.hypot(p[0] - q[0], p[1] - q[1]); }); return e.t === 'spline' ? Math.max(...d) : 10 * Math.max(Math.abs((e.r || 0) - (was[i].r || 0)), ...d); }));
+    // (nor its first side shrunk to next to nothing, which is how one drawn doubled back gets round with the least movement)
+    for (const c of fresh) if (c.end) moved *= Math.max(1, endSide(was, c) / Math.max(1e-9, endSide(es, c)) / 2);
     if (moved < least) { least = moved; best = es; }
     if (!curved) break;
   }

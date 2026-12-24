@@ -19043,6 +19043,35 @@ const TESTS = [
     },
   },
   {
+    name: 'Enter goes from box to box down the whole of a part\u2019s panel, from one table to the next, and on after a value that makes the panel afresh',
+    why: 'it went on within some tables, stayed in the last box of each and in every box of others, and left Focal length with no box at all, so the next number typed went nowhere. A lens and an oscilloscope: every press lands in a box, each after the one before (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      const name = i => i.dataset.path || i.getAttribute('aria-label') || (i.labels && i.labels[0] ? i.labels[0].textContent : i.tagName);
+      const key = k => d.activeElement.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      W.focus();
+      for (const el of [bk7Lens({ name: 'P' }), { type: 'elec', kind: 'scope', name: 'P', x: 0, y: 0 }, src({ name: 'P' })]) {
+        J.load(bench('steps', [el])); J.select('P'); await wait(80);
+        const shown = () => [...d.querySelectorAll('#panel input[type="text"]:not(:disabled)')].filter(i => i.offsetParent && !i.readOnly && !i.closest('.rt-readout'));
+        shown().find(i => i.dataset.path === 'x').focus();
+        let at = shown().indexOf(d.activeElement);
+        for (let n = 0; n < 8; n++) {
+          key('Enter'); await wait(5);
+          const k = shown().indexOf(d.activeElement);
+          if (k !== at + 1) { bad.push([el.type, n, at, k, name(d.activeElement)]); break; }
+          at = k;
+        }
+      }
+      // a focal length typed: the lens and its panel are made afresh, and the next box is ready
+      J.load(bench('stepf', [bk7Lens({ name: 'P' })])); J.select('P'); await wait(80);
+      const f = [...d.querySelectorAll('#panel label')].find(l => /^Focal length/.test(l.textContent)), box = f && d.getElementById(f.htmlFor);
+      if (box) { box.focus(); box.value = '80'; box.dispatchEvent(new W.Event('input', { bubbles: true })); key('Enter'); await wait(60); if (d.activeElement.tagName !== 'INPUT' || /^Focal length/.test(name(d.activeElement))) bad.push(['focal length', d.activeElement.tagName]); } else bad.push(['no focal length box']);
+      if (bad.length) console.log('enter steps', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'Figures worked out from a part’s settings sit among them, and are right',
     why: 'a figure that follows from the settings alone is a row among them, in italics. An off-axis parabola (R 50.8, conic −1, offset 50.8) turns the beam 90° to a focus 50.8 mm away; a 600 line/mm grating blazed at 500 nm has grooves 1.6667 µm apart cut at 8.627°; a fibre of 4.4 µm core and NA 0.12 accepts 6.892° and is single-mode above 689.7 nm; a 5 mm iris is 19.63 mm² open; a gain line 30 nm wide at 1064 nm is 7944 GHz; an AOM at 80 MHz in 4200 m/s has a 52.5 µm sound wave; a 20 mm right-angle prism’s hypotenuse is 28.284 mm; a quarter-wave plate delays 90°; a ×10 amplifier is 20 dB; a 3 dB fibre attenuator passes 50.12 %. A vapour cell’s Doppler width is among its settings and no longer in its readout. How many are wrong (0).',
     want: 0, tol: 0, unit: '',

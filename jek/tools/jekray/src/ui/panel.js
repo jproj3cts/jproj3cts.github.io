@@ -445,14 +445,29 @@ export function propTable(el, rows) {
     T.append(row);
     if (P.box) T.append(h('div', { class: 'rt-pt-box' }, P.box));
   }
-  // from row to row
-  T.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    if (!e.target.matches || !e.target.matches('.rt-pt-row > input')) return;
-    const all = [...T.querySelectorAll('.rt-pt-row > input')], to = all[all.indexOf(e.target) + (e.key === 'ArrowUp' ? -1 : 1)];
-    if (to) { e.preventDefault(); to.focus(); to.select(); }
-  });
   return T;
+}
+/* From box to box down a panel, whichever of its tables they are in: Enter on through every number and word, a table of
+   numbers' cells among them, the up and down arrows from row to row. What was typed is taken first, which may make the
+   panel afresh (a focal length does): the next box is then found again, by its setting and its place. */
+const STEP_BOXES = 'input[type="text"]:not(:disabled)', stepsHeld = new WeakSet();
+function panelSteps(box) {
+  if (stepsHeld.has(box)) return;
+  stepsHeld.add(box);
+  const boxes = row => [...box.querySelectorAll(row ? '.rt-pt-row > ' + STEP_BOXES : STEP_BOXES)].filter(i => i.offsetParent && !i.readOnly);
+  const named = i => i.dataset.path || i.getAttribute('aria-label') || (i.labels && i.labels[0] ? i.labels[0].textContent : '');
+  box.addEventListener('keydown', e => {
+    const row = e.key !== 'Enter', from = e.target;
+    if (row && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!from.matches || !from.matches(row ? '.rt-pt-row > input' : 'input[inputmode="decimal"], .rt-pt-row > input') || from.closest('.rt-readout')) return;
+    const all = boxes(row), k = all.indexOf(from) + (e.key === 'ArrowUp' ? -1 : 1), to = all[k];
+    if (k < 0 || !to) return;
+    e.preventDefault();
+    const name = named(to);
+    from.blur();
+    const now = to.isConnected ? null : boxes(row), next = !now ? to : now.filter(i => named(i) === name).sort((a, b) => Math.abs(now.indexOf(a) - k) - Math.abs(now.indexOf(b) - k))[0] || now[k];
+    if (next) { next.focus(); next.select(); }
+  });
 }
 /* Which parts' panels are tables: every free-space part (and an imported body), every fibre component, every circuit
    block and every part of a photonic chip. */
@@ -853,6 +868,7 @@ function renderInto(box, el) {
   refs = [];
   try { renderPanelBody(el); hooks.exercisePanel(box, el); } finally { box._refs = refs; panel = saved; refs = []; }
 }
+  panelSteps(box);
 /* a part's panel made in a box of the caller's, apart from the page's own (File › Export › Data reads the plots drawn in it) */
 export function panelInto(box, el) { renderInto(box, el); }
 /* ---------- A panel's sections ----------

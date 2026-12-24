@@ -17129,6 +17129,29 @@ const TESTS = [
       } finally { await J.view3d.set(false); J.experimental(false); }
     },
   },
+  {
+    name: 'In 3D a turn begun straight above or below follows the hand, never swinging half round',
+    why: 'the view looking straight down (the cube\u2019s TOP) or straight up, right-dragged up (or down) and a little across, a pixel at a time, from 60 places: the heading turns by 0.008 rad for each pixel across and by nothing else; the tilt was read without its sign, so one in some of the drags swung the view round by 180\u00b0 (SP-160) (the greatest error, radians)',
+    want: 0, tol: 1e-3, unit: ' rad',
+    run: async J => {
+      const V = J.view3d, P = V.pointer, o = { button: 2, buttons: 2 }; let seed = 9, worst = 0; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      // the way round the view looks from: the picture's up lies along it, towards the middle from above, away from it from below
+      const head = () => { const c = V.camera(), s = c.p[2] > c.t[2] ? -1 : 1; return Math.atan2(s * c.up[1], s * c.up[0]); };
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 633, rays: 1 }, { type: 'mirror', id: 'M', name: 'M', x: 40, y: 0, angle: 180 }] });
+      try {
+        await V.set(true);
+        for (let n = 0; n < 60; n++) for (const up of [1, -1]) {
+          const t = [rnd() * 60 - 30, rnd() * 60 - 30, 40 + rnd() * 30], r = 100 + rnd() * 300, x = 250 + 400 * rnd(), y = 300 + 200 * rnd();
+          V.look([t[0], t[1] - 1e-4 * r, t[2] + up * r], t);
+          const h0 = head();
+          P('pointerdown', x, y, o); for (let i = 1; i <= 14; i++) P('pointermove', x + i, y - up * i, o);
+          let d = head() - h0 + 14 * 0.008; d -= 2 * Math.PI * Math.round(d / 2 / Math.PI); worst = Math.max(worst, Math.abs(d));
+          P('pointerup', x + 14, y - up * 14, { button: 2, buttons: 0 });
+        }
+        return worst;
+      } finally { await V.set(false); }
+    },
+  },
   { group: 'Physical optics propagation', light: 'field' },
   {
     name: 'A narrow slit\u2019s first minimum lands where \u03bbL/a says, at the default sampling',

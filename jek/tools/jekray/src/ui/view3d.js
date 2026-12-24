@@ -3976,7 +3976,10 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     // up and down: about the picture's own across, as far as straight above or below and no further
     const dir = cam.position.clone().sub(R.target).normalize(), h = R.heading === undefined ? Math.atan2(dir.y, dir.x) : R.heading;
     const right = new T.Vector3(-Math.sin(h), Math.cos(h), 0);
-    const pol = Math.acos(clamp(dir.z, -1, 1)), want = clamp(pol + dy * k, 0, Math.PI);
+    // (its tilt with its sign along the heading: a hair past straight above it is a little below nought. Without the sign
+    // it was taken for a tilt the other way, and the view swung half round)
+    let pol = Math.atan2(dir.x * Math.cos(h) + dir.y * Math.sin(h), dir.z); if (pol < -1) pol += 2 * Math.PI;
+    const want = clamp(pol + dy * k, 0, Math.PI);
     if (Math.abs(want - pol) > 0) rot(right, want - pol);
     aim();
   }

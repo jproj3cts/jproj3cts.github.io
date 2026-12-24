@@ -82,13 +82,14 @@ export function workerMain() {
       const transfer = [];
       let out = null;
       if (kind === 'bench') {
-        const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
+        const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs), tRun = performance.now();
         let R;
         if (args && args.card) R = (await cardFor(args, srcs, false)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
         else R = popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
+        const took = performance.now() - tRun;           // (the run alone, not the wait, the trace or a fibre tip's: what the page learns its speed from)
         // (a run on the card, or of many sources a lot at a time, has no fields to give a close-up or the 3D view: those ask for a run of their own)
         if (!R.slim) bench = { key, R };
-        out = { key, R: fwPackRun(R, transfer, false, !!(args && args.slim) || !!R.card), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null, card: R.card || null, gpu: args && args.card ? fieldGpuInfo() : undefined };
+        out = { key, took, R: fwPackRun(R, transfer, false, !!(args && args.slim) || !!R.card), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null, card: R.card || null, gpu: args && args.card ? fieldGpuInfo() : undefined };
       } else if (kind === 'screen') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: !!(args && args.noStrehl) })) } : { key: null, D: null };

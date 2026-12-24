@@ -73,7 +73,7 @@ import {
 } from '../engines/beam-tree.js';
 import { fieldGpuInfo, fieldGpuStart, gpuBegin, gpuDown, gpuEnd, gpuLaunch, setGpuLinePasses } from '../engines/field-gpu.js';
 import { closeupInfoAt, fieldAlongLine, fieldAtPoint, volData, volDisp } from '../engines/volume.js';
-import { HEAVY_MS, clipNote, fieldCost, popShown } from './heavy.js';
+import { HEAVY_MS, clipNote, fieldCost, fieldLast, popShown } from './heavy.js';
 import { popScreenPrep } from '../engines/diffraction.js';
 import { aberCache, aberrations, liveScreens, popScreenCache, trapOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
@@ -541,7 +541,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
         Ys: [sg.draw.Ys[0], sg.draw.Ys[sg.draw.Ys.length - 1]], ts: Array.from(sg.draw.ts), all: Array.from(sg.draw.Ys) }));
     },
     // what the bench's field would cost, as the heavy-field notice reckons it (raw: before this computer's speed)
-    fieldCost() { traceScene(); const e = fieldCost(lastTrace.beams, popSources()); return { raw: e.raw, segs: e.segs, ghost: e.ghost, heavy: e.raw > HEAVY_MS }; },
+    fieldCost() { traceScene(); const e = fieldCost(lastTrace.beams, popSources()); return { raw: e.raw, segs: e.segs, ghost: e.ghost, heavy: e.raw > HEAVY_MS, last: { ...fieldLast } }; },
     // Gaussian beam segments: how many there are, and how many start at an element (by name)
     // each beam of the trace: its parent, the element it starts at and how (a split is light that went round it)
     beamList() { traceScene(); return lastTrace.beams.map(b => ({ parent: b.parent, at: b.ev ? (getEl(b.ev.el) || {}).name : null, kind: b.ev ? b.ev.kind : 'source' })); },

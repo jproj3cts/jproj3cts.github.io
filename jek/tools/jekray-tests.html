@@ -21328,6 +21328,47 @@ const TESTS = [
     },
   },
   {
+    name: 'The time a heavy field is said to take is the whole wait: the bench’s field and an open screen’s',
+    why: 'the page as a reader has it (workers on), in a frame of its own: a 2D field through an iris to a screen, its Diffraction tab open; the grid put at 1024 points in Custom accuracy. The bench’s field alone is under the 8 s that is said (nothing was, SP-150); with the screen’s, a run of its own, it is over: the box says so and names it, and so does the line in the Custom accuracy window, which covers the box (SP-166); both go when all are in. What the page learns its speed from is the bench’s run alone, not its wait behind the screen’s (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1100px;height:700px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?heavy';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.fieldJobs); i++) await wait(100);
+        const J = W.JEKray, D = W.document;
+        J.load({ format: 'jekray', version: 1, accuracy: 'normal', light: { rays: false, envelope: false, field: true }, elements: [
+          { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, width: 4, rays: 11, popModel: '2d' },
+          { type: 'stop', id: 'I', name: 'Iris', x: -20, y: 0, angle: 0, shape: 'round', aperture: 3 },
+          { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 0, angle: 180, length: 12 }] });
+        J.select('Screen'); await wait(200);
+        const tab = [...D.querySelectorAll('button')].find(b => /^Diffraction$/.test(b.textContent.trim()) && b.offsetWidth); if (tab) tab.click();
+        await J.settled(60000);
+        D.getElementById('btnAccCustom').click(); await wait(100);
+        const grid = [...D.querySelectorAll('#infoDialog select')].find(q => [...q.options].some(o => o.value === '1024'));
+        grid.value = '1024'; for (const t of ['input', 'change']) grid.dispatchEvent(new W.Event(t, { bubbles: true }));
+        let box = '', line = '', t0 = 0, ran = 0, order = [], idle = 0;
+        const t1 = performance.now();
+        while (performance.now() - t1 < 120000 && idle < 20) {
+          const j = J.fieldJobs()[0], b = D.querySelector('.rt-heavy'), a = D.getElementById('accBusy');
+          if (j && order[order.length - 1] !== j[0]) order.push(j[0]);
+          if (j && j[0] === 'bench') { if (!t0) t0 = performance.now(); ran = performance.now() - t0; }
+          if (b && !b.hidden) box = b.textContent; if (a && / in all\)/.test(a.textContent)) line = a.textContent;
+          idle = j ? 0 : idle + 1; await wait(20);
+        }
+        await wait(300);
+        const cost = J.fieldCost(), b = D.querySelector('.rt-heavy'), gone = !b || b.hidden, a = D.getElementById('accBusy').textContent;
+        const res = { alone: cost.heavy, box, line, gone, a, order, ran: Math.round(ran), took: Math.round(cost.last.took), raw: Math.round(cost.raw) };
+        console.log('heavy wait', JSON.stringify(res));
+        return !cost.heavy && /^This field will take about \d+ s: /.test(box) && /Screen/.test(box) && /^Computing .* \(about \d+ s in all\)$/.test(line) && gone && a === '' && order.indexOf('bench') > 0 && cost.last.took > 0 && cost.last.took <= ran + 100 ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'The accuracy turned down drops the fields under way for the old one',
     why: 'the page as a reader has it (workers on), in a frame of its own: two lasers’ 2D fields at Fine through a lens onto a screen whose Diffraction tab is open, turned to Draft while the field worker is on them. 300 ms later neither it nor its queue holds a job of the Fine bench (the screen’s was let finish first, many seconds: SP-165), and the screen’s own figures at Draft come in',
     want: 0, tol: 0, unit: ' old jobs',

@@ -279,6 +279,8 @@ export function faceFieldResult(el) {
    couples back into a fibre and sends out of another, through a circulator), so their traces differ until it comes;
    with faceFieldGen, what tells such a difference from a fault (fwMismatch) */
 export const faceAsked = () => [...faceFieldCache.values()].some(c => c.asked);
+/* the parts whose field is being worked out for a reading, each a run of its own: fibre tips, horns, slits, detectors (ids) */
+export const fieldAsked = () => [faceFieldCache, detFieldCache].flatMap(C => [...C].filter(([, c]) => c.asked).map(([id]) => id));
 /* What the field read at a part leaves out: its sources that reached the cap on their beam segments, [source id, share of its
    light] (runLeftOut), from the answer on show; null where all of it is there */
 export function fieldLeftOut(el) {

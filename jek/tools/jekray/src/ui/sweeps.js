@@ -9,6 +9,7 @@ import {
   stepRunBegin, stepStore, stepSwap
 } from '../engines/sweep-store.js';
 import { H, W, answerFirst, answering, requestRender, setDrawHeld, viewShut } from './render.js';
+import { heavyLook, heavySaid } from './heavy.js';
 import { getPath, setParam } from '../state/params.js';
 import { MODS } from '../core/modulators.js';
 import { ATOMS, ATOM_ISO, C_SI } from '../core/cells.js';
@@ -1328,10 +1329,10 @@ function previewShow() {
 /* a render stopped by hand: its box and bar go in the click's own frame, before the bench is drawn without it */
 function barsDown() { answerFirst(); previewShow(); if (activity.box) activity.box.hidden = true; activity.since = 0; }
 export function updateActivity() {
-  sweepJobSaid(true); sweepRowsSay(); previewShow();
+  sweepJobSaid(true); sweepRowsSay(); previewShow(); heavyLook();
   barShow(activity, activityNow());
   // (the Custom accuracy window, open over the bench: what the bar says, as the bar comes and goes)
-  const acc = document.getElementById('accBusy'), said = activity.box && !activity.box.hidden ? activity.text.textContent.trim() : '';
+  const acc = document.getElementById('accBusy'), bar = activity.box && !activity.box.hidden ? activity.text.textContent.trim() : '', said = bar && heavySaid() ? bar + ' (' + heavySaid() + ')' : bar;
   if (acc && acc.textContent !== said) acc.textContent = said;
   barShow(scatBar, scatSaid());
   placeBars();

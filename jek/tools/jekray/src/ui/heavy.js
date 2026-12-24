@@ -20,8 +20,9 @@ import {
 } from '../engines/beam-tree.js';
 import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
-import { TW, fieldWorker, fwMismatch, fwProject, fwRequest, fwUnpackRun, midDrag } from '../page/workers.js';
-import { faceAsked, faceFieldGen } from '../engines/pd-cavity.js';
+import { TW, fieldWorker, fw2Ok, fwMismatch, fwProject, fwRequest, fwUnpackRun, midDrag } from '../page/workers.js';
+import { faceAsked, faceFieldGen, fieldAsked, popScreenState } from '../engines/pd-cavity.js';
+import { popScreenPrep } from '../engines/diffraction.js';
 import { fieldCardArg, fieldCardNote } from './field-card.js';
 
 /* ---------- A heavy field, said before it is worked out ----------
@@ -32,7 +33,8 @@ import { fieldCardArg, fieldCardNote } from './field-card.js';
    says so, and offers what would lighten it. */
 export const HEAVY_MS = 8000;
 const fieldSpeed = { f: 1 };                    // measured over estimated, on this computer
-export function fieldCost(beams, srcs) {
+/* keep: only these of the beams (a part's own run: popScreenPrep) */
+export function fieldCost(beams, srcs, keep) {
   const by = new Map(srcs.map(e => [e.id, { el: e, n: 0, ghost: 0, twoD: e.popModel === '2d' || m2Of(e) > 1 || isHigherMode(e), root: 0 }]));
   const ghostAt = new Uint8Array(beams.length);
   beams.forEach((b, i) => {
@@ -44,7 +46,7 @@ export function fieldCost(beams, srcs) {
   });
   beams.forEach((b, i) => {
     const S = by.get(b.src);
-    if (!S || (b.parent >= 0 && b.w < (S.twoD ? 1e-3 : 1e-4) * (S.root || 1) * (b.cutQ ?? 1))) return;
+    if (!S || (keep && !keep.has(i)) || (b.parent >= 0 && b.w < (S.twoD ? 1e-3 : 1e-4) * (S.root || 1) * (b.cutQ ?? 1))) return;
     S.n++; if (ghostAt[i]) S.ghost++;
   });
   let ms = 0, segs = 0, ghost = 0, worst = null;
@@ -58,21 +60,57 @@ export function fieldCost(beams, srcs) {
   }
   return { ms: ms * fieldSpeed.f, raw: ms, segs, ghost, worst };
 }
+/* The whole wait for the bench's field: its own run, and one more for each part whose field is asked for beside it, done
+   one after another: a fibre tip, a horn or a detector being read, and each screen open on its field (its Strehl ratio's
+   ideal another, where there is no second worker for it). seen: the parts counted already for this field, some of them
+   done by now, still part of the wait it was said to be. */
+export function fieldWork(beams, srcs, seen) {
+  const est = fieldCost(beams, srcs), on = new Set(popScreenState.jobs.keys()), of = new Set([...(seen || []), ...fieldAsked(), ...on]), extra = [];
+  let ms = est.ms;
+  for (const id of of) {
+    const el = getEl(id), J = el && popScreenPrep(el);
+    if (!J) continue;
+    extra.push(el);
+    ms += fieldCost(beams, J.srcs, J.keep).ms * (el.type === 'screen' && !fw2Ok() ? 2 : 1);
+  }
+  return Object.assign(est, { own: est.ms, ms, extra, of });
+}
+/* (tests) the last run's time as learnt from */
+export const fieldLast = { took: 0, raw: 0 };
 function fieldSpeedLearn(took, raw) {
+  Object.assign(fieldLast, { took, raw });
   if (!(raw > 500 && took > 0)) return;
   const r = clamp(took / raw, 0.2, 5);
   fieldSpeed.f = clamp(fieldSpeed.f * 0.6 + r * 0.4, 0.2, 5);
 }
-const heavy = { box: null, key: null, cut: null, go: new Set(), hidden: new Set() };
+const heavy = { box: null, key: null, cut: null, go: new Set(), hidden: new Set(), of: null, ofKey: null, about: '' };
 const aboutTime = ms => ms < 90000 ? 'about ' + Math.max(10, Math.round(ms / 5000) * 5) + ' s' : 'about ' + Math.round(ms / 60000) + ' min';
+const listed = names => names.length > 2 ? names[0] + ' and ' + (names.length - 1) + ' other parts' : names.join(' and ');
+/* What the field under way will cost, said if it is over the limit, reckoned again when another part's is asked for with it */
+function heavySay(key, beams, srcs) {
+  const est = fieldWork(beams, srcs, heavy.ofKey === key ? heavy.of : null);
+  heavy.of = est.of; heavy.ofKey = key;
+  if (est.ms > HEAVY_MS) heavyShow(key, est, false); else heavyHide();
+  return est;
+}
+/* ... looked at as each frame and the activity bar are drawn: up until the bench's field and those asked for with it are in */
+export function heavyLook() {
+  if (TEST_MODE) return;
+  if (heavy.key && !heavy.cut && popState.key === heavy.key && !popState.job && !popScreenState.jobs.size) heavyHide();
+  const J = popState.job;
+  if (J && J.key && heavy.ofKey === J.key && [...popScreenState.jobs.keys(), ...fieldAsked()].some(id => !heavy.of.has(id)) && popKeyOf(lastTrace.beams, popSources()) === J.key) heavySay(J.key, lastTrace.beams, popSources());
+}
+/* what the box says of the time, for a window over the bench (Custom accuracy): nothing where no field is heavy */
+export const heavySaid = () => (heavy.key && !heavy.cut ? heavy.about + ' in all' : '');
 // shown while a heavy field is worked out; held: the page has no worker, so it waits to be asked
 function heavyShow(key, est, held) {
-  if (TEST_MODE || heavy.hidden.has(key)) return;
+  if (TEST_MODE) return;
   heavyBox(); heavy.cut = null;
   heavy.key = key;
   const S = est.worst, el = S && S.el, N = el ? el.popN : 0;
   const what = est.segs + ' beam segment' + (est.segs === 1 ? '' : 's') + (el ? ' on a ' + (S.twoD ? N + ' \u00d7 ' + N : N + '-point round') + ' grid' : '') +
-    (est.ghost ? ', ' + est.ghost + ' of them from weak reflections' : '');
+    (est.ghost ? ', ' + est.ghost + ' of them from weak reflections' : '') + (est.extra.length ? ', and the field at ' + listed(est.extra.map(e => e.name)) + ' worked out too' : '');
+  heavy.about = aboutTime(est.ms);
   const act = (label, fn) => h('button', { type: 'button', class: 'rt-btn', onclick: () => { fn(); } }, label);
   const acts = [];
   if (est.ghost && project.ghosts) acts.push(act('Stop following weak reflections', () => { checkpoint(); project.ghosts = false; changed(true); toast('Weak reflections are no longer followed'); }));
@@ -85,11 +123,11 @@ function heavyShow(key, est, held) {
     acts.push(act('Raise the power floor to ' + f + '%', () => { checkpoint(); project.minPower = f; changed(true); toast('Power floor ' + f + '%'); }));
   }
   if (held) acts.push(act('Work it out anyway', () => { heavy.go.add(key); heavyHide(); schedulePop(); }));
-  else acts.push(act('Hide', () => { heavy.hidden.add(key); heavyHide(); }));
+  else acts.push(act('Hide', () => { heavy.hidden.add(key); heavy.box.hidden = true; }));
   heavy.box.replaceChildren(
-    h('p', null, h('b', null, (held ? 'This field would take ' : 'This field will take ') + aboutTime(est.ms)), ': ' + what + '.' + (held ? ' The page would be held up while it is worked out.' : '')),
+    h('p', null, h('b', null, (held ? 'This field would take ' : 'This field will take ') + heavy.about), ': ' + what + '.' + (held ? ' The page would be held up while it is worked out.' : '')),
     h('div', { class: 'rt-heavy-acts' }, ...acts));
-  heavy.box.hidden = false;
+  heavy.box.hidden = heavy.hidden.has(key);
 }
 function heavyHide() { if (heavy.box) heavy.box.hidden = true; heavy.key = heavy.cut = null; }
 /* What the field on show leaves out where a source reached its cap (runLeftOut): "about 3% of Laser 1's light" for each, the
@@ -102,7 +140,9 @@ export function leftOutWords(cut) {
 /* The same said over the bench, where a heavy field is said, while that field is on show (its key and what it leaves out:
    the 3D view's own; none: the bench's field as drawn) */
 export function fieldCutShown(key = popState.key, cut = popState.result && popSources().length ? runLeftOut(popState.result) : null) {
-  if (TEST_MODE || (heavy.key && !heavy.cut)) return;            // (a field being worked out has the box)
+  if (TEST_MODE) return;
+  heavyLook();
+  if (heavy.key && !heavy.cut) return;            // (a field being worked out has the box)
   const on = !!key && !!cut && !playing.size && !heavy.hidden.has('cut|' + key);
   if (!on) { if (heavy.cut) { heavy.cut = null; heavyHide(); } return; }
   if (heavy.cut === key) return;
@@ -149,7 +189,7 @@ function popMidDrag() {
     // (let go where the field on show already is: this one, of a place passed, is not wanted)
     if (!midDrag() && popState.key === popKeyOf(lastTrace.beams, popSources())) return;
     if (o && o.R.segs.every(g => beams[g.i])) {
-      fieldSpeedLearn(performance.now() - job.t0, job.raw);
+      fieldSpeedLearn(o.took, job.raw);
       popState.result = fwUnpackRun(o.R, beams); popState.key = o.key;
       popTaken(popState.result, beams, true);
       fieldCardNote(o);
@@ -175,8 +215,7 @@ export function schedulePop() {
       const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
       if (key === popState.key || (popState.job && popState.job.key === key)) return;
       if (!srcs.length) { popState.result = null; popState.key = key; popState.job = null; heavyHide(); requestRender(); return; }
-      const est = fieldCost(lastTrace.beams, srcs);
-      if (est.ms > HEAVY_MS) heavyShow(key, est, false); else heavyHide();
+      const est = heavySay(key, lastTrace.beams, srcs);
       const job = { key, t0: performance.now(), raw: est.raw }, beams = lastTrace.beams, rev0 = MODS.rev, face0 = faceAsked() ? -1 : faceFieldGen;
       popState.job = job;
       fwRequest('bench', 'bench', { card: fieldCardArg() }).then(o => {
@@ -187,8 +226,7 @@ export function schedulePop() {
         // the light at a fibre tip the page was waiting for, or took up meanwhile, which the worker had worked out itself)
         fwMismatch(o.key === key || MODS.rev !== rev0 || face0 !== faceFieldGen);
         if (o.key !== key) { requestRender(); return; }
-        fieldSpeedLearn(performance.now() - job.t0, job.raw);
-        if (heavy.key === key) heavyHide();
+        fieldSpeedLearn(o.took, job.raw);
         popState.result = fwUnpackRun(o.R, beams); popState.key = key;
         fieldCardNote(o);
         requestRender(); syncPanel();
@@ -204,9 +242,9 @@ export function schedulePop() {
       if (key === popState.key) { popState.timer = null; popState.job = null; return; }
       if (!srcs.length) { popState.result = null; popState.key = key; popState.timer = null; heavyHide(); requestRender(); return; }
       // on the page a heavy field would hold everything up: it waits to be asked for
-      const est = fieldCost(lastTrace.beams, srcs);
+      const est = fieldWork(lastTrace.beams, srcs);
       if (est.ms > HEAVY_MS && !heavy.go.has(key)) { heavyShow(key, est, true); popState.timer = null; return; }
-      if (est.ms > HEAVY_MS) heavyShow(key, est, false); else heavyHide();
+      heavySay(key, lastTrace.beams, srcs);
       // slices per segment from a rough count of the segments to come
       popState.job = { key, t0: performance.now(), raw: est.raw, gen: popRunGen(lastTrace.beams, srcs, { draw: true, light: true, per: popPerFor(lastTrace.beams, srcs) }) };
       showActivityNow();
@@ -218,7 +256,6 @@ export function schedulePop() {
     do r = popState.job.gen.next(); while (!r.done && performance.now() < until);
     if (r.done) {
       fieldSpeedLearn(performance.now() - popState.job.t0, popState.job.raw);
-      if (heavy.key === popState.job.key) heavyHide();
       popState.result = r.value; popState.key = popState.job.key; popState.job = null; popState.timer = null;
       requestRender(); syncPanel();
       return;

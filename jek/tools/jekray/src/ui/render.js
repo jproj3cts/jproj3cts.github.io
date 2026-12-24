@@ -1365,10 +1365,10 @@ function drawLabels() {
     ctx.font = +fs.toFixed(3) + 'px ' + sans;
     // two names in the same place: the later one steps down until clear
     const nm = nameOf(el), w = ctx.measureText(nm).width;
-    // the lines under its name [colour, words]: a part not at the beam height, by how much (see zOf); one tipped or
+    // the lines under its name [colour, words]: a part not at the usual height, its height (see zOf; the light may stand as high, so not as above or below a beam); one tipped or
     // rolled out of the plane, by how much; where a link or a feed-through leads
     const under = [], d = el.z !== undefined ? el.z - BEAM_Z : 0;
-    if (Math.abs(d) > 1e-9) under.push(['#ffb347', (+Math.abs(d).toPrecision(4)) + ' mm ' + (d > 0 ? 'above' : 'below') + ' beam height']);
+    if (Math.abs(d) > 1e-9) under.push(['#ffb347', 'height ' + (+el.z.toPrecision(5)) + ' mm (usual ' + BEAM_Z + ')']);
     if (el.tip || el.roll) under.push(['#ffb347', [el.tip ? 'tipped ' + (el.tip > 0 ? 'up ' : 'down ') + (+Math.abs(el.tip).toPrecision(4)) + '\u00b0' : '', el.roll ? 'rolled ' + (+el.roll.toPrecision(4)) + '\u00b0' : ''].filter(Boolean).join(', ')]);
     if (el.type === 'link' || (el.type === 'fcomp' && el.kind === 'thru')) {
       const link = el.type === 'link', P = link ? linkPartner(el) : thruPartner(el);

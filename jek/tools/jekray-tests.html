@@ -20815,8 +20815,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A part above or below the beam height says by how much, in words, under its name',
-    why: 'it had an arrow and a length, which a tester had to guess at',
+    name: 'A part not at the usual height says its height under its name',
+    why: 'it had an arrow and a length, which a tester had to guess at; then “5 mm above beam height”, beside a source that stood as high (SP-297)',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async J => {
       const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
@@ -20825,7 +20825,7 @@ const TESTS = [
         P.fillText = function (t) { seen.add(String(t)); return was.apply(this, arguments); };
         J.load({ format: 'jekray', version: 1, elements: [5, 75, 95.5].map((z, i) => ({ type: 'mirror', id: 'M' + i, name: 'M' + i, x: 40 * i, y: 0, z, angle: 180 })) }); await frames(10);
       } finally { P.fillText = was; }
-      const got = [...seen].filter(t => /beam height/.test(t)).sort(), ok = got.join('|') === '20.5 mm above beam height|70 mm below beam height';
+      const got = [...seen].filter(t => /height/.test(t)).sort(), ok = got.join('|') === 'height 5 mm (usual 75)|height 95.5 mm (usual 75)';
       if (!ok) console.log('height words', [...seen].join('|'));
       return ok ? 1 : 0;
     },

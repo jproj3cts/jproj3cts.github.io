@@ -43,7 +43,8 @@ behind `../shared/worker/shim.js` (`page/kernel.js`), or on the dev page the mod
   (`info.ents`), and `regenNow` writes it into the document. Chosen regions follow their shapes (`carryPt`,
   `carryRegions` in `core/sketch-tools.js`). Dimensions drawn on the model, and typed there, are `modelDims` and
   `modelDimEdit`; fly mode is `flyStart` in `view3d.js` (a perspective camera of its own).
-- `src/io/`: files and autosave, STEP import, exports (`files.js`); the account's hooks (`cad-account.js`: the
+- `src/io/`: files and autosave, STEP import, exports (`files.js`); the sketch or panel left open, kept beside the
+  autosave, and what the page knows of the document that is not in it: unsaved, a copy (`unfinished.js`); the account's hooks (`cad-account.js`: the
   account itself is in `../shared/io/account.js`); cloud part studios (`cloud.js`, as JEKion's). Import STEP and a sketch's DXF and
   Picture take a file through `chooseFile` in `../shared/io/my-files.js` (signed in: the cloud folders or this computer); an
   Import feature from the folders keeps `src { id, v, name }` and its dialog offers a newer upload (`fileRow` in
@@ -65,7 +66,7 @@ the content's `format`).
 node build.mjs            # writes ../jekcad.html, ../jekcad-dev.html, src/main.js, src/worker-main.js
 node build.mjs --check    # says whether the page is current
 node --test test/node/*.test.mjs    # the solver, the model, and the kernel on the vendored OpenCascade in Node
-node test/run.mjs         # the build, the Node tests and the browser suite (test/browser.mjs, the sketcher's in test/sketching.mjs, the dialogs' and lists' in test/browser-studio.mjs, picking, files and warnings in test/browser-model.mjs, a file's optional fields in test/browser-fields.mjs) in Playwright
+node test/run.mjs         # the build, the Node tests and the browser suite (test/browser.mjs, the sketcher's in test/sketching.mjs, the dialogs' and lists' in test/browser-studio.mjs, picking, files and warnings in test/browser-model.mjs, a file's optional fields in test/browser-fields.mjs, what is kept and said of it in test/browser-saving.mjs) in Playwright
 node test/run.mjs --shots <folder>  # and keep pictures of the steps
 ```
 

@@ -67,6 +67,8 @@ export function stepBack(fn) { app.history.push(fn); if (app.history.length > HI
 function stepTo(from, onto, verb) {
   if (!from.length) return false;
   if (typeof from[from.length - 1] === 'function') { const again = from.pop(); emit('history'); again(); return true; }
+  // (what was said of the change goes with it: "Undo brings it back")
+  { const t = document.getElementById('toast'); if (t && !t.classList.contains('act') && /\bUndo\b/.test(t.textContent)) toastOff(t.textContent); }
   const text = fileText(), name = app.file.name, s = placeSplit(from.pop()), was = JSON.stringify(app.file), says = stepSays(verb, JSON.parse(was), JSON.parse(s.json), app.file.active);
   onto.push(placeStep(was));
   setFile(JSON.parse(s.json), true);
@@ -165,19 +167,22 @@ export function wireBusy() {
 }
 /* ---------- the toast ---------- */
 let toastTimer = null;
-/* action: { label, fn }, a button beside the words */
+/* action: { label, fn, stays }, a button beside the words. stays: there until it is pressed or put away, or something else is said */
 export function toast(msg, bad, action) {
   const t = document.getElementById('toast');
   if (!t) return;
   t.textContent = msg;
   if (action) t.append(' ', h('button', { type: 'button', class: 'rt-link rt-toastact', onclick: () => { t.classList.remove('show', 'act'); action.fn(); } }, action.label));
+  if (action && action.stays) t.append(' ', h('button', { type: 'button', class: 'rt-link rt-toastact', 'aria-label': 'Put this away', title: 'Put this away', onclick: () => toastOff(t.textContent) }, '×'));
   t.classList.toggle('act', !!action); t.classList.toggle('bad', !!bad); t.classList.add('show');
   clearTimeout(toastTimer);
   // (long enough to read: a long line stays longer)
-  toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : Math.max(bad ? 6000 : 3000, Math.min(10000, msg.length * 60)));
+  if (!action || !action.stays) toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : Math.max(bad ? 6000 : 3000, Math.min(10000, msg.length * 60)));
 }
 /* one thing said taken down, if it is still what is said */
 export function toastOff(msg) { const t = document.getElementById('toast'); if (t && t.textContent === msg) { t.classList.remove('show', 'act'); t.textContent = ''; } }
+/* and one that stays until it is answered, when what it was said of has gone */
+export function toastOffStaying() { const t = document.getElementById('toast'); if (t && t.classList.contains('act')) toastOff(t.textContent); }
 export function setStatus(text) { const s = document.getElementById('status'); if (s) s.textContent = text || ''; }
 /* a question before something goes, in a dialog of the page: what is asked, what is said of it, and the words for going on.
    Its Save keeps the document first, and goes on only once it is kept. Resolves true to go on */
@@ -219,6 +224,7 @@ export function wireMenus() {
 }
 /* the icons, drawn in front of each [data-icon] */
 export const CAD_ICONS = {
+  cloudhist: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z M8 6.8V9.2L9.8 10.4',
   history: 'M2.5 5.5A6 6 0 1 1 2 8.5 M2 2.5V5.5H5 M8 5V8.5L10.5 10', balloon: 'M13.5 6a3.5 3.5 0 1 1 -7 0a3.5 3.5 0 1 1 7 0Z M7.6 8.4L2.5 13.5',
   new: 'M4 1.5h5.5L12.5 4.5V14.5H4Z M9.5 1.5V4.5H12.5', open: 'M1.5 4.5V13.5H13L14.5 7.5H4L2.5 13 M1.5 4.5V2.5H6L7.5 4H12.5V7.5', save: 'M2.5 2.5H11L13.5 5V13.5H2.5Z M5 2.5V6H10V2.5 M5 13.5V9.5H11V13.5',
   export: 'M8 1.5V10 M5 7L8 10L11 7 M2.5 11V14H13.5V11', import: 'M8 10V1.5 M5 4.5L8 1.5L11 4.5 M2.5 11V14H13.5V11', undo: 'M5.5 3.5L2.5 6.5L5.5 9.5 M2.5 6.5H10Q13.5 6.5 13.5 10Q13.5 13.5 10 13.5H6', redo: 'M10.5 3.5L13.5 6.5L10.5 9.5 M13.5 6.5H6Q2.5 6.5 2.5 10Q2.5 13.5 6 13.5H10',

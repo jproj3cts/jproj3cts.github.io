@@ -33,6 +33,7 @@
   "ui/pointer.js",
   "ui/news-data.js",
   "ui/news.js",
+  "io/unfinished.js",
   "io/files.js",
   "io/share.js",
   "../../shared/io/account.js",

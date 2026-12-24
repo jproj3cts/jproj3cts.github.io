@@ -14,7 +14,7 @@ import {
 import { STD_PLANES, normDoc } from '../core/doc.js';
 import {
   app, cadIcons, cadTheme, changed, checkpoint, closeMenus, emit, fileText, on, redo, regenDone, regenNow,
-  regenPending, setCadTheme, setFile, themeNow, toast, undo, wireBusy, wireMenus
+  regenPending, setCadTheme, setFile, setStatus, themeNow, toast, undo, wireBusy, wireMenus
 } from './app.js';
 import {
   V, cubePart, fit, flyStart, flyStop, flyTurn, turnStep, initView, pickAt, project, setMode, setSection, viewFrom,
@@ -28,12 +28,14 @@ import { closeDialog, editFeature, fieldPick, okDialog, openFeature, showVariabl
 import { deleteFeature, deletePart, moveFeature, renderPanel, setRollback, toggleFeatureShown, wirePanel } from './panel.js';
 import { deletable, normalToSel, pickHere, selectPick, wirePointer } from './pointer.js';
 import {
-  exportBom, exportDxf, exportParts, exportPdf, importStep, newDocument, openDocData, openFile, restoreSaved,
+  begunFrom, cadParts, exportBom, exportDxf, exportParts, exportPdf, importStep, newDocument, openDocData, openFile, restoreSaved,
   saveFile, wireFiles
 } from '../io/files.js';
+import { isCopy, reopenWork, restoreState, whenKept, wireUnfinished } from '../io/unfinished.js';
 import { wireCadAccount } from '../io/cad-account.js';
 import { cadOpenShare, cadOpenShort, cadReadShare, cadShare, cadShareHash, wireShare } from '../io/share.js';
-import { cloudPush, openCloudBench, openCloudList, saveBench, wireCloud } from '../io/cloud.js';
+import { hereSays } from '../../../shared/io/cloud-save.js';
+import { cloud, cloudPush, openCloudBench, openCloudList, saveBench, wireCloud } from '../io/cloud.js';
 import { kernelAsk } from '../page/kernel.js';
 import { wireNews } from './news.js';
 import { APP_VERSION } from './news-data.js';
@@ -49,9 +51,10 @@ themeNow();
 if (typeof matchMedia === 'function') matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeNow);
 const saved = restoreSaved();
 setFile(saved || {});
+const left = restoreState(saved), began = app.file;
 on('icons', el => cadIcons(el));
 appHooks.cadCloseDialog = () => closeDialog();
-wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFiles(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage(USAGE_CLICKS);
+wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFiles(); wireUnfinished(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage(USAGE_CLICKS);
 /* the bar's buttons and menus */
 const click = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
 for (const b of document.querySelectorAll('[data-feature]')) b.addEventListener('click', () => { closeMenus(); openFeature(b.dataset.feature); });
@@ -99,8 +102,15 @@ function editShown() {
 for (const ev of ['history', 'sketch', 'doc', 'tab']) on(ev, editShown);
 click('btnEdit', editShown);
 wireBusy();
-on('saved', () => { const d = document.getElementById('saveDot'); if (d) d.hidden = !app.unsaved; });
-on('doc', () => { const d = document.getElementById('saveDot'); if (d) d.hidden = !app.unsaved; const nm = document.getElementById('docName'); if (nm && document.activeElement !== nm) nm.value = app.file.name; });
+/* the dot at Save (what it means is in the button's own tip too), and the mark of a copy opened from a link */
+function savedShown() {
+  const b = document.getElementById('btnSave'), d = document.getElementById('saveDot'), tip = b.dataset.needTitle || b.title;
+  d.hidden = !app.unsaved; b.title = tip + (app.unsaved ? '. The dot: ' + d.title[0].toLowerCase() + d.title.slice(1) : '');
+  if (!b.dataset.needTitle) b.dataset.needTitle = tip;
+  document.getElementById('docCopy').hidden = !isCopy();
+}
+on('saved', savedShown);
+on('doc', () => { savedShown(); const nm = document.getElementById('docName'); if (nm && document.activeElement !== nm) nm.value = app.file.name; });
 /* the section view: a plane and where along it */
 function sectionToggle() {
   const ctl = document.getElementById('sectionCtl'), on2 = ctl.hidden;
@@ -132,10 +142,20 @@ emit('sketch');
 bootModes(); themeMenu();
 cadIcons(document);
 renderPanel();
-initView().then(() => { regenNow().then(() => { if (!V.fitted) fit(true); usageDrawn(); }); });
+savedShown();
+initView().then(async () => {
+  // (a sketch or a panel that was open as the page closed is opened again, unless another document has come meanwhile)
+  const back = !!left && app.file === began && await reopenWork(left);
+  if (!back) await regenNow();
+  if (!V.fitted && !app.sketch) fit(true);
+  usageDrawn();
+  if (app.file === began && cadParts(app.file) && !cloud && !TEST_MODE && !document.getElementById('status').textContent) setStatus(hereSays(app.file.name));
+  if (app.file !== began || !(back || (saved && cadParts(saved) && !document.getElementById('toast').textContent))) return;
+  toast('Your work from ' + whenKept((back && left.t) || begunFrom().keptAt) + ' is back' + (back ? ', with “' + left.f.name + '” open as you left it' : ''));
+});
 usageStart(saved ? 'cad-restored' : 'cad-fresh');
 // (a welcome to someone who came for nothing in particular, and not over anything the page has said since)
-if (!saved && !TEST_MODE && !EMBED && !location.hash) setTimeout(() => { if (!document.getElementById('toast').textContent) toast('Welcome to JEKcad. Click Sketch, pick the Top plane, draw a rectangle and dimension it (D), then Finish and Extrude.'); }, 700);
+if (!saved && !left && !TEST_MODE && !EMBED && !location.hash) setTimeout(() => { if (!document.getElementById('toast').textContent) toast('Welcome to JEKcad. Click Sketch, pick the Top plane, draw a rectangle and dimension it (D), then Finish and Extrude.'); }, 700);
 // #cloud=<id> (or @<version> for a copy) opens a cloud Part Studio; #benches opens JEKsuite; #new starts a new one
 const cloudAt = !TEST_MODE && !EMBED && location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/);
 const cloudHash = async cl => { window.history.replaceState(null, '', location.pathname); await accountLoaded; openCloudBench(cl[1], cl[2] ? Number(cl[2]) : undefined); };
@@ -152,7 +172,7 @@ if (!TEST_MODE && !EMBED) window.addEventListener('hashchange', () => { const sh
 // the tests' and the console's handle on the app
 window.JEKcad = {
   version: APP_VERSION, app, sk: SK, view: V,
-  doc: () => app.doc, load: d => openDocData(d, null, { fresh: true }), text: () => fileText(), file: () => app.file,
+  doc: () => app.doc, load: d => openDocData(d, null, { fresh: true, unsaved: true }), text: () => fileText(), file: () => app.file,
   regen: regenNow, regenDone, regenIdle: () => !regenPending(), changed, checkpoint, undo, redo,
   openFeature, editFeature, okDialog, closeDialog, fieldPick, startSketch, finishSketch, cancelSketch, setTool, addConstraint,
   deleteFeature, moveFeature, setRollback, exportParts, importStep, saveFile, kernel: kernelAsk, cloudPush,

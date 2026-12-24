@@ -33,6 +33,7 @@ import './ui/drawing.js';
 import './ui/pointer.js';
 import './ui/news-data.js';
 import './ui/news.js';
+import './io/unfinished.js';
 import './io/files.js';
 import './io/share.js';
 import './../../shared/io/account.js';

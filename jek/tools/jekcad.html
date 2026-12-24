@@ -1166,6 +1166,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   @media (max-width: 800px) { .cad-main { flex-direction: column; } .cad-side { width: auto; max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--jek-line); } .cad-sidetab { display: none; } .cad-hint { display: none; } }
   /* a narrow bar: JEKcad keeps its menus on the bar (JEKray's phone bar folds them into ⋯ and stays one row), so its bar
      wraps, and the name keeps room to be read, on the second row with Save where the first is full, never under Save */
+  .cad-copy { flex: none; align-self: center; margin-left: 0.2rem; padding: 0 0.45em; border: 1px solid var(--jek-line-2); border-radius: 0.6em; font-size: 0.72rem; color: var(--jek-ink-soft); cursor: help; }
+  .cad-copy[hidden] { display: none; }
+  .rt-bar .rt-file:has(> .cad-copy:not([hidden])) .rt-name { field-sizing: content; width: auto; flex: 0 1 auto; }      /* (beside the name, not the end of its box) */
   @media (max-width: 760px) { .rt-bar .rt-file { flex: 1 1 7rem; min-width: 7rem; margin: 0; } .rt-bar .rt-file .rt-name { width: 100%; min-width: 0; } }
   @media (max-width: 600px), (max-height: 520px) and (pointer: coarse) { .cad-app .rt-bar { flex-wrap: wrap; } .cad-app .rt-bar .rt-right { margin-left: auto; } }
 </style>
@@ -1185,18 +1188,18 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
           <div class="rt-menu rt-imenu" id="fileMenu" role="menu" hidden>
             <button type="button" role="menuitem" id="btnNew" data-icon="new">New Part Studio</button>
             <button type="button" role="menuitem" id="btnOpen" data-icon="open">Open a .jekcad file…</button>
-            <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Copies this browser kept as you worked: open one to go back to it">Earlier versions…</button>
+            <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Copies this browser kept as you worked, in the cloud or not: open one to go back to it">Earlier versions in this browser…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSaveFile" data-icon="save">Save as .jekcad<span class="k">Ctrl+S</span></button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" hidden title="Your part studios in the cloud, on JEKsuite (it opens in its own tab)">My part studios on JEKsuite…</button>
+            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" data-need="account" data-what="see your part studios in the cloud" hidden title="Your part studios in the cloud, on JEKsuite (it opens in its own tab)">My part studios on JEKsuite…</button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" data-need="pro" data-what="save to the cloud" hidden title="Put this Part Studio in the cloud, where it saves as you work and keeps its history">Save to cloud</button>
             <button type="button" role="menuitem" id="btnCloudFork" class="rt-cloud" data-icon="fork" hidden>Fork this Part Studio…</button>
-            <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="history" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">History of this Part Studio…</button>
+            <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="cloudhist" hidden title="The versions the cloud keeps, on JEKsuite: open or restore one, on any computer (it opens in its own tab)">History in the cloud…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnShare" data-icon="link" data-need="account" data-what="share a link" title="Your share links, and a new one that opens this Part Studio as it is now">Share a link…</button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnImportStep" data-icon="import" title="Each solid of a STEP file, or each closed mesh of an STL file, becomes a part, from an Import feature in the list. A DXF drawing goes into a sketch: Sketch, then Insert a DXF drawing">Import STEP or STL…</button>
+            <button type="button" role="menuitem" id="btnImportStep" data-icon="import" data-need="account" data-what="import a file" title="Each solid of a STEP file, or each closed mesh of an STL file, becomes a part, from an Import feature in the list. A DXF drawing goes into a sketch: Sketch, then Insert a DXF drawing">Import STEP or STL…</button>
             <button type="button" role="menuitem" id="btnExportStep" data-icon="export" data-need="account" data-what="export STEP files">Export all parts as STEP</button>
             <button type="button" role="menuitem" id="btnExportStl" data-icon="export" data-need="account" data-what="export STL files">Export all parts as STL</button>
             <div class="sep"></div>
@@ -1264,6 +1267,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
         </div>
         <div class="rt-more rt-file">
           <input class="rt-name" id="docName" type="text" aria-label="Part Studio name" spellcheck="false">
+          <span class="cad-copy" id="docCopy" title="Opened from a link: this is a copy of your own. What you change here does not reach whoever made the link, and what they change later does not show here" hidden>copy</span>
         </div>
         <div class="rt-group rt-right">
           <button class="rt-btn rt-tbl" id="btnSave" data-icon="save" title="Save the Part Studio as a .jekcad file (Ctrl+S)"><span class="rt-savedot" id="saveDot" title="Changed since it was opened or saved" hidden></span>Save</button>
@@ -7691,6 +7695,8 @@ function stepBack(fn) { app.history.push(fn); if (app.history.length > HISTORY_M
 function stepTo(from, onto, verb) {
   if (!from.length) return false;
   if (typeof from[from.length - 1] === 'function') { const again = from.pop(); emit('history'); again(); return true; }
+  // (what was said of the change goes with it: "Undo brings it back")
+  { const t = document.getElementById('toast'); if (t && !t.classList.contains('act') && /\bUndo\b/.test(t.textContent)) toastOff(t.textContent); }
   const text = fileText(), name = app.file.name, s = placeSplit(from.pop()), was = JSON.stringify(app.file), says = stepSays(verb, JSON.parse(was), JSON.parse(s.json), app.file.active);
   onto.push(placeStep(was));
   setFile(JSON.parse(s.json), true);
@@ -7789,19 +7795,22 @@ function wireBusy() {
 }
 /* ---------- the toast ---------- */
 let toastTimer = null;
-/* action: { label, fn }, a button beside the words */
+/* action: { label, fn, stays }, a button beside the words. stays: there until it is pressed or put away, or something else is said */
 function toast(msg, bad, action) {
   const t = document.getElementById('toast');
   if (!t) return;
   t.textContent = msg;
   if (action) t.append(' ', h('button', { type: 'button', class: 'rt-link rt-toastact', onclick: () => { t.classList.remove('show', 'act'); action.fn(); } }, action.label));
+  if (action && action.stays) t.append(' ', h('button', { type: 'button', class: 'rt-link rt-toastact', 'aria-label': 'Put this away', title: 'Put this away', onclick: () => toastOff(t.textContent) }, '×'));
   t.classList.toggle('act', !!action); t.classList.toggle('bad', !!bad); t.classList.add('show');
   clearTimeout(toastTimer);
   // (long enough to read: a long line stays longer)
-  toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : Math.max(bad ? 6000 : 3000, Math.min(10000, msg.length * 60)));
+  if (!action || !action.stays) toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : Math.max(bad ? 6000 : 3000, Math.min(10000, msg.length * 60)));
 }
 /* one thing said taken down, if it is still what is said */
 function toastOff(msg) { const t = document.getElementById('toast'); if (t && t.textContent === msg) { t.classList.remove('show', 'act'); t.textContent = ''; } }
+/* and one that stays until it is answered, when what it was said of has gone */
+function toastOffStaying() { const t = document.getElementById('toast'); if (t && t.classList.contains('act')) toastOff(t.textContent); }
 function setStatus(text) { const s = document.getElementById('status'); if (s) s.textContent = text || ''; }
 /* a question before something goes, in a dialog of the page: what is asked, what is said of it, and the words for going on.
    Its Save keeps the document first, and goes on only once it is kept. Resolves true to go on */
@@ -7843,6 +7852,7 @@ function wireMenus() {
 }
 /* the icons, drawn in front of each [data-icon] */
 const CAD_ICONS = {
+  cloudhist: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z M8 6.8V9.2L9.8 10.4',
   history: 'M2.5 5.5A6 6 0 1 1 2 8.5 M2 2.5V5.5H5 M8 5V8.5L10.5 10', balloon: 'M13.5 6a3.5 3.5 0 1 1 -7 0a3.5 3.5 0 1 1 7 0Z M7.6 8.4L2.5 13.5',
   new: 'M4 1.5h5.5L12.5 4.5V14.5H4Z M9.5 1.5V4.5H12.5', open: 'M1.5 4.5V13.5H13L14.5 7.5H4L2.5 13 M1.5 4.5V2.5H6L7.5 4H12.5V7.5', save: 'M2.5 2.5H11L13.5 5V13.5H2.5Z M5 2.5V6H10V2.5 M5 13.5V9.5H11V13.5',
   export: 'M8 1.5V10 M5 7L8 10L11 7 M2.5 11V14H13.5V11', import: 'M8 10V1.5 M5 4.5L8 1.5L11 4.5 M2.5 11V14H13.5V11', undo: 'M5.5 3.5L2.5 6.5L5.5 9.5 M2.5 6.5H10Q13.5 6.5 13.5 10Q13.5 13.5 10 13.5H6', redo: 'M10.5 3.5L13.5 6.5L10.5 9.5 M13.5 6.5H6Q2.5 6.5 2.5 10Q2.5 13.5 6 13.5H10',
@@ -8474,6 +8484,13 @@ function wireFly() {
   cv.addEventListener('wheel', e => { const f = V.fly; if (!f) return; e.preventDefault(); f.speed = Math.max(1, Math.min(20000, f.speed * Math.exp(-e.deltaY * 0.0015))); flyHintText(); }, { passive: false });
 }
 /* a picture of the view (for cloud thumbnails and the tests) */
+/* the view as it is with nothing chosen or pointed at, for as long as fn takes a copy of it (a cloud document's picture) */
+function plainView(fn) {
+  const was = { sel: app.sel, hover: app.hover, picked: app.picked };
+  Object.assign(app, { sel: [], hover: null, picked: null });
+  try { highlight(); draw(); return fn(); }
+  finally { Object.assign(app, was); highlight(); draw(); }
+}
 function viewPng() { if (!V.ready) return null; draw(); return document.getElementById('view').toDataURL('image/png'); }
 
 /* ==========================================================================
@@ -10371,6 +10388,13 @@ function editFeature(i) {
   if ((FEATURE_FORMS[f.type] || []).some(fd => fd[0] === 'regions')) activate('regions');
   regenSoon(0);
 }
+/* a panel that was open when the page closed, open again as it was left (io/unfinished.js) */
+function reopenFeature(f, at, isNew, auto) {
+  app.editing = { f, at, isNew, field: null, auto };
+  showDialog();
+  if ((FEATURE_FORMS[f.type] || []).some(fd => fd[0] === 'regions')) activate('regions');
+  return regenNow();
+}
 const hasValue = v => (Array.isArray(v) ? v.length > 0 : !!v);
 /* what is selected when a feature starts goes into it */
 function prefill(f, at) {
@@ -10769,9 +10793,10 @@ function wireDialog() {
 const ICON_OF = { sketch: 'sketch', plane: 'plane', extrude: 'extrude', revolve: 'revolve', sweep: 'sweep', loft: 'loft', fillet: 'fillet', chamfer: 'chamfer', shell: 'shell', hole: 'hole', thread: 'thread', lpattern: 'lpattern', cpattern: 'cpattern', mirror: 'mirror', boolean: 'boolean', import: 'import', delete: 'trash' };
 let menuEl = null;
 function closeRowMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+/* items: [words, what it does, can it (or not), the work an account is needed for (marked while it is)] */
 function rowMenu(x, y, items) {
   closeRowMenu();
-  menuEl = h('div', { class: 'rt-menu rt-imenu cad-rowmenu', role: 'menu' }, ...items.filter(Boolean).map(it => (it === 'sep' ? h('div', { class: 'sep' }) : h('button', { type: 'button', role: 'menuitem', disabled: it[2] === false ? true : null, onclick: () => { closeRowMenu(); it[1](); } }, it[0]))));
+  menuEl = h('div', { class: 'rt-menu rt-imenu cad-rowmenu', role: 'menu' }, ...items.filter(Boolean).map(it => { if (it === 'sep') return h('div', { class: 'sep' }); const b = h('button', { type: 'button', role: 'menuitem', disabled: it[2] === false ? true : null, onclick: () => { closeRowMenu(); it[1](); } }, it[0]); return it[3] ? acctMark(b, it[3]) : b; }));
   document.body.append(menuEl);
   menuEl.style.left = Math.min(x, innerWidth - menuEl.offsetWidth - 8) + 'px'; menuEl.style.top = Math.min(y, innerHeight - menuEl.offsetHeight - 8) + 'px';
   const b = menuEl.querySelector('button'); if (b) b.focus();
@@ -10954,7 +10979,7 @@ function renamePart(id) {
 }
 function partMenu(p, name, x, y) {
   rowMenu(x, y, [['Rename', () => renamePart(p.id)], ['Volume and mass', () => { measureWide = true; app.sel = [{ part: p.id, kind: 'part' }]; emit('sel'); }],
-    'sep', ['Export as STEP…', () => emit('exportPart', { id: p.id, fmt: 'step' })], ['Export as STL…', () => emit('exportPart', { id: p.id, fmt: 'stl' })], 'sep', ['Delete part', () => deletePart(p.id, name)]]);
+    'sep', ['Export as STEP…', () => emit('exportPart', { id: p.id, fmt: 'step' }), true, 'export STEP files'], ['Export as STL…', () => emit('exportPart', { id: p.id, fmt: 'stl' }), true, 'export STL files'], 'sep', ['Delete part', () => deletePart(p.id, name)]]);
 }
 /* (only the mark changes when the selection does: a row made again under the first click of a double-click would never
    get the double-click, which renames the part) */
@@ -12528,7 +12553,7 @@ function wirePointer() {
       const [r] = await kernelAsk('refs', { picks: [p] });
       const ids = (r && r.names || []).map(nm => String(nm).split('~').pop().split('.')[0].replace(/'+$/, ''));
       const i = app.doc.features.findIndex(f => ids.includes(f.id));
-      if (i >= 0 && !app.sketch && !app.editing) { app.sel = []; emit('sel'); toast('Editing ' + app.doc.features[i].name + ' (it made this face)'); editFeature(i); }
+      if (i >= 0 && !app.sketch && !app.editing && editGate()) { app.sel = []; emit('sel'); toast('Editing ' + app.doc.features[i].name + ' (it made this face)'); editFeature(i); }
     } catch (err) { /* nothing to open */ }
   });
   window.addEventListener('keydown', e => {
@@ -12687,6 +12712,117 @@ function wireNews() {
   document.getElementById('newsClose').addEventListener('click', () => dlg.close());
 }
 /* ==========================================================================
+   What this browser keeps beside the autosave, each under a key of its own.
+   The sketch being drawn, or the feature whose panel is open: neither is in the document until Finish or OK, so the
+   autosave, the cloud and Earlier versions have none of it. It is kept as it changes and as the page closes, with
+   what tells which document it is of (the page that wrote the autosave, or the document's mark), and opened again by
+   the page that brings that document back. One more document opened in its place leaves it kept: that document, opened
+   from Earlier versions, has it open again, and so does Undo.
+   And what the page knows of the document that is not in it: whether it has changes saved nowhere (the dot at Save),
+   and whether it came from a shared link (the word "copy" beside its name).
+   A browser with no room, or no store, changes nothing else: the page says once that the sketch is not kept, and asks
+   before it is left.
+   ========================================================================== */
+const OPEN_KEY = 'jek-cad-open-v1', STATE_KEY = 'jek-cad-state-v1', OPEN_EVERY = 800, OPEN_MAX = 1.5e6;
+const mayKeep = () => !TEST_MODE && !EMBED && keepHere();
+const readKey = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (err) { return null; } };
+const autosaveBy = () => { try { return keptHead(localStorage.getItem(CAD_STORE_KEY)).keptBy; } catch (err) { return undefined; } };
+let own = '';                                       // this page's mark in the autosaves it writes
+const ownMark = () => own || (own = keptHead(keeper.text()).keptBy);
+/* ---------- what is open and not in the document yet ----------
+   a sketch with something changed in it, or a feature's panel; null when nothing would be lost */
+function openWork() {
+  const K = app.sketch, E = app.editing;
+  if (K) return K.F && (SK.undo.length || (K.isNew && K.f.ents.length)) ? { kind: 'sketch', f: K.f, at: K.at, isNew: !!K.isNew, orig: K.orig } : null;
+  if (!E || E.sketchPlane) return null;
+  return E.isNew || JSON.stringify(E.f) !== JSON.stringify(app.doc.features[E.at]) ? { kind: 'panel', f: E.f, at: E.at, isNew: !!E.isNew, auto: !!E.auto } : null;
+}
+let openTimer = null, mine = false, lastOpen = '', unkept = false;       // mine: what is under the key is of this page's open sketch or panel
+let docMark = null;                                                        // (worked out once for each change to the document: it may hold a large import)
+const markNow = () => docMark || (docMark = benchMark(fileText()));
+function keepOpen() {
+  clearTimeout(openTimer); openTimer = null;
+  if (!mayKeep()) return;
+  const w = openWork();
+  if (!w) { unkept = false; if (mine) { mine = false; lastOpen = ''; try { localStorage.removeItem(OPEN_KEY); } catch (err) { /* no store */ } } return; }
+  const text = JSON.stringify(w);
+  if (text === lastOpen) return;
+  // (the document it is of, in this browser with it)
+  if (autosaveBy() !== ownMark()) keepWorkNow();
+  try {
+    if (text.length > OPEN_MAX) throw new Error('too large');
+    localStorage.setItem(OPEN_KEY, JSON.stringify(Object.assign({ by: ownMark(), mark: markNow(), t: Date.now() }, w)));
+    mine = true; lastOpen = text; unkept = false;
+  } catch (err) {
+    if (!unkept) toast('This browser has no room to keep “' + w.f.name + '” until it is finished: finish it, and save the document, before you leave the page', true);
+    unkept = true;
+  }
+}
+const stirOpen = () => { if (!openTimer && (app.sketch || app.editing || mine)) openTimer = setTimeout(keepOpen, OPEN_EVERY); };
+/* another document is about to take this one's place: what is open stays kept, under the document's mark alone. Gives what
+   opens it again once the document is back (Undo), or null */
+function openLeaves() {
+  const w = openWork();
+  if (!w) return null;
+  const left = Object.assign(JSON.parse(JSON.stringify(w)), { by: null, mark: markNow(), t: Date.now() }), steps = w.kind === 'sketch' ? { undo: SK.undo, redo: SK.redoStack } : null;
+  if (mayKeep()) try { localStorage.setItem(OPEN_KEY, JSON.stringify(left)); } catch (err) { /* no room: Undo has it */ }
+  mine = false; lastOpen = '';
+  return () => reopenWork(left, steps);
+}
+/* what was left open in a document (d: one of the earlier versions), or null */
+function leftOf(d) {
+  const left = readKey(OPEN_KEY);
+  return left && left.f && left.mark === benchMark(JSON.stringify(fileData(normFile(d)))) ? left : null;
+}
+/* it opened again in the document it is of, which is on the page now. steps: a sketch's own undo and redo, when they are
+   still here (else one step, back to the sketch as it was opened). False when it no longer fits the document */
+async function reopenWork(left, steps) {
+  const f = normFeature(left.f, left.at), F = app.doc.features, there = F[left.at];
+  if (!f || app.sketch || app.editing || app.asm || app.drw || (left.isNew ? !(left.at <= F.length) || F.some(x => x.id === f.id) : !there || there.id !== f.id)) return false;
+  mine = false; lastOpen = '';
+  if (left.kind === 'sketch') {
+    if (!steps) { let o = null; try { o = JSON.parse(left.orig); } catch (err) { /* from the sketch as it is */ } o = o || f; steps = { undo: [JSON.stringify({ ents: o.ents, cons: o.cons, dims: o.dims })], redo: [] }; }
+    if (!await startSketch(f, left.at, left.isNew, Object.assign({ orig: left.orig || JSON.stringify(f) }, steps))) return false;
+  } else await reopenFeature(f, left.at, left.isNew, left.auto);
+  mine = true; keepOpen();
+  return true;
+}
+/* ---------- what is known of the document ---------- */
+const copies = new Set();                           // the documents of this page (core/bench-place.js) that came from a link
+const isCopy = () => copies.has(placeNow());
+function copyHere(yes) { if (yes) copies.add(placeNow()); else copies.delete(placeNow()); }
+/* kept with the autosave it is of: this page's, or the one it began from; another tab's is not this page's to describe */
+function keepState(handed) {
+  if (TEST_MODE || EMBED || (handed !== true && !keepHere())) return;
+  const by = autosaveBy();
+  if (!by || (by !== ownMark() && by !== begunFrom().keptBy)) return;
+  try { localStorage.setItem(STATE_KEY, JSON.stringify({ by, unsaved: !!app.unsaved, copy: isCopy() })); } catch (err) { /* it is as unsaved, next time */ }
+}
+/* as the page opens on what the autosave kept (saved): the state it was in, and what was left open in it, to be opened
+   again, or null */
+function restoreState(saved) {
+  if (TEST_MODE || EMBED) return null;
+  const st = readKey(STATE_KEY), by = begunFrom().keptBy, known = !!st && !!by && st.by === by, link = savedLink(), left = readKey(OPEN_KEY);
+  // (one from before this was kept, with something in it: as far as anyone knows it is saved nowhere)
+  if (saved) app.unsaved = link ? !!link.dirty : known ? !!st.unsaved : cadParts(saved) > 0;
+  if (saved && known && st.copy) copyHere(true);
+  return left && left.f && left.by && (left.by === by || left.mark === markNow()) ? left : null;       // (by none: another document was put in its place on purpose)
+}
+/* when the work brought back was kept, for a line that says so: "today 14:02" */
+const whenKept = t => (t ? earlierWhen(t).replace(/:\d\d$/, '').replace(/^Today/, 'today') : 'your last visit');
+function wireUnfinished() {
+  on('doc', () => { docMark = null; });
+  on('saved', () => keepState());
+  if (TEST_MODE || EMBED) return;
+  for (const ev of ['sketch', 'editing', 'history', 'model']) on(ev, stirOpen);
+  for (const ev of ['pointerup', 'keyup', 'input', 'change']) window.addEventListener(ev, stirOpen, { capture: true, passive: true });
+  // (after io/earlier.js's own, which has then written the document. Written again whatever was last: another tab may have since)
+  const closing = () => { keepState(); if (app.sketch || app.editing) { lastOpen = ''; keepOpen(); } };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') closing(); });
+  window.addEventListener('pagehide', closing);
+  window.addEventListener('beforeunload', e => { if (app.sketch || app.editing) keepOpen(); if (unkept && openWork()) e.preventDefault(); });
+}
+/* ==========================================================================
    Files: the .jekcad (the Part Studio as JSON: saving it needs no account), opened from a file or dropped on the
    view; the autosave in this browser (as the other apps keep theirs); STEP imported as a feature; and the parts
    exported as STEP or STL, all of them or one, which needs a free account as JEKion's exports do.
@@ -12700,34 +12836,49 @@ const keeper = benchKeeper({
 /* how much is in a document: the features of its Part Studios, an Assembly's parts, a Drawing's views */
 function cadParts(d) { return (d.tabs || [d]).reduce((n, t) => { const x = t.doc || t; return n + ['features', 'instances', 'views'].reduce((k, a) => k + (Array.isArray(x[a]) ? x[a].length : 0), 0); }, 0); }
 /* the document and its cloud link, kept now */
-function keepWorkNow(handed) { clearTimeout(saveTimer); saveTimer = null; try { keeper.write(handed); return true; } catch (err) { setStatus('Not autosaved: this browser has no room for it. Save it as a file.'); return false; } }
+function keepWorkNow(handed) { clearTimeout(saveTimer); saveTimer = null; try { keeper.write(handed); keepState(handed); return true; } catch (err) { setStatus('Not autosaved: this browser has no room for it. Save it as a file.'); return false; } }
 function scheduleSave() {
   if (TEST_MODE || EMBED) return;
   clearTimeout(saveTimer);
   // (ui/pro.js keepHere: kept signed in or not; signed out, a Part Studio cannot be changed anyway)
   saveTimer = setTimeout(() => { saveTimer = null; if (keepHere() && keepWorkNow() && !cloud) setStatus(hereSays(app.file.name)); }, SAVE_EVERY);
 }
-let restoredLink = null;
+let restoredLink = null, begun = {};
+/* which page kept the autosave this one began from, and when (io/unfinished.js) */
+const begunFrom = () => begun;
 const savedLink = () => restoredLink;
 function restoreSaved() {
   if (TEST_MODE || EMBED) return null;
-  try { const d = JSON.parse(keeper.begin() || 'null'); if (d && d.format === CAD_FORMAT) { restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-cad-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
+  try { const text = keeper.begin(), d = JSON.parse(text || 'null'); begun = keptHead(text); if (d && d.format === CAD_FORMAT) { restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-cad-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
   return null;
 }
 function earlierVersions() {
-  earlierDialog(keeper, { word: ['feature', 'features'], thing: 'the document', now: () => fileText(), open: (d, when) => { if (openDocData(d)) toast('Opened the version from ' + when + '. Undo brings the last one back.'); } });
+  earlierDialog(keeper, { word: ['feature', 'features'], thing: 'the document', now: () => fileText(), open: async (d, when) => {
+    // (with a sketch or a panel that was open in it when it was left, if that is the one kept)
+    const left = leftOf(d);
+    if (!openDocData(d, null, { unsaved: true })) return;
+    const back = left && await reopenWork(left);
+    toast('Opened the version from ' + when + (back ? ', with “' + left.f.name + '” open as it was left' : '') + '. Undo brings the last one back.');
+  } });
 }
-/* a document opened in place of this one (Undo brings this one back). stay: a newer version of the same one, on the tab and in the view there are */
+/* a document opened in place of this one (Undo brings this one back, with the sketch or the panel that was open in it).
+   stay: a newer version of the same one, on the tab and in the view there are; copy: from a shared link; unsaved: it is
+   nowhere but in this browser (an earlier version) */
 function openDocData(d, label, opts) {
   if (!d || typeof d !== 'object' || (d.format && d.format !== CAD_FORMAT)) { toast('That is not a .jekcad file', true); return false; }
   const text = fileText(), name = app.file.name;            // (what leaves: a copy kept here, and its last changes for its own cloud copy)
   keeper.keep('Before opening ' + (d.name || 'another document'));
-  if (!(opts && opts.fresh)) checkpoint();
+  const back = openLeaves();
+  toastOffStaying();
+  if (!(opts && opts.fresh)) { checkpoint(); if (back) stepBack(() => { undo(); back(); }); }
   setFile(d, opts && opts.stay); app.sel = []; app.editing = null; app.sketch = null; app.picked = null;
   emit('tab'); emit('sel'); emit('sketch'); emit('editing');
   const nm = document.getElementById('docName'); if (nm) nm.value = app.file.name;
   if (cloudOpening) placeNew(cloud); else saver.leave(text, name);
+  copyHere(!!(opts && opts.copy));
   changed();
+  // (as it was opened, or empty: nothing in it to save yet)
+  app.unsaved = !!(opts && opts.unsaved); emit('saved');
   regenNow().then(() => { if (!(opts && opts.stay)) fit(); });
   if (label) toast('Opened ' + label);
   return true;
@@ -12735,9 +12886,10 @@ function openDocData(d, label, opts) {
 async function newDocument() {
   // (nothing in it yet, and nothing beside it: a new one would be the same, with an Undo step for nothing)
   if (app.file.tabs.length === 1 && !app.sketch && !app.editing && !app.doc.features.length && !app.doc.variables.length && !cloud) { toast('This Part Studio is new already: nothing has been drawn in it'); return; }
-  if (app.doc.features.length && !await askFirst('Start a new Part Studio?', 'This one goes from the page. Undo brings it back, until you close or reload the page.', 'Start new')) return;
-  checkpoint();
-  openDocData(newDoc(), null, { fresh: true });
+  // (asked only when something would go that is not saved: an open sketch or panel counts)
+  const open = openWork();
+  if ((app.unsaved || open) && !await askFirst('Start a new Part Studio?', 'This one goes from the page. Undo brings it back, until you close or reload the page.' + (open ? ' “' + open.f.name + '” is not finished: Save leaves it out, and Undo opens it again as it is.' : ''), 'Start new')) return;
+  if (openDocData(newDoc())) toast('A new Part Studio. Undo brings the last one back');
   track('new', 'cad');
 }
 function saveFile() {
@@ -12954,9 +13106,9 @@ async function cadShare() {
   const dlg = document.getElementById('shareDialog'), box = document.getElementById('shareUrl');
   cadShareLive(true);
   box.value = url;
-  if (short) { document.getElementById('shareNote').textContent = 'Anyone with the link opens this Part Studio as it is now, as a copy of their own. The link is kept with your account: delete it below, or in JEKsuite’s My links.'; document.getElementById('shareCopy').textContent = 'Copy link'; if (!dlg.open) dlg.showModal(); box.focus(); box.select(); track('share', 'cad-link'); try { await navigator.clipboard.writeText(url); document.getElementById('shareCopy').textContent = 'Copied'; } catch (err) { /* the button copies */ } return true; }
+  if (short) { document.getElementById('shareNote').textContent = 'Anyone with the link opens this Part Studio as it is now, as a copy of their own. Changes you make later do not show in it: make a new link for those. The link is kept with your account: delete it below, or in JEKsuite’s My links.'; document.getElementById('shareCopy').textContent = 'Copy link'; if (!dlg.open) dlg.showModal(); box.focus(); box.select(); track('share', 'cad-link'); try { await navigator.clipboard.writeText(url); document.getElementById('shareCopy').textContent = 'Copied'; } catch (err) { /* the button copies */ } return true; }
   const noteWhy = why;
-  document.getElementById('shareNote').textContent = noteWhy + url.length.toLocaleString() + ' characters. ' + (url.length > 2000 ? 'That is long: some chat and email apps cut links this size. If it arrives cut short, send the .jekcad file instead.' : 'Anyone with the link opens this Part Studio as it is now. Nothing is uploaded: the Part Studio travels in the link itself.');
+  document.getElementById('shareNote').textContent = noteWhy + url.length.toLocaleString() + ' characters. ' + (url.length > 2000 ? 'That is long: some chat and email apps cut links this size. If it arrives cut short, send the .jekcad file instead.' : 'Anyone with the link opens this Part Studio as it is now. Changes you make later do not show in it: make a new link for those. Nothing is uploaded: the Part Studio travels in the link itself.');
   document.getElementById('shareCopy').textContent = 'Copy link';
   if (!dlg.open) dlg.showModal();
   box.focus(); box.select();
@@ -12968,7 +13120,7 @@ async function cadShare() {
 async function cadOpenShare(hash) {
   try {
     const d = await cadReadShare(hash);
-    openDocData(d, null, { fresh: true });
+    openDocData(d, null, { fresh: true, copy: true });
     if (!EMBED) toast('Opened the shared Part Studio “' + d.name + '”');
     track('import', 'cad-link');
     return true;
@@ -14002,14 +14154,15 @@ function cadPrompt(id) {
 /* an export asked for signed out, a Pro feature, or the cloud: what it needs and the ways in */
 function cadSignIn(kind, what) {
   if (!accountsOn()) { toast('Accounts are not available here', true); return; }
-  track('prompt', (kind === 'export' || kind === 'edit' ? 'export' : kind === 'cloud' ? 'cloud' : 'pro') + '.shown');
+  track('prompt', (kind === 'export' || kind === 'edit' ? 'export' : kind === 'share' ? 'share' : kind === 'cloud' ? 'cloud' : 'pro') + '.shown');
   const dlg = cadPrompt('cadSignIn'), close = () => dlg.close(), where = kind === 'edit' ? 'export' : kind;      // (counted with the export prompt)
   const pro = kind === 'pro' && account;
-  dlg.replaceChildren(h('h2', { id: 'cadSignInTitle' }, kind === 'edit' ? 'Changing a Part Studio needs a free account' : kind === 'export' ? 'Exporting needs a free account' : kind === 'cloud' ? 'The cloud needs an account' : 'This needs JEKrayPro'),
-    h('p', null, kind === 'edit' ? 'Sign in to sketch, add features and change dimensions. Looking at a Part Studio, opening a .jekcad file or a shared link, and measuring need no account.' : kind === 'export' ? 'Sign in to ' + what + '. Saving the Part Studio as a .jekcad file needs no account.' : kind === 'cloud' ? 'Sign in to ' + what + '. A free account opens your cloud documents; saving there needs JEKrayPro. The .jekcad file on your computer needs no account.' : pro ? 'To ' + what + ', JEKrayPro is needed, or a place in a team with a plan. A free account does not include it.' : 'To ' + what + ', JEKrayPro is needed: a free account does not include it. Sign in if you have JEKrayPro already, through your own plan, a team or your university, or sign in to choose a plan.'),
+  dlg.replaceChildren(h('h2', { id: 'cadSignInTitle' }, kind === 'edit' ? 'Changing a Part Studio needs a free account' : kind === 'export' ? 'Exporting needs a free account' : kind === 'share' ? 'Sharing a link needs a free account' : kind === 'cloud' ? 'The cloud needs an account' : 'This needs JEKrayPro'),
+    h('p', null, kind === 'edit' ? 'Sign in to sketch, add features and change dimensions. Looking at a Part Studio, opening a .jekcad file or a shared link, and measuring need no account.' : kind === 'export' ? 'Sign in to ' + what + '. Saving the Part Studio as a .jekcad file needs no account.' : kind === 'share' ? 'Sign in to ' + what + ': it is kept with your account, for you to delete. Whoever opens it needs no account.' : kind === 'cloud' ? 'Sign in to ' + what + '. A free account opens your cloud documents; saving there needs JEKrayPro. The .jekcad file on your computer needs no account.' : pro ? 'To ' + what + ', JEKrayPro is needed, or a place in a team with a plan. A free account does not include it.' : 'To ' + what + ', JEKrayPro is needed: a free account does not include it. Sign in if you have JEKrayPro already, through your own plan, a team or your university, or sign in to choose a plan.'),
+    kind === 'pro' || kind === 'cloud' ? h('p', null, h('b', null, 'JEKrayPro'), ' is the paid plan for every JEK app. In JEKcad it keeps your documents in the cloud, with their history, and gives you more share links. Everything else here needs a free account at most.') : null,
     h('p', null, h('b', null, 'One account for every JEK app.'), ' Your Part Studio stays here while you sign in.'),
     ...(pro ? [] : [h('div', { class: 'rt-actions rt-signrow' }, ...signInRow(where, close))]),
-    h('div', { class: 'rt-actions' }, pro ? h('button', { class: 'rt-btn primary', type: 'button', onclick: () => { track('prompt', kind + '.pro'); close(); showSubscribe(); } }, 'See the plans') : null,
+    h('div', { class: 'rt-actions' }, pro || kind === 'pro' || kind === 'cloud' ? h('button', { class: 'rt-btn' + (pro ? ' primary' : ''), type: 'button', id: 'cadSeePlans', onclick: () => { track('prompt', kind + '.pro'); close(); showSubscribe(); } }, 'See the plans and prices') : null,
       h('button', { class: 'rt-btn', type: 'button', onclick: () => { track('prompt', where + '.no'); close(); } }, 'Not now')));
   dlg.showModal();
 }
@@ -14017,7 +14170,7 @@ function cadSignIn(kind, what) {
 function wireCadAccount() {
   Object.assign(appHooks, {
     appName: 'JEKcad',
-    exportSignIn: what => cadSignIn('export', what),
+    exportSignIn: what => cadSignIn(/share a link/.test(what) ? 'share' : 'export', what),
     cadEditSignIn: () => cadSignIn('edit', 'change a Part Studio'),
     proWhy: () => (accountsOn() ? cadProWhy() : ''),
     proFix: what => cadSignIn('pro', what),
@@ -14080,6 +14233,7 @@ const saver = cloudSaver({
   setLink: link => { setCloud(link); cloudKeep(); cloudSay(link ? link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud' : ''); cloudGates(); },
   content: cloudContent, name: () => app.file.name, setName, keep: cloudKeep, say: text => cloudSay(text), toast,
   open: (id, still) => cloudOpen(id, undefined, still), stay: () => stayAsSeen(), forget: () => undoFromHere(),
+  atWork: () => !!(app.sketch || app.editing),       // (a sketch or a panel that is open is not in the document yet)
   unlink: () => { toast('That Part Studio is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
   ask: (head, words, answers) => cloudConflict(words, answers),
   unask: () => document.getElementById('cloudConflict').close(),
@@ -14093,11 +14247,16 @@ const saver = cloudSaver({
 });
 const lease = saver.lease, markSaved = () => { app.unsaved = false; emit('saved'); };
 const cloudPush = opts => saver.push(opts);
-const cloudChanged = () => { if (!cloudOpening) saver.edited(); };          // (opening replaces the Part Studio: not an edit of the old link)
+const cloudChanged = () => {
+  if (cloudOpening) return;
+  saver.edited();
+  // (the line went on saying "Saved to the cloud" until the save, up to half a minute on)
+  if (cloud && savesToCloud() && !cloud.newer && !(lease.editing && !lease.held) && navigator.onLine !== false) cloudSay('Changed, saving shortly');
+};          // (opening replaces the Part Studio: not an edit of the old link)
 function cloudLink(link) {
   if (cloud && (!link || link.id !== cloud.id)) saver.leaseStop(cloud);
   saver.relink(link ? saver.linked(link) : null);
-  if (link) markSaved();                            // (as it is in the cloud: the first save, a copy, a fork)
+  if (link) { copyHere(false); markSaved(); }                            // (as it is in the cloud: the first save, a copy, a fork)
 }
 function cloudSay(text) { setStatus(cloud ? text : hereSays(app.file.name)); }
 /* someone else is editing the bench just opened: look, take over, or work on a copy */
@@ -14176,12 +14335,28 @@ async function keepAsCopy(link, suffix) {
     toast('Kept yours as “' + b.name + '”');
   } catch (err) { toast(err.message, true); }
 }
+/* the fork's name, asked in a dialog of the page: the name given, or '' */
+function askFork(value) {
+  closeMenus();
+  return new Promise(res => {
+    const old = document.getElementById('cloudForkDialog'); if (old) old.close();
+    let out = '';
+    const inp = h('input', { type: 'text', id: 'cloudForkName', value, spellcheck: 'false', maxlength: '120' });
+    const dlg = h('dialog', { class: 'rt-dialog', id: 'cloudForkDialog', 'aria-labelledby': 'cloudForkTitle' }, h('h2', { id: 'cloudForkTitle' }, 'Fork this Part Studio'),
+      h('p', null, 'A fork is a copy of its own in the cloud. You carry on in the copy, and this one stays as it is.'),
+      h('form', { method: 'dialog', onsubmit: e => { e.preventDefault(); out = inp.value.trim(); if (out) dlg.close(); } },
+        h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'cloudForkName' }, 'Name of the fork'), inp)),
+        h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), h('button', { class: 'rt-btn primary', type: 'submit', id: 'cloudForkMake' }, 'Fork'))));
+    dlg.addEventListener('close', () => { dlg.remove(); res(out); });
+    document.body.append(dlg); dlg.showModal(); inp.select();
+  });
+}
 /* Fork this Part Studio: a new cloud bench from the linked one as it is now, which this page carries on in */
 async function cloudFork() {
   if (!cloud || !cloudOn()) return;
   if (!designPro('fork a Part Studio')) return;
-  const name = (prompt('Name of the fork', (cloud.name || app.file.name) + ' (fork)') || '').trim();
-  if (!name) return;
+  const link = cloud, name = await askFork((cloud.name || app.file.name) + ' (fork)');
+  if (!name || cloud !== link) return;
   try {
     if (cloud.dirty && !(await cloudPush({ quiet: true }))) return;            // (not saved: the fork would be of an older one; what is wrong has been said)
     const f = await api('/v1/benches/' + cloud.id + '/fork', Object.assign({ method: 'POST' }, jsonBody({ name })));
@@ -14204,7 +14379,7 @@ function benchThumb() {
       // the middle of the view, cut to 8:5
       let w = sw, hh = sw * THUMB_H / THUMB_W; if (hh > sh) { hh = sh; w = sh * THUMB_W / THUMB_H; }
       c.imageSmoothingQuality = 'high';
-      c.drawImage(canvas, (sw - w) / 2, (sh - hh) / 2, w, hh, 0, 0, THUMB_W, THUMB_H);
+      plainView(() => c.drawImage(canvas, (sw - w) / 2, (sh - hh) / 2, w, hh, 0, 0, THUMB_W, THUMB_H));
       cv.toBlob(b => { if (b && b.size <= 120000) return resolve(b); cv.toBlob(j => resolve(j && j.size <= 120000 ? j : null), 'image/jpeg', 0.75); }, 'image/webp', 0.8);
     } catch (err) { resolve(null); }
   });
@@ -14238,7 +14413,7 @@ async function cloudOpen(id, version, still) {
   try { if (!openDocData(Object.assign(JSON.parse(b.content), meta.name ? { name: version ? versionName(meta.name, version) : meta.name } : {}), '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud', { stay: !!still })) return; }
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
-  if (version) { cloudLink(null); toast(openedOld(meta.name, version, 'Part Studio'), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id) }); }
+  if (version) { cloudLink(null); toast(openedOld(meta.name, version, 'Part Studio'), false, { label: 'Open the newest', stays: true, fn: () => openCloudBench(meta.id) }); }
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); }
   return true;
 }
@@ -14250,6 +14425,8 @@ async function openCloudBench(id, version) {
   if (!accountsOn()) return;
   // that very one is here, with changes not in the cloud yet: they go up (or the person is asked), and it stays
   if (!version && cloud && cloud.id === id && cloud.dirty) { cloudPush({ checkpoint: true, quiet: true }); return; }
+  // (nor from under a sketch or a panel that is open: it is shown once that is done with, io/cloud-save.js)
+  if (!version && cloud && cloud.id === id && (app.sketch || app.editing)) { toast('“' + app.file.name + '” is open here, with “' + (app.sketch || app.editing).f.name + '” not finished'); return; }
   const again = !version && !!cloud && cloud.id === id;
   try { await cloudOpen(id, version); if (again) undoFromHere(); }
   catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That Part Studio is not available to you' : err.message, true); }
@@ -14279,6 +14456,7 @@ function openCloudList() {
 /* ---------- the gates and the wiring ---------- */
 function cloudGates() {
   saveShown(savesToCloud(), { cloud: 'Save the Part Studio to the cloud, and a version in its history', file: 'Save the Part Studio as a .jekcad file' });
+  emit('saved');                     // (the dot, and what the button's tip says of it)
   const show = accountsOn();
   for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) { const el = document.getElementById(id); if (el) el.hidden = !show; }
   if (!show) return;
@@ -14288,7 +14466,7 @@ function cloudGates() {
   document.getElementById('btnCloudHist').disabled = !cloud;
 }
 function wireCloud() {
-  appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) saver.sendLeft(cloud, text, name); saver.backTo(at); document.getElementById('docName').value = app.file.name; };
+  appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) { toastOffStaying(); saver.sendLeft(cloud, text, name); } saver.backTo(at); document.getElementById('docName').value = app.file.name; };
   appHooks.cadCloudChanged = cloudChanged; appHooks.cadCloudLinked = () => !!cloud;
   appHooks.cadAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }
@@ -14313,9 +14491,10 @@ themeNow();
 if (typeof matchMedia === 'function') matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeNow);
 const saved = restoreSaved();
 setFile(saved || {});
+const left = restoreState(saved), began = app.file;
 on('icons', el => cadIcons(el));
 appHooks.cadCloseDialog = () => closeDialog();
-wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFiles(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage(USAGE_CLICKS);
+wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFiles(); wireUnfinished(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage(USAGE_CLICKS);
 /* the bar's buttons and menus */
 const click = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
 for (const b of document.querySelectorAll('[data-feature]')) b.addEventListener('click', () => { closeMenus(); openFeature(b.dataset.feature); });
@@ -14363,8 +14542,15 @@ function editShown() {
 for (const ev of ['history', 'sketch', 'doc', 'tab']) on(ev, editShown);
 click('btnEdit', editShown);
 wireBusy();
-on('saved', () => { const d = document.getElementById('saveDot'); if (d) d.hidden = !app.unsaved; });
-on('doc', () => { const d = document.getElementById('saveDot'); if (d) d.hidden = !app.unsaved; const nm = document.getElementById('docName'); if (nm && document.activeElement !== nm) nm.value = app.file.name; });
+/* the dot at Save (what it means is in the button's own tip too), and the mark of a copy opened from a link */
+function savedShown() {
+  const b = document.getElementById('btnSave'), d = document.getElementById('saveDot'), tip = b.dataset.needTitle || b.title;
+  d.hidden = !app.unsaved; b.title = tip + (app.unsaved ? '. The dot: ' + d.title[0].toLowerCase() + d.title.slice(1) : '');
+  if (!b.dataset.needTitle) b.dataset.needTitle = tip;
+  document.getElementById('docCopy').hidden = !isCopy();
+}
+on('saved', savedShown);
+on('doc', () => { savedShown(); const nm = document.getElementById('docName'); if (nm && document.activeElement !== nm) nm.value = app.file.name; });
 /* the section view: a plane and where along it */
 function sectionToggle() {
   const ctl = document.getElementById('sectionCtl'), on2 = ctl.hidden;
@@ -14396,10 +14582,20 @@ emit('sketch');
 bootModes(); themeMenu();
 cadIcons(document);
 renderPanel();
-initView().then(() => { regenNow().then(() => { if (!V.fitted) fit(true); usageDrawn(); }); });
+savedShown();
+initView().then(async () => {
+  // (a sketch or a panel that was open as the page closed is opened again, unless another document has come meanwhile)
+  const back = !!left && app.file === began && await reopenWork(left);
+  if (!back) await regenNow();
+  if (!V.fitted && !app.sketch) fit(true);
+  usageDrawn();
+  if (app.file === began && cadParts(app.file) && !cloud && !TEST_MODE && !document.getElementById('status').textContent) setStatus(hereSays(app.file.name));
+  if (app.file !== began || !(back || (saved && cadParts(saved) && !document.getElementById('toast').textContent))) return;
+  toast('Your work from ' + whenKept((back && left.t) || begunFrom().keptAt) + ' is back' + (back ? ', with “' + left.f.name + '” open as you left it' : ''));
+});
 usageStart(saved ? 'cad-restored' : 'cad-fresh');
 // (a welcome to someone who came for nothing in particular, and not over anything the page has said since)
-if (!saved && !TEST_MODE && !EMBED && !location.hash) setTimeout(() => { if (!document.getElementById('toast').textContent) toast('Welcome to JEKcad. Click Sketch, pick the Top plane, draw a rectangle and dimension it (D), then Finish and Extrude.'); }, 700);
+if (!saved && !left && !TEST_MODE && !EMBED && !location.hash) setTimeout(() => { if (!document.getElementById('toast').textContent) toast('Welcome to JEKcad. Click Sketch, pick the Top plane, draw a rectangle and dimension it (D), then Finish and Extrude.'); }, 700);
 // #cloud=<id> (or @<version> for a copy) opens a cloud Part Studio; #benches opens JEKsuite; #new starts a new one
 const cloudAt = !TEST_MODE && !EMBED && location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/);
 const cloudHash = async cl => { window.history.replaceState(null, '', location.pathname); await accountLoaded; openCloudBench(cl[1], cl[2] ? Number(cl[2]) : undefined); };
@@ -14416,7 +14612,7 @@ if (!TEST_MODE && !EMBED) window.addEventListener('hashchange', () => { const sh
 // the tests' and the console's handle on the app
 window.JEKcad = {
   version: APP_VERSION, app, sk: SK, view: V,
-  doc: () => app.doc, load: d => openDocData(d, null, { fresh: true }), text: () => fileText(), file: () => app.file,
+  doc: () => app.doc, load: d => openDocData(d, null, { fresh: true, unsaved: true }), text: () => fileText(), file: () => app.file,
   regen: regenNow, regenDone, regenIdle: () => !regenPending(), changed, checkpoint, undo, redo,
   openFeature, editFeature, okDialog, closeDialog, fieldPick, startSketch, finishSketch, cancelSketch, setTool, addConstraint,
   deleteFeature, moveFeature, setRollback, exportParts, importStep, saveFile, kernel: kernelAsk, cloudPush,

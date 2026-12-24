@@ -3,7 +3,9 @@ import { appHooks } from '../../../shared/core/app-hooks.js';
 import { designPro, designWhy, needsShown } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { h } from '../../../shared/ui/dom.js';
-import { app, emit, fileText, setStatus, toast } from '../ui/app.js';
+import { app, closeMenus, emit, fileText, setStatus, toast, toastOffStaying } from '../ui/app.js';
+import { copyHere } from './unfinished.js';
+import { plainView } from '../ui/view3d.js';
 import { keepWorkNow, openDocData, saveFile, savedLink, scheduleSave } from './files.js';
 import { API_BASE, account, accountKnown, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { cadSignIn } from './cad-account.js';
@@ -48,6 +50,7 @@ export const saver = cloudSaver({
   setLink: link => { setCloud(link); cloudKeep(); cloudSay(link ? link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud' : ''); cloudGates(); },
   content: cloudContent, name: () => app.file.name, setName, keep: cloudKeep, say: text => cloudSay(text), toast,
   open: (id, still) => cloudOpen(id, undefined, still), stay: () => stayAsSeen(), forget: () => undoFromHere(),
+  atWork: () => !!(app.sketch || app.editing),       // (a sketch or a panel that is open is not in the document yet)
   unlink: () => { toast('That Part Studio is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
   ask: (head, words, answers) => cloudConflict(words, answers),
   unask: () => document.getElementById('cloudConflict').close(),
@@ -61,11 +64,16 @@ export const saver = cloudSaver({
 });
 const lease = saver.lease, markSaved = () => { app.unsaved = false; emit('saved'); };
 export const cloudPush = opts => saver.push(opts);
-export const cloudChanged = () => { if (!cloudOpening) saver.edited(); };          // (opening replaces the Part Studio: not an edit of the old link)
+export const cloudChanged = () => {
+  if (cloudOpening) return;
+  saver.edited();
+  // (the line went on saying "Saved to the cloud" until the save, up to half a minute on)
+  if (cloud && savesToCloud() && !cloud.newer && !(lease.editing && !lease.held) && navigator.onLine !== false) cloudSay('Changed, saving shortly');
+};          // (opening replaces the Part Studio: not an edit of the old link)
 export function cloudLink(link) {
   if (cloud && (!link || link.id !== cloud.id)) saver.leaseStop(cloud);
   saver.relink(link ? saver.linked(link) : null);
-  if (link) markSaved();                            // (as it is in the cloud: the first save, a copy, a fork)
+  if (link) { copyHere(false); markSaved(); }                            // (as it is in the cloud: the first save, a copy, a fork)
 }
 function cloudSay(text) { setStatus(cloud ? text : hereSays(app.file.name)); }
 /* someone else is editing the bench just opened: look, take over, or work on a copy */
@@ -144,12 +152,28 @@ async function keepAsCopy(link, suffix) {
     toast('Kept yours as “' + b.name + '”');
   } catch (err) { toast(err.message, true); }
 }
+/* the fork's name, asked in a dialog of the page: the name given, or '' */
+function askFork(value) {
+  closeMenus();
+  return new Promise(res => {
+    const old = document.getElementById('cloudForkDialog'); if (old) old.close();
+    let out = '';
+    const inp = h('input', { type: 'text', id: 'cloudForkName', value, spellcheck: 'false', maxlength: '120' });
+    const dlg = h('dialog', { class: 'rt-dialog', id: 'cloudForkDialog', 'aria-labelledby': 'cloudForkTitle' }, h('h2', { id: 'cloudForkTitle' }, 'Fork this Part Studio'),
+      h('p', null, 'A fork is a copy of its own in the cloud. You carry on in the copy, and this one stays as it is.'),
+      h('form', { method: 'dialog', onsubmit: e => { e.preventDefault(); out = inp.value.trim(); if (out) dlg.close(); } },
+        h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'cloudForkName' }, 'Name of the fork'), inp)),
+        h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), h('button', { class: 'rt-btn primary', type: 'submit', id: 'cloudForkMake' }, 'Fork'))));
+    dlg.addEventListener('close', () => { dlg.remove(); res(out); });
+    document.body.append(dlg); dlg.showModal(); inp.select();
+  });
+}
 /* Fork this Part Studio: a new cloud bench from the linked one as it is now, which this page carries on in */
 async function cloudFork() {
   if (!cloud || !cloudOn()) return;
   if (!designPro('fork a Part Studio')) return;
-  const name = (prompt('Name of the fork', (cloud.name || app.file.name) + ' (fork)') || '').trim();
-  if (!name) return;
+  const link = cloud, name = await askFork((cloud.name || app.file.name) + ' (fork)');
+  if (!name || cloud !== link) return;
   try {
     if (cloud.dirty && !(await cloudPush({ quiet: true }))) return;            // (not saved: the fork would be of an older one; what is wrong has been said)
     const f = await api('/v1/benches/' + cloud.id + '/fork', Object.assign({ method: 'POST' }, jsonBody({ name })));
@@ -172,7 +196,7 @@ function benchThumb() {
       // the middle of the view, cut to 8:5
       let w = sw, hh = sw * THUMB_H / THUMB_W; if (hh > sh) { hh = sh; w = sh * THUMB_W / THUMB_H; }
       c.imageSmoothingQuality = 'high';
-      c.drawImage(canvas, (sw - w) / 2, (sh - hh) / 2, w, hh, 0, 0, THUMB_W, THUMB_H);
+      plainView(() => c.drawImage(canvas, (sw - w) / 2, (sh - hh) / 2, w, hh, 0, 0, THUMB_W, THUMB_H));
       cv.toBlob(b => { if (b && b.size <= 120000) return resolve(b); cv.toBlob(j => resolve(j && j.size <= 120000 ? j : null), 'image/jpeg', 0.75); }, 'image/webp', 0.8);
     } catch (err) { resolve(null); }
   });
@@ -206,7 +230,7 @@ async function cloudOpen(id, version, still) {
   try { if (!openDocData(Object.assign(JSON.parse(b.content), meta.name ? { name: version ? versionName(meta.name, version) : meta.name } : {}), '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud', { stay: !!still })) return; }
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
-  if (version) { cloudLink(null); toast(openedOld(meta.name, version, 'Part Studio'), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id) }); }
+  if (version) { cloudLink(null); toast(openedOld(meta.name, version, 'Part Studio'), false, { label: 'Open the newest', stays: true, fn: () => openCloudBench(meta.id) }); }
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); }
   return true;
 }
@@ -218,6 +242,8 @@ export async function openCloudBench(id, version) {
   if (!accountsOn()) return;
   // that very one is here, with changes not in the cloud yet: they go up (or the person is asked), and it stays
   if (!version && cloud && cloud.id === id && cloud.dirty) { cloudPush({ checkpoint: true, quiet: true }); return; }
+  // (nor from under a sketch or a panel that is open: it is shown once that is done with, io/cloud-save.js)
+  if (!version && cloud && cloud.id === id && (app.sketch || app.editing)) { toast('“' + app.file.name + '” is open here, with “' + (app.sketch || app.editing).f.name + '” not finished'); return; }
   const again = !version && !!cloud && cloud.id === id;
   try { await cloudOpen(id, version); if (again) undoFromHere(); }
   catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That Part Studio is not available to you' : err.message, true); }
@@ -247,6 +273,7 @@ export function openCloudList() {
 /* ---------- the gates and the wiring ---------- */
 export function cloudGates() {
   saveShown(savesToCloud(), { cloud: 'Save the Part Studio to the cloud, and a version in its history', file: 'Save the Part Studio as a .jekcad file' });
+  emit('saved');                     // (the dot, and what the button's tip says of it)
   const show = accountsOn();
   for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) { const el = document.getElementById(id); if (el) el.hidden = !show; }
   if (!show) return;
@@ -256,7 +283,7 @@ export function cloudGates() {
   document.getElementById('btnCloudHist').disabled = !cloud;
 }
 export function wireCloud() {
-  appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) saver.sendLeft(cloud, text, name); saver.backTo(at); document.getElementById('docName').value = app.file.name; };
+  appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) { toastOffStaying(); saver.sendLeft(cloud, text, name); } saver.backTo(at); document.getElementById('docName').value = app.file.name; };
   appHooks.cadCloudChanged = cloudChanged; appHooks.cadCloudLinked = () => !!cloud;
   appHooks.cadAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }

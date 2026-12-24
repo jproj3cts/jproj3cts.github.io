@@ -144,6 +144,13 @@ export function editFeature(i) {
   if ((FEATURE_FORMS[f.type] || []).some(fd => fd[0] === 'regions')) activate('regions');
   regenSoon(0);
 }
+/* a panel that was open when the page closed, open again as it was left (io/unfinished.js) */
+export function reopenFeature(f, at, isNew, auto) {
+  app.editing = { f, at, isNew, field: null, auto };
+  showDialog();
+  if ((FEATURE_FORMS[f.type] || []).some(fd => fd[0] === 'regions')) activate('regions');
+  return regenNow();
+}
 const hasValue = v => (Array.isArray(v) ? v.length > 0 : !!v);
 /* what is selected when a feature starts goes into it */
 function prefill(f, at) {

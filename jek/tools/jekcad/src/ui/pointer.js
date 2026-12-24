@@ -1,4 +1,4 @@
-import { app, emit, redo, toast, undo } from './app.js';
+import { app, editGate, emit, redo, toast, undo } from './app.js';
 import { V, faceNear, fit, normalTo, orbit, pan, pickAt, pickBox, viewFrom, zoomAt } from './view3d.js';
 import { DR, deleteDim, drwDown, drwKey, drwMove, drwUp, drwWheel } from './drawing.js';
 import { AS, asmDragEnd, asmDragMove, asmDragStart, deleteInstance, deleteMate, instMenuAt, matePick, triadAt } from './assembly.js';
@@ -154,7 +154,7 @@ export function wirePointer() {
       const [r] = await kernelAsk('refs', { picks: [p] });
       const ids = (r && r.names || []).map(nm => String(nm).split('~').pop().split('.')[0].replace(/'+$/, ''));
       const i = app.doc.features.findIndex(f => ids.includes(f.id));
-      if (i >= 0 && !app.sketch && !app.editing) { app.sel = []; emit('sel'); toast('Editing ' + app.doc.features[i].name + ' (it made this face)'); editFeature(i); }
+      if (i >= 0 && !app.sketch && !app.editing && editGate()) { app.sel = []; emit('sel'); toast('Editing ' + app.doc.features[i].name + ' (it made this face)'); editFeature(i); }
     } catch (err) { /* nothing to open */ }
   });
   window.addEventListener('keydown', e => {

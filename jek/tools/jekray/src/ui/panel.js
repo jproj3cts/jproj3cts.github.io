@@ -51,6 +51,8 @@ export let panel = mainPanel;  // where the panel builders write: the main panel
 let refs = [];          // { node, sync() }, refreshed while dragging or animating
 /* Tabs and plot choices belong to each element, so two pinned screens can show different plots */
 export const viewState = new Map();
+/* another bench opened: a tab its parts' namesakes gave way from (tabLeft, ui/panels.js) is not theirs to open again */
+export function forgetTabsLeft() { for (const v of viewState.values()) v.tabLeft = null; }
 export function vs(el) {
   if (!viewState.has(el.id)) viewState.set(el.id, { screenTab: 'params', rayView: 'power', diffView: 'map' });
   return viewState.get(el.id);

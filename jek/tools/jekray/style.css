@@ -506,7 +506,7 @@
   body.rt-locked canvas { cursor: grab !important; }
   body.rt-locked canvas.dragging { cursor: grabbing !important; }
   .rt-embedbar { position: absolute; right: 0.6rem; bottom: 3.5rem; z-index: 6; display: flex; gap: 0.4rem; align-items: center; }
-  body.rt-embed .rt-stage canvas.rt-minimap { bottom: 5rem; }   /* above the bar, which is above the 2D and 3D tabs */
+  body.rt-embed .rt-stage canvas.rt-minimap { bottom: 6.1rem; }   /* above the bar, which is above the 2D and 3D tabs */
   .rt-embedbar a, .rt-embedbar button { padding: 0.3rem 0.6rem; font: inherit; font-size: 0.78rem; font-weight: 600; text-decoration: none; color: #fff; background: rgba(20, 25, 28, 0.78); border: 1px solid rgba(255,255,255,0.25); border-radius: 2px; cursor: pointer; }
   .rt-embedbar a:hover, .rt-embedbar button:hover { background: rgba(0, 146, 178, 0.9); }
   .rt-meta { font-size: 0.8125rem; color: var(--jek-ink-soft); }

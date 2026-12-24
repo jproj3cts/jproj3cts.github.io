@@ -19,6 +19,7 @@ import { V3D } from '../ui/view3d.js';
 import { updateSweepButtons } from '../ui/optimise.js';
 import { changed, fitView, markUnsaved, toast, unsaved, updateUndoButtons } from '../ui/actions.js';
 import { checkpoint, renderBenchTabs } from '../ui/tabs.js';
+import { forgetTabsLeft } from '../ui/panel.js';
 import { applyUi } from './share.js';
 import { saver } from './cloud.js';
 import { placeNew } from '../../../shared/core/bench-place.js';
@@ -225,6 +226,7 @@ export function openProjectData(data, label) {
   // (something else on the bench: no longer the cloud's, once it has loaded)
   const text = cloud && !cloudOpening ? JSON.stringify(benchToSave()) : '';
   try { loadProject(data); } catch (err) { setProject(prev); history.length = hist; updateUndoButtons(); throw err; }
+  forgetTabsLeft();
   if (cloudOpening) placeNew(cloud); else saver.leave(text, prev && prev.name);
   checkImport(raw, project, notes);
   lastImport = notes;

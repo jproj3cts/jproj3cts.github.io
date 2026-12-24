@@ -21911,6 +21911,30 @@ const TESTS = [
     },
   },
   {
+    name: 'The bench turned or zoomed in 3D leaves the 2D view where it was; panned there, the 2D view has moved as far as the camera did',
+    why: 'the 2D view was centred again where the turned camera looked, and the bench lay out of sight on the way back (or from another tab)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const V = J.view3d, P = V.pointer, at = () => { const v = J.serialize().view; return [v.cx, v.cy, v.scale]; }, raf = () => new Promise(r => requestAnimationFrame(() => r())), out = {};
+      const drag = async (dx, dy, held) => { P('pointerdown', 700, 400, Object.assign({ button: 2, buttons: 2 }, held)); for (let i = 1; i <= 6; i++) { P('pointermove', 700 + dx * i / 6, 400 + dy * i / 6, Object.assign({ button: 2, buttons: 2 }, held)); await raf(); } P('pointerup', 700 + dx, 400 + dy, Object.assign({ button: 2, buttons: 0 }, held)); await raf(); };
+      J.load({ format: 'jekray', version: 1, view: { cx: 21.37, cy: 3.21, scale: 4.3 }, elements: [bk7Lens({ id: 'L', name: 'Lens', x: 0, gaps: [4] }), { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 0, angle: 180, length: 25 }] });
+      const was = at(), same = () => at().join() === was.join();
+      try {
+        await V.set(true); const c0 = V.camera(); await drag(-260, -60); await drag(-150, 30); out.turned = Math.hypot(...V.camera().p.map((q, i) => q - c0.p[i])) > 50;
+        await V.set(false); out.turn = same();
+        await V.set(true); await drag(180, 40);
+        const cv = rigDoc().querySelector('.rt-v3d'), r = cv.getBoundingClientRect(), z0 = V.camera(), far = c => Math.hypot(...c.p.map((q, i) => q - c.t[i]));
+        cv.dispatchEvent(new (rigWin().WheelEvent)('wheel', { deltaY: 400, clientX: r.left + r.width * 0.8, clientY: r.top + r.height * 0.7, bubbles: true, cancelable: true })); await raf(); out.zoomed = far(V.camera()) > 1.2 * far(z0);
+        await V.set(false); out.again = same();
+        await V.set(true); const a = V.camera().t; await drag(60, 0, { ctrlKey: true }); const b = V.camera().t; await V.set(false);
+        const v = at(); out.pan = [b[0] - a[0], b[1] - a[1], v[0] - was[0], v[1] - was[1]];
+      } finally { await V.set(false); }
+      const [dx, dy, ex, ey] = out.pan, ok = out.turned && out.turn && out.zoomed && out.again && Math.hypot(dx, dy) > 3 && Math.hypot(dx - ex, dy - ey) < 0.05;
+      if (!ok) console.log('turned in 3D', JSON.stringify(out), at().join(), was.join());
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Another bench opened from 3D never shows the light or the scale of the one before it',
     why: 'the last field drawn was filed by its tab, whose id two benches share: for as long as the new bench’s took to work out (12 s) the old one’s light stood on it, its scale in the key. The Michelson example at rest in 3D, then the tight focus’s opened over it: every scale shown from then on is the second’s own. Then its lens is moved: until its new field is in, the key says the light is of a moment ago (1 when both hold)',
     want: 1, tol: 0, unit: '',

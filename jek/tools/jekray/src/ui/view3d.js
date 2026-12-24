@@ -235,7 +235,7 @@ export const V3D = (() => {
     opening = null;
     if (!on || active()) {
       st.set(id, Object.assign(s, { on, want: false }));
-      // back to 2D with the 3D camera never moved: the bench where it was (a view set some other way meanwhile stays)
+      // back to 2D: the bench where it was, or panned with the 3D camera (keepCam; a view set some other way meanwhile stays)
       const f = s.flat, v = curBench().view;
       if (!on) s.flat = null;
       if (!on && f && v && v.cx === f.put[0] && v.cy === f.put[1]) { v.cx = f.cx; v.cy = f.cy; }
@@ -377,7 +377,7 @@ export const V3D = (() => {
       axes.add(new T.Line(g, new T.LineBasicMaterial({ color: c })));
     }
     cube.add(axes);
-    R = { gl, scene, camera, sun, hemi, sunSoft, back, groups, cube, cubeCam, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
+    R = { gl, scene, camera, sun, hemi, sunSoft, back, groups, cube, cubeCam, box, target: new T.Vector3(), panned: [0, 0], key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
     return R;
   }
   /* the studio light round it all, its ceiling turned to be up (+z) as the bench's is; and its shaders asked for ahead of
@@ -533,20 +533,29 @@ export const V3D = (() => {
     cam.updateMatrixWorld();
   }
   function setCam(p, t) { R.camera.position.fromArray(p); R.target.fromArray(t); aim(); }
-  function keepCam() {
-    const s = tabState(), cam = { p: R.camera.position.toArray(), t: R.target.toArray() }, same = s && (!s.cam || [0, 1, 2].every(i => Math.abs(s.cam.p[i] - cam.p[i]) + Math.abs(s.cam.t[i] - cam.t[i]) < 1e-6));
+  /* The camera kept with its tab, once a move of it is over. The tab's 2D view is centred where this one looks for as long
+     as 3D is on (put), so a part added from the menu lands in sight; flat is where it will be back in 2D (setOn): where it
+     was, moved with the camera's target where that was moved over the bench, by a pan as far (R.panned), or taken to a
+     place (to: a fit, a part zoomed to, a flight). Turning the camera or zooming moves it nowhere: the target swings round
+     what it is turned about, and the bench was left out of sight. */
+  function keepCam(to) {
+    const s = tabState(), cam = { p: R.camera.position.toArray(), t: R.target.toArray() }, v = curBench().view, was = s && s.cam;
+    const [px, py] = R.panned; R.panned = [0, 0];
     if (s) s.cam = cam;
-    // the tab's 2D view centred where this one looks: a part added from the menu lands in sight
-    // (the point under the target, where the picture's middle is: off the canvas's own by its shift, lensShift)
-    const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, R.h ? -2 * (R.shiftY || 0) / R.h : 0), v = curBench().view;
-    if (!c || !v) return;
+    if (!v) return;
     // (looking where there is no part, zoomed far out or away over the bench: the 2D view stays where it was, not an empty grid)
     const seen = (cx, cy) => { const hw = 0.5 * W / v.scale, hh = 0.5 * H / v.scale; return project.elements.some(e => e.bench === curBench().id && Math.abs(e.x - cx) < hw && Math.abs(e.y - cy) < hh); };
-    if (W && H && !seen(c[0], c[1]) && seen(v.cx, v.cy)) return;
-    // (while the camera is only where opening the view put it, the 2D view as it was is kept, to go back to: setOn)
-    if (s) s.flat = same ? s.flat || { cx: v.cx, cy: v.cy } : null;
+    const from = (a, x, y) => !(W && H) || seen(x, y) || !seen(a.cx, a.cy) ? { cx: +x.toFixed(2), cy: +y.toFixed(2) } : { cx: a.cx, cy: a.cy };
+    if (s) {
+      const f = s.flat, a = f && f.put[0] === v.cx && f.put[1] === v.cy ? f : v;     // (or as it was set some other way since)
+      const went = to && was && Math.hypot(was.t[0] - cam.t[0], was.t[1] - cam.t[1]) > 1e-6;
+      s.flat = Object.assign(went ? from(a, cam.t[0], cam.t[1]) : px || py ? from(a, a.cx + px, a.cy + py) : { cx: a.cx, cy: a.cy }, { put: [v.cx, v.cy] });
+    }
+    // (the point under the target, where the picture's middle is: off the canvas's own by its shift, lensShift)
+    const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, R.h ? -2 * (R.shiftY || 0) / R.h : 0);
+    if (!c || (W && H && !seen(c[0], c[1]) && seen(v.cx, v.cy))) return;
     v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2);
-    if (s && s.flat) s.flat.put = [v.cx, v.cy];
+    if (s) s.flat.put = [v.cx, v.cy];
   }
 
   /* ---------- the models ---------- */
@@ -3848,7 +3857,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   function go(p, t, animate) {
     // (a view chosen afresh is centred on the canvas again: the shift that kept the old one in place goes with the move)
     const s0 = R.shift || 0, sy0 = R.shiftY || 0;
-    if (!animate) { R.shift = 0; R.shiftY = 0; lensShift(); setCam(p.toArray(), t.toArray()); keepCam(); need(); return; }
+    if (!animate) { R.shift = 0; R.shiftY = 0; lensShift(); setCam(p.toArray(), t.toArray()); keepCam(true); need(); return; }
     const p0 = R.camera.position.clone(), t0 = R.target.clone(), d0 = p0.clone().sub(t0), d1 = p.clone().sub(t);
     const l0 = d0.length(), l1 = d1.length(), q = new T.Quaternion().setFromUnitVectors(d0.clone().normalize(), d1.clone().normalize()), I = new T.Quaternion();
     const t1 = performance.now(), dur = 320, id = {};
@@ -3858,7 +3867,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       const u = Math.min(1, (performance.now() - t1) / dur), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
       const tt = t0.clone().lerp(t, e), dd = d0.clone().normalize().applyQuaternion(I.clone().slerp(q, e)).multiplyScalar(l0 + (l1 - l0) * e);
       R.camera.position.copy(tt).add(dd); R.target.copy(tt); aim(); if (s0 || sy0) { R.shift = s0 * (1 - e); R.shiftY = sy0 * (1 - e); lensShift(); } if (u < 1) camMoved(); draw();
-      if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(); handles(); }
+      if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(true); handles(); }
     };
     step();
   }
@@ -4017,7 +4026,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     const cam = R.camera, d = depthAt ? cam.position.distanceTo(depthAt) : cam.position.distanceTo(R.target);
     const k = 2 * d * Math.tan(cam.fov * deg / 2) / R.h, right = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
     const m = right.multiplyScalar(-dx * k).add(up.multiplyScalar(dy * k));
-    cam.position.add(m); R.target.add(m); cam.updateMatrixWorld();
+    cam.position.add(m); R.target.add(m); cam.updateMatrixWorld(); R.panned[0] += m.x; R.panned[1] += m.y;
   }
   /* the point the view was last turned about, and when the turn ended: the wheel zooms towards it for ORBIT_ZOOM_MS after */
   let orbited = null;
@@ -4476,7 +4485,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     tryMe(false);
     if (document.pointerLockElement === D.cv) try { document.exitPointerLock(); } catch (e) { /* gone already */ }
     if (document.fullscreenElement === D.stage) { const q = document.exitFullscreen(); if (q && q.catch) q.catch(() => {}); }
-    aim(); keepCam(); requestRender();
+    aim(); keepCam(true); requestRender();
   }
   // full screen left (Esc, which the browser keeps for itself there): landed
   function flyFull() { if (!fly) return; if (document.fullscreenElement === D.stage) fly.fs = true; else if (fly.fs) flyStop(); requestRender(); }
@@ -4572,7 +4581,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           box: { min: b.min.toArray(), max: b.max.toArray() }, board: R.boardBox ? { min: R.boardBox.min.toArray(), max: R.boardBox.max.toArray() } : null };
       },
       camera: () => R ? { p: R.camera.position.toArray(), t: R.target.toArray(), up: new T.Vector3(0, 1, 0).applyQuaternion(R.camera.quaternion).toArray() } : null,
-      look(p, t) { if (!R) return; sync(); R.anim = null; setCam(p, t); keepCam(); need(); },
+      look(p, t) { if (!R) return; sync(); R.anim = null; setCam(p, t); keepCam(true); need(); },
       // (tests) where on the page an instrument's control is (its act, the ith of them): its middle, to press
       ctlPoint(name, act, i) {
         const el = project.elements.find(e => e.name === name); if (!R || !el) return null;

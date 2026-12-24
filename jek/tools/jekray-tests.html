@@ -18949,7 +18949,7 @@ const TESTS = [
   },
   {
     name: 'A sweep with no Steps plays on its automatic fixed steps: only those values, its second cycle traces and solves nothing, its particle’s light added all at once',
-    why: 'the reader’s page: a lens swept in y at 0.5 Hz with Steps blank (automatic: 24 a cycle) before a fused-silica sphere (Mie), the field shown; then the same lens with the field off and no particle (nothing rendered ahead). Every value the lens takes while it plays is one of the cycle’s 24 fixed steps (as stepValue gives them); the particle’s light is held until every step’s answer is in, then shown at every frame; and over a cycle after that nothing is traced or solved on the page (each step’s trace and answer kept). Before, a sweep with no Steps took a new value at every frame: traced each frame, its particle solved live and lagging (1 when all hold)',
+    why: 'the reader’s page: a lens swept in y at 0.5 Hz with Steps blank (automatic: 24 a cycle) before a fused-silica sphere (Mie), the field shown; then the same lens with the field off and no particle (nothing rendered ahead), where it has 30 steps a second, 60 a cycle, or fewer on a machine too busy for them. Every value the lens takes while it plays is one of the cycle’s fixed steps (as stepValue gives them); the particle’s light is held until every step’s answer is in, then shown at every frame; and over a cycle after that nothing is traced or solved on the page (each step’s trace and answer kept). Before, a sweep with no Steps took a new value at every frame: traced each frame, its particle solved live and lagging (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -18969,7 +18969,7 @@ const TESTS = [
         const J = W.JEKray, raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
         J.load(mk(true)); await wait(1200);
         // the fixed steps: 24 a cycle, the sweep's own sine through them
-        const n = 24, fixed = Array.from({ length: n }, (_, i) => sw.min + (sw.max - sw.min) * (1 - Math.cos(2 * Math.PI * i / n)) / 2);
+        const steps = n => Array.from({ length: n }, (_, i) => sw.min + (sw.max - sw.min) * (1 - Math.cos(2 * Math.PI * i / n)) / 2), fixed = steps(24);
         const onStep = y => fixed.some(v => Math.abs(v - y) < 1e-12);
         const y0 = J.byName('Lens').y; let moved = false; J.sweepPlay('Lens', 'y');
         let frames = 0, off = 0, heldSeen = 0, scatBad = 0, scatAt = null, gap = 0; const ys = new Set(), t0 = performance.now();
@@ -18990,14 +18990,15 @@ const TESTS = [
         // with the field off and no particle (nothing rendered ahead): the same fixed steps, and its second cycle traced from those kept
         J.load(mk(false)); await wait(800);
         J.sweepPlay('Lens', 'y');
-        let off3 = 0; const t2 = performance.now(), ys3 = new Set();
-        while (performance.now() - t2 < 2300) { await raf(); const y = J.byName('Lens').y; ys3.add(y); if (!onStep(y)) off3++; }
-        const c3 = J.traceInfo().count, t3 = performance.now();
-        while (performance.now() - t3 < 2200) { await raf(); if (!onStep(J.byName('Lens').y)) off3++; }
+        const n0 = J.layers().steps, on3 = () => { const y = J.byName('Lens').y, n = J.layers().steps; ys3.add(y); most = Math.max(most, n); if (n !== n1) { n1 = n; turns++; } return steps(n).some(v => Math.abs(v - y) < 1e-12); };
+        let off3 = 0, most = 0, n1 = n0, turns = 0; const t2 = performance.now(), ys3 = new Set();
+        while (performance.now() - t2 < 2300) { await raf(); if (!on3()) off3++; }
+        const c3 = J.traceInfo().count, t3 = performance.now(), turned = turns;
+        while (performance.now() - t3 < 2200) { await raf(); if (!on3()) off3++; }
         const traced3 = J.traceInfo().count - c3;
         J.sweepPause();
-        const res = { frames, off, off2, distinct: ys.size, heldSeen, scatBad, scatAt: scatAt !== null, gap, traced, solved, off3, distinct3: ys3.size, traced3 };
-        const ok = moved && off === 0 && off2 === 0 && ys.size >= 10 && heldSeen >= 2 && scatBad === 0 && scatAt !== null && gap === 0 && traced === 0 && solved === 0 && off3 === 0 && ys3.size >= 10 && traced3 === 0;
+        const res = { frames, off, off2, distinct: ys.size, heldSeen, scatBad, scatAt: scatAt !== null, gap, traced, solved, off3, distinct3: ys3.size, traced3, n0, most, turns };
+        const ok = moved && off === 0 && off2 === 0 && ys.size >= 10 && heldSeen >= 2 && scatBad === 0 && scatAt !== null && gap === 0 && traced === 0 && solved === 0 && off3 <= turns && n0 === 60 && ys3.size >= 10 && (traced3 === 0 || turns > turned);
         console.log('sweep layers: glide', JSON.stringify(res));
         return ok ? 1 : 0;
       } finally { f.remove(); }

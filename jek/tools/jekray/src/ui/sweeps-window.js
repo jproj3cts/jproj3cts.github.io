@@ -6,7 +6,7 @@ import {
   withRefs, panelSweepLabel
 } from './panel.js';
 import {
-  WAVES, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, paramNamed, pause, pauseAll,
+  WAVES, allSweeps, playStepsOf, fieldRendered, isPlaying, paramLabel, paramNamed, pause, pauseAll,
   playAll, studyText, sweepBack, sweepEdited, sweepFrac, sweepJob, sweepJobSaid, sweepKey, sweepLimit, sweepShowsField,
   stoppedChanged, sweepSnap, sweepStoppedAt, sweepsByHand, swPool, swRelease, syncPhases
 } from './sweeps.js';
@@ -260,7 +260,7 @@ function fillPlay() {
         onclick: () => { checkpoint(); pause(el, path); const v = sweepBack(el, path); if (v !== undefined) setParam(el, path, v); delete el.sweeps[path]; changed(true); } }, swIcon('del'));
       const steps = num(el, path, 'steps', label + ': steps a cycle', { blank: null, get: s => s.steps || null,
         set: (s, v) => { if (v === null) delete s.steps; else if (v >= 2) s.steps = Math.round(Math.min(v, SWEEP_STEPS_MAX)); else return 'At least 2 steps'; },
-        title: 'The positions it steps through a cycle. Blank: ' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, each a field to work out where the field is shown' });
+        title: 'The positions it steps through a cycle. Blank: ' + playStepsOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, but where the field is shown each is a field to work out' });
       steps.firstChild.placeholder = 'auto';
       // (an end past what the setting can be is brought to its limit, and the box says so)
       const within = end => ({ get: s => s[end], set: (s, v) => { s[end] = sweepLimit(el, path, v) ?? v; } });
@@ -280,7 +280,7 @@ function fillPlay() {
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
       tr._sync = () => {
         const now = getPath(el, path);
-        at.textContent = typeof now === 'number' ? fmtStep(now, (sw.max - sw.min) / fieldFramesOf(sw)) : swNone(path);
+        at.textContent = typeof now === 'number' ? fmtStep(now, (sw.max - sw.min) / playStepsOf(sw)) : swNone(path);
         if (document.activeElement !== slider) slider.value = String(Math.round(sweepFrac(el, path) * 1000));
         const r = rendering(), stop = sweepStoppedAt(el, path), slow = swSlow(el, path);
         status.textContent = r ? sweepJobSaid().text + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '')

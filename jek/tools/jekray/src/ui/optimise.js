@@ -15,7 +15,7 @@ import { isNetPd, netPdReading } from '../engines/detector.js';
 import { answerFirst, getCss, inkA, renderNow } from './render.js';
 import { getPath, holdSettings, setParam } from '../state/params.js';
 import {
-  allSweeps, animLast, clockT, fieldFramesOf, fieldRendered, pauseAll, playStep, playing, renderedPeriod,
+  allSweeps, animLast, clockT, fieldFramesOf, fieldRendered, pauseAll, plainPace, playStep, playStepsOf, playing, renderedPeriod,
   sampleShown, setAnimFrame, setAnimLast, setClockT, setPlayStep, setStepSince, stepSince, stepValue, sweepHoldTick,
   sweepJob, sweepLimit, sweepMoved, sweepRested, tracedHere, tracedStep, tracesLeft, tracesStop
 } from './sweeps.js';
@@ -864,8 +864,8 @@ export function tick(t) {
   if (recHolds()) { pace.t0 = null; setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
   // (a long render held: nothing moves until the whole cycle is ready, the clock with it)
   if (sweepHoldTick()) { pace.t0 = null; setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
-  // the time since the last frame, up to a step of the fastest sweep playing (or a tenth of a second, where its steps are
-  // shorter): a slow sweep keeps its time however few frames there are, and one whose steps take longer than they last slows
+  // the time since the last frame, up to a step of the fastest sweep playing (with no Steps set a 24th of its cycle; or a
+  // tenth of a second, where that is shorter): a slow sweep keeps its time however few frames there are, and one whose steps take longer than they last slows
   const step = Math.min(...[...playing.values()].map(p => { const e = getEl(p.id), s = e && e.sweeps && e.sweeps[p.path]; return s && s.freq > 0 ? 1 / (fieldFramesOf(s) * s.freq) : Infinity; }));
   const dt = animLast === null ? 0 : Math.min(Math.max(0.1, isFinite(step) ? step : 0), (t - animLast) / 1000), last = animLast, from = clockT;
   setAnimLast(t);
@@ -903,11 +903,11 @@ export function tick(t) {
     const el = getEl(p.id);
     const sw = el && el.sweeps && el.sweeps[p.path];
     if (!sw || getPath(el, p.path) === undefined) { playing.delete(k); continue; }
-    // every sweep plays on a fixed set of steps a cycle: its own Steps, or with none set the automatic count (fieldFramesOf:
-    // FIELD_FRAMES), the same points its field is rendered at. The step by its
+    // every sweep plays on a fixed set of steps a cycle: its own Steps, or with none set the automatic count
+    // (playStepsOf). The step by its
     // number in the cycle, as stepValue has it, so each cycle comes back to the very same values: each step's trace, 3D
-    // light and particle's answer are kept and found again, and the rays match the field rendered for the step
-    const n = fieldFramesOf(sw), own = P ? 0 : tracedStep(((Math.round(clockT * n * sw.freq) % n) + n) % n, n);
+    // light and particle's answer are kept and found again
+    const n = playStepsOf(sw), own = P ? 0 : tracedStep(((Math.round(clockT * n * sw.freq) % n) + n) % n, n);
     if (own === null || tq === null) { moved = false; continue; }
     const was = getPath(el, p.path);
     setParam(el, p.path, P ? stepValue(sw, tq, fieldRendered.n, P) : stepValue(sw, own, n, 1 / sw.freq));
@@ -927,6 +927,7 @@ export function tick(t) {
     else { const c = traceCount; traceScene(); if (traceCount !== c && !tracedHere()) tracesStop(); }
     syncPanel(); renderNow();
   }
+  if (!P) plainPace(t, moved);
   sweepsSync();
 }
 export function updateSweepButtons() {

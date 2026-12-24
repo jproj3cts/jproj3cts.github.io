@@ -11,7 +11,7 @@ import { DPR, H, W, ctx, render, requestRender, setCtx, setDPR, benchBg } from '
 import { V3D } from '../ui/view3d.js';
 import { benchBox, mainPanel, syncPanel } from '../ui/panel.js';
 import {
-  allSweeps, clockT, fieldFramesOf, fieldRendered, isPlaying, pause, play, playAll, playing, renderedPeriod,
+  allSweeps, clockT, playStepsOf, fieldRendered, isPlaying, pause, play, playAll, playing, renderedPeriod,
   sampleShown, setClockT, stepValue, sweepHolding, sweepJob
 } from '../ui/sweeps.js';
 import { downloadFile, markUnsaved, safeFileName, toast, unsaved, updateUndoButtons } from '../ui/actions.js';
@@ -103,7 +103,7 @@ export function sweepStepsOf(q) {
   const list = sweepList(q);
   if (!list.length) return 0;
   const [el, path] = list[0];
-  return fieldRendered && renderedPeriod() ? fieldRendered.n : fieldFramesOf(el.sweeps[path]);
+  return fieldRendered && renderedPeriod() ? fieldRendered.n : playStepsOf(el.sweeps[path]);
 }
 
 /* the rate that plays a sweep's clip as the bench plays the sweep: its steps a second */
@@ -367,7 +367,7 @@ async function recordSweep(q, list, F, c, sink) {
     if (!playing.size) throw new Error('the sweep did not start');
     REC.stepping = true;
     const P = renderedPeriod(), on = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
-    const sw0 = list[0][0].sweeps[list[0][1]], n = P ? fieldRendered.n : fieldFramesOf(sw0), dt = P ? P / n : 1 / (n * sw0.freq);
+    const sw0 = list[0][0].sweeps[list[0][1]], n = P ? fieldRendered.n : playStepsOf(sw0), dt = P ? P / n : 1 / (n * sw0.freq);
     const { from, to, total } = stepsAsked(q, n);
     if (q.ownRate) q.fps = videoOpts({ fmt: q.fmt, fps: 1 / dt }).fps;     // (sweeps rendered together share a cycle, known only now)
     for (let s = from; s <= to; s++) {
@@ -378,7 +378,7 @@ async function recordSweep(q, list, F, c, sink) {
       for (const [el, path] of on) {
         const sw = el.sweeps[path];
         if (P) setParam(el, path, stepValue(sw, ((i % n) + n) % n, n, P));
-        else { const m = fieldFramesOf(sw), own = Math.round(t * m * sw.freq); setParam(el, path, stepValue(sw, ((own % m) + m) % m, m, 1 / sw.freq)); }
+        else { const m = playStepsOf(sw), own = Math.round(t * m * sw.freq); setParam(el, path, stepValue(sw, ((own % m) + m) % m, m, 1 / sw.freq)); }
       }
       setClockT(t);
       traceScene(); syncPanel();

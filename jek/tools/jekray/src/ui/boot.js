@@ -36,7 +36,7 @@ import { hitTest, wirePointer } from './pointer.js';
 import { getPath, setParam } from '../state/params.js';
 import {
   benchToSave, fieldFrames, fieldHeld, fieldReadouts, fieldRendered, pauseAll, TRACES, scatLayerHeld, play, playAll, playing,
-  renderedPeriod, showActivityNow, activityBars, activityNow, frameBytes, framesBytes, setFrameBudget,
+  renderedPeriod, showActivityNow, activityBars, activityNow, frameBytes, framesBytes, playStepsOf, setFrameBudget,
   setSweepHoldLimit, setSweepPreview, stepValue, sweepHolding, SW, sweepEdited, sweepJob, sweepsCarry, updateActivity
 } from './sweeps.js';
 import { sweepAudit } from './sweep-audit.js';
@@ -285,9 +285,9 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     bodiesMade() { return bodiesMade; },
     sweepHold() { return { holding: sweepHolding(), drawn: drawCount }; },
     // (tests) a sweep's layers: the field held (rendering beside the play) or drawn on the bench in the last frame, and
-    // a particle's scattered light held or launched in the trace on show; frames drawn so far
+    // a particle's scattered light held or launched in the trace on show; frames drawn so far, and the steps a cycle of what plays
     layers() { const P = (lastTrace.scat && lastTrace.scat.parts) || {}, st = Object.values(P).map(R => R.state);
-      return { rendering: !!sweepJob, fieldHeld: fieldHeld(), fieldDrawn: popShown.key !== null, scatHeld: scatLayerHeld(), scat: st, drawn: drawCount, playing: playing.size, traced: TRACES.run && [TRACES.run.in.size, TRACES.run.n], cold: !!TRACES.run && TRACES.run.cold, tracedHere: TRACES.here }; },
+      return { rendering: !!sweepJob, fieldHeld: fieldHeld(), fieldDrawn: popShown.key !== null, scatHeld: scatLayerHeld(), scat: st, drawn: drawCount, playing: playing.size, steps: [...playing.values()].map(p => { const e = getEl(p.id); return playStepsOf(e && e.sweeps && e.sweeps[p.path]); })[0], traced: TRACES.run && [TRACES.run.in.size, TRACES.run.n], cold: !!TRACES.run && TRACES.run.cold, tracedHere: TRACES.here }; },
     // (tests) how slow a trace is (ms) for a sweep's steps to be traced by the workers, and to be left to them from the first
     tracesAhead(min, max) { TRACES.min = min; TRACES.max = max; },
     // (tests) a sweep's traces kept while it plays, as off the tests they are (TEST_MODE keeps none unless asked)

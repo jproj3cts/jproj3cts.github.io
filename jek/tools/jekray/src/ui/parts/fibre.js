@@ -1,5 +1,5 @@
 import { V } from '../../state/project.js';
-import { FIBRE_COLOUR, benchNms } from '../../state/elements.js';
+import { FIBRE_COLOUR, figureNms } from '../../state/elements.js';
 import { frame } from '../../core/mask.js';
 import { RAY_PATTERNS } from '../../engines/trace.js';
 import { bodyFill, ctx, drawPorts, pathLocal, selInk } from '../render.js';
@@ -49,7 +49,7 @@ function fibrePanel(el) {
   panel.append(h('h3', null, 'Fibre'));
   panel.append(propTable(el, [
     { name: 'Core', path: 'core', unit: '\u00b5m' }, { name: 'NA', path: 'na' },
-    el.mm ? null : mfdRow('Mode field diameter', () => el.core, () => el.na, v => setParam(el, 'na', v), () => benchNms()[0]),
+    el.mm ? null : mfdRow('Mode field diameter', () => el.core, () => el.na, v => setParam(el, 'na', v), () => figureNms()[0]),
     { name: 'Collimating lens f', path: 'coll', unit: 'mm' }, { name: 'Diameter', path: 'length', unit: 'mm' },
     // what follows from its core and NA alone: the cone it takes light in over, and the wavelength above which it
     // guides one mode only (V = \u03c0 d NA / \u03bb below 2.405)

@@ -670,6 +670,13 @@ export function benchNms() {
   const v = [...new Set(project.elements.filter(e => e.type === 'source').flatMap(e => sourceLines(e)).map(x => +x.toFixed(2)))];
   return v.length ? v : [633];
 }
+/* The wavelengths a part's own figures are given at in its panel: those, and on a bench lit only from fibres or a chip
+   its fibre lasers' and LEDs'. (What the engine works out keeps to benchNms.) */
+export function figureNms() {
+  if (project.elements.some(e => e.type === 'source')) return benchNms();
+  const v = [...new Set(project.elements.filter(e => e.type === 'fcomp' && e.kind === 'laser').map(e => +e.wavelength.toFixed(2)))];
+  return v.length ? v : benchNms();
+}
 
 export function lensKind(el) {
   if (el.graded) return 'GRIN lens';

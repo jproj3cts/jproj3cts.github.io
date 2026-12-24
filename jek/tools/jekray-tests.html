@@ -21651,6 +21651,34 @@ const TESTS = [
     },
   },
   {
+    name: 'Panels put away with View › Panels stay away until asked for: Show panels stands at the bench’s edge meanwhile',
+    why: 'put away, then another part clicked, dragged, and picked from the parts list’s own call: no panel comes out, and Show panels is on the bench, clear of the overview map, the 2D and 3D buttons and the parts rail, named for a screen reader and reached by the keyboard. Pressed, the picked part’s panel is out and the button gone. The menu’s Colours…, a tour, and another bench each bring them back; a × closes one panel, and the next part picked opens its own (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), $ = id => D.getElementById(id), item = $('btnShowPanel'), back = $('btnPanelsBack'), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      const out = () => $('panel').style.display !== 'none', shown = () => !!back && !back.hidden && back.getClientRects().length > 0, is = (what, p, b) => { if (out() !== p || shown() !== b) bad.push(what + ': panel ' + out() + ', button ' + shown()); };
+      const load = scale => J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale }, elements: [{ type: 'source', id: 'S', name: 'S', x: -40, y: 0, angle: 0 }, { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: 25 }, { type: 'mirror', id: 'M', name: 'M', x: 40, y: 0, angle: 180, diameter: 25 }, { type: 'screen', id: 'F', name: 'Far', x: 400, y: 0, angle: 180 }] });
+      const press = async (n, dy) => { const r = cv.getBoundingClientRect(), p = J.elScreen(n); for (const [t, k, b] of [['pointerdown', 0, 1], ['pointermove', dy / 2, 1], ['pointermove', dy, 1], ['pointerup', dy, 0]]) { cv.dispatchEvent(new W.PointerEvent(t, { clientX: r.left + p[0], clientY: r.top + p[1] + k, pointerId: 11, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse' })); await wait(20); } await wait(40); };
+      load(6); J.select('S'); await wait(60); is('to begin', true, false);
+      item.click(); await wait(60); is('put away', false, true);
+      await press('L', 0); if (J.selectedName() !== 'L') bad.push('L not picked'); is('clicked', false, true);
+      await press('M', -30); if (!(J.byName('M').y > 2)) bad.push('M not dragged'); is('dragged', false, true); J.select('S'); await wait(40); is('picked', false, true);
+      if (back) {
+        const a = back.getBoundingClientRect(), hits = ['#minimap', '.rt-rail', '.rt-v3dswitch'].map(q => D.querySelector(q)).filter(e => e && !e.hidden && e.getClientRects().length).filter(e => { const b = e.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; });
+        if (hits.length) bad.push('over ' + hits.map(e => e.id || e.className)); if (!$('minimap') || $('minimap').hidden) bad.push('no overview map to be clear of');
+        back.focus(); if (back.tagName !== 'BUTTON' || back.textContent.trim() !== 'Show panels' || D.activeElement !== back) bad.push('not a button for the keyboard');
+        back.click(); await wait(60); is('asked for', true, false);
+      }
+      item.click(); is('away again', false, true); const r = cv.getBoundingClientRect(), p = J.elScreen('L'); cv.dispatchEvent(new W.MouseEvent('contextmenu', { clientX: r.left + p[0], clientY: r.top + p[1], button: 2, bubbles: true, cancelable: true })); await wait(40); is('its menu', false, true);
+      [...D.querySelectorAll('#ctxMenu button')].find(q => /^Colours/.test(q.textContent)).click(); await wait(60); is('Colours…', true, false);
+      item.click(); load(3); J.select('L'); await wait(40); is('another bench', true, false);
+      D.querySelector('#panel .rt-mainclose').click(); is('closed by ×', false, false); J.select('M'); await wait(40); is('the next one', true, false);
+      item.click(); J.tourStart('focus'); await wait(80); if (shown()) bad.push('still away in a tour'); J.tourEnd();
+      if (bad.length) console.warn('panels away', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'View › Panels puts the panels away with the selection kept, and brings them back, or the one its × closed; the settings that follow a number changed light up',
     why: 'Side panel in View did nothing unless the Bench panel had been closed by its × (US-107); the waist, the beam width and the divergence changed one another without a word (US-90) (1 when all hold)',
     want: 1, tol: 0, unit: ' (1 = as described)',
@@ -21661,7 +21689,7 @@ const TESTS = [
       J.select(null); if (out('benchPanel')) D.getElementById('btnSideTab').click(); is('nothing out', 'false');
       J.select('S'); is('picked', 'Ptrue'); item.click(); is('put away', 'false'); if (J.selectedName && J.selectedName() !== 'S') bad.push('selection lost');
       item.click(); is('back', 'Ptrue'); D.querySelector('#panel .rt-mainclose').click(); is('closed by ×', 'false'); item.click(); is('back after ×', 'Ptrue');
-      D.getElementById('btnSideTab').click(); is('both', 'BPtrue'); item.click(); is('both away', 'false'); J.select('E'); is('another picked', 'Ptrue'); item.click(); J.select(null); item.click(); is('nothing picked', 'Btrue'); D.getElementById('btnSideTab').click();
+      D.getElementById('btnSideTab').click(); is('both', 'BPtrue'); item.click(); is('both away', 'false'); J.select('E'); is('another picked', 'false'); item.click(); is('asked for', 'BPtrue'); item.click(); J.select(null); item.click(); is('nothing picked', 'Btrue'); D.getElementById('btnSideTab').click();
       J.select('S'); await wait(40);
       const row = t => [...D.querySelectorAll('#panel .rt-pt-row')].find(r => r.textContent.startsWith(t)), i = row('Waist radius').querySelector('input');
       i.focus(); i.value = '0.25'; i.dispatchEvent(new W.Event('input', { bubbles: true })); i.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(60);

@@ -4,7 +4,7 @@
 
   /* the Bench panel's ×: the tab does its work on a wide screen (a phone's sheet keeps it) */
   .rt-pin.rt-benchclose { display: none; }
-  body.rt-embed .rt-sidetab { display: none; }
+  body.rt-embed .rt-sidetab, body.rt-embed .rt-panelsback { display: none; }
 
   .rt-v3dswitch .rt-exp { margin-left: 0.3rem; padding: 0 0.25rem; font-size: 0.55rem; }
   /* the light, beside it: the three, or on a narrow bench the one in use, which opens them (ui/light-switch.js) */
@@ -125,6 +125,14 @@
   .rt-opt-term { border: 1px solid var(--jek-line); border-radius: 2px; padding: 0.6rem 0.7rem; margin-top: 0.5rem; }
   .rt-opt-del { text-align: right; margin-top: 0.4rem; }
 
+  /* Show panels, at the bench's right edge while View › Panels has them put away: the side tab's look, half way up or, on a
+     short bench, just above the minimap */
+  .rt-panelsback { position: absolute; right: 0; top: max(var(--rt-top, 0px) + 0.4rem, min(50% - 1rem, 100% - 2.9rem - 120px - 2.6rem)); z-index: 7; display: flex; align-items: center; gap: 0.4rem; height: 2rem; margin: 0; padding: 0 0.6rem 0 0.5rem;
+    font: 600 0.75rem var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-right: 0; border-radius: 6px 0 0 6px; box-shadow: -2px 0 6px rgba(0,0,0,0.12); cursor: pointer; }
+  .rt-stage.v3d .rt-panelsback { top: max(var(--rt-top, 0px) + 7.8rem, 50% - 1rem); }      /* below the 3D view's cube; there is no minimap there */
+  .rt-panelsback[hidden] { display: none; }
+  .rt-panelsback:hover, .rt-panelsback:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  .rt-panelsback .chev { width: 8px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .rt-stage canvas.rt-minimap { position: absolute; right: 0.6rem; bottom: 2.9rem; width: 180px; height: 120px; border: 1px solid var(--rt-over-line);
     border-radius: 2px; background: var(--rt-over); cursor: pointer; touch-action: none; display: block; z-index: 3; }
   /* (over the tabs and the light and view switches along the foot, the scale and the pointer's x and y) */
@@ -1199,7 +1207,7 @@
 .rt-landacct p { font-size: 0.85rem; }
 /* Recording mode (ui/boot.js kioskSet): the bench alone */
 .rt-kiosk .rt-activity, .rt-kiosk .rt-v3dopen, .rt-kiosk #emptyHint, .rt-kiosk #welcome, .rt-kiosk .rt-nudge, .rt-kiosk .rt-coach, .rt-kiosk .rt-toast,
-.rt-kiosk .rt-panel, .rt-kiosk #minimap, .rt-kiosk .rt-coords, .rt-kiosk .rt-sidetab, .rt-kiosk .rt-drawhint, .rt-kiosk .rt-picker { display: none !important; }
+.rt-kiosk .rt-panel, .rt-kiosk #minimap, .rt-kiosk .rt-coords, .rt-kiosk .rt-sidetab, .rt-kiosk .rt-panelsback, .rt-kiosk .rt-drawhint, .rt-kiosk .rt-picker { display: none !important; }
 .rt-kiosk .rt-grid { grid-template-columns: 1fr !important; }
 .rt-kiosk-all .rt-rail, .rt-kiosk-all .rt-flyout, .rt-kiosk-all .rt-benchtabs, .rt-kiosk-all .rt-v3dswitch { display: none !important; }
 /* an exercise's bar (ui/challenge.js): at the bench's top, the goal, the reading against it, hints, and once solved what next */

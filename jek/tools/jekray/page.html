@@ -135,7 +135,7 @@
             </div>
             </div>
             <div class="sep"></div>
-            <button type="button" role="menuitemcheckbox" id="btnShowPanel" aria-checked="false" data-icon="check" title="The Bench panel, the selected part's and the pinned ones: put away together, and brought back, or the one its × closed">Panels</button>
+            <button type="button" role="menuitemcheckbox" id="btnShowPanel" aria-checked="false" data-icon="check" title="The Bench panel, the selected part's and the pinned ones. Unticked, they stay away whatever you pick, until you tick this again or press Show panels at the bench's edge">Panels</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnDisplay" data-icon="beam" title="How the bench is drawn: the names, the theme, the grid holes, the parts rail and the fading of weak light">Display…</button>
           </div>
@@ -331,6 +331,7 @@
         <div class="rt-menu rt-ctx" id="ctxMenu" role="menu" hidden></div>
         <div class="rt-coords" id="coords"></div>
         <button type="button" class="rt-sidetab" id="btnSideTab" aria-pressed="false" aria-label="Bench panel" title="The bench: its parts list and readout"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg></button>
+        <button type="button" class="rt-panelsback" id="btnPanelsBack" hidden title="Bring back the panels that View › Panels put away"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg>Show panels</button>
         <div class="rt-drop">Drop a .zmx, .stl, .jekray or .jekpack file</div>
         <div class="rt-toast" id="toast" role="status"></div>
       </div>

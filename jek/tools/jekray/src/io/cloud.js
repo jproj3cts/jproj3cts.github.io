@@ -12,6 +12,7 @@ import { H, W, canvas, halfSize, render, requestRender, resize, setSelection, se
 import { h } from '../../../shared/ui/dom.js';
 import { markUnsaved, saveFile, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
 import { openProjectData } from './open.js';
+import { panelsAway, panelsPut } from '../ui/panel.js';
 import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../shared/io/merge.js';
 import { diffNodes } from '../../../shared/ui/diff.js';
 import { setExpGate } from '../ui/experimental.js';
@@ -284,13 +285,13 @@ async function cloudOpen(id, version, still) {
 /* The newer version of the bench that is here, taken up under someone's eyes: the tab on show, each tab's view, the 3D view,
    what is selected, the panels and where they are scrolled, as they are now, put back on it */
 function stayAsSeen() {
-  const ui = uiState(), several = [...extraSel], tab = project.tab, views = project.benches.map(b => [b.id, Object.assign({}, b.view)]);
+  const ui = uiState(), away = panelsAway(), several = [...extraSel], tab = project.tab, views = project.benches.map(b => [b.id, Object.assign({}, b.view)]);
   return () => { setCloudOpening(true); try { put(); } finally { setCloudOpening(false); } };        // (looking is no edit)
   function put() {
     if (project.tab !== tab && project.benches.some(b => b.id === tab)) switchTab(tab);
     for (const [id, v] of views) { const b = project.benches.find(x => x.id === id); if (b) Object.assign(b.view, v); }
     Object.assign(V(), (views.find(([id]) => id === project.tab) || [0, V()])[1]);
-    applyUi(ui);
+    panelsPut(away); applyUi(ui);
     const list = [ui.sel, ...several].map(getEl).filter(Boolean);
     if (several.length && list.length) setSelection(list);
     resize();                                     // (its view is the one on the screen from here on: a panel closed keeps it in its place)

@@ -18,7 +18,7 @@ import {
 import { fmtNum } from '../core/format.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
-import { benchBox, boxNote, limitText, mainPanel, naming, panelsToggle, phoneSheet, readEntry, refusalText, showAboutPart, sideTab } from './panel.js';
+import { benchBox, boxNote, limitText, mainPanel, naming, panelsAsked, panelsToggle, phoneSheet, readEntry, refusalText, renderPanel, showAboutPart, sideTab } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { designPro } from '../../../shared/ui/pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
@@ -190,6 +190,7 @@ function tourTarget(kind) {
 function tourShow() {
   if (!tour) return;
   const { T, i } = tour, st = T.steps[i];
+  if (panelsAsked()) renderPanel();                      // (a step may ask for a setting in one)
   let c = document.getElementById('coach');
   if (!c) { c = h('div', { class: 'rt-welcome rt-coach', id: 'coach', role: 'status', 'aria-live': 'polite' }); document.getElementById('stage').append(c); }
   // bare: what it asks for is at the bench's foot, under a phone's sheet: the sheet put away (and at the end, to show the bench made)
@@ -388,6 +389,7 @@ export function newProject() {
   const text = cloud ? JSON.stringify(benchToSave()) : '', name = project.name;     // (the bench that leaves, for its own cloud copy)
   // (the step kept before the sweeps stop: a setting a sweep is moving is kept as it was before it, as opening a bench has it)
   checkpoint(true);
+  panelsAsked();
   stopAll();
   studiesNew();
   project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
@@ -432,6 +434,8 @@ export function wireTours() {
   document.getElementById('btnExportZmx').addEventListener('click', exportZmx);
 
   document.getElementById('btnShowPanel').addEventListener('click', panelsToggle);
+  // (gone once pressed: the keyboard goes on from the bench)
+  document.getElementById('btnPanelsBack').addEventListener('click', () => { panelsToggle(); (V3D.active() ? document.querySelector('.rt-v3d') : document.getElementById('bench')).focus({ preventScroll: true }); });
   document.getElementById('btnRayLook').addEventListener('click', showRayLook);
   wireBenchSettings();
   expMenuShown();

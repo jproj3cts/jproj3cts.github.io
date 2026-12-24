@@ -753,11 +753,16 @@ function sheetReveal(el) {
 export const sheetShows = el => sheetReveal(el);
 export function setPanelClosed(v) { if (!v) hidBy = null; return (panelClosed = v); }
 /* View › Panels, ticked while a panel is out: it puts them all away (the Bench panel, the selection's, the pinned ones),
-   the selection kept, and brings back what it put away, or what a × closed last. A part newly picked brings the panels out
-   again, as after a × */
-let hidBy = null, xClosed = null;         // hidBy: { pick, bench }, while View has them put away; xClosed: what a × closed, a selection's ids or null
+   the selection kept, and brings back what it put away, or what a × closed last. They stay away, whatever is picked, till
+   they are asked for: here, by Show panels on the bench, the tab on its left edge, a menu item for what is in one, a tour,
+   or another bench opened (panelsAsked). On a phone a part newly picked brings its sheet, as after a × */
+let hidBy = null, xClosed = null;         // hidBy: { pick (a phone's), bench }, while View has them put away; xClosed: what a × closed, a selection's ids or null
 const pickKey = () => selection().map(e => e.id).join() + '|' + (selFibreId || '') + '|' + (selectedId || '');
 const panelsOut = () => [mainPanel, benchBox, ...pinBoxes.values()].some(b => b.isConnected && b.style.display !== 'none');
+/* they are to be on show again, if View put them away (true: they were; whoever asks draws them) */
+export function panelsAsked() { if (!hidBy) return false; panelClosed = !hidBy.bench; hidBy = null; return true; }
+export const panelsAway = () => hidBy;
+export function panelsPut(away) { hidBy = away; if (away) panelClosed = true; }
 export function panelsToggle() {
   if (panelsOut()) { hidBy = { pick: pickKey(), bench: !panelClosed }; panelClosed = true; }
   else if (hidBy) { panelClosed = !hidBy.bench && !!(selected() || selFibre() || pins.length); if (phoneSheet()) panelClosed = false; hidBy = null; }
@@ -788,7 +793,7 @@ export function renderPanel() {
   // bench's left edge alone; a selection's panel opens on the right, and closes when it is put down. On a phone one
   // sheet from below shows either: the selection's, or (nothing selected, the tab pulled) the bench's
   if (phone && picked) panelClosed = true;
-  if (hidBy && picked && pickKey() !== hidBy.pick) hidBy = null;
+  if (hidBy && phone && picked && pickKey() !== hidBy.pick) hidBy = null;
   const benchPinned = pins.includes(BENCH_PIN);
   const benchShows = !hidBy && !phone && !panelClosed && !benchPinned && !(picked && oneColumn() && !menuHolds && !dragHolds);
   const waits = (menuHolds || dragHolds) && picked && !phone && mainPanel.style.display === 'none';
@@ -833,6 +838,8 @@ export function renderPanel() {
   }
   const item = document.getElementById('btnShowPanel');
   if (item) item.setAttribute('aria-checked', panelsOut() ? 'true' : 'false');
+  const back = document.getElementById('btnPanelsBack');
+  if (back) back.hidden = !hidBy || phone;                  // (a phone has the handle at the bench's foot)
 }
 /* the tab on the bench's left edge: the Bench panel brought out or put away, the selection left as it is (on a phone,
    where one sheet shows either, the selection put down to show the bench's) */
@@ -917,6 +924,7 @@ function makeSection(h3, body, key, dflt) {
 }
 /* a section of the selection's panel by its heading, opened and scrolled to (a menu item for what is in it) */
 export function showSection(name) {
+  if (panelsAsked()) renderPanel();
   const h3 = [...mainPanel.querySelectorAll('.rt-sech')].find(q => q.textContent.trim() === name);
   if (!h3) return false;
   if (h3.parentElement.classList.contains('shut')) h3.click();

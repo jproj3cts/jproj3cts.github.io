@@ -19,7 +19,7 @@ import { V3D } from '../ui/view3d.js';
 import { updateSweepButtons } from '../ui/optimise.js';
 import { changed, fitView, markUnsaved, toast, unsaved, updateUndoButtons } from '../ui/actions.js';
 import { checkpointWith, renderBenchTabs, snapshot } from '../ui/tabs.js';
-import { forgetTabsLeft } from '../ui/panel.js';
+import { forgetTabsLeft, panelsAsked } from '../ui/panel.js';
 import { applyUi } from './share.js';
 import { saver } from './cloud.js';
 import { placeNew } from '../../../shared/core/bench-place.js';
@@ -229,7 +229,7 @@ export function openProjectData(data, label, step) {
   const text = cloud && !cloudOpening ? JSON.stringify(benchToSave()) : '';
   try { loadProject(data); } catch (err) { setProject(prev); throw err; }
   if (back) checkpointWith(back); else { setHistory([]); setFuture([]); }
-  forgetTabsLeft();
+  forgetTabsLeft(); panelsAsked();
   if (cloudOpening) placeNew(cloud); else saver.leave(text, prev && prev.name);
   checkImport(raw, project, notes);
   lastImport = notes;

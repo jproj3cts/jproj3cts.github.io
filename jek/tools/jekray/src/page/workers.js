@@ -198,13 +198,15 @@ function fwCavities(list, trace) {
    sweep plays it does so every so often, so readouts keep following. */
 const TRACE_ASYNC_MS = 30;
 const TRACE_FULL_MS = 150;          // a bench slower than this is traced in full in the worker too, once let go of
-export const TW = { w: null, failed: false, busy: false, want: null, n: 0, lastSync: 0, timer: null, full: null, refused: null, sentScat: new Map(), of: 0, sound: true };
-// (of: when the bench stood as the trace shown has it; sound: whether that trace may be read, not only drawn)
+const TRACE_NEW_PARTS = 4;           // so many parts more than the last trace had, and how long that took says nothing of this one: in the worker too
+export const TW = { w: null, failed: false, busy: false, want: null, n: 0, lastSync: 0, timer: null, full: null, refused: null, sentScat: new Map(), of: 0, sound: true, parts: Infinity };
+// (of: when the bench stood as the trace shown has it; sound: whether that trace may be read, not only drawn; parts: how many
+// were on the bench at its last trace)
 // While dragging we may show the preceding trace, but only within the same project.
 function syncTraceProject() {
   if (TW.generation === loadGen) return;
   TW.generation = loadGen;
-  TW.want = TW.full = TW.refused = null;
+  TW.want = TW.full = TW.refused = null; TW.parts = Infinity;
   // (the light of the file before is none of this one's: nothing is shown until its own is traced)
   if (!String(lastTraceKey).startsWith(loadGen + '|')) { setLastTrace({ rays: [], screens: {} }); setLastTraceKey(null); }
   TW.sentScat.clear();
@@ -293,8 +295,9 @@ function adoptAny(out, cav, job) {
   if (cav && cav.length) fwCavities(cav, lastTrace);
   syncPanel();
 }
-const fullOffloadAny = () => lightMs() > TRACE_FULL_MS && traceAdoptable();
-const fullOffload = () => lightMs() > TRACE_FULL_MS && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
+const slowTrace = () => lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS;
+const fullOffloadAny = () => slowTrace() && traceAdoptable();
+const fullOffload = () => slowTrace() && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
 /* Brings the trace up to date, or has it brought up to date in the background; true while
    what is drawn comes from the background (the full trace is behind the bench) */
 export function traceLater() {
@@ -303,7 +306,7 @@ export function traceLater() {
   // holder's reach and its holder to it, as traceScene does, and its answer must be for the bench the page holds)
   applyHolders();
   const key = traceKeyNow();
-  const caughtUp = () => { TW.of = performance.now(); TW.sound = true; TW.proj = null; return false; };
+  const caughtUp = () => { TW.of = performance.now(); TW.sound = true; TW.proj = null; TW.parts = project.elements.length; return false; };
   if (key === lastTraceKey && lastTrace.beams) return caughtUp();
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();
   const bg = (dragging || anim) && lightMs() > TRACE_ASYNC_MS && traceWorker();

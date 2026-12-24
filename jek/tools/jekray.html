@@ -20378,7 +20378,7 @@ function regionAt(R, x, y) {
   for (let i = 0; i < I.length; i++) { const s = I[i], d = s[0] * x + s[1] * y + s[2]; if (d < m) m = d; }
   for (let k = 0; k < O.length; k++) {
     const H = O[k]; let o = Infinity;
-    for (let i = 0; i < H.length; i++) { const s = H[i], d = s[0] * x + s[1] * y + s[2]; if (d < o) o = d; }
+    for (let i = 0; i < H.length && -o < m; i++) { const s = H[i], d = s[0] * x + s[1] * y + s[2]; if (d < o) o = d; }      // (a piece further off than the nearest so far is passed over)
     if (-o < m) m = -o;
   }
   return m;
@@ -20397,6 +20397,21 @@ function hullOf(P) {
 }
 // where one linear function of the cross-section is above 0: a side of its own, or everywhere or nowhere
 const above = (a, b, c) => { const l = Math.hypot(a, b); return l > 1e-9 ? [a / l, b / l, c / l] : [0, 0, c > 0 ? 1e9 : -1e9]; };
+/* The share of a beam in a region R (regionAt), after a shade's cuts. A beam not cut before it asks for the same few regions
+   over and over (the branches between the faces of two cubes, each as wide as the last): their answers are kept, by every
+   number that goes into them */
+const REGIONS_KEPT = 4096, regionShares = new Map();
+function regionShare(shade, R, tol) {
+  const cut = { lit: (x, y) => regionAt(R, x, y) };
+  if (shade && shade.cuts.length) return litShare(shade, cut, null, tol);
+  const key = R.in.join() + '|' + R.out.map(H => H.join()).join(';') + '|' + tol;
+  let S = regionShares.get(key);
+  if (S === undefined) {
+    if (regionShares.size >= REGIONS_KEPT) regionShares.clear();
+    regionShares.set(key, S = litShare(shade, cut, null, tol));
+  }
+  return S;
+}
 /* Where a beam of radius w that sets out from P on its way (axes X) lands on a body: from, the face plane it sets out from
    (null: across the beam at P), shade, its cuts. Null where all of it goes by; { whole: true, t } where it is all on the
    face its own axis meets (or next to all: less than a branch is followed for goes elsewhere); else { faces: [{ f, share, R, t }],
@@ -20436,8 +20451,8 @@ function facetsMet(B, P, X, w, from, shade) {
   shade = shadeAgain(shade, of => (own ? from && of !== from.s && met.some(a => a.f.s === of) : of === B.el.id || B.faces.some(f => f.s === of)), X.d, P, w);
   // (each share told to 1e-4 of the light: one of less than a hundredth is not followed)
   const S0 = shadeS(shade), tol = 1e-4 * S0, pastR = { in: [], out: B.convex ? [sidesOf(hullOf(met.flatMap(a => a.Q)))] : met.map(a => a.H) };
-  const faces = met.map(({ f, t, Q, R }) => ({ f, R, t: t[2] * w, at: Math.max(t[2] - 1.5 * Math.hypot(t[0], t[1]), Math.min(...Q.map(q => t[0] * q[0] + t[1] * q[1] + t[2]))) * w, S: regionAt(R, 0, 0) <= -REACH ? 0 : litShare(shade, { lit: (x, y) => regionAt(R, x, y) }, null, tol) })).filter(a => a.S > 0);
-  const Sp = own && B.convex ? 0 : litShare(shade, { lit: (x, y) => regionAt(pastR, x, y) }, null, tol), all = faces.reduce((a, q) => a + q.S, Sp);
+  const faces = met.map(({ f, t, Q, R }) => ({ f, R, t: t[2] * w, at: Math.max(t[2] - 1.5 * Math.hypot(t[0], t[1]), Math.min(...Q.map(q => t[0] * q[0] + t[1] * q[1] + t[2]))) * w, S: regionAt(R, 0, 0) <= -REACH ? 0 : regionShare(shade, R, tol) })).filter(a => a.S > 0);
+  const Sp = own && B.convex ? 0 : regionShare(shade, pastR, tol), all = faces.reduce((a, q) => a + q.S, Sp);
   // (light inside glass that comes to none of its faces, a focused beam's as wide as they are, ends on its top, its bottom or
   // a side its axis runs along: lost)
   const sum = own && B.convex && all < 0.995 * S0 ? S0 : all;
@@ -21905,7 +21920,7 @@ function bodyShadow(el, P, d3) {
   const sides = hulls.map(H => H.map((a, i) => { const b = H[(i + 1) % H.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-12, nu = (b[1] - a[1]) / l, nv = (a[0] - b[0]) / l; return [nu, nv, -(nu * a[0] + nv * a[1])]; }));
   const ir = makeSurf(el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: el.id, outline: hulls });
   ir.f = { ox: P[0], oy: P[1], c: nx, s: ny };
-  ir.maskMargin = (u, v) => { let m = Infinity; for (const E of sides) { let o = -Infinity; for (const [a, b, c] of E) { const q = a * u + b * v + c; if (q > o) o = q; } if (o < m) m = o; } return m; };
+  ir.maskMargin = (u, v) => { let m = Infinity; for (let k = 0; k < sides.length; k++) { const E = sides[k]; let o = -Infinity; for (let i = 0; i < E.length && o < m; i++) { const e = E[i], q = e[0] * u + e[1] * v + e[2]; if (q > o) o = q; } if (o < m) m = o; } return m; };      // (a solid further off than the nearest so far is passed over)
   return surfMade(ir, null, 'edge', el.id, P, d3);
 }
 /* the share of a beam of radius w, its centre at (u0, v0), that a part's outlines leave: row by row up the beam, what lies
@@ -88817,13 +88832,15 @@ function fwCavities(list, trace) {
    sweep plays it does so every so often, so readouts keep following. */
 const TRACE_ASYNC_MS = 30;
 const TRACE_FULL_MS = 150;          // a bench slower than this is traced in full in the worker too, once let go of
-const TW = { w: null, failed: false, busy: false, want: null, n: 0, lastSync: 0, timer: null, full: null, refused: null, sentScat: new Map(), of: 0, sound: true };
-// (of: when the bench stood as the trace shown has it; sound: whether that trace may be read, not only drawn)
+const TRACE_NEW_PARTS = 4;           // so many parts more than the last trace had, and how long that took says nothing of this one: in the worker too
+const TW = { w: null, failed: false, busy: false, want: null, n: 0, lastSync: 0, timer: null, full: null, refused: null, sentScat: new Map(), of: 0, sound: true, parts: Infinity };
+// (of: when the bench stood as the trace shown has it; sound: whether that trace may be read, not only drawn; parts: how many
+// were on the bench at its last trace)
 // While dragging we may show the preceding trace, but only within the same project.
 function syncTraceProject() {
   if (TW.generation === loadGen) return;
   TW.generation = loadGen;
-  TW.want = TW.full = TW.refused = null;
+  TW.want = TW.full = TW.refused = null; TW.parts = Infinity;
   // (the light of the file before is none of this one's: nothing is shown until its own is traced)
   if (!String(lastTraceKey).startsWith(loadGen + '|')) { setLastTrace({ rays: [], screens: {} }); setLastTraceKey(null); }
   TW.sentScat.clear();
@@ -88912,8 +88929,9 @@ function adoptAny(out, cav, job) {
   if (cav && cav.length) fwCavities(cav, lastTrace);
   syncPanel();
 }
-const fullOffloadAny = () => lightMs() > TRACE_FULL_MS && traceAdoptable();
-const fullOffload = () => lightMs() > TRACE_FULL_MS && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
+const slowTrace = () => lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS;
+const fullOffloadAny = () => slowTrace() && traceAdoptable();
+const fullOffload = () => slowTrace() && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
 /* Brings the trace up to date, or has it brought up to date in the background; true while
    what is drawn comes from the background (the full trace is behind the bench) */
 function traceLater() {
@@ -88922,7 +88940,7 @@ function traceLater() {
   // holder's reach and its holder to it, as traceScene does, and its answer must be for the bench the page holds)
   applyHolders();
   const key = traceKeyNow();
-  const caughtUp = () => { TW.of = performance.now(); TW.sound = true; TW.proj = null; return false; };
+  const caughtUp = () => { TW.of = performance.now(); TW.sound = true; TW.proj = null; TW.parts = project.elements.length; return false; };
   if (key === lastTraceKey && lastTrace.beams) return caughtUp();
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();
   const bg = (dragging || anim) && lightMs() > TRACE_ASYNC_MS && traceWorker();

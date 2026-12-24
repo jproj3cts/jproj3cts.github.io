@@ -20834,6 +20834,42 @@ const TESTS = [
     },
   },
   {
+    name: 'Sixteen parts copied at once: the page stays free while the light of the bigger bench is worked out, says so, and then reads as it does traced here',
+    why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own: two lines of a laser, lenses, a splitter cube and a screen, all copied by Edit › Duplicate. The page took the bigger bench to be as quick as the last and traced it itself: 2 to 4 s of a still page with the menu open, 18 s for forty parts (SP-178)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:800px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?copied#demo=michelson';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow, D = W.document && (() => W.document);
+        for (let i = 0; i < 600 && !(W.JEKray && W.JEKray.benches && D().querySelector('#bench')); i++) await wait(100);
+        const J = W.JEKray; await wait(2500);
+        const lens = (R, x, y, k) => ({ type: 'lens', name: 'Lens ' + k, x, y, angle: 0, diameter: 20, surfaces: [{ R }, { R: -R }], gaps: [3], materials: [{ glass: 'N-BK7' }] });
+        const line = (y, k) => [{ type: 'source', name: 'Laser ' + k, x: -180, y, angle: 0, wavelength: 633, gauss: true, w0: 1, width: 2, rays: 7 }, lens(103, -120, y, k), { type: 'cube', name: 'Splitter ' + k, x: -40, y, angle: 0, size: 20 },
+          { type: 'mirror', name: 'Mirror ' + k, x: 60, y, angle: 135, length: 25 }, lens(82.4, 10, y, k + ' b'), { type: 'stop', name: 'Iris ' + k, x: -80, y, angle: 0, aperture: 8 }, { type: 'screen', name: 'Screen ' + k, x: 60, y: y + 35, angle: -90, length: 20 }, { type: 'detector', name: 'Detector ' + k, x: -40, y: y + 35, angle: -90, length: 10 }];
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [...line(160, 1), ...line(80, 2)] });
+        if (J.view3d.on()) J.view3d.set(false);
+        await J.settled(60000);
+        const n0 = J.serialize().elements.length, cv = D().getElementById('bench'); W.focus(); cv.focus && cv.focus();
+        D().dispatchEvent(new W.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true })); await wait(300);
+        const c0 = J.traceInfo().count, t0 = performance.now(); let gap = 0, was = t0, said = false, shut = false;
+        D().querySelector('[data-edit="dup"]').click();
+        for (let i = 0; i < 2000; i++) {
+          await wait(10); const now = performance.now(); gap = Math.max(gap, now - was); was = now;
+          if (/rays/.test(J.activity().bench || '')) said = true;
+          if (J.traceInfo().count > c0) break;
+        }
+        const n1 = J.serialize().elements.length, took = performance.now() - t0; await J.settled(120000);
+        const read = () => JSON.stringify(J.dataItems(['readouts', 'screens', 'beams']), (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)), sent = read(); J.trace(); const here = read();
+        const ok = n1 === 2 * n0 && gap < 1000 && said && sent === here && sent.length > 1000;
+        if (!ok) console.log('parts copied: ' + n0 + ' then ' + n1 + ', longest the page was held ' + Math.round(gap) + ' ms of ' + Math.round(took) + ', said ' + said + ', readings the same ' + (sent === here));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'A sweep of a bench slow to trace: its steps are traced by the workers, the nearest one in shown meanwhile, none traced on the page',
     why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own: a mirror of the Fabry-Perot cavity swept over 24 steps. In its first cycle the page traced every step the workers were tracing too, half a second and more each, and stood still for it',
     want: 1, tol: 0, unit: '',

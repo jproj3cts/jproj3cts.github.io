@@ -79,6 +79,8 @@ The light is never thinned or drawn coarser to keep up with a drag. A part stays
 
 The first cycle of a sweep on a bench slow to trace goes the same way: its steps are traced in the background, and until a step is in, the nearest one before it is shown, the part and its light together.
 
+Several parts put on the bench at once, copied say, are drawn at once and traced in the background too: the light there was stays until the new bench's own is in, and a bar says it is being computed.
+
 ## The 2D field on the graphics card
 
 This is an experimental feature: switch on **Diffracted field on the graphics card** under **Settings › Experimental features** (a free account is enough). It needs a browser with WebGPU.

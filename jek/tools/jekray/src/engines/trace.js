@@ -1508,7 +1508,7 @@ function bodyShadow(el, P, d3) {
   const sides = hulls.map(H => H.map((a, i) => { const b = H[(i + 1) % H.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-12, nu = (b[1] - a[1]) / l, nv = (a[0] - b[0]) / l; return [nu, nv, -(nu * a[0] + nv * a[1])]; }));
   const ir = makeSurf(el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: el.id, outline: hulls });
   ir.f = { ox: P[0], oy: P[1], c: nx, s: ny };
-  ir.maskMargin = (u, v) => { let m = Infinity; for (const E of sides) { let o = -Infinity; for (const [a, b, c] of E) { const q = a * u + b * v + c; if (q > o) o = q; } if (o < m) m = o; } return m; };
+  ir.maskMargin = (u, v) => { let m = Infinity; for (let k = 0; k < sides.length; k++) { const E = sides[k]; let o = -Infinity; for (let i = 0; i < E.length && o < m; i++) { const e = E[i], q = e[0] * u + e[1] * v + e[2]; if (q > o) o = q; } if (o < m) m = o; } return m; };      // (a solid further off than the nearest so far is passed over)
   return surfMade(ir, null, 'edge', el.id, P, d3);
 }
 /* the share of a beam of radius w, its centre at (u0, v0), that a part's outlines leave: row by row up the beam, what lies

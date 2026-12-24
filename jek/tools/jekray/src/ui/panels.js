@@ -1152,12 +1152,13 @@ export function coloursRows(list, only) {
       onclick: () => { checkpoint(); for (const e of list) delete e[key]; changed(false); } }, 'Default');
     col.addEventListener('input', () => { beginEdit(col); for (const e of list) e[key] = col.value; changed(false); });
     col.addEventListener('change', endEdit);
-    bindSync(col, () => {
+    bindSync(col, () => { const v = cur(); if (document.activeElement !== col || v) col.value = v || blank; });
+    // (apart from the box's own colour: a box in focus is not synced, and this one is in focus as its colour is chosen)
+    bindSync(state, () => {
       const v = cur();
-      if (document.activeElement !== col || v) col.value = v || blank;
       col.classList.toggle('unset', !v);
-      state.textContent = v === null ? 'mixed' : v ? '' : 'default';
       col.title = title + (v ? ' Now ' + v + '.' : '');
+      state.textContent = v === null ? 'mixed' : v ? '' : 'default';
       def.disabled = v === '';
     });
     rows.append(h('div', { class: 'rt-f rt-partcol' }, h('label', { for: id }, label), h('span', { class: 'rt-colpick' }, col, state, def)));

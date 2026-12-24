@@ -22792,6 +22792,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A part’s colour chosen, its row says so at once, the colour box still in focus',
+    why: 'the word “default” stayed and Default stayed off until the box was left (SP-294). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40 }] });
+      J.select('Lens'); await wait(100);
+      const h3 = [...D.querySelectorAll('#panel h3')].find(x => /^Colours/.test(x.textContent)); let col = D.querySelector('#panel input[data-colour=fillColour]'); if (!col.getClientRects().length) h3.click();
+      col = D.querySelector('#panel input[data-colour=fillColour]'); const row = col.closest('.rt-partcol'), says = () => row.querySelector('.rt-colstate').textContent, off = () => row.querySelector('[data-default]').disabled;
+      out.push(says() === 'default', off()); W.focus(); col.focus(); out.push(D.activeElement === col);
+      col.value = '#dd0e0e'; col.dispatchEvent(new W.Event('input', { bubbles: true })); await wait(200);
+      out.push(D.activeElement === col, says() === '', !off());
+      row.querySelector('[data-default]').click(); await wait(200); out.push(says() === 'default', off(), !J.byName('Lens').fillColour);
+      if (!out.every(Boolean)) console.log('colour row', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A straight order reads 0.00°, a ray’s s and p halves are one ray under the Rays plot, a pattern’s rays are counted beside Rays, and a waist’s size and place have a row each',
     why: 'SP-238: a grating’s order 0 read “-0.00°”; the Readout had 91 rays and the plot’s line 182; a source of 3 rays sent 7 with nothing beside the 3; the waist’s row held its size and how far off it was. 1 when all hold',
     want: 1, tol: 0, unit: '',

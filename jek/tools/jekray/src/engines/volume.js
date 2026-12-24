@@ -19,8 +19,9 @@ import { trapLegPart } from './diffraction.js';
    2D one's a square map across it (in the bench plane, then up out of it). In W/mm², from the
    field's irradiance per unit power and its laser's power. Each cut reaches out to where the
    light has fallen 60 dB below its peak there (50 dB for a map), a profile sampled on a square
-   root of the radius so a focus's core keeps its detail. Beams add as intensities here; the screens and
-   the close-up add those of one launch as fields. */
+   root of the radius so a focus's core keeps its detail, a map's points packed towards the
+   axis as each cut asks (volFit). Beams add as intensities here; the screens and the close-up add those of one launch
+   as fields. */
 const VOL_M = 96, VOL_M2 = 41, VOL_CUTS = 40, VOL_CUTS2 = 24;
 /* a 2D field on a coarser grid for the 3D view's maps, which are 41 samples across (one on the axis): every k-th
    sample, k a power of two leaving at least 64, so long as the field's phase (its pilot taken off)
@@ -45,6 +46,7 @@ function volLegBase(leg) { const p = Object.getPrototypeOf(leg); return p && Obj
    polarisation. (Cuts a fiftieth of a Rayleigh range apart, interpolated between, would miss the
    near field of a beam clipped by a rim, which ripples along the beam on a far finer scale.) */
 const volRadii = new WeakMap();
+const volRadiiOf = G => { let x = volRadii.get(G); if (!x) { x = popRadii(qdht(G.re.length), G.R); volRadii.set(G, x); } return x; };
 function volCutAt(L, G, px, py, J) {
   const k = L.k;
   let s, p;
@@ -55,8 +57,7 @@ function volCutAt(L, G, px, py, J) {
     if (G.re2) { s = rot(a); const q = interpL(G, px, py, G.re2, G.im2); p = rot([(L.par ? -1 : 1) * q[0], (L.par ? -1 : 1) * q[1]]); }
     else { const v = rot(a); s = [v[0] * J[0] - v[1] * J[1], v[0] * J[1] + v[1] * J[0]]; p = [v[0] * J[2] - v[1] * J[3], v[0] * J[3] + v[1] * J[2]]; }
   } else {
-    let x = volRadii.get(G); if (!x) { x = popRadii(qdht(G.re.length), G.R); volRadii.set(G, x); }
-    const n = x.length, r = Math.hypot(px, py);
+    const x = volRadiiOf(G), n = x.length, r = Math.hypot(px, py);
     let vr = 0, vi = 0;
     if (r <= x[0]) { vr = G.re[0]; vi = G.im[0]; }
     else if (r < x[n - 1]) {
@@ -127,6 +128,151 @@ export function volLightBox(bb, beams, srcs) {
   if (!(x1 >= x0 && y1 >= y0)) return bb;
   return [Math.max(bb[0], Math.floor(x0) - 1), Math.max(bb[1], Math.floor(y0) - 1), Math.min(bb[2], Math.ceil(x1) + 1), Math.min(bb[3], Math.ceil(y1) + 1)];
 }
+/* Where a map's points stand across a cut that reaches out to R: evenly (k = 0), or packed towards the axis as
+   sinh(k s) / sinh(k) runs, s from -1 to 1, so a focus a thousandth of the reach across has points in it while the stray
+   light round it keeps its own */
+const VOL_PACKS = [0, 2, 4, 6, 8, 10, 12], VOL_PACKS2 = [...VOL_PACKS, 1, 3, 5, 7, 9, 11];
+const volAxis = (M, R, k) => Float64Array.from({ length: M }, (_, i) => { const s = 2 * i / (M - 1) - 1; return R * (k > 0 ? Math.sinh(k * s) / Math.sinh(k) : s); });
+// how far apart they stand at the axis (a spot no wider than that cannot be held: P² / π Q is the square of a round beam's radius)
+const volNear = (M, R, k) => 2 * R / (M - 1) * (k > 0 ? k / Math.sinh(k) : 1);
+/* the length each point stands for, the map read by straight lines between its points */
+const volLens = x => x.map((_, i) => 0.5 * (x[Math.min(x.length - 1, i + 1)] - x[Math.max(0, i - 1)]));
+/* How well a square grid of points (n a side; X, their places; or N samples d apart, those within reach of the map alone)
+   holds the light: its power, and the integral of its irradiance squared, which falls short where the points straddle a
+   spot and runs over where one stands on it. Both of the surface that straight lines between the points draw */
+function volHeld(I, n, hx, hy, [i0, i1] = [0, n - 1], [j0, j1] = [0, n - 1]) {
+  let p = 0, q = 0;
+  for (let j = j0; j < j1; j++) {
+    let a = I[j * n + i0], c = I[j * n + n + i0], pr = 0, qr = 0;
+    for (let i = i0; i < i1; i++) {
+      const b = I[j * n + i + 1], d = I[j * n + n + i + 1], s = a + b + c + d;
+      if (s > 0) { pr += hx[i] * s; qr += hx[i] * (s * s + 3 * (a * a + b * b + c * c + d * d) + 2 * (a * b + c * d + a * c + b * d)); }
+      a = b; c = d;
+    }
+    p += hy[j] * pr / 4; q += hy[j] * qr / 36;
+  }
+  return [p, q];
+}
+const volMapHeld = (I, X) => { const h = new Float64Array(X.length - 1); for (let i = 0; i < h.length; i++) h[i] = X[i + 1] - X[i]; return volHeld(I, X.length, h, h); };
+const volOwnHeld = (G, N, dx, dy, R, off) => {
+  const in1 = (d, o) => [Math.max(0, Math.ceil((-R - o) / d + N / 2)), Math.min(N - 1, Math.floor((R - o) / d + N / 2))];
+  return volHeld(G, N, new Float64Array(N).fill(dx), new Float64Array(N).fill(dy), in1(dx, off), in1(dy, 0));
+};
+/* a field's irradiance (N samples across, dx and dy apart, the axis on N / 2) read at a map's points by straight lines */
+function volRead(G, N, dx, dy, X, off, out) {
+  const M = X.length;
+  for (let q = 0; q < M; q++) for (let p = 0; p < M; p++) {
+    const fx = (X[p] - off) / dx + N / 2, fy = X[q] / dy + N / 2, ix = Math.floor(fx), iy = Math.floor(fy);
+    let val = 0;
+    if (ix >= 0 && iy >= 0 && ix < N - 1 && iy < N - 1) {
+      const ax = fx - ix, ay = fy - iy, o = iy * N + ix;
+      val = (G[o] * (1 - ax) + G[o + 1] * ax) * (1 - ay) + (G[o + N] * (1 - ax) + G[o + N + 1] * ax) * ay;
+    }
+    out[q * M + p] = val;
+  }
+  return out;
+}
+/* the same as each point's mean over the light nearest it (weighted by how far each point's straight line reaches), so
+   light finer than the points is smoothed over them and the map's power is still the field's own */
+function volMean(G, N, dx, dy, X, A) {
+  const M = X.length, T = new Float64Array(M * N), out = new Float64Array(M * M);
+  // the stretches between neighbouring points and samples, where both run straight (three points of Simpson's rule are
+  // exact there): each gives a point m and the next a share of the samples i and the next, four numbers
+  const weights = d => {
+    const at = [], ws = [];
+    let m = 0, i = Math.max(0, Math.floor(X[0] / d + N / 2)), lo = Math.max(X[0], (i - N / 2) * d);
+    while (m < M - 1 && i < N - 1) {
+      const xe = X[m + 1], se = (i + 1 - N / 2) * d, hi = Math.min(xe, se), h = hi - lo;
+      if (h > 0) {
+        const t0 = (lo - X[m]) / (xe - X[m]), t1 = (hi - X[m]) / (xe - X[m]), f0 = lo / d + N / 2 - i, f1 = hi / d + N / 2 - i;
+        const tf = h * (2 * (t0 * f0 + t1 * f1) + t0 * f1 + t1 * f0) / 6, t = h * (t0 + t1) / 2, f = h * (f0 + f1) / 2;
+        at.push(m, i); ws.push((h - t - f + tf) / A[m], (f - tf) / A[m], (t - tf) / A[m + 1], tf / A[m + 1]);
+        lo = hi;
+      }
+      if (xe <= se) m++; if (se <= xe) i++;
+    }
+    return [Int32Array.from(at), Float64Array.from(ws)];
+  };
+  const [ax, wx] = weights(dx), [ay, wy] = weights(dy), nx = ax.length / 2, ny = ay.length / 2;
+  for (let j = 0; j < N; j++) for (let n = 0; n < nx; n++) {
+    const o = j * M + ax[2 * n], g = j * N + ax[2 * n + 1], a = G[g], b = G[g + 1];
+    T[o] += wx[4 * n] * a + wx[4 * n + 1] * b; T[o + 1] += wx[4 * n + 2] * a + wx[4 * n + 3] * b;
+  }
+  for (let n = 0; n < ny; n++) {
+    const o = ay[2 * n] * M, g = ay[2 * n + 1] * M, w0 = wy[4 * n], w1 = wy[4 * n + 1], w2 = wy[4 * n + 2], w3 = wy[4 * n + 3];
+    for (let p = 0; p < M; p++) { const a = T[g + p], b = T[g + M + p]; out[o + p] += w0 * a + w1 * b; out[o + M + p] += w2 * a + w3 * b; }
+  }
+  return out;
+}
+/* A cut's irradiance on a map: at the points themselves where they hold its power to 2% and its peaks to 5%, packed no more
+   than that asks; where no packing does (many spots, or fringes finer than the points), the mean about each, packed as keeps most */
+function volFit(G, N, dx, dy, M, R) {
+  const [P, Q] = volOwnHeld(G, N, dx, dy, R, 0), out = new Float64Array(M * M);
+  for (const k of VOL_PACKS) {
+    if (volNear(M, R, k) >= Math.sqrt(P * P / (Math.PI * Q))) continue;
+    const X = volAxis(M, R, k), h = volMapHeld(volRead(G, N, dx, dy, X, 0, out), X);
+    if (Math.abs(h[0] - P) <= 0.02 * P && Math.abs(h[1] - Q) <= 0.05 * Q) return { k, I: out };
+  }
+  let best = null;
+  for (const k of VOL_PACKS) { const X = volAxis(M, R, k), I = volMean(G, N, dx, dy, X, volLens(X)), q = volMapHeld(I, X)[1]; if (best && q <= 1.02 * best.q) break; best = { k, I, q }; }
+  return best;
+}
+/* How far from its axis a beam's light reaches at a cut: to where it has fallen 50 dB below its peak there */
+function volReach(G, two) {
+  let top = 0, ex = 0;
+  if (!two) {
+    const x = volRadiiOf(G), n = x.length, v = i => G.re[i] ** 2 + G.im[i] ** 2;
+    for (let i = 0; i < n; i++) top = Math.max(top, v(i));
+    for (let i = n - 1; i >= 0; i--) if (v(i) > 1e-5 * top) return 1.05 * x[Math.min(n - 1, i + 1)];
+    return 0;
+  }
+  const N = G.N, dx = G.ax.d, dy = G.ay.d;
+  for (let o = 0; o < N * N; o++) { const v = field2I(G, o); if (v > top) top = v; }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const e = Math.max(Math.abs(i - N / 2) * dx, Math.abs(j - N / 2) * dy); if (e > ex && field2I(G, j * N + i) > 1e-5 * top) ex = e; }
+  return 1.05 * ex + Math.max(dx, dy);
+}
+/* The packing for a map of beams that interfere, from each one's own light at its own place across the cut (spots: its
+   field there and how far off its axis is): the least that holds the power and peaks of every one, or that
+   holds them best, and what each one's amplitude is to be scaled by there, where a point stands on light finer than the points and
+   would carry more than its power */
+function volPackOf(spots, M, R) {
+  const read = spots.map(({ G, two, off, main }) => {
+    if (two) {
+      const N = G.N, dx = G.ax.d, dy = G.ay.d, V = new Float64Array(N * N);
+      for (let o = 0; o < N * N; o++) V[o] = field2I(G, o);
+      const [P, Q] = volOwnHeld(V, N, dx, dy, R, off);
+      return { P, Q, main, on: (X, out) => volRead(V, N, dx, dy, X, off, out) };
+    }
+    const x = volRadiiOf(G), nr = x.length, V = Float64Array.from({ length: nr }, (_, i) => G.re[i] ** 2 + G.im[i] ** 2); let P = 0, Q = 0;
+    for (let i = 0; i < nr - 1 && x[i + 1] <= R; i++) { const a = Math.PI * (x[i + 1] ** 2 - (i ? x[i] ** 2 : 0)) / 2; P += a * (V[i] + V[i + 1]); Q += a * (V[i] ** 2 + V[i + 1] ** 2); }
+    return { P, Q, main, on: (X, out) => {
+      // (the points stand alike either side of the axis: a half, or a quarter, is read and the rest is its mirror)
+      for (let q = 0; 2 * q < M; q++) for (let p = 0; p < M; p++) {
+        if (off === 0 && 2 * p >= M) { out[q * M + p] = out[(M - 1 - q) * M + p] = out[q * M + M - 1 - p]; continue; }
+        const r = Math.hypot(X[p] - off, X[q]); let lo = 0, hi = nr - 1, v = 0;
+        if (r <= x[0]) v = V[0];
+        else if (r < x[nr - 1]) { while (hi - lo > 1) { const m = (lo + hi) >> 1; if (x[m] <= r) lo = m; else hi = m; } v = V[lo] + (V[hi] - V[lo]) * (r - x[lo]) / (x[hi] - x[lo]); }
+        out[q * M + p] = out[(M - 1 - q) * M + p] = v;
+      }
+      return out;
+    } };
+  });
+  const out = new Float64Array(M * M); let best = 0, least = Infinity;
+  const lit = read.filter(m => m.P > 0 && m.main), thin = lit.length ? Math.min(...lit.map(({ P, Q }) => P * P / (Math.PI * Q))) : 0;
+  for (const k of VOL_PACKS2) {
+    if (volNear(M, R, k) >= Math.sqrt(thin) && k < 12) continue;          // (too far apart for the narrowest)
+    const X = volAxis(M, R, k); let off = 0, all = true;
+    for (const { P, Q, on } of lit) {
+      const h = volMapHeld(on(X, out), X), dp = Math.abs(h[0] / P - 1), dq = Math.abs(h[1] / Q - 1);
+      if (dp > 0.02 || dq > 0.05) all = false;
+      off += dp + dq;
+    }
+    if (all) { best = k; break; }
+    if (off < least) { least = off; best = k; }
+  }
+  const X = volAxis(M, R, best);
+  return { k: best, amp: read.map(({ P, on }) => { const p = P > 0 ? volMapHeld(on(X, out), X)[0] : 0; return p > 0 && Math.abs(p / P - 1) > 0.02 ? Math.min(1, Math.sqrt(P / p)) : 1; }) };
+}
 /* where a segment's volume is cut across it: its direction, height, and the distances along it,
    or null for none (no length, or off the board) */
 function volCuts(sg, bb, two, coh) {
@@ -171,7 +317,7 @@ export function volData(segs, tab, bb, only) {
     const { e, z0, ts } = C, ranges = only instanceof Map ? only.get(sg.i) : null;
     // the launch's share of its laser (half each for an unpolarised one's two halves)
     const Pw = volPw(sg), M = two ? accN(VOL_M2, 11, 81, 'vol') : accN(VOL_M, 24, 192, 'vol');     // (at the bench's accuracy)
-    const I = new Float32Array(ts.length * (two ? M * M : M)), rmax = new Float32Array(ts.length);
+    const I = new Float32Array(ts.length * (two ? M * M : M)), rmax = new Float32Array(ts.length), pack = new Float32Array(ts.length);
     let pk = 0;
     // the fields of a segment and its mates at a point on the bench (x, y) at height z0 + v
     // (each with its launch's polarisation as a direction only: its amplitude is in the field, and its power in Pw)
@@ -180,33 +326,32 @@ export function volData(segs, tab, bb, only) {
     ts.forEach((t, j) => {
       if (ranges && !ranges.some(([j0, j1]) => j >= j0 && j < j1)) return;
       if (coh) {
-        // reach: each member's few widths about its axis, as seen from this one's
-        // (sized to the beams that matter: a ghost of a few percent adds fringes within the strong
-        // beam, and its own faint spread beyond it is left out, rather than a grid as wide as it
-        // blurring a tight focus of the strong one)
-        let R = 0;
-        const top = Math.max(...members.map(({ m }) => volSegPower(m)));
-        for (const { m } of members) {
-          if (volSegPower(m) < 0.05 * top) continue;
-          // (a cut at an end, its place rounded to single precision, still counts as on the segment)
-          const tm0 = (b.x0 + b.dx * t - m.b.x0) * m.b.dx + (b.y0 + b.dy * t - m.b.y0) * m.b.dy;
-          if (tm0 < -1e-3 || tm0 > m.b.len + 1e-3) continue;
-          const tm = clamp(tm0, 0, m.b.len);
-          const off = (m.b.x0 + m.b.dx * tm - b.x0 - b.dx * t) * nX + (m.b.y0 + m.b.dy * tm - b.y0 - b.dy * t) * nY;
-          let w = 0; try { w = volLegBase(m.leg).cutC(tm).w || 0; } catch (err) { /* none */ }
-          R = Math.max(R, Math.abs(off) + 3.2 * w);
-        }
-        R = Math.max(R, 1e-6); rmax[j] = R;
         const X = b.x0 + b.dx * t, Y = b.y0 + b.dy * t;
         // each member's field cut exactly where this cut crosses its axis; across the cut, the
         // fast phase of the small way along it a point is from there (a mate at an angle's tilt fringes)
         const here = members.map(mb => { const m = mb.m, pr = (X - m.b.x0) * m.b.dx + (Y - m.b.y0) * m.b.dy, pzc = clamp(pr, 0, m.b.len); return Object.assign({ pr, pzc, G: m.leg.at(pzc) }, mb); });
+        // reach: out to where each member's light ends about its axis, as seen from this one's
+        // (sized to the beams that matter: a ghost of a few percent adds fringes within the strong
+        // beam, and its own faint spread beyond it is left out)
+        let R = 0;
+        const top = Math.max(...members.map(({ m }) => volSegPower(m))), spots = [];
+        for (const h of here) {
+          const { m, L, G, pr, pzc } = h, main = volSegPower(m) >= 0.05 * top;
+          // (a cut at an end, its place rounded to single precision, still counts as on the segment)
+          if (pr < -1e-3 || pr > m.b.len + 1e-3) continue;
+          const off = (m.b.x0 + m.b.dx * pzc - X) * nX + (m.b.y0 + m.b.dy * pzc - Y) * nY;
+          if (main) R = Math.max(R, Math.abs(off) + volReach(G, L.two));
+          spots.push({ h, G, two: L.two, off, main });
+        }
+        R = Math.max(R, 1e-6); rmax[j] = R;
         // Fringes the grid can show: between beams running the same way, no finer than a few of its cells
         // across. Beams crossing at an angle, or running against each other, make fringes of a fraction
         // of a micron (across the beam, or along it, between the cuts): no grid resolves them, sampled
         // they alias into blocks, and the eye sees their mean. Each such group's fields add; the groups'
         // irradiances add.
-        const cell = 2 * R / (M - 1), grp = [], lead = [];
+        const fit = volPackOf(spots, M, R), k = pack[j] = fit.k, axis = volAxis(M, R, k);
+        const amp = here.map(h => { const n = spots.findIndex(q => q.h === h); return n < 0 ? 1 : fit.amp[n]; });
+        const cell = axis[M - 1] - axis[M - 2], grp = [], lead = [];
         for (const h of here) {
           const d = [h.m.b.dx, h.m.b.dy], lam = 2 * Math.PI / (h.L.k || 1e4);
           let g = lead.findIndex(D => { const c = D[0] * d[0] + D[1] * d[1], sn = Math.abs(D[0] * d[1] - D[1] * d[0]); return c > 0 && lam > 4 * cell * sn; });
@@ -214,11 +359,12 @@ export function volData(segs, tab, bb, only) {
           grp.push(g);
         }
         const accs = lead.map(() => [0, 0, 0, 0]);
-        for (let q = 0; q < M; q++) for (let p2 = 0; p2 < M; p2++) {
-          const u = -R + 2 * R * p2 / (M - 1), v = -R + 2 * R * q / (M - 1), wx = X + nX * u, wy = Y + nY * u;
+        // (amp: each member's amplitude as the points are to carry it, or none for the field as it is)
+        const sum = (u, v, amp) => {
+          const wx = X + nX * u, wy = Y + nY * u;
           for (const A of accs) A.fill(0);
           for (let hi = 0; hi < here.length; hi++) {
-            const { m, L, a, G, pr, pzc, J } = here[hi], acc = accs[grp[hi]];
+            const { m, L, G, pr, pzc, J } = here[hi], a = amp ? here[hi].a * amp[hi] : here[hi].a, acc = accs[grp[hi]];
             const rx = wx - m.b.x0, ry = wy - m.b.y0, pz0 = rx * m.b.dx + ry * m.b.dy;
             // a mate from its start (a micron back, for rounding) to its end; but where it ends and this one runs on,
             // or starts where this one ends, the light has passed from one to the other (and would be counted
@@ -231,8 +377,11 @@ export function volData(segs, tab, bb, only) {
             acc[2] += a * (f[2] * c - f[3] * sn); acc[3] += a * (f[2] * sn + f[3] * c);
           }
           let val = 0; for (const acc of accs) val += acc[0] * acc[0] + acc[1] * acc[1] + acc[2] * acc[2] + acc[3] * acc[3];
-          I[(j * M + q) * M + p2] = val; if (val > pk) pk = val;
-        }
+          return val;
+        };
+        let most = 0, mu = 0, mv = 0;
+        for (let q = 0; q < M; q++) for (let p2 = 0; p2 < M; p2++) { const val = I[(j * M + q) * M + p2] = sum(axis[p2], axis[q], amp); if (val > most) { most = val; mu = axis[p2]; mv = axis[q]; } }
+        pk = Math.max(pk, most, sum(mu, mv, null));          // (the brightest is the field's own)
         return;
       }
       if (!two) {
@@ -257,22 +406,17 @@ export function volData(segs, tab, bb, only) {
       let top = 0; for (let o = 0; o < N * N; o++) { G[o] = field2I(F, o); if (G[o] > top) top = G[o]; }
       let ex = 0;
       for (let jj = 0; jj < N; jj++) for (let i = 0; i < N; i++) if (G[jj * N + i] > 1e-5 * top) ex = Math.max(ex, Math.abs(i - N / 2) * dx, Math.abs(jj - N / 2) * dy);
-      const R = Math.max(1e-6, Math.min((N / 2 - 1) * Math.min(dx, dy) * 2, ex * 1.05 + Math.max(dx, dy)));
+      const R = Math.max(1e-6, ex * 1.05 + Math.max(dx, dy));
       rmax[j] = R;
-      for (let q = 0; q < M; q++) for (let p = 0; p < M; p++) {
-        const u = -R + 2 * R * p / (M - 1), v = -R + 2 * R * q / (M - 1), fx = u / dx + N / 2, fy = v / dy + N / 2, ix = Math.floor(fx), iy = Math.floor(fy);
-        let val = 0;
-        if (ix >= 0 && iy >= 0 && ix < N - 1 && iy < N - 1) {
-          const ax = fx - ix, ay = fy - iy, o = iy * N + ix;
-          val = (G[o] * (1 - ax) + G[o + 1] * ax) * (1 - ay) + (G[o + N] * (1 - ax) + G[o + N + 1] * ax) * ay;
-        }
-        val *= Pw; I[(j * M + q) * M + p] = val; if (val > pk) pk = val;
-      }
+      const fit = volFit(G, N, dx, dy, M, R);
+      pack[j] = fit.k;
+      for (let q = 0; q < M * M; q++) { const val = fit.I[q] * Pw; I[j * M * M + q] = val; }
+      pk = Math.max(pk, top * Pw);          // (the brightest is the field's own: a mean about each point is a little under it)
     });
     if (!(pk > 0) && !ranges) continue;          // (a share's dark cuts still go back, to be stitched)
     const hl = Math.hypot(e[0], e[1]), n = hl > 1e-9 ? [-e[1] / hl, e[0] / hl] : [-b.dy, b.dx];
     // (rgb: its beam's colour, 0 to 1, for the 3D view's true-colour field; cw: the power it stands for when segments are added)
-    out.push({ i: sg.i, two, coh, launch: sg.coh, M, ts, rmax, I, peak: pk, ta: ts[0], tb: ts[ts.length - 1], o: [b.x0, b.y0, z0], e, n, rgb: volRgb(b.colour), cw: volSegPower(sg), ...(ranges ? { ranges } : {}) });
+    out.push({ i: sg.i, two, coh, launch: sg.coh, M, ts, rmax, pack, I, peak: pk, ta: ts[0], tb: ts[ts.length - 1], o: [b.x0, b.y0, z0], e, n, rgb: volRgb(b.colour), cw: volSegPower(sg), ...(ranges ? { ranges } : {}) });
   }
   return ranges0(only) ? { segs: out, peak: 0 } : volMerge(out);
 }
@@ -286,7 +430,7 @@ export function volStitch(list) {
     if (!w) { by.set(v.i, v); out.push(v); continue; }
     const per = v.two ? v.M * v.M : v.M;
     for (const [j0, j1] of v.ranges) {
-      for (let j = j0; j < j1; j++) w.rmax[j] = v.rmax[j];
+      for (let j = j0; j < j1; j++) { w.rmax[j] = v.rmax[j]; if (v.pack) w.pack[j] = v.pack[j]; }
       w.I.set(v.I.subarray(j0 * per, j1 * per), j0 * per);
     }
     w.peak = Math.max(w.peak, v.peak);
@@ -329,7 +473,7 @@ export function volMerge(list) {
   // and Float32 addition order for both, independent of which worker received each cut.
   for (const v of list.slice().sort((a, b) => a.i - b.i)) {
     if (!(v.peak > 0)) continue;
-    const k = [v.two, v.M, ...v.o, ...v.e, ...v.ts, ...v.rmax].map(q => typeof q === 'number' ? q.toPrecision(7) : q).join(), group = byK.get(k);
+    const k = [v.two, v.M, ...v.o, ...v.e, ...v.ts, ...v.rmax, ...(v.pack || [])].map(q => typeof q === 'number' ? q.toPrecision(7) : q).join(), group = byK.get(k);
     if (group) {
       // Each coherent map already includes all of its launch's partners. The first
       // beam on this grid may belong to a different launch or be incoherent.
@@ -338,7 +482,10 @@ export function volMerge(list) {
         group.launches.add(v.launch);
       }
       const same = group.sum;
-      let m = 0; for (let q = 0; q < v.I.length; q++) { same.I[q] += v.I[q]; if (same.I[q] > m) m = same.I[q]; } same.peak = m; peak = Math.max(peak, m);
+      // (how far the brightest of each is over its map's own points, kept for the two added)
+      let m = 0, a = 0, b = 0;
+      for (let q = 0; q < v.I.length; q++) { a = Math.max(a, same.I[q]); b = Math.max(b, v.I[q]); same.I[q] += v.I[q]; if (same.I[q] > m) m = same.I[q]; }
+      same.peak = m * Math.max(1, a > 0 ? same.peak / a : 1, b > 0 ? v.peak / b : 1); peak = Math.max(peak, same.peak);
       // (the colour of the two together: each by its power, so white light before a prism is the sum of its lines)
       if (same.rgb && v.rgb) { const a = same.cw || 0, b2 = v.cw || 0, t = a + b2 || 1; same.rgb = same.rgb.map((c, k) => (c * a + v.rgb[k] * b2) / t); same.cw = a + b2; }
       continue;
@@ -398,11 +545,15 @@ export function volRay(s, ro, rd, lim) {
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (s.ts[m] <= t) lo = m; else hi = m; }
     return { lo, hi, f: s.ts[hi] > s.ts[lo] ? clamp((t - s.ts[lo]) / (s.ts[hi] - s.ts[lo]), 0, 1) : 0, rm: Math.max(s.rmax[lo], s.rmax[hi]), gap: Math.max(s.ts[hi] - s.ts[lo], 1e-6) };
   };
+  // how a map's points stand across cut j: a place across it (a share of its reach) as a share of its points, and how
+  // much closer together they are there than spread evenly
+  const pk = j => (s.two && s.pack ? s.pack[j] : 0), warp = (u, k) => k > 0 ? Math.asinh(u * Math.sinh(k)) / k : u;
+  const near = (q, k) => k > 0 ? k * Math.hypot(1 / Math.sinh(k), q) : 1;
   const at1 = (j, x, y) => {
     const rj = s.rmax[j], qj = s.two ? Math.max(Math.abs(x), Math.abs(y)) / rj : Math.hypot(x, y) / rj;
     if (qj > 1) return 0;
     if (!s.two) { const g = Math.sqrt(qj) * (M - 1), i = Math.min(M - 2, Math.floor(g)), a = g - i; return s.I[j * M + i] * (1 - a) + s.I[j * M + i + 1] * a; }
-    const gx = (x / rj * 0.5 + 0.5) * (M - 1), gy = (y / rj * 0.5 + 0.5) * (M - 1), i = Math.min(M - 2, Math.floor(gx)), k = Math.min(M - 2, Math.floor(gy)), a = gx - i, b = gy - k, o = (j * M + k) * M + i;
+    const gx = (warp(x / rj, pk(j)) * 0.5 + 0.5) * (M - 1), gy = (warp(y / rj, pk(j)) * 0.5 + 0.5) * (M - 1), i = Math.min(M - 2, Math.floor(gx)), k = Math.min(M - 2, Math.floor(gy)), a = gx - i, b = gy - k, o = (j * M + k) * M + i;
     return (s.I[o] * (1 - a) + s.I[o + 1] * a) * (1 - b) + (s.I[o + M] * (1 - a) + s.I[o + M + 1] * a) * b;
   };
   const Iat = p => { const c = cut(p[2]); return at1(c.lo, p[0], p[1]) * (1 - c.f) + at1(c.hi, p[0], p[1]) * c.f; };
@@ -411,7 +562,7 @@ export function volRay(s, ro, rd, lim) {
     const x = ro[0] + rd[0] * sp, y = ro[1] + rd[1] * sp, c = cut(ro[2] + rd[2] * sp);
     const q = s.two ? Math.max(Math.abs(x), Math.abs(y)) / c.rm : Math.hypot(x, y) / c.rm;
     if (q > 1) { sp += Math.max(Math.min((q - 1) * c.rm * 0.6 / side, c.gap / along), minStep); continue; }
-    const ds = Math.min(Math.max(Math.max(Math.min(s.rmax[c.lo], s.rmax[c.hi]), 0.25 * c.rm) * 0.06 / side, minStep), c.gap * 0.25 / along, sF - sp);
+    const kk = Math.max(pk(c.lo), pk(c.hi)), ds = Math.min(Math.max(Math.max(Math.min(s.rmax[c.lo], s.rmax[c.hi]), 0.25 * c.rm) * Math.min(1, near(q, kk)) * 0.06 / side, kk > 0 ? 0.01 * minStep : minStep), c.gap * 0.25 / along, sF - sp);
     const m = sp + ds / 2, v = Iat([ro[0] + rd[0] * m, ro[1] + rd[1] * m, ro[2] + rd[2] * m]);
     L += v * ds;
     if (v > best) { best = v; at = m; }
@@ -435,12 +586,12 @@ export function volDispLine(V) {
         for (let i = 0; i < M - 1; i++) { const r0 = (i / (M - 1)) ** 2 * rm, r1 = ((i + 1) / (M - 1)) ** 2 * rm; m += (s.I[j * M + i] + s.I[j * M + i + 1]) * (r1 - r0); }
       } else {
         // across the map's middle, row and column, the larger
-        const c = (M - 1) / 2, k0 = Math.floor(c), k1 = Math.ceil(c), h = 2 * rm / (M - 1);
+        const c = (M - 1) / 2, k0 = Math.floor(c), k1 = Math.ceil(c), L = volLens(volAxis(M, rm, s.pack ? s.pack[j] : 0));
         let a = 0, b = 0;
         for (let i = 0; i < M; i++) {
-          const w = i === 0 || i === M - 1 ? 0.5 : 1;
-          a += w * h * 0.5 * (s.I[(j * M + k0) * M + i] + s.I[(j * M + k1) * M + i]);
-          b += w * h * 0.5 * (s.I[(j * M + i) * M + k0] + s.I[(j * M + i) * M + k1]);
+          const h = L[i];
+          a += h * 0.5 * (s.I[(j * M + k0) * M + i] + s.I[(j * M + k1) * M + i]);
+          b += h * 0.5 * (s.I[(j * M + i) * M + k0] + s.I[(j * M + i) * M + k1]);
         }
         m = Math.max(a, b);
       }

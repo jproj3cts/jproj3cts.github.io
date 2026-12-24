@@ -3,6 +3,7 @@
 // measure the model and follow it; the sheet as a PDF.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { kernel, rectSketch, pointsSketch, newDoc, newFeature } from './helpers.mjs';
 import { normFile, fileData, stepSays } from '../../src/core/doc.js';
 import { VIEW_DIRS, newDrawing, normDrawing, layoutOf, viewBox, viewPoint, dimGeom, drawSheet, pdfOfSheet, scaleText, kernelViews, frameOf, hatchLines, dxfOfSheet, withDetails, drawnPoints, drawnSteps, drawingFile } from '../../src/core/drawing.js';
@@ -265,4 +266,135 @@ test('an undo says what it changed when that is on another tab, and nothing when
   const one = JSON.parse(JSON.stringify(F)); one.tabs.pop();
   assert.equal(stepSays('Undid', one, F, 'tA'), 'Undid: “' + D.name + '” is in the document again. It is on another tab.');
   assert.equal(stepSays('Redid', F, F, 'tA'), '');
+});
+
+/* ---------- a dimension held to a centre, and to a corner a section's cut makes (CB-70, CB-73) ----------
+   on the demo: a plate 80 × 50 × 8 with four counterbored holes at (±30, ±17), Ø4.5 through and Ø8 × 4.4 deep */
+const readDoc = f => normFile(JSON.parse(readFileSync(new URL(f, import.meta.url)))), DEMO = '../../../demos/lens-mount-plate.jekcad';
+const demo = () => readDoc(DEMO).tabs[0], copyOf = x => JSON.parse(JSON.stringify(x)), HOME = { p: [0, 0, 0], q: [0, 0, 0, 1] };
+const changedDoc = (st, fn) => { const d = copyOf(st); fn(d, id => d.features.find(f => f.id === id)); return d; };
+/* the ref of the round edge about (x, y) at height z of radius r, as a click on its centre has it made */
+function centreOfRim(K, st, c, r, place) {
+  const p = K.regen(st).parts[0], from = c3 => Math.hypot(...c3);
+  for (let j = 0; j < p.edgeKinds.length; j++) {
+    if (p.edgeKinds[j] !== 'circle') continue;
+    const g = K.drawLocate([Object.assign({ doc: st, part: p.id, ref: K.refs([{ part: p.id, kind: 'edge', index: j }])[0] }, HOME)])[0];
+    if (g && Math.abs(g.r - r) < 1e-6 && from(g.c.map((v, i) => v - c[i])) < 1e-6) return Object.assign(K.drawLocate([Object.assign({ doc: st, part: p.id, at: 'centre', pick: { part: p.id, kind: 'edge', index: j } }, place || HOME)])[0], { at: 'centre' });
+  }
+  return assert.fail('no rim at ' + c);
+}
+const whereIs = (K, st, end, more) => { const g = K.drawLocate([Object.assign({ doc: st, part: 'ex1', ref: end.ref, at: end.at, side: end.side }, HOME, more)])[0]; return g && g.pt ? g.pt.map(v => +v.toFixed(5) + 0) : null; };
+
+test('a dimension held to a hole’s centre: centre to centre and to a corner; it follows the hole past another, and is lost with it (CB-70)', async () => {
+  const K = await kernel(), st = demo(), c = [[-30, -17, 8], [30, -17, 8], [30, 17, 8], [-30, 17, 8]].map(q => centreOfRim(K, st, q, 4));
+  const part = K.regen(st).parts[0], vi = (() => { for (let i = 0; i < part.verts.length / 3; i++) if (Math.hypot(part.verts[3 * i] + 40, part.verts[3 * i + 1] + 19, part.verts[3 * i + 2] - 8) < 1e-6) return i; return -1; })();
+  const corner = { ref: K.drawLocate([Object.assign({ doc: st, part: 'ex1', pick: { part: 'ex1', kind: 'vertex', index: vi } }, HOME)])[0].ref };
+  const D0 = newDrawing('tA', 1), tv = D0.views.find(v => v.dir === 'top').id, lin = (id, dir, a, b) => ({ id, view: tv, t: 'lin', dir, off: 12, a, b });
+  const D = normDrawing(Object.assign(flat(D0), { dims: [lin('across', 'h', c[0], c[1]), lin('up', 'v', c[0], c[3]), lin('edge', 'h', corner, c[0])] }));
+  assert.equal(D.dims.length, 3); assert.equal(D.dims[0].a.at, 'centre'); assert.equal(D.dims[2].a.at, undefined);
+  const read = doc => { const q = K.regen(doc).parts[0], data = dataOf(D, K.drawingViews([Object.assign({ doc, part: q.id, id: q.id }, HOME)], viewsOf(D))), L = layoutOf(D, data); return D.dims.map(d => { const g = dimGeom(L, d, { a: K.drawLocate([Object.assign({ doc, part: 'ex1', ref: d.a.ref, at: d.a.at }, HOME)])[0], b: K.drawLocate([Object.assign({ doc, part: 'ex1', ref: d.b.ref, at: d.b.at }, HOME)])[0] }); return g && +g.value.toFixed(5); }); };
+  assert.deepEqual(read(st), [60, 34, 10]);
+  // the first hole moved to the right of the fourth (the kernel numbers the holes' faces the other way about now)
+  assert.deepEqual(read(changedDoc(st, (d, f) => { f('sk2').ents.find(e => e.id === 'p0').c = [-25, -15]; })), [55, 32, 15]);
+  // the plate 100 wide: the holes stay, the corner goes
+  assert.deepEqual(read(changedDoc(st, d => { d.variables.find(v => v.name === 'width').expr = '100 mm'; })), [60, 34, 20]);
+  // another hole gone: these stay where they are; this one gone: lost, never another hole's
+  assert.deepEqual(read(changedDoc(st, (d, f) => { f('sk2').ents = f('sk2').ents.filter(e => e.id !== 'p2'); })), [60, 34, 10]);
+  assert.deepEqual(read(changedDoc(st, (d, f) => { f('sk2').ents = f('sk2').ents.filter(e => e.id !== 'p0'); })), [null, null, null]);
+  // the holes made plain, with no counterbore's rim to hold to: still where they were
+  assert.deepEqual(read(changedDoc(st, (d, f) => { f('h1').kind = 'simple'; })), [60, 34, 10]);
+});
+
+test('a centre is held through a pattern’s copies, a bevelled rim, a round corner, and where an assembly puts the part (CB-70)', async () => {
+  const K = await kernel(), st = demo();
+  // a pattern of the four holes, 20 further up each: a copy is of its own hole
+  const pat = changedDoc(st, d => { d.features.splice(5, 0, Object.assign(newFeature(newDoc(), 'lpattern', { items: ['h1'], dir: 'y', count: '2', spacing: '9 mm' }), { id: 'pt' })); }), out = K.regen(pat);
+  assert.ok(out.features.every(f => f.ok), out.features.map(f => f.error).join());
+  const c = centreOfRim(K, pat, [30, -8, 0], 2.25);
+  assert.deepEqual(whereIs(K, pat, c), [30, -8, 0]);
+  assert.deepEqual(whereIs(K, changedDoc(pat, (d, f) => { f('sk2').ents.find(e => e.id === 'p1').c = [-33, -16]; }), c), [-33, -7, 0]);
+  // one hole alone, patterned: its copies are numbered by the pattern
+  const one = changedDoc(pat, (d, f) => { f('sk2').ents = f('sk2').ents.filter(e => e.id === 'p1'); }), c1 = centreOfRim(K, one, [30, -8, 0], 2.25);
+  assert.deepEqual(whereIs(K, changedDoc(one, (d, f) => { f('sk2').ents[0].c = [25, -16]; }), c1), [25, -7, 0]);
+  // the top rims bevelled: named after a face that has no firm name, so the centre is held by the hole's other end
+  const rims = (() => { const p = K.regen(st).parts[0], r = []; for (let j = 0; j < p.edgeKinds.length; j++) { const x = K.refs([{ part: 'ex1', kind: 'edge', index: j }])[0]; if (x.type === 'circle' && x.faces.includes('ex1.end') && x.faces.some(n => n.startsWith('h1.'))) r.push(x); } return r; })();
+  assert.equal(rims.length, 4);
+  const bev = changedDoc(st, d => { d.features.push(Object.assign(newFeature(newDoc(), 'chamfer', { edges: rims, distance: '0.5 mm' }), { id: 'ch' })); });
+  assert.ok(K.regen(bev).features.every(f => f.ok), K.regen(bev).features.map(f => f.error).join());
+  const cb = centreOfRim(K, bev, [-30, -17, 8], 4.5);
+  assert.ok(cb.ref.faces.every(n => !/^ch\./.test(n)), cb.ref.faces.join());
+  assert.deepEqual(whereIs(K, changedDoc(bev, (d, f) => { f('sk2').ents.find(e => e.id === 'p0').c = [-25, -15]; }), cb).slice(0, 2), [-25, -15]);
+  // the plate's round corner, R6 made R9
+  const round = centreOfRim(K, st, [-34, -19, 8], 6);
+  assert.deepEqual(whereIs(K, changedDoc(st, (d, f) => { f('f1').radius = '9 mm'; }), round), [-31, -16, 8]);
+  // moved and turned a quarter by an assembly
+  const h = Math.SQRT1_2; assert.deepEqual(whereIs(K, st, round, { p: [100, 0, 0], q: [0, 0, h, h] }), [119, -34, 8]);
+});
+
+/* the corners a section of the demo at x = X makes, seen from +x: { 'y,z': its end of a dimension } */
+function cutEnds(K, st, X, place) {
+  const p = K.regen(st).parts[0], v = K.drawingViews([Object.assign({ doc: st, part: p.id, id: p.id }, place || HOME)], [{ id: 's', n: [1, 0, 0], x: [0, 1, 0], cut: { o: [X, 0, 0], n: [1, 0, 0] } }])[0];
+  assert.ok(v.corners, 'the kernel gives a section’s corners');
+  return Object.fromEntries(v.corners.map(k => [k.w.slice(1).map(c => +c.toFixed(3) + 0).join(), Object.assign({ ref: k.ref, at: 'cut' }, k.side ? { side: k.side } : {})]));
+}
+test('a dimension held to corners a section’s cut makes: a counterbore’s depth, the holes’ pitch; they follow the model, or are lost (CB-73)', async () => {
+  const K = await kernel(), st = demo(), at = cutEnds(K, st, -30), cut = { cut: { o: [-30, 0, 0], n: [1, 0, 0] } }, w = (doc, e) => whereIs(K, doc, e, cut);
+  // the plate's four, and eight a hole
+  assert.equal(Object.keys(at).length, 20);
+  const rim = at['-13,8'], floor = at['-13,3.6'], wall = at['-14.75,3.6'], other = at['19.25,3.6'], edge = at['-25,8'];
+  assert.deepEqual([w(st, rim), w(st, floor), w(st, wall), w(st, other), w(st, edge)], [[-30, -13, 8], [-30, -13, 3.6], [-30, -14.75, 3.6], [-30, 19.25, 3.6], [-30, -25, 8]]);
+  // deeper, wider; the hole moved off the cut's line (still cut, by a shorter chord) and past the other in the kernel's count
+  assert.deepEqual(w(changedDoc(st, (d, f) => { f('h1').cbDepth = '5 mm'; }), floor), [-30, -13, 3]);
+  assert.deepEqual(w(changedDoc(st, (d, f) => { f('h1').cbDia = '9 mm'; }), rim), [-30, -12.5, 8]);
+  const by = changedDoc(st, (d, f) => { f('sk2').ents.find(e => e.id === 'p0').c = [-29, -15]; });
+  assert.deepEqual(w(by, rim), [-30, +(-15 + Math.sqrt(15)).toFixed(5), 8]); assert.deepEqual(w(by, other), [-30, 19.25, 3.6]);
+  // blind now: there is a bottom to the hole, and the counterbore's floor is still its own
+  assert.deepEqual(w(changedDoc(st, (d, f) => { f('h1').end = 'blind'; f('h1').depth = '6 mm'; }), floor), [-30, -13, 3.6]);
+  // off the cut altogether, or gone: lost, not another's
+  for (const doc of [changedDoc(st, (d, f) => { f('sk2').ents.find(e => e.id === 'p0').c = [-20, -17]; }), changedDoc(st, (d, f) => { f('sk2').ents = f('sk2').ents.filter(e => e.id !== 'p0'); }), changedDoc(st, (d, f) => { f('h1').kind = 'simple'; })]) assert.equal(w(doc, floor), null);
+  // on the sheet, through the file: 4.4 deep, 34 from wall to wall
+  const D0 = newDrawing('tA', 1), tv = D0.views.find(v => v.dir === 'top').id;
+  const lin = (id, dir, a, b) => ({ id, view: 'sB', t: 'lin', dir, off: 12, a, b });
+  const D = normDrawing(copyOf(normDrawing(Object.assign(flat(D0), { views: D0.views.concat([{ id: 'sB', dir: 'section', of: tv, axis: 'v', pos: -30 }]), dims: [lin('deep', 'a', rim, floor), lin('pitch', 'a', wall, other)] }))));
+  const got = K.drawingViews([Object.assign({ doc: st, part: 'ex1', id: 'ex1' }, HOME)], kernelViews(D)), data = dataOf(D, got), cutOf = frameOf(D, D.views.find(v => v.id === 'sB')).cut;
+  const located = Object.fromEntries(D.dims.map(d => [d.id, Object.fromEntries(['a', 'b'].map(k => [k, K.drawLocate([Object.assign({ doc: st, part: 'ex1', ref: d[k].ref, at: d[k].at, side: d[k].side, cut: cutOf }, HOME)])[0]]))]));
+  assert.deepEqual(D.dims.map(d => dimGeom(layoutOf(D, data), d, located[d.id]).text), ['4.4', '34']);
+  assert.match(new TextDecoder('latin1').decode(pdfOfSheet(D, data, { located })), /\(4\.4\) Tj[^]*\(34\) Tj/);
+  assert.match(new TextDecoder().decode(dxfOfSheet(D, data, { located })), /\n1\n4\.4\n[^]*\n1\n34\n/);
+});
+
+test('a section’s corner is given only where a rebuild cannot give another for it, and turns with its part (CB-73)', async () => {
+  const K = await kernel(), st = demo(), h = Math.SQRT1_2;
+  // the part turned half round: its corners are found on it, each side told in its own directions
+  const place = { p: [0, 0, 0], q: [0, 0, 1, 0] }, at = cutEnds(K, st, 30, place), e = at['13,8'], cut = { o: [30, 0, 0], n: [1, 0, 0] };
+  assert.deepEqual(e.side.map(v => +v.toFixed(6) + 0), [0, 1, 0]);
+  assert.deepEqual(whereIs(K, st, e, Object.assign({ cut }, place)), [30, 13, 8]);
+  assert.deepEqual(whereIs(K, st, e, { p: [0, 0, 0], q: [0, 0, h, h], cut: { o: [0, -30, 0], n: [0, 1, 0] } }), [13, -30, 8]);
+  // a plate cut along a hole that a bevel runs round: the corners of the bevel are not offered, the others are
+  const p = K.regen(st).parts[0], rims = []; for (let j = 0; j < p.edgeKinds.length; j++) { const x = K.refs([{ part: 'ex1', kind: 'edge', index: j }])[0]; if (x.type === 'circle' && x.faces.includes('ex1.end') && x.faces.some(n => n.startsWith('h1.'))) rims.push(x); }
+  const bev = cutEnds(K, changedDoc(st, d => { d.features.push(Object.assign(newFeature(newDoc(), 'chamfer', { edges: rims, distance: '0.5 mm' }), { id: 'ch' })); }), -30);
+  assert.ok(!bev['-12.5,8'] && !bev['-13,7.5'] && bev['-13,3.6'] && bev['-25,8'], Object.keys(bev).join(' '));
+});
+
+test('files from before open as they did and gain nothing; what is broken in the new fields is cleaned (CB-70, CB-73)', () => {
+  for (const f of [DEMO, './fixtures/lens-holder.jekcad']) {
+    const F = readDoc(f), text = JSON.stringify(fileData(F));
+    assert.ok(!/"at":"|"side"/.test(text), f); assert.equal(JSON.stringify(fileData(normFile(JSON.parse(text)))), text);
+  }
+  const V = { ref: { kind: 'vertex', part: 'ex1', faces: ['a', 'b', 'c'], pt: [0, 0, 0] } }, E = { ref: { kind: 'edge', part: 'ex1', faces: ['a', 'b'], pt: [1, 0, 0] } };
+  const sheet = dims => ({ id: 's', name: 'Sheet 1', sheet: 'A4', scale: 0, hidden: false, marks: true, bom: false, views: [{ id: 'top', dir: 'top' }, { id: 'sec', dir: 'section', of: 'top', axis: 'v', pos: 0, label: 'A' }, { id: 'det', dir: 'detail', of: 'sec', c: [0, 0], r: 5, k: 2, label: 'B' }], dims, notes: [{ id: 'n', text: 'x', at: [1, 1], view: 'top', a: E }], balloons: [] });
+  const norm = dims => copyOf(normDrawing({ id: 'd', of: 'tA', sheets: [sheet(dims)] })).sheets[0];
+  // an old drawing, every kind of dimension in it: to the letter
+  const old = [{ id: 'l', view: 'top', t: 'lin', off: 10, a: V, b: V, dir: 'h' }, { id: 'e', view: 'top', t: 'lin', off: 10, a: E, b: V, dir: 'h' }, { id: 'd', view: 'top', t: 'dia', off: 8, a: E, ang: 45 }, { id: 'a', view: 'top', t: 'ang', off: 15, a: V, b: V, c: V, d: V }, { id: 'x', view: 'top', t: 'ext', off: 10, axis: 'x' }];
+  assert.equal(JSON.stringify(norm(old)), JSON.stringify(sheet(old)));
+  // the new fields are kept as they are, on a detail of the section too
+  const cut = Object.assign({}, E, { at: 'cut', side: [0, 1, 0] }), mid = Object.assign({}, E, { at: 'centre' }), kept = [{ id: 'l', view: 'sec', t: 'lin', off: 10, a: cut, b: mid, dir: 'h' }, { id: 'm', view: 'det', t: 'lin', off: 10, a: Object.assign({}, E, { at: 'cut' }), b: V, dir: 'v' }, { id: 'a', view: 'sec', t: 'ang', off: 15, a: cut, b: V, c: V, d: cut }];
+  assert.equal(JSON.stringify(norm(kept)), JSON.stringify(sheet(kept)));
+  // no such place; a corner has none; no cut in this view; not an edge's own; a side that is no direction
+  const end = (view, a, t = 'lin') => norm([{ id: 'l', view, t, off: 10, a, b: V, c: V, d: V, dir: 'h' }]).dims[0].a;
+  assert.deepEqual(end('sec', Object.assign({}, E, { at: 'middle', side: 3 })), E);
+  assert.deepEqual(end('sec', Object.assign({}, V, { at: 'centre' })), V);
+  assert.deepEqual(end('top', cut), E);
+  assert.deepEqual(end('sec', mid, 'ang'), E); assert.deepEqual(end('top', mid, 'dia'), E);
+  for (const side of ['x', [0, 1], [0, null, 1], [0, 0, 0], [5, 0, 0]]) assert.deepEqual(end('sec', Object.assign({}, E, { at: 'cut', side })), Object.assign({}, E, { at: 'cut' }));
 });

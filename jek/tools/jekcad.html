@@ -3608,6 +3608,20 @@ function normRef(r) {
   if (!okS(ref.part, 80) || !Array.isArray(ref.faces) || ref.faces.length < 1 || ref.faces.length > 6 || !ref.faces.every(x => okS(x, 120)) || !Array.isArray(ref.pt) || ref.pt.length !== 3 || !ref.pt.every(Number.isFinite)) return null;
   return Object.assign({ ref: { kind: ref.kind, part: ref.part, faces: ref.faces.slice(), pt: ref.pt.slice() } }, okS(r.inst, 40) ? { inst: r.inst } : {});
 }
+/* what one end of a length, or of an angle's line, holds to: a corner; or a place on an edge, at: 'centre' (a round
+   edge's centre; lengths only) or 'cut' (where the plane of the section the view shows crosses the edge; side: which of
+   two such places, the way to it from the other, in the part's own directions). An edge with neither is of no use to a
+   length: it is kept, and listed as lost */
+function normEnd(r, centre, cut) {
+  const o = normRef(r);
+  if (!o || o.ref.kind !== 'edge') return o;
+  if (r.at === 'centre' && centre) o.at = 'centre';
+  else if (r.at === 'cut' && cut) {
+    o.at = 'cut';
+    if (Array.isArray(r.side) && r.side.length === 3 && r.side.every(Number.isFinite) && Math.abs(Math.hypot(...r.side) - 1) < 0.01) o.side = r.side.slice();
+  }
+  return o;
+}
 const dfin = (v, d) => (Number.isFinite(v) ? +v : d);
 /* a dimension's tolerance: ± one value (sym), + and − values (dev), the limits worked out from them (lim), or a
    fit's letters (fit, as H7); with text before and after it (pre, as "4×"; suf) */
@@ -3639,13 +3653,14 @@ function normSheet(d, k, vtaken) {
   const parents = new Set(views.map(v => v.id));
   for (const v of src) if (v && v.dir === 'detail' && parents.has(old(v.of)) && Array.isArray(v.c) && v.c.length === 2 && v.c.every(Number.isFinite) && dfin(v.r, 0) > 0) { const nv = Object.assign({ id: idOf(v), dir: 'detail', of: old(v.of), c: v.c.map(Number), r: +v.r, k: [1.5, 2, 3, 4, 5, 10].includes(+v.k) ? +v.k : 2, label: letter(v) }, at(v)); byOld.set(v.id, nv.id); views.push(nv); }
   const dims = [], dids = new Set(), live = new Set(views.map(v => v.id));
+  const cuts = id => { const v = views.find(x => x.id === id); return !!v && (v.dir === 'section' || (v.dir === 'detail' && cuts(v.of))); };
   for (const m of (Array.isArray(d.dims) ? d.dims : []).slice(0, 400)) {
     if (!m || !live.has(old(m.view)) || !['lin', 'dia', 'rad', 'ang', 'ext'].includes(m.t)) continue;
     const id = dstr(m.id, 40) && m.id && !dids.has(m.id) ? m.id : sketchId('q'); dids.add(id);
     const o = { id, view: old(m.view), t: m.t, off: dfin(m.off, m.t === 'ang' ? 15 : 10) };
-    if (m.t === 'lin') { const a = normRef(m.a), b = normRef(m.b); if (!a || !b) continue; Object.assign(o, { a, b, dir: ['h', 'v', 'a'].includes(m.dir) ? m.dir : 'h' }); }
+    if (m.t === 'lin') { const c = cuts(o.view), a = normEnd(m.a, true, c), b = normEnd(m.b, true, c); if (!a || !b) continue; Object.assign(o, { a, b, dir: ['h', 'v', 'a'].includes(m.dir) ? m.dir : 'h' }); }
     else if (m.t === 'dia' || m.t === 'rad') { const a = normRef(m.a); if (!a || a.ref.kind !== 'edge') continue; Object.assign(o, { a, ang: dfin(m.ang, 45) }); }
-    else if (m.t === 'ang') { const r = ['a', 'b', 'c', 'd'].map(k2 => normRef(m[k2])); if (r.some(x => !x)) continue; Object.assign(o, { a: r[0], b: r[1], c: r[2], d: r[3] }); }
+    else if (m.t === 'ang') { const r = ['a', 'b', 'c', 'd'].map(k2 => normEnd(m[k2], false, cuts(o.view))); if (r.some(x => !x)) continue; Object.assign(o, { a: r[0], b: r[1], c: r[2], d: r[3] }); }
     else o.axis = m.axis === 'y' ? 'y' : 'x';
     dims.push(Object.assign(o, normTol(m)));
   }
@@ -3720,7 +3735,7 @@ function withDetails(D, data) {
     const P = views[v.of];
     if (!P) continue;
     const clip = L => (L || []).flatMap(run => clipRun(run, v.c, v.r));
-    views[v.id] = { id: v.id, vis: clip(P.vis), hid: clip(P.hid), cut: (P.cut || []).map(ring => ring.slice()), clipC: v.c, clipR: v.r,
+    views[v.id] = { id: v.id, corners: P.corners, vis: clip(P.vis), hid: clip(P.hid), cut: (P.cut || []).map(ring => ring.slice()), clipC: v.c, clipR: v.r,
       circles: (P.circles || []).filter(k => Math.hypot(k.c[0] - v.c[0], k.c[1] - v.c[1]) + k.r <= v.r + 1e-9),
       threads: (P.threads || []).filter(t => t.kind === 'end' ? Math.hypot(t.c[0] - v.c[0], t.c[1] - v.c[1]) + t.r <= v.r + 1e-9 : Math.hypot(t.a[0] - v.c[0], t.a[1] - v.c[1]) <= v.r && Math.hypot(t.b[0] - v.c[0], t.b[1] - v.c[1]) <= v.r) };
   }
@@ -5938,11 +5953,11 @@ function makeKernel(oc) {
     const keepLast = last, byDoc = new Map(), out = [];
     try {
       // (every studio made first: making one lets go of the kernel's passing objects, a place's transform among them)
-      for (const it of items) if (!byDoc.has(it.doc.id)) { regen(it.doc, {}); byDoc.set(it.doc.id, { S: last.S, doc: last.doc }); }
+      for (const it of items) if (!byDoc.has(it.doc.id)) { regen(it.doc, {}); byDoc.set(it.doc.id, { S: last.S, doc: last.doc, vars: last.vars }); }
       for (const it of items) {
         const D = byDoc.get(it.doc.id), b = D.S.parts.find(x => x.id === it.part);
         if (!b) throw new Error('a part of the assembly is not in its Part Studio any more');
-        out.push({ b, it, S: D.S, t: trsfOf(it.p, it.q), look: Object.assign({}, partLook(D.doc, b.id, D.S.parts.indexOf(b)), it.name ? { name: it.name } : {}) });
+        out.push({ b, it, S: D.S, doc: D.doc, vars: D.vars, t: trsfOf(it.p, it.q), look: Object.assign({}, partLook(D.doc, b.id, D.S.parts.indexOf(b)), it.name ? { name: it.name } : {}) });
       }
     } finally { last = keepLast; }
     return out;
@@ -5985,6 +6000,155 @@ function makeKernel(oc) {
     if (k === 1) return { pts: P, k };
     return { pts: Array.from({ length: n0 * k + 1 }, (_, i) => (i % k ? at(i, n0 * k) : P[i / k])), k };
   }
+  /* a vector turned by a quaternion */
+  const turnQ = (q, v) => { const [x, y, z, w] = q, ux = [x, y, z], t = v3.mul(v3.cross(ux, v), 2), c = v3.cross(ux, t); return [v[0] + w * t[0] + c[0], v[1] + w * t[1] + c[1], v[2] + w * t[2] + c[2]]; };
+  /* ---------- the edges a drawing's dimension holds to by more than a corner ----------
+     The centre of a round edge, and the corner a section's plane makes where it crosses an edge: each is held by its
+     edge, known by the two faces it lies between. The faces a feature numbers by where they stand (a hole's are: all of
+     a Hole feature's faces in one count) change numbers when one of them moves past another, so those names are not
+     held to as they are. A hole's face is named here by the point of the sketch the hole stands on and what it is of the
+     hole: <hole>.@<point>.<w the wall, b a counterbore's wall, f its floor, s a countersink, e the end>.
+     firmOf: for each face of a body its names in that form, null for one that a rebuild may give to another face.
+     x: { b, S, doc, vars } */
+  function firmOf(x) {
+    const { b, S, doc, vars } = x;
+    if (b.firm) return b.firm;
+    edgesOf(b);
+    const feat = id => doc.features.find(f => f.id === id), beside = i => [...new Set(b.edgeFaces.filter(fs => fs.includes(i)).flat())].filter(k => k !== i);
+    const round = fc => { const s = T(new oc.BRepAdaptor_Surface(fc, true)), k = surfType(fc), g = k === 'cylinder' ? T(s.Cylinder()) : k === 'cone' ? T(s.Cone()) : null; return g && { p: xyz(T(T(g.Axis()).Location())), r: k === 'cylinder' ? g.Radius() : 0, half: k === 'cone' ? Math.abs(g.SemiAngle()) : 0 }; };
+    const same = (p, q) => Math.abs(p - q) < 1e-6;
+    const role = (f, i) => {
+      const k = surfType(b.faces[i]), R = f.kind === 'cbore' ? fieldValue(f, 'cbDia', vars, 'len') / 2 : 0;
+      if (k === 'cylinder') return R && same(round(b.faces[i]).r, R) ? 'b' : 'w';
+      if (k === 'plane') return R && beside(i).some(n => surfType(b.faces[n]) === 'cylinder' && same(round(b.faces[n]).r, R)) ? 'f' : 'e';
+      if (k !== 'cone') return null;
+      const sink = f.kind === 'csink' ? fieldValue(f, 'csAngle', vars, 'ang') / 2 : 0;
+      // (a countersink of the drill point's own angle is not told from it)
+      return !sink ? 'e' : same(sink, 59) ? null : same(round(b.faces[i]).half, sink * DEGR) ? 's' : 'e';
+    };
+    const holeName = (id, base, i) => {
+      let f = feat(id);
+      // (the copies of a hole that stands alone are numbered by the pattern)
+      if (f && f.items && f.of !== 'parts' && f.items.length === 1) f = feat(f.items[0]);
+      if (!f || f.type !== 'hole' || !S.sketches[f.sketch]) return null;
+      const sk = S.sketches[f.sketch], pts = sk.ents.filter(e => e.t === 'point' && !e.k), tool = S.tools[f.id] && S.tools[f.id].tool;
+      let who = pts.length === 1 ? pts[0] : null;
+      if (!who && tool) {
+        // which of several: the one whose axis this face of the drill is round
+        const t = tool.names.findIndex(ns => ns.includes(base));
+        if (t < 0) return null;
+        const ax = round(tool.faces[t]), p = ax ? ax.p : centreOf(tool, t);
+        who = pts.find(e => v3.len(v3.cross(v3.sub(p, toWorld(sk.frame, e.c)), sk.frame.n)) < 1e-5);
+      }
+      const what = who && role(f, i);
+      return what ? f.id + '.@' + who.id + '.' + what : null;
+    };
+    const firm = (i, nm, deep) => {
+      const cut = nm.indexOf('~'), base = cut < 0 ? nm : nm.slice(0, cut), copy = cut < 0 ? '' : nm.slice(cut), m = /^(.+)\.(d?m\d+|side|r([0-9a-z]+)(\.\d+)?)$/.exec(base);
+      if (!m) return nm;
+      const f = feat(m[1]);
+      if (m[3] === undefined) { const h = m[2][0] === 'm' ? holeName(m[1], base, i) : null; return h && h + copy; }
+      if (!f || (f.type !== 'fillet' && f.type !== 'chamfer')) return nm;
+      // a round or a bevel is named after the two faces it lies between: as firm as they are
+      if (m[4] || deep) return null;
+      const by = beside(i), of = k => b.names[k][0];
+      for (const p of by) for (const q of by) if (p < q && hashText([2166136261, 1], [of(p), of(q)].sort().join('|'))[0].toString(36) === m[3]) return [p, q].every(k => firm(k, of(k), true) === of(k)) ? nm : null;
+      return null;
+    };
+    b.firm = b.names.map((ns, i) => ns.map(nm => { try { return firm(i, nm); } catch (err) { return null; } }));
+    return b.firm;
+  }
+  const firmName = (x, i) => firmOf(x)[i].find(Boolean) || null;
+  /* the edges between two faces so named (every piece, where an edge is broken): in the part they were on, or failing
+     that in another. D: { S, doc, vars } */
+  function edgesHeld(D, ref) {
+    for (const b of [bodyFor(D.S, ref), ...D.S.parts].filter(Boolean)) {
+      edgesOf(b);
+      const firm = firmOf(Object.assign({ b }, D)), has = (i, n) => b.names[i].includes(n) || firm[i].includes(n), [n0, n1] = ref.faces, js = [];
+      b.edgeFaces.forEach((fs, j) => { if (fs.length === 2 ? (has(fs[0], n0) && has(fs[1], n1)) || (has(fs[0], n1) && has(fs[1], n0)) : fs.length === 1 && has(fs[0], n0) && (n1 === undefined || n1 === n0)) js.push(j); });
+      if (js.length) return { b, js };
+    }
+    return null;
+  }
+  /* the round edges of the hole one of the ref's faces is of, whatever is left of it (a counterbored hole made plain has
+     no counterbore's rim, but its centre is where it was) */
+  function holeRims(D, ref) {
+    const parts = n => /^(.+\.@[^.~]+)\.\w(~.*)?$/.exec(n || ''), of = ref.faces.map(parts).find(Boolean);
+    if (!of) return null;
+    const mine = n => { const m = parts(n); return !!m && m[1] === of[1] && m[2] === of[2]; };
+    for (const b of [bodyFor(D.S, ref), ...D.S.parts].filter(Boolean)) {
+      const es = edgesOf(b), firm = firmOf(Object.assign({ b }, D)), js = [];
+      b.edgeFaces.forEach((fs, j) => { if (fs.some(i => firm[i].some(mine)) && roundOf(es[j])) js.push(j); });
+      if (js.length) return { b, js };
+    }
+    return null;
+  }
+  const roundOf = e => { const c = T(new oc.BRepAdaptor_Curve(e)); if (c.GetType() !== oc.GeomAbs_CurveType.GeomAbs_Circle) return null; const ci = T(c.Circle()), ax = T(ci.Axis()); return { c: xyz(T(ax.Location())), n: xyz(T(ax.Direction())), r: ci.Radius(), from: xyz(T(c.Value(c.FirstParameter()))), sweep: c.LastParameter() - c.FirstParameter() }; };
+  /* the ref of a round edge for its centre: the edge itself, or, if one of its faces has no firm name (a bevelled hole's
+     rim), another round edge about the same axis whose faces have */
+  function centreRef(x, j) {
+    const { b } = x, es = edgesOf(b), g = roundOf(es[j]), firm = k => b.edgeFaces[k].length > 0 && b.edgeFaces[k].every(i => firmName(x, i));
+    let best = j;
+    if (g && !firm(j)) { let bd = Infinity; es.forEach((e, k) => { const o = roundOf(e); if (!o || v3.len(v3.cross(o.n, g.n)) > 1e-6 || v3.len(v3.cross(v3.sub(o.c, g.c), g.n)) > 1e-6 || !firm(k)) return; const d = near(o.c, g.c); if (d < bd) { bd = d; best = k; } }); }
+    return { kind: 'edge', part: b.id, faces: b.edgeFaces[best].map(i => firmName(x, i) || b.names[i][0]), pt: midOf(b, best).map(r6) };
+  }
+  /* where an edge goes through the plane at o with normal n: [{ p, side }] (side: for a circle, which is crossed twice,
+     the way from the middle of the two towards this one) */
+  function crossings(e, o, n) {
+    const off = p => v3.dot(v3.sub(p, o), n), g = roundOf(e);
+    if (g) {
+      const t = v3.cross(n, g.n), tl = v3.len(t);
+      if (tl < 1e-6) return [];
+      const u = v3.mul(t, 1 / tl), m = v3.unit(v3.cross(g.n, u)), d = -off(g.c) / v3.dot(m, n);
+      if (Math.abs(d) > g.r - 1e-6) return [];
+      const a = v3.mul(v3.sub(g.from, g.c), 1 / g.r), b = v3.cross(g.n, a), h = Math.sqrt(g.r * g.r - d * d);
+      return [u, v3.mul(u, -1)].map(s => ({ p: v3.add(g.c, v3.add(v3.mul(m, d), v3.mul(s, h))), side: s })).filter(x => { const q = v3.sub(x.p, g.c), w = Math.atan2(v3.dot(q, b), v3.dot(q, a)), tol = 1e-6 / g.r; return (w < -tol ? w + 2 * Math.PI : w) <= g.sweep + tol; });
+    }
+    const c = T(new oc.BRepAdaptor_Curve(e)), t0 = c.FirstParameter(), t1 = c.LastParameter(), at = t => xyz(T(c.Value(t)));
+    if (c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Line) {
+      const a = at(t0), b = at(t1), da = off(a), db = off(b);
+      if (Math.abs(da - db) < 1e-6 || Math.min(da, db) > 1e-7 || Math.max(da, db) < -1e-7) return [];
+      return [{ p: v3.add(a, v3.mul(v3.sub(b, a), Math.max(0, Math.min(1, da / (da - db))))) }];
+    }
+    const N = 128, T_ = i => t0 + (t1 - t0) * i / N, ds = Array.from({ length: N + 1 }, (_, i) => off(at(T_(i)))), out = [];
+    if (ds.every(d => Math.abs(d) < 1e-6)) return [];
+    const put = p => { if (!out.some(x => near(x.p, p) < 1e-5)) out.push({ p }); };
+    for (let i = 0; i <= N; i++) {
+      if (Math.abs(ds[i]) < 1e-7) { put(at(T_(i))); continue; }
+      if (i === N || Math.abs(ds[i + 1]) < 1e-7 || ds[i] * ds[i + 1] > 0) continue;
+      let a = T_(i), b = T_(i + 1); for (let k = 0; k < 60; k++) { const mid = (a + b) / 2; if (off(at(mid)) * ds[i] > 0) a = mid; else b = mid; }
+      put(at((a + b) / 2));
+    }
+    return out;
+  }
+  /* the one crossing meant, of all there are on the edges held to; none if there is any doubt which it is */
+  function crossingOf(all, side) {
+    const xs = []; for (const x of all) if (!xs.some(y => near(x.p, y.p) < 1e-5)) xs.push(x);
+    if (!side) return xs.length === 1 ? xs[0] : null;
+    const way = x => x.side || (xs.length === 2 ? v3.unit(v3.sub(x.p, xs.find(y => y !== x).p)) : null), on = xs.filter(x => { const w = way(x); return w && v3.dot(w, side) > 0.5; });
+    return on.length === 1 ? on[0] : null;
+  }
+  /* the corners a section's plane makes on a part, in the part's own millimetres: each where it crosses an edge between
+     two faces with firm names, and only if that says which corner it is for good. (Where the plane goes through a corner
+     the part has, that corner is there to hold to) */
+  function cutCorners(x, o, n) {
+    const { b } = x, es = edgesOf(b), hits = [], out = [];
+    es.forEach((e, j) => { if (b.edgeFaces[j].length === 2) { const xs = crossings(e, o, n); if (xs.length) hits.push({ j, xs }); } });
+    if (!hits.length) return out;
+    const own = vertsOf(b).filter((v, k) => vertFaces(b)[k].length > 2).map(v => xyz(T(oc.BRep_Tool.Pnt(v)))).filter(p => Math.abs(v3.dot(v3.sub(p, o), n)) < 1e-5), firm = firmOf(x);
+    for (const { j, xs } of hits) {
+      const [f0, f1] = b.edgeFaces[j], faces = [firmName(x, f0), firmName(x, f1)];
+      if (!faces[0] || !faces[1]) continue;
+      const has = (i, nm) => b.names[i].includes(nm) || firm[i].includes(nm);
+      const all = hits.filter(h => { const [a, c] = b.edgeFaces[h.j]; return (has(a, faces[0]) && has(c, faces[1])) || (has(a, faces[1]) && has(c, faces[0])); }).flatMap(h => h.xs);
+      for (const y of xs) {
+        if (own.some(p => near(p, y.p) < 1e-5)) continue;
+        const two = all.filter(z => near(z.p, y.p) > 1e-5), side = y.side || (two.length ? v3.unit(v3.sub(y.p, two[0].p)) : null), got = crossingOf(all, side);
+        if (got && near(got.p, y.p) < 1e-5) out.push(Object.assign({ j, p: y.p, ref: { kind: 'edge', part: b.id, faces, pt: midOf(b, j).map(r6) } }, side ? { side: side.map(r6) } : {}));
+      }
+    }
+    return out;
+  }
   /* ---------- a drawing: parts seen square on from a direction, as lines on paper ----------
      items as an assembly's (a Part Studio's parts are items at the origin). views: [{ id, n, x }]: n towards the
      eye, x across the paper (up the paper is n × x). Each view comes back as the lines that show and the lines
@@ -5996,13 +6160,14 @@ function makeKernel(oc) {
       // how far a curve may be from the lines it is drawn as: 0.01 mm on the paper with the parts right across an A2 sheet
       const fine = 2.5e-5 * Math.max(1e-3, ...shapes.map(sh => { const bb = bbox(sh); return bb ? near(bb[0], bb[1]) : 0; }));
       // each part's threads, where the drawing has it
-      const turnQ = (q, v) => { const [x, y, z, w] = q, ux = [x, y, z], t = v3.mul(v3.cross(ux, v), 2), c = v3.cross(ux, t); return [v[0] + w * t[0] + c[0], v[1] + w * t[1] + c[1], v[2] + w * t[2] + c[2]]; };
       const threads = bodies.flatMap(x => { let ts = []; try { ts = threadsOf(x.S, x.b); } catch (err) { ts = []; } const q = x.it.q || [0, 0, 0, 1], p = x.it.p || [0, 0, 0]; return ts.map(t => Object.assign({}, t, { from: v3.add(turnQ(q, t.from), p), dir: turnQ(q, t.dir) })); });
       for (const v of views) {
         const res = { id: v.id, vis: [], hid: [], cut: [], circles: [], threads: [] };
         const up = v3.cross(v.n, v.x), P2 = p => [+v3.dot(p, v.x).toFixed(6), +v3.dot(p, up).toFixed(6)];
         let shown = shapes;
         if (v.cut) {
+          // (corners: what a dimension can hold to of the corners the cut makes, each with its item's place in the list)
+          res.corners = bodies.flatMap((x, i) => { const { q = [0, 0, 0, 1], p = [0, 0, 0] } = x.it, back = [-q[0], -q[1], -q[2], q[3]]; try { return cutCorners(x, turnQ(back, v3.sub(v.cut.o, p)), turnQ(back, v.cut.n)).map(k => Object.assign({ i, w: v3.add(turnQ(q, k.p), p), ref: k.ref }, k.side ? { side: k.side } : {})); } catch (err) { return []; } });
           // a section: the half of space on the eye's side of the plane taken away, and the faces left on the plane hatched
           const big = Math.max(1000, ...shapes.map(sh => { const bb = bbox(sh); return bb ? near(bb[0], bb[1]) * 4 : 0; }));
           const pf = T(new oc.BRepBuilderAPI_MakeFace(T(new oc.gp_Pln(pnt(v.cut.o), gdir(v.cut.n))), -big, big, -big, big)).Face();
@@ -6084,19 +6249,28 @@ function makeKernel(oc) {
   }
   /* what a drawing's dimensions hold to, found on the model as it is now. reqs: [{ doc, part, p, q, ref }] (ref: a
      corner's or an edge's, as refs gives them): a corner's place; a round edge's centre, radius and axis; where the
-     assembly puts them. null where it is gone. And the refs of picks, for a studio that is not the one in hand. */
+     assembly puts them. null where it is gone. at: a place on the edge instead, 'centre' (its centre) or 'cut' (where
+     cut, a section's plane, crosses it; side: which of two). And the refs of picks, for a studio that is not the one
+     in hand. */
   function drawLocate(reqs) {
     const keepLast = last, out = [];
     try {
       const byDoc = new Map();
-      for (const r of reqs) if (!byDoc.has(r.doc.id)) { regen(r.doc, {}); byDoc.set(r.doc.id, last.S); }
+      for (const r of reqs) if (!byDoc.has(r.doc.id)) { regen(r.doc, {}); byDoc.set(r.doc.id, { S: last.S, doc: last.doc, vars: last.vars }); }
       for (const r of reqs) {
-        const S = byDoc.get(r.doc.id), q = r.q || [0, 0, 0, 1], p = r.p || [0, 0, 0];
-        const put = v => { const [x, y, z, w] = q, ux = [x, y, z], t = v3.mul(v3.cross(ux, v), 2), c = v3.cross(ux, t); return [v[0] + w * t[0] + c[0] + p[0], v[1] + w * t[1] + c[1] + p[1], v[2] + w * t[2] + c[2] + p[2]]; };
-        const turn = v => { const o = put([0, 0, 0]), e = put(v); return v3.sub(e, o); };
+        const D = byDoc.get(r.doc.id), S = D.S, q = r.q || [0, 0, 0, 1], p = r.p || [0, 0, 0];
+        const turn = v => turnQ(q, v), put = v => v3.add(turn(v), p);
         try {
+          if (r.pick && r.at === 'centre') { const b = S.parts.find(x => x.id === r.pick.part); out.push({ ref: centreRef(Object.assign({ b }, D), r.pick.index) }); continue; }
           if (r.pick) { const ref = refOf(S, r.pick); out.push({ ref }); continue; }
           if (r.ref.kind === 'vertex') { out.push({ pt: put(findVertex(S, r.ref)) }); continue; }
+          if (r.at) {
+            const hit = edgesHeld(D, r.ref) || (r.at === 'centre' ? holeRims(D, r.ref) : null), es = hit && edgesOf(hit.b);
+            if (!hit) { out.push(null); continue; }
+            if (r.at === 'centre') { const j = hit.js.reduce((a, k) => (near(midOf(hit.b, k), r.ref.pt) < near(midOf(hit.b, a), r.ref.pt) ? k : a)), g = roundOf(es[j]); out.push(g && { pt: put(g.c) }); continue; }
+            const back = [-q[0], -q[1], -q[2], q[3]], o = r.cut && turnQ(back, v3.sub(r.cut.o, p)), n = r.cut && turnQ(back, r.cut.n), x = o && crossingOf(hit.js.flatMap(j => crossings(es[j], o, n)), r.side);
+            out.push(x ? { pt: put(x.p) } : null); continue;
+          }
           const hit = findEdge(S, r.ref, true), e = edgesOf(hit.b)[hit.j], c = T(new oc.BRepAdaptor_Curve(e));
           if (c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Circle) { const ci = T(c.Circle()), ax = T(ci.Axis()); out.push({ c: put(xyz(T(ax.Location()))), r: ci.Radius(), n: turn(xyz(T(ax.Direction()))) }); }
           else out.push(null);
@@ -11285,8 +11459,9 @@ function wireAssembly() {
    kernel projects each view with its hidden lines taken out (a section's cut first, its cut faces returned to be
    hatched), kept here until the model or the views change; a detail is drawn from its parent's lines. The sheet is
    drawn on the view's overlay canvas, and written as a PDF or a DXF from the same drawing. A dimension holds to
-   corners and round edges of the model by the kernel's references, so it follows the model when it changes.
-   Tools: Dimension (two corners and a place; a circle for its diameter, an arc for its radius, a tapped hole for
+   corners and round edges of the model by the kernel's references, so it follows the model when it changes; also to
+   a round edge's centre, and to a corner a section's cut makes (both by their edge: at, core/drawing.js normEnd).
+   Tools: Dimension (two corners or centres and a place; a circle for its diameter, an arc for its radius, a tapped hole for
    its thread), Angle (two straight lines and a place), Section (a line across a view), Detail (a circle on a view),
    Note (text, with a leader to a corner or a round edge if the first click is on one), Balloon (a part's item in
    the bill of materials, on a leader to it). A click holds only to what is drawn (drwShown), and says so when what is
@@ -11381,7 +11556,8 @@ async function sheetMarks(D, items) {
     if (!d[k]) continue;
     const it = itemOf(d[k]);
     if (!it) continue;
-    reqs.push({ doc: it.doc, part: it.part, p: it.p, q: it.q, ref: d[k].ref }); slots.push([d.id, k]);
+    const F = d[k].at === 'cut' && frameOf(D, D.views.find(v => v.id === d.view));
+    reqs.push(Object.assign({ doc: it.doc, part: it.part, p: it.p, q: it.q, ref: d[k].ref }, d[k].at ? { at: d[k].at } : {}, F ? { cut: F.cut, side: d[k].side } : {})); slots.push([d.id, k]);
   }
   const located = {};
   if (reqs.length) { const got = await kernelAsk('drawLocate', { reqs }); got.forEach((g, i) => { const [id, k] = slots[i]; (located[id] || (located[id] = {}))[k] = g; }); }
@@ -11424,7 +11600,7 @@ function drawDrw(c) {
   DR.drawn = drawSheet(pen, D, DR.data, drwOpts(D));
   c.setLineDash([]);
   const L = DR.drawn.layout;
-  const mark = (s, col) => { const v = L.views.find(x => x.id === s.view); if (!v) return; const p = drwScr(L.toSheet(v, framePoint(v.F, s.w))); c.beginPath(); if (s.kind === 'edge') for (const g of s.steps) { const a = drwScr(L.toSheet(v, [g[0], g[1]])), b = drwScr(L.toSheet(v, [g[2], g[3]])); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } else c.rect(p[0] - 4, p[1] - 4, 8, 8); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); };
+  const mark = (s, col) => { const v = L.views.find(x => x.id === s.view); if (!v) return; const p = drwScr(L.toSheet(v, framePoint(v.F, s.w))); c.beginPath(); if (s.kind === 'edge' && !s.at) for (const g of s.steps) { const a = drwScr(L.toSheet(v, [g[0], g[1]])), b = drwScr(L.toSheet(v, [g[2], g[3]])); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } else c.rect(p[0] - 4, p[1] - 4, 8, 8); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); };
   const seg = (l, col) => { c.beginPath(); c.moveTo(X(l[0]), Y(l[1])); c.lineTo(X(l[2]), Y(l[3])); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); };
   if (DR.tool === 'balloon' || DR.tool === 'note') { if (DR.hover) mark(DR.hover, blue); if (DR.noteTip) mark(DR.noteTip, hot); }
   if (DR.tool === 'dim') { if (DR.hover) mark(DR.hover, blue); if (DR.pick) mark(DR.pick, hot); if (DR.pick2) mark(DR.pick2, hot); }
@@ -11447,7 +11623,7 @@ function drawDrw(c) {
 /* what the tool chosen asks for next, in the hint line */
 function drwHint() {
   const two = DR.pick && DR.pick2;
-  return { dim: two ? 'Dimension: click where it goes. Above or below measures across, beside measures up; hold Shift to measure along' : DR.pick ? 'Dimension: click the second corner, in the same view · Esc: start again' : 'Dimension: click two corners of a view, then where it goes; or a circle for its diameter, an arc for its radius',
+  return { dim: two ? 'Dimension: click where it goes. Above or below measures across, beside measures up; hold Shift to measure along' : DR.pick ? 'Dimension: click the second corner or centre, in the same view · Esc: start again' : 'Dimension: click two corners or centres of a view, then where it goes; or a circle for its diameter, an arc for its radius',
     ang: DR.lines.length === 2 ? 'Angle: click where it goes' : DR.lines.length ? 'Angle: click the second straight line, in the same view · Esc: start again' : 'Angle: click two straight lines of a view, then where it goes',
     note: DR.noteTip ? 'Note: click where its text goes' : 'Note: click where the text goes; for a leader, click a corner or a round edge first',
     balloon: 'Balloon: click a corner or a round edge of a part, in any view',
@@ -11456,26 +11632,37 @@ function drwHint() {
 }
 function drwHintShown() { const el = document.getElementById('hint'), t = drwHint(); if (el && app.drw && el.textContent !== t) el.textContent = t; }
 /* what of the model a view shows, for a click to hold to: the corners that are drawn as points (not a round edge's seam,
-   nor a place where a line only carries on), each round edge's steps that are drawn, and the points drawn that no
-   corner of the model is at (where a cut or an outline ends). In a section, only what is left after the cut; in a
+   nor a place where a line only carries on), each round edge's steps that are drawn, the corners a section's cut
+   makes, the centres of the round edges seen end on (marked: the centre mark is drawn, or the whole circle; one of
+   each, of the edge nearest the eye, the smallest of those), and the points drawn and marks that nothing can be held to
+   at (loose, unheld: where an outline ends, say). In a section, only what is left after the cut; in a
    detail, only what is inside its circle. Kept until the model or the view changes. */
 function drwShown(v) {
   const D = app.drw, Dv = D.views.find(x => x.id === v.id), key = JSON.stringify([v.id, D.hidden, v.F, Dv && Dv.c, Dv && Dv.r]);
   if (DR.shown.has(key)) return DR.shown.get(key);
-  const dv = DR.drawn.layout.data.views[v.id], out = { points: [], edges: [], centres: [], loose: [] };
+  const dv = DR.drawn.layout.data.views[v.id], out = { points: [], cuts: [], edges: [], centres: [], loose: [], unheld: [] };
   if (!dv) return out;
   const runs = D.hidden ? dv.vis.concat(dv.hid) : dv.vis, drawn = drawnPoints(runs), held = new Set(), n = v.F.n, cut = v.F.cut;
   const cell = q => Math.round(q[0] / 0.01) + ',' + Math.round(q[1] / 0.01), at = new Map();
+  const pointAt = q => [...at.get(cell(q)) || []].find(k => Math.hypot(drawn[k][0] - q[0], drawn[k][1] - q[1]) < 2e-3), detail = Dv && Dv.dir === 'detail' ? Dv : null;
+  const marks = D.marks ? dv.circles || [] : [], sameAt = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-3, depth = s => s.w[0] * n[0] + s.w[1] * n[1] + s.w[2] * n[2], rounds = [];
   drawn.forEach((p, i) => { for (const a of [-0.003, 0.003]) for (const b of [-0.003, 0.003]) { const k = cell([p[0] + a, p[1] + b]); if (!at.has(k)) at.set(k, new Set()); at.get(k).add(i); } });
   for (const s of DR.snaps) {
     if (cut && (s.w[0] - cut.o[0]) * cut.n[0] + (s.w[1] - cut.o[1]) * cut.n[1] + (s.w[2] - cut.o[2]) * cut.n[2] > 1e-6) continue;
     const q = framePoint(v.F, s.w);
-    if (Dv && Dv.dir === 'detail' && Math.hypot(q[0] - Dv.c[0], q[1] - Dv.c[1]) > Dv.r) continue;
-    if (s.kind === 'vertex') { const i = [...at.get(cell(q)) || []].find(k => Math.hypot(drawn[k][0] - q[0], drawn[k][1] - q[1]) < 2e-3); if (i !== undefined) { held.add(i); out.points.push({ s, q }); } continue; }
+    if (detail && Math.hypot(q[0] - detail.c[0], q[1] - detail.c[1]) > detail.r) continue;
+    if (s.kind === 'vertex') { const i = pointAt(q); if (i !== undefined) { held.add(i); out.points.push({ s, q }); } continue; }
     const steps = drawnSteps(s.pts.map(p => framePoint(v.F, p)), runs, 1e-3 * s.r + 1e-4), facing = Math.abs(Math.abs(s.n[0] * n[0] + s.n[1] * n[1] + s.n[2] * n[2]) - 1) < 1e-6;
-    if (!steps.length) continue;
-    out.edges.push({ s, steps, facing });
-    if (facing && s.full) out.centres.push(q);
+    if (facing) { const mark = s.full && marks.some(m => sameAt(m.c, q)); if (mark || steps.length) rounds.push({ s, q, marked: mark || (s.full && steps.length > 0), seen: steps.length > 0, d: depth(s) }); }
+    if (steps.length) out.edges.push({ s, steps, facing });
+  }
+  rounds.sort((a, b) => b.marked - a.marked || b.seen - a.seen || (Math.abs(a.d - b.d) > 1e-6 ? b.d - a.d : a.s.r - b.s.r));
+  for (const x of rounds) if (!out.centres.some(o => sameAt(o.q, x.q))) out.centres.push({ s: Object.assign({}, x.s, { at: 'centre' }), q: x.q, marked: x.marked });
+  out.unheld = marks.map(m => m.c).filter(c => !out.centres.some(o => sameAt(o.q, c)));
+  for (const k of dv.corners || []) {
+    const q = framePoint(v.F, k.w), i = pointAt(q);
+    if (i === undefined || !DR.items[k.i] || (detail && Math.hypot(q[0] - detail.c[0], q[1] - detail.c[1]) > detail.r)) continue;
+    held.add(i); out.cuts.push({ s: Object.assign({ kind: 'edge', at: 'cut', item: DR.items[k.i], ref: k.ref, w: k.w }, k.side ? { side: k.side } : {}), q });
   }
   out.loose = drawn.filter((p, i) => !held.has(i));
   DR.shown.set(key, out);
@@ -11483,11 +11670,12 @@ function drwShown(v) {
 }
 /* what a click at a screen point would hold to: a corner of a view, or a round edge by what is drawn of it (for a
    dimension one seen end on, for a note or a balloon any, in the isometric view too). A corner goes before the round
-   edge that ends at it. no: nearest is something that cannot be held to, and what it is ('centre', 'cut', 'end') */
+   edge that ends at it. For a dimension also a corner the cut makes, and a round edge's centre: one with a centre mark
+   if it is nearest, one that is not drawn (a fillet's) only where there is nothing else. no: nearest is something that cannot be held to, and what it is ('centre', 'cut', 'end') */
 function drwSnap(sx, sy) {
   const L = DR.drawn && DR.drawn.layout; if (!L || !L.data) return null;
   const lead = DR.tool === 'note' || DR.tool === 'balloon';
-  let corner = null, edge = null, no = null, cd = 10, ed = 7, nd = 10;
+  let corner = null, edge = null, no = null, centre = null, bare = null, cd = 10, ed = 7, nd = 10, md = 10, bd = 10;
   for (const v of L.views) {
     if (!v.box || (v.dir === 'iso' && !lead)) continue;
     if (Math.abs(sx - drwScr(v.at)[0]) > v.w * v.s * DR.cam.z / 2 + 20 || Math.abs(sy - drwScr(v.at)[1]) > v.h * v.s * DR.cam.z / 2 + 20) continue;
@@ -11495,14 +11683,18 @@ function drwSnap(sx, sy) {
     for (const x of S.points) { const d = off(x.q); if (d < cd) { cd = d; corner = Object.assign({}, x.s, { view: v.id }); } }
     for (const x of S.edges) { if (!lead && !x.facing) continue; for (const g of x.steps) { const d = stepOff(m, ...g) * k; if (d < ed) { ed = d; edge = Object.assign({}, x.s, { view: v.id, steps: x.steps }); } } }
     if (lead) continue;
-    for (const q of S.centres) { const d = off(q); if (d < nd) { nd = d; no = 'centre'; } }
+    // (where a corner of the part stands behind one the cut makes, the cut's is the one that is drawn)
+    for (const x of S.cuts) { const d = off(x.q); if (d < 10 && d < cd + 0.05) { cd = d; corner = Object.assign({}, x.s, { view: v.id }); } }
+    for (const x of S.centres) { const d = off(x.q); if (x.marked && d < md) { md = d; centre = Object.assign({}, x.s, { view: v.id }); } else if (!x.marked && d < bd) { bd = d; bare = Object.assign({}, x.s, { view: v.id }); } }
+    for (const q of S.unheld) { const d = off(q); if (d < nd) { nd = d; no = 'centre'; } }
     for (const q of S.loose) { const d = off(q); if (d < nd) { nd = d; no = v.F.cut ? 'cut' : 'end'; } }
   }
+  if (centre && md < cd && (DR.pick || md < ed) && !(no && nd < md)) return centre;
   const best = corner && (!edge || DR.pick || cd < ed + 4) ? corner : edge;
   if (no && (!best || (best === corner ? nd < cd : no === 'centre' && nd < ed))) return { no };
-  return best;
+  return best || bare;
 }
-const DRW_NO = { centre: 'A dimension cannot be held to a hole’s centre yet. Click its rim for its diameter, or a corner of the part.', cut: 'That corner is made by the cut, and a dimension cannot be held to it. Click a corner of the part itself, or dimension it in another view.', end: 'That is only where a line ends on the paper, not a corner of the part: a dimension cannot be held to it.' };
+const DRW_NO = { centre: 'That is the centre of a circle only the cut makes, and a dimension cannot be held to it. Click a corner of the part itself, or dimension it in another view.', cut: 'That corner is made by the cut, and a dimension cannot be held to it. Click a corner of the part itself, or dimension it in another view.', end: 'That is only where a line ends on the paper, not a corner of the part: a dimension cannot be held to it.' };
 /* the straight line of a view nearest a screen point, with the corners at its ends (for an angle) */
 function drwLineAt(sx, sy) {
   const L = DR.drawn && DR.drawn.layout; if (!L) return null;
@@ -11520,7 +11712,7 @@ function drwLineAt(sx, sy) {
   }
   if (!best) return null;
   // its ends as corners of the model (so the angle follows the model)
-  const v = L.views.find(x => x.id === best.view), cornerAt = q => { let s0 = null, d0 = 1e-3; for (const s of DR.snaps) if (s.kind === 'vertex') { const p = framePoint(v.F, s.w), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < d0) { d0 = d; s0 = Object.assign({ view: v.id }, s); } } return s0; };
+  const v = L.views.find(x => x.id === best.view), cornerAt = q => { let s0 = null, d0 = 1e-3; for (const x of drwShown(v).cuts) if (Math.hypot(x.q[0] - q[0], x.q[1] - q[1]) < d0) return Object.assign({ view: v.id }, x.s); for (const s of DR.snaps) if (s.kind === 'vertex') { const p = framePoint(v.F, s.w), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < d0) { d0 = d; s0 = Object.assign({ view: v.id }, s); } } return s0; };
   best.corners = best.ends.map(cornerAt);
   return best;
 }
@@ -11549,8 +11741,9 @@ function drwPlacing(m) {
   return { id: 'new', view: v.id, t: 'lin', dir, off };
 }
 async function drwRefs(snaps) {
-  const got = await kernelAsk('drawLocate', { reqs: snaps.map(s => ({ doc: s.item.doc, part: s.item.part, p: s.item.p, q: s.item.q, pick: { part: s.item.part, kind: s.kind, index: s.index } })) });
-  return got.map((g, i) => (g && g.ref ? Object.assign({ ref: g.ref }, snaps[i].item.inst ? { inst: snaps[i].item.inst } : {}) : null));
+  // (a corner the cut makes came with its ref, from the kernel's own finding of it)
+  const ask = snaps.filter(s => !s.ref), got = ask.length ? await kernelAsk('drawLocate', { reqs: ask.map(s => Object.assign({ doc: s.item.doc, part: s.item.part, p: s.item.p, q: s.item.q, pick: { part: s.item.part, kind: s.kind, index: s.index } }, s.at ? { at: s.at } : {})) }) : [];
+  return snaps.map(s => { const ref = s.ref || (got[ask.indexOf(s)] || {}).ref; return ref ? Object.assign({ ref }, s.item.inst ? { inst: s.item.inst } : {}, s.at ? { at: s.at } : {}, s.side ? { side: s.side } : {}) : null; });
 }
 /* a note or a balloon under the pointer */
 const drwMarkAt = (sx, sy) => { const q = drwMm(sx, sy), inn = h2 => q[0] >= h2[0] && q[0] <= h2[2] && q[1] >= h2[1] && q[1] <= h2[3], d = DR.drawn; if (!d) return null; const b = (d.balloons || []).find(x => inn(x.hit)); if (b) return { kind: 'balloon', id: b.id }; const n = (d.notes || []).find(x => inn(x.hit)); return n ? { kind: 'note', id: n.id } : null; };
@@ -11591,7 +11784,7 @@ function drwMove(e, sx, sy) {
     }
     emit('view'); return;
   }
-  if (DR.tool === 'dim' || DR.tool === 'balloon' || (DR.tool === 'note' && !DR.noteTip)) { const s = DR.tool === 'dim' && DR.pick && DR.pick2 ? null : drwSnap(sx, sy); DR.hover = s && !s.no && !(DR.tool === 'dim' && DR.pick && s.kind === 'edge') ? s : null; emit('view'); }
+  if (DR.tool === 'dim' || DR.tool === 'balloon' || (DR.tool === 'note' && !DR.noteTip)) { const s = DR.tool === 'dim' && DR.pick && DR.pick2 ? null : drwSnap(sx, sy); DR.hover = s && !s.no && !(DR.tool === 'dim' && DR.pick && s.kind === 'edge' && !s.at) ? s : null; emit('view'); }
   else if (DR.tool === 'ang') { DR.hover = DR.lines.length < 2 ? drwLineAt(sx, sy) : null; emit('view'); }
   else if (DR.tool === 'section' || DR.tool === 'detail') emit('view');
 }
@@ -11678,8 +11871,8 @@ async function drwUp(e, sx, sy) {
   }
   const s = drwSnap(sx, sy);
   if (s && s.no) { toast(DRW_NO[s.no]); return; }
-  if (!s) { toast(DR.pick ? 'Click a second corner in the same view, or Esc to start again' : 'Click a corner of a view, then another, then where the dimension goes; or click a circle for its diameter, an arc for its radius'); return; }
-  if (s.kind === 'edge' && !DR.pick) {
+  if (!s) { toast(DR.pick ? 'Click a second corner or centre in the same view, or Esc to start again' : 'Click a corner or a centre of a view, then another, then where the dimension goes; or click a circle for its diameter, an arc for its radius'); return; }
+  if (s.kind === 'edge' && !s.at && !DR.pick) {
     if (!editGate()) return;
     const refs = await drwRefs([s]);
     if (!refs[0]) { toast('That circle could not be held to', true); return; }
@@ -11688,10 +11881,14 @@ async function drwUp(e, sx, sy) {
     D.dims.push({ id: sketchId('q'), view: s.view, t: s.full ? 'dia' : 'rad', ang: Math.atan2(-(q[1] - C[1]), q[0] - C[0]) * 180 / Math.PI, off: 8, a: refs[0] });
     changed(); return;
   }
-  if (s.kind !== 'vertex') { toast('A length goes from corner to corner: click a second corner, or Esc to start again'); return; }
+  if (s.kind !== 'vertex' && !s.at) { toast('A length goes from corner to corner, or to a centre: click a second one, or Esc to start again'); return; }
   if (!DR.pick) DR.pick = s;
-  else if (s.view !== DR.pick.view) toast('Both corners are in one view');
-  else if (Math.hypot(s.w[0] - DR.pick.w[0], s.w[1] - DR.pick.w[1], s.w[2] - DR.pick.w[2]) > 1e-9) DR.pick2 = s;
+  else if (s.view !== DR.pick.view) toast('Both ends are in one view');
+  else {
+    // (two of them one behind the other in this view have no length between them here)
+    const F = L.views.find(x => x.id === s.view).F, a = framePoint(F, s.w), c = framePoint(F, DR.pick.w);
+    if (Math.hypot(a[0] - c[0], a[1] - c[1]) > 1e-6) DR.pick2 = s;
+  }
   emit('view');
 }
 function drwWheel(sx, sy, f) { if (!DR.cam) return; const z = Math.max(0.3, Math.min(40, DR.cam.z / f)), q = drwMm(sx, sy); DR.cam.z = z; DR.cam.x = sx - q[0] * z; DR.cam.y = sy - q[1] * z; emit('view'); }
@@ -11839,7 +12036,7 @@ function renderDrw() {
     h('h2', { class: 'cad-shead' }, 'Dimensions (' + D.dims.length + ')'),
     D.dims.length ? h('ul', { class: 'cad-plist', id: 'drwDims' }, ...D.dims.map(d => { const g = DR.drawn && DR.drawn.dims.find(x => x.id === d.id), v = D.views.find(x => x.id === d.view); return h('li', { class: 'cad-irow' + (DR.sel === d.id ? ' picked' : '') + (g ? '' : ' hid'), 'data-dim': d.id, title: g ? 'Click to select; drag it on the sheet to move it' : 'What this held to is no longer on the model', onclick: e => { if (e.target.closest('button')) return; DR.sel = d.id; emit('view'); renderDrw(); } },
       h('span', { class: 'nm' }, (g ? (g.g.label || g.g.text) + (d.t === 'ang' || /^M/.test(g.g.text) || d.tol ? '' : ' mm') : 'lost') + ' · ' + (v ? vname(v) : '?') + DIM_KIND[d.t]), h('button', { type: 'button', class: 'cad-eye', title: 'Delete this dimension', 'aria-label': 'Delete this dimension', 'data-icon': 'trash', onclick: () => deleteDim(d.id) })); }))
-      : h('p', { class: 'cad-empty' }, 'None yet. Click Dimension, then two corners of a view and where it goes, or a circle or an arc. Overall sizes adds each view’s width and height.'),
+      : h('p', { class: 'cad-empty' }, 'None yet. Click Dimension, then two corners or centres of a view and where it goes, or a circle or an arc. Overall sizes adds each view’s width and height.'),
     ...tolBox,
     h('h2', { class: 'cad-shead' }, 'Notes (' + D.notes.length + ')'), noteRows,
     D.balloons.length ? h('p', { class: 'rt-subsmall' }, D.balloons.length + (D.balloons.length === 1 ? ' balloon' : ' balloons') + ' on this sheet: drag one to move it, select it and press Delete to take it off.') : null];

@@ -1,7 +1,7 @@
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { h } from '../../../shared/ui/dom.js';
 import { asmLeaves, edgeConnector, placed, turned3 } from '../core/assembly.js';
-import { SHEETS, VIEW_DIRS, dimGeom, drawSheet, drawnPoints, drawnSteps, dxfOfSheets, framePoint, kernelViews, newSheet, nextLetter, pdfOfSheets, scaleText, sheetOf, stepOff } from '../core/drawing.js';
+import { SHEETS, VIEW_DIRS, dimGeom, drawSheet, drawnPoints, drawnSteps, dxfOfSheets, frameOf, framePoint, kernelViews, newSheet, nextLetter, pdfOfSheets, scaleText, sheetOf, stepOff } from '../core/drawing.js';
 import { partLook } from '../core/doc.js';
 import { sketchId } from '../core/sketch.js';
 import { kernelAsk } from '../page/kernel.js';
@@ -14,8 +14,9 @@ import { V } from './view3d.js';
    kernel projects each view with its hidden lines taken out (a section's cut first, its cut faces returned to be
    hatched), kept here until the model or the views change; a detail is drawn from its parent's lines. The sheet is
    drawn on the view's overlay canvas, and written as a PDF or a DXF from the same drawing. A dimension holds to
-   corners and round edges of the model by the kernel's references, so it follows the model when it changes.
-   Tools: Dimension (two corners and a place; a circle for its diameter, an arc for its radius, a tapped hole for
+   corners and round edges of the model by the kernel's references, so it follows the model when it changes; also to
+   a round edge's centre, and to a corner a section's cut makes (both by their edge: at, core/drawing.js normEnd).
+   Tools: Dimension (two corners or centres and a place; a circle for its diameter, an arc for its radius, a tapped hole for
    its thread), Angle (two straight lines and a place), Section (a line across a view), Detail (a circle on a view),
    Note (text, with a leader to a corner or a round edge if the first click is on one), Balloon (a part's item in
    the bill of materials, on a leader to it). A click holds only to what is drawn (drwShown), and says so when what is
@@ -110,7 +111,8 @@ async function sheetMarks(D, items) {
     if (!d[k]) continue;
     const it = itemOf(d[k]);
     if (!it) continue;
-    reqs.push({ doc: it.doc, part: it.part, p: it.p, q: it.q, ref: d[k].ref }); slots.push([d.id, k]);
+    const F = d[k].at === 'cut' && frameOf(D, D.views.find(v => v.id === d.view));
+    reqs.push(Object.assign({ doc: it.doc, part: it.part, p: it.p, q: it.q, ref: d[k].ref }, d[k].at ? { at: d[k].at } : {}, F ? { cut: F.cut, side: d[k].side } : {})); slots.push([d.id, k]);
   }
   const located = {};
   if (reqs.length) { const got = await kernelAsk('drawLocate', { reqs }); got.forEach((g, i) => { const [id, k] = slots[i]; (located[id] || (located[id] = {}))[k] = g; }); }
@@ -153,7 +155,7 @@ export function drawDrw(c) {
   DR.drawn = drawSheet(pen, D, DR.data, drwOpts(D));
   c.setLineDash([]);
   const L = DR.drawn.layout;
-  const mark = (s, col) => { const v = L.views.find(x => x.id === s.view); if (!v) return; const p = drwScr(L.toSheet(v, framePoint(v.F, s.w))); c.beginPath(); if (s.kind === 'edge') for (const g of s.steps) { const a = drwScr(L.toSheet(v, [g[0], g[1]])), b = drwScr(L.toSheet(v, [g[2], g[3]])); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } else c.rect(p[0] - 4, p[1] - 4, 8, 8); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); };
+  const mark = (s, col) => { const v = L.views.find(x => x.id === s.view); if (!v) return; const p = drwScr(L.toSheet(v, framePoint(v.F, s.w))); c.beginPath(); if (s.kind === 'edge' && !s.at) for (const g of s.steps) { const a = drwScr(L.toSheet(v, [g[0], g[1]])), b = drwScr(L.toSheet(v, [g[2], g[3]])); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } else c.rect(p[0] - 4, p[1] - 4, 8, 8); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); };
   const seg = (l, col) => { c.beginPath(); c.moveTo(X(l[0]), Y(l[1])); c.lineTo(X(l[2]), Y(l[3])); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); };
   if (DR.tool === 'balloon' || DR.tool === 'note') { if (DR.hover) mark(DR.hover, blue); if (DR.noteTip) mark(DR.noteTip, hot); }
   if (DR.tool === 'dim') { if (DR.hover) mark(DR.hover, blue); if (DR.pick) mark(DR.pick, hot); if (DR.pick2) mark(DR.pick2, hot); }
@@ -176,7 +178,7 @@ export function drawDrw(c) {
 /* what the tool chosen asks for next, in the hint line */
 export function drwHint() {
   const two = DR.pick && DR.pick2;
-  return { dim: two ? 'Dimension: click where it goes. Above or below measures across, beside measures up; hold Shift to measure along' : DR.pick ? 'Dimension: click the second corner, in the same view · Esc: start again' : 'Dimension: click two corners of a view, then where it goes; or a circle for its diameter, an arc for its radius',
+  return { dim: two ? 'Dimension: click where it goes. Above or below measures across, beside measures up; hold Shift to measure along' : DR.pick ? 'Dimension: click the second corner or centre, in the same view · Esc: start again' : 'Dimension: click two corners or centres of a view, then where it goes; or a circle for its diameter, an arc for its radius',
     ang: DR.lines.length === 2 ? 'Angle: click where it goes' : DR.lines.length ? 'Angle: click the second straight line, in the same view · Esc: start again' : 'Angle: click two straight lines of a view, then where it goes',
     note: DR.noteTip ? 'Note: click where its text goes' : 'Note: click where the text goes; for a leader, click a corner or a round edge first',
     balloon: 'Balloon: click a corner or a round edge of a part, in any view',
@@ -185,26 +187,37 @@ export function drwHint() {
 }
 function drwHintShown() { const el = document.getElementById('hint'), t = drwHint(); if (el && app.drw && el.textContent !== t) el.textContent = t; }
 /* what of the model a view shows, for a click to hold to: the corners that are drawn as points (not a round edge's seam,
-   nor a place where a line only carries on), each round edge's steps that are drawn, and the points drawn that no
-   corner of the model is at (where a cut or an outline ends). In a section, only what is left after the cut; in a
+   nor a place where a line only carries on), each round edge's steps that are drawn, the corners a section's cut
+   makes, the centres of the round edges seen end on (marked: the centre mark is drawn, or the whole circle; one of
+   each, of the edge nearest the eye, the smallest of those), and the points drawn and marks that nothing can be held to
+   at (loose, unheld: where an outline ends, say). In a section, only what is left after the cut; in a
    detail, only what is inside its circle. Kept until the model or the view changes. */
 function drwShown(v) {
   const D = app.drw, Dv = D.views.find(x => x.id === v.id), key = JSON.stringify([v.id, D.hidden, v.F, Dv && Dv.c, Dv && Dv.r]);
   if (DR.shown.has(key)) return DR.shown.get(key);
-  const dv = DR.drawn.layout.data.views[v.id], out = { points: [], edges: [], centres: [], loose: [] };
+  const dv = DR.drawn.layout.data.views[v.id], out = { points: [], cuts: [], edges: [], centres: [], loose: [], unheld: [] };
   if (!dv) return out;
   const runs = D.hidden ? dv.vis.concat(dv.hid) : dv.vis, drawn = drawnPoints(runs), held = new Set(), n = v.F.n, cut = v.F.cut;
   const cell = q => Math.round(q[0] / 0.01) + ',' + Math.round(q[1] / 0.01), at = new Map();
+  const pointAt = q => [...at.get(cell(q)) || []].find(k => Math.hypot(drawn[k][0] - q[0], drawn[k][1] - q[1]) < 2e-3), detail = Dv && Dv.dir === 'detail' ? Dv : null;
+  const marks = D.marks ? dv.circles || [] : [], sameAt = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-3, depth = s => s.w[0] * n[0] + s.w[1] * n[1] + s.w[2] * n[2], rounds = [];
   drawn.forEach((p, i) => { for (const a of [-0.003, 0.003]) for (const b of [-0.003, 0.003]) { const k = cell([p[0] + a, p[1] + b]); if (!at.has(k)) at.set(k, new Set()); at.get(k).add(i); } });
   for (const s of DR.snaps) {
     if (cut && (s.w[0] - cut.o[0]) * cut.n[0] + (s.w[1] - cut.o[1]) * cut.n[1] + (s.w[2] - cut.o[2]) * cut.n[2] > 1e-6) continue;
     const q = framePoint(v.F, s.w);
-    if (Dv && Dv.dir === 'detail' && Math.hypot(q[0] - Dv.c[0], q[1] - Dv.c[1]) > Dv.r) continue;
-    if (s.kind === 'vertex') { const i = [...at.get(cell(q)) || []].find(k => Math.hypot(drawn[k][0] - q[0], drawn[k][1] - q[1]) < 2e-3); if (i !== undefined) { held.add(i); out.points.push({ s, q }); } continue; }
+    if (detail && Math.hypot(q[0] - detail.c[0], q[1] - detail.c[1]) > detail.r) continue;
+    if (s.kind === 'vertex') { const i = pointAt(q); if (i !== undefined) { held.add(i); out.points.push({ s, q }); } continue; }
     const steps = drawnSteps(s.pts.map(p => framePoint(v.F, p)), runs, 1e-3 * s.r + 1e-4), facing = Math.abs(Math.abs(s.n[0] * n[0] + s.n[1] * n[1] + s.n[2] * n[2]) - 1) < 1e-6;
-    if (!steps.length) continue;
-    out.edges.push({ s, steps, facing });
-    if (facing && s.full) out.centres.push(q);
+    if (facing) { const mark = s.full && marks.some(m => sameAt(m.c, q)); if (mark || steps.length) rounds.push({ s, q, marked: mark || (s.full && steps.length > 0), seen: steps.length > 0, d: depth(s) }); }
+    if (steps.length) out.edges.push({ s, steps, facing });
+  }
+  rounds.sort((a, b) => b.marked - a.marked || b.seen - a.seen || (Math.abs(a.d - b.d) > 1e-6 ? b.d - a.d : a.s.r - b.s.r));
+  for (const x of rounds) if (!out.centres.some(o => sameAt(o.q, x.q))) out.centres.push({ s: Object.assign({}, x.s, { at: 'centre' }), q: x.q, marked: x.marked });
+  out.unheld = marks.map(m => m.c).filter(c => !out.centres.some(o => sameAt(o.q, c)));
+  for (const k of dv.corners || []) {
+    const q = framePoint(v.F, k.w), i = pointAt(q);
+    if (i === undefined || !DR.items[k.i] || (detail && Math.hypot(q[0] - detail.c[0], q[1] - detail.c[1]) > detail.r)) continue;
+    held.add(i); out.cuts.push({ s: Object.assign({ kind: 'edge', at: 'cut', item: DR.items[k.i], ref: k.ref, w: k.w }, k.side ? { side: k.side } : {}), q });
   }
   out.loose = drawn.filter((p, i) => !held.has(i));
   DR.shown.set(key, out);
@@ -212,11 +225,12 @@ function drwShown(v) {
 }
 /* what a click at a screen point would hold to: a corner of a view, or a round edge by what is drawn of it (for a
    dimension one seen end on, for a note or a balloon any, in the isometric view too). A corner goes before the round
-   edge that ends at it. no: nearest is something that cannot be held to, and what it is ('centre', 'cut', 'end') */
+   edge that ends at it. For a dimension also a corner the cut makes, and a round edge's centre: one with a centre mark
+   if it is nearest, one that is not drawn (a fillet's) only where there is nothing else. no: nearest is something that cannot be held to, and what it is ('centre', 'cut', 'end') */
 function drwSnap(sx, sy) {
   const L = DR.drawn && DR.drawn.layout; if (!L || !L.data) return null;
   const lead = DR.tool === 'note' || DR.tool === 'balloon';
-  let corner = null, edge = null, no = null, cd = 10, ed = 7, nd = 10;
+  let corner = null, edge = null, no = null, centre = null, bare = null, cd = 10, ed = 7, nd = 10, md = 10, bd = 10;
   for (const v of L.views) {
     if (!v.box || (v.dir === 'iso' && !lead)) continue;
     if (Math.abs(sx - drwScr(v.at)[0]) > v.w * v.s * DR.cam.z / 2 + 20 || Math.abs(sy - drwScr(v.at)[1]) > v.h * v.s * DR.cam.z / 2 + 20) continue;
@@ -224,14 +238,18 @@ function drwSnap(sx, sy) {
     for (const x of S.points) { const d = off(x.q); if (d < cd) { cd = d; corner = Object.assign({}, x.s, { view: v.id }); } }
     for (const x of S.edges) { if (!lead && !x.facing) continue; for (const g of x.steps) { const d = stepOff(m, ...g) * k; if (d < ed) { ed = d; edge = Object.assign({}, x.s, { view: v.id, steps: x.steps }); } } }
     if (lead) continue;
-    for (const q of S.centres) { const d = off(q); if (d < nd) { nd = d; no = 'centre'; } }
+    // (where a corner of the part stands behind one the cut makes, the cut's is the one that is drawn)
+    for (const x of S.cuts) { const d = off(x.q); if (d < 10 && d < cd + 0.05) { cd = d; corner = Object.assign({}, x.s, { view: v.id }); } }
+    for (const x of S.centres) { const d = off(x.q); if (x.marked && d < md) { md = d; centre = Object.assign({}, x.s, { view: v.id }); } else if (!x.marked && d < bd) { bd = d; bare = Object.assign({}, x.s, { view: v.id }); } }
+    for (const q of S.unheld) { const d = off(q); if (d < nd) { nd = d; no = 'centre'; } }
     for (const q of S.loose) { const d = off(q); if (d < nd) { nd = d; no = v.F.cut ? 'cut' : 'end'; } }
   }
+  if (centre && md < cd && (DR.pick || md < ed) && !(no && nd < md)) return centre;
   const best = corner && (!edge || DR.pick || cd < ed + 4) ? corner : edge;
   if (no && (!best || (best === corner ? nd < cd : no === 'centre' && nd < ed))) return { no };
-  return best;
+  return best || bare;
 }
-const DRW_NO = { centre: 'A dimension cannot be held to a hole’s centre yet. Click its rim for its diameter, or a corner of the part.', cut: 'That corner is made by the cut, and a dimension cannot be held to it. Click a corner of the part itself, or dimension it in another view.', end: 'That is only where a line ends on the paper, not a corner of the part: a dimension cannot be held to it.' };
+const DRW_NO = { centre: 'That is the centre of a circle only the cut makes, and a dimension cannot be held to it. Click a corner of the part itself, or dimension it in another view.', cut: 'That corner is made by the cut, and a dimension cannot be held to it. Click a corner of the part itself, or dimension it in another view.', end: 'That is only where a line ends on the paper, not a corner of the part: a dimension cannot be held to it.' };
 /* the straight line of a view nearest a screen point, with the corners at its ends (for an angle) */
 function drwLineAt(sx, sy) {
   const L = DR.drawn && DR.drawn.layout; if (!L) return null;
@@ -249,7 +267,7 @@ function drwLineAt(sx, sy) {
   }
   if (!best) return null;
   // its ends as corners of the model (so the angle follows the model)
-  const v = L.views.find(x => x.id === best.view), cornerAt = q => { let s0 = null, d0 = 1e-3; for (const s of DR.snaps) if (s.kind === 'vertex') { const p = framePoint(v.F, s.w), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < d0) { d0 = d; s0 = Object.assign({ view: v.id }, s); } } return s0; };
+  const v = L.views.find(x => x.id === best.view), cornerAt = q => { let s0 = null, d0 = 1e-3; for (const x of drwShown(v).cuts) if (Math.hypot(x.q[0] - q[0], x.q[1] - q[1]) < d0) return Object.assign({ view: v.id }, x.s); for (const s of DR.snaps) if (s.kind === 'vertex') { const p = framePoint(v.F, s.w), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < d0) { d0 = d; s0 = Object.assign({ view: v.id }, s); } } return s0; };
   best.corners = best.ends.map(cornerAt);
   return best;
 }
@@ -278,8 +296,9 @@ function drwPlacing(m) {
   return { id: 'new', view: v.id, t: 'lin', dir, off };
 }
 async function drwRefs(snaps) {
-  const got = await kernelAsk('drawLocate', { reqs: snaps.map(s => ({ doc: s.item.doc, part: s.item.part, p: s.item.p, q: s.item.q, pick: { part: s.item.part, kind: s.kind, index: s.index } })) });
-  return got.map((g, i) => (g && g.ref ? Object.assign({ ref: g.ref }, snaps[i].item.inst ? { inst: snaps[i].item.inst } : {}) : null));
+  // (a corner the cut makes came with its ref, from the kernel's own finding of it)
+  const ask = snaps.filter(s => !s.ref), got = ask.length ? await kernelAsk('drawLocate', { reqs: ask.map(s => Object.assign({ doc: s.item.doc, part: s.item.part, p: s.item.p, q: s.item.q, pick: { part: s.item.part, kind: s.kind, index: s.index } }, s.at ? { at: s.at } : {})) }) : [];
+  return snaps.map(s => { const ref = s.ref || (got[ask.indexOf(s)] || {}).ref; return ref ? Object.assign({ ref }, s.item.inst ? { inst: s.item.inst } : {}, s.at ? { at: s.at } : {}, s.side ? { side: s.side } : {}) : null; });
 }
 /* a note or a balloon under the pointer */
 const drwMarkAt = (sx, sy) => { const q = drwMm(sx, sy), inn = h2 => q[0] >= h2[0] && q[0] <= h2[2] && q[1] >= h2[1] && q[1] <= h2[3], d = DR.drawn; if (!d) return null; const b = (d.balloons || []).find(x => inn(x.hit)); if (b) return { kind: 'balloon', id: b.id }; const n = (d.notes || []).find(x => inn(x.hit)); return n ? { kind: 'note', id: n.id } : null; };
@@ -320,7 +339,7 @@ export function drwMove(e, sx, sy) {
     }
     emit('view'); return;
   }
-  if (DR.tool === 'dim' || DR.tool === 'balloon' || (DR.tool === 'note' && !DR.noteTip)) { const s = DR.tool === 'dim' && DR.pick && DR.pick2 ? null : drwSnap(sx, sy); DR.hover = s && !s.no && !(DR.tool === 'dim' && DR.pick && s.kind === 'edge') ? s : null; emit('view'); }
+  if (DR.tool === 'dim' || DR.tool === 'balloon' || (DR.tool === 'note' && !DR.noteTip)) { const s = DR.tool === 'dim' && DR.pick && DR.pick2 ? null : drwSnap(sx, sy); DR.hover = s && !s.no && !(DR.tool === 'dim' && DR.pick && s.kind === 'edge' && !s.at) ? s : null; emit('view'); }
   else if (DR.tool === 'ang') { DR.hover = DR.lines.length < 2 ? drwLineAt(sx, sy) : null; emit('view'); }
   else if (DR.tool === 'section' || DR.tool === 'detail') emit('view');
 }
@@ -407,8 +426,8 @@ export async function drwUp(e, sx, sy) {
   }
   const s = drwSnap(sx, sy);
   if (s && s.no) { toast(DRW_NO[s.no]); return; }
-  if (!s) { toast(DR.pick ? 'Click a second corner in the same view, or Esc to start again' : 'Click a corner of a view, then another, then where the dimension goes; or click a circle for its diameter, an arc for its radius'); return; }
-  if (s.kind === 'edge' && !DR.pick) {
+  if (!s) { toast(DR.pick ? 'Click a second corner or centre in the same view, or Esc to start again' : 'Click a corner or a centre of a view, then another, then where the dimension goes; or click a circle for its diameter, an arc for its radius'); return; }
+  if (s.kind === 'edge' && !s.at && !DR.pick) {
     if (!editGate()) return;
     const refs = await drwRefs([s]);
     if (!refs[0]) { toast('That circle could not be held to', true); return; }
@@ -417,10 +436,14 @@ export async function drwUp(e, sx, sy) {
     D.dims.push({ id: sketchId('q'), view: s.view, t: s.full ? 'dia' : 'rad', ang: Math.atan2(-(q[1] - C[1]), q[0] - C[0]) * 180 / Math.PI, off: 8, a: refs[0] });
     changed(); return;
   }
-  if (s.kind !== 'vertex') { toast('A length goes from corner to corner: click a second corner, or Esc to start again'); return; }
+  if (s.kind !== 'vertex' && !s.at) { toast('A length goes from corner to corner, or to a centre: click a second one, or Esc to start again'); return; }
   if (!DR.pick) DR.pick = s;
-  else if (s.view !== DR.pick.view) toast('Both corners are in one view');
-  else if (Math.hypot(s.w[0] - DR.pick.w[0], s.w[1] - DR.pick.w[1], s.w[2] - DR.pick.w[2]) > 1e-9) DR.pick2 = s;
+  else if (s.view !== DR.pick.view) toast('Both ends are in one view');
+  else {
+    // (two of them one behind the other in this view have no length between them here)
+    const F = L.views.find(x => x.id === s.view).F, a = framePoint(F, s.w), c = framePoint(F, DR.pick.w);
+    if (Math.hypot(a[0] - c[0], a[1] - c[1]) > 1e-6) DR.pick2 = s;
+  }
   emit('view');
 }
 export function drwWheel(sx, sy, f) { if (!DR.cam) return; const z = Math.max(0.3, Math.min(40, DR.cam.z / f)), q = drwMm(sx, sy); DR.cam.z = z; DR.cam.x = sx - q[0] * z; DR.cam.y = sy - q[1] * z; emit('view'); }
@@ -568,7 +591,7 @@ export function renderDrw() {
     h('h2', { class: 'cad-shead' }, 'Dimensions (' + D.dims.length + ')'),
     D.dims.length ? h('ul', { class: 'cad-plist', id: 'drwDims' }, ...D.dims.map(d => { const g = DR.drawn && DR.drawn.dims.find(x => x.id === d.id), v = D.views.find(x => x.id === d.view); return h('li', { class: 'cad-irow' + (DR.sel === d.id ? ' picked' : '') + (g ? '' : ' hid'), 'data-dim': d.id, title: g ? 'Click to select; drag it on the sheet to move it' : 'What this held to is no longer on the model', onclick: e => { if (e.target.closest('button')) return; DR.sel = d.id; emit('view'); renderDrw(); } },
       h('span', { class: 'nm' }, (g ? (g.g.label || g.g.text) + (d.t === 'ang' || /^M/.test(g.g.text) || d.tol ? '' : ' mm') : 'lost') + ' · ' + (v ? vname(v) : '?') + DIM_KIND[d.t]), h('button', { type: 'button', class: 'cad-eye', title: 'Delete this dimension', 'aria-label': 'Delete this dimension', 'data-icon': 'trash', onclick: () => deleteDim(d.id) })); }))
-      : h('p', { class: 'cad-empty' }, 'None yet. Click Dimension, then two corners of a view and where it goes, or a circle or an arc. Overall sizes adds each view’s width and height.'),
+      : h('p', { class: 'cad-empty' }, 'None yet. Click Dimension, then two corners or centres of a view and where it goes, or a circle or an arc. Overall sizes adds each view’s width and height.'),
     ...tolBox,
     h('h2', { class: 'cad-shead' }, 'Notes (' + D.notes.length + ')'), noteRows,
     D.balloons.length ? h('p', { class: 'rt-subsmall' }, D.balloons.length + (D.balloons.length === 1 ? ' balloon' : ' balloons') + ' on this sheet: drag one to move it, select it and press Delete to take it off.') : null];

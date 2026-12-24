@@ -1424,11 +1424,11 @@ export function makeKernel(oc) {
     const keepLast = last, byDoc = new Map(), out = [];
     try {
       // (every studio made first: making one lets go of the kernel's passing objects, a place's transform among them)
-      for (const it of items) if (!byDoc.has(it.doc.id)) { regen(it.doc, {}); byDoc.set(it.doc.id, { S: last.S, doc: last.doc }); }
+      for (const it of items) if (!byDoc.has(it.doc.id)) { regen(it.doc, {}); byDoc.set(it.doc.id, { S: last.S, doc: last.doc, vars: last.vars }); }
       for (const it of items) {
         const D = byDoc.get(it.doc.id), b = D.S.parts.find(x => x.id === it.part);
         if (!b) throw new Error('a part of the assembly is not in its Part Studio any more');
-        out.push({ b, it, S: D.S, t: trsfOf(it.p, it.q), look: Object.assign({}, partLook(D.doc, b.id, D.S.parts.indexOf(b)), it.name ? { name: it.name } : {}) });
+        out.push({ b, it, S: D.S, doc: D.doc, vars: D.vars, t: trsfOf(it.p, it.q), look: Object.assign({}, partLook(D.doc, b.id, D.S.parts.indexOf(b)), it.name ? { name: it.name } : {}) });
       }
     } finally { last = keepLast; }
     return out;
@@ -1471,6 +1471,155 @@ export function makeKernel(oc) {
     if (k === 1) return { pts: P, k };
     return { pts: Array.from({ length: n0 * k + 1 }, (_, i) => (i % k ? at(i, n0 * k) : P[i / k])), k };
   }
+  /* a vector turned by a quaternion */
+  const turnQ = (q, v) => { const [x, y, z, w] = q, ux = [x, y, z], t = v3.mul(v3.cross(ux, v), 2), c = v3.cross(ux, t); return [v[0] + w * t[0] + c[0], v[1] + w * t[1] + c[1], v[2] + w * t[2] + c[2]]; };
+  /* ---------- the edges a drawing's dimension holds to by more than a corner ----------
+     The centre of a round edge, and the corner a section's plane makes where it crosses an edge: each is held by its
+     edge, known by the two faces it lies between. The faces a feature numbers by where they stand (a hole's are: all of
+     a Hole feature's faces in one count) change numbers when one of them moves past another, so those names are not
+     held to as they are. A hole's face is named here by the point of the sketch the hole stands on and what it is of the
+     hole: <hole>.@<point>.<w the wall, b a counterbore's wall, f its floor, s a countersink, e the end>.
+     firmOf: for each face of a body its names in that form, null for one that a rebuild may give to another face.
+     x: { b, S, doc, vars } */
+  function firmOf(x) {
+    const { b, S, doc, vars } = x;
+    if (b.firm) return b.firm;
+    edgesOf(b);
+    const feat = id => doc.features.find(f => f.id === id), beside = i => [...new Set(b.edgeFaces.filter(fs => fs.includes(i)).flat())].filter(k => k !== i);
+    const round = fc => { const s = T(new oc.BRepAdaptor_Surface(fc, true)), k = surfType(fc), g = k === 'cylinder' ? T(s.Cylinder()) : k === 'cone' ? T(s.Cone()) : null; return g && { p: xyz(T(T(g.Axis()).Location())), r: k === 'cylinder' ? g.Radius() : 0, half: k === 'cone' ? Math.abs(g.SemiAngle()) : 0 }; };
+    const same = (p, q) => Math.abs(p - q) < 1e-6;
+    const role = (f, i) => {
+      const k = surfType(b.faces[i]), R = f.kind === 'cbore' ? fieldValue(f, 'cbDia', vars, 'len') / 2 : 0;
+      if (k === 'cylinder') return R && same(round(b.faces[i]).r, R) ? 'b' : 'w';
+      if (k === 'plane') return R && beside(i).some(n => surfType(b.faces[n]) === 'cylinder' && same(round(b.faces[n]).r, R)) ? 'f' : 'e';
+      if (k !== 'cone') return null;
+      const sink = f.kind === 'csink' ? fieldValue(f, 'csAngle', vars, 'ang') / 2 : 0;
+      // (a countersink of the drill point's own angle is not told from it)
+      return !sink ? 'e' : same(sink, 59) ? null : same(round(b.faces[i]).half, sink * DEGR) ? 's' : 'e';
+    };
+    const holeName = (id, base, i) => {
+      let f = feat(id);
+      // (the copies of a hole that stands alone are numbered by the pattern)
+      if (f && f.items && f.of !== 'parts' && f.items.length === 1) f = feat(f.items[0]);
+      if (!f || f.type !== 'hole' || !S.sketches[f.sketch]) return null;
+      const sk = S.sketches[f.sketch], pts = sk.ents.filter(e => e.t === 'point' && !e.k), tool = S.tools[f.id] && S.tools[f.id].tool;
+      let who = pts.length === 1 ? pts[0] : null;
+      if (!who && tool) {
+        // which of several: the one whose axis this face of the drill is round
+        const t = tool.names.findIndex(ns => ns.includes(base));
+        if (t < 0) return null;
+        const ax = round(tool.faces[t]), p = ax ? ax.p : centreOf(tool, t);
+        who = pts.find(e => v3.len(v3.cross(v3.sub(p, toWorld(sk.frame, e.c)), sk.frame.n)) < 1e-5);
+      }
+      const what = who && role(f, i);
+      return what ? f.id + '.@' + who.id + '.' + what : null;
+    };
+    const firm = (i, nm, deep) => {
+      const cut = nm.indexOf('~'), base = cut < 0 ? nm : nm.slice(0, cut), copy = cut < 0 ? '' : nm.slice(cut), m = /^(.+)\.(d?m\d+|side|r([0-9a-z]+)(\.\d+)?)$/.exec(base);
+      if (!m) return nm;
+      const f = feat(m[1]);
+      if (m[3] === undefined) { const h = m[2][0] === 'm' ? holeName(m[1], base, i) : null; return h && h + copy; }
+      if (!f || (f.type !== 'fillet' && f.type !== 'chamfer')) return nm;
+      // a round or a bevel is named after the two faces it lies between: as firm as they are
+      if (m[4] || deep) return null;
+      const by = beside(i), of = k => b.names[k][0];
+      for (const p of by) for (const q of by) if (p < q && hashText([2166136261, 1], [of(p), of(q)].sort().join('|'))[0].toString(36) === m[3]) return [p, q].every(k => firm(k, of(k), true) === of(k)) ? nm : null;
+      return null;
+    };
+    b.firm = b.names.map((ns, i) => ns.map(nm => { try { return firm(i, nm); } catch (err) { return null; } }));
+    return b.firm;
+  }
+  const firmName = (x, i) => firmOf(x)[i].find(Boolean) || null;
+  /* the edges between two faces so named (every piece, where an edge is broken): in the part they were on, or failing
+     that in another. D: { S, doc, vars } */
+  function edgesHeld(D, ref) {
+    for (const b of [bodyFor(D.S, ref), ...D.S.parts].filter(Boolean)) {
+      edgesOf(b);
+      const firm = firmOf(Object.assign({ b }, D)), has = (i, n) => b.names[i].includes(n) || firm[i].includes(n), [n0, n1] = ref.faces, js = [];
+      b.edgeFaces.forEach((fs, j) => { if (fs.length === 2 ? (has(fs[0], n0) && has(fs[1], n1)) || (has(fs[0], n1) && has(fs[1], n0)) : fs.length === 1 && has(fs[0], n0) && (n1 === undefined || n1 === n0)) js.push(j); });
+      if (js.length) return { b, js };
+    }
+    return null;
+  }
+  /* the round edges of the hole one of the ref's faces is of, whatever is left of it (a counterbored hole made plain has
+     no counterbore's rim, but its centre is where it was) */
+  function holeRims(D, ref) {
+    const parts = n => /^(.+\.@[^.~]+)\.\w(~.*)?$/.exec(n || ''), of = ref.faces.map(parts).find(Boolean);
+    if (!of) return null;
+    const mine = n => { const m = parts(n); return !!m && m[1] === of[1] && m[2] === of[2]; };
+    for (const b of [bodyFor(D.S, ref), ...D.S.parts].filter(Boolean)) {
+      const es = edgesOf(b), firm = firmOf(Object.assign({ b }, D)), js = [];
+      b.edgeFaces.forEach((fs, j) => { if (fs.some(i => firm[i].some(mine)) && roundOf(es[j])) js.push(j); });
+      if (js.length) return { b, js };
+    }
+    return null;
+  }
+  const roundOf = e => { const c = T(new oc.BRepAdaptor_Curve(e)); if (c.GetType() !== oc.GeomAbs_CurveType.GeomAbs_Circle) return null; const ci = T(c.Circle()), ax = T(ci.Axis()); return { c: xyz(T(ax.Location())), n: xyz(T(ax.Direction())), r: ci.Radius(), from: xyz(T(c.Value(c.FirstParameter()))), sweep: c.LastParameter() - c.FirstParameter() }; };
+  /* the ref of a round edge for its centre: the edge itself, or, if one of its faces has no firm name (a bevelled hole's
+     rim), another round edge about the same axis whose faces have */
+  function centreRef(x, j) {
+    const { b } = x, es = edgesOf(b), g = roundOf(es[j]), firm = k => b.edgeFaces[k].length > 0 && b.edgeFaces[k].every(i => firmName(x, i));
+    let best = j;
+    if (g && !firm(j)) { let bd = Infinity; es.forEach((e, k) => { const o = roundOf(e); if (!o || v3.len(v3.cross(o.n, g.n)) > 1e-6 || v3.len(v3.cross(v3.sub(o.c, g.c), g.n)) > 1e-6 || !firm(k)) return; const d = near(o.c, g.c); if (d < bd) { bd = d; best = k; } }); }
+    return { kind: 'edge', part: b.id, faces: b.edgeFaces[best].map(i => firmName(x, i) || b.names[i][0]), pt: midOf(b, best).map(r6) };
+  }
+  /* where an edge goes through the plane at o with normal n: [{ p, side }] (side: for a circle, which is crossed twice,
+     the way from the middle of the two towards this one) */
+  function crossings(e, o, n) {
+    const off = p => v3.dot(v3.sub(p, o), n), g = roundOf(e);
+    if (g) {
+      const t = v3.cross(n, g.n), tl = v3.len(t);
+      if (tl < 1e-6) return [];
+      const u = v3.mul(t, 1 / tl), m = v3.unit(v3.cross(g.n, u)), d = -off(g.c) / v3.dot(m, n);
+      if (Math.abs(d) > g.r - 1e-6) return [];
+      const a = v3.mul(v3.sub(g.from, g.c), 1 / g.r), b = v3.cross(g.n, a), h = Math.sqrt(g.r * g.r - d * d);
+      return [u, v3.mul(u, -1)].map(s => ({ p: v3.add(g.c, v3.add(v3.mul(m, d), v3.mul(s, h))), side: s })).filter(x => { const q = v3.sub(x.p, g.c), w = Math.atan2(v3.dot(q, b), v3.dot(q, a)), tol = 1e-6 / g.r; return (w < -tol ? w + 2 * Math.PI : w) <= g.sweep + tol; });
+    }
+    const c = T(new oc.BRepAdaptor_Curve(e)), t0 = c.FirstParameter(), t1 = c.LastParameter(), at = t => xyz(T(c.Value(t)));
+    if (c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Line) {
+      const a = at(t0), b = at(t1), da = off(a), db = off(b);
+      if (Math.abs(da - db) < 1e-6 || Math.min(da, db) > 1e-7 || Math.max(da, db) < -1e-7) return [];
+      return [{ p: v3.add(a, v3.mul(v3.sub(b, a), Math.max(0, Math.min(1, da / (da - db))))) }];
+    }
+    const N = 128, T_ = i => t0 + (t1 - t0) * i / N, ds = Array.from({ length: N + 1 }, (_, i) => off(at(T_(i)))), out = [];
+    if (ds.every(d => Math.abs(d) < 1e-6)) return [];
+    const put = p => { if (!out.some(x => near(x.p, p) < 1e-5)) out.push({ p }); };
+    for (let i = 0; i <= N; i++) {
+      if (Math.abs(ds[i]) < 1e-7) { put(at(T_(i))); continue; }
+      if (i === N || Math.abs(ds[i + 1]) < 1e-7 || ds[i] * ds[i + 1] > 0) continue;
+      let a = T_(i), b = T_(i + 1); for (let k = 0; k < 60; k++) { const mid = (a + b) / 2; if (off(at(mid)) * ds[i] > 0) a = mid; else b = mid; }
+      put(at((a + b) / 2));
+    }
+    return out;
+  }
+  /* the one crossing meant, of all there are on the edges held to; none if there is any doubt which it is */
+  function crossingOf(all, side) {
+    const xs = []; for (const x of all) if (!xs.some(y => near(x.p, y.p) < 1e-5)) xs.push(x);
+    if (!side) return xs.length === 1 ? xs[0] : null;
+    const way = x => x.side || (xs.length === 2 ? v3.unit(v3.sub(x.p, xs.find(y => y !== x).p)) : null), on = xs.filter(x => { const w = way(x); return w && v3.dot(w, side) > 0.5; });
+    return on.length === 1 ? on[0] : null;
+  }
+  /* the corners a section's plane makes on a part, in the part's own millimetres: each where it crosses an edge between
+     two faces with firm names, and only if that says which corner it is for good. (Where the plane goes through a corner
+     the part has, that corner is there to hold to) */
+  function cutCorners(x, o, n) {
+    const { b } = x, es = edgesOf(b), hits = [], out = [];
+    es.forEach((e, j) => { if (b.edgeFaces[j].length === 2) { const xs = crossings(e, o, n); if (xs.length) hits.push({ j, xs }); } });
+    if (!hits.length) return out;
+    const own = vertsOf(b).filter((v, k) => vertFaces(b)[k].length > 2).map(v => xyz(T(oc.BRep_Tool.Pnt(v)))).filter(p => Math.abs(v3.dot(v3.sub(p, o), n)) < 1e-5), firm = firmOf(x);
+    for (const { j, xs } of hits) {
+      const [f0, f1] = b.edgeFaces[j], faces = [firmName(x, f0), firmName(x, f1)];
+      if (!faces[0] || !faces[1]) continue;
+      const has = (i, nm) => b.names[i].includes(nm) || firm[i].includes(nm);
+      const all = hits.filter(h => { const [a, c] = b.edgeFaces[h.j]; return (has(a, faces[0]) && has(c, faces[1])) || (has(a, faces[1]) && has(c, faces[0])); }).flatMap(h => h.xs);
+      for (const y of xs) {
+        if (own.some(p => near(p, y.p) < 1e-5)) continue;
+        const two = all.filter(z => near(z.p, y.p) > 1e-5), side = y.side || (two.length ? v3.unit(v3.sub(y.p, two[0].p)) : null), got = crossingOf(all, side);
+        if (got && near(got.p, y.p) < 1e-5) out.push(Object.assign({ j, p: y.p, ref: { kind: 'edge', part: b.id, faces, pt: midOf(b, j).map(r6) } }, side ? { side: side.map(r6) } : {}));
+      }
+    }
+    return out;
+  }
   /* ---------- a drawing: parts seen square on from a direction, as lines on paper ----------
      items as an assembly's (a Part Studio's parts are items at the origin). views: [{ id, n, x }]: n towards the
      eye, x across the paper (up the paper is n × x). Each view comes back as the lines that show and the lines
@@ -1482,13 +1631,14 @@ export function makeKernel(oc) {
       // how far a curve may be from the lines it is drawn as: 0.01 mm on the paper with the parts right across an A2 sheet
       const fine = 2.5e-5 * Math.max(1e-3, ...shapes.map(sh => { const bb = bbox(sh); return bb ? near(bb[0], bb[1]) : 0; }));
       // each part's threads, where the drawing has it
-      const turnQ = (q, v) => { const [x, y, z, w] = q, ux = [x, y, z], t = v3.mul(v3.cross(ux, v), 2), c = v3.cross(ux, t); return [v[0] + w * t[0] + c[0], v[1] + w * t[1] + c[1], v[2] + w * t[2] + c[2]]; };
       const threads = bodies.flatMap(x => { let ts = []; try { ts = threadsOf(x.S, x.b); } catch (err) { ts = []; } const q = x.it.q || [0, 0, 0, 1], p = x.it.p || [0, 0, 0]; return ts.map(t => Object.assign({}, t, { from: v3.add(turnQ(q, t.from), p), dir: turnQ(q, t.dir) })); });
       for (const v of views) {
         const res = { id: v.id, vis: [], hid: [], cut: [], circles: [], threads: [] };
         const up = v3.cross(v.n, v.x), P2 = p => [+v3.dot(p, v.x).toFixed(6), +v3.dot(p, up).toFixed(6)];
         let shown = shapes;
         if (v.cut) {
+          // (corners: what a dimension can hold to of the corners the cut makes, each with its item's place in the list)
+          res.corners = bodies.flatMap((x, i) => { const { q = [0, 0, 0, 1], p = [0, 0, 0] } = x.it, back = [-q[0], -q[1], -q[2], q[3]]; try { return cutCorners(x, turnQ(back, v3.sub(v.cut.o, p)), turnQ(back, v.cut.n)).map(k => Object.assign({ i, w: v3.add(turnQ(q, k.p), p), ref: k.ref }, k.side ? { side: k.side } : {})); } catch (err) { return []; } });
           // a section: the half of space on the eye's side of the plane taken away, and the faces left on the plane hatched
           const big = Math.max(1000, ...shapes.map(sh => { const bb = bbox(sh); return bb ? near(bb[0], bb[1]) * 4 : 0; }));
           const pf = T(new oc.BRepBuilderAPI_MakeFace(T(new oc.gp_Pln(pnt(v.cut.o), gdir(v.cut.n))), -big, big, -big, big)).Face();
@@ -1570,19 +1720,28 @@ export function makeKernel(oc) {
   }
   /* what a drawing's dimensions hold to, found on the model as it is now. reqs: [{ doc, part, p, q, ref }] (ref: a
      corner's or an edge's, as refs gives them): a corner's place; a round edge's centre, radius and axis; where the
-     assembly puts them. null where it is gone. And the refs of picks, for a studio that is not the one in hand. */
+     assembly puts them. null where it is gone. at: a place on the edge instead, 'centre' (its centre) or 'cut' (where
+     cut, a section's plane, crosses it; side: which of two). And the refs of picks, for a studio that is not the one
+     in hand. */
   function drawLocate(reqs) {
     const keepLast = last, out = [];
     try {
       const byDoc = new Map();
-      for (const r of reqs) if (!byDoc.has(r.doc.id)) { regen(r.doc, {}); byDoc.set(r.doc.id, last.S); }
+      for (const r of reqs) if (!byDoc.has(r.doc.id)) { regen(r.doc, {}); byDoc.set(r.doc.id, { S: last.S, doc: last.doc, vars: last.vars }); }
       for (const r of reqs) {
-        const S = byDoc.get(r.doc.id), q = r.q || [0, 0, 0, 1], p = r.p || [0, 0, 0];
-        const put = v => { const [x, y, z, w] = q, ux = [x, y, z], t = v3.mul(v3.cross(ux, v), 2), c = v3.cross(ux, t); return [v[0] + w * t[0] + c[0] + p[0], v[1] + w * t[1] + c[1] + p[1], v[2] + w * t[2] + c[2] + p[2]]; };
-        const turn = v => { const o = put([0, 0, 0]), e = put(v); return v3.sub(e, o); };
+        const D = byDoc.get(r.doc.id), S = D.S, q = r.q || [0, 0, 0, 1], p = r.p || [0, 0, 0];
+        const turn = v => turnQ(q, v), put = v => v3.add(turn(v), p);
         try {
+          if (r.pick && r.at === 'centre') { const b = S.parts.find(x => x.id === r.pick.part); out.push({ ref: centreRef(Object.assign({ b }, D), r.pick.index) }); continue; }
           if (r.pick) { const ref = refOf(S, r.pick); out.push({ ref }); continue; }
           if (r.ref.kind === 'vertex') { out.push({ pt: put(findVertex(S, r.ref)) }); continue; }
+          if (r.at) {
+            const hit = edgesHeld(D, r.ref) || (r.at === 'centre' ? holeRims(D, r.ref) : null), es = hit && edgesOf(hit.b);
+            if (!hit) { out.push(null); continue; }
+            if (r.at === 'centre') { const j = hit.js.reduce((a, k) => (near(midOf(hit.b, k), r.ref.pt) < near(midOf(hit.b, a), r.ref.pt) ? k : a)), g = roundOf(es[j]); out.push(g && { pt: put(g.c) }); continue; }
+            const back = [-q[0], -q[1], -q[2], q[3]], o = r.cut && turnQ(back, v3.sub(r.cut.o, p)), n = r.cut && turnQ(back, r.cut.n), x = o && crossingOf(hit.js.flatMap(j => crossings(es[j], o, n)), r.side);
+            out.push(x ? { pt: put(x.p) } : null); continue;
+          }
           const hit = findEdge(S, r.ref, true), e = edgesOf(hit.b)[hit.j], c = T(new oc.BRepAdaptor_Curve(e));
           if (c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Circle) { const ci = T(c.Circle()), ax = T(ci.Axis()); out.push({ c: put(xyz(T(ax.Location()))), r: ci.Radius(), n: turn(xyz(T(ax.Direction()))) }); }
           else out.push(null);

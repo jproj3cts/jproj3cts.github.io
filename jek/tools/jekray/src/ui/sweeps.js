@@ -1,6 +1,6 @@
 import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
-import { V, project, selectedId } from '../state/project.js';
+import { V, future, project, selectedId } from '../state/project.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
 import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceAdoptable, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
 import { lightMs } from '../engines/screen-stats.js';
@@ -340,9 +340,10 @@ export function sweepsCarry(was, kept) {
   for (const [id, path, v] of kept || []) { const el = getEl(id); if (el) began.set(el, Object.assign({}, began.get(el), { [path]: { v, at: getPath(el, path), on: true } })); }
 }
 /* Sweeps stopped by hand (Pause, Pause all): one Undo step, back to where each stood as it began to play, and none where
-   nothing has moved. Play itself is no step: it changes nothing of what the bench is set to */
+   nothing has moved. Play itself is no step: it changes nothing of what the bench is set to. Nor is a stop while there is
+   something to redo: a step of its own there would take Redo away for a pause */
 function stopStep(stop) {
-  if (!playing.size ) { stop(); return; }
+  if (!playing.size || future.length) { stop(); return; }
   const before = snapshot(), list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([el, path]) => beganOf(el, path) && beganOf(el, path).from !== undefined).map(([el, path]) => [el, path, beganOf(el, path).from]);
   stop();
   if (list.some(([el, path, from]) => !isPlaying(el, path) && getPath(el, path) !== from)) checkpointWith(before);

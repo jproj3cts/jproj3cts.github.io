@@ -42,6 +42,8 @@ export async function checkPanels(b, base, ok, shot) {
   ok('A double-click on OK does not open the feature behind the panel (CB-137)', !r.open && r.n === 2 && r2 === 'face' && !/Editing/.test(r3), JSON.stringify([r, r2, r3]));
   await wait(600); await q.mouse.dblclick(p[0], p[1], { delay: 40 }); await settle();
   ok('… and a double-click that is on the view still does (CB-137)', (await state()).open, await said());
+  await cancel(); await wait(1600); await q.mouse.move(p[0], p[1]); await q.mouse.down({ clickCount: 2 }); await q.mouse.up({ clickCount: 2 }); await settle();
+  ok('… and the second click alone, its first in another tab, opens nothing (CB-127)', !(await state()).open, await said());
   await cancel();
   await load(topped(60, 40, 10).d); await view('top'); await start('hole'); await click([30, 20, 10]);
   { const o = await q.locator('.rt-toastact').boundingBox(); await q.mouse.dblclick(o.x + o.width / 2, o.y + o.height / 2, { delay: 40 }); }

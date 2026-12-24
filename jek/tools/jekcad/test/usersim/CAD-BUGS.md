@@ -609,3 +609,9 @@ CB-166 REPRODUCED, all parts.
 Fixed on 24 Dec 2026, sketches, merged from qa-fix-sketch3 with tests: CB-119, 134, 135 (new work; a saved edge come loose is warned of), 138 (Finish),
 141, 142 (in sketches; panels and Variables still take 12,500), 146 (a click with nothing typed places the box), 159 a and c, 160, 161, 162, 164, 168, 171.
 Dragging in 240 shapes: longest freeze 965 ms, now none; 120 shapes 180 ms, now none. The regions found are the same as before in 400 random sketches.
+
+Fixed on 24 Dec 2026, panels and saving, with tests: CB-120, 121, 122, 123, 124, 125 (its words), 126, 127, 128 (its words and the "copy" mark), 129,
+136 (JEKsuite declines to compare or merge JEKcad, JEKion and Box files; a true comparison needs shared/), 137, 138, 139, 140, 143, 144 (not the type
+and size), 145 (its words), 147, 148, 163 (said when something chosen lies inside what was left out), 170 (the picture).
+For the owner: shared/: Delete under the pointer after Make a link; no word that Undo is cleared by a newer version; compare and merge for JEKcad, JEKion
+and Boxes (they also miss a JEKray bench's boxes and a coating's tol); CB-133; Hole remembering its type and size.

@@ -4,15 +4,16 @@ import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { drwDxf, drwPdf } from '../ui/drawing.js';
 import { asmItems, bomOf } from '../ui/assembly.js';
 import { bomCsv, drawingFile } from '../core/drawing.js';
-import { editGate, app, askFirst, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, toast } from '../ui/app.js';
+import { editGate, app, askFirst, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, stepBack, toast, toastOffStaying, undo } from '../ui/app.js';
 import { track } from '../../../shared/io/usage.js';
 import { CAD_FORMAT, CAD_STORE_KEY, appliedCount, newDoc, newFeature, partLook } from '../core/doc.js';
 import { h } from '../../../shared/ui/dom.js';
 import { chooseFile } from '../../../shared/io/my-files.js';
 import { kernelAsk } from '../page/kernel.js';
 import { fit } from '../ui/view3d.js';
-import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../shared/io/earlier.js';
+import { benchKeeper, earlierDialog, keptHead, linkKept, wireKeeper } from '../../../shared/io/earlier.js';
 import { placeNew } from '../../../shared/core/bench-place.js';
+import { copyHere, keepState, leftOf, openLeaves, openWork, reopenWork } from './unfinished.js';
 import { cloud, cloudOpening, saveBench, saver, savesToCloud } from './cloud.js';
 import { downloaded, hereSays } from '../../../shared/io/cloud-save.js';
 
@@ -28,36 +29,51 @@ export const keeper = benchKeeper({
   may: () => !TEST_MODE && !EMBED && !!app.file && keepHere(), parts: cadParts,
 });
 /* how much is in a document: the features of its Part Studios, an Assembly's parts, a Drawing's views */
-function cadParts(d) { return (d.tabs || [d]).reduce((n, t) => { const x = t.doc || t; return n + ['features', 'instances', 'views'].reduce((k, a) => k + (Array.isArray(x[a]) ? x[a].length : 0), 0); }, 0); }
+export function cadParts(d) { return (d.tabs || [d]).reduce((n, t) => { const x = t.doc || t; return n + ['features', 'instances', 'views'].reduce((k, a) => k + (Array.isArray(x[a]) ? x[a].length : 0), 0); }, 0); }
 /* the document and its cloud link, kept now */
-export function keepWorkNow(handed) { clearTimeout(saveTimer); saveTimer = null; try { keeper.write(handed); return true; } catch (err) { setStatus('Not autosaved: this browser has no room for it. Save it as a file.'); return false; } }
+export function keepWorkNow(handed) { clearTimeout(saveTimer); saveTimer = null; try { keeper.write(handed); keepState(handed); return true; } catch (err) { setStatus('Not autosaved: this browser has no room for it. Save it as a file.'); return false; } }
 export function scheduleSave() {
   if (TEST_MODE || EMBED) return;
   clearTimeout(saveTimer);
   // (ui/pro.js keepHere: kept signed in or not; signed out, a Part Studio cannot be changed anyway)
   saveTimer = setTimeout(() => { saveTimer = null; if (keepHere() && keepWorkNow() && !cloud) setStatus(hereSays(app.file.name)); }, SAVE_EVERY);
 }
-let restoredLink = null;
+let restoredLink = null, begun = {};
+/* which page kept the autosave this one began from, and when (io/unfinished.js) */
+export const begunFrom = () => begun;
 export const savedLink = () => restoredLink;
 export function restoreSaved() {
   if (TEST_MODE || EMBED) return null;
-  try { const d = JSON.parse(keeper.begin() || 'null'); if (d && d.format === CAD_FORMAT) { restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-cad-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
+  try { const text = keeper.begin(), d = JSON.parse(text || 'null'); begun = keptHead(text); if (d && d.format === CAD_FORMAT) { restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-cad-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
   return null;
 }
 export function earlierVersions() {
-  earlierDialog(keeper, { word: ['feature', 'features'], thing: 'the document', now: () => fileText(), open: (d, when) => { if (openDocData(d)) toast('Opened the version from ' + when + '. Undo brings the last one back.'); } });
+  earlierDialog(keeper, { word: ['feature', 'features'], thing: 'the document', now: () => fileText(), open: async (d, when) => {
+    // (with a sketch or a panel that was open in it when it was left, if that is the one kept)
+    const left = leftOf(d);
+    if (!openDocData(d, null, { unsaved: true })) return;
+    const back = left && await reopenWork(left);
+    toast('Opened the version from ' + when + (back ? ', with “' + left.f.name + '” open as it was left' : '') + '. Undo brings the last one back.');
+  } });
 }
-/* a document opened in place of this one (Undo brings this one back). stay: a newer version of the same one, on the tab and in the view there are */
+/* a document opened in place of this one (Undo brings this one back, with the sketch or the panel that was open in it).
+   stay: a newer version of the same one, on the tab and in the view there are; copy: from a shared link; unsaved: it is
+   nowhere but in this browser (an earlier version) */
 export function openDocData(d, label, opts) {
   if (!d || typeof d !== 'object' || (d.format && d.format !== CAD_FORMAT)) { toast('That is not a .jekcad file', true); return false; }
   const text = fileText(), name = app.file.name;            // (what leaves: a copy kept here, and its last changes for its own cloud copy)
   keeper.keep('Before opening ' + (d.name || 'another document'));
-  if (!(opts && opts.fresh)) checkpoint();
+  const back = openLeaves();
+  toastOffStaying();
+  if (!(opts && opts.fresh)) { checkpoint(); if (back) stepBack(() => { undo(); back(); }); }
   setFile(d, opts && opts.stay); app.sel = []; app.editing = null; app.sketch = null; app.picked = null;
   emit('tab'); emit('sel'); emit('sketch'); emit('editing');
   const nm = document.getElementById('docName'); if (nm) nm.value = app.file.name;
   if (cloudOpening) placeNew(cloud); else saver.leave(text, name);
+  copyHere(!!(opts && opts.copy));
   changed();
+  // (as it was opened, or empty: nothing in it to save yet)
+  app.unsaved = !!(opts && opts.unsaved); emit('saved');
   regenNow().then(() => { if (!(opts && opts.stay)) fit(); });
   if (label) toast('Opened ' + label);
   return true;
@@ -65,9 +81,10 @@ export function openDocData(d, label, opts) {
 export async function newDocument() {
   // (nothing in it yet, and nothing beside it: a new one would be the same, with an Undo step for nothing)
   if (app.file.tabs.length === 1 && !app.sketch && !app.editing && !app.doc.features.length && !app.doc.variables.length && !cloud) { toast('This Part Studio is new already: nothing has been drawn in it'); return; }
-  if (app.doc.features.length && !await askFirst('Start a new Part Studio?', 'This one goes from the page. Undo brings it back, until you close or reload the page.', 'Start new')) return;
-  checkpoint();
-  openDocData(newDoc(), null, { fresh: true });
+  // (asked only when something would go that is not saved: an open sketch or panel counts)
+  const open = openWork();
+  if ((app.unsaved || open) && !await askFirst('Start a new Part Studio?', 'This one goes from the page. Undo brings it back, until you close or reload the page.' + (open ? ' “' + open.f.name + '” is not finished: Save leaves it out, and Undo opens it again as it is.' : ''), 'Start new')) return;
+  if (openDocData(newDoc())) toast('A new Part Studio. Undo brings the last one back');
   track('new', 'cad');
 }
 export function saveFile() {

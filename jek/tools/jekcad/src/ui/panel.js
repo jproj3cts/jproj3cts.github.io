@@ -2,6 +2,7 @@ import { measureReadout } from '../core/measure.js';
 import { asmItems } from './assembly.js';
 import { MATERIALS, appliedCount, canMove, featureLabel, newFeature, partLook } from '../core/doc.js';
 import { h } from '../../../shared/ui/dom.js';
+import { acctMark } from '../../../shared/ui/pro.js';
 import { app, changed, checkpoint, editGate, emit, on, toast } from './app.js';
 import { SKETCH_BOXES, editFeature, fieldPick, fieldWants, openFeature, setPartLook } from './dialog.js';
 import { kernelAsk } from '../page/kernel.js';
@@ -19,9 +20,10 @@ import { kernelAsk } from '../page/kernel.js';
 const ICON_OF = { sketch: 'sketch', plane: 'plane', extrude: 'extrude', revolve: 'revolve', sweep: 'sweep', loft: 'loft', fillet: 'fillet', chamfer: 'chamfer', shell: 'shell', hole: 'hole', thread: 'thread', lpattern: 'lpattern', cpattern: 'cpattern', mirror: 'mirror', boolean: 'boolean', import: 'import', delete: 'trash' };
 let menuEl = null;
 function closeRowMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+/* items: [words, what it does, can it (or not), the work an account is needed for (marked while it is)] */
 function rowMenu(x, y, items) {
   closeRowMenu();
-  menuEl = h('div', { class: 'rt-menu rt-imenu cad-rowmenu', role: 'menu' }, ...items.filter(Boolean).map(it => (it === 'sep' ? h('div', { class: 'sep' }) : h('button', { type: 'button', role: 'menuitem', disabled: it[2] === false ? true : null, onclick: () => { closeRowMenu(); it[1](); } }, it[0]))));
+  menuEl = h('div', { class: 'rt-menu rt-imenu cad-rowmenu', role: 'menu' }, ...items.filter(Boolean).map(it => { if (it === 'sep') return h('div', { class: 'sep' }); const b = h('button', { type: 'button', role: 'menuitem', disabled: it[2] === false ? true : null, onclick: () => { closeRowMenu(); it[1](); } }, it[0]); return it[3] ? acctMark(b, it[3]) : b; }));
   document.body.append(menuEl);
   menuEl.style.left = Math.min(x, innerWidth - menuEl.offsetWidth - 8) + 'px'; menuEl.style.top = Math.min(y, innerHeight - menuEl.offsetHeight - 8) + 'px';
   const b = menuEl.querySelector('button'); if (b) b.focus();
@@ -206,7 +208,7 @@ function renamePart(id) {
 }
 function partMenu(p, name, x, y) {
   rowMenu(x, y, [['Rename', () => renamePart(p.id)], ['Volume and mass', () => { measureWide = true; app.sel = [{ part: p.id, kind: 'part' }]; emit('sel'); }],
-    'sep', ['Export as STEP…', () => emit('exportPart', { id: p.id, fmt: 'step' })], ['Export as STL…', () => emit('exportPart', { id: p.id, fmt: 'stl' })], 'sep', ['Delete part', () => deletePart(p.id, name)]]);
+    'sep', ['Export as STEP…', () => emit('exportPart', { id: p.id, fmt: 'step' }), true, 'export STEP files'], ['Export as STL…', () => emit('exportPart', { id: p.id, fmt: 'stl' }), true, 'export STL files'], 'sep', ['Delete part', () => deletePart(p.id, name)]]);
 }
 /* (only the mark changes when the selection does: a row made again under the first click of a double-click would never
    get the double-click, which renames the part) */

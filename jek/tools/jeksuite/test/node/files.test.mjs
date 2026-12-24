@@ -1,7 +1,9 @@
 // The file system's arithmetic (src/core/files.js): the tree, what a folder holds, where a folder may go, orders, runs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countOf, folderCounts, folderFits, folderKids, folderPath, runOf, sortBenches } from '../../src/core/files.js';
+import { countOf, folderCounts, folderFits, folderKids, folderPath, notCompared, runOf, sortBenches } from '../../src/core/files.js';
+
+import { diffProject, merge3 } from '../../../shared/io/merge.js';
 
 const folders = [{ id: 'a', name: 'Optics', parent_id: null }, { id: 'b', name: 'Old', parent_id: 'a' }, { id: 'c', name: 'Cad', parent_id: null }, { id: 'd', name: 'Lost', parent_id: 'gone' }];
 const benches = [
@@ -100,4 +102,17 @@ test('counts in words', () => {
   assert.equal(countOf(3, 'bench'), '3 benches');
   assert.equal(countOf(0, 'coating'), '0 coatings');
   assert.equal(countOf(2, 'part studio'), '2 part studios');
+});
+
+test('the kinds of file the comparison does not know are named, those it knows are not (CB-136)', () => {
+  // (each a change it misses, in what is compared and in what a merge brings over: one it learns to see leaves the list)
+  const missed = { jekcad: [{ features: [{ id: 'f', depth: '10' }] }, { features: [{ id: 'f', depth: '77' }] }], jekion: [{ electrodes: [{ id: 'e', v: 1 }] }, { electrodes: [{ id: 'e', v: 2 }] }],
+    jekbox: [{ elements: [], boxes: [{ id: 'b', floor: 0 }] }, { elements: [], boxes: [{ id: 'b', floor: 50 }] }] };
+  for (const [format, [a, b]] of Object.entries(missed)) {
+    const A = { format, ...a }, B = { format, ...b }, k = Object.keys(a).pop();
+    assert.equal(diffProject(A, B).count, 0, format);
+    assert.deepEqual(merge3(A, A, B).result[k], a[k], format);
+    assert.ok(notCompared(format), format);
+  }
+  for (const known of ['jekray', 'jekfilm', 'jekoptic', 'jekrf', 'jekrfd', undefined, null, 'toString']) assert.equal(notCompared(known), '', String(known));
 });

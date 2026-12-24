@@ -5,7 +5,7 @@ import { expRead, expWrite } from '../../../shared/core/exp-list.js';
 import { expWindow } from '../../../shared/ui/exp-window.js';
 import { APPS, OTHER_KINDS, appOf, appsShown, shortOf, thingOf, closeMenu, helpLine, iconNode, menuIcons, menuOpenFor, openApp, openMenu, setSpaceTheme, spaceTheme, toast } from './dom.js';
 import { h } from '../../../shared/ui/dom.js';
-import { SORTS, countOf, folderCounts, folderFits, folderKids, runOf, sortBenches } from '../core/files.js';
+import { SORTS, countOf, folderCounts, folderFits, folderKids, notCompared, runOf, sortBenches } from '../core/files.js';
 import { API_BASE, account, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe } from '../../../shared/io/account.js';
 import { FILE_KINDS, MAX_CLOUD_FILE, acceptOf, fileKind, readCloudFile, replaceFile, uploadFile } from '../../../shared/io/my-files.js';
 
@@ -200,6 +200,14 @@ function homeFork(b, version, after) {
    left at. The bench it lands in is checkpointed first ("Before merging"), the merged bench
    is opened on the bench to look at, and its next save is a labelled version. */
 const versionContent = async (id, v) => JSON.parse((await api('/v1/benches/' + id + '/versions/' + v)).content);
+const noCompare = what => h('p', { class: 'rt-nocompare' }, what + ' cannot be compared yet. Open a copy of each version to look at them side by side.');
+const noMerge = what => h('p', { class: 'rt-nocompare' }, what + ' cannot be merged yet, so nothing has been changed. Open both, and make the changes you want in one of them.');
+/* (known by its app before a second version is chosen) */
+function cannotCompare(b, what) {
+  document.getElementById('diffTitle').textContent = 'Compare versions of “' + b.name + '”';
+  document.getElementById('diffBody').replaceChildren(noCompare(what));
+  document.getElementById('diffDialog').showModal();
+}
 async function homeCompare(b, va, vb) {
   const dlg = document.getElementById('diffDialog'), body = document.getElementById('diffBody');
   const [lo, hi] = va < vb ? [va, vb] : [vb, va];
@@ -207,7 +215,8 @@ async function homeCompare(b, va, vb) {
   body.replaceChildren(h('p', null, 'Comparing…'));
   if (!dlg.open) dlg.showModal();
   try {
-    const [A, B] = await Promise.all([versionContent(b.id, lo), versionContent(b.id, hi)]);
+    const [A, B] = await Promise.all([versionContent(b.id, lo), versionContent(b.id, hi)]), what = notCompared(A.format) || notCompared(B.format);
+    if (what) { body.replaceChildren(noCompare(what)); return; }
     body.replaceChildren(...diffNodes(diffProject(A, B), 'version ' + lo, 'version ' + hi));
   } catch (err) { body.replaceChildren(h('p', { class: 'rt-error' }, err.message)); }
 }
@@ -233,7 +242,9 @@ async function mergeDialog(o) {
   let m, T, S;
   try {
     const parts = await o.parts(); T = parts.T; S = parts.S;
-    m = merge3(parts.base, JSON.parse(T.content), JSON.parse(S.content));
+    const tc = JSON.parse(T.content), sc = JSON.parse(S.content), what = notCompared(tc.format) || notCompared(sc.format);
+    if (what) { body.replaceChildren(noMerge(what)); return; }
+    m = merge3(parts.base, tc, sc);
   } catch (err) { body.replaceChildren(h('p', { class: 'rt-error' }, err.message)); return; }
   const brings = diffProject(JSON.parse(T.content), resolve(m));
   const n = m.taken.source + m.taken.both;
@@ -484,6 +495,8 @@ export async function fillHome() {
     // a fork or an original in another workspace: shown in its own, with its own rights
     if (data.bench.workspace_id !== ws && places.some(w => w.id === data.bench.workspace_id)) { P.ws = data.bench.workspace_id; fillHome(); return; }
     const b = data.bench, mine = false, origin = data.forked_from;
+    // (what it is by its content, where the mark is behind: as homeOpenBench)
+    const unlike = notCompared((b.tool || 'jekray') === 'jekray' ? TOOL_OF_FORMAT[toolMap()[b.id]] : b.tool), mergeLink = (words, fn) => (unlike ? null : link(words, fn));
     const toHist = (id, name) => () => { Object.assign(P, { view: 'history', history: { id, name }, cmp: null }); fillHome(); document.getElementById('homeMain').scrollTop = 0; };
     const side = h('div', { class: 'rt-hside' },
       b.thumb ? h('img', { src: API_BASE + b.thumb, alt: '' }) : h('span', { class: 'thumb rt-nopic' }, 'Its picture is drawn the next time it is opened and saved'),
@@ -532,7 +545,7 @@ export async function fillHome() {
             link('Open a copy', () => homeOpenBench(b.id, v.version, b)),
             P.cmp === v.version ? link('Cancel compare', () => { P.cmp = null; fillHome(); })
               : P.cmp ? link('Compare with v' + P.cmp, () => { const a = P.cmp; P.cmp = null; fillHome(); homeCompare(b, a, v.version); })
-              : link('Compare…', () => { P.cmp = v.version; fillHome(); toast('Now choose the version to compare it with'); }),
+              : link('Compare…', () => { if (unlike) { cannotCompare(b, unlike); return; } P.cmp = v.version; fillHome(); toast('Now choose the version to compare it with'); }),
             can ? link('Fork from here', () => homeFork(b, v.version, () => {})) : null,
             can && v.version !== b.version ? link('Restore', homeSay(async () => {
               await api('/v1/benches/' + b.id + '/versions/' + v.version + '/restore', { method: 'POST' });
@@ -546,13 +559,13 @@ export async function fillHome() {
           h('span', { class: 'what' }, homeIcon('fork'), ' ', link(f.name, toHist(f.id, f.name)), ' ',
             h('small', null, ['forked from version ' + f.version, f.created_by, whenAgo(f.created_at), f.forks ? (f.forks === 1 ? '1 fork of its own' : f.forks + ' forks of its own') : null].filter(Boolean).join(' · '))),
           h('span', { class: 'acts' }, link('Open', () => homeOpenBench(f.id, null, { tool: b.tool })), link('History', toHist(f.id, f.name)),
-            can ? link('Merge into this bench…', () => homeMerge({ id: b.id, name: b.name }, { id: f.id, name: f.name }, f.version, b.id)) : null));
+            can ? mergeLink('Merge into this bench…', () => homeMerge({ id: b.id, name: b.name }, { id: f.id, name: f.name }, f.version, b.id)) : null));
       }
       return h('div', { class: 'rt-hev origin' },
         h('span', { class: 'what' }, 'Forked from ', link('“' + origin.name + '”', toHist(origin.id, origin.name)), ', version ' + origin.version),
         h('span', { class: 'acts' },
-          link('Merge this fork into it…', () => homeMerge({ id: origin.id, name: origin.name }, { id: b.id, name: b.name }, origin.version, origin.id)),
-          can ? link('Bring its changes in…', () => homeMerge({ id: b.id, name: b.name }, { id: origin.id, name: origin.name }, origin.version, origin.id)) : null));
+          mergeLink('Merge this fork into it…', () => homeMerge({ id: origin.id, name: origin.name }, { id: b.id, name: b.name }, origin.version, origin.id)),
+          can ? mergeLink('Bring its changes in…', () => homeMerge({ id: b.id, name: b.name }, { id: origin.id, name: origin.name }, origin.version, origin.id)) : null));
     });
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'rt-hlines'); svg.setAttribute('aria-hidden', 'true');

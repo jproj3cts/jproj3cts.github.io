@@ -190,5 +190,8 @@
   @media (max-width: 800px) { .cad-main { flex-direction: column; } .cad-side { width: auto; max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--jek-line); } .cad-sidetab { display: none; } .cad-hint { display: none; } }
   /* a narrow bar: JEKcad keeps its menus on the bar (JEKray's phone bar folds them into ⋯ and stays one row), so its bar
      wraps, and the name keeps room to be read, on the second row with Save where the first is full, never under Save */
+  .cad-copy { flex: none; align-self: center; margin-left: 0.2rem; padding: 0 0.45em; border: 1px solid var(--jek-line-2); border-radius: 0.6em; font-size: 0.72rem; color: var(--jek-ink-soft); cursor: help; }
+  .cad-copy[hidden] { display: none; }
+  .rt-bar .rt-file:has(> .cad-copy:not([hidden])) .rt-name { field-sizing: content; width: auto; flex: 0 1 auto; }      /* (beside the name, not the end of its box) */
   @media (max-width: 760px) { .rt-bar .rt-file { flex: 1 1 7rem; min-width: 7rem; margin: 0; } .rt-bar .rt-file .rt-name { width: 100%; min-width: 0; } }
   @media (max-width: 600px), (max-height: 520px) and (pointer: coarse) { .cad-app .rt-bar { flex-wrap: wrap; } .cad-app .rt-bar .rt-right { margin-left: auto; } }

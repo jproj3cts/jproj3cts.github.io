@@ -1,4 +1,4 @@
-import { app, emit, redo, toast, undo } from './app.js';
+import { app, editGate, emit, redo, toast, undo } from './app.js';
 import { V, faceNear, fit, normalTo, orbit, pan, pickAt, pickBox, viewFrom, zoomAt } from './view3d.js';
 import { DR, deleteDim, drwDown, drwKey, drwMove, drwUp, drwWheel } from './drawing.js';
 import { AS, asmDragEnd, asmDragMove, asmDragStart, deleteInstance, deleteMate, instMenuAt, matePick, triadAt } from './assembly.js';
@@ -74,11 +74,13 @@ export function wirePointer() {
   const stage = document.getElementById('stage'), over = document.getElementById('over');
   let drag = null, hoverRaf = 0, lastXY = null;
   // a double-click whose first press was on a panel or a bar, which then closed: the second lands on the view, and is not
-  // for it (nor is the double-click it makes)
-  let press = null, stray = false;
+  // for it (nor is the double-click it makes). twice: both presses of a double-click were on the view (the first may have
+  // been in another tab, on the card in JEKsuite that opened this document)
+  let press = null, stray = false, twice = false;
   document.addEventListener('pointerdown', e => {
     const on = e.target === over || !!e.target.closest('#dimInput, #sizeInput'), was = press;     // (a size's box is of the view, not a panel)
     stray = e.target === over && !!was && !was.on && e.timeStamp - was.t < 500 && Math.hypot(e.clientX - was.x, e.clientY - was.y) < 6;
+    twice = on && !stray && !!was && was.on && e.timeStamp - was.t < 1500;
     press = { on: on && !stray, t: e.timeStamp, x: e.clientX, y: e.clientY };
   }, true);
   const xy = e => { const r = over.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -146,7 +148,7 @@ export function wirePointer() {
   over.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = xy(e); if (app.drw) { drwWheel(sx, sy, Math.exp(Math.max(-0.5, Math.min(0.5, e.deltaY * (e.deltaMode ? 0.05 : 0.0015))))); return; } zoomAt(sx, sy, Math.exp(Math.max(-0.5, Math.min(0.5, e.deltaY * (e.deltaMode ? 0.05 : 0.0015))))); }, { passive: false });
   over.addEventListener('dblclick', async e => {
     const [sx, sy] = xy(e);
-    if (app.drw || stray) return;
+    if (app.drw || stray || !twice) return;
     if (app.sketch) { sketchDbl(sx, sy); return; }
     if (app.editing) return;
     if (app.asm) { fit(); return; }
@@ -164,7 +166,7 @@ export function wirePointer() {
       const [r] = await kernelAsk('refs', { picks: [p] });
       const ids = (r && r.names || []).map(nm => String(nm).split('~').pop().split('.')[0].replace(/'+$/, ''));
       const i = app.doc.features.findIndex(f => ids.includes(f.id));
-      if (i >= 0 && !app.sketch && !app.editing) { app.sel = []; emit('sel'); toast('Editing ' + app.doc.features[i].name + ' (it made this face)'); editFeature(i); }
+      if (i >= 0 && !app.sketch && !app.editing && editGate()) { app.sel = []; emit('sel'); toast('Editing ' + app.doc.features[i].name + ' (it made this face)'); editFeature(i); }
     } catch (err) { /* nothing to open */ }
   });
   window.addEventListener('keydown', e => {

@@ -149,6 +149,13 @@ export function editFeature(i) {
   if (ask) activate(ask[0]);
   regenSoon(0);
 }
+/* a panel that was open when the page closed, open again as it was left (io/unfinished.js) */
+export function reopenFeature(f, at, isNew, auto) {
+  app.editing = { f, at, isNew, field: null, auto };
+  showDialog();
+  if ((FEATURE_FORMS[f.type] || []).some(fd => fd[0] === 'regions')) activate('regions');
+  return regenNow();
+}
 const hasValue = v => (Array.isArray(v) ? v.length > 0 : !!v);
 /* is this box empty, in a feature that cannot be made without it (an edge for a direction, and the parts to change, can be left) */
 const needs = (f, key) => !hasValue(f[key]) && !/^(dirRef|dirRef2|axisRef)$/.test(key) && (key !== 'targets' || f.type === 'delete' || f.type === 'boolean') && !(key === 'regions' && hasValue(f.faces));

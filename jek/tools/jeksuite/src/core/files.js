@@ -4,6 +4,12 @@
    Shift-click picks. home.js draws from these; test/node/files.test.mjs checks them.
    ========================================================================== */
 
+/* The kinds of file the shared comparison (shared/io/merge.js) knows too little of to be believed, by format or by tool,
+   and what they are called. A JEKcad document and a JEKion bench are lists it never reads (features, tabs; electrodes, ions,
+   detectors), and a Box's own record (its wall, floor and members) is one too: it says there is no difference where there
+   is, and a merge by it leaves work out. Compare says so, and Merge is not offered, until it has a branch for each. */
+const NOT_COMPARED = { jekcad: 'JEKcad documents', jekion: 'JEKion benches', jekbox: 'Boxes' };
+export const notCompared = kind => (Object.hasOwn(NOT_COMPARED, String(kind)) ? NOT_COMPARED[kind] : '');
 /* each folder's own folders, by name: Map(parent id or null -> [folder]) */
 export function folderKids(folders) {
   const ids = new Set(folders.map(f => f.id)), kids = new Map();

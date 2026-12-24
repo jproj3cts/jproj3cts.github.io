@@ -584,5 +584,12 @@ export function wireFly() {
   cv.addEventListener('wheel', e => { const f = V.fly; if (!f) return; e.preventDefault(); f.speed = Math.max(1, Math.min(20000, f.speed * Math.exp(-e.deltaY * 0.0015))); flyHintText(); }, { passive: false });
 }
 /* a picture of the view (for cloud thumbnails and the tests) */
+/* the view as it is with nothing chosen or pointed at, for as long as fn takes a copy of it (a cloud document's picture) */
+export function plainView(fn) {
+  const was = { sel: app.sel, hover: app.hover, picked: app.picked };
+  Object.assign(app, { sel: [], hover: null, picked: null });
+  try { highlight(); draw(); return fn(); }
+  finally { Object.assign(app, was); highlight(); draw(); }
+}
 export function viewPng() { if (!V.ready) return null; draw(); return document.getElementById('view').toDataURL('image/png'); }
 

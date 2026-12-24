@@ -4663,6 +4663,28 @@ const TESTS = [
     },
   },
   {
+    name: 'With one goal the optimiser’s plot, its CSV and what it says as it goes are the goal’s own reading, not minus it',
+    why: 'the largest coupling into a fibre sought with two settings: the plot was of the merit, minus the coupling, going down as it got better (SP-239). It is now the best coupling so far in %, rising to the figure in the table; with two goals it is the merit still. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => D.getElementById(id), out = [];
+      const sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      J.load(bench('optfibre', [src({ name: 'S', x: -20, wavelength: 1550, gauss: true, w0: 0.0052 }), { type: 'fibre', id: 'f', name: 'Tip', x: -19.99, y: 0.003, angle: 180, core: 8.2, na: 0.14, sweeps: { y: sw(-0.005, 0.005), angle: sw(178, 182) } }]));
+      const T = W.CanvasRenderingContext2D.prototype, was = T.fillText; let drawn = []; T.fillText = function (t, ...a) { drawn.push(String(t)); return was.call(this, t, ...a); };
+      const run = async () => { drawn = []; $('optRun').click(); await wait(30); for (let i = 0; i < 400 && $('optRun').disabled; i++) await wait(25); await wait(60); const C = $('optScan')._csv; return { cols: C.cols, rows: typeof C.rows === 'function' ? C.rows() : C.rows }; };
+      try {
+        $('btnOptimise').click(); await wait(60);
+        const sel = [...D.querySelectorAll('#optTerms select')].find(s => [...s.options].some(o => o.value === 'couple')); sel.value = 'couple'; sel.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(30);
+        const A = await run(), v = A.rows.map(r => r[1]), end = v[v.length - 1];
+        out.push(A.cols[1] === 'best_couple', v[0] > 0 && end > v[0] && end <= 100, v.every((q, i) => !i || q >= v[i - 1]), drawn.some(t => /^Coupling efficiency on Tip, best so far/.test(t)), !drawn.some(t => /merit/.test(t)));
+        $('optAddTerm').click(); await wait(30);
+        const M = await run(); out.push(M.cols[1] === 'best_merit', drawn.some(t => /^best merit so far/.test(t)));
+        if (!out.every(Boolean)) console.log('opt plot', JSON.stringify([out, A.cols, v.slice(0, 2), end, M.cols]));
+      } finally { T.fillText = was; $('sweepsClose').click(); }
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'While the optimiser, a sensitivity run or the trials work, the bench stands as it was set, and a change to it or another bench opened ends them and says so',
     why: 'the page draws, saves and keeps for Undo what the bench is between a study\u2019s slices: a step of the study caught there was drawn, and saved. A change made meanwhile was written over, or the study went on with half its steps of another bench (1 when all hold)',
     want: 1, tol: 0, unit: '',

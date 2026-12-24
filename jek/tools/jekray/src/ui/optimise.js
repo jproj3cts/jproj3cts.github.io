@@ -421,7 +421,7 @@ export function* optimiseGen(vars, terms, opts) {
   const run = studyRun(!!opts.wait, vars.map(([el]) => el), live);
   // (the bench may have been changed already, between Run and the first slice: an Undo makes its parts anew)
   let evals = 0, moved = !live(), stopped = moved, best = null, budget = opts.budget || (n === 1 ? 90 : Math.min(600, 80 + 70 * n));
-  const now = () => ({ i: evals, n: Math.max(evals, budget), evals, budget, best: best ? best.m : Infinity });
+  const now = () => ({ i: evals, n: Math.max(evals, budget), evals, budget, best: best ? best.m : Infinity, read: best && terms.length === 1 ? best.raw[0] : null });
   const raws = function* (x) {
     const r = yield* run.read(() => { if (x !== start) put(x); }, () => terms.map(t => metricRaw(t.target, t.key)), now);
     if (r.moved) stopped = moved = true;           // (the bench changed meanwhile: it ends there)
@@ -449,7 +449,7 @@ export function* optimiseGen(vars, terms, opts) {
     }
     return m;
   };
-  const history = [], scan = [];
+  const history = [], scan = [], reads = terms.length === 1 ? [] : null;      // (reads: one goal's own reading at the best, not the merit it is turned into)
   let settled = false;
   // asked to stop: every further evaluation is skipped, and the searches run out at once
   let raw1 = null;                                 // (the last evaluation's readings)
@@ -462,12 +462,12 @@ export function* optimiseGen(vars, terms, opts) {
     raw1 = rs;
     const m = meritOf(rs);
     if (m < best.m) best = { m, x: x.slice(), raw: rs };
-    history.push(best.m);
+    history.push(best.m); if (reads) reads.push(best.raw[0]);
     return m;
   };
   const startMerit = meritOf(raw0);
   best = { m: startMerit, x: start.slice(), raw: raw0 };
-  history.push(startMerit);
+  history.push(startMerit); if (reads) reads.push(raw0[0]);
   if (n === 1) {
     const N = 40;
     let bi = 0, bv = Infinity;
@@ -522,7 +522,7 @@ export function* optimiseGen(vars, terms, opts) {
   const ends = uB.map(u => (Math.abs(u) < 1e-4 ? -1 : Math.abs(u - 1) < 1e-4 ? 1 : 0)), outside = uS.map(u => u < -1e-9 || u > 1 + 1e-9);
   // (the bench changed by hand meanwhile: left as it is now)
   if (improved && !moved) { run.back(); if (opts.beforeApply) opts.beforeApply(); put(best.x); traceScene(); } else if (!moved) run.end();
-  return { vars, terms, start, best: best.x, startMerit, bestMerit: best.m, improved, evals: stopped ? history.length - 1 : evals, history, scan, raw0, rawBest: improved ? best.raw : raw0, scale, stopped, moved, settled: settled && !stopped && isFinite(best.m), ends, outside };
+  return { vars, terms, start, best: best.x, startMerit, bestMerit: best.m, improved, evals: stopped ? history.length - 1 : evals, history, reads, scan, raw0, rawBest: improved ? best.raw : raw0, scale, stopped, moved, settled: settled && !stopped && isFinite(best.m), ends, outside };
 }
 /* the whole search at once (the tests, and a script) */
 export function optimiseMany(vars, terms, opts) {
@@ -543,19 +543,22 @@ export function optimiseSaid(r, names) {
   return out.join(' ');
 }
 /* how the best merit fell, trace by trace */
-export function drawConvergence(cv, hist) {
-  const { w, hgt, dpr } = plotSize(cv, () => drawConvergence(cv, hist));
+/* the best found, trace by trace: the merit, or with one goal (of: { key, measure, on }) its own reading */
+export function drawConvergence(cv, hist, of) {
+  const { w, hgt, dpr } = plotSize(cv, () => drawConvergence(cv, hist, of));
   cv._pick = null;                                                             // (a scan's, drawn here before)
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
-  const ys = hist.filter(isFinite);
-  plotCsv(cv, 'optimiser merit', ['trace', 'best_merit'], () => hist.map((m, i) => [i, m]));
+  const has = v => v !== null && isFinite(v), ys = hist.filter(has);
+  plotCsv(cv, of ? 'optimiser' : 'optimiser merit', ['trace', of ? 'best_' + of.key : 'best_merit'], () => hist.map((m, i) => [i, m]));
   if (ys.length < 2) return;
   let y0 = Math.min(...ys), y1 = Math.max(...ys); if (y1 - y0 < 1e-12) { y0 -= 1; y1 += 1; }
-  const A = plotArea(c, w, hgt, [y0, y1], { kind: 'plain', title: 'best merit so far' }, { top: 20 });
+  const sy = of ? metricAxis(of.key, metricBare(of.key, of.measure) + ' on ' + of.on + ', best so far', Math.max(...ys.map(Math.abs))) : { kind: 'plain', title: 'best merit so far' };
+  const A = plotArea(c, w, hgt, [y0, y1], sy, { top: 20 });
   c.strokeStyle = getCss('--jek-cyan'); c.lineWidth = 1.5; c.beginPath();
-  hist.forEach((m, i) => { if (!isFinite(m)) return; const X = A.l + i / (hist.length - 1) * A.w, Y = A.t + A.h - (m - y0) / (y1 - y0) * A.h; i ? c.lineTo(X, Y) : c.moveTo(X, Y); });
+  let pen = false;
+  hist.forEach((m, i) => { if (!has(m)) return; const X = A.l + i / (hist.length - 1) * A.w, Y = A.t + A.h - (m - y0) / (y1 - y0) * A.h; c[pen ? 'lineTo' : 'moveTo'](X, Y); pen = true; });
   c.stroke();
-  drawAxes(c, A, [0, hist.length - 1], [y0, y1], { kind: 'plain', title: 'trace' }, { kind: 'plain', title: 'best merit so far' });
+  drawAxes(c, A, [0, hist.length - 1], [y0, y1], { kind: 'plain', title: 'trace' }, sy);
 }
 
 /* The axis a metric's values go on: lengths get the length units, the rest their own format */

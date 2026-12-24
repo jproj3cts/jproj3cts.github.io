@@ -756,9 +756,10 @@ export function wireTours() {
         keepStudy('optimiser', { evals: r.evals, stopped: !!r.stopped, settled: r.settled, improved: !!r.improved, startMerit: r.startMerit, bestMerit: r.bestMerit,
           vars: vars.map(([el, path], i) => ({ part: el.name, path, start: r.start[i], best: r.improved ? r.best[i] : r.start[i] })),
           terms: terms.map((q, i) => ({ target: q.target.name, metric: metricName(q.key, q.target) || q.key, goal: q.goal === 'match' ? 'match ' + q.targetVal : q.goal, start: r.raw0[i], best: r.improved ? r.rawBest[i] : r.raw0[i] })),
-          history: r.history.slice(), scan: r.scan.map(q => ({ v: q.v, raw: q.raw })) });
+          history: r.history.slice(), reads: r.reads && r.reads.slice(), scan: r.scan.map(q => ({ v: q.v, raw: q.raw })) });
         scanCv.style.display = 'block';
         if (vars.length === 1 && terms.length === 1 && r.scan.length && !r.stopped) drawScan(scanCv, r.scan, terms[0].key, r.improved ? r.best[0] : r.start[0], { measure: metricName(terms[0].key, terms[0].target) });
+        else if (r.reads) drawConvergence(scanCv, r.reads, { key: terms[0].key, measure: metricName(terms[0].key, terms[0].target), on: terms[0].target.name });
         else drawConvergence(scanCv, r.history);
         result.textContent = optimiseSaid(r, vars.map(([el, path]) => el.name + ': ' + settingName(el, path))) + readSaid({ read });
         const rows = vars.map(([el, path], i) => [el.name + ': ' + settingName(el, path), f(r.start[i]) + (r.improved ? ' \u2192 ' + f(r.best[i]) : '')]);
@@ -769,7 +770,7 @@ export function wireTours() {
         table.hidden = false;
       };
       // (Stop ends the search with the best found so far)
-      const me = runStudy(gen, 'Optimising', 0, finish, { tab: 'opt', unit: 'traces', keeps: true, slice: q => { if (isFinite(q.best)) result.textContent = 'Best merit so far ' + f(q.best) + '.'; } });
+      const me = runStudy(gen, 'Optimising', 0, finish, { tab: 'opt', unit: 'traces', keeps: true, slice: q => { if (isFinite(q.best)) result.textContent = q.read !== null ? 'Best so far: ' + metricBare(terms[0].key, metricName(terms[0].key, terms[0].target)) + ' ' + metricText(terms[0].key, q.read) + '.' : 'Best merit so far ' + f(q.best) + '.'; } });
       result.textContent = '';
     });
   }

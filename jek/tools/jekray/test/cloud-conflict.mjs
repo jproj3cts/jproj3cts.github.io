@@ -534,10 +534,10 @@ await scene('34 optimisation candidates stay out of saves and undo', async ({ p,
       get('optRun').click();
       let t = performance.now();
       performance.now = () => (t += 100);
-      for (let i = 0; i < 20 && !/^Best merit so far/.test(get('optResult').textContent); i++) next();
+      for (let i = 0; i < 20 && !/^Best .*so far/.test(get('optResult').textContent); i++) next();
       window.resumeSearch = next;
     } finally { delete performance.now; window.setTimeout = timer; }
-    if (!/^Best merit so far/.test(get('optResult').textContent)) throw new Error('search did not yield');
+    if (!/^Best .*so far/.test(get('optResult').textContent)) throw new Error('search did not yield');
     return { steps, nominal };
   });
   const saveBoth = async name => {

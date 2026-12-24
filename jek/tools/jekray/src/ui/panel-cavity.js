@@ -85,6 +85,12 @@ const CAV_NONE = {
 const lasing = c => { const L = c.gained !== 1 ? laserState(c) : null; return !!(L && L.above); };
 const cavShown = (c, S) => (lasing(c) ? cavCold(S, c.gained) : S);
 const cavNoneOf = (id, S) => { if (S && !S.res) return 'faint'; const N = S ? null : cavNone.get(id); return N && N.trace === lastTrace ? N.why : null; };
+/* the modes as the list has them: the tallest line of the scan first (a mode's share of the light let in, built up by its own
+   round trips), each line's offset from that one. A copy: the engine's own order, by loss, is what its solves pick by */
+function strongestFirst(modes, fsr) {
+  const tall = m => m.share / Math.max(1e-300, (1 - m.abs) ** 2), S = modes.slice().sort((a, b) => tall(b) - tall(a));
+  return S.map(m => { const f = (m.offset - S[0].offset) / fsr; return { ...m, offset: (f - Math.round(f)) * fsr }; });
+}
 function cavityCard(c) {
   const box = h('div', { class: 'rt-cavity' });
   const head = h('h3');
@@ -112,10 +118,10 @@ function cavityCard(c) {
     const none = cavNoneOf(c.id, S);
     if (!P && !none) cavityLater();
     // its own modes, from the round trip: once per solve
-    if (P !== solvedFor) { solvedFor = P; ms = P ? cavModes(cavCold(cavSolved.get(c.id), c.gained).res, c.fsr, 6) : []; }
-    // the finesse and what goes with it are worked out from the coatings: said, where the mode most of the light is in loses
+    if (P !== solvedFor) { solvedFor = P; ms = P ? strongestFirst(cavModes(cavCold(cavSolved.get(c.id), c.gained).res, c.fsr, 12), c.fsr).slice(0, 6) : []; }
+    // the finesse and what goes with it are worked out from the coatings: said, where the mode of the strongest line loses
     // clearly more a round trip (cut by the mirrors' edges, say)
-    const main = ms.reduce((a, v) => (!a || v.share > a.share ? v : a), null);
+    const main = ms[0];
     const alone = bare + (main && c.rho0 !== null && main.loss > 1.5 * (1 - c.rho0 * c.rho0) + 3e-4 ? ', from the coatings alone' : '');
     const rows = [
       ['Free spectral range', fmtHz(c.fsr)],
@@ -179,7 +185,7 @@ function cavityCard(c) {
         const th = h('canvas');
         modesBox.append(h('div', { class: 'rt-mode' }, th, h('div', null,
           h('div', null, md.loss >= 0 ? 'Loses ' + (100 * md.loss).toPrecision(4) + '% a round trip' : 'Gains ' + (-100 * md.loss).toPrecision(4) + '% a round trip, so it lases'),
-          h('div', null, md.offset === 0 ? 'The strongest line' : (md.offset > 0 ? '+' : '\u2212') + fmtHz(Math.abs(md.offset)) + ' from it'),
+          h('div', null, md === ms[0] ? 'The strongest line' : (md.offset > 0 ? '+' : '\u2212') + fmtHz(Math.abs(md.offset)) + ' from it'),
           h('div', { class: 'note' }, 'Takes ' + (100 * md.share).toPrecision(3) + '% of the light let in'))));
         drawModeThumb(th, md.field);
       }

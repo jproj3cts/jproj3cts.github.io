@@ -20611,6 +20611,20 @@ const TESTS = [
       return ok ? 1 : 0;
     }),
   },
+  {
+    name: 'The Cavity tab names the line with nearly all of the light the strongest',
+    why: 'the Pound–Drever–Hall example: two modes that lose 1.0996 and 1.1042% a round trip, with 0.1 and 99.6% of the light let in. The first listed, and it alone, is the strongest line, with over 99% of it (the one of least loss was, with 0.1%); the other’s offset is from it',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, until }) => {
+      J.load(JSON.parse(getDemo('pdh-lock'))); await J.settled(20000);
+      const tab = () => [...D.querySelectorAll('.rt-tabs .rt-tab')].find(b => b.textContent.startsWith('Cavit'));
+      await until(tab); tab().click(); await until(() => D.querySelector('.rt-mode'));
+      const said = [...D.querySelectorAll('.rt-mode')].map(e => e.textContent), share = t => +(/Takes ([\d.e+-]+)% of the light/.exec(t) || [])[1];
+      const ok = said.length > 1 && /The strongest line/.test(said[0]) && share(said[0]) > 99 && said.slice(1).every(t => /[+−][\d.]+ .?Hz from it/.test(t) && share(t) < 1);
+      if (!ok) console.warn('strongest', JSON.stringify(said));
+      return ok ? 1 : 0;
+    }),
+  },
   { group: 'Smoothness' },
   {
     name: 'The first 3D view is got ready while the 2D bench goes on working, and going back or to another tab leaves nothing behind',

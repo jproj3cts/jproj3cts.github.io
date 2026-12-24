@@ -1,5 +1,6 @@
 import { clamp } from '../../../shared/core/limits.js';
 import { allParts, project } from './project.js';
+import { hooks } from '../core/hooks.js';
 
 /* The bench's accuracy: Draft, Normal, Fine or Custom, one choice for how finely its light is worked out, as the light
    model is one choice for which model works it out. Normal is the figures the bench always had. It sets the numbers
@@ -71,6 +72,7 @@ export function setAccuracy(level, custom) {
   if (floorFollows(project, accuracy())) project.minPower = toSpec.floor;
   project.accuracy = to;
   if (toC) project.accCustom = toC;
+  hooks.accuracySet();
   return true;
 }
 /* a count set by hand from a panel: it keeps its value whatever the level */

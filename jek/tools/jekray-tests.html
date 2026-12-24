@@ -21328,6 +21328,36 @@ const TESTS = [
     },
   },
   {
+    name: 'The accuracy turned down drops the fields under way for the old one',
+    why: 'the page as a reader has it (workers on), in a frame of its own: two lasers’ 2D fields at Fine through a lens onto a screen whose Diffraction tab is open, turned to Draft while the field worker is on them. 300 ms later neither it nor its queue holds a job of the Fine bench (the screen’s was let finish first, many seconds: SP-165), and the screen’s own figures at Draft come in',
+    want: 0, tol: 0, unit: ' old jobs',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1100px;height:700px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?accuracy';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.fieldJobs); i++) await wait(100);
+        const J = W.JEKray, D = W.document, L = (id, y) => ({ type: 'source', id, name: id, x: -60, y, angle: 0, wavelength: 1064, power: 10, rays: 22, width: 2, gauss: true, w0: 0.4, popModel: '2d', popN: 512 });
+        J.load({ format: 'jekray', version: 1, accuracy: 'fine', light: { rays: false, envelope: false, field: true }, elements: [L('A', 0), L('B', 2),
+          { type: 'lens', id: 'L', name: 'Lens', x: -10, y: 0, angle: 0, f: 40, length: 20 }, { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] });
+        J.select('Screen'); await wait(200);
+        const tab = [...D.querySelectorAll('button')].find(b => /^Diffraction$/.test(b.textContent.trim()) && b.offsetWidth); if (tab) tab.click();
+        // (until the screen's is the one running)
+        let on = null; for (let i = 0; i < 1500 && !on; i++) { const j = J.fieldJobs()[0]; if (j && /^screen:/.test(j[0])) on = j; else await wait(20); }
+        await wait(300);
+        const before = J.fieldJobs(); D.getElementById('btnAccDraft').click(); await wait(300);
+        const after = J.fieldJobs();
+        let calm = false; for (let i = 0; i < 300 && !calm; i++) { calm = !J.fieldJobs().length; await wait(100); }
+        if (!(on && before.some(j => j[1] === 'fine') && calm && J.accuracy() === 'draft')) throw new Error(JSON.stringify({ tab: !!tab, on, before, after, calm }));
+        console.log('accuracy jobs', JSON.stringify({ before, after }));
+        return after.filter(j => j[1] !== 'draft').length;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'Custom accuracy opens at its top, and says inside itself what is being worked out',
     why: 'the page as a reader has it (workers on), 1100 × 640 px, in a frame of its own: Bench settings scrolled to its end and shut, then Custom accuracy: at its top; that scrolled to its end, shut and opened again: at its top. Its field grid put at 1024 points: while the bench’s bar says Computing, the window says the same, and it says nothing once that is done (1 when all hold)',
     want: 1, tol: 0, unit: '',

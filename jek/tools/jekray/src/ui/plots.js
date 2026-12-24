@@ -357,20 +357,25 @@ export function scatRamp(v, paper) {
 }
 /* While sweeps play, a screen's irradiance keeps the brightest scale it has shown, so light
    that dims across the whole spot (a Michelson's port going dark) dims on the plot rather
-   than being scaled back up to fill it, and its curves the widest axis; once they stop, each plot scales to itself again */
-function holdScale(el, which, v) {
+   than being scaled back up to fill it, and its curves the widest axis; once they stop, each plot scales to itself again.
+   A plot asked for each step's own scale (its view's ownScale: a light too dim to see beside the sweep's brightest) has it */
+export function holdScale(el, which, v) {
   const st = vs(el);
   if (!playing.size) { st.hold = null; return v; }
   st.hold = st.hold || {};
   st.hold[which] = Math.max(st.hold[which] || 0, v);
-  return st.hold[which];
+  return st.ownScale && (which === 'map' || which === 'psf') ? v : st.hold[which];
 }
+/* whether the irradiance is drawn against the whole sweep's peak, as it is while sweeps play unless each step's own is asked for */
+const sweepTop = el => playing.size > 0 && !vs(el).ownScale;
 /* (more: another save beside its plot's PNG and CSV, the screen's Data) */
 export function diffractionSection(el, more) {
   // (its views chosen as a readout tab's views are: a row of tabs, the one shown marked)
   const tabs = h('div', { class: 'rt-views' });
   const cv = h('canvas', { class: 'rt-diffcv', style: 'width:100%;display:block' });
-  const scaleRow = propTable(el, [{ name: 'Map scale', choose: [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], get: () => el.mapScale, set: v => { el.mapScale = v; }, opts: { rebuild: false } }]);
+  const scaleRow = propTable(el, [{ name: 'Map scale', choose: [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], get: () => el.mapScale, set: v => { el.mapScale = v; }, opts: { rebuild: false } },
+    allSweeps().length ? { name: 'Its top in a sweep', choose: [['sweep', 'The sweep\u2019s peak'], ['own', 'Each step\u2019s own']], get: () => (vs(el).ownScale ? 'own' : 'sweep'), set: v => { vs(el).ownScale = v === 'own'; }, opts: { rebuild: false },
+      title: 'What the map and the profiles are drawn against while a sweep plays: the brightest the whole sweep has shown, so light that dims is seen to dim, or each step\u2019s own brightest point, so a dim step\u2019s shape is seen' } : null]);
   const box = h('div', { class: 'rt-readout rt-difffigs' });
   const views = [['map', 'Irradiance'], ['phase', 'Phase'], ['pol', 'Polarisation'], ['psf', 'Profiles'], ['mtf', 'MTF'], ['ee', 'Enclosed energy']];
   // (the two long names shown short, so the six fit a row: each keeps its words for a screen reader and in its tooltip)
@@ -504,14 +509,16 @@ function diffKey(view, el) {
   const g = bar.getContext('2d'), im = g.createImageData(240, 1);
   for (let i = 0; i < 240; i++) { const t = i / 239, q = view === 'map' ? magma(t) : view === 'phase' ? phaseRgb(-Math.PI + 2 * Math.PI * t, 1) : polRgb(2 * t - 1, 1); im.data.set([q[0], q[1], q[2], 255], i * 4); }
   g.putImageData(im, 0, 0);
-  // (while sweeps play the map's scale is the whole sweep's: holdScale)
-  const dB = 10 * fieldDec(el.mapScale), top = playing.size ? 'the sweep\u2019s peak' : 'the peak';
+  // (while sweeps play the map's scale is the whole sweep's, unless each step's own is asked for: holdScale)
+  const dB = 10 * fieldDec(el.mapScale), top = sweepTop(el) ? 'the sweep\u2019s peak' : playing.size ? 'this step\u2019s peak' : 'the peak';
   const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, ' + top]] : [[0, '0'], [0.5, 'half'], [1, top]]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
   return [bar, h('div', { class: 'tk' }, ...ticks.map(([f, t]) => h('span', { style: 'left:' + (100 * f) + '%' }, t)))];
 }
 /* A map's picture, a pixel a sample, kept with the map for as long as it is asked for in the same way (view, peak, decades):
    the panel is drawn again with every move of a part dragged, its map the one it had until the field's next is in, and
-   colouring it again each time was most of a frame (SP-223) */
+   colouring it again each time was most of a frame (SP-223). B: samples a side to a pixel of the picture, each its samples'
+   mean, where the map has more of them than the panel has pixels: fringes finer than the panel's pixels come out even, not as
+   coarser ones that are not there. (The phase is the middle sample's.) */
 const mapKept = new WeakMap();
 const mapOwn = P => { let k = mapKept.get(P); if (!k) mapKept.set(P, k = {}); return k; };
 function mapTops(P) {
@@ -519,19 +526,25 @@ function mapTops(P) {
   if (k.v !== P.v || k.i !== P.inc) { let peak = 0, inc = 0; for (let i = 0; i < P.v.length; i++) { peak = Math.max(peak, P.v[i]); inc = Math.max(inc, P.inc[i]); } Object.assign(k, { v: P.v, i: P.inc, peak, inc }); }
   return k;
 }
-function mapPicture(P, view, pk, dec) {
-  const k = mapOwn(P), M = P.n, as = [view, pk, dec].join('|'), from = view === 'phase' ? P.ph : view === 'pol' ? P.s3 : P.v;
+function mapPicture(P, view, pk, dec, B = 1) {
+  const k = mapOwn(P), N = P.n, M = Math.ceil(N / B), as = [view, pk, dec, B].join('|'), from = view === 'phase' ? P.ph : view === 'pol' ? P.s3 : P.v;
   if (k.img && k.as === as && k.from === from && k.of === P.v) return k.img;
+  const mean = (A, i, j) => {
+    if (B === 1) return A[j * N + i];
+    let s = 0, n = 0;
+    for (let y = j * B; y < Math.min(N, j * B + B); y++) for (let x = i * B; x < Math.min(N, i * B + B); x++) { s += A[y * N + x]; n++; }
+    return s / n;
+  };
   const off = document.createElement('canvas'); off.width = M; off.height = M;
   const c = off.getContext('2d'), img = c.createImageData(M, M);
   let pa = 0; if (view === 'phase' && P.pa) for (let i = 0; i < P.pa.length; i++) pa = Math.max(pa, P.pa[i]);
   for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-    const q = j * M + i, o = ((M - 1 - j) * M + i) * 4;
+    const q = Math.min(N - 1, j * B + (B >> 1)) * N + Math.min(N - 1, i * B + (B >> 1)), o = ((M - 1 - j) * M + i) * 4;
     let rgb;
     if (view === 'phase' && P.ph) rgb = phaseRgb(P.ph[q], Math.sqrt(P.pa[q] / (pa || 1)));
-    else if (view === 'pol' && P.s3) rgb = polRgb(P.s3[q] / (P.v[q] || 1), Math.sqrt(P.v[q] / (pk || 1)));
+    else if (view === 'pol' && P.s3) { const v = mean(P.v, i, j); rgb = polRgb(mean(P.s3, i, j) / (v || 1), Math.sqrt(v / (pk || 1))); }
     else {
-      let v = P.v[q] / (pk || 1);
+      let v = mean(P.v, i, j) / (pk || 1);
       if (dec) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec);
       rgb = magma(v);
     }
@@ -586,7 +599,6 @@ function drawDiff(cv, D, el) {
     let pk = holdScale(el, 'map', Math.max(peak, 0.02 * inc));
     if (Z.freeze && Z.freeze.pk) pk = Z.freeze.pk;
     cv._full.pk = pk;
-    const off = mapPicture(P, view, pk, fieldDec(el.mapScale));
     // the face in the window, and the map's rectangle on it, cut to the window; past the map's edges is
     // outside the field computed, drawn as its darkest colour with the map's edge dashed where it shows
     const ux = u => A.l + (u - xa) / (xb - xa) * side, vy = v => A.t + (yb - v) / (yb - ya) * side;
@@ -595,8 +607,9 @@ function drawDiff(cv, D, el) {
     c.fillRect(A.l, A.t, side, side);
     const px = side * (u1 - u0) / ((xb - xa) * M);                // screen pixels per map sample
     c.imageSmoothingEnabled = px < 3;                              // show the samples once they are big
+    const B = Math.max(1, Math.floor(1 / (px * dpr))), off = mapPicture(P, view, pk, fieldDec(el.mapScale), B), Mp = M / B;   // (picture pixels across the map)
     const mu = f => u0 + f * (u1 - u0), mv = f => v0 + f * (v1 - v0);
-    if (U1 > U0 && V1 > V0) c.drawImage(off, U0 * M, (1 - V1) * M, (U1 - U0) * M, (V1 - V0) * M, ux(mu(U0)), vy(mv(V1)), ux(mu(U1)) - ux(mu(U0)), vy(mv(V0)) - vy(mv(V1)));
+    if (U1 > U0 && V1 > V0) c.drawImage(off, U0 * Mp, off.height - V1 * Mp, (U1 - U0) * Mp, (V1 - V0) * Mp, ux(mu(U0)), vy(mv(V1)), ux(mu(U1)) - ux(mu(U0)), vy(mv(V0)) - vy(mv(V1)));
     if (U1 > U0 && V1 > V0 && (u0 > xa || u1 < xb || v0 > ya || v1 < yb)) {
       c.strokeStyle = 'rgba(255,255,255,0.35)'; c.setLineDash([3, 3]);
       c.strokeRect(ux(mu(U0)) + 0.5, vy(mv(V1)) + 0.5, ux(mu(U1)) - ux(mu(U0)) - 1, vy(mv(V0)) - vy(mv(V1)) - 1); c.setLineDash([]);

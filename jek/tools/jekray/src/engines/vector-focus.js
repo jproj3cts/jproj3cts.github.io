@@ -234,8 +234,21 @@ export function polMaps(MN) {
       s1[o] += pr * pr + pi * pi - sr * sr - si * si; s2[o] += 2 * (pr * sr + pi * si); s3[o] += -2 * (pi * sr - pr * si);
       if (dom) { E[4 * o] = sr; E[4 * o + 1] = si; E[4 * o + 2] = pr; E[4 * o + 3] = pi; }
     },
+    /* the same, the Stokes sums given (their means over the pixel, where the fringes are finer than it) */
+    put(o, a1, a2, a3, sr, si, pr, pi, dom) {
+      s1[o] += a1; s2[o] += a2; s3[o] += a3;
+      if (dom) { E[4 * o] = sr; E[4 * o + 1] = si; E[4 * o + 2] = pr; E[4 * o + 3] = pi; }
+    },
     /* the sums as a kernel made them (screen_map), in place of add() pixel by pixel */
     take(a1, a2, a3, aE) { s1.set(a1); s2.set(a2); s3.set(a3); E.set(aE); },
+    /* the same map with K by K of its points a pixel (K odd): their Stokes sums' mean, the field at the middle one */
+    binned(K) {
+      const m = MN / K, out = polMaps(m), mean = A => { const B = new Float32Array(m * m); for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) B[Math.floor(j / K) * m + Math.floor(i / K)] += A[j * MN + i] / (K * K); return B; };
+      const F = new Float32Array(4 * m * m), c = K >> 1;
+      for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const o = 4 * ((j * K + c) * MN + i * K + c); for (let q = 0; q < 4; q++) F[4 * (j * m + i) + q] = E[o + q]; }
+      out.take(mean(s1), mean(s2), mean(s3), F);
+      return out;
+    },
     done(map) {
       let k = 0, best = -1;
       for (let o = 0; o < n; o++) { const I = E[4 * o] ** 2 + E[4 * o + 1] ** 2 + E[4 * o + 2] ** 2 + E[4 * o + 3] ** 2; if (I > best) { best = I; k = o; } }

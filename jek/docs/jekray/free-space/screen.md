@@ -67,6 +67,8 @@ The MTF ends at its **cut-off frequency**, which the tightest opening on the lig
 
 **Map scale** draws the map linear, or logarithmic over 30 or 60 dB below its brightest point; the bar under the map says which colour is what. It is the map's alone: **Field intensity** in Bench settings is for the field drawn between the parts.
 
+A pixel of the map is its light's mean over the pixel's area wherever the light has detail finer than the pixel: a spot smaller than one, or fringes finer than three of them. Such fringes fade to an even brightness on the map, which says so, and no coarser ones appear in their place. The **Fringe visibility** and the **peak irradiance** are still the fringes' own. The map's PNG, its CSV, the data export and a camera's picture have the same pixels.
+
 Near a steep focus the vector focal field is used (**Vector focus**: auto, on or off), so a screen at the focus of a high-NA objective shows the field along the axis too (see [Free-space optics: steep foci](/jek/docs/jekray/free-space/#steep-foci)).
 
 The map is placed where the light lands on the face, above or below its centre too, and on a screen tipped or rolled out of the plane it is the pattern on the face itself, stretched up it where the light meets it at a slope. When the light covers less than a quarter of the face across, the map opens framed on the light, and keeps to it until the view is changed. **Whole face** shows all of the face, and **Reset** goes back to the light.

@@ -37,7 +37,7 @@ import { getPath, setParam } from '../state/params.js';
 import {
   benchToSave, fieldFrames, fieldHeld, fieldReadouts, fieldRendered, pauseAll, TRACES, scatLayerHeld, play, playAll, playing,
   renderedPeriod, showActivityNow, activityBars, activityNow, frameBytes, framesBytes, setFrameBudget,
-  setSweepHoldLimit, setSweepPreview, stepValue, sweepHolding, SW, sweepEdited, sweepJob, updateActivity
+  setSweepHoldLimit, setSweepPreview, stepValue, sweepHolding, SW, sweepEdited, sweepJob, sweepsCarry, updateActivity
 } from './sweeps.js';
 import { sweepAudit } from './sweep-audit.js';
 import { stepInfo } from '../engines/sweep-store.js';
@@ -200,7 +200,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   const exArr = TEST_MODE || EMBED ? null : exerciseArrival(location.search);
   try {
     const raw = TEST_MODE || EMBED ? null : keeper.begin();
-    if (raw) { const kept = JSON.parse(raw); loadProject(kept); restored = true; if (kept.unsaved && !(cloud && !cloud.dirty)) markUnsaved(true); }
+    if (raw) { const kept = JSON.parse(raw); loadProject(kept); restored = true; sweepsCarry([], kept.swept); if (kept.unsaved && !(cloud && !cloud.dirty)) markUnsaved(true); }
   } catch (err) { setProject(null); }
   const shared = !TEST_MODE && location.hash.match(/^#p=([zjq][A-Za-z0-9_-]+)/), short = !TEST_MODE && location.hash.match(/^#s=([A-Za-z2-7]{10})$/);
   // a share link or a cloud bench being opened: an empty bench and a loading bar while it is fetched, never the bench

@@ -23,8 +23,9 @@ How to keep it:
   follows the mouse and the light catches up. The coarse preview of a slow field sweep stays.
   The owner's answers to the report's 46 decisions, 24 Dec 2026: yes to 1 to 7 (the held physics, `hold2-final`), 8 to 16, 18, 20 to
   36, 38, 39 and 41 to 43, each as recommended there; later: 37 (degenerate cavities' old samples), 40 (scan curves kept over a
-  reload), 46 (the speed misses left); no: 45 (a line from a part down to the table in 3D); still being talked over: 17 (the 2D/3D
-  buttons staying put), 19 (panels switched off staying off), 44 (flying with the mouse). They are being built on this branch;
+  reload), 46 (the speed misses left); no: 45 (a line from a part down to the table in 3D); no: 17 (the 2D/3D
+  buttons keep moving with the panel); yes: 19 (panels switched off stay off, with a "Show panels" button at the bench's edge
+  while they are); later: 44 (flying with the mouse). They are being built on this branch;
   `main` still waits for the owner's word.
 
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch

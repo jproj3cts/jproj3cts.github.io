@@ -24,7 +24,7 @@ import { meshHull, parseSTL } from '../core/stl.js';
 import { meshTopView } from '../core/topview.js';
 import { compileMaskExpr, maskFns } from '../core/mask.js';
 import {
-  lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceCount, traceKeyNow, traceScene, setTraceStoreTest,
+  lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceCount, traceTaken, traceKeyNow, traceScene, setTraceStoreTest,
   traceStore, traceStoreHits
 } from '../engines/trace.js';
 import {
@@ -358,7 +358,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     /* how strongly this tab's rays are drawn for their number (1 full; many rays are each drawn fainter), and the
        straight legs counted */
     rayDensity() { let legs = 0; for (const r of lastTrace.rays) if (r.bench === project.tab) legs += rayLegs(r) + 1; return { legs, density: rayDensity(legs) }; },
-    traceInfo() { return { ms: lastTraceMs, light: lightMs(), current: lastTraceKey === traceKeyNow(), rays: lastTrace.rays.length, count: traceCount, background: TW.n, stored: traceStore.size, restored: traceStoreHits }; },
+    traceInfo() { return { ms: lastTraceMs, light: lightMs(), current: lastTraceKey === traceKeyNow(), rays: lastTrace.rays.length, count: traceCount, taken: traceTaken, background: TW.n, stored: traceStore.size, restored: traceStoreHits }; },
     // fibres: join two ports by element name and port number; what a fibre photodiode reads
     connect(a, pa, b, pb, len, loss) { project.fibres = project.fibres || []; project.fibres.push({ id: uid(), a: [this.byName(a).id, pa], b: [this.byName(b).id, pb], len: len ?? 1, loss: loss ?? 0 }); traceScene(); },
     elScreen(name) { const el = this.byName(name); return [sx(el.x), sy(el.y)]; },

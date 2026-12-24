@@ -8,7 +8,7 @@ import { modAbsorb } from '../engines/mods.js';
 import { popLeg } from '../engines/field.js';
 import { cavNone, cavSolved, findCavities } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
-import { runLeftOut, runSaid, fieldSlim, legAlong, popCoarseHit, popGridMax, popKeyOf, popPerFor, popRun, popRunCard, popSources, setPopCoarse } from '../engines/beam-tree.js';
+import { runLeftOut, runSaid, fieldSlim, legAlong, popCoarseHit, popGridMax, popKeyOf, popPerFor, popRun, popRunCard, popSources, popSourcesJoined, runShare, runTold, setPopCoarse } from '../engines/beam-tree.js';
 import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
@@ -50,6 +50,7 @@ async function cardFor(args, srcs, step) {
   if (m === 'card') return true;
   return !fieldGpuInfo().soft && !(step && popGridMax(srcs) < 512);
 }
+const TOLD = new Set(['bench', 'step', 'screen']);
 export function workerMain() {
   let bench = { key: null, R: null }, wLoad = null;
   // what a sweep's steps have been sent of the fields from here (kind 'step'), by key: afresh with each bench loaded
@@ -68,6 +69,16 @@ export function workerMain() {
   const job = async e => {
     const { id, kind, proj, args } = e.data;
     lastProj = null;
+    // how far the job's field runs are, told as they go (the page's bars: ui/sweeps.js), for the jobs whose askers listen
+    // for it (fwReply, swPool; never a trace, whose own runs at a fibre's tip are no one's to wait on): the run at work's segments, and
+    // the share of the job done where it is known how many runs it makes (runs: a sweep's step, its bench and its screens)
+    let toldAt = performance.now(), nRun = -1;       // (-1: the runs its trace makes for itself, a fibre tip's, not counted)
+    const runs = kind === 'bench' ? 1 : kind === 'step' ? 1 + ((args && args.ids) || []).length : 0;
+    if (TOLD.has(kind)) runTold.said = at => { const t = performance.now(); if (t - toldAt < 200) return; toldAt = t; self.postMessage({ id, prog: Object.assign({ share: runs && nRun >= 0 ? Math.min(1, (nRun + runShare(at)) / runs) : null }, at) }); };
+    runTold.done = () => { if (nRun >= 0) nRun++; };
+    // (a trace for a page whose particles' scattered light is held: held here too; kind 'steptrace' holds its own)
+    const heldWas = hooks.scatHeld;
+    if (kind === 'trace' && args && args.held) hooks.scatHeld = () => true;
     try {
       // the page's particles solved in a cavity: what the field runs take the cavity's light by (engines/scatter-cavity.js)
       if (proj) wLoad = JSON.parse(proj).cavLoad || null;
@@ -75,14 +86,15 @@ export function workerMain() {
       // the particles' answers the page has, for a full trace to be taken as the page's own (page/workers.js)
       const keepScat = () => { if ((kind === 'fullany' || kind === 'trace') && args && args.scat) for (const [sid, k, S] of args.scat) scatKeep(sid, k, S, true); };
       // (a sweep's step to be traced alone: traced once, at the step, not here first as the bench was sent)
-      if (proj) { loadProject(JSON.parse(proj)); keepScat(); if (kind !== 'steptrace') traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
+      if (proj) { loadProject(JSON.parse(proj)); keepScat(); if (kind !== 'steptrace' && kind !== 'stepref') traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
       else if (e.data.mods) { traceScene(); bench = { key: null, R: null }; }   // traced again with them
-      if ((proj || e.data.mods) && wLoad && kind !== 'steptrace') lastTrace.cavLoad = wLoad;
+      if ((proj || e.data.mods) && wLoad && kind !== 'steptrace' && kind !== 'stepref') lastTrace.cavLoad = wLoad;
       const before = kind === 'cavity' ? null : new Map(cavSolved);
       const transfer = [];
       let out = null;
       if (kind === 'bench') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs), tRun = performance.now();
+        nRun = 0;
         let R;
         if (args && args.card) R = (await cardFor(args, srcs, false)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
         else R = popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
@@ -138,6 +150,7 @@ export function workerMain() {
         const coarse = args.coarse && !findCavities().length ? args.coarse : 0, ck = coarse ? '|coarse' + coarse : '';
         setPopCoarse(coarse);
         const tStep = Date.now();
+        nRun = 0;
         const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = (args.vol ? JSON.stringify(args.vol) : '') + ck;
         // (args.have: the keys of the fields the page kept for this step from a render that was stopped, whole and in full:
         // the light still the same, there is nothing to work out)
@@ -148,6 +161,9 @@ export function workerMain() {
         if (key && !sameB && args.card) R = (await cardFor(args, srcs, true)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
         else if (key && !sameB) R = popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
         if (key && !sameB) { sent.bench = key; sent.vol = vk; }
+        // (args.close: the page zoomed in to the close-up, its picture for this step; made before the run is packed)
+        const cq = key && !haveB && !coarse ? args.close : null, close = cq ? closeupImage((R && !R.slim && !args.vol ? R : popRun(lastTrace.beams, srcs, {})).segs, cq.view, cq.step, cq.log) : null;
+        if (close) transfer.push(close.img.data.buffer);
         // (a sweep's step: its 2D legs without their samples, see fieldSlim)
         out = { bench: sameB ? { key, same: true } : R ? { key, R: fwPackRun(R, transfer, false, true), card: R.card || null } : null, vol: R && args.vol ? volOut(R, key, args.vol, transfer) : null,
           screens: (args.ids || []).map(id => {
@@ -163,7 +179,7 @@ export function workerMain() {
             // the page asks for it once the sweep is paused, kind 'strehl')
             return { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: true, noTrap: !trap })) };
           }),
-          trace: tr };
+          trace: tr, close };
         out.ms = Date.now() - tStep;
         // (what was held coarse: a step whose fields were all sent before ran nothing, and is as its last was)
         out.had = had;
@@ -177,6 +193,12 @@ export function workerMain() {
         hooks.scatHeld = () => !!args.held;
         try { traceScene(); out = stepTrace(args.figs); } finally { hooks.scatHeld = was; }
         if (out) out.held = !!args.held;
+      } else if (kind === 'stepref') {
+        // what a sweep's frames are kept for: its field's key at its first step, of every source whose light could reach
+        // the tab, and the 3D view's board as the light meets it (ui/sweeps.js sweepRef)
+        for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }
+        traceScene();
+        out = { light: popKeyOf(lastTrace.beams, popSourcesJoined()), box: args.box ? args.box.tab + '|' + volLightBox(args.box.bb, lastTrace.beams, popSources()).map(Math.round).join() : '' };
       } else if (kind === 'antenna') {
         // an RF lens as an antenna: its far field, its tolerance or its scan, the bench traced again as they need
         const el = getEl(args.id);
@@ -237,7 +259,7 @@ export function workerMain() {
     } catch (err) {
       setPopCoarse(0);
       self.postMessage({ id, ok: false, err: String((err && err.stack) || err) });
-    }
+    } finally { hooks.scatHeld = heldWas; runTold.said = runTold.done = () => {}; }
   };
   /* A particle's scattering (the Scattering tab's own worker, and a sweep's steps solved ahead): its progress as it goes,
      then the answer; or its trap, asked for apart. args.sets: a sweep's values for the step, set as the page sets them.

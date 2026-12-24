@@ -21616,6 +21616,49 @@ const TESTS = [
   },
   { group: 'Smoothness' },
   {
+    name: 'The bench’s bar counts a heavy field’s beam segments as they are done, and a sweep’s first step’s',
+    why: 'a wide laser’s 2D field on a 512-point grid through six lenses, the page as a reader has it. The bar says "beam segment 3 of 7" and its share goes up, where it had no count; the first lens swept over 24 steps, it counts the first step’s segments before that step is in, where it stood at "step 1 of 24, 0%" (SP-150)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => asReader(async ({ J, D, wait }) => {
+      const bar = () => { const b = D.querySelector('.rt-actdock > .rt-activity:not(.rt-scatbar)'); return b && !b.hidden ? b.innerText.replace(/\s+/g, ' ') : ''; };
+      const watch = async until => { const said = []; for (let i = 0; i < 3000; i++) { const t = bar(); if (t && said.at(-1) !== t) said.push(t); if (i > 20 && until()) break; await wait(20); } return said; };
+      const counts = said => said.map(t => /beam segment (\d+) of (\d+)/.exec(t)).filter(Boolean).map(m => +m[1] / +m[2]), pct = said => said.map(t => /(\d+)%/.exec(t)).filter(Boolean).map(m => +m[1]);
+      const lens = i => ({ type: 'lens', id: 'L' + i, name: 'Lens ' + i, x: -50 + 10 * i, y: 0, angle: 0, f: 200, length: 20 });
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, power: 100, gauss: true, w0: 0.4, popModel: '2d', popN: 512, popSet: true }, ...[0, 1, 2, 3, 4, 5].map(lens)] });
+      let calm = false; J.settled(60000).then(() => { calm = true; });
+      const one = await watch(() => calm), up = pct(one);
+      J.byName('Lens 0').sweeps = { y: { min: -0.2, max: 0.2, freq: 0.5, phase: 0, wave: 'triangle', steps: 24 } }; J.sweepPlay('Lens 0', 'y');
+      const many = await watch(() => /step ([2-9]|\d\d) of/.test(bar())), first = many.filter(t => /step 1 of 24/.test(t)); J.sweepPause();
+      const ok = counts(one).length >= 2 && up.length >= 2 && up.every((v, i) => !i || v >= up[i - 1]) && counts(first).length >= 1 && !first.some(t => /step 1 of 24 0%/.test(t));
+      if (!ok) console.log('the bar: one field: ' + JSON.stringify(one) + '; a sweep: ' + JSON.stringify(many));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
+    name: 'A Diffraction tab’s map is coloured once for its field, not again with every change of the bench round it',
+    why: 'the Michelson example with the field on and its Output port’s Diffraction tab open: another mirror, off the beam, moved eight times, the panel drawn again each time. The map keeps its picture, the same to the last pixel; its scale made logarithmic, it is coloured again, once. Each redraw coloured it afresh, most of a frame while a mirror was dragged beside a pinned tab (SP-223)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => asReader(async ({ J, D, W, wait }) => {
+      const d = await (await fetch('/jek/tools/demos/michelson.jekray')).json();
+      d.light = { rays: true, envelope: false, field: true, scale: 'lin', byPower: true };
+      d.elements.push({ type: 'mirror', name: 'Off', x: 90, y: 90, angle: 0, length: 5 });
+      J.load(d); await J.settled(60000); J.select('Output port'); await wait(300);
+      const t = [...D.querySelectorAll('.rt-panel:not(.rt-benchbox) button')].find(b => b.textContent === 'Diffraction'); t.click(); await J.settled(60000); await wait(500);
+      const cv = () => [...D.querySelectorAll('.rt-panel canvas')].find(c => c._csv && c._full && c.offsetParent), pix = () => cv().toDataURL();
+      const P = W.CanvasRenderingContext2D.prototype, put = P.putImageData, size = P.clearRect; let maps = 0, drawn = 0;
+      P.putImageData = function (im, ...a) { if (im.width > 1 && im.width === im.height) maps++; return put.call(this, im, ...a); };
+      P.clearRect = function (...a) { if (this.canvas.closest('.rt-panel')) drawn++; return size.apply(this, a); };
+      try {
+        const was = pix(); for (let i = 1; i <= 8; i++) { J.set('Off', 'y', 90 + i); await wait(80); } await J.settled(60000); await wait(300);
+        const n = maps, m = drawn, same = pix() === was; maps = 0; J.byName('Output port').mapScale = 'log'; J.set('Off', 'y', 99); await J.settled(60000); await wait(400);
+        const ok = same && m >= 4 && n === 0 && maps >= 1 && maps <= 2 && pix() !== was;
+        if (!ok) console.log('Diffraction map: drawn ' + m + ' times, coloured ' + n + ', the same ' + same + '; on a new scale coloured ' + maps);
+        return ok ? 1 : 0;
+      } finally { P.putImageData = put; P.clearRect = size; }
+    }),
+  },
+  {
     name: 'The first 3D view is got ready while the 2D bench goes on working, and going back or to another tab leaves nothing behind',
     why: 'a page opened afresh in a frame of its own, 3D asked for: before the click is over a note over the button says so, and the bench is still the 2D one; a part moved then is drawn; 2D clicked, the note is gone and the view does not come up later, nor its help or bar; asked for again and another tab gone to, the same there, and back on the first tab the view opens; the page’s longest wait between two frames on the way is under 400 ms where the shaders take seconds (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -21944,6 +21987,52 @@ const TESTS = [
       out.bar = said.length > 0 && said.every(t => /^Tracing the steps: \d+ of 24$/.test(t)); out.said = said;
       const ok = out.moved >= 2 && out.kept >= 12 && out.bar;
       if (!ok) console.log('first play', JSON.stringify(out));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
+    name: 'A part dragged while sweeps play on a bench slow to trace: the page traces none of it, both parts move, and the light let go at is a full trace’s',
+    why: 'five lines of eight parts, a lens and a mirror swept, another lens dragged for 2.5 s. The page traced every step itself, and worked out every screen’s figures, once a part was in the hand: the lens first moved after 3.9 s on a slow computer, seven times in the whole drag (SP-229). With three lines, whose light takes under 30 ms, the page went to and fro between tracing here and in the worker, at half the frames it could draw',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => asReader(async ({ W, J, D, wait, raf }) => {
+      const lens = (R, x, y, name) => ({ type: 'lens', name, x, y, angle: 0, diameter: 20, surfaces: [{ R }, { R: -R }], gaps: [3], materials: [{ glass: 'N-BK7' }] });
+      const line = k => { const y = 160 - 80 * k; return [src({ name: 'Laser ' + k, x: -180, y, gauss: true, w0: 0.5, width: 2, rays: 7 }), lens(103, -120, y, 'Lens ' + k), { type: 'cube', name: 'Splitter ' + k, x: -40, y, angle: 0, size: 20 },
+        { type: 'mirror', name: 'Mirror ' + k, x: 60, y, angle: 135, length: 25 }, lens(82.4, 10, y, 'Second ' + k), { type: 'stop', name: 'Iris ' + k, x: -80, y, angle: 0, aperture: 8 }, screen({ name: 'Screen ' + k, x: 60, y: y + 35, angle: -90, length: 20 }), { type: 'detector', name: 'Detector ' + k, x: -40, y: y + 35, angle: -90, length: 10 }]; };
+      const one = async (lines, least) => {
+      const d = bench('dragplay', Array.from({ length: lines }, (_, k) => k).flatMap(line), { light: { rays: false, envelope: true, field: false } });
+      d.elements[1].sweeps = { x: { min: -130, max: -110, freq: 0.5, phase: 0, wave: 'sine' } }; d.elements[8 * (lines - 1) + 3].sweeps = { angle: { min: 120, max: 150, freq: 0.5, phase: 0, wave: 'sine' } };
+      J.load(d); if (J.view3d.on()) J.view3d.set(false); await J.settled(60000); D.getElementById('btnFit').click(); await J.settled(60000);
+      D.getElementById('btnPlayAll').click(); await wait(500); for (let i = 0; i < 800 && J.layers().traced; i++) await wait(25); await wait(500);
+      const cv = D.getElementById('bench'), b = cv.getBoundingClientRect(), P = J.elScreen('Second 1'), x0 = b.left + P[0], y0 = b.top + P[1];
+      const ev = (type, x, y, o) => cv.dispatchEvent(new W.PointerEvent(type, Object.assign({ pointerId: 9, pointerType: 'mouse', button: 0, buttons: 1, bubbles: true, cancelable: true, clientX: x, clientY: y }, o || {})));
+      const slow = J.traceInfo().light > least, t0 = J.traceInfo(), swept = new Set(), dragged = new Set();
+      ev('pointerdown', x0, y0);
+      for (let k = 1, s = performance.now(); performance.now() - s < 2500; k++) { ev('pointermove', x0 + 30 * Math.sin(k / 9), y0 + 20 * Math.sin(k / 7)); await raf(); swept.add(J.byName('Lens 0').x); dragged.add(J.elScreen('Second 1').join()); }
+      // (traceInfo: count is every trace taken up, background twice those of them the worker made)
+      const t1 = J.traceInfo(), sent = (t1.background - t0.background) / 2, here = t1.count - t0.count - sent;
+      ev('pointerup', x0, y0, { buttons: 0 }); J.sweepPause(); await J.settled(60000);
+      const read = () => JSON.stringify(J.dataItems(['readouts', 'screens', 'beams']), (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)), shown = read(); J.trace(); const same = shown === read();
+      const ok = same && (!slow || (here <= 3 && sent >= 3 && swept.size >= 8 && dragged.size >= 8));
+      if (!ok) console.log('dragged as sweeps play, ' + lines + ' lines: traced on the page ' + here + ', by the worker ' + sent + ', places of the swept lens ' + swept.size + ', of the dragged one ' + dragged.size + ', readings as a full trace’s ' + same + ', a trace and its figures ' + Math.round(t0.light) + ' ms');
+      return ok;
+      };
+      return await one(5, 30) && await one(3, 14) ? 1 : 0;
+    }),
+  },
+  {
+    name: 'Play all zoomed in to the close-up on a bench slow to trace: answered at once, the work said within a second, no step traced on the page, every step’s picture kept',
+    why: 'the levitated trap, opened as it is saved, a few micrometres of its focus in view, its two sweeps given four steps. Play all held the page for 2 s and every step after it for half a second, each traced on the page (SP-219)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => asReader(async ({ J, D, wait }) => {
+      const d = await (await fetch('/jek/tools/demos/levitated-trap.jekray')).json();
+      for (const e of d.elements) for (const s of Object.values(e.sweeps || {})) s.steps = 4;
+      J.load(d); if (J.view3d.on()) J.view3d.set(false); await J.settled(90000);
+      const slow = J.traceInfo().light > 30, own = () => J.traceInfo().count - J.traceInfo().taken, c0 = own(), t0 = performance.now(); let said = null, was = t0, gap = 0, close = 0;
+      D.getElementById('btnPlayAll').click(); const click = performance.now() - t0;
+      for (let i = 0; i < 6000 && (J.layers().rendering || i < 20); i++) { await wait(20); const n = performance.now(); if (n - t0 < 3000) gap = Math.max(gap, n - was); was = n; if (said === null && J.activity().bench) said = n - t0; }
+      await wait(3000); const here = own() - c0; close = J.stepInfo().layers.closeup.run; J.sweepPause();
+      const ok = !slow || (click < 300 && gap < 500 && said !== null && said < 1000 && here === 0 && close >= 3);
+      if (!ok) console.log('Play all in the close-up: the click ' + Math.round(click) + ' ms, longest hold of the first 3 s ' + Math.round(gap) + ' ms, said after ' + said + ' ms, traced on the page ' + here + ', pictures kept ' + close);
       return ok ? 1 : 0;
     }),
   },

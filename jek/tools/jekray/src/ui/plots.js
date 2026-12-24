@@ -498,6 +498,38 @@ function diffKey(view, el) {
   const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, ' + top]] : [[0, '0'], [0.5, 'half'], [1, top]]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
   return [bar, h('div', { class: 'tk' }, ...ticks.map(([f, t]) => h('span', { style: 'left:' + (100 * f) + '%' }, t)))];
 }
+/* A map's picture, a pixel a sample, kept with the map for as long as it is asked for in the same way (view, peak, decades):
+   the panel is drawn again with every move of a part dragged, its map the one it had until the field's next is in, and
+   colouring it again each time was most of a frame (SP-223) */
+const mapKept = new WeakMap();
+const mapOwn = P => { let k = mapKept.get(P); if (!k) mapKept.set(P, k = {}); return k; };
+function mapTops(P) {
+  const k = mapOwn(P);
+  if (k.v !== P.v || k.i !== P.inc) { let peak = 0, inc = 0; for (let i = 0; i < P.v.length; i++) { peak = Math.max(peak, P.v[i]); inc = Math.max(inc, P.inc[i]); } Object.assign(k, { v: P.v, i: P.inc, peak, inc }); }
+  return k;
+}
+function mapPicture(P, view, pk, dec) {
+  const k = mapOwn(P), M = P.n, as = [view, pk, dec].join('|'), from = view === 'phase' ? P.ph : view === 'pol' ? P.s3 : P.v;
+  if (k.img && k.as === as && k.from === from && k.of === P.v) return k.img;
+  const off = document.createElement('canvas'); off.width = M; off.height = M;
+  const c = off.getContext('2d'), img = c.createImageData(M, M);
+  let pa = 0; if (view === 'phase' && P.pa) for (let i = 0; i < P.pa.length; i++) pa = Math.max(pa, P.pa[i]);
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
+    const q = j * M + i, o = ((M - 1 - j) * M + i) * 4;
+    let rgb;
+    if (view === 'phase' && P.ph) rgb = phaseRgb(P.ph[q], Math.sqrt(P.pa[q] / (pa || 1)));
+    else if (view === 'pol' && P.s3) rgb = polRgb(P.s3[q] / (P.v[q] || 1), Math.sqrt(P.v[q] / (pk || 1)));
+    else {
+      let v = P.v[q] / (pk || 1);
+      if (dec) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec);
+      rgb = magma(v);
+    }
+    img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  Object.assign(k, { img: off, as, from, of: P.v });
+  return off;
+}
 function drawDiff(cv, D, el) {
   const dpr = window.devicePixelRatio || 1, view = vs(el).diffView, Z = plotZoom(el, view);
   const w = cv.clientWidth || 280, square = ['map', 'phase', 'pol'].includes(view);
@@ -527,7 +559,6 @@ function drawDiff(cv, D, el) {
     cv._area = A; cv._full = { x: [-L, L], y: [-L, L] };
     const M = D.map.n;
     if (!(M >= 1 && Number.isFinite(M) && D.map.v && D.map.v.length >= M * M)) return;   // no map to draw (none is better than a page error)
-    const img = c.createImageData(M, M);
     // the numbers of the map shown: its irradiance, its phase (with the irradiance along the polarisation it is taken on,
     // to weigh it by), or its Stokes parameters in the irradiance's units
     const P = D.map, [what, cols, of] = view === 'phase' && P.ph ? ['phase map', ['phase_rad', 'irradiance_along_its_polarisation'], [P.ph, P.pa]]
@@ -540,26 +571,11 @@ function drawDiff(cv, D, el) {
     });
     // scaled to its own peak, but never above what the beams would give without interfering,
     // so a dark port shows dark rather than its rounding error blown up
-    let pk = 0, pi = 0; for (let i = 0; i < D.map.v.length; i++) { pk = Math.max(pk, D.map.v[i]); pi = Math.max(pi, D.map.inc[i]); }
-    pk = holdScale(el, 'map', Math.max(pk, 0.02 * pi));
+    const { peak, inc } = mapTops(P);
+    let pk = holdScale(el, 'map', Math.max(peak, 0.02 * inc));
     if (Z.freeze && Z.freeze.pk) pk = Z.freeze.pk;
     cv._full.pk = pk;
-    const dec = fieldDec(el.mapScale);
-    let pa = 0; if (view === 'phase' && P.pa) for (let i = 0; i < P.pa.length; i++) pa = Math.max(pa, P.pa[i]);
-    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-      const q = j * M + i, o = ((M - 1 - j) * M + i) * 4;
-      let rgb;
-      if (view === 'phase' && P.ph) rgb = phaseRgb(P.ph[q], Math.sqrt(P.pa[q] / (pa || 1)));
-      else if (view === 'pol' && P.s3) rgb = polRgb(P.s3[q] / (P.v[q] || 1), Math.sqrt(P.v[q] / (pk || 1)));
-      else {
-        let v = P.v[q] / (pk || 1);
-        if (dec) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec);
-        rgb = magma(v);
-      }
-      img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255;
-    }
-    const off = document.createElement('canvas'); off.width = M; off.height = M;
-    off.getContext('2d').putImageData(img, 0, 0);
+    const off = mapPicture(P, view, pk, fieldDec(el.mapScale));
     // the face in the window, and the map's rectangle on it, cut to the window; past the map's edges is
     // outside the field computed, drawn as its darkest colour with the map's edge dashed where it shows
     const ux = u => A.l + (u - xa) / (xb - xa) * side, vy = v => A.t + (yb - v) / (yb - ya) * side;

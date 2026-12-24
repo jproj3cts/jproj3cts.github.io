@@ -10739,6 +10739,10 @@ function spherePush(glass, radiusNm, nm, nMed) {
 /* Air's index at a pressure (mbar) and temperature (K): n - 1 = 2.74e-4 at 1013.25 mbar and
    15 C in the near infrared, in proportion to the density */
 const airIndex = (mbar, T) => 1 + 2.74e-4 * (mbar / 1013.25) * (288.15 / T);
+/* a particle's mass (kg): its density (kg/m^3) times the volume of the sphere it is, or has the volume of (radius in nm) */
+const sphereMass = (rho, radiusNm) => rho * 4 / 3 * Math.PI * (radiusNm * 1e-9) ** 3;
+/* how fast a mass swings on a stiffness k (N/m), Hz: null where nothing pulls it back */
+const swingHz = (k, mass) => (k > 0 ? Math.sqrt(k / mass) / (2 * Math.PI) : null);
 /* A sphere's damping by the medium, the rate G in x'' + G x' + W^2 x = 0 (1/s): in air, Gieseler
    et al.'s interpolation (PRL 109, 103603, 2012) from the viscous (Stokes) limit to the free-
    molecular one, through the Knudsen number; in water, Stokes */
@@ -21195,6 +21199,9 @@ function lineMw(src) {
    slow to trace is traced in a background thread while something is being dragged or a
    sweep plays (see traceLater), so the page keeps up and draws the rays as they come. */
 let lastTraceKey = null, lastTraceMs = 0, loadGen = 0, traceCount = 0;
+// (those of them a worker made, taken up here: the rest are the page's own)
+let traceTaken = 0;
+function setTraceTaken(v) { return (traceTaken = v); }
 function setTraceCount(v) { return (traceCount = v); }
 function setLoadGen(v) { return (loadGen = v); }
 function setLastTraceMs(v) { return (lastTraceMs = v); }
@@ -21223,9 +21230,12 @@ const COSMETIC = new Set(['hide3d', 'label', 'name', 'assumed', 'design', 'sourc
 /* those of them a trace's kept answers may carry (a part's name in a cavity's list, in a field's key), as they stand: an
    answer kept with a trace that comes back after a part was renamed is worked out again */
 const cosmeticMark = () => project.elements.map(e => { let s = ''; for (const k of COSMETIC) if (e[k] !== undefined) s += k + ':' + (typeof e[k] === 'object' ? JSON.stringify(e[k]) : e[k]) + ';'; return s; }).join('|');
+// a Particle's density, and out of air its temperature and pressure: its trap's figures are read with them (trapReport), its light is not
+const UNLIT = new Set(['trapRho', 'trapT', 'trapP']);
 const PLACED = new Set(['x', 'y', 'angle']), DRAWN = new Set(['path', 'ta', 'tb', 'route']);
 function keyCut(k, v) {
   if (COSMETIC.has(k)) return undefined;
+  if (UNLIT.has(k) && this && this.type === 'particle' && (k === 'trapRho' || this.trapMed !== 'air')) return undefined;
   if (k === 'mesh' && v && typeof v.data === 'string') return meshMark(v);      // (an imported body: its triangles by their mark, not their megabyte of text)
   if (PLACED.has(k) && this && (this.type === 'fcomp' || this.type === 'pic')) return undefined;
   if (DRAWN.has(k) && this && Array.isArray(this.a) && Array.isArray(this.b)) return undefined;
@@ -21429,14 +21439,14 @@ const traceAtHand = () => { const k = traceKeyBase(); return !!(traceOffer && tr
 const traceReadAtHand = () => { const got = traceStore.get(traceKeyBase()); return !!(got && got.T.figs); };
 const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatCache.get(e.id); return c && c.key && c.S && !c.S.error ? [e.id, c.key, c.S] : null; }).filter(Boolean);
-function adoptTraceFrom(rest, T, ms, list) {
-  if (!T || typeof rest !== 'string' || T.made && T.made.some || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + rest !== traceKeyBase() || !traceHasPics(T)) return false;
+function adoptTraceFrom(rest, T, ms, list, held) {
+  if (!T || typeof rest !== 'string' || T.made && T.made.some || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + (held ? 'H|' : '') + rest !== traceKeyBase() || !traceHasPics(T)) return false;
   for (const [id, R] of Object.entries((T.scat && T.scat.parts) || {})) {
     const have = R && R.key ? scatFind(id, R.key, true) : null;
     if (R && R.state === 'ok' ? !have : !!have) return false;
   }
   statsCache.clear(); diffCache.clear(); binCache.clear();
-  traceCount++;
+  traceCount++; traceTaken++;
   lastTrace = surfsBack(T); lastTraceKey = traceKeyNow(); lastTraceMs = ms; setVSRC(sourcesFrom(list));
   scatPics(lastTrace);
   afterTrace();
@@ -21451,12 +21461,12 @@ function adoptTraceFrom(rest, T, ms, list) {
    page would have made there (adoptTraceFrom); one that cannot be told so (a laser's gain settling, a mod's part) is drawn
    under no bench's name, and its readings are not to be trusted */
 const benchPose = () => project.elements.map(e => [e, Object.assign({}, e)]);
-function traceBehind(rest, T, ms, list, was, read) {
+function traceBehind(rest, T, ms, list, was, read, held) {
   if (!T) return false;
   const now = new Map(benchPose()), put = q => { for (const [e, s] of q) { for (const k of Object.keys(e)) if (!(k in s)) delete e[k]; for (const k of Object.keys(s)) if (e[k] !== s[k]) e[k] = s[k]; } };
   put(was);
   try {
-    let sound = adoptTraceFrom(rest, T, ms, list);
+    let sound = adoptTraceFrom(rest, T, ms, list, held);
     if (!sound) {
       statsCache.clear(); diffCache.clear(); binCache.clear();
       lastTrace = surfsBack(T); lastTraceKey = null; setVSRC(sourcesFrom(list)); scatPics(lastTrace);
@@ -28686,15 +28696,17 @@ function traceAhead(t, step) {
    Workers only just started take a second or so to load before the first answers. Until it does the page traces the steps
    as they come (cold; tracedHere), each kept as the workers' are, so the sweep moves from the press of Play; not where a
    trace is itself a wait: one here took longer than max (ms), or the bench's last, often its first and so its slowest,
-   four times that. min: how slow a trace is shared at all (both changed by the tests alone). */
-const TRACES = { run: null, min: TRACE_SHARE_MS, max: 250, here: 0 };
+   four times that. behind: the bench edited as the sweep plays: every step is shown meanwhile, its light a trace behind
+   (page/workers.js traceWaits), and with its own once that is in. min: how slow a trace is shared at all (both changed by the tests alone).
+   edited: the bench edited as it plays, the steps not yet begun again for it. */
+const TRACES = { run: null, min: TRACE_SHARE_MS, max: 250, here: 0, edited: false };
 const tracesStop = () => { TRACES.run = null; };
-function tracesAhead(list, n, valueAt, live) {
-  tracesStop();
+function tracesAhead(list, n, valueAt, live, behind) {
+  tracesStop(); TRACES.edited = false;
   const pool = lightMs() > TRACES.min && traceStoreCan() && !closeupOnShow() && swPool();
   TRACES.here = 0;
   if (!pool) return Promise.resolve(false);
-  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), cold: !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
+  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), behind: !!behind, cold: !behind && !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
   // (those kept from an earlier play, read at the screens, are in already)
   const saved = list.map(([el, path]) => getPath(el, path)), figs = figIds();
   for (let i = 0; i < n; i++) { list.forEach(([el, path]) => setParam(el, path, valueAt(el, path, i))); if (figs.length ? traceReadAtHand() : traceAtHand()) run.in.add(i); }
@@ -28719,8 +28731,10 @@ function tracesAhead(list, n, valueAt, live) {
 /* the step to show for step i of n while the steps are being traced ahead: i, or the nearest before it that is in; null
    when none is yet (the bench stays as it is). i as it is when nothing is traced ahead for the bench as it stands */
 function tracedStep(i, n) {
+  // (the render's first step not traced yet, withRef: the bench stands, with its own light, until the first step is in)
+  if (sweepJob && sweepJob.starting) return null;
   const R = TRACES.run;
-  if (!R || R.n !== n || R.held !== scatLayerHeld()) return i;
+  if (!R || R.behind || R.n !== n || R.held !== scatLayerHeld()) return i;
   if (R.cold) { R.at = i; return i; }
   for (let k = 0; k < n; k++) { const j = (((i - k) % n) + n) % n; if (R.in.has(j)) return j; }
   return null;
@@ -28733,6 +28747,8 @@ function tracedHere() {
   if (lastTraceMs > TRACES.max) R.cold = false;
   return true;
 }
+/* the step just set is one the worker traces (page/workers.js traceWaits): steps said to be in are not this bench's */
+function tracesLeft() { if (TRACES.run && !TRACES.run.behind) tracesStop(); }
 /* the steps of a cycle, coarse to fine: every 8th, then every 4th, 2nd, and the rest */
 function sweepCoarseToFine(n) {
   const order = [], seen = new Set();
@@ -28991,7 +29007,7 @@ function sweepEdited(el, path, what) {
    tab, a name) leaves that key as it was, and the render and the play carry on with every frame. An edit that changes
    the light changes it: the frames are for a bench that is gone, so the render starts again for this one and what was
    playing plays on (as for a change of Steps). Looked at once the edits settle, at the sweep's first step. */
-let sweepEditTimer = 0, fieldWantedWas = null;
+let sweepEditTimer = 0, sweepEditTurn = 0, fieldWantedWas = null;
 function sweepBenchEdited() {
   // The field asked for while a sweep plays without it (Light's tick, a screen's Diffraction tab opened, an Undo):
   // rendered for the steps it plays on, as if it had been played with the field on. Nothing rendered it otherwise, and
@@ -29008,12 +29024,29 @@ function sweepBenchEdited() {
       return;
     }
     if (on && playing.size && !sweepJob && !fieldRendered) { clearTimeout(sweepEditTimer); sweepEditTimer = setTimeout(() => { if (playing.size && !sweepJob && !fieldRendered && fieldWanted()) sweepStepsChanged('field'); }, 350); return; } }
-  if (!sweepJob && !(fieldRendered && fieldRendered.ref)) return;
+  if (!sweepJob && !(fieldRendered && fieldRendered.ref)) {
+    // (no field: the steps of a bench slow to trace are other steps now, traced ahead again once the hand is off it)
+    if (playing.size && !fieldWantedWas && lightMs() > TRACES.min) { TRACES.edited = true; clearTimeout(sweepEditTimer); sweepEditTimer = setTimeout(plainEdited, 350); }
+    return;
+  }
+  TRACES.edited = true;
   clearTimeout(sweepEditTimer);
   sweepEditTimer = setTimeout(sweepEditCheck, 350);
 }
+function plainEdited() {
+  if (playing.size && midDrag()) { sweepEditTimer = setTimeout(plainEdited, 350); return; }
+  TRACES.edited = false;
+  if (!playing.size || sweepJob || fieldRendered || fieldWanted() || traceAtHand()) return;
+  const list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
+  stepInvalidate('bench');
+  const n = plainRun(list);
+  if (n) tracesAhead(list, n, (e, p, i) => stepValue(e.sweeps[p], i, n, 1 / e.sweeps[p].freq), () => list.every(([e, p]) => getEl(e.id) && e.sweeps && e.sweeps[p] && playing.has(sweepKey(e, p))), true);
+}
 function sweepEditCheck() {
   const job = sweepJob, ref = job ? job.ref : fieldRendered && fieldRendered.ref;
+  // (edited before the render has begun: looked at once it has)
+  if (job && !ref) { clearTimeout(sweepEditTimer); sweepEditTimer = setTimeout(sweepEditCheck, 350); return; }
+  TRACES.edited = false;
   // (the field turned off: nothing drawn from the frames, which stay)
   if (!ref || (!ref.key && ref.tab === project.tab) || !popSourcesJoined().length) return;
   const list = job ? job.list.filter(([e]) => getEl(e.id)) : [...playing.values()].map(p => [getEl(p.id), p.path]).filter(q => q[0]);
@@ -29021,12 +29054,19 @@ function sweepEditCheck() {
   // Another tab on show than the frames are for: rendered for this one, where the sweep moves its light (fieldWanted);
   // the steps already in are kept, for that tab come back to
   if (ref.tab !== project.tab) { if (fieldWanted()) sweepStepsChanged('field'); return; }
-  const shape = ref.shape === sweepShapes(list), now = shape ? sweepRef(list, ref.n, ref.period) : null;
-  if (now && now.key === ref.key) return;
+  const shape = ref.shape === sweepShapes(list), turn = ++sweepEditTurn;
+  if (!shape) { sweepStepsChanged('run'); return; }
+  TRACES.edited = playing.size > 0;
+  // (looked at again, or the render begun again, while a worker was at it: not this one's to say)
+  withRef(list, ref.n, ref.period, () => turn === sweepEditTurn && (sweepJob ? sweepJob.ref : fieldRendered && fieldRendered.ref) === ref, now => sweepEdit2(ref, now));
+}
+function sweepEdit2(ref, now) {
+  if (now.key === ref.key) { TRACES.edited = false; return; }
   // (the light as it was and only the 3D view's board another, the view opened or shut as the sweep plays: what is
   // kept stays its steps', and the render takes up what each step still lacks, its volume in 3D, nothing in 2D)
   // (the steps as they were, the light another: what is kept is no step's of the run to come)
-  sweepStepsChanged(now && ref.light !== undefined && now.light === ref.light ? 'field' : shape ? 'bench' : 'run');
+  refSeen = now;
+  try { sweepStepsChanged(ref.light !== undefined && now.light === ref.light ? 'field' : 'bench'); } finally { refSeen = null; }
 }
 /* the field's key at a sweep's first step, the bench put back after: what its rendered frames depend on (in 3D, with the
    board as the light meets it, which the volumes are cut to) */
@@ -29046,6 +29086,22 @@ function sweepRef(list, n, period) {
   list.forEach(([el, path], k) => setParam(el, path, saved[k]));
   traceBack(back);
   return { key, light, n, period, shape: sweepShapes(list), tab: project.tab };
+}
+/* The same handed to go: at once where a trace is quick, and on a bench slow to trace once a render worker has traced the
+   step, the page left alone, if it is still wanted then (two traces of a trap were most of the 2 s its Play all stood still, SP-219) */
+const REF_HERE_MS = 75;       // (two such traces here: under the 0.2 s a click is to be answered in)
+let refSeen = null;             // (the look an edit was found by, for the render begun at once for it)
+function withRef(list, n, period, wanted, go) {
+  if (refSeen && refSeen.n === n && refSeen.period === period && refSeen.tab === project.tab && refSeen.shape === sweepShapes(list)) { go(refSeen); return; }
+  const pool = lightMs() > REF_HERE_MS && !MODS.packs.size && popSourcesJoined().length ? swPool() : null;
+  if (!pool) { go(sweepRef(list, n, period)); return; }
+  const shape = sweepShapes(list), tab = project.tab;
+  swAsk(pool[0], fwProject(), { sets: list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], 0, n, period)]), box: sweepVol.box() }, 'stepref')
+    .then(o => wanted() && go({ key: o.light + '|' + o.box, light: o.light, n, period, shape, tab }), err => {
+      // (the workers stopped on purpose, for another render: asked again, if it is not this one's place that was taken)
+      if (!wanted()) return;
+      if (err && err.stopped) withRef(list, n, period, wanted, go); else { SW.failed = true; go(sweepRef(list, n, period)); }
+    });
 }
 /* what a sweep's steps are, other than its rate (which the steps hold at): From, To, its phase and shape; the frames
    are for these, so a change to any of them while its field is rendered renders it again (as Steps does) */
@@ -29225,6 +29281,8 @@ function renderedPeriod() {
 /* the step on show is drawn in full: the bench's field and every open screen's are there */
 function sampleShown() {
   if (fieldHeld()) return true;                  // (the field still rendering: the step is shown without it)
+  if (midDrag()) return true;                    // (a part in the hand: the frames are of the bench before it, and none is waited for)
+  if (lightMs() > TRACES.min && traceAdoptable() && lastTraceKey !== traceKeyNow()) return false;      // (its light still on the way)
   const srcs = popSources();
   // in 3D the bench's field is the 3D view's (the 2D one is not drawn there, so would never be in step: each step
   // would wait out its 4 s)
@@ -29300,7 +29358,7 @@ function holdLeft(j) {
   if (j && j.clock) L = j.clock.left(j.left()) || 0;
   else if (j && j.t0 !== null && j.t0 !== undefined) { const done = j.i + (j.part || 0) - j.i0, dt = (performance.now() - j.t0) / 1000; if (done >= 1) L = dt / done * (j.n - j.i0 - done); }
   const A = scatAheadEta();
-  if (A && A.done >= 1) L = Math.max(L, A.dt / A.done * (A.of - A.done));
+  if (A && A.done >= 1) L = Math.max(L, A.left);
   return L;
 }
 function holdCheck(j) {
@@ -29407,7 +29465,7 @@ function renderSweepFrames(list, onDone) {
       if (!TEST_MODE && performance.now() > tEnd) { all = false; break; }
       list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, period)));
       // (nor is one step traced here where a trace is slow and the step's is not kept: the workers trace them, tracesAhead)
-      if (lightMs() > TRACES.min && traceStoreCan() && !closeupOnShow() && !SW.failed && !traceAtHand()) { all = false; break; }
+      if (lightMs() > TRACES.min && (!TEST_MODE || traceStoreCan() && !closeupOnShow() && !SW.failed) && !traceAtHand()) { all = false; break; }
       traceScene();
       const srcs = popSources();
       // (the bench's field, and in 3D its volume: a step with only one of them would be worked out live as it played)
@@ -29423,8 +29481,7 @@ function renderSweepFrames(list, onDone) {
   }
   // the cycle as it is now: a rate changed meanwhile moves the steps with it, each the same point of its cycle
   const cyc = () => commonPeriod(list.map(([el, path]) => el.sweeps[path] || { freq: 1 / period })) || period;
-  const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: sweepRef(list, n, period), done: new Set(), stride: 1, rs, todo: Array.from({ length: n }, (_, k) => k), held: [] };
-  if (job.ref && stepsIn.ref === job.ref.light && stepsIn.n === n && stepsIn.M.size) job.i = stepsIn.M.size - 1;     // (steps kept from before a pause: said from the start)
+  const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: null, done: new Set(), stride: 1, rs, slow: lightMs() > TRACES.min && !MODS.packs.size, todo: Array.from({ length: n }, (_, k) => k), held: [] };
   keptNow.bytes = 0;
   const timing = i => { if (job.t0 === null) { job.t0 = performance.now(); job.i0 = i; } };   // timed from the first step that needs working out
   sweepJob = job;
@@ -29441,19 +29498,30 @@ function renderSweepFrames(list, onDone) {
   };
   job.cancel = () => finish(false);
   const gone = () => list.some(([el, path]) => !getEl(el.id) || !el.sweeps || !el.sweeps[path]);
+  // (the worker given up on, or the bench closed up on by the time the first step's light is known: as it then is)
+  const go = pool => {
+    if (stepsIn.ref === job.ref.light && stepsIn.n === n && stepsIn.M.size) job.i = stepsIn.M.size - 1;     // (steps kept from before a pause: said from the start)
+    if (pool && job.layered) fieldRendered = Object.assign({}, fieldRendered, { ref: job.ref });
+    if (pool) renderOnPool(pool, list, n, cyc, job, onDone); else renderHere();
+  };
   // several workers at once, each step whole on one of them, the page left alone (see swPool)
-  const pool = !closeupOnShow() && swPool();
+  const pool = swPool();
   // the pool leaves the page's bench alone, so the sweep plays at once beside it, the field held until all of it is in
-  // (not with modules, whose results are asked for on the page at each step: rendered first there)
-  if (pool && !MODS.packs.size) {
-    job.layered = true;
-    fieldRendered = { keys: new Set(list.map(([el, path]) => sweepKey(el, path))), period, n, ref: job.ref, pending: true };
+  // (not with modules, whose results are asked for on the page at each step, nor in the close-up, whose picture is the
+  // light itself: rendered first there)
+  job.layered = !!pool && !MODS.packs.size && !closeupOnShow();
+  if (job.layered) {
+    // (stopped before the render has begun: the play it was for goes on without the field, as when the render is stopped)
+    job.cancel = () => { if (sweepJob !== job) return; sweepJob = null; if (!job.quiet) { jobStopped(job); barsDown(); } holdEnd(); if (fieldRendered && fieldRendered.pending) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
+    fieldRendered = { keys: new Set(list.map(([el, path]) => sweepKey(el, path))), period, n, ref: null, pending: true };
     list.forEach(([el, path], k) => setParam(el, path, saved[k]));
     onDone();
-    renderOnPool(pool, list, n, cyc, job, onDone);
-    return;
   }
-  if (pool) { renderOnPool(pool, list, n, cyc, job, onDone); return; }
+  job.starting = true;
+  withRef(list, n, period, () => sweepJob === job, ref => { job.ref = ref; job.starting = false; go(SW.failed ? null : pool); });
+  updateSweepButtons(); syncPanel();
+  function renderHere() {
+  if (job.layered) { job.layered = false; fieldRendered = null; playing.clear(); job.cancel = () => finish(false); }
   if (fieldWorker()) {
     // the same, each field worked out in the worker while the page stays free
     const live = () => sweepJob === job;
@@ -29577,6 +29645,7 @@ function renderSweepFrames(list, onDone) {
   };
   updateSweepButtons(); syncPanel();
   setTimeout(step, 0);
+  }
 }
 
 /* ---------- A sweep's field rendered on several workers at once ----------
@@ -29596,7 +29665,7 @@ function swPool() {
   try {
     while (SW.pool.length < swSize()) {
       const W = { w: newAppWorker(), sent: null, jobs: new Map(), seq: 0 };
-      W.w.onmessage = e => { W.up = true; const j = W.jobs.get(e.data.id); if (!j) return; W.jobs.delete(e.data.id); if (e.data.ok) j.resolve(e.data.out); else j.reject(new Error(e.data.err)); };
+      W.w.onmessage = e => { W.up = true; const j = W.jobs.get(e.data.id); if (!j) return; if (e.data.prog) { j.prog = e.data.prog; return; } W.jobs.delete(e.data.id); if (e.data.ok) j.resolve(e.data.out); else j.reject(new Error(e.data.err)); };
       W.w.onerror = e => { e.preventDefault(); for (const j of W.jobs.values()) j.reject(new Error(e.message || 'a render worker stopped')); W.jobs.clear(); };
       SW.pool.push(W);
     }
@@ -29657,9 +29726,10 @@ function modsPrep(list) {
    ref: the light the steps are for, in 2D and 3D alike (sweepRef; stepHave asks for a step's volume where it is wanted); n, stride: the steps rendered of the cycle. */
 let stepsIn = { ref: null, n: 0, stride: 1, M: new Map() };
 const inFull = (map, k) => { const f = map.get(k); return f && !f.preview ? f : null; };
-function stepHave(sets, ids, traps) {
+function stepHave(sets, ids, traps, close) {
   const q = stepsIn.M.get(stepKeyOf(sets));
   if (!q || (q.bench && !(inFull(fieldFrames.bench, q.bench) && sweepVol.has(q.bench)))) return null;
+  if (close && q.bench && !fieldFrames.closeup.has(closeupKey(q.bench, close.view, close.scale))) return null;
   for (const id of ids) { if (!q.screens.has(id)) return null; const k = q.screens.get(id), f = k === null ? null : inFull(fieldFrames.screens, k); if (k !== null && (!f || (f.trapLeft && traps.includes(id)))) return null; }
   return { bench: q.bench, screens: [...q.screens] };
 }
@@ -29668,7 +29738,7 @@ let previewMs = 3000, previewOff = false;
 /* (the tests: the least full render a preview is made for, ms; off: false) */
 function setSweepPreview(ms) { previewOff = ms === false; previewMs = ms > 0 || ms === 0 ? ms : 3000; }
 function renderOnPool(pool, list, n, cyc, job, onDone) {
-  const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), traps = trapScreens(), prep = modsPrep(list), slow = lightMs() > TRACES.min && !MODS.packs.size;
+  const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), traps = trapScreens(), prep = modsPrep(list), slow = job.slow;     // (as it was at Play: the steps already played may since have been quick)
   let trace = slow;
   const gone = () => list.some(([el, path]) => !getEl(el.id) || !el.sweeps || !el.sweeps[path]);
   const keys = new Set(list.map(([el, path]) => sweepKey(el, path)));
@@ -29678,8 +29748,10 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   let next = 0, started = !!job.layered;       // (layered: playing already)
   // the steps finished before a pause, for this same light: they come first, and the count goes on from them
   if (stepsIn.ref !== job.ref.light || stepsIn.n !== n) stepsIn = { ref: job.ref.light, n, stride: 1, M: new Map() };
+  // zoomed in to the close-up: its picture for each step too, for the view as it is when the step is sent
+  const closeNow = () => closeupOnShow() ? { view: closeupView(), step: CLOSEUP_STEP, log: fieldDec(lightOf().scale), scale: lightOf().scale } : null;
   const setsAt = i => list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]);
-  const had = stepsIn.M.size ? order.filter(i => i % stepsIn.stride === 0 && stepHave(setsAt(i), ids, traps)) : [], K = had.length;
+  const had = stepsIn.M.size ? order.filter(i => i % stepsIn.stride === 0 && stepHave(setsAt(i), ids, traps, closeNow())) : [], K = had.length;
   if (K) {
     job.stride = job.rs.k = stepsIn.stride;
     const inIt = new Set(had), rest = order.filter(i => i % job.stride === 0 && !inIt.has(i));
@@ -29706,11 +29778,11 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       job.clock.step(W);
       // the step at the rate as it is now (one changed meanwhile moves the steps with it), and the 3D view's board as
       // it is now (the view may have been opened meanwhile)
-      const sets = list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]), vol = sweepVol.box();
+      const sets = list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]), vol = sweepVol.box(), close = closeNow();
       await prep(sets);
       if (!live()) return;
       const cz = pass === 'coarse' ? PREVIEW_N : 0, t0 = performance.now();
-      let o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: trace && pass !== 'full', figs: figIds(), coarse: cz, card: fieldCardArg(), have: K ? stepHave(sets, ids, traps) : null });
+      let o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: trace && pass !== 'full', figs: figIds(), coarse: cz, card: fieldCardArg(), close, have: K ? stepHave(sets, ids, traps, close) : null });
       if (!live()) return;
       if (o.had) job.clock.skip(W);
       // (the first coarse step in says whether there is a preview to make: nothing of the bench was held coarse, and
@@ -29750,7 +29822,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       // (a field the worker says it has sent before, the same key: this step's too if it is still kept here; let go
       // meanwhile, it is asked for in full)
       const lost = (o.bench && o.bench.same && !(fieldFrames.bench.has(o.bench.key) && sweepVol.has(o.bench.key))) || o.screens.some(S => S && S.same && !fieldFrames.screens.has(S.key));
-      if (lost) { o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: false, force: true, coarse: cz, card: fieldCardArg() }); if (!live()) return; }
+      if (lost) { o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: false, force: true, coarse: cz, card: fieldCardArg(), close }); if (!live()) return; }
       // (a preview's frame is never put over one kept in full from an earlier render: that one is this step's)
       const pv = !!cz && pass === 'coarse' && !!o.coarse, whole = (name, k) => pv && fieldFrames[name].has(k) && !fieldFrames[name].get(k).preview;
       // (each kept as this step's: the swept values it was sent)
@@ -29759,6 +29831,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       if (o.bench && (o.bench.same || whole('bench', o.bench.key))) { stepClaim('bench', o.bench.key, step, true); sweepVol.mark(o.bench.key); }
       else if (o.bench) { keepFrame(fieldFrames.bench, o.bench.key, pv ? { packed: o.bench.R, preview: true } : { packed: o.bench.R }, step); if (pv) pre.bench.add(o.bench.key); }
       if (o.vol) sweepVol.keep(o.vol.key, o.vol.tab, o.vol.bb, o.vol.V, step);
+      if (o.close) keepFrame(fieldFrames.closeup, closeupKey(o.bench.key, close.view, close.scale), closeupFrame(o.close, close.step, close.view), step);
       for (const S of o.screens) { if (S && (S.same || whole('screens', S.key))) stepClaim('screens', S.key, step, true); else if (S && S.D) { const D = diffFns(S.D); if (pv) { D.preview = true; pre.screens.add(S.key); } keepFrame(fieldFrames.screens, S.key, D, step); } }
       if (!pv) keptIn(step, o);
       done.add(i); job.i = at(done);
@@ -29864,8 +29937,13 @@ function activityNow() {
   if (!jobs.length && fwBusy().length) jobs.push({ strehl: 'the Strehl ratio', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' }[fwBusy()[0]] || 'the field');
   if (!jobs.length) return null;
   const text = jobs.join(', ');
-  return { text: 'Computing ' + text, frac: null };
+  // (how far the field at work is, its own beam segments counted: the bench's, or the first screen's)
+  const at = fwProg('bench') || (popState.job && popState.job.at && popState.job.at.of ? popState.job.at : null) || (J0[0] && fwProg('screen:' + J0[0].el.id));
+  const share = at && jobs.length === 1 ? at.share !== undefined ? at.share : runShare(at) : null;
+  return { text: 'Computing ' + text + (at ? ': ' + segsSaid(at) : ''), frac: share };
 }
+/* a field run's count, in words */
+const segsSaid = at => (at.draw ? 'drawing beam segment ' + Math.min(at.draw, at.drawn + 1) + ' of ' + at.draw : 'beam segment ' + at.done + ' of ' + at.of);
 /* A sweep's field being rendered, in words: which pass (the low-resolution preview, which counts its own steps, then the
    full render), how far and how long is left. The bench's bar, the preview's box and the sweep's row in the dock all say
    this one, worked out as the bars are drawn (updateActivity), so no two of them are a step or a second apart */
@@ -29875,11 +29953,15 @@ function sweepJobSaid(fresh) {
   if (!j) return (jobSaid = null);
   if (jobSaid && jobSaid.job === j && !fresh && !TEST_MODE) return jobSaid;
   // (its steps' traces first, which the fields are worked out on)
+  if (j.starting) return (jobSaid = { job: j, text: 'Tracing the first step', frac: null });
   if (j.tracing && TRACES.run) { const { in: { size }, n } = TRACES.run; return (jobSaid = { job: j, text: 'Tracing the steps: ' + size + ' of ' + n, frac: size / n }); }
   const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
+  // (the steps at work, one a worker: how far each is, and while none is in yet the furthest's own count)
+  const ats = j.pool ? SW.pool.flatMap(W => [...W.jobs.values()]).map(q => q.prog).filter(Boolean) : [], part = ats.reduce((a, q) => a + (q.share || 0), 0);
+  const first = !(j.i >= j.i0) && ats.length ? ats.reduce((a, q) => (q.share > a.share ? q : a)) : null;
   return (jobSaid = { job: j, text: (j.preview === 'first' ? 'Pass 1 of 2, low-resolution preview' : j.preview === 'playing' ? 'Pass 2 of 2, full render' : 'Rendering the field') +
-    ': step ' + Math.max(1, j.i + 1) + ' of ' + j.n + (eta ? ', ' + eta : '') + (HOLD.on ? '; then it plays' : ''),
-    frac: clamp((j.i + (j.part || 0) + (j.pool ? 1 : 0)) / j.n, 0, 1) });
+    ': step ' + Math.max(1, j.i + 1) + ' of ' + j.n + (first ? ', ' + segsSaid(first) : '') + (eta ? ', ' + eta : '') + (HOLD.on ? '; then it plays' : ''),
+    frac: j.pool && j.i < 0 && !part ? null : clamp((j.i + (j.part || 0) + (j.pool ? 1 + part : 0)) / j.n, 0, 1) });
 }
 /* a study at work said in words: what, how far, and the time left once it has run long enough to tell */
 function studyText(j) {
@@ -47047,7 +47129,12 @@ function tick(t) {
   // that frame and its drawing stands for both)
   setAnimFrame(requestAnimationFrame(tick));
   // (a step said to be in and traced here all the same is not this bench's: no more is made of the steps ahead)
-  if (moved) { const c = traceCount; traceScene(); if (traceCount !== c && !tracedHere()) tracesStop(); syncPanel(); renderNow(); }
+  // (nor is a slow bench's traced here, where the worker can: its parts are drawn where the step has them, its light a trace later)
+  if (moved) {
+    if (traceWaits()) tracesLeft();
+    else { const c = traceCount; traceScene(); if (traceCount !== c && !tracedHere()) tracesStop(); }
+    syncPanel(); renderNow();
+  }
   sweepsSync();
 }
 function updateSweepButtons() {
@@ -55949,6 +56036,38 @@ function diffKey(view, el) {
   const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, ' + top]] : [[0, '0'], [0.5, 'half'], [1, top]]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
   return [bar, h('div', { class: 'tk' }, ...ticks.map(([f, t]) => h('span', { style: 'left:' + (100 * f) + '%' }, t)))];
 }
+/* A map's picture, a pixel a sample, kept with the map for as long as it is asked for in the same way (view, peak, decades):
+   the panel is drawn again with every move of a part dragged, its map the one it had until the field's next is in, and
+   colouring it again each time was most of a frame (SP-223) */
+const mapKept = new WeakMap();
+const mapOwn = P => { let k = mapKept.get(P); if (!k) mapKept.set(P, k = {}); return k; };
+function mapTops(P) {
+  const k = mapOwn(P);
+  if (k.v !== P.v || k.i !== P.inc) { let peak = 0, inc = 0; for (let i = 0; i < P.v.length; i++) { peak = Math.max(peak, P.v[i]); inc = Math.max(inc, P.inc[i]); } Object.assign(k, { v: P.v, i: P.inc, peak, inc }); }
+  return k;
+}
+function mapPicture(P, view, pk, dec) {
+  const k = mapOwn(P), M = P.n, as = [view, pk, dec].join('|'), from = view === 'phase' ? P.ph : view === 'pol' ? P.s3 : P.v;
+  if (k.img && k.as === as && k.from === from && k.of === P.v) return k.img;
+  const off = document.createElement('canvas'); off.width = M; off.height = M;
+  const c = off.getContext('2d'), img = c.createImageData(M, M);
+  let pa = 0; if (view === 'phase' && P.pa) for (let i = 0; i < P.pa.length; i++) pa = Math.max(pa, P.pa[i]);
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
+    const q = j * M + i, o = ((M - 1 - j) * M + i) * 4;
+    let rgb;
+    if (view === 'phase' && P.ph) rgb = phaseRgb(P.ph[q], Math.sqrt(P.pa[q] / (pa || 1)));
+    else if (view === 'pol' && P.s3) rgb = polRgb(P.s3[q] / (P.v[q] || 1), Math.sqrt(P.v[q] / (pk || 1)));
+    else {
+      let v = P.v[q] / (pk || 1);
+      if (dec) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec);
+      rgb = magma(v);
+    }
+    img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  Object.assign(k, { img: off, as, from, of: P.v });
+  return off;
+}
 function drawDiff(cv, D, el) {
   const dpr = window.devicePixelRatio || 1, view = vs(el).diffView, Z = plotZoom(el, view);
   const w = cv.clientWidth || 280, square = ['map', 'phase', 'pol'].includes(view);
@@ -55978,7 +56097,6 @@ function drawDiff(cv, D, el) {
     cv._area = A; cv._full = { x: [-L, L], y: [-L, L] };
     const M = D.map.n;
     if (!(M >= 1 && Number.isFinite(M) && D.map.v && D.map.v.length >= M * M)) return;   // no map to draw (none is better than a page error)
-    const img = c.createImageData(M, M);
     // the numbers of the map shown: its irradiance, its phase (with the irradiance along the polarisation it is taken on,
     // to weigh it by), or its Stokes parameters in the irradiance's units
     const P = D.map, [what, cols, of] = view === 'phase' && P.ph ? ['phase map', ['phase_rad', 'irradiance_along_its_polarisation'], [P.ph, P.pa]]
@@ -55991,26 +56109,11 @@ function drawDiff(cv, D, el) {
     });
     // scaled to its own peak, but never above what the beams would give without interfering,
     // so a dark port shows dark rather than its rounding error blown up
-    let pk = 0, pi = 0; for (let i = 0; i < D.map.v.length; i++) { pk = Math.max(pk, D.map.v[i]); pi = Math.max(pi, D.map.inc[i]); }
-    pk = holdScale(el, 'map', Math.max(pk, 0.02 * pi));
+    const { peak, inc } = mapTops(P);
+    let pk = holdScale(el, 'map', Math.max(peak, 0.02 * inc));
     if (Z.freeze && Z.freeze.pk) pk = Z.freeze.pk;
     cv._full.pk = pk;
-    const dec = fieldDec(el.mapScale);
-    let pa = 0; if (view === 'phase' && P.pa) for (let i = 0; i < P.pa.length; i++) pa = Math.max(pa, P.pa[i]);
-    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-      const q = j * M + i, o = ((M - 1 - j) * M + i) * 4;
-      let rgb;
-      if (view === 'phase' && P.ph) rgb = phaseRgb(P.ph[q], Math.sqrt(P.pa[q] / (pa || 1)));
-      else if (view === 'pol' && P.s3) rgb = polRgb(P.s3[q] / (P.v[q] || 1), Math.sqrt(P.v[q] / (pk || 1)));
-      else {
-        let v = P.v[q] / (pk || 1);
-        if (dec) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec);
-        rgb = magma(v);
-      }
-      img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255;
-    }
-    const off = document.createElement('canvas'); off.width = M; off.height = M;
-    off.getContext('2d').putImageData(img, 0, 0);
+    const off = mapPicture(P, view, pk, fieldDec(el.mapScale));
     // the face in the window, and the map's rectangle on it, cut to the window; past the map's edges is
     // outside the field computed, drawn as its darkest colour with the map's edge dashed where it shows
     const ux = u => A.l + (u - xa) / (xb - xa) * side, vy = v => A.t + (yb - v) / (yb - ya) * side;
@@ -56491,7 +56594,7 @@ async function particlesAhead(list, n, valueAt, live, wanted) {
   const parts = project.elements.filter(e => e.type === 'particle' && e.scatLight !== false && scatterPrep(e));
   if (!parts.length || TEST_MODE || SCW.failed || !WORKERS_OK || !scatWorker()) return;
   scatterAheadStop();
-  const run = SCW.ahead = { i: 0, n, done: 0, of: n * parts.length, t0: performance.now(), names: parts.map(e => e.name) };
+  const run = SCW.ahead = { i: 0, n, done: 0, of: n * parts.length, t0: performance.now(), names: parts.map(e => e.name), clock: poolClock(1) };
   // (on a bench slow to trace, each step's trace comes back with its answer, the last particle's of the step, so that the
   // page need not trace the step when it plays: TRACE_SHARE_MS in ui/sweeps.js)
   const proj = fwProject(), slow = lightMs() > TRACE_SHARE_MS;
@@ -56509,7 +56612,7 @@ async function particlesAhead(list, n, valueAt, live, wanted) {
       if (wanted && !wanted(i)) { put.push(i); run.of -= parts.length; continue; }
       for (const [k, el] of parts.entries()) {
         if (SCW.ahead !== run || !live()) { if (SCW.ahead === run) SCW.ahead = null; return; }
-        run.i = i;
+        run.i = i; run.clock.step(0);
         await scatterAhead(el.id, proj, list.map(([e, p]) => [e.id, p, valueAt(e, p, i)]), slow && k === parts.length - 1);
         if (SCW.ahead !== run) return;
         run.done++;
@@ -56597,7 +56700,7 @@ function scatActivity() {
 }
 /* the same with the time left, once a step has told how long they take */
 function scatSaid() {
-  const s = scatActivity(), A = s && scatAheadEta(), left = A && A.done >= 1 ? leftText(A.dt / A.done * (A.of - A.done)) : '';
+  const s = scatActivity(), A = s && scatAheadEta(), left = A && A.done >= 1 ? leftText(A.left) : '';
   return s && left ? Object.assign({}, s, { text: s.text + ' (' + left + ')' }) : s;
 }
 /* The same for a particle's Trap tab, which waits for its scattering too (ui/panels.js): a line and a bar, up while the
@@ -56626,7 +56729,7 @@ function trapProgress() {
 /* whether a sweep's steps are being solved ahead on the worker (not the page's own, the tests'): its scattered light is
    held meanwhile (ui/sweeps.js scatLayerHeld) */
 const scatAheadOn = () => !!(SCW.ahead && !SCW.ahead.page);
-function scatAheadEta() { const A = SCW.ahead; return A && !A.page ? { dt: (performance.now() - A.t0) / 1000, done: A.done, of: A.of } : null; }
+function scatAheadEta() { const A = SCW.ahead; return A && !A.page ? { dt: (performance.now() - A.t0) / 1000, done: A.done, of: A.of, left: A.clock ? A.clock.left(A.of - A.done - 1) || 0 : 0 } : null; }
 /* every step solved ahead dropped (the sweep stopped or rendered again) */
 function scatterAheadStop() {
   for (const q of SCW.queue) if (q.proj && q.resolve) q.resolve(null);
@@ -64581,18 +64684,26 @@ function legAlong(leg, b) {
   return w;
 }
 function popRun(beams, srcs, opts = {}) {
-  const g = popRunGen(beams, srcs, opts);
+  const at = {}, g = popRunGen(beams, srcs, Object.assign({}, opts, { at }));
   let r = g.next();
-  while (!r.done) r = g.next();
+  while (!r.done) { runTold.said(at); r = g.next(); }
+  runTold.done();
   return r.value;
 }
+/* How far a run is, for whoever waits on it (worker/main.js sends it to the page): asked at each segment worked out and
+   each group of them drawn. at: { done, of } the beam segments worked out and those to do (as many as the tree has that
+   are followed: a few may prove dark, and are not), then { drawn, draw } */
+const runTold = { said: () => {}, done: () => {} };
+/* the share of a run done, its segments and then their drawing, each half of the work: what a bar shows */
+const runShare = at => (at && at.of ? Math.min(1, at.done / at.of) * 0.5 + (at.draw ? 0.5 * at.drawn / at.draw : 0) : 0);
 /* The same with the 2D fields on the graphics card (field-gpu.js), where the run is one the card can take (see
    popRunGen): a promise. Its legs come back without their samples (slim), as a sweep's steps do. */
 async function popRunCard(beams, srcs, opts = {}) {
-  const g = popRunGen(beams, srcs, Object.assign({}, opts, { card: true }));
+  const at = {}, g = popRunGen(beams, srcs, Object.assign({}, opts, { card: true, at }));
   try {
     let r = g.next();
-    while (!r.done) r = g.next(r.value && typeof r.value.then === 'function' ? await r.value : undefined);
+    while (!r.done) { runTold.said(at); r = g.next(r.value && typeof r.value.then === 'function' ? await r.value : undefined); }
+    runTold.done();
     return r.value;
   } finally { gpuEnd(); }
 }
@@ -64694,6 +64805,18 @@ function* popRunGen(beams, srcs, opts = {}) {
   // no cavity in it. A cavity's solve works on whole fields in arrays, and a screen's figures read them.
   const card = !!opts.card && !!opts.draw && !opts.paraxial && !opts.keep && !loops.length && !loads && !!fieldGpu();
   if (card) gpuBegin();
+  // the branches of beam i that are followed (below, where they are sent on): boost what a cavity builds up on the way
+  const polEl = c => { const e = beams[c].ev; return e && e.mode === 'P' && e.surf && e.surf.el && (JONES_TYPES.has(e.surf.el.type) || !!e.jm); };
+  const follows = (i, eng, root, boost) => (kids.get(i) || []).filter(c => entries.has(i) || beams[c].w * boost >= (eng === '2d' ? 1e-3 : 1e-4) * root * (beams[c].cutQ ?? 1) || (eng === '2d' && polEl(c)));
+  // how far the run is (opts.at, runTold): its segments counted ahead by the same rule, each source's to its cap
+  const at = Object.assign(opts.at || {}, { done: 0, of: 0, drawn: 0, draw: 0 });
+  { const n = new Map(), stack = todo.map(job => [job.i, beams[job.i].src + '|m' + job.mode, job.root]);
+    while (stack.length) {
+      const [i, k, root] = stack.pop(), src = beams[i].src;
+      if (repeats.has(i) || (n.get(k) || 0) >= capOf(src)) continue;
+      n.set(k, (n.get(k) || 0) + 1); at.of++;
+      for (const c of follows(i, engine.get(src), root, 1)) stack.push([c, k, root]);
+    } }
   const capKey = job => beams[job.i].src + '|m' + (job.mode || 0);
   // One launch's or branch's segment and the surfaces after it; the branches it sends on go in sent
   const runJob = function* (job, sent) {
@@ -64819,6 +64942,7 @@ function* popRunGen(beams, srcs, opts = {}) {
     const sg = { i: job.i, b, src, eng, F0, leg, fk: job.fk || null, root: job.root, clipped: !!job.clipped, repr, boost: job.boost || 1, opens: job.opens || fanOpening(b, src), edged: fanned(b, src) || !!job.edged,
       mode: job.mode || 0, coh: b.coh + (job.mode ? '#m' + job.mode : '') + (job.tag || '') };
     segs.push(sg); sg.key = job.key;
+    at.done = segs.length; at.of = Math.max(at.of, at.done);
     busy += performance.now() - t0; yield; t0 = performance.now();
     // the strongest is sent on last: the stack is last in, first out
     // Branches the tracer says carry nothing are dropped, except, on the 2D engine, after a
@@ -64827,8 +64951,7 @@ function* popRunGen(beams, srcs, opts = {}) {
     // polarisers leaks at its edges). Those are judged by their field instead, below.
     // (against what the stops and masks on its way let through, cutQ: behind a pinhole all the light there is may be
     // a thousandth of the launch, and it is what the bench is about)
-    const polEl = c => { const e = beams[c].ev; return e && e.mode === 'P' && e.surf && e.surf.el && (JONES_TYPES.has(e.surf.el.type) || !!e.jm); };
-    const ch = (kids.get(job.i) || []).filter(c => entries.has(job.i) || beams[c].w * (job.boost || 1) >= (eng === '2d' ? 1e-3 : 1e-4) * job.root * (beams[c].cutQ ?? 1) || (eng === '2d' && polEl(c)))
+    const ch = follows(job.i, eng, job.root, job.boost || 1)
       .sort((a, c) => beams[a].w - beams[c].w);
     if (!ch.length) return;
     const endKey = job.fk ? stepHash(job.fk + '|end|' + b.len + '|' + (b.len3 || '')) : null;
@@ -64950,6 +65073,7 @@ function* popRunGen(beams, srcs, opts = {}) {
   const drawLot = function* (segs) {
     // branches that run together add as fields, so they are drawn as one
     const items = popGroups(segs);
+    at.draw += items.length;
     // (on the card: every group's cuts asked for, and read back together)
     // (and, with them, the power of each beam that meets others: what a slice is drawn against, popGroupCut)
     if (card) {
@@ -64965,6 +65089,7 @@ function* popRunGen(beams, srcs, opts = {}) {
         const D = item.lead.draw;
         if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), Yi: D.Yi.slice(), lin: D.lin.slice(), gs: D.gs.slice() });
       }
+      at.drawn++;
       busy += performance.now() - t0; yield; t0 = performance.now();
     }
   };
@@ -66433,7 +66558,8 @@ function schedulePop() {
       if (est.ms > HEAVY_MS && !heavy.go.has(key)) { heavyShow(key, est, true); popState.timer = null; return; }
       heavySay(key, lastTrace.beams, srcs);
       // slices per segment from a rough count of the segments to come
-      popState.job = { key, t0: performance.now(), raw: est.raw, gen: popRunGen(lastTrace.beams, srcs, { draw: true, light: true, per: popPerFor(lastTrace.beams, srcs) }) };
+      const at = {};
+      popState.job = { key, t0: performance.now(), raw: est.raw, at, gen: popRunGen(lastTrace.beams, srcs, { draw: true, light: true, per: popPerFor(lastTrace.beams, srcs), at }) };
       showActivityNow();
       popState.timer = setTimeout(step, 30);    // a frame for the bar to show before the first slice
       return;
@@ -66701,15 +66827,16 @@ function drawCloseup(stale) {
   return true;
 }
 
-const closeupKey = key => key.length + '|' + key.slice(0, 64) + '|' + [project.tab, V().cx, V().cy, V().scale, W, H, lightOf().scale].join(',');   // its image is drawn at the intensity scale
+const closeupView = () => ({ cx: V().cx, cy: V().cy, s: V().scale, W, H, tab: project.tab });
+const closeupKey = (key, view = closeupView(), scale = lightOf().scale) => key.length + '|' + key.slice(0, 64) + '|' + [view.tab, view.cx, view.cy, view.s, view.W, view.H, scale].join(',');   // its image is drawn at the intensity scale
 
 const closeupOnShow = () => W / V().scale < CLOSEUP_MM && popSources().length > 0;
 
 /* a close-up for the sweep's frames: the current view, its field, stored as drawCloseup keeps it */
-function closeupFrame(r, step) {
+function closeupFrame(r, step, view = closeupView()) {
   const cv = mkCanvas(r.img.width, r.img.height);
   cv.getContext('2d').putImageData(r.img, 0, 0);
-  return { img: cv, step, info: r.info, view: { cx: V().cx, cy: V().cy, s: V().scale, W, H, tab: project.tab } };
+  return { img: cv, step, info: r.info, view };
 }
 
 /* the close-up's caption: just below the parts rail, however many rows it wraps to */
@@ -67023,7 +67150,7 @@ function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   let alpha, mass, sph = null;
   if (isAtom) { const [ar, ai] = trapAlpha(el.trap, b0.nm, el.trapF); alpha = [ar * EPS0, ai * EPS0]; mass = TRAP_ATOMS[el.trap].m * AMU; }
   // (a particle that is not a sphere is, for the trap, the sphere of its volume; the light's pull on it is a dipole's, its push Mie's)
-  else { const rEq = particleOf(el).rEq; sph = Object.assign(sphereAlpha(el.trapMat, rEq, b0.nm, nMed), { mie: spherePush(el.trapMat, rEq, b0.nm, nMed) }); alpha = [sph.re, sph.mie.im]; mass = el.trapRho * 4 / 3 * Math.PI * (rEq * 1e-9) ** 3; }
+  else { const rEq = particleOf(el).rEq; sph = Object.assign(sphereAlpha(el.trapMat, rEq, b0.nm, nMed), { mie: spherePush(el.trapMat, rEq, b0.nm, nMed) }); alpha = [sph.re, sph.mie.im]; mass = sphereMass(el.trapRho, rEq); }
   // the field in SI (V/m) at a point of the trap frame, per launch, as the physicists write it (conjugated)
   const byL = new Map();
   for (const q of parts) { if (!byL.has(q.coh)) byL.set(q.coh, []); byL.get(q.coh).push(q); }
@@ -67162,7 +67289,7 @@ function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   const away = Math.abs(r[2]) > 2 * reach || Math.hypot(r[0], r[1]) > H;
   // (nor one in light that is not there: a copy of the focus that the pupil's samples make far from it)
   const E2v = intensity(...r), stable = ok && !away && kd.every(v => v > 0) && Math.abs(intensityFar(r) - E2v) < 0.1 * E2v;
-  const fr = k => k > 0 ? Math.sqrt(k / mass) / (2 * Math.PI) : null;
+  const fr = k => swingHz(k, mass);
   return Object.assign(out, { trap: stable, converged: ok, x: r[0], y: r[1], z: r[2], E2: E2v, U: Uat(...r), k: kd, fx: fr(kd[0]), fy: fr(kd[1]), fz: fr(kd[2]),
     zStart: S0.dz, away });
 }
@@ -69009,7 +69136,8 @@ function particlePrep(el) {
   const srcs = allSources().filter(e => ids.has(e.id));
   const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
   const key = el.id + '|' + [el.x, el.y, el.z] + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {})
-    + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen, el.scatDx || 0, el.scatDy || 0, el.scatDz || 0])
+    + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapMed, ...(el.trapMed === 'air' ? [el.trapP, el.trapT] : []), el.trapShape, el.trapLen, el.scatDx || 0, el.scatDy || 0, el.scatDz || 0])
+    // (not its density, nor its temperature and pressure unless it is in air, whose index they set: no light depends on them)
     + '|mw' + kept.map(b => b.lmw || 0);       // (the answer is in watts and kelvin, so the light's power is part of what it is for)
   return { keep, srcs, key };
 }
@@ -77096,10 +77224,13 @@ function gaussStats(el, beam) {
     mixed: g.perNm.length > 1,
   };
 }
-/* What a trap solution means for its particle: intensity, depth, frequencies, scattering */
+/* What a trap solution means for its particle: intensity, depth, frequencies, scattering. A particle's density and, but in
+   air, its temperature change none of its light: a solution is kept whatever they are (engines/scatter.js), and its mass
+   and frequencies are the part's as it is now */
 function trapReport(el, T) {
   if (!T || T.error) return T || null;
   // the light it is in: where the trap holds it, and with no trap where it is (the search's end is not a place it sits)
+  if (!T.isAtom && el.trapRho > 0) { const mass = sphereMass(el.trapRho, particleOf(el).rEq); if (mass !== T.mass) { const f = (T.k || []).map(k => swingHz(k, mass)); T = Object.assign({}, T, { mass }, T.k ? { fx: f[0], fy: f[1], fz: f[2] } : null); } }
   const E2 = T.trap || !(T.E2at >= 0) ? T.E2 : T.E2at, I = 0.5 * T.nMed * EPS0 * C_SI * E2;     // W/m^2
   const out = { I, dx: T.x, dy: T.y, dz: T.z, fx: T.fx, fy: T.fy, fz: T.fz, k: T.k, U: T.U, depthK: -T.U / KB, depthHz: -T.U / HPL,
     trap: T.trap, tilted: !!T.tilted, converged: T.converged, nMed: T.nMed, nBench: T.nBench, beams: T.beams, launches: T.launches, lasers: T.lasers, skipped: T.skipped, mass: T.mass, away: T.away };
@@ -90024,6 +90155,8 @@ const fw2Ok = () => ((typeof navigator !== 'undefined' && navigator.hardwareConc
 const fwLane = slot => (/^(study\|)?strehl:/.test(slot) && fw2Ok() ? FW2 : FW);
 /* what the field workers are on and have waiting, by kind (the activity bar, the tests' calm) */
 const fwBusy = () => [FW, FW2].filter(L => L.busy).map(L => L.busy.kind);
+/* how far the job running for a slot is (its prog, worker/main.js), null where it has said nothing yet */
+const fwProg = slot => { const L = [FW, FW2].find(q => q.busy && q.busy.slot === slot); return (L && L.busy.prog) || null; };
 const fwWaiting = () => [...FW.queue, ...FW2.queue].map(j => j.kind);
 /* the field workers' jobs, running then waiting: [slot, the accuracy its bench was sent with] (the tests) */
 const fwJobs = () => [FW, FW2].flatMap(L => [L.busy, ...L.queue]).filter(Boolean).map(j => [j.slot, JSON.parse(j.proj).accuracy || 'normal']);
@@ -90099,6 +90232,7 @@ function fwPump() { lanePump(FW); lanePump(FW2); }
 function fwReply(L, e) {
   const m = e.data, job = L.busy;
   if (!job || job.id !== m.id) return;
+  if (m.prog) { job.prog = m.prog; return; }     // (how far its field run is, for the bar)
   L.busy = null;
   if (job.generation !== loadGen) job.resolve(null);
   else {
@@ -90167,6 +90301,11 @@ function fwCavities(list, trace) {
    flight). Once the dragging stops the page traces in full itself, so every panel and field is exact again; while a
    sweep plays it does so every so often, so readouts keep following. */
 const TRACE_ASYNC_MS = 30;
+// (a part dragged while sweeps play: every frame's light is a new one, and with the drawing beside it must fit a thirtieth
+// of a second. At 30 a bench whose light takes about that went to and fro between the page and the worker)
+const TRACE_BOTH_MS = 12;
+const TRACE_HELD_MS = 75;                        // (a trace that would hold the page: ui/sweeps.js REF_HERE_MS)
+const asyncMs = () => (playing.size && midDrag() ? TRACE_BOTH_MS : TRACE_ASYNC_MS);
 const TRACE_FULL_MS = 150;          // a bench slower than this is traced in full in the worker too, once let go of
 const TRACE_NEW_PARTS = 4;           // so many parts more than the last trace had, and how long that took says nothing of this one: in the worker too
 const TW = { w: null, failed: false, busy: false, want: null, n: 0, lastSync: 0, timer: null, full: null, refused: null, sentScat: new Map(), of: 0, sound: true, parts: Infinity };
@@ -90206,8 +90345,9 @@ function traceWorker() {
 function twPump() {
   if (TW.busy || !TW.want || !traceWorker()) return;
   // (the bench as it is sent, for its trace to be taken up as it stood: traceBehind)
-  TW.busy = { id: ++TW.n, generation: loadGen, was: TW.want.was, t0: TW.want.t0, proj: TW.want.proj };
-  const args = { key: TW.want.key, figs: figIds() };
+  TW.busy = { id: ++TW.n, generation: loadGen, was: TW.want.was, t0: TW.want.t0, proj: TW.want.proj, held: TW.want.held };
+  // (held: traced with its particles' scattered light held, as the page has it while a sweep's is being solved)
+  const args = { key: TW.want.key, figs: figIds(), held: TW.want.held };
   if (TW.want.any || !TW.want.full) {
     // the particles' answers the page has and the worker has not had yet (it keeps them from one job to the next)
     args.scat = traceAnswers().filter(([id, k]) => TW.sentScat.get(id) !== k);
@@ -90236,7 +90376,7 @@ function takeBehind(job, out) {
   if (lastTraceKey !== null && (lastTraceKey === traceKeyNow() || TW.of > job.t0 && !TW.proj)) return;
   // (a part put on or taken off meanwhile, an Undo: the light is not this bench's, and its own is on the way)
   if (!out.T || !job.was || job.was.length !== project.elements.length || job.was.some(([e], i) => project.elements[i] !== e)) return;
-  TW.sound = traceBehind(out.rest, out.T, out.ms, out.V, job.was, sound => { if (sound) readNow(); });
+  TW.sound = traceBehind(out.rest, out.T, out.ms, out.V, job.was, sound => { if (sound) readNow(); }, job.held);
   TW.of = job.t0; TW.proj = TW.sound ? job.proj : null;
 }
 /* A full trace from the worker, taken as this page's own if the bench is still as it was
@@ -90248,7 +90388,7 @@ function adoptTrace(out, job) {
   if (out.key !== traceKeyNow()) { takeBehind(job, out); return; }
   statsCache.clear(); diffCache.clear(); binCache.clear();
   setLastTrace(surfsBack(out.T)); scatPics(out.T);
-  setLastTraceKey(out.key); setLastTraceMs(out.ms); setTraceCount(traceCount + 1);
+  setLastTraceKey(out.key); setLastTraceMs(out.ms); setTraceCount(traceCount + 1); setTraceTaken(traceTaken + 1);
   TW.full = null;
   afterTrace();
   syncPanel();
@@ -90265,6 +90405,17 @@ function adoptAny(out, cav, job) {
   if (cav && cav.length) fwCavities(cav, lastTrace);
   syncPanel();
 }
+/* Whether a sweep's step just set is to be traced by the worker, the parts drawn at once and their light as it comes
+   (traceLater), rather than on the page: a bench slow to trace, no trace of the step to hand, its steps being traced
+   ahead or about to be (TRACES). One not traced ahead is traced here and kept, so that its next cycle has it. Not while
+   the page is tracing the first steps itself (cold). A rendered cycle's step whose light is not to hand (a particle's
+   answer came after the step was rendered) is the worker's where it would hold the page: that cycle waits for each step's
+   light (sampleShown), so none is passed by. Nor where the worker's trace could not be read; a part dragged as the
+   sweep plays always is, as its light then follows the hand */
+function traceWaits() {
+  if (!(lightMs() > asyncMs()) || !(midDrag() || traceAdoptable() && (TRACES.run ? !TRACES.run.cold : TRACES.edited || lightMs() > TRACE_HELD_MS && renderedPeriod() > 0))) return false;
+  return !traceAtHand() && !!traceWorker();
+}
 const slowTrace = () => lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS;
 const fullOffloadAny = () => slowTrace() && traceAdoptable();
 const fullOffload = () => slowTrace() && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
@@ -90280,7 +90431,7 @@ function traceLater() {
   // (with the particles' pictures ticked now, as traceScene has it)
   if (key === lastTraceKey && lastTrace.beams && traceHasPics(lastTrace)) { scatPics(lastTrace); return caughtUp(); }
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();
-  const bg = (dragging || anim) && lightMs() > TRACE_ASYNC_MS && traceWorker();
+  const bg = (dragging || anim) && lightMs() > asyncMs() && traceWorker();
   // a slow bench let go of: the full trace too is done in the worker, and the page carries on
   if (!dragging && !anim && TW.refused !== key && fullOffload() && traceWorker()) {
     if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, was: benchPose(), t0: now }; twPump(); showActivityNow(); setTimeout(() => requestRender(), BEHIND_MS + 10); }
@@ -90291,9 +90442,10 @@ function traceLater() {
     if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, any: true, was: benchPose(), t0: now }; twPump(); showActivityNow(); setTimeout(() => requestRender(), BEHIND_MS + 10); }
     return true;
   }
-  // a sweep's readouts still follow it, from a full trace every so often
-  if (!bg || (!dragging && now - TW.lastSync > Math.max(500, 6 * lightMs()))) { traceScene(); TW.lastSync = now; return caughtUp(); }
-  TW.want = { key, proj: fwProject(), was: benchPose(), t0: now }; TW.full = null;
+  // a sweep's readouts follow it, read from each trace as it comes; from a full trace here every so often only where the
+  // worker's cannot be read (a laser's gain settling, a mod's part)
+  if (!bg || (!dragging && !traceAdoptable() && now - TW.lastSync > Math.max(500, 6 * lightMs()))) { traceScene(); TW.lastSync = now; return caughtUp(); }
+  TW.want = { key, proj: fwProject(), was: benchPose(), t0: now, held: hooks.scatHeld() }; TW.full = null;
   twPump();
   // once the dragging or playing stops, trace in full (nothing else may ask for a redraw)
   clearTimeout(TW.timer);
@@ -90411,6 +90563,7 @@ async function cardFor(args, srcs, step) {
   if (m === 'card') return true;
   return !fieldGpuInfo().soft && !(step && popGridMax(srcs) < 512);
 }
+const TOLD = new Set(['bench', 'step', 'screen']);
 function workerMain() {
   let bench = { key: null, R: null }, wLoad = null;
   // what a sweep's steps have been sent of the fields from here (kind 'step'), by key: afresh with each bench loaded
@@ -90429,6 +90582,16 @@ function workerMain() {
   const job = async e => {
     const { id, kind, proj, args } = e.data;
     lastProj = null;
+    // how far the job's field runs are, told as they go (the page's bars: ui/sweeps.js), for the jobs whose askers listen
+    // for it (fwReply, swPool; never a trace, whose own runs at a fibre's tip are no one's to wait on): the run at work's segments, and
+    // the share of the job done where it is known how many runs it makes (runs: a sweep's step, its bench and its screens)
+    let toldAt = performance.now(), nRun = -1;       // (-1: the runs its trace makes for itself, a fibre tip's, not counted)
+    const runs = kind === 'bench' ? 1 : kind === 'step' ? 1 + ((args && args.ids) || []).length : 0;
+    if (TOLD.has(kind)) runTold.said = at => { const t = performance.now(); if (t - toldAt < 200) return; toldAt = t; self.postMessage({ id, prog: Object.assign({ share: runs && nRun >= 0 ? Math.min(1, (nRun + runShare(at)) / runs) : null }, at) }); };
+    runTold.done = () => { if (nRun >= 0) nRun++; };
+    // (a trace for a page whose particles' scattered light is held: held here too; kind 'steptrace' holds its own)
+    const heldWas = hooks.scatHeld;
+    if (kind === 'trace' && args && args.held) hooks.scatHeld = () => true;
     try {
       // the page's particles solved in a cavity: what the field runs take the cavity's light by (engines/scatter-cavity.js)
       if (proj) wLoad = JSON.parse(proj).cavLoad || null;
@@ -90436,14 +90599,15 @@ function workerMain() {
       // the particles' answers the page has, for a full trace to be taken as the page's own (page/workers.js)
       const keepScat = () => { if ((kind === 'fullany' || kind === 'trace') && args && args.scat) for (const [sid, k, S] of args.scat) scatKeep(sid, k, S, true); };
       // (a sweep's step to be traced alone: traced once, at the step, not here first as the bench was sent)
-      if (proj) { loadProject(JSON.parse(proj)); keepScat(); if (kind !== 'steptrace') traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
+      if (proj) { loadProject(JSON.parse(proj)); keepScat(); if (kind !== 'steptrace' && kind !== 'stepref') traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
       else if (e.data.mods) { traceScene(); bench = { key: null, R: null }; }   // traced again with them
-      if ((proj || e.data.mods) && wLoad && kind !== 'steptrace') lastTrace.cavLoad = wLoad;
+      if ((proj || e.data.mods) && wLoad && kind !== 'steptrace' && kind !== 'stepref') lastTrace.cavLoad = wLoad;
       const before = kind === 'cavity' ? null : new Map(cavSolved);
       const transfer = [];
       let out = null;
       if (kind === 'bench') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs), tRun = performance.now();
+        nRun = 0;
         let R;
         if (args && args.card) R = (await cardFor(args, srcs, false)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
         else R = popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
@@ -90499,6 +90663,7 @@ function workerMain() {
         const coarse = args.coarse && !findCavities().length ? args.coarse : 0, ck = coarse ? '|coarse' + coarse : '';
         setPopCoarse(coarse);
         const tStep = Date.now();
+        nRun = 0;
         const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = (args.vol ? JSON.stringify(args.vol) : '') + ck;
         // (args.have: the keys of the fields the page kept for this step from a render that was stopped, whole and in full:
         // the light still the same, there is nothing to work out)
@@ -90509,6 +90674,9 @@ function workerMain() {
         if (key && !sameB && args.card) R = (await cardFor(args, srcs, true)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
         else if (key && !sameB) R = popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
         if (key && !sameB) { sent.bench = key; sent.vol = vk; }
+        // (args.close: the page zoomed in to the close-up, its picture for this step; made before the run is packed)
+        const cq = key && !haveB && !coarse ? args.close : null, close = cq ? closeupImage((R && !R.slim && !args.vol ? R : popRun(lastTrace.beams, srcs, {})).segs, cq.view, cq.step, cq.log) : null;
+        if (close) transfer.push(close.img.data.buffer);
         // (a sweep's step: its 2D legs without their samples, see fieldSlim)
         out = { bench: sameB ? { key, same: true } : R ? { key, R: fwPackRun(R, transfer, false, true), card: R.card || null } : null, vol: R && args.vol ? volOut(R, key, args.vol, transfer) : null,
           screens: (args.ids || []).map(id => {
@@ -90524,7 +90692,7 @@ function workerMain() {
             // the page asks for it once the sweep is paused, kind 'strehl')
             return { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: true, noTrap: !trap })) };
           }),
-          trace: tr };
+          trace: tr, close };
         out.ms = Date.now() - tStep;
         // (what was held coarse: a step whose fields were all sent before ran nothing, and is as its last was)
         out.had = had;
@@ -90538,6 +90706,12 @@ function workerMain() {
         hooks.scatHeld = () => !!args.held;
         try { traceScene(); out = stepTrace(args.figs); } finally { hooks.scatHeld = was; }
         if (out) out.held = !!args.held;
+      } else if (kind === 'stepref') {
+        // what a sweep's frames are kept for: its field's key at its first step, of every source whose light could reach
+        // the tab, and the 3D view's board as the light meets it (ui/sweeps.js sweepRef)
+        for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }
+        traceScene();
+        out = { light: popKeyOf(lastTrace.beams, popSourcesJoined()), box: args.box ? args.box.tab + '|' + volLightBox(args.box.bb, lastTrace.beams, popSources()).map(Math.round).join() : '' };
       } else if (kind === 'antenna') {
         // an RF lens as an antenna: its far field, its tolerance or its scan, the bench traced again as they need
         const el = getEl(args.id);
@@ -90598,7 +90772,7 @@ function workerMain() {
     } catch (err) {
       setPopCoarse(0);
       self.postMessage({ id, ok: false, err: String((err && err.stack) || err) });
-    }
+    } finally { hooks.scatHeld = heldWas; runTold.said = runTold.done = () => {}; }
   };
   /* A particle's scattering (the Scattering tab's own worker, and a sweep's steps solved ahead): its progress as it goes,
      then the answer; or its trap, asked for apart. args.sets: a sweep's values for the step, set as the page sets them.
@@ -91643,7 +91817,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     /* how strongly this tab's rays are drawn for their number (1 full; many rays are each drawn fainter), and the
        straight legs counted */
     rayDensity() { let legs = 0; for (const r of lastTrace.rays) if (r.bench === project.tab) legs += rayLegs(r) + 1; return { legs, density: rayDensity(legs) }; },
-    traceInfo() { return { ms: lastTraceMs, light: lightMs(), current: lastTraceKey === traceKeyNow(), rays: lastTrace.rays.length, count: traceCount, background: TW.n, stored: traceStore.size, restored: traceStoreHits }; },
+    traceInfo() { return { ms: lastTraceMs, light: lightMs(), current: lastTraceKey === traceKeyNow(), rays: lastTrace.rays.length, count: traceCount, taken: traceTaken, background: TW.n, stored: traceStore.size, restored: traceStoreHits }; },
     // fibres: join two ports by element name and port number; what a fibre photodiode reads
     connect(a, pa, b, pb, len, loss) { project.fibres = project.fibres || []; project.fibres.push({ id: uid(), a: [this.byName(a).id, pa], b: [this.byName(b).id, pb], len: len ?? 1, loss: loss ?? 0 }); traceScene(); },
     elScreen(name) { const el = this.byName(name); return [sx(el.x), sy(el.y)]; },

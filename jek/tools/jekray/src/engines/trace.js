@@ -690,6 +690,9 @@ export function lineMw(src) {
    slow to trace is traced in a background thread while something is being dragged or a
    sweep plays (see traceLater), so the page keeps up and draws the rays as they come. */
 export let lastTraceKey = null, lastTraceMs = 0, loadGen = 0, traceCount = 0;
+// (those of them a worker made, taken up here: the rest are the page's own)
+export let traceTaken = 0;
+export function setTraceTaken(v) { return (traceTaken = v); }
 export function setTraceCount(v) { return (traceCount = v); }
 export function setLoadGen(v) { return (loadGen = v); }
 export function setLastTraceMs(v) { return (lastTraceMs = v); }
@@ -718,9 +721,12 @@ const COSMETIC = new Set(['hide3d', 'label', 'name', 'assumed', 'design', 'sourc
 /* those of them a trace's kept answers may carry (a part's name in a cavity's list, in a field's key), as they stand: an
    answer kept with a trace that comes back after a part was renamed is worked out again */
 export const cosmeticMark = () => project.elements.map(e => { let s = ''; for (const k of COSMETIC) if (e[k] !== undefined) s += k + ':' + (typeof e[k] === 'object' ? JSON.stringify(e[k]) : e[k]) + ';'; return s; }).join('|');
+// a Particle's density, and out of air its temperature and pressure: its trap's figures are read with them (trapReport), its light is not
+const UNLIT = new Set(['trapRho', 'trapT', 'trapP']);
 const PLACED = new Set(['x', 'y', 'angle']), DRAWN = new Set(['path', 'ta', 'tb', 'route']);
 function keyCut(k, v) {
   if (COSMETIC.has(k)) return undefined;
+  if (UNLIT.has(k) && this && this.type === 'particle' && (k === 'trapRho' || this.trapMed !== 'air')) return undefined;
   if (k === 'mesh' && v && typeof v.data === 'string') return meshMark(v);      // (an imported body: its triangles by their mark, not their megabyte of text)
   if (PLACED.has(k) && this && (this.type === 'fcomp' || this.type === 'pic')) return undefined;
   if (DRAWN.has(k) && this && Array.isArray(this.a) && Array.isArray(this.b)) return undefined;
@@ -924,14 +930,14 @@ export const traceAtHand = () => { const k = traceKeyBase(); return !!(traceOffe
 export const traceReadAtHand = () => { const got = traceStore.get(traceKeyBase()); return !!(got && got.T.figs); };
 export const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 export const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatCache.get(e.id); return c && c.key && c.S && !c.S.error ? [e.id, c.key, c.S] : null; }).filter(Boolean);
-export function adoptTraceFrom(rest, T, ms, list) {
-  if (!T || typeof rest !== 'string' || T.made && T.made.some || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + rest !== traceKeyBase() || !traceHasPics(T)) return false;
+export function adoptTraceFrom(rest, T, ms, list, held) {
+  if (!T || typeof rest !== 'string' || T.made && T.made.some || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + (held ? 'H|' : '') + rest !== traceKeyBase() || !traceHasPics(T)) return false;
   for (const [id, R] of Object.entries((T.scat && T.scat.parts) || {})) {
     const have = R && R.key ? scatFind(id, R.key, true) : null;
     if (R && R.state === 'ok' ? !have : !!have) return false;
   }
   statsCache.clear(); diffCache.clear(); binCache.clear();
-  traceCount++;
+  traceCount++; traceTaken++;
   lastTrace = surfsBack(T); lastTraceKey = traceKeyNow(); lastTraceMs = ms; setVSRC(sourcesFrom(list));
   scatPics(lastTrace);
   afterTrace();
@@ -946,12 +952,12 @@ export function adoptTraceFrom(rest, T, ms, list) {
    page would have made there (adoptTraceFrom); one that cannot be told so (a laser's gain settling, a mod's part) is drawn
    under no bench's name, and its readings are not to be trusted */
 export const benchPose = () => project.elements.map(e => [e, Object.assign({}, e)]);
-export function traceBehind(rest, T, ms, list, was, read) {
+export function traceBehind(rest, T, ms, list, was, read, held) {
   if (!T) return false;
   const now = new Map(benchPose()), put = q => { for (const [e, s] of q) { for (const k of Object.keys(e)) if (!(k in s)) delete e[k]; for (const k of Object.keys(s)) if (e[k] !== s[k]) e[k] = s[k]; } };
   put(was);
   try {
-    let sound = adoptTraceFrom(rest, T, ms, list);
+    let sound = adoptTraceFrom(rest, T, ms, list, held);
     if (!sound) {
       statsCache.clear(); diffCache.clear(); binCache.clear();
       lastTrace = surfsBack(T); lastTraceKey = null; setVSRC(sourcesFrom(list)); scatPics(lastTrace);

@@ -22,7 +22,7 @@ import { bindSync, helpLine, panel, param, pins, selectField, syncPanel, vs } fr
 import { h } from '../../../shared/ui/dom.js';
 import { axisFont, drawAxes, magma, plotArea, plotCsv, plotSaveRow, scatRamp } from './plots.js';
 import { WORKERS_OK, figIds, fwProject, midDrag, newAppWorker } from '../page/workers.js';
-import { TRACE_SHARE_MS, leftText, traceAhead } from './sweeps.js';
+import { TRACE_SHARE_MS, leftText, poolClock, traceAhead } from './sweeps.js';
 import { stepKeyOf, stepStore } from '../engines/sweep-store.js';
 import { changed } from './actions.js';
 import { checkpoint } from './tabs.js';
@@ -243,7 +243,7 @@ export async function particlesAhead(list, n, valueAt, live, wanted) {
   const parts = project.elements.filter(e => e.type === 'particle' && e.scatLight !== false && scatterPrep(e));
   if (!parts.length || TEST_MODE || SCW.failed || !WORKERS_OK || !scatWorker()) return;
   scatterAheadStop();
-  const run = SCW.ahead = { i: 0, n, done: 0, of: n * parts.length, t0: performance.now(), names: parts.map(e => e.name) };
+  const run = SCW.ahead = { i: 0, n, done: 0, of: n * parts.length, t0: performance.now(), names: parts.map(e => e.name), clock: poolClock(1) };
   // (on a bench slow to trace, each step's trace comes back with its answer, the last particle's of the step, so that the
   // page need not trace the step when it plays: TRACE_SHARE_MS in ui/sweeps.js)
   const proj = fwProject(), slow = lightMs() > TRACE_SHARE_MS;
@@ -261,7 +261,7 @@ export async function particlesAhead(list, n, valueAt, live, wanted) {
       if (wanted && !wanted(i)) { put.push(i); run.of -= parts.length; continue; }
       for (const [k, el] of parts.entries()) {
         if (SCW.ahead !== run || !live()) { if (SCW.ahead === run) SCW.ahead = null; return; }
-        run.i = i;
+        run.i = i; run.clock.step(0);
         await scatterAhead(el.id, proj, list.map(([e, p]) => [e.id, p, valueAt(e, p, i)]), slow && k === parts.length - 1);
         if (SCW.ahead !== run) return;
         run.done++;
@@ -349,7 +349,7 @@ export function scatActivity() {
 }
 /* the same with the time left, once a step has told how long they take */
 export function scatSaid() {
-  const s = scatActivity(), A = s && scatAheadEta(), left = A && A.done >= 1 ? leftText(A.dt / A.done * (A.of - A.done)) : '';
+  const s = scatActivity(), A = s && scatAheadEta(), left = A && A.done >= 1 ? leftText(A.left) : '';
   return s && left ? Object.assign({}, s, { text: s.text + ' (' + left + ')' }) : s;
 }
 /* The same for a particle's Trap tab, which waits for its scattering too (ui/panels.js): a line and a bar, up while the
@@ -378,7 +378,7 @@ export function trapProgress() {
 /* whether a sweep's steps are being solved ahead on the worker (not the page's own, the tests'): its scattered light is
    held meanwhile (ui/sweeps.js scatLayerHeld) */
 export const scatAheadOn = () => !!(SCW.ahead && !SCW.ahead.page);
-export function scatAheadEta() { const A = SCW.ahead; return A && !A.page ? { dt: (performance.now() - A.t0) / 1000, done: A.done, of: A.of } : null; }
+export function scatAheadEta() { const A = SCW.ahead; return A && !A.page ? { dt: (performance.now() - A.t0) / 1000, done: A.done, of: A.of, left: A.clock ? A.clock.left(A.of - A.done - 1) || 0 : 0 } : null; }
 /* every step solved ahead dropped (the sweep stopped or rendered again) */
 export function scatterAheadStop() {
   for (const q of SCW.queue) if (q.proj && q.resolve) q.resolve(null);

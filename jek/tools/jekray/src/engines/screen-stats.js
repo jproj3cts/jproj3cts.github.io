@@ -1,6 +1,6 @@
 import { refIndex } from '../core/glass.js';
 import { C_SI, HPL, KB } from '../core/cells.js';
-import { EPS0, HBAR, TRAP_ATOMS, gasDamping, particleOf, waterDamping } from '../core/traps.js';
+import { EPS0, HBAR, TRAP_ATOMS, gasDamping, particleOf, sphereMass, swingHz, waterDamping } from '../core/traps.js';
 import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { getEl, lightMode } from '../state/elements.js';
@@ -364,10 +364,13 @@ function gaussStats(el, beam) {
     mixed: g.perNm.length > 1,
   };
 }
-/* What a trap solution means for its particle: intensity, depth, frequencies, scattering */
+/* What a trap solution means for its particle: intensity, depth, frequencies, scattering. A particle's density and, but in
+   air, its temperature change none of its light: a solution is kept whatever they are (engines/scatter.js), and its mass
+   and frequencies are the part's as it is now */
 export function trapReport(el, T) {
   if (!T || T.error) return T || null;
   // the light it is in: where the trap holds it, and with no trap where it is (the search's end is not a place it sits)
+  if (!T.isAtom && el.trapRho > 0) { const mass = sphereMass(el.trapRho, particleOf(el).rEq); if (mass !== T.mass) { const f = (T.k || []).map(k => swingHz(k, mass)); T = Object.assign({}, T, { mass }, T.k ? { fx: f[0], fy: f[1], fz: f[2] } : null); } }
   const E2 = T.trap || !(T.E2at >= 0) ? T.E2 : T.E2at, I = 0.5 * T.nMed * EPS0 * C_SI * E2;     // W/m^2
   const out = { I, dx: T.x, dy: T.y, dz: T.z, fx: T.fx, fy: T.fy, fz: T.fz, k: T.k, U: T.U, depthK: -T.U / KB, depthHz: -T.U / HPL,
     trap: T.trap, tilted: !!T.tilted, converged: T.converged, nMed: T.nMed, nBench: T.nBench, beams: T.beams, launches: T.launches, lasers: T.lasers, skipped: T.skipped, mass: T.mass, away: T.away };

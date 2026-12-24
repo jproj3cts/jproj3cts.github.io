@@ -44,3 +44,9 @@ test('steps kept from before a pause, which come in at once, do not make the tim
   C.step('a', t + 30000); C.step('b', t + 30000);
   assert.ok(Math.abs(C.left(10, t + 30000) - 180) < 1, 'ten to start and two at work, two at once, 30 s each');
 });
+test('the time left does not climb while a step is at work, however long it takes', () => {
+  const C = poolClock(1); C.step(0, 0); C.step(0, 4000);
+  let was = C.left(22, 4000);
+  assert.equal(was, 4 * 23);
+  for (let t = 4500; t < 30000; t += 500) { const l = C.left(22, t); assert.ok(l <= was && l >= 88, `${l} s after ${was} s`); was = l; }
+});

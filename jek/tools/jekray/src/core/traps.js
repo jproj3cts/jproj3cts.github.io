@@ -98,6 +98,10 @@ export function spherePush(glass, radiusNm, nm, nMed) {
 /* Air's index at a pressure (mbar) and temperature (K): n - 1 = 2.74e-4 at 1013.25 mbar and
    15 C in the near infrared, in proportion to the density */
 export const airIndex = (mbar, T) => 1 + 2.74e-4 * (mbar / 1013.25) * (288.15 / T);
+/* a particle's mass (kg): its density (kg/m^3) times the volume of the sphere it is, or has the volume of (radius in nm) */
+export const sphereMass = (rho, radiusNm) => rho * 4 / 3 * Math.PI * (radiusNm * 1e-9) ** 3;
+/* how fast a mass swings on a stiffness k (N/m), Hz: null where nothing pulls it back */
+export const swingHz = (k, mass) => (k > 0 ? Math.sqrt(k / mass) / (2 * Math.PI) : null);
 /* A sphere's damping by the medium, the rate G in x'' + G x' + W^2 x = 0 (1/s): in air, Gieseler
    et al.'s interpolation (PRL 109, 103603, 2012) from the viscous (Stokes) limit to the free-
    molecular one, through the Knudsen number; in water, Stokes */

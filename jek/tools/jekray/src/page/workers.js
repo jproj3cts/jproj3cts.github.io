@@ -68,11 +68,11 @@ export function newAppWorker(script) {
 export const FW = { w: null, failed: false, seq: 0, queue: [], busy: null, sent: null };
 /* A second field worker beside the first, for work that shares nothing with what the first is on and so can go on
    at the same time: the ideal behind a screen's Strehl ratio, a field run of its own as long as the real one (slots
-   'strehl:…'). Started when first asked for, where the computer has cores for it, and let go a minute after its
+   'strehl:…', a study's 'study|strehl:…'). Started when first asked for, where the computer has cores for it, and let go a minute after its
    last job (it holds a copy of the tool and its own kept steps). FW.failed speaks for both. */
 const FW2 = { w: null, seq: 0, queue: [], busy: null, sent: null, idle: 0 };
 export const fw2Ok = () => ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) >= 4;
-const fwLane = slot => (/^strehl:/.test(slot) && fw2Ok() ? FW2 : FW);
+const fwLane = slot => (/^(study\|)?strehl:/.test(slot) && fw2Ok() ? FW2 : FW);
 /* what the field workers are on and have waiting, by kind (the activity bar, the tests' calm) */
 export const fwBusy = () => [FW, FW2].filter(L => L.busy).map(L => L.busy.kind);
 export const fwWaiting = () => [...FW.queue, ...FW2.queue].map(j => j.kind);

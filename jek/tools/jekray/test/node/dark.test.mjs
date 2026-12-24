@@ -107,12 +107,12 @@ test('in Rays a screen says that no ray met a stop\u2019s openings, and that two
   const src = rays => ({ type: 'source', id: 's', name: 'HeNe', x: -50, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, width: 4, rays }), screen = { type: 'screen', id: 'c', name: 'Cam', x: 60, y: 0, angle: 180, length: 25 };
   const slits = { type: 'stop', id: 'd', name: 'Slits', x: 0, y: 0, shape: 'double', aperture: 0.04, sep: 0.25, outer: 25 };
   assert.match(await says('rays', [src(11), slits, screen]), /^No ray meets an opening of Slits: choose Gaussian beams/);
-  assert.match(await says('rays', [src(201), slits, screen]), /^Spot .* of the light$/);
+  assert.match(await says('rays', [src(201), slits, screen]), /^Spot .* of the light, counted from 201 rays$/);
   assert.match(await says('gauss', [src(11), slits, screen]), /^Spot /);
   assert.equal(await says('rays', [src(11), { ...slits, shape: 'disc', aperture: 10 }, screen]), 'The light ends at Slits');
   const mm = [src(5), { type: 'cube', id: 'b', name: 'BS', x: 0, y: 0, angle: 0, size: 20, split: 50 }, { type: 'mirror', id: 'm', name: 'A', x: 50, y: 0, angle: 180, length: 20 },
     { type: 'mirror', id: 'n', name: 'B', x: 0, y: 50, angle: 270, length: 20 }, { ...screen, x: 0, y: -50, angle: 90 }];
-  assert.match(await says('rays', mm), /^Spot .*\. Its paths add as powers in Rays, without interference/);
+  assert.match(await says('rays', mm), /^Spot .*\. Its power and spot add the paths as powers in Rays, without interference/);
   assert.doesNotMatch(await says('gauss', mm), /interference/);
   // (one path, through an uncoated lens: nothing to say)
   assert.match(await says('rays', [src(11), { type: 'lens', id: 'l', name: 'L', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] }, screen]), /^Spot .* of the light$/);

@@ -109,3 +109,51 @@ test('the field from before a part was let go of is not drawn once another light
   assert.equal(HV.popHeld('after'), false);
   Object.assign(popState, { key: '', result: null, of: null });
 });
+
+test('a detector and a screen that some of the rays miss say how many their reading is counted from (SP-303)', async () => {
+  const { partHeadline } = await import('../../src/ui/optimise.js');
+  const src = { ...SRC, gauss: true, w0: 1, width: 4, rays: 11, pattern: 'grid' }, det = len => ({ type: 'detector', id: 'D', name: 'D', x: 60, y: 0, angle: 180, length: len });
+  for (const part of [det(3.6), { ...SCREEN, length: 3.6 }]) {
+    await open({ elements: [src, part] }, 'rays');
+    const sent = E.TRACE.lastTrace.rayN.S, here = new Set(E.TRACE.lastTrace.screens.D.filter(t => !t.chief).map(t => t.id)).size;
+    assert.ok(here < sent, 'the outer rays miss it');
+    assert.match(partHeadline(by('D')), new RegExp(', counted from ' + sent + ' rays'));
+    assert.match(readout('D').rows.find(r => /^(Optical power|Power received)/.test(r[0]))[1], new RegExp(', counted from ' + sent + ' rays'));
+    await open({ elements: [src, { ...part, length: 20 }] }, 'rays');
+    assert.doesNotMatch(partHeadline(by('D')), /counted from/, 'every ray there');
+    await open({ elements: [src, part] }, 'gauss');
+    assert.doesNotMatch(partHeadline(by('D')), /counted from/, 'read from the beam');
+  }
+});
+test('in Rays the rows of a screen\u2019s binned profile, which adds fields, are named so (SP-282)', async () => {
+  const arms = [{ ...SRC, gauss: true, w0: 1, rays: 5 }, { type: 'cube', id: 'b', name: 'BS', x: 0, y: 0, angle: 0, size: 20, split: 50 }, { type: 'mirror', id: 'm', name: 'A', x: 50, y: 0, angle: 180, length: 20 },
+    { type: 'mirror', id: 'n', name: 'B', x: 0, y: 50, angle: 270, length: 20 }, { ...SCREEN, x: 0, y: -50, angle: 90 }];
+  const names = async light => { await open({ elements: arms }, light); return readout('D').rows.map(r => r[0]).filter(n => /^(Fringe|Interference)/.test(n)); };
+  const r = await names('rays'), g = await names('gauss');
+  assert.ok(r.length && r.every(n => n.endsWith(', of its profile')), String(r));
+  assert.ok(g.length && !g.some(n => /profile/.test(n)), String(g));
+});
+test('a screen\u2019s centroid on the bench has its height (SP-300)', async () => {
+  for (const light of ['rays', 'gauss']) {
+    await open({ elements: [{ ...SRC, gauss: true, w0: 1, z: 53, y: 2 }, { ...SCREEN, z: 51 }] }, light);
+    assert.equal(readout('D').rows.find(r => r[0] === 'Centroid on the bench')[1], 'X 60, Y 2, Z 53 mm', light);
+  }
+});
+test('small powers are said in a unit that suits them, alike under the name and in the Readout (SP-312)', async () => {
+  const { fmtMw } = await import('../../src/core/format.js'), { partHeadline } = await import('../../src/ui/optimise.js');
+  assert.deepEqual([0, 1, 0.02, 0.005, 4.0651e-6, 3e-10].map(fmtMw), ['0 mW', '1 mW', '0.02 mW', '5 \u00b5W', '4.065 nW', '0.3 pW']);
+  await open({ elements: [{ ...SRC, gauss: true, w0: 1, power: 4.0651e-6 }, { type: 'detector', id: 'D', name: 'D', x: 60, y: 0, angle: 180, length: 20 }] }, 'gauss');
+  assert.match(partHeadline(by('D')), /^4\.065 nW on it/);
+  assert.equal(readout('D').rows.find(r => r[0] === 'Optical power')[1], '4.065 nW');
+});
+test('a number typed with nine figures or more is shown as typed; one worked out, to eight (SP-311)', async () => {
+  const { fmtNum } = await import('../../src/core/format.js');
+  assert.deepEqual([100.000158, 0.1 + 0.2, 1 / 3, 633, -12.3456789012, 100.000158 * 1e-3 * 1e3].map(fmtNum), ['100.000158', '0.3', '0.33333333', '633', '-12.3456789012', '100.000158']);
+});
+test('a note on a coarse grid does not ask for more points than there are (SP-309)', async () => {
+  const { finerHint, steepHint } = await import('../../src/ui/accuracy.js');
+  const s = popN => ({ type: 'source', popN, popSet: true });
+  assert.match(finerHint([s(1024)], 'raise'), /most points there are already \(1024\)/);
+  assert.match(steepHint(false, [s(1024)], 'raise'), /already \(1024\): narrow the beam there$/);
+  assert.equal(finerHint([s(1024), s(512)], 'raise'), 'raise');
+});

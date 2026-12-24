@@ -20,10 +20,12 @@ export function gridRow(el) {
     get: () => popFollows(el) ? 'bench' : String(el.popN),
     set: v => { if (v === 'bench') { delete el.popSet; el.popN = autoPop(accuracy()); } else { el.popN = +v; countSet(el, 'pop'); } } };
 }
+const GRID_MOST = 1024, atMost = e => (popFollows(e) ? autoPop(accuracy()) : e.popN) >= GRID_MOST;
 /* what a note asking for a finer field says: the bench's Fine accuracy, while the sources it is about follow the
    bench and it is not Fine already; otherwise their own grid points */
 export function finerHint(els, own) {
   const list = (els || []).filter(Boolean);
+  if (list.length && list.every(atMost)) return 'the grid has the most points there are already (' + GRID_MOST + ')';
   if (!list.length || !list.every(e => popFollows(e))) return own;
   if (accuracy() === 'custom') return autoPop(accuracy()) < 1024 ? 'raise the field grid in Settings \u203a Custom accuracy' : own;
   return accuracy() !== 'fine' ? 'choose Settings \u203a Fine accuracy' : own;
@@ -32,6 +34,7 @@ export function finerHint(els, own) {
    to its finest grid by itself (popSurface), so more points asked for change nothing there */
 export function steepHint(round, els, own) {
   if (round) return 'The grid is already at its finest (' + POP_N_MAX + ' points): narrow the beam there, or read the spot in Rays';
-  const s = finerHint(els, own);
+  const s = finerHint(els, own), list = (els || []).filter(Boolean);
+  if (list.length && list.every(atMost)) return s[0].toUpperCase() + s.slice(1) + ': narrow the beam there';
   return s[0].toUpperCase() + s.slice(1) + ', or narrow the beam there';
 }

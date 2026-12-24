@@ -5,7 +5,7 @@ import { cdotc, deg } from '../core/maths.js';
 import { C_MM } from '../core/modulators.js';
 import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { project } from '../state/project.js';
-import { getEl, lightMode } from '../state/elements.js';
+import { beamOn, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
 import { lastTrace, sourceLines, traceScene } from './trace.js';
 import { arrival3, cellShare, deviceCache, faceCells, faceSets, qpdAdd, qpdOut } from './fibre-face.js';
@@ -686,6 +686,21 @@ export function blockedPct(el) {
 }
 /* how many rays the share a stop stops is counted from: 0 where it is worked out from beams alone */
 export const blockedRays = el => [...((lastTrace.blockedSrc || {})[el.id] || [])].reduce((n, id) => n + ((lastTrace.emittedBy || {})[id] > 0 ? (lastTrace.rayN || {})[id] || 0 : 0), 0);
+/* how many rays a screen's or a detector's reading is counted from: those sent by the sources whose rays land on it, where
+   some of them miss it (all of them there: their whole power, no count), and 0 where it is read from beams or the field */
+export function countedRays(el) {
+  const mode = lightMode(), sent = new Map(), here = new Set(), n = lastTrace.rayN || {};
+  const asField = id => mode === 'field' && el.type !== 'screen' && (lastTrace.beams || []).some(b => b.endEl === el.id && b.src === id);
+  for (const t of (lastTrace.screens || {})[el.id] || []) {
+    const sid = t.sid || t.id.split(':')[0];
+    if (t.chief || !(n[sid] > 0) || mode !== 'rays' && beamOn(getEl(t.id.split(':')[0])) || asField(sid)) continue;
+    sent.set(sid, n[sid]); here.add(t.id + '|' + t.nm);
+  }
+  const all = [...sent.values()].reduce((a, v) => a + v, 0);
+  return here.size < all ? all : 0;
+}
+/* the words for it, as a stop's share has them */
+export const countedFrom = n => (n ? ', counted from ' + n + (n === 1 ? ' ray' : ' rays') : '');
 /* which light that is: rays, Gaussian beams (a source that sent no rays) or both */
 export function blockedFrom(el) {
   const rays = ((lastTrace.blockedSrc || {})[el.id] ? [...lastTrace.blockedSrc[el.id]] : []).map(id => (lastTrace.emittedBy || {})[id] > 0);

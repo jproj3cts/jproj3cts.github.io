@@ -19,14 +19,15 @@ A screen, detector or camera that no light reaches says why under its name: ther
 
 Each ray that lands is recorded with where it lands, its power, its direction, its optical path and its polarisation. From the rays the screen gives:
 
-- the spot's power, its centroid $$\bar y$$ and its RMS radius about the centroid, weighted by power (the Readout also gives the centroid's place on the bench, X and Y, as the distance along the screen runs down the bench on a screen facing back along x):
+- the spot's power, its centroid $$\bar y$$ and its RMS radius about the centroid, weighted by power (the Readout also gives the centroid's place on the bench, X, Y and Z, as the distance along the screen runs down the bench on a screen facing back along x):
 
   $$
   \sigma_y = \sqrt{\frac{\sum_k P_k\,(y_k - \bar y)^2}{\sum_k P_k}};
   $$
 
+- how many rays its power is **counted from**, where some of those sent miss the screen: each is an equal share, so a small screen in a wide beam reads coarsely, and more rays bring it closer;
 - its **Full width**: the distance between the two outermost rays;
-- the binned intensity, rays of one launch added as fields bin by bin, which shows interference fringes;
+- the binned intensity, rays of one launch added as fields bin by bin, which shows interference fringes. The Readout's **Fringe visibility, of its profile** and **Interference, of its profile** are read from it; the power and the spot add the paths as powers;
 - its **mean optical path**: over every arrival, weighted by power, so both arms of an interferometer count;
 - the wavefront: each ray's optical path, where it first arrives, to a reference sphere centred on the centroid, as an RMS and peak-to-valley error;
 - which way the light arrives: its **beam direction** on the bench (degrees, as a part's angle: the power-weighted mean of the rays' directions) and its **arrival angle** off the screen's normal. A prism's deviation is the beam direction against the light's direction before it; the optimiser and the exercises can aim at either.

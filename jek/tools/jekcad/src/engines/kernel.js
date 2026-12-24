@@ -241,13 +241,15 @@ export function makeKernel(oc) {
     throw new Error('the edge is neither straight nor round');
   }
   /* ---------- planes ---------- */
-  /* is a feature no longer in the document being made (listed: the ids of its features) */
-  let listed = null;
-  const gone = id => !!listed && !listed.has(id);
+  /* the document being made; is a feature no longer in it; and one that is there and suppressed, by its name ('' if it is not) */
+  let docNow = null;
+  const featNow = id => (docNow ? docNow.features.find(f => f.id === id) : null);
+  const gone = id => !!docNow && !featNow(id);
+  const suppName = id => { const f = featNow(id); return f && f.suppressed ? '“' + f.name + '” is suppressed: unsuppress it, or choose another' : ''; };
   function planeFrame(S, ref) {
     if (!ref) throw new Error('no plane chosen');
     if (ref.std) return STD_PLANES[ref.std];
-    if (ref.feature) { const F = S.frames[ref.feature]; if (!F) throw new Error(gone(ref.feature) ? 'its plane was deleted: choose another' : 'its plane is not there (it failed, or is after the rollback bar)'); return F; }
+    if (ref.feature) { const F = S.frames[ref.feature]; if (!F) throw new Error(gone(ref.feature) ? 'its plane was deleted: choose another' : suppName(ref.feature) ? 'its plane ' + suppName(ref.feature) : 'its plane is not there (it failed, or is after the rollback bar)'); return F; }
     const { b, i } = findFace(S, ref);
     return faceFrame(b.faces[i], ref.out === true);
   }
@@ -421,7 +423,7 @@ export function makeKernel(oc) {
   }
   function sketchOf(S, id) {
     const sk = S.sketches[id];
-    if (!sk) throw new Error(!id ? 'no sketch chosen' : gone(id) ? 'its sketch was deleted: choose another' : 'its sketch is not there (it failed, or is after the rollback bar)');
+    if (!sk) throw new Error(!id ? 'no sketch chosen' : gone(id) ? 'its sketch was deleted: choose another' : suppName(id) ? 'its sketch ' + suppName(id) : 'its sketch is not there (it failed, or is after the rollback bar)');
     return sk;
   }
   function pickRegions(sk0, pts, split) {
@@ -532,6 +534,11 @@ export function makeKernel(oc) {
     return { warn: (f.op === 'add' ? 'It adds nothing: all of it is inside the part already' : 'It removes nothing: there is nothing of the part where it cuts')
       + (turn ? '. It may be going the wrong way: try ' + (turn === 'depth' ? 'a depth below 0' : 'Opposite direction') : '. It may be in the wrong place, or going the wrong way') };
   }
+  /* and of one that leaves nothing at all of a part it cuts or intersects: warned of, by the part's name (lost: the ids) */
+  function leftNone(was, now, lost) {
+    const names = was.map((p, i) => [p.id, partLook(docNow, p.id, i).name]).filter(([id]) => lost.includes(id) && !now.some(p => p.id === id)).map(x => x[1]);
+    return names.length ? { warn: 'It leaves nothing of ' + (names.length > 3 ? names.length + ' parts' : names.join(names.length > 2 ? ', ' : ' and ')) } : {};
+  }
   const touches = (a, b) => distance(a.shape, b.shape).d < 1e-6;
   /* a tool body applied to the parts: new parts, added to them, cut from them, or kept where it meets them */
   function applyTool(S, fid, tool, op, targets) {
@@ -540,7 +547,7 @@ export function makeKernel(oc) {
     if (op === 'new' || (op === 'add' && !pick().length)) {
       const bs = splitBody(tool, k => (k ? fid + '.' + k : fid));
       for (const b of bs) { let id = b.id; while (parts.some(p => p.id === id)) id += "'"; b.id = id; parts.push(b); made.push(id); }
-      return { parts, made };
+      return { parts, made, lost: [] };
     }
     const tg = pick();
     if (!tg.length) throw new Error('there are no parts here to ' + (op === 'remove' ? 'cut' : 'intersect'));
@@ -552,15 +559,16 @@ export function makeKernel(oc) {
       const at = parts.indexOf(tg[0]);
       const rest = parts.filter(p => !tg.includes(p));
       rest.splice(Math.min(at, rest.length), 0, ...bs);
-      return { parts: rest, made: [] };
+      return { parts: rest, made: [], lost: [] };
     }
-    const out = [];
+    const out = [], lost = [];
     for (const p of parts) {
       if (!tg.includes(p)) { out.push(p); continue; }
-      const r = cutBody(p, tool, fid, op === 'intersect' ? 'common' : 'cut');
-      out.push(...splitBody(r, k => (k ? p.id + '.' + fid + '.' + k : p.id)));
+      const bs = splitBody(cutBody(p, tool, fid, op === 'intersect' ? 'common' : 'cut'), k => (k ? p.id + '.' + fid + '.' + k : p.id));
+      if (!bs.length) lost.push(p.id);
+      out.push(...bs);
     }
-    return { parts: out, made: [] };
+    return { parts: out, made: [], lost };
   }
   const nextState = S => ({ parts: S.parts.slice(), frames: Object.assign({}, S.frames), tools: Object.assign({}, S.tools), sketches: Object.assign({}, S.sketches), threads: Object.assign({}, S.threads) });
 
@@ -725,7 +733,7 @@ export function makeKernel(oc) {
       S.tools[f.id] = { tool, op: f.op, targets: f.targets, way: { o: props(faces[0], 'a').c, n: frames.has(faces[0]) ? v3.mul(frames.get(faces[0]).n, way) : n0, both: f.end === 'symmetric' || !!f.second, on: f.end === 'through' } };
       const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made, f.end === 'symmetric' ? 0 : f.end === 'blind' ? 'depth' : 'flip'), keptNone(tool, f.op));
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made, f.end === 'symmetric' ? 0 : f.end === 'blind' ? 'depth' : 'flip'), leftNone(S0, S.parts, r.lost), keptNone(tool, f.op));
     },
     revolve(S, f, V) {
       const sk = sketchOf(S, f.sketch), faces = pickRegions(sk, f.regions, f.split);
@@ -755,7 +763,7 @@ export function makeKernel(oc) {
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
       const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made, f.kind === 'one' ? 'flip' : 0), keptNone(tool, f.op), flat ? { warn: 'It makes no volume: the line it turns about runs through the middle of the shape. Choose a line at its edge or beside it' } : {});
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made, f.kind === 'one' ? 'flip' : 0), leftNone(S0, S.parts, r.lost), keptNone(tool, f.op), flat ? { warn: 'It makes no volume: the line it turns about runs through the middle of the shape. Choose a line at its edge or beside it' } : {});
     },
     sweep(S, f) {
       const sk = sketchOf(S, f.sketch), faces = pickRegions(sk, f.regions, f.split), path = sketchOf(S, f.path);
@@ -772,7 +780,7 @@ export function makeKernel(oc) {
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
       const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made), keptNone(tool, f.op));
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made), leftNone(S0, S.parts, r.lost), keptNone(tool, f.op));
     },
     loft(S, f) {
       if ((f.sections || []).length < 2) throw new Error('choose two profiles or more');
@@ -785,7 +793,7 @@ export function makeKernel(oc) {
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
       const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made), keptNone(tool, f.op));
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made), leftNone(S0, S.parts, r.lost), keptNone(tool, f.op));
     },
     fillet(S, f, V) { return edgeOp(S, f, fieldValue(f, 'radius', V, 'len'), 'fillet'); },
     chamfer(S, f, V) { return edgeOp(S, f, fieldValue(f, 'distance', V, 'len'), 'chamfer'); },
@@ -845,7 +853,7 @@ export function makeKernel(oc) {
       });
       const tool = fuseAll(tools, f.id, f.id);
       S.tools[f.id] = { tool, op: 'remove', targets: f.targets };
-      const before = S.parts.length, r2 = applyTool(S, f.id, tool, 'remove', f.targets);
+      const S0 = S.parts, r2 = applyTool(S, f.id, tool, 'remove', f.targets);
       S.parts = r2.parts;
       if (f.kind === 'tapped') {
         const td = f.end === 'through' ? null : fieldValue(f, 'threadDepth', V, 'len');
@@ -854,8 +862,8 @@ export function makeKernel(oc) {
         // (the walls are known by the hole's name and their radius: so a pattern's or a mirror's copies are threaded too)
         S.threads[f.id] = { size: f.size, internal: true, prefix: f.id + '.', r, length: td };
       }
-      const warn = r2.parts.length < before ? '' : holesWarn(r2.parts, f, pts.map(pe => toWorld(sk.frame, pe.c)), w, prof, z0);
-      return Object.assign({ holes: pts.length }, warn ? { warn } : {});
+      const warn = r2.lost.length ? '' : holesWarn(S, f, pts.map(pe => toWorld(sk.frame, pe.c)), w, prof, z0, k => S0.every(p => Math.abs(volOf(cutBody(p, tools[k], f.id, 'common'))) < 1e-6 * Math.abs(volOf(tools[k]))));
+      return Object.assign({ holes: pts.length }, warn ? { warn } : {}, leftNone(S0, S.parts, r2.lost));
     },
     /* a cosmetic thread on round faces of the model: inside a hole drilled at the size's tap drill, or outside on a
        shaft at its major diameter */
@@ -942,15 +950,16 @@ export function makeKernel(oc) {
         return {};
       }
       if (!tl.length) throw new Error('choose the tool parts');
-      const tool = fuseAll(tl, f.id, tl[0].id), out = [];
+      const tool = fuseAll(tl, f.id, tl[0].id), out = [], S0 = S.parts, lost = [];
       for (const p of S.parts) {
         if (tl.includes(p)) { if (f.keep) out.push(p); continue; }
         if (!tg.includes(p)) { out.push(p); continue; }
-        const r = cutBody(p, tool, f.id, f.op === 'intersect' ? 'common' : 'cut');
-        out.push(...splitBody(r, k => (k ? p.id + '.' + f.id + '.' + k : p.id)));
+        const bs = splitBody(cutBody(p, tool, f.id, f.op === 'intersect' ? 'common' : 'cut'), k => (k ? p.id + '.' + f.id + '.' + k : p.id));
+        if (!bs.length) lost.push(p.id);
+        out.push(...bs);
       }
       S.parts = out;
-      return {};
+      return leftNone(S0, out, lost);
     },
     import(S, f) {
       if (!f.data) throw new Error('the file is empty');
@@ -1000,8 +1009,10 @@ export function makeKernel(oc) {
   /* what to say of holes that did not come out as holes, read from the faces they left, each the hole's whose axis it is
      round. The drill starts a little above the sketch's plane: where the round face it starts with is left whole in the
      part, there is material over the hole; and where all that is left of the wall is that little, or nothing, the hole
-     goes away from the part or beside it. at: the holes' places; w: the way they go */
-  function holesWarn(parts, f, at, w, prof, z0) {
+     goes away from the part or beside it, or an earlier Hole has drilled there. Points in one spot are one hole, and said
+     to be. all: the points' places; w: the way they go; bare(k): does the hole of point k take nothing away */
+  function holesWarn(S, f, all, w, prof, z0, bare) {
+    const parts = S.parts, at = all.filter((c, i) => !all.slice(0, i).some(q => near(q, c) < 1e-3)), twins = all.length - at.length;
     const n = at.length, cap = new Float64Array(n), wall = new Float64Array(n), seen = new Uint8Array(n), reach = Math.max(...prof.map(q => q[0])) + 1e-6;
     for (const b of parts) b.names.forEach((ns, i) => {
       if (!ns.some(nm => nm.startsWith(f.id + '.'))) return;
@@ -1013,16 +1024,27 @@ export function makeKernel(oc) {
       if (Math.abs(hgt - z0) < 1e-6 && surfType(b.faces[i]) === 'plane') cap[k] += p.m; else wall[k] += p.m;
     });
     const R0 = prof[1][0], [R1, z1] = prof[2], t = (0 - z0) / (z1 - z0), Rp = R0 + (R1 - R0) * t, over = Math.PI * (R0 + Rp) * Math.hypot(R0 - Rp, z0), shut = Math.PI * R0 * R0 * 0.98;
-    let none = 0, stop = 0;
+    let none = 0, stop = 0, again = 0;
+    const by = new Set();
     for (let k = 0; k < n; k++) {
-      if (!seen[k] || (cap[k] > shut && wall[k] < over * 1.02)) none++;
+      // (one the same size as the hole before it takes that one's wall for its own: asked of the parts, not of the faces)
+      const g = drilledBy(S, f, at[k], w);
+      if (g && bare(all.indexOf(at[k]))) { again++; by.add(g.name); }
+      else if (!seen[k] || (cap[k] > shut && wall[k] < over * 1.02)) none++;
       else if (f.end === 'through' && cap[k] > shut) stop++;
     }
     const of = m => (n === 1 ? 'The hole' : m === n ? 'All ' + n + ' holes' : m + ' of the ' + n + ' holes'), one = m => n === 1 || (m === 1 && m !== n);
     const out = [];
+    if (twins) out.push(twins + ' of the ' + all.length + ' points ' + (twins === 1 ? 'is' : 'are') + ' in the same spot as another, and ' + (twins === 1 ? 'makes no hole of its own: delete it' : 'make no holes of their own: delete them') + ' from the sketch');
+    if (again) out.push(of(again) + (one(again) ? ' is' : ' are') + ' already drilled by ' + [...by].join(' and ') + '. Choose another sketch, or put points in other places');
     if (none) out.push(of(none) + (one(none) ? ' removes' : ' remove') + ' next to nothing: a hole goes down from its sketch’s plane, and the part is not there. Put the sketch on the face to drill');
     if (stop) out.push(of(stop) + (one(stop) ? ' does' : ' do') + ' not go all the way through: a hole goes down from its sketch’s plane, and there is more of the part above it. Put the sketch on the outside face');
     return out.join('. ');
+  }
+  /* the earlier Hole that has drilled at a place, along the same line, if one has */
+  function drilledBy(S, f, c, w) {
+    const i = docNow.features.findIndex(g => g.id === f.id), before = i < 0 ? docNow.features : docNow.features.slice(0, i);
+    return before.find(g => { const sk = g.type === 'hole' && S.tools[g.id] && S.sketches[g.sketch]; return sk && Math.abs(v3.dot(sk.frame.n, w)) > 1 - 1e-9 && sk.ents.some(e => e.t === 'point' && !e.k && near(toWorld(sk.frame, e.c), c) < 1e-3); });
   }
   function uptoTrim(S, b, ref, n, fid) {
     if (!ref) throw new Error('choose the face to extrude up to');
@@ -1088,7 +1110,7 @@ export function makeKernel(oc) {
         kept = [];
         for (const j of ordered) { const tryIt = build(kept.concat([j])); if (tryIt) { kept = kept.concat([j]); got = tryIt; } }
       }
-      if (!got) throw new Error(edgeOpFit(kind, size, sz => !!build(ordered, sz)));
+      if (!got) throw new Error(edgeOpFit(kind, size, partSpan(b), sz => !!build(ordered, sz)));
       used += kept.length; skipped += ordered.length - kept.length;
       const c = carried(got.mk, [b], got.shape, f.id, got.gen);
       replacePart(S, b, mkBody(b.id, got.shape, c.faces, c.names));
@@ -1096,13 +1118,14 @@ export function makeKernel(oc) {
     return Object.assign({ edges: used }, skipped ? { skipped } : {});
   }
   /* why a fillet or chamfer could not be made, with the largest size that does fit the edges chosen: halved until
-     one fits (seven times at most), then narrowed between that and twice it, and given to three figures, rounded down. A size that
+     one fits (seven times at most; from twice the part's own span, if the size asked for is far beyond it), then narrowed between that and twice it, and given to three figures, rounded down. A size that
      fits nowhere is said too: the edges themselves are the trouble (a corner of no width, a face that is not one). */
-  function edgeOpFit(kind, size, fits) {
+  const partSpan = b => { const bb = bbox(b.shape); return bb ? near(bb[0], bb[1]) : Infinity; };
+  function edgeOpFit(kind, size, span, fits) {
     const what = kind === 'fillet' ? 'radius' : 'distance', nice = v => { const p = 10 ** (2 - Math.floor(Math.log10(v))); return +(Math.floor(v * p) / p).toPrecision(3); };
-    let lo = 0;
-    for (let s2 = size / 2, k = 0; k < 7; k++, s2 /= 2) if (fits(s2)) { lo = s2; break; }
-    if (!lo) return 'the ' + kind + ' could not be made: these edges cannot be ' + (kind === 'fillet' ? 'rounded' : 'bevelled') + ' at ' + fmtMM(size) + ' or any size down to ' + fmtMM(size / 128) + '. Choose other edges, or fewer';
+    let lo = 0, least = 0;
+    for (let far = size / 2 > 2 * span, s2 = far ? 2 * span : size / 2, k = 0; k < (far ? 10 : 7); k++, s2 /= 2) { least = s2; if (fits(s2)) { lo = s2; break; } }
+    if (!lo) return 'the ' + kind + ' could not be made: these edges cannot be ' + (kind === 'fillet' ? 'rounded' : 'bevelled') + ' at ' + fmtMM(size) + ' or any size down to ' + fmtMM(least) + '. Choose other edges, or fewer';
     let hi = Math.min(size, lo * 2);
     for (let k = 0; k < 9; k++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
     return 'the ' + kind + ' could not be made: a ' + what + ' of ' + fmtMM(size) + ' is too big for these edges. Up to about ' + fmtMM(nice(lo)) + ' fits all of them';
@@ -1158,16 +1181,17 @@ export function makeKernel(oc) {
       }
       return { copies: made };
     }
+    const S0 = S.parts, lost = [];
     for (const fid of f.items) {
       const tr = S.tools[fid];
       if (!tr) throw new Error('only extrudes, revolves, sweeps, lofts and holes that regenerated can be patterned as features; pattern the part instead');
       trs.forEach((t, k) => {
         const sfx = '~' + f.id + '.' + tag(k), tool = copyOf(tr.tool, t, sfx, f.id + '.' + tag(k));
         const r = applyTool(S, f.id + '.' + tag(k), tool, tr.op, tr.targets);
-        S.parts = r.parts; made++;
+        S.parts = r.parts; lost.push(...r.lost); made++;
       });
     }
-    return { copies: made };
+    return Object.assign({ copies: made }, leftNone(S0, S.parts, lost));
   }
   void TOOL_FEATURES;
 
@@ -1237,7 +1261,7 @@ export function makeKernel(oc) {
     opts = opts || {};
     const doc = normDoc(JSON.parse(JSON.stringify(doc0))), { vars, errors } = prepareDoc(doc);
     const upto = Math.min(doc.features.length, opts.upto != null ? opts.upto : appliedCount(doc));
-    listed = new Set(doc.features.map(f => f.id));
+    docNow = doc;
     const cid = typeof doc0.id === 'string' ? doc0.id : '', cache = caches.get(cid) || new Map();
     const fresh2 = new Map(), reports = [], keys = keysOf(doc, vars, upto);
     let S = EMPTY(), top = null, ran = 0;

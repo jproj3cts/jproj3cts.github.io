@@ -21,7 +21,7 @@ import { elecSymbol } from './elec.js';
 import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
 import { BASE_SLOT, holderPieces } from '../core/holders.js';
-import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
+import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyFinish, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FREE_3D, NET_3D, applyHolders, fieldDec, getEl, heldWhole, holderOf, holderPost, lightMode, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeSignals, solve, specSignal } from '../engines/elec.js';
@@ -469,9 +469,9 @@ export const V3D = (() => {
   /* A machined finish's grain, worked out in the shader where the part is drawn (no texture, no UVs): a value noise of
      the point's place on the part, in mm along its own axes (so a post scaled to its length keeps its grain's size,
      and a part moved carries its grain with it). 'blast' is bead-blasted anodising: a fine pitting that tips the
-     surface's normal under the sealed clear coat (the coat stays smooth: its own normal) and a faint mottle in its
-     colour and roughness; 'ground' is ground steel: the same, drawn out along the part's z (a post's length, as it is
-     ground). The grain fades as it gets smaller than a pixel, so far off it is the plain finish, never a sparkle. */
+     surface's normal under the sealed clear coat (the coat keeps its own normal: its roughness is the blasting's) and a faint mottle in its
+     colour and roughness; 'ground' is ground steel: the same, drawn out along one of the part's axes (a post's length, z, as
+     it is ground). The grain fades as it gets smaller than a pixel, so far off it is the plain finish, never a sparkle. */
   const GRAIN_GLSL = `
     float grHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float grNoise(vec3 x) {
@@ -479,14 +479,14 @@ export const V3D = (() => {
       return mix(mix(mix(grHash(i), grHash(i + vec3(1, 0, 0)), f.x), mix(grHash(i + vec3(0, 1, 0)), grHash(i + vec3(1, 1, 0)), f.x), f.y),
                  mix(mix(grHash(i + vec3(0, 0, 1)), grHash(i + vec3(1, 0, 1)), f.x), mix(grHash(i + vec3(0, 1, 1)), grHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
     }`;
-  const GRAIN = { blast: { cell: 0.09, stretch: [1, 1, 1], tip: 0.22, mottle: 0.1, rough: 0.12 }, ground: { cell: 0.06, stretch: [1, 1, 0.12], tip: 0.05, mottle: 0.03, rough: 0.12 } };
-  function grain(m, kind) {
-    const G = GRAIN[kind], f = v => v.toFixed(4);
-    m.customProgramCacheKey = () => 'grain-' + kind;
+  const GRAIN = { blast: { cell: 0.09, along: 1, tip: 0.22, mottle: 0.1, rough: 0.12 }, ground: { cell: 0.06, along: 0.12, tip: 0.05, mottle: 0.03, rough: 0.12 } };
+  function grain(m, kind, axis = 2) {
+    const G = GRAIN[kind], f = v => v.toFixed(4), st = [1, 1, 1]; st[axis] = G.along;
+    m.customProgramCacheKey = () => 'grain-' + kind + axis;
     m.onBeforeCompile = sh => {
       sh.vertexShader = 'varying vec3 vGrainP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n  vGrainP = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));');
-      const q = `(vGrainP * vec3(${G.stretch.map(f).join(', ')}) / ${f(G.cell)})`;
+      const q = `(vGrainP * vec3(${st.map(f).join(', ')}) / ${f(G.cell)})`;
       sh.fragmentShader = 'varying vec3 vGrainP;\n' + GRAIN_GLSL + '\n' + sh.fragmentShader
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           vec3 grQ = ${q};
@@ -516,11 +516,13 @@ export const V3D = (() => {
     // a black-anodised part: dyed oxide on aluminium. The oxide is a dielectric, dark and diffuse, sealed under a thin
     // clear sheen: lit as paint is (every face shaded by the lamps and the room), not as a dark mirror, which showed a
     // flat face turned from the sun as a black hole wherever it reflected a dark part of the room
-    anodised: () => grain(new T.MeshPhysicalMaterial({ color: benchLight() ? 0x2a2e33 : 0x24282c, metalness: 0, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.28, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
+    // (the sheen is thin and wide, as blasting leaves it: a smoother one lit a holder's chamfer like bare metal);
+    // c: another dye than black
+    anodised: c => grain(new T.MeshPhysicalMaterial({ color: c ? col(c) : benchLight() ? 0x2a2e33 : 0x24282c, metalness: 0, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
     // black-oxide steel (a cap screw's head): a dark finish over the metal, some of it still a mirror
     oxide: () => new T.MeshPhysicalMaterial({ color: 0x33383d, metalness: 0.35, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.25, side: T.DoubleSide, envMapIntensity: 1.3 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
-    steel: () => grain(new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.5 : 0.45, anisotropy: 0.3, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.5 : 0.9 }), 'ground'),   // (rougher and less of the room than it was: a small knob caught the sun and the room's lamps as a white blaze)
+    steel: axis => grain(new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.5 : 0.45, anisotropy: 0.3, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.5 : 0.9 }), 'ground', axis),   // (rougher and less of the room than it was: a small knob caught the sun and the room's lamps as a white blaze)
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
   };
   const mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = !m.transparent; o.receiveShadow = true; return o; };
@@ -2344,18 +2346,29 @@ export const V3D = (() => {
         const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3));
         const N = M.n <= 150000 ? creasedNormals(P) : null;                      // (a very large body: each triangle flat, as before)
         if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
-        // a stock holder's piece: black anodised, or ground steel (its posts, adjusters and screws)
-        if (el.stock && (el.colour === '#2b3338' || el.colour === '#b9c0c6')) {
-          const steel = el.colour === '#b9c0c6';
-          if (steel) { const uv = new Float32Array(6 * M.n); for (let i = 0; i < 3 * M.n; i++) { uv[2 * i] = Math.atan2(P[3 * i + 1], P[3 * i]) / (2 * Math.PI); uv[2 * i + 1] = P[3 * i + 2] * 0.01; } geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); }
-          add(mesh(geo, steel ? mat.steel() : mat.anodised()));
-          // (a post holder's base: the screw through its slot)
-          const S = el.stock;
-          if (S.piece === 'base' && S.axis && S.at && typeof S.zabs === 'number') add(baseScrew(S.axis[0] - S.at[0], S.axis[1] + BASE_SLOT.off - S.at[1], BASE_SLOT.top - S.zabs));
-          return g;
-        }
         // a clear one as glass, tinted by its colour
-        add(mesh(geo, el.material ? mat.glass(el.colour && el.colour !== '#8a8f96' ? el.colour : 0xa9d8e6, 0.3) : new T.MeshStandardMaterial({ color: col(el.colour || '#8a8f96'), roughness: 0.65, metalness: 0.25, side: T.DoubleSide })));
+        if (el.material) { add(mesh(geo, mat.glass(el.colour && el.colour !== '#8a8f96' ? el.colour : 0xa9d8e6, 0.3))); return g; }
+        // an opaque one, imported or a stock holder's piece, in the finish its colour is (core/looks.js bodyFinish)
+        const colour = el.colour || '#8a8f96', finish = bodyFinish(colour);
+        if (finish === 'steel') {
+          // ground along its length: a stock piece's z, an imported one's longest side. Each triangle's u runs across the
+          // grinding and v along it (the highlight is drawn out by their directions, wherever the part's axis is)
+          const sz = geo.boundingBox || (geo.computeBoundingBox(), geo.boundingBox), d = sz.getSize(new T.Vector3()).toArray(), k = el.stock ? 2 : d.indexOf(Math.max(...d));
+          const uv = new Float32Array(6 * M.n), ax = new T.Vector3().setComponent(k, 1), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), n = new T.Vector3(), t = new T.Vector3();
+          for (let i = 0; i < M.n; i++) {
+            a.fromArray(P, 9 * i); b.fromArray(P, 9 * i + 3); c.fromArray(P, 9 * i + 6);
+            n.subVectors(b, a).cross(t.subVectors(c, a)); t.crossVectors(ax, n);
+            if (t.lengthSq() < 1e-6 * n.lengthSq() || !t.lengthSq()) t.set(0, 0, 0).setComponent((k + 1) % 3, 1);   // (an end face)
+            t.normalize();
+            const v = n.cross(t).normalize();
+            [a, b, c].forEach((q, j) => { uv[6 * i + 2 * j] = q.dot(t) * 0.01; uv[6 * i + 2 * j + 1] = q.dot(v) * 0.01; });
+          }
+          geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
+          add(mesh(geo, mat.steel(k)));
+        } else add(mesh(geo, mat.anodised(finish === 'black' ? null : colour)));
+        // (a post holder's base: the screw through its slot)
+        const S = el.stock;
+        if (S && S.piece === 'base' && S.axis && S.at && typeof S.zabs === 'number') add(baseScrew(S.axis[0] - S.at[0], S.axis[1] + BASE_SLOT.off - S.at[1], BASE_SLOT.top - S.zabs));
         return g;
       }
       case 'crystal': { const G = crystalGeom(el), hz = 2 * Math.max(...G.outline.map(p => Math.abs(p[1]))); add(mesh(upright(G.outline, hz), mat.glass(0xb79bff, 0.3))); return g; }

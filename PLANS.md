@@ -18,6 +18,8 @@ How to keep it:
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch
   `claude/reel-bugs-2`: RB-76 done; then the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
   and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.
+- **3D finishes: softer black anodising, imports in the stock holders' finishes** (branch `claude/festive-shannon-xi8wyw`,
+  the owner's session, 24 Dec 2026): built and tested, waiting for the owner to look; no pull request yet.
 
 ## Decided, not started
 

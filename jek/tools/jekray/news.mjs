@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'In the <b>3D view</b>, black-anodised parts have a softer sheen: a post holder’s collar no longer shines like bare metal. An <b>imported STL or STEP part</b> has the same finish as the stock holders: near-black as black anodising, light grey as ground steel, any other colour as anodising dyed that colour.',
     'A Gaussian beam met by a <b>curved part out of the bench plane</b> (a mirror or lens tipped, or a beam that rises) has the right focus in the plane: a concave mirror tipped back has its two focuses the right way round, and a fibre launch falls off alike for a tip and a turn. Before, the whole angle was counted in the plane.',
     '<b>Parts face to face</b> (a tank’s glass wall against its water, a doublet as two lenses) meet as one face between their glasses, as in a cemented lens. Before, blocks of glass touching let no rays through.',
     'Three or more <b>filters in one plane</b> each act once; before, they stopped all the light.',

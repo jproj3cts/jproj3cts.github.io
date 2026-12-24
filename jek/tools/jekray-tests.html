@@ -6898,9 +6898,31 @@ const TESTS = [
         P('pointerdown', 0, 1); P('pointermove', 20, 1); const said = n.hidden ? '' : n.textContent; P('pointerup', 20, 0);
         return said + (n.hidden ? '' : '!');
       };
-      const got = [await drag(1, 20), await drag(1, 40), await drag(1, 400), await drag(5, 40), await drag(1, 40, true), await drag(1, 2), await drag(0, 40)].join('|'), free = ' \u00b7 hold Shift to move freely', want = ['Moves in 1 mm steps, finer as you zoom in' + free, 'Moves in 0.1 mm steps, finer as you zoom in' + free, 'Moves in 0.01 mm steps' + free, 'Moves in 5 mm steps' + free, 'Moving freely', '', ''].join('|');
+      const got = [await drag(1, 20), await drag(1, 40), await drag(1, 400), await drag(5, 40), await drag(1, 40, true), await drag(1, 2), await drag(0, 40)].join('|'), free = ' \u00b7 hold Shift to move freely', want = ['Moves in 1 mm steps, finer as you zoom in' + free, 'Moves in 0.1 mm steps, finer as you zoom in' + free, 'Moves in 0.01 mm steps, finer as you zoom in' + free, 'Moves in 5 mm steps' + free, 'Moving freely', '', ''].join('|');
       if (got !== want) console.log('hint', got);
       return got === want ? 1 : 0;
+    },
+  },
+  {
+    name: 'A particle seen in a view 10 um across is dragged and nudged by steps as fine as the view, not 0.01 mm',
+    why: 'its step stopped at 0.01 mm, the whole width of the view, so it could not be moved there: 100 px at 100 px a um moves it 1 um, an arrow key 0.1 um, and with Shift the drag goes to the pixel (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), cv = D.getElementById('bench'), raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
+      J.load({ format: 'jekray', version: 1, snap: 1, elements: [{ type: 'particle', name: 'P', x: 0, y: 0, angle: 0 }] });
+      const at = () => +(J.byName('P').x * 1e3).toFixed(4);
+      const drag = async (px, shiftKey) => {
+        J.select(null); J.setView({ cx: 0, cy: 0, scale: 1e5 }); await raf(); await raf();
+        const r = cv.getBoundingClientRect(), x0 = at() * 100, P = (t, dx, b, s) => cv.dispatchEvent(new W.PointerEvent(t, { clientX: r.left + r.width / 2 + x0 + dx, clientY: r.top + r.height / 2, pointerId: 11, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse', shiftKey: !!s }));
+        P('pointerdown', 0, 1); P('pointermove', px / 2, 1, shiftKey); P('pointermove', px, 1, shiftKey); P('pointerup', px, 0, shiftKey);
+        return at();
+      };
+      const got = [await drag(100)];
+      cv.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); got.push(at());
+      got.push(await drag(37, true));
+      const ok = Math.abs(got[0] - 1) < 1e-6 && Math.abs(got[1] - 1.1) < 1e-6 && Math.abs(got[2] - 1.47) < 0.011;
+      if (!ok) console.log('close-up drag, um', JSON.stringify(got));
+      return ok ? 1 : 0;
     },
   },
   {

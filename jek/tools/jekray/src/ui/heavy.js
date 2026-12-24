@@ -265,7 +265,8 @@ export function schedulePop() {
       if (est.ms > HEAVY_MS && !heavy.go.has(key)) { heavyShow(key, est, true); popState.timer = null; return; }
       heavySay(key, lastTrace.beams, srcs);
       // slices per segment from a rough count of the segments to come
-      popState.job = { key, t0: performance.now(), raw: est.raw, gen: popRunGen(lastTrace.beams, srcs, { draw: true, light: true, per: popPerFor(lastTrace.beams, srcs) }) };
+      const at = {};
+      popState.job = { key, t0: performance.now(), raw: est.raw, at, gen: popRunGen(lastTrace.beams, srcs, { draw: true, light: true, per: popPerFor(lastTrace.beams, srcs), at }) };
       showActivityNow();
       popState.timer = setTimeout(step, 30);    // a frame for the bar to show before the first slice
       return;

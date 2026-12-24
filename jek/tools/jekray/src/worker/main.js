@@ -8,7 +8,7 @@ import { modAbsorb } from '../engines/mods.js';
 import { popLeg } from '../engines/field.js';
 import { cavNone, cavSolved, findCavities } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
-import { runLeftOut, runSaid, fieldSlim, legAlong, popCoarseHit, popGridMax, popKeyOf, popPerFor, popRun, popRunCard, popSources, popSourcesJoined, setPopCoarse } from '../engines/beam-tree.js';
+import { runLeftOut, runSaid, fieldSlim, legAlong, popCoarseHit, popGridMax, popKeyOf, popPerFor, popRun, popRunCard, popSources, popSourcesJoined, runShare, runTold, setPopCoarse } from '../engines/beam-tree.js';
 import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
@@ -50,6 +50,7 @@ async function cardFor(args, srcs, step) {
   if (m === 'card') return true;
   return !fieldGpuInfo().soft && !(step && popGridMax(srcs) < 512);
 }
+const TOLD = new Set(['bench', 'step', 'screen']);
 export function workerMain() {
   let bench = { key: null, R: null }, wLoad = null;
   // what a sweep's steps have been sent of the fields from here (kind 'step'), by key: afresh with each bench loaded
@@ -68,6 +69,13 @@ export function workerMain() {
   const job = async e => {
     const { id, kind, proj, args } = e.data;
     lastProj = null;
+    // how far the job's field runs are, told as they go (the page's bars: ui/sweeps.js), for the jobs whose askers listen
+    // for it (fwReply, swPool; never a trace, whose own runs at a fibre's tip are no one's to wait on): the run at work's segments, and
+    // the share of the job done where it is known how many runs it makes (runs: a sweep's step, its bench and its screens)
+    let toldAt = performance.now(), nRun = -1;       // (-1: the runs its trace makes for itself, a fibre tip's, not counted)
+    const runs = kind === 'bench' ? 1 : kind === 'step' ? 1 + ((args && args.ids) || []).length : 0;
+    if (TOLD.has(kind)) runTold.said = at => { const t = performance.now(); if (t - toldAt < 200) return; toldAt = t; self.postMessage({ id, prog: Object.assign({ share: runs && nRun >= 0 ? Math.min(1, (nRun + runShare(at)) / runs) : null }, at) }); };
+    runTold.done = () => { if (nRun >= 0) nRun++; };
     // (a trace for a page whose particles' scattered light is held: held here too; kind 'steptrace' holds its own)
     const heldWas = hooks.scatHeld;
     if (kind === 'trace' && args && args.held) hooks.scatHeld = () => true;
@@ -86,6 +94,7 @@ export function workerMain() {
       let out = null;
       if (kind === 'bench') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs), tRun = performance.now();
+        nRun = 0;
         let R;
         if (args && args.card) R = (await cardFor(args, srcs, false)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
         else R = popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
@@ -141,6 +150,7 @@ export function workerMain() {
         const coarse = args.coarse && !findCavities().length ? args.coarse : 0, ck = coarse ? '|coarse' + coarse : '';
         setPopCoarse(coarse);
         const tStep = Date.now();
+        nRun = 0;
         const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = (args.vol ? JSON.stringify(args.vol) : '') + ck;
         // (args.have: the keys of the fields the page kept for this step from a render that was stopped, whole and in full:
         // the light still the same, there is nothing to work out)
@@ -249,7 +259,7 @@ export function workerMain() {
     } catch (err) {
       setPopCoarse(0);
       self.postMessage({ id, ok: false, err: String((err && err.stack) || err) });
-    } finally { hooks.scatHeld = heldWas; }
+    } finally { hooks.scatHeld = heldWas; runTold.said = runTold.done = () => {}; }
   };
   /* A particle's scattering (the Scattering tab's own worker, and a sweep's steps solved ahead): its progress as it goes,
      then the answer; or its trap, asked for apart. args.sets: a sweep's values for the step, set as the page sets them.

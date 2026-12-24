@@ -79,7 +79,7 @@ The light is never thinned or drawn coarser to keep up with a drag. A part stays
 
 The first cycle of a sweep on a bench slow to trace goes the same way: its steps are traced in the background, and until a step is in, the nearest one before it is shown, the part and its light together. The background work takes a second or so to start at the first Play; until then the page traces the steps itself as they come. Where the bench shows the diffracted field, the steps are traced before their fields, and the bar counts them.
 
-Several parts put on the bench at once, copied say, are drawn at once and traced in the background too: the light there was stays until the new bench's own is in, and a bar says it is being computed.
+Several parts put on the bench at once, copied say, are drawn at once and traced in the background too: the light there was stays until the new bench's own is in, and a bar says it is being computed. For the diffracted field the bar counts the beam segments worked out, then those drawn, of the ones there are to do (*beam segment 12 of 140*); for a sweep it counts the first step's in the same way until that step is in.
 
 ## The 2D field on the graphics card
 

@@ -21594,6 +21594,26 @@ const TESTS = [
   },
   { group: 'Smoothness' },
   {
+    name: 'The bench’s bar counts a heavy field’s beam segments as they are done, and a sweep’s first step’s',
+    why: 'a wide laser’s 2D field on a 512-point grid through six lenses, the page as a reader has it. The bar says "beam segment 3 of 7" and its share goes up, where it had no count; the first lens swept over 24 steps, it counts the first step’s segments before that step is in, where it stood at "step 1 of 24, 0%" (SP-150)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => asReader(async ({ J, D, wait }) => {
+      const bar = () => { const b = D.querySelector('.rt-actdock > .rt-activity:not(.rt-scatbar)'); return b && !b.hidden ? b.innerText.replace(/\s+/g, ' ') : ''; };
+      const watch = async until => { const said = []; for (let i = 0; i < 3000; i++) { const t = bar(); if (t && said.at(-1) !== t) said.push(t); if (i > 20 && until()) break; await wait(20); } return said; };
+      const counts = said => said.map(t => /beam segment (\d+) of (\d+)/.exec(t)).filter(Boolean).map(m => +m[1] / +m[2]), pct = said => said.map(t => /(\d+)%/.exec(t)).filter(Boolean).map(m => +m[1]);
+      const lens = i => ({ type: 'lens', id: 'L' + i, name: 'Lens ' + i, x: -50 + 10 * i, y: 0, angle: 0, f: 200, length: 20 });
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, power: 100, gauss: true, w0: 0.4, popModel: '2d', popN: 512, popSet: true }, ...[0, 1, 2, 3, 4, 5].map(lens)] });
+      let calm = false; J.settled(60000).then(() => { calm = true; });
+      const one = await watch(() => calm), up = pct(one);
+      J.byName('Lens 0').sweeps = { y: { min: -0.2, max: 0.2, freq: 0.5, phase: 0, wave: 'triangle', steps: 24 } }; J.sweepPlay('Lens 0', 'y');
+      const many = await watch(() => /step ([2-9]|\d\d) of/.test(bar())), first = many.filter(t => /step 1 of 24/.test(t)); J.sweepPause();
+      const ok = counts(one).length >= 2 && up.length >= 2 && up.every((v, i) => !i || v >= up[i - 1]) && counts(first).length >= 1 && !first.some(t => /step 1 of 24 0%/.test(t));
+      if (!ok) console.log('the bar: one field: ' + JSON.stringify(one) + '; a sweep: ' + JSON.stringify(many));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
     name: 'A Diffraction tab’s map is coloured once for its field, not again with every change of the bench round it',
     why: 'the Michelson example with the field on and its Output port’s Diffraction tab open: another mirror, off the beam, moved eight times, the panel drawn again each time. The map keeps its picture, the same to the last pixel; its scale made logarithmic, it is coloured again, once. Each redraw coloured it afresh, most of a frame while a mirror was dragged beside a pinned tab (SP-223)',
     want: 1, tol: 0, unit: ' (1 = as described)',

@@ -76,6 +76,8 @@ export const fw2Ok = () => ((typeof navigator !== 'undefined' && navigator.hardw
 const fwLane = slot => (/^(study\|)?strehl:/.test(slot) && fw2Ok() ? FW2 : FW);
 /* what the field workers are on and have waiting, by kind (the activity bar, the tests' calm) */
 export const fwBusy = () => [FW, FW2].filter(L => L.busy).map(L => L.busy.kind);
+/* how far the job running for a slot is (its prog, worker/main.js), null where it has said nothing yet */
+export const fwProg = slot => { const L = [FW, FW2].find(q => q.busy && q.busy.slot === slot); return (L && L.busy.prog) || null; };
 export const fwWaiting = () => [...FW.queue, ...FW2.queue].map(j => j.kind);
 /* the field workers' jobs, running then waiting: [slot, the accuracy its bench was sent with] (the tests) */
 export const fwJobs = () => [FW, FW2].flatMap(L => [L.busy, ...L.queue]).filter(Boolean).map(j => [j.slot, JSON.parse(j.proj).accuracy || 'normal']);
@@ -151,6 +153,7 @@ export function fwPump() { lanePump(FW); lanePump(FW2); }
 function fwReply(L, e) {
   const m = e.data, job = L.busy;
   if (!job || job.id !== m.id) return;
+  if (m.prog) { job.prog = m.prog; return; }     // (how far its field run is, for the bar)
   L.busy = null;
   if (job.generation !== loadGen) job.resolve(null);
   else {

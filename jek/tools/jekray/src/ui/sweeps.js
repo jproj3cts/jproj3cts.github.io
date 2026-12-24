@@ -21,7 +21,7 @@ import { pins, syncPanel, vs } from './panel.js';
 import { tabsJoined } from '../state/tabs.js';
 import { h } from '../../../shared/ui/dom.js';
 import { cavJob } from './panel-cavity.js';
-import { popKeyOf, popPerFor, popRun, popRunGen, popSources, popSourcesJoined, popState, runSlim } from '../engines/beam-tree.js';
+import { popKeyOf, popPerFor, popRun, popRunGen, popSources, popSourcesJoined, popState, runShare, runSlim } from '../engines/beam-tree.js';
 import { CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
 import { closeupFrame, closeupKey, closeupOnShow, closeupView } from './closeup.js';
 import { diffFns, popDiffraction, popScreenPrep } from '../engines/diffraction.js';
@@ -29,7 +29,7 @@ import { popScreenState } from '../engines/pd-cavity.js';
 import { changed, toast } from './actions.js';
 import { checkpoint, checkpointWith, snapshot } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
-import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwProject, fwRequest, fwUnpackRun, midDrag, newAppWorker } from '../page/workers.js';
+import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwProg, fwProject, fwRequest, fwUnpackRun, midDrag, newAppWorker } from '../page/workers.js';
 import { track } from '../../../shared/io/usage.js';
 import { clamp } from '../../../shared/core/limits.js';
 import {
@@ -1157,7 +1157,7 @@ export function swPool() {
   try {
     while (SW.pool.length < swSize()) {
       const W = { w: newAppWorker(), sent: null, jobs: new Map(), seq: 0 };
-      W.w.onmessage = e => { W.up = true; const j = W.jobs.get(e.data.id); if (!j) return; W.jobs.delete(e.data.id); if (e.data.ok) j.resolve(e.data.out); else j.reject(new Error(e.data.err)); };
+      W.w.onmessage = e => { W.up = true; const j = W.jobs.get(e.data.id); if (!j) return; if (e.data.prog) { j.prog = e.data.prog; return; } W.jobs.delete(e.data.id); if (e.data.ok) j.resolve(e.data.out); else j.reject(new Error(e.data.err)); };
       W.w.onerror = e => { e.preventDefault(); for (const j of W.jobs.values()) j.reject(new Error(e.message || 'a render worker stopped')); W.jobs.clear(); };
       SW.pool.push(W);
     }
@@ -1429,8 +1429,13 @@ export function activityNow() {
   if (!jobs.length && fwBusy().length) jobs.push({ strehl: 'the Strehl ratio', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' }[fwBusy()[0]] || 'the field');
   if (!jobs.length) return null;
   const text = jobs.join(', ');
-  return { text: 'Computing ' + text, frac: null };
+  // (how far the field at work is, its own beam segments counted: the bench's, or the first screen's)
+  const at = fwProg('bench') || (popState.job && popState.job.at && popState.job.at.of ? popState.job.at : null) || (J0[0] && fwProg('screen:' + J0[0].el.id));
+  const share = at && jobs.length === 1 ? at.share !== undefined ? at.share : runShare(at) : null;
+  return { text: 'Computing ' + text + (at ? ': ' + segsSaid(at) : ''), frac: share };
 }
+/* a field run's count, in words */
+const segsSaid = at => (at.draw ? 'drawing beam segment ' + Math.min(at.draw, at.drawn + 1) + ' of ' + at.draw : 'beam segment ' + at.done + ' of ' + at.of);
 /* A sweep's field being rendered, in words: which pass (the low-resolution preview, which counts its own steps, then the
    full render), how far and how long is left. The bench's bar, the preview's box and the sweep's row in the dock all say
    this one, worked out as the bars are drawn (updateActivity), so no two of them are a step or a second apart */
@@ -1443,9 +1448,12 @@ export function sweepJobSaid(fresh) {
   if (j.starting) return (jobSaid = { job: j, text: 'Tracing the first step', frac: null });
   if (j.tracing && TRACES.run) { const { in: { size }, n } = TRACES.run; return (jobSaid = { job: j, text: 'Tracing the steps: ' + size + ' of ' + n, frac: size / n }); }
   const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
+  // (the steps at work, one a worker: how far each is, and while none is in yet the furthest's own count)
+  const ats = j.pool ? SW.pool.flatMap(W => [...W.jobs.values()]).map(q => q.prog).filter(Boolean) : [], part = ats.reduce((a, q) => a + (q.share || 0), 0);
+  const first = !(j.i >= j.i0) && ats.length ? ats.reduce((a, q) => (q.share > a.share ? q : a)) : null;
   return (jobSaid = { job: j, text: (j.preview === 'first' ? 'Pass 1 of 2, low-resolution preview' : j.preview === 'playing' ? 'Pass 2 of 2, full render' : 'Rendering the field') +
-    ': step ' + Math.max(1, j.i + 1) + ' of ' + j.n + (eta ? ', ' + eta : '') + (HOLD.on ? '; then it plays' : ''),
-    frac: clamp((j.i + (j.part || 0) + (j.pool ? 1 : 0)) / j.n, 0, 1) });
+    ': step ' + Math.max(1, j.i + 1) + ' of ' + j.n + (first ? ', ' + segsSaid(first) : '') + (eta ? ', ' + eta : '') + (HOLD.on ? '; then it plays' : ''),
+    frac: j.pool && j.i < 0 && !part ? null : clamp((j.i + (j.part || 0) + (j.pool ? 1 + part : 0)) / j.n, 0, 1) });
 }
 /* a study at work said in words: what, how far, and the time left once it has run long enough to tell */
 export function studyText(j) {

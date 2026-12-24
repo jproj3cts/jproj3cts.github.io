@@ -19,7 +19,7 @@ globalThis.ImageData = class { constructor(a, b, c) { if (typeof a === 'number')
 const ctx = new Proxy({}, { get: (_, k) => (k === 'createImageData' ? (w, h) => new ImageData(w, h) : k === 'getImageData' ? (x, y, w, h) => new ImageData(w, h) : () => ctx), set: () => true });
 globalThis.OffscreenCanvas = class { constructor(w, h) { this.width = w; this.height = h; } getContext() { return ctx; } transferToImageBitmap() { return new ArrayBuffer(8); } };
 let got = null;
-self.postMessage = m => { got(structuredClone(m.out && m.out.bench ? { ok: m.ok, out: { bench: { key: m.out.bench.key }, close: m.out.close } } : m)); };        // (the drawn slices are the browser's)
+self.postMessage = m => { if (!m.prog) got(structuredClone(m.out && m.out.bench ? { ok: m.ok, out: { bench: { key: m.out.bench.key }, close: m.out.close } } : m)); };        // (the drawn slices are the browser's)
 workerMain();
 const ask = data => new Promise(r => { got = r; self.onmessage({ data }); });
 const DIR = new URL('../../../demos/', import.meta.url), open = f => { const d = JSON.parse(fs.readFileSync(new URL(f, DIR), 'utf8')); d.light = Object.assign({}, d.light, { rays: false, envelope: false, field: true }); return d; };

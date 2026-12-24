@@ -413,3 +413,53 @@ No page errors; every figure agreed; files, versions, forks and links gave back 
 | CB-131 | A part being renamed pushes the row's buttons on to another line; colour is not in the part's menu | G1S |
 | CB-132 | The hint wraps over the part in a sketch and is hard to read | G2D |
 | CB-133 | JEKsuite's "Sign in" is cut at both sides at 1366 wide (JEKsuite: for its owner) | G5N |
+
+## Batch 3, the other 19, 24 Dec 2026, at 5faf8d7
+All 70 visits are done. No page errors; every volume, area and size agreed with the arithmetic. Seen again: CB-10 (H5N), CB-99, CB-121 (H5N G6D),
+CB-123 (H1S H5N), CB-124 (H1S), CB-125 (G6D), CB-126 (H1S), CB-129 (H5N), CB-131 (G7D H4E), CB-132 (I4D J5S), CB-133 (H3S H5N), CB-38/41 (H4E J6E J2S).
+
+| | Reported | By |
+|---|---|---|
+| CB-134 | **A point dimensioned to an edge brought in from the model is thrown metres away along the edge** (typed 15, a 1 mm move wanted) and is lost from sight | I1S I1E |
+| CB-135 | **Holes dimensioned from the part's free end stay behind when the part is made longer**: the copy of that edge stays at the old place, the other two follow; the sketch still says fully defined | I1S |
+| CB-136 | **Compare says "No difference" between versions 9600 and 30000 mm³** (JEKsuite, with JEKcad's comparison) | G6D |
+| CB-137 | **A double-click on OK goes through to the part behind and opens another feature for editing**; on "Sketch on this face" it places a point; two points can lie in one spot unseen, and the hole warning then blames the plane | J6E |
+| CB-138 | An empty undo step: after a feature opened and closed with OK unchanged, and between a depth and a rename | G7D J6E |
+| CB-139 | **A hole wider than the part leaves no part: "Ready" before, no word after**. A draft of 1e9° and a depth of 1e9 say "Makes 1 part" | J1D |
+| CB-140 | OK is taken with a value the panel is refusing (depth 0, a pattern of nothing): a failed feature is left | J1D J6E |
+| CB-141 | Offset by 0 lays a second line on the first | J1D |
+| CB-142 | A red message stays after the value is put right; 12,5 is refused without saying to write 12.5; 1e9 for a side is taken without a sign | J1D |
+| CB-143 | Clearing a panel's box leaves it deaf; a sketch cannot be chosen from the list in Hole or Extrude, nor a feature on a pattern opened again, and nothing says so | I1E J2S I2E J6E |
+| CB-144 | A second Hole takes the sketch already drilled, forgets the type and size, and gives the wrong reason in its warning | I1E |
+| CB-145 | Hole wants a sketch with points and its panel offers no way to make one (seven visits of eleven that drilled) | G7D I1S I1E I5S J1D J5S J6E |
+| CB-146 | A sketch dimension's box opens before it is placed: the placing click accepts the measured value; sideways or upright cannot be chosen first | I1S I3N I4D I5S |
+| CB-147 | Suppressed sketch: "it failed, or is after the rollback bar"; the fillet's refusal at 1e9 blames the edges | H4E J1D |
+| CB-148 | "Deleted … Undo brings it back" stays after Undo; "Open the newest" goes on a timer | H3S H4E G6D |
+| CB-149 | Edges only: black on near-black in the dark theme | H2E |
+| CB-150 | Section view opens exactly on a face and cuts nothing (speckled); its offset cannot be typed; two parts' cut faces look like one | H2E I2E |
+| CB-151 | The browser's own menu on the view cube and the + beside the tabs | H2E H4E |
+| CB-152 | The view cube: dragging does not turn the view; a narrow face reads "ight"; the welcome covers two arrows on a small screen | H2E J5S |
+| CB-153 | View: "Sketch dimensions" shows its state unlike the others; Normal to with nothing chosen says nothing | H2E |
+| CB-154 | An edge lying in a face reads Angle 90° | H3S |
+| CB-155 | Mouse and keys says the filter is top right; it is Select, top left | H3S |
+| CB-156 | Move up and Move down greyed without a reason; History greyed without one | H4E H1S H5N |
+| CB-157 | Cancel of a sketch leaves the view turned | H4E |
+| CB-158 | A tab's menu has no Rename; a plane made by hand has no "Sketch on it" | H4E |
+| CB-159 | Sketch bar: an arrow stays dark after its menu closes; the centre line goes on into a next one; the first point of the 3-point circle goes from sight | H6D |
+| CB-160 | Splitting a line leaves the tangent mark on the half that no longer touches the arc | H6D |
+| CB-161 | "Use" on a round part's edge seen side on: 16 pieces on one line | H6D |
+| CB-162 | **Sketches of 77 to 95 shapes: dragging trails and stands still up to 0.3 s; "Too many shapes to work out whether the sketch is fully defined"**; a circular pattern 1 s with no sign | J4E H6D |
+| CB-163 | Extrude of three nested outlines: "3 regions" leaves the ring out and makes two parts | I2E |
+| CB-164 | A corner tied to the solid wears the same anchor as Fix | I2E I4D |
+| CB-165 | Export as STL… / STEP… from the menu asks nothing, says nothing of units | H4E I2E I3N |
+| CB-166 | A new drawing "To fit" is far smaller than fits (1:5 where 1:2 does); Overall sizes gives one width twice, pushes a label on to the title block; a side view dragged goes out of line; the sheet is not fitted again as the side panel goes and comes | I1S I4D J5S |
+| CB-167 | Small screens: a feature's panel is taller than the view, OK cut along its edge, and covers the part to be picked | J5S |
+| CB-168 | A rectangle's first size box has no name | G3S H1S J1D |
+| CB-169 | Picking a sketch tool changes the bar from two rows to one and moves the drawing under the pointer | I1S |
+| CB-170 | A cloud picture made while the part is selected is orange; undo is cleared without a word as a newer version is taken | G6D |
+| CB-171 | A second Return finishes the sketch without a word; the page's words are selected by a double-click on the list or bar | J6E |
+| CB-172 | A sideways drag of the right button rolls the part over, not round its upright axis | I5S J5S |
+| CB-173 | A bad variable name's reason appears behind the window's grey | J1D |
+| CB-174 | A fillet opened does not light its edge if it is at the back | J2S |
+| CB-175 | Chamfer asked at 2 is dimensioned 2.828 | H6D |
+| CB-176 | Account window: a hint cut off, initials off centre, team and plan words speak of JEKray (shared: for the owner) | H3S H5N |

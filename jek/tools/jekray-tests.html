@@ -4488,6 +4488,28 @@ const TESTS = [
     },
   },
   {
+    name: 'Scan, Optimise and Tolerance first offer a screen the swept part\u2019s light reaches, not the first on the bench',
+    why: 'with Lens 2 of several beamlines swept, Scan opened measuring on Screen 1, which that lens cannot change (SP-252)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), d = rigDoc(), bad = [], line = (k, y) => [src({ id: 'S' + k + y, name: 'Laser ' + k, y, gauss: true }), bk7Lens({ id: 'L' + k + y, name: 'Lens ' + k, y, ...(k === 2 ? { sweeps: { x: { min: -5, max: 5, freq: 0.5, phase: 0, wave: 'sine' } } } : {}) }), screen({ id: 'D' + k + y, name: 'Screen ' + k, x: 80, y })];
+      let n = 0;
+      for (const m of ['rays', 'gauss']) {
+        const y = 0.001 * ++n;       // (other parts each time: what was picked on one bench is not on the next)
+        J.load(bench('swtarget', [...line(1, y), ...line(2, 60 + y), ...line(3, 120 + y)], { light: LM[m] })); await wait(60);
+        d.getElementById('btnSweepsWin').click(); await wait(30);
+        for (const [tab, id] of [['scan', 'scanTarget'], ['tol', 'tolTarget']]) {
+          d.querySelector('[data-swtab="' + tab + '"]').click(); await wait(60);
+          const s = d.getElementById(id), t = s && s.selectedOptions[0].textContent;
+          if (t !== 'Screen 2') bad.push(m + ' ' + tab + ' ' + t);
+        }
+        d.querySelector('[data-swtab="play"]').click(); d.getElementById('sweepsClose').click();
+      }
+      if (bad.length) console.log('swept target', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'With the wavelength swept a readout keeps its rows, each with the wavelength of the moment, and grows none for those gone by',
     why: 'a lens gained a row for every wavelength the sweep had been at, EFL at 629.71 nm, EFL at 633 nm, each a dash (SP-247)',
     want: 1, tol: 0, unit: ' (1 = as described)',

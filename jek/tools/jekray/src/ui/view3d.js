@@ -123,6 +123,8 @@ export const V3D = (() => {
      drawn; then it is on. The person going back to 2D or to another tab ends it (a tab left while its view was opening
      has it opened when it is come back to: its state's `want`) */
   let opening = null, prep = false;                       // (prep: the scene being built for it, ahead of its being on)
+  /* the view got ready ahead of a click on 3D, as the pointer comes to the button (readyAhead): { tab, done } */
+  let ahead = null, aheadNow = false;                     // (aheadNow: the scene being built for that)
 
   function load() {
     if (T) return Promise.resolve();
@@ -172,6 +174,7 @@ export const V3D = (() => {
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'dblclick']) cv.addEventListener(type, e => {
       if (tool && !fly && R && tool[type] && tool[type](e)) { e.stopImmediatePropagation(); e.preventDefault(); }
     }, true);
+    nearButton(b3);
     hintText();
     // flying, the mouse turns the view and the wheel sets the speed: the canvas's own handlers stand aside
     cv.addEventListener('pointerdown', e => { if (!fly) return; e.stopImmediatePropagation(); e.preventDefault(); if (document.pointerLockElement !== cv) flyLock(); }, true);
@@ -252,14 +255,51 @@ export const V3D = (() => {
   }
   async function openView(O, s) {
     const going = () => opening === O && project.tab === O.tab;
-    try { await load(); if (going()) await getReady(going, s); }
+    try {
+      await load();
+      // (being got ready already: that seen through, and what is left of it done; for another tab, it stops)
+      const A = ahead; if (A) { if (A.tab !== O.tab) ahead = null; await A.done; }
+      if (going()) await getReady(going, s);
+    }
     catch (e) { if (going()) { opening = null; s.want = false; show(); toast('The 3D view could not start in this browser (it needs WebGL)', true); } return; }
     if (!going()) return;
-    opening = null; s.on = true; s.want = false; s.chosen = selectedId;
+    opening = null; s.on = s.ready = true; s.want = false; s.chosen = selectedId;
     hintShow();
     show(); sync(); keyShow(); draw();
     D.cv.focus({ preventScroll: true });
     requestRender(); sweepBenchEdited();
+  }
+  /* The 3D view got ready ahead, for a click that is probably coming: the pointer (a mouse's or a pen's, no button down) on
+     the 3D button, or within NEAR_PX of it two looks running, so one that only passes asks for nothing. Never on a touch
+     screen, and never but for the pointer: what it needs is downloaded then only if the click would download it. It is
+     getReady as the click does it, in the same small pieces while the 2D bench goes on, but for the field's volume, which
+     would be asked of the worker the 2D bench's own field is waiting for. Once a tab: a second opening needs none of it. */
+  const NEAR_PX = 40, NEAR_MS = 80;
+  function nearButton(b3) {
+    let t0 = 0, was = false;
+    const mouse = e => e.pointerType !== 'touch' && !e.buttons && !(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+    b3.addEventListener('pointerenter', e => { if (mouse(e)) readyAhead(); });
+    document.addEventListener('pointermove', e => {
+      if (e.timeStamp - t0 < NEAR_MS || !mouse(e) || aheadDone()) return;
+      t0 = e.timeStamp;
+      const b = b3.getBoundingClientRect(), near = b.width > 0 && e.clientX > b.left - NEAR_PX && e.clientX < b.right + NEAR_PX && e.clientY > b.top - NEAR_PX && e.clientY < b.bottom + NEAR_PX;
+      if (near && was) readyAhead();
+      was = near;
+    }, { passive: true });
+  }
+  const aheadDone = () => { const s = tabState(); return !!(ahead || opening || !s || s.on || s.ready); };
+  function readyAhead() {
+    if (aheadDone() || D.b3.disabled || !eligible(project.tab)) return;
+    const s = tabState(), A = ahead = { tab: project.tab }, going = () => ahead === A && project.tab === A.tab && tabState() === s && !s.on;
+    const kept = { cam: s.cam, flat: s.flat };
+    A.done = (async () => {
+      try { await load(); if (going()) { await getReady(going, s, true); if (going()) s.ready = true; } }
+      catch (e) { s.ready = true; }                       // (no 3D in this browser: the click says so)
+      // (the bench is still in 2D: what the camera of its first picture left is taken back)
+      for (const k of ['cam', 'flat']) if (kept[k]) s[k] = kept[k]; else delete s[k];
+      if (R) R.key = null;
+      if (ahead === A) ahead = null;
+    })();
   }
   const pause = ms => new Promise(r => setTimeout(r, ms || 0));
   /* Everything the first picture needs, made while the bench goes on in 2D: the models and the cables a few at a time; the
@@ -269,7 +309,7 @@ export const V3D = (() => {
      once, or the models all drawn at once, still held it for a tenth of a second and more, and the driver with it, which
      draws the 2D bench too. So each is done a piece at a time (PIECE), the driver let finish a piece before the next. */
   const PIECE = { ms: 12, programs: 4, models: 4 };
-  async function getReady(going, s) {
+  async function getReady(going, s, early) {
     renderer();
     if (!R.scene.environment) { studioShaders(); await driverDone(going); if (!going()) return; studio(); await driverDone(going); if (!going()) return; }
     resize(); await pause(); if (!going()) return;
@@ -285,8 +325,8 @@ export const V3D = (() => {
     R.key = key;
     await pause(); if (!going()) return;
     const n = R.gl.info.programs.length;
-    prep = true;
-    try { upToDate(); } finally { prep = false; }
+    prep = true; aheadNow = !!early;
+    try { upToDate(); } finally { prep = aheadNow = false; }
     untoned();
     await pause(); if (!going()) return;
     await shadersAsked(going); if (!going()) return;
@@ -2893,7 +2933,7 @@ export const V3D = (() => {
     // the field's volume: worked out for the board (the one a sweep's run keeps: see sweepVol.box); while sweeps that do
     // not render the field play, the last one held (as the 2D bench holds its field), and while one is being worked
     // out, the last one shown until it comes (not a bench gone dark for a moment at every step)
-    const vb = R.boardBox, fb = lightOf().field && vb ? sweepVol.box() : null, held = !!fb && fieldHeld();
+    const vb = R.boardBox, fb = lightOf().field && vb && !aheadNow ? sweepVol.box() : null, held = !!fb && fieldHeld();
     let VL = !fb ? { data: null, busy: false } : held ? { data: null, busy: false } : volLater(fb.bb);
     const last = R.volLast && R.volLast.tab === project.tab && lightOnTab() ? R.volLast.data : null;
     // (held, a sweep's field still rendering: none, rather than the last, which lies where the beams no longer go)
@@ -4716,6 +4756,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       set: on => setOn(on),
       on: () => active(),
       opening: () => !!opening,
+      ahead: () => (ahead ? 'under way' : (tabState() || {}).ready ? 'done' : ''),      // (the view got ready ahead of a click: readyAhead)
       ready: () => !!R,
       switchShown: () => { init(); show(); return !!(D && !D.sw.hidden); },
       stats() {

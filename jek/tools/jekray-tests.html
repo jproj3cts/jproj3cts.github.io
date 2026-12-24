@@ -22328,6 +22328,40 @@ const TESTS = [
     },
   },
   {
+    name: '3D is got ready as the pointer comes to its button, never before and not by a finger, and the click finds it done',
+    why: 'the first opening took 3.5 to 7 s from the click (SP-187). A page opened afresh in a frame of its own, eight lenses, a laser and a screen: at rest, a finger over the button and a mouse passing far from it, three.js is not downloaded and no shader made (1). The mouse held near the button: both are, at most 10 shader programs asked for in one turn of the page\u2019s work, and the bench is still in 2D with its view, its picture and no note as they were (1). Then the click: 3D opens with no more than 2 shaders left to make (1)',
+    want: 3, tol: 0, unit: ' of 3',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:0;top:0;width:900px;height:600px;border:0;opacity:0;pointer-events:none';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '#test';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 1200 && !(W.JEKray && W.JEKray.load && W.JEKray.view3d); i++) await wait(25);
+        const J = W.JEKray, V = J.view3d, D = W.document, els = [{ type: 'source', name: 'Laser', x: -200, y: 0, angle: 0, gauss: true, w0: 0.5, z0: 0, wavelength: 633, rays: 1 }, { type: 'screen', name: 'Screen', x: 260, y: 0, angle: 180, length: 20 }];
+        for (let k = 0; k < 8; k++) els.push({ type: 'lens', name: 'Lens ' + k, x: -150 + 45 * k, y: 0, diameter: 25.4, surfaces: [{ R: 50 }, { R: -50 }], gaps: [5], materials: [{ glass: 'N-BK7' }] });
+        J.load(bench('ready ahead', els)); await J.settled(20000);
+        const P = W.WebGL2RenderingContext.prototype, link = P.linkProgram, later = W.setTimeout; let n = 0, most = 0, all = 0;
+        P.linkProgram = function (p) { n++; all++; most = Math.max(most, n); return link.call(this, p); };
+        W.setTimeout = (g, ms, ...a) => later.call(W, typeof g === 'function' ? () => { n = 0; g(...a); } : g, ms);
+        const b3 = [...D.querySelectorAll('.rt-v3dswitch button')].find(b => b.textContent === '3D'), r = b3.getBoundingClientRect(), three = () => W.performance.getEntriesByType('resource').some(e => /three\.module/.test(e.name));
+        const move = async (x, y, type) => { for (let i = 0; i < 4; i++) { (D.elementFromPoint(x, y) || D.body).dispatchEvent(new W.PointerEvent('pointermove', { pointerId: 5, pointerType: type || 'mouse', clientX: x + i, clientY: y, buttons: 0, bubbles: true })); await wait(110); } };
+        const pic = () => { const c = D.getElementById('bench'); return c.toDataURL(); }, view = JSON.stringify(J.serialize().view);
+        b3.dispatchEvent(new W.PointerEvent('pointerenter', { pointerId: 6, pointerType: 'touch', buttons: 0 })); await move(r.left + 5, r.top + 5, 'touch'); await move(r.left - 300, r.top - 200); await wait(300);
+        const none = !three() && all === 0 && V.ahead() === '', was = pic();
+        await move(r.left - 20, r.top - 10); const begun = V.ahead() !== '';
+        for (let i = 0; i < 1200 && V.ahead() !== 'done'; i++) await wait(50);
+        const made = all, note = D.querySelector('.rt-v3dopen'), still = begun && three() && made >= 15 && most <= 10 && !V.on() && !V.opening() && note.hidden && D.querySelector('.rt-v3d').hidden && JSON.stringify(J.serialize().view) === view;
+        await move(r.left - 300, r.top - 200); const same = pic() === was;
+        b3.click(); const ok = await J.settled(60000), up = ok && V.on(), left = all - made;
+        const got = [none, still && same, up && left <= 2];
+        if (got.includes(false)) console.warn('3D ahead', JSON.stringify({ got, begun, made, most, left, same, ok, on: V.on(), three: three(), ahead: V.ahead() }));
+        return got.filter(Boolean).length;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'The first 3D view asks for its shaders a few at a time, and settled() waits until it is open',
     why: 'a page opened afresh in a frame of its own, eight lenses, a laser and a screen on their mounts, 3D clicked and settled() waited for: the view is up when it answers (it answered while the view was still being got ready, and the first turn of the view met the last of that work); and no one turn of the page’s work asked the graphics driver for more than 10 shader programs, where 17 or more came at once and held it, and the page’s next frames with it (the most asked in one turn; 99: not open)',
     want: 0, tol: 10, unit: ' programs',

@@ -87,3 +87,15 @@ test('a screen near a focus says the spot with the lens’s aberration in, and w
   await open({ elements: [{ ...SRC, gauss: true, w0: 0.5, z0: 0 }, fast, { ...SCREEN, x: 51.2 }] }, 'gauss');
   assert.doesNotMatch(partHeadline(by('D')), /aberration/); assert.doesNotMatch(readout('D').note, /narrowest/);
 });
+
+test('a trace of another light model is not read as of this one (SP-305, SP-281)', async () => {
+  const { partHeadline } = await import('../../src/ui/optimise.js');
+  await open({ elements: [{ ...SRC, gauss: true, w0: 1 }, LENS, SCREEN] }, 'field');
+  assert.match(partHeadline(by('D')), /spot/);
+  E.EL.setLightMode('rays');                    // (its trace not in yet)
+  assert.equal(partHeadline(by('D')), 'Its light is being traced\u2026');
+  for (const id of ['D', null]) { const R = readout(id); assert.deepEqual(R.rows, [['Light', 'being traced\u2026']]); }
+  assert.match(partHeadline(by('L')), /^f /, 'a lens’s focal length waits for no light');
+  E.TRACE.setLastTraceKey(null); E.TRACE.traceScene();
+  assert.match(partHeadline(by('D')), /^Spot/); assert.ok(readout('D').get('Rays hitting')); assert.ok(+readout(null).get('Rays from sources') > 0);
+});

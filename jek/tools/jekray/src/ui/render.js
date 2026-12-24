@@ -19,7 +19,7 @@ import { crystalGeom, elementSurfaces, meshAcross, meshHull, meshRay } from '../
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { frame, toLocal, toWorld } from '../core/mask.js';
 import { asmCheck, asmMembers, assemblies } from '../core/assembly.js';
-import { exporting, lastTrace, zOf } from '../engines/trace.js';
+import { exporting, lastTrace, traceOther, zOf } from '../engines/trace.js';
 import { bodyTop, topView } from '../core/topview.js';
 import { mirrorSolid, partSolids } from '../core/part-solids.js';
 import { drawHalf, drawToolOverlay, labelBoxes, partsLocked, textEdit } from './drawings.js';
@@ -647,7 +647,8 @@ export function clipSegPlanes(P, W, c = ctx, sq = false) {
 function drawBeams(fieldShown) {
   const B = lastTrace.beams;
   // (with Gaussian beams, each beam's envelope; in the diffracted field, a beam's only until its field is drawn in its place)
-  const mode = lightMode();
+  // (just put to Rays, these stay until the rays are traced)
+  const mode = lightMode() === 'rays' && traceOther() ? 'gauss' : lightMode();
   if (!B || !B.length || mode === 'rays') return;
   const byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
   ctx.save();

@@ -23,7 +23,7 @@ import { project } from '../state/project.js';
 import { benchNms, figureNms, getEl, lightMode, selected } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { meshSize } from '../core/stl.js';
-import { lastTrace, lastTraceKey, paraxial, traceKeyNow } from '../engines/trace.js';
+import { lastTrace, lastTraceKey, paraxial, traceKeyNow, waitsLight } from '../engines/trace.js';
 import { partNms } from '../engines/part-light.js';
 import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
@@ -248,7 +248,10 @@ export function updateReadoutsIn(container, el) {
   if (!box) return;
   const live = playing.size > 0;
   let parts;
-  if (!el) {
+  // (the light on show is of another light model: nothing is read from it, and none of its rows kept)
+  const other = waitsLight(el);
+  if (other) parts = [[['Light', 'being traced\u2026']], ''];
+  else if (!el) {
     parts = benchReadout();
   } else if (el.type === 'screen') {
     const st = screenStats(el);
@@ -488,22 +491,22 @@ export function updateReadoutsIn(container, el) {
   } else if (el.type === 'chopper') {
     parts = ELEC.chopperReadout(el);                                                           // ELEC hook
   } else return;
-  if (el && el.type !== 'elec') parts = ELEC.moreReadout(el, parts);                // ELEC hook
+  if (el && !other && el.type !== 'elec') parts = ELEC.moreReadout(el, parts);                // ELEC hook
   // (its field stopped at a source's cap on beam segments: how much of the light is not in the figures)
-  const cut = el && lightMode() === 'field' && fieldLeftOut(el);
+  const cut = el && !other && lightMode() === 'field' && fieldLeftOut(el);
   if (cut) parts = [[...parts[0], ['Left out', leftOutWords(cut) + ': it comes by more beam segments than its field follows']], ...parts.slice(1)];
   // what the bench's light model does not read here says so, first
-  const no = el && notRead(el);
+  const no = el && !other && notRead(el);
   if (no && !parts[0].some(r => r[1] === no)) parts = [[['Not read', no], ...parts[0]], ...parts.slice(1)];
   // and while it plays, a line that comes and goes (a reading only shown past a threshold) keeps
   // its place, blank, so the lines below it do not jump; nor does the box shrink and grow
   // (another light model, other rows: none kept from the last one's)
-  if (box._light !== lightMode()) { box._light = lightMode(); box._rows = box._w = null; }
+  if (other || box._light !== lightMode()) { box._light = other ? null : lightMode(); box._rows = box._w = null; }
   if (live && box._rows) {
     const have = new Set(rowKeys(parts[0])), was = rowKeys(box._rows);
     box._rows.forEach((r, i) => { if (!have.has(was[i])) parts[0].splice(Math.min(i, parts[0].length), 0, [r[0], '\u2014']); });
   }
-  box._rows = live ? parts[0] : null;
+  box._rows = live && !other ? parts[0] : null;
   if (!live) box.style.minHeight = '';
   // and every number in it keeps its width: decimals to four figures, trailing zeros kept, and
   // each line padded (on the left, the font being monospaced) to the widest it has been, so the

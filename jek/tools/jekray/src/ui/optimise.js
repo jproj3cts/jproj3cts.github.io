@@ -7,7 +7,7 @@ import { studyNow, studyStep } from '../core/study.js';
 import { project } from '../state/project.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { traceWaits } from '../page/workers.js';
-import { holdTrace, paraxial, setLastTraceKey, traceCount, traceKeyRestNow, traceScene } from '../engines/trace.js';
+import { holdTrace, paraxial, setLastTraceKey, traceCount, traceKeyRestNow, traceScene, waitsLight } from '../engines/trace.js';
 import { partNm } from '../engines/part-light.js';
 import { setFibreNetMemo } from '../engines/fibre.js';
 import { stepStore } from '../engines/sweep-store.js';
@@ -217,6 +217,7 @@ function whoseLight(st) {
    the same measures the optimiser takes, so the line and the readouts agree); '' for a part that reads nothing */
 export function partHeadline(el) {
   if (!el) return '';
+  if (waitsLight(el)) return 'Its light is being traced\u2026';
   const v = k => metricRaw(el, k), t = (k, x) => (x !== null && isFinite(x) && metricByKey(k).per ? plainTxt(x) : metricText(k, x));      // (a power in mW, as the Readout has it)
   // (what a crossed polariser's rounding lets by is nothing)
   // nothing read, and why if the bench or the part's own turn says it (engines/dark.js)

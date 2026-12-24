@@ -10,7 +10,7 @@ import { makeElement, normElement } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import {
-  H, W, canvas, ctx, fibreAtPx, figure, getCss, halfSize, hornShape, lightLayer, partsBw, removeFibre, requestRender,
+  answerFirst, H, W, canvas, ctx, fibreAtPx, figure, getCss, halfSize, hornShape, lightLayer, partsBw, removeFibre, requestRender,
   selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalf
 } from './render.js';
 import { arrowAt, editText, flipEls, groupEls, groupOf, holdName, labelAt, noteAt, partsLocked, penEnded, restack, ungroupEls } from './drawings.js';
@@ -395,7 +395,8 @@ export function showCtxMenu(x, y, items) {
   const m = document.getElementById('ctxMenu');
   m.replaceChildren(...items.map(it => it === '-' ? h('div', { class: 'sep' }) :
     h('button', { type: 'button', role: 'menuitem', disabled: it.off && !it.why ? '' : null, class: it.off && it.why ? 'rt-off rt-proneed' : null, 'aria-disabled': it.off && it.why ? 'true' : null, title: it.off && it.why ? it.why : null,
-      onclick: () => { hideCtxMenu(); if (it.off) { if (it.why) { if (!/^Sign in/.test(it.why)) toast(it.why, true); hooks.proFix(it.label.toLowerCase()); } } else it.fn(); } }, it.label, it.key && !(it.off && it.why) ? h('span', { class: 'k' }, it.key) : null)));
+      // (shut and that painted before the work of it: a copy of a large body took most of a second)
+      onclick: () => { hideCtxMenu(); if (it.off) { if (it.why) { if (!/^Sign in/.test(it.why)) toast(it.why, true); hooks.proFix(it.label.toLowerCase()); } } else answerFirst(it.fn); } }, it.label, it.key && !(it.off && it.why) ? h('span', { class: 'k' }, it.key) : null)));
   m.hidden = false;
   // placed, then moved by however far off it landed: whatever box it is fixed to
   m.style.left = '0px'; m.style.top = '0px';

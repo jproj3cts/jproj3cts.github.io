@@ -22475,6 +22475,20 @@ const TESTS = [
     }),
   },
   {
+    name: 'A right-click menu goes before the work of what was chosen in it',
+    why: 'the page as a reader has it: Duplicate of a large imported body did its work with the menu still up, for up to a second. On the click the menu is shut and the copy not yet made; it is there a moment later (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, W, wait }) => {
+      J.load({ format: 'jekray', version: 1, light: LM.rays, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40, length: 20 }] }); await wait(200);
+      const cv = D.getElementById('bench'), r = cv.getBoundingClientRect(), p = J.elScreen('Lens'), n = () => J.serialize().elements.length;
+      cv.dispatchEvent(new W.MouseEvent('contextmenu', { clientX: r.left + p[0], clientY: r.top + p[1], button: 2, bubbles: true, cancelable: true })); await wait(100);
+      const item = [...D.querySelectorAll('#ctxMenu button')].find(b => b.textContent.startsWith('Duplicate')); item.click();
+      const at = [D.getElementById('ctxMenu').hidden, n()]; await wait(400); at.push(n());
+      if (at.join() !== 'true,1,2') console.log('menu first', at.join());
+      return at.join() === 'true,1,2' ? 1 : 0;
+    }),
+  },
+  {
     name: 'A double click on a button that opens and shuts, or plays and pauses, is one click, and so is one on a part in 3D',
     why: 'the page as a reader has it (the rig’s own events come one on the other): View, + Add and a sweep row’s Play and Pause each clicked twice, the second marked as a double click’s: the menu and the picker are open, the sweep plays, then is paused (each second click undid the first: SP-234). In 3D a part clicked twice at once keeps its arrows, and clicked once more later has its rings. 1 when all hold',
     want: 1, tol: 0, unit: '',

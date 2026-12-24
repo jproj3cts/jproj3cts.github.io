@@ -101,3 +101,15 @@ test('a body of the size the bench keeps (40 000 triangles) is drawn in well und
   assert.ok(length(v.edges) >= 2 * Math.PI * R - 1, 'all the way round');
   assert.equal(v.folds.length, 0);
 });
+
+test('a copy of an imported body has the original’s view, its triangles’ tree and, in the same place, its shadow (SP-260)', async () => {
+  const { meshEncode, meshOf, meshShadow } = await import('../../src/core/stl.js'), { meshTopView } = await import('../../src/core/topview.js');
+  const T = []; box(T, -20, -10, 0, 20, 10, 5); box(T, -5, -5, 5, 5, 5, 20);
+  const el = { type: 'stl', id: 'A', x: 0, y: 0, z: 0, angle: 30, tip: 0, roll: 0, scale: 1, mesh: meshEncode(new Float32Array(T), 'a.stl') };
+  const copy = Object.assign(JSON.parse(JSON.stringify(el)), { id: 'B' }), at = [[-40, 0, 0], [1, 0, 0], 5, 0];
+  assert.equal(meshOf(copy), meshOf(el), 'one tree'); assert.equal(meshTopView(copy), meshTopView(el), 'one view');
+  const dark = meshShadow(el, ...at); assert.ok(dark && dark(0, 0) < 0, 'it stands in the beam');
+  assert.equal(meshShadow(copy, ...at), dark, 'one shadow');
+  copy.y = 30; assert.notEqual(meshShadow(copy, ...at), dark, 'moved: a shadow of its own');
+  copy.tip = 20; assert.notEqual(meshTopView(copy), meshTopView(el), 'tipped: a view of its own');
+});

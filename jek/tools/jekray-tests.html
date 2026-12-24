@@ -20594,6 +20594,23 @@ const TESTS = [
       return ok ? 1 : 0;
     }),
   },
+  {
+    name: 'The Cavity tab says its finesse is of the coatings alone where the mirrors’ edges take clearly more',
+    why: 'the Fox–Li example, whose mode loses 31% a round trip beside coatings that keep 99.99%, and the Fabry–Perot, whose mode loses what its coatings do: said of the first alone',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, until }) => {
+      const said = [];
+      for (const d of ['fox-li', 'fabry-perot']) {
+        J.load(JSON.parse(getDemo(d))); await J.settled(20000);
+        const tab = () => [...D.querySelectorAll('.rt-tabs .rt-tab')].find(b => b.textContent.startsWith('Cavit'));
+        await until(tab); tab().click(); await until(() => D.querySelector('.rt-mode'));
+        said.push([...D.querySelectorAll('.rt-cavity dt')].filter(e => /^(Finesse|Linewidth|Round-trip power kept|Build-up)/.test(e.textContent)).map(e => /from the coatings alone$/.test(e.textContent)));
+      }
+      const ok = said[0].length === 4 && said[0].every(Boolean) && said[1].length === 4 && !said[1].some(Boolean);
+      if (!ok) console.warn('coatings alone', JSON.stringify(said));
+      return ok ? 1 : 0;
+    }),
+  },
   { group: 'Smoothness' },
   {
     name: 'The first 3D view is got ready while the 2D bench goes on working, and going back or to another tab leaves nothing behind',

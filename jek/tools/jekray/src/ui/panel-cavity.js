@@ -98,7 +98,7 @@ function cavityCard(c) {
   box.append(head, h('div', { class: 'rt-rows' }, lockSel), dl,
     h('div', { style: 'margin-top:0.4rem' }, plotFrame(cv, () => 'cav-scan', () => plotZoom(pseudo, 'scan'), () => drawCavityScan(cv, c, pseudo))),
     zoomControls(cv, () => plotZoom(pseudo, 'scan'), () => drawCavityScan(cv, c, pseudo), () => true), modesBox, note);
-  let sig = '', modesFor = null;
+  let sig = '', modesFor = null, solvedFor = null, ms = [];
   const refresh = () => {
     // (the cavity as the trace on show has it: a mirror moved is the same loop, with a length and a mode of its own)
     c = findCavities().find(q => q.id === c.id) || c;
@@ -111,16 +111,22 @@ function cavityCard(c) {
     const P = S && S.res;
     const none = cavNoneOf(c.id, S);
     if (!P && !none) cavityLater();
+    // its own modes, from the round trip: once per solve
+    if (P !== solvedFor) { solvedFor = P; ms = P ? cavModes(cavCold(cavSolved.get(c.id), c.gained).res, c.fsr, 6) : []; }
+    // the finesse and what goes with it are worked out from the coatings: said, where the mode most of the light is in loses
+    // clearly more a round trip (cut by the mirrors' edges, say)
+    const main = ms.reduce((a, v) => (!a || v.share > a.share ? v : a), null);
+    const alone = bare + (main && c.rho0 !== null && main.loss > 1.5 * (1 - c.rho0 * c.rho0) + 3e-4 ? ', from the coatings alone' : '');
     const rows = [
       ['Free spectral range', fmtHz(c.fsr)],
       ['Round-trip optical path', fmtLen(c.Lopt)],
-      ['Finesse' + bare, c.finesse ? String(+c.finesse.toPrecision(4)) : '\u2014'.replace('\u2014', 'n/a')],
-      ['Linewidth (FWHM)' + bare, c.linewidth ? fmtHz(c.linewidth) : 'n/a'],
-      ['Round-trip power kept' + bare, c.rho0 !== null ? (100 * c.rho0 * c.rho0).toPrecision(5) + '%' : 'n/a'],
+      ['Finesse' + alone, c.finesse ? String(+c.finesse.toPrecision(4)) : '\u2014'.replace('\u2014', 'n/a')],
+      ['Linewidth (FWHM)' + alone, c.linewidth ? fmtHz(c.linewidth) : 'n/a'],
+      ['Round-trip power kept' + alone, c.rho0 !== null ? (100 * c.rho0 * c.rho0).toPrecision(5) + '%' : 'n/a'],
       ...(bare && !laser && c.rho !== null ? [['Round-trip power kept, with it', (100 * c.rho * c.rho).toPrecision(5) + '%']] : []),
       ...cavGainRows(c),
       ['Input coupler lets in', c.Tin !== null ? (100 * c.Tin).toPrecision(3) + '%' : 'n/a'],
-      ['Build-up on resonance' + bare, c.buildup !== null ? String(+c.buildup.toPrecision(4)) + '\u00d7' : 'n/a'],
+      ['Build-up on resonance' + alone, c.buildup !== null ? String(+c.buildup.toPrecision(4)) + '\u00d7' : 'n/a'],
       ['Stability', c.stability.x === c.stability.y && Math.abs(c.stability.hx - c.stability.hy) < 1e-9 ? c.stability.x + ', m = ' + (+c.stability.hx.toFixed(4))
         : c.stability.turned ? c.stability.x + ' along one axis (m = ' + (+c.stability.hx.toFixed(4)) + '), ' + c.stability.y + ' along the other (m = ' + (+c.stability.hy.toFixed(4)) + '); its axes turned out of the plane'
         : c.stability.x + ' in the plane, ' + c.stability.y + ' out of it'],
@@ -165,10 +171,8 @@ function cavityCard(c) {
     drawCavityScan(cv, c, pseudo);
     // (the modes of the bench as it was are not this cavity's: gone until its own are worked out)
     if (!P && modesFor) { modesFor = null; modesBox.replaceChildren(); }
-    // its own modes, from the round trip: once per solve
     if (P && modesFor !== P) {
       modesFor = P;
-      const ms = cavModes(cavCold(cavSolved.get(c.id), c.gained).res, c.fsr, 6);
       modesBox.replaceChildren(h('h4', null, 'Modes of the cavity' + bare));
       if (!ms.length) modesBox.append(h('p', { class: 'note' }, 'None settled yet.'));
       for (const md of ms) {

@@ -83,3 +83,14 @@ test('a solid across a beam\u2019s middle no longer ends the beam: a fan\u2019s 
   const clear = await run([fan(0, 0), bar(30)]);
   near(clear.c.mw, open.c.mw, 1e-3 * open.c.mw, 'a solid clear of the light');
 });
+
+// (SP-256: what the glass took was counted of the whole launch, however little of the beam a solid or a stop had left)
+test('what glass absorbs is of the light that reaches it, not of what a solid or a stop before it took', async () => {
+  const lens = { type: 'lens', id: 'L', name: 'L', x: 10, y: 0, angle: 0, surfaces: [{ R: 200, semi: 15 }, { R: -200, semi: 15 }], gaps: [8], materials: [{ glass: 'N-SF11' }] };
+  const TRACE = await import('../../src/engines/trace.js');
+  const took = async before => { const B = await bench([{ ...laser, wavelength: 400 }, ...before, lens, det], 'gauss'); B.trace(); return Object.values(TRACE.lastTrace.tally).reduce((a, t) => a + t.absorbedMw, 0); };
+  const all = await took([]), w = W0 * Math.hypot(1, 40 * 400e-6 / (Math.PI * W0 * W0)), stop = { type: 'stop', id: 'K', name: 'K', x: -20, y: 0, angle: 0, shape: 'iris', aperture: 1, outer: 50 };
+  assert.ok(all > 0.01, 'the glass absorbs at 400 nm: ' + all);
+  for (const e of [0.5, -0.9]) near(await took([slab(e, 1)]) / all, 0.5 * (1 + erf(Math.SQRT2 * e / w)), 0.006, 'a solid with its edge at ' + e);
+  near(await took([stop]) / all, 1 - Math.exp(-2 * 0.25 / (w * w)), 0.006, 'an iris');
+});

@@ -1,6 +1,6 @@
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { h } from '../../../shared/ui/dom.js';
-import { MATE_KINDS, MATE_NAMES, asmHolds, asmLeaves, edgeConnector, faceConnector, leafInSub, normAsm, pickConnector, placed, qFromEuler, qToEuler, qabout, qnormal, qtimes, solveMates, turned3 } from '../core/assembly.js';
+import { MATE_KINDS, MATE_NAMES, asmHolds, asmLeaves, edgeConnector, faceConnector, leafInSub, normAsm, onEdge, pickConnector, placed, qFromEuler, qToEuler, qabout, qnormal, qtimes, solveMates, turned3 } from '../core/assembly.js';
 import { normDoc, partLook } from '../core/doc.js';
 import { bomRows, newDrawing } from '../core/drawing.js';
 import { sketchId } from '../core/sketch.js';
@@ -99,6 +99,7 @@ export async function asmRegen() {
     if (M && c.on === 'edge' && M.edgeGroups) {
       // (an edge has no name to be found by: the edge of the same kind nearest where the connector was)
       let be = null, bd2 = Infinity;
+      if (!c.round && M.edgeKinds && M.edgeKinds.some((kd, j) => kd === 'curve' && onEdge(M, j, c.o, c.z, F.rel ? q => placed(F.rel, q) : null))) continue;
       for (let j = 0; j < M.edgeGroups.length / 2; j++) { const k0 = edgeConnector(M, j), k = k0 && relConn(k0, F.rel); if (!k || !!k.round !== !!c.round) continue; const d = Math.hypot(k.o[0] - c.o[0], k.o[1] - c.o[1], k.o[2] - c.o[2]) + 5 * (1 - Math.abs(k.z[0] * c.z[0] + k.z[1] * c.z[1] + k.z[2] * c.z[2])); if (d < bd2) { bd2 = d; be = k; } }
       if (be && bd2 > 1e-9) { const sg = be.z[0] * c.z[0] + be.z[1] * c.z[1] + be.z[2] * c.z[2] < 0 ? -1 : 1; Object.assign(c, { o: be.o, z: be.z.map(v => v * sg), x: be.x }); moved = true; }
       continue;

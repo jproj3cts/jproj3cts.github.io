@@ -11,6 +11,7 @@
   "core/measure.js",
   "core/assembly.js",
   "core/drawing.js",
+  "core/flat.js",
   "core/doc.js",
   "engines/kernel.js",
   "../../shared/worker/shim.js",

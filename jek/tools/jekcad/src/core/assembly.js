@@ -159,6 +159,20 @@ export function edgeConnector(M, edge) {
   const m = Math.floor(P.length / 2);
   return frame(P[m], sub(P[Math.min(P.length - 1, m + 1)], P[Math.max(0, m - 1)]), false);
 }
+/* does a connector (o, z) still stand on an edge that is neither straight nor round: on one of its steps as drawn
+   (3 % of a step's length allows for the curve between its ends), and along it. put moves a point of the part to
+   where o and z are given. How finely the edge is drawn sets where the middle of it is taken to be, so a mate made
+   on it earlier keeps the place it has while that place is on the edge */
+export function onEdge(M, edge, o, z, put) {
+  const from = M.edgeGroups[2 * edge], cnt = M.edgeGroups[2 * edge + 1], at = k => { const q = [M.seg[3 * k], M.seg[3 * k + 1], M.seg[3 * k + 2]]; return put ? put(q) : q; };
+  for (let k = from; k < from + cnt; k++) {
+    const a = at(2 * k), b = at(2 * k + 1), d = [0, 1, 2].map(i => b[i] - a[i]), l = Math.hypot(...d);
+    if (!(l > 0)) continue;
+    const t = Math.max(0, Math.min(1, [0, 1, 2].reduce((s, i) => s + (o[i] - a[i]) * d[i], 0) / (l * l)));
+    if (Math.hypot(...[0, 1, 2].map(i => a[i] + t * d[i] - o[i])) < 0.03 * l && Math.abs(asmDot(d, z)) / l > 0.97) return true;
+  }
+  return false;
+}
 export function vertexConnector(M, v) {
   if (!(3 * v + 2 < M.verts.length)) return null;
   return { o: [M.verts[3 * v], M.verts[3 * v + 1], M.verts[3 * v + 2]], z: [0, 0, 1], x: [1, 0, 0], on: 'vertex' };

@@ -111,8 +111,8 @@ async function sheetMarks(D, items) {
     if (!d[k]) continue;
     const it = itemOf(d[k]);
     if (!it) continue;
-    const F = d[k].at === 'cut' && frameOf(D, D.views.find(v => v.id === d.view));
-    reqs.push(Object.assign({ doc: it.doc, part: it.part, p: it.p, q: it.q, ref: d[k].ref }, d[k].at ? { at: d[k].at } : {}, F ? { cut: F.cut, side: d[k].side } : {})); slots.push([d.id, k]);
+    const F = (d[k].at === 'cut' || d[k].at === 'rim') && frameOf(D, D.views.find(v => v.id === d.view));
+    reqs.push(Object.assign({ doc: it.doc, part: it.part, p: it.p, q: it.q, ref: d[k].ref }, d[k].at ? { at: d[k].at } : {}, F ? { cut: F.cut, eye: F.n, side: d[k].side } : {})); slots.push([d.id, k]);
   }
   const located = {};
   if (reqs.length) { const got = await kernelAsk('drawLocate', { reqs }); got.forEach((g, i) => { const [id, k] = slots[i]; (located[id] || (located[id] = {}))[k] = g; }); }
@@ -129,6 +129,8 @@ export function fitSheet() {
   const D = app.drw; if (!D) return;
   const [W, H] = SHEETS[D.sheet], z = Math.min((V.w - 40) / W, (V.h - 70) / H);
   DR.cam = { z: Math.max(0.2, z), x: (V.w - W * z) / 2, y: (V.h - 30 - H * z) / 2 + 4 }; DR.camOf = drwPaper();
+  // (fitted, to a stage this size: fitted again when that changes, until it is panned or zoomed)
+  DR.fitted = [V.w, V.h].join();
 }
 const drwScr = p => [DR.cam.x + p[0] * DR.cam.z, DR.cam.y + p[1] * DR.cam.z];
 const drwMm = (sx, sy) => [(sx - DR.cam.x) / DR.cam.z, (sy - DR.cam.y) / DR.cam.z];
@@ -139,7 +141,7 @@ const drwOpts = D => ({ located: DR.located, date: drwToday(), source: drwSource
 const sheetToView = (v, q) => [v.c[0] + (q[0] - v.at[0]) / v.s, v.c[1] - (q[1] - v.at[1]) / v.s];
 export function drawDrw(c) {
   const D = app.drw; if (!D) return;
-  if (!DR.cam) fitSheet();
+  if (!DR.cam || (DR.fitted && DR.fitted !== [V.w, V.h].join())) fitSheet();
   const [W, H] = SHEETS[D.sheet], z = DR.cam.z, X = v => DR.cam.x + v * z, Y = v => DR.cam.y + v * z;
   c.save();
   c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(X(0) + 4, Y(0) + 4, W * z, H * z);
@@ -267,8 +269,28 @@ function drwLineAt(sx, sy) {
   }
   if (!best) return null;
   // its ends as corners of the model (so the angle follows the model)
-  const v = L.views.find(x => x.id === best.view), cornerAt = q => { let s0 = null, d0 = 1e-3; for (const x of drwShown(v).cuts) if (Math.hypot(x.q[0] - q[0], x.q[1] - q[1]) < d0) return Object.assign({ view: v.id }, x.s); for (const s of DR.snaps) if (s.kind === 'vertex') { const p = framePoint(v.F, s.w), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < d0) { d0 = d; s0 = Object.assign({ view: v.id }, s); } } return s0; };
+  const v = L.views.find(x => x.id === best.view), cornerAt = q => { let s0 = null, d0 = 1e-3; for (const x of drwShown(v).cuts) if (Math.hypot(x.q[0] - q[0], x.q[1] - q[1]) < d0) return Object.assign({ view: v.id }, x.s); for (const s of DR.snaps) if (s.kind === 'vertex') { const p = framePoint(v.F, s.w), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < d0) { d0 = d; s0 = Object.assign({ view: v.id }, s); } } return s0 || rimAt(v, q); };
   best.corners = best.ends.map(cornerAt);
+  return best;
+}
+/* the round edge seen from the side whose end is at a point of a view (where a cone's or a cylinder's outline ends), the
+   nearest to the eye: held to by its two faces, and which of its two ends it is, in the part's own directions */
+function rimAt(v, q) {
+  const n = v.F.n, cut = v.F.cut, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  let best = null, near = -Infinity;
+  for (const s of DR.snaps) {
+    if (s.kind !== 'edge' || Math.abs(dot(s.n, n)) > 1e-6) continue;
+    const way = dcr(s.n, n);
+    for (const sg of [1, -1]) {
+      const side = way.map(x => sg * x), w = s.w.map((x, i) => x + s.r * side[i]), p = framePoint(v.F, w);
+      if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-3 || dot(w, n) < near + 1e-6) continue;
+      if (cut && dot(w, cut.n) - dot(cut.o, cut.n) > 1e-6) continue;
+      // (part of a circle may stop short of there)
+      if (!s.full && !s.pts.some((a, i) => i && dist3(a, w) + dist3(s.pts[i - 1], w) <= 1.01 * dist3(a, s.pts[i - 1]))) continue;
+      const [x, y, z, t] = s.item.q;
+      near = dot(w, n); best = Object.assign({}, s, { view: v.id, at: 'rim', w, side: turned3({ q: [-x, -y, -z, t] }, side) });
+    }
+  }
   return best;
 }
 /* where a section line through a point of a view goes: up the view (Shift: across it), held to a hole's centre or a
@@ -323,7 +345,7 @@ export function drwMove(e, sx, sy) {
   const D = app.drw; if (!D || !DR.cam) return;
   DR.mouse = { sx, sy, shift: e.shiftKey };
   const g = DR.drag;
-  if (g && g.kind === 'pan') { DR.cam.x += sx - g.x; DR.cam.y += sy - g.y; g.x = sx; g.y = sy; emit('view'); return; }
+  if (g && g.kind === 'pan') { DR.fitted = ''; DR.cam.x += sx - g.x; DR.cam.y += sy - g.y; g.x = sx; g.y = sy; emit('view'); return; }
   if (g && (g.kind === 'dim' || g.kind === 'view' || g.kind === 'note' || g.kind === 'balloon')) {
     const dx = (sx - g.x) / DR.cam.z, dy = (sy - g.y) / DR.cam.z;
     if (!g.moved) { if (Math.hypot(sx - g.x, sy - g.y) < 4) return; if (!editGate()) { DR.drag = null; return; } checkpoint(); g.moved = true; }
@@ -446,7 +468,7 @@ export async function drwUp(e, sx, sy) {
   }
   emit('view');
 }
-export function drwWheel(sx, sy, f) { if (!DR.cam) return; const z = Math.max(0.3, Math.min(40, DR.cam.z / f)), q = drwMm(sx, sy); DR.cam.z = z; DR.cam.x = sx - q[0] * z; DR.cam.y = sy - q[1] * z; emit('view'); }
+export function drwWheel(sx, sy, f) { if (!DR.cam) return; DR.fitted = ''; const z = Math.max(0.3, Math.min(40, DR.cam.z / f)), q = drwMm(sx, sy); DR.cam.z = z; DR.cam.x = sx - q[0] * z; DR.cam.y = sy - q[1] * z; emit('view'); }
 export function drwKey(k) {
   const D = app.drw; if (!D) return false;
   if (k === 'escape') { if (DR.pick || DR.pick2 || DR.lines.length || DR.detailC || DR.noteTip) { DR.pick = DR.pick2 = DR.detailC = DR.noteTip = null; DR.lines = []; } else if (DR.tool !== 'select') setDrwTool('select'); else DR.sel = null; emit('view'); renderDrw(); return true; }
@@ -524,6 +546,14 @@ export function addOverall() {
 /* ---------- the drawing's side panel ---------- */
 const drwTyping = box => { const a = document.activeElement; return !!a && a.tagName === 'INPUT' && a.type === 'text' && box.contains(a); };
 const drwPanelLater = () => setTimeout(() => { if (DR.later) renderDrw(); }, 0);
+/* a note's row clicked: marked at once, the panel made again once a second click would no longer make a double-click (a
+   dimension's tolerance, above the notes, goes then, and the row was moved from under the pointer by it) */
+let noteTimer = 0;
+function notePicked(id) {
+  DR.sel = id; emit('view');
+  for (const li of document.querySelectorAll('#drwSide li[data-note], #drwSide li[data-dim]')) li.classList.toggle('picked', li.dataset.note === id);
+  clearTimeout(noteTimer); noteTimer = setTimeout(renderDrw, 600);
+}
 const DIM_KIND = { lin: '', ext: ', overall', dia: '', rad: '', ang: '' };
 export function renderDrw() {
   const D = app.drw, box = document.getElementById('drwSide');
@@ -570,7 +600,7 @@ export function renderDrw() {
       inp('drw-pre', 'Before it', dsel.pre || ''), inp('drw-suf', 'After it', dsel.suf || ''),
       h('div', { class: 'rt-actions' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'drwTolApply', onclick: apply }, 'Apply'))];
   })() : [];
-  const noteRows = D.notes.length ? h('ul', { class: 'cad-plist', id: 'drwNotes' }, ...D.notes.map(n => h('li', { class: 'cad-irow' + (DR.sel === n.id ? ' picked' : ''), 'data-note': n.id, title: 'Click to select; double-click to change; drag it on the sheet to move it', onclick: e => { if (e.target.closest('button')) return; DR.sel = n.id; emit('view'); renderDrw(); }, ondblclick: () => editNote(n.id) },
+  const noteRows = D.notes.length ? h('ul', { class: 'cad-plist', id: 'drwNotes' }, ...D.notes.map(n => h('li', { class: 'cad-irow' + (DR.sel === n.id ? ' picked' : ''), 'data-note': n.id, title: 'Click to select; double-click to change; drag it on the sheet to move it', onclick: e => { if (e.target.closest('button')) return; notePicked(n.id); }, ondblclick: () => editNote(n.id) },
     h('span', { class: 'nm' }, n.text.split('\n')[0].slice(0, 40) + (n.a ? ' ↙' : '')), h('button', { type: 'button', class: 'cad-eye', title: 'Delete this note', 'aria-label': 'Delete this note', 'data-icon': 'trash', onclick: () => deleteDim(n.id) })))) : h('p', { class: 'cad-empty' }, 'Note puts text on the sheet: click a corner or a round edge first for a leader to it.');
   const rows = [sheetRow, h('h2', { class: 'cad-shead' }, 'This drawing'),
     sel('drw-of', 'Of', sources, D.of, v => set(() => { D.of = v; D.part = null; for (const sh of D.sheets) { sh.dims = sh.dims.filter(d => d.t === 'ext'); sh.balloons = []; sh.notes = sh.notes.map(n => { const { view, a, ...rest } = n; void view; void a; return rest; }); } })),

@@ -35,8 +35,7 @@
   .cad-tabs button[data-kind="assembly"] .ic2 { color: var(--jek-orange); }
   /* a drawing open: the stage is its sheet of paper */
   .cad-stage.drw #view, .cad-stage.drw #viewCube, .cad-stage.drw #measure { visibility: hidden; }
-  /* (the hint line lies on the paper once the sheet is zoomed: on a ground of its own) */
-  .cad-stage.drw #hint { bottom: 2rem; padding: 0.15rem 0.5rem; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); border-radius: 2px; }
+  .cad-stage.drw #hint { bottom: 2rem; }
   .cad-stage.drw { background: var(--rt-bg, #1c1f24); }
   #drwSide .cad-frow { display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0.3rem; } #drwSide .cad-frow label { flex: none; width: 5.2rem; font-size: 0.78rem; } #drwSide .cad-frow input, #drwSide .cad-frow select { flex: 1; min-width: 0; }
   #drwSide .cad-check { display: block; margin: 0.15rem 0.4rem; font-size: 0.78rem; } .cad-drwviews { display: grid; grid-template-columns: 1fr 1fr; }
@@ -87,6 +86,7 @@
   .cad-flist li:hover .cad-eye, .cad-flist li:focus-within .cad-eye, .cad-plist li:hover .cad-eye, .cad-plist li:focus-within .cad-eye, .cad-plist li.picked .cad-eye, .cad-eye.off, .cad-eye.lit, .cad-eye:focus-visible { opacity: 1; }
   #noteText { width: 100%; box-sizing: border-box; font: inherit; }
   .cad-stands { display: block; white-space: normal; font-size: 0.7rem; color: var(--jek-ink-soft); }
+  .cad-varbad td { color: var(--jek-red); font-size: 0.78rem; }
   .cad-table td.use { font-size: 0.74rem; color: var(--jek-ink-soft); max-width: 14rem; }
   .cad-eye:hover { color: var(--jek-ink); }
   .cad-eye.off, .cad-eye.lit { color: var(--jek-orange); }
@@ -96,7 +96,7 @@
   .cad-rollbar { height: 0; padding: 0 !important; margin: 0.25rem 0.2rem; border-top: 4px solid var(--jek-orange); border-radius: 2px; cursor: ns-resize; list-style: none; }
   .cad-rollbar.drag { border-top-color: var(--jek-red); }
   .cad-empty { color: var(--jek-ink-soft); font-size: 0.78rem; line-height: 1.4; }
-  .cad-rename { flex: 1; font-size: 0.82rem; }
+  .cad-rename { flex: 1; min-width: 0; font-size: 0.82rem; }
   .cad-part.sel { background: rgba(224, 137, 46, 0.22); }
   .cad-part.hid .nm { opacity: 0.5; }
   .cad-part input[type="color"] { width: 18px; height: 18px; padding: 0; border: 1px solid var(--jek-line); border-radius: 3px; background: none; cursor: pointer; }
@@ -112,14 +112,17 @@
   .cad-stage > canvas { position: absolute; left: 0; top: 0; }
   .cad-stage #over { cursor: default; outline: none; }
   .cad-stage.dropping::after { content: 'Drop a .jekcad or a STEP file'; position: absolute; inset: 1rem; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--jek-orange); border-radius: 6px; color: var(--jek-orange); font-weight: 700; pointer-events: none; }
-  .cad-hint { position: absolute; left: 1.4rem; bottom: 2.2rem; font-size: 0.72rem; color: var(--rt-over-mute, var(--jek-ink-soft)); pointer-events: none; max-width: calc(100% - 22rem); }
+  /* (the hint lies over the model, or on a drawing's paper: on a ground of its own) */
+  .cad-hint:empty { display: none; }
+  .cad-hint { position: absolute; left: 1.4rem; bottom: 2rem; font-size: 0.72rem; padding: 0.15rem 0.5rem; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); border-radius: 2px; pointer-events: none; max-width: calc(100% - 22rem); }
   .cad-busy { position: absolute; left: 50%; top: 0.6rem; transform: translateX(-50%); font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 2px; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); pointer-events: none; }
   .cad-busy { display: flex; align-items: center; gap: 0.6rem; z-index: 9; }
   .cad-busy[hidden] { display: none; }
   .cad-busy .rt-btn { pointer-events: auto; font-size: 0.72rem; padding: 0.1rem 0.5rem; }
   /* what the page says, and that it is at work, over the part of the view a dialog leaves free; one under the other */
   @media (min-width: 801px) {
-    .cad-stage:has(> .cad-dialog:not([hidden])) > .rt-toast { left: calc((100% + 1.4rem + 302px) / 2); max-width: calc(100% - 1.4rem - 302px - 2rem); }
+    /* (and clear of the view cube and its arrows, 132px of the right) */
+    .cad-stage:not(.drw):has(> .cad-dialog:not([hidden])) > .rt-toast { left: calc((100% + 1.4rem + 302px - 132px) / 2); max-width: calc(100% - 1.4rem - 302px - 132px - 1.6rem); }
     .cad-stage:has(> .cad-dialog:not([hidden])) > .cad-busy { left: calc((100% + 1.4rem + 302px) / 2); }
   }
   .cad-stage:has(> .rt-toast.show) .cad-busy { top: 4.4rem; }
@@ -138,6 +141,7 @@
   .cad-measure dt { color: var(--rt-over-mute, inherit); }
   .cad-measure dd { margin: 0; font-family: var(--jek-mono); text-align: right; }
   .cad-section { position: absolute; left: 50%; bottom: 2rem; transform: translateX(-50%); display: flex; gap: 0.5rem; align-items: center; font-size: 0.78rem; padding: 0.3rem 0.6rem; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); border-radius: 2px; }
+  .cad-section input[type="text"] { width: 4rem; font: 0.78rem var(--jek-mono); text-align: right; }
   .cad-section[hidden] { display: none; }
   .cad-section:not([hidden]) ~ .cad-hint { bottom: 4.6rem; }
   .cad-section .cad-more { color: inherit; }
@@ -187,7 +191,9 @@
   .cad-table th, .cad-table td { text-align: left; padding: 0.2rem 0.3rem; border-bottom: 1px solid var(--jek-line); }
   .cad-table td.n { font-family: var(--jek-mono); }
   .cad-table td.bad { color: var(--jek-red); }
-  @media (max-width: 800px) { .cad-main { flex-direction: column; } .cad-side { width: auto; max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--jek-line); } .cad-sidetab { display: none; } .cad-hint { display: none; } }
+  @media (max-width: 800px) { .cad-main { flex-direction: column; } .cad-side { width: auto; max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--jek-line); } .cad-sidetab { display: none; } .cad-hint { display: none; }
+    /* (under the view cube) */
+    .cad-stage:not(.drw) > .rt-toast { top: 9rem; } }
   /* a narrow bar: JEKcad keeps its menus on the bar (JEKray's phone bar folds them into ⋯ and stays one row), so its bar
      wraps, and the name keeps room to be read, on the second row with Save where the first is full, never under Save */
   .cad-copy { flex: none; align-self: center; margin-left: 0.2rem; padding: 0 0.45em; border: 1px solid var(--jek-line-2); border-radius: 0.6em; font-size: 0.72rem; color: var(--jek-ink-soft); cursor: help; }

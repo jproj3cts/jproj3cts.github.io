@@ -7,6 +7,7 @@ import { checkPanels } from './browser-panels.mjs';
 import { checkAsmRows, checkStudio } from './browser-studio.mjs';
 import { checkDrawing } from './browser-drawing.mjs';
 import { checkSaving } from './browser-saving.mjs';
+import { checkSheet, checkViews } from './browser-views.mjs';
 /* JEKcad in a browser (Playwright): the Part Studio driven as a person would, with the mouse and the keys. A sketch
    drawn on the Top plane, constrained and dimensioned until it is fully defined; extruded; an edge filleted; the
    sketch edited and the model following; the rollback bar; saving and opening the .jekcad; STEP and STL out; the
@@ -1168,6 +1169,8 @@ export async function check(pw, base, shots) {
     await checkAsmRows(b, base, ok, shot);
     await checkDrawing(b, base, ok, shot);
     await checkSaving(b, base, ok, shot);
+    await checkViews(b, base, ok, shot);
+    await checkSheet(b, base, ok, shot);
   } catch (err) { ok('The suite ran to its end', false, err.message.split('\n').slice(0, 3).join(' ')); } finally { await b.close(); }
   return out;
 }

@@ -5,7 +5,7 @@ import { alignedRectEnts, arc3, arcSweep, carryRegions, defaultRegionPts, centre
 import { evalExpr, fmtNum, typedExpr } from '../core/units.js';
 import { toWorld } from '../engines/kernel.js';
 import { app, bindTab, closeMenus, changed, checkpoint, editGate, emit, isDark, on, regenDone, regenNow, stepBack, toast, toastOff } from './app.js';
-import { V, animateTo, behindFace, fit, normalTo, pickAt, project, pxToMm, rayAt, rayPlane, redraw } from './view3d.js';
+import { V, animateTo, behindFace, editedEdges, fit, normalTo, pickAt, project, pxToMm, rayAt, rayPlane, redraw, viewNow } from './view3d.js';
 import { kernelAsk } from '../page/kernel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { chooseFile } from '../../../shared/io/my-files.js';
@@ -48,6 +48,8 @@ export async function startSketch(f, at, isNew, left) {
   if (!F) F = out && out.preview && out.preview.frame;
   if (!F) { const why = out && out.preview && out.preview.rep && out.preview.rep.error; toast('The sketch’s plane is not there' + (why ? ': ' + why : ''), true); app.sketch = null; emit('sketch'); regenNow(); return false; }
   app.sketch.F = F;
+  // (how the view stood, put back if the sketch is cancelled)
+  app.sketch.view = viewNow();
   normalTo(F);
   resolve();
   emit('sketch');
@@ -101,6 +103,7 @@ export function finishSketch() {
 export function cancelSketch() {
   const s = S();
   if (!s) return;
+  if (s.view) animateTo(s.view.q, s.view.target, s.view.hh);
   if (SK.dimInput) dimInputClose(true);
   cancelDraft();
   // what was changed in it is one step of the Part Studio's undo: taken back, the sketch is open again as it was left
@@ -1327,6 +1330,8 @@ export function drawOverlay() {
     }
     c.setLineDash([]);
   }
+  // the edges the feature being edited is of, thick and through the part
+  for (const e of editedEdges()) { c.strokeStyle = C.sel; c.lineWidth = 4; c.beginPath(); for (let k = 0; k < e.length; k += 6) { const a = project([e[k], e[k + 1], e[k + 2]]), b = project([e[k + 3], e[k + 4], e[k + 5]]); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } c.stroke(); }
   // the origin: a dot and the three axes
   if (!app.sketch && !(app.doc.hide || {}).origin) {
     const o = project([0, 0, 0]), L = pxToMm(26);

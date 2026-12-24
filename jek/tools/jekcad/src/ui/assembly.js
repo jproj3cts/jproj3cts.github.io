@@ -253,20 +253,23 @@ export function renderTabs() {
       h('span', { class: 'ic2', 'data-icon': t.kind === 'assembly' ? 'assembly' : t.kind === 'drawing' ? 'drawing' : 'cube' }), t.name);
     b.addEventListener('click', e => { if (e.target.classList.contains('x') || b._dragged) { b._dragged = false; return; } switchTab(t.id); });
     b.addEventListener('pointerdown', e => tabDragStart(e, b));
-    b.addEventListener('dblclick', () => {
+    const rename = () => {
+      const at = bar.querySelector('[data-tab="' + t.id + '"]'); if (!at) return;
       const inp = h('input', { type: 'text', value: t.name, 'aria-label': 'Tab name' });
       let over = false;
       const done = ok2 => { if (over) return; over = true; if (!(ok2 && renameTab(t.id, inp.value))) renderTabs(); };
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); e.stopPropagation(); });
       inp.addEventListener('blur', () => done(true));
-      b.replaceWith(inp); inp.focus(); inp.select();
-    });
-    b.addEventListener('contextmenu', e => { e.preventDefault(); openTabMenu(b, [['Duplicate', () => duplicateTab(t.id)], ['Delete', () => deleteTab(t.id)]]); });
+      at.replaceWith(inp); inp.focus(); inp.select();
+    };
+    b.addEventListener('dblclick', rename);
+    b.addEventListener('contextmenu', e => { e.preventDefault(); openTabMenu(b, [['Rename', rename], ['Duplicate', () => duplicateTab(t.id)], ['Delete', () => deleteTab(t.id)]]); });
     if (on2 && app.file.tabs.length > 1) { const x = h('span', { class: 'x', title: 'Delete this tab', 'aria-label': 'Delete ' + t.name }, '\u00d7'); x.addEventListener('click', () => deleteTab(t.id)); b.append(x); }
     return b;
   });
   const add = h('button', { type: 'button', class: 'add', id: 'tabAdd', title: 'Add a Part Studio, an Assembly or a Drawing', 'aria-label': 'Add a tab', 'aria-haspopup': 'menu' }, '+');
   add.addEventListener('click', () => openTabMenu(add, [['New Part Studio', () => addTab('studio')], ['New Assembly', () => addTab('assembly')], ['New Drawing', () => addTab('drawing')]]));
+  add.addEventListener('contextmenu', e => e.preventDefault());
   bar.replaceChildren(...tabs, add);
   emit('icons', bar);
   // what an assembly shows in place of the feature bar and the feature list

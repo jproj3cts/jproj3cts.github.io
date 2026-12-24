@@ -192,11 +192,11 @@ export function wirePointer() {
 /* look straight at the plane or flat face chosen (or the sketch being edited) */
 export async function normalToSel() {
   if (app.sketch && app.sketch.F) { normalTo(app.sketch.F); return; }
-  const s = app.sel[0];
-  if (!s) return;
+  const s = app.sel[0], none = () => toast('Choose a flat face, a plane or a sketch first');
+  if (!s || !['plane', 'region', 'face'].includes(s.kind)) { none(); return; }
   if (s.kind === 'plane') { const F = s.std ? { top: { x: [1, 0, 0], y: [0, 1, 0], n: [0, 0, 1] }, front: { x: [1, 0, 0], y: [0, 0, 1], n: [0, -1, 0] }, right: { x: [0, 1, 0], y: [0, 0, 1], n: [1, 0, 0] } }[s.std] : app.result.frames[s.feature]; if (F) normalTo(F); return; }
   if (s.kind === 'region') { const F = app.result.frames[s.sketch]; if (F) normalTo(F); return; }
   if (s.kind === 'face') {
-    try { const [r] = await kernelAsk('refs', { picks: [s] }); if (r.type !== 'plane') return; const m = await kernelAsk('measure', { picks: [s], doc: app.doc }); const n = m.items[0].normal; if (!n) return; const up = Math.abs(n[2]) < 0.99 ? [0, 0, 1] : [0, 1, 0], x = [up[1] * n[2] - up[2] * n[1], up[2] * n[0] - up[0] * n[2], up[0] * n[1] - up[1] * n[0]], L = Math.hypot(...x); normalTo({ x: x.map(v => v / L), y: [n[1] * x[2] / L - n[2] * x[1] / L, n[2] * x[0] / L - n[0] * x[2] / L, n[0] * x[1] / L - n[1] * x[0] / L], n }); } catch (err) { /* not flat */ }
+    try { const [r] = await kernelAsk('refs', { picks: [s] }); if (r.type !== 'plane') { none(); return; } const m = await kernelAsk('measure', { picks: [s], doc: app.doc }); const n = m.items[0].normal; if (!n) return; const up = Math.abs(n[2]) < 0.99 ? [0, 0, 1] : [0, 1, 0], x = [up[1] * n[2] - up[2] * n[1], up[2] * n[0] - up[0] * n[2], up[0] * n[1] - up[1] * n[0]], L = Math.hypot(...x); normalTo({ x: x.map(v => v / L), y: [n[1] * x[2] / L - n[2] * x[1] / L, n[2] * x[0] / L - n[0] * x[2] / L, n[0] * x[1] / L - n[1] * x[0] / L], n }); } catch (err) { /* not flat */ }
   }
 }

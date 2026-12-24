@@ -66,7 +66,7 @@ export function loadThree() {
   return loading;
 }
 function cssVar(n, d) { const v = getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return v || d; }
-const COL = () => ({ bg: isDark() ? 0x1c1f24 : 0xf3efe6, edge: isDark() ? 0x0c0d10 : 0x24272c, hidden: isDark() ? 0x8a93a0 : 0x6f7782, sel: 0xe0892e, hov: 0xf0b070, cut: 0xe0892e });
+const COL = () => ({ bg: isDark() ? 0x1c1f24 : 0xf3efe6, edge: isDark() ? (V.mode === 'wire' ? 0xc3cad3 : 0x0c0d10) : 0x24272c, hidden: isDark() ? 0x8a93a0 : 0x6f7782, sel: 0xe0892e, hov: 0xf0b070, cut: 0xe0892e });
 export async function initView() {
   const cv = document.getElementById('view');
   try { await loadThree(); }
@@ -89,7 +89,7 @@ export async function initView() {
   on('model', out => { setParts(out); });
   on('sel', () => { highlight(); });
   on('picked', () => { highlight(); });
-  on('theme', () => { V.dirty = true; highlight(); });
+  on('theme', () => { V.dirty = true; for (const o of V.parts.values()) modeShown(o); highlight(); });
   loop();
 }
 function resize() {
@@ -146,6 +146,9 @@ function clipPlanes() {
   p.constant = -(n[0] * s.o[0] + n[1] * s.o[1] + n[2] * s.o[2]);
   return [p];
 }
+/* the shade of a part's cut face: the next part's is lighter or darker, so two that touch are told apart */
+const CAP_SHADES = [0, 0.16, -0.14, 0.26, -0.24, 0.08];
+const capShade = (cut, i) => new T.Color(cut).offsetHSL(0, 0, CAP_SHADES[i % CAP_SHADES.length]);
 function partObject(p) {
   const C = COL(), g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(p.pos, 3));
@@ -161,7 +164,7 @@ function partObject(p) {
   // there. It lies in front of what is behind the cut, as a solid face does: no edge shows through it
   const count = (side, op) => { const m = new T.Mesh(g, new T.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false, depthTest: false, clippingPlanes: clip, stencilWrite: true, stencilFunc: T.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op })); return m; };
   const back = new T.Group(), k = V.group.children.length + 1, cb = count(T.BackSide, T.IncrementWrapStencilOp), cf = count(T.FrontSide, T.DecrementWrapStencilOp);
-  const cap = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: C.cut, side: T.DoubleSide, stencilWrite: true, stencilRef: 0, stencilFunc: T.NotEqualStencilFunc, stencilFail: T.ZeroStencilOp, stencilZFail: T.ZeroStencilOp, stencilZPass: T.ZeroStencilOp }));
+  const cap = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: capShade(C.cut, V.group.children.length), side: T.DoubleSide, stencilWrite: true, stencilRef: 0, stencilFunc: T.NotEqualStencilFunc, stencilFail: T.ZeroStencilOp, stencilZFail: T.ZeroStencilOp, stencilZPass: T.ZeroStencilOp }));
   cb.renderOrder = cf.renderOrder = -k; cap.renderOrder = -k + 0.5; cap.onAfterRender = r => r.clearStencil();
   back.add(cb, cf, cap);
   // (the edges between two pieces of one smooth surface are not drawn)
@@ -193,7 +196,9 @@ function capPlaced(o) {
   u.cap.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(...s.n));
 }
 function modeShown(o) {
-  const m = V.mode, u = o.userData;
+  const m = V.mode, u = o.userData, C = COL();
+  // (edges alone, in the dark: light ones, there being no faces behind them)
+  u.edges.material.color.set(C.edge); u.hid.material.color.set(C.hidden);
   u.mesh.visible = m !== 'wire';
   u.edges.visible = m !== 'shaded'; u.back.visible = !!V.section && m !== 'wire';
   u.hid.visible = m === 'hidden' || m === 'wire';
@@ -278,6 +283,28 @@ export function highlight() {
   lines(hseg, C.hov, 2); lines(segs, C.sel, 3); dots(hv, C.hov); dots(vts, C.sel);
   V.dirty = true;
 }
+/* the edges the feature being edited is of, as it is on the page (a face chosen for its edges: those round it), each
+   its segments: found by the names of the faces it lies between, the nearest where several do */
+export function editedEdges() {
+  const f = app.editing && app.editing.f;
+  if (!f || !V.ready || V.fly) return [];
+  const out = [], put = (p, j) => out.push(p.seg.subarray(6 * p.edgeGroups[2 * j], 6 * (p.edgeGroups[2 * j] + p.edgeGroups[2 * j + 1])));
+  for (const r of Object.entries(f).flatMap(([k, v]) => (Array.isArray(v) ? v : [v]).filter(x => x && (x.kind === 'edge' || (k === 'edges' && x.kind === 'face'))))) {
+    const own = V.parts.get(r.part);
+    for (const o of [own, ...[...V.parts.values()].filter(x => x !== own)].filter(Boolean)) {
+      const p = o.userData.p, is = (i, n) => p.faceNames[i] === n;
+      if (!p.edgeFaces || !p.faceNames) continue;
+      if (r.kind === 'face') { const i = p.faceNames.findIndex(n => (r.names || []).includes(n)); if (i < 0) continue; p.edgeFaces.forEach((fs, j) => { if (fs.includes(i)) put(p, j); }); break; }
+      const [n0, n1] = r.faces || [], js = [];
+      p.edgeFaces.forEach((fs, j) => { if (fs.length === 2 ? (is(fs[0], n0) && is(fs[1], n1)) || (is(fs[0], n1) && is(fs[1], n0)) : fs.length === 1 && is(fs[0], n0) && (n1 === undefined || n1 === n0)) js.push(j); });
+      if (!js.length) continue;
+      const off = j => { let d = Infinity; const s = p.seg; for (let k = 6 * p.edgeGroups[2 * j], e = k + 6 * p.edgeGroups[2 * j + 1]; k < e; k += 6) { const u = [0, 1, 2].map(i => s[k + 3 + i] - s[k + i]), w = [0, 1, 2].map(i => r.pt[i] - s[k + i]), t = Math.max(0, Math.min(1, (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / (u[0] * u[0] + u[1] * u[1] + u[2] * u[2] || 1))); d = Math.min(d, Math.hypot(...w.map((x, i) => x - t * u[i]))); } return d; };
+      put(p, js.length < 2 || !r.pt ? js[0] : js.reduce((a, j) => (off(j) < off(a) ? j : a)));
+      break;
+    }
+  }
+  return out;
+}
 /* ---------- picking: what is under a screen point, as the filter allows ---------- */
 function rayToThree(r) { return new T.Ray(new T.Vector3(...r.o), new T.Vector3(...r.d)); }
 export function pickAt(sx, sy, filter) {
@@ -349,6 +376,8 @@ export function pickBox(x0, y0, x1, y1, filter) {
 }
 function allIn(a, inBox) { for (let k = 0; k < a.length; k += 3) if (!inBox(project([a[k], a[k + 1], a[k + 2]]))) return false; return a.length > 0; }
 /* ---------- the camera ---------- */
+/* where the view stands, or is on its way to */
+export const viewNow = () => { const a = V.anim; return { q: (a ? a.q1 : V.q).slice(), target: (a ? a.t1v : V.target).slice(), hh: a ? a.h1 : V.hh }; };
 export function animateTo(q1, t1, h1, ms) {
   V.anim = { q0: V.q.slice(), q1, t0v: V.target.slice(), t1v: t1 || V.target.slice(), h0: V.hh, h1: h1 || V.hh, t0: performance.now(), ms: TEST_MODE ? 1 : ms || 260 };
   V.dirty = true;
@@ -454,18 +483,41 @@ export function wireCube() {
   box.prepend(cv);
   const at = e => { const r = cv.getBoundingClientRect(); return cubeAt([(e.clientX - r.left) * 76 / r.width, (e.clientY - r.top) * 76 / r.height]); };
   const same = (p, q) => (!p && !q) || (p && q && p.k === q.k && p.su === q.su && p.sv === q.sv);
-  cv.addEventListener('pointermove', e => { const hh = at(e); if (!same(hh, cubeHover)) { cubeHover = hh; cubeShown(); } cv.style.cursor = hh ? 'pointer' : 'default'; });
+  // pressed and dragged, it turns the model as a drag on the view does; only a press let go where it was made is a click
+  let press = null;
+  const over = hh => { if (!same(hh, cubeHover)) { cubeHover = hh; cubeShown(); } };
+  cv.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); press = { x: e.clientX, y: e.clientY, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* not a live pointer */ } });
+  cv.addEventListener('pointerup', e => { const p = press; press = null; if (!p || p.moved) return; const hh = at(e); if (hh) cubeLook(hh); });
+  cv.addEventListener('pointercancel', () => { press = null; });
+  box.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('pointermove', e => {
+    if (press) {
+      const dx = e.clientX - press.x, dy = e.clientY - press.y;
+      if (!press.moved && Math.hypot(dx, dy) < 4) return;
+      press.moved = true; press.x = e.clientX; press.y = e.clientY; V.anim = null; cv.style.cursor = 'grabbing'; over(null); orbit(dx, dy); return;
+    }
+    const hh = at(e); over(hh); cv.style.cursor = hh ? 'pointer' : 'default';
+  });
   cv.addEventListener('pointerleave', () => { cubeHover = null; cubeShown(); });
-  cv.addEventListener('click', e => { const hh = at(e); if (hh) cubeLook(hh); });
   for (const b of box.querySelectorAll('[data-turn]')) b.addEventListener('click', () => turnStep(b.dataset.turn));
 }
 export const cubePart = (x, y) => { const hh = cubeAt([x, y]); return hh && { k: hh.k, su: hh.su, sv: hh.sv }; };
+/* does a face's name lie wholly on the face as it is turned (w wide, 7 high) */
+function cubeLabelFits(f, w) {
+  const c = f.at(0, 0), A = f.at(1, 0), B = f.at(0, 1), ax = A[0] - c[0], ay = A[1] - c[1], bx = B[0] - c[0], by = B[1] - c[1], det = ax * by - ay * bx;
+  return Math.abs(det) > 1e-6 && [[w / 2, 3.5], [w / 2, -3.5]].every(([x, y]) => Math.abs((x * by - y * bx) / det) <= 1 && Math.abs((ax * y - ay * x) / det) <= 1);
+}
+/* the names on the cube as it was last drawn */
+let cubeNamed = [];
+export const cubeLabels = () => cubeNamed.slice();
+const CUBE_FONT = '600 9px system-ui, sans-serif';
 function cubeShown() {
   const cv = document.querySelector('#viewCube .cad-cubecv');
   if (!cv) return;
   const c = cv.getContext('2d'), dark = isDark();
   c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 76, 76);
-  c.font = '600 9px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  cubeNamed = [];
+  c.font = CUBE_FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const f of cubeFaces()) {
     c.beginPath(); f.pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath();
     const sh = 0.6 + 0.4 * f.vis;
@@ -478,7 +530,7 @@ function cubeShown() {
       c.beginPath(); [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].forEach(([u, v], i) => { const p = f.at(u, v); if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.closePath();
       c.fillStyle = '#e0892e'; c.fill();
     }
-    if (f.vis > 0.25) { const m = f.at(0, 0); c.fillStyle = hv && !hv.su && !hv.sv ? '#fff' : dark ? '#e9e6df' : '#1f232a'; c.fillText(f.label, m[0], m[1]); }
+    if (cubeLabelFits(f, c.measureText(f.label).width)) { cubeNamed.push(f.label); const m = f.at(0, 0); c.fillStyle = hv && !hv.su && !hv.sv ? '#fff' : dark ? '#e9e6df' : '#1f232a'; c.fillText(f.label, m[0], m[1]); }
   }
 }
 /* ---------- fly: the model full screen, flown through, as JEKray's 3D view is ----------

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { kernel, rectSketch, newDoc, newFeature } from './helpers.mjs';
 import { normFile, fileData, normDoc } from '../../src/core/doc.js';
 import { normAsm, solveMates, dragPoint, faceConnector, edgeConnector, vertexConnector, pickConnector, placed, turned3, qFromEuler, qToEuler, MATE_KINDS, mateStands, slideAxis } from '../../src/core/assembly.js';
+import * as ASM from '../../src/core/assembly.js';
 
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, (what || '') + ' ' + a + ' is not ' + b);
 const near3 = (a, b, tol, what) => a.forEach((v, i) => near(v, b[i], tol, (what || '') + ' [' + i + ']'));
@@ -238,6 +239,31 @@ test('a slide or a turn left free stays where the part is: two edges head on, fa
   // with nothing fixed the second part stays and the first comes to it
   const f = normAsm({ instances: [inst('a', [0, 0, 0]), inst('b', [40, 0, 0])], mates: [{ id: 'm', t: 'slider', a: at3('a', [0, 0, 0], [0, 0, 1]), b: at3('b', [0, 0, 0], [0, 0, 1]) }] });
   assert.ok(solveMates(f, null, 'm').ok); near3(f.instances[1].p, [40, 0, 0], 0); near3(f.instances[0].p, [40, 0, 0], 1e-9);
+});
+
+test('a new mate begins the way round that turns its part least, whichever way its edges run; flat faces always face to face; a saved mate is as it was (CB-188)', () => {
+  // the part's turn once the mate is solved, made the first way offered
+  const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], neg = v => v.map(c => -c), edge = (i, z, x) => Object.assign(at3(i, [0, 0, 0], z, x), { on: 'edge' }), round = (i, z, x) => Object.assign(at3(i, [0, 0, 0], z, x), { round: true });
+  const turned = (t, a, b, q) => {
+    const car = inst('car', [40, 3, 20], { q: q || [0, 0, 0, 1] }), rail = inst('rail', [0, 0, 0], { fixed: true }), w = ASM.waysRound({ id: 'm', t, a, b }, car, rail)[0];
+    const asm = normAsm(JSON.parse(JSON.stringify({ instances: [rail, car], mates: [{ id: 'm', t, a: w.a, b, flip: w.flip }] })));
+    assert.ok(solveMates(asm, null, 'm').ok);
+    const p = car.q, r = asm.instances[1].q; return Math.round(2 * Math.acos(Math.min(1, Math.abs(p.reduce((s, v, i) => s + v * r[i], 0)))) * 180 / Math.PI);
+  };
+  for (const t of ['slider', 'fastened', 'cylindrical', 'revolute']) {
+    assert.equal(turned(t, edge('car', X, Y), edge('rail', X, Y)), 0, t + ': two edges drawn the same way');
+    assert.equal(turned(t, edge('car', X, Y), edge('rail', neg(X), neg(Y))), 0, t + ': drawn opposite ways');
+    assert.equal(turned(t, at3('car', [0, 0, 0], Z, X), edge('rail', Z, X)), 0, t + ': a face to an edge');
+    assert.equal(turned(t, round('car', Z, X), round('rail', Z, X)), 0, t + ': a pin and a hole');
+    assert.equal(turned(t, round('car', Z, X), round('rail', Z, X), qFromEuler([170, 0, 0])), 10, t + ': a pin turned upside down stays so');
+    // flat faces: face to face, over if need be, and not also about their normal
+    assert.equal(turned(t, at3('car', [0, 0, 0], Z, X), at3('rail', [0, 0, 0], Z, X)), 180, t + ': two tops, laid together');
+    assert.equal(turned(t, at3('car', [0, 0, 0], neg(X), neg(Y)), at3('rail', [0, 0, 0], X, Y)), 0, t + ': a left side to a right side');
+  }
+  // the mark is kept in the file, and an old mate gains none
+  const m = (a, more) => normAsm({ instances: [inst('rail', [0, 0, 0]), inst('car', [40, 3, 20])], mates: [Object.assign({ id: 'm', t: 'slider', a, b: edge('rail', X, Y) }, more)] }).mates[0];
+  assert.equal(m(Object.assign(edge('car', X, neg(Y)), { back: true })).a.back, true);
+  const old = m(edge('car', X, Y)); assert.deepEqual([old.flip, 'back' in old.a, 'back' in old.b], [undefined, false, false]);
 });
 
 test('mates in a loop close, from a rough start; a saved assembly whose mates hold is left as it is (CB-188)', () => {

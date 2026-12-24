@@ -10,7 +10,7 @@ description: "A Drawing tab in JEKcad: views of a Part Studio or an Assembly on 
 
 ## Making a drawing
 
-Open the Part Studio or the Assembly to draw, click **+** at the end of the tabs and choose **New Drawing**. The drawing starts with a front, a top, a right and an isometric view on an A4 sheet, at the largest usual scale that fits.
+Open the Part Studio or the Assembly to draw, click **+** at the end of the tabs and choose **New Drawing**. The drawing starts with a front, a top, a right and an isometric view on an A4 sheet, at the largest usual scale that fits with room for dimensions.
 
 The views are third angle: the top view sits above the front view and the right view beside it. Hidden lines are taken out. Tick **Show hidden lines, dashed** to draw them.
 
@@ -18,15 +18,20 @@ The panel on the left sets what the drawing is of, which part of a Part Studio i
 
 | To | Do this |
 |---|---|
-| Move a view | Drag it on the sheet. |
+| Move a view | Drag it on the sheet. A top, side or section view stays in line with the view it is drawn from, and moves with it. |
+| Put a view out of line | Hold Shift while you drag it. Drag it again without Shift and it goes back in line. |
 | Move about the sheet | Right-drag or middle-drag to pan, and use the wheel to zoom. **F** fits the sheet; it stays fitted as the side panel goes and comes, until you pan or zoom. |
 | Change the scale | Pick one in the panel. **To fit** chooses it for you. Changing the scale or the sheet lays the views out again. |
+
+The views are laid out clear of the title block and the parts list. Tick **Bill of materials on this sheet** and they move up to make room, except a view you have put by hand. If the list then lies on that view, a message says so: drag the view clear.
+
+An older drawing, made before views were kept in line, keeps the layout it had, and its views are dragged freely. A sheet added to it is laid out in the new way.
 
 The tool in use is lit in the bar, and the line at the foot of the view says what to click next. Undo and Redo leave the zoom and the tool as they were.
 
 ## Sections and details
 
-**Section** cuts a view along a line. Click in the front, top or right view (or any other square-on view) where the cut goes. It runs up the view, or across it with Shift held, and it holds to a hole's centre or a corner within a few pixels. The section view appears beside it, seen in the direction of the arrows, with the cut faces hatched. The parent view shows the cut line and its letters.
+**Section** cuts a view along a line. Click in the front, top or right view (or any other square-on view) where the cut goes. While the tool is on, **Upright** and **Level** at the top left of the sheet choose which way the cut runs, and a line under the pointer shows it. Hold Shift for the other way. The cut holds to a hole's centre or a corner within a few pixels. The section view appears beside it, seen in the direction of the arrows, with the cut faces hatched. The parent view shows the cut line and its letters.
 
 **Detail** draws part of a view larger. Click the middle of what to enlarge, then click again to set how far round it. The detail view is twice the view's scale to start with; change it in the panel's list of views. The parent view shows the detail's circle and letter.
 
@@ -34,7 +39,7 @@ Each section and detail is listed in the panel under Views. There a section can 
 
 ## Dimensions
 
-**Overall sizes** adds the width and height of the front view, the depth on the top view and the width of the right view.
+**Overall sizes** gives the part's width, height and depth, each once on the sheet. A size that is there already is not added again.
 
 **Dimension** (D) adds one by hand:
 
@@ -87,11 +92,13 @@ Click a dimension in the panel's list (or on the sheet) and **The dimension chos
 
 ## Sheets
 
-A drawing can have up to 20 sheets. The **Sheet** list at the top of the panel moves between them. The buttons beside it add a sheet, rename this one and delete it. A new sheet has the front, top, right and isometric views on the same paper as the sheet open. Each sheet has its own paper, scale, views, dimensions, notes and balloons; the title block and what the drawing is of are shared.
+A drawing can have up to 20 sheets. The **Sheet** list at the top of the panel moves between them. The buttons beside it add a sheet, rename this one and delete it. Delete is grey while there is only one. A new sheet has the front, top, right and isometric views on the same paper as the sheet open. Each sheet has its own paper, scale, views, dimensions, notes and balloons; the title block and what the drawing is of are shared.
 
 ## Title block
 
 The title, drawn by, material, drawing number and a note are typed in the panel. The date, the scale and the sheet are filled in.
+
+In a new drawing the material is the one set for the part in its Part Studio, shown grey in its box. Type another to use that instead. If the parts have different materials the box is empty.
 
 ## Export
 

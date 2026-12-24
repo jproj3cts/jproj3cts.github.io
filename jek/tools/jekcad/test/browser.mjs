@@ -6,6 +6,7 @@ import { checkModel } from './browser-model.mjs';
 import { checkPanels } from './browser-panels.mjs';
 import { checkAsmRows, checkStudio } from './browser-studio.mjs';
 import { checkDrawing } from './browser-drawing.mjs';
+import { checkTidy } from './browser-tidy.mjs';
 import { checkSaving } from './browser-saving.mjs';
 import { checkSheet, checkViews } from './browser-views.mjs';
 /* JEKcad in a browser (Playwright): the Part Studio driven as a person would, with the mouse and the keys. A sketch
@@ -916,13 +917,13 @@ export async function check(pw, base, shots) {
       // the file keeps the drawing, and opens on it again
       const text = await q.evaluate(() => window.JEKcad.text());
       await q.evaluate(t => window.JEKcad.load(JSON.parse(t)), text); await settle();
-      await q.waitForFunction(() => window.JEKcad.dr.drawn && window.JEKcad.dr.drawn.dims.length === 6, null, { timeout: 15000 }).catch(() => {});
+      await q.waitForFunction(() => window.JEKcad.dr.drawn && window.JEKcad.dr.drawn.dims.length === 5, null, { timeout: 15000 }).catch(() => {});
       const back = await q.evaluate(() => ({ drw: !!window.JEKcad.app.drw, dims: window.JEKcad.dr.drawn ? window.JEKcad.dr.drawn.dims.map(x => x.g.text).join() : '', title: (window.JEKcad.app.drw || {}).title }));
       await q.close();
       ok('+ adds a Drawing of the Part Studio: its bar and panel, four views at 2:1 on A4 (front 40 × 10, top 40 × 20, right 20 × 10), the hole’s walls among the hidden lines', made.kinds === 'studio,drawing' && made.bar && made.side && made.s === 2 && /front:40x10,top:40x20,right:20x10,iso:/.test(made.views) && made.hid > 0 && !qe.length, JSON.stringify([made, qe]));
-      ok('Overall sizes puts each view’s width and height on; Dimension takes two corners and a place (40 across the top view), and a circle for its diameter (Ø8)', overall === '40,10,20,20' && dims.kinds === 'extx,exty,exty,extx,linh,dia' && dims.texts === '40,10,20,20,40,Ø8' && dims.rows === 6, JSON.stringify([overall, dims]));
-      ok('The plate made 60 long in its Part Studio: the drawing’s dimensions follow (the width, and the one between the corners), the hole’s as it was', after === '60,10,20,20,60,Ø8', after);
-      ok('Export PDF writes the sheet (A4 landscape, its title in the block); the file keeps the drawing and opens on it with its dimensions', /^%PDF-1\.4/.test(pdf) && /\/MediaBox \[0 0 841\.89 595\.276\]/.test(pdf) && /\(Plate A\) Tj/.test(pdf) && /\.pdf$/.test(dl ? dl.suggestedFilename() : '') && JSON.parse(text).tabs.length === 2 && back.drw && back.dims === '60,10,20,20,60,Ø8' && back.title && back.title.title === 'Plate A' && !qe.length, JSON.stringify([pdf.slice(0, 12), dl && dl.suggestedFilename(), back, qe]));
+      ok('Overall sizes gives each of the part’s three sizes once; Dimension takes two corners and a place (40 across the top view), and a circle for its diameter (Ø8)', overall === '40,10,20' && dims.kinds === 'extx,exty,exty,linh,dia' && dims.texts === '40,10,20,40,Ø8' && dims.rows === 5, JSON.stringify([overall, dims]));
+      ok('The plate made 60 long in its Part Studio: the drawing’s dimensions follow (the width, and the one between the corners), the hole’s as it was', after === '60,10,20,60,Ø8', after);
+      ok('Export PDF writes the sheet (A4 landscape, its title in the block); the file keeps the drawing and opens on it with its dimensions', /^%PDF-1\.4/.test(pdf) && /\/MediaBox \[0 0 841\.89 595\.276\]/.test(pdf) && /\(Plate A\) Tj/.test(pdf) && /\.pdf$/.test(dl ? dl.suggestedFilename() : '') && JSON.parse(text).tabs.length === 2 && back.drw && back.dims === '60,10,20,60,Ø8' && back.title && back.title.title === 'Plate A' && !qe.length, JSON.stringify([pdf.slice(0, 12), dl && dl.suggestedFilename(), back, qe]));
     }
     // threads and the rest of a drawing: a tapped M6 hole made in the Hole dialog, an external thread on a pin by the
     // Thread feature; a section and a detail made by clicking; a radius, a thread note and an angle; the DXF
@@ -1168,6 +1169,7 @@ export async function check(pw, base, shots) {
     await checkPanels(b, base, ok, shot);
     await checkAsmRows(b, base, ok, shot);
     await checkDrawing(b, base, ok, shot);
+    await checkTidy(b, base, ok, shot);
     await checkSaving(b, base, ok, shot);
     await checkViews(b, base, ok, shot);
     await checkSheet(b, base, ok, shot);

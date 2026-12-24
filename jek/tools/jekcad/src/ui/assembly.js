@@ -1,6 +1,6 @@
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { h } from '../../../shared/ui/dom.js';
-import { MATE_KINDS, MATE_NAMES, asmHolds, asmLeaves, dragPoint, edgeConnector, faceConnector, leafInSub, mateStands, normAsm, onEdge, pickConnector, placed, qFromEuler, qToEuler, qabout, qnormal, qtimes, slideAxis, solveMates, turned3 } from '../core/assembly.js';
+import { MATE_KINDS, MATE_NAMES, asmHolds, asmLeaves, dragPoint, edgeConnector, faceConnector, leafInSub, mateStands, normAsm, onEdge, pickConnector, placed, qFromEuler, qToEuler, qabout, qnormal, qtimes, slideAxis, solveMates, turned3, waysRound } from '../core/assembly.js';
 import { normDoc, partLook } from '../core/doc.js';
 import { bomRows, newDrawing } from '../core/drawing.js';
 import { sketchId } from '../core/sketch.js';
@@ -54,6 +54,7 @@ function connFrame(I, leaf) {
   return M ? { M, rel: L } : null;
 }
 const relConn = (c, rel) => (rel ? Object.assign({}, c, { o: placed(rel, c.o), z: turned3(rel, c.z), x: turned3(rel, c.x) }) : c);
+const connX = (c, x) => (c.back ? x.map(v => -v) : x);
 /* a part shown's name: its own in the assembly, or its part's in its Part Studio (a sub-assembly's, after its name) */
 function leafName(L) {
   const t = tabOf(L.studio), s = STUDIO.get(L.studio), i = s ? s.parts.findIndex(p => p.id === L.part) : -1;
@@ -112,7 +113,7 @@ export async function asmRegen() {
       let be = null, bd2 = Infinity;
       if (!c.round && M.edgeKinds && M.edgeKinds.some((kd, j) => kd === 'curve' && onEdge(M, j, c.o, c.z, F.rel ? q => placed(F.rel, q) : null))) continue;
       for (let j = 0; j < M.edgeGroups.length / 2; j++) { const k0 = edgeConnector(M, j), k = k0 && relConn(k0, F.rel); if (!k || !!k.round !== !!c.round) continue; const d = Math.hypot(k.o[0] - c.o[0], k.o[1] - c.o[1], k.o[2] - c.o[2]) + 5 * (1 - Math.abs(k.z[0] * c.z[0] + k.z[1] * c.z[1] + k.z[2] * c.z[2])); if (d < bd2) { bd2 = d; be = k; } }
-      if (be && bd2 > 1e-9) { const sg = be.z[0] * c.z[0] + be.z[1] * c.z[1] + be.z[2] * c.z[2] < 0 ? -1 : 1; Object.assign(c, { o: be.o, z: be.z.map(v => v * sg), x: be.x }); moved = true; }
+      if (be && bd2 > 1e-9) { const sg = be.z[0] * c.z[0] + be.z[1] * c.z[1] + be.z[2] * c.z[2] < 0 ? -1 : 1; Object.assign(c, { o: be.o, z: be.z.map(v => v * sg), x: connX(c, be.x) }); moved = true; }
       continue;
     }
     if (!M || !c.face || !M.faceNames) continue;
@@ -120,7 +121,7 @@ export async function asmRegen() {
     M.faceNames.forEach((nm, i) => { if (nm !== c.face) return; const k0 = faceConnector(M, i), k = k0 && relConn(k0, F.rel); if (!k) return; const d = Math.hypot(k.o[0] - c.o[0], k.o[1] - c.o[1], k.o[2] - c.o[2]); if (d < bd) { bd = d; best = i; } });
     if (best < 0) continue;
     const k = relConn(faceConnector(M, best), F.rel);
-    if (bd > 1e-9 || Math.hypot(k.z[0] - c.z[0], k.z[1] - c.z[1], k.z[2] - c.z[2]) > 1e-9) { Object.assign(c, { o: k.o, z: k.z, x: k.x }); moved = true; }
+    if (bd > 1e-9 || Math.hypot(k.z[0] - c.z[0], k.z[1] - c.z[1], k.z[2] - c.z[2]) > 1e-9) { Object.assign(c, { o: k.o, z: k.z, x: connX(c, k.x) }); moved = true; }
   }
   if (moved) solveMates(A);
   mateLook();
@@ -373,7 +374,7 @@ async function openInsert() {
 export function mateOpen(t) {
   if (!app.asm || !editGate()) return;
   if (app.asm.instances.length < 2) { toast('A mate joins two parts: insert another first'); return; }
-  AS.mate = { t, a: null, b: null, flip: false, field: 'a', off: '0', lo: '', hi: '' };
+  AS.mate = { t, a: null, b: null, flip: false, turned: false, field: 'a', off: '0', lo: '', hi: '' };
   app.sel = []; emit('sel');
   matePanel();
 }
@@ -391,6 +392,7 @@ export function matePick(p) {
   M0[M0.field] = Object.assign({ inst: I.id, pick: p }, c);
   M0.field = M0.field === 'a' && !M0.b ? 'b' : M0.field === 'b' && !M0.a ? 'a' : M0.field;
   app.sel = [M0.a, M0.b].filter(Boolean).map(x => x.pick).filter(Boolean); emit('sel');
+  mateWay();
   mateSeen();
   return true;
 }
@@ -423,6 +425,17 @@ function mateTry() {
   // (the first face's part goes to the second's, unless it is the one that is fixed)
   const r = solveMates(A, null, m.id);
   return r.ok ? { mates: A.mates, instances: A.instances } : { error: 'That mate cannot hold with the others: nothing was changed' };
+}
+/* a new mate begun the way round that turns the part least (core/assembly.js waysRound), or the next least where that one
+   cannot hold with the other mates; Flip, once it has been pressed, is the person's own */
+function mateWay() {
+  const M0 = AS.mate, A = app.asm, IA = M0.a && A.instances.find(I => I.id === M0.a.inst), IB = M0.b && A.instances.find(I => I.id === M0.b.inst);
+  if (M0.edit || !IA || !IB) return;
+  if (M0.a.back) { M0.a.x = M0.a.x.map(v => -v); delete M0.a.back; }
+  const ways = waysRound(M0, IA, IB).filter(w => !M0.turned || w.flip === M0.flip), was = { a: M0.a, flip: M0.flip };
+  if (!ways.length) return;
+  for (const w of ways) { Object.assign(M0, w); if (!mateTry().error) return; }
+  Object.assign(M0, was, ways[0]);
 }
 /* where the mate in the panel would put the parts, worked out for the view to show before Mate is pressed (with both
    its ends chosen); what is wrong with it otherwise */
@@ -466,11 +479,11 @@ function matePanel() {
   const box = (key, label) => h('div', { class: 'cad-frow sel' }, h('label', null, label), h('div', { class: 'cad-selwrap' },
     h('div', { class: 'cad-selbox' + (M0.field === key ? ' on' : '') + (M0[key] ? '' : ' empty'), role: 'button', tabindex: '0', 'data-mate': key, onclick: () => { M0.field = key; matePanel(); } }, nameOf(M0[key]) || (M0.field === key ? 'Click a face, an edge or a corner in the view' : 'Nothing chosen')),
     M0[key] ? h('button', { type: 'button', class: 'cad-selclear', title: 'Clear', 'aria-label': 'Clear ' + label, onclick: () => { M0[key] = null; M0.field = key; app.sel = [M0.a, M0.b].filter(Boolean).map(x => x.pick).filter(Boolean); emit('sel'); mateSeen(); } }, '×') : null));
-  const kinds = h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': 'Kind of mate' }, ...MATE_KINDS.map(k => h('button', { type: 'button', role: 'radio', 'aria-checked': String(M0.t === k), class: M0.t === k ? 'on' : '', 'data-matekind': k, onclick: () => { M0.t = k; mateSeen(); } }, MATE_NAMES[k])));
+  const kinds = h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': 'Kind of mate' }, ...MATE_KINDS.map(k => h('button', { type: 'button', role: 'radio', 'aria-checked': String(M0.t === k), class: M0.t === k ? 'on' : '', 'data-matekind': k, onclick: () => { M0.t = k; mateWay(); mateSeen(); } }, MATE_NAMES[k])));
   const panel = h('div', { class: 'cad-dialog', id: 'matePanel', role: 'group', 'aria-label': 'Mate' },
     h('div', { class: 'cad-fhead' }, h('span', { class: 'cad-fkind', 'data-icon': 'mate' }, 'Mate')),
     h('div', { class: 'cad-fbody' }, kinds, h('p', { class: 'cad-fstatus', id: 'mateSays', role: 'status' }), box('a', 'This part’s face, edge or corner'), box('b', 'goes to this one'), ...extra,
-      h('label', { class: 'cad-check' }, h('input', Object.assign({ type: 'checkbox', id: 'mateFlip', onchange: e => { M0.flip = e.target.checked; mateSeen(); } }, M0.flip ? { checked: '' } : {})), ' Flip (the other way round)')),
+      h('label', { class: 'cad-check' }, h('input', Object.assign({ type: 'checkbox', id: 'mateFlip', onchange: e => { M0.flip = e.target.checked; M0.turned = true; mateSeen(); } }, M0.flip ? { checked: '' } : {})), ' Flip (the other way round)')),
     h('div', { class: 'cad-factions' }, M0.edit ? h('button', { type: 'button', class: 'rt-btn quiet', id: 'mateDelete', title: 'Delete this mate', onclick: () => deleteMate(M0.edit) }, 'Delete') : null, h('button', { type: 'button', class: 'rt-btn', id: 'mateCancel', onclick: () => { mateClose(); app.sel = []; emit('sel'); } }, 'Cancel'), h('button', Object.assign({ type: 'button', class: 'rt-btn primary', id: 'mateOk', onclick: mateApply }, M0.a && M0.b ? {} : { disabled: '' }), M0.edit ? '✓ Change' : '✓ Mate')));
   if (old) old.replaceWith(panel); else document.getElementById('stage').append(panel);
   mateSays();
@@ -560,14 +573,13 @@ export function renderAsm() {
       if (!poseInstance(one.id, p, q) && app.asm.mates.length) toast('The mates hold this part: it went as far as they let it');
     };
     const num = (k, label) => h('div', { class: 'cad-frow' }, h('label', { for: 'asm-' + k }, label), h('input', { type: 'text', id: 'asm-' + k, value: fmtNum(vals[k], 4), spellcheck: 'false', onkeydown: ev => { ev.stopPropagation(); if (ev.key === 'Enter') set(); }, onchange: set }));
-    rows.push(h('h2', { class: 'cad-shead' }, 'Place of ' + instName(one) + studioOf(one, one)), h('p', { class: 'cad-empty' }, 'Where the origin of its own ' + (one.asm ? 'Assembly' : 'Part Studio') + ' stands in this assembly, in millimetres, and its turns about that point, in degrees.'), h('div', { class: 'cad-pose' + (one.fixed ? ' fixed' : '') }, num('x', 'X'), num('y', 'Y'), num('z', 'Z'), num('rx', 'Turn about X'), num('ry', 'Turn about Y'), num('rz', 'Turn about Z')));
+    rows.push(h('h2', { class: 'cad-shead' }, 'Place of ' + instName(one) + studioOf(one, one)), h('p', { class: 'cad-empty', id: 'poseOf' }, 'X, Y and Z are where the origin of its own ' + (one.asm ? 'Assembly' : 'Part Studio') + ' stands here, in mm. That need not be the middle of the part. The turns are about that point, in degrees.'), h('div', { class: 'cad-pose' + (one.fixed ? ' fixed' : '') }, num('x', 'X'), num('y', 'Y'), num('z', 'Z'), num('rx', 'Turn about X'), num('ry', 'Turn about Y'), num('rz', 'Turn about Z')));
   }
   box.replaceChildren(h('h2', { class: 'cad-shead' }, 'Parts in this assembly (' + A.instances.length + ')'),
     A.instances.length ? h('ul', { class: 'cad-plist', id: 'instList' }, ...inst) : h('p', { class: 'cad-empty' }, 'Nothing yet. Click Insert and pick parts from the Part Studios.'),
-    ...bomSection(),
+    ...rows, ...bomSection(),
     h('h2', { class: 'cad-shead' }, 'Mates (' + A.mates.length + ')'),
     A.mates.length ? h('ul', { class: 'cad-plist', id: 'mateList' }, ...mates) : h('p', { class: 'cad-empty' }, 'A mate joins a face of one part to a face of another: Fastened leaves nothing free, Revolute a turn, Slider a slide.'),
-    ...rows,
     ...(AS.clash ? [h('h2', { class: 'cad-shead' }, 'Parts that run into each other (' + AS.clash.length + ')'), AS.clash.length ? h('ul', { class: 'cad-plist', id: 'clashList' }, ...AS.clash.map(c => { const a = leafById(c.a), b = leafById(c.b), says = (a ? leafName(a) + studioOf(a, topOf(a.id)) : '?') + ' and ' + (b ? leafName(b) + studioOf(b, topOf(b.id)) : '?') + ': ' + fmtNum(c.volume, 3) + ' mm³ shared'; return h('li', { class: 'cad-irow', title: says, onclick: () => { app.sel = [{ part: c.a, kind: 'part' }, { part: c.b, kind: 'part' }]; emit('sel'); } }, h('span', { class: 'nm' }, says)); })) : h('p', { class: 'cad-empty' }, 'None: no two parts share any volume.')] : []));
   emit('icons', box);
 }

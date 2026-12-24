@@ -29,7 +29,7 @@ Where parts of two Part Studios are called the same, the list, the mates and the
 | Move a part | Drag it in the view. It moves across the screen. |
 | Turn a part | Hold Ctrl and drag it. It turns about the line of sight. |
 | Slide or turn a part along an axis | Click it and drag its handle. |
-| Place a part by numbers | Click it, then type X, Y, Z and the three turns in the panel under the list. |
+| Place a part by numbers | Click it, then type X, Y, Z and the three turns, just under the list of parts. |
 | Fix a part, or let it move | Click the pin on its row. |
 | Hide a part | Click the eye on its row. |
 | Rename a part in the assembly | Double-click its row. |
@@ -76,7 +76,7 @@ A flat face gives a point at its middle and its normal. A round face, such as th
 | Cylindrical | Turning about the axis and sliding along it |
 | Planar | Sliding on the face and turning on it |
 
-Two flat faces meet face to face. Two round faces line up with their axes the same way. **Flip** turns the part the other way round, and its button on the mate's row is lit while it is on.
+Two flat faces meet face to face, even if the part has to turn over for it. With an edge or a round face, a new mate starts the way round that turns the part least, so **Flip** may be ticked already. **Flip** turns the part the other way round, and its button on the mate's row is lit while it is on.
 
 Mates are solved again whenever a part moves, so a dragged part goes only where its mates let it. The place you hold it by follows the pointer: a part on a revolute mate turns with it, and one on a slider keeps level with it along its axis. What a mate leaves free, a slide or a turn, stays as it was when the mate is made. A mate that cannot hold with the others is refused and nothing changes.
 

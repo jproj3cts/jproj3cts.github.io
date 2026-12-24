@@ -9,6 +9,8 @@ import { sketchId } from './sketch.js';
    up. Third angle: the top view above the front, the right view to its right.
    Besides the principal views a drawing has section views (a parent view cut along a line across it, seen from one
    side, the cut faces hatched) and detail views (a circle of a parent view drawn larger).
+   A sheet made since 24 Dec 2026 is tidy: its views are laid out by tidyPlaces, a view that projects from another stays
+   in line with it, and its labels are placed by their own widths. A sheet without the mark is drawn as it always was.
    ========================================================================== */
 export const SHEETS = { A4: [297, 210], A3: [420, 297], A2: [594, 420] };
 const R2 = Math.SQRT1_2, R3 = 1 / Math.sqrt(3);
@@ -95,7 +97,8 @@ function normTol(m) {
    bill of materials */
 function normSheet(d, k, vtaken) {
   const vids = new Set(), views = [], src = (Array.isArray(d.views) ? d.views : []).slice(0, 24), used = new Set();
-  const at = v => (Array.isArray(v.at) && v.at.length === 2 && v.at.every(Number.isFinite) ? { at: v.at.map(Number) } : {});
+  const tidy = d.tidy === true;
+  const at = v => (Array.isArray(v.at) && v.at.length === 2 && v.at.every(Number.isFinite) ? Object.assign({ at: v.at.map(Number) }, tidy && v.free === true ? { free: true } : {}) : {});
   const idOf = v => { const id = dstr(v.id, 40) && v.id && !vids.has(v.id) && !vtaken.has(v.id) ? v.id : sketchId('v'); vids.add(id); vtaken.add(id); return id; };
   for (const v of src) if (v && VIEW_DIRS[v.dir]) views.push(Object.assign({ id: idOf(v), dir: v.dir }, at(v)));
   const principal = new Set(views.filter(v => v.dir !== 'iso').map(v => v.id)), byOld = new Map();
@@ -134,12 +137,13 @@ function normSheet(d, k, vtaken) {
     const id = dstr(m.id, 40) && m.id && !bids.has(m.id) ? m.id : sketchId('b'); bids.add(id);
     balloons.push({ id, view: old(m.view), a, off: Array.isArray(m.off) && m.off.length === 2 && m.off.every(Number.isFinite) ? m.off.map(Number) : [12, -12] });
   }
-  return { id: dstr(d.id, 40) && d.id ? d.id : sketchId('s'), name: dstr(d.name, 60) && d.name.trim() ? d.name : 'Sheet ' + (k + 1), sheet: SHEETS[d.sheet] ? d.sheet : 'A4',
-    scale: Number.isFinite(d.scale) && d.scale > 0 ? +d.scale : 0, hidden: !!d.hidden, marks: d.marks !== false, bom: !!d.bom, views, dims, notes, balloons };
+  return Object.assign({ id: dstr(d.id, 40) && d.id ? d.id : sketchId('s'), name: dstr(d.name, 60) && d.name.trim() ? d.name : 'Sheet ' + (k + 1), sheet: SHEETS[d.sheet] ? d.sheet : 'A4',
+    scale: Number.isFinite(d.scale) && d.scale > 0 ? +d.scale : 0, hidden: !!d.hidden, marks: d.marks !== false, bom: !!d.bom, views, dims, notes, balloons }, tidy ? { tidy: true } : {});
 }
 /* what a drawing's open sheet holds, read and written on the drawing itself (not kept with it: a sheet keeps them) */
 export const SHEET_KEYS = ['sheet', 'scale', 'hidden', 'marks', 'bom', 'views', 'dims', 'notes', 'balloons'];
 function sheetAccess(D) {
+  Object.defineProperty(D, 'tidy', { get() { return !!this.sheets[this.at].tidy; }, enumerable: false, configurable: true });
   for (const k of SHEET_KEYS) Object.defineProperty(D, k, { get() { return this.sheets[this.at][k]; }, set(v) { this.sheets[this.at][k] = v; }, enumerable: false, configurable: true });
   return D;
 }
@@ -156,9 +160,11 @@ export function normDrawing(d, n) {
     of: dstr(d.of, 40) ? d.of : '', part: dstr(d.part, 80) && d.part ? d.part : null, title, sheets, at: Number.isInteger(d.at) && d.at >= 0 && d.at < sheets.length ? d.at : 0 });
 }
 /* a new, empty sheet for a drawing (its paper and scale as the open one's) */
-export const newSheet = (D, k) => normSheet({ sheet: D.sheet, scale: D.scale, views: [{ dir: 'front' }, { dir: 'top' }, { dir: 'right' }, { dir: 'iso' }] }, k, new Set(D.sheets.flatMap(x => x.views.map(v => v.id))));
+export const newSheet = (D, k) => normSheet({ tidy: true, sheet: D.sheet, scale: D.scale, views: [{ dir: 'front' }, { dir: 'top' }, { dir: 'right' }, { dir: 'iso' }] }, k, new Set(D.sheets.flatMap(x => x.views.map(v => v.id))));
 /* a new drawing of a tab: the three views and the isometric one */
-export const newDrawing = (of, n) => normDrawing({ of, views: [{ dir: 'front' }, { dir: 'top' }, { dir: 'right' }, { dir: 'iso' }] }, n);
+export const newDrawing = (of, n) => normDrawing({ of, tidy: true, views: [{ dir: 'front' }, { dir: 'top' }, { dir: 'right' }, { dir: 'iso' }] }, n);
+/* whether every sheet of a drawing is tidy (what its sheets share, as the title block's material, goes by all of them) */
+export const allTidy = D => (D.sheets ? D.sheets.every(x => x.tidy) : !!D.tidy);
 /* the next letter free for a section or a detail */
 export const nextLetter = D => [...LETTERS].find(c => !D.views.some(v => v.label === c)) || 'Z';
 
@@ -262,6 +268,7 @@ export function layoutOf(D, data0) {
   // the scale: the largest of the usual ones at which the front, top and right views sit together above the title block
   const needW = (Fv ? Fv.w : 0) + (Rv ? Rv.w : 0) + (I && !Rv ? I.w : 0), needH = (Fv ? Fv.h : 0) + (T ? T.h : 0);
   const roomW = W - 2 * m - gap * 4, roomH = H - 2 * m - TITLE_H - gap * 3;
+  if (D.tidy) return tidyLayout(D, vs, data, data0 && data0.bomRows);
   let s = D.scale;
   if (!s) { s = SCALES[SCALES.length - 1]; for (const k of SCALES) if (needW * k <= roomW * 0.86 && needH * k <= roomH * 0.92) { s = k; break; } }
   for (const v of vs) v.s = s * v.k;
@@ -293,8 +300,147 @@ export function layoutOf(D, data0) {
     }
     v.at = best;
   }
-  const toSheet = (v, q) => [sheetX(v, q[0]), sheetY(v, q[1])];
-  return { W, H, s, m, views: vs, toSheet, data };
+  return { W, H, s, m, views: vs, toSheet: layToSheet, data };
+}
+const layToSheet = (v, q) => [sheetX(v, q[0]), sheetY(v, q[1])];
+
+/* ---------- a tidy sheet's layout ----------
+   Each view has a cell: its box with room round it for its overall dimensions and its name. The front, top, right, left,
+   back and bottom views are one group, their cells side by side; then the sections, each in line with the view it cuts;
+   then the isometric view; then the details, wherever they cover least. No cell may lie on another, on the title block, the
+   parts list or the note, or over the border: "To fit" is the largest usual scale at which that can be done (details
+   aside: they are drawn larger on purpose). A view the person has put somewhere (at) does not change where the others
+   would go, nor the scale: only the views projected from it go with it. */
+const viewName = (v, s) => (v.dir === 'section' ? 'SECTION ' + v.label + '-' + v.label : v.dir === 'detail' ? 'DETAIL ' + v.label + ' (' + scaleText(s) + ')' : VIEW_DIRS[v.dir].name.toUpperCase());
+const BESIDE = ['front', 'right', 'left', 'back'], ORTHO = ['front', 'top', 'right', 'left', 'back', 'bottom'];
+/* the overall sizes: each of the model's three once, on the first view that shows it, less those in given (0 X, 1 Y, 2 Z):
+   [{ view, axis, k: which of the model's }] */
+const axisOf = a => { const i = a.findIndex(c => Math.abs(c) > 1 - 1e-9); return i; };
+export function overallSizes(views, given) {
+  const had = new Set(given || []), out = [];
+  for (const d of ORTHO) { const v = views.find(x => x.dir === d); if (v) for (const [axis, a] of [['x', v.F.x], ['y', v.F.up]]) { const k = axisOf(a); if (!had.has(k)) { had.add(k); out.push({ view: v.id, axis, k }); } } }
+  return out;
+}
+/* which overall sizes the sheet's square-on views have already: as overall dimensions, or as a length of the whole across or
+   up a view (seen: the dimensions as drawn, [{ id, g }]) */
+export function sizesGiven(D, views, seen) {
+  const size = {}, had = new Set();
+  for (const v of views) if (ORTHO.includes(v.dir) && v.ext) { size[axisOf(v.F.x)] = v.ext[2] - v.ext[0]; size[axisOf(v.F.up)] = v.ext[3] - v.ext[1]; }
+  for (const d of D.dims) {
+    const v = views.find(x => x.id === d.view), g = (seen || []).find(x => x.id === d.id), up = d.t === 'ext' ? d.axis === 'y' : d.dir === 'v';
+    if (!v || !(d.t === 'ext' ? ORTHO.includes(v.dir) : d.t === 'lin' && d.dir !== 'a')) continue;
+    const k = axisOf(up ? v.F.up : v.F.x);
+    if (k >= 0 && (d.t === 'ext' || (g && Math.abs(g.g.value - size[k]) < 1e-6 * size[k]))) had.add(k);
+  }
+  return [...had];
+}
+/* the view another is projected from, and which way it is held in line with it: k 0, one above the other; 1, side by side */
+function lineOf(D, vs, v, main) {
+  if (v.dir === 'section') return { P: vs.find(x => x.id === v.of), k: D.views.find(x => x.id === v.id).axis === 'v' ? 1 : 0 };
+  if (!main || v === main || !ORTHO.includes(v.dir) || vs.find(x => x.dir === v.dir) !== v) return null;
+  const side = BESIDE.includes(v.dir);
+  return side && BESIDE.includes(main.dir) ? { P: main, k: 1 } : !side && (main.dir === 'front' || !BESIDE.includes(main.dir)) ? { P: main, k: 0 } : null;
+}
+/* where v's middle goes for the model to run straight across from its parent at P */
+const inLine = (v, P, at, k) => (k ? at[1] + P.s * (P.c[1] - v.c[1]) : at[0] + P.s * (v.c[0] - P.c[0]));
+/* the places a set of cells (about their own origin) can go, clear ones first and the nearest to want first; lock: that
+   coordinate stays want's. Only places where an edge meets an edge can be nearest, so only those are tried */
+function spots(cells, want, blocks, inner, lock) {
+  const tries = i => {
+    const out = [want[i]];
+    if (lock !== i) for (const c of cells) { out.push(inner[i] - c[i], inner[i + 2] - c[i + 2]); for (const b of blocks) out.push(b[i] - c[i + 2], b[i + 2] - c[i]); }
+    return [...new Set(out)];
+  };
+  const over = (a, b) => { const x = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), y = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return x > 1e-6 && y > 1e-6 ? x * y : 0; };
+  const out = [], ys = tries(1);
+  for (const x of tries(0)) for (const y of ys) {
+    let cover = 0;
+    for (const c of cells) { const q = shifted(c, [x, y]); cover += 3 * Math.max(0, (q[2] - q[0]) * (q[3] - q[1]) - over(q, inner)); for (const b of blocks) cover += over(q, b); }
+    out.push({ at: [x, y], cover: cover < 1e-3 ? 0 : cover, d: Math.hypot(x - want[0], y - want[1]) });
+  }
+  return out.sort((a, b) => a.cover - b.cover || a.d - b.d);
+}
+const shifted = (c, p) => [c[0] + p[0], c[1] + p[1], c[2] + p[0], c[3] + p[1]];
+/* the title block, with the parts list and the source's name above it */
+const footBlock = (W, H, m, rows) => { const top = H - m - TITLE_H; return [W - m - TITLE_W - 2, top - (rows ? 4 + (rows + 1) * BOM_ROW : 0) - 5, W - m, H - m]; };
+let tidyLast = { key: '', got: null };          // (a sheet is drawn again as the pointer moves: its layout is worked out once)
+function tidyLayout(D, vs, data, bom) {
+  const [W, H] = SHEETS[D.sheet] || SHEETS.A4, m = 10, foot = footBlock(W, H, m, D.bom && bom ? bom.length : 0);
+  const key = JSON.stringify([D.sheet, D.scale, foot, vs.map(v => { const d = D.views.find(x => x.id === v.id); return [v.id, v.dir, v.of, d.axis, d.flip, d.pos, v.box, v.ext, v.k]; })]);
+  if (tidyLast.key !== key) {
+    const tryAt = s => tidyPlaces(D, vs, s, [m, m, W - m, H - m], foot);
+    let got = null;
+    if (D.scale) got = Object.assign(tryAt(D.scale), { s: D.scale });
+    else for (const s of SCALES) { got = Object.assign(tryAt(s), { s }); if (got.ok) break; }
+    tidyLast = { key, got };
+  }
+  const { s, base } = tidyLast.got, main = vs.find(v => v.dir === 'front') || ORTHO.map(d => vs.find(v => v.dir === d)).find(Boolean);
+  for (const v of vs) v.s = s * v.k;
+  // the views put by hand, and what goes with them: parents first
+  const done = new Set();
+  const put = v => {
+    if (done.has(v)) return; done.add(v);
+    const own = D.views.find(x => x.id === v.id), l = lineOf(D, vs, v, main), b = base.get(v.id);
+    if (!l || !l.P) { v.at = own.at ? own.at.slice() : b.slice(); return; }
+    put(l.P);
+    const pb = base.get(l.P.id);
+    v.at = own.at ? own.at.slice() : [b[0] + l.P.at[0] - pb[0], b[1] + l.P.at[1] - pb[1]];
+    if (!own.at || !own.free) v.at[l.k ? 1 : 0] = inLine(v, l.P, l.P.at, l.k);
+    v.line = { of: l.P.id, k: l.k };
+  };
+  vs.forEach(put);
+  return { W, H, s, m, views: vs, toSheet: layToSheet, data, tidy: true, foot };
+}
+/* where every view goes at a scale: { ok, base: by id } */
+function tidyPlaces(D, vs, s, inner, foot) {
+  const base = new Map(), by = d => vs.find(v => v.dir === d), main = by('front') || ORTHO.map(by).find(Boolean), first = overallSizes(vs), P = v => Object.assign({}, v, { s: s * v.k });
+  const cell = v => {
+    const k = s * v.k, w = v.w * k / 2, hh = v.h * k / 2, plain = !ORTHO.includes(v.dir) && v.dir !== 'section', big = v.dir === 'section' || v.dir === 'detail', has = a => first.some(f => f.view === v.id && f.axis === a);
+    const cuts = a => D.views.some(x => x.dir === 'section' && x.of === v.id && x.axis === a), wide = t => helvWidth(drwText(t), 3), ext = v.ext || [0, 0, 0, 0];
+    const half = Math.max(helvWidth(viewName(v, k), big ? 3.3 : 2.4) / 2 + 2, has('x') ? wide(ext[2] - ext[0]) / 2 + 2 : 0);
+    return [-Math.max(w + (plain ? 3 : has('y') ? 13.5 + wide(ext[3] - ext[1]) : cuts('h') ? 8 : 6), half), -hh - (plain ? 3 : cuts('v') ? 8 : 4), Math.max(w + (plain ? 3 : cuts('h') ? 8 : 5), half), hh + (plain ? 9 : 20)];
+  };
+  const blocks = [foot, [inner[0], inner[3] - 6, foot[0], inner[3]]], groupOf = new Map();
+  let options = [{ at: null, cover: 0 }], cells = [];
+  const iso = by('iso'), ci = iso ? cell(iso) : null;
+  if (main) {
+    const c0 = cell(main), rel = new Map([[main, [0, 0]]]), at = (v, x, y) => { const l = lineOf(D, vs, v, main), q = [x, y]; if (l) q[l.k ? 1 : 0] = inLine(P(v), P(main), [0, 0], l.k); rel.set(v, q); };
+    const put = (d, f) => { const v = by(d); if (v && v !== main) f(v, cell(v)); };
+    let right = c0[2];
+    put('top', (v, c) => at(v, 0, c0[1] - c[3])); put('bottom', (v, c) => at(v, 0, c0[3] - c[1])); put('left', (v, c) => at(v, c0[0] - c[2], 0));
+    for (const d of ['right', 'back']) put(d, (v, c) => { at(v, right - c[0], 0); right += c[2] - c[0]; });
+    for (const [v, q] of rel) { groupOf.set(v, q); cells.push(shifted(cell(v), q)); }
+    const g = [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(...cells.map(c => c[i]))), gw = g[2] - g[0], gh = g[3] - g[1], free = foot[1] - inner[1];
+    if (gw > inner[2] - inner[0] || gh > inner[3] - inner[1]) options = null;
+    // what room is left over is shared out: beside the group and the isometric view, and above and below
+    const spare = Math.max(0, inner[2] - inner[0] - gw - (ci ? ci[2] - ci[0] : 0)), want = [inner[0] + spare / (ci ? 3 : 2) - g[0], inner[1] + Math.max(0, (gh <= free ? free : inner[3] - inner[1]) - gh) / 2 - g[1]];
+    const all = options || D.scale ? spots(cells, want, blocks, inner) : [];
+    options = all.filter(o => !o.cover).slice(0, 40);
+    if (!options.length) options = all.slice(0, 1);
+  }
+  let best = null;
+  for (const o of options) {
+    const at = new Map(), used = blocks.slice();
+    let cover = o.cover;
+    const take = (v, c, spot) => { at.set(v.id, spot.at); used.push(shifted(c, spot.at)); return spot.cover; };
+    for (const [v, q] of groupOf) take(v, cell(v), { at: [q[0] + o.at[0], q[1] + o.at[1]] });
+    for (const v of vs) if (v.dir === 'section') {
+      const l = lineOf(D, vs, v, main), p = at.get(l.P.id), want = p.slice(), c = cell(v);
+      want[l.k ? 1 : 0] = inLine(P(v), P(l.P), p, l.k);
+      cover += take(v, c, spots([c], want, used, inner, l.k ? 1 : 0)[0]);
+    }
+    for (const v of vs) if (!at.has(v.id) && v.dir !== 'detail') {
+      // (the isometric view level with the top view, between the group and the border)
+      const c = cell(v), edge = Math.max(inner[0], ...[...groupOf].map(([x, q]) => q[0] + o.at[0] + cell(x)[2])), beside = inner[2] - edge >= c[2] - c[0], T = by('top');
+      cover += take(v, c, spots([c], [beside ? (edge + inner[2]) / 2 : inner[2] - c[2], T && at.has(T.id) ? at.get(T.id)[1] : inner[1] - c[1]], used, inner)[0]);
+    }
+    const ok = !cover;
+    if (!best || cover < best.cover) best = { at, used, cover, ok };
+    if (ok) break;
+  }
+  if (!best) return { ok: false, base };
+  for (const v of vs) if (v.dir === 'detail') { const c = cell(v), spot = spots([c], best.at.get(v.of) || [inner[2] / 2, inner[3] / 2], best.used, inner)[0]; best.at.set(v.id, spot.at); best.used.push(shifted(c, spot.at)); }
+  return { ok: best.ok, base: best.at };
 }
 
 /* ---------- a dimension's lines ----------
@@ -304,6 +450,8 @@ export function layoutOf(D, data0) {
 export function dimGeom(L, d, got) {
   const v = L.views.find(x => x.id === d.view);
   if (!v || !v.box) return null;
+  // (on a tidy sheet a text stands clear of its own line by its true width, with its tolerance and the words round it)
+  const half = t => (L.tidy ? helvWidth(tolText(d, t), 3) / 2 : t.text.length * 0.95);
   const S = q => L.toSheet(v, q), s = v.s, G = 1.5, VP = p => framePoint(v.F, p);
   let P, Q, dir = d.dir;
   if (d.t === 'ext') {
@@ -314,9 +462,9 @@ export function dimGeom(L, d, got) {
     if (!g || !g.c || !(g.r > 0)) return null;
     const C = S(VP(g.c)), r = g.r * s, a = (d.ang || 0) * Math.PI / 180, u = [Math.cos(a), -Math.sin(a)], len = Math.max(4, d.off || 8);
     const p0 = [C[0] - u[0] * r, C[1] - u[1] * r], p1 = [C[0] + u[0] * r, C[1] + u[1] * r], p2 = [C[0] + u[0] * (r + len), C[1] + u[1] * (r + len)];
-    const text = d.t === 'rad' ? 'R' + drwText(g.r) : g.label || 'Ø' + drwText(2 * g.r), tx = p2[0] + (u[0] >= 0 ? 1 : -1) * (text.length * 0.95 + 1.5);
+    const text = d.t === 'rad' ? 'R' + drwText(g.r) : g.label || 'Ø' + drwText(2 * g.r), value = d.t === 'rad' ? g.r : 2 * g.r, hw = half({ text, value }), tx = p2[0] + (u[0] >= 0 ? 1 : -1) * (hw + 1.5), hx = L.tidy ? hw : text.length;
     const lines = d.t === 'rad' ? [[C[0], C[1], p2[0], p2[1]]] : [[p0[0], p0[1], p2[0], p2[1]]];
-    return { lines, arrows: d.t === 'rad' ? [[p1, C]] : [[p0, p1], [p1, p0]], text, at: [tx, p2[1]], value: d.t === 'rad' ? g.r : 2 * g.r, hit: [Math.min(tx - text.length, p2[0]) - 3, p2[1] - 3, Math.max(tx + text.length, p2[0]) + 3, p2[1] + 3], centre: C, r };
+    return { lines, arrows: d.t === 'rad' ? [[p1, C]] : [[p0, p1], [p1, p0]], text, at: [tx, p2[1]], value, hit: [Math.min(tx - hx, p2[0]) - 3, p2[1] - 3, Math.max(tx + hx, p2[0]) + 3, p2[1] + 3], centre: C, r };
   } else if (d.t === 'ang') {
     // two lines, each by two corners: the angle between them, an arc about where they meet
     const k = ['a', 'b', 'c', 'd'].map(x => got && got[x] && got[x].pt ? S(VP(got[x].pt)) : null);
@@ -350,7 +498,7 @@ export function dimGeom(L, d, got) {
   const ext = (p, q) => { const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy); if (len < 1e-6) return null; const u = [dx / len, dy / len]; return [p[0] + u[0] * Math.min(G, len), p[1] + u[1] * Math.min(G, len), q[0] + u[0] * G, q[1] + u[1] * G]; };
   const lines = [[A[0], A[1], B[0], B[1]], ext(P, A), ext(Q, B)].filter(Boolean), text = drwText(value);
   const mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], vert = Math.abs(B[0] - A[0]) < Math.abs(B[1] - A[1]);
-  const at = vert ? [mid[0] - 1.2 - text.length * 0.95, mid[1]] : [mid[0], mid[1] - 2.2];
+  const at = vert ? [mid[0] - 1.2 - half({ text, value }), mid[1]] : [mid[0], mid[1] - 2.2];
   return { lines, arrows: [[A, B], [B, A]], text, at, value, hit: [at[0] - text.length * 1.1 - 1, at[1] - 2.5, at[0] + text.length * 1.1 + 1, at[1] + 2.5], P, Q, A, B };
 }
 
@@ -411,6 +559,13 @@ export function hatchLines(rings, gap) {
    pen: line(x1, y1, x2, y2, w, dash), poly(run, w, dash) (run: x, y, x, y… in sheet mm), fill(pts), text(x, y, str,
    size, align, bold). opts: { located: { [dimId]: { a, b } }, date, source (its name), picked (a dimension's id) } */
 const CHAIN = [6, 1.5, 1, 1.5], HIDDEN = [1.2, 0.9];
+/* how far down the sheet a view's name goes on a tidy sheet: under the view, clear of the level dimensions there */
+function nameUnder(D, L, v, located) {
+  const foot = v.at[1] + v.h * v.s / 2, ys = D.dims.filter(d => d.view === v.id && ((d.t === 'ext' && d.axis === 'x') || (d.t === 'lin' && d.dir !== 'v'))).map(d => dimGeom(L, d, located && located[d.id])).filter(g => g && Math.abs(g.A[1] - g.B[1]) < 1e-6).map(g => g.A[1] - foot).sort((a, b) => a - b);
+  let y = D.views.some(x => x.dir === 'section' && x.of === v.id && x.axis === 'v') ? 9 : 6;
+  for (const o of ys) if (y - 3 < o + 1 && y + 1 > o - 5) y = o + 7;
+  return foot + y;
+}
 export function drawSheet(pen, D, data, opts) {
   opts = opts || {};
   const L = layoutOf(D, data), { W, H, m } = L, dat = L.data;
@@ -422,7 +577,7 @@ export function drawSheet(pen, D, data, opts) {
   const cell = (x, y, label, value, big) => { pen.text(x + 1.5, y + 3.2, label, 2, 'l'); if (value) pen.text(x + 1.5, y + (big ? 10.5 : 8.6), String(value).slice(0, big ? 60 : 40), big ? 5 : 3.2, 'l', big); };
   cell(tx, ty, 'TITLE', T.title || D.name, true);
   cell(tx, ty + 14, 'DRAWN BY', T.by || ''); cell(tx + 60, ty + 14, 'DATE', opts.date || ''); cell(tx + 105, ty + 14, 'SCALE', scaleText(L.s));
-  cell(tx, ty + 25, 'MATERIAL', T.material || ''); cell(tx + 60, ty + 25, 'DRAWING NO.', T.number || ''); cell(tx + 105, ty + 25, 'SHEET', (opts.sheetNo ? opts.sheetNo[0] + ' of ' + opts.sheetNo[1] + ' · ' : '') + D.sheet + ' · mm');
+  cell(tx, ty + 25, 'MATERIAL', T.material || (allTidy(D) && opts.material) || ''); cell(tx + 60, ty + 25, 'DRAWING NO.', T.number || ''); cell(tx + 105, ty + 25, 'SHEET', (opts.sheetNo ? opts.sheetNo[0] + ' of ' + opts.sheetNo[1] + ' · ' : '') + D.sheet + ' · mm');
   if (T.note) pen.text(m + 3, H - m - 3, T.note.slice(0, 120), 2.6, 'l');
   // the bill of materials above the title block
   const bom = D.bom && opts.bom && opts.bom.length ? opts.bom : null;
@@ -485,7 +640,9 @@ export function drawSheet(pen, D, data, opts) {
           const tip = [E[0] + u[0] * 6, E[1] + u[1] * 6];
           pen.line(E[0], E[1], tip[0], tip[1], 0.35);
           pen.fill([tip[0], tip[1], tip[0] - u[0] * 2.4 - u[1] * 0.8, tip[1] - u[1] * 2.4 + u[0] * 0.8, tip[0] - u[0] * 2.4 + u[1] * 0.8, tip[1] - u[1] * 2.4 - u[0] * 0.8]);
-          pen.text(E[0] + u[0] * 3 - (Dc.axis === 'v' ? 0 : 3), E[1] + u[1] * 3 + (Dc.axis === 'v' ? (E === A ? 4.5 : -2) : 1), c.label, 3.5, 'c', true);
+          // (tidy: the letter past the arrow's tip, clear of a dimension under the view)
+          if (L.tidy) pen.text(E[0] + u[0] * 8.2, E[1] + u[1] * 8.2 + 1.2, c.label, 3.5, 'c', true);
+          else pen.text(E[0] + u[0] * 3 - (Dc.axis === 'v' ? 0 : 3), E[1] + u[1] * 3 + (Dc.axis === 'v' ? (E === A ? 4.5 : -2) : 1), c.label, 3.5, 'c', true);
         }
       } else if (c.dir === 'detail') {
         const C = L.toSheet(v, Dc.c), r = Dc.r * v.s, N = arcSteps(r, 2 * Math.PI, 48), pts = [];
@@ -495,9 +652,8 @@ export function drawSheet(pen, D, data, opts) {
       }
     }
     if (opts.labels !== false) {
-      const below = v.at[1] + (v.h * v.s) / 2 + (D.dims.some(d => d.view === v.id && ((d.t === 'ext' && d.axis === 'x') || (d.t === 'lin' && d.dir === 'h' && d.off > 0))) ? 17 : 6);
-      const name = v.dir === 'section' ? 'SECTION ' + v.label + '-' + v.label : v.dir === 'detail' ? 'DETAIL ' + v.label + ' (' + scaleText(v.s) + ')' : VIEW_DIRS[v.dir].name.toUpperCase();
-      pen.text(v.at[0], below, name, v.dir === 'section' || v.dir === 'detail' ? 3 : 2.4, 'c', v.dir === 'section' || v.dir === 'detail');
+      const below = L.tidy ? nameUnder(D, L, v, opts.located) : v.at[1] + (v.h * v.s) / 2 + (D.dims.some(d => d.view === v.id && ((d.t === 'ext' && d.axis === 'x') || (d.t === 'lin' && d.dir === 'h' && d.off > 0))) ? 17 : 6);
+      pen.text(v.at[0], below, viewName(v, v.s), v.dir === 'section' || v.dir === 'detail' ? 3 : 2.4, 'c', v.dir === 'section' || v.dir === 'detail');
     }
   }
   // the dimensions (a pen that sorts its lines by what they are is told they begin)
@@ -512,7 +668,7 @@ export function drawSheet(pen, D, data, opts) {
     const label = tolText(d, g);
     pen.text(g.at[0], g.at[1] + 1.1, label, 3, 'c', false, hot);
     // (the text with its tolerance is wider: so is where it is clicked)
-    const grow = Math.max(0, (label.length - g.text.length) * 0.95);
+    const grow = L.tidy && (d.t === 'dia' || d.t === 'rad') ? 0 : Math.max(0, (label.length - g.text.length) * 0.95);
     out.dims.push({ id: d.id, g: Object.assign({}, g, { label, hit: [g.hit[0] - grow, g.hit[1], g.hit[2] + grow, g.hit[3]] }) });
   }
   // a point of the model on the sheet, as a view shows it (what a note's leader or a balloon points at)

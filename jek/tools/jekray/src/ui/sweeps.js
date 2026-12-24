@@ -840,7 +840,7 @@ function renderSweepFrames(list, onDone) {
   // the cycle as it is now: a rate changed meanwhile moves the steps with it, each the same point of its cycle
   const cyc = () => commonPeriod(list.map(([el, path]) => el.sweeps[path] || { freq: 1 / period })) || period;
   const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: sweepRef(list, n, period), done: new Set(), stride: 1, rs, todo: Array.from({ length: n }, (_, k) => k), held: [] };
-  if (job.ref && stepsIn.ref === job.ref.key && stepsIn.n === n && stepsIn.M.size) job.i = stepsIn.M.size - 1;     // (steps kept from before a pause: said from the start)
+  if (job.ref && stepsIn.ref === job.ref.light && stepsIn.n === n && stepsIn.M.size) job.i = stepsIn.M.size - 1;     // (steps kept from before a pause: said from the start)
   keptNow.bytes = 0;
   const timing = i => { if (job.t0 === null) { job.t0 = performance.now(); job.i0 = i; } };   // timed from the first step that needs working out
   sweepJob = job;
@@ -1070,7 +1070,7 @@ function modsPrep(list) {
 /* The steps a render on the workers has finished, in full: what each kept (its bench's field, its screens'), by the
    swept values it was worked out at. A render paused or stopped and played again sends each of these steps with the keys
    the page still holds (stepHave): the worker traces the step, finds its light is the same and works out nothing again.
-   ref: the light the steps are for (sweepRef); n, stride: the steps rendered of the cycle. */
+   ref: the light the steps are for, in 2D and 3D alike (sweepRef; stepHave asks for a step's volume where it is wanted); n, stride: the steps rendered of the cycle. */
 let stepsIn = { ref: null, n: 0, stride: 1, M: new Map() };
 const inFull = (map, k) => { const f = map.get(k); return f && !f.preview ? f : null; };
 function stepHave(sets, ids, traps) {
@@ -1093,7 +1093,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   const done = job.done;
   let next = 0, started = !!job.layered;       // (layered: playing already)
   // the steps finished before a pause, for this same light: they come first, and the count goes on from them
-  if (stepsIn.ref !== job.ref.key || stepsIn.n !== n) stepsIn = { ref: job.ref.key, n, stride: 1, M: new Map() };
+  if (stepsIn.ref !== job.ref.light || stepsIn.n !== n) stepsIn = { ref: job.ref.light, n, stride: 1, M: new Map() };
   const setsAt = i => list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]);
   const had = stepsIn.M.size ? order.filter(i => i % stepsIn.stride === 0 && stepHave(setsAt(i), ids, traps)) : [], K = had.length;
   if (K) {

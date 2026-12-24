@@ -18158,6 +18158,38 @@ const TESTS = [
     },
   },
   {
+    name: 'Going to 3D and back while a sweep’s field renders keeps the steps finished for each view',
+    why: 'the page as a reader has it (workers on), in a frame of its own. A 2D field on a 256 grid through a lens swept over 40 steps: part way the 3D view is opened (each step’s volume to do), part way through that 2D again, then 3D again. Each time the render takes up what is finished for that view: the count was started from nothing at every change of view (SP-170), the steps being kept under a key with the 3D view’s board in it',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), n = 40;
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:900px;height:600px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?layers';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.sweepAudit); i++) await wait(100);
+        const J = W.JEKray, kept = () => J.sweepPreview().kept;
+        J.sweepPreview(false);
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+          { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, power: 100, rays: 7, width: 2, gauss: true, w0: 0.4, popModel: '2d', popN: 256, popSet: true },
+          { type: 'lens', id: 'L', name: 'Lens', x: -10, y: 0, angle: 0, f: 40, length: 20, sweeps: { y: { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'ramp', steps: n } } },
+          { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] });
+        await wait(800); J.sweepPlay('Lens', 'y');
+        // the count reaches k; what it is once a new render has begun (a moment on)
+        const reach = async k => { for (let i = 0; i < 3000; i++) { const q = kept(); if (q !== null && q >= k) return q; await wait(20); } return null; };
+        const begun = async was => { for (let i = 0; i < 3000; i++) { const P = J.sweepPreview(); if (P.kept !== null && P.began !== was) return P.kept; await wait(5); } return null; };
+        const turn = async on => { const was = J.sweepPreview().began; await J.view3d.set(on); return begun(was); };
+        const a = await reach(5), b0 = await turn(true), b = await reach(Math.max(3, b0 + 2)), c0 = await turn(false), c = await reach(c0 + 1), d0 = await turn(true);
+        J.sweepPause();
+        const res = { twoD: a, threeD: b, twoDAgain: c0, threeDAgain: d0 };
+        console.log('sweep views', JSON.stringify(res));
+        return a < n && b < n && c < n && c0 >= a && d0 >= b && c0 <= n && d0 <= n ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'A sweep of a 2D field keeps each step without its legs’ samples: every step fits, each is what a fresh run gives, and the 3D view opened on a paused step still gets its field',
     why: 'the page as a reader has it (workers on), in a frame of its own. A Gaussian beam as a 2D field on a 256 grid through a lens swept in y over 10 steps onto a screen. A step used to keep every leg’s whole field (four arrays of 256 × 256 doubles a leg here, 2.1 MB a leg, six legs), nine tenths of what it kept, which nothing on the page reads: the slices are drawn already, the screen’s field is kept on its own, a close-up and the 3D view’s volume are worked out by workers. Each step is now kept with its legs’ grids and pilots alone. Passes if all 10 steps are kept, a step’s bench frame is under 4 MB (its drawn slices are 2.1 MB; with the six legs’ fields it was 14.7 MB), the audit finds the trace, the bench (with the slices drawn) and the screen at every step equal to a fresh run, and the 3D view opened after a pause renders a volume with no error on the page.',
     want: 1, tol: 0, unit: '',

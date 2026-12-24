@@ -150,7 +150,7 @@ export function makeKernel(oc) {
     const b = S.parts.find(p => p.id === pick.part);
     if (!b) throw new Error('that part is not there');
     if (pick.kind === 'part') return { kind: 'part', part: b.id };
-    if (pick.kind === 'face') { const i = pick.index; if (!b.faces[i]) throw new Error('no such face'); return { kind: 'face', part: b.id, names: b.names[i].slice(0, 4), pt: centreOf(b, i).map(r6), type: surfType(b.faces[i]) }; }
+    if (pick.kind === 'face') { const i = pick.index; if (!b.faces[i]) throw new Error('no such face'); const type = surfType(b.faces[i]); return Object.assign({ kind: 'face', part: b.id, names: b.names[i].slice(0, 4), pt: centreOf(b, i).map(r6), type }, type === 'plane' ? { out: true } : {}); }
     if (pick.kind === 'edge') {
       const j = pick.index; edgesOf(b);
       if (!b.edges[j]) throw new Error('no such edge');
@@ -222,13 +222,16 @@ export function makeKernel(oc) {
     return t === G.GeomAbs_Plane ? 'plane' : t === G.GeomAbs_Cylinder ? 'cylinder' : t === G.GeomAbs_Cone ? 'cone' : t === G.GeomAbs_Sphere ? 'sphere' : t === G.GeomAbs_Torus ? 'torus' : 'surface';
   }
   function curveType(e) { const c = T(new oc.BRepAdaptor_Curve(e)), t = c.GetType(), G = oc.GeomAbs_CurveType; return t === G.GeomAbs_Line ? 'line' : t === G.GeomAbs_Circle ? 'circle' : 'curve'; }
-  /* a planar face's frame, its normal out of the material */
-  function faceFrame(f) {
+  /* a planar face's frame. out: its normal out of the material, as every reference made now asks (refOf). Without it, as
+     references from before: the plane's own way, which on a face whose plane is written left-handed (most chamfers, a
+     mirrored part's faces) looks into the part; what was made on one stays the way it went */
+  function faceFrame(f, out) {
     const s = T(new oc.BRepAdaptor_Surface(f, true));
     if (s.GetType() !== oc.GeomAbs_SurfaceType.GeomAbs_Plane) throw new Error('the face is not flat');
     const ax = T(T(s.Plane()).Position());
     let n = xyz(T(ax.Direction()));
     if (f.Orientation() === oc.TopAbs_Orientation.TopAbs_REVERSED) n = v3.mul(n, -1);
+    if (out) n = faceNormalMid(f);
     return frameOfNormal(xyz(T(ax.Location())), n);
   }
   function lineOfEdge(e) {
@@ -246,7 +249,7 @@ export function makeKernel(oc) {
     if (ref.std) return STD_PLANES[ref.std];
     if (ref.feature) { const F = S.frames[ref.feature]; if (!F) throw new Error(gone(ref.feature) ? 'its plane was deleted: choose another' : 'its plane is not there (it failed, or is after the rollback bar)'); return F; }
     const { b, i } = findFace(S, ref);
-    return faceFrame(b.faces[i]);
+    return faceFrame(b.faces[i], ref.out === true);
   }
   /* ---------- sketches: their shapes as edges, and their regions as faces ---------- */
   /* a smooth curve through points of the sketch's plane (an ellipse's or a spline's, taken finely along it): one
@@ -687,7 +690,7 @@ export function makeKernel(oc) {
     extrude(S, f, V) {
       // flat faces of the model pushed as they are, each along its own way out; or a sketch's regions
       const onFaces = !!(f.faces && f.faces.length), frames = new Map();
-      const bases = onFaces ? f.faces.map(ref => { const hit = findFace(S, ref); if (!hit) throw new Error('a face to extrude is not there any more'); const face = hit.b.faces[hit.i]; let F; try { F = faceFrame(face); } catch (err) { throw new Error('only a flat face can be extruded: sketch on a plane for a curved one'); } frames.set(face, F); return face; }) : null;
+      const bases = onFaces ? f.faces.map(ref => { const hit = findFace(S, ref); if (!hit) throw new Error('a face to extrude is not there any more'); const face = hit.b.faces[hit.i]; let F; try { F = faceFrame(face, ref.out === true); } catch (err) { throw new Error('only a flat face can be extruded: sketch on a plane for a curved one'); } frames.set(face, F); return face; }) : null;
       const sk = onFaces ? { frame: frames.get(bases[0]), ents: [] } : sketchOf(S, f.sketch);
       // a depth below 0 goes the other way (as Opposite direction does for the ends that have no depth)
       const L = bigLength(S, sk.frame), dv = f.end === 'through' || f.end === 'upto' ? L : fieldValue(f, 'depth', V, 'len'), d1 = Math.abs(dv);
@@ -885,12 +888,26 @@ export function makeKernel(oc) {
       return { threads: names.length };
     },
     lpattern(S, f, V) {
-      const n = Math.round(fieldValue(f, 'count', V, 'num')), s = fieldValue(f, 'spacing', V, 'len');
-      if (!(n >= 1 && n <= 500)) throw new Error('the instances must be from 1 to 500');
-      let d = f.dirRef ? lineOfEdge(edgeOfRef(S, f.dirRef)).d : { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[f.dir] || [1, 0, 0];
-      if (f.flip) d = v3.mul(d, -1);
-      const trs = []; for (let k = 1; k < n; k++) trs.push(shift(v3.mul(d, s * k)));
-      return patterned(S, f, trs);
+      // a direction's instances, spacing and way (two: '2' for the second one's fields)
+      const along = two => {
+        const n = Math.round(fieldValue(f, 'count' + two, V, 'num')), s = fieldValue(f, 'spacing' + two, V, 'len'), ref = f['dirRef' + two];
+        if (!(n >= 1 && n <= 500)) throw new Error('the ' + (two ? 'second ' : '') + 'instances must be from 1 to 500');
+        let d = ref ? lineOfEdge(edgeOfRef(S, ref)).d : { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[f['dir' + two]] || [1, 0, 0];
+        if (f['flip' + two]) d = v3.mul(d, -1);
+        return { n, at: k => v3.mul(d, s * k) };
+      };
+      const A = along(''), at = [], tags = [];
+      for (let k = 1; k < A.n; k++) { at.push(A.at(k)); tags.push(k); }
+      if (f.two === true) {
+        // the first direction's row, itself included, again at each step of the second: a copy is named by its steps along the
+        // two (1x2), so it keeps its name when either count changes. One that would land on another is left out (two ways
+        // along one line)
+        const B = along('2');
+        if (A.n * B.n > 500) throw new Error('the instances must be 500 or fewer in all: these are ' + A.n * B.n);
+        const taken = [[0, 0, 0], ...at];
+        for (let j = 1; j < B.n; j++) for (let i = 0; i < A.n; i++) { const v = v3.add(A.at(i), B.at(j)); if (taken.some(q => near(q, v) < 1e-6)) continue; taken.push(v); at.push(v); tags.push(i + 'x' + j); }
+      }
+      return patterned(S, f, at.map(shift), tags);
     },
     cpattern(S, f, V) {
       const n = Math.round(fieldValue(f, 'count', V, 'num')), A = fieldValue(f, 'angle', V, 'ang');
@@ -1122,8 +1139,9 @@ export function makeKernel(oc) {
     if (!mw.IsDone()) throw new Error('the path could not be made into one wire');
     return mw.Wire();
   }
-  /* copies of tool features, or of parts, each moved by one of trs */
-  function patterned(S, f, trs) {
+  /* copies of tool features, or of parts, each moved by one of trs; tags: what each is called (1, 2, 3… if not given) */
+  function patterned(S, f, trs, tags) {
+    const tag = k => (tags ? tags[k] : k + 1);
     if (!f.items.length) throw new Error(f.of === 'parts' ? 'choose the parts' : 'choose the features');
     const copyOf = (b, t, sfx, id) => {
       const mt = T(new oc.BRepBuilderAPI_Transform(b.shape, t, true, false)), shape = mt.Shape(), faces = subShapes(shape, TA.TopAbs_FACE), ix = indexer(faces), names = faces.map(() => []);
@@ -1136,7 +1154,7 @@ export function makeKernel(oc) {
       for (const pid of f.items) {
         const b = S.parts.find(p => p.id === pid);
         if (!b) throw new Error('a chosen part is not there');
-        trs.forEach((t, k) => { S.parts.push(copyOf(b, t, '~' + f.id + '.' + (k + 1), pid + '~' + f.id + '.' + (k + 1))); made++; });
+        trs.forEach((t, k) => { S.parts.push(copyOf(b, t, '~' + f.id + '.' + tag(k), pid + '~' + f.id + '.' + tag(k))); made++; });
       }
       return { copies: made };
     }
@@ -1144,8 +1162,8 @@ export function makeKernel(oc) {
       const tr = S.tools[fid];
       if (!tr) throw new Error('only extrudes, revolves, sweeps, lofts and holes that regenerated can be patterned as features; pattern the part instead');
       trs.forEach((t, k) => {
-        const sfx = '~' + f.id + '.' + (k + 1), tool = copyOf(tr.tool, t, sfx, f.id + '.' + (k + 1));
-        const r = applyTool(S, f.id + '.' + (k + 1), tool, tr.op, tr.targets);
+        const sfx = '~' + f.id + '.' + tag(k), tool = copyOf(tr.tool, t, sfx, f.id + '.' + tag(k));
+        const r = applyTool(S, f.id + '.' + tag(k), tool, tr.op, tr.targets);
         S.parts = r.parts; made++;
       });
     }
@@ -1410,7 +1428,7 @@ export function makeKernel(oc) {
         if (x.kind === 'part') {
           const v = props(x.s, 'v'), a = props(x.s, 'a'), look = x.look;
           Object.assign(it, { volume: v.m, area: a.m, centroid: v.c, density: look.density, mass: look.density ? v.m / 1000 * look.density : null, name: look.name, bbox: tightBox(x.s) });
-        } else if (x.kind === 'face') { const a = props(x.s, 'a'); Object.assign(it, { area: a.m, centroid: a.c, type: surfType(x.s) }); if (it.type === 'cylinder') { const s = T(new oc.BRepAdaptor_Surface(x.s, true)), cy = T(s.Cylinder()), ax = T(cy.Axis()); it.radius = cy.Radius(); it.axis = { p: xyz(T(ax.Location())), d: xyz(T(ax.Direction())) }; } if (it.type === 'plane') it.normal = faceFrame(x.s).n; }
+        } else if (x.kind === 'face') { const a = props(x.s, 'a'); Object.assign(it, { area: a.m, centroid: a.c, type: surfType(x.s) }); if (it.type === 'cylinder') { const s = T(new oc.BRepAdaptor_Surface(x.s, true)), cy = T(s.Cylinder()), ax = T(cy.Axis()); it.radius = cy.Radius(); it.axis = { p: xyz(T(ax.Location())), d: xyz(T(ax.Direction())) }; } if (it.type === 'plane') it.normal = faceFrame(x.s, true).n; }
         else if (x.kind === 'edge') { const l = props(x.s, 'l'); Object.assign(it, { length: l.m, type: curveType(x.s) }); if (it.type === 'circle') { const c = T(new oc.BRepAdaptor_Curve(x.s)); it.radius = T(c.Circle()).Radius(); } if (it.type === 'line') { const ln = lineOfEdge(x.s); it.dir = ln.d; it.at = ln.p; } else if (it.type === 'circle') it.axis = lineOfEdge(x.s); }
         else it.pt = xyz(T(oc.BRep_Tool.Pnt(x.s)));
         out.items.push(it);
@@ -1839,7 +1857,7 @@ export function makeKernel(oc) {
      id, or the face extruded (a ref) */
   function sideOf(from, ref) {
     try {
-      const S = last.S, hit = typeof from === 'string' ? null : findFace(S, from), F = hit ? faceFrame(hit.b.faces[hit.i]) : sketchOf(S, from).frame, to = findFace(S, ref);
+      const S = last.S, hit = typeof from === 'string' ? null : findFace(S, from), F = hit ? faceFrame(hit.b.faces[hit.i], from.out === true) : sketchOf(S, from).frame, to = findFace(S, ref);
       return v3.dot(v3.sub(centreOf(to.b, to.i), F.o), F.n);
     } finally { flush(); }
   }

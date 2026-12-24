@@ -1714,10 +1714,17 @@ let sidN = 0;
 const sketchId = p => p + Date.now().toString(36).slice(-3) + (sidN++).toString(36) + Math.floor(Math.random() * 1296).toString(36);
 /* a sketch's constraints and dimensions, checked against its shapes: one that names a shape not there is dropped */
 function normCons(cons, ents) {
-  const ids = new Set(ents.map(e => e.id).concat('origin'));
+  const ids = new Set(ents.map(e => e.id).concat('origin')), of = id => ents.find(e => e.id === id);
   return (Array.isArray(cons) ? cons : []).slice(0, 2000).filter(c => c && CON_KINDS.includes(c.t) && Array.isArray(c.r) && c.r.length >= 1 && c.r.length <= 3 && c.r.every(okRef) && c.r.every(r => ids.has(r.e)))
     .map(c => Object.assign({ id: typeof c.id === 'string' && c.id.length < 30 ? c.id : sketchId('c'), t: c.t, r: c.r.map(cleanRef) }, c.t === 'fix' && Array.isArray(c.at) ? { at: c.at.slice(0, 6).map(v => sfin(v, 0)) } : {},
-      c.t === 'tangent' && (c.s === 1 || c.s === -1) ? { s: c.s } : {}, c.t === 'tangent' && (c.at === 'p0' || c.at === 'p1') ? { at: c.at } : {}));
+      c.t === 'tangent' && (c.s === 1 || c.s === -1) ? { s: c.s } : {}, c.t === 'tangent' && (c.at === 'p0' || c.at === 'p1') ? { at: c.at } : {}, c.end !== undefined && endFits(c, of) ? { end: c.end } : {}));
+}
+/* a Tangent's or a Curvature's end: the end (a or b, p0 or p1) of the line or arc that the spline's named end runs on from,
+   and is held to leave the way it goes there, never back over it. One from before has none, and takes either way */
+function endFits(c, of) {
+  if ((c.t !== 'tangent' && c.t !== 'curvature') || c.r.length !== 2) return false;
+  const es = c.r.map(r => of(r.e)), si = es[0] && es[0].t === 'spline' ? 0 : 1, sp = es[si], o = es[1 - si];
+  return !!sp && !!o && sp.t === 'spline' && /^q\d+$/.test(c.r[si].k || '') && (o.t === 'line' ? c.end === 'a' || c.end === 'b' : o.t === 'arc' && (c.end === 'p0' || c.end === 'p1'));
 }
 function normDims(dims, ents) {
   const ids = new Set(ents.map(e => e.id).concat('origin'));
@@ -1857,6 +1864,29 @@ function sdCurve(p, e) {
   return sg * bd;
 }
 const isFreeCurve = e => !!e && (e.t === 'ellipse' || e.t === 'spline');
+/* the end of a line or an arc that is within tol of a point, by its key; null if neither is, or it is another shape */
+function endNear(e, p, tol) {
+  const E = new Map([[e.id, e]]), ks = e.t === 'line' ? ['a', 'b'] : e.t === 'arc' ? ['p0', 'p1'] : [];
+  let best = null, bd = tol;
+  for (const k of ks) { const q = hpt(E, { e: e.id, k }), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d <= bd) { bd = d; best = k; } }
+  return best;
+}
+/* the angle between the way a spline leaves its end A (first: its first point) and the way the line or arc o runs out at
+   its end k: 0 when it runs straight on, half a turn when it doubles back */
+function runOnAngle(A, first, o, k) {
+  const s = first ? 1 : -1, t = [A.t[0] * s, A.t[1] * s], w = k === 'b' || k === 'p1' ? 1 : -1;
+  const d = o.t === 'line' ? lineDir(o) : [o.c[1] - A.p[1], A.p[0] - o.c[0]], g = [d[0] * w, d[1] * w];
+  return Math.atan2(g[0] * t[1] - g[1] * t[0], g[0] * t[0] + g[1] * t[1]);
+}
+/* a spline's point next to the end a constraint is on, swung about that end to where the line or arc runs on to, if it is
+   more than 30 degrees off: where a solver that takes small steps is started from */
+function turnEnd(E, c) {
+  const si = E.get(c.r[0].e).t === 'spline' ? 0 : 1, sp = E.get(c.r[si].e), o = E.get(c.r[1 - si].e), A = endOfRef(sp, c.r[si]); if (!A) return;
+  const first = c.r[si].k === 'q0', p = first ? sp.pts[0] : sp.pts[sp.pts.length - 1], q = first ? sp.pts[1] : sp.pts[sp.pts.length - 2];
+  const a = runOnAngle(A, first, o, c.end); if (Math.abs(a) < Math.PI / 6) return;
+  const x = q[0] - p[0], y = q[1] - p[1], cs = Math.cos(a), sn = Math.sin(a);
+  q[0] = p[0] + x * cs + y * sn; q[1] = p[1] + y * cs - x * sn;
+}
 /* the end of a spline a constraint means: the one its reference names (q0, or its last point) */
 const endOfRef = (e, r) => splineEnd(e, !(r.k && r.k !== 'q0'));
 const curveC = e => e.c;
@@ -1909,6 +1939,7 @@ function conResiduals(E, c, out) {
           return;
         }
         const A = endOfRef(sp, c.r[si]); if (!A) return;
+        if (c.end) { out.push(runOnAngle(A, c.r[si].k === 'q0', o, c.end) * 50); return; }
         if (o.t === 'line') { const d = lineDir(o), n = Math.hypot(...d) || 1e-12; out.push((A.t[0] * d[1] - A.t[1] * d[0]) / n * 50); }
         else if (o.t === 'arc' || o.t === 'circle') out.push((A.t[0] * (A.p[0] - o.c[0]) + A.t[1] * (A.p[1] - o.c[1])) / (Math.hypot(A.p[0] - o.c[0], A.p[1] - o.c[1]) || 1e-12) * 50);
         else if (o.t === 'spline') { const B = endOfRef(o, c.r[1 - si]); if (B) out.push((A.t[0] * B.t[1] - A.t[1] * B.t[0]) * 50); }
@@ -1953,7 +1984,10 @@ function conResiduals(E, c, out) {
       if (o.t === 'arc' || o.t === 'circle') ko = (A.t[0] * (o.c[1] - A.p[1]) - A.t[1] * (o.c[0] - A.p[0]) < 0 ? -1 : 1) / (o.r || 1e-12);
       else if (o.t === 'spline') { const B = endOfRef(o, c.r[1 - si]); if (!B) return; const same = c.r[si].k === 'q0' ? c.r[1 - si].k === 'q0' : c.r[1 - si].k !== 'q0'; ko = same ? -B.k : B.k; }
       else if (o.t !== 'line') return;
-      out.push((A.k - ko) * 400); return;
+      out.push((A.k - ko) * 400);
+      // (added where a Tangent from before is already, which may be doubled back: this one says which way)
+      if (c.end) out.push(runOnAngle(A, c.r[si].k === 'q0', o, c.end) * 50);
+      return;
     }
     case 'midpoint': { const p = P(c.r[0]), e = en(c.r[1]); if (!e) return; const m = hpt(E, { e: c.r[1].e, k: 'm' }); out.push(p[0] - m[0], p[1] - m[1]); return; }
     case 'concentric': { const e1 = en(c.r[0]), e2 = en(c.r[1]); if (!e1 || !e2) return; const a = hpt(E, { e: e1.id, k: 'c' }), b = hpt(E, { e: e2.id, k: 'c' }); out.push(a[0] - b[0], a[1] - b[1]); return; }
@@ -2105,6 +2139,20 @@ function solveNear(ents, cons, dims, freeIds, opts) {
   solveSketch(ents, cons, dims, hold, opts);
   return solveSketch(ents, cons, dims, null, opts);
 }
+/* a drag's step: the shapes pulled to extra, then solved with nothing pulled. A spline held to run on from an end (a
+   constraint's end) could follow a pull to the other side only by its end shrinking to nothing: a step that would break
+   the sketch so is not taken, and it waits where it was for the pointer to come back */
+function dragSketch(ents, cons, dims, extra) {
+  const was = cons.some(c => c.end) && solveSketch(JSON.parse(JSON.stringify(ents)), cons, dims, null, { iters: 1 }).err < 1e-6 ? JSON.stringify(ents) : null;
+  // (a pull that cannot be followed so is taken up by the rest first, and the curvatures, which bend sharply, after)
+  for (const first of was ? [cons, cons.filter(c => c.t !== 'curvature')] : [cons]) {
+    solveSketch(ents, first, dims, extra, { iters: 30 });
+    if (first !== cons) solveSketch(ents, first, dims, null, { iters: 30 });
+    if (solveSketch(ents, cons, dims, null, { iters: first === cons ? 30 : 60 }).err < 1e-6 || !was) return true;
+    const back = JSON.parse(was); ents.forEach((e, i) => Object.assign(e, back[i]));
+  }
+  return false;
+}
 /* is a sketch small enough for definedEnts to work out? */
 const definedKnown = ents => ents.reduce((n, e) => n + paramsOf(e).length, 0) <= 240;
 function definedEnts(ents, cons, dims) {
@@ -2174,6 +2222,11 @@ function solveHarm(was, now, round) {
   }
   return null;
 }
+/* how far a spline's end (that a constraint's end is of) is from its next point */
+function endSide(ents, c) {
+  const r = c.r.find(x => x.k), P = ents.find(e => e.id === r.e).pts, m = P.length, [p, q] = r.k === 'q0' ? [P[0], P[1]] : [P[m - 1], P[m - 2]];
+  return Math.hypot(q[0] - p[0], q[1] - p[1]);
+}
 /* constraints put on a sketch: the shapes solved as gently as they can be, and nothing changed at all if they are held
    already ('already'), cannot hold with the others ('clash'), or hold only with a shape shrunk to nothing ('collapse')
    or thrown far off ('jump'). { ok, why } */
@@ -2194,7 +2247,9 @@ function addCons(sk, made) {
       solveSketch(es, cons, sk.dims, still, opts);
       return solveSketch(es, cons, sk.dims, null, opts);
     };
-    const kept = [0.3, 0.03, 0].map(hold);
+    // (and, where it is to run on from an end it sets off well away from, from its next point put round to that side)
+    const turned = fresh.filter(c => c.end), round = way => es => { const M = new Map(es.map(e => [e.id, e])); for (const c of turned) turnEnd(M, c); return way(es); };
+    const kept = [0.3, 0.03, 0].map(hold); if (turned.length) kept.push(...[0.3, 0.03, 0].map(w => round(hold(w))));
     // (only if it cannot be so: both free to move)
     if (kept.some(way => { const es = JSON.parse(JSON.stringify(was)); return way(es).ok && !solveHarm(was, es, true); })) ways.length = 0;
     ways.unshift(...kept);
@@ -2206,7 +2261,9 @@ function addCons(sk, made) {
     const es = JSON.parse(JSON.stringify(was)), r = way(es), harm = r.ok ? solveHarm(was, es, curved) : null;
     if (harm && why !== 'collapse') why = harm;
     if (!r.ok || harm) continue;
-    const moved = !curved ? 0 : Math.max(...es.map((e, i) => { const at = (x, k) => hpt(new Map([[x.id, x]]), { e: x.id, k }), d = entKeys(e).map(k => { const p = at(e, k), q = at(was[i], k); return Math.hypot(p[0] - q[0], p[1] - q[1]); }); return e.t === 'spline' ? Math.max(...d) : 10 * Math.max(Math.abs((e.r || 0) - (was[i].r || 0)), ...d); }));
+    let moved = !curved ? 0 : Math.max(...es.map((e, i) => { const at = (x, k) => hpt(new Map([[x.id, x]]), { e: x.id, k }), d = entKeys(e).map(k => { const p = at(e, k), q = at(was[i], k); return Math.hypot(p[0] - q[0], p[1] - q[1]); }); return e.t === 'spline' ? Math.max(...d) : 10 * Math.max(Math.abs((e.r || 0) - (was[i].r || 0)), ...d); }));
+    // (nor its first side shrunk to next to nothing, which is how one drawn doubled back gets round with the least movement)
+    for (const c of fresh) if (c.end) moved *= Math.max(1, endSide(was, c) / Math.max(1e-9, endSide(es, c)) / 2);
     if (moved < least) { least = moved; best = es; }
     if (!curved) break;
   }
@@ -4344,25 +4401,31 @@ const FEATURE_KINDS = {
   thread: { label: 'Thread', defaults: { faces: [], size: 'M6', full: true, length: '10 mm' } },
   import: { label: 'Import', defaults: { file: '', format: 'step', data: '' } },
 };
+/* a Linear pattern's second direction: fields it has only while that is switched on (two), so a pattern of one row is
+   written as it always was */
+const SECOND_DIR = { two: true, dir2: 'y', dirRef2: null, flip2: false, count2: '3', spacing2: '20 mm' };
 const featureLabel = t => (FEATURE_KINDS[t] ? FEATURE_KINDS[t].label : t);
 const isStr = (v, n) => typeof v === 'string' && v.length <= (n || 200);
 const exprOr = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : isStr(v, 400) ? v : d);
 const refOk = r => r && typeof r === 'object' && (isStr(r.part, 60) || r.kind === 'part' || r.std);
-const cleanRefs = (a, n) => (Array.isArray(a) ? a.filter(refOk).slice(0, n || 2000).map(r => JSON.parse(JSON.stringify(r))) : []);
+/* a ref as it is kept. out (a face's, from refOf in the kernel): its plane faces out of the part; a ref from before has none */
+const cleanRef1 = r => { const o = JSON.parse(JSON.stringify(r)); if ('out' in o && !(o.out === true && o.kind === 'face')) delete o.out; return o; };
+const cleanRefs = (a, n) => (Array.isArray(a) ? a.filter(refOk).slice(0, n || 2000).map(cleanRef1) : []);
 const ptsOk = a => (Array.isArray(a) ? a.filter(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)).slice(0, 400) : []);
 /* a plane reference: a standard plane, a planar face, or a Plane feature */
-const normPlaneRef = (p, d) => (p && typeof p === 'object' ? (STD_PLANES[p.std] ? { std: p.std } : isStr(p.feature, 40) ? { feature: p.feature } : refOk(p) && p.kind === 'face' ? JSON.parse(JSON.stringify(p)) : d) : d);
+const normPlaneRef = (p, d) => (p && typeof p === 'object' ? (STD_PLANES[p.std] ? { std: p.std } : isStr(p.feature, 40) ? { feature: p.feature } : refOk(p) && p.kind === 'face' ? cleanRef1(p) : d) : d);
 /* one feature, every field checked and defaulted */
 function normFeature(f, i) {
   if (!f || !FEATURE_KINDS[f.type]) return null;
   // (an extrude from a file that does not say: a new part, as it was before Add became what a new extrude starts as)
   if (f.type === 'extrude' && typeof f.op !== 'string') f = Object.assign({}, f, { op: 'new' });
-  const D = FEATURE_KINDS[f.type].defaults, o = { id: isStr(f.id, 40) && f.id ? f.id : sketchId('f'), type: f.type, name: isStr(f.name, 80) && f.name.trim() ? f.name : featureLabel(f.type) + ' ' + (i + 1) };
+  const D = f.type === 'lpattern' && f.two === true ? Object.assign({}, FEATURE_KINDS.lpattern.defaults, SECOND_DIR) : FEATURE_KINDS[f.type].defaults, o = { id: isStr(f.id, 40) && f.id ? f.id : sketchId('f'), type: f.type, name: isStr(f.name, 80) && f.name.trim() ? f.name : featureLabel(f.type) + ' ' + (i + 1) };
   if (f.suppressed) o.suppressed = true;
   if (f.hide) o.hide = true;              // a sketch or plane not drawn
   for (const [k, dv] of Object.entries(D)) {
     const v = f[k];
-    if (typeof dv === 'boolean') o[k] = typeof v === 'boolean' ? v : dv;
+    if (k === 'dir2') o[k] = /^[xyz]$/.test(v) ? v : dv;
+    else if (typeof dv === 'boolean') o[k] = typeof v === 'boolean' ? v : dv;
     else if (typeof dv === 'string' && /^(op|end|end2|kind|of|dir|axis|format|size|fit)$/.test(k)) o[k] = isStr(v, 40) ? v : dv;
     else if (typeof dv === 'string' && (k === 'file' || k === 'data')) o[k] = typeof v === 'string' ? v : dv;
     else if (typeof dv === 'string') o[k] = exprOr(v, dv);
@@ -4370,7 +4433,7 @@ function normFeature(f, i) {
     else if (k === 'plane' || k === 'ref') o[k] = normPlaneRef(v, dv);
     else if (k === 'sketch' || k === 'path') o[k] = isStr(v, 40) ? v : null;
     else if (k === 'axis') o[k] = isStr(v, 40) || (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : null;
-    else if (k === 'upto' || k === 'upto2' || k === 'dirRef' || k === 'axisRef') o[k] = refOk(v) ? JSON.parse(JSON.stringify(v)) : null;
+    else if (k === 'upto' || k === 'upto2' || k === 'dirRef' || k === 'dirRef2' || k === 'axisRef') o[k] = refOk(v) ? cleanRef1(v) : null;
     else if (k === 'items') o[k] = Array.isArray(v) ? v.filter(x => isStr(x, 60)).slice(0, 200) : [];
     else if (k === 'targets' || k === 'tools') o[k] = Array.isArray(v) ? v.filter(x => isStr(x, 60)).slice(0, 200) : [];
     else if (k === 'sections') o[k] = Array.isArray(v) ? v.filter(s => s && isStr(s.sketch, 40)).slice(0, 20).map(s => ({ sketch: s.sketch, regions: ptsOk(s.regions) })) : [];
@@ -4492,7 +4555,7 @@ function fieldValue(f, key, vars, kind) {
   try { return evalExpr(f[key], vars, kind); }
   catch (err) { throw new Error((FIELD_NAMES[key] || key) + ': ' + err.message); }
 }
-const FIELD_NAMES = { depth: 'Depth', depth2: 'Second depth', draft: 'Draft angle', angle: 'Angle', radius: 'Radius', distance: 'Distance', thickness: 'Thickness', dia: 'Diameter', cbDia: 'Counterbore diameter', cbDepth: 'Counterbore depth', csDia: 'Countersink diameter', csAngle: 'Countersink angle', count: 'Instances', spacing: 'Spacing', offset: 'Offset' };
+const FIELD_NAMES = { depth: 'Depth', depth2: 'Second depth', draft: 'Draft angle', angle: 'Angle', radius: 'Radius', distance: 'Distance', thickness: 'Thickness', dia: 'Diameter', cbDia: 'Counterbore diameter', cbDepth: 'Counterbore depth', csDia: 'Countersink diameter', csAngle: 'Countersink angle', count: 'Instances', spacing: 'Spacing', count2: 'Second instances', spacing2: 'Second spacing', offset: 'Offset' };
 /* the features that make or change solids from a tool body, and so can be patterned or mirrored as features */
 const TOOL_FEATURES = ['extrude', 'revolve', 'sweep', 'loft', 'hole'];
 /* what each feature reads of the ones before it: the ids it names (for reordering: a feature cannot move above what it uses) */
@@ -4507,7 +4570,7 @@ function featureUses(f) {
   if (f.ref && f.ref.feature) out.add(f.ref.feature);
   if (f.plane && f.plane.part) addRefs([f.plane]);
   if (f.ref && f.ref.part) addRefs([f.ref]);
-  addRefs(f.edges); addRefs(f.faces); addRefs([f.upto, f.upto2, f.dirRef, f.axisRef].filter(Boolean));
+  addRefs(f.edges); addRefs(f.faces); addRefs([f.upto, f.upto2, f.dirRef, f.dirRef2, f.axisRef].filter(Boolean));
   for (const t of (f.targets || []).concat(f.tools || [])) out.add('part:' + t);
   return out;
 }
@@ -4679,7 +4742,7 @@ function makeKernel(oc) {
     const b = S.parts.find(p => p.id === pick.part);
     if (!b) throw new Error('that part is not there');
     if (pick.kind === 'part') return { kind: 'part', part: b.id };
-    if (pick.kind === 'face') { const i = pick.index; if (!b.faces[i]) throw new Error('no such face'); return { kind: 'face', part: b.id, names: b.names[i].slice(0, 4), pt: centreOf(b, i).map(r6), type: surfType(b.faces[i]) }; }
+    if (pick.kind === 'face') { const i = pick.index; if (!b.faces[i]) throw new Error('no such face'); const type = surfType(b.faces[i]); return Object.assign({ kind: 'face', part: b.id, names: b.names[i].slice(0, 4), pt: centreOf(b, i).map(r6), type }, type === 'plane' ? { out: true } : {}); }
     if (pick.kind === 'edge') {
       const j = pick.index; edgesOf(b);
       if (!b.edges[j]) throw new Error('no such edge');
@@ -4751,13 +4814,16 @@ function makeKernel(oc) {
     return t === G.GeomAbs_Plane ? 'plane' : t === G.GeomAbs_Cylinder ? 'cylinder' : t === G.GeomAbs_Cone ? 'cone' : t === G.GeomAbs_Sphere ? 'sphere' : t === G.GeomAbs_Torus ? 'torus' : 'surface';
   }
   function curveType(e) { const c = T(new oc.BRepAdaptor_Curve(e)), t = c.GetType(), G = oc.GeomAbs_CurveType; return t === G.GeomAbs_Line ? 'line' : t === G.GeomAbs_Circle ? 'circle' : 'curve'; }
-  /* a planar face's frame, its normal out of the material */
-  function faceFrame(f) {
+  /* a planar face's frame. out: its normal out of the material, as every reference made now asks (refOf). Without it, as
+     references from before: the plane's own way, which on a face whose plane is written left-handed (most chamfers, a
+     mirrored part's faces) looks into the part; what was made on one stays the way it went */
+  function faceFrame(f, out) {
     const s = T(new oc.BRepAdaptor_Surface(f, true));
     if (s.GetType() !== oc.GeomAbs_SurfaceType.GeomAbs_Plane) throw new Error('the face is not flat');
     const ax = T(T(s.Plane()).Position());
     let n = xyz(T(ax.Direction()));
     if (f.Orientation() === oc.TopAbs_Orientation.TopAbs_REVERSED) n = v3.mul(n, -1);
+    if (out) n = faceNormalMid(f);
     return frameOfNormal(xyz(T(ax.Location())), n);
   }
   function lineOfEdge(e) {
@@ -4775,7 +4841,7 @@ function makeKernel(oc) {
     if (ref.std) return STD_PLANES[ref.std];
     if (ref.feature) { const F = S.frames[ref.feature]; if (!F) throw new Error(gone(ref.feature) ? 'its plane was deleted: choose another' : 'its plane is not there (it failed, or is after the rollback bar)'); return F; }
     const { b, i } = findFace(S, ref);
-    return faceFrame(b.faces[i]);
+    return faceFrame(b.faces[i], ref.out === true);
   }
   /* ---------- sketches: their shapes as edges, and their regions as faces ---------- */
   /* a smooth curve through points of the sketch's plane (an ellipse's or a spline's, taken finely along it): one
@@ -5216,7 +5282,7 @@ function makeKernel(oc) {
     extrude(S, f, V) {
       // flat faces of the model pushed as they are, each along its own way out; or a sketch's regions
       const onFaces = !!(f.faces && f.faces.length), frames = new Map();
-      const bases = onFaces ? f.faces.map(ref => { const hit = findFace(S, ref); if (!hit) throw new Error('a face to extrude is not there any more'); const face = hit.b.faces[hit.i]; let F; try { F = faceFrame(face); } catch (err) { throw new Error('only a flat face can be extruded: sketch on a plane for a curved one'); } frames.set(face, F); return face; }) : null;
+      const bases = onFaces ? f.faces.map(ref => { const hit = findFace(S, ref); if (!hit) throw new Error('a face to extrude is not there any more'); const face = hit.b.faces[hit.i]; let F; try { F = faceFrame(face, ref.out === true); } catch (err) { throw new Error('only a flat face can be extruded: sketch on a plane for a curved one'); } frames.set(face, F); return face; }) : null;
       const sk = onFaces ? { frame: frames.get(bases[0]), ents: [] } : sketchOf(S, f.sketch);
       // a depth below 0 goes the other way (as Opposite direction does for the ends that have no depth)
       const L = bigLength(S, sk.frame), dv = f.end === 'through' || f.end === 'upto' ? L : fieldValue(f, 'depth', V, 'len'), d1 = Math.abs(dv);
@@ -5414,12 +5480,26 @@ function makeKernel(oc) {
       return { threads: names.length };
     },
     lpattern(S, f, V) {
-      const n = Math.round(fieldValue(f, 'count', V, 'num')), s = fieldValue(f, 'spacing', V, 'len');
-      if (!(n >= 1 && n <= 500)) throw new Error('the instances must be from 1 to 500');
-      let d = f.dirRef ? lineOfEdge(edgeOfRef(S, f.dirRef)).d : { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[f.dir] || [1, 0, 0];
-      if (f.flip) d = v3.mul(d, -1);
-      const trs = []; for (let k = 1; k < n; k++) trs.push(shift(v3.mul(d, s * k)));
-      return patterned(S, f, trs);
+      // a direction's instances, spacing and way (two: '2' for the second one's fields)
+      const along = two => {
+        const n = Math.round(fieldValue(f, 'count' + two, V, 'num')), s = fieldValue(f, 'spacing' + two, V, 'len'), ref = f['dirRef' + two];
+        if (!(n >= 1 && n <= 500)) throw new Error('the ' + (two ? 'second ' : '') + 'instances must be from 1 to 500');
+        let d = ref ? lineOfEdge(edgeOfRef(S, ref)).d : { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[f['dir' + two]] || [1, 0, 0];
+        if (f['flip' + two]) d = v3.mul(d, -1);
+        return { n, at: k => v3.mul(d, s * k) };
+      };
+      const A = along(''), at = [], tags = [];
+      for (let k = 1; k < A.n; k++) { at.push(A.at(k)); tags.push(k); }
+      if (f.two === true) {
+        // the first direction's row, itself included, again at each step of the second: a copy is named by its steps along the
+        // two (1x2), so it keeps its name when either count changes. One that would land on another is left out (two ways
+        // along one line)
+        const B = along('2');
+        if (A.n * B.n > 500) throw new Error('the instances must be 500 or fewer in all: these are ' + A.n * B.n);
+        const taken = [[0, 0, 0], ...at];
+        for (let j = 1; j < B.n; j++) for (let i = 0; i < A.n; i++) { const v = v3.add(A.at(i), B.at(j)); if (taken.some(q => near(q, v) < 1e-6)) continue; taken.push(v); at.push(v); tags.push(i + 'x' + j); }
+      }
+      return patterned(S, f, at.map(shift), tags);
     },
     cpattern(S, f, V) {
       const n = Math.round(fieldValue(f, 'count', V, 'num')), A = fieldValue(f, 'angle', V, 'ang');
@@ -5651,8 +5731,9 @@ function makeKernel(oc) {
     if (!mw.IsDone()) throw new Error('the path could not be made into one wire');
     return mw.Wire();
   }
-  /* copies of tool features, or of parts, each moved by one of trs */
-  function patterned(S, f, trs) {
+  /* copies of tool features, or of parts, each moved by one of trs; tags: what each is called (1, 2, 3… if not given) */
+  function patterned(S, f, trs, tags) {
+    const tag = k => (tags ? tags[k] : k + 1);
     if (!f.items.length) throw new Error(f.of === 'parts' ? 'choose the parts' : 'choose the features');
     const copyOf = (b, t, sfx, id) => {
       const mt = T(new oc.BRepBuilderAPI_Transform(b.shape, t, true, false)), shape = mt.Shape(), faces = subShapes(shape, TA.TopAbs_FACE), ix = indexer(faces), names = faces.map(() => []);
@@ -5665,7 +5746,7 @@ function makeKernel(oc) {
       for (const pid of f.items) {
         const b = S.parts.find(p => p.id === pid);
         if (!b) throw new Error('a chosen part is not there');
-        trs.forEach((t, k) => { S.parts.push(copyOf(b, t, '~' + f.id + '.' + (k + 1), pid + '~' + f.id + '.' + (k + 1))); made++; });
+        trs.forEach((t, k) => { S.parts.push(copyOf(b, t, '~' + f.id + '.' + tag(k), pid + '~' + f.id + '.' + tag(k))); made++; });
       }
       return { copies: made };
     }
@@ -5673,8 +5754,8 @@ function makeKernel(oc) {
       const tr = S.tools[fid];
       if (!tr) throw new Error('only extrudes, revolves, sweeps, lofts and holes that regenerated can be patterned as features; pattern the part instead');
       trs.forEach((t, k) => {
-        const sfx = '~' + f.id + '.' + (k + 1), tool = copyOf(tr.tool, t, sfx, f.id + '.' + (k + 1));
-        const r = applyTool(S, f.id + '.' + (k + 1), tool, tr.op, tr.targets);
+        const sfx = '~' + f.id + '.' + tag(k), tool = copyOf(tr.tool, t, sfx, f.id + '.' + tag(k));
+        const r = applyTool(S, f.id + '.' + tag(k), tool, tr.op, tr.targets);
         S.parts = r.parts; made++;
       });
     }
@@ -5939,7 +6020,7 @@ function makeKernel(oc) {
         if (x.kind === 'part') {
           const v = props(x.s, 'v'), a = props(x.s, 'a'), look = x.look;
           Object.assign(it, { volume: v.m, area: a.m, centroid: v.c, density: look.density, mass: look.density ? v.m / 1000 * look.density : null, name: look.name, bbox: tightBox(x.s) });
-        } else if (x.kind === 'face') { const a = props(x.s, 'a'); Object.assign(it, { area: a.m, centroid: a.c, type: surfType(x.s) }); if (it.type === 'cylinder') { const s = T(new oc.BRepAdaptor_Surface(x.s, true)), cy = T(s.Cylinder()), ax = T(cy.Axis()); it.radius = cy.Radius(); it.axis = { p: xyz(T(ax.Location())), d: xyz(T(ax.Direction())) }; } if (it.type === 'plane') it.normal = faceFrame(x.s).n; }
+        } else if (x.kind === 'face') { const a = props(x.s, 'a'); Object.assign(it, { area: a.m, centroid: a.c, type: surfType(x.s) }); if (it.type === 'cylinder') { const s = T(new oc.BRepAdaptor_Surface(x.s, true)), cy = T(s.Cylinder()), ax = T(cy.Axis()); it.radius = cy.Radius(); it.axis = { p: xyz(T(ax.Location())), d: xyz(T(ax.Direction())) }; } if (it.type === 'plane') it.normal = faceFrame(x.s, true).n; }
         else if (x.kind === 'edge') { const l = props(x.s, 'l'); Object.assign(it, { length: l.m, type: curveType(x.s) }); if (it.type === 'circle') { const c = T(new oc.BRepAdaptor_Curve(x.s)); it.radius = T(c.Circle()).Radius(); } if (it.type === 'line') { const ln = lineOfEdge(x.s); it.dir = ln.d; it.at = ln.p; } else if (it.type === 'circle') it.axis = lineOfEdge(x.s); }
         else it.pt = xyz(T(oc.BRep_Tool.Pnt(x.s)));
         out.items.push(it);
@@ -6368,7 +6449,7 @@ function makeKernel(oc) {
      id, or the face extruded (a ref) */
   function sideOf(from, ref) {
     try {
-      const S = last.S, hit = typeof from === 'string' ? null : findFace(S, from), F = hit ? faceFrame(hit.b.faces[hit.i]) : sketchOf(S, from).frame, to = findFace(S, ref);
+      const S = last.S, hit = typeof from === 'string' ? null : findFace(S, from), F = hit ? faceFrame(hit.b.faces[hit.i], from.out === true) : sketchOf(S, from).frame, to = findFace(S, ref);
       return v3.dot(v3.sub(centreOf(to.b, to.i), F.o), F.n);
     } finally { flush(); }
   }
@@ -8838,7 +8919,7 @@ function toolClick(sx, sy, forced) {
     // (only there: a line that lands on some other point carries on, as a profile often runs through points already drawn)
     const first = d && d.first ? d.first : p0, closed = Math.hypot(p1[0] - first[0], p1[1] - first[1]) < 1e-9;
     SK.draft = closed ? null : { pts: [p1], snaps: [{ p: p1 }], chainFrom: { e: e.id, k: 'b' }, prev: e.id, first };
-    typedDims(t, sizes, n0); resolve(); return;
+    typedDims(t, sizes, n0); resolve(); clearNew(); return;
   }
   else if (t === 'mline') {
     // a line from its middle: the first click is the middle (held there), the second an end
@@ -8901,7 +8982,7 @@ function toolClick(sx, sy, forced) {
   else if (t === 'polygon') { const r = polygonEnts(p0, p1, SK.polySides); const cid = r.ents[r.ents.length - 1].id; addEnts(r.ents, r.cons.concat(snapCons(snaps[0], cid, 'c'), snaps[1].hv ? [mkCon(snaps[1].hv, { e: cid, k: 'c' }, { e: r.ents[0].id, k: 'a' })] : [])); SK.last = [cid]; }
   SK.draft = null;
   typedDims(t, sizes, n0);
-  resolve();
+  resolve(); clearNew();
 }
 /* the shape being drawn, as it would be made now */
 function draftShapes() {
@@ -8952,7 +9033,7 @@ async function useSection(pick) {
   if (!out || !out.length) { toast('That part does not cross the sketch’s plane', true); return; }
   keep();
   for (const e of out) { e.id = sketchId(e.t[0]); e.ref = true; S().f.ents.push(e); for (const k of entKeys(e)) S().f.cons.push({ id: sketchId('c'), t: 'fix', r: [{ e: e.id, k }], at: hpt(new Map([[e.id, e]]), { e: e.id, k }).slice() }); if (e.t !== 'line') S().f.dims.push({ id: sketchId('d'), t: 'rad', r: [{ e: e.id }], v: e.r, x: fmtNum(e.r, 6) }); }
-  resolve();
+  resolve(); clearNew();
   toast('Brought in ' + out.length + ' shape' + (out.length === 1 ? '' : 's') + ' where the part cuts the sketch’s plane');
 }
 /* shapes brought in from the model, held where they are (ref: drawn as the model's; fixed at each of their points) */
@@ -8964,7 +9045,7 @@ function bringIn(out) {
     for (const k of entKeys(e)) S().f.cons.push({ id: sketchId('c'), t: 'fix', r: [{ e: e.id, k }], at: hpt(new Map([[e.id, e]]), { e: e.id, k }).slice() });
     if (e.t === 'circle' || e.t === 'arc') S().f.dims.push({ id: sketchId('d'), t: 'rad', r: [{ e: e.id }], v: e.r, x: fmtNum(e.r, 6) });
   }
-  resolve();
+  resolve(); clearNew();
 }
 /* Pierce: the point where an edge of the model goes through the sketch's plane; it follows the edge */
 async function usePierce(pick) {
@@ -9001,7 +9082,7 @@ async function useEdges(picks) {
     for (const k of entKeys(e)) S().f.cons.push({ id: sketchId('c'), t: 'fix', r: [{ e: e.id, k }], at: hpt(new Map([[e.id, e]]), { e: e.id, k }).slice() });
     if (e.t !== 'line') S().f.dims.push({ id: sketchId('d'), t: 'rad', r: [{ e: e.id }], v: e.r, x: fmtNum(e.r, 6) });
   }
-  resolve();
+  resolve(); clearNew();
   toast('Used ' + out.length + ' edge' + (out.length === 1 ? '' : 's') + ' of the model, fixed where they are');
 }
 /* ---------- picking in the sketch ---------- */
@@ -9062,7 +9143,7 @@ function sketchDown(e, sx, sy) {
     if (t === 'chamfer') {
       const sn = snap(sx, sy, null, ['origin']);
       let dd; try { dd = evalExpr(SK.chamferD, app.result ? app.result.vars : {}, 'len'); } catch (err) { toast('Chamfer distance: ' + err.message, true); return true; }
-      if (sn && sn.ref) { keep(); if (chamferCorner(S().f, sn.p, dd, pxToMm(1))) { resolve(); saySizesGone('chamfer'); } else { unkeep(); toast('Click a corner where two lines meet (the distance must fit them)', true); } }
+      if (sn && sn.ref) { keep(); if (chamferCorner(S().f, sn.p, dd, pxToMm(1))) { resolve(); clearNew(); saySizesGone('chamfer'); } else { unkeep(); toast('Click a corner where two lines meet (the distance must fit them)', true); } }
       else toast('Click a corner where two lines meet');
       return true;
     }
@@ -9071,7 +9152,7 @@ function sketchDown(e, sx, sy) {
     if (t === 'fillet') {
       const sn = snap(sx, sy, null, ['origin']);
       let r; try { r = evalExpr(SK.filletR, app.result ? app.result.vars : {}, 'len'); } catch (err) { toast('Fillet radius: ' + err.message, true); return true; }
-      if (sn && sn.ref) { keep(); const arc = filletCorner(S().f, sn.p, r, pxToMm(1)); if (arc) { resolve(); saySizesGone('fillet'); } else { unkeep(); toast('Click a corner where two lines meet (the radius must fit them)', true); } }
+      if (sn && sn.ref) { keep(); const arc = filletCorner(S().f, sn.p, r, pxToMm(1)); if (arc) { resolve(); clearNew(); saySizesGone('fillet'); } else { unkeep(); toast('Click a corner where two lines meet (the radius must fit them)', true); } }
       else toast('Click a corner where two lines meet');
       return true;
     }
@@ -9108,12 +9189,11 @@ function sketchMove(e, sx, sy) {
     const uv = uvAt(sx, sy), f = S().f;
     if (!uv) return;
     // a dimension dragged: its value goes where the pointer is (kept as an offset from what it measures)
-    if (d.it.t === 'dim') { const dm = f.dims.find(x => x.id === d.it.id), base = dm && dimBase(dm, new Map(f.ents.map(e => [e.id, e]))); if (base) dm.off = [uv[0] - base[0], uv[1] - base[1]]; drawOverlay(); return; }
+    if (d.it.t === 'dim') { const dm = f.dims.find(x => x.id === d.it.id); if (dm) dimPut(dm, uv); drawOverlay(); return; }
     let extra;
     if (d.it.t === 'pt') extra = [{ r: { e: d.it.e, k: d.it.k }, to: uv }];
     else { const en = entById(d.it.id), dv = [uv[0] - d.start[0], uv[1] - d.start[1]]; d.start = uv; extra = entKeys(en).map(k => { const p = hpt(new Map([[en.id, en]]), { e: en.id, k }); return { r: { e: en.id, k }, to: [p[0] + dv[0], p[1] + dv[1]] }; }); }
-    solveSketch(f.ents, f.cons, f.dims, extra, { iters: 30 });
-    solveSketch(f.ents, f.cons, f.dims, null, { iters: 30 });
+    dragSketch(f.ents, f.cons, f.dims, extra);
     drawOverlay();
     return;
   }
@@ -9328,7 +9408,7 @@ function pasteClip() {
   keep();
   S().f.ents.push(...c.ents); S().f.cons.push(...c.cons); S().f.dims.push(...c.dims);
   SK.sel = c.ents.map(e => ({ t: 'ent', id: e.id }));
-  resolve();
+  resolve(); clearNew();
 }
 /* a constraint from the bar, on what is selected */
 function addConstraint(t) {
@@ -9365,10 +9445,12 @@ function addConstraint(t) {
       }
       else if (ok && best) {
         const ra = { e: a.id, k: best[0] }, rb = best[1] ? { e: b.id, k: best[1] } : { e: b.id };
+        // (where the spline goes on from the line's or the arc's own end it leaves that way, never back over it)
+        const at = endNear(b, best[0] === 'q0' ? a.pts[0] : a.pts[a.pts.length - 1], pxToMm(8)), on = at ? { end: at } : {};
         const has = S().f.cons.some(c => c.t === 'tangent' && c.r.length === 2 && c.r.some(r => r.e === a.id && r.k === best[0]) && c.r.some(r => r.e === b.id));
         // (bending alike means leaving the same way too)
-        if (t === 'tangent' || !has) made.push(mkCon('tangent', ra, rb));
-        if (t === 'curvature') made.push(mkCon('curvature', ra, rb));
+        if (t === 'tangent' || !has) made.push(Object.assign(mkCon('tangent', ra, rb), on));
+        if (t === 'curvature') made.push(Object.assign(mkCon('curvature', ra, rb), has ? on : {}));
       }
     }
     else if (t === 'tangent' && two.length === 2 && two.some(e => e.t === 'ellipse')) {
@@ -9408,8 +9490,8 @@ function addConstraint(t) {
 const CON_SAID = { coincident: 'Those are joined', horizontal: 'That is horizontal', vertical: 'That is vertical', parallel: 'Those are parallel', perpendicular: 'Those are perpendicular', equal: 'Those are equal', tangent: 'Those are tangent', curvature: 'Those bend alike', concentric: 'Those are concentric', normal: 'Those are normal', midpoint: 'That is at the middle', symmetric: 'Those are symmetric', fix: 'That is fixed' };
 /* ---------- dimensions ---------- */
 function dimClick(it, sx, sy) {
-  // a line clicked, then somewhere off it: its length
-  if (!it) { const was = SK.dimPick; SK.dimPick = null; if (was && was.t === 'ent' && entById(was.id) && entById(was.id).t === 'line') makeDim({ t: 'len', r: [{ e: was.id }] }); else drawOverlay(); return; }
+  // a line clicked, then somewhere off it: its length, the value there
+  if (!it) { const was = SK.dimPick; SK.dimPick = null; if (was && was.t === 'ent' && entById(was.id) && entById(was.id).t === 'line') makeDim({ t: 'len', r: [{ e: was.id }] }, null, uvAt(sx, sy)); else drawOverlay(); return; }
   // a corner or an edge of the model: brought into the sketch as a fixed construction shape, and measured from
   if (it.t === 'mpt') it = { t: 'pt', e: refEnt({ t: 'point', c: it.c, from: it.from }), k: 'c' };
   else if (it.t === 'ment') it = { t: 'ent', id: refEnt(it.g) };
@@ -9451,15 +9533,17 @@ function dimClick(it, sx, sy) {
   }
   toast('Dimension: click a line, a circle or arc, two points, a point and a line, or two lines');
 }
-function makeDim(d, seed) {
+/* a new dimension, its value asked for. at: where its value was placed, in the sketch */
+function makeDim(d, seed, at) {
   d.id = sketchId('d');
   const v = dimMeasure(ents(), d);
   d.v = d.t === 'ang' ? Math.abs(v) : Math.abs(v); d.x = fmtNum(d.v, 4);
   keep();
   S().f.dims.push(d);
+  if (at) dimPut(d, at); else dimClear([d]);
   drawOverlay();
   dimEdit(d, true, seed);
-  if (SK.dimInput) SK.dimInput.kept = SK.undo[SK.undo.length - 1];
+  if (SK.dimInput) Object.assign(SK.dimInput, { kept: SK.undo[SK.undo.length - 1], placed: !!at });
 }
 /* the value of a dimension typed in place: a number, a unit, an expression or a #variable */
 function dimEdit(d, isNew, seed) {
@@ -9497,6 +9581,8 @@ function dimInputCommit() {
   else if (D.isNew && addsNothing(f.ents, f.cons, f.dims, d)) { SK.dimSaid = { id: d.id, text: 'This dimension adds nothing: the others already fix it at ' + fmtNum(v, 3) + unit + '. While it is here they cannot be changed to anything else: delete it to free them' }; toast(SK.dimSaid.text, true); }
   inp.remove(); SK.dimInput = null;
   resolve();
+  // (the value typed may have brought it over another's: one placed by hand stays)
+  if (D.isNew && !D.placed) { dimClear(f.dims.filter(x => x.id === d.id)); drawOverlay(); }
 }
 function dimInputClose(cancel) {
   const D = SK.dimInput;
@@ -9669,6 +9755,8 @@ function pickedSketches() {
   return f.type === 'sketch' ? [f.id] : [f.sketch, f.path, ...(f.sections || []).map(x => x.sketch)].filter(x => typeof x === 'string');
 }
 function dimText(d) { return (d.t === 'dia' ? 'Ø ' : d.t === 'rad' ? 'R ' : '') + fmtNum(d.v, 3) + (d.t === 'ang' ? '°' : '') + (d.x && /[#a-z(]/i.test(d.x.replace(/\b(mm|cm|in|m|deg|rad)\b/g, '')) ? ' (' + d.x + ')' : ''); }
+/* how wide a dimension's value is written (the font it is written in left set) */
+const dimWidth = (c, d) => { c.font = '600 12px system-ui, sans-serif'; return c.measureText(dimText(d)).width + 10; };
 function drawDim(c, C, d, at, sel, hov) {
   c.strokeStyle = C.dim; c.lineWidth = 1; c.font = '11px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const ln of at.lines) { c.beginPath(); c.moveTo(ln[0][0], ln[0][1]); c.lineTo(ln[1][0], ln[1][1]); c.stroke(); }
@@ -9678,8 +9766,7 @@ function drawDim(c, C, d, at, sel, hov) {
     const dx = tip[0] - from[0], dy = tip[1] - from[1], L = Math.hypot(dx, dy); if (L < 14) continue;
     const ux = dx / L, uy = dy / L; c.beginPath(); c.moveTo(tip[0], tip[1]); c.lineTo(tip[0] - ux * 8 - uy * 3, tip[1] - uy * 8 + ux * 3); c.lineTo(tip[0] - ux * 8 + uy * 3, tip[1] - uy * 8 - ux * 3); c.closePath(); c.fill();
   }
-  c.font = '600 12px system-ui, sans-serif';
-  const txt = dimText(d), w = c.measureText(txt).width + 10;
+  const w = dimWidth(c, d), txt = dimText(d);
   c.fillStyle = sel ? C.sel : hov ? C.hov : isDark() ? 'rgba(28,31,36,0.85)' : 'rgba(255,255,255,0.88)';
   c.fillRect(at.p[0] - w / 2, at.p[1] - 8, w, 16);
   c.fillStyle = d.err ? '#d04040' : sel ? '#fff' : hov ? '#1f232a' : C.dim; c.fillText(txt, at.p[0], at.p[1] + 0.5);
@@ -9950,6 +10037,35 @@ function dimBase(d, E) {
   else b = hpt(E, d.r[1]);
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 }
+/* a dimension's value put at a point of the sketch */
+function dimPut(d, uv) { const b = dimBase(d, new Map(ents().map(e => [e.id, e]))); if (b) d.off = [uv[0] - b[0], uv[1] - b[1]]; }
+/* new dimensions that nobody placed, kept off the values already there: one that would stand on another goes further out
+   (a radius or a diameter round to another angle, then further out) to the first place that is clear, in the view if there is one */
+function dimClear(list) {
+  if (!list.length || list.length > 60 || !S() || !S().F) return;
+  const f = S().f, E = new Map(f.ents.map(e => [e.id, e])), c = document.getElementById('over').getContext('2d'), fresh = new Set(list);
+  const box = (d, at) => { const w = dimWidth(c, d) / 2 + 2; return [at.p[0] - w, at.p[1] - 10, at.p[0] + w, at.p[1] + 10]; }, place = d => dimPlace(d, E, toScreen);
+  c.save();
+  const taken = f.dims.filter(d => !fresh.has(d)).map(d => [d, place(d)]).filter(x => x[1]).map(x => box(...x));
+  const clear = d => { const at = place(d), b = at && box(d, at); return !b || !taken.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]); }, seen = p => p[0] > 30 && p[0] < V.w - 30 && p[1] > 12 && p[1] < V.h - 12;
+  for (const d of list) {
+    if (!clear(d)) {
+      delete d.off;
+      const at = clear(d) ? null : place(d), base = at && dimBase(d, E), o = at && (at.o || toScreen(base)), v = at && [at.p[0] - o[0], at.p[1] - o[1]], L = at && Math.hypot(v[0], v[1]), tries = [];
+      if (L > 1e-6) {
+        const round = d.t === 'rad' || d.t === 'dia', to = (deg, more) => { const a = deg * Math.PI / 180, k = (L + more) / L, ca = Math.cos(a), sa = Math.sin(a); tries.push([o[0] + (v[0] * ca - v[1] * sa) * k, o[1] + (v[0] * sa + v[1] * ca) * k]); };
+        for (let k = 0; k < 12; k++) if (!round) to(0, 22 * (k + 1)); else for (const a of [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180]) to(a, 22 * k);
+        let first = null;
+        for (const q of tries) { const uv = uvAt(q[0], q[1]); if (!uv) continue; d.off = [uv[0] - base[0], uv[1] - base[1]]; if (!clear(d)) continue; first = first || d.off; if (seen(q)) { first = d.off; break; } }
+        if (first) d.off = first; else delete d.off;
+      }
+    }
+    const at = place(d); if (at) taken.push(box(d, at));
+  }
+  c.restore();
+}
+/* the dimensions a tool has just made with its shapes (those not there at the last step of Undo), kept clear so */
+function clearNew() { const was = SK.undo[SK.undo.length - 1]; if (!was) return; const had = new Set(JSON.parse(was).dims.map(d => d.id)); dimClear(S().f.dims.filter(d => !had.has(d.id) && !d.off)); drawOverlay(); }
 /* where a dimension's value goes, and its leader lines (screen) */
 function dimPlace(d, E, P) {
   const at = dimPlace0(d, E, P), base = at && d.off ? dimBase(d, E) : null;
@@ -9987,7 +10103,7 @@ function angDim(d, E, P, at) {
   // a line that stops short of the arc is carried out to it, faintly, by the same stroke
   for (const [f, a] of [[f1, a1], [f2, a2]]) if (Math.hypot(f[0] - X[0], f[1] - X[1]) < R) lines.push([P(f), pt(a)]);
   const lab = P([X[0] + (R + pxToMm(16)) * Math.cos(a1 + sweep / 2), X[1] + (R + pxToMm(16)) * Math.sin(a1 + sweep / 2)]);
-  return { p: [lab[0], lab[1]], lines, arrows: [[pts[0], pts[2]], [pts[n], pts[n - 2]]] };
+  return { p: [lab[0], lab[1]], o: P(X), lines, arrows: [[pts[0], pts[2]], [pts[n], pts[n - 2]]] };
 }
 function roundDim(d, e0, u, Ls, P) {
   const cs = P(e0.c), B = P([e0.c[0] + e0.r * u[0], e0.c[1] + e0.r * u[1]]), A = d.t === 'dia' ? P([e0.c[0] - e0.r * u[0], e0.c[1] - e0.r * u[1]]) : cs;
@@ -10040,7 +10156,7 @@ function mirrorApply() {
       transformEnts(S().f, ids, { dx: v.dx, dy: v.dy, rot: v.rot, scale: v.scale, about: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2] });
     }
   }
-  SK.sel = []; resolve();
+  SK.sel = []; resolve(); clearNew();
   setTool('select');
 }
 function mirrorPanel() {
@@ -10089,7 +10205,8 @@ function sketchBar() {
   sketchHint();
   document.getElementById('featureBar').hidden = !!app.sketch || !!app.asm || !!app.drw;
   mirrorPanel();
-  if (!app.sketch) return;
+  // (the panel of a picture, a text or a curve goes with its sketch)
+  if (!app.sketch) { const p = document.getElementById('skEdit'); if (p) p.remove(); return; }
   const btn = (id, title, icon, on) => h('button', { type: 'button', class: 'rt-btn rt-icon quiet cad-tool' + (on ? ' on' : ''), 'data-sktool': id, 'data-icon': icon, title, 'aria-label': title, 'aria-pressed': String(!!on), onclick: () => setTool(id) });
   const num = (label, key, title) => h('label', { class: 'cad-skin', title }, label, h('input', { type: 'text', value: String(SK[key]), size: '4', 'data-skopt': key, onchange: e => { SK[key] = key === 'polySides' ? Math.max(3, Math.min(64, parseInt(e.target.value, 10) || 6)) : e.target.value; } }));
   bar.replaceChildren(...[h('span', { class: 'cad-skname' }, app.sketch.f.name),
@@ -10159,7 +10276,9 @@ const FEATURE_FORMS = {
     ['cbDia', 'Counterbore diameter', 'expr', { unit: 'len', show: f => f.kind === 'cbore' }], ['cbDepth', 'Counterbore depth', 'expr', { unit: 'len', show: f => f.kind === 'cbore' }],
     ['csDia', 'Countersink diameter', 'expr', { unit: 'len', show: f => f.kind === 'csink' }], ['csAngle', 'Countersink angle', 'expr', { unit: 'ang', show: f => f.kind === 'csink' }], ['targets', 'Parts to cut (none: all)', 'sel', { pick: 'parts' }]],
   lpattern: [['of', 'Pattern', 'seg', { options: [['features', 'Features'], ['parts', 'Parts']] }], ['items', 'What to pattern', 'sel', { pick: f => (f.of === 'parts' ? 'parts' : 'features') }],
-    ['dir', 'Direction', 'select', { options: [['x', 'x'], ['y', 'y'], ['z', 'z']], show: f => !f.dirRef }], ['dirRef', 'Or along an edge', 'sel', { pick: 'edge' }], ['flip', 'Opposite direction', 'check'], ['count', 'Instances', 'expr', { unit: 'num' }], ['spacing', 'Spacing', 'expr', { unit: 'len' }]],
+    ['dir', 'Direction', 'select', { options: [['x', 'x'], ['y', 'y'], ['z', 'z']], show: f => !f.dirRef }], ['dirRef', 'Or along an edge', 'sel', { pick: 'edge' }], ['flip', 'Opposite direction', 'check'], ['count', 'Instances', 'expr', { unit: 'num' }], ['spacing', 'Spacing', 'expr', { unit: 'len' }],
+    ['two', 'Second direction', 'check'], ['dir2', 'Second: direction', 'select', { options: [['x', 'x'], ['y', 'y'], ['z', 'z']], show: f => f.two && !f.dirRef2 }], ['dirRef2', 'Second: or along an edge', 'sel', { pick: 'edge', show: f => f.two }], ['flip2', 'Second: opposite direction', 'check', { show: f => f.two }],
+    ['count2', 'Second instances', 'expr', { unit: 'num', show: f => f.two }], ['spacing2', 'Second spacing', 'expr', { unit: 'len', show: f => f.two }]],
   cpattern: [['of', 'Pattern', 'seg', { options: [['features', 'Features'], ['parts', 'Parts']] }], ['items', 'What to pattern', 'sel', { pick: f => (f.of === 'parts' ? 'parts' : 'features') }],
     ['axis', 'Axis', 'select', { options: [['x', 'x'], ['y', 'y'], ['z', 'z']], show: f => !f.axisRef }], ['axisRef', 'Or about an edge (straight or round)', 'sel', { pick: 'edge' }], ['count', 'Instances', 'expr', { unit: 'num' }], ['angle', 'Angle (360°: equally round)', 'expr', { unit: 'ang' }]],
   mirror: [['of', 'Mirror', 'seg', { options: [['features', 'Features'], ['parts', 'Parts']] }], ['items', 'What to mirror', 'sel', { pick: f => (f.of === 'parts' ? 'parts' : 'features') }], ['plane', 'Mirror plane', 'sel', { pick: 'plane' }]],
@@ -10178,6 +10297,13 @@ function threadSizeFor(f, picks) {
     const d = 2 * it.radius, t = THREADS.find(x => Math.abs(x.major - d) < 0.05) || THREADS.find(x => Math.abs(x.tap - d) < 0.05);
     if (t && t.size !== f.size) { f.size = t.size; showDialog(); regenSoon(0); }
   }).catch(() => {});
+}
+/* a Linear pattern's second direction switched on: started across the first, its fields as they were if it was on before;
+   switched off, its edge box is no longer the one asking */
+function secondDir(E) {
+  const f = E.f;
+  if (f.two && f.count2 === undefined) Object.assign(f, SECOND_DIR, { dir2: f.dir === 'y' && !f.dirRef ? 'x' : 'y' });
+  if (!f.two && E.field && E.field.key === 'dirRef2') activate('items');
 }
 /* a tapped hole's sizes as a thread size is chosen: the thread two diameters deep, the drill a few pitches deeper */
 function holeSizeDefaults(f) {
@@ -10546,7 +10672,7 @@ function showDialog() {
     if (more && more.show && !more.show(f)) continue;
     if (kind === 'expr') rows.push(exprField(f, key, label, more.unit));
     else if (kind === 'sel') rows.push(selField(E, fd));
-    else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; if (key === 'flip') E.ownWay = true; showDialog(); regenSoon(0); } }), label));
+    else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; if (key === 'flip') E.ownWay = true; if (key === 'two') secondDir(E); showDialog(); regenSoon(0); } }), label));
     else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s)); }
     else if (kind === 'seg') rows.push(h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': featureLabel(f.type) + ' kind' }, ...more.options.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'data-key': key, 'data-val': v, 'aria-checked': String(f[key] === v), class: f[key] === v ? 'on' : null, onclick: () => { f[key] = v; if (key === 'of') f.items = []; if (key === 'op' && E.auto) { const sk = app.doc.features.find(x => x.id === f.sketch); if (sk) f.regions = f.split ? splitDefaultPts(sk, f.type === 'extrude' && v === 'remove') : defaultRegionPts(sk.ents, v === 'remove'); } if (E.field) activate(E.field.key); else showDialog(); regenSoon(0); if (key === 'op') wayAgain(E); } }, t))));
     else if (kind === 'file') rows.push(fileRow(f, label));
@@ -10569,6 +10695,7 @@ function okDialog() {
   if (E.isNew && rep && rep.id === E.f.id && !rep.ok && /^it makes nothing/.test(rep.error) && !regenPending()) { toast(featureLabel(E.f.type) + ' makes nothing as it is. Change what it takes or how far it goes, or press Cancel.', true); return; }
   checkpoint();
   const f = E.f;
+  if (f.type === 'lpattern' && !f.two) for (const k of Object.keys(SECOND_DIR)) delete f[k];
   if (E.isNew) {
     app.doc.features.splice(E.at, 0, f);
     if (app.doc.rollback !== null) app.doc.rollback = Math.min(app.doc.features.length, app.doc.rollback + 1);

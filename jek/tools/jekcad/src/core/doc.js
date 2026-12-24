@@ -48,25 +48,31 @@ export const FEATURE_KINDS = {
   thread: { label: 'Thread', defaults: { faces: [], size: 'M6', full: true, length: '10 mm' } },
   import: { label: 'Import', defaults: { file: '', format: 'step', data: '' } },
 };
+/* a Linear pattern's second direction: fields it has only while that is switched on (two), so a pattern of one row is
+   written as it always was */
+export const SECOND_DIR = { two: true, dir2: 'y', dirRef2: null, flip2: false, count2: '3', spacing2: '20 mm' };
 export const featureLabel = t => (FEATURE_KINDS[t] ? FEATURE_KINDS[t].label : t);
 const isStr = (v, n) => typeof v === 'string' && v.length <= (n || 200);
 const exprOr = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : isStr(v, 400) ? v : d);
 const refOk = r => r && typeof r === 'object' && (isStr(r.part, 60) || r.kind === 'part' || r.std);
-const cleanRefs = (a, n) => (Array.isArray(a) ? a.filter(refOk).slice(0, n || 2000).map(r => JSON.parse(JSON.stringify(r))) : []);
+/* a ref as it is kept. out (a face's, from refOf in the kernel): its plane faces out of the part; a ref from before has none */
+const cleanRef1 = r => { const o = JSON.parse(JSON.stringify(r)); if ('out' in o && !(o.out === true && o.kind === 'face')) delete o.out; return o; };
+const cleanRefs = (a, n) => (Array.isArray(a) ? a.filter(refOk).slice(0, n || 2000).map(cleanRef1) : []);
 const ptsOk = a => (Array.isArray(a) ? a.filter(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)).slice(0, 400) : []);
 /* a plane reference: a standard plane, a planar face, or a Plane feature */
-const normPlaneRef = (p, d) => (p && typeof p === 'object' ? (STD_PLANES[p.std] ? { std: p.std } : isStr(p.feature, 40) ? { feature: p.feature } : refOk(p) && p.kind === 'face' ? JSON.parse(JSON.stringify(p)) : d) : d);
+const normPlaneRef = (p, d) => (p && typeof p === 'object' ? (STD_PLANES[p.std] ? { std: p.std } : isStr(p.feature, 40) ? { feature: p.feature } : refOk(p) && p.kind === 'face' ? cleanRef1(p) : d) : d);
 /* one feature, every field checked and defaulted */
 export function normFeature(f, i) {
   if (!f || !FEATURE_KINDS[f.type]) return null;
   // (an extrude from a file that does not say: a new part, as it was before Add became what a new extrude starts as)
   if (f.type === 'extrude' && typeof f.op !== 'string') f = Object.assign({}, f, { op: 'new' });
-  const D = FEATURE_KINDS[f.type].defaults, o = { id: isStr(f.id, 40) && f.id ? f.id : sketchId('f'), type: f.type, name: isStr(f.name, 80) && f.name.trim() ? f.name : featureLabel(f.type) + ' ' + (i + 1) };
+  const D = f.type === 'lpattern' && f.two === true ? Object.assign({}, FEATURE_KINDS.lpattern.defaults, SECOND_DIR) : FEATURE_KINDS[f.type].defaults, o = { id: isStr(f.id, 40) && f.id ? f.id : sketchId('f'), type: f.type, name: isStr(f.name, 80) && f.name.trim() ? f.name : featureLabel(f.type) + ' ' + (i + 1) };
   if (f.suppressed) o.suppressed = true;
   if (f.hide) o.hide = true;              // a sketch or plane not drawn
   for (const [k, dv] of Object.entries(D)) {
     const v = f[k];
-    if (typeof dv === 'boolean') o[k] = typeof v === 'boolean' ? v : dv;
+    if (k === 'dir2') o[k] = /^[xyz]$/.test(v) ? v : dv;
+    else if (typeof dv === 'boolean') o[k] = typeof v === 'boolean' ? v : dv;
     else if (typeof dv === 'string' && /^(op|end|end2|kind|of|dir|axis|format|size|fit)$/.test(k)) o[k] = isStr(v, 40) ? v : dv;
     else if (typeof dv === 'string' && (k === 'file' || k === 'data')) o[k] = typeof v === 'string' ? v : dv;
     else if (typeof dv === 'string') o[k] = exprOr(v, dv);
@@ -74,7 +80,7 @@ export function normFeature(f, i) {
     else if (k === 'plane' || k === 'ref') o[k] = normPlaneRef(v, dv);
     else if (k === 'sketch' || k === 'path') o[k] = isStr(v, 40) ? v : null;
     else if (k === 'axis') o[k] = isStr(v, 40) || (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : null;
-    else if (k === 'upto' || k === 'upto2' || k === 'dirRef' || k === 'axisRef') o[k] = refOk(v) ? JSON.parse(JSON.stringify(v)) : null;
+    else if (k === 'upto' || k === 'upto2' || k === 'dirRef' || k === 'dirRef2' || k === 'axisRef') o[k] = refOk(v) ? cleanRef1(v) : null;
     else if (k === 'items') o[k] = Array.isArray(v) ? v.filter(x => isStr(x, 60)).slice(0, 200) : [];
     else if (k === 'targets' || k === 'tools') o[k] = Array.isArray(v) ? v.filter(x => isStr(x, 60)).slice(0, 200) : [];
     else if (k === 'sections') o[k] = Array.isArray(v) ? v.filter(s => s && isStr(s.sketch, 40)).slice(0, 20).map(s => ({ sketch: s.sketch, regions: ptsOk(s.regions) })) : [];
@@ -196,7 +202,7 @@ export function fieldValue(f, key, vars, kind) {
   try { return evalExpr(f[key], vars, kind); }
   catch (err) { throw new Error((FIELD_NAMES[key] || key) + ': ' + err.message); }
 }
-export const FIELD_NAMES = { depth: 'Depth', depth2: 'Second depth', draft: 'Draft angle', angle: 'Angle', radius: 'Radius', distance: 'Distance', thickness: 'Thickness', dia: 'Diameter', cbDia: 'Counterbore diameter', cbDepth: 'Counterbore depth', csDia: 'Countersink diameter', csAngle: 'Countersink angle', count: 'Instances', spacing: 'Spacing', offset: 'Offset' };
+export const FIELD_NAMES = { depth: 'Depth', depth2: 'Second depth', draft: 'Draft angle', angle: 'Angle', radius: 'Radius', distance: 'Distance', thickness: 'Thickness', dia: 'Diameter', cbDia: 'Counterbore diameter', cbDepth: 'Counterbore depth', csDia: 'Countersink diameter', csAngle: 'Countersink angle', count: 'Instances', spacing: 'Spacing', count2: 'Second instances', spacing2: 'Second spacing', offset: 'Offset' };
 /* the features that make or change solids from a tool body, and so can be patterned or mirrored as features */
 export const TOOL_FEATURES = ['extrude', 'revolve', 'sweep', 'loft', 'hole'];
 /* what each feature reads of the ones before it: the ids it names (for reordering: a feature cannot move above what it uses) */
@@ -211,7 +217,7 @@ export function featureUses(f) {
   if (f.ref && f.ref.feature) out.add(f.ref.feature);
   if (f.plane && f.plane.part) addRefs([f.plane]);
   if (f.ref && f.ref.part) addRefs([f.ref]);
-  addRefs(f.edges); addRefs(f.faces); addRefs([f.upto, f.upto2, f.dirRef, f.axisRef].filter(Boolean));
+  addRefs(f.edges); addRefs(f.faces); addRefs([f.upto, f.upto2, f.dirRef, f.dirRef2, f.axisRef].filter(Boolean));
   for (const t of (f.targets || []).concat(f.tools || [])) out.add('part:' + t);
   return out;
 }

@@ -739,3 +739,36 @@ every volume read agrees with the sums. No page errors and nothing stood still f
 
 Seen again and left on purpose: the view's free turning (I5E J5N), making a part needs an account (A1N).
 
+Second eight, at fd3d0a9: G1S D3E H6D E5S B2S D2N J6E C10N. Seven built what was asked; H6D went through 32 of 36 sketch tools before its
+actions ran out. Every volume read agrees with the sums. No page errors.
+
+| | Reported | By | State |
+|---|---|---|---|
+| CB-220 | Trim on a line drawn with Midpoint line through a circle's centre moves the circle about 3 mm and leaves the line sticking out, unsaid | H6D | reported |
+| CB-221 | Silhouette refuses the side of an extruded ellipse and calls it a flat face | H6D | reported |
+| CB-222 | Finish double-clicked: the second click opens the Select list that takes its place | J6E | reported |
+| CB-223 | A Fillet that says Ready is dropped without a word when another tool is pressed | J6E | reported |
+| CB-224 | Double-clicking an edge for a fillet picks it and takes it out again; double-clicking a circle's centre leaves a circle of no size | J6E | reported |
+| CB-225 | Save double-clicked: the name box opens without the keyboard, and what is typed is lost | J6E | reported |
+| CB-226 | A drawing or constraint button pressed with a drawing tool on: the words say to click lines, and the click draws | B2S | reported |
+| CB-227 | A slot drawn level, its length typed: the level tie shown is not kept, and nothing says what is still free | B2S | reported |
+| CB-228 | An outline closed with an upright edge: the edge is not tied upright, and tips when another size is set | C10N | reported |
+| CB-229 | Upright sizes of a sketch are drawn flat to the screen in a turned view and float away from the shape | C10N | reported |
+| CB-230 | The first extrude of a second Part Studio is not fitted: the part is tiny, the plane names on top of each other | E5S D2N | reported |
+| CB-231 | A mate whose preview buries one part in the other says nothing of it | E5S | reported |
+| CB-232 | Interference colours both parts whole and does not show the shared piece; parts from two studios are both "Part 1" in the Mate box and the measurements | D3E D2N | reported |
+| CB-233 | A drawing's top view of a pin in a hole: centre marks drawn over one another, thick and broken | E5S | reported |
+| CB-234 | A part's colour being picked shows on the swatch but not on the part until the picker is closed | G1S | reported |
+| CB-235 | File › New Part Studio does not say whether it starts a document or adds a tab | G1S | reported |
+| CB-236 | A constraint's mark lies partly under a size's number | G1S | reported |
+| CB-237 | The active tool's button loses its colour under the pointer; Centre circle and 3-point circle have one picture, as have Centre line and Construction | H6D | reported |
+| CB-238 | A centre line goes on after its two ends, where its words say "Click the two ends" | H6D | reported |
+| CB-239 | An arc's end snapped level with the origin moves the centre and start already placed | H6D | reported |
+| CB-240 | Mirror's panel (sketch): the boxes jump up 17 px after the first pick | H6D | reported |
+| CB-241 | Nothing in an assembly's bars or menus says how to measure | D2N | reported |
+| CB-242 | A first save does not say before the click that it downloads a file | E5S | reported |
+| CB-243 | The material list set the line under the one aimed at (maybe the visitor's slip) | E5S | reported |
+| CB-244 | One step stood still for 2.5 s: G1S step 42, C10N step 62 | log | reported |
+
+Seen again and left on purpose: the view's free turning (C10N).
+

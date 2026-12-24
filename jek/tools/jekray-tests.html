@@ -22351,6 +22351,36 @@ const TESTS = [
     },
   },
   {
+    name: 'With the Sweeps panel folded, a render, a slow sweep and a part swept over the view\u2019s edge move nothing on the bench, and the bar says steps are skipped',
+    why: 'the render\u2019s strip under the bar took 38 px from the bench, the 2D and 3D buttons with it, and the overview came and went (SP-248); folded, nothing said that a sweep at 20 Hz skipped steps (SP-251)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], $ = id => D.getElementById(id);
+      const go = async (light, sweep, view, ms, until) => {
+        J.load({ format: 'jekray', version: 1, light, elements: [
+          { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, rays: 7, width: 2, gauss: true, w0: 0.43, popModel: '2d', popN: 256 },
+          { type: 'lens', id: 'L', name: 'Lens', x: -10, y: 0, angle: 0, f: 40, length: 20, sweeps: sweep },
+          { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] });
+        await J.settled(20000); $('btnSweepsWin').click(); await wait(100); $('sweepsFold').click(); if (view) J.setView(view); await wait(400);
+        const seen = { h: new Set(), map: [], said: new Set() }, stage = $('stage') || $('bench').parentElement;
+        const look = () => { seen.h.add(Math.round(stage.getBoundingClientRect().height)); const m = !$('minimap').hidden; if (seen.map[seen.map.length - 1] !== m) seen.map.push(m); if (!$('swBusy').hidden) seen.said.add($('swBusyText').textContent.replace(/[\d.]+/g, '#')); };
+        look(); J.sweepPlay('Lens', Object.keys(sweep)[0]);
+        for (let t = 0; t < ms && !(until && until(seen)); t += 30) { await wait(30); look(); }
+        J.sweepPause(); await wait(300); look(); $('sweepsFold').click(); $('sweepsClose').click();
+        return seen;
+      };
+      const S = o => ({ min: -1, max: 1, freq: 1, phase: 0, wave: 'ramp', ...o });
+      const a = await go(LM.field, { y: S({ freq: 20, steps: 40 }) }, null, 25000, s => [...s.said].some(t => /^Steps skipped|^Playing at/.test(t)));
+      if (a.h.size !== 1) bad.push('heights ' + [...a.h]);
+      if (![...a.said].some(t => /step # of #/.test(t))) bad.push('no render said');
+      if (![...a.said].some(t => /^Steps skipped: # of # a second drawn$|^Playing at about # Hz, not #$/.test(t))) bad.push('said ' + [...a.said].join(' / '));
+      const b = await go(LM.rays, { x: S({ min: -10, max: 400, wave: 'sine' }) }, { cx: 0, cy: 0, scale: 5 }, 3500);
+      if (b.map.length > 3 || b.map.indexOf(true) < 0) bad.push('overview ' + b.map);
+      if (bad.length) console.log('folded sweeps', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'An irradiance map whose fringes are too fine for it says so on the map',
     why: 'two mirrors of a Michelson, one turned 0.776° (fringes 22 µm apart on a map of points far wider), and the same with the mirror turned 0.02° (fringes 0.8 mm apart): the first map carries the words, the second does not. They stood only in the last of the notes below. 1 when both hold',
     want: 1, tol: 0, unit: '',

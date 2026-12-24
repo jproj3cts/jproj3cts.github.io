@@ -345,6 +345,11 @@
               <button class="rt-tab" type="button" role="tab" data-swtab="opt" aria-selected="false">Optimise</button>
               <button class="rt-tab" type="button" role="tab" data-swtab="tol" aria-selected="false">Tolerance</button>
             </div>
+            <div class="rt-swbusy" id="swBusy" hidden role="status">
+              <span id="swBusyText"></span>
+              <div class="rt-pbar" role="progressbar" aria-label="How far it has got"><i></i></div>
+              <button class="rt-dock-btn rt-ico" type="button" id="swBusyStop" title="Stop: the bench goes back as it was" aria-label="Stop"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 4h8v8H4z"/></svg></button>
+            </div>
             <div class="rt-swhead-acts" id="swPlayActs" role="group" aria-label="Every sweep">
               <button class="rt-dock-btn rt-ico" type="button" id="swPlayAll" title="Play every sweep" aria-label="Play every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4.5 3v10l8.5-5z"/></svg></button>
               <button class="rt-dock-btn rt-ico" type="button" id="swPauseAll" title="Pause every sweep" aria-label="Pause every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
@@ -352,11 +357,6 @@
             </div>
             <button class="rt-dock-btn" type="button" id="sweepsFold" aria-expanded="true" title="Fold the sweeps down to their tabs">&#x2304;</button>
             <button class="rt-dock-btn" type="button" id="sweepsClose" title="Close the sweeps" aria-label="Close the sweeps">&#xd7;</button>
-          </div>
-          <div class="rt-swbusy" id="swBusy" hidden role="status">
-            <span id="swBusyText"></span>
-            <div class="rt-pbar" role="progressbar" aria-label="How far it has got"><i></i></div>
-            <button class="rt-dock-btn rt-ico" type="button" id="swBusyStop" title="Stop: the bench goes back as it was" aria-label="Stop"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 4h8v8H4z"/></svg></button>
           </div>
           <div class="rt-dock-body">
             <p id="swNone" class="rt-hint" hidden>Nothing is swept yet. Press <b>∿</b> beside a setting in a part’s panel to give it a range: every tab here works on the settings swept.</p>

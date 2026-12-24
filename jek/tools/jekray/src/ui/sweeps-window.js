@@ -53,20 +53,38 @@ const SW_ICONS = {
 };
 function swIcon(name) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = SW_ICONS[name]; return s; }
 
-/* what is being worked out, under the dock's head on every tab (folded too): a study (Scan, Optimise, Tolerance), with
-   its Stop, or the field rendered for a sweep's steps where its own row, which says so, is not in view (a strip above the
-   rows would push them from under the mouse as Play is pressed); the tab whose study it is marked with a dot */
+/* a sweep that plays slower than it asks for, or with steps left out: [in full, as its row has it, and in a few words] */
+function swSlow(el, path) {
+  const sw = el.sweeps && el.sweeps[path], pace = sweepPace(), r = fieldRendered && fieldRendered.rate;
+  if (!sw || pace === null || !isPlaying(el, path)) return null;
+  // (a clock held back by its steps shows them all, slower: only one that keeps its time skips any)
+  if (pace < 0.85) {
+    const at = fmtNum(+(sw.freq * pace).toPrecision(2)) + ' Hz, not ' + fmtNum(sw.freq);
+    return ['Playing at about ' + at + ': this computer takes longer to work out and draw a step than that allows.', 'Playing at about ' + at];
+  }
+  if (!sweepShowsField() || !r || r.achieved === null || r.achieved >= 0.85 * r.asked) return null;
+  const n = Math.max(1, Math.round(r.achieved)), of = Math.round(r.asked);
+  return ['Playing at about ' + n + ' of the ' + of + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.',
+    'Steps skipped: ' + n + ' of ' + of + ' a second drawn'];
+}
+/* what is being worked out, in the dock's head on every tab (folded too): a study (Scan, Optimise, Tolerance), with
+   its Stop, or, where a sweep's own row, which says so, is not in view, the field rendered for its steps or that it plays
+   slow; the tab whose study it is marked with a dot */
 export function swBusyNow() {
   const box = document.getElementById('swBusy'), dock = swDock();
   if (!box || dock.hidden) return;
   const j = studyJob, onRow = dock.dataset.tab === 'play' && !dock.classList.contains('rt-folded');
-  const a = j ? { text: studyText(j), frac: j.n ? j.i / j.n : null } : sweepJob && !onRow ? sweepJobSaid() : null;
+  const slow = !j && !onRow && !sweepJob && allSweeps().map(([el, path]) => swSlow(el, path)).find(s => s);
+  const a = j ? { text: studyText(j), frac: j.n ? j.i / j.n : null } : onRow ? null : sweepJob ? sweepJobSaid() : slow ? { text: slow[1], title: slow[0] } : null;
   box.hidden = !a;
   for (const t of dock.querySelectorAll('[data-swtab]')) t.classList.toggle('rt-working', !!j && t.dataset.swtab === j.tab);
   if (!a) return;
   box.classList.toggle('rt-stoppable', !!j || !!sweepJob);
-  document.getElementById('swBusyText').textContent = a.text;
+  const said = document.getElementById('swBusyText');
+  if (said.textContent !== a.text) said.textContent = a.text;
+  said.title = a.title || a.text;
   const bar = box.querySelector('.rt-pbar'), f = a.frac === null || a.frac === undefined ? null : Math.max(0, Math.min(1, a.frac));
+  bar.hidden = !!a.title;
   bar.classList.toggle('rt-busy', f === null);
   bar.firstElementChild.style.width = f === null ? '' : (100 * f).toFixed(1) + '%';
   if (f === null) bar.removeAttribute('aria-valuenow'); else bar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
@@ -261,13 +279,9 @@ function fillPlay() {
       tr._sync = () => {
         at.textContent = fmtStep(+getPath(el, path), (sw.max - sw.min) / fieldFramesOf(sw));
         if (document.activeElement !== slider) slider.value = String(Math.round(sweepFrac(el, path) * 1000));
-        const r = rendering(), stop = sweepStoppedAt(el, path), slow = sweepPace() !== null && sweepPace() < 0.85;
-        // (a clock held back by its steps shows them all, slower: only one that keeps its time skips any)
+        const r = rendering(), stop = sweepStoppedAt(el, path), slow = swSlow(el, path);
         status.textContent = r ? sweepJobSaid().text + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '')
-          : isPlaying(el, path) && slow
-            ? 'Playing at about ' + fmtNum(+(sw.freq * sweepPace()).toPrecision(2)) + ' Hz, not ' + fmtNum(sw.freq) + ': this computer takes longer to work out and draw a step than that allows.'
-            : sweepShowsField() && isPlaying(el, path) && sweepPace() !== null && fieldRendered && fieldRendered.rate && fieldRendered.rate.achieved !== null && fieldRendered.rate.achieved < 0.85 * fieldRendered.rate.asked
-              ? 'Playing at about ' + Math.max(1, Math.round(fieldRendered.rate.achieved)) + ' of the ' + Math.round(fieldRendered.rate.asked) + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.'
+          : slow ? slow[0]
             : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + '. Play takes it up again.' : '';
         const v0 = r ? null : sweepBack(el, path);
         back.hidden = v0 === null;

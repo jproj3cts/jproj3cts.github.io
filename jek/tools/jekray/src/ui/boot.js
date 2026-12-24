@@ -1,3 +1,4 @@
+import { labelBoxes } from './drawings.js';
 import { wireBoxes } from './boxes.js';
 import { boxTestKit, wireBoxFiles } from '../io/box-files.js';
 import { autosaveText, keeper, scheduleSave, wireAutosave } from '../io/autosave.js';
@@ -361,6 +362,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     traceInfo() { return { ms: lastTraceMs, light: lightMs(), current: lastTraceKey === traceKeyNow(), rays: lastTrace.rays.length, count: traceCount, taken: traceTaken, background: TW.n, stored: traceStore.size, restored: traceStoreHits }; },
     // fibres: join two ports by element name and port number; what a fibre photodiode reads
     connect(a, pa, b, pb, len, loss) { project.fibres = project.fibres || []; project.fibres.push({ id: uid(), a: [this.byName(a).id, pa], b: [this.byName(b).id, pb], len: len ?? 1, loss: loss ?? 0 }); traceScene(); },
+    // (tests) the names drawn on the 2D bench as last drawn: each one's box, css px
+    nameBoxes: () => Object.fromEntries([...labelBoxes].map(([id, b]) => [getEl(id).name, { x: b.x, y: b.y, w: b.w, h: b.h }])),
     elScreen(name) { const el = this.byName(name); return [sx(el.x), sy(el.y)]; },
     baseHandleScreen(name) { const B = baseHandlePos(this.byName(name)); return B ? [B.x, B.y] : null; },
     handleScreen(name) { const q = handlePos(this.byName(name)); return Array.isArray(q) ? q : [q.x, q.y]; },

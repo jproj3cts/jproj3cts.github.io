@@ -7,7 +7,7 @@ import { selected, applyHolders, getEl, holderOf, holderPost } from '../state/el
 import { onTab } from '../state/tabs.js';
 import { frame, toLocal } from '../core/mask.js';
 import {
-  H, W, canvas, setHoverPort, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, baseHandlePos, handleEl, handlePos,
+  H, W, canvas, pointName, setHoverPort, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, baseHandlePos, handleEl, handlePos,
   moveGrip, portAt, halfSize, inSolid, removeFibre, requestRender, squareCornerTake, squareMove, squareTake,
   squareTidy, selFibre, selFibreId, selection, setSelFibreId, setSelection, setSquareMode, squareOn, sx, sy, wx, wy
 } from './render.js';
@@ -410,7 +410,8 @@ export function wirePointer() {
       const sel = selected();
       let cls = turnHandleAt(px, py) ? 'rotate' : '';
       const sd = scaleDrawing();
-      if (!cls && (hitTest(px, py) || labelAt(px, py) || (sd && scaleGrips(sd).some(q => Math.hypot(px - q.at[0], py - q.at[1]) <= 7)) || (!partsLocked() && (portAt(px, py) || (selFibre() && (fibreGrip(selFibre(), px, py) || fibreAtPx(px, py) === selFibre())))))) cls = 'over';
+      const on = cls ? null : hitTest(px, py); pointName(on && e.pointerType !== 'touch' ? on.id : null);      // (its name shown, where a small view has left it out)
+      if (!cls && (on || labelAt(px, py) || (sd && scaleGrips(sd).some(q => Math.hypot(px - q.at[0], py - q.at[1]) <= 7)) || (!partsLocked() && (portAt(px, py) || (selFibre() && (fibreGrip(selFibre(), px, py) || fibreAtPx(px, py) === selFibre())))))) cls = 'over';
       canvas.classList.toggle('rotate', cls === 'rotate');
       canvas.classList.toggle('over', cls === 'over');
       // (a beam's radius and waist, off the parts and their handles)
@@ -540,7 +541,7 @@ export function wirePointer() {
 
   canvas.addEventListener('pointercancel', endPointer);
 
-  canvas.addEventListener('pointerleave', () => { document.getElementById('coords').textContent = ''; setHoverPort(null); beamHover(null); });
+  canvas.addEventListener('pointerleave', () => { document.getElementById('coords').textContent = ''; setHoverPort(null); pointName(null); beamHover(null); });
   for (const t of ['pointerdown', 'wheel']) canvas.addEventListener(t, () => beamHover(null), { passive: true });
 
   canvas.addEventListener('wheel', e => {

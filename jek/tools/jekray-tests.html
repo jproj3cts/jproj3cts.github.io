@@ -21512,6 +21512,27 @@ const TESTS = [
   },
   { group: 'Working on the bench' },
   {
+    name: 'Names on a small, crowded 2D view: one with no room is left out, none lies on another or on another part; the chosen part\u2019s and the one pointed at show; closer in, every name shows',
+    why: 'forty parts in five rows fitted small: names stepped down on to the next row\u2019s parts (SP-230). At 1 pixel a millimetre: names on names and on other parts\u2019 bodies (0), some shown and some not (1), one left out shows once its part is chosen, and once it is pointed at (1); at 5 pixels a millimetre all forty (1)',
+    want: 3, tol: 0, unit: ' of 3',
+    run: async J => {
+      const raf = async () => { for (let i = 0; i < 3; i++) await new Promise(r => rigWin().requestAnimationFrame(() => r())); }, els = [], names = () => J.nameBoxes(), cut = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+      for (let k = 0; k < 5; k++) for (let i = 0; i < 8; i++) els.push({ type: 'cube', name: 'Part number ' + (8 * k + i + 1), x: -120 + 34 * i, y: 80 - 36 * k, angle: 0, size: 20 });
+      J.load(Object.assign(bench('names', els), { view: { cx: 0, cy: 0, scale: 1 } })); J.setView({ cx: 0, cy: 0, scale: 1 }); J.select(null); await raf();
+      const N = names(), L = Object.entries(N), hid = els.map(e => e.name).filter(n => !N[n]), body = e => { const [x, y] = J.elScreen(e.name); return { x: x - 10, y: y - 10, w: 20, h: 20 }; };
+      const on = L.reduce((s, [a, p], i) => s + L.slice(i + 1).filter(([, q]) => cut(p, q)).length + els.filter(e => e.name !== a && cut(p, body(e))).length, 0), one = on === 0 && L.length >= 5 && hid.length > 0;
+      let two = false;
+      if (hid.length) {
+        J.select(hid[0]); await raf(); const chosen = !!names()[hid[0]]; J.select(null); await raf();
+        const b = rigDoc().getElementById('bench'), r = b.getBoundingClientRect(), [x, y] = J.elScreen(hid[1]); b.dispatchEvent(new (rigWin().PointerEvent)('pointermove', { pointerId: 3, pointerType: 'mouse', clientX: r.left + x, clientY: r.top + y, bubbles: true })); await raf();
+        two = chosen && !!names()[hid[1]] && !names()[hid[0]]; b.dispatchEvent(new (rigWin().PointerEvent)('pointerleave', { pointerId: 3 }));
+      }
+      J.setView({ cx: 0, cy: 0, scale: 5 }); await raf(); const three = Object.keys(names()).length === 40;
+      if (!(one && two && three)) console.warn('names in 2D', JSON.stringify({ on, shown: L.length, two, near: Object.keys(names()).length }));
+      return one + two + three;
+    },
+  },
+  {
     name: 'The light switch beside 2D / 3D: the three, the one in use marked, a press one Undo step, and the one alone on a narrow bench',
     why: 'the light model decides every figure and nothing on the bench said which it was in (US-83)',
     want: 1, tol: 0, unit: ' (1 = as described)',

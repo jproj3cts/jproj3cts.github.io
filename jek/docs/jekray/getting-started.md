@@ -47,7 +47,7 @@ Every bench in the **Examples** gallery works. Open one, change it, and press **
 
 **A group can turn.** Select a group (Ctrl+G groups what is selected) and, under **Turn the group**, choose the part it turns about: its **Spin** (°) turns the rest of the group round that part's centre, their angles with them. Give Spin a sweep from 0 to 360 and play it: a lighthouse's lenses round their lamp, a polygon scanner's mirrors, a disco ball.
 
-**Names on the bench** grow and shrink with the zoom, as parts do, and stay a gap apart along a row. **View › Display… › A fixed size on screen** keeps them one size however far you zoom (the size is kept with the bench); a figure's export still sizes them for the figure. **Names on the bench**, in the same window, hides them all or shows them again, and is kept with the bench.
+**Names on the bench** grow and shrink with the zoom, as parts do, and stay a gap apart along a row. With the bench drawn small and its parts close together, a name with no room beside the others is left out; the chosen part's and the one you point at always show. **View › Display… › A fixed size on screen** keeps them one size however far you zoom (the size is kept with the bench); a figure's export still sizes them for the figure. **Names on the bench**, in the same window, hides them all or shows them again, and is kept with the bench.
 
 ## The 3D view
 

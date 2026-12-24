@@ -278,3 +278,28 @@ test('a loop solved in time is said to hold its cavity only where it does: the P
     assert.match(String(rows.Lock), want);
   }
 });
+
+test('an interferometer locked on a fringe ends on its set point, wherever the other mirror stands', () => {
+  // a Michelson, one arm's mirror on a piezo, held at 1.2864 V while the other's is moved 7 nm at a time. The light traced
+  // where the servo leaves the piezo is the set point: the map's straight lines used to leave it up to 0.3 mV off
+  const els = [
+    { id: 'L', type: 'source', name: 'Laser', x: -80, y: 0, angle: 0, wavelength: 633, width: 4, rays: 11, gauss: true, w0: 2, pol: 'unpolarised', power: 1 },
+    { id: 'B', type: 'cube', name: 'Cube', x: -40, y: 0, angle: 0 },
+    { id: 'M', type: 'mirror', name: 'Far mirror', x: 5e-5, y: 0, angle: 180, length: 25.4 },
+    { id: 'Z', type: 'mirror', name: 'Piezo mirror', x: -40, y: 40, angle: -90, length: 25.4, piezo: true, piezoK: 20 },
+    { id: 'P', type: 'detector', name: 'PD', x: -40, y: -35, angle: 90, length: 3.6, material: 'si', gain: 10000 },
+    { id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 150, y: -30, angle: 0, sp: 0, kp: 1, ki: 10000, tsim: 0.01 },
+    { id: 'D', type: 'elec', kind: 'dc', name: 'Set point', x: 11, y: -240, angle: 0, v: 1.2864 }];
+  run(els, wires(['P', 0, 'S', 0], ['D', 0, 'S', 1], ['S', 2, 'Z', 0]), { light: { rays: false, envelope: true, field: false } });
+  const off = [], u = [];
+  for (let i = 0; i <= 10; i++) {
+    getEl('M').x = 5e-5 + i * 7e-6;
+    TRACE.setLastTraceKey(null); TRACE.traceScene();
+    const R = loopRun(), Q = R.servos.S;
+    assert.ok(!Q.notes.length && !Q.osc, JSON.stringify(Q.notes));
+    off.push(1e3 * (R.dets.P.V - 1.2864)); u.push(Q.u);
+  }
+  assert.ok(Math.max(...off.map(Math.abs)) < 0.02, 'off its set point, mV: ' + off.map(v => v.toFixed(4)));
+  // (and the piezo, at 20 nm a volt, has gone the 7 nm the far mirror did, each time)
+  for (let i = 1; i < u.length; i++) assert.ok(Math.abs(Math.abs(u[i] - u[i - 1]) * 20 - 7) < 0.002, i + ': ' + (u[i] - u[i - 1]) * 20 + ' nm');
+});

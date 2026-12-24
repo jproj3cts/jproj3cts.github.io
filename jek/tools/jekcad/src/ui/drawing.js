@@ -1,11 +1,11 @@
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { h } from '../../../shared/ui/dom.js';
 import { asmLeaves, edgeConnector, placed, turned3 } from '../core/assembly.js';
-import { SHEETS, VIEW_DIRS, dimGeom, drawSheet, drawnPoints, drawnSteps, dxfOfSheets, frameOf, framePoint, kernelViews, newSheet, nextLetter, pdfOfSheets, scaleText, sheetOf, stepOff } from '../core/drawing.js';
+import { SHEETS, VIEW_DIRS, allTidy, dimGeom, drawSheet, drawnPoints, drawnSteps, dxfOfSheets, frameOf, framePoint, kernelViews, layoutOf, newSheet, nextLetter, overallSizes, pdfOfSheets, scaleText, sheetOf, sizesGiven, stepOff } from '../core/drawing.js';
 import { partLook } from '../core/doc.js';
 import { sketchId } from '../core/sketch.js';
 import { kernelAsk } from '../page/kernel.js';
-import { app, askFirst, changed, checkpoint, editGate, emit, on, toast } from './app.js';
+import { app, askFirst, changed, checkpoint, editGate, emit, on, toast, toastOff } from './app.js';
 import { bomOf, studioMesh, studioParts } from './assembly.js';
 import { V } from './view3d.js';
 
@@ -17,13 +17,14 @@ import { V } from './view3d.js';
    corners and round edges of the model by the kernel's references, so it follows the model when it changes; also to
    a round edge's centre, and to a corner a section's cut makes (both by their edge: at, core/drawing.js normEnd).
    Tools: Dimension (two corners or centres and a place; a circle for its diameter, an arc for its radius, a tapped hole for
-   its thread), Angle (two straight lines and a place), Section (a line across a view), Detail (a circle on a view),
+   its thread), Angle (two straight lines and a place), Section (a line across a view, upright
+   or level as chosen on the sheet), Detail (a circle on a view),
    Note (text, with a leader to a corner or a round edge if the first click is on one), Balloon (a part's item in
    the bill of materials, on a leader to it). A click holds only to what is drawn (drwShown), and says so when what is
    under it cannot be held to. A drawing has sheets (core/drawing.js: the one open is read and
    written through the drawing); a dimension can carry a tolerance. The PDF has a page for each sheet.
    ========================================================================== */
-export const DR = { tool: 'select', data: null, key: '', located: {}, snaps: [], shown: new Map(), threads: [], pick: null, pick2: null, lines: [], hover: null, sel: null, cam: null, camOf: '', later: false, down: false, drag: null, mouse: null, drawn: null, detailC: null, bom: [], balloonNo: {}, noteTip: null };
+export const DR = { tool: 'select', data: null, key: '', located: {}, snaps: [], shown: new Map(), threads: [], pick: null, pick2: null, lines: [], hover: null, sel: null, cam: null, camOf: '', later: false, down: false, drag: null, mouse: null, drawn: null, detailC: null, way: 'v', material: '', listAsk: false, bom: [], balloonNo: {}, noteTip: null };
 const drwTab = id => app.file.tabs.find(t => t.id === id);
 /* what the drawing is of, as the kernel is asked: each part with its place */
 async function drwItems(D) {
@@ -92,13 +93,14 @@ export async function drwRegen() {
     const m = await sheetMarks(D, items);
     if (app.drw !== D) return null;
     Object.assign(DR, m);
-    if (DR.data) DR.data.bomRows = D.bom ? DR.bom : null;
+    if (DR.data) DR.data.bomRows = DR.bom;               // (used while the sheet shows them)
     app.result = { features: [], parts: [], frames: {}, vars: {}, errors: [], drw: true };
     app.sel = [];
     app.error = null; app.regenCount++;
     if (!DR.cam) fitSheet();
     emit('model', app.result);
     renderDrw();
+    if (DR.listAsk) listOver(D);
     return app.result;
   } catch (err) { app.error = err.message; toast('The drawing could not be made: ' + err.message, true); return null; } finally { app.busy = false; emit('busy'); }
 }
@@ -120,7 +122,15 @@ async function sheetMarks(D, items) {
   for (const d of D.dims) if (d.t === 'dia' && located[d.id] && located[d.id].a) { const lab = threadAt(located[d.id].a); if (lab) located[d.id].a = Object.assign({}, located[d.id].a, { label: lab }); }
   const bom = bomOf(items), balloonNo = {};
   for (const b of D.balloons || []) { const it = itemOf(b.a), row = it && bom.find(r => r.key === it.doc.id + '|' + it.part); if (row) balloonNo[b.id] = row.item; }
-  return { located, bom, balloonNo };
+  return { located, bom, balloonNo, material: bom.length && bom.every(b => b.material === bom[0].material) ? bom[0].material : '' };
+}
+/* the parts list just put on the sheet: which views it lies on all the same (put there by hand, or too large at a scale
+   that was chosen) */
+function listOver(D) {
+  DR.listAsk = false;
+  if (!D.tidy || !D.bom || !DR.bom.length) return;
+  const L = layoutOf(D, DR.data), on2 = L.views.filter(v => v.box && v.at[0] + v.w * v.s / 2 > L.foot[0] && v.at[1] + v.h * v.s / 2 > L.foot[1]);
+  if (on2.length) toast('The parts list lies on the ' + on2.map(v => vnameOf(v).toLowerCase()).join(' and the ') + ' view: drag the view away, or choose a smaller scale');
 }
 /* ---------- the sheet on the screen ---------- */
 /* the sheet the page is on, and its size: what the zoom belongs to */
@@ -136,7 +146,8 @@ const drwScr = p => [DR.cam.x + p[0] * DR.cam.z, DR.cam.y + p[1] * DR.cam.z];
 const drwMm = (sx, sy) => [(sx - DR.cam.x) / DR.cam.z, (sy - DR.cam.y) / DR.cam.z];
 const drwToday = () => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const drwSource = D => { const t = drwTab(D.of); return t ? t.name : ''; };
-const drwOpts = D => ({ located: DR.located, date: drwToday(), source: drwSource(D), picked: DR.sel, bom: DR.bom, balloonNo: DR.balloonNo, sheetNo: [D.at + 1, D.sheets.length] });
+const drwOpts = D => ({ located: DR.located, date: drwToday(), source: drwSource(D), picked: DR.sel, bom: DR.bom, balloonNo: DR.balloonNo, material: DR.material, sheetNo: [D.at + 1, D.sheets.length] });
+const vnameOf = v => (v.dir === 'section' ? 'Section ' + v.label + '-' + v.label : v.dir === 'detail' ? 'Detail ' + v.label : VIEW_DIRS[v.dir].name);
 /* a view's own coordinates of a point on the sheet */
 const sheetToView = (v, q) => [v.c[0] + (q[0] - v.at[0]) / v.s, v.c[1] - (q[1] - v.at[1]) / v.s];
 /* what each dimension read when it was last on the sheet, for the list to name it by once what it held to has gone; and
@@ -184,21 +195,28 @@ export function drawDrw(c) {
   if ((DR.tool === 'section' || DR.tool === 'detail') && DR.mouse) {
     const q = drwMm(DR.mouse.sx, DR.mouse.sy), v = DR.detailC ? L.views.find(x => x.id === DR.detailC.view) : drwViewAt(DR.mouse.sx, DR.mouse.sy, DR.tool === 'section');
     c.setLineDash([8, 3, 2, 3]); c.strokeStyle = hot; c.lineWidth = 1.5;
-    if (v && DR.tool === 'section') { const sq = drwSectionSnap(v, q, DR.mouse.shift), ext = 6, a = DR.mouse.shift ? [v.at[0] - v.w * v.s / 2 - ext, sq[1]] : [sq[0], v.at[1] - v.h * v.s / 2 - ext], b = DR.mouse.shift ? [v.at[0] + v.w * v.s / 2 + ext, sq[1]] : [sq[0], v.at[1] + v.h * v.s / 2 + ext]; c.beginPath(); c.moveTo(X(a[0]), Y(a[1])); c.lineTo(X(b[0]), Y(b[1])); c.stroke(); }
+    if (v && DR.tool === 'section') { const lv = secLevel(DR.mouse.shift), sq = drwSectionSnap(v, q, lv), ext = 6, hw = v.w * v.s / 2 + ext, hh = v.h * v.s / 2 + ext; c.beginPath(); c.moveTo(X(lv ? v.at[0] - hw : sq[0]), Y(lv ? sq[1] : v.at[1] - hh)); c.lineTo(X(lv ? v.at[0] + hw : sq[0]), Y(lv ? sq[1] : v.at[1] + hh)); c.stroke(); }
     if (v && DR.tool === 'detail' && DR.detailC) { const C = DR.detailC.sheet; c.beginPath(); c.arc(X(C[0]), Y(C[1]), Math.hypot(q[0] - C[0], q[1] - C[1]) * z, 0, 2 * Math.PI); c.stroke(); }
     c.setLineDash([]);
+  }
+  // a view being dragged that is held in line with another: the line, through both
+  const dv = DR.drag && DR.drag.kind === 'view' && DR.drag.moved && L.views.find(x => x.id === DR.drag.id), of = dv && dv.line && L.views.find(x => x.id === dv.line.of);
+  if (of && !D.views.find(x => x.id === dv.id).free) {
+    const k = dv.line.k, h2 = v => (k ? v.w : v.h) * v.s / 2, y = (k ? Y : X)(of.at[k]), ends = [...[of, dv].flatMap(v => [v.at[1 - k] - h2(v), v.at[1 - k] + h2(v)])], a = (k ? X : Y)(Math.min(...ends) - 6), b = (k ? X : Y)(Math.max(...ends) + 6);
+    c.setLineDash([5, 4]); c.strokeStyle = blue; c.lineWidth = 1; c.beginPath(); if (k) { c.moveTo(a, y); c.lineTo(b, y); } else { c.moveTo(y, a); c.lineTo(y, b); } c.stroke(); c.setLineDash([]);
   }
   c.restore();
   drwHintShown();
 }
 /* what the tool chosen asks for next, in the hint line */
 export function drwHint() {
-  const two = DR.pick && DR.pick2;
+  const two = DR.pick && DR.pick2, g = DR.drag, D = app.drw, L = DR.drawn && DR.drawn.layout, dv = g && g.kind === 'view' && g.moved && L && L.views.find(v => v.id === g.id);
+  if (dv && dv.line) return D.views.find(v => v.id === dv.id).free ? 'Out of line with the ' + vnameOf(L.views.find(v => v.id === dv.line.of)).toLowerCase() + ' view · Let go of Shift to put it back in line' : 'Stays in line with the ' + vnameOf(L.views.find(v => v.id === dv.line.of)).toLowerCase() + ' view · Hold Shift to put it anywhere';
   return { dim: two ? 'Dimension: click where it goes. Above or below measures across, beside measures up; hold Shift to measure along' : DR.pick ? 'Dimension: click the second corner or centre, in the same view · Esc: start again' : 'Dimension: click two corners or centres of a view, then where it goes; or a circle for its diameter, an arc for its radius',
     ang: DR.lines.length === 2 ? 'Angle: click where it goes' : DR.lines.length ? 'Angle: click the second straight line, in the same view · Esc: start again' : 'Angle: click two straight lines of a view, then where it goes',
     note: DR.noteTip ? 'Note: click where its text goes' : 'Note: click where the text goes; for a leader, click a corner or a round edge first',
     balloon: 'Balloon: click a corner or a round edge of a part, in any view',
-    section: 'Section: click in a view where it cuts, up the view · Hold Shift to cut across the view',
+    section: 'Section: click in a view where the ' + (DR.way === 'h' ? 'level' : 'upright') + ' cut goes · Shift: ' + (DR.way === 'h' ? 'upright' : 'level'),
     detail: DR.detailC ? 'Detail: click how far round it goes' : 'Detail: click the middle of what to enlarge' }[DR.tool] || 'Drag a view, a dimension or a note to move it · Right-drag or middle-drag: pan · Wheel: zoom · F: fit the sheet';
 }
 function drwHintShown() { const el = document.getElementById('hint'), t = drwHint(); if (el && app.drw && el.textContent !== t) el.textContent = t; }
@@ -307,6 +325,16 @@ function rimAt(v, q) {
   }
   return best;
 }
+/* whether a section's cut goes level (across the view): as chosen on the sheet, and the other way with Shift */
+const secLevel = shift => (DR.way === 'h') !== !!shift;
+/* the choice, on the sheet while the Section tool is on */
+function secChoice() {
+  const old = document.getElementById('drwWay');
+  if (DR.tool !== 'section' || !app.drw) { if (old) old.remove(); return; }
+  const way = (k, label, tip) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(DR.way === k), class: DR.way === k ? 'on' : '', 'data-way': k, title: tip, onclick: () => { DR.way = k; secChoice(); emit('view'); } }, h('span', { class: 'cad-wayline ' + k, 'aria-hidden': 'true' }), label);
+  const box = h('div', { class: 'cad-secway', id: 'drwWay' }, h('span', null, 'Cut line'), h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': 'Which way the section cuts' }, way('v', 'Upright', 'The cut goes up the view'), way('h', 'Level', 'The cut goes across the view')));
+  if (old) old.replaceWith(box); else document.getElementById('stage').append(box);
+}
 /* where a section line through a point of a view goes: up the view (Shift: across it), held to a hole's centre or a
    corner within a few pixels */
 function drwSectionSnap(v, q, across) {
@@ -352,7 +380,7 @@ export function drwDown(e, sx, sy) {
   DR.sel = mk ? mk.id : d ? d.id : null;
   if (mk) DR.drag = { kind: mk.kind, id: mk.id, x: sx, y: sy, moved: false };
   else if (d) DR.drag = { kind: 'dim', id: d.id, x: sx, y: sy, moved: false };
-  else if (v) DR.drag = { kind: 'view', id: v.id, x: sx, y: sy, moved: false, at: v.at.slice() };
+  else if (v) DR.drag = { kind: 'view', id: v.id, x: sx, y: sy, moved: false, at: v.at.slice(), had: D.views.find(x => x.id === v.id).at };
   emit('view'); renderDrw();
 }
 export function drwMove(e, sx, sy) {
@@ -364,7 +392,7 @@ export function drwMove(e, sx, sy) {
     const dx = (sx - g.x) / DR.cam.z, dy = (sy - g.y) / DR.cam.z;
     if (!g.moved) { if (Math.hypot(sx - g.x, sy - g.y) < 4) return; if (!editGate()) { DR.drag = null; return; } checkpoint(); g.moved = true; }
     if (g.kind === 'note' || g.kind === 'balloon') { const o = (g.kind === 'note' ? D.notes : D.balloons).find(x => x.id === g.id); if (o) { if (g.kind === 'note') o.at = [o.at[0] + dx, o.at[1] + dy]; else o.off = [o.off[0] + dx, o.off[1] + dy]; } g.x = sx; g.y = sy; emit('view'); return; }
-    if (g.kind === 'view') { const v = D.views.find(x => x.id === g.id); v.at = [g.at[0] + dx, g.at[1] + dy]; }
+    if (g.kind === 'view') { const v = D.views.find(x => x.id === g.id); v.at = [g.at[0] + dx, g.at[1] + dy]; if (D.tidy) { if (e.shiftKey) v.free = true; else delete v.free; } }
     else {
       const d = D.dims.find(x => x.id === g.id), geo = DR.drawn.dims.find(x => x.id === g.id);
       if (d && geo) {
@@ -382,6 +410,12 @@ export function drwMove(e, sx, sy) {
 export async function drwUp(e, sx, sy) {
   const D = app.drw, g = DR.drag; DR.drag = null;
   if (!D) return;
+  if (g && g.kind === 'view' && g.moved && D.tidy) {
+    // (kept where it stands, in line; one that could not go that way is as it was, and no step for Undo)
+    const v = D.views.find(x => x.id === g.id), at = layoutOf(D, DR.data).views.find(x => x.id === g.id).at.map(x => +x.toFixed(3));
+    if (!v.free && Math.hypot(at[0] - g.at[0], at[1] - g.at[1]) < 0.01) { if (g.had) v.at = g.had; else delete v.at; app.history.pop(); emit('history'); emit('view'); return; }
+    v.at = at;
+  }
   if (g && g.kind !== 'pan' && g.moved) { changed(); return; }
   if (g) return;
   if (e.button !== 0) return;
@@ -410,16 +444,16 @@ export async function drwUp(e, sx, sy) {
     if (!refs[0]) { toast('That part could not be held to', true); return; }
     checkpoint();
     D.balloons.push({ id: sketchId('b'), view: sn.view, a: refs[0], off: [12, -12] });
-    if (!D.bom) { D.bom = true; toast('The bill of materials is shown on this sheet: untick it in the panel to take it off'); }
+    if (!D.bom) { D.bom = DR.listAsk = true; toast('The bill of materials is shown on this sheet: untick it in the panel to take it off'); }
     changed(); return;
   }
   if (DR.tool === 'section') {
     const v = drwViewAt(sx, sy, true);
-    if (!v) { toast('Click in the front, top or right view (or another square-on view) where the section cuts it: up the view, or across it with Shift'); return; }
+    if (!v) { toast('Click in the front, top or right view (or another square-on view) where the section cuts it'); return; }
     if (!editGate()) return;
-    const sq = drwSectionSnap(v, drwMm(sx, sy), e.shiftKey);
+    const lv = secLevel(e.shiftKey), sq = drwSectionSnap(v, drwMm(sx, sy), lv);
     checkpoint();
-    D.views.push({ id: sketchId('v'), dir: 'section', of: v.id, axis: e.shiftKey ? 'h' : 'v', pos: +sq[2].toFixed(6), label: nextLetter(D) });
+    D.views.push({ id: sketchId('v'), dir: 'section', of: v.id, axis: lv ? 'h' : 'v', pos: +sq[2].toFixed(6), label: nextLetter(D) });
     setDrwTool('select'); DR.key = ''; changed(); return;
   }
   if (DR.tool === 'detail') {
@@ -491,8 +525,9 @@ export function drwKey(k) {
   if (k === 'f') { fitSheet(); emit('view'); return true; }
   return false;
 }
+const SEC_SAYS = 'Click in a view where the section cuts it. Shift: the other way';
 const DRW_ACTS = ['overall', 'fit', 'pdf', 'dxf'];             // (the bar's buttons that do something at once)
-export function setDrwTool(t) { DR.tool = t; DR.pick = DR.pick2 = DR.hover = DR.detailC = DR.noteTip = null; DR.lines = []; for (const b of document.querySelectorAll('#drwBar [data-drw]')) { b.classList.toggle('on', b.dataset.drw === t); if (!DRW_ACTS.includes(b.dataset.drw)) b.setAttribute('aria-pressed', String(b.dataset.drw === t)); } if (t === 'section') toast('Click in a view where the section cuts it: up the view, or across it with Shift held'); emit('view'); }
+export function setDrwTool(t) { DR.tool = t; DR.pick = DR.pick2 = DR.hover = DR.detailC = DR.noteTip = null; DR.lines = []; for (const b of document.querySelectorAll('#drwBar [data-drw]')) { b.classList.toggle('on', b.dataset.drw === t); if (!DRW_ACTS.includes(b.dataset.drw)) b.setAttribute('aria-pressed', String(b.dataset.drw === t)); } secChoice(); if (t === 'section') toast(SEC_SAYS); else toastOff(SEC_SAYS); emit('view'); }
 /* a dimension, a note or a balloon taken off the sheet */
 export function deleteDim(id) { const D = app.drw; if (!D || !editGate()) return; checkpoint(); D.dims = D.dims.filter(d => d.id !== id); D.notes = D.notes.filter(d => d.id !== id); D.balloons = D.balloons.filter(d => d.id !== id); if (DR.sel === id) DR.sel = null; changed(); }
 /* a note's words, typed in the page's own window (Return starts a new line): the text, or null if it was left */
@@ -548,13 +583,13 @@ export function removeView(id) {
   for (let k = 0; k < 3; k++) for (const v of D.views) if (gone.has(v.of)) gone.add(v.id);
   D.views = D.views.filter(v => !gone.has(v.id)); D.dims = D.dims.filter(d => !gone.has(d.view));
 }
-/* the view's whole size across and up, on the front, top and right views that have none */
+/* the model's overall sizes, each once on the sheet: on the front view what it shows, the rest on the top or the right one */
 export function addOverall() {
-  const D = app.drw; if (!D || !editGate()) return;
+  const D = app.drw; if (!D || !DR.drawn || !editGate()) return;
+  const vs = DR.drawn.layout.views, add = overallSizes(vs, sizesGiven(D, vs, DR.drawn.dims));
+  if (!add.length) { toast(overallSizes(vs).length ? 'The overall sizes are on the sheet already' : 'Overall sizes go on a front, top or side view: tick one under Views'); return; }
   checkpoint();
-  let n = 0;
-  for (const v of D.views) { if (v.dir === 'iso') continue; for (const axis of v.dir === 'front' ? ['x', 'y'] : v.dir === 'top' ? ['y'] : v.dir === 'right' ? ['x'] : []) if (!D.dims.some(d => d.t === 'ext' && d.view === v.id && d.axis === axis)) { D.dims.push({ id: sketchId('q'), view: v.id, t: 'ext', axis, off: axis === 'x' ? 10 : -10 }); n++; } }
-  if (!n) { app.history.pop(); toast('The overall sizes are on the sheet already'); return; }
+  for (const x of add) D.dims.push({ id: sketchId('q'), view: x.view, t: 'ext', axis: x.axis, off: x.axis === 'x' ? 10 : -10 });
   changed();
 }
 /* ---------- the drawing's side panel ---------- */
@@ -578,18 +613,19 @@ export function renderDrw() {
   DR.later = false; DR.panelOf = D;
   const set = (fn, quiet) => { if (!editGate()) { renderDrw(); return; } checkpoint(); fn(); if (!quiet) { DR.key = ''; } changed(); };
   const sel = (id, label, options, value, onPick) => h('div', { class: 'cad-frow' }, h('label', { for: id }, label), h('select', { id, onchange: e => onPick(e.target.value) }, ...options.map(([v, t]) => h('option', Object.assign({ value: v }, String(v) === String(value) ? { selected: '' } : {}), t))));
-  const txt = (key, label) => h('div', { class: 'cad-frow' }, h('label', { for: 'drw-' + key }, label), h('input', { type: 'text', id: 'drw-' + key, value: (D.title && D.title[key]) || '', spellcheck: 'false', maxlength: '120', onkeydown: e => e.stopPropagation(), onchange: e => set(() => { D.title = Object.assign({}, D.title); if (e.target.value.trim()) D.title[key] = e.target.value.trim(); else delete D.title[key]; }, true) }));
+  const txt = (key, label, from) => h('div', { class: 'cad-frow' }, h('label', { for: 'drw-' + key }, label), h('input', { type: 'text', placeholder: from || '', title: from ? 'From the part: type here to say something else' : '', id: 'drw-' + key, value: (D.title && D.title[key]) || '', spellcheck: 'false', maxlength: '120', onkeydown: e => e.stopPropagation(), onchange: e => set(() => { D.title = Object.assign({}, D.title); if (e.target.value.trim()) D.title[key] = e.target.value.trim(); else delete D.title[key]; }, true) }));
   const check = (id, label, on2, fn) => h('label', { class: 'cad-check' }, h('input', Object.assign({ type: 'checkbox', id, onchange: e => set(() => fn(e.target.checked), true) }, on2 ? { checked: '' } : {})), ' ' + label);
   const src = drwTab(D.of), sources = app.file.tabs.filter(t => t.kind !== 'drawing').map(t => [t.id, (t.kind === 'assembly' ? 'Assembly: ' : 'Part Studio: ') + t.name]);
   const parts = src && src.kind === 'studio' ? ((DR.partsOf && DR.partsOf.id === src.id ? DR.partsOf.list : []) || []) : [];
   const L = DR.drawn && DR.drawn.layout;
-  const vname = v => (v.dir === 'section' ? 'Section ' + v.label + '-' + v.label : v.dir === 'detail' ? 'Detail ' + v.label : VIEW_DIRS[v.dir].name);
+  const vname = vnameOf;
   const derived = D.views.filter(v => v.dir === 'section' || v.dir === 'detail');
   const sheetRow = h('div', { class: 'cad-frow cad-sheets' }, h('label', { for: 'drw-at' }, 'Sheet'),
     h('select', { id: 'drw-at', onchange: e => setSheet(+e.target.value) }, ...D.sheets.map((sh, k) => h('option', Object.assign({ value: k }, k === D.at ? { selected: '' } : {}), (k + 1) + '. ' + sh.name))),
     h('button', { type: 'button', class: 'cad-eye', id: 'drwSheetAdd', title: 'Add a sheet', 'aria-label': 'Add a sheet', 'data-icon': 'new', onclick: () => addSheet() }),
-    h('button', { type: 'button', class: 'cad-eye', id: 'drwSheetName', title: 'Rename this sheet', 'aria-label': 'Rename this sheet', 'data-icon': 'text', onclick: () => { const v = prompt('Name of this sheet', D.sheets[D.at].name); if (v && v.trim()) set(() => { D.sheets[D.at].name = v.trim().slice(0, 60); }, true); } }),
-    D.sheets.length > 1 ? h('button', { type: 'button', class: 'cad-eye', id: 'drwSheetDel', title: 'Delete this sheet', 'aria-label': 'Delete this sheet', 'data-icon': 'trash', onclick: () => deleteSheet() }) : null);
+    h('button', { type: 'button', class: 'cad-eye', id: 'drwSheetName', title: 'Rename this sheet', 'aria-label': 'Rename this sheet', 'data-icon': 'pencil', onclick: () => { const v = prompt('Name of this sheet', D.sheets[D.at].name); if (v && v.trim()) set(() => { D.sheets[D.at].name = v.trim().slice(0, 60); }, true); } }),
+    // (always there, so that no other button comes to stand where it was)
+    h('button', Object.assign({ type: 'button', class: 'cad-eye', id: 'drwSheetDel', title: D.sheets.length > 1 ? 'Delete this sheet' : 'A drawing keeps at least one sheet', 'aria-label': 'Delete this sheet', 'data-icon': 'trash', onclick: () => deleteSheet() }, D.sheets.length > 1 ? {} : { disabled: '' })));
   // the dimension chosen: its tolerance, and text before and after it
   const dsel = D.dims.find(d => d.id === DR.sel), T = dsel && dsel.tol;
   const tolBox = dsel ? (() => {
@@ -619,19 +655,19 @@ export function renderDrw() {
   const rows = [sheetRow, h('h2', { class: 'cad-shead' }, 'This drawing'),
     sel('drw-of', 'Of', sources, D.of, v => set(() => { D.of = v; D.part = null; for (const sh of D.sheets) { sh.dims = sh.dims.filter(d => d.t === 'ext'); sh.balloons = []; sh.notes = sh.notes.map(n => { const { view, a, ...rest } = n; void view; void a; return rest; }); } })),
     src && src.kind === 'studio' ? sel('drw-part', 'Part', [['', 'All its parts'], ...parts], D.part || '', v => set(() => { D.part = v || null; for (const sh of D.sheets) { sh.dims = sh.dims.filter(d => d.t === 'ext' || !v || d.a.ref.part === v); sh.balloons = sh.balloons.filter(b => !v || b.a.ref.part === v); } })) : null,
-    sel('drw-sheet', 'Sheet', Object.keys(SHEETS).map(k => [k, k + ' (' + SHEETS[k][0] + ' × ' + SHEETS[k][1] + ' mm)']), D.sheet, v => set(() => { D.sheet = v; for (const x of D.views) delete x.at; DR.cam = null; }, true)),
-    sel('drw-scale', 'Scale', [[0, 'To fit' + (L && !D.scale ? ' (' + scaleText(L.s) + ')' : '')], ...[10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02].map(k => [k, scaleText(k)])], D.scale || 0, v => set(() => { D.scale = +v || 0; for (const x of D.views) delete x.at; }, true)),
+    sel('drw-sheet', 'Sheet', Object.keys(SHEETS).map(k => [k, k + ' (' + SHEETS[k][0] + ' × ' + SHEETS[k][1] + ' mm)']), D.sheet, v => set(() => { D.sheet = v; for (const x of D.views) { delete x.at; delete x.free; } DR.cam = null; }, true)),
+    sel('drw-scale', 'Scale', [[0, 'To fit' + (L && !D.scale ? ' (' + scaleText(L.s) + ')' : '')], ...[10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02].map(k => [k, scaleText(k)])], D.scale || 0, v => set(() => { D.scale = +v || 0; for (const x of D.views) { delete x.at; delete x.free; } }, true)),
     check('drw-hidden', 'Show hidden lines, dashed', D.hidden, v => { D.hidden = v; }),
     check('drw-marks', 'Centre marks on holes and round edges', D.marks, v => { D.marks = v; }),
-    check('drw-bom', 'Bill of materials on this sheet', D.bom, v => { D.bom = v; for (const x of D.views) delete x.at; }),
+    check('drw-bom', 'Bill of materials on this sheet', D.bom, v => { D.bom = v; DR.listAsk = v; if (!D.tidy) for (const x of D.views) delete x.at; }),
     h('h2', { class: 'cad-shead' }, 'Views'),
-    h('div', { class: 'cad-drwviews' }, ...Object.keys(VIEW_DIRS).map(k => h('label', { class: 'cad-check' }, h('input', Object.assign({ type: 'checkbox', 'data-view': k, onchange: e => set(() => { if (e.target.checked) D.views.push({ id: sketchId('v'), dir: k }); else for (const v of D.views.filter(x => x.dir === k)) removeView(v.id); for (const x of D.views) if (VIEW_DIRS[x.dir]) delete x.at; }) }, D.views.some(v => v.dir === k) ? { checked: '' } : {})), ' ' + VIEW_DIRS[k].name))),
+    h('div', { class: 'cad-drwviews' }, ...Object.keys(VIEW_DIRS).map(k => h('label', { class: 'cad-check' }, h('input', Object.assign({ type: 'checkbox', 'data-view': k, onchange: e => set(() => { if (e.target.checked) D.views.push({ id: sketchId('v'), dir: k }); else for (const v of D.views.filter(x => x.dir === k)) removeView(v.id); for (const x of D.views) if (VIEW_DIRS[x.dir]) { delete x.at; delete x.free; } }) }, D.views.some(v => v.dir === k) ? { checked: '' } : {})), ' ' + VIEW_DIRS[k].name))),
     derived.length ? h('ul', { class: 'cad-plist', id: 'drwDerived' }, ...derived.map(v => { const P = D.views.find(x => x.id === v.of); return h('li', { class: 'cad-irow', 'data-dview': v.id },
       h('span', { class: 'nm' }, vname(v) + ' · of the ' + (P ? vname(P).toLowerCase() : '?') + ' view'),
       v.dir === 'section' ? h('button', { type: 'button', class: 'cad-eye', title: 'Look from the other side', 'aria-label': 'Flip ' + vname(v), 'data-icon': 'flip', onclick: () => set(() => { if (v.flip) delete v.flip; else v.flip = true; }) }) : null,
       v.dir === 'detail' ? h('select', { class: 'cad-dk', 'aria-label': 'Scale of ' + vname(v) + ' against the sheet', onchange: e => set(() => { v.k = +e.target.value; delete v.at; }, true) }, ...[1.5, 2, 3, 4, 5, 10].map(k => h('option', Object.assign({ value: k }, k === v.k ? { selected: '' } : {}), '×' + k))) : null,
       h('button', { type: 'button', class: 'cad-eye', title: 'Take ' + vname(v) + ' off the sheet', 'aria-label': 'Delete ' + vname(v), 'data-icon': 'trash', onclick: () => set(() => removeView(v.id)) })); })) : h('p', { class: 'cad-empty' }, 'Section cuts a view along a line; Detail draws a circle of a view larger.'),
-    h('h2', { class: 'cad-shead' }, 'Title block'), txt('title', 'Title'), txt('by', 'Drawn by'), txt('material', 'Material'), txt('number', 'Drawing no.'), txt('note', 'Note'),
+    h('h2', { class: 'cad-shead' }, 'Title block'), txt('title', 'Title'), txt('by', 'Drawn by'), txt('material', 'Material', allTidy(D) ? DR.material : ''), txt('number', 'Drawing no.'), txt('note', 'Note'),
     h('h2', { class: 'cad-shead' }, 'Dimensions (' + (n => D.dims.length - n + (n ? ', and ' + n + ' lost' : ''))(DR.drawn && DR.data ? D.dims.filter(d => !DR.drawn.dims.some(x => x.id === d.id)).length : 0) + ')'),
     D.dims.length ? h('ul', { class: 'cad-plist', id: 'drwDims' }, ...D.dims.map(d => { const g = DR.drawn && DR.drawn.dims.find(x => x.id === d.id), v = D.views.find(x => x.id === d.view); return h('li', { class: 'cad-irow' + (DR.sel === d.id ? ' picked' : '') + (g ? '' : ' hid'), 'data-dim': d.id, title: g ? 'Click to select; drag it on the sheet to move it' : 'What this held to is no longer on the model', onclick: e => { if (e.target.closest('button')) return; DR.sel = d.id; emit('view'); renderDrw(); } },
       h('span', { class: 'nm' }, (g ? dimSays(d, g) : 'lost' + (dimWas.has(d.id) ? ' (was ' + dimWas.get(d.id).text + ')' : '')) + ' · ' + (v ? vname(v) : '?') + DIM_KIND[d.t]), h('button', { type: 'button', class: 'cad-eye', title: 'Delete this dimension', 'aria-label': 'Delete this dimension', 'data-icon': 'trash', onclick: () => deleteDim(d.id) })); }))
@@ -657,7 +693,7 @@ async function drwPages() {
     const got = await kernelAsk('drawing', { items, views: kernelViews(Dk) });
     const data = { views: Object.fromEntries((got || []).map(g => [g.id, g])) }, m = await sheetMarks(Dk, items);
     if (Dk.bom) data.bomRows = m.bom;
-    pages.push({ D: Dk, data, opts: { located: m.located, date: drwToday(), source: drwSource(D), bom: m.bom, balloonNo: m.balloonNo, sheetNo: [k + 1, D.sheets.length] } });
+    pages.push({ D: Dk, data, opts: { located: m.located, date: drwToday(), source: drwSource(D), bom: m.bom, balloonNo: m.balloonNo, material: m.material, sheetNo: [k + 1, D.sheets.length] } });
   }
   return app.drw === D ? pages : null;
 }
@@ -699,12 +735,15 @@ export function wireDrawing() {
     if (!stay) { DR.cam = null; DR.sel = null; }
     else if (![...app.drw.dims, ...app.drw.notes, ...app.drw.balloons].some(x => x.id === DR.sel)) DR.sel = null;
     DR.pick = DR.pick2 = DR.detailC = DR.noteTip = DR.hover = null; DR.lines = []; DR.tool = tool;
+    secChoice();
     if (!app.drw) return;
     DR.key = '';
     if (!stay) setDrwTool('select');
   });
   on('model', () => { if (app.drw) { const src = drwTab(app.drw.of); if (src && src.kind === 'studio') studioParts(src).then(ps => { if (!ps) return; const list = ps.map((p, i) => [p.id, partLook(src, p.id, i).name]); if (!DR.partsOf || DR.partsOf.id !== src.id || JSON.stringify(DR.partsOf.list) !== JSON.stringify(list)) { DR.partsOf = { id: src.id, list }; renderDrw(); } }); } });
   wireNote();
+  // (Shift pressed or let go with the pointer still: the line of a section, or a dimension, as it would go now)
+  for (const ev of ['keydown', 'keyup']) window.addEventListener(ev, e => { if (e.key === 'Shift' && app.drw && DR.mouse) { DR.mouse.shift = ev === 'keydown'; emit('view'); } });
   // (the panel left as it is while something in it is typed in or pressed, and made again after: renderDrw)
   const box = document.getElementById('drwSide');
   box.addEventListener('focusout', drwPanelLater);

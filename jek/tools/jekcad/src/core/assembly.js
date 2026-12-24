@@ -43,8 +43,9 @@ function asmConn(c) {
   const z = asmUnit(asmFin3(c.z, [0, 0, 1]));
   let x = asmFin3(c.x, [1, 0, 0]); x = [0, 1, 2].map(i => x[i] - z[i] * asmDot(x, z));
   if (Math.hypot(...x) < 1e-9) x = Math.abs(z[2]) < 0.9 ? asmCross([0, 0, 1], z) : [1, 0, 0];
+  // (back: its x is the opposite of the one its face or edge gives, chosen when the mate was made: wayRound)
   // (leaf: on a sub-assembly, the path of the part in it the connector is on; o, z and x are in the sub-assembly's frame)
-  return Object.assign({ inst: c.inst, o: asmFin3(c.o, [0, 0, 0]), z, x: asmUnit(x) }, asmStr(c.leaf, 400) ? { leaf: c.leaf } : {}, asmStr(c.face, 160) ? { face: c.face } : {}, c.round ? { round: true } : {}, c.on === 'edge' || c.on === 'vertex' ? { on: c.on } : {});
+  return Object.assign({ inst: c.inst, o: asmFin3(c.o, [0, 0, 0]), z, x: asmUnit(x) }, asmStr(c.leaf, 400) ? { leaf: c.leaf } : {}, asmStr(c.face, 160) ? { face: c.face } : {}, c.round ? { round: true } : {}, c.on === 'edge' || c.on === 'vertex' ? { on: c.on } : {}, c.back ? { back: true } : {});
 }
 export function normAsm(a, n) {
   a = a && typeof a === 'object' ? a : {};
@@ -288,6 +289,20 @@ function mateSet(m, IA, IB, moveA, about) {
   const oa = placed(IA, m.a.o), ob = placed(IB, m.b.o), zb = turned3(IB, m.b.z), d = [0, 1, 2].map(i => oa[i] - ob[i] - (m.off || 0) * zb[i]), al = asmDot(d, zb);
   const slides = m.t === 'slider' || m.t === 'cylindrical', out = m.t === 'planar' ? zb.map(v => v * al) : slides ? d.map((v, i) => v - (al - overLimit(m, IA, IB)) * zb[i]) : d;
   I.p = I.p.map((v, i) => v + (moveA ? -out[i] : out[i]));
+}
+/* the ways round a new mate can be made, the one that turns its first part least to begin with: [{ a, flip }]. A connector's
+   directions come from how its edge or face happens to run, so either end of its z and of its x will do. Two flat
+   faces always meet face to face, however far that turns the part: that is what putting one on the other means; there only
+   the turn about their normal is chosen. As good as each other: the plain way first */
+export function waysRound(m, IA, IB) {
+  const flat = c => !c.round && !c.on, out = [];
+  for (const flip of flat(m.a) && flat(m.b) ? [false] : [false, true]) for (const back of [false, true]) {
+    const a = Object.assign({}, m.a), I = { p: IA.p.slice(), q: IA.q.slice() };
+    if (back) { a.x = a.x.map(v => -v); a.back = true; }
+    mateSet(Object.assign({}, m, { a, flip, lo: undefined, hi: undefined }), I, IB, true, true);
+    out.push({ a, flip, turn: 2 * Math.acos(Math.min(1, Math.abs(I.q.reduce((s, v, i) => s + v * IA.q[i], 0)))) });
+  }
+  return out.map((w, i) => [w, i]).sort((u, v) => (Math.abs(u[0].turn - v[0].turn) > 1e-4 ? u[0].turn - v[0].turn : u[1] - v[1])).map(([w]) => ({ a: w.a, flip: w.flip }));
 }
 const mateHolds = (m, IA, IB) => { const F = []; mateEqs(m, IA, IB, F, limitPin(m, IA, IB)); return F.every(v => Math.abs(v) < 1e-7); };
 /* the parts put where their mates have them, one after another out from what stays still, each by one mate (one that

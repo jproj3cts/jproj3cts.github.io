@@ -941,7 +941,7 @@ function hessVec(H0, m, lam) {
   return y;
 }
 /* The cavity's leading modes from a solved steady state: round-trip factor, loss, frequency
-   from the strongest (as the scan counts it), share of the input, and field */
+   from the first (up in the laser's frequency, as the scan's plot counts it), share of the input, and field */
 export function cavModes(res, fsr, count) {
   if (!res || !res.m) return [];
   const { H, m, Q, beta } = res;
@@ -962,7 +962,7 @@ export function cavModes(res, fsr, count) {
     const nF = cavDot(F, F, w)[0], ov = cavDot(F, Q[0], w);
     out.push({ lam, abs: cx.abs(lam), loss: 1 - cx.abs(lam) ** 2, arg: Math.atan2(lam[1], lam[0]), field: F, share: (ov[0] ** 2 + ov[1] ** 2) / (nF || 1) });
   }
-  if (out.length) { const a0 = out[0].arg; for (const md of out) { let f = -(md.arg - a0) / (2 * Math.PI); f -= Math.round(f); md.offset = f * fsr; } }
+  if (out.length) { const a0 = out[0].arg; for (const md of out) { let f = (md.arg - a0) / (2 * Math.PI); f -= Math.round(f); md.offset = f * fsr; } }
   return out;
 }
 

@@ -3943,11 +3943,11 @@ const TESTS = [
       const ok1 = a.value === '-100.00015' && b.value === '100.0002' && whole(a) && whole(b);
       type(0, '-2'); type(1, '2'); await wait(30);
       const back = Math.abs(ins()[0].offsetWidth - w0) <= 1;                     // its column as it was
-      // a dock too narrow for the row: its record and remove buttons stay in view
+      // a dock too narrow for the row on one line: it takes two, all of it in view
       const pane = d.querySelector('[data-swpane="play"]');
       pane.style.cssText = 'width:560px;flex:none'; type(0, '-100.00015'); type(1, '100.0002'); await wait(30);
       const X = d.querySelector('#swPlayList .rt-swacts button:last-child').getBoundingClientRect(), P = pane.getBoundingClientRect();
-      const kept = pane.scrollWidth > pane.clientWidth && X.right <= P.right + 0.5 && X.left >= P.left;
+      const kept = pane.scrollWidth <= pane.clientWidth && X.right <= P.right + 0.5 && X.left >= P.left;
       pane.style.cssText = '';
       d.getElementById('sweepsClose').click();
       if (!(ok1 && back && kept)) console.log('long range', { kept, x: X.right, p: P.right, a: [a.value, a.scrollWidth, a.clientWidth], b: [b.value, b.scrollWidth, b.clientWidth], w0, w: ins()[0] && ins()[0].offsetWidth });
@@ -4590,6 +4590,26 @@ const TESTS = [
       }
       list.style.width = ''; $('sweepsClose').click();
       if (bad.length) console.log('sweeps table', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'In the narrowest dock, a laptop with both panels open, a sweep\u2019s row is whole on two or three lines, and From and To show ten figures',
+    why: 'the dock had 335 px for a row that needs 585: its Hz, slider and buttons were off its edge, and a To of 40.000633 was cut (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), bad = [];
+      J.load(bench('swnarrow', [src({ name: 'HeNe 633 nm', width: 10, rays: 15 }), { type: 'mirror', id: 'm', name: 'Moving mirror', x: 40, y: 0, angle: 180, length: 20, sweeps: { x: { min: 39.999367, max: 40.000633, freq: 0.125, phase: 120, wave: 'triangle' } } }, screen({ name: 'Screen', x: 60 })]));
+      $('btnSweepsWin').click(); const list = $('swPlayList');
+      for (const w of [335, 420, 560, 640]) {
+        list.style.width = w + 'px'; await wait(80);
+        const box = list.getBoundingClientRect();
+        for (const c of list.querySelectorAll('tr[data-k]:not(.rt-swsub) td > *')) { const r = c.getBoundingClientRect(); if (r.width < 8 || r.right > box.right + 0.5 || r.left < box.left - 0.5) bad.push([w, c.getAttribute('aria-label') || c.className || c.tagName, r.left - box.left, r.right - box.left]); }
+        for (const c of list.querySelectorAll('input[type=text]')) if (c.scrollWidth > c.clientWidth) bad.push([w, c.getAttribute('aria-label'), c.value, c.scrollWidth, c.clientWidth]);
+        const tr = list.querySelector('tr[data-k]').getBoundingClientRect(); if (tr.height > 90) bad.push([w, 'row', tr.height]);
+      }
+      list.style.width = ''; $('sweepsClose').click();
+      if (bad.length) console.log('narrow sweeps', JSON.stringify(bad));
       return bad.length ? 0 : 1;
     },
   },
@@ -20003,7 +20023,7 @@ const TESTS = [
   },
   {
     name: 'A part dropped that is bigger than the view stays where it was dropped, the bench no smaller than takes it in',
-    why: 'an oscilloscope dropped on an empty bench was centred in the view and the bench made ten times smaller, away from the pointer (1 when its middle is within 60 px of the pointer, it fills over half the view, and a lens dropped moves nothing)',
+    why: 'an oscilloscope dropped on an empty bench was centred in the view and the bench made ten times smaller, away from the pointer (1 when its middle is within 60 px of the pointer, it takes over half its height, and a lens dropped moves nothing)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), frames = async () => { for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); };

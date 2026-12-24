@@ -1425,10 +1425,10 @@
   #swPlayList { container-type: inline-size; }
   @container (max-width: 52rem) {
     .rt-swtable th { padding: 0.1rem 0.2rem 0.25rem; }
-    .rt-swtable td.rt-swslider { min-width: 3rem; }
-    .rt-swtable td.rt-swname { width: 100%; min-width: 7.5rem; white-space: normal; line-height: 1.2; }        /* on two lines, not cut */
+    .rt-swtable td.rt-swslider { min-width: 2.8rem; }
+    .rt-swtable td.rt-swname { width: 100%; min-width: 7rem; white-space: normal; line-height: 1.2; }        /* on two lines, not cut */
     .rt-swtable td input[type=text]:not(:placeholder-shown) { min-width: 2.2rem; }
-    .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: calc(8ch + 0.3rem + 2px); padding: 0 0.15rem; }
+    .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: calc(10ch + 0.3rem + 2px); padding: 0 0.15rem; }
     .rt-swtable td:nth-child(7) input[type=text] { width: calc(5ch + 0.3rem + 2px); padding: 0 0.15rem; }        /* Hz: 0.125 */
   }
   /* a window of 1280 or 1366 px with a panel open on each side */
@@ -1441,6 +1441,23 @@
     .rt-swtable td input[type=text], .rt-swtable td select { font-size: 0.8125rem; }
     #swPlayList td select { min-width: 4.6rem; padding: 0; }
     .rt-swtable .rt-swicon { width: 1.3rem; margin-left: 0; }
+  }
+  /* narrower, a laptop with both panels open: a sweep on two lines, its name, place and buttons over its numbers, each
+     named beside its box (three lines where even those have no room) */
+  @container (max-width: 38rem) {
+    .rt-swtable, .rt-swtable tbody { display: block; }
+    .rt-swtable tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; padding: 0.15rem 0; border-bottom: 1px solid var(--jek-line); }
+    .rt-swtable tr:first-child { display: none; }
+    .rt-swtable tr td { flex: none; display: flex; align-items: center; gap: 0.25rem; height: auto; min-height: 1.6rem; padding: 0; border: 0; order: 2; }
+    .rt-swtable td[data-name]::before { content: attr(data-name); font-size: 0.75rem; color: var(--jek-ink-soft); }
+    .rt-swtable td:nth-child(1), .rt-swtable td.rt-swname, .rt-swtable td.rt-swslider, .rt-swtable td.rt-swacts { order: 1; }
+    .rt-swtable td.rt-swname { display: block; flex: 1 1 0; min-width: calc(100% - 11.5rem); width: auto; max-width: none; }
+    .rt-swtable td.rt-swname b { display: inline; margin-right: 0.35rem; }
+    .rt-swtable td.rt-swslider { display: block; width: 4.5rem; }
+    .rt-swtable td.rt-swacts { width: auto; position: static; }
+    .rt-swtable td:nth-child(5) input[type=text], .rt-swtable td:nth-child(8) input[type=text] { width: calc(4ch + 0.3rem + 2px); min-width: 0; padding: 0 0.15rem; }
+    .rt-swtable tr.rt-swsub td { flex: 1 1 100%; }
+    .rt-swtable tr.rt-swsub td:first-child { display: none; }
   }
   .rt-swtable .rt-swicon:hover { border-color: var(--jek-line-2); color: var(--jek-ink); }
   .rt-swtable tr.rt-swfocus > td { background: var(--rt-chip); }

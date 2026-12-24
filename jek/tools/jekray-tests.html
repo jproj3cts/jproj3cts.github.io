@@ -20090,6 +20090,28 @@ const TESTS = [
     },
   },
   {
+    name: 'Every example opens with all its parts in sight, its side panel open or not',
+    why: 'each example opened from its link on a page as a reader has it, 1357 px wide, with no part selected before: every part on its tab is within the bench once it is drawn. Those that open on a part have its panel beside the bench, and were fitted to the bench as wide as it had been, with parts behind the panel (SP-151); the one kept on a detail is left out (how many open with a part out of sight)',
+    want: 0, tol: 0, unit: ' examples',
+    run: () => asReader(async ({ J, W, D, wait, raf }) => {
+      const bad = [];
+      for (const k of J.examples()) {
+        D.querySelectorAll('dialog[open]').forEach(d => d.close());
+        J.select(null); await raf(); await raf();
+        const was = J.project(); W.location.hash = '#demo=' + k;
+        for (let i = 0; i < 500 && J.project() === was; i++) await wait(20);
+        for (let i = 0; i < 3; i++) await raf();
+        const P = J.project(), b = D.getElementById('bench').getBoundingClientRect();
+        if (P === was) { bad.push(k + ': not opened'); continue; }
+        if (k === 'levitated-trap') continue;
+        const out = P.elements.filter(e => e.bench === P.tab).filter(e => { const [x, y] = J.elScreen(e.name); return !(x >= 0 && x <= b.width && y >= 0 && y <= b.height); }).map(e => e.name);
+        if (out.length) bad.push(k + ' (the bench ' + Math.round(b.width) + ' px wide): ' + out.join(', '));
+      }
+      if (bad.length) console.log('examples out of sight\n' + bad.join('\n'));
+      return bad.length;
+    }, { width: 1357, height: 676 }),
+  },
+  {
     name: 'A sweep that cannot be played at its Hz says the rate it manages in its row, and nothing when it keeps up',
     why: 'a frame that takes over a tenth of a second holds the sweep’s clock back: a 0.5 Hz sweep took 3.7 s a cycle and nothing said so (frames a quarter of a second apart, stood in for: 0.4 of the rate)',
     want: 1, tol: 0, unit: ' (1 = as described)',

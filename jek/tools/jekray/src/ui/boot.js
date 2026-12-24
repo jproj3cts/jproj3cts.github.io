@@ -128,7 +128,7 @@ import { wireTasters } from '../io/tasters.js';
 import { gatherData } from '../engines/data-export.js';
 import { endTour, nameInput, openDemo, startNewBench, startTour, tour, TOURS, tourTick, updateEmpty, wireTours } from './tours.js';
 import { wireMenus } from './menus.js';
-import { openSweeps, sweepPressed, wireSweepsWindow } from './sweeps-window.js';
+import { sweepPressed, wireSweepsWindow } from './sweeps-window.js';
 import { modAsk, modLoad, modPrepare, modReset, wireMods } from '../io/mods.js';
 import { FW, TW, WORKERS_OK, fieldWorker, fwBusy, fwWaiting, fwDrop, fwFieldsDrop, fwJobs, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
 import { LIN_STATS, scatKept, scatterCached, scatterPlain, scatterPrep } from '../engines/scatter.js';

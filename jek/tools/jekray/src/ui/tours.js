@@ -15,7 +15,6 @@ import {
   closedKey, closedName, scanBench, metricBare, metricRaw, metricRead, metricText, metricTexts, metricsOf, monteCarloGen, plotGone, optimiseGen, optimiseSaid, runStudy, scanGen, scanPeaks,
   scanValue, sensitivityGen, studyJob
 } from './optimise.js';
-import { fmtNum } from '../core/format.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
 import { benchBox, boxNote, limitText, mainPanel, naming, numInput, panelsToggle, phoneSheet, readEntry, refusalText, showAboutPart, sideTab, withRefs } from './panel.js';

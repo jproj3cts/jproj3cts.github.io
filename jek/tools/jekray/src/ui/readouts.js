@@ -144,19 +144,29 @@ const steadyNums = t => t.replace(/-?\d+\.\d+(?:e[+-]?\d+)?/g, m => { const x = 
 /* the trace on show is of the bench as it was, the one for the bench as it is still being worked out (a slow bench's, in the
    background: page/workers.js traceLater): what it has no light of is not dark, it is not known yet */
 const tracing = () => lastTraceKey !== traceKeyNow();
+/* the arm a system's figures follow, in words: the splitters its axis met (arms, engines/trace.js firstOrder) and which way
+   it went at each; '' where it met none */
+export function armSaid(arms) {
+  const by = new Map(); let n = 0;
+  for (const a of arms || []) { const e = getEl(a.el); if (!e) continue; if (!by.has(e.name)) by.set(e.name, []); by.get(e.name).push(a.refl ? 'reflects' : 'passes'); n++; }
+  if (!n) return '';
+  return n > 3 ? ', by the stronger arm at each splitter' : ', by the arm ' + [...by].map(([name, w]) => name + ' ' + w.join(', then ')).join(' and ');
+}
 /* the Bench panel's figures: the open tab's own, from its first source and what its light did there (engines/trace.js
    tally); a bench worked out as beams counts beams, and rays only where something on it is drawn as rays */
 export function benchReadout() {
   const T = lastTrace, tab = project.tab, S = (T.systems || {})[tab], C = (T.tally || {})[tab] || {}, rows = overlapRows();
   // (with nothing on the tab that focuses, there is no focal length to say anything of)
+  // (past a splitter they are one arm's: the one the first-order rays took, the stronger, the reflected of two alike)
+  const arm = S ? armSaid(S.arms) : '';
   const focuses = project.elements.some(e => onTab(e) && (e.type === 'lens' || e.type === 'mask' || e.type === 'stl' || (e.type === 'mirror' || e.type === 'grating') && e.R));
   if (S && !S.collimated && isFinite(S.efl)) {
-    rows.push(['System focal length' + (S.skew ? ', in the bench plane' : ''), fmtLen(S.efl)]);
-    if (S.bfd !== null) { const L = getEl(S.last); rows.push(['Back focal distance' + (L ? ', from ' + L.name : ''), fmtLen(S.bfd)]); }
+    rows.push(['System focal length' + (S.skew ? ', in the bench plane' : ''), fmtLen(S.efl) + arm]);
+    if (S.bfd !== null) { const L = getEl(S.last); rows.push(['Back focal distance' + (L ? ', from ' + L.name : ''), fmtLen(S.bfd) + arm]); }
     if (S.fnum) rows.push(['Working f/number', 'f/' + (+S.fnum.toPrecision(4))]);
     if (S.na) rows.push(['Working NA', (+S.na.toPrecision(4))]);
   } else if (S && S.collimated && focuses) {
-    rows.push(['System focal length', 'collimated: the beam leaves parallel']);
+    rows.push(['System focal length', 'collimated: the beam leaves parallel' + arm]);
   } else if (!S && focuses && C.axisStop && getEl(C.axisStop)) {
     rows.push(['System focal length', 'none: ' + getEl(C.axisStop).name + ' stops the light along the source\u2019s axis']);
   }

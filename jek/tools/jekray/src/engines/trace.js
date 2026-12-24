@@ -1601,7 +1601,9 @@ function traceSceneAsPosed() {
   // the first source on each tab: the system it sees is measured with thin rays of its own
   const probeSrcs = new Map(), probeAt = new Map();                 // (probeAt: the last thing each probe met, for the one that never came out)
   for (const e of project.elements) if (e.type === 'source' && !probeSrcs.has(e.bench)) probeSrcs.set(e.bench, e);
-  let probeLast = null;
+  let probeLast = null, probeOn = null;                             // (probeOn: the screen or detector face it met last)
+  // a probe takes one arm of a splitter: which, for the figures it gives to say (the last part it met, probeLast, is that one)
+  const tookArm = (e, refl) => { probeLast = { ...probeLast, arms: [...(probeLast.arms || []), { el: e.id, refl }] }; };
   const maxB = project.maxBounces;
   const minW = project.minPower / 100;
   // Light shifted in frequency (a modulator's sideband, an AOM's order) beats with the rest of
@@ -1801,7 +1803,7 @@ function traceSceneAsPosed() {
       qShare = qShare ?? 1;             // a split beam's share of what reached the split, for what its reference ray stands for
       cutQ = cutQ ?? 1;                 // what stops and masks on its way let through of it: a beam behind a slit is judged worth following against the light the slit passed
       fo = fo || 0;                     // its frequency offset from its laser, Hz
-      if (probe && !bounce) probeLast = null;        // a probe setting out: what the one before it met is not its own
+      if (probe && !bounce) probeLast = probeOn = null;        // a probe setting out: what the one before it met is not its own
       wk = wk || 0;                     // inside a walk-off crystal: how far the energy leaves the wave normal
       const rayK = k;                   // the ray's number (k is reused for other things further in)
       const vK = src.vRays ? +id.slice(id.lastIndexOf(':') + 1) : 0;       // a scattered ray's number in its source's list, which every branch of it keeps (its id)
@@ -2094,8 +2096,11 @@ function traceSceneAsPosed() {
         }
         px += dx * best; py += dy * best;
         if (anyZ) zh += uz * best;
-        if (probe && hit.kind !== 'screen') probeLast = { way: metBy(probeLast, hitSeg ? null : hit, px, py, zh, dx, dy, uz, anyZ, probeH, hit.el).way, px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent), skew: (probeLast && probeLast.skew) || (hitSeg ? null : skewPower(hit.el, dx, dy)) };   // the last optic it met, whether any so far bends light, and the first whose power is not the same in the bench plane and out of it
-        if (probe && probeLast) probeAt.set(src.id + probeH, { el: hitSeg ? hit.el : hit.el.id, bent: probeLast.bent });
+        // a probe at a photodetector's face, then at the housing behind it: the light's way ends there, and the probe came all of it
+        if (probe && hit.kind === 'screen') probeOn = hit.el.id;
+        else if (probe && !hitSeg && hit.el.housing && hit.el.housing === probeOn) { probes.push({ src: src.id, h: probeH, x: px, y: py, dx, dy, last: probeLast, par }); break; }
+        if (probe && hit.kind !== 'screen') probeLast = { arms: probeLast && probeLast.arms, way: metBy(probeLast, hitSeg ? null : hit, px, py, zh, dx, dy, uz, anyZ, probeH, hit.el).way, px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent), skew: (probeLast && probeLast.skew) || (hitSeg ? null : skewPower(hit.el, dx, dy)) };   // the last optic it met, whether any so far bends light, and the first whose power is not the same in the bench plane and out of it
+        if (probe && probeLast) probeAt.set(src.id + probeH, { el: hitSeg ? hit.el : hit.el.housing || hit.el.id, bent: probeLast.bent });
         const L3 = best;                       // t is the length along the ray, in 3D
         opl += nCur * L3; gpl += gCur * L3;
         if (aCur > 0) {                       // Beer-Lambert over the path just travelled
@@ -2666,7 +2671,7 @@ function traceSceneAsPosed() {
               qr: chief ? qr * A * A : qr, qi: chief ? qi * A * A : qi, bid, evt: ev, fam: famAt(fam, f2), k, path: path + 'g' + o.m + '.' + bounce,
               probe, probeH, tag, wk: 0, ...(anyZ ? { zh, uz: oz / lo } : {}) });
           }
-          if (probe) probeLast = { way: probeLast.way, px, py, dx, dy, el: el.id, bent: true };
+          if (probe) probeLast = { arms: probeLast.arms, way: probeLast.way, px, py, dx, dy, el: el.id, bent: true };
           break;                                                     // this ray ends here; its orders carry on
         }
         if (s.kind === 'screen') {
@@ -2802,7 +2807,8 @@ function traceSceneAsPosed() {
         else if (s.kind === 'mirror') { Rms = Rmp = s.el.reflect / 100; if (s.el.metal) metalA = Math.sqrt(metalR(s.el.metal, C_NM_GHZ / nm)); }
         const Rm = (Rms + Rmp) / 2;
         if ((s.kind === 'mirror' || s.kind === 'filter' || s.kind === 'grid') && probe) {
-          // a probe is a measuring ray, not light: it follows whichever arm is stronger
+          // a probe is a measuring ray, not light: it follows whichever arm is stronger (said, where the other has a tenth of it or more)
+          if (Rm >= 0.1 && Rm <= 0.9) tookArm(s.el, Rm >= 0.5);
           if (Rm >= 0.5) {
             if (cosd >= 0) break;
             ldx -= 2 * cosd * nx; ldy -= 2 * cosd * ny; ldz -= 2 * cosd * nz;
@@ -2914,6 +2920,7 @@ function traceSceneAsPosed() {
           // a Gaussian beam (the chief ray carries it) passes what its whole footprint passes, each polarisation its own share
           if (chief && !total && !probe) F = beamFootprintT(s, F, n1, n2, nm, ly, anyZ ? zh - zOf(s.el) : 0, [ldx, ldy, ldz], [tnx, tny, tnz], qr, qi, nCur, tc || mFrom.bire || mInto.bire, sLoc);
           const rsr = F.rs[0], rsi = F.rs[1], rpr = F.rp[0], rpi = F.rp[1];
+          if (probe && s.kind === 'split') tookArm(s.el, (s.Rs + s.Rp) / 2 >= 0.5);
           if (probe && s.kind === 'split' && (s.Rs + s.Rp) / 2 >= 0.5) {
             ldx -= 2 * cosd * nx; ldy -= 2 * cosd * ny; ldz -= 2 * cosd * nz;      // the probe takes the stronger arm
             wentR = true;
@@ -3145,7 +3152,7 @@ function firstOrder(probes, src) {
   const ang = p => Math.asin(clamp(cross(axis.dx, axis.dy, p.dx, p.dy), -1, 1));
   const u = (ang(up) - ang(dn)) / 2;                 // slope per unit height, averaged
   const h = up.h;
-  if (Math.abs(u) < 1e-9) return { efl: Infinity, bfd: Infinity, collimated: true };
+  if (Math.abs(u) < 1e-9) return { efl: Infinity, bfd: Infinity, collimated: true, arms: axis.last.arms || [] };
   // (on either side of a prism's edge the three leave by different faces: they are bent apart, and no focal length says how)
   if (![up, dn].every(p => p.last && p.last.way.length === axis.last.way.length && p.last.way.every((m, k) => m.of === axis.last.way[k].of))) return null;
   // measure from the last optic each ray met, not from wherever it happened to stop
@@ -3172,7 +3179,7 @@ function firstOrder(probes, src) {
     efl, bfd, focus, skew: axis.last.skew || null, last: axis.last.el,       // (the part whose face the back focal distance is from)
     fnum: D > 0 ? Math.abs(efl) / D : null,
     na: D > 0 ? Math.abs(Math.sin(Math.atan(D / 2 / Math.abs(efl)))) : null,
-    beam: D,
+    beam: D, arms: axis.last.arms || [],               // (which way it went at each splitter: { el, refl })
     collimated: false,
   };
 }

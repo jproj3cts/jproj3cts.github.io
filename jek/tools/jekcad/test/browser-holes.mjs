@@ -63,7 +63,8 @@ export async function checkHoles(b, base, ok, shot) {
   await press('#holeSizes'); await wait(700); r = await J(() => [window.JEKcad.sketchOn(), window.JEKcad.sk.tool]);
   const uv = async w => { const o = await q.locator('#over').boundingBox(), c = await J(x => window.JEKcad.toScreen(x), w); return [o.x + c[0], o.y + c[1]]; };
   const pt = await J(() => (window.JEKcad.app.sketch ? window.JEKcad.app.sketch.f.ents.find(e => e.t === 'point').c : null));
-  if (pt) { for (const w of [pt, [30, 0]]) { const c = await uv(w); await q.mouse.move(c[0], c[1]); await wait(80); await q.mouse.click(c[0], c[1]); await wait(200); }
+  // (the point, the edge, and a third click where the value goes)
+  if (pt) { for (const w of [pt, [30, 0], [pt[0] + 6, pt[1] / 2]]) { const c = await uv(w); await q.mouse.move(c[0], c[1]); await wait(80); await q.mouse.click(c[0], c[1]); await wait(200); }
     if (await q.waitForSelector('#dimInput').catch(() => null)) { await q.fill('#dimInput', '12'); await q.keyboard.press('Enter'); await wait(300); } }
   const label = () => J(() => { const K = window.JEKcad, d = K.app.sketch && K.app.sketch.f.dims.find(x => x.x === '12'), L = d && (K.sk.labels || []).find(x => x.item && x.item.id === d.id); return L ? [(L.x0 + L.x1) / 2, (L.y0 + L.y1) / 2] : null; }), inSk = await label();
   await press('#sketchOk'); await view('top'); await J(() => { window.JEKcad.app.sel = []; }); await q.click('.cad-frow-f[data-i="3"] .nm'); await wait(300);

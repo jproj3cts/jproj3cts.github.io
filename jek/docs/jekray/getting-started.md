@@ -11,7 +11,7 @@ description: Your first bench in JEKray, the parts of the window, the 3D view, s
 ## A first bench
 
 1. Open [JEKray](/jek/tools/jekray.html). A new bench is empty; if it isn't, choose **File › New bench** (which clears the parts and the notes and puts the settings under **Settings › Bench settings…** back to a new bench's, but for the snap; the light model stays as you have it).
-2. Click **+ Add**, the first button of the parts rail across the top of the bench (or press **A**), choose **Source**, and click the bench to place it. A fan of rays leaves it to the right.
+2. Click **+ Add**, the first button of the parts rail across the top of the bench (or press **A**), choose **Laser source**, and click the bench to place it. A fan of rays leaves it to the right.
 3. Add a **Lens** about 50 mm to the right of the source, and a **Screen** beyond it, facing back towards the light.
 4. Drag the screen along the beam. Its panel on the right shows the spot it records, smallest at the lens's focus.
 

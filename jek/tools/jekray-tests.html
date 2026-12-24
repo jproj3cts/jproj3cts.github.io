@@ -23481,20 +23481,20 @@ const TESTS = [
   },
   {
     name: 'Typing “laser” in Add’s search, or in Ctrl+K, finds the free-space Source first',
-    why: 'on the free-space palette, “laser” in the parts picker: the first tile is the Source, the fibre laser after it; on the fibre palette the fibre laser is first. In the command search the Source is the first part to add (1 when all hold)',
+    why: 'on the free-space palette, “laser” in the parts picker: the first tile is the source, which reads Laser source, the fibre laser after it; on the fibre palette the fibre laser is first. “la” finds it and the Lamp before any other. In the command search it is the first part to add (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin();
       J.load({ format: 'jekray', version: 1, elements: [] });
       const typed = q => { if (D.getElementById('btnAddPart').getAttribute('aria-expanded') === 'true') D.body.click(); D.getElementById('btnAddPart').click(); const s = D.querySelector('.rt-psearch'); s.value = q; s.dispatchEvent(new W.Event('input')); return [...D.querySelectorAll('.rt-pbody [data-add]')].map(b => b.dataset.add); };
       const pal = k => { typed(''); D.querySelector('.rt-ptab.' + k).click(); };
-      pal('free'); const free = typed('laser'), lamp = typed('la'); pal('fibre'); const fibre = typed('laser'); pal('free');
+      pal('free'); const free = typed('laser'), lamp = typed('la'), tile = D.querySelector('.rt-pbody [data-add=source]').title; pal('fibre'); const fibre = typed('laser'); pal('free');
       D.body.click();
       D.getElementById('btnCmd').click(); const box = D.querySelector('#cmdDialog input'); box.value = 'laser'; box.dispatchEvent(new W.Event('input'));
       const cmd = [...D.querySelectorAll('#cmdList li')].filter(li => /Add a part/.test(li.textContent)).map(li => li.querySelector('.rt-cmdname').textContent), top = D.querySelector('#cmdList .rt-cmdname').textContent;
       D.getElementById('cmdDialog').close();
-      const ok = free[0] === 'source' && free.includes('laser') && lamp[0] !== 'source' && fibre[0] === 'laser' && fibre.includes('source') && cmd[0] === 'Source' && top === 'Source';
-      if (!ok) console.log('laser', JSON.stringify({ free: free.slice(0, 4), lamp: lamp.slice(0, 3), fibre: fibre.slice(0, 4), cmd: cmd.slice(0, 4), top }));
+      const ok = free[0] === 'source' && free.includes('laser') && lamp.slice(0, 2).sort().join() === 'lamp,source' && fibre[0] === 'laser' && fibre.includes('source') && cmd[0] === 'Laser source' && top === 'Laser source' && typed('source')[0] === 'source' && tile === 'Laser source'; D.body.click();
+      if (!ok) console.warn("laser", JSON.stringify({ tile, src: typed('source').slice(0, 3), free: free.slice(0, 4), lamp: lamp.slice(0, 3), fibre: fibre.slice(0, 4), cmd: cmd.slice(0, 4), top }));
       return ok ? 1 : 0;
     },
   },

@@ -568,3 +568,21 @@ Checked (24 Dec): SP-246 to SP-272 confirmed but for these. SP-249 is SP-153 and
 - SP-301 (B5S 5) A round beam's spot diagram is stretched to an ellipse.
 - SP-302 (B5S 6) From 3D to 2D: half the bench out of sight (see SP-121).
 - Seen again: the save card unasked (SP-123: J3D, C9D, A1N, H23D, B3D, B5S, six of seven visits).
+- SP-303 (J4E 8) Rays on a detector: 0.30576 mW where 81% of a uniform 4 mm beam on a 3.6 mm face gives 0.369 (the other lights 0.366).
+- SP-304 (J4E 4, 5) Copies pasted 5 mm off their originals make chance cavities: "Computing the cavity's steady state" for 10 to 20 s, and on after they are moved apart.
+- SP-305 (E4S 6) Playing, Diffracted field then Rays before the field is done: for half a second no light, and the Gaussian spot in full brightness under Rays.
+- SP-306 (E4S 5) The headline's Gaussian spot 1.129 um RMS where the field's radius is 94 um: the lens's aberration left out is said only far down.
+- SP-307 (E5E 4) A screen dragged while a sweep's field renders: the lens then stands still for seconds, "step 3 of 24" goes on with the old map.
+- SP-308 (E5E 5) A stopped render, the bench edited: "Play takes it up again" still, then it begins anew without a word.
+- SP-309 (E5E 3) At 1024 points the note still says to raise the source's grid points.
+- SP-310 (E5E 1, J4E 1) A part dragged from the rail's own icons places nothing; from the flyout it does.
+- SP-311 (C3E 3) X = 100.000158 mm typed shows as 100.00016, clicked into as well.
+- SP-312 (C3E 4) A detector at a dark fringe: "0.0000040651 mW": units do not scale.
+- SP-313 (C3E 1) A photodiode in Rays: "Not read in Rays", the reason far below.
+- SP-314 (C3E 7) A value typed in the field: worked out again as the digits go in, 5 s.
+- SP-315 (C1N 1) The Add panel has no "Laser", only Source and Lamp.
+- SP-316 (C1N 2) A note about wavefront error under a list that has no wavefront error.
+- SP-317 (C1N 6) "Its best focus is elsewhere" does not say where.
+- SP-318 (C1N 3) The field's tip says every reading is the field's; the Readout reads the Gaussian beams.
+- SP-319 (J4E 7) The circular arrow beside a sweep's Pause is Zero phases: it takes the part to From and "Back to ..." is gone.
+- Seen again: SP-284 (C1N 5), SP-285 (E4S 4), SP-248 (E4S 2), SP-42 (C3E 6, E4S 1), SP-43 (C1N 4, E4S 3), SP-123 (C3E, E5E, J4E: nine of twelve visits in all), SP-251 (J4E 6).

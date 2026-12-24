@@ -636,6 +636,12 @@ export function sweepsGiveWay(els, paths) {
   for (const [el, path] of list) pause(el, path);
   toast(list.length === 1 ? 'The sweep of ' + list[0][0].name + ': ' + paramLabel(list[0][1]) + ' is paused, as you are moving it. Play it again in the Sweeps panel' : list.length + ' sweeps are paused, as you are moving what they sweep. Play them again in the Sweeps panel');
 }
+/* a value typed for a setting whose sweep plays, or is being rendered: the sweep stops, and it says so, as for a move */
+export function sweepTypedOver(el, path) {
+  if (!isPlaying(el, path) && !jobHas(sweepJob, el, path)) return;
+  pause(el, path);
+  toast('The sweep of ' + el.name + ': ' + paramLabel(path) + ' is paused, as you have set a value for it. Play it again in the Sweeps panel');
+}
 /* what a move changes of a part, by kind */
 export const MOVES = { slide: ['x', 'y'], turn: ['angle', 'held.post', 'held.base'], any: ['x', 'y', 'z', 'angle', 'tip', 'roll', 'held.post', 'held.base'] };
 export function pauseAll() { stopStep(stopAll); }

@@ -4488,6 +4488,21 @@ const TESTS = [
     },
   },
   {
+    name: 'A value typed over a sweep that plays pauses it and says so',
+    why: 'a drag said the sweep was paused, a typed value did not (SP-265)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), d = rigDoc(), Ev = rigWin().Event;
+      J.load(bench('swtyped', [src({ name: 'HeNe' }), bk7Lens({ name: 'Lens', sweeps: { x: { min: 1, max: 9, freq: 0.5, phase: 0, wave: 'sine' } } })]));
+      J.select('Lens'); J.sweepPlay('Lens', 'x'); await wait(200);
+      const inp = d.querySelector('#panel [data-path="x"]'), T = () => [...d.querySelectorAll('.rt-toast, #toast')].map(t => t.textContent).join();
+      inp.focus(); inp.value = '3'; inp.dispatchEvent(new Ev('input', { bubbles: true })); inp.dispatchEvent(new Ev('change', { bubbles: true })); inp.blur(); await wait(60);
+      const ok = J.getParam('Lens', 'x') === 3 && !J.layers().playing && /The sweep of Lens: x is paused, as you have set a value for it/.test(T());
+      if (!ok) console.log('sweep typed', J.getParam('Lens', 'x'), J.layers().playing, T());
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'New while a sweep plays, undone, brings the bench back with the part where it was before the sweep, on the tab it had',
     why: 'the sweep was stopped before the step was kept, so Undo brought the lens back part way through its sweep (SP-262)',
     want: 1, tol: 0, unit: ' (1 = as described)',

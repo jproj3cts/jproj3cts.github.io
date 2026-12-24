@@ -21,7 +21,7 @@ import { H, requestRender, selFibre, selFibreId, selection, setSelFibreId, setSe
 import { drawBarShown, ungroupEls } from './drawings.js';
 import { reachRefused } from '../core/geometry.js';
 import { getPath, setParam } from '../state/params.js';
-import { isPlaying, jobHas, pause, pauseByHand, play, playing, sweepDefault, sweepJob, sweepKey } from './sweeps.js';
+import { isPlaying, pauseByHand, play, playing, sweepDefault, sweepJob, sweepKey, sweepTypedOver } from './sweeps.js';
 import { V3D } from './view3d.js';
 import { ELEC_UI } from './elec.js';
 import { PIC_UI } from './pic.js';
@@ -337,7 +337,7 @@ function paramBits(label, el, path, opts, id) {
   const sweeps = el.sweeps || (el.sweeps = {});
   const sw = sweeps[path], key = sweepKey(el, path);
   // (a sweep of it playing or rendering stops: looked for first, as pausing redraws the panel)
-  const inp = numInput(id, () => getPath(el, path), v => { const no = (el.locked && POSE.has(path) && lockedSays([el])) || reachRefused(el, path, v); if (no) return no; const H = opts.carry ? mateHold(el) : null; if (isPlaying(el, path) || jobHas(sweepJob, el, path)) pause(el, path); setParam(el, path, v); mateFollow(H); },
+  const inp = numInput(id, () => getPath(el, path), v => { const no = (el.locked && POSE.has(path) && lockedSays([el])) || reachRefused(el, path, v); if (no) return no; const H = opts.carry ? mateHold(el) : null; sweepTypedOver(el, path); setParam(el, path, v); mateFollow(H); },
     Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null }, opts));
   inp.dataset.path = path;                      // which setting it is (an exercise lets only some be changed: ui/challenge.js)
   const name = label.replace(/\s*\(.*\)$/, '');

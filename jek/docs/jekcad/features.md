@@ -6,17 +6,17 @@ permalink: /jek/docs/jekcad/features/
 description: "JEKcad's features: extrude, revolve, sweep, loft, fillet, chamfer, shell, hole, linear and circular patterns, mirror, boolean and offset plane, and the Variables table."
 ---
 
-<p class="dx-lead">Each feature has a dialog with its settings and the things it uses. Click a selection box to make it active, then click the regions, faces, edges or parts it takes in the view. The feature's result is drawn over the model while you edit it: green where it adds material, red where it cuts. A cut's outline shows through the part, and an arrow shows which way an extruded cut goes and how deep.</p>
+<p class="dx-lead">Each feature has a dialog with its settings and the things it uses. Click a selection box to make it active, then click the regions, faces, edges or parts it takes in the view. A sketch can also be clicked in the feature list. The feature's result is drawn over the model while you edit it: green where it adds material, red where it cuts. A cut's outline shows through the part, and an arrow shows which way an extruded cut goes and how deep.</p>
 
-Every number takes units, expressions and `#variables`, as in a sketch's dimensions. **✓ OK**, or Enter, puts the feature in the list at the rollback bar. **Cancel**, or Esc, leaves the list as it was. A new feature that makes nothing is not taken by OK: change what it uses, or cancel it.
+Every number takes units, expressions and `#variables`, as in a sketch's dimensions. **✓ OK**, or Enter, puts the feature in the list at the rollback bar. **Cancel**, or Esc, leaves the list as it was. A new feature that makes nothing, or cannot be made, is not taken by OK: the dialog stays open and says why. Change what it uses, or cancel it.
 
 While a dialog is open, the parts shown, counted and measured are those before the feature, and the list and the measurement say so ("before Extrude 2").
 
-An extrude, revolve, sweep or loft that adds nothing to the parts it applies to, or removes nothing from them, is made as asked and marked ⚠, in the dialog and in the list. It may be going the wrong way: try a depth below 0, or **Opposite direction**.
+An extrude, revolve, sweep or loft that adds nothing to the parts it applies to, or removes nothing from them, is made as asked and marked ⚠, in the dialog and in the list. It may be going the wrong way: try a depth below 0, or **Opposite direction**. A feature that leaves nothing at all of a part is marked too, with the part's name.
 
 ## Making solids
 
-**Extrude** pushes sketch regions along their plane's normal. It starts as **Add**: the new solid joins the part it touches, and where it touches none it is a new part. A depth below 0 goes the other way, so **Opposite direction** is only offered for Through all and Up to face. It opens with the regions of the last sketch chosen and the regions box active: click a region in the view to take it out, or one that is not chosen to put it in. Where shapes cross, each piece between them is a region of its own.
+**Extrude** pushes sketch regions along their plane's normal. It starts as **Add**: the new solid joins the part it touches, and where it touches none it is a new part. A depth below 0 goes the other way, so **Opposite direction** is only offered for Through all and Up to face. It opens with the regions of the last sketch chosen and the regions box active: click a region in the view to take it out, or one that is not chosen to put it in. The dialog says how many regions were left out, such as the ring between two outlines. Where shapes cross, each piece between them is a region of its own.
 
 The model cuts a sketch's regions, for Extrude, Revolve, Sweep and Loft. A circle drawn half over the edge of a face is two regions: the part on the face and the part that hangs over it. Both start chosen, and a click takes either one out. A hole of the model inside a sketched shape is a region of its own in the same way. A part that passes through the sketch's plane cuts the regions along its outline there.
 
@@ -25,7 +25,7 @@ Extrude also takes flat faces of the model with no sketch. Where a sketch lies h
 - **New** makes new parts. **Add** joins them to the parts they touch, **Remove** cuts them away, and **Intersect** keeps only what they share. For Add, Remove and Intersect you can name the parts to change; otherwise every part is.
 - **End:** Blind (a depth), Symmetric (the depth is the whole of it, half on each side), Up to face, or Through all. Remove goes against the sketch's normal unless you choose Opposite direction, so a cut sketched on a part's face goes into the part. When you choose the face for Up to face in a new extrude, Opposite direction is set so that the extrude goes towards it, unless you have set it yourself.
 - **Second end position** extrudes the other way as well, with its own end.
-- **Draft angle** tapers the sides.
+- **Draft angle** tapers the sides. It must be less than 90°.
 
 **Revolve** turns regions about a line of the same sketch: Full, One direction (an angle) or Symmetric. Draw the axis as a construction line, or take the x, y or z axis: click it in the view, or its button under the axis box. The box names the line chosen. A line that runs through the middle of the shape makes a part of no volume, and the feature is marked for it.
 
@@ -43,7 +43,7 @@ Where the radius does not fit every edge chosen, the edges it fits are rounded a
 
 **Shell** hollows a part. Choose the faces to remove and the wall thickness, inward unless you choose Thicken outward.
 
-**Hole** puts a hole at each point of a sketch, drilled against the sketch's normal: Simple, Tapped, Clearance, Counterbore or Countersink, blind or through all. A blind hole can end in a 118° drill tip. Click a face while the dialog asks for its sketch and it offers a sketch there to put the points in. A hole that removes next to nothing, or a through hole that stops short of going through, is made as asked and marked ⚠ in the list, with the reason in its tip and in the dialog.
+**Hole** puts a hole at each point of a sketch, drilled against the sketch's normal: Simple, Tapped, Clearance, Counterbore or Countersink, blind or through all. A blind hole can end in a 118° drill tip. Click a face while the dialog asks for its sketch and it offers a sketch there to put the points in. It starts with the last sketch that has points and has not been used. A hole that removes next to nothing or is already drilled by an earlier Hole, a point on top of another, or a through hole that stops short of going through, is marked ⚠ in the list, with the reason in its tip and in the dialog.
 
 A **Tapped** hole takes an ISO metric thread size, from M1.6 to M24 with three common fine pitches. The list gives each size's pitch and tapping drill. The hole is drilled at that size (Ø5 for M6) and its wall carries the thread. A blind tapped hole has a thread depth as well as a drill depth; picking a size sets both to usual values. A **Clearance** hole is the hole a screw of the size passes through, with a close or normal fit (ISO 273: Ø6.4 or Ø6.6 for M6).
 

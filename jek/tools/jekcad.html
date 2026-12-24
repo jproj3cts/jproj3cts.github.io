@@ -4833,13 +4833,15 @@ function makeKernel(oc) {
     throw new Error('the edge is neither straight nor round');
   }
   /* ---------- planes ---------- */
-  /* is a feature no longer in the document being made (listed: the ids of its features) */
-  let listed = null;
-  const gone = id => !!listed && !listed.has(id);
+  /* the document being made; is a feature no longer in it; and one that is there and suppressed, by its name ('' if it is not) */
+  let docNow = null;
+  const featNow = id => (docNow ? docNow.features.find(f => f.id === id) : null);
+  const gone = id => !!docNow && !featNow(id);
+  const suppName = id => { const f = featNow(id); return f && f.suppressed ? '“' + f.name + '” is suppressed: unsuppress it, or choose another' : ''; };
   function planeFrame(S, ref) {
     if (!ref) throw new Error('no plane chosen');
     if (ref.std) return STD_PLANES[ref.std];
-    if (ref.feature) { const F = S.frames[ref.feature]; if (!F) throw new Error(gone(ref.feature) ? 'its plane was deleted: choose another' : 'its plane is not there (it failed, or is after the rollback bar)'); return F; }
+    if (ref.feature) { const F = S.frames[ref.feature]; if (!F) throw new Error(gone(ref.feature) ? 'its plane was deleted: choose another' : suppName(ref.feature) ? 'its plane ' + suppName(ref.feature) : 'its plane is not there (it failed, or is after the rollback bar)'); return F; }
     const { b, i } = findFace(S, ref);
     return faceFrame(b.faces[i], ref.out === true);
   }
@@ -5013,7 +5015,7 @@ function makeKernel(oc) {
   }
   function sketchOf(S, id) {
     const sk = S.sketches[id];
-    if (!sk) throw new Error(!id ? 'no sketch chosen' : gone(id) ? 'its sketch was deleted: choose another' : 'its sketch is not there (it failed, or is after the rollback bar)');
+    if (!sk) throw new Error(!id ? 'no sketch chosen' : gone(id) ? 'its sketch was deleted: choose another' : suppName(id) ? 'its sketch ' + suppName(id) : 'its sketch is not there (it failed, or is after the rollback bar)');
     return sk;
   }
   function pickRegions(sk0, pts, split) {
@@ -5124,6 +5126,11 @@ function makeKernel(oc) {
     return { warn: (f.op === 'add' ? 'It adds nothing: all of it is inside the part already' : 'It removes nothing: there is nothing of the part where it cuts')
       + (turn ? '. It may be going the wrong way: try ' + (turn === 'depth' ? 'a depth below 0' : 'Opposite direction') : '. It may be in the wrong place, or going the wrong way') };
   }
+  /* and of one that leaves nothing at all of a part it cuts or intersects: warned of, by the part's name (lost: the ids) */
+  function leftNone(was, now, lost) {
+    const names = was.map((p, i) => [p.id, partLook(docNow, p.id, i).name]).filter(([id]) => lost.includes(id) && !now.some(p => p.id === id)).map(x => x[1]);
+    return names.length ? { warn: 'It leaves nothing of ' + (names.length > 3 ? names.length + ' parts' : names.join(names.length > 2 ? ', ' : ' and ')) } : {};
+  }
   const touches = (a, b) => distance(a.shape, b.shape).d < 1e-6;
   /* a tool body applied to the parts: new parts, added to them, cut from them, or kept where it meets them */
   function applyTool(S, fid, tool, op, targets) {
@@ -5132,7 +5139,7 @@ function makeKernel(oc) {
     if (op === 'new' || (op === 'add' && !pick().length)) {
       const bs = splitBody(tool, k => (k ? fid + '.' + k : fid));
       for (const b of bs) { let id = b.id; while (parts.some(p => p.id === id)) id += "'"; b.id = id; parts.push(b); made.push(id); }
-      return { parts, made };
+      return { parts, made, lost: [] };
     }
     const tg = pick();
     if (!tg.length) throw new Error('there are no parts here to ' + (op === 'remove' ? 'cut' : 'intersect'));
@@ -5144,15 +5151,16 @@ function makeKernel(oc) {
       const at = parts.indexOf(tg[0]);
       const rest = parts.filter(p => !tg.includes(p));
       rest.splice(Math.min(at, rest.length), 0, ...bs);
-      return { parts: rest, made: [] };
+      return { parts: rest, made: [], lost: [] };
     }
-    const out = [];
+    const out = [], lost = [];
     for (const p of parts) {
       if (!tg.includes(p)) { out.push(p); continue; }
-      const r = cutBody(p, tool, fid, op === 'intersect' ? 'common' : 'cut');
-      out.push(...splitBody(r, k => (k ? p.id + '.' + fid + '.' + k : p.id)));
+      const bs = splitBody(cutBody(p, tool, fid, op === 'intersect' ? 'common' : 'cut'), k => (k ? p.id + '.' + fid + '.' + k : p.id));
+      if (!bs.length) lost.push(p.id);
+      out.push(...bs);
     }
-    return { parts: out, made: [] };
+    return { parts: out, made: [], lost };
   }
   const nextState = S => ({ parts: S.parts.slice(), frames: Object.assign({}, S.frames), tools: Object.assign({}, S.tools), sketches: Object.assign({}, S.sketches), threads: Object.assign({}, S.threads) });
 
@@ -5317,7 +5325,7 @@ function makeKernel(oc) {
       S.tools[f.id] = { tool, op: f.op, targets: f.targets, way: { o: props(faces[0], 'a').c, n: frames.has(faces[0]) ? v3.mul(frames.get(faces[0]).n, way) : n0, both: f.end === 'symmetric' || !!f.second, on: f.end === 'through' } };
       const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made, f.end === 'symmetric' ? 0 : f.end === 'blind' ? 'depth' : 'flip'), keptNone(tool, f.op));
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made, f.end === 'symmetric' ? 0 : f.end === 'blind' ? 'depth' : 'flip'), leftNone(S0, S.parts, r.lost), keptNone(tool, f.op));
     },
     revolve(S, f, V) {
       const sk = sketchOf(S, f.sketch), faces = pickRegions(sk, f.regions, f.split);
@@ -5347,7 +5355,7 @@ function makeKernel(oc) {
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
       const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made, f.kind === 'one' ? 'flip' : 0), keptNone(tool, f.op), flat ? { warn: 'It makes no volume: the line it turns about runs through the middle of the shape. Choose a line at its edge or beside it' } : {});
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made, f.kind === 'one' ? 'flip' : 0), leftNone(S0, S.parts, r.lost), keptNone(tool, f.op), flat ? { warn: 'It makes no volume: the line it turns about runs through the middle of the shape. Choose a line at its edge or beside it' } : {});
     },
     sweep(S, f) {
       const sk = sketchOf(S, f.sketch), faces = pickRegions(sk, f.regions, f.split), path = sketchOf(S, f.path);
@@ -5364,7 +5372,7 @@ function makeKernel(oc) {
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
       const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made), keptNone(tool, f.op));
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made), leftNone(S0, S.parts, r.lost), keptNone(tool, f.op));
     },
     loft(S, f) {
       if ((f.sections || []).length < 2) throw new Error('choose two profiles or more');
@@ -5377,7 +5385,7 @@ function makeKernel(oc) {
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
       const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made), keptNone(tool, f.op));
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made), leftNone(S0, S.parts, r.lost), keptNone(tool, f.op));
     },
     fillet(S, f, V) { return edgeOp(S, f, fieldValue(f, 'radius', V, 'len'), 'fillet'); },
     chamfer(S, f, V) { return edgeOp(S, f, fieldValue(f, 'distance', V, 'len'), 'chamfer'); },
@@ -5437,7 +5445,7 @@ function makeKernel(oc) {
       });
       const tool = fuseAll(tools, f.id, f.id);
       S.tools[f.id] = { tool, op: 'remove', targets: f.targets };
-      const before = S.parts.length, r2 = applyTool(S, f.id, tool, 'remove', f.targets);
+      const S0 = S.parts, r2 = applyTool(S, f.id, tool, 'remove', f.targets);
       S.parts = r2.parts;
       if (f.kind === 'tapped') {
         const td = f.end === 'through' ? null : fieldValue(f, 'threadDepth', V, 'len');
@@ -5446,8 +5454,8 @@ function makeKernel(oc) {
         // (the walls are known by the hole's name and their radius: so a pattern's or a mirror's copies are threaded too)
         S.threads[f.id] = { size: f.size, internal: true, prefix: f.id + '.', r, length: td };
       }
-      const warn = r2.parts.length < before ? '' : holesWarn(r2.parts, f, pts.map(pe => toWorld(sk.frame, pe.c)), w, prof, z0);
-      return Object.assign({ holes: pts.length }, warn ? { warn } : {});
+      const warn = r2.lost.length ? '' : holesWarn(S, f, pts.map(pe => toWorld(sk.frame, pe.c)), w, prof, z0, k => S0.every(p => Math.abs(volOf(cutBody(p, tools[k], f.id, 'common'))) < 1e-6 * Math.abs(volOf(tools[k]))));
+      return Object.assign({ holes: pts.length }, warn ? { warn } : {}, leftNone(S0, S.parts, r2.lost));
     },
     /* a cosmetic thread on round faces of the model: inside a hole drilled at the size's tap drill, or outside on a
        shaft at its major diameter */
@@ -5534,15 +5542,16 @@ function makeKernel(oc) {
         return {};
       }
       if (!tl.length) throw new Error('choose the tool parts');
-      const tool = fuseAll(tl, f.id, tl[0].id), out = [];
+      const tool = fuseAll(tl, f.id, tl[0].id), out = [], S0 = S.parts, lost = [];
       for (const p of S.parts) {
         if (tl.includes(p)) { if (f.keep) out.push(p); continue; }
         if (!tg.includes(p)) { out.push(p); continue; }
-        const r = cutBody(p, tool, f.id, f.op === 'intersect' ? 'common' : 'cut');
-        out.push(...splitBody(r, k => (k ? p.id + '.' + f.id + '.' + k : p.id)));
+        const bs = splitBody(cutBody(p, tool, f.id, f.op === 'intersect' ? 'common' : 'cut'), k => (k ? p.id + '.' + f.id + '.' + k : p.id));
+        if (!bs.length) lost.push(p.id);
+        out.push(...bs);
       }
       S.parts = out;
-      return {};
+      return leftNone(S0, out, lost);
     },
     import(S, f) {
       if (!f.data) throw new Error('the file is empty');
@@ -5592,8 +5601,10 @@ function makeKernel(oc) {
   /* what to say of holes that did not come out as holes, read from the faces they left, each the hole's whose axis it is
      round. The drill starts a little above the sketch's plane: where the round face it starts with is left whole in the
      part, there is material over the hole; and where all that is left of the wall is that little, or nothing, the hole
-     goes away from the part or beside it. at: the holes' places; w: the way they go */
-  function holesWarn(parts, f, at, w, prof, z0) {
+     goes away from the part or beside it, or an earlier Hole has drilled there. Points in one spot are one hole, and said
+     to be. all: the points' places; w: the way they go; bare(k): does the hole of point k take nothing away */
+  function holesWarn(S, f, all, w, prof, z0, bare) {
+    const parts = S.parts, at = all.filter((c, i) => !all.slice(0, i).some(q => near(q, c) < 1e-3)), twins = all.length - at.length;
     const n = at.length, cap = new Float64Array(n), wall = new Float64Array(n), seen = new Uint8Array(n), reach = Math.max(...prof.map(q => q[0])) + 1e-6;
     for (const b of parts) b.names.forEach((ns, i) => {
       if (!ns.some(nm => nm.startsWith(f.id + '.'))) return;
@@ -5605,16 +5616,27 @@ function makeKernel(oc) {
       if (Math.abs(hgt - z0) < 1e-6 && surfType(b.faces[i]) === 'plane') cap[k] += p.m; else wall[k] += p.m;
     });
     const R0 = prof[1][0], [R1, z1] = prof[2], t = (0 - z0) / (z1 - z0), Rp = R0 + (R1 - R0) * t, over = Math.PI * (R0 + Rp) * Math.hypot(R0 - Rp, z0), shut = Math.PI * R0 * R0 * 0.98;
-    let none = 0, stop = 0;
+    let none = 0, stop = 0, again = 0;
+    const by = new Set();
     for (let k = 0; k < n; k++) {
-      if (!seen[k] || (cap[k] > shut && wall[k] < over * 1.02)) none++;
+      // (one the same size as the hole before it takes that one's wall for its own: asked of the parts, not of the faces)
+      const g = drilledBy(S, f, at[k], w);
+      if (g && bare(all.indexOf(at[k]))) { again++; by.add(g.name); }
+      else if (!seen[k] || (cap[k] > shut && wall[k] < over * 1.02)) none++;
       else if (f.end === 'through' && cap[k] > shut) stop++;
     }
     const of = m => (n === 1 ? 'The hole' : m === n ? 'All ' + n + ' holes' : m + ' of the ' + n + ' holes'), one = m => n === 1 || (m === 1 && m !== n);
     const out = [];
+    if (twins) out.push(twins + ' of the ' + all.length + ' points ' + (twins === 1 ? 'is' : 'are') + ' in the same spot as another, and ' + (twins === 1 ? 'makes no hole of its own: delete it' : 'make no holes of their own: delete them') + ' from the sketch');
+    if (again) out.push(of(again) + (one(again) ? ' is' : ' are') + ' already drilled by ' + [...by].join(' and ') + '. Choose another sketch, or put points in other places');
     if (none) out.push(of(none) + (one(none) ? ' removes' : ' remove') + ' next to nothing: a hole goes down from its sketch’s plane, and the part is not there. Put the sketch on the face to drill');
     if (stop) out.push(of(stop) + (one(stop) ? ' does' : ' do') + ' not go all the way through: a hole goes down from its sketch’s plane, and there is more of the part above it. Put the sketch on the outside face');
     return out.join('. ');
+  }
+  /* the earlier Hole that has drilled at a place, along the same line, if one has */
+  function drilledBy(S, f, c, w) {
+    const i = docNow.features.findIndex(g => g.id === f.id), before = i < 0 ? docNow.features : docNow.features.slice(0, i);
+    return before.find(g => { const sk = g.type === 'hole' && S.tools[g.id] && S.sketches[g.sketch]; return sk && Math.abs(v3.dot(sk.frame.n, w)) > 1 - 1e-9 && sk.ents.some(e => e.t === 'point' && !e.k && near(toWorld(sk.frame, e.c), c) < 1e-3); });
   }
   function uptoTrim(S, b, ref, n, fid) {
     if (!ref) throw new Error('choose the face to extrude up to');
@@ -5680,7 +5702,7 @@ function makeKernel(oc) {
         kept = [];
         for (const j of ordered) { const tryIt = build(kept.concat([j])); if (tryIt) { kept = kept.concat([j]); got = tryIt; } }
       }
-      if (!got) throw new Error(edgeOpFit(kind, size, sz => !!build(ordered, sz)));
+      if (!got) throw new Error(edgeOpFit(kind, size, partSpan(b), sz => !!build(ordered, sz)));
       used += kept.length; skipped += ordered.length - kept.length;
       const c = carried(got.mk, [b], got.shape, f.id, got.gen);
       replacePart(S, b, mkBody(b.id, got.shape, c.faces, c.names));
@@ -5688,13 +5710,14 @@ function makeKernel(oc) {
     return Object.assign({ edges: used }, skipped ? { skipped } : {});
   }
   /* why a fillet or chamfer could not be made, with the largest size that does fit the edges chosen: halved until
-     one fits (seven times at most), then narrowed between that and twice it, and given to three figures, rounded down. A size that
+     one fits (seven times at most; from twice the part's own span, if the size asked for is far beyond it), then narrowed between that and twice it, and given to three figures, rounded down. A size that
      fits nowhere is said too: the edges themselves are the trouble (a corner of no width, a face that is not one). */
-  function edgeOpFit(kind, size, fits) {
+  const partSpan = b => { const bb = bbox(b.shape); return bb ? near(bb[0], bb[1]) : Infinity; };
+  function edgeOpFit(kind, size, span, fits) {
     const what = kind === 'fillet' ? 'radius' : 'distance', nice = v => { const p = 10 ** (2 - Math.floor(Math.log10(v))); return +(Math.floor(v * p) / p).toPrecision(3); };
-    let lo = 0;
-    for (let s2 = size / 2, k = 0; k < 7; k++, s2 /= 2) if (fits(s2)) { lo = s2; break; }
-    if (!lo) return 'the ' + kind + ' could not be made: these edges cannot be ' + (kind === 'fillet' ? 'rounded' : 'bevelled') + ' at ' + fmtMM(size) + ' or any size down to ' + fmtMM(size / 128) + '. Choose other edges, or fewer';
+    let lo = 0, least = 0;
+    for (let far = size / 2 > 2 * span, s2 = far ? 2 * span : size / 2, k = 0; k < (far ? 10 : 7); k++, s2 /= 2) { least = s2; if (fits(s2)) { lo = s2; break; } }
+    if (!lo) return 'the ' + kind + ' could not be made: these edges cannot be ' + (kind === 'fillet' ? 'rounded' : 'bevelled') + ' at ' + fmtMM(size) + ' or any size down to ' + fmtMM(least) + '. Choose other edges, or fewer';
     let hi = Math.min(size, lo * 2);
     for (let k = 0; k < 9; k++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
     return 'the ' + kind + ' could not be made: a ' + what + ' of ' + fmtMM(size) + ' is too big for these edges. Up to about ' + fmtMM(nice(lo)) + ' fits all of them';
@@ -5750,16 +5773,17 @@ function makeKernel(oc) {
       }
       return { copies: made };
     }
+    const S0 = S.parts, lost = [];
     for (const fid of f.items) {
       const tr = S.tools[fid];
       if (!tr) throw new Error('only extrudes, revolves, sweeps, lofts and holes that regenerated can be patterned as features; pattern the part instead');
       trs.forEach((t, k) => {
         const sfx = '~' + f.id + '.' + tag(k), tool = copyOf(tr.tool, t, sfx, f.id + '.' + tag(k));
         const r = applyTool(S, f.id + '.' + tag(k), tool, tr.op, tr.targets);
-        S.parts = r.parts; made++;
+        S.parts = r.parts; lost.push(...r.lost); made++;
       });
     }
-    return { copies: made };
+    return Object.assign({ copies: made }, leftNone(S0, S.parts, lost));
   }
   void TOOL_FEATURES;
 
@@ -5829,7 +5853,7 @@ function makeKernel(oc) {
     opts = opts || {};
     const doc = normDoc(JSON.parse(JSON.stringify(doc0))), { vars, errors } = prepareDoc(doc);
     const upto = Math.min(doc.features.length, opts.upto != null ? opts.upto : appliedCount(doc));
-    listed = new Set(doc.features.map(f => f.id));
+    docNow = doc;
     const cid = typeof doc0.id === 'string' ? doc0.id : '', cache = caches.get(cid) || new Map();
     const fresh2 = new Map(), reports = [], keys = keysOf(doc, vars, upto);
     let S = EMPTY(), top = null, ran = 0;
@@ -8905,6 +8929,7 @@ function toolClick(sx, sy, forced) {
   if (pts.length < TOOL_STEPS[t]) { SK.draft = { pts, snaps, sizes }; SK.last = []; drawOverlay(); return; }
   const [p0, p1, p2] = pts;
   if (t === 'line' && Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < pxToMm(2)) return;
+  if (t === 'point' && ents().some(e => e.t === 'point' && !e.k && Math.hypot(e.c[0] - p0[0], e.c[1] - p0[1]) < 1e-6)) { toast('There is a point here already'); return; }
   keep();
   SK.last = [];
   const n0 = ents().length;
@@ -10366,12 +10391,20 @@ function editFeature(i) {
       if (g.sections) for (const s of g.sections) if (skOf(s.sketch) && s.regions && s.regions.length) s.regions = splitPts(skOf(s.sketch), s.regions, false);
       g.split = true;
     } }
+  if (app.editing.f.type === 'lpattern') oneRow(app.editing.f);
+  app.editing.was = JSON.stringify(app.editing.f);
   showDialog();
-  // (its regions ready to be clicked in the view, as they are when the feature is new)
-  if ((FEATURE_FORMS[f.type] || []).some(fd => fd[0] === 'regions')) activate('regions');
+  // (a box it needs that is empty asks; else its regions, or what it patterns, ready to be clicked as when it is new)
+  const sels = (FEATURE_FORMS[f.type] || []).filter(fd => fd[2] === 'sel' && (!fd[3].show || fd[3].show(app.editing.f)));
+  const ask = sels.find(fd => needs(app.editing.f, fd[0])) || sels.find(fd => fd[0] === 'regions' || fd[0] === 'items');
+  if (ask) activate(ask[0]);
   regenSoon(0);
 }
 const hasValue = v => (Array.isArray(v) ? v.length > 0 : !!v);
+/* is this box empty, in a feature that cannot be made without it (an edge for a direction, and the parts to change, can be left) */
+const needs = (f, key) => !hasValue(f[key]) && !/^(dirRef|dirRef2|axisRef)$/.test(key) && (key !== 'targets' || f.type === 'delete' || f.type === 'boolean') && !(key === 'regions' && hasValue(f.faces));
+/* a Linear pattern of one row: written without the second direction's fields */
+const oneRow = f => { if (!f.two) for (const k of Object.keys(SECOND_DIR)) delete f[k]; };
 /* what is selected when a feature starts goes into it */
 function prefill(f, at) {
   const sel = app.sel;
@@ -10398,7 +10431,13 @@ function prefill(f, at) {
   // a revolve about the sketch's centre line: its one construction line, if it has just one (one that runs through what
   // is to be turned, as a centre rectangle's diagonal does, is no axis for it)
   if (f.type === 'revolve' && f.sketch && !f.axis) { const sk = app.doc.features.find(x => x.id === f.sketch), ls = sk ? sk.ents.filter(e => e.t === 'line' && e.k && !e.ref && !throughRegions(sk, e)) : []; if (ls.length === 1) f.axis = { e: ls[0].id }; }
-  if (f.type === 'hole' && !f.sketch) { const sk = app.doc.features.slice(0, at).reverse().find(x => x.type === 'sketch' && x.ents.some(e => e.t === 'point' && !e.k)); if (sk) f.sketch = sk.id; }
+  // a hole: the last sketch with points that no feature has used, else the last that no Hole has (one already drilled is
+  // not offered again)
+  if (f.type === 'hole' && !f.sketch) {
+    const free = by => { const used = new Set(by.flatMap(x => [x.sketch, x.path, ...(x.sections || []).map(s2 => s2.sketch)])); return app.doc.features.slice(0, at).reverse().find(x => x.type === 'sketch' && !x.suppressed && !used.has(x.id) && x.ents.some(e => e.t === 'point' && !e.k)); };
+    const sk = free(app.doc.features) || free(app.doc.features.filter(x => x.type === 'hole'));
+    if (sk) f.sketch = sk.id;
+  }
   const parts = sel.filter(s => s.kind === 'part').map(s => s.part);
   if (f.type === 'delete' && parts.length) f.targets = parts.slice();
   if (f.type === 'boolean' && parts.length) { f.targets = parts.slice(0, 1); f.tools = parts.slice(1); }
@@ -10521,7 +10560,7 @@ async function fieldPick(p) {
   const E = app.editing;
   if (!E || !E.field || !p) return false;
   const f = E.f, k = E.field.key, kind = E.field.kind;
-  if (kind === 'regions') {
+  if (p.kind === 'sketch') { if (!sketchRow(E, p.sketch)) return true; } else if (kind === 'regions') {
     if (p.kind === 'face' && f.type === 'extrude') {
       // a face of the model, pushed as it is: flat ones only; it takes the place of a sketch's regions
       const r = await refFor(p);
@@ -10581,6 +10620,25 @@ async function fieldPick(p) {
   showDialog(); regenSoon(120);
   return true;
 }
+/* a sketch clicked in the feature list, into the box that asks for one or for its regions (those a new feature would start
+   with). False if nothing came of it */
+function sketchRow(E, id) {
+  const f = E.f, kind = E.field.kind, sk = app.doc.features.find(x => x.id === id);
+  if (!sk) return false;
+  if (app.doc.features.indexOf(sk) >= E.at) { toast(sk.name + ' comes after ' + f.name + ' in the list, so it cannot be used here', true); return false; }
+  if (kind === 'sketch') { f[E.field.key] = id; return true; }
+  const i = kind === 'sections' ? f.sections.findIndex(s => s.sketch === id) : -1;
+  if (i >= 0) { f.sections.splice(i, 1); return true; }
+  // (the one it is of already keeps the regions chosen)
+  if (kind === 'regions' && f.sketch === id && f.regions.length) return false;
+  const pts = splitDefaultPts(sk, f.type === 'extrude' && f.op === 'remove');
+  if (!pts.length) { toast(sk.name + ' has no closed shape in it', true); return false; }
+  if (kind === 'sections') { f.sections.push({ sketch: id, regions: pts }); return true; }
+  if (f.sketch !== id && f.axis && typeof f.axis === 'object') f.axis = null;
+  E.auto = true; if (f.faces) f.faces = [];
+  f.sketch = id; f.regions = pts;
+  return true;
+}
 /* a face clicked while Hole asks for its sketch: said what it needs, with the way to it */
 function holeOnFace(p) {
   toast('A hole goes where a sketch has a point. Sketch on this face, put a point (P) where each hole goes, finish, then press Hole.', false, { label: 'Sketch on this face', fn: async () => {
@@ -10608,13 +10666,20 @@ function activate(key) {
   showDialog(); emit('editing');
 }
 /* ---------- the panel ---------- */
+/* a draft angle no side can have, typed now: refused (one saved so is left, and makes what it made). '' if there is none */
+function badDraft(E, v) {
+  const f = E.f, old = E.isNew ? null : app.doc.features[E.at];
+  if (f.type !== 'extrude' || (old && old.draft === f.draft)) return '';
+  if (v === undefined) { try { v = evalExpr(f.draft, app.result ? app.result.vars : {}, 'ang'); } catch (err) { return ''; } }
+  return Math.abs(v) >= 90 - 1e-9 ? 'the draft angle must be less than 90°' : '';
+}
 function exprField(f, key, label, unit) {
-  const vars = app.result ? app.result.vars : {};
+  const vars = app.result ? app.result.vars : {}, badAt = v => (key === 'draft' ? badDraft(app.editing, v) : '');
   let val = '', bad = '';
-  try { val = evalExpr(f[key], vars, unit); } catch (err) { bad = err.message; }
+  try { val = evalExpr(f[key], vars, unit); bad = badAt(val); } catch (err) { bad = err.message; }
   const inp = h('input', { type: 'text', value: f[key], spellcheck: 'false', 'data-key': key, id: 'fd-' + key, class: bad ? 'bad' : null, 'aria-invalid': bad ? 'true' : null });
   const note = h('span', { class: 'cad-fval' + (bad ? ' bad' : '') }, bad || (exprIsFormula(f[key]) ? '= ' + fmtNum(val) + (unit === 'len' ? ' mm' : unit === 'ang' ? '°' : '') : ''));
-  inp.addEventListener('input', () => { f[key] = inp.value; let b = ''; try { const v = evalExpr(inp.value, vars, unit); note.textContent = exprIsFormula(inp.value) ? '= ' + fmtNum(v) + (unit === 'len' ? ' mm' : unit === 'ang' ? '°' : '') : ''; } catch (err) { b = err.message; note.textContent = b; } inp.classList.toggle('bad', !!b); note.classList.toggle('bad', !!b); regenSoon(250); });
+  inp.addEventListener('input', () => { f[key] = inp.value; let b = ''; try { const v = evalExpr(inp.value, vars, unit); note.textContent = exprIsFormula(inp.value) ? '= ' + fmtNum(v) + (unit === 'len' ? ' mm' : unit === 'ang' ? '°' : '') : ''; b = badAt(v); if (b) note.textContent = b; } catch (err) { b = err.message; note.textContent = b; } inp.classList.toggle('bad', !!b); note.classList.toggle('bad', !!b); regenSoon(250); });
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); okDialog(); } });
   return h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), inp, note);
 }
@@ -10632,13 +10697,15 @@ function selField(E, fd) {
   else what = n ? n + ' ' + (n === 1 ? words[0] : words[1]) : '';
   const on = E.field && E.field.key === key;
   const box = h('div', { class: 'cad-selbox' + (on ? ' on' : '') + (n ? '' : ' empty'), role: 'button', tabindex: '0', 'data-key': key, id: 'fs-' + key, 'aria-pressed': String(on),
-    title: on ? 'Click ' + words[1] + ' in the view' + (kind === 'features' ? ' or the feature list' : '') : 'Click here, then ' + words[1] + ' in the view',
-    onclick: () => activate(key) }, (what && on && kind === 'regions' ? what + (f.type === 'extrude' ? ' · click a region or a flat face in the view to add it or take it out' : ' · click a region in the view to add it or take it out') : what) || (on ? 'Click ' + (kind === 'regions' && f.type === 'extrude' ? 'regions of a sketch or flat faces of the model' : words[1]) + (kind === 'features' ? ' in the feature list' : ' in the view') : 'Nothing chosen'));
-  const clear = n ? h('button', { type: 'button', class: 'cad-selclear', title: 'Clear', 'aria-label': 'Clear ' + label, onclick: e => { e.stopPropagation(); f[key] = Array.isArray(v) ? [] : null; if (key === 'regions') { f.sketch = null; if (f.faces) f.faces = []; } showDialog(); regenSoon(0); } }, '×') : null;
+    title: (on ? 'Click ' : 'Click here, then ') + words[1] + (kind === 'features' ? ' in the feature list' : ' in the view' + (SKETCH_BOXES.includes(kind) ? ', or a sketch in the feature list' : '')),
+    onclick: () => activate(key) }, (what && on && kind === 'regions' ? what + (f.type === 'extrude' ? ' · click a region or a flat face in the view to add it or take it out' : ' · click a region in the view to add it or take it out') : what) || (on ? 'Click ' + (kind === 'regions' && f.type === 'extrude' ? 'regions of a sketch or flat faces of the model' : words[1]) + (kind === 'features' ? ' in the feature list' : kind === 'sketch' ? ' in the view or the feature list' : ' in the view') : 'Nothing chosen'));
+  const clear = n ? h('button', { type: 'button', class: 'cad-selclear', title: 'Clear', 'aria-label': 'Clear ' + label, onclick: e => { e.stopPropagation(); f[key] = Array.isArray(v) ? [] : null; if (key === 'regions') { f.sketch = null; if (f.faces) f.faces = []; } activate(key); regenSoon(0); } }, '×') : null;
   // (the axes by name too: the origin may be out of the view)
   const axes = kind === 'sketchLine' ? h('div', { class: 'cad-axes', role: 'group', 'aria-label': 'Or an axis through the origin' }, ...['x', 'y', 'z'].map(k => h('button', { type: 'button', class: 'rt-btn', 'data-axis': k, 'aria-pressed': String(v === k), onclick: () => { f.axis = k; showDialog(); regenSoon(0); } }, k + ' axis'))) : null;
   return h('div', { class: 'cad-frow sel' }, h('label', null, label), h('div', { class: 'cad-selwrap' }, box, clear), axes || '');
 }
+/* the boxes a sketch's row in the feature list can be clicked into */
+const SKETCH_BOXES = ['sketch', 'regions', 'sections'];
 const sketchName = id => { const f = app.doc.features.find(x => x.id === id) || (app.editing && app.editing.f.id === id ? app.editing.f : null); return f ? f.name : '—'; };
 const partName = id => { const ps = app.result ? app.result.parts : [], i = ps.findIndex(p => p.id === id); return i >= 0 ? partLook(app.doc, id, i).name : id; };
 /* an Import feature's file: chosen from this computer or the cloud folders; one from the folders says so, with the
@@ -10652,14 +10719,24 @@ function fileRow(f, label) {
   return h('div', { class: 'cad-frow' }, h('label', null, label), h('div', null, f.file || 'No file', ' ',
     h('button', { type: 'button', class: 'rt-btn', onclick: () => chooseFile({ kinds: ['step', 'stl'], title: 'A STEP or STL file to import' }).then(got => { if (got) take(got.file, got.src); }) }, 'Choose…'), from));
 }
+/* the regions of its sketch a new feature did not take of itself, said while a click would put one in */
+function leftOut(E) {
+  const f = E.f, sk = E.auto && E.field && E.field.kind === 'regions' && f.regions.length && app.doc.features.find(x => x.id === f.sketch);
+  if (!sk) return '';
+  const R = regionsShown(sk), took = new Set(f.regions.map(q => regionAt(R, q))), n = R.filter(r => !took.has(r)).length;
+  return n ? '. ' + n + (n === 1 ? ' region is left out: click it to add it' : ' regions are left out: click one to add it') : '';
+}
 /* what a feature's preview says of it, and how it is shown: [words, class] */
 function repWords(rep) {
+  const E = app.editing, steep = E && !E.sketchPlane && badDraft(E);
+  if (steep) return [steep, ' bad'];
   if (!rep) return ['Working…', ''];
+  if (!rep.ok && E && E.f.type === 'hole' && !E.f.sketch) return [rep.error + ': click a face to put a sketch with points on it, or click a sketch in the feature list', ' bad'];
   if (!rep.ok) return [rep.error, ' bad'];
   const I = rep.info || {};
   if (I.warn) return ['⚠ ' + I.warn, ' warn'];
   if (I.skipped) return [I.skipped + (I.skipped === 1 ? ' edge does' : ' edges do') + ' not fit this size and ' + (I.skipped === 1 ? 'is' : 'are') + ' left square; ' + I.edges + ' done', ' warn'];
-  return [I.made && I.made.length ? 'Makes ' + I.made.length + ' part' + (I.made.length === 1 ? '' : 's') : 'Ready', ''];
+  return [(I.made && I.made.length ? 'Makes ' + I.made.length + ' part' + (I.made.length === 1 ? '' : 's') : 'Ready') + (E ? leftOut(E) : ''), ''];
 }
 function showDialog() {
   const E = app.editing, box = document.getElementById('featureDialog');
@@ -10690,12 +10767,19 @@ function hideDialog() { const box = document.getElementById('featureDialog'); if
 function okDialog() {
   const E = app.editing;
   if (!E || E.sketchPlane) return;
-  // (a new one that makes nothing is not put in the list: something else has to be chosen. A saved one can be left so)
-  const rep = app.result && app.result.preview && app.result.preview.rep;
-  if (E.isNew && rep && rep.id === E.f.id && !rep.ok && /^it makes nothing/.test(rep.error) && !regenPending()) { toast(featureLabel(E.f.type) + ' makes nothing as it is. Change what it takes or how far it goes, or press Cancel.', true); return; }
+  const f = E.f, rep = app.result && app.result.preview && app.result.preview.rep, steep = badDraft(E);
+  E.okFor = null;
+  if (steep) { toast('OK needs another value: ' + steep + '. Change it, or press Cancel.', true); return; }
+  // (a new one that cannot be made is not put in the list: the panel stays, saying why. A saved one can be left so. What
+  // was typed just before OK is made first, to know: OK goes on by itself when it is)
+  if (E.isNew && regenPending()) { E.okFor = JSON.stringify(f); const st = document.getElementById('featureStatus'); if (st) { st.textContent = 'Working…'; st.className = 'cad-fstatus'; } return; }
+  if (E.isNew && rep && rep.id === f.id && !rep.ok) {
+    toast(/^it makes nothing/.test(rep.error) ? featureLabel(f.type) + ' makes nothing as it is. Change what it takes or how far it goes, or press Cancel.' : featureLabel(f.type) + ' cannot be made yet: ' + repWords(rep)[0] + '. Change it, or press Cancel.', true);
+    return;
+  }
+  if (f.type === 'lpattern') oneRow(f);
+  if (!E.isNew && JSON.stringify(f) === E.was) { closeDialog(); return; }       // (nothing changed: no step to undo)
   checkpoint();
-  const f = E.f;
-  if (f.type === 'lpattern' && !f.two) for (const k of Object.keys(SECOND_DIR)) delete f[k];
   if (E.isNew) {
     app.doc.features.splice(E.at, 0, f);
     if (app.doc.rollback !== null) app.doc.rollback = Math.min(app.doc.features.length, app.doc.rollback + 1);
@@ -10752,7 +10836,12 @@ function setPartLook(id, k, v) {
 }
 function wireDialog() {
   on('model', () => { const st = app.editing && document.getElementById('featureStatus'), rep = app.result.preview && app.result.preview.rep; if (st && rep) { const [says, how] = repWords(rep); st.textContent = says; st.className = 'cad-fstatus' + how; } });
-  on('busy', () => { const st = app.editing && document.getElementById('featureStatus'); if (st && !app.busy && app.error) { st.textContent = app.error === 'stopped' ? 'Stopped: change something to try again' : app.error; st.className = 'cad-fstatus bad'; } });
+  // an OK that waited for the model: gone on with, unless something was changed since, or the model was not made
+  on('model', () => { const E = app.editing; if (!E || !E.okFor || regenPending()) return; if (E.okFor === JSON.stringify(E.f)) okDialog(); else E.okFor = null; });
+  on('busy', () => {
+    if (app.editing && !app.busy && app.error) app.editing.okFor = null;
+    const st = app.editing && document.getElementById('featureStatus'); if (st && !app.busy && app.error) { st.textContent = app.error === 'stopped' ? 'Stopped: change something to try again' : app.error; st.className = 'cad-fstatus bad'; }
+  });
   document.getElementById('varsClose').addEventListener('click', () => document.getElementById('varsDialog').close());
   void FEATURE_KINDS;
 }
@@ -10808,7 +10897,9 @@ function renameFeature(i) {
   if (!row) return;
   const inp = h('input', { type: 'text', value: f.name, class: 'cad-rename', 'aria-label': 'New name' });
   row.replaceWith(inp); inp.focus(); inp.select();
-  const done = ok => { if (ok && inp.value.trim() && inp.value.trim() !== f.name) { checkpoint(); f.name = inp.value.trim(); changed(); } else renderPanel(); };
+  // (once: the list drawn again takes the box away, which is a blur of it too)
+  let over = false;
+  const done = ok => { if (over) return; over = true; const v = inp.value.trim(); if (ok && v && v !== f.name) { checkpoint(); f.name = v; changed(); } else renderPanel(); };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); });
   inp.addEventListener('blur', () => done(true));
 }
@@ -10896,7 +10987,7 @@ function renderPanel() {
     h('button', { type: 'button', class: 'cad-more', 'aria-label': 'More for ' + f.name, title: 'More', onclick: e => { e.stopPropagation(); const r = e.target.getBoundingClientRect(); featureMenu(i, r.left, r.bottom + 2); } }, '⋯'),
     err ? h('span', { class: 'cad-ferr' }, st.error) : null);
     li.addEventListener('dblclick', () => editFeature(i));
-    li.addEventListener('click', e => { if (wantsFeatures) { fieldPick({ kind: 'feature', feature: f.id }); return; } if (f.type === 'plane' && fieldWants() === 'plane' && !e.target.closest('button, input')) { if (i < app.editing.at) fieldPick({ kind: 'plane', feature: f.id, name: f.name }); return; } if (e.target.closest('button, input') || app.sketch || app.editing) return; app.picked = app.picked === f.id ? null : f.id; emit('picked'); });
+    li.addEventListener('click', e => { if (wantsFeatures) { fieldPick({ kind: 'feature', feature: f.id }); return; } if (f.type === 'sketch' && SKETCH_BOXES.includes(fieldWants()) && !e.target.closest('button, input')) { fieldPick({ kind: 'sketch', sketch: f.id }); return; } if (f.type === 'plane' && fieldWants() === 'plane' && !e.target.closest('button, input')) { if (i < app.editing.at) fieldPick({ kind: 'plane', feature: f.id, name: f.name }); return; } if (e.target.closest('button, input') || app.sketch || app.editing) return; app.picked = app.picked === f.id ? null : f.id; emit('picked'); });
     li.addEventListener('keydown', e => { if (e.key === 'Enter') editFeature(i); if (e.key === 'Delete') deleteFeature(i); });
     li.addEventListener('contextmenu', e => { e.preventDefault(); featureMenu(i, e.clientX, e.clientY); });
     li.addEventListener('dragstart', e => { e.dataTransfer.setData('text/x-jekcad-feature', String(i)); e.dataTransfer.effectAllowed = 'move'; });
@@ -12447,10 +12538,19 @@ function deletable() {
 function wirePointer() {
   const stage = document.getElementById('stage'), over = document.getElementById('over');
   let drag = null, hoverRaf = 0, lastXY = null;
+  // a double-click whose first press was on a panel or a bar, which then closed: the second lands on the view, and is not
+  // for it (nor is the double-click it makes)
+  let press = null, stray = false;
+  document.addEventListener('pointerdown', e => {
+    const on = e.target === over || !!e.target.closest('#dimInput, #sizeInput'), was = press;     // (a size's box is of the view, not a panel)
+    stray = e.target === over && !!was && !was.on && e.timeStamp - was.t < 500 && Math.hypot(e.clientX - was.x, e.clientY - was.y) < 6;
+    press = { on: on && !stray, t: e.timeStamp, x: e.clientX, y: e.clientY };
+  }, true);
   const xy = e => { const r = over.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   over.addEventListener('contextmenu', e => e.preventDefault());
   over.addEventListener('pointerdown', e => {
     const [sx, sy] = xy(e);
+    if (stray) return;
     over.setPointerCapture(e.pointerId);
     if (app.drw) { drwDown(e, sx, sy); drag = { mode: 'drw' }; return; }
     if (e.button === 2 || e.button === 1) { drag = { mode: e.button === 1 || e.shiftKey ? 'pan' : 'orbit', x: sx, y: sy, moved: false, travel: 0, button: e.button }; return; }
@@ -12482,6 +12582,7 @@ function wirePointer() {
   over.addEventListener('pointerup', async e => {
     const [sx, sy] = xy(e), d = drag;
     drag = null;
+    if (stray) return;
     if (app.drw) { await drwUp(e, sx, sy); return; }
     if (!d) return;
     if (d.mode === 'sketch') { sketchUp(e, sx, sy); return; }
@@ -12510,7 +12611,7 @@ function wirePointer() {
   over.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = xy(e); if (app.drw) { drwWheel(sx, sy, Math.exp(Math.max(-0.5, Math.min(0.5, e.deltaY * (e.deltaMode ? 0.05 : 0.0015))))); return; } zoomAt(sx, sy, Math.exp(Math.max(-0.5, Math.min(0.5, e.deltaY * (e.deltaMode ? 0.05 : 0.0015))))); }, { passive: false });
   over.addEventListener('dblclick', async e => {
     const [sx, sy] = xy(e);
-    if (app.drw) return;
+    if (app.drw || stray) return;
     if (app.sketch) { sketchDbl(sx, sy); return; }
     if (app.editing) return;
     if (app.asm) { fit(); return; }

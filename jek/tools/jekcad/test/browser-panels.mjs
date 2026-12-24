@@ -1,0 +1,130 @@
+import { newDoc, newFeature, prepareDoc } from '../src/core/doc.js';
+import { circleSketch, pointsSketch, rectSketch } from './node/helpers.mjs';
+/* The feature panels: what OK takes and what it does not, the box that asks and what can be clicked into it, a double-click
+   that is not for the view behind, and the steps left for Undo; each driven with the mouse and the keys (the CB numbers
+   are the user simulator's ledger's, test/usersim/CAD-BUGS.md). Called by browser.mjs with its own browser, base
+   address and ok. */
+const block = (w, h, t) => { const d = newDoc(), s = rectSketch(d, w, h); s.hide = true; d.features.push(s, newFeature(d, 'extrude', { sketch: s.id, regions: [[1, 1]], depth: String(t), op: 'new' })); return d; };
+/* a block and a plane at its top */
+const topped = (w, h, t) => { const d = block(w, h, t), top = newFeature(d, 'plane', { offset: String(t) }); top.hide = true; d.features.push(top); return { d, top: { feature: top.id } }; };
+
+export async function checkPanels(b, base, ok, shot) {
+  const q = await b.newPage({ viewport: { width: 1400, height: 880 } }), qe = [];
+  q.on('pageerror', e => qe.push(e.message));
+  await q.goto(base + '/jek/tools/jekcad.html?test');
+  await q.waitForFunction(() => window.JEKcad && window.JEKcad.view.ready && window.JEKcad.app.regenCount > 0, null, { timeout: 60000 });
+  const J = (f, a) => q.evaluate(f, a), wait = ms => q.waitForTimeout(ms);
+  const settle = async () => { await wait(300); await q.waitForFunction(() => window.JEKcad.regenIdle() && !window.JEKcad.app.busy, null, { timeout: 60000 }).catch(() => {}); await wait(150); };
+  const load = async d => { await J(t => { const K = window.JEKcad; if (K.app.editing) K.closeDialog(); if (K.app.sketch) K.cancelSketch(); K.load(JSON.parse(t)); }, JSON.stringify(d)); await settle(); };
+  const over = async p => { const o = await q.locator('#over').boundingBox(); return [o.x + p[0], o.y + p[1]]; };
+  const at = async w => over(await J(w2 => window.JEKcad.project(w2), w));
+  const click = async w => { const c = await at(w); await q.mouse.move(c[0], c[1]); await wait(60); await q.mouse.click(c[0], c[1]); await settle(); };
+  const view = async v => { await J(k => window.JEKcad.viewFrom(k), v); await wait(600); };
+  const start = async t => { await q.click('[data-feature="' + t + '"]'); await settle(); };
+  const okay = async () => { await q.click('#featureOk'); await settle(); };
+  const cancel = async () => { if (await q.$('#featureCancel')) await q.click('#featureCancel'); await settle(); };
+  const row = i => q.click('.cad-frow-f[data-i="' + i + '"] .nm').then(settle);
+  const said = () => J(() => { const t = document.getElementById('toast'); return t.classList.contains('show') ? t.textContent : ''; });
+  const status = () => J(() => (document.getElementById('featureStatus') || {}).textContent || '');
+  const state = () => J(() => { const A = window.JEKcad.app; return { open: !!A.editing, n: A.doc.features.length, steps: A.history.length }; });
+  const boxOn = key => J(k => { const e = document.getElementById('fs-' + k); return !!e && e.classList.contains('on'); }, key);
+  const f = () => J(() => JSON.parse(JSON.stringify(window.JEKcad.app.editing.f)));
+  let r, r2, r3;
+
+  /* ---------- a double-click is not for the view behind (CB-137) ---------- */
+  { const d = newDoc(); d.features.push(rectSketch(d, 60, 40)); await load(d); } await view('top');
+  await start('extrude');
+  // (the part is brought under the panel's OK, where the second click would find it)
+  const under = async sel => { const o = await q.locator(sel).boundingBox(), p = [o.x + o.width / 2, o.y + o.height / 2], m = await at([30, 20, 10]); await q.mouse.move(m[0], m[1]); await q.mouse.down({ button: 'middle' }); await q.mouse.move(p[0], p[1], { steps: 6 }); await q.mouse.up({ button: 'middle' }); await wait(200); return p; };
+  let p = await under('#featureOk');
+  await q.mouse.dblclick(p[0], p[1], { delay: 40 }); await settle();
+  r = await state(); r2 = await J(([x, y]) => { const o = document.getElementById('over').getBoundingClientRect(); return (window.JEKcad.pickHere(x - o.left, y - o.top) || {}).kind; }, p); r3 = await said();
+  ok('A double-click on OK does not open the feature behind the panel (CB-137)', !r.open && r.n === 2 && r2 === 'face' && !/Editing/.test(r3), JSON.stringify([r, r2, r3]));
+  await wait(600); await q.mouse.dblclick(p[0], p[1], { delay: 40 }); await settle();
+  ok('… and a double-click that is on the view still does (CB-137)', (await state()).open, await said());
+  await cancel();
+  await load(topped(60, 40, 10).d); await view('top'); await start('hole'); await click([30, 20, 10]);
+  { const o = await q.locator('.rt-toastact').boundingBox(); await q.mouse.dblclick(o.x + o.width / 2, o.y + o.height / 2, { delay: 40 }); }
+  await settle(); await q.waitForFunction(() => window.JEKcad.app.sketch && window.JEKcad.app.sketch.F, null, { timeout: 10000 }).catch(() => {}); await wait(600);
+  const pts = () => J(() => window.JEKcad.app.sketch.f.ents.filter(e => e.t === 'point').length), sketchXY = async uv => over(await J(u => window.JEKcad.toScreen(u), uv));
+  r = [await pts()]; p = await sketchXY([5, 5]);
+  await q.mouse.move(p[0], p[1]); await wait(60); await q.mouse.dblclick(p[0], p[1], { delay: 40 }); await wait(200); r.push(await pts());
+  await wait(600); await q.mouse.click(p[0], p[1]); await wait(200); r.push(await pts(), await said(), await J(() => window.JEKcad.sk.undo.length));
+  ok('A double-click on “Sketch on this face” draws nothing, and Point on a point adds nothing (CB-137)', r[0] === 0 && r[1] === 1 && r[2] === 1 && /a point here already/.test(r[3]) && r[4] === 1, JSON.stringify(r));
+  await J(() => window.JEKcad.cancelSketch()); await settle();
+
+  /* ---------- what OK takes (CB-139, CB-140) ---------- */
+  { const d = newDoc(); d.features.push(rectSketch(d, 60, 40)); await load(d); } await view('iso');
+  await start('extrude'); const n0 = await state();
+  // (typed and OK at once, before the model has been asked)
+  await q.fill('#fd-depth', '0'); await q.press('#fd-depth', 'Enter'); await settle();
+  r = await state(); r2 = await said(); await shot(q, 'panels-kept');
+  ok('OK on a new feature that cannot be made keeps the panel, saying why (CB-140)', r.open && r.n === 1 && r.steps === n0.steps && /Extrude cannot be made yet: the depth cannot be 0/.test(r2), JSON.stringify([r, r2]));
+  await q.fill('#fd-depth', '10'); await q.press('#fd-depth', 'Enter'); await settle(); r = await state();
+  ok('… and once it can be, OK typed at once takes it (CB-140)', !r.open && r.n === 2, JSON.stringify(r));
+  await start('lpattern'); await okay(); r = await state(); r2 = await said(); await q.click('#featureCancel'); await settle(); r3 = await state();
+  ok('A pattern of nothing is not taken either, and Cancel leaves the list as it was (CB-140)', r.open && r.n === 2 && /choose the features/.test(r2) && !r3.open && r3.n === 2, JSON.stringify([r, r2, r3]));
+  { const d = block(60, 40, 10); d.features[1].depth = '0'; await load(d); }
+  r = []; await J(() => window.JEKcad.editFeature(1)); await settle(); r.push(await status()); await okay(); r.push((await state()).open);
+  await J(() => window.JEKcad.editFeature(1)); await settle(); await q.fill('#fd-depth', '-0'); await settle(); await okay(); r.push((await state()).open);
+  ok('A saved feature that failed can be left with OK, changed or not (CB-140)', /cannot be 0/.test(r[0]) && r[1] === false && r[2] === false, JSON.stringify(r));
+
+  { const d = newDoc(); d.features.push(rectSketch(d, 60, 40)); await load(d); } await start('extrude');
+  await q.fill('#fd-draft', '90'); await settle(); r = [await status()]; await okay(); r.push((await state()).open, await said());
+  await q.fill('#fd-draft', '1000000000'); await settle(); await okay(); r.push((await state()).open);
+  await q.fill('#fd-draft', '5'); await settle(); await okay(); r.push((await state()).open);
+  ok('A draft of 90° or more is refused as it is typed (CB-139)', /less than 90°/.test(r[0]) && r[1] && /less than 90°/.test(r[2]) && r[3] && !r[4], JSON.stringify(r));
+  { const d = block(60, 40, 10); d.features[1].draft = '1000000000 deg'; await load(d); }
+  const vol = () => J(() => window.JEKcad.app.result.parts.reduce((s, x) => s + x.volume, 0));
+  r = [await vol()]; await J(() => window.JEKcad.editFeature(1)); await settle(); await q.fill('#fd-depth', '10.0'); await settle(); await okay(); r.push((await state()).open, await vol());
+  ok('… and one saved so is left as it was (CB-139)', r[0] !== 0 && !r[1] && Math.abs(r[2] - r[0]) < 1e-6 * Math.abs(r[0]), JSON.stringify(r));
+  { const { d, top } = topped(60, 40, 10); d.features.push(pointsSketch(d, [[30, 20]], top)); await load(d); }
+  await start('hole'); await q.fill('#fd-dia', '100'); await settle(); r = await status(); await okay();
+  r2 = await J(() => { const e = document.querySelector('.cad-frow-f[data-i="4"]'); return [!!e.querySelector('.cad-fwarn'), e.title]; });
+  ok('A hole that leaves nothing of the part says so, in its panel and in the list (CB-139)', /leaves nothing of Part 1/.test(r) && r2[0] && /leaves nothing of Part 1/.test(r2[1]), JSON.stringify([r, r2]));
+
+  /* ---------- the box that asks (CB-143) ---------- */
+  { const { d, top } = topped(60, 40, 10); d.features.push(pointsSketch(d, [[10, 10]], top), pointsSketch(d, [[50, 30]], top), circleSketch(d, [30, 20], 5, top)); await load(d); } await view('iso');
+  const ids = await J(() => window.JEKcad.doc().features.map(x => x.id));
+  await start('hole'); await q.click('#fs-sketch ~ .cad-selclear'); await settle(); r = [await boxOn('sketch')];
+  await row(3); r.push((await f()).sketch === ids[3], /Ready/.test(await status()));
+  ok('A box cleared is the one asking, and a sketch is chosen for Hole by its row in the list (CB-143)', r.every(Boolean), JSON.stringify(r));
+  await cancel(); await start('extrude'); await q.click('#fs-regions ~ .cad-selclear'); await settle(); await row(5);
+  r = await f(); await row(5); r2 = await f(); await row(3); r3 = await said();
+  ok('… and for Extrude, which says when there is no closed shape in it (CB-143)', r.sketch === ids[5] && r.regions.length === 1 && r2.regions.length === 1 && /no closed shape/.test(r3) && (await f()).sketch === ids[5], JSON.stringify([r, r2, r3]));
+  await cancel();
+  { const { d, top } = topped(60, 40, 10), s = pointsSketch(d, [[10, 10]], top), hole = newFeature(d, 'hole', { sketch: null }), late = pointsSketch(d, [[20, 10]], top); d.features.push(s, hole, late); d.features.push(newFeature(d, 'lpattern', { items: [hole.id] })); await load(d); }
+  await J(() => window.JEKcad.editFeature(4)); await settle(); r = [await boxOn('sketch')]; await row(5); r2 = [(await f()).sketch, await said()]; await row(3); r.push(!!(await f()).sketch);
+  ok('A feature opened again without what it needs asks for it; a sketch after it in the list is refused in words (CB-143)', r[0] && r[1] && r2[0] === null && /comes after/.test(r2[1]), JSON.stringify([r, r2]));
+  await okay();
+  await J(() => window.JEKcad.editFeature(6)); await settle(); r = [await boxOn('items')]; await row(4); r.push((await f()).items.length); await row(4); r.push((await f()).items.length);
+  ok('A pattern opened again takes features from the list (CB-143)', r[0] && r[1] === 0 && r[2] === 1, JSON.stringify(r));
+  await cancel();
+
+  /* ---------- Hole's sketch (CB-144, CB-145), and the regions left out (CB-163) ---------- */
+  await load(block(60, 40, 10)); await start('hole'); r = await status();
+  ok('Hole with no sketch says how to get one (CB-145)', /no sketch chosen: click a face to put a sketch with points on it/.test(r), r);
+  await cancel();
+  { const { d, top } = topped(60, 40, 10); d.features.push(pointsSketch(d, [[10, 10]], top), pointsSketch(d, [[50, 30]], top)); await load(d); }
+  const two = await J(() => window.JEKcad.doc().features.slice(3, 5).map(x => x.id));
+  r = []; await start('hole'); r.push((await f()).sketch === two[1]); await okay(); await start('hole'); r.push((await f()).sketch === two[0]); await okay(); await start('hole'); r.push((await f()).sketch === null);
+  ok('Hole starts on the last sketch not drilled yet, and on none when all are (CB-144)', r.every(Boolean), JSON.stringify(r));
+  await row(4); r = await status();
+  ok('… and a drilled one chosen again is said to be drilled, by which Hole (CB-144)', /already drilled by Hole 1/.test(r), r);
+  await cancel();
+  { const d = newDoc(), s = rectSketch(d, 60, 40); for (const c of [15, 8]) s.ents.push({ id: 'in' + c, t: 'circle', c: [30, 20], r: c }); d.features.push(s); prepareDoc(d); await load(d); } await view('top');
+  await start('extrude'); r = await status(); await click([42, 20, 0]); r2 = await status();
+  ok('A new extrude says a region was left out and that a click adds it; once clicked it does not (CB-163)', /^Makes 2 parts\. 1 region is left out: click it to add it$/.test(r) && /^Makes 1 part$/.test(r2), JSON.stringify([r, r2]));
+  await cancel();
+
+  /* ---------- the steps for Undo (CB-138) ---------- */
+  await load(block(60, 40, 10)); r = [(await state()).steps];
+  await J(() => window.JEKcad.editFeature(1)); await settle(); await okay(); r.push((await state()).steps);
+  await J(() => window.JEKcad.editFeature(1)); await settle(); await q.fill('#fd-depth', '12'); await okay(); r.push((await state()).steps);
+  const rename = async (i, name) => { await q.click('.cad-frow-f[data-i="' + i + '"] .nm', { button: 'right' }); await q.click('.cad-rowmenu >> text=Rename'); await q.keyboard.type(name); await q.keyboard.press('Enter'); await settle(); };
+  await rename(1, 'Plate'); r.push((await state()).steps); await rename(1, 'Plate'); r.push((await state()).steps);
+  r2 = await J(() => window.JEKcad.doc().features[1].name); await J(() => window.JEKcad.undo()); await settle(); r3 = await J(() => [window.JEKcad.doc().features[1].name, window.JEKcad.doc().features[1].depth]);
+  ok('OK with nothing changed leaves no step for Undo, a change one, and a rename one (CB-138)', r[1] === r[0] && r[2] === r[0] + 1 && r[3] === r[0] + 2 && r[4] === r[3] && r2 === 'Plate' && r3[0] === 'Extrude 1' && r3[1] === '12', JSON.stringify([r, r2, r3]));
+  ok('The panels threw nothing on the page', !qe.length, qe.join(' | '));
+  await q.close();
+}

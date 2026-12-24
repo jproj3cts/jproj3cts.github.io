@@ -412,6 +412,30 @@ function field2At(F, dx, dy) {
   }
   return out;
 }
+/* A square piece of a field at twice its samples along both axes, n fine samples a side about (xc, yc), from the field's own
+   Fourier series: what is read between the samples there is then the light itself, though what reads it (a fibre's mode, on
+   a focus) is hardly wider than they are apart. Dark past the field's own edges. Read with interpL about (xc, yc). */
+export function field2Piece(F, xc, yc, n) {
+  const N = F.N, dx = F.ax.d / 2, dy = F.ay.d / 2, P = Object.assign({}, F, { N: n, ax: Object.assign({}, F.ax, { d: dx }), ay: Object.assign({}, F.ay, { d: dy }) });
+  // each fine sample's share of every sample along the axis: the series of N terms of a line that is 1 there and 0 at the rest
+  const shares = (c, d, D) => {
+    const W = new Float64Array(n * N);
+    for (let q = 0; q < n; q++) {
+      const at = (c + (q - n / 2) * d) / D + N / 2;
+      if (at < 0 || at > N - 1) continue;
+      for (let i = 0; i < N; i++) { const t = at - i; W[q * N + i] = Math.abs(t) < 1e-9 ? 1 : Math.sin(Math.PI * t) / (N * Math.tan(Math.PI * t / N)); }
+    }
+    return W;
+  };
+  const X = shares(xc, dx, F.ax.d), Y = shares(yc, dy, F.ay.d);
+  for (const k of fieldComps(F).flat()) {
+    const A = F[k], T = new Float64Array(n * N), O = new Float64Array(n * n);
+    for (let j = 0; j < N; j++) for (let q = 0; q < n; q++) { let v = 0; for (let i = 0; i < N; i++) v += X[q * N + i] * A[j * N + i]; T[q * N + j] = v; }
+    for (let r = 0; r < n; r++) for (let q = 0; q < n; q++) { let v = 0; for (let j = 0; j < N; j++) v += Y[r * N + j] * T[q * N + j]; O[r * n + q] = v; }
+    P[k] = O;
+  }
+  return P;
+}
 /* A scalar field made a vector: its profile times a Jones vector [sr, si, pr, pi] from the
    tracer, conjugated into the field's e^{-ikz} convention */
 export function field2Vector(F, J) {
@@ -975,24 +999,24 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   let steep = 0;
   // (said of the surface whose own slope is too steep for the grid, not of what the light brings: a clipped edge's
   // fringes, met down to a hundred-millionth of the brightest light, are as steep as any grid, and hold none to speak of)
-  const span = (w, g, own, hold) => {
+  const span = (w, g, own, hold, sub) => {
     let L = G * w;
     if (g > 0) L = Math.min(L, N * Math.PI / (2 * g));
-    if (hold > L) L = hold;
+    // (as wide as the light, short of where the slope the surface itself adds would outrun the samples; a slit's pattern,
+    // read between its samples, all of it)
+    const held = own > 0 && !sub ? Math.min(hold, N * Math.PI / (2 * own)) : hold;
+    if (held > L) L = held;
     if (L < 5 * w) { if (own > 0 && N * Math.PI / (2 * own) < 5 * w) steep = 1; L = 5 * w; }
     return L;
   };
-  // A surface the light only passes (a gain sheet, a filter, the cut where a beam goes on past a part's rim), and a flat face,
-  // adds no slope of its own: the light's phase is sampled as finely as the grid it came on, so the new grid is never made
-  // narrower than the light (or that grid) for the sake of the faint fringes of an edge met before, which would lose
-  // the light off its sides
-  const SinH = !replay && (ev.mode === 'P' || ev.surf && ev.surf.onFace) ? statsIn() : null;
-  // (nor, at a face that bends it, is a slit's pattern cut off so: all its light is an edge's)
-  const SinS = !replay && (F.ax.sub || F.ay.sub) ? statsIn() : null;
-  const holdOf = (H, c, w, A, d) => H && H.power > 0 ? Math.min(N * d, 2.4 * (Math.abs(c) + 1.5 * w) * A) : 0;
-  const HX = SinH || F.ax.sub && SinS, HY = SinH || F.ay.sub && SinS;
-  const ax = { d: span(wxo, gx, ownX, holdOf(HX, HX && HX.cx, HX && HX.wx, aAx, F.ax.d)) / N, z: qxo[0], zR: qxo[1] };
-  const ay = { d: span(wyo2, gy, ownY, holdOf(HY, HY && HY.cy, HY && HY.wy, aAy, F.ay.d)) / N, z: qyo[0], zR: qyo[1] };
+  // The slope the light comes with is sampled as finely as the grid it came on, so the new grid is never made narrower than
+  // the light (or that grid) for the sake of the faint fringes of an edge met before, which would lose the light off its
+  // sides (the ring that goes past a lens, on its way through the next). Only what the surface adds of its own can ask for
+  // that, and not of a slit's pattern, whose light is all an edge's
+  const SinH = !replay ? statsIn() : null;
+  const holdOf = (c, w, A, d) => SinH && SinH.power > 0 ? Math.min(N * d, 2.4 * (Math.abs(c) + 1.5 * w) * A) : 0;
+  const ax = { d: span(wxo, gx, ownX, holdOf(SinH && SinH.cx, SinH && SinH.wx, aAx, F.ax.d), F.ax.sub) / N, z: qxo[0], zR: qxo[1] };
+  const ay = { d: span(wyo2, gy, ownY, holdOf(SinH && SinH.cy, SinH && SinH.wy, aAy, F.ay.d), F.ay.sub) / N, z: qyo[0], zR: qyo[1] };
   // (and it is read between its samples past this surface too: a lens leaves as few of them to a fringe as the slit did)
   if (F.ax.sub || Ai && F.ay.sub) ax.sub = SLIT_SUB;
   if (F.ay.sub || Ai && F.ax.sub) ay.sub = SLIT_SUB;

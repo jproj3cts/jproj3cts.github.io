@@ -1704,6 +1704,7 @@ function traceSceneAsPosed() {
   surfsOfTrace.set(beams, surfsBy);
   // the first source on each tab: the system it sees is measured with thin rays of its own
   const probeSrcs = new Map(), probeAt = new Map();                 // (probeAt: the last thing each probe met, for the one that never came out)
+  const probeScr = new Map();                                      // each probe as it was at each screen that ends the light: { el, p }, in the order met
   for (const e of project.elements) if (e.type === 'source' && !probeSrcs.has(e.bench)) probeSrcs.set(e.bench, e);
   let probeLast = null, probeOn = null;                             // (probeOn: the screen or detector face it met last)
   // a probe takes one arm of a splitter: which, for the figures it gives to say (the last part it met, probeLast, is that one)
@@ -2132,6 +2133,15 @@ function traceSceneAsPosed() {
           if (!ir || (!own && beamShare(ir, P[0], P[1], P[2], dx, dy, uz, bwE, anyZ, shade) > 0.9999)) continue;
           best = t; hit = ir; hitSeg = false; near = null; holeS = null;
         }
+        // the share of the beam that lands on the part it seems to meet beside its reference ray, its face carried on past its rim
+        // (the rim is seen along the element's axis). A face that takes next to none of the light, or has no ring to give it
+        // to, is nothing the beam meets: it hides no solid behind it
+        const nearFin = near && nearT < best - 1e-9 ? beamShare(near, px + dx * nearT, py + dy * nearT, zh + (uz || 0) * nearT, dx, dy, uz, beamAt(qr + nearT, qi, nCur, nm, m2Env(src)).w, anyZ, shade) : 0;
+        const nearTakes = nearFin * qShare > SPLIT_MIN * cutQ && splitsLeft > 0;
+        if (bulk && !gr) {
+          if (!nearTakes) near = null;
+          if (holeS && !(holeT < best - 1e-9 && stackZones(surfs, holeS))) holeS = null;
+        }
         if (bulk && !gr) for (const o of bulk) {
           const G = solidAhead(o, solids, solidLines, px, py, zh, [dx, dy, uz || 0], Math.min(best, near ? nearT : Infinity, holeS ? holeT : Infinity), t => beamAt(qr + t, qi, nCur, nm, m2Env(src)).w, nm * 1e-6 / nCur);
           if (G) { best = G.t; hit = G.ir; hitSeg = false; near = null; holeS = null; }
@@ -2142,11 +2152,7 @@ function traceSceneAsPosed() {
         // (nearAhead: the part is still ahead, not one the light has come out of and whose face, carried on, it crosses again)
         let nearShare = null; const nearAhead = !!near && !(last && last.el === near.el) && (near.el.x - px) * dx + (near.el.y - py) * dy + (zOf(near.el) - zh) * (uz || 0) > 0;
         if (holeS && holeT < best - 1e-9 && stackZones(surfs, holeS)) { best = holeT; hit = holeS; hitSeg = false; }
-        if (near && nearT < best - 1e-9) {
-          const bw = beamAt(qr + nearT, qi, nCur, nm, m2Env(src)).w;     // the rim is seen along the element's axis
-          const fin = beamShare(near, px + dx * nearT, py + dy * nearT, zh + (uz || 0) * nearT, dx, dy, uz, bw, anyZ, shade);
-          if (fin * qShare > SPLIT_MIN * cutQ && splitsLeft > 0) { best = nearT; hit = near; hitSeg = false; nearShare = fin; splitsLeft--; }
-        }
+        if (near && nearTakes && nearT < best - 1e-9) { best = nearT; hit = near; hitSeg = false; nearShare = nearFin; splitsLeft--; }
         let onFacets = met && met.t < best ? met : null;
         // (all of it on one face: met as it is, no branch made)
         if (onFacets && met.faces.length === 1 && met.faces[0].share / met.sum > 1 - 1e-9) {
@@ -2265,7 +2271,10 @@ function traceSceneAsPosed() {
         if (hole && isQ && !hitSeg && hit.el && hit.kind !== 'iris' && !(splits && hit.facet)) {
           const [, lyP] = toLocal(hit.f, px, py);
           const rEl = hit.el.type === 'lens' ? Math.max(hit.semi, (hit.el.diameter || 0) / 2) : hit.semi;
-          if (rEl > 0 && rEl + Math.hypot(lyP, hH) <= hole * (1 + 1e-9) + 1e-9) {
+          // (or so nearly fits, a lens a hair off the axis of the one the light went round, that less of the light than
+          // makes a branch lands on what sticks out into it: a Gaussian's share between the hole's edge and there)
+          const out = rEl + Math.hypot(lyP, hH), bw = beamAt(qr, qi, nCur, nm, m2Env(src)).w;
+          if (rEl > 0 && (out <= hole * (1 + 1e-9) + 1e-9 || 1 - Math.exp(-2 * (out * out - hole * hole) / (bw * bw)) < SPLIT_MIN)) {
             evt = bypassEvent(hit, by3({ el: hit.el.id, kind: 'split', semi: hit.semi, ly: lyP, cth: 1, A: 1, C: 0, D: 1, n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy] }));
             skipEl = hit.el.id; last = null; pts.length -= 2;
             continue;
@@ -2802,6 +2811,7 @@ function traceSceneAsPosed() {
             else if (!probe && !fan) screens[s.el.id].push({ y: ly, ...(anyZ ? { z: zh - zOf(s.el), dz: uz / Math.max(1e-12, Math.hypot(dx, dy)) } : {}), w, sr, si, pr, pi, opl, gpl, nm, id, sid: src.id, fam, k, path, dly: ldy, n: nCur, chief, qr, qi, back: best });
             if (s.el.absorb && !probe) { ended(s.el, w); break; }     // probe rays are not light; they measure the system
           } else if (s.el.type === 'screen' && s.el.absorb && !probe) { ended(s.el, w); break; }
+          if (probe && s.el.absorb) { const at = [src.id, rayK, probeH].join('|'); probeScr.set(at, [...(probeScr.get(at) || []), { el: s.el.id, p: { src: src.id, k: rayK, h: probeH, x: px, y: py, dx, dy, last: probeLast, par } }]); }
           if (isQ) evt = passEv();
           pts.length -= 2;           // no kink in the drawn ray
           last = s;
@@ -3123,6 +3133,13 @@ function traceSceneAsPosed() {
   const vs = tipCarry || tipSources(net);
   setVSRC(new Map(vs.map(v => [v.id, v])));
   if (vs.length) runSources(vs);
+  // Behind a screen that ends the light there is none to measure, only what stands there: a probe stopped after one (by a
+  // block, a wall) is taken as it was at the screen, and the others with it (a lamp's cone, k, too), so all have met the same parts
+  for (const [, e] of probeSrcs) {
+    const all = [...probeScr.values()].filter(L => L[0].p.src === e.id), out = q => probes.some(p => p.src === e.id && p.k === q.k && Math.sign(p.h) === Math.sign(q.h));
+    const cut = all.find(L => !out(L[0].p)), scr = cut && cut[cut.length - 1].el, at = scr ? all.flatMap(L => L.filter(q => q.el === scr).slice(-1).map(q => q.p)) : [];
+    if (at.filter(p => !p.k).length === 3) { for (let i = probes.length - 1; i >= 0; i--) if (probes[i].src === e.id) probes.splice(i, 1); probes.push(...at); }
+  }
   // a probe stopped on its way leaves the tab without its first-order figures: the part that stopped it, for the Bench panel
   for (const [b, e] of probeSrcs) for (const hgt of [0, 1, -1]) {
     if (probes.some(p => p.src === e.id && !p.k && Math.sign(p.h) === hgt)) continue;

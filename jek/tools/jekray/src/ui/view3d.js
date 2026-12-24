@@ -3093,26 +3093,30 @@ export const V3D = (() => {
   // all round, or one thinner than that is missed by pixel after pixel along it)
   const VOL_VS = 'uniform vec3 uCam, uPx; uniform float uR; varying vec3 vP; void main() { vP = position; vP.xy *= 1.0 + length(uPx) * distance(position, uCam) / uR; gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0); }';
   const VOL_FS = `
-    uniform sampler2D uTex, uMap; uniform float uTs[64], uRm[64]; uniform int uNc, uM, uTwo; uniform float uTa, uTb, uZa, uZb, uR, uK; uniform vec3 uCam, uPx, uCol; uniform vec4 uP0, uP1;
+    uniform sampler2D uTex, uMap; uniform vec3 uCut[64]; uniform int uNc, uM, uTwo; uniform float uTa, uTb, uZa, uZb, uR, uK; uniform vec3 uCam, uPx, uCol; uniform vec4 uP0, uP1;
     varying vec3 vP;
     // the two cuts either side of t, how far between them, the larger reach, and their gap
     void cutAt(float t, out int lo, out int hi, out float f, out float rm, out float gap) {
       lo = 0; hi = uNc - 1;
-      for (int k = 0; k < 7; k++) { if (hi - lo <= 1) break; int m = (lo + hi) / 2; if (uTs[m] <= t) lo = m; else hi = m; }
-      float a = uTs[lo], b = uTs[hi];
-      f = b > a ? clamp((t - a) / (b - a), 0.0, 1.0) : 0.0; rm = max(uRm[lo], uRm[hi]); gap = max(b - a, 1e-6);
+      for (int k = 0; k < 7; k++) { if (hi - lo <= 1) break; int m = (lo + hi) / 2; if (uCut[m].x <= t) lo = m; else hi = m; }
+      float a = uCut[lo].x, b = uCut[hi].x;
+      f = b > a ? clamp((t - a) / (b - a), 0.0, 1.0) : 0.0; rm = max(uCut[lo].y, uCut[hi].y); gap = max(b - a, 1e-6);
     }
     // the outer fifth of a cut's reach fades to nothing, so light that reaches the edge of what is
     // held (a faint tail, on a log scale) ends softly, not in a rim where a wider piece meets it
     float edgeFade(float q) { return q > 0.8 ? 0.5 + 0.5 * cos(3.14159265 * (q - 0.8) / 0.2) : 1.0; }
+    // where a map's points stand across a cut: evenly, or packed towards its axis (volAxis in engines/volume.js), and how
+    // much closer together they are at a place across it than spread evenly
+    float warp(float u, float k) { if (k <= 0.0) return u; float x = abs(u) * 0.5 * (exp(k) - exp(-k)); return sign(u) * log(x + sqrt(x * x + 1.0)) / k; }
+    float near(float q, float k) { return k > 0.0 ? min(1.0, k * length(vec2(2.0 / (exp(k) - exp(-k)), q))) : 1.0; }
     // one cut's irradiance at a point across the beam, nothing beyond its reach
     float row(int j, vec2 xy) {
-      float M = float(uM), nc = float(uNc), rm = uRm[j];
+      float M = float(uM), nc = float(uNc), rm = uCut[j].y;
       if (uTwo == 0) { float q = length(xy) / rm; return q > 1.0 ? 0.0 : edgeFade(q) * texture2D(uTex, vec2((sqrt(q) * (M - 1.0) + 0.5) / M, (float(j) + 0.5) / nc)).r; }
       vec2 u = xy / rm;
       float qs = max(abs(u.x), abs(u.y));
       if (qs > 1.0) return 0.0;
-      vec2 g = (u * 0.5 + 0.5) * (M - 1.0) + 0.5;
+      vec2 g = (vec2(warp(u.x, uCut[j].z), warp(u.y, uCut[j].z)) * 0.5 + 0.5) * (M - 1.0) + 0.5;
       return edgeFade(qs) * texture2D(uTex, vec2(g.x / M, (float(j) * M + g.y) / (M * nc))).r;
     }
     void main() {
@@ -3146,7 +3150,8 @@ export const V3D = (() => {
         float q = uTwo == 0 ? length(p.xy) / rm : max(abs(p.x), abs(p.y)) / rm;
         if (q > 1.0) { sp += max(min((q - 1.0) * rm * 0.6 / side, gap / along), minStep); continue; }
         // a cut with almost no reach does not stall the march
-        float ds = min(max(max(min(uRm[lo], uRm[hi]), 0.25 * rm) * 0.06 / side, minStep), min(gap * 0.25 / along, sF - sp));
+        float pk = max(uCut[lo].z, uCut[hi].z);
+        float ds = min(max(max(min(uCut[lo].y, uCut[hi].y), 0.25 * rm) * near(q, pk) * 0.06 / side, pk > 0.0 ? 0.01 * minStep : minStep), min(gap * 0.25 / along, sF - sp));
         vec3 m = ro + rd * (sp + jit * ds);
         cutAt(clamp(m.z, uTa, uTb), lo, hi, f, rm, gap);
         // the two cuts each at this distance from the axis (not the same share of their reach)
@@ -3219,17 +3224,17 @@ export const V3D = (() => {
       for (let i = 0; i < data.length; i++) data[i] = Math.min(1e4, s.I[i] / top);   // above the top colour, held at it (half floats end at 65504)
       const tex = new T.DataTexture(data, M, s.two ? M * nc : nc, T.RedFormat, T.FloatType);
       tex.internalFormat = 'R16F'; tex.magFilter = tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
-      const Rm = Math.max(...s.rmax), ts = new Float32Array(64), rm = new Float32Array(64);
+      const Rm = Math.max(...s.rmax), cut = new Float32Array(3 * 64);
       // the surfaces its beam runs between, in the box's own frame (x across, z along), and how far past its ends to reach them
       const { pl, ext } = volPlanes(s);
-      for (let j = 0; j < 64; j++) { ts[j] = s.ts[Math.min(j, nc - 1)]; rm[j] = s.rmax[Math.min(j, nc - 1)]; }
+      for (let j = 0; j < 64; j++) { const c = Math.min(j, nc - 1); cut.set([s.ts[c], s.rmax[c], s.two && s.pack ? s.pack[c] : 0], 3 * j); }
       const za = s.ta - ext[0] * Rm, zb = s.tb + ext[1] * Rm, geo = new T.BoxGeometry(2 * Rm, 2 * Rm, zb - za); geo.translate(0, 0, (za + zb) / 2);
       // (a beam ends on the face of the part it meets, so its box's end lies in that face: seen from the other side of
       // the part the two were at one depth, and the light behind the face showed through it in patches. The box's
       // faces are set a hair further off, so the part's face is the nearer.)
       const m3 = new T.ShaderMaterial({ vertexShader: VOL_VS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, side: T.BackSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
         blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor,
-        uniforms: { uTex: { value: tex }, uMap: { value: magmaTex }, uTs: { value: ts }, uRm: { value: rm }, uNc: { value: nc }, uM: { value: M }, uTwo: { value: s.two ? 1 : 0 },
+        uniforms: { uTex: { value: tex }, uMap: { value: magmaTex }, uCut: { value: cut }, uNc: { value: nc }, uM: { value: M }, uTwo: { value: s.two ? 1 : 0 },
           uCol: { value: trueCol() ? new T.Vector3(...(s.rgb || [1, 1, 1])) : new T.Vector3(1, 0, 0) }, uK: { value: K }, uTa: { value: s.ta }, uTb: { value: s.tb }, uZa: { value: za }, uZb: { value: zb }, uP0: { value: pl[0] }, uP1: { value: pl[1] }, uR: { value: Rm }, uCam: { value: new T.Vector3() }, uPx: { value: new T.Vector3() } } });
       const o = new T.Mesh(geo, m3);
       const ex = new T.Vector3(s.n[0], s.n[1], 0), ez = new T.Vector3(s.e[0], s.e[1], s.e[2]), ey = ez.clone().cross(ex);
@@ -4704,7 +4709,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // the field as a volume: its segments and brightest irradiance (W/cm²), the key, and what a canvas point reads
       field() { if (!R || !active()) return null; sync(); return { busy: !!R.volBusy, segs: R.vol ? R.vol.segs.length : 0, meshes: (R.volMeshes || []).length, peak: R.vol ? R.vol.peak * 100 : null, top: R.vol ? ((volShared() || {}).top || volDisp(R.vol)) * 100 : null, shared: !!volShared(), key: D.vkey.hidden ? null : D.vkey.textContent }; },
       // each piece of the field volume: where it starts, its direction, and its extent along it
-      fieldSegs() { if (!R || !R.vol) return null; return R.vol.segs.map(s => { const P = volPlanes(s); return { two: s.two, coh: s.coh, o: s.o, e: s.e, n0: s.n, ta: s.ta, tb: s.tb, ts: [...s.ts], rmax: [...s.rmax], peak: s.peak, pl: P.pl.map(v => v.toArray()), ext: P.ext }; }); },
+      fieldSegs() { if (!R || !R.vol) return null; return R.vol.segs.map(s => { const P = volPlanes(s); return { two: s.two, coh: s.coh, o: s.o, e: s.e, n0: s.n, ta: s.ta, tb: s.tb, ts: [...s.ts], rmax: [...s.rmax], pack: [...(s.pack || [])], peak: s.peak, pl: P.pl.map(v => v.toArray()), ext: P.ext }; }); },
       // how many times the view has been drawn, and the tubes the cables and fibres are drawn with (kept while their route is)
       draws: () => (R && R.draws) || 0,
       // (tests) the scene brought up to date (builds), its light made anew (lightBuilt) or taken as kept for a sweep's step

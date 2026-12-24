@@ -15,7 +15,7 @@ import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, render
 import { h } from '../../../shared/ui/dom.js';
 import { axisFont, drawAxes, magma, plotArea, plotCsv, plotFrame, plotZoom, updateSyncButtons, zoomControls, zoomRange } from './plots.js';
 import { fieldNear, popRadii, popStats, qdht } from '../engines/field.js';
-import { cavCold, cavHolds, cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
+import { cavByMode, cavCold, cavHolds, cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
 import { popStats2 } from '../engines/field2d.js';
 import { popRunGen } from '../engines/beam-tree.js';
 import { changed, partsListMenu } from './actions.js';
@@ -94,6 +94,8 @@ function strongestFirst(modes, fsr) {
   const tall = m => m.share / Math.max(1e-300, (1 - m.abs) ** 2), S = modes.slice().sort((a, b) => tall(b) - tall(a));
   return S.map(m => { const f = (m.offset - S[0].offset) / fsr; return { ...m, offset: (f - Math.round(f)) * fsr }; });
 }
+/* its figures by its own mode on the trace on show, or null: not solved, or the coatings' figures are its own */
+export const cavOwn = c => { const S = cavSolved.get(c.id); return S && S.trace === lastTrace ? cavByMode(c, cavCold(S, c.gained)) : null; };
 function cavityCard(c) {
   const box = h('div', { class: 'rt-cavity' });
   const head = h('h3');
@@ -122,20 +124,20 @@ function cavityCard(c) {
     if (!P && !none) cavityLater();
     // its own modes, from the round trip: once per solve
     if (P !== solvedFor) { solvedFor = P; ms = P ? strongestFirst(cavModes(cavCold(cavSolved.get(c.id), c.gained).res, c.fsr, 12), c.fsr).slice(0, 6) : []; }
-    // the finesse and what goes with it are worked out from the coatings: said, where the mode of the strongest line loses
-    // clearly more a round trip (cut by the mirrors' edges, say)
-    const main = ms[0];
-    const alone = bare + (main && c.rho0 !== null && main.loss > 1.5 * (1 - c.rho0 * c.rho0) + 3e-4 ? ', from the coatings alone' : '');
+    // the figures of its own mode, once it is solved; those of the coatings alone in a row of their own, where the mode loses more
+    const own = cavOwn(c), pick = own || { finesse: c.finesse, linewidth: c.linewidth, kept: c.rho0 !== null ? c.rho0 * c.rho0 : null, buildup: c.buildup };
+    const SAY = { finesse: v => String(+v.toPrecision(4)), linewidth: fmtHz, kept: v => (100 * v).toPrecision(5) + '%', buildup: v => String(+v.toPrecision(4)) + '\u00d7' }, say = k => (pick[k] === null ? 'n/a' : SAY[k](pick[k]));
     const rows = [
       ['Free spectral range', fmtHz(c.fsr)],
       ['Round-trip optical path', fmtLen(c.Lopt)],
-      ['Finesse' + alone, c.finesse ? String(+c.finesse.toPrecision(4)) : '\u2014'.replace('\u2014', 'n/a')],
-      ['Linewidth (FWHM)' + alone, c.linewidth ? fmtHz(c.linewidth) : 'n/a'],
-      ['Round-trip power kept' + alone, c.rho0 !== null ? (100 * c.rho0 * c.rho0).toPrecision(5) + '%' : 'n/a'],
+      ['Finesse' + bare, say('finesse')],
+      ['Linewidth (FWHM)' + bare, say('linewidth')],
+      ['Round-trip power kept' + bare, say('kept')],
       ...(bare && !laser && c.rho !== null ? [['Round-trip power kept, with it', (100 * c.rho * c.rho).toPrecision(5) + '%']] : []),
       ...cavGainRows(c),
       ['Input coupler lets in', c.Tin !== null ? (100 * c.Tin).toPrecision(3) + '%' : 'n/a'],
-      ['Build-up on resonance' + alone, c.buildup !== null ? String(+c.buildup.toPrecision(4)) + '\u00d7' : 'n/a'],
+      ['Build-up on resonance' + bare, say('buildup')],
+      ...(own ? [['From the coatings alone', 'finesse ' + SAY.finesse(c.finesse) + ', line ' + fmtHz(c.linewidth) + ', ' + SAY.kept(c.rho0 * c.rho0) + ' kept a round trip' + (c.buildup !== null ? ', build-up ' + SAY.buildup(c.buildup) : '')]] : []),
       ['Stability', c.stability.x === c.stability.y && Math.abs(c.stability.hx - c.stability.hy) < 1e-9 ? c.stability.x + ', m = ' + (+c.stability.hx.toFixed(4))
         : c.stability.turned ? c.stability.x + ' along one axis (m = ' + (+c.stability.hx.toFixed(4)) + '), ' + c.stability.y + ' along the other (m = ' + (+c.stability.hy.toFixed(4)) + '); its axes turned out of the plane'
         : c.stability.x + ' in the plane, ' + c.stability.y + ' out of it'],

@@ -32,7 +32,9 @@ test('copied parts: the light and the readings are what they were with every sha
   // (read on a build without them: main at 8eb9612e, a face's loss averaged over the beam's own two widths, RB-76)
   assert.equal(TR.lastTrace.beams.length, 887);
   near(TR.lastTrace.beams.reduce((a, b) => a + b.w, 0), 28.74455100629893);
-  near(ST.project.elements.filter(e => e.type === 'screen').map(e => screenStats(e)).find(Boolean).power, 0.3568934570850378);
+  // (0.3569 until beams cut alike add as fields, SP-130: the two cubes' splitting faces lie in one plane, and the light that goes
+  // to and fro between them, cut at one edge, comes in seven passes of one path. Read with regionShare keeping nothing)
+  near(ST.project.elements.filter(e => e.type === 'screen').map(e => screenStats(e)).find(Boolean).power, 0.43607704648028545);
 });
 test('the share of a beam on a cube’s faces is worked out once, and another width’s is its own', () => {
   const cube = ST.project.elements.find(e => e.type === 'cube'), S = elementSurfaces(cube).map(s => Object.assign(s, { f: s.lf ? TR.subFrame(frame(cube), s.lf) : frame(cube) })), B = facetBody(cube, S, 0), X = wayAxes(1, 0, 0), C = B.C, P = [C[0] - 50, C[1] + 9.7, C[2]];

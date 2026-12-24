@@ -130,10 +130,11 @@ export function gouyRun(A) {
 function heldArrivals(B, i, out, n) {
   const K = gaussCavities(B), got = K && out.length > n ? out.splice(n).map((A, k) => [gouyRun(A), K.held(i, k)]) : null;
   if (!got) return;
-  const way = K.way(i);
+  const pass = K.cutPass(i);
   for (const [A, H] of got) {
-    // (passes cut alike on their one way here from the loop are one light still, and add as fields)
-    if (way) A.coh = A.coh.replace('#split' + i, '#split' + way);
+    // (a cavity whose light is cut on its way has no steady state here: its passes, no longer the Gaussian they were, stand
+    // for their powers. Passes cut alike after they left a solved loop are one light still, and add as fields)
+    if (pass && A.clip) A.coh += pass;
     if (!H) { out.push(A); continue; }
     // (the face's field takes J conjugated: arrivalField)
     for (const h of H) out.push(Object.assign({}, A, { J: [0, 2].flatMap(q => [A.J[q] * h.w[0] + A.J[q + 1] * h.w[1], A.J[q + 1] * h.w[0] - A.J[q] * h.w[1]]), coh: A.coh + h.inc, gpl: A.gpl - h.back }));
@@ -175,7 +176,9 @@ function beamArrivals(el, B, i, b, out) {
     const qx = [(b.qr + bL) / b.n, b.qi / b.n];
     const { u0, v0, ldx, ldy, vs } = faceHit(el, b);
     // a branch of a beam split at an element's edge: a Gaussian here can only stand for its share
-    // of the power, and the parts do not add as whole Gaussians (the diffracted field has their shapes)
+    // of the power, and the parts do not add as whole Gaussians (the diffracted field has their shapes): the parts of one
+    // split are told apart by what sent each its way (cutName). Light that comes by two ways cut alike, or cut on one and
+    // not on the other, is one light still, and adds as fields: round a loop both ways, past the same rims
     const jj = b.J.reduce((a2, v) => a2 + v * v, 0), share = jj > 0 ? b.w / jj : 1;
     const split = share < 0.999;
     // the cuts it took on its straight way here, each an iris, a housing's bore or the edge of a part it went past: kept
@@ -186,7 +189,7 @@ function beamArrivals(el, B, i, b, out) {
     const cuts = split ? beamCuts(el, B, chain, b, lam0, ups) : null;
     // a beam whose axes were turned on its way: its whole Q (see beamQ)
     const QG = beamQ(B, i, lam0);
-    const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj, gx, J: split ? b.J.map(v => v * Math.sqrt(share)) : b.J, ...(cuts ? { cut: cuts.open } : {}), coh: split ? b.coh + '#split' + i : b.coh, opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
+    const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj, gx, J: split ? b.J.map(v => v * Math.sqrt(share)) : b.J, ...(cuts ? { cut: cuts.open } : {}), coh: split ? b.coh + cutName(B, chain) : b.coh, ...(split ? { clip: true } : {}), opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
     // cut to its shadows, its power is what it had before them (less what else it lost on the way): the cuts' shares put
     // back, the shadows taking them out again where it lands; and where it can land, the shadows' extent, so a face's
     // grid is spent on the light and not on the dark round a small hole's
@@ -214,6 +217,21 @@ function beamArrivals(el, B, i, b, out) {
 function cutShare(seg, prev) {
   const ev = seg.ev, s = ev && ev.surf, fn = ev && ev.kind === 'mask' && s ? s.maskFn : null, graded = !!fn && !(fn.amp && fn.constA != null);      // (one amplitude all over is no shape)
   return { graded, sh: ev && ev.cut !== undefined ? ev.cut : ev && (ev.kind === 'iris' || ev.bypass || graded) && prev.w > 0 ? seg.w / prev.w : 1 };
+}
+/* what tells a branch of a split beam from the others of the same split: the parts it went past, and the face of a body or
+   the ring of a face it came by, whatever the order it met them in; '' for the light that went through them all, the beam
+   itself less what the edges took. The larger part of a beam that meets two faces of a body is the beam itself: only what
+   another face took of it is named by that face */
+function cutName(B, chain) {
+  const on = new Set(), r = v => (+v).toFixed(6);
+  for (let c = 1; c < chain.length; c++) {
+    const ev = B[chain[c]].ev, s = ev && ev.surf;
+    if (!ev) continue;
+    if (ev.bypass) on.add('past ' + ev.el);
+    else if (s && s.onFace && ev.cut <= 0.5) on.add('face ' + ev.el + ' ' + [s.f.ox, s.f.oy, s.f.c, s.f.s].map(r));
+    else if (s && s.ringIn !== undefined) on.add('ring ' + ev.el + ' ' + r(s.ringIn));
+  }
+  return on.size ? '#split ' + [...on].sort().join('|') : '';
 }
 /* was a Gaussian beam that reaches a part cut by a hundredth or more anywhere on its way? It is carried on without the
    spread the cut gives it, which is in the diffracted field alone */
@@ -1072,19 +1090,16 @@ function fieldArrivalsOf(el, legs, n) {
   return legs.map((h2, i) => {
     const b = h2.sg.b, src = getEl(h2.sg.src);
     if (!src) return null;
-    const fn = segFieldAt(h2, sYx, sYy), hx = h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;
+    const fn = segFieldAt(h2, sYx, sYy, el.type !== 'fibre' ? half * Math.SQRT2 : el.mm ? el.core / 2 * 1e-3 : 3.5 * tipModeW(el, b.nm)), hx = h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;
     // power per unit area of the face: |E|^2 over the beam's representative power, the beam's cross-section met at a slant
     const sc = Math.sqrt(Math.abs(h2.p) * hx / (h2.sg.repr || 1));
     const fieldAt = (u, v) => { const E = fn(u, v); return E ? [E[0] * sc, E[1] * sc, E[2] * sc, E[3] * sc] : null; };
     // where it lands: four widths round it, across (stretched by its slant) and up
     const wx = (h2.st.wx || h2.st.w) / (Math.abs(h2.p) || 1), wy = h2.st.wy || h2.st.w, c = h2.lz || 0;
     const win = [h2.ly - 4 * wx, h2.ly + 4 * wx, c - 4 * wy, c + 4 * wy];
-    // its power on the whole of it (the face's share of it is the reader's to take)
-    const N = 96, du = (win[1] - win[0]) / N, dv = (win[3] - win[2]) / N;
-    let pin = 0;
-    for (let ii = 0; ii < N; ii++) for (let j = 0; j < N; j++) { const E = fieldAt(win[0] + (ii + 0.5) * du, win[2] + (j + 0.5) * dv); if (E) pin += E[0] ** 2 + E[1] ** 2 + E[2] ** 2 + E[3] ** 2; }
-    pin *= du * dv;
-    const Jb = popJ(b), jn = Math.hypot(Jb[0], Jb[1], Jb[2], Jb[3]) || 1, Jn = Math.sqrt(pin);
+    // its power on the whole of it, from the field's own samples (the face's share of it is the reader's to take)
+    // (a polarised field on the 2D engine carries its Jones vector itself; any other is its profile's, times the beam's)
+    const Jb = popJ(b), jn = Math.hypot(Jb[0], Jb[1], Jb[2], Jb[3]) || 1, Jn = Math.sqrt(h2.st.power / (h2.sg.repr || 1)) * (h2.G.re2 ? 1 : jn);
     const [ldx, ldy] = toLocalDir(f, b.dx, b.dy), lam0 = b.nm * 1e-6;
     return { fieldAt, win: [Math.max(win[0], -half), Math.min(win[1], half), Math.max(win[2], -half), Math.min(win[3], half)],
       J: Jb.map(v => v / jn * Jn), Jn, nm: b.nm, lam0, coh: h2.sg.coh, src, b: (lastTrace.beams || [])[h2.sg.i] || b,

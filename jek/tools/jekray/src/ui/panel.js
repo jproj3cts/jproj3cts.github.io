@@ -29,7 +29,7 @@ import { PART_UI } from './parts/registry.js';
 import { readoutsTraced, updateReadouts } from './readouts.js';
 import { coloursRows, fibreLinkPanel, groupPanel, rfHornPanel } from './panels.js';
 import { assumedBox } from './plots.js';
-import { renderOverview, setBenchTab } from './panel-cavity.js';
+import { cavOwn, renderOverview, setBenchTab } from './panel-cavity.js';
 import { namedValues, nameFollowing } from '../engines/part-names.js';
 import { exerciseOn } from './challenge.js';
 import { scriptsName } from './scripts.js';
@@ -1188,7 +1188,7 @@ function renderPanelBody(el) {
   const inCavs = h('div', { style: 'display:contents' }); let cavsWere = '';
   panel.append(inCavs);
   bindSync(inCavs, () => {
-    const L = cavitiesOf(el).map(c => 'Part of ' + c.name + ': ' + c.kind + ', FSR ' + fmtHz(c.fsr) + (c.finesse ? ', finesse ' + (+c.finesse.toPrecision(3)) : ''));
+    const L = cavitiesOf(el).map(c => 'Part of ' + c.name + ': ' + c.kind + ', FSR ' + fmtHz(c.fsr) + (c.finesse ? ', finesse ' + (+(cavOwn(c) || c).finesse.toPrecision(3)) : ''));
     if (L.join('\n') === cavsWere) return;
     cavsWere = L.join('\n');
     inCavs.replaceChildren(...L.map(t => h('div', { class: 'rt-cavlink' }, h('span', null, t),

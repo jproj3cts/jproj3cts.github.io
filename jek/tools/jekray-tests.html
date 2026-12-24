@@ -21594,6 +21594,29 @@ const TESTS = [
   },
   { group: 'Smoothness' },
   {
+    name: 'A Diffraction tab’s map is coloured once for its field, not again with every change of the bench round it',
+    why: 'the Michelson example with the field on and its Output port’s Diffraction tab open: another mirror, off the beam, moved eight times, the panel drawn again each time. The map keeps its picture, the same to the last pixel; its scale made logarithmic, it is coloured again, once. Each redraw coloured it afresh, most of a frame while a mirror was dragged beside a pinned tab (SP-223)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => asReader(async ({ J, D, W, wait }) => {
+      const d = await (await fetch('/jek/tools/demos/michelson.jekray')).json();
+      d.light = { rays: true, envelope: false, field: true, scale: 'lin', byPower: true };
+      d.elements.push({ type: 'mirror', name: 'Off', x: 90, y: 90, angle: 0, length: 5 });
+      J.load(d); await J.settled(60000); J.select('Output port'); await wait(300);
+      const t = [...D.querySelectorAll('.rt-panel:not(.rt-benchbox) button')].find(b => b.textContent === 'Diffraction'); t.click(); await J.settled(60000); await wait(500);
+      const cv = () => [...D.querySelectorAll('.rt-panel canvas')].find(c => c._csv && c._full && c.offsetParent), pix = () => cv().toDataURL();
+      const P = W.CanvasRenderingContext2D.prototype, put = P.putImageData, size = P.clearRect; let maps = 0, drawn = 0;
+      P.putImageData = function (im, ...a) { if (im.width > 1 && im.width === im.height) maps++; return put.call(this, im, ...a); };
+      P.clearRect = function (...a) { if (this.canvas.closest('.rt-panel')) drawn++; return size.apply(this, a); };
+      try {
+        const was = pix(); for (let i = 1; i <= 8; i++) { J.set('Off', 'y', 90 + i); await wait(80); } await J.settled(60000); await wait(300);
+        const n = maps, m = drawn, same = pix() === was; maps = 0; J.byName('Output port').mapScale = 'log'; J.set('Off', 'y', 99); await J.settled(60000); await wait(400);
+        const ok = same && m >= 4 && n === 0 && maps >= 1 && maps <= 2 && pix() !== was;
+        if (!ok) console.log('Diffraction map: drawn ' + m + ' times, coloured ' + n + ', the same ' + same + '; on a new scale coloured ' + maps);
+        return ok ? 1 : 0;
+      } finally { P.putImageData = put; P.clearRect = size; }
+    }),
+  },
+  {
     name: 'The first 3D view is got ready while the 2D bench goes on working, and going back or to another tab leaves nothing behind',
     why: 'a page opened afresh in a frame of its own, 3D asked for: before the click is over a note over the button says so, and the bench is still the 2D one; a part moved then is drawn; 2D clicked, the note is gone and the view does not come up later, nor its help or bar; asked for again and another tab gone to, the same there, and back on the first tab the view opens; the page’s longest wait between two frames on the way is under 400 ms where the shaders take seconds (1 when all hold)',
     want: 1, tol: 0, unit: '',

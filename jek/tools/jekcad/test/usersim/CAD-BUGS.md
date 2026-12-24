@@ -720,22 +720,22 @@ every volume read agrees with the sums. No page errors and nothing stood still f
 
 | | Reported | By | State |
 |---|---|---|---|
-| CB-204 | Undo from a Part Studio takes back things on a drawing with no word (four presses that look dead, then the drawing's tab is gone); from the drawing every step gets the same words; the button's tip and the Edit menu do not name the step | E4S G7S | reported |
-| CB-205 | A sketch made longer (50 to 70 mm) and finished: the part runs off the bottom of the view | E4S | reported |
+| CB-204 | Undo from a Part Studio takes back things on a drawing with no word (four presses that look dead, then the drawing's tab is gone); from the drawing every step gets the same words; the button's tip and the Edit menu do not name the step | E4S G7S | confirmed |
+| CB-205 | A sketch made longer (50 to 70 mm) and finished: the part runs off the bottom of the view | E4S | confirmed |
 | CB-206 | Right after a constraint is added the next click begins a new selection, while the hint says clicks add and let go | B3E | confirmed |
 | CB-207 | Curvature between a spline and an arc throws the spline's middle points far off and leaves a small loop, unsaid; Tangent makes a loose circle much larger where it could have slid | B3E | confirmed |
 | CB-208 | "Cannot hold with the others (over-constrained)" does not say or show which others | B3E | confirmed |
 | CB-209 | Dragging the shared centre of two concentric circles to an empty place says "Joined to that point" and adds a coincident | B3E | confirmed |
 | CB-210 | A hole's "Set its exact place…": the banner leaves out the click that places the size | C5S | confirmed |
-| CB-211 | A counterbored hole has no words beside it in the list, where tapped and clearance holes have | C5S | reported |
+| CB-211 | A counterbored hole has no words beside it in the list, where tapped and clearance holes have | C5S | confirmed |
 | CB-212 | A hole snapped to "The middle of the face" does not stay in the middle when the plate grows, unsaid | G7S | confirmed |
-| CB-213 | Undoing with a part picked changes its highlight from filled to edges only | G7S | reported |
-| CB-214 | Signed out: a material can be chosen from the list before the account is asked for, with no mark; a tool's tip says what it needs before what it does; nothing says how to let go of picked edges | A1N | reported |
-| CB-215 | A drawing zoomed out keeps its words at one size, so they pile up in the title block | J5N | reported |
-| CB-216 | Hidden lines shown: dashes are drawn over solid outlines | J5N | reported |
-| CB-217 | Hole: picking the face adds a button that pushes the lists down under the pointer (and End out of sight at 1024 x 612) | I5E J5N | reported |
+| CB-213 | Undoing with a part picked changes its highlight from filled to edges only | G7S | confirmed |
+| CB-214 | Signed out: a material can be chosen from the list before the account is asked for, with no mark; a tool's tip says what it needs before what it does; nothing says how to let go of picked edges | A1N | confirmed |
+| CB-215 | A drawing zoomed out keeps its words at one size, so they pile up in the title block | J5N | confirmed |
+| CB-216 | Hidden lines shown: dashes are drawn over solid outlines | J5N | confirmed |
+| CB-217 | Hole: picking the face adds a button that pushes the lists down under the pointer (and End out of sight at 1024 x 612) | I5E J5N | confirmed |
 | CB-218 | Extrude on a square with a circle and a slit that cross chooses all five regions, holes filled in | I5E | confirmed |
-| CB-219 | Slider: the box speaks of "the axis" before anything says which way the part will slide | D4N | reported |
+| CB-219 | Slider: the box speaks of "the axis" before anything says which way the part will slide | D4N | confirmed |
 
 Seen again and left on purpose: the view's free turning (I5E J5N), making a part needs an account (A1N).
 
@@ -746,29 +746,29 @@ actions ran out. Every volume read agrees with the sums. No page errors.
 |---|---|---|---|
 | CB-220 | Trim on a line drawn with Midpoint line through a circle's centre moves the circle about 3 mm and leaves the line sticking out, unsaid | H6D | confirmed |
 | CB-221 | Silhouette refuses the side of an extruded ellipse and calls it a flat face | H6D | confirmed |
-| CB-222 | Finish double-clicked: the second click opens the Select list that takes its place | J6E | reported |
-| CB-223 | A Fillet that says Ready is dropped without a word when another tool is pressed | J6E | reported |
-| CB-224 | Double-clicking an edge for a fillet picks it and takes it out again; double-clicking a circle's centre leaves a circle of no size | J6E | reported |
-| CB-225 | Save double-clicked: the name box opens without the keyboard, and what is typed is lost | J6E | reported |
+| CB-222 | Finish double-clicked: the second click opens the Select list that takes its place | J6E | confirmed |
+| CB-223 | A Fillet that says Ready is dropped without a word when another tool is pressed | J6E | confirmed |
+| CB-224 | Double-clicking an edge for a fillet picks it and takes it out again; double-clicking a circle's centre leaves a circle of no size | J6E | confirmed |
+| CB-225 | Save double-clicked: the name box opens without the keyboard, and what is typed is lost | J6E | confirmed |
 | CB-226 | A drawing or constraint button pressed with a drawing tool on: the words say to click lines, and the click draws | B2S | confirmed |
 | CB-227 | A slot drawn level, its length typed: the level tie shown is not kept, and nothing says what is still free | B2S | confirmed |
 | CB-228 | An outline closed with an upright edge: the edge is not tied upright, and tips when another size is set | C10N | confirmed |
 | CB-229 | Upright sizes of a sketch are drawn flat to the screen in a turned view and float away from the shape | C10N | confirmed |
-| CB-230 | The first extrude of a second Part Studio is not fitted: the part is tiny, the plane names on top of each other | E5S D2N | reported |
-| CB-231 | A mate whose preview buries one part in the other says nothing of it | E5S | reported |
-| CB-232 | Interference colours both parts whole and does not show the shared piece; parts from two studios are both "Part 1" in the Mate box and the measurements | D3E D2N | reported |
-| CB-233 | A drawing's top view of a pin in a hole: centre marks drawn over one another, thick and broken | E5S | reported |
-| CB-234 | A part's colour being picked shows on the swatch but not on the part until the picker is closed | G1S | reported |
-| CB-235 | File › New Part Studio does not say whether it starts a document or adds a tab | G1S | reported |
+| CB-230 | The first extrude of a second Part Studio is not fitted: the part is tiny, the plane names on top of each other | E5S D2N | confirmed |
+| CB-231 | A mate whose preview buries one part in the other says nothing of it | E5S | confirmed |
+| CB-232 | Interference colours both parts whole and does not show the shared piece; parts from two studios are both "Part 1" in the Mate box and the measurements | D3E D2N | confirmed |
+| CB-233 | A drawing's top view of a pin in a hole: centre marks drawn over one another, thick and broken | E5S | confirmed |
+| CB-234 | A part's colour being picked shows on the swatch but not on the part until the picker is closed | G1S | confirmed |
+| CB-235 | File › New Part Studio does not say whether it starts a document or adds a tab | G1S | confirmed |
 | CB-236 | A constraint's mark lies partly under a size's number | G1S | confirmed |
 | CB-237 | The active tool's button loses its colour under the pointer; Centre circle and 3-point circle have one picture, as have Centre line and Construction | H6D | confirmed |
 | CB-238 | A centre line goes on after its two ends, where its words say "Click the two ends" | H6D | confirmed |
 | CB-239 | An arc's end snapped level with the origin moves the centre and start already placed | H6D | confirmed |
 | CB-240 | Mirror's panel (sketch): the boxes jump up 17 px after the first pick | H6D | confirmed |
-| CB-241 | Nothing in an assembly's bars or menus says how to measure | D2N | reported |
-| CB-242 | A first save does not say before the click that it downloads a file | E5S | reported |
-| CB-243 | The material list set the line under the one aimed at (maybe the visitor's slip) | E5S | reported |
-| CB-244 | One step stood still for 2.5 s: G1S step 42, C10N step 62 | log | reported |
+| CB-241 | Nothing in an assembly's bars or menus says how to measure | D2N | confirmed |
+| CB-242 | A first save does not say before the click that it downloads a file | E5S | confirmed |
+| CB-243 | The material list set the line under the one aimed at (maybe the visitor's slip) | E5S | confirmed |
+| CB-244 | One step stood still for 2.5 s: G1S step 42, C10N step 62 | log | not a bug |
 
 Seen again and left on purpose: the view's free turning (C10N).
 
@@ -783,3 +783,12 @@ Seen again and left on purpose: the view's free turning (C10N).
 - CB-210 in part: typing straight after the edge works; the words leave the click out. CB-212 works as built: the words promise more. CB-218: the slit opens the circle to the outside, so nothing is inside anything.
 - **The owner's:** a hole that stays in the middle (212); nothing chosen where outlines cross (218); typed sizes keeping the level tie shown (227); an outline
   closed nearly upright tied upright (228: the end is 0.01 mm off, the edge then leans 2° with "Fully defined" said); an end handle on splines (207); silhouettes of a turned ellipse as lines (221).
+
+### Reproduced by someone else, 24 Dec 2026: the other half (22 real, one not a bug)
+- CB-204: `stepSays` compares the open tab as text, whose key order an undo changes, so it says nothing. CB-223: `openFeature`, `editFeature` and `switchTab` close a panel without a word. CB-231: a mate's preview is never checked for overlap.
+- CB-205: `viewBack` fits new sketches only. CB-230: the view is fitted once for a page. CB-213: undo sets off the look meant for a colour just chosen.
+- CB-222, 225: a list or a dialog that comes under the second press of a double click takes it. CB-224 (edges): each click of the two is a pick.
+- CB-215: words no smaller than 5 px. CB-216: hidden lines that lie on visible ones are drawn (under them). CB-233: a cross for each circle at one centre, hidden ones too.
+- CB-243: not a slip. Chromium scrolls a long list a row as the pointer crosses its half-hidden last line: 24 of 24 took the wrong material.
+- CB-244 not a bug: both were downloads, and the late change was the message going.
+- **The owner's (shared code):** what a tool does said before what it needs (214, `shared/ui/pro.js`).

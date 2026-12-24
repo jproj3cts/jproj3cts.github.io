@@ -306,6 +306,8 @@ function beamShare(s, X, Y, Z, dx, dy, uz, bw, anyZ, shade) {
 }
 // what a cut at surface s is known by: the surface as the bench has it, whatever copy of it was met; a part's outline, by the part
 export const cutBy = s => { if (s.shadowOf) return s.shadowOf; for (let p = Object.getPrototypeOf(s); p && p !== Object.prototype; p = Object.getPrototypeOf(s)) s = p; return s; };
+/* a plain round edge, its radius and the side lit; null for one of any other shape */
+const roundEdge = s => (s.maskMargin ? s.maskMargin.ring || null : { r: s.semi, out: false });
 /* the part of a beam's cross-section a cut at s leaves dark: what lands inside the part (for the light that
    went round it), or outside it (for the light that went through) */
 export function beamCut(s, X, Y, Z, dx, dy, uz, anyZ, inside) {
@@ -315,7 +317,14 @@ export function beamCut(s, X, Y, Z, dx, dy, uz, anyZ, inside) {
   const o = at(0, 0), [a, c, b, d] = [at(1e-3, 0), at(0, 1e-3)].flatMap(p => [(p[0] - o[0]) * 1e3, (p[1] - o[1]) * 1e3]), F = a * a + b * b + c * c + d * d, D = a * d - b * c;
   const k = Math.max(1, Math.sqrt((F + Math.sqrt(Math.max(0, F * F - 4 * D * D))) / 2) || 1);
   const dark = (x, y) => { const [u, v] = at(x, y); return (edge(u, v) > 0) === inside; };
-  dark.edge = (x, y) => { const [u, v] = at(x, y), e = isFinite(u) ? edge(u, v) : -Infinity; return (inside ? -e : e) / k; };
+  // (told in closed form where the edge is round and the beam falls on it in a straight-line map: from its middle, the point
+  // (x, y) is at o + a x + b y)
+  const ring = at.affine && roundEdge(s), p1 = ring && at(1, 0), p2 = ring && at(0, 1);
+  if (ring) dark.round = { o, a: [p1[0] - o[0], p1[1] - o[1]], b: [p2[0] - o[0], p2[1] - o[1]], r2: ring.r * ring.r, out: !!ring.out !== !!inside };
+  if (ring) {
+    const { o: [o0, o1], a: [a0, a1], b: [b0, b1] } = dark.round, r = ring.r, g = (dark.round.out ? -1 : 1) / k;
+    dark.edge = (x, y) => { const X = o0 + a0 * x + b0 * y, Y = o1 + a1 * x + b1 * y; return (r - Math.sqrt(X * X + Y * Y)) * g; };
+  } else dark.edge = (x, y) => { const [u, v] = at(x, y), e = isFinite(u) ? edge(u, v) : -Infinity; return (inside ? -e : e) / k; };
   return dark;
 }
 /* what a cut leaves lit, for a branch's shade (engines/beam-cut.js): beamCut's, of a beam of radius w, in its radii (beamCut
@@ -445,6 +454,8 @@ function bypassSurf(s) {
   const surf = Object.create(s);
   surf.flat = true; surf.cyl = null; surf.maskFn = null; surf.odd = null;
   surf.maskMargin = (u, v) => -edge(u, v);
+  const ring = roundEdge(s);
+  if (ring) surf.maskMargin.ring = { r: ring.r, out: !ring.out };
   return surfMade(surf, s, 'past');
 }
 function bypassEvent(s, base) {

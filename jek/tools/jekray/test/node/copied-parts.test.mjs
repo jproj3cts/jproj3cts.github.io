@@ -23,7 +23,7 @@ function counted(fn) {
   Math.exp = x => { n++; return exp(x); };
   try { return [fn(), n]; } finally { Math.exp = exp; }
 }
-const near = (a, b) => assert.ok(Math.abs(a - b) <= 1e-12 * Math.abs(b), a + ' for ' + b);
+const near = (a, b, rel = 1e-12) => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), a + ' for ' + b);
 test('copied parts: the light and the readings are what they were with every share worked out anew', async () => {
   await openBench(d);
   const shown = () => { TR.dropTraceStore(); TR.setLastTraceKey(null); TR.traceScene(); return JSON.stringify([TR.lastTrace.beams, TR.lastTrace.screens], (k, v) => (typeof v === 'function' ? undefined : v)); };
@@ -33,8 +33,9 @@ test('copied parts: the light and the readings are what they were with every sha
   assert.equal(TR.lastTrace.beams.length, 887);
   near(TR.lastTrace.beams.reduce((a, b) => a + b.w, 0), 28.74455100629893);
   // (0.3569 until beams cut alike add as fields, SP-130: the two cubes' splitting faces lie in one plane, and the light that goes
-  // to and fro between them, cut at one edge, comes in seven passes of one path. Read with regionShare keeping nothing)
-  near(ST.project.elements.filter(e => e.type === 'screen').map(e => screenStats(e)).find(Boolean).power, 0.43607704648028545);
+  // to and fro between them, cut at one edge, comes in seven passes of one path. Read with regionShare keeping nothing; to 1e-10, as its
+  // passes are added in another order since engines/face-sum.js)
+  near(ST.project.elements.filter(e => e.type === 'screen').map(e => screenStats(e)).find(Boolean).power, 0.43607704648028545, 1e-10);
 });
 test('the share of a beam on a cube’s faces is worked out once, and another width’s is its own', () => {
   const cube = ST.project.elements.find(e => e.type === 'cube'), S = elementSurfaces(cube).map(s => Object.assign(s, { f: s.lf ? TR.subFrame(frame(cube), s.lf) : frame(cube) })), B = facetBody(cube, S, 0), X = wayAxes(1, 0, 0), C = B.C, P = [C[0] - 50, C[1] + 9.7, C[2]];

@@ -13,11 +13,12 @@ import { modDelta } from '../engines/mods.js';
 import { onTab } from '../state/tabs.js';
 import { syncPanel } from '../ui/panel.js';
 import { popLeg } from '../engines/field.js';
+import { readingKeep, readingKey } from '../engines/fibre-face.js';
 import { cavAtOf, cavSolved } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
 import { diffCache } from '../engines/diffraction.js';
 import { popScreenState, statsCache } from '../engines/pd-cavity.js';
-import { binCache, lightMs, screenStats } from '../engines/screen-stats.js';
+import { binCache, figWork, figsKeep, lightMs, screenStats } from '../engines/screen-stats.js';
 import { updateReadouts } from '../ui/readouts.js';
 import { workerShim } from '../../../shared/worker/shim.js';
 import { STUDY } from '../core/study.js';
@@ -71,9 +72,9 @@ export const FW = { w: null, failed: false, seq: 0, queue: [], busy: null, sent:
    at the same time: the ideal behind a screen's Strehl ratio, a field run of its own as long as the real one (slots
    'strehl:…', a study's 'study|strehl:…'). Started when first asked for, where the computer has cores for it, and let go a minute after its
    last job (it holds a copy of the tool and its own kept steps). FW.failed speaks for both. */
-const FW2 = { w: null, seq: 0, queue: [], busy: null, sent: null, idle: 0 };
+export const FW2 = { w: null, seq: 0, queue: [], busy: null, sent: null, idle: 0 };
 export const fw2Ok = () => ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) >= 4;
-const fwLane = slot => (/^(study\|)?strehl:/.test(slot) && fw2Ok() ? FW2 : FW);
+const fwLane = slot => (/^((study\|)?strehl:|figs$)/.test(slot) && fw2Ok() ? FW2 : FW);
 /* what the field workers are on and have waiting, by kind (the activity bar, the tests' calm) */
 export const fwBusy = () => [FW, FW2].filter(L => L.busy).map(L => L.busy.kind);
 /* how far the job running for a slot is (its prog, worker/main.js), null where it has said nothing yet */
@@ -308,6 +309,38 @@ function twPump() {
 }
 /* the screens on show, whose figures the bench draws beside them: worked out where the light is traced (engines/screen-stats.js) */
 export const figIds = () => project.elements.filter(e => e.type === 'screen' && onTab(e)).map(e => e.id);
+/* A screen or a photodiode the bench's light lands on in many beams (a laser's hundreds of passes) takes seconds to sum: what
+   it shows is asked of the worker, and until it comes its panel says it is being worked out. True while it is waited for. One
+   asked for is given up when the bench changes (figsDrop); while sweeps play, one at a time, each kept with its own step's
+   trace. The page does it itself where there is no worker, and for a study or a script, which read as they go. */
+const FIG_BEAMS = 60;
+const FIGS = { T: null, bad: null };
+export function figWaits(el) {
+  const T = lastTrace;
+  if (!el || el.type !== 'screen' && el.type !== 'detector' || STUDY.step || FIGS.bad === T || !(figWork(el) >= FIG_BEAMS)) return false;
+  if (FIGS.T === T || FIGS.T && playing.size) return true;
+  if (!laneWorker(fwLane('figs'))) return false;
+  // (the light on show is of a bench since changed: its own is on the way, and its figures with it)
+  if (lastTraceKey !== traceKeyNow()) return true;
+  FIGS.T = T;
+  const over = () => { if (FIGS.T === T) FIGS.T = null; }, ids = figIds(), was = JSON.stringify(el);
+  const dets = project.elements.filter(e => e.type === 'detector' && onTab(e) && figWork(e) >= FIG_BEAMS).map(e => ({ id: e.id, key: readingKey(e) }));
+  fwRequest('figs', 'figs', { ids, dets }).then(out => {
+    over();
+    if (out && out.beams === (T.beams || []).length) {
+      figsKeep(T, out.figs, out.ms);
+      for (const { key, reading } of out.dets) readingKeep(T, key, reading);
+    } else if (out) FIGS.bad = T;
+    if (T !== lastTrace) return;
+    // (not among what came, the bench being the same: read here, not asked for without end)
+    if (out && JSON.stringify(el) === was && figWork(el) >= FIG_BEAMS) FIGS.bad = T;
+    requestRender(); syncPanel();
+  }, () => { over(); FIGS.bad = T; requestRender(); syncPanel(); });
+  showActivityNow();
+  return true;
+}
+/* the bench has changed: its old light's figures are given up */
+function figsDrop() { if (FIGS.T && !playing.size) { FIGS.T = null; fwDrop('figs'); } }
 /* How far behind the bench the light on show is, and so whether the figures beside it are to be dimmed (ui/panel.js): a
    trace a moment old is read as it is, as it follows the hand; one the bench has left for longer, or that only shows the
    light, is dimmed until the bench's own is in */
@@ -316,7 +349,7 @@ export const lightBehind = () => !TW.sound || performance.now() - TW.of > BEHIND
 /* what is read from the trace on show, read now, while the parts stand where it has them: the panels' figures, and each
    screen's, whose curve the bench draws beside it (kept with the trace: engines/screen-stats.js) */
 function readNow() {
-  for (const id of figIds()) screenStats(getEl(id));
+  for (const id of figIds()) if (!figWaits(getEl(id))) screenStats(getEl(id));
   updateReadouts();
 }
 /* a trace of the bench as it stood when the worker was sent it: drawn and read until the next */
@@ -379,6 +412,7 @@ export function traceLater() {
   // holder's reach and its holder to it, as traceScene does, and its answer must be for the bench the page holds)
   applyHolders();
   const key = traceKeyNow();
+  if (key !== lastTraceKey) figsDrop();
   // (a full trace still asked for is wanted no more: left standing where the page had traced the last place itself, its bar went
   // on with nothing at work)
   const caughtUp = () => {

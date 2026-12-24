@@ -364,7 +364,6 @@ const RAY_PLOTS = [
 /* a plot's file is named as the plot is in its list ("Spot diagram: across and up" is "Screen spot diagram") */
 const plotName = (el, list, view) => el.name + ' ' + (list.find(([v]) => v === view) || ['', view])[1].split(':')[0].replace(/^[A-Z](?=[a-z])/, a => a.toLowerCase());
 function rayPlots(el) {
-  const st = screenStats(el);
   if (!RAY_PLOTS.some(([v]) => v === vs(el).rayView)) vs(el).rayView = 'power';
   const sel = h('select', { id: 'rtf' + (setFid(fid + 1)) });
   for (const [v, t] of RAY_PLOTS) sel.append(h('option', { value: v }, t));
@@ -525,6 +524,7 @@ function drawAberPlot(cv, note, el) {
 function drawRayPlot(cv, note, el) {
   plotNone(cv, note, '');
   const all = (lastTrace.screens[el.id] || []).filter(t => !t.chief);
+  if (hooks.figWaits(el)) { plotNone(cv, note, 'Its light is being worked out\u2026'); return; }
   const st = screenStats(el);
   const dpr = window.devicePixelRatio || 1;
   const w = cv.clientWidth || 280, hgt = 170;

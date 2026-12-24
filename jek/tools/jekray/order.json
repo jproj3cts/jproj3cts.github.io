@@ -116,6 +116,7 @@
   "core/mask.js",
   "engines/sweep-store.js",
   "engines/beam-cut.js",
+  "engines/face-sum.js",
   "engines/trace.js",
   "engines/phosphor.js",
   "ui/phosphor.js",

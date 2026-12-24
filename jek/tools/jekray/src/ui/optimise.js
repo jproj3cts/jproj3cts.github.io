@@ -16,7 +16,7 @@ import { getPath, holdSettings, setParam } from '../state/params.js';
 import {
   allSweeps, animLast, clockT, fieldFramesOf, fieldRendered, pauseAll, playStep, playing, renderedPeriod,
   sampleShown, setAnimFrame, setAnimLast, setClockT, setPlayStep, setStepSince, stepSince, stepValue, sweepHoldTick,
-  sweepJob, sweepLimit, sweepMoved, tracedHere, tracedStep, tracesStop
+  sweepJob, sweepLimit, sweepMoved, sweepRested, tracedHere, tracedStep, tracesStop
 } from './sweeps.js';
 import { detectorReading, facePending, fibreCoupling, notRead } from '../engines/fibre-face.js';
 import { scatterStudied } from '../engines/scatter.js';
@@ -822,7 +822,7 @@ export function drawHistogram(cv, samples, key) {
 
 export function stopSweepsFor(el, prefix) {
   if (sweepJob && sweepJob.list.some(([e, p]) => e.id === el.id && (!prefix || p.startsWith(prefix)))) { sweepJob.quiet = true; sweepJob.cancel(); }   // (its render too)
-  for (const [k, p] of playing) if (p.id === el.id && (!prefix || p.path.startsWith(prefix))) playing.delete(k);
+  for (const [k, p] of playing) if (p.id === el.id && (!prefix || p.path.startsWith(prefix))) { sweepRested(p); playing.delete(k); }
   updateSweepButtons();
 }
 /* How fast the sweeps' clock has run against real time over the last second or two of play, 1 when it keeps up: steps

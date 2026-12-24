@@ -26,7 +26,7 @@ import { closeupFrame, closeupKey, closeupOnShow } from './closeup.js';
 import { diffFns, popDiffraction, popScreenPrep } from '../engines/diffraction.js';
 import { popScreenState } from '../engines/pd-cavity.js';
 import { changed, toast } from './actions.js';
-import { checkpoint } from './tabs.js';
+import { checkpoint, checkpointWith, snapshot } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
 import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwProject, fwRequest, fwUnpackRun, newAppWorker } from '../page/workers.js';
 import { track } from '../../../shared/io/usage.js';
@@ -252,8 +252,11 @@ function sweepRun(list, n, period) {
 /* where each setting was as its sweep began to play (v), and where the play last left it (at): paused there, its row in
    the dock offers the way back (ui/sweeps-window.js). Played on from there, the first is kept, and so it is when the
    row's slider or a move of the part itself (a drag, the arrow keys) takes the setting on from there; a value typed
-   meanwhile is where the next play begins from */
+   meanwhile is where the next play begins from. from: where it stood as this play began, for as long as it plays: what
+   Undo goes back to, where a sweep paused part way and played on began from neither (v) nor from rest */
 const began = new WeakMap();
+const beganOf = (el, path) => (el && began.get(el) || {})[path];
+const restedNow = (el, path) => { const r = beganOf(el, path); if (r) delete r.from; };
 /* settings about to be moved by the slider or by moving their part. One the sweep left where it is keeps where the sweep
    began; the slider pulled from anywhere else begins from there (own), as a play would, while a part moved from anywhere
    else is only being placed. (on: played since, so the way back is offered.) Settled once moved: changed() */
@@ -275,19 +278,20 @@ export function sweepBack(el, path) {
 }
 /* While a sweep plays (or the bench stands at a step being rendered for one), its setting is the clock's. What is kept of
    the bench, saved or for Undo, has each as it was before its sweep began: these are those settings, "id|path" → value.
-   A paused sweep's setting is the bench's own again, where it stopped (sweepBack is the way back) */
-function restValues() {
+   A paused sweep's setting is the bench's own again, where it stopped (sweepBack is the way back).
+   step: for Undo, as it was before this play of it (from) */
+function restValues(step) {
   const out = new Map(), put = (el, path, now) => {
-    const r = began.get(el) && began.get(el)[path];
-    out.set(sweepKey(el, path), r && (now === undefined || r.at === now) ? r.v : now);
+    const r = beganOf(el, path), v = r && (step ? r.from !== undefined ? r.from : now === undefined ? r.v : now : r.v);
+    out.set(sweepKey(el, path), r && (now === undefined || r.at === now) ? v : now);
   };
   for (const p of playing.values()) { const el = getEl(p.id); if (el && began.get(el) && began.get(el)[p.path]) put(el, p.path); }
   if (sweepJob && sweepJob.saved) sweepJob.list.forEach(([el, path], k) => { if (!out.has(sweepKey(el, path))) put(el, path, sweepJob.saved[k]); });
   return out;
 }
 /* the parts given, any with a setting being swept as a copy with it as it was before (the part itself goes on moving) */
-export function restParts(els) {
-  const rest = restValues();
+export function restParts(els, step) {
+  const rest = restValues(step);
   if (!rest.size) return els;
   return els.map(el => {
     const mine = [...rest].filter(([k]) => k.startsWith(el.id + '|')).map(([k, v]) => [k.slice(el.id.length + 1), v]).filter(([path, v]) => getPath(el, path) !== v);
@@ -308,9 +312,29 @@ export function benchToSave() {
   d.elements = restParts(d.elements); d.view = view; d.benches = d.benches.map(b => (b.id === project.tab ? Object.assign({}, b, { view }) : b));
   return d;
 }
-/* the parts put back by Undo's way or a script's (new objects, the same ids): where each sweep began goes with them */
-export function sweepsCarry(was) {
+/* the settings that stand, in the bench as Undo keeps it, away from where their sweeps began: [part id, path, where it
+   began]. Kept with the step, so that a step back to a paused sweep has its way back too */
+export function sweepsBegan() {
+  const out = [], rest = restValues(true);
+  for (const [el, path] of allSweeps()) {
+    const r = beganOf(el, path), k = sweepKey(el, path), v = rest.has(k) ? rest.get(k) : getPath(el, path);
+    if (r && r.on && (rest.has(k) || r.at === v) && v !== r.v) out.push([el.id, path, r.v]);
+  }
+  return out;
+}
+/* the parts put back by Undo's way or a script's (new objects, the same ids): where each sweep began goes with them, or is
+   what the step says it was (kept: sweepsBegan) */
+export function sweepsCarry(was, kept) {
   for (const o of was) { const r = began.get(o), el = r && getEl(o.id); if (el && el !== o) began.set(el, r); }
+  for (const [id, path, v] of kept || []) { const el = getEl(id); if (el) began.set(el, Object.assign({}, began.get(el), { [path]: { v, at: getPath(el, path), on: true } })); }
+}
+/* Sweeps stopped by hand (Pause, Pause all): one Undo step, back to where each stood as it began to play, and none where
+   nothing has moved. Play itself is no step: it changes nothing of what the bench is set to */
+function stopStep(stop) {
+  if (!playing.size) { stop(); return; }
+  const before = snapshot(), list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([el, path]) => beganOf(el, path) && beganOf(el, path).from !== undefined).map(([el, path]) => [el, path, beganOf(el, path).from]);
+  stop();
+  if (list.some(([el, path, from]) => !isPlaying(el, path) && getPath(el, path) !== from)) checkpointWith(before);
 }
 /* The bench put back by Undo or Redo (back) as sweeps play: they play on from where they are, every one the bench still
    has, on the parts put back. Each part's setting is as the step has it, and is where its sweep now goes back to; it
@@ -327,9 +351,9 @@ export function sweepsThrough(back) {
   for (const [k, p] of playing) {
     const el = swept(p.id, p.path);
     if (!el) { playing.delete(k); continue; }
-    const R = Object.assign({}, began.get(el)), rest = getPath(el, p.path);
+    const R = Object.assign({}, began.get(el)), rest = getPath(el, p.path), r = R[p.path];
     if (typeof at.get(k) === typeof rest) setParam(el, p.path, at.get(k));
-    R[p.path] = { v: rest, at: getPath(el, p.path), on: true };
+    R[p.path] = { v: r && (r.at === rest || r.from === rest) ? r.v : rest, from: rest, at: getPath(el, p.path), on: true };
     began.set(el, R);
   }
   if (job && sweepJob === job && (left.length < job.list.length || !job.layered)) {
@@ -346,6 +370,7 @@ function startLoop() {
     const R = began.get(el) || {}, now = getPath(el, p.path);
     if (!R[p.path] || R[p.path].at !== now) R[p.path] = { v: now, at: now };
     R[p.path].on = true;
+    if (R[p.path].from === undefined) R[p.path].from = now;
     began.set(el, R);
   }
   playStep = null;
@@ -409,7 +434,6 @@ function playNow(el, path) {
   const sw = el.sweeps && el.sweeps[path];
   if (!sw) return;
   if (!playing.size) {
-    checkpoint();
     // first one to start: move the shared clock so this value carries on from where it is
     const u = waveInverse(sw.wave, sweepFrac(el, path));
     clockT = (u - sw.phase / 360) / sw.freq;
@@ -422,18 +446,16 @@ export function playAll() {
   if (!list.length) return;
   renderStopped.clear();
   if (sweepJob) { sweepJob.quiet = true; sweepJob.cancel(); }     // rendered again, for all of them
-  const on = playing.size > 0;                    // (some playing already: Undo has its step from before they began)
   if (fieldWanted()) {
     playing.clear();
-    renderSweepFrames(list, () => playAllNow(on));
+    renderSweepFrames(list, () => playAllNow());
     return;
   }
-  playAllNow(on);
+  playAllNow();
 }
-function playAllNow(on) {
+function playAllNow() {
   const list = allSweeps();
   if (!list.length) return;
-  if (!on) checkpoint();
   for (const [el, path] of list) playing.set(sweepKey(el, path), { id: el.id, path });
   startLoop();
 }
@@ -539,10 +561,12 @@ export function cancelJobFor(el, path) {
   sweepJob.quiet = true; sweepJob.cancel();
   return true;
 }
+export const pauseByHand = (el, path) => stopStep(() => pause(el, path));
+/* (as part of another change, which keeps its own Undo step first) */
 export function pause(el, path) {
   jobStopped(jobHas(sweepJob, el, path) ? sweepJob : null);
   if (cancelJobFor(el, path)) barsDown();
-  playing.delete(sweepKey(el, path));
+  playing.delete(sweepKey(el, path)); restedNow(el, path);
   // (what is kept for the steps stays: the slider pulled along a paused sweep finds each step as it was worked out)
   if (!playing.size) { scatterAheadStop(); holdEnd(); }
   syncPanel(); updateSweepButtons(); scheduleSave(); requestRender();         // (drawn again: the rays finer once nothing plays)
@@ -560,13 +584,18 @@ export function sweepsGiveWay(els, paths) {
 }
 /* what a move changes of a part, by kind */
 export const MOVES = { slide: ['x', 'y'], turn: ['angle', 'held.post', 'held.base'], any: ['x', 'y', 'z', 'angle', 'tip', 'roll', 'held.post', 'held.base'] };
-export function pauseAll() {
+export function pauseAll() { stopStep(stopAll); }
+/* (another bench takes this one's place, its own step kept: they stop with no step of theirs) */
+export function stopAll() {
   if (sweepJob) sweepJob.cancel();
   holdEnd();
   if (!playing.size) return;
+  for (const p of playing.values()) restedNow(getEl(p.id), p.path);
   playing.clear(); scatterAheadStop();
   syncPanel(); updateSweepButtons(); scheduleSave(); requestRender();
 }
+/* (ui/optimise.js stopSweepsFor: sweeps stopped with their part) */
+export const sweepRested = p => restedNow(getEl(p.id), p.path);
 export function syncPhases() {
   const list = allSweeps();
   if (!list.length) return;

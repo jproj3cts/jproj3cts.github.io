@@ -11,7 +11,7 @@ import { loadProject } from '../state/elements.js';
 import { tippable } from '../engines/trace.js';
 import { stepInvalidate } from '../engines/sweep-store.js';
 import { W, answerFirst, setSelFibreId } from '../ui/render.js';
-import { benchToSave, pauseAll, playing } from '../ui/sweeps.js';
+import { benchToSave, playing, stopAll } from '../ui/sweeps.js';
 import { FC, FC_ORDER, fcNames, fcPortsOf, pkey, portsOf } from '../engines/fibre.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
@@ -221,7 +221,7 @@ export function openProjectData(data, label) {
   // (both before the sweeps stop: a setting a sweep is moving is kept as it was before it)
   keepSnapshot('Before opening ' + label);
   if (prev && prev.elements.length) checkpoint(true);
-  pauseAll();
+  stopAll();
   // (something else on the bench: no longer the cloud's, once it has loaded)
   const text = cloud && !cloudOpening ? JSON.stringify(benchToSave()) : '';
   try { loadProject(data); } catch (err) { setProject(prev); history.length = hist; updateUndoButtons(); throw err; }

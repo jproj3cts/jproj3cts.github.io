@@ -4419,6 +4419,36 @@ const TESTS = [
     }),
   },
   {
+    name: 'Play is no Undo step; Pause is one, where a setting has moved, and Undo of it goes back to where that play began, its way back to the start still offered',
+    why: 'the step was taken at Play: one from rest changed nothing, and going back to a paused sweep lost Back to where it began',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), x = () => J.getParam('Lens', 'x'), steps = () => J.historyInfo().steps, bad = [], parts = () => J.serialize().elements.length;
+      const back = () => { const b = D.querySelector('#swPlayList .rt-swsub .rt-link'); return b && b.getClientRects().length ? b.textContent : ''; }, to20 = () => /^Back to 20\b/.test(back());
+      const is = (what, ok) => { if (!ok) bad.push([what, x(), back(), steps()]); };
+      J.load(bench('swsteps', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.5, phase: 0, wave: 'sine' } }, x: 20 }), screen({ name: 'Screen', x: 80 })]));
+      const row = D.querySelector('#swPlayList tr[data-k]'); if (!row || !row.getClientRects().length) D.getElementById('btnSweepsWin').click(); await wait(60);
+      const go = async () => { const v = x(); J.sweepPlay('Lens', 'x'); for (let i = 0; i < 300 && Math.abs(x() - v) < 1; i++) await wait(10); };
+      const stop = async () => { J.sweepPause(); await wait(60); return x(); };
+      J.sweepPlay('Lens', 'x'); J.sweepPause(); await wait(60); is('paused before it moved', x() === 20 && !steps());
+      await go(); is('playing', !steps()); const one = await stop(); is('paused', one !== 20 && steps() === 1 && to20());
+      await go(); const two = await stop(); is('paused again', two !== one && to20());
+      J.undo(); await wait(60); is('undone once', x() === one && to20());
+      J.undo(); await wait(60); is('undone twice', x() === 20 && !back() && !steps());
+      J.redo(); await wait(60); is('redone', x() === one && to20()); J.redo(); await wait(60); is('redone twice', x() === two && to20()); J.undo(); await wait(60);
+      // an edit as it plays on from there: each its own step
+      await go(); J.select('Screen'); [...D.querySelectorAll('#panel button')].find(b => b.textContent === 'Duplicate').click(); await stop();
+      J.undo(); await wait(60); is('undone, the copy there', x() === one && parts() === 4 && to20()); J.undo(); await wait(60); is('and the copy', x() === one && parts() === 3 && to20());
+      if (back()) D.querySelector('#swPlayList .rt-swsub .rt-link').click(); await wait(60); is('back', x() === 20 && !back()); J.undo(); await wait(60); is('back undone', x() === one && to20());
+      // the row's slider pulled as it plays: one step, back to where that play began
+      await go(); const s = D.querySelector('#swPlayList input[type=range]'), ev = t => s.dispatchEvent(new (rigWin().Event)(t, { bubbles: true })); s.value = '0'; ev('input'); s.value = '1000'; ev('input'); ev('change'); await wait(60);
+      is('slider', x() === 30 && !J.layers().playing); J.undo(); await wait(60); is('slider undone', x() === one && to20());
+      D.getElementById('sweepsClose').click();
+      if (bad.length) console.log('sweep steps', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A part dragged or nudged while its place is swept stays where it is put: the sweep of what the move changes is paused and it says so, another goes on, and Undo puts the part back where it was before the sweep',
     why: 'the part stayed on its sweep all through the drag, and swept on when let go',
     want: 1, tol: 0, unit: ' (1 = as described)',

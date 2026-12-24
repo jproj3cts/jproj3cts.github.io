@@ -21,7 +21,7 @@ import { H, requestRender, selFibre, selFibreId, selection, setSelFibreId, setSe
 import { drawBarShown, ungroupEls } from './drawings.js';
 import { reachRefused } from '../core/geometry.js';
 import { getPath, setParam } from '../state/params.js';
-import { isPlaying, jobHas, pause, play, playing, sweepDefault, sweepJob, sweepKey } from './sweeps.js';
+import { isPlaying, jobHas, pause, pauseByHand, play, playing, sweepDefault, sweepJob, sweepKey } from './sweeps.js';
 import { V3D } from './view3d.js';
 import { ELEC_UI } from './elec.js';
 import { PIC_UI } from './pic.js';
@@ -532,7 +532,7 @@ export function sweepPlay(el, path, label, icon) {      // (icon: a small one, a
   const btn = h('button', { class: 'rt-play' + (icon ? ' rt-play-icon' : ''), type: 'button' });
   const rendering = () => !!sweepJob && sweepJob.list.some(([e, p]) => e === el && p === path);
   // while it plays (the field still filling in), Pause: it stops the sweep and the render; rendering before it plays, Cancel
-  btn.addEventListener('click', () => isPlaying(el, path) ? pause(el, path) : rendering() ? sweepJob.cancel() : play(el, path));
+  btn.addEventListener('click', () => isPlaying(el, path) ? pauseByHand(el, path) : rendering() ? sweepJob.cancel() : play(el, path));
   bindSync(btn, () => {
     const on = isPlaying(el, path);
     btn.textContent = icon ? (on ? '\u275a\u275a' : rendering() ? '\u00d7' : '\u25b6') : on ? 'Pause' : rendering() ? 'Cancel' : 'Play';

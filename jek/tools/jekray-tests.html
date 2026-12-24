@@ -10262,6 +10262,33 @@ const TESTS = [
   },
   { group: 'The 3D view' },
   {
+    name: 'Names in 3D: one with no room is left out, so none lie on each other or stand off their part; the chosen part\u2019s and the one pointed at always show',
+    why: 'thirty parts in five rows, seen low across the bench so the rows crowd together: names were stacked up to three rows over their parts and past that lay on each other (SP-70). Shown names on another (0), shown names off their part (0), some shown and some not (1), the name of a part chosen, and of one pointed at, that was left out before (1 each), and turning costs no more to place them than half a millisecond a frame (1)',
+    want: 4, tol: 0, unit: ' of 4',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), els = [];
+      for (let k = 0; k < 5; k++) for (let i = 0; i < 6; i++) els.push(screen({ name: 'Part number ' + (6 * k + i + 1), x: -120 + 48 * i + 4 * k, y: 120 - 60 * k, angle: 90, length: 12 }));
+      try {
+        J.load(bench('names', els)); await V.set(true); D.getElementById('btnNames3d').click(); J.select(null);
+        V.look([0, -620, 300], [0, 0, 75]); await wait(100);
+        const bad = N => { const S = N.filter(n => n.shown); let on = 0; S.forEach((a, i) => S.slice(i + 1).forEach(b => { if (a.x0 < b.x1 - 0.01 && b.x0 < a.x1 - 0.01 && a.y0 < b.y1 - 0.01 && b.y0 < a.y1 - 0.01) on++; })); return on; };
+        const N = V.names(), shown = N.filter(n => n.shown).length, off = N.filter(n => n.shown && n.up > 1).length, hid = N.filter(n => !n.shown).map(n => n.name);
+        const one = bad(N) === 0 && off === 0 && shown >= 8 && hid.length > 0;
+        if (hid.length) J.select(hid[0]); await wait(100);
+        const N2 = V.names(), two = hid.length > 0 && N2.find(n => n.name === hid[0]).shown && bad(N2) === 0;
+        // the pointer over a part whose name is left out
+        J.select(null); await wait(100);
+        const q = V.names().filter(n => !n.shown).map(n => [n.name, V.screenOf(n.name)]).find(([n, p]) => V.pickAt(p.x, p.y + 1) === n);
+        if (q) V.pointer('pointermove', q[1].x, q[1].y + 1, { buttons: 0, button: -1 }); await wait(300);
+        const N3 = V.names(), three = !!q && N3.find(n => n.name === q[0]).shown && bad(N3) === 0;
+        let t = V.namesMs(200); t = Math.min(t, V.namesMs(200));
+        const four = t < 0.5;
+        if (!(one && two && three && four)) console.warn('names in 3D', JSON.stringify({ shown, off, on: bad(N), hid: hid.length, two, three, t }));
+        return one + two + three + four;
+      } finally { D.getElementById('btnNames3d').click(); await V.set(false); }
+    },
+  },
+  {
     name: 'Picture of the bench: what is on the screen now is the 3D view in 3D, and in 2D is saved under a name of its own; the window keeps the last choice',
     why: 'in 3D that choice saved the 2D bench, and the whole bench and the view came down under one name (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -10326,8 +10353,50 @@ const TESTS = [
     },
   },
   {
-    name: 'Turning the 3D view by a right-drag begun on the sky turns it about the middle of the bench, which stays in sight',
-    why: 'pressed where neither a part nor the breadboard is, the view turned about the point where the pointer met the beam\u2019s height, near the horizon, so a short drag swung the whole bench out of view. It now turns about the middle of what is on the bench; pressed on a part, it still turns about the part',
+    name: '3D: a mirror\u2019s back and edge are a plain ground grey, not the pale blue of a lens',
+    why: 'a mirror was taken for a lens: its back and rim were drawn as clear pale blue glass (SP-163). A silvered, a dielectric and an uncoated mirror seen from behind, each theme: the middle of the back is grey (its red, green and blue within 14 of each other, of 255), and it is not black (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), pick = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click(), out = {};
+      J.load(bench('backs', [{ type: 'mirror', id: 'A', name: 'A', x: 0, y: -40, angle: 0, length: 25, coat: { mode: 'stack', design: 550, layers: [{ n: 1.46, d: 188.4 }, { metal: 'Ag', d: 150 }] } }, { type: 'mirror', id: 'B', name: 'B', x: 0, y: 0, angle: 0, length: 25, coat: { mode: 'stack', design: 633, layers: [0, 1, 2].flatMap(() => [{ n: 2.3, d: 68.8 }, { n: 1.46, d: 108.4 }]) } }, { type: 'mirror', id: 'C', name: 'C', x: 0, y: 40, angle: 0, length: 25, reflect: 100 }]));
+      const at = n => { V.look([-150, 0, 120], [0, 0, 75]); V.drawMs(1); const cv = D.querySelector('.rt-v3d'), k = cv.width / cv.clientWidth, q = V.screenOf(n), c = D.createElement('canvas'); c.width = c.height = 5; const g = c.getContext('2d'); g.drawImage(cv, Math.round(q.x * k) - 2, Math.round(q.y * k) - 2, 5, 5, 0, 0, 5, 5); const d = g.getImageData(0, 0, 5, 5).data, m = [0, 0, 0]; for (let i = 0; i < 100; i++) if (i % 4 < 3) m[i % 4] += d[i] / 25; return m.map(Math.round); };
+      try {
+        await V.set(true);
+        for (const th of ['dark', 'light']) { pick(th); V.stats(); for (const n of ['A', 'B', 'C']) out[th + n] = at(n); }
+      } finally { pick('light'); await V.set(false); }
+      const ok = Object.values(out).every(c => Math.max(...c) - Math.min(...c) <= 14 && Math.max(...c) > 60);
+      if (!ok) console.warn('mirror backs', JSON.stringify(out));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A right-drag in 3D turns the view about its middle, wherever it is pressed: the part zoomed to stays in the picture',
+    why: 'the view turned about the point pressed, so a press at the edge swung the bench out of the picture (SP-124). A bench of a mirror and eight screens. Centred on the mirror and pressed on a screen at the edge: the mirror stays within 1 px as the view turns 90\u00b0 and tips. Zoomed in with the wheel on a screen at the far corner, slid till that is in the middle, and turned as far from a press at the edge: it stays within 25 px of the middle, and a face of the cube then keeps it there. Dragged down, the camera still goes down (1 each)',
+    want: 4, tol: 0, unit: ' of 4',
+    run: async J => {
+      const V = J.view3d, wait = ms => new Promise(r => setTimeout(r, ms)), els = [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180, length: 25 }];
+      for (let i = 0; i < 8; i++) els.push(screen({ name: 'P' + i, x: 300 * Math.cos(i * Math.PI / 4), y: 200 * Math.sin(i * Math.PI / 4), angle: 90, length: 14 }));
+      const turn = (x, y, dx, dy) => { V.pointer('pointerdown', x, y, { button: 2, buttons: 2 }); for (let i = 1; i <= 20; i++) V.pointer('pointermove', x + dx * i / 20, y + dy * i / 20, { button: 2, buttons: 2 }); V.pointer('pointerup', x + dx, y + dy, { button: 2, buttons: 0 }); };
+      try {
+        J.load(bench('turn', els)); await V.set(true); J.select(null);
+        const b = rigDoc().querySelector('canvas.rt-v3d').getBoundingClientRect(), off = (n, x, y) => { const q = V.screenOf(n); return Math.hypot(q.x - x, q.y - y); };
+        V.look([-250, -500, 420], [0, 0, 75]); const a = V.screenOf('M'), e = V.screenOf('P3'), z0 = V.camera().p[2];
+        turn(e.x, e.y, 196, 30); const c1 = V.camera(), one = off('M', a.x, a.y) < 1, down = c1.p[2] < z0 - 5;
+        // zoomed in on a far corner's part, and slid till it is in the middle
+        V.look([-250, -500, 420], [0, 0, 75]); let q = V.screenOf('P1'); for (let i = 0; i < 6; i++) V.wheel(q.x, q.y, -250); await wait(50);
+        for (let i = 0; i < 4; i++) { q = V.screenOf('P1'); V.pointer('pointerdown', q.x, q.y, { button: 1, buttons: 4 }); V.pointer('pointermove', b.width / 2, b.height / 2, { button: 1, buttons: 4 }); V.pointer('pointerup', b.width / 2, b.height / 2, { button: 1, buttons: 0 }); }
+        const c = off('P1', b.width / 2, b.height / 2); turn(40, b.height - 60, 196, -30); const two = c < 5 && off('P1', b.width / 2, b.height / 2) < 25, o2 = off('P1', b.width / 2, b.height / 2);
+        const R = V.cubeRect(); let p = null; for (let y = 0.2; y < 0.9 && !p; y += 0.04) for (let x = 0.2; x < 0.9 && !p; x += 0.04) { const k = V.cubeAt(R.x + x * R.w, R.y + y * R.h); if (k && k.s[2] === 1) p = [R.x + x * R.w, R.y + y * R.h]; }
+        V.pointer('pointerdown', p[0], p[1], { button: 0 }); V.pointer('pointerup', p[0], p[1], { button: 0, buttons: 0 }); for (let i = 0, was = ''; i < 60; i++) { await wait(150); const now = JSON.stringify(V.camera()); if (now === was) break; was = now; }
+        const three = off('P1', b.width / 2, b.height / 2) < 25, ok = [one, two, three, down];
+        if (ok.includes(false)) console.warn('turned about the middle', JSON.stringify({ ok, c, o2, o3: off('P1', b.width / 2, b.height / 2), z0, z1: c1.p[2] }));
+        return ok.filter(Boolean).length;
+      } finally { await V.set(false); }
+    },
+  },
+  {
+    name: 'Turning the 3D view by a right-drag begun on the sky turns it about the middle of the view, and the bench stays in sight',
+    why: 'pressed where neither a part nor the breadboard is, the view turned about the point where the pointer met the beam\u2019s height, near the horizon, so a short drag swung the whole bench out of view. It now turns about the middle of the view wherever it is pressed',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async J => {
       const V = J.view3d;
@@ -11579,6 +11648,29 @@ const TESTS = [
         const ok = Math.min(...gain) >= 30 && Math.max(...loss) <= 2;
         if (!ok) console.log('thin beam in 3D', Math.min(...gain).toFixed(1), Math.max(...loss).toFixed(1), gain.map(Math.round).join(' '));
         return ok ? 1 : 0;
+      } finally { pick('light'); await V.set(false); }
+    },
+  },
+  {
+    name: 'In the Dark theme a wide beam with a focus is nowhere darker than the bench without it, on either scale and in true colour',
+    why: 'the focus sets the top of the scale, so the wide beam before it is low on it, and its colour, nearly black, was laid over the table: 8% of the scale was darker than the table itself (SP-153). A 3 mm beam brought to a focus, seen close by: over the whole picture, the most any point loses of its brightness to the light (of 255), linear, 30 dB and in the light\u2019s own colours; 99 where the light shows nowhere',
+    want: 0, tol: 2, unit: ' of 255',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), pick = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click(); let worst = 0; const got = {};
+      const look = () => { V.look([20, -170, 190], [20, 0, 60]); V.field(); const src = D.querySelector('.rt-v3d'); V.drawMs(1); const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d'); x.drawImage(src, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+      try {
+        for (const [scale, field3d] of [['lin'], ['log'], ['log', 'colour']]) {
+          J.load({ format: 'jekray', version: 1, light: Object.assign({ rays: false, envelope: false, field: true, scale }, field3d ? { field3d } : {}), elements: [
+            { type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 633, power: 1, gauss: true, w0: 3, z0: 0, rays: 1, width: 10, pol: 's' },
+            { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 60 }, { R: -60 }], gaps: [4], materials: [{ glass: 'N-BK7', abs: 0 }] },
+            { type: 'screen', id: 'Sc', name: 'Sc', x: 120, y: 0, angle: 180, length: 30 }] });
+          await V.set(true); pick('dark'); V.stats();
+          const lit = look(); J.set('S', { power: 0 }); const none = look(); let loss = 0, gain = 0;
+          for (let i = 0; i < lit.length; i++) if (i % 4 < 3) { loss = Math.max(loss, none[i] - lit[i]); gain = Math.max(gain, lit[i] - none[i]); }
+          got[scale + (field3d || '')] = [loss, gain]; worst = Math.max(worst, gain > 60 ? loss : 99);
+        }
+        if (worst > 2) console.warn('wide beam in 3D', JSON.stringify(got));
+        return worst;
       } finally { pick('light'); await V.set(false); }
     },
   },
@@ -19554,7 +19646,7 @@ const TESTS = [
   },
   {
     name: 'In 3D the wheel zooms towards the point the view is being turned about while it is held, and for a moment after; otherwise towards the cursor',
-    why: 'two mirrors on a bench in 3D. The right button is pressed on the first and the view turned a little: with the button still held, the wheel turned with the cursor far away over the second mirror brings the camera in along its line to the first (the first mirror stays where it is on the screen, within a few pixels, where zooming to the cursor moved it hundreds). Just after letting go the same holds; a second later the wheel over the second mirror zooms towards the second, as it always did (that one stays put, the first moves). 1 when all hold',
+    why: 'two mirrors on a bench in 3D, the view centred on the first (it turns about its middle). The right button is pressed on it and the view turned a little: with the button still held, the wheel turned with the cursor far away over the second mirror brings the camera in along its line to the first (the first mirror stays where it is on the screen, within a few pixels, where zooming to the cursor moved it hundreds). Just after letting go the same holds; a second later the wheel over the second mirror zooms towards the second, as it always did (that one stays put, the first moves). 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const wait = ms => new Promise(r => setTimeout(r, ms)), V = J.view3d;
@@ -19564,6 +19656,7 @@ const TESTS = [
       await V.set(true);
       try {
         const at = n => V.screenOf(n), far = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+        V.look([-40, -330, 330], [-40, 0, 75]);
         const a0 = at('A');
         V.pointer('pointerdown', a0.x, a0.y, { button: 2, buttons: 2 });
         for (let k = 1; k <= 6; k++) V.pointer('pointermove', a0.x + 4 * k, a0.y + 2 * k, { button: 2, buttons: 2 });
@@ -19577,7 +19670,6 @@ const TESTS = [
         const a4 = at('A'), b4 = at('B'); V.wheel(b4.x, b4.y, -300);
         const a5 = at('A'), b5 = at('B'), later = far(b4, b5), laterA = far(a4, a5);
         const res = { held, moved, after, later, laterA };
-        // (the point turned about is the one pressed on the mirror's face, a little off its middle, which is what is measured)
         const ok = moved > 5 && held < 6 && after < 6 && later < 2 && laterA > 30;
         if (!ok) console.log('sweep store: orbit zoom', JSON.stringify(res));
         return ok ? 1 : 0;
@@ -21566,6 +21658,27 @@ const TESTS = [
   },
   { group: 'Working on the bench' },
   {
+    name: 'Names on a small, crowded 2D view: one with no room is left out, none lies on another or on another part; the chosen part\u2019s and the one pointed at show; closer in, every name shows',
+    why: 'forty parts in five rows fitted small: names stepped down on to the next row\u2019s parts (SP-230). At 1 pixel a millimetre: names on names and on other parts\u2019 bodies (0), some shown and some not (1), one left out shows once its part is chosen, and once it is pointed at (1); at 5 pixels a millimetre all forty (1)',
+    want: 3, tol: 0, unit: ' of 3',
+    run: async J => {
+      const raf = async () => { for (let i = 0; i < 3; i++) await new Promise(r => rigWin().requestAnimationFrame(() => r())); }, els = [], names = () => J.nameBoxes(), cut = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+      for (let k = 0; k < 5; k++) for (let i = 0; i < 8; i++) els.push({ type: 'cube', name: 'Part number ' + (8 * k + i + 1), x: -120 + 34 * i, y: 80 - 36 * k, angle: 0, size: 20 });
+      J.load(Object.assign(bench('names', els), { view: { cx: 0, cy: 0, scale: 1 } })); J.setView({ cx: 0, cy: 0, scale: 1 }); J.select(null); await raf();
+      const N = names(), L = Object.entries(N), hid = els.map(e => e.name).filter(n => !N[n]), body = e => { const [x, y] = J.elScreen(e.name); return { x: x - 10, y: y - 10, w: 20, h: 20 }; };
+      const on = L.reduce((s, [a, p], i) => s + L.slice(i + 1).filter(([, q]) => cut(p, q)).length + els.filter(e => e.name !== a && cut(p, body(e))).length, 0), one = on === 0 && L.length >= 5 && hid.length > 0;
+      let two = false;
+      if (hid.length) {
+        J.select(hid[0]); await raf(); const chosen = !!names()[hid[0]]; J.select(null); await raf();
+        const b = rigDoc().getElementById('bench'), r = b.getBoundingClientRect(), [x, y] = J.elScreen(hid[1]); b.dispatchEvent(new (rigWin().PointerEvent)('pointermove', { pointerId: 3, pointerType: 'mouse', clientX: r.left + x, clientY: r.top + y, bubbles: true })); await raf();
+        two = chosen && !!names()[hid[1]] && !names()[hid[0]]; b.dispatchEvent(new (rigWin().PointerEvent)('pointerleave', { pointerId: 3 }));
+      }
+      J.setView({ cx: 0, cy: 0, scale: 5 }); await raf(); const three = Object.keys(names()).length === 40;
+      if (!(one && two && three)) console.warn('names in 2D', JSON.stringify({ on, shown: L.length, two, near: Object.keys(names()).length }));
+      return one + two + three;
+    },
+  },
+  {
     name: 'The light switch beside 2D / 3D: the three, the one in use marked, a press one Undo step, and the one alone on a narrow bench',
     why: 'the light model decides every figure and nothing on the bench said which it was in (US-83)',
     want: 1, tol: 0, unit: ' (1 = as described)',
@@ -21971,17 +22084,17 @@ const TESTS = [
   },
   {
     name: 'Back from a 3D view turned to where no part is, the 2D view has the parts in sight',
-    why: 'a lens and a screen in 3D, the camera moved to look at a place two metres from both, then 2D: the lens is in the window (it was an empty grid, centred on where the camera looked); the camera moved to look at the screen, the 2D view is centred there, as before. 1 when both hold',
+    why: 'a lens and a screen in 3D, the camera moved to look at a place two metres from both, then 2D: the lens is in the window (it was an empty grid, centred on where the camera looked); the camera moved to look at a part 400 mm off, chosen, the 2D view goes to it. 1 when both hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const out = {}, view = () => J.serialize().view;
-      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 4 }, elements: [bk7Lens({ id: 'L', name: 'Lens', x: 0, gaps: [4] }), { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 0, angle: 180, length: 25 }] });
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 4 }, elements: [bk7Lens({ id: 'L', name: 'Lens', x: 0, gaps: [4] }), { type: 'screen', id: 'D', name: 'Screen', x: 400, y: 0, angle: 180, length: 25 }] });
       try {
         await J.view3d.set(true); const c = J.view3d.camera(), look = async (x, y) => { J.view3d.look([c.p[0] - c.t[0] + x, c.p[1] - c.t[1] + y, c.p[2]], [x, y, c.t[2]]); await J.view3d.set(false); return view(); };
         const a = await look(2000, 1500); out.far = [a.cx, a.cy];
-        await J.view3d.set(true); const b = await look(60, 0); out.near = [b.cx, b.cy];
+        await J.view3d.set(true); J.select('Screen'); const b = await look(400, 0); out.near = [b.cx, b.cy];
       } finally { await J.view3d.set(false); }
-      const ok = Math.hypot(...out.far) < 100 && Math.hypot(out.near[0] - 60, out.near[1]) < 25;
+      const ok = Math.hypot(...out.far) < 100 && Math.hypot(out.near[0] - 400, out.near[1]) < 25;
       if (!ok) console.log('back to 2D', JSON.stringify(out));
       return ok ? 1 : 0;
     },
@@ -22406,6 +22519,40 @@ const TESTS = [
         const ok = out.note && out.works && out.back && out.stays && out.other && out.otherStays && out.opens && gap < 400;
         if (!ok) console.warn('open 3D', JSON.stringify(out));
         return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
+    name: '3D is got ready as the pointer comes to its button, never before and not by a finger, and the click finds it done',
+    why: 'the first opening took 3.5 to 7 s from the click (SP-187). A page opened afresh in a frame of its own, eight lenses, a laser and a screen: at rest, a finger over the button and a mouse passing far from it, three.js is not downloaded and no shader made (1). The mouse held near the button: both are, at most 10 shader programs asked for in one turn of the page\u2019s work, and the bench is still in 2D with its view, its picture and no note as they were (1). Then the click: 3D opens with no more than 2 shaders left to make (1)',
+    want: 3, tol: 0, unit: ' of 3',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:0;top:0;width:900px;height:600px;border:0;opacity:0;pointer-events:none';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '#test';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 1200 && !(W.JEKray && W.JEKray.load && W.JEKray.view3d); i++) await wait(25);
+        const J = W.JEKray, V = J.view3d, D = W.document, els = [{ type: 'source', name: 'Laser', x: -200, y: 0, angle: 0, gauss: true, w0: 0.5, z0: 0, wavelength: 633, rays: 1 }, { type: 'screen', name: 'Screen', x: 260, y: 0, angle: 180, length: 20 }];
+        for (let k = 0; k < 8; k++) els.push({ type: 'lens', name: 'Lens ' + k, x: -150 + 45 * k, y: 0, diameter: 25.4, surfaces: [{ R: 50 }, { R: -50 }], gaps: [5], materials: [{ glass: 'N-BK7' }] });
+        J.load(bench('ready ahead', els)); await J.settled(20000);
+        const P = W.WebGL2RenderingContext.prototype, link = P.linkProgram, later = W.setTimeout; let n = 0, most = 0, all = 0;
+        P.linkProgram = function (p) { n++; all++; most = Math.max(most, n); return link.call(this, p); };
+        W.setTimeout = (g, ms, ...a) => later.call(W, typeof g === 'function' ? () => { n = 0; g(...a); } : g, ms);
+        const b3 = [...D.querySelectorAll('.rt-v3dswitch button')].find(b => b.textContent === '3D'), r = b3.getBoundingClientRect(), three = () => W.performance.getEntriesByType('resource').some(e => /three\.module/.test(e.name));
+        const move = async (x, y, type) => { for (let i = 0; i < 4; i++) { (D.elementFromPoint(x, y) || D.body).dispatchEvent(new W.PointerEvent('pointermove', { pointerId: 5, pointerType: type || 'mouse', clientX: x + i, clientY: y, buttons: 0, bubbles: true })); await wait(110); } };
+        const pic = () => { const c = D.getElementById('bench'); return c.toDataURL(); }, view = JSON.stringify(J.serialize().view);
+        b3.dispatchEvent(new W.PointerEvent('pointerenter', { pointerId: 6, pointerType: 'touch', buttons: 0 })); await move(r.left + 5, r.top + 5, 'touch'); await move(r.left - 300, r.top - 200); await wait(300);
+        const none = !three() && all === 0 && V.ahead() === '', was = pic();
+        await move(r.left - 20, r.top - 10); const begun = V.ahead() !== '';
+        for (let i = 0; i < 1200 && V.ahead() !== 'done'; i++) await wait(50);
+        const made = all, note = D.querySelector('.rt-v3dopen'), still = begun && three() && made >= 15 && most <= 10 && !V.on() && !V.opening() && note.hidden && D.querySelector('.rt-v3d').hidden && JSON.stringify(J.serialize().view) === view;
+        await move(r.left - 300, r.top - 200); const same = pic() === was;
+        b3.click(); const ok = await J.settled(60000), up = ok && V.on(), left = all - made;
+        const got = [none, still && same, up && left <= 2];
+        if (got.includes(false)) console.warn('3D ahead', JSON.stringify({ got, begun, made, most, left, same, ok, on: V.on(), three: three(), ahead: V.ahead() }));
+        return got.filter(Boolean).length;
       } finally { f.remove(); }
     },
   },
@@ -23516,8 +23663,8 @@ const TESTS = [
     },
   },
   {
-    name: 'To 3D and back leaves the 2D view where it was, unless the 3D camera was moved',
-    why: 'a bench off the middle of its 2D view: into 3D and back at once, twice, and the view is where it was to the last digit (it moved a few pixels); while in 3D, a part added lands where the 3D view looks; the 3D camera moved, and the 2D view goes with it (1 when all hold)',
+    name: 'To 3D and back leaves the 2D view where it was, and brings what is wanted into it when it is not there',
+    why: 'a bench off the middle of its 2D view: into 3D and back at once, twice, and the view is where it was to the last digit (it moved a few pixels); while in 3D, a part added lands where the 3D view looks; the 3D camera moved, and the 2D view, left with no part in it, has the parts in it (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const at = () => { const v = J.serialize().view; return [v.cx, v.cy, v.scale].join(); }, out = {};
@@ -23539,14 +23686,14 @@ const TESTS = [
     },
   },
   {
-    name: 'The bench turned or zoomed in 3D leaves the 2D view where it was; panned there, the 2D view has moved as far as the camera did',
-    why: 'the 2D view was centred again where the turned camera looked, and the bench lay out of sight on the way back (or from another tab)',
+    name: 'The bench turned, zoomed, slid or fitted in 3D leaves the 2D view as it was, to the pixel; a part chosen in 3D that is out of it is brought into it',
+    why: 'the 2D view was centred again where the turned camera looked, and the bench lay out of sight on the way back (or from another tab); after a Fit in 3D, or a panel opened there, the 2D view had moved by tens of pixels (SP-121, SP-302). Turned, zoomed, slid, fitted, zoomed to the lens and with the panel shut and opened again: as it was. A part 600 mm off, out of the 2D view, chosen and zoomed to in 3D: in the 2D view',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async J => {
       const V = J.view3d, P = V.pointer, at = () => { const v = J.serialize().view; return [v.cx, v.cy, v.scale]; }, raf = () => new Promise(r => requestAnimationFrame(() => r())), out = {};
       const drag = async (dx, dy, held) => { P('pointerdown', 700, 400, Object.assign({ button: 2, buttons: 2 }, held)); for (let i = 1; i <= 6; i++) { P('pointermove', 700 + dx * i / 6, 400 + dy * i / 6, Object.assign({ button: 2, buttons: 2 }, held)); await raf(); } P('pointerup', 700 + dx, 400 + dy, Object.assign({ button: 2, buttons: 0 }, held)); await raf(); };
       J.load({ format: 'jekray', version: 1, view: { cx: 21.37, cy: 3.21, scale: 4.3 }, elements: [bk7Lens({ id: 'L', name: 'Lens', x: 0, gaps: [4] }), { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 0, angle: 180, length: 25 }] });
-      const was = at(), same = () => at().join() === was.join();
+      const was = at(), same = () => at().every((q, i) => Math.abs(q - was[i]) < 1e-6);
       try {
         await V.set(true); const c0 = V.camera(); await drag(-260, -60); await drag(-150, 30); out.turned = Math.hypot(...V.camera().p.map((q, i) => q - c0.p[i])) > 50;
         await V.set(false); out.turn = same();
@@ -23555,9 +23702,16 @@ const TESTS = [
         cv.dispatchEvent(new (rigWin().WheelEvent)('wheel', { deltaY: 400, clientX: r.left + r.width * 0.8, clientY: r.top + r.height * 0.7, bubbles: true, cancelable: true })); await raf(); out.zoomed = far(V.camera()) > 1.2 * far(z0);
         await V.set(false); out.again = same();
         await V.set(true); const a = V.camera().t; await drag(60, 0, { ctrlKey: true }); const b = V.camera().t; await V.set(false);
-        const v = at(); out.pan = [b[0] - a[0], b[1] - a[1], v[0] - was[0], v[1] - was[1]];
+        out.slid = Math.hypot(b[0] - a[0], b[1] - a[1]) > 3; out.pan = same();
+        const D = rigDoc(), rest = async () => { for (let i = 0, w = '', n = 0; i < 60 && n < 3; i++) { await new Promise(r => setTimeout(r, 120)); const c = JSON.stringify(V.camera()); n = c === w ? n + 1 : 0; w = c; } };
+        await V.set(true); D.getElementById('btnFit').click(); await rest(); await V.set(false); out.fit = same();
+        await V.set(true); J.select('Lens'); D.getElementById('btnZoomSel').click(); await rest(); J.select(null); await V.set(false); out.zoomSel = same();
+        const st = D.getElementById('stage'), w0 = st.style.marginRight;
+        await V.set(true); st.style.marginRight = '180px'; await rest(); V.sync(); await drag(40, 0); st.style.marginRight = w0; await rest(); await V.set(false); out.panel = at().every((q, i) => Math.abs(q - was[i]) < 1e-6);
+        await V.set(true); J.set('Screen', { x: 600 }); J.select('Screen'); D.getElementById('btnZoomSel').click(); await rest(); await V.set(false);
+        const v = at(), box = st.getBoundingClientRect(); out.brought = Math.abs(v[0] - 600) * v[2] < box.width / 2 && v[2] === was[2];
       } finally { await V.set(false); }
-      const [dx, dy, ex, ey] = out.pan, ok = out.turned && out.turn && out.zoomed && out.again && Math.hypot(dx, dy) > 3 && Math.hypot(dx - ex, dy - ey) < 0.05;
+      const ok = Object.values(out).length === 10 && Object.values(out).every(Boolean);
       if (!ok) console.log('turned in 3D', JSON.stringify(out), at().join(), was.join());
       return ok ? 1 : 0;
     },

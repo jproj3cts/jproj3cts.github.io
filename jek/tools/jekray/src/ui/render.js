@@ -152,6 +152,7 @@ export function resize() {
   if (W > 0 && H > 0 && r.width > 0 && r.height > 0 && v && v === benchMidView && v.scale > 0) {
     if (mid !== benchMid) v.cx += (mid - benchMid) / v.scale;
     if (midY !== benchMidY) v.cy -= (midY - benchMidY) / v.scale;
+    V3D.slid(v, (mid - benchMid) / v.scale, -(midY - benchMidY) / v.scale);
     if (wider) Object.assign(v, wider.was, { cx: wider.was.cx + (mid - benchMid) / wider.was.scale });
     if (smaller) { smaller.was.cx += (mid - benchMid) / smaller.was.scale; smaller.was.cy -= (midY - benchMidY) / smaller.was.scale; }
   }
@@ -1306,6 +1307,11 @@ function drawAssumed(els) {
     ctx.restore();
   }
 }
+/* Names on a small, crowded view (the parts drawn small beside the letters): one shows only where there is room for it, by
+   its own part, clear of the other names and of the other parts; else it is left out. The chosen parts' names and the one
+   pointed at always show. Closer in, every name shows, as ever. */
+let namePointed = null, namesSmall = false;
+export function pointName(id) { if (id === namePointed) return; namePointed = id; if (namesSmall) requestRender(); }
 function drawLabels() {
   const sans = figure && figure.font || getCss('--jek-sans');
   ctx.textAlign = 'center';
@@ -1414,7 +1420,17 @@ function drawLabels() {
     }
     figure.placed = { n: list.length, far, clash };              // how it went: a crowded figure is given numbers and a key (io/figure.js)
   }
-  for (const el of project.elements) {
+  const seen = new Map(), boxOf = el => { let b = seen.get(el); if (!b) seen.set(el, b = worldBox(el)); return b; }, others = [];
+  namesSmall = false;
+  if (!figure && !exporting) {
+    const s = V().scale, px = project.labelFixed ? project.labelPx || 12 : Math.min(26, Math.max(8, labelMm() * s)), wide = [];
+    for (const el of project.elements) if (onTab(el) && el.type !== 'draw' && el.type !== 'stl' && !(el.type === 'elec' && el.kind === 'node') && !benchHidden(el)) {
+      const b = boxOf(el); wide.push(Math.max(b.x1 - b.x0, b.y1 - b.y0) * s); others.push([el, b]);
+    }
+    namesSmall = wide.length > 1 && wide.sort((a, b) => a - b)[wide.length >> 1] < 3 * 13 / 11 * px;
+  }
+  const always = el => el.id === selectedId || extraSel.has(el.id) || el.id === namePointed || !!(textEdit && textEdit.el === el);
+  for (const el of namesSmall ? [...project.elements.filter(always), ...project.elements.filter(e => !always(e))] : project.elements) {
     if (!onTab(el) || el.type === 'draw' || benchHidden(el)) continue;                   // a drawing has no label; a hidden part none shown
     if (el.type === 'stl' && el.group && holderOf(el) && !(el.id === selectedId && !extraSel.size)) continue;   // a holder's body is part of its optic: named only when picked alone
     if (figure && figure.unnamed && figure.unnamed.has(el.id)) continue;       // a figure's hardware, left unnamed
@@ -1428,7 +1444,7 @@ function drawLabels() {
     if (figure && figure.labelPx) fs = figure.labelPx * k;                // a figure's labels at its own size
     const u = fs / 11;
     // below the part's body, whichever way it is turned, centred under it
-    const B = worldBox(el);
+    const B = boxOf(el);
     let X = sx((B.x0 + B.x1) / 2), Y = sy(B.y0) + 14 * u + (el.type === 'lens' ? 4 * u : 0);
     // moved or scaled with the select tool: where it was put, at its size
     if (el.label) { X = sx(el.x + el.label.dx); Y = sy(el.y + el.label.dy); }
@@ -1454,7 +1470,13 @@ function drawLabels() {
       const Ya = sy(B.y1) - 4 * u - 13 * u * (rows - 1), tries = figure ? [Y, Ya, Y + 13 * u, Ya - 13 * u, Y + 26 * u, Ya - 26 * u] : [0, 1, 2, 3, 4, 5, 6, 7].map(k => Y + 13 * u * k);
       // clear of the others and the lines under them, with a word's gap either side: two names side by side never read as one
       const gap = 0.6 * fs, clear = y => { const box = { x: X - wide / 2 - gap, y: y - 10 * u, w: wide + 2 * gap, h: 13 * u * rows }; return ![...labelBoxes.values(), ...taken].some(b => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h); };
-      Y = tries.find(clear) ?? (figure ? tries[tries.length - 1] : Y + 52 * u);
+      if (namesSmall && !always(el)) {
+        // (a body it stands in, a chamber's, is no part beside it)
+        const x0 = X - wide / 2, x1 = X + wide / 2, off = y => !others.some(([e, b]) => e !== el && x0 < sx(b.x1) && sx(b.x0) < x1 && y - 10 * u < sy(b.y0) && sy(b.y1) < y + 13 * u * rows - 10 * u && !(el.x > b.x0 && el.x < b.x1 && el.y > b.y0 && el.y < b.y1));
+        const at = tries.slice(0, 2).find(y => clear(y) && off(y));
+        if (at === undefined) continue;
+        Y = at;
+      } else Y = tries.find(clear) ?? (figure ? tries[tries.length - 1] : Y + 52 * u);
     }
     labelBoxes.set(el.id, { x: X - w / 2, y: Y - 10 * u, w, h: 13 * u, ax: X, ay: Y });
     if (under.length) taken.push({ x: X - wide / 2, y: Y + 3 * u, w: wide, h: 13 * u * under.length });

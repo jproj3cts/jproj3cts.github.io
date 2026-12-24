@@ -508,7 +508,7 @@ export function wireTours() {
 
   document.getElementById('btnRedo').addEventListener('click', redo);
 
-  document.getElementById('btnFit').addEventListener('click', fitView);
+  document.getElementById('btnFit').addEventListener('click', () => { if (!V3D.active()) fitView(); });      // (in 3D it is the camera's: ui/view3d.js)
 
   document.getElementById('fileMenu').addEventListener('click', e => { const b = e.target.closest('[data-export]'); if (b) exportLayout(b.dataset.export, !!b.dataset.view); });
 

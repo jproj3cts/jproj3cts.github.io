@@ -108,6 +108,11 @@ A Drawing is a third kind of tab (`normDrawing` in `core/drawing.js`): what it i
 parts, or an Assembly), its sheet and scale, its views, its dimensions and its title block. The kernel projects each
 view with OpenCascade's hidden-line removal (`drawingViews`: runs of points that show and that are hidden), and finds
 what a dimension holds to (`drawLocate`: a corner or a round edge by the kernel's reference, so it follows the model).
+An end of a length can also be a place on an edge, by the optional `at` beside its `ref` (`normEnd`): `centre`, a round
+edge's centre, or `cut`, where the plane of the section the view shows crosses the edge, with `side` (a direction in the
+part's own frame) telling two crossings of one edge apart. Such a ref names a Hole feature's faces by the sketch point the
+hole stands on (`firmOf` in the kernel: `h1.@p0.w`), because the names the kernel gives them are a count by position and
+change hands when a hole moves past another; `cutCorners` offers no corner whose edge has no such firm name.
 `core/drawing.js` is pure: the layout (third angle, the largest usual scale that fits), each dimension's lines
 (`dimGeom`), the whole sheet drawn through a pen (`drawSheet`), and the PDF written with no library (`pdfOfSheet`,
 Helvetica, lines as lines). `ui/drawing.js` draws the sheet on the overlay canvas (`hooks.cadSheet`), and has the

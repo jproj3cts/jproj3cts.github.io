@@ -61,6 +61,20 @@ function normRef(r) {
   if (!okS(ref.part, 80) || !Array.isArray(ref.faces) || ref.faces.length < 1 || ref.faces.length > 6 || !ref.faces.every(x => okS(x, 120)) || !Array.isArray(ref.pt) || ref.pt.length !== 3 || !ref.pt.every(Number.isFinite)) return null;
   return Object.assign({ ref: { kind: ref.kind, part: ref.part, faces: ref.faces.slice(), pt: ref.pt.slice() } }, okS(r.inst, 40) ? { inst: r.inst } : {});
 }
+/* what one end of a length, or of an angle's line, holds to: a corner; or a place on an edge, at: 'centre' (a round
+   edge's centre; lengths only) or 'cut' (where the plane of the section the view shows crosses the edge; side: which of
+   two such places, the way to it from the other, in the part's own directions). An edge with neither is of no use to a
+   length: it is kept, and listed as lost */
+function normEnd(r, centre, cut) {
+  const o = normRef(r);
+  if (!o || o.ref.kind !== 'edge') return o;
+  if (r.at === 'centre' && centre) o.at = 'centre';
+  else if (r.at === 'cut' && cut) {
+    o.at = 'cut';
+    if (Array.isArray(r.side) && r.side.length === 3 && r.side.every(Number.isFinite) && Math.abs(Math.hypot(...r.side) - 1) < 0.01) o.side = r.side.slice();
+  }
+  return o;
+}
 const dfin = (v, d) => (Number.isFinite(v) ? +v : d);
 /* a dimension's tolerance: ± one value (sym), + and − values (dev), the limits worked out from them (lim), or a
    fit's letters (fit, as H7); with text before and after it (pre, as "4×"; suf) */
@@ -92,13 +106,14 @@ function normSheet(d, k, vtaken) {
   const parents = new Set(views.map(v => v.id));
   for (const v of src) if (v && v.dir === 'detail' && parents.has(old(v.of)) && Array.isArray(v.c) && v.c.length === 2 && v.c.every(Number.isFinite) && dfin(v.r, 0) > 0) { const nv = Object.assign({ id: idOf(v), dir: 'detail', of: old(v.of), c: v.c.map(Number), r: +v.r, k: [1.5, 2, 3, 4, 5, 10].includes(+v.k) ? +v.k : 2, label: letter(v) }, at(v)); byOld.set(v.id, nv.id); views.push(nv); }
   const dims = [], dids = new Set(), live = new Set(views.map(v => v.id));
+  const cuts = id => { const v = views.find(x => x.id === id); return !!v && (v.dir === 'section' || (v.dir === 'detail' && cuts(v.of))); };
   for (const m of (Array.isArray(d.dims) ? d.dims : []).slice(0, 400)) {
     if (!m || !live.has(old(m.view)) || !['lin', 'dia', 'rad', 'ang', 'ext'].includes(m.t)) continue;
     const id = dstr(m.id, 40) && m.id && !dids.has(m.id) ? m.id : sketchId('q'); dids.add(id);
     const o = { id, view: old(m.view), t: m.t, off: dfin(m.off, m.t === 'ang' ? 15 : 10) };
-    if (m.t === 'lin') { const a = normRef(m.a), b = normRef(m.b); if (!a || !b) continue; Object.assign(o, { a, b, dir: ['h', 'v', 'a'].includes(m.dir) ? m.dir : 'h' }); }
+    if (m.t === 'lin') { const c = cuts(o.view), a = normEnd(m.a, true, c), b = normEnd(m.b, true, c); if (!a || !b) continue; Object.assign(o, { a, b, dir: ['h', 'v', 'a'].includes(m.dir) ? m.dir : 'h' }); }
     else if (m.t === 'dia' || m.t === 'rad') { const a = normRef(m.a); if (!a || a.ref.kind !== 'edge') continue; Object.assign(o, { a, ang: dfin(m.ang, 45) }); }
-    else if (m.t === 'ang') { const r = ['a', 'b', 'c', 'd'].map(k2 => normRef(m[k2])); if (r.some(x => !x)) continue; Object.assign(o, { a: r[0], b: r[1], c: r[2], d: r[3] }); }
+    else if (m.t === 'ang') { const r = ['a', 'b', 'c', 'd'].map(k2 => normEnd(m[k2], false, cuts(o.view))); if (r.some(x => !x)) continue; Object.assign(o, { a: r[0], b: r[1], c: r[2], d: r[3] }); }
     else o.axis = m.axis === 'y' ? 'y' : 'x';
     dims.push(Object.assign(o, normTol(m)));
   }
@@ -173,7 +188,7 @@ export function withDetails(D, data) {
     const P = views[v.of];
     if (!P) continue;
     const clip = L => (L || []).flatMap(run => clipRun(run, v.c, v.r));
-    views[v.id] = { id: v.id, vis: clip(P.vis), hid: clip(P.hid), cut: (P.cut || []).map(ring => ring.slice()), clipC: v.c, clipR: v.r,
+    views[v.id] = { id: v.id, corners: P.corners, vis: clip(P.vis), hid: clip(P.hid), cut: (P.cut || []).map(ring => ring.slice()), clipC: v.c, clipR: v.r,
       circles: (P.circles || []).filter(k => Math.hypot(k.c[0] - v.c[0], k.c[1] - v.c[1]) + k.r <= v.r + 1e-9),
       threads: (P.threads || []).filter(t => t.kind === 'end' ? Math.hypot(t.c[0] - v.c[0], t.c[1] - v.c[1]) + t.r <= v.r + 1e-9 : Math.hypot(t.a[0] - v.c[0], t.a[1] - v.c[1]) <= v.r && Math.hypot(t.b[0] - v.c[0], t.b[1] - v.c[1]) <= v.r) };
   }

@@ -38,19 +38,29 @@ Each section and detail is listed in the panel under Views. There a section can 
 
 **Dimension** (D) adds one by hand:
 
-1. Click a corner of a view.
-2. Click a second corner in the same view.
-3. Click where the dimension goes. Above or below the two corners it measures across. Beside them it measures up. Hold Shift to measure along the line between them.
+1. Click a corner of a view, or the centre of a hole.
+2. Click a second corner or centre in the same view.
+3. Click where the dimension goes. Above or below the two points it measures across. Beside them it measures up. Hold Shift to measure along the line between them.
+
+A centre is taken by its centre mark. Every round edge a view looks straight at has a centre to hold to, a fillet's too, though that one is not drawn: a corner, a round edge or a centre mark near it is taken before it. The point that a click would take lights up.
 
 Click a circle's rim in a view that looks straight at it for its diameter, or an arc's for its radius. A tapped hole's rim gives its thread (M6×1). A click holds to what is drawn, so an arc is picked by the part of it on the sheet, and a corner goes before the arc that ends at it.
 
-**Angle** takes two straight lines of a view, each ending at corners of the model, then a click where the arc goes. It measures the angle between them and follows the model.
+**Angle** takes two straight lines of a view, each ending at corners of the model or at corners a section's cut makes, then a click where the arc goes. It measures the angle between them and follows the model.
 
 Drag a dimension to move it. Click it and press Delete to remove it. The panel lists every dimension with a bin beside it.
 
-A dimension holds to the model's own corners and round edges. Change the part in its Part Studio and the drawing's dimensions read the new sizes. A dimension whose corner is no longer on the model is listed as lost.
+A dimension holds to the model's own corners, round edges and centres. Change the part in its Part Studio and the drawing's dimensions read the new sizes. A dimension whose corner or hole is no longer on the model is listed as lost.
 
-A dimension cannot yet be held to a hole's centre, nor to a corner that only a section's cut makes or that is only the end of an outline (the side of a cylinder). A click on one says so.
+In a section view, or a detail of one, a dimension also holds to the corners the cut makes: a counterbore's depth, the thickness of a wall, the distance from one hole's wall to the next. Such a corner is where the section's plane crosses an edge of the part, so it follows the part too. It is lost if the hole moves off the cut.
+
+Some corners of a cut are refused, because after a change to the part there would be no telling which corner was meant. A click on one says so. They are:
+
+- corners on a bevel or a round that runs round the edge of a hole made with Hole;
+- corners on faces that a sweep, a loft or a draft makes, on several lone holes copied by one pattern, and on a countersink of 118°, the drill point's own angle;
+- corners on a curve that the plane crosses more than twice.
+
+A point that is only the end of an outline, such as the side of a cylinder, cannot be held to either.
 
 Dimensions cannot be put on the isometric view.
 
@@ -90,7 +100,7 @@ The title, drawn by, material, drawing number and a note are typed in the panel.
 ## What a drawing does not do yet
 
 - There are no broken views, auxiliary views or section views along a line that bends.
-- A dimension cannot be held to a hole's centre or to a section's cut corner.
+- A dimension cannot be held to every corner a section's cut makes (see Dimensions).
 - There are no ordinate dimensions or GD&T frames (a note can carry the text).
 - The sketch's dimensions are not brought onto the sheet for you.
 - There is no DWG export.

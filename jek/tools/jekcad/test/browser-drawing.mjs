@@ -43,16 +43,31 @@ export async function checkDrawing(b, base, ok, shot) {
   /* ---------- what a dimension holds to ---------- */
   await load(roundedPlate()); await newDraw();
   await tool('dim');
-  await pick('top', [15, 25]); await settle();
-  r = [await dims(), await toast()];
-  await pick('top', [15, 25], 2, 0); await settle();
-  r.push(await dims());
-  // with a corner chosen first, a click on the centre says the same, and the corner is kept
-  await pick('top', [6, 0]); await quiet(); await pick('top', [15, 25], 2, 0);
-  r.push(await toast(), await J(() => !!window.JEKcad.dr.pick && !window.JEKcad.dr.pick2));
-  ok('A click at a hole’s centre says that a dimension cannot be held to it yet, and takes nothing else (CB-70)', r[0] === '' && /centre/.test(r[1]) && r[2] === '' && /centre/.test(r[3]) && r[4], JSON.stringify(r));
+  // the centres of the two larger holes, the first a little off it; the second lights up as the pointer comes to it
+  await pick('top', [15, 25], 2, 0); r = [await J(() => { const p = window.JEKcad.dr.pick; return p && [p.at, ...p.w.map(v => +v.toFixed(3))].join(); }), await J(() => document.getElementById('hint').textContent)];
+  { const p = await pt('top', [40, 20]); await q.mouse.move(p[0] - 1, p[1], { steps: 3 }); await wait(60); }
+  r.push(await J(() => { const p = window.JEKcad.dr.hover; return p && [p.at, ...p.w.map(v => +v.toFixed(3))].join(); })); await shot(q, 'drawing-centre');
+  await pick('top', [40, 20]); await pick('top', [27, 50]); await settle(); r.push(await dims());
+  ok('A length is measured from a hole’s centre to another’s, each lit as a corner is (CB-70)', r[0] === 'centre,15,25,10' && /centre/.test(r[1]) && r[2] === 'centre,40,20,10' && r[3] === '25', JSON.stringify(r));
+  // from a corner to a centre, up the plate; and to the centre of a round, which is not drawn
+  await pick('top', [6, 0]); await pick('top', [15, 25]); await pick('top', [70, 12]); await settle(); r = [await dims()];
+  await pick('top', [54, 34]); await pick('top', [40, 20]); await pick('top', [47, -9]); await settle(); r.push(await dims());
+  ok('… from a corner to a centre, and from a round corner’s centre (CB-70)', r[0] === '25,25' && r[1] === '25,25,14', JSON.stringify(r));
+  // the hole moved in the Part Studio, then deleted there
+  const holeTo = async c => { await J(c2 => { const K = window.JEKcad, s = K.file().tabs[0].features[0]; K.checkpoint(); if (c2) s.ents.find(e => e.id === 'h1').c = c2; else s.ents = s.ents.filter(e => e.id !== 'h1'); K.changed(); }, c); await drawn(); };
+  await holeTo([17, 28]); r = [await dims()]; await shot(q, 'drawing-centre-moved');
+  await holeTo(null); r.push(await dims(), await J(() => [...document.querySelectorAll('#drwDims .nm')].map(x => x.textContent.split(' ')[0]).join()));
+  await q.keyboard.press('Control+z'); await settle(); await q.keyboard.press('Control+z'); await drawn(); r.push(await dims());
+  ok('… it follows the hole, and is listed as lost when the hole has gone (CB-70)', r[0] === '23,28,14' && r[1] === '14' && r[2] === 'lost,lost,14' && r[3] === '25,25,14', JSON.stringify(r));
 
-  await drop();
+  // a hole's rim and its centre mark near a round's centre, which is not drawn: they are what a click there takes
+  { const d = roundedPlate(); d.features[0].ents.find(e => e.id === 'h3').c = [6.9, 6.9]; await load(d); } await newDraw(); await tool('dim');
+  await pick('top', [6, 6]); await settle(); r = [await dims()];
+  await pick('top', [54, 0]); await pick('top', [6, 6]); r.push(await J(() => window.JEKcad.dr.pick2 && window.JEKcad.dr.pick2.w.map(v => +v.toFixed(3)).join()));
+  await q.keyboard.press('Escape');
+  ok('A round’s centre does not win over what is drawn by it (CB-70)', r[0] === 'Ø3' && r[1] === '6.9,6.9,10', JSON.stringify(r));
+
+  await load(roundedPlate()); await newDraw(); await tool('dim');
   // where the rest of the corner's circle would be, by the small hole; then the round itself, and a rim
   await pick('top', [6 + 6 * Math.SQRT1_2, 6 + 6 * Math.SQRT1_2]); await settle();
   r = [await dims()];
@@ -88,12 +103,40 @@ export async function checkDrawing(b, base, ok, shot) {
   await tool('dim'); await pick('top', [6, 0]); hints.push(await J(() => document.getElementById('hint').textContent)); await q.keyboard.press('Escape');
   ok('A drawing’s tool is lit while it is on, and the hint says what to click, step by step (CB-75)', !r.same && r.on === 'true' && r.off === 'false' && new Set(hints).size === 7 && /corner/.test(hints[0]) && /second corner/.test(hints[6]), JSON.stringify([r, hints]));
 
-  // a section through x = 40, along the second hole: the hole's walls, 16 and 24 up the plate, are the cut's own
-  await tool('section'); await pick('front', [40, 5]); await drawn(); await quiet(); await tool('dim');
-  await pick('section', await J(() => { const K = window.JEKcad, D = K.app.drw, v = D.views.find(x => x.dir === 'section'), b2 = K.dr.data.views[v.id].box || [-40, 0, 0, 10]; return [b2[0] < -1 ? -16 : 16, b2[3]]; }));
-  r = [await J(() => !!window.JEKcad.dr.pick), await toast()];
-  await shot(q, 'drawing-section');
-  ok('A corner that only the cut makes is refused, and says so (CB-73)', !r[0] && /made by the cut/.test(r[1]), JSON.stringify(r));
+  // the example plate: hole centres 60 × 34 apart, 10 from the short edges and 8 from the long ones, counterbores 4.4 deep
+  await load(JSON.parse(readFileSync(new URL('../../demos/lens-mount-plate.jekcad', import.meta.url), 'utf8'))); await newDraw(); await tool('dim');
+  const length = async (dir, a, b2, at) => { await pick(dir, a); await pick(dir, b2); await pick(dir, at); await settle(); };
+  await length('top', [-30, 17], [30, 17], [0, 34]); await length('top', [30, -17], [30, 17], [52, 0]);
+  await length('top', [-40, 19], [-30, 17], [-35, 41]); await length('top', [34, -25], [30, -17], [64, -21]);
+  ok('The example plate’s holes are dimensioned by their centres (CB-70)', await dims() === '60,34,10,8', await dims());
+  // cut up through the two holes on the left: the counterbore's depth, and from one hole's wall to the other's
+  await tool('section'); await pick('top', [-30, 0]); await drawn();
+  // (the section stands as the top view does, y up it and z across)
+  await quiet(); await tool('dim');
+  await length('section', [8, -21], [3.6, -21], [6, -34]); await length('section', [0, -14.75], [0, 19.25], [-8, 2]);
+  r = await dims(); await tool('select'); await shot(q, 'drawing-section');
+  ok('The corners a section’s cut makes are held to: a counterbore’s depth, the holes’ pitch (CB-73)', r === '60,34,10,8,4.4,34', r);
+  const sent = async k => { const [dl] = await Promise.all([q.waitForEvent('download', { timeout: 20000 }).catch(() => null), q.click('[data-drw="' + k + '"]')]); return dl ? readFileSync(await dl.path(), 'latin1') : ''; };
+  { const pdf = await sent('pdf'), dxf = await sent('dxf'); r = [60, 34, 10, 8, 4.4].map(n => pdf.includes('(' + n + ') Tj') && dxf.includes('\n1\n' + n + '\n')); r.push((pdf.match(/\(34\) Tj/g) || []).length, (dxf.match(/\n1\n34\n/g) || []).length); }
+  ok('… and the PDF and the DXF have them (CB-70, CB-73)', r.join() === 'true,true,true,true,true,2,2', r.join());
+  // the holes deeper and moved, in the Part Studio
+  await J(() => { const K = window.JEKcad, fs = K.file().tabs[0].features; K.checkpoint(); fs.find(f => f.id === 'h1').cbDepth = '5 mm'; const e = fs.find(f => f.id === 'sk2').ents; e.find(x => x.id === 'p0').c = [-30, -15]; e.find(x => x.id === 'p3').c = [-29, 17]; K.changed(); }); await drawn();
+  r = [await dims()]; 
+  ok('… they follow the model (CB-73)', r[0] === '59,34,11,8,5,31.77', JSON.stringify(r));
+
+  // the angle between a counterbore's floor and its wall, both lines of the cut's making
+  await J(() => { const K = window.JEKcad; K.checkpoint(); K.app.drw.dims = []; K.changed(); }); await drawn();
+  await tool('ang'); await pick('section', [3, -18.1]); await pick('section', [5.5, -19]); await pick('section', [6, -30]); await settle();
+  ok('An angle is measured between lines the cut makes (CB-73)', await dims() === '90°', await dims() + ' ' + await toast());
+
+  // the holes' top edges bevelled: a corner of the bevel is one no reference is sure of, and is refused
+  { const d = JSON.parse(readFileSync(new URL('../../demos/lens-mount-plate.jekcad', import.meta.url), 'utf8'));
+    d.features.push(Object.assign(newFeature(newDoc(), 'chamfer', { edges: [['h1.m3', -17], ['h1.m8', 17]].map(([n, y]) => ({ kind: 'edge', part: 'ex1', faces: ['ex1.end', n], pt: [-34, y, 8], type: 'circle' })), distance: '0.5 mm' }), { id: 'ch' })); await load(d); }
+  const made = await J(() => window.JEKcad.app.result.features.every(f => f.ok));
+  await newDraw(); await tool('section'); await pick('top', [-30, 0]); await drawn(); await quiet(); await tool('dim');
+  await pick('section', [8, -21.5]); r = [made, await J(() => !!window.JEKcad.dr.pick), await toast()];
+  await quiet(); await pick('section', [3.6, -21]); r.push(await J(() => (window.JEKcad.dr.pick || {}).at));
+  ok('A corner the cut makes on a hole’s bevel is refused, and says so; the hole’s own is taken (CB-73)', r[0] && !r[1] && /made by the cut/.test(r[2]) && r[3] === 'cut', JSON.stringify(r));
 
   /* ---------- the title block, tolerances, undo ---------- */
   await load(roundedPlate()); await newDraw();

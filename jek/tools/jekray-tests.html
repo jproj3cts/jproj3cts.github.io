@@ -18798,10 +18798,10 @@ const TESTS = [
   },
   {
     name: 'Going to 3D and back while a sweep’s field renders keeps the steps finished for each view',
-    why: 'the page as a reader has it (workers on), in a frame of its own. A 2D field on a 256 grid through a lens swept over 40 steps: part way the 3D view is opened (each step’s volume to do), part way through that 2D again, then 3D again. Each time the render takes up what is finished for that view: the count was started from nothing at every change of view (SP-170), the steps being kept under a key with the 3D view’s board in it',
+    why: 'the page as a reader has it (workers on), in a frame of its own. A 2D field on a 256 grid through a lens swept over 120 steps: part way the 3D view is opened (each step’s volume to do), part way through that 2D again, then 3D again. Each time the render takes up what is finished for that view: the count was started from nothing at every change of view (SP-170), the steps being kept under a key with the 3D view’s board in it',
     want: 1, tol: 0, unit: '',
     run: async () => {
-      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), n = 40;
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), n = 120;
       const f = document.createElement('iframe');
       f.style.cssText = 'position:absolute;left:-5000px;top:0;width:900px;height:600px;border:0';
       f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?layers';

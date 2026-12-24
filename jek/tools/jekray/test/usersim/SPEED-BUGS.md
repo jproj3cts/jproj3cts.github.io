@@ -480,3 +480,14 @@ Readings: SP-221 2da5ebf9, SP-222 3eb45c4a, SP-224 21910c50, SP-225 feb12c12, SP
 Mean optical path in Rays, mm, old -> new: fabry-perot Reflected 70 -> 77.60836, fox-li Leak 70 -> 70.0000079, grating-spectrometer 164.48682 -> 167.67538, pdh-lock Transmitted 436.434 -> 4303.906, rf-10ghz-pla-lens 781.07888 -> 781.11370, rf-24ghz-abs-lens 498.278773 -> 498.279422, rf-24ghz-grin-lens 488.826107 -> 488.825993, rf-24ghz-lens-antenna 743.642825 -> 743.642839. A Michelson with its mirror at 45: 208.08 -> 213.08.
 pdh-lock's mean laser offset -752.0 -> -784.0 Hz (-788.8 with the map split 100 times finer).
 Page: SP-235 6c043ff9, SP-234 6f97bd9a, SP-231 10f36a0c, SP-232 94b4bbdd, SP-233 f5e4dddb, SP-236 94b57902, SP-237 c311d086, SP-239 6ade2e5d, SP-238 f105e2f1, SP-240 2a46f0e3. SP-242 (found by the fixer): a plot whose readings differ only by rounding hung the page for good, 69654c26.
+
+# Full suite on ed1ecd8d, 24 Dec 2026
+Node 1709 of 1709; browser 1154 of 1156, no page errors; "The first 3D view is got ready" passes now. JEKion, JEKfilm, JEKcad and JEKsuite pass.
+- SP-243 A slit comb's first order read 6.375 mm: SP-196's finer samples in a slit left the pattern's own samples about twice as far apart. A direct sum puts the top at 6.2575 (the check wanted the textbook spacing 6.33). Being fixed on fix6-comb.
+- "Going to 3D and back while a sweep's field renders" ran out of steps before it had looked: the check's sweep now has 120 steps for 40.
+
+## The four slow cases, timed alone (one browser on the server, no graphics chip)
+- SP-219 confirmed: Play all on the levitated trap holds the page 1.8 s (7.6 s in the visit, on an overloaded machine): renderSweepFrames and sweepRef trace on the page in the click. Then holds of 0.2 to 0.7 s, again traces.
+- SP-223 mostly the overloaded machine: 1 mm waist, settled 0.2 s after letting go, no hold over 150 ms, the mirror drawn at least every 150 ms. The 5 mm waist with the Diffraction tab pinned is still to be timed.
+- SP-229 confirmed, forty parts at 3x slower: a lens dragged while two sweeps play is first drawn after 3.9 s and then moves 7 times in the whole drag, 84 holds up to 1.2 s. Of 30 s busy, 11 s are screenStats (gaussScreen), worked out for each screen inside drawScreen at every frame, and 11 s the trace on the page. Play all: longest hold 0.64 s.
+- SP-220 to be timed with them.

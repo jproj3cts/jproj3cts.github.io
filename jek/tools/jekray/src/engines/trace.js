@@ -207,7 +207,8 @@ function beamMap(s, X, Y, Z, dx, dy, uz, anyZ) {
    cross-section the light through lies in; [0] where none of it gets through. An opening may be far smaller than the
    beam (a 50 um slit in a 2 mm beam), which no fixed grid would meet: the stop's edge function is a distance, so a cell
    whose centre lies further from the edge than its own corners is all open or all dark, and one that may hold an edge
-   is split in four, until splitting them again changes nothing (each counted by how far inside it is, as apertureShare
+   is split in four, until splitting them again changes neither what gets through nor what is stopped, whichever is the less, by a
+   thousandth of it (each counted by how far inside it is, as apertureShare
    counts its samples). c: how steeply the beam meets the plate, its cells longer on it
    by 1/c */
 const openMemo = new WeakMap();
@@ -217,7 +218,7 @@ export function openShare(s, at, c, w) {
   let memo = openMemo.get(e);
   if (!memo) openMemo.set(e, memo = new Map());
   if (memo.has(key)) return memo.get(key);
-  const L = 2.6 * w;
+  const L = 2.6 * w, whole = Math.PI / 2 * w * w;
   let half = L / 32, cells = [], sum = 0, was0 = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   const took = (x, y, h) => { x0 = Math.min(x0, x - h); x1 = Math.max(x1, x + h); y0 = Math.min(y0, y - h); y1 = Math.max(y1, y + h); };
   for (let i = 0; i < 32; i++) for (let j = 0; j < 32; j++) cells.push(-L + (2 * i + 1) * half, -L + (2 * j + 1) * half);
@@ -232,7 +233,7 @@ export function openShare(s, at, c, w) {
       if (d >= reach && lev) { sum += p; took(x, y, half); continue; }
       next.push(x, y); dist.push(d); left += p; part += p * clamp(0.5 + d / (2 * half * K), 0, 1);
     }
-    if (!next.length || lev > 1 && (left < 0.3 * (sum + part) && Math.abs(sum + part - was0) < 1e-3 * (sum + part) || next.length > 40000) || lev > 24) {
+    if (!next.length || lev > 1 && (left < 0.3 * (sum + part) && Math.abs(sum + part - was0) < 1e-3 * Math.max(1e-6 * whole, Math.min(sum + part, whole - sum - part)) || next.length > 40000) || lev > 24) {
       for (let i = 0; i < dist.length; i++) if (dist[i] > -half * K) took(next[2 * i], next[2 * i + 1], half);
       sum += part; break;
     }
@@ -240,7 +241,7 @@ export function openShare(s, at, c, w) {
     for (let i = 0; i < next.length; i += 2) { const x = next[i], y = next[i + 1]; cells.push(x - half, y - half, x + half, y - half, x - half, y + half, x + half, y + half); }
   }
   // (of the whole beam; the 4e-7 of it outside the square walked is nothing. A shut opening is a point: nothing)
-  const share = sum / (Math.PI / 2 * w * w), out = share > 1e-12 ? [share > 1 - 1e-6 ? 1 : share, x0, x1, y0, y1] : [0];
+  const share = sum / whole, out = share > 1e-12 ? [share > 1 - 1e-6 ? 1 : share, x0, x1, y0, y1] : [0];
   if (memo.size > 32) memo.clear();
   memo.set(key, out);
   return out;

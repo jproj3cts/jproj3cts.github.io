@@ -3,7 +3,7 @@
 # _config.cloudflare.yml. Built with
 #   bundle exec jekyll build --config _config.yml,_config.cloudflare.yml
 # Left out: jekyll-github-metadata (it calls GitHub's API on every build) and the
-# Primer theme, which only GitHub's own build needs. GitHub Pages ignores this file.
+# Primer theme, which only GitHub's own build needed.
 source "https://rubygems.org"
 
 gem "jekyll", "3.10.0"

@@ -73,7 +73,7 @@
     {
       "id": "c1",
       "type": "lens",
-      "name": "Cylindrical lens, f 50 mm",
+      "name": "First cylindrical lens, f 50 mm",
       "x": 0,
       "y": 25,
       "angle": 0,
@@ -118,7 +118,7 @@
     {
       "id": "c2",
       "type": "lens",
-      "name": "Cylindrical lens, f 50 mm",
+      "name": "Second cylindrical lens, f 50 mm",
       "x": 70.71067811865476,
       "y": 25,
       "angle": 0,

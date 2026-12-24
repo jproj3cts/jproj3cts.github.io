@@ -59,6 +59,12 @@ export const GLASS = {
   // 1993 data sheet (nd 1.5230, Vd 58.7), as a constant with two Cauchy terms
   'B270':         { cauchy: [2.279137203, 0.013667078, 8.4343511e-5] },
 };
+/* where the built-in formulas that are in no maker's catalogue are fitted, nm: Malitson's fused silica, calcium fluoride
+   and sapphire, Dodge's magnesium fluoride, Connolly's zinc selenide, Salzberg and Villa's silicon, Burnett's germanium,
+   Daimon and Masumura's water, Sultanova's plastics */
+const GLASS_FIT = { 'Fused silica': [210, 3710], 'CaF2': [230, 9700], 'Sapphire': [200, 5500], 'MgF2': [200, 7000], 'ZnSe': [540, 18200],
+  'Silicon': [1360, 11000], 'Germanium': [2000, 14000], 'Water': [182, 1129],
+  'Polystyrene': [437, 1052], 'PMMA': [437, 1052], 'Polycarbonate': [437, 1052], 'Zeonex E48R': [437, 1052] };
 const GLASS_ALIAS = {
   'BK7': 'N-BK7', 'NBK7': 'N-BK7', 'SK5': 'N-SK5',
   'F_SILICA': 'Fused silica', 'SILICA': 'Fused silica', 'FUSED SILICA': 'Fused silica',
@@ -116,13 +122,13 @@ export function glassSearch(q) {
 }
 /* where a material's dispersion formula is fitted, in nm ([lo, hi]): a catalogue glass's from its
    maker's catalogue, a measured table's from its first and last wavelength; null where none is
-   known (a built-in model, a constant index) */
+   known (a constant index) */
 export function glassRange(m) {
   if (!m || typeof m !== 'object') return null;
   if (m.table && m.table.wl && m.table.wl.length > 1) return [+(m.table.wl[0] * 1000).toPrecision(6), +(m.table.wl[m.table.wl.length - 1] * 1000).toPrecision(6)];
   if (m.nlc || m.glass === 'custom' || m.glass === 'AIR') return null;
   const k = glassKey(m.glass);
-  return k ? catalogRange(k) : null;
+  return k ? catalogRange(k) || GLASS_FIT[k] || null : null;
 }
 /* the range a material's formula is fitted over, when nm lies outside it (its index there is the
    formula extrapolated, not clamped); null when nm is inside, or no range is known */
@@ -159,7 +165,7 @@ export function refIndex(mat, nm) {
     if (v !== null) return v;
   }
   const key = glassKey(mat.glass);
-  if (key) return GLASS[key] ? sellmeier(GLASS[key], nm / 1000) : catalogIndex(CATALOG[key], nm / 1000);
+  if (key) return GLASS[key] ? sellmeier(GLASS[key], nm / 1000) : catalogIndex(CATALOG[key], nm / 1000, true);
   if (mat.agf && mat.agf.c) return agfIndex(mat.agf.f, mat.agf.c, nm / 1000);
   if (RF_MAT[mat.glass]) return RF_MAT[mat.glass].n;                 // an RF dielectric: its index near 100 to 300 GHz
   if (mat.glass === 'custom') return isFinite(mat.n) ? +mat.n : 1.5;

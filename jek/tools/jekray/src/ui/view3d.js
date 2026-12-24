@@ -3,7 +3,7 @@ import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { ccdHeight, ccdWidth } from '../parts/ccd.js';
 import { ffSag } from '../core/freeform.js';
 import { grinDesign } from '../core/grin.js';
-import { BEAM_Z } from '../core/constants.js';
+import { BEAM_Z, Z_MAX } from '../core/constants.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { SWEEP_STEPS_MAX } from '../state/params.js';
@@ -450,6 +450,16 @@ export const V3D = (() => {
     for (const g of [R.groups.board, R.groups.light, R.groups.names, R.groups.sel]) g.traverse(off);
     R.cube.traverse(off);
   }
+  /* The camera's near plane, brought up to a quarter of the way to the nearest thing standing on the bench (a power of two,
+     so it steps seldom). The depth buffer tells faces apart about z² / (near × 2²⁴): at a fixed 1 mm that was 24 mm from
+     20 m away, and faces closer than that flickered through each other as the view moved. Among the parts it is 1 mm. */
+  function nearPlane() {
+    if (!R.nearBoxes) R.nearBoxes = [R.groups.parts, R.groups.wires, R.groups.board].flatMap(g => g.children).map(o => new T.Box3().setFromObject(o)).filter(b => !b.isEmpty());
+    let d = Infinity;
+    for (const b of R.nearBoxes) { d = Math.min(d, b.distanceToPoint(R.camera.position)); if (d < 8) break; }
+    const n = d < 8 || !isFinite(d) ? 1 : Math.pow(2, Math.floor(Math.log2(d / 4)));
+    if (n !== R.camera.near) { R.camera.near = n; R.camera.updateProjectionMatrix(); }
+  }
   function draw(ahead) {                                   // (ahead: the first picture, drawn before the view is on: getReady)
     if (!R || !(active() || ahead)) return;
     R.draws = (R.draws || 0) + 1; R.cleared = false;
@@ -466,7 +476,7 @@ export const V3D = (() => {
     }
     particleSizes(camera);
     spreadNames(camera);
-    volPass();
+    nearPlane(); volPass();
     // (no ambient occlusion: it darkened corners only once the view stood still, so the picture changed as it stopped)
     gl.render(scene, camera);
     // a tool's own overlay kept with the picture (as the view turns)
@@ -2273,7 +2283,7 @@ export const V3D = (() => {
         const { L: len, hw, none, chip } = srcBody(el);
         // its emitting face glowing; behind it a laser module (a tube, as one is held in a V-clamp), a chip's die, or nothing
         if (!none) add(mesh(disc(len, hw, -len / 2), chip ? mat.oxide() : mat.anodised()));
-        add(mesh(disc(chip || none ? 0.15 : 0.6, Math.max(chip || none ? 0.15 : 0.6, el.width / 2), chip || none ? 0.075 : 0.3), mat.glow(el.colour || '#ff3030')));
+        add(mesh(disc(chip || none ? 0.15 : 0.6, Math.max(chip || none ? 0.15 : 0.6, el.width / 2), chip || none ? 0.075 : 0.3), Object.assign(mat.glow(el.colour || '#ff3030'), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })));      // (nearer than the module's face just behind it, however far off or slanted it is seen: a wide one flickered)
         return g;
       }
       case 'ccd': {
@@ -2655,8 +2665,21 @@ export const V3D = (() => {
     geo.setAttribute('uv', new T.Float32BufferAttribute([fu(u0), fv(v0), fu(u1), fv(v0), fu(u1), fv(v1), fu(u0), fv(v1)], 2));
     geo.setIndex([0, 1, 2, 0, 2, 3]);
     const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.magFilter = T.LinearFilter;
-    const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const paint = o => new T.MeshBasicMaterial(Object.assign(o, { side: T.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const m = new T.Mesh(geo, paint({ map: tex }));
     m.userData.faceMap = el.id;
+    // a map smaller than the face (it reaches as far as there is light): the rest of the face in the map's own dark, so a
+    // screen is painted to its edge whatever the light on it, not framed in its bare colour by one map and not by another
+    const U = [-L, u0, u1, L], V = [-L, v0, v1, L], at = [];
+    // (a grid of nine cells, the map the middle one, so their edges share corners and no seam shows)
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if ((i !== 1 || j !== 1) && U[i + 1] - U[i] > 1e-9 && V[j + 1] - V[j] > 1e-9) at.push(...[[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]].map(([a, b]) => 4 * (i + a) + j + b));
+    if (at.length) {
+      const g = new T.BufferGeometry(), dark = new T.Color();
+      dark.setRGB(faceLut[0] / 255, faceLut[1] / 255, faceLut[2] / 255, T.SRGBColorSpace);
+      g.setAttribute('position', new T.Float32BufferAttribute(U.flatMap(u => V.flatMap(v => [x, u, v])), 3));
+      g.setIndex(at);
+      m.add(new T.Mesh(g, paint({ color: dark })));
+    }
     return m;
   }
   /* a phosphor screen's glow on its face, the whole square: its picture is repainted each frame as the glow
@@ -2712,7 +2735,7 @@ export const V3D = (() => {
   const LIGHT_KEEP = 256;                                 // a sweep's steps' light kept built (each a few meshes and textures)
   function build() {
     const G = R.groups;
-    R.builds = (R.builds || 0) + 1;
+    R.builds = (R.builds || 0) + 1; R.nearBoxes = null;
     selDown();
     // the light: kept with its trace while a sweep plays (see traceStore), else made anew
     for (const o of [...G.light.children]) { G.light.remove(o); if (!o.userData.kept) disposeObj(o); }
@@ -4236,8 +4259,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         let d;
         if (drag.mode === 'lift') {
           const st = e.shiftKey ? 0.1 : snapStep() || 0.5;
-          if (drag.swept && !e.shiftKey && snapStep()) d = clamp(snapMove(drag.v0, mm, e, true), 0, 2000) - drag.v0;
-          else d = (drag.el ? clamp(+(drag.v0 + Math.round(mm / st) * st).toFixed(9), 0, 2000) : +(Math.round(mm / st) * st).toFixed(9)) - drag.v0;
+          if (drag.swept && !e.shiftKey && snapStep()) d = clamp(snapMove(drag.v0, mm, e, true), 0, Z_MAX) - drag.v0;
+          else d = (drag.el ? clamp(+(drag.v0 + Math.round(mm / st) * st).toFixed(9), 0, Z_MAX) : +(Math.round(mm / st) * st).toFixed(9)) - drag.v0;
         } else d = snapMove(drag.v0, mm, e, drag.swept) - drag.v0;
         const k = drag.mode === 'lift' ? 2 : drag.key === 'x' ? 0 : 1;
         drag.body.forEach((g, i) => { const s = drag.starts[i]; if (k === 2) setZ(g, s.p[2] + d); else g[drag.key] = +(s.p[k] + d).toFixed(6); });
@@ -4392,7 +4415,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (!R) return;
     if (!accountGate('save a picture of the 3D view')) return;
     const { gl, scene, camera } = R;
-    gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear(); volPass(true); gl.render(scene, camera);
+    gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear(); nearPlane(); volPass(true); gl.render(scene, camera);
     D.cv.toBlob(b => {
       if (!b) return;
       const a = h('a', { href: URL.createObjectURL(b), download: (project.name || 'bench').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '-' + benchName(project.tab).replace(/\s+/g, '-') + '-3d.png' });
@@ -4557,7 +4580,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       try {
         if (other) gl.setPixelRatio(k);
         gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear();
-        particleSizes(camera); spreadNames(camera); volPass(true); gl.render(scene, camera);
+        particleSizes(camera); spreadNames(camera); nearPlane(); volPass(true); gl.render(scene, camera);
         c.drawImage(D.cv, 0, 0, cw, ch);
       } finally { if (other) gl.setPixelRatio(pr); need(); }
       return true;
@@ -4665,6 +4688,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // the middle of the arrow over the selected part, css px
       liftScreen() { return this.handleScreen('lift'); },
       // the screens showing their diffraction pattern on their face, by name, as drawn now
+      near() { return R ? R.camera.near : null; },          // the camera's near plane, mm (nearPlane)
       faceMaps() { if (!R) return null; sync(); const out = []; R.groups.parts.traverse(o => { if (o.userData.faceMap) out.push((getEl(o.userData.faceMap) || {}).name); }); return out; },
       // the tip knob on the canvas, css px, while one mirror is selected
       tipScreen() { return this.handleScreen('tip'); },

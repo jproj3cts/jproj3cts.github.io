@@ -74,7 +74,7 @@
     {
       "id": "fA",
       "type": "lens",
-      "name": "Lens, f ≈ 100 mm",
+      "name": "Lens, f ≈ 100 mm (1560 nm)",
       "x": -50,
       "y": 25,
       "angle": 0,
@@ -227,7 +227,7 @@
     {
       "id": "fB",
       "type": "lens",
-      "name": "Lens, f ≈ 100 mm",
+      "name": "Lens, f ≈ 100 mm (1064 nm)",
       "x": -50,
       "y": -25,
       "angle": 0,

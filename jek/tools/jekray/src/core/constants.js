@@ -30,6 +30,8 @@ export const PAGE_QUERY = { ray: '', optic: '?optic', rf: '?rf', rfd: '?rfd' }[P
 export const appStoreKey = k => (PAGE_MODE === 'ray' ? k : k + '-' + PAGE_MODE);
 export const STORE_KEY = appStoreKey('jek-raytracer-session-v1');
 export const VERSION = 1;
+// how high above the breadboard a part's middle may stand, mm (100 m: a full-size telescope, or a scene lifted clear of the table)
+export const Z_MAX = 1e5;
 export const TRACE_BUDGET = 4e6;  // ray–element interactions per redraw, keeps the page responsive
 export const FAR = 2e4;          // mm: how far an escaping ray is drawn
 export const BEAM_Z = 75;        // mm: the beam's height above the breadboard, where parts sit unless moved

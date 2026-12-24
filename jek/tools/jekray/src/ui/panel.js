@@ -9,7 +9,7 @@ import {
   V, dropParts, extraSel, future, history, nextName, project, selectOne, selectedId, suppressedPart, typeLabel, uid
 } from '../state/project.js';
 import { onTab } from '../state/tabs.js';
-import { applyHolders, getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
+import { applyHolders, getEl, heldWhole, holderAll, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
 import { KIN_TIP, adjTravel, adjTurn, holdLens, postLens, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
 import { partDocs } from '../core/part-docs.js';
@@ -998,7 +998,7 @@ function suppressedPanel(el) {
    so it is a mounted optic as one with imported hardware is. One step for Undo. */
 function setStockHolder(o, style) {
   checkpoint();
-  const was = holderOf(o), old = was ? was.bodies.filter(b => b.stock) : [];
+  const was = holderAll(o), old = was ? was.bodies.concat(was.dupes || []).filter(b => b.stock) : [];      // (its suppressed pieces too)
   if (old.length) dropParts(new Set(old.map(b => b.id)));
   if (style) {
     holderHold(o, style);

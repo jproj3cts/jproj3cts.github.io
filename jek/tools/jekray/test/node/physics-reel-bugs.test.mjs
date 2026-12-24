@@ -197,3 +197,108 @@ test('RB-28: a knife edge rolled about the beam cuts a beam above or below it, a
     assert.ok(Math.abs(got - want) < 2e-3, `roll ${roll}°, tip ${tip}°: ${got.toFixed(4)} mW past the edge, the Gaussian's ${want.toFixed(4)}`);
   }
 });
+
+const SRC = o => ({ type: 'source', id: 's', name: 'S', x: -80, y: 0, angle: 0, wavelength: 633, power: 5, width: 4, divergence: 0, rays: 7, ...o });
+const SC = o => ({ type: 'screen', id: 'sc', name: 'Sc', x: 80, y: 0, angle: 180, length: 60, ...o });
+const onScreen = (els, o) => { const T = load([SRC(o), ...els, SC()]); return (T.screens.sc || []).reduce((a, h) => a + h.w, 0) * 5 / 7; };
+const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} against ${b}`);
+const pane = (x, glass, thickness, more) => ({ type: 'prism', name: glass, x, y: 0, angle: 0, shape: 'window', size: 40, thickness, material: { glass }, ...more });
+
+test('RB-53: two parts face to face meet as one face between their glasses, as a cemented lens does', () => {
+  const nW = refIndex({ glass: 'Water' }, 633), nG = refIndex({ glass: 'N-BK7' }, 633), T = (a, b) => 1 - ((a - b) / (a + b)) ** 2;
+  const joined = T(1, nW) * T(nW, nG) * T(nG, 1), apart = T(1, nW) ** 2 * T(nG, 1) ** 2;
+  // (the glass absorbs a little: a part in a thousand)
+  const share = els => onScreen(els) / 5;
+  const a20 = 20 * Math.PI / 180, c = Math.cos(a20), s = Math.sin(a20);
+  near(share([pane(0, 'Water', 40), pane(21.5, 'N-BK7', 3)]), joined, 1.5e-3, 'the wall behind the water');
+  near(share([pane(0, 'Water', 40), pane(-21.5, 'N-BK7', 3)]), joined, 1.5e-3, 'before it');
+  near(share([pane(0, 'Water', 40), pane(21.5, 'N-BK7', 3, { angle: 180 })]), joined, 1.5e-3, 'the wall turned round');
+  const turned = share([pane(0, 'Water', 40, { angle: 20 }), pane(21.5 * c, 'N-BK7', 3, { angle: 20, y: 21.5 * s })]);
+  const tipped = share([pane(0, 'Water', 40, { tip: 20 }), pane(21.5 * c, 'N-BK7', 3, { tip: 20, z: 75 + 21.5 * s })]);
+  near(tipped, turned, 1e-5, 'the pair tipped 20 degrees, as the pair turned 20 degrees'); assert.ok(tipped > apart + 0.04, 'and still one face');
+  near(share([pane(0, 'Water', 40), pane(21.51, 'N-BK7', 3)]), apart, 1.5e-3, 'a hundredth of a millimetre of air between them: two faces');
+  // two lenses on a curved face, against the one cemented lens; and lenses that touch at their middles alone keep the air
+  const L = (x, R, gaps, n) => ({ type: 'lens', name: 'L' + x, x, y: 0, angle: 0, diameter: 20, surfaces: R.map(r => ({ R: r })), gaps, materials: n.map(k => ({ glass: 'custom', n: k })) });
+  near(share([L(-2.5, [20, -20], [5], [1.5]), L(2, [-20, -60], [4], [1.7])]), share([L(-0.5, [20, -20, -60], [5, 4], [1.5, 1.7])]), 1e-9, 'a doublet as two parts, and as one');
+  const touch = share([L(-2.5, [60, -60], [5], [1.5]), L(2.5, [60, -60], [5], [1.5])]), airy = share([L(-2.5, [60, -60], [5], [1.5]), L(2.501, [60, -60], [5], [1.5])]);
+  near(touch, airy, 1e-4, 'two convex lenses touching at a point');
+  // a Gaussian beam too
+  const G = load([SRC({ gauss: true, w0: 1 }), pane(0, 'Water', 40), pane(21.5, 'N-BK7', 3), { type: 'detector', id: 'd', name: 'D', x: 80, y: 0, angle: 180, length: 30, absorb: true }], { minPower: 1e-6 });
+  assert.ok(G.beams.length < 40, 'no runaway: ' + G.beams.length);
+  near(detectorReading(byId('d')).mw / 5, joined, 2e-3, 'a Gaussian beam');
+});
+
+test('RB-54: any number of filters in one plane each act once', () => {
+  const nd = x => ({ type: 'filter', name: 'ND' + x, x, y: 0, angle: 0, length: 60, ftype: 'nd', od: 0.1 });
+  for (const gauss of [false, true]) for (const k of [1, 2, 3, 5]) {
+    const T = load([SRC({ gauss, w0: 1 }), ...Array.from({ length: k }, () => nd(0)), { type: 'detector', id: 'd', name: 'D', x: 80, y: 0, angle: 180, length: 30, absorb: true }]);
+    assert.ok(T.beams.length < 60, k + ' in one plane: ' + T.beams.length + ' beams');
+    const one = detectorReading(byId('d')).mw;
+    load([SRC({ gauss, w0: 1 }), ...Array.from({ length: k }, (_, i) => nd(i)), { type: 'detector', id: 'd', name: 'D', x: 80, y: 0, angle: 180, length: 30, absorb: true }]);
+    const far = detectorReading(byId('d')).mw;
+    assert.ok(one > 0); near(one / far, 1, 1e-6, k + ' in one plane, as 1 mm apart');
+  }
+});
+
+test('RB-47: a glass with no index at a wavelength is opaque there, and its readout says so', async () => {
+  const { outOfRange } = await import('../../src/core/glass.js');
+  assert.ok(Number.isNaN(refIndex({ glass: 'N-BK7' }, 10000)), 'N-BK7 past its resonance');
+  const lens = { type: 'lens', id: 'l', name: 'Lens', x: 0, y: 0, angle: 0, diameter: 25, surfaces: [{ R: 50 }, { R: -50 }], gaps: [4], materials: [{ glass: 'N-BK7' }] };
+  const T = load([SRC({ wavelength: 10000 }), lens, SC()]);
+  assert.ok(!(T.screens.sc || []).length, 'nothing gets through');
+  assert.ok(T.rays.every(r => isFinite(r.w) && r.pts.every(isFinite)), 'no ray of no number');
+  assert.ok(T.blocked.l > 0, 'the light is counted as stopped by the lens');
+  assert.deepEqual(outOfRange({ glass: 'Fused silica' }, 10000), [210, 3710], 'the built-in formulas have their ranges too');
+  assert.equal(outOfRange({ glass: 'Germanium' }, 10000), null);
+});
+
+test('RB-51: a part may stand far above the table', () => {
+  load([{ type: 'mirror', id: 'm', name: 'M', x: 0, y: 0, z: 3000 }]);
+  assert.equal(byId('m').z, 3000);
+  TRACE.setZ(byId('m'), 12000); assert.equal(byId('m').z, 12000);
+});
+
+test('RB-75: no example has two parts of one name', async () => {
+  const fs = await import('node:fs'), dir = new URL('../../../demos/', import.meta.url);
+  for (const f of fs.readdirSync(dir).filter(n => n.endsWith('.jekray'))) {
+    const names = JSON.parse(fs.readFileSync(new URL(f, dir), 'utf8')).elements.map(e => e.name).filter(Boolean);
+    assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), [], f);
+  }
+});
+
+test('RB-76: a beam tipped out of the bench plane meets a round part as one turned in it does', async () => {
+  const { cavEventABCD } = await import('../../src/engines/cavity.js'), { faceArrivals, fibreCoupling } = await import('../../src/engines/fibre-face.js');
+  const laser = o => SRC({ id: 's', x: -100, gauss: true, w0: 1.5, width: 3, rays: 1, pol: 's', ...o });
+  // a concave mirror met at 20 degrees: it focuses at R cos/2 in the plane of incidence and at R / (2 cos) across it
+  const c20 = Math.cos(20 * Math.PI / 180);
+  for (const [o, f] of [[{ angle: 200 }, 100 * c20], [{ angle: 180, tip: 20 }, 100 / c20], [{ angle: 180, tip: -20 }, 100 / c20]]) {
+    const T = load([laser(), { type: 'mirror', id: 'm', name: 'M', x: 0, y: 0, length: 25, R: -200, ...o }]);
+    const b = T.beams.find(q => q.ev && q.ev.mode === 'R');
+    near(1 / Math.abs(b.ev.C), f, 1e-3, 'the focal length in the bench plane, ' + JSON.stringify(o));
+  }
+  // the reported launch: into a single-mode fibre, one beam arriving, its coupling falling alike for a tip and a turn, and its two
+  // focuses changing places
+  const at = o => {
+    load([laser(o), { type: 'lens', name: 'A', x: 0, y: 0, angle: 0, diameter: 7.2, surfaces: [{ R: null }, { R: -5.665 }], gaps: [2.5], materials: [{ glass: 'N-BK7' }] },
+      { type: 'fibre', id: 'f', name: 'F', x: 12.25, y: 0, angle: 180, core: 4.3, na: 0.11 }]);
+    const A = faceArrivals(byId('f')); assert.equal(A.length, 1, 'one beam arrives'); return { e: fibreCoupling(byId('f')).eff, x: A[0].qx[0], y: A[0].qy[0] };
+  };
+  const straight = at({}); assert.ok(straight.e > 0.7, 'coupled: ' + straight.e);
+  for (const d of [0.004, 0.0065, 0.008, 0.011, 0.02]) {
+    const tip = at({ tip: d }), turn = at({ angle: d });
+    near(tip.e, turn.e, 2e-4, d + ' degrees, the coupling'); assert.ok(turn.e < straight.e);
+    near(tip.x, turn.y, 1e-5, d + ' degrees, the focus across the way it leans'); near(tip.y, turn.x, 1e-5, d + ' degrees, the focus the way it leans');
+  }
+  // any way a face stands, its matrix in the plane is what rays through the real surface give
+  const poses = [{ angle: 15, tip: 20, roll: 30 }, { angle: -12, tip: -18, roll: -70 }, { angle: 0, tip: 25, roll: 0 }];
+  for (const o of poses) for (const part of [{ surfaces: [{ R: 60, k: -0.5 }, { R: -70 }] }, { cyl: 'plane', surfaces: [{ R: 60 }, { R: null }] }]) {
+    const T = load([laser({ y: 1.5, w0: 0.3, tip: 0.6 }), { type: 'lens', name: 'L', x: 0, y: 0, z: 77, diameter: 25, gaps: [5], materials: [{ glass: 'N-SF11' }], ...part, ...o }]);
+    const evs = T.beams.filter(b => b.ev && b.ev.surf && b.ev.mode === 'T').map(b => b.ev); assert.ok(evs.length >= 2);
+    for (const ev of evs) {
+      // (where the face mixes the beam's axes, along the one in the plane as it leaves: C A^-1, and the light it came with by (A A^T)^-1)
+      const m = cavEventABCD(ev, 633e-6), [[a, b], [c, d]] = m.m4 ? m.m4.A : [[m.x[0], 0], [0, m.y[0]]], [[e, f]] = m.m4 ? m.m4.C : [[m.x[2], 0]], det = a * d - b * c;
+      const A = Math.abs(det) / Math.hypot(d, c), CA = (e * d - f * c) / det / ev.n2;
+      near(ev.A, A, 1e-6, 'A'); near(ev.C / ev.A, CA, 1e-6, 'C');
+    }
+  }
+});

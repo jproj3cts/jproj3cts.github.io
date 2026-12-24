@@ -71,6 +71,7 @@ export function rangeRows(mats, wls) {
     const r = outOfRange(m, out[0]);
     rows.push(['Outside ' + name + '\u2019s range', out.slice(0, 4).map(fmtWl).join(', ') + (out.length > 4 ? '\u2026' : '') +
       (m.table ? ': its measured table runs ' + rangeWords(r) + ', so its index there, and its k, are the table\u2019s end values'
+        : out.some(nm => !isFinite(refIndex(m, nm))) ? ': its formula is fitted over ' + rangeWords(r) + ' and gives no index there, where the glass absorbs strongly: it is taken as opaque, and the light ends on it'
         : ': its formula is fitted over ' + rangeWords(r) + ', so its index there is extrapolated')]);
   }
   return rows;

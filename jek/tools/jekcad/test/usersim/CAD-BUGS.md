@@ -690,4 +690,6 @@ Rail"), CB-203 ("M6 tapped" beside the hole in the list; no mark in the view).
 stays; assemblies whose mates hold open as they were), CB-190 (the point held follows the pointer, along chains too), CB-189 (clicks, hover, box and highlights keep to the half that is kept),
 CB-191, CB-192.
 **The owner's, from CB-188:** two edges mated run head on, which turns the part over, into the other one, until Flip: I would preset Flip to the way that turns the part least, for new mates only.
+
+Full suite on the merged code: Node 136, browser 351, none failed. Speed: 15 of 16 targets, 400 holes 2.81 s against 2 s. Report: `REPORT.md`.
 **Not tried:** an edge behind the cut face of a section may still be picked through it.

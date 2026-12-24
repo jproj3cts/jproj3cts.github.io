@@ -20,6 +20,8 @@ How to keep it:
   `jek/tools/jekcad/test/usersim/SYLLABUS.md`, the ledger `CAD-BUGS.md` beside it. JEKcad only.
   Decided by the owner, 24 Dec 2026: its fixes may add optional fields to the .jekcad format, so long as files saved before open
   exactly as they did (the worst drawing and chamfered-face faults cannot be mended without).
+  State: 92 visits done, 164 of 203 reports fixed, full suite green. Waiting for the owner's answers to the decisions in
+  `jek/tools/jekcad/test/usersim/REPORT.md`, then the release notes (0.12.0) and a pull request.
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026), branch `claude/reel-bugs-1`. First batch done on the branch, for the
   owner to look at: RB-47, 51, 53, 54, 55, 67, 72, 75 fixed; RB-68 can't be reproduced. Next the rest of the 3D drawing, then
   RB-38, 40, 50 and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.

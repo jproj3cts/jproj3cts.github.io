@@ -5,6 +5,7 @@ import './../../shared/core/app-hooks.js';
 import './../../shared/core/src-tag.js';
 import './core/units.js';
 import './core/threads.js';
+import './core/stepnames.js';
 import './core/sketch.js';
 import './core/font-data.js';
 import './core/sketch-tools.js';

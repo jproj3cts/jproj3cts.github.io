@@ -1005,6 +1005,11 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-caret { width: 11px; height: 28px; padding: 0; margin-left: -3px; font-size: 0.6rem; line-height: 1; color: var(--jek-ink-soft); }
   .cad-caret:hover { color: var(--jek-ink); }
   .cad-toolmenu { min-width: 14rem; }
+  /* (its pictures are the tools', not ticks: shown whichever is in use) */
+  .cad-toolmenu [aria-checked="false"] .ic { opacity: 1; }
+  /* a menu of the bar taller than a small window scrolls in itself, and not the page */
+  .rt-bar .rt-menu { max-height: calc(100vh - 4rem); max-height: calc(100dvh - 4rem); overflow-y: auto; }
+  .cad-fthread { flex: none; font-size: 0.7rem; color: var(--jek-ink-soft); margin-left: 0.3rem; white-space: nowrap; }
   .cad-con { min-width: 22px; height: 26px; padding: 0 0.2rem; font-size: 0.82rem; font-weight: 700; }
   .cad-skin { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.78rem; color: var(--jek-ink-soft); margin: 0 0.25rem; }
   .cad-skin input { width: 3.6rem; font-size: 0.78rem; }
@@ -1729,6 +1734,25 @@ const threadOf = size => THREADS.find(t => t.size === size) || null;
 const threadLabel = (t, depth) => (t ? t.size.replace(/x[\d.]+$/, '') + '×' + t.pitch : '') + (depth ? ' ▾' + String(+(+depth).toFixed(2)) : '');
 /* the minor diameter of an external thread (ISO 68: major less 1.22687 pitches) */
 const extMinor = t => t.major - 1.22687 * t.pitch;
+/* ==========================================================================
+   The names in a STEP file (ISO 10303-21): the part's own put into the file OpenCascade has written, which names nothing,
+   and a file's own name for the part in it read. Text in the file is ASCII: anything else is written \X2\....\X0\.
+   ========================================================================== */
+const stepText = s => String(s).replace(/[\u0000-\u001f]/g, ' ').replace(/\\/g, '\\\\').replace(/'/g, "''").replace(/[^\u0020-\u007e]+/g, m => '\\X2\\' + [...Array(m.length).keys()].map(i => m.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0')).join('') + '\\X0\\');
+const stepRead = s => s.replace(/\r?\n/g, '').replace(/''/g, "'").replace(/\\X2\\((?:[0-9A-F]{4})+)\\X0\\|\\X\\([0-9A-F]{2})|\\\\/gi, (m, wide, one) => (wide ? wide.match(/.{4}/g).map(k => String.fromCharCode(parseInt(k, 16))).join('') : one ? String.fromCharCode(parseInt(one, 16)) : '\\'));
+/* the file's text with its solids named, in the order they were given (names), and the thing they make (whole) */
+function stepNamed(text, names, whole) {
+  const solid = /(=\s*(?:MANIFOLD_SOLID_BREP|BREP_WITH_VOIDS)\s*\(\s*)''/g, n = (text.match(solid) || []).length;
+  let i = 0;
+  if (n === names.length) text = text.replace(solid, (m, head) => head + "'" + stepText(names[i++]) + "'");
+  const all = "'" + stepText(whole) + "'";
+  return text.replace(/(=\s*PRODUCT\s*\(\s*)'Open CASCADE[^']*'(\s*,\s*)'Open CASCADE[^']*'/g, (m, head, comma) => head + all + comma + all);
+}
+/* the name a STEP file gives the one thing in it, or '' (several things, none named, or only by the program that wrote it) */
+function stepName(text) {
+  const all = [...text.matchAll(/=\s*PRODUCT\s*\(\s*'((?:[^']|'')*)'/g)].map(m => stepRead(m[1]).trim());
+  return all.length === 1 && !/^Open CASCADE/i.test(all[0]) ? all[0].slice(0, 80) : '';
+}
 /* ==========================================================================
    A sketch: its shapes, the constraints between them, and its dimensions (begun as JEKray's Model-mode sketch,
    core/sketch.js there, and owned here since). The shapes are lines (a, b), arcs (centre c, radius r, from angle
@@ -4932,6 +4956,14 @@ function makeKernel(oc) {
     if (best && bd < 1e-4) return best;
     throw new Error('a chosen edge is no longer there');
   }
+  /* a face or an edge not found because the feature that makes it comes further down the list (after: the features there)
+     is said to be so */
+  function madeLater(after, rep, f) {
+    const m = rep && rep.ok === false && /^a chosen (edge|face) is no longer there$/.exec(rep.error || '');
+    if (!m) return rep;
+    const ids = new Set(JSON.stringify(f).match(/[A-Za-z0-9]+/g)), g = after.find(x => x.id !== f.id && ids.has(x.id));
+    return g ? Object.assign({}, rep, { error: '“' + g.name + '”, which makes a chosen ' + m[1] + ', comes after it in the list: move it back below “' + g.name + '”' }) : rep;
+  }
   const vertsOf = b => (b.verts || (b.verts = subShapes(b.shape, TA.TopAbs_VERTEX)));
   /* the faces that meet at each vertex of a body (made once asked) */
   function vertFaces(b) {
@@ -6054,7 +6086,9 @@ function makeKernel(oc) {
       if (pf.type === 'sketch') { const pd = { features: [pf] }; prepareDoc(Object.assign({ variables: doc.variables }, pd)); }
       if (opts.step) opts.step({ id: pf.id, preview: true });
       const r = runFeature(S, pf, vars);
-      preview = { rep: r.rep, frame: r.S.frames[pf.id] || null };
+      preview = { rep: madeLater(doc.features.slice(opts.preview.at === undefined ? upto : opts.preview.at), r.rep, pf), frame: r.S.frames[pf.id] || null };
+      // (what an Add joins: the parts it is not a part beside)
+      if (r.rep.ok && pf.op === 'add' && !(r.rep.info && r.rep.info.made && r.rep.info.made.length)) preview.into = S.parts.filter(p => !r.S.parts.includes(p)).map(p => partLook(doc, p.id, S.parts.indexOf(p)).name);
       if (r.rep.ok) {
         const tool = r.S.tools[pf.id];
         if (tool) { preview.tool = meshBody(tool.tool, 'tool'); preview.way = tool.way || null; }
@@ -6065,7 +6099,7 @@ function makeKernel(oc) {
     const frames = {};
     for (const [k, F] of Object.entries(S.frames)) frames[k] = F;
     if (ran && opts.step) opts.step({ draw: true });
-    return { features: reports, parts: S.parts.map((b, i) => Object.assign(meshBody(b, b.id), { look: partLook(doc, b.id, i), threads: threadsOf(S, b) })), frames, preview, vars, errors };
+    return { features: reports.map((r, i) => madeLater(doc.features.slice(i + 1), r, doc.features[i])), parts: S.parts.map((b, i) => Object.assign(meshBody(b, b.id), { look: partLook(doc, b.id, i), threads: threadsOf(S, b) })), frames, preview, vars, errors };
   }
   /* ---------- meshes for the page: triangles grouped by face, edges by edge, the vertices ---------- */
   const meshes = new WeakMap();
@@ -6251,9 +6285,9 @@ function makeKernel(oc) {
   }
   function asmExport(fmt, items, fine) {
     try {
-      const shapes = asmBodies(items).map(x => moved(x.b.shape, x.t));
+      const bodies = asmBodies(items), shapes = bodies.map(x => moved(x.b.shape, x.t));
       if (!shapes.length) throw new Error('there are no parts to export');
-      return fmt === 'stl' ? writeStl(compound(shapes), fine) : writeStep(compound(shapes));
+      return fmt === 'stl' ? writeStl(compound(shapes), fine) : writeStep(compound(shapes), bodies.map(x => x.look.name), 'Assembly');
     } finally { flush(); }
   }
   /* picks: [{ doc, part, p, q, id, kind, index }] (one or two): measured where the assembly has them */
@@ -6661,15 +6695,16 @@ function makeKernel(oc) {
     if (!bs.length) throw new Error('there are no parts to export');
     return bs.length === 1 ? bs[0].shape : compound(bs.map(b => b.shape));
   }
-  function exportStep(ids) { try { return writeStep(exportShapes(ids)); } finally { flush(); } }
-  function writeStep(shape) {
+  function exportStep(ids) { try { const S = last.S, bs = ids && ids.length ? S.parts.filter(p => ids.includes(p.id)) : S.parts; return writeStep(exportShapes(ids), bs.map(b => partLook(last.doc, b.id, S.parts.indexOf(b)).name), last.doc.name); } finally { flush(); } }
+  /* names: the parts' own, in the shape's order; whole: what they make together (one part: its name) */
+  function writeStep(shape, names, whole) {
     {
       oc.Interface_Static.SetCVal('write.step.unit', 'MM'); oc.Interface_Static.SetIVal('write.step.schema', 5);
       const w = T(new oc.STEPControl_Writer());
       w.Transfer(shape, oc.STEPControl_StepModelType.STEPControl_AsIs, true, prog());
       if (w.Write('/export.step') !== oc.IFSelect_ReturnStatus.IFSelect_RetDone) throw new Error('the STEP file could not be written');
       const bytes = oc.FS.readFile('/export.step'); oc.FS.unlink('/export.step');
-      return bytes;
+      return new TextEncoder().encode(stepNamed(new TextDecoder().decode(bytes), names, names.length === 1 ? names[0] : whole || 'Parts'));
     }
   }
   function exportStl(ids, fine) { try { return writeStl(exportShapes(ids), fine); } finally { flush(); } }
@@ -7951,16 +7986,20 @@ function stepTo(from, onto, verb) {
   // (what was said of the change goes with it: "Undo brings it back")
   { const t = document.getElementById('toast'); if (t && !t.classList.contains('act') && /\bUndo\b/.test(t.textContent)) toastOff(t.textContent); }
   const text = fileText(), name = app.file.name, s = placeSplit(from.pop()), was = JSON.stringify(app.file), says = stepSays(verb, JSON.parse(was), JSON.parse(s.json), app.file.active);
-  onto.push(placeStep(was));
+  onto.push(placeStep(was)); const tab = app.file.active;
   setFile(JSON.parse(s.json), true);
   if (appHooks.cadBack) appHooks.cadBack(s.at, text, name);          // (what came back may be another document, with its own cloud link)
-  afterHistory();
+  afterHistory(tab === app.file.active);
   if (says) toast(says);                 // (nothing on the tab that is open shows it)
   return true;
 }
 function undo() { return stepTo(app.history, app.future, 'Undid'); }
 function redo() { return stepTo(app.future, app.history, 'Redid'); }
-function afterHistory() { app.sel = []; emit('tab'); if (app.picked && !app.doc.features.some(f => f.id === app.picked)) app.picked = null; emit('history'); emit('sel'); changed(); }
+/* (same: on the tab that was open, whose parts chosen as a whole stay chosen, with their figures; a face or an edge has a
+   number only until the parts are made again) */
+function afterHistory(same) {
+  const there = p => !app.asm || app.asm.instances.some(I => I.id === String(p).split('/')[0]);
+  app.sel = same ? app.sel.filter(s => s.kind === 'part' && there(s.part)) : []; emit('tab'); if (app.picked && !app.doc.features.some(f => f.id === app.picked)) app.picked = null; emit('history'); emit('sel'); changed(); }
 /* the document changed: kept (autosave), told about, and regenerated soon */
 function changed(opts) {
   app.unsaved = true;
@@ -8139,6 +8178,7 @@ const CAD_ICONS = {
   line: 'M2 14L14 2', mline: 'M2 14L14 2 M6.6 8A1.4 1.4 0 1 0 6.61 8', circle3: 'M8 2A6 6 0 1 0 8.01 2 M8 2h.1 M2.8 11h.1 M13.2 11h.1', rect: 'M2 4H14V12H2Z', crect: 'M2 4H14V12H2Z M8 8H8.1', circle: 'M8 2A6 6 0 1 0 8.01 2', arc3: 'M2 12A7 7 0 0 1 14 12', tarc: 'M2 13H7A6 6 0 0 0 13 7', slot: 'M5 4H11A4 4 0 0 1 11 12H5A4 4 0 0 1 5 4Z',
   polygon: 'M8 1.5L14 5V11L8 14.5L2 11V5Z', point: 'M8 6.5A1.5 1.5 0 1 0 8.01 6.5', construct: 'M2 14L4 12 M6 10L8 8 M10 6L12 4', use: 'M2 12H14 M8 2V9 M5.5 6.5L8 9L10.5 6.5', trim: 'M3 3L13 13 M3 13L7 9 M9 7L13 3',
   fly: 'M1.5 5.5C4 5.5 6 6.8 7.3 9C8.2 6 10.3 4 13.5 3.2C12 5 11.3 6.8 11.3 8.7L14.5 8.6L12.6 9.6C11.7 12 9.6 13.4 6.7 13.8L4.6 15L5 12.6C2.9 11.2 1.9 8.8 1.5 5.5Z',
+  suppress: 'M14 8a6 6 0 1 1 -12 0a6 6 0 1 1 12 0Z M3.8 3.8L12.2 12.2',
   eyeoff: 'M1.5 8Q8 1.5 14.5 8Q8 14.5 1.5 8Z M2.5 2.5L13.5 13.5', panel: 'M2 2.5H14V13.5H2Z M6 2.5V13.5',
   offset: 'M2 11H10V3 M5 14H13V6', dim: 'M2 12V5 M14 12V5 M2 8.5H14 M4.5 6.5L2 8.5L4.5 10.5 M11.5 6.5L14 8.5L11.5 10.5', select: 'M3 2L3 13L6 10L8.5 14.5L10.5 13.5L8 9H12.5Z',
 };
@@ -11129,6 +11169,11 @@ function leftOut(E) {
   const R = regionsShown(sk), took = new Set(f.regions.map(q => regionAt(R, q))), n = R.filter(r => !took.has(r) && f.regions.some(q => inside(r.outer, q))).length;
   return n ? '. ' + n + (n === 1 ? ' region is left out: click it to add it' : ' regions are left out: click one to add it') : '';
 }
+/* an Add's preview: the parts it joins, which would otherwise go unseen until it is made */
+function joins() {
+  const P = app.result && app.result.preview, L = (P && P.into) || [];
+  return L.length ? ': joined to ' + (L.length > 3 ? L.length + ' parts' : L.join(L.length > 2 ? ', ' : ' and ')) : '';
+}
 /* what a feature's preview says of it, and how it is shown: [words, class] */
 function repWords(rep) {
   const E = app.editing, steep = E && !E.sketchPlane && badDraft(E);
@@ -11139,7 +11184,7 @@ function repWords(rep) {
   const I = rep.info || {};
   if (I.warn) return ['⚠ ' + I.warn, ' warn'];
   if (I.skipped) return [I.skipped + (I.skipped === 1 ? ' edge does' : ' edges do') + ' not fit this size and ' + (I.skipped === 1 ? 'is' : 'are') + ' left square; ' + I.edges + ' done', ' warn'];
-  return [(I.made && I.made.length ? 'Makes ' + I.made.length + ' part' + (I.made.length === 1 ? '' : 's') : 'Ready') + (E ? leftOut(E) : ''), ''];
+  return [(I.made && I.made.length ? 'Makes ' + I.made.length + ' part' + (I.made.length === 1 ? '' : 's') : 'Ready' + joins()) + (E ? leftOut(E) : ''), ''];
 }
 function showDialog() {
   const E = app.editing, box = document.getElementById('featureDialog');
@@ -11400,7 +11445,7 @@ function renderPanel() {
     const solid = f.type !== 'sketch' && f.type !== 'plane', off = isHidden(f), parts = solid ? madeParts(f) : [];
     const li = h('li', { class: 'cad-frow-f' + (err ? ' err' : '') + (rolled ? ' rolled' : '') + (f.suppressed ? ' supp' : '') + (editing ? ' editing' : '') + (chosen ? ' chosen' : '') + (off && !f.suppressed ? ' hid' : '') + (app.picked === f.id ? ' picked' : ''), 'data-i': String(i), 'data-id': f.id, draggable: 'true', tabindex: '0',
       title: err ? featureLabel(f.type) + ' failed: ' + st.error : featureLabel(f.type) + (f.suppressed ? ' (suppressed)' : rolled ? ' (after the rollback bar)' : skip ? ': ' + skip + (skip === 1 ? ' edge does' : ' edges do') + ' not fit this size and ' + (skip === 1 ? 'is' : 'are') + ' left square' : warn ? ': ' + warn : '') },
-    h('span', { class: 'ic2', 'data-icon': ICON_OF[f.type] || 'cube' }), h('span', { class: 'nm' }, f.name), skip ? h('span', { class: 'cad-fwarn', 'aria-label': skip + ' edges left square' }, '⚠ ' + skip) : warn ? h('span', { class: 'cad-fwarn', role: 'img', 'aria-label': warn }, '⚠') : null,
+    h('span', { class: 'ic2', 'data-icon': ICON_OF[f.type] || 'cube' }), h('span', { class: 'nm' }, f.name), f.type === 'hole' && (f.kind === 'tapped' || f.kind === 'clear') ? h('span', { class: 'cad-fthread', title: f.kind === 'tapped' ? 'Tapped ' + f.size : 'Clearance for an ' + f.size + ' screw' }, f.size + (f.kind === 'tapped' ? ' tapped' : ' clearance')) : null, skip ? h('span', { class: 'cad-fwarn', 'aria-label': skip + ' edges left square' }, '⚠ ' + skip) : warn ? h('span', { class: 'cad-fwarn', role: 'img', 'aria-label': warn }, '⚠') : null,
     eyeBtn(off, !solid ? f.name : parts.length ? (parts.length === 1 ? 'the part ' : 'the parts ') + f.name + ' made' : f.name + ' (suppress it: the model without it)', () => toggleFeatureShown(i)),
     h('button', { type: 'button', class: 'cad-more', 'aria-label': 'More for ' + f.name, title: 'More', onclick: e => { e.stopPropagation(); const r = e.target.getBoundingClientRect(); featureMenu(i, r.left, r.bottom + 2); } }, '⋯'),
     err ? h('span', { class: 'cad-ferr' }, st.error) : null);
@@ -12069,7 +12114,7 @@ function renderAsm() {
     ondblclick: e => { if (!e.target.closest('button')) mateEdit(m.id); } },
     h('span', { class: 'ic2', 'data-icon': 'mate' }), h('span', { class: 'nm' }, m.name + ' · ' + an + ' → ' + bn, ...stands(m)),
     ib('flip', m.flip ? 'Flipped: turn it back' : 'Flip: the other way round', () => toggleMate(m.id, 'flip'), m.flip),
-    ib(m.suppressed ? 'eyeoff' : 'eye', m.suppressed ? 'Unsuppress' : 'Suppress', () => toggleMate(m.id, 'suppressed'), m.suppressed),
+    ib('suppress', m.suppressed ? 'Unsuppress' : 'Suppress', () => toggleMate(m.id, 'suppressed'), m.suppressed),
     ib('trash', 'Delete this mate', () => deleteMate(m.id))); });
   // the selected part's place and turn
   const one = selInst().length === 1 ? selInst()[0] : null, rows = [];
@@ -12365,6 +12410,19 @@ const drwSource = D => { const t = drwTab(D.of); return t ? t.name : ''; };
 const drwOpts = D => ({ located: DR.located, date: drwToday(), source: drwSource(D), picked: DR.sel, bom: DR.bom, balloonNo: DR.balloonNo, sheetNo: [D.at + 1, D.sheets.length] });
 /* a view's own coordinates of a point on the sheet */
 const sheetToView = (v, q) => [v.c[0] + (q[0] - v.at[0]) / v.s, v.c[1] - (q[1] - v.at[1]) / v.s];
+/* what each dimension read when it was last on the sheet, for the list to name it by once what it held to has gone; and
+   those that go are told of once, as they go */
+const dimWas = new Map();                           // a dimension's id: { text, told }
+const dimSays = (d, g) => (g.g.label || g.g.text) + (d.t === 'ang' || /^M/.test(g.g.text) || d.tol ? '' : ' mm');
+function lostSaid(D) {
+  if (!DR.data || !D.views.every(v => DR.data.views[v.id])) return;
+  const gone = [];
+  for (const d of D.dims) {
+    const g = DR.drawn.dims.find(x => x.id === d.id), had = dimWas.get(d.id);
+    if (g) dimWas.set(d.id, { text: dimSays(d, g) }); else if (had && !had.told) { had.told = true; gone.push(had.text); }
+  }
+  if (gone.length) { toast((gone.length === 1 ? 'A dimension has' : gone.length + ' dimensions have') + ' lost what ' + (gone.length === 1 ? 'it' : 'they') + ' measured on the model: ' + gone.slice(0, 6).join(', ') + (gone.length > 6 ? '…' : '') + '. ' + (gone.length === 1 ? 'It is' : 'They are') + ' off the sheet, and grey in the list of dimensions', true); DR.later = true; drwPanelLater(); }
+}
 function drawDrw(c) {
   const D = app.drw; if (!D) return;
   if (!DR.cam || (DR.fitted && DR.fitted !== [V.w, V.h].join())) fitSheet();
@@ -12381,6 +12439,7 @@ function drawDrw(c) {
     text(x, y, str, size, align, bold, on2) { c.font = (bold ? '700 ' : '') + Math.max(5, size * z) + 'px Helvetica, Arial, sans-serif'; c.textAlign = align === 'c' ? 'center' : align === 'r' ? 'right' : 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = on2 ? hot : ink; c.fillText(str, X(x), Y(y)); },
   };
   DR.drawn = drawSheet(pen, D, DR.data, drwOpts(D));
+  lostSaid(D);
   c.setLineDash([]);
   const L = DR.drawn.layout;
   const mark = (s, col) => { const v = L.views.find(x => x.id === s.view); if (!v) return; const p = drwScr(L.toSheet(v, framePoint(v.F, s.w))); c.beginPath(); if (s.kind === 'edge' && !s.at) for (const g of s.steps) { const a = drwScr(L.toSheet(v, [g[0], g[1]])), b = drwScr(L.toSheet(v, [g[2], g[3]])); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } else c.rect(p[0] - 4, p[1] - 4, 8, 8); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); };
@@ -12844,9 +12903,9 @@ function renderDrw() {
       v.dir === 'detail' ? h('select', { class: 'cad-dk', 'aria-label': 'Scale of ' + vname(v) + ' against the sheet', onchange: e => set(() => { v.k = +e.target.value; delete v.at; }, true) }, ...[1.5, 2, 3, 4, 5, 10].map(k => h('option', Object.assign({ value: k }, k === v.k ? { selected: '' } : {}), '×' + k))) : null,
       h('button', { type: 'button', class: 'cad-eye', title: 'Take ' + vname(v) + ' off the sheet', 'aria-label': 'Delete ' + vname(v), 'data-icon': 'trash', onclick: () => set(() => removeView(v.id)) })); })) : h('p', { class: 'cad-empty' }, 'Section cuts a view along a line; Detail draws a circle of a view larger.'),
     h('h2', { class: 'cad-shead' }, 'Title block'), txt('title', 'Title'), txt('by', 'Drawn by'), txt('material', 'Material'), txt('number', 'Drawing no.'), txt('note', 'Note'),
-    h('h2', { class: 'cad-shead' }, 'Dimensions (' + D.dims.length + ')'),
+    h('h2', { class: 'cad-shead' }, 'Dimensions (' + (n => D.dims.length - n + (n ? ', and ' + n + ' lost' : ''))(DR.drawn && DR.data ? D.dims.filter(d => !DR.drawn.dims.some(x => x.id === d.id)).length : 0) + ')'),
     D.dims.length ? h('ul', { class: 'cad-plist', id: 'drwDims' }, ...D.dims.map(d => { const g = DR.drawn && DR.drawn.dims.find(x => x.id === d.id), v = D.views.find(x => x.id === d.view); return h('li', { class: 'cad-irow' + (DR.sel === d.id ? ' picked' : '') + (g ? '' : ' hid'), 'data-dim': d.id, title: g ? 'Click to select; drag it on the sheet to move it' : 'What this held to is no longer on the model', onclick: e => { if (e.target.closest('button')) return; DR.sel = d.id; emit('view'); renderDrw(); } },
-      h('span', { class: 'nm' }, (g ? (g.g.label || g.g.text) + (d.t === 'ang' || /^M/.test(g.g.text) || d.tol ? '' : ' mm') : 'lost') + ' · ' + (v ? vname(v) : '?') + DIM_KIND[d.t]), h('button', { type: 'button', class: 'cad-eye', title: 'Delete this dimension', 'aria-label': 'Delete this dimension', 'data-icon': 'trash', onclick: () => deleteDim(d.id) })); }))
+      h('span', { class: 'nm' }, (g ? dimSays(d, g) : 'lost' + (dimWas.has(d.id) ? ' (was ' + dimWas.get(d.id).text + ')' : '')) + ' · ' + (v ? vname(v) : '?') + DIM_KIND[d.t]), h('button', { type: 'button', class: 'cad-eye', title: 'Delete this dimension', 'aria-label': 'Delete this dimension', 'data-icon': 'trash', onclick: () => deleteDim(d.id) })); }))
       : h('p', { class: 'cad-empty' }, 'None yet. Click Dimension, then two corners or centres of a view and where it goes, or a circle or an arc. Overall sizes adds each view’s width and height.'),
     ...tolBox,
     h('h2', { class: 'cad-shead' }, 'Notes (' + D.notes.length + ')'), noteRows,
@@ -13489,12 +13548,13 @@ async function importStep(file, src) {
   const at = appliedCount(doc), f = newFeature(doc, 'import', Object.assign({ file: file.name, data, format, name: 'Import ' + plain }, src ? { src } : {}));
   doc.features.splice(at, 0, f);
   if (doc.rollback !== null) doc.rollback++;
-  // (one part: named by its file. Several keep their numbers)
-  if (plain.trim()) doc.parts[f.id] = { name: plain.trim().slice(0, 80) };
+  // (one part: named as the file names it, or by the file. Several keep their numbers)
+  const named = (format === 'step' && stepName(data)) || plain.trim().slice(0, 80);
+  if (named) doc.parts[f.id] = { name: named };
   changed();
   const out = await regenNow();
   const rep = out && out.features.find(r => r.id === f.id);
-  if (rep && rep.ok && rep.info.solids > 1 && doc.parts[f.id] && doc.parts[f.id].name === plain.trim().slice(0, 80)) { delete doc.parts[f.id].name; changed(); }
+  if (rep && rep.ok && rep.info.solids > 1 && doc.parts[f.id] && doc.parts[f.id].name === named) { delete doc.parts[f.id].name; changed(); }
   // a file that could not be read leaves nothing behind: no feature, and Undo and Redo as they were (nothing else done meanwhile)
   if (rep && !rep.ok && app.doc === doc && !app.editing && !app.sketch && app.history[app.history.length - 1] === step) {
     doc.features.splice(doc.features.indexOf(f), 1); delete doc.parts[f.id];

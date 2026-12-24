@@ -2,6 +2,7 @@ import { STD_PLANES, TOOL_FEATURES, appliedCount, fieldValue, normDoc, partLook,
 import { fillFlat, loopsOf } from '../core/flat.js';
 import { WELD, arcSweep, carryPt, distToEnt, entCross, regionAt, regionsOf, silhouetteOf, weldEnts } from '../core/sketch-tools.js';
 import { curveIsClosed, curvePts, entKeys, hpt, inside, solveSketch } from '../core/sketch.js';
+import { stepNamed } from '../core/stepnames.js';
 import { extMinor, threadLabel, threadOf } from '../core/threads.js';
 
 /* ==========================================================================
@@ -196,6 +197,14 @@ export function makeKernel(oc) {
     for (const b of S.parts) { edgesOf(b); b.edges.forEach((e, j) => { const d = near(midOf(b, j), ref.pt); if (d < bd) { bd = d; best = { b, j }; } }); }
     if (best && bd < 1e-4) return best;
     throw new Error('a chosen edge is no longer there');
+  }
+  /* a face or an edge not found because the feature that makes it comes further down the list (after: the features there)
+     is said to be so */
+  function madeLater(after, rep, f) {
+    const m = rep && rep.ok === false && /^a chosen (edge|face) is no longer there$/.exec(rep.error || '');
+    if (!m) return rep;
+    const ids = new Set(JSON.stringify(f).match(/[A-Za-z0-9]+/g)), g = after.find(x => x.id !== f.id && ids.has(x.id));
+    return g ? Object.assign({}, rep, { error: '“' + g.name + '”, which makes a chosen ' + m[1] + ', comes after it in the list: move it back below “' + g.name + '”' }) : rep;
   }
   const vertsOf = b => (b.verts || (b.verts = subShapes(b.shape, TA.TopAbs_VERTEX)));
   /* the faces that meet at each vertex of a body (made once asked) */
@@ -1319,7 +1328,9 @@ export function makeKernel(oc) {
       if (pf.type === 'sketch') { const pd = { features: [pf] }; prepareDoc(Object.assign({ variables: doc.variables }, pd)); }
       if (opts.step) opts.step({ id: pf.id, preview: true });
       const r = runFeature(S, pf, vars);
-      preview = { rep: r.rep, frame: r.S.frames[pf.id] || null };
+      preview = { rep: madeLater(doc.features.slice(opts.preview.at === undefined ? upto : opts.preview.at), r.rep, pf), frame: r.S.frames[pf.id] || null };
+      // (what an Add joins: the parts it is not a part beside)
+      if (r.rep.ok && pf.op === 'add' && !(r.rep.info && r.rep.info.made && r.rep.info.made.length)) preview.into = S.parts.filter(p => !r.S.parts.includes(p)).map(p => partLook(doc, p.id, S.parts.indexOf(p)).name);
       if (r.rep.ok) {
         const tool = r.S.tools[pf.id];
         if (tool) { preview.tool = meshBody(tool.tool, 'tool'); preview.way = tool.way || null; }
@@ -1330,7 +1341,7 @@ export function makeKernel(oc) {
     const frames = {};
     for (const [k, F] of Object.entries(S.frames)) frames[k] = F;
     if (ran && opts.step) opts.step({ draw: true });
-    return { features: reports, parts: S.parts.map((b, i) => Object.assign(meshBody(b, b.id), { look: partLook(doc, b.id, i), threads: threadsOf(S, b) })), frames, preview, vars, errors };
+    return { features: reports.map((r, i) => madeLater(doc.features.slice(i + 1), r, doc.features[i])), parts: S.parts.map((b, i) => Object.assign(meshBody(b, b.id), { look: partLook(doc, b.id, i), threads: threadsOf(S, b) })), frames, preview, vars, errors };
   }
   /* ---------- meshes for the page: triangles grouped by face, edges by edge, the vertices ---------- */
   const meshes = new WeakMap();
@@ -1516,9 +1527,9 @@ export function makeKernel(oc) {
   }
   function asmExport(fmt, items, fine) {
     try {
-      const shapes = asmBodies(items).map(x => moved(x.b.shape, x.t));
+      const bodies = asmBodies(items), shapes = bodies.map(x => moved(x.b.shape, x.t));
       if (!shapes.length) throw new Error('there are no parts to export');
-      return fmt === 'stl' ? writeStl(compound(shapes), fine) : writeStep(compound(shapes));
+      return fmt === 'stl' ? writeStl(compound(shapes), fine) : writeStep(compound(shapes), bodies.map(x => x.look.name), 'Assembly');
     } finally { flush(); }
   }
   /* picks: [{ doc, part, p, q, id, kind, index }] (one or two): measured where the assembly has them */
@@ -1926,15 +1937,16 @@ export function makeKernel(oc) {
     if (!bs.length) throw new Error('there are no parts to export');
     return bs.length === 1 ? bs[0].shape : compound(bs.map(b => b.shape));
   }
-  function exportStep(ids) { try { return writeStep(exportShapes(ids)); } finally { flush(); } }
-  function writeStep(shape) {
+  function exportStep(ids) { try { const S = last.S, bs = ids && ids.length ? S.parts.filter(p => ids.includes(p.id)) : S.parts; return writeStep(exportShapes(ids), bs.map(b => partLook(last.doc, b.id, S.parts.indexOf(b)).name), last.doc.name); } finally { flush(); } }
+  /* names: the parts' own, in the shape's order; whole: what they make together (one part: its name) */
+  function writeStep(shape, names, whole) {
     {
       oc.Interface_Static.SetCVal('write.step.unit', 'MM'); oc.Interface_Static.SetIVal('write.step.schema', 5);
       const w = T(new oc.STEPControl_Writer());
       w.Transfer(shape, oc.STEPControl_StepModelType.STEPControl_AsIs, true, prog());
       if (w.Write('/export.step') !== oc.IFSelect_ReturnStatus.IFSelect_RetDone) throw new Error('the STEP file could not be written');
       const bytes = oc.FS.readFile('/export.step'); oc.FS.unlink('/export.step');
-      return bytes;
+      return new TextEncoder().encode(stepNamed(new TextDecoder().decode(bytes), names, names.length === 1 ? names[0] : whole || 'Parts'));
     }
   }
   function exportStl(ids, fine) { try { return writeStl(exportShapes(ids), fine); } finally { flush(); } }

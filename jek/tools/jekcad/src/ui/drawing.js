@@ -139,6 +139,19 @@ const drwSource = D => { const t = drwTab(D.of); return t ? t.name : ''; };
 const drwOpts = D => ({ located: DR.located, date: drwToday(), source: drwSource(D), picked: DR.sel, bom: DR.bom, balloonNo: DR.balloonNo, sheetNo: [D.at + 1, D.sheets.length] });
 /* a view's own coordinates of a point on the sheet */
 const sheetToView = (v, q) => [v.c[0] + (q[0] - v.at[0]) / v.s, v.c[1] - (q[1] - v.at[1]) / v.s];
+/* what each dimension read when it was last on the sheet, for the list to name it by once what it held to has gone; and
+   those that go are told of once, as they go */
+const dimWas = new Map();                           // a dimension's id: { text, told }
+const dimSays = (d, g) => (g.g.label || g.g.text) + (d.t === 'ang' || /^M/.test(g.g.text) || d.tol ? '' : ' mm');
+function lostSaid(D) {
+  if (!DR.data || !D.views.every(v => DR.data.views[v.id])) return;
+  const gone = [];
+  for (const d of D.dims) {
+    const g = DR.drawn.dims.find(x => x.id === d.id), had = dimWas.get(d.id);
+    if (g) dimWas.set(d.id, { text: dimSays(d, g) }); else if (had && !had.told) { had.told = true; gone.push(had.text); }
+  }
+  if (gone.length) { toast((gone.length === 1 ? 'A dimension has' : gone.length + ' dimensions have') + ' lost what ' + (gone.length === 1 ? 'it' : 'they') + ' measured on the model: ' + gone.slice(0, 6).join(', ') + (gone.length > 6 ? '…' : '') + '. ' + (gone.length === 1 ? 'It is' : 'They are') + ' off the sheet, and grey in the list of dimensions', true); DR.later = true; drwPanelLater(); }
+}
 export function drawDrw(c) {
   const D = app.drw; if (!D) return;
   if (!DR.cam || (DR.fitted && DR.fitted !== [V.w, V.h].join())) fitSheet();
@@ -155,6 +168,7 @@ export function drawDrw(c) {
     text(x, y, str, size, align, bold, on2) { c.font = (bold ? '700 ' : '') + Math.max(5, size * z) + 'px Helvetica, Arial, sans-serif'; c.textAlign = align === 'c' ? 'center' : align === 'r' ? 'right' : 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = on2 ? hot : ink; c.fillText(str, X(x), Y(y)); },
   };
   DR.drawn = drawSheet(pen, D, DR.data, drwOpts(D));
+  lostSaid(D);
   c.setLineDash([]);
   const L = DR.drawn.layout;
   const mark = (s, col) => { const v = L.views.find(x => x.id === s.view); if (!v) return; const p = drwScr(L.toSheet(v, framePoint(v.F, s.w))); c.beginPath(); if (s.kind === 'edge' && !s.at) for (const g of s.steps) { const a = drwScr(L.toSheet(v, [g[0], g[1]])), b = drwScr(L.toSheet(v, [g[2], g[3]])); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } else c.rect(p[0] - 4, p[1] - 4, 8, 8); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); };
@@ -618,9 +632,9 @@ export function renderDrw() {
       v.dir === 'detail' ? h('select', { class: 'cad-dk', 'aria-label': 'Scale of ' + vname(v) + ' against the sheet', onchange: e => set(() => { v.k = +e.target.value; delete v.at; }, true) }, ...[1.5, 2, 3, 4, 5, 10].map(k => h('option', Object.assign({ value: k }, k === v.k ? { selected: '' } : {}), '×' + k))) : null,
       h('button', { type: 'button', class: 'cad-eye', title: 'Take ' + vname(v) + ' off the sheet', 'aria-label': 'Delete ' + vname(v), 'data-icon': 'trash', onclick: () => set(() => removeView(v.id)) })); })) : h('p', { class: 'cad-empty' }, 'Section cuts a view along a line; Detail draws a circle of a view larger.'),
     h('h2', { class: 'cad-shead' }, 'Title block'), txt('title', 'Title'), txt('by', 'Drawn by'), txt('material', 'Material'), txt('number', 'Drawing no.'), txt('note', 'Note'),
-    h('h2', { class: 'cad-shead' }, 'Dimensions (' + D.dims.length + ')'),
+    h('h2', { class: 'cad-shead' }, 'Dimensions (' + (n => D.dims.length - n + (n ? ', and ' + n + ' lost' : ''))(DR.drawn && DR.data ? D.dims.filter(d => !DR.drawn.dims.some(x => x.id === d.id)).length : 0) + ')'),
     D.dims.length ? h('ul', { class: 'cad-plist', id: 'drwDims' }, ...D.dims.map(d => { const g = DR.drawn && DR.drawn.dims.find(x => x.id === d.id), v = D.views.find(x => x.id === d.view); return h('li', { class: 'cad-irow' + (DR.sel === d.id ? ' picked' : '') + (g ? '' : ' hid'), 'data-dim': d.id, title: g ? 'Click to select; drag it on the sheet to move it' : 'What this held to is no longer on the model', onclick: e => { if (e.target.closest('button')) return; DR.sel = d.id; emit('view'); renderDrw(); } },
-      h('span', { class: 'nm' }, (g ? (g.g.label || g.g.text) + (d.t === 'ang' || /^M/.test(g.g.text) || d.tol ? '' : ' mm') : 'lost') + ' · ' + (v ? vname(v) : '?') + DIM_KIND[d.t]), h('button', { type: 'button', class: 'cad-eye', title: 'Delete this dimension', 'aria-label': 'Delete this dimension', 'data-icon': 'trash', onclick: () => deleteDim(d.id) })); }))
+      h('span', { class: 'nm' }, (g ? dimSays(d, g) : 'lost' + (dimWas.has(d.id) ? ' (was ' + dimWas.get(d.id).text + ')' : '')) + ' · ' + (v ? vname(v) : '?') + DIM_KIND[d.t]), h('button', { type: 'button', class: 'cad-eye', title: 'Delete this dimension', 'aria-label': 'Delete this dimension', 'data-icon': 'trash', onclick: () => deleteDim(d.id) })); }))
       : h('p', { class: 'cad-empty' }, 'None yet. Click Dimension, then two corners or centres of a view and where it goes, or a circle or an arc. Overall sizes adds each view’s width and height.'),
     ...tolBox,
     h('h2', { class: 'cad-shead' }, 'Notes (' + D.notes.length + ')'), noteRows,

@@ -677,3 +677,11 @@ an origin: I2S I5E J5N F5D); "Blind", "Draft angle", "Suppress", "Roll to here" 
 | CB-201 | A dimension between a point and another opens on the slanted distance; no way seen to have it level or upright | I5E |
 | CB-202 | The extrude panel says only "Ready" when Add would join the new block to a part it touches | D4N |
 | CB-203 | A hole tapped shows as a plain hole, "Hole 1", nothing of its thread in the list or the view | C5S |
+
+**Tried by a different agent, at e12c48b:** all 16 reproduced, ten driven and six read from the code and the visits' pictures. CB-188: Mate keeps the part as far away (a free coordinate thrown by
+noise as the solver's damping fades). CB-190: an error that stays, not slowness: 90° of the pointer turned the part 38°, 0° or 38° backwards.
+
+**Fixed (each with a test that fails without it):** CB-193 (a sign of its own), CB-194 (told of once as they go, named by what they read, counted apart), CB-195 (each part's name goes out in the
+STEP file; one thing in a file comes in under its own name), CB-196 (names the feature to move it below), CB-197 (parts chosen whole stay chosen), CB-198, CB-199, CB-202 ("Ready: joined to
+Rail"), CB-203 ("M6 tapped" beside the hole in the list; no mark in the view).
+**The owner's:** CB-200 (the second part's colour is the orange of a selection; changing it recolours saved parts nobody coloured), CB-201 (with CB-146).

@@ -24,6 +24,11 @@
   .cad-caret { width: 11px; height: 28px; padding: 0; margin-left: -3px; font-size: 0.6rem; line-height: 1; color: var(--jek-ink-soft); }
   .cad-caret:hover { color: var(--jek-ink); }
   .cad-toolmenu { min-width: 14rem; }
+  /* (its pictures are the tools', not ticks: shown whichever is in use) */
+  .cad-toolmenu [aria-checked="false"] .ic { opacity: 1; }
+  /* a menu of the bar taller than a small window scrolls in itself, and not the page */
+  .rt-bar .rt-menu { max-height: calc(100vh - 4rem); max-height: calc(100dvh - 4rem); overflow-y: auto; }
+  .cad-fthread { flex: none; font-size: 0.7rem; color: var(--jek-ink-soft); margin-left: 0.3rem; white-space: nowrap; }
   .cad-con { min-width: 22px; height: 26px; padding: 0 0.2rem; font-size: 0.82rem; font-weight: 700; }
   .cad-skin { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.78rem; color: var(--jek-ink-soft); margin: 0 0.25rem; }
   .cad-skin input { width: 3.6rem; font-size: 0.78rem; }

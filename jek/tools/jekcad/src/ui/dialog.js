@@ -483,6 +483,11 @@ function leftOut(E) {
   const R = regionsShown(sk), took = new Set(f.regions.map(q => regionAt(R, q))), n = R.filter(r => !took.has(r) && f.regions.some(q => inside(r.outer, q))).length;
   return n ? '. ' + n + (n === 1 ? ' region is left out: click it to add it' : ' regions are left out: click one to add it') : '';
 }
+/* an Add's preview: the parts it joins, which would otherwise go unseen until it is made */
+function joins() {
+  const P = app.result && app.result.preview, L = (P && P.into) || [];
+  return L.length ? ': joined to ' + (L.length > 3 ? L.length + ' parts' : L.join(L.length > 2 ? ', ' : ' and ')) : '';
+}
 /* what a feature's preview says of it, and how it is shown: [words, class] */
 function repWords(rep) {
   const E = app.editing, steep = E && !E.sketchPlane && badDraft(E);
@@ -493,7 +498,7 @@ function repWords(rep) {
   const I = rep.info || {};
   if (I.warn) return ['⚠ ' + I.warn, ' warn'];
   if (I.skipped) return [I.skipped + (I.skipped === 1 ? ' edge does' : ' edges do') + ' not fit this size and ' + (I.skipped === 1 ? 'is' : 'are') + ' left square; ' + I.edges + ' done', ' warn'];
-  return [(I.made && I.made.length ? 'Makes ' + I.made.length + ' part' + (I.made.length === 1 ? '' : 's') : 'Ready') + (E ? leftOut(E) : ''), ''];
+  return [(I.made && I.made.length ? 'Makes ' + I.made.length + ' part' + (I.made.length === 1 ? '' : 's') : 'Ready' + joins()) + (E ? leftOut(E) : ''), ''];
 }
 export function showDialog() {
   const E = app.editing, box = document.getElementById('featureDialog');

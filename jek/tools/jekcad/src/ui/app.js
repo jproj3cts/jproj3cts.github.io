@@ -70,16 +70,20 @@ function stepTo(from, onto, verb) {
   // (what was said of the change goes with it: "Undo brings it back")
   { const t = document.getElementById('toast'); if (t && !t.classList.contains('act') && /\bUndo\b/.test(t.textContent)) toastOff(t.textContent); }
   const text = fileText(), name = app.file.name, s = placeSplit(from.pop()), was = JSON.stringify(app.file), says = stepSays(verb, JSON.parse(was), JSON.parse(s.json), app.file.active);
-  onto.push(placeStep(was));
+  onto.push(placeStep(was)); const tab = app.file.active;
   setFile(JSON.parse(s.json), true);
   if (appHooks.cadBack) appHooks.cadBack(s.at, text, name);          // (what came back may be another document, with its own cloud link)
-  afterHistory();
+  afterHistory(tab === app.file.active);
   if (says) toast(says);                 // (nothing on the tab that is open shows it)
   return true;
 }
 export function undo() { return stepTo(app.history, app.future, 'Undid'); }
 export function redo() { return stepTo(app.future, app.history, 'Redid'); }
-function afterHistory() { app.sel = []; emit('tab'); if (app.picked && !app.doc.features.some(f => f.id === app.picked)) app.picked = null; emit('history'); emit('sel'); changed(); }
+/* (same: on the tab that was open, whose parts chosen as a whole stay chosen, with their figures; a face or an edge has a
+   number only until the parts are made again) */
+function afterHistory(same) {
+  const there = p => !app.asm || app.asm.instances.some(I => I.id === String(p).split('/')[0]);
+  app.sel = same ? app.sel.filter(s => s.kind === 'part' && there(s.part)) : []; emit('tab'); if (app.picked && !app.doc.features.some(f => f.id === app.picked)) app.picked = null; emit('history'); emit('sel'); changed(); }
 /* the document changed: kept (autosave), told about, and regenerated soon */
 export function changed(opts) {
   app.unsaved = true;
@@ -258,6 +262,7 @@ export const CAD_ICONS = {
   line: 'M2 14L14 2', mline: 'M2 14L14 2 M6.6 8A1.4 1.4 0 1 0 6.61 8', circle3: 'M8 2A6 6 0 1 0 8.01 2 M8 2h.1 M2.8 11h.1 M13.2 11h.1', rect: 'M2 4H14V12H2Z', crect: 'M2 4H14V12H2Z M8 8H8.1', circle: 'M8 2A6 6 0 1 0 8.01 2', arc3: 'M2 12A7 7 0 0 1 14 12', tarc: 'M2 13H7A6 6 0 0 0 13 7', slot: 'M5 4H11A4 4 0 0 1 11 12H5A4 4 0 0 1 5 4Z',
   polygon: 'M8 1.5L14 5V11L8 14.5L2 11V5Z', point: 'M8 6.5A1.5 1.5 0 1 0 8.01 6.5', construct: 'M2 14L4 12 M6 10L8 8 M10 6L12 4', use: 'M2 12H14 M8 2V9 M5.5 6.5L8 9L10.5 6.5', trim: 'M3 3L13 13 M3 13L7 9 M9 7L13 3',
   fly: 'M1.5 5.5C4 5.5 6 6.8 7.3 9C8.2 6 10.3 4 13.5 3.2C12 5 11.3 6.8 11.3 8.7L14.5 8.6L12.6 9.6C11.7 12 9.6 13.4 6.7 13.8L4.6 15L5 12.6C2.9 11.2 1.9 8.8 1.5 5.5Z',
+  suppress: 'M14 8a6 6 0 1 1 -12 0a6 6 0 1 1 12 0Z M3.8 3.8L12.2 12.2',
   eyeoff: 'M1.5 8Q8 1.5 14.5 8Q8 14.5 1.5 8Z M2.5 2.5L13.5 13.5', panel: 'M2 2.5H14V13.5H2Z M6 2.5V13.5',
   offset: 'M2 11H10V3 M5 14H13V6', dim: 'M2 12V5 M14 12V5 M2 8.5H14 M4.5 6.5L2 8.5L4.5 10.5 M11.5 6.5L14 8.5L11.5 10.5', select: 'M3 2L3 13L6 10L8.5 14.5L10.5 13.5L8 9H12.5Z',
 };

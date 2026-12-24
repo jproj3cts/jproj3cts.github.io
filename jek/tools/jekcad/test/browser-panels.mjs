@@ -167,6 +167,30 @@ export async function checkPanels(b, base, ok, shot) {
     async function b2open(x2, y2) { await wait(600); await q.mouse.click(x2, y2); await wait(200); return J(() => document.getElementById('varsDialog').open); }
     r.push(again); await J(() => { document.getElementById('varsDialog').close(); document.getElementById('btnVariables').style.cssText = ''; });
     ok('A double-click on a sketch’s Cancel presses nothing on the bar that follows it; one more click does (CB-178)', !r[0] && !r[1] && r[2], JSON.stringify(r)); }
+
+  // an Add says what it joins, before OK
+  { const d = block(60, 40, 10), top = newFeature(d, 'plane', { offset: '10' }); top.hide = true; d.features.push(top); const c = circleSketch(d, [15, 15], 4, { feature: top.id }); d.features.push(c); await load(d); await J(() => { const K = window.JEKcad; K.app.doc.parts[K.app.result.parts[0].id] = { name: 'Rail' }; K.changed(); }); await settle(); }
+  await row(3); await start('extrude'); r = [await status()]; await q.click('#featureDialog button:text-is("New")'); await settle(); r.push(await status()); await cancel();
+  ok('Add says which part the new shape is joined to (CB-202)', /^Ready: joined to Rail/.test(r[0]) && /^Makes 1 part/.test(r[1]), JSON.stringify(r));
+
+  // a part chosen, its size changed and undone: still chosen, its figures those of the part as it is
+  await load(block(60, 40, 10)); await J(() => { const K = window.JEKcad; K.checkpoint(); K.app.doc.features[1].depth = '12'; K.changed(); }); await settle();
+  await q.click('.cad-part .nm'); await wait(400); const volSaid = () => J(() => { const m = document.getElementById('measure'); return m.hidden ? '' : (/Volume([\d ,.]+)/.exec(m.textContent) || [])[1]; });
+  r = [await volSaid()]; await q.click('#btnUndo'); await settle(); await wait(200); r.push(await volSaid(), await J(() => window.JEKcad.app.sel.map(s => s.kind).join()));
+  ok('Undo leaves the part that is chosen chosen, with its new figures (CB-197)', /28 ?800/.test(r[0]) && /24 ?000/.test(r[1]) && r[2] === 'part', JSON.stringify(r));
+
+  // the list says what thread a hole has
+  { const d = block(60, 40, 10), p2 = pointsSketch(d, [[15, 15]]); d.features.push(p2, newFeature(d, 'hole', { sketch: p2.id, kind: 'tapped', size: 'M6', end: 'through' })); await load(d); }
+  r = await J(() => [...document.querySelectorAll('.cad-frow-f')].map(x => (x.querySelector('.cad-fthread') || {}).textContent || '').join('|'));
+  ok('A tapped hole’s row in the list says its thread (CB-203)', r === '|||M6 tapped', r);
+
+  // the sketch bar's menus show every tool's picture; the bar's menus fit a small window
+  await J(() => window.JEKcad.editFeature(0)); await q.waitForFunction(() => window.JEKcad.app.sketch && window.JEKcad.app.sketch.F, null, { timeout: 15000 }); await settle();
+  await q.click('.cad-caret'); await wait(150); r = await J(() => [...document.querySelectorAll('.cad-toolmenu:not([hidden]) [data-skpick] .ic')].map(x => getComputedStyle(x).opacity));
+  ok('Every tool in the sketch bar’s menus has its picture (CB-198)', r.length > 1 && r.every(x => x === '1'), r.join()); await q.keyboard.press('Escape'); await J(() => window.JEKcad.cancelSketch()); await settle();
+  await q.setViewportSize({ width: 1024, height: 540 }); await wait(200); await q.click('#btnViewMenu').catch(() => {}); await wait(200);
+  r = await J(() => { const m = [...document.querySelectorAll('.rt-bar .rt-menu')].find(x => !x.hidden && x.offsetHeight > 100); return m ? [m.id, Math.round(m.getBoundingClientRect().bottom), m.scrollHeight > m.clientHeight, document.documentElement.scrollHeight] : null; });
+  ok('The View menu stays inside a small window, and scrolls there (CB-199)', r && r[1] <= 540 && r[2] && r[3] <= 540, JSON.stringify(r)); await q.keyboard.press('Escape'); await q.setViewportSize({ width: 1400, height: 880 });
   ok('The panels threw nothing on the page', !qe.length, qe.join(' | '));
   await q.close();
 }

@@ -544,7 +544,7 @@ export function renderAsm() {
     ondblclick: e => { if (!e.target.closest('button')) mateEdit(m.id); } },
     h('span', { class: 'ic2', 'data-icon': 'mate' }), h('span', { class: 'nm' }, m.name + ' · ' + an + ' → ' + bn, ...stands(m)),
     ib('flip', m.flip ? 'Flipped: turn it back' : 'Flip: the other way round', () => toggleMate(m.id, 'flip'), m.flip),
-    ib(m.suppressed ? 'eyeoff' : 'eye', m.suppressed ? 'Unsuppress' : 'Suppress', () => toggleMate(m.id, 'suppressed'), m.suppressed),
+    ib('suppress', m.suppressed ? 'Unsuppress' : 'Suppress', () => toggleMate(m.id, 'suppressed'), m.suppressed),
     ib('trash', 'Delete this mate', () => deleteMate(m.id))); });
   // the selected part's place and turn
   const one = selInst().length === 1 ? selInst()[0] : null, rows = [];

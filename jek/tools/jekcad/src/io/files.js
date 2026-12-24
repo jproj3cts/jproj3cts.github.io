@@ -7,6 +7,7 @@ import { bomCsv, drawingFile } from '../core/drawing.js';
 import { editGate, app, askFirst, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, stepBack, toast, toastOffStaying, undo } from '../ui/app.js';
 import { track } from '../../../shared/io/usage.js';
 import { CAD_FORMAT, CAD_STORE_KEY, appliedCount, newDoc, newFeature, partLook } from '../core/doc.js';
+import { stepName } from '../core/stepnames.js';
 import { h } from '../../../shared/ui/dom.js';
 import { chooseFile } from '../../../shared/io/my-files.js';
 import { kernelAsk } from '../page/kernel.js';
@@ -144,12 +145,13 @@ export async function importStep(file, src) {
   const at = appliedCount(doc), f = newFeature(doc, 'import', Object.assign({ file: file.name, data, format, name: 'Import ' + plain }, src ? { src } : {}));
   doc.features.splice(at, 0, f);
   if (doc.rollback !== null) doc.rollback++;
-  // (one part: named by its file. Several keep their numbers)
-  if (plain.trim()) doc.parts[f.id] = { name: plain.trim().slice(0, 80) };
+  // (one part: named as the file names it, or by the file. Several keep their numbers)
+  const named = (format === 'step' && stepName(data)) || plain.trim().slice(0, 80);
+  if (named) doc.parts[f.id] = { name: named };
   changed();
   const out = await regenNow();
   const rep = out && out.features.find(r => r.id === f.id);
-  if (rep && rep.ok && rep.info.solids > 1 && doc.parts[f.id] && doc.parts[f.id].name === plain.trim().slice(0, 80)) { delete doc.parts[f.id].name; changed(); }
+  if (rep && rep.ok && rep.info.solids > 1 && doc.parts[f.id] && doc.parts[f.id].name === named) { delete doc.parts[f.id].name; changed(); }
   // a file that could not be read leaves nothing behind: no feature, and Undo and Redo as they were (nothing else done meanwhile)
   if (rep && !rep.ok && app.doc === doc && !app.editing && !app.sketch && app.history[app.history.length - 1] === step) {
     doc.features.splice(doc.features.indexOf(f), 1); delete doc.parts[f.id];

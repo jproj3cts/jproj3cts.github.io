@@ -56,7 +56,10 @@ export async function checkDrawing(b, base, ok, shot) {
   // the hole moved in the Part Studio, then deleted there
   const holeTo = async c => { await J(c2 => { const K = window.JEKcad, s = K.file().tabs[0].features[0]; K.checkpoint(); if (c2) s.ents.find(e => e.id === 'h1').c = c2; else s.ents = s.ents.filter(e => e.id !== 'h1'); K.changed(); }, c); await drawn(); };
   await holeTo([17, 28]); r = [await dims()]; await shot(q, 'drawing-centre-moved');
-  await holeTo(null); r.push(await dims(), await J(() => [...document.querySelectorAll('#drwDims .nm')].map(x => x.textContent.split(' ')[0]).join()));
+  await quiet(); await holeTo(null); await wait(200);
+  const told = await J(() => [document.getElementById('toast').textContent, [...document.querySelectorAll('#drwDims .nm')].map(x => x.textContent.split(' · ')[0]).join('|'), [...document.querySelectorAll('#drwSide .cad-shead')].map(x => x.textContent).find(x => /^Dimensions/.test(x))]);
+  ok('Dimensions that lose what they measured are told of as they go, named in the list by what they read, and counted apart (CB-194)', /^2 dimensions have lost what they measured on the model: 23 mm, 28 mm\./.test(told[0]) && told[1] === 'lost (was 23 mm)|lost (was 28 mm)|14 mm' && told[2] === 'Dimensions (1, and 2 lost)', JSON.stringify(told));
+  r.push(await dims(), await J(() => [...document.querySelectorAll('#drwDims .nm')].map(x => x.textContent.split(' ')[0]).join()));
   await q.keyboard.press('Control+z'); await settle(); await q.keyboard.press('Control+z'); await drawn(); r.push(await dims());
   ok('… it follows the hole, and is listed as lost when the hole has gone (CB-70)', r[0] === '23,28,14' && r[1] === '14' && r[2] === 'lost,lost,14' && r[3] === '25,25,14', JSON.stringify(r));
 
@@ -271,6 +274,8 @@ export async function checkDrawing(b, base, ok, shot) {
   await click(await at(await mid(2))); await click(await at([8, 30, 10])); await q.click('#mateOk'); await settle();
   ok('… and Mate leaves it where it was shown (CB-89)', JSON.stringify(await pz(2)) === JSON.stringify(look), JSON.stringify([look, await pz(2)]));
   await q.mouse.move(over.x + 500, over.y + 20); await wait(100);
+  r = await J(() => [...document.querySelectorAll('#mateList li .cad-eye')].map(x => x.dataset.icon + ':' + x.title.split(':')[0]).join());
+  ok('A mate’s Suppress has a sign of its own, not the eye that hides a part (CB-193)', /suppress:Suppress/.test(r) && !/eye/.test(r), r);
   const flip = '#mateList li [data-icon="flip"]'; r = [await opac(flip)];
   await q.hover('#mateList li'); await q.click(flip); await settle(); await q.mouse.move(over.x + 500, over.y + 20); await wait(150);
   r.push(await opac(flip), await J(s => document.querySelector(s).getAttribute('aria-pressed'), flip), await J(() => !!window.JEKcad.app.asm.mates[0].flip));

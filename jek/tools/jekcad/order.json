@@ -4,7 +4,7 @@
   "../../shared/core/app-hooks.js",
   "../../shared/core/src-tag.js",
   "core/units.js",
-  "core/threads.js",
+  "core/threads.js", "core/stepnames.js",
   "core/sketch.js",
   "core/font-data.js",
   "core/sketch-tools.js",

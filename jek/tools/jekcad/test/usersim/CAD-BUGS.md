@@ -92,3 +92,113 @@ finished sketch away unasked: B4D B7D), CB-26 (the browser's own menu on a part 
 | CB-67 | A line's angle is not shown as it is drawn | C10N |
 | CB-68 | The hovered bore lights "Boss" in the list and not "Bore" | A3E |
 | CB-69 | Dragging beside a line held by Fix, a line perpendicular to it grew by itself (may be right: it was free) | B3E |
+
+## Verdicts on CB-1 to CB-69 (24 Dec 2026, by an agent that did not find them, on the frozen copy of 465c943)
+
+[MARK] is a fix that touches something kept for the owner. R is reproduced.
+
+## JEKcad reproduction verdicts, CB-1 to CB-69
+Frozen page /tmp/site, 1366x768 unless said, accounts API blocked, real mouse and keys. Paths are under jek/tools/jekcad/src.
+R = reproduced. [MARK: ...] = the fix changes something the owner reserves. "read" = from the code only.
+
+### Wrong shape or lost work (fix first)
+- CB-1 R. Block 40x20x10 on Top, sketch on Top with a point at 20,10, Hole, Through all, 5: "Ready", 7980.365 mm3 (should be 7803.65). Cause engines/kernel.js:787-788 (always drills along -n; the depth is measured from there). The dialog has no flip either (ui/dialog.js:38-43). Fix: Through all cuts both ways from the point's plane or toward the part; refuse a hole that takes nothing. [MARK: saved shape]
+- CB-31 R. First sketch, typed rectangle: undo arrow grey; Edit > Undo looks live, does nothing. Ctrl+Z and Ctrl+Y do work. In a second sketch the arrow undoes, but Redo (arrow and menu) does nothing. Cause ui/boot.js:58,91 (redo never calls sketchRedo; state follows app.history only), ui/sketcher.js:101 (keep() announces nothing). Fix: button states from the sketch's own stacks while sketching; Redo calls sketchRedo.
+- CB-32 R. Slot, ellipse, polygon: typing opens no box; "30" with an ellipse draft turned the view (key 3); Enter then closes the sketch with 0 shapes, unsaid. "#width" while drawing runs letter shortcuts (ends in tangent arc, draft lost), for a centre rectangle too. Cause ui/sketcher.js:650 (TYPED), 704 (digits and dot only), 722, 727; ui/pointer.js view keys. Fix: while a draft exists take digits, '#' and Enter; add sizes for these tools.
+- CB-33 R. Reopen a sketch: tool is Line; double-click on a dimension does not open it, and two careless clicks draw a line. With Select it opens. Cause ui/sketcher.js:40, 632. Fix: start in Select when the sketch has shapes; look for a dimension before the drawing tool.
+- CB-34 R. #width 80 to 100: solid 100 x 62.5, but the reopened sketch shows 80 and 50; still so after Finish (the solid stays right). Cause: only the kernel's copy is solved (core/doc.js:159-175); ui/app.js:111-118 copies back only sketches with info.ents, kernel.js:654-661 sends those only for model references. Fix: solve the page's copy when variables change or the sketch opens.
+- CB-35 R. Cube 30, plane at 45, 10x10 sketch, Extrude, Add, Up to the top face: "Ready", OK gives made:[] and ok, volume unchanged at 27000, row not marked. Cause engines/kernel.js:958-966 (the trimmed tool is empty, unchecked). Fix: an empty tool is an error saying "the face is on the other side"; or go toward the face. [MARK: saved shape if it turns round by itself; the error alone changes no shape]. Not run: ticking Opposite direction afterwards.
+- CB-36 R. Rectangle 60x40 off the origin, Fillet a corner: both 60 and 40 gone, only the radius left, unsaid. Chamfer 10: the 40 gone, 14.142 left on the slant. Cause core/sketch-tools.js:404, 568, 571. Fix: carry the lengths to a construction corner point; dimension the chamfer by its setbacks. [MARK: automatically added constraints and dimensions]
+- CB-40 R. H then V on one line: length goes to zero, no message; V again adds a duplicate. Cause ui/sketcher.js:827-831 (only asks if the solver converged). Fix: refuse a collapse, a contradiction or a duplicate.
+- CB-42 R. Arc through -12,0 / 0,5 / -7,6 (radius 7.6), spline from its end, box-select, Curvature: arc radius 44.6, spline a spike to y = -47. A larger arc hardly changed (18.1 to 17.1), though its spline swung. Cause core/sketch.js:259 on, 385, and ui/sketcher.js:831 (any converged answer accepted; arc and spline equally free). Fix: solve with the arc held first, free it only if that fails; refuse a big jump.
+- CB-45 R. Outer 80, inner 20 and 30 from the left: 25 on the right is refused, but a redundant 30 is accepted as driving, unsaid. Cause ui/sketcher.js:901-916. Fix: test whether it removes a freedom; if not, say so and offer it as a reference.
+- CB-23 R at 1280 wide, not at 1366. With Select, Fillet or Polygon the option box wraps the bar: Finish goes from (1192,42) to (12,75), Cancel slides right to 1203 into Finish's old place, and the drawing moves by 2,19 px. At 1366 nothing moves. Cancel throws the sketch away unasked at any width; Undo and Redo are both grey after. Cause ui/sketcher.js:1484-1515 (1509), 85. Fix: fixed Finish and Cancel; Cancel keeps an undo step or asks when shapes changed. [MARK: layout]
+- CB-51 R. Centre rectangle on Front: Revolve takes its dashed diagonal, "Makes 1 part"; if accepted the part has volume 0. A click on the z axis is ignored, unsaid. Cause ui/dialog.js:154 (the only construction line); the axis pick takes sketch lines only, though kernel.js:708 accepts x, y, z. Fix: leave out rectangle diagonals; offer the x, y, z axes; name the line; refuse an axis through the region. [MARK: a refusal would turn saved zero-volume revolves into errors]
+
+### Sketching
+- CB-37 R. Fillet and Chamfer at the corner on the origin: "Click a corner where two lines meet"; other corners work. Cause ui/sketcher.js:568, 577 with the origin first in the snap list (215). Fix: prefer a line end over the origin for these tools.
+- CB-38 R. A second plain click replaces the first; Shift+click adds. Help says each click adds; the refusal does not name Shift. Cause ui/sketcher.js:590-595, page.html help. Fix: words in help, refusal and hint. [MARK: default mouse controls, only if clicks are made to add]
+- CB-39 R for Coincident and Midpoint (Symmetric same code, not run). A box takes a sketch point as a shape and never a line's end. Cause ui/sketcher.js:699-710, 771. Fix: a box or whole point shape counts as a point.
+- CB-41 R. Right click on a sketch line: no menu; no Delete button anywhere; the Delete key works. Cause ui/sketcher.js:642. Fix: a small menu (Delete, Construction). [MARK: default mouse controls if right click in Select changes]
+- CB-43 R. A line's end was tied level with a point 580 px away. Cause ui/sketcher.js:263-277 (no distance limit). Fix: limit the distance or need a hover first. [MARK: automatic constraints]
+- CB-44 R. A line's end dragged onto the origin sits on 0,0 with no constraint. Cause ui/sketcher.js:699-710. Fix: add coincident on a snapped drop. [MARK: automatic constraints]
+- CB-46 R. No words for "fully defined"; hint and bar silent; a finished sketch is drawn all blue. Cause ui/sketcher.js:1005; overlay colour in ui/view3d.js. Fix: a status word beside Finish. Docs' "ink" not checked.
+- CB-47 R. Placed at (487,394), the label landed at (629,422) on the line's fixed offset; two 60s drawn on one spot. Cause ui/sketcher.js:1396-1418 (all 24 px off), 835-878 (the click's place is unused). Fix: keep an offset per dimension from the click. [MARK: file format, a new optional field]
+- CB-17 R. Line: box at the 2nd click; circle: at the 1st, and the 2nd click, meant to place it, accepts the measured value. Cause ui/sketcher.js:835-878. Fix: with an untouched box, the next empty click places the label. [MARK: default mouse controls]
+- CB-22 R. Sketch Linear pattern: a click on a point is ignored, unsaid; a box takes it. Cause ui/sketcher.js:581-587 (takes 'ent' only). Fix: a point shape's 'pt' counts as its shape.
+- CB-67 R. Only the length is shown while drawing. Cause ui/sketcher.js:1319-1328. Fix: add the angle.
+- CB-69 NOT A FAULT. Line A fixed, B perpendicular: dragging B's middle keeps its length (25.13); dragging B's end lengthens it, its length being free. Dragging the fixed line changed B by 0.004 mm. I did not get the report's 101 to 140 px growth from dragging the fixed line's END (I dragged its body): worth one check in solveNear.
+
+### Features and dialogs
+- CB-2 R. "null" printed in the Sketch dialog. ui/dialog.js:318, 321. Fix: leave null out of replaceChildren.
+- CB-20 R. The box reads "Top plane" and is active before any choice. core/doc.js newFeature default, ui/dialog.js:88. Fix: show "Click a plane" until picked.
+- CB-3 R. View still flat on Top through Extrude and after OK. Fix: turn to Iso on the first extrude of an untouched view. [MARK: view behaviour, taste]
+- CB-4, CB-62 (message) R. The whole-face toast runs x 546-1093, the dialog to 594: its first 48 px are covered. Cause: toast below the dialog and centred on the page. Fix: centre it on the free part of the stage. [MARK: jek/tools/shared if the shared toast is changed; do it in JEKcad's style.css]
+- CB-62 (limit) R. 50x30x20, three vertical edges, radius 40: "Up to about 14 mm"; 14.9 is Ready, 15 leaves one edge square. Cause engines/kernel.js:1032-1040, nice() rounds down to 2 figures. Fix: 3 figures.
+- CB-15 R. Hole with no sketch: "no sketch chosen"; a click on a face does nothing, unsaid. ui/dialog.js:38-43. Fix: a face click starts a point sketch there, or say what to do.
+- CB-18 R. The part's menu has Export STEP, Export STL, Delete part only. ui/panel.js:207. Fix: a Volume and mass row, or a line under Parts.
+- CB-19 R. After Hole its sketch stays shown; after Extrude hidden. A sweep's path the same by reading. ui/dialog.js:336. Fix: add hole and f.path. New features only.
+- CB-21 R. "only extrudes, revolves, sweeps, lofts and holes ... pattern the part instead". engines/kernel.js:1091-1093. Fix: a second direction and count in Linear pattern. [MARK: file format, optional fields]
+- CB-48 R. Mirror's plane box stays "Right plane" and Sketch does not open when Plane 1's row is clicked. ui/panel.js:146 (feature rows only answer 'features'; standard planes go through 130). Fix: a plane feature's row gives fieldPick.
+- CB-49 R. No preview of the offset plane; a first face click is selected in the view but the box stays "Top plane"; after a click on the box it is taken. ui/dialog.js:103 (first box active only if empty), kernel.js:1199-1207 (plane left out). Fix: activate the first box; send the plane's frame as preview.
+- CB-50 R. After End = Up to face the active box is still the regions; the next face click is added to the profile. ui/dialog.js:313. Fix: activate fs-upto.
+- CB-58 R for focus. Tab from the name puts focus on the body, the size typed is lost (expression stays 10 mm); Add leaves focus on the body. ui/dialog.js:347-367. Fix: redraw without dropping focus; focus the new name. "What a variable drives" is not shown (read).
+- CB-60 R. The Thread list reads "M6" with no pitch (only fine ones have it) and no drill size. ui/dialog.js:38-43. Fix: "M6 x 1, drill 5.0".
+- CB-61 R. Symmetric's label is "Depth (below 0: the other way)"; 10 gives -5 to 5, so it is the whole. ui/dialog.js:26. Fix: "Depth, half each side".
+- CB-63 R. Delete the sketch: the Extrude row says "its sketch is not there (it failed, or is after the rollback bar)". engines/kernel.js:415. The toast itself is clear. Fix: say "was deleted" when the id is in no feature. The leftover tip did not show in my run.
+- CB-13 R (wording): "Extrude sketch regions". page.html. Fix: "Give a closed sketch shape a depth".
+
+### View and lists
+- CB-5 R. Help > Mouse and keys opens at scrollTop 410 of 410. Close, at the foot, takes focus. ui/boot.js:89. Fix: scrollTop = 0 after showModal, or focus the heading.
+- CB-6 R. Select sits on a second row, y 73-92. [MARK: layout] Fix: shorten labels, or put it in the hint row.
+- CB-7 Partly. 40x20x10 on A4: "RIGHT" ends just above the title block's line, not over it; the same with the demo plate. Cause core/drawing.js:437 (name pushed from 6 to 17 below, the layout apparently not told). Fix: count it in the layout. [MARK: layout of saved drawings]
+- CB-14 R. Right-drag 250 left, 150 up: upright leans 19 degrees. ui/view3d.js:335-341, deliberate ("as Onshape"). Fix: a turntable option. [MARK: default mouse controls]
+- CB-16 R. A 50 mm disc from above is plainly a polygon, about 25 sides. engines/kernel.js:1219-1230 (0.25 rad for faces and edges). Fix: finer angle for edges only, or for round faces on small meshes; a finer face angle makes CB-24 worse (0.1 rad: face mesh 0.42 to about 1.5 s).
+- CB-24 R. See "100 holes" below.
+- CB-25 Partly. With the part shown it turns about its middle (0 px shift). With a feature's dialog open or during a rebuild the view holds no part ("Parts (0)") and the pivot is only the sketches: the middle moved 11, -6 px on a 60x40x10. J3E's larger swing not reproduced. ui/view3d.js:335-339, 312-316. Fix: keep the last part's bounds as pivot.
+- CB-26 R. Double-click on a part's name opens no box though its tip says so: the first click redraws the row (ui/panel.js:192-212, 202). Not in the menu either (207). Right click on a part, a plane or a feature bar button is left to the browser (contextmenu not prevented). Fix: do not redraw on select; add Rename; handle contextmenu.
+- CB-52 R for the colour: green set on a selected part leaves it orange (183,112,40) until unselected (13,208,13). ui/view3d.js:217-219. The likeness of the second part's colour is by reading (core/doc.js PART_COLOURS; selection 0xe0892e). Fix: show selection by outline and a light tint. [MARK: default colours of saved parts if the palette changes]
+- CB-53 R. 20x15 extruded to 80 with the dialog open, Iso: preview top at y = -1870. A plane at 200 after F: y = -3404. ui/view3d.js:312-316. Fix: include preview and shown planes.
+- CB-54 R. The cut face is right, but hidden edges show through it; the hint runs through the bar (bar y 703-736, hint 716-733); no close button. ui/view3d.js:159-162, ui/boot.js:97-119. Fix: clip or hide edges behind the cut face; raise the hint; a close button.
+- CB-55 R. Feature rows have an eye (opacity 0 until hover when visible), part rows a dot. ui/panel.js:206. Fix: the eye for both.
+- CB-56 R. Extrude's menu: Edit, Rename, Suppress, Roll to here, Move up, Move down, Delete. ui/panel.js:65-72. Fix: "Edit its sketch".
+- CB-57 R. Return saves the name but focus stays in the box. io/files.js:175-177. Fix: blur on Enter.
+- CB-59 R. On an empty page Edit's Undo and Redo are enabled while both arrows are disabled. ui/boot.js:91. Sketch dimensions' picture instead of a tick: page.html, read. Fix: set both from one place.
+- CB-64 R for the ellipse: 16 side faces with a line between each. engines/kernel.js:268 (ellipse, spline and text as pieces). Letters by the same line, not run. Fix: hide edges between smooth neighbours in the drawing only; true curves are better. [MARK: saved shape and face names if the curve is changed]
+- CB-65 R. The part's box gives volume, area, mass, centre; no overall size. The bounds are already in the mesh. Fix: add x, y, z size.
+- CB-66 Not run for the hidden text (the Point button's arrow holds Text and Use model edges, as said); the letter icons are as described (K, N, M).
+- CB-68 NOT A FAULT as reported. The upper wall is the inner wall of Boss's own ring (face e2.c1), so Boss lights; the lower wall is Bore's (e3.c1) and lights "Bore, 1 inch". The two faces of one cylinder are not merged. Fix if wanted: in the demo, make Boss from both regions. [MARK: saved part's faces if merging is changed]
+
+### Files, account, tabs
+- CB-8 R (read). docs/jekcad/files.md:57 (the table) says "Model; save and open .jekcad files; import STEP: Nothing", line 19 of the same page says changing needs a free account; the README, line 57, also says nothing is needed. The code asks: ui/app.js:29. Fix: both lines.
+- CB-9 R (read, not run). No way to stop a job; page/kernel.js:58 kwFail sets KW.failed for good, so the kernel runs on the page until a reload. Fix: restart the worker once; a Stop that ends and restarts it.
+- CB-10 R (read). ui/app.js:29: every change asks; page.html marks only shares and exports data-need="account". [MARK: what is free] Fix: chips on the bar, an example to open.
+- CB-11 R. About JEKcad, JEKray, JEKion and the website links have no target. page.html. Fix: _blank.
+- CB-12 R. New on an empty document: no message, Undo and Save's dot come on. Fix: do nothing, or say "New Part Studio".
+- CB-27 R. Insert lists "Part 1" twice, under Part Studio 1 and 2. core/doc.js:211-214. Fix: show the studio with the name in mates and the bill. [MARK: shown names of saved parts if the default name changes]
+- CB-28 R exactly. Slider along z, Iso, 50 px down: the part moves 33.3 px, twice. ui/assembly.js:600 moves in the plane of the screen and the solver projects that onto the axis (0.816 squared). Fix: for a part free along one axis, move by the screen projection, as the arrow handle does (:581-586).
+- CB-29 R for the row: "Slider 1 - Part 1 to Part 1", limits only as the word "limited" in the tip, no position. ui/assembly.js:475. "Turn about Z" at the foot not looked at.
+- CB-30 R. Title still "Part Studio 1" with Assembly 1 and Drawing 1 open. It is the document's name, first set from the tab. io/files.js:58. Fix: first name "Untitled". [MARK: default document name]
+
+### 100 holes (CB-24)
+grid10.json, 100 points and one Hole, unthrottled four-core box. In the page: 0.6 to 1.2 s a change; editing the plate's depth 0.7 s. Kernel alone in Node, warm, about 0.8 s:
+- face mesh (ReplicadMeshExtractor, kernel.js:1221) 0.40-0.42 s, about half
+- cutting the 100 tools from the plate 0.14-0.17 s; joining the 100 tools first 0.03 s
+- validity checks 0.04-0.05 s; volume and area 0.04-0.05 s; edge mesh under 0.01 s; the rest is making tools, naming and copies
+As J3E built it (ten holes, then a pattern of ten): 1.1 s, because each copy is cut one after another. J3E's 4 s was at half speed on a shared box, which I did not time.
+During an edit of Extrude 1 the page showed no part and "Parts (0)" for the whole rebuild (0.95 s).
+Fixes: fuse a pattern's copies and cut once (kernel.js, pattern) [MARK: could change face order or names]; mesh angle 0.5 rad cut the face mesh to 0.14 s but coarsens curves (against CB-16), so mesh flat faces coarse and round ones fine if the extractor allows; keep the last part drawn, dimmed, until the new one arrives; show the step's name.
+
+### Other faults I saw
+1. Revolve accepts a zero-volume result as "Makes 1 part" (CB-51's case): no feature checks for an empty or zero solid (also CB-1, CB-35). One general check would cover all three.
+2. Hole has no Opposite direction.
+3. View keys 1-7 act while a shape is being drawn.
+4. The File menu puts "Ctrl+S" beside "Save as .jekcad" (read: page.html).
+5. Over 240 solver variables nothing is shown as defined, unsaid (read: core/sketch.js:420-446).
+
+### Not reached or only read
+Read only: CB-8, 9, 10. Not run: CB-66's hidden text, CB-39 Symmetric, CB-64 letters, CB-35 with Opposite direction, CB-19 sweep path, CB-29 panel, CB-63's leftover tip, CB-24 at half speed.
+
+### Kept for the owner (nothing of these is changed until they answer)
+
+CB-1 (which way a new hole goes), CB-3, CB-6, CB-7, CB-10, CB-14, CB-17, CB-21, CB-23 (where the bar's boxes and buttons stand), CB-30, CB-36 (keeping the sizes at a corner that is cut), CB-38 and CB-41 (clicks that add, a menu on the right button), CB-43, CB-44, CB-47, CB-52, and cutting a pattern in one go (CB-24).

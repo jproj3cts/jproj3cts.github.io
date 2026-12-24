@@ -21296,6 +21296,22 @@ const TESTS = [
     },
   },
   {
+    name: 'A readout tab with nothing to show is a quieter grey that still reads, in both themes',
+    why: 'a screen in Gaussian beams: Rays has nothing to show and Gaussian beams is the bench’s own. Its tab was at 45% opacity, 2.2:1 on the panel, as a button that cannot be pressed. Its colour as painted is at least 4.5:1 on the panel, and less than the other tabs’ (the least of the two themes’ contrasts, 0 where it is no quieter)',
+    want: 4.8, tol: 0.3, unit: ':1',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), root = D.documentElement, kept = root.dataset.rtTheme, frames = async () => { for (let i = 0; i < 4; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const nums = s => (s.match(/[\d.]+/g) || []).map(Number), lum = c => c.map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const contrast = b => { let n = b, bg = [0, 0, 0, 0]; while (n && !((bg = nums(W.getComputedStyle(n).backgroundColor)).length === 3 || bg[3] === 1)) n = n.parentElement; const s = W.getComputedStyle(b), k = +s.opacity, c = nums(s.color).slice(0, 3).map((v, i) => v * k + bg[i] * (1 - k)), [x, y] = [lum(c), lum(bg.slice(0, 3))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -40, y: 0, angle: 0, gauss: true, w0: 1 }, { type: 'screen', id: 'C', name: 'Screen', x: 40, y: 0, angle: 180, length: 25 }] });
+      J.select('Screen'); await frames();
+      try {
+        const out = ['light', 'dark'].map(t => { root.dataset.rtTheme = t; const tabs = [...D.querySelectorAll('#panel .rt-tab:not(.on)')], quiet = contrast(tabs.find(b => b.classList.contains('empty'))), soft = D.createElement('button'); soft.className = 'rt-tab'; tabs[0].parentElement.append(soft); const plain = contrast(soft); soft.remove(); return quiet < 0.85 * plain ? quiet : 0; });
+        return Math.min(...out);
+      } finally { root.dataset.rtTheme = kept; }
+    },
+  },
+  {
     name: 'A spectrum analyser’s marker on the highest peak is drawn on its panel’s plot and read in its Readout',
     why: 'ticked, nothing on the panel changed: its marker was on its 3D screen only',
     want: 1, tol: 0, unit: ' (1 = as described)',

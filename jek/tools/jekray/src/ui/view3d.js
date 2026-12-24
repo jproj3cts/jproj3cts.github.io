@@ -3779,14 +3779,21 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           if (act && act !== key) return null;
           const face = Math.abs(eye.dot(n)) > 0.9, half = face ? Math.PI : 75 * deg, N = face ? 96 : 40, held = act && dg.mode === 'rot' ? dg.hand : null;
           let t0 = Math.atan2(eye.dot(v), eye.dot(u));
+          const t0eye = t0, turn = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)), let0 = held === null && gz.hand && gz.hand.key === key ? gz.hand.at : null;
           // (several turn about the middle they were taken hold of by: their box, and its middle, change as they turn)
           if (held !== null && !P) c = dg.G.c;
           const at = t => c.clone().addScaledVector(u, rad * Math.cos(t)).addScaledVector(v, rad * Math.sin(t));
           // the dot: an eighth of a turn from where the part is turned to (on for two rings, back for the third, so no
           // two dots meet), kept on the arc that is drawn; it moves round as the part turns. While it is dragged it is
-          // where the hand is, and the arc goes round with it
-          let tk = held !== null ? held : ang + off;
-          if (!face) { let dl = tk - t0; dl -= 2 * Math.PI * Math.round(dl / (2 * Math.PI)); const on = Math.max(-half + 0.2, Math.min(half - 0.2, dl)); if (held !== null) t0 += dl - on; tk = t0 + on; }
+          // where the hand is, and the arc goes round with it. Let go, it stays where the hand left it: from then on it keeps
+          // its place against the part (gz.dots), and the arc how far it had gone round, less what the view turns after
+          const kept = let0 === null && gz.dots && gz.dots[key];
+          let tk = held !== null ? held : let0 !== null ? let0 : kept ? ang + kept.off : ang + off, gone = 0;
+          if (!face) {
+            const dl = turn(tk - t0), on = Math.max(-half + 0.2, Math.min(half - 0.2, dl)), most = held !== null || let0 !== null ? Infinity : kept ? Math.max(0, Math.abs(kept.gone) - Math.abs(turn(t0 - kept.t0))) : 0;
+            gone = Math.max(-most, Math.min(most, dl - on)); t0 += gone; tk = t0 + on;
+          }
+          if (let0 !== null) { gz.dots = { ...gz.dots, [key]: { off: let0 - ang, gone, t0: t0eye } }; gz.hand = null; }
           const pts = []; for (let i = 0; i < (face ? N : N + 1); i++) pts.push(at(t0 - half + 2 * half * i / N));
           const curve = new T.CatmullRomCurve3(pts, face), m = mat(color);
           put(new T.Mesh(new T.TubeGeometry(curve, 2 * N, 1.1 * px, 6, face), m));
@@ -4248,7 +4255,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           const vx = (p1.x - p0.x) * R.w, vy = -(p1.y - p0.y) * R.h, l = Math.hypot(vx, vy) || 1;
           drag.acc += (dx * vx + dy * vy) / l * 0.2 * deg;
         }
-        drag.last = a; drag.hand += drag.acc - acc0;
+        drag.last = a; drag.hand += drag.acc - acc0; gz.hand = { key: drag.key, at: drag.hand };
         let v = drag.v0 + drag.acc / deg * (e.altKey ? 0.1 : 1);
         v = e.shiftKey ? Math.round(v / 15) * 15 : e.altKey ? Math.round(v * 1000) / 1000 : Math.round(v * 10) / 10;
         const el = drag.el;

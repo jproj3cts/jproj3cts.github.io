@@ -11,7 +11,7 @@ import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { requestRender } from './render.js';
-import { benchToSave, pauseAll, restParts, sweepsCarry } from './sweeps.js';
+import { benchToSave, pauseAll, restParts, sweepsCarry, sweepsThrough } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -318,15 +318,15 @@ function showStep(before, word) {
 function goBack(step) {
   const whole = isWhole(step) ? JSON.parse(step).whole : null, was = whole && cloud, text = was && whole.at !== placeNow() ? JSON.stringify(benchToSave()) : '', name = project.name;
   if (text) keepSnapshot('Before Undo');
-  pauseAll();
-  restore(step);
+  // (another bench's: the sweeps stop. The bench's own: they play on)
+  if (whole) { pauseAll(); restore(step); } else sweepsThrough(() => restore(step));
   if (text) saver.sendLeft(was, text, name);
   if (whole) saver.backTo(whole.at);
 }
 export function undo() {
   if (!history.length) return;
   const step = history.pop();
-  const before = snapshot(isWhole(step));        // (before the sweeps stop: what they move, as it was before them)
+  const before = snapshot(isWhole(step));        // (what the sweeps move, as it was before them)
   future.push(before);
   goBack(step);
   showStep(before, 'Undone');

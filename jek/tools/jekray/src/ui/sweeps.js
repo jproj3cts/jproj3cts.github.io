@@ -312,6 +312,34 @@ export function benchToSave() {
 export function sweepsCarry(was) {
   for (const o of was) { const r = began.get(o), el = r && getEl(o.id); if (el && el !== o) began.set(el, r); }
 }
+/* The bench put back by Undo or Redo (back) as sweeps play: they play on from where they are, every one the bench still
+   has, on the parts put back. Each part's setting is as the step has it, and is where its sweep now goes back to; it
+   is then moved to where the play stands. A field being rendered beside them carries on for them, and is looked at as
+   after any edit (sweepBenchEdited): kept where the light is as it was, begun again where it is not. One rendered on
+   the page's own bench, or for a sweep the step took away, is begun again here. */
+export function sweepsThrough(back) {
+  const job = sweepJob, left = [], at = new Map([...playing].map(([k, p]) => { const el = getEl(p.id); return [k, el && getPath(el, p.path)]; }));
+  const swept = (id, path) => { const el = getEl(id); return el && el.sweeps && el.sweeps[path] && getPath(el, path) !== undefined ? el : null; };
+  back();
+  if (job && sweepJob === job) {
+    job.list.forEach((q, k) => { const el = swept(q[0].id, q[1]); if (!el) return; q[0] = el; job.saved[k] = getPath(el, q[1]); left.push(q); });
+  }
+  for (const [k, p] of playing) {
+    const el = swept(p.id, p.path);
+    if (!el) { playing.delete(k); continue; }
+    const R = Object.assign({}, began.get(el)), rest = getPath(el, p.path);
+    if (typeof at.get(k) === typeof rest) setParam(el, p.path, at.get(k));
+    R[p.path] = { v: rest, at: getPath(el, p.path), on: true };
+    began.set(el, R);
+  }
+  if (job && sweepJob === job && (left.length < job.list.length || !job.layered)) {
+    job.list = left;
+    if (left.length) sweepStepsChanged('bench'); else { job.quiet = true; job.cancel(); barsDown(); }
+  }
+  if (!playing.size && !sweepJob) { scatterAheadStop(); holdEnd(); }
+  else if (!sweepJob && !fieldWanted()) { scatterAheadStop(); aheadPlain(); }
+  updateSweepButtons();
+}
 function startLoop() {
   for (const p of playing.values()) {
     const el = getEl(p.id); if (!el) continue;

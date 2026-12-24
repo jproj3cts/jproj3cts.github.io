@@ -4352,15 +4352,71 @@ const TESTS = [
       // an edit, and a part deleted, as it plays; each taken back
       const button = t => [...d.querySelectorAll('#panel button')].find(b => b.textContent === t);
       J.select('Screen'); button('Duplicate').click(); J.undo(); await wait(40);
-      if (x() !== 20 || R() !== r0 || J.serialize().elements.length !== 3) bad.push('undo of an edit ' + x() + ' ' + R());
+      const kept = lensOf(J.savedNow().autosave);              // (the sweeps play on: what is kept is where they began)
+      if (J.layers().playing !== 2 || kept.x !== 20 || kept.surfaces[0].R !== r0 || J.serialize().elements.length !== 3) bad.push('undo of an edit ' + J.layers().playing + ' ' + kept.x + ' ' + kept.surfaces[0].R);
+      J.sweepPause();
       open(); await go(); J.select('Lens'); button('Delete').click(); J.undo(); await wait(40);
       if (x() !== 20 || R() !== r0) bad.push('undo of a deletion ' + x() + ' ' + R());
       // paused, it is where it stopped, as before
       open(); await go(); J.sweepPause(); const l = lensOf(J.savedNow().autosave);
       if (l.x === 20 || l.x !== x()) bad.push('paused ' + l.x);
+      // (the field rendered on the page's own bench, with no workers: Undo part way, and it renders again and plays)
+      J.load(bench('swsave2', [src({ name: 'Source', width: 4, rays: 5, gauss: true, w0: 1 }), bk7Lens({ sweeps: { x: Object.assign(sw(10, 30), { steps: 6 }) }, x: 20 }), screen({ name: 'Screen', x: 80 })], { light: LM.field }));
+      J.select('Screen'); button('Duplicate').click(); J.sweepPlay('Lens', 'x'); await wait(60);
+      const part = J.layers().rendering; J.undo(); const there = J.serialize().elements.length, on = J.layers().rendering, held = lensOf(J.savedNow().autosave).x;
+      for (let i = 0; i < 1200 && J.layers().rendering; i++) await wait(25);
+      await wait(100); const p0 = J.layers().playing, a = x(); for (let i = 0; i < 100 && x() === a; i++) await wait(20);
+      if (!part || there !== 3 || !on || held !== 20 || p0 !== 1 || x() === a) bad.push('undo as it renders on the page ' + [part, there, on, held, p0, x(), a]);
+      J.sweepPause();
       if (bad.length) console.log('sweep saved', bad);
       return bad.length ? 0 : 1;
     },
+  },
+  {
+    name: 'Undo and Redo of a change made while sweeps play leave them playing from where they are, in rays, beams and the field, rendered or rendering; a sweep added or removed is undone too',
+    why: 'the sweeps stopped at Undo, with no word, and Redo did not start them again',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const x = () => J.byName('Lens').x, n = () => J.serialize().elements.length, L = () => J.layers(), sw = (min, max) => ({ min, max, freq: 0.5, phase: 0, wave: 'sine', steps: 8 }), bad = [];
+      const button = t => [...D.querySelectorAll('#panel button')].find(b => b.textContent === t || b.getAttribute('aria-label') === t);
+      const doc = (light, more) => bench('swundo', [src({ name: 'Source', width: 4, rays: 15, gauss: true, w0: 1 }), bk7Lens({ x: 20, y: 0.5, sweeps: Object.assign({ x: sw(10, 30) }, more) }), screen({ name: 'Screen', x: 80 }), { type: 'mirror', id: 'far', name: 'Far', x: 0, y: 300, angle: 45, length: 10 }], { light });
+      const goes = async () => { const v = x(); return until(() => x() !== v, 80); };
+      const drop = () => { J.select('Far'); button('Delete').click(); };
+      const step = async (what, playing = 1) => {
+        const v = x(), k = n(); J[what](); const w = x();
+        if (w !== v) bad.push(what + ' moved it from ' + v + ' to ' + w);
+        if (L().playing !== playing) bad.push(what + ': ' + L().playing + ' playing'); if (n() === k) bad.push(what + ' changed nothing');
+        if (J.savedNow().autosave.elements.find(e => e.name === 'Lens').x !== 20) bad.push(what + ': kept where it was');
+        if (!(await goes())) bad.push(what + ': stands still');
+      };
+      for (const [k, light] of [['rays', { rays: true, envelope: false, field: false }], ['beams', { rays: false, envelope: true, field: false }], ['field', { rays: false, envelope: false, field: true }], ['rendering', { rays: false, envelope: false, field: true }]]) {
+        const was = bad.length;
+        J.load(doc(light)); await J.settled(20000); J.sweepPlay('Lens', 'x'); await goes(); await goes();
+        if (k === 'field') await until(() => !L().rendering && !L().fieldHeld && L().fieldDrawn);
+        drop(); await step('undo'); await step('redo');
+        if (light.field && !(await until(() => L().playing === 1 && !L().rendering && !L().fieldHeld && L().fieldDrawn))) bad.push('no field after');
+        // (the light another: its field is rendered again, and the sweep plays on)
+        if (k === 'field') {
+          J.select('Source'); const w = [...D.querySelectorAll('#panel input')].find(i => i.dataset.path === 'wavelength'); w.focus(); w.value = '500'; w.dispatchEvent(new (w.ownerDocument.defaultView.Event)('input', { bubbles: true })); w.dispatchEvent(new (w.ownerDocument.defaultView.Event)('change', { bubbles: true })); w.blur(); await wait(600);
+          if (J.serialize().elements.find(e => e.type === 'source').wavelength !== 500) bad.push('the wavelength was not typed'); J.undo();
+          if (L().playing !== 1 || J.serialize().elements.find(e => e.type === 'source').wavelength === 500) bad.push('the light undone: ' + L().playing + ' playing'); await wait(800);
+          if (!(await until(() => L().playing === 1 && !L().rendering && !L().fieldHeld && L().fieldDrawn))) bad.push('no field for the light put back');
+        }
+        J.sweepPause(); if (bad.length > was) bad.splice(was, 0, k + ':');
+      }
+      // a sweep added while another plays, and played; and one removed
+      const swept = () => Object.keys(J.byName('Lens').sweeps || {}).sort().join();
+      J.load(doc({ rays: true, envelope: false, field: false })); await J.settled(20000); J.sweepPlay('Lens', 'x'); await goes();
+      J.select('Lens'); await wait(60); button('Sweep Y over a range').click(); await wait(60);
+      const had = swept(); J.sweepPlay('Lens', 'y'); await wait(300); const two = L().playing;
+      J.undo(); await wait(60); if (had !== 'x,y' || two !== 2 || swept() !== 'x' || L().playing !== 1 || J.byName('Lens').y !== 0.5 || !(await goes())) bad.push('sweep added, undone: ' + [had, two, swept(), L().playing, J.byName('Lens').y]);
+      J.redo(); await wait(60); if (swept() !== 'x,y' || L().playing !== 1 || !(await goes())) bad.push('and redone: ' + [swept(), L().playing]);
+      if (!D.querySelector('#swPlayList tr[data-k]')) D.getElementById('btnSweepsWin').click(); await wait(60);
+      D.querySelector('#swPlayList [aria-label^="Remove the sweep"]').click(); await wait(60); const gone = swept(), left = x();
+      J.undo(); await wait(60); if (gone !== 'y' || left !== 20 || swept() !== 'x,y' || x() !== 20 || L().playing) bad.push('sweep removed, undone: ' + [gone, left, swept(), x(), L().playing]);
+      if (bad.length) console.log('undo as sweeps play', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    }),
   },
   {
     name: 'A part dragged or nudged while its place is swept stays where it is put: the sweep of what the move changes is paused and it says so, another goes on, and Undo puts the part back where it was before the sweep',

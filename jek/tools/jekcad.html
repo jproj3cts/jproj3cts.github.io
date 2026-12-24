@@ -4329,25 +4329,31 @@ const FEATURE_KINDS = {
   thread: { label: 'Thread', defaults: { faces: [], size: 'M6', full: true, length: '10 mm' } },
   import: { label: 'Import', defaults: { file: '', format: 'step', data: '' } },
 };
+/* a Linear pattern's second direction: fields it has only while that is switched on (two), so a pattern of one row is
+   written as it always was */
+const SECOND_DIR = { two: true, dir2: 'y', dirRef2: null, flip2: false, count2: '3', spacing2: '20 mm' };
 const featureLabel = t => (FEATURE_KINDS[t] ? FEATURE_KINDS[t].label : t);
 const isStr = (v, n) => typeof v === 'string' && v.length <= (n || 200);
 const exprOr = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : isStr(v, 400) ? v : d);
 const refOk = r => r && typeof r === 'object' && (isStr(r.part, 60) || r.kind === 'part' || r.std);
-const cleanRefs = (a, n) => (Array.isArray(a) ? a.filter(refOk).slice(0, n || 2000).map(r => JSON.parse(JSON.stringify(r))) : []);
+/* a ref as it is kept. out (a face's, from refOf in the kernel): its plane faces out of the part; a ref from before has none */
+const cleanRef1 = r => { const o = JSON.parse(JSON.stringify(r)); if ('out' in o && !(o.out === true && o.kind === 'face')) delete o.out; return o; };
+const cleanRefs = (a, n) => (Array.isArray(a) ? a.filter(refOk).slice(0, n || 2000).map(cleanRef1) : []);
 const ptsOk = a => (Array.isArray(a) ? a.filter(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)).slice(0, 400) : []);
 /* a plane reference: a standard plane, a planar face, or a Plane feature */
-const normPlaneRef = (p, d) => (p && typeof p === 'object' ? (STD_PLANES[p.std] ? { std: p.std } : isStr(p.feature, 40) ? { feature: p.feature } : refOk(p) && p.kind === 'face' ? JSON.parse(JSON.stringify(p)) : d) : d);
+const normPlaneRef = (p, d) => (p && typeof p === 'object' ? (STD_PLANES[p.std] ? { std: p.std } : isStr(p.feature, 40) ? { feature: p.feature } : refOk(p) && p.kind === 'face' ? cleanRef1(p) : d) : d);
 /* one feature, every field checked and defaulted */
 function normFeature(f, i) {
   if (!f || !FEATURE_KINDS[f.type]) return null;
   // (an extrude from a file that does not say: a new part, as it was before Add became what a new extrude starts as)
   if (f.type === 'extrude' && typeof f.op !== 'string') f = Object.assign({}, f, { op: 'new' });
-  const D = FEATURE_KINDS[f.type].defaults, o = { id: isStr(f.id, 40) && f.id ? f.id : sketchId('f'), type: f.type, name: isStr(f.name, 80) && f.name.trim() ? f.name : featureLabel(f.type) + ' ' + (i + 1) };
+  const D = f.type === 'lpattern' && f.two === true ? Object.assign({}, FEATURE_KINDS.lpattern.defaults, SECOND_DIR) : FEATURE_KINDS[f.type].defaults, o = { id: isStr(f.id, 40) && f.id ? f.id : sketchId('f'), type: f.type, name: isStr(f.name, 80) && f.name.trim() ? f.name : featureLabel(f.type) + ' ' + (i + 1) };
   if (f.suppressed) o.suppressed = true;
   if (f.hide) o.hide = true;              // a sketch or plane not drawn
   for (const [k, dv] of Object.entries(D)) {
     const v = f[k];
-    if (typeof dv === 'boolean') o[k] = typeof v === 'boolean' ? v : dv;
+    if (k === 'dir2') o[k] = /^[xyz]$/.test(v) ? v : dv;
+    else if (typeof dv === 'boolean') o[k] = typeof v === 'boolean' ? v : dv;
     else if (typeof dv === 'string' && /^(op|end|end2|kind|of|dir|axis|format|size|fit)$/.test(k)) o[k] = isStr(v, 40) ? v : dv;
     else if (typeof dv === 'string' && (k === 'file' || k === 'data')) o[k] = typeof v === 'string' ? v : dv;
     else if (typeof dv === 'string') o[k] = exprOr(v, dv);
@@ -4355,7 +4361,7 @@ function normFeature(f, i) {
     else if (k === 'plane' || k === 'ref') o[k] = normPlaneRef(v, dv);
     else if (k === 'sketch' || k === 'path') o[k] = isStr(v, 40) ? v : null;
     else if (k === 'axis') o[k] = isStr(v, 40) || (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : null;
-    else if (k === 'upto' || k === 'upto2' || k === 'dirRef' || k === 'axisRef') o[k] = refOk(v) ? JSON.parse(JSON.stringify(v)) : null;
+    else if (k === 'upto' || k === 'upto2' || k === 'dirRef' || k === 'dirRef2' || k === 'axisRef') o[k] = refOk(v) ? cleanRef1(v) : null;
     else if (k === 'items') o[k] = Array.isArray(v) ? v.filter(x => isStr(x, 60)).slice(0, 200) : [];
     else if (k === 'targets' || k === 'tools') o[k] = Array.isArray(v) ? v.filter(x => isStr(x, 60)).slice(0, 200) : [];
     else if (k === 'sections') o[k] = Array.isArray(v) ? v.filter(s => s && isStr(s.sketch, 40)).slice(0, 20).map(s => ({ sketch: s.sketch, regions: ptsOk(s.regions) })) : [];
@@ -4477,7 +4483,7 @@ function fieldValue(f, key, vars, kind) {
   try { return evalExpr(f[key], vars, kind); }
   catch (err) { throw new Error((FIELD_NAMES[key] || key) + ': ' + err.message); }
 }
-const FIELD_NAMES = { depth: 'Depth', depth2: 'Second depth', draft: 'Draft angle', angle: 'Angle', radius: 'Radius', distance: 'Distance', thickness: 'Thickness', dia: 'Diameter', cbDia: 'Counterbore diameter', cbDepth: 'Counterbore depth', csDia: 'Countersink diameter', csAngle: 'Countersink angle', count: 'Instances', spacing: 'Spacing', offset: 'Offset' };
+const FIELD_NAMES = { depth: 'Depth', depth2: 'Second depth', draft: 'Draft angle', angle: 'Angle', radius: 'Radius', distance: 'Distance', thickness: 'Thickness', dia: 'Diameter', cbDia: 'Counterbore diameter', cbDepth: 'Counterbore depth', csDia: 'Countersink diameter', csAngle: 'Countersink angle', count: 'Instances', spacing: 'Spacing', count2: 'Second instances', spacing2: 'Second spacing', offset: 'Offset' };
 /* the features that make or change solids from a tool body, and so can be patterned or mirrored as features */
 const TOOL_FEATURES = ['extrude', 'revolve', 'sweep', 'loft', 'hole'];
 /* what each feature reads of the ones before it: the ids it names (for reordering: a feature cannot move above what it uses) */
@@ -4492,7 +4498,7 @@ function featureUses(f) {
   if (f.ref && f.ref.feature) out.add(f.ref.feature);
   if (f.plane && f.plane.part) addRefs([f.plane]);
   if (f.ref && f.ref.part) addRefs([f.ref]);
-  addRefs(f.edges); addRefs(f.faces); addRefs([f.upto, f.upto2, f.dirRef, f.axisRef].filter(Boolean));
+  addRefs(f.edges); addRefs(f.faces); addRefs([f.upto, f.upto2, f.dirRef, f.dirRef2, f.axisRef].filter(Boolean));
   for (const t of (f.targets || []).concat(f.tools || [])) out.add('part:' + t);
   return out;
 }
@@ -4664,7 +4670,7 @@ function makeKernel(oc) {
     const b = S.parts.find(p => p.id === pick.part);
     if (!b) throw new Error('that part is not there');
     if (pick.kind === 'part') return { kind: 'part', part: b.id };
-    if (pick.kind === 'face') { const i = pick.index; if (!b.faces[i]) throw new Error('no such face'); return { kind: 'face', part: b.id, names: b.names[i].slice(0, 4), pt: centreOf(b, i).map(r6), type: surfType(b.faces[i]) }; }
+    if (pick.kind === 'face') { const i = pick.index; if (!b.faces[i]) throw new Error('no such face'); const type = surfType(b.faces[i]); return Object.assign({ kind: 'face', part: b.id, names: b.names[i].slice(0, 4), pt: centreOf(b, i).map(r6), type }, type === 'plane' ? { out: true } : {}); }
     if (pick.kind === 'edge') {
       const j = pick.index; edgesOf(b);
       if (!b.edges[j]) throw new Error('no such edge');
@@ -4736,13 +4742,16 @@ function makeKernel(oc) {
     return t === G.GeomAbs_Plane ? 'plane' : t === G.GeomAbs_Cylinder ? 'cylinder' : t === G.GeomAbs_Cone ? 'cone' : t === G.GeomAbs_Sphere ? 'sphere' : t === G.GeomAbs_Torus ? 'torus' : 'surface';
   }
   function curveType(e) { const c = T(new oc.BRepAdaptor_Curve(e)), t = c.GetType(), G = oc.GeomAbs_CurveType; return t === G.GeomAbs_Line ? 'line' : t === G.GeomAbs_Circle ? 'circle' : 'curve'; }
-  /* a planar face's frame, its normal out of the material */
-  function faceFrame(f) {
+  /* a planar face's frame. out: its normal out of the material, as every reference made now asks (refOf). Without it, as
+     references from before: the plane's own way, which on a face whose plane is written left-handed (most chamfers, a
+     mirrored part's faces) looks into the part; what was made on one stays the way it went */
+  function faceFrame(f, out) {
     const s = T(new oc.BRepAdaptor_Surface(f, true));
     if (s.GetType() !== oc.GeomAbs_SurfaceType.GeomAbs_Plane) throw new Error('the face is not flat');
     const ax = T(T(s.Plane()).Position());
     let n = xyz(T(ax.Direction()));
     if (f.Orientation() === oc.TopAbs_Orientation.TopAbs_REVERSED) n = v3.mul(n, -1);
+    if (out) n = faceNormalMid(f);
     return frameOfNormal(xyz(T(ax.Location())), n);
   }
   function lineOfEdge(e) {
@@ -4760,7 +4769,7 @@ function makeKernel(oc) {
     if (ref.std) return STD_PLANES[ref.std];
     if (ref.feature) { const F = S.frames[ref.feature]; if (!F) throw new Error(gone(ref.feature) ? 'its plane was deleted: choose another' : 'its plane is not there (it failed, or is after the rollback bar)'); return F; }
     const { b, i } = findFace(S, ref);
-    return faceFrame(b.faces[i]);
+    return faceFrame(b.faces[i], ref.out === true);
   }
   /* ---------- sketches: their shapes as edges, and their regions as faces ---------- */
   /* a smooth curve through points of the sketch's plane (an ellipse's or a spline's, taken finely along it): one
@@ -5201,7 +5210,7 @@ function makeKernel(oc) {
     extrude(S, f, V) {
       // flat faces of the model pushed as they are, each along its own way out; or a sketch's regions
       const onFaces = !!(f.faces && f.faces.length), frames = new Map();
-      const bases = onFaces ? f.faces.map(ref => { const hit = findFace(S, ref); if (!hit) throw new Error('a face to extrude is not there any more'); const face = hit.b.faces[hit.i]; let F; try { F = faceFrame(face); } catch (err) { throw new Error('only a flat face can be extruded: sketch on a plane for a curved one'); } frames.set(face, F); return face; }) : null;
+      const bases = onFaces ? f.faces.map(ref => { const hit = findFace(S, ref); if (!hit) throw new Error('a face to extrude is not there any more'); const face = hit.b.faces[hit.i]; let F; try { F = faceFrame(face, ref.out === true); } catch (err) { throw new Error('only a flat face can be extruded: sketch on a plane for a curved one'); } frames.set(face, F); return face; }) : null;
       const sk = onFaces ? { frame: frames.get(bases[0]), ents: [] } : sketchOf(S, f.sketch);
       // a depth below 0 goes the other way (as Opposite direction does for the ends that have no depth)
       const L = bigLength(S, sk.frame), dv = f.end === 'through' || f.end === 'upto' ? L : fieldValue(f, 'depth', V, 'len'), d1 = Math.abs(dv);
@@ -5399,12 +5408,26 @@ function makeKernel(oc) {
       return { threads: names.length };
     },
     lpattern(S, f, V) {
-      const n = Math.round(fieldValue(f, 'count', V, 'num')), s = fieldValue(f, 'spacing', V, 'len');
-      if (!(n >= 1 && n <= 500)) throw new Error('the instances must be from 1 to 500');
-      let d = f.dirRef ? lineOfEdge(edgeOfRef(S, f.dirRef)).d : { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[f.dir] || [1, 0, 0];
-      if (f.flip) d = v3.mul(d, -1);
-      const trs = []; for (let k = 1; k < n; k++) trs.push(shift(v3.mul(d, s * k)));
-      return patterned(S, f, trs);
+      // a direction's instances, spacing and way (two: '2' for the second one's fields)
+      const along = two => {
+        const n = Math.round(fieldValue(f, 'count' + two, V, 'num')), s = fieldValue(f, 'spacing' + two, V, 'len'), ref = f['dirRef' + two];
+        if (!(n >= 1 && n <= 500)) throw new Error('the ' + (two ? 'second ' : '') + 'instances must be from 1 to 500');
+        let d = ref ? lineOfEdge(edgeOfRef(S, ref)).d : { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[f['dir' + two]] || [1, 0, 0];
+        if (f['flip' + two]) d = v3.mul(d, -1);
+        return { n, at: k => v3.mul(d, s * k) };
+      };
+      const A = along(''), at = [], tags = [];
+      for (let k = 1; k < A.n; k++) { at.push(A.at(k)); tags.push(k); }
+      if (f.two === true) {
+        // the first direction's row, itself included, again at each step of the second: a copy is named by its steps along the
+        // two (1x2), so it keeps its name when either count changes. One that would land on another is left out (two ways
+        // along one line)
+        const B = along('2');
+        if (A.n * B.n > 500) throw new Error('the instances must be 500 or fewer in all: these are ' + A.n * B.n);
+        const taken = [[0, 0, 0], ...at];
+        for (let j = 1; j < B.n; j++) for (let i = 0; i < A.n; i++) { const v = v3.add(A.at(i), B.at(j)); if (taken.some(q => near(q, v) < 1e-6)) continue; taken.push(v); at.push(v); tags.push(i + 'x' + j); }
+      }
+      return patterned(S, f, at.map(shift), tags);
     },
     cpattern(S, f, V) {
       const n = Math.round(fieldValue(f, 'count', V, 'num')), A = fieldValue(f, 'angle', V, 'ang');
@@ -5636,8 +5659,9 @@ function makeKernel(oc) {
     if (!mw.IsDone()) throw new Error('the path could not be made into one wire');
     return mw.Wire();
   }
-  /* copies of tool features, or of parts, each moved by one of trs */
-  function patterned(S, f, trs) {
+  /* copies of tool features, or of parts, each moved by one of trs; tags: what each is called (1, 2, 3… if not given) */
+  function patterned(S, f, trs, tags) {
+    const tag = k => (tags ? tags[k] : k + 1);
     if (!f.items.length) throw new Error(f.of === 'parts' ? 'choose the parts' : 'choose the features');
     const copyOf = (b, t, sfx, id) => {
       const mt = T(new oc.BRepBuilderAPI_Transform(b.shape, t, true, false)), shape = mt.Shape(), faces = subShapes(shape, TA.TopAbs_FACE), ix = indexer(faces), names = faces.map(() => []);
@@ -5650,7 +5674,7 @@ function makeKernel(oc) {
       for (const pid of f.items) {
         const b = S.parts.find(p => p.id === pid);
         if (!b) throw new Error('a chosen part is not there');
-        trs.forEach((t, k) => { S.parts.push(copyOf(b, t, '~' + f.id + '.' + (k + 1), pid + '~' + f.id + '.' + (k + 1))); made++; });
+        trs.forEach((t, k) => { S.parts.push(copyOf(b, t, '~' + f.id + '.' + tag(k), pid + '~' + f.id + '.' + tag(k))); made++; });
       }
       return { copies: made };
     }
@@ -5658,8 +5682,8 @@ function makeKernel(oc) {
       const tr = S.tools[fid];
       if (!tr) throw new Error('only extrudes, revolves, sweeps, lofts and holes that regenerated can be patterned as features; pattern the part instead');
       trs.forEach((t, k) => {
-        const sfx = '~' + f.id + '.' + (k + 1), tool = copyOf(tr.tool, t, sfx, f.id + '.' + (k + 1));
-        const r = applyTool(S, f.id + '.' + (k + 1), tool, tr.op, tr.targets);
+        const sfx = '~' + f.id + '.' + tag(k), tool = copyOf(tr.tool, t, sfx, f.id + '.' + tag(k));
+        const r = applyTool(S, f.id + '.' + tag(k), tool, tr.op, tr.targets);
         S.parts = r.parts; made++;
       });
     }
@@ -5924,7 +5948,7 @@ function makeKernel(oc) {
         if (x.kind === 'part') {
           const v = props(x.s, 'v'), a = props(x.s, 'a'), look = x.look;
           Object.assign(it, { volume: v.m, area: a.m, centroid: v.c, density: look.density, mass: look.density ? v.m / 1000 * look.density : null, name: look.name, bbox: tightBox(x.s) });
-        } else if (x.kind === 'face') { const a = props(x.s, 'a'); Object.assign(it, { area: a.m, centroid: a.c, type: surfType(x.s) }); if (it.type === 'cylinder') { const s = T(new oc.BRepAdaptor_Surface(x.s, true)), cy = T(s.Cylinder()), ax = T(cy.Axis()); it.radius = cy.Radius(); it.axis = { p: xyz(T(ax.Location())), d: xyz(T(ax.Direction())) }; } if (it.type === 'plane') it.normal = faceFrame(x.s).n; }
+        } else if (x.kind === 'face') { const a = props(x.s, 'a'); Object.assign(it, { area: a.m, centroid: a.c, type: surfType(x.s) }); if (it.type === 'cylinder') { const s = T(new oc.BRepAdaptor_Surface(x.s, true)), cy = T(s.Cylinder()), ax = T(cy.Axis()); it.radius = cy.Radius(); it.axis = { p: xyz(T(ax.Location())), d: xyz(T(ax.Direction())) }; } if (it.type === 'plane') it.normal = faceFrame(x.s, true).n; }
         else if (x.kind === 'edge') { const l = props(x.s, 'l'); Object.assign(it, { length: l.m, type: curveType(x.s) }); if (it.type === 'circle') { const c = T(new oc.BRepAdaptor_Curve(x.s)); it.radius = T(c.Circle()).Radius(); } if (it.type === 'line') { const ln = lineOfEdge(x.s); it.dir = ln.d; it.at = ln.p; } else if (it.type === 'circle') it.axis = lineOfEdge(x.s); }
         else it.pt = xyz(T(oc.BRep_Tool.Pnt(x.s)));
         out.items.push(it);
@@ -6194,7 +6218,7 @@ function makeKernel(oc) {
      id, or the face extruded (a ref) */
   function sideOf(from, ref) {
     try {
-      const S = last.S, hit = typeof from === 'string' ? null : findFace(S, from), F = hit ? faceFrame(hit.b.faces[hit.i]) : sketchOf(S, from).frame, to = findFace(S, ref);
+      const S = last.S, hit = typeof from === 'string' ? null : findFace(S, from), F = hit ? faceFrame(hit.b.faces[hit.i], from.out === true) : sketchOf(S, from).frame, to = findFace(S, ref);
       return v3.dot(v3.sub(centreOf(to.b, to.i), F.o), F.n);
     } finally { flush(); }
   }
@@ -9985,7 +10009,9 @@ const FEATURE_FORMS = {
     ['cbDia', 'Counterbore diameter', 'expr', { unit: 'len', show: f => f.kind === 'cbore' }], ['cbDepth', 'Counterbore depth', 'expr', { unit: 'len', show: f => f.kind === 'cbore' }],
     ['csDia', 'Countersink diameter', 'expr', { unit: 'len', show: f => f.kind === 'csink' }], ['csAngle', 'Countersink angle', 'expr', { unit: 'ang', show: f => f.kind === 'csink' }], ['targets', 'Parts to cut (none: all)', 'sel', { pick: 'parts' }]],
   lpattern: [['of', 'Pattern', 'seg', { options: [['features', 'Features'], ['parts', 'Parts']] }], ['items', 'What to pattern', 'sel', { pick: f => (f.of === 'parts' ? 'parts' : 'features') }],
-    ['dir', 'Direction', 'select', { options: [['x', 'x'], ['y', 'y'], ['z', 'z']], show: f => !f.dirRef }], ['dirRef', 'Or along an edge', 'sel', { pick: 'edge' }], ['flip', 'Opposite direction', 'check'], ['count', 'Instances', 'expr', { unit: 'num' }], ['spacing', 'Spacing', 'expr', { unit: 'len' }]],
+    ['dir', 'Direction', 'select', { options: [['x', 'x'], ['y', 'y'], ['z', 'z']], show: f => !f.dirRef }], ['dirRef', 'Or along an edge', 'sel', { pick: 'edge' }], ['flip', 'Opposite direction', 'check'], ['count', 'Instances', 'expr', { unit: 'num' }], ['spacing', 'Spacing', 'expr', { unit: 'len' }],
+    ['two', 'Second direction', 'check'], ['dir2', 'Second: direction', 'select', { options: [['x', 'x'], ['y', 'y'], ['z', 'z']], show: f => f.two && !f.dirRef2 }], ['dirRef2', 'Second: or along an edge', 'sel', { pick: 'edge', show: f => f.two }], ['flip2', 'Second: opposite direction', 'check', { show: f => f.two }],
+    ['count2', 'Second instances', 'expr', { unit: 'num', show: f => f.two }], ['spacing2', 'Second spacing', 'expr', { unit: 'len', show: f => f.two }]],
   cpattern: [['of', 'Pattern', 'seg', { options: [['features', 'Features'], ['parts', 'Parts']] }], ['items', 'What to pattern', 'sel', { pick: f => (f.of === 'parts' ? 'parts' : 'features') }],
     ['axis', 'Axis', 'select', { options: [['x', 'x'], ['y', 'y'], ['z', 'z']], show: f => !f.axisRef }], ['axisRef', 'Or about an edge (straight or round)', 'sel', { pick: 'edge' }], ['count', 'Instances', 'expr', { unit: 'num' }], ['angle', 'Angle (360°: equally round)', 'expr', { unit: 'ang' }]],
   mirror: [['of', 'Mirror', 'seg', { options: [['features', 'Features'], ['parts', 'Parts']] }], ['items', 'What to mirror', 'sel', { pick: f => (f.of === 'parts' ? 'parts' : 'features') }], ['plane', 'Mirror plane', 'sel', { pick: 'plane' }]],
@@ -10004,6 +10030,13 @@ function threadSizeFor(f, picks) {
     const d = 2 * it.radius, t = THREADS.find(x => Math.abs(x.major - d) < 0.05) || THREADS.find(x => Math.abs(x.tap - d) < 0.05);
     if (t && t.size !== f.size) { f.size = t.size; showDialog(); regenSoon(0); }
   }).catch(() => {});
+}
+/* a Linear pattern's second direction switched on: started across the first, its fields as they were if it was on before;
+   switched off, its edge box is no longer the one asking */
+function secondDir(E) {
+  const f = E.f;
+  if (f.two && f.count2 === undefined) Object.assign(f, SECOND_DIR, { dir2: f.dir === 'y' && !f.dirRef ? 'x' : 'y' });
+  if (!f.two && E.field && E.field.key === 'dirRef2') activate('items');
 }
 /* a tapped hole's sizes as a thread size is chosen: the thread two diameters deep, the drill a few pitches deeper */
 function holeSizeDefaults(f) {
@@ -10372,7 +10405,7 @@ function showDialog() {
     if (more && more.show && !more.show(f)) continue;
     if (kind === 'expr') rows.push(exprField(f, key, label, more.unit));
     else if (kind === 'sel') rows.push(selField(E, fd));
-    else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; if (key === 'flip') E.ownWay = true; showDialog(); regenSoon(0); } }), label));
+    else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; if (key === 'flip') E.ownWay = true; if (key === 'two') secondDir(E); showDialog(); regenSoon(0); } }), label));
     else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s)); }
     else if (kind === 'seg') rows.push(h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': featureLabel(f.type) + ' kind' }, ...more.options.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'data-key': key, 'data-val': v, 'aria-checked': String(f[key] === v), class: f[key] === v ? 'on' : null, onclick: () => { f[key] = v; if (key === 'of') f.items = []; if (key === 'op' && E.auto) { const sk = app.doc.features.find(x => x.id === f.sketch); if (sk) f.regions = f.split ? splitDefaultPts(sk, f.type === 'extrude' && v === 'remove') : defaultRegionPts(sk.ents, v === 'remove'); } if (E.field) activate(E.field.key); else showDialog(); regenSoon(0); if (key === 'op') wayAgain(E); } }, t))));
     else if (kind === 'file') rows.push(fileRow(f, label));
@@ -10395,6 +10428,7 @@ function okDialog() {
   if (E.isNew && rep && rep.id === E.f.id && !rep.ok && /^it makes nothing/.test(rep.error) && !regenPending()) { toast(featureLabel(E.f.type) + ' makes nothing as it is. Change what it takes or how far it goes, or press Cancel.', true); return; }
   checkpoint();
   const f = E.f;
+  if (f.type === 'lpattern' && !f.two) for (const k of Object.keys(SECOND_DIR)) delete f[k];
   if (E.isNew) {
     app.doc.features.splice(E.at, 0, f);
     if (app.doc.rollback !== null) app.doc.rollback = Math.min(app.doc.features.length, app.doc.rollback + 1);

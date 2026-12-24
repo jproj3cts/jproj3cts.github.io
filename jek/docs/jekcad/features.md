@@ -53,7 +53,7 @@ Threads are cosmetic, as in most CAD programs. The hole is not cut as a helix. T
 
 ## Patterns and copies
 
-**Linear pattern** repeats features or parts along x, y, z or an edge. Set the number of instances, the original included, and the spacing.
+**Linear pattern** repeats features or parts along x, y, z or an edge. Set the number of instances, the original included, and the spacing. Tick **Second direction** to repeat that row along another direction, with its own instances and spacing: 10 along x and 10 along y make a grid of 100 holes from one. A pattern has up to 500 instances in all.
 
 **Circular pattern** repeats them about x, y, z or an edge, which can be straight or round (its axis). Set the instances and the angle; 360° spaces them equally round.
 

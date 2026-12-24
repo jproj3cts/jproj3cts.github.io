@@ -1,5 +1,5 @@
 import { THREADS, threadOf } from '../core/threads.js';
-import { FEATURE_KINDS, MATERIALS, STD_PLANES, appliedCount, featureLabel, newFeature, partLook, varUses } from '../core/doc.js';
+import { FEATURE_KINDS, MATERIALS, SECOND_DIR, STD_PLANES, appliedCount, featureLabel, newFeature, partLook, varUses } from '../core/doc.js';
 import { defaultRegionPts, regionAt } from '../core/sketch-tools.js';
 import { evalExpr, evalVars, exprIsFormula, fmtNum } from '../core/units.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -49,7 +49,9 @@ export const FEATURE_FORMS = {
     ['cbDia', 'Counterbore diameter', 'expr', { unit: 'len', show: f => f.kind === 'cbore' }], ['cbDepth', 'Counterbore depth', 'expr', { unit: 'len', show: f => f.kind === 'cbore' }],
     ['csDia', 'Countersink diameter', 'expr', { unit: 'len', show: f => f.kind === 'csink' }], ['csAngle', 'Countersink angle', 'expr', { unit: 'ang', show: f => f.kind === 'csink' }], ['targets', 'Parts to cut (none: all)', 'sel', { pick: 'parts' }]],
   lpattern: [['of', 'Pattern', 'seg', { options: [['features', 'Features'], ['parts', 'Parts']] }], ['items', 'What to pattern', 'sel', { pick: f => (f.of === 'parts' ? 'parts' : 'features') }],
-    ['dir', 'Direction', 'select', { options: [['x', 'x'], ['y', 'y'], ['z', 'z']], show: f => !f.dirRef }], ['dirRef', 'Or along an edge', 'sel', { pick: 'edge' }], ['flip', 'Opposite direction', 'check'], ['count', 'Instances', 'expr', { unit: 'num' }], ['spacing', 'Spacing', 'expr', { unit: 'len' }]],
+    ['dir', 'Direction', 'select', { options: [['x', 'x'], ['y', 'y'], ['z', 'z']], show: f => !f.dirRef }], ['dirRef', 'Or along an edge', 'sel', { pick: 'edge' }], ['flip', 'Opposite direction', 'check'], ['count', 'Instances', 'expr', { unit: 'num' }], ['spacing', 'Spacing', 'expr', { unit: 'len' }],
+    ['two', 'Second direction', 'check'], ['dir2', 'Second: direction', 'select', { options: [['x', 'x'], ['y', 'y'], ['z', 'z']], show: f => f.two && !f.dirRef2 }], ['dirRef2', 'Second: or along an edge', 'sel', { pick: 'edge', show: f => f.two }], ['flip2', 'Second: opposite direction', 'check', { show: f => f.two }],
+    ['count2', 'Second instances', 'expr', { unit: 'num', show: f => f.two }], ['spacing2', 'Second spacing', 'expr', { unit: 'len', show: f => f.two }]],
   cpattern: [['of', 'Pattern', 'seg', { options: [['features', 'Features'], ['parts', 'Parts']] }], ['items', 'What to pattern', 'sel', { pick: f => (f.of === 'parts' ? 'parts' : 'features') }],
     ['axis', 'Axis', 'select', { options: [['x', 'x'], ['y', 'y'], ['z', 'z']], show: f => !f.axisRef }], ['axisRef', 'Or about an edge (straight or round)', 'sel', { pick: 'edge' }], ['count', 'Instances', 'expr', { unit: 'num' }], ['angle', 'Angle (360°: equally round)', 'expr', { unit: 'ang' }]],
   mirror: [['of', 'Mirror', 'seg', { options: [['features', 'Features'], ['parts', 'Parts']] }], ['items', 'What to mirror', 'sel', { pick: f => (f.of === 'parts' ? 'parts' : 'features') }], ['plane', 'Mirror plane', 'sel', { pick: 'plane' }]],
@@ -68,6 +70,13 @@ function threadSizeFor(f, picks) {
     const d = 2 * it.radius, t = THREADS.find(x => Math.abs(x.major - d) < 0.05) || THREADS.find(x => Math.abs(x.tap - d) < 0.05);
     if (t && t.size !== f.size) { f.size = t.size; showDialog(); regenSoon(0); }
   }).catch(() => {});
+}
+/* a Linear pattern's second direction switched on: started across the first, its fields as they were if it was on before;
+   switched off, its edge box is no longer the one asking */
+function secondDir(E) {
+  const f = E.f;
+  if (f.two && f.count2 === undefined) Object.assign(f, SECOND_DIR, { dir2: f.dir === 'y' && !f.dirRef ? 'x' : 'y' });
+  if (!f.two && E.field && E.field.key === 'dirRef2') activate('items');
 }
 /* a tapped hole's sizes as a thread size is chosen: the thread two diameters deep, the drill a few pitches deeper */
 function holeSizeDefaults(f) {
@@ -436,7 +445,7 @@ export function showDialog() {
     if (more && more.show && !more.show(f)) continue;
     if (kind === 'expr') rows.push(exprField(f, key, label, more.unit));
     else if (kind === 'sel') rows.push(selField(E, fd));
-    else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; if (key === 'flip') E.ownWay = true; showDialog(); regenSoon(0); } }), label));
+    else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; if (key === 'flip') E.ownWay = true; if (key === 'two') secondDir(E); showDialog(); regenSoon(0); } }), label));
     else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s)); }
     else if (kind === 'seg') rows.push(h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': featureLabel(f.type) + ' kind' }, ...more.options.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'data-key': key, 'data-val': v, 'aria-checked': String(f[key] === v), class: f[key] === v ? 'on' : null, onclick: () => { f[key] = v; if (key === 'of') f.items = []; if (key === 'op' && E.auto) { const sk = app.doc.features.find(x => x.id === f.sketch); if (sk) f.regions = f.split ? splitDefaultPts(sk, f.type === 'extrude' && v === 'remove') : defaultRegionPts(sk.ents, v === 'remove'); } if (E.field) activate(E.field.key); else showDialog(); regenSoon(0); if (key === 'op') wayAgain(E); } }, t))));
     else if (kind === 'file') rows.push(fileRow(f, label));
@@ -459,6 +468,7 @@ export function okDialog() {
   if (E.isNew && rep && rep.id === E.f.id && !rep.ok && /^it makes nothing/.test(rep.error) && !regenPending()) { toast(featureLabel(E.f.type) + ' makes nothing as it is. Change what it takes or how far it goes, or press Cancel.', true); return; }
   checkpoint();
   const f = E.f;
+  if (f.type === 'lpattern' && !f.two) for (const k of Object.keys(SECOND_DIR)) delete f[k];
   if (E.isNew) {
     app.doc.features.splice(E.at, 0, f);
     if (app.doc.rollback !== null) app.doc.rollback = Math.min(app.doc.features.length, app.doc.rollback + 1);

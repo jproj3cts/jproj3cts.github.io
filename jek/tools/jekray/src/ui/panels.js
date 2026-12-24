@@ -23,7 +23,7 @@ import { cabs2 } from '../../../shared/core/numeric.js';
 import { filmSubCost } from '../../../shared/core/coatdesign.js';
 import { METAL_NAMES } from '../../../shared/core/metals.js';
 import { hooks } from '../core/hooks.js';
-import { benchNms, figureNms, getEl, lightMode, normElement } from '../state/elements.js';
+import { benchNms, getEl, lightMode, normElement } from '../state/elements.js';
 import { lastTrace } from '../engines/trace.js';
 import { linkBudget, rfSweep } from '../engines/rf-sweep.js';
 import { getCss, inkA, removeFibre } from './render.js';
@@ -635,7 +635,7 @@ function filmOptions(holder) {
   return out;
 }
 const coatingValue = (el, holder) => (holder.coat.src ? 'film:' + holder.coat.src.id : holder.coat.label === 'Matching layer' && el.mmw ? 'match' : holder.coat.mode === 'band' && holder.coat.label === 'Dielectric HR' ? 'hr' : holder.coat.mode);
-function setCoating(el, holder, v) {
+export function setCoating(el, holder, v) {
   const keep = holder.coat;
   // the coating design workspace, on this face; a coating kept by name there, written here
   // RF's matching layer in JEKray's own coating workspace; an optical face's coating in JEKfilm, which sends it back to this face
@@ -671,7 +671,7 @@ export function mirrorCoatRows(el) {
     setCoating(el, el, v);
   };
   const pc = v => (100 * v >= 99.995 ? '100' : (100 * v).toFixed(100 * v >= 99 ? 2 : 1));
-  const seen = figureNms()[0], at = c => { const F = mirrorCoatAmps(el.coat, c, seen, false); return [cabs2(F.rs), cabs2(F.rp), cabs2(F.ts), cabs2(F.tp)]; };
+  const seen = benchNms()[0], at = c => { const F = mirrorCoatAmps(el.coat, c, seen, false); return [cabs2(F.rs), cabs2(F.rp), cabs2(F.ts), cabs2(F.tp)]; };
   return [
     { name: 'Coating', choose: opts, get, set, title: 'What its face is coated with. Set by hand: a reflectance and what it passes, the same at every wavelength and angle. A protected metal or a dielectric mirror: traced from its layers on glass, so what it reflects changes with the wavelength, the angle and the polarisation.' },
     ...(el.coat ? [
@@ -694,7 +694,7 @@ export function coatingRows(el, holder, label, opts = {}) {
   if (holder.coat.mode === 'ar' || holder.coat.mode === 'custom') rows.append(param('Reflectance (%)', el, coatPath(el, holder) + '.R'));
   if (holder.coat.mode === 'mirror') {
     rows.append(selectField('Metal', Object.entries(MIRROR_METALS), () => holder.coat.metal, v => { holder.coat = normCoat(Object.assign({}, holder.coat, { metal: v })); }));
-    box.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, 'A mirror: the light reflects and none passes; ' + (holder.coat.metal === 'ideal' ? 'all of it, at every wavelength.' : MIRROR_METALS[holder.coat.metal] + ' reflects ' + (100 * mirrorR(holder.coat, figureNms()[0])).toFixed(1) + '% at ' + figureNms()[0] + ' nm and absorbs the rest.')));
+    box.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, 'A mirror: the light reflects and none passes; ' + (holder.coat.metal === 'ideal' ? 'all of it, at every wavelength.' : MIRROR_METALS[holder.coat.metal] + ' reflects ' + (100 * mirrorR(holder.coat, benchNms()[0])).toFixed(1) + '% at ' + benchNms()[0] + ' nm and absorbs the rest.')));
   }
   if (holder.coat.mode === 'band') {
     const base = coatPath(el, holder);

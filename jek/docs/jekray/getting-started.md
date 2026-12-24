@@ -87,6 +87,7 @@ The 3D view is a view of the same bench: select a part and its panel opens as us
 |---|---|---|
 | Grating | The room's light spread into colours across its face, changing as the view turns | Its lines per mm: the grating equation for each of the view's lights |
 | A face with a layer stack or a band coating (lens, beam splitter cube) | The colour the coating reflects, which moves towards the blue as the face is seen at a steeper angle | The coating's reflectance across the visible, at the angle it is seen at |
+| Mirror | Its coating's colour on the front; the back and edge a plain ground grey | Its coating's reflectance; the grey is a finish, no figure |
 | A mirror-coated lens face | Gold, silver or aluminium | The metal's reflectance by wavelength |
 | Filter, dichroic mirror | Glass the colour of what it passes; a dichroic's faces the colour of what it sends back | Its transmission |
 | Silicon and germanium optics | Grey mirrors (they pass only the infrared) | The material |

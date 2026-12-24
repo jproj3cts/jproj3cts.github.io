@@ -670,6 +670,8 @@ export const V3D = (() => {
     metal: (c = 0xe6eaee, r = 0.12) => new T.MeshStandardMaterial({ color: col(c), metalness: 0.9, roughness: benchLight() ? Math.max(r, 0.35) : Math.max(r, 0.2), side: T.DoubleSide, envMapIntensity: benchLight() ? 3.2 : 1.4 }),   // (a little of it lit as paint, and more of the room: a mirror seen from above showed the room's dark as a grey disc)   // satin on paper: a sharp mirror shows the dark it faces
     body: (c = 0x262b30) => new T.MeshStandardMaterial({ color: paperBody3(c), metalness: 0.35, roughness: benchLight() ? 0.45 : 0.55, side: T.DoubleSide }),
     matte: c => new T.MeshStandardMaterial({ color: col(c), metalness: 0, roughness: 0.8, side: T.DoubleSide }),
+    // a mirror's back and edge: glass ground, not polished, a plain grey (in a lens's pale blue it was taken for one)
+    ground: () => mat.matte(0x8c9094),
     glow: c => new T.MeshStandardMaterial({ color: col(c), emissive: col(c), emissiveIntensity: 0.7, roughness: 0.4, side: T.DoubleSide }),
     // a Lamp's body: a whole surface lit, not a laser's pin-point face, so gentler: pale (its light mixed with white),
     // a soft glow of its colour, frosted, so it has a shape and lights the scene without glaring
@@ -2299,14 +2301,14 @@ export const V3D = (() => {
         const up = s.zr > 0 ? s.zr / s.semi : 1;            // an elliptical one: as high as it is
         // a coated mirror: a metal film in the colour it reflects; a dielectric one glass with its coating's colour on its face
         if (mirrorCoated(el)) {
-          if (coatOpaque(el.coat)) { const c = spectrumRgb(nm => lookR(el.coat, MIRROR_SUB, nm, 1)), mm = mat.tinted(new T.Color(...c), 0.16); add(...sagSolid(sg, s.semi, lo - t, false, mm, mat.glass(0xa9d8e6, 0.45), up)); return g; }
-          add(...sagSolid(sg, s.semi, lo - t, false, mat.glass(0xa9d8e6, 0.3), mat.glass(0xa9d8e6, 0.45), up));
+          if (coatOpaque(el.coat)) { const c = spectrumRgb(nm => lookR(el.coat, MIRROR_SUB, nm, 1)), mm = mat.tinted(new T.Color(...c), 0.16); add(...sagSolid(sg, s.semi, lo - t, false, mm, mat.ground(), up)); return g; }
+          add(...sagSolid(sg, s.semi, lo - t, false, mat.glass(0xa9d8e6, 0.3), mat.ground(), up));
           const look = coatLook(el.coat, MIRROR_SUB);
           if (look) { const f = sagSolid(sg, s.semi, lo - t, false, coatMat(look), coatMat(look), up)[0]; f.renderOrder = 2; f.userData.texs = [f.material.uniforms.uT.value]; add(f); }
           return g;
         }
         if (el.metal && RF_METALS[el.metal]) { const mm = mat.metal(MC[el.metal] || 0xd9dde2, el.metal === 'steel' ? 0.3 : 0.18); add(...sagSolid(sg, s.semi, lo - t, false, mm, mm, up)); return g; }
-        add(...sagSolid(sg, s.semi, lo - t, false, R0 ? mat.metal() : Object.assign(mat.metal(0xd8e4ea, 0.05), { transparent: true, opacity: 0.35 + 0.55 * el.reflect / 100 }), mat.glass(0xa9d8e6, 0.45), up));
+        add(...sagSolid(sg, s.semi, lo - t, false, R0 ? mat.metal() : Object.assign(mat.metal(0xd8e4ea, 0.05), { transparent: true, opacity: 0.35 + 0.55 * el.reflect / 100 }), mat.ground(), up));
         return g;
       }
       case 'particle': add(particle3(el)); return g;          // the sign alone: it has no body

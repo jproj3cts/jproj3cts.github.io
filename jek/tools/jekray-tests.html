@@ -10331,6 +10331,23 @@ const TESTS = [
     },
   },
   {
+    name: '3D: a mirror\u2019s back and edge are a plain ground grey, not the pale blue of a lens',
+    why: 'a mirror was taken for a lens: its back and rim were drawn as clear pale blue glass (SP-163). A silvered, a dielectric and an uncoated mirror seen from behind, each theme: the middle of the back is grey (its red, green and blue within 14 of each other, of 255), and it is not black (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), pick = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click(), out = {};
+      J.load(bench('backs', [{ type: 'mirror', id: 'A', name: 'A', x: 0, y: -40, angle: 0, length: 25, coat: { mode: 'stack', design: 550, layers: [{ n: 1.46, d: 188.4 }, { metal: 'Ag', d: 150 }] } }, { type: 'mirror', id: 'B', name: 'B', x: 0, y: 0, angle: 0, length: 25, coat: { mode: 'stack', design: 633, layers: [0, 1, 2].flatMap(() => [{ n: 2.3, d: 68.8 }, { n: 1.46, d: 108.4 }]) } }, { type: 'mirror', id: 'C', name: 'C', x: 0, y: 40, angle: 0, length: 25, reflect: 100 }]));
+      const at = n => { V.look([-150, 0, 120], [0, 0, 75]); V.drawMs(1); const cv = D.querySelector('.rt-v3d'), k = cv.width / cv.clientWidth, q = V.screenOf(n), c = D.createElement('canvas'); c.width = c.height = 5; const g = c.getContext('2d'); g.drawImage(cv, Math.round(q.x * k) - 2, Math.round(q.y * k) - 2, 5, 5, 0, 0, 5, 5); const d = g.getImageData(0, 0, 5, 5).data, m = [0, 0, 0]; for (let i = 0; i < 100; i++) if (i % 4 < 3) m[i % 4] += d[i] / 25; return m.map(Math.round); };
+      try {
+        await V.set(true);
+        for (const th of ['dark', 'light']) { pick(th); V.stats(); for (const n of ['A', 'B', 'C']) out[th + n] = at(n); }
+      } finally { pick('light'); await V.set(false); }
+      const ok = Object.values(out).every(c => Math.max(...c) - Math.min(...c) <= 14 && Math.max(...c) > 60);
+      if (!ok) console.warn('mirror backs', JSON.stringify(out));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A right-drag in 3D turns the view about its middle, wherever it is pressed: the part zoomed to stays in the picture',
     why: 'the view turned about the point pressed, so a press at the edge swung the bench out of the picture (SP-124). A bench of a mirror and eight screens. Centred on the mirror and pressed on a screen at the edge: the mirror stays within 1 px as the view turns 90\u00b0 and tips. Zoomed in with the wheel on a screen at the far corner, slid till that is in the middle, and turned as far from a press at the edge: it stays within 25 px of the middle, and a face of the cube then keeps it there. Dragged down, the camera still goes down (1 each)',
     want: 4, tol: 0, unit: ' of 4',

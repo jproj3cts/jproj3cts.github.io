@@ -15,6 +15,7 @@ import {
   scanBench, metricBare, metricRaw, metricRead, metricText, metricTexts, metricsOf, monteCarloGen, plotGone, optimiseGen, optimiseSaid, runStudy, scanGen, scanPeaks,
   scanValue, sensitivityGen, studyJob
 } from './optimise.js';
+import { fmtNum } from '../core/format.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
 import { benchBox, boxNote, limitText, mainPanel, naming, panelsToggle, phoneSheet, readEntry, refusalText, showAboutPart, sideTab } from './panel.js';
@@ -813,19 +814,37 @@ export function wireTours() {
     nBox.addEventListener('input', () => boxNote(nBox, ''));
     nBox.addEventListener('dblclick', () => nBox.select());
     SW_FILL.scan = keep => {
-      const was = varSel.value;
+      const was = varSel.value, had = varTab; varTab = project.tab;
       varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, settingName(el, path) + ' of ' + sweptPart(el))));      // (the setting first: a closed box too narrow for both cuts the part's name)
-      if ([...varSel.options].some(o => o.value === was)) varSel.value = was;
+      if (!varSel.options.length) varSel.append(h('option', { value: '', disabled: '', selected: '' }, 'none: press \u223f beside a setting'));
+      // (the one picked, or with another of the bench's tabs on show since, or none yet, one of the tab on show)
+      const has = [...varSel.options].map(o => o.value), here = allSweeps().find(([el]) => onTab(el));
+      if (has.includes(was) && (had === project.tab || !here)) varSel.value = was; else if (here) varSel.value = here[0].id + '|' + here[1];
       nameVar();
       fillTargets(targetSel);
+      if (varSel.value !== was) targetHere();
       measure();
       if (studyJob && studyJob.tab === 'scan') return;       // (one under way: its plot, till it ends)
       if (keep && shown && shown === STUDIES.scan) showScan(); else clearScan();
     };
     // the scan on show and the state it was last drawn in: where its setting was, and whether the bench had changed since
     let shown = null, shownAt = null, shownOld = false;
-    const nameVar = () => { const o = varSel.selectedOptions[0]; varSel.title = o ? o.textContent : ''; };
-    varSel.addEventListener('change', nameVar);
+    const nameVar = () => { const o = varSel.selectedOptions[0]; varSel.title = o && o.value ? o.textContent : ''; nameRange(); };
+    // (its From and To, set on the Play tab)
+    const nameRange = () => {
+      const [id, path] = varSel.value.split('|'), el = getEl(id), sw = el && el.sweeps && el.sweeps[path], box = document.getElementById('scanRange');
+      const u = sw ? swUnit(el, path) : '';
+      box.parentElement.hidden = !sw;
+      box.textContent = sw ? fmtNum(sw.min) + ' to ' + fmtNum(sw.max) + (u ? (u === '\u00b0' ? '' : ' ') + u : '') : '';
+    };
+    /* what is measured is on the tab of the setting scanned, where that tab has something to measure: light stays on its tab */
+    let varTab = null;
+    const targetHere = () => {
+      const el = getEl(varSel.value.split('|')[0]), T = getEl(targetSel.value);
+      if (!el || !T || T.bench === el.bench) return;
+      const to = measurable().find(e => e.bench === el.bench); if (to) targetSel.value = to.id;
+    };
+    varSel.addEventListener('change', () => { nameVar(); targetHere(); measure(); });
     const clearScan = () => { shown = null; result.textContent = ''; plotGone(cv); cv.style.opacity = ''; setBox.replaceChildren(); setBox.hidden = true; };
     /* where the reading was best, as the metric's goals have it: its first goal if that is the smallest or the largest
        (the smallest of its size for a reading that counts either way of 0, as the optimiser does); a metric first
@@ -881,6 +900,7 @@ export function wireTours() {
     SW_SYNC.scan = () => {
       if (studyJob) return;
       if (famBox._again) famBox._again();
+      nameRange();
       if (!shown || STUDIES.scan !== shown) return;
       const el = getEl(shown.id), v = el && getPath(el, shown.path);
       if ((typeof v === 'number' ? v : null) !== shownAt || behind(shown) !== shownOld) showScan();

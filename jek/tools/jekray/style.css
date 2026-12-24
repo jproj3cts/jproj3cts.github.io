@@ -1365,25 +1365,29 @@
      pointed at, a line under each row */
   .rt-dock .rt-rows { gap: 0; margin-bottom: 0.2rem; }
   .rt-dock .rt-rows > .rt-f { display: grid; grid-template-columns: 8rem minmax(0, 1fr); align-items: center; column-gap: 0.6rem; margin: 0; min-height: 1.7rem; border-bottom: 1px solid var(--jek-line); }
-  #sweepsDock .rt-rows > .rt-f > label { grid-column: 1; grid-row: 1; margin: 0; font-size: 0.875rem; font-weight: 400; color: var(--jek-ink-soft); line-height: 1.2; padding: 0.15rem 0; }
+  #sweepsDock .rt-rows > .rt-f > label, #sweepsDock .rt-rows > .rt-f > .rt-fname { grid-column: 1; grid-row: 1; margin: 0; font-size: 0.875rem; font-weight: 400; color: var(--jek-ink-soft); line-height: 1.2; padding: 0.15rem 0; }
   #sweepsDock .rt-rows > .rt-f > :nth-child(2) { grid-column: 2 / 3; grid-row: 1; width: 100%; min-width: 0; box-sizing: border-box; }
   #sweepsDock .rt-rows > .rt-f > select, #sweepsDock .rt-rows > .rt-f > input { height: 1.5rem; padding: 0 0.3rem; text-align: right; text-align-last: right; background: transparent; border: 1px solid transparent; border-radius: 2px;
     color: var(--jek-ink); font-size: 0.875rem; font-weight: 600; box-shadow: none; }
   #sweepsDock .rt-rows > .rt-f > select { font-family: var(--jek-sans); cursor: pointer; }
   #sweepsDock .rt-rows > .rt-f > input { font-family: var(--jek-mono); }
+  #sweepsDock .rt-rows > .rt-f > output { text-align: right; font: 600 0.8125rem var(--jek-sans); font-variant-numeric: tabular-nums; color: var(--jek-ink-soft); padding: 0 0.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sweepsDock .rt-rows > .rt-f[hidden] { display: none; }
   #sweepsDock .rt-rows > .rt-f > select:hover, #sweepsDock .rt-rows > .rt-f > input:hover { border-color: var(--jek-line-2); }
   #sweepsDock .rt-rows > .rt-f > select:focus, #sweepsDock .rt-rows > .rt-f > input:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; }
   #sweepsDock .rt-rows > .rt-f > input:focus { text-align: left; }
   /* the Scan tab, whole at a laptop's height: its names no wider than their words, a choice too long for one line on two
      (ui/tours.js fitWords), its plot's PNG and CSV on the line of the reading under the pointer */
   .rt-dock-two[data-swpane="scan"]:not([hidden]) { grid-template-columns: minmax(280px, 1fr) minmax(0, 1.2fr); }
-  .rt-dock [data-swpane="scan"] .rt-rows > .rt-f { grid-template-columns: 5.9rem minmax(0, 1fr); column-gap: 0.5rem; }
+  .rt-dock [data-swpane="scan"] .rt-rows > .rt-f { grid-template-columns: 5.9rem minmax(0, 1fr); column-gap: 0.5rem; min-height: 1.35rem; }
+  #sweepsDock [data-swpane="scan"] .rt-rows > .rt-f > :is(select:not(.rt-two), input) { height: 1.35rem; }
+  #sweepsDock [data-swpane="scan"] .rt-rows > .rt-f > :is(label, .rt-fname) { padding: 0; }
   #sweepsDock .rt-rows > .rt-f > select.rt-two { height: 2.4rem; line-height: 1.15; white-space: normal; }
   [data-swpane="scan"] .rt-lread { line-height: 1.75rem; height: 1.75rem; margin: 0; padding-right: 6.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   [data-swpane="scan"] .rt-lread + .rt-saverow { margin: -1.75rem 0 0; min-height: 1.75rem; align-self: flex-end; }
   #scanPlot[style*="display: block"] ~ .rt-scan-what { display: none; }          /* (what the tab does, said where its plot will be) */
   [data-swpane="scan"] > div > .rt-actions { flex-wrap: wrap; gap: 0.3rem 0.4rem; }
-  [data-swpane="scan"] > div > .rt-actions .rt-btn { padding: 0.25rem 0.7rem; max-width: 100%; box-sizing: border-box; }
+  [data-swpane="scan"] > div > .rt-actions .rt-btn { padding: 0.15rem 0.7rem; max-width: 100%; box-sizing: border-box; }
   /* a study's plot fills the height its column has (redrawn as it changes: plotSize in ui/optimise.js) */
   .rt-dock-two > div:last-child { display: flex; flex-direction: column; }
   .rt-dock-two > div:last-child > * { flex: none; }

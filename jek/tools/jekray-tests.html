@@ -4662,6 +4662,26 @@ const TESTS = [
     },
   },
   {
+    name: 'The Scan form starts on the bench tab on show, measures there, gives the setting\u2019s From and To, and says how to sweep one when there is none',
+    why: 'with two tabs it offered the first tab\u2019s setting and screen while the second was on show, a box with nothing in it said nothing, and the range scanned was only on the Play tab (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      const on = (t, x) => [{ type: 'source', id: 'S' + t, name: 'S' + t, x: -40, y: 0, bench: 'b' + t }, { type: 'lens', id: 'L' + t, name: 'L' + t, x: 0, y: 0, angle: 0, bench: 'b' + t, sweeps: { x: sw(-x, x) } }, { type: 'screen', id: 'C' + t, name: 'Cam' + t, x: 60, y: 0, angle: 180, bench: 'b' + t }];
+      const open = async els => { J.load({ format: 'jekray', version: 1, benches: [{ id: 'b1', name: 'One', view: { cx: 0, cy: 0, scale: 4 } }, { id: 'b2', name: 'Two', view: { cx: 0, cy: 0, scale: 4 } }], tab: 'b2', elements: els }); await wait(40); $('btnScan').click(); await wait(40); };
+      const now = () => [$('scanVar').value, $('scanTarget').value, ($('scanRange') || {}).textContent, $('scanVar').selectedOptions[0] && $('scanVar').selectedOptions[0].textContent];
+      try {
+        await open([...on(1, 5), ...on(2, 7.5)]); const a = now();
+        $('scanVar').value = 'L1|x'; $('scanVar').dispatchEvent(new W.Event('change', { bubbles: true })); const b = now();
+        $('sweepsClose').click(); await wait(20);
+        const bare = on(2, 1); delete bare[1].sweeps; await open(bare); const c = now();
+        const ok = a[0] === 'L2|x' && a[1] === 'C2' && a[2] === '-7.5 to 7.5 mm' && b[1] === 'C1' && b[2] === '-5 to 5 mm' && c[0] === '' && /^none: press/.test(c[3]) && $('scanRange').parentElement.hidden;
+        if (!ok) console.log('scan form', JSON.stringify([a, b, c]));
+        return ok ? 1 : 0;
+      } finally { $('sweepsClose').click(); }
+    },
+  },
+  {
     name: 'A scan\u2019s curve is broken across the steps that read nothing',
     why: 'a part that covered the light for some steps had them drawn through, as if read (1 = as described)',
     want: 1, tol: 0, unit: '',

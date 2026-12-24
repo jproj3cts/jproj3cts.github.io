@@ -11238,6 +11238,21 @@ const TESTS = [
     },
   },
   {
+    name: 'A menu opened by pointing at its name is not shut by the first click on that name, however long after; the next one shuts it',
+    why: 'File open, the pointer moved on to View, which opened, and the click a second and more later shut it: a click within the second did not. A menu opened by a click is shut by the next (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), file = D.getElementById('btnFile'), view = D.getElementById('btnView'), vm = D.getElementById('viewMenu'), got = [];
+      if (D.getElementById('fileMenu').hidden) file.click();
+      const r = view.getBoundingClientRect(); view.dispatchEvent(new W.PointerEvent('pointerenter', { clientX: r.left + 9, clientY: r.top + 9, pointerType: 'mouse' }));
+      got.push(!vm.hidden); await new Promise(q => setTimeout(q, 1300));
+      for (let i = 0; i < 4; i++) { view.click(); got.push(!vm.hidden); }
+      if (!vm.hidden) view.click();
+      if (got.join() !== 'true,true,false,true,false') throw new Error(got.join());
+      return 1;
+    },
+  },
+  {
     name: 'A menu of the bar stays open while the pointer heads down into it across the next menu\u2019s name; along the bar, or at rest on that name, the next one opens',
     why: 'the straight way from Edit to the right of its Undo line crosses View, which opened under the pointer: the click on Undo refitted the view',
     want: 1, tol: 0, unit: ' (1 = as described)',

@@ -534,9 +534,9 @@ export function wirePacks() {
   const shows = new Map();
   for (const [bId, mId] of [['btnFile', 'fileMenu'], ['btnEdit', 'editMenu'], ['btnView', 'viewMenu'], ['btnSettings', 'settingsMenu'], ['btnTools', 'toolsMenu'], ['btnSweeps', 'sweepsMenu'], ['btnHelpMenu', 'helpMenu'], ['btnAcct', 'acctMenu'], ['btnMore', 'moreMenu']]) {
     const btn = document.getElementById(bId), menu = document.getElementById(mId);
-    let tip = '', pointed = -Infinity;
+    let tip = '', pointed = false;
     const show = on => {
-      menu.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      menu.hidden = !on; pointed = false; btn.setAttribute('aria-expanded', on ? 'true' : 'false');
       // (its button's tooltip put away while it is open: it would lie over the menu's first lines)
       if (on && btn.title) { tip = btn.title; btn.removeAttribute('title'); } else if (!on && tip) { if (!btn.title) btn.title = tip; tip = ''; }
       if (!on) return;
@@ -551,12 +551,12 @@ export function wirePacks() {
     };
     btn.addEventListener('click', e => {
       e.stopPropagation();
-      // (a click that follows the pointing that opened it is the same wish, to open it: it does not shut it again)
-      if (!menu.hidden && performance.now() - pointed < 1000) return;
+      // (the first click after the pointing that opened it is the same wish, to open it, however long after: the next shuts it)
+      if (!menu.hidden && pointed) { pointed = false; return; }
       show(menu.hidden);
     });
     shows.set(btn, show);
-    if (btn.closest('.rt-menubar')) barAim(btn, menu, () => { btn.click(); pointed = performance.now(); });    // as a click opens it: the Edit menu sets its items then
+    if (btn.closest('.rt-menubar')) barAim(btn, menu, () => { btn.click(); pointed = true; });    // as a click opens it: the Edit menu sets its items then
     menu.addEventListener('click', e => { if (e.target.closest('button')) show(false); });
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) show(false); });
     // Escape shuts it, and only it: heard before the bench's own keys, which would drop the selection

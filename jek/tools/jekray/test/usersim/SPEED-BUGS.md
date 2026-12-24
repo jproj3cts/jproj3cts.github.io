@@ -279,3 +279,47 @@ Checked, the page, 3D and freezes among SP-100 to SP-157, 23 Dec 2026 (by anothe
 - **For the owner**: SP-107 (with SP-131: two faults in the 2D engine, 90.0% where 68.7% is right; built on `hold2-physics`), SP-121 (2D recentred after Fit or a zoom in 3D), SP-123 (when the save card opens), SP-124 (3D turns about the point
   pressed; dragging down lowers the view), SP-137 (the 2D/3D buttons move with the panel).
 - **Gone with the fixes**: SP-119 (mostly), SP-122, SP-125, SP-126, SP-127, SP-136, SP-155; likely SP-108, SP-128. **Known**: SP-109 (US-112).
+
+**Fixed (branch fix2-labels)**: SP-140 a78ccb37, SP-106 and SP-132 d8c6f582, SP-103 51e593e3, SP-105 813eba97, SP-110 and SP-133 (the caption) cdc51af2, SP-146 d5f29fdc, SP-144 794c29b1, SP-101 192cab89 (words, till the owner chooses).
+**New, SP-177**: on a bench lit only from fibres a new "Dielectric HR" coating, and a mod's waveplate, are designed for 633 nm (`benchNms`, state/elements.js).
+
+# The laptop's batch 5, 23 Dec 2026 (B22S B22E C22E F27S, on 33327b4b, before any fix): reported, not checked
+| No. | What was seen | Visit, note |
+|---|---|---|
+| SP-164 | A double slit 1 to 2 mm apart: the profile's outer fringes zigzag and are uneven, at the finest accuracy a false broad fringe at 120 µm, no warning (perhaps SP-34, SP-35) | C22E 7, 8, 10 |
+| SP-165 | Accuracy put back to Normal in the middle of a slow calculation: 8 s before the quick answer, as if the old one ran on | C22E 12 |
+| SP-166 | "This field will take about 10 s" took 19 to 22, and is shown behind the Custom accuracy window; with SP-150 | C22E 9, 11 |
+| SP-167 | "of the light" on two screens is of both lasers on one and of one laser on the other (13.65% and 28.36% for nearly equal powers), unsaid | B22E 6 |
+| SP-168 | An iris says it stops 4.411% where exp(-2 x 2.5²/2²) is 4.394% | B22E 2 |
+| SP-169 | From one open menu to the next: the click shuts the one that hovering opened | F27S 3 |
+| SP-170 | Going to 3D or back starts a sweep's field render again from step 0, three times over (perhaps SP-86) | F27S 7, 8, 12, 13 |
+| SP-171 | A mirror or cube dropped in a beam turns itself, unsaid, away from the way its icon shows | B22E 3 |
+| SP-172 | A drag from an icon on the parts rail places nothing: only its list opens | J27S 1, B22E 1, C22E 1 |
+| SP-173 | The diffracted field drawn at a focus thinner than a pixel leaves a gap, as if the light stopped | B22S 5 |
+| SP-174 | The lock-in example opens, once its box is moved, with "Overloaded", and full scale 0 with no unit | F27S 14 |
+| SP-175 | System focal length and back focal distance do not say which arm they follow past a splitter | B22S 1 |
+| SP-176 | With a panel pinned, a drag opens a second one over the part being dragged | C22E 4 |
+Seen again: SP-1 and SP-2 (B22S 2, B22E 5, C22E 6, F27S 4), SP-52 (B22S 4), SP-100 and SP-141 (F27S 10, 11), SP-64 and SP-127 (F27S 5), SP-121 (twice), SP-123 (all four visits), SP-109, SP-110, SP-133, SP-43.
+
+# The laptop's batch 6, 24 Dec 2026 (J25S J21S J25E J21E, on 9ffb05bd, with about 50 fixes in): reported, not checked
+| No. | What was seen | Visit, note |
+|---|---|---|
+| SP-178 | Edit, Duplicate of all 40 parts holds the page for 18 s with the menu open and nothing said (17 763, 17 783 and 18 296 ms); 16 parts 2.4 s, 8 parts 1 s | J21S 1, 2, J21E 1, 5, J25S 5, 6, J25E 5 |
+| SP-179 | 96 parts, diffracted field: Laser 1's line is not drawn, though Detector 1 reads 0.4189 mW from the field; it comes back with Mirror 11 turned and goes again on Undo | J21S 8, 9, J21E 10, 11, 13 |
+| SP-180 | A duplicate lands a few mm from the original: overlapping mirrors make cavities nobody meant, worked out for 5 s or more | J25S 5, J21S 3, J25E 6, 7 |
+| SP-181 | A drag begun on a selected part of a group over an unselected one takes the unselected one, and the selection is lost | J21S 4, J21E 3, 6 |
+| SP-182 | A round turning handle over another part's name label: the label's part is taken instead | J21E 12 |
+| SP-183 | The wheel does nothing with the pointer over the overview map, which appears under the pointer on zooming | J21S 6 |
+| SP-184 | 3D: a face of the view cube pressed with the view off the bench shows an empty black window | J25E 4 |
+| SP-185 | 3D: Fly is only a small bird icon, not in the View menu, and moves by keys alone | J25S 3, J25E 3 |
+| SP-186 | 3D: a drag of 16 parts starts 0.5 to 1 s behind the hand | J25S 7 |
+| SP-187 | 3D takes 4.7 to 6 s to open on forty.jekray, the 2D page still for up to 1.3 s at a time | J25S 1, J25E 1 |
+Seen again, before fix2-speed is in: the light gone or stale in a drag (SP-1, SP-2; J21S 5, J21E 7, 9). SP-123 (all four), SP-124, SP-159, SP-163.
+
+# Paused by the owner, 24 Dec 2026, 00:15 UTC: where everything is
+- **qa-campaign-2** holds all merged so far. Not yet had: a full run of JEKray's suite, the release notes in news.mjs.
+- **fix2-labels** (done, f368273f): merges cleanly. One browser check failed under load after a trial merge, "The Optics designer while it optimises"; to be repeated alone before the merge.
+- **fix2-speed** (code done to ea740620, qa-campaign-2 merged in, its tests pass): its before and after timings were being taken; a change to jekray-tests.html is not committed.
+- **fix2-view**: SP-100 and SP-141 committed (81d65c38); the rest of its list is under way and not committed.
+- **hold2-physics** (for the owner's yes, never merged before it): SP-115, SP-118, SP-116 committed; SP-130 and SP-117 under way and not committed; SP-131 with SP-107, and SP-101, to do.
+- **To check**: SP-140 to SP-187 not fixed above. **Visits left**: the laptop's five (E23S E23E B23E B23D C24S, on the final build), and the server's.

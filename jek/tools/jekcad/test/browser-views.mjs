@@ -91,7 +91,39 @@ export async function checkViews(b, base, ok, shot) {
   await view('front'); await wait(200);
   { const n = (await J(() => window.JEKcad.app.result.parts.length)), c = [(await seen([15, 10, 10], 1))[0], (await seen([45, 10, 10], 1))[0]]; await shot(q, 'views-section');
     ok('The cut faces of two parts that touch are not the one shade (CB-150)', n === 2 && c.every(x => x[0] > x[2] + 60) && Math.max(...c[0].map((v, i) => Math.abs(v - c[1][i]))) > 25, JSON.stringify([n, c])); }
+  // the front half is cut away: seen from above, nothing there is lit up or chosen, by a click or in a box, and what was
+  // chosen before the cut is not drawn there; the half kept is as ever
+  { const [lo2, hi2] = await J(() => window.JEKcad.app.result.parts[0].bbox), y0 = lo2[1], y1 = hi2[1], ym = (y0 + y1) / 2, x0 = lo2[0], z = hi2[2], xm = x0 + 11;
+    await J(v => { const e = document.getElementById('secAt'); e.value = String(-v); e.dispatchEvent(new Event('input', { bubbles: true })); }, ym); await wait(200);
+    const lit = async w => { const c = await at(w); await q.mouse.move(c[0], c[1], { steps: 2 }); await wait(120); return J(() => (window.JEKcad.app.hover || {}).kind || '-'); };
+    const chosen = async w => { await click(w); await wait(150); const s = await J(() => window.JEKcad.app.sel.map(x => x.kind).join() || '-'); await q.keyboard.press('Escape'); await J(() => { window.JEKcad.app.sel = []; window.JEKcad.selectPick(null, true); }); return s; };
+    const orange = async w => (await seen(w)).some(c => c[0] > 180 && c[2] < 110), gone = [[xm, y0, z], [x0, y0, z], [x0, y0 + 5, z], [xm, y0 + 4, z]], kept = [[xm, y1, z], [x0, y1, z], [x0, y1 - 5, z], [xm, y1 - 4, z]];
+    const boxed = async () => { const a = await at([x0 - 4, y1 + 4, z]), c = await at([x0 + 64, y0 - 4, z]); await q.mouse.move(...a); await q.mouse.down(); await q.mouse.move(...c, { steps: 4 }); await q.mouse.up(); await wait(200); const s = await J(y => { const K = window.JEKcad, L = K.app.sel.filter(x => x.kind === 'edge'); return [L.length, L.filter(x => { const p = K.app.result.parts.find(y => y.id === x.part), g = p.edgeGroups, e = p.seg.subarray(6 * g[2 * x.index], 6 * (g[2 * x.index] + g[2 * x.index + 1])); for (let k = 1; k < e.length; k += 3) if (e[k] > y - 0.01) return false; return true; }).length]; }, ym); return s; };
+    const toggle = () => J(() => document.getElementById('btnSection').click());
+    await view('top'); await J(() => { window.JEKcad.app.sel = []; });
+    const cutAway = []; for (const w of gone) cutAway.push(await lit(w), await chosen(w));
+    const there = []; for (const w of kept) there.push(await lit(w), await chosen(w));
+    const inBox = await boxed(); await J(() => { window.JEKcad.app.sel = []; });
+    await toggle(); await wait(200);
+    const whole = []; for (const w of gone) whole.push(await lit(w), await chosen(w));
+    const allBox = await boxed(); await J(() => { window.JEKcad.app.sel = []; });
+    await click([xm, y0, z]); await q.mouse.move(5, 5); await wait(200); const before = await orange([xm, y0, z]); await toggle(); await wait(250); const after = await orange([xm, y0, z]);
+    ok('In a section nothing on the half cut away is lit up or chosen, an edge, a corner or a face, by a click or in a box (CB-189)', cutAway.every(x => x === '-' || x === 'plane') && there.join() === 'edge,edge,vertex,vertex,edge,edge,face,face' && whole.join() === there.join() && inBox[0] > 0 && inBox[1] === 0 && allBox[1] > 0, JSON.stringify([cutAway, there, whole, inBox, allBox]));
+    ok('… and an edge chosen before the cut is not drawn where it was cut away (CB-189)', before && !after, JSON.stringify([before, after]));
+    await J(() => { window.JEKcad.app.sel = []; window.JEKcad.selectPick(null, true); }); }
   await J(() => document.getElementById('btnSection').click());
+
+  /* ---------- Pierce and Intersection on a wall of no plain kind ---------- */
+  { const d = newDoc(), s = newFeature(d, 'sketch', { plane: { std: 'top' }, ents: [{ id: 'el', t: 'ellipse', c: [0, 5], rx: 30, ry: 18, rot: 0 }], cons: [], dims: [] }); s.hide = true; d.features.push(s, newFeature(d, 'extrude', { sketch: s.id, regions: [[0, 5]], depth: '20', op: 'new' })); await load(d);
+    await q.click('[data-feature="sketch"]'); await q.click('.cad-frow-p[data-plane="front"]'); await q.waitForFunction(() => window.JEKcad.sketchOn() && window.JEKcad.app.sketch.F, null, { timeout: 15000 }).catch(() => {}); await wait(400);
+    await J(() => { window.JEKcad.turnStep('up'); window.JEKcad.turnStep('up'); }); await wait(400);
+    const tool = async t => { await q.click('[data-skgroup="use"]'); await q.click('[data-skpick="' + t + '"]'); }, ents = t => J(k => window.JEKcad.app.sketch.f.ents.filter(e => e.t === k).map(e => (e.c || [...e.a, ...e.b]).map(v => +v.toFixed(3))), t), rim = a => [30 * Math.cos(a), 5 + 18 * Math.sin(a), 20], X = 30 * Math.sqrt(1 - 25 / 324);
+    // the top rim clicked at the front, right of the middle, then left of it: neither piece goes through the plane itself
+    await tool('pierce'); await click(rim(-1.2)); await wait(500); const one = await ents('point'); await tool('pierce'); await click(rim(-1.95)); await wait(500); const two = await ents('point');
+    await tool('usex'); await click([4, -8, 20]); await wait(600); const cut2 = await ents('line');
+    await J(() => window.JEKcad.cancelSketch()); await settle();
+    ok('Pierce on any piece of a smooth rim gives the place it goes through the plane nearest the click (CB-192)', one.length === 1 && two.length === 2 && [X, -X].every((x, i) => near(two[i][0], x, 2e-3) && near(two[i][1], 20, 1e-3)), JSON.stringify([one, two]));
+    ok('Intersection of an extruded ellipse with a plane through it brings in four lines (CB-191)', cut2.length === 4 && cut2.every(e => near(Math.abs(e[0]), X, 2e-3) && near(Math.abs(e[2]), X, 2e-3)), JSON.stringify(cut2)); }
 
   /* ---------- the cube, and the browser's own menu ---------- */
   await load(block(40, 30, 20).d);

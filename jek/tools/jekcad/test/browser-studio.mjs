@@ -266,5 +266,34 @@ export async function checkAsmRows(b, base, ok, shot) {
   ok('A mate’s row says where it stands and its limits (CB-29)', r1.includes('at ' + +pz[2].toFixed(2) + ' mm') && r2.includes('at ' + +pm[2].toFixed(2) + ' mm (limits 0 to 40 mm)'), JSON.stringify([r1, r2, pz, pm]));
   const names = await q.evaluate(() => ({ inst: [...document.querySelectorAll('#instList .nm')].map(x => x.textContent), bom: [...document.querySelectorAll('#bomTable tbody tr')].map(x => x.textContent), tabs: window.JEKcad.file().tabs.map(t => t.name) }));
   ok('Parts of two Part Studios are told apart by the studio’s name, in the list, the mates and the bill (CB-27)', names.inst[0].includes('(' + names.tabs[0] + ')') && names.inst[1].includes('(' + names.tabs[1] + ')') && r1.includes('(' + names.tabs[1] + ')') && names.bom.length === 2 && names.bom.every((t, i) => t.includes('(' + names.tabs[i] + ')')) && !qe.length, JSON.stringify([names, r1, qe]));
+  // the block turning about an upright axis through its middle, held by a corner of its top: the corner goes round with the
+  // pointer, from above and at a slant, wherever the block's own origin is
+  const turn = async view => {
+    await q.evaluate(([a, c]) => { const K = window.JEKcad, A = K.app.asm, con = (id, o, z) => ({ inst: id, o, x: [1, 0, 0], z: [0, 0, z] }); K.checkpoint(); Object.assign(A.instances[1], { p: [15, 15, 20], q: [0, 0, 0, 1] }); A.mates = [{ id: 'mturn', name: 'Revolute 1', t: 'revolute', a: con(c, [5, 5, 0], -1), b: con(a, [20, 20, 20], 1) }]; K.changed(); }, ids); await settle();
+    await q.evaluate(v => window.JEKcad.viewFrom(v), view); await q.waitForTimeout(600);
+    const hand = t => at([20 + 5 * Math.cos(t), 20 + 5 * Math.sin(t), 35]), h0 = await hand(-0.6);
+    await q.mouse.move(...h0); await q.mouse.down(); for (let k = 1; k <= 12; k++) await q.mouse.move(...await hand(-0.6 + Math.PI / 2 * k / 12)); await q.mouse.up(); await settle();
+    return q.evaluate(() => { const I = window.JEKcad.app.asm.instances[1]; return [2 * Math.atan2(I.q[2], I.q[3]) * 180 / Math.PI, I.q[0], I.q[1]].map(v => +v.toFixed(3)); });
+  };
+  const tops = [await turn('top'), await turn('iso')];
+  ok('A part on a revolute mate turns with the pointer: taken a quarter round, it is turned a quarter, seen from above and at a slant (CB-190)', tops.every(v => near(v[0], 90, 3) && v[1] === 0 && v[2] === 0), JSON.stringify(tops));
+  // its turn set (by its handle or in the panel) is the turn it has; on a slider, which lets it turn no way, it stays put
+  const set = await q.evaluate(ids2 => { const K = window.JEKcad, A = K.app.asm, I = A.instances[1], z = a => [0, 0, Math.sin(a / 2), Math.cos(a / 2)]; K.poseInstance(ids2[1], I.p, z(0.5)); const r = [2 * Math.atan2(I.q[2], I.q[3])]; A.mates[0].t = 'slider'; K.poseInstance(ids2[1], [15, 15, 30], [0, 0, 0, 1]); const p = I.p.slice(), q0 = I.q.slice(); K.poseInstance(ids2[1], [p[0] + 1, p[1], p[2] + 4], z(0.3)); return [...r, ...p.map((v, i) => I.p[i] - v), ...q0.map((v, i) => I.q[i] - v)]; }, ids); await settle();
+  ok('A part’s turn is kept where its mate leaves it free, and moves nothing where it does not (CB-188)', near(Math.abs(set[0]), 0.5, 1e-6) && set.slice(1).every(v => Math.abs(v) < 1e-9), JSON.stringify(set));
+  // in a section of the assembly, an edge of the half cut away is not chosen, and one of the half kept is
+  await q.evaluate(() => { window.JEKcad.viewFrom('top'); document.getElementById('btnSection').click(); const s = document.getElementById('secAt'); s.value = '-20'; s.dispatchEvent(new Event('input', { bubbles: true })); }); await q.waitForTimeout(600);
+  const over = async w => { const c = await at(w), o = await q.locator('#over').boundingBox(); return q.evaluate(([x, y]) => (window.JEKcad.pickAt(x, y) || {}).kind || '-', [c[0] - o.x, c[1] - o.y]); };
+  const sec = [await over([0, 8, 10]), await over([8, 0, 10]), await over([0, 32, 10]), await over([8, 40, 10])];
+  await q.evaluate(() => document.getElementById('btnSection').click()); sec.push(await over([0, 8, 10]), await over([8, 0, 10]));
+  ok('In an assembly’s section, too, nothing on the half cut away is chosen (CB-189)', sec.join() === '-,-,edge,edge,edge,edge', sec.join());
+  // a slider made by two clicks, the block's bottom right edge to the plate's top right one: the block stays where it is along it
+  await q.evaluate(() => { const K = window.JEKcad, A = K.app.asm; K.checkpoint(); A.mates = []; Object.assign(A.instances[1], { p: [60, -20, 0], q: [0, 0, 0, 1] }); K.changed(); }); await settle();
+  await q.evaluate(() => { window.JEKcad.viewFrom('iso'); }); await q.waitForTimeout(600);
+  const press = async w => { const c = await at(w); await q.mouse.move(c[0], c[1], { steps: 2 }); await q.waitForTimeout(80); await q.mouse.click(c[0], c[1]); await q.waitForTimeout(200); };
+  await q.click('[data-asm="slider"]'); await q.waitForSelector('#matePanel'); await press([70, -15, 0]); await press([40, 20, 10]);
+  const look = await q.evaluate(() => { const m = window.JEKcad.as.mate; return { on: [m.a, m.b].map(c => c && c.on).join(), p: m.look && m.look[1].p }; });
+  await shot(q, 'rest-mate'); await q.click('#mateOk', { timeout: 4000 }).catch(() => {}); await settle();
+  const made = await q.evaluate(() => { const A = window.JEKcad.app.asm; return { n: A.mates.length, p: A.instances[1].p }; }), said = await q.evaluate(() => (document.querySelector('[data-mateid] ') || {}).textContent || '');
+  ok('A slider from an edge to an edge leaves the part where it is along the line, in the preview and once made (CB-188)', look.on === 'edge,edge' && !!look.p && made.n === 1 && look.p.every((v, i) => near(v, made.p[i], 1e-6)) && [-20, -10].some(y => near(look.p[1], y, 1e-3)) && /at -?35 mm/.test(said) && !qe.length, JSON.stringify([look, made, said, qe]));
   await q.close();
 }

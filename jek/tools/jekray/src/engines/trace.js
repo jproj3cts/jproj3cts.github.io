@@ -2107,7 +2107,10 @@ function traceSceneAsPosed() {
         if (hole && isQ && !hitSeg && hit.el && hit.kind !== 'iris' && !(splits && hit.facet)) {
           const [, lyP] = toLocal(hit.f, px, py);
           const rEl = hit.el.type === 'lens' ? Math.max(hit.semi, (hit.el.diameter || 0) / 2) : hit.semi;
-          if (rEl > 0 && rEl + Math.hypot(lyP, hH) <= hole * (1 + 1e-9) + 1e-9) {
+          // (or so nearly fits, a lens a hair off the axis of the one the light went round, that less of the light than
+          // makes a branch lands on what sticks out into it: a Gaussian's share between the hole's edge and there)
+          const out = rEl + Math.hypot(lyP, hH), bw = beamAt(qr, qi, nCur, nm, m2Env(src)).w;
+          if (rEl > 0 && (out <= hole * (1 + 1e-9) + 1e-9 || 1 - Math.exp(-2 * (out * out - hole * hole) / (bw * bw)) < SPLIT_MIN)) {
             evt = bypassEvent(hit, by3({ el: hit.el.id, kind: 'split', semi: hit.semi, ly: lyP, cth: 1, A: 1, C: 0, D: 1, n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy] }));
             skipEl = hit.el.id; last = null; pts.length -= 2;
             continue;

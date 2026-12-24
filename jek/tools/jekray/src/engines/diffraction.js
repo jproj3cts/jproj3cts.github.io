@@ -14,7 +14,7 @@ import {
 } from './field.js';
 import { VF_NA, polMaps, vfApply, vfAt, vfPupil } from './vector-focus.js';
 import { vfFar } from './pupil-sum.js';
-import { cdft, cmulPhase, field2I, field2Line2, fieldComps, interp2, popStats2 } from './field2d.js';
+import { cdft, cmulPhase, field2Piece, field2I, field2Line2, fieldComps, interp2, popStats2 } from './field2d.js';
 import { openCutoff, popJ, popKeyOf, popRun, segW } from './beam-tree.js';
 import { beamFrame, legRaw } from './phase-screen.js';
 import { besselJ0, besselJ01, quadFactors, sinCosTo } from '../core/special.js';
@@ -1144,13 +1144,25 @@ export function mapFieldTo(D, u, v, o) {
   return true;
 }
 
+/* The piece of a 2D arrival a mode of a face reads: near, how far from the face's centre it reaches; where that is no more than
+   48 samples across, the field there from its own series (field2Piece). A wider mode has samples enough within it */
+const pieces = new WeakMap();
+function pieceNear(h2, near) {
+  const G = h2.G, hx = near * Math.abs(h2.p), hy = near * Math.sqrt(1 + (h2.vs || 0) ** 2), xc = -h2.ly * h2.p, yc = -(h2.lz || 0);
+  const m = Math.max(hx / G.ax.d, hy / G.ay.d);
+  if (!(m <= 24)) return null;
+  let K = pieces.get(G);
+  const key = [xc, yc, hx, hy].join();
+  if (!K || K.key !== key) pieces.set(G, K = { key, xc, yc, hx, hy, P: field2Piece(G, xc, yc, 4 * Math.ceil(m) + 12) });
+  return K;
+}
 /* One arrival's complex field at a point on a screen or diode (u along it, v out of the
    plane), as [s re, s im, p re, p im], p with its parity sign: from the field's own
    components on the 2D engine, from the profile and the Jones vector on the round one */
-export function segFieldAt(h2, sYx, sYy) {
+export function segFieldAt(h2, sYx, sYy, near) {
   const G2 = h2.G, two = h2.sg.eng === '2d', k = 2 * Math.PI * G2.n / G2.lam0, b = h2.sg.b;
   const cz = sYx * b.dx + sYy * b.dy;                    // how far along the beam a step along the screen goes
-  const S1 = two ? null : popFine(G2), r = S1 && S1.x;
+  const S1 = two ? null : popFine(G2), r = S1 && S1.x, P2 = two && near ? pieceNear(h2, near) : null;
   const bR = two ? 0 : (G2.sphere ? -k / (2 * G2.z) : 0);
   const bx = two ? (popInside(G2.ax.z, G2.ax.zR) ? 0 : -k / (2 * G2.ax.z)) : 0;
   const by = two ? (popInside(G2.ay.z, G2.ay.zR) ? 0 : -k / (2 * G2.ay.z)) : 0;
@@ -1167,12 +1179,15 @@ export function segFieldAt(h2, sYx, sYy) {
       if (i0 < 0 || j0 < 0 || i0 >= G2.N - 1 || j0 >= G2.N - 1) return null;
       const tx = fx - i0, ty = fy - j0, o = j0 * G2.N + i0, N2 = G2.N;
       const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
-      const bl = A => w00 * A[o] + w10 * A[o + 1] + w01 * A[o + N2] + w11 * A[o + N2 + 1];
+      const px = P2 && Math.abs(x - P2.xc) <= P2.hx && Math.abs(y - P2.yc) <= P2.hy ? P2.P : null;
+      // (as a mode takes it, by the field's own series; else by straight lines between the samples, as a screen's map does)
+      const bl = near ? (R, I) => px ? interpL(px, x - P2.xc, y - P2.yc, px[R], px[I]) : interpL(G2, x, y, G2[R], G2[I])
+        : (R, I) => [R, I].map(k => { const A = G2[k]; return w00 * A[o] + w10 * A[o + 1] + w01 * A[o + N2] + w11 * A[o + N2 + 1]; });
       ph += bx * x * x + by * y * y;
       const c = Math.cos(ph), sn = Math.sin(ph), rot = (a, b2) => [a * c - b2 * sn, a * sn + b2 * c];
-      const S = rot(bl(G2.re), bl(G2.im));
+      const S = rot(...bl('re', 'im'));
       if (!G2.re2) return [S[0] * J[0] - S[1] * J[1], S[0] * J[1] + S[1] * J[0], S[0] * J[2] - S[1] * J[3], S[0] * J[3] + S[1] * J[2]];
-      const P = rot(bl(G2.re2), bl(G2.im2));
+      const P = rot(...bl('re2', 'im2'));
       return [S[0], S[1], g * P[0], g * P[1]];
     } else {
       const q = Math.hypot(x, y);

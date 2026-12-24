@@ -1086,19 +1086,16 @@ function fieldArrivalsOf(el, legs, n) {
   return legs.map((h2, i) => {
     const b = h2.sg.b, src = getEl(h2.sg.src);
     if (!src) return null;
-    const fn = segFieldAt(h2, sYx, sYy), hx = h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;
+    const fn = segFieldAt(h2, sYx, sYy, el.type !== 'fibre' ? half * Math.SQRT2 : el.mm ? el.core / 2 * 1e-3 : 3.5 * tipModeW(el, b.nm)), hx = h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;
     // power per unit area of the face: |E|^2 over the beam's representative power, the beam's cross-section met at a slant
     const sc = Math.sqrt(Math.abs(h2.p) * hx / (h2.sg.repr || 1));
     const fieldAt = (u, v) => { const E = fn(u, v); return E ? [E[0] * sc, E[1] * sc, E[2] * sc, E[3] * sc] : null; };
     // where it lands: four widths round it, across (stretched by its slant) and up
     const wx = (h2.st.wx || h2.st.w) / (Math.abs(h2.p) || 1), wy = h2.st.wy || h2.st.w, c = h2.lz || 0;
     const win = [h2.ly - 4 * wx, h2.ly + 4 * wx, c - 4 * wy, c + 4 * wy];
-    // its power on the whole of it (the face's share of it is the reader's to take)
-    const N = 96, du = (win[1] - win[0]) / N, dv = (win[3] - win[2]) / N;
-    let pin = 0;
-    for (let ii = 0; ii < N; ii++) for (let j = 0; j < N; j++) { const E = fieldAt(win[0] + (ii + 0.5) * du, win[2] + (j + 0.5) * dv); if (E) pin += E[0] ** 2 + E[1] ** 2 + E[2] ** 2 + E[3] ** 2; }
-    pin *= du * dv;
-    const Jb = popJ(b), jn = Math.hypot(Jb[0], Jb[1], Jb[2], Jb[3]) || 1, Jn = Math.sqrt(pin);
+    // its power on the whole of it, from the field's own samples (the face's share of it is the reader's to take)
+    // (a polarised field on the 2D engine carries its Jones vector itself; any other is its profile's, times the beam's)
+    const Jb = popJ(b), jn = Math.hypot(Jb[0], Jb[1], Jb[2], Jb[3]) || 1, Jn = Math.sqrt(h2.st.power / (h2.sg.repr || 1)) * (h2.G.re2 ? 1 : jn);
     const [ldx, ldy] = toLocalDir(f, b.dx, b.dy), lam0 = b.nm * 1e-6;
     return { fieldAt, win: [Math.max(win[0], -half), Math.min(win[1], half), Math.max(win[2], -half), Math.min(win[3], half)],
       J: Jb.map(v => v / jn * Jn), Jn, nm: b.nm, lam0, coh: h2.sg.coh, src, b: (lastTrace.beams || [])[h2.sg.i] || b,

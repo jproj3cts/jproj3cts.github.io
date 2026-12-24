@@ -75,9 +75,9 @@
             <button type="button" role="menuitem" id="btnSaveFile" data-icon="save" data-need="account" data-what="save the bench as a file">Save as .jekray<span class="k">Ctrl+S</span></button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" hidden>Save to cloud</button>
             <button type="button" role="menuitem" id="btnCloudFork" data-icon="fork" hidden title="Carry on in a new cloud bench, leaving this one as it is">Fork this bench…</button>
-            <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="history" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">History of this bench…</button>
+            <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="cloudhist" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">Cloud history…</button>
             <button type="button" role="menuitem" data-icon="link" data-click="btnShare" data-need="pro" data-what="share a link">Share a link…</button>
-            <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Versions this browser kept as you worked, and before you opened something else">Earlier versions…</button>
+            <button type="button" role="menuitem" id="btnSnaps" data-icon="pagehist" title="Versions this browser kept as you worked, and before you opened something else">Versions kept in this browser…</button>
             <button type="button" role="menuitem" id="btnNotes" data-icon="quote" title="What this bench is, where it comes from, what was assumed">Bench notes…</button>
             <div class="sep"></div>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="import" id="importSub">Import
@@ -561,7 +561,7 @@
   </dialog>
 
   <dialog class="rt-dialog rt-wide" id="snapsDialog" aria-labelledby="snapsTitle">
-    <h2 id="snapsTitle">Earlier versions</h2>
+    <h2 id="snapsTitle">Versions kept in this browser</h2>
     <p>This browser keeps copies of your bench: every few minutes as you work, when the page is closed, and before another bench takes its place. Opening one replaces what is on the bench, which is kept here too.</p>
     <div class="rt-snaps" id="snapsList"></div>
     <div class="rt-actions"><button class="rt-btn primary" id="snapsClose">Close</button></div>
@@ -656,7 +656,7 @@
   </dialog>
   <dialog class="rt-dialog" id="newDialog">
     <h2>Start a new bench?</h2>
-    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Earlier versions. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
+    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Versions kept in this browser. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
     <div class="rt-actions">
       <button class="rt-btn" id="newCancel">Keep working</button>
       <button class="rt-btn primary" id="newConfirm">Clear the bench</button>

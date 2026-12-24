@@ -51,7 +51,7 @@ function cloudKeep() {
 }
 function setBenchName(name) { project.name = name; document.getElementById('projName').value = name; }
 export const saver = cloudSaver({
-  thing: 'bench', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
+  thing: 'bench', keptIn: 'File \u203a Versions kept in this browser', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
   content: () => JSON.stringify(benchToSave()), name: () => project.name, setName: setBenchName, keep: () => cloudKeep(),
   say: text => cloudSay(text), toast: (text, bad, action) => toast(text, bad, action),
   open: (id, still) => cloudOpen(id, undefined, still),
@@ -163,7 +163,7 @@ export function newCloudBench(ws, folder, saveThis, then) {
   const sayWhere = () => {
     const w = places.find(x => x.id === where.value), inFolder = where.value === ws && folder;
     note.textContent = (w.kind === 'personal' ? 'Yours alone, in My benches' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + (inFolder ? ', in the folder you are looking at.' : '.') +
-      (!saveThis && project.elements.length ? ' What is on the bench now is kept in Earlier versions (File menu).' : '');
+      (!saveThis && project.elements.length ? ' What is on the bench now is kept in File \u203a Versions kept in this browser.' : '');
   };
   where.addEventListener('change', sayWhere); sayWhere();
   const go = h('button', { class: 'rt-btn primary', type: 'button', id: 'cloudNewMake' }, saveThis ? 'Save' : 'Make it');

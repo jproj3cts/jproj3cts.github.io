@@ -20,7 +20,7 @@ const CMD_USES = {
   btnMeasure: 'distance length ruler angle how far', btnDisplay: 'hide show names labels text theme', btnNamesUp: 'labels text', btnNamesDown: 'labels text', btnNamesFixed: 'labels text',
   btnNames3d: 'hide show labels', btnFly3d: 'walk first person camera 3d', btnLightRays: 'light model ray tracing', btnLightEnv: 'light model beam envelope', btnLightField: 'light model waves wave optics diffraction interference fringes',
   btnPlayAll: 'animate animation move run', btnSweepsWin: 'animate animation move vary', btnScan: 'graph plot against', btnOptimise: 'best improve', btnTol: 'errors monte carlo', btnExportVideo: 'animate animation movie film',
-  btnFit: 'show all everything zoom', btnZoomSel: 'find centre', btnView3d: 'perspective', btnShowPanel: 'side panel properties list of parts readout hide show close', btnNotes: 'text description', btnSnaps: 'recover restore backup',
+  btnFit: 'show all everything zoom', btnZoomSel: 'find centre', btnView3d: 'perspective', btnShowPanel: 'side panel properties list of parts readout hide show close', btnNotes: 'text description', btnSnaps: 'earlier versions history recover restore backup', btnCloudHist: 'history of this bench earlier versions compare restore',
   btnLightFade: 'faint brightness', btnHelp: 'keys hotkeys', btnExportPicture: 'image screenshot', dup: 'copy again another', del: 'remove', rot: 'turn spin', undo: 'back', viewAddPart: 'insert new', group: 'join together', ungroup: 'separate',
 };
 /* why an item greyed is, and what would let it be used */

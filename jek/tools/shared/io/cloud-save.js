@@ -208,7 +208,7 @@ export function cloudSaver(app) {
       }
       Object.assign(link, { version: out.version, name: out.name || link.name, base: mark, sent: [], dirty: false });
       tell({ id: link.id, version: out.version, name: out.name });
-    } catch (err) { app.toast('The last changes to \u201c' + link.name + '\u201d did not reach the cloud. They are in Earlier versions, in this browser.', true); }
+    } catch (err) { app.toast('The last changes to \u201c' + link.name + '\u201d did not reach the cloud. They are in ' + (app.keptIn || 'Earlier versions, in this browser') + '.', true); }
   }
   /* opts: checkpoint (kept in the history: Save to cloud), over (saved over a newer one, which is kept first), keepalive
      (the page may be closing), quiet */

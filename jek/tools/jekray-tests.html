@@ -10539,7 +10539,7 @@ const TESTS = [
   },
   {
     name: 'The menus: Settings holds the light and the accuracy, View › Display… ticks as the items it stands for, Search commands still finds what moved, Optics designer… designs the selection or starts one',
-    why: 'Settings › Rays sets the light model; View › Display… shows Grid holes ticked, and unticking it there takes the holes off the bench; Search commands finds Grid holes under View › Display and Earlier versions under File › Open recent; File › Export › Picture of the bench… opens its window (1 when all hold)',
+    why: 'Settings › Rays sets the light model; View › Display… shows Grid holes ticked, and unticking it there takes the holes off the bench; Search commands finds Grid holes under View › Display and Versions kept in this browser under File, by its old name too, and it and Cloud history have an icon each; File › Export › Picture of the bench… opens its window (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       J.load(bench('menus', [src({ name: 'A', gauss: true, w0: 1 }), screen({ name: 'Sc', x: 80 })]));
@@ -10557,7 +10557,7 @@ const TESTS = [
         doc.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
         const cd = doc.getElementById('cmdDialog'), input = cd.querySelector('input');
         const find = q => { input.value = q; input.dispatchEvent(new W.Event('input')); return [...cd.querySelectorAll('li[role="option"]')].map(li => li.querySelector('.rt-cmdpath').textContent + ' | ' + li.querySelector('.rt-cmdname').textContent); };
-        const found = find('dark').includes('View › Display › Theme | Dark') && find('grid holes').includes('View › Display | Grid holes on the bench') && find('earlier versions').includes('File | Earlier versions…');
+        const found = find('dark').includes('View › Display › Theme | Dark') && find('grid holes').includes('View › Display | Grid holes on the bench') && ['earlier versions', 'kept in this browser'].every(q => find(q).includes('File | Versions kept in this browser…')) && doc.getElementById('btnCloudHist').textContent === 'Cloud history…' && ['btnCloudHist', 'btnSnaps'].every(id => doc.querySelectorAll('#fileMenu [data-icon="' + doc.getElementById(id).dataset.icon + '"]').length === 1);
         cd.close();
         doc.getElementById('btnExportPicture').click(); await wait(50);
         const pic = dlg.open && doc.getElementById('infoTitle').textContent === 'Picture of the bench' && !!doc.getElementById('rtPicGo');
@@ -12252,7 +12252,7 @@ const TESTS = [
   },
   {
     name: 'File › Open recent lists what was opened, and opening over unsaved changes says where they went',
-    why: 'with the bench changed and not saved, the Michelson example opened from the gallery says the bench is kept in Earlier versions; File › Open recent then lists the Michelson first, and choosing it opens it (1 when all hold)',
+    why: 'with the bench changed and not saved, the Michelson example opened from the gallery says the bench is kept in File › Versions kept in this browser; File › Open recent then lists the Michelson first, and choosing it opens it (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), wait = async (f, n = 120) => { for (let k = 0; k < n && !f(); k++) await new Promise(r => setTimeout(r, 25)); return f(); };
@@ -12261,7 +12261,7 @@ const TESTS = [
       D.getElementById('btnEdit').click(); D.querySelector('#editMenu [data-edit="rot"]').click();    // an edit: not saved
       D.getElementById('btnExamples').click(); D.querySelector('#galleryDialog [data-demo="michelson"]').click();
       const opened = await wait(() => J.byName('Fixed mirror'));
-      const said = /Earlier versions/.test(D.getElementById('toast').textContent);
+      const said = /Versions kept in this browser/.test(D.getElementById('toast').textContent);
       D.getElementById('btnFile').click();
       const first = D.querySelector('#recentMenu button');
       const listed = !!first && /Michelson/.test(first.textContent) && /example/.test(first.textContent);

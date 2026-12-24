@@ -132,7 +132,8 @@ function swFold(folded) {
   swKeep({ folded });
 }
 
-/* the dock opened at a tab (or the one it was last on); with a sweep's key (sweepKey), at that sweep's row */
+/* the dock opened at a tab (or the one it was last on); with a sweep's key (sweepKey), at that sweep's row, or on Scan with it
+   as the setting to scan */
 export function openSweeps(tab, focus) {
   const P = swPrefs();
   tab = tab || P.tab || 'play';
@@ -143,10 +144,14 @@ export function openSweeps(tab, focus) {
   if (opening) { swFilled = new Set(); swSigCheck(); dock.hidden = false; swHeight(P.h || 300); }
   if (dock.classList.contains('rt-folded')) swFold(false);
   if (opening) swTakesRoom(focus);
-  if (focus) { swFilled.delete('play'); swSigCheck(); }
+  if (focus) { swFilled.delete(tab); swSigCheck(); }
   swShow(tab);
   swBusyNow();
-  if (focus) {
+  if (focus && tab === 'scan') {
+    const pick = document.getElementById('scanVar'), from = document.getElementById('scanFrom');
+    if (pick.value !== focus) { pick.value = focus; pick.dispatchEvent(new Event('change')); }
+    from.focus({ preventScroll: true });
+  } else if (focus) {
     const row = [...document.querySelectorAll('#swPlayList tr[data-k]')].find(r => r.dataset.k === focus);
     if (row) {
       row.scrollIntoView({ block: 'nearest' });
@@ -157,6 +162,8 @@ export function openSweeps(tab, focus) {
     }
   }
 }
+/* a setting's ∿ pressed: its row on Play, or, with the dock open on Scan, the setting to scan there */
+export const sweepPressed = key => { const dock = swDock(); openSweeps(!dock.hidden && dock.dataset.tab === 'scan' ? 'scan' : 'play', key); };
 export function closeSweeps() {
   const dock = swDock();
   if (dock.hidden) return;

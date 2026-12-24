@@ -5092,6 +5092,33 @@ const TESTS = [
     },
   },
   {
+    name: 'With the Sweeps panel on Scan, a setting’s ∿ stays on Scan and picks the setting there, and From and To are edited there',
+    why: 'pressing ∿ jumped to Play, and a range could be set on the Play tab alone (SP-58, SP-205). A setting swept already is picked, one that is not is added; From typed on Scan is the sweep’s own, one Undo step; with the panel shut, or on Play, ∿ still opens Play (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.5, phase: 0, wave: 'sine' });
+      J.load(bench('scanpick', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ name: 'Lens', sweeps: { x: sw(-20, 20), y: sw(-2, 2) } }), screen({ name: 'Screen', x: 60 })]));
+      const tog = path => d.querySelector('#panel [data-path="' + path + '"]').closest('.rt-pcell, .rt-f, .rt-pt-row').querySelector('.rt-sweep-toggle'), tab = () => $('sweepsDock').dataset.tab;
+      const type = (box, v) => { box.focus(); box.value = v; box.dispatchEvent(new W.Event('input', { bubbles: true })); box.dispatchEvent(new W.Event('change', { bubbles: true })); };
+      const el = () => J.byName('Lens'), id = el().id;
+      try {
+        J.select('Lens'); await wait(60);
+        tog('y').click(); await wait(60); const shut = tab();
+        $('btnScan').click(); await wait(60); const first = $('scanVar').value;
+        tog('y').click(); await wait(60); const picked = [tab(), $('scanVar').value, $('scanFrom').value, $('scanTo').value];
+        tog('angle').click(); await wait(60); const added = [tab(), $('scanVar').value, !!el().sweeps.angle];
+        type($('scanFrom'), '-3'); type($('scanTo'), '4'); await wait(60);
+        const range = [el().sweeps.angle.min, el().sweeps.angle.max, $('scanFrom').value, $('scanTo').value];
+        $('scanN').value = '5'; $('scanN').dispatchEvent(new W.Event('change', { bubbles: true }));
+        $('btnUndo').click(); await wait(60); const undone = [el().sweeps.angle.min, el().sweeps.angle.max === 4];
+        d.querySelector('[data-swtab="play"]').click(); await wait(40); tog('y').click(); await wait(60); const play = tab();
+        const ok = shut === 'play' && first === id + '|x' && picked.join() === ['scan', id + '|y', '-2', '2'].join() && added.join() === ['scan', id + '|angle', true].join() && range.join() === '-3,4,-3,4' && undone[0] === -3 && !undone[1] && play === 'play';
+        if (!ok) console.log('scan pick', JSON.stringify([shut, first, picked, added, range, undone, play]));
+        return ok ? 1 : 0;
+      } finally { $('sweepsClose').click(); $('scanN').value = '41'; $('scanN').dispatchEvent(new W.Event('change', { bubbles: true })); }
+    },
+  },
+  {
     name: 'The Scan form starts on the bench tab on show, measures there, gives the setting\u2019s From and To, and says how to sweep one when there is none',
     why: 'with two tabs it offered the first tab\u2019s setting and screen while the second was on show, a box with nothing in it said nothing, and the range scanned was only on the Play tab (1 = as described)',
     want: 1, tol: 0, unit: '',
@@ -5099,7 +5126,7 @@ const TESTS = [
       const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
       const on = (t, x) => [{ type: 'source', id: 'S' + t, name: 'S' + t, x: -40, y: 0, bench: 'b' + t }, { type: 'lens', id: 'L' + t, name: 'L' + t, x: 0, y: 0, angle: 0, bench: 'b' + t, sweeps: { x: sw(-x, x) } }, { type: 'screen', id: 'C' + t, name: 'Cam' + t, x: 60, y: 0, angle: 180, bench: 'b' + t }];
       const open = async els => { J.load({ format: 'jekray', version: 1, benches: [{ id: 'b1', name: 'One', view: { cx: 0, cy: 0, scale: 4 } }, { id: 'b2', name: 'Two', view: { cx: 0, cy: 0, scale: 4 } }], tab: 'b2', elements: els }); await wait(40); $('btnScan').click(); await wait(40); };
-      const now = () => [$('scanVar').value, $('scanTarget').value, ($('scanRange') || {}).textContent, $('scanVar').selectedOptions[0] && $('scanVar').selectedOptions[0].textContent];
+      const now = () => [$('scanVar').value, $('scanTarget').value, $('scanFrom').value + ' to ' + $('scanTo').value + ' ' + $('scanRange').lastElementChild.textContent, $('scanVar').selectedOptions[0] && $('scanVar').selectedOptions[0].textContent];
       try {
         await open([...on(1, 5), ...on(2, 7.5)]); const a = now();
         $('scanVar').value = 'L1|x'; $('scanVar').dispatchEvent(new W.Event('change', { bubbles: true })); const b = now();

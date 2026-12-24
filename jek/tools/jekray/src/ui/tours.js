@@ -8,7 +8,7 @@ import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, traceScene, zOf } from '../engines/trace.js';
 import { H, W, requestRender, resize, selection, stage, sx, sy } from './render.js';
 import { drag, snapVal } from './pointer.js';
-import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, stopAll, syncPhases } from './sweeps.js';
+import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, stopAll, sweepEdited, sweepLimit, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy,
@@ -18,7 +18,7 @@ import {
 import { fmtNum } from '../core/format.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
-import { benchBox, boxNote, limitText, mainPanel, naming, panelsToggle, phoneSheet, readEntry, refusalText, showAboutPart, sideTab } from './panel.js';
+import { benchBox, boxNote, limitText, mainPanel, naming, numInput, panelsToggle, phoneSheet, readEntry, refusalText, showAboutPart, sideTab, withRefs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { designPro } from '../../../shared/ui/pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
@@ -847,12 +847,24 @@ export function wireTours() {
     // (another setting, detector or metric chosen since: the plot is not of what stands beside it)
     const other = S => varSel.value !== S.id + '|' + S.path || targetSel.value !== S.targetId || metricSel.value !== S.key;
     const nameVar = () => { const o = varSel.selectedOptions[0]; varSel.title = o && o.value ? o.textContent : ''; nameRange(); };
-    // (its From and To, set on the Play tab)
+    // its From and To: the sweep's own, as on the Play tab, and changed there or here
+    const varNow = () => { const [id, path] = varSel.value.split('|'), el = path ? getEl(id) : null, sw = el && el.sweeps && el.sweeps[path]; return sw ? { el, path, sw } : null; };
+    const range = document.getElementById('scanRange'), unitOf = h('span'), ends = [];
+    withRefs(() => { for (const [key, name] of [['min', 'from'], ['max', 'to']]) {
+      const box = numInput(key === 'min' ? 'scanFrom' : 'scanTo', () => { const q = varNow(); return q ? q.sw[key] : undefined; }, v => {
+        const q = varNow(); if (!q) return false;
+        q.sw[key] = sweepLimit(q.el, q.path, v) ?? v; sweepEdited(q.el, q.path, key);
+      }, { commit: true });
+      box.setAttribute('aria-label', 'Scan ' + name); ends.push(box);
+    } });
+    range.append(ends[0], ' to ', ends[1], ' ', unitOf);
+    ends[0].addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ends[1].focus(); ends[1].select(); } });
     const nameRange = () => {
-      const [id, path] = varSel.value.split('|'), el = getEl(id), sw = el && el.sweeps && el.sweeps[path], box = document.getElementById('scanRange');
-      const u = sw ? swUnit(el, path) : '';
-      box.parentElement.hidden = !sw;
-      box.textContent = sw ? fmtNum(sw.min) + ' to ' + fmtNum(sw.max) + (u ? (u === '\u00b0' ? '' : ' ') + u : '') : '';
+      const q = varNow();
+      range.parentElement.hidden = !q;
+      if (!q) return;
+      for (const box of ends) if (document.activeElement !== box) box.reread();
+      unitOf.textContent = swUnit(q.el, q.path);
     };
     /* what is measured is on the tab of the setting scanned, where that tab has something to measure: light stays on its tab */
     let varTab = null;

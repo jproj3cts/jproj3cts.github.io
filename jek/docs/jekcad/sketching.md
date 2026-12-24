@@ -10,7 +10,7 @@ description: "JEKcad's sketcher: the drawing tools, constraints inferred and add
 
 ## Where a sketch goes
 
-Click **Sketch**, then a plane or a flat face of a part. If a plane or flat face is already selected, the sketch goes on it straight away. Double-clicking a plane, in the view or in the feature list, starts a sketch on it too. Where a plane and a face lie over one another, a click on the face, or just beside its edge, takes the face; a click on the plane's name takes the plane. JEKcad says which one the sketch is on. On a face, the sketch's plane follows the face when the model changes. Round holes of that face that lie wholly inside what you draw are brought into the sketch when you finish it, so an extrude of the shape leaves them open; delete one from the sketch to cover it.
+Click **Sketch**, then a plane or a flat face of a part. If a plane or flat face is already selected, the sketch goes on it straight away. Double-clicking a plane, in the view or in the feature list, starts a sketch on it too. Where a plane and a face lie over one another, a click on the face, or just beside its edge, takes the face; a click on the plane's name takes the plane. JEKcad says which one the sketch is on. On a face, the sketch's plane follows the face when the model changes. It looks out of the part, on a chamfer or a mirrored part too, so an extrude above 0 adds outwards and a hole goes in. A sketch made on a chamfer or a mirrored part before this keeps the way it had until you choose the face again. Round holes of that face that lie wholly inside what you draw are brought into the sketch when you finish it, so an extrude of the shape leaves them open; delete one from the sketch to cover it.
 
 To sketch at a distance from a plane, first make a **Plane** feature offset from it.
 
@@ -63,8 +63,8 @@ Select shapes or points, then click a constraint in the sketch bar:
 | Coincident | Two points, or a point and a curve |
 | Horizontal, Vertical | Lines, or two points |
 | Parallel, Perpendicular | Two lines |
-| Tangent | A line or curve and a circle or arc; an ellipse and a line, circle or arc; a spline and another shape. Where the spline's end meets the other shape it leaves along it. Otherwise a line, circle or arc touches the spline part-way along. |
-| Curvature | A spline and the line, arc or spline its end meets: the spline's end leaves the same way and bends as much |
+| Tangent | A line or curve and a circle or arc; an ellipse and a line, circle or arc; a spline and another shape. Where the spline's end meets the other shape it leaves along it. From a line's or an arc's own end it runs on the way the line or arc was going, and does not double back over it, however it was drawn or is dragged. Otherwise a line, circle or arc touches the spline part-way along. |
+| Curvature | A spline and the line, arc or spline its end meets: the spline's end leaves the same way, running on from a line's or an arc's own end as Tangent does, and bends as much |
 | Equal | Lines (their lengths) or circles and arcs (their radii) |
 | Midpoint | A point and a line |
 | Concentric | Two circles or arcs |
@@ -109,7 +109,7 @@ For everything else press **D**, then click:
 
 The origin counts as a point. So do the corners of the model, and its straight and round edges count as lines and circles, so a hole can be dimensioned 10 mm from the edge of the part it is cut in.
 
-Type the value in the box that appears and press Enter. Esc takes back a dimension you have just made. Double-click a dimension to change it, whatever tool you have. With the select tool, drag a dimension's value to move it clear of the drawing.
+Type the value in the box that appears and press Enter. Esc takes back a dimension you have just made. Double-click a dimension to change it, whatever tool you have. A line's length stands where your second click was. Any other new dimension stands beside its shape, further out if another value is there already. With the select tool, drag a dimension's value to move it. Where you put it is saved with the sketch.
 
 A dimension that the others already fix is kept, and JEKcad tells you that it adds nothing. While it is there the others cannot be changed to anything else, so delete it to free them. If its value disagrees with the others it is refused, and the message gives the size they fix.
 
@@ -141,7 +141,7 @@ Select a free point or shape and drag it: the sketch is solved as it moves, keep
 | | Silhouette | Click a curved face of the model: its outline, seen square on to the sketch, comes in as lines, circles and splines held where they are. They follow the face when the model changes. |
 | | Pierce | Click an edge of the model that goes through the sketch's plane: a point comes in where it does, and follows the edge when the model changes. |
 | | Insert DXF | A DXF file's lines, circles, arcs, ellipses, splines, polylines and text come in where the file puts them, selected, ready to drag or Transform. Blocks are put in where the drawing places them, and a hatch comes in as its outlines. A drawing in inches, feet, centimetres or metres is turned into millimetres. Dimensions and pictures in the file are not read. |
-| | Insert a picture | A PNG, JPEG, WebP or GIF under 2 MB is drawn on the sketch's plane to trace over. Set its width and angle in its panel (double-click it to open the panel again) and drag it by its corner point. It comes in 100 mm wide, and the view moves back if that does not fit. It makes no regions and is saved in the file. |
+| | Insert a picture | A PNG, JPEG, WebP or GIF under 2 MB is drawn on the sketch's plane to trace over. Set its width and angle in its panel (double-click it to open the panel again; the panel closes with the sketch) and drag it by its corner point. It comes in 100 mm wide, and the view moves back if that does not fit. It makes no regions and is saved in the file. |
 | U | Use | Click edges of the model to project them into the sketch, fixed where they are. A straight or round edge follows the model when it changes. |
 
 Ctrl+C and Ctrl+V copy and paste shapes, with the constraints between them. Ctrl+Z and Ctrl+Shift+Z undo and redo inside the sketch, as do the arrows at the top and the **Edit** menu. **Edit › Delete** removes what is selected, as the Delete key does.

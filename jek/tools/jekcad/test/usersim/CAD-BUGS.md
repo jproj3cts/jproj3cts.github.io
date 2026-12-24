@@ -650,3 +650,6 @@ Undo, Finish and then the "Before opening" row). CB-178 at 1366 and 1400 px wide
 while a panel is open, their tip says why), CB-180, CB-181 (the same words everywhere; what was read before is read the same), CB-182, CB-183 (the fillet's and the chamfer's boxes
 in the bar too), CB-185 (a sketch's steps are kept with it, up to 300 kB; Undo's tip says where older copies are after a reload), CB-186.
 **Left:** CB-184 (what was finished is in the document and Undo brings it back). **The owner's:** CB-187 (left out on purpose now; I would show them).
+
+**Speed at e12c48b, the machine quiet:** 15 of 16 targets met (open 0.5 s; 240 shapes dragged with no freeze; 100 holes 0.45 s). Over: a plate with 400 holes, 2.57 s against 2 s.
+**More visits, on the owner's word (up to 80% of the week):** 12, tasks done before by someone else: I2S I5E C9N H6S D5S E4S I3D C5S G7S J5N@1024x612 D4N F5D, at e12c48b.

@@ -139,7 +139,7 @@ export const V3D = (() => {
     if (D || typeof document === 'undefined') return;
     const stage = document.getElementById('stage'), bench = document.getElementById('bench');
     if (!stage || !bench) return;
-    const cv = h('canvas', { class: 'rt-v3d', tabindex: '0', hidden: true, 'aria-label': '3D view of this tab. Right-drag to turn it, middle-drag to pan, scroll to zoom, click a part to select it.' });
+    const cv = h('canvas', { class: 'rt-v3d', tabindex: '0', hidden: true, 'aria-label': '3D view of this tab. Right-drag to turn it, middle-drag or Ctrl+right-drag to pan, scroll to zoom, click a part to select it.' });
     bench.after(cv);
     const b2 = h('button', { type: 'button', class: 'on', 'aria-pressed': 'true', title: 'The bench, from above (2D)', onclick: () => setOn(false) }, '2D');
     const b3 = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => setOn(true) }, '3D');
@@ -147,7 +147,7 @@ export const V3D = (() => {
     // the view's buttons, in the page's bar (page.html: Fly, the mouse, a picture); its parts' names in View; Fit is the bar's own
     const byId = id => document.getElementById(id) || h('button', { type: 'button', hidden: true });
     const flyBtn = byId('btn3dFly'), mouse = byId('btn3dMouse'), pngBtn = byId('btn3dPng'), nm = byId('btnNames3d');
-    const mouseSet = () => { mouse.setAttribute('aria-pressed', String(ctrl === 'trackpad')); mouse.classList.toggle('on', ctrl === 'trackpad');
+    const mouseSet = () => { mouse.setAttribute('aria-pressed', String(ctrl === 'trackpad')); mouse.classList.toggle('on', ctrl === 'trackpad'); cv.classList.toggle('turns', ctrl === 'trackpad');
       mouse.title = ctrl === 'trackpad' ? 'Mouse: trackpad (drag turns the view, Shift-drag pans). Click for a mouse' : 'Mouse: default (right-drag turns the view). Click for a trackpad'; };
     mouseSet();
     mouse.addEventListener('click', () => { ctrl = ctrl === 'trackpad' ? 'default' : 'trackpad'; try { localStorage.setItem('jek-3d-mouse', ctrl); } catch (e) { /* kept for this visit */ } mouseSet(); hintText(); });
@@ -190,7 +190,7 @@ export const V3D = (() => {
     D.touch = touch;
     // (two short lines: the rest of the mouse is on the page of the docs the 3D view has)
     const lines = touch ? ['One finger turns the view, two pan and zoom', 'Tap a part to move it, again to turn it']
-      : [(ctrl === 'default' ? 'Right-drag to turn the view, or click a face of the cube' : 'Drag to turn the view, or click a face of the cube') + ' \u00b7 ' + (ctrl === 'default' ? 'Scroll' : 'Pinch') + ' to zoom \u00b7 F to fit', 'Click a part to move it, again to turn it'];
+      : [(ctrl === 'default' ? 'Right-drag to turn the view, or click a face of the cube' : 'Drag to turn the view, or click a face of the cube') + ' \u00b7 ' + (ctrl === 'default' ? 'Ctrl+right-drag to slide it \u00b7 Scroll' : 'Two fingers to slide it \u00b7 Pinch') + ' to zoom \u00b7 F to fit', 'Click a part to move it, again to turn it'];
     D.hint.replaceChildren(h('div', null, lines[0]), h('div', null, lines[1] + draw));
   }
   /* the help shown, and gone again once the view has been turned (hintGo), or 10 s after the first press if it is not (hintSoon);

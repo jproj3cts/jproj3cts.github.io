@@ -18020,6 +18020,25 @@ const TESTS = [
     },
   },
   {
+    name: 'In 3D the pointer over the empty table says what a drag there does',
+    why: 'with a mouse a left drag on the empty table draws a selection box, and the pointer there was an open hand (SP-325): it is the plain arrow; for a trackpad, whose drag turns the view, it is the hand. The help says how to slide the view, each of its two lines still one line at a laptop\u2019s width. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), W = rigWin(), rig = document.getElementById('rig'), was = rig.style.width, wait = ms => new Promise(r => setTimeout(r, ms)), out = [], btn = D.getElementById('btn3dMouse');
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }] });
+      try {
+        rig.style.width = '1100px'; await V.set(true); await wait(200);
+        const cv = D.querySelector('.rt-v3d'), hint = D.querySelector('.rt-v3dhint'), tidy = () => { hint.classList.remove('faded'); return [...hint.children].every(d => d.offsetHeight < 24); };
+        const over = () => { V.pointer('pointermove', 5, cv.clientHeight - 5, { buttons: 0 }); return W.getComputedStyle(cv).cursor; };
+        out.push(over(), tidy(), /right-drag to slide/.test(hint.textContent));
+        btn.click(); try { out.push(over(), tidy(), /Two fingers to slide/.test(hint.textContent)); } finally { btn.click(); }
+        const ok = JSON.stringify(out) === '["default",true,true,"grab",true,true]';
+        if (!ok) console.log('3D pointer', JSON.stringify(out));
+        return ok ? 1 : 0;
+      } finally { rig.style.width = was; await V.set(false); await wait(100); }
+    },
+  },
+  {
     name: 'In 3D the table\u2019s edge shows from below',
     why: 'the bench looked at from under the table: along the middle of the table\u2019s near edge the picture has a line that stands out from the background; the table there was faded to 18%, all but gone, and the parts hung in the dark (SP-162) (the greatest step in brightness across it, of 255)',
     want: 255, tol: 215, unit: ' of 255',

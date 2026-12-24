@@ -10,13 +10,13 @@ description: "JEKcad's sketcher: the drawing tools, constraints inferred and add
 
 ## Where a sketch goes
 
-Click **Sketch**, then a plane or a flat face of a part. If a plane or flat face is already selected, the sketch goes on it straight away. Double-clicking a plane, in the view or in the feature list, starts a sketch on it too. On a face, the sketch's plane follows the face when the model changes. Round holes of that face that lie wholly inside what you draw are brought into the sketch when you finish it, so an extrude of the shape leaves them open; delete one from the sketch to cover it.
+Click **Sketch**, then a plane or a flat face of a part. If a plane or flat face is already selected, the sketch goes on it straight away. Double-clicking a plane, in the view or in the feature list, starts a sketch on it too. Where a plane and a face lie over one another, a click on the face, or just beside its edge, takes the face; a click on the plane's name takes the plane. JEKcad says which one the sketch is on. On a face, the sketch's plane follows the face when the model changes. Round holes of that face that lie wholly inside what you draw are brought into the sketch when you finish it, so an extrude of the shape leaves them open; delete one from the sketch to cover it.
 
 To sketch at a distance from a plane, first make a **Plane** feature offset from it.
 
 ## Drawing
 
-Line, rectangle, circle and arc each have several kinds. The button shows the kind last used, and the arrow beside it lists the others.
+The line of text at the foot of the view says what to click for the tool that is on. Line, rectangle, circle and arc each have several kinds. The button shows the kind last used, and the arrow beside it lists the others.
 
 | Key | Tool | How |
 |---|---|---|
@@ -141,7 +141,7 @@ Select a free point or shape and drag it: the sketch is solved as it moves, keep
 | | Silhouette | Click a curved face of the model: its outline, seen square on to the sketch, comes in as lines, circles and splines held where they are. They follow the face when the model changes. |
 | | Pierce | Click an edge of the model that goes through the sketch's plane: a point comes in where it does, and follows the edge when the model changes. |
 | | Insert DXF | A DXF file's lines, circles, arcs, ellipses, splines, polylines and text come in where the file puts them, selected, ready to drag or Transform. Blocks are put in where the drawing places them, and a hatch comes in as its outlines. A drawing in inches, feet, centimetres or metres is turned into millimetres. Dimensions and pictures in the file are not read. |
-| | Insert a picture | A PNG, JPEG, WebP or GIF under 2 MB is drawn on the sketch's plane to trace over. Set its width and angle in its panel (double-click it to open the panel again) and drag it by its corner point. It makes no regions and is saved in the file. |
+| | Insert a picture | A PNG, JPEG, WebP or GIF under 2 MB is drawn on the sketch's plane to trace over. Set its width and angle in its panel (double-click it to open the panel again) and drag it by its corner point. It comes in 100 mm wide, and the view moves back if that does not fit. It makes no regions and is saved in the file. |
 | U | Use | Click edges of the model to project them into the sketch, fixed where they are. A straight or round edge follows the model when it changes. |
 
 Ctrl+C and Ctrl+V copy and paste shapes, with the constraints between them. Ctrl+Z and Ctrl+Shift+Z undo and redo inside the sketch, as do the arrows at the top and the **Edit** menu. **Edit › Delete** removes what is selected, as the Delete key does.

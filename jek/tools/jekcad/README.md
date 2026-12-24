@@ -65,7 +65,7 @@ the content's `format`).
 node build.mjs            # writes ../jekcad.html, ../jekcad-dev.html, src/main.js, src/worker-main.js
 node build.mjs --check    # says whether the page is current
 node --test test/node/*.test.mjs    # the solver, the model, and the kernel on the vendored OpenCascade in Node
-node test/run.mjs         # the build, the Node tests and the browser suite (test/browser.mjs, the sketcher's in test/sketching.mjs, the dialogs' and lists' in test/browser-studio.mjs, picking, files and warnings in test/browser-model.mjs) in Playwright
+node test/run.mjs         # the build, the Node tests and the browser suite (test/browser.mjs, the sketcher's in test/sketching.mjs, the dialogs' and lists' in test/browser-studio.mjs, picking, files and warnings in test/browser-model.mjs, a file's optional fields in test/browser-fields.mjs) in Playwright
 node test/run.mjs --shots <folder>  # and keep pictures of the steps
 ```
 

@@ -1,6 +1,7 @@
 import { checkRetry, mockAccount } from '../../shared/test/cloud.mjs';
 import { mockStudio } from './studio.mjs';
 import { checkSketching } from './sketching.mjs';
+import { checkFields } from './browser-fields.mjs';
 import { checkModel } from './browser-model.mjs';
 import { checkAsmRows, checkStudio } from './browser-studio.mjs';
 import { checkDrawing } from './browser-drawing.mjs';
@@ -1160,6 +1161,7 @@ export async function check(pw, base, shots) {
     }
     await checkStudio(b, base, ok, shot);
     await checkModel(b, base, ok, shot);
+    await checkFields(b, base, ok, shot);
     await checkAsmRows(b, base, ok, shot);
     await checkDrawing(b, base, ok, shot);
   } catch (err) { ok('The suite ran to its end', false, err.message.split('\n').slice(0, 3).join(' ')); } finally { await b.close(); }

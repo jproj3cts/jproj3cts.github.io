@@ -51,8 +51,9 @@ export const pctThrough = v => v > 0 && pctNone(v) ? 'under 1e-10%' : v.toPrecis
 const wavesTxt = v => (+v.toPrecision(4)) + ' waves';
 const plainTxt = v => String(+v.toPrecision(5));
 /* a power of v mW in mW, \u00b5W or nW, whichever keeps its figures short; [its unit, mW per one of it] for a power of that size */
-const mwUnit = v => { const a = Math.abs(v); return a >= 1 || !(a > 0) ? ['mW', 1] : a >= 1e-3 ? ['\u00b5W', 1e-3] : ['nW', 1e-6]; };
-const mwTxt = v => { const [u, k] = mwUnit(v); return plainTxt(v / k) + ' ' + u; };
+const mwUnit = v => { const a = +Math.abs(v).toPrecision(5); return a >= 1 || !(a > 0) ? ['mW', 1] : a >= 1e-3 ? ['\u00b5W', 1e-3] : ['nW', 1e-6]; };
+/* (top: the largest of the powers said together, all in its unit; under 1e-14 of it is the arithmetic's own rounding, 0) */
+const mwTxt = (v, top = v) => { const [u, k] = mwUnit(top); return plainTxt(Math.abs(v) < 1e-14 * Math.abs(top) ? 0 : v / k) + ' ' + u; };
 
 export function refNm() {
   const s0 = project.elements.find(e => e.type === 'source');
@@ -141,9 +142,9 @@ export const METRICS = [
     getEl: el => { const L = loopOf(el); return L && !L.old && !L.refused ? L.u : null; } },
   { key: 'serr', fam: 'servo', on: 'servo', label: 'Error, where the loop ends (V)', fmt: plainTxt, goals: ['match', 'min', 'max'], absolute: true,
     getEl: el => { const L = loopOf(el); return L && !L.old && !L.refused ? L.e : null; } },
-  { key: 'psca', fam: 'field', on: 'particle', label: 'Scattered power (nW)', fmt: v => mwTxt(v * 1e-6), per: 1e-6, goals: ['max', 'match', 'min'],
+  { key: 'psca', fam: 'field', on: 'particle', label: 'Scattered power (nW)', fmt: (v, top = v) => mwTxt(v * 1e-6, top * 1e-6), per: 1e-6, goals: ['max', 'match', 'min'],
     getEl: el => { const S = scatterStudied(el); return S ? S.Psca * 1e9 : null; } },
-  { key: 'pcol', fam: 'field', on: 'particle', label: 'Scattered power collected (nW)', fmt: v => mwTxt(v * 1e-6), per: 1e-6, goals: ['max', 'match', 'min'],
+  { key: 'pcol', fam: 'field', on: 'particle', label: 'Scattered power collected (nW)', fmt: (v, top = v) => mwTxt(v * 1e-6, top * 1e-6), per: 1e-6, goals: ['max', 'match', 'min'],
     getEl: el => { const S = scatterStudied(el); return S ? S.collect.P * 1e9 : null; } },
   { key: 'pcsca', fam: 'field', on: 'particle', label: 'Scattering cross-section (nm\u00b2)', fmt: plainTxt, goals: ['max', 'match', 'min'],
     getEl: el => { const S = scatterStudied(el); return S ? S.Csca * 1e18 : null; } },
@@ -256,11 +257,14 @@ export function metricRaw(el, key) {
 }
 /* a measure's name for beside its reading, which has the unit where it is a power: "Scattered power", not "(nW)" */
 export const metricBare = (key, name) => (metricByKey(key) || {}).per ? name.replace(/ \([mn]W\)$/, '') : name;
-export function metricText(key, v) {
+/* (top: the largest of the readings said beside it, so that powers are all in one unit) */
+export function metricText(key, v, top) {
   const m = metricByKey(key);
   if (v === null || v === undefined || !isFinite(v)) return 'n/a';
-  return m ? m.fmt(v) : plainTxt(v);
+  return !m ? plainTxt(v) : m.per && isFinite(top) ? m.fmt(v, top) : m.fmt(v);
 }
+/* readings said in one sentence, each as metricText has it, the powers in the unit of the largest */
+export const metricTexts = (key, vs) => { const top = Math.max(...vs.filter(v => v !== null && isFinite(v)).map(Math.abs)); return vs.map(v => metricText(key, v, top)); };
 /* Everything becomes a minimisation: "match" uses the distance to the target and
    "largest" the negative, so one search routine serves them all. */
 function meritFor(el, key, goal, targetVal) {
@@ -634,7 +638,7 @@ export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
     if (px === null) { drawScan(cv, scan, key, best, opts); return ''; }
     const v = v0 + (px - A.l) / A.w * (v1 - v0), q = pts.reduce((a, b) => Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a);
     drawScan(cv, scan, key, best, opts, q);
-    return (opts.xShort || opts.x || 'value tried') + ' ' + scanValue(q.v, scan) + (opts.unit ? (opts.unit === '\u00b0' ? '' : ' ') + opts.unit : '') + ' \u00b7 ' + metricBare(key, opts.measure || (m ? m.label : '')) + ' ' + metricText(key, q.raw);
+    return (opts.xShort || opts.x || 'value tried') + ' ' + scanValue(q.v, scan) + (opts.unit ? (opts.unit === '\u00b0' ? '' : ' ') + opts.unit : '') + ' \u00b7 ' + metricBare(key, opts.measure || (m ? m.label : '')) + ' ' + metricText(key, q.raw, Math.max(Math.abs(y0), Math.abs(y1)));
   };
 }
 

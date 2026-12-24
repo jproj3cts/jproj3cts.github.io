@@ -18,7 +18,7 @@ import { RIGHT, drag, hitTest, setDrag, snapStep, snapVal } from './pointer.js';
 import { portWorld, portsOf } from '../engines/fibre.js';
 import { V3D } from './view3d.js';
 import { stopSweepsFor, updateSweepButtons } from './optimise.js';
-import { renderPanel, showSection, syncPanel } from './panel.js';
+import { panelWaits, renderPanel, showSection, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { benchIsOpening } from './opening.js';
@@ -390,7 +390,7 @@ const pasteOnce = fn => {
 };
 
 /* ---------- The right-click menu ---------- */
-export function hideCtxMenu() { const m = document.getElementById('ctxMenu'); if (m) m.hidden = true; }
+export function hideCtxMenu() { const m = document.getElementById('ctxMenu'); if (m) m.hidden = true; panelWaits(false); }
 export function showCtxMenu(x, y, items) {
   const m = document.getElementById('ctxMenu');
   m.replaceChildren(...items.map(it => it === '-' ? h('div', { class: 'sep' }) :
@@ -414,7 +414,7 @@ export function benchMenu(X, Y, hit, at, in3d) {
         '-', { label: 'Add a note here', fn: () => noteAt(snapVal(at[0]), snapVal(at[1])) }, { label: 'Add an arrow here', fn: () => arrowAt(snapVal(at[0]), snapVal(at[1])) }])]);
     return;
   }
-  if (!(hit.id === selectedId || extraSel.has(hit.id))) { setSelection(groupOf(hit).sort((a, b) => (b === hit) - (a === hit))); }
+  if (!(hit.id === selectedId || extraSel.has(hit.id))) { panelWaits(true); setSelection(groupOf(hit).sort((a, b) => (b === hit) - (a === hit))); }
   const list = selection(), n = list.length, locked = list.every(x => x.locked), one = n === 1 ? list[0] : null;
   const grouped = n > 1 && list.every(x => x.group && x.group === list[0].group);
   showCtxMenu(X, Y, [
@@ -851,7 +851,7 @@ export function wireActions() {
     const rect = canvas.getBoundingClientRect(), px = e.clientX - rect.left, py = e.clientY - rect.top, at = [wx(px), wy(py)];
     const hit = hitTest(px, py) || (labelAt(px, py) || {}).el || null, fh = hit || partsLocked() ? null : fibreAtPx(px, py);
     if (fh) {
-      setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender();
+      panelWaits(true); setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender();
       showCtxMenu(e.clientX, e.clientY, [
         { label: 'Straighten', off: !((fh.path && fh.path.length) || fh.ta != null || fh.tb != null), fn: () => { checkpoint(); fh.path = []; fh.ta = null; fh.tb = null; changed(true); } },
         { label: 'Delete fibre', key: 'Del', fn: () => removeFibre(fh) }]);

@@ -765,6 +765,10 @@ export function panelsToggle() {
   }
   renderPanel(); requestRender();
 }
+/* a right click's menu is open: a part it picked has its panel come out once the menu is gone, so that nothing on the
+   bench moves under it */
+let menuHolds = false;
+export function panelWaits(on) { const was = menuHolds; menuHolds = on; if (was && !on) { renderPanel(); requestRender(); } }
 export function renderPanel() {
   pins = pins.filter(pinOk);
   for (const [id, box] of pinBoxes) if (!pins.includes(id)) { box.remove(); pinBoxes.delete(id); }
@@ -781,8 +785,9 @@ export function renderPanel() {
   if (phone && picked) panelClosed = true;
   if (hidBy && picked && pickKey() !== hidBy.pick) hidBy = null;
   const benchPinned = pins.includes(BENCH_PIN);
-  const benchShows = !hidBy && !phone && !panelClosed && !benchPinned && !(picked && oneColumn());
-  const mainShows = !hidBy && (picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned);
+  const benchShows = !hidBy && !phone && !panelClosed && !benchPinned && !(picked && oneColumn() && !menuHolds);
+  const waits = menuHolds && picked && !phone && mainPanel.style.display === 'none';
+  const mainShows = !hidBy && !waits && (picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned);
   const opens = mainShows && mainPanel.style.display === 'none';
   benchBox.style.display = benchShows ? '' : 'none';
   mainPanel.style.display = mainShows ? '' : 'none';
@@ -799,7 +804,7 @@ export function renderPanel() {
   mainPanel.classList.toggle('rt-tall', sheetTall);
   // newly selected on a phone: kept clear of the sheet
   if (sel && sel.id !== sheetFor && mainShows) { sheetReveal(sel); if (opens && !phone) showBesidePanel(selection().length ? selection().map(e => e.id) : [sel.id]); requestRender(); }
-  sheetFor = sel ? sel.id : null;
+  if (!waits) sheetFor = sel ? sel.id : null;
   let after = mainPanel;
   for (const id of pins) {
     let box = pinBoxes.get(id);
@@ -863,12 +868,12 @@ export function holdScroll(box, want) {
   requestAnimationFrame(step);
 }
 function renderInto(box, el) {
+  panelSteps(box);
   const saved = panel;
   panel = box;
   refs = [];
   try { renderPanelBody(el); hooks.exercisePanel(box, el); } finally { box._refs = refs; panel = saved; refs = []; }
 }
-  panelSteps(box);
 /* a part's panel made in a box of the caller's, apart from the page's own (File › Export › Data reads the plots drawn in it) */
 export function panelInto(box, el) { renderInto(box, el); }
 /* ---------- A panel's sections ----------

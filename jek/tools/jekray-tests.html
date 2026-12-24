@@ -20304,6 +20304,28 @@ const TESTS = [
     },
   },
   {
+    name: 'A right click on a part moves nothing on the bench: its panel comes out when the menu goes',
+    why: 'the panel opened under the menu and the drawing slid 250 px to clear it (1 when the part is picked and its panel away while the menu is open, the view as it was, and the panel out after Escape, or at once for a menu item that is in it)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 6 }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }, { type: 'screen', id: 'C', name: 'C', x: -40, y: 0, angle: 0 }] });
+      J.select(null); await frames(3);
+      const r0 = cv.getBoundingClientRect(), right = r0.width - 30, v = J.serialize().view, x = v.cx + (right - r0.width / 2) / v.scale;
+      J.setParam('M', 'x', x); await frames(3);
+      const out = () => D.getElementById('panel').style.display !== 'none', menu = () => !D.getElementById('ctxMenu').hidden, picked = () => (J.selection ? J.selection() : [J.selected && J.selected()]).length > 0;
+      const click = async () => { const r = cv.getBoundingClientRect(), p = J.elScreen('M'); cv.dispatchEvent(new W.MouseEvent('contextmenu', { clientX: r.left + p[0], clientY: r.top + p[1], button: 2, bubbles: true, cancelable: true })); await frames(4); };
+      const was = J.elScreen('M').join(), away = !out(); await click();
+      const a = away && menu() && !out() && J.elScreen('M').join() === was;
+      D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await frames(4);
+      const b = !menu() && out() && /^M/.test(D.querySelector('#panel h2, #panel .rt-title, #panel').textContent) && J.elScreen('M')[0] < cv.clientWidth;
+      J.select(null); await frames(3); await click(); [...D.querySelectorAll('#ctxMenu button')].find(q => /^Colours/.test(q.textContent)).click(); await frames(2);
+      const c = out() && !menu();
+      if (!(a && b && c)) console.log('right click', JSON.stringify([a, b, c, away, out(), was, J.elScreen('M')]));
+      return a && b && c ? 1 : 0;
+    },
+  },
+  {
     name: 'A part\u2019s right-click menu opens its colours and moves its name',
     why: 'neither was there, and a name dragged on the bench moved the part',
     want: 1, tol: 0, unit: ' (1 = as described)',

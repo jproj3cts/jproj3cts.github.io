@@ -65,7 +65,7 @@ the content's `format`).
 node build.mjs            # writes ../jekcad.html, ../jekcad-dev.html, src/main.js, src/worker-main.js
 node build.mjs --check    # says whether the page is current
 node --test test/node/*.test.mjs    # the solver, the model, and the kernel on the vendored OpenCascade in Node
-node test/run.mjs         # the build, the Node tests and the browser suite (test/browser.mjs, the sketcher's in test/sketching.mjs, the dialogs' and lists' in test/browser-studio.mjs, picking, files and warnings in test/browser-model.mjs, a file's optional fields in test/browser-fields.mjs) in Playwright
+node test/run.mjs         # the build, the Node tests and the browser suite (test/browser.mjs, the sketcher's in test/sketching.mjs, the dialogs' and lists' in test/browser-studio.mjs, picking, files and warnings in test/browser-model.mjs, a file's optional fields in test/browser-fields.mjs, the view, its cube and section, the menus and a drawing's holds in test/browser-views.mjs) in Playwright
 node test/run.mjs --shots <folder>  # and keep pictures of the steps
 ```
 
@@ -110,7 +110,9 @@ view with OpenCascade's hidden-line removal (`drawingViews`: runs of points that
 what a dimension holds to (`drawLocate`: a corner or a round edge by the kernel's reference, so it follows the model).
 An end of a length can also be a place on an edge, by the optional `at` beside its `ref` (`normEnd`): `centre`, a round
 edge's centre, or `cut`, where the plane of the section the view shows crosses the edge, with `side` (a direction in the
-part's own frame) telling two crossings of one edge apart. Such a ref names a Hole feature's faces by the sketch point the
+part's own frame) telling two crossings of one edge apart; an angle's end can also be `rim`, the end of a round edge seen from the side,
+where a cone's outline ends. A diameter or radius on a Hole feature has the optional `firm` in its `ref` instead: the same
+edge by its faces' firm names (`holeRef`, `holeEdge`), used before `faces`; one saved without it is found as before. Such a ref names a Hole feature's faces by the sketch point the
 hole stands on (`firmOf` in the kernel: `h1.@p0.w`), because the names the kernel gives them are a count by position and
 change hands when a hole moves past another; `cutCorners` offers no corner whose edge has no such firm name.
 `core/drawing.js` is pure: the layout (third angle, the largest usual scale that fits), each dimension's lines

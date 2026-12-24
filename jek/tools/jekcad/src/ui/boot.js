@@ -19,7 +19,7 @@ import {
   regenPending, setCadTheme, setFile, themeNow, toast, undo, wireBusy, wireMenus
 } from './app.js';
 import {
-  V, cubePart, fit, flyStart, flyStop, flyTurn, turnStep, initView, pickAt, project, setMode, setSection, viewFrom,
+  V, cubeLabels, cubePart, editedEdges, fit, flyStart, flyStop, flyTurn, turnStep, initView, pickAt, project, setMode, setSection, viewFrom,
   viewPng, wireCube, wireFly
 } from './view3d.js';
 import {
@@ -120,8 +120,17 @@ function sectionApply() {
   secRange();
   const pl = STD_PLANES[document.getElementById('secPlane').value], at = parseFloat(document.getElementById('secAt').value) || 0, flip = document.getElementById('secFlip').checked;
   setSection({ n: pl.n, o: pl.n.map(v => v * at), flip });
-  document.getElementById('secAtOut').textContent = at.toFixed(1) + ' mm';
+  const box = document.getElementById('secAtBox');
+  if (document.activeElement !== box) box.value = String(+at.toFixed(3));
 }
+/* the offset typed: the slider goes there (past its end, to its end), and what is not a number is put back */
+document.getElementById('secAtBox').addEventListener('change', e => {
+  const r = document.getElementById('secAt'), v = parseFloat(e.target.value.replace(',', '.'));
+  r.step = 'any'; if (Number.isFinite(v)) r.value = String(v);
+  e.target.value = String(+(+r.value).toFixed(3)); sectionApply();
+});
+document.getElementById('secAtBox').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); });
+document.getElementById('secAt').addEventListener('pointerdown', e => { e.target.step = '0.1'; });
 for (const id of ['secPlane', 'secAt', 'secFlip']) document.getElementById(id).addEventListener('input', sectionApply);
 on('model', secRange);
 // the hint line: what the mouse does
@@ -163,5 +172,5 @@ window.JEKcad = {
   dr: DR, addOverall, deleteDim, drwPdf, drwDxf, fitSheet, removeView, setDrwTool, exportPdf, exportDxf, addSheet, setSheet, deleteSheet, setTol, editNote, exportBom,
   as: AS, addTab, switchTab, renameTab, deleteTab, addInstance, addSubAssembly, poseInstance, mateOpen, matePick, mateApply, mateAxis, mateEdit, checkClash, triadPoints,
   regionsRan: () => regionsOf.ran || 0, definedRan: () => definedEnts.ran || 0,
-  flyStart, flyStop, flyTurn, cubePart, turnStep, deletePart, modelGeom, modelDimEdit, sketchRight, toggleFeatureShown, setDimsShown,
+  flyStart, flyStop, flyTurn, cubePart, cubeLabels, editedEdges, turnStep, deletePart, modelGeom, modelDimEdit, sketchRight, toggleFeatureShown, setDimsShown,
 };

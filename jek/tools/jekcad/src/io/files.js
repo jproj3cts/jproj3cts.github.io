@@ -161,7 +161,7 @@ export async function exportParts(fmt, ids) {
     const bytes = app.asm ? await kernelAsk(fmt === 'stl' ? 'asmStl' : 'asmStep', { items }) : await kernelAsk(fmt === 'stl' ? 'stl' : 'step', { parts: ids || [] });
     downloadFile(base + (fmt === 'stl' ? '.stl' : '.step'), bytes, fmt === 'stl' ? 'model/stl' : 'model/step');
     track('export', 'cad-' + fmt);
-    toast('Exported ' + base + (fmt === 'stl' ? '.stl' : '.step'));
+    toast('Exported ' + base + (fmt === 'stl' ? '.stl' : '.step') + ', in mm');
     return true;
   } catch (err) { toast('Could not export: ' + err.message, true); return false; }
 }

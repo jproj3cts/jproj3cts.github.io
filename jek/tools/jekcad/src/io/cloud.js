@@ -253,7 +253,8 @@ export function cloudGates() {
   needsShown();
   const fork = document.getElementById('btnCloudFork');
   fork.disabled = !cloud; fork.title = cloud ? 'Carry on in a new cloud document, leaving this one as it is' : 'This Part Studio is not in the cloud yet: Save to cloud first';
-  document.getElementById('btnCloudHist').disabled = !cloud;
+  const hist = document.getElementById('btnCloudHist');
+  hist.disabled = !cloud; hist.title = cloud ? 'Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)' : 'This Part Studio is not in the cloud yet: Save to cloud first';
 }
 export function wireCloud() {
   appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) saver.sendLeft(cloud, text, name); saver.backTo(at); document.getElementById('docName').value = app.file.name; };

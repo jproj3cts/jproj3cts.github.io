@@ -1823,7 +1823,7 @@ export function makeKernel(oc) {
           if (r.pick && r.at === 'centre') { const b = S.parts.find(x => x.id === r.pick.part); out.push({ ref: centreRef(Object.assign({ b }, D), r.pick.index) }); continue; }
           if (r.pick) {
             const b = S.parts.find(x => x.id === r.pick.part), x = Object.assign({ b }, D);
-            if (r.at === 'rim') { const j = r.pick.index; edgesOf(b); out.push({ ref: { kind: 'edge', part: b.id, faces: b.edgeFaces[j].map(i => firmName(x, i) || b.names[i][0]), pt: midOf(b, j).map(r6) } }); continue; }
+            if (r.at === 'rim') { const j = r.pick.index; edgesOf(b); const faces = b.edgeFaces[j].map(i => firmName(x, i)); out.push(faces.every(Boolean) ? { ref: { kind: 'edge', part: b.id, faces, pt: midOf(b, j).map(r6) } } : null); continue; }
             out.push({ ref: holeRef(x, r.pick) }); continue;
           }
           if (r.ref.kind === 'vertex') { out.push({ pt: put(findVertex(S, r.ref)) }); continue; }

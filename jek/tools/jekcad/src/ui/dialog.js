@@ -497,11 +497,13 @@ export function showVariables() {
       use.textContent = by.length ? by.join(', ') : 'nothing yet';
     });
   };
+  // (said in the dialog, under the row: a note on the page would be behind it)
+  const refused = (row, why) => { const was = body.querySelector('.cad-varbad'); if (was) was.remove(); if (why) row.after(h('tr', { class: 'cad-varbad', role: 'alert' }, h('td', { colspan: '6' }, why))); };
   const draw = () => {
     const rows = app.doc.variables.map((v, i) => {
       const set = (k, x) => { checkpoint(); v[k] = x; changed(); worked(); };
       return h('tr', null,
-        h('td', null, '#', h('input', { type: 'text', value: v.name, size: '10', 'aria-label': 'Name', 'data-var': 'name', onchange: e => { const n = e.target.value.trim().replace(/^#/, ''); if (!/^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(n)) { toast('A name is letters, digits and _, starting with a letter', true); e.target.value = v.name; return; } e.target.value = n; if (n !== v.name) set('name', n); } })),
+        h('td', null, '#', h('input', { type: 'text', value: v.name, size: '10', 'aria-label': 'Name', 'data-var': 'name', onchange: e => { const n = e.target.value.trim().replace(/^#/, ''), row = e.target.closest('tr'); if (!/^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(n)) { refused(row, (n ? '“' + n + '” cannot be a name' : 'It needs a name') + ', so it is still #' + v.name + '. A name is letters, digits and _, starting with a letter.'); e.target.value = v.name; return; } refused(row, ''); e.target.value = n; if (n !== v.name) set('name', n); } })),
         h('td', null, h('input', { type: 'text', value: v.expr, size: '16', 'aria-label': 'Value', 'data-var': 'expr', onchange: e => set('expr', e.target.value) })),
         h('td', null, h('select', { 'aria-label': 'Kind', onchange: e => set('kind', e.target.value) }, ...[['len', 'Length'], ['ang', 'Angle'], ['num', 'Number']].map(([k, t]) => h('option', { value: k, selected: v.kind === k ? true : null }, t)))),
         h('td', { class: 'n', 'data-val': String(i) }), h('td', { class: 'use', 'data-use': String(i) }),

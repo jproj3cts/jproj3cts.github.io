@@ -19,9 +19,10 @@ import { kernelAsk } from '../page/kernel.js';
 const ICON_OF = { sketch: 'sketch', plane: 'plane', extrude: 'extrude', revolve: 'revolve', sweep: 'sweep', loft: 'loft', fillet: 'fillet', chamfer: 'chamfer', shell: 'shell', hole: 'hole', thread: 'thread', lpattern: 'lpattern', cpattern: 'cpattern', mirror: 'mirror', boolean: 'boolean', import: 'import', delete: 'trash' };
 let menuEl = null;
 function closeRowMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+/* items: [what it says, what it does, false where it cannot be chosen, and then why] */
 function rowMenu(x, y, items) {
   closeRowMenu();
-  menuEl = h('div', { class: 'rt-menu rt-imenu cad-rowmenu', role: 'menu' }, ...items.filter(Boolean).map(it => (it === 'sep' ? h('div', { class: 'sep' }) : h('button', { type: 'button', role: 'menuitem', disabled: it[2] === false ? true : null, onclick: () => { closeRowMenu(); it[1](); } }, it[0]))));
+  menuEl = h('div', { class: 'rt-menu rt-imenu cad-rowmenu', role: 'menu' }, ...items.filter(Boolean).map(it => (it === 'sep' ? h('div', { class: 'sep' }) : h('button', { type: 'button', role: 'menuitem', disabled: it[2] === false ? true : null, title: it[2] === false && it[3] ? it[3] : null, onclick: () => { closeRowMenu(); it[1](); } }, it[0]))));
   document.body.append(menuEl);
   menuEl.style.left = Math.min(x, innerWidth - menuEl.offsetWidth - 8) + 'px'; menuEl.style.top = Math.min(y, innerHeight - menuEl.offsetHeight - 8) + 'px';
   const b = menuEl.querySelector('button'); if (b) b.focus();
@@ -64,11 +65,15 @@ function renameFeature(i) {
 }
 function featureMenu(i, x, y) {
   const f = app.doc.features[i], n = appliedCount(app.doc);
+  const all = app.doc.features, wants = g => '“' + g.name + '”', on2 = i < n && !f.suppressed;
   const sk = f.type === 'sketch' ? null : [f.sketch, ...(f.sections || []).map(s => s.sketch)].map(id => app.doc.features.findIndex(s => s.id === id && s.type === 'sketch')).find(k => k >= 0);
-  rowMenu(x, y, [['Edit…', () => editFeature(i)], sk !== null && sk !== undefined ? ['Edit its sketch', () => editFeature(sk)] : null, ['Rename', () => renameFeature(i)],
+  rowMenu(x, y, [['Edit…', () => editFeature(i)], sk !== null && sk !== undefined ? ['Edit its sketch', () => editFeature(sk)] : null,
+    f.type === 'plane' ? ['Sketch on it', () => { app.sel = []; emit('sel'); openFeature('sketch', { plane: { feature: f.id } }); }, on2, f.suppressed ? 'It is suppressed' : 'The list is rolled back to before it'] : null, ['Rename', () => renameFeature(i)],
     [f.suppressed ? 'Unsuppress' : 'Suppress', () => { if (!editGate()) return; checkpoint(); if (f.suppressed) delete f.suppressed; else f.suppressed = true; changed(); }],
     f.type === 'sketch' || f.type === 'plane' ? [f.hide ? 'Show' : 'Hide', () => { checkpoint(); if (f.hide) delete f.hide; else f.hide = true; changed(); }] : null,
-    'sep', ['Roll to here', () => setRollback(i + 1), i + 1 !== n], ['Move up', () => moveFeature(i, i - 1), canMove(app.doc, i, i - 1)], ['Move down', () => moveFeature(i, i + 1), canMove(app.doc, i, i + 1)],
+    'sep', ['Roll to here', () => setRollback(i + 1), i + 1 !== n, 'The model is made up to here already'],
+    ['Move up', () => moveFeature(i, i - 1), canMove(app.doc, i, i - 1), i ? 'It uses ' + wants(all[i - 1]) + ', above it' : 'It is the first already'],
+    ['Move down', () => moveFeature(i, i + 1), canMove(app.doc, i, i + 1), i + 1 < all.length ? wants(all[i + 1]) + ', below it, uses it' : 'It is the last already'],
     'sep', ['Delete', () => deleteFeature(i)]]);
 }
 /* ---------- the eye on each row ---------- */
@@ -203,8 +208,8 @@ function renamePart(id) {
   inp.addEventListener('blur', () => done(true));
 }
 function partMenu(p, name, x, y) {
-  rowMenu(x, y, [['Rename', () => renamePart(p.id)], ['Volume and mass', () => { measureWide = true; app.sel = [{ part: p.id, kind: 'part' }]; emit('sel'); }],
-    'sep', ['Export as STEP…', () => emit('exportPart', { id: p.id, fmt: 'step' })], ['Export as STL…', () => emit('exportPart', { id: p.id, fmt: 'stl' })], 'sep', ['Delete part', () => deletePart(p.id, name)]]);
+  rowMenu(x, y, [['Rename', () => renamePart(p.id)], ['Colour…', () => { const c = document.querySelector('.cad-part[data-part="' + p.id + '"] input[type="color"]'); if (c) c.click(); }], ['Volume and mass', () => { measureWide = true; app.sel = [{ part: p.id, kind: 'part' }]; emit('sel'); }],
+    'sep', ['Export as STEP', () => emit('exportPart', { id: p.id, fmt: 'step' })], ['Export as STL', () => emit('exportPart', { id: p.id, fmt: 'stl' })], 'sep', ['Delete part', () => deletePart(p.id, name)]]);
 }
 /* (only the mark changes when the selection does: a row made again under the first click of a double-click would never
    get the double-click, which renames the part) */
@@ -240,8 +245,9 @@ async function measureShown() {
   const box = document.getElementById('measure');
   if (!box) return;
   const picks = app.sel.filter(s => s.part && (s.kind === 'part' || s.kind === 'face' || s.kind === 'edge' || s.kind === 'vertex')).slice(0, 40);
-  if (!picks.length || app.sketch) { box.hidden = true; return; }
+  // (first: with nothing chosen any more, a measurement still on its way is not to show the box again)
   const seq = ++measureSeq;
+  if (!picks.length || app.sketch) { box.hidden = true; return; }
   let m;
   // (in an assembly each pick is measured where its part is placed)
   try { m = app.asm ? await kernelAsk('asmMeasure', { picks: picks.map(s => Object.assign({}, asmItems([s.part])[0], { kind: s.kind, index: s.index })) }) : await kernelAsk('measure', { picks, doc: app.doc }); } catch (err) { box.hidden = true; return; }

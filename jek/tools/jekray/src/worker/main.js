@@ -1,5 +1,6 @@
 import { fibreSPMLater } from '../core/pulses.js';
 import { VSRC, allSources, getEl, loadProject } from '../state/elements.js';
+import { detectorReading, facesTwisted } from '../engines/fibre-face.js';
 import { figsFor } from '../engines/screen-stats.js';
 import { hooks } from '../core/hooks.js';
 import { lastTrace, lastTraceMs, setLastTraceKey, surfsNoted, traceKeepable, traceKeyRestNow, traceScene } from '../engines/trace.js';
@@ -215,6 +216,12 @@ export function workerMain() {
         out = { out: tolRun(args.prob, args.run) };
       } else if (kind === 'spm') {
         out = fibreSPMLater(args.F, args.nm, args.len, args.P, args.Pavg, args.gdd, args.sp);
+      } else if (kind === 'figs') {
+        // the figures of screens and photodiodes whose light the page has traced and would be long in summing (figWaits)
+        const t0 = performance.now();
+        figsFor(args.ids);
+        const dets = args.dets.map(({ id, key }) => { const el = getEl(id); return { key, reading: { r: detectorReading(el), twisted: facesTwisted(el) } }; });
+        out = { beams: (lastTrace.beams || []).length, figs: [...(lastTrace.figs || [])], dets, ms: performance.now() - t0 };
       } else if (kind === 'trace') {
         figsFor(args.figs);
         // (the whole trace, for the page to draw and read until the next one: traceBehind)

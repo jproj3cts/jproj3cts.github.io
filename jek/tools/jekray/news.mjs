@@ -17,6 +17,7 @@ export const NEWS_ALL = [
     'A screen’s <b>irradiance map</b> gives each pixel’s mean where the light has finer detail, so fringes too fine for it no longer show as false, wider ones.',
     '<b>Fibres and horns</b> in the diffracted field: the light coupled in is right when a little stray light is present. Some couplings read 12 to 25% more than before.',
     'Beams cut by the same edge now <b>interfere</b>, and an opaque part behind a lens stops the light that passed it. In the levitated trap example the two ports read 821 mW and almost nothing, where both read 410.5 mW.',
+    'A <b>laser followed for hundreds of round trips</b> no longer freezes the page for a minute or more: what its screens and photodiodes read is worked out in the background, many times faster.',
     'The <b>Cavity</b> card gives the finesse and linewidth of the mode itself, with the coatings’ own below. The Fox-Li example’s finesse is 16.65, where it read 62,830.',
     'The <b>spectroscopy</b> and DAVLL examples show their dispersive signal on a scope, and the lock-in example no longer opens overloaded. A source says when its rays and its waist are not of one beam, and the Trap tab when a sphere is too large for its pull to be exact.',
     '<b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current. Letting go of a part on a large bench no longer holds the page.',

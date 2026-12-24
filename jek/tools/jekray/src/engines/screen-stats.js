@@ -4,7 +4,7 @@ import { EPS0, HBAR, TRAP_ATOMS, gasDamping, particleOf, sphereMass, swingHz, wa
 import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { getEl, lightMode } from '../state/elements.js';
-import { gaussScreen } from './fibre-face.js';
+import { gaussScreen, readingKept } from './fibre-face.js';
 import { cancels } from '../core/maths.js';
 import { lastTrace, lastTraceMs, loadGen, traceIsBench, traceStoreOn } from './trace.js';
 import { pctOfSources, statsCache } from './pd-cavity.js';
@@ -46,6 +46,23 @@ export function lightMs() {
   if (lastTrace.figMs !== undefined) figMsOf = { gen: loadGen, ms: lastTrace.figMs };
   return lastTraceMs + (figMsOf.gen === loadGen ? figMsOf.ms : 0);
 }
+/* how much there is to read on a screen or a photodiode: the beams that land on it, each summed over its face (some 5 ms
+   each in a cavity with hundreds of passes); none once its figures are kept */
+const beamsLanding = new WeakMap();
+export function figWork(el) {
+  const B = lastTrace.beams;
+  if (!B || lightMode() === 'rays') return 0;
+  if (el.type === 'detector' ? lightMode() !== 'gauss' || el.mmw || readingKept(el) : statsCache.has(binKey(el)) || lastTrace.figs && lastTrace.figs.has('S|' + binKey(el))) return 0;
+  let by = beamsLanding.get(B);
+  if (!by) { beamsLanding.set(B, by = new Map()); for (const b of B) if (!b.fan) by.set(b.endEl, (by.get(b.endEl) || 0) + 1); }
+  return by.get(el.id) || 0;
+}
+/* a screen's figures from a worker (figsFor there), kept with the trace they are of */
+export function figsKeep(T, figs, ms) {
+  if (!T.figs) T.figs = new Map();
+  for (const [k, v] of figs) T.figs.set(k, v);
+  T.figMs = (T.figMs || 0) + ms;
+}
 /* the figures of the screens asked for (ids), worked out in a worker for the trace it has just made, to go with it */
 export function figsFor(ids) {
   const T = lastTrace;
@@ -54,13 +71,14 @@ export function figsFor(ids) {
     if (!el || el.type !== 'screen') continue;
     const st = screenStats(el);
     (T.figs || (T.figs = new Map())).set('S|' + binKey(el), st);
+    if (lightMode() !== 'rays') T.figs.set('B|' + binKey(el), binnedField(el));      // (the same sum: no work of its own)
   }
 }
 
 function binnedFieldRaw(el) {
   // (in the Gaussian model, from the beams on its face: gaussScreen)
   if (lightMode() !== 'rays') {
-    const g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round((el.length) / el.binWidth))) : 96, lampRays(el), lampBins(el));
+    const g = gaussOf(el);
     if (!g || g.empty) return null;
     return { lo: g.lo, hi: g.hi, width: g.width, n: g.n, interp: true, coh: g.coh, inc: g.inc, max: g.max, incMax: g.incMax, visibility: g.visibility, interference: g.interference, total: g.power };
   }
@@ -318,8 +336,17 @@ const raysMw = id => ((lastTrace.emittedBy || {})[id] || 0) * ((lastTrace.raySc 
 /* what an arrival's source sends in all, mW: its power, shared among every line it has whether or not that line gets here
    (b.lmw is one line's); a copy split from a laser has its own share as its power. A tip's or a harmonic's is one line */
 const sentMw = a => a.src.virtual ? a.b.lmw : Math.max(0, a.src.power || 0);
+/* the beams on a screen summed (gaussScreen): its figures and its light in bins are both read from the one sum, the last kept */
+let gaussLast = { T: null };
+function gaussOf(el) {
+  const k = binKey(el);
+  if (gaussLast.T === lastTrace && gaussLast.k === k && traceIsBench()) return gaussLast.g;
+  const g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round(el.length / el.binWidth))) : 96, lampRays(el), lampBins(el));
+  gaussLast = traceIsBench() ? { T: lastTrace, k, g } : { T: null };
+  return g;
+}
 function gaussStats(el, beam) {
-  const LR = lampRays(el), g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round(el.length / el.binWidth))) : 96, LR, lampBins(el));
+  const LR = lampRays(el), g = gaussOf(el);
   if (!g || g.empty || !(g.power > 0 || g.dark)) return beam ? { count: 0, power: 0, beam, empty: true, model: 'gauss' } : null;
   const A = g.arr;
   let dX = 0, dY = 0, tilt = 0, pw = 0, pm = 0;

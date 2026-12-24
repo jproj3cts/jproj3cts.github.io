@@ -219,6 +219,7 @@ function whoseLight(st) {
 export function partHeadline(el) {
   if (!el) return '';
   if (waitsLight(el)) return 'Its light is being traced\u2026';
+  if (hooks.figWaits(el)) return 'Its light is being worked out\u2026';
   const v = k => metricRaw(el, k), t = (k, x) => (x !== null && isFinite(x) && metricByKey(k).per ? fmtMw(x) : metricText(k, x));      // (a power as the Readout has it)
   // (what a crossed polariser's rounding lets by is nothing)
   // nothing read, and why if the bench or the part's own turn says it (engines/dark.js)

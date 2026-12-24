@@ -1518,7 +1518,7 @@ export function activityNow() {
   if (cavJob && !cavJob.done) jobs.push('the cavity’s steady state');
   if (spmAsked.size) jobs.push('the pulse through the fibre');
   if (TW.full) jobs.push('the rays');
-  if (!jobs.length && fwBusy().length) jobs.push({ strehl: 'the Strehl ratio', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' }[fwBusy()[0]] || 'the field');
+  if (!jobs.length && fwBusy().length) jobs.push({ strehl: 'the Strehl ratio', figs: 'the light on the screens', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' }[fwBusy()[0]] || 'the field');
   if (!jobs.length) return null;
   const J = jobs.length === 1 && loopSaid(fwJobSaid(), fwBusy()[0]);
   if (J) return { text: 'Computing ' + jobs[0] + ': ' + J.text, frac: J.frac };

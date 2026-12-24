@@ -1,3 +1,4 @@
+import { hooks } from '../core/hooks.js';
 import { overlapRows } from './overlaps.js';
 import { fmtDbm, fmtFixed, fmtFreq, fmtGHz, fmtHz, fmtLen, fmtLenAs, fmtMw, fmtWl } from '../core/format.js';
 import { absorbAt, absorbFrom, absorbRange, glassKey, matLabel, outOfRange, refIndex } from '../core/glass.js';
@@ -28,7 +29,7 @@ import { partNms } from '../engines/part-light.js';
 import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
 import { lostAberration } from '../engines/aberration.js';
-import { beamWasCut, detectorReading, faceArrivals, facePending, fibreCoupling, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
+import { beamWasCut, detectorReading, facePending, facesTwisted, fibreCoupling, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
 import { fbgBand } from '../core/fbg.js';
 import { ELEC, loopReading } from '../engines/elec.js';
@@ -256,6 +257,8 @@ export function updateReadoutsIn(container, el) {
   if (other) parts = [[['Light', 'being traced\u2026']], ''];
   else if (!el) {
     parts = benchReadout();
+  } else if ((el.type === 'screen' || el.type === 'detector') && hooks.figWaits(el)) {
+    parts = [[['Light', 'being worked out\u2026']], ''];
   } else if (el.type === 'screen') {
     const st = screenStats(el);
     // what its figures are read from, as a detector says it: beams counted as beams, and rays only where rays land
@@ -361,7 +364,7 @@ export function updateReadoutsIn(container, el) {
     const late = facePending(el);
     if (r) rows.push(...(late ? [LATE_ROW] : []), ...lateRows(late, [['Arriving', (+r.inMw.toPrecision(4)) + ' mW'], ['Coupling efficiency', (100 * r.eff).toPrecision(4) + '%'], ['Into the fibre', (+r.mw.toPrecision(4)) + ' mW']]));
     else rows.push(['Arriving', late ? 'the diffracted field, being worked out\u2026' : lightMode() === 'field' ? 'no light reaches the face' : 'no Gaussian beam reaches the face']);
-    const twisted = faceArrivals(el).some(A => A.QM && A.QM.twisted), twistNote = ['Note', 'a higher-order beam arrives twisted (parts at odd angles to each other turned its axes apart): its modes are only roughly placed; read it from the diffracted field'];
+    const twisted = facesTwisted(el), twistNote = ['Note', 'a higher-order beam arrives twisted (parts at odd angles to each other turned its axes apart): its modes are only roughly placed; read it from the diffracted field'];
     if (twisted) rows.push(twistNote);
     if (portsInUse().has(pkey(el.id, 0))) {
       const P = portPower(el, 0);
@@ -393,7 +396,7 @@ export function updateReadoutsIn(container, el) {
   } else if (el.type === 'detector') {
     const r = detectorReading(el), nm = benchNms()[0];
     const f = v => v === 0 ? '0' : Math.abs(v) >= 0.01 ? String(+v.toPrecision(4)) : v.toExponential(3);
-    const twisted = faceArrivals(el).some(A => A.QM && A.QM.twisted), twistNote = ['Note', 'a higher-order beam arrives twisted (parts at odd angles to each other turned its axes apart): its modes are only roughly placed; read it from the diffracted field'];
+    const twisted = facesTwisted(el), twistNote = ['Note', 'a higher-order beam arrives twisted (parts at odd angles to each other turned its axes apart): its modes are only roughly placed; read it from the diffracted field'];
     const model = lightMode() === 'field' ? 'the diffracted field' : lightMode() === 'gauss' ? 'the Gaussian beams' : 'the rays';
     // held by a servo's loop: what it reads with that closed first, and the rest named as with the drives at rest
     const L = loopReading(el), at = L ? ', drives at rest' : '';

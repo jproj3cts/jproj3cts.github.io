@@ -116,6 +116,7 @@ import './core/mates.js';
 import './core/mask.js';
 import './engines/sweep-store.js';
 import './engines/beam-cut.js';
+import './engines/face-sum.js';
 import './engines/trace.js';
 import './engines/phosphor.js';
 import './ui/phosphor.js';

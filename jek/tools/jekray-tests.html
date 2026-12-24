@@ -17900,7 +17900,7 @@ const TESTS = [
         for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.layers); i++) await wait(100);
         const J = W.JEKray, raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
         J.load(bench); await wait(1500);
-        J.sweepPlay('Lens', 'y');
+        const y0 = J.byName('Lens').y; let moved = false; J.sweepPlay('Lens', 'y');
         await raf(); await raf();
         let frames = 0, scatBad = 0, fieldBad = 0, scatBar = false, heldSeen = 0, fieldAt = null, scatAt = null, fieldGap = 0, scatGap = 0, first = null; const d0 = J.layers().drawn, t0 = performance.now();
         while (performance.now() - t0 < 120000) {
@@ -17908,7 +17908,9 @@ const TESTS = [
           const L = J.layers(), now = performance.now() - t0;
           // (how the page stood at the first frame, to say why should it fail)
           if (!first) first = { L, act: J.activity(), lens: !!J.byName('Lens'), sphere: !!J.byName('Sphere'), sweeps: J.byName('Lens') ? Object.keys(J.byName('Lens').sweeps || {}) : null };
-          if (L.scatHeld) { heldSeen++; if (L.scat.some(s => s === 'ok' || s === 'stale')) scatBad++; if (/Scattering/.test(J.activity().scat || '')) scatBar = true; }
+          // (until the first step is in from the workers the bench stands as it was, its own light on it: from the first move on, none)
+          if (J.byName('Lens').y !== y0) moved = true;
+          if (L.scatHeld) { heldSeen++; if (moved && L.scat.some(s => s === 'ok' || s === 'stale')) scatBad++; if (/Scattering/.test(J.activity().scat || '')) scatBar = true; }
           else if (scatAt === null) scatAt = now; else if (!L.scat.every(s => s === 'ok')) scatGap++;
           if (L.fieldHeld) { if (L.fieldDrawn && L.drawn > d0) fieldBad++; }
           else if (fieldAt === null) fieldAt = now; else if (!L.fieldDrawn) fieldGap++;
@@ -17916,7 +17918,7 @@ const TESTS = [
         }
         J.sweepPause();
         const res = { frames, heldSeen, scatBad, scatBar, fieldBad, fieldAt, scatAt, fieldGap, scatGap, first };
-        const ok = heldSeen >= 2 && scatBad === 0 && scatBar && fieldBad === 0 && fieldAt !== null && scatAt !== null && fieldGap === 0 && scatGap === 0;
+        const ok = moved && heldSeen >= 2 && scatBad === 0 && scatBar && fieldBad === 0 && fieldAt !== null && scatAt !== null && fieldGap === 0 && scatGap === 0;
         console.log('sweep layers: particle', JSON.stringify(res));
         return ok ? 1 : 0;
       } finally { f.remove(); }

@@ -3302,6 +3302,19 @@ const TESTS = [
     },
   },
   {
+    name: 'A source’s own words name the parts its beam meets, not those of another’s',
+    why: 'the disc too small for the grid stands in the second beam: that source’s panel says so, and the first’s names nothing',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      J.load(bench('tinydisc2', [
+        src({ name: 'Clear', x: -50, y: 40, width: 4, rays: 3, gauss: true, w0: 2, z0: 50, popN: 256 }),
+        src({ name: 'Beam', x: -50, width: 4, rays: 3, gauss: true, w0: 2, z0: 50, popN: 256 }),
+        { type: 'stop', name: 'Disc', x: 0, y: 0, angle: 0, shape: 'disc', aperture: 0.1, offset: 1.5, outer: 25.4 },
+      ]));
+      return /Disc has detail finer/.test(J.popSaid('Beam')) && !/Disc/.test(J.popSaid('Clear')) ? 1 : 0;
+    },
+  },
+  {
     name: 'and so is a mask formula finer than the grid, while one it resolves is not',
     why: 'binary π gratings on a 2 mm beam: 0.05 mm on 256 points leaves 5e-3 in the zero order and is flagged; 0.5 mm on 128 points leaves none and is not. Rings 0.02 mm apart are flagged by the round engine, a 1 mm pinhole by neither',
     want: 4, tol: 0, unit: ' of 4',

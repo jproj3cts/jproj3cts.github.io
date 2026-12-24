@@ -7,6 +7,7 @@ import { cohGamma, cohModes, lagOf, splitRoot } from '../core/coherence.js';
 import { m2Of } from '../core/pulses.js';
 import { cavLine, isHigherMode, srcModes } from '../core/beams-hom.js';
 import { project } from '../state/project.js';
+import { tabsJoined } from '../state/tabs.js';
 import { allSources, beamOn, getEl, lightOf } from '../state/elements.js';
 import { popMaskRound } from '../core/mask.js';
 import { sinCosTo } from '../core/special.js';
@@ -47,7 +48,23 @@ export function runSlim(R) {
 }
 export const popState = { key: '', result: null, timer: null, job: null, of: null };      // (of: what the result is of, ui/heavy.js popHeld)
 
-export const popSources = () => lightOf().field ? allSources().filter(beamOn) : [];
+/* The sources of the field on the tab on show: its own, and any whose beams reach it from another (over a link plane; a fibre
+   tip's light is a source of the tab the tip is on). One whose light stays on another tab is no part of it: a sweep there
+   would have it worked out again at every step, never finished, and a heavy source there held up every change here. */
+let popTab = { beams: null, tab: null, ids: null };
+function reachesTab(id) {
+  const beams = lastTrace && lastTrace.beams;
+  if (!beams) return false;
+  if (popTab.beams !== beams || popTab.tab !== project.tab) popTab = { beams, tab: project.tab, ids: new Set(beams.filter(b => b.bench === project.tab).map(b => b.src)) };
+  return popTab.ids.has(id);
+}
+export const popSources = () => lightOf().field ? allSources().filter(e => beamOn(e) && (e.bench === project.tab || reachesTab(e.id))) : [];
+/* those whose light could come to reach it as a sweep plays: of every tab joined to it (state/tabs.js) */
+export function popSourcesJoined() {
+  if (!lightOf().field) return [];
+  const on = tabsJoined();
+  return allSources().filter(e => beamOn(e) && on.has(e.bench));
+}
 /* The element a beam's surface belongs to, for the keys that say whether a field must be
    worked out again: the tracer's description of the surface leaves out what only the field
    sees (a mask's formula, a coating), so the element's own settings go in with it */

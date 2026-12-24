@@ -416,9 +416,8 @@ export function clipNote(el, R = popState.key && popState.key === popKeyOf(lastT
   return { small: false, text: 'The beam is wider than this part: ' + (share > 0 ? 'about ' + share + ' % of its light' : 'some of its light') +
     ' goes round the rim, traced on its own, and the field through it is clipped (its pilot beam refitted after). A larger aperture, or a smaller beam, keeps it whole.' };
 }
-export function popNote(el) {
-  const R = popState.result;
-  if (!R || popState.key !== popKeyOf(lastTrace.beams, popSources())) return 'Computing the field\u2026';
+export function popNote(el, R = popState.key === popKeyOf(lastTrace.beams, popSources()) ? popState.result : null) {
+  if (!R) return 'Computing the field\u2026';
   const mine = R.segs.filter(sg => sg.src === el);
   if (!mine.length) return 'No beam to propagate.';
   const name = id => { const e = getEl(id); return e ? e.name : '?'; };
@@ -427,13 +426,15 @@ export function popNote(el) {
     mine.length + ' segment' + (mine.length === 1 ? '' : 's') + ' (' + Math.round(R.ms) + ' ms for the scene).';
   const why = R.notes.why.get(el.id);
   if (two) t += (why ? ' Not round because of ' + [...why].map(name).join(', ') + '.' : ' Set to always use 2D.') + ' It carries its polarisation at every point, with each surface\u2019s s and p coefficients taken sample by sample.';
-  const cl = [...R.notes.clipped].map(name);
+  // (a run's notes are of every source in it: the parts this one's own beams meet)
+  const met = new Set(lastTrace.beams.filter(b => b.src === el.id && b.ev).map(b => b.ev.el)), named = s => [...(s || [])].filter(id => met.has(id)).map(name);
+  const cl = named(R.notes.clipped);
   if (cl.length) t += ' Clipped at ' + cl.join(', ') + '; the pilot beam is refitted after each.';
-  const st = [...R.notes.steep].map(name);
+  const st = named(R.notes.steep);
   if (st.length) t += ' The wavefront after ' + st.join(', ') + ' turns faster than the grid can follow, so its aberration is left out. ' + steepHint(!two, [el], 'Use more points') + '.';
-  const co = [...R.notes.coarse].map(name);
+  const co = named(R.notes.coarse);
   if (co.length) t += ' ' + co.join(', ') + (co.length > 1 ? ' have' : ' has') + ' detail finer than three grid samples, so its diffraction is only roughly right: ' + finerHint([el], 'use more points') + '.';
-  const fu = [...(R.notes.full || [])].map(name);
+  const fu = named(R.notes.full);
   if (fu.length) t += ' After ' + fu.join(', ') + ' the light fills its grid, so the field from there on can be a few percent out: ' + finerHint([el], 'use more points') + '.';
   const out = R.notes.cut && R.notes.cut.get(el.id);
   if (out !== undefined) t += ' Stopped after ' + (two ? POP_MAX_SEGS_2D : POP_MAX_SEGS) + ' segments; the weakest branches, ' + pctOut(Math.min(1, out)) + ' of its light, are not followed to their end.';

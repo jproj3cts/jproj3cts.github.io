@@ -73,7 +73,7 @@ import {
 } from '../engines/beam-tree.js';
 import { fieldGpuInfo, fieldGpuStart, gpuBegin, gpuDown, gpuEnd, gpuLaunch, setGpuLinePasses } from '../engines/field-gpu.js';
 import { closeupInfoAt, fieldAlongLine, fieldAtPoint, volData, volDisp } from '../engines/volume.js';
-import { HEAVY_MS, clipNote, fieldCost, fieldLast, popShown } from './heavy.js';
+import { HEAVY_MS, clipNote, fieldCost, fieldLast, popNote, popShown } from './heavy.js';
 import { popScreenPrep } from '../engines/diffraction.js';
 import { aberCache, aberrations, liveScreens, popScreenCache, trapOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
@@ -702,6 +702,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     popCore: { popFieldSeries, setBabN: n => { setBAB_N(n); }, besselJ01, besselZerosJ0, qdht, popRadii, hankel, ihankel, popPower, popGaussian, popLeg, popStats, popSurface, popW,
       popGaussian2, popLeg2, popStats2, popSurface2, popScreen },
     clipNote(name) { return clipNote(this.byName(name), popRun(lastTrace.beams, allSources())); },
+    popSaid(name) { return popNote(this.byName(name), popRun(lastTrace.beams, allSources())); },
     // every Gaussian source's beam tree as fields, whatever it is set to show
     popNotes() {
       const R = popRun(lastTrace.beams, allSources());

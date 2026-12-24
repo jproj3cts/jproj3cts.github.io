@@ -6,7 +6,7 @@ import { deg } from '../core/maths.js';
 import { project } from '../state/project.js';
 import { allSources, beamOn, fieldDec, lightOf } from '../state/elements.js';
 import { lastTrace } from './trace.js';
-import { interpL, popInside, popRadii, popStats, qdht } from './field.js';
+import { fieldNear, interpL, popInside, popRadii, popStats, qdht } from './field.js';
 import { field2I, field2Propagate, field2Slope, fieldComps, popStats2 } from './field2d.js';
 import { POP_ROWS, POP_SLICES, popGroupAhead, popGroupCut, popKeyOf, popRun } from './beam-tree.js';
 import { closeupAt, closeupImage, closeupPrep } from './closeup.js';
@@ -261,7 +261,9 @@ export function volData(segs, tab, bb, only) {
       for (let q = 0; q < M; q++) for (let p = 0; p < M; p++) {
         const u = -R + 2 * R * p / (M - 1), v = -R + 2 * R * q / (M - 1), fx = u / dx + N / 2, fy = v / dy + N / 2, ix = Math.floor(fx), iy = Math.floor(fy);
         let val = 0;
-        if (ix >= 0 && iy >= 0 && ix < N - 1 && iy < N - 1) {
+        // (behind a slit, the field between its samples: fieldNear)
+        if (F.ax.sub || F.ay.sub) for (const [kr, ki] of fieldComps(F)) { const a = fieldNear(F, u, v, F[kr], F[ki]); val += a[0] * a[0] + a[1] * a[1]; }
+        else if (ix >= 0 && iy >= 0 && ix < N - 1 && iy < N - 1) {
           const ax = fx - ix, ay = fy - iy, o = iy * N + ix;
           val = (G[o] * (1 - ax) + G[o + 1] * ax) * (1 - ay) + (G[o + N] * (1 - ax) + G[o + N + 1] * ax) * ay;
         }

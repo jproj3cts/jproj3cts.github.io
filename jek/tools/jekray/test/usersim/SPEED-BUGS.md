@@ -483,7 +483,7 @@ Page: SP-235 6c043ff9, SP-234 6f97bd9a, SP-231 10f36a0c, SP-232 94b4bbdd, SP-233
 
 # Full suite on ed1ecd8d, 24 Dec 2026
 Node 1709 of 1709; browser 1154 of 1156, no page errors; "The first 3D view is got ready" passes now. JEKion, JEKfilm, JEKcad and JEKsuite pass.
-- SP-243 A slit comb's first order read 6.375 mm: SP-196's finer samples in a slit left the pattern's own samples about twice as far apart. A direct sum puts the top at 6.2575 (the check wanted the textbook spacing 6.33). Being fixed on fix6-comb.
+- SP-243 A slit comb's first order read 6.375 mm: SP-196's finer samples in a slit left the pattern's own samples about twice as far apart. A direct sum puts the top at 6.2575 (the check wanted the textbook spacing 6.33).
 - "Going to 3D and back while a sweep's field renders" ran out of steps before it had looked: the check's sweep now has 120 steps for 40.
 
 ## The four slow cases, timed alone (one browser on the server, no graphics chip)
@@ -491,3 +491,5 @@ Node 1709 of 1709; browser 1154 of 1156, no page errors; "The first 3D view is g
 - SP-223 mostly the overloaded machine: 1 mm waist, settled 0.2 s after letting go, no hold over 150 ms, the mirror drawn at least every 150 ms. The 5 mm waist with the Diffraction tab pinned is still to be timed.
 - SP-229 confirmed, forty parts at 3x slower: a lens dragged while two sweeps play is first drawn after 3.9 s and then moves 7 times in the whole drag, 84 holds up to 1.2 s. Of 30 s busy, 11 s are screenStats (gaussScreen), worked out for each screen inside drawScreen at every frame, and 11 s the trace on the page. Play all: longest hold 0.64 s.
 - SP-220 to be timed with them.
+- SP-243 fixed in efe0e57f: past a slit the pattern is read between its samples. The comb's first order at Normal 6.375 -> 6.236 mm (direct sum 6.2575), the profile's worst error 0.044 -> 0.0007 of the brightest (0.076 before SP-196), its pitch 0.375 -> 0.047 mm (0.198 before SP-196). Screen readings take about as long as before SP-196, but two cases about 50 ms longer. Of the examples only Young's moves: the radius holding half the light 1.8071 -> 1.8000 mm (integral 1.7982). Still about a quarter of the brightest out 10 to 20 mm behind a comb at Normal, as it always was: the grid's own limit.
+- SP-244 (open) A lens after a slit at Normal: power behind it reads 0.55% low (0.04% high before SP-196) and the peak 0.64% low (0.83% high), though the pattern's shape is six times closer; and the slices drawn there differ by up to 4.5% between the graphics card and the processor (79% before SP-196).

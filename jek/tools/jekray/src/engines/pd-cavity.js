@@ -11,7 +11,7 @@ import { lastTrace, sourceLines, traceScene } from './trace.js';
 import { arrival3, cellShare, deviceCache, faceCells, faceSets, qpdAdd, qpdOut } from './fibre-face.js';
 import { popStats, qdht } from './field.js';
 import { cavLoops, cavSolved, findCavities } from './cavity.js';
-import { field2I, popStats2 } from './field2d.js';
+import { field2Between, field2I, popStats2 } from './field2d.js';
 import { runLeftOut, popRun, popRunGen, segW } from './beam-tree.js';
 import { diffFns, popDiffraction, popScreenPrep, popStrehlFill, popStrehlIdeal, popStrehlSet, popTrapOf, popTrapSet, segFieldAt } from './diffraction.js';
 import { cavLoadKey } from './scatter-cavity.js';
@@ -72,7 +72,9 @@ function fieldCores(G, st, two) {
    field: how much of it lies within each radius (each sample its own ring's), taken along each direction from where the
    beam lands as far as the disc reaches. A field on a square grid: its cells, those the rim crosses by their share */
 function fieldOnDisc(h2, a, cz) {
-  const G = h2.G, vs = h2.vs || 0, hx = 1 / Math.sqrt(1 + vs * vs), ez = vs * hx, p = h2.p || 1, L = h2.ldy3 || cz;
+  const vs = h2.vs || 0, hx = 1 / Math.sqrt(1 + vs * vs), ez = vs * hx, p = h2.p || 1, L = h2.ldy3 || cz;
+  // (behind a slit, on samples between the field's own as far as the disc reaches)
+  const s = a + Math.abs(h2.ly), G = h2.sg.eng === '2d' ? field2Between(h2.G, s * Math.abs(p), a + Math.abs(h2.lz || 0) + Math.abs(vs) * s, 1024) : h2.G;
   // a step (x across, y up) of the beam's cross-section on the face (segFieldAt's, the other way round)
   const du = (x, y) => x / p, dv = (x, y) => (y + ez * L * x / p) / hx, u0 = h2.ly, v0 = h2.lz || 0;
   if (h2.sg.eng === '2d') {

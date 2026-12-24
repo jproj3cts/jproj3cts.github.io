@@ -14,7 +14,7 @@ import {
 } from './field.js';
 import { VF_NA, polMaps, vfApply, vfAt, vfPupil } from './vector-focus.js';
 import { vfFar } from './pupil-sum.js';
-import { cdft, cmulPhase, field2I, field2Line2, fieldComps, interp2, popStats2 } from './field2d.js';
+import { cdft, cmulPhase, field2Between, field2I, field2Line2, fieldComps, interp2, popStats2 } from './field2d.js';
 import { runLeftOut, openCutoff, popJ, popKeyOf, popRun, segW } from './beam-tree.js';
 import { beamFrame, legRaw } from './phase-screen.js';
 import { besselJ0, besselJ01, quadFactors, sinCosTo } from '../core/special.js';
@@ -577,6 +577,25 @@ function sumLost2(F, bx, by) {
   for (const [kr, ki] of fieldComps(F)) for (let j = 0; j < N; j++) for (let i = 0, q = j * N, far = Math.abs(j - M) > out[1]; i < N; i++, q++) if (far || Math.abs(i - M) > out[0]) S += Math.hypot(F[kr][q], F[ki][q]);
   return S;
 }
+/* How far a slit's pattern reaches along an axis either side of its middle: nearly to the second dark fringe of a slit's, to
+   where it holds 0.9485 of its light (the integral of sinc² from -2 to 2 is 0.9499, and all but level by there). */
+const slitReaches = new WeakMap();
+function slitReach(F, axis) {
+  let K = slitReaches.get(F);
+  if (!K) slitReaches.set(F, K = {});
+  if (K[axis] !== undefined) return K[axis];
+  const N = F.N, d = F[axis === 'x' ? 'ax' : 'ay'].d, m = new Float64Array(N);
+  let tot = 0, at = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const v = field2I(F, j * N + i); m[axis === 'x' ? i : j] += v; }
+  for (let i = 0; i < N; i++) { tot += m[i]; at += m[i] * i; }
+  if (!(tot > 0)) return K[axis] = N / 2 * d;
+  // (each sample's light over its own cell)
+  const c = at / tot, within = r => { let s = 0; for (let i = 0; i < N; i++) s += m[i] * Math.max(0, Math.min(i + 0.5, c + r) - Math.max(i - 0.5, c - r)); return s / tot; };
+  let a = 0, b = N;
+  for (let q = 0; q < 40; q++) { const r = 0.5 * (a + b); if (within(r) < 0.9485) a = r; else b = r; }
+  return K[axis] = b * d;
+}
+const BETWEEN_MAX = 1024;                     // the most samples a side a slit's pattern is put on (field2Between)
 export function popDiffraction(el, R, opts) {
   const f = frame(el), a = el.angle * deg, sYx = -Math.sin(a), sYy = Math.cos(a), nX = Math.cos(a), nY = Math.sin(a);
   const arr = R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0);
@@ -661,7 +680,8 @@ export function popDiffraction(el, R, opts) {
     if (byX && own(opened.x) > (NA || 0)) NA = own(opened.x);
   }
   const lam0 = G.lam0, airy = NA ? 0.61 * lam0 / NA : null, cuts = [NA ? 2 * NA / lam0 : opened.x, NA && !byY ? 2 * NA / lam0 : opened.y];
-  const nR = 512, rho = new Float64Array(nR), psf = new Float64Array(nR), ee = new Float64Array(nR);
+  // (behind a slit, whose far fringes reach well past its pattern's middle, more rings the further they go: see slitReach)
+  const nR = sg.eng === '2d' && (G.ax.sub || G.ay.sub) ? 512 * clamp(Math.ceil(G.N / 2 * Math.min(G.ax.d, G.ay.d) / Math.min(G.ax.sub ? slitReach(G, 'x') : Infinity, G.ay.sub ? slitReach(G, 'y') : Infinity)), 1, 4) : 512, rho = new Float64Array(nR), psf = new Float64Array(nR), ee = new Float64Array(nR);
   let peak, pkX = 0, pkY = 0, px = 0, py = 0, fwhmX, fwhmY, cutX = null, cutY = null, freq, mtf, mtfY, wx = st.wx || st.w, wy = st.wy || st.w;
   const half = (xs, ys) => {                                 // half width at half maximum of a curve from its peak
     let k = 0; for (let i = 1; i < ys.length; i++) if (ys[i] > ys[k]) k = i;
@@ -759,20 +779,26 @@ export function popDiffraction(el, R, opts) {
     // (as far as the grid's samples follow the kernel's own turns: V, its band)
     curves([nu => { let s = 0; for (let i = 0; i < Q.N; i++) s += I[i] * Q.inv[i] * besselJ0(2 * Math.PI * nu * r[i]); return Math.abs(s / (m0 || 1)) * sg.repr; }], wx, V);
   } else {
-    const N = G.N, dx = G.ax.d, dy = G.ay.d, I = new Float64Array(N * N);
-    let ip = 0;
-    for (let i = 0; i < N * N; i++) I[i] = field2I(G, i);
-    // a beam of M^2 above 1: its other modes on the same segment, as intensities
-    for (const h2 of sibs) {
-      const F = h2.G;
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-        const x = (i - N / 2) * dx, y = (j - N / 2) * dy, a = interp2(F, x, y);
-        let v = a[0] * a[0] + a[1] * a[1];
-        if (F.re2) { const b2 = interp2(F, x, y, F.re2, F.im2); v += b2[0] * b2[0] + b2[1] * b2[1]; }
-        I[j * N + i] += v;
+    const N = G.N, dx = G.ax.d, dy = G.ay.d;
+    // the light at each sample of g, the strongest arrival's field; a beam of M^2 above 1: its other modes on the same
+    // segment, as intensities (each its field, as of gives it)
+    const lit = (g, of) => {
+      const N = g.N, dx = g.ax.d, dy = g.ay.d, I = new Float64Array(N * N);
+      for (let i = 0; i < N * N; i++) I[i] = field2I(g, i);
+      for (const h2 of sibs) {
+        const F = of(h2.G);
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+          const x = (i - N / 2) * dx, y = (j - N / 2) * dy, a = interp2(F, x, y);
+          let v = a[0] * a[0] + a[1] * a[1];
+          if (F.re2) { const b2 = interp2(F, x, y, F.re2, F.im2); v += b2[0] * b2[0] + b2[1] * b2[1]; }
+          I[j * N + i] += v;
+        }
       }
-    }
-    for (let i = 0; i < N * N; i++) if (I[i] > I[ip]) ip = i;
+      return I;
+    };
+    const top = I => { let m = 0; for (let i = 0; i < I.length; i++) if (I[i] > I[m]) m = i; return m; };
+    const I = lit(G, F => F);
+    let ip = top(I);
     if (sibs.length) {                                     // the whole beam's widths, from its moments
       let s0 = 0, sx = 0, sy = 0, sxx = 0, syy = 0;
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -781,34 +807,60 @@ export function popDiffraction(el, R, opts) {
       }
       if (s0 > 0) { wx = 2 * Math.sqrt(Math.max(0, sxx / s0 - (sx / s0) ** 2)); wy = 2 * Math.sqrt(Math.max(0, syy / s0 - (sy / s0) ** 2)); }
     }
-    peak = I[ip];
+    // Behind a slit the peak and what is read about it are found on samples put between the field's own (field2Between):
+    // g, Nf a side, dfx and dfy apart, If its light, over the disc the figures are taken on. The sums over the whole
+    // plane (the moments, the power, the line spreads) are the same on the field's own.
+    let g = G, If = I;
+    if (G.ax.sub || G.ay.sub) {
+      const r = N / 2 * Math.min(dx, dy), X = Math.abs(ip % N - N / 2) * dx + r, Y = Math.abs(Math.floor(ip / N) - N / 2) * dy + r, of = F => field2Between(F, X, Y, BETWEEN_MAX);
+      g = of(G); If = lit(g, of); ip = top(If);
+    }
+    const Nf = g.N, dfx = g.ax.d, dfy = g.ay.d, kX = dx / dfx, kY = dy / dfy;
+    peak = If[ip];
     // centred on the light's centroid: the same as the peak for a spot, and the middle of a
     // pattern of lobes (a Maltese cross, a donut) rather than one of them
     let sI = 0, sx = 0, sy = 0;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const v = I[j * N + i]; sI += v; sx += v * (i - N / 2); sy += v * (j - N / 2); }
     px = sI > 0 ? sx / sI * dx : 0; py = sI > 0 ? sy / sI * dy : 0;
-    const ix = ip % N, iy = Math.floor(ip / N);          // the profiles and cuts still run through the peak
-    pkX = (ix - N / 2) * dx; pkY = (iy - N / 2) * dy;
+    const ix = ip % Nf, iy = Math.floor(ip / Nf);        // the profiles and cuts still run through the peak
+    pkX = (ix - Nf / 2) * dfx; pkY = (iy - Nf / 2) * dfy;
     const exact = !sibs.length;                    // a sum of modes has no single field to interpolate
-    const lineX = exact ? field2LineAt(G, 'x', iy) : null, lineY = exact ? field2LineAt(G, 'y', ix) : null;
+    // (a place among g's samples, among the field's own)
+    const ownX = u => g === G ? u : (u - Nf / 2) / kX + N / 2, ownY = u => g === G ? u : (u - Nf / 2) / kY + N / 2;
+    const line = (axis, idx, own) => { if (!exact) return null; const L = field2LineAt(G, axis, idx); return g === G ? L : u => L(own(u)); };
+    const lineX = line('x', ownY(iy), ownX), lineY = line('y', ownX(ix), ownY);
     if (edged) {                                   // (as on the round grid, along each cut through the peak)
-      const at = (line, raw) => line || (u => { const i = Math.min(N - 2, Math.floor(u)); return raw(i) + (raw(i + 1) - raw(i)) * (u - i); });
-      const X = i => I[iy * N + i], Y = j => I[j * N + ix], of = (raw, line, k, d) => { const [a, b] = outer(Float64Array.from({ length: N }, (_, i) => raw(i)), at(line, raw), k); return 0.5 * (b - a) * d; };
-      wx = of(X, lineX, ix, dx); wy = of(Y, lineY, iy, dy);
+      const at = (line, raw) => line || (u => { const i = Math.min(Nf - 2, Math.floor(u)); return raw(i) + (raw(i + 1) - raw(i)) * (u - i); });
+      const X = i => If[iy * Nf + i], Y = j => If[j * Nf + ix], of = (raw, line, k, d) => { const [a, b] = outer(Float64Array.from({ length: Nf }, (_, i) => raw(i)), at(line, raw), k); return 0.5 * (b - a) * d; };
+      wx = of(X, lineX, ix, dfx); wy = of(Y, lineY, iy, dfy);
     }
     const rMax = Math.min(N / 2 * Math.min(dx, dy), airy ? 16 * airy : (edged ? 12 : 4) * Math.max(wx, wy));
     const sum = new Float64Array(nR), cnt = new Float64Array(nR), pw = new Float64Array(nR);
     let tot = 0;
     // (a sample further along either axis than the last ring, with a ring to spare for rounding, is in none: its
     // distance from the peak is not worked out)
-    const outX = new Uint8Array(N), far = d => Math.abs(d) / rMax * (nR - 1) >= nR + 1;
-    for (let i = 0; i < N; i++) outX[i] = far((i - ix) * dx) ? 1 : 0;
+    const outX = new Uint8Array(Nf), far = d => Math.abs(d) / rMax * (nR - 1) >= nR + 1;
+    for (let i = 0; i < Nf; i++) outX[i] = far((i - ix) * dfx) ? 1 : 0;
     // (a sample is a cell of the plane, its light spread over the radii the cell covers: in parts no wider than a ring, up
     // to eight a side, each counted from the first radius that holds it)
-    const kx = clamp(Math.ceil(dx / rMax * (nR - 1)), 1, 8), ky = clamp(Math.ceil(dy / rMax * (nR - 1)), 1, 8);
+    const part = d => clamp(Math.ceil(d / rMax * 511), 1, 8), kx = part(dfx), ky = part(dfy);
     // (the squares of each part's place, once along each axis: the root of their sum is all there is to do for a part)
-    const at2 = (k, i0, d) => Float64Array.from({ length: N * k }, (_, m) => ((Math.floor(m / k) - i0 + (m % k + 0.5) / k - 0.5) * d) ** 2), X2 = at2(kx, ix, dx), Y2 = at2(ky, iy, dy), per = kx * ky;
-    for (let j = 0; j < N; j++) {
+    const at2 = (k, i0, d) => Float64Array.from({ length: Nf * k }, (_, m) => ((Math.floor(m / k) - i0 + (m % k + 0.5) / k - 0.5) * d) ** 2), X2 = at2(kx, ix, dfx), Y2 = at2(ky, iy, dfy), per = kx * ky;
+    if (g !== G) {
+      // (every part counted in the ring it lies in too, where rings are closer than samples)
+      for (let i = 0; i < N * N; i++) tot += I[i] * kX * kY;
+      const [hx, hy] = g.lit, f = (nR - 1) / rMax;
+      for (let j = Nf / 2 - hy; j < Nf / 2 + hy; j++) for (let i = Nf / 2 - hx, w; !far((j - iy) * dfy) && i < Nf / 2 + hx; i++) {
+        if (outX[i]) continue;
+        const v = If[j * Nf + i];
+        w = v / per;
+        for (let p = j * ky; p < (j + 1) * ky; p++) for (let q = i * kx, y2 = Y2[p]; q < (i + 1) * kx; q++) {
+          const u = Math.sqrt(X2[q] + y2) * f, b = (u + 0.5) | 0, c = Math.ceil(u);
+          if (b < nR) { sum[b] += v; cnt[b]++; }
+          if (c < nR) pw[c] += w;
+        }
+      }
+    } else for (let j = 0; j < N; j++) {
       const outY = far((j - iy) * dy);
       for (let i = 0; i < N; i++) {
         const v = I[j * N + i]; tot += v;
@@ -821,7 +873,7 @@ export function popDiffraction(el, R, opts) {
         }
       }
     }
-    let acc = 0, last = I[ip];
+    let acc = 0, last = If[ip];
     tot /= sg.repr;
     for (let b = 0; b < nR; b++) {
       rho[b] = rMax * b / (nR - 1);
@@ -834,16 +886,18 @@ export function popDiffraction(el, R, opts) {
     // points read up to 4% low), not by joining the intensity
     // samples with straight lines, which misplaces a sharp peak's half height and cuts the tops off fringes a few samples wide
     cutX = { x: [], I: [] }; cutY = { x: [], I: [] };
-    const cut = (C, axis, idx, i0, d, raw) => {
-      const a = Math.max(0, Math.ceil(i0 - rMax / d)), b = Math.min(N - 1, Math.floor(i0 + rMax / d)), sub = exact ? 16 : 1;
-      const L = exact ? field2LineFine(G, axis, idx, sub, a, b) : null;
+    const cut = (C, axis, idx, i0, d, raw, k) => {
+      const a = Math.max(0, Math.ceil(i0 - rMax / d)), b = Math.min(Nf - 1, Math.floor(i0 + rMax / d)), sub = exact ? 16 : 1;
+      let L = exact && g === G ? field2LineFine(G, axis, idx, sub, a, b) : null;
+      // (the same of the field's own line, k samples of g to each of its, and nothing past its ends)
+      if (exact && !L) { const own = field2LineFine(G, axis, idx, sub * k, 0, N - 1), o = (N * k - Nf) * sub / 2 + a * sub; L = Float64Array.from({ length: (b - a + 1) * sub }, (_, i) => own[o + i] || 0); }
       for (let i = a; i <= b; i++) for (let q = 0; q < sub; q++) { const u = i + q / sub; if (u - i0 > rMax / d) break; C.x.push((u - i0) * d); C.I.push(q ? L[(i - a) * sub + q] : raw(i)); }
     };
-    cut(cutX, 'x', iy, ix, dx, i => I[iy * N + i]);
-    cut(cutY, 'y', ix, iy, dy, j => I[j * N + ix]);
+    cut(cutX, 'x', ownY(iy), ix, dfx, i => If[iy * Nf + i], kX);
+    cut(cutY, 'y', ownX(ix), iy, dfy, j => If[j * Nf + ix], kY);
     if (exact) {
-      const hx = halfWidthOf(lineX, ix, 1, rMax / dx), hy = halfWidthOf(lineY, iy, 1, rMax / dy);
-      fwhmX = hx.hw !== null ? 2 * hx.hw * dx : 0; fwhmY = hy.hw !== null ? 2 * hy.hw * dy : 0;
+      const hx = halfWidthOf(lineX, ix, 1, rMax / dfx), hy = halfWidthOf(lineY, iy, 1, rMax / dfy);
+      fwhmX = hx.hw !== null ? 2 * hx.hw * dfx : 0; fwhmY = hy.hw !== null ? 2 * hy.hw * dfy : 0;
       peak = Math.max(peak, hx.peak, hy.peak);
     } else { fwhmX = 2 * (half(cutX.x, cutX.I) || 0); fwhmY = 2 * (half(cutY.x, cutY.I) || 0); }
     // MTF in each direction from its line spread
@@ -889,10 +943,19 @@ export function popDiffraction(el, R, opts) {
     // each direction reaches as far as its own light and its own grid, the map keeping one scale
     const two = h2.sg.eng === '2d';
     const gx = two ? h2.G.N / 2 * h2.G.ax.d : h2.G.R, gy = two ? h2.G.N / 2 * h2.G.ay.d : h2.G.R;
-    const ex = Math.min(gx, Math.max(2 * (h2.st.wx || h2.st.w), airy ? 6 * airy : 0, 3 * (fwhmX || 0)));
-    const ey = Math.min(gy, Math.max(2 * (h2.st.wy || h2.st.w), airy ? 6 * airy : 0, 3 * (fwhmY || 0)));
+    // (behind a slit, as far as its reach: the light's mean square radius takes in the tails without end of a slit's pattern)
+    const F = h2.G, slit = two && (F.ax.sub || F.ay.sub);
+    const ex = slit && F.ax.sub ? Math.min(gx, slitReach(F, 'x')) : Math.min(gx, Math.max(2 * (h2.st.wx || h2.st.w), airy ? 6 * airy : 0, 3 * (fwhmX || 0)));
+    const ey = slit && F.ay.sub ? Math.min(gy, slitReach(F, 'y')) : Math.min(gy, Math.max(2 * (h2.st.wy || h2.st.w), airy ? 6 * airy : 0, 3 * (fwhmY || 0)));
     const cu = h2.ly + (h2.st.cx || 0) / (h2.p || 1), cv = (h2.st.cy || 0) + (h2.lz || 0);
     H = Math.max(H, Math.abs(cu - cU) + ex / Math.abs(h2.p || 1), Math.abs(cv - cV) + ey);
+  }
+  // (behind a slit, each arrival's field on samples between its own, as far as the map reaches on it: made here, before the
+  // map's kernels take their memory)
+  for (const h2 of hits) {
+    if (h2.sg.eng !== '2d') continue;
+    const s = Math.abs(cU - h2.ly) + H, v = Math.abs(cV - (h2.lz || 0)) + H, vs = Math.abs(h2.vs || 0);
+    h2.Gm = field2Between(h2.G, s * Math.abs(h2.p), v + vs * s, 600);
   }
   const launches = new Map();
   for (const h2 of hits) { if (!launches.has(h2.sg.coh)) launches.set(h2.sg.coh, []); launches.get(h2.sg.coh).push(h2); }
@@ -1099,7 +1162,7 @@ export function diffFns(D) {
    with one sine and cosine (sinCosTo) and a plain root for the radius, so the compiled loop (screen_map) can give the
    same bits; the two readings agree to the last digit or two. */
 export function mapPart(h2, sYx, sYy) {
-  const G = h2.G, two = h2.sg.eng === '2d', k = 2 * Math.PI * G.n / G.lam0, b = h2.sg.b, cz = sYx * b.dx + sYy * b.dy;
+  const G = h2.Gm || h2.G, two = h2.sg.eng === '2d', k = 2 * Math.PI * G.n / G.lam0, b = h2.sg.b, cz = sYx * b.dx + sYy * b.dy;
   const hx = h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;
   return { two, k, cz, ...(two ? { x: null, re: G.re, im: G.im } : popFine(G)), re2: two ? G.re2 || null : null, im2: two ? G.im2 || null : null,
     N: two ? G.N : 0, dx: two ? G.ax.d : 1, dy: two ? G.ay.d : 1,
@@ -1168,14 +1231,16 @@ export function segFieldAt(h2, sYx, sYy) {
     if (two) {
       const fx = x / G2.ax.d + G2.N / 2, fy = y / G2.ay.d + G2.N / 2, i0 = Math.floor(fx), j0 = Math.floor(fy);
       if (i0 < 0 || j0 < 0 || i0 >= G2.N - 1 || j0 >= G2.N - 1) return null;
+      // (behind a slit, from more samples than the four about it: fieldNear)
+      const near = !!(G2.ax.sub || G2.ay.sub);
       const tx = fx - i0, ty = fy - j0, o = j0 * G2.N + i0, N2 = G2.N;
       const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
       const bl = A => w00 * A[o] + w10 * A[o + 1] + w01 * A[o + N2] + w11 * A[o + N2 + 1];
       ph += bx * x * x + by * y * y;
       const c = Math.cos(ph), sn = Math.sin(ph), rot = (a, b2) => [a * c - b2 * sn, a * sn + b2 * c];
-      const S = rot(bl(G2.re), bl(G2.im));
+      const S = rot(...(near ? interpL(G2, x, y) : [bl(G2.re), bl(G2.im)]));
       if (!G2.re2) return [S[0] * J[0] - S[1] * J[1], S[0] * J[1] + S[1] * J[0], S[0] * J[2] - S[1] * J[3], S[0] * J[3] + S[1] * J[2]];
-      const P = rot(bl(G2.re2), bl(G2.im2));
+      const P = rot(...(near ? interpL(G2, x, y, G2.re2, G2.im2) : [bl(G2.re2), bl(G2.im2)]));
       return [S[0], S[1], g * P[0], g * P[1]];
     } else {
       const q = Math.hypot(x, y);

@@ -107,8 +107,14 @@ function reverseLine(re, im) {
    and far: a far-field step's grid is as wide as the angles the samples carry and no wider, so
    the light an edge off to one side sends out at the steepest of them would land past its end. */
 const axisHeld = (st, t) => st.as > 0 && t > 0 && t <= st.as * (1 + 1e-12) && popInside(st.z, st.zR);
-/* Moving a line a distance t along the beam, steps chosen from its own pilot: { ops, st } */
+/* Moving a line a distance t along the beam, steps chosen from its own pilot: { ops, st } (st.sub, how finely the line
+   is to be read between its samples, goes with it: see SLIT_SUB) */
 function axisPlan(n, st, t, lam, k) {
+  const P = axisSteps(n, st, t, lam, k);
+  if (st.sub) P.st.sub = st.sub;
+  return P;
+}
+function axisSteps(n, st, t, lam, k) {
   const ops = [], z2 = st.z + t;
   const in1 = popInside(st.z, st.zR), in2 = popInside(z2, st.zR);
   if (in1 && in2) return { ops, st: axisASPlan(ops, n, st, t, lam) };
@@ -254,6 +260,83 @@ export function field2Line2(F, axis) {
       A.fill(0); B.fill(0); A.set(a, N / 2); B.set(b, N / 2);
       cdft(A, B, 1);
       for (let i = 0; i < 2 * N; i++) out[i] += A[i] * A[i] + B[i] * B[i];
+    }
+  }
+  return out;
+}
+/* A slit's pattern on its samples. The finer the grid a slit is cut on, the wider the pattern comes out and the further
+   apart its samples: as few as four to a fringe behind a row of slits, up to eight times as far apart as a quarter of a
+   slit a sample gave. Nothing is lost by it, since the pattern comes from openings less than half as wide as their grid
+   and turns too slowly to do anything between its samples that they do not say; but a straight line from one to the next
+   is not it. So the field past a slit is read at SLIT_SUB samples to each along the axis the slit was cut on (sub, on
+   the axis), worked out from the spectrum they hold: never further apart than the coarser grid's, and thirty or more to
+   the finest fringe. */
+const SLIT_SUB = 8;
+/* A line of n samples at s samples to each, by its spectrum. The transform's end frequency goes half to each side. */
+export function lineBetween(re, im, s) {
+  const n = re.length, m = n * s, WK = fieldWasm(), a = Float64Array.from(re), b = Float64Array.from(im), p = new Float64Array(m), q = new Float64Array(m);
+  const turn = (x, y, sign) => { if (WK) WK.fft(x, y, sign, true); else cdft(x, y, sign); };
+  turn(a, b, -1);
+  const o = (m - n) / 2;
+  for (let i = 1; i < n; i++) { p[o + i] = a[i] / n; q[o + i] = b[i] / n; }
+  p[o] = p[o + n] = a[0] / (2 * n); q[o] = q[o + n] = b[0] / (2 * n);
+  turn(p, q, 1);
+  return [p, q];
+}
+/* A field whose samples are to be read between (sub on either axis, see SLIT_SUB), on samples as close as that: square,
+   about its own centre, out to X and Y from it and no further, on at most most samples a side (its own count, where that is
+   more), fewer to a sample until it is. Any other field as it is. Each new sample comes from the twelve about it along each
+   axis, by the polynomial through them, at a tenth of the spectrum's work: the same to a millionth of the brightest light,
+   but close behind the slit, where the light from its edges still fills the grid, to a few hundredths. lit: how far from the
+   middle the field's own plane goes on it (dark past that). */
+const BETWEEN = 6;
+const betweenWeights = s => Array.from({ length: s }, (_, q) => Float64Array.from({ length: 2 * BETWEEN }, (_, a) => {
+  const j = a + 1 - BETWEEN;
+  let l = 1;
+  for (let m = 1 - BETWEEN; m <= BETWEEN; m++) if (m !== j) l *= (q / s - m) / (j - m);
+  return l;
+}));
+export function field2Between(F, X, Y, most) {
+  const N = F.N, cx = F.ax.sub || 1, cy = F.ay.sub || 1, T = 2 * BETWEEN;
+  if (cx === 1 && cy === 1) return F;
+  // (samples from the middle to the edge of what is asked for, two to spare for reading between them)
+  const reach = (R, d) => Math.min(N / 2, Math.ceil(R / d) + 2);
+  const rx = reach(X, F.ax.d), ry = reach(Y, F.ay.d), top = Math.max(N, most || 0);
+  let sx = cx, sy = cy;
+  while (sx > 1 && 2 * rx * sx > top) sx /= 2;
+  while (sy > 1 && 2 * ry * sy > top) sy /= 2;
+  const s = Math.max(sx, sy), M = 2 * s * Math.ceil(Math.max(rx * sx, ry * sy) / s), nx = Math.min(N / 2, M / (2 * sx)), ny = Math.min(N / 2, M / (2 * sy)), hx = nx * sx, hy = ny * sy;
+  const out = Object.assign({}, F, { N: M, ax: Object.assign({}, F.ax, { d: F.ax.d / sx }), ay: Object.assign({}, F.ay, { d: F.ay.d / sy }), lit: [hx, hy] });
+  delete out.ax.sub; delete out.ay.sub;
+  const wx = betweenWeights(sx), wy = betweenWeights(sy), ro = M / 2 - hx, w = 2 * hx;
+  // (the rows wanted, and the six either side that the columns between them are filled in from)
+  const j0 = N / 2 - ny, pad = sy > 1 ? BETWEEN : 0, rows = 2 * ny + 2 * pad, line = new Float64Array(N + T);
+  let dark = null;
+  for (const kc of fieldComps(F).flat()) {
+    const A = F[kc];
+    if (!A.some(v => v !== 0)) { out[kc] = dark || (dark = new Float64Array(M * M)); continue; }     // (a polarisation with no light in it)
+    const B = out[kc] = new Float64Array(M * M);
+    const P = sy > 1 ? new Float64Array(rows * w) : B, at = sy > 1 ? j => j * w : j => (M / 2 - hy + j) * M + ro;
+    for (let j = 0; j < rows; j++) {
+      const r = j0 - pad + j, o = at(j);
+      if (r < 0 || r >= N) continue;
+      // (what is as good as nothing is nothing: numbers near the smallest there are take a hundred times as long to add)
+      let any = false;
+      for (let i = 0, e = r * N; i < N; i++, e++) { const v = A[e]; if (v > 1e-60 || v < -1e-60) { line[BETWEEN + i] = v; any = true; } else line[BETWEEN + i] = 0; }
+      if (!any) continue;
+      for (let q = 0; q < sx; q++) {
+        const W = wx[q];
+        for (let i = 0, c = BETWEEN + N / 2 - nx; i < 2 * nx; i++, c++) {
+          let v = 0;
+          if (q) for (let k = 0, e = c + 1 - BETWEEN; k < T; k++) v += W[k] * line[e + k]; else v = line[c];
+          P[o + i * sx + q] = v;
+        }
+      }
+    }
+    if (sy > 1) for (let j = 0; j < 2 * hy; j++) {
+      const q = j % sy, W = wy[q], r = (j - q) / sy + pad, o = (M / 2 - hy + j) * M + ro;
+      if (!q) { B.set(P.subarray(r * w, r * w + w), o); continue; }
+      for (let k = 0; k < T; k++) { const e = r + 1 - BETWEEN + k, W1 = W[k]; if (e < rows) for (let i = 0, f = e * w; i < w; i++) B[o + i] += W1 * P[f + i]; }
     }
   }
   return out;
@@ -425,8 +508,8 @@ export function popLeg2(F0) {
     at: t => field2Propagate(F0, t),
     stats: t => popStats2(field2Propagate(F0, t)),
     cut(t) {
-      const c = this.cutC(t), I = new Float64Array(N);
-      for (let i = 0; i < N; i++) I[i] = c.re[i] ** 2 + c.im[i] ** 2 + (c.re2 ? c.re2[i] ** 2 + c.im2[i] ** 2 : 0);
+      const c = this.cutC(t), I = new Float64Array(c.x.length);
+      for (let i = 0; i < I.length; i++) I[i] = c.re[i] ** 2 + c.im[i] ** 2 + (c.re2 ? c.re2[i] ** 2 + c.im2[i] ** 2 : 0);
       return { x: c.x, I, sym: false, w: c.w, half: c.half };
     },
     /* Cuts about to be asked for, their sums over the rows worked out together in the WebAssembly kernels: the field
@@ -482,12 +565,14 @@ export function popLeg2(F0) {
         return [gr, gi, st];
       };
       if (base.g && !(pre && pre.g)) throw new Error('JEKray card: a cut not asked for ahead');
-      const [gr, gi, st] = line(base.re, base.im, pre && pre.g);
-      const x = new Float64Array(N);
-      for (let i = 0; i < N; i++) x[i] = (i - N / 2) * st.d;
+      let [gr, gi, st] = line(base.re, base.im, pre && pre.g);
+      // (read between its samples where a slit's pattern is on them: see SLIT_SUB)
+      const s = st.sub || 1, n = N * s, x = new Float64Array(n);
+      if (s > 1) [gr, gi] = lineBetween(gr, gi, s);
+      for (let i = 0; i < n; i++) x[i] = (i - n / 2) * st.d / s;
       const out = { x, re: gr, im: gi, sym: false, b: popInside(st.z, st.zR) ? 0 : -k / (2 * st.z),
         w: popW(st.z, st.zR, lam), half: N / 2 * st.d, k };
-      if (base.re2 || base.g) { const [p2r, p2i] = line(base.re2, base.im2, pre && pre.g2); out.re2 = p2r; out.im2 = p2i; }
+      if (base.re2 || base.g) { let [p2r, p2i] = line(base.re2, base.im2, pre && pre.g2); if (s > 1) [p2r, p2i] = lineBetween(p2r, p2i, s); out.re2 = p2r; out.im2 = p2i; }
       return out;
     },
   };
@@ -886,8 +971,10 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       // the narrowest fringe they make the samples to be read between).
       if (M.slits) {
         const across = (f, s) => Math.max(f / 32, Math.min(1.5 * s, Math.max(f / 8, 1.25 * s)));
-        ax.d = Math.min(ax.d, across(feat * ev.cth * aAx, spanX / N));
-        if (M.h > 0) ay.d = Math.min(ay.d, across(2 * M.h * aAy, 6 * M.h * aAy / N));
+        // (the finer the samples here, the further apart the pattern's: it is read between them)
+        const finer = (st, d) => { if (d < st.d) { st.d = d; st.sub = SLIT_SUB; } };
+        finer(ax, across(feat * ev.cth * aAx, spanX / N));
+        if (M.h > 0) finer(ay, across(2 * M.h * aAy, 6 * M.h * aAy / N));
       }
     }
     if (feat * ev.cth * aAx < 3 * ax.d || (!M.slits || M.h > 0) && (M.slits ? 2 * M.h : feat) * aAy < 3 * ay.d) coarse = 1;
@@ -914,7 +1001,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   // a round trip of a cavity replays the first pass's grid, so every pass lands on one grid
   // and the round trip stays one linear operator
   const fixed = pol && pol.fixed;
-  if (fixed) { ax.d = fixed.axd; ay.d = fixed.ayd; }
+  if (fixed) { ax.d = fixed.axd; ay.d = fixed.ayd; ax.sub = fixed.subx; ay.sub = fixed.suby; }
   // An axis an edge cuts, whose samples as they now stand hold the edge's light to the next
   // surface and follow the near-field step's phase there (N d^2 >= lambda t): it goes there on
   // them (see axisHeld), if it starts in its pilot's near field
@@ -1393,6 +1480,6 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   if (!replay && pF > 0 && pFe > MASK_EDGE_SHARE * pF) coarse = 1;
   if (card && kPend !== 1) gpuScale(out.g, N, kPend);
   if (wasCard && !card) return { field: gpuUp(out), clipped, steep, coarse, polErr, abcd, decision: null };
-  return { field: out, clipped, steep, coarse, polErr, abcd, decision: { axd: ax.d, ayd: ay.d, asx: asX, asy: asY, clipped, refit: refitted, nx: nxD, ny: nyD, areaScale, resScale } };
+  return { field: out, clipped, steep, coarse, polErr, abcd, decision: { axd: ax.d, ayd: ay.d, asx: asX, asy: asY, subx: ax.sub, suby: ay.sub, clipped, refit: refitted, nx: nxD, ny: nyD, areaScale, resScale } };
 }
 

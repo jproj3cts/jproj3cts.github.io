@@ -2479,6 +2479,21 @@ const TESTS = [
     },
   },
   {
+    name: 'A row of slits\u2019 pattern is read between its samples on the card as on the processor',
+    why: 'five 0.1 mm slits, 2 m on, on 256 points: each drawn slice\u2019s line comes off the card at the field\u2019s own samples and is read between them from there (SP-243). The drawn slices\u2019 worst difference as a share of each one\u2019s brightest: a sample on the very edge of a drawn row falls in it on one and out of it on the other by the last bit, a thousandth of the brightest',
+    want: 0, tol: 2e-3, unit: '',
+    run: async J => {
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -1, y: 0, angle: 0, wavelength: 633, rays: 3, width: 2, gauss: true, w0: 2, popN: 256, popModel: '2d' },
+        { type: 'stop', id: 'D', name: 'Comb', x: 0, y: 0, angle: 0, outer: 25.4, shape: 'comb', aperture: 0.1, pitch: 0.2, count: 5 },
+        { type: 'screen', id: 'C', name: 'Screen', x: 2000, y: 0, angle: 180, length: 20 }] });
+      const r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite\u2019s browser: ' + r.none); return 0; }
+      if (r.segs[0] !== r.segs[1] || !(r.reads > 0) || r.legs !== 0 || !r.notes) throw new Error(JSON.stringify([r.segs, r.reads, r.legs, r.notes]));
+      return r.worst;
+    },
+  },
+  {
     name: 'The branches of a run go on side by side on the card, their reads made together',
     why: 'the Michelson on 128 points: its two arms and their returns go through their surfaces side by side, and whatever they ask the card for is read at once, so the run waits for the card 19 times (two reads a surface down the deepest branch, and the cuts) where one branch at a time waited 34; its segments come back in the processor’s order and its slices as before',
     want: 19, tol: 0, unit: ' reads',
@@ -3397,9 +3412,9 @@ const TESTS = [
     wantFrom: () => TESTS_EXPECT.y1m,
   },
   {
-    name: 'A slit comb puts its first order at \u03bbz/p',
-    why: 'five 0.1 mm slits at a 0.2 mm pitch, 2 m on: the first diffraction order 6.33 mm off axis',
-    want: LAM * 2000 / 0.2, tol: 0.005, rel: true, unit: ' mm',
+    name: 'A slit comb puts its first order where the sum over its slits has it',
+    why: 'five 0.1 mm slits at a 0.2 mm pitch, 2 m on: the brightest point of the first diffraction order, against the Fresnel sum over the slits, 6.26 mm off axis. It stands a little short of \u03bbz/p (6.33 mm): each slit\u2019s own pattern falls away across the order and pulls its top in',
+    want: null, tol: 0.005, rel: true, unit: ' mm',
     run: J => {
       J.load(bench('comb', [
         src({ name: 'Beam', x: -50, width: 4, rays: 3, gauss: true, w0: 2, z0: 50, popN: 256 }),
@@ -3407,10 +3422,12 @@ const TESTS = [
       ]));
       const at = profileAt(J.popSegments().find(x => x.el === 'St'), 2000), x1 = LAM * 2000 / 0.2;
       TESTS_EXPECT.combAt = at;
-      let b = 0, bx = 0; for (let x = x1 - 1.5; x <= x1 + 1.5; x += 0.005) { const v = at(x); if (v > b) { b = v; bx = x; } }
+      const top = f => { let b = 0, bx = 0; for (let x = x1 - 1.5; x <= x1 + 1.5; x += 0.005) { const v = f(x); if (v > b) { b = v; bx = x; } } return [bx, b]; }, [bx, b] = top(at);
       TESTS_EXPECT.comb1 = b;
+      TESTS_EXPECT.combX = top(x => slitsFresnel(2, [-0.4, -0.2, 0, 0.2, 0.4], 0.05, 2000, x))[0];
       return bx;
     },
+    wantFrom: () => TESTS_EXPECT.combX,
   },
   {
     name: 'and at half duty it has no second order',

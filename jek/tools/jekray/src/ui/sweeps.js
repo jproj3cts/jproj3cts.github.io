@@ -9,6 +9,7 @@ import {
   stepRunBegin, stepStore, stepSwap
 } from '../engines/sweep-store.js';
 import { H, W, answerFirst, answering, requestRender, setDrawHeld, viewShut } from './render.js';
+import { heavyLook, heavySaid } from './heavy.js';
 import { getPath, setParam } from '../state/params.js';
 import { MODS } from '../core/modulators.js';
 import { ATOMS, ATOM_ISO, C_SI } from '../core/cells.js';
@@ -840,7 +841,7 @@ function renderSweepFrames(list, onDone) {
   // the cycle as it is now: a rate changed meanwhile moves the steps with it, each the same point of its cycle
   const cyc = () => commonPeriod(list.map(([el, path]) => el.sweeps[path] || { freq: 1 / period })) || period;
   const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: sweepRef(list, n, period), done: new Set(), stride: 1, rs, todo: Array.from({ length: n }, (_, k) => k), held: [] };
-  if (job.ref && stepsIn.ref === job.ref.key && stepsIn.n === n && stepsIn.M.size) job.i = stepsIn.M.size - 1;     // (steps kept from before a pause: said from the start)
+  if (job.ref && stepsIn.ref === job.ref.light && stepsIn.n === n && stepsIn.M.size) job.i = stepsIn.M.size - 1;     // (steps kept from before a pause: said from the start)
   keptNow.bytes = 0;
   const timing = i => { if (job.t0 === null) { job.t0 = performance.now(); job.i0 = i; } };   // timed from the first step that needs working out
   sweepJob = job;
@@ -958,7 +959,7 @@ function renderSweepFrames(list, onDone) {
         if (fieldFrames.bench.has(key)) stepClaim('bench', key, undefined, true);
         if (!fieldFrames.bench.has(key)) {
           timing(i); job.stage = 'the bench';
-          const R = yield* run(popRunGen(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }));
+          const R = yield* run(popRunGen(lastTrace.beams, srcs, { draw: true, light: true, per: popPerFor(lastTrace.beams, srcs) }));
           keepFrame(fieldFrames.bench, key, runSlim(R));
           requestRender();
         }
@@ -1070,7 +1071,7 @@ function modsPrep(list) {
 /* The steps a render on the workers has finished, in full: what each kept (its bench's field, its screens'), by the
    swept values it was worked out at. A render paused or stopped and played again sends each of these steps with the keys
    the page still holds (stepHave): the worker traces the step, finds its light is the same and works out nothing again.
-   ref: the light the steps are for (sweepRef); n, stride: the steps rendered of the cycle. */
+   ref: the light the steps are for, in 2D and 3D alike (sweepRef; stepHave asks for a step's volume where it is wanted); n, stride: the steps rendered of the cycle. */
 let stepsIn = { ref: null, n: 0, stride: 1, M: new Map() };
 const inFull = (map, k) => { const f = map.get(k); return f && !f.preview ? f : null; };
 function stepHave(sets, ids, traps) {
@@ -1093,7 +1094,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   const done = job.done;
   let next = 0, started = !!job.layered;       // (layered: playing already)
   // the steps finished before a pause, for this same light: they come first, and the count goes on from them
-  if (stepsIn.ref !== job.ref.key || stepsIn.n !== n) stepsIn = { ref: job.ref.key, n, stride: 1, M: new Map() };
+  if (stepsIn.ref !== job.ref.light || stepsIn.n !== n) stepsIn = { ref: job.ref.light, n, stride: 1, M: new Map() };
   const setsAt = i => list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]);
   const had = stepsIn.M.size ? order.filter(i => i % stepsIn.stride === 0 && stepHave(setsAt(i), ids, traps)) : [], K = had.length;
   if (K) {
@@ -1328,10 +1329,10 @@ function previewShow() {
 /* a render stopped by hand: its box and bar go in the click's own frame, before the bench is drawn without it */
 function barsDown() { answerFirst(); previewShow(); if (activity.box) activity.box.hidden = true; activity.since = 0; }
 export function updateActivity() {
-  sweepJobSaid(true); sweepRowsSay(); previewShow();
+  sweepJobSaid(true); sweepRowsSay(); previewShow(); heavyLook();
   barShow(activity, activityNow());
   // (the Custom accuracy window, open over the bench: what the bar says, as the bar comes and goes)
-  const acc = document.getElementById('accBusy'), said = activity.box && !activity.box.hidden ? activity.text.textContent.trim() : '';
+  const acc = document.getElementById('accBusy'), bar = activity.box && !activity.box.hidden ? activity.text.textContent.trim() : '', said = bar && heavySaid() ? bar + ' (' + heavySaid() + ')' : bar;
   if (acc && acc.textContent !== said) acc.textContent = said;
   barShow(scatBar, scatSaid());
   placeBars();

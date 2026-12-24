@@ -73,7 +73,7 @@ import {
 } from '../engines/beam-tree.js';
 import { fieldGpuInfo, fieldGpuStart, gpuBegin, gpuDown, gpuEnd, gpuLaunch, setGpuLinePasses } from '../engines/field-gpu.js';
 import { closeupInfoAt, fieldAlongLine, fieldAtPoint, volData, volDisp } from '../engines/volume.js';
-import { HEAVY_MS, clipNote, fieldCost, popShown } from './heavy.js';
+import { HEAVY_MS, clipNote, fieldCost, fieldLast, popShown } from './heavy.js';
 import { popScreenPrep } from '../engines/diffraction.js';
 import { aberCache, aberrations, liveScreens, popScreenCache, trapOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
@@ -130,7 +130,7 @@ import { endTour, nameInput, openDemo, startNewBench, startTour, tour, TOURS, to
 import { wireMenus } from './menus.js';
 import { openSweeps, wireSweepsWindow } from './sweeps-window.js';
 import { modAsk, modLoad, modPrepare, modReset, wireMods } from '../io/mods.js';
-import { FW, TW, WORKERS_OK, fieldWorker, fwBusy, fwWaiting, fwDrop, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
+import { FW, TW, WORKERS_OK, fieldWorker, fwBusy, fwWaiting, fwDrop, fwFieldsDrop, fwJobs, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
 import { LIN_STATS, scatKept, scatterCached, scatterPlain, scatterPrep } from '../engines/scatter.js';
 import { setCavDegenCheck } from '../engines/scatter-cavity.js';
 import { scatActivity, scatWork, scatterAsk, wireScatter } from './scatter.js';
@@ -175,7 +175,7 @@ installHooks({
   benchStyleShown: () => requestAnimationFrame(() => benchStyleShown()),
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
   playing: () => playing.size > 0, sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
-  fieldWorker, fwRequest, fwDrop, fwMismatch, modAsk, scatterAsk,
+  fieldWorker, fwRequest, fwDrop, accuracySet: fwFieldsDrop, fwMismatch, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
 wirePanelSweeps(key => openSweeps('play', key));
@@ -276,11 +276,12 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     scatStats() { return Object.assign({ kept: scatKept.size }, LIN_STATS); },
     // (tests) the answer a particle's light on the bench is launched from now, as the trace has it: { axis, key } or null
     scatShown(name) { traceScene(); const el = this.byName(name), S = el && scatterCached(el); return S ? { axis: S.axis, Psca: S.Psca } : null; },
+    fieldJobs: () => fwJobs(),
     activity() { const a = activityNow(), s = scatActivity(); return { bench: a && a.text, scat: s && s.text, scatFrac: s ? s.frac : null }; },
     // (tests) a sweep's long render held: the limit lowered (none: put back), and whether it holds now with the frames drawn so far; the bars as drawn
     sweepHoldLimit(s) { setSweepHoldLimit(s); },
     // (the tests) a sweep's preview pass: how it stands, and the least full render it is made for (ms; false: none)
-    sweepPreview(ms) { if (ms !== undefined) setSweepPreview(ms); return { preview: !!(fieldRendered && fieldRendered.preview), pending: !!(fieldRendered && fieldRendered.pending), job: sweepJob ? sweepJob.preview || '' : null, marked: [...fieldFrames.bench.values()].filter(v => v && v.preview).length + [...fieldFrames.screens.values()].filter(v => v && v.preview).length }; },
+    sweepPreview(ms) { if (ms !== undefined) setSweepPreview(ms); return { preview: !!(fieldRendered && fieldRendered.preview), pending: !!(fieldRendered && fieldRendered.pending), job: sweepJob ? sweepJob.preview || '' : null, kept: sweepJob && sweepJob.kept ? sweepJob.kept() : null, began: sweepJob ? sweepJob.t0 : null, marked: [...fieldFrames.bench.values()].filter(v => v && v.preview).length + [...fieldFrames.screens.values()].filter(v => v && v.preview).length }; },
     bodiesMade() { return bodiesMade; },
     sweepHold() { return { holding: sweepHolding(), drawn: drawCount }; },
     // (tests) a sweep's layers: the field held (rendering beside the play) or drawn on the bench in the last frame, and
@@ -540,7 +541,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
         Ys: [sg.draw.Ys[0], sg.draw.Ys[sg.draw.Ys.length - 1]], ts: Array.from(sg.draw.ts), all: Array.from(sg.draw.Ys) }));
     },
     // what the bench's field would cost, as the heavy-field notice reckons it (raw: before this computer's speed)
-    fieldCost() { traceScene(); const e = fieldCost(lastTrace.beams, popSources()); return { raw: e.raw, segs: e.segs, ghost: e.ghost, heavy: e.raw > HEAVY_MS }; },
+    fieldCost() { traceScene(); const e = fieldCost(lastTrace.beams, popSources()); return { raw: e.raw, segs: e.segs, ghost: e.ghost, heavy: e.raw > HEAVY_MS, last: { ...fieldLast } }; },
     // Gaussian beam segments: how many there are, and how many start at an element (by name)
     // each beam of the trace: its parent, the element it starts at and how (a split is light that went round it)
     beamList() { traceScene(); return lastTrace.beams.map(b => ({ parent: b.parent, at: b.ev ? (getEl(b.ev.el) || {}).name : null, kind: b.ev ? b.ev.kind : 'source' })); },

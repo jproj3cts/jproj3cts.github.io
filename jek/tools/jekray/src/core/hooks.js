@@ -37,6 +37,8 @@ export const hooks = Object.assign(appHooks, {
   scatterAsk: () => null,
   // the field worker, when the page has one
   fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwDrop() {}, fwMismatch() {},
+  // the bench's accuracy set: the fields under way were for the old one
+  accuracySet() {},
   // the bench linked to a cloud bench, or unlinked (io/cloud.js cloudLink): what goes with it (io/film-coats.js)
   cloudLinked() {},
   // mods run in their sandbox on the page

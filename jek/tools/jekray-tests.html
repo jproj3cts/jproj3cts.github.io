@@ -2493,6 +2493,22 @@ const TESTS = [
     },
   },
   {
+    name: 'Many lasers’ fields on the card are the processor’s, none without one',
+    why: '24 lasers, each through a lens, on 64 points: 144 segments, where one cap of 60 was shared among them all and whole lasers went without a field (SP-179). Each source has its cap to itself on the card as on the processor, and the time is reckoned from as many segments as are made',
+    want: 0, tol: 2e-5, unit: '',
+    run: async J => {
+      const els = [];
+      for (let k = 0; k < 24; k++) els.push({ type: 'source', id: 's' + k, name: 'Laser ' + k, x: -150, y: -115 + 10 * k, angle: 0, wavelength: 633, gauss: true, w0: 0.5, power: 1, popModel: '2d', popN: 64, popSet: true },
+        { type: 'lens', id: 'l' + k, name: 'Lens ' + k, x: -100, y: -115 + 10 * k, angle: 0, diameter: 8, surfaces: [{ R: 103 }, { R: -103 }], gaps: [2], materials: [{ glass: 'N-BK7' }] });
+      els.push({ type: 'detector', id: 'big', name: 'Big', x: 60, y: 0, angle: 180, length: 260 });
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: els });
+      const cost = J.fieldCost().segs, r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser'); return 0; }
+      if (cost !== 144 || r.segs[0] !== 144 || r.segs[1] !== 144 || !(r.reads > 0) || !r.notes) throw new Error(JSON.stringify([cost, r.segs, r.reads, r.notes]));
+      return r.worst;
+    },
+  },
+  {
     name: 'A launched beam is made on the card from its axes as on the processor',
     why: 'a beam starts on the card as each axis’s factors (each mode’s amplitude and the phase along x and along y) and its polarisation, the grid’s samples made there: a plain Gaussian, an astigmatic Hermite-Gauss mode and a Laguerre-Gauss sum far from its waist against the processor’s samples, to 32-bit rounding; its power, set from the axes’ sums, the same',
     want: 0, tol: 1e-5, unit: '',
@@ -17081,6 +17097,51 @@ const TESTS = [
   },
   { group: 'The 3D view' },
   {
+    name: 'In 3D the light under a pointer held still is read again at each step of the bench, not asked for anew',
+    why: 'a Gaussian beam’s field through a lens in 3D, the pointer put on the beam past the lens and left there; the lens then moved eight times, as a sweep moves it. After each the key reads the light there as a fresh move of the pointer would (it went back to “Point at the light to read it”, so a sweep playing never showed a figure: SP-154), and with the pointer off the view it asks again',
+    want: 8, tol: 0, unit: ' steps read',
+    run: async J => {
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 2, width: 6, rays: 11, popN: 128 },
+        bk7Lens({ id: 'L', name: 'Lens', x: -20, gaps: [4] }), { type: 'screen', id: 'D', name: 'Screen', x: 80, y: 0, angle: 180, length: 20 }] });
+      try {
+        await J.view3d.set(true); J.view3d.view('iso');
+        const V = J.view3d, raf = () => new Promise(r => requestAnimationFrame(() => r())), key = () => rigDoc().querySelector('.rt-v3dkey .rd').textContent, said = [];
+        await raf(); await raf();
+        const a = V.screenOf('Lens'), b = V.screenOf('Screen'), x = a.x + 0.4 * (b.x - a.x), y = a.y + 0.4 * (b.y - a.y);
+        V.pointer('pointermove', x, y, { buttons: 0, button: -1 }); await raf(); await raf(); said.push(key());
+        let n = 0;
+        for (let i = 1; i <= 8; i++) { J.set('Lens', { x: -20 - 4 * i }); J.redraw(); V.sync(); await raf(); const t = key(); said.push(t); if (/brightest/.test(t) && V.readAt(x, y).text === t) n++; }
+        V.pointer('pointerleave', x, y, { buttons: 0, button: -1 }); J.set('Lens', { x: -20 }); J.redraw(); V.sync(); await raf();
+        const off = key();
+        if (n < 8 || !/^Point at the light/.test(off) || new Set(said).size < 6) { console.log('3D key', JSON.stringify([off, said])); return 0; }
+        return n;
+      } finally { await J.view3d.set(false); }
+    },
+  },
+  {
+    name: 'Dragging several parts in 3D makes no outline anew: each part’s is kept with its model',
+    why: 'eight lenses and mirrors chosen and moved a step at a time in 3D, as a drag moves them: the orange outlines, worked out from each model’s edges, are made once and carried along (they were made again for every mesh of every chosen part at each move: SP-186); a part changed in shape has its own made again, the rest kept',
+    want: 0, tol: 0, unit: ' outlines made',
+    run: async J => {
+      const els = [];
+      for (let k = 0; k < 4; k++) els.push({ type: 'lens', id: 'L' + k, name: 'Lens ' + k, x: -60 + 40 * k, y: 20, angle: 0, diameter: 20, surfaces: [{ R: 51 }, { R: -51 }], gaps: [3], materials: [{ glass: 'N-BK7' }] }, { type: 'mirror', id: 'M' + k, name: 'Mirror ' + k, x: -60 + 40 * k, y: -20, angle: 45, length: 20 });
+      J.load({ format: 'jekray', version: 1, elements: els });
+      try {
+        await J.view3d.set(true); J.view3d.view('iso');
+        const V = J.view3d, raf = () => new Promise(r => requestAnimationFrame(() => r()));
+        J.selectMany(els.map(e => e.name)); V.sync(); await raf();
+        const a = V.outlines();
+        for (let i = 1; i <= 10; i++) { els.forEach(e => J.set(e.name, { x: e.x + i })); V.sync(); await raf(); }
+        const b = V.outlines();
+        J.set('Lens 0', { diameter: 25 }); V.sync(); await raf();
+        const c = V.outlines();
+        if (!(a.drawn >= 8 && b.drawn === a.drawn && c.drawn >= 8 && c.made > b.made && c.made - b.made < a.drawn / 2)) throw new Error(JSON.stringify([a, b, c]));
+        return b.made - a.made;
+      } finally { await J.view3d.set(false); }
+    },
+  },
+  {
     name: 'In 3D an orbit draws once a frame, and a circuit\u2019s sweep step keeps the cables\u2019 tubes',
     why: 'a signal generator cabled to a scope, its amplitude swept: ten orbit moves within one frame draw the view once at the next frame (each was drawn as it came, and a sweep playing lost the orbit most of its frames), and a step of the sweep (another amplitude, the cables where they were) draws them with the same tubes (they were all made again each time) (1 when both hold)',
     want: 1, tol: 0, unit: '',
@@ -18354,6 +18415,38 @@ const TESTS = [
         const ok = !before.rendering && !before.fieldDrawn && before.playing === 1 && r1 && d1.n > 10 && d1.miss === 0 && res.a1 && r2 && res.a2 && g2.layers.vol.run >= 10 && !r3 && d3.miss === 0;
         console.log('sweep preview: ticked', JSON.stringify(res));
         return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
+    name: 'Going to 3D and back while a sweep’s field renders keeps the steps finished for each view',
+    why: 'the page as a reader has it (workers on), in a frame of its own. A 2D field on a 256 grid through a lens swept over 40 steps: part way the 3D view is opened (each step’s volume to do), part way through that 2D again, then 3D again. Each time the render takes up what is finished for that view: the count was started from nothing at every change of view (SP-170), the steps being kept under a key with the 3D view’s board in it',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), n = 40;
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:900px;height:600px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?layers';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.sweepAudit); i++) await wait(100);
+        const J = W.JEKray, kept = () => J.sweepPreview().kept;
+        J.sweepPreview(false);
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+          { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, power: 100, rays: 7, width: 2, gauss: true, w0: 0.4, popModel: '2d', popN: 256, popSet: true },
+          { type: 'lens', id: 'L', name: 'Lens', x: -10, y: 0, angle: 0, f: 40, length: 20, sweeps: { y: { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'ramp', steps: n } } },
+          { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] });
+        await wait(800); J.sweepPlay('Lens', 'y');
+        // the count reaches k; what it is once a new render has begun (a moment on)
+        const reach = async k => { for (let i = 0; i < 3000; i++) { const q = kept(); if (q !== null && q >= k) return q; await wait(20); } return null; };
+        const begun = async was => { for (let i = 0; i < 3000; i++) { const P = J.sweepPreview(); if (P.kept !== null && P.began !== was) return P.kept; await wait(5); } return null; };
+        const turn = async on => { const was = J.sweepPreview().began; await J.view3d.set(on); return begun(was); };
+        const a = await reach(5), b0 = await turn(true), b = await reach(Math.max(3, b0 + 2)), c0 = await turn(false), c = await reach(c0 + 1), d0 = await turn(true);
+        J.sweepPause();
+        const res = { twoD: a, threeD: b, twoDAgain: c0, threeDAgain: d0 };
+        console.log('sweep views', JSON.stringify(res));
+        return a < n && b < n && c < n && c0 >= a && d0 >= b && c0 <= n && d0 <= n ? 1 : 0;
       } finally { f.remove(); }
     },
   },
@@ -21552,6 +21645,77 @@ const TESTS = [
       const cleared = !picked();
       if (!(kept && cleared)) console.log('Escape', JSON.stringify({ out, cleared }));
       return kept && cleared ? 1 : 0;
+    },
+  },
+  {
+    name: 'The time a heavy field is said to take is the whole wait: the bench’s field and an open screen’s',
+    why: 'the page as a reader has it (workers on), in a frame of its own: a 2D field through an iris to a screen, its Diffraction tab open; the grid put at 1024 points in Custom accuracy. The bench’s field alone is under the 8 s that is said (nothing was, SP-150); with the screen’s, a run of its own, it is over: the box says so and names it, and so does the line in the Custom accuracy window, which covers the box (SP-166); both go when all are in. What the page learns its speed from is the bench’s run alone, not its wait behind the screen’s (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1100px;height:700px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?heavy';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.fieldJobs); i++) await wait(100);
+        const J = W.JEKray, D = W.document;
+        J.load({ format: 'jekray', version: 1, accuracy: 'normal', light: { rays: false, envelope: false, field: true }, elements: [
+          { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, width: 4, rays: 11, popModel: '2d' },
+          { type: 'stop', id: 'I', name: 'Iris', x: -20, y: 0, angle: 0, shape: 'round', aperture: 3 },
+          { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 0, angle: 180, length: 12 }] });
+        J.select('Screen'); await wait(200);
+        const tab = [...D.querySelectorAll('button')].find(b => /^Diffraction$/.test(b.textContent.trim()) && b.offsetWidth); if (tab) tab.click();
+        await J.settled(60000);
+        D.getElementById('btnAccCustom').click(); await wait(100);
+        const grid = [...D.querySelectorAll('#infoDialog select')].find(q => [...q.options].some(o => o.value === '1024'));
+        grid.value = '1024'; for (const t of ['input', 'change']) grid.dispatchEvent(new W.Event(t, { bubbles: true }));
+        let box = '', line = '', t0 = 0, ran = 0, order = [], idle = 0;
+        const t1 = performance.now();
+        while (performance.now() - t1 < 120000 && idle < 20) {
+          const j = J.fieldJobs()[0], b = D.querySelector('.rt-heavy'), a = D.getElementById('accBusy');
+          if (j && order[order.length - 1] !== j[0]) order.push(j[0]);
+          if (j && j[0] === 'bench') { if (!t0) t0 = performance.now(); ran = performance.now() - t0; }
+          if (b && !b.hidden) box = b.textContent; if (a && / in all\)/.test(a.textContent)) line = a.textContent;
+          idle = j ? 0 : idle + 1; await wait(20);
+        }
+        await wait(300);
+        const cost = J.fieldCost(), b = D.querySelector('.rt-heavy'), gone = !b || b.hidden, a = D.getElementById('accBusy').textContent;
+        const res = { alone: cost.heavy, box, line, gone, a, order, ran: Math.round(ran), took: Math.round(cost.last.took), raw: Math.round(cost.raw) };
+        console.log('heavy wait', JSON.stringify(res));
+        return !cost.heavy && /^This field will take about \d+ s: /.test(box) && /Screen/.test(box) && /^Computing .* \(about \d+ s in all\)$/.test(line) && gone && a === '' && order.indexOf('bench') > 0 && cost.last.took > 0 && cost.last.took <= ran + 100 ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
+    name: 'The accuracy turned down drops the fields under way for the old one',
+    why: 'the page as a reader has it (workers on), in a frame of its own: two lasers’ 2D fields at Fine through a lens onto a screen whose Diffraction tab is open, turned to Draft while the field worker is on them. 300 ms later neither it nor its queue holds a job of the Fine bench (the screen’s was let finish first, many seconds: SP-165), and the screen’s own figures at Draft come in',
+    want: 0, tol: 0, unit: ' old jobs',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1100px;height:700px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?accuracy';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.fieldJobs); i++) await wait(100);
+        const J = W.JEKray, D = W.document, L = (id, y) => ({ type: 'source', id, name: id, x: -60, y, angle: 0, wavelength: 1064, power: 10, rays: 22, width: 2, gauss: true, w0: 0.4, popModel: '2d', popN: 512 });
+        J.load({ format: 'jekray', version: 1, accuracy: 'fine', light: { rays: false, envelope: false, field: true }, elements: [L('A', 0), L('B', 2),
+          { type: 'lens', id: 'L', name: 'Lens', x: -10, y: 0, angle: 0, f: 40, length: 20 }, { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] });
+        J.select('Screen'); await wait(200);
+        const tab = [...D.querySelectorAll('button')].find(b => /^Diffraction$/.test(b.textContent.trim()) && b.offsetWidth); if (tab) tab.click();
+        // (until the screen's is the one running)
+        let on = null; for (let i = 0; i < 1500 && !on; i++) { const j = J.fieldJobs()[0]; if (j && /^screen:/.test(j[0])) on = j; else await wait(20); }
+        await wait(300);
+        const before = J.fieldJobs(); D.getElementById('btnAccDraft').click(); await wait(300);
+        const after = J.fieldJobs();
+        let calm = false; for (let i = 0; i < 300 && !calm; i++) { calm = !J.fieldJobs().length; await wait(100); }
+        if (!(on && before.some(j => j[1] === 'fine') && calm && J.accuracy() === 'draft')) throw new Error(JSON.stringify({ tab: !!tab, on, before, after, calm }));
+        console.log('accuracy jobs', JSON.stringify({ before, after }));
+        return after.filter(j => j[1] !== 'draft').length;
+      } finally { f.remove(); }
     },
   },
   {

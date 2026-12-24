@@ -62,7 +62,8 @@ import { renderPanel, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { magma, scatRamp } from './plots.js';
 import { QFree, beamQ, cavEventABCD, ccInv, mfree, qThrough } from '../engines/cavity.js';
-import { popKeyOf, popRun, popSources, popState } from '../engines/beam-tree.js';
+import { runLeftOut, popKeyOf, popRun, popSources, popState } from '../engines/beam-tree.js';
+import { fieldCutShown } from './heavy.js';
 import { volData, volDisp, volDispLine, volLightBox, volMerge, volPartners, volRay, volShare, volStitch } from '../engines/volume.js';
 import { diffractionLater, popScreenCache } from '../engines/pd-cavity.js';
 import { phosphorCanvas, phosphorForget, phosphorRoll, phosphorTexture } from './phosphor.js';
@@ -2703,7 +2704,7 @@ export const V3D = (() => {
   function build() {
     const G = R.groups;
     R.builds = (R.builds || 0) + 1;
-    disposeAll(G.sel);
+    selDown();
     // the light: kept with its trace while a sweep plays (see traceStore), else made anew
     for (const o of [...G.light.children]) { G.light.remove(o); if (!o.userData.kept) disposeObj(o); }
     // (a layer of the sweeps' one store, engines/sweep-store.js: what leaves it is disposed of by wireView3d's stepOnDrop)
@@ -3546,6 +3547,7 @@ export const V3D = (() => {
     }
     if (R.vol || sv) parts.push(D.vread = h('div', { class: 'rd' }, 'Point at the light to read it'));
     D.vkey.replaceChildren(...parts);
+    if (D.vread && D.vat) { R.groups.light.updateMatrixWorld(true); readVol(D.vat); }                 // (the pointer still: the new light under it read, a sweep's step after step)
   }
   /* along the line of sight under the pointer, a particle's scattered field as its shader adds it up (the light along it,
      W/mm, from the field's grid with its stops, unhidden by parts, which the shader's depth test hides), and the brightest
@@ -3686,8 +3688,22 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (!R) return;
     for (const [k, G] of [['x', R.moveX], ['y', R.moveY], ['lift', R.lift], ['ring', R.ring], ['tip', R.tip], ['roll', R.roll], ['base', R.base]]) if (G && G.mat) G.mat.opacity = gzHot ? (k === gzHot ? 1 : 0.2) : 0.6;
   }
+  /* a mesh's outline, kept with its model and let go with it: made again for every part chosen at each move, it was most of
+     what a drag of many parts cost */
+  const outlines = new WeakMap();
+  let outlinesMade = 0;
+  function outlineOf(g) {
+    let e = outlines.get(g);
+    if (!e) { outlines.set(g, e = new T.EdgesGeometry(g, 30)); outlinesMade++; g.addEventListener('dispose', () => { e.dispose(); outlines.delete(g); }); }
+    return e;
+  }
+  function selDown() {
+    const g = R.groups.sel;
+    for (const o of [...g.children]) if (o.userData.outline) g.remove(o);
+    disposeAll(g);
+  }
   function highlight() {
-    disposeAll(R.groups.sel);
+    selDown();
     R.ring = null; R.base = null; R.lift = null; R.tip = null; R.roll = null; R.moveX = null; R.moveY = null;
     const ids = new Set(noParts() ? [] : selection().map(e => e.id));
     if (!ids.size) { need(); return; }
@@ -3790,11 +3806,11 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       gzPaint();
       R.groups.sel.updateMatrixWorld(true);              // placed now, so a press can find it before the next frame
     }
-    const m = new T.LineBasicMaterial({ color: 0xff8c42, depthTest: false, transparent: true, opacity: 0.95 });
+    const m = R.outlineInk || (R.outlineInk = new T.LineBasicMaterial({ color: 0xff8c42, depthTest: false, transparent: true, opacity: 0.95 }));
     for (const p of R.groups.parts.children) {
       if (!ids.has(p.userData.id)) continue;
       p.updateMatrixWorld(true);
-      p.traverse(o => { if (!o.isMesh) return; const e = new T.LineSegments(new T.EdgesGeometry(o.geometry, 30), m); e.applyMatrix4(o.matrixWorld); e.renderOrder = 5; R.groups.sel.add(e); });
+      p.traverse(o => { if (!o.isMesh) return; const e = new T.LineSegments(outlineOf(o.geometry), m); e.userData.outline = true; e.applyMatrix4(o.matrixWorld); e.renderOrder = 5; R.groups.sel.add(e); });
     }
     need();
   }
@@ -4134,9 +4150,10 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       if (e.type === 'pointercancel' || e.pointerType === 'touch') { gzHot = null; gzPaint(); need(); return; }
       requestAnimationFrame(() => { if (!drag && R && active()) { sync(); hover(e); } });
     };
-    cv.addEventListener('pointerleave', () => { if (R) cubeHover(null); if (gzHot) { gzHot = null; gzPaint(); requestRender(); } });
+    cv.addEventListener('pointerleave', () => { D.vat = null; if (R) cubeHover(null); if (gzHot) { gzHot = null; gzPaint(); requestRender(); } });
     cv.addEventListener('pointermove', e => {
       if (!R) return;
+      D.vat = e.pointerType === 'touch' ? null : { clientX: e.clientX, clientY: e.clientY };     // where the pointer is, till it leaves the view
       if (!drag || !P.has(e.pointerId)) {
         // over a part, or the ring: say what a drag would do
         if (hoverQ || e.pointerType === 'touch') return;
@@ -4655,6 +4672,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       spools: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).length : 0),
       netBody(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; const B = netBox(el); return { hx: B.hx, hy: B.hy, h: B.h, ports: B.P.length, top: symbolCanvas(el, B.hx, B.hy, 14).toDataURL() }; },
       // a screen's particle as drawn: its shape, its drawn half-width and length (mm), and its axis on the bench
+      // (tests) the outlines of chosen parts made since the page opened, and how many are drawn
+      outlines: () => ({ made: outlinesMade, drawn: R ? R.groups.sel.children.filter(o => o.userData.outline).length : 0 }),
       particleOf(name) { const el = project.elements.find(e => e.name === name), c = el && R && (sync(), R.partCache && R.partCache.get(el.id)); const o = c && c.obj.children.find(x => x.userData.particle); if (!o) return null; o.updateWorldMatrix(true, false); const v = new T.Vector3(1, 0, 0).transformDirection(o.matrixWorld); particleSizes(R.camera); const mmPx = R.h / (2 * Math.tan(R.camera.fov * deg / 2) * o.getWorldPosition(new T.Vector3()).sub(R.camera.position).dot(R.camera.getWorldDirection(new T.Vector3()))); return Object.assign({ axis: [v.x, v.y, v.z], at: o.getWorldPosition(new T.Vector3()).toArray(), px: o.scale.x * mmPx, mmPx, want: Math.min(PARTICLE_PX, Math.max(PARTICLE_MIN3, PARTICLE_MM3 * mmPx)) }, o.userData.particle); },
       // a particle's scattered light as drawn: the fan's rays, and the cones' (how many leave the bench plane)
       scatLight() { if (!R) return null; sync(); const rs = (lastTrace.rays || []).filter(r => r.sc && r.bench === project.tab), top = k => Math.max(0, ...R.groups.light.children.filter(o => o.userData.kind === k).map(o => o.material.opacity)); return { fanA: top('fan'), coneA: top('cone'), fan: R.nFan || 0, cone: rs.length, coneUp: rs.filter(r => r.zs && r.zs.some(z => Math.abs(z - r.zs[0]) > 1e-6)).length, lines: R.nRays }; },
@@ -4685,9 +4704,10 @@ function lightOnTab() {
 }
 function volLater(bb) {
   const srcs = popSources();
-  if (!srcs.length || !lightOnTab()) return { data: null, busy: false };
+  if (!srcs.length || !lightOnTab()) { fieldCutShown(null); return { data: null, busy: false }; }
   const pk = popKeyOf(lastTrace.beams, srcs), key = volKey(pk, project.tab, volLightBox(bb, lastTrace.beams, srcs));
-  if (VOL.cache.has(key)) return { data: VOL.cache.get(key), busy: false };
+  if (VOL.cache.has(key)) { const d = VOL.cache.get(key); fieldCutShown(pk, d.cut); return { data: d, busy: false }; }
+  let cut = null;
   const keep = d => volKeep(key, d);
   // a request in flight that has not answered in a minute is let go and asked again (a worker stopped under it would
   // otherwise leave the view working it out until the page was reloaded)
@@ -4702,9 +4722,10 @@ function volLater(bb) {
       // the bench's field run once (the page may have it already), then each worker carries on its share
       // (the render workers load the bench meanwhile)
       for (const W of pool) swAsk(W, proj, {}, 'warm').catch(() => {});
-      const run = popState.key === pk && popState.result && !popState.result.slim ? Promise.resolve(popState.result.segs)
-        : fwRequest('run', 'vol-run').then(o => o && o.key === pk ? fwUnpackRun(o.R, beams).segs : null);
-      run.then(segs => {
+      const run = popState.key === pk && popState.result && !popState.result.slim ? Promise.resolve(popState.result)
+        : fwRequest('run', 'vol-run').then(o => o && o.key === pk ? fwUnpackRun(o.R, beams) : null);
+      run.then(R => {
+        const segs = R && R.segs; cut = R && runLeftOut(R);
         // (the bench moved on while the run was awaited, another opened over it: its segments are no longer this bench's,
         // and the volume is asked for again from where the bench is now)
         if (!segs || lastTrace.beams !== beams || segs.some(sg => !sg.src)) return [null];
@@ -4720,7 +4741,7 @@ function volLater(bb) {
         if (VOL.job === key) VOL.job = null;
         swRelease();
         if (outs.some(o => !o || o.mismatch)) { VOL.rev++; requestRender(); return; }
-        keep(volMerge(volStitch(outs.flatMap(o => o.segs))));
+        keep(Object.assign(volMerge(volStitch(outs.flatMap(o => o.segs))), { cut }));
         requestRender();
       }).catch(err => { if (VOL.job === key) VOL.job = null; if (!(err && err.stopped)) { console.warn('JEKray 3D field workers:', err && err.message); SW.failed = true; swDrop(); } VOL.rev++; requestRender(); });   // (stopped on purpose: asked again, not given up on)
     }

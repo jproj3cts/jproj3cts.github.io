@@ -16,7 +16,7 @@ import { popLeg } from '../engines/field.js';
 import { cavAtOf, cavSolved } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
 import { diffCache } from '../engines/diffraction.js';
-import { statsCache } from '../engines/pd-cavity.js';
+import { popScreenState, statsCache } from '../engines/pd-cavity.js';
 import { binCache, lightMs, screenStats } from '../engines/screen-stats.js';
 import { updateReadouts } from '../ui/readouts.js';
 import { workerShim } from '../../../shared/worker/shim.js';
@@ -71,11 +71,13 @@ export const FW = { w: null, failed: false, seq: 0, queue: [], busy: null, sent:
    'strehl:…'). Started when first asked for, where the computer has cores for it, and let go a minute after its
    last job (it holds a copy of the tool and its own kept steps). FW.failed speaks for both. */
 const FW2 = { w: null, seq: 0, queue: [], busy: null, sent: null, idle: 0 };
-const fw2Ok = () => ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) >= 4;
+export const fw2Ok = () => ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) >= 4;
 const fwLane = slot => (/^strehl:/.test(slot) && fw2Ok() ? FW2 : FW);
 /* what the field workers are on and have waiting, by kind (the activity bar, the tests' calm) */
 export const fwBusy = () => [FW, FW2].filter(L => L.busy).map(L => L.busy.kind);
 export const fwWaiting = () => [...FW.queue, ...FW2.queue].map(j => j.kind);
+/* the field workers' jobs, running then waiting: [slot, the accuracy its bench was sent with] (the tests) */
+export const fwJobs = () => [FW, FW2].flatMap(L => [L.busy, ...L.queue]).filter(Boolean).map(j => [j.slot, JSON.parse(j.proj).accuracy || 'normal']);
 function laneWorker(L) {
   if (L.w) return L.w;
   if (FW.failed || TEST_MODE || !WORKERS_OK || typeof OffscreenCanvas === 'undefined') return null;
@@ -117,6 +119,18 @@ export function fwDrop(slot) {
   const L = fwLane(slot), k = L.queue.findIndex(j => j.slot === slot);
   if (k >= 0) L.queue.splice(k, 1)[0].resolve(null);
   if (L.busy && L.busy.slot === slot) { fwRestart(L); lanePump(L); }
+}
+/* The bench's accuracy set: every field under way or waiting is of the old one, and is dropped, each asked for again at the
+   new. (A screen's was let finish, a Fine field's many seconds, before the one wanted began.) A study's own are left. */
+const FIELD_SLOT = /^(bench$|vol3d$|closeup|(screen|strehl|screentrap|detector|face):)/;
+export function fwFieldsDrop() {
+  for (const L of [FW, FW2]) {
+    const old = L.queue.filter(j => FIELD_SLOT.test(j.slot));
+    L.queue = L.queue.filter(j => !old.includes(j));
+    for (const j of old) j.resolve(null);
+    if (L.busy && FIELD_SLOT.test(L.busy.slot)) { fwRestart(L); lanePump(L); }
+  }
+  popScreenState.jobs.clear();
 }
 export const midDrag = () => !!(typeof drag !== 'undefined' && drag && drag.started && /^(move|rotate|grip|bend)$/.test(drag.mode));
 function lanePump(L) {

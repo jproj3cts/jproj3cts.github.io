@@ -429,3 +429,34 @@ SP-190 to SP-202 and SP-214: all confirmed (SP-194 in part). One cause is behind
 SP-203 to SP-213 and SP-216: confirmed, in part or whole. SP-215 is not a bug: about 35 pauses with a real mouse all left the setting where it stood; a sine passes its middle twice a cycle, so a pause can land there.
 New from the checkers: SP-217, on windows 641 to 960 px wide the bench is only 178 to 210 px high; SP-218, the focus tour on a phone puts the lens 169 mm below the beam.
 For the owner: whether panels switched off stay off when another part is picked (SP-208, recommended); From and To editable on Scan (SP-205, with SP-58).
+
+# fix3-field merged, 24 Dec 2026
+Fixed: SP-179 b5008999 (24 lasers of 1 mW on one detector 9.174 -> 22.02 mW; no example moves), SP-170 1e223c81, SP-186 94e2e096, SP-165 fed1a1b8, SP-150 and SP-166 9bac0000, SP-154 fcee8c8f.
+SP-180 (a copy at the nearest free place) is 3ec9b669 on hold3-duplicate, for the owner. Left: the field's bar has no true count within one source (SP-150); the estimate runs high until the page has timed one long run.
+
+# Twelve more visits on 87335d59, 24 Dec 2026: D3E D4E D5S D6E D13S D16E D24S I23S I24E C23S (normal), A23N D25S (slowed 3x)
+All built, no page errors. The last ones (D25S I23S I24E C23S) shared four cores with six other browsers: their times are to be measured again alone. To check:
+- SP-219 The nanorod trap example: Play all holds the page 7.6 s, then steps of over 20 s and a rising estimate; opening held 3.2 s, a new step count held 5.6 and 4.6 s (I24E 1 to 6).
+- SP-220 Density or temperature typed in the Trap tab runs the rays and scattering again, 7.5 s (I24E 2).
+- SP-221 Monte Carlo counts trials whose lenses overlap a little, with a spot of 490 um; the bench gives the same with no warning (D24S 7, 8).
+- SP-222 Mean optical path in Rays does not change when one arm of a Michelson does (C23S 4).
+- SP-223 Michelson in the field with a screen's Diffraction tab open: the dragged mirror lagged 1.9 s and settled in 13 to 18 s (C23S 6, 8, 10, 11).
+- SP-224 The aberration warning on a collimated beam and flat parts, 5 mm waist (C23S 9).
+- SP-225 The field view draws a beam curving and pinched to half its width before a grating; in Gaussian beams the orders start 12 mm before it (D5S 1, 6).
+- SP-226 The detector's X box lost focus by itself as the Cavity tab appeared, and typed values were lost unsaid (D4E 2).
+- SP-227 Unticking "Steered by signals" hides the piezo's settings, still in use (D16E 1, 2).
+- SP-228 A detector locked by a servo reads 0.2 to 0.3 mV off its set point, the servo says 1 uV; the scan of it zigzags by 0.05% (D16E 5, 8). A scan leaves the loop open while the servo says Engaged (D16E 7). A hold of 2.5 s on a nudge (step 139).
+- SP-229 Forty parts slowed 3x: Play stands still 2.5 s, a dragged lens lags, holds to 5 s in the field, "about 10 s" for a wait of minutes (D25S 1, 3, 4, 5).
+- SP-230 Names land on the next row's parts when fitted small (D25S 2).
+- SP-231 Optimise: only the first range ticked; Vary shows the old range after it is changed; Position in Play shows the place before the run; the +/- box shows a range in grey with no unit (D24S 2 to 5).
+- SP-232 Monte Carlo stopped at 1460 of 3000 gives nothing, and takes the Sensitivity table with it (D24S 6).
+- SP-233 After a reload the dot on Save is gone though nothing was saved, and a scan's curve is lost unsaid (D3E 4, D5S 12, D6E 7, D4E 7, D6E 6, D13S 4; US-39).
+- SP-234 A sweep row's Pause takes a double click as pause and play; the one at the top takes it as one (I23S 9). Menus and Add shut on a double click (I23S 4, 5; menus were fixed once).
+- SP-235 "This field will take about 20 s" stays after the field is done and in other lights; "Computing" stays 3 s over the rays (I24E 8, I23S 13).
+- SP-236 The scan's plot of one detector stands beside the name of another just chosen (D13S 3).
+- SP-237 Export data: the dialog shrinks under the pointer; the scan just made is not ticked; the scan's plot offers only PNG and CSV (D4E 4, 5, D6E 4).
+- SP-238 Order 0 reads -0.00 deg; 182 rays and 364 rays; Rays 3 and 7; one centroid between two colours; "Set to 628.75" unexplained; the waist's size and place on one line (D5S 2 to 5, 11, C23S 3, D3E 2).
+- SP-239 The optimiser's merit is minus the coupling, plotted going down (D6E 3). Readouts (0) with a fibre tip on the bench (D6E 5).
+- SP-240 "lens focus" in the example search finds only the axicon (A23N 1). Two parts called Fibre tip (D6E 1). "In 3D" a double click goes past the arrows to the rings (I23S 12).
+- SP-241 The particle cannot be moved in the close-up: 0.01 mm steps in a view 10 um across (I24E 7).
+- Known or with the owner: panels back after being switched off (SP-208: twice more), save card (SP-123: three more), overview map (SP-42: five more), the panel moving the light and 2D/3D buttons (SP-137), wheel over a picture (SP-43), electronics life-size, a view change as an Undo step (US-209), Return (SP-213), light then dark (SP-212), 2D moved after 3D (SP-214), dark focus (SP-202), Rays without interference (SP-216).

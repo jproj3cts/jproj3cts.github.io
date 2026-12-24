@@ -3353,6 +3353,8 @@ const hooks = Object.assign(appHooks, {
   scatterAsk: () => null,
   // the field worker, when the page has one
   fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwDrop() {}, fwMismatch() {},
+  // the bench's accuracy set: the fields under way were for the old one
+  accuracySet() {},
   // the bench linked to a cloud bench, or unlinked (io/cloud.js cloudLink): what goes with it (io/film-coats.js)
   cloudLinked() {},
   // mods run in their sandbox on the page
@@ -15737,6 +15739,7 @@ function setAccuracy(level, custom) {
   if (floorFollows(project, accuracy())) project.minPower = toSpec.floor;
   project.accuracy = to;
   if (toC) project.accCustom = toC;
+  hooks.accuracySet();
   return true;
 }
 /* a count set by hand from a panel: it keeps its value whatever the level */
@@ -25600,6 +25603,7 @@ function renderAll(stale) {
   for (const el of els) if (el.type === 'particle') draw(el);
   setCloseupOn(drawCloseup(stale));
   const fieldShown = closeupOn ? new Set(popSources().map(e => e.id)) : drawPop(stale);
+  fieldCutShown();
   drawBeams(fieldShown);
   // (the boxes over the light: under a cover it is out of sight, as the parts are; it shows again at the cover's holes)
   hooks.boxDraw(ctx);
@@ -29232,7 +29236,7 @@ function renderSweepFrames(list, onDone) {
   // the cycle as it is now: a rate changed meanwhile moves the steps with it, each the same point of its cycle
   const cyc = () => commonPeriod(list.map(([el, path]) => el.sweeps[path] || { freq: 1 / period })) || period;
   const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: sweepRef(list, n, period), done: new Set(), stride: 1, rs, todo: Array.from({ length: n }, (_, k) => k), held: [] };
-  if (job.ref && stepsIn.ref === job.ref.key && stepsIn.n === n && stepsIn.M.size) job.i = stepsIn.M.size - 1;     // (steps kept from before a pause: said from the start)
+  if (job.ref && stepsIn.ref === job.ref.light && stepsIn.n === n && stepsIn.M.size) job.i = stepsIn.M.size - 1;     // (steps kept from before a pause: said from the start)
   keptNow.bytes = 0;
   const timing = i => { if (job.t0 === null) { job.t0 = performance.now(); job.i0 = i; } };   // timed from the first step that needs working out
   sweepJob = job;
@@ -29350,7 +29354,7 @@ function renderSweepFrames(list, onDone) {
         if (fieldFrames.bench.has(key)) stepClaim('bench', key, undefined, true);
         if (!fieldFrames.bench.has(key)) {
           timing(i); job.stage = 'the bench';
-          const R = yield* run(popRunGen(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }));
+          const R = yield* run(popRunGen(lastTrace.beams, srcs, { draw: true, light: true, per: popPerFor(lastTrace.beams, srcs) }));
           keepFrame(fieldFrames.bench, key, runSlim(R));
           requestRender();
         }
@@ -29462,7 +29466,7 @@ function modsPrep(list) {
 /* The steps a render on the workers has finished, in full: what each kept (its bench's field, its screens'), by the
    swept values it was worked out at. A render paused or stopped and played again sends each of these steps with the keys
    the page still holds (stepHave): the worker traces the step, finds its light is the same and works out nothing again.
-   ref: the light the steps are for (sweepRef); n, stride: the steps rendered of the cycle. */
+   ref: the light the steps are for, in 2D and 3D alike (sweepRef; stepHave asks for a step's volume where it is wanted); n, stride: the steps rendered of the cycle. */
 let stepsIn = { ref: null, n: 0, stride: 1, M: new Map() };
 const inFull = (map, k) => { const f = map.get(k); return f && !f.preview ? f : null; };
 function stepHave(sets, ids, traps) {
@@ -29485,7 +29489,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   const done = job.done;
   let next = 0, started = !!job.layered;       // (layered: playing already)
   // the steps finished before a pause, for this same light: they come first, and the count goes on from them
-  if (stepsIn.ref !== job.ref.key || stepsIn.n !== n) stepsIn = { ref: job.ref.key, n, stride: 1, M: new Map() };
+  if (stepsIn.ref !== job.ref.light || stepsIn.n !== n) stepsIn = { ref: job.ref.light, n, stride: 1, M: new Map() };
   const setsAt = i => list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]);
   const had = stepsIn.M.size ? order.filter(i => i % stepsIn.stride === 0 && stepHave(setsAt(i), ids, traps)) : [], K = had.length;
   if (K) {
@@ -29720,10 +29724,10 @@ function previewShow() {
 /* a render stopped by hand: its box and bar go in the click's own frame, before the bench is drawn without it */
 function barsDown() { answerFirst(); previewShow(); if (activity.box) activity.box.hidden = true; activity.since = 0; }
 function updateActivity() {
-  sweepJobSaid(true); sweepRowsSay(); previewShow();
+  sweepJobSaid(true); sweepRowsSay(); previewShow(); heavyLook();
   barShow(activity, activityNow());
   // (the Custom accuracy window, open over the bench: what the bar says, as the bar comes and goes)
-  const acc = document.getElementById('accBusy'), said = activity.box && !activity.box.hidden ? activity.text.textContent.trim() : '';
+  const acc = document.getElementById('accBusy'), bar = activity.box && !activity.box.hidden ? activity.text.textContent.trim() : '', said = bar && heavySaid() ? bar + ' (' + heavySaid() + ')' : bar;
   if (acc && acc.textContent !== said) acc.textContent = said;
   barShow(scatBar, scatSaid());
   placeBars();
@@ -31311,7 +31315,7 @@ function detectorReading(el) {
     const q = 1.602176634e-19, kT = 1.380649e-23 * 295, B = Math.PI / 2 * el.bandwidth, Ia = I * 1e-3;
     const i2 = 2 * q * (Ia + el.dark * 1e-9) * B + (el.gain > 0 ? 4 * kT * B / el.gain : 0) + (el.ampNoise * 1e-12) ** 2 * B;
     const noiseI = Math.sqrt(i2), V = Ia * el.gain;
-    return { mw: P, mA: I, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV: noiseI * el.gain, noiseI, pending, field: !!F, ...(SCA && SCA.cones ? { scat: { mw: SCA.mw, cross: SCA.cross, mutual: SCA.mutual, cones: SCA.cones } } : {}),
+    return { mw: P, mA: I, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV: noiseI * el.gain, noiseI, pending, field: !!F, ...(F && F.cut ? { cut: F.cut } : {}), ...(SCA && SCA.cones ? { scat: { mw: SCA.mw, cross: SCA.cross, mutual: SCA.mutual, cones: SCA.cones } } : {}),
       ...(qpd ? { qpd: qpdReading(el, Q4, QI, P, I) } : {}),
       snr: Ia > 0 ? 20 * Math.log10(Ia / noiseI) : null };
   });
@@ -39260,7 +39264,7 @@ const V3D = (() => {
   function build() {
     const G = R.groups;
     R.builds = (R.builds || 0) + 1;
-    disposeAll(G.sel);
+    selDown();
     // the light: kept with its trace while a sweep plays (see traceStore), else made anew
     for (const o of [...G.light.children]) { G.light.remove(o); if (!o.userData.kept) disposeObj(o); }
     // (a layer of the sweeps' one store, engines/sweep-store.js: what leaves it is disposed of by wireView3d's stepOnDrop)
@@ -40103,6 +40107,7 @@ const V3D = (() => {
     }
     if (R.vol || sv) parts.push(D.vread = h('div', { class: 'rd' }, 'Point at the light to read it'));
     D.vkey.replaceChildren(...parts);
+    if (D.vread && D.vat) { R.groups.light.updateMatrixWorld(true); readVol(D.vat); }                 // (the pointer still: the new light under it read, a sweep's step after step)
   }
   /* along the line of sight under the pointer, a particle's scattered field as its shader adds it up (the light along it,
      W/mm, from the field's grid with its stops, unhidden by parts, which the shader's depth test hides), and the brightest
@@ -40243,8 +40248,22 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (!R) return;
     for (const [k, G] of [['x', R.moveX], ['y', R.moveY], ['lift', R.lift], ['ring', R.ring], ['tip', R.tip], ['roll', R.roll], ['base', R.base]]) if (G && G.mat) G.mat.opacity = gzHot ? (k === gzHot ? 1 : 0.2) : 0.6;
   }
+  /* a mesh's outline, kept with its model and let go with it: made again for every part chosen at each move, it was most of
+     what a drag of many parts cost */
+  const outlines = new WeakMap();
+  let outlinesMade = 0;
+  function outlineOf(g) {
+    let e = outlines.get(g);
+    if (!e) { outlines.set(g, e = new T.EdgesGeometry(g, 30)); outlinesMade++; g.addEventListener('dispose', () => { e.dispose(); outlines.delete(g); }); }
+    return e;
+  }
+  function selDown() {
+    const g = R.groups.sel;
+    for (const o of [...g.children]) if (o.userData.outline) g.remove(o);
+    disposeAll(g);
+  }
   function highlight() {
-    disposeAll(R.groups.sel);
+    selDown();
     R.ring = null; R.base = null; R.lift = null; R.tip = null; R.roll = null; R.moveX = null; R.moveY = null;
     const ids = new Set(noParts() ? [] : selection().map(e => e.id));
     if (!ids.size) { need(); return; }
@@ -40347,11 +40366,11 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       gzPaint();
       R.groups.sel.updateMatrixWorld(true);              // placed now, so a press can find it before the next frame
     }
-    const m = new T.LineBasicMaterial({ color: 0xff8c42, depthTest: false, transparent: true, opacity: 0.95 });
+    const m = R.outlineInk || (R.outlineInk = new T.LineBasicMaterial({ color: 0xff8c42, depthTest: false, transparent: true, opacity: 0.95 }));
     for (const p of R.groups.parts.children) {
       if (!ids.has(p.userData.id)) continue;
       p.updateMatrixWorld(true);
-      p.traverse(o => { if (!o.isMesh) return; const e = new T.LineSegments(new T.EdgesGeometry(o.geometry, 30), m); e.applyMatrix4(o.matrixWorld); e.renderOrder = 5; R.groups.sel.add(e); });
+      p.traverse(o => { if (!o.isMesh) return; const e = new T.LineSegments(outlineOf(o.geometry), m); e.userData.outline = true; e.applyMatrix4(o.matrixWorld); e.renderOrder = 5; R.groups.sel.add(e); });
     }
     need();
   }
@@ -40691,9 +40710,10 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       if (e.type === 'pointercancel' || e.pointerType === 'touch') { gzHot = null; gzPaint(); need(); return; }
       requestAnimationFrame(() => { if (!drag && R && active()) { sync(); hover(e); } });
     };
-    cv.addEventListener('pointerleave', () => { if (R) cubeHover(null); if (gzHot) { gzHot = null; gzPaint(); requestRender(); } });
+    cv.addEventListener('pointerleave', () => { D.vat = null; if (R) cubeHover(null); if (gzHot) { gzHot = null; gzPaint(); requestRender(); } });
     cv.addEventListener('pointermove', e => {
       if (!R) return;
+      D.vat = e.pointerType === 'touch' ? null : { clientX: e.clientX, clientY: e.clientY };     // where the pointer is, till it leaves the view
       if (!drag || !P.has(e.pointerId)) {
         // over a part, or the ring: say what a drag would do
         if (hoverQ || e.pointerType === 'touch') return;
@@ -41212,6 +41232,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       spools: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).length : 0),
       netBody(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; const B = netBox(el); return { hx: B.hx, hy: B.hy, h: B.h, ports: B.P.length, top: symbolCanvas(el, B.hx, B.hy, 14).toDataURL() }; },
       // a screen's particle as drawn: its shape, its drawn half-width and length (mm), and its axis on the bench
+      // (tests) the outlines of chosen parts made since the page opened, and how many are drawn
+      outlines: () => ({ made: outlinesMade, drawn: R ? R.groups.sel.children.filter(o => o.userData.outline).length : 0 }),
       particleOf(name) { const el = project.elements.find(e => e.name === name), c = el && R && (sync(), R.partCache && R.partCache.get(el.id)); const o = c && c.obj.children.find(x => x.userData.particle); if (!o) return null; o.updateWorldMatrix(true, false); const v = new T.Vector3(1, 0, 0).transformDirection(o.matrixWorld); particleSizes(R.camera); const mmPx = R.h / (2 * Math.tan(R.camera.fov * deg / 2) * o.getWorldPosition(new T.Vector3()).sub(R.camera.position).dot(R.camera.getWorldDirection(new T.Vector3()))); return Object.assign({ axis: [v.x, v.y, v.z], at: o.getWorldPosition(new T.Vector3()).toArray(), px: o.scale.x * mmPx, mmPx, want: Math.min(PARTICLE_PX, Math.max(PARTICLE_MIN3, PARTICLE_MM3 * mmPx)) }, o.userData.particle); },
       // a particle's scattered light as drawn: the fan's rays, and the cones' (how many leave the bench plane)
       scatLight() { if (!R) return null; sync(); const rs = (lastTrace.rays || []).filter(r => r.sc && r.bench === project.tab), top = k => Math.max(0, ...R.groups.light.children.filter(o => o.userData.kind === k).map(o => o.material.opacity)); return { fanA: top('fan'), coneA: top('cone'), fan: R.nFan || 0, cone: rs.length, coneUp: rs.filter(r => r.zs && r.zs.some(z => Math.abs(z - r.zs[0]) > 1e-6)).length, lines: R.nRays }; },
@@ -41242,9 +41264,10 @@ function lightOnTab() {
 }
 function volLater(bb) {
   const srcs = popSources();
-  if (!srcs.length || !lightOnTab()) return { data: null, busy: false };
+  if (!srcs.length || !lightOnTab()) { fieldCutShown(null); return { data: null, busy: false }; }
   const pk = popKeyOf(lastTrace.beams, srcs), key = volKey(pk, project.tab, volLightBox(bb, lastTrace.beams, srcs));
-  if (VOL.cache.has(key)) return { data: VOL.cache.get(key), busy: false };
+  if (VOL.cache.has(key)) { const d = VOL.cache.get(key); fieldCutShown(pk, d.cut); return { data: d, busy: false }; }
+  let cut = null;
   const keep = d => volKeep(key, d);
   // a request in flight that has not answered in a minute is let go and asked again (a worker stopped under it would
   // otherwise leave the view working it out until the page was reloaded)
@@ -41259,9 +41282,10 @@ function volLater(bb) {
       // the bench's field run once (the page may have it already), then each worker carries on its share
       // (the render workers load the bench meanwhile)
       for (const W of pool) swAsk(W, proj, {}, 'warm').catch(() => {});
-      const run = popState.key === pk && popState.result && !popState.result.slim ? Promise.resolve(popState.result.segs)
-        : fwRequest('run', 'vol-run').then(o => o && o.key === pk ? fwUnpackRun(o.R, beams).segs : null);
-      run.then(segs => {
+      const run = popState.key === pk && popState.result && !popState.result.slim ? Promise.resolve(popState.result)
+        : fwRequest('run', 'vol-run').then(o => o && o.key === pk ? fwUnpackRun(o.R, beams) : null);
+      run.then(R => {
+        const segs = R && R.segs; cut = R && runLeftOut(R);
         // (the bench moved on while the run was awaited, another opened over it: its segments are no longer this bench's,
         // and the volume is asked for again from where the bench is now)
         if (!segs || lastTrace.beams !== beams || segs.some(sg => !sg.src)) return [null];
@@ -41277,7 +41301,7 @@ function volLater(bb) {
         if (VOL.job === key) VOL.job = null;
         swRelease();
         if (outs.some(o => !o || o.mismatch)) { VOL.rev++; requestRender(); return; }
-        keep(volMerge(volStitch(outs.flatMap(o => o.segs))));
+        keep(Object.assign(volMerge(volStitch(outs.flatMap(o => o.segs))), { cut }));
         requestRender();
       }).catch(err => { if (VOL.job === key) VOL.job = null; if (!(err && err.stopped)) { console.warn('JEKray 3D field workers:', err && err.message); SW.failed = true; swDrop(); } VOL.rev++; requestRender(); });   // (stopped on purpose: asked again, not given up on)
     }
@@ -45661,6 +45685,9 @@ function updateReadoutsIn(container, el) {
     parts = ELEC.chopperReadout(el);                                                           // ELEC hook
   } else return;
   if (el && el.type !== 'elec') parts = ELEC.moreReadout(el, parts);                // ELEC hook
+  // (its field stopped at a source's cap on beam segments: how much of the light is not in the figures)
+  const cut = el && lightMode() === 'field' && fieldLeftOut(el);
+  if (cut) parts = [[...parts[0], ['Left out', leftOutWords(cut) + ': it comes by more beam segments than its field follows']], ...parts.slice(1)];
   // what the bench's light model does not read here says so, first
   const no = el && notRead(el);
   if (no && !parts[0].some(r => r[1] === no)) parts = [[['Not read', no], ...parts[0]], ...parts.slice(1)];
@@ -55544,6 +55571,7 @@ function diffractionSection(el, more) {
     if (D.tilt > 1) notes.push('The screen is tilted ' + (+D.tilt.toPrecision(3)) + '\u00b0 to the beam: the map is the beam\u2019s cross-section projected onto it, without the extra spread along the tilt.');
     if (el.type === 'mirror') notes.push('The field is the light arriving, on the plane where it meets the mirror: before it reflects, and without the mirror\u2019s curvature.');
     else if (D.curved) notes.push('The screen\u2019s curvature is not included in the field.');
+    if (D.cut) notes.push('This field leaves out ' + leftOutWords(D.cut) + ', the weakest that comes here, by more beam segments than a source\u2019s field follows.');
     if (D.coarse.length) notes.push(D.coarse.map(id => (getEl(id) || {}).name).join(', ') + ' has detail finer than three grid samples, so its diffraction here is only roughly right: ' + finerHint(gaussSrcs(), 'raise the source\u2019s grid points') + '.');
     if (D.full && D.full.length) notes.push('After ' + D.full.map(id => (getEl(id) || {}).name).join(', ') + ' the light fills its grid, so the field here can be a few percent out: ' + finerHint(gaussSrcs(), 'raise the source\u2019s grid points') + '.');
     // (beside the figures it is about, not under them)
@@ -61964,15 +61992,19 @@ function take(Z) {
   Z.out.push(g.s, g.p);
   return g;
 }
+/* What a run has taken so far goes back, its one-pass numbers are let go (also part way through one worked out in lots) */
+function gpuFree() {
+  submit();
+  for (const Z of GPU.sizes.values()) { Z.pool.push(...Z.out); Z.out = []; }
+  for (const b of GPU.temp) b.destroy();
+  GPU.temp = [];
+}
 /* A run's start and end: what it took goes back, its one-pass numbers are let go */
 function gpuBegin() { if (GPU) { for (const Z of GPU.sizes.values()) Z.slot = 0; GPU.enc = null; GPU.cutJobs = []; GPU.fillJobs = []; GPU.cutLines = 0; GPU.cutAt = 0; GPU.reads = 0; GPU.waited = 0; } }
 function gpuEnd() {
   const G = GPU;
   if (!G) return;
-  submit();
-  for (const Z of G.sizes.values()) { Z.pool.push(...Z.out); Z.out = []; }
-  for (const b of G.temp) b.destroy();
-  G.temp = [];
+  gpuFree();
   if (G.uni.size > 4096) { for (const b of G.uni.values()) b.destroy(); G.uni.clear(); for (const Z of G.sizes.values()) Z.red = Z.levels.slice(0, -1).map((L, k) => ({ g: bind(G.pipes.reduce, [uniform(new Uint32Array([L.count, 0, 0, 0])), L.buf, Z.levels[k + 1].buf]), n: Math.ceil(Math.ceil(L.count / 64) / 64) })); }
 }
 /* how many times the last run waited for the card, and for how long in all (ms: the card's work queued before each read
@@ -63872,6 +63904,9 @@ function popRoundEv(ev, nm) {
   return true;
 }
 const POP_MAX_SEGS_2D = 60;
+let RUN_HOLD = 2 ** 30;                                      // bytes of 2D fields a run drawn for the bench holds at once (half of it on the card)
+/* (tests) the same set to n bytes; what it was */
+function setRunHold(n) { const was = RUN_HOLD; RUN_HOLD = n; return was; }
 
 /* The field run, as a generator so the page can do it a slice at a time between frames */
 /* ---------- Steps kept between runs ----------
@@ -63998,6 +64033,10 @@ function* together(gens) {
   }
   return val;
 }
+/* What a run left out where a source reached its cap: [source id, share of that source's light], the weakest branches (as
+   the tracer weighs them); null where nothing was. For a reader's run (opts.keep) the light that would have come to it,
+   which goes with the reading; for the bench's, the light followed no further from where it was left */
+const runLeftOut = R => (R.notes.cut && R.notes.cut.size ? [...R.notes.cut].map(([id, v]) => [id, Math.min(1, v)]) : null);
 function* popRunGen(beams, srcs, opts = {}) {
   let busy = 0, t0 = performance.now();
   const tRun = t0;
@@ -64028,8 +64067,25 @@ function* popRunGen(beams, srcs, opts = {}) {
   const todo = (kids.get(-1) || []).flatMap(i => srcModes(bySrc.get(beams[i].src)).map((md, k) =>
     ({ i, F: null, root: beams[i].w || 1, repr: 1, mode: k, mn: md })).reverse());
   const lockOf = new Map();
-  const count = { round: 0, '2d': 0 };
-  let truncated = false;
+  // Each source has a cap of its own on its segments (each mode of its beam its own again: a beam of M^2 above 1 runs the
+  // same tree once per mode, as fieldCost counts it). cut: what a source's cap leaves out, source id -> how much of the
+  // source's light those branches carry, said on the bench and beside what is read of it (runLeftOut)
+  const count = {}, cut = notes.cut = new Map(), capOf = src => (engine.get(src) === '2d' ? POP_MAX_SEGS_2D : POP_MAX_SEGS);
+  const nBeams = new Map();
+  for (const b of beams) if (bySrc.has(b.src)) nBeams.set(b.src, (nBeams.get(b.src) || 0) + 1);
+  // (a reader's run, opts.keep: only what comes to it counts, best the strongest arrival at the end of a branch and all of them)
+  const comes = opts.keep ? new Map() : null;
+  const comesTo = i => {
+    let c = comes.get(i);
+    if (!c) {
+      const at = (kids.get(i) || []).filter(k => !repeats.has(k)).map(comesTo);
+      comes.set(i, c = at.length ? { best: Math.max(...at.map(q => q.best)), all: at.reduce((a, q) => a + q.all, 0) } : { best: beams[i].w, all: beams[i].w });
+    }
+    return c;
+  };
+  const leaveOut = job => { const b = beams[job.i]; cut.set(b.src, (cut.get(b.src) || 0) + Math.min(1, (comes ? comesTo(job.i).all : b.w) * (job.boost || 1) / rootW.get(b.src)) * (job.mn ? job.mn.w : 1)); };
+  const rootW = new Map();
+  for (const i of kids.get(-1) || []) rootW.set(beams[i].src, (rootW.get(beams[i].src) || 0) + (beams[i].w || 1));
   // Cavities: each loop's first pass carries its steady state; the tracer's unrolled
   // repeats of it (and all that branches from them) are already in that sum, so are skipped
   const loops = opts.noCavity ? [] : cavLoops(beams).filter(L => bySrc.has(beams[L.path[0]].src));
@@ -64053,14 +64109,13 @@ function* popRunGen(beams, srcs, opts = {}) {
   // no cavity in it. A cavity's solve works on whole fields in arrays, and a screen's figures read them.
   const card = !!opts.card && !!opts.draw && !opts.paraxial && !opts.keep && !loops.length && !loads && !!fieldGpu();
   if (card) gpuBegin();
+  const capKey = job => beams[job.i].src + '|m' + (job.mode || 0);
   // One launch's or branch's segment and the surfaces after it; the branches it sends on go in sent
   const runJob = function* (job, sent) {
     if (repeats.has(job.i)) return;
     const b = beams[job.i], src = bySrc.get(b.src), eng = engine.get(b.src);
-    // the cap is each mode's: a beam of M^2 above 1 runs the same tree once per mode (as fieldCost counts it), so its
-    // modes past the first must not share the first's segments, or the weaker ones are dropped after a surface or two
-    const ck = eng + (job.mode ? '|m' + job.mode : '');
-    if ((count[ck] || 0) >= (eng === '2d' ? POP_MAX_SEGS_2D : POP_MAX_SEGS)) { truncated = true; return; }
+    const ck = capKey(job);
+    if ((count[ck] || 0) >= capOf(b.src)) { leaveOut(job); return; }
     count[ck] = (count[ck] || 0) + 1;
     const lam0 = b.nm * 1e-6, q = [b.qr, b.qi];
     let F0 = job.F;
@@ -64112,9 +64167,10 @@ function* popRunGen(beams, srcs, opts = {}) {
         // phase's own change with frequency): as the laser would be raised by f, which (the
         // field going as e^{-ikz}) lowers delta
         const LoptF = L.path.slice(L.s, L.s + L.p).reduce((a, i) => a + (beams[i].ng || beams[i].n) * beams[i].len, 0);
-        const base = mode === 'lock' && res ? ((job.mode || b.fo) && lockOf.has(lk) ? lockOf.get(lk) : res.dLock) : 0;
+        const own = lk + '|' + L.path[0], had = lockOf.has(own) ? own : lk;      // (its own launch's, where that has been solved)
+        const base = mode === 'lock' && res ? ((job.mode || b.fo) && lockOf.has(had) ? lockOf.get(had) : res.dLock) : 0;
         const delta = base - (b.fo ? 2 * Math.PI * b.fo * LoptF / C_MM : 0);
-        if (!job.mode && !b.fo) lockOf.set(lk, delta);
+        if (!job.mode && !b.fo) { lockOf.set(lk, delta); lockOf.set(own, delta); }
         let X = F0, Xinc = null;
         if (res) {
           const y = cavLS(res.H, res.m, res.beta, [Math.cos(delta), Math.sin(delta)]);
@@ -64179,7 +64235,7 @@ function* popRunGen(beams, srcs, opts = {}) {
       mode: job.mode || 0, coh: b.coh + (job.mode ? '#m' + job.mode : '') + (job.tag || '') };
     segs.push(sg); sg.key = job.key;
     busy += performance.now() - t0; yield; t0 = performance.now();
-    // weaker branches go first when the budget runs short: the stack is last in, first out
+    // the strongest is sent on last: the stack is last in, first out
     // Branches the tracer says carry nothing are dropped, except, on the 2D engine, after a
     // waveplate or polariser: the tracer's Jones vector speaks for the beam's centre only, and a
     // vector field can carry light off-centre that the centre lacks (a lens between crossed
@@ -64238,39 +64294,75 @@ function* popRunGen(beams, srcs, opts = {}) {
   };
   // On the card the tree's branches go on side by side, and whatever they ask to read is read together: each waits for
   // the card once a surface whatever the number of branches. Their segments are put back in the order the processor
-  // makes them (depth first, the strongest branch first). A tree that may outgrow the segments' cap goes one branch at
-  // a time, as on the processor, so that the same branches are left out.
-  const nEng = { round: 0, '2d': 0 };
-  for (const b of beams) if (bySrc.has(b.src)) nEng[engine.get(b.src)]++;
-  if (card && nEng['2d'] <= POP_MAX_SEGS_2D && nEng.round <= POP_MAX_SEGS) {
-    const running = [], go = job => { const sent = []; running.push({ g: runJob(job, sent), job, sent, val: undefined, wait: null }); };
-    todo.splice(0).reverse().forEach((job, r) => { job.key = [r]; go(job); });
-    while (running.length) {
-      const parked = [];
-      for (let k = 0; k < running.length; k++) {
-        const R = running[k];
-        let r = R.g.next(R.val);
-        R.val = undefined;
-        while (!r.done && !(r.value && typeof r.value.then === 'function')) r = R.g.next();
-        if (!r.done) { R.wait = r.value; parked.push(R); continue; }
-        running.splice(k--, 1);
-        // (the branch pushed last is the one the processor takes first)
-        R.sent.slice().reverse().forEach((c, n) => { c.key = R.job.key.concat(n); go(c); });
-      }
-      if (parked.length) { const got = yield Promise.all(parked.map(R => R.wait)); parked.forEach((R, n) => { R.val = got[n]; }); }
+  // makes them (depth first, the strongest branch first).
+  // A source whose tree may outgrow its cap goes one branch at a time, on the processor and on the card alike, the
+  // strongest there is next, so that what the cap leaves out is its weakest light: for a screen or a detector, the weakest
+  // that comes to it (by the branches' own strength the cap could be spent before any got there). (Its loops may send light on twice:
+  // a broad line's part that coheres with nothing.)
+  const looped = new Set(loops.map(L => beams[L.path[0]].src));
+  const mayCut = src => (nBeams.get(src) || 0) * (looped.has(src) ? 2 : 1) > capOf(src);
+  const byStrongest = function* (jobs) {
+    const w = job => (comes ? comesTo(job.i).best : beams[job.i].w) * (job.boost || 1), first = (a, b) => w(b) - w(a) || before(a.key, b.key);
+    const open = jobs.slice();
+    while (open.length) {
+      open.sort(first);
+      // (no more are kept waiting than the cap has room for: each holds a field)
+      for (const j of open.splice(Math.max(1, capOf(beams[jobs[0].i].src) - (count[capKey(jobs[0])] || 0)))) leaveOut(j);
+      const job = open.shift(), sent = [];
+      yield* runJob(job, sent);
+      sent.reverse().forEach((c, n) => { c.key = job.key.concat(n); if (!repeats.has(c.i)) open.push(c); });
     }
-    const before = (a, b) => { for (let k = 0; k < Math.min(a.length, b.length); k++) if (a[k] !== b[k]) return a[k] - b[k]; return a.length - b.length; };
-    segs.sort((a, b) => before(a.key, b.key));
-    // (the time is the run's so far, the waits for the card in it, as one branch at a time counts it)
-    busy = performance.now() - tRun; t0 = performance.now();
-  } else while (todo.length) {
-    const job = todo.pop(), sent = [];
-    yield* runJob(job, sent);
-    todo.push(...sent);
-  }
-  // a loop the run never came to: why, for its card (engines/cavity.js cavNone)
-  if (!opts.paraxial && !opts.keep) for (const L of loops) if (!notes.cavities.includes(L.canon)) cavNone.set(L.canon, { trace: lastTrace, why: truncated ? 'many' : 'faint' });
-  if (opts.draw) {
+  };
+  const before = (a, b) => { for (let k = 0; k < Math.min(a.length, b.length); k++) if (a[k] !== b[k]) return a[k] - b[k]; return a.length - b.length; };
+  todo.reverse().forEach((job, r) => { job.key = [r]; });
+  // Many sources' trees hold their fields at once, each as many as its cap: past RUN_HOLD they are worked out some sources at
+  // a time, each lot drawn and its fields let go before the next. Only where the drawing is all that is wanted of the run
+  // (opts.light, and on the card, whose buffers no one reads after)
+  const holds = src => (engine.get(src) === '2d' ? Math.min(nBeams.get(src) || 0, capOf(src)) * srcModes(bySrc.get(src)).length * 32 * popGridOf(bySrc.get(src), '2d') ** 2 : 0);
+  const lots = [];
+  { const at = new Map(); let lot = null, held = 0;
+    for (const job of todo) {
+      const src = beams[job.i].src;
+      // (light of one launch out of two fibre tips, two sources here, is drawn together where it meets: one lot)
+      const to = at.get(src) || at.get(beams[job.i].coh);
+      if (!to) { const h = holds(src); if (!lot || (opts.draw && (card || opts.light) && held + h > RUN_HOLD)) { lots.push(lot = []); held = 0; } held += h; }
+      at.set(src, to || lot); at.set(beams[job.i].coh, to || lot);
+      (to || lot).push(job);
+    } }
+  const runTrees = function* (roots) {
+    const small = roots.filter(job => !mayCut(beams[job.i].src)), big = new Map();
+    for (const job of roots) if (mayCut(beams[job.i].src)) { const k = capKey(job); if (!big.has(k)) big.set(k, []); big.get(k).push(job); }
+    if (card) {
+      const running = [], go = job => { const sent = []; running.push({ g: runJob(job, sent), job, sent, val: undefined, wait: null }); };
+      small.forEach(go);
+      while (running.length) {
+        const parked = [];
+        for (let k = 0; k < running.length; k++) {
+          const R = running[k];
+          let r = R.g.next(R.val);
+          R.val = undefined;
+          while (!r.done && !(r.value && typeof r.value.then === 'function')) r = R.g.next();
+          if (!r.done) { R.wait = r.value; parked.push(R); continue; }
+          running.splice(k--, 1);
+          // (the branch pushed last is the one the processor takes first)
+          R.sent.slice().reverse().forEach((c, n) => { c.key = R.job.key.concat(n); go(c); });
+        }
+        if (parked.length) { const got = yield Promise.all(parked.map(R => R.wait)); parked.forEach((R, n) => { R.val = got[n]; }); }
+      }
+      // (the time is the run's so far, the waits for the card in it, as one branch at a time counts it)
+      busy = performance.now() - tRun; t0 = performance.now();
+    } else {
+      const stack = small.reverse();
+      while (stack.length) {
+        const job = stack.pop(), sent = [];
+        yield* runJob(job, sent);
+        sent.forEach((c, n) => { c.key = job.key.concat(sent.length - 1 - n); });
+        stack.push(...sent);
+      }
+    }
+    for (const jobs of big.values()) yield* byStrongest(jobs);
+  };
+  const drawLot = function* (segs) {
     // branches that run together add as fields, so they are drawn as one
     const items = popGroups(segs);
     // (on the card: every group's cuts asked for, and read back together)
@@ -64290,14 +64382,24 @@ function* popRunGen(beams, srcs, opts = {}) {
       }
       busy += performance.now() - t0; yield; t0 = performance.now();
     }
-  }
-  busy += performance.now() - t0;
-  if (card) {
+  };
+  const slimLot = lot => { for (const sg of lot) if (sg.F0 && (sg.F0.g || sg.F0.re2)) { const o = fieldSlim(sg.F0); delete o.g; sg.F0 = o; sg.leg = null; } };
+  for (const lot of lots) {
+    const from = segs.length;
+    yield* runTrees(lot);
+    if (!opts.draw) continue;
+    const got = segs.slice(from).sort((a, b) => before(a.key, b.key));
+    yield* drawLot(got);
     // (the card's buffers are the run's alone: the legs are left without their samples, as a sweep's steps are)
-    for (const sg of segs) if (sg.F0 && sg.F0.g) { const o = fieldSlim(sg.F0); delete o.g; sg.F0 = o; sg.leg = null; }
-    return { segs, notes, truncated, ms: busy, slim: true, card: { reads: gpuReads(), waited: gpuWaited() } };
+    if (card || lots.length > 1) slimLot(got);
+    if (card && lots.length > 1) gpuFree();
   }
-  return { segs, notes, truncated, ms: busy };
+  segs.sort((a, b) => before(a.key, b.key));
+  // a loop the run never came to: why, for its card (engines/cavity.js cavNone)
+  if (!opts.paraxial && !opts.keep) for (const L of loops) if (!notes.cavities.includes(L.canon)) cavNone.set(L.canon, { trace: lastTrace, why: cut.has(beams[L.path[0]].src) ? 'many' : 'faint' });
+  busy += performance.now() - t0;
+  if (card) return { segs, notes, ms: busy, slim: true, card: { reads: gpuReads(), waited: gpuWaited() } };
+  return { segs, notes, ms: busy, ...(opts.draw && lots.length > 1 ? { slim: true } : {}) };
 }
 
 
@@ -65505,7 +65607,8 @@ function popSlices(items, perIn) {
    says so, and offers what would lighten it. */
 const HEAVY_MS = 8000;
 const fieldSpeed = { f: 1 };                    // measured over estimated, on this computer
-function fieldCost(beams, srcs) {
+/* keep: only these of the beams (a part's own run: popScreenPrep) */
+function fieldCost(beams, srcs, keep) {
   const by = new Map(srcs.map(e => [e.id, { el: e, n: 0, ghost: 0, twoD: e.popModel === '2d' || m2Of(e) > 1 || isHigherMode(e), root: 0 }]));
   const ghostAt = new Uint8Array(beams.length);
   beams.forEach((b, i) => {
@@ -65517,7 +65620,7 @@ function fieldCost(beams, srcs) {
   });
   beams.forEach((b, i) => {
     const S = by.get(b.src);
-    if (!S || (b.parent >= 0 && b.w < (S.twoD ? 1e-3 : 1e-4) * (S.root || 1) * (b.cutQ ?? 1))) return;
+    if (!S || (keep && !keep.has(i)) || (b.parent >= 0 && b.w < (S.twoD ? 1e-3 : 1e-4) * (S.root || 1) * (b.cutQ ?? 1))) return;
     S.n++; if (ghostAt[i]) S.ghost++;
   });
   let ms = 0, segs = 0, ghost = 0, worst = null;
@@ -65531,24 +65634,57 @@ function fieldCost(beams, srcs) {
   }
   return { ms: ms * fieldSpeed.f, raw: ms, segs, ghost, worst };
 }
+/* The whole wait for the bench's field: its own run, and one more for each part whose field is asked for beside it, done
+   one after another: a fibre tip, a horn or a detector being read, and each screen open on its field (its Strehl ratio's
+   ideal another, where there is no second worker for it). seen: the parts counted already for this field, some of them
+   done by now, still part of the wait it was said to be. */
+function fieldWork(beams, srcs, seen) {
+  const est = fieldCost(beams, srcs), on = new Set(popScreenState.jobs.keys()), of = new Set([...(seen || []), ...fieldAsked(), ...on]), extra = [];
+  let ms = est.ms;
+  for (const id of of) {
+    const el = getEl(id), J = el && popScreenPrep(el);
+    if (!J) continue;
+    extra.push(el);
+    ms += fieldCost(beams, J.srcs, J.keep).ms * (el.type === 'screen' && !fw2Ok() ? 2 : 1);
+  }
+  return Object.assign(est, { own: est.ms, ms, extra, of });
+}
+/* (tests) the last run's time as learnt from */
+const fieldLast = { took: 0, raw: 0 };
 function fieldSpeedLearn(took, raw) {
+  Object.assign(fieldLast, { took, raw });
   if (!(raw > 500 && took > 0)) return;
   const r = clamp(took / raw, 0.2, 5);
   fieldSpeed.f = clamp(fieldSpeed.f * 0.6 + r * 0.4, 0.2, 5);
 }
-const heavy = { box: null, key: null, go: new Set(), hidden: new Set() };
+const heavy = { box: null, key: null, cut: null, go: new Set(), hidden: new Set(), of: null, ofKey: null, about: '' };
 const aboutTime = ms => ms < 90000 ? 'about ' + Math.max(10, Math.round(ms / 5000) * 5) + ' s' : 'about ' + Math.round(ms / 60000) + ' min';
+const listed = names => names.length > 2 ? names[0] + ' and ' + (names.length - 1) + ' other parts' : names.join(' and ');
+/* What the field under way will cost, said if it is over the limit, reckoned again when another part's is asked for with it */
+function heavySay(key, beams, srcs) {
+  const est = fieldWork(beams, srcs, heavy.ofKey === key ? heavy.of : null);
+  heavy.of = est.of; heavy.ofKey = key;
+  if (est.ms > HEAVY_MS) heavyShow(key, est, false); else heavyHide();
+  return est;
+}
+/* ... looked at as each frame and the activity bar are drawn: up until the bench's field and those asked for with it are in */
+function heavyLook() {
+  if (TEST_MODE) return;
+  if (heavy.key && !heavy.cut && popState.key === heavy.key && !popState.job && !popScreenState.jobs.size) heavyHide();
+  const J = popState.job;
+  if (J && J.key && heavy.ofKey === J.key && [...popScreenState.jobs.keys(), ...fieldAsked()].some(id => !heavy.of.has(id)) && popKeyOf(lastTrace.beams, popSources()) === J.key) heavySay(J.key, lastTrace.beams, popSources());
+}
+/* what the box says of the time, for a window over the bench (Custom accuracy): nothing where no field is heavy */
+const heavySaid = () => (heavy.key && !heavy.cut ? heavy.about + ' in all' : '');
 // shown while a heavy field is worked out; held: the page has no worker, so it waits to be asked
 function heavyShow(key, est, held) {
-  if (TEST_MODE || heavy.hidden.has(key)) return;
-  if (!heavy.box) {
-    heavy.box = h('div', { class: 'rt-heavy', role: 'status', 'aria-live': 'polite' });
-    document.getElementById('stage').append(heavy.box);
-  }
+  if (TEST_MODE) return;
+  heavyBox(); heavy.cut = null;
   heavy.key = key;
   const S = est.worst, el = S && S.el, N = el ? el.popN : 0;
   const what = est.segs + ' beam segment' + (est.segs === 1 ? '' : 's') + (el ? ' on a ' + (S.twoD ? N + ' \u00d7 ' + N : N + '-point round') + ' grid' : '') +
-    (est.ghost ? ', ' + est.ghost + ' of them from weak reflections' : '');
+    (est.ghost ? ', ' + est.ghost + ' of them from weak reflections' : '') + (est.extra.length ? ', and the field at ' + listed(est.extra.map(e => e.name)) + ' worked out too' : '');
+  heavy.about = aboutTime(est.ms);
   const act = (label, fn) => h('button', { type: 'button', class: 'rt-btn', onclick: () => { fn(); } }, label);
   const acts = [];
   if (est.ghost && project.ghosts) acts.push(act('Stop following weak reflections', () => { checkpoint(); project.ghosts = false; changed(true); toast('Weak reflections are no longer followed'); }));
@@ -65561,13 +65697,44 @@ function heavyShow(key, est, held) {
     acts.push(act('Raise the power floor to ' + f + '%', () => { checkpoint(); project.minPower = f; changed(true); toast('Power floor ' + f + '%'); }));
   }
   if (held) acts.push(act('Work it out anyway', () => { heavy.go.add(key); heavyHide(); schedulePop(); }));
-  else acts.push(act('Hide', () => { heavy.hidden.add(key); heavyHide(); }));
+  else acts.push(act('Hide', () => { heavy.hidden.add(key); heavy.box.hidden = true; }));
   heavy.box.replaceChildren(
-    h('p', null, h('b', null, (held ? 'This field would take ' : 'This field will take ') + aboutTime(est.ms)), ': ' + what + '.' + (held ? ' The page would be held up while it is worked out.' : '')),
+    h('p', null, h('b', null, (held ? 'This field would take ' : 'This field will take ') + heavy.about), ': ' + what + '.' + (held ? ' The page would be held up while it is worked out.' : '')),
     h('div', { class: 'rt-heavy-acts' }, ...acts));
-  heavy.box.hidden = false;
+  heavy.box.hidden = heavy.hidden.has(key);
 }
-function heavyHide() { if (heavy.box) heavy.box.hidden = true; heavy.key = null; }
+function heavyHide() { if (heavy.box) heavy.box.hidden = true; heavy.key = heavy.cut = null; }
+/* What the field on show leaves out where a source reached its cap (runLeftOut): "about 3% of Laser 1's light" for each, the
+   most first, two named */
+const pctOut = v => (v < 0.0005 ? 'under 0.1%' : 'about ' + +(100 * v).toPrecision(2) + '%');
+function leftOutWords(cut) {
+  const each = cut.slice().sort((a, b) => b[1] - a[1]).map(([id, v]) => pctOut(v) + ' of ' + ((getEl(id) || {}).name || 'a source') + '\u2019s light');
+  return each.length > 2 ? each[0] + ', and some of ' + (each.length - 1) + ' other sources\u2019' : each.join(' and ');
+}
+/* The same said over the bench, where a heavy field is said, while that field is on show (its key and what it leaves out:
+   the 3D view's own; none: the bench's field as drawn) */
+function fieldCutShown(key = popState.key, cut = popState.result && popSources().length ? runLeftOut(popState.result) : null) {
+  if (TEST_MODE) return;
+  heavyLook();
+  if (heavy.key && !heavy.cut) return;            // (a field being worked out has the box)
+  const on = !!key && !!cut && !playing.size && !heavy.hidden.has('cut|' + key);
+  if (!on) { if (heavy.cut) { heavy.cut = null; heavyHide(); } return; }
+  if (heavy.cut === key) return;
+  const act = (label, fn) => h('button', { type: 'button', class: 'rt-btn', onclick: fn }, label), acts = [];
+  if (project.ghosts) acts.push(act('Stop following weak reflections', () => { checkpoint(); project.ghosts = false; changed(true); toast('Weak reflections are no longer followed'); }));
+  acts.push(act('Hide', () => { heavy.hidden.add('cut|' + key); fieldCutShown(null); }));
+  heavyBox().replaceChildren(
+    h('p', null, h('b', null, 'This field is not all the light'), ': ' + leftOutWords(cut) + ' is not followed to its end. Each source\u2019s field stops at ' + POP_MAX_SEGS_2D + ' beam segments (' + POP_MAX_SEGS + ' where it is round), the strongest kept.'),
+    h('div', { class: 'rt-heavy-acts' }, ...acts));
+  heavy.key = heavy.cut = key; heavy.box.hidden = false;
+}
+function heavyBox() {
+  if (!heavy.box) {
+    heavy.box = h('div', { class: 'rt-heavy', role: 'status', 'aria-live': 'polite' });
+    document.getElementById('stage').append(heavy.box);
+  }
+  return heavy.box;
+}
 
 /* The field last finished, still drawn while a part is dragged and until the one where it is let go is in: the light does
    not vanish under the hand, it follows. Only on the parts it was worked out for (none put on or taken off since, no other
@@ -65596,7 +65763,7 @@ function popMidDrag() {
     // (let go where the field on show already is: this one, of a place passed, is not wanted)
     if (!midDrag() && popState.key === popKeyOf(lastTrace.beams, popSources())) return;
     if (o && o.R.segs.every(g => beams[g.i])) {
-      fieldSpeedLearn(performance.now() - job.t0, job.raw);
+      fieldSpeedLearn(o.took, job.raw);
       popState.result = fwUnpackRun(o.R, beams); popState.key = o.key;
       popTaken(popState.result, beams, true);
       fieldCardNote(o);
@@ -65623,8 +65790,7 @@ function schedulePop() {
       const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
       if (key === popState.key || (popState.job && popState.job.key === key)) return;
       if (!srcs.length) { popState.result = null; popState.key = key; popState.job = null; heavyHide(); requestRender(); return; }
-      const est = fieldCost(lastTrace.beams, srcs);
-      if (est.ms > HEAVY_MS) heavyShow(key, est, false); else heavyHide();
+      const est = heavySay(key, lastTrace.beams, srcs);
       const job = { key, t0: performance.now(), raw: est.raw }, beams = lastTrace.beams, rev0 = MODS.rev, face0 = faceAsked() ? -1 : faceFieldGen;
       popState.job = job;
       fwRequest('bench', 'bench', { card: fieldCardArg() }).then(o => {
@@ -65635,8 +65801,7 @@ function schedulePop() {
         // the light at a fibre tip the page was waiting for, or took up meanwhile, which the worker had worked out itself)
         fwMismatch(o.key === key || MODS.rev !== rev0 || face0 !== faceFieldGen);
         if (o.key !== key) { requestRender(); return; }
-        fieldSpeedLearn(performance.now() - job.t0, job.raw);
-        if (heavy.key === key) heavyHide();
+        fieldSpeedLearn(o.took, job.raw);
         popState.result = fwUnpackRun(o.R, beams); popState.key = key;
         fieldCardNote(o);
         requestRender(); syncPanel();
@@ -65653,11 +65818,11 @@ function schedulePop() {
       if (key === popState.key) { popState.timer = null; popState.job = null; return; }
       if (!srcs.length) { popState.result = null; popState.key = key; popState.timer = null; heavyHide(); requestRender(); return; }
       // on the page a heavy field would hold everything up: it waits to be asked for
-      const est = fieldCost(lastTrace.beams, srcs);
+      const est = fieldWork(lastTrace.beams, srcs);
       if (est.ms > HEAVY_MS && !heavy.go.has(key)) { heavyShow(key, est, true); popState.timer = null; return; }
-      if (est.ms > HEAVY_MS) heavyShow(key, est, false); else heavyHide();
+      heavySay(key, lastTrace.beams, srcs);
       // slices per segment from a rough count of the segments to come
-      popState.job = { key, t0: performance.now(), raw: est.raw, gen: popRunGen(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) };
+      popState.job = { key, t0: performance.now(), raw: est.raw, gen: popRunGen(lastTrace.beams, srcs, { draw: true, light: true, per: popPerFor(lastTrace.beams, srcs) }) };
       showActivityNow();
       popState.timer = setTimeout(step, 30);    // a frame for the bar to show before the first slice
       return;
@@ -65667,7 +65832,6 @@ function schedulePop() {
     do r = popState.job.gen.next(); while (!r.done && performance.now() < until);
     if (r.done) {
       fieldSpeedLearn(performance.now() - popState.job.t0, popState.job.raw);
-      if (heavy.key === popState.job.key) heavyHide();
       popState.result = r.value; popState.key = popState.job.key; popState.job = null; popState.timer = null;
       requestRender(); syncPanel();
       return;
@@ -65845,7 +66009,8 @@ function popNote(el) {
   if (co.length) t += ' ' + co.join(', ') + (co.length > 1 ? ' have' : ' has') + ' detail finer than three grid samples, so its diffraction is only roughly right: ' + finerHint([el], 'use more points') + '.';
   const fu = [...(R.notes.full || [])].map(name);
   if (fu.length) t += ' After ' + fu.join(', ') + ' the light fills its grid, so the field from there on can be a few percent out: ' + finerHint([el], 'use more points') + '.';
-  if (R.truncated) t += ' Stopped after ' + (two ? POP_MAX_SEGS_2D : POP_MAX_SEGS) + ' segments; the weakest branches were left out.';
+  const out = R.notes.cut && R.notes.cut.get(el.id);
+  if (out !== undefined) t += ' Stopped after ' + (two ? POP_MAX_SEGS_2D : POP_MAX_SEGS) + ' segments; the weakest branches, ' + pctOut(Math.min(1, out)) + ' of its light, are not followed to their end.';
   return t;
 }
 
@@ -66940,7 +67105,7 @@ function popDiffraction(el, R, opts) {
     laser: dom.sg.src ? { name: splitRoot(dom.sg.src).name, mW: PL } : null, lasers: new Set(hits.map(h2 => splitRoot(h2.sg.src).id)).size,
     stokes: stokes[0] > 0 ? stokes.map(v => v / stokes[0]) : null,
     dop: stokes[0] > 0 ? Math.hypot(stokes[1], stokes[2], stokes[3]) / stokes[0] : null,
-    curved: !!el.R, steep: [...R.notes.steep], coarse: [...R.notes.coarse], full: [...(R.notes.full || [])], clipped: [...R.notes.clipped], fan: !!sg.b.fan,
+    curved: !!el.R, steep: [...R.notes.steep], coarse: [...R.notes.coarse], full: [...(R.notes.full || [])], clipped: [...R.notes.clipped], cut: runLeftOut(R), fan: !!sg.b.fan,
     rho, psf, ee, freq, mtf, mtfY, cutX, cutY,
     mtf50: fall(mtf), mtf50Y: fall(mtfY),
     fwhm: fwhmX && fwhmY ? Math.sqrt(fwhmX * fwhmY) : null, fwhmX, fwhmY,
@@ -74810,7 +74975,7 @@ function fieldOnDisc(h2, a, cz) {
 function detectorField(el, R) {
   const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), nX = Math.cos(a0), nY = Math.sin(a0);
   const arr = R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0);
-  const out = { mw: 0, tones: [], byNm: [] };
+  const out = { mw: 0, tones: [], byNm: [], cut: runLeftOut(R) };
   if (!arr.length) return out;
   const hits = arr.map(sg => {
     const G = sg.leg.at(sg.b.len), st = sg.eng === '2d' ? popStats2(G) : popStats(G);
@@ -74956,13 +75121,13 @@ function detectorFieldResult(el) {
 const plainOf = o => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'function'));
 const LEG_B = ['dx', 'dy', 'par', 'J', 'nm', 'lmw', 'gpl', 'ng', 'n', 'len', 'fo', 'x0', 'y0', 'src'];
 function faceFieldLegs(el, R) {
-  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), nX = Math.cos(a0), nY = Math.sin(a0);
+  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), nX = Math.cos(a0), nY = Math.sin(a0), cut = runLeftOut(R);
   return R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0).map(sg => {
     const G = sg.leg.at(sg.b.len), st = sg.eng === '2d' ? popStats2(G) : popStats(G);
     const [, ly] = toLocal(f, sg.b.x0 + sg.b.dx * sg.b.len, sg.b.y0 + sg.b.dy * sg.b.len);
     const b = {}; for (const k of LEG_B) if (sg.b[k] !== undefined) b[k] = sg.b[k];
     return Object.assign({ G: plainOf(G), sg: { i: sg.i, eng: sg.eng, b, coh: sg.coh, src: sg.src.id, repr: sg.repr }, ly, p: sYx * -sg.b.dy + sYy * sg.b.dx,
-      st: { w: st.w, wx: st.wx, wy: st.wy }, lag: lagOf(sg.src) }, arrival3(el, sg.b));
+      st: { w: st.w, wx: st.wx, wy: st.wy }, lag: lagOf(sg.src), ...(cut ? { cut } : {}) }, arrival3(el, sg.b));
   });
 }
 const faceKey = (el, J) => J.key + '|face' + JSON.stringify([el.x, el.y, el.angle, el.length]) + cavLoadKey();
@@ -74980,6 +75145,14 @@ function faceFieldResult(el) {
    couples back into a fibre and sends out of another, through a circulator), so their traces differ until it comes;
    with faceFieldGen, what tells such a difference from a fault (fwMismatch) */
 const faceAsked = () => [...faceFieldCache.values()].some(c => c.asked);
+/* the parts whose field is being worked out for a reading, each a run of its own: fibre tips, horns, slits, detectors (ids) */
+const fieldAsked = () => [faceFieldCache, detFieldCache].flatMap(C => [...C].filter(([, c]) => c.asked).map(([id]) => id));
+/* What the field read at a part leaves out: its sources that reached the cap on their beam segments, [source id, share of its
+   light] (runLeftOut), from the answer on show; null where all of it is there */
+function fieldLeftOut(el) {
+  const last = c => (c && c.last && !c.last.old ? c.last : null), F = last(detFieldCache.get(el.id)), legs = last(faceFieldCache.get(el.id)), S = popScreenCache.get(el.id);
+  return (F && F.cut) || (legs && legs[0] && legs[0].cut) || (S && S.D && S.D.cut) || null;
+}
 /* the worker's answer for a face, its key with it */
 function faceFieldJob(el) {
   const J = popScreenPrep(el);
@@ -89035,6 +89208,8 @@ const fwLane = slot => (/^strehl:/.test(slot) && fw2Ok() ? FW2 : FW);
 /* what the field workers are on and have waiting, by kind (the activity bar, the tests' calm) */
 const fwBusy = () => [FW, FW2].filter(L => L.busy).map(L => L.busy.kind);
 const fwWaiting = () => [...FW.queue, ...FW2.queue].map(j => j.kind);
+/* the field workers' jobs, running then waiting: [slot, the accuracy its bench was sent with] (the tests) */
+const fwJobs = () => [FW, FW2].flatMap(L => [L.busy, ...L.queue]).filter(Boolean).map(j => [j.slot, JSON.parse(j.proj).accuracy || 'normal']);
 function laneWorker(L) {
   if (L.w) return L.w;
   if (FW.failed || TEST_MODE || !WORKERS_OK || typeof OffscreenCanvas === 'undefined') return null;
@@ -89076,6 +89251,18 @@ function fwDrop(slot) {
   const L = fwLane(slot), k = L.queue.findIndex(j => j.slot === slot);
   if (k >= 0) L.queue.splice(k, 1)[0].resolve(null);
   if (L.busy && L.busy.slot === slot) { fwRestart(L); lanePump(L); }
+}
+/* The bench's accuracy set: every field under way or waiting is of the old one, and is dropped, each asked for again at the
+   new. (A screen's was let finish, a Fine field's many seconds, before the one wanted began.) A study's own are left. */
+const FIELD_SLOT = /^(bench$|vol3d$|closeup|(screen|strehl|screentrap|detector|face):)/;
+function fwFieldsDrop() {
+  for (const L of [FW, FW2]) {
+    const old = L.queue.filter(j => FIELD_SLOT.test(j.slot));
+    L.queue = L.queue.filter(j => !old.includes(j));
+    for (const j of old) j.resolve(null);
+    if (L.busy && FIELD_SLOT.test(L.busy.slot)) { fwRestart(L); lanePump(L); }
+  }
+  popScreenState.jobs.clear();
 }
 const midDrag = () => !!(typeof drag !== 'undefined' && drag && drag.started && /^(move|rotate|grip|bend)$/.test(drag.mode));
 function lanePump(L) {
@@ -89381,7 +89568,7 @@ function scriptWorkerMain() {
 /* the 3D view's field volume for a step, cut to its board, keyed as the view asks for it (by the board as the light
    meets it: volLightBox) */
 function volOut(R, key, vol, transfer) {
-  const V = volData(R.segs, vol.tab, vol.bb, null);
+  const V = Object.assign(volData(R.segs, vol.tab, vol.bb, null), { cut: runLeftOut(R) });
   for (const v of V.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer);
   return { key, tab: vol.tab, bb: volLightBox(vol.bb, lastTrace.beams, popSources()), V };
 }
@@ -89438,13 +89625,14 @@ function workerMain() {
       const transfer = [];
       let out = null;
       if (kind === 'bench') {
-        const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
+        const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs), tRun = performance.now();
         let R;
-        if (args && args.card) R = (await cardFor(args, srcs, false)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
-        else R = popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
-        // (a run on the card has no fields to give a close-up or the 3D view: those ask for a run of their own)
-        if (!R.card) bench = { key, R };
-        out = { key, R: fwPackRun(R, transfer, false, !!(args && args.slim) || !!R.card), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null, card: R.card || null, gpu: args && args.card ? fieldGpuInfo() : undefined };
+        if (args && args.card) R = (await cardFor(args, srcs, false)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
+        else R = popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
+        const took = performance.now() - tRun;           // (the run alone, not the wait, the trace or a fibre tip's: what the page learns its speed from)
+        // (a run on the card, or of many sources a lot at a time, has no fields to give a close-up or the 3D view: those ask for a run of their own)
+        if (!R.slim) bench = { key, R };
+        out = { key, took, R: fwPackRun(R, transfer, false, !!(args && args.slim) || !!R.card), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null, card: R.card || null, gpu: args && args.card ? fieldGpuInfo() : undefined };
       } else if (kind === 'screen') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: !!(args && args.noStrehl) })) } : { key: null, D: null };
@@ -89500,8 +89688,8 @@ function workerMain() {
         let had = !!have && (!key || haveB);
         const sameB = !!key && !args.force && (haveB || (sent.bench === key && sent.vol === vk));
         let R = null;
-        if (key && !sameB && args.card) R = (await cardFor(args, srcs, true)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
-        else if (key && !sameB) R = popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
+        if (key && !sameB && args.card) R = (await cardFor(args, srcs, true)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
+        else if (key && !sameB) R = popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
         if (key && !sameB) { sent.bench = key; sent.vol = vk; }
         // (a sweep's step: its 2D legs without their samples, see fieldSlim)
         out = { bench: sameB ? { key, same: true } : R ? { key, R: fwPackRun(R, transfer, false, true), card: R.card || null } : null, vol: R && args.vol ? volOut(R, key, args.vol, transfer) : null,
@@ -89583,7 +89771,7 @@ function workerMain() {
         if (bench.key !== key) bench = { key, R: popRun(lastTrace.beams, srcs, {}) };
         if (key === args.key) {
           // one share of a pooled job, or all of it
-          out = volData(bench.R.segs, args.tab, args.bb, null);
+          out = Object.assign(volData(bench.R.segs, args.tab, args.bb, null), { cut: runLeftOut(bench.R) });
           for (const v of out.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer);
         }
         else out = { mismatch: true };
@@ -89652,7 +89840,7 @@ function fwPackRun(R, transfer, bare, slim) {
     }
     return { i: sg.i, src: sg.src.id, eng: sg.eng, F0: slim && sg.eng === '2d' ? fieldSlim(sg.F0) : sg.F0, root: sg.root, clipped: sg.clipped, repr: sg.repr, boost: sg.boost, mode: sg.mode, coh: sg.coh, draw };
   });
-  return { segs, notes: R.notes, truncated: R.truncated, ms: R.ms };
+  return { segs, notes: R.notes, ms: R.ms };
 }
 
 /* a screen's figures without their functions (diffFns puts them back) */
@@ -90450,7 +90638,7 @@ installHooks({
   benchStyleShown: () => requestAnimationFrame(() => benchStyleShown()),
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
   playing: () => playing.size > 0, sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
-  fieldWorker, fwRequest, fwDrop, fwMismatch, modAsk, scatterAsk,
+  fieldWorker, fwRequest, fwDrop, accuracySet: fwFieldsDrop, fwMismatch, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
 wirePanelSweeps(key => openSweeps('play', key));
@@ -90551,11 +90739,12 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     scatStats() { return Object.assign({ kept: scatKept.size }, LIN_STATS); },
     // (tests) the answer a particle's light on the bench is launched from now, as the trace has it: { axis, key } or null
     scatShown(name) { traceScene(); const el = this.byName(name), S = el && scatterCached(el); return S ? { axis: S.axis, Psca: S.Psca } : null; },
+    fieldJobs: () => fwJobs(),
     activity() { const a = activityNow(), s = scatActivity(); return { bench: a && a.text, scat: s && s.text, scatFrac: s ? s.frac : null }; },
     // (tests) a sweep's long render held: the limit lowered (none: put back), and whether it holds now with the frames drawn so far; the bars as drawn
     sweepHoldLimit(s) { setSweepHoldLimit(s); },
     // (the tests) a sweep's preview pass: how it stands, and the least full render it is made for (ms; false: none)
-    sweepPreview(ms) { if (ms !== undefined) setSweepPreview(ms); return { preview: !!(fieldRendered && fieldRendered.preview), pending: !!(fieldRendered && fieldRendered.pending), job: sweepJob ? sweepJob.preview || '' : null, marked: [...fieldFrames.bench.values()].filter(v => v && v.preview).length + [...fieldFrames.screens.values()].filter(v => v && v.preview).length }; },
+    sweepPreview(ms) { if (ms !== undefined) setSweepPreview(ms); return { preview: !!(fieldRendered && fieldRendered.preview), pending: !!(fieldRendered && fieldRendered.pending), job: sweepJob ? sweepJob.preview || '' : null, kept: sweepJob && sweepJob.kept ? sweepJob.kept() : null, began: sweepJob ? sweepJob.t0 : null, marked: [...fieldFrames.bench.values()].filter(v => v && v.preview).length + [...fieldFrames.screens.values()].filter(v => v && v.preview).length }; },
     bodiesMade() { return bodiesMade; },
     sweepHold() { return { holding: sweepHolding(), drawn: drawCount }; },
     // (tests) a sweep's layers: the field held (rendering beside the play) or drawn on the bench in the last frame, and
@@ -90815,7 +91004,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
         Ys: [sg.draw.Ys[0], sg.draw.Ys[sg.draw.Ys.length - 1]], ts: Array.from(sg.draw.ts), all: Array.from(sg.draw.Ys) }));
     },
     // what the bench's field would cost, as the heavy-field notice reckons it (raw: before this computer's speed)
-    fieldCost() { traceScene(); const e = fieldCost(lastTrace.beams, popSources()); return { raw: e.raw, segs: e.segs, ghost: e.ghost, heavy: e.raw > HEAVY_MS }; },
+    fieldCost() { traceScene(); const e = fieldCost(lastTrace.beams, popSources()); return { raw: e.raw, segs: e.segs, ghost: e.ghost, heavy: e.raw > HEAVY_MS, last: { ...fieldLast } }; },
     // Gaussian beam segments: how many there are, and how many start at an element (by name)
     // each beam of the trace: its parent, the element it starts at and how (a split is light that went round it)
     beamList() { traceScene(); return lastTrace.beams.map(b => ({ parent: b.parent, at: b.ev ? (getEl(b.ev.el) || {}).name : null, kind: b.ev ? b.ev.kind : 'source' })); },

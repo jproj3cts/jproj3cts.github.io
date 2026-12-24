@@ -39,7 +39,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { partAssumptions } from './plots.js';
 import { popSources } from '../engines/beam-tree.js';
 import { closeupOn, setCloseupOn } from '../engines/closeup.js';
-import { drawPop } from './heavy.js';
+import { drawPop, fieldCutShown } from './heavy.js';
 import { playing, sweepJob } from './sweeps.js';
 import { drawCloseup } from './closeup.js';
 import { changed, drawMeasures, drawMinimap, fitView } from './actions.js';
@@ -1541,6 +1541,7 @@ function renderAll(stale) {
   for (const el of els) if (el.type === 'particle') draw(el);
   setCloseupOn(drawCloseup(stale));
   const fieldShown = closeupOn ? new Set(popSources().map(e => e.id)) : drawPop(stale);
+  fieldCutShown();
   drawBeams(fieldShown);
   // (the boxes over the light: under a cover it is out of sight, as the parts are; it shows again at the cover's holes)
   hooks.boxDraw(ctx);

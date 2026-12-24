@@ -123,6 +123,8 @@ A broadband source is given by its bandwidth $$\Delta\lambda$$. Its coherence le
 
 The tracer sends one reference ray down the middle of each Gaussian source. Wherever that ray splits, at a beam splitter, a partly reflecting surface, a grating order or each round trip of a cavity, the beam *branches*. The branches form a tree. Every Gaussian-beam result is worked out along this tree: beam sizes, the diffracted field, cavity modes, and what reaches fibres and photodiodes.
 
+The diffracted field follows up to 60 beam segments of each source (300 while its beam is round), the strongest of them. Where a source has more, the bench says how much of its light is not followed to its end. A detector's or a screen's own field keeps the strongest light that comes to it, and its readout has a row **Left out** with the share it is short of.
+
 ## Tabs and link planes
 
 A project can hold several benches, each on a tab. Light keeps to its own bench. Two **link planes** that share a pair name are one plane seen from two benches: light crossing one leaves the other, and beams, fields and cavities carry across. In fibre, two **feedthroughs** do the same, and two **electrical feedthroughs** carry signals between tabs.

@@ -1,6 +1,7 @@
 import { checkRetry, mockAccount } from '../../shared/test/cloud.mjs';
 import { mockStudio } from './studio.mjs';
 import { checkSketching } from './sketching.mjs';
+import { checkModel } from './browser-model.mjs';
 import { checkAsmRows, checkStudio } from './browser-studio.mjs';
 /* JEKcad in a browser (Playwright): the Part Studio driven as a person would, with the mouse and the keys. A sketch
    drawn on the Top plane, constrained and dimensioned until it is fully defined; extruded; an edge filleted; the
@@ -1158,6 +1159,7 @@ export async function check(pw, base, shots) {
         && dt.sheets.length === 2 && !('views' in dt) && f.tabs.some(t => t.kind === 'assembly' && t.instances.some(I => I.asm)) && !qe.length, JSON.stringify([marks, second, pdf, qe]));
     }
     await checkStudio(b, base, ok, shot);
+    await checkModel(b, base, ok, shot);
     await checkAsmRows(b, base, ok, shot);
   } catch (err) { ok('The suite ran to its end', false, err.message.split('\n').slice(0, 3).join(' ')); } finally { await b.close(); }
   return out;

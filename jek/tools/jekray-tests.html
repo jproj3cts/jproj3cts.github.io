@@ -11500,6 +11500,32 @@ const TESTS = [
     },
   },
   {
+    name: 'Seen from across the bench, a thin beam\u2019s field is an unbroken line brighter than the table, not darker',
+    why: 'four visits of four found the light gone from a whole bench in the diffracted field: a beam thinner than a pixel was sampled between its pixels, and its colour, low on the scale as a focus sets the top, was laid over the table nearly black (SP-322). In the dark theme, places along a 0.6 mm beam from 700 mm off: the brightest pixel across it against the table without it, and the darkest (least gain and greatest loss, of 255)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), pick = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click();
+      const load = power => J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+        { type: 'source', id: 'S', name: 'S', x: -200, y: 0, angle: 0, wavelength: 633, power, gauss: true, w0: 0.3, z0: 0, rays: 1, width: 1, pol: 's' },
+        { type: 'lens', id: 'L', name: 'L', x: 60, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 20 }, { R: null }], gaps: [4], materials: [{ glass: 'N-BK7', abs: 0 }] },
+        { type: 'screen', id: 'Sc', name: 'Sc', x: 140, y: 0, angle: 180, length: 30 }] });
+      const look = () => {
+        V.look([-300, -520, 380], [0, 0, 75]); V.field(); const src = D.querySelector('.rt-v3d'), k = src.width / src.clientWidth, out = [];
+        V.drawMs(1); const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d'); x.drawImage(src, 0, 0);
+        for (let i = 0; i <= 60; i++) { const q = V.pointOnScreen([-170 + 3 * i, 0, 75]), d = x.getImageData(Math.round(q.x * k) - 1, Math.round(q.y * k) - 4, 3, 9).data, row = []; for (let j = 0; j < 27; j++) row.push((d[4 * j] + d[4 * j + 1] + d[4 * j + 2]) / 3); out.push(row); }
+        return out;
+      };
+      try {
+        load(1); await V.set(true); pick('dark'); V.stats();
+        const lit = look(); J.set('S', { power: 0 }); const none = look();
+        const gain = lit.map((r, i) => Math.max(...r.map((v, j) => v - none[i][j]))), loss = lit.map((r, i) => Math.max(...r.map((v, j) => none[i][j] - v)));
+        const ok = Math.min(...gain) >= 30 && Math.max(...loss) <= 2;
+        if (!ok) console.log('thin beam in 3D', Math.min(...gain).toFixed(1), Math.max(...loss).toFixed(1), gain.map(Math.round).join(' '));
+        return ok ? 1 : 0;
+      } finally { pick('light'); await V.set(false); }
+    },
+  },
+  {
     name: 'The 3D view\u2019s field is in W/cm\u00b2: a Gaussian beam peaks at 2P/\u03c0w\u00b2, an unpolarised one\u2019s halves added',
     why: 'a 1 mW beam of waist 1 mm at the source, unpolarised (two launches of half the power each, along one line, so one volume), then the same beam polarised: its brightest irradiance is 2 \u00d7 1 mW / \u03c0 (0.1 cm)\u00b2 = 63.66 mW/cm\u00b2 either way (largest relative error)',
     want: 0, tol: 0.015, unit: '',

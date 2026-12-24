@@ -23,7 +23,7 @@ export function cadRun(K, kind, a, step) {
   if (kind === 'frame') return K.frameOf(a.ref);
   if (kind === 'side') return K.sideOf(a.from, a.ref);
   if (kind === 'measure') return K.measure(a.picks, a.doc);
-  if (kind === 'step') return K.exportStep(a.parts);
+  if (kind === 'step') return K.exportStep(a.parts, a.name);
   if (kind === 'stl') return K.exportStl(a.parts, a.fine);
   if (kind === 'project') return K.project(a.picks, a.frame);
   if (kind === 'section') return K.section(a.picks, a.frame);

@@ -10,6 +10,8 @@ description: "JEKcad's features: extrude, revolve, sweep, loft, fillet, chamfer,
 
 Every number takes units, expressions and `#variables`, as in a sketch's dimensions. **✓ OK**, or Enter, puts the feature in the list at the rollback bar. **Cancel**, or Esc, leaves the list as it was. A new feature that makes nothing, or cannot be made, is not taken by OK: the dialog stays open and says why. Change what it uses, or cancel it.
 
+Drag a dialog by its head to put it anywhere in the view. The next one opens in the same place. In a small window its middle scrolls, and its head and buttons stay in sight. As a dialog opens, a part it would cover is moved clear of it; a part you are looking at from close to is left where it is.
+
 While a dialog is open, the parts shown, counted and measured are those before the feature, and the list and the measurement say so ("before Extrude 2").
 
 An extrude, revolve, sweep or loft that adds nothing to the parts it applies to, or removes nothing from them, is made as asked and marked ⚠, in the dialog and in the list. It may be going the wrong way: try a depth below 0, or **Opposite direction**. A feature that leaves nothing at all of a part is marked too, with the part's name.
@@ -23,9 +25,9 @@ The model cuts a sketch's regions, for Extrude, Revolve, Sweep and Loft. A circl
 Extrude also takes flat faces of the model with no sketch. Where a sketch lies hidden behind a face, a click takes the face. Click a face while the dialog's regions field is active, or select faces first and then click **Extrude**. Each face is pushed along its own outward direction, and **Remove** cuts into the part from it. A curved face is refused.
 
 - **New** makes new parts. **Add** joins them to the parts they touch, **Remove** cuts them away, and **Intersect** keeps only what they share. For Add, Remove and Intersect you can name the parts to change; otherwise every part is.
-- **End:** Blind (a depth), Symmetric (the depth is the whole of it, half on each side), Up to face, or Through all. Remove goes against the sketch's normal unless you choose Opposite direction, so a cut sketched on a part's face goes into the part. When you choose the face for Up to face in a new extrude, Opposite direction is set so that the extrude goes towards it, unless you have set it yourself.
+- **End:** Blind (stops at the depth you type), Symmetric (the depth is the whole of it, half on each side), Up to face, or Through all. Remove goes against the sketch's normal unless you choose Opposite direction, so a cut sketched on a part's face goes into the part. When you choose the face for Up to face in a new extrude, Opposite direction is set so that the extrude goes towards it, unless you have set it yourself.
 - **Second end position** extrudes the other way as well, with its own end.
-- **Draft angle** tapers the sides. It must be less than 90°.
+- **Draft angle** leans the sides by the angle, so that the shape narrows as it goes. It must be less than 90°.
 
 **Revolve** turns regions about a line of the same sketch: Full, One direction (an angle) or Symmetric. Draw the axis as a construction line, or take the x, y or z axis: click it in the view, or its button under the axis box. The box names the line chosen. A line that runs through the middle of the shape makes a part of no volume, and the feature is marked for it.
 

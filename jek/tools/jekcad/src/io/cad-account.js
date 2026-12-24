@@ -5,7 +5,7 @@ import { account, accountShown, accountsOn, authOutcome, showSubscribe, signInRo
 import { h } from '../../../shared/ui/dom.js';
 import { needsShown } from '../../../shared/ui/pro.js';
 import { keepWorkNow } from './files.js';
-import { cadIcons, toast } from '../ui/app.js';
+import { cadIcons, emit, toast } from '../ui/app.js';
 
 /* ==========================================================================
    JEKcad's part in the account. The account is common to the apps (shared/io/account.js: the same
@@ -55,7 +55,7 @@ export function wireCadAccount() {
     openAccountMenu: () => { const btn = document.getElementById('btnAcct'), m = document.getElementById('acctMenu'); if (btn && m && m.hidden) btn.click(); },
     accountChanged: () => {
       const mi = document.getElementById('moreAcct'); if (mi) mi.querySelector('.lbl').textContent = account ? 'Your account…' : 'Sign in…';
-      needsShown(); if (appHooks.cadAccountChanged) appHooks.cadAccountChanged();
+      needsShown(); if (appHooks.cadAccountChanged) appHooks.cadAccountChanged(); emit('account');
     },
   });
   wireAccount();

@@ -10,15 +10,21 @@
   /* (right across the window: out over the toolbar's padding, with no ends of its own) */
   .cad-app .rt-toolbar .cad-fbar { margin: 0 -0.75rem -0.2rem; padding-left: 0.75rem; padding-right: 0.75rem; border-left: 0; border-right: 0; border-bottom: 0; border-radius: 0; }
   .cad-fbtn { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.5rem; font-size: 0.8rem; }
-  .cad-fbtn svg.ic, .cad-tool svg.ic, .cad-toolmenu svg.ic, .ic2 svg.ic, .cad-fkind svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+  .cad-fbtn svg.ic, .cad-con svg.ic, .cad-tool svg.ic, .cad-toolmenu svg.ic, .ic2 svg.ic, .cad-fkind svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
   .cad-fbtn.on, .cad-fbtn.on:hover { background: var(--jek-orange); color: #fff; }
   .cad-fbtn[data-feature="sketch"] { font-weight: 700; color: var(--jek-orange); }
   .cad-grow { flex: 1; }
   .cad-filter { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--jek-ink-soft); }
   .cad-filter select { font-size: 0.8rem; }
-  .cad-skbar { border-image: none; border-top-color: var(--jek-orange); }
-  .cad-skname { font-weight: 700; font-size: 0.82rem; margin: 0 0.5rem 0 0.2rem; color: var(--jek-orange); }
+  /* two rows at every width, and nothing in them that comes and goes: the bar is as high with one tool as with another */
+  .cad-app .rt-toolbar .cad-skbar { border-image: none; border-top-color: var(--jek-orange); flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0.1rem; }
+  .cad-skrow { display: flex; align-items: center; gap: 0.15rem; min-width: 0; height: 30px; }
+  .cad-skrow .rt-btn { flex: none; } #sketchCancel, #sketchOk { padding: 0.25rem 0.7rem; font-size: 0.82rem; }
+  .cad-cons { display: flex; align-items: center; gap: 0.1rem; }
+  .cad-skopt { flex: none; width: 9.5rem; display: flex; justify-content: flex-end; }
+  .cad-skname { font-weight: 700; font-size: 0.82rem; margin: 0 0.5rem 0 0.2rem; color: var(--jek-orange); max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cad-tool { width: 27px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .cad-tool[data-sktool="dim"] { width: auto; padding: 0 0.45rem; gap: 0.3rem; font-size: 0.78rem; }
   .cad-tool.on, .cad-con:active { background: var(--jek-orange); color: #fff; }
   .cad-toolgroup { display: inline-flex; align-items: center; }
   .cad-caret { width: 11px; height: 28px; padding: 0; margin-left: -3px; font-size: 0.6rem; line-height: 1; color: var(--jek-ink-soft); }
@@ -29,7 +35,9 @@
   /* a menu of the bar taller than a small window scrolls in itself, and not the page */
   .rt-bar .rt-menu { max-height: calc(100vh - 4rem); max-height: calc(100dvh - 4rem); overflow-y: auto; }
   .cad-fthread { flex: none; font-size: 0.7rem; color: var(--jek-ink-soft); margin-left: 0.3rem; white-space: nowrap; }
-  .cad-con { min-width: 22px; height: 26px; padding: 0 0.2rem; font-size: 0.82rem; font-weight: 700; }
+  .cad-con { min-width: 30px; height: 28px; padding: 0 0.3rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; font-size: 0.76rem; font-weight: 600; }
+  /* (their names where there is room, else in their tips) */
+  @media (max-width: 1335px) { .cad-con .w { display: none; } }
   .cad-skin { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.78rem; color: var(--jek-ink-soft); margin: 0 0.25rem; }
   .cad-skin input { width: 3.6rem; font-size: 0.78rem; }
   /* the page: the feature list beside the view */
@@ -40,7 +48,6 @@
   .cad-tabs button[data-kind="assembly"] .ic2 { color: var(--jek-orange); }
   /* a drawing open: the stage is its sheet of paper */
   .cad-stage.drw #view, .cad-stage.drw #viewCube, .cad-stage.drw #measure { visibility: hidden; }
-  .cad-stage.drw #hint { bottom: 2rem; }
   .cad-stage.drw { background: var(--rt-bg, #1c1f24); }
   #drwSide .cad-frow { display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0.3rem; } #drwSide .cad-frow label { flex: none; width: 5.2rem; font-size: 0.78rem; } #drwSide .cad-frow input, #drwSide .cad-frow select { flex: 1; min-width: 0; }
   #drwSide .cad-check { display: block; margin: 0.15rem 0.4rem; font-size: 0.78rem; } .cad-drwviews { display: grid; grid-template-columns: 1fr 1fr; }
@@ -118,9 +125,17 @@
   .cad-stage > canvas { position: absolute; left: 0; top: 0; }
   .cad-stage #over { cursor: default; outline: none; }
   .cad-stage.dropping::after { content: 'Drop a .jekcad or a STEP file'; position: absolute; inset: 1rem; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--jek-orange); border-radius: 6px; color: var(--jek-orange); font-weight: 700; pointer-events: none; }
-  /* (the hint lies over the model, or on a drawing's paper: on a ground of its own) */
-  .cad-hint:empty { display: none; }
-  .cad-hint { position: absolute; left: 1.4rem; bottom: 2rem; font-size: 0.72rem; padding: 0.15rem 0.5rem; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); border-radius: 2px; pointer-events: none; max-width: calc(100% - 22rem); }
+  /* the hint: a line of the window's own under the view, so that it lies over nothing drawn. Closed, only the next step of a
+     tool part-way shows, over the foot of the view */
+  .cad-app .rt-wrap { position: relative; }
+  .cad-hintbar { flex: none; display: flex; align-items: stretch; height: 24px; background: var(--rt-surface); border-top: 1px solid var(--jek-line); }
+  .cad-hintbar.off { display: none; }
+  .cad-hintbar.off.step { display: flex; position: absolute; left: 50%; bottom: 2.2rem; transform: translateX(-50%); z-index: 8; max-width: min(46rem, calc(100% - 2rem)); height: auto; border: 0; background: none; pointer-events: none; }
+  .cad-hintbar.off .cad-hintx { display: none; }
+  .cad-hintbar.off .cad-hint { border: 1px solid var(--rt-over-line); background: var(--rt-over); color: var(--rt-over-ink); border-radius: 2px; padding: 0.15rem 0.5rem; }
+  .cad-hintx { flex: none; width: 30px; border: 0; background: none; color: var(--jek-ink-soft); font-size: 1rem; line-height: 1; cursor: pointer; }
+  .cad-hintx:hover { background: var(--jek-well); color: var(--jek-ink); }
+  .cad-hint { flex: 1; min-width: 0; font-size: 0.72rem; line-height: 1.5; padding: 0.12rem 0.75rem; color: var(--jek-ink-soft); background: var(--rt-surface); border: 1px solid transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cad-busy { position: absolute; left: 50%; top: 0.6rem; transform: translateX(-50%); font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 2px; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); pointer-events: none; }
   .cad-busy { display: flex; align-items: center; gap: 0.6rem; z-index: 9; }
   .cad-busy[hidden] { display: none; }
@@ -129,6 +144,8 @@
   @media (min-width: 801px) {
     /* (and clear of the view cube and its arrows, 132px of the right) */
     .cad-stage:not(.drw):has(> .cad-dialog:not([hidden])) > .rt-toast { left: calc((100% + 1.4rem + 302px - 132px) / 2); max-width: calc(100% - 1.4rem - 302px - 132px - 1.6rem); }
+    .cad-app .cad-stage.panel-put:not(.drw) > .rt-toast { left: var(--says-x); max-width: var(--says-w); }
+    .cad-app .cad-stage.panel-put > .cad-busy { left: var(--says-x) !important; }
     .cad-stage:has(> .cad-dialog:not([hidden])) > .cad-busy { left: calc((100% + 1.4rem + 302px) / 2); }
   }
   .cad-stage:has(> .rt-toast.show) .cad-busy { top: 4.4rem; }
@@ -153,7 +170,6 @@
   .cad-secway { position: absolute; z-index: 5; left: 1.4rem; top: 0.6rem; display: flex; gap: 0.5rem; align-items: center; font-size: 0.78rem; padding: 0.3rem 0.4rem 0.3rem 0.6rem; background: var(--jek-panel); color: var(--jek-ink); border: 1px solid var(--jek-line); border-radius: 2px; }
   .cad-secway .cad-seg button { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.6rem; }
   .cad-wayline { width: 12px; height: 12px; background: linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat; } .cad-wayline.h { background-size: 100% 2px; }
-  .cad-section:not([hidden]) ~ .cad-hint { bottom: 4.6rem; }
   .cad-section .cad-more { color: inherit; }
   .cad-diminput { position: absolute; z-index: 20; width: 100px; font: 12px var(--jek-mono); padding: 0.15rem 0.3rem; border: 2px solid var(--jek-orange); border-radius: 2px; background: var(--rt-surface); color: var(--jek-ink); }
   /* (what the size asked for is, under its box) */
@@ -172,6 +188,24 @@
   /* the feature dialog */
   .cad-dialog { position: absolute; left: 1.4rem; top: 0.6rem; z-index: 10; width: 300px; max-height: calc(100% - 3rem); overflow: auto; background: var(--rt-surface); color: var(--jek-ink); border: 1px solid var(--jek-line); border-top: 3px solid var(--jek-orange); border-radius: var(--jek-radius); box-shadow: var(--jek-shadow); font-size: 0.8rem; }
   .cad-dialog[hidden] { display: none; }
+  /* (its head, what it says of the step and its buttons stay; only what is between them scrolls) */
+  .cad-dialog { display: flex; flex-direction: column; overflow: hidden; }
+  .cad-dialog > .cad-fbody { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding-bottom: 0.15rem; } .cad-dialog > .cad-fbody > * { flex: none; }
+  .cad-dialog > .cad-fhead, .cad-dialog > .cad-factions, .cad-dialog > .cad-fstatus { flex: none; } .cad-dialog > .cad-fstatus { max-height: 5.5rem; overflow-y: auto; }
+  .cad-dialog > .cad-fhead { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .cad-dialog > .cad-fhead::before { content: ''; flex: none; width: 6px; height: 14px; opacity: 0.45; background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 3px 4.6px; }
+  .cad-dragging, .cad-dragging .cad-fhead { cursor: grabbing !important; }
+  .cad-means { font-size: 0.72rem; line-height: 1.3; color: var(--jek-ink-soft); }
+  .cad-tip { position: fixed; z-index: 95; max-width: 15rem; padding: 0.35rem 0.55rem; font-size: 0.76rem; line-height: 1.35; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); border-radius: 3px; pointer-events: none; box-shadow: var(--jek-shadow); }
+  /* signed out: what needs an account, said once, and a small mark at Sketch */
+  .cad-acctline { display: flex; align-items: center; gap: 0.7rem; margin: 0.2rem -0.75rem -0.2rem; padding: 0.15rem 0.75rem; font-size: 0.78rem; background: var(--jek-well); border-top: 1px solid var(--jek-line); }
+  .cad-acctline .rt-btn { padding: 0.1rem 0.6rem; font-size: 0.76rem; }
+  .cad-emptydo { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; flex-basis: 100%; } .cad-emptydo .rt-btn { font-size: 0.78rem; padding: 0.25rem 0.6rem; }
+  .cad-app .rt-toolbar .cad-fbar .cad-fbtn.rt-acctneed::after { content: none; }
+  .cad-app .rt-toolbar .cad-fbar .cad-fbtn[data-feature="sketch"].rt-acctneed::after { content: ''; width: 13px; height: 13px; margin-left: 0; padding: 0; border-radius: 50%; background: var(--jek-cyan-dark, #007893) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='8' cy='6' r='2.6'/%3E%3Cpath d='M3.4 13a4.6 4.4 0 0 1 9.2 0z'/%3E%3C/g%3E%3C/svg%3E") center / contain; }
+  /* the bar's one row: closer together, and Variables by its picture, before the Select list would fall to a second */
+  @media (max-width: 1500px) { #featureBar .cad-fbtn { padding: 0.25rem 0.34rem; gap: 0.2rem; font-size: 0.77rem; } #featureBar { gap: 0; } #featureBar .rt-qsep { margin: 0 0.15rem; } }
+  @media (max-width: 1340px) { #featureBar .cad-fbtn { padding: 0.25rem 0.24rem; } #featureBar .cad-fbtn[data-click="btnVariables"] .w { display: none; } }
   .cad-fhead { display: flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.6rem 0.3rem; }
   .cad-fkind { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; }
   .cad-fname { flex: 1; min-width: 0; font-size: 0.8rem; }
@@ -204,7 +238,7 @@
   .cad-table th, .cad-table td { text-align: left; padding: 0.2rem 0.3rem; border-bottom: 1px solid var(--jek-line); }
   .cad-table td.n { font-family: var(--jek-mono); }
   .cad-table td.bad { color: var(--jek-red); }
-  @media (max-width: 800px) { .cad-main { flex-direction: column; } .cad-side { width: auto; max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--jek-line); } .cad-sidetab { display: none; } .cad-hint { display: none; }
+  @media (max-width: 800px) { .cad-main { flex-direction: column; } .cad-side { width: auto; max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--jek-line); } .cad-sidetab { display: none; } .cad-app .cad-hintbar { display: none; }
     /* (under the view cube) */
     .cad-stage:not(.drw) > .rt-toast { top: 9rem; } }
   /* a narrow bar: JEKcad keeps its menus on the bar (JEKray's phone bar folds them into ⋯ and stays one row), so its bar

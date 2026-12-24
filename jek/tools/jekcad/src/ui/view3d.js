@@ -12,10 +12,10 @@ import { app, emit, isDark, on, toast } from './app.js';
    ========================================================================== */
 let T = null, loading = null;
 export const V = { ready: false, renderer: null, scene: null, cam: null, parts: new Map(), target: [0, 0, 0], q: [0, 0, 0, 1], hh: 60, mode: 'shadedEdges',
-  section: null, preview: null, anim: null, w: 1, h: 1, dirty: true, overlays: [], fly: null };
+  section: null, preview: null, anim: null, w: 1, h: 1, dirty: true, overlays: [], fly: null, inset: { l: 0, r: 0 } };
 const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 const qaxis = (ax, ang) => { const s = Math.sin(ang / 2), l = Math.hypot(...ax) || 1; return [ax[0] / l * s, ax[1] / l * s, ax[2] / l * s, Math.cos(ang / 2)]; };
-const qrot = (q, v) => { const [x, y, z, w] = q, ix = w * v[0] + y * v[2] - z * v[1], iy = w * v[1] + z * v[0] - x * v[2], iz = w * v[2] + x * v[1] - y * v[0], iw = -x * v[0] - y * v[1] - z * v[2]; return [ix * w + iw * -x + iy * -z - iz * -y, iy * w + iw * -y + iz * -x - ix * -z, iz * w + iw * -z + ix * -y - iy * -x]; };
+export const qrot = (q, v) => { const [x, y, z, w] = q, ix = w * v[0] + y * v[2] - z * v[1], iy = w * v[1] + z * v[0] - x * v[2], iz = w * v[2] + x * v[1] - y * v[0], iw = -x * v[0] - y * v[1] - z * v[2]; return [ix * w + iw * -x + iy * -z - iz * -y, iy * w + iw * -y + iz * -x - ix * -z, iz * w + iw * -z + ix * -y - iy * -x]; };
 const qnorm = q => { const l = Math.hypot(...q) || 1; return q.map(v => v / l); };
 /* the orientation whose camera looks along -z (its z out of the screen) with x and y as given */
 function qBasis(x, y, z) {
@@ -433,11 +433,19 @@ export function sceneBounds(q) {
   return { c, w, h: hgt };
 }
 export function fit(now, q) {
-  const b = sceneBounds(q || V.q), hh = Math.max(1, Math.max(b.h, b.w * V.h / Math.max(1, V.w)) * 1.25);
+  // (in what an open panel leaves of the view: V.inset, ui/float.js)
+  const b = sceneBounds(q || V.q), room = Math.max(1, V.w - V.inset.l - V.inset.r), hh = Math.max(1, Math.max(b.h, b.w * V.h / room) * 1.25), side = (V.inset.r - V.inset.l) / 2 * 2 * hh / Math.max(1, V.h), across = qrot(q || V.q, [1, 0, 0]);
+  b.c = b.c.map((v, i) => v + across[i] * side);
   if (now) { if (q) V.q = q; V.target = b.c; V.hh = hh; V.dirty = true; return; }
   animateTo(q || V.q, b.c, hh);
 }
 export function viewFrom(name) { const v = VIEWS[name]; if (!v) return; fit(false, qView(v[0], v[1])); }
+/* the view from a corner that a plane facing n shows its face to: the isometric one, or the like of it from the other side */
+export function cornerView(n) {
+  const d = VIEWS.iso[0].slice(), k = [0, 1, 2].reduce((a, b) => (Math.abs(n[b]) > Math.abs(n[a]) + 1e-9 ? b : a), 0);
+  if (d[k] * n[k] < 0) d[k] = -d[k];
+  return qView(d, VIEWS.iso[1]);
+}
 /* look straight at a plane frame (a sketch's, a face's): its x across, its y up */
 export function normalTo(F, keepZoom) { const q = qBasis(F.x, F.y, F.n); if (keepZoom) animateTo(q); else fit(false, q); }
 /* orbit: the model turned as the pointer drags it, about the screen's own axes through the middle of the parts

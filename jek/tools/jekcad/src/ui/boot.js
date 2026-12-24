@@ -1,6 +1,6 @@
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { appHooks, installHooks } from '../../../shared/core/app-hooks.js';
-import { needsShown } from '../../../shared/ui/pro.js';
+import { acctWhy, needsShown } from '../../../shared/ui/pro.js';
 import { usageDrawn, usageStart, wireUsage } from '../../../shared/io/usage.js';
 import { accountLoaded } from '../../../shared/io/account.js';
 import {
@@ -15,16 +15,17 @@ import { STD_PLANES, normDoc } from '../core/doc.js';
 import { definedEnts } from '../core/sketch.js';
 import { regionsOf } from '../core/sketch-tools.js';
 import {
-  app, cadIcons, cadTheme, changed, checkpoint, closeMenus, emit, fileText, on, redo, regenDone, regenNow,
+  app, cadIcons, cadTheme, changed, checkpoint, closeMenus, editGate, emit, fileText, nameShown, on, redo, regenDone, regenNow,
   regenPending, setCadTheme, setFile, setStatus, themeNow, toast, undo, wireBusy, wireMenus
 } from './app.js';
 import {
   V, cubeLabels, cubePart, editedEdges, fit, flyStart, flyStop, flyTurn, turnStep, initView, pickAt, project, setMode, setSection, viewFrom,
   viewPng, wireCube, wireFly
 } from './view3d.js';
+import { wireFloat } from './float.js';
 import {
   SK, addConstraint, cancelSketch, dimsShown, drawOverlay, finishSketch, modelDimEdit, modelGeom, overlayPick,
-  setDimsShown, setTool, sketchBar, sketchRedo, sketchRight, sketchUndo, startSketch, toScreen, wireSketcher
+  partWay, setDimsShown, setTool, sketchBar, sketchRedo, sketchRight, sketchUndo, startSketch, toScreen, wireSketcher
 } from './sketcher.js';
 import { closeDialog, editFeature, fieldPick, okDialog, openFeature, showVariables, wireDialog } from './dialog.js';
 import { deleteFeature, deletePart, moveFeature, renderPanel, setRollback, toggleFeatureShown, wirePanel } from './panel.js';
@@ -56,7 +57,7 @@ setFile(saved || {});
 const left = restoreState(saved), began = app.file;
 on('icons', el => cadIcons(el));
 appHooks.cadCloseDialog = () => closeDialog();
-wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFiles(); wireUnfinished(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage(USAGE_CLICKS);
+wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFloat(); wireFiles(); wireUnfinished(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage(USAGE_CLICKS);
 /* the bar's buttons and menus */
 const click = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
 for (const b of document.querySelectorAll('[data-feature]')) b.addEventListener('click', () => { closeMenus(); openFeature(b.dataset.feature); });
@@ -114,7 +115,7 @@ function savedShown() {
   document.getElementById('docCopy').hidden = !isCopy();
 }
 on('saved', savedShown);
-on('doc', () => { savedShown(); const nm = document.getElementById('docName'); if (nm && document.activeElement !== nm) nm.value = app.file.name; });
+on('doc', () => { savedShown(); nameShown(); });
 /* the section view: a plane and where along it */
 function sectionToggle() {
   const ctl = document.getElementById('sectionCtl'), on2 = ctl.hidden;
@@ -152,8 +153,23 @@ document.getElementById('secAt').addEventListener('pointerdown', e => { e.target
 document.getElementById('secPlane').addEventListener('input', secMiddle);
 for (const id of ['secPlane', 'secAt', 'secFlip']) document.getElementById(id).addEventListener('input', sectionApply);
 on('model', secRange);
-// the hint line: what the mouse does
-const hint = document.getElementById('hint');
+/* signed out for sure: said under the bars, and on the empty page, before anything is clicked */
+on('account', () => { document.getElementById('acctLine').hidden = !acctWhy('make a part'); renderPanel(); });
+click('acctLineGo', () => editGate());
+/* the hint line, under the view: what the mouse does. Closed with its ×, this browser remembers it, and the View menu has it
+   back; what a tool wants next, once it is part-way, is still said, over the foot of the view */
+const hint = document.getElementById('hint'), hintBar = document.getElementById('hintBar'), HINT_KEY = 'jekcad-hint';
+function hintOpen(open) {
+  hintBar.classList.toggle('off', !open);
+  document.getElementById('btnHint').setAttribute('aria-checked', String(open));
+  try { if (open) localStorage.removeItem(HINT_KEY); else localStorage.setItem(HINT_KEY, 'off'); } catch (err) { /* this visit */ }
+}
+click('hintClose', () => { hintOpen(false); toast('The hint line is closed. View › Hint line brings it back'); });
+click('btnHint', () => hintOpen(hintBar.classList.contains('off')));
+try { if (!TEST_MODE && localStorage.getItem(HINT_KEY) === 'off') hintOpen(false); } catch (err) { /* open */ }
+const hintStep = () => hintBar.classList.toggle('step', app.sketch ? partWay() : !!app.drw && DR.tool !== 'select');
+new MutationObserver(() => { hint.title = hint.textContent; hintStep(); }).observe(hint, { childList: true, characterData: true, subtree: true });
+for (const ev of ['view', 'step', 'sketch', 'tab']) on(ev, hintStep);
 const ASM_HINT = 'Drag a part to move it · Ctrl-drag: turn it · Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Insert puts parts in; a mate joins two faces';
 on('tab', () => { if (!app.sketch) hint.textContent = app.drw ? drwHint() : app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'; });
 // (in a sketch the hint is the sketcher's: sketchHint in ui/sketcher.js)
@@ -175,7 +191,11 @@ initView().then(async () => {
 });
 usageStart(saved ? 'cad-restored' : 'cad-fresh');
 // (a welcome to someone who came for nothing in particular, and not over anything the page has said since)
-if (!saved && !left && !TEST_MODE && !EMBED && !location.hash) setTimeout(() => { if (!document.getElementById('toast').textContent) toast('Welcome to JEKcad. Click Sketch, pick the Top plane, draw a rectangle and dimension it (D), then Finish and Extrude.'); }, 700);
+// (what it says to do first waits a little for whether anyone is signed in)
+if (!saved && !left && !TEST_MODE && !EMBED && !location.hash) Promise.all([new Promise(r => setTimeout(r, 700)), Promise.race([accountLoaded, new Promise(r => setTimeout(r, 2500))])]).then(() => {
+  if (app.file !== began || app.editing || app.sketch || document.getElementById('toast').textContent) return;
+  toast(acctWhy('make a part') ? 'Welcome to JEKcad. Open the example to look round (File › Open an example), or sign in to make a part: the account is free.' : 'Welcome to JEKcad. Click Sketch, pick the Top plane, draw a rectangle and dimension it (D), then Finish and Extrude.');
+});
 // #cloud=<id> (or @<version> for a copy) opens a cloud Part Studio; #benches opens JEKsuite; #new starts a new one
 const cloudAt = !TEST_MODE && !EMBED && location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/);
 const cloudHash = async cl => { window.history.replaceState(null, '', location.pathname); await accountLoaded; openCloudBench(cl[1], cl[2] ? Number(cl[2]) : undefined); };

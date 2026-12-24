@@ -6,7 +6,7 @@ import { evalExpr, evalVars, exprIsFormula, fmtNum } from '../core/units.js';
 import { h } from '../../../shared/ui/dom.js';
 import { chooseFile, newerCloudFile, readCloudFile } from '../../../shared/io/my-files.js';
 import { importData, notModel } from '../io/files.js';
-import { app, changed, checkpoint, editGate, emit, on, regenNow, regenPending, regenSoon, toast, toastOff } from './app.js';
+import { app, changed, checkpoint, editGate, emit, on, regenNow, regenPending, regenSoon, tipOff, tipOn, toast, toastOff } from './app.js';
 import { planeCorners, planeWords, regionsCached, regionsShown, shownPlanes, splitDefaultPts, splitPts, startSketch } from './sketcher.js';
 import { V, project, pxToMm } from './view3d.js';
 import { toWorld } from '../engines/kernel.js';
@@ -21,6 +21,9 @@ import { holeAsLast, holeAsk, holeClick, holeOnChosen, holeOverlay, holePoints, 
    was. Every number field takes units and expressions, and the Variables table's #names.
    ========================================================================== */
 const OPS = [['new', 'New'], ['add', 'Add'], ['remove', 'Remove'], ['intersect', 'Intersect']];
+/* what each end does, said under its list as it is chosen */
+const END_SAYS = { blind: 'Stops at the depth you type.', symmetric: 'Goes half the depth to each side of the sketch.', upto: 'Stops at the face you choose.', through: 'Goes right through everything in its way.' };
+const DRAFT_SAYS = 'Leans the sides by this angle, so the shape narrows as it goes: 0 keeps them straight. Moulded parts have a degree or two, to come out of the mould.';
 const ENDS = [['blind', 'Blind'], ['symmetric', 'Symmetric'], ['upto', 'Up to face'], ['through', 'Through all']];
 /* a thread size as the lists name it: its pitch, and the hole drilled for it (tapped, or for the screw to pass) */
 function threadWords(t, f) {
@@ -437,7 +440,9 @@ function exprField(f, key, label, unit) {
   const note = h('span', { class: 'cad-fval' + (bad ? ' bad' : '') }, bad || (exprIsFormula(f[key]) ? '= ' + fmtNum(val) + (unit === 'len' ? ' mm' : unit === 'ang' ? '°' : '') : ''));
   inp.addEventListener('input', () => { f[key] = inp.value; let b = ''; try { const v = evalExpr(inp.value, vars, unit); note.textContent = exprIsFormula(inp.value) ? '= ' + fmtNum(v) + (unit === 'len' ? ' mm' : unit === 'ang' ? '°' : '') : ''; b = badAt(v); if (b) note.textContent = b; } catch (err) { b = err.message; note.textContent = b; } inp.classList.toggle('bad', !!b); note.classList.toggle('bad', !!b); regenSoon(250); });
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); okDialog(); } });
-  return h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), inp, note);
+  const row = h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), inp, note);
+  if (key === 'draft') { tipOn(row.firstChild, DRAFT_SAYS); tipOn(inp, DRAFT_SAYS); }
+  return row;
 }
 function selField(E, fd) {
   const [key, label] = fd, f = E.f, kind = pickOf(fd, f), v = f[key], words = SEL_WORDS[kind] || ['item', 'items'];
@@ -572,20 +577,23 @@ export function showDialog() {
     if (kind === 'expr') rows.push(exprField(f, key, label, more.unit));
     else if (kind === 'sel') { rows.push(selField(E, fd)); if (f.type === 'hole' && key === 'sketch') rows.push(holeRows(E)); if (key === 'regions' && E.nest) rows.push(nestRows(E)); }
     else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; if (key === 'flip') E.ownWay = true; if (key === 'two') secondDir(E); showDialog(); regenSoon(0); } }), label));
-    else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s)); }
+    else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); const means = /^end2?$/.test(key) && END_SAYS[f[key]]; if (means) s.setAttribute('aria-describedby', 'fw-' + key); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s, means ? h('span', { class: 'cad-means', id: 'fw-' + key }, means) : null)); }
     else if (kind === 'seg') rows.push(h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': featureLabel(f.type) + ' kind' }, ...more.options.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'data-key': key, 'data-val': v, 'aria-checked': String(f[key] === v), class: f[key] === v ? 'on' : null, onclick: () => { f[key] = v; if (key === 'of') f.items = []; if (key === 'op' && E.auto) { const sk = app.doc.features.find(x => x.id === f.sketch); if (sk) f.regions = f.split ? splitDefaultPts(sk, f.type === 'extrude' && v === 'remove') : defaultRegionPts(sk.ents, v === 'remove'); } if (E.field) activate(E.field.key); else showDialog(); regenSoon(0); if (key === 'op') wayAgain(E); } }, t))));
     else if (kind === 'file') rows.push(fileRow(f, label));
   }
   const rep = app.result && app.result.preview && app.result.preview.rep;
   const [says, how] = repWords(rep), status = E.sketchPlane ? null : h('p', { class: 'cad-fstatus' + how, id: 'featureStatus', role: 'status' }, says);
+  const at = box.querySelector('.cad-fbody'), down = at && !box.hidden ? at.scrollTop : 0;
+  tipOff();
   const name = h('input', { type: 'text', class: 'cad-fname', value: f.name, 'aria-label': 'The feature’s name', spellcheck: 'false', onchange: e => { f.name = e.target.value.trim() || f.name; } });
   box.replaceChildren(...[h('div', { class: 'cad-fhead' }, h('span', { class: 'cad-fkind', 'data-icon': f.type }, E.sketchPlane ? 'Sketch' : featureLabel(f.type)), E.sketchPlane ? null : name),
     h('div', { class: 'cad-fbody' }, ...rows), status,
     h('div', { class: 'cad-factions' }, h('button', { type: 'button', class: 'rt-btn', id: 'featureCancel', onclick: () => closeDialog(false) }, 'Cancel'), E.sketchPlane ? null : h('button', { type: 'button', class: 'rt-btn primary', id: 'featureOk', onclick: okDialog }, '✓ OK'))].filter(Boolean));
   box.hidden = false;
+  if (down) box.querySelector('.cad-fbody').scrollTop = down;      // (made again as a setting changes: as far down as it was)
   emit('icons', box); emit('editing');
 }
-function hideDialog() { const box = document.getElementById('featureDialog'); if (box) { box.hidden = true; box.replaceChildren(); } }
+function hideDialog() { tipOff(); const box = document.getElementById('featureDialog'); if (box) { box.hidden = true; box.replaceChildren(); } }
 export function okDialog() {
   const E = app.editing;
   if (!E || E.sketchPlane) return;

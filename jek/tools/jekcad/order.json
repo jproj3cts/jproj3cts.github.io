@@ -25,6 +25,7 @@
   "../../shared/io/earlier.js",
   "ui/app.js",
   "ui/view3d.js",
+  "ui/float.js",
   "ui/sketcher.js",
   "ui/dialog.js",
   "ui/holes.js",

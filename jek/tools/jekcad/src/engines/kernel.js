@@ -1951,7 +1951,7 @@ export function makeKernel(oc) {
     if (!bs.length) throw new Error('there are no parts to export');
     return bs.length === 1 ? bs[0].shape : compound(bs.map(b => b.shape));
   }
-  function exportStep(ids) { try { const S = last.S, bs = ids && ids.length ? S.parts.filter(p => ids.includes(p.id)) : S.parts; return writeStep(exportShapes(ids), bs.map(b => partLook(last.doc, b.id, S.parts.indexOf(b)).name), last.doc.name); } finally { flush(); } }
+  function exportStep(ids, whole) { try { const S = last.S, bs = ids && ids.length ? S.parts.filter(p => ids.includes(p.id)) : S.parts; return writeStep(exportShapes(ids), bs.map(b => partLook(last.doc, b.id, S.parts.indexOf(b)).name), whole || last.doc.name); } finally { flush(); } }
   /* names: the parts' own, in the shape's order; whole: what they make together (one part: its name) */
   function writeStep(shape, names, whole) {
     {

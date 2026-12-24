@@ -180,7 +180,7 @@ export async function checkModel(b, base, ok, shot) {
   await load(block(20, 10, 5)); await go('btnNew'); await wait(200); await shot(q, 'model-new'); r = [await ask()];
   await q.keyboard.press('Escape'); await settle(); r.push(await ask(), await feats());
   await go('btnNew'); await wait(200);
-  const dl = q.waitForEvent('download', { timeout: 8000 }).catch(() => null); await q.click('#askSave'); const file = await dl; await settle(); r.push(!!file && JSON.parse(readFileSync(await file.path(), 'utf8')).format, await feats());
+  const dl = q.waitForEvent('download', { timeout: 8000 }).catch(() => null); await q.click('#askSave'); await q.click('#nameSave'); const file = await dl; await settle(); r.push(!!file && JSON.parse(readFileSync(await file.path(), 'utf8')).format, await feats());
   ok('New asks in the page’s own dialog, with Save in it: Escape keeps the document, Save downloads it and then starts anew (CB-107)', r[0] === 'Cancel|Save, then start new|Start new' && r[1] === '' && r[2] === 2 && r[3] === 'jekcad' && r[4] === 0, JSON.stringify(r));
   await load(block(20, 10, 5)); await go('btnNew'); await wait(200); await q.click('#askGo'); await settle(); r = [await feats()]; await J(() => window.JEKcad.undo()); await settle(); r.push(await feats());
   ok('and Start new does, with Undo back to it (CB-107)', r.join() === '0,2', r.join());

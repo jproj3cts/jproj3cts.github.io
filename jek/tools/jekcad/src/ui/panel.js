@@ -2,8 +2,8 @@ import { measureReadout } from '../core/measure.js';
 import { asmItems, asmShown } from './assembly.js';
 import { MATERIALS, appliedCount, canMove, featureLabel, newFeature, partLook } from '../core/doc.js';
 import { h } from '../../../shared/ui/dom.js';
-import { acctMark } from '../../../shared/ui/pro.js';
-import { app, changed, checkpoint, editGate, emit, on, toast } from './app.js';
+import { acctMark, acctWhy } from '../../../shared/ui/pro.js';
+import { app, changed, checkpoint, editGate, emit, on, tipOff, tipOn, toast } from './app.js';
 import { SKETCH_BOXES, editFeature, fieldPick, fieldWants, openFeature, setPartLook } from './dialog.js';
 import { kernelAsk } from '../page/kernel.js';
 
@@ -19,11 +19,12 @@ import { kernelAsk } from '../page/kernel.js';
    ========================================================================== */
 const ICON_OF = { sketch: 'sketch', plane: 'plane', extrude: 'extrude', revolve: 'revolve', sweep: 'sweep', loft: 'loft', fillet: 'fillet', chamfer: 'chamfer', shell: 'shell', hole: 'hole', thread: 'thread', lpattern: 'lpattern', cpattern: 'cpattern', mirror: 'mirror', boolean: 'boolean', import: 'import', delete: 'trash' };
 let menuEl = null;
-function closeRowMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
-/* items: [words, what it does, can it (or not), why it cannot, the work an account is needed for (marked while it is)] */
+function closeRowMenu() { tipOff(); if (menuEl) { menuEl.remove(); menuEl = null; } }
+/* items: [words, what it does, can it (or not), why it cannot, the work an account is needed for (marked while it is),
+   what the word means (ui/app.js tipOn)] */
 export function rowMenu(x, y, items) {
   closeRowMenu();
-  menuEl = h('div', { class: 'rt-menu rt-imenu cad-rowmenu', role: 'menu' }, ...items.filter(Boolean).map(it => { if (it === 'sep') return h('div', { class: 'sep' }); const b = h('button', { type: 'button', role: 'menuitem', disabled: it[2] === false ? true : null, title: it[2] === false && it[3] ? it[3] : null, onclick: () => { closeRowMenu(); it[1](); } }, it[0]); return it[4] ? acctMark(b, it[4]) : b; }));
+  menuEl = h('div', { class: 'rt-menu rt-imenu cad-rowmenu', role: 'menu' }, ...items.filter(Boolean).map(it => { if (it === 'sep') return h('div', { class: 'sep' }); const b = h('button', { type: 'button', role: 'menuitem', disabled: it[2] === false ? true : null, title: it[2] === false && it[3] ? it[3] : null, onclick: () => { closeRowMenu(); it[1](); } }, it[0]); if (it[5] && it[2] !== false) tipOn(b, it[5]); return it[4] ? acctMark(b, it[4]) : b; }));
   document.body.append(menuEl);
   menuEl.style.left = Math.min(x, innerWidth - menuEl.offsetWidth - 8) + 'px'; menuEl.style.top = Math.min(y, innerHeight - menuEl.offsetHeight - 8) + 'px';
   const b = menuEl.querySelector('button'); if (b) b.focus();
@@ -72,9 +73,9 @@ function featureMenu(i, x, y) {
   const sk = f.type === 'sketch' ? null : [f.sketch, ...(f.sections || []).map(s => s.sketch)].map(id => app.doc.features.findIndex(s => s.id === id && s.type === 'sketch')).find(k => k >= 0);
   rowMenu(x, y, [['Edit…', () => editFeature(i)], sk !== null && sk !== undefined ? ['Edit its sketch', () => editFeature(sk)] : null,
     f.type === 'plane' ? ['Sketch on it', () => { app.sel = []; emit('sel'); openFeature('sketch', { plane: { feature: f.id } }); }, on2, f.suppressed ? 'It is suppressed' : 'The list is rolled back to before it'] : null, ['Rename', () => renameFeature(i)],
-    [f.suppressed ? 'Unsuppress' : 'Suppress', () => { if (!editGate()) return; checkpoint(); if (f.suppressed) delete f.suppressed; else f.suppressed = true; changed(); }],
+    [f.suppressed ? 'Unsuppress' : 'Suppress', () => { if (!editGate()) return; checkpoint(); if (f.suppressed) delete f.suppressed; else f.suppressed = true; changed(); }, true, '', null, f.suppressed ? 'Takes this step up again: the model is made with it.' : 'Leaves this step out of the model for now. It stays in the list, and Unsuppress takes it up again.'],
     f.type === 'sketch' || f.type === 'plane' ? [f.hide ? 'Show' : 'Hide', () => { checkpoint(); if (f.hide) delete f.hide; else f.hide = true; changed(); }] : null,
-    'sep', ['Roll to here', () => setRollback(i + 1), i + 1 !== n, 'The model is made up to here already'],
+    'sep', ['Roll to here', () => setRollback(i + 1), i + 1 !== n, 'The model is made up to here already', null, 'Shows the model as it was after this step. The steps below it wait, and come back when the orange bar is dragged down again.'],
     ['Move up', () => moveFeature(i, i - 1), canMove(app.doc, i, i - 1), i ? 'It uses ' + wants(all[i - 1]) + ', above it' : 'It is the first already'],
     ['Move down', () => moveFeature(i, i + 1), canMove(app.doc, i, i + 1), i + 1 < all.length ? wants(all[i + 1]) + ', below it, uses it' : 'It is the last already'],
     'sep', ['Delete', () => deleteFeature(i)]]);
@@ -166,7 +167,11 @@ export function renderPanel() {
     rows.push(li);
   });
   if (n >= doc.features.length) rows.push(bar());
-  if (!doc.features.length) rows.push(h('li', { class: 'cad-empty' }, 'No features yet. Start with Sketch: click a plane, draw, dimension, finish; then Extrude.'));
+  if (!doc.features.length) {
+    const out = !!acctWhy('make a part');
+    rows.push(h('li', { class: 'cad-empty' }, out ? 'Nothing here yet. Making a part needs a free account: sign in, then start with Sketch. Looking at an example needs no account.' : 'No features yet. Start with Sketch: click a plane, draw, dimension, finish; then Extrude.',
+      app.editing || app.sketch ? null : h('span', { class: 'cad-emptydo' }, out ? h('button', { type: 'button', class: 'rt-btn', onclick: () => editGate() }, 'Sign in') : null, h('button', { type: 'button', class: 'rt-btn', id: 'emptyExample', onclick: () => emit('example') }, 'Open an example'))));
+  }
   list.replaceChildren(...rows);
   markSources();
   wireRollbar(list);

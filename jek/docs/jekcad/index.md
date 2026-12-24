@@ -16,13 +16,18 @@ JEKcad is in development. Its geometry comes from [Open CASCADE Technology](http
 - **The feature list**, on the left: the origin and the Top, Front and Right planes, then each feature in order. The orange **rollback bar** follows the last feature applied. The tab on the list's right edge closes it, so the view has the whole window, and opens it again.
 - **The parts list**, under it: each solid the features make, with its name, colour and material.
 - **The view**, with the view cube at the top right and the measurements of what is selected at the bottom right.
+- **The hint line**, under the view: what the mouse does with the tool in hand. Its × closes it, and this browser remembers that. **View › Hint line** brings it back. With it closed, a tool part-way still says its next step at the foot of the view.
+
+The document's name is at the top. Click it to change it. A new document is called Untitled until you name it, and each tab has a name of its own.
+
+**Open an example**, in the empty feature list and in the File menu, opens a plate that holds a lens. You can turn, measure and section it without an account. Making or changing a part needs a free account, and while you are signed out the page says so under the bar.
 
 ## A first part
 
 1. Click **Sketch**, then the **Top** plane, in the view or in the feature list. The view turns to look straight down on it.
 2. Press **R** for the rectangle tool. Click on the origin, then click again up and to the right. The first corner snaps to the origin, and JEKcad adds the constraints a rectangle needs.
 3. Press **D** for the dimension tool. Click the bottom line twice, type `40` and press Enter. Do the same on the right-hand side with `20`. The rectangle turns from blue to white (black in the light theme), which means it is fully defined.
-4. Click **✓ Finish**. The sketch joins the feature list.
+4. Click **✓ Finish**. The sketch joins the feature list, and the view turns to a corner so that you can see depth.
 5. Click **Extrude**. Its region is already chosen. Type `10 mm` for the depth and click **✓ OK**. You have a 40 × 20 × 10 mm block of 8000 mm³.
 6. Click **Fillet**, click one of the block's vertical edges, set the radius to `2` and click **✓ OK**.
 
@@ -30,7 +35,7 @@ Now double-click the sketch in the feature list, double-click its `40` and type 
 
 ## The feature list
 
-- **Double-click** a feature to edit it. Its dialog opens and the model is shown as it was before the feature, with the feature's result drawn over it.
+- **Double-click** a feature to edit it. Its panel opens and the model is shown as it was before the feature, with the feature's result drawn over it.
 - **Right-click** a feature, or use its **⋯**, to rename, suppress, roll to, move up or down, hide (a sketch or plane), or delete it. **Edit its sketch** opens the sketch a feature was made from.
 - **Click** a sketch, or a feature made from one, and the sketch's dimensions show on the model, those to an edge of the part among them. Double-click a dimension there, type a new value and press Enter: the part follows, and the sketch stays closed. **View › Sketch dimensions on the model** shows them for every visible sketch.
 - **Click** any feature and the faces it made are tinted orange in the view. Click it again, click on nothing or press Esc to clear it.

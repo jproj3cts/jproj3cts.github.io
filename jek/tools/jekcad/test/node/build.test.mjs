@@ -31,7 +31,7 @@ test('the kernel is the vendored build, loaded from the site on first use, never
 });
 test('exports (STEP, STL) need a free account, gated first; saving the .jekcad needs none; the cloud is JEKrayPro’s', () => {
   assert.match(src('io/files.js'), /export async function exportParts\(fmt, ids\) \{\n {2}if \(!accountGate\('export ' \+/);
-  assert.doesNotMatch(src('io/files.js').match(/export function saveFile\(\) \{[\s\S]*?\n\}/)[0], /accountGate|designPro/);
+  assert.doesNotMatch(src('io/files.js').match(/export async function saveFile\(\) \{[\s\S]*?\n\}/)[0], /accountGate|designPro/);
   assert.match(src('io/cloud.js'), /if \(!designPro\('save to the cloud'\)\) return;/);
   const all = order().filter(f => !f.startsWith('../')).map(src).join('\n');
   // a drawing's PDF is an export too: gated first

@@ -15,7 +15,8 @@ function drilled(w, h, t, pts, hole) {
 
 /* a page with JEKcad open, and what a test does on it */
 async function page(b, base, size) {
-  const q = await b.newPage({ viewport: size || { width: 1400, height: 880 }, acceptDownloads: true }), errors = [];
+  // (883: the view 784 px high, for which the checks of an edge's own pixels below were measured)
+  const q = await b.newPage({ viewport: size || { width: 1400, height: 883 }, acceptDownloads: true }), errors = [];
   q.on('pageerror', e => errors.push(e.message));
   await q.goto(base + '/jek/tools/jekcad.html?test');
   await q.waitForFunction(() => window.JEKcad && window.JEKcad.view.ready && window.JEKcad.app.regenCount > 0, null, { timeout: 60000 }).catch(() => {});
@@ -155,8 +156,8 @@ export async function checkViews(b, base, ok, shot) {
   /* ---------- the sketch's view ---------- */
   await load(block(40, 30, 20).d); await view('iso'); await q.keyboard.press('Escape'); await q.mouse.move(o.x + 300, o.y + 300); await q.mouse.wheel(0, 240); await wait(200);
   const before = await stand(); await q.dblclick('.cad-frow-f[data-i="0"]'); await settle(); const inside = await stand(); await q.click('#sketchCancel'); await settle(); const after = await stand();
-  await q.dblclick('.cad-frow-f[data-i="0"]'); await settle(); await q.click('#sketchDone').catch(() => {}); await settle(); const done = await stand();
-  ok('Cancel in a sketch puts the view back as it stood; Finish leaves it, as it did (CB-157)', inside !== before && after === before && done === inside, JSON.stringify([before, inside, after, done]));
+  await q.dblclick('.cad-frow-f[data-i="0"]'); await settle(); await q.click('#sketchOk'); await settle(); const done = await stand();
+  ok('Cancel in a sketch puts the view back as it stood, and so does Finish (CB-157, CB-3)', inside !== before && after === before && done === before, JSON.stringify([before, inside, after, done]));
 
   /* ---------- the menus of the lists ---------- */
   { const { d } = block(40, 30, 20); d.features.push(newFeature(d, 'plane', { type2: 'offset', ref: { std: 'top' }, offset: '30 mm' })); await load(d); } await quiet();

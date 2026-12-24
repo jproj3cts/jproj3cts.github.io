@@ -319,11 +319,12 @@ function adoptAny(out, cav, job) {
   syncPanel();
 }
 /* Whether a sweep's step just set is to be traced by the worker, the parts drawn at once and their light as it comes
-   (traceLater), rather than on the page: a bench slow to trace, no trace of the step to hand. Not while the page is
-   tracing the first steps itself (TRACES, cold), nor where the worker's trace could not be read; a part dragged as the
+   (traceLater), rather than on the page: a bench slow to trace, no trace of the step to hand, its steps being traced
+   ahead or about to be (TRACES). One not traced ahead is traced here and kept, so that its next cycle has it. Not while
+   the page is tracing the first steps itself (cold), nor where the worker's trace could not be read; a part dragged as the
    sweep plays always is, as its light then follows the hand */
 export function traceWaits() {
-  if (!(lightMs() > TRACE_ASYNC_MS) || !(midDrag() || traceAdoptable() && !(TRACES.run && TRACES.run.cold))) return false;
+  if (!(lightMs() > TRACE_ASYNC_MS) || !(midDrag() || traceAdoptable() && (TRACES.run ? !TRACES.run.cold : TRACES.edited))) return false;
   return !traceAtHand() && !!traceWorker();
 }
 const slowTrace = () => lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS;

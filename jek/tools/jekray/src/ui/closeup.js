@@ -60,15 +60,16 @@ export function drawCloseup(stale) {
   return true;
 }
 
-export const closeupKey = key => key.length + '|' + key.slice(0, 64) + '|' + [project.tab, V().cx, V().cy, V().scale, W, H, lightOf().scale].join(',');   // its image is drawn at the intensity scale
+export const closeupView = () => ({ cx: V().cx, cy: V().cy, s: V().scale, W, H, tab: project.tab });
+export const closeupKey = (key, view = closeupView(), scale = lightOf().scale) => key.length + '|' + key.slice(0, 64) + '|' + [view.tab, view.cx, view.cy, view.s, view.W, view.H, scale].join(',');   // its image is drawn at the intensity scale
 
 export const closeupOnShow = () => W / V().scale < CLOSEUP_MM && popSources().length > 0;
 
 /* a close-up for the sweep's frames: the current view, its field, stored as drawCloseup keeps it */
-export function closeupFrame(r, step) {
+export function closeupFrame(r, step, view = closeupView()) {
   const cv = mkCanvas(r.img.width, r.img.height);
   cv.getContext('2d').putImageData(r.img, 0, 0);
-  return { img: cv, step, info: r.info, view: { cx: V().cx, cy: V().cy, s: V().scale, W, H, tab: project.tab } };
+  return { img: cv, step, info: r.info, view };
 }
 
 /* the close-up's caption: just below the parts rail, however many rows it wraps to */

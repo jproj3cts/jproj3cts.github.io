@@ -21952,6 +21952,23 @@ const TESTS = [
     }),
   },
   {
+    name: 'Play all zoomed in to the close-up on a bench slow to trace: answered at once, the work said within a second, no step traced on the page, every step’s picture kept',
+    why: 'the levitated trap, opened as it is saved, a few micrometres of its focus in view, its two sweeps given four steps. Play all held the page for 2 s and every step after it for half a second, each traced on the page (SP-219)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: () => asReader(async ({ J, D, wait }) => {
+      const d = await (await fetch('/jek/tools/demos/levitated-trap.jekray')).json();
+      for (const e of d.elements) for (const s of Object.values(e.sweeps || {})) s.steps = 4;
+      J.load(d); if (J.view3d.on()) J.view3d.set(false); await J.settled(90000);
+      const slow = J.traceInfo().light > 30, c0 = J.traceInfo().count, t0 = performance.now(); let said = null, was = t0, gap = 0, close = 0;
+      D.getElementById('btnPlayAll').click(); const click = performance.now() - t0;
+      for (let i = 0; i < 6000 && (J.layers().rendering || i < 20); i++) { await wait(20); const n = performance.now(); if (n - t0 < 3000) gap = Math.max(gap, n - was); was = n; if (said === null && J.activity().bench) said = n - t0; }
+      const here = J.traceInfo().count - c0; close = J.stepInfo().layers.closeup.run; J.sweepPause();
+      const ok = !slow || (click < 300 && gap < 500 && said !== null && said < 1000 && here <= 1 && close >= 3);
+      if (!ok) console.log('Play all in the close-up: the click ' + Math.round(click) + ' ms, longest hold of the first 3 s ' + Math.round(gap) + ' ms, said after ' + said + ' ms, traced on the page ' + here + ', pictures kept ' + close);
+      return ok ? 1 : 0;
+    }),
+  },
+  {
     name: 'A sweep of a bench slow to trace: its steps are traced by the workers, the nearest one in shown meanwhile, none traced on the page',
     why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own: a mirror of the Fabry-Perot cavity swept over 24 steps. In its first cycle the page traced every step the workers were tracing too, half a second and more each, and stood still for it',
     want: 1, tol: 0, unit: '',

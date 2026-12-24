@@ -2607,24 +2607,24 @@ export const V3D = (() => {
     }
     return N;
   }
-  /* names that would sit on each other step up, each above the last, so every one can be read */
+  /* A name shows where there is room for it, just over its part: one that would lie on another's is left out, the nearer the
+     camera the sooner served. The chosen parts' names and the one pointed at always show, first; where two of those would
+     meet, the second steps up. Worked out each time the view is drawn (forty names: a few hundredths of a millisecond). */
   function spreadNames(camera) {
-    const G = R.groups.names; if (!G || G.children.length < 2) return;
-    const W = R.w, H = R.h, rows = [], v = new T.Vector3();
+    const G = R.groups.names, n = G ? G.children.length : 0; if (!n) return;
+    const W = R.w, H = R.h, rows = [], v = R.nameV || (R.nameV = new T.Vector3());
     for (const sp of G.children) {
       v.copy(sp.position).project(camera);
-      const [w, h] = sp.userData.px || [60, 16];
-      rows.push({ sp, x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H, w, h, behind: v.z > 1 });
+      const [w, h] = sp.userData.px, x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H, id = sp.userData.id;
+      sp.center.y = 0; sp.visible = v.z < 1 && x + w / 2 > 0 && x - w / 2 < W && y > 0 && y - h < H;     // (ahead of the camera and on the canvas)
+      if (sp.visible) rows.push({ sp, x0: x - w / 2, x1: x + w / 2, y, h, z: v.z, first: id === selectedId || extraSel.has(id) ? 0 : id === R.nameAt ? 1 : 2 });
     }
-    rows.sort((a, b) => a.y - b.y);
-    const placed = [];
+    rows.sort((a, b) => a.first - b.first || a.z - b.z);
+    const placed = [], clear = r => { for (const b of placed) if (r.x0 < b.x1 && b.x0 < r.x1 && r.y - r.h < b.y && b.y - b.h < r.y) return false; return true; };
     for (const r of rows) {
-      let n = 0;
-      if (!r.behind) for (; n < 4; n++) {
-        const y1 = r.y - n * (r.h + 3), box = { x0: r.x - r.w / 2, x1: r.x + r.w / 2, y0: y1 - r.h, y1 };
-        if (!placed.some(b => box.x0 < b.x1 && b.x0 < box.x1 && box.y0 < b.y1 && b.y0 < box.y1)) { placed.push(box); break; }
-      }
-      r.sp.center.set(0.5, -n * (r.h + 3) / r.h);
+      if (r.first < 2) for (const y = r.y; r.y > y - 8 * (r.h + 3) && !clear(r); r.y -= r.h + 3) r.sp.center.y -= (r.h + 3) / r.h;
+      else if (!clear(r)) { r.sp.visible = false; continue; }
+      placed.push(r);
     }
   }
   /* A screen's particle (the Trap and Scattering tabs'), where the light meets the screen: its shape, its proportions
@@ -4244,14 +4244,17 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       drag = { mode, moved: 0, pivot, button: e.button, x0: e.clientX, y0: e.clientY };
     });
     // what the pointer is over, with no button down: the cube's face shaded, the handle under it lit, the cursor to match
+    // (and its name shown, where names are on: spreadNames)
+    const nameOver = el => { const id = el ? el.id : null; if (id !== (R.nameAt || null)) { R.nameAt = id; if (names) need(); } };
     const hover = e => {
       readVol(e);
       const cr = cubeRegion(e); cubeHover(cr);
-      if (cr) { cv.style.cursor = 'pointer'; return; }
-      if (noParts()) { cv.style.cursor = ''; return; }
+      if (cr) { nameOver(null); cv.style.cursor = 'pointer'; return; }
+      if (noParts()) { nameOver(null); cv.style.cursor = ''; return; }
       const k = handleAt(e);
       if (k !== gzHot) { gzHot = k; gzPaint(); requestRender(); }
-      cv.style.cursor = k === 'lift' ? 'ns-resize' : k === 'x' || k === 'y' ? 'move' : k ? 'grab' : partAt(e) || fibreAt(e) ? 'pointer' : '';
+      const over = k ? null : partAt(e); nameOver(over);
+      cv.style.cursor = k === 'lift' ? 'ns-resize' : k === 'x' || k === 'y' ? 'move' : k ? 'grab' : over || fibreAt(e) ? 'pointer' : '';
     };
     // a handle let go: which is lit worked out again once they are drawn where they now are (a finger lights none)
     const letGo = e => {
@@ -4259,7 +4262,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       if (e.type === 'pointercancel' || e.pointerType === 'touch') { gzHot = null; gzPaint(); need(); return; }
       requestAnimationFrame(() => { if (!drag && R && active()) { sync(); hover(e); } });
     };
-    cv.addEventListener('pointerleave', () => { D.vat = null; if (R) cubeHover(null); if (gzHot) { gzHot = null; gzPaint(); requestRender(); } });
+    cv.addEventListener('pointerleave', () => { D.vat = null; if (R) { cubeHover(null); nameOver(null); } if (gzHot) { gzHot = null; gzPaint(); requestRender(); } });
     cv.addEventListener('pointermove', e => {
       if (!R) return;
       D.vat = e.pointerType === 'touch' ? null : { clientX: e.clientX, clientY: e.clientY };     // where the pointer is, till it leaves the view
@@ -4687,6 +4690,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         return { programs: progs.reduce((m, q) => Math.max(m, q.id || 0), 0), parts: R.groups.parts.children.length, kinds, meshes, wires: R.groups.wires.children.filter(o => o.geometry).length, wireKinds: R.groups.wires.children.filter(o => o.geometry).map(o => { const F = (project.fibres || []).find(f => f.id === o.userData.fibre); return F ? (F.wg ? 'wg' : F.wire ? 'wire' : 'fibre') : '?'; }), rays: R.nRays || 0, beams: R.nBeams || 0, names: R.groups.names.children.length, outlined: R.groups.sel.children.length,
           box: { min: b.min.toArray(), max: b.max.toArray() }, board: R.boardBox ? { min: R.boardBox.min.toArray(), max: R.boardBox.max.toArray() } : null };
       },
+      // (tests) the names as last drawn: each one's box on the canvas, css px, how far it stands over its place, and whether it shows
+      names() { if (!R) return []; sync(); spreadNames(R.camera); return R.groups.names.children.map(sp => { const v = sp.position.clone().project(R.camera), [w, h] = sp.userData.px, y = (1 - v.y) / 2 * R.h + sp.center.y * h; return { name: (getEl(sp.userData.id) || {}).name, shown: sp.visible, x0: (v.x + 1) / 2 * R.w - w / 2, x1: (v.x + 1) / 2 * R.w + w / 2, y0: y - h, y1: y, up: -sp.center.y * h }; }); },
       camera: () => R ? { p: R.camera.position.toArray(), t: R.target.toArray(), up: new T.Vector3(0, 1, 0).applyQuaternion(R.camera.quaternion).toArray() } : null,
       look(p, t) { if (!R) return; sync(); R.anim = null; setCam(p, t); keepCam(true); need(); },
       // (tests) where on the page an instrument's control is (its act, the ith of them): its middle, to press
@@ -4717,6 +4722,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       scatField: () => { if (!R || !active()) return null; sync(); const k = D.vkey.querySelector('b.sc'); return { vols: (R.scatVols || []).length, sig: (R.scatVols || []).map(o => { const g = o.userData.scatVol && o.userData.scatVol.field && o.userData.scatVol.field.grid; let s = 0; if (g) for (let i = 0; i < g.length; i += 7) s += g[i] * (1 + i % 13); return s; }).join(), quad: R.groups.light.children.some(o => o.userData.volQuad), key: D.vkey.hidden || !k ? null : D.vkey.textContent }; },
       // what pointing at a canvas point reads (css px from its top left): the beam's line and the scattered field's
       readAt(px, py) { if (!R) return null; sync(); const b = D.cv.getBoundingClientRect(), e = { clientX: b.left + px, clientY: b.top + py }, q = scatUnder(e), r = R.vol ? volUnder(e) : null; readVol(e); return { beam: r && { L: r.L }, scat: q && { L: q.L, I: q.I, p: q.p }, text: D.vread ? D.vread.textContent : null }; },
+      namesMs(n) { sync(); const t0 = performance.now(); for (let i = 0; i < n; i++) spreadNames(R.camera); return (performance.now() - t0) / n; },
       drawMs(n = 5) { if (!R || !active()) return null; sync(); draw(); const g = R.gl.getContext(); g.finish(); const t0 = performance.now(); for (let i = 0; i < n; i++) draw(); g.finish(); return (performance.now() - t0) / n; },
       wireIds: () => (R ? R.groups.wires.children.filter(o => o.geometry).map(o => o.geometry.id) : []),   // (the tubes; a cable's connectors are groups of their own)
       sync: () => { if (R) sync(); },

@@ -10240,6 +10240,33 @@ const TESTS = [
   },
   { group: 'The 3D view' },
   {
+    name: 'Names in 3D: one with no room is left out, so none lie on each other or stand off their part; the chosen part\u2019s and the one pointed at always show',
+    why: 'thirty parts in five rows, seen low across the bench so the rows crowd together: names were stacked up to three rows over their parts and past that lay on each other (SP-70). Shown names on another (0), shown names off their part (0), some shown and some not (1), the name of a part chosen, and of one pointed at, that was left out before (1 each), and turning costs no more to place them than half a millisecond a frame (1)',
+    want: 4, tol: 0, unit: ' of 4',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), els = [];
+      for (let k = 0; k < 5; k++) for (let i = 0; i < 6; i++) els.push(screen({ name: 'Part number ' + (6 * k + i + 1), x: -120 + 48 * i + 4 * k, y: 120 - 60 * k, angle: 90, length: 12 }));
+      try {
+        J.load(bench('names', els)); await V.set(true); D.getElementById('btnNames3d').click(); J.select(null);
+        V.look([0, -620, 300], [0, 0, 75]); await wait(100);
+        const bad = N => { const S = N.filter(n => n.shown); let on = 0; S.forEach((a, i) => S.slice(i + 1).forEach(b => { if (a.x0 < b.x1 - 0.01 && b.x0 < a.x1 - 0.01 && a.y0 < b.y1 - 0.01 && b.y0 < a.y1 - 0.01) on++; })); return on; };
+        const N = V.names(), shown = N.filter(n => n.shown).length, off = N.filter(n => n.shown && n.up > 1).length, hid = N.filter(n => !n.shown).map(n => n.name);
+        const one = bad(N) === 0 && off === 0 && shown >= 8 && hid.length > 0;
+        if (hid.length) J.select(hid[0]); await wait(100);
+        const N2 = V.names(), two = hid.length > 0 && N2.find(n => n.name === hid[0]).shown && bad(N2) === 0;
+        // the pointer over a part whose name is left out
+        J.select(null); await wait(100);
+        const q = V.names().filter(n => !n.shown).map(n => [n.name, V.screenOf(n.name)]).find(([n, p]) => V.pickAt(p.x, p.y + 1) === n);
+        if (q) V.pointer('pointermove', q[1].x, q[1].y + 1, { buttons: 0, button: -1 }); await wait(300);
+        const N3 = V.names(), three = !!q && N3.find(n => n.name === q[0]).shown && bad(N3) === 0;
+        let t = V.namesMs(200); t = Math.min(t, V.namesMs(200));
+        const four = t < 0.5;
+        if (!(one && two && three && four)) console.warn('names in 3D', JSON.stringify({ shown, off, on: bad(N), hid: hid.length, two, three, t }));
+        return one + two + three + four;
+      } finally { D.getElementById('btnNames3d').click(); await V.set(false); }
+    },
+  },
+  {
     name: 'Picture of the bench: what is on the screen now is the 3D view in 3D, and in 2D is saved under a name of its own; the window keeps the last choice',
     why: 'in 3D that choice saved the 2D bench, and the whole bench and the view came down under one name (1 when all hold)',
     want: 1, tol: 0, unit: '',

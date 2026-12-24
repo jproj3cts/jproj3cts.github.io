@@ -57,3 +57,14 @@ test('in Rays a screen gives the wavefront error, the round trip and each colour
   near(parseFloat(T.get('Round-trip path')), 200, 1e-6, 'round trip');
   near(parseFloat(T.get('Free spectral range')), 299.792458 / 200, 1e-3, 'free spectral range, GHz');
 });
+
+test('a screen lists every colour that reaches it, each column in one unit (SP-288)', async () => {
+  const nms = [450, 480, 510, 540, 570, 600, 650];
+  await open({ elements: [{ ...SRC, lines: nms }, LENS, { ...SCREEN, x: 98.6 }] }, 'rays');
+  const rows = readout('D').rows.filter(r => /^\d+ nm$/.test(r[0])).map(r => r[1]);
+  assert.equal(rows.length, nms.length + 1, rows.join('; '));
+  for (const k of [0, 1]) assert.equal(new Set(rows.map(t => t.split(' RMS at ')[k].split(' ')[1])).size, 1, 'one unit: ' + rows.join('; '));
+  // a filter's, one a colour of the bench
+  await open({ elements: [{ ...SRC, lines: nms }, { type: 'filter', id: 'F', name: 'F', x: 0, y: 0, angle: 0, length: 25 }, SCREEN] }, 'rays');
+  assert.equal(readout('F').rows.filter(r => /through$/.test(r[1])).length, nms.length + 1);
+});

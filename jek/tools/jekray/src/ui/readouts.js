@@ -1,5 +1,5 @@
 import { overlapRows } from './overlaps.js';
-import { fmtDbm, fmtFixed, fmtFreq, fmtGHz, fmtHz, fmtLen, fmtMw, fmtWl } from '../core/format.js';
+import { fmtDbm, fmtFixed, fmtFreq, fmtGHz, fmtHz, fmtLen, fmtLenAs, fmtMw, fmtWl } from '../core/format.js';
 import { absorbAt, absorbFrom, absorbRange, glassKey, matLabel, outOfRange, refIndex } from '../core/glass.js';
 import { rangeWords } from '../../../shared/core/glass-cat.js';
 import { beamAt } from '../core/beams-hom.js';
@@ -302,7 +302,9 @@ export function updateReadoutsIn(container, el) {
       }
       if (st.roundTrip > 0 && throughCavity(el)) rows.push(['Round-trip path', fmtLen(st.roundTrip)], ['Free spectral range', fmtFreq(299792458 / (st.roundTrip / 1000))]);
       if (st.perNm && st.perNm.length > 1) {
-        for (const q of st.perNm.slice(0, 6)) rows.push([q.nm + ' nm', q.dark ? 'dark: its beams cancel' : fmtLen(q.rms) + ' RMS at ' + fmtLen(q.centroid)]);
+        // (every colour, each column in one unit, that of its largest)
+        const lit = st.perNm.filter(q => !q.dark), rmsIn = fmtLenAs(Math.max(...lit.map(q => q.rms))), atIn = fmtLenAs(Math.max(...lit.map(q => Math.abs(q.centroid))));
+        for (const q of st.perNm) rows.push([q.nm + ' nm', q.dark ? 'dark: its beams cancel' : rmsIn(q.rms) + ' RMS at ' + atIn(q.centroid)]);
         const cs = st.perNm.filter(q => !q.dark).map(q => q.centroid);
         if (cs.length > 1) rows.push(['Colour spread', fmtLen(Math.max(...cs) - Math.min(...cs))]);
       }
@@ -458,7 +460,7 @@ export function updateReadoutsIn(container, el) {
   } else if (el.type === 'filter' || el.type === 'gain') {
     // (with no source, a gain medium's at the centre of its line)
     const none = el.type === 'gain' && !project.elements.some(e => e.type === 'source');
-    const rows = (none ? [el.centre] : figureNms().slice(0, 6)).map(nm => [el.mmw ? fmtGHz(C_NM_GHZ / nm) : nm + ' nm', el.type === 'filter' ? pctThrough(100 * filterT(el, nm)) + ' through'
+    const rows = (none ? [el.centre] : figureNms()).map(nm => [el.mmw ? fmtGHz(C_NM_GHZ / nm) : nm + ' nm', el.type === 'filter' ? pctThrough(100 * filterT(el, nm)) + ' through'
       : '×' + (+gainNow(el, nm).toPrecision(4)) + ' a pass']);
     parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : none ? 'Power gain at the centre of its line, as there is no source.' : 'Power gain at each source wavelength.'];
   } else if (el.type === 'stop') {

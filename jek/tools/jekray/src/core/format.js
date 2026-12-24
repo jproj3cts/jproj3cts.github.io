@@ -36,6 +36,11 @@ export function fmtFreq(hz) {
   return (+(hz / 1e3).toPrecision(4)) + ' kHz';
 }
 
+/* lengths said beside one another: each in the unit fmtLen gives the largest of them (top) */
+export function fmtLenAs(top) {
+  const [k, u] = [[1e-3, 'm'], [1, 'mm'], [1e3, 'µm'], [1e6, 'nm']].find(q => fmtLen(top).endsWith(' ' + q[1])) || [1, 'mm'];
+  return mm => (Math.abs(mm) < 1e-9 ? 0 : +(mm * k).toPrecision(4)) + ' ' + u;
+}
 export function fmtLen(mm) {
   if (!isFinite(mm)) return '∞';
   const a = Math.abs(mm);

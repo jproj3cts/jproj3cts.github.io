@@ -11,6 +11,7 @@ import './core/sketch-tools.js';
 import './core/measure.js';
 import './core/assembly.js';
 import './core/drawing.js';
+import './core/flat.js';
 import './core/doc.js';
 import './engines/kernel.js';
 import './../../shared/worker/shim.js';

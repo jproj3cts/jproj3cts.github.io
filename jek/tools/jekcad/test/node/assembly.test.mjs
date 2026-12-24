@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { kernel, rectSketch, newDoc, newFeature } from './helpers.mjs';
 import { normFile, fileData, normDoc } from '../../src/core/doc.js';
-import { normAsm, solveMates, faceConnector, edgeConnector, vertexConnector, pickConnector, placed, turned3, qFromEuler, qToEuler, MATE_KINDS } from '../../src/core/assembly.js';
+import { normAsm, solveMates, faceConnector, edgeConnector, vertexConnector, pickConnector, placed, turned3, qFromEuler, qToEuler, MATE_KINDS, mateStands, slideAxis } from '../../src/core/assembly.js';
 
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, (what || '') + ' ' + a + ' is not ' + b);
 const near3 = (a, b, tol, what) => a.forEach((v, i) => near(v, b[i], tol, (what || '') + ' [' + i + ']'));
@@ -188,4 +188,17 @@ test('sub-assemblies: their parts placed through them, and no assembly inside it
   const holdsEach = S2.instances.some(I => I.asm === 'tM') && M2.instances.some(I => I.asm === 'tS');
   assert.ok(!holdsEach, 'the loop is gone');
   assert.ok(S2.mates.every(m => S2.instances.some(I => I.id === m.a.inst) && S2.instances.some(I => I.id === m.b.inst)));
+});
+
+test('a mate says where it stands and its limits; the line a part slides along is known only where its mates leave just that', () => {
+  const con = (inst, z, o) => ({ inst, o: o || [0, 0, 0], z, x: [1, 0, 0] }), I = (id, p, more) => Object.assign({ id, studio: 's', part: id, p, q: [0, 0, 0, 1] }, more);
+  const A = normAsm({ instances: [I('base', [0, 0, 0], { fixed: true }), I('post', [0, 0, 5]), I('ring', [0, 0, 24.5])], mates: [
+    { id: 'm1', t: 'fastened', a: con('post', [0, 0, -1]), b: con('base', [0, 0, 1], [0, 0, 5]) }, { id: 'm2', t: 'slider', a: con('ring', [0, 0, -1]), b: con('post', [0, 0, 1], [0, 0, 0]), lo: 0, hi: 40 }] });
+  const [, post, ring] = A.instances, m = A.mates[1];
+  assert.equal(mateStands(m, ring, post), 'at 19.5 mm (limits 0 to 40 mm)');
+  assert.equal(mateStands(Object.assign({}, m, { lo: undefined }), ring, post), 'at 19.5 mm (at most 40 mm)');
+  assert.equal(mateStands(A.mates[0], post, A.instances[0]), '');
+  assert.deepEqual(slideAxis(A, 'ring').map(Math.round), [0, 0, 1], 'on a post fastened to what is fixed');
+  A.mates[0].suppressed = true; assert.equal(slideAxis(A, 'ring'), null, 'the post is free to go with it');
+  A.mates[0].suppressed = false; assert.equal(slideAxis(A, 'post'), null);
 });

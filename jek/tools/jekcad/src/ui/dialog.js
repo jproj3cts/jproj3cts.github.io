@@ -1,12 +1,14 @@
 import { THREADS, threadOf } from '../core/threads.js';
-import { FEATURE_KINDS, MATERIALS, STD_PLANES, appliedCount, featureLabel, newFeature, partLook } from '../core/doc.js';
+import { FEATURE_KINDS, MATERIALS, STD_PLANES, appliedCount, featureLabel, newFeature, partLook, varUses } from '../core/doc.js';
 import { defaultRegionPts, regionAt } from '../core/sketch-tools.js';
-import { evalExpr, exprIsFormula, fmtNum } from '../core/units.js';
+import { evalExpr, evalVars, exprIsFormula, fmtNum } from '../core/units.js';
 import { h } from '../../../shared/ui/dom.js';
 import { chooseFile, newerCloudFile, readCloudFile } from '../../../shared/io/my-files.js';
 import { importData } from '../io/files.js';
 import { app, changed, checkpoint, editGate, emit, on, regenNow, regenSoon, toast } from './app.js';
-import { regionsCached, regionsShown, splitDefaultPts, splitPts, startSketch } from './sketcher.js';
+import { planeCorners, regionsCached, regionsShown, setTool, shownPlanes, splitDefaultPts, splitPts, startSketch } from './sketcher.js';
+import { V, project, pxToMm } from './view3d.js';
+import { toWorld } from '../engines/kernel.js';
 import { kernelAsk } from '../page/kernel.js';
 
 /* ==========================================================================
@@ -18,16 +20,21 @@ import { kernelAsk } from '../page/kernel.js';
    ========================================================================== */
 const OPS = [['new', 'New'], ['add', 'Add'], ['remove', 'Remove'], ['intersect', 'Intersect']];
 const ENDS = [['blind', 'Blind'], ['symmetric', 'Symmetric'], ['upto', 'Up to face'], ['through', 'Through all']];
-const SEL_WORDS = { regions: ['region', 'regions'], edges: ['edge or face', 'edges and faces'], faces: ['face', 'faces'], face: ['face', 'face'], edge: ['edge', 'edge'], plane: ['plane or flat face', 'plane'], sketchLine: ['line of the sketch', 'line'], sketch: ['sketch', 'sketch'], parts: ['part', 'parts'], features: ['feature', 'features'], sections: ['profile', 'profiles'] };
+/* a thread size as the lists name it: its pitch, and the hole drilled for it (tapped, or for the screw to pass) */
+function threadWords(t, f) {
+  const d = !f ? null : f.kind === 'clear' ? ['hole', f.fit === 'close' ? t.close : t.normal] : ['drill', t.tap];
+  return t.size.replace(/x.*/, '') + ' × ' + t.pitch + (t.size.includes('x') ? ' fine' : '') + (d ? ' · ' + d[0] + ' Ø' + d[1] : '');
+}
+const SEL_WORDS = { regions: ['region', 'regions'], edges: ['edge or face', 'edges and faces'], faces: ['face', 'faces'], face: ['face', 'a face'], edge: ['edge', 'an edge'], plane: ['plane or flat face', 'a plane or a flat face'], sketchLine: ['line of the sketch', 'a line of the sketch, or the x, y or z axis'], sketch: ['sketch', 'a sketch'], parts: ['part', 'parts'], features: ['feature', 'features'], sections: ['profile', 'profiles'] };
 /* each feature's settings: [key, label, kind, more] */
 export const FEATURE_FORMS = {
   plane: [['ref', 'Plane or face', 'sel', { pick: 'plane' }], ['offset', 'Offset', 'expr', { unit: 'len' }], ['flip', 'Opposite direction', 'check']],
   extrude: [['op', '', 'seg', { options: OPS }], ['regions', 'Faces and sketch regions to extrude', 'sel', { pick: 'regions' }], ['end', 'End', 'select', { options: ENDS }],
-    ['depth', 'Depth (below 0: the other way)', 'expr', { unit: 'len', show: f => f.end === 'blind' || f.end === 'symmetric' }], ['upto', 'Up to face', 'sel', { pick: 'face', show: f => f.end === 'upto' }], ['flip', 'Opposite direction', 'check', { show: f => f.end === 'through' || f.end === 'upto' }],
+    ['depth', f => (f.end === 'symmetric' ? 'Whole depth, half on each side' : 'Depth (below 0: the other way)'), 'expr', { unit: 'len', show: f => f.end === 'blind' || f.end === 'symmetric' }], ['upto', 'Up to face', 'sel', { pick: 'face', show: f => f.end === 'upto' }], ['flip', 'Opposite direction', 'check', { show: f => f.end === 'through' || f.end === 'upto' }],
     ['draft', 'Draft angle', 'expr', { unit: 'ang' }], ['second', 'Second end position', 'check', { show: f => f.end !== 'symmetric' }],
     ['end2', 'Second end', 'select', { options: ENDS.filter(e => e[0] !== 'symmetric'), show: f => f.second && f.end !== 'symmetric' }], ['depth2', 'Second depth', 'expr', { unit: 'len', show: f => f.second && f.end !== 'symmetric' && f.end2 === 'blind' }],
     ['upto2', 'Second: up to face', 'sel', { pick: 'face', show: f => f.second && f.end2 === 'upto' }], ['targets', 'Parts to change (none: all it meets)', 'sel', { pick: 'parts', show: f => f.op !== 'new' }]],
-  revolve: [['op', '', 'seg', { options: OPS }], ['regions', 'Sketch regions to revolve', 'sel', { pick: 'regions' }], ['axis', 'Axis: a line of the sketch', 'sel', { pick: 'sketchLine' }],
+  revolve: [['op', '', 'seg', { options: OPS }], ['regions', 'Sketch regions to revolve', 'sel', { pick: 'regions' }], ['axis', 'Axis: a line of the sketch, or x, y or z', 'sel', { pick: 'sketchLine' }],
     ['kind', 'Revolve', 'select', { options: [['full', 'Full'], ['one', 'One direction'], ['sym', 'Symmetric']] }], ['angle', 'Angle', 'expr', { unit: 'ang', show: f => f.kind !== 'full' }], ['flip', 'Opposite direction', 'check', { show: f => f.kind === 'one' }],
     ['targets', 'Parts to change (none: all it meets)', 'sel', { pick: 'parts', show: f => f.op !== 'new' }]],
   sweep: [['op', '', 'seg', { options: OPS }], ['regions', 'Profile: sketch regions', 'sel', { pick: 'regions' }], ['path', 'Path: a sketch of joined shapes', 'sel', { pick: 'sketch' }], ['targets', 'Parts to change', 'sel', { pick: 'parts', show: f => f.op !== 'new' }]],
@@ -36,7 +43,7 @@ export const FEATURE_FORMS = {
   chamfer: [['edges', 'Edges or faces to bevel (tangent edges follow)', 'sel', { pick: 'edges' }], ['distance', 'Distance', 'expr', { unit: 'len' }]],
   shell: [['faces', 'Faces to remove', 'sel', { pick: 'faces' }], ['thickness', 'Thickness', 'expr', { unit: 'len' }], ['outward', 'Thicken outward', 'check']],
   hole: [['sketch', 'Sketch with points (each a hole)', 'sel', { pick: 'sketch' }], ['kind', 'Hole', 'select', { options: [['simple', 'Simple'], ['tapped', 'Tapped'], ['clear', 'Clearance for a screw'], ['cbore', 'Counterbore'], ['csink', 'Countersink']] }],
-    ['size', 'Thread', 'select', { options: THREADS.map(t => [t.size, t.size.replace('x', ' × ') + (t.size.includes('x') ? ' fine' : '')]), show: f => f.kind === 'tapped' || f.kind === 'clear' }], ['fit', 'Fit', 'select', { options: [['close', 'Close'], ['normal', 'Normal']], show: f => f.kind === 'clear' }],
+    ['size', 'Thread', 'select', { options: f => THREADS.map(t => [t.size, threadWords(t, f)]), show: f => f.kind === 'tapped' || f.kind === 'clear' }], ['fit', 'Fit', 'select', { options: [['close', 'Close'], ['normal', 'Normal']], show: f => f.kind === 'clear' }],
     ['dia', 'Diameter', 'expr', { unit: 'len', show: f => f.kind !== 'tapped' && f.kind !== 'clear' }],
     ['end', 'End', 'select', { options: [['blind', 'Blind'], ['through', 'Through all']] }], ['depth', 'Depth', 'expr', { unit: 'len', show: f => f.end === 'blind' }], ['threadDepth', 'Thread depth', 'expr', { unit: 'len', show: f => f.kind === 'tapped' && f.end === 'blind' }], ['tip', 'Drill tip (118°)', 'check', { show: f => f.end === 'blind' }],
     ['cbDia', 'Counterbore diameter', 'expr', { unit: 'len', show: f => f.kind === 'cbore' }], ['cbDepth', 'Counterbore depth', 'expr', { unit: 'len', show: f => f.kind === 'cbore' }],
@@ -46,7 +53,7 @@ export const FEATURE_FORMS = {
   cpattern: [['of', 'Pattern', 'seg', { options: [['features', 'Features'], ['parts', 'Parts']] }], ['items', 'What to pattern', 'sel', { pick: f => (f.of === 'parts' ? 'parts' : 'features') }],
     ['axis', 'Axis', 'select', { options: [['x', 'x'], ['y', 'y'], ['z', 'z']], show: f => !f.axisRef }], ['axisRef', 'Or about an edge (straight or round)', 'sel', { pick: 'edge' }], ['count', 'Instances', 'expr', { unit: 'num' }], ['angle', 'Angle (360°: equally round)', 'expr', { unit: 'ang' }]],
   mirror: [['of', 'Mirror', 'seg', { options: [['features', 'Features'], ['parts', 'Parts']] }], ['items', 'What to mirror', 'sel', { pick: f => (f.of === 'parts' ? 'parts' : 'features') }], ['plane', 'Mirror plane', 'sel', { pick: 'plane' }]],
-  thread: [['faces', 'Round faces to thread (a hole at the tap drill, or a shaft)', 'sel', { pick: 'faces' }], ['size', 'Thread', 'select', { options: THREADS.map(t => [t.size, t.size.replace('x', ' × ') + (t.size.includes('x') ? ' fine' : '')]) }], ['full', 'The whole length of the face', 'check'], ['length', 'Length', 'expr', { unit: 'len', show: f => !f.full }]],
+  thread: [['faces', 'Round faces to thread (a hole at the tap drill, or a shaft)', 'sel', { pick: 'faces' }], ['size', 'Thread', 'select', { options: () => THREADS.map(t => [t.size, threadWords(t)]) }], ['full', 'The whole length of the face', 'check'], ['length', 'Length', 'expr', { unit: 'len', show: f => !f.full }]],
   delete: [['targets', 'Parts to delete', 'sel', { pick: 'parts' }]],
   boolean: [['op', '', 'seg', { options: [['union', 'Union'], ['subtract', 'Subtract'], ['intersect', 'Intersect']] }], ['targets', 'Parts', 'sel', { pick: 'parts' }], ['tools', 'Tools', 'sel', { pick: 'parts', show: f => f.op !== 'union' }], ['keep', 'Keep the tools', 'check', { show: f => f.op !== 'union' }]],
   import: [['file', 'STEP file', 'file']],
@@ -85,6 +92,7 @@ export function openFeature(type, opts) {
     if (planeSel) { refFor(planeSel).then(r => { if (!r) { toast('Choose a plane or a flat face to sketch on', true); return; } f.plane = r; startSketch(f, at, true); }); return; }
     if (opts && opts.plane) { f.plane = opts.plane; startSketch(f, at, true); return; }
     // ask for the plane first
+    f.plane = null;
     app.editing = { f, at, isNew: true, field: null, sketchPlane: true };
     showDialog(); activate('plane'); return;
   }
@@ -100,7 +108,8 @@ export function openFeature(type, opts) {
   const first = (FEATURE_FORMS[type] || []).find(fd => fd[2] === 'sel' && (!fd[3].show || fd[3].show(f)));
   // (an extrude's or a revolve's regions stay ready to be clicked in the view, though they start chosen: one click takes
   // a region out or puts one in)
-  if (first && (!hasValue(f[first[0]]) || first[0] === 'regions')) activate(first[0]);
+  // (and a new plane is of the next plane or face clicked, though it starts from the top one)
+  if (first && (!hasValue(f[first[0]]) || first[0] === 'regions' || type === 'plane')) activate(first[0]);
   regenSoon(0);
 }
 export function editFeature(i) {
@@ -150,8 +159,9 @@ function prefill(f, at) {
     if (f.type === 'loft' && closed.length >= 2) f.sections = closed.map(x => ({ sketch: x.id, regions: splitDefaultPts(x) }));
     if (f.type === 'sweep' && closed.length) { const pr = closed[closed.length - 1]; f.sketch = pr.id; f.regions = splitDefaultPts(pr); if (open.length && !f.path) f.path = open[open.length - 1].id; }
   }
-  // a revolve about the sketch's centre line: its one construction line, if it has just one
-  if (f.type === 'revolve' && f.sketch && !f.axis) { const sk = app.doc.features.find(x => x.id === f.sketch), ls = sk ? sk.ents.filter(e => e.t === 'line' && e.k && !e.ref) : []; if (ls.length === 1) f.axis = { e: ls[0].id }; }
+  // a revolve about the sketch's centre line: its one construction line, if it has just one (one that runs through what
+  // is to be turned, as a centre rectangle's diagonal does, is no axis for it)
+  if (f.type === 'revolve' && f.sketch && !f.axis) { const sk = app.doc.features.find(x => x.id === f.sketch), ls = sk ? sk.ents.filter(e => e.t === 'line' && e.k && !e.ref && !throughRegions(sk, e)) : []; if (ls.length === 1) f.axis = { e: ls[0].id }; }
   if (f.type === 'hole' && !f.sketch) { const sk = app.doc.features.slice(0, at).reverse().find(x => x.type === 'sketch' && x.ents.some(e => e.t === 'point' && !e.k)); if (sk) f.sketch = sk.id; }
   const parts = sel.filter(s => s.kind === 'part').map(s => s.part);
   if (f.type === 'delete' && parts.length) f.targets = parts.slice();
@@ -172,6 +182,68 @@ function prefill(f, at) {
     }).catch(() => {});
   }
   if (sel.length) { app.sel = []; emit('sel'); }
+}
+/* does a line of a sketch run through the inside of one of its closed shapes (along an edge of one is not through it) */
+function throughRegions(sk, l) {
+  const R = regionsCached(sk), d = [l.b[0] - l.a[0], l.b[1] - l.a[1]], n = Math.hypot(...d) || 1, off = 1e-3 * n, sides = [-d[1] / n * off, d[0] / n * off];
+  for (let k = 1; k < 24; k++) {
+    const q = [l.a[0] + d[0] * k / 24, l.a[1] + d[1] * k / 24], p = regionAt(R, [q[0] + sides[0], q[1] + sides[1]]);
+    if (p && p === regionAt(R, [q[0] - sides[0], q[1] - sides[1]])) return true;
+  }
+  return false;
+}
+/* the axis a revolve turns about, in words: x, y or z, or the line, by what tells it from the sketch's others */
+function axisWords(f) {
+  if (typeof f.axis === 'string') return 'The ' + f.axis + ' axis';
+  const sk = app.doc.features.find(x => x.id === f.sketch), e = sk && sk.ents.find(x => x.id === f.axis.e);
+  if (!e) return 'A line that is not in ' + sketchName(f.sketch);
+  const d = [Math.abs(e.b[0] - e.a[0]), Math.abs(e.b[1] - e.a[1])], n = Math.hypot(...d);
+  return (e.k ? 'Construction line' : 'Line') + ' of ' + sketchName(f.sketch) + ', ' + (d[1] < 1e-6 * n ? 'horizontal, ' : d[0] < 1e-6 * n ? 'vertical, ' : '') + fmtNum(n, 2) + ' mm long';
+}
+/* the x, y and z axes while a revolve asks for its axis: drawn right across the view (the origin may be out of it), a
+   click anywhere along one chooses it */
+const AXIS_PX = 60, AXIS_OF = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+const axisLine = k => { const o = project([0, 0, 0]), q = project(AXIS_OF[k].map(v => v * pxToMm(AXIS_PX))); return [o, q]; };
+export function axisAt(sx, sy) {
+  let best = null, bd = 7;
+  for (const k of ['x', 'y', 'z']) {
+    const [a, b] = axisLine(k), dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+    if (L2 < 100) continue;                                  // (one pointing at the eye)
+    const d = Math.abs((sx - a[0]) * dy - (sy - a[1]) * dx) / Math.sqrt(L2);
+    if (d < bd) { bd = d; best = { kind: 'axis', axis: k }; }
+  }
+  return best;
+}
+/* what an open dialog draws over the view: the plane being made, a revolve's axes and the one chosen */
+export function editOverlay(c) {
+  const E = app.editing, f = E && E.f;
+  // (a plane made is a thing to see: Fit takes it in, and the one being made)
+  for (const P of shownPlanes()) if (!P.std) V.overlays.push(...planeCorners(P));
+  if (!f) return;
+  const pv = app.result && app.result.preview, C = { line: '#e0892e', fill: 'rgba(224,137,46,0.16)' };
+  c.save();
+  if (f.type === 'plane' && pv && pv.frame && pv.rep.id === f.id) {
+    const P = planeCorners({ F: pv.frame }), cs = P.map(project);
+    V.overlays.push(...P);
+    c.beginPath(); cs.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath();
+    c.fillStyle = C.fill; c.fill(); c.strokeStyle = C.line; c.lineWidth = 2; c.stroke();
+    c.fillStyle = C.line; c.font = '11px system-ui, sans-serif'; c.fillText(f.name, cs[3][0] + 4, cs[3][1] + 13);
+  }
+  if (f.type === 'revolve') {
+    const wants = E.field && E.field.kind === 'sketchLine', sk = app.doc.features.find(x => x.id === f.sketch), F = sk && app.result && app.result.frames[sk.id];
+    c.lineCap = 'round'; c.font = '600 11px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const k of ['x', 'y', 'z']) {
+      const on = f.axis === k, hov = wants && app.hover && app.hover.kind === 'axis' && app.hover.axis === k, [a, b] = axisLine(k);
+      if (!on && !wants) continue;
+      c.strokeStyle = c.fillStyle = on || hov ? C.line : { x: '#d04a3a', y: '#3a9a4a', z: '#3a6fd0' }[k]; c.lineWidth = on || hov ? 3.5 : 2;
+      const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy), far = n < 10 ? 0 : (V.w + V.h + Math.hypot(a[0], a[1])) / n;
+      c.save(); c.globalAlpha = on || hov ? 0.8 : 0.45; c.lineWidth = on || hov ? 2 : 1; c.beginPath(); c.moveTo(a[0] - dx * far, a[1] - dy * far); c.lineTo(a[0] + dx * far, a[1] + dy * far); c.stroke(); c.restore();
+      c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.fillText(k, a[0] + (b[0] - a[0]) * 1.13, a[1] + (b[1] - a[1]) * 1.13);
+    }
+    const e = f.axis && f.axis.e && sk && sk.ents.find(x => x.id === f.axis.e);
+    if (e && e.t === 'line' && F) { const a = project(toWorld(F, e.a)), b = project(toWorld(F, e.b)); c.strokeStyle = C.line; c.lineWidth = 3.5; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); }
+  }
+  c.restore();
 }
 /* a ref for a pick: planes and regions as they are, model items from the kernel */
 async function refFor(s) {
@@ -207,10 +279,13 @@ export async function fieldPick(p) {
     const i = f.sections.findIndex(s => s.sketch === p.sketch);
     if (i >= 0) f.sections.splice(i, 1); else f.sections.push({ sketch: p.sketch, regions: [p.pt] });
   } else if (kind === 'sketchLine') {
+    if (p.kind === 'axis') { f.axis = p.axis; showDialog(); regenSoon(120); return true; }
     if (p.kind !== 'sketchEnt') return false;
     if (f.sketch && p.sketch !== f.sketch) { toast('The axis must be a line of the same sketch', true); return true; }
     f.axis = { e: p.ent };
   } else if (kind === 'sketch') {
+    // (Hole: a face clicked, to drill there: its holes go where a sketch on it has points)
+    if (p.kind === 'face' && f.type === 'hole') { holeOnFace(p); return true; }
     if (p.kind !== 'sketchEnt' && p.kind !== 'region') return false;
     f[k] = p.sketch;
   } else if (kind === 'plane') {
@@ -238,6 +313,16 @@ export async function fieldPick(p) {
   }
   showDialog(); regenSoon(120);
   return true;
+}
+/* a face clicked while Hole asks for its sketch: said what it needs, with the way to it */
+function holeOnFace(p) {
+  toast('A hole goes where a sketch has a point. Sketch on this face, put a point (P) where each hole goes, finish, then press Hole.', false, { label: 'Sketch on this face', fn: async () => {
+    const r = await refFor(p);
+    if (!r || (r.type && r.type !== 'plane')) { toast('Only a flat face can be sketched on', true); return; }
+    if (app.editing) closeDialog();
+    openFeature('sketch', { plane: r });
+    if (app.sketch) setTool('point');
+  } });
 }
 /* is this pick already in the active field (the view shows it chosen) */
 export function fieldHas(p) {
@@ -273,7 +358,7 @@ function selField(E, fd) {
   else if (kind === 'regions') { n = f.regions.length; what = n ? n + ' ' + (n === 1 ? 'region' : 'regions') + ' of ' + sketchName(f.sketch) : ''; }
   else if (kind === 'sketch') what = v ? sketchName(v) : '';
   else if (kind === 'plane') what = v ? (v.std ? STD_PLANES[v.std].name + ' plane' : v.feature ? sketchName(v.feature) : 'a face') : '';
-  else if (kind === 'sketchLine') what = v ? 'a line of ' + sketchName(f.sketch) : '';
+  else if (kind === 'sketchLine') what = v ? axisWords(f) : '';
   else if (kind === 'sections') what = f.sections.map(s => sketchName(s.sketch)).join(', ');
   else if (kind === 'features') what = v.map(id => sketchName(id)).join(', ');
   else if (kind === 'parts') what = v.map(id => partName(id)).join(', ');
@@ -283,7 +368,9 @@ function selField(E, fd) {
     title: on ? 'Click ' + words[1] + ' in the view' + (kind === 'features' ? ' or the feature list' : '') : 'Click here, then ' + words[1] + ' in the view',
     onclick: () => activate(key) }, (what && on && kind === 'regions' ? what + (f.type === 'extrude' ? ' · click a region or a flat face in the view to add it or take it out' : ' · click a region in the view to add it or take it out') : what) || (on ? 'Click ' + (kind === 'regions' && f.type === 'extrude' ? 'regions of a sketch or flat faces of the model' : words[1]) + (kind === 'features' ? ' in the feature list' : ' in the view') : 'Nothing chosen'));
   const clear = n ? h('button', { type: 'button', class: 'cad-selclear', title: 'Clear', 'aria-label': 'Clear ' + label, onclick: e => { e.stopPropagation(); f[key] = Array.isArray(v) ? [] : null; if (key === 'regions') { f.sketch = null; if (f.faces) f.faces = []; } showDialog(); regenSoon(0); } }, '×') : null;
-  return h('div', { class: 'cad-frow sel' }, h('label', null, label), h('div', { class: 'cad-selwrap' }, box, clear));
+  // (the axes by name too: the origin may be out of the view)
+  const axes = kind === 'sketchLine' ? h('div', { class: 'cad-axes', role: 'group', 'aria-label': 'Or an axis through the origin' }, ...['x', 'y', 'z'].map(k => h('button', { type: 'button', class: 'rt-btn', 'data-axis': k, 'aria-pressed': String(v === k), onclick: () => { f.axis = k; showDialog(); regenSoon(0); } }, k + ' axis'))) : null;
+  return h('div', { class: 'cad-frow sel' }, h('label', null, label), h('div', { class: 'cad-selwrap' }, box, clear), axes || '');
 }
 const sketchName = id => { const f = app.doc.features.find(x => x.id === id) || (app.editing && app.editing.f.id === id ? app.editing.f : null); return f ? f.name : '—'; };
 const partName = id => { const ps = app.result ? app.result.parts : [], i = ps.findIndex(p => p.id === id); return i >= 0 ? partLook(app.doc, id, i).name : id; };
@@ -298,6 +385,15 @@ function fileRow(f, label) {
   return h('div', { class: 'cad-frow' }, h('label', null, label), h('div', null, f.file || 'No file', ' ',
     h('button', { type: 'button', class: 'rt-btn', onclick: () => chooseFile({ kinds: ['step', 'stl'], title: 'A STEP or STL file to import' }).then(got => { if (got) take(got.file, got.src); }) }, 'Choose…'), from));
 }
+/* what a feature's preview says of it, and how it is shown: [words, class] */
+function repWords(rep) {
+  if (!rep) return ['Working…', ''];
+  if (!rep.ok) return [rep.error, ' bad'];
+  const I = rep.info || {};
+  if (I.warn) return ['⚠ ' + I.warn, ' warn'];
+  if (I.skipped) return [I.skipped + (I.skipped === 1 ? ' edge does' : ' edges do') + ' not fit this size and ' + (I.skipped === 1 ? 'is' : 'are') + ' left square; ' + I.edges + ' done', ' warn'];
+  return [I.made && I.made.length ? 'Makes ' + I.made.length + ' part' + (I.made.length === 1 ? '' : 's') : 'Ready', ''];
+}
 export function showDialog() {
   const E = app.editing, box = document.getElementById('featureDialog');
   if (!E) { hideDialog(); return; }
@@ -305,21 +401,21 @@ export function showDialog() {
   if (E.sketchPlane) {
     rows.push(h('p', { class: 'cad-fhelp' }, 'Click a plane, or a flat face of a part, to sketch on.'), selField(E, ['plane', 'Sketch plane', 'sel', { pick: 'plane' }]));
   } else for (const fd of FEATURE_FORMS[f.type] || []) {
-    const [key, label, kind, more] = fd;
+    const [key, words, kind, more] = fd, label = typeof words === 'function' ? words(f) : words;
     if (more && more.show && !more.show(f)) continue;
     if (kind === 'expr') rows.push(exprField(f, key, label, more.unit));
     else if (kind === 'sel') rows.push(selField(E, fd));
     else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; showDialog(); regenSoon(0); } }), label));
-    else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); showDialog(); regenSoon(0); } }, ...more.options.map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s)); }
+    else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s)); }
     else if (kind === 'seg') rows.push(h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': featureLabel(f.type) + ' kind' }, ...more.options.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'data-key': key, 'data-val': v, 'aria-checked': String(f[key] === v), class: f[key] === v ? 'on' : null, onclick: () => { f[key] = v; if (key === 'of') f.items = []; if (key === 'op' && E.auto) { const sk = app.doc.features.find(x => x.id === f.sketch); if (sk) f.regions = f.split ? splitDefaultPts(sk, f.type === 'extrude' && v === 'remove') : defaultRegionPts(sk.ents, v === 'remove'); } if (E.field) activate(E.field.key); else showDialog(); regenSoon(0); } }, t))));
     else if (kind === 'file') rows.push(fileRow(f, label));
   }
   const rep = app.result && app.result.preview && app.result.preview.rep;
-  const status = E.sketchPlane ? null : h('p', { class: 'cad-fstatus' + (rep && !rep.ok ? ' bad' : ''), id: 'featureStatus', role: 'status' }, !rep ? 'Working…' : rep.ok ? (rep.info && rep.info.made && rep.info.made.length ? 'Makes ' + rep.info.made.length + ' part' + (rep.info.made.length === 1 ? '' : 's') : 'Ready') : rep.error);
+  const [says, how] = repWords(rep), status = E.sketchPlane ? null : h('p', { class: 'cad-fstatus' + how, id: 'featureStatus', role: 'status' }, says);
   const name = h('input', { type: 'text', class: 'cad-fname', value: f.name, 'aria-label': 'The feature’s name', spellcheck: 'false', onchange: e => { f.name = e.target.value.trim() || f.name; } });
-  box.replaceChildren(h('div', { class: 'cad-fhead' }, h('span', { class: 'cad-fkind', 'data-icon': f.type }, E.sketchPlane ? 'Sketch' : featureLabel(f.type)), E.sketchPlane ? null : name),
+  box.replaceChildren(...[h('div', { class: 'cad-fhead' }, h('span', { class: 'cad-fkind', 'data-icon': f.type }, E.sketchPlane ? 'Sketch' : featureLabel(f.type)), E.sketchPlane ? null : name),
     h('div', { class: 'cad-fbody' }, ...rows), status,
-    h('div', { class: 'cad-factions' }, h('button', { type: 'button', class: 'rt-btn', id: 'featureCancel', onclick: () => closeDialog(false) }, 'Cancel'), E.sketchPlane ? null : h('button', { type: 'button', class: 'rt-btn primary', id: 'featureOk', onclick: okDialog }, '✓ OK')));
+    h('div', { class: 'cad-factions' }, h('button', { type: 'button', class: 'rt-btn', id: 'featureCancel', onclick: () => closeDialog(false) }, 'Cancel'), E.sketchPlane ? null : h('button', { type: 'button', class: 'rt-btn primary', id: 'featureOk', onclick: okDialog }, '✓ OK'))].filter(Boolean));
   box.hidden = false;
   emit('icons', box); emit('editing');
 }
@@ -332,35 +428,44 @@ export function okDialog() {
   if (E.isNew) {
     app.doc.features.splice(E.at, 0, f);
     if (app.doc.rollback !== null) app.doc.rollback = Math.min(app.doc.features.length, app.doc.rollback + 1);
-    // the sketch an extrude or revolve uses is hidden, as its regions are now the part's faces
-    for (const id of [f.sketch, ...(f.sections || []).map(s => s.sketch)]) { const sk = app.doc.features.find(x => x.id === id); if (sk && f.type !== 'hole' && (f.type === 'extrude' || f.type === 'revolve' || f.type === 'sweep' || f.type === 'loft')) sk.hide = true; }
+    // the sketches a feature uses are hidden, as what they drew is now the part's: its profiles, a sweep's path, a hole's points
+    for (const id of [f.sketch, f.path, ...(f.sections || []).map(s => s.sketch)]) { const sk = app.doc.features.find(x => x.id === id && x.type === 'sketch'); if (sk) sk.hide = true; }
   } else app.doc.features[E.at] = f;
   if (app.doc.rollback !== null && app.doc.rollback >= app.doc.features.length) app.doc.rollback = null;
-  app.editing = null; hideDialog(); emit('editing');
+  app.editing = null; app.kept = true; hideDialog(); emit('editing');
   changed();
 }
 export function closeDialog(regen) {
-  app.editing = null; hideDialog(); emit('editing');
+  app.editing = null; app.kept = false; hideDialog(); emit('editing');
   if (regen !== false || true) regenNow();
 }
 /* ---------- the Variables table ---------- */
 export function showVariables() {
   if (!editGate()) return;
   const dlg = document.getElementById('varsDialog'), body = document.getElementById('varsBody');
+  // a value typed changes only what is worked out from it: the boxes stay as they are, so Tab goes on to the next
+  const worked = () => {
+    const { values, errors } = evalVars(app.doc.variables);
+    app.doc.variables.forEach((v, i) => {
+      const val = body.querySelector('[data-val="' + i + '"]'), use = body.querySelector('[data-use="' + i + '"]'), bad = errors[v.name] || '', by = varUses(app.doc, v.name);
+      if (!val || !use) return;
+      val.textContent = bad || fmtNum(values[v.name]) + (v.kind === 'len' ? ' mm' : v.kind === 'ang' ? '°' : ''); val.classList.toggle('bad', !!bad);
+      use.textContent = by.length ? by.join(', ') : 'nothing yet';
+    });
+  };
   const draw = () => {
-    const vals = app.result ? app.result.vars : {}, rows = app.doc.variables.map((v, i) => {
-      let val = '', bad = '';
-      try { val = fmtNum(evalExpr(v.expr, vals, v.kind)) + (v.kind === 'len' ? ' mm' : v.kind === 'ang' ? '°' : ''); } catch (err) { bad = err.message; }
-      const set = (k, x) => { checkpoint(); v[k] = x; changed(); setTimeout(draw, 80); };
+    const rows = app.doc.variables.map((v, i) => {
+      const set = (k, x) => { checkpoint(); v[k] = x; changed(); worked(); };
       return h('tr', null,
-        h('td', null, '#', h('input', { type: 'text', value: v.name, size: '10', 'aria-label': 'Name', 'data-var': 'name', onchange: e => { const n = e.target.value.trim().replace(/^#/, ''); if (!/^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(n)) { toast('A name is letters, digits and _, starting with a letter', true); draw(); return; } set('name', n); } })),
+        h('td', null, '#', h('input', { type: 'text', value: v.name, size: '10', 'aria-label': 'Name', 'data-var': 'name', onchange: e => { const n = e.target.value.trim().replace(/^#/, ''); if (!/^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(n)) { toast('A name is letters, digits and _, starting with a letter', true); e.target.value = v.name; return; } e.target.value = n; if (n !== v.name) set('name', n); } })),
         h('td', null, h('input', { type: 'text', value: v.expr, size: '16', 'aria-label': 'Value', 'data-var': 'expr', onchange: e => set('expr', e.target.value) })),
         h('td', null, h('select', { 'aria-label': 'Kind', onchange: e => set('kind', e.target.value) }, ...[['len', 'Length'], ['ang', 'Angle'], ['num', 'Number']].map(([k, t]) => h('option', { value: k, selected: v.kind === k ? true : null }, t)))),
-        h('td', { class: 'n' + (bad ? ' bad' : '') }, bad || val),
+        h('td', { class: 'n', 'data-val': String(i) }), h('td', { class: 'use', 'data-use': String(i) }),
         h('td', null, h('button', { type: 'button', class: 'rt-btn quiet', 'aria-label': 'Delete #' + v.name, onclick: () => { checkpoint(); app.doc.variables.splice(i, 1); changed(); draw(); } }, '×')));
     });
-    body.replaceChildren(h('table', { class: 'cad-table' }, h('thead', null, h('tr', null, h('th', null, 'Name'), h('th', null, 'Expression'), h('th', null, 'Kind'), h('th', null, 'Value'), h('th', null, ''))), h('tbody', null, ...rows)),
-      h('div', { class: 'rt-actions', style: 'justify-content:flex-start' }, h('button', { type: 'button', class: 'rt-btn', id: 'varAdd', onclick: () => { checkpoint(); let n = 1; while (app.doc.variables.some(v => v.name === 'v' + n)) n++; app.doc.variables.push({ name: 'v' + n, expr: '10 mm', kind: 'len' }); changed(); draw(); } }, 'Add a variable')));
+    body.replaceChildren(h('table', { class: 'cad-table' }, h('thead', null, h('tr', null, h('th', null, 'Name'), h('th', null, 'Expression'), h('th', null, 'Kind'), h('th', null, 'Value'), h('th', null, 'Used by'), h('th', null, ''))), h('tbody', null, ...rows)),
+      h('div', { class: 'rt-actions', style: 'justify-content:flex-start' }, h('button', { type: 'button', class: 'rt-btn', id: 'varAdd', onclick: () => { checkpoint(); let n = 1; while (app.doc.variables.some(v => v.name === 'v' + n)) n++; app.doc.variables.push({ name: 'v' + n, expr: '10 mm', kind: 'len' }); changed(); draw(); const all = body.querySelectorAll('[data-var="name"]'), last = all[all.length - 1]; last.focus(); last.select(); } }, 'Add a variable')));
+    worked();
   };
   draw();
   if (!dlg.open) dlg.showModal();
@@ -375,7 +480,8 @@ export function setPartLook(id, k, v) {
   changed();
 }
 export function wireDialog() {
-  on('model', () => { if (app.editing) { const st = document.getElementById('featureStatus'), rep = app.result.preview && app.result.preview.rep; if (st && rep) { st.textContent = rep.ok ? (rep.info && rep.info.skipped ? rep.info.skipped + (rep.info.skipped === 1 ? ' edge does' : ' edges do') + ' not fit this size and ' + (rep.info.skipped === 1 ? 'is' : 'are') + ' left square; ' + rep.info.edges + ' done' : rep.info && rep.info.made && rep.info.made.length ? 'Makes ' + rep.info.made.length + ' part' + (rep.info.made.length === 1 ? '' : 's') : 'Ready') : rep.error; st.classList.toggle('bad', !rep.ok); st.classList.toggle('warn', !!(rep.ok && rep.info && rep.info.skipped)); } } });
+  on('model', () => { const st = app.editing && document.getElementById('featureStatus'), rep = app.result.preview && app.result.preview.rep; if (st && rep) { const [says, how] = repWords(rep); st.textContent = says; st.className = 'cad-fstatus' + how; } });
+  on('busy', () => { const st = app.editing && document.getElementById('featureStatus'); if (st && !app.busy && app.error) { st.textContent = app.error === 'stopped' ? 'Stopped: change something to try again' : app.error; st.className = 'cad-fstatus bad'; } });
   document.getElementById('varsClose').addEventListener('click', () => document.getElementById('varsDialog').close());
   void FEATURE_KINDS;
 }

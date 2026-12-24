@@ -54,7 +54,8 @@ The link to the current cloud document lives in `src/io/cloud.js`.
 The runtime, callbacks, gates, DOM helper and reporting live under `../shared/`. Button definitions are in `src/io/usage-clicks.js`.
 Saving, the Share window's links and Earlier versions are `../shared/io/cloud-save.js`, `share-links.js` and `earlier.js`.
 
-Gates (as JEKion's): modelling, .jekcad files and STEP import need nothing; STEP and STL exports need a free account
+Gates: opening a .jekcad file or a shared link, looking, measuring and saving the file need nothing; changing a Part Studio
+(a STEP brought in too) needs a free account (`editGate` in `src/ui/app.js`), and so do STEP and STL exports
 (`accountGate`); the cloud needs JEKrayPro (`designPro`). A cloud document's tool is `jekcad` (the API reads it from
 the content's `format`).
 

@@ -22,7 +22,7 @@
     <div class="rt-toolbar" role="toolbar" aria-label="JEKcad controls">
       <div class="rt-row rt-bar">
         <a class="cad-space" id="btnSpace" href="/jek/tools/jeksuite.html#app=jekcad" target="jeksuite" title="JEKsuite: every part studio and bench you keep in the cloud (in its own tab)"><span class="cad-spacemark" aria-hidden="true"></span>JEKsuite</a>
-        <h1 class="rt-title"><a href="/jek/products/design-software/jekcad/" title="About JEKcad: its product page"><span class="jek-wm">JEK<b>cad</b></span></a></h1>
+        <h1 class="rt-title"><a href="/jek/products/design-software/jekcad/" target="_blank" rel="noopener" title="About JEKcad: its product page"><span class="jek-wm">JEK<b>cad</b></span></a></h1>
         <div class="rt-menubar" role="group" aria-label="Menus">
         <div class="rt-more">
           <button class="rt-btn rt-mbar" id="btnFile" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="fileMenu">File</button>
@@ -90,10 +90,10 @@
             <button type="button" role="menuitem" id="btnHelpKeys" data-icon="keyboard">Mouse and keys</button>
             <button type="button" role="menuitem" id="btnNews" data-icon="star">What’s new</button>
             <div class="sep"></div>
-            <a role="menuitem" href="/jek/products/design-software/jekcad/" data-icon="info">About JEKcad</a>
-            <a role="menuitem" href="/jek/tools/jekray.html" data-icon="beam">JEKray, the optical bench</a>
-            <a role="menuitem" href="/jek/tools/jekion.html" data-icon="ion">JEKion, charged-particle optics</a>
-            <a role="menuitem" href="/jek/" data-icon="home">JEK Systems website</a>
+            <a role="menuitem" href="/jek/products/design-software/jekcad/" target="_blank" rel="noopener" data-icon="info">About JEKcad</a>
+            <a role="menuitem" href="/jek/tools/jekray.html" target="_blank" rel="noopener" data-icon="beam">JEKray, the optical bench</a>
+            <a role="menuitem" href="/jek/tools/jekion.html" target="_blank" rel="noopener" data-icon="ion">JEKion, charged-particle optics</a>
+            <a role="menuitem" href="/jek/" target="_blank" rel="noopener" data-icon="home">JEK Systems website</a>
             <div class="sep"></div>
             <span class="rt-menunote">JEKcad <span id="appVersion"></span> &middot; kernel: Open CASCADE Technology (LGPL-2.1) &middot; &copy; 2026 JEK Systems</span>
           </div>
@@ -120,8 +120,8 @@
       <div class="rt-row cad-fbar" id="featureBar" role="group" aria-label="Features">
         <button type="button" class="rt-btn quiet cad-fbtn" data-feature="sketch" data-icon="sketch" title="Sketch on a plane or a flat face">Sketch</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="extrude" data-icon="extrude" title="Extrude sketch regions">Extrude</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="revolve" data-icon="revolve" title="Revolve sketch regions about a line">Revolve</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="extrude" data-icon="extrude" title="Give a closed sketch shape a depth">Extrude</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="revolve" data-icon="revolve" title="Turn a closed sketch shape about a line">Revolve</button>
         <button type="button" class="rt-btn quiet cad-fbtn" data-feature="sweep" data-icon="sweep" title="Sweep a profile along a path">Sweep</button>
         <button type="button" class="rt-btn quiet cad-fbtn" data-feature="loft" data-icon="loft" title="Loft through profiles">Loft</button>
         <span class="rt-qsep" aria-hidden="true"></span>
@@ -187,9 +187,9 @@
         <canvas id="over" tabindex="0" aria-label="The model: click to select faces, edges and vertices; right-drag to orbit"></canvas>
         <div class="cad-dialog" id="featureDialog" hidden></div>
         <div class="cad-cube" id="viewCube" aria-label="View cube"><button type="button" class="cad-turn ccw" data-turn="ccw" title="Roll the view 15° anticlockwise" aria-label="Roll the view anticlockwise"><svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><path d="M19 4 Q9 4 6 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M1.5 9.5 L10 9 L6.5 15.5 Z" fill="currentColor"/></svg></button><button type="button" class="cad-turn cw" data-turn="cw" title="Roll the view 15° clockwise" aria-label="Roll the view clockwise"><svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><path d="M3 4 Q13 4 16 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M20.5 9.5 L12 9 L15.5 15.5 Z" fill="currentColor"/></svg></button><button type="button" class="cad-turn up" data-turn="up" title="Turn the view 15° up" aria-label="Turn the view up">▲</button><button type="button" class="cad-turn left" data-turn="left" title="Turn the view 15° left" aria-label="Turn the view left">◀</button><button type="button" class="cad-turn right" data-turn="right" title="Turn the view 15° right" aria-label="Turn the view right">▶</button><button type="button" class="cad-turn down" data-turn="down" title="Turn the view 15° down" aria-label="Turn the view down">▼</button><div class="cad-cubebtns"><button type="button" class="rt-btn quiet" data-view="iso" title="Isometric (7)">Iso</button><button type="button" class="rt-btn quiet" data-click="btnFit" title="Zoom to fit (F)">Fit</button></div></div>
-        <div class="cad-section" id="sectionCtl" hidden><label>Section <select id="secPlane"><option value="front">Front</option><option value="top">Top</option><option value="right">Right</option></select></label><input type="range" id="secAt" min="-50" max="50" step="0.1" value="0" aria-label="Where the section cuts"><span id="secAtOut">0 mm</span><label><input type="checkbox" id="secFlip"> Flip</label></div>
+        <div class="cad-section" id="sectionCtl" hidden><label>Section <select id="secPlane"><option value="front">Front</option><option value="top">Top</option><option value="right">Right</option></select></label><input type="range" id="secAt" min="-50" max="50" step="0.1" value="0" aria-label="Where the section cuts"><span id="secAtOut">0 mm</span><label><input type="checkbox" id="secFlip"> Flip</label><button type="button" class="cad-more" id="secClose" title="Close the section view" aria-label="Close the section view">×</button></div>
         <div class="cad-measure" id="measure" hidden aria-live="polite"></div>
-        <div class="cad-busy" id="busy" hidden>Regenerating…</div>
+        <div class="cad-busy" id="busy" role="status" hidden><span id="busyText">Regenerating…</span><button type="button" class="rt-btn" id="busyStop" title="Stop making this: the parts stay as they were" hidden>Stop</button></div>
         <p class="cad-note" id="viewNote" hidden></p>
         <div class="rt-benchtabs cad-tabs" id="tabBar" role="tablist" aria-label="Tabs: Part Studios and Assemblies"></div>
         <div class="cad-hint" id="hint"></div>

@@ -14,7 +14,7 @@ import {
 import { STD_PLANES, normDoc } from '../core/doc.js';
 import {
   app, cadIcons, cadTheme, changed, checkpoint, closeMenus, emit, fileText, on, redo, regenDone, regenNow,
-  regenPending, setCadTheme, setFile, themeNow, toast, undo, wireMenus
+  regenPending, setCadTheme, setFile, themeNow, toast, undo, wireBusy, wireMenus
 } from './app.js';
 import {
   V, cubePart, fit, flyStart, flyStop, flyTurn, turnStep, initView, pickAt, project, setMode, setSection, viewFrom,
@@ -60,7 +60,7 @@ click('btnDelete', () => { const del = deletable(); if (del) del(); });
 click('btnNew', newDocument); click('btnOpen', openFile); click('btnSave', saveBench); click('btnSaveFile', saveFile); click('btnImportStep', () => importStep());
 click('btnExportStep', () => exportParts('step')); click('btnExportStl', () => exportParts('stl'));
 click('btnVariables', showVariables); click('btnFit', () => fit()); click('btnNormal', normalToSel);
-click('btnSection', () => sectionToggle());
+click('btnSection', () => sectionToggle()); click('secClose', () => sectionToggle());
 window.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !e.shiftKey) { e.preventDefault(); saveBench(); } });
 for (const b of document.querySelectorAll('[data-view]:not(.cad-cubeface)')) b.addEventListener('click', () => viewFrom(b.dataset.view));
 for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => { setMode(b.dataset.mode); bootModes(); });
@@ -87,7 +87,7 @@ function sideShown(open) {
 }
 click('sideTab', () => sideShown(document.getElementById('cadMain').classList.contains('side-off')));
 try { if (!TEST_MODE && localStorage.getItem(SIDE_KEY) === 'off') sideShown(false); } catch (err) { /* open */ }
-click('btnHelpKeys', () => document.getElementById('helpDialog').showModal());
+click('btnHelpKeys', () => { const d = document.getElementById('helpDialog'); d.showModal(); d.scrollTop = 0; for (const e of d.querySelectorAll('*')) if (e.scrollTop) e.scrollTop = 0; });
 click('helpClose', () => document.getElementById('helpDialog').close());
 /* Undo and Redo, the arrows and the Edit menu's rows alike, live when there is something to undo or redo: in a sketch
    the sketch's own steps, else the document's. Delete is live when something it takes away is selected. */
@@ -98,7 +98,7 @@ function editShown() {
 }
 for (const ev of ['history', 'sketch', 'doc', 'tab']) on(ev, editShown);
 click('btnEdit', editShown);
-on('busy', () => { const b = document.getElementById('busy'); if (b) b.hidden = !app.busy; });
+wireBusy();
 on('saved', () => { const d = document.getElementById('saveDot'); if (d) d.hidden = !app.unsaved; });
 on('doc', () => { const d = document.getElementById('saveDot'); if (d) d.hidden = !app.unsaved; const nm = document.getElementById('docName'); if (nm && document.activeElement !== nm) nm.value = app.file.name; });
 /* the section view: a plane and where along it */
@@ -109,17 +109,19 @@ function sectionToggle() {
   if (!on2) { setSection(null); return; }
   sectionApply();
 }
+// the section's slider spans the parts, along the way its plane faces (Front faces -y)
+function secRange() {
+  const n = STD_PLANES[document.getElementById('secPlane').value].n, at = (app.result ? app.result.parts : []).flatMap(p => p.bbox.map(b => b[0] * n[0] + b[1] * n[1] + b[2] * n[2])), r = document.getElementById('secAt');
+  if (at.length) { r.min = String(Math.floor(Math.min(...at) - 1)); r.max = String(Math.ceil(Math.max(...at) + 1)); }
+}
 function sectionApply() {
+  secRange();
   const pl = STD_PLANES[document.getElementById('secPlane').value], at = parseFloat(document.getElementById('secAt').value) || 0, flip = document.getElementById('secFlip').checked;
   setSection({ n: pl.n, o: pl.n.map(v => v * at), flip });
   document.getElementById('secAtOut').textContent = at.toFixed(1) + ' mm';
 }
 for (const id of ['secPlane', 'secAt', 'secFlip']) document.getElementById(id).addEventListener('input', sectionApply);
-on('model', out => { // the section's slider spans the parts
-  let lo = Infinity, hi = -Infinity;
-  for (const p of out.parts) for (const b of p.bbox) for (const v of b) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  const r = document.getElementById('secAt'); if (Number.isFinite(lo)) { r.min = String(Math.floor(lo - 1)); r.max = String(Math.ceil(hi + 1)); }
-});
+on('model', secRange);
 // the hint line: what the mouse does
 const hint = document.getElementById('hint');
 const ASM_HINT = 'Drag a part to move it · Ctrl-drag: turn it · Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Insert puts parts in; a mate joins two faces';

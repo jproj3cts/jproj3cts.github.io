@@ -4,7 +4,7 @@ import { placeSplit, placeStep } from '../../../shared/core/bench-place.js';
 import { acctWhy, keepHere } from '../../../shared/ui/pro.js';
 import { appliedCount, fileData, normFile } from '../core/doc.js';
 import { carryRegions } from '../core/sketch-tools.js';
-import { kernelAsk, kernelHas } from '../page/kernel.js';
+import { KW, kernelAsk, kernelHas, kernelStop } from '../page/kernel.js';
 
 /* ==========================================================================
    The page's state, in one object every module reads and changes (so none needs another's setter): the document,
@@ -20,6 +20,9 @@ export const app = {
   sel: [], hover: null, filter: 'any', history: [], future: [], result: null, error: null,
   editing: null,          // the feature dialog: { f (the feature as edited), at (its place), isNew, field (the active selection field) }
   sketch: null,           // the sketch being edited: see ui/sketcher.js
+  whole: null, part: false, // the last whole model made ({ doc, out }), and whether the one shown is only up to a dialog's or a sketch's place
+  kept: false,            // was the dialog last closed with OK
+  step: null,             // what the kernel is making now: { id, i } (a feature), or { draw } (the parts' meshes)
   picked: null,           // the feature clicked in the list (its id): its sketch's dimensions show on the model
   unsaved: false, regenAt: 0, regenMs: 0, regenCount: 0, busy: false,
 };
@@ -105,22 +108,60 @@ export async function regenNow() {
   clearTimeout(regenTimer); regenQueued = false;
   if (app.asm && appHooks.cadAsmRegen) return appHooks.cadAsmRegen();
   if (app.drw && appHooks.cadDrwRegen) return appHooks.cadDrwRegen();
-  const t0 = performance.now(), opts = regenOpts();
-  app.busy = true; emit('busy');
+  const t0 = performance.now(), opts = regenOpts(), doc = app.doc, whole = opts.upto === undefined;
+  // (a dialog or a sketch closed: the parts as they were before it are back on the page until the new ones are made)
+  if (whole) holdParts();
+  app.busy = true; app.step = null; emit('busy');
   let out;
   try { out = await kernelAsk('regen', { doc: app.doc, opts }, 'regen'); }
-  catch (err) { app.error = err.message; app.busy = regenPending(); emit('busy'); toast('The model could not be made: ' + err.message, true); regenTold(null); return null; }
+  catch (err) {
+    app.error = err.message; app.busy = regenPending(); emit('busy'); regenTold(null);
+    if (err.stopped) toast('Stopped. The parts are as they were before this change.', false, { label: 'Make them now', fn: () => regenNow() });
+    else toast('The model could not be made: ' + err.message, true);
+    return null;
+  }
   if (!out) return null;                 // replaced by a newer request
   // a sketch whose shapes followed the model's edges (the kernel moved and solved it): the document takes it up
   for (const r of out.features) if (r.ok && r.info && r.info.ents) { const f = app.doc.features.find(x => x.id === r.id); if (f && f.type === 'sketch') { if (r.info.was) carryRegions(app.doc, f.id, r.info.was, r.info.ents); f.ents = r.info.ents; f.cons = r.info.cons; f.dims = r.info.dims; } }
-  app.result = out; app.error = null; app.busy = regenPending(); app.regenMs = performance.now() - t0; app.regenCount++;
+  app.result = out; app.part = !whole; if (whole) app.whole = { doc, out }; app.error = null; app.busy = regenPending(); app.regenMs = performance.now() - t0; app.regenCount++;
   // a selection of parts, faces or edges no longer there goes
   app.sel = app.sel.filter(s => !s.part || out.parts.some(p => p.id === s.part && (s.kind === 'part' || (s.kind === 'face' ? s.index < p.faceGroups.length / 2 : s.kind === 'edge' ? s.index < p.edgeGroups.length / 2 : s.index < p.verts.length / 3))));
   emit('busy'); emit('model', out);
   regenTold(out);
   return out;
 }
+/* while a feature's dialog or a sketch is open the model shown is the one before it: closed, the last whole model is
+   shown again until the kernel has made the new one (with no part in it, the new feature's preview stays) */
+function holdParts() {
+  const W = app.whole, pv = app.result && app.result.preview;
+  if (!app.part || !W || W.doc !== app.doc) return;
+  app.part = false;
+  app.result = Object.assign({}, W.out, { frames: Object.assign({}, W.out.frames, app.result.frames), preview: W.out.parts.length || !app.kept ? null : pv });
+  emit('model', app.result);
+}
 export const applied = () => appliedCount(app.doc);
+/* ---------- the strip that says the kernel is at work: on what, and after a while a way to stop it ---------- */
+const STOP_AFTER = 1500;
+let busyFrom = 0, busyTimer = null;
+function busyShown() {
+  const b = document.getElementById('busy');
+  if (!b) return;
+  clearTimeout(busyTimer);
+  if (!app.busy) { busyFrom = 0; app.step = null; b.hidden = true; return; }
+  if (!busyFrom) busyFrom = performance.now();
+  const s = app.step, all = app.file.tabs.filter(t => t.features).concat({ features: [app.editing, app.sketch].filter(Boolean).map(E => E.f) }), d = s && s.id && all.find(t => t.features.some(f => f.id === s.id)), f = d && d.features.find(x => x.id === s.id);
+  document.getElementById('busyText').textContent = s && s.draw ? 'Drawing the parts…' : f ? 'Making ' + f.name + (s.i !== undefined && d.features.length > 1 ? ' (' + (s.i + 1) + ' of ' + d.features.length + ')' : '') + '…' : 'Regenerating…';
+  const left = STOP_AFTER - (performance.now() - busyFrom), can = !!KW.w && !!KW.busy;
+  document.getElementById('busyStop').hidden = left > 0 || !can;
+  if (left > 0) busyTimer = setTimeout(busyShown, left + 5);
+  b.hidden = false;
+}
+export function wireBusy() {
+  on('busy', busyShown);
+  KW.step = s => { app.step = s; busyShown(); };
+  KW.say = () => toast('The kernel stopped twice, or could not start, in the background: it now runs on the page itself, which will not answer while a model is made. Reload the page to try again.', true);
+  document.getElementById('busyStop').addEventListener('click', () => kernelStop());
+}
 /* ---------- the toast ---------- */
 let toastTimer = null;
 /* action: { label, fn }, a button beside the words */

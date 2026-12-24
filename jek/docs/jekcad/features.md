@@ -19,11 +19,11 @@ The model cuts a sketch's regions, for Extrude, Revolve, Sweep and Loft. A circl
 Extrude also takes flat faces of the model with no sketch. Click a face while the dialog's regions field is active, or select faces first and then click **Extrude**. Each face is pushed along its own outward direction, and **Remove** cuts into the part from it. A curved face is refused.
 
 - **New** makes new parts. **Add** joins them to the parts they touch, **Remove** cuts them away, and **Intersect** keeps only what they share. For Add, Remove and Intersect you can name the parts to change; otherwise every part is.
-- **End:** Blind (a depth), Symmetric (half each way), Up to face, or Through all. Remove goes against the sketch's normal unless you choose Opposite direction, so a cut sketched on a part's face goes into the part.
+- **End:** Blind (a depth), Symmetric (the depth is the whole of it, half on each side), Up to face, or Through all. Remove goes against the sketch's normal unless you choose Opposite direction, so a cut sketched on a part's face goes into the part.
 - **Second end position** extrudes the other way as well, with its own end.
 - **Draft angle** tapers the sides.
 
-**Revolve** turns regions about a line of the same sketch: Full, One direction (an angle) or Symmetric. Draw the axis as a construction line.
+**Revolve** turns regions about a line of the same sketch: Full, One direction (an angle) or Symmetric. Draw the axis as a construction line, or take the x, y or z axis: click it in the view, or its button under the axis box. The box names the line chosen. A line that runs through the middle of the shape makes a part of no volume, and the feature is marked for it.
 
 **Sweep** carries a profile's regions along a path, which is another sketch whose shapes join end to end.
 
@@ -39,9 +39,9 @@ Where the radius does not fit every edge chosen, the edges it fits are rounded a
 
 **Shell** hollows a part. Choose the faces to remove and the wall thickness, inward unless you choose Thicken outward.
 
-**Hole** puts a hole at each point of a sketch, drilled against the sketch's normal: Simple, Tapped, Clearance, Counterbore or Countersink, blind or through all. A blind hole can end in a 118° drill tip.
+**Hole** puts a hole at each point of a sketch, drilled against the sketch's normal: Simple, Tapped, Clearance, Counterbore or Countersink, blind or through all. A blind hole can end in a 118° drill tip. Click a face while the dialog asks for its sketch and it offers a sketch there to put the points in. A hole that removes next to nothing, or a through hole that stops short of going through, is made as asked and marked ⚠ in the list, with the reason in its tip and in the dialog.
 
-A **Tapped** hole takes an ISO metric thread size, from M1.6 to M24 with three common fine pitches. It is drilled at the size's tapping drill (Ø5 for M6) and its wall carries the thread. A blind tapped hole has a thread depth as well as a drill depth; picking a size sets both to usual values. A **Clearance** hole is the hole a screw of the size passes through, with a close or normal fit (ISO 273: Ø6.4 or Ø6.6 for M6).
+A **Tapped** hole takes an ISO metric thread size, from M1.6 to M24 with three common fine pitches. The list gives each size's pitch and tapping drill. The hole is drilled at that size (Ø5 for M6) and its wall carries the thread. A blind tapped hole has a thread depth as well as a drill depth; picking a size sets both to usual values. A **Clearance** hole is the hole a screw of the size passes through, with a close or normal fit (ISO 273: Ø6.4 or Ø6.6 for M6).
 
 **Thread** puts a thread on round faces that are already there: a hole drilled at a size's tapping drill, or a shaft at its major diameter. The face's size must match the thread chosen, and selecting the face first picks the size for you. A thread runs the whole length of the face, or a length from the face's open end.
 
@@ -63,7 +63,11 @@ You can pattern or mirror extrudes, revolves, sweeps, lofts and holes as feature
 
 ## The Variables table
 
-**Edit › Variables** lists the variables: each has a name, an expression and a kind (length, angle or number). A variable can use the ones above it. Use one anywhere as `#name`. When you change it, every dimension and field that uses it follows, and the part is rebuilt.
+**Edit › Variables** lists the variables: each has a name, an expression and a kind (length, angle or number). A variable can use the ones above it. Use one anywhere as `#name`. When you change it, every dimension and field that uses it follows, and the part is rebuilt. **Used by** lists the features and the other variables that name it.
+
+## While the model is made
+
+The parts stay in the view and in the list until the new ones are made. The strip at the top of the view says which feature is being made, and after a moment offers **Stop**: the parts stay as they were, and **Make them now** goes on with the change. A feature whose tool comes out empty, such as an extrude up to a face it already stands at, fails and says so.
 
 ## When the model changes
 
@@ -75,4 +79,4 @@ Faces carry names from the feature that made them: an extrude's sides are named 
 
 To delete a whole part, use **Delete part** in its **⋯** menu in the parts list, or select parts (the Select list set to Parts, or their rows) and press Delete. A Delete part feature goes into the feature list, so the part comes back if you undo, suppress or delete that feature, or roll the bar above it.
 
-Each solid is a part, listed under the features. Double-click a part's name to rename it. Its swatch sets its colour, and its material sets its density, from which the measure box gives its mass. A part's **⋯** exports it alone as STEP or STL.
+Each solid is a part, listed under the features. Double-click a part's name to rename it, or use Rename in its menu (right-click its row, or **⋯**). **Volume and mass** in the same menu selects the part and opens its figures. The eye on its row hides it. Its swatch sets its colour, and its material sets its density, from which the measure box gives its mass. A part's **⋯** exports it alone as STEP or STL.

@@ -202,3 +202,16 @@ Read only: CB-8, 9, 10. Not run: CB-66's hidden text, CB-39 Symmetric, CB-64 let
 ### Kept for the owner (nothing of these is changed until they answer)
 
 CB-1 (which way a new hole goes), CB-3, CB-6, CB-7, CB-10, CB-14, CB-17, CB-21, CB-23 (where the bar's boxes and buttons stand), CB-30, CB-36 (keeping the sizes at a corner that is cut), CB-38 and CB-41 (clicks that add, a menu on the right button), CB-43, CB-44, CB-47, CB-52, and cutting a pattern in one go (CB-24).
+
+## Fixed, 24 Dec 2026 (each with a test; the commits carry the numbers)
+In full: CB-2, 4, 5, 8, 9, 11, 12, 13, 15, 16, 18, 19, 20, 22, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35, 37, 39, 40, 42, 45, 46, 48 to 51, 53 to 65,
+67, and CB-24 (100 holes: 0.78 s to 0.55 s a change, the last part kept on screen meanwhile).
+In part, the rest being the owner's: CB-1 (a hole that misses or stops short is warned of; which way it goes is as it was), CB-23 (a
+cancelled sketch can be brought back; the bar still wraps), CB-36 (the sizes taken away are named; they are still taken away), CB-38
+(the words say Shift+click), CB-41 (Edit › Delete). Not faults: CB-68, CB-69. Open: CB-66.
+
+Still to look at: a feature on some chamfered faces may go the wrong way (`faceFrame` gives a reversed normal: read, not
+reproduced). CB-28 covers a part on one line; planar mates and longer chains lag as before.
+
+For the owner, besides the list above: the Delete key now deletes the feature picked in the list, as Edit › Delete does (Undo brings it back);
+a mate's point on a free-form face (an ellipse's side) can stand up to 0.12 mm from where it was, the mesh being finer.

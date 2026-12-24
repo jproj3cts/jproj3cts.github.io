@@ -54,6 +54,7 @@ Exports need a free account. Sign in from the top right; your work stays in the 
 
 | What you do | What it needs |
 |---|---|
-| Model; save and open .jekcad files; import STEP | Nothing |
+| Open a .jekcad file or a shared link, look at it, measure it and save it as a .jekcad file | Nothing |
+| Change a part studio (sketch, add or edit features, import STEP or STL) | A free account |
 | Export STEP or STL | A free account |
 | Keep part studios in the cloud, with their history | JEKrayPro, or a team with a plan |

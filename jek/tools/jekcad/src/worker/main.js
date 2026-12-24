@@ -16,8 +16,9 @@ export function loadCad(base) {
   return kernelLoad;
 }
 /* one request: what it asks of the kernel */
-export function cadRun(K, kind, a) {
-  if (kind === 'regen') return K.regen(a.doc, a.opts);
+/* (step: told as a regeneration goes, each feature about to be made, then the drawing of the parts) */
+export function cadRun(K, kind, a, step) {
+  if (kind === 'regen') return K.regen(a.doc, step ? Object.assign({}, a.opts, { step }) : a.opts);
   if (kind === 'refs') return K.refs(a.picks);
   if (kind === 'measure') return K.measure(a.picks, a.doc);
   if (kind === 'step') return K.exportStep(a.parts);
@@ -95,7 +96,7 @@ export function workerMain() {
     try {
       const K = await loadCad(args.base);
       if (kind === 'regen') await stepBefore(K, args);
-      const out = cadRun(K, kind, args);
+      const out = cadRun(K, kind, args, step => self.postMessage({ id, step }));
       self.postMessage({ id, out });
       // (after the answer: a studio that took a while is kept for next time)
       if (kind === 'regen' && args.opts && args.opts.keep && K.lastRan() > STEP_SLOW) stepKeep(K.snapshot());

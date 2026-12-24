@@ -27,7 +27,7 @@ const itemName = it => (it.kind === 'part' ? it.name || 'Part' : it.kind === 'fa
 /* one thing's own numbers */
 function ownRows(it) {
   const R = [];
-  if (it.kind === 'part') R.push(['Volume', fmtNum(it.volume, 3) + ' mm³', it.volume], ['Surface area', mm2(it.area), it.area], ['Mass', it.mass !== null && it.mass !== undefined ? fmtNum(it.mass, 3) + ' g (' + it.density + ' g/cm³)' : 'choose a material', it.mass], ['Centre of mass', it.centroid.map(v => fmtNum(v, 3)).join(', ')]);
+  if (it.kind === 'part') R.push(['Volume', fmtNum(it.volume, 3) + ' mm³', it.volume], ['Surface area', mm2(it.area), it.area], ['Mass', it.mass !== null && it.mass !== undefined ? fmtNum(it.mass, 3) + ' g (' + it.density + ' g/cm³)' : 'choose a material', it.mass], ['Centre of mass', it.centroid.map(v => fmtNum(v, 3)).join(', ')], ...(it.bbox ? [['Size x × y × z', it.bbox[1].map((v, i) => fmtNum(v - it.bbox[0][i], 3)).join(' × ') + ' mm']] : []));
   else if (it.kind === 'face') { if (it.thread) R.push(['Thread', it.thread.label.replace(/ ▾.*/, '') + (it.thread.internal ? ', tapped' : ', external'), null], ['Thread length', mm(it.thread.length), it.thread.length]); R.push(['Area', mm2(it.area), it.area]); if (it.radius) R.push(['Diameter', mm(2 * it.radius), 2 * it.radius], ['Radius', mm(it.radius), it.radius]); }
   else if (it.kind === 'edge') { R.push(['Length', mm(it.length), it.length]); if (it.radius) R.push(['Diameter', mm(2 * it.radius), 2 * it.radius], ['Radius', mm(it.radius), it.radius]); if (it.axis) R.push(['Centre', it.axis.p.map(v => fmtNum(v, 3)).join(', ')]); }
   else if (it.pt) R.push(['X', mm(it.pt[0]), it.pt[0]], ['Y', mm(it.pt[1]), it.pt[1]], ['Z', mm(it.pt[2]), it.pt[2]]);

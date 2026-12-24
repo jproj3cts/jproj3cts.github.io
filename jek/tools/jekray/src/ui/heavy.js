@@ -11,12 +11,12 @@ import { popSliceImage } from '../engines/volume.js';
 import { lastTrace, lastTraceKey, traceKeyNow } from '../engines/trace.js';
 import { MODS } from '../core/modulators.js';
 import { DPR, H, W, clipSegPlanes, ctx, glowA, glowOp, lightLayer, requestRender, segPlanes, sx, sy } from './render.js';
-import { benchFrame, fieldFrames, fieldHeld, playing, showActivityNow, sweepJob } from './sweeps.js';
+import { benchFrame, fieldFrames, fieldHeld, playing, showActivityNow, sweepJob, sweepVol } from './sweeps.js';
 import { syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import {
   POP_MAX_SEGS, POP_MAX_SEGS_2D, POP_ROWS, runLeftOut, popKeyOf, popPerFor, popRoundEv, popRunGen, popSources,
-  popState
+  popState, runSaid
 } from '../engines/beam-tree.js';
 import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
@@ -342,6 +342,21 @@ export function drawPop(stale) {
   return shown;
 }
 const popLayer = { cv: null, R: null, T: null, frame: '', key: '', view: null, settled: true, timer: null };
+/* The bright core of each drawn slice, its span at half its brightest and up: how far off the axis its middle is and how
+   wide it is, mm, and its brightest row. Worked out once for a drawing's slices */
+function sliceCores(D) {
+  const n = D.ts.length, at = new Float64Array(n), wide = new Float64Array(n), row = new Uint8Array(n);
+  for (let k = 0; k < n; k++) {
+    const o = k * POP_ROWS; let m = 0;
+    for (let r = 1; r < POP_ROWS; r++) if (D.lin[o + r] > D.lin[o + m]) m = r;
+    const h = 0.5 * D.lin[o + m]; let a = m, b = m;
+    if (h > 0) for (let r = 0; r < POP_ROWS; r++) if (D.lin[o + r] >= h) { if (r < a) a = r; b = r; }
+    const Y = D.Ys[k], Yi = D.Yi ? D.Yi[k] : 0.5 * Y;
+    const y = r => { const u = r / POP_ROWS * 2 - 1, v = Math.abs(u); return Math.sign(u) * (v <= 0.5 ? 2 * v * Yi : Yi + (2 * v - 1) * (Y - Yi)); };
+    at[k] = 0.5 * (y(a) + y(b + 1)); wide[k] = y(b + 1) - y(a); row[k] = m;
+  }
+  return { at, wide, row };
+}
 /* the field's slices onto a context, at the view as it is now */
 function drawPopOn(c, R, beams) {
   const s = V().scale;
@@ -349,20 +364,21 @@ function drawPopOn(c, R, beams) {
   c.globalCompositeOperation = glowOp();
   c.imageSmoothingEnabled = true;
   // each segment cut along the surfaces it runs between (see segPlanes), its end slices drawn on past its ends to meet them
-  const TB = beams || [], at = new Map(TB.map((b, i) => [[b.x0, b.y0, b.dx, b.dy].join(','), i]));
+  const TB = beams || [], at = new Map(TB.map((b, i) => [[b.bench, b.x0, b.y0, b.dx, b.dy].join(','), i]));
   const dec = fieldDec(lightOf().scale);
   for (const sg of R.segs) {
     const D = sg.draw, b = sg.b;
     if (!D || b.bench !== project.tab) continue;
     if (D.lin && D.dec !== dec) { D.cv = popSliceImage(D.lin, D.gs, D.rgb, dec); D.dec = dec; }   // drawn again at the scale now chosen
-    const i = at.get([b.x0, b.y0, b.dx, b.dy].join(',')), PL = i !== undefined ? segPlanes(TB, i) : { p0: null, p1: null };
+    const i = at.get([b.bench, b.x0, b.y0, b.dx, b.dy].join(',')), PL = i !== undefined ? segPlanes(TB, i) : { p0: null, p1: null };
     const ts = D.ts, last = ts.length - 1, e0 = PL.p0 ? Math.min(5, PL.p0.tan) * D.Ys[0] : 0, e1 = PL.p1 ? Math.min(5, PL.p1.tan) * D.Ys[last] : 0;
     c.save();
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
     clipSegPlanes(PL, (b.len3 || b.len) + 6 * Math.max(...D.Ys), c, true);
     const nx = -b.dy, ny = b.dx;
     c.setTransform(DPR * s * b.dx, -DPR * s * b.dy, DPR * s * nx, -DPR * s * ny, DPR * sx(b.x0), DPR * sy(b.y0));
-    c.globalAlpha = glowA(0.95 * D.alpha);
+    const A = glowA(0.95 * D.alpha), px = 1 / (DPR * s), cores = D.lin ? D.cores || (D.cores = sliceCores(D)) : null;
+    c.globalAlpha = A;
     // slices bunch up where the samples do (about a waist): one under two pixels wide is drawn
     // together with the next, as the edges of slices that thin, filtered, show as dark and bright lines
     const minW = 2 / (DPR * s);
@@ -386,6 +402,13 @@ function drawPopOn(c, R, beams) {
         c.drawImage(D.cv, 3 * k + 1, 0, 1, q, tA, -Y, tB - tA, Y - Yi);
         c.drawImage(D.cv, 3 * k + 1, q, 1, 2 * q, tA, -Yi, tB - tA, 2 * Yi);
         c.drawImage(D.cv, 3 * k + 1, 3 * q, 1, q, tA, Yi, tB - tA, Y - Yi);
+      }
+      // a core thinner than a pixel is averaged away with the faint light about it, and a tight focus was a gap in the
+      // beam: that pixel is drawn as bright as the core is, by as much of the pixel as the core leaves
+      if (cores && cores.wide[k] < px) {
+        c.globalAlpha = A * (1 - cores.wide[k] / px);
+        c.drawImage(D.cv, 3 * k + 1, cores.row[k], 1, 1, tA, cores.at[k] - 0.5 * px, tB - tA, px);
+        c.globalAlpha = A;
       }
     }
     c.restore();
@@ -416,24 +439,27 @@ export function clipNote(el, R = popState.key && popState.key === popKeyOf(lastT
   return { small: false, text: 'The beam is wider than this part: ' + (share > 0 ? 'about ' + share + ' % of its light' : 'some of its light') +
     ' goes round the rim, traced on its own, and the field through it is clipped (its pilot beam refitted after). A larger aperture, or a smaller beam, keeps it whole.' };
 }
-export function popNote(el) {
-  const R = popState.result;
-  if (!R || popState.key !== popKeyOf(lastTrace.beams, popSources())) return 'Computing the field\u2026';
-  const mine = R.segs.filter(sg => sg.src === el);
-  if (!mine.length) return 'No beam to propagate.';
+export function popNote(el, run) {
+  // (in 3D the bench's own field is not worked out: the volume's run says it)
+  const key = run ? null : popKeyOf(lastTrace.beams, popSources()), R = run || (popState.key === key && popState.result ? runSaid(popState.result) : sweepVol.said(key));
+  if (!R) return 'Computing the field\u2026';
+  const mine = R.segsOf.get(el.id) || 0;
+  if (!mine) return 'No beam to propagate.';
   const name = id => { const e = getEl(id); return e ? e.name : '?'; };
   const two = R.notes.engine.get(el.id) === '2d';
   let t = (two ? '2D field on ' + el.popN + ' \u00d7 ' + el.popN : 'Round field on ' + el.popN + ' radial') + ' points along ' +
-    mine.length + ' segment' + (mine.length === 1 ? '' : 's') + ' (' + Math.round(R.ms) + ' ms for the scene).';
+    mine + ' segment' + (mine === 1 ? '' : 's') + ' (' + Math.round(R.ms) + ' ms for the scene).';
   const why = R.notes.why.get(el.id);
   if (two) t += (why ? ' Not round because of ' + [...why].map(name).join(', ') + '.' : ' Set to always use 2D.') + ' It carries its polarisation at every point, with each surface\u2019s s and p coefficients taken sample by sample.';
-  const cl = [...R.notes.clipped].map(name);
+  // (a run's notes are of every source in it: the parts this one's own beams meet)
+  const met = new Set(lastTrace.beams.filter(b => b.src === el.id && b.ev).map(b => b.ev.el)), named = s => [...(s || [])].filter(id => met.has(id)).map(name);
+  const cl = named(R.notes.clipped);
   if (cl.length) t += ' Clipped at ' + cl.join(', ') + '; the pilot beam is refitted after each.';
-  const st = [...R.notes.steep].map(name);
+  const st = named(R.notes.steep);
   if (st.length) t += ' The wavefront after ' + st.join(', ') + ' turns faster than the grid can follow, so its aberration is left out. ' + steepHint(!two, [el], 'Use more points') + '.';
-  const co = [...R.notes.coarse].map(name);
+  const co = named(R.notes.coarse);
   if (co.length) t += ' ' + co.join(', ') + (co.length > 1 ? ' have' : ' has') + ' detail finer than three grid samples, so its diffraction is only roughly right: ' + finerHint([el], 'use more points') + '.';
-  const fu = [...(R.notes.full || [])].map(name);
+  const fu = named(R.notes.full);
   if (fu.length) t += ' After ' + fu.join(', ') + ' the light fills its grid, so the field from there on can be a few percent out: ' + finerHint([el], 'use more points') + '.';
   const out = R.notes.cut && R.notes.cut.get(el.id);
   if (out !== undefined) t += ' Stopped after ' + (two ? POP_MAX_SEGS_2D : POP_MAX_SEGS) + ' segments; the weakest branches, ' + pctOut(Math.min(1, out)) + ' of its light, are not followed to their end.';

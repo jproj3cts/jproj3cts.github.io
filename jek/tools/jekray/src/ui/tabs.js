@@ -11,7 +11,7 @@ import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { requestRender } from './render.js';
-import { benchToSave, pauseAll, restParts, sweepsCarry } from './sweeps.js';
+import { benchToSave, pauseAll, restParts, sweepBenchEdited, sweepsCarry } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -35,6 +35,7 @@ export function switchTab(id) {
   const sel = selected();
   if (sel && !onTab(sel)) selectOne(null);
   renderBenchTabs(); renderPanel(); scheduleSave(); requestRender();
+  sweepBenchEdited();                                   // (a sweep playing or rendering: its field is a tab's)
 }
 
 /* select an element, going to its tab first */

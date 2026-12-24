@@ -13,7 +13,7 @@ import { popStats, qdht } from './field.js';
 import { cavLoops, cavSolved, findCavities } from './cavity.js';
 import { field2I, popStats2 } from './field2d.js';
 import { runLeftOut, popRun, popRunGen, segW } from './beam-tree.js';
-import { diffFns, popDiffraction, popScreenPrep, popStrehlFill, popStrehlSet, popTrapOf, popTrapSet, segFieldAt } from './diffraction.js';
+import { diffFns, popDiffraction, popScreenPrep, popStrehlFill, popStrehlIdeal, popStrehlSet, popTrapOf, popTrapSet, segFieldAt } from './diffraction.js';
 import { cavLoadKey } from './scatter-cavity.js';
 import { stepStore } from './sweep-store.js';
 
@@ -303,6 +303,13 @@ export function diffraction(el) {
   if (c && c.key === job.key) return c.D;
   const F = hooks.frames();          // (none without a page: the script worker, Node)
   if (F && F.screens.has(job.key)) return F.screens.get(job.key);
+  // (a study's step: asked of the field worker where the study can wait, and without the Strehl ratio, whose ideal is a
+  // field run as long as the real one: strehlOf asks for that where it is what is measured)
+  if (STUDY.step) {
+    const D = studyAnswer('screen|' + el.id + '|' + job.key, () => { liveScreens++; return popDiffraction(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }), { noStrehl: true }); },
+      () => hooks.fwRequest('screen', 'screen:' + el.id, { id: el.id, noStrehl: true }).then(o => (o && o.key === job.key && o.D ? diffFns(o.D) : undefined)));
+    return D || null;
+  }
   liveScreens++;
   const D = popDiffraction(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }));
   popScreenCache.set(el.id, { key: job.key, D });
@@ -313,6 +320,14 @@ export function diffraction(el) {
    goal, a module's reading, the data export) asks here, and it is worked out on the spot and kept in the figures. */
 export function strehlOf(el) {
   const D = diffraction(el);
+  if (STUDY.step) {
+    // (the ideal asked for beside the figures: the second field worker's)
+    const job = (!D || D.strehlLeft) && popScreenPrep(el);
+    const I = job && studyAnswer('strehl|' + el.id + '|' + job.key, () => popStrehlIdeal(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep })),
+      () => hooks.fwRequest('strehl', 'strehl:' + el.id, { id: el.id }).then(o => (o && o.key === job.key ? o.I : undefined)));
+    if (D && D.strehlLeft && I !== undefined) popStrehlSet(D, I);
+    return D && !D.strehlLeft ? D.strehl : null;
+  }
   if (!D) return null;
   if (D.strehlLeft) { const job = popScreenPrep(el); popStrehlFill(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }), D); }
   return D.strehl;

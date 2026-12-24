@@ -7,6 +7,7 @@ import { cohGamma, cohModes, lagOf, splitRoot } from '../core/coherence.js';
 import { m2Of } from '../core/pulses.js';
 import { cavLine, isHigherMode, srcModes } from '../core/beams-hom.js';
 import { project } from '../state/project.js';
+import { tabsJoined } from '../state/tabs.js';
 import { allSources, beamOn, getEl, lightOf } from '../state/elements.js';
 import { popMaskRound } from '../core/mask.js';
 import { sinCosTo } from '../core/special.js';
@@ -47,7 +48,23 @@ export function runSlim(R) {
 }
 export const popState = { key: '', result: null, timer: null, job: null, of: null };      // (of: what the result is of, ui/heavy.js popHeld)
 
-export const popSources = () => lightOf().field ? allSources().filter(beamOn) : [];
+/* The sources of the field on the tab on show: its own, and any whose beams reach it from another (over a link plane; a fibre
+   tip's light is a source of the tab the tip is on). One whose light stays on another tab is no part of it: a sweep there
+   would have it worked out again at every step, never finished, and a heavy source there held up every change here. */
+let popTab = { beams: null, tab: null, ids: null };
+function reachesTab(id) {
+  const beams = lastTrace && lastTrace.beams;
+  if (!beams) return false;
+  if (popTab.beams !== beams || popTab.tab !== project.tab) popTab = { beams, tab: project.tab, ids: new Set(beams.filter(b => b.bench === project.tab).map(b => b.src)) };
+  return popTab.ids.has(id);
+}
+export const popSources = () => lightOf().field ? allSources().filter(e => beamOn(e) && (e.bench === project.tab || reachesTab(e.id))) : [];
+/* those whose light could come to reach it as a sweep plays: of every tab joined to it (state/tabs.js) */
+export function popSourcesJoined() {
+  if (!lightOf().field) return [];
+  const on = tabsJoined();
+  return allSources().filter(e => beamOn(e) && on.has(e.bench));
+}
 /* The element a beam's surface belongs to, for the keys that say whether a field must be
    worked out again: the tracer's description of the surface leaves out what only the field
    sees (a mask's formula, a coating), so the element's own settings go in with it */
@@ -315,6 +332,11 @@ function* together(gens) {
   }
   return val;
 }
+/* light just cut by a slit's edges, or a row of slits' (field2Fill weighs it its own way) */
+const slitCut = ev => !!(ev && ev.mask && ev.mask.slits);
+/* What a source's panel says of a run (popNote in ui/heavy.js): its notes, how long it took and how many segments each
+   source had. Kept with the 3D view's volume, whose run is the only one while the bench is not drawn */
+export const runSaid = R => { const n = new Map(); for (const sg of R.segs) if (sg.src) n.set(sg.src.id, (n.get(sg.src.id) || 0) + 1); return { notes: R.notes, ms: R.ms, segsOf: n }; };
 /* What a run left out where a source reached its cap: [source id, share of that source's light], the weakest branches (as
    the tracer weighs them); null where nothing was. For a reader's run (opts.keep) the light that would have come to it,
    which goes with the reading; for the bench's, the light followed no further from where it was left */
@@ -534,10 +556,10 @@ export function* popRunGen(beams, srcs, opts = {}) {
     // light that has spread to fill its grid by the leg's end (see field2Fill), put down to the part that sent it on
     if (eng === '2d' && !opts.paraxial && b.ev && b.ev.el && !notes.full.has(b.ev.el)) {
       // (on the card: worked out there, and read with the cuts at the run's end)
-      const el = b.ev.el;
-      if (Fend.g) gpuFillAsk(Fend.g, Fend.N, ms => { if (fillFrom(ms) > FILL_FULL) notes.full.add(el); });
+      const el = b.ev.el, slit = slitCut(b.ev);
+      if (Fend.g) gpuFillAsk(Fend.g, Fend.N, ms => { if (fillFrom(ms, slit) > FILL_FULL) notes.full.add(el); });
       else {
-        if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend), enumerable: false });
+        if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend, slit), enumerable: false });
         if (Fend.fill > FILL_FULL) notes.full.add(el);
       }
     }
@@ -556,8 +578,8 @@ export function* popRunGen(beams, srcs, opts = {}) {
         else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: onFrom(c),
           disc: cb.ev && cb.ev.mask && cb.ev.mask.shape === 'disc' ? cb.ev.mask.a : cb.ev && cb.ev.surf && cb.ev.surf.ringIn > 0 ? cb.ev.surf.ringIn : null });
         if (eng === '2d' && cb.ev && !opts.paraxial) {
-          if (!out.field.g) out.fill = field2Fill(out.field);
-          else if (ev.el) { const o = out, el = ev.el; gpuFillAsk(o.field.g, o.field.N, ms => { o.fill = fillFrom(ms); if (o.fill > FILL_FULL) notes.full.add(el); }); }
+          if (!out.field.g) out.fill = field2Fill(out.field, slitCut(cb.ev));
+          else if (ev.el) { const o = out, el = ev.el; gpuFillAsk(o.field.g, o.field.N, ms => { o.fill = fillFrom(ms, slitCut(cb.ev)); if (o.fill > FILL_FULL) notes.full.add(el); }); }
         }
         if (outKey) stepSet(outKey, out, out.field);
       }

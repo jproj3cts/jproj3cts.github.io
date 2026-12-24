@@ -632,16 +632,22 @@ const edgeRipple = t => { if (t <= -EDGE_J || t >= EDGE_J) return 0; const c = M
    to a fifth of both. Past FILL_FULL the light is too close to the edge of what the samples hold: against the same
    bench on 1024 points, the examples' fields from such a leg on are 3% to 6% out, those under it within about 1%. */
 export const FILL_FULL = 0.8;
-function fillHold(m) {
+/* Past a slit's edges (slit) the light always runs out to the end of its band, thinner as it goes: the samples carry the
+   edges as they are over the inner SLIT_BAND of it, and there the fringes are right to a ten-thousandth of the brightest.
+   What lies further out is where a finer grid would put less, so it is that light which is weighed: past two hundredths of
+   the whole, the field is as good as full. */
+const SLIT_BAND = 0.6;
+const fillHold = (m, slit) => slit ? FILL_FULL / SLIT_BAND * fillShare(m, 0.98) : fillShare(m, 0.999);
+function fillShare(m, part) {
   const n = m.length, c = n / 2;
   let tot = 0;
   for (let i = 0; i < n; i++) tot += m[i];
   if (!(tot > 0)) return 0;
   let acc = m[c], k = 0;
-  while (acc < 0.999 * tot && k < c - 1) { k++; acc += m[c - k] + (c + k < n ? m[c + k] : 0); }
+  while (acc < part * tot && k < c - 1) { k++; acc += m[c - k] + (c + k < n ? m[c + k] : 0); }
   return (2 * k + 1) / n;
 }
-export function field2Fill(F) {
+export function field2Fill(F, slit) {
   const N = F.N, mx = new Float64Array(N), my = new Float64Array(N), sx = new Float64Array(N), sy = new Float64Array(N), a = new Float64Array(N), b = new Float64Array(N);
   // (the band from 64 rows and 64 columns spread over the grid: the light's spectrum is no different on the rows between)
   const hop = Math.max(1, N >> 6);
@@ -662,10 +668,10 @@ export function field2Fill(F) {
       for (let j = 0; j < N; j++) sy[j] += a[j] * a[j] + b[j] * b[j];
     }
   }
-  return Math.max(fillHold(mx), fillHold(my), fillHold(sx), fillHold(sy));
+  return fillFrom([mx, my, sx, sy], slit);
 }
 /* the same figure from those four sums worked out elsewhere (on the card: gpuFillAsk) */
-export const fillFrom = ms => Math.max(...ms.map(fillHold));
+export const fillFrom = (ms, slit) => Math.max(...ms.map(m => fillHold(m, slit)));
 /* A sample this far under the brightest (in irradiance: a hundred-millionth of its amplitude) is dark: a surface does
    nothing to it. The fields come out within 2 parts in 100 000 of every sample worked. */
 const DARK_SAMPLE = 1e-16;
@@ -870,6 +876,16 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       const spanX = M.slits ? 6 * (Math.abs(ev.ly - M.o) + (M.ext || M.a)) * ev.cth * aAx : 6 * Sin.wx * aAx + 2 * Math.abs(Sin.cx) * aAx, spanY = 6 * Sin.wy * aAy + 2 * Math.abs(Sin.cy) * aAy;
       ax.d = Math.min(ax.d, Math.max(feat * ev.cth * aAx / 4, spanX / N));
       if (M.shape === 'disc' || M.h > 0) ay.d = Math.min(ay.d, Math.max((M.h > 0 ? 2 * M.h : feat) * aAy / 4, spanY / N));
+      // Samples d apart carry a slit's light out to lambda t / 2d either side, and what goes further is folded back over
+      // the fringes: at a quarter of a slit that is inside its second dark fringe, and the seventh fringe of two slits
+      // read four times too bright on any count of points. So a slit has eight samples or more where a grid a
+      // quarter wider than its openings need has them to give, and up to 32 while it is half as wide again (which leaves
+      // the narrowest fringe they make the samples to be read between).
+      if (M.slits) {
+        const across = (f, s) => Math.max(f / 32, Math.min(1.5 * s, Math.max(f / 8, 1.25 * s)));
+        ax.d = Math.min(ax.d, across(feat * ev.cth * aAx, spanX / N));
+        if (M.h > 0) ay.d = Math.min(ay.d, across(2 * M.h * aAy, 6 * M.h * aAy / N));
+      }
     }
     if (feat * ev.cth * aAx < 3 * ax.d || (!M.slits || M.h > 0) && (M.slits ? 2 * M.h : feat) * aAy < 3 * ay.d) coarse = 1;
     // behind a disc, Poisson's spot at the next surface, 0.38 lambda t / a in radius: narrower

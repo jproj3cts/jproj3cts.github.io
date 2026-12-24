@@ -62,7 +62,7 @@ import { renderPanel, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { magma, scatRamp } from './plots.js';
 import { QFree, beamQ, cavEventABCD, ccInv, mfree, qThrough } from '../engines/cavity.js';
-import { runLeftOut, popKeyOf, popRun, popSources, popState } from '../engines/beam-tree.js';
+import { runLeftOut, runSaid, popKeyOf, popRun, popSources, popState } from '../engines/beam-tree.js';
 import { fieldCutShown } from './heavy.js';
 import { volData, volDisp, volDispLine, volLightBox, volMerge, volPartners, volRay, volShare, volStitch } from '../engines/volume.js';
 import { diffractionLater, popScreenCache } from '../engines/pd-cavity.js';
@@ -3083,7 +3083,8 @@ export const V3D = (() => {
     }`;
   function volPlanes(s) {
     const B = lastTrace.beams || [], none = new T.Vector4(0, 0, 0, 1);
-    const k = B.findIndex(b => Math.abs(b.x0 - s.o[0]) < 1e-6 && Math.abs(b.y0 - s.o[1]) < 1e-6 && (() => { const d = b.d3 || [b.dx, b.dy, b.uz || 0], l = Math.hypot(...d); return (d[0] * s.e[0] + d[1] * s.e[1] + d[2] * s.e[2]) / l > 0.9999; })());
+    // (a beam of this tab: another tab's may start at the same place and go the same way, and end on other surfaces)
+    const k = B.findIndex(b => b.bench === project.tab && Math.abs(b.x0 - s.o[0]) < 1e-6 && Math.abs(b.y0 - s.o[1]) < 1e-6 && (() => { const d = b.d3 || [b.dx, b.dy, b.uz || 0], l = Math.hypot(...d); return (d[0] * s.e[0] + d[1] * s.e[1] + d[2] * s.e[2]) / l > 0.9999; })());
     if (k < 0) return { pl: [none, none], ext: [0, 0] };
     const P = segPlanes(B, k), ex = [s.n[0], s.n[1], 0], ez = s.e, ey = [ez[1] * ex[2] - ez[2] * ex[1], ez[2] * ex[0] - ez[0] * ex[2], ez[0] * ex[1] - ez[1] * ex[0]];
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -4707,7 +4708,7 @@ function volLater(bb) {
   if (!srcs.length || !lightOnTab()) { fieldCutShown(null); return { data: null, busy: false }; }
   const pk = popKeyOf(lastTrace.beams, srcs), key = volKey(pk, project.tab, volLightBox(bb, lastTrace.beams, srcs));
   if (VOL.cache.has(key)) { const d = VOL.cache.get(key); fieldCutShown(pk, d.cut); return { data: d, busy: false }; }
-  let cut = null;
+  let cut = null, said = null;
   const keep = d => volKeep(key, d);
   // a request in flight that has not answered in a minute is let go and asked again (a worker stopped under it would
   // otherwise leave the view working it out until the page was reloaded)
@@ -4725,7 +4726,7 @@ function volLater(bb) {
       const run = popState.key === pk && popState.result && !popState.result.slim ? Promise.resolve(popState.result)
         : fwRequest('run', 'vol-run').then(o => o && o.key === pk ? fwUnpackRun(o.R, beams) : null);
       run.then(R => {
-        const segs = R && R.segs; cut = R && runLeftOut(R);
+        const segs = R && R.segs; cut = R && runLeftOut(R); said = R && runSaid(R);
         // (the bench moved on while the run was awaited, another opened over it: its segments are no longer this bench's,
         // and the volume is asked for again from where the bench is now)
         if (!segs || lastTrace.beams !== beams || segs.some(sg => !sg.src)) return [null];
@@ -4741,8 +4742,8 @@ function volLater(bb) {
         if (VOL.job === key) VOL.job = null;
         swRelease();
         if (outs.some(o => !o || o.mismatch)) { VOL.rev++; requestRender(); return; }
-        keep(Object.assign(volMerge(volStitch(outs.flatMap(o => o.segs))), { cut }));
-        requestRender();
+        keep(Object.assign(volMerge(volStitch(outs.flatMap(o => o.segs))), { cut, said }));
+        requestRender(); syncPanel();
       }).catch(err => { if (VOL.job === key) VOL.job = null; if (!(err && err.stopped)) { console.warn('JEKray 3D field workers:', err && err.message); SW.failed = true; swDrop(); } VOL.rev++; requestRender(); });   // (stopped on purpose: asked again, not given up on)
     }
     return { data: null, busy: true };
@@ -4753,13 +4754,13 @@ function volLater(bb) {
       fwRequest('vol3d', 'vol3d', { key: pk, tab: project.tab, bb }).then(o => {
         if (VOL.job === key) VOL.job = null;
         if (o && !o.mismatch) keep(o); else VOL.rev++;
-        requestRender();
+        requestRender(); syncPanel();
       }).catch(() => { if (VOL.job === key) VOL.job = null; VOL.rev++; requestRender(); });
     }
     return { data: null, busy: true };
   }
-  const segs = popState.key === pk && popState.result && !popState.result.slim ? popState.result.segs : popRun(lastTrace.beams, srcs, {}).segs;
-  return { data: keep(volData(segs, project.tab, bb)), busy: false };
+  const R = popState.key === pk && popState.result && !popState.result.slim ? popState.result : popRun(lastTrace.beams, srcs, {});
+  return { data: keep(Object.assign(volData(R.segs, project.tab, bb), { said: runSaid(R) })), busy: false };
 }
 
 /* the 3D view's field for the bench as it is, cut to the board bb ([x0, y0, x1, y1]): { data, busy }.
@@ -4800,6 +4801,8 @@ export function wireView3d() {
   // whose volume the page has already
   sweepVol.begin = () => { VOL.shared = null; VOL.fixBox = null; };
   sweepVol.mark = pk => { const b = sweepVol.box(); if (b) { stepClaim('vol', volKey(pk, b.tab, volLightBox(b.bb, lastTrace.beams, popSources()))); VOL.claims++; } };
+  // what the run behind the volume on show found, for the source's panel (null: none on show for the bench as it is)
+  sweepVol.said = pk => { const k = V3D.active() && sweepVol.keyAt(pk), d = k && VOL.cache.get(k); return (d && d.said) || null; };
   // whether a step's volume is kept, for the bench's field key pk (on the board the 3D view shows now)
   // (the view brought up to date with the bench first: its board follows the parts a frame later, and a key taken from
   // the board as it was would differ from the next one taken, and render the sweep again for nothing)

@@ -18,9 +18,10 @@ import { modDelta } from '../engines/mods.js';
 import { sweepRowsSay } from './sweeps-window.js';
 import { studyJob, tick, updateSweepButtons } from './optimise.js';
 import { pins, syncPanel, vs } from './panel.js';
+import { tabsJoined } from '../state/tabs.js';
 import { h } from '../../../shared/ui/dom.js';
 import { cavJob } from './panel-cavity.js';
-import { popKeyOf, popPerFor, popRun, popRunGen, popSources, popState, runSlim } from '../engines/beam-tree.js';
+import { popKeyOf, popPerFor, popRun, popRunGen, popSources, popSourcesJoined, popState, runSlim } from '../engines/beam-tree.js';
 import { CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
 import { closeupFrame, closeupKey, closeupOnShow } from './closeup.js';
 import { diffFns, popDiffraction, popScreenPrep } from '../engines/diffraction.js';
@@ -353,7 +354,7 @@ export function play(el, path) {
     sweepJob.quiet = true; sweepJob.cancel();
   }
   if (!list.some(([e, p]) => e.id === el.id && p === path)) list.push([el, path]);
-  if (fieldWanted()) {
+  if (fieldWanted(list.map(q => q[0]))) {
     playing.clear();
     renderSweepFrames(list, () => { for (const [e, p] of list) if (e !== el && getEl(e.id) && e.sweeps && e.sweeps[p]) playing.set(sweepKey(e, p), { id: e.id, path: p }); playNow(el, path); });
     return;
@@ -379,7 +380,7 @@ export function playAll() {
   renderStopped.clear();
   if (sweepJob) { sweepJob.quiet = true; sweepJob.cancel(); }     // rendered again, for all of them
   const on = playing.size > 0;                    // (some playing already: Undo has its step from before they began)
-  if (fieldWanted()) {
+  if (fieldWanted(list.map(q => q[0]))) {
     playing.clear();
     renderSweepFrames(list, () => playAllNow(on));
     return;
@@ -404,8 +405,9 @@ export function sweepStepsChanged(why) {
   const list = job ? job.list.filter(([e]) => getEl(e.id)) : [...playing.values()].map(p => [getEl(p.id), p.path]).filter(q => q[0]);
   // (playing with no field to render: the steps it plays on now are its run)
   // (and its particles' scattering solved ahead for them, what was being solved for the old steps dropped)
-  if (list.length && !fieldWanted() && !job && playing.size) { scatterAheadStop(); aheadPlain(); }
-  if (!list.length || !fieldWanted()) return;
+  const want = fieldWanted(list.map(q => q[0]));
+  if (list.length && !want && !job && playing.size) { scatterAheadStop(); aheadPlain(); }
+  if (!list.length || !want) return;
   if (job) { job.quiet = true; job.cancel(); }
   playing.clear();
   renderSweepFrames(list, () => { for (const [el, path] of list) if (el.sweeps && el.sweeps[path]) playing.set(sweepKey(el, path), { id: el.id, path }); startLoop(); syncPanel(); updateSweepButtons(); });
@@ -448,10 +450,13 @@ export function sweepBenchEdited() {
 }
 function sweepEditCheck() {
   const job = sweepJob, ref = job ? job.ref : fieldRendered && fieldRendered.ref;
-  // (the field turned off, or another tab on show: nothing drawn from the frames, which stay)
-  if (!ref || !ref.key || !popSources().length || ref.tab !== project.tab) return;
+  // (the field turned off: nothing drawn from the frames, which stay)
+  if (!ref || (!ref.key && ref.tab === project.tab) || !popSourcesJoined().length) return;
   const list = job ? job.list.filter(([e]) => getEl(e.id)) : [...playing.values()].map(p => [getEl(p.id), p.path]).filter(q => q[0]);
   if (!list.length || list.some(([e, p]) => !e.sweeps || !e.sweeps[p])) { if (job) { job.quiet = true; job.cancel(); } return; }
+  // Another tab on show than the frames are for: rendered for this one, where the sweep moves its light (fieldWanted);
+  // the steps already in are kept, for that tab come back to
+  if (ref.tab !== project.tab) { if (fieldWanted()) sweepStepsChanged('field'); return; }
   const shape = ref.shape === sweepShapes(list), now = shape ? sweepRef(list, ref.n, ref.period) : null;
   if (now && now.key === ref.key) return;
   // (the light as it was and only the 3D view's board another, the view opened or shut as the sweep plays: what is
@@ -468,12 +473,12 @@ const SWEEP_CHECK_MS = 250, SWEEP_SLOW_MS = 200;
 // (back: the trace held from before the look, taken up again as it was, its figures with it, where it is this bench's)
 function traceBack(back) { if (back) back(); if (lastTraceKey !== null && lastTraceKey === traceKeyNow()) return; if (TEST_MODE || !(lastTraceMs > SWEEP_SLOW_MS)) traceScene(); else requestRender(); }
 function sweepRef(list, n, period) {
-  const srcs = popSources();
-  if (!srcs.length) return { key: '', n, period, tab: project.tab };
+  if (!popSourcesJoined().length) return { key: '', n, period, tab: project.tab };
   const saved = list.map(([el, path]) => getPath(el, path)), back = holdTrace();
   list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], 0, n, period)));
   traceScene();
-  const light = popKeyOf(lastTrace.beams, srcs), key = light + '|' + sweepVol.boxKey();
+  // (every source whose light could reach this tab at one of the steps, not only those that do at the first)
+  const light = popKeyOf(lastTrace.beams, popSourcesJoined()), key = light + '|' + sweepVol.boxKey();
   list.forEach(([el, path], k) => setParam(el, path, saved[k]));
   traceBack(back);
   return { key, light, n, period, shape: sweepShapes(list), tab: project.tab };
@@ -628,7 +633,7 @@ const strideNote = (n, k) => toast('This sweep\u2019s field is too large to keep
    volume filed under the key the view will ask for (both installed by the 3D view) */
 // (shown: in the 3D view, whether the step on show has its field there: null when the 3D view is not showing it)
 // (keyAt: the key a step's volume is kept under, for the bench's field key, or null when the 3D view shows no field)
-export const sweepVol = { box: () => null, keep: () => {}, shown: () => null, has: () => true, boxKey: () => '', begin: () => {}, mark: () => {}, keyAt: () => null };
+export const sweepVol = { box: () => null, keep: () => {}, shown: () => null, has: () => true, boxKey: () => '', begin: () => {}, mark: () => {}, keyAt: () => null, said: () => null };
 export let sweepJob = null;                   // { list, i, n, cancel } while a sweep's field is rendering
 export let fieldRendered = null;              // { keys, period } of the sweeps last rendered, for stepping
 export let playStep = null, stepSince = 0;    // the rendered step on show while they play, and since when
@@ -752,7 +757,14 @@ export function sweepHoldTick() {
 /* screens whose diffracted field is on show: their panel is open at the Diffraction tab */
 const openScreens = () => project.elements.filter(e => (e.type === 'screen' || e.type === 'mirror') && (vs(e).screenTab === 'plots' || vs(e).screenTab === 'trap') &&
   (e.id === selectedId || pins.includes(e.id)));
-const fieldWanted = () => popSources().length > 0 || openScreens().length > 0;
+/* whether the sweeps given (those rendering or playing) have a field to be rendered ahead: the tab on show has one, or an
+   open screen, on a tab joined to one of theirs. A sweep on a tab apart moves none of it, and plays without: the field on
+   show, one for all its steps, is worked out as on a still bench */
+const sweepsMoving = () => (sweepJob ? sweepJob.list.map(q => q[0]) : [...playing.values()].map(p => getEl(p.id)).filter(Boolean));
+function fieldWanted(els = sweepsMoving()) {
+  const by = id => { if (!els.length) return true; const on = tabsJoined(id); return els.some(e => on.has(e.bench)); };
+  return popSourcesJoined().length > 0 && by(project.tab) || openScreens().some(e => by(e.bench));
+}
 /* ---------- A sweep plays in layers ----------
    A sweep follows the bench's own Light settings: where the bench shows the diffracted field (Light › Show the
    diffracted field, or a screen's or mirror's Diffraction tab open), the sweep renders it ahead for its steps; where it

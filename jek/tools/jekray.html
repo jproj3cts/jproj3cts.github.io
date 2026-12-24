@@ -17127,6 +17127,20 @@ function ensureBenches(p) {
 const curBench = () => project.benches.find(b => b.id === project.tab) || project.benches[0];
 const onTab = el => el.bench === project.tab;
 const benchName = id => { const b = project.benches.find(b2 => b2.id === id); return b ? b.name : '?'; };
+/* The tabs light or a signal can pass between, the one given among them: joined by a link plane and its partner, a fibre or
+   a wire, or a feedthrough and its partner, one after another */
+function tabsJoined(id = project.tab) {
+  if (project.benches.length < 2) return new Set([id]);
+  const on = new Map(project.elements.map(e => [e.id, e.bench])), ways = [], pairs = new Map(), end = q => on.get(Array.isArray(q) ? q[0] : q);
+  for (const f of project.fibres || []) ways.push([end(f.a), end(f.b)]);
+  for (const e of project.elements) if (e.pair && (e.type === 'link' || e.kind === 'thru')) {
+    const k = e.type + '|' + e.pair, was = pairs.get(k);
+    if (was) ways.push([was, e.bench]); else pairs.set(k, e.bench);
+  }
+  const out = new Set([id]);
+  for (let n = 0; n < out.size;) { n = out.size; for (const [a, b] of ways) if (a && b && a !== b && (out.has(a) || out.has(b))) { out.add(a); out.add(b); } }
+  return out;
+}
 /* link planes by pair name, in bench order: the first two of a name are partners */
 function linkPairs() {
   const m = new Map();
@@ -19975,7 +19989,9 @@ function stopMargin(el) {
         const i = clamp(Math.round((u - c0) / pitch), 0, n - 1);
         for (const j of [i - 1, i, i + 1]) if (j >= 0 && j < n) best = Math.max(best, a - Math.abs(u - (c0 + j * pitch)));
       } else for (const c of cs) best = Math.max(best, a - Math.abs(u - c));
-      return Math.max(Math.min(best, h > 0 ? h - Math.abs(v) : Infinity), plate(u, v));
+      if (h > 0) best = Math.min(best, h - Math.abs(v));
+      // (|u| + |v| is no less than the distance: where that is short of the plate's edge by more, the root is not wanted)
+      return Math.abs(u) + Math.abs(v) - b <= best ? best : Math.max(best, plate(u, v));
     };
   }
   return (u, v) => Math.max(a - Math.hypot(u - o, v), plate(u, v));
@@ -28748,7 +28764,7 @@ function play(el, path) {
     sweepJob.quiet = true; sweepJob.cancel();
   }
   if (!list.some(([e, p]) => e.id === el.id && p === path)) list.push([el, path]);
-  if (fieldWanted()) {
+  if (fieldWanted(list.map(q => q[0]))) {
     playing.clear();
     renderSweepFrames(list, () => { for (const [e, p] of list) if (e !== el && getEl(e.id) && e.sweeps && e.sweeps[p]) playing.set(sweepKey(e, p), { id: e.id, path: p }); playNow(el, path); });
     return;
@@ -28774,7 +28790,7 @@ function playAll() {
   renderStopped.clear();
   if (sweepJob) { sweepJob.quiet = true; sweepJob.cancel(); }     // rendered again, for all of them
   const on = playing.size > 0;                    // (some playing already: Undo has its step from before they began)
-  if (fieldWanted()) {
+  if (fieldWanted(list.map(q => q[0]))) {
     playing.clear();
     renderSweepFrames(list, () => playAllNow(on));
     return;
@@ -28799,8 +28815,9 @@ function sweepStepsChanged(why) {
   const list = job ? job.list.filter(([e]) => getEl(e.id)) : [...playing.values()].map(p => [getEl(p.id), p.path]).filter(q => q[0]);
   // (playing with no field to render: the steps it plays on now are its run)
   // (and its particles' scattering solved ahead for them, what was being solved for the old steps dropped)
-  if (list.length && !fieldWanted() && !job && playing.size) { scatterAheadStop(); aheadPlain(); }
-  if (!list.length || !fieldWanted()) return;
+  const want = fieldWanted(list.map(q => q[0]));
+  if (list.length && !want && !job && playing.size) { scatterAheadStop(); aheadPlain(); }
+  if (!list.length || !want) return;
   if (job) { job.quiet = true; job.cancel(); }
   playing.clear();
   renderSweepFrames(list, () => { for (const [el, path] of list) if (el.sweeps && el.sweeps[path]) playing.set(sweepKey(el, path), { id: el.id, path }); startLoop(); syncPanel(); updateSweepButtons(); });
@@ -28843,10 +28860,13 @@ function sweepBenchEdited() {
 }
 function sweepEditCheck() {
   const job = sweepJob, ref = job ? job.ref : fieldRendered && fieldRendered.ref;
-  // (the field turned off, or another tab on show: nothing drawn from the frames, which stay)
-  if (!ref || !ref.key || !popSources().length || ref.tab !== project.tab) return;
+  // (the field turned off: nothing drawn from the frames, which stay)
+  if (!ref || (!ref.key && ref.tab === project.tab) || !popSourcesJoined().length) return;
   const list = job ? job.list.filter(([e]) => getEl(e.id)) : [...playing.values()].map(p => [getEl(p.id), p.path]).filter(q => q[0]);
   if (!list.length || list.some(([e, p]) => !e.sweeps || !e.sweeps[p])) { if (job) { job.quiet = true; job.cancel(); } return; }
+  // Another tab on show than the frames are for: rendered for this one, where the sweep moves its light (fieldWanted);
+  // the steps already in are kept, for that tab come back to
+  if (ref.tab !== project.tab) { if (fieldWanted()) sweepStepsChanged('field'); return; }
   const shape = ref.shape === sweepShapes(list), now = shape ? sweepRef(list, ref.n, ref.period) : null;
   if (now && now.key === ref.key) return;
   // (the light as it was and only the 3D view's board another, the view opened or shut as the sweep plays: what is
@@ -28863,12 +28883,12 @@ const SWEEP_CHECK_MS = 250, SWEEP_SLOW_MS = 200;
 // (back: the trace held from before the look, taken up again as it was, its figures with it, where it is this bench's)
 function traceBack(back) { if (back) back(); if (lastTraceKey !== null && lastTraceKey === traceKeyNow()) return; if (TEST_MODE || !(lastTraceMs > SWEEP_SLOW_MS)) traceScene(); else requestRender(); }
 function sweepRef(list, n, period) {
-  const srcs = popSources();
-  if (!srcs.length) return { key: '', n, period, tab: project.tab };
+  if (!popSourcesJoined().length) return { key: '', n, period, tab: project.tab };
   const saved = list.map(([el, path]) => getPath(el, path)), back = holdTrace();
   list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], 0, n, period)));
   traceScene();
-  const light = popKeyOf(lastTrace.beams, srcs), key = light + '|' + sweepVol.boxKey();
+  // (every source whose light could reach this tab at one of the steps, not only those that do at the first)
+  const light = popKeyOf(lastTrace.beams, popSourcesJoined()), key = light + '|' + sweepVol.boxKey();
   list.forEach(([el, path], k) => setParam(el, path, saved[k]));
   traceBack(back);
   return { key, light, n, period, shape: sweepShapes(list), tab: project.tab };
@@ -29023,7 +29043,7 @@ const strideNote = (n, k) => toast('This sweep\u2019s field is too large to keep
    volume filed under the key the view will ask for (both installed by the 3D view) */
 // (shown: in the 3D view, whether the step on show has its field there: null when the 3D view is not showing it)
 // (keyAt: the key a step's volume is kept under, for the bench's field key, or null when the 3D view shows no field)
-const sweepVol = { box: () => null, keep: () => {}, shown: () => null, has: () => true, boxKey: () => '', begin: () => {}, mark: () => {}, keyAt: () => null };
+const sweepVol = { box: () => null, keep: () => {}, shown: () => null, has: () => true, boxKey: () => '', begin: () => {}, mark: () => {}, keyAt: () => null, said: () => null };
 let sweepJob = null;                   // { list, i, n, cancel } while a sweep's field is rendering
 let fieldRendered = null;              // { keys, period } of the sweeps last rendered, for stepping
 let playStep = null, stepSince = 0;    // the rendered step on show while they play, and since when
@@ -29147,7 +29167,14 @@ function sweepHoldTick() {
 /* screens whose diffracted field is on show: their panel is open at the Diffraction tab */
 const openScreens = () => project.elements.filter(e => (e.type === 'screen' || e.type === 'mirror') && (vs(e).screenTab === 'plots' || vs(e).screenTab === 'trap') &&
   (e.id === selectedId || pins.includes(e.id)));
-const fieldWanted = () => popSources().length > 0 || openScreens().length > 0;
+/* whether the sweeps given (those rendering or playing) have a field to be rendered ahead: the tab on show has one, or an
+   open screen, on a tab joined to one of theirs. A sweep on a tab apart moves none of it, and plays without: the field on
+   show, one for all its steps, is worked out as on a still bench */
+const sweepsMoving = () => (sweepJob ? sweepJob.list.map(q => q[0]) : [...playing.values()].map(p => getEl(p.id)).filter(Boolean));
+function fieldWanted(els = sweepsMoving()) {
+  const by = id => { if (!els.length) return true; const on = tabsJoined(id); return els.some(e => on.has(e.bench)); };
+  return popSourcesJoined().length > 0 && by(project.tab) || openScreens().some(e => by(e.bench));
+}
 /* ---------- A sweep plays in layers ----------
    A sweep follows the bench's own Light settings: where the bench shows the diffracted field (Light › Show the
    diffracted field, or a screen's or mirror's Diffraction tab open), the sweep renders it ahead for its steps; where it
@@ -39643,7 +39670,8 @@ const V3D = (() => {
     }`;
   function volPlanes(s) {
     const B = lastTrace.beams || [], none = new T.Vector4(0, 0, 0, 1);
-    const k = B.findIndex(b => Math.abs(b.x0 - s.o[0]) < 1e-6 && Math.abs(b.y0 - s.o[1]) < 1e-6 && (() => { const d = b.d3 || [b.dx, b.dy, b.uz || 0], l = Math.hypot(...d); return (d[0] * s.e[0] + d[1] * s.e[1] + d[2] * s.e[2]) / l > 0.9999; })());
+    // (a beam of this tab: another tab's may start at the same place and go the same way, and end on other surfaces)
+    const k = B.findIndex(b => b.bench === project.tab && Math.abs(b.x0 - s.o[0]) < 1e-6 && Math.abs(b.y0 - s.o[1]) < 1e-6 && (() => { const d = b.d3 || [b.dx, b.dy, b.uz || 0], l = Math.hypot(...d); return (d[0] * s.e[0] + d[1] * s.e[1] + d[2] * s.e[2]) / l > 0.9999; })());
     if (k < 0) return { pl: [none, none], ext: [0, 0] };
     const P = segPlanes(B, k), ex = [s.n[0], s.n[1], 0], ez = s.e, ey = [ez[1] * ex[2] - ez[2] * ex[1], ez[2] * ex[0] - ez[0] * ex[2], ez[0] * ex[1] - ez[1] * ex[0]];
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -41267,7 +41295,7 @@ function volLater(bb) {
   if (!srcs.length || !lightOnTab()) { fieldCutShown(null); return { data: null, busy: false }; }
   const pk = popKeyOf(lastTrace.beams, srcs), key = volKey(pk, project.tab, volLightBox(bb, lastTrace.beams, srcs));
   if (VOL.cache.has(key)) { const d = VOL.cache.get(key); fieldCutShown(pk, d.cut); return { data: d, busy: false }; }
-  let cut = null;
+  let cut = null, said = null;
   const keep = d => volKeep(key, d);
   // a request in flight that has not answered in a minute is let go and asked again (a worker stopped under it would
   // otherwise leave the view working it out until the page was reloaded)
@@ -41285,7 +41313,7 @@ function volLater(bb) {
       const run = popState.key === pk && popState.result && !popState.result.slim ? Promise.resolve(popState.result)
         : fwRequest('run', 'vol-run').then(o => o && o.key === pk ? fwUnpackRun(o.R, beams) : null);
       run.then(R => {
-        const segs = R && R.segs; cut = R && runLeftOut(R);
+        const segs = R && R.segs; cut = R && runLeftOut(R); said = R && runSaid(R);
         // (the bench moved on while the run was awaited, another opened over it: its segments are no longer this bench's,
         // and the volume is asked for again from where the bench is now)
         if (!segs || lastTrace.beams !== beams || segs.some(sg => !sg.src)) return [null];
@@ -41301,8 +41329,8 @@ function volLater(bb) {
         if (VOL.job === key) VOL.job = null;
         swRelease();
         if (outs.some(o => !o || o.mismatch)) { VOL.rev++; requestRender(); return; }
-        keep(Object.assign(volMerge(volStitch(outs.flatMap(o => o.segs))), { cut }));
-        requestRender();
+        keep(Object.assign(volMerge(volStitch(outs.flatMap(o => o.segs))), { cut, said }));
+        requestRender(); syncPanel();
       }).catch(err => { if (VOL.job === key) VOL.job = null; if (!(err && err.stopped)) { console.warn('JEKray 3D field workers:', err && err.message); SW.failed = true; swDrop(); } VOL.rev++; requestRender(); });   // (stopped on purpose: asked again, not given up on)
     }
     return { data: null, busy: true };
@@ -41313,13 +41341,13 @@ function volLater(bb) {
       fwRequest('vol3d', 'vol3d', { key: pk, tab: project.tab, bb }).then(o => {
         if (VOL.job === key) VOL.job = null;
         if (o && !o.mismatch) keep(o); else VOL.rev++;
-        requestRender();
+        requestRender(); syncPanel();
       }).catch(() => { if (VOL.job === key) VOL.job = null; VOL.rev++; requestRender(); });
     }
     return { data: null, busy: true };
   }
-  const segs = popState.key === pk && popState.result && !popState.result.slim ? popState.result.segs : popRun(lastTrace.beams, srcs, {}).segs;
-  return { data: keep(volData(segs, project.tab, bb)), busy: false };
+  const R = popState.key === pk && popState.result && !popState.result.slim ? popState.result : popRun(lastTrace.beams, srcs, {});
+  return { data: keep(Object.assign(volData(R.segs, project.tab, bb), { said: runSaid(R) })), busy: false };
 }
 
 /* the 3D view's field for the bench as it is, cut to the board bb ([x0, y0, x1, y1]): { data, busy }.
@@ -41360,6 +41388,8 @@ function wireView3d() {
   // whose volume the page has already
   sweepVol.begin = () => { VOL.shared = null; VOL.fixBox = null; };
   sweepVol.mark = pk => { const b = sweepVol.box(); if (b) { stepClaim('vol', volKey(pk, b.tab, volLightBox(b.bb, lastTrace.beams, popSources()))); VOL.claims++; } };
+  // what the run behind the volume on show found, for the source's panel (null: none on show for the bench as it is)
+  sweepVol.said = pk => { const k = V3D.active() && sweepVol.keyAt(pk), d = k && VOL.cache.get(k); return (d && d.said) || null; };
   // whether a step's volume is kept, for the bench's field key pk (on the board the 3D view shows now)
   // (the view brought up to date with the bench first: its board follows the parts a frame later, and a key taken from
   // the board as it was would differ from the next one taken, and render the sweep again for nothing)
@@ -45964,7 +45994,11 @@ const METRICS = [
     getEl: el => { const D = diffraction(el); return D ? D.mtf50 : null; } },
   { key: 'ee80', fam: 'field', on: 'screen', label: 'Radius holding 80% of the light', fmt: fmtLen, goals: ['min', 'match'],
     getEl: el => { const D = diffraction(el); return D ? D.ee80 : null; } },
-  { key: 'fwhm', fam: 'field', on: 'screen', label: 'PSF width at half maximum', fmt: fmtLen, goals: ['min', 'match'],
+  { key: 'fwhmx', fam: 'field', on: 'screen', label: 'Width at half maximum, in the bench plane', fmt: fmtLen, goals: ['min', 'match'],
+    getEl: el => { const D = diffraction(el); return D && D.fwhmX ? D.fwhmX : null; } },
+  { key: 'fwhmy', fam: 'field', on: 'screen', label: 'Width at half maximum, out of the plane', fmt: fmtLen, goals: ['min', 'match'],
+    getEl: el => { const D = diffraction(el); return D && D.fwhmY ? D.fwhmY : null; } },
+  { key: 'fwhm', fam: 'field', on: 'screen', label: 'Width at half maximum, geometric mean of the two', fmt: fmtLen, goals: ['min', 'match'],
     getEl: el => { const D = diffraction(el); return D && D.fwhm !== null ? D.fwhm : null; } },
   { key: 'fpower', fam: 'field', on: 'screen', label: 'Power arriving', fmt: pctTxt, goals: ['max', 'match', 'min'],
     getEl: el => { const D = diffraction(el); return D ? 100 * D.power : null; } },
@@ -55481,7 +55515,7 @@ function scatRamp(v, paper) {
 }
 /* While sweeps play, a screen's irradiance keeps the brightest scale it has shown, so light
    that dims across the whole spot (a Michelson's port going dark) dims on the plot rather
-   than being scaled back up to fill it; once they stop, each plot scales to itself again */
+   than being scaled back up to fill it, and its curves the widest axis; once they stop, each plot scales to itself again */
 function holdScale(el, which, v) {
   const st = vs(el);
   if (!playing.size) { st.hold = null; return v; }
@@ -55750,6 +55784,8 @@ function drawDiff(cv, D, el) {
     xs1 = D.rho[D.rho.length - 1]; xs0 = -xs1; top = Math.max(...D.cutX.I, ...D.cutY.I);
   }
   if (view !== 'mtf' && view !== 'ee') { top = holdScale(el, 'psf', top); if (playing.size) yName = 'of the sweep\u2019s peak'; }
+  // (and as far along: each step's curves end where its own grid does, and the axis jumped with it)
+  { const r = holdScale(el, view === 'mtf' ? 'freq' : 'reach', xs1); if (xs0 < 0) xs0 = -r; xs1 = r; }
   if (Z.freeze && Z.freeze.top) top = Z.freeze.top;
   plotCsv(cv, el.name + ' ' + ({ mtf: 'MTF', ee: 'enclosed energy' }[view] || 'profile'),
     ['series', view === 'mtf' ? 'lp_per_mm' : 'position_mm', view === 'mtf' ? 'MTF' : view === 'ee' ? 'share_of_the_light' : 'irradiance'],
@@ -62992,16 +63028,22 @@ const edgeRipple = t => { if (t <= -EDGE_J || t >= EDGE_J) return 0; const c = M
    to a fifth of both. Past FILL_FULL the light is too close to the edge of what the samples hold: against the same
    bench on 1024 points, the examples' fields from such a leg on are 3% to 6% out, those under it within about 1%. */
 const FILL_FULL = 0.8;
-function fillHold(m) {
+/* Past a slit's edges (slit) the light always runs out to the end of its band, thinner as it goes: the samples carry the
+   edges as they are over the inner SLIT_BAND of it, and there the fringes are right to a ten-thousandth of the brightest.
+   What lies further out is where a finer grid would put less, so it is that light which is weighed: past two hundredths of
+   the whole, the field is as good as full. */
+const SLIT_BAND = 0.6;
+const fillHold = (m, slit) => slit ? FILL_FULL / SLIT_BAND * fillShare(m, 0.98) : fillShare(m, 0.999);
+function fillShare(m, part) {
   const n = m.length, c = n / 2;
   let tot = 0;
   for (let i = 0; i < n; i++) tot += m[i];
   if (!(tot > 0)) return 0;
   let acc = m[c], k = 0;
-  while (acc < 0.999 * tot && k < c - 1) { k++; acc += m[c - k] + (c + k < n ? m[c + k] : 0); }
+  while (acc < part * tot && k < c - 1) { k++; acc += m[c - k] + (c + k < n ? m[c + k] : 0); }
   return (2 * k + 1) / n;
 }
-function field2Fill(F) {
+function field2Fill(F, slit) {
   const N = F.N, mx = new Float64Array(N), my = new Float64Array(N), sx = new Float64Array(N), sy = new Float64Array(N), a = new Float64Array(N), b = new Float64Array(N);
   // (the band from 64 rows and 64 columns spread over the grid: the light's spectrum is no different on the rows between)
   const hop = Math.max(1, N >> 6);
@@ -63022,10 +63064,10 @@ function field2Fill(F) {
       for (let j = 0; j < N; j++) sy[j] += a[j] * a[j] + b[j] * b[j];
     }
   }
-  return Math.max(fillHold(mx), fillHold(my), fillHold(sx), fillHold(sy));
+  return fillFrom([mx, my, sx, sy], slit);
 }
 /* the same figure from those four sums worked out elsewhere (on the card: gpuFillAsk) */
-const fillFrom = ms => Math.max(...ms.map(fillHold));
+const fillFrom = (ms, slit) => Math.max(...ms.map(m => fillHold(m, slit)));
 /* A sample this far under the brightest (in irradiance: a hundred-millionth of its amplitude) is dark: a surface does
    nothing to it. The fields come out within 2 parts in 100 000 of every sample worked. */
 const DARK_SAMPLE = 1e-16;
@@ -63230,6 +63272,16 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       const spanX = M.slits ? 6 * (Math.abs(ev.ly - M.o) + (M.ext || M.a)) * ev.cth * aAx : 6 * Sin.wx * aAx + 2 * Math.abs(Sin.cx) * aAx, spanY = 6 * Sin.wy * aAy + 2 * Math.abs(Sin.cy) * aAy;
       ax.d = Math.min(ax.d, Math.max(feat * ev.cth * aAx / 4, spanX / N));
       if (M.shape === 'disc' || M.h > 0) ay.d = Math.min(ay.d, Math.max((M.h > 0 ? 2 * M.h : feat) * aAy / 4, spanY / N));
+      // Samples d apart carry a slit's light out to lambda t / 2d either side, and what goes further is folded back over
+      // the fringes: at a quarter of a slit that is inside its second dark fringe, and the seventh fringe of two slits
+      // read four times too bright on any count of points. So a slit has eight samples or more where a grid a
+      // quarter wider than its openings need has them to give, and up to 32 while it is half as wide again (which leaves
+      // the narrowest fringe they make the samples to be read between).
+      if (M.slits) {
+        const across = (f, s) => Math.max(f / 32, Math.min(1.5 * s, Math.max(f / 8, 1.25 * s)));
+        ax.d = Math.min(ax.d, across(feat * ev.cth * aAx, spanX / N));
+        if (M.h > 0) ay.d = Math.min(ay.d, across(2 * M.h * aAy, 6 * M.h * aAy / N));
+      }
     }
     if (feat * ev.cth * aAx < 3 * ax.d || (!M.slits || M.h > 0) && (M.slits ? 2 * M.h : feat) * aAy < 3 * ay.d) coarse = 1;
     // behind a disc, Poisson's spot at the next surface, 0.38 lambda t / a in radius: narrower
@@ -63765,7 +63817,23 @@ function runSlim(R) {
 }
 const popState = { key: '', result: null, timer: null, job: null, of: null };      // (of: what the result is of, ui/heavy.js popHeld)
 
-const popSources = () => lightOf().field ? allSources().filter(beamOn) : [];
+/* The sources of the field on the tab on show: its own, and any whose beams reach it from another (over a link plane; a fibre
+   tip's light is a source of the tab the tip is on). One whose light stays on another tab is no part of it: a sweep there
+   would have it worked out again at every step, never finished, and a heavy source there held up every change here. */
+let popTab = { beams: null, tab: null, ids: null };
+function reachesTab(id) {
+  const beams = lastTrace && lastTrace.beams;
+  if (!beams) return false;
+  if (popTab.beams !== beams || popTab.tab !== project.tab) popTab = { beams, tab: project.tab, ids: new Set(beams.filter(b => b.bench === project.tab).map(b => b.src)) };
+  return popTab.ids.has(id);
+}
+const popSources = () => lightOf().field ? allSources().filter(e => beamOn(e) && (e.bench === project.tab || reachesTab(e.id))) : [];
+/* those whose light could come to reach it as a sweep plays: of every tab joined to it (state/tabs.js) */
+function popSourcesJoined() {
+  if (!lightOf().field) return [];
+  const on = tabsJoined();
+  return allSources().filter(e => beamOn(e) && on.has(e.bench));
+}
 /* The element a beam's surface belongs to, for the keys that say whether a field must be
    worked out again: the tracer's description of the surface leaves out what only the field
    sees (a mask's formula, a coating), so the element's own settings go in with it */
@@ -64033,6 +64101,11 @@ function* together(gens) {
   }
   return val;
 }
+/* light just cut by a slit's edges, or a row of slits' (field2Fill weighs it its own way) */
+const slitCut = ev => !!(ev && ev.mask && ev.mask.slits);
+/* What a source's panel says of a run (popNote in ui/heavy.js): its notes, how long it took and how many segments each
+   source had. Kept with the 3D view's volume, whose run is the only one while the bench is not drawn */
+const runSaid = R => { const n = new Map(); for (const sg of R.segs) if (sg.src) n.set(sg.src.id, (n.get(sg.src.id) || 0) + 1); return { notes: R.notes, ms: R.ms, segsOf: n }; };
 /* What a run left out where a source reached its cap: [source id, share of that source's light], the weakest branches (as
    the tracer weighs them); null where nothing was. For a reader's run (opts.keep) the light that would have come to it,
    which goes with the reading; for the bench's, the light followed no further from where it was left */
@@ -64252,10 +64325,10 @@ function* popRunGen(beams, srcs, opts = {}) {
     // light that has spread to fill its grid by the leg's end (see field2Fill), put down to the part that sent it on
     if (eng === '2d' && !opts.paraxial && b.ev && b.ev.el && !notes.full.has(b.ev.el)) {
       // (on the card: worked out there, and read with the cuts at the run's end)
-      const el = b.ev.el;
-      if (Fend.g) gpuFillAsk(Fend.g, Fend.N, ms => { if (fillFrom(ms) > FILL_FULL) notes.full.add(el); });
+      const el = b.ev.el, slit = slitCut(b.ev);
+      if (Fend.g) gpuFillAsk(Fend.g, Fend.N, ms => { if (fillFrom(ms, slit) > FILL_FULL) notes.full.add(el); });
       else {
-        if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend), enumerable: false });
+        if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend, slit), enumerable: false });
         if (Fend.fill > FILL_FULL) notes.full.add(el);
       }
     }
@@ -64274,8 +64347,8 @@ function* popRunGen(beams, srcs, opts = {}) {
         else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: onFrom(c),
           disc: cb.ev && cb.ev.mask && cb.ev.mask.shape === 'disc' ? cb.ev.mask.a : cb.ev && cb.ev.surf && cb.ev.surf.ringIn > 0 ? cb.ev.surf.ringIn : null });
         if (eng === '2d' && cb.ev && !opts.paraxial) {
-          if (!out.field.g) out.fill = field2Fill(out.field);
-          else if (ev.el) { const o = out, el = ev.el; gpuFillAsk(o.field.g, o.field.N, ms => { o.fill = fillFrom(ms); if (o.fill > FILL_FULL) notes.full.add(el); }); }
+          if (!out.field.g) out.fill = field2Fill(out.field, slitCut(cb.ev));
+          else if (ev.el) { const o = out, el = ev.el; gpuFillAsk(o.field.g, o.field.N, ms => { o.fill = fillFrom(ms, slitCut(cb.ev)); if (o.fill > FILL_FULL) notes.full.add(el); }); }
         }
         if (outKey) stepSet(outKey, out, out.field);
       }
@@ -65916,6 +65989,21 @@ function drawPop(stale) {
   return shown;
 }
 const popLayer = { cv: null, R: null, T: null, frame: '', key: '', view: null, settled: true, timer: null };
+/* The bright core of each drawn slice, its span at half its brightest and up: how far off the axis its middle is and how
+   wide it is, mm, and its brightest row. Worked out once for a drawing's slices */
+function sliceCores(D) {
+  const n = D.ts.length, at = new Float64Array(n), wide = new Float64Array(n), row = new Uint8Array(n);
+  for (let k = 0; k < n; k++) {
+    const o = k * POP_ROWS; let m = 0;
+    for (let r = 1; r < POP_ROWS; r++) if (D.lin[o + r] > D.lin[o + m]) m = r;
+    const h = 0.5 * D.lin[o + m]; let a = m, b = m;
+    if (h > 0) for (let r = 0; r < POP_ROWS; r++) if (D.lin[o + r] >= h) { if (r < a) a = r; b = r; }
+    const Y = D.Ys[k], Yi = D.Yi ? D.Yi[k] : 0.5 * Y;
+    const y = r => { const u = r / POP_ROWS * 2 - 1, v = Math.abs(u); return Math.sign(u) * (v <= 0.5 ? 2 * v * Yi : Yi + (2 * v - 1) * (Y - Yi)); };
+    at[k] = 0.5 * (y(a) + y(b + 1)); wide[k] = y(b + 1) - y(a); row[k] = m;
+  }
+  return { at, wide, row };
+}
 /* the field's slices onto a context, at the view as it is now */
 function drawPopOn(c, R, beams) {
   const s = V().scale;
@@ -65923,20 +66011,21 @@ function drawPopOn(c, R, beams) {
   c.globalCompositeOperation = glowOp();
   c.imageSmoothingEnabled = true;
   // each segment cut along the surfaces it runs between (see segPlanes), its end slices drawn on past its ends to meet them
-  const TB = beams || [], at = new Map(TB.map((b, i) => [[b.x0, b.y0, b.dx, b.dy].join(','), i]));
+  const TB = beams || [], at = new Map(TB.map((b, i) => [[b.bench, b.x0, b.y0, b.dx, b.dy].join(','), i]));
   const dec = fieldDec(lightOf().scale);
   for (const sg of R.segs) {
     const D = sg.draw, b = sg.b;
     if (!D || b.bench !== project.tab) continue;
     if (D.lin && D.dec !== dec) { D.cv = popSliceImage(D.lin, D.gs, D.rgb, dec); D.dec = dec; }   // drawn again at the scale now chosen
-    const i = at.get([b.x0, b.y0, b.dx, b.dy].join(',')), PL = i !== undefined ? segPlanes(TB, i) : { p0: null, p1: null };
+    const i = at.get([b.bench, b.x0, b.y0, b.dx, b.dy].join(',')), PL = i !== undefined ? segPlanes(TB, i) : { p0: null, p1: null };
     const ts = D.ts, last = ts.length - 1, e0 = PL.p0 ? Math.min(5, PL.p0.tan) * D.Ys[0] : 0, e1 = PL.p1 ? Math.min(5, PL.p1.tan) * D.Ys[last] : 0;
     c.save();
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
     clipSegPlanes(PL, (b.len3 || b.len) + 6 * Math.max(...D.Ys), c, true);
     const nx = -b.dy, ny = b.dx;
     c.setTransform(DPR * s * b.dx, -DPR * s * b.dy, DPR * s * nx, -DPR * s * ny, DPR * sx(b.x0), DPR * sy(b.y0));
-    c.globalAlpha = glowA(0.95 * D.alpha);
+    const A = glowA(0.95 * D.alpha), px = 1 / (DPR * s), cores = D.lin ? D.cores || (D.cores = sliceCores(D)) : null;
+    c.globalAlpha = A;
     // slices bunch up where the samples do (about a waist): one under two pixels wide is drawn
     // together with the next, as the edges of slices that thin, filtered, show as dark and bright lines
     const minW = 2 / (DPR * s);
@@ -65960,6 +66049,13 @@ function drawPopOn(c, R, beams) {
         c.drawImage(D.cv, 3 * k + 1, 0, 1, q, tA, -Y, tB - tA, Y - Yi);
         c.drawImage(D.cv, 3 * k + 1, q, 1, 2 * q, tA, -Yi, tB - tA, 2 * Yi);
         c.drawImage(D.cv, 3 * k + 1, 3 * q, 1, q, tA, Yi, tB - tA, Y - Yi);
+      }
+      // a core thinner than a pixel is averaged away with the faint light about it, and a tight focus was a gap in the
+      // beam: that pixel is drawn as bright as the core is, by as much of the pixel as the core leaves
+      if (cores && cores.wide[k] < px) {
+        c.globalAlpha = A * (1 - cores.wide[k] / px);
+        c.drawImage(D.cv, 3 * k + 1, cores.row[k], 1, 1, tA, cores.at[k] - 0.5 * px, tB - tA, px);
+        c.globalAlpha = A;
       }
     }
     c.restore();
@@ -65990,24 +66086,27 @@ function clipNote(el, R = popState.key && popState.key === popKeyOf(lastTrace.be
   return { small: false, text: 'The beam is wider than this part: ' + (share > 0 ? 'about ' + share + ' % of its light' : 'some of its light') +
     ' goes round the rim, traced on its own, and the field through it is clipped (its pilot beam refitted after). A larger aperture, or a smaller beam, keeps it whole.' };
 }
-function popNote(el) {
-  const R = popState.result;
-  if (!R || popState.key !== popKeyOf(lastTrace.beams, popSources())) return 'Computing the field\u2026';
-  const mine = R.segs.filter(sg => sg.src === el);
-  if (!mine.length) return 'No beam to propagate.';
+function popNote(el, run) {
+  // (in 3D the bench's own field is not worked out: the volume's run says it)
+  const key = run ? null : popKeyOf(lastTrace.beams, popSources()), R = run || (popState.key === key && popState.result ? runSaid(popState.result) : sweepVol.said(key));
+  if (!R) return 'Computing the field\u2026';
+  const mine = R.segsOf.get(el.id) || 0;
+  if (!mine) return 'No beam to propagate.';
   const name = id => { const e = getEl(id); return e ? e.name : '?'; };
   const two = R.notes.engine.get(el.id) === '2d';
   let t = (two ? '2D field on ' + el.popN + ' \u00d7 ' + el.popN : 'Round field on ' + el.popN + ' radial') + ' points along ' +
-    mine.length + ' segment' + (mine.length === 1 ? '' : 's') + ' (' + Math.round(R.ms) + ' ms for the scene).';
+    mine + ' segment' + (mine === 1 ? '' : 's') + ' (' + Math.round(R.ms) + ' ms for the scene).';
   const why = R.notes.why.get(el.id);
   if (two) t += (why ? ' Not round because of ' + [...why].map(name).join(', ') + '.' : ' Set to always use 2D.') + ' It carries its polarisation at every point, with each surface\u2019s s and p coefficients taken sample by sample.';
-  const cl = [...R.notes.clipped].map(name);
+  // (a run's notes are of every source in it: the parts this one's own beams meet)
+  const met = new Set(lastTrace.beams.filter(b => b.src === el.id && b.ev).map(b => b.ev.el)), named = s => [...(s || [])].filter(id => met.has(id)).map(name);
+  const cl = named(R.notes.clipped);
   if (cl.length) t += ' Clipped at ' + cl.join(', ') + '; the pilot beam is refitted after each.';
-  const st = [...R.notes.steep].map(name);
+  const st = named(R.notes.steep);
   if (st.length) t += ' The wavefront after ' + st.join(', ') + ' turns faster than the grid can follow, so its aberration is left out. ' + steepHint(!two, [el], 'Use more points') + '.';
-  const co = [...R.notes.coarse].map(name);
+  const co = named(R.notes.coarse);
   if (co.length) t += ' ' + co.join(', ') + (co.length > 1 ? ' have' : ' has') + ' detail finer than three grid samples, so its diffraction is only roughly right: ' + finerHint([el], 'use more points') + '.';
-  const fu = [...(R.notes.full || [])].map(name);
+  const fu = named(R.notes.full);
   if (fu.length) t += ' After ' + fu.join(', ') + ' the light fills its grid, so the field from there on can be a few percent out: ' + finerHint([el], 'use more points') + '.';
   const out = R.notes.cut && R.notes.cut.get(el.id);
   if (out !== undefined) t += ' Stopped after ' + (two ? POP_MAX_SEGS_2D : POP_MAX_SEGS) + ' segments; the weakest branches, ' + pctOut(Math.min(1, out)) + ' of its light, are not followed to their end.';
@@ -66885,6 +66984,8 @@ function popDiffraction(el, R, opts) {
     // (a sample is a cell of the plane, its light spread over the radii the cell covers: in parts no wider than a ring, up
     // to eight a side, each counted from the first radius that holds it)
     const kx = clamp(Math.ceil(dx / rMax * (nR - 1)), 1, 8), ky = clamp(Math.ceil(dy / rMax * (nR - 1)), 1, 8);
+    // (the squares of each part's place, once along each axis: the root of their sum is all there is to do for a part)
+    const at2 = (k, i0, d) => Float64Array.from({ length: N * k }, (_, m) => ((Math.floor(m / k) - i0 + (m % k + 0.5) / k - 0.5) * d) ** 2), X2 = at2(kx, ix, dx), Y2 = at2(ky, iy, dy), per = kx * ky;
     for (let j = 0; j < N; j++) {
       const outY = far((j - iy) * dy);
       for (let i = 0; i < N; i++) {
@@ -66892,9 +66993,9 @@ function popDiffraction(el, R, opts) {
         if (outY || outX[i]) continue;
         const r = Math.hypot((i - ix) * dx, (j - iy) * dy), b = Math.round(r / rMax * (nR - 1));
         if (b < nR) { sum[b] += v; cnt[b]++; }
-        if (v > 0) for (let p = 0; p < ky; p++) for (let q = 0; q < kx; q++) {
-          const c = Math.ceil(Math.hypot((i - ix + (q + 0.5) / kx - 0.5) * dx, (j - iy + (p + 0.5) / ky - 0.5) * dy) / rMax * (nR - 1));
-          if (c < nR) pw[c] += v / (kx * ky);
+        if (v > 0) for (let p = j * ky, w = v / per; p < (j + 1) * ky; p++) for (let q = i * kx, y2 = Y2[p]; q < (i + 1) * kx; q++) {
+          const c = Math.ceil(Math.sqrt(X2[q] + y2) / rMax * (nR - 1));
+          if (c < nR) pw[c] += w;
         }
       }
     }
@@ -75169,6 +75270,13 @@ function diffraction(el) {
   if (c && c.key === job.key) return c.D;
   const F = hooks.frames();          // (none without a page: the script worker, Node)
   if (F && F.screens.has(job.key)) return F.screens.get(job.key);
+  // (a study's step: asked of the field worker where the study can wait, and without the Strehl ratio, whose ideal is a
+  // field run as long as the real one: strehlOf asks for that where it is what is measured)
+  if (STUDY.step) {
+    const D = studyAnswer('screen|' + el.id + '|' + job.key, () => { liveScreens++; return popDiffraction(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }), { noStrehl: true }); },
+      () => hooks.fwRequest('screen', 'screen:' + el.id, { id: el.id, noStrehl: true }).then(o => (o && o.key === job.key && o.D ? diffFns(o.D) : undefined)));
+    return D || null;
+  }
   liveScreens++;
   const D = popDiffraction(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }));
   popScreenCache.set(el.id, { key: job.key, D });
@@ -75179,6 +75287,14 @@ function diffraction(el) {
    goal, a module's reading, the data export) asks here, and it is worked out on the spot and kept in the figures. */
 function strehlOf(el) {
   const D = diffraction(el);
+  if (STUDY.step) {
+    // (the ideal asked for beside the figures: the second field worker's)
+    const job = (!D || D.strehlLeft) && popScreenPrep(el);
+    const I = job && studyAnswer('strehl|' + el.id + '|' + job.key, () => popStrehlIdeal(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep })),
+      () => hooks.fwRequest('strehl', 'strehl:' + el.id, { id: el.id }).then(o => (o && o.key === job.key ? o.I : undefined)));
+    if (D && D.strehlLeft && I !== undefined) popStrehlSet(D, I);
+    return D && !D.strehlLeft ? D.strehl : null;
+  }
   if (!D) return null;
   if (D.strehlLeft) { const job = popScreenPrep(el); popStrehlFill(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }), D); }
   return D.strehl;
@@ -77762,6 +77878,7 @@ function switchTab(id) {
   const sel = selected();
   if (sel && !onTab(sel)) selectOne(null);
   renderBenchTabs(); renderPanel(); scheduleSave(); requestRender();
+  sweepBenchEdited();                                   // (a sweep playing or rendering: its field is a tab's)
 }
 
 /* select an element, going to its tab first */
@@ -89200,11 +89317,11 @@ function newAppWorker(script) {
 const FW = { w: null, failed: false, seq: 0, queue: [], busy: null, sent: null };
 /* A second field worker beside the first, for work that shares nothing with what the first is on and so can go on
    at the same time: the ideal behind a screen's Strehl ratio, a field run of its own as long as the real one (slots
-   'strehl:…'). Started when first asked for, where the computer has cores for it, and let go a minute after its
+   'strehl:…', a study's 'study|strehl:…'). Started when first asked for, where the computer has cores for it, and let go a minute after its
    last job (it holds a copy of the tool and its own kept steps). FW.failed speaks for both. */
 const FW2 = { w: null, seq: 0, queue: [], busy: null, sent: null, idle: 0 };
 const fw2Ok = () => ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) >= 4;
-const fwLane = slot => (/^strehl:/.test(slot) && fw2Ok() ? FW2 : FW);
+const fwLane = slot => (/^(study\|)?strehl:/.test(slot) && fw2Ok() ? FW2 : FW);
 /* what the field workers are on and have waiting, by kind (the activity bar, the tests' calm) */
 const fwBusy = () => [FW, FW2].filter(L => L.busy).map(L => L.busy.kind);
 const fwWaiting = () => [...FW.queue, ...FW2.queue].map(j => j.kind);
@@ -89222,8 +89339,9 @@ function laneWorker(L) {
   return L.w;
 }
 function fieldWorker() { return laneWorker(FW); }
-/* the bench as the worker needs it: what is saved, less the view and the time */
-function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.tab = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; return JSON.stringify(d); }
+/* the bench as the worker needs it: what is saved, less the view and the time (the tab on show with it: the field is that
+   tab's, popSources) */
+function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; return JSON.stringify(d); }
 /* Asks the worker for a job; resolves with its answer, or null if it was replaced or
    abandoned, and rejects if the worker failed (the caller then does it on the page). proj: the bench as it stood for the
    trace on show, where that is behind the bench (TW.proj) */
@@ -89568,7 +89686,7 @@ function scriptWorkerMain() {
 /* the 3D view's field volume for a step, cut to its board, keyed as the view asks for it (by the board as the light
    meets it: volLightBox) */
 function volOut(R, key, vol, transfer) {
-  const V = Object.assign(volData(R.segs, vol.tab, vol.bb, null), { cut: runLeftOut(R) });
+  const V = Object.assign(volData(R.segs, vol.tab, vol.bb, null), { cut: runLeftOut(R), said: runSaid(R) });
   for (const v of V.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer);
   return { key, tab: vol.tab, bb: volLightBox(vol.bb, lastTrace.beams, popSources()), V };
 }
@@ -89771,7 +89889,7 @@ function workerMain() {
         if (bench.key !== key) bench = { key, R: popRun(lastTrace.beams, srcs, {}) };
         if (key === args.key) {
           // one share of a pooled job, or all of it
-          out = Object.assign(volData(bench.R.segs, args.tab, args.bb, null), { cut: runLeftOut(bench.R) });
+          out = Object.assign(volData(bench.R.segs, args.tab, args.bb, null), { cut: runLeftOut(bench.R), said: runSaid(bench.R) });
           for (const v of out.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer);
         }
         else out = { mismatch: true };
@@ -91165,6 +91283,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     popCore: { popFieldSeries, setBabN: n => { setBAB_N(n); }, besselJ01, besselZerosJ0, qdht, popRadii, hankel, ihankel, popPower, popGaussian, popLeg, popStats, popSurface, popW,
       popGaussian2, popLeg2, popStats2, popSurface2, popScreen },
     clipNote(name) { return clipNote(this.byName(name), popRun(lastTrace.beams, allSources())); },
+    popSaid(name) { return popNote(this.byName(name), runSaid(popRun(lastTrace.beams, allSources()))); },
     // every Gaussian source's beam tree as fields, whatever it is set to show
     popNotes() {
       const R = popRun(lastTrace.beams, allSources());

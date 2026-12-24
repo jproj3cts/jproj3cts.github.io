@@ -17032,6 +17032,28 @@ const TESTS = [
   },
   { group: 'The 3D view' },
   {
+    name: 'Dragging several parts in 3D makes no outline anew: each part’s is kept with its model',
+    why: 'eight lenses and mirrors chosen and moved a step at a time in 3D, as a drag moves them: the orange outlines, worked out from each model’s edges, are made once and carried along (they were made again for every mesh of every chosen part at each move: SP-186); a part changed in shape has its own made again, the rest kept',
+    want: 0, tol: 0, unit: ' outlines made',
+    run: async J => {
+      const els = [];
+      for (let k = 0; k < 4; k++) els.push({ type: 'lens', id: 'L' + k, name: 'Lens ' + k, x: -60 + 40 * k, y: 20, angle: 0, diameter: 20, surfaces: [{ R: 51 }, { R: -51 }], gaps: [3], materials: [{ glass: 'N-BK7' }] }, { type: 'mirror', id: 'M' + k, name: 'Mirror ' + k, x: -60 + 40 * k, y: -20, angle: 45, length: 20 });
+      J.load({ format: 'jekray', version: 1, elements: els });
+      try {
+        await J.view3d.set(true); J.view3d.view('iso');
+        const V = J.view3d, raf = () => new Promise(r => requestAnimationFrame(() => r()));
+        J.selectMany(els.map(e => e.name)); V.sync(); await raf();
+        const a = V.outlines();
+        for (let i = 1; i <= 10; i++) { els.forEach(e => J.set(e.name, { x: e.x + i })); V.sync(); await raf(); }
+        const b = V.outlines();
+        J.set('Lens 0', { diameter: 25 }); V.sync(); await raf();
+        const c = V.outlines();
+        if (!(a.drawn >= 8 && b.drawn === a.drawn && c.drawn >= 8 && c.made > b.made && c.made - b.made < a.drawn / 2)) throw new Error(JSON.stringify([a, b, c]));
+        return b.made - a.made;
+      } finally { await J.view3d.set(false); }
+    },
+  },
+  {
     name: 'In 3D an orbit draws once a frame, and a circuit\u2019s sweep step keeps the cables\u2019 tubes',
     why: 'a signal generator cabled to a scope, its amplitude swept: ten orbit moves within one frame draw the view once at the next frame (each was drawn as it came, and a sweep playing lost the orbit most of its frames), and a step of the sweep (another amplitude, the cables where they were) draws them with the same tubes (they were all made again each time) (1 when both hold)',
     want: 1, tol: 0, unit: '',

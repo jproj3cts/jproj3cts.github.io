@@ -2697,7 +2697,7 @@ export const V3D = (() => {
   function build() {
     const G = R.groups;
     R.builds = (R.builds || 0) + 1;
-    disposeAll(G.sel);
+    selDown();
     // the light: kept with its trace while a sweep plays (see traceStore), else made anew
     for (const o of [...G.light.children]) { G.light.remove(o); if (!o.userData.kept) disposeObj(o); }
     // (a layer of the sweeps' one store, engines/sweep-store.js: what leaves it is disposed of by wireView3d's stepOnDrop)
@@ -3678,8 +3678,22 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (!R) return;
     for (const [k, G] of [['x', R.moveX], ['y', R.moveY], ['lift', R.lift], ['ring', R.ring], ['tip', R.tip], ['roll', R.roll], ['base', R.base]]) if (G && G.mat) G.mat.opacity = gzHot ? (k === gzHot ? 1 : 0.2) : 0.6;
   }
+  /* a mesh's outline, kept with its model and let go with it: made again for every part chosen at each move, it was most of
+     what a drag of many parts cost */
+  const outlines = new WeakMap();
+  let outlinesMade = 0;
+  function outlineOf(g) {
+    let e = outlines.get(g);
+    if (!e) { outlines.set(g, e = new T.EdgesGeometry(g, 30)); outlinesMade++; g.addEventListener('dispose', () => { e.dispose(); outlines.delete(g); }); }
+    return e;
+  }
+  function selDown() {
+    const g = R.groups.sel;
+    for (const o of [...g.children]) if (o.userData.outline) g.remove(o);
+    disposeAll(g);
+  }
   function highlight() {
-    disposeAll(R.groups.sel);
+    selDown();
     R.ring = null; R.base = null; R.lift = null; R.tip = null; R.roll = null; R.moveX = null; R.moveY = null;
     const ids = new Set(noParts() ? [] : selection().map(e => e.id));
     if (!ids.size) { need(); return; }
@@ -3778,11 +3792,11 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       gzPaint();
       R.groups.sel.updateMatrixWorld(true);              // placed now, so a press can find it before the next frame
     }
-    const m = new T.LineBasicMaterial({ color: 0xff8c42, depthTest: false, transparent: true, opacity: 0.95 });
+    const m = R.outlineInk || (R.outlineInk = new T.LineBasicMaterial({ color: 0xff8c42, depthTest: false, transparent: true, opacity: 0.95 }));
     for (const p of R.groups.parts.children) {
       if (!ids.has(p.userData.id)) continue;
       p.updateMatrixWorld(true);
-      p.traverse(o => { if (!o.isMesh) return; const e = new T.LineSegments(new T.EdgesGeometry(o.geometry, 30), m); e.applyMatrix4(o.matrixWorld); e.renderOrder = 5; R.groups.sel.add(e); });
+      p.traverse(o => { if (!o.isMesh) return; const e = new T.LineSegments(outlineOf(o.geometry), m); e.userData.outline = true; e.applyMatrix4(o.matrixWorld); e.renderOrder = 5; R.groups.sel.add(e); });
     }
     need();
   }
@@ -4613,6 +4627,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       spools: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).length : 0),
       netBody(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; const B = netBox(el); return { hx: B.hx, hy: B.hy, h: B.h, ports: B.P.length, top: symbolCanvas(el, B.hx, B.hy, 14).toDataURL() }; },
       // a screen's particle as drawn: its shape, its drawn half-width and length (mm), and its axis on the bench
+      // (tests) the outlines of chosen parts made since the page opened, and how many are drawn
+      outlines: () => ({ made: outlinesMade, drawn: R ? R.groups.sel.children.filter(o => o.userData.outline).length : 0 }),
       particleOf(name) { const el = project.elements.find(e => e.name === name), c = el && R && (sync(), R.partCache && R.partCache.get(el.id)); const o = c && c.obj.children.find(x => x.userData.particle); if (!o) return null; o.updateWorldMatrix(true, false); const v = new T.Vector3(1, 0, 0).transformDirection(o.matrixWorld); particleSizes(R.camera); const mmPx = R.h / (2 * Math.tan(R.camera.fov * deg / 2) * o.getWorldPosition(new T.Vector3()).sub(R.camera.position).dot(R.camera.getWorldDirection(new T.Vector3()))); return Object.assign({ axis: [v.x, v.y, v.z], at: o.getWorldPosition(new T.Vector3()).toArray(), px: o.scale.x * mmPx, mmPx, want: Math.min(PARTICLE_PX, Math.max(PARTICLE_MIN3, PARTICLE_MM3 * mmPx)) }, o.userData.particle); },
       // a particle's scattered light as drawn: the fan's rays, and the cones' (how many leave the bench plane)
       scatLight() { if (!R) return null; sync(); const rs = (lastTrace.rays || []).filter(r => r.sc && r.bench === project.tab), top = k => Math.max(0, ...R.groups.light.children.filter(o => o.userData.kind === k).map(o => o.material.opacity)); return { fanA: top('fan'), coneA: top('cone'), fan: R.nFan || 0, cone: rs.length, coneUp: rs.filter(r => r.zs && r.zs.some(z => Math.abs(z - r.zs[0]) > 1e-6)).length, lines: R.nRays }; },

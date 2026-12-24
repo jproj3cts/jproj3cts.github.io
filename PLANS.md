@@ -63,6 +63,8 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 - Hikari J-LASF09's published table has 0.43 and 0.39 in 10 mm at 900 and 1000 nm between neighbours of 0.983 and 0.996, probably a misprint; kept as published.
 - N-SF11's extrapolated index at 100 nm is not a number.
 - Rays that leave a lens whose faces cross still count as in its glass, and so absorb along the air.
+- A detector gives no signal ("the light not followed through its drive") where a drive moves weak light across the bench's power floor: an EOM with sidebands of its own, driven slowly, at a 2% floor. The reading jumps as they drop out, and the drive's table (`driveTable`, `engines/elec.js`) cannot be fitted. At 0.2% it works. The table should be traced at a finer floor than the bench's, or say that the floor is why.
+- Where a Gaussian beam crosses a part's edge it is judged round, by its width across it in the bench plane, though past a slanted face its width up it is another.
 - The browser check “What a sweep keeps for its steps…” failed twice on GitHub (run 51302212392, and at fc13a9d3) and passed when run again. The second time its log showed no kept step wrong, only not every step kept yet; it now waits for them. If it fails again a step is never kept.
 - The diffracted field is wrong for a beam sent in off a curved cavity's axis (0.807 in one case where the exact answer, and Gaussian beams, give 0.386).
 - Gaussian beams that interfere after different curved optics, with no cavity, lack the Gouy phase between them.

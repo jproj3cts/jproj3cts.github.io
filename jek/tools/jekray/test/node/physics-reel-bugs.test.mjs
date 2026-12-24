@@ -294,6 +294,11 @@ test('RB-76: a beam tipped out of the bench plane meets a round part as one turn
   for (const o of poses) for (const part of [{ surfaces: [{ R: 60, k: -0.5 }, { R: -70 }] }, { cyl: 'plane', surfaces: [{ R: 60 }, { R: null }] }]) {
     const T = load([laser({ y: 1.5, w0: 0.3, tip: 0.6 }), { type: 'lens', name: 'L', x: 0, y: 0, z: 77, diameter: 25, gaps: [5], materials: [{ glass: 'N-SF11' }], ...part, ...o }]);
     const evs = T.beams.filter(b => b.ev && b.ev.surf && b.ev.mode === 'T').map(b => b.ev); assert.ok(evs.length >= 2);
-    for (const ev of evs) { const m = cavEventABCD(ev, 633e-6), sg = Math.sign(m.x[0]); near(ev.A, sg * m.x[0], 1e-6, 'A'); near(ev.C, sg * m.x[2] / ev.n2, 1e-6, 'C'); }
+    for (const ev of evs) {
+      // (where the face mixes the beam's axes, along the one in the plane as it leaves: C A^-1, and the light it came with by (A A^T)^-1)
+      const m = cavEventABCD(ev, 633e-6), [[a, b], [c, d]] = m.m4 ? m.m4.A : [[m.x[0], 0], [0, m.y[0]]], [[e, f]] = m.m4 ? m.m4.C : [[m.x[2], 0]], det = a * d - b * c;
+      const A = Math.abs(det) / Math.hypot(d, c), CA = (e * d - f * c) / det / ev.n2;
+      near(ev.A, A, 1e-6, 'A'); near(ev.C / ev.A, CA, 1e-6, 'C');
+    }
   }
 });

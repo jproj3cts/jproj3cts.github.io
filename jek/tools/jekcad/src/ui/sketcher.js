@@ -1549,7 +1549,7 @@ function shading(es) {
   const live = es.filter(e => !e.k && e.t !== 'point'), work = live.reduce((n, e) => n + (e.t === 'line' ? 0.5 : e.t === 'circle' || e.t === 'arc' ? 5 : 12), 0);
   if (SK.drag && SK.drag.moved && work > 100) return [];
   const key = JSON.stringify(live);
-  if (!SK.shade || true) SK.shade = { key, R: regionsOf(live) };
+  if (!SK.shade || SK.shade.key !== key) SK.shade = { key, R: regionsOf(live) };
   return SK.shade.R;
 }
 function drawSketch(c, C) {

@@ -392,3 +392,24 @@ what it is doing and can be stopped).
 Fixed since, 24 Dec 2026, merged at 5faf8d7 or just after, with tests: CB-21, CB-47, CB-96 and CB-110 in full (CB-96 and CB-110 for what is
 new; a saved sketch on such a face turns when its face is chosen again), CB-115. The three saved files compared open as they did.
 For the owner: an offer on old sketches of inward chamfers to turn them outwards? And the release notes, not yet written.
+
+## Batch 3, first five of 24 (G1S to G5N), 24 Dec 2026, at 5faf8d7
+Stopped at 70% of the five-hour allowance; still to run: G6D G7D H1S H2E H3S H4E H5N H6D I1S I1E I2E I3N I4D I5S J1D J2S J4E J5S J6E, then 6 repeats.
+No page errors; every figure agreed; files, versions, forks and links gave back what went in. Seen again: CB-10 (G5N), CB-99 (G5N).
+
+| | Reported | By |
+|---|---|---|
+| CB-120 | **A page left or loaded again in the middle of a sketch loses the sketch**, with no question before and no word after | G2D |
+| CB-121 | The dot at Save: there on a file just opened and on an empty document; gone after a reload though nothing was saved; its tip does not say what it means | G1S G2D G4S G5N |
+| CB-122 | Work brought back after a reload is not said to have been | G2D |
+| CB-123 | "Earlier versions" and "History of this Part Studio": the same clock, the difference unsaid; versions told apart only by time | G2D G3S |
+| CB-124 | Save as .jekcad does not ask a name; New asks to save what has just been saved | G1S |
+| CB-125 | A document changed in the cloud showed the dot for over 13 s with no word (shared: cloud-save) | G3S |
+| CB-126 | Fork: the word, and the browser's own box to name it (shared, perhaps) | G3S |
+| CB-127 | A double-click on a document in the cloud list opens it, and the second click falls on the part, which goes into editing (JEKsuite) | G3S |
+| CB-128 | A shared link: nothing lasting says it is a copy, nor plainly that later changes do not show; its Delete comes under the pointer as Make a link is pressed | G4S |
+| CB-129 | Signed out: "Editing Plate" is said while the account box refuses it; the part menu's exports and Import have no mark; Share's box is headed "Exporting needs…"; Pro is not explained | G5N |
+| CB-130 | The measure box stays after the selection is cleared | G5N D5D |
+| CB-131 | A part being renamed pushes the row's buttons on to another line; colour is not in the part's menu | G1S |
+| CB-132 | The hint wraps over the part in a sketch and is hard to read | G2D |
+| CB-133 | JEKsuite's "Sign in" is cut at both sides at 1366 wide (JEKsuite: for its owner) | G5N |

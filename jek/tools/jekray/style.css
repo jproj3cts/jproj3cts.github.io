@@ -73,6 +73,10 @@
   .rt-close:hover { color: #fff; background: var(--jek-red); border-color: var(--jek-red); }
   .rt-pin:focus-visible { outline: none; box-shadow: var(--jek-focus); }
   .rt-pinned h2 { cursor: pointer; }
+  /* a panel's title row, with its pin and its close, stays at the top as the panel scrolls (a phone's sheet has its own, in
+     the shared sheet); what is scrolled to or given the keyboard stops under it */
+  .rt-panel { scroll-padding: 3rem 0 0.5rem; }
+  .rt-panel > h2 { position: sticky; top: -1rem; z-index: 2; margin: -0.6rem -1.1rem 0.4rem; padding: 0.35rem 1.1rem; background: var(--jek-panel); }
   .rt-cavity { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--jek-line); }
   .rt-tabs + .rt-cavity { margin-top: 0.25rem; border-top: none; padding-top: 0; }
   .rt-tab.cav { border: 1.5px solid var(--jek-orange); border-radius: 2px; margin-left: 0.4rem; color: var(--jek-orange); }

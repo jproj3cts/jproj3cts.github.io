@@ -19598,6 +19598,32 @@ const TESTS = [
   },
   { group: 'Part panels as tables' },
   {
+    name: 'A panel\u2019s title row, with its pin and its close, stays in sight as the panel scrolls',
+    why: 'a part\u2019s panel scrolled to its foot lost the row that closes it (SP-327). The selection\u2019s panel, a pinned one and the Bench panel, each scrolled: the title is at the top with nothing showing through, its close is what a press there meets, and a setting given the keyboard from below stops clear of it. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: -100, y: 0, angle: 0 }, { type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }, ...Array.from({ length: 40 }, (_, i) => ({ type: 'lens', name: 'L' + i, x: 10 * i, y: 200, angle: 0 }))] });
+      const look = (what, box) => {
+        box.scrollTop = 400; if (box.scrollTop < 60) { bad.push(what + ': does not scroll'); return; }
+        const h2 = box.querySelector('h2'), b = box.getBoundingClientRect(), r = h2.getBoundingClientRect(), x = [...h2.querySelectorAll('.rt-pin')].filter(q => q.offsetWidth).pop();
+        if (Math.abs(r.top - b.top) > 3 || r.height > 48) bad.push(what + ': title at ' + (r.top - b.top).toFixed(0) + ', ' + r.height.toFixed(0) + ' high');
+        if (/rgba|transparent/.test(W.getComputedStyle(h2).backgroundColor)) bad.push(what + ': seen through');
+        if (x) { const q = x.getBoundingClientRect(), hit = D.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (!x.contains(hit)) bad.push(what + ': its button is covered'); }
+        const f = [...box.querySelectorAll('input[type="text"], input:not([type]), input[type="number"]')].find(i => i.offsetWidth && !i.disabled && i.getBoundingClientRect().top < b.top - 5);
+        if (f) { f.focus(); const t = f.getBoundingClientRect().top, u = h2.getBoundingClientRect().bottom; if (t < u - 1) bad.push(what + ': a setting under the title by ' + (u - t).toFixed(0)); f.blur(); }
+        else if (what !== 'bench') bad.push(what + ': no setting above to try');
+      };
+      try {
+        J.select('S'); await wait(200); look('selection', D.getElementById('panel'));
+        D.querySelector('#panel h2 .rt-pin:not(.rt-close)').click(); J.select('M'); await wait(200); look('pinned', D.querySelector('.rt-pinned'));
+        const bench = [...D.querySelectorAll('.rt-panel')].find(q => q.offsetWidth && /^Bench/.test(q.querySelector('h2')?.textContent || '')); if (bench) look('bench', bench); else bad.push('no Bench panel');
+      } finally { const pin = D.querySelector('.rt-pinned .rt-close'); if (pin) pin.click(); }
+      if (bad.length) console.log('panel title', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'Part panels use one divider at section and tab boundaries',
     why: 'a plane and curved mirror, lens, screen and lock-in keep borders between settings and let the next heading or tab strip supply the boundary divider. The last visible surface row changes when the mirror is curved.',
     want: 0, tol: 0, unit: '',

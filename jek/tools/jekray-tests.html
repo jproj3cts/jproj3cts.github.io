@@ -21785,6 +21785,22 @@ const TESTS = [
       return ok ? 1 : 0;
     }),
   },
+  { group: 'What is worked out, and what is not' },
+  {
+    name: 'A cavity being solved is dropped with the cavity: another bench opened is not left waiting for it',
+    why: 'the Fabry–Perot example opened and, once its steady state is under way, a plain beam on a screen opened over it, the page as a reader has it: half a second on, the bar says nothing of a cavity and no worker is on one (it went on for seconds: SP-277, SP-304)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const bar = () => [...D.querySelectorAll('.rt-activity')].filter(b => !b.hidden).map(b => b.textContent).join(' ');
+      const fp = JSON.parse(getDemo('fabry-perot')); fp.elements.find(e => e.type === 'source').popN = 1024; fp.elements.find(e => e.type === 'source').popSet = true;
+      J.load(fp); const began = await until(() => /steady state/.test(bar()), 400);
+      J.load({ format: 'jekray', version: 1, light: LM.gauss, elements: [src({ id: 'A', name: 'A', x: -50, gauss: true, w0: 1, width: 2, power: 1 }), screen({ name: 'S', x: 20, length: 4 })] });
+      await wait(500); const said = bar();
+      const ok = began && !/steady state/.test(said);
+      if (!ok) console.warn('cavity dropped', JSON.stringify({ began, said }));
+      return ok ? 1 : 0;
+    }),
+  },
   { group: 'Smoothness' },
   {
     name: 'The bench’s bar counts a heavy field’s beam segments as they are done, and a sweep’s first step’s',

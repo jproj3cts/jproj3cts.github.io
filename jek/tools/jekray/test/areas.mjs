@@ -41,7 +41,7 @@ export const AREAS = {
     what: 'cavities: finding them, their modes, the field they build, lasers that settle',
     src: ['src/engines/cavity.js', 'src/engines/gauss-cavity.js', 'src/engines/pd-cavity.js', 'src/ui/panel-cavity.js', 'src/parts/gain.js', 'src/ui/parts/gain.js'],
     node: ['ghost-cavity.test.mjs', 'demos.test.mjs', 'physics-particle-cavity.test.mjs', 'physics-laser-loop.test.mjs', 'physics-servo.test.mjs'],
-    browser: ['Cavities: finding them and their Gaussian mode', 'Cavities: the field they build up', 'Cavities: their own modes (Fox and Li)', 'Lasers that settle', 'Optical path and interference'],
+    browser: ['What is worked out, and what is not', 'Cavities: finding them and their Gaussian mode', 'Cavities: the field they build up', 'Cavities: their own modes (Fox and Li)', 'Lasers that settle', 'Optical path and interference'],
   },
   fibre: {
     what: 'fibre networks and their parts, electronics, modulators, pulses, vapour cells and nonlinear crystals',

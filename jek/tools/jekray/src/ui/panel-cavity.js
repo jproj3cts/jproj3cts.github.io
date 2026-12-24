@@ -21,7 +21,7 @@ import { popRunGen } from '../engines/beam-tree.js';
 import { changed, partsListMenu } from './actions.js';
 import { checkpoint, selectEl } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
-import { cavByTrace, fieldWorker, fwRequest } from '../page/workers.js';
+import { cavByTrace, fieldWorker, fwDrop, fwRequest } from '../page/workers.js';
 import { deg } from '../core/maths.js';
 
 /* A card with nothing solved yet starts a field run of the bench in the background, in
@@ -29,6 +29,9 @@ import { deg } from '../core/maths.js';
 export let cavJob = null;
 export function cavityLater() {
   if (TEST_MODE || (cavJob && cavJob.trace === lastTrace)) return;
+  // the bench has no cavity any more (another opened, the mirrors moved apart): the one being solved is stopped, not let hold
+  // the worker and the bar. (While a sweep plays it goes on: the next step may have the cavity again)
+  if (!findCavities().length) { if (cavJob && !hooks.playing()) { const on = !cavJob.done && cavJob.worker; cavJob = null; if (on) fwDrop('cavity'); } return; }
   // a trace whose cavities were solved before (a sweep's step played again): taken as they were, nothing asked
   // (a cavity the worker found nothing to solve in, no light in it, is kept as such: asked again at every step, it held the
   // worker at work for nothing all the time a sweep played)

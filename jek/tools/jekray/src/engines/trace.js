@@ -3116,6 +3116,8 @@ export function afterTrace() {
     if (sig !== cavPanelSig) { cavPanelSig = sig; setTimeout(() => hooks.renderPanelsRound(), 0); }
     // a bench with cavities keeps their steady states current
     if (sig) setTimeout(() => { if (findCavities().some(c => { const S = cavSolved.get(c.id); return !S || S.trace !== lastTrace; })) hooks.cavityLater(); }, 0);
+    // and one with none any more has no use for one still being worked out
+    else hooks.cavityLater();
   }
 }
 let cavPanelSig = '';

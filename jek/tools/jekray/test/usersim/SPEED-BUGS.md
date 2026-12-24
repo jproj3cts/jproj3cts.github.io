@@ -536,3 +536,35 @@ Node 1728 of 1728; browser 1158 of 1161. JEKion, JEKfilm, JEKcad and JEKsuite pa
 - Seen again: the overview map over parts (SP-42: H22E, E11D); an example closing the open tabs with a passing message (A22S 4); 3D's first opening 4.2 s with its note (F23S). F26S 1: no word left that a video was saved.
 
 Checked (24 Dec): SP-246 to SP-272 confirmed but for these. SP-249 is SP-153 and SP-255 is SP-180, both with the owner. SP-250 is mostly the missing graphics chip (93% of a frame; the page's own script 25 ms). SP-253 works as the owner chose (Name and Position on the first tab only); the grey of tabs with nothing to show could be lighter, his to say. SP-265 in part: "Back to" goes as decided (US-153), the missing word is a fault. SP-267's 5.3 s was the browser's question standing open. SP-273 confirmed. Causes and fixes: the commits that follow.
+
+# Fourth batch of visits, on a6e0f284, 24 Dec 2026 (as reported, not yet checked)
+- SP-274 (H23D 8, 7) Fabry-Perot and the laser lock, 3D in the Diffracted field: the light's scale reads about 30 000 times too much (34.3 kW/mm where about 1.08 W/mm is expected), near the panel's "Built up from what gets in 30380x".
+- SP-275 (H23D 4) Fox and Li: two modes "take 95.0% and 21.1% of the light let in", 116% together, with no word on why.
+- SP-276 (H23D 5) Laser lock: a servo box moved, no light touched: 25 to 30 s of working out again, the bar without a count.
+- SP-277 (H23D 3) An example opened after the Fabry-Perot says "Computing the cavity's steady state" on a bench with no cavity.
+- SP-278 (H23D 10) Czerny-Turner: "Working f/number f/27620" for a diverging lamp.
+- SP-279 (H23D 1) A mirror pressed and dragged goes under the panel that opens on it (see SP-176).
+- SP-280 (H23D 9) Undo takes back the change of light, not the last change to the bench, and does not say so.
+- SP-281 (C9D 4, 5) Light changed and undone while a sweep plays: rows of the other light stay in the Bench panel and a Readout, with dashes.
+- SP-282 (C9D 9) Rays with weak reflections followed: "Fringe visibility 8.366%" under a heading that says rays add without interference.
+- SP-283 (C9D 8) Light switched to and fro before a slow field is done: the field of the part's old place is shown.
+- SP-284 (C9D 1) From the Diffraction tab to Rays and back: the panel is on the Screen tab.
+- SP-285 (C9D 3) A swept lens in the field: the Diffraction map is black at every step (whole face, the sweep's peak as scale).
+- SP-286 (C9D 6) Pausing a sweep empties Redo (SP-214 made Pause a step).
+- SP-287 (C9D 7) The light is one for all bench tabs, 2D/3D one for each, and nothing says so.
+- SP-288 (A1N 6) The list of colours at a screen stops at six of eight with no "and 2 more", and one row is in nm among mm.
+- SP-289 (A1N 4, 7) Eight colours in one beam: yellow-green in 2D, white in 3D.
+- SP-290 (A1N 2) The tour's "beam's profile" cannot be found (with SP-272).
+- SP-291 (A5S 3) The ruler's strip lies under the light buttons with a panel open.
+- SP-292 (A5S 1) A click on a mirror slides the bench so that the laser goes out of view.
+- SP-293 (A5S 5) File has "History of this bench" and "Earlier versions" with one icon and no word of the difference.
+- SP-294 (J3D 2) A part's colour changed: the label still says "default" and Default stays off.
+- SP-295 (J3D 4, B3D 6) Edit's words: adding a sweep is "change Source 1", a height set is "move 4 parts", a lock is "change".
+- SP-296 (J3D 1, B5S 1) A part added from the rail lands beside the beam.
+- SP-297 (B3D 2, B5S 7) "5 mm above beam height" where the source stands as high: measured from the bench's 75 mm.
+- SP-298 (B3D 5) Dragging a locked part does nothing and says nothing; an arrow key says it is locked.
+- SP-299 (B3D 4) Undo and Redo of a paste leave nothing selected.
+- SP-300 (B5S 4) A screen's centroid on the bench has no height.
+- SP-301 (B5S 5) A round beam's spot diagram is stretched to an ellipse.
+- SP-302 (B5S 6) From 3D to 2D: half the bench out of sight (see SP-121).
+- Seen again: the save card unasked (SP-123: J3D, C9D, A1N, H23D, B3D, B5S, six of seven visits).

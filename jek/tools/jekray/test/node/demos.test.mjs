@@ -74,3 +74,10 @@ test('the double-slit example opens on its fringes, and they are as far apart as
   let peak = want; { const f = u => Math.cos(Math.PI * u / want) ** 2 * (Math.sin(Math.PI * u / 6.33) / (Math.PI * u / 6.33)) ** 2; for (let u = 0.8 * want; u < 1.2 * want; u += 1e-4) if (f(u) > f(peak)) peak = u; }
   assert.ok(Math.abs(gap - peak) < 0.01 * want, 'fringes ' + gap + ' mm apart, ' + peak + ' wanted (lambda L/d ' + want + ')');
 });
+const open = async name => { loadProject(JSON.parse(fs.readFileSync(new URL(name + '.jekray', DEMOS), 'utf8'))); TRACE.setLastTraceKey(null); TRACE.traceScene(); return (await import('../../src/engines/elec.js')).ELEC; };
+test('nothing in the lock-in example is overloaded as it opens, and its two readings give the sample’s OD (SP-174)', async () => {
+  const ELEC = await open('lockin-absorption'), of = id => Object.fromEntries(ELEC.readout(STATE.project.elements.find(e => e.id === id))[0]);
+  const s = of('lis'), r = of('lir');
+  assert.ok(!s.Input && !r.Input, [s.Input, r.Input].join());
+  assert.ok(Math.abs(parseFloat(s.R) / parseFloat(r.R) - 10 ** -0.5) < 1e-3, s.R + ' over ' + r.R);
+});

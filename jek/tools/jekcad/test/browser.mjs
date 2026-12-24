@@ -1,5 +1,6 @@
 import { checkRetry, mockAccount } from '../../shared/test/cloud.mjs';
 import { mockStudio } from './studio.mjs';
+import { checkSketching } from './sketching.mjs';
 /* JEKcad in a browser (Playwright): the Part Studio driven as a person would, with the mouse and the keys. A sketch
    drawn on the Top plane, constrained and dimensioned until it is fully defined; extruded; an edge filleted; the
    sketch edited and the model following; the rollback bar; saving and opening the .jekcad; STEP and STL out; the
@@ -999,6 +1000,8 @@ export async function check(pw, base, shots) {
       await q.close();
       ok('A line’s end locks to where a circle crosses a line of the sketch, and to where it crosses an edge of the model, held on both', got.ends.length === 2 && near(got.ends[0][0], X1, 1e-6) && near(got.ends[0][1], 5, 1e-6) && near(got.ends[1][0], 30, 1e-6) && near(got.ends[1][1], 0, 1e-6) && got.cons === 'circle,circle,line,line*' && !qe.length, JSON.stringify([got, X1, qe]));
     }
+    // the sketcher with the mouse and the keys: undo, sizes typed, a sketch opened again, what is refused
+    await checkSketching(b, base, ok, settled, shot);
     // signed out for sure: looking is free, changing is not (Sketch asks for an account and nothing is started)
     {
       const q = await b.newPage({ viewport: { width: 1200, height: 800 } });

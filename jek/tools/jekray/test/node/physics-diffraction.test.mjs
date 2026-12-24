@@ -181,3 +181,17 @@ test('a double slit’s outer fringes on the profile are as high as sinc² has t
   assert.ok(peaks.length >= 4, 'four fringes drawn: ' + peaks);
   for (let n = 1; n <= 4; n++) { const u = Math.PI * n * 0.125, want = (Math.sin(u) / u) ** 2; assert.ok(Math.abs(peaks[n - 1] - want) < 0.01, 'fringe ' + n + ': ' + peaks[n - 1] + ' for ' + want); }
 });
+
+test('the tops of fringes only a few samples wide are within 1% of the slit integral, slits 1 and 2 mm apart (SP-164)', () => {
+  // the light of a w = 2 mm beam through two 0.125 mm slits, summed over the slits at x in the lens's focal plane
+  const a = 0.125, f = 50.593, at = (b, x) => { let s = 0; for (let i = 0; i < 400; i++) { const xi = b / 2 - a / 2 + a * (i + 0.5) / 400; s += 2 * Math.exp(-xi * xi / 4) * Math.cos(2 * Math.PI * xi * x / (LAM * f)); } return s * s; };
+  const tops = (X, I) => { const m = Math.max(...I), out = []; for (let i = 1; i < I.length - 1; i++) if (X[i] > 1e-3 && I[i] > I[i - 1] && I[i] >= I[i + 1] && I[i] > 0.3 * m) out.push(I[i] / m); return out; };
+  for (const b of [1, 2]) {
+    const L = { type: 'lens', id: 'L', name: 'Lens', x: -35, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] };
+    const { x, I } = run(bench('slits', [laser({ x: -75, width: 4, w0: 2, z0: 0, popN: 256 }), { type: 'stop', id: 'T', name: 'Slits', x: -60, y: 0, angle: 0, aperture: a, outer: 25.4, shape: 'double', sep: b }, L, screen(16.19, { length: 25.4 })])).screen('Screen').cutX;
+    const X = [], W = []; for (let u = 0; u <= Math.max(...x); u += 2e-4) { X.push(u); W.push(at(b, u)); }
+    const got = tops(x, I), want = tops(X, W);
+    assert.ok(want.length >= 4 && got.length >= want.length - 1, b + ' mm: ' + got.length + ' tops of ' + want.length);
+    got.slice(0, want.length).forEach((v, i) => assert.ok(Math.abs(v / want[i] - 1) < 0.01, b + ' mm, fringe ' + (i + 1) + ': ' + v.toFixed(4) + ' for ' + want[i].toFixed(4)));
+  }
+});

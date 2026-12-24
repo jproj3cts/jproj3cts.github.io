@@ -4488,6 +4488,25 @@ const TESTS = [
     },
   },
   {
+    name: 'With the wavelength swept a readout keeps its rows, each with the wavelength of the moment, and grows none for those gone by',
+    why: 'a lens gained a row for every wavelength the sweep had been at, EFL at 629.71 nm, EFL at 633 nm, each a dash (SP-247)',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), d = rigDoc(), bad = [];
+      for (const [k, more] of [['one line', {}], ['two lines', { lines: [450] }]]) {
+        J.load(bench('swrows', [src({ name: 'HeNe', wavelength: 633, ...more, sweeps: { wavelength: { min: 600, max: 660, freq: 0.5, phase: 0, wave: 'sine', steps: 12 } } }), bk7Lens({ name: 'Lens' })]));
+        J.select('Lens'); await wait(80);
+        const names = () => [...d.querySelectorAll('#panel [data-readout] dt')].map(e => e.textContent), rest = names(), seen = new Set();
+        J.sweepPlay('HeNe', 'wavelength');
+        for (let i = 0; i < 25; i++) { await wait(60); const n = names(); if (n.length !== rest.length) { bad.push(k + ' ' + n.length + ' rows for ' + rest.length + ': ' + n.join()); break; } seen.add(n.filter(t => /^EFL/.test(t)).join()); }
+        J.sweepPause();
+        if (seen.size < 4) bad.push(k + ' named ' + [...seen].join());
+      }
+      if (bad.length) console.log('swept wavelength rows', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A value typed over a sweep that plays pauses it and says so',
     why: 'a drag said the sweep was paused, a typed value did not (SP-265)',
     want: 1, tol: 0, unit: ' (1 = as described)',

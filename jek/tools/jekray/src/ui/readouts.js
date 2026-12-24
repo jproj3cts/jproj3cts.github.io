@@ -235,6 +235,16 @@ function cellCrossings(list) {
 /* the part whose aberration a Gaussian beam's figures at a screen leave out, and how many times as wide the beam is with it,
    where that changes them by a tenth or more */
 function lostAberration(el) { const a = aberrationAt(el), p = a && getEl(a.el); return p && Math.abs(a.ratio - 1) > 0.1 ? { name: p.name, ratio: a.ratio } : null; }
+/* what each row of a readout is, whatever wavelength or frequency its name gives ("EFL at 645 nm"), which a sweep may be
+   moving: its name without that number, and which of that name it is */
+export function rowKeys(rows) {
+  const n = new Map();
+  return rows.map(([a]) => {
+    const k = String(a).replace(/\d[\d.]*(?=\s*(?:[npm\u00b5\u03bc]m|[kMGT]?Hz)\b)|^\d[\d.]*(?=:|$)/g, '#'), i = n.get(k) || 0;
+    n.set(k, i + 1);
+    return k + '|' + i;
+  });
+}
 function updateReadoutsIn(container, el) {
   const box = container.querySelector('[data-readout]');
   if (!box) return;
@@ -486,8 +496,8 @@ function updateReadoutsIn(container, el) {
   // (another light model, other rows: none kept from the last one's)
   if (box._light !== lightMode()) { box._light = lightMode(); box._rows = box._w = null; }
   if (live && box._rows) {
-    const have = new Set(parts[0].map(r => r[0]));
-    box._rows.forEach((r, i) => { if (!have.has(r[0])) { parts[0].splice(Math.min(i, parts[0].length), 0, [r[0], '\u2014']); have.add(r[0]); } });
+    const have = new Set(rowKeys(parts[0])), was = rowKeys(box._rows);
+    box._rows.forEach((r, i) => { if (!have.has(was[i])) parts[0].splice(Math.min(i, parts[0].length), 0, [r[0], '\u2014']); });
   }
   box._rows = live ? parts[0] : null;
   if (!live) box.style.minHeight = '';
@@ -496,10 +506,11 @@ function updateReadoutsIn(container, el) {
   // digits change in place rather than the line growing and shrinking under them
   if (live) {
     const W = box._w || (box._w = new Map());
-    parts = [parts[0].map(([a, b, late]) => {
+    const keys = rowKeys(parts[0]);
+    parts = [parts[0].map(([a, b, late], i) => {
       if (typeof b !== 'string') return [a, b, late];
-      const v = steadyNums(b), w = Math.max(W.get(a) || 0, v.length);
-      W.set(a, w);
+      const v = steadyNums(b), w = Math.max(W.get(keys[i]) || 0, v.length);
+      W.set(keys[i], w);
       return [a, v.padStart(w, '\u2007'), late];
     }), parts[1]];
   } else box._w = null;

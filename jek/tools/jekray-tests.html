@@ -18543,6 +18543,30 @@ const TESTS = [
   },
   { group: 'Parts in their own colours' },
   {
+    name: 'The layout as SVG ends a beam where the bench does: on a turned mirror\u2019s face, not run on into the mirror',
+    why: 'a beam of 5 mm radius on a mirror at 45\u00b0: the SVG, drawn, has no light 1.5 mm behind the face and has it 1.5 mm in front, 3 mm either side of the axis, as the bench has. The export left out every cut, so the beam ran on to a square end (SP-258)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), cv = rigDoc().getElementById('bench'), raf = () => new Promise(r => W.requestAnimationFrame(() => r())), bad = [];
+      const read = async lit => {
+        J.load({ format: 'jekray', version: 1, light: LM.gauss, elements: [{ type: 'source', id: 'S', name: ' ', x: -60, y: lit ? 0 : 500, angle: 0, wavelength: 633, rays: 1, width: 10, gauss: true, w0: 5, z0: 0 }, { type: 'mirror', id: 'M', name: ' ', x: 0, y: 0, angle: 135, length: 30 }] });
+        J.select(null); await J.settled(9000); J.setView({ cx: 0, cy: 0, scale: 12 }); await raf(); await raf();
+        const r = cv.getBoundingClientRect(), img = new Image(), c = document.createElement('canvas');
+        await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = URL.createObjectURL(new Blob([J.layoutSvg()], { type: 'image/svg+xml' })); });
+        c.width = Math.round(r.width); c.height = Math.round(r.height); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const A = c.getContext('2d').getImageData(0, 0, c.width, c.height), k = cv.width / r.width, B = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height);
+        const at = (I, k2) => (x, y) => { const o = 4 * (Math.round(k2 * (r.height / 2 - 12 * y)) * I.width + Math.round(k2 * (r.width / 2 + 12 * x))); return [...I.data.slice(o, o + 3)]; };
+        return [at(A, 1), at(B, k)];
+      };
+      const on = await read(true), off = await read(false);
+      ['svg', 'bench'].forEach((what, i) => { const lit = (x, y) => Math.max(...on[i](x, y).map((v, j) => Math.abs(v - off[i](x, y)[j]))) > 3;
+        // (the mirror's face runs along y = x, the light on the side of -x and +y)
+        for (const y of [-3, 0.4, 3]) { if (!lit(y - 1.5, y)) bad.push(what + ' dark before it at ' + y); if (lit(y + 1.5, y)) bad.push(what + ' lit behind it at ' + y); } });
+      if (bad.length) console.log('svg cuts', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A part with a line and a fill colour is drawn in them, as see-through as before; the parts without are untouched',
     why: 'a source, a lens and a mirror, exported as the layout’s SVG twice: as an old bench has them (no colour fields), and with the lens given lineColour #b0005a and fillColour #0050b0. The first has neither colour and its elements keep no colour field; the second differs from it only in the lens’s own paths, each the same path at the same opacity with only its colour changed (its glass, 0.34 opaque, is still 0.34 opaque); a colour that is not "#rrggbb" is dropped on loading and "#ABC" is kept as #aabbcc (1 when all hold)',
     want: 1, tol: 0, unit: '',

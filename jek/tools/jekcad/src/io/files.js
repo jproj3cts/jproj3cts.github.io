@@ -63,6 +63,8 @@ export function openDocData(d, label, opts) {
   return true;
 }
 export function newDocument() {
+  // (nothing in it yet, and nothing beside it: a new one would be the same, with an Undo step for nothing)
+  if (app.file.tabs.length === 1 && !app.sketch && !app.editing && !app.doc.features.length && !app.doc.variables.length && !cloud) { toast('This Part Studio is new already: nothing has been drawn in it'); return; }
   if (app.doc.features.length && !confirm('Start a new Part Studio? This one stays in Undo, and in its file if you saved it.')) return;
   checkpoint();
   openDocData(newDoc(), null, { fresh: true });
@@ -174,5 +176,6 @@ export function wireFiles() {
   stage.addEventListener('drop', e => { e.preventDefault(); stage.classList.remove('dropping'); const f = e.dataTransfer.files[0]; if (f) openAnyFile(f); });
   const nm = document.getElementById('docName');
   nm.value = app.file.name;
+  nm.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') nm.value = app.file.name; nm.blur(); } });
   nm.addEventListener('change', () => { const v = nm.value.trim(); if (v && v !== app.file.name) { checkpoint(); app.file.name = v; changed(); } });
 }

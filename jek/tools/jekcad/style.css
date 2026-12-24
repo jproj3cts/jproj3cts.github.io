@@ -40,6 +40,7 @@
   .cad-tabmenu { position: fixed; z-index: 60; min-width: 180px; top: auto; right: auto; display: flex; flex-direction: column; }
   .cad-irow { cursor: pointer; }
   .cad-irow.picked { background: var(--jek-well); box-shadow: inset 2px 0 0 var(--jek-orange); }
+  .cad-irow[data-mateid] .nm { white-space: normal; }
   .cad-irow.hid .nm { opacity: 0.5; }
   .cad-empty { margin: 0.2rem 0.4rem 0.6rem; font-size: 0.78rem; color: var(--jek-ink-soft); }
   .cad-pose { padding: 0 0.3rem; } .cad-pose .cad-frow { display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0; } .cad-pose label { flex: 1; font-size: 0.78rem; } .cad-pose input { width: 6.5em; }
@@ -78,6 +79,8 @@
   .cad-eye { border: 0; background: none; color: var(--jek-ink-soft); cursor: pointer; padding: 0 0.15rem; line-height: 1; display: inline-flex; align-items: center; opacity: 0; }
   .cad-eye svg.ic { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
   .cad-flist li:hover .cad-eye, .cad-flist li:focus-within .cad-eye, .cad-plist li:hover .cad-eye, .cad-plist li:focus-within .cad-eye, .cad-plist li.picked .cad-eye, .cad-eye.off, .cad-eye:focus-visible { opacity: 1; }
+  .cad-stands { display: block; white-space: normal; font-size: 0.7rem; color: var(--jek-ink-soft); }
+  .cad-table td.use { font-size: 0.74rem; color: var(--jek-ink-soft); max-width: 14rem; }
   .cad-eye:hover { color: var(--jek-ink); }
   .cad-eye.off { color: var(--jek-orange); }
   .cad-flist li.hid .nm { opacity: 0.5; }
@@ -104,6 +107,15 @@
   .cad-stage.dropping::after { content: 'Drop a .jekcad or a STEP file'; position: absolute; inset: 1rem; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--jek-orange); border-radius: 6px; color: var(--jek-orange); font-weight: 700; pointer-events: none; }
   .cad-hint { position: absolute; left: 1.4rem; bottom: 2.2rem; font-size: 0.72rem; color: var(--rt-over-mute, var(--jek-ink-soft)); pointer-events: none; max-width: calc(100% - 22rem); }
   .cad-busy { position: absolute; left: 50%; top: 0.6rem; transform: translateX(-50%); font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 2px; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); pointer-events: none; }
+  .cad-busy { display: flex; align-items: center; gap: 0.6rem; z-index: 9; }
+  .cad-busy[hidden] { display: none; }
+  .cad-busy .rt-btn { pointer-events: auto; font-size: 0.72rem; padding: 0.1rem 0.5rem; }
+  /* what the page says, and that it is at work, over the part of the view a dialog leaves free; one under the other */
+  @media (min-width: 801px) {
+    .cad-stage:has(> .cad-dialog:not([hidden])) > .rt-toast { left: calc((100% + 1.4rem + 302px) / 2); max-width: calc(100% - 1.4rem - 302px - 2rem); }
+    .cad-stage:has(> .cad-dialog:not([hidden])) > .cad-busy { left: calc((100% + 1.4rem + 302px) / 2); }
+  }
+  .cad-stage:has(> .rt-toast.show) .cad-busy { top: 4.4rem; }
   .cad-note { position: absolute; inset: auto 1rem 3rem; padding: 0.6rem; background: var(--rt-bad-bg); color: var(--jek-red); }
   .cad-measure { position: absolute; right: 0.6rem; bottom: 0.5rem; min-width: 12rem; max-width: 20rem; padding: 0.4rem 0.6rem; font-size: 0.75rem; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); border-radius: 2px; }
   /* (the readout's tab: the one value, and an arrow to the rest) */
@@ -120,6 +132,8 @@
   .cad-measure dd { margin: 0; font-family: var(--jek-mono); text-align: right; }
   .cad-section { position: absolute; left: 50%; bottom: 2rem; transform: translateX(-50%); display: flex; gap: 0.5rem; align-items: center; font-size: 0.78rem; padding: 0.3rem 0.6rem; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); border-radius: 2px; }
   .cad-section[hidden] { display: none; }
+  .cad-section:not([hidden]) ~ .cad-hint { bottom: 4.6rem; }
+  .cad-section .cad-more { color: inherit; }
   .cad-diminput { position: absolute; z-index: 20; width: 100px; font: 12px var(--jek-mono); padding: 0.15rem 0.3rem; border: 2px solid var(--jek-orange); border-radius: 2px; background: var(--rt-surface); color: var(--jek-ink); }
   /* the view cube */
   .cad-cube { position: absolute; right: 12px; top: 8px; width: 120px; z-index: 6; display: grid; grid-template-columns: 22px 76px 22px; grid-template-rows: 16px 76px 16px auto; align-items: center; justify-items: center; }
@@ -152,6 +166,7 @@
   .cad-seg button.on { background: var(--jek-orange); color: #fff; font-weight: 600; }
   .cad-selwrap { display: flex; gap: 0.2rem; }
   .cad-selbox { flex: 1; padding: 0.35rem 0.45rem; border: 1px solid var(--jek-line); border-radius: 3px; background: var(--jek-well); cursor: pointer; min-height: 1rem; line-height: 1.3; }
+  .cad-axes { display: flex; gap: 0.3rem; margin-top: 0.3rem; } .cad-axes .rt-btn { flex: 1; font-size: 0.72rem; padding: 0.15rem 0.3rem; }
   .cad-selbox.empty { color: var(--jek-ink-soft); }
   .cad-selbox.on { border: 2px solid var(--jek-orange); background: rgba(224, 137, 46, 0.12); }
   .cad-selclear { border: 0; background: none; color: var(--jek-ink-soft); cursor: pointer; font-size: 1rem; }

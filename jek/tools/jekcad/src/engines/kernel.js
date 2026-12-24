@@ -76,6 +76,8 @@ export function makeKernel(oc) {
   }
   const props = (s, kind) => { const g = T(new oc.GProp_GProps()); if (kind === 'v') oc.BRepGProp.VolumeProperties(s, g, false, false, false); else if (kind === 'a') oc.BRepGProp.SurfaceProperties(s, g, false, false); else oc.BRepGProp.LinearProperties(s, g, false, false); return { m: g.Mass(), c: xyz(T(g.CentreOfMass())) }; };
   const bbox = s => { const b = T(new oc.Bnd_Box()); oc.BRepBndLib.Add(s, b, false); if (b.IsVoid()) return null; return [xyz(T(b.CornerMin())), xyz(T(b.CornerMax()))]; };
+  /* the box a shape just fits, its curves taken as they are (bbox allows for a curve's control points, which may lie off it) */
+  const tightBox = s => { try { const b = T(new oc.Bnd_Box()); oc.BRepBndLib.AddOptimal(s, b, false, false); if (!b.IsVoid()) return [xyz(T(b.CornerMin())), xyz(T(b.CornerMax()))]; } catch (err) { /* the looser one */ } return bbox(s); };
   const distance = (a, b) => { const d = T(new oc.BRepExtrema_DistShapeShape(a, b)); if (!d.IsDone()) return { d: Infinity }; return { d: d.Value(), p: xyz(T(d.PointOnShape1(1))), q: xyz(T(d.PointOnShape2(1))) }; };
   const vertexAt = p => T(new oc.BRepBuilderAPI_MakeVertex(pnt(p))).Vertex();
   const compound = shapes => { const c = new oc.TopoDS_Compound(), b = T(new oc.TopoDS_Builder()); b.MakeCompound(c); for (const s of shapes) b.Add(c, s); return c; };
@@ -1237,6 +1239,7 @@ export function makeKernel(oc) {
     if (opts.preview && opts.preview.feature) {
       const pf = JSON.parse(JSON.stringify(opts.preview.feature));
       if (pf.type === 'sketch') { const pd = { features: [pf] }; prepareDoc(Object.assign({ variables: doc.variables }, pd)); }
+      if (opts.step) opts.step({ id: pf.id, preview: true });
       const r = runFeature(S, pf, vars);
       preview = { rep: r.rep, frame: r.S.frames[pf.id] || null };
       if (r.rep.ok) {
@@ -1393,7 +1396,7 @@ export function makeKernel(oc) {
         const it = { kind: x.kind, part: x.id || x.b.id };
         if (x.kind === 'part') {
           const v = props(x.s, 'v'), a = props(x.s, 'a'), look = x.look;
-          Object.assign(it, { volume: v.m, area: a.m, centroid: v.c, density: look.density, mass: look.density ? v.m / 1000 * look.density : null, name: look.name, bbox: bbox(x.s) });
+          Object.assign(it, { volume: v.m, area: a.m, centroid: v.c, density: look.density, mass: look.density ? v.m / 1000 * look.density : null, name: look.name, bbox: tightBox(x.s) });
         } else if (x.kind === 'face') { const a = props(x.s, 'a'); Object.assign(it, { area: a.m, centroid: a.c, type: surfType(x.s) }); if (it.type === 'cylinder') { const s = T(new oc.BRepAdaptor_Surface(x.s, true)), cy = T(s.Cylinder()), ax = T(cy.Axis()); it.radius = cy.Radius(); it.axis = { p: xyz(T(ax.Location())), d: xyz(T(ax.Direction())) }; } if (it.type === 'plane') it.normal = faceFrame(x.s).n; }
         else if (x.kind === 'edge') { const l = props(x.s, 'l'); Object.assign(it, { length: l.m, type: curveType(x.s) }); if (it.type === 'circle') { const c = T(new oc.BRepAdaptor_Curve(x.s)); it.radius = T(c.Circle()).Radius(); } if (it.type === 'line') { const ln = lineOfEdge(x.s); it.dir = ln.d; it.at = ln.p; } else if (it.type === 'circle') it.axis = lineOfEdge(x.s); }
         else it.pt = xyz(T(oc.BRep_Tool.Pnt(x.s)));

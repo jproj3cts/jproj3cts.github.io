@@ -1021,6 +1021,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-tabmenu { position: fixed; z-index: 60; min-width: 180px; top: auto; right: auto; display: flex; flex-direction: column; }
   .cad-irow { cursor: pointer; }
   .cad-irow.picked { background: var(--jek-well); box-shadow: inset 2px 0 0 var(--jek-orange); }
+  .cad-irow[data-mateid] .nm { white-space: normal; }
   .cad-irow.hid .nm { opacity: 0.5; }
   .cad-empty { margin: 0.2rem 0.4rem 0.6rem; font-size: 0.78rem; color: var(--jek-ink-soft); }
   .cad-pose { padding: 0 0.3rem; } .cad-pose .cad-frow { display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0; } .cad-pose label { flex: 1; font-size: 0.78rem; } .cad-pose input { width: 6.5em; }
@@ -1059,6 +1060,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-eye { border: 0; background: none; color: var(--jek-ink-soft); cursor: pointer; padding: 0 0.15rem; line-height: 1; display: inline-flex; align-items: center; opacity: 0; }
   .cad-eye svg.ic { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
   .cad-flist li:hover .cad-eye, .cad-flist li:focus-within .cad-eye, .cad-plist li:hover .cad-eye, .cad-plist li:focus-within .cad-eye, .cad-plist li.picked .cad-eye, .cad-eye.off, .cad-eye:focus-visible { opacity: 1; }
+  .cad-stands { display: block; white-space: normal; font-size: 0.7rem; color: var(--jek-ink-soft); }
+  .cad-table td.use { font-size: 0.74rem; color: var(--jek-ink-soft); max-width: 14rem; }
   .cad-eye:hover { color: var(--jek-ink); }
   .cad-eye.off { color: var(--jek-orange); }
   .cad-flist li.hid .nm { opacity: 0.5; }
@@ -1085,6 +1088,15 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-stage.dropping::after { content: 'Drop a .jekcad or a STEP file'; position: absolute; inset: 1rem; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--jek-orange); border-radius: 6px; color: var(--jek-orange); font-weight: 700; pointer-events: none; }
   .cad-hint { position: absolute; left: 1.4rem; bottom: 2.2rem; font-size: 0.72rem; color: var(--rt-over-mute, var(--jek-ink-soft)); pointer-events: none; max-width: calc(100% - 22rem); }
   .cad-busy { position: absolute; left: 50%; top: 0.6rem; transform: translateX(-50%); font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 2px; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); pointer-events: none; }
+  .cad-busy { display: flex; align-items: center; gap: 0.6rem; z-index: 9; }
+  .cad-busy[hidden] { display: none; }
+  .cad-busy .rt-btn { pointer-events: auto; font-size: 0.72rem; padding: 0.1rem 0.5rem; }
+  /* what the page says, and that it is at work, over the part of the view a dialog leaves free; one under the other */
+  @media (min-width: 801px) {
+    .cad-stage:has(> .cad-dialog:not([hidden])) > .rt-toast { left: calc((100% + 1.4rem + 302px) / 2); max-width: calc(100% - 1.4rem - 302px - 2rem); }
+    .cad-stage:has(> .cad-dialog:not([hidden])) > .cad-busy { left: calc((100% + 1.4rem + 302px) / 2); }
+  }
+  .cad-stage:has(> .rt-toast.show) .cad-busy { top: 4.4rem; }
   .cad-note { position: absolute; inset: auto 1rem 3rem; padding: 0.6rem; background: var(--rt-bad-bg); color: var(--jek-red); }
   .cad-measure { position: absolute; right: 0.6rem; bottom: 0.5rem; min-width: 12rem; max-width: 20rem; padding: 0.4rem 0.6rem; font-size: 0.75rem; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); border-radius: 2px; }
   /* (the readout's tab: the one value, and an arrow to the rest) */
@@ -1101,6 +1113,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-measure dd { margin: 0; font-family: var(--jek-mono); text-align: right; }
   .cad-section { position: absolute; left: 50%; bottom: 2rem; transform: translateX(-50%); display: flex; gap: 0.5rem; align-items: center; font-size: 0.78rem; padding: 0.3rem 0.6rem; background: var(--rt-over); color: var(--rt-over-ink); border: 1px solid var(--rt-over-line); border-radius: 2px; }
   .cad-section[hidden] { display: none; }
+  .cad-section:not([hidden]) ~ .cad-hint { bottom: 4.6rem; }
+  .cad-section .cad-more { color: inherit; }
   .cad-diminput { position: absolute; z-index: 20; width: 100px; font: 12px var(--jek-mono); padding: 0.15rem 0.3rem; border: 2px solid var(--jek-orange); border-radius: 2px; background: var(--rt-surface); color: var(--jek-ink); }
   /* the view cube */
   .cad-cube { position: absolute; right: 12px; top: 8px; width: 120px; z-index: 6; display: grid; grid-template-columns: 22px 76px 22px; grid-template-rows: 16px 76px 16px auto; align-items: center; justify-items: center; }
@@ -1133,6 +1147,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .cad-seg button.on { background: var(--jek-orange); color: #fff; font-weight: 600; }
   .cad-selwrap { display: flex; gap: 0.2rem; }
   .cad-selbox { flex: 1; padding: 0.35rem 0.45rem; border: 1px solid var(--jek-line); border-radius: 3px; background: var(--jek-well); cursor: pointer; min-height: 1rem; line-height: 1.3; }
+  .cad-axes { display: flex; gap: 0.3rem; margin-top: 0.3rem; } .cad-axes .rt-btn { flex: 1; font-size: 0.72rem; padding: 0.15rem 0.3rem; }
   .cad-selbox.empty { color: var(--jek-ink-soft); }
   .cad-selbox.on { border: 2px solid var(--jek-orange); background: rgba(224, 137, 46, 0.12); }
   .cad-selclear { border: 0; background: none; color: var(--jek-ink-soft); cursor: pointer; font-size: 1rem; }
@@ -1159,7 +1174,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
     <div class="rt-toolbar" role="toolbar" aria-label="JEKcad controls">
       <div class="rt-row rt-bar">
         <a class="cad-space" id="btnSpace" href="/jek/tools/jeksuite.html#app=jekcad" target="jeksuite" title="JEKsuite: every part studio and bench you keep in the cloud (in its own tab)"><span class="cad-spacemark" aria-hidden="true"></span>JEKsuite</a>
-        <h1 class="rt-title"><a href="/jek/products/design-software/jekcad/" title="About JEKcad: its product page"><span class="jek-wm">JEK<b>cad</b></span></a></h1>
+        <h1 class="rt-title"><a href="/jek/products/design-software/jekcad/" target="_blank" rel="noopener" title="About JEKcad: its product page"><span class="jek-wm">JEK<b>cad</b></span></a></h1>
         <div class="rt-menubar" role="group" aria-label="Menus">
         <div class="rt-more">
           <button class="rt-btn rt-mbar" id="btnFile" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="fileMenu">File</button>
@@ -1226,10 +1241,10 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <button type="button" role="menuitem" id="btnHelpKeys" data-icon="keyboard">Mouse and keys</button>
             <button type="button" role="menuitem" id="btnNews" data-icon="star">What’s new</button>
             <div class="sep"></div>
-            <a role="menuitem" href="/jek/products/design-software/jekcad/" data-icon="info">About JEKcad</a>
-            <a role="menuitem" href="/jek/tools/jekray.html" data-icon="beam">JEKray, the optical bench</a>
-            <a role="menuitem" href="/jek/tools/jekion.html" data-icon="ion">JEKion, charged-particle optics</a>
-            <a role="menuitem" href="/jek/" data-icon="home">JEK Systems website</a>
+            <a role="menuitem" href="/jek/products/design-software/jekcad/" target="_blank" rel="noopener" data-icon="info">About JEKcad</a>
+            <a role="menuitem" href="/jek/tools/jekray.html" target="_blank" rel="noopener" data-icon="beam">JEKray, the optical bench</a>
+            <a role="menuitem" href="/jek/tools/jekion.html" target="_blank" rel="noopener" data-icon="ion">JEKion, charged-particle optics</a>
+            <a role="menuitem" href="/jek/" target="_blank" rel="noopener" data-icon="home">JEK Systems website</a>
             <div class="sep"></div>
             <span class="rt-menunote">JEKcad <span id="appVersion"></span> &middot; kernel: Open CASCADE Technology (LGPL-2.1) &middot; &copy; 2026 JEK Systems</span>
           </div>
@@ -1256,8 +1271,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
       <div class="rt-row cad-fbar" id="featureBar" role="group" aria-label="Features">
         <button type="button" class="rt-btn quiet cad-fbtn" data-feature="sketch" data-icon="sketch" title="Sketch on a plane or a flat face">Sketch</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="extrude" data-icon="extrude" title="Extrude sketch regions">Extrude</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="revolve" data-icon="revolve" title="Revolve sketch regions about a line">Revolve</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="extrude" data-icon="extrude" title="Give a closed sketch shape a depth">Extrude</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="revolve" data-icon="revolve" title="Turn a closed sketch shape about a line">Revolve</button>
         <button type="button" class="rt-btn quiet cad-fbtn" data-feature="sweep" data-icon="sweep" title="Sweep a profile along a path">Sweep</button>
         <button type="button" class="rt-btn quiet cad-fbtn" data-feature="loft" data-icon="loft" title="Loft through profiles">Loft</button>
         <span class="rt-qsep" aria-hidden="true"></span>
@@ -1323,9 +1338,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
         <canvas id="over" tabindex="0" aria-label="The model: click to select faces, edges and vertices; right-drag to orbit"></canvas>
         <div class="cad-dialog" id="featureDialog" hidden></div>
         <div class="cad-cube" id="viewCube" aria-label="View cube"><button type="button" class="cad-turn ccw" data-turn="ccw" title="Roll the view 15° anticlockwise" aria-label="Roll the view anticlockwise"><svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><path d="M19 4 Q9 4 6 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M1.5 9.5 L10 9 L6.5 15.5 Z" fill="currentColor"/></svg></button><button type="button" class="cad-turn cw" data-turn="cw" title="Roll the view 15° clockwise" aria-label="Roll the view clockwise"><svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><path d="M3 4 Q13 4 16 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M20.5 9.5 L12 9 L15.5 15.5 Z" fill="currentColor"/></svg></button><button type="button" class="cad-turn up" data-turn="up" title="Turn the view 15° up" aria-label="Turn the view up">▲</button><button type="button" class="cad-turn left" data-turn="left" title="Turn the view 15° left" aria-label="Turn the view left">◀</button><button type="button" class="cad-turn right" data-turn="right" title="Turn the view 15° right" aria-label="Turn the view right">▶</button><button type="button" class="cad-turn down" data-turn="down" title="Turn the view 15° down" aria-label="Turn the view down">▼</button><div class="cad-cubebtns"><button type="button" class="rt-btn quiet" data-view="iso" title="Isometric (7)">Iso</button><button type="button" class="rt-btn quiet" data-click="btnFit" title="Zoom to fit (F)">Fit</button></div></div>
-        <div class="cad-section" id="sectionCtl" hidden><label>Section <select id="secPlane"><option value="front">Front</option><option value="top">Top</option><option value="right">Right</option></select></label><input type="range" id="secAt" min="-50" max="50" step="0.1" value="0" aria-label="Where the section cuts"><span id="secAtOut">0 mm</span><label><input type="checkbox" id="secFlip"> Flip</label></div>
+        <div class="cad-section" id="sectionCtl" hidden><label>Section <select id="secPlane"><option value="front">Front</option><option value="top">Top</option><option value="right">Right</option></select></label><input type="range" id="secAt" min="-50" max="50" step="0.1" value="0" aria-label="Where the section cuts"><span id="secAtOut">0 mm</span><label><input type="checkbox" id="secFlip"> Flip</label><button type="button" class="cad-more" id="secClose" title="Close the section view" aria-label="Close the section view">×</button></div>
         <div class="cad-measure" id="measure" hidden aria-live="polite"></div>
-        <div class="cad-busy" id="busy" hidden>Regenerating…</div>
+        <div class="cad-busy" id="busy" role="status" hidden><span id="busyText">Regenerating…</span><button type="button" class="rt-btn" id="busyStop" title="Stop making this: the parts stay as they were" hidden>Stop</button></div>
         <p class="cad-note" id="viewNote" hidden></p>
         <div class="rt-benchtabs cad-tabs" id="tabBar" role="tablist" aria-label="Tabs: Part Studios and Assemblies"></div>
         <div class="cad-hint" id="hint"></div>
@@ -4390,6 +4405,8 @@ function makeKernel(oc) {
   }
   const props = (s, kind) => { const g = T(new oc.GProp_GProps()); if (kind === 'v') oc.BRepGProp.VolumeProperties(s, g, false, false, false); else if (kind === 'a') oc.BRepGProp.SurfaceProperties(s, g, false, false); else oc.BRepGProp.LinearProperties(s, g, false, false); return { m: g.Mass(), c: xyz(T(g.CentreOfMass())) }; };
   const bbox = s => { const b = T(new oc.Bnd_Box()); oc.BRepBndLib.Add(s, b, false); if (b.IsVoid()) return null; return [xyz(T(b.CornerMin())), xyz(T(b.CornerMax()))]; };
+  /* the box a shape just fits, its curves taken as they are (bbox allows for a curve's control points, which may lie off it) */
+  const tightBox = s => { try { const b = T(new oc.Bnd_Box()); oc.BRepBndLib.AddOptimal(s, b, false, false); if (!b.IsVoid()) return [xyz(T(b.CornerMin())), xyz(T(b.CornerMax()))]; } catch (err) { /* the looser one */ } return bbox(s); };
   const distance = (a, b) => { const d = T(new oc.BRepExtrema_DistShapeShape(a, b)); if (!d.IsDone()) return { d: Infinity }; return { d: d.Value(), p: xyz(T(d.PointOnShape1(1))), q: xyz(T(d.PointOnShape2(1))) }; };
   const vertexAt = p => T(new oc.BRepBuilderAPI_MakeVertex(pnt(p))).Vertex();
   const compound = shapes => { const c = new oc.TopoDS_Compound(), b = T(new oc.TopoDS_Builder()); b.MakeCompound(c); for (const s of shapes) b.Add(c, s); return c; };
@@ -5551,6 +5568,7 @@ function makeKernel(oc) {
     if (opts.preview && opts.preview.feature) {
       const pf = JSON.parse(JSON.stringify(opts.preview.feature));
       if (pf.type === 'sketch') { const pd = { features: [pf] }; prepareDoc(Object.assign({ variables: doc.variables }, pd)); }
+      if (opts.step) opts.step({ id: pf.id, preview: true });
       const r = runFeature(S, pf, vars);
       preview = { rep: r.rep, frame: r.S.frames[pf.id] || null };
       if (r.rep.ok) {
@@ -5707,7 +5725,7 @@ function makeKernel(oc) {
         const it = { kind: x.kind, part: x.id || x.b.id };
         if (x.kind === 'part') {
           const v = props(x.s, 'v'), a = props(x.s, 'a'), look = x.look;
-          Object.assign(it, { volume: v.m, area: a.m, centroid: v.c, density: look.density, mass: look.density ? v.m / 1000 * look.density : null, name: look.name, bbox: bbox(x.s) });
+          Object.assign(it, { volume: v.m, area: a.m, centroid: v.c, density: look.density, mass: look.density ? v.m / 1000 * look.density : null, name: look.name, bbox: tightBox(x.s) });
         } else if (x.kind === 'face') { const a = props(x.s, 'a'); Object.assign(it, { area: a.m, centroid: a.c, type: surfType(x.s) }); if (it.type === 'cylinder') { const s = T(new oc.BRepAdaptor_Surface(x.s, true)), cy = T(s.Cylinder()), ax = T(cy.Axis()); it.radius = cy.Radius(); it.axis = { p: xyz(T(ax.Location())), d: xyz(T(ax.Direction())) }; } if (it.type === 'plane') it.normal = faceFrame(x.s).n; }
         else if (x.kind === 'edge') { const l = props(x.s, 'l'); Object.assign(it, { length: l.m, type: curveType(x.s) }); if (it.type === 'circle') { const c = T(new oc.BRepAdaptor_Curve(x.s)); it.radius = T(c.Circle()).Radius(); } if (it.type === 'line') { const ln = lineOfEdge(x.s); it.dir = ln.d; it.at = ln.p; } else if (it.type === 'circle') it.axis = lineOfEdge(x.s); }
         else it.pt = xyz(T(oc.BRep_Tool.Pnt(x.s)));
@@ -6061,8 +6079,9 @@ function loadCad(base) {
   return kernelLoad;
 }
 /* one request: what it asks of the kernel */
-function cadRun(K, kind, a) {
-  if (kind === 'regen') return K.regen(a.doc, a.opts);
+/* (step: told as a regeneration goes, each feature about to be made, then the drawing of the parts) */
+function cadRun(K, kind, a, step) {
+  if (kind === 'regen') return K.regen(a.doc, step ? Object.assign({}, a.opts, { step }) : a.opts);
   if (kind === 'refs') return K.refs(a.picks);
   if (kind === 'measure') return K.measure(a.picks, a.doc);
   if (kind === 'step') return K.exportStep(a.parts);
@@ -6140,7 +6159,7 @@ function workerMain() {
     try {
       const K = await loadCad(args.base);
       if (kind === 'regen') await stepBefore(K, args);
-      const out = cadRun(K, kind, args);
+      const out = cadRun(K, kind, args, step => self.postMessage({ id, step }));
       self.postMessage({ id, out });
       // (after the answer: a studio that took a while is kept for next time)
       if (kind === 'regen' && args.opts && args.opts.keep && K.lastRan() > STEP_SLOW) stepKeep(K.snapshot());
@@ -6153,10 +6172,14 @@ if (IN_WORKER) { workerMain(); return; }
 /* ==========================================================================
    The page's side of the kernel worker: requests as promises, one at a time in order. A regeneration still
    waiting is replaced by a newer one (the last wins), so typing in a field never queues up stale models. The
-   worker is this same script run with JEKray's shim in front (on the dev page, the modules as a module worker);
-   if a worker cannot be made, the kernel runs on the page instead (the same code).
+   worker is this same script run with JEKray's shim in front (on the dev page, the modules as a module worker).
+   A worker that stops is started again and given its request once more; if it stops again before answering one, or
+   none can be made, the kernel runs on the page instead (the same code), and the page says so (KW.say). A
+   regeneration can be ended (kernelStop): its worker is, and the next request starts another.
    ========================================================================== */
-const KW = { w: null, failed: false, seq: 0, queue: [], busy: null, local: null, loads: 0 };
+const KW = { w: null, failed: false, seq: 0, queue: [], busy: null, local: null, loads: 0, fails: 0, last: null, cold: false, step: null, say: null };
+/* what the kernel says when it is past going on with (its memory spent, or a fault in it): it answers nothing after */
+const KW_DEAD = /memory access out of bounds|out of memory|unreachable|Aborted\(|table index is out of bounds|Cannot enlarge memory/i;
 const kernelBase = () => new URL(KERNEL_DIR, location.href).href;
 function cadWorker() {
   if (KW.w || KW.failed) return KW.w;
@@ -6168,7 +6191,7 @@ function cadWorker() {
     w.onmessage = kwReply;
     w.onerror = e => { e.preventDefault(); kwFail(e.message || 'the kernel worker stopped'); };
     KW.w = w;
-  } catch (err) { KW.failed = true; KW.w = null; }
+  } catch (err) { KW.failed = true; KW.w = null; if (KW.say) KW.say(); }
   return KW.w;
 }
 /* ask the kernel: kind ('regen', 'refs', 'measure', 'step', 'stl', 'project'), its arguments. slot 'regen'
@@ -6183,9 +6206,14 @@ function kernelAsk(kind, args, slot) {
 }
 /* is a request of this slot waiting or being worked on (a regeneration still to come back) */
 const kernelHas = slot => !!(KW.busy && KW.busy.slot === slot) || KW.queue.some(j => j.slot === slot);
+/* a document as it is now (a file brought in, which nothing changes, not copied again) */
+const docCopy = d => (d && Array.isArray(d.features) ? Object.assign(JSON.parse(JSON.stringify(Object.assign({}, d, { features: [] }))), { features: d.features.map(f => (typeof f.data === 'string' ? Object.assign(JSON.parse(JSON.stringify(Object.assign({}, f, { data: '' }))), { data: f.data }) : JSON.parse(JSON.stringify(f)))) }) : d);
 function kwPump() {
   if (KW.busy || !KW.queue.length) return;
-  const job = KW.queue.shift();
+  let job = KW.queue.shift();
+  // a new kernel knows no model: the one on the page is made in it before anything is asked about it
+  if (KW.cold && KW.last && job.kind !== 'regen') { KW.queue.unshift(job); job = { kind: 'regen', args: KW.last, resolve() {}, reject() {} }; }
+  if (job.kind === 'regen') { KW.cold = false; if (job.args !== KW.last) job.args = Object.assign({}, job.args, { doc: docCopy(job.args.doc) }); }
   KW.busy = job; job.id = ++KW.seq;
   const w = cadWorker();
   if (w) { w.postMessage({ id: job.id, kind: job.kind, args: job.args }); return; }
@@ -6197,17 +6225,34 @@ function kwPump() {
 }
 function kwDone(job, m) {
   if (KW.busy !== job) return;
-  KW.busy = null;
+  KW.busy = null; KW.fails = 0;
+  if (job.kind === 'regen' && !m.error) KW.last = job.args;
   if (m.error) job.reject(new Error(m.error)); else job.resolve(m.out);
   kwPump();
 }
-function kwReply(e) { const m = e.data || {}; if (KW.busy && m.id === KW.busy.id) kwDone(KW.busy, m); }
+function kwReply(e) {
+  const m = e.data || {}, job = KW.busy;
+  if (e.target !== KW.w || !job || m.id !== job.id) return;
+  if (m.step) { if (KW.step) KW.step(m.step, job); return; }
+  if (m.error && KW_DEAD.test(m.error)) kwFail(m.error); else kwDone(job, m);
+}
+function kwEnd() { try { KW.w.terminate(); } catch (err) { /* gone */ } KW.w = null; KW.cold = true; }
 function kwFail(msg) {
   const job = KW.busy;
-  try { KW.w.terminate(); } catch (err) { /* gone */ }
-  KW.w = null; KW.failed = true;
-  if (job) { KW.busy = null; job.reject(new Error(msg)); }
+  kwEnd(); KW.busy = null;
+  if (++KW.fails > 1) { KW.failed = true; if (KW.say) KW.say(msg); }
+  if (job) KW.queue.unshift(job);
   kwPump();
+}
+/* the request being worked on ended, by ending the worker (nothing else stops the kernel part way): it is refused, as
+   stopped; what waits goes to a new worker. False where there is nothing to end, or the kernel is on the page. */
+function kernelStop() {
+  const job = KW.busy;
+  if (!job || !KW.w) return false;
+  kwEnd(); KW.busy = null;
+  job.reject(Object.assign(new Error('stopped'), { stopped: true }));
+  kwPump();
+  return true;
 }
 const kernelBusy = () => !!KW.busy || KW.queue.length > 0;
 /* ==========================================================================
@@ -7113,6 +7158,9 @@ const app = {
   sel: [], hover: null, filter: 'any', history: [], future: [], result: null, error: null,
   editing: null,          // the feature dialog: { f (the feature as edited), at (its place), isNew, field (the active selection field) }
   sketch: null,           // the sketch being edited: see ui/sketcher.js
+  whole: null, part: false, // the last whole model made ({ doc, out }), and whether the one shown is only up to a dialog's or a sketch's place
+  kept: false,            // was the dialog last closed with OK
+  step: null,             // what the kernel is making now: { id, i } (a feature), or { draw } (the parts' meshes)
   picked: null,           // the feature clicked in the list (its id): its sketch's dimensions show on the model
   unsaved: false, regenAt: 0, regenMs: 0, regenCount: 0, busy: false,
 };
@@ -7195,22 +7243,60 @@ async function regenNow() {
   clearTimeout(regenTimer); regenQueued = false;
   if (app.asm && appHooks.cadAsmRegen) return appHooks.cadAsmRegen();
   if (app.drw && appHooks.cadDrwRegen) return appHooks.cadDrwRegen();
-  const t0 = performance.now(), opts = regenOpts();
-  app.busy = true; emit('busy');
+  const t0 = performance.now(), opts = regenOpts(), doc = app.doc, whole = opts.upto === undefined;
+  // (a dialog or a sketch closed: the parts as they were before it are back on the page until the new ones are made)
+  if (whole) holdParts();
+  app.busy = true; app.step = null; emit('busy');
   let out;
   try { out = await kernelAsk('regen', { doc: app.doc, opts }, 'regen'); }
-  catch (err) { app.error = err.message; app.busy = regenPending(); emit('busy'); toast('The model could not be made: ' + err.message, true); regenTold(null); return null; }
+  catch (err) {
+    app.error = err.message; app.busy = regenPending(); emit('busy'); regenTold(null);
+    if (err.stopped) toast('Stopped. The parts are as they were before this change.', false, { label: 'Make them now', fn: () => regenNow() });
+    else toast('The model could not be made: ' + err.message, true);
+    return null;
+  }
   if (!out) return null;                 // replaced by a newer request
   // a sketch whose shapes followed the model's edges (the kernel moved and solved it): the document takes it up
   for (const r of out.features) if (r.ok && r.info && r.info.ents) { const f = app.doc.features.find(x => x.id === r.id); if (f && f.type === 'sketch') { if (r.info.was) carryRegions(app.doc, f.id, r.info.was, r.info.ents); f.ents = r.info.ents; f.cons = r.info.cons; f.dims = r.info.dims; } }
-  app.result = out; app.error = null; app.busy = regenPending(); app.regenMs = performance.now() - t0; app.regenCount++;
+  app.result = out; app.part = !whole; if (whole) app.whole = { doc, out }; app.error = null; app.busy = regenPending(); app.regenMs = performance.now() - t0; app.regenCount++;
   // a selection of parts, faces or edges no longer there goes
   app.sel = app.sel.filter(s => !s.part || out.parts.some(p => p.id === s.part && (s.kind === 'part' || (s.kind === 'face' ? s.index < p.faceGroups.length / 2 : s.kind === 'edge' ? s.index < p.edgeGroups.length / 2 : s.index < p.verts.length / 3))));
   emit('busy'); emit('model', out);
   regenTold(out);
   return out;
 }
+/* while a feature's dialog or a sketch is open the model shown is the one before it: closed, the last whole model is
+   shown again until the kernel has made the new one (with no part in it, the new feature's preview stays) */
+function holdParts() {
+  const W = app.whole, pv = app.result && app.result.preview;
+  if (!app.part || !W || W.doc !== app.doc) return;
+  app.part = false;
+  app.result = Object.assign({}, W.out, { frames: Object.assign({}, W.out.frames, app.result.frames), preview: W.out.parts.length || !app.kept ? null : pv });
+  emit('model', app.result);
+}
 const applied = () => appliedCount(app.doc);
+/* ---------- the strip that says the kernel is at work: on what, and after a while a way to stop it ---------- */
+const STOP_AFTER = 1500;
+let busyFrom = 0, busyTimer = null;
+function busyShown() {
+  const b = document.getElementById('busy');
+  if (!b) return;
+  clearTimeout(busyTimer);
+  if (!app.busy) { busyFrom = 0; app.step = null; b.hidden = true; return; }
+  if (!busyFrom) busyFrom = performance.now();
+  const s = app.step, all = app.file.tabs.filter(t => t.features).concat({ features: [app.editing, app.sketch].filter(Boolean).map(E => E.f) }), d = s && s.id && all.find(t => t.features.some(f => f.id === s.id)), f = d && d.features.find(x => x.id === s.id);
+  document.getElementById('busyText').textContent = s && s.draw ? 'Drawing the parts…' : f ? 'Making ' + f.name + (s.i !== undefined && d.features.length > 1 ? ' (' + (s.i + 1) + ' of ' + d.features.length + ')' : '') + '…' : 'Regenerating…';
+  const left = STOP_AFTER - (performance.now() - busyFrom), can = !!KW.w && !!KW.busy;
+  document.getElementById('busyStop').hidden = left > 0 || !can;
+  if (left > 0) busyTimer = setTimeout(busyShown, left + 5);
+  b.hidden = false;
+}
+function wireBusy() {
+  on('busy', busyShown);
+  KW.step = s => { app.step = s; busyShown(); };
+  KW.say = () => toast('The kernel stopped twice, or could not start, in the background: it now runs on the page itself, which will not answer while a model is made. Reload the page to try again.', true);
+  document.getElementById('busyStop').addEventListener('click', () => kernelStop());
+}
 /* ---------- the toast ---------- */
 let toastTimer = null;
 /* action: { label, fn }, a button beside the words */
@@ -11426,6 +11512,8 @@ function openDocData(d, label, opts) {
   return true;
 }
 function newDocument() {
+  // (nothing in it yet, and nothing beside it: a new one would be the same, with an Undo step for nothing)
+  if (app.file.tabs.length === 1 && !app.sketch && !app.editing && !app.doc.features.length && !app.doc.variables.length && !cloud) { toast('This Part Studio is new already: nothing has been drawn in it'); return; }
   if (app.doc.features.length && !confirm('Start a new Part Studio? This one stays in Undo, and in its file if you saved it.')) return;
   checkpoint();
   openDocData(newDoc(), null, { fresh: true });
@@ -11537,6 +11625,7 @@ function wireFiles() {
   stage.addEventListener('drop', e => { e.preventDefault(); stage.classList.remove('dropping'); const f = e.dataTransfer.files[0]; if (f) openAnyFile(f); });
   const nm = document.getElementById('docName');
   nm.value = app.file.name;
+  nm.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') nm.value = app.file.name; nm.blur(); } });
   nm.addEventListener('change', () => { const v = nm.value.trim(); if (v && v !== app.file.name) { checkpoint(); app.file.name = v; changed(); } });
 }
 /* ==========================================================================
@@ -12978,7 +13067,7 @@ click('btnUndo', () => { if (app.sketch) emit('sketchUndo'); else undo(); }); cl
 click('btnNew', newDocument); click('btnOpen', openFile); click('btnSave', saveBench); click('btnSaveFile', saveFile); click('btnImportStep', () => importStep());
 click('btnExportStep', () => exportParts('step')); click('btnExportStl', () => exportParts('stl'));
 click('btnVariables', showVariables); click('btnFit', () => fit()); click('btnNormal', normalToSel);
-click('btnSection', () => sectionToggle());
+click('btnSection', () => sectionToggle()); click('secClose', () => sectionToggle());
 window.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !e.shiftKey) { e.preventDefault(); saveBench(); } });
 for (const b of document.querySelectorAll('[data-view]:not(.cad-cubeface)')) b.addEventListener('click', () => viewFrom(b.dataset.view));
 for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => { setMode(b.dataset.mode); bootModes(); });
@@ -13005,11 +13094,11 @@ function sideShown(open) {
 }
 click('sideTab', () => sideShown(document.getElementById('cadMain').classList.contains('side-off')));
 try { if (!TEST_MODE && localStorage.getItem(SIDE_KEY) === 'off') sideShown(false); } catch (err) { /* open */ }
-click('btnHelpKeys', () => document.getElementById('helpDialog').showModal());
+click('btnHelpKeys', () => { const d = document.getElementById('helpDialog'); d.showModal(); d.scrollTop = 0; for (const e of d.querySelectorAll('*')) if (e.scrollTop) e.scrollTop = 0; });
 click('helpClose', () => document.getElementById('helpDialog').close());
 on('history', () => { document.getElementById('btnUndo').disabled = !app.history.length && !app.sketch; document.getElementById('btnRedo').disabled = !app.future.length; });
 on('sketchUndo', () => { sketchUndo(); });
-on('busy', () => { const b = document.getElementById('busy'); if (b) b.hidden = !app.busy; });
+wireBusy();
 on('saved', () => { const d = document.getElementById('saveDot'); if (d) d.hidden = !app.unsaved; });
 on('doc', () => { const d = document.getElementById('saveDot'); if (d) d.hidden = !app.unsaved; const nm = document.getElementById('docName'); if (nm && document.activeElement !== nm) nm.value = app.file.name; });
 /* the section view: a plane and where along it */
@@ -13020,17 +13109,19 @@ function sectionToggle() {
   if (!on2) { setSection(null); return; }
   sectionApply();
 }
+// the section's slider spans the parts, along the way its plane faces (Front faces -y)
+function secRange() {
+  const n = STD_PLANES[document.getElementById('secPlane').value].n, at = (app.result ? app.result.parts : []).flatMap(p => p.bbox.map(b => b[0] * n[0] + b[1] * n[1] + b[2] * n[2])), r = document.getElementById('secAt');
+  if (at.length) { r.min = String(Math.floor(Math.min(...at) - 1)); r.max = String(Math.ceil(Math.max(...at) + 1)); }
+}
 function sectionApply() {
+  secRange();
   const pl = STD_PLANES[document.getElementById('secPlane').value], at = parseFloat(document.getElementById('secAt').value) || 0, flip = document.getElementById('secFlip').checked;
   setSection({ n: pl.n, o: pl.n.map(v => v * at), flip });
   document.getElementById('secAtOut').textContent = at.toFixed(1) + ' mm';
 }
 for (const id of ['secPlane', 'secAt', 'secFlip']) document.getElementById(id).addEventListener('input', sectionApply);
-on('model', out => { // the section's slider spans the parts
-  let lo = Infinity, hi = -Infinity;
-  for (const p of out.parts) for (const b of p.bbox) for (const v of b) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  const r = document.getElementById('secAt'); if (Number.isFinite(lo)) { r.min = String(Math.floor(lo - 1)); r.max = String(Math.ceil(hi + 1)); }
-});
+on('model', secRange);
 // the hint line: what the mouse does
 const hint = document.getElementById('hint');
 const ASM_HINT = 'Drag a part to move it · Ctrl-drag: turn it · Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Insert puts parts in; a mate joins two faces';

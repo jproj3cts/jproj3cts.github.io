@@ -20575,6 +20575,25 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'The scattering’s map of every direction has its whole title, and a scale for its colours',
+    why: 'the optical tweezers’ bead, its Scattering tab, Every direction: no title cut short, the floor of the scale and the strongest intensity under the map',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, W, D, until }) => {
+      let said = []; const P = W.CanvasRenderingContext2D.prototype, was = P.fillText;
+      P.fillText = function (t) { said.push(String(t)); return was.apply(this, arguments); };
+      const b = JSON.parse(getDemo('optical-tweezers')); b.elements.find(e => e.type === 'particle').scatView = 'map';
+      J.load(b); await J.settled(20000); J.select('Particle at the focus');
+      const press = t => [...D.querySelectorAll('button')].find(q => q.textContent.trim() === t);
+      await until(() => press('Scattering')); press('Scattering').click(); await until(() => press('Every direction'));
+      await until(() => D.querySelector('.rt-readout dl') && /Scattered/.test(D.querySelector('.rt-readout dl').textContent), 300);
+      said = []; press('Every direction').click();
+      await until(() => { if (said.some(t => /angle from the beam/.test(t))) return true; said = []; press('Every direction').click(); return false; }, 100);
+      const ok = said.some(t => /^round the beam .*up$/.test(t)) && !said.some(t => /…$/.test(t)) && said.some(t => /^−\d+ dB$/.test(t)) && said.some(t => /^0 dB, .* W\/sr$/.test(t));
+      if (!ok) console.warn('map', JSON.stringify(said));
+      return ok ? 1 : 0;
+    }),
+  },
   { group: 'Smoothness' },
   {
     name: 'The first 3D view is got ready while the 2D bench goes on working, and going back or to another tab leaves nothing behind',

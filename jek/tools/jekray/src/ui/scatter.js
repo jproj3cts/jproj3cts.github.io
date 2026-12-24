@@ -601,13 +601,13 @@ function drawPolar(cv, el, S, which) {
 }
 /* the pattern over every direction: the angle from the beam across, the angle round it up */
 function drawScatMap(cv, el, S) {
-  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = Math.min(260, Math.round(w * 0.8)), c = cv.getContext('2d');
-  cv.style.height = hgt + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr);
-  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = Math.min(260, Math.round(w * 0.8)), key = 30, c = cv.getContext('2d');       // (key: its colours' scale, under it)
+  cv.style.height = hgt + key + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round((hgt + key) * dpr);
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt + key);
   cv._csv = null;
   if (!S || !S.map) return;
   const M = S.map, dB = scatDbOf(el.scatScale), log = dB > 0;
-  const sxA = { kind: 'plain', title: 'angle from the beam (°)' }, syA = { kind: 'plain', title: S.dir && Math.abs(S.dir[2]) > 1e-9 ? 'round the beam (°): 0 across it level, 90 up from it' : 'round the beam (°): 0 across in the plane, 90 up' };
+  const sxA = { kind: 'plain', title: 'angle from the beam (°)' }, syA = { kind: 'plain', title: S.dir && Math.abs(S.dir[2]) > 1e-9 ? 'round the beam (°): 0 level, 90 up from it' : 'round the beam (°): 0 in the plane, 90 up' };
   const A = plotArea(c, w, hgt, [0, 360], syA);
   let mx = 0; for (const v of M.I) if (v > mx) mx = v;
   if (!(mx > 0)) return;
@@ -627,6 +627,11 @@ function drawScatMap(cv, el, S) {
   const off = document.createElement('canvas'); off.width = W2; off.height = H2; off.getContext('2d').putImageData(img, 0, 0);
   c.imageSmoothingEnabled = true; c.drawImage(off, A.l, A.t, A.w, A.h);
   drawAxes(c, A, [0, 180], [0, 360], sxA, syA, { noGrid: true });
+  // what its colours stand for: a bar of them from the floor to the brightest direction
+  for (let i = 0; i < A.w; i++) { c.fillStyle = 'rgb(' + magma(i / Math.max(1, A.w - 1)).map(Math.round).join() + ')'; c.fillRect(A.l + i, hgt + 6, 1.5, 7); }
+  c.font = axisFont(); c.fillStyle = getCss('--jek-ink-soft'); c.textBaseline = 'alphabetic';
+  c.textAlign = 'left'; c.fillText(log ? '\u2212' + dB + ' dB' : '0', A.l, hgt + 25);
+  c.textAlign = 'right'; c.fillText((log ? '0 dB, ' : '') + scatSig(mx, 3) + ' W/sr', A.l + A.w, hgt + 25);
   plotCsv(cv, el.name + ' scattering map', ['angle from the beam (deg)', 'angle round the beam (deg)', 'intensity (W/sr)'],
     () => { const out = []; for (let i = nT - 1; i >= 0; i--) for (let j = 0; j < nP; j++) out.push([th[i], M.phi[j], M.I[i * nP + j]]); return out; });
 }

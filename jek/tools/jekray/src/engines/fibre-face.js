@@ -1468,16 +1468,16 @@ export function gaussScreen(el, nb, rays, bins) {
       for (const { x: u, d: du, b } of U) for (const { x: v, d: dw } of V) {
         const k = g[0].b.lmw * du * dw;
         let sr = 0, si = 0, pr = 0, pi = 0, xr = 0, xi = 0, ii = 0;
-        const Es = g.length > 1 ? [] : null;
         for (const A of g) {
           // (light cut on its way: the share of the cell its cuts let it reach, as a detector counts it)
           const c = A.cut ? Math.sqrt(cellShare(A.cut, u, v, du / 2, dw / 2)) : 1;
-          if (!c) { if (Es) Es.push(NO_FIELD); continue; }
+          if (!c) continue;
           const F = arrivalField(A, u, v, true), E = c < 1 ? [F[0] * c, F[1] * c, F[2] * c, F[3] * c] : F;
-          sr += E[0]; si += E[1]; pr += E[2]; pi += E[3]; ii += E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3]; if (Es) Es.push(E);
+          // (each against the sum of those before it: every pair once, without going through them two by two)
+          xr += sr * E[0] + si * E[1] + pr * E[2] + pi * E[3]; xi += si * E[0] - sr * E[1] + pi * E[2] - pr * E[3];
+          sr += E[0]; si += E[1]; pr += E[2]; pi += E[3]; ii += E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3];
         }
         if (!ii) continue;
-        if (Es) for (let x = 0; x < Es.length; x++) for (let y = x + 1; y < Es.length; y++) { const E = Es[x], F = Es[y]; xr += E[0] * F[0] + E[1] * F[1] + E[2] * F[2] + E[3] * F[3]; xi += E[1] * F[0] - E[0] * F[1] + E[3] * F[2] - E[2] * F[3]; }
         const Is = sr * sr + si * si, Ip = pr * pr + pi * pi, w = (Is + Ip) * k;
         coh[b] += w; inc[b] += ii * k; cross[b] += 2 * Math.hypot(xr, xi) * k;
         W0 += w; m1 += w * u; mv += w * v; m2 += w * u * u; nmAdd(nm, w, u, 0, ii * k);

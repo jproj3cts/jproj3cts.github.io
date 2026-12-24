@@ -1185,14 +1185,14 @@ export function addConstraint(t) {
     toast(r.why === 'already' ? CON_SAID[t] + ' already: nothing was added'
       : both ? 'A line held ' + other + ' cannot be ' + t + ' as well: delete its ' + other + ' mark first'
         : stops.length ? 'That cannot hold with ' + stopWords(stops) + ': not added. ' + (stops.length === 1 ? 'Delete it first: it is marked red' : 'Delete one of them first: they are marked red')
-          : r.why === 'loop' ? 'That would make the spline cross itself: not added. Move its points nearer to how you want it first'
-            : r.why === 'collapse' ? 'That would shrink a shape to nothing with the others: not added'
-              : r.why === 'jump' ? 'That would throw the shapes far out of place: not added. Move them nearer to how you want them first' : 'That constraint cannot hold with the others (over-constrained): not added' + (holds.length ? '. What holds these shapes is marked red' : ''), true);
+          : r.why === 'collapse' ? 'That would shrink a shape to nothing with the others: not added'
+            : r.why === 'jump' ? 'That would throw the shapes far out of place: not added. Move them nearer to how you want them first' : 'That constraint cannot hold with the others (over-constrained): not added' + (holds.length ? '. What holds these shapes is marked red' : ''), true);
     return;
   }
   SK.selDone = true;
   resolve();
-  if (r.bent) toast('Added. The spline’s points moved up to ' + fmtNum(r.bent, r.bent < 10 ? 1 : 0) + ' mm to bend so. Undo (Ctrl+Z) puts them back');
+  if (r.loop) toast('Added, but the spline crosses itself now. Undo (Ctrl+Z) puts it back: move its points nearer to how you want it, then add it again', true);
+  else if (r.bent) toast('Added. The spline’s points moved up to ' + fmtNum(r.bent, r.bent < 10 ? 1 : 0) + ' mm to bend so. Undo (Ctrl+Z) puts them back');
 }
 /* the constraints and dimensions in the way of another, in words: up to three of them */
 function stopWords(xs) {

@@ -645,9 +645,9 @@ function endSide(ents, c) {
   return Math.hypot(q[0] - p[0], q[1] - p[1]);
 }
 /* constraints put on a sketch: the shapes solved as gently as they can be, and nothing changed at all if they are held
-   already ('already'), cannot hold with the others ('clash'), or hold only with a shape shrunk to nothing ('collapse'),
-   thrown far off ('jump') or a spline crossing itself ('loop'). { ok, why, bent (how far a spline's points had to go,
-   where that is more than a quarter of its size) } */
+   already ('already'), cannot hold with the others ('clash'), or hold only with a shape shrunk to nothing ('collapse')
+   or thrown far off ('jump'). { ok, why, bent (how far a spline's points had to go, where that is more than a quarter of
+   its size), loop (a spline crosses itself now: only where no other way was found) } */
 export function addCons(sk, made, until) {
   const fresh = made.filter((c, i) => !sk.cons.some(x => sameCon(x, c)) && !made.slice(0, i).some(x => sameCon(x, c)));
   if (!fresh.length) return { ok: false, why: 'already' };
@@ -685,20 +685,22 @@ export function addCons(sk, made, until) {
   }
   // (a spline has many ways to bend: of those that hold, the one that moves its points least, and
   // the shapes it meets hardly at all)
-  let why = 'clash', best = null, least = Infinity;
+  let why = 'clash', best = null, least = Infinity, loop = null, leastLoop = Infinity;
   for (const way of ways.concat(turns)) {
     const es = JSON.parse(JSON.stringify(was)), r = way(es), harm = r.ok ? solveHarm(was, es, curved, sk.ents) : null;
-    if (harm && !turns.includes(way) && why !== 'collapse' && !(why === 'loop' && harm === 'jump')) why = harm;
-    if (!r.ok || harm) continue;
+    if (harm && harm !== 'loop' && !turns.includes(way) && why !== 'collapse') why = harm;
+    if (!r.ok || (harm && harm !== 'loop')) continue;
     let moved = !curved ? 0 : Math.max(...es.map((e, i) => { const at = (x, k) => hpt(new Map([[x.id, x]]), { e: x.id, k }), d = entKeys(e).map(k => { const p = at(e, k), q = at(was[i], k); return Math.hypot(p[0] - q[0], p[1] - q[1]); }); return e.t === 'spline' ? Math.max(...d) : 10 * Math.max(Math.abs((e.r || 0) - (was[i].r || 0)), ...d); }));
     // (nor its first side shrunk to next to nothing, which is how one drawn doubled back gets round with the least movement)
     for (const c of fresh) if (c.end) moved *= Math.max(1, endSide(was, c) / Math.max(1e-9, endSide(es, c)) / 2);
+    if (harm) { if (moved < leastLoop) { leastLoop = moved; loop = es; } continue; }
     if (moved < least) { least = moved; best = es; }
     if (!curved) break;
   }
+  const looped = !best && !!loop; if (looped) best = loop;
   if (best) {
     const bent = !curved ? 0 : Math.max(0, ...best.filter(e => e.t === 'spline' && !e.of).map(e => { const a = E.get(e.id), m = ptsMoved(a, e), size = i => Math.max(...a.pts.map(p => p[i])) - Math.min(...a.pts.map(p => p[i])); return m > Math.hypot(size(0), size(1)) / 4 ? m : 0; }));
-    const B = new Map(best.map(e => [e.id, e])); sk.ents = sk.ents.map(e => B.get(e.id) || e); sk.cons = sk.cons.concat(fresh); return bent ? { ok: true, bent } : { ok: true };
+    const B = new Map(best.map(e => [e.id, e])); sk.ents = sk.ents.map(e => B.get(e.id) || e); sk.cons = sk.cons.concat(fresh); return Object.assign({ ok: true }, bent ? { bent } : {}, looped ? { loop: true } : {});
   }
   return { ok: false, why };
 }

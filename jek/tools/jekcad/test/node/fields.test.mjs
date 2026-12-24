@@ -183,7 +183,7 @@ const on = (sp, first, w) => { const A = splineEnd(sp, first), s = first ? 1 : -
 test('a new Tangent or Curvature from an arc’s or a line’s own end leaves straight on, however it was drawn (CB-96)', () => {
   // [the shape, its end, where that is, the way it runs out there]
   const cases = [[A1, 'p1', [0, 10], [-1, 0]], [A1, 'p0', [10, 0], [0, -1]], [L1, 'b', [0, 0], [1, 0]], [L1, 'a', [-20, 0], [-1, 0]]];
-  let cusps = 0, loops = 0;
+  let cusps = 0;
   for (const [shape, end, p, w] of cases) for (const t of ['tangent', 'curvature']) for (const cv of [false, true]) for (const first of [true, false]) for (const deg of [180, 170, 120, 60, 0, -60, -120, -170]) {
     const o = shape(), c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), u = [w[0] * c - w[1] * s, w[0] * s + w[1] * c], n = [-u[1], u[0]];
     const pts = [[0, 0], [8, 1], [16, -2], [26, 3]].map(q => [p[0] + u[0] * q[0] + n[0] * q[1], p[1] + u[1] * q[0] + n[1] * q[1]]);
@@ -196,13 +196,10 @@ test('a new Tangent or Curvature from an arc’s or a line’s own end leaves st
       return { got, sk, d: on(sk.ents[1], first, way) };
     }, say = [o.t, end, t, cv, first, deg].join(' ');
     assert.equal(endNear(o, p, 0.01), end);
-    const r = make(true);
-    // (one drawn well back over the shape that could only run straight on by crossing itself is refused, and left as it was: CB-207)
-    if (r.got.why === 'loop') { loops++; assert.ok(Math.abs(deg) >= 120, say); assert.deepEqual(r.sk.ents[1].pts, pts, say); assert.equal(r.sk.cons.length, 2, say); continue; }
-    assert.ok(r.got.ok, say + JSON.stringify(r.got)); near(r.d, 1, 1e-6, say);
+    const r = make(true); assert.ok(r.got.ok, say + JSON.stringify(r.got)); near(r.d, 1, 1e-6, say);
     if (make(false).d < 0) cusps++;
   }
-  assert.ok(cusps > 0, 'without it some double back'); assert.ok(loops <= 12, loops + ' of 256 refused');
+  assert.ok(cusps > 0, 'without it some double back');
 });
 test('a Curvature added over a Tangent from before turns the spline the right way; dragged about, it stays so (CB-96)', () => {
   const r = [{ e: 's', k: 'q0' }, { e: 'a' }], sk = { ents: [A1(), { id: 's', t: 'spline', pts: [[0, 10], [9, 10.4], [14, 18], [25, 20]] }], cons: [{ id: 'j', t: 'coincident', r: [{ e: 's', k: 'q0' }, { e: 'a', k: 'p1' }] }], dims: [] };

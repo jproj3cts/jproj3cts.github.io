@@ -674,14 +674,14 @@ test('tangent added by hand: a circle nothing sizes keeps its size, and gives wa
   const at = (id, e, k, p) => Object.assign(held(id, 'fix', { e, k }), { at: p }), tied = { ents: [line('l', [-40, -20], [40, -20]), ring('c', [0, 0], 10)], cons: [at('1', 'l', 'a', [-40, -20]), at('2', 'l', 'b', [40, -20]), at('3', 'c', 'c', [0, 0])], dims: [] };
   assert.ok(addCons(tied, [held('t', 'tangent', { e: 'l' }, { e: 'c' })]).ok); near(tied.ents[1].r, 20, 1e-5);
 });
-test('curvature that would make a spline cross itself is met another way, or refused, and how far its points went is given (CB-207)', () => {
+test('curvature that would make a spline cross itself is met another way where there is one, and it is said where there is not and how far its points went (CB-207)', () => {
   const crosses = P => P.some((p, i) => P.some((q, j) => { if (j < i + 2 || !P[i + 1] || !P[j + 1]) return false; const s = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])); return s(p, P[i + 1], q) * s(p, P[i + 1], P[j + 1]) < 0 && s(q, P[j + 1], p) * s(q, P[j + 1], P[i + 1]) < 0; }));
   for (const far of [[8, 18], [2, 25], [14, 10], [-2, 14]]) {
     const pts = [[-10, 0], far, [26, -6], [42, 12]], sk = { ents: [{ id: 'a', t: 'arc', c: [-25, 0], r: 15, a0: 0, a1: 180 }, { id: 's', t: 'spline', pts: pts.map(p => p.slice()) }], cons: [held('j', 'coincident', { e: 's', k: 'q0' }, { e: 'a', k: 'p0' })], dims: [] };
     assert.ok(!crosses(curvePts(sk.ents[1], 3)));
     const r = addCons(sk, [Object.assign(held('t', 'tangent', { e: 's', k: 'q0' }, { e: 'a' }), { end: 'p0' }), held('k', 'curvature', { e: 's', k: 'q0' }, { e: 'a' })]), P = sk.ents[1].pts, moved = Math.max(...P.map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])));
-    assert.ok(!crosses(curvePts(sk.ents[1], 3)), 'no loop from ' + far);
-    if (r.ok) near(r.bent || 0, moved, 1e-9, 'said'); else assert.ok(moved === 0 && /loop|jump/.test(r.why), r.why);
+    assert.equal(crosses(curvePts(sk.ents[1], 3)), !!r.loop, 'a loop is said, from ' + far); if (far[1] === 18) assert.ok(r.ok && !r.loop, 'the one reported');
+    if (r.ok) near(r.bent || 0, moved, 1e-9, 'said'); else assert.ok(moved === 0 && /jump/.test(r.why), r.why);
   }
 });
 test('a constraint that clashes: which of the others are in its way; two loose lines square to each other can be made parallel (CB-208)', () => {

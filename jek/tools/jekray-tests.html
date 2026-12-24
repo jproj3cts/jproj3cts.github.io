@@ -20002,6 +20002,26 @@ const TESTS = [
     },
   },
   {
+    name: 'A part dropped that is bigger than the view stays where it was dropped, the bench no smaller than takes it in',
+    why: 'an oscilloscope dropped on an empty bench was centred in the view and the bench made ten times smaller, away from the pointer (1 when its middle is within 60 px of the pointer, it fills over half the view, and a lens dropped moves nothing)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), frames = async () => { for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const view = () => { const S = J.serialize(), v = S.view || S.benches[0].view; return [v.cx, v.cy, v.scale]; };
+      const drop = async key => {
+        J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 7.4 }, elements: [] }); await frames();
+        const r = cv.getBoundingClientRect(), x = r.left + r.width * 0.5 + 30, y = r.top + r.height * 0.55, dt = new W.DataTransfer(); dt.setData('application/x-jekray-part', key);
+        for (const t of ['dragover', 'drop']) cv.dispatchEvent(new W.DragEvent(t, { dataTransfer: dt, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+        const el = J.serialize().elements[0], p = J.elScreen(el.name), v = view(), q = [cv.clientWidth, cv.clientHeight]; await frames();
+        return { off: Math.hypot(p[0] + r.left - x, p[1] + r.top - y), v, q };
+      };
+      const a = await drop('elec:scope'), b = await drop('lens');
+      const ok = a.off < 60 && a.v[2] < 7.4 && a.v[2] > 0.9 && b.off < 6 && b.v[2] === 7.4;
+      if (!ok) console.log('dropped part', JSON.stringify([a, b]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The wheel over the overview map zooms the bench about the middle of the view',
     why: 'the map comes up under the pointer as the bench is zoomed in, and the wheel did nothing from then on: the scale after a turn of 100 over it is e^0.15 of what it was, the middle where it was (1 when both hold)',
     want: 1, tol: 0, unit: '',

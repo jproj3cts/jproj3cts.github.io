@@ -680,18 +680,21 @@ function stageClear() {
   return { mL, mR, mT, mB, vw: Math.max(80, W - mL - mR), vh: Math.max(80, H - mT - mB) };
 }
 /* a part just added that is far bigger than the view (an instrument at a lens's zoom): zoomed out to take it. The first
-   part on its tab is given room for the next beside it; with others there, the view moves no more than takes the part in */
-export function viewTakes(el) {
+   part on its tab is given room for the next beside it; with others there, the view moves no more than takes the part in.
+   One dropped at a point of the page (at) stays under the pointer, the bench made smaller about it, but for what brings
+   its edges in */
+export function viewTakes(el, at) {
   if (V3D.active()) return;
   const B = worldBox(el), { mL, mR, mT, mB, vw, vh } = stageClear(), s0 = V().scale;
   for (let i = 0; i < portsOf(el).length; i++) { const Q = portWorld(el, i); B.x0 = Math.min(B.x0, Q.x); B.x1 = Math.max(B.x1, Q.x); B.y0 = Math.min(B.y0, Q.y); B.y1 = Math.max(B.y1, Q.y); }
-  const w = B.x1 - B.x0, hh = B.y1 - B.y0, first = !project.elements.some(e => e !== el && onTab(e)), most = first ? 0.7 : 1;
+  const w = B.x1 - B.x0, hh = B.y1 - B.y0, first = !project.elements.some(e => e !== el && onTab(e)), most = first && !at ? 0.7 : 1;
   if (!(w * s0 > most * vw || hh * s0 > most * vh)) return;
-  const s = Math.max(0.05, Math.min(vw / w, vh / hh) * (first ? 0.35 : 0.95));
-  if (first) Object.assign(V(), { cx: (B.x0 + B.x1) / 2 - (mL - mR) / (2 * s), cy: (B.y0 + B.y1) / 2 + (mT - mB) / (2 * s), scale: s });
+  const s = Math.max(0.05, Math.min(vw / w, vh / hh) * (!first ? 0.95 : at ? 0.6 : 0.35));
+  if (first && !at) Object.assign(V(), { cx: (B.x0 + B.x1) / 2 - (mL - mR) / (2 * s), cy: (B.y0 + B.y1) / 2 + (mT - mB) / (2 * s), scale: s });
   else {
     // (the point in the middle of the view stays there, but for what brings the part's edges in)
     const fit = (c, lo, hi) => Math.min(Math.max(c, lo), Math.max(lo, hi));
+    if (at) { const r = canvas.getBoundingClientRect(); Object.assign(V(), { cx: el.x - (at[0] - r.left - W / 2) / s, cy: el.y + (at[1] - r.top - H / 2) / s }); }
     Object.assign(V(), { cx: fit(V().cx, B.x1 - (W / 2 - mR) / s, B.x0 + (W / 2 - mL) / s), cy: fit(V().cy, B.y1 - (H / 2 - mT) / s, B.y0 + (H / 2 - mB) / s), scale: s });
   }
   scheduleSave(); requestRender();

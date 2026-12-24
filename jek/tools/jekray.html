@@ -1057,6 +1057,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-v3dkey .tk span:first-child { transform: none; } .rt-v3dkey .tk span:last-child { transform: translateX(-100%); }
   .rt-v3dkey b.sc { display: block; margin-top: 5px; }
   .rt-v3dkey .rd { margin-top: 3px; color: var(--rt-over-ink); font-weight: 600; min-height: 1.35em; }
+  /* the pointer over the empty table: a left drag there draws a selection box, or on a trackpad turns the view (view3d.js) */
+  .rt-stage canvas.rt-v3d { cursor: default; }
+  .rt-stage canvas.rt-v3d.turns { cursor: grab; }
   .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 5;   /* (under the parts' list, .rt-flyout) */ max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
   .rt-v3dhint[hidden] { display: none; }
   /* a bar short of room gives up its fit and measure icons (the shared sheet): in 3D, easily lost in, Fit stays */
@@ -1086,6 +1089,10 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-close:hover { color: #fff; background: var(--jek-red); border-color: var(--jek-red); }
   .rt-pin:focus-visible { outline: none; box-shadow: var(--jek-focus); }
   .rt-pinned h2 { cursor: pointer; }
+  /* a panel's title row, with its pin and its close, stays at the top as the panel scrolls (a phone's sheet has its own, in
+     the shared sheet); what is scrolled to or given the keyboard stops under it */
+  .rt-panel { scroll-padding: 3rem 0 0.5rem; }
+  .rt-panel > h2 { position: sticky; top: -1rem; z-index: 2; margin: -0.6rem -1.1rem 0.4rem; padding: 0.35rem 1.1rem; background: var(--jek-panel); }
   .rt-cavity { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--jek-line); }
   .rt-tabs + .rt-cavity { margin-top: 0.25rem; border-top: none; padding-top: 0; }
   .rt-tab.cav { border: 1.5px solid var(--jek-orange); border-radius: 2px; margin-left: 0.4rem; color: var(--jek-orange); }
@@ -2691,7 +2698,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
           <button data-path="Tools › Optics designer" type="button" role="menuitem" id="btnNewLens" data-ws="lens" data-icon="new" title="An assembly to design: a stop and a singlet to start from, in the Optics designer">Optics designer, new…</button>
           <button data-path="Tools › Optics designer" type="button" role="menuitem" id="btnLensOfSel" data-ws="lens" data-icon="open" title="The selected lenses, mirrors and stops, on one axis, designed as one in the Optics designer">Optics designer, of the selection</button>
           <button data-path="Settings › Bench settings" type="button" role="menuitemcheckbox" id="btnSquare" aria-checked="false" data-icon="check" title="New fibres, wires and waveguides laid square, as in a schematic: click for each corner. Links already laid keep their own way; a link’s panel changes it">Lay new links square</button>
-          <button data-path="View › Display" type="button" role="menuitemcheckbox" id="btnLightFade" aria-checked="true" data-icon="check" title="Each ray and beam outline as bright as the power it carries, against the brightest source on the bench">Fade weak rays and beams</button>
+          <button data-path="View › Display" type="button" role="menuitemcheckbox" id="btnLightFade" aria-checked="true" data-icon="check" title="Each ray and beam outline as bright as the power it carries, against the brightest source on the bench. Off: against its own source, and never gone. Sources equally strong look the same either way, but for light under a ten-thousandth">Fade weak rays and beams</button>
           <button data-path="View › Display" type="button" role="menuitem" id="btnNamesUp" data-icon="blank" title="Parts' names bigger on the bench, at every zoom">Larger names</button>
           <button data-path="View › Display" type="button" role="menuitem" id="btnNamesDown" data-icon="blank" title="Parts' names smaller on the bench, at every zoom">Smaller names</button>
           <button data-path="View › Display" type="button" role="menuitemcheckbox" id="btnNames" aria-checked="true" data-icon="check" title="The parts' names on the 2D bench (Names in 3D is in the View menu)">Names on the bench</button>
@@ -28733,8 +28740,18 @@ function getPath(el, path) {
   if (path === 'outer' && isHoused(el)) return rotatorOD(el);          // (as it stands: round an aperture set wider than it was)
   let o = el;
   for (const k of path.split('.')) { if (o === null || o === undefined) return undefined; o = o[k]; }
-  return o;
+  return o === undefined ? absentIs(el, path) : o;
 }
+/* Settings a part keeps only once they are given, by the parts that have them: what each is while it is not kept. A number
+   is what it counts as (a source with no Angular size is a point: 0); null, that it has none (a mirror passes what it does
+   not reflect). Read as such, a sweep of one has a place to stand at and to go back to; as nothing at all it read NaN,
+   would not play, and was lost with the file */
+const ABSENT = { angularSize: [0, 'source'], height: [0, 'mirror'], hole: [0, 'mirror'], transmit: [null, 'mirror'], fresnel: [null, 'lens'], lift: [0, 'fcomp', 'elec', 'pic'],
+  modBw: [0, 'source', 'fcomp', 'eom'], fmBw: [0, 'source', 'fcomp'], fmF0: [0, 'source', 'fcomp'], fmQ: [10, 'source', 'fcomp'], rfBw: [0, 'aom', 'fcomp'],
+  steerF0: [0, 'mirror'], steerQ: [10, 'mirror'], piezoF0: [0, 'mirror', 'fcomp'], piezoQ: [10, 'mirror', 'fcomp'] };
+const absentIs = (el, path) => { const A = ABSENT[path.slice(path.lastIndexOf('.') + 1)]; return A && A.includes(el.type, 1) ? A[0] : undefined; };
+/* whether a setting is one of those and not kept now: its box is blank */
+const notKept = (el, path) => { if (absentIs(el, path) === undefined) return false; const keys = path.split('.'), last = keys.pop(); return keys.reduce((o, k) => (o ? o[k] : o), el)?.[last] === undefined; };
 /* a face's settings asked for past what it can reach, kept until this run of settings is over: several set one after
    another (a sweep's step, a bench put back) are each had once the others allow it, whatever their order */
 let asked = null;
@@ -28777,6 +28794,7 @@ function setOne(el, path, v) {
   for (const k of keys) { o = o[k]; if (!o) return; }
   if (last === 'R') v = (v === null || v === 0 || !isFinite(v)) ? null : v;
   else if (last === 'semi' && (v === null || !(v > 0))) v = null;      // a surface's clear radius: blank is the lens's own
+  else if (v === null && absentIs(el, path) === null) { delete o[last]; return; }       // (none again: its box emptied, a sweep's way back)
   else if (v === null || !isFinite(v)) return;
   switch (last) {
     case 'wavelength':
@@ -29132,9 +29150,10 @@ function sweepMoved(el, path) { const r = beganOf(el, path); if (r) { r.at = get
 /* whether a setting stands at a place a sweep left it (the play, or its row's slider), not one it was put at (placed): that
    is no place anyone chose, so a drag from it goes to whole steps of the bench (ui/pointer.js snapMove) */
 const sweepLeft = (el, path) => { const r = beganOf(el, path); return !!(r && r.on && !r.placed && r.at !== r.v && r.at === getPath(el, path)); };
+/* where a sweep began, to go back to (null: where the setting has none, a flat face); undefined, no way back is wanted */
 function sweepBack(el, path) {
   const r = began.get(el) && began.get(el)[path];
-  return r && r.on && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : null;
+  return r && r.on && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : undefined;
 }
 /* While a sweep plays (or the bench stands at a step being rendered for one), its setting is the clock's. What is kept of
    the bench, saved or for Undo, has each as it was before its sweep began: these are those settings, "id|path" → value.
@@ -37422,7 +37441,7 @@ const V3D = (() => {
     if (D || typeof document === 'undefined') return;
     const stage = document.getElementById('stage'), bench = document.getElementById('bench');
     if (!stage || !bench) return;
-    const cv = h('canvas', { class: 'rt-v3d', tabindex: '0', hidden: true, 'aria-label': '3D view of this tab. Right-drag to turn it, middle-drag to pan, scroll to zoom, click a part to select it.' });
+    const cv = h('canvas', { class: 'rt-v3d', tabindex: '0', hidden: true, 'aria-label': '3D view of this tab. Right-drag to turn it, middle-drag or Ctrl+right-drag to pan, scroll to zoom, click a part to select it.' });
     bench.after(cv);
     const b2 = h('button', { type: 'button', class: 'on', 'aria-pressed': 'true', title: 'The bench, from above (2D)', onclick: () => setOn(false) }, '2D');
     const b3 = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => setOn(true) }, '3D');
@@ -37430,7 +37449,7 @@ const V3D = (() => {
     // the view's buttons, in the page's bar (page.html: Fly, the mouse, a picture); its parts' names in View; Fit is the bar's own
     const byId = id => document.getElementById(id) || h('button', { type: 'button', hidden: true });
     const flyBtn = byId('btn3dFly'), mouse = byId('btn3dMouse'), pngBtn = byId('btn3dPng'), nm = byId('btnNames3d');
-    const mouseSet = () => { mouse.setAttribute('aria-pressed', String(ctrl === 'trackpad')); mouse.classList.toggle('on', ctrl === 'trackpad');
+    const mouseSet = () => { mouse.setAttribute('aria-pressed', String(ctrl === 'trackpad')); mouse.classList.toggle('on', ctrl === 'trackpad'); cv.classList.toggle('turns', ctrl === 'trackpad');
       mouse.title = ctrl === 'trackpad' ? 'Mouse: trackpad (drag turns the view, Shift-drag pans). Click for a mouse' : 'Mouse: default (right-drag turns the view). Click for a trackpad'; };
     mouseSet();
     mouse.addEventListener('click', () => { ctrl = ctrl === 'trackpad' ? 'default' : 'trackpad'; try { localStorage.setItem('jek-3d-mouse', ctrl); } catch (e) { /* kept for this visit */ } mouseSet(); hintText(); });
@@ -37473,7 +37492,7 @@ const V3D = (() => {
     D.touch = touch;
     // (two short lines: the rest of the mouse is on the page of the docs the 3D view has)
     const lines = touch ? ['One finger turns the view, two pan and zoom', 'Tap a part to move it, again to turn it']
-      : [(ctrl === 'default' ? 'Right-drag to turn the view, or click a face of the cube' : 'Drag to turn the view, or click a face of the cube') + ' \u00b7 ' + (ctrl === 'default' ? 'Scroll' : 'Pinch') + ' to zoom \u00b7 F to fit', 'Click a part to move it, again to turn it'];
+      : [(ctrl === 'default' ? 'Right-drag to turn the view, or click a face of the cube' : 'Drag to turn the view, or click a face of the cube') + ' \u00b7 ' + (ctrl === 'default' ? 'Ctrl+right-drag to slide it \u00b7 Scroll' : 'Two fingers to slide it \u00b7 Pinch') + ' to zoom \u00b7 F to fit', 'Click a part to move it, again to turn it'];
     D.hint.replaceChildren(h('div', null, lines[0]), h('div', null, lines[1] + draw));
   }
   /* the help shown, and gone again once the view has been turned (hintGo), or 10 s after the first press if it is not (hintSoon);
@@ -40372,9 +40391,11 @@ const V3D = (() => {
      the segments add into one buffer first (in any order, so where one meets the next, or two beams cross,
      nothing shows but their sum), and that buffer is coloured once, in the bench's colours and scale (lin
      or log, 30 dB): light along the line of sight, W/mm, what the key under it reads */
-  const VOL_VS = 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+  // (uPx: the way the camera looks, in the box's frame, times a pixel's size at 1 mm from the eye: the box is a pixel wider
+  // all round, or one thinner than that is missed by pixel after pixel along it)
+  const VOL_VS = 'uniform vec3 uCam, uPx; uniform float uR; varying vec3 vP; void main() { vP = position; vP.xy *= 1.0 + length(uPx) * distance(position, uCam) / uR; gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0); }';
   const VOL_FS = `
-    uniform sampler2D uTex, uMap; uniform float uTs[64], uRm[64]; uniform int uNc, uM, uTwo; uniform float uTa, uTb, uZa, uZb, uR, uK; uniform vec3 uCam, uCol; uniform vec4 uP0, uP1;
+    uniform sampler2D uTex, uMap; uniform float uTs[64], uRm[64]; uniform int uNc, uM, uTwo; uniform float uTa, uTb, uZa, uZb, uR, uK; uniform vec3 uCam, uPx, uCol; uniform vec4 uP0, uP1;
     varying vec3 vP;
     // the two cuts either side of t, how far between them, the larger reach, and their gap
     void cutAt(float t, out int lo, out int hi, out float f, out float rm, out float gap) {
@@ -40398,6 +40419,11 @@ const V3D = (() => {
     }
     void main() {
       vec3 ro = uCam, rd = normalize(vP - uCam);
+      // a pixel shows the most light in it, not what lies on the line through its middle: that line is brought towards the
+      // beam's axis by up to half a pixel (seen from across the bench a beam is thinner than a pixel, and was drawn in dashes,
+      // each as dim as its edge)
+      vec3 nx = cross(rd, vec3(0.0, 0.0, 1.0)); float ln = length(nx);
+      if (ln > 1e-4) { nx /= ln; float h = 0.5 * dot(uPx, vP - uCam); ro -= nx * clamp(dot(ro, nx), -h, h); }
       vec3 sg = vec3(rd.x < 0.0 ? -1.0 : 1.0, rd.y < 0.0 ? -1.0 : 1.0, rd.z < 0.0 ? -1.0 : 1.0), iv = sg / max(abs(rd), vec3(1e-9));
       vec3 t0 = (vec3(-uR, -uR, uZa) - ro) * iv, t1 = (vec3(uR, uR, uZb) - ro) * iv, tn = min(t0, t1), tf = max(t0, t1);
       float sN = max(max(max(tn.x, tn.y), tn.z), 0.0), sF = min(min(tf.x, tf.y), tf.z);
@@ -40437,7 +40463,7 @@ const V3D = (() => {
   // the buffer they add into, coloured: the light along each line of sight against the top of the key
   const VOLQ_VS = 'varying vec2 vU; void main() { vU = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const VOLQ_FS = `
-    uniform sampler2D uAcc, uMap, uScat, uMapS; uniform float uDec, uDecS, uS, uTrue; varying vec2 vU;
+    uniform sampler2D uAcc, uMap, uScat, uMapS; uniform float uDec, uDecS, uS, uTrue, uAdd; varying vec2 vU;
     void main() {
       // (true colour: the brightest of the three colours is what the scale is read on, the colour their mix)
       vec3 c3 = texture2D(uAcc, vU).rgb;
@@ -40450,6 +40476,9 @@ const V3D = (() => {
       float a = v > 0.002 ? clamp(0.25 + 0.75 * v, 0.0, 0.92) * smoothstep(0.0, 0.06, v) : 0.0, aw = w > 0.002 ? clamp(0.95 * w, 0.0, 0.92) : 0.0;   // (the scattered light fades out at its floor, not into a dark tint over the beam)
       float at = a + aw * (1.0 - a);
       vec3 beam = uTrue > 0.5 ? c3 / max(v0, 1e-12) * (0.25 + 0.75 * v) : texture2D(uMap, vec2(v, 0.5)).rgb;
+      // (over the dark bench light is added to what is behind it, as in 2D: laid over it, the key's low colours, near black,
+      // made a faint beam a line darker than the table)
+      if (uAdd > 0.5) { gl_FragColor = vec4(beam * smoothstep(0.0, 0.06, v) + texture2D(uMapS, vec2(w, 0.5)).rgb * aw * (1.0 - a), at); return; }
       gl_FragColor = vec4((beam * a + texture2D(uMapS, vec2(w, 0.5)).rgb * aw * (1.0 - a)) / max(at, 1e-6), at);
     }`;
   function volPlanes(s) {
@@ -40503,7 +40532,7 @@ const V3D = (() => {
       const m3 = new T.ShaderMaterial({ vertexShader: VOL_VS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, side: T.BackSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
         blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor,
         uniforms: { uTex: { value: tex }, uMap: { value: magmaTex }, uTs: { value: ts }, uRm: { value: rm }, uNc: { value: nc }, uM: { value: M }, uTwo: { value: s.two ? 1 : 0 },
-          uCol: { value: trueCol() ? new T.Vector3(...(s.rgb || [1, 1, 1])) : new T.Vector3(1, 0, 0) }, uK: { value: K }, uTa: { value: s.ta }, uTb: { value: s.tb }, uZa: { value: za }, uZb: { value: zb }, uP0: { value: pl[0] }, uP1: { value: pl[1] }, uR: { value: Rm }, uCam: { value: new T.Vector3() } } });
+          uCol: { value: trueCol() ? new T.Vector3(...(s.rgb || [1, 1, 1])) : new T.Vector3(1, 0, 0) }, uK: { value: K }, uTa: { value: s.ta }, uTb: { value: s.tb }, uZa: { value: za }, uZb: { value: zb }, uP0: { value: pl[0] }, uP1: { value: pl[1] }, uR: { value: Rm }, uCam: { value: new T.Vector3() }, uPx: { value: new T.Vector3() } } });
       const o = new T.Mesh(geo, m3);
       const ex = new T.Vector3(s.n[0], s.n[1], 0), ez = new T.Vector3(s.e[0], s.e[1], s.e[2]), ey = ez.clone().cross(ex);
       o.matrixAutoUpdate = false; o.matrix.makeBasis(ex, ey, ez).setPosition(s.o[0], s.o[1], s.o[2]);
@@ -40513,7 +40542,8 @@ const V3D = (() => {
       // a part behind the beam (a screen with its pattern on its face) does not hide light in front of it;
       // from inside the box, its far faces (the march itself starts at the eye)
       o.onBeforeRender = (r, sc, cam) => {
-        const c = m3.uniforms.uCam.value.copy(cam.position).applyMatrix4(o.matrixWorld.clone().invert()), pad = 1e-3 * (Rm + zb - za);
+        const inv = o.matrixWorld.clone().invert(), c = m3.uniforms.uCam.value.copy(cam.position).applyMatrix4(inv), pad = 1e-3 * (Rm + zb - za);
+        cam.getWorldDirection(m3.uniforms.uPx.value).transformDirection(inv).multiplyScalar(2 * Math.tan(cam.fov * deg / 2) / R.volRT.height);
         m3.side = Math.abs(c.x) < Rm + pad && Math.abs(c.y) < Rm + pad && c.z > za - pad && c.z < zb + pad ? T.BackSide : T.FrontSide;
       };
       G.add(o);
@@ -40523,7 +40553,9 @@ const V3D = (() => {
      a particle's scattered field (scatVolMeshes) on its own */
   function volQuad(G) {
     const dec = fieldDec(lightOf().scale), q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ vertexShader: VOLQ_VS, fragmentShader: VOLQ_FS, transparent: true, depthTest: false, depthWrite: false,
-      uniforms: { uAcc: { value: null }, uMap: { value: magmaMap() }, uTrue: { value: trueCol() ? 1 : 0 }, uDec: { value: dec }, uScat: { value: null }, uMapS: { value: scatMap(benchLight()) }, uDecS: { value: 2 }, uS: { value: 0 } } }));
+      // (added and never past white: each colour takes what room the one behind has left)
+      ...(benchLight() ? {} : { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcColorFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor }),
+      uniforms: { uAdd: { value: benchLight() ? 0 : 1 }, uAcc: { value: null }, uMap: { value: magmaMap() }, uTrue: { value: trueCol() ? 1 : 0 }, uDec: { value: dec }, uScat: { value: null }, uMapS: { value: scatMap(benchLight()) }, uDecS: { value: 2 }, uS: { value: 0 } } }));
     q.frustumCulled = false; q.renderOrder = 2; q.userData.volQuad = true;
     q.onBeforeRender = () => {
       const u = q.material.uniforms, sc = R.scatVols && R.scatVols.length && R.scatRT;
@@ -48645,7 +48677,7 @@ function paramBits(label, el, path, opts, id) {
   const sweeps = el.sweeps || (el.sweeps = {});
   const sw = sweeps[path], key = sweepKey(el, path);
   // (a sweep of it playing or rendering stops: looked for first, as pausing redraws the panel)
-  const inp = numInput(id, () => getPath(el, path), v => { const no = (el.locked && POSE.has(path) && lockedSays([el])) || reachRefused(el, path, v); if (no) return no; const H = opts.carry ? mateHold(el) : null; sweepTypedOver(el, path); setParam(el, path, v); mateFollow(H); },
+  const inp = numInput(id, () => (notKept(el, path) ? undefined : getPath(el, path)), v => { const no = (el.locked && POSE.has(path) && lockedSays([el])) || reachRefused(el, path, v); if (no) return no; const H = opts.carry ? mateHold(el) : null; sweepTypedOver(el, path); setParam(el, path, v); mateFollow(H); },
     Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null }, opts));
   inp.dataset.path = path;                      // which setting it is (an exercise lets only some be changed: ui/challenge.js)
   const name = label.replace(/\s*\(.*\)$/, '');
@@ -88593,6 +88625,8 @@ function wireScripts() {
    table) stays while the swept settings are the same ones, across tabs and the dock closed and opened again; another
    list of them (a sweep added or removed, another bench) clears it. Nothing of it goes in the file. */
 
+/* a setting with no number, said: a flat face's radius, or one left to the part (a lens's own clear radius) */
+const swNone = path => (/(^|\.)R$/.test(path) ? 'flat' : 'not set');
 const SW_FILL = {};                 // tab → (keep) => void: fills the tab's lists afresh; its last result kept if keep
 let swStale = new Set();                   // the tabs whose last result is for another list of swept settings
 const SW_GATE = {};                 // tab → () => bool: may it be shown (a plan's check, which asks)
@@ -88814,7 +88848,7 @@ function fillPlay() {
       const rec = h('button', { class: 'rt-btn rt-swicon rt-ico', type: 'button', title: 'Record this sweep as a video or GIF, a frame a step, each step as the play shows it', 'aria-label': 'Record ' + label + ' as a video', onclick: () => openVideo({ id: el.id, path }) }, swIcon('rec'));
       needMark(rec, 'account', 'export a video');
       const del = h('button', { class: 'rt-btn rt-swicon rt-ico', type: 'button', title: 'Remove this sweep. Its setting goes back to where the sweep began', 'aria-label': 'Remove the sweep of ' + label,
-        onclick: () => { checkpoint(); pause(el, path); const v = sweepBack(el, path); if (v !== null) setParam(el, path, v); delete el.sweeps[path]; changed(true); } }, swIcon('del'));
+        onclick: () => { checkpoint(); pause(el, path); const v = sweepBack(el, path); if (v !== undefined) setParam(el, path, v); delete el.sweeps[path]; changed(true); } }, swIcon('del'));
       const steps = num(el, path, 'steps', label + ': steps a cycle', { blank: null, get: s => s.steps || null,
         set: (s, v) => { if (v === null) delete s.steps; else if (v >= 2) s.steps = Math.round(Math.min(v, SWEEP_STEPS_MAX)); else return 'At least 2 steps'; },
         title: 'The positions it steps through a cycle. Blank: ' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, each a field to work out where the field is shown' });
@@ -88831,20 +88865,21 @@ function fillPlay() {
       const status = h('span'), pfill = h('i'), pbar = h('div', { class: 'rt-pbar', role: 'progressbar', 'aria-label': 'Rendering the field for ' + label }, pfill);
       // paused away from where it began: the way back
       const back = h('button', { class: 'rt-link', type: 'button', hidden: '', title: 'Pause leaves the setting where it stopped. This puts it back to its value when the sweep began to play',
-        onclick: () => { const v = sweepBack(el, path); if (v === null) return; checkpoint(); setParam(el, path, v); changed(false); } });
+        onclick: () => { const v = sweepBack(el, path); if (v === undefined) return; checkpoint(); setParam(el, path, v); changed(false); } });
       const sub = h('tr', { class: 'rt-swsub', 'data-k': key + '#' }, h('td'), h('td', { colspan: '9' }, status, ' ', pbar, back));
       sub.hidden = true;
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
       tr._sync = () => {
-        at.textContent = fmtStep(+getPath(el, path), (sw.max - sw.min) / fieldFramesOf(sw));
+        const now = getPath(el, path);
+        at.textContent = typeof now === 'number' ? fmtStep(now, (sw.max - sw.min) / fieldFramesOf(sw)) : swNone(path);
         if (document.activeElement !== slider) slider.value = String(Math.round(sweepFrac(el, path) * 1000));
         const r = rendering(), stop = sweepStoppedAt(el, path), slow = swSlow(el, path);
         status.textContent = r ? sweepJobSaid().text + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '')
           : slow ? slow[0]
             : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + (stoppedChanged(stop) ? '. The bench has changed since, so Play may start it again from the first step.' : '. Play takes it up again.') : '';
-        const v0 = r ? null : sweepBack(el, path);
-        back.hidden = v0 === null;
-        if (v0 !== null) back.textContent = 'Back to ' + fmtNum(v0) + (unit ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
+        const v0 = r ? undefined : sweepBack(el, path);
+        back.hidden = v0 === undefined;
+        if (v0 !== undefined) back.textContent = 'Back to ' + (typeof v0 === 'number' ? fmtNum(v0) : swNone(path)) + (unit && typeof v0 === 'number' ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
         sub.hidden = !status.textContent && back.hidden;
         const f = r ? sweepJobSaid().frac : 0;
         pbar.hidden = !r; pbar.classList.toggle('rt-busy', r); pfill.style.width = (100 * f).toFixed(1) + '%'; pbar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
@@ -91073,22 +91108,24 @@ function traceWorker() {
   if (TW.failed || TEST_MODE || !WORKERS_OK) return null;
   try {
     TW.w = newAppWorker();
-    TW.w.onmessage = e => {
-      const job = TW.busy;
-      if (!job || job.id !== e.data.id) return;
-      TW.busy = false;
-      syncTraceProject();
-      if (job.generation !== loadGen) { twPump(); return; }
-      if (e.data.ok && e.data.out.any) adoptAny(e.data.out, e.data.cav, job);
-      else if (e.data.ok && e.data.out.full) adoptTrace(e.data.out, job);
-      else if (e.data.ok) takeBehind(job, e.data.out);
-      else { console.warn('JEKray trace worker:', e.data.err); TW.failed = true; TW.w.terminate(); TW.w = null; }
-      requestRender();
-      twPump();
-    };
+    TW.w.onmessage = e => traceReply(e.data);
     TW.w.onerror = e => { e.preventDefault(); TW.failed = true; TW.sentScat.clear(); if (TW.w) TW.w.terminate(); TW.w = null; TW.busy = false; requestRender(); };
   } catch (err) { TW.failed = true; return null; }
   return TW.w;
+}
+/* the trace worker's answer */
+function traceReply(d) {
+  const job = TW.busy;
+  if (!job || job.id !== d.id) return;
+  TW.busy = false;
+  syncTraceProject();
+  if (job.generation !== loadGen) { twPump(); return; }
+  if (d.ok && d.out.any) adoptAny(d.out, d.cav, job);
+  else if (d.ok && d.out.full) adoptTrace(d.out, job);
+  else if (d.ok) takeBehind(job, d.out);
+  else { console.warn('JEKray trace worker:', d.err); TW.failed = true; TW.w.terminate(); TW.w = null; }
+  requestRender();
+  twPump();
 }
 function twPump() {
   if (TW.busy || !TW.want || !traceWorker()) return;
@@ -91145,7 +91182,9 @@ function adoptTrace(out, job) {
    taken as this page's own when it is for the bench as it now is (adoptTraceFrom checks it, and that its particles'
    answers are the page's); one it will not take is not asked for again for that bench, which the page traces itself */
 function adoptAny(out, cav, job) {
-  TW.n++; TW.full = null;
+  TW.n++;
+  // (the bench has moved on and its own is asked for already: that ask stands)
+  if (TW.full === out.key) TW.full = null;
   // (one asked for before a sweep began or a drag started is dropped: the sweep's steps are its own, kept or traced)
   if (out.key !== traceKeyNow() && !midDrag() && !playing.size) { if (out.T) takeBehind(job, out); return; }
   if (out.key !== traceKeyNow() || midDrag() || (typeof playing !== 'undefined' && playing.size > 0)) return;
@@ -91175,7 +91214,13 @@ function traceLater() {
   // holder's reach and its holder to it, as traceScene does, and its answer must be for the bench the page holds)
   applyHolders();
   const key = traceKeyNow();
-  const caughtUp = () => { TW.of = performance.now(); TW.sound = true; TW.proj = null; TW.parts = project.elements.length; return false; };
+  // (a full trace still asked for is wanted no more: left standing where the page had traced the last place itself, its bar went
+  // on with nothing at work)
+  const caughtUp = () => {
+    TW.of = performance.now(); TW.sound = true; TW.proj = null; TW.parts = project.elements.length;
+    TW.full = null; if (TW.want && TW.want.full) TW.want = null;
+    return false;
+  };
   // (with the particles' pictures ticked now, as traceScene has it)
   if (key === lastTraceKey && lastTrace.beams && traceHasPics(lastTrace)) { scatPics(lastTrace); return caughtUp(); }
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();

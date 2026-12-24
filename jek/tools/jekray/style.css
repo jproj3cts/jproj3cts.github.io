@@ -41,6 +41,9 @@
   .rt-v3dkey .tk span:first-child { transform: none; } .rt-v3dkey .tk span:last-child { transform: translateX(-100%); }
   .rt-v3dkey b.sc { display: block; margin-top: 5px; }
   .rt-v3dkey .rd { margin-top: 3px; color: var(--rt-over-ink); font-weight: 600; min-height: 1.35em; }
+  /* the pointer over the empty table: a left drag there draws a selection box, or on a trackpad turns the view (view3d.js) */
+  .rt-stage canvas.rt-v3d { cursor: default; }
+  .rt-stage canvas.rt-v3d.turns { cursor: grab; }
   .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 5;   /* (under the parts' list, .rt-flyout) */ max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
   .rt-v3dhint[hidden] { display: none; }
   /* a bar short of room gives up its fit and measure icons (the shared sheet): in 3D, easily lost in, Fit stays */
@@ -70,6 +73,10 @@
   .rt-close:hover { color: #fff; background: var(--jek-red); border-color: var(--jek-red); }
   .rt-pin:focus-visible { outline: none; box-shadow: var(--jek-focus); }
   .rt-pinned h2 { cursor: pointer; }
+  /* a panel's title row, with its pin and its close, stays at the top as the panel scrolls (a phone's sheet has its own, in
+     the shared sheet); what is scrolled to or given the keyboard stops under it */
+  .rt-panel { scroll-padding: 3rem 0 0.5rem; }
+  .rt-panel > h2 { position: sticky; top: -1rem; z-index: 2; margin: -0.6rem -1.1rem 0.4rem; padding: 0.35rem 1.1rem; background: var(--jek-panel); }
   .rt-cavity { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--jek-line); }
   .rt-tabs + .rt-cavity { margin-top: 0.25rem; border-top: none; padding-top: 0; }
   .rt-tab.cav { border: 1.5px solid var(--jek-orange); border-radius: 2px; margin-left: 0.4rem; color: var(--jek-orange); }

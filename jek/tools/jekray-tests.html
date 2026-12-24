@@ -4419,6 +4419,34 @@ const TESTS = [
     },
   },
   {
+    name: 'A setting that is nothing until it is set (a source\u2019s Angular size, a flat face\u2019s radius) sweeps: the dock says where it stands, it plays, it goes back to nothing, and the sweep stays with the file',
+    why: 'a visit swept a source\u2019s Angular size from 0 to 1 and its Position read NaN; the sweep would not play and was gone when the bench was opened again',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), sw = (min, max) => ({ min, max, freq: 0.5, phase: 0, wave: 'sine' });
+      const row = n => [...d.querySelectorAll('#swPlayList tr[data-k]')].find(r => r.querySelector('.rt-swname')?.textContent.includes(n)), at = n => row(n)?.querySelector('.rt-swat')?.textContent;
+      const all = [['Fan', 'angularSize', [0, 1], '0', 0], ['M', 'R', [100, 1000], 'flat', null], ['M', 'transmit', [0, 40], 'not set', null], ['M', 'hole', [0, 2], '0', 0]], out = {};
+      for (const [name, path, [lo, hi], word, none] of all) {
+        J.load(bench('swnone', [src({ name: 'Fan', gauss: false, width: 10, rays: 5 }), { type: 'mirror', name: 'M', x: 60, y: 0, angle: 180, length: 25, reflect: 50 }]));
+        J.select(name); await wait(30);
+        const box = d.querySelector('.rt-panel input[data-path="' + path + '"]'), blank = box && box.value === '';
+        J.byName(name).sweeps[path] = sw(lo, hi);
+        const again = J.serialize(); J.load(again);
+        const kept = !!J.byName(name).sweeps[path];
+        d.getElementById('btnSweepsWin').click(); await wait(60);
+        const said = at(name);
+        d.getElementById('swPlayAll').click(); let v = null; for (let i = 0; i < 100 && !(v = J.getParam(name, path)); i++) await wait(10);
+        d.getElementById('swPauseAll').click(); await wait(20);
+        const link = d.querySelector('#swPlayList .rt-swsub .rt-link'), back = link && link.getClientRects().length ? link.textContent : ''; if (back) link.click(); await wait(20);
+        out[path] = blank && kept && said === word && v > 0 && back.startsWith('Back to ' + word) && J.getParam(name, path) === none ? 1 : { blank, kept, said, v, back, now: J.getParam(name, path) };
+        d.getElementById('sweepsClose').click();
+      }
+      const ok = Object.values(out).every(q => q === 1);
+      if (!ok) console.log('swept from nothing', JSON.stringify(out));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A sweep paused away from where it began says so on its row and goes back when pressed, after one play or two and wherever its slider or a drag then takes it; typed since, or playing, it does not',
     why: 'Pause leaves the setting where it stopped, and nothing on the screen said what it had been',
     want: 1, tol: 0, unit: ' (1 = as described)',
@@ -11472,6 +11500,32 @@ const TESTS = [
     },
   },
   {
+    name: 'Seen from across the bench, a thin beam\u2019s field is an unbroken line brighter than the table, not darker',
+    why: 'four visits of four found the light gone from a whole bench in the diffracted field: a beam thinner than a pixel was sampled between its pixels, and its colour, low on the scale as a focus sets the top, was laid over the table nearly black (SP-322). In the dark theme, places along a 0.6 mm beam from 700 mm off: the brightest pixel across it against the table without it, and the darkest (least gain and greatest loss, of 255)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), pick = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click();
+      const load = power => J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+        { type: 'source', id: 'S', name: 'S', x: -200, y: 0, angle: 0, wavelength: 633, power, gauss: true, w0: 0.3, z0: 0, rays: 1, width: 1, pol: 's' },
+        { type: 'lens', id: 'L', name: 'L', x: 60, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 20 }, { R: null }], gaps: [4], materials: [{ glass: 'N-BK7', abs: 0 }] },
+        { type: 'screen', id: 'Sc', name: 'Sc', x: 140, y: 0, angle: 180, length: 30 }] });
+      const look = () => {
+        V.look([-300, -520, 380], [0, 0, 75]); V.field(); const src = D.querySelector('.rt-v3d'), k = src.width / src.clientWidth, out = [];
+        V.drawMs(1); const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d'); x.drawImage(src, 0, 0);
+        for (let i = 0; i <= 60; i++) { const q = V.pointOnScreen([-170 + 3 * i, 0, 75]), d = x.getImageData(Math.round(q.x * k) - 1, Math.round(q.y * k) - 4, 3, 9).data, row = []; for (let j = 0; j < 27; j++) row.push((d[4 * j] + d[4 * j + 1] + d[4 * j + 2]) / 3); out.push(row); }
+        return out;
+      };
+      try {
+        load(1); await V.set(true); pick('dark'); V.stats();
+        const lit = look(); J.set('S', { power: 0 }); const none = look();
+        const gain = lit.map((r, i) => Math.max(...r.map((v, j) => v - none[i][j]))), loss = lit.map((r, i) => Math.max(...r.map((v, j) => none[i][j] - v)));
+        const ok = Math.min(...gain) >= 30 && Math.max(...loss) <= 2;
+        if (!ok) console.log('thin beam in 3D', Math.min(...gain).toFixed(1), Math.max(...loss).toFixed(1), gain.map(Math.round).join(' '));
+        return ok ? 1 : 0;
+      } finally { pick('light'); await V.set(false); }
+    },
+  },
+  {
     name: 'The 3D view\u2019s field is in W/cm\u00b2: a Gaussian beam peaks at 2P/\u03c0w\u00b2, an unpolarised one\u2019s halves added',
     why: 'a 1 mW beam of waist 1 mm at the source, unpolarised (two launches of half the power each, along one line, so one volume), then the same beam polarised: its brightest irradiance is 2 \u00d7 1 mW / \u03c0 (0.1 cm)\u00b2 = 63.66 mW/cm\u00b2 either way (largest relative error)',
     want: 0, tol: 0.015, unit: '',
@@ -17988,6 +18042,25 @@ const TESTS = [
     },
   },
   {
+    name: 'In 3D the pointer over the empty table says what a drag there does',
+    why: 'with a mouse a left drag on the empty table draws a selection box, and the pointer there was an open hand (SP-325): it is the plain arrow; for a trackpad, whose drag turns the view, it is the hand. The help says how to slide the view, each of its two lines still one line at a laptop\u2019s width. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), W = rigWin(), rig = document.getElementById('rig'), was = rig.style.width, wait = ms => new Promise(r => setTimeout(r, ms)), out = [], btn = D.getElementById('btn3dMouse');
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }] });
+      try {
+        rig.style.width = '1100px'; await V.set(true); await wait(200);
+        const cv = D.querySelector('.rt-v3d'), hint = D.querySelector('.rt-v3dhint'), tidy = () => { hint.classList.remove('faded'); return [...hint.children].every(d => d.offsetHeight < 24); };
+        const over = () => { V.pointer('pointermove', 5, cv.clientHeight - 5, { buttons: 0 }); return W.getComputedStyle(cv).cursor; };
+        out.push(over(), tidy(), /right-drag to slide/.test(hint.textContent));
+        btn.click(); try { out.push(over(), tidy(), /Two fingers to slide/.test(hint.textContent)); } finally { btn.click(); }
+        const ok = JSON.stringify(out) === '["default",true,true,"grab",true,true]';
+        if (!ok) console.log('3D pointer', JSON.stringify(out));
+        return ok ? 1 : 0;
+      } finally { rig.style.width = was; await V.set(false); await wait(100); }
+    },
+  },
+  {
     name: 'In 3D the table\u2019s edge shows from below',
     why: 'the bench looked at from under the table: along the middle of the table\u2019s near edge the picture has a line that stands out from the background; the table there was faded to 18%, all but gone, and the parts hung in the dark (SP-162) (the greatest step in brightness across it, of 255)',
     want: 255, tol: 215, unit: ' of 255',
@@ -19546,6 +19619,32 @@ const TESTS = [
     },
   },
   { group: 'Part panels as tables' },
+  {
+    name: 'A panel\u2019s title row, with its pin and its close, stays in sight as the panel scrolls',
+    why: 'a part\u2019s panel scrolled to its foot lost the row that closes it (SP-327). The selection\u2019s panel, a pinned one and the Bench panel, each scrolled: the title is at the top with nothing showing through, its close is what a press there meets, and a setting given the keyboard from below stops clear of it. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: -100, y: 0, angle: 0 }, { type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }, ...Array.from({ length: 40 }, (_, i) => ({ type: 'lens', name: 'L' + i, x: 10 * i, y: 200, angle: 0 }))] });
+      const look = (what, box) => {
+        box.scrollTop = 400; if (box.scrollTop < 60) { bad.push(what + ': does not scroll'); return; }
+        const h2 = box.querySelector('h2'), b = box.getBoundingClientRect(), r = h2.getBoundingClientRect(), x = [...h2.querySelectorAll('.rt-pin')].filter(q => q.offsetWidth).pop();
+        if (Math.abs(r.top - b.top) > 3 || r.height > 48) bad.push(what + ': title at ' + (r.top - b.top).toFixed(0) + ', ' + r.height.toFixed(0) + ' high');
+        if (/rgba|transparent/.test(W.getComputedStyle(h2).backgroundColor)) bad.push(what + ': seen through');
+        if (x) { const q = x.getBoundingClientRect(), hit = D.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (!x.contains(hit)) bad.push(what + ': its button is covered'); }
+        const f = [...box.querySelectorAll('input[type="text"], input:not([type]), input[type="number"]')].find(i => i.offsetWidth && !i.disabled && i.getBoundingClientRect().top < b.top - 5);
+        if (f) { f.focus(); const t = f.getBoundingClientRect().top, u = h2.getBoundingClientRect().bottom; if (t < u - 1) bad.push(what + ': a setting under the title by ' + (u - t).toFixed(0)); f.blur(); }
+        else if (what !== 'bench') bad.push(what + ': no setting above to try');
+      };
+      try {
+        J.select('S'); await wait(200); look('selection', D.getElementById('panel'));
+        D.querySelector('#panel h2 .rt-pin:not(.rt-close)').click(); J.select('M'); await wait(200); look('pinned', D.querySelector('.rt-pinned'));
+        const bench = [...D.querySelectorAll('.rt-panel')].find(q => q.offsetWidth && /^Bench/.test(q.querySelector('h2')?.textContent || '')); if (bench) look('bench', bench); else bad.push('no Bench panel');
+      } finally { const pin = D.querySelector('.rt-pinned .rt-close'); if (pin) pin.click(); }
+      if (bad.length) console.log('panel title', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
   {
     name: 'Part panels use one divider at section and tab boundaries',
     why: 'a plane and curved mirror, lens, screen and lock-in keep borders between settings and let the next heading or tab strip supply the boundary divider. The last visible surface row changes when the mirror is curved.',

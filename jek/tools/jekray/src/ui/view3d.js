@@ -139,7 +139,7 @@ export const V3D = (() => {
     if (D || typeof document === 'undefined') return;
     const stage = document.getElementById('stage'), bench = document.getElementById('bench');
     if (!stage || !bench) return;
-    const cv = h('canvas', { class: 'rt-v3d', tabindex: '0', hidden: true, 'aria-label': '3D view of this tab. Right-drag to turn it, middle-drag to pan, scroll to zoom, click a part to select it.' });
+    const cv = h('canvas', { class: 'rt-v3d', tabindex: '0', hidden: true, 'aria-label': '3D view of this tab. Right-drag to turn it, middle-drag or Ctrl+right-drag to pan, scroll to zoom, click a part to select it.' });
     bench.after(cv);
     const b2 = h('button', { type: 'button', class: 'on', 'aria-pressed': 'true', title: 'The bench, from above (2D)', onclick: () => setOn(false) }, '2D');
     const b3 = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => setOn(true) }, '3D');
@@ -147,7 +147,7 @@ export const V3D = (() => {
     // the view's buttons, in the page's bar (page.html: Fly, the mouse, a picture); its parts' names in View; Fit is the bar's own
     const byId = id => document.getElementById(id) || h('button', { type: 'button', hidden: true });
     const flyBtn = byId('btn3dFly'), mouse = byId('btn3dMouse'), pngBtn = byId('btn3dPng'), nm = byId('btnNames3d');
-    const mouseSet = () => { mouse.setAttribute('aria-pressed', String(ctrl === 'trackpad')); mouse.classList.toggle('on', ctrl === 'trackpad');
+    const mouseSet = () => { mouse.setAttribute('aria-pressed', String(ctrl === 'trackpad')); mouse.classList.toggle('on', ctrl === 'trackpad'); cv.classList.toggle('turns', ctrl === 'trackpad');
       mouse.title = ctrl === 'trackpad' ? 'Mouse: trackpad (drag turns the view, Shift-drag pans). Click for a mouse' : 'Mouse: default (right-drag turns the view). Click for a trackpad'; };
     mouseSet();
     mouse.addEventListener('click', () => { ctrl = ctrl === 'trackpad' ? 'default' : 'trackpad'; try { localStorage.setItem('jek-3d-mouse', ctrl); } catch (e) { /* kept for this visit */ } mouseSet(); hintText(); });
@@ -190,7 +190,7 @@ export const V3D = (() => {
     D.touch = touch;
     // (two short lines: the rest of the mouse is on the page of the docs the 3D view has)
     const lines = touch ? ['One finger turns the view, two pan and zoom', 'Tap a part to move it, again to turn it']
-      : [(ctrl === 'default' ? 'Right-drag to turn the view, or click a face of the cube' : 'Drag to turn the view, or click a face of the cube') + ' \u00b7 ' + (ctrl === 'default' ? 'Scroll' : 'Pinch') + ' to zoom \u00b7 F to fit', 'Click a part to move it, again to turn it'];
+      : [(ctrl === 'default' ? 'Right-drag to turn the view, or click a face of the cube' : 'Drag to turn the view, or click a face of the cube') + ' \u00b7 ' + (ctrl === 'default' ? 'Ctrl+right-drag to slide it \u00b7 Scroll' : 'Two fingers to slide it \u00b7 Pinch') + ' to zoom \u00b7 F to fit', 'Click a part to move it, again to turn it'];
     D.hint.replaceChildren(h('div', null, lines[0]), h('div', null, lines[1] + draw));
   }
   /* the help shown, and gone again once the view has been turned (hintGo), or 10 s after the first press if it is not (hintSoon);
@@ -3089,9 +3089,11 @@ export const V3D = (() => {
      the segments add into one buffer first (in any order, so where one meets the next, or two beams cross,
      nothing shows but their sum), and that buffer is coloured once, in the bench's colours and scale (lin
      or log, 30 dB): light along the line of sight, W/mm, what the key under it reads */
-  const VOL_VS = 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+  // (uPx: the way the camera looks, in the box's frame, times a pixel's size at 1 mm from the eye: the box is a pixel wider
+  // all round, or one thinner than that is missed by pixel after pixel along it)
+  const VOL_VS = 'uniform vec3 uCam, uPx; uniform float uR; varying vec3 vP; void main() { vP = position; vP.xy *= 1.0 + length(uPx) * distance(position, uCam) / uR; gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0); }';
   const VOL_FS = `
-    uniform sampler2D uTex, uMap; uniform float uTs[64], uRm[64]; uniform int uNc, uM, uTwo; uniform float uTa, uTb, uZa, uZb, uR, uK; uniform vec3 uCam, uCol; uniform vec4 uP0, uP1;
+    uniform sampler2D uTex, uMap; uniform float uTs[64], uRm[64]; uniform int uNc, uM, uTwo; uniform float uTa, uTb, uZa, uZb, uR, uK; uniform vec3 uCam, uPx, uCol; uniform vec4 uP0, uP1;
     varying vec3 vP;
     // the two cuts either side of t, how far between them, the larger reach, and their gap
     void cutAt(float t, out int lo, out int hi, out float f, out float rm, out float gap) {
@@ -3115,6 +3117,11 @@ export const V3D = (() => {
     }
     void main() {
       vec3 ro = uCam, rd = normalize(vP - uCam);
+      // a pixel shows the most light in it, not what lies on the line through its middle: that line is brought towards the
+      // beam's axis by up to half a pixel (seen from across the bench a beam is thinner than a pixel, and was drawn in dashes,
+      // each as dim as its edge)
+      vec3 nx = cross(rd, vec3(0.0, 0.0, 1.0)); float ln = length(nx);
+      if (ln > 1e-4) { nx /= ln; float h = 0.5 * dot(uPx, vP - uCam); ro -= nx * clamp(dot(ro, nx), -h, h); }
       vec3 sg = vec3(rd.x < 0.0 ? -1.0 : 1.0, rd.y < 0.0 ? -1.0 : 1.0, rd.z < 0.0 ? -1.0 : 1.0), iv = sg / max(abs(rd), vec3(1e-9));
       vec3 t0 = (vec3(-uR, -uR, uZa) - ro) * iv, t1 = (vec3(uR, uR, uZb) - ro) * iv, tn = min(t0, t1), tf = max(t0, t1);
       float sN = max(max(max(tn.x, tn.y), tn.z), 0.0), sF = min(min(tf.x, tf.y), tf.z);
@@ -3154,7 +3161,7 @@ export const V3D = (() => {
   // the buffer they add into, coloured: the light along each line of sight against the top of the key
   const VOLQ_VS = 'varying vec2 vU; void main() { vU = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const VOLQ_FS = `
-    uniform sampler2D uAcc, uMap, uScat, uMapS; uniform float uDec, uDecS, uS, uTrue; varying vec2 vU;
+    uniform sampler2D uAcc, uMap, uScat, uMapS; uniform float uDec, uDecS, uS, uTrue, uAdd; varying vec2 vU;
     void main() {
       // (true colour: the brightest of the three colours is what the scale is read on, the colour their mix)
       vec3 c3 = texture2D(uAcc, vU).rgb;
@@ -3167,6 +3174,9 @@ export const V3D = (() => {
       float a = v > 0.002 ? clamp(0.25 + 0.75 * v, 0.0, 0.92) * smoothstep(0.0, 0.06, v) : 0.0, aw = w > 0.002 ? clamp(0.95 * w, 0.0, 0.92) : 0.0;   // (the scattered light fades out at its floor, not into a dark tint over the beam)
       float at = a + aw * (1.0 - a);
       vec3 beam = uTrue > 0.5 ? c3 / max(v0, 1e-12) * (0.25 + 0.75 * v) : texture2D(uMap, vec2(v, 0.5)).rgb;
+      // (over the dark bench light is added to what is behind it, as in 2D: laid over it, the key's low colours, near black,
+      // made a faint beam a line darker than the table)
+      if (uAdd > 0.5) { gl_FragColor = vec4(beam * smoothstep(0.0, 0.06, v) + texture2D(uMapS, vec2(w, 0.5)).rgb * aw * (1.0 - a), at); return; }
       gl_FragColor = vec4((beam * a + texture2D(uMapS, vec2(w, 0.5)).rgb * aw * (1.0 - a)) / max(at, 1e-6), at);
     }`;
   function volPlanes(s) {
@@ -3220,7 +3230,7 @@ export const V3D = (() => {
       const m3 = new T.ShaderMaterial({ vertexShader: VOL_VS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, side: T.BackSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
         blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor,
         uniforms: { uTex: { value: tex }, uMap: { value: magmaTex }, uTs: { value: ts }, uRm: { value: rm }, uNc: { value: nc }, uM: { value: M }, uTwo: { value: s.two ? 1 : 0 },
-          uCol: { value: trueCol() ? new T.Vector3(...(s.rgb || [1, 1, 1])) : new T.Vector3(1, 0, 0) }, uK: { value: K }, uTa: { value: s.ta }, uTb: { value: s.tb }, uZa: { value: za }, uZb: { value: zb }, uP0: { value: pl[0] }, uP1: { value: pl[1] }, uR: { value: Rm }, uCam: { value: new T.Vector3() } } });
+          uCol: { value: trueCol() ? new T.Vector3(...(s.rgb || [1, 1, 1])) : new T.Vector3(1, 0, 0) }, uK: { value: K }, uTa: { value: s.ta }, uTb: { value: s.tb }, uZa: { value: za }, uZb: { value: zb }, uP0: { value: pl[0] }, uP1: { value: pl[1] }, uR: { value: Rm }, uCam: { value: new T.Vector3() }, uPx: { value: new T.Vector3() } } });
       const o = new T.Mesh(geo, m3);
       const ex = new T.Vector3(s.n[0], s.n[1], 0), ez = new T.Vector3(s.e[0], s.e[1], s.e[2]), ey = ez.clone().cross(ex);
       o.matrixAutoUpdate = false; o.matrix.makeBasis(ex, ey, ez).setPosition(s.o[0], s.o[1], s.o[2]);
@@ -3230,7 +3240,8 @@ export const V3D = (() => {
       // a part behind the beam (a screen with its pattern on its face) does not hide light in front of it;
       // from inside the box, its far faces (the march itself starts at the eye)
       o.onBeforeRender = (r, sc, cam) => {
-        const c = m3.uniforms.uCam.value.copy(cam.position).applyMatrix4(o.matrixWorld.clone().invert()), pad = 1e-3 * (Rm + zb - za);
+        const inv = o.matrixWorld.clone().invert(), c = m3.uniforms.uCam.value.copy(cam.position).applyMatrix4(inv), pad = 1e-3 * (Rm + zb - za);
+        cam.getWorldDirection(m3.uniforms.uPx.value).transformDirection(inv).multiplyScalar(2 * Math.tan(cam.fov * deg / 2) / R.volRT.height);
         m3.side = Math.abs(c.x) < Rm + pad && Math.abs(c.y) < Rm + pad && c.z > za - pad && c.z < zb + pad ? T.BackSide : T.FrontSide;
       };
       G.add(o);
@@ -3240,7 +3251,9 @@ export const V3D = (() => {
      a particle's scattered field (scatVolMeshes) on its own */
   function volQuad(G) {
     const dec = fieldDec(lightOf().scale), q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ vertexShader: VOLQ_VS, fragmentShader: VOLQ_FS, transparent: true, depthTest: false, depthWrite: false,
-      uniforms: { uAcc: { value: null }, uMap: { value: magmaMap() }, uTrue: { value: trueCol() ? 1 : 0 }, uDec: { value: dec }, uScat: { value: null }, uMapS: { value: scatMap(benchLight()) }, uDecS: { value: 2 }, uS: { value: 0 } } }));
+      // (added and never past white: each colour takes what room the one behind has left)
+      ...(benchLight() ? {} : { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcColorFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor }),
+      uniforms: { uAdd: { value: benchLight() ? 0 : 1 }, uAcc: { value: null }, uMap: { value: magmaMap() }, uTrue: { value: trueCol() ? 1 : 0 }, uDec: { value: dec }, uScat: { value: null }, uMapS: { value: scatMap(benchLight()) }, uDecS: { value: 2 }, uS: { value: 0 } } }));
     q.frustumCulled = false; q.renderOrder = 2; q.userData.volQuad = true;
     q.onBeforeRender = () => {
       const u = q.material.uniforms, sc = R.scatVols && R.scatVols.length && R.scatRT;

@@ -283,9 +283,10 @@ export function sweepMoved(el, path) { const r = beganOf(el, path); if (r) { r.a
 /* whether a setting stands at a place a sweep left it (the play, or its row's slider), not one it was put at (placed): that
    is no place anyone chose, so a drag from it goes to whole steps of the bench (ui/pointer.js snapMove) */
 export const sweepLeft = (el, path) => { const r = beganOf(el, path); return !!(r && r.on && !r.placed && r.at !== r.v && r.at === getPath(el, path)); };
+/* where a sweep began, to go back to (null: where the setting has none, a flat face); undefined, no way back is wanted */
 export function sweepBack(el, path) {
   const r = began.get(el) && began.get(el)[path];
-  return r && r.on && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : null;
+  return r && r.on && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : undefined;
 }
 /* While a sweep plays (or the bench stands at a step being rendered for one), its setting is the clock's. What is kept of
    the bench, saved or for Undo, has each as it was before its sweep began: these are those settings, "id|path" → value.

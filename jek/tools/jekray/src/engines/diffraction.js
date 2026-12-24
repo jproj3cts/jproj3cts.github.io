@@ -784,7 +784,9 @@ export function popDiffraction(el, R, opts) {
     // segment, as intensities (each its field, as of gives it)
     const lit = (g, of) => {
       const N = g.N, dx = g.ax.d, dy = g.ay.d, I = new Float64Array(N * N);
-      for (let i = 0; i < N * N; i++) I[i] = field2I(g, i);
+      // (samples put between: nothing past where the field's own plane goes on them)
+      const [hx, hy] = g.lit || [N / 2, N / 2];
+      for (let j = N / 2 - hy; j < N / 2 + hy; j++) for (let i = j * N + N / 2 - hx, e = i + 2 * hx; i < e; i++) I[i] = field2I(g, i);
       for (const h2 of sibs) {
         const F = of(h2.G);
         for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -796,9 +798,9 @@ export function popDiffraction(el, R, opts) {
       }
       return I;
     };
-    const top = I => { let m = 0; for (let i = 0; i < I.length; i++) if (I[i] > I[m]) m = i; return m; };
+    const top = (I, g) => { const N = g.N, [hx, hy] = g.lit || [N / 2, N / 2]; let m = 0; for (let j = N / 2 - hy; j < N / 2 + hy; j++) for (let i = j * N + N / 2 - hx, e = i + 2 * hx; i < e; i++) if (I[i] > I[m]) m = i; return m; };
     const I = lit(G, F => F);
-    let ip = top(I);
+    let ip = top(I, G);
     if (sibs.length) {                                     // the whole beam's widths, from its moments
       let s0 = 0, sx = 0, sy = 0, sxx = 0, syy = 0;
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -813,7 +815,7 @@ export function popDiffraction(el, R, opts) {
     let g = G, If = I;
     if (G.ax.sub || G.ay.sub) {
       const r = N / 2 * Math.min(dx, dy), X = Math.abs(ip % N - N / 2) * dx + r, Y = Math.abs(Math.floor(ip / N) - N / 2) * dy + r, of = F => field2Between(F, X, Y, BETWEEN_MAX);
-      g = of(G); If = lit(g, of); ip = top(If);
+      g = of(G); If = lit(g, of); ip = top(If, g);
     }
     const Nf = g.N, dfx = g.ax.d, dfy = g.ay.d, kX = dx / dfx, kY = dy / dfy;
     peak = If[ip];

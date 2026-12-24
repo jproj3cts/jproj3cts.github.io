@@ -1,7 +1,7 @@
 /* The field past slits, against the Fresnel integral over the openings: every fringe as bright as it should be, near and
    far, at Normal and at Fine (SP-196: a slit had four samples at any count of points, so the light past its second dark
    fringe was folded back, and Young's seventh fringe read 0.202 of the middle one for 0.047); and between its samples
-   (SP-243, below). */
+   (SP-243, below), and behind a lens (SP-244, at the end). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openBench, engine } from '../../headless.mjs';
@@ -10,13 +10,13 @@ const { popRun } = await import('../../src/engines/beam-tree.js'), { popDiffract
 const LAM = 0.633e-3, W0 = 2;
 /* |the integral of exp(-u²/w²) exp(iπ(x-u)²/λz) over the openings|² at each x */
 const integral = (x, at, a, z) => { let re = 0, im = 0; const n = 200; for (const c of at) for (let i = 0; i < n; i++) { const u = c + a * ((i + 0.5) / n - 0.5), p = Math.PI * (x - u) ** 2 / (LAM * z), A = Math.exp(-u * u / W0 ** 2); re += A * Math.cos(p); im += A * Math.sin(p); } return re * re + im * im; };
-async function past(stop, z, accuracy) {
+async function past(stop, z, accuracy, lens) {
   const B = await openBench({ format: 'jekray', version: 1, accuracy, light: { rays: false, envelope: false, field: true }, elements: [
     { type: 'source', id: 'S', name: 'S', x: -1, y: 0, angle: 0, wavelength: 633, rays: 3, width: 2, gauss: true, w0: W0, popN: accuracy === 'fine' ? 512 : 256 },
-    { type: 'stop', id: 'D', name: 'D', x: 0, y: 0, angle: 0, outer: 25.4, ...stop }, { type: 'screen', id: 'C', name: 'C', x: z, y: 0, angle: 180, length: 25.4 }] });
+    { type: 'stop', id: 'D', name: 'D', x: 0, y: 0, angle: 0, outer: 25.4, ...stop }, ...(lens ? [lens] : []), { type: 'screen', id: 'C', name: 'C', x: z, y: 0, angle: 180, length: 25.4 }] });
   B.trace();
-  const el = E.EL.getEl('C'), J = popScreenPrep(el), R = popRun(E.TRACE.lastTrace.beams, J.srcs, { keep: J.keep });
-  return { N: E.EL.getEl('S').popN, leg: R.segs.at(-1).leg, G: R.segs.at(-1).leg.at(z), D: popDiffraction(el, R, { noStrehl: true }) };
+  const el = E.EL.getEl('C'), J = popScreenPrep(el), R = popRun(E.TRACE.lastTrace.beams, J.srcs, { keep: J.keep }), { leg, b } = R.segs.at(-1);
+  return { N: E.EL.getEl('S').popN, leg, len: b.len, G: leg.at(b.len), D: popDiffraction(el, R, { noStrehl: true }) };
 }
 for (const [accuracy, N] of [['normal', 256], ['fine', 512]]) {
   test('Young\u2019s fringes on a screen, the first nine as the integral has them: ' + accuracy, async () => {
@@ -119,3 +119,56 @@ test('a slit\u2019s light on samples put between its own is the field\u2019s, ac
   while (acc < 0.5 * all) acc += rings[r++];
   assert.ok(Math.abs(D.ee50 - (r - 0.5) * h) < 0.06, `half the light within ${D.ee50} for ${(r - 0.5) * h}`);
 });
+
+/* ---------- Behind a lens (SP-244) ----------
+   Past the slits the light meets a real biconvex lens (f = 200 mm, coated to nothing) and goes on to a screen 250 mm from
+   its middle. The integral: from each point of each slit a ray to every height through the two spheres (refracted by Snell's
+   law), its path and how the rays spread giving the field on the lens's back plane; from there Huygens' sum to the screen.
+   Up the page the light is the beam, taken through the lens by its matrices. */
+function behindLens(centres, a, d, z2) {
+  const k = 2 * Math.PI / LAM, L2 = 0.633 ** 2, R = 206, t = 4, semi = 12.5;
+  const n = Math.sqrt(1 + 1.03961212 * L2 / (L2 - 0.00600069867) + 0.231792344 * L2 / (L2 - 0.0200179144) + 1.01046945 * L2 / (L2 - 103.560653));     // N-BK7
+  const sphere = (x, z, p, q, zv, r) => { const oz = z - zv - r, b = x * p + oz * q, s = -b - Math.sign(r) * Math.sqrt(b * b - x * x - oz * oz + r * r); return [x + s * p, z + s * q, s, (x + s * p) / r, (oz + s * q) / r]; };
+  const bend = (p, q, nx, nz, e) => { let c = -(p * nx + q * nz); if (c < 0) { nx = -nx; nz = -nz; c = -c; } const m = e * c - Math.sqrt(1 - e * e * (1 - c * c)); return [e * p + m * nx, e * q + m * nz]; };
+  const ray = (u, th) => {
+    const A = sphere(u, 0, Math.sin(th), Math.cos(th), d, R), g = bend(Math.sin(th), Math.cos(th), A[3], A[4], 1 / n), B = sphere(A[0], A[1], g[0], g[1], d + t, -R), w = bend(g[0], g[1], B[3], B[4], n), s = (d + t - B[1]) / w[1];
+    return [B[0] + s * w[0], A[2] + n * B[2] + s];
+  };
+  const h = 0.004, M = Math.floor(semi / h), re = new Float64Array(2 * M + 1), im = new Float64Array(2 * M + 1), nu = 64, K = 400, one = Math.sqrt(2 / Math.PI) / W0;
+  let P = 0, Pl = 0;
+  for (const c of centres) for (let i = 0; i < nu; i++) {
+    const u = c + a * ((i + 0.5) / nu - 0.5), A = Math.exp(-((u / W0) ** 2)) * a / nu, tm = (1.12 * semi + 1) / d, rays = Array.from({ length: K + 1 }, (_, j) => ray(u, tm * (2 * j / K - 1)));
+    P += A * A / (a / nu);
+    for (let m = -M, j = 1; m <= M; m++) {
+      const X = m * h; while (j < K - 2 && rays[j + 1][0] < X) j++;
+      let O = 0; for (let e = -1; e < 3; e++) { let l = 1; for (let f = -1; f < 3; f++) if (f !== e) l *= (X - rays[j + f][0]) / (rays[j + e][0] - rays[j + f][0]); O += l * rays[j + e][1]; }
+      const g = A * Math.sqrt(6 * tm / K / (rays[j + 2][0] - rays[j - 1][0]) / LAM), ph = k * (O - d - n * t);
+      re[m + M] += g * Math.cos(ph); im[m + M] += g * Math.sin(ph);
+    }
+  }
+  for (let m = 0; m <= 2 * M; m++) Pl += (re[m] ** 2 + im[m] ** 2) * h;
+  let q = [d, Math.PI * W0 * W0 / LAM];
+  const thin = (C, D) => { const e = [C * q[0] + D, C * q[1]], s = e[0] ** 2 + e[1] ** 2; q = [(q[0] * e[0] + q[1] * e[1]) / s, (q[1] * e[0] - q[0] * e[1]) / s]; };
+  thin(-(n - 1) / (n * R), 1 / n); q[0] += t; thin(-(n - 1) / R, n); q[0] += z2;
+  const up = Math.sqrt(2 / Math.PI) / Math.sqrt(LAM * (q[0] ** 2 + q[1] ** 2) / (Math.PI * q[1]));
+  return { power: Pl * one, I: X => { let r = 0, i = 0; for (let m = 0; m <= 2 * M; m++) { const D = X - (m - M) * h, s = k * D * D / (z2 + Math.sqrt(z2 * z2 + D * D)), c = Math.cos(s), v = Math.sin(s); r += re[m] * c - im[m] * v; i += re[m] * v + im[m] * c; } return (r * r + i * i) * h * h / (LAM * z2) * one * up; } };
+}
+// Each bench: how far off the power and the peak may be, %, and the profile, a share of its brightest. Before SP-196 the comb's
+// were 5.06, 2.46, 0.196 / 4.35, 0.07, 0.061 / 1.86, 0.15, 0.031; one slit's 0.57, 0.05, 0.178 / 3.37, 0.45, 0.156; two slits'
+// 1.34, 0.17, 0.053 / 3.14, 0.17, 0.033 / 4.09, 0.16, 0.045
+for (const [name, stop, at, a, benches] of [
+  ['a comb', COMB, COMB_AT, 0.1, [[150, 0.7, 0.2, 0.002], [300, 1.8, 0.12, 0.02], [400, 1.95, 0.15, 0.0305]]],
+  ['one slit', { shape: 'slit', aperture: 0.1 }, [0], 0.1, [[150, 0.5, 0.1, 0.001], [700, 0.3, 0.45, 0.004]]],
+  ['two slits', { shape: 'double', aperture: 0.05, sep: 0.25 }, [-0.125, 0.125], 0.05, [[150, 1.45, 0.1, 0.003], [300, 1.1, 0.13, 0.002], [400, 0.8, 0.13, 0.002]]]])
+  test(name + ' seen through a lens: the power, the peak and the profile are the integral\u2019s, the lens at ' + benches.map(b => b[0]).join(', ') + ' mm', async () => {
+    for (const [d, dP, dPk, dI] of benches) {
+      const T = behindLens(at, a, d - 2, 248), kept = new Map(), want = X => { const q = Math.round(Math.abs(X) * 1e4); if (!kept.has(q)) kept.set(q, T.I(q / 1e4)); return kept.get(q); };
+      const { leg, D, len } = await past(stop, d + 250, 'normal', { type: 'lens', id: 'L', name: 'L', x: d, y: 0, angle: 0, diameter: 25, surfaces: [{ R: 206, coat: { mode: 'custom', R: 0 } }, { R: -206, coat: { mode: 'custom', R: 0 } }], gaps: [4], materials: [{ glass: 'N-BK7' }] });
+      let top = 0; for (let X = 0; X <= 3; X += 0.01) top = Math.max(top, want(X));
+      const P = leg.cut(len), f = line(P.x, P.I); let s = 0, t = 0, e = 0;
+      for (let i = -120; i <= 120; i++) { const X = i / 100; s += f(X) * want(X); t += want(X) ** 2; }
+      for (let i = -120; i <= 120; i++) e = Math.max(e, Math.abs(f(i / 100) * t / s - want(i / 100)) / top);
+      const got = [100 * (D.power / T.power - 1), 100 * (D.peak / top - 1), e];
+      assert.ok(Math.abs(got[0]) < dP && Math.abs(got[1]) < dPk && e < dI, `lens at ${d}: power ${got[0].toFixed(2)}%, peak ${got[1].toFixed(2)}%, profile ${e.toFixed(4)}`);
+    }
+  });

@@ -2479,17 +2479,22 @@ const TESTS = [
     },
   },
   {
-    name: 'A row of slits\u2019 pattern is read between its samples on the card as on the processor',
-    why: 'five 0.1 mm slits, 2 m on, on 256 points: each drawn slice\u2019s line comes off the card at the field\u2019s own samples and is read between them from there (SP-243). The drawn slices\u2019 worst difference as a share of each one\u2019s brightest: a sample on the very edge of a drawn row falls in it on one and out of it on the other by the last bit, a thousandth of the brightest',
-    want: 0, tol: 2e-3, unit: '',
+    name: 'A row of slits\u2019 pattern is read between its samples on the card as on the processor, behind a lens too',
+    why: 'five 0.1 mm slits, 2 m on, on 256 points: each drawn slice\u2019s line comes off the card at the field\u2019s own samples and is read between them from there (SP-243), the slices\u2019 worst difference as a share of each one\u2019s brightest. With a lens 300 mm behind the slits the card sets the pattern on the lens\u2019s own samples too, and the slices agree to 0.2% (SP-244: 4.5%, drawn by straight lines between as few as three samples to a fringe)',
+    want: 0, tol: 2e-5, unit: '',
     run: async J => {
-      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
-        { type: 'source', id: 'S', name: 'Laser', x: -1, y: 0, angle: 0, wavelength: 633, rays: 3, width: 2, gauss: true, w0: 2, popN: 256, popModel: '2d' },
-        { type: 'stop', id: 'D', name: 'Comb', x: 0, y: 0, angle: 0, outer: 25.4, shape: 'comb', aperture: 0.1, pitch: 0.2, count: 5 },
-        { type: 'screen', id: 'C', name: 'Screen', x: 2000, y: 0, angle: 180, length: 20 }] });
-      const r = await J.fieldCardCheck();
+      const at = async lens => {
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+          { type: 'source', id: 'S', name: 'Laser', x: -1, y: 0, angle: 0, wavelength: 633, rays: 3, width: 2, gauss: true, w0: 2, popN: 256, popModel: '2d' },
+          { type: 'stop', id: 'D', name: 'Comb', x: 0, y: 0, angle: 0, outer: 25.4, shape: 'comb', aperture: 0.1, pitch: 0.2, count: 5 }, ...lens,
+          { type: 'screen', id: 'C', name: 'Screen', x: 2000, y: 0, angle: 180, length: 20 }] });
+        return J.fieldCardCheck();
+      };
+      const r = await at([]);
       if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite\u2019s browser: ' + r.none); return 0; }
-      if (r.segs[0] !== r.segs[1] || !(r.reads > 0) || r.legs !== 0 || !r.notes) throw new Error(JSON.stringify([r.segs, r.reads, r.legs, r.notes]));
+      const q = await at([{ type: 'lens', id: 'L', name: 'Lens', x: 300, y: 0, angle: 0, diameter: 25, surfaces: [{ R: 206 }, { R: -206 }], gaps: [4], materials: [{ glass: 'N-BK7' }] }]);
+      for (const c of [r, q]) if (c.segs[0] !== c.segs[1] || !(c.reads > 0) || c.legs !== 0 || !c.notes) throw new Error(JSON.stringify([c.segs, c.reads, c.legs, c.notes]));
+      if (!(q.worst < 2e-3)) throw new Error('behind the lens: ' + q.worst);
       return r.worst;
     },
   },

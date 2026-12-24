@@ -19,7 +19,7 @@ The panel on the left sets what the drawing is of, which part of a Part Studio i
 | To | Do this |
 |---|---|
 | Move a view | Drag it on the sheet. |
-| Move about the sheet | Right-drag or middle-drag to pan, and use the wheel to zoom. **F** fits the sheet. |
+| Move about the sheet | Right-drag or middle-drag to pan, and use the wheel to zoom. **F** fits the sheet; it stays fitted as the side panel goes and comes, until you pan or zoom. |
 | Change the scale | Pick one in the panel. **To fit** chooses it for you. Changing the scale or the sheet lays the views out again. |
 
 The tool in use is lit in the bar, and the line at the foot of the view says what to click next. Undo and Redo leave the zoom and the tool as they were.
@@ -46,11 +46,11 @@ A centre is taken by its centre mark. Every round edge a view looks straight at 
 
 Click a circle's rim in a view that looks straight at it for its diameter, or an arc's for its radius. A tapped hole's rim gives its thread (M6×1). A click holds to what is drawn, so an arc is picked by the part of it on the sheet, and a corner goes before the arc that ends at it.
 
-**Angle** takes two straight lines of a view, each ending at corners of the model or at corners a section's cut makes, then a click where the arc goes. It measures the angle between them and follows the model.
+**Angle** takes two straight lines of a view, each ending at corners of the model or at corners a section's cut makes, or the sides of a cone or a cylinder (a countersink cut through, a bevelled post), then a click where the arc goes. It measures the angle between them and follows the model.
 
 Drag a dimension to move it. Click it and press Delete to remove it. The panel lists every dimension with a bin beside it.
 
-A dimension holds to the model's own corners, round edges and centres. Change the part in its Part Studio and the drawing's dimensions read the new sizes. A dimension whose corner or hole is no longer on the model is listed as lost.
+A dimension holds to the model's own corners, round edges and centres. Change the part in its Part Studio and the drawing's dimensions read the new sizes. A dimension whose corner or hole is no longer on the model is listed as lost. The diameter or radius of a hole made with Hole stays on that hole when the others in its sketch are moved or deleted; one from an older drawing is held by the hole's place in the list, so delete it and put it on again to have this.
 
 In a section view, or a detail of one, a dimension also holds to the corners the cut makes: a counterbore's depth, the thickness of a wall, the distance from one hole's wall to the next. Such a corner is where the section's plane crosses an edge of the part, so it follows the part too. It is lost if the hole moves off the cut.
 

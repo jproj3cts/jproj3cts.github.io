@@ -51,6 +51,7 @@ Now double-click the sketch in the feature list, double-click its `40` and type 
 | N | Look straight at the flat face, plane or sketch chosen |
 | 1 to 7 | Front, back, left, right, top, bottom, isometric |
 | Click a face of the view cube | Look at that side. A strip along one of its sides looks along that edge, and a corner looks from the corner |
+| Drag on the view cube | Turn the view, as a right-drag on the model does |
 | The arrows round the view cube | Turn the view 15° |
 | The curved arrows above the view cube | Roll the view 15° about the line of sight |
 | The bird in the bar | Fly through the model, full screen |
@@ -58,7 +59,7 @@ Now double-click the sketch in the feature list, double-click its `40` and type 
 
 **Fly** moves a camera through the model: W A S D or the arrow keys move, the mouse looks round, Space and Ctrl go up and down, Shift is four times as fast and the wheel sets the speed. Esc lands, and the view carries on from where you stopped.
 
-**View** also has the display modes (shaded with edges, shaded, hidden edges drawn dashed, and edges only), the **section view**, which cuts the parts with the Top, Front or Right plane at a distance you set (the × on its bar closes it), and the theme.
+**View** also has the display modes (shaded with edges, shaded, hidden edges drawn dashed, and edges only), the **section view**, which cuts the parts with the Top, Front or Right plane at a distance you set by its slider or type in its box (the × on its bar closes it; each part's cut face has a shade of its own), and the theme.
 
 ## Choosing things
 

@@ -56,7 +56,7 @@ A drawing of the assembly can show the list above its title block, with balloons
 
 ## Parts from another document
 
-An assembly takes the parts of its own document's Part Studios. To use a part made in another document, export it from there (**⋯** on the part's row, **Export as STEP…**) and import the file into a Part Studio here (**File › Import STEP…**). With the file kept in your cloud folders, the Import feature says which file and version it came from, and offers the new version when the file is uploaded again.
+An assembly takes the parts of its own document's Part Studios. To use a part made in another document, export it from there (**⋯** on the part's row, **Export as STEP**) and import the file into a Part Studio here (**File › Import STEP…**). With the file kept in your cloud folders, the Import feature says which file and version it came from, and offers the new version when the file is uploaded again.
 
 A part kept in My parts before is now a document of its own in your **My parts** folder: its whole Part Studio, as it was kept.
 

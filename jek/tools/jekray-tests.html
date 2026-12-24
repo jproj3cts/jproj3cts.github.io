@@ -22913,6 +22913,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A stopped render says when the bench has changed since, so that Play may not take it up where it was',
+    why: '“Play takes it up again” stood after the lens was moved, and Play then began again (SP-308). Put back where it was, it is taken up again. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      J.load(bench('stopped', [src({ name: 'HeNe', x: -60, gauss: true, w0: 1, popN: 128 }), bk7Lens({ name: 'Lens', sweeps: { x: { min: -4, max: 4, freq: 0.5, phase: 0, wave: 'triangle', steps: 24 } } }), screen({ name: 'Screen', x: 60 })], { light: LM.field }));
+      J.select(null); D.getElementById('btnSweepsWin').click(); await wait(60);
+      const line = () => (D.querySelector('#swPlayList .rt-swsub') || { textContent: '', hidden: true }), said = () => line().hidden ? '' : line().textContent, btn = () => D.querySelector('#swPlayList tr[data-k]:not(.rt-swsub) button');
+      btn().click(); for (let i = 0; i < 400 && !(J.layers().rendering && / [2-9] of 24/.test(said())); i++) await wait(10);
+      btn().click(); await wait(100); const seen = [said()];
+      for (const y of [1, 0]) { J.select('Lens'); benchKey(y ? 'ArrowUp' : 'ArrowDown'); await wait(200); seen.push(said()); }
+      D.getElementById('sweepsClose').click();
+      out.push(/Play takes it up again/.test(seen[0]), /stopped at step \d+ of 24\. The bench has changed since, so Play may start it again from the first step/.test(seen[1]) && !/takes it up/.test(seen[1]), seen[2] === seen[0]);
+      if (!out.every(Boolean)) console.log('stopped, edited', JSON.stringify([out, seen]));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A straight order reads 0.00°, a ray’s s and p halves are one ray under the Rays plot, a pattern’s rays are counted beside Rays, and a waist’s size and place have a row each',
     why: 'SP-238: a grating’s order 0 read “-0.00°”; the Readout had 91 rays and the plot’s line 182; a source of 3 rays sent 7 with nothing beside the 3; the waist’s row held its size and how far off it was. 1 when all hold',
     want: 1, tol: 0, unit: '',

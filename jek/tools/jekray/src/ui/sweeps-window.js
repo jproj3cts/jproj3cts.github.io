@@ -8,7 +8,7 @@ import {
 import {
   WAVES, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, paramNamed, pause, pauseAll,
   playAll, studyText, sweepBack, sweepEdited, sweepFrac, sweepJob, sweepJobSaid, sweepKey, sweepLimit, sweepShowsField,
-  sweepSnap, sweepStoppedAt, sweepsByHand, swPool, swRelease, syncPhases
+  stoppedChanged, sweepSnap, sweepStoppedAt, sweepsByHand, swPool, swRelease, syncPhases
 } from './sweeps.js';
 import { fmtNum, fmtStep } from '../core/format.js';
 import { project } from '../state/project.js';
@@ -282,7 +282,7 @@ function fillPlay() {
         const r = rendering(), stop = sweepStoppedAt(el, path), slow = swSlow(el, path);
         status.textContent = r ? sweepJobSaid().text + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '')
           : slow ? slow[0]
-            : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + '. Play takes it up again.' : '';
+            : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + (stoppedChanged(stop) ? '. The bench has changed since, so Play may start it again from the first step.' : '. Play takes it up again.') : '';
         const v0 = r ? null : sweepBack(el, path);
         back.hidden = v0 === null;
         if (v0 !== null) back.textContent = 'Back to ' + fmtNum(v0) + (unit ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';

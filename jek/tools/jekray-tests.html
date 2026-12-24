@@ -20843,6 +20843,29 @@ const TESTS = [
     },
   },
   {
+    name: 'The overview map gives way to a part or a drag under it, calmly, and Map brings it out',
+    why: 'nothing under it: there. A lens dragged across its corner in a few frames: it does not go. The lens held under the pointer there: it goes, takes no press, and Map stands in its corner, a button by name; the lens dragged away and let go: it is back. A part left under it: away; Map pressed: shown over the part, and still there a second later; the bench pressed on: away again (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), $ = id => D.getElementById(id), mc = $('minimap'), b = $('btnMap'), cv = $('bench'), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      const there = () => !mc.hidden && !mc.classList.contains('rt-away') && W.getComputedStyle(mc).visibility === 'visible', button = () => !!b && !b.hidden, is = (what, map, btn) => { if (there() !== map || button() !== btn) bad.push(what + ': map ' + there() + ', button ' + button()); };
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [{ type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: 10 }, { type: 'screen', id: 'B', name: 'B', x: 900, y: 0, angle: 180 }] }); J.select('L'); await wait(900); is('nothing under it', true, false);
+      const r = cv.getBoundingClientRect(), m = mc.getBoundingClientRect(), p = J.elScreen('L'), x0 = r.left + p[0], y0 = r.top + p[1], x1 = m.left + 60, y1 = m.top + 60;
+      const P = (t, k, down) => cv.dispatchEvent(new W.PointerEvent(t, { clientX: x0 + k * (x1 - x0), clientY: y0 + k * (y1 - y0), pointerId: 11, button: 0, buttons: down ? 1 : 0, bubbles: true, isPrimary: true, pointerType: 'mouse' }));
+      let gone = 0; const see = new W.MutationObserver(() => { if (mc.classList.contains('rt-away')) gone++; }); see.observe(mc, { attributes: true });
+      P('pointerdown', 0, 1); for (const k of [0.3, 0.6, 1, 0.6, 0.3]) { P('pointermove', k, 1); await new Promise(q => W.requestAnimationFrame(q)); }
+      await wait(500); if (gone) bad.push('it went as the part passed'); is('passed by', true, false);
+      P('pointermove', 1, 1); await wait(700); is('held under the pointer', false, true); if (W.getComputedStyle(mc).pointerEvents !== 'none') bad.push('it still takes the pointer');
+      P('pointermove', 0.2, 1); P('pointerup', 0.2, 0); await wait(1100); is('dragged away', true, false); if (gone !== 1) bad.push('it went ' + gone + ' times');
+      J.select(null); await wait(200);
+      const v = J.serialize().view, s = cv.getBoundingClientRect(), n = mc.getBoundingClientRect(); J.setParam('L', 'x', v.cx + (n.left + 60 - s.left - s.width / 2) / v.scale); J.setParam('L', 'y', v.cy - (n.top + 60 - s.top - s.height / 2) / v.scale); J.redraw(); await wait(700); is('a part left there', false, true);
+      if (b) { if (b.tagName !== 'BUTTON' || b.textContent.trim() !== 'Map') bad.push('the button'); b.click(); is('asked for', true, false); await wait(1000); is('and stays', true, false); }
+      const far = { clientX: s.left + s.width / 2, clientY: s.top + s.height / 2, pointerId: 11, button: 0, bubbles: true, isPrimary: true, pointerType: 'mouse' }; cv.dispatchEvent(new W.PointerEvent('pointerdown', { ...far, buttons: 1 })); cv.dispatchEvent(new W.PointerEvent('pointerup', { ...far, buttons: 0 })); await wait(700); is('the bench pressed on', false, true);
+      see.disconnect(); if (bad.length) console.warn('the map: ' + bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'The minimap draws each beam in its own colour',
     why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
     want: 1, tol: 0, unit: '',

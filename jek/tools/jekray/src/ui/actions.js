@@ -11,7 +11,7 @@ import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import {
   answerFirst, H, W, canvas, ctx, fibreAtPx, figure, getCss, halfSize, hornShape, lightLayer, partsBw, removeFibre, requestRender,
-  selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalf
+  selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalf, stage
 } from './render.js';
 import { arrowAt, editText, flipEls, groupEls, groupOf, holdName, labelAt, noteAt, partsLocked, penEnded, restack, ungroupEls } from './drawings.js';
 import { RIGHT, drag, hitTest, setDrag, snapStep, snapVal, tidyMm } from './pointer.js';
@@ -488,6 +488,37 @@ export function zoomToSelection() { if (V3D.active()) { V3D.zoomSel(); return; }
 /* The minimap: everything on this tab small, with the view as a rectangle; shown only when
    some of it is off screen. Click or drag on it to move the view there. */
 let miniMap = null;
+/* The map gives way to what is under it: a part, or a drag on the bench that comes to its corner. It fades out once that
+   has been so for a moment, and in again some while after it is over, so nothing passing makes it flicker; while a sweep
+   plays it is left as it is. A Map button stands in its corner meanwhile and brings it out over the part, until the bench
+   is pressed on again. Not while it is itself in use (the pointer on it) */
+const MAP_GOES = 150, MAP_BACK = 600;                    // ms
+const mapWay = { away: false, timer: 0, want: false, asked: false, over: false, on: false, pt: null, key: '', at: null };
+function mapShown() {
+  const mc = document.getElementById('minimap'), b = document.getElementById('btnMap');
+  mc.classList.toggle('rt-away', mapWay.away);
+  b.hidden = !mapWay.away || mc.hidden;
+}
+/* its place on the bench, read again only when the bench has changed its size */
+function mapPlace(mc) {
+  const key = W + 'x' + H;
+  if (mapWay.key !== key) { mapWay.key = key; mapWay.at = [mc.offsetLeft, mc.offsetTop, mc.offsetLeft + mc.offsetWidth, mc.offsetTop + mc.offsetHeight]; }
+  return mapWay.at;
+}
+function mapGivesWay() {
+  const mc = document.getElementById('minimap'), M = mapWay;
+  if (mc.hidden) { clearTimeout(M.timer); Object.assign(M, { away: false, timer: 0, asked: false, over: false, key: '' }); mapShown(); return; }
+  const [l, t, r, b] = mapPlace(mc), P = M.pt;
+  if (r <= l || playing.size) return;                      // (not drawn: 3D, a phone)
+  const under = !!P && P[0] > l && P[0] < r && P[1] > t && P[1] < b
+    || project.elements.some(e => { if (!onTab(e) || e.type === 'draw' && e.id !== selectedId) return false; const B = worldBox(e); return sx(B.x1) > l && sx(B.x0) < r && sy(B.y0) > t && sy(B.y1) < b; });
+  if (!under) M.asked = false;
+  const want = under && !M.asked && !M.on && !M.over;
+  if (want === M.away) { clearTimeout(M.timer); M.timer = 0; return; }
+  if (M.timer && M.want === want) return;
+  clearTimeout(M.timer); M.want = want;
+  M.timer = setTimeout(() => { M.timer = 0; M.away = want; mapShown(); }, want ? MAP_GOES : MAP_BACK);
+}
 export function drawMinimap() {
   const mc = document.getElementById('minimap');
   if (!mc) return;
@@ -497,8 +528,9 @@ export function drawMinimap() {
   for (const e of els) { const r = halfSize(e); x0 = Math.min(x0, e.x - r); x1 = Math.max(x1, e.x + r); y0 = Math.min(y0, e.y - r); y1 = Math.max(y1, e.y + r); }
   // (kept while a sweep plays: a part swept over the view's edge would have it come and go, and what stands above it jump)
   const kept = !mc.hidden && playing.size > 0;
-  if (!els.length || (x0 >= vx0 && x1 <= vx1 && y0 >= vy0 && y1 <= vy1) && !kept) { mc.hidden = true; miniMap = null; return; }
+  if (!els.length || (x0 >= vx0 && x1 <= vx1 && y0 >= vy0 && y1 <= vy1) && !kept) { mc.hidden = true; miniMap = null; mapGivesWay(); return; }
   mc.hidden = false;
+  mapGivesWay();
   x0 = Math.min(x0, vx0); x1 = Math.max(x1, vx1); y0 = Math.min(y0, vy0); y1 = Math.max(y1, vy1);
   const mw = 180, mh = 120, d = window.devicePixelRatio || 1;
   if (mc.width !== mw * d) { mc.width = mw * d; mc.height = mh * d; }
@@ -918,7 +950,6 @@ export function wireActions() {
 
   {
     const mc = document.getElementById('minimap');
-    let on = false;
     const go = e => {
       if (!miniMap) return;
       const r = mc.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
@@ -926,12 +957,22 @@ export function wireActions() {
       V().cy = miniMap.y0 + (miniMap.mh - my - miniMap.oy) / miniMap.k;
       requestRender();
     };
-    mc.addEventListener('pointerdown', e => { on = true; mc.setPointerCapture(e.pointerId); go(e); });
-    mc.addEventListener('pointermove', e => { if (on) go(e); });
-    const end = () => { if (on) { on = false; scheduleSave(); } };
+    mc.addEventListener('pointerdown', e => { mapWay.on = true; mc.setPointerCapture(e.pointerId); go(e); });
+    mc.addEventListener('pointermove', e => { if (mapWay.on) go(e); });
+    const end = () => { if (mapWay.on) { mapWay.on = false; scheduleSave(); mapGivesWay(); } };
     mc.addEventListener('pointerup', end); mc.addEventListener('pointercancel', end);
     // the wheel over it zooms the bench, about the middle of the view: it comes up under the pointer as the bench is zoomed
     mc.addEventListener('wheel', e => { e.preventDefault(); wheelZoom(e.deltaY, W / 2, H / 2); }, { passive: false });
+    // the pointer resting on it, and a drag on the bench come under it (a part off the palette is the browser's own drag)
+    mc.addEventListener('pointerenter', e => { mapWay.over = !e.buttons; mapGivesWay(); });
+    mc.addEventListener('pointerleave', () => { mapWay.over = false; mapGivesWay(); });
+    const at = e => { const r = stage.getBoundingClientRect(); mapWay.pt = [e.clientX - r.left, e.clientY - r.top]; mapGivesWay(); };
+    const off = () => { if (mapWay.pt) { mapWay.pt = null; mapGivesWay(); } };
+    canvas.addEventListener('pointerdown', () => { mapWay.asked = false; });
+    canvas.addEventListener('pointermove', e => { if (e.buttons) at(e); else off(); });
+    stage.addEventListener('dragover', at);
+    for (const t of ['pointerup', 'pointercancel', 'dragend', 'drop', 'blur']) window.addEventListener(t, off, true);
+    document.getElementById('btnMap').addEventListener('click', () => { clearTimeout(mapWay.timer); Object.assign(mapWay, { timer: 0, asked: true, away: false }); mapShown(); });
   }
 
   document.getElementById('measureBar').addEventListener('click', e => {

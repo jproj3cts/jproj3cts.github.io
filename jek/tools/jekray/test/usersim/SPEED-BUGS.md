@@ -465,3 +465,9 @@ All built, no page errors. The last ones (D25S I23S I24E C23S) shared four cores
 Field: SP-190, 192, 197 9cb1128c (field in after letting go with a heavy source on another tab 1464 -> 98 ms), SP-200 772a1f6e, SP-196 2ed71b26 (7th fringe 0.202 -> 0.047, as the integral; of the examples only Young's outer fringes move, at Normal), SP-191 40c2f9fe (longest hold in a scan at 1024 points 5.6 -> 0.2 s), SP-199 685f3d42, SP-198 48d68d1f, SP-202 1b572b7b, SP-201 a094535b.
 Page: SP-207, 218 390b0171, SP-217 fc3a82fb, SP-212 e6609e57, SP-203 2901920e, SP-206 6897352b, SP-204 1bb2719b, SP-205 6a3fe1fa, SP-209 09bad264, SP-211 286bd99f, SP-213 b477de28, SP-208 (right click) 5a6ce3c1, SP-210 bc62b42f, SP-216 bee8126b.
 Left: JEKion and JEKcad set no theme before they are painted either (as SP-212); not this campaign's.
+
+## Checked, 24 Dec 2026: SP-221, 222, 224 to 228 and 230 to 241
+All confirmed, in part or whole. Wrong readings: SP-221 (overlapping lenses counted), SP-222 (only the shorter arm counts), SP-228 (0.05% off, numerical); SP-224 is a false warning on sound figures, SP-225 drawing only.
+Not a bug: one centroid (SP-238: each wavelength has its own row). Decided before: two parts called Fibre tip (US-132).
+For the owner: names on a crowded, small view (SP-230: hide the ones with no room); Scan closing a servo's loop by default (US-277); scan curves kept over a reload (US-39).
+SP-219, 220, 223 and 229 are to be measured on a quiet machine.

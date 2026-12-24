@@ -388,3 +388,7 @@ Opening 0.6 s (local copy). Dragging: 17 ms a frame up to 240 shapes, the longes
 One size changed: the lens mount plate 0.21 s, a plate with 100 holes 0.53 s, with 400 holes 3.2 s (over 2 s, but it says
 what it is doing and can be stopped).
 **CB-119** (measured, open): dragging one shape in a sketch of 240 freezes the page once for 1.4 s (target 0.5 s).
+
+Fixed since, 24 Dec 2026, merged at 5faf8d7 or just after, with tests: CB-21, CB-47, CB-96 and CB-110 in full (CB-96 and CB-110 for what is
+new; a saved sketch on such a face turns when its face is chosen again), CB-115. The three saved files compared open as they did.
+For the owner: an offer on old sketches of inward chamfers to turn them outwards? And the release notes, not yet written.

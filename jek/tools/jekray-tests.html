@@ -11630,6 +11630,29 @@ const TESTS = [
     },
   },
   {
+    name: 'In the Dark theme a wide beam with a focus is nowhere darker than the bench without it, on either scale and in true colour',
+    why: 'the focus sets the top of the scale, so the wide beam before it is low on it, and its colour, nearly black, was laid over the table: 8% of the scale was darker than the table itself (SP-153). A 3 mm beam brought to a focus, seen close by: over the whole picture, the most any point loses of its brightness to the light (of 255), linear, 30 dB and in the light\u2019s own colours; 99 where the light shows nowhere',
+    want: 0, tol: 2, unit: ' of 255',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), pick = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click(); let worst = 0; const got = {};
+      const look = () => { V.look([20, -170, 190], [20, 0, 60]); V.field(); const src = D.querySelector('.rt-v3d'); V.drawMs(1); const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d'); x.drawImage(src, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+      try {
+        for (const [scale, field3d] of [['lin'], ['log'], ['log', 'colour']]) {
+          J.load({ format: 'jekray', version: 1, light: Object.assign({ rays: false, envelope: false, field: true, scale }, field3d ? { field3d } : {}), elements: [
+            { type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 633, power: 1, gauss: true, w0: 3, z0: 0, rays: 1, width: 10, pol: 's' },
+            { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 60 }, { R: -60 }], gaps: [4], materials: [{ glass: 'N-BK7', abs: 0 }] },
+            { type: 'screen', id: 'Sc', name: 'Sc', x: 120, y: 0, angle: 180, length: 30 }] });
+          await V.set(true); pick('dark'); V.stats();
+          const lit = look(); J.set('S', { power: 0 }); const none = look(); let loss = 0, gain = 0;
+          for (let i = 0; i < lit.length; i++) if (i % 4 < 3) { loss = Math.max(loss, none[i] - lit[i]); gain = Math.max(gain, lit[i] - none[i]); }
+          got[scale + (field3d || '')] = [loss, gain]; worst = Math.max(worst, gain > 60 ? loss : 99);
+        }
+        if (worst > 2) console.warn('wide beam in 3D', JSON.stringify(got));
+        return worst;
+      } finally { pick('light'); await V.set(false); }
+    },
+  },
+  {
     name: 'The 3D view\u2019s field is in W/cm\u00b2: a Gaussian beam peaks at 2P/\u03c0w\u00b2, an unpolarised one\u2019s halves added',
     why: 'a 1 mW beam of waist 1 mm at the source, unpolarised (two launches of half the power each, along one line, so one volume), then the same beam polarised: its brightest irradiance is 2 \u00d7 1 mW / \u03c0 (0.1 cm)\u00b2 = 63.66 mW/cm\u00b2 either way (largest relative error)',
     want: 0, tol: 0.015, unit: '',

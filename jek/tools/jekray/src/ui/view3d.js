@@ -4274,6 +4274,11 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // playing asks for its own frame too: drawn for each, an orbit lost most of its frames)
       need();
     });
+    // a double click on a part is one click: its second does not go on from the arrows to the rings
+    // (told by the browser's own count, as the mouse goes down, just after the pointer does)
+    let nth = 0;
+    cv.addEventListener('pointerdown', () => { nth = 0; }, true);
+    cv.addEventListener('mousedown', e => { nth = e.detail; });
     const up = e => {
       if (!P.has(e.pointerId)) return;
       P.delete(e.pointerId);
@@ -4293,7 +4298,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       if (d.mode === 'lift' || d.mode === 'axis' || d.mode === 'rot') {
         // a handle pressed and let go without a drag, over the part: a click on it, so its handles change over
         const el = d.moved < 5 && partAt(e);
-        if (el && (d.multi ? d.els.includes(el) : el.id === d.el.id)) { gz = { id: gz.id, mode: gzNext(gz.mode) }; requestRender(); }
+        if (el && (d.multi ? d.els.includes(el) : el.id === d.el.id) && nth !== 2) { gz = { id: gz.id, mode: gzNext(gz.mode) }; requestRender(); }
         return;
       }
       if (d.mode !== 'grab' && d.mode !== 'rot') keepCam();
@@ -4311,6 +4316,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // the one part selected (or the group) clicked again: from its arrows to its rings, and back
       const S0 = selection(), G0 = el ? groupOf(el) : [];
       if (el && !(e.shiftKey || e.ctrlKey || e.metaKey) && S0.length === G0.length && G0.every(x => S0.includes(x))) {
+        if (nth === 2) return;
         gz = { id: gz.id, mode: gzNext(gz.mode) };
         requestRender(); return;
       }

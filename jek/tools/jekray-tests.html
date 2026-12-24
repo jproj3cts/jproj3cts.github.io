@@ -22025,6 +22025,24 @@ const TESTS = [
     }),
   },
   {
+    name: 'A double click on a button that opens and shuts, or plays and pauses, is one click, and so is one on a part in 3D',
+    why: 'the page as a reader has it (the rig’s own events come one on the other): View, + Add and a sweep row’s Play and Pause each clicked twice, the second marked as a double click’s: the menu and the picker are open, the sweep plays, then is paused (each second click undid the first: SP-234). In 3D a part clicked twice at once keeps its arrows, and clicked once more later has its rings. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, W, wait }) => {
+      J.load({ format: 'jekray', version: 1, light: LM.rays, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -40, y: 0, angle: 0 }, { type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40, length: 20, sweeps: { y: { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'sine' } } }] });
+      const two = b => { for (const detail of [1, 2]) b().dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, detail })); }, out = [];
+      for (const id of ['btnView', 'btnAddPart']) { two(() => D.getElementById(id)); out.push(D.getElementById(id).getAttribute('aria-expanded') === 'true'); D.body.click(); }
+      D.getElementById('btnSweepsWin').click(); await wait(300);
+      const row = () => D.querySelector('#swPlayList .rt-play'), plays = () => row().getAttribute('aria-pressed') === 'true';
+      two(row); await wait(200); out.push(plays()); two(row); await wait(200); out.push(!plays());
+      await J.view3d.set(true); J.view3d.view('top'); await wait(300);
+      const click = detail => { const s = J.view3d.screenOf('Lens'); J.view3d.pointer('pointerdown', s.x, s.y); D.querySelector('canvas.rt-v3d').dispatchEvent(new W.MouseEvent('mousedown', { bubbles: true, detail })); J.view3d.pointer('pointerup', s.x, s.y, { buttons: 0 }); };
+      click(1); click(2); out.push(J.view3d.gizmo() === 'move'); click(1); out.push(J.view3d.gizmo() === 'rotate');
+      if (!out.every(Boolean)) console.log('double clicks', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    }),
+  },
+  {
     name: 'The accuracy turned down drops the fields under way for the old one',
     why: 'the page as a reader has it (workers on), in a frame of its own: two lasers’ 2D fields at Fine through a lens onto a screen whose Diffraction tab is open, turned to Draft while the field worker is on them. 300 ms later neither it nor its queue holds a job of the Fine bench (the screen’s was let finish first, many seconds: SP-165), and the screen’s own figures at Draft come in',
     want: 0, tol: 0, unit: ' old jobs',

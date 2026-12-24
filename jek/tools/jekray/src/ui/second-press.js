@@ -9,6 +9,9 @@ const onShow = el => el.isConnected && (el.tagName !== 'DIALOG' || el.open) && e
 const shutBox = el => (el && el.closest ? el.closest(SHUTS) : null);
 /* the box itself again, only drawn anew: the press is for it */
 const sameShut = (el, was) => { const b = shutBox(el); return !!b && b.className === was.className && b.id === was.id; };
+/* A button that turns about, opening and shutting a menu or playing and pausing a sweep, takes a double click as one
+   click: the second undid the first */
+const TURNS = '[aria-haspopup]:not(.rt-sub), .rt-play';
 export function wireSecondPress() {
   if (TEST_MODE) return;                       // (the tests' own events come one on the other, all at one place)
   let last = null, eating = false;
@@ -27,5 +30,6 @@ export function wireSecondPress() {
     if (e.detail === 0 && t === 'click') return;                           // (a click by the keyboard, or a script's)
     swallow(e); if (t === 'dblclick') eating = false;
   }, true);
+  window.addEventListener('click', e => { if (e.detail === 2 && e.target.closest && e.target.closest(TURNS)) swallow(e); }, true);
   window.addEventListener('keydown', () => { eating = false; last = null; }, true);
 }

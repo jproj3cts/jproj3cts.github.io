@@ -690,6 +690,9 @@ export function lineMw(src) {
    slow to trace is traced in a background thread while something is being dragged or a
    sweep plays (see traceLater), so the page keeps up and draws the rays as they come. */
 export let lastTraceKey = null, lastTraceMs = 0, loadGen = 0, traceCount = 0;
+// (those of them a worker made, taken up here: the rest are the page's own)
+export let traceTaken = 0;
+export function setTraceTaken(v) { return (traceTaken = v); }
 export function setTraceCount(v) { return (traceCount = v); }
 export function setLoadGen(v) { return (loadGen = v); }
 export function setLastTraceMs(v) { return (lastTraceMs = v); }
@@ -934,7 +937,7 @@ export function adoptTraceFrom(rest, T, ms, list, held) {
     if (R && R.state === 'ok' ? !have : !!have) return false;
   }
   statsCache.clear(); diffCache.clear(); binCache.clear();
-  traceCount++;
+  traceCount++; traceTaken++;
   lastTrace = surfsBack(T); lastTraceKey = traceKeyNow(); lastTraceMs = ms; setVSRC(sourcesFrom(list));
   scatPics(lastTrace);
   afterTrace();

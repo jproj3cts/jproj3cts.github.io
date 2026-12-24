@@ -21970,28 +21970,31 @@ const TESTS = [
   },
   {
     name: 'A part dragged while sweeps play on a bench slow to trace: the page traces none of it, both parts move, and the light let go at is a full trace’s',
-    why: 'five lines of eight parts, a lens and a mirror swept, another lens dragged for 2.5 s. The page traced every step itself, and worked out every screen’s figures, once a part was in the hand: the lens first moved after 3.9 s on a slow computer, seven times in the whole drag (SP-229)',
+    why: 'five lines of eight parts, a lens and a mirror swept, another lens dragged for 2.5 s. The page traced every step itself, and worked out every screen’s figures, once a part was in the hand: the lens first moved after 3.9 s on a slow computer, seven times in the whole drag (SP-229). With three lines, whose light takes under 30 ms, the page went to and fro between tracing here and in the worker, at half the frames it could draw',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: () => asReader(async ({ W, J, D, wait, raf }) => {
       const lens = (R, x, y, name) => ({ type: 'lens', name, x, y, angle: 0, diameter: 20, surfaces: [{ R }, { R: -R }], gaps: [3], materials: [{ glass: 'N-BK7' }] });
       const line = k => { const y = 160 - 80 * k; return [src({ name: 'Laser ' + k, x: -180, y, gauss: true, w0: 0.5, width: 2, rays: 7 }), lens(103, -120, y, 'Lens ' + k), { type: 'cube', name: 'Splitter ' + k, x: -40, y, angle: 0, size: 20 },
         { type: 'mirror', name: 'Mirror ' + k, x: 60, y, angle: 135, length: 25 }, lens(82.4, 10, y, 'Second ' + k), { type: 'stop', name: 'Iris ' + k, x: -80, y, angle: 0, aperture: 8 }, screen({ name: 'Screen ' + k, x: 60, y: y + 35, angle: -90, length: 20 }), { type: 'detector', name: 'Detector ' + k, x: -40, y: y + 35, angle: -90, length: 10 }]; };
-      const d = bench('dragplay', [0, 1, 2, 3, 4].flatMap(line), { light: { rays: false, envelope: true, field: false } });
-      d.elements[1].sweeps = { x: { min: -130, max: -110, freq: 0.5, phase: 0, wave: 'sine' } }; d.elements[35].sweeps = { angle: { min: 120, max: 150, freq: 0.5, phase: 0, wave: 'sine' } };
+      const one = async (lines, least) => {
+      const d = bench('dragplay', Array.from({ length: lines }, (_, k) => k).flatMap(line), { light: { rays: false, envelope: true, field: false } });
+      d.elements[1].sweeps = { x: { min: -130, max: -110, freq: 0.5, phase: 0, wave: 'sine' } }; d.elements[8 * (lines - 1) + 3].sweeps = { angle: { min: 120, max: 150, freq: 0.5, phase: 0, wave: 'sine' } };
       J.load(d); if (J.view3d.on()) J.view3d.set(false); await J.settled(60000); D.getElementById('btnFit').click(); await J.settled(60000);
       D.getElementById('btnPlayAll').click(); await wait(500); for (let i = 0; i < 800 && J.layers().traced; i++) await wait(25); await wait(500);
-      const cv = D.getElementById('bench'), b = cv.getBoundingClientRect(), P = J.elScreen('Second 2'), x0 = b.left + P[0], y0 = b.top + P[1];
+      const cv = D.getElementById('bench'), b = cv.getBoundingClientRect(), P = J.elScreen('Second 1'), x0 = b.left + P[0], y0 = b.top + P[1];
       const ev = (type, x, y, o) => cv.dispatchEvent(new W.PointerEvent(type, Object.assign({ pointerId: 9, pointerType: 'mouse', button: 0, buttons: 1, bubbles: true, cancelable: true, clientX: x, clientY: y }, o || {})));
-      const slow = J.traceInfo().light > 30, t0 = J.traceInfo(), swept = new Set(), dragged = new Set();
+      const slow = J.traceInfo().light > least, t0 = J.traceInfo(), swept = new Set(), dragged = new Set();
       ev('pointerdown', x0, y0);
-      for (let k = 1, s = performance.now(); performance.now() - s < 2500; k++) { ev('pointermove', x0 + 30 * Math.sin(k / 9), y0 + 20 * Math.sin(k / 7)); await raf(); swept.add(J.byName('Lens 0').x); dragged.add(J.elScreen('Second 2').join()); }
+      for (let k = 1, s = performance.now(); performance.now() - s < 2500; k++) { ev('pointermove', x0 + 30 * Math.sin(k / 9), y0 + 20 * Math.sin(k / 7)); await raf(); swept.add(J.byName('Lens 0').x); dragged.add(J.elScreen('Second 1').join()); }
       // (traceInfo: count is every trace taken up, background twice those of them the worker made)
       const t1 = J.traceInfo(), sent = (t1.background - t0.background) / 2, here = t1.count - t0.count - sent;
       ev('pointerup', x0, y0, { buttons: 0 }); J.sweepPause(); await J.settled(60000);
       const read = () => JSON.stringify(J.dataItems(['readouts', 'screens', 'beams']), (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)), shown = read(); J.trace(); const same = shown === read();
       const ok = same && (!slow || (here <= 3 && sent >= 3 && swept.size >= 8 && dragged.size >= 8));
-      if (!ok) console.log('dragged as sweeps play: traced on the page ' + here + ', by the worker ' + sent + ', places of the swept lens ' + swept.size + ', of the dragged one ' + dragged.size + ', readings as a full trace’s ' + same + ', a trace and its figures ' + Math.round(t0.light) + ' ms');
-      return ok ? 1 : 0;
+      if (!ok) console.log('dragged as sweeps play, ' + lines + ' lines: traced on the page ' + here + ', by the worker ' + sent + ', places of the swept lens ' + swept.size + ', of the dragged one ' + dragged.size + ', readings as a full trace’s ' + same + ', a trace and its figures ' + Math.round(t0.light) + ' ms');
+      return ok;
+      };
+      return await one(5, 30) && await one(3, 14) ? 1 : 0;
     }),
   },
   {
@@ -22002,11 +22005,11 @@ const TESTS = [
       const d = await (await fetch('/jek/tools/demos/levitated-trap.jekray')).json();
       for (const e of d.elements) for (const s of Object.values(e.sweeps || {})) s.steps = 4;
       J.load(d); if (J.view3d.on()) J.view3d.set(false); await J.settled(90000);
-      const slow = J.traceInfo().light > 30, c0 = J.traceInfo().count, t0 = performance.now(); let said = null, was = t0, gap = 0, close = 0;
+      const slow = J.traceInfo().light > 30, own = () => J.traceInfo().count - J.traceInfo().taken, c0 = own(), t0 = performance.now(); let said = null, was = t0, gap = 0, close = 0;
       D.getElementById('btnPlayAll').click(); const click = performance.now() - t0;
       for (let i = 0; i < 6000 && (J.layers().rendering || i < 20); i++) { await wait(20); const n = performance.now(); if (n - t0 < 3000) gap = Math.max(gap, n - was); was = n; if (said === null && J.activity().bench) said = n - t0; }
-      const here = J.traceInfo().count - c0; close = J.stepInfo().layers.closeup.run; J.sweepPause();
-      const ok = !slow || (click < 300 && gap < 500 && said !== null && said < 1000 && here <= 1 && close >= 3);
+      await wait(3000); const here = own() - c0; close = J.stepInfo().layers.closeup.run; J.sweepPause();
+      const ok = !slow || (click < 300 && gap < 500 && said !== null && said < 1000 && here === 0 && close >= 3);
       if (!ok) console.log('Play all in the close-up: the click ' + Math.round(click) + ' ms, longest hold of the first 3 s ' + Math.round(gap) + ' ms, said after ' + said + ' ms, traced on the page ' + here + ', pictures kept ' + close);
       return ok ? 1 : 0;
     }),

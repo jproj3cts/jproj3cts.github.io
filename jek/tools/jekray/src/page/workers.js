@@ -3,12 +3,12 @@ import { project } from '../state/project.js';
 import { VSRC, applyHolders, getEl, serialize } from '../state/elements.js';
 import {
   TW_FREE, adoptTraceFrom, afterTrace, benchPose, lastTrace, lastTraceKey, setLastTrace, setLastTraceKey,
-  setLastTraceMs, setTraceCount, scatPics, surfsBack, traceAdoptable, traceAtHand, traceAnswers, traceBehind, traceCount, traceHasPics,
+  setLastTraceMs, setTraceCount, setTraceTaken, traceTaken, scatPics, surfsBack, traceAdoptable, traceAtHand, traceAnswers, traceBehind, traceCount, traceHasPics,
   traceKeyNow, traceScene, loadGen
 } from '../engines/trace.js';
 import { requestRender } from '../ui/render.js';
 import { drag } from '../ui/pointer.js';
-import { TRACES, playing, showActivityNow } from '../ui/sweeps.js';
+import { TRACES, playing, renderedPeriod, showActivityNow } from '../ui/sweeps.js';
 import { modDelta } from '../engines/mods.js';
 import { onTab } from '../state/tabs.js';
 import { syncPanel } from '../ui/panel.js';
@@ -222,6 +222,11 @@ function fwCavities(list, trace) {
    flight). Once the dragging stops the page traces in full itself, so every panel and field is exact again; while a
    sweep plays it does so every so often, so readouts keep following. */
 const TRACE_ASYNC_MS = 30;
+// (a part dragged while sweeps play: every frame's light is a new one, and with the drawing beside it must fit a thirtieth
+// of a second. At 30 a bench whose light takes about that went to and fro between the page and the worker)
+const TRACE_BOTH_MS = 12;
+const TRACE_HELD_MS = 75;                        // (a trace that would hold the page: ui/sweeps.js REF_HERE_MS)
+const asyncMs = () => (playing.size && midDrag() ? TRACE_BOTH_MS : TRACE_ASYNC_MS);
 const TRACE_FULL_MS = 150;          // a bench slower than this is traced in full in the worker too, once let go of
 const TRACE_NEW_PARTS = 4;           // so many parts more than the last trace had, and how long that took says nothing of this one: in the worker too
 export const TW = { w: null, failed: false, busy: false, want: null, n: 0, lastSync: 0, timer: null, full: null, refused: null, sentScat: new Map(), of: 0, sound: true, parts: Infinity };
@@ -304,7 +309,7 @@ function adoptTrace(out, job) {
   if (out.key !== traceKeyNow()) { takeBehind(job, out); return; }
   statsCache.clear(); diffCache.clear(); binCache.clear();
   setLastTrace(surfsBack(out.T)); scatPics(out.T);
-  setLastTraceKey(out.key); setLastTraceMs(out.ms); setTraceCount(traceCount + 1);
+  setLastTraceKey(out.key); setLastTraceMs(out.ms); setTraceCount(traceCount + 1); setTraceTaken(traceTaken + 1);
   TW.full = null;
   afterTrace();
   syncPanel();
@@ -324,10 +329,12 @@ function adoptAny(out, cav, job) {
 /* Whether a sweep's step just set is to be traced by the worker, the parts drawn at once and their light as it comes
    (traceLater), rather than on the page: a bench slow to trace, no trace of the step to hand, its steps being traced
    ahead or about to be (TRACES). One not traced ahead is traced here and kept, so that its next cycle has it. Not while
-   the page is tracing the first steps itself (cold), nor where the worker's trace could not be read; a part dragged as the
+   the page is tracing the first steps itself (cold). A rendered cycle's step whose light is not to hand (a particle's
+   answer came after the step was rendered) is the worker's where it would hold the page: that cycle waits for each step's
+   light (sampleShown), so none is passed by. Nor where the worker's trace could not be read; a part dragged as the
    sweep plays always is, as its light then follows the hand */
 export function traceWaits() {
-  if (!(lightMs() > TRACE_ASYNC_MS) || !(midDrag() || traceAdoptable() && (TRACES.run ? !TRACES.run.cold : TRACES.edited))) return false;
+  if (!(lightMs() > asyncMs()) || !(midDrag() || traceAdoptable() && (TRACES.run ? !TRACES.run.cold : TRACES.edited || lightMs() > TRACE_HELD_MS && renderedPeriod() > 0))) return false;
   return !traceAtHand() && !!traceWorker();
 }
 const slowTrace = () => lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS;
@@ -345,7 +352,7 @@ export function traceLater() {
   // (with the particles' pictures ticked now, as traceScene has it)
   if (key === lastTraceKey && lastTrace.beams && traceHasPics(lastTrace)) { scatPics(lastTrace); return caughtUp(); }
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();
-  const bg = (dragging || anim) && lightMs() > TRACE_ASYNC_MS && traceWorker();
+  const bg = (dragging || anim) && lightMs() > asyncMs() && traceWorker();
   // a slow bench let go of: the full trace too is done in the worker, and the page carries on
   if (!dragging && !anim && TW.refused !== key && fullOffload() && traceWorker()) {
     if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, was: benchPose(), t0: now }; twPump(); showActivityNow(); setTimeout(() => requestRender(), BEHIND_MS + 10); }

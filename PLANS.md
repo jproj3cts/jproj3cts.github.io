@@ -18,6 +18,8 @@ How to keep it:
 - **QA campaign on JEKcad** (owner, 24 Dec 2026). Branch `claude/qa-jekcad`; reset point `pre-qa-jekcad` (never push to it, merge
   into it or delete it). Simulated users, as in JEKray's campaigns; plan, targets and what waits for the owner in
   `jek/tools/jekcad/test/usersim/SYLLABUS.md`, the ledger `CAD-BUGS.md` beside it. JEKcad only.
+  Decided by the owner, 24 Dec 2026: its fixes may add optional fields to the .jekcad format, so long as files saved before open
+  exactly as they did (the worst drawing and chamfered-face faults cannot be mended without).
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026), branch `claude/reel-bugs-1`. First batch done on the branch, for the
   owner to look at: RB-47, 51, 53, 54, 55, 67, 72, 75 fixed; RB-68 can't be reproduced. Next the rest of the 3D drawing, then
   RB-38, 40, 50 and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.

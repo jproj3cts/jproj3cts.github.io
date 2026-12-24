@@ -360,3 +360,7 @@ CB-91. CB-114: OK is taken on an extrude that says it makes nothing.
 CB-110 (saved parts would turn; until then an extrude that changes nothing is warned of), CB-70 and CB-73 (a drawing's dimension held to a
 hole's centre or a cut's corner: an addition to the file format), CB-74's button, CB-79, 83, 84 (drawings already saved would move), CB-85, CB-93's place,
 CB-96 (a flag on new constraints), CB-97, CB-99, CB-102 (shared), and the material in CB-81.
+
+**Decided by the owner, 24 Dec 2026:** fixes may add optional fields to the .jekcad format, files saved before opening exactly as they did.
+That frees CB-21 (a second direction), CB-47 (where a dimension stands), CB-70 and CB-73 (a drawing's dimension held to a centre or a cut's
+corner), CB-96 and CB-110 (new constraints and new sketches only, by a flag; saved parts do not turn).

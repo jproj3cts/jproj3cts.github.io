@@ -19485,6 +19485,21 @@ const TESTS = [
     },
   },
   {
+    name: 'A lock-in\u2019s full scale has its input\u2019s unit, volts or amps, and the row under it says what the outputs carry, at 0 too',
+    why: 'the row read Sensitivity, full scale 0, with no unit and nothing to say what 0 is (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), got = [];
+      for (const [input, sens] of [['a', 0], ['a', 0.001], ['i6', 0]]) {
+        J.load({ format: 'jekray', version: 1, elements: [{ id: 'k', type: 'elec', kind: 'lockin', name: 'K', x: 0, y: 0, input, sens }] }); J.select('K'); await new Promise(r => setTimeout(r, 100));
+        const rows = [...D.querySelectorAll('#panel .rt-pt-row')], find = t => rows.find(r => r.querySelector('.rt-pt-name')?.textContent.startsWith(t)), a = find('Sensitivity, full scale'), b = find('Outputs carry');
+        got.push([a?.querySelector('.rt-pt-unit')?.textContent, b ? b.textContent.replace('Outputs carry', '').trim() : 'no row'].join(': '));
+      }
+      if (got.join('; ') !== 'V: X and Y themselves; V: X and Y, 10 V at full scale; A: X and Y themselves') throw new Error(got.join('; '));
+      return 1;
+    },
+  },
+  {
     name: 'A scope’s second channel has a titled axis of its own beside the traces, its ticks round numbers with 0 among them',
     why: 'its three labels were written over the traces at the ends and middle of its range, whose middle read −157.5 nV, with no title (1 when all hold)',
     want: 1, tol: 0, unit: '',

@@ -439,6 +439,7 @@ function toolClick(sx, sy, forced) {
   if (pts.length < TOOL_STEPS[t]) { SK.draft = { pts, snaps, sizes }; SK.last = []; drawOverlay(); return; }
   const [p0, p1, p2] = pts;
   if (t === 'line' && Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < pxToMm(2)) return;
+  if (t === 'point' && ents().some(e => e.t === 'point' && !e.k && Math.hypot(e.c[0] - p0[0], e.c[1] - p0[1]) < 1e-6)) { toast('There is a point here already'); return; }
   keep();
   SK.last = [];
   const n0 = ents().length;

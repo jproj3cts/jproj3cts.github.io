@@ -140,11 +140,12 @@ export function pickCloudFile(opts = {}) {
 
 /* a file to read in, wherever it is: signed in, the dialog above (the folders, or this computer); signed out, this
    computer's own file dialog. → { file, src } as pickCloudFile gives (src null for a file from this computer) */
+let choosing = null;   // (the input held: in no page and held by nothing, the browser can throw it away before its window opens)
 export function chooseFile(opts = {}) {
   if (account && account.workspaces && account.workspaces.some(w => w.kind !== 'institution')) return pickCloudFile(opts);
   return new Promise(done => {
-    const inp = h('input', { type: 'file', accept: opts.accept || acceptOf(opts.kinds || Object.keys(FILE_KINDS)) });
-    inp.addEventListener('change', () => { if (inp.files[0]) done({ file: inp.files[0], src: null }); });
+    const inp = choosing = h('input', { type: 'file', accept: opts.accept || acceptOf(opts.kinds || Object.keys(FILE_KINDS)) });
+    inp.addEventListener('change', () => { choosing = null; if (inp.files[0]) done({ file: inp.files[0], src: null }); });
     inp.click();
   });
 }

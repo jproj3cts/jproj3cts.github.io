@@ -6,6 +6,7 @@ export const NEWS = [
   { v: '0.13.1', date: '25 Dec 2026', items: [
     'A line that ends on a point already there, upright or level but for a pixel or two, is made exactly so. An outline closed a hair off straight no longer leans when a size is changed.',
     'A slot drawn level or upright is held so, whether its length is clicked or typed.',
+    'Now and then nothing happened when a file or a picture was to be chosen: its window opens every time.',
   ] },
   { v: '0.13.0', date: '25 Dec 2026', items: [
     '<b>Hole</b>: click a flat face where the hole goes. No sketch is needed first, and a new hole goes into the part.',

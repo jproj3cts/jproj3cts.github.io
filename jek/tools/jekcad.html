@@ -14821,6 +14821,7 @@ const NEWS = [
   { v: '0.13.1', date: '25 Dec 2026', items: [
     'A line that ends on a point already there, upright or level but for a pixel or two, is made exactly so. An outline closed a hair off straight no longer leans when a size is changed.',
     'A slot drawn level or upright is held so, whether its length is clicked or typed.',
+    'Now and then nothing happened when a file or a picture was to be chosen: its window opens every time.',
   ] },
   { v: '0.13.0', date: '25 Dec 2026', items: [
     '<b>Hole</b>: click a flat face where the hole goes. No sketch is needed first, and a new hole goes into the part.',
@@ -15200,9 +15201,10 @@ async function keepFirst() {
   if (app.unsaved) toast('It was not saved, so nothing has been changed', true);
   return !app.unsaved;
 }
+let opening = null;   // (held until its window is answered, as chooseFile's is)
 function openFile() {
-  const inp = h('input', { type: 'file', accept: '.jekcad,.json,.step,.stp,.stl' });
-  inp.addEventListener('change', () => { if (inp.files[0]) openAnyFile(inp.files[0]); });
+  const inp = opening = h('input', { type: 'file', accept: '.jekcad,.json,.step,.stp,.stl' });
+  inp.addEventListener('change', () => { opening = null; if (inp.files[0]) openAnyFile(inp.files[0]); });
   inp.click();
 }
 async function openAnyFile(file) {
@@ -16429,11 +16431,12 @@ function pickCloudFile(opts = {}) {
 
 /* a file to read in, wherever it is: signed in, the dialog above (the folders, or this computer); signed out, this
    computer's own file dialog. → { file, src } as pickCloudFile gives (src null for a file from this computer) */
+let choosing = null;   // (the input held: in no page and held by nothing, the browser can throw it away before its window opens)
 function chooseFile(opts = {}) {
   if (account && account.workspaces && account.workspaces.some(w => w.kind !== 'institution')) return pickCloudFile(opts);
   return new Promise(done => {
-    const inp = h('input', { type: 'file', accept: opts.accept || acceptOf(opts.kinds || Object.keys(FILE_KINDS)) });
-    inp.addEventListener('change', () => { if (inp.files[0]) done({ file: inp.files[0], src: null }); });
+    const inp = choosing = h('input', { type: 'file', accept: opts.accept || acceptOf(opts.kinds || Object.keys(FILE_KINDS)) });
+    inp.addEventListener('change', () => { choosing = null; if (inp.files[0]) done({ file: inp.files[0], src: null }); });
     inp.click();
   });
 }

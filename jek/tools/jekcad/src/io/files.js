@@ -138,9 +138,10 @@ async function keepFirst() {
   if (app.unsaved) toast('It was not saved, so nothing has been changed', true);
   return !app.unsaved;
 }
+let opening = null;   // (held until its window is answered, as chooseFile's is)
 export function openFile() {
-  const inp = h('input', { type: 'file', accept: '.jekcad,.json,.step,.stp,.stl' });
-  inp.addEventListener('change', () => { if (inp.files[0]) openAnyFile(inp.files[0]); });
+  const inp = opening = h('input', { type: 'file', accept: '.jekcad,.json,.step,.stp,.stl' });
+  inp.addEventListener('change', () => { opening = null; if (inp.files[0]) openAnyFile(inp.files[0]); });
   inp.click();
 }
 export async function openAnyFile(file) {

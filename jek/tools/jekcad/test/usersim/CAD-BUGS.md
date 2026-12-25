@@ -805,3 +805,6 @@ Seen again and left on purpose: the view's free turning (C10N).
   counterbored holes takes 10.7 s, 7.0 before, about 2 s of it to draw what they share; a press fit gets the "run into each other" words too.
 - **CB-245** (found by GitHub's slower machine, 25 Dec 2026; fixed): a size box takes the keyboard a moment after it opens, and Enter or a digit pressed before
   that was lost. They go to the box now (`dimInputKey` in `ui/sketcher.js`; test in `browser-picks.mjs`).
+- **CB-246** (found by GitHub's slower machine, 25 Dec 2026; fixed): choosing a picture, a file to import or a file to open now and then did nothing. The
+  input asked for the file was held by nothing, so the browser could clear it away before its window opened. It is held now (`chooseFile` in
+  `shared/io/my-files.js`, `openFile` in `io/files.js`; test in `browser-fields.mjs`). JEKsuite's Upload makes its input the same way: not changed.

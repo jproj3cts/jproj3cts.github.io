@@ -153,6 +153,16 @@ export async function checkFields(b, base, ok, shot) {
   }
   await shot(q, 'fields-picture');
   ok('The Picture panel closes with its sketch, finished or cancelled (CB-115)', r.every(x => x[1] && !x[2] && !x[3]), JSON.stringify(r));
+  /* ---------- the window to choose a file opens though the browser clears its memory first (CB-246) ---------- */
+  { const cdp = await q.context().newCDPSession(q), opened = [];
+    for (const [what, go] of [['a picture', () => window.JEKcad.setTool('image')], ['Open', () => document.getElementById('btnOpen').click()]]) {
+      if (what === 'a picture') { await J(() => window.JEKcad.editFeature(0)); await settle(); }
+      // (the clearing asked for in the same breath as the click, before the browser opens the window)
+      const w = q.waitForEvent('filechooser', { timeout: 5000 }).then(() => true, () => false);
+      await Promise.all([J(go), cdp.send('HeapProfiler.collectGarbage'), cdp.send('HeapProfiler.collectGarbage')]);
+      opened.push([what, await w]); await leave();
+    }
+    ok('The window to choose a file opens though the browser clears its memory first (CB-246)', opened.every(x => x[1]), JSON.stringify(opened)); }
   ok('and no errors in any of it', !qe.length, qe.join(' | '));
   await q.close();
 }

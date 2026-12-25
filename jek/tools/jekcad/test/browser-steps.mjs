@@ -17,7 +17,7 @@ export async function checkSteps(b, base, ok, shot) {
     const J = (f, a) => q.evaluate(f, a), wait = ms => q.waitForTimeout(ms);
     const settle = async () => { await wait(300); await q.waitForFunction(() => window.JEKcad.regenIdle() && !window.JEKcad.app.busy && !window.JEKcad.view.anim, null, { timeout: 30000 }).catch(() => {}); await wait(150); };
     const load = async d => { await J(t => window.JEKcad.load(JSON.parse(t)), JSON.stringify(d)); await settle(); };
-    const at = async w => { const p = await J(x => window.JEKcad.project(x), w), s = await q.locator('#over').boundingBox(); return [s.x + p[0], s.y + p[1]]; };
+    const at = async w => { const p = await J(async x => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(x); }, w), s = await q.locator('#over').boundingBox(); return [s.x + p[0], s.y + p[1]]; };
     const go = async c => { await q.mouse.move(c[0], c[1], { steps: 4 }); await wait(60); };
     const click = async w => { const c = await at(w); await go(c); await q.mouse.click(c[0], c[1]); await settle(); };
     const mid = async s => { const r = await q.locator(s).first().boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };

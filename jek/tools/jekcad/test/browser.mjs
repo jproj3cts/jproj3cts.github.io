@@ -60,8 +60,8 @@ export async function check(pw, base, shots) {
     ok('The page loads, three.js draws, and the kernel worker regenerates an empty Part Studio', st.ready && st.n > 0 && !st.err, JSON.stringify(st) + errs.join(' | '));
     const regen = () => settled(p);
     const vol = () => p.evaluate(() => window.JEKcad.app.result.parts.reduce((s, x) => s + x.volume, 0));
-    const xy = async w => { const r = await p.evaluate(w2 => window.JEKcad.project(w2), w); const box = await p.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
-    const uvXY = async uv => { const r = await p.evaluate(u => window.JEKcad.toScreen(u), uv); const box = await p.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
+    const xy = async w => { const r = await p.evaluate(async w2 => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(w2); }, w); const box = await p.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
+    const uvXY = async uv => { const r = await p.evaluate(async u => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.toScreen(u); }, uv); const box = await p.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
 
     // a sketch on Top: the Sketch button asks for a plane; the Top plane in the feature list answers
     await p.click('[data-feature="sketch"]');
@@ -561,7 +561,7 @@ export async function check(pw, base, shots) {
       await q.evaluate(t => window.JEKcad.load(JSON.parse(t)), JSON.stringify(d));
       const done = () => settled(q);
       const volq = () => q.evaluate(() => window.JEKcad.app.result.parts.reduce((s2, x) => s2 + x.volume, 0));
-      const at = async w => { const r = await q.evaluate(w2 => window.JEKcad.project(w2), w); const box = await q.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
+      const at = async w => { const r = await q.evaluate(async w2 => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(w2); }, w); const box = await q.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
       await done(); await q.evaluate(() => { window.JEKcad.viewFrom('iso'); window.JEKcad.fit(); }); await q.waitForTimeout(400);
       await q.click('[data-feature="extrude"]'); await q.waitForSelector('#fd-depth');
       const empty = await q.evaluate(() => { const f = window.JEKcad.app.editing.f; return !f.sketch && !f.faces.length; });
@@ -613,7 +613,7 @@ export async function check(pw, base, shots) {
       await q.goto(base + '/jek/tools/jekcad.html?test');
       await q.waitForFunction(() => window.JEKcad && window.JEKcad.view.ready && window.JEKcad.app.regenCount > 0, null, { timeout: 60000 }).catch(() => {});
       const done = () => settled(q);
-      const uvq = async uv => { const r = await q.evaluate(u => window.JEKcad.toScreen(u), uv); const box = await q.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
+      const uvq = async uv => { const r = await q.evaluate(async u => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.toScreen(u); }, uv); const box = await q.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
       const cl = async (uv, o) => { const a2 = await uvq(uv); await q.mouse.move(a2[0], a2[1], { steps: 3 }); await q.waitForTimeout(40); await q.mouse.click(a2[0], a2[1], o); };
       const grp = async (g, t) => { await q.click('[data-skgroup="' + g + '"]'); await q.click('[data-skpick="' + t + '"]'); };
       await q.click('[data-feature="sketch"]'); await q.click('.cad-frow-p[data-plane="top"]');
@@ -650,7 +650,7 @@ export async function check(pw, base, shots) {
       // (the view turned a little, so the top edge is seen as a curve to click, not end on)
       await q.evaluate(() => { window.JEKcad.turnStep('up'); window.JEKcad.turnStep('up'); }); await q.waitForTimeout(300);
       await grp('use', 'pierce');
-      const ep = await q.evaluate(() => { const r = window.JEKcad.project([0, -10, 20]); return r; }); const ob = await q.locator('#over').boundingBox();
+      const ep = await q.evaluate(async () => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project([0, -10, 20]); }); const ob = await q.locator('#over').boundingBox();
       await q.mouse.move(ob.x + ep[0], ob.y + ep[1], { steps: 3 }); await q.waitForTimeout(80); await q.mouse.click(ob.x + ep[0], ob.y + ep[1]); await q.waitForTimeout(500);
       const pr = await q.evaluate(() => window.JEKcad.app.sketch.f.ents.filter(e => e.ref && e.t === 'point').map(e => [+e.c[0].toFixed(3), +e.c[1].toFixed(3), !!e.src]));
       await q.close();
@@ -663,7 +663,7 @@ export async function check(pw, base, shots) {
       q.on('pageerror', e => qe.push(e.message));
       await q.goto(base + '/jek/tools/jekcad.html?test');
       await q.waitForFunction(() => window.JEKcad && window.JEKcad.view.ready && window.JEKcad.app.regenCount > 0, null, { timeout: 60000 }).catch(() => {});
-      const uvq = async uv => { const r = await q.evaluate(u => window.JEKcad.toScreen(u), uv); const box = await q.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
+      const uvq = async uv => { const r = await q.evaluate(async u => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.toScreen(u); }, uv); const box = await q.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
       const cl = async (uv, o) => { const a2 = await uvq(uv); await q.mouse.move(a2[0], a2[1], { steps: 3 }); await q.waitForTimeout(40); await q.mouse.click(a2[0], a2[1], o); };
       const grp = async (g, t) => { await q.click('[data-skgroup="' + g + '"]'); await q.click('[data-skpick="' + t + '"]'); };
       const rc = () => q.mouse.click(1300, 800, { button: 'right' });
@@ -739,7 +739,7 @@ export async function check(pw, base, shots) {
       await q.goto(base + '/jek/tools/jekcad.html?test');
       await q.waitForFunction(() => window.JEKcad && window.JEKcad.view.ready && window.JEKcad.app.regenCount > 0, null, { timeout: 60000 }).catch(() => {});
       const settle = async () => { await q.waitForTimeout(250); await q.waitForFunction(() => !window.JEKcad.app.busy, null, { timeout: 20000 }).catch(() => {}); await q.waitForTimeout(150); };
-      const at = async w => { const r = await q.evaluate(w2 => window.JEKcad.project(w2), w); const box = await q.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
+      const at = async w => { const r = await q.evaluate(async w2 => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(w2); }, w); const box = await q.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
       const boxes = () => q.evaluate(() => window.JEKcad.app.result.parts.map(x => x.bbox.map(v => v.map(z => +z.toFixed(3)))));
       const d = newDoc(); d.name = 'Stack'; const s1 = rectSketch(d, 40, 20), s2 = rectSketch(d, 10, 10, null, [60, 0]);
       d.features.push(s1, newFeature(d, 'extrude', { sketch: s1.id, regions: [[1, 1]], depth: '10', op: 'new' }), s2, newFeature(d, 'extrude', { sketch: s2.id, regions: [[61, 1]], depth: '15', op: 'new' }));
@@ -797,7 +797,7 @@ export async function check(pw, base, shots) {
       await q.evaluate(() => { window.JEKcad.viewFrom('top'); window.JEKcad.fit(); }); await q.waitForTimeout(400);
       await q.click('[data-feature="extrude"]'); await q.waitForSelector('#fd-depth'); await settle();
       const start = await q.evaluate(() => { const f = window.JEKcad.app.editing.f; return { split: f.split, n: f.regions.length, sketch: !!f.sketch }; });
-      const r = await q.evaluate(() => window.JEKcad.project([43, 10, 0])), ob = await q.locator('#over').boundingBox();
+      const r = await q.evaluate(async () => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project([43, 10, 0]); }), ob = await q.locator('#over').boundingBox();
       await q.mouse.move(ob.x + r[0], ob.y + r[1], { steps: 3 }); await q.waitForTimeout(80); await q.mouse.click(ob.x + r[0], ob.y + r[1]); await q.waitForTimeout(300);
       const after = await q.evaluate(() => { const f = window.JEKcad.app.editing.f; return { n: f.regions.length, x: f.regions.map(p => +p[0].toFixed(1)) }; });
       await q.click('[data-key="op"][data-val="new"]'); await q.fill('#fd-depth', '5'); await q.waitForTimeout(300); await q.click('#featureOk'); await settle();
@@ -811,7 +811,7 @@ export async function check(pw, base, shots) {
       await q.evaluate(() => { window.JEKcad.viewFrom('top'); window.JEKcad.fit(); }); await q.waitForTimeout(300);
       await q.evaluate(() => window.JEKcad.editFeature(3)); await q.waitForSelector('#fd-depth'); await settle();
       const opened = await q.evaluate(() => { const f = window.JEKcad.app.editing.f; return { split: f.split, n: f.regions.length, saved: !!window.JEKcad.app.doc.features[3].split }; });
-      const r2 = await q.evaluate(() => window.JEKcad.project([43, 10, 0])), ob2 = await q.locator('#over').boundingBox();
+      const r2 = await q.evaluate(async () => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project([43, 10, 0]); }), ob2 = await q.locator('#over').boundingBox();
       await q.mouse.move(ob2.x + r2[0], ob2.y + r2[1], { steps: 3 }); await q.waitForTimeout(80); await q.mouse.click(ob2.x + r2[0], ob2.y + r2[1]); await q.waitForTimeout(300);
       await q.click('#featureOk'); await settle();
       await q.waitForFunction(v => { const P = window.JEKcad.app.result.parts; return Math.abs(P[P.length - 1].volume - v) > 1; }, whole, { timeout: 8000 }).catch(() => {});
@@ -829,7 +829,7 @@ export async function check(pw, base, shots) {
       await q.goto(base + '/jek/tools/jekcad.html?test');
       await q.waitForFunction(() => window.JEKcad && window.JEKcad.view.ready && window.JEKcad.app.regenCount > 0, null, { timeout: 60000 }).catch(() => {});
       const settle = async () => { await q.waitForTimeout(250); await q.waitForFunction(() => !window.JEKcad.app.busy, null, { timeout: 20000 }).catch(() => {}); await q.waitForTimeout(150); };
-      const at = async w => { const r = await q.evaluate(w2 => window.JEKcad.project(w2), w); const box = await q.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
+      const at = async w => { const r = await q.evaluate(async w2 => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(w2); }, w); const box = await q.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
       const boxes = () => q.evaluate(() => window.JEKcad.app.result.parts.map(x => x.bbox.map(v => v.map(z => +z.toFixed(3)))));
       const inst = () => q.evaluate(() => window.JEKcad.app.asm.instances.map(I => ({ p: I.p.map(v => +v.toFixed(4)), q: I.q.map(v => +v.toFixed(5)) })));
       const d = newDoc(); d.name = 'Stack'; const s1 = rectSketch(d, 40, 20), s2 = rectSketch(d, 10, 10, null, [60, 0]);
@@ -1001,7 +1001,7 @@ export async function check(pw, base, shots) {
       await q.evaluate(t => window.JEKcad.load(JSON.parse(t)), JSON.stringify(d)); await settle();
       await q.evaluate(() => window.JEKcad.editFeature(3)); await q.waitForFunction(() => window.JEKcad.sketchOn() && window.JEKcad.app.sketch.F, null, { timeout: 15000 }).catch(() => {});
       await q.waitForTimeout(300); await q.evaluate(() => window.JEKcad.fit()); await q.waitForTimeout(300);
-      const uvq = async uv => { const r = await q.evaluate(u => window.JEKcad.toScreen(u), uv); const box = await q.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
+      const uvq = async uv => { const r = await q.evaluate(async u => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.toScreen(u); }, uv); const box = await q.locator('#over').boundingBox(); return [box.x + r[0], box.y + r[1]]; };
       const cl = async uv => { const a2 = await uvq(uv); await q.mouse.move(a2[0], a2[1], { steps: 3 }); await q.waitForTimeout(60); await q.mouse.click(a2[0], a2[1]); await q.waitForTimeout(100); };
       await q.keyboard.press('l');
       // the circle and the sketch's line cross at (40 − √75, 5); the pointer a couple of pixels off it

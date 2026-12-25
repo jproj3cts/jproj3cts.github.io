@@ -23,7 +23,7 @@ async function page(b, base, size) {
   const J = (f, a) => q.evaluate(f, a), wait = ms => q.waitForTimeout(ms);
   const settle = async () => { await wait(300); await q.waitForFunction(() => window.JEKcad.regenIdle() && !window.JEKcad.app.busy, null, { timeout: 30000 }).catch(() => {}); await wait(150); };
   const load = async d => { await J(t => { const K = window.JEKcad; if (K.app.editing) K.closeDialog(); if (K.app.sketch) K.cancelSketch(); K.load(JSON.parse(t)); }, JSON.stringify(d)); await settle(); };
-  const at = async w => { const r = await J(w2 => window.JEKcad.project(w2), w), o = await q.locator('#over').boundingBox(); return [o.x + r[0], o.y + r[1]]; };
+  const at = async w => { const r = await J(async w2 => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(w2); }, w), o = await q.locator('#over').boundingBox(); return [o.x + r[0], o.y + r[1]]; };
   const click = async (w, o) => { const c = await at(w); await q.mouse.move(c[0], c[1], { steps: 2 }); await q.mouse.click(c[0], c[1], o); };
   const view = async v => { await J(k => window.JEKcad.viewFrom(k), v); await wait(300); };
   const toast = () => J(() => { const t = document.getElementById('toast'); return t.classList.contains('show') ? t.textContent : ''; });

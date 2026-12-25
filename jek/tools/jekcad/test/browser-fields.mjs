@@ -18,7 +18,7 @@ export async function checkFields(b, base, ok, shot) {
   const settle = async () => { await wait(300); await q.waitForFunction(() => window.JEKcad.regenIdle() && !window.JEKcad.app.busy, null, { timeout: 60000 }).catch(() => {}); await wait(150); };
   const load = async d => { await J(t => { const K = window.JEKcad; if (K.app.editing) K.closeDialog(); if (K.app.sketch) K.cancelSketch(); K.load(JSON.parse(t)); }, JSON.stringify(d)); await settle(); };
   const over = async p => { const o = await q.locator('#over').boundingBox(); return [o.x + p[0], o.y + p[1]]; };
-  const at = async w => over(await J(w2 => window.JEKcad.project(w2), w));
+  const at = async w => over(await J(async w2 => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(w2); }, w));
   const click = async (w, dx = 0, dy = 0) => { const c = await at(w); await q.mouse.move(c[0] + dx, c[1] + dy); await wait(60); await q.mouse.click(c[0] + dx, c[1] + dy); await wait(120); };
   const view = async v => { await J(k => window.JEKcad.viewFrom(k), v); await wait(600); };
   const leave = async () => { await J(() => { if (window.JEKcad.app.sketch) window.JEKcad.cancelSketch(); }); await settle(); };

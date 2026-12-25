@@ -808,3 +808,5 @@ Seen again and left on purpose: the view's free turning (C10N).
 - **CB-246** (found by GitHub's slower machine, 25 Dec 2026; fixed): choosing a picture, a file to import or a file to open now and then did nothing. The
   input asked for the file was held by nothing, so the browser could clear it away before its window opened. It is held now (`chooseFile` in
   `shared/io/my-files.js`, `openFile` in `io/files.js`; test in `browser-fields.mjs`). JEKsuite's Upload makes its input the same way: not changed.
+- **The checks' own fault on a slow machine** (25 Dec 2026; fixed): the fillet check and the edge-to-edge slider (CB-188) each failed once on GitHub. A panel slides the
+  model aside as it opens, and the check read an edge's place before that was drawn. Every place read from the view now waits for it to come to rest.

@@ -53,7 +53,7 @@ export async function checkSaving(b, base, ok, shot) {
       asks: () => J(() => { const d = document.getElementById('askDialog'); return d && d.open ? d.textContent : ''; }),
       open: () => J(() => { const A = window.JEKcad.app, S = A.sketch, E = A.editing; return S && S.F ? [S.f.name, S.isNew, S.f.ents.filter(e => e.t === 'line').length, S.f.ents.length].join() : E ? [E.f.name, E.f.depth].join() : ''; }),
       kept: () => J(() => localStorage.getItem('jek-cad-open-v1')),
-      click: async uv => { const s = await J(u => window.JEKcad.toScreen(u), uv), o = await q.locator('#over').boundingBox(); await q.mouse.move(o.x + s[0], o.y + s[1], { steps: 3 }); await q.mouse.click(o.x + s[0], o.y + s[1]); await wait(80); },
+      click: async uv => { const s = await J(async u => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.toScreen(u); }, uv), o = await q.locator('#over').boundingBox(); await q.mouse.move(o.x + s[0], o.y + s[1], { steps: 3 }); await q.mouse.click(o.x + s[0], o.y + s[1]); await wait(80); },
       sketching: async () => { await q.waitForFunction(() => window.JEKcad.app.sketch && window.JEKcad.app.sketch.F && !window.JEKcad.view.anim, null, { timeout: 15000 }); await settle(); } };
     P.rect = async (a, c) => { await q.keyboard.press('r'); await P.click(a); await P.click(c); await q.keyboard.press('Escape'); await q.keyboard.press('s'); };
     P.draw = async () => { await q.click('[data-feature="sketch"]'); await q.click('.cad-frow-p[data-plane="top"]'); await P.sketching(); await P.rect([5, 5], [30, 20]); };

@@ -91,7 +91,7 @@ export async function checkTidy(b, base, ok, shot) {
   ok('A part’s place stands just under the list of parts, in sight, and says which point it is of (CB-93)', r[0] === 'Parts,Place,Bill,Mates' && r[1] && /origin of its own Part Studio/.test(r[2]), JSON.stringify(r)); await shot(q, 'tidy-place');
   await q.keyboard.press('Escape');
   // the second plate behind the first and higher: its bottom edge at the front to the first one's top edges, at the front and at the back
-  const on3 = async w => { const o = await q.locator('#over').boundingBox(), c = await J(w2 => window.JEKcad.project(w2), w); return [o.x + c[0], o.y + c[1]]; };
+  const on3 = async w => { const o = await q.locator('#over').boundingBox(), c = await J(async w2 => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(w2); }, w); return [o.x + c[0], o.y + c[1]]; };
   const press = async w => { const c = await on3(w); await q.mouse.move(c[0], c[1], { steps: 3 }); await wait(80); await q.mouse.click(c[0], c[1]); await wait(250); };
   const look = () => J(() => { const m = window.JEKcad.as.mate, w = m.look && m.look[1].q[3]; return { on: [m.a, m.b].map(c => c && c.on).join(), turn: w === null ? null : +(2 * Math.acos(Math.min(1, Math.abs(w))) * 180 / Math.PI).toFixed(3), flip: document.getElementById('mateFlip').checked }; });
   await J(() => { const K = window.JEKcad, A = K.app.asm; K.checkpoint(); Object.assign(A.instances[1], { p: [80, 60, 30], q: [0, 0, 0, 1] }); K.changed(); K.viewFrom('iso'); }); await settle(); await wait(500);

@@ -13,7 +13,7 @@ export async function checkSketch2(b, base, ok, shot) {
   await q.waitForFunction(() => window.JEKcad && window.JEKcad.view.ready && window.JEKcad.app.regenCount > 0, null, { timeout: 60000 });
   const J = (f, a) => q.evaluate(f, a), wait = ms => q.waitForTimeout(ms);
   const settle = async () => { await wait(250); await q.waitForFunction(() => window.JEKcad.regenIdle() && !window.JEKcad.app.busy && !window.JEKcad.view.anim, null, { timeout: 30000 }).catch(() => {}); await wait(100); };
-  const px = async uv => { const r = await J(u => window.JEKcad.toScreen(u), uv), o = await q.locator('#over').boundingBox(); return [o.x + r[0], o.y + r[1]]; };
+  const px = async uv => { const r = await J(async u => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.toScreen(u); }, uv), o = await q.locator('#over').boundingBox(); return [o.x + r[0], o.y + r[1]]; };
   const move = async uv => { const c = await px(uv); await q.mouse.move(c[0], c[1], { steps: 4 }); await wait(50); };
   const click = async (uv, o) => { const c = await px(uv); await q.mouse.move(c[0], c[1], { steps: 4 }); await q.mouse.click(c[0], c[1], o); await wait(50); };
   const dbl = async uv => { const c = await px(uv); await q.mouse.move(c[0], c[1], { steps: 4 }); await q.mouse.dblclick(c[0], c[1]); await wait(80); };

@@ -13,7 +13,7 @@ export async function checkHoles(b, base, ok, shot) {
   const J = (f, a) => q.evaluate(f, a), wait = ms => q.waitForTimeout(ms);
   const settle = async () => { await wait(300); await q.waitForFunction(() => window.JEKcad.regenIdle() && !window.JEKcad.app.busy, null, { timeout: 60000 }).catch(() => {}); await wait(150); };
   const load = async d => { await J(t => { const K = window.JEKcad; if (K.app.editing) K.closeDialog(); if (K.app.sketch) K.cancelSketch(); K.app.sel = []; K.load(JSON.parse(t)); }, JSON.stringify(d)); await settle(); };
-  const at = async w => { const o = await q.locator('#over').boundingBox(), p = await J(w2 => window.JEKcad.project(w2), w); return [o.x + p[0], o.y + p[1]]; };
+  const at = async w => { const o = await q.locator('#over').boundingBox(), p = await J(async w2 => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(w2); }, w); return [o.x + p[0], o.y + p[1]]; };
   const click = async w => { const c = await at(w); await q.mouse.move(c[0] - 3, c[1]); await q.mouse.move(c[0], c[1]); await wait(80); await q.mouse.click(c[0], c[1]); await settle(); };
   const press = async sel => { const e = await q.$(sel); if (e) await e.click(); await settle(); return !!e; };
   const view = async v => { await J(k => window.JEKcad.viewFrom(k), v); await wait(600); };
@@ -61,7 +61,7 @@ export async function checkHoles(b, base, ok, shot) {
   ok('Hole with a face already chosen is where it was clicked, and a double-click makes one hole, not none (CB-145)', /^1 hole/.test(r) && /^1 hole/.test(r2), JSON.stringify([r, r2]));
   // the way to its sizes: the sketch, with Dimension in hand; a distance to the part's edge, which shows on the model (CB-187)
   await press('#holeSizes'); await wait(700); r = await J(() => [window.JEKcad.sketchOn(), window.JEKcad.sk.tool]);
-  const uv = async w => { const o = await q.locator('#over').boundingBox(), c = await J(x => window.JEKcad.toScreen(x), w); return [o.x + c[0], o.y + c[1]]; };
+  const uv = async w => { const o = await q.locator('#over').boundingBox(), c = await J(async x => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.toScreen(x); }, w); return [o.x + c[0], o.y + c[1]]; };
   const pt = await J(() => (window.JEKcad.app.sketch ? window.JEKcad.app.sketch.f.ents.find(e => e.t === 'point').c : null));
   // (the point, the edge, and a third click where the value goes)
   if (pt) { for (const w of [pt, [30, 0], [pt[0] + 6, pt[1] / 2]]) { const c = await uv(w); await q.mouse.move(c[0], c[1]); await wait(80); await q.mouse.click(c[0], c[1]); await wait(200); }

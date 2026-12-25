@@ -235,7 +235,7 @@ export async function checkDrawing(b, base, ok, shot) {
   await J(() => { window.__menus = []; document.addEventListener('contextmenu', e => window.__menus.push(e.defaultPrevented)); });
   const menu = () => J(() => [...document.querySelectorAll('.cad-tabmenu button')].map(x => x.textContent).join());
   await J(() => window.JEKcad.viewFrom('iso')); await wait(600);
-  const at = async w => { over = await q.locator('#over').boundingBox(); const c = await J(w2 => window.JEKcad.project(w2), w); return [over.x + c[0], over.y + c[1]]; };
+  const at = async w => { over = await q.locator('#over').boundingBox(); const c = await J(async w2 => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(w2); }, w); return [over.x + c[0], over.y + c[1]]; };
   const mid = i => J(k => { const bb = window.JEKcad.app.result.parts[k].bbox; return [(bb[0][0] + bb[1][0]) / 2, (bb[0][1] + bb[1][1]) / 2, bb[1][2]]; }, i);
   await q.click('#instList li:nth-child(2) .nm', { button: 'right' }); await wait(100); r = [await menu()]; await q.keyboard.press('Escape');
   await q.click('#bomTable tbody tr:nth-child(1) td:nth-child(2)', { button: 'right' }); await wait(100); r.push(await menu()); await q.keyboard.press('Escape');

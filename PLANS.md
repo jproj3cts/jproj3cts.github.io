@@ -15,25 +15,18 @@ How to keep it:
 
 ## In progress
 
-- **Second QA campaign: JEKray's speed and use on an older laptop** (owner, 23 Dec 2026). Branch `qa-campaign-2`; reset point
-  `pre-qa-campaign-2` (never push to it, merge into it or delete it). The visits are done; plan, targets and
-  tasks in `jek/tools/jekray/test/usersim/SYLLABUS-2.md`. Decided by the owner: JEKray only; the target is a student laptop about six years old (reference: a
-  ThinkPad T14 Gen 1, i5-10310U, Intel UHD), in a 1366 × 768 window; full detail always, so no fix may thin rays, coarsen the
-  field or simplify 3D to gain speed, and readings stay as they were; when the light cannot keep up with a drag the part
-  follows the mouse and the light catches up. The coarse preview of a slow field sweep stays.
-  The owner's answers to the report's 46 decisions, 24 Dec 2026: yes to 1 to 7 (the held physics, `hold2-final`), 8 to 16, 18, 20 to
-  36, 38, 39 and 41 to 43, each as recommended there; later: 37 (degenerate cavities' old samples), 40 (scan curves kept over a
-  reload), 46 (the speed misses left); no: 45 (a line from a part down to the table in 3D); no: 17 (the 2D/3D
-  buttons keep moving with the panel); yes: 19 (panels switched off stay off, with a "Show panels" button at the bench's edge
-  while they are); later: 44 (flying with the mouse). They are being built on this branch,
-  but for 35 (SP-91, a Scan of the field worked out several steps at once), left for a later push (branch `dec-scan-later`);
-  `main` still waits for the owner's word.
-
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch
   `claude/reel-bugs-2`: RB-76 done; then the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
   and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.
 
 ## Decided, not started
+
+- **What JEKray's second QA campaign left for later** (owner, 24 and 25 Dec 2026; the numbers are the report's, the details in
+  `jek/tools/jekray/test/usersim/SPEED-BUGS.md`). 35: a Scan of the field worked out several steps at once (SP-91). 37:
+  degenerate cavities' old samples. 40: scan curves kept over a reload. 44: flying with the mouse. 46: the speed misses left
+  on a slow laptop, and a laser of hundreds of passes, whose trace still holds the page 3 to 8 s. Full detail always: no
+  fix may thin rays, coarsen the field or simplify 3D to gain speed. Settled as no: 17 (the 2D/3D buttons keep moving with
+  the panel) and 45 (no line from a part down to the table). Never push to, merge into or delete `pre-qa-campaign-2`.
 
 - **JEKcad, left from its QA campaign** (landed 25 Dec 2026 as 0.13.0; reset point `pre-qa-jekcad`, never push to it). Waiting for the
   owner's answer: tie an outline's closing edge that is almost upright or level (CB-228), and keep the level tie when a slot's length is

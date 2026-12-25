@@ -9675,7 +9675,8 @@ const TESTS = [
     run: async J => {
       J.load({ format: 'jekray', version: 1, name: 't', light: { rays: false, envelope: false, field: true, scale: 'lin' }, elements: [
         { type: 'source', id: 'S', name: 'Laser', x: 0, y: 0, angle: 0, gauss: true, w0: 0.5, z0: 0, wavelength: 633, rays: 1, popN: 128 },
-        { type: 'lens', id: 'L', name: 'Lens', x: 40, y: 0, diameter: 12.7, surfaces: [{ R: 25.8 }, { R: null }], gaps: [3], materials: [{ glass: 'N-BK7' }],
+        // (at rest on one of its own steps, -1, -0.5, 0.5 and 1: where it stands before it moves is rendered too)
+        { type: 'lens', id: 'L', name: 'Lens', x: 40, y: 0.5, diameter: 12.7, surfaces: [{ R: 25.8 }, { R: null }], gaps: [3], materials: [{ glass: 'N-BK7' }],
           sweeps: { y: { min: -1, max: 1, freq: 2, phase: 0, wave: 'sine', field: true, steps: 6 } } },
         { type: 'screen', id: 'Sc', name: 'Screen', x: 90, y: 0, angle: 180, length: 10 }] });
       const doc = document.getElementById('rig').contentDocument, raf = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -9683,9 +9684,7 @@ const TESTS = [
       const tab = [...doc.querySelectorAll('#panel .rt-tab')].find(b => b.textContent === 'Diffraction'); if (tab) tab.click();
       try {
         await J.sweepPlay('Lens', 'y');
-        // (counted from the last frame before the lens leaves its place: there it is no step, and the panel has its field worked out once)
-        let n0 = J.framesInfo().live; for (let i = 0; i < 60 && J.byName('Lens').y === 0; i++) { n0 = J.framesInfo().live; await raf(); }
-        if (J.byName('Lens').y === 0) return -1;
+        const n0 = J.framesInfo().live;
         for (let i = 0; i < 40; i++) await raf();
         const n1 = J.framesInfo().live; J.sweepPause(); const n2 = J.framesInfo().live, at = J.byName('Lens').y;
         await J.sweepPlay('Lens', 'y'); const n3 = J.framesInfo().live;

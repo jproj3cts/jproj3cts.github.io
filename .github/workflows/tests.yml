@@ -65,7 +65,7 @@ jobs:
 
   jekray-browser:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet
-    timeout-minutes: 30
+    timeout-minutes: 45   # the suite alone takes about 28 on a slow runner
     defaults:
       run:
         working-directory: jek/tools/jekray

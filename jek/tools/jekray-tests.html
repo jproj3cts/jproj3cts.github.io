@@ -18849,7 +18849,8 @@ const TESTS = [
         { type: 'detector', diode: true, name: 'D', x: 0, y: 11, angle: 270, length: 10 }];
       const load = (sf, light) => J.load(bench('particle through', els(sf, light), { minPower: 1e-6, view: { cx: -10, cy: 0, scale: 12 }, light: { rays: true, envelope: true, field: false, byPower: true } }));
       const box = (x0, x1, y0, y1) => {
-        const r = cv.getBoundingClientRect(), k = cv.width / r.width, px = x => (r.width / 2 + (x + 10) * 12) * k, py = y => (r.height / 2 - y * 12) * k;
+        // (where the view is: the panel of the particle picked moves the bench aside)
+        const r = cv.getBoundingClientRect(), k = cv.width / r.width, v = J.serialize().view, px = x => (r.width / 2 + (x - v.cx) * v.scale) * k, py = y => (r.height / 2 - (y - v.cy) * v.scale) * k;
         const X0 = Math.round(px(x0)), Y0 = Math.round(py(y1));
         return cv.getContext('2d').getImageData(X0, Y0, Math.round(px(x1)) - X0, Math.round(py(y0)) - Y0).data;
       };

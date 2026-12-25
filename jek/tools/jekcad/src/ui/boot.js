@@ -16,7 +16,7 @@ import { definedEnts } from '../core/sketch.js';
 import { regionsOf } from '../core/sketch-tools.js';
 import {
   app, cadIcons, cadTheme, changed, checkpoint, closeMenus, editGate, emit, fileText, nameShown, on, redo, regenDone, regenNow,
-  regenPending, setCadTheme, setFile, setStatus, themeNow, toast, undo, wireBusy, wireMenus
+  regenPending, setCadTheme, setFile, setStatus, stepNow, themeNow, toast, undo, wireBusy, wireMenus
 } from './app.js';
 import {
   V, cubeLabels, cubePart, editedEdges, fit, flyStart, flyStop, flyTurn, turnStep, initView, pickAt, project, setMode, setSection, viewFrom,
@@ -27,7 +27,7 @@ import {
   SK, addConstraint, cancelSketch, dimsShown, drawOverlay, finishSketch, modelDimEdit, modelGeom, overlayPick,
   partWay, setDimsShown, setTool, sketchBar, sketchRedo, sketchRight, sketchUndo, startSketch, toScreen, wireSketcher
 } from './sketcher.js';
-import { closeDialog, editFeature, fieldPick, okDialog, openFeature, showVariables, wireDialog } from './dialog.js';
+import { closeDialog, editFeature, fieldPick, leaveDialog, okDialog, openFeature, showVariables, wireDialog } from './dialog.js';
 import { deleteFeature, deletePart, moveFeature, renderPanel, setRollback, toggleFeatureShown, wirePanel } from './panel.js';
 import { deletable, normalToSel, pickHere, selectPick, wirePointer } from './pointer.js';
 import {
@@ -56,7 +56,7 @@ const saved = restoreSaved();
 setFile(saved || {});
 const left = restoreState(saved), began = app.file;
 on('icons', el => cadIcons(el));
-appHooks.cadCloseDialog = () => closeDialog();
+appHooks.cadCloseDialog = leaveDialog;
 wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFloat(); wireFiles(); wireUnfinished(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage(USAGE_CLICKS);
 /* the bar's buttons and menus */
 const click = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
@@ -98,14 +98,21 @@ click('helpClose', () => document.getElementById('helpDialog').close());
 /* Undo and Redo, the arrows and the Edit menu's rows alike, live when there is something to undo or redo: in a sketch
    the sketch's own steps, else the document's; not while a feature's panel is open, as with the keys (the steps would go
    behind it, and its OK would lose them). Delete is live when something it takes away is selected. */
-function editShown() {
+function editShown(named) {
   const panel = !app.sketch && !!app.editing, none = { btnUndo: panel || !(app.sketch ? SK.undo : app.history).length, btnRedo: panel || !(app.sketch ? SK.redoStack : app.future).length };
   for (const [id, off] of Object.entries(none)) for (const b of document.querySelectorAll('#' + id + ', [data-click="' + id + '"]')) b.disabled = off;
-  for (const [id, words, key] of [['btnUndo', 'Undo', 'Ctrl+Z'], ['btnRedo', 'Redo', 'Ctrl+Y']]) document.getElementById(id).title = words + ' (' + key + ')' + (panel ? ': press OK or Cancel in the panel first' : id === 'btnUndo' && none[id] && !app.sketch ? ': nothing done since the page or the document was opened. File › Earlier versions has older copies' : '');
+  for (const [id, words, key] of [['btnUndo', 'Undo', 'Ctrl+Z'], ['btnRedo', 'Redo', 'Ctrl+Y']]) document.getElementById(id).title = words + (named && !panel && !none[id] ? stepWords(id) : '') + ' (' + key + ')' + (panel ? ': press OK or Cancel in the panel first' : id === 'btnUndo' && none[id] && !app.sketch ? ': nothing done since the page or the document was opened. File › Earlier versions has older copies' : '');
+  // (the menu is on the page only while it is open, and is made up as it opens)
+  if (named) for (const id of ['btnUndo', 'btnRedo']) { const row = document.querySelector('[data-click="' + id + '"] .cad-did'), says = none[id] ? '' : stepWords(id); row.textContent = id.slice(3) + says; row.parentElement.title = says && id.slice(3) + says; }
   document.getElementById('btnDelete').disabled = !deletable();
 }
-for (const ev of ['history', 'sketch', 'doc', 'tab', 'editing']) on(ev, editShown);
-click('btnEdit', editShown);
+/* ": delete Hole 1", what the step is, where it can be told; a sketch's own steps have no names */
+const stepWords = id => { const w = app.sketch ? '' : stepNow(id === 'btnUndo' ? 'undo' : 'redo'); return w && ': ' + w; };
+let nameTimer = null;
+const stepAt = () => ['btnUndo', 'btnRedo'].some(id => document.getElementById(id).matches(':hover, :focus-visible'));
+for (const ev of ['history', 'sketch', 'doc', 'tab', 'editing']) on(ev, () => { editShown(); clearTimeout(nameTimer); if (stepAt()) nameTimer = setTimeout(() => editShown(true), 60); });
+for (const id of ['btnUndo', 'btnRedo']) for (const ev of ['pointerenter', 'focus']) document.getElementById(id).addEventListener(ev, () => editShown(true));
+click('btnEdit', () => editShown(true));
 wireBusy();
 /* the dot at Save (what it means is in the button's own tip too), and the mark of a copy opened from a link */
 function savedShown() {
@@ -170,10 +177,15 @@ try { if (!TEST_MODE && localStorage.getItem(HINT_KEY) === 'off') hintOpen(false
 const hintStep = () => hintBar.classList.toggle('step', app.sketch ? partWay() : !!app.drw && DR.tool !== 'select');
 new MutationObserver(() => { hint.title = hint.textContent; hintStep(); }).observe(hint, { childList: true, characterData: true, subtree: true });
 for (const ev of ['view', 'step', 'sketch', 'tab']) on(ev, hintStep);
-const ASM_HINT = 'Drag a part to move it · Ctrl-drag: turn it · Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Insert puts parts in; a mate joins two faces';
-on('tab', () => { if (!app.sketch) hint.textContent = app.drw ? drwHint() : app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'; });
+const ASM_HINT = 'Drag a part: move it · Ctrl-drag: turn it · Click two faces: the distance between them · Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Insert puts parts in; a mate joins two faces';
+const STUDIO_HINT = 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit';
+// (with something chosen, first how to let go of it: each click adds to what is chosen)
+const viewHint = () => (app.drw ? drwHint() : (app.sel.length && !app.editing && !AS.mate ? 'Esc: let go of what is chosen · ' : '') + (app.asm ? ASM_HINT : STUDIO_HINT));
+const hintView = () => { const t = viewHint(); if (!app.sketch && !app.drw && hint.textContent !== t) hint.textContent = t; };
+on('tab', () => { if (!app.sketch) hint.textContent = viewHint(); });
+for (const ev of ['sel', 'editing']) on(ev, hintView);
 // (in a sketch the hint is the sketcher's: sketchHint in ui/sketcher.js)
-on('sketch', () => { if (!app.sketch) hint.textContent = (app.drw ? drwHint() : app.asm ? ASM_HINT : 'Right-drag: orbit · Middle-drag: pan · Wheel: zoom · Click: select · Double-click a dimension or a face to change it · F: fit'); sketchBar(); renderPanel(); });
+on('sketch', () => { if (!app.sketch) hint.textContent = viewHint(); sketchBar(); renderPanel(); });
 emit('sketch');
 bootModes(); themeMenu();
 cadIcons(document);

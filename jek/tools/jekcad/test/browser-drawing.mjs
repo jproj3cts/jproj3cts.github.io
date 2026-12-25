@@ -209,7 +209,7 @@ export async function checkDrawing(b, base, ok, shot) {
   const s1 = await J(() => window.JEKcad.file().tabs[0].id), s2 = await J(() => window.JEKcad.addTab('studio')); await settle();
   { const d = newDoc(), s = circleSketch(d, [5, 5], 5); s.hide = true; d.features.push(s, newFeature(d, 'extrude', { sketch: s.id, regions: [[5, 5]], depth: '20', op: 'new' })); await J(t => { const K = window.JEKcad, e = JSON.parse(t); K.checkpoint(); K.app.doc.features.push(...e.features); K.changed(); }, JSON.stringify(d)); await settle(); }
   const name = (n, m) => J(([a, c]) => { const K = window.JEKcad, D = K.app.doc, id = K.app.result.parts[0].id; K.checkpoint(); D.parts[id] = Object.assign({}, D.parts[id], { name: a, material: c }); K.changed(); return id; }, [n, m]);
-  const mat = await J(() => Object.values(document.querySelectorAll('.cad-partmat option')).map(o => o.value).find(v => v));
+  await q.click('.cad-matbtn'); const mat = await J(() => [...document.querySelectorAll('.cad-matlist [role="option"]')].map(o => o.dataset.material).find(v => v)); await q.keyboard.press('Escape');
   const p2 = await name('Pin', mat); await settle();
   await J(s => window.JEKcad.switchTab(s), s1); await settle(); const p1 = await name('Block', mat); await settle();
   await J(() => window.JEKcad.addTab('assembly')); await settle();

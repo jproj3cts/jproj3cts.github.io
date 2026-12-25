@@ -9,6 +9,7 @@ import { importData, notModel } from '../io/files.js';
 import { app, changed, checkpoint, editGate, emit, on, regenNow, regenPending, regenSoon, tipOff, tipOn, toast, toastOff } from './app.js';
 import { planeCorners, planeWords, regionsCached, regionsShown, shownPlanes, splitDefaultPts, splitPts, startSketch } from './sketcher.js';
 import { V, project, pxToMm } from './view3d.js';
+import { switchTab } from './assembly.js';
 import { toWorld } from '../engines/kernel.js';
 import { kernelAsk } from '../page/kernel.js';
 import { holeAsLast, holeAsk, holeClick, holeOnChosen, holeOverlay, holePoints, holeRows } from './holes.js';
@@ -96,7 +97,7 @@ export function openFeature(type, opts) {
   if (app.asm || app.drw) { toast('Features are made in a Part Studio: open one from the tabs below'); return; }
   if (!editGate()) return;
   if (app.sketch) { toast('Finish the sketch first'); return; }
-  if (app.editing) closeDialog(false);
+  leaveDialog();
   const at = appliedCount(app.doc), f = newFeature(app.doc, type);
   const planeSel = app.sel.find(s => s.kind === 'plane' || s.kind === 'face');     // before prefill empties the selection
   // (faces chosen before Extrude is pressed, with no sketch region among them: those faces are what it pushes)
@@ -114,6 +115,7 @@ export function openFeature(type, opts) {
   const auto = !!f.autoRegions; delete f.autoRegions;
   if (type === 'hole') holeAsLast(f, at);
   app.editing = { f, at, isNew: true, field: null, auto, autoSk: type === 'hole' && !!f.sketch };
+  app.editing.began = asLeft(app.editing);
   showDialog();
   if (faceSel.length) Promise.all(faceSel.map(refFor)).then(rs => {
     rs = rs.filter(r => r && (!r.type || r.type === 'plane'));
@@ -134,7 +136,7 @@ export function editFeature(i) {
   if (!f) return;
   if (!editGate()) return;
   if (app.sketch) { toast('Finish the sketch first'); return; }
-  if (app.editing) closeDialog(false);
+  leaveDialog();
   if (f.type === 'sketch') { startSketch(f, i, false); return; }
   app.editing = { f: JSON.parse(JSON.stringify(f)), at: i, isNew: false, field: null };
   // an extrude to a depth, ticked Opposite direction (from before a depth could be below 0): the same as a negative depth
@@ -165,6 +167,31 @@ export function reopenFeature(f, at, isNew, left) {
   if (f.type === 'hole') activate('sketch');
   if ((FEATURE_FORMS[f.type] || []).some(fd => fd[0] === 'regions')) activate('regions');
   return regenNow();
+}
+/* the settings of a panel as they stand, to tell whether anything was chosen in it (not the way a Hole goes, which the
+   kernel finds) */
+const asLeft = E => { const f = Object.assign({}, E.f); if (f.type === 'hole' && !E.ownWay) delete f.flip; return JSON.stringify([f, E.made || null]); };
+/* the panel closed because something else was opened (another feature, a tab): what was chosen in it is not kept, which is
+   said, with a way back to it. Nothing is said of one that was only opened, unless it was about to make something */
+export function leaveDialog() {
+  const E = app.editing, tab = app.file.active;
+  if (!E) return;
+  const rep = app.result && app.result.preview && app.result.preview.rep, makes = rep && rep.id === E.f.id && rep.ok && E.f.type !== 'plane';
+  const lost = !E.sketchPlane && app.file.tabs.includes(app.doc) && (E.isNew ? makes || asLeft(E) !== E.began : !!E.made || asLeft(E) !== JSON.stringify([Object.assign(JSON.parse(E.was), E.f.type === 'hole' && !E.ownWay ? { flip: undefined } : {}), null]));
+  closeDialog();
+  if (lost) toast((E.isNew ? E.f.name + ' was not kept: it needed OK.' : 'The change to ' + E.f.name + ' was not kept: it needed OK.'), false, { label: 'Bring it back', fn: () => dialogBack(E, tab) });
+}
+function dialogBack(E, tab) {
+  if (app.sketch) { toast('Finish the sketch first, then open ' + E.f.name + ' again'); return; }
+  const t = app.file.tabs.find(x => x.id === tab), at = t && t.features ? t.features.findIndex(x => x.id === E.f.id) : -1;
+  if (!t || !t.features || (at < 0) !== !!E.isNew) { toast(E.f.name + ' cannot be opened again: the document has changed since'); return; }
+  if (tab !== app.file.active) switchTab(tab); else leaveDialog();
+  // (in the list where a new one goes now, under a name no other has taken since)
+  E.at = E.isNew ? appliedCount(app.doc) : at; E.okFor = null; E.then = null; E.said = '';
+  if (E.isNew && app.doc.features.some(x => x.name === E.f.name)) E.f.name = newFeature(app.doc, E.f.type).name;
+  if (E.made && E.madeAt >= 0) E.madeAt = app.doc.features.findIndex(x => x.id === E.made.id);
+  app.editing = E; showDialog(); if (E.field) activate(E.field.key);
+  regenNow();
 }
 const hasValue = v => (Array.isArray(v) ? v.length > 0 : !!v);
 /* is this box empty, in a feature that cannot be made without it (an edge for a direction, and the parts to change, can be left) */
@@ -324,9 +351,11 @@ export async function refFor(s) {
 }
 /* ---------- picks into the active field ---------- */
 export function fieldWants() { const E = app.editing; return E && E.field ? E.field.kind : null; }
-export async function fieldPick(p) {
+/* (again: the second press of a double-click in the view, which would take out again what the first put in) */
+export async function fieldPick(p, again) {
   const E = app.editing;
   if (!E || !E.field || !p) return false;
+  if (again && E.f.type !== 'hole') return true;
   const f = E.f, k = E.field.key, kind = E.field.kind;
   if (f.type === 'hole' && (p.kind === 'holeAt' || p.kind === 'face') && kind === 'sketch') { await holeClick(p); return true; }
   if (p.kind === 'sketch') { if (!sketchRow(E, p.sketch)) return true; } else if (kind === 'regions') {

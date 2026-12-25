@@ -27,7 +27,7 @@
         <div class="rt-more">
           <button class="rt-btn rt-mbar" id="btnFile" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="fileMenu">File</button>
           <div class="rt-menu rt-imenu" id="fileMenu" role="menu" hidden>
-            <button type="button" role="menuitem" id="btnNew" data-icon="new">New Part Studio</button>
+            <button type="button" role="menuitem" id="btnNew" data-icon="new" title="Another document in place of this one. A Part Studio in this document: the + beside the tabs">New document</button>
             <button type="button" role="menuitem" id="btnOpen" data-icon="open">Open a .jekcad file…</button>
             <button type="button" role="menuitem" id="btnExample" data-icon="cube" title="A part made already, to look at, turn, measure and section. No account is needed">Open an example</button>
             <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Copies this browser kept as you worked, in the cloud or not: open one to go back to it">Earlier versions in this browser…</button>
@@ -51,8 +51,8 @@
         <div class="rt-more">
           <button class="rt-btn rt-mbar" id="btnEdit" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="editMenu">Edit</button>
           <div class="rt-menu rt-imenu" id="editMenu" role="menu" hidden>
-            <button type="button" role="menuitem" data-click="btnUndo" data-icon="undo" disabled>Undo<span class="k">Ctrl+Z</span></button>
-            <button type="button" role="menuitem" data-click="btnRedo" data-icon="redo" disabled>Redo<span class="k">Ctrl+Shift+Z</span></button>
+            <button type="button" role="menuitem" data-click="btnUndo" data-icon="undo" disabled><span class="cad-did">Undo</span><span class="k">Ctrl+Z</span></button>
+            <button type="button" role="menuitem" data-click="btnRedo" data-icon="redo" disabled><span class="cad-did">Redo</span><span class="k">Ctrl+Shift+Z</span></button>
             <button type="button" role="menuitem" id="btnDelete" data-icon="trash" title="What is selected in the sketch, or the feature or parts chosen" disabled>Delete<span class="k">Del</span></button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnVariables" data-icon="variables" data-need="account" data-what="change variables">Variables…</button>
@@ -153,7 +153,7 @@
         <button type="button" class="rt-btn quiet cad-fbtn" data-asm="cylindrical" data-need="account" data-what="change an assembly" data-icon="hole" title="Cylindrical mate: the part turns about the axis and slides along it">Cylindrical</button>
         <button type="button" class="rt-btn quiet cad-fbtn" data-asm="planar" data-need="account" data-what="change an assembly" data-icon="plane" title="Planar mate: the part slides on the face and turns on it">Planar</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="clash" data-icon="measure" title="Check which parts run into each other as they are placed">Interference</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="clash" data-icon="clash" title="Check which parts run into each other as they are placed">Interference</button>
       </div>
       <div class="rt-row cad-fbar" id="drwBar" role="group" aria-label="Drawing" hidden>
         <button type="button" class="rt-btn quiet cad-fbtn on" data-drw="select" data-icon="select" title="Select: drag a view or a dimension to move it (Esc)">Select</button>

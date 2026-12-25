@@ -7,7 +7,7 @@ import { sketchId } from '../core/sketch.js';
 import { evalExpr, fmtNum } from '../core/units.js';
 import { kernelAsk } from '../page/kernel.js';
 import { app, askFirst, bindTab, changed, checkpoint, editGate, emit, on, regenNow, regenTold, toast } from './app.js';
-import { V, camAxes, fit, project } from './view3d.js';
+import { V, camAxes, clashShown, fit, project } from './view3d.js';
 import { keepHere } from '../../../shared/ui/pro.js';
 import { editOverlay } from './dialog.js';
 
@@ -21,7 +21,7 @@ import { editOverlay } from './dialog.js';
    ========================================================================== */
 const STUDIO = new Map();       // a studio's tab id → { key, parts } (its parts' meshes, as the kernel sent them)
 const BAKED = new Map();        // an instance's id → { key, part } (its mesh where the instance puts it)
-export const AS = { mate: null, drag: null, insertBusy: false, clash: null, mateSel: null };   // mateSel: the mate whose row is chosen (Delete takes it away)
+export const AS = { mate: null, looked: 0, drag: null, insertBusy: false, clash: null, mateSel: null };   // mateSel: the mate whose row is chosen (Delete takes it away)
 const tabOf = id => app.file.tabs.find(t => t.id === id);
 const studios = () => app.file.tabs.filter(t => t.kind === 'studio');
 /* a studio's parts, regenerated if it has changed since they were last made */
@@ -72,6 +72,9 @@ function studioOf(L, I) {
   const nm = shownPart(L);
   return leavesOf(app.asm).some(x => x.studio !== L.studio && !x.name && tabOf(x.studio) && shownPart(x) === nm) ? ' (' + t.name + ')' : '';
 }
+/* the part a mate's connector is on, and a part shown (by its path), named so that it is told from any other */
+const connName = c => { const L = c.leaf && leafById(c.leaf), I = app.asm.instances.find(x => x.id === c.inst); return L ? leafName(L) + studioOf(L, I) : I ? instName(I) + studioOf(I, I) : '?'; };
+export const shownName = id => { const L = leafById(id); return L ? leafName(L) + studioOf(L, topOf(id)) : ''; };
 /* a studio's part as last made: its look (name, colour, material, density) and its mesh (its volume) */
 export function partInfo(t, part) { const s = t && STUDIO.get(t.id), i = s ? s.parts.findIndex(p => p.id === part) : -1; return { look: partLook(t, part, Math.max(0, i)), mesh: i >= 0 ? s.parts[i] : null }; }
 /* the bill of materials of an assembly's parts (or a drawing's): by Part Studio and part, as they first come */
@@ -160,7 +163,8 @@ export function switchTab(id) {
   bindTab();
   emit('tab'); emit('sel');
   if (appHooks.cadSaveLater) appHooks.cadSaveLater();
-  const r = regenNow(); if (r && r.then) r.then(() => fit());
+  // (nothing made on it yet: the first part there is fitted in the view, as the document's first is)
+  const r = regenNow(); if (r && r.then) r.then(() => { fit(); if (!app.drw && app.file.active === id && app.result && !app.result.parts.length) V.fitted = false; });
   return true;
 }
 export function addTab(kind) {
@@ -402,14 +406,14 @@ export function mateApply() {
   const r = mateTry();
   if (r.error) { toast(r.error, true); return false; }
   checkpoint();
-  A.mates = r.mates; A.instances = r.instances;
+  A.mates = r.mates; A.instances = r.instances; M0.done = true;
   mateClose(); app.sel = []; emit('sel');
   changed();
   return true;
 }
 /* the mate in the panel tried on a copy of the assembly: { mates, instances } as they would be, or { error } */
-function mateTry() {
-  const M0 = AS.mate, A = JSON.parse(JSON.stringify(app.asm));
+function mateTry(M0 = AS.mate) {
+  const A = JSON.parse(JSON.stringify(app.asm));
   // the offset, and the limits (a length, or for a revolute an angle); an empty limit is no limit
   const val = {}, ang = M0.t === 'revolute';
   try { for (const k of ['off', 'lo', 'hi']) if (String(M0[k] || '').trim()) val[k] = evalExpr(M0[k], {}, k === 'off' ? 'len' : ang ? 'ang' : 'len'); } catch (err) { return { error: 'That value: ' + err.message }; }
@@ -441,6 +445,10 @@ function mateWay() {
    its ends chosen); what is wrong with it otherwise */
 function mateLook() {
   const M0 = AS.mate; if (!M0) return;
+  mateLooked(M0);
+  mateHits();
+}
+function mateLooked(M0) {
   M0.look = null; M0.wrong = '';
   if (!M0.a || !M0.b) return;
   const r = mateTry();
@@ -452,12 +460,40 @@ function mateSeen(typing) {
   if (typing) mateSays(); else matePanel();
   showAsm();
 }
+/* whether the two parts, where the mate would put them, run into each other: asked of the kernel once they are drawn there
+   and nothing has changed for a moment, and said in the panel (a press fit means to: nothing is refused or turned round).
+   Whether the other way round would clear them is asked too, so Flip is named only where it helps. A mate made before the
+   answer came: said over the view */
+const MATE_HIT_MS = 150;
+let hitTimer = null;
+function mateHits() {
+  const M0 = AS.mate, seq = ++AS.looked;
+  clearTimeout(hitTimer);
+  if (!M0) return;
+  M0.hit = '';
+  if (!M0.look) return;
+  hitTimer = setTimeout(async () => {
+    const A = app.asm, other = Object.assign({}, M0, { flip: !M0.flip }), flipped = mateTry(other), hit = await mateMeet(M0, M0.look), stale = () => seq !== AS.looked || app.asm !== A;
+    if (!hit || stale()) return;
+    const clears = !flipped.error && await mateMeet(M0, flipped.instances) === false;
+    if (stale()) return;
+    M0.hit = 'They run into each other' + (clears ? ': try Flip.' : ', and Flip does not clear them.');
+    if (AS.mate === M0) mateSays(); else if (M0.done) toast('The two parts run into each other' + (clears ? ': Flip, on the mate’s row, turns one round' : ' where the mate holds them'), true);
+  }, MATE_HIT_MS);
+}
+/* do the two parts of a mate share any volume, with the assembly's parts at these places: true, false, or null (not known) */
+async function mateMeet(M0, instances) {
+  const ids = [M0.a.inst, M0.b.inst], items = asmItems(ids, false, { instances }).map(x => Object.assign(x, { group: x.id.split('/')[0] }));
+  if (!ids.every(id => items.some(x => x.group === id))) return null;
+  try { const out = await kernelAsk('asmClash', { items }, 'mateClash'); return out && out.some(c => c.volume > 1e-3); } catch (err) { return null; }
+}
 const MATE_FREE = { fastened: 'Leaves nothing free.', revolute: 'Leaves the part turning about the axis.', slider: 'Leaves the part sliding along the axis, both ways.', cylindrical: 'Leaves the part turning about the axis and sliding along it, both ways.', planar: 'Leaves the part sliding on the face and turning on it.' };
+const MATE_AXIS = ' The axis is square to a flat face you click, or along a round one.';
 function mateSays() {
   const M0 = AS.mate, el = document.getElementById('mateSays'); if (!el) return;
   const both = M0.a && M0.b, slides = M0.t === 'slider' || M0.t === 'cylindrical';
-  el.classList.toggle('bad', !!M0.wrong);
-  el.textContent = M0.wrong || MATE_FREE[M0.t] + (slides && (M0.a || M0.b) ? ' The arrows in the view show which way; distances are from the second one chosen, + towards the arrow marked +.' : '') + (both ? ' Shown as it will be: ' + (M0.edit ? 'Change' : 'Mate') + ' keeps it.' : '');
+  el.classList.toggle('bad', !!M0.wrong); el.classList.toggle('warn', !M0.wrong && !!M0.hit);
+  el.textContent = M0.wrong || (M0.hit ? M0.hit + ' ' : '') + MATE_FREE[M0.t] + (!M0.a && !M0.b && (slides || M0.t === 'revolute') ? MATE_AXIS : '') + (slides && (M0.a || M0.b) ? ' The arrows in the view show which way; distances are from the second one chosen, + towards the arrow marked +.' : '') + (both ? ' Shown as it will be: ' + (M0.edit ? 'Change' : 'Mate') + ' keeps it.' : '');
 }
 /* a mate opened again from its row: its kind, its two connectors, its offset and limits, to change */
 export function mateEdit(id) {
@@ -471,7 +507,7 @@ export function mateEdit(id) {
 function matePanel() {
   const M0 = AS.mate, old = document.getElementById('matePanel');
   if (!M0) { if (old) old.remove(); return; }
-  const nameOf = c => (c ? instName(app.asm.instances.find(I => I.id === c.inst)) + (c.on === 'vertex' ? ': a corner' : c.on === 'edge' ? (c.round ? ': a round edge’s centre' : ': an edge’s middle') : c.round ? ': a round face’s axis' : ': a flat face’s middle') : null);
+  const nameOf = c => (c ? connName(c) + (c.on === 'vertex' ? ': a corner' : c.on === 'edge' ? (c.round ? ': a round edge’s centre' : ': an edge’s middle') : c.round ? ': a round face’s axis' : ': a flat face’s middle') : null);
   const num = (key, label) => h('div', { class: 'cad-frow' }, h('label', { for: 'mate-' + key }, label), h('input', { type: 'text', id: 'mate-' + key, value: M0[key], spellcheck: 'false', oninput: e => { M0[key] = e.target.value; mateSeen(true); }, onkeydown: e => { e.stopPropagation(); if (e.key === 'Enter') mateApply(); } }));
   const extra = M0.t === 'fastened' || M0.t === 'revolute' || M0.t === 'planar' ? [num('off', 'Offset (a gap between them)')] : [];
   if (M0.t === 'slider' || M0.t === 'cylindrical') extra.push(num('lo', 'Least along the axis (empty: no limit)'), num('hi', 'Most along the axis'));
@@ -552,7 +588,6 @@ export function renderAsm() {
     ib('trash', 'Take this part out of the assembly', () => deleteInstance(I.id))));
   const mateMenu = (m, xy) => openTabMenu(null, [['Edit…', () => mateEdit(m.id)], ['Flip', () => toggleMate(m.id, 'flip')], [m.suppressed ? 'Unsuppress' : 'Suppress', () => toggleMate(m.id, 'suppressed')], ['Delete', () => deleteMate(m.id)]], xy);
   const stands = m => { const IA = A.instances.find(x => x.id === m.a.inst), IB = A.instances.find(x => x.id === m.b.inst), t = IA && IB && !m.suppressed ? mateStands(m, IA, IB) : ''; return t ? [h('span', { class: 'cad-stands' }, t)] : []; };
-  const connName = c => { const L = c.leaf && leafById(c.leaf), I = A.instances.find(x => x.id === c.inst); return L ? leafName(L) + studioOf(L, I) : I ? instName(I) + studioOf(I, I) : '?'; };
   const mates = A.mates.map(m => { const an = connName(m.a), bn = connName(m.b); return h('li', { class: 'cad-irow' + (m.suppressed ? ' hid' : '') + (AS.mateSel === m.id ? ' picked' : ''), 'data-mateid': m.id, title: MATE_NAMES[m.t] + ': ' + an + ' to ' + bn + (m.off ? ', ' + fmtNum(m.off, 3) + ' mm apart' : '') + (m.lo !== undefined || m.hi !== undefined ? ', limited' : '') + '. Click to choose it (Delete takes it away), double-click to change it, right-click for more.',
     onclick: e => { if (e.target.closest('button')) return; AS.mateSel = AS.mateSel === m.id ? null : m.id; renderAsm(); },
     oncontextmenu: e => { e.preventDefault(); AS.mateSel = m.id; renderAsm(); mateMenu(m, [e.clientX, e.clientY]); },
@@ -580,7 +615,7 @@ export function renderAsm() {
     ...rows, ...bomSection(),
     h('h2', { class: 'cad-shead' }, 'Mates (' + A.mates.length + ')'),
     A.mates.length ? h('ul', { class: 'cad-plist', id: 'mateList' }, ...mates) : h('p', { class: 'cad-empty' }, 'A mate joins a face of one part to a face of another: Fastened leaves nothing free, Revolute a turn, Slider a slide.'),
-    ...(AS.clash ? [h('h2', { class: 'cad-shead' }, 'Parts that run into each other (' + AS.clash.length + ')'), AS.clash.length ? h('ul', { class: 'cad-plist', id: 'clashList' }, ...AS.clash.map(c => { const a = leafById(c.a), b = leafById(c.b), says = (a ? leafName(a) + studioOf(a, topOf(a.id)) : '?') + ' and ' + (b ? leafName(b) + studioOf(b, topOf(b.id)) : '?') + ': ' + fmtNum(c.volume, 3) + ' mm³ shared'; return h('li', { class: 'cad-irow', title: says, onclick: () => { app.sel = [{ part: c.a, kind: 'part' }, { part: c.b, kind: 'part' }]; emit('sel'); } }, h('span', { class: 'nm' }, says)); })) : h('p', { class: 'cad-empty' }, 'None: no two parts share any volume.')] : []));
+    ...(AS.clash ? [h('h2', { class: 'cad-shead' }, 'Parts that run into each other (' + AS.clash.length + ')'), AS.clash.length ? h('ul', { class: 'cad-plist', id: 'clashList' }, ...AS.clash.map(c => { const says = (shownName(c.a) || '?') + ' and ' + (shownName(c.b) || '?') + ': ' + fmtNum(c.volume, 3) + ' mm³ shared'; return h('li', { class: 'cad-irow', title: says, onclick: () => { app.sel = [{ part: c.a, kind: 'part' }, { part: c.b, kind: 'part' }]; emit('sel'); } }, h('span', { class: 'nm' }, says)); })) : h('p', { class: 'cad-empty' }, 'None: no two parts share any volume.')] : []));
   emit('icons', box);
 }
 /* the bill of materials in the side panel: every part through the sub-assemblies, by Part Studio and part, with
@@ -603,11 +638,11 @@ export async function checkClash() {
   if (items.length < 2) { toast('Two parts or more are needed to run into each other'); return []; }
   app.busy = true; emit('busy');
   let out;
-  try { out = await kernelAsk('asmClash', { items }); } catch (err) { app.busy = false; emit('busy'); toast('Could not check: ' + err.message, true); return null; }
+  try { out = await kernelAsk('asmClash', { items, shapes: true }); } catch (err) { app.busy = false; emit('busy'); toast('Could not check: ' + err.message, true); return null; }
   app.busy = false; emit('busy');
-  AS.clash = out;
+  AS.clash = out; clashShown(out.map(c => c.mesh).filter(Boolean));
   app.sel = [...new Set(out.flatMap(c => [c.a, c.b]))].map(id => ({ part: id, kind: 'part' })); emit('sel');
-  toast(out.length ? out.length + (out.length === 1 ? ' pair of parts runs' : ' pairs of parts run') + ' into each other: listed on the left, and selected' : 'No two parts run into each other');
+  toast(out.length ? out.length + (out.length === 1 ? ' pair of parts runs' : ' pairs of parts run') + ' into each other: listed on the left, and what ' + (out.every(c => c.mesh) ? 'they share' : 'some of them share') + ' is in red' : 'No two parts run into each other');
   renderAsm();
   return out;
 }
@@ -725,7 +760,7 @@ export function wireAssembly() {
   const bar = document.getElementById('asmBar');
   if (bar) bar.addEventListener('click', e => { const b = e.target.closest('[data-asm]'); if (!b) return; if (b.dataset.asm === 'insert') openInsert(); else if (b.dataset.asm === 'clash') checkClash(); else mateOpen(b.dataset.asm); });
   // (a list of parts that ran into each other is of the assembly as it was: gone when anything changes)
-  on('doc', () => { AS.clash = null; });
+  for (const ev of ['doc', 'history', 'tab']) on(ev, () => { if (AS.clash) { AS.clash = null; clashShown([]); if (app.asm) renderAsm(); } });
   const dlg = document.getElementById('asmInsert');
   if (dlg) document.getElementById('asmInsertClose').addEventListener('click', () => dlg.close());
   renderTabs();

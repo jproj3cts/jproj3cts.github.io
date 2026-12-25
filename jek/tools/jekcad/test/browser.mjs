@@ -11,6 +11,7 @@ import { checkAsmRows, checkStudio } from './browser-studio.mjs';
 import { checkDrawing } from './browser-drawing.mjs';
 import { checkSketch2 } from './browser-sketch2.mjs';
 import { checkTidy } from './browser-tidy.mjs';
+import { checkSteps } from './browser-steps.mjs';
 import { checkSaving } from './browser-saving.mjs';
 import { checkSheet, checkViews } from './browser-views.mjs';
 /* JEKcad in a browser (Playwright): the Part Studio driven as a person would, with the mouse and the keys. A sketch
@@ -425,10 +426,10 @@ export async function check(pw, base, shots) {
     await p.click('#sketchOk'); await regen();
     await p.click('[data-feature="extrude"]'); await p.waitForSelector('#fd-depth'); await p.fill('#fd-depth', '5'); await p.waitForTimeout(300); await p.click('#featureOk'); await regen();
     // the material list stays open when clicked (the row is not redrawn under it), and the part is not selected by it
-    await p.click('.cad-part select'); await p.waitForTimeout(150);
-    const matOpen = await p.evaluate(() => ({ focus: document.activeElement && document.activeElement.tagName, sel: window.JEKcad.app.sel.length }));
+    await p.click('.cad-part .cad-matbtn'); await p.waitForTimeout(150);
+    const matOpen = await p.evaluate(() => ({ focus: document.activeElement && document.activeElement.getAttribute('role'), open: !!document.querySelector('.cad-matlist'), sel: window.JEKcad.app.sel.length }));
     await p.keyboard.press('Escape');
-    ok('The material list in a part’s row stays open when clicked', matOpen.focus === 'SELECT' && matOpen.sel === 0, JSON.stringify(matOpen));
+    ok('The material list in a part’s row stays open when clicked', matOpen.focus === 'option' && matOpen.open && matOpen.sel === 0, JSON.stringify(matOpen));
     // orbit: about the part's upright axis, its middle staying where it is on the screen, though the view was panned
     await p.evaluate(() => window.JEKcad.viewFrom('iso')); await p.waitForTimeout(300);
     const ob3 = await p.locator('#over').boundingBox(), cx = ob3.x + ob3.width / 2, cy = ob3.y + ob3.height / 2;
@@ -1179,6 +1180,8 @@ export async function check(pw, base, shots) {
     await checkAsmRows(b, base, ok, shot);
     await checkDrawing(b, base, ok, shot);
     await checkTidy(b, base, ok, shot);
+    // what is said of a step and of work not kept, a double-click's second press, a mate that runs into the other part
+    await checkSteps(b, base, ok, shot);
     await checkSaving(b, base, ok, shot);
     await checkViews(b, base, ok, shot);
     await checkSheet(b, base, ok, shot);

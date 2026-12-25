@@ -30,7 +30,7 @@ export function cadRun(K, kind, a, step) {
   if (kind === 'pierce') return K.pierce(a.picks, a.frame);
   if (kind === 'asmStep' || kind === 'asmStl') return K.asmExport(kind === 'asmStl' ? 'stl' : 'step', a.items, a.fine);
   if (kind === 'asmMeasure') return K.asmMeasure(a.picks);
-  if (kind === 'asmClash') return K.asmClash(a.items);
+  if (kind === 'asmClash') return K.asmClash(a.items, a.shapes);
   if (kind === 'drawing') return K.drawingViews(a.items, a.views);
   if (kind === 'drawLocate') return K.drawLocate(a.reqs);
   if (kind === 'ping') return true;

@@ -2,7 +2,7 @@ import { appHooks } from '../../../shared/core/app-hooks.js';
 import { h } from '../../../shared/ui/dom.js';
 import { placeNow, placeSplit, placeStep } from '../../../shared/core/bench-place.js';
 import { acctWhy, keepHere } from '../../../shared/ui/pro.js';
-import { appliedCount, fileData, normFile, stepSays, untitled } from '../core/doc.js';
+import { appliedCount, fileData, normFile, partLook, stepDid, stepSays, untitled } from '../core/doc.js';
 import { carryRegions } from '../core/sketch-tools.js';
 import { KW, kernelAsk, kernelHas, kernelStop } from '../page/kernel.js';
 
@@ -69,8 +69,9 @@ export function checkpoint() {
   app.future.length = 0;
   emit('history');
 }
-/* a step whose undoing is not a document put back but something done again (a cancelled sketch opened as it was left) */
-export function stepBack(fn) { app.history.push(fn); if (app.history.length > HISTORY_MAX) app.history.shift(); app.future.length = 0; emit('history'); }
+/* a step whose undoing is not a document put back but something done again (a cancelled sketch opened as it was left).
+   says: what it takes back, for stepNow */
+export function stepBack(fn, says) { fn.says = says; app.history.push(fn); if (app.history.length > HISTORY_MAX) app.history.shift(); app.future.length = 0; emit('history'); }
 function stepTo(from, onto, verb) {
   if (!from.length) return false;
   if (typeof from[from.length - 1] === 'function') { const again = from.pop(); emit('history'); again(); return true; }
@@ -79,12 +80,26 @@ function stepTo(from, onto, verb) {
   const text = fileText(), name = app.file.name, s = placeSplit(from.pop()), was = JSON.stringify(app.file), says = stepSays(verb, JSON.parse(was), JSON.parse(s.json), app.file.active);
   onto.push(placeStep(was)); const tab = app.file.active;
   setFile(JSON.parse(s.json), true);
+  emit('back');
   // (a step from before the document had a name does not take the name away)
   if (s.at === placeNow() && untitled(app.file.name)) app.file.name = name;
   if (appHooks.cadBack) appHooks.cadBack(s.at, text, name);          // (what came back may be another document, with its own cloud link)
   afterHistory(tab === app.file.active);
   if (says) toast(says);                 // (nothing on the tab that is open shows it)
   return true;
+}
+/* what Undo and Redo would take back or do again, in a few words ('' where there is none, or it cannot be told). The two
+   documents are read and compared, so it is asked only as it is about to be shown, and kept until either changes */
+const DID = { undo: ['', '', ''], redo: ['', '', ''] };
+export function stepNow(which) {
+  const list = which === 'undo' ? app.history : app.future, top = list[list.length - 1];
+  if (!top || typeof top === 'function') return (top && top.says) || '';
+  const now = JSON.stringify(app.file), K = DID[which];
+  if (K[0] === top && K[1] === now) return K[2];
+  const other = JSON.parse(placeSplit(top).json), here = JSON.parse(now), parts = (app.result && app.result.parts) || [];
+  const called = id => { const i = app.asm || app.drw ? -1 : parts.findIndex(p => p.id === id); return i >= 0 ? partLook({ parts: {} }, id, i).name : ''; };
+  DID[which] = [top, now, which === 'undo' ? stepDid(other, here, app.file.active, called) : stepDid(here, other, app.file.active, called)];
+  return DID[which][2];
 }
 export function undo() { return stepTo(app.history, app.future, 'Undid'); }
 export function redo() { return stepTo(app.future, app.history, 'Redid'); }
@@ -249,12 +264,14 @@ export function wireMenus() {
   }
   document.addEventListener('click', e => { if (!e.target.closest('.rt-menu .rt-sub, .cad-pop')) closeMenus(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
-  // the second click of a double-click on something that then went (a sketch's Cancel or Finish), where the feature bar has
-  // come under the pointer: it was not for the button that is there now
+  // the second press of a double-click on something that then went or was covered (a sketch's Finish, Save), where a bar or
+  // a dialog has come under the pointer: it was not for what is there now. (From the press on: a list opens, and a dialog
+  // takes the keyboard from its box, before there is a click)
   let first = null;
-  document.addEventListener('click', e => {
-    const bar = e.target.closest && e.target.closest('#featureBar');
-    if (e.detail < 2) first = bar; else if (bar && !first) { e.preventDefault(); e.stopPropagation(); }
+  const placeOf = t => (t.closest && t.closest('dialog[open], #featureBar, #asmBar, #drwBar')) || null;
+  for (const ev of ['mousedown', 'click', 'dblclick']) document.addEventListener(ev, e => {
+    const at = placeOf(e.target);
+    if (e.detail < 2) { if (ev === 'mousedown') first = at; } else if (at && at !== first) { e.preventDefault(); e.stopPropagation(); }
   }, true);
   // a menu item that stands for a button elsewhere
   for (const it of document.querySelectorAll('[data-click]')) it.addEventListener('click', () => { const t = document.getElementById(it.dataset.click); if (t) t.click(); });
@@ -273,7 +290,7 @@ export const CAD_ICONS = {
   sketch: 'M2 14L3 10.5L11 2.5L13.5 5L5.5 13Z M9.5 4L12 6.5', extrude: 'M3 11H11V14H3Z M3 11L6 8H14L11 11 M14 8V11L11 14 M8.5 6.5V1.5 M6.5 3.5L8.5 1.5L10.5 3.5', revolve: 'M8 1.5V14.5 M4 4Q1 8 4 12 M12 4Q15 8 12 12 M10.5 11.5L12 12L12.5 10.5',
   sweep: 'M2 13Q6 13 8 8T14 3 M2 11V15 M4 11V15', loft: 'M3 13H9 M6 3H13 M3 13L6 3 M9 13L13 3', fillet: 'M2 14V7Q2 2 7 2H14', chamfer: 'M2 14V7L7 2H14', shell: 'M2 4H14V14H2Z M4 4V12H12V4',
   hole: 'M8 3A5 2 0 1 0 8.01 3 M3 3V12A5 2 0 0 0 13 12V3', lpattern: 'M2 6H5V9H2Z M6.5 6H9.5V9H6.5Z M11 6H14V9H11Z', cpattern: 'M8 1.5A1.5 1.5 0 1 0 8.01 1.5 M13 6A1.5 1.5 0 1 0 13.01 6 M11 12A1.5 1.5 0 1 0 11.01 12 M5 12A1.5 1.5 0 1 0 5.01 12 M3 6A1.5 1.5 0 1 0 3.01 6',
-  mirror: 'M8 1.5V14.5 M6 4L2 12H6Z M10 4L14 12H10Z', boolean: 'M6 3A4 4 0 1 0 6.01 3 M10 5A4 4 0 1 0 10.01 5', plane: 'M1.5 11L5 4H14.5L11 11Z', variables: 'M3 2Q1.5 8 3 14 M13 2Q14.5 8 13 14 M5.5 5L10.5 11 M10.5 5L5.5 11',
+  mirror: 'M8 1.5V14.5 M6 4L2 12H6Z M10 4L14 12H10Z', clash: 'M2 2H10V10H2Z M6 6H14V14H6Z M6 9L9 6 M7 10L10 7', boolean: 'M6 3A4 4 0 1 0 6.01 3 M10 5A4 4 0 1 0 10.01 5', plane: 'M1.5 11L5 4H14.5L11 11Z', variables: 'M3 2Q1.5 8 3 14 M13 2Q14.5 8 13 14 M5.5 5L10.5 11 M10.5 5L5.5 11',
   measure: 'M1.5 10.5L10.5 1.5L14.5 5.5L5.5 14.5Z M4 8L5.5 9.5 M6.5 5.5L8 7 M9 3L10.5 4.5', section: 'M2 2H14V14H2Z M2 8H14', eye: 'M1.5 8Q8 1.5 14.5 8Q8 14.5 1.5 8Z M8 6A2 2 0 1 1 8 10A2 2 0 1 1 8 6',
   theme: 'M8 1.5A6.5 6.5 0 1 0 8 14.5Z', book: 'M2 3H6.5Q8 3 8 4.5V14Q8 12.5 6.5 12.5H2Z M14 3H9.5Q8 3 8 4.5V14Q8 12.5 9.5 12.5H14Z', info: 'M8 1.5A6.5 6.5 0 1 0 8 14.5A6.5 6.5 0 1 0 8 1.5 M8 7V11.5 M8 4.5V5',
   home: 'M2 8L8 2.5L14 8 M4 7V13.5H12V7', cloud: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z', upload: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z M8 11V7 M6.5 8.5L8 7L9.5 8.5',

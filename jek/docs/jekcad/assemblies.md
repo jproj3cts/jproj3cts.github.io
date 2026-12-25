@@ -12,7 +12,7 @@ description: "A JEKcad document's tabs: several Part Studios and Assemblies in o
 
 Click **+** at the end of the tabs to add a Part Studio or an Assembly. Click a tab to open it and double-click it to rename it in place. Drag a tab along the strip to reorder it. The **×** on the open tab deletes it, and a right-click duplicates or deletes.
 
-A document keeps at least one Part Studio. Deleting a Part Studio takes its parts out of every assembly that used them. Undo brings a deleted tab back. Undo steps back through the whole document: when the step was on another tab, a message says what it changed and where.
+A document keeps at least one Part Studio. Deleting a Part Studio takes its parts out of every assembly that used them. Undo brings a deleted tab back. Undo steps back through the whole document: when the step was on another tab, a message says what it changed and where. Point at the undo or redo arrow, or open the **Edit** menu, to read what the next one takes back.
 
 A document with one Part Studio and nothing else is saved as it always was. With more tabs the `.jekcad` file holds them all, and so do a cloud part studio and a share link.
 
@@ -76,7 +76,7 @@ A flat face gives a point at its middle and its normal. A round face, such as th
 | Cylindrical | Turning about the axis and sliding along it |
 | Planar | Sliding on the face and turning on it |
 
-Two flat faces meet face to face, even if the part has to turn over for it. With an edge or a round face, a new mate starts the way round that turns the part least, so **Flip** may be ticked already. **Flip** turns the part the other way round, and its button on the mate's row is lit while it is on.
+Two flat faces meet face to face, even if the part has to turn over for it. With an edge or a round face, a new mate starts the way round that turns the part least, so **Flip** may be ticked already. **Flip** turns the part the other way round, and its button on the mate's row is lit while it is on. If the mate would leave the two parts running into each other, the panel says so, and says whether **Flip** clears them. You can still make the mate.
 
 Mates are solved again whenever a part moves, so a dragged part goes only where its mates let it. The place you hold it by follows the pointer: a part on a revolute mate turns with it, and one on a slider keeps level with it along its axis. What a mate leaves free, a slide or a turn, stays as it was when the mate is made. A mate that cannot hold with the others is refused and nothing changes.
 
@@ -98,7 +98,7 @@ Click a part that is not fixed and a handle appears at its middle. Drag an arrow
 
 Select one or two parts, faces, edges or corners and the measure panel shows them where the assembly has them, with the distance between two.
 
-**Interference** checks every pair of parts that show. Each pair that shares some volume is listed with that volume, and selected in the view. The list clears when the assembly changes.
+**Interference** checks every pair of parts that show. Each pair that shares some volume is listed with that volume, and selected in the view. What each pair shares is drawn in red over the parts. The list and the red clear when the assembly changes.
 
 **File › Export STEP** and **Export STL** write the assembly's parts, where they are placed, as one file. With parts selected only those are written. A hidden part is left out.
 

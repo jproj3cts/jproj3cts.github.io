@@ -1,5 +1,5 @@
 import { TEST_MODE } from '../../../shared/core/runtime.js';
-import { app, emit, isDark, on, toast } from './app.js';
+import { app, emit, isDark, on, regenDone, toast } from './app.js';
 
 /* ==========================================================================
    The 3D view: the parts as the kernel meshed them (faces, edges and vertices, each pickable), drawn with three.js
@@ -83,10 +83,13 @@ export async function initView() {
   V.group = new T.Group(); V.scene.add(V.group);
   V.hl = new T.Group(); V.scene.add(V.hl);
   V.ready = true;
+  wireSight();
   V.q = qView(...VIEWS.iso);
   resize();
   new ResizeObserver(resize).observe(cv.parentElement);
   on('model', out => { setParts(out); });
+  // (undone: a colour that came back was not chosen, and what is selected is the selection's colour again)
+  on('back', () => { colourBack = true; });
   on('sel', () => { highlight(); });
   on('picked', () => { highlight(); });
   on('theme', () => { V.dirty = true; for (const o of V.parts.values()) modeShown(o); highlight(); });
@@ -213,6 +216,7 @@ export function setParts(out) {
   // the middle the view turns about, kept while a dialog or a sketch shows the model from before its first part
   if (V.parts.size) V.pivotBox = partsBox(); else if (!app.editing && !app.sketch && !app.part) V.pivotBox = null;
   previewShown(out.preview);
+  if (colourBack) { HELD_COL.clear(); colourBack = false; }
   highlight();
   if (!V.fitted && out.parts.length) { V.fitted = true; fit(true); }
   V.dirty = true;
@@ -252,6 +256,23 @@ export function setSection(s) {
 export const featureOfFace = nm => String(nm || '').split('~').pop().split('.')[0].replace(/'+$/, '');
 const faceRange = (p, i) => [p.faceGroups[2 * i], p.faceGroups[2 * i + 1]];
 const HELD_COL = new Map();                           // the parts chosen whole: the colour each had when it was chosen, or null once that has changed
+let colourBack = false;
+/* a part shown in a colour while it is being chosen (the document has it once it is) */
+export function tintPart(id, hex) { const o = V.parts.get(id); if (o && o.userData.base.getHex() !== hexOf(hex)) { o.userData.base.set(hexOf(hex)); highlight(); } }
+/* what parts that run into each other share, in red through them (meshes: engines/kernel.js sharedMesh; none: taken away) */
+export function clashShown(meshes) {
+  if (V.clash) { V.scene.remove(V.clash); V.clash.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); V.clash = null; }
+  V.dirty = true;
+  if (!V.ready || !meshes.length) return;
+  V.clash = new T.Group();
+  for (const m of meshes) {
+    const g = new T.BufferGeometry(), eg = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(m.nrm, 3)); g.setIndex(new T.BufferAttribute(m.idx, 1)); eg.setAttribute('position', new T.BufferAttribute(m.seg, 3));
+    const f = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xd02020, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false })), e = new T.LineSegments(eg, new T.LineBasicMaterial({ color: 0x7a0c0c, depthTest: false, transparent: true }));
+    f.renderOrder = 7; e.renderOrder = 8; V.clash.add(f, e);
+  }
+  V.scene.add(V.clash);
+}
 export function highlight() {
   if (!V.ready) return;
   const C = COL();
@@ -411,6 +432,23 @@ export const viewNow = () => { const a = V.anim; return { q: (a ? a.q1 : V.q).sl
 export function animateTo(q1, t1, h1, ms) {
   V.anim = { q0: V.q.slice(), q1, t0v: V.target.slice(), t1v: t1 || V.target.slice(), h0: V.hh, h1: h1 || V.hh, t0: performance.now(), ms: TEST_MODE ? 1 : ms || 260 };
   V.dirty = true;
+}
+/* are all of some parts in a view ({ q, target, hh }) */
+function inSight(parts, v) {
+  const x = qrot(v.q, [1, 0, 0]), y = qrot(v.q, [0, 1, 0]), off = (p, a) => Math.abs((p[0] - v.target[0]) * a[0] + (p[1] - v.target[1]) * a[1] + (p[2] - v.target[2]) * a[2]);
+  return parts.every(p => (p.look && p.look.hidden) || [0, 1, 2, 3, 4, 5, 6, 7].every(k => { const c = [p.bbox[k & 1][0], p.bbox[k >> 1 & 1][1], p.bbox[k >> 2][2]]; return off(c, y) <= v.hh && off(c, x) <= v.hh * V.w / Math.max(1, V.h); }));
+}
+/* a sketch opened again and finished: the parts are fitted in the view if they have grown out of it, all of them as they
+   were being in sight. A view close in on something, or turned so by hand, is left */
+function wireSight() {
+  let seen = null;
+  on('sketch', () => {
+    const s = app.sketch, was = seen;
+    seen = s && s.view && !s.isNew && app.whole && app.whole.doc === app.doc && app.whole.out.parts.length ? app.whole.out.parts : null;
+    if (s || !was) return;
+    const doc = app.doc;
+    regenDone().then(out => { if (out && app.doc === doc && !app.sketch && !app.asm && !app.drw && !V.fly && inSight(was, viewNow()) && !inSight(out.parts, viewNow())) fit(); });
+  });
 }
 /* the box round some boxes (null: none), and round the parts */
 function boxOf(boxes) {

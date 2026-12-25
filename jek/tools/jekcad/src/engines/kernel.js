@@ -1898,19 +1898,32 @@ export function makeKernel(oc) {
     } finally { last = keepLast; flush(); }
     return out;
   }
-  /* which parts run into each other: each pair that shares some volume, and how much */
-  function asmClash(items) {
+  /* a shape of the moment as a mesh and its edges, made on a copy (the faces it shares with the parts keep their own) */
+  function sharedMesh(sh) {
+    const ang = subShapes(sh, TA.TopAbs_FACE).length > 150 ? 0.6 : 0.2;
+    const s = T(new oc.BRepBuilderAPI_Transform(sh, T(new oc.gp_Trsf()), true, false)).Shape(), tol = meshTol({ shape: s }), m = meshRaw(s, tol, ang), er = oc.ReplicadEdgeMeshExtractor.extract(s, tol, ang);
+    const seg = new Float32Array(oc.wasmMemory.buffer, er.getLinesPtr(), er.getLinesSize()).slice();
+    er.delete();
+    return { pos: m.pos, nrm: m.nrm, idx: m.idx, seg };
+  }
+  /* which parts run into each other: each pair that shares some volume, and how much. Two items of one group (a
+     sub-assembly's parts) are not asked about; shapes: what each pair shares too, as a mesh to draw, for as many as
+     two seconds of meshing gives (the volumes are the answer; they are not to wait minutes for a picture) */
+  function asmClash(items, shapes) {
     const out = [];
+    let left = 2000;
     try {
-      const bs = asmBodies(items).map(x => { const s = moved(x.b.shape, x.t); return { id: x.it.id, s, bb: bbox(s) }; });
+      const bs = asmBodies(items).map(x => { const s = moved(x.b.shape, x.t); return { id: x.it.id, group: x.it.group, s, bb: bbox(s) }; });
       for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
         const a = bs[i], b = bs[j];
-        if (!a.bb || !b.bb || [0, 1, 2].some(k => a.bb[0][k] > b.bb[1][k] - 1e-7 || b.bb[0][k] > a.bb[1][k] - 1e-7)) continue;
+        if ((a.group && a.group === b.group) || !a.bb || !b.bb || [0, 1, 2].some(k => a.bb[0][k] > b.bb[1][k] - 1e-7 || b.bb[0][k] > a.bb[1][k] - 1e-7)) continue;
         const op = T(new oc.BRepAlgoAPI_Common());
         op.SetArguments(listFrom([a.s])); op.SetTools(listFrom([b.s])); op.Build(prog());
         if (!op.IsDone()) continue;
         const sh = op.Shape(), v = solidsOf(sh).length ? props(sh, 'v').m : 0;
-        if (v > 1e-6) out.push({ a: a.id, b: b.id, volume: v });
+        if (!(v > 1e-6)) continue;
+        const c = { a: a.id, b: b.id, volume: v }, t0 = Date.now(); out.push(c);
+        if (shapes && left > 0) { c.mesh = sharedMesh(sh); left -= Date.now() - t0; }
       }
     } finally { flush(); }
     return out;

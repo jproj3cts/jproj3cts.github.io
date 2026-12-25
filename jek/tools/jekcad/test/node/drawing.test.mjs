@@ -260,7 +260,7 @@ test('a drawing’s files are called by its title, or by the document’s name a
 
 test('an undo says what it changed when that is on another tab, and nothing when it is on the one that is open (CB-106)', () => {
   const F = normFile({ format: 'jekcad', tabs: [Object.assign(plate(), { name: 'Plate' }), newDrawing('tA', 1)] }), was = JSON.parse(JSON.stringify(F)), D = was.tabs[1];
-  D.sheets[0].dims.push({ id: 'x', t: 'ext' });
+  D.sheets[0].dims.push({ id: 'x', t: 'ext', view: D.sheets[0].views[0].id, axis: 'x', off: 10 });   // (one a file can hold: the two are compared as they would open)
   assert.equal(stepSays('Undid', was, F, 'tA'), 'Undid: a change to the dimensions of “' + D.name + '”. It is on another tab.');
   assert.equal(stepSays('Undid', was, F, D.id), '');
   const one = JSON.parse(JSON.stringify(F)); one.tabs.pop();

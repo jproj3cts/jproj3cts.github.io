@@ -116,8 +116,16 @@
   .cad-part.hid .nm { opacity: 0.5; }
   .cad-part input[type="color"] { width: 18px; height: 18px; padding: 0; border: 1px solid var(--jek-line); border-radius: 3px; background: none; cursor: pointer; }
   .cad-partmat { flex-basis: 100%; padding-left: 1.5rem; }
-  /* (the list of materials opens upwards from the foot of the panel, so its arrow points up) */
-  .cad-partmat select { font-size: 0.72rem; max-width: 100%; appearance: none; -webkit-appearance: none; padding-right: 1.3rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 7.5L6 4L9.5 7.5' fill='none' stroke='%238a8f98' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.35rem center; background-size: 0.7rem; }
+  .cad-matbtn { display: inline-flex; align-items: center; max-width: 100%; padding: 0.12rem 1.3rem 0.12rem 0.4rem; border: 1px solid var(--jek-line); border-radius: 3px; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8L9.5 4.5' fill='none' stroke='%238a8f98' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 0.35rem center / 0.7rem; color: var(--jek-ink); font: 0.72rem/1.4 var(--jek-sans); cursor: pointer; }
+  .cad-matbtn .mt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cad-matbtn:hover { border-color: var(--jek-ink-soft); }
+  .cad-part input[type="color"].need { opacity: 0.55; }
+  .cad-matlist { flex-direction: row; gap: 0; max-height: calc(100vh - 16px); overflow: auto; } .cad-matlist > div { min-width: 12.5rem; } .cad-matlist > div + div { border-left: 1px solid var(--jek-line); }
+  .cad-matlist button { display: flex; align-items: center; width: 100%; box-sizing: border-box; padding: 0.2rem 0.7rem; border: 0; border-radius: 0; background: none; color: var(--jek-ink); font: 0.8rem/1.4 var(--jek-sans); text-align: left; white-space: nowrap; cursor: pointer; }
+  .rt-menu.cad-matlist button:hover, .rt-menu.cad-matlist button:focus-visible { background: var(--jek-cyan); color: #fff; outline: none; } .rt-menu.cad-matlist button:hover .k, .rt-menu.cad-matlist button:focus-visible .k { color: rgba(255,255,255,0.85); }
+  .cad-matlist button[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--jek-orange); font-weight: 600; }
+  .cad-mathead { display: flex; padding: 0.35rem 0.7rem 0.15rem; font-size: 0.7rem; color: var(--jek-ink-soft); } .cad-mathead .k { margin-left: auto; }
+  .cad-did { overflow: hidden; text-overflow: ellipsis; } #editMenu { max-width: min(26rem, 96vw); }
+  .cad-holeask p { min-height: 2.6em; }
   .cad-rowmenu { position: fixed; z-index: 90; min-width: 11rem; }
   /* the view */
   .cad-app .cad-stage { flex: 1; min-width: 0; height: auto; min-height: 0; border: 0; }

@@ -66,7 +66,7 @@ export function openDocData(d, label, opts) {
   keeper.keep('Before opening ' + (d.name || 'another document'));
   const back = openLeaves();
   toastOffStaying();
-  if (!(opts && opts.fresh)) { checkpoint(); if (back) stepBack(() => { undo(); back(); }); }
+  if (!(opts && opts.fresh)) { checkpoint(); if (back) stepBack(() => { undo(); back(); }, 'open another document'); }
   setFile(d, opts && opts.stay); app.sel = []; app.editing = null; app.sketch = null; app.picked = null;
   emit('tab'); emit('sel'); emit('sketch'); emit('editing');
   nameShown();
@@ -97,9 +97,9 @@ export async function openExample() {
 }
 export async function newDocument() {
   // (nothing in it yet, and nothing beside it: a new one would be the same, with an Undo step for nothing)
-  if (app.file.tabs.length === 1 && !app.sketch && !app.editing && !app.doc.features.length && !app.doc.variables.length && !cloud) { toast('This Part Studio is new already: nothing has been drawn in it'); return; }
-  if (!await mayLeave('Start a new Part Studio?', 'Start new')) return;
-  if (openDocData(newDoc())) toast('A new Part Studio. Undo brings the last one back');
+  if (app.file.tabs.length === 1 && !app.sketch && !app.editing && !app.doc.features.length && !app.doc.variables.length && !cloud) { toast('This document is new already: nothing has been drawn in it'); return; }
+  if (!await mayLeave('Start a new document?', 'Start new')) return;
+  if (openDocData(newDoc())) toast('A new document. Undo brings the last one back');
   track('new', 'cad');
 }
 /* ---------- the document's name ---------- */
@@ -113,9 +113,11 @@ function nameFirst() {
   return new Promise(res => {
     let out = false;
     const inp = h('input', { type: 'text', id: 'nameBox', value: nameOffer(), spellcheck: 'false', maxlength: '120' });
+    const goes = h('p', { class: 'rt-subsmall', id: 'nameGoes' }), sayGoes = () => { goes.textContent = 'It is downloaded to this computer as ' + safeName(inp.value.trim() || UNTITLED) + '.jekcad.'; };
+    inp.addEventListener('input', sayGoes); sayGoes();
     const dlg = h('dialog', { class: 'rt-dialog', id: 'nameDialog', 'aria-labelledby': 'nameTitle' }, h('h2', { id: 'nameTitle' }, 'Name this document'),
       h('form', { method: 'dialog', onsubmit: e => { e.preventDefault(); const v = inp.value.trim(); if (!v) { inp.focus(); return; } out = true; if (v === UNTITLED) nameless = placeNow(); named(v); dlg.close(); } },
-        h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'nameBox' }, 'Name'), inp)),
+        h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'nameBox' }, 'Name'), inp)), goes,
         h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), h('button', { class: 'rt-btn primary', type: 'submit', id: 'nameSave' }, 'Save'))));
     dlg.addEventListener('close', () => { dlg.remove(); res(out); });
     document.body.append(dlg); dlg.showModal(); inp.select();

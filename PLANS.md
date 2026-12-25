@@ -105,4 +105,4 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 
 ## Ideas, undecided
 
-- **More housings like the lasers'** (`core/laser-housing.js`): one for the AOM, and a butterfly package for a source.
+- **A butterfly package for a source**, a housing like the lasers' (`core/laser-housing.js`) and the AOM's (`core/aom-case.js`).

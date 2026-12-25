@@ -1,5 +1,6 @@
 import { kinTurn } from './holders.js';
 import { laserHoused, laserPieces, laserStand } from './laser-housing.js';
+import { aomCased, aomPieces } from './aom-case.js';
 import { meshEncode } from './stl.js';
 
 /* The housing of a Faraday rotator, and of an isolator (a rotator between its two polarisers): the magnet round its crystal, a black tube (mm), its bore the aperture and its outside the outer
@@ -34,27 +35,30 @@ export function rotatorHousingParts(doc) {
   }
   return out;
 }
-/* a laser's housing and the posts under it (core/laser-housing.js), one opaque solid for the trace, met in the same way */
-const lasers = new Map();
-export function laserHousingParts(doc) {
+/* a laser's housing and the posts under it (core/laser-housing.js), or a modulator's (core/aom-case.js): one opaque
+   solid for the trace, met in the same way. key: what its shape hangs on; pieces: makes them, in the part's frame */
+const solidMeshes = new Map();
+function housingSolid(el, key, pieces) {
+  let M = solidMeshes.get(key);
+  if (!M) {
+    const Ts = pieces().map(p => p.T), T = new Float32Array(Ts.reduce((a, t) => a + t.length, 0));
+    let n = 0; for (const t of Ts) { T.set(t, n); n += t.length; }
+    // (a mesh is kept about its bounding box's middle: where that is from the part)
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < T.length; i++) { const a = i % 3; if (T[i] < lo[a]) lo[a] = T[i]; if (T[i] > hi[a]) hi[a] = T[i]; }
+    const mid = lo.map((v, a) => (v + hi[a]) / 2);
+    for (let i = 0; i < T.length; i++) T[i] -= mid[i % 3];
+    if (solidMeshes.size > 64) solidMeshes.clear();
+    solidMeshes.set(key, M = { mid, mesh: meshEncode(T, 'housing') });
+  }
+  const [x, y, h] = kinTurn({ tilt: el.angle, tip: el.tip, roll: el.roll }, M.mid);
+  return { id: el.id + ':housing', type: 'stl', name: el.name, bench: el.bench, x: el.x + x, y: el.y + y, angle: el.angle, z: (el.z !== undefined ? el.z : 75) + h, tip: el.tip || 0, roll: el.roll || 0, scale: 1, mesh: M.mesh, housing: el.id };
+}
+export function solidHousingParts(doc) {
   const out = [];
   for (const el of doc.elements || []) {
-    if (!laserHoused(el)) continue;
-    const z = el.z !== undefined ? el.z : 75, k = JSON.stringify([el.body, el.bodyL, el.bodyW, el.bodyH, el.bodyB, el.width, z, !!(el.tip || el.roll)]);
-    let M = lasers.get(k);
-    if (!M) {
-      const S = laserStand(el, z), Ts = laserPieces(el).concat(S || []).map(p => p.T), T = new Float32Array(Ts.reduce((a, t) => a + t.length, 0));
-      let n = 0; for (const t of Ts) { T.set(t, n); n += t.length; }
-      // (a mesh is kept about its bounding box's middle: where that is from the source)
-      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-      for (let i = 0; i < T.length; i++) { const a = i % 3; if (T[i] < lo[a]) lo[a] = T[i]; if (T[i] > hi[a]) hi[a] = T[i]; }
-      const mid = lo.map((v, a) => (v + hi[a]) / 2);
-      for (let i = 0; i < T.length; i++) T[i] -= mid[i % 3];
-      if (lasers.size > 64) lasers.clear();
-      lasers.set(k, M = { mid, mesh: meshEncode(T, 'laser housing') });
-    }
-    const [x, y, h] = kinTurn({ tilt: el.angle, tip: el.tip, roll: el.roll }, M.mid);
-    out.push({ id: el.id + ':housing', type: 'stl', name: el.name, bench: el.bench, x: el.x + x, y: el.y + y, angle: el.angle, z: z + h, tip: el.tip || 0, roll: el.roll || 0, scale: 1, mesh: M.mesh, housing: el.id });
+    if (laserHoused(el)) { const z = el.z !== undefined ? el.z : 75; out.push(housingSolid(el, JSON.stringify([el.body, el.bodyL, el.bodyW, el.bodyH, el.bodyB, el.width, z, !!(el.tip || el.roll), !!el.ext]), () => laserPieces(el).concat(laserStand(el, z) || []))); }
+    else if (aomCased(el)) out.push(housingSolid(el, JSON.stringify(['aom', el.length, el.bodyL, el.bodyW, el.bodyH]), () => aomPieces(el).filter(p => !p.inside)));
   }
   return out;
 }

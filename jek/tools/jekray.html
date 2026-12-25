@@ -3764,27 +3764,30 @@ function rotatorHousingParts(doc) {
   }
   return out;
 }
-/* a laser's housing and the posts under it (core/laser-housing.js), one opaque solid for the trace, met in the same way */
-const lasers = new Map();
-function laserHousingParts(doc) {
+/* a laser's housing and the posts under it (core/laser-housing.js), or a modulator's (core/aom-case.js): one opaque
+   solid for the trace, met in the same way. key: what its shape hangs on; pieces: makes them, in the part's frame */
+const solidMeshes = new Map();
+function housingSolid(el, key, pieces) {
+  let M = solidMeshes.get(key);
+  if (!M) {
+    const Ts = pieces().map(p => p.T), T = new Float32Array(Ts.reduce((a, t) => a + t.length, 0));
+    let n = 0; for (const t of Ts) { T.set(t, n); n += t.length; }
+    // (a mesh is kept about its bounding box's middle: where that is from the part)
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < T.length; i++) { const a = i % 3; if (T[i] < lo[a]) lo[a] = T[i]; if (T[i] > hi[a]) hi[a] = T[i]; }
+    const mid = lo.map((v, a) => (v + hi[a]) / 2);
+    for (let i = 0; i < T.length; i++) T[i] -= mid[i % 3];
+    if (solidMeshes.size > 64) solidMeshes.clear();
+    solidMeshes.set(key, M = { mid, mesh: meshEncode(T, 'housing') });
+  }
+  const [x, y, h] = kinTurn({ tilt: el.angle, tip: el.tip, roll: el.roll }, M.mid);
+  return { id: el.id + ':housing', type: 'stl', name: el.name, bench: el.bench, x: el.x + x, y: el.y + y, angle: el.angle, z: (el.z !== undefined ? el.z : 75) + h, tip: el.tip || 0, roll: el.roll || 0, scale: 1, mesh: M.mesh, housing: el.id };
+}
+function solidHousingParts(doc) {
   const out = [];
   for (const el of doc.elements || []) {
-    if (!laserHoused(el)) continue;
-    const z = el.z !== undefined ? el.z : 75, k = JSON.stringify([el.body, el.bodyL, el.bodyW, el.bodyH, el.bodyB, el.width, z, !!(el.tip || el.roll)]);
-    let M = lasers.get(k);
-    if (!M) {
-      const S = laserStand(el, z), Ts = laserPieces(el).concat(S || []).map(p => p.T), T = new Float32Array(Ts.reduce((a, t) => a + t.length, 0));
-      let n = 0; for (const t of Ts) { T.set(t, n); n += t.length; }
-      // (a mesh is kept about its bounding box's middle: where that is from the source)
-      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-      for (let i = 0; i < T.length; i++) { const a = i % 3; if (T[i] < lo[a]) lo[a] = T[i]; if (T[i] > hi[a]) hi[a] = T[i]; }
-      const mid = lo.map((v, a) => (v + hi[a]) / 2);
-      for (let i = 0; i < T.length; i++) T[i] -= mid[i % 3];
-      if (lasers.size > 64) lasers.clear();
-      lasers.set(k, M = { mid, mesh: meshEncode(T, 'laser housing') });
-    }
-    const [x, y, h] = kinTurn({ tilt: el.angle, tip: el.tip, roll: el.roll }, M.mid);
-    out.push({ id: el.id + ':housing', type: 'stl', name: el.name, bench: el.bench, x: el.x + x, y: el.y + y, angle: el.angle, z: z + h, tip: el.tip || 0, roll: el.roll || 0, scale: 1, mesh: M.mesh, housing: el.id });
+    if (laserHoused(el)) { const z = el.z !== undefined ? el.z : 75; out.push(housingSolid(el, JSON.stringify([el.body, el.bodyL, el.bodyW, el.bodyH, el.bodyB, el.width, z, !!(el.tip || el.roll), !!el.ext]), () => laserPieces(el).concat(laserStand(el, z) || []))); }
+    else if (aomCased(el)) out.push(housingSolid(el, JSON.stringify(['aom', el.length, el.bodyL, el.bodyW, el.bodyH]), () => aomPieces(el).filter(p => !p.inside)));
   }
   return out;
 }
@@ -15126,14 +15129,15 @@ const AOM = {
   make: (x, y) => ({ type: 'aom', name: nextName('AOM'), x, y, angle: 0 }),
   norm(e, base) {
     return Object.assign(base, { length: Math.max(0.1, num(e.length, 4)), rf: Math.max(0, num(e.rf, 80)), v: Math.max(1, num(e.v, 4200)),
-      eff: clamp(num(e.eff, 80), 0, 100), order: num(e.order, 1) < 0 ? -1 : 1 });
+      eff: clamp(num(e.eff, 80), 0, 100), order: num(e.order, 1) < 0 ? -1 : 1 }, aomCaseNorm(e));
   },
   zHalf: el => (el.length || 10) / 2 * 0.6,
   zSquare: true,
   guide: {
     what: 'A free-space acousto-optic modulator: shifts the diffracted order by the drive frequency.',
     angle: 'its normal: 0 for a beam travelling ±x. Order +1 turns the beam anticlockwise by asin(λ·rf/v); order −1 clockwise.',
-    fields: { rfBw: 'Hz: how quickly the diffracted light follows its rf input, set by the sound crossing the beam (one pole; 0 or left out: at once).', length: 'mm aperture.', rf: 'MHz drive: the order is shifted by this.', v: 'm/s sound speed (4200 for TeO₂ longitudinal is typical of fibre AOMs; 650 slow shear).',
+    fields: { body: '"case": in its housing, a metal block with a window for the light and an SMA socket for its RF, which stops light that misses the window; left out, a bare crystal.', bodyL: 'mm: the housing\u2019s length along the beam (22 when left out).', bodyW: 'mm: its width across the beam, along the sound (50).', bodyH: 'mm: its height (20).', bodyColour: 'the housing\u2019s colour, "#rrggbb".', bodyText: 'lettering on its lid.',
+      rfBw: 'Hz: how quickly the diffracted light follows its rf input, set by the sound crossing the beam (one pole; 0 or left out: at once).', length: 'mm aperture.', rf: 'MHz drive: the order is shifted by this.', v: 'm/s sound speed (4200 for TeO₂ longitudinal is typical of fibre AOMs; 650 slow shear).',
     eff: '% into the order.', order: '+1 or −1.' },
   },
 };
@@ -18470,7 +18474,8 @@ function partSolids(el) {
     case 'cube': { const a = el.size / 2; return [piece(boxTris(-a, a, -a, a, -a, a), '#73b9ca', true)]; }
     case 'prism': return [piece(uprightTris(polyVerts(el), el.size), '#73b9ca', true)];
     case 'crystal': { const G = crystalGeom(el); return [piece(uprightTris(G.outline, 2 * Math.max(...G.outline.map(p => Math.abs(p[1])))), '#b79bff', true)]; }
-    case 'aom': return [piece(boxTris(-4, 4, -L, L, -L * 0.6, L * 0.6), '#9ad0ff', true), piece(boxTris(-3, 3, L, L + 3, -L * 0.6, L * 0.6), '#8fb8e0')];
+    case 'aom': if (aomCased(el)) return aomPieces(el).filter(p => !p.inside).map(p => ({ ...piece(p.T, p.c, p.glass), ...(p.jack ? { jack: true } : {}) }));
+      return [piece(boxTris(-4, 4, -L, L, -L * 0.6, L * 0.6), '#9ad0ff', true), piece(boxTris(-3, 3, L, L + 3, -L * 0.6, L * 0.6), '#8fb8e0')];
     case 'eom': { const hz = Math.max(1.5, L * 0.5); return [piece(boxTris(-6, 6, -L, L, -hz, hz), '#c6a8ff', true), piece(boxTris(-6, 6, -L, L, hz, hz + 0.6), '#e8c547'), piece(boxTris(-6, 6, -L, L, -hz - 0.6, -hz), '#e8c547')]; }
     case 'cell': return [piece(discTris(el.cellLen, L), '#c79bff', true)];
     case 'nlc': { const H = el.nlLen / 2, hz = Math.max(0.5, L * 0.3); return [piece(boxTris(-H, H, -L, L, -hz, hz), '#78c8a0', true)]; }
@@ -18624,7 +18629,7 @@ function hOpticTris(el) {
   // a chopper: its wheel across the beam, its middle to one side, and the motor behind it (as the 3D view has it)
   if (el.type === 'chopper') { const L = (el.length || 10) / 2, yc = -(L + 5); return [hShift(discTris(1.5, 2 * L + 5, 0), 0, yc, 0), hShift(discTris(10, 6, -4.5), 0, yc, 0)]; }
   const P = partSolids(el);
-  return P ? P.map(p => p.T) : null;
+  return P ? P.filter(p => !p.jack).map(p => p.T) : null;       // (a socket sticking out of it is not what is held)
 }
 const hJoin = list => { const T = new Float32Array(list.reduce((n, t) => n + t.length, 0)); let o = 0; for (const t of list) { T.set(t, o); o += t.length; } return T; };
 const hShift = (T, dx, dy, dz) => { for (let i = 0; i < T.length; i += 3) { T[i] += dx; T[i + 1] += dy; T[i + 2] += dz; } return T; };
@@ -18819,7 +18824,7 @@ function holderPieces(el, zc, style, opts) {
   } else if (kind === 'platform') {
     // a platform under it, a post at one corner (clear of its faces' middles, where the light goes) and an arm from
     // the post over its top, with the pad that presses on it
-    const q = Math.max(x1 - x0, y1 - y0) / 25.4, t = (style === 'kin' ? 12.7 : 6.35) * q, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hp = Math.max(24.32 * q, (x1 - x0) / 2 + 3, (y1 - y0) / 2 + 3);
+    const q = aomCased(el) ? 1 : Math.max(x1 - x0, y1 - y0) / 25.4, t = (style === 'kin' ? 12.7 : 6.35) * q, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hp = Math.max(24.32 * q, (x1 - x0) / 2 + 3, (y1 - y0) / 2 + 3);
     const top = hJoin([hBox(cx - hp, cx + hp, cy - hp, cy + hp, z0 - t, z0), ...hArmTris(x1 + 3 * q + 1, y1 + 3 * q + 1, cx, cy, z0, z1, q)]);
     px = cx; py = cy; under = z0 - t;
     if (style === 'kin') {
@@ -18934,7 +18939,7 @@ function holderPieces(el, zc, style, opts) {
 }
 /* What a stock holder was made for: the optic as it stood, but for where and which way (its holder follows those as
    any holder does). A holder whose key no longer matches its optic is made again (state/elements.js applyHolders). */
-const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'named', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats', 'held']);
+const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'named', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats', 'held', 'bodyColour', 'bodyText']);
 function holderKey(el, zc, style, opts) {
   // (its settings in a fixed order: a part read from a file keeps them in another than one changed on the page)
   const top = {}; for (const k of Object.keys(el).sort()) if (!KEY_SKIP.has(k)) top[k] = el[k];
@@ -18985,6 +18990,59 @@ function holderBodies(el, zc, style, opts) {
     return { type: 'stl', name: el.name + ' ' + p.name, x: +(el.x + m[0] * c - m[1] * s).toFixed(9), y: +(el.y + m[0] * s + m[1] * c).toFixed(9), angle: el.angle || 0,
       z: +(zc + m[2]).toFixed(6), units: 'mm', colour: p.colour, mesh: meshEncode(p.T, 'a stock ' + p.name), stock };
   });
+}
+/* An acousto-optic modulator's housing, for one whose Body is one ('case'; left out, its bare crystal): a metal block
+   round the crystal with a window through it for the light, a lid with its four screws, and the SMA socket its RF comes
+   in by, at the transducer's end. A generic shape of the usual sizes, nobody's product. One set of closed solids is
+   the whole of it, as a laser's housing is (core/laser-housing.js): the bench draws them from above, the 3D view shows
+   them, the trace meets them as any opaque body. In the part's own frame, mm: x along the beam, y along the sound
+   (its transducer at +y), z up; the crystal's middle at 0. */
+const AOM_CASE = { bodyL: 22, bodyW: 50, bodyH: 20, bodyColour: '#a9b0b6' };
+const AOM_CASE_KEYS = ['body', 'bodyL', 'bodyW', 'bodyH', 'bodyColour', 'bodyText'];
+const aomCased = el => !!el && el.type === 'aom' && el.body === 'case';
+function aomCaseNorm(e) {
+  if (e.body !== 'case') return {};
+  const size = (k, lo) => clamp(num(e[k], AOM_CASE[k]), lo, 500);
+  return { body: 'case', bodyL: size('bodyL', 12), bodyW: size('bodyW', 10), bodyH: size('bodyH', 5),
+    bodyColour: /^#[0-9a-f]{6}$/i.test(e.bodyColour) ? e.bodyColour : AOM_CASE.bodyColour,
+    ...(typeof e.bodyText === 'string' && e.bodyText ? { bodyText: e.bodyText.slice(0, 40) } : {}) };
+}
+function aomBodySet(el, body) {
+  const text = el.bodyText; for (const k of AOM_CASE_KEYS) delete el[k];
+  if (body === 'case') Object.assign(el, { body }, AOM_CASE, text ? { bodyText: text } : {});
+}
+/* where its faces are: never smaller than its crystal and window need, whatever a sweep makes of the aperture (its
+   wall round the window at least 2 mm; the transducer and the socket's foot past the crystal's end). The window is the
+   aperture's own, a millimetre wider all round, so the order turned inside it still leaves */
+function aomCaseBox(el) {
+  const a = el.length / 2, wy = a + 1, wz = 0.6 * a + 1, H = Math.max(el.bodyH, 2 * wz + 4), w = Math.max(el.bodyW / 2, a + 8);
+  return { x: el.bodyL / 2, y0: -w, y1: w, z: H / 2, wy, wz };
+}
+/* its RF socket's foot, [x, y, z] */
+const aomJack = el => [0, aomCaseBox(el).y1, 0];
+/* where its lettering goes, on the lid between its end and the pad a platform's arm presses on, over its window: its middle along y,
+   the letters' size, the length it may fill */
+function aomLabel(el) {
+  const n = (el.bodyText || '').length, B = aomCaseBox(el), a = B.y0 + 2, b = -4, len = b - a;
+  return n && len > 2 ? { y: (a + b) / 2, size: Math.min(0.3 * el.bodyL, len / (0.62 * Math.max(2, n))), len } : null;
+}
+/* its pieces, each { T, c: colour, glass, inside: within it (its crystal), jack: its socket } */
+function aomPieces(el) {
+  const { x, y0, y1, z, wy, wz } = aomCaseBox(el), L = el.length / 2, hole = hRect(-wy, wy, -wz, wz), out = [];
+  const add = (T, c, more) => out.push({ T, c, ...more });
+  add(boxTris(-4, 4, -L, L, -L * 0.6, L * 0.6), '#9ad0ff', { glass: true, inside: true });
+  add(boxTris(-3, 3, L, L + 0.9, -L * 0.6, L * 0.6), '#8fb8e0', { inside: true });
+  add(hPlateTris(-x, x, hRect(y0, y1, -z, z - 1.5, 1), hole), el.bodyColour);
+  // a black frame round the window on each face
+  const f = Math.min(1.5, z - 1.7 - wz), frame = hRect(-wy - f, wy + f, -wz - f, wz + f);
+  add(hPlateTris(x, x + 0.6, frame, hole), '#2b3338'); add(hPlateTris(-x - 0.6, -x, frame, hole), '#2b3338');
+  add(boxTris(-x + 0.3, x - 0.3, y0 + 0.3, y1 - 0.3, z - 1.5, z), el.bodyColour);
+  for (const sx of [-1, 1]) for (const y of [y0 + 3, y1 - 3]) { const T = hUpright(discTris(0.8, 1.4, z + 0.4)); for (let i = 0; i < T.length; i += 3) { T[i] += sx * (x - 3); T[i + 1] += y; } add(T, '#b9c0c6'); }
+  // its SMA socket: a square flange, a hexagon and the threaded barrel (1/4-36, 6.35 across)
+  const turn = T => { for (let i = 0; i < T.length; i += 3) { const u = T[i]; T[i] = -T[i + 1]; T[i + 1] = u; } return T; };
+  add(boxTris(-4.5, 4.5, y1, y1 + 1.6, -4.5, 4.5), '#d8b25a', { jack: true });
+  add(turn(discTris(8, 3.175, y1 + 5.6)), '#d8b25a', { jack: true });
+  return out;
 }
 /* ---------- STEP files, as STL objects ----------
    A .step (.stp) file is read by OpenCascade (occt-import-js, a WebAssembly build of it, vendored under
@@ -21534,7 +21592,7 @@ function rayPattern(src, n) {
 }
 const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
 function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, Z_MAX); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
-const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isHoused(e) || laserHoused(e) || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
+const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isHoused(e) || laserHoused(e) || aomCased(e) || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
@@ -22136,8 +22194,8 @@ function benchSurfs() {
   // link planes and their partners: the first two sharing a pair name
   const linkTo = new Map(), linkSurf = new Map();
   // (with the bench's parts, the walls and lids of its covered boxes: core/boxes.js)
-  // (and each amplified photodetector's housing: core/det-housing.js; each Faraday rotator's and isolator's, a solid: core/rotator-housing.js; each laser's that has one: core/laser-housing.js)
-  for (const el of (coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), rotatorHousingParts(project), laserHousingParts(project))) {
+  // (and each amplified photodetector's housing: core/det-housing.js; each Faraday rotator's and isolator's, a solid: core/rotator-housing.js; each laser's and modulator's that has one: core/laser-housing.js, core/aom-case.js)
+  for (const el of (coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), rotatorHousingParts(project), solidHousingParts(project))) {
     const surfs = surfsBy.get(el.bench), segs = segsBy.get(el.bench);
     if (!surfs) continue;
     const f = frame(el);
@@ -25272,6 +25330,7 @@ function halfSize(el) {
   if (el.type === 'crystal') { const o = crystalGeom(el).outline; return Math.max(...o.map(v => Math.hypot(v[0], v[1]))); }
   if (detHoused(el)) return DET_HOUSING.w / 2;
   if (isHoused(el)) return rotatorOD(el) / 2;
+  if (aomCased(el)) return aomCaseBox(el).y1;
   if (el.type === 'detector') return Math.max(el.length / 2 + 1.5, 4);
   if (el.type === 'spectrometer') return SPEC_L;
   if (el.type === 'fibre') return Math.max(el.length / 2, 3);
@@ -28413,9 +28472,9 @@ function setOne(el, path, v) {
     case 'd': v = Math.max(0, v); break;
     case 'retard': break;
     case 'R': if (keys[keys.length - 1] === 'coat' || (o && o.mode)) v = clamp(v, 0, 100); break;
-    case 'bodyL': v = clamp(v, 30, 3000); break;
+    case 'bodyL': v = el.type === 'aom' ? clamp(v, 12, 500) : clamp(v, 30, 3000); break;
     case 'bodyW': v = clamp(v, 5, 3000); break;
-    case 'bodyH': v = clamp(v, 5, 3000); el.bodyB = Math.min(el.bodyB, v); break;
+    case 'bodyH': v = clamp(v, 5, 3000); if (el.bodyB !== undefined) el.bodyB = Math.min(el.bodyB, v); break;
     case 'bodyB': v = clamp(v, 0, el.bodyH); break;
     case 'outer': v = Math.max(isHoused(el) ? el.length + 2 : 0.2, v); break;
     case 'lpmm': v = clamp(v, 1, 10000); break;
@@ -34098,7 +34157,8 @@ function elecExtra(el) {
       if (el.piezo) P.push({ x: -6 * k, y: 0, dx: -1, dy: 0, elec: 'in', name: 'piezo' });
       return P;
     }
-    case 'aom': return [{ x: 0, y: el.length / 2 + 4 * k, dx: 0, dy: 1, elec: 'in', name: 'rf' }];
+    case 'aom': if (aomCased(el)) { const [x, y] = aomJack(el); return [{ x, y, dx: 0, dy: 1, elec: 'in', name: 'rf' }]; }      // (its SMA socket)
+      return [{ x: 0, y: el.length / 2 + 4 * k, dx: 0, dy: 1, elec: 'in', name: 'rf' }];
     case 'eom': return [{ x: 0, y: el.length / 2 + 2 * k, dx: 0, dy: 1, elec: 'in', name: 'mod' }];
     case 'chopper': return [{ x: 0, y: -(el.length / 2 + CHOP_HUB), dx: 0, dy: -1, elec: 'out', name: 'ref' }];
     case 'fcomp': {
@@ -36979,21 +37039,26 @@ const V3D = (() => {
   /* a picture on a laser housing's top, x its middle along it, len by wid mm: flat on a box, round the curve of a HeNe's
      tube; paint(g, w, h) draws it about the middle, in pixels */
   function laserLabel(el, x, len, wid, paint) {
-    const hene = el.body === 'hene', k = Math.min(16, 2048 / len), cv = document.createElement('canvas'); cv.width = Math.max(8, Math.round(len * k)); cv.height = Math.max(8, Math.round(wid * k));
+    const hene = el.body === 'hene', o = topLabel(len, wid, paint, hene ? 0.47 * el.bodyW + 0.05 : 0); o.position.set(x, 0, hene ? 0 : laserTop(el) + 0.05); return o;
+  }
+  // (r: the radius of the curve it lies round, 0 for flat)
+  function topLabel(len, wid, paint, r = 0) {
+    const k = Math.min(16, 2048 / len), cv = document.createElement('canvas'); cv.width = Math.max(8, Math.round(len * k)); cv.height = Math.max(8, Math.round(wid * k));
     const g = cv.getContext('2d'); g.translate(cv.width / 2, cv.height / 2); paint(g, cv.width, cv.height, k);
     const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
-    const geo = new T.PlaneGeometry(len, wid, 1, hene ? 24 : 1), p = geo.attributes.position, r = 0.47 * el.bodyW + 0.05;
-    if (hene) for (let i = 0; i < p.count; i++) { const q = p.getY(i) / r; p.setY(i, r * Math.sin(q)); p.setZ(i, r * Math.cos(q)); }
-    geo.translate(x, 0, hene ? 0 : laserTop(el) + 0.05); geo.computeVertexNormals();
+    const geo = new T.PlaneGeometry(len, wid, 1, r ? 24 : 1), p = geo.attributes.position;
+    if (r) for (let i = 0; i < p.count; i++) { const q = p.getY(i) / r; p.setY(i, r * Math.sin(q)); p.setZ(i, r * Math.cos(q)); }
+    geo.computeVertexNormals();
     const o = new T.Mesh(geo, decal(new T.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
     o.receiveShadow = true; o.userData.texs = [tex]; return o;
   }
+  const housingWords = (el, size) => (g, w, h, k) => {
+    g.font = '600 ' + (size * k).toFixed(1) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = letteringInk(el.bodyColour); g.fillText(el.bodyText, 0, 0, w * 0.98);
+  };
   function laserLabelMeshes(el) {
     const { warn, text } = laserLabels(el), out = [];
     if (warn) out.push(laserLabel(el, warn.x, warn.len, warn.wid, paintLaserWarning));
-    if (text) out.push(laserLabel(el, text.x, text.len, 0.8 * el.bodyW, (g, w, h, k) => {
-      g.font = '600 ' + (text.size * k).toFixed(1) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = letteringInk(el.bodyColour); g.fillText(el.bodyText, 0, 0, w * 0.98);
-    }));
+    if (text) out.push(laserLabel(el, text.x, text.len, 0.8 * el.bodyW, housingWords(el, text.size)));
     return out;
   }
   // a picture laid on a face (a part's top plate, an instrument's front): drawn over that face at any distance, where a
@@ -38366,6 +38431,11 @@ const V3D = (() => {
       const a = el.angle * deg, c = Math.cos(a), s = Math.sin(a);
       return { face: [el.x + c * j[0] - s * j[1], el.y + s * j[0] + c * j[1]], d: [-c, -s], z: zOf(el) + j[2] };
     }
+    // a cased modulator's RF, on its housing's end (it may be tipped by its platform: the socket goes with it)
+    if (F.wire && aomCased(el)) {
+      const pose = { tilt: el.angle, tip: el.tip, roll: el.roll }, [x, y, z] = kinTurn(pose, aomJack(el)), d = kinTurn(pose, [0, 1, 0]), l = Math.hypot(d[0], d[1]);
+      return l > 0.9 ? { sma: true, face: [el.x + x, el.y + y], d: [d[0] / l, d[1] / l], z: zOf(el) + z } : null;
+    }
     if (!F.wire || !NET_3D.has(el.type)) return null;
     const z = portZ(el, port);
     if (el.type === 'elec' && el.kind === 'node') {
@@ -38383,11 +38453,15 @@ const V3D = (() => {
   function bncPlug(j, r) {
     const g = new T.Group(), nickel = mat.metal(0xcfd3d7, 0.3);
     const piece = (x0, x1, r0, r1, m, n) => { const c = new T.CylinderGeometry(r1, r0, x1 - x0, n || 24); c.rotateZ(-Math.PI / 2); c.translate((x0 + x1) / 2, 0, 0); g.add(mesh(c, m)); };
-    piece(5, 13, 5.6, 5.6, mat.metal(0xc3c8cc, 0.45), 40);
-    for (let k = 0; k < 4; k++) piece(5.6 + k * 2, 6.4 + k * 2, 5.75, 5.75, nickel, 40);          // its knurled bands
-    piece(13, 17, 4.3, 4.3, nickel);
-    piece(17, 19, 3.2, 3.2, nickel);
-    piece(19, BNC_PLUG, 3, r * 1.1, mat.matte(COAX));
+    if (j.sma) {                                             // an SMA's: its hexagon nut over the socket's thread, its ferrule and boot
+      const gold = mat.metal(0xd8b25a, 0.28); piece(2.4, 10.4, 4.6, 4.6, gold, 6); piece(10.4, 15, 2.6, 2.6, gold); piece(15, BNC_PLUG, 2.2, r * 1.1, mat.matte(COAX));
+    } else {
+      piece(5, 13, 5.6, 5.6, mat.metal(0xc3c8cc, 0.45), 40);
+      for (let k = 0; k < 4; k++) piece(5.6 + k * 2, 6.4 + k * 2, 5.75, 5.75, nickel, 40);          // its knurled bands
+      piece(13, 17, 4.3, 4.3, nickel);
+      piece(17, 19, 3.2, 3.2, nickel);
+      piece(19, BNC_PLUG, 3, r * 1.1, mat.matte(COAX));
+    }
     if (j.up) g.rotation.y = -Math.PI / 2; else g.rotation.z = Math.atan2(j.d[1], j.d[0]);
     g.position.set(j.face[0], j.face[1], j.z);
     return g;
@@ -38838,7 +38912,19 @@ const V3D = (() => {
         add(sheenFace(L, L, 0.02, { n: [2 * L * el.lpmm, 1], pitch: [1e6 / el.lpmm, 0], base: refl ? [0.42, 0.43, 0.47] : [0, 0, 0], cell: refl ? [0.55, 0.56, 0.6] : [0, 0, 0], two: !refl, glass: !refl, gain: refl ? 0.45 : 0.3 }));
         return g;
       }
-      case 'aom': add(mesh(boxG(-4, 4, -L, L, -L * 0.6, L * 0.6), mat.glass(0x9ad0ff, 0.35)), mesh(boxG(-3, 3, L, L + 3, -L * 0.6, L * 0.6), mat.metal(0x8fb8e0, 0.3))); return g;
+      case 'aom':
+        if (aomCased(el)) {
+          // in its housing: the solids the trace meets (core/aom-case.js), the crystal inside its window, its lettering
+          for (const p of aomPieces(el)) {
+            const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(p.T, 3));
+            const N = creasedNormals(p.T); if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
+            add(p.inside ? mesh(geo, p.glass ? mat.glass(0x9ad0ff, 0.35) : mat.metal(0x8fb8e0, 0.3)) : p.jack ? mesh(geo, mat.metal(0xd8b25a, 0.28)) : finished(geo, p.T, p.T.length / 9, p.c, -1));
+          }
+          const l = aomLabel(el);
+          if (l) { const o = topLabel(l.len, el.bodyL * 0.8, housingWords(el, l.size)); o.rotation.z = Math.PI / 2; o.position.set(0, l.y, aomCaseBox(el).z + 0.05); add(o); }
+          return g;
+        }
+        add(mesh(boxG(-4, 4, -L, L, -L * 0.6, L * 0.6), mat.glass(0x9ad0ff, 0.35)), mesh(boxG(-3, 3, L, L + 3, -L * 0.6, L * 0.6), mat.metal(0x8fb8e0, 0.3))); return g;
       case 'eom': {
         const hz = Math.max(1.5, L * 0.5);
         add(mesh(boxG(-6, 6, -L, L, -hz, hz), mat.glass(0xc6a8ff, 0.35)), mesh(boxG(-6, 6, -L, L, hz, hz + 0.6), mat.metal(0xe8c547, 0.3)), mesh(boxG(-6, 6, -L, L, -hz - 0.6, -hz), mat.metal(0xe8c547, 0.3)));
@@ -42793,13 +42879,6 @@ function lampPanel(el) {
   panel.append(h('p', null, 'Its rays in all are spread evenly over the directions it shines in: every way (Up and down to 90°), or a band about the bench plane, in rings of latitude, each ring given rays by its share of the sphere and every other ring turned half a step, so they pack evenly. Its power is shared by them all; more wavelengths each fire the same rays.'));
 }
 
-/* the housing's colour, picked */
-function colourCell(el) {
-  const c = h('input', { type: 'color', 'aria-label': 'Housing colour' });
-  bindSync(c, () => { c.value = el.bodyColour; });
-  c.addEventListener('change', () => { checkpoint(); el.bodyColour = c.value; changed(false); });
-  return c;
-}
 /* the lettering on a housing's top as it is seen from above, along it and the right way up */
 function drawLettering(el, f) {
   const { warn, text } = laserLabels(el), s = V().scale, a = ((el.angle || 0) % 360 + 360) % 360, turn = -(a + (a > 90 && a <= 270 ? 180 : 0)) * Math.PI / 180;
@@ -44822,11 +44901,20 @@ const LINK_UI = {
 
 /* a modulator's crystal, half its thickness along the beam (mm), as its 3D model has it: an AOM's 8 mm, an EOM's 12 */
 const modHalf = el => el.type === 'aom' ? 4 : 6;
+/* the lettering on a cased one's lid, along it and the right way up */
+function drawCaseLettering(el, f) {
+  const l = aomLabel(el), s = V().scale; if (!l || l.size * s < 4) return;
+  const a = (((el.angle || 0) + 90) % 360 + 360) % 360, [x, y] = toWorld(f, 0, l.y);
+  ctx.save(); ctx.translate(sx(x), sy(y)); ctx.rotate(-(a + (a > 90 && a <= 270 ? 180 : 0)) * Math.PI / 180);
+  ctx.font = '600 ' + (l.size * s).toFixed(1) + 'px ' + (getCss('--jek-sans') || 'sans-serif'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  (partsBw() || el.lineColour ? g => g() : untinted)(() => bodyText(letteringInk(el.bodyColour), el.bodyText, 0, 0, l.len * s)); ctx.restore();
+}
 /* a modulator: a crystal block; an AOM's transducer along one side with its sound waves, an EOM's electrodes above and below */
 function drawModulator(el, sel) {
   if (el.type === 'aom') {
     // (its crystal and the transducer on its side are its body, drawn from above; here the sound wave in the crystal)
     const f = frame(el), L = el.length / 2;
+    if (aomCased(el)) { drawCaseLettering(el, f); return; }
     ctx.strokeStyle = 'rgba(154,208,255,0.5)'; ctx.lineWidth = 0.8;
     for (let i = 1; i < 5; i++) { const y = L - i * 2 * L / 5; pathLocal(f, [[-4, y], [4, y]]); ctx.stroke(); }
     return;
@@ -44847,6 +44935,12 @@ function modulatorPanel(el) {
       param('Diameter (mm)', el, 'length', { wide: true }),
       // (the sound wave's own wavelength in the crystal, the grating the light meets: its speed over its drive)
       readRow({ name: 'Acoustic wavelength', unit: '\u00b5m', read: () => (el.rf > 0 ? String(+(el.v / el.rf).toPrecision(4)) : null), title: 'The period of the sound wave in the crystal, which is the grating the light diffracts from: the sound speed over the drive frequency.' })));
+    panel.append(h('h3', null, 'Body'), propTable(el, [
+      { name: 'Body', choose: [['crystal', 'Bare crystal'], ['case', 'In a housing']], get: () => el.body || 'crystal', set: v => { aomBodySet(el, v); setTimeout(renderPanel); },
+        title: 'A bare crystal with its transducer, or the metal housing one is sold in, with a window for the light and an SMA socket for its RF. The housing stops light that misses the window.' },
+      ...(aomCased(el) ? [{ name: 'Length along the beam', path: 'bodyL', unit: 'mm' }, { name: 'Width', path: 'bodyW', unit: 'mm' }, { name: 'Height', path: 'bodyH', unit: 'mm' },
+        { name: 'Housing colour', cell: colourCell(el) },
+        { name: 'Lettering', text: () => el.bodyText || '', set: v => { if (v) el.bodyText = v.slice(0, 40); else delete el.bodyText; }, placeholder: 'on its lid' }] : [])]));
     panel.append(readoutBox('aom'));
     panel.append(h('p', { style: 'margin-top:0.6rem' }, 'A Bragg cell: sound at the drive frequency makes a moving grating of period v / f in the crystal. The chosen order takes its share of the light, turned by \u03bbf/v and shifted in frequency by the drive; the rest goes straight through, unshifted. Tellurium dioxide carries sound at about 4200 m/s, fused silica 5960 m/s. Shifted light makes no steady fringes with the rest; on a photodiode it beats at the drive frequency.'));
   } else {
@@ -48279,7 +48373,13 @@ function renderPanelBody(el) {
   }
   holdScroll(panel, panel._hold != null ? panel._hold : scroll);
 }
-
+/* the housing's colour, picked */
+function colourCell(el) {
+  const c = h('input', { type: 'color', 'aria-label': 'Housing colour' });
+  bindSync(c, () => { c.value = el.bodyColour; });
+  c.addEventListener('change', () => { checkpoint(); el.bodyColour = c.value; changed(false); });
+  return c;
+}
 /* A part's rays and field grid in its panel: each follows the bench's accuracy (the row dimmed, its title saying so)
    until it is set by hand; a grid set by hand goes back to the bench's by choosing "Bench". */
 const ACC_NAMES = { draft: 'Draft', normal: 'Normal', fine: 'Fine', custom: 'Custom' };
@@ -84256,7 +84356,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A <b>source can have a laser’s housing</b>: a laser head, a tunable diode laser or a HeNe tube, under Body in its panel, with its size, colour, lettering and warning label. It stands on its own posts, shows in 2D and 3D, and stops light that meets it.","In the <b>3D view</b>, black-anodised parts have a softer sheen: a post holder’s collar no longer shines like bare metal. An <b>imported STL or STEP part</b> has the same finish as the stock holders: near-black as black anodising, light grey as ground steel, any other colour as anodising dyed that colour.","A Gaussian beam met by a <b>curved part out of the bench plane</b> (a mirror or lens tipped, or a beam that rises) has the right focus in the plane: a concave mirror tipped back has its two focuses the right way round, and a fibre launch falls off alike for a tip and a turn. Before, the whole angle was counted in the plane.","<b>Parts face to face</b> (a tank’s glass wall against its water, a doublet as two lenses) meet as one face between their glasses, as in a cemented lens. Before, blocks of glass touching let no rays through.","Three or more <b>filters in one plane</b> each act once; before, they stopped all the light.","A <b>glass with no index</b> at a wavelength, such as N-BK7 at 10 µm, is opaque there and its readout says why. Fused silica, water, silicon, germanium and the other built-in materials now say when light is outside the range their formula is fitted over.","A piece of a <b>stock holder</b> you suppress stays suppressed, and Unsuppress brings it back in its place. Before, another was made in its stead. A bench saved with the double loses it when it is opened.","A part can stand up to <b>100 m</b> above the breadboard; a height over 2 m was cut to 2 m without a word.","In the <b>3D view</b>, a large bench seen whole no longer flickers where faces are close together, and a screen showing its pattern on its face is painted to its edge.","A <b>scan, tolerance study or optimiser run</b> puts everything back as it was. Before, one that varied a lens’s diameter lost the clear radii set on its faces, and one that varied a splitter’s outputs could unplug a fibre.","<b>Optimise</b> adds a step to Undo only when it has found better settings; before, a search that changed nothing left a step that did nothing, and Redo was lost.","JEKcad and JEKion no longer cover a notice with their <b>welcome</b>, such as that a bench is an old version’s copy or that a link is damaged.","In <b>Gaussian beams</b>, light at the edge of a prism, cube or corner cube is shared between the faces it lands on, and a second iris or a detector no longer takes light an earlier iris already stopped.","The <b>diffracted field</b> of an evenly lit beam keeps all its light: the power behind a small hole read up to 7.5% high.","The <b>Bench panel</b>’s f/number and NA follow the tightest opening, and no focal length is given where light parts at a prism’s edge. A screen gives the beam’s radius with the lens’s aberration where that matters.","The <b>back of a screen</b> stops light where “Stop the rays it records” is ticked, in benches you have already saved too. If a bench has gone dark behind a screen that stands in the beam to catch a reflection, untick the box on that screen.","<b>Glass absorbs</b> by its maker’s published transmission table, in rays, Gaussian beams and the diffracted field: 1,459 glasses from Schott, Ohara, Hoya, CDGM, Sumita and Hikari. A part’s readout gives the share absorbed, and says where no figure is held. Benches with a lot of glass read slightly less light than before.","An <b>opaque object</b> cuts a Gaussian beam and the diffracted field along its whole depth, and a <b>Faraday rotator</b> and an <b>isolator</b> have a housing, with the outer diameter a setting.","In Gaussian light a <b>screen</b> gives the beam’s 1/e² width. A dark part says where the light ends, a lens or mirror says when most of the beam misses it, and an aperture’s share of an evenly lit beam says how many rays it is counted from.","<b>Beams</b> dim more clearly with their power, an electronic filter gives its gain and phase from its input, and an unpolarised pulse is listed once."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],493],
+  ["1.1","12 October 2026",["An <b>AOM can have its housing</b>, under Body in its panel: a metal block with a window for the light and an SMA socket for its RF, in the size, colour and lettering you set. It shows in 2D and 3D, and stops light that misses the window.","A <b>source can have a laser’s housing</b>: a laser head, a tunable diode laser or a HeNe tube, under Body in its panel, with its size, colour, lettering and warning label. It stands on its own posts, shows in 2D and 3D, and stops light that meets it.","In the <b>3D view</b>, black-anodised parts have a softer sheen: a post holder’s collar no longer shines like bare metal. An <b>imported STL or STEP part</b> has the same finish as the stock holders: near-black as black anodising, light grey as ground steel, any other colour as anodising dyed that colour.","A Gaussian beam met by a <b>curved part out of the bench plane</b> (a mirror or lens tipped, or a beam that rises) has the right focus in the plane: a concave mirror tipped back has its two focuses the right way round, and a fibre launch falls off alike for a tip and a turn. Before, the whole angle was counted in the plane.","<b>Parts face to face</b> (a tank’s glass wall against its water, a doublet as two lenses) meet as one face between their glasses, as in a cemented lens. Before, blocks of glass touching let no rays through.","Three or more <b>filters in one plane</b> each act once; before, they stopped all the light.","A <b>glass with no index</b> at a wavelength, such as N-BK7 at 10 µm, is opaque there and its readout says why. Fused silica, water, silicon, germanium and the other built-in materials now say when light is outside the range their formula is fitted over.","A piece of a <b>stock holder</b> you suppress stays suppressed, and Unsuppress brings it back in its place. Before, another was made in its stead. A bench saved with the double loses it when it is opened.","A part can stand up to <b>100 m</b> above the breadboard; a height over 2 m was cut to 2 m without a word.","In the <b>3D view</b>, a large bench seen whole no longer flickers where faces are close together, and a screen showing its pattern on its face is painted to its edge.","A <b>scan, tolerance study or optimiser run</b> puts everything back as it was. Before, one that varied a lens’s diameter lost the clear radii set on its faces, and one that varied a splitter’s outputs could unplug a fibre.","<b>Optimise</b> adds a step to Undo only when it has found better settings; before, a search that changed nothing left a step that did nothing, and Redo was lost.","JEKcad and JEKion no longer cover a notice with their <b>welcome</b>, such as that a bench is an old version’s copy or that a link is damaged.","In <b>Gaussian beams</b>, light at the edge of a prism, cube or corner cube is shared between the faces it lands on, and a second iris or a detector no longer takes light an earlier iris already stopped.","The <b>diffracted field</b> of an evenly lit beam keeps all its light: the power behind a small hole read up to 7.5% high.","The <b>Bench panel</b>’s f/number and NA follow the tightest opening, and no focal length is given where light parts at a prism’s edge. A screen gives the beam’s radius with the lens’s aberration where that matters.","The <b>back of a screen</b> stops light where “Stop the rays it records” is ticked, in benches you have already saved too. If a bench has gone dark behind a screen that stands in the beam to catch a reflection, untick the box on that screen.","<b>Glass absorbs</b> by its maker’s published transmission table, in rays, Gaussian beams and the diffracted field: 1,459 glasses from Schott, Ohara, Hoya, CDGM, Sumita and Hikari. A part’s readout gives the share absorbed, and says where no figure is held. Benches with a lot of glass read slightly less light than before.","An <b>opaque object</b> cuts a Gaussian beam and the diffracted field along its whole depth, and a <b>Faraday rotator</b> and an <b>isolator</b> have a housing, with the outer diameter a setting.","In Gaussian light a <b>screen</b> gives the beam’s 1/e² width. A dark part says where the light ends, a lens or mirror says when most of the beam misses it, and an aperture’s share of an evenly lit beam says how many rays it is counted from."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],494],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

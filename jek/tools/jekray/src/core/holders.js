@@ -2,6 +2,7 @@ import { elementSurfaces, meshEncode } from './stl.js';
 import { boxTris, discTris, mirrorSolid, partSolids } from './part-solids.js';
 import { DET_HOUSING, detHoused, diodeBarrel } from './det-housing.js';
 import { laserHoused } from './laser-housing.js';
+import { aomCased } from './aom-case.js';
 
 /* A stock holder: the hardware that stands an optic at its height, made to the optic's own size instead of read from
    a file, in the shapes of the common 1/2 inch post hardware. A lens sits in a fixed lens mount (a plate with a bore,
@@ -140,17 +141,17 @@ function hOpticTris(el) {
   // a chopper: its wheel across the beam, its middle to one side, and the motor behind it (as the 3D view has it)
   if (el.type === 'chopper') { const L = (el.length || 10) / 2, yc = -(L + 5); return [hShift(discTris(1.5, 2 * L + 5, 0), 0, yc, 0), hShift(discTris(10, 6, -4.5), 0, yc, 0)]; }
   const P = partSolids(el);
-  return P ? P.map(p => p.T) : null;
+  return P ? P.filter(p => !p.jack).map(p => p.T) : null;       // (a socket sticking out of it is not what is held)
 }
 const hJoin = list => { const T = new Float32Array(list.reduce((n, t) => n + t.length, 0)); let o = 0; for (const t of list) { T.set(t, o); o += t.length; } return T; };
 const hShift = (T, dx, dy, dz) => { for (let i = 0; i < T.length; i += 3) { T[i] += dx; T[i + 1] += dy; T[i + 2] += dz; } return T; };
 /* turned to stand up: what ran along x runs up z (x, y, z -> y, z, x) */
-const hUpright = T => { for (let i = 0; i < T.length; i += 3) { const a = T[i]; T[i] = T[i + 1]; T[i + 1] = T[i + 2]; T[i + 2] = a; } return T; };
+export const hUpright = T => { for (let i = 0; i < T.length; i += 3) { const a = T[i]; T[i] = T[i + 1]; T[i + 1] = T[i + 2]; T[i + 2] = a; } return T; };
 /* turned about z by a (radians) */
 const hTurned = (T, a) => { const c = Math.cos(a), s = Math.sin(a); for (let i = 0; i < T.length; i += 3) { const x = T[i], y = T[i + 1]; T[i] = x * c - y * s; T[i + 1] = x * s + y * c; } return T; };
 /* A plate from x = a to b whose outline, and whose hole if it has one, are given by their radius at each angle about
    the x axis (outer(θ), inner(θ); θ from +y towards +z): a ring, a square plate with a bore, a slotted bar. */
-function hPlateTris(a, b, outer, inner, n = 96, brk = true) {
+export function hPlateTris(a, b, outer, inner, n = 96, brk = true) {
   // round its angles evenly, and at each corner of the outline or the hole exactly (`corners` on the function), so a
   // square's corners are square
   const A = []; for (let j = 0; j < n; j++) A.push(2 * Math.PI * j / n);
@@ -202,7 +203,7 @@ function hBox(x0, x1, y0, y1, z0, z1, rr = H_ROUND) {
 }
 const hRound = r => () => r;
 /* a rectangle about the axis, reaching y0..y1 and z0..z1 (the axis inside it) */
-const hRect = (y0, y1, z0, z1, rr = 0) => {
+export const hRect = (y0, y1, z0, z1, rr = 0) => {
   const sq = t => { const c = Math.cos(t), s = Math.sin(t); return Math.min(c > 1e-9 ? y1 / c : c < -1e-9 ? y0 / c : Infinity, s > 1e-9 ? z1 / s : s < -1e-9 ? z0 / s : Infinity); };
   rr = Math.min(rr, 0.45 * Math.min(y1 - y0, z1 - z0));
   if (!(rr > 0)) return Object.assign(sq, { corners: [[y1, z1], [y0, z1], [y0, z0], [y1, z0]].map(([y, z]) => Math.atan2(z, y)) });
@@ -335,7 +336,7 @@ export function holderPieces(el, zc, style, opts) {
   } else if (kind === 'platform') {
     // a platform under it, a post at one corner (clear of its faces' middles, where the light goes) and an arm from
     // the post over its top, with the pad that presses on it
-    const q = Math.max(x1 - x0, y1 - y0) / 25.4, t = (style === 'kin' ? 12.7 : 6.35) * q, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hp = Math.max(24.32 * q, (x1 - x0) / 2 + 3, (y1 - y0) / 2 + 3);
+    const q = aomCased(el) ? 1 : Math.max(x1 - x0, y1 - y0) / 25.4, t = (style === 'kin' ? 12.7 : 6.35) * q, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hp = Math.max(24.32 * q, (x1 - x0) / 2 + 3, (y1 - y0) / 2 + 3);
     const top = hJoin([hBox(cx - hp, cx + hp, cy - hp, cy + hp, z0 - t, z0), ...hArmTris(x1 + 3 * q + 1, y1 + 3 * q + 1, cx, cy, z0, z1, q)]);
     px = cx; py = cy; under = z0 - t;
     if (style === 'kin') {
@@ -450,7 +451,7 @@ export function holderPieces(el, zc, style, opts) {
 }
 /* What a stock holder was made for: the optic as it stood, but for where and which way (its holder follows those as
    any holder does). A holder whose key no longer matches its optic is made again (state/elements.js applyHolders). */
-const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'named', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats', 'held']);
+const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'named', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats', 'held', 'bodyColour', 'bodyText']);
 export function holderKey(el, zc, style, opts) {
   // (its settings in a fixed order: a part read from a file keeps them in another than one changed on the page)
   const top = {}; for (const k of Object.keys(el).sort()) if (!KEY_SKIP.has(k)) top[k] = el[k];

@@ -1163,4 +1163,10 @@ function renderPanelBody(el) {
   }
   holdScroll(panel, panel._hold != null ? panel._hold : scroll);
 }
-
+/* the housing's colour, picked */
+export function colourCell(el) {
+  const c = h('input', { type: 'color', 'aria-label': 'Housing colour' });
+  bindSync(c, () => { c.value = el.bodyColour; });
+  c.addEventListener('change', () => { checkpoint(); el.bodyColour = c.value; changed(false); });
+  return c;
+}

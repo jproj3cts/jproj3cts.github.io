@@ -11,6 +11,7 @@ import { deg } from '../core/maths.js';
 import { DOVE_RATIO, V, extraSel, project, selectedId, setExtraSel, setSelectedId } from '../state/project.js';
 import { JACKETS } from '../core/looks.js';
 import { DET_HOUSING, detHoused } from '../core/det-housing.js';
+import { aomCaseBox, aomCased } from '../core/aom-case.js';
 import { isHoused, rotatorOD } from '../core/rotator-housing.js';
 import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightMode, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
 import { benchName, linkPartner, onTab } from '../state/tabs.js';
@@ -1078,6 +1079,7 @@ export function halfSize(el) {
   if (el.type === 'crystal') { const o = crystalGeom(el).outline; return Math.max(...o.map(v => Math.hypot(v[0], v[1]))); }
   if (detHoused(el)) return DET_HOUSING.w / 2;
   if (isHoused(el)) return rotatorOD(el) / 2;
+  if (aomCased(el)) return aomCaseBox(el).y1;
   if (el.type === 'detector') return Math.max(el.length / 2 + 1.5, 4);
   if (el.type === 'spectrometer') return SPEC_L;
   if (el.type === 'fibre') return Math.max(el.length / 2, 3);

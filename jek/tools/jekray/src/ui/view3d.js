@@ -21,7 +21,8 @@ import { elecSymbol } from './elec.js';
 import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { laserHoused, laserJacks, laserLabels, laserPieces, laserStand, laserTop, letteringInk, paintLaserWarning } from '../core/laser-housing.js';
 import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
-import { BASE_SLOT, holderPieces } from '../core/holders.js';
+import { BASE_SLOT, holderPieces, kinTurn } from '../core/holders.js';
+import { aomCaseBox, aomCased, aomJack, aomLabel, aomPieces } from '../core/aom-case.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyFinish, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FREE_3D, NET_3D, applyHolders, fieldDec, getEl, heldWhole, holderOf, holderPost, lightMode, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
@@ -566,21 +567,26 @@ export const V3D = (() => {
   /* a picture on a laser housing's top, x its middle along it, len by wid mm: flat on a box, round the curve of a HeNe's
      tube; paint(g, w, h) draws it about the middle, in pixels */
   function laserLabel(el, x, len, wid, paint) {
-    const hene = el.body === 'hene', k = Math.min(16, 2048 / len), cv = document.createElement('canvas'); cv.width = Math.max(8, Math.round(len * k)); cv.height = Math.max(8, Math.round(wid * k));
+    const hene = el.body === 'hene', o = topLabel(len, wid, paint, hene ? 0.47 * el.bodyW + 0.05 : 0); o.position.set(x, 0, hene ? 0 : laserTop(el) + 0.05); return o;
+  }
+  // (r: the radius of the curve it lies round, 0 for flat)
+  function topLabel(len, wid, paint, r = 0) {
+    const k = Math.min(16, 2048 / len), cv = document.createElement('canvas'); cv.width = Math.max(8, Math.round(len * k)); cv.height = Math.max(8, Math.round(wid * k));
     const g = cv.getContext('2d'); g.translate(cv.width / 2, cv.height / 2); paint(g, cv.width, cv.height, k);
     const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
-    const geo = new T.PlaneGeometry(len, wid, 1, hene ? 24 : 1), p = geo.attributes.position, r = 0.47 * el.bodyW + 0.05;
-    if (hene) for (let i = 0; i < p.count; i++) { const q = p.getY(i) / r; p.setY(i, r * Math.sin(q)); p.setZ(i, r * Math.cos(q)); }
-    geo.translate(x, 0, hene ? 0 : laserTop(el) + 0.05); geo.computeVertexNormals();
+    const geo = new T.PlaneGeometry(len, wid, 1, r ? 24 : 1), p = geo.attributes.position;
+    if (r) for (let i = 0; i < p.count; i++) { const q = p.getY(i) / r; p.setY(i, r * Math.sin(q)); p.setZ(i, r * Math.cos(q)); }
+    geo.computeVertexNormals();
     const o = new T.Mesh(geo, decal(new T.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
     o.receiveShadow = true; o.userData.texs = [tex]; return o;
   }
+  const housingWords = (el, size) => (g, w, h, k) => {
+    g.font = '600 ' + (size * k).toFixed(1) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = letteringInk(el.bodyColour); g.fillText(el.bodyText, 0, 0, w * 0.98);
+  };
   function laserLabelMeshes(el) {
     const { warn, text } = laserLabels(el), out = [];
     if (warn) out.push(laserLabel(el, warn.x, warn.len, warn.wid, paintLaserWarning));
-    if (text) out.push(laserLabel(el, text.x, text.len, 0.8 * el.bodyW, (g, w, h, k) => {
-      g.font = '600 ' + (text.size * k).toFixed(1) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = letteringInk(el.bodyColour); g.fillText(el.bodyText, 0, 0, w * 0.98);
-    }));
+    if (text) out.push(laserLabel(el, text.x, text.len, 0.8 * el.bodyW, housingWords(el, text.size)));
     return out;
   }
   // a picture laid on a face (a part's top plate, an instrument's front): drawn over that face at any distance, where a
@@ -1953,6 +1959,11 @@ export const V3D = (() => {
       const a = el.angle * deg, c = Math.cos(a), s = Math.sin(a);
       return { face: [el.x + c * j[0] - s * j[1], el.y + s * j[0] + c * j[1]], d: [-c, -s], z: zOf(el) + j[2] };
     }
+    // a cased modulator's RF, on its housing's end (it may be tipped by its platform: the socket goes with it)
+    if (F.wire && aomCased(el)) {
+      const pose = { tilt: el.angle, tip: el.tip, roll: el.roll }, [x, y, z] = kinTurn(pose, aomJack(el)), d = kinTurn(pose, [0, 1, 0]), l = Math.hypot(d[0], d[1]);
+      return l > 0.9 ? { sma: true, face: [el.x + x, el.y + y], d: [d[0] / l, d[1] / l], z: zOf(el) + z } : null;
+    }
     if (!F.wire || !NET_3D.has(el.type)) return null;
     const z = portZ(el, port);
     if (el.type === 'elec' && el.kind === 'node') {
@@ -1970,11 +1981,15 @@ export const V3D = (() => {
   function bncPlug(j, r) {
     const g = new T.Group(), nickel = mat.metal(0xcfd3d7, 0.3);
     const piece = (x0, x1, r0, r1, m, n) => { const c = new T.CylinderGeometry(r1, r0, x1 - x0, n || 24); c.rotateZ(-Math.PI / 2); c.translate((x0 + x1) / 2, 0, 0); g.add(mesh(c, m)); };
-    piece(5, 13, 5.6, 5.6, mat.metal(0xc3c8cc, 0.45), 40);
-    for (let k = 0; k < 4; k++) piece(5.6 + k * 2, 6.4 + k * 2, 5.75, 5.75, nickel, 40);          // its knurled bands
-    piece(13, 17, 4.3, 4.3, nickel);
-    piece(17, 19, 3.2, 3.2, nickel);
-    piece(19, BNC_PLUG, 3, r * 1.1, mat.matte(COAX));
+    if (j.sma) {                                             // an SMA's: its hexagon nut over the socket's thread, its ferrule and boot
+      const gold = mat.metal(0xd8b25a, 0.28); piece(2.4, 10.4, 4.6, 4.6, gold, 6); piece(10.4, 15, 2.6, 2.6, gold); piece(15, BNC_PLUG, 2.2, r * 1.1, mat.matte(COAX));
+    } else {
+      piece(5, 13, 5.6, 5.6, mat.metal(0xc3c8cc, 0.45), 40);
+      for (let k = 0; k < 4; k++) piece(5.6 + k * 2, 6.4 + k * 2, 5.75, 5.75, nickel, 40);          // its knurled bands
+      piece(13, 17, 4.3, 4.3, nickel);
+      piece(17, 19, 3.2, 3.2, nickel);
+      piece(19, BNC_PLUG, 3, r * 1.1, mat.matte(COAX));
+    }
     if (j.up) g.rotation.y = -Math.PI / 2; else g.rotation.z = Math.atan2(j.d[1], j.d[0]);
     g.position.set(j.face[0], j.face[1], j.z);
     return g;
@@ -2425,7 +2440,19 @@ export const V3D = (() => {
         add(sheenFace(L, L, 0.02, { n: [2 * L * el.lpmm, 1], pitch: [1e6 / el.lpmm, 0], base: refl ? [0.42, 0.43, 0.47] : [0, 0, 0], cell: refl ? [0.55, 0.56, 0.6] : [0, 0, 0], two: !refl, glass: !refl, gain: refl ? 0.45 : 0.3 }));
         return g;
       }
-      case 'aom': add(mesh(boxG(-4, 4, -L, L, -L * 0.6, L * 0.6), mat.glass(0x9ad0ff, 0.35)), mesh(boxG(-3, 3, L, L + 3, -L * 0.6, L * 0.6), mat.metal(0x8fb8e0, 0.3))); return g;
+      case 'aom':
+        if (aomCased(el)) {
+          // in its housing: the solids the trace meets (core/aom-case.js), the crystal inside its window, its lettering
+          for (const p of aomPieces(el)) {
+            const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(p.T, 3));
+            const N = creasedNormals(p.T); if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
+            add(p.inside ? mesh(geo, p.glass ? mat.glass(0x9ad0ff, 0.35) : mat.metal(0x8fb8e0, 0.3)) : p.jack ? mesh(geo, mat.metal(0xd8b25a, 0.28)) : finished(geo, p.T, p.T.length / 9, p.c, -1));
+          }
+          const l = aomLabel(el);
+          if (l) { const o = topLabel(l.len, el.bodyL * 0.8, housingWords(el, l.size)); o.rotation.z = Math.PI / 2; o.position.set(0, l.y, aomCaseBox(el).z + 0.05); add(o); }
+          return g;
+        }
+        add(mesh(boxG(-4, 4, -L, L, -L * 0.6, L * 0.6), mat.glass(0x9ad0ff, 0.35)), mesh(boxG(-3, 3, L, L + 3, -L * 0.6, L * 0.6), mat.metal(0x8fb8e0, 0.3))); return g;
       case 'eom': {
         const hz = Math.max(1.5, L * 0.5);
         add(mesh(boxG(-6, 6, -L, L, -hz, hz), mat.glass(0xc6a8ff, 0.35)), mesh(boxG(-6, 6, -L, L, hz, hz + 0.6), mat.metal(0xe8c547, 0.3)), mesh(boxG(-6, 6, -L, L, -hz - 0.6, -hz), mat.metal(0xe8c547, 0.3)));

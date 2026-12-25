@@ -35,6 +35,14 @@ Light at a different frequency offset from its laser makes no steady fringes wit
 
 The AOM's RF level is also an electrical input. Wired to a signal from the [electronics](/jek/docs/jekray/electronics/), it sets the efficiency, and so the power in the order, through time, as an amplitude modulator.
 
+### The body
+
+A new AOM is drawn as a bare crystal with its transducer. **Body › In a housing** puts it in the metal block one is sold in: a window through it for the light, 1 mm clear of the aperture all round, and an SMA socket at the end where the sound starts. The socket is the RF input, so a wire plugs into it.
+
+The housing is a solid in the trace. Light that misses the window stops on it, and so does light that meets the socket or a window frame. Its length along the beam, width, height, colour and lettering are set in the same place. It is kept large enough for its window. The holder under it is sized to the housing.
+
+The block is centred on the beam, and the socket marks the end the sound comes from. Turning the part through 180° swaps the side the order leaves on, so change the order's sign too to keep the beam where it was.
+
 ## Settings
 
 {% include jekray_params.html group="free" key="aom" %}

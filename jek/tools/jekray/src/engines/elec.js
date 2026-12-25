@@ -18,6 +18,7 @@ import { FC_H, FC_W, fcDepth, fcFit, netPower, pkey, portName, portsOf } from '.
 import { NET_SIZE, netFit, netPlace } from '../core/net-size.js';
 import { detHoused, detJacks } from '../core/det-housing.js';
 import { laserHoused, laserJacks } from '../core/laser-housing.js';
+import { aomCased, aomJack } from '../core/aom-case.js';
 import { modBlockH, modHAt, modNAt, modStatus } from './mods.js';
 import { pdNetMw, pdSignal, qpdTones } from './detector.js';
 import { diffCache, popScreenPrep } from './diffraction.js';
@@ -1365,7 +1366,8 @@ export function elecExtra(el) {
       if (el.piezo) P.push({ x: -6 * k, y: 0, dx: -1, dy: 0, elec: 'in', name: 'piezo' });
       return P;
     }
-    case 'aom': return [{ x: 0, y: el.length / 2 + 4 * k, dx: 0, dy: 1, elec: 'in', name: 'rf' }];
+    case 'aom': if (aomCased(el)) { const [x, y] = aomJack(el); return [{ x, y, dx: 0, dy: 1, elec: 'in', name: 'rf' }]; }      // (its SMA socket)
+      return [{ x: 0, y: el.length / 2 + 4 * k, dx: 0, dy: 1, elec: 'in', name: 'rf' }];
     case 'eom': return [{ x: 0, y: el.length / 2 + 2 * k, dx: 0, dy: 1, elec: 'in', name: 'mod' }];
     case 'chopper': return [{ x: 0, y: -(el.length / 2 + CHOP_HUB), dx: 0, dy: -1, elec: 'out', name: 'ref' }];
     case 'fcomp': {

@@ -6,7 +6,6 @@ import { wavelengthColour } from '../../core/colour.js';
 import { V, project } from '../../state/project.js';
 import { laserHoused, laserLabels, laserSet, laserUnder, letteringInk, paintLaserWarning } from '../../core/laser-housing.js';
 import { holderKind } from '../../core/holders.js';
-import { checkpoint } from '../tabs.js';
 import { getEl, holderOf, lampFootprint, lampRaysOf, lightOf, srcBody } from '../../state/elements.js';
 import { frame, toWorld } from '../../core/mask.js';
 import { RAY_PATTERNS, rayPattern, sourceLines, zOf } from '../../engines/trace.js';
@@ -16,7 +15,7 @@ import { mfdRow } from './fibre.js';
 import { setParam } from '../../state/params.js';
 import { gaussFromFan } from '../../engines/cavity.js';
 import { fanEdgeAuto } from '../../core/fan-edge.js';
-import { beginEdit, bindSync, coherenceNote, coherenceRows, endEdit, panel, propTable, renderPanel, helpLine, setStockHolder } from '../panel.js';
+import { beginEdit, bindSync, colourCell, coherenceNote, coherenceRows, endEdit, panel, propTable, renderPanel, helpLine, setStockHolder } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { pulseLine, pulseToggle } from '../panels.js';
 import { popNote } from '../heavy.js';
@@ -119,13 +118,6 @@ function lampPanel(el) {
   panel.append(h('p', null, 'Its rays in all are spread evenly over the directions it shines in: every way (Up and down to 90°), or a band about the bench plane, in rings of latitude, each ring given rays by its share of the sphere and every other ring turned half a step, so they pack evenly. Its power is shared by them all; more wavelengths each fire the same rays.'));
 }
 
-/* the housing's colour, picked */
-function colourCell(el) {
-  const c = h('input', { type: 'color', 'aria-label': 'Housing colour' });
-  bindSync(c, () => { c.value = el.bodyColour; });
-  c.addEventListener('change', () => { checkpoint(); el.bodyColour = c.value; changed(false); });
-  return c;
-}
 /* the lettering on a housing's top as it is seen from above, along it and the right way up */
 function drawLettering(el, f) {
   const { warn, text } = laserLabels(el), s = V().scale, a = ((el.angle || 0) % 360 + 360) % 360, turn = -(a + (a > 90 && a <= 270 ? 180 : 0)) * Math.PI / 180;

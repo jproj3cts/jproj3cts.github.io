@@ -112,6 +112,7 @@ import './core/topview.js';
 import './core/part-docs.js';
 import './core/part-solids.js';
 import './core/holders.js';
+import './core/aom-case.js';
 import './../../shared/core/step.js';
 import './core/mates.js';
 import './core/mask.js';

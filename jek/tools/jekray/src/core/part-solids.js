@@ -1,3 +1,4 @@
+import { aomCased, aomPieces } from './aom-case.js';
 import { lensStacks, lensSurfaces, polyVerts, rawSag } from './geometry.js';
 import { crystalGeom, elementSurfaces } from './stl.js';
 import { stopBlades } from './mask.js';
@@ -117,7 +118,8 @@ export function partSolids(el) {
     case 'cube': { const a = el.size / 2; return [piece(boxTris(-a, a, -a, a, -a, a), '#73b9ca', true)]; }
     case 'prism': return [piece(uprightTris(polyVerts(el), el.size), '#73b9ca', true)];
     case 'crystal': { const G = crystalGeom(el); return [piece(uprightTris(G.outline, 2 * Math.max(...G.outline.map(p => Math.abs(p[1])))), '#b79bff', true)]; }
-    case 'aom': return [piece(boxTris(-4, 4, -L, L, -L * 0.6, L * 0.6), '#9ad0ff', true), piece(boxTris(-3, 3, L, L + 3, -L * 0.6, L * 0.6), '#8fb8e0')];
+    case 'aom': if (aomCased(el)) return aomPieces(el).filter(p => !p.inside).map(p => ({ ...piece(p.T, p.c, p.glass), ...(p.jack ? { jack: true } : {}) }));
+      return [piece(boxTris(-4, 4, -L, L, -L * 0.6, L * 0.6), '#9ad0ff', true), piece(boxTris(-3, 3, L, L + 3, -L * 0.6, L * 0.6), '#8fb8e0')];
     case 'eom': { const hz = Math.max(1.5, L * 0.5); return [piece(boxTris(-6, 6, -L, L, -hz, hz), '#c6a8ff', true), piece(boxTris(-6, 6, -L, L, hz, hz + 0.6), '#e8c547'), piece(boxTris(-6, 6, -L, L, -hz - 0.6, -hz), '#e8c547')]; }
     case 'cell': return [piece(discTris(el.cellLen, L), '#c79bff', true)];
     case 'nlc': { const H = el.nlLen / 2, hz = Math.max(0.5, L * 0.3); return [piece(boxTris(-H, H, -L, L, -hz, hz), '#78c8a0', true)]; }

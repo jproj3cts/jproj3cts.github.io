@@ -112,6 +112,7 @@
   "core/part-docs.js",
   "core/part-solids.js",
   "core/holders.js",
+  "core/aom-case.js",
   "../../shared/core/step.js",
   "core/mates.js",
   "core/mask.js",

@@ -30,6 +30,19 @@ export async function checkPicks(b, base, ok, shot) {
   const P = (id, c) => ({ id, t: 'point', c }), L = (id, a, c) => ({ id, t: 'line', a, b: c });
   let r;
 
+  // the keys of someone quick, or of a page slow to give the box the keyboard (its timers held back here)
+  await section('A size typed before its box has the keyboard', async () => {
+    await open([P('p', [0, 0]), { id: 'c', t: 'circle', c: [-40, 20], r: 8 }]); await key('d');
+    await J(() => { const was = window.setTimeout; window.__timer = was; window.setTimeout = (fn, ms, ...a) => was(fn, ms || 500, ...a); });
+    const got = [];
+    for (const keys of [['7', 'Enter'], ['1', '0', 'Enter'], ['Enter']]) {
+      await click([-32, 20]); await click([-20, 30]); got.push(await J(() => { const i = document.getElementById('dimInput'); return !!i && document.activeElement !== i; }));
+      for (const k of keys) await q.keyboard.press(k);
+      got.push((await f()).dims.map(d => d.x).join(), !!(await box())); await wait(600); await J(() => document.getElementById('dimInput') && document.getElementById('dimInput').blur()); await q.keyboard.press('Control+z'); await wait(60);
+    }
+    await J(() => { window.setTimeout = window.__timer; });
+    ok('A size typed before its box has the keyboard goes into the box, and Enter takes it (CB-245)', got.join() === 'true,7,false,true,10,false,true,16,false', JSON.stringify(got));
+  });
   await section('A dimension put where it is clicked', async () => {
     await open([P('p', [10, 5]), P('q', [40, 25]), L('l', [-60, -20], [-20, -20]), L('m', [-60, -40], [-25, -30]), { id: 'c', t: 'circle', c: [-40, 20], r: 8 }, { id: 'a', t: 'arc', c: [50, -30], r: 10, a0: 0, a1: 180 }]);
     await key('d'); const h0 = await hint(); await click([10, 5]); const h1 = await hint(); await click([40, 25]); const h2 = await hint(), none = await box(), now = [];

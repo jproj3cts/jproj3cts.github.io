@@ -803,3 +803,5 @@ Seen again and left on purpose: the view's free turning (C10N).
   a refused constraint among 240 separate lines took 4.3 s (6 ms now).
 - **Left:** a refusal inside one group of about 80 shapes tied together takes about 2.4 s; Interference on six overlapping plates of 150
   counterbored holes takes 10.7 s, 7.0 before, about 2 s of it to draw what they share; a press fit gets the "run into each other" words too.
+- **CB-245** (found by GitHub's slower machine, 25 Dec 2026; fixed): a size box takes the keyboard a moment after it opens, and Enter or a digit pressed before
+  that was lost. They go to the box now (`dimInputKey` in `ui/sketcher.js`; test in `browser-picks.mjs`).

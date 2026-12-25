@@ -10447,7 +10447,7 @@ function sketchDown(e, sx, sy) {
   if (SK.dimInput) {
     const D = SK.dimInput, typed = D.inp.value !== D.first;
     // a new dimension's box with nothing typed in it: the click says where it goes, and the box still asks for its value
-    if (D.isNew && !typed) { const uv = uvAt(sx, sy); if (uv) dimPut(D.d, uv); D.placed = true; drawOverlay(); dimInputAt(D); setTimeout(() => { if (SK.dimInput === D) { D.inp.focus(); D.inp.select(); } }, 0); return true; }
+    if (D.isNew && !typed) { const uv = uvAt(sx, sy); if (uv) dimPut(D.d, uv); D.placed = true; drawOverlay(); dimInputAt(D); setTimeout(() => dimInputFocus(D, D.inp), 0); return true; }
     if (typed) dimInputCommit(); else dimInputClose();
     if (SK.dimInput) return true;                          // (the value was refused: it is still asked for)
   }
@@ -10769,6 +10769,7 @@ function sketchKey(e) {
   if (ctrl && k === 'z') { if (e.shiftKey) sketchRedo(); else sketchUndo(); return true; }
   if (ctrl && k === 'y') { sketchRedo(); return true; }
   if (ctrl) return false;
+  if (SK.dimInput && dimInputKey(e.key)) return true;
   if (e.key === 'Escape') { if (SK.dimInput) dimInputClose(true); else if (SK.dimPick) { dimDrop(); sketchHint(); drawOverlay(); } else if (SK.draft) { SK.draft = null; drawOverlay(); } else if (SK.tool !== 'select') setTool('select'); else { SK.sel = []; SK.lit = null; sketchHint(); drawOverlay(); } return true; }
   if (e.key === 'Delete' || e.key === 'Backspace') { deleteSel(); return true; }
   if (e.key === 'Enter' && !SK.dimInput && PANEL_TOOLS[SK.tool]) { mirrorApply(); return true; }
@@ -11071,7 +11072,22 @@ function dimEdit(d, isNew, seed) {
   dimInputAt(SK.dimInput); sketchHint();
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') dimInputCommit(); else if (e.key === 'Escape') dimInputClose(true); });
   // typed: the key that began it is in the box already; clicked: the view takes the focus first, so wait for it
-  if (seed) { inp.focus(); inp.setSelectionRange(seed.length, seed.length); } else setTimeout(() => { inp.focus(); inp.select(); }, 0);
+  if (seed) { inp.focus(); inp.setSelectionRange(seed.length, seed.length); } else setTimeout(() => dimInputFocus(SK.dimInput, inp), 0);
+}
+/* the box given the keyboard, all of it chosen (what was typed in the meantime is left as it is) */
+function dimInputFocus(D, inp) {
+  if (!D || D.inp !== inp) return;
+  inp.focus();
+  if (D.early) inp.setSelectionRange(inp.value.length, inp.value.length); else inp.select();
+}
+/* a key pressed while the box is open but does not have the keyboard yet (someone quick, or a slow machine): it is the box's */
+function dimInputKey(key) {
+  const D = SK.dimInput;
+  if (document.activeElement === D.inp) return false;
+  if (key === 'Enter') { dimInputCommit(); return true; }
+  if (!/^[0-9.#(+-]$/.test(key)) return false;
+  D.inp.value = (D.early ? D.inp.value : '') + key; D.early = true; dimInputFocus(D, D.inp);
+  return true;
 }
 function dimInputAt({ d, inp }) { const pos = SK.dimPos && SK.dimPos.get(d.id) || [V.w / 2, V.h / 2]; inp.style.left = Math.max(4, pos[0] - 50) + 'px'; inp.style.top = Math.max(4, pos[1] - 13) + 'px'; }
 /* the box left for something else (another tool, Finish): what was typed is taken; a new dimension with nothing typed

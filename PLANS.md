@@ -65,7 +65,8 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 
 ## Known problems
 
-- JEKray's browser check 'View › Zoom to selection in 3D…' failed once on GitHub (25 Dec 2026, run 51777669941, first try) and passed on the re-run: it gives the camera 4 s to move. Probably a slow machine, not proved.
+- JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved.
+- JEKray's browser check 'View › Zoom to selection in 3D…' failed twice on GitHub (25 Dec 2026, run 51777669941 and once at 6004b1e8), passing on the same code each time: it gives the camera 4 s to move. Probably a slow machine, not proved.
 - JEKsuite's Upload (`ui/home.js`) makes its file input held by nothing, as JEKcad's was (CB-246): now and then its window may not open.
 - A script that puts another bench in place of the one on the page leaves the old bench's name in the box at the top (`adoptBench`, `ui/tabs.js`), until an Undo and Redo.
 - A bench with cubes traces more slowly in Gaussian beams since the light is shared between faces (US-305): split-laser about 14 to 46 ms a trace, whole-experiment 14 to 56 ms. A mask behind another cut takes 25 to 40 ms (`litShare`'s lattice, `engines/beam-cut.js`).

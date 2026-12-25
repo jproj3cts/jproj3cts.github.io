@@ -79,3 +79,11 @@ export function shgAlong(el, H, n = 12) {
   }
   return out;
 }
+/* the finish of an opaque body (an imported STL or STEP part, a stock holder's piece) from its colour, so an imported
+   mount and a stock one stand side by side as the same stuff: a near-black grey is black-anodised aluminium, a light
+   grey ground steel, anything else its own colour in the same blasted, dyed finish. (White, l over 0.9, is no metal.) */
+export function bodyFinish(colour) {
+  const c = [1, 3, 5].map(i => parseInt(String(colour).slice(i, i + 2), 16) / 255), hi = Math.max(...c), lo = Math.min(...c), l = (hi + lo) / 2;
+  if (hi - lo > 0.08) return 'dyed';
+  return l < 0.25 ? 'black' : l > 0.65 && l < 0.9 ? 'steel' : 'dyed';
+}

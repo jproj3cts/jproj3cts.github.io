@@ -110,6 +110,9 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
     CI's software-drawn orbit still had tasks of 211 to 225 ms.)
   - "Dragging a part, typing a value and playing a sweep keep the page free" (Smoothness): a drag's press did not land
     (`moved: false`), seen on `claude/accuracy` and `claude/servo-loop`, and on `qa-campaign` (run 51348986081; passed here, its longest task 53 ms).
+  - "3D turned on as the field arrives keeps the workers; a screen's face pattern…" (Sweep store) failed once on CI (branch run
+    51678351941, 24 Dec 2026: `built:2`, 7 scene updates in 49 frames); the same commit passed on main's run. Likely, not proved: a
+    slow runner has not drawn every step's light when the count starts, as `quiet()` waits for traces to stop, not for the light.
   - JEKcad's "A dimension typed on the model that grows the part past the view's edge" failed once in the same run, its double-click
     letting go of the feature. Four runs here passed. Likely the view fitted again just after the label was found; the check now
     waits for the labels to stand still.
@@ -117,4 +120,4 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 
 ## Ideas, undecided
 
-(none written down yet)
+- **More housings like the lasers'** (`core/laser-housing.js`): one for the AOM, and a butterfly package for a source.

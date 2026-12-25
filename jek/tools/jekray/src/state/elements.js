@@ -1,3 +1,4 @@
+import { laserHoused } from '../core/laser-housing.js';
 import { studiesNew } from '../engines/data-export.js';
 import { bxClone, bxNorm } from '../core/boxes.js';
 import { BEAM_Z, DESIGNER, PAGE_FORMAT, PAGE_FORMATS, VERSION, Z_MAX } from '../core/constants.js';
@@ -772,6 +773,6 @@ export const detR = el => Math.max(el.length / 2 + 1.5, 4);
 
 /* a source's body, in mm on the bench (so it zooms with everything else): its length, and its
    half-height, a little more than its beam's */
-/* a source's body: a laser module 20 mm long, or a chip's die a millimetre deep, or none (a point of light in a device) */
-export const srcBody = el => el.body === 'none' ? { L: 0.2, hw: Math.max(el.width / 2, 0.3), none: true }
+/* a source's body: a laser module 20 mm long, or a chip's die a millimetre deep, none (a point of light in a device), or a housing at its own size (core/laser-housing.js) */
+export const srcBody = el => laserHoused(el) ? { L: el.bodyL, hw: el.bodyW / 2, housed: true } : el.body === 'none' ? { L: 0.2, hw: Math.max(el.width / 2, 0.3), none: true }
   : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : { L: 20, hw: Math.max(el.width / 2, 2) + 1.5 };

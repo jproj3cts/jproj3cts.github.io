@@ -3735,6 +3735,135 @@ function detHousingParts(doc) {
   }
   return out;
 }
+/* A laser's housing, for a source whose Body is one: a compact laser head (a finned block), a tunable diode laser (a
+   wide box, its cover on a base plate) or a HeNe tube (a long cylinder in two ring mounts), each at its own size, its
+   beam leaving through the front at its own height, standing on pedestal posts on the table. Generic shapes of the
+   usual sizes, nobody's product. One set of closed solids is the whole of it: the bench draws them from above
+   (core/part-solids.js), the 3D view shows them, and the trace meets them as it meets any opaque body, light sent
+   back into the aperture included (it goes no further: what it would do to the laser is not worked out).
+   In the source's own frame, mm: x along the beam from where the light leaves (0), y across, z up from the beam. */
+const LASER_BODIES = {
+  head: { bodyL: 120, bodyW: 60, bodyH: 50, bodyB: 25, bodyColour: '#2b3338' },
+  tunable: { bodyL: 240, bodyW: 90, bodyH: 90, bodyB: 50, bodyColour: '#3d6485' },
+  hene: { bodyL: 300, bodyW: 45, bodyColour: '#2b3338', bodyWarn: true },
+};
+const LASER_KEYS = ['bodyL', 'bodyW', 'bodyH', 'bodyB', 'bodyColour', 'bodyText', 'bodyWarn'];
+const laserHoused = el => !!el && el.type === 'source' && !el.lamp && !el.mmw && Object.hasOwn(LASER_BODIES, el.body || '');
+/* the housing's settings as kept: a size left out is its kind's own; the beam leaves between its underside and its top */
+function laserNorm(e) {
+  const D = Object.hasOwn(LASER_BODIES, e.body || '') ? LASER_BODIES[e.body] : null; if (!D) return {};
+  const size = k => clamp(num(e[k], D[k]), 5, 3000), H = D.bodyH ? size('bodyH') : 0;
+  return { body: e.body, bodyL: Math.max(30, size('bodyL')), bodyW: size('bodyW'), ...(H ? { bodyH: H, bodyB: clamp(num(e.bodyB, Math.min(D.bodyB, H)), 0, H) } : {}),
+    bodyColour: /^#[0-9a-f]{6}$/i.test(e.bodyColour) ? e.bodyColour : D.bodyColour, bodyWarn: typeof e.bodyWarn === 'boolean' ? e.bodyWarn : !!D.bodyWarn,
+    ...(typeof e.bodyText === 'string' && e.bodyText ? { bodyText: e.bodyText.slice(0, 40) } : {}) };
+}
+/* a source given another body: a housing at its kind's usual size (its lettering kept), or none of a housing's settings */
+function laserSet(el, body) {
+  const text = el.bodyText; for (const k of LASER_KEYS) delete el[k];
+  if (body === 'module') delete el.body; else el.body = body;
+  if (laserHoused(el)) Object.assign(el, LASER_BODIES[body], text ? { bodyText: text } : {});
+}
+/* lettering that shows on a housing of this colour: white on a dark one, dark on a light one */
+const letteringInk = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 140 ? '#20262b' : '#f2f4f5'; };
+/* what is on its top, along it: its warning label (its middle, its length along the laser and its width) towards the
+   front, and its lettering in the length left (its middle, the letters' size, the length it may fill). On a HeNe's tube
+   they go between the two ring mounts. */
+function laserLabels(el) {
+  const L = el.bodyL, W = el.bodyW, hene = el.body === 'hene', a = hene ? -0.22 * L - 9 : -0.08 * L, b = hene ? -0.78 * L + 9 : -0.92 * L;
+  const len = Math.max(0, Math.min((hene ? 0.95 : 0.6) * W, 0.4 * (a - b))), warn = el.bodyWarn && len > 1 ? { x: a - len / 2, len, wid: len * 0.62 } : null;
+  const a1 = warn ? a - len - 0.05 * (a - b) : a, n = (el.bodyText || '').length, room = a1 - b;
+  return { warn, text: n && room > 1 ? { x: (a1 + b) / 2, size: Math.min(0.24 * W, room / (0.62 * Math.max(2, n))), len: room } : null };
+}
+/* a laser's yellow warning label, drawn in a w by h box about (0, 0): the triangle with the laser's burst (ISO 7010's
+   W004) over its words. (y down; ctx: a canvas's) */
+function paintLaserWarning(g, w, h) {
+  const Y = '#ffd200', K = '#111111', u = h / 100, poly = P => { g.beginPath(); P.forEach(([x, y], i) => (i ? g.lineTo(x * u, y * u) : g.moveTo(x * u, y * u))); g.closePath(); };
+  g.save(); g.lineJoin = 'round'; g.lineCap = 'round'; g.setLineDash([]);
+  g.fillStyle = K; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = Y; g.fillRect(-w / 2 + 3 * u, -h / 2 + 3 * u, w - 6 * u, h - 6 * u);
+  poly([[0, -39], [34, 18], [-34, 18]]); g.fillStyle = Y; g.fill(); g.strokeStyle = K; g.lineWidth = 6 * u; g.stroke();
+  const cy = 0; g.lineWidth = 1.6 * u; g.beginPath();
+  for (let i = 0; i < 16; i++) { const t = Math.PI * i / 8, r = i % 2 ? 8 : 12; g.moveTo(0, cy * u); g.lineTo(r * Math.cos(t) * u, (cy + r * Math.sin(t)) * u); }
+  g.moveTo(0, cy * u); g.lineTo(21 * u, cy * u); g.stroke();
+  g.beginPath(); g.arc(0, cy * u, 4 * u, 0, 2 * Math.PI); g.fillStyle = K; g.fill();
+  g.font = '700 ' + (15 * u).toFixed(2) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('LASER RADIATION', 0, 36 * u, w - 14 * u);
+  g.restore();
+}
+/* how far its underside is below the beam, how far its top is above it */
+const laserUnder = el => (el.body === 'hene' ? el.bodyW / 2 + 7 : el.bodyB);
+const laserTop = el => (el.body === 'hene' ? el.bodyW / 2 : el.bodyH - el.bodyB);
+
+// a convex outline [[a, b], ...], counter-clockwise, made solid from lo to hi along x (a: y, b: z) or z (a: x, b: y)
+function lhSolid(P, lo, hi, up) {
+  const T = [], n = P.length, at = up ? (p, t) => [p[0], p[1], t] : (p, t) => [t, p[0], p[1]];
+  for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; T.push(...at(p, lo), ...at(q, lo), ...at(q, hi), ...at(p, lo), ...at(q, hi), ...at(p, hi)); }
+  for (let i = 1; i < n - 1; i++) T.push(...at(P[0], hi), ...at(P[i], hi), ...at(P[i + 1], hi), ...at(P[0], lo), ...at(P[i + 1], lo), ...at(P[i], lo));
+  return T;
+}
+const lhCircle = (a, b, r, n = 64) => Array.from({ length: n }, (_, i) => [a + r * Math.cos(2 * Math.PI * i / n), b + r * Math.sin(2 * Math.PI * i / n)]);
+function lhRect(a0, a1, b0, b1, r = 0) {
+  r = Math.min(r, (a1 - a0) / 2.01, (b1 - b0) / 2.01);
+  if (!(r > 0)) return [[a0, b0], [a1, b0], [a1, b1], [a0, b1]];
+  const out = [];
+  [[a1 - r, b0 + r, -90], [a1 - r, b1 - r, 0], [a0 + r, b1 - r, 90], [a0 + r, b0 + r, 180]].forEach(([a, b, d]) => { for (let k = 0; k <= 6; k++) { const t = (d + 15 * k) * Math.PI / 180; out.push([a + r * Math.cos(t), b + r * Math.sin(t)]); } });
+  return out;
+}
+/* its modulation inputs' BNC jacks, on its back, each [x, y, z] of its foot: power (mod) and frequency (fm), there while
+   it is under external control (its ports in engines/elec.js: wires plug into them); none otherwise */
+function laserJacks(el) {
+  if (!el.ext) return [];
+  const lo = -laserUnder(el), hi = laserTop(el), z = el.body === 'hene' ? 0 : lo + 0.55 * (hi - lo), d = clamp(el.bodyW / 4, 8, 20);
+  return [[-el.bodyL, d, z], [-el.bodyL, -d, z]];
+}
+const LH_BLACK = '#2b3338', LH_STEEL = '#b9c0c6', LH_FACE = -0.3;       // (its front face, just behind where the light leaves)
+/* where the HeNe's two ring mounts stand along it */
+const lhRings = el => [-0.22 * el.bodyL, -0.78 * el.bodyL];
+/* the housing's pieces, each { T: triangles, c: colour } */
+function laserPieces(el) {
+  const L = el.bodyL, W = el.bodyW, w = W / 2, c = el.bodyColour, out = [], add = (colour, ...Ts) => out.push({ T: Float32Array.from(Ts.flat()), c: colour });
+  const lo = -laserUnder(el), hi = laserTop(el), e = Math.min(4, L / 12);
+  // the aperture's ring, as wide as the beam asks and no wider than the face
+  const ra = Math.max(1, Math.min((el.width || 0) / 2 + 3, w - 0.5, el.body === 'hene' ? w : Math.max(1, Math.min(hi, -lo) - 0.5)));
+  const ring = x => add(LH_STEEL, lhSolid(lhCircle(0, 0, ra), x, LH_FACE));
+  // (a jack's nut, collar and barrel, a BNC's own sizes; the 3D view draws the jack itself in their place)
+  for (const [x, y, z] of laserJacks(el)) out.push({ jack: true, c: LH_STEEL, T: Float32Array.from([[7.2, 0, 2.2, 6], [5.9, 2.2, 3.4, 40], [4.8, 3.4, 12.6, 40]].flatMap(([r, u, v, n]) => lhSolid(lhCircle(y, z, r, n), x - v, x - u))) });
+  if (el.body === 'hene') {
+    const R = w + 5;
+    add(c, lhSolid(lhCircle(0, 0, 0.94 * w, 96), -L + e, -e));
+    add(LH_BLACK, lhSolid(lhCircle(0, 0, w, 96), -3 * e, -1.5), lhSolid(lhCircle(0, 0, w, 96), -L, -L + 3 * e));
+    ring(-1.5);
+    // each ring mount: round above, down to a flat foot, its locking screw on top
+    const arc = Array.from({ length: 49 }, (_, i) => [R * Math.cos(Math.PI * i / 48), R * Math.sin(Math.PI * i / 48)]);
+    for (const x of lhRings(el)) add(LH_BLACK, lhSolid([[R, lo], ...arc, [-R, lo]], x - 6, x + 6));
+    for (const x of lhRings(el)) add(LH_STEEL, lhSolid(lhCircle(x, 0, 3.5, 32), R - 0.5, R + 6, true));
+    return out;
+  }
+  if (el.body === 'head') {
+    // a block with cooling fins along its two sides, a plate on its front
+    const f = Math.min(5, w / 5), H = hi - lo, n = Math.max(3, Math.round(H / 7)), p = H / n;
+    const T = [lhSolid(lhRect(-w + f, w - f, lo, hi, 1.5), -L, -e)];
+    for (let i = 0; i < n; i++) T.push(lhSolid(lhRect(-w, w, lo + (i + 0.5) * p - 0.22 * p, lo + (i + 0.5) * p + 0.22 * p), -L + 2, -e));
+    add(c, ...T);
+    add(LH_BLACK, lhSolid(lhRect(-w, w, lo, hi, 2), -e, -1.5));
+    ring(-1.5);
+    return out;
+  }
+  // a tunable diode laser: a base plate, the cover over it with its four screws, front and back plates
+  const H = hi - lo, b = lo + Math.min(14, 0.16 * H), g = Math.min(2, w / 10), q = Math.min(8, w / 5, L / 10);
+  add(LH_BLACK, lhSolid(lhRect(-w, w, lo, b, 1), -L, -1.5), lhSolid(lhRect(-w + g / 2, w - g / 2, b, hi - g / 2, 4), -e, -1.5), lhSolid(lhRect(-w + g / 2, w - g / 2, b, hi - g / 2, 4), -L, -L + e));
+  add(c, lhSolid(lhRect(-w, w, b + 0.6, hi, 5), -L + e, -e));
+  add(LH_STEEL, ...[-e - q, -L + e + q].flatMap(x => [-w + q, w - q].map(y => lhSolid(lhCircle(x, y, 2.4, 24), hi - 0.3, hi + 0.8, true))));
+  ring(-1.5);
+  return out;
+}
+/* the pedestal posts it stands on, from the table to its underside, for a beam z above the table; null when it is on the
+   table already (or its beam too low for it), and for one tipped or rolled, held some other way */
+function laserStand(el, z) {
+  const h = z - laserUnder(el); if (!(h > 1) || el.tip || el.roll) return null;
+  const L = el.bodyL, w = el.bodyW / 2, r = Math.min(12.5, el.bodyW / 3, L / 10), f = r + 3.4, T = [];
+  const at = el.body === 'hene' ? lhRings(el).map(x => [x, 0]) : [-Math.max(f + 1, 0.14 * L), -L + Math.max(f + 1, 0.14 * L)].flatMap(x => (w > 2.2 * f ? [[x, -w + f], [x, w - f]] : [[x, 0]]));
+  for (const [x, y] of at) { T.push(...lhSolid(lhCircle(x, y, r), -z, h - z, true)); if (h > 15) T.push(...lhSolid(lhCircle(x, y, f), -z, 5 - z, true)); }
+  return { T: Float32Array.from(T), c: LH_STEEL };
+}
 /* The housing of a Faraday rotator, and of an isolator (a rotator between its two polarisers): the magnet round its crystal, a black tube (mm), its bore the aperture and its outside the outer
    diameter, as long as its 3D model. The trace meets it as it meets any opaque solid (its ends, its bore and its barrel are the
    tube's own triangles): not a part of the bench, made for each trace from the part's record. */
@@ -3764,6 +3893,30 @@ function rotatorHousingParts(doc) {
     const k = el.length + ',' + rotatorOD(el); let mesh = tubes.get(k);
     if (!mesh) { if (tubes.size > 64) tubes.clear(); tubes.set(k, mesh = meshEncode(rotatorTube(el), 'housing')); }
     out.push({ id: el.id + ':housing', type: 'stl', name: el.name, bench: el.bench, x: el.x, y: el.y, angle: el.angle, ...(el.z !== undefined ? { z: el.z } : {}), tip: el.tip || 0, roll: el.roll || 0, scale: 1, mesh, housing: el.id });
+  }
+  return out;
+}
+/* a laser's housing and the posts under it (core/laser-housing.js), one opaque solid for the trace, met in the same way */
+const lasers = new Map();
+function laserHousingParts(doc) {
+  const out = [];
+  for (const el of doc.elements || []) {
+    if (!laserHoused(el)) continue;
+    const z = el.z !== undefined ? el.z : 75, k = JSON.stringify([el.body, el.bodyL, el.bodyW, el.bodyH, el.bodyB, el.width, z, !!(el.tip || el.roll)]);
+    let M = lasers.get(k);
+    if (!M) {
+      const S = laserStand(el, z), Ts = laserPieces(el).concat(S || []).map(p => p.T), T = new Float32Array(Ts.reduce((a, t) => a + t.length, 0));
+      let n = 0; for (const t of Ts) { T.set(t, n); n += t.length; }
+      // (a mesh is kept about its bounding box's middle: where that is from the source)
+      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < T.length; i++) { const a = i % 3; if (T[i] < lo[a]) lo[a] = T[i]; if (T[i] > hi[a]) hi[a] = T[i]; }
+      const mid = lo.map((v, a) => (v + hi[a]) / 2);
+      for (let i = 0; i < T.length; i++) T[i] -= mid[i % 3];
+      if (lasers.size > 64) lasers.clear();
+      lasers.set(k, M = { mid, mesh: meshEncode(T, 'laser housing') });
+    }
+    const [x, y, h] = kinTurn({ tilt: el.angle, tip: el.tip, roll: el.roll }, M.mid);
+    out.push({ id: el.id + ':housing', type: 'stl', name: el.name, bench: el.bench, x: el.x + x, y: el.y + y, angle: el.angle, z: z + h, tip: el.tip || 0, roll: el.roll || 0, scale: 1, mesh: M.mesh, housing: el.id });
   }
   return out;
 }
@@ -14360,8 +14513,8 @@ const SOURCE = {
       bw: Math.max(0.001, num(e.bw, 40)),                        // nm, FWHM, when broadband
       m2: Math.max(1, num(e.m2, 1)),                             // beam quality: 1 for a pure Gaussian
       // its body in 3D: a laser module (left out), a chip-sized emitter (a VCSEL, an LED die) or none, for a source standing
-      // inside a device modelled round it
-      ...(e.body === 'chip' || e.body === 'none' ? { body: e.body } : {}),
+      // inside a device modelled round it; or a laser's housing at its own size (core/laser-housing.js)
+      ...(e.body === 'chip' || e.body === 'none' ? { body: e.body } : lamp || e.mmw ? {} : laserNorm(e)),
       tem: ['gauss', 'hg', 'lg'].includes(e.tem) ? e.tem : 'gauss',   // a higher-order mode: Hermite- or Laguerre-Gauss
       hm: Math.round(clamp(num(e.hm, 1), 0, 10)), hn: Math.round(clamp(num(e.hn, 0), 0, 10)),
       lp: Math.round(clamp(num(e.lp, 0), 0, 10)), ll: Math.round(clamp(num(e.ll, 1), -10, 10)),
@@ -14396,7 +14549,7 @@ const SOURCE = {
     fields: {
       fmBw: 'Hz: under external control, how quickly its frequency follows its fm input (one pole; 0 or left out: at once).', fmF0: 'Hz: a resonance in that response (a laser tuned by a piezo; 0 or left out: none).', fmQ: 'the Q of that resonance; 10 when left out.', modBw: 'Hz: how quickly its power follows its mod input (one pole; 0 or left out: at once).',
       round: 'true: the line of rays carries power as across a round beam (each ray the ring it stands for), so an iris at half the width passes a quarter, and one f-stop halves the light, as in 3D. Left out: each ray the same share, as a 2D bench.',
-    body: '"chip" (a die about a millimetre deep, a VCSEL\u2019s or an LED\u2019s) or "none" (nothing drawn, for a source inside a device modelled round it); left out, a laser module 20 mm long.', wavelength: 'nm, 100 to 1000000 (1 mm); longer waves come from an RF feed horn (mmw).', width: 'mm: the full width of the ray fan (follows the beam when gauss is true).', softAuto: 'true (the default) sets soft for the field grid: 8% of the width at popN 256, in proportion to 256/popN; false keeps soft as given.', soft: 'mm: without gauss, the field of the fan is a uniform top-hat of its width whose edge rises over this distance (10% to 90%); 0 is a hard edge.',
+    body: '"chip" (a die about a millimetre deep, a VCSEL\u2019s or an LED\u2019s) "none" (nothing drawn, for a source inside a device modelled round it), or a laser in its housing, standing on posts, which stops light that meets it: "head" (a compact laser head), "tunable" (a wide box, an external-cavity diode laser\u2019s) or "hene" (a tube in two ring mounts); left out, a laser module 20 mm long.', bodyL: 'mm: the housing\u2019s length, back from where the light leaves (head 120, tunable 240, hene 300 when left out).', bodyW: 'mm: its width; a hene\u2019s diameter (60, 90, 45).', bodyH: 'mm: its height (head 50, tunable 90).', bodyB: 'mm: how high above its underside the beam leaves (head 25, tunable 50).', bodyColour: '"#rrggbb": its colour.', bodyWarn: 'true: the yellow laser warning label on its top (a hene\u2019s is on when left out).', bodyText: 'lettering on its top, up to 40 characters.', wavelength: 'nm, 100 to 1000000 (1 mm); longer waves come from an RF feed horn (mmw).', width: 'mm: the full width of the ray fan (follows the beam when gauss is true).', softAuto: 'true (the default) sets soft for the field grid: 8% of the width at popN 256, in proportion to 256/popN; false keeps soft as given.', soft: 'mm: without gauss, the field of the fan is a uniform top-hat of its width whose edge rises over this distance (10% to 90%); 0 is a hard edge.',
     divergence: 'degrees, full angle of the fan, up to 360 (a lamp shining all round: its rays evenly spaced, none doubled); negative converges.', rays: 'number of rays in the fan, 1 to 1001 (use 1 to 11 with gauss); a lamp\'s rays in all. Left at the bench\'s accuracy\'s own figure (11, a lamp 500, a flat lamp 180 at Normal; half at Draft, twice at Fine) it follows the accuracy.', raysSet: 'true: its rays were set by hand, and stay as set whatever the bench\'s accuracy.', angularSize: 'degrees: the source seen from far away is this wide (the sun 0.53°): from each point of its beam, angularRays rays (2 to 21, 5 if left out) across that angle, sharing its power. 0 or left out: a point at infinity.', angularRays: 'rays across the angular size, from each point of the beam (2 to 21).', lamp: 'true: a Lamp, its own part on the page (or write "type": "lamp"): it shines all round from its surface; width and divergence are not used. lampShape "sphere", "cylinder" (standing up) or "tube" (lying along its direction); lampD its diameter, mm (1; 0 is a point); lampL a cylinder\u2019s height or a tube\u2019s length, mm (1); rays: its rays in all, spread evenly over the directions it shines in, each from across its face as seen that way, in 3D (a glowing surface, Lambertian). Its body absorbs light that comes back to it.', lampShape: 'a Lamp\u2019s shape: "sphere" or "cylinder".', lampD: 'a Lamp\u2019s diameter, mm.', lampL: 'a cylinder Lamp\u2019s length, mm.', lampTip: 'a cylinder Lamp\u2019s axis tipped up from lying along its direction, degrees (90: standing up).', elev: 'a Lamp\u2019s light up and down, degrees (90, the default: every way): its rays spread over rings at k/rings of this above and below the bench plane, each ring\u2019s share by its cosine, every other ring turned half a step.', rings: 'how many rings of rays above (and below) the plane, 1 to 40; 0 (the default): as many as spaces its rays evenly.', lampFlat: 'true: a Circular lamp, a point shining round the bench plane only (its rays 360/N apart): quick, for 2D benches. A point lamp saved with no light up and down opens as one.', lampCone: 'a Lamp in a housing: the full angle of the cone its opening lets out, degrees (0 or left out: no housing, it shines every way). All its rays go through the opening, each with its share of the power that does: the cone\u2019s part of what the lamp sends every way (in its band, Up and down to); the housing takes the rest. A circular lamp\u2019s fan spans the opening, its share the angle over 360.', lampConeUp: 'a housed Lamp\u2019s opening tipped up from its direction, degrees (−90 to 90).',
     traceRays: 'always true: the bench\u2019s light (rays) turns the rays off, for every source.', gauss: 'true (a new source\u2019s): its field starts from a Gaussian beam, w0 and z0; false: from even illumination across the fan (a uniform pupil, its edge soft).', w0: 'mm: the 1/e² waist radius.', z0: 'mm: how far ahead of the source the waist is (negative: behind it).',
     m2: 'beam quality M² ≥ 1.', tem: '"gauss" (TEM00), "hg" (a Hermite–Gauss mode HG_mn) or "lg" (a Laguerre–Gauss mode LG_pl, a vortex of charge l when l ≠ 0), built on a Gaussian of waist w0; a higher-order mode uses the 2D field model and ignores m2.', hm: 'HG m: nodes across the beam in the bench plane, 0–10.', hn: 'HG n: nodes out of the bench plane, 0–10.', lp: 'LG p: radial order (rings), 0–10.', ll: 'LG l: vortex charge, −10 to 10; its phase is a delay of l·theta/2π waves, as a vortex mask of charge l writes it.',
@@ -16113,6 +16266,14 @@ function shgAlong(el, H, n = 12) {
   }
   return out;
 }
+/* the finish of an opaque body (an imported STL or STEP part, a stock holder's piece) from its colour, so an imported
+   mount and a stock one stand side by side as the same stuff: a near-black grey is black-anodised aluminium, a light
+   grey ground steel, anything else its own colour in the same blasted, dyed finish. (White, l over 0.9, is no metal.) */
+function bodyFinish(colour) {
+  const c = [1, 3, 5].map(i => parseInt(String(colour).slice(i, i + 2), 16) / 255), hi = Math.max(...c), lo = Math.min(...c), l = (hi + lo) / 2;
+  if (hi - lo > 0.08) return 'dyed';
+  return l < 0.25 ? 'black' : l > 0.65 && l < 0.9 ? 'steel' : 'dyed';
+}
 /* ==========================================================================
    Designing a thin-film coating
    A stack of layers (index n, thickness d in nm, listed from the outside in) on a substrate, judged against what it is
@@ -17168,8 +17329,8 @@ const detR = el => Math.max(el.length / 2 + 1.5, 4);
 
 /* a source's body, in mm on the bench (so it zooms with everything else): its length, and its
    half-height, a little more than its beam's */
-/* a source's body: a laser module 20 mm long, or a chip's die a millimetre deep, or none (a point of light in a device) */
-const srcBody = el => el.body === 'none' ? { L: 0.2, hw: Math.max(el.width / 2, 0.3), none: true }
+/* a source's body: a laser module 20 mm long, or a chip's die a millimetre deep, none (a point of light in a device), or a housing at its own size (core/laser-housing.js) */
+const srcBody = el => laserHoused(el) ? { L: el.bodyL, hw: el.bodyW / 2, housed: true } : el.body === 'none' ? { L: 0.2, hw: Math.max(el.width / 2, 0.3), none: true }
   : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : { L: 20, hw: Math.max(el.width / 2, 2) + 1.5 };
 /* A bench as small as it goes without losing anything, for a share link (io/share.js): what serialize() gives, less
    what opening it would put back by itself. serialize() is the one list of what a bench is: a field added there goes
@@ -18556,7 +18717,7 @@ function partSolids(el) {
     case 'fibre': { const r = Math.max(L, 1.25), len = el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10; return [piece(discTris(len, r, -len / 2), '#cfd8dc')]; }
     case 'ccd': { const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2; return [piece(boxTris(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), '#2b3338'), piece(boxTris(-0.3, 0, -hw, hw, -hz, hz), '#4a5a86')]; }   // the chip on its carrier
     case 'spectrometer': { const hw = SPEC_W / 2; return [piece(boxTris(-SPEC_L, 0, -hw, hw, -hw, hw), '#2b3338')]; }
-    case 'source': { if (el.lamp || el.mmw || el.body === 'none') return null; const { L: len, hw } = srcBody(el); return [piece(discTris(len, hw, -len / 2), '#2b2622')]; }
+    case 'source': { if (el.lamp || el.mmw || el.body === 'none') return null; if (laserHoused(el)) return laserPieces(el).map(p => piece(p.T, p.c)); const { L: len, hw } = srcBody(el); return [piece(discTris(len, hw, -len / 2), '#2b2622')]; }
   }
   return null;
 }
@@ -18607,7 +18768,7 @@ function holderKind(el) {
   if (el.type === 'mirror') return el.steer ? 'post' : 'ring';
   if (HOLD_LENS.has(el.type) || HOLD_TURN.has(el.type) || el.type === 'fibre') return 'ring';
   if (HOLD_BLOCK.has(el.type)) return 'platform';
-  if (HOLD_VEE.has(el.type)) return el.type === 'source' && (el.lamp || el.body === 'chip' || el.body === 'none') ? null : 'vee';   // (a chip or a bare emitter: held by the device round it)
+  if (HOLD_VEE.has(el.type)) return el.type === 'source' && (el.lamp || el.body === 'chip' || el.body === 'none' || laserHoused(el)) ? null : 'vee';   // (a chip or a bare emitter: held by the device round it; a laser in a housing stands on its own posts)
   if (HOLD_POST.has(el.type)) return 'post';
   return el.type === 'screen' ? 'plate' : null;
 }
@@ -21489,7 +21650,7 @@ const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + JSON.s
 // what changes nothing in the light: a part's name and where it is written, its import notes, drawings; where a
 // fibre component or a chip part sits (their networks are solved by what joins what: a fibre's length is its own
 // setting), and the way a fibre or waveguide is drawn across the bench
-const COSMETIC = new Set(['hide3d', 'label', 'name', 'assumed', 'design', 'source', 'lineColour', 'fillColour', 'scatScale', 'faceMap', 'mapScale', 'scatField', 'scatShape3d']);   // (scatScale: a particle's plots and pictures; faceMap, mapScale: how a screen's pattern is drawn; scatField, scatShape3d: a particle's pictures, see scatPics)
+const COSMETIC = new Set(['hide3d', 'label', 'name', 'assumed', 'design', 'source', 'lineColour', 'fillColour', 'scatScale', 'faceMap', 'mapScale', 'scatField', 'scatShape3d', 'bodyColour', 'bodyText', 'bodyWarn']);   // (scatScale: a particle's plots and pictures; faceMap, mapScale: how a screen's pattern is drawn; scatField, scatShape3d: a particle's pictures, see scatPics)
 /* those of them a trace's kept answers may carry (a part's name in a cavity's list, in a field's key), as they stand: an
    answer kept with a trace that comes back after a part was renamed is worked out again */
 const cosmeticMark = () => project.elements.map(e => { let s = ''; for (const k of COSMETIC) if (e[k] !== undefined) s += k + ':' + (typeof e[k] === 'object' ? JSON.stringify(e[k]) : e[k]) + ';'; return s; }).join('|');
@@ -21807,7 +21968,7 @@ function rayPattern(src, n) {
 }
 const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
 function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, Z_MAX); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
-const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isHoused(e) || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
+const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isHoused(e) || laserHoused(e) || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
@@ -22409,8 +22570,8 @@ function benchSurfs() {
   // link planes and their partners: the first two sharing a pair name
   const linkTo = new Map(), linkSurf = new Map();
   // (with the bench's parts, the walls and lids of its covered boxes: core/boxes.js)
-  // (and each amplified photodetector's housing: core/det-housing.js; each Faraday rotator's and isolator's, a solid: core/rotator-housing.js)
-  for (const el of (coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), rotatorHousingParts(project))) {
+  // (and each amplified photodetector's housing: core/det-housing.js; each Faraday rotator's and isolator's, a solid: core/rotator-housing.js; each laser's that has one: core/laser-housing.js)
+  for (const el of (coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), rotatorHousingParts(project), laserHousingParts(project))) {
     const surfs = surfsBy.get(el.bench), segs = segsBy.get(el.bench);
     if (!surfs) continue;
     const f = frame(el);
@@ -26992,6 +27153,13 @@ function untinted(fn) {
   tintOff++;
   try { return fn(); } finally { tintOff--; }
 }
+/* words printed on a part's own body, in their own colour on either bench (a light one darkens words for its paper) */
+function bodyText(c, ...a) {
+  const t = tintReal || ctx;
+  if (linesOnly) return;
+  if (partsBw() || !lightLayer || !Object.hasOwn(t, 'fillText')) { ctx.fillStyle = c; ctx.fillText(...a); return; }
+  t.save(); t.fillStyle = c; Object.getPrototypeOf(t).fillText.apply(t, a); t.restore();
+}
 /* a fill that is ink (a solid mark with no outline: a transducer, an arrowhead), so in the part's line colour */
 function inkFill(c) {
   tintInk = true;
@@ -27061,7 +27229,7 @@ const BODY_KEEP = 300, BODY_VIEWS = new WeakMap(), BODY_SKIP = new Set(['x', 'y'
    them (the numbers they hold), so a long session keeps no more than that. */
 const BODY_BYTES = 48e6, BODY_SEEN = { M: new Map(), bytes: 0 };
 /* a part's settings as one text: its own place and name left out (a hole's place in it kept), a long one by what long makes of it */
-const bodyText = (el, long) => JSON.stringify(el, function (k, v) { return this === el && BODY_SKIP.has(k) ? undefined : typeof v === 'string' && v.length > 200 ? long(v) : v; });
+const bodyJson = (el, long) => JSON.stringify(el, function (k, v) { return this === el && BODY_SKIP.has(k) ? undefined : typeof v === 'string' && v.length > 200 ? long(v) : v; });
 /* a long text (an imported body's triangles) by its length and two sums of it */
 const longSum = s => { let a = 0x811c9dc5, b = 5381; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = (Math.imul(b, 33) + c) | 0; } return s.length + ':' + a + ':' + b; };
 const viewBytes = views => { let n = 0; const add = L => { for (const P of L || []) n += 8 * P.length; }; for (const { p, v } of views || []) { n += (p.T ? p.T.byteLength || 8 * p.T.length : 0) + 200; for (const k of ['loops', 'edges', 'folds', 'light', 'dark']) add(v[k]); } return n; };
@@ -27076,14 +27244,14 @@ function bodySeen(key, work) {
 }
 let bodiesMade = 0;                    // (the tests: how many were worked out)
 function bodyViews(el, make, grid = 256) {
-  const sig = bodyText(el, v => v.length);
+  const sig = bodyJson(el, v => v.length);
   // (the latest BODY_KEEP of the ways it has stood: a part a sweep tips comes back to the same poses every cycle, and
   // with one kept its body was worked out again at every step)
   let M = BODY_VIEWS.get(el);
   if (!M) BODY_VIEWS.set(el, M = new Map());
   let views = M.get(sig);
   if (views !== undefined) { M.delete(sig); M.set(sig, views); return views; }
-  views = bodySeen(grid + bodyText(el, longSum), () => {
+  views = bodySeen(grid + bodyJson(el, longSum), () => {
     bodiesMade++;
     const pieces = make();
     return (pieces && pieces.map(p => ({ p, v: topView(p.T, el.tip || 0, el.roll || 0, { grid }) }))) || null;
@@ -29021,6 +29189,10 @@ function setOne(el, path, v) {
     case 'd': v = Math.max(0, v); break;
     case 'retard': break;
     case 'R': if (keys[keys.length - 1] === 'coat' || (o && o.mode)) v = clamp(v, 0, 100); break;
+    case 'bodyL': v = clamp(v, 30, 3000); break;
+    case 'bodyW': v = clamp(v, 5, 3000); break;
+    case 'bodyH': v = clamp(v, 5, 3000); el.bodyB = Math.min(el.bodyB, v); break;
+    case 'bodyB': v = clamp(v, 0, el.bodyH); break;
     case 'outer': v = Math.max(isHoused(el) ? el.length + 2 : 0.2, v); break;
     case 'lpmm': v = clamp(v, 1, 10000); break;
     case 'eff': case 'tmax': v = clamp(v, 0, 100); break;
@@ -35161,6 +35333,7 @@ function elecExtra(el) {
         return !el.ext ? [] : [{ x: G.back, y: d, dx: -1, dy: 0, elec: 'in', name: 'mod' }, { x: G.back, y: -d, dx: -1, dy: 0, elec: 'in', name: 'fm' }];
       }
       if (!el.ext) return [];
+      if (laserHoused(el)) return laserJacks(el).map(([x, y], k) => ({ x, y, dx: -1, dy: 0, elec: 'in', name: ['mod', 'fm'][k] }));      // (its BNC jacks)
       const { L, hw } = srcBody(el), d = hw / 2;
       return [{ x: -L, y: d, dx: -1, dy: 0, elec: 'in', name: 'mod' }, { x: -L, y: -d, dx: -1, dy: 0, elec: 'in', name: 'fm' }];
     }
@@ -38295,7 +38468,7 @@ const V3D = (() => {
      part moved or turned keeps its model and is only put in its new place (a screen showing its
      pattern on its face is made again each time, its picture changing with the light) */
   const POSE = new Set(['x', 'y', 'z', 'angle', 'tip', 'roll', 'name', 'label', 'sweeps', 'hide3d', 'locked', 'group']);
-  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + (el.type === 'detector' && !el.mmw ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : '') + (netStyle(el) === 'case' ? '|' + netLook(el)[0] : ''); };   // (an instrument's front as it is now: its menu, what is typed, a screen held)   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
+  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + ((el.type === 'detector' && !el.mmw) || laserHoused(el) ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : '') + (netStyle(el) === 'case' ? '|' + netLook(el)[0] : ''); };   // (an instrument's front as it is now: its menu, what is typed, a screen held)   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
   const disposeAll = g => { for (const o of [...g.children]) { g.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.userData.texs) for (const t of x.userData.texs) { phosphorForget(t); t.dispose(); } const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : []; for (const m of ms) if (m.map) m.map.dispose(); }); } };
   const col = c => new T.Color(c);
   /* In the Light theme the parts are seen as in a bright lab: a black-anodised housing (a laser, a photodiode, a
@@ -38309,9 +38482,9 @@ const V3D = (() => {
   /* A machined finish's grain, worked out in the shader where the part is drawn (no texture, no UVs): a value noise of
      the point's place on the part, in mm along its own axes (so a post scaled to its length keeps its grain's size,
      and a part moved carries its grain with it). 'blast' is bead-blasted anodising: a fine pitting that tips the
-     surface's normal under the sealed clear coat (the coat stays smooth: its own normal) and a faint mottle in its
-     colour and roughness; 'ground' is ground steel: the same, drawn out along the part's z (a post's length, as it is
-     ground). The grain fades as it gets smaller than a pixel, so far off it is the plain finish, never a sparkle. */
+     surface's normal under the sealed clear coat (the coat keeps its own normal: its roughness is the blasting's) and a faint mottle in its
+     colour and roughness; 'ground' is ground steel: the same, drawn out along one of the part's axes (a post's length, z, as
+     it is ground). The grain fades as it gets smaller than a pixel, so far off it is the plain finish, never a sparkle. */
   const GRAIN_GLSL = `
     float grHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float grNoise(vec3 x) {
@@ -38319,14 +38492,14 @@ const V3D = (() => {
       return mix(mix(mix(grHash(i), grHash(i + vec3(1, 0, 0)), f.x), mix(grHash(i + vec3(0, 1, 0)), grHash(i + vec3(1, 1, 0)), f.x), f.y),
                  mix(mix(grHash(i + vec3(0, 0, 1)), grHash(i + vec3(1, 0, 1)), f.x), mix(grHash(i + vec3(0, 1, 1)), grHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
     }`;
-  const GRAIN = { blast: { cell: 0.09, stretch: [1, 1, 1], tip: 0.22, mottle: 0.1, rough: 0.12 }, ground: { cell: 0.06, stretch: [1, 1, 0.12], tip: 0.05, mottle: 0.03, rough: 0.12 } };
-  function grain(m, kind) {
-    const G = GRAIN[kind], f = v => v.toFixed(4);
-    m.customProgramCacheKey = () => 'grain-' + kind;
+  const GRAIN = { blast: { cell: 0.09, along: 1, tip: 0.22, mottle: 0.1, rough: 0.12 }, ground: { cell: 0.06, along: 0.12, tip: 0.05, mottle: 0.03, rough: 0.12 } };
+  function grain(m, kind, axis = 2) {
+    const G = GRAIN[kind], f = v => v.toFixed(4), st = [1, 1, 1]; st[axis] = G.along;
+    m.customProgramCacheKey = () => 'grain-' + kind + axis;
     m.onBeforeCompile = sh => {
       sh.vertexShader = 'varying vec3 vGrainP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n  vGrainP = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));');
-      const q = `(vGrainP * vec3(${G.stretch.map(f).join(', ')}) / ${f(G.cell)})`;
+      const q = `(vGrainP * vec3(${st.map(f).join(', ')}) / ${f(G.cell)})`;
       sh.fragmentShader = 'varying vec3 vGrainP;\n' + GRAIN_GLSL + '\n' + sh.fragmentShader
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           vec3 grQ = ${q};
@@ -38358,18 +38531,72 @@ const V3D = (() => {
     // a black-anodised part: dyed oxide on aluminium. The oxide is a dielectric, dark and diffuse, sealed under a thin
     // clear sheen: lit as paint is (every face shaded by the lamps and the room), not as a dark mirror, which showed a
     // flat face turned from the sun as a black hole wherever it reflected a dark part of the room
-    anodised: () => grain(new T.MeshPhysicalMaterial({ color: benchLight() ? 0x2a2e33 : 0x24282c, metalness: 0, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.28, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
+    // (the sheen is thin and wide, as blasting leaves it: a smoother one lit a holder's chamfer like bare metal);
+    // c: another dye than black
+    anodised: c => grain(new T.MeshPhysicalMaterial({ color: c ? col(c) : benchLight() ? 0x2a2e33 : 0x24282c, metalness: 0, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5, side: T.DoubleSide, envMapIntensity: c ? 0.3 : benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
     // black-oxide steel (a cap screw's head): a dark finish over the metal, some of it still a mirror
     oxide: () => new T.MeshPhysicalMaterial({ color: 0x33383d, metalness: 0.35, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.25, side: T.DoubleSide, envMapIntensity: 1.3 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
-    steel: () => grain(new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.5 : 0.45, anisotropy: 0.3, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.5 : 0.9 }), 'ground'),   // (rougher and less of the room than it was: a small knob caught the sun and the room's lamps as a white blaze)
+    steel: axis => grain(new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.5 : 0.45, anisotropy: 0.3, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.5 : 0.9 }), 'ground', axis),   // (rougher and less of the room than it was: a small knob caught the sun and the room's lamps as a white blaze)
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
   };
+  /* an opaque body's triangles (P: their corners, n of them, as geo has them) in the finish its colour is (core/looks.js
+     bodyFinish): anodised in its colour, or steel ground along its axis k (-1: its longest side) */
+  function finished(geo, P, n, colour, k) {
+    const finish = bodyFinish(colour);
+    if (finish !== 'steel') return mesh(geo, mat.anodised(finish === 'black' ? null : colour));
+    // each triangle's u runs across the grinding and v along it (the highlight is drawn out by their directions, wherever the part's axis is)
+    if (k < 0) { geo.computeBoundingBox(); const d = geo.boundingBox.getSize(new T.Vector3()).toArray(); k = d.indexOf(Math.max(...d)); }
+    const uv = new Float32Array(6 * n), ax = new T.Vector3().setComponent(k, 1), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), N = new T.Vector3(), t = new T.Vector3();
+    for (let i = 0; i < n; i++) {
+      a.fromArray(P, 9 * i); b.fromArray(P, 9 * i + 3); c.fromArray(P, 9 * i + 6);
+      N.subVectors(b, a).cross(t.subVectors(c, a)); t.crossVectors(ax, N);
+      if (t.lengthSq() < 1e-6 * N.lengthSq() || !t.lengthSq()) t.set(0, 0, 0).setComponent((k + 1) % 3, 1);   // (an end face)
+      t.normalize();
+      const v = N.cross(t).normalize();
+      [a, b, c].forEach((q, j) => { uv[6 * i + 2 * j] = q.dot(t) * 0.01; uv[6 * i + 2 * j + 1] = q.dot(v) * 0.01; });
+    }
+    geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    return mesh(geo, mat.steel(k));
+  }
   const mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = !m.transparent; o.receiveShadow = true; return o; };
   // a solid of revolution about the part's axis (local x): points [x, r]
   const lathe = pts => { const g = new T.LatheGeometry(pts.map(([x, r]) => new T.Vector2(Math.max(0, r), x)), 64); g.rotateZ(-Math.PI / 2); return g; };
   // a disc of thickness t and radius r across the axis, centred at x
   const disc = (t, r, x = 0) => { const g = new T.CylinderGeometry(r, r, t, 64); g.rotateZ(-Math.PI / 2); g.translate(x, 0, 0); return g; };
+  const brightMetal = () => new T.MeshStandardMaterial({ color: 0xd8dcdf, metalness: 0.9, roughness: 0.22, side: T.DoubleSide });
+  // a BNC jack, its foot at (x, y, z) and pointing up, or out of the back: its hex nut, threaded body, bayonet sleeve
+  // with its two studs, and down inside the sleeve its PTFE insulator and gold centre pin
+  function bncJackAt(x, y, z, back) {
+    const nickel = mat.metal(0xcfd3d7, 0.3), ptfe = mat.matte(0xe9e6dc), gold = mat.metal(0xd4af37, 0.25), bright = brightMetal();
+    const J = new T.Group(), up = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 32, 1, !!open); c.rotateX(Math.PI / 2); c.translate(0, 0, (a + b) / 2); return c; };
+    J.add(mesh(up(7.2, 0, 2.2, 6), nickel), mesh(up(5.9, 2.2, 3.4, 40), nickel), mesh(up(4.8, 3.4, 12.6, 40, true), bright),
+      mesh(new T.RingGeometry(4.05, 4.8, 40).translate(0, 0, 12.6), bright), mesh(up(4.05, 3.4, 12.6, 40, true), mat.metal(0x8d9399, 0.35)),
+      mesh(up(3.2, 3.4, 10.4, 32), ptfe), mesh(up(0.55, 10.4, 11.6, 12), gold));
+    for (const s of [-1, 1]) J.add(mesh(new T.CylinderGeometry(0.75, 0.75, 1.6, 12).rotateZ(Math.PI / 2).translate(s * 5.5, 0, 10.2), bright));
+    J.position.set(x, y, z); if (back) J.rotation.y = -Math.PI / 2;
+    return J;
+  }
+  /* a picture on a laser housing's top, x its middle along it, len by wid mm: flat on a box, round the curve of a HeNe's
+     tube; paint(g, w, h) draws it about the middle, in pixels */
+  function laserLabel(el, x, len, wid, paint) {
+    const hene = el.body === 'hene', k = Math.min(16, 2048 / len), cv = document.createElement('canvas'); cv.width = Math.max(8, Math.round(len * k)); cv.height = Math.max(8, Math.round(wid * k));
+    const g = cv.getContext('2d'); g.translate(cv.width / 2, cv.height / 2); paint(g, cv.width, cv.height, k);
+    const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+    const geo = new T.PlaneGeometry(len, wid, 1, hene ? 24 : 1), p = geo.attributes.position, r = 0.47 * el.bodyW + 0.05;
+    if (hene) for (let i = 0; i < p.count; i++) { const q = p.getY(i) / r; p.setY(i, r * Math.sin(q)); p.setZ(i, r * Math.cos(q)); }
+    geo.translate(x, 0, hene ? 0 : laserTop(el) + 0.05); geo.computeVertexNormals();
+    const o = new T.Mesh(geo, decal(new T.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
+    o.receiveShadow = true; o.userData.texs = [tex]; return o;
+  }
+  function laserLabelMeshes(el) {
+    const { warn, text } = laserLabels(el), out = [];
+    if (warn) out.push(laserLabel(el, warn.x, warn.len, warn.wid, paintLaserWarning));
+    if (text) out.push(laserLabel(el, text.x, text.len, 0.8 * el.bodyW, (g, w, h, k) => {
+      g.font = '600 ' + (text.size * k).toFixed(1) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = letteringInk(el.bodyColour); g.fillText(el.bodyText, 0, 0, w * 0.98);
+    }));
+    return out;
+  }
   // a picture laid on a face (a part's top plate, an instrument's front): drawn over that face at any distance, where a
   // small gap alone runs out of depth precision far off and the two fight
   const decal = m => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
@@ -39734,6 +39961,12 @@ const V3D = (() => {
       if (el.diode) return { face: at(diodeBarrel(el).x0, 0), d: [-c, -s], z: zOf(el) };
       return null;
     }
+    // a laser's modulation inputs, on its housing's back
+    if (F.wire && laserHoused(el) && !el.tip && !el.roll) {
+      const J = laserJacks(el), j = J[J.length - (portsOf(el).length - port)]; if (!j) return null;
+      const a = el.angle * deg, c = Math.cos(a), s = Math.sin(a);
+      return { face: [el.x + c * j[0] - s * j[1], el.y + s * j[0] + c * j[1]], d: [-c, -s], z: zOf(el) + j[2] };
+    }
     if (!F.wire || !NET_3D.has(el.type)) return null;
     const z = portZ(el, port);
     if (el.type === 'elec' && el.kind === 'node') {
@@ -40012,6 +40245,20 @@ const V3D = (() => {
           return g;
         }
         const { L: len, hw, none, chip } = srcBody(el);
+        if (laserHoused(el)) {
+          // in its housing, on its posts: the solids the trace meets (core/laser-housing.js), and its lettering
+          const st = laserStand(el, zOf(el));
+          for (const [x, y, z] of laserJacks(el)) add(bncJackAt(x, y, z, true));
+          for (const p of laserPieces(el).filter(q => !q.jack).concat(st || [])) {
+            const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(p.T, 3));
+            const N = creasedNormals(p.T); if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
+            add(finished(geo, p.T, p.T.length / 9, p.c, p === st ? 2 : -1));
+          }
+          for (const o of laserLabelMeshes(el)) add(o);
+          const r = Math.max(0.6, Math.min(el.width / 2, el.bodyW / 2));
+          add(mesh(disc(0.3, r, 0.15), mat.glow(el.colour || '#ff3030')));
+          return g;
+        }
         // its emitting face glowing; behind it a laser module (a tube, as one is held in a V-clamp), a chip's die, or nothing
         if (!none) add(mesh(disc(len, hw, -len / 2), chip ? mat.oxide() : mat.anodised()));
         add(mesh(disc(chip || none ? 0.15 : 0.6, Math.max(chip || none ? 0.15 : 0.6, el.width / 2), chip || none ? 0.075 : 0.3), Object.assign(mat.glow(el.colour || '#ff3030'), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })));      // (nearer than the module's face just behind it, however far off or slanted it is seen: a wide one flickered)
@@ -40075,19 +40322,8 @@ const V3D = (() => {
           // (a QPD's gap between its quarters: a dark cross on the chip, at least a line to see)
           if (el.qpd) { const gw = Math.max(el.gap / 2, 0.08), dark = mat.matte(0x15181b); add(mesh(boxG(-0.05, 0.03, -L, L, -gw, gw), dark), mesh(boxG(-0.05, 0.03, -gw, gw, -L, L), dark)); }
           add(mesh(lathe([[-3.2, Math.max(L + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(L + 1.6, 3)]]), nickel));
-          // a BNC jack, its foot at (x, y, z) and pointing up, or out of the back: its hex nut, threaded body, bayonet sleeve
-          // with its two studs, and down inside the sleeve its PTFE insulator and gold centre pin
-          const ptfe = mat.matte(0xe9e6dc), gold = mat.metal(0xd4af37, 0.25), bright = new T.MeshStandardMaterial({ color: 0xd8dcdf, metalness: 0.9, roughness: 0.22, side: T.DoubleSide });
-          const bnc = (x, y, z, back) => {
-            const J = new T.Group(), up = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 32, 1, !!open); c.rotateX(Math.PI / 2); c.translate(0, 0, (a + b) / 2); return c; };
-            J.add(mesh(up(7.2, 0, 2.2, 6), nickel), mesh(up(5.9, 2.2, 3.4, 40), nickel), mesh(up(4.8, 3.4, 12.6, 40, true), bright),
-              mesh(new T.RingGeometry(4.05, 4.8, 40).translate(0, 0, 12.6), bright), mesh(up(4.05, 3.4, 12.6, 40, true), mat.metal(0x8d9399, 0.35)),
-              mesh(up(3.2, 3.4, 10.4, 32), ptfe), mesh(up(0.55, 10.4, 11.6, 12), gold));
-            for (const s of [-1, 1]) J.add(mesh(new T.CylinderGeometry(0.75, 0.75, 1.6, 12).rotateZ(Math.PI / 2).translate(s * 5.5, 0, 10.2), bright));
-            J.position.set(x, y, z); if (back) J.rotation.y = -Math.PI / 2;
-            add(J);
-          };
-          for (const [jx, jy, jz, back] of detJacks(el)) bnc(jx, jy, jz, back);   // (a QPD's three on its back: X, Y and the sum)
+          const bright = brightMetal();
+          for (const [jx, jy, jz, back] of detJacks(el)) add(bncJackAt(jx, jy, jz, back));   // (a QPD's three on its back: X, Y and the sum)
           // its power socket: a round three-pin connector, the pins in a dark insert
           const [px, py] = detPowerJack(el);
           add(mesh(new T.CylinderGeometry(5.2, 5.2, 1.6, 6).rotateX(Math.PI / 2).translate(px, py, zt + 0.8), nickel),
@@ -40197,18 +40433,13 @@ const V3D = (() => {
         const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3));
         const N = M.n <= 150000 ? creasedNormals(P) : null;                      // (a very large body: each triangle flat, as before)
         if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
-        // a stock holder's piece: black anodised, or ground steel (its posts, adjusters and screws)
-        if (el.stock && (el.colour === '#2b3338' || el.colour === '#b9c0c6')) {
-          const steel = el.colour === '#b9c0c6';
-          if (steel) { const uv = new Float32Array(6 * M.n); for (let i = 0; i < 3 * M.n; i++) { uv[2 * i] = Math.atan2(P[3 * i + 1], P[3 * i]) / (2 * Math.PI); uv[2 * i + 1] = P[3 * i + 2] * 0.01; } geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); }
-          add(mesh(geo, steel ? mat.steel() : mat.anodised()));
-          // (a post holder's base: the screw through its slot)
-          const S = el.stock;
-          if (S.piece === 'base' && S.axis && S.at && typeof S.zabs === 'number') add(baseScrew(S.axis[0] - S.at[0], S.axis[1] + BASE_SLOT.off - S.at[1], BASE_SLOT.top - S.zabs));
-          return g;
-        }
         // a clear one as glass, tinted by its colour
-        add(mesh(geo, el.material ? mat.glass(el.colour && el.colour !== '#8a8f96' ? el.colour : 0xa9d8e6, 0.3) : new T.MeshStandardMaterial({ color: col(el.colour || '#8a8f96'), roughness: 0.65, metalness: 0.25, side: T.DoubleSide })));
+        if (el.material) { add(mesh(geo, mat.glass(el.colour && el.colour !== '#8a8f96' ? el.colour : 0xa9d8e6, 0.3))); return g; }
+        // an opaque one, imported or a stock holder's piece; ground along a stock piece's z, an imported one's longest side
+        add(finished(geo, P, M.n, el.colour || '#8a8f96', el.stock ? 2 : -1));
+        // (a post holder's base: the screw through its slot)
+        const S = el.stock;
+        if (S && S.piece === 'base' && S.axis && S.at && typeof S.zabs === 'number') add(baseScrew(S.axis[0] - S.at[0], S.axis[1] + BASE_SLOT.off - S.at[1], BASE_SLOT.top - S.zabs));
         return g;
       }
       case 'crystal': { const G = crystalGeom(el), hz = 2 * Math.max(...G.outline.map(p => Math.abs(p[1]))); add(mesh(upright(G.outline, hz), mat.glass(0xb79bff, 0.3))); return g; }
@@ -44327,6 +44558,24 @@ function lampPanel(el) {
   panel.append(h('p', null, 'Its rays in all are spread evenly over the directions it shines in: every way (Up and down to 90°), or a band about the bench plane, in rings of latitude, each ring given rays by its share of the sphere and every other ring turned half a step, so they pack evenly. Its power is shared by them all; more wavelengths each fire the same rays.'));
 }
 
+/* the housing's colour, picked */
+function colourCell(el) {
+  const c = h('input', { type: 'color', 'aria-label': 'Housing colour' });
+  bindSync(c, () => { c.value = el.bodyColour; });
+  c.addEventListener('change', () => { checkpoint(); el.bodyColour = c.value; changed(false); });
+  return c;
+}
+/* the lettering on a housing's top as it is seen from above, along it and the right way up */
+function drawLettering(el, f) {
+  const { warn, text } = laserLabels(el), s = V().scale, a = ((el.angle || 0) % 360 + 360) % 360, turn = -(a + (a > 90 && a <= 270 ? 180 : 0)) * Math.PI / 180;
+  const at = (x, fn) => { const [X, Y] = toWorld(f, x, 0); ctx.save(); ctx.translate(sx(X), sy(Y)); ctx.rotate(turn); (partsBw() || el.lineColour ? g => g() : untinted)(fn); ctx.restore(); };
+  if (warn && warn.wid * s >= 4) at(warn.x, () => paintLaserWarning(ctx, warn.len * s, warn.wid * s));
+  if (text && text.size * s >= 4) at(text.x, () => {
+    ctx.font = '600 ' + (text.size * s).toFixed(1) + 'px ' + (getCss('--jek-sans') || 'sans-serif'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    bodyText(letteringInk(el.bodyColour), el.bodyText, 0, 0, text.len * s);
+  });
+}
+
 function drawSource(el, sel) {
   if (el.lamp) return drawLamp(el, sel);
   if (el.mmw && !el.mmw.part) return drawHorn(el, sel);
@@ -44337,6 +44586,7 @@ function drawSource(el, sel) {
   const ew = Math.min(hw, el.width / 2), ed = Math.min(L * 0.5, 3 * k);
   pathLocal(f, [[-ed, -ew], [0, -ew], [0, ew], [-ed, ew]], true);
   ctx.fillStyle = el.colour; ctx.fill();
+  if (laserHoused(el)) drawLettering(el, f);
 }
 
 /* the fan's soft edge: automatic (enough for the field grid) until a value is typed, 0 included */
@@ -44414,6 +44664,24 @@ function sourcePanel(el) {
     el.colourAuto ? null : { name: 'Colour', cell: col }]));
   panel.append(h('p', null, 'Each extra wavelength fires the same fan of rays, so chromatic focal shift and lateral colour show up directly. Set width to 0 and give a divergence for a point source, or divergence to 0 for a collimated beam.'));
 
+  // what it looks like: a laser module, a laser in its housing, a chip's die (a VCSEL, an LED), or nothing (inside a device drawn round it)
+  if (!el.mmw) {
+    panel.append(h('h3', null, 'Body'), propTable(el, [
+      { name: 'Body', choose: [['module', 'Laser module'], ['head', 'Laser head'], ['tunable', 'Tunable diode laser'], ['hene', 'HeNe tube'], ['chip', 'Chip'], ['none', 'None']], get: () => el.body || 'module',
+        set: v => { const H = holderOf(el); if (H && H.bodies.some(b => b.stock) && !holderKind({ ...el, body: v })) setStockHolder(el, '', false); laserSet(el, v); setTimeout(renderPanel); },
+        title: 'How it is drawn and held. A laser module: 20 mm long, in a V-clamp. A laser head, a tunable diode laser or a HeNe tube: a housing at its own size, standing on posts. A chip: a millimetre deep (a VCSEL\u2019s or an LED\u2019s die). None: for a source inside a device modelled round it. The light it gives is the same.' },
+      ...(laserHoused(el) ? [
+        { name: 'Length', path: 'bodyL', unit: 'mm' }, { name: el.body === 'hene' ? 'Diameter' : 'Width', path: 'bodyW', unit: 'mm' },
+        ...(el.body === 'hene' ? [] : [{ name: 'Height', path: 'bodyH', unit: 'mm' }, { name: 'Beam above its base', path: 'bodyB', unit: 'mm' }]),
+        { name: 'Housing colour', cell: colourCell(el) },
+        { name: 'Lettering', text: () => el.bodyText || '', set: v => { if (v) el.bodyText = v.slice(0, 40); else delete el.bodyText; }, placeholder: 'on its top' },
+        { name: 'Warning label', tick: () => !!el.bodyWarn, set: on => { el.bodyWarn = on; }, title: 'The yellow laser warning label on its top.' }] : [])]));
+    if (laserHoused(el)) {
+      const low = h('p', { class: 'note', style: 'margin-top:0.3rem' });
+      bindSync(low, () => { const d = laserUnder(el) - zOf(el); low.hidden = !(d > 1e-6); low.textContent = d > 1e-6 ? 'Its underside is ' + fmtLen(d) + ' below the breadboard: raise the beam, or lower where it leaves the housing.' : ''; });
+      panel.append(low, h('p', { class: 'note', style: 'margin-top:0.3rem' }, 'Light that meets the housing or its posts stops there, light sent back into the laser too.'));
+    }
+  }
   // the ray fan (always traced; the bench's Light turns the rays off for every source)
   panel.append(h('h3', null, 'Rays'));
   {
@@ -44429,9 +44697,6 @@ function sourcePanel(el) {
       el.angularSize > 0 ? { name: 'Rays across it', path: 'angularRays' } : null,
       // the pattern across the beam: the line of the 2D bench, or spread up and down too
       { name: 'Rays across the beam', choose: RAY_PATTERNS, get: () => el.pattern || 'line', set: v => { if (v === 'line') delete el.pattern; else el.pattern = v; } },
-      // what it looks like: a laser module, a chip's die (a VCSEL, an LED), or nothing (inside a device drawn round it)
-      el.mmw ? null : { name: 'Body', choose: [['module', 'Laser module'], ['chip', 'Chip'], ['none', 'None']], get: () => el.body || 'module', set: v => { if (v === 'module') delete el.body; else el.body = v; },
-        title: 'How it is drawn and held: a laser module 20 mm long in a V-clamp, a chip a millimetre deep (a VCSEL\u2019s or an LED\u2019s die), or nothing, for a source inside a device modelled round it. The light is the same.' },
       // a line of rays standing for a round beam's power (an f-stop halves it, as in 3D)
       el.pattern ? null : { name: 'Power as across a round beam', tick: () => !!el.round, set: on => { if (on) el.round = true; else delete el.round; },
         title: 'Each ray carries the ring of a round beam it stands for, so an iris at half the width passes a quarter of the light, and one f-stop halves it' }]));
@@ -49785,8 +50050,8 @@ function suppressedPanel(el) {
    own to seat the optic in it or change it, and the way to take the optic out again. */
 /* A stock holder put under an optic, or taken away (core/holders.js): its pieces are bodies grouped with the optic,
    so it is a mounted optic as one with imported hardware is. One step for Undo. */
-function setStockHolder(o, style) {
-  checkpoint();
+function setStockHolder(o, style, step = true) {      // (step false: part of a change that has opened its own Undo step)
+  if (step) checkpoint();
   const was = holderAll(o), old = was ? was.bodies.concat(was.dupes || []).filter(b => b.stock) : [];      // (its suppressed pieces too)
   if (old.length) dropParts(new Set(old.map(b => b.id)));
   if (style) {
@@ -88220,7 +88485,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.","<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.","<b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.","The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.","The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.","<b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.","On the <b>Scan</b> tab, ∿ picks the setting to scan, and From and To are typed there. Scan closes a servo’s loop unless you turn that off.","A screen’s <b>irradiance map</b> gives each pixel’s mean where the light has finer detail, so fringes too fine for it no longer show as false, wider ones.","<b>Fibres and horns</b> in the diffracted field: the light coupled in is right when a little stray light is present. Some couplings read 12 to 25% more than before.","Beams cut by the same edge now <b>interfere</b>, and an opaque part behind a lens stops the light that passed it. In the levitated trap example the two ports read 821 mW and almost nothing, where both read 410.5 mW.","A <b>laser followed for hundreds of round trips</b> no longer freezes the page for a minute or more: what its screens and photodiodes read is worked out in the background, many times faster.","The <b>Cavity</b> card gives the finesse and linewidth of the mode itself, with the coatings’ own below. The Fox-Li example’s finesse is 16.65, where it read 62,830.","The <b>spectroscopy</b> and DAVLL examples show their dispersive signal on a scope, and the lock-in example no longer opens overloaded. A source says when its rays and its waist are not of one beam, and the Trap tab when a sphere is too large for its pull to be exact.","<b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current. Letting go of a part on a large bench no longer holds the page.","<b>Play</b> starts at once on benches that are slow to trace, and a sweep no longer stands still through its first cycle. The Sweeps bar counts the steps and beam segments worked out, gives the time left and says when steps are skipped, without moving the bench.","<b>Opening, adding and copying</b>: the page opens in your theme with the bench drawn first, a part added is there at once, copying many parts no longer freezes the page, and Undo on a large bench is much quicker.","The first <b>3D view</b> is got ready while the 2D bench goes on working. Turning from straight above no longer swings the view half round, a ring’s dot stays where you let go of it, the pointer over the empty table shows what a drag will do, and View › In 3D › Fly through the bench is new.","In 3D the <b>diffracted field’s brightness</b> is right in a cavity and for unpolarised light. In the Fabry-Perot example it read about 30,000 times too high. The field of a thin beam shows as an unbroken line, bright against the dark table.","Behind <b>slits</b>, fringes far from the middle are as bright as they should be at Normal accuracy, the seventh of Young’s double slit reading 0.047 of the middle one where it read 0.202. Profiles and maps are read between the samples, and the light goes on through a lens with its power and fringes closer to the exact integral.","Light on a <b>particle</b> away from a tight focus, or wider than about 10 µm, is right; it could be thousands of times too bright. A trapped sphere’s scattered power and radiation pressure come from Mie theory."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],526],
+  ["1.1","12 October 2026",["In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.","<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.","<b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.","The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.","The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.","<b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.","On the <b>Scan</b> tab, ∿ picks the setting to scan, and From and To are typed there. Scan closes a servo’s loop unless you turn that off.","A screen’s <b>irradiance map</b> gives each pixel’s mean where the light has finer detail, so fringes too fine for it no longer show as false, wider ones.","<b>Fibres and horns</b> in the diffracted field: the light coupled in is right when a little stray light is present. Some couplings read 12 to 25% more than before.","Beams cut by the same edge now <b>interfere</b>, and an opaque part behind a lens stops the light that passed it. In the levitated trap example the two ports read 821 mW and almost nothing, where both read 410.5 mW.","A <b>laser followed for hundreds of round trips</b> no longer freezes the page for a minute or more: what its screens and photodiodes read is worked out in the background, many times faster.","The <b>Cavity</b> card gives the finesse and linewidth of the mode itself, with the coatings’ own below. The Fox-Li example’s finesse is 16.65, where it read 62,830.","The <b>spectroscopy</b> and DAVLL examples show their dispersive signal on a scope, and the lock-in example no longer opens overloaded. A source says when its rays and its waist are not of one beam, and the Trap tab when a sphere is too large for its pull to be exact.","<b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current. Letting go of a part on a large bench no longer holds the page.","<b>Play</b> starts at once on benches that are slow to trace, and a sweep no longer stands still through its first cycle. The Sweeps bar counts the steps and beam segments worked out, gives the time left and says when steps are skipped, without moving the bench.","<b>Opening, adding and copying</b>: the page opens in your theme with the bench drawn first, a part added is there at once, copying many parts no longer freezes the page, and Undo on a large bench is much quicker.","The first <b>3D view</b> is got ready while the 2D bench goes on working. Turning from straight above no longer swings the view half round, a ring’s dot stays where you let go of it, the pointer over the empty table shows what a drag will do, and View › In 3D › Fly through the bench is new.","In 3D the <b>diffracted field’s brightness</b> is right in a cavity and for unpolarised light. In the Fabry-Perot example it read about 30,000 times too high. The field of a thin beam shows as an unbroken line, bright against the dark table.","Behind <b>slits</b>, fringes far from the middle are as bright as they should be at Normal accuracy, the seventh of Young’s double slit reading 0.047 of the middle one where it read 0.202. Profiles and maps are read between the samples, and the light goes on through a lens with its power and fringes closer to the exact integral.","Light on a <b>particle</b> away from a tight focus, or wider than about 10 µm, is right; it could be thousands of times too bright. A trapped sphere’s scattered power and radiation pressure come from Mie theory."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],528],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

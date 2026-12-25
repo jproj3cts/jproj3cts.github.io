@@ -97,6 +97,7 @@ The 3D view is a view of the same bench: select a part and its panel opens as us
 | Nonlinear crystal | The harmonic's colour coming up along the crystal and joining the beam that leaves | The harmonic made by the crystal up to each depth |
 | Gain medium | The crystal's colour (Nd:YAG, Ti:sapphire, Yb:YAG); a glow where its line reaches the visible (none for Nd:YAG's 1064 nm), brighter with more gain | Its crystal, its line and its small-signal gain |
 | Stock holders | Black anodised mounts and bases, ground steel posts, adjusters and screws | |
+| Imported STL and STEP parts | The stock holders' finishes: near-black as black anodising, light grey as ground steel, any other colour as anodising dyed that colour | The part's colour |
 
 The colours of the room's light are those of the 3D view's own lamps, so they are a guide to the eye and no measurement: read a coating's reflectance in its panel, and a cell's absorption from a detector.
 

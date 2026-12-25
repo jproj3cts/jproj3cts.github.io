@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>526 changes</small></summary>
+<summary>3D benches, STL models and data export <small>528 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -53,7 +53,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>Light on a <b>particle</b> away from a tight focus, or wider than about 10 µm, is right; it could be thousands of times too bright. A trapped sphere’s scattered power and radiation pressure come from Mie theory.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>506</small></summary>
+<summary>Earlier changes <small>508</small></summary>
 <ul>
 <li>The <b>diffracted field of many lasers</b> on one bench is drawn for every one of them. Twenty-four lasers of 1 mW read 9.2 mW on a detector and now read 22.0 mW.</li>
 <li>The <b>mean optical path</b> of a screen in Rays counts all its light, and Rays now gives the wavefront error, the free spectral range and every colour that arrives.</li>
@@ -70,6 +70,8 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The <b>Scripts</b> window stays one size, keeps the last run’s output and says on the bench when a script’s changes were not applied. A new example, “Move a part”, uses J.set.</li>
 <li>Beams stop at the face of an <b>opaque body</b>, and SVG, PDF and figure exports cut beams where the bench does. In 2D, beams of several colours along one path are drawn as their mix.</li>
 <li>The <b>tours</b> can be followed on a laptop and a phone, Enter moves through every box of a dialog, and closing a bench tab asks in JEKray’s own window and says that Undo brings it back.</li>
+<li>A <b>source can have a laser’s housing</b>: a laser head, a tunable diode laser or a HeNe tube, under Body in its panel, with its size, colour, lettering and warning label. It stands on its own posts, shows in 2D and 3D, and stops light that meets it.</li>
+<li>In the <b>3D view</b>, black-anodised parts have a softer sheen: a post holder’s collar no longer shines like bare metal. An <b>imported STL or STEP part</b> has the same finish as the stock holders: near-black as black anodising, light grey as ground steel, any other colour as anodising dyed that colour.</li>
 <li>A Gaussian beam met by a <b>curved part out of the bench plane</b> (a mirror or lens tipped, or a beam that rises) has the right focus in the plane: a concave mirror tipped back has its two focuses the right way round, and a fibre launch falls off alike for a tip and a turn. Before, the whole angle was counted in the plane.</li>
 <li><b>Parts face to face</b> (a tank’s glass wall against its water, a doublet as two lenses) meet as one face between their glasses, as in a cemented lens. Before, blocks of glass touching let no rays through.</li>
 <li>Three or more <b>filters in one plane</b> each act once; before, they stopped all the light.</li>

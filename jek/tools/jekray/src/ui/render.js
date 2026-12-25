@@ -2468,6 +2468,13 @@ export function untinted(fn) {
   tintOff++;
   try { return fn(); } finally { tintOff--; }
 }
+/* words printed on a part's own body, in their own colour on either bench (a light one darkens words for its paper) */
+export function bodyText(c, ...a) {
+  const t = tintReal || ctx;
+  if (linesOnly) return;
+  if (partsBw() || !lightLayer || !Object.hasOwn(t, 'fillText')) { ctx.fillStyle = c; ctx.fillText(...a); return; }
+  t.save(); t.fillStyle = c; Object.getPrototypeOf(t).fillText.apply(t, a); t.restore();
+}
 /* a fill that is ink (a solid mark with no outline: a transducer, an arrowhead), so in the part's line colour */
 export function inkFill(c) {
   tintInk = true;
@@ -2537,7 +2544,7 @@ const BODY_KEEP = 300, BODY_VIEWS = new WeakMap(), BODY_SKIP = new Set(['x', 'y'
    them (the numbers they hold), so a long session keeps no more than that. */
 const BODY_BYTES = 48e6, BODY_SEEN = { M: new Map(), bytes: 0 };
 /* a part's settings as one text: its own place and name left out (a hole's place in it kept), a long one by what long makes of it */
-const bodyText = (el, long) => JSON.stringify(el, function (k, v) { return this === el && BODY_SKIP.has(k) ? undefined : typeof v === 'string' && v.length > 200 ? long(v) : v; });
+const bodyJson = (el, long) => JSON.stringify(el, function (k, v) { return this === el && BODY_SKIP.has(k) ? undefined : typeof v === 'string' && v.length > 200 ? long(v) : v; });
 /* a long text (an imported body's triangles) by its length and two sums of it */
 const longSum = s => { let a = 0x811c9dc5, b = 5381; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = (Math.imul(b, 33) + c) | 0; } return s.length + ':' + a + ':' + b; };
 const viewBytes = views => { let n = 0; const add = L => { for (const P of L || []) n += 8 * P.length; }; for (const { p, v } of views || []) { n += (p.T ? p.T.byteLength || 8 * p.T.length : 0) + 200; for (const k of ['loops', 'edges', 'folds', 'light', 'dark']) add(v[k]); } return n; };
@@ -2552,14 +2559,14 @@ function bodySeen(key, work) {
 }
 export let bodiesMade = 0;                    // (the tests: how many were worked out)
 export function bodyViews(el, make, grid = 256) {
-  const sig = bodyText(el, v => v.length);
+  const sig = bodyJson(el, v => v.length);
   // (the latest BODY_KEEP of the ways it has stood: a part a sweep tips comes back to the same poses every cycle, and
   // with one kept its body was worked out again at every step)
   let M = BODY_VIEWS.get(el);
   if (!M) BODY_VIEWS.set(el, M = new Map());
   let views = M.get(sig);
   if (views !== undefined) { M.delete(sig); M.set(sig, views); return views; }
-  views = bodySeen(grid + bodyText(el, longSum), () => {
+  views = bodySeen(grid + bodyJson(el, longSum), () => {
     bodiesMade++;
     const pieces = make();
     return (pieces && pieces.map(p => ({ p, v: topView(p.T, el.tip || 0, el.roll || 0, { grid }) }))) || null;

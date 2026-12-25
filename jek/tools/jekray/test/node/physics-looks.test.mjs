@@ -88,3 +88,14 @@ test('a gain medium glows only where its line is visible: Nd:YAG\u2019s 1064 nm 
   const g = L.gainGlow(532, 10);
   assert.ok(g.rgb[1] === 1 && g.rgb[0] < 0.3 && g.seen > 0.3, JSON.stringify(g));
 });
+
+test('an opaque body\'s finish from its colour: an imported part in a stock holder\'s colours is the same stuff', async () => {
+  const { holderBodies } = await import('../../src/core/holders.js');
+  const pieces = holderBodies(E.EL.normElement({ type: 'mirror', name: 'M', x: 0, y: 0, z: 75, angle: 0 }), 75, undefined, { imperial: false });
+  assert.ok(pieces && pieces.length > 3);
+  const seen = new Set(pieces.map(p => L.bodyFinish(p.colour)));
+  assert.deepEqual([...seen].sort(), ['black', 'steel'], 'every stock piece is anodised black or ground steel');
+  assert.equal(L.bodyFinish('#000000'), 'black');
+  assert.equal(L.bodyFinish('#8a8f96'), 'dyed', 'an import with no colour of its own keeps its grey');
+  for (const c of ['#e07b39', '#301010', '#96a3d9', '#ffffff']) assert.equal(L.bodyFinish(c), 'dyed', c);
+});

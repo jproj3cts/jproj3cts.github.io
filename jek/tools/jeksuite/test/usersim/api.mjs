@@ -94,11 +94,13 @@ const filled = (ws, by) => {
   put(ws, by, 'polarisation-spectroscopy.jekray', 'Untitled bench', F[4], 6.3, 6.1); put(ws, by, 'optical-tweezers.jekray', 'Trap for the poster', F[6], 71, 70); put(ws, by, 'optical-tweezers.jekray', 'Trap for the poster', F[11], 71, 40);
   put(ws, by, film, 'Notch for 780', F[3], 100, 99); put(ws, by, 'cube.stl', 'detector housing.stl', F[13], 100, 99);
 };
-for (const x of people) { if (x.kind === 'some' || x.kind === 'ended' || x.kind === 'big') dozen(x.ws, x.id); if (x.kind === 'full') filled(x.ws, x.id); if (x.kind === 'big') put(x.ws, x.id, 'cube.stl', 'scan of the whole room.stl', null, 80, 80, 1024 ** 3 - 160000); }
+for (const x of people) { if (x.kind === 'some' || x.kind === 'ended' || x.kind === 'big') dozen(x.ws, x.id); if (x.kind === 'full') filled(x.ws, x.id); if (x.kind === 'big') put(x.ws, x.id, 'cube.stl', 'scan of the whole room.stl', null, 80, 80, 1024 ** 3 - 80000); }
 for (const { id, m } of teams) { dozen(id, m[0].id); put(m[1].ws, m[1].id, 'mach-zehnder.jekray', 'My own Mach-Zehnder', null, 9, 8); }
 sql('files.sql', out);
 writeFileSync(join(dir, 'people.json'), JSON.stringify(people.slice(1)));
 
+/* the copies share one stored picture, which goes with the first new one a copy is given: kept here for the rest */
+const pics = new Map(); for (const b of (await call('GET', `/v1/workspaces/${maker.ws}/benches`)).benches) if (b.thumb) pics.set(b.thumb.split('k=')[1], Buffer.from(await (await fetch(`http://127.0.0.1:${API}${b.thumb}`, { headers: { Cookie: 'jek_session=' + maker.token } })).arrayBuffer()));
 const visits = new Map(), CORS = o => ({ 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Credentials': 'true', 'Content-Type': 'application/json' });
 const say = { dead: [500, 'server_error', 'Something went wrong on our side.'], out: [401, 'signed_out', 'Sign in'], plan: [402, 'no_plan', 'Saving to the cloud needs JEKrayPro.'] };
 createServer((req, rs) => {
@@ -118,6 +120,8 @@ createServer((req, rs) => {
     if (say[fault]) { const [s, code, message] = say[fault]; log(s); rs.writeHead(s, CORS(o)); rs.end(JSON.stringify({ error: { code, message } })); return; }
     const go = () => { const up = request({ host: '127.0.0.1', port: API, method: req.method, path: req.url, headers: { ...req.headers, 'content-length': body.length } }, r => {
       log(r.statusCode); if (fault === 'cut') { r.resume(); req.socket.destroy(); return; }
+      const pic = r.statusCode === 404 && pics.get(req.url.split('/thumb?k=')[1]);
+      if (pic) { r.resume(); rs.writeHead(200, { ...CORS(o || sites[0]), 'Content-Type': 'image/webp', 'Cross-Origin-Resource-Policy': 'same-site' }); rs.end(pic); return; }
       rs.writeHead(r.statusCode, r.headers); r.pipe(rs);
     }); up.on('error', () => req.socket.destroy()); up.end(body); };
     if (fault === 'slow') setTimeout(go, 12000); else go();

@@ -29,3 +29,62 @@ Pilot, 25 Dec 2026, at 74af228c. No work was lost in any of the four.
 - **SU-13** (G4D) Compare names what the person never set ("named: none to on", "beamView: field to none", "coh: none to 0") and counts 11
   changes where one was made: likely defaults written into an older file. "1 change" is said where three were made.
 - **SU-14** (G4D) Reloading JEKsuite on a history page goes to My benches.
+
+Second batch, 25 Dec 2026 (parts D, E and G, 23 visits). No visit lost work for good; several could not tell. Letters at the end are visits.
+
+### Work, or what is said about it
+- **SU-15 (reproduced by the lead, 3 of 3)** Optics designer: change a radius, close the tab at once, open the design from JEKsuite: the page holds
+  the changed design, but the designer draws the stock "New design" (radius 51.5). A radius typed there and saved makes a new
+  version without it: the edit went nowhere. The second opening is right. In the visit the closing save had met a 409 at the
+  next opening (the page's own save) and no lease was asked for. (D2E)
+- **SU-16 (reproduced by the lead, as SU-15)** After the same quick close, or work done offline, File says both "Saved to the cloud" and "Not in the
+  cloud": Fork and Cloud history are off, and pressing them shows a JEKrayPro sales window to someone who has it. Saving
+  again does not cure it. (D2E, G1S)
+- **SU-17** Changes made offline and left as the tab closed stay in the browser until the bench is opened again there, although the page
+  said "will save to the cloud when back". JEKsuite shows the old one and says nothing of newer work waiting. (G1S)
+- **SU-18** Signed out part way: Save says nothing; pressed again it says "Saving the file needs a free account", as to a stranger. (G5N)
+- **SU-19** "Versions kept in this browser" does not list the bench the page has just said is kept in this browser. (G5N, G7S)
+- **SU-20** Plan ended: File says "Saving to the cloud shortly", which it cannot; Save downloads a file and does not say that the cloud's copy is the old one. (G7S)
+- **SU-21** JEKfilm's bar says "In the cloud, not saved yet · saved to the cloud". (D3S, E5D)
+- **SU-22** A cloud bench whose copy is only in the browser, and a file's copy, look the same as the cloud's own in the bar; a bench brought back from
+  the browser has no dot though it is not in the cloud. (D8N, D9E)
+- **SU-23** Work never saved is not mentioned in JEKsuite to a Pro account either ("No JEKray benchs here yet"). (D8N)
+- **SU-7 again**: no words for "saved" on the page: D1E, D4N, D7D, G3S, G8E. **SU-5 again**: G1S, G8E.
+
+### The connection
+- **SU-24** Offline, JEKsuite's whole list is replaced by "Could not reach your benches: Failed to fetch", with nothing to press, and it stays so once
+  the connection is back. (G1S, G2E)
+- **SU-25** An upload, a new folder or a move that fails offline says "Failed to fetch" for 5 s, not what failed; a typed folder name is lost. (G2E)
+- **SU-26** The API slow (12 s): Save shows nothing at all until the answer; JEKsuite's History likewise. (G3S)
+
+### Finding the way
+- **SU-27** Double-clicking a folder opens it and then whatever file comes under the pointer. (E1E, E3E, G8E)
+- **SU-28** Clicking a bench's name on its card does nothing, though the pointer is a hand; the picture opens it. (E1S twice, G7S)
+- **SU-14 again** (reload on a history page or in a folder goes to the top): D7D, E1S, E1E, E5D, G2E, G3S, G8E. Browser Back is grey or does nothing in JEKsuite. (D7D, E4S)
+- **SU-29** Right-clicking a card gives the browser's menu. (D9E, E1E, E3E, G8E)
+- **SU-30** Benches have no Download in their menu, though the banner to an ended plan says they can be downloaded; Download everything says nothing. (G7S)
+- **SU-31** Opening a second bench takes over the app's one tab unsaid; "open a copy of each version to look at them side by side" cannot be done. (E2D, E3E, E4S, E6S, G7S)
+- **SU-32** "Fork" is not understood as a copy; a fork's menu does not say where its merge is. (E3E)
+- **SU-33** The save window's folder list cannot make a folder. (D3S) Return in the New and Save to cloud windows does nothing. (D1E, D2E)
+- **SU-34** Saving an Optics design under a new name leaves "New design" in the bar. (D2E)
+- **SU-10 again**, and there the bar's red Delete lands under the pointer. (E4S)
+
+### History and compare
+- **SU-13 again** (defaults written into an older file shown as 11 to 14 changes): D7D, D9E, E3E, G1S, G8E; a merge's summary says 7 and lists 1. Compare's
+  words are not the panel's ("length" for Width) and have no units. (E1S, E1E, G8E)
+- **SU-35** Versions made minutes apart all say "just now"; no name can be given to one. (E1S, E1E)
+- **SU-36** When the present state is not itself a kept version it is not in the list, so it cannot be compared; with one version Compare is a dead end. (D2E, D3S, D7D)
+- **SU-37** Restore moves the rows, leaving the pointer on another version's Restore. (E5D, E6S) A restored bench's picture stays blank after it was opened and saved. (D7D)
+- **SU-38** Two histories in every app's File menu, not told apart: D7D, E1E, E5D, E6S.
+- **SU-39** A version is made by a save that changed nothing. (E4S; the test's own files are made so: check.)
+
+### Small
+- **SU-40** "benchs" for benches on the apps' empty pages. (D5S, D6S, D8N)
+- **SU-41** The initials in the account menu's circle sit at its edge, faint. (D5S, D6S)
+- **SU-42** "Before opening Opening the bench…" in the versions kept in the browser. (D8N, G5N, G7S)
+- **SU-43** On loading, the bar shows Get Pro and Sign in for a moment to someone signed in. (D5S, D7D)
+- **SU-6 again** (picture behind, or cropped by the view): D2E, D4N, D5S, D7D, G3S.
+- **SU-44** JEKsuite's dark setting did not carry to JEKion. (D6S) Storage used is twice the one file's size, unexplained. (D5S, D6S)
+
+Not faults: the broken picture on Michelson and cavity cards (the test's copies shared one stored picture; mended). To do again: G6, whose account was not in
+fact full.

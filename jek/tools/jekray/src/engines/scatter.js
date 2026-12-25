@@ -19,7 +19,7 @@ import { popKeyOf, popRun } from './beam-tree.js';
 import { trapBeams, trapLegAt, trapMedium, trapSolve } from './diffraction.js';
 import { beamFrame } from './phase-screen.js';
 import { pupilTake } from './pupil-sum.js';
-import { stepClaim, stepKeep, stepMaps, stepTouch } from './sweep-store.js';
+import { stepClaim, stepEntriesNow, stepKeep, stepMaps, stepTouch } from './sweep-store.js';
 import { cavExperimental, cavUnchecked, cavitySolve, cavityModes, cavityPlan } from './scatter-cavity.js';
 import { PUP_FRESNEL, pupApplyChains, pupChains, pupGmres, pupGrid, pupLock, pupMapAt, pupReturns, pupilPlan } from './scatter-pupil.js';
 import { IN_WORKER } from '../../../shared/core/runtime.js';
@@ -919,6 +919,12 @@ export function scatFind(id, key, quiet) {
   if (k.S && k.S.trapRaw) trapKeep(trapKeyOf(key), k.S.trapRaw);
   { const el = getEl(id); if (el && el.type === 'particle' && !quiet) scatRev++; }
   return { key, S: k.S, fresh: true };
+}
+/* the answer a trace of the bench as it now stands would take for a particle, as near as is known before it is traced: the
+   one solved for the sweep's step the bench is at, else the one on show; null for none. (A particle's key begins with its id.) */
+export function scatAnswer(id) {
+  const own = stepEntriesNow('scat').findLast(([k]) => k.startsWith(id + '|')), c = own ? { key: own[0], S: own[1].S } : scatCache.get(id);
+  return c && c.key && c.S && !c.S.error ? c : null;
 }
 /* A Particle part's trap, worked out apart from its scattering (the page's worker asks for it while the Trap tab is
    read): what scatterGen would have put in trapRaw */

@@ -24,7 +24,7 @@ import { deg } from '../core/maths.js';
 import { project } from '../state/project.js';
 import { faceAmps } from '../../../shared/core/face-pol.js';
 import { accuracyKey } from '../state/accuracy.js';
-import { scatCache, scatFind, scatRevNow } from './scatter.js';
+import { scatAnswer, scatFind, scatRevNow } from './scatter.js';
 import { stepDropLayer, stepKeep, stepMaps, stepNow, stepStore } from './sweep-store.js';
 import { placeFromScreen, scatterLaunch } from './scatter-light.js';
 import { pmapLaunch, pmapStep } from './scatter-pupil-map.js';
@@ -963,7 +963,7 @@ export const traceAtHand = () => { const k = traceKeyBase(); return !!(traceOffe
 /* the same, a step's kept trace with its screens' figures too */
 export const traceReadAtHand = () => { const got = traceStore.get(traceKeyBase()); return !!(got && got.T.figs); };
 export const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
-export const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatCache.get(e.id); return c && c.key && c.S && !c.S.error ? [e.id, c.key, c.S] : null; }).filter(Boolean);
+export const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatAnswer(e.id); return c && [e.id, c.key, c.S]; }).filter(Boolean);
 export function adoptTraceFrom(rest, T, ms, list, held) {
   if (!T || typeof rest !== 'string' || T.made && T.made.some || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + (held ? 'H|' : '') + rest !== traceKeyBase() || !traceHasPics(T)) return false;
   for (const [id, R] of Object.entries((T.scat && T.scat.parts) || {})) {
@@ -974,6 +974,8 @@ export function adoptTraceFrom(rest, T, ms, list, held) {
   traceCount++; traceTaken++;
   lastTrace = surfsBack(T); lastTraceKey = traceKeyNow(); lastTraceMs = ms; setVSRC(sourcesFrom(list));
   scatPics(lastTrace);
+  // (a playing sweep's step: kept for its next cycle, as traceScene keeps one made here)
+  if (traceStoreOn() && !stepStore.bypass) keepTrace(traceKeyBase(), lastTrace, ms);
   afterTrace();
   return true;
 }

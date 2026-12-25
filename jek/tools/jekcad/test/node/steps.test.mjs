@@ -88,6 +88,15 @@ test('hidden lines lying on lines that are seen are left out, and one partly on 
   assert.ok(Math.abs(len(DW.hiddenAlone(seen, [side])) - 10) < 0.05, 'a round edge from its side is one line, not its two halves over each other: ' + len(DW.hiddenAlone(seen, [side])));
 });
 
+test('a sheet with very many hidden lines leaves them to the worker, and draws them once it has the answer (CB-216)', () => {
+  const ring = (r, n, t0) => { const o = []; for (let i = 0; i <= n; i++) o.push(20 + r * Math.cos(t0 + 2 * Math.PI * i / n), 10 + r * Math.sin(t0 + 2 * Math.PI * i / n)); return o; };
+  const hid = Array.from({ length: 300 }, (_, i) => ring(5, 96, i / 9)), dv = { vis: [[0, 0, 40, 0]], hid }, data = { views: { a: dv, b: { vis: [[0, 0, 9, 0]], hid: [[0, 2, 9, 2]] } } }, D = { hidden: true, tidy: true };
+  assert.deepEqual(DW.hiddenMany({ hidden: false, tidy: true }, data), []); assert.deepEqual(DW.hiddenMany({ hidden: true }, data), []);
+  assert.deepEqual(DW.hiddenMany(D, data), [dv]); assert.deepEqual(DW.hiddenMany(D, data), [], 'asked for once');
+  DW.hiddenKnown(dv, []); assert.deepEqual(DW.hiddenMany(D, data), []);
+  const few = [], t = Date.now(); for (let i = 0; i < 60; i++) for (let j = 0; j < 40; j++) few.push(ring(0.8, 96, 0).map((v, k) => v + (k % 2 ? j : i) * 2));
+  assert.deepEqual(DW.hiddenAlone(few, few.slice(0, 400)), []); assert.ok(Date.now() - t < 4000, 'thousands of small circles in a large view: ' + (Date.now() - t) + ' ms');
+});
 test('one centre mark for the round edges about one centre, at the largest, on a new sheet; each keeps its own on one from before (CB-233)', () => {
   assert.deepEqual(DW.marksOf([{ c: [1, 1], r: 2 }, { c: [1.000001, 1], r: 5 }, { c: [9, 1], r: 1 }, { c: [1, 1], r: 3 }]).map(k => k.r), [5, 1]);
   const marks = D => { const data = boxData(D, [60, 40, 45]), top = D.views.find(v => v.dir === 'top'), dv = data.views[top.id]; dv.circles = [4, 5, 10].map(r => ({ c: [20, 20], r })); D.hidden = true; let chain = 0, dash = 0; DW.drawSheet({ line(a, b, c, d, w, k) { if (k && w === 0.13) chain++; }, poly(r, w, k) { if (k) dash++; }, fill() {}, text() {} }, D, data, {}); return [chain, dash]; };

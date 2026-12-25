@@ -22,7 +22,7 @@ async function worker(k) {
     try {
       const l = readFileSync(join(dir, 'sealed', 'transcript.jsonl'), 'utf8').split('\n').filter(x => x.includes('"rate_limit_event"')).pop(), win = JSON.parse(l).rate_limit_info.unifiedWindows;
       console.log(`  allowance used: five hours ${Math.round(win.five_hour.utilization * 100)}%, week ${Math.round(win.seven_day.utilization * 100)}%`);
-      if (win.five_hour.utilization > 0.7 || win.seven_day.utilization > 0.85) { low = true; console.log('  allowance low: no more visits are started'); }
+      if (win.five_hour.utilization > 0.7 || win.seven_day.utilization > 0.88) { low = true; console.log('  allowance low: no more visits are started'); }
     } catch { /* not told */ }
   }
 }

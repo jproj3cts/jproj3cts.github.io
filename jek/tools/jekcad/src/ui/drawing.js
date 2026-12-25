@@ -1,7 +1,7 @@
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { h } from '../../../shared/ui/dom.js';
 import { asmLeaves, edgeConnector, placed, turned3 } from '../core/assembly.js';
-import { SHEETS, VIEW_DIRS, allTidy, dimGeom, drawSheet, drawnPoints, drawnSteps, dxfOfSheets, frameOf, framePoint, kernelViews, layoutOf, newSheet, nextLetter, overallSizes, pdfOfSheets, scaleText, sheetOf, sizesGiven, stepOff } from '../core/drawing.js';
+import { hiddenKnown, hiddenMany, SHEETS, VIEW_DIRS, allTidy, dimGeom, drawSheet, drawnPoints, drawnSteps, dxfOfSheets, frameOf, framePoint, kernelViews, layoutOf, newSheet, nextLetter, overallSizes, pdfOfSheets, scaleText, sheetOf, sizesGiven, stepOff } from '../core/drawing.js';
 import { partLook } from '../core/doc.js';
 import { sketchId } from '../core/sketch.js';
 import { kernelAsk } from '../page/kernel.js';
@@ -163,6 +163,21 @@ function lostSaid(D) {
   }
   if (gone.length) { toast((gone.length === 1 ? 'A dimension has' : gone.length + ' dimensions have') + ' lost what ' + (gone.length === 1 ? 'it' : 'they') + ' measured on the model: ' + gone.slice(0, 6).join(', ') + (gone.length > 6 ? '…' : '') + '. ' + (gone.length === 1 ? 'It is' : 'They are') + ' off the sheet, and grey in the list of dimensions', true); DR.later = true; drwPanelLater(); }
 }
+/* the hidden lines of a sheet with very many, worked out in the worker (the PDF and the DXF wait for them; the sheet on
+   the page is drawn without them until they come) */
+async function hiddenAsk(D, data) {
+  const views = hiddenMany(D, data);
+  if (!views.length) return;
+  let out = null;
+  const slow = setTimeout(() => toast('Working out the hidden lines…'), 600);
+  try { out = await kernelAsk('hiddenAlone', { views: views.map(dv => ({ vis: (dv.vis || []).concat(dv.cut || []), hid: dv.hid })) }); } catch (err) { /* drawn as they are */ }
+  clearTimeout(slow);
+  views.forEach((dv, i) => hiddenKnown(dv, out ? out[i] : dv.hid));
+  V.dirty = true;
+}
+/* (the page may have asked already, as it drew the sheet) */
+let hiddenWait = Promise.resolve();
+const hiddenDone = (D, data) => (hiddenWait = Promise.all([hiddenWait, hiddenAsk(D, data)]));
 const DRW_TEXT_MIN = 3;                              // px
 export function drawDrw(c) {
   const D = app.drw; if (!D) return;
@@ -180,6 +195,7 @@ export function drawDrw(c) {
     // (at its true size; too small to be read, it is left out, not drawn larger over what is beside it)
     text(x, y, str, size, align, bold, on2) { if (size * z < DRW_TEXT_MIN) return; c.font = (bold ? '700 ' : '') + size * z + 'px Helvetica, Arial, sans-serif'; c.textAlign = align === 'c' ? 'center' : align === 'r' ? 'right' : 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = on2 ? hot : ink; c.fillText(str, X(x), Y(y)); },
   };
+  hiddenDone(D, DR.data);
   DR.drawn = drawSheet(pen, D, DR.data, drwOpts(D));
   lostSaid(D);
   c.setLineDash([]);
@@ -691,10 +707,11 @@ async function drwPages() {
   if (!items) return null;
   for (let k = 0; k < D.sheets.length; k++) {
     const Dk = sheetOf(D, k);
-    if (k === D.at) { pages.push({ D: Dk, data: DR.data, opts: Object.assign(drwOpts(D), { picked: null }) }); continue; }
+    if (k === D.at) { await hiddenDone(D, DR.data); pages.push({ D: Dk, data: DR.data, opts: Object.assign(drwOpts(D), { picked: null }) }); continue; }
     const got = await kernelAsk('drawing', { items, views: kernelViews(Dk) });
     const data = { views: Object.fromEntries((got || []).map(g => [g.id, g])) }, m = await sheetMarks(Dk, items);
     if (Dk.bom) data.bomRows = m.bom;
+    await hiddenAsk(Dk, data);
     pages.push({ D: Dk, data, opts: { located: m.located, date: drwToday(), source: drwSource(D), bom: m.bom, balloonNo: m.balloonNo, material: m.material, sheetNo: [k + 1, D.sheets.length] } });
   }
   return app.drw === D ? pages : null;

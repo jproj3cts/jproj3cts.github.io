@@ -145,6 +145,19 @@ export async function checkSteps(b, base, ok, shot) {
     ok('Far out, a sheet’s words are at their own size or, too small to read, left out (CB-215)', near0[1] > 5 && Math.abs(near0[3] - 2) < 0.01 && far[0] < 0.6 && (far[1] === 0 || (far[2] >= 3 && far[1] < near0[1])), JSON.stringify([near0, far]));
   });
 
+  // a plate of 80 holes: its hidden lines are too many to be worked out as the sheet is drawn
+  await section('A sheet of very many hidden lines', {}, async c => {
+    const d = block(200, 160, 10), pts = []; for (let i = 0; i < 10; i++) for (let j = 0; j < 8; j++) pts.push({ id: 'p' + i + '_' + j, t: 'point', c: [15 + i * 19, 12 + j * 19] });
+    const p = newFeature(d, 'sketch', { plane: { std: 'top' }, ents: pts }); p.hide = true; d.features.push(p, newFeature(d, 'hole', { sketch: p.id, kind: 'cbore', dia: '5', cbDia: '10', cbDepth: '4', flip: true }));
+    await c.load(d); await c.newTab('Drawing'); await c.q.waitForFunction(() => window.JEKcad.dr.data && window.JEKcad.dr.drawn, null, { timeout: 30000 });
+    await c.J(() => { const P = CanvasRenderingContext2D.prototype, was = P.setLineDash; window.__n = 0; P.setLineDash = function (a) { if (this.canvas.id === 'over' && a.length === 2 && Math.abs(a[0] / a[1] - 4 / 3) < 1e-6) window.__n++; return was.call(this, a); }; window.__hold = 0; new PerformanceObserver(l => { for (const x of l.getEntries()) window.__hold = Math.max(window.__hold, x.duration); }).observe({ entryTypes: ['longtask'] }); });
+    const dashes = async () => { await c.J(() => { window.__n = 0; window.JEKcad.view.dirty = true; }); await c.wait(200); return c.J(() => window.__n); };
+    await c.q.getByText('Show hidden lines, dashed').click(); const raw = await c.J(() => Object.values(window.JEKcad.dr.data.views).reduce((n, v) => n + v.hid.length, 0));
+    let n = 0; for (let i = 0; i < 40 && !n; i++) n = await dashes();
+    const hold = await c.J(() => window.__hold), pdf = await c.J(async () => (await window.JEKcad.drwPdf()).bytes.length); await shot(c.q, 'steps-many');
+    ok('A sheet with very many hidden lines goes on answering while they are worked out, then has them, and so has its PDF (CB-216)', raw > 1000 && n > 100 && n < raw && hold < 500 && pdf > 20000, JSON.stringify([raw, n, hold, pdf]));
+  });
+
   await section('An assembly', { w: 1280, h: 720 }, async c => {
     const A = Object.assign(block(60, 40, 10, { c: [30, 20], r: 10 }), { id: 'tP', kind: 'studio', name: 'Plate' }), B = Object.assign(pin(), { id: 'tQ', kind: 'studio', name: 'Pin' });
     await c.load({ format: 'jekcad', version: 2, name: 'Fit', tabs: [A, B, { id: 'tA', kind: 'assembly', name: 'Assembly 1', instances: [], mates: [] }], active: 'tA' });

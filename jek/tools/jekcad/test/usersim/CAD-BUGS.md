@@ -796,6 +796,8 @@ Seen again and left on purpose: the view's free turning (C10N).
 ### Fixed, 25 Dec 2026 (tests: `browser-sketch2.mjs`, `browser-steps.mjs`, `sketch.test`, `steps.test`)
 - In part: CB-207 (a spline's points still go about as far as they must; how far is said, and a crossing where there is no other way), 212 and 218
   (words; see the owner's list), 214 (the tip's order is shared code), 221 (a turned ellipse gives splines, not lines).
+- 216 froze the page on a sheet with about 900 holes drawn (found in the speed check after the merge): the search is now some five times faster and very
+  heavy sheets have it done in the worker (longest freeze 0.27 s, 0.48 s before the campaign's change).
 - 216 and 233 are for new sheets; saved drawings, their PDF and DXF are as they were (checked against digests from the old code).
 - Found on the way and fixed: Extend and Split kept Midpoint and Equal as Trim did; two loose lines square to each other were refused Parallel;
   a refused constraint among 240 separate lines took 4.3 s (6 ms now).

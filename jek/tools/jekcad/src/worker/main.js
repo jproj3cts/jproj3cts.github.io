@@ -1,4 +1,5 @@
 import { makeKernel } from '../engines/kernel.js';
+import { hiddenAlone } from '../core/drawing.js';
 
 /* ==========================================================================
    The kernel worker: OpenCascade loaded on the first request (from the site, never a CDN: the page sends where),
@@ -32,6 +33,7 @@ export function cadRun(K, kind, a, step) {
   if (kind === 'asmMeasure') return K.asmMeasure(a.picks);
   if (kind === 'asmClash') return K.asmClash(a.items, a.shapes);
   if (kind === 'drawing') return K.drawingViews(a.items, a.views);
+  if (kind === 'hiddenAlone') return a.views.map(v => hiddenAlone(v.vis, v.hid));
   if (kind === 'drawLocate') return K.drawLocate(a.reqs);
   if (kind === 'ping') return true;
   throw new Error('no such request: ' + kind);

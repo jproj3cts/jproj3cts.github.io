@@ -250,10 +250,16 @@ export function hiddenAlone(vis, hid) {
   if (!hid || !hid.length || !vis || !vis.length) return hid || [];
   let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
   for (const r of vis) for (let i = 0; i + 1 < r.length; i += 2) { lo = [Math.min(lo[0], r[i]), Math.min(lo[1], r[i + 1])]; hi = [Math.max(hi[0], r[i]), Math.max(hi[1], r[i + 1])]; }
-  const size = Math.max(1e-6, hi[0] - lo[0], hi[1] - lo[1]), tol = 3e-4 * size, cell = size / 80, cells = new Map(), segs = [], key = (i, j) => i * 4096 + j;
-  // (every place along a step, half a square apart)
-  const along = (a, b, fn) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / cell * 2) || 1; for (let k = 0; k <= n; k++) fn(Math.floor((a[0] + (b[0] - a[0]) * k / n - lo[0]) / cell) + 2, Math.floor((a[1] + (b[1] - a[1]) * k / n - lo[1]) / cell) + 2); };
-  const add = (a, b) => { const s = segs.push([a, b]) - 1; along(a, b, (x, y) => { const k = key(x, y), l = cells.get(k); if (!l) cells.set(k, [s]); else if (l[l.length - 1] !== s) l.push(s); }); };
+  // (the lines are kept by their length, each length in a grid of squares as large as it: a curve is hundreds of steps far
+  // smaller than the sheet, and each is to meet only what lies beside it)
+  const size = Math.max(1e-6, hi[0] - lo[0], hi[1] - lo[1]), tol = 3e-4 * size, segs = [], levels = [], N = 1 << 24;
+  const boxes = (w, a, b, m, fn) => { const x1 = Math.floor((Math.max(a[0], b[0]) + m - lo[0]) / w), y0 = Math.floor((Math.min(a[1], b[1]) - m - lo[1]) / w), y1 = Math.floor((Math.max(a[1], b[1]) + m - lo[1]) / w); for (let x = Math.floor((Math.min(a[0], b[0]) - m - lo[0]) / w); x <= x1; x++) for (let y = y0; y <= y1; y++) fn((x + 8) * N + y + 8); };
+  const add = (a, b) => {
+    const s = segs.push([a, b]) - 1, k = Math.max(0, Math.ceil(Math.log2(Math.hypot(b[0] - a[0], b[1] - a[1]) / (4 * tol)))), G = levels[k] || (levels[k] = { w: 4 * tol * 2 ** k, at: new Map() });
+    boxes(G.w, a, b, 0, c => { const l = G.at.get(c); if (l) l.push(s); else G.at.set(c, [s]); });
+  };
+  // (what is within tol of a step, in stretches no longer than a square)
+  const beside = (a, b, L, by) => { for (const G of levels) if (G) { const n = Math.ceil(L / G.w) || 1, at = k => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]; for (let k = 0; k < n; k++) boxes(G.w, at(k), at(k + 1), tol, c => { const l = G.at.get(c); if (l) for (const s of l) by.add(s); }); } };
   for (const r of vis) for (let i = 0; i + 3 < r.length; i += 2) add([r[i], r[i + 1]], [r[i + 2], r[i + 3]]);
   const out = [];
   for (const r of hid) {
@@ -262,7 +268,7 @@ export function hiddenAlone(vis, hid) {
       const a = [r[i], r[i + 1]], b = [r[i + 2], r[i + 3]], d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(d[0], d[1]);
       if (!(L > 1e-9)) continue;
       const by = new Set(), on = [], u = [d[0] / L, d[1] / L], at = q => [(q[0] - a[0]) * u[0] + (q[1] - a[1]) * u[1], (q[1] - a[1]) * u[0] - (q[0] - a[0]) * u[1]];
-      along(a, b, (x, y) => { for (let m = -1; m <= 1; m++) for (let n = -1; n <= 1; n++) for (const s of cells.get(key(x + m, y + n)) || []) by.add(s); });
+      beside(a, b, L, by);
       for (const s of by) {
         // (the stretch of this step beside that one, if both its ends there are on it)
         let p = at(segs[s][0]), q = at(segs[s][1]); if (p[0] > q[0]) [p, q] = [q, p];
@@ -288,9 +294,20 @@ export function hiddenAlone(vis, hid) {
 function hiddenOf(D, data, id) {
   const v = D.views.find(x => x.id === id), dv = data.views[id];
   if (v && v.dir === 'detail' && data.views[v.of]) return hiddenOf(D, data, v.of).flatMap(r => clipRun(r, v.c, v.r));
+  if (ASKED.has(dv)) return [];
   if (!ALONE.has(dv)) ALONE.set(dv, hiddenAlone((dv.vis || []).concat(dv.cut || []), dv.hid));
   return ALONE.get(dv);
 }
+/* the views of a sheet whose hidden lines are too many to be worked out as it is drawn (ALONE_MANY steps and up: about
+   a twentieth of a second): the page has the worker do it, and until its answer is given to hiddenKnown they are not drawn */
+const ASKED = new WeakSet(), ALONE_MANY = 10000;
+export function hiddenMany(D, data) {
+  if (!D.hidden || !D.tidy || !data) return [];
+  const out = Object.values(data.views).filter(dv => dv.hid && !ALONE.has(dv) && !ASKED.has(dv) && dv.hid.reduce((n, r) => n + r.length / 2 - 1, 0) >= ALONE_MANY);
+  for (const dv of out) ASKED.add(dv);
+  return out;
+}
+export function hiddenKnown(dv, runs) { ASKED.delete(dv); ALONE.set(dv, runs); }
 /* the round edges whose centre marks a tidy sheet draws: of several about one centre (a counterbore, a pin in its hole) the
    largest, whose mark is all of theirs */
 export function marksOf(circles) {

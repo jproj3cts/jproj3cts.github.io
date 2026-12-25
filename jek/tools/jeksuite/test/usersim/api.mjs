@@ -66,7 +66,7 @@ const folder = (ws, name, parent, at) => { const id = hex(16); out.push(`INSERT 
 /* one file: its days ago made and changed; its content's own name is changed with it, and it has a version or two behind it */
 const put = (ws, by, from, name, fold, made, changed, size) => {
   const id = hex(16), a = Math.round(t0 - made * DAY), c = Math.round(t0 - changed * DAY);
-  const set = { id: q(id), workspace_id: q(ws), folder_id: fold ? q(fold) : 'NULL', name: q(name), created_at: a, updated_at: c, created_by: q(by), updated_by: q(by), ...(size ? { size_bytes: size } : {}), ...(DEMOS.includes(from) ? { head_json: `json_set(head_json,'$.name',${q(name)})`, head_version: made > changed ? 2 : 1 } : {}) };
+  const set = { id: q(id), workspace_id: q(ws), folder_id: fold ? q(fold) : 'NULL', name: q(name), created_at: a, updated_at: c, created_by: q(by), updated_by: q(by), ...(size ? { size_bytes: size } : {}), ...(DEMOS.includes(from) ? { head_json: `json_set(head_json,'$.name',${q(name)})`, size_bytes: `length(CAST(json_set(head_json,'$.name',${q(name)}) AS BLOB))`, head_version: made > changed ? 2 : 1 } : {}) };
   out.push(`INSERT INTO benches (${C.join()}) SELECT ${C.map(k => set[k] ?? k).join()} FROM benches WHERE id='${src[from]}';`);
   if (DEMOS.includes(from)) for (const [v, at] of made > changed ? [[1, a], [2, c]] : [[1, a]]) out.push(`INSERT INTO bench_versions (bench_id,version,r2_key,size_bytes,created_at,created_by) SELECT '${id}',${v},r2_key,size_bytes,${at},'${by}' FROM bench_versions WHERE bench_id='${src[from]}' AND version=1;`);
   return id;

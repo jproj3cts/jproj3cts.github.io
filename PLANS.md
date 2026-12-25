@@ -17,7 +17,9 @@ How to keep it:
 
 - **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
   (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point
-  `pre-qa-jeksuite`: never push to it, merge into it or delete it. Not known yet: whether migration 0025 is live (part F).
+  `pre-qa-jeksuite`: never push to it, merge into it or delete it. 31 visits made (the findings in
+  `SUITE-BUGS.md`); after the allowance's reset on 26 Dec, 21:00 UTC, still to make: G6 again, C3N C5S C6D, all of H, I, B, J, A1N A1S A3S
+  A3E, then F last. Not known yet: whether migration 0025 is live (part F).
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch
   `claude/reel-bugs-2`: RB-76 done; then the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
   and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.

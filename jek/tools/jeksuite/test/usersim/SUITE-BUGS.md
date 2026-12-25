@@ -88,3 +88,21 @@ Second batch, 25 Dec 2026 (parts D, E and G, 23 visits). No visit lost work for 
 
 Not faults: the broken picture on Michelson and cavity cards (the test's copies shared one stored picture; mended). To do again: G6, whose account was not in
 fact full.
+
+Third batch, 25 Dec 2026 (C1E C2D C4E C7E; then the allowance was low). Every file moved, binned or restored was where the cloud said.
+- **SU-45** Deleting a folder is for good: no question, no Undo, not in the Bin, and "Folder deleted" does not say so. (C2D, C4E, C7E)
+- **SU-46** What is restored from the bin after its folder was deleted goes to the top, and "Restored 4 benches" does not say where. In the bin the
+  Folder column then says "My benches" for all, so where each came from is lost. (C2D, C4E)
+- **SU-47** Delete is offered on a folder that is not empty, then refused ("1 folder kept: empty it first") with no way to delete what is in it as
+  well. A folder whose row says 0 benches is refused too, for the empty folders inside it. (C2D, C4E, C7E)
+- **SU-48** An app's chip stays pressed on going into another folder: right after a move both folders looked empty ("No Files files here."). (C1E)
+- **SU-49** Search does not find folders, nor say that it does not. (C4E)
+- **SU-50** Dragging ten picked rows shows only the one held. (C1E)
+- **SU-51** With one bench picked, the heading's tick unpicks it instead of picking all; there is no Select all with the cards. (C4E)
+- **SU-52** No way to take everything out of a folder's folders at once; eight files of one name end up side by side, unsaid. "18 benches" is said of 17 and
+  a file. (C7E)
+- **SU-53** JEKsuite never says that what it lists is in the cloud. (C1E, C1S, C4E, C7E)
+- **SU-54** A strip of the folder shown before stays painted above the new one until scrolled. Perhaps the test's drawing: check. (C1E)
+- **SU-10, 11, 12, 14, 29 again**: C1E, C4E, C7E.
+
+Not a fault: a bench's size falling as it is renamed (C2D). The test's copies kept the size of the indented file they were made from; mended.

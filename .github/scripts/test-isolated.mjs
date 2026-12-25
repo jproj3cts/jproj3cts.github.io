@@ -23,7 +23,7 @@ const inputs = {
     files: ['news.mjs', 'src/state/shared.md', 'headless.mjs', 'cli.mjs', 'glasses.mjs', 'src/worker/entry.js'],
     sharedTests: ['coatdesign', 'datafiles', 'face-pol', 'film-pages', 'numeric', 'physics-metal-films', 'src-tag'],
     fixtures: ['jek/tools/jekray-tests.html', 'jek/tools/jekray-ai-guide.md', 'jek/tools/modules/example.jekpack',
-      'jek/tools/demos/thumbs', 'jek/tools/validation/ref', 'jek/docs/jekray', '_data/jekray_params.json',
+      'jek/tools/demos/thumbs', 'jek/tools/jekray/test/usersim/files', 'jek/tools/validation/ref', 'jek/docs/jekray', '_data/jekray_params.json',
       'jek/assets/vendor/pyodide', 'jek/assets/vendor/three', 'jek/assets/vendor/occt-import-js', 'jek/assets/vendor/qrcode'],
     args: ['--full', '--live'],
   },

@@ -110,6 +110,8 @@ export async function check(pw, base, shots) {
     // fillet the vertical edge at x 40, y 20: picked in the view
     await p.click('[data-feature="fillet"]');
     await p.waitForSelector('#fd-radius');
+    // (the model moved out from under the panel as it opened: drawn there before the edge's place is read)
+    await p.waitForFunction(() => !window.JEKcad.view.anim, null, { timeout: 15000 });
     const e1 = await xy([40, 20, 5]);
     await p.mouse.move(e1[0], e1[1]); await p.waitForTimeout(80); await p.mouse.click(e1[0], e1[1]);
     await p.waitForFunction(() => window.JEKcad.app.editing && window.JEKcad.app.editing.f.edges.length === 1, null, { timeout: 5000 }).catch(() => {});

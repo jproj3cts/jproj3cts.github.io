@@ -68,6 +68,24 @@ export async function checkPicks(b, base, ok, shot) {
     ok('A size typed straight after the circle is clicked is its size; a circle then a line is its centre’s distance from the line', near(r.ents[0].r, 6) && r.dims[0].x === '12' && cl && cl.v === '20', JSON.stringify([r.ents[0], r.dims, cl]));
   });
 
+  await section('An outline closed a hair off straight, and a slot typed', async () => {
+    // an L whose last corner is 0.01 mm to the left of its start, closed there
+    const O = off => [[L('a', [0, 0], [50, 0]), L('b', [50, 0], [50, 18]), L('c', [50, 18], [6 + off, 18]), L('d', [6 + off, 18], [6 + off, 28]), L('e', [6 + off, 28], [off, 28])],
+      [['a', 'b'], ['b', 'c'], ['c', 'd'], ['d', 'e']].map(([x, y], i) => ({ id: 'j' + i, t: 'coincident', r: [{ e: x, k: 'b' }, { e: y, k: 'a' }] })).concat([{ id: 'o', t: 'coincident', r: [{ e: 'a', k: 'a' }, { e: 'origin' }] }, ...[['a', 'horizontal'], ['b', 'vertical'], ['c', 'horizontal'], ['d', 'vertical'], ['e', 'horizontal']].map(([x, t]) => ({ id: 'w' + x, t, r: [{ e: x }] }))]),
+      [['a', 50], ['b', 18], ['d', 10], ['e', 6]].map(([x, v]) => ({ id: 'd' + x, t: 'len', r: [{ e: x }], v, x: String(v) }))];
+    const close = async (o, extra) => { const [e, c, d] = O(o); await open(e, c.concat(extra || []), d, [25, 14]); await key('l'); await click([o, 28]); await click([0, 0]); const x = await f(), l = x.ents.find(z => z.t === 'line' && !['a', 'b', 'c', 'd', 'e'].includes(z.id)); return [x, l, l && x.cons.filter(z => z.r.length === 1 && z.r[0].e === l.id).map(z => z.t).join()]; };
+    let [x, l, tie] = await close(-0.01); if (shot) await shot(q, 'picks-closed');
+    ok('An outline closed 0.01 mm off straight has its last edge made upright, and says so with its mark (CB-228)', tie === 'vertical' && Math.abs(l.a[0] - l.b[0]) < 1e-6 && near(Math.hypot(x.ents[4].b[0] - x.ents[4].a[0], x.ents[4].b[1] - x.ents[4].a[1]), 6) && Math.hypot(...x.ents[0].a) < 1e-6, JSON.stringify([tie, l]));
+    [x, l, tie] = await close(-3);
+    ok('One that leans by 3 mm is left leaning', tie === '' && Math.abs(l.a[0] - l.b[0]) > 2.9, JSON.stringify([tie, l]));
+    [x, l, tie] = await close(-0.01, [{ id: 'fx', t: 'fix', r: [{ e: 'e', k: 'b' }], at: [-0.01, 28] }]); const said = await J(() => document.getElementById('toast').textContent);
+    ok('Where nothing it joins can move, it is drawn as it is and that is said', tie === '' && x.ents.length === 6 && near(x.ents[4].b[0], -0.01, 1e-6) && /not quite upright/.test(said), JSON.stringify([tie, l, said]));
+    // a slot from the origin and one from nowhere: level as they are clicked, and as their length is typed
+    const slot = async (from, how) => { await open([P('p', [70, 55])]); await key('Escape'); await J(() => window.JEKcad.setTool('slot')); await click(from); await move([from[0] + 30, from[1] + 0.3]); if (how) { await q.keyboard.type('50'); await key('Enter'); await wait(60); await q.keyboard.type('20'); await key('Enter'); } else { await click([from[0] + 50, from[1] + 0.3]); await click([from[0] + 20, from[1] + 10]); } const y = await f(), k = y.ents.find(e => e.t === 'line' && e.k); return k ? [Math.abs(k.a[1] - k.b[1]) < 1e-6, y.cons.filter(c => c.t === 'horizontal').length, y.dims.map(d => d.v).join('x'), +Math.hypot(k.b[0] - k.a[0], k.b[1] - k.a[1]).toFixed(3)].join() : 'none'; };
+    const got = [await slot([0, 0], true), await slot([0, 0], false), await slot([-20, 20], true), await slot([-20, 20], false)];
+    ok('A slot drawn level is held level, its length clicked or typed, from the origin or from anywhere (CB-227)', got[0] === 'true,1,50x20,50' && got[2] === 'true,1,50x20,50' && /^true,1,,/.test(got[1]) && /^true,1,,/.test(got[3]), JSON.stringify(got));
+  });
+
   await section('Level with what is near', async () => {
     // 60 mm half the view's height: about 7 px to the mm
     await open([P('p', [-70, 30.2])]); const mm = await J(() => { const K = window.JEKcad, a = K.toScreen([0, 0]), c = K.toScreen([1, 0]); return Math.hypot(c[0] - a[0], c[1] - a[1]); });

@@ -32,7 +32,7 @@ The line of text at the foot of the view says what to click for the tool that is
 | A | 3-point arc | Its two ends, then a point on it. |
 | T | Tangent arc | Start at the end of a line or arc, then click where it ends. |
 | | Centre-point arc | Its centre, where it starts, where it ends. It goes the short way round. An end held level with a point is where the arc's circle is level with it. |
-| | Slot | The two centres, then its width. |
+| | Slot | The two centres, then its width. Drawn level or upright, it is held so. |
 | G | Polygon | The centre, then a corner. The number of sides is at the right of the bar's second row, where each tool's own size is. |
 | | Polygon by a side | The centre, then the middle of a side. |
 | | Spline | Click the points it goes through. Right-click, Enter or a double-click ends it; clicking its first point closes it. |
@@ -48,7 +48,7 @@ The same inference reaches the model. Move the pointer within a few pixels of a 
 
 The point also locks to where two shapes cross (**✕**): two shapes of the sketch, a shape and an edge of the model, or two edges of the model. It is held on both, so it stays at the crossing when either moves.
 
-A first point placed level with the origin, or straight above or below it, is held level or in line with it (**H** or **V** by the pointer). A polygon whose first corner is level with its centre is held that way up.
+A first point placed level with the origin, or straight above or below it, is held level or in line with it (**H** or **V** by the pointer). A line that ends on a point already there, upright or level but for a pixel or two, is made exactly so, by moving what is free to move. A polygon whose first corner is level with its centre is held that way up.
 
 A line drawn to a circle or an arc, nearly touching it, ends where it touches and is held tangent (**T**). A point placed level with another point, or straight above or below one, is held so; a dashed line runs to the point it is level with. Only points near the pointer count (within 150 pixels on the screen), and the origin from anywhere. Hold **Shift** while you draw and nothing is inferred.
 

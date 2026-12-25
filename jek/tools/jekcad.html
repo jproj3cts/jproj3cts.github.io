@@ -10071,19 +10071,26 @@ function snap(sx, sy, from, skipIds) {
   for (const c of snapPoints()) { if (skip.has(c.r.e)) continue; const s = toScreen(c.p), d = Math.hypot(s[0] - sx, s[1] - sy); if (d < bd) { bd = d; best = c; } }
   // (a line that ends on a point dead level with, or straight above, where it began is horizontal or vertical too)
   const hvOf = q => (from && Math.abs(q[1] - from[1]) < 1e-6 && Math.abs(q[0] - from[0]) > 1e-6 ? 'horizontal' : from && Math.abs(q[0] - from[0]) < 1e-6 && Math.abs(q[1] - from[1]) > 1e-6 ? 'vertical' : null);
-  if (best) return { p: best.p.slice(), ref: best.r, glyph: best.mid ? 'midpoint' : '●', kind: best.mid ? 'midpoint' : 'coincident', hv: hvOf(best.p) };
+  // (and one that is so but for a pixel or two looks it: it is made so, by tieNear)
+  const nearly = o => {
+    if (o.hv || !from) return o;
+    const a = toScreen(from), q = toScreen(o.p), dx = Math.abs(q[0] - a[0]), dy = Math.abs(q[1] - a[1]), off = Math.min(dx, dy), along = Math.max(dx, dy);
+    if (off <= 2 && off < along / 20) o.nearly = dy < dx ? 'horizontal' : 'vertical';
+    return o;
+  };
+  if (best) return nearly({ p: best.p.slice(), ref: best.r, glyph: best.mid ? 'midpoint' : '●', kind: best.mid ? 'midpoint' : 'coincident', hv: hvOf(best.p) });
   // a corner of the model
   const M = modelGeom();
   let mp = null;
   for (const q of M.pts) { const s = toScreen(q), d = Math.hypot(s[0] - sx, s[1] - sy); if (d < bd) { bd = d; mp = q; } }
-  if (mp) return { p: mp.slice(), ref: null, mref: { t: 'point', c: mp.slice(), from: mp.from }, glyph: '●', kind: 'coincident', hv: hvOf(mp) };
+  if (mp) return nearly({ p: mp.slice(), ref: null, mref: { t: 'point', c: mp.slice(), from: mp.from }, glyph: '●', kind: 'coincident', hv: hvOf(mp) });
   // where two shapes cross (of the sketch, or edges of the model in its plane, or one of each)
   const ix = crossAt(uv, sx, sy, skip, M, bd);
-  if (ix) return { p: ix.p, ref: null, ix: ix.on, glyph: '✕', kind: 'intersection', hv: hvOf(ix.p) };
+  if (ix) return nearly({ p: ix.p, ref: null, ix: ix.on, glyph: '✕', kind: 'intersection', hv: hvOf(ix.p) });
   // the middle of a straight edge of the model, or the centre of a round one
   let mm = null;
   for (const g of M.edges) { const q = g.t === 'line' ? [(g.a[0] + g.b[0]) / 2, (g.a[1] + g.b[1]) / 2] : g.t === 'circle' || g.t === 'arc' ? g.c : null; if (!q) continue; const s = toScreen(q), d = Math.hypot(s[0] - sx, s[1] - sy); if (d < bd) { bd = d; mm = { g, q }; } }
-  if (mm) return Object.assign({ p: mm.q.slice(), ref: null, hv: hvOf(mm.q) }, mm.g.t === 'line' ? { mmid: mm.g, glyph: 'midpoint', kind: 'midpoint' } : { mcen: mm.g, glyph: 'concentric', kind: 'coincident' });
+  if (mm) return nearly(Object.assign({ p: mm.q.slice(), ref: null, hv: hvOf(mm.q) }, mm.g.t === 'line' ? { mmid: mm.g, glyph: 'midpoint', kind: 'midpoint' } : { mcen: mm.g, glyph: 'concentric', kind: 'coincident' }));
   let onEnt = null, od = ON_PX;
   for (const e of ents()) { if (skip.has(e.id) || e.t === 'point' || e.t === 'text' || e.t === 'image') continue; const d = distToEnt(e, uv) / pxToMm(1); if (d < od) { od = d; onEnt = e; } }
   const out = { p: uv, ref: null };
@@ -10137,7 +10144,7 @@ function snap(sx, sy, from, skipIds) {
    pointer is: level with a point, or straight above one, it is where the circle passes there (so that nothing else has to
    give way), and where the circle does not, or only well round from the pointer, it is not held so */
 function toolSnap(sx, sy) {
-  const d = SK.draft, sn = snap(sx, sy, d && d.pts.length && FROM_TOOLS[SK.tool] ? d.pts[d.pts.length - 1] : null);
+  const d = SK.draft, sn = snap(sx, sy, d && d.pts.length && FROM_TOOLS[SK.tool] && (SK.tool !== 'slot' || d.pts.length === 1) ? d.pts[d.pts.length - 1] : null);
   if (!sn || !sn.al || SK.tool !== 'carc' || !d || d.pts.length !== 2) return sn;
   const [c, q] = d.pts, r = Math.hypot(q[0] - c[0], q[1] - c[1]), uv = uvAt(sx, sy), way = Math.atan2(uv[1] - c[1], uv[0] - c[0]);
   let best = null, bd = Math.PI / 6;
@@ -10165,7 +10172,7 @@ function snapCons(sn, e, k) {
 /* ---------- drawing tools ---------- */
 const TOOL_STEPS = { line: 2, mline: 2, rect: 2, crect: 2, arect: 3, circle: 2, circle3: 3, ellipse: 3, arc3: 3, tarc: 2, carc: 3, slot: 3, polygon: 2, cpolygon: 2, point: 1, text: 1, conic: 3, spline: Infinity, bezier: Infinity };
 /* the tools whose second point is inferred level with, or straight above, their first */
-const FROM_TOOLS = { line: 1, mline: 1, rect: 1, polygon: 1, cpolygon: 1 };
+const FROM_TOOLS = { line: 1, mline: 1, rect: 1, polygon: 1, cpolygon: 1, slot: 1 };
 /* the tools that work on what is selected, through a small panel: the shapes clicked into it, its numbers typed, then applied */
 const PANEL_TOOLS = { mirror: 'Mirror', lpat: 'Linear pattern', cpat: 'Circular pattern', transform: 'Transform' };
 function setTool(t) {
@@ -10215,6 +10222,12 @@ function endDir(e, k) {
   const ang = (k === 'p1' ? e.a0 + arcSweep(e) : e.a0) * Math.PI / 180;
   return k === 'p1' ? [-Math.sin(ang), Math.cos(ang)] : [Math.sin(ang), -Math.cos(ang)];
 }
+/* a line that ends on something already there, upright or level but for a pixel or two: made so, by what is free to give
+   (a sketch closed on its start, whose last edge would else lean when a size is changed). Where nothing is, it is said */
+function tieNear(sn, e) {
+  if (!sn.nearly) return;
+  if (!addCons(S().f, [mkCon(sn.nearly, { e: e.id })]).ok) toast('The line is not quite ' + (sn.nearly === 'vertical' ? 'upright' : 'level') + ', and what it joins cannot move to make it so');
+}
 function toolClick(sx, sy, forced) {
   const t = SK.tool, d = SK.draft, from = d && d.pts.length ? d.pts[d.pts.length - 1] : null;
   const sn = forced || toolSnap(sx, sy);
@@ -10247,7 +10260,7 @@ function toolClick(sx, sy, forced) {
     // (only there: a line that lands on some other point carries on, as a profile often runs through points already drawn)
     const first = d && d.first ? d.first : p0, closed = Math.hypot(p1[0] - first[0], p1[1] - first[1]) < 1e-9;
     SK.draft = closed || SK.lineK ? null : { pts: [p1], snaps: [{ p: p1 }], chainFrom: { e: e.id, k: 'b' }, prev: e.id, first };
-    typedDims(t, sizes, n0); resolve(); clearNew(); return;
+    typedDims(t, sizes, n0); tieNear(snaps[1], e); resolve(); clearNew(); return;
   }
   else if (t === 'mline') {
     // a line from its middle: the first click is the middle (held there), the second an end
@@ -10257,7 +10270,7 @@ function toolClick(sx, sy, forced) {
     else if (s0.mref) cs.push(mkCon('midpoint', { e: refEnt(s0.mref), k: 'c' }, { e: e.id }));
     else if (s0.mcen) cs.push(mkCon('midpoint', { e: refEnt(s0.mcen), k: 'c' }, { e: e.id }));
     if (snaps[1].hv) cs.push(mkCon(snaps[1].hv, { e: e.id }));
-    addEnts([e], cs); SK.last = [e.id];
+    addEnts([e], cs); tieNear(snaps[1], e); SK.last = [e.id];
   }
   else if (t === 'circle3') {
     const a = arc3(p0, p1, p2); if (!a) { toast('The three points are in a line: no circle', true); SK.draft = null; unkeep(); return; }
@@ -10279,7 +10292,7 @@ function toolClick(sx, sy, forced) {
     const e = { id: sketchId('a'), t: 'arc', c: a.c, r: a.r, a0: a.a0, a1: a.a1 }, start = a.rev ? 'p1' : 'p0', end = a.rev ? 'p0' : 'p1';
     addEnts([e], [mkCon('coincident', { e: e.id, k: start }, r0), { id: sketchId('c'), t: 'tangent', r: [{ e: E0.id }, { e: e.id }], at: start }, ...snapCons(snaps[1], e.id, end)]); SK.last = [e.id];
   } else if (t === 'slot') { const r = slotEnts(p0, p1, Math.max(pxToMm(2), Math.abs(distToEnt({ t: 'line', a: p0, b: p1 }, p2)))); // (its two centres held to what they were clicked on: a slot drawn from a hole's centre, or from another slot's end, stays on it)
-    const kl = r.ents.find(e => e.k && e.t === 'line'); addEnts(r.ents, r.cons.concat(kl ? [...snapCons(snaps[0], kl.id, 'a'), ...snapCons(snaps[1], kl.id, 'b')] : [])); }
+    const kl = r.ents.find(e => e.k && e.t === 'line'); addEnts(r.ents, r.cons.concat(kl ? [...snapCons(snaps[0], kl.id, 'a'), ...snapCons(snaps[1], kl.id, 'b'), ...(snaps[1].hv && (!snaps[1].kind || snaps[1].on || snaps[1].mon) ? [mkCon(snaps[1].hv, { e: kl.id })] : [])] : [])); }
   else if (t === 'arect') { if (Math.abs(distToEnt({ t: 'line', a: p0, b: p1 }, p2)) < pxToMm(2)) { unkeep(); return; } const r = alignedRectEnts(p0, p1, p2); addEnts(r.ents, r.cons.concat(snapCons(snaps[0], r.ents[0].id, 'a'), snapCons(snaps[1], r.ents[0].id, 'b'))); SK.last = [r.ents[0].id, r.ents[1].id]; }
   else if (t === 'ellipse') {
     // its centre, the end of one half-width (which turns it), then a point for the other half-width
@@ -10643,7 +10656,9 @@ function typeSize(seed) {
     let p; try { p = typedPoint(vals); } catch (err) { sayBad(err.message); vals.pop(); return; }
     typeClose();
     // the shape goes on as a click there would take it (what the pointer inferred of its direction kept)
-    toolClick(0, 0, { p, ref: null, hv: SK.snap.hv, sizes: vals.map(([v2, x], i) => ({ name: names[i], v: v2, x })) });
+    // (and what it was shown level with, where that is the way it goes and not how far)
+    const at = SK.draft.pts[SK.draft.pts.length - 1], al = (SK.snap.al || []).filter(a => { const i = a.t === 'horizontal' ? 1 : 0; return Math.abs(p[i] - a.p[i]) < 1e-6 && Math.abs(p[i] - at[i]) < 1e-6; });
+    toolClick(0, 0, { p, ref: null, hv: SK.snap.hv, al, sizes: vals.map(([v2, x], i) => ({ name: names[i], v: v2, x })) });
     if (SK.draft && !SK.draft.chainFrom && typedHere()) typeSize('');
   });
   inp.focus(); inp.setSelectionRange(seed.length, seed.length);
@@ -11614,6 +11629,9 @@ function drawSketch(c, C) {
     c.strokeStyle = C.sel; c.lineWidth = 1; c.setLineDash([3, 4]);
     for (const a of sn.al || []) { const z = P(a.p); c.beginPath(); c.moveTo(z[0], z[1]); c.lineTo(q[0], q[1]); c.stroke(); }
     c.setLineDash([]);
+    // (on a point there already, and level with or straight above where the line began: both marks)
+    const way = (SK.tool === 'line' || SK.tool === 'mline') && (sn.hv || sn.nearly);
+    if (way && way !== sn.glyph) { c.fillStyle = C.glyphBg; c.fillRect(q[0] + 25, q[1] - 22, 14, 14); conMark(c, way, q[0] + 32, q[1] - 15, C.glyph); }
     if (sn.glyph) { c.fillStyle = C.glyphBg; c.fillRect(q[0] + 8, q[1] - 22, 14, 14); c.fillStyle = C.glyph; if (CAD_ICONS[sn.glyph]) conMark(c, sn.glyph, q[0] + 15, q[1] - 15, C.glyph); else { c.font = 'bold 10px system-ui, sans-serif'; c.fillText(sn.glyph, q[0] + 15, q[1] - 14.5); } }
   }
   SK.dimNew = null;
@@ -14794,8 +14812,12 @@ async function normalToSel() {
 /* ==========================================================================
    The version, and what is new in it (Help › What’s new)
    ========================================================================== */
-const APP_VERSION = '0.13.0';
+const APP_VERSION = '0.13.1';
 const NEWS = [
+  { v: '0.13.1', date: '25 Dec 2026', items: [
+    'A line that ends on a point already there, upright or level but for a pixel or two, is made exactly so. An outline closed a hair off straight no longer leans when a size is changed.',
+    'A slot drawn level or upright is held so, whether its length is clicked or typed.',
+  ] },
   { v: '0.13.0', date: '25 Dec 2026', items: [
     '<b>Hole</b>: click a flat face where the hole goes. No sketch is needed first, and a new hole goes into the part.',
     '<b>Dimensions</b> in a sketch are placed with a click, and are level, upright or straight by where you put them. A corner rounded or cut keeps its sizes.',

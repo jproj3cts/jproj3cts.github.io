@@ -21,9 +21,8 @@ How to keep it:
 
 ## Decided, not started
 
-- **JEKcad, left from its QA campaign** (landed 25 Dec 2026 as 0.13.0; reset point `pre-qa-jekcad`, never push to it). Waiting for the
-  owner's answer: tie an outline's closing edge that is almost upright or level (CB-228), and keep the level tie when a slot's length is
-  typed (CB-227); both recommended. The faults left in shared code and the known gaps are in `jek/tools/jekcad/test/usersim/REPORT.md`.
+- **JEKcad, left from its QA campaign** (landed 25 Dec 2026 as 0.13.0; reset point `pre-qa-jekcad`, never push to it): the faults in
+  shared code and the known gaps, in `jek/tools/jekcad/test/usersim/REPORT.md`.
 - **Vapour cell: rate equations over every Zeeman sublevel** (owner, 22 Dec 2026; pinned, not needed now). Replaces each
   hyperfine line saturating on its own (`cellPlan` / `evalPlan` in `core/nlc.js`) for a cell with no field: populations
   of every m sublevel of the ground and excited levels, Clebsch-Gordan strengths, decay by the branching ratios, and

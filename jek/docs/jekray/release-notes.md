@@ -9,7 +9,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 {% raw %}
 <div class="dx-releases">
 <p class="dx-lead">Choose an app to see its release history, newest first.</p>
-<nav aria-label="Release notes by app"><a href="#jekray">JEKray<span>v1.1</span></a> <a href="#jekion">JEKion<span>v1.0</span></a> <a href="#jekcad">JEKcad<span>v0.13.0</span></a> <a href="#jekfilm">JEKfilm<span>Milestones</span></a> <a href="#jeksuite">JEKsuite<span>Milestones</span></a></nav>
+<nav aria-label="Release notes by app"><a href="#jekray">JEKray<span>v1.1</span></a> <a href="#jekion">JEKion<span>v1.0</span></a> <a href="#jekcad">JEKcad<span>v0.13.1</span></a> <a href="#jekfilm">JEKfilm<span>Milestones</span></a> <a href="#jeksuite">JEKsuite<span>Milestones</span></a></nav>
 
 <section aria-labelledby="jekray">
 <h2 id="jekray">JEKray</h2>
@@ -614,6 +614,17 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <section aria-labelledby="jekcad">
 <h2 id="jekcad">JEKcad</h2>
 <div class="dx-release">
+<div class="dx-version"><h3 id="jekcad-0-13-1">Version 0.13.1</h3><span>25 December 2026</span></div>
+<details>
+<summary>Release notes <small>2 changes</small></summary>
+<ul>
+<li>A line that ends on a point already there, upright or level but for a pixel or two, is made exactly so. An outline closed a hair off straight no longer leans when a size is changed.</li>
+<li>A slot drawn level or upright is held so, whether its length is clicked or typed.</li>
+</ul>
+</details>
+</div>
+
+<div class="dx-release">
 <div class="dx-version"><h3 id="jekcad-0-13-0">Version 0.13.0</h3><span>25 December 2026</span></div>
 <details>
 <summary>Release notes <small>17 changes</small></summary>
@@ -683,6 +694,8 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </details>
 </div>
 
+<details class="dx-history">
+<summary><span>See more…</span><span>See less</span></summary>
 <div class="dx-release">
 <div class="dx-version"><h3 id="jekcad-0-9-0">Version 0.9.0</h3><span>12 November 2026</span></div>
 <details>
@@ -695,8 +708,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </details>
 </div>
 
-<details class="dx-history">
-<summary><span>See more…</span><span>See less</span></summary>
 <div class="dx-release">
 <div class="dx-version"><h3 id="jekcad-0-8-0">Version 0.8.0</h3><span>11 November 2026</span></div>
 <details>

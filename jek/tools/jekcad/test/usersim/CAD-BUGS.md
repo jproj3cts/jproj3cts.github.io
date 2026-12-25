@@ -751,8 +751,8 @@ actions ran out. Every volume read agrees with the sums. No page errors.
 | CB-224 | Double-clicking an edge for a fillet picks it and takes it out again; double-clicking a circle's centre leaves a circle of no size | J6E | fixed, fd488a4, 8db2cd3 |
 | CB-225 | Save double-clicked: the name box opens without the keyboard, and what is typed is lost | J6E | fixed, 8db2cd3 |
 | CB-226 | A drawing or constraint button pressed with a drawing tool on: the words say to click lines, and the click draws | B2S | fixed, fd488a4 |
-| CB-227 | A slot drawn level, its length typed: the level tie shown is not kept, and nothing says what is still free | B2S | confirmed, the owner's |
-| CB-228 | An outline closed with an upright edge: the edge is not tied upright, and tips when another size is set | C10N | confirmed, the owner's |
+| CB-227 | A slot drawn level, its length typed: the level tie shown is not kept, and nothing says what is still free | B2S | fixed, 25 Dec 2026 (the owner's yes) |
+| CB-228 | An outline closed with an upright edge: the edge is not tied upright, and tips when another size is set | C10N | fixed, 25 Dec 2026 (the owner's yes) |
 | CB-229 | Upright sizes of a sketch are drawn flat to the screen in a turned view and float away from the shape | C10N | fixed, fd488a4 |
 | CB-230 | The first extrude of a second Part Studio is not fitted: the part is tiny, the plane names on top of each other | E5S D2N | fixed, 8db2cd3 |
 | CB-231 | A mate whose preview buries one part in the other says nothing of it | E5S | fixed, 8db2cd3 |

@@ -12,6 +12,9 @@ const ST = await import('../../src/state/project.js');
 const { hooks } = await import('../../src/core/hooks.js');
 const { TW, traceLater, traceReply } = await import('../../src/page/workers.js');
 const { activityNow } = await import('../../src/ui/sweeps.js');
+const SC = await import('../../src/engines/scatter.js');
+const SS = await import('../../src/engines/sweep-store.js');
+const { playing } = await import('../../src/ui/sweeps.js');
 const { workerMain } = await import('../../src/worker/main.js');
 
 let got = null;
@@ -61,4 +64,35 @@ test('an answer for a place passed leaves the ask for the next as it is: traced 
   await answer(400);
   assert.equal(traceLater(), false);
   assert.equal(activityNow(), null);
+});
+
+/* A playing step traced by the worker had its particles' scattered light from the answers on show, the step before's, though
+   the step's own were solved and kept: it was drawn with the wrong light, and its trace, not the page's own, not kept. */
+test('a sweep’s step traced by the worker has the particles’ answers solved for that step', async () => {
+  await openBench({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: true }, elements: [
+    ...[['S', 3], ['R', -3]].map(([id, y]) => ({ type: 'source', id, name: id, x: -60, y, wavelength: 1064, power: 100, rays: 7, width: 2, gauss: true, w0: 0.4 })),
+    { type: 'lens', id: 'L', name: 'L', x: -20, y: 0, f: 30, length: 20, sweeps: { y: { min: 0, max: 0.2, freq: 0.5, phase: 0, wave: 'ramp', steps: 2 } } },
+    ...[['P', 3], ['Q', -3]].map(([id, y]) => ({ type: 'particle', id, name: id, x: -5, y, angle: 90, trapShape: 'sphere', trapMat: 'Fused silica', trapR: 150, scatModel: 'mie', scatLight: true })),
+    { type: 'screen', id: 'D', name: 'D', x: 60, y: 0, length: 20 }] });
+  const el = id => ST.project.elements.find(e => e.id === id), L = el('L'), at = [0, 0.1];
+  SS.stepRunBegin([['L', 'y']], 2, (k, i) => at[i], 'two');
+  // each step's answers solved, as the scattering worker has them, and kept as the step's
+  const keys = at.map((y, i) => {
+    L.y = y; TR.setLastTraceKey(null); TR.traceScene();
+    return ['P', 'Q'].map(id => { const S = SC.scatterNow(el(id), { trap: false }), key = SC.scatterPrep(el(id)).key; SC.scatStore(key, S, SS.stepKeyOf([['L', 'y', y]])); return [id, key]; });
+  });
+  assert.notEqual(keys[0][0][1], keys[1][0][1]);
+  // the first step on show, the second just set, its trace the worker's
+  L.y = at[0]; TR.dropTraceStore(); TR.setLastTraceKey(null); TR.traceScene(); TR.setLastTraceMs(400);
+  playing.set('L|y', { id: 'L', path: 'y' });
+  sent.length = 0; TW.busy = false; TW.want = null; TW.sentScat.clear();
+  try {
+    L.y = at[1];
+    assert.equal(traceLater(), true);
+    assert.deepEqual(sent[0].args.scat.map(q => q.slice(0, 2)), keys[1]);
+    // (a worker has none but those it is sent)
+    SC.scatKept.clear(); SC.scatCache.clear();
+    const m = await new Promise(r => { got = r; self.onmessage({ data: sent.shift() }); });
+    assert.deepEqual(Object.values(m.out.T.scat.parts).map(p => p.state), ['ok', 'ok']);
+  } finally { playing.clear(); SS.stepInvalidate('file'); }
 });

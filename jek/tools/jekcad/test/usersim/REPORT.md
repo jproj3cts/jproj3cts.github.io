@@ -1,11 +1,22 @@
-# JEKcad QA campaign: report, 24 Dec 2026
+# JEKcad QA campaign: report, 25 Dec 2026
 
-92 visits, 203 reports logged, 164 fixed, each with a test. The full JEKcad suite passes on the final code: 136 Node tests and 351 browser tests, none failing.
+108 visits, 244 faults and requests logged. 164 were fixed in the first round. The owner then answered 19 decisions, and the 18 approved are built (0.13.0). 16 repeat visits logged 41 more (CB-204 to 244): 38 fixed, 2 wait for the owner, 1 was not a bug. Each fix has a test. The full JEKcad suite passes on the final code with main merged in: 178 Node tests and 512 browser checks, none failing.
 
-## Decisions for the owner
+## Decisions still open
+
+1. **Straighten an outline that closes almost straight** (CB-228). Close an outline a hair off straight and the last edge gets no upright tie, although it looks upright. In one test it was 0.01 mm off. Setting another size then made that edge lean 2°, and the sketch still said “Fully defined”.
+   *Recommended:* Yes. If the closing edge is within about 2 pixels of upright or level, tie it and show the mark. Holding Shift still turns this off.
+2. **Keep the level tie when a size is typed** (CB-227). Draw a slot level and a level mark shows. Click its end and the tie is kept. Type its length and the tie is dropped, unsaid. A slot started away from the origin is never tied level.
+   *Recommended:* Yes. Typing should keep what the mark shows, for slots too.
+3. **A hole placed at the middle of a face** (CB-212). JEKcad offers “the middle of the face”, but the hole stays put when the plate grows. The panel now says so.
+   *Recommended:* Leave it. Holding it in the middle would mean adding constraints nobody asked for, and “Set its exact place…” already does the job.
+4. **Choosing pieces when shapes cross** (CB-218). Extrude picks every piece when shapes in a sketch cross, so a hole with a slit through it is filled in. The panel now says so, and a click leaves a piece out.
+   *Recommended:* Leave it. Starting with none picked would add clicks for everyone, and some crossed shapes do want every piece.
+
+## Answered and built
 
 **Answered by the owner, 24 Dec 2026: yes to all but 5** (the view goes on turning freely, as Onshape does; no upright default and no
-new choice in the View menu). Being built on `claude/qa-jekcad`.
+new choice in the View menu). All 18 are built.
 
 1. **Let a click with Hole make the hole** (CB-145, 144). People press Hole, click the face, and are told to draw a sketch with a point first. Twelve different visits hit this, more than any other fault. A second hole also forgets the type and size, and three kinds of hole need three sketches.
    *Recommended:* Yes. A click puts a point on the face and JEKcad makes the sketch behind it, so it can still be dimensioned. Hole remembers the last type and size.
@@ -46,16 +57,25 @@ new choice in the View menu). Being built on `claude/qa-jekcad`.
 19. **Pick the right pieces of nested outlines** (CB-163). Extruding three outlines, one inside another, leaves the ring out and makes two parts.
    *Recommended:* Ask which regions are meant when there are more than two.
 
+
 ## In shared code (left alone: the JEKray campaign is changing the same files)
 
 - **Compare and Merge.** JEKsuite cannot yet compare JEKcad, JEKion or Box files, so it now says so instead of “No difference”. A real comparison needs shared code. It also misses the boxes in a JEKray bench. **Until this branch is live, avoid Merge for those files.**
 - **Import.** It opens “My benches” first; five visits expected the computer's own file window. I would put “From this computer” first.
 - **Share window and account window.** After Make a link, Delete lands under the pointer. The account window's words speak only of JEKray, and one hint is cut off.
+- **Tips on locked buttons.** They say an account is needed before they say what the button does. I would swap the order.
 - **JEKsuite.** “Sign in” is cut off at both sides at 1366 pixels wide.
 
 ## Known gaps
 
-- A plate with 400 holes takes 2.8 s to rebuild, against a target of 2 s. It shows progress and can be stopped.
+- A plate with 400 holes takes 2.4 s to rebuild, against a target of 2 s. It shows progress and can be stopped.
+- Interference on six overlapping plates of 150 holes each takes about 10 s. The page stays usable meanwhile.
+- A constraint that cannot be met takes 1 to 2.4 s to refuse in one group of about 80 shapes tied together.
+- Extruding a sketch of 240 circles inside one another freezes the page for about 1 s.
+- A deliberate press fit gets the “run into each other” message too. It can still be mated.
+- A spline's points can still move a long way when it is tied to an arc. JEKcad now says how far.
+- The silhouette of a turned ellipse comes out as splines, not lines.
+- Deleting a sketch fillet leaves its two lines cut short.
 - `1,250` is still read as 1250 in a feature's panel. `12,5` is refused, with what to type instead.
 - Older versions of JEKcad ignore the new optional fields in a file.
 - Old sketches with loose edges are warned about, not mended, since mending would change their shape.
